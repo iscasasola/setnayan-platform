@@ -39,6 +39,13 @@
  *        → 4 of 19 FAIL (3, 6, 7, 8). Every one of them is a guest-denial test,
  *        which is the proof that those four assert the GRANT and not the view.
  *
+ *   M4 · isolate the SEC-5 DECISION — delete the `SEC5_LOCKED_COLUMNS` revoke
+ *        loop in before() (i.e. let the harness pretend
+ *        `setnayan_ai_tier_at_purchase` is granted, as the blanket
+ *        `GRANT ALL ON ALL TABLES` would).
+ *        → 1 of 19 FAILS (13). That single test is what holds the line on
+ *        "SEC-5's price-tier snapshot must not reappear on events_host".
+ *
  *   M1 · isolate the RE-APPLY — comment out the
  *        `db.exec(readFileSync(…PRIVATE_MIGRATION_FILE…))` line in before().
  *        → 5 of 19 FAIL (3, 6, 7, 8, 12). Note this is NOT a clean "no fix"
@@ -88,6 +95,8 @@ import {
   PRIVATE_MIGRATION_FILE,
   PRIVATE_SELECT_COLUMNS,
   SEC2_LOCKED_COLUMNS,
+  SEC5_LOCKED_COLUMNS,
+  ALL_DENIED_COLUMNS,
 } from '../../lib/security/events-private-details';
 
 let replay: ReplayResult;
@@ -168,6 +177,27 @@ before(async () => {
   //
   // We re-execute the REAL migration files, never a reconstruction.
   await db.exec(readFileSync(join(MIGRATIONS_DIR, SELECT_MIGRATION_FILE), 'utf8'));
+
+  // ── SECOND HARNESS ARTIFACT: columns that arrived AFTER SEC-2 ─────────────
+  // In production, 20271007100000 replaced the table-level SELECT grant with a
+  // per-column list. A column ADDed later therefore inherits NO grant — which
+  // is how SEC-5's `setnayan_ai_tier_at_purchase` (20271007917549) came to be
+  // service-role-only without that migration ever writing a REVOKE for SELECT.
+  //
+  // The replay cannot reproduce that on its own: the blanket
+  // `GRANT ALL ON ALL TABLES` hands the column back, and re-applying SEC-2
+  // above re-grants it again (SEC-2's allow-list is "the whole catalog minus
+  // its own three", and the column exists by then). Without this correction the
+  // harness would show SEC-2b projecting a column onto events_host that it
+  // provably does NOT project in prod — a false RED here, and worse, a false
+  // GREEN if the true behaviour were ever the other way round.
+  //
+  // Driven off SEC5_LOCKED_COLUMNS rather than a literal, so the next
+  // arrived-after-SEC-2 column is handled by adding it to that constant.
+  for (const col of SEC5_LOCKED_COLUMNS) {
+    await db.exec(`REVOKE SELECT (${col}) ON public.events FROM authenticated, anon`);
+  }
+
   await db.exec(readFileSync(join(MIGRATIONS_DIR, PRIVATE_MIGRATION_FILE), 'utf8'));
 
   const mk = async (email: string): Promise<string> => {
@@ -535,16 +565,19 @@ test('the host view is READ-ONLY and closed to anon', async () => {
   await reset();
 });
 
-test('the host view does NOT re-expose the SEC-2 credentials', async () => {
-  // The view is "events minus the credentials". If it ever projected them it
-  // would quietly undo 20271007100000 through a new door.
-  for (const col of SEC2_LOCKED_COLUMNS) {
+test('the host view does NOT re-expose what another migration closed', async () => {
+  // The view is "events minus the columns other migrations deliberately shut".
+  // If it ever projected one it would quietly undo that migration through a new
+  // door. SEC-5's setnayan_ai_tier_at_purchase is here on purpose: it arrived on
+  // this table AFTER the view was designed, and the correct answer for it is
+  // "service-role only" — see SEC5_LOCKED_COLUMNS for the reasoning.
+  for (const col of [...SEC2_LOCKED_COLUMNS, ...SEC5_LOCKED_COLUMNS]) {
     const r = await db.query<{ n: number }>(
       `SELECT count(*)::int AS n FROM information_schema.columns
         WHERE table_schema='public' AND table_name=$1 AND column_name=$2`,
       [HOST_VIEW, col],
     );
-    assert.equal(r.rows[0]!.n, 0, `${HOST_VIEW} projects ${col} — SEC-2 re-opened`);
+    assert.equal(r.rows[0]!.n, 0, `${HOST_VIEW} projects ${col} — the migration that closed it is re-opened`);
   }
 });
 
@@ -628,7 +661,7 @@ test('COVERAGE: every events column is granted to authenticated or in a deny-set
   // Both migrations snapshot their allow-list at apply time. A column added to
   // public.events later is SELECT-denied to authenticated and NOBODY notices
   // until a page 42501s in production. This is the tripwire.
-  const denied = [...SEC2_LOCKED_COLUMNS, ...PRIVATE_SELECT_COLUMNS];
+  const denied = [...ALL_DENIED_COLUMNS];
   const r = await db.query<{ column_name: string }>(
     `SELECT c.column_name
        FROM information_schema.columns c

@@ -178,18 +178,28 @@ export async function GET() {
     // definer view) returns the private columns for exactly those. The
     // member_type='couple' filter is what keeps this at the couple grain —
     // events_host by itself would also admit an accepted moderator.
+    // Splitting one read into two makes the FIRST read a new way for this
+    // section to fail, so it gets the same discipline as every other read here
+    // (guardrail T9): the membership result is returned VERBATIM on error, so
+    // listOutcome() renders "READ FAILED" in not_included instead of an empty
+    // array that reads as "you have no owned events". A bare `?? []` here would
+    // recreate the exact silent-empty this route was hardened against.
     (async () => {
       const owned = await supabase
         .from('event_members')
         .select('event_id')
         .eq('user_id', user.id)
         .eq('member_type', 'couple');
-      const ids = (owned.data ?? [])
+      if (owned.error) return owned;
+
+      const ids = owned.data
         .map((r) => (r as { event_id?: string }).event_id)
         .filter((id): id is string => typeof id === 'string');
-      if (owned.error || ids.length === 0) {
-        return { data: [] as unknown[], error: owned.error ?? null };
-      }
+      // A genuine zero — the read SUCCEEDED and the subject owns no events.
+      // Distinct from the error branch above, which is why it is safe to render
+      // as an empty section rather than as an incomplete one.
+      if (ids.length === 0) return { data: [], error: null };
+
       return supabase
         .from('events_host')
         .select(

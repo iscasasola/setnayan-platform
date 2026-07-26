@@ -23,12 +23,14 @@ import { fileURLToPath } from 'node:url';
 import { dirname } from 'node:path';
 
 import {
+  ALL_DENIED_COLUMNS,
   CRITICAL_PRIVATE,
   GUEST_READABLE_SAMPLE,
   MIGRATED_HOST_READERS,
   PRIVATE_MIGRATION_FILE,
   PRIVATE_SELECT_COLUMNS,
   SEC2_LOCKED_COLUMNS,
+  SEC5_LOCKED_COLUMNS,
   auditPrivateDetailsMigrationSql,
   extractAssertedColumns,
   extractPrivateColumns,
@@ -88,11 +90,44 @@ test('the migration asserts the guest surface survives', () => {
   }
 });
 
-test('the migration re-asserts the SEC-2 deny-set (the union property)', () => {
-  const asserted = extractAssertedColumns(SQL, 'sec2-regressed:');
-  assert.ok(asserted, 'post-condition (b) is gone — a recomputed allow-list could silently undo SEC-2');
-  for (const col of SEC2_LOCKED_COLUMNS) {
-    assert.ok(asserted.includes(col), `${col} is not covered by post-condition (b)`);
+test('the union property is enforced as a privilege DIFF, not a hard-coded list', () => {
+  // Post-condition (b) snapshots every SELECT privilege before the revoke and
+  // asserts afterwards that the only ones that moved are this migration's own
+  // eleven. That is what keeps a recomputed allow-list from silently re-granting
+  // master_qr_token (SEC-2) or setnayan_ai_tier_at_purchase (SEC-5) — WITHOUT
+  // asserting a state this migration does not control, and without depending on
+  // which environment it runs in.
+  assert.match(SQL, /can_select_auth/, 'no pre-revoke SELECT snapshot — (b) cannot be a diff');
+  assert.match(SQL, /select-privilege-moved-outside-deny-set/, 'the snapshot is never diffed');
+  assert.match(
+    SQL,
+    /events_host-reexposes-a-closed-column/,
+    'the view is never checked against the base-table grants — the other way a closed column returns',
+  );
+  // The diff must be anchored: a snapshot taken on an already-locked database
+  // would make (b) vacuously true, so the migration proves at least one of its
+  // own columns actually moved.
+  assert.match(
+    SQL,
+    /ALREADY denied before this migration/,
+    'nothing stops (b) passing vacuously on a re-run against an already-locked database',
+  );
+});
+
+test('SEC-5\'s price-tier snapshot stays service-role-only', () => {
+  // It arrived on `events` AFTER this view was designed, with no SELECT grant
+  // (20271007917549 revokes UPDATE/INSERT and never grants SELECT; a column
+  // added after 20271007100000 inherits nothing). Nothing in apps/web reads it,
+  // and it is an anti-tamper artefact rather than something the couple lacks —
+  // so it is ratified as denied, and must NOT be projected onto events_host.
+  assert.deepEqual([...SEC5_LOCKED_COLUMNS], ['setnayan_ai_tier_at_purchase']);
+  for (const col of SEC5_LOCKED_COLUMNS) {
+    assert.ok(!PRIVATE_SELECT_COLUMNS.includes(col), `${col} is not SEC-2b's to own`);
+    assert.ok(ALL_DENIED_COLUMNS.includes(col), `${col} must count as denied for the coverage tripwire`);
+    assert.ok(
+      !GUEST_READABLE_SAMPLE.includes(col),
+      `${col} must never be on the guest surface`,
+    );
   }
 });
 
@@ -193,15 +228,25 @@ test('META: auditor rejects a deny-set that outgrows its post-condition', () => 
   expectFinding(SQL.replace("    'wizard_state',", "    'mahr_description',\n    'wizard_state',"), 'unasserted-denial');
 });
 
+test('META: auditor rejects deleting the union DIFF', () => {
+  expectFinding(SQL.replace(/select-privilege-moved-outside-deny-set/g, 'x'), 'union-diff-unasserted');
+});
+
+test('META: auditor rejects deleting the pre-revoke snapshot', () => {
+  expectFinding(SQL.replace(/can_select_auth/g, 'x_removed'), 'union-diff-missing');
+});
+
+test('META: auditor rejects a view that is never checked for re-exposure', () => {
+  expectFinding(SQL.replace(/events_host-reexposes-a-closed-column/g, 'x'), 'view-reexposure-unasserted');
+});
+
 test('META: the extractors are not silently returning empty', () => {
   // Every assertion above rests on these. If an extractor started returning []
   // or null, the tests would pass by finding nothing to complain about.
   const declared = extractPrivateColumns(SQL);
   const deniedAssert = extractAssertedColumns(SQL, 'still-readable:');
   const guestAssert = extractAssertedColumns(SQL, 'lost-guest-read:');
-  const sec2Assert = extractAssertedColumns(SQL, 'sec2-regressed:');
   assert.equal(declared?.length, PRIVATE_SELECT_COLUMNS.length, `declared: ${declared?.length}`);
   assert.equal(deniedAssert?.length, PRIVATE_SELECT_COLUMNS.length, `(a): ${deniedAssert?.length}`);
   assert.ok((guestAssert?.length ?? 0) >= GUEST_READABLE_SAMPLE.length, `(c): ${guestAssert?.length}`);
-  assert.equal(sec2Assert?.length, SEC2_LOCKED_COLUMNS.length, `(b): ${sec2Assert?.length}`);
 });

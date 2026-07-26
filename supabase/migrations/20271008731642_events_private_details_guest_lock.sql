@@ -221,17 +221,20 @@ DECLARE
   allowed   TEXT;
   missing   TEXT[];
 BEGIN
-  -- 1a-i. Snapshot every WRITE privilege authenticated holds on this table
-  --       BEFORE touching anything. Post-condition (e) diffs against this, so
-  --       the "REVOKE SELECT did not disturb UPDATE/INSERT" invariant is proven
-  --       against the real prior state instead of a hand-guessed column list.
+  -- 1a-i. Snapshot EVERY privilege the API roles hold on this table BEFORE
+  --       touching anything. Post-conditions (b) and (e) diff against this, so
+  --       both invariants — "the only SELECTs that changed are mine" and
+  --       "UPDATE/INSERT did not move at all" — are proven against the real
+  --       prior state instead of a hand-guessed column list.
   --       (The first draft of this file guessed, and asserted four columns were
   --       host-writable that 20271005100000 had already denied — the assert
   --       caught it. Hence: no guessing.)
-  CREATE TEMP TABLE _sec2b_write_priv_before ON COMMIT DROP AS
+  CREATE TEMP TABLE _sec2b_priv_before ON COMMIT DROP AS
   SELECT c.column_name,
          has_column_privilege('authenticated', 'public.events', c.column_name, 'UPDATE') AS can_update,
-         has_column_privilege('authenticated', 'public.events', c.column_name, 'INSERT') AS can_insert
+         has_column_privilege('authenticated', 'public.events', c.column_name, 'INSERT') AS can_insert,
+         has_column_privilege('authenticated', 'public.events', c.column_name, 'SELECT') AS can_select_auth,
+         has_column_privilege('anon',          'public.events', c.column_name, 'SELECT') AS can_select_anon
   FROM information_schema.columns c
   WHERE c.table_schema = 'public' AND c.table_name = 'events';
 
@@ -387,27 +390,55 @@ BEGIN
     END IF;
   END LOOP;
 
-  -- (b) THE UNION ASSERT. 20271007100000's deny-set must survive this
-  --     migration's REVOKE-then-GRANT cycle. If the allow-list were ever
-  --     recomputed from the full catalog instead of from live privileges, these
-  --     three would silently come back and SEC-2 would be undone.
-  FOREACH c IN ARRAY ARRAY[
-    'master_qr_token',
-    'photo_delivery_oauth_token_encrypted',
-    'photo_delivery_oauth_expires_at'
-  ] LOOP
-    IF has_column_privilege('authenticated', 'public.events', c, 'SELECT')
-       OR has_column_privilege('anon', 'public.events', c, 'SELECT') THEN
-      bad := array_append(bad, 'sec2-regressed:' || c);
-    END IF;
-    -- ...and the new view must not be the door that re-opens them.
-    IF EXISTS (
-      SELECT 1 FROM information_schema.columns
-      WHERE table_schema = 'public' AND table_name = 'events_host' AND column_name = c
-    ) THEN
-      bad := array_append(bad, 'events_host-reexposes:' || c);
-    END IF;
+  -- (b) THE UNION ASSERT, as a DIFF: the ONLY columns whose SELECT privilege
+  --     this migration may move are the eleven it denies. Everything else must
+  --     come out exactly as it went in.
+  --
+  --     This is deliberately a diff and not a list of "columns other migrations
+  --     closed". An absolute assert would blame THIS migration for a state it
+  --     does not control — and it would also be environment-dependent: in the
+  --     PGlite replay harness the blanket `GRANT ALL ON ALL TABLES` re-opens
+  --     columns that production never granted, so an absolute check fails there
+  --     while passing in prod. The diff is the invariant this file actually
+  --     owns, and it holds identically in both.
+  --
+  --     It still catches the original union bug, which is the point: computing
+  --     the allow-list from the whole catalog (as 20271007100000 did) would move
+  --     master_qr_token from denied to granted, and a moved privilege outside
+  --     the deny-set is exactly what this fails on. Same for SEC-5's
+  --     setnayan_ai_tier_at_purchase (20271007917549), which arrived on this
+  --     table with no SELECT grant and must leave with none.
+  FOR c IN
+    SELECT b.column_name
+      FROM _sec2b_priv_before b
+     WHERE (
+             b.can_select_auth IS DISTINCT FROM
+               has_column_privilege('authenticated', 'public.events', b.column_name, 'SELECT')
+             OR b.can_select_anon IS DISTINCT FROM
+               has_column_privilege('anon', 'public.events', b.column_name, 'SELECT')
+           )
+       AND b.column_name <> ALL (ARRAY[
+             'partner_a_birth_date','partner_a_birth_time',
+             'partner_b_birth_date','partner_b_birth_time',
+             'bazi_birthdata_consent_at',
+             'estimated_budget_centavos','budget_band',
+             'wizard_state',
+             'photo_delivery_folder_id','photo_delivery_folder_name',
+             'photo_delivery_account_email'
+           ])
+  LOOP
+    bad := array_append(bad, 'select-privilege-moved-outside-deny-set:' || c);
   END LOOP;
+
+  -- ...and the eleven must actually have MOVED (granted -> denied). Without
+  -- this, a snapshot taken on an already-locked database would make (b)
+  -- vacuously true.
+  IF NOT EXISTS (
+    SELECT 1 FROM _sec2b_priv_before b
+     WHERE b.column_name = 'estimated_budget_centavos' AND b.can_select_auth
+  ) THEN
+    bad := array_append(bad, 'estimated_budget_centavos was ALREADY denied before this migration — (b) is vacuous');
+  END IF;
 
   -- (c) the GUEST-VISIBLE surface must survive intact. These are the exact
   --     columns lib/events.ts fetchUserEvents embeds and the account switcher
@@ -447,7 +478,7 @@ BEGIN
   --     service-role only. REVOKE SELECT must change NEITHER group.
   FOR c IN
     SELECT b.column_name
-      FROM _sec2b_write_priv_before b
+      FROM _sec2b_priv_before b
      WHERE b.can_update IS DISTINCT FROM
              has_column_privilege('authenticated', 'public.events', b.column_name, 'UPDATE')
         OR b.can_insert IS DISTINCT FROM
@@ -463,7 +494,7 @@ BEGIN
      OR NOT has_column_privilege('authenticated', 'public.events', 'display_name', 'UPDATE') THEN
     bad := array_append(bad, 'lost-host-write:budget/wizard/display_name');
   END IF;
-  IF (SELECT count(*) FROM _sec2b_write_priv_before) = 0 THEN
+  IF (SELECT count(*) FROM _sec2b_priv_before) = 0 THEN
     bad := array_append(bad, 'write-privilege snapshot is empty — assertion (e) would be vacuous');
   END IF;
 
@@ -495,6 +526,35 @@ BEGIN
     END IF;
   END LOOP;
 
+  -- (f2) THE VIEW MUST NOT BE A NEW DOOR. Its projection must be a subset of
+  --      "what authenticated can read on the base table" PLUS "the eleven this
+  --      migration denies". Anything else on it is a column some OTHER
+  --      migration deliberately closed that the view has quietly re-opened —
+  --      master_qr_token and the Drive OAuth token (20271007100000), or
+  --      setnayan_ai_tier_at_purchase (20271007917549, SEC-5's price-tier
+  --      snapshot: service-role only, and NOT something a host needs).
+  --
+  --      Derived from the live catalog rather than a hard-coded list, so a
+  --      future migration that closes another column on this table is inherited
+  --      automatically instead of needing an edit here.
+  FOR c IN
+    SELECT v.column_name
+      FROM information_schema.columns v
+     WHERE v.table_schema = 'public' AND v.table_name = 'events_host'
+       AND NOT has_column_privilege('authenticated', 'public.events', v.column_name, 'SELECT')
+       AND v.column_name <> ALL (ARRAY[
+             'partner_a_birth_date','partner_a_birth_time',
+             'partner_b_birth_date','partner_b_birth_time',
+             'bazi_birthdata_consent_at',
+             'estimated_budget_centavos','budget_band',
+             'wizard_state',
+             'photo_delivery_folder_id','photo_delivery_folder_name',
+             'photo_delivery_account_email'
+           ])
+  LOOP
+    bad := array_append(bad, 'events_host-reexposes-a-closed-column:' || c);
+  END LOOP;
+
   -- (g) the view must be READ-ONLY and closed to anon. It is auto-updatable and
   --     runs with definer rights, so an UPDATE grant here would bypass
   --     couple_can_update_event entirely.
@@ -517,6 +577,7 @@ BEGIN
     AND NOT has_column_privilege('authenticated', 'public.events', c.column_name, 'SELECT')
     AND c.column_name NOT IN (
       'master_qr_token','photo_delivery_oauth_token_encrypted','photo_delivery_oauth_expires_at',
+      'setnayan_ai_tier_at_purchase',
       'partner_a_birth_date','partner_a_birth_time','partner_b_birth_date','partner_b_birth_time',
       'bazi_birthdata_consent_at','estimated_budget_centavos','budget_band','wizard_state',
       'photo_delivery_folder_id','photo_delivery_folder_name','photo_delivery_account_email'

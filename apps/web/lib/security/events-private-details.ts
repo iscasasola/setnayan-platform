@@ -99,6 +99,47 @@ export const SEC2_LOCKED_COLUMNS: readonly string[] = [
 ];
 
 /**
+ * SEC-5's deny-set (20271007917549, PR #3735 — merged and applied in prod while
+ * this branch was open).
+ *
+ * `setnayan_ai_tier_at_purchase` is the price tier snapshotted when the couple
+ * buys Setnayan AI. It exists precisely so the BUYER cannot influence it: SEC-5
+ * revokes UPDATE + INSERT on it and adds a trigger that rejects any write, so
+ * that "the tier we deliver" is provably "the tier they paid for".
+ *
+ * ── DECISION: it stays SERVICE-ROLE-ONLY. Not host-readable, and deliberately
+ *    NOT projected onto public.events_host. ─────────────────────────────────
+ * SEC-5 never granted SELECT on it, and because 20271007100000 had already
+ * replaced the table-level grant with a column list, an `ADD COLUMN` inherits
+ * no grant — so it arrived SELECT-denied by omission. That default is also the
+ * right answer on the merits, so it is being RATIFIED here rather than
+ * inherited silently:
+ *   • Nothing reads it in app code (verified: zero hits across app/, lib/,
+ *     components/). Its only consumers are the SEC-5 guard function and trigger,
+ *     which are SECURITY DEFINER / owner-run and never consult invoker grants.
+ *   • It is an anti-tamper artefact, not information the couple is missing —
+ *     they already know which tier they bought.
+ *   • Putting it on events_host would be the same mistake as re-exposing
+ *     master_qr_token there: building a second door into a column another
+ *     migration deliberately closed.
+ * If a host-facing surface ever needs it (e.g. "you bought tier B"), grant it
+ * explicitly in its own migration and add it to the view — do not let it drift
+ * in via a rebuild.
+ */
+export const SEC5_LOCKED_COLUMNS: readonly string[] = ['setnayan_ai_tier_at_purchase'];
+
+/**
+ * Every `public.events` column deliberately withheld from `authenticated`, from
+ * ALL migrations — the denominator for the coverage tripwire. A column that is
+ * SELECT-denied and absent from this union is an accident, not a decision.
+ */
+export const ALL_DENIED_COLUMNS: readonly string[] = [
+  ...SEC2_LOCKED_COLUMNS,
+  ...SEC5_LOCKED_COLUMNS,
+  ...PRIVATE_SELECT_COLUMNS,
+];
+
+/**
  * The columns a plain GUEST must keep reading on `public.events`. Union of the
  * PostgREST embed in lib/events.ts `fetchUserEvents` and the account switcher's
  * slice — plus `event_date`, which the owner explicitly wants guests to keep
@@ -301,14 +342,34 @@ export function auditPrivateDetailsMigrationSql(
     }
   }
 
-  // The SEC-2 deny-set must be re-asserted, or a recompute could undo it.
-  for (const col of SEC2_LOCKED_COLUMNS) {
-    if (!clean.includes(`'${col}'`)) {
-      findings.push({
-        kind: 'sec2-union-unasserted',
-        detail: `${col} (SEC-2) is not re-asserted — a recomputed allow-list could re-grant it`,
-      });
-    }
+  // ── The union property, checked as a DIFF ─────────────────────────────────
+  // The migration must snapshot SELECT privileges BEFORE the revoke and assert
+  // afterwards that the only ones that moved are its own deny-set. That is what
+  // stops a recomputed allow-list from silently re-granting a column some other
+  // migration closed — master_qr_token (SEC-2) or setnayan_ai_tier_at_purchase
+  // (SEC-5). An earlier draft listed those columns literally instead; that read
+  // as an assertion about state this migration does not control, and it was
+  // environment-dependent (the PGlite harness's blanket GRANT re-opens columns
+  // prod never granted). The diff holds identically everywhere.
+  if (!/can_select_auth/.test(clean) || !/_sec2b_priv_before/.test(clean)) {
+    findings.push({
+      kind: 'union-diff-missing',
+      detail: 'no pre-revoke SELECT-privilege snapshot — the union property cannot be checked',
+    });
+  }
+  if (!clean.includes('select-privilege-moved-outside-deny-set')) {
+    findings.push({
+      kind: 'union-diff-unasserted',
+      detail: 'the snapshot is never diffed — a recomputed allow-list could re-grant a closed column undetected',
+    });
+  }
+  // ...and the same property for the view, which is the other way a closed
+  // column can come back.
+  if (!clean.includes('events_host-reexposes-a-closed-column')) {
+    findings.push({
+      kind: 'view-reexposure-unasserted',
+      detail: 'events_host is never checked against the base-table grants — it could re-expose a closed column',
+    });
   }
 
   return findings;

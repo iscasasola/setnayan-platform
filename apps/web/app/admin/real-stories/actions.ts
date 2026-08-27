@@ -10,6 +10,7 @@ import {
 } from '@/lib/editorial-event-types';
 import { emitNotification } from '@/lib/notification-emit';
 import { sendVendorFeaturedInStoryEmail } from '@/lib/vendor-email-triggers';
+import { eventWordsFor } from '@/app/[slug]/_lib/event-words';
 
 const APP_URL =
   process.env.NEXT_PUBLIC_APP_URL ?? 'https://setnayan-platform-web.vercel.app';
@@ -68,7 +69,7 @@ async function requireAdmin() {
 
 /**
  * Re-assert the RA 10173 showcase-eligibility gate for a single event before
- * featuring it — consented couple member, past T+30d, wedding, public slug.
+ * featuring it — consented host member, past T+30d, an allowed kind, public slug.
  * Returns the display name (for the toast) or null if it doesn't qualify.
  * Honesty lock: the curated sample is an in-code constant with no events row,
  * so it can never reach this path.
@@ -119,7 +120,7 @@ async function assertEligibleShowcase(
 }
 
 /**
- * Notify the couple (every couple-type event member) that their wedding was
+ * Notify the host (every couple-type event member) that their event was
  * featured on Stories (Notification Foundation · Phase B). Deep-links to
  * the public showcase index. Best-effort: a failed notification never affects
  * the feature write that already landed. Fired on feature only — a pure admin
@@ -130,6 +131,9 @@ async function notifyCoupleShowcaseFeatured(
   admin: ReturnType<typeof createAdminClient>,
   eventId: string,
   displayName: string,
+  /** The event's own word — the title said "Your wedding is featured" to every
+   *  kind of host, on a shelf that refuses no event type. */
+  eventWord: string,
 ): Promise<void> {
   try {
     const { data: members } = await admin
@@ -147,7 +151,7 @@ async function notifyCoupleShowcaseFeatured(
         emitNotification({
           userId,
           type: 'showcase_featured',
-          title: 'Your wedding is featured on Stories',
+          title: `Your ${eventWord} is featured on Stories`,
           body: `${displayName} is now featured in the Setnayan Stories showcase. Couples planning their own day will see your story.`,
           relatedUrl: '/realstories',
         }),
@@ -171,6 +175,8 @@ async function notifyCreditedVendorsShowcaseFeatured(
   eventId: string,
   slug: string,
   displayName: string,
+  /** The event's own word, so the email does not call a wake a wedding. */
+  eventWord: string,
 ): Promise<void> {
   try {
     const { data: rows } = await admin
@@ -194,19 +200,21 @@ async function notifyCreditedVendorsShowcaseFeatured(
 
     const storyUrl = `${APP_URL}/${slug}`;
     await Promise.all(
-      eligible.map((vpid) => sendVendorFeaturedInStoryEmail(vpid, storyUrl, displayName)),
+      eligible.map((vpid) =>
+        sendVendorFeaturedInStoryEmail(vpid, storyUrl, displayName, eventWord),
+      ),
     );
   } catch (e) {
     console.error('[real-stories] credited-vendor featured email failed:', e);
   }
 }
 
-/** Pin or unpin a wedding on /realstories. */
+/** Pin or unpin an event on /realstories. */
 export async function setShowcaseFeatured(formData: FormData) {
   const user = await requireAdmin();
   const eventId = String(formData.get('event_id') ?? '').trim();
   const feature = String(formData.get('feature') ?? '') === '1';
-  if (!UUID_RE.test(eventId)) redirectBack('error', 'Unknown wedding.');
+  if (!UUID_RE.test(eventId)) redirectBack('error', 'Unknown event.');
 
   const admin = createAdminClient();
 
@@ -215,7 +223,7 @@ export async function setShowcaseFeatured(formData: FormData) {
     if (!name) {
       redirectBack(
         'error',
-        'That wedding no longer qualifies for Real Stories (consent withdrawn, slug removed, or inside the 30-day grace window). It can’t be featured.',
+        'That event no longer qualifies for Stories (consent withdrawn, slug removed, or inside the 30-day grace window). It can’t be featured.',
         eventId,
       );
     }
@@ -223,10 +231,16 @@ export async function setShowcaseFeatured(formData: FormData) {
     // feature, not on a re-feature/rank tweak) + the slug for the story link.
     const { data: priorEv } = await admin
       .from('events')
-      .select('slug, showcase_featured_at')
+      .select('slug, showcase_featured_at, event_type')
       .eq('event_id', eventId)
       .maybeSingle();
     const wasAlreadyFeatured = Boolean(priorEv?.showcase_featured_at);
+    // The event's own word for the two messages this action sends. Resolved
+    // once, from the read that was already happening — the type was in scope
+    // in `assertEligibleShowcase` too (it tests it) and was thrown away.
+    const eventWord = (
+      await eventWordsFor((priorEv?.event_type as string | null) ?? null)
+    ).eventWord;
 
     const { error } = await admin
       .from('events')
@@ -242,7 +256,7 @@ export async function setShowcaseFeatured(formData: FormData) {
       actor_user_id: user.id,
     });
     // Tell the couple they've been featured (best-effort · never blocks).
-    await notifyCoupleShowcaseFeatured(admin, eventId, name as string);
+    await notifyCoupleShowcaseFeatured(admin, eventId, name as string, eventWord);
     // Tell the credited vendors too — only on the first feature, and only if the
     // event still has a public slug to link the story (best-effort · never blocks).
     if (!wasAlreadyFeatured && priorEv?.slug) {
@@ -251,6 +265,7 @@ export async function setShowcaseFeatured(formData: FormData) {
         eventId,
         priorEv.slug as string,
         name as string,
+        eventWord,
       );
     }
     revalidatePath('/realstories');
@@ -274,7 +289,7 @@ export async function setShowcaseFeatured(formData: FormData) {
   });
   revalidatePath('/realstories');
   revalidatePath(BASE);
-  redirectBack('ok', 'Removed from the Real Stories feature list. The wedding stays published at its own page.', eventId);
+  redirectBack('ok', 'Removed from the Stories feature list. The event stays published at its own page.', eventId);
 }
 
 /**
@@ -285,7 +300,7 @@ export async function setShowcaseFeatured(formData: FormData) {
 export async function setShowcaseRank(formData: FormData) {
   const user = await requireAdmin();
   const eventId = String(formData.get('event_id') ?? '').trim();
-  if (!UUID_RE.test(eventId)) redirectBack('error', 'Unknown wedding.');
+  if (!UUID_RE.test(eventId)) redirectBack('error', 'Unknown event.');
 
   const raw = String(formData.get('rank') ?? '').trim();
   let rank: number | null = null;
@@ -304,9 +319,9 @@ export async function setShowcaseRank(formData: FormData) {
     .select('display_name, showcase_featured_at')
     .eq('event_id', eventId)
     .maybeSingle();
-  if (!ev) redirectBack('error', 'Wedding not found.', eventId);
+  if (!ev) redirectBack('error', 'Event not found.', eventId);
   if (!ev.showcase_featured_at) {
-    redirectBack('error', 'Feature this wedding first, then set its order.', eventId);
+    redirectBack('error', 'Feature this event first, then set its order.', eventId);
   }
 
   const { error } = await admin
@@ -324,7 +339,7 @@ export async function setShowcaseRank(formData: FormData) {
   });
   revalidatePath('/realstories');
   revalidatePath(BASE);
-  const name = (ev.display_name as string | null)?.trim() || 'This wedding';
+  const name = (ev.display_name as string | null)?.trim() || 'This event';
   redirectBack(
     'ok',
     rank === null ? `${name}: order cleared.` : `${name}: order set to ${rank}.`,

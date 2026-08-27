@@ -3,6 +3,7 @@ import { type NextRequest } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { formatEventDate } from '@/lib/events';
 import { loadEditorialData } from '@/app/[slug]/_components/editorial/data';
+import { articleFor, eventWordsFor } from '@/app/[slug]/_lib/event-words';
 import {
   renderRealStoryOgJpeg,
   renderCoupleMonogramOgJpeg,
@@ -87,8 +88,23 @@ export async function GET(
     // A PUBLISHED editorial → the editorial card (hero photo + scrim).
     const data = await loadEditorialData(event.event_id);
     if (data?.published) {
+      // 🚨 THIS SAID "A wedding in Cebu" FOR EVERY KIND OF STORY. The editorial
+      // shelf refuses no event type — `EDITORIAL_EXCLUDED_EVENT_TYPES` is
+      // deliberately EMPTY on the owner's 2026-08-15 ruling ("all sixteen
+      // kinds"), and this route's own gate is `data.published`, which asks the
+      // editorial's status and nothing about its type. So a published wake in
+      // Cebu unfurled on Facebook as "A wedding in Cebu", and the 1080×1920
+      // story card the family downloads to post said the same.
+      //
+      // `data.eventType` was on the object the whole time, seven lines from
+      // `venueCity` in the loader, and its own docblock exists because this
+      // exact class of bug already produced "Mateo Turns Seven Are Married".
+      //
+      // 🔑 `articleFor` because the noun is resolved now: "An anniversary in
+      // Cebu", not "A anniversary in Cebu".
+      const words = await eventWordsFor(data.eventType);
       const descriptor = data.venueCity
-        ? `A wedding in ${data.venueCity}`
+        ? `${articleFor(words.eventWord) === 'an' ? 'An' : 'A'} ${words.eventWord} in ${data.venueCity}`
         : 'A Setnayan Real Story';
       const jpeg = await renderRealStoryOgJpeg(
         {

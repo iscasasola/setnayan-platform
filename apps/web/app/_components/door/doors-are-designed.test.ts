@@ -362,17 +362,34 @@ test('no door mounts an app bottom bar', () => {
  *
  * ⛔ THE FILE SET IS DERIVED, NOT THE `DOORS` LIST ABOVE. This file's own
  * docblock records why: *a hand-enumerated list is a list of the doors you
- * thought of*, and that list has already missed three real doors. A door for
- * THIS rule is simply a file that imports the shared shell — so a door added
- * tomorrow is covered on the day it is written, with nobody remembering to add
- * it. (Measured: 23 files, against the 20 hand-listed above.)
+ * thought of*, and that list has already missed three real doors. So a door
+ * added tomorrow is covered on the day it is written, with nobody remembering
+ * to add it.
  *
- * 🛡 AND IT HAS A FLOOR. A derived sweep that stops matching finds nothing and
- * reports a clean pass — the exact failure this repo keeps paying for. Below
- * the floor it FAILS instead.
+ * 🚨 BUT DERIVING ON THE SHELL IMPORT ALONE WAS NOT WIDE ENOUGH, AND A REAL
+ * DOOR PROVED IT. The first cut of this rule claimed exactly that coverage —
+ * and it derived over PORTED doors, not over DOORS. `/vendor/lock/[token]` is
+ * what a couple sees after scanning a supplier's Locked QR in person; it never
+ * adopted the shared shell, so it was invisible to this sweep while rendering
+ * `Wedding date` and "Locking in sets your **wedding** date to …" to every
+ * event type — including the family who had just paid a caterer for a wake.
+ *
+ * 🔑 A DERIVED GUARD IS ONLY AS WIDE AS THE PROPERTY IT DERIVES ON. Adopting
+ * the shell is a thing a door can decline to do. So there is a SECOND
+ * derivation on something a token door cannot avoid being: **its own route
+ * carries a `[token]` segment**. That is what makes it a door — a stranger
+ * arrives holding a secret from a link or a QR, with no session — and no file
+ * can opt out of its own path.
+ *
+ * 🛡 AND EACH HAS ITS OWN FLOOR. A derived sweep that stops matching finds
+ * nothing and reports a clean pass — the exact failure this repo keeps paying
+ * for. Below either floor the rule FAILS instead.
  */
 const DOOR_IMPORT = /from\s+['"]@\/app\/_components\/door\/door-shell['"]/;
 const DOOR_FLOOR = 15;
+/** A route segment literally named `[token]` — the second derivation. */
+const TOKEN_ROUTE = /(^|\/)\[token\]\//;
+const TOKEN_DOOR_FLOOR = 10;
 
 /**
  * 🔑 THE PLURALS ARE PART OF THE PATTERN. A sibling guard spelt these singular
@@ -388,8 +405,49 @@ const WEDDING_WORD = /\b(weddings?|couples?|brides?|grooms?)\b/i;
  * the second, `{name} …their wedding…` is invisible; without the third,
  * `<Perk>…couples…</Perk>` is.
  */
+/**
+ * A MACHINE TOKEN, NOT A WORD SOMEBODY READS.
+ *
+ * 🪤 THE SECOND DERIVATION FOUND TWO OFFENDERS ON ITS FIRST RUN AND BOTH WERE
+ * FALSE ALARMS, in the same file: `from '@/lib/vendor-couple-invite'` — the
+ * word inside a MODULE PATH — and `/signup?as=couple&next=…`, a URL query
+ * param that is a signup ROLE discriminator and load-bearing. The `quoted`
+ * branch matched them because an import specifier and a URL are both quoted
+ * strings.
+ *
+ * ⚖ A guard that cries wolf teaches you to skim past the one time it is right,
+ * so this is narrowed — but narrowed on the SEPARATOR, never on the file. A
+ * word a person reads is preceded by a space, a quote or nothing; a word inside
+ * a path or a query string is preceded by `/`, `=`, `&`, `-`, `.`, `_` or `?`.
+ * Real copy ("your wedding", "the couple's") is untouched by that test, which
+ * is why it narrows without blinding.
+ */
+const MACHINE_PREFIX = /[/=&?.\-_]/;
+
+/** An import specifier is never rendered — and it is the whole line. */
+const IS_IMPORT = /^\s*(import|export)\b[^=]*\bfrom\s*['"]/;
+
+/** Does the wedding word appear here as a WORD rather than inside a token? */
+const hasReadableWord = (s: string): boolean => {
+  const re = new RegExp(WEDDING_WORD.source, 'gi');
+  for (const m of s.matchAll(re)) {
+    const before = m.index > 0 ? s[m.index - 1]! : '';
+    if (!MACHINE_PREFIX.test(before)) return true;
+  }
+  return false;
+};
+
+/**
+ * What a PERSON reads, as opposed to what the file merely contains. The anchor
+ * is tried three ways because a line of copy rarely begins with its own words:
+ * raw · with `{…}` interpolations removed · with JSX tags removed too. Without
+ * the second, `{name} …their wedding…` is invisible; without the third,
+ * `<Perk>…couples…</Perk>` is.
+ */
 const readsAsText = (line: string): boolean => {
   const t = line.trim();
+  if (IS_IMPORT.test(t)) return false;
+  if (!hasReadableWord(t)) return false;
   const noInterp = t.replace(/\{[^{}]*\}/g, '');
   const noTags = noInterp.replace(/<[^<>]*>/g, ' ').trim();
   const anchored = new RegExp(`^[^<>{}=(]*${WEDDING_WORD.source}`, 'i');
@@ -420,24 +478,55 @@ const ALLOWED_DOOR_LINES: ReadonlyArray<{ file: string; snippet: string }> = [
   { file: 'vendor/claim/[token]/page.tsx', snippet: 'Couples browsing the marketplace' },
 ];
 
-function doorFiles(): Array<{ rel: string; src: string }> {
-  const out: Array<{ rel: string; src: string }> = [];
+type DoorFile = { rel: string; src: string; byShell: boolean; byToken: boolean };
+
+/**
+ * Every door, by EITHER derivation — union, never intersection.
+ *
+ * 🔑 The two overlap heavily and that is the point: a door that adopted the
+ * shell is caught by the first, a token door that never did is caught by the
+ * second, and one that is both is simply counted once. Each derivation is
+ * counted SEPARATELY below so that one of them silently going to zero cannot
+ * hide behind the other's tally.
+ */
+function doorFiles(): DoorFile[] {
+  const out: DoorFile[] = [];
   for (const file of TSX_FILES) {
     const raw = readFileSync(file, 'utf8');
-    if (!DOOR_IMPORT.test(raw)) continue;
-    out.push({ rel: file.slice(APP.length + 1), src: code(raw) });
+    const rel = file.slice(APP.length + 1);
+    const byShell = DOOR_IMPORT.test(raw);
+    // ⚠ Tested against the ROUTE, not the file name — every one of these is
+    // `page.tsx`, so a basename test would match nothing at all.
+    const byToken = TOKEN_ROUTE.test(rel);
+    if (!byShell && !byToken) continue;
+    out.push({ rel, src: code(raw), byShell, byToken });
   }
   return out;
 }
 
 test('no door tells a mourner they are looking at a wedding', () => {
   const doors = doorFiles();
+  // 🛡 EACH DERIVATION IS FLOORED SEPARATELY. A single combined count lets one
+  // half go to zero while the other keeps the total above the line — which is
+  // a sweep that has silently stopped covering a whole class of door, reading
+  // as a clean pass. Print both so the numbers are visible, not inferred.
+  const shellDoors = doors.filter((d) => d.byShell).length;
+  const tokenDoors = doors.filter((d) => d.byToken).length;
+  console.log(
+    `  doors: ${doors.length} total · ${shellDoors} by DoorShell import · ${tokenDoors} by [token] route`,
+  );
   assert.ok(
-    doors.length >= DOOR_FLOOR,
-    `Only ${doors.length} doors found (floor ${DOOR_FLOOR}). This rule DERIVES ` +
-      'its file set from the DoorShell import; a sweep that has stopped matching ' +
-      'finds nothing and reads exactly like a clean pass. Fix the derivation, ' +
-      'never the floor.',
+    shellDoors >= DOOR_FLOOR,
+    `Only ${shellDoors} doors found by the DoorShell import (floor ${DOOR_FLOOR}). ` +
+      'A sweep that has stopped matching finds nothing and reads exactly like a ' +
+      'clean pass. Fix the derivation, never the floor.',
+  );
+  assert.ok(
+    tokenDoors >= TOKEN_DOOR_FLOOR,
+    `Only ${tokenDoors} token-gated doors found (floor ${TOKEN_DOOR_FLOOR}). This ` +
+      'second derivation exists because /vendor/lock/[token] never adopted the ' +
+      'shared shell and was invisible to the first one while telling every ' +
+      'event type it was a wedding. Fix the derivation, never the floor.',
   );
   const offenders: string[] = [];
   for (const { rel, src } of doors) {

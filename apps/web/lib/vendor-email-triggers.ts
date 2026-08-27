@@ -469,35 +469,58 @@ export async function sendVendorSlowResponseEmail(
 }
 
 // ---------------------------------------------------------------------------
-// 8. Featured in a Real Wedding Story → credited vendor
+// 8. Featured in a Story → credited vendor
 // ---------------------------------------------------------------------------
 
 /**
- * Tells a credited vendor that one of their weddings has been featured on
- * Setnayan's Real Stories — the marketing payoff of the Featured-in-Real-Stories
- * benefit. The couple is notified separately (admin/real-stories action); this
- * is the vendor-facing half. Best-effort: callers ignore the result so a failed
- * send never blocks the admin feature action.
+ * Tells a credited vendor that an event they worked on has been featured on
+ * Setnayan's Stories — the marketing payoff of the Featured-in-Stories benefit.
+ * The couple is notified separately (admin/real-stories action); this is the
+ * vendor-facing half. Best-effort: callers ignore the result so a failed send
+ * never blocks the admin feature action.
+ *
+ * 🚨 IT SAID "wedding" FOUR TIMES, ON A SHELF THAT REFUSES NO EVENT TYPE.
+ * `EDITORIAL_EXCLUDED_EVENT_TYPES` is deliberately EMPTY on the owner's
+ * 2026-08-15 ruling, the five `.eq('event_type','wedding')` filters that once
+ * scoped this were removed with it, and the publish gate now asks
+ * `editorialAllowsEventType`, which admits every kind. So a caterer who worked
+ * a wake was told their "wedding" had been featured, and that "a featured
+ * wedding is a great proof point".
+ *
+ * ⚠ AND THE PRODUCT HAD ALREADY RENAMED THE SHELF. Every user-visible string
+ * elsewhere — the page title, its OG cards, the couple's opt-in panel, the
+ * couple's own notification — says **Stories**. This email carried the last two
+ * occurrences of "Real Wedding Stories" in the product.
+ *
+ * ⛔ "every couple browsing for inspiration" is LEFT ALONE. That names
+ * SETNAYAN'S CUSTOMER BASE, not the reader's event — whether Setnayan still
+ * describes its customers as couples now it serves seventeen kinds is a
+ * positioning call and the owner's, exactly as the doors guard ruled for the
+ * four lines it pardons rather than rewrites.
  */
 export async function sendVendorFeaturedInStoryEmail(
   vendorProfileId: string,
   storyUrl: string,
   coupleLabel: string,
+  /** The event's own word — 'wedding' · 'wake' · 'debut'. Resolved by the
+   *  caller from the event's profile; falls back to the generic 'event'. */
+  eventWord: string,
 ): Promise<SendEmailResult> {
   const contact = await fetchVendorContact(vendorProfileId);
   if (!contact) return { ok: false, reason: 'send_failed', error: 'vendor contact not found' };
+  const word = eventWord.trim() || 'event';
 
   const text = [
     `Hi ${contact.businessName},`,
     ``,
-    `Good news — ${coupleLabel}'s wedding, which you worked on, has been`,
-    `featured on Setnayan's Real Wedding Stories. Your work is credited in the`,
+    `Good news — ${coupleLabel}'s ${word}, which you worked on, has been`,
+    `featured on Setnayan's Stories. Your work is credited in the`,
     `story, in front of every couple browsing for inspiration.`,
     ``,
     `See the story (and your credit):`,
     storyUrl,
     ``,
-    `Share it with your own audience — a featured wedding is a great proof point.`,
+    `Share it with your own audience — a featured story is a great proof point.`,
     ``,
     `—`,
     `Set na 'yan.`,
@@ -506,7 +529,7 @@ export async function sendVendorFeaturedInStoryEmail(
 
   return sendEmail({
     to: contact.email,
-    subject: `Your work is featured in a Setnayan Real Wedding Story`,
+    subject: `Your work is featured in a Setnayan Story`,
     text,
   });
 }

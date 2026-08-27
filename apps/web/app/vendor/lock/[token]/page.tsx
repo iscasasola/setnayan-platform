@@ -12,6 +12,7 @@ import {
 } from '@/lib/vendors';
 import { DUE_ANCHOR_LABELS, type DueAnchor } from '@/lib/vendor-service-payment-schedules';
 import { getEventTypeVocab } from '@/lib/event-types-db';
+import { eventWordsFor, eventWordsForEvent } from '@/app/[slug]/_lib/event-words';
 import { formatEventDate } from '@/lib/events';
 import { getVendorAvailableDays, formatDayKey } from '@/lib/vendor-availability';
 import { displayUrlForStoredAsset } from '@/lib/uploads';
@@ -93,10 +94,27 @@ export default async function VendorLockPage({ params, searchParams }: Props) {
   const paid = Number(tok.initial_paid_php ?? 0);
   const agreedDate = (tok.event_date as string | null) ?? null;
   const scope = (tok.service_description as string | null) ?? null;
-  // QR fast-lane: the type the QR already carries (default wedding when the
-  // vendor left it "Any"). Pre-seeds create-event so the couple skips the
-  // type step.
-  const eventTypeKey = (tok.event_type as string | null) || 'wedding';
+  // QR fast-lane: the type the QR already carries. Pre-seeds create-event so
+  // the couple skips the type step.
+  //
+  // 🔑 NULL WHEN THE VENDOR LEFT IT "ANY", AND THAT IS THE POINT. It used to
+  // default to 'wedding', which is not a fallback but a GUESS — and it was
+  // spent on the one screen where the guess is visible: a family arranging a
+  // wake, with no event yet, pressed "Set up your event" and was walked into
+  // the wedding wizard. An unseeded picker asks them; a wrong seed answers for
+  // them. The date label below is resolved from the same value, so both stay
+  // silent about the kind of day when the QR does not say.
+  const eventTypeKey = (tok.event_type as string | null) ?? null;
+
+  // "Wedding date" · "Wake date" · "Birthday date" — the event's own word,
+  // resolved the way every other token door does it (the pattern ported to
+  // /host/accept/[token]). Only the first letter is capitalised, matching the
+  // guest tree's convention. With no type on the token we know nothing about
+  // the occasion, so the label stays the neutral "Event date".
+  const dateWords = eventTypeKey ? await eventWordsFor(eventTypeKey) : null;
+  const dateLabel = dateWords
+    ? `${dateWords.eventWord.charAt(0).toUpperCase()}${dateWords.eventWord.slice(1)} date`
+    : 'Event date';
 
   const eventTypes = tok.event_type ? await getEventTypeVocab() : [];
   const eventTypeLabel = tok.event_type
@@ -191,7 +209,7 @@ export default async function VendorLockPage({ params, searchParams }: Props) {
         </div>
         {agreedDate ? (
           <div className="mt-1 flex items-baseline justify-between">
-            <span className="text-sm text-ink/60">Wedding date</span>
+            <span className="text-sm text-ink/60">{dateLabel}</span>
             <span className="text-sm font-medium text-ink">
               {formatEventDate(agreedDate, 'en-PH')}
             </span>
@@ -335,7 +353,9 @@ async function ClaimForm({
   nextPath: string;
   adminClient: ReturnType<typeof createAdminClient>;
   agreedDate: string | null;
-  eventTypeKey: string;
+  /** NULL when the QR carries no type — then create-event asks rather than
+   *  being pre-seeded with a guess. */
+  eventTypeKey: string | null;
 }) {
   const hostEvents = await listHostEvents(adminClient, userId);
 
@@ -346,7 +366,9 @@ async function ClaimForm({
           Create your event first, then we’ll lock the vendor into it.
         </p>
         <Link
-          href={`/dashboard/create-event?event_type=${encodeURIComponent(eventTypeKey)}&next=${encodeURIComponent(nextPath)}`}
+          href={`/dashboard/create-event?${
+            eventTypeKey ? `event_type=${encodeURIComponent(eventTypeKey)}&` : ''
+          }next=${encodeURIComponent(nextPath)}`}
           className="mt-4 inline-flex w-full items-center justify-center rounded-xl bg-ink px-4 py-2.5 text-sm font-medium text-cream hover:bg-ink/90"
         >
           Set up your event
@@ -356,7 +378,7 @@ async function ClaimForm({
   }
 
   // Per-event date resolution (owner 2026-07): a Locked QR carries the agreed
-  // wedding date, so tell the couple — before they lock in — what picking each
+  // event date, so tell the couple — before they lock in — what picking each
   // event does to their date and how many shortlisted services may not be free
   // on it. Nothing is committed here; the claim RPC applies it on submit.
   const metaById = new Map<string, EventDateMeta>();
@@ -387,11 +409,19 @@ async function ClaimForm({
           meta?.date_window_end != null &&
           agreedDate >= meta.date_window_start &&
           agreedDate <= meta.date_window_end);
+      // 🔑 RESOLVED FROM THE EVENT, NOT FROM THE TOKEN. This sentence is about
+      // the celebration the couple is picking in the list beside it, and the
+      // two are independent: a supplier whose QR says "wedding" can be locked
+      // into the same person's wake. The other two arms of this ternary were
+      // already type-neutral — only the third asserted a wedding, so which
+      // sentence a mourner read depended on whether their event happened to
+      // have a date set.
+      const evWords = await eventWordsForEvent(ev.event_id);
       const message = inOptions
         ? `Locking in finalizes your date to ${fmt} — one of your options.`
         : ev.event_date
           ? `Locking in changes your date to ${fmt}.`
-          : `Locking in sets your wedding date to ${fmt}.`;
+          : `Locking in sets your ${evWords.eventWord} date to ${fmt}.`;
       const compat = await countIncompatibleShortlist(adminClient, ev.event_id, agreedDate);
       const warn =
         compat.incompatible > 0

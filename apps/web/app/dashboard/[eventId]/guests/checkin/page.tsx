@@ -4,6 +4,7 @@ import { ReadRefusedNotice } from '@/app/dashboard/[eventId]/_components/read-re
 import { redirect } from 'next/navigation';
 import { ArrowLeft, Gift, QrCode } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { loadRoleNames } from '@/lib/role-names.server';
 import { resolveRoleSetForEvent } from '@/lib/event-type-profile';
 import { eventHasSides } from '@/lib/guest-side-question';
@@ -144,7 +145,10 @@ export default async function CheckinDeskPage({ params }: Props) {
     // Suppliers: the time each said they arrive and are done (cut 5, the venue's wall clock).
     supabase.from('supplier_own_times').select('vendor_profile_id, arrive_clock, done_clock').eq('event_id', eventId),
     // Team + Who runs the desk: the event's live seats, named off this same roster by guest_id.
-    supabase
+    // 🔒 Service client, scoped by event, read ONLY here — after the door-crew gate and the delegate gate above, the
+    // way every host door reads seats (lib/people-with-access.server.ts). The user client is refused: `guest_id` has
+    // no grant to authenticated (migration 20271251336140), so this read failed for every host (Admin › Problems, D7e).
+    createAdminClient()
       .from('event_moderators')
       .select('user_id, guest_id, role_subtype')
       .eq('event_id', eventId)

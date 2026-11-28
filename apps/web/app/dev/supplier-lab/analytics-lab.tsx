@@ -25,7 +25,8 @@ import { dayBuckets, monthBuckets, type GrowthWindow } from '@/lib/analytics-gro
 import { buildGrowthRecs, type GrowthRecOpts, type GrowthRecStats } from '@/lib/vendor-growth-recs';
 import { cardSells, lostDates, monthsAhead, quietCard, quoteStates, replyVsBooked, slowMonth, type NewGraphs } from '@/lib/vendor-analytics-graphs';
 import { buildVendorHealthComposite, unmeasuredVendorHealthComposite, type VendorHealthComposite } from '@/lib/vendor-health-composite';
-import { milestoneLadder, stepName, type TrackerFacts } from '@/lib/shop-badges';
+import type { TrackerFacts } from '@/lib/shop-badges';
+import { badgeGoal } from '@/lib/shop-badge-shelf';
 import type { SourceSlice } from '@/lib/vendor-funnel';
 import type { SourceAttribution } from '@/lib/vendor-source-attribution';
 import type { GrowthSeries } from '@/lib/vendor-growth-series';
@@ -212,14 +213,13 @@ function base(): Omit<GrowthInputs, 'totals30' | 'totalsBefore30' | 'totals12'> 
 }
 
 function badgeFacts(f: TrackerFacts): GrowthInputs['badges'] {
-  const ladder = f.completedEvents === null ? null : milestoneLadder(f.completedEvents);
+  const goal = f.completedEvents === null ? null : badgeGoal('completed_bookings', f.completedEvents);
   return {
     verified: f.verified,
     completedEvents: f.completedEvents,
-    earned: ladder?.earned ?? null,
-    earnedName: ladder?.earned ? stepName(ladder.earned) : null,
-    next: ladder?.next ?? null,
-    nextName: ladder?.next ? stepName(ladder.next) : null,
+    earnedWord: goal?.reachedWord ?? null,
+    next: goal?.nextStep ?? null,
+    nextWord: goal?.nextShort ?? null,
   };
 }
 

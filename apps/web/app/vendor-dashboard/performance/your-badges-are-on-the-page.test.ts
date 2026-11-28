@@ -76,7 +76,8 @@ test('3 · the tracker facts are read once on the Shop tab; Analytics reads them
   assert.equal([...shop.matchAll(/readShopTrackerFacts\(/g)].length, 1, 'the Shop tab reads the tracker facts more than once');
   const section = src('app/vendor-dashboard/performance/_components/one-analytics-section.tsx');
   assert.equal([...section.matchAll(/readShopTrackerFacts\(/g)].length, 1, 'the Analytics section reads the tracker facts more than once');
-  assert.match(section, /const ladder = badgeFacts && badgeFacts\.completedEvents !== null \? milestoneLadder\(badgeFacts\.completedEvents\) : null;/);
+  // S1 (29 Nov): the ring is the Completed bookings badge's own goal — the-badge-ring-says-the-shelf-goal.test.ts.
+  assert.match(section, /const goal = badgeFacts && badgeFacts\.completedEvents !== null \? badgeGoal\('completed_bookings', badgeFacts\.completedEvents\) : null;/);
 });
 
 test('4 · Today’s earned line stays', () => {

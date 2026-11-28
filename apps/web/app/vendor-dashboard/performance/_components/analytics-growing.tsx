@@ -421,9 +421,7 @@ export function graphSpecsFor({ view, graphs, win }: { view: GrowthView; graphs:
               {view.badgeRing.have ? <HeldCount value={view.badgeRing.have} id="ag:ring:badgeN" delay={120} className="ag-ringn" /> : <b style={{ fontSize: 17 }}>0</b>}
             </ProgressRing>
             <span className="ag-rt">
-              <span className="ag-title">
-                {formatCount(view.badgeRing.have)} of {formatCount(view.badgeRing.goal)} events
-              </span>
+              <span className="ag-title">{view.badgeRing.title}</span>
               <span className="ag-line">Next badge: {view.badgeRing.goalWord}</span>
             </span>
           </span>

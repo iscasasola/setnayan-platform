@@ -38,12 +38,15 @@ export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
  * 🧾 THE ORDER SLIP'S SMALL LINE, BY THE ORDER'S REAL STATE (C4, walk 27 Nov 2026). "Becomes your transaction receipt
  * once the payment is confirmed." is true ONLY while the payment is unconfirmed (`awaiting_payment` / `submitted`). A
  * `paid` or `fulfilled` order used to say it too — telling a host whose money HQ confirmed that it was not confirmed.
- * Those two get NO line (null) until the owner rules on the paid wording (held as "C4 exact wording"); every other
- * state keeps the line it had. No sentence here is new.
+ * Those two now say "Paid. This is your receipt." — the owner's ruling, 29 Nov 2026 (DECISION_LOG "C4"); every other
+ * state keeps the line it had.
  */
-export function orderSlipLegal(status: OrderStatus): string | null {
+/** C4 — owner ruling 29 Nov 2026, verbatim. */
+export const PAID_SLIP_LINE = 'Paid. This is your receipt.';
+
+export function orderSlipLegal(status: OrderStatus): string {
   if (status === 'awaiting_payment' || status === 'submitted') return 'Becomes your transaction receipt once the payment is confirmed.';
-  if (status === 'paid' || status === 'fulfilled') return null;
+  if (status === 'paid' || status === 'fulfilled') return PAID_SLIP_LINE;
   return 'No transaction receipt — no payment was confirmed for this order.';
 }
 

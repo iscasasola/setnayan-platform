@@ -17,8 +17,8 @@ test('an unpaid order (awaiting payment / submitted) says it becomes the receipt
   for (const s of ['awaiting_payment', 'submitted'] as const) assert.equal(orderSlipLegal(s), UNCONFIRMED, s);
 });
 
-test('a paid or fulfilled order never says the payment is unconfirmed — no line until the owner words it', () => {
-  for (const s of ['paid', 'fulfilled'] as const) assert.equal(orderSlipLegal(s), null, s);
+test('a paid or fulfilled order says "Paid. This is your receipt." (owner, 29 Nov) — never that the payment is unconfirmed', () => {
+  for (const s of ['paid', 'fulfilled'] as const) assert.equal(orderSlipLegal(s), 'Paid. This is your receipt.', s);
 });
 
 test('every other state keeps the line it had (no receipt, no payment confirmed)', () => {

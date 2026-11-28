@@ -8726,7 +8726,7 @@ export function SeatingEditor({
             </h2>
             <p className="text-sm text-ink/70">
               {formatCount(seatedNow)} {seatedNow === 1 ? 'guest has' : 'guests have'} a seat.
-              {lockedCount > 0 ? ` ${formatCount(lockedCount)} locked ${lockedCount === 1 ? 'seat stays' : 'seats stay'} either way.` : ''} You see the plan before anything is saved.
+              {lockedCount > 0 ? ` ${formatCount(lockedCount)} locked ${lockedCount === 1 ? 'seat stays' : 'seats stay'} either way.` : ''} You see the plan first.
             </p>
             <div className="flex flex-col gap-2">
               <ActionButton tone="brand" main icon={Sparkles} label={`Only the unseated (${formatCount(unseatedComing)})`} onClick={() => openArrangePreview('unseated')} data-seat-arrange-scope="unseated" className="w-full" />

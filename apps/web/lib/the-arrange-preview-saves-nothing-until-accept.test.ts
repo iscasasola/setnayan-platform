@@ -38,6 +38,7 @@ test('2 · the ask opens the preview, and opening it writes nothing', () => {
   const open = ED.slice(ED.indexOf('const openArrangePreview = ('), ED.indexOf('const askPreview = '));
   assert.doesNotMatch(open, /autoArrange\(|setPositions\(|setBooths\(|startTransition\(/, 'opening the preview saved or moved something');
   assert.match(open, /askPreview\(\{ scope, layout, before, note: overflowNote, locked: keep \}\);/);
+  assert.match(open, /if \(!rect \|\| rect\.width === 0 \|\| rect\.height === 0\) return askPreview\(\{ scope, layout: \{\}, before: \{\}, note: '', locked: keep \}\);/, 'Seats › List (no floor drawn) never opens the preview');
   const ask = ED.slice(ED.indexOf('const askPreview = '), ED.indexOf('const closePreview = '));
   assert.match(ask, /\(arrangeCalls\?\.preview \?\? previewArrange\)\(eventId, \{ scope: ask\.scope === 'all' \? 'everyone' : 'unseated', lockedTableIds: \[\.\.\.ask\.locked\], positions: ask\.layout \}\)/);
   assert.match(ask, /if \(n !== previewRun\.current\) return;/, 'an older answer can replace a newer preview');
@@ -54,7 +55,7 @@ test('3 · a lock asks again; a failure says nothing changed, with Try again', (
   assert.match(lock, /askPreview\(\{ \.\.\.cur\.ask, locked \}\);/, 'a lock does not run the preview again');
   assert.match(UI, /onClick=\{\(\) => onLock\(c\.tableId\)\}/);
   assert.match(ED, /const ARRANGE_FAILED_WORDS = 'Couldn’t make a plan\. Nothing changed\.';/);
-  assert.match(ED, /\{ text: ARRANGE_FAILED_WORDS, onUndo: \(\) => askPreview\(arrangeFailed\), actionLabel: 'Try again',/, 'a failure has no Try again');
+  assert.match(ED, /\{ text: ARRANGE_FAILED_WORDS, onUndo: \(\) => askPreview\(arrangeFailed\), actionLabel: 'Try again', bad: true,/, 'a failure has no Try again, or wears the success tick');
   assert.match(read(`${SEATING}/_components/seat-plan-phone.tsx`), /label: toast\.actionLabel \?\? 'Undo'/);
 });
 

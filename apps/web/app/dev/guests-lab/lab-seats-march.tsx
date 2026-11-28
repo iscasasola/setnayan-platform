@@ -215,7 +215,7 @@ export function LabSeats({ guests, seat, big = false, cale = null, vip = null, f
       suggestions: pair.length ? [{ tableId: roomy.table_id, guestIds: pair, units: [pair], reason: 'Barkada · bride’s side', planId: 'lab' }] : [],
       problems,
       line: `${problems.length} to look at`,
-      fixAllPlanId: null,
+      fixAllPlanId: problems.some((p) => p.fix.kind === 'move') ? 'lab' : null, // Fix all is one engine plan (seat plan D)
     };
   })();
   const editorProps: ComponentProps<typeof SeatingEditor> = {

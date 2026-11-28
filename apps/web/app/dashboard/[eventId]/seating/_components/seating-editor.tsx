@@ -1685,7 +1685,8 @@ export function SeatingEditor({
     setAskArrange(false);
     if (!canEdit) return; // view-only: someone else holds the editor lock.
     const rect = canvasRef.current?.getBoundingClientRect();
-    if (!rect || rect.width === 0 || rect.height === 0) return;
+    // Seats › List draws no floor: the engine still plans the seats; a table it adds takes the grid's spot when drawn.
+    if (!rect || rect.width === 0 || rect.height === 0) return askPreview({ scope, layout: {}, before: {}, note: '', locked: keep });
     const fp = boothFp();
     // Owner 2026-09-30 ("it did not add tables"): when the guests who haven't
     // declined need more chairs than the room holds, Auto Arrange ADDS the
@@ -8412,8 +8413,8 @@ export function SeatingEditor({
   /* 🔔 ONE toast line at a time, in the thumb row's own toast — never a strip across the floor's foot, where it covered
      the zoom (owner 2026-11-20, live: the draft's three-line notice sat on Zoom in / Zoom out). In Guests the plan's
      plain notices ride it too (`notice`), so the foot of the floor carries no strip at all. */
-  const seatToast: { text: string; onUndo: (() => void) | null; actionLabel?: string; onDismiss: () => void } | null = arrangeFailed
-    ? { text: ARRANGE_FAILED_WORDS, onUndo: () => askPreview(arrangeFailed), actionLabel: 'Try again', onDismiss: () => setArrangeFailed(null) }
+  const seatToast: { text: string; onUndo: (() => void) | null; actionLabel?: string; bad?: boolean; onDismiss: () => void } | null = arrangeFailed
+    ? { text: ARRANGE_FAILED_WORDS, onUndo: () => askPreview(arrangeFailed), actionLabel: 'Try again', bad: true, onDismiss: () => setArrangeFailed(null) }
     : moveNote
     ? { text: moveNote.text, onUndo: moveNote.undo, onDismiss: () => setMoveNote(null) }
     : floorNote

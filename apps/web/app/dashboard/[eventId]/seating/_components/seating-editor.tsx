@@ -8155,14 +8155,14 @@ export function SeatingEditor({
   const phoneMore = (
     <>
       {/* ✨ Owner 2026-10-30 (*"The menu does not work properly"* → ONE top row on every view): the old count row's
-          ✨ Auto arrange tile is GONE in Guests, so its run lives here, first in the ⋯ — the SAME `runAutoArrange`, the
+          ✨ Auto arrange tile is GONE in Guests, so its run lives here, first in the ⋯ — the SAME `openArrangePreview` (seat plan D: a preview first), the
           same refusal (Edit first · no tables), its one line + Undo still rising over the thumb row (`seatToast`). */}
       {inGuests ? (
         <>
           <MenuRow
             icon={Sparkles}
             label={isPending ? 'Arranging…' : 'Auto arrange'}
-            hint={canEdit ? 'Seats everyone by the seating rules · Undo after' : 'Tap Edit first — only one person arranges at a time'}
+            hint={canEdit ? 'Shows the plan first · nothing is saved until you accept' : 'Tap Edit first — only one person arranges at a time'}
             onClick={askAutoArrange}
             disabled={!canEdit || tables.length === 0 || isPending}
             emphasized

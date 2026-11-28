@@ -48,7 +48,7 @@ export function ReceiptSlip({
   vatIncluded: boolean;
   rows: SlipRow[];
   refs: string[];
-  /** The small line at the foot. Null = no line is drawn (a paid order's slip while its wording waits on the owner, C4). */
+  /** The small line at the foot. Null = no line is drawn. */
   legal: string | null;
 }) {
   return (

@@ -422,7 +422,7 @@ export function FrontDoorLanding({
           Sample · one person&rsquo;s Memories over the years
           <What label="About Memories">
             Every event you host or go to joins one Memories library. Full-size photos stay until three months after the
-            event (six with Event Pro, twelve with Event Ultra), then a 720p copy of every one is kept for life, free. Only you delete.
+            event (six with Event Pro, twelve with Event Ultra), then a 720p copy of every one is kept for life. Only you delete.
             People are saved once, so the next event starts pre-filled.
           </What>
         </div>

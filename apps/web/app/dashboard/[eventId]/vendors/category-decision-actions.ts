@@ -25,6 +25,7 @@ import { writeStylePreferenceKey } from '@/lib/style-preferences.server';
 import { ADDED_CATEGORIES_KEY, withAddedCategory } from '@/lib/explore-in-plan';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { isExploreReplanEnabled } from '@/lib/explore-replan-flag';
+import { removeTileExclusion } from '@/lib/tile-exclusion-remove';
 import { REMOVE_BLOCKED_LOCKED } from '@/lib/explore-info-copy';
 import { categoriesForTile, LOCKED_VENDOR_STATUSES } from '@/lib/shortlist-taxonomy';
 import {
@@ -248,21 +249,10 @@ export async function restoreTileToPlan(input: {
   if (!user) return { ok: false, error: 'Please sign in.' };
 
   // Read the stamp BEFORE deleting the row — it is the only link back to the
-  // conversations this exclusion archived, and deleting the row destroys it.
-  const { data: decision } = await supabase
-    .from('event_category_decisions')
-    .select('decided_at')
-    .eq('event_id', input.eventId)
-    .eq('tile', input.tile)
-    .maybeSingle();
-  const stamp = (decision?.decided_at as string | undefined) ?? null;
-
-  const { error } = await supabase
-    .from('event_category_decisions')
-    .delete()
-    .eq('event_id', input.eventId)
-    .eq('tile', input.tile);
-  if (error) return { ok: false, error: error.message };
+  // conversations this exclusion archived. No row → no DELETE (D7c).
+  const removed = await removeTileExclusion(supabase, input);
+  if (!removed.ok) return { ok: false, error: removed.error };
+  const stamp = removed.stamp;
 
   // Un-archive ONLY the threads carrying this exclusion's stamp. A thread the
   // couple withdrew themselves has a different timestamp and stays archived —

@@ -202,8 +202,9 @@ import { BOOTH_FOOTPRINT_M, boothFacingDeg2D } from '@/lib/seating-3d';
 import { useSeatingStore, type SeatingSource } from './seating-store';
 import { useSeatingWrites } from './seating-writes';
 import { acceptArrange, dryRun as askDryRun, previewArrange } from '../seat-plan-calls';
-import type { AutoArrangeResult } from '../actions';
 import { SeatArrangePreview, type ArrangePreviewState } from './seat-arrange-preview';
+/** What an Accept answers with — named through the calls, so the editor imports no action (it shadows its own writes). */
+type AutoArrangeResult = Awaited<ReturnType<typeof acceptArrange>>;
 import type { SeatRepair } from '@/lib/seat-plan-preview';
 import { SEAT_PLAN_SHOW_VIEW_EVENT } from '@/lib/seat-plan-views';
 import { PLAN3D_BOOTH_ADS_ENABLED } from '@/lib/ghost-booths';
@@ -8413,10 +8414,10 @@ export function SeatingEditor({
   /* 🔔 ONE toast line at a time, in the thumb row's own toast — never a strip across the floor's foot, where it covered
      the zoom (owner 2026-11-20, live: the draft's three-line notice sat on Zoom in / Zoom out). In Guests the plan's
      plain notices ride it too (`notice`), so the foot of the floor carries no strip at all. */
-  const seatToast: { text: string; onUndo: (() => void) | null; actionLabel?: string; bad?: boolean; onDismiss: () => void } | null = arrangeFailed
-    ? { text: ARRANGE_FAILED_WORDS, onUndo: () => askPreview(arrangeFailed), actionLabel: 'Try again', bad: true, onDismiss: () => setArrangeFailed(null) }
-    : moveNote
+  const seatToast = moveNote
     ? { text: moveNote.text, onUndo: moveNote.undo, onDismiss: () => setMoveNote(null) }
+    : arrangeFailed
+    ? { text: ARRANGE_FAILED_WORDS, onUndo: () => askPreview(arrangeFailed), actionLabel: 'Try again', bad: true, onDismiss: () => setArrangeFailed(null) }
     : floorNote
     ? { text: floorNote.text, onUndo: floorNote.undo, onDismiss: () => setFloorNote(null) }
     : inGuests && notice

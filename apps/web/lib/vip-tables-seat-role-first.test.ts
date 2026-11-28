@@ -215,8 +215,12 @@ test('6 · nothing split or dropped silently: everyone is seated or named, and t
   const act = read('app/dashboard/[eventId]/seating/actions.ts');
   assert.match(act, /changedTableIds: [^\n]*\n\s*cannotFit,\n/, 'auto arrange does not return what could not fit');
   const ed = read('app/dashboard/[eventId]/seating/_components/seating-editor.tsx');
-  assert.match(ed, /cannotFitWords\(res\.cannotFit/, 'the editor does not show what could not fit');
-  assert.match(ed, /\+ overflowNote \+ cannotFitNote/, 'the note never reaches the toast');
+  // Seat plan D (§ 4.6): a run is previewed before anything is saved, so what could not fit is SHOWN there — the
+  // preview's Not met list and its repairs (the engine's `notMet` / `cannotFit`) — never silently after the fact.
+  const preview = read('app/dashboard/[eventId]/seating/_components/seat-arrange-preview.tsx');
+  assert.match(preview, /view\.notMet\.map\(/, 'the preview does not show what could not fit');
+  assert.match(preview, /view\.cannotFit\.repairs\.map\(/, 'the preview does not say why no plan fits');
+  assert.match(ed, /autoArrangeSummary\(\{ tablesAdded: res\.tablesAdded, seated: res\.seated, unseated: res\.unseated \}\) \+ cur\.ask\.note/, 'the note never reaches the toast');
 });
 
 test('7 · wired: the VIP column + the +1 pick are read, marked in List / 2D / 3D, and set in one place each', () => {

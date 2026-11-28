@@ -134,7 +134,9 @@ test('source · the decision row is written BEFORE any thread is archived', () =
 test('source · decided_at is read BEFORE the decision row is deleted', () => {
   const restoreIdx = ACTIONS.indexOf('export async function restoreTileToPlan');
   assert.ok(restoreIdx > -1, 'restoreTileToPlan is gone');
-  const body = ACTIONS.slice(restoreIdx);
+  // The read-then-delete lives in one helper (D7c: no DELETE when there is no row); the action must use it.
+  assert.match(ACTIONS.slice(restoreIdx), /await removeTileExclusion\(supabase, input\)/, 'the restore no longer removes the row through the helper');
+  const body = readFileSync(resolve(HERE, 'tile-exclusion-remove.ts'), 'utf8');
   const read = body.indexOf("select('decided_at')");
   const del = body.indexOf('.delete()');
   assert.ok(read > -1, 'the restore no longer reads the stamp at all');

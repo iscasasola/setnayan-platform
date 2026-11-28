@@ -61,6 +61,7 @@ import {
   Music,
   ChefHat,
   Mic,
+  Speaker,
   Users,
   Wand2,
   Video,
@@ -132,6 +133,8 @@ import {
   relaxLowestPriorityRule,
   type BoothType,
   type EventTableRow,
+  parseTableKind,
+  type TableKind,
   type TableDisplayUnit,
   type PriorityOrder,
   type KeepApartRule,
@@ -151,6 +154,7 @@ import {
   type VipPlusOneSeating,
   countStillToSeat,
 } from '@/lib/seating';
+import { KIND_ROW_PREFIX, TABLE_KIND_CHOICES, kindFromRowKey, tableKindButtonWords, tableKindCardLine } from '@/lib/seat-table-kinds';
 // 🪑⚙ Tables, chairs, the room box and the wall rule come from the ONE seat-plan engine the supplier's Spaces uses too
 // (DECISION_LOG 2026-11-20, "ONE SEAT-PLAN ENGINE FOR THE COUPLE AND THE SUPPLIER").
 import {
@@ -246,7 +250,7 @@ import { useSeatFloorWrites } from './seat-floor-writes';
 import { MoveGuestSheet, SeatToast, PeopleSheet, PhoneSeatPlanFoot, PhoneSeatPlanHead, PhoneTableDock, SeatPlanToolRounds, StudioSeatPlanHead, StudioSeatPlanTools } from './seat-plan-phone';
 import { Sheet } from '@/app/_components/sheet';
 import { SEAT_LIST_UNSEATED, SeatList, type SeatListGuest, type SeatListUnit } from './seat-list';
-import { VipMark } from './vip-mark';
+import { KindMark } from './vip-mark';
 import type { RestoreSeat, SeatScope } from '@/lib/seat-plan-scope';
 import {
   SEAT_CARD_LOOKS,
@@ -652,12 +656,12 @@ export function SeatingEditor({
     tablesBase,
     (
       state: EventTableRow[],
-      op: { type: 'delete'; id: string } | { type: 'chair'; id: string; seat: number; removed: boolean } | { type: 'vip'; id: string; vip: boolean },
+      op: { type: 'delete'; id: string } | { type: 'chair'; id: string; seat: number; removed: boolean } | { type: 'kind'; id: string; kind: TableKind },
     ) =>
       op.type === 'delete'
         ? state.filter((t) => t.table_id !== op.id)
-        : op.type === 'vip'
-          ? state.map((t) => (t.table_id === op.id ? { ...t, is_vip: op.vip } : t))
+        : op.type === 'kind'
+          ? state.map((t) => (t.table_id === op.id ? { ...t, table_kind: op.kind, is_vip: op.kind === 'vip' } : t))
           : state.map((t) => {
             if (t.table_id !== op.id) return t;
             const next = removedSeatSet(t.removed_seats, t.capacity);
@@ -689,7 +693,7 @@ export function SeatingEditor({
 
   const canvasRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{
-    kind: 'table' | 'stage' | 'entrance' | 'service' | 'dance' | 'cocktail' | 'booth' | 'sign';
+    kind: 'table' | 'stage' | 'entrance' | 'service' | 'speakers' | 'dance' | 'cocktail' | 'booth' | 'sign';
     id: string;
     sx: number;
     sy: number;
@@ -744,6 +748,15 @@ export function SeatingEditor({
     x: floorPlan.service_entrance_x,
     y: floorPlan.service_entrance_y,
   });
+  /* 🔊 SPEAKERS (seat plan § 4.7 · E): placed like the Service door; the engine keeps Elders tables away from it
+     (`seatRoomPoints` › `elderTableOrder`). Saved with the floor, but only when it changed here (`speakersSaved`), so an
+     editor that never touched the speakers can't put another host's back (`seatPlanSettingsFrom` writes only what's sent). */
+  const [speakers, setSpeakers] = useState({
+    enabled: floorPlan.speakers_enabled,
+    x: floorPlan.speakers_x,
+    y: floorPlan.speakers_y,
+  });
+  const speakersSaved = useRef(speakers);
   const [dance, setDance] = useState({
     enabled: floorPlan.dance_enabled,
     x: floorPlan.dance_x,
@@ -908,7 +921,7 @@ export function SeatingEditor({
   // model as tables: tap = select (ring) → the object's verbs render in the dock.
   // Singleton markers carry id=null; booths/signs carry their row id. Mutually
   // exclusive with a selected TABLE (highlightId) — selecting one clears the other.
-  type MarkerKind = 'stage' | 'entrance' | 'service' | 'dance' | 'cocktail' | 'booth' | 'sign';
+  type MarkerKind = 'stage' | 'entrance' | 'service' | 'speakers' | 'dance' | 'cocktail' | 'booth' | 'sign';
   const [selMarker, setSelMarker] = useState<{ kind: MarkerKind; id: string | null } | null>(null);
   const [canvasW, setCanvasW] = useState(0);
   const [floorDirty, setFloorDirty] = useState(false);
@@ -935,6 +948,8 @@ export function SeatingEditor({
       depthM: floorPlan.entrance_depth_m,
     });
     setServiceDoor({ enabled: floorPlan.service_entrance_enabled, x: floorPlan.service_entrance_x, y: floorPlan.service_entrance_y });
+    speakersSaved.current = { enabled: floorPlan.speakers_enabled, x: floorPlan.speakers_x, y: floorPlan.speakers_y };
+    setSpeakers(speakersSaved.current);
     setDance({ enabled: floorPlan.dance_enabled, x: floorPlan.dance_x, y: floorPlan.dance_y, w: floorPlan.dance_w, h: floorPlan.dance_h });
     setCocktail({
       enabled: floorPlan.cocktail_enabled,
@@ -1202,7 +1217,7 @@ export function SeatingEditor({
   const [confirmSwap, setConfirmSwap] = useState<{ a: string; b: string } | null>(null);
   // 📱 A press on the plan on a phone is a TAP (planPress): what was pressed,
   // and where, so a pan or a pinch that starts on it is not taken as a tap.
-  const tapRef = useRef<{ kind: 'table' | 'booth' | 'sign' | 'stage' | 'entrance' | 'service' | 'dance' | 'cocktail'; id: string; sx: number; sy: number } | null>(null);
+  const tapRef = useRef<{ kind: 'table' | 'booth' | 'sign' | 'stage' | 'entrance' | 'service' | 'speakers' | 'dance' | 'cocktail'; id: string; sx: number; sy: number } | null>(null);
   // A pending delete carries every table it removes: one member for a per-table
   // delete (canvas popups), all members for a joined-unit delete (list rows).
   const [confirmDelete, setConfirmDelete] = useState<{ label: string; members: EventTableRow[] } | null>(
@@ -2300,30 +2315,34 @@ export function SeatingEditor({
       await runGated(() => updateTableLabel(fd));
     });
   };
-  /* 🪑 VIP TABLE (owner 2026-11-02, "VIP Table/s will be identified"): the table's own setting. Optimistic; a refused
-     save puts the mark back (useOptimistic falls back to the server's rows). */
-  const setTableVip = (t: EventTableRow, vip: boolean) => {
-    if (!canEdit || (t.is_vip === true) === vip) return;
+  /* 🪑 THE TABLE'S KIND (seat plan § 4.7 · E; owner 2026-11-02 "VIP Table/s will be identified" folds in): Regular · VIP
+     · Elders · Spare, the table's own setting. One write — the `table_kind` form on `updateTableLabel`'s route
+     (`updateTableKindOrLock`), `is_vip` in step. Optimistic; a refused save puts the kind back (useOptimistic falls back
+     to the server's rows). */
+  const kindOf = (t: EventTableRow): TableKind => parseTableKind(t.table_kind, t.is_vip);
+  const setTableKind = (t: EventTableRow, kind: TableKind) => {
+    if (!canEdit || kindOf(t) === kind) return;
     const fd = new FormData();
     fd.set('event_id', eventId);
     fd.set('lock_id', lock.lockId ?? '');
     fd.set('table_id', t.table_id);
-    fd.set('is_vip', vip ? 'true' : 'false');
+    fd.set('table_kind', kind);
     startTransition(async () => {
-      applyTableOpt({ type: 'vip', id: t.table_id, vip });
-      await runGated(() => updateTableLabel(fd)); // the VIP form (no table_label) — updateTableVip on the label's route
+      applyTableOpt({ type: 'kind', id: t.table_id, kind });
+      await runGated(() => updateTableLabel(fd)); // the kind form (no table_label) — updateTableKindOrLock on the label's route
     });
   };
-  const VIP_TABLE_OPTIONS = [
-    { key: 'no', label: 'Not VIP' },
-    { key: 'vip', label: 'VIP table' },
-  ] as const;
-  const vipPick = (t: EventTableRow, dataAttr: string) => (
+  /* "Kind ▾" in This table ▾ — the Add box's own four, each with its line. */
+  const kindPick = (t: EventTableRow, dataAttr: string) => (
     <PickMenu
-      label={`${nameOf(t)}: VIP table`}
-      value={t.is_vip === true ? 'vip' : 'no'}
-      options={VIP_TABLE_OPTIONS.map((o) => ({ ...o, disabledNote: canEdit ? undefined : 'Tap Edit first' }))}
-      onPick={(k) => setTableVip(t, k === 'vip')}
+      label={`${nameOf(t)}: kind`}
+      value={kindOf(t)}
+      buttonText={tableKindButtonWords(kindOf(t))}
+      options={TABLE_KIND_CHOICES.map((k) => ({ key: k.key, label: k.label, hint: k.hint, disabledNote: canEdit ? undefined : 'Tap Edit first' }))}
+      onPick={(k) => {
+        const next = TABLE_KIND_CHOICES.find((c) => c.key === k);
+        if (next) setTableKind(t, next.key);
+      }}
       dataAttr={dataAttr}
       compact
       className="shrink-0 border border-ink/15"
@@ -3133,6 +3152,7 @@ export function SeatingEditor({
     fd.set('table_label', d.label);
     fd.set('table_type', d.type);
     fd.set('capacity', String(d.capacity));
+    if (!isVenue) fd.set('table_kind', d.kind); // a venue's hall has no guests, so no kinds
     if (at) {
       fd.set('x_pos', String(at.x));
       fd.set('y_pos', String(at.y));
@@ -3390,7 +3410,7 @@ export function SeatingEditor({
 
   // Drag the floor-plan elements (same pointer model as a table hub).
   const onMarkerPointerDown =
-    (kind: 'stage' | 'entrance' | 'service' | 'dance' | 'cocktail') => (e: React.PointerEvent) => {
+    (kind: 'stage' | 'entrance' | 'service' | 'speakers' | 'dance' | 'cocktail') => (e: React.PointerEvent) => {
       if (!canEdit) return; // view-only: floor-plan markers aren't draggable.
       if (pickedId) {
         // Don't seat onto a marker, and don't start a pan.
@@ -3406,7 +3426,7 @@ export function SeatingEditor({
       // Capture the marker's drag-START centre so an invalid / cancelled release
       // returns it (the zone twin of dragStartRef · owner 2026-07-17).
       const src =
-        kind === 'stage' ? stage : kind === 'dance' ? dance : kind === 'cocktail' ? cocktail : kind === 'service' ? serviceDoor : entrance;
+        kind === 'stage' ? stage : kind === 'dance' ? dance : kind === 'cocktail' ? cocktail : kind === 'service' ? serviceDoor : kind === 'speakers' ? speakers : entrance;
       markerStartRef.current = { kind, pos: { x: src.x, y: src.y } };
       setDragId(`__${kind}__`);
       (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -3855,6 +3875,8 @@ export function SeatingEditor({
         setCocktail((c) => (c.linked ? { ...c, x, y, linked: false } : { ...c, x, y }));
       } else if (d.kind === 'service') {
         setServiceDoor((sd) => ({ ...sd, x, y }));
+      } else if (d.kind === 'speakers') {
+        setSpeakers((sp) => ({ ...sp, x, y }));
       } else if (d.kind === 'booth') {
         // In a SIZED room the perimeter rules run live: snap to the nearest
         // legal wall position, clear of the stage wall, door corridors and
@@ -4194,6 +4216,7 @@ export function SeatingEditor({
               else if (kind === 'dance') setDance((dz) => ({ ...dz, x: p.x, y: p.y }));
               else if (kind === 'cocktail') setCocktail((c) => ({ ...c, x: p.x, y: p.y }));
               else if (kind === 'service') setServiceDoor((sd) => ({ ...sd, x: p.x, y: p.y }));
+              else if (kind === 'speakers') setSpeakers((sp) => ({ ...sp, x: p.x, y: p.y }));
               else if (kind === 'booth') setBooths((bs) => bs.map((b) => (b.booth_id === dropId ? { ...b, x_pos: p.x, y_pos: p.y } : b)));
               else if (kind === 'sign') setSigns((ss) => ss.map((s) => (s.sign_id === dropId ? { ...s, x_pos: p.x, y_pos: p.y } : s)));
               else setEntrance((en) => ({ ...en, x: p.x, y: p.y }));
@@ -4216,6 +4239,7 @@ export function SeatingEditor({
         d.kind === 'stage' ||
         d.kind === 'entrance' ||
         d.kind === 'service' ||
+        d.kind === 'speakers' ||
         d.kind === 'dance' ||
         d.kind === 'cocktail'
       ) {
@@ -4245,6 +4269,15 @@ export function SeatingEditor({
   };
   const removeServiceDoor = () => {
     setServiceDoor((sd) => ({ ...sd, enabled: false }));
+    setFloorDirty(true);
+  };
+  /* 🔊 Speakers land at the stage's side (the drawing's two boxes beside the stage); drag them where the DJ stands. */
+  const addSpeakers = () => {
+    setSpeakers({ enabled: true, x: Math.min(95, Math.max(5, stage.x + stage.w / 2 + 6)), y: Math.max(5, stage.y) });
+    setFloorDirty(true);
+  };
+  const removeSpeakers = () => {
+    setSpeakers((sp) => ({ ...sp, enabled: false }));
     setFloorDirty(true);
   };
   const addDanceFloor = () => {
@@ -4522,6 +4555,7 @@ export function SeatingEditor({
     else if (m.kind === 'cocktail') removeCocktailArea();
     else if (m.kind === 'entrance') removeEntrance();
     else if (m.kind === 'service') removeServiceDoor();
+    else if (m.kind === 'speakers') removeSpeakers();
     else if (m.kind === 'booth' && m.id) removeBooth(m.id);
     else if (m.kind === 'sign' && m.id) removeSign(m.id);
     setSelMarker(null);
@@ -4936,6 +4970,13 @@ export function SeatingEditor({
           fd.set('service_entrance_enabled', serviceDoor.enabled ? 'true' : 'false');
           fd.set('service_entrance_x', String(serviceDoor.x));
           fd.set('service_entrance_y', String(serviceDoor.y));
+          const speakersMoved =
+            speakers.enabled !== speakersSaved.current.enabled || speakers.x !== speakersSaved.current.x || speakers.y !== speakersSaved.current.y;
+          if (speakersMoved) {
+            fd.set('speakers_enabled', speakers.enabled ? 'true' : 'false');
+            fd.set('speakers_x', String(speakers.x));
+            fd.set('speakers_y', String(speakers.y));
+          }
           fd.set('cocktail_enabled', cocktail.enabled ? 'true' : 'false');
           fd.set('cocktail_x', String(cocktail.x));
           fd.set('cocktail_y', String(cocktail.y));
@@ -4951,6 +4992,7 @@ export function SeatingEditor({
           // 👥 …and the floor it started from: only the columns this editor changed are written.
           fd.set(MERGE_BASE_FIELD, JSON.stringify(floorBase.current));
           await saveFloorPlan(fd);
+          if (speakersMoved) speakersSaved.current = speakers;
           const sent: Record<string, string> = {};
           for (const [k, v] of fd.entries()) if (k !== 'event_id' && k !== 'lock_id' && k !== MERGE_BASE_FIELD && typeof v === 'string') sent[k] = v;
           floorBase.current = sent;
@@ -5729,6 +5771,7 @@ export function SeatingEditor({
       <MenuRow icon={Truck} label="Service door" hint="Optional load-in / caterer door" onClick={addServiceDoor} disabled={!canEdit || view !== 'plan' || serviceDoor.enabled} />
 {isVenue ? null : (
 <>
+      <MenuRow icon={Speaker} label="Speakers" hint="Elders tables sit away from them" onClick={addSpeakers} disabled={!canEdit || view !== 'plan' || speakers.enabled} />
       <MenuRow icon={Footprints} label="Dance floor" onClick={addDanceFloor} disabled={!canEdit || view !== 'plan' || dance.enabled} />
       <MenuRow icon={Martini} label="Cocktail area" hint="A second room — booths only, no tables" onClick={addCocktailArea} disabled={!canEdit || view !== 'plan' || cocktail.enabled} />
       <MenuRow icon={Signpost} label="Sign" badge={`${signs.length}/24`} onClick={addSign} disabled={!canEdit || view !== 'plan' || signs.length >= 24} />
@@ -6015,6 +6058,7 @@ export function SeatingEditor({
       else if (selM.kind === 'cocktail') { xPct = cocktail.x; yPct = cocktail.y; hwPct = cocktail.w / 2; hhPct = cocktail.h / 2; }
       else if (selM.kind === 'entrance') { xPct = entrance.x; yPct = entrance.y; }
       else if (selM.kind === 'service') { xPct = serviceDoor.x; yPct = serviceDoor.y; }
+      else if (selM.kind === 'speakers') { xPct = speakers.x; yPct = speakers.y; }
       else if (selM.kind === 'booth') { const b = booths.find((x) => x.booth_id === selM.id); if (b) { xPct = b.x_pos; yPct = b.y_pos; } }
       else if (selM.kind === 'sign') { const s = signs.find((x) => x.sign_id === selM.id); if (s) { xPct = s.x_pos; yPct = s.y_pos; } }
       const c = toRegion(xPct, yPct);
@@ -6215,6 +6259,7 @@ export function SeatingEditor({
     if (selM.kind === 'sign') return signs.find((x) => x.sign_id === selM.id)?.label ?? 'Sign';
     if (selM.kind === 'dance') return 'Dance floor';
     if (selM.kind === 'service') return 'Service door';
+    if (selM.kind === 'speakers') return 'Speakers';
     if (selM.kind === 'cocktail') return cocktail.label;
     if (selM.kind === 'entrance') return entrance.kind === 'tunnel' ? 'Walk-through' : 'Entrance';
     return selM.kind.charAt(0).toUpperCase() + selM.kind.slice(1);
@@ -6619,6 +6664,10 @@ export function SeatingEditor({
         glyph = <Truck className="h-3.5 w-3.5 text-ink/70" />;
         name = 'Service door';
         mBody = (<>{removeBtn}{doneBtn}</>);
+      } else if (selM.kind === 'speakers') {
+        glyph = <Speaker className="h-3.5 w-3.5 text-ink/70" />;
+        name = 'Speakers';
+        mBody = (<>{removeBtn}{doneBtn}</>);
       } else if (selM.kind === 'sign') {
         const s = signs.find((x) => x.sign_id === selM.id);
         if (!s) return null;
@@ -6924,6 +6973,7 @@ export function SeatingEditor({
         dance: dance.enabled,
         entrance: { enabled: entrance.enabled, walkThrough: entrance.kind === 'tunnel' },
         service: serviceDoor.enabled,
+        speakers: speakers.enabled,
         cocktail: { enabled: cocktail.enabled, label: cocktail.label },
         booths: booths.map((b) => ({ id: b.booth_id, label: b.booth_type === 'unassigned' ? 'Booth' : boothPresenceLabel(b) })),
         signs: signs.map((x) => ({ id: x.sign_id, label: x.label })),
@@ -7739,7 +7789,7 @@ export function SeatingEditor({
           const removed = removedSeatSet(m.removed_seats, m.capacity);
           return occupantsFor(m).flatMap((g, i) => (removed.has(i) ? [] : [{ tableId: m.table_id, seat: i, guest: g ? faceOf(g) : null }]));
         });
-        return { key: u.key, label: u.label, seated: seats.filter((x) => x.guest).length, capacity: seats.length, seats, vip: u.members.some((m) => m.is_vip === true) };
+        return { key: u.key, label: u.label, seated: seats.filter((x) => x.guest).length, capacity: seats.length, seats, vip: u.members.some((m) => m.is_vip === true), kindLine: tableKindCardLine(u.lead) };
       })
     : [];
   /* ✋ A guest let go on a seat row, or "To seat" (`planSeatDrop`, the ONE answer the drag and "tap · move" share): the
@@ -7918,6 +7968,7 @@ export function SeatingEditor({
     { key: 'entrance', label: 'Entrance', disabledNote: !canEdit ? 'Tap Edit first' : view !== 'plan' ? 'On the 2D plan' : entrance.enabled ? 'Already on the plan' : undefined },
     { key: 'service', label: 'Service door', disabledNote: !canEdit ? 'Tap Edit first' : view !== 'plan' ? 'On the 2D plan' : serviceDoor.enabled ? 'Already on the plan' : undefined },
     { key: 'dance', label: 'Dance floor', disabledNote: !canEdit ? 'Tap Edit first' : view !== 'plan' ? 'On the 2D plan' : dance.enabled ? 'Already on the plan' : undefined },
+    { key: 'speakers', label: 'Speakers', disabledNote: !canEdit ? 'Tap Edit first' : view !== 'plan' ? 'On the 2D plan' : speakers.enabled ? 'Already on the plan' : undefined },
     { key: 'cocktail', label: 'Cocktail area', disabledNote: !canEdit ? 'Tap Edit first' : view !== 'plan' ? 'On the 2D plan' : cocktail.enabled ? 'Already on the plan' : undefined },
     { key: 'sign', label: `Sign · ${signs.length}/24`, disabledNote: !canEdit ? 'Tap Edit first' : view !== 'plan' ? 'On the 2D plan' : signs.length >= 24 ? 'All 24 placed' : undefined },
     { key: 'booth', label: 'Supplier booth', disabledNote: !canEdit ? 'Tap Edit first' : view !== 'plan' ? 'On the 2D plan' : undefined },
@@ -7927,6 +7978,7 @@ export function SeatingEditor({
     if (k === 'entrance') return addEntrance();
     if (k === 'service') return addServiceDoor();
     if (k === 'dance') return addDanceFloor();
+    if (k === 'speakers') return addSpeakers();
     if (k === 'cocktail') return addCocktailArea();
     if (k === 'sign') return addSign();
     if (k === 'booth') return addBooth();
@@ -7940,6 +7992,7 @@ export function SeatingEditor({
           busy={isPending}
           onDraft={setAddDraft}
           onAdd={commitAddTable}
+          withKind={!isVenue}
           onCancel={() => setAddingTable(false)}
           /* ▾ "Table ▾" at the box's right end (drawing § 9): the ＋ menu's own list and handler. A table is what the box
              adds already; anything else closes the box and is added the way the ＋ menu adds it. */
@@ -8065,7 +8118,7 @@ export function SeatingEditor({
           className="shrink-0 border border-ink/15"
         />
         {dockSeatsStepper(m)}
-        {vipPick(m, 'data-seat-list-vip')}
+        {kindPick(m, 'data-seat-list-kind')}
       </span>
     ));
   };
@@ -8443,8 +8496,15 @@ export function SeatingEditor({
         const armed = linkFrom === st.table_id || swapFrom === st.table_id;
         const more: PickOption[] = [
           { key: 'name', label: 'Name…' },
-          // 🪑 The table's own VIP setting (owner 2026-11-02) — in the ⋯ so the slim row keeps one line at 390.
-          st.is_vip ? { key: 'vip-off', label: 'Not a VIP table' } : { key: 'vip-on', label: 'Make it a VIP table' },
+          // 🪑 The table's kind (seat plan § 4.7 · E) — in the ⋯ so the slim row keeps one line at 390. "Make it a VIP
+          // table" folds into this one choice: the four kinds under one heading, ✓ on the table's own.
+          ...TABLE_KIND_CHOICES.map((k) => ({
+            key: `${KIND_ROW_PREFIX}${k.key}`,
+            label: k.label,
+            hint: k.hint,
+            group: 'Kind',
+            ...(kindOf(st) === k.key ? { trail: { text: '✓', tone: 'ok' as const, label: 'This table’s kind' } } : {}),
+          })),
           { key: 'swap', label: swapFrom === st.table_id ? 'Stop swapping' : 'Swap with another table…' },
           st.link_group_id ? { key: 'unlink', label: 'Unlink' } : { key: 'link', label: linkFrom === st.table_id ? 'Stop linking' : 'Link…' },
           { key: 'delete', label: 'Delete this table' },
@@ -8452,7 +8512,7 @@ export function SeatingEditor({
         const onMore = (k: string) => {
           if (!canEdit) return;
           if (k === 'name') setRenamingTable(st.table_id);
-          else if (k === 'vip-on' || k === 'vip-off') setTableVip(st, k === 'vip-on');
+          else if (kindFromRowKey(k)) setTableKind(st, kindFromRowKey(k)!);
           else if (k === 'swap') armSwap(st);
           else if (k === 'unlink') doUnlink(st.table_id);
           else if (k === 'link') {
@@ -9657,6 +9717,30 @@ export function SeatingEditor({
             </div>
           ) : null}
 
+          {/* 🔊 speakers (seat plan § 4.7 · E) — the Service door's own marker; Elders tables are kept away from it */}
+          {speakers.enabled ? (
+            <div
+              className="absolute z-10 -translate-x-1/2 -translate-y-1/2"
+              style={{ left: `${speakers.x}%`, top: `${speakers.y}%` }}
+              data-seat-speakers=""
+            >
+              <button
+                type="button"
+                onPointerDown={press === 'drag' ? onMarkerPointerDown('speakers') : onTapDown('speakers', 'speakers')}
+                aria-label="Speakers — tap to edit, drag to move"
+                className={`flex select-none items-center gap-1.5 rounded-md border bg-cream/85 px-3 py-1.5 font-mono text-sn-2xs font-semibold uppercase tracking-[0.15em] text-ink/70 shadow-sm backdrop-blur-sm ${
+                  selMarker?.kind === 'speakers'
+                    ? 'border-terracotta ring-2 ring-terracotta/25'
+                    : dragId === '__speakers__'
+                      ? 'border-terracotta cursor-grabbing'
+                      : 'border-ink/25 cursor-grab'
+                }`}
+              >
+                <Speaker className="h-3.5 w-3.5 text-ink/70" /> Speakers
+              </button>
+            </div>
+          ) : null}
+
           {/* vendor booths — perimeter-anchored markers; the drag handler runs
               the wall-snap rules live so they can't leave the legal band */}
           {booths.map((b, bi) => {
@@ -10141,7 +10225,7 @@ export function SeatingEditor({
                     we show only a centred number/count badge here instead. */}
                 {showRibbon ? (
                   <div className="pointer-events-none absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center text-center">
-                    {t.is_vip ? <VipMark /> : null}
+                    <KindMark kind={kindOf(t)} />
                     <span className="font-mono text-sm font-semibold text-ink">{num || '·'}</span>
                     <span className="font-mono text-[8px] font-medium uppercase tracking-wide text-ink/70">
                       {formatCount(filled)}/{formatCount(effCap)}
@@ -10155,7 +10239,7 @@ export function SeatingEditor({
                     // Blueprint: hairline footprint (directive) — border-2 → border.
                     className={`absolute left-1/2 top-1/2 flex select-none flex-col items-center justify-center border bg-cream text-center shadow-sm transition ${
                       rot ? '' : '-translate-x-1/2 -translate-y-1/2'
-                    } ${highlighted ? 'border-terracotta' : 'border-ink/30'} ${
+                    } ${highlighted ? 'border-terracotta' : 'border-ink/30'} ${kindOf(t) === 'spare' ? 'border-dashed' : ''} ${
                       pickedId ? 'cursor-pointer' : dragging ? 'cursor-grabbing' : 'cursor-grab'
                     }`}
                     style={{
@@ -10169,7 +10253,7 @@ export function SeatingEditor({
                       className="flex flex-col items-center"
                       style={rot ? { transform: `rotate(${-rot}deg)` } : undefined}
                     >
-                      {t.is_vip ? <VipMark /> : null}
+                      <KindMark kind={kindOf(t)} />
                       {farLook ? (
                         <>
                           {/* Zoomed out, the number is what is read — sized to the table, not to the zoom. */}

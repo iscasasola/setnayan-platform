@@ -142,11 +142,14 @@ function vipLabRoom(mode: VipLab) {
   return { tables, guests, groups };
 }
 
-export function LabSeats({ guests, seat, big = false, cale = null, vip = null, floor = null, check = null }: { /** ✦ `&check=1` — a sample dry run (seat plan S); `&check=fail` — a dry run that fails. */ check?: 'ok' | 'fail' | null; floor?: 'empty' | null; guests: readonly { guest_id: string; first_name: string | null; last_name: string | null; role: string; side: string; rsvp_status: string | null }[]; seat: string | undefined; /** `&big=1` — the 3D room on the 25-table / 230-guest synthetic plan. */ big?: boolean; cale?: 'before' | 'after' | null; vip?: VipLab | null }) {
+export function LabSeats({ guests, seat, big = false, cale = null, vip = null, floor = null, check = null, kinds = false }: { /** 🪑 `&kinds=1` — table kinds (seat plan § 4.7 · E): the last table Spare, the one before it Elders, and Speakers beside the stage. */ kinds?: boolean; /** ✦ `&check=1` — a sample dry run (seat plan S); `&check=fail` — a dry run that fails. */ check?: 'ok' | 'fail' | null; floor?: 'empty' | null; guests: readonly { guest_id: string; first_name: string | null; last_name: string | null; role: string; side: string; rsvp_status: string | null }[]; seat: string | undefined; /** `&big=1` — the 3D room on the 25-table / 230-guest synthetic plan. */ big?: boolean; cale?: 'before' | 'after' | null; vip?: VipLab | null }) {
   const vipRoom = vip ? vipLabRoom(vip) : null;
   /* 🧪 `&floor=empty` — no tables, eight people coming with no seat, an unsized (20 × 30 m) room: the owner's test event
      of 20 Nov, on which the floor's first steps are walked with the lab's stand-in writes (`lab-seat-floor.tsx`). */
-  const LAB_TABLES = floor === 'empty' ? [] : vipRoom ? vipRoom.tables : cale ? caleShapedTables(cale === 'after') : LAB_TABLES_SMALL;
+  const LAB_TABLES_BASE = floor === 'empty' ? [] : vipRoom ? vipRoom.tables : cale ? caleShapedTables(cale === 'after') : LAB_TABLES_SMALL;
+  const LAB_TABLES = kinds
+    ? LAB_TABLES_BASE.map((t, i, all) => (i === all.length - 1 ? { ...t, table_kind: 'spare' as const } : i === all.length - 2 ? { ...t, table_kind: 'elders' as const } : t))
+    : LAB_TABLES_BASE;
   async function labPolicy(formData: FormData) {
     'use server';
     void formData;
@@ -172,7 +175,9 @@ export function LabSeats({ guests, seat, big = false, cale = null, vip = null, f
   }));
   const seatingGuests: SeatingGuest[] = floor === 'empty' ? emptyFloorGuests : vipRoom ? vipRoom.guests : guests.map((g, i) => {
     const name = [g.first_name, g.last_name].filter(Boolean).join(' ') || 'Guest';
-    const seated = i % 3 !== 2 ? LAB_TABLES[i % LAB_TABLES.length]! : null;
+    const at = i % 3 !== 2 ? LAB_TABLES[i % LAB_TABLES.length]! : null;
+    // `&kinds=1`: a Spare table is kept free, so nobody sits there in the sample.
+    const seated = at && at.table_kind === 'spare' ? null : at;
     return {
       guest_id: g.guest_id,
       name,
@@ -224,7 +229,7 @@ export function LabSeats({ guests, seat, big = false, cale = null, vip = null, f
     tables: LAB_TABLES,
     guests: seatingGuests,
     groups: vipRoom ? vipRoom.groups : [{ group_id: 'grp-b', label: 'Barkada', color: groupColorFor(0), member_count: 4 }],
-    floorPlan: { ...DEFAULT_FLOOR_PLAN, venue_width_m: floor === 'empty' ? null : 24, venue_length_m: floor === 'empty' ? null : 18, vip_plus_ones: vip === 'nearest' ? 'nearest' : 'beside' },
+    floorPlan: { ...DEFAULT_FLOOR_PLAN, venue_width_m: floor === 'empty' ? null : 24, venue_length_m: floor === 'empty' ? null : 18, vip_plus_ones: vip === 'nearest' ? 'nearest' : 'beside', ...(kinds ? { speakers_enabled: true, speakers_x: 88, speakers_y: 8 } : {}) },
     booths: LAB_BOOTHS,
     signs: [],
     bookedVendors: [],

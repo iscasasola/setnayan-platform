@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Plus, X } from 'lucide-react';
 import { Counter } from '@/app/_components/counter';
 import { PickMenu, type PickOption } from '../../website/editor/_components/pick-menu';
-import { TABLE_TYPE_CATALOG, type TableType } from '@/lib/seating';
+import { TABLE_TYPE_CATALOG, type TableKind, type TableType } from '@/lib/seating';
+import { TABLE_KIND_CHOICES, tableKindButtonWords } from '@/lib/seat-table-kinds';
 
 /**
  * ＋ ADD A TABLE WITHOUT A SHEET (owner 2026-11-20, "Yes, your picks" — DECISION_LOG "GUESTS › SEATS, ROUND TWO";
@@ -23,9 +24,13 @@ import { TABLE_TYPE_CATALOG, type TableType } from '@/lib/seating';
  * the plan can add — New table · Entrance · Service door · Dance floor · Cocktail area · Sign · Supplier booth. The list
  * and its handler are the editor's own (`seatAddOptions` · `onSeatAdd`, the thumb row's ＋ menu) — never a copy.
  *
+ * 🪑 "Kind ▾" (seat plan § 4.7 · E, drawing "＋ Add › New table: the box gains Kind ▾"): Regular · VIP · Elders · Spare,
+ * the shared PickMenu with a one-line hint per kind (`TABLE_KIND_CHOICES`). Regular by default; the kind rides the same
+ * `createTable` write.
+ *
  * Presentational: `onAdd` is the editor's (`createTable`, the row it joins). 🔒 a-table-is-added-without-a-sheet.test.ts
  */
-export type TableDraft = { label: string; type: TableType; capacity: number };
+export type TableDraft = { label: string; type: TableType; capacity: number; kind: TableKind };
 
 /** The three shapes the menu opens on; every other type is behind "More shapes…". */
 export const QUICK_TABLE_TYPES: readonly TableType[] = ['round_8', 'round_10', 'round_12'];
@@ -43,6 +48,7 @@ export function AddTableBar({
   onAdd,
   onCancel,
   kinds,
+  withKind = true,
 }: {
   /** The next free name — "Table 3". */
   defaultLabel: string;
@@ -53,11 +59,14 @@ export function AddTableBar({
   onCancel: () => void;
   /** "Table ▾" — the editor's add list (its "table" row is this box) and the handler that adds the others. */
   kinds?: { options: readonly PickOption[]; onPick: (key: string) => void } | null;
+  /** Kind ▾ is a couple's: a venue's own hall (Spaces) seats no guests, so it draws none. */
+  withKind?: boolean;
 }) {
   const [type, setType] = useState<TableType>(DEFAULT_TABLE_TYPE);
   const [capacity, setCapacity] = useState(seatsOf(DEFAULT_TABLE_TYPE));
   const [allShapes, setAllShapes] = useState(false);
   const [label, setLabel] = useState(defaultLabel);
+  const [kind, setKind] = useState<TableKind>('regular');
   const max = seatsOf(type);
   const draft = useRef(onDraft);
   draft.current = onDraft;
@@ -68,7 +77,7 @@ export function AddTableBar({
   const name = label.trim();
   const add = () => {
     if (!name || busy) return;
-    onAdd({ label: name, type, capacity });
+    onAdd({ label: name, type, capacity, kind });
   };
   return (
     <form
@@ -82,7 +91,7 @@ export function AddTableBar({
         if (e.key === 'Escape') onCancel();
       }}
     >
-      <div className="flex min-h-11 items-center gap-2 px-1">
+      <div className="flex min-h-11 flex-wrap items-center gap-2 px-1">
         <span className="text-xs text-ink/70">Shape</span>
         <PickMenu
           label="Table shape"
@@ -103,19 +112,37 @@ export function AddTableBar({
           opensUp
           className="shrink-0 border border-ink/15"
         />
-        <span className="min-w-0 flex-1" />
-        <span className="text-xs text-ink/70">Seats</span>
-        <Counter
-          value={capacity}
-          label="Seats at this table"
-          onLess={() => setCapacity((c) => Math.max(1, c - 1))}
-          onMore={() => setCapacity((c) => Math.min(max, c + 1))}
-          lessDisabled={capacity <= 1}
-          moreDisabled={capacity >= max}
-          lessLabel={capacity <= 1 ? 'A table has at least one seat' : 'One seat less'}
-          moreLabel={capacity >= max ? `This shape seats up to ${max}` : 'One seat more'}
-          data="floor-add-seats"
-        />
+        {withKind ? (
+          <PickMenu
+            label="Kind"
+            value={kind}
+            buttonText={tableKindButtonWords(kind)}
+            options={TABLE_KIND_CHOICES.map((k) => ({ key: k.key, label: k.label, hint: k.hint }))}
+            onPick={(k) => {
+              const next = TABLE_KIND_CHOICES.find((c) => c.key === k);
+              if (next) setKind(next.key);
+            }}
+            dataAttr="data-floor-add-table-kind"
+            compact
+            opensUp
+            className="shrink-0 border border-ink/15"
+          />
+        ) : null}
+        {/* Seats and its counter wrap together (Kind ▾ beside Shape can push them to a second line at 390). */}
+        <span className="ml-auto flex shrink-0 items-center gap-2">
+          <span className="text-xs text-ink/70">Seats</span>
+          <Counter
+            value={capacity}
+            label="Seats at this table"
+            onLess={() => setCapacity((c) => Math.max(1, c - 1))}
+            onMore={() => setCapacity((c) => Math.min(max, c + 1))}
+            lessDisabled={capacity <= 1}
+            moreDisabled={capacity >= max}
+            lessLabel={capacity <= 1 ? 'A table has at least one seat' : 'One seat less'}
+            moreLabel={capacity >= max ? `This shape seats up to ${max}` : 'One seat more'}
+            data="floor-add-seats"
+          />
+        </span>
       </div>
       <div className="flex min-h-12 items-center gap-1 rounded-full border-2 border-terracotta bg-raised py-0.5 pl-1 pr-1">
         <button

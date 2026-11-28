@@ -9728,7 +9728,8 @@ export function SeatingEditor({
                 type="button"
                 onPointerDown={press === 'drag' ? onMarkerPointerDown('speakers') : onTapDown('speakers', 'speakers')}
                 aria-label="Speakers — tap to edit, drag to move"
-                className={`flex select-none items-center gap-1.5 rounded-md border bg-cream/85 px-3 py-1.5 font-mono text-sn-2xs font-semibold uppercase tracking-[0.15em] text-ink/70 shadow-sm backdrop-blur-sm ${
+                title="Speakers"
+                className={`flex h-11 w-11 select-none items-center justify-center rounded-md border bg-cream/85 text-ink/70 shadow-sm backdrop-blur-sm ${
                   selMarker?.kind === 'speakers'
                     ? 'border-terracotta ring-2 ring-terracotta/25'
                     : dragId === '__speakers__'
@@ -9736,7 +9737,8 @@ export function SeatingEditor({
                       : 'border-ink/25 cursor-grab'
                 }`}
               >
-                <Speaker className="h-3.5 w-3.5 text-ink/70" /> Speakers
+                {/* A small box, as drawn (the word is its name and title); the dock names it when picked. */}
+                <Speaker aria-hidden className="h-4 w-4 text-ink/70" />
               </button>
             </div>
           ) : null}

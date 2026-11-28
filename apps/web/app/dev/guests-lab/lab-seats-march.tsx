@@ -229,7 +229,7 @@ export function LabSeats({ guests, seat, big = false, cale = null, vip = null, f
     tables: LAB_TABLES,
     guests: seatingGuests,
     groups: vipRoom ? vipRoom.groups : [{ group_id: 'grp-b', label: 'Barkada', color: groupColorFor(0), member_count: 4 }],
-    floorPlan: { ...DEFAULT_FLOOR_PLAN, venue_width_m: floor === 'empty' ? null : 24, venue_length_m: floor === 'empty' ? null : 18, vip_plus_ones: vip === 'nearest' ? 'nearest' : 'beside', ...(kinds ? { speakers_enabled: true, speakers_x: 88, speakers_y: 8 } : {}) },
+    floorPlan: { ...DEFAULT_FLOOR_PLAN, venue_width_m: floor === 'empty' ? null : 24, venue_length_m: floor === 'empty' ? null : 18, vip_plus_ones: vip === 'nearest' ? 'nearest' : 'beside', ...(kinds ? { speakers_enabled: true, speakers_x: 80, speakers_y: 9 } : {}) },
     booths: LAB_BOOTHS,
     signs: [],
     bookedVendors: [],

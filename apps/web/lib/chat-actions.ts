@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchThreadById } from './chat';
 import { sendChatMessageCore } from './chat-send';
+import { isChatRuleRefusal, type ChatRuleRefusal } from './chat-send-refusals';
 import { resolveCounterpartyUserIds } from './chat-block';
 import { readShopChatPeople, readThreadHostPeople } from './chat-shop-people.server';
 import { chatNoticeSilentFor, readThreadMutes } from './chat-mutes';
@@ -94,7 +95,8 @@ export async function markThreadRead(threadId: string): Promise<void> {
  * /vendor-dashboard so message creation is consistent across surfaces.
  */
 /** A send the server refused, said back to the composer in words (the JS path has no `return_to` to carry it). */
-export type ChatSendRefusal = { ok: false; reason: string };
+/** `rule` is set when the refusal is a rule (`CHAT_RULE_REFUSALS`), so the Problems observer does not file it (D7d). */
+export type ChatSendRefusal = { ok: false; reason: string; rule?: ChatRuleRefusal };
 
 export async function sendChatMessage(formData: FormData): Promise<void | ChatSendRefusal> {
   const threadId = formData.get('thread_id');
@@ -151,26 +153,15 @@ export async function sendChatMessage(formData: FormData): Promise<void | ChatSe
     // composer, which says it on the bubble (chat walk, 22 Nov: a quiet return here
     // read as "sent", then a reason-less "Not sent" six seconds later).
     // A refusal that a Try again cannot change (a rule, not a fault) is said the same way.
-    if (
-      result.code === 'attachment_invalid' ||
-      result.code === 'attachment_failed' ||
-      result.code === 'contact_blocked' ||
-      result.code === 'private_words_only' ||
-      result.code === 'fee_words_only' ||
-      result.code === 'plus_unverified' ||
-      result.code === 'private_recipient' ||
-      result.code === 'followup_used' ||
-      result.code === 'not_accepted' ||
-      result.code === 'declined' ||
-      result.code === 'too_long' ||
-      result.code === 'whisper_refused'
-    ) {
+    // The rules live in ONE list (`lib/chat-send-refusals.ts`); `attachment_failed` is said the same way but stays a fault.
+    const rule = isChatRuleRefusal(result.code) ? result.code : null;
+    if (rule || result.code === 'attachment_failed') {
       if (isSafeNext(returnTo)) {
         redirect(
           `${returnTo}${returnTo.includes('?') ? '&' : '?'}error=1&msg=${encodeURIComponent(result.message)}`,
         );
       }
-      return { ok: false, reason: result.message };
+      return rule ? { ok: false, reason: result.message, rule } : { ok: false, reason: result.message };
     }
     throw new Error(result.message);
   }

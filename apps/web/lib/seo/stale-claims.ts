@@ -31,8 +31,13 @@ export const STALE_CLAIMS: readonly StaleClaim[] = [
   { pattern: /Setnayan AI (?:costs|is sold|for ₱)|buy Setnayan AI\b/i, why: 'Setnayan AI is not sold on its own (owner 2026-11-04)' },
   // L9 P4 · P5 · P15 (brand.md claim 3): a price promise in other words.
   {
-    pattern: /free for life|always free|stays free|free to stay|no end date|nothing expires/i,
+    pattern: /free for life|always free|stays free|free to\s+stay|no end date|nothing expires/i,
     why: 'a price promise (brand.md claim 3) — say what is free today, never that it stays free',
+  },
+  // G8b (owner 28 Nov, confirmed 29 Nov): "kept for life" never carries "free" beside it.
+  {
+    pattern: /for life,? free\b|free,? for life|(?:kept|online),? free\b|720p copy,? free\b/i,
+    why: '"kept for life, free" is a banned price promise (brand.md claim 3) — say "kept for life"',
   },
   // L9 P8 (brand.md claims 8 · 9): no iPhone app and no Apple renewal line until Apple approves the app.
   { pattern: /\biPhone app\b|Settings › Apple ID/, why: 'the iPhone app is not approved yet (brand.md claim 8)' },

@@ -21,6 +21,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { stripComments } from '@/lib/strip-comments';
+import { CHAT_RULE_REFUSALS } from '@/lib/chat-send-refusals';
 import {
   TOP_LEVEL_SEGMENTS,
   classifyPostgrest,
@@ -166,6 +167,22 @@ test('RETURNED: { ok:false, error } in the action reply is a failure; ok:true is
   assert.equal(redirectSaysFailed('/x?error=nope;push'), 'redirected with error=nope');
   assert.equal(redirectSaysFailed('/x?notice=proposal_failed'), 'redirected with notice=proposal_failed');
   assert.equal(redirectSaysFailed('/x?notice=proposal_sent'), null);
+});
+
+test('RETURNED: a chat send refused BY RULE is not a problem; a real failure still is (D7d)', () => {
+  const reply = (v: object) => `0:{"a":"$@1","f":"","b":"build"}\n1:${JSON.stringify(v)}\n`;
+  // Every rule in the one list is skipped — the bubble already said why.
+  for (const rule of CHAT_RULE_REFUSALS) {
+    assert.deepEqual(readActionResult(reply({ ok: false, reason: 'Not sent: a rule.', rule })), { failed: false, message: '' }, rule);
+  }
+  // A refusal with no rule (a broken upload) is filed, and its reason is the message — not 'returned ok:false'.
+  assert.deepEqual(readActionResult(reply({ ok: false, reason: 'The file did not upload.' })), { failed: true, message: 'The file did not upload.' });
+  // An unknown rule is never guessed to be fine.
+  assert.equal(readActionResult(reply({ ok: false, reason: 'x', rule: 'insert_failed' })).failed, true);
+  assert.equal(readActionResult(reply({ ok: false, reason: 'x', rule: 'made_up' })).failed, true);
+  // An error beside a rule-shaped field is still an error only when no known rule is named.
+  assert.deepEqual(readActionResult(reply({ ok: false, error: 'That did not save' })), { failed: true, message: 'That did not save' });
+  assert.deepEqual(readActionResult(reply({ ok: false })), { failed: true, message: 'returned ok:false' });
 });
 
 function fakeEnv() {

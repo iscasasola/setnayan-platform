@@ -76,6 +76,7 @@ test('the stale-claims list is live — every entry still catches the words it w
     'the Supplier Solo plan',
     'the planning workspace stays free',
     'A plan bought in the iPhone app renews',
+    'a 720p copy is kept for life, free',
   ];
   for (const c of STALE_CLAIMS) {
     assert.ok(samples.some((t) => c.pattern.test(t)), `no sample trips ${c.pattern} — a pattern that catches nothing is decoration`);

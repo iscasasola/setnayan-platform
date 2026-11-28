@@ -173,7 +173,9 @@ test('every form with a Google button beside a typed email + password mounts the
     const marked = form.lastIndexOf('data-password-only', pw);
     // G13: the door sits AFTER the password + submit (Tab goes email -> password), so the mark
     // is held by position against the email box, not the door.
-    assert.ok(pw > 0 && marked > form.indexOf('name="email"'), `${rel}: the password box must be data-password-only`);
+    const emailAt = form.indexOf('name="email"');
+    assert.ok(emailAt >= 0, `${rel}: the typed email box (name="email") must be in the form the door sits in`);
+    assert.ok(pw > 0 && marked > emailAt, `${rel}: the password box must be data-password-only`);
     assert.match(form, /<SubmitButton[^>]*data-password-only/, `${rel}: the password submit must fold away too`);
   }
   assert.ok(doors.length >= 3, `expected the sign-in card, /signup and the onboarding account screen; found ${doors.join(', ')}`);

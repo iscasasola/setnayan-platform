@@ -59,6 +59,21 @@ test('🔒 no price promises on the fixed pages', () => {
   }
 });
 
+test('🔒 "kept for life" never sits next to "free" (G8b, owner 28 Nov)', () => {
+  const G8B_FILES = [
+    ...FILES,
+    'app/(shell)/papic/page.tsx',
+    'app/(shell)/privacy/page.tsx',
+    'app/[slug]/_components/tier-comparison-widget.tsx',
+    'lib/llms-txt.ts',
+    'lib/seo/ai-answers.ts',
+  ];
+  for (const rel of G8B_FILES) {
+    const text = src(rel).replace(/\s+/g, ' ');
+    assert.doesNotMatch(text, /for life,? free\b|free,? for life|(?:kept|online),? free\b|720p copy,? free\b/i, `${rel}: "kept for life, free" is a banned price promise`);
+  }
+});
+
 test('🔒 house words: Logo Maker and E-Gifts', () => {
   for (const rel of FILES) {
     assert.doesNotMatch(src(rel), /Monogram [Mm]aker|Monogram studio|Free Monogram|Pabuya e-gifts|\(Pabuya\)|your monogram/, `${rel}: a retired word`);

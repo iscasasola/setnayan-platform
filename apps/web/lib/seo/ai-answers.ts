@@ -196,7 +196,7 @@ export function aiAnswers(ctx: AiAnswerContext): AiAnswer[] {
       id: 'storage',
       question: 'Is photo storage free?',
       answer:
-        'Yes. Every photo and clip in Memories is kept: full-size originals for a period set by your plan, then a 720p copy of every one, kept for life, free. Nothing is deleted on a timer; only the host deletes.',
+        'Yes. Every photo and clip in Memories is kept: full-size originals for a period set by your plan, then a 720p copy of every one, kept for life. Nothing is deleted on a timer; only the host deletes.',
       corrects: '"Media storage gated by credits / not unlimited"',
       route: '/features',
       evidence: 'lib/memories-viewer.ts (the "kept for life" tips) · app/(shell)/papic/page.tsx FAQ · lib/event-ultra.ts (fullres_extra_keep_days)',

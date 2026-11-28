@@ -1276,7 +1276,7 @@ export default function PrivacyPage() {
               <strong>3 months</strong> after the event&rsquo;s last day — longer
               on a plan that includes a longer keep, such as Event Ultra — and are
               then replaced by a 720p copy with small thumbnails. That{' '}
-              <strong>compressed copy of your Memories stays online, free, for life</strong> —
+              <strong>compressed copy of your Memories stays online for life</strong> —
               we do not delete your photos, and there is no end date on those
               Memories. If you connect Google Drive, every original is also saved to a
               folder you own, and that copy is yours to keep for as long as you want

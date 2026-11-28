@@ -6,6 +6,8 @@
  * A1-048 / A1-103 / SW-PROMISE: no price promises ("forever", "for good", "habambuhay", "always" free).
  * A1-027 / A1-108 / A1-152 / SW-WORDS: Logo Maker, never "Monogram maker"; E-Gifts, never "Pabuya".
  *
+ * Owner ruled 27 Nov 2026 ("yes to all"): "Free to start" and "Free to stay" leave every marketing line
+ * (held by lib/no-free-to-start-in-marketing.test.ts).
  * L9 section P (27 Nov): /for-suppliers' "Free to stay" and "Free stays free" and Home's "Suppliers you can trust." were
  * ruled out by the owner and are held below.
  */
@@ -56,6 +58,21 @@ test('🔒 no fixed page tells hosts "0% commission" (owner 28 Nov)', () => {
 test('🔒 no price promises on the fixed pages', () => {
   for (const rel of FILES) {
     assert.doesNotMatch(src(rel), /free[^.'"]{0,25}\bfor good\b|habambuhay|Free, forever|free for storytellers, forever|, forever'|, ever'|Free for storytellers, always/i, `${rel}: a price promise`);
+  }
+});
+
+test('🔒 "kept for life" never sits next to "free" (G8b, owner 28 Nov)', () => {
+  const G8B_FILES = [
+    ...FILES,
+    'app/(shell)/papic/page.tsx',
+    'app/(shell)/privacy/page.tsx',
+    'app/[slug]/_components/tier-comparison-widget.tsx',
+    'lib/llms-txt.ts',
+    'lib/seo/ai-answers.ts',
+  ];
+  for (const rel of G8B_FILES) {
+    const text = src(rel).replace(/\s+/g, ' ');
+    assert.doesNotMatch(text, /for life,? free\b|free,? for life|(?:kept|online),? free\b|720p copy,? free\b/i, `${rel}: "kept for life, free" is a banned price promise`);
   }
 });
 

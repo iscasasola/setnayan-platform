@@ -775,7 +775,7 @@ ${pillarPages('Plan it')}
 ${pillarPages('Live it')}
 ### Keep it (for life)
 
-- **Memories:** every guest photo, the broadcast and the page in one place. Full-size originals are kept for a period set by the plan, then a 720p copy of every photo is kept **for life, free**. Nothing is deleted on a timer; only the host deletes.
+- **Memories:** every guest photo, the broadcast and the page in one place. Full-size originals are kept for a period set by the plan, then a 720p copy of every photo is kept **for life**. Nothing is deleted on a timer; only the host deletes.
 - **Each guest keeps their share:** "Were you there?" finds the photos a guest is in, by their face, only with their consent.
 - **Event stories:** after the day, the same link becomes a story people tap through, like Instagram Stories.
 - **Photo Notes:** guests write the story behind a photo.
@@ -807,7 +807,7 @@ Setnayan is compared here by the job a host needs done — what Setnayan itself 
 | The job | What Setnayan does |
 |---|---|
 | An event website, invitation and RSVP | Filipino customs built in (ninang, entourage, faith paperwork, pesos); no guest limit; one guest list runs the invitation, seat, door, camera and album. |
-| Guest photos | Kept for life, a 720p copy free. Each photo finds the people in it. Papic lives inside the Event Hub guests already opened. |
+| Guest photos | Kept for life, as a 720p copy. Each photo finds the people in it. Papic lives inside the Event Hub guests already opened. |
 | A livestream | Guests' phones join as cameras by link, with no install; the stream plays on the event's own page. |
 | Finding and booking suppliers | Verified suppliers booked in writing inside the event; hosts pay suppliers directly.${marketFee ? ` Suppliers pay a booking fee, ${FEE_SCOPE_THIRD}.` : ''} |
 | Keeping everyone on one page | One link that everyone in the room sees, and every photo in one album. |

@@ -180,7 +180,7 @@ const FAQ = [
   },
   {
     q: 'What happens to the photos after the event?',
-    a: 'Every photo is kept for life, free, with nothing to renew. Full-size originals are kept for a period set by your plan, then a 720p copy of every photo is kept for life. Nothing is deleted on a timer.',
+    a: 'Every photo is kept for life, with nothing to renew. Full-size originals are kept for a period set by your plan, then a 720p copy of every photo is kept for life. Nothing is deleted on a timer.',
   },
   {
     q: 'What if the venue has no signal?',

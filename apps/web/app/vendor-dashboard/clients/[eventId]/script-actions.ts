@@ -7,6 +7,7 @@ import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { resolveOwnBookingId } from './actions';
 import { labelKey, toTemplate } from '@/lib/emcee-lines';
+import { isBookedStatus as isBookedStage } from '@/lib/booked-status';
 
 /**
  * SAVING A LINE — writes the event copy, and (silently, correctly) his library.
@@ -62,8 +63,7 @@ function err(message: string): ScriptActionState {
 // EVERY call and saveBlockScript() returned "Could not confirm your booking on
 // this event" to every emcee, on every event, since the day it shipped. The
 // docblock above claims this is "the same check the rest of the Customer Card
-// uses"; it never was.
-const BOOKED_STATUSES = ['contracted', 'deposit_paid', 'delivered', 'complete'];
+// uses"; it never was. Now the one test, `lib/booked-status.ts` (C2).
 
 /**
  * Is this booking at a stage where a cue makes sense?
@@ -83,7 +83,7 @@ async function isBookedStatus(eventVendorId: string): Promise<boolean> {
     .eq('vendor_id', eventVendorId)
     .maybeSingle();
   const status = (data as { status?: string | null } | null)?.status ?? null;
-  return !!status && BOOKED_STATUSES.includes(status);
+  return isBookedStage(status);
 }
 
 export async function saveBlockScript(

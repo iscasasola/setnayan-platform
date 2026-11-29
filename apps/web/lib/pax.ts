@@ -6,6 +6,7 @@ import { computeAddedPaxSurcharge } from './added-pax-surcharge';
 import { PASSED_AWAY, REPRESENTED_BY, REQUEST_ENTRY_SOURCE } from './guests';
 import { eventRowOnce } from '@/lib/event-row-once';
 import { withBookingMoney } from '@/lib/event-vendor-money';
+import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 
 // Which guests count toward the live pax (events.headcount_basis). 'attending'
 // = sure guests only (owner-locked default). Mirrors the same union in
@@ -261,7 +262,7 @@ export function priceablePax(pax: LivePax): number | null {
 export { computeAddedPaxSurcharge } from './added-pax-surcharge';
 
 /** A confirmed booking (the SQL `vendor_requote_blocker` 'deal_locked' set) — the repricer leaves these to Piece 2. */
-const BOOKED_STATUSES: ReadonlySet<string> = new Set(['contracted', 'deposit_paid', 'delivered', 'complete']);
+const BOOKED_STATUSES: ReadonlySet<string> = new Set<string>(BOOKED_EVENT_VENDOR_STATUSES);
 
 export type PaxSurchargeProposal = {
   /** event_vendors.vendor_id (the booking row id) — Accept/Decline target. */

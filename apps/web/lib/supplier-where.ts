@@ -22,6 +22,7 @@
  * Pure: no React, no I/O. Executed by `supplier-where.test.ts`.
  */
 import { VENUE_TBA } from './schedule-chapters';
+import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 
 /** The plan groups that are on EVERY chapter and never get a Where (owner: *"Coordinators are all around."*). */
 export const ON_EVERY_CHAPTER_GROUPS: ReadonlySet<string> = new Set(['coordinator']);
@@ -32,7 +33,7 @@ export const VENUE_GROUPS: ReadonlySet<string> = new Set(['reception_venue', 'ce
 /** The same, by the booking's stored category (`event_vendors.category`). */
 export const VENUE_CATEGORIES: ReadonlySet<string> = new Set(['venue', 'religious_venue']);
 /** The booking statuses that are BOOKED — the database's own list in `set_supplier_where`. */
-export const WHERE_BOOKED_STATUSES: ReadonlySet<string> = new Set(['contracted', 'deposit_paid', 'delivered', 'complete']);
+export const WHERE_BOOKED_STATUSES: ReadonlySet<string> = new Set<string>(BOOKED_EVENT_VENDOR_STATUSES);
 
 export function isOnEveryChapter(groupId: string | null | undefined, category?: string | null): boolean {
   return (groupId != null && ON_EVERY_CHAPTER_GROUPS.has(groupId)) || category === ON_EVERY_CHAPTER_CATEGORY;

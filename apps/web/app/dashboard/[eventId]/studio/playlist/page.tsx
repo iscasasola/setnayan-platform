@@ -54,6 +54,7 @@ import { UndoToastHost } from '@/app/dashboard/[eventId]/guests/_components/undo
 import { formatCount } from '@/lib/format-number';
 
 import { InfoTip } from '@/app/_components/info-tip';
+import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 type Props = {
   params: Promise<{ eventId: string }>;
 };
@@ -92,7 +93,7 @@ export default async function PlaylistPage({ params }: Props) {
       .select('vendor_id,vendor_name,category,status')
       .eq('event_id', eventId)
       .in('category', ['band_dj', 'host_emcee', 'choir', 'string_quartet'])
-      .in('status', ['contracted', 'deposit_paid', 'delivered', 'complete'])
+      .in('status', [...BOOKED_EVENT_VENDOR_STATUSES])
       .order('created_at', { ascending: true })
       .limit(1)
       .maybeSingle(),

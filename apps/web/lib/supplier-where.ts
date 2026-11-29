@@ -217,6 +217,40 @@ export const WHERE_ASK_WORDS = {
   info: 'Their call times, headcount and Event Hub follow these chapters. Each trade starts on its usual ones — change them here, or later on their row.',
 } as const;
 
+/**
+ * 📖 WHO THE ASK IS FOR — at most ONE sheet per visit, and never a chain (walkthrough 29 Nov, N1: "Not now" and ✕
+ * opened the next supplier's sheet, one after another). The sheet opens for the first booked supplier on no chapter
+ * that this event has NEVER asked about (`asked`, kept per event in the browser); once a sheet has been closed or
+ * confirmed (`closed`) nothing else opens until the next visit. The row's "Needs at least 1 chapter" and the count
+ * keep saying what is missing, so a closed sheet hides nothing.
+ */
+export function whereAskRow<R extends { vendorId: string; where: SupplierWhere | null }>(
+  rows: readonly R[],
+  asked: ReadonlySet<string>,
+  closed: boolean,
+): R | null {
+  if (closed) return null;
+  return rows.find((r) => r.where?.kind === 'set' && r.where.needsOne && !asked.has(r.vendorId)) ?? null;
+}
+
+/**
+ * Closing the sheet ("Not now" or ✕) counts as an answer for EVERY supplier waiting right now, so the next visit does
+ * not open it for the next one in line; Confirm answers only the one it saved.
+ */
+export function whereAskAnswered(
+  rows: readonly { vendorId: string; where: SupplierWhere | null }[],
+  asked: ReadonlySet<string>,
+  answer: { kind: 'closed' } | { kind: 'confirmed'; vendorId: string },
+): Set<string> {
+  const next = new Set(asked);
+  if (answer.kind === 'confirmed') return next.add(answer.vendorId);
+  for (const r of rows) if (r.where?.kind === 'set' && r.where.needsOne) next.add(r.vendorId);
+  return next;
+}
+
+/** The browser key that remembers, per event, who has been asked. */
+export const whereAskKey = (eventId: string) => `sn:where-ask-asked:${eventId}`;
+
 /** How many booked rows still need a chapter — the count line's "· 2 need a chapter". */
 export function needWhereCount(wheres: readonly (SupplierWhere | null)[]): number {
   return wheres.filter((w) => w?.kind === 'set' && w.needsOne).length;

@@ -16,7 +16,7 @@
  *
  * Every word and every state is decided in `lib/supplier-where.ts`; this file draws it and calls the one action.
  */
-import { useContext, useId, useRef, useState } from 'react';
+import { useContext, useEffect, useId, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ChosenRow, FactRow, FormRows, TypedRow } from '@/app/_components/form-row';
 import { Sheet } from '@/app/_components/sheet';
@@ -30,6 +30,9 @@ import {
   isLockedRefusal,
   whereAskRefusalWords,
   whereRefusalWords,
+  whereAskAnswered,
+  whereAskKey,
+  whereAskRow,
   whereSaveVerdict,
   type InHouseWhere,
   type SetWhereResult,
@@ -314,6 +317,9 @@ export function QuoteWhereFact({ where }: { where: SupplierWhere }) {
  * trade's usual chapters (`row.suggestWhere`, lib/trade-chapters.ts). Confirm writes through the ONE door
  * (`set_supplier_where`, which also tells a booked supplier); Not now keeps it closed for this visit — the row and the
  * count still say it is missing. Ticks here are only the draft: nothing is saved before Confirm.
+ *
+ * ONE sheet per visit, never a chain (walkthrough 29 Nov, N1): closing it answers for every supplier waiting, so the
+ * next one in line does not pop up behind it, and a supplier once asked is not asked again (`whereAskRow`).
  */
 export function WhereAsk({
   eventId,
@@ -324,30 +330,38 @@ export function WhereAsk({
 }) {
   const standIn = useContext(BookedStandInCtx);
   const router = useRouter();
-  const [skipped, setSkipped] = useState<ReadonlySet<string>>(() => {
+  // Who this event has already been asked about — read from the browser AFTER mount, so the server and the first
+  // paint agree (nothing opens until it is read).
+  const [asked, setAsked] = useState<ReadonlySet<string> | null>(null);
+  // One sheet per visit: once it closes (or confirms), nothing else opens until the next visit (N1, 29 Nov).
+  const [closed, setClosed] = useState(false);
+  useEffect(() => {
     try {
-      return new Set(JSON.parse(sessionStorage.getItem(WHERE_ASK_SKIPPED) ?? '[]') as string[]);
+      setAsked(new Set(JSON.parse(localStorage.getItem(whereAskKey(eventId)) ?? '[]') as string[]));
     } catch {
-      return new Set();
+      setAsked(new Set());
     }
-  });
-  const row = rows.find((r) => r.where?.kind === 'set' && r.where.needsOne && !skipped.has(r.vendorId)) ?? null;
+  }, [eventId]);
+  if (!asked) return null;
+  const row = whereAskRow(rows, asked, closed);
   if (!row || row.where?.kind !== 'set') return null;
+  const answer = (a: { kind: 'closed' } | { kind: 'confirmed'; vendorId: string }) => {
+    const next = whereAskAnswered(rows, asked, a);
+    setAsked(next);
+    setClosed(true);
+    try {
+      localStorage.setItem(whereAskKey(eventId), JSON.stringify([...next]));
+    } catch {
+      // No storage: it stays closed for this visit only.
+    }
+  };
   return (
     <WhereAskSheet
       key={row.vendorId}
       name={row.name}
       options={row.where.options}
       initial={row.suggestWhere.filter((id) => row.where?.kind === 'set' && row.where.options.some((o) => o.key === id))}
-      onSkip={() => {
-        const next = new Set(skipped).add(row.vendorId);
-        setSkipped(next);
-        try {
-          sessionStorage.setItem(WHERE_ASK_SKIPPED, JSON.stringify([...next]));
-        } catch {
-          // No storage: it stays closed for this render only.
-        }
-      }}
+      onSkip={() => answer({ kind: 'closed' })}
       onConfirm={async (blockIds) => {
         const args = { eventId, vendorId: row.vendorId, blockIds, coveredGroup: null, coveredLabel: null };
         let res: SetWhereResult;
@@ -356,6 +370,7 @@ export function WhereAsk({
         } catch {
           res = { ok: false, message: 'That didn’t save. Nothing changed — try again.' };
         }
+        if (res.ok) answer({ kind: 'confirmed', vendorId: row.vendorId });
         // one-render: keep (client-write) — the browser's own rpc; the row's line and the count read again in place.
         if (res.ok && !standIn.setWhere) router.refresh();
         return res;
@@ -363,8 +378,6 @@ export function WhereAsk({
     />
   );
 }
-
-const WHERE_ASK_SKIPPED = 'sn:where-ask-skipped';
 
 function WhereAskSheet({
   name,

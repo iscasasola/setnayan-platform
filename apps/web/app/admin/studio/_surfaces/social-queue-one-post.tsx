@@ -22,6 +22,8 @@ import { ConfirmForm } from '@/app/_components/confirm-form';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { Sheet } from '@/app/_components/sheet';
 import { TypedRow } from '@/app/_components/form-row';
+import { SwitchTrack } from '@/app/_components/switch-track';
+import { formatCount } from '@/lib/format-number';
 import {
   postSocialPostNow,
   pullSocialPost,
@@ -252,13 +254,8 @@ function SwitchButton({ on }: { on: boolean }) {
         disabled={pending}
         className="inline-flex min-h-11 items-center gap-3 font-semibold text-ink"
       >
-        <span
-          aria-hidden
-          className={`relative h-7 w-[46px] shrink-0 rounded-full transition-colors ${on ? 'bg-terracotta' : 'bg-ink/20'} ${pending ? 'opacity-60' : ''}`}
-        >
-          <span
-            className={`absolute left-[3px] top-[3px] h-[22px] w-[22px] rounded-full bg-white shadow transition-transform ${on ? 'translate-x-[18px]' : ''}`}
-          />
+        <span className={pending ? 'opacity-60' : ''}>
+          <SwitchTrack on={on} />
         </span>
         Autopublish {on ? 'ON' : 'OFF'}
       </button>
@@ -328,7 +325,7 @@ function Viewer({
         <div className="min-w-0 flex-1 text-center">
           <p className="text-lg font-bold tracking-tight text-ink">{whenLabel(post.scheduled_for)}</p>
           <p className="text-xs tabular-nums text-ink/70">
-            {index + 1} of {total}
+            {formatCount(index + 1)} of {formatCount(total)}
             {filter ? ` · ${FILTER_LABEL[filter]}` : ''}
           </p>
         </div>
@@ -535,7 +532,7 @@ function PhotoReel({ urls }: { urls: string[] }) {
             <img
               key={`${u}-${i}`}
               src={u}
-              alt={`Photo ${i + 1} of ${n}`}
+              alt={`Photo ${formatCount(i + 1)} of ${formatCount(n)}`}
               loading={i ? 'lazy' : undefined}
               draggable={false}
               className="aspect-square w-full flex-[0_0_100%] snap-center object-contain"
@@ -545,7 +542,7 @@ function PhotoReel({ urls }: { urls: string[] }) {
         {n > 1 ? (
           <>
             <span className="absolute right-2 top-2 rounded-full bg-ink/70 px-2.5 py-0.5 text-xs font-bold tabular-nums text-white">
-              {at + 1}/{n}
+              {formatCount(at + 1)}/{formatCount(n)}
             </span>
             {at > 0 ? (
               <button type="button" aria-label="Previous photo" onClick={() => by(-1)} className={`${arrow} left-2`}>
@@ -693,7 +690,7 @@ function JumpGrid({
             return (
               <span key={d} className="text-center text-[11px] text-ink/70">
                 {dayLabel(d).slice(0, 3)}
-                <b className={`block text-[13px] font-semibold tabular-nums ${d === startDay ? 'text-terracotta' : 'text-ink'}`}>{x.getUTCDate()}</b>
+                <b className={`block text-[13px] font-semibold tabular-nums ${d === startDay ? 'text-mulberry' : 'text-ink'}`}>{x.getUTCDate()}</b>
               </span>
             );
           })}

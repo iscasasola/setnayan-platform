@@ -10,7 +10,8 @@ import { editPost, movePost, pullPost, setPostPhoto, withdrawAllWithin } from '@
 import { facebookOps } from '@/lib/social/facebook';
 import { runSocialFlush } from '@/lib/social/flush';
 import { revalidateShopPage } from '@/lib/shop-page-cache';
-import { R2_BUCKETS, publicUrlFor } from '@/lib/r2';
+import { R2_BUCKETS } from '@/lib/r2';
+import { publicUrlForStoredAsset } from '@/lib/uploads';
 import { isPostableImageUrl } from '@/lib/social/facebook-request';
 import { SOCIAL_PHOTO_ROOT } from '@/lib/upload-prefix-tenancy';
 
@@ -367,7 +368,7 @@ async function addSocialPostPhoto(postId: string, formData: FormData): Promise<n
   if (!key.startsWith(`${SOCIAL_PHOTO_ROOT}/${postId}/`) || key.includes('..')) failRedirect('That photo upload is not for this post.');
   let url: string | null = null;
   try {
-    url = publicUrlFor(R2_BUCKETS.media, key);
+    url = publicUrlForStoredAsset(`r2://${R2_BUCKETS.media}/${key}`);
   } catch {
     url = null;
   }

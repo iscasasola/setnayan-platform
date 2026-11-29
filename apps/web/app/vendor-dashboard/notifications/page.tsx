@@ -2,6 +2,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { readOwnNotifications } from '@/lib/notifications';
+import { COUPLE_ONLY_NOTICE_TYPES } from '@/lib/couple-supplier-notices';
 import { fetchNotificationEventPlaces } from '@/lib/notification-places';
 import { placeWhoFromSwitcher } from '@/lib/notification-place';
 import { getSwitcherData } from '@/app/_components/account-switcher/get-switcher-data';
@@ -22,8 +23,11 @@ export default async function VendorNotificationsPage() {
   if (!user) redirect('/login');
 
   // 📍 Each row's PLACE: one batch for the rows' events, and the account menu's facts the layout already read.
-  // A refused read is said (A6-15), never "Nothing yet.".
-  const [{ items, unread }, switcherData] = await Promise.all([readOwnNotifications(supabase, user.id), getSwitcherData(user.id)]);
+  // A refused read is said (A6-15), never "Nothing yet.". 📥 The shop's tray: a couple-only kind is the host's (N8).
+  const [{ items, unread }, switcherData] = await Promise.all([
+    readOwnNotifications(supabase, user.id, 50, COUPLE_ONLY_NOTICE_TYPES),
+    getSwitcherData(user.id),
+  ]);
   const events = unread ? null : await fetchNotificationEventPlaces(supabase, user.id, items);
   const returnTo = '/vendor-dashboard/notifications';
 

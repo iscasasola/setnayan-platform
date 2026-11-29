@@ -48,7 +48,7 @@ import { computeVatFromBase } from '@/lib/receipts';
 import { getEffectiveVatRatePct } from '@/lib/platform-settings';
 import { formatPhp, formatPhpRounded } from '@/lib/php';
 import { LastSeenCapture } from '@/app/_components/last-seen/last-seen-capture';
-import { formatCount } from '@/lib/format-number';
+import { countNoun, formatCount } from '@/lib/format-number';
 import { eventHubOwnership } from '@/lib/couple-website-pro';
 import { readEventPoolStatus } from '@/lib/papic-event-pool';
 import { INVITE_THEMES, resolveInviteTheme } from '@/lib/invite-themes';
@@ -907,7 +907,7 @@ export default async function EventDetailsPage({
                   !poolRead.ok
                     ? COULD_NOT_LOAD
                     : pool.applies
-                      ? `${formatCount(pool.remainingPoints)} of ${formatCount(pool.totalPoints)} credits left`
+                      ? `${formatCount(pool.remainingPoints)} of ${countNoun(pool.totalPoints, 'credit', 'credits')} left`
                       : 'Not added'
                 }
               />

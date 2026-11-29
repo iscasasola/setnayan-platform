@@ -66,6 +66,11 @@ export type LibraryImportOptions = {
    * posts the branded card) and counted in one warning, instead of stopping the run.
    */
   imagesLater?: boolean;
+  /**
+   * Skip the typed-price check. Only for a reader that writes no copy (the photo back-fill reads Date, Time, Folder
+   * and Images and never the caption), so a price in the source CSV cannot reach a post through it.
+   */
+  ignorePrices?: boolean;
 };
 
 /** Options for the generated SQL. */
@@ -237,13 +242,12 @@ export function libraryRowsFromCsv(text: string, opts: LibraryImportOptions = {}
       errors.push(`Line ${line}: the caption is empty.`);
       return;
     }
-    const priced = (
-      [
-        ['caption', body],
-        ['first comment', cell(r, col.comment)],
-        ['Door', cell(r, col.door)],
-      ] as const
-    ).find(([, text]) => TYPED_PRICE.test(text));
+    const copy = [
+      ['caption', body],
+      ['first comment', cell(r, col.comment)],
+      ['Door', cell(r, col.door)],
+    ] as const;
+    const priced = opts.ignorePrices ? undefined : copy.find(([, text]) => TYPED_PRICE.test(text));
     if (priced) {
       errors.push(`Line ${line}: the ${priced[0]} has a typed price ("${priced[1].match(/(?:₱|\bPHP)\s?[\d,.]*\d/i)?.[0]}"); a post names no price.`);
       return;
@@ -368,4 +372,125 @@ export function libraryMigrationSql(rows: readonly LibraryRow[], sourceLabel: st
     'COMMIT;',
     '',
   ].join('\n');
+}
+
+/** One CSV field, always quoted (RFC 4180: a quote inside is doubled). */
+function csvField(value: string): string {
+  return `"${value.replace(/"/g, '""')}"`;
+}
+
+export type ImageIndexOverlay = { text: string; filled: number; unmatched: string[] };
+
+/**
+ * Lay the made-later images (images-v2/INDEX.csv: date, time, post, folder, images) over the library CSV, the way the
+ * corpus's fillcsv.py does: a row with no "Images, in this order" whose (Date, Time (Manila), Post) is in the index
+ * takes Folder `images-v2/<folder>/` and that image list. Every other row is left byte-for-byte as parsed. An index
+ * entry that matches no empty-image row is listed in `unmatched`, never guessed onto another row.
+ */
+export function overlayImageIndex(csvText: string, indexText: string): ImageIndexOverlay {
+  const table = parseCsv(csvText);
+  const index = parseCsv(indexText);
+  const header = table[0] ?? [];
+  const ih = (index[0] ?? []).map((h) => h.trim().toLowerCase());
+  const at = { date: ih.indexOf('date'), time: ih.indexOf('time'), post: ih.indexOf('post'), folder: ih.indexOf('folder'), images: ih.indexOf('images') };
+  const col = {
+    date: columnIndex(header, 'Date'),
+    time: columnIndex(header, 'Time (Manila)', 'Time'),
+    post: columnIndex(header, 'Post'),
+    folder: columnIndex(header, 'Folder'),
+    images: columnIndex(header, 'Images'),
+  };
+  if (Object.values(at).some((i) => i < 0) || Object.values(col).some((i) => i < 0)) {
+    throw new Error('overlayImageIndex: the CSV needs Date, Time, Post, Folder and Images; the index needs date, time, post, folder, images.');
+  }
+  const key = (date: string, time: string, post: string) => `${date.trim()}|${normalizeManilaTime(time) ?? time.trim()}|${post.trim()}`;
+  const byKey = new Map<string, { folder: string; images: string }>();
+  for (const r of index.slice(1)) {
+    byKey.set(key(r[at.date] ?? '', r[at.time] ?? '', r[at.post] ?? ''), { folder: (r[at.folder] ?? '').trim(), images: (r[at.images] ?? '').trim() });
+  }
+  const used = new Set<string>();
+  let filled = 0;
+  const out = table.map((r, i) => {
+    if (i === 0 || (r[col.images] ?? '').trim()) return r;
+    const k = key(r[col.date] ?? '', r[col.time] ?? '', r[col.post] ?? '');
+    const hit = byKey.get(k);
+    if (!hit || !hit.folder || !hit.images) return r;
+    used.add(k);
+    filled += 1;
+    const next = [...r];
+    while (next.length < header.length) next.push('');
+    next[col.folder] = `images-v2/${hit.folder.replace(/^\/+|\/+$/g, '')}/`;
+    next[col.images] = hit.images;
+    return next;
+  });
+  const unmatched = [...byKey.keys()].filter((k) => !used.has(k));
+  return { text: `${out.map((r) => r.map(csvField).join(',')).join('\n')}\n`, filled, unmatched };
+}
+
+/** Options for the photo back-fill SQL. */
+export type LibraryPhotoSqlOptions = {
+  /** First Manila calendar day (YYYY-MM-DD) whose planned posts get their photos; earlier rows are left out. */
+  fromDate: string;
+};
+
+/**
+ * The migration body that attaches each planned post's photos AFTER the queue was imported with --images-later
+ * (media_url / media_urls NULL, so the flush posts the branded card). One guarded UPDATE per planned post that has
+ * images and is dated on or after `fromDate`:
+ *
+ *   SET media_url = the first image, media_urls = every image when 2+ (else NULL, as the import does), updated_at
+ *   WHERE source_type = 'library' AND source_ref = … AND status = 'scheduled' AND media_url IS NULL
+ *     AND (media_urls IS NULL OR cardinality(media_urls) = 0)
+ *
+ * So a row already handed to Facebook (scheduled_on_fb), published, failed or pulled is never touched, nor is one
+ * that already carries a photo. Idempotent: the second run matches nothing. Same rows in → same bytes out.
+ */
+export function libraryPhotosMigrationSql(rows: readonly LibraryRow[], sourceLabel: string, opts: LibraryPhotoSqlOptions): string {
+  if (!isRealCalendarDate(opts.fromDate)) throw new Error(`libraryPhotosMigrationSql: fromDate "${opts.fromDate}" is not YYYY-MM-DD.`);
+  const picked = rows.filter((r) => r.date >= opts.fromDate && r.mediaUrl !== null);
+  const imageCount = picked.reduce((n, r) => n + (r.mediaUrls?.length ?? 1), 0);
+  const header = [
+    '-- ============================================================================',
+    "-- Planned Facebook library: attach the made photos to the queued posts (source_type 'library').",
+    `-- Generated by apps/web/scripts/social/library-photos.ts from ${sourceLabel.replace(/\n/g, ' ')}.`,
+    `-- ${picked.length} planned post(s) dated ${opts.fromDate} (Manila) or later, ${imageCount} image(s).`,
+    "-- Only a row still 'scheduled' with no media is touched: a post already handed to Facebook, published or",
+    '-- pulled is left as it is. Idempotent: a second run updates nothing. Do not edit by hand; re-generate.',
+    '-- ============================================================================',
+    '',
+  ];
+  if (picked.length === 0) return [...header, '-- No rows.', ''].join('\n');
+  const statements = picked.map((r) =>
+    [
+      `UPDATE public.social_posts SET media_url = ${sqlText(r.mediaUrl)}, media_urls = ${sqlTextArray(r.mediaUrls)}, updated_at = NOW()`,
+      ` WHERE source_type = 'library' AND source_ref = ${sqlText(r.sourceRef)} AND status = 'scheduled'`,
+      '   AND media_url IS NULL AND (media_urls IS NULL OR cardinality(media_urls) = 0);',
+    ].join('\n'),
+  );
+  return [...header, 'BEGIN;', '', ...statements, '', 'COMMIT;', ''].join('\n');
+}
+
+/**
+ * A planned post that is NOT a row of the library CSV but whose photos are hosted the same way
+ * (`<public-base>/social/library/<folder><image>`). Owner, 29 Nov 2026: restart Facebook from the first post of the
+ * opening series, "What is Setnayan? 1 of 5 · Introducing Setnayan", which was never in the CSV. Its row is
+ * inserted by the restart migration (supabase/migrations/…_facebook_restart_1_dec.sql) with these photos; the
+ * photo script (scripts/social/library-photos.ts) uploads its files with the CSV's, and
+ * tests/db/facebook-restarts-from-post-1.db.test.ts holds the migration's URLs to this list.
+ */
+export type LibraryExtraPost = { date: string; slot: SocialSlot; folder: string; images: readonly string[] };
+
+export const LIBRARY_EXTRA_POSTS: readonly LibraryExtraPost[] = [
+  {
+    date: '2026-11-27',
+    slot: 'morning',
+    folder: 'batch-1/posts/2026-11-27-introducing-setnayan/',
+    images: ['01', '02', '03', '04', '05', '06', '07', '08', '09'].map((n) => `slides/${n}.jpg`),
+  },
+];
+
+/** The public URL of every image of an extra post, in order, under `imagesBase` (no trailing slash). */
+export function extraPostImageUrls(post: LibraryExtraPost, imagesBase: string): string[] {
+  const folder = post.folder.replace(/^\/+|\/+$/g, '');
+  return post.images.map((x) => `${imagesBase.replace(/\/+$/, '')}/${folder}/${x.replace(/^\/+/, '')}`);
 }

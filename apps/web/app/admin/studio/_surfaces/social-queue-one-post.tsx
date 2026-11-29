@@ -21,6 +21,7 @@ import { ChevronLeft, ChevronRight, ImageOff } from 'lucide-react';
 import { ConfirmForm } from '@/app/_components/confirm-form';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { Sheet } from '@/app/_components/sheet';
+import { TypedRow } from '@/app/_components/form-row';
 import {
   postSocialPostNow,
   pullSocialPost,
@@ -119,7 +120,7 @@ export function SocialQueueOnePost(props: Props) {
       {/* ── The one top line ── */}
       <section
         aria-label="Autopilot"
-        className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card border border-ink/10 bg-white px-4 py-3 xl:flex-nowrap"
+        className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card bg-frame px-4 py-3 shadow-sn-frame xl:flex-nowrap"
       >
         {settings ? (
           <AutopublishSwitch settings={settings} />
@@ -149,13 +150,13 @@ export function SocialQueueOnePost(props: Props) {
             const n = counts[f];
             const on = filter === f;
             const tone = on
-              ? 'bg-ink text-white'
+              ? 'bg-ink text-cream'
               : f === 'failed' && n
                 ? 'bg-danger-50 text-danger-700'
                 : f === 'nophoto' && n
                   ? 'bg-warn-50 text-warn-800'
                   : 'bg-ink/[0.06] text-ink';
-            const dot = on ? 'bg-white' : f === 'held' ? 'bg-link' : f === 'failed' ? 'bg-danger-600' : f === 'nophoto' ? 'bg-warn-600' : 'bg-ink/50';
+            const dot = on ? 'bg-cream' : f === 'held' ? 'bg-link' : f === 'failed' ? 'bg-danger-600' : f === 'nophoto' ? 'bg-warn-600' : 'bg-ink/50';
             return (
               <button
                 key={f}
@@ -481,7 +482,7 @@ function FacebookPreview({ post }: { post: QueuePost }) {
   return (
     <article className="mt-2 overflow-hidden rounded-md border border-ink/10 bg-white">
       <header className="flex items-center gap-2 px-3 pb-2 pt-3">
-        <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-ink text-lg font-bold text-white">
+        <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-ink text-lg font-bold text-cream">
           S
         </span>
         <span>
@@ -703,11 +704,11 @@ function JumpGrid({
       ))}
       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2 text-xs text-ink/70">
         <span className="inline-flex items-center gap-1.5">
-          <i className="h-3 w-3 rounded-[3px] border-[1.5px] border-dashed border-ink/20" />
+          <i className="h-3 w-3 rounded-sm border-[1.5px] border-dashed border-ink/20" />
           Free slot
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <i className="h-3 w-3 rounded-[3px] border-[1.5px] border-dashed border-warn-600/50 bg-warn-50" />
+          <i className="h-3 w-3 rounded-sm border-[1.5px] border-dashed border-warn-600/50 bg-warn-50" />
           No photo yet
         </span>
         <span className="inline-flex items-center gap-1.5">
@@ -772,7 +773,7 @@ function GridRowCells({
               <ImageOff className="h-[18px] w-[18px]" aria-hidden />
             ) : null}
             {p.media.length > 1 ? (
-              <span className="absolute right-0.5 top-0.5 rounded-[4px] bg-ink/70 px-1 text-[10px] font-bold leading-[15px] tabular-nums text-white">{p.media.length}</span>
+              <span className="absolute right-0.5 top-0.5 rounded-sm bg-ink/70 px-1 text-[10px] font-bold leading-[15px] tabular-nums text-white">{p.media.length}</span>
             ) : null}
             {dot ? <i className={`absolute bottom-[3px] left-[3px] h-2.5 w-2.5 rounded-full border-2 border-white ${dot}`} /> : null}
           </button>
@@ -806,7 +807,7 @@ function MoveSheet({ post, posts, now, onClose }: { post: QueuePost; posts: Queu
             <input type="hidden" name="op" value="move" />
             <input type="hidden" name="to" value={at.toISOString()} />
             <SubmitButton pendingLabel="Moving…" className={opt}>
-              <span aria-hidden className="h-9 w-9 shrink-0 rounded-[4px] border-[1.5px] border-dashed border-ink/20" />
+              <span aria-hidden className="h-9 w-9 shrink-0 rounded-sm border-[1.5px] border-dashed border-ink/20" />
               <b className="font-semibold">{whenLabel(at.toISOString())}</b>
             </SubmitButton>
           </form>
@@ -819,7 +820,7 @@ function MoveSheet({ post, posts, now, onClose }: { post: QueuePost; posts: Queu
             <input type="hidden" name="op" value="swap" />
             <input type="hidden" name="with" value={q.post_id} />
             <SubmitButton pendingLabel="Swapping…" className={opt}>
-              <span className="h-9 w-9 shrink-0 overflow-hidden rounded-[4px] bg-ink/[0.06]">
+              <span className="h-9 w-9 shrink-0 overflow-hidden rounded-sm bg-ink/[0.06]">
                 {q.media[0] ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={q.media[0]} alt="" className="h-full w-full object-cover" />
@@ -837,6 +838,9 @@ function MoveSheet({ post, posts, now, onClose }: { post: QueuePost; posts: Queu
   );
 }
 
+/** Facebook's own limit on a Page post's text (63,206 characters). */
+const FB_POST_MAX = 63206;
+
 const opt = 'flex min-h-[52px] w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm text-ink hover:bg-ink/5';
 
 // ── Edit copy… ──────────────────────────────────────────────────────────────
@@ -849,21 +853,8 @@ function EditSheet({ post, onClose }: { post: QueuePost; onClose: () => void }) 
           Edit copy
         </h2>
         <input type="hidden" name="post_id" value={post.post_id} />
-        <label htmlFor="edit-title" className="mt-1 text-xs font-semibold text-ink/70">
-          Internal title
-        </label>
-        <input id="edit-title" name="title" type="text" defaultValue={post.title} className="input-field w-full select-text text-[15px]" />
-        <label htmlFor="edit-body" className="mt-3 text-xs font-semibold text-ink/70">
-          Post
-        </label>
-        <textarea
-          id="edit-body"
-          name="body"
-          required
-          rows={10}
-          defaultValue={post.body}
-          className="block min-h-[220px] w-full select-text rounded-md border border-ink/20 bg-white px-3 py-2 text-[15px] leading-snug text-ink"
-        />
+        <TypedRow boxed name="Internal title" value={post.title} fieldName="title" maxLength={300} onKeep={() => undefined} />
+        <TypedRow boxed long required name="Post" value={post.body} fieldName="body" maxLength={FB_POST_MAX} onKeep={() => undefined} />
         <div className="mt-4 flex justify-end gap-2">
           <button type="button" onClick={onClose} className={quiet}>
             Cancel

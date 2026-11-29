@@ -401,7 +401,7 @@ function DetailCard({
       const decide = tile.faces.find((f) => f.id === 'sup-decide');
       const board = tile.faces.find((f) => f.id === 'sup-inspiration' || f.id === 'sup-inspiration-unread');
       return (
-        <Shell k="sup" door={`/dashboard/${e}/vendors`} brand={`${formatCount(s.booked)} of ${formatCount(s.of)} booked`} today={today}>
+        <Shell k="sup" door={`/dashboard/${e}/vendors`} brand={`${formatCount(s.booked)} of ${formatCount(s.of)} categories booked`} today={today}>
           <Dot mood={first ? 'wait' : s.booked >= s.of ? 'ok' : 'plain'}>
             {first
               ? `${formatCount(s.toDecide.length)} ${s.toDecide.length === 1 ? 'quote' : 'quotes'} to decide · ${first.name}`

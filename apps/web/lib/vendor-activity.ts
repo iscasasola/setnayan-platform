@@ -17,6 +17,7 @@
 import 'server-only';
 
 import { createAdminClient } from '@/lib/supabase/admin';
+import { isBookedStatus } from '@/lib/booked-status';
 import { profileCompletion } from '@/lib/vendor-profile';
 import type { VendorProfileRow } from '@/lib/vendor-profile';
 import {
@@ -350,10 +351,7 @@ export async function recomputeVendorActivityStats(vendorProfileId: string): Pro
   // -----------------------------------------------------------------------
   const bookingRows = (bookingsResult.data ?? []) as Array<{ status: string }>;
   const totalBookings = bookingRows.length;
-  const FINALIZED_STATUSES = new Set(['contracted', 'deposit_paid', 'delivered', 'complete']);
-  const finalizedBookingCount = bookingRows.filter((b) =>
-    FINALIZED_STATUSES.has(b.status),
-  ).length;
+  const finalizedBookingCount = bookingRows.filter((b) => isBookedStatus(b.status)).length;
   const bookingCompletionRatePct =
     totalBookings > 0 ? Math.round((finalizedBookingCount / totalBookings) * 100) : 0;
 

@@ -231,6 +231,10 @@ async function AdminStudioPage({ searchParams }: Props) {
             body_saved={first(search.body_saved)}
             announcement_created={first(search.announcement_created)}
             evergreen_saved={first(search.evergreen_saved)}
+            moved={first(search.moved)}
+            photo_added={first(search.photo_added)}
+            left_on_fb={first(search.left_on_fb)}
+            at={first(search.at)}
             error={first(search.error)}
           />
         ) : (

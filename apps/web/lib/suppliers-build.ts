@@ -28,7 +28,7 @@ import { teamMoney, type TeamMoney } from './your-team';
 import type { TallyChild } from './suppliers-shell';
 import type { DateFit } from './calendar-truth';
 import { coveredRowName } from './covered-row-name';
-import { isBookedView } from './booked-status';
+import { isBookedStatus, isBookedView } from './booked-status';
 
 /* ── THE SNAPSHOT A BUILD IS SAVED AS ─────────────────────────────────────
  * The shape `savePlanBuildNamed` has always posted (`PlanBuildSnapshot` in
@@ -300,13 +300,12 @@ export function saveSheetOf(s: { twinId: string | null; openId: string | null })
  * ONE SUM: `teamMoney`, the function behind the segment's own total
  * (`buildTally`) — so "Build 3/5 · ₱1,227,000" above and the figures here
  * cannot disagree, and a missing price is COUNTED, never added as ₱0. */
-const LOCKED = new Set(['contracted', 'deposit_paid', 'delivered', 'complete']);
 
 export function buildMoneyOf(children: ReadonlyArray<TallyChild>, lockedCentavos: number, budgetPhp: number | null): TeamMoney {
   let lockedUnpriced = 0;
   const candidateCostsPhp: Array<number | null> = [];
   for (const c of children) {
-    const isLocked = (p: TallyChild['picks'][number]) => Boolean(p.raw_status && LOCKED.has(p.raw_status));
+    const isLocked = (p: TallyChild['picks'][number]) => isBookedStatus(p.raw_status);
     lockedUnpriced += c.picks.filter((p) => isLocked(p) && p.rolled_cost_php == null).length;
     for (const vid of c.buildPickVendorIds) {
       const p = c.picks.find((x) => x.vendor_id === vid);

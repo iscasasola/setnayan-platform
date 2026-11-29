@@ -135,6 +135,7 @@ import {
   COMMITTED_HIDDEN_LINE,
 } from '@/lib/budget-tile-committed';
 import { querySponsorGuests } from '@/lib/sponsor-guests';
+import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 
 /**
  * <EventDashboard> — the couple's event dashboard, extracted verbatim from the
@@ -163,12 +164,7 @@ import { querySponsorGuests } from '@/lib/sponsor-guests';
  * overlays there so they land in the right visual place.
  */
 
-const CONFIRMED_VENDOR_SET = new Set([
-  'contracted',
-  'deposit_paid',
-  'delivered',
-  'complete',
-]);
+const CONFIRMED_VENDOR_SET = new Set<string>(BOOKED_EVENT_VENDOR_STATUSES);
 
 /** service_key → couple-facing label via the add-ons catalog, else prettified. */
 function serviceLabel(key: string | null): string {
@@ -2160,7 +2156,7 @@ export async function EventDashboard({
           : papicHome.photosGathered === null
             ? 'couldn’t count photos just now'
             : papicHome.shotsLeft > 0
-              ? `photos gathered · ${papicHome.shotsLeft.toLocaleString('en-PH')} credits left`
+              ? `photos gathered · ${countNoun(papicHome.shotsLeft, 'credit', 'credits')} left`
               : 'photos gathered'}
       </span>
       {miniFoot('Open Papic')}
@@ -2997,8 +2993,8 @@ export async function EventDashboard({
                   {!vendorsMeasured
                     ? 'not loaded'
                     : eventType === 'wedding'
-                      ? `${formatCount(lockedVendorCount)} of ${formatCount(totalLockableCategories)} booked`
-                      : `${teamVendors.length} ${teamVendors.length === 1 ? 'vendor' : 'vendors'} booked`}
+                      ? `${formatCount(lockedVendorCount)} of ${formatCount(totalLockableCategories)} categories booked`
+                      : `${formatCount(teamVendors.length)} ${teamVendors.length === 1 ? 'supplier' : 'suppliers'} booked`}
                 </span>
               }
               fullHref={`${base}/vendors`}

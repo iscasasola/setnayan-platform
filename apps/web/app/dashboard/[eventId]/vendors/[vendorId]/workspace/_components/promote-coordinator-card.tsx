@@ -25,6 +25,7 @@ import {
 import { ConsentGatedInviteForm } from './consent-gated-invite-form';
 import { StayForm } from '@/app/_components/stay-form';
 import { InfoTip } from '@/app/_components/info-tip';
+import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 
 /**
  * "PROMOTE YOUR COORDINATOR" — on Your Team, the booked planner's own workspace.
@@ -66,7 +67,7 @@ type Seat = {
 };
 
 /** The statuses that make a booking real enough to hand the planner access — the Hosts page's list. */
-const BOOKED = new Set(['contracted', 'deposit_paid', 'delivered', 'complete']);
+const BOOKED = new Set<string>(BOOKED_EVENT_VENDOR_STATUSES);
 
 export type PromoteCoordinatorFlash = {
   invite_sent?: string;

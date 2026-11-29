@@ -4,8 +4,9 @@ import {
   computeOfficiantAutoResolution,
   getOfficiantAutoResolvedHint,
 } from '@/lib/officiant-auto-resolve';
+import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 
-const OFFICIANT_LOCKED_STATUSES = new Set(['contracted', 'deposit_paid', 'delivered', 'complete']);
+const OFFICIANT_LOCKED_STATUSES = new Set<string>(BOOKED_EVENT_VENDOR_STATUSES);
 
 /**
  * Nikah imam designation (Muslim track) — lifted out of the Home page unchanged

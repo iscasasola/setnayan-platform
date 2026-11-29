@@ -41,6 +41,7 @@
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 
 /**
  * Auto-resolution framings · which kind of locked-venue commitment is
@@ -203,12 +204,7 @@ export async function computeOfficiantAutoResolution(
   // Same locked-statuses + venue categories as the venue essential's
   // rollUpVendorPick for consistency · couple's locked venue is the
   // anchor for the officiant auto-resolve.
-  const lockedStatuses = new Set([
-    'contracted',
-    'deposit_paid',
-    'delivered',
-    'complete',
-  ]);
+  const lockedStatuses = new Set<string>(BOOKED_EVENT_VENDOR_STATUSES);
   const venueCategories = new Set(['religious_venue', 'venue']);
   const candidates = vendorRows.filter(
     (v) =>

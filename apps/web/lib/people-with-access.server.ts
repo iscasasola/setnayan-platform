@@ -15,9 +15,10 @@ import {
   type SeatInput,
   type SupplierInput,
 } from '@/lib/people-with-access';
+import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 
 /** The statuses that make a booking real (the Hosts page's, `promote-coordinator-card`'s). */
-const BOOKED = ['contracted', 'deposit_paid', 'delivered', 'complete'] as const;
+const BOOKED = BOOKED_EVENT_VENDOR_STATUSES;
 
 export type AddableGuest = { guestId: string; name: string };
 

@@ -109,6 +109,7 @@ export function LookLab({ children }: { children: ReactNode }) {
       moreOpen: false,
       renderStamp: 'lab',
       storeShell: false,
+      papicCreditsLeft: null,
       seeAs: null,
       addScene: null,
       setAddScene: noop,

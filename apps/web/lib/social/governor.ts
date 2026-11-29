@@ -332,3 +332,59 @@ export async function claimFreeSlot(
   }
   return null;
 }
+
+/**
+ * 🔀 THE ADMIN'S MOVE (owner 29 Nov 2026, the Social queue's "Move…"): may a queued post be put on `target`? A move
+ * obeys the same clock as everything else, so the answer is null (yes) or the plain reason it may not:
+ *   • only a REAL daily slot (08:00 · 14:00 · 20:00 Manila) — never an arbitrary time, never the holiday 12:00
+ *     (that one exists only as a planned row with its own date);
+ *   • a slot that has not opened yet — a move never posts late or "now" (Post now is its own control);
+ *   • never onto a slot another post holds (`taken`) — trading places is the explicit swap, not a move;
+ *   • a catch-up day at its cap takes nothing more (`CATCH_UP_DAYS`);
+ *   • never before the post's content gate (`publish_after`, a couple's event + 7 days) or its pull window
+ *     (`hold_until`): those protect the couple, and a move may not jump them.
+ * Pure. The database's one-post-per-slot index is still the last word (a slot taken a moment ago is refused there).
+ */
+export function moveTargetRefusal(
+  target: Date,
+  taken: ReadonlyArray<Date | string | null | undefined>,
+  now: Date,
+  gates: { publish_after?: string | null; hold_until?: string | null } = {},
+): string | null {
+  const ms = target.getTime();
+  if (Number.isNaN(ms)) return 'That is not a time.';
+  if (!slotAt(target)) return 'Posts go out only at 8:00 AM, 2:00 PM or 8:00 PM.';
+  if (ms <= now.getTime()) return 'That slot has already opened — pick a later one.';
+  const held = takenSet(taken);
+  if (held.has(ms)) return 'Another post holds that slot — swap with it instead.';
+  if (catchUpDayIsFull(phDayKey(target), held)) return 'That day already carries all its posts.';
+  const gate = gates.publish_after ? new Date(gates.publish_after).getTime() : NaN;
+  if (Number.isFinite(gate) && gate > ms) return 'This post may not go out before its event gate — pick a later slot.';
+  const hold = gates.hold_until ? new Date(gates.hold_until).getTime() : NaN;
+  if (Number.isFinite(hold) && hold > ms) return 'This post is still in its pull window then — pick a later slot.';
+  return null;
+}
+
+/**
+ * 🔀 THE ADMIN'S SWAP: may two queued posts trade slots? Each must sit on a slot still ahead, neither may be the
+ * date-bound holiday greeting, and each must be allowed at the OTHER's time by its own gate and pull window.
+ */
+export function swapRefusal(
+  a: { scheduled_for: string | null; slot: string | null; publish_after?: string | null; hold_until?: string | null },
+  b: { scheduled_for: string | null; slot: string | null; publish_after?: string | null; hold_until?: string | null },
+  now: Date,
+): string | null {
+  if (!a.scheduled_for || !b.scheduled_for) return 'Both posts need a slot to trade.';
+  if (a.slot === 'holiday' || b.slot === 'holiday') return 'A holiday greeting is written for its date and does not move.';
+  const at = new Date(a.scheduled_for).getTime();
+  const bt = new Date(b.scheduled_for).getTime();
+  if (!(at > now.getTime()) || !(bt > now.getTime())) return 'One of these slots has already opened.';
+  if (at === bt) return 'These posts already share a time.';
+  const late = (gate: string | null | undefined, ms: number) => {
+    const g = gate ? new Date(gate).getTime() : NaN;
+    return Number.isFinite(g) && g > ms;
+  };
+  if (late(a.publish_after, bt) || late(b.publish_after, at)) return 'One of these posts may not go out before its event gate at the other time.';
+  if (late(a.hold_until, bt) || late(b.hold_until, at)) return 'One of these posts is still in its pull window at the other time.';
+  return null;
+}

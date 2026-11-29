@@ -8,6 +8,7 @@
  * we could not read (`vendor-dashboard/reads-are-honest.test.ts`).
  */
 import { formatCount } from '@/lib/format-number';
+import { BADGE_WORDS } from '@/app/vendor-dashboard/shop/_components/badges/badge-page-model';
 import { formatPhpRounded } from '@/lib/php';
 import {
   COULDNT_LOAD,
@@ -106,7 +107,7 @@ export type GrowthView = {
   demand: { show: boolean; unread: boolean; rows: Row[] | null; months: Row[] | null };
   /** `unread` — the stats row was refused: the stars say so instead of "Your first review fills these". */
   rep: { line: string; unread: boolean; rating: number | null; count: number; rows: Row[] | null; dist: number[] | null; monthly: number[] | null };
-  badgeRing: { have: number; goal: number; goalWord: string } | null;
+  badgeRing: { have: number; goal: number; goalWord: string; title: string } | null;
   health: {
     unread: boolean;
     composite: number | null;
@@ -192,7 +193,8 @@ export type GrowthInputs = {
   ratingAvg: number | null;
   ratingCount: number;
   reputation: ReputationAnalytics | null;
-  badges: { verified: boolean; completedEvents: number | null; earned: number | null; earnedName: string | null; next: number | null; nextName: string | null } | null;
+  /** 🏅 The Completed bookings badge's own goal (`badgeGoal`, lib/shop-badge-shelf.ts) — the same words the Shop shelf says. */
+  badges: { verified: boolean; completedEvents: number | null; earnedWord: string | null; next: number | null; nextWord: string | null } | null;
   health: VendorHealthComposite;
   healthUnread: boolean;
   bench: FunnelBenchmark | null;
@@ -352,7 +354,7 @@ export function buildGrowthView(inp: GrowthInputs): GrowthView {
         ]
       : null;
   const b = inp.badges;
-  const milestoneWord = b && b.earned ? `${formatCount(b.earned)} events${b.earnedName ? ` ${b.earnedName}` : ''}` : null;
+  const milestoneWord = b ? b.earnedWord : null;
 
   // §6 compare
   const h = inp.health;
@@ -401,7 +403,7 @@ export function buildGrowthView(inp: GrowthInputs): GrowthView {
       dist: cov && cov.totalReviews > 0 ? [cov.distribution.five, cov.distribution.four, cov.distribution.three, cov.distribution.two, cov.distribution.one] : null,
       monthly: rep && cov && cov.totalReviews > 0 ? rep.monthly.map((x) => x.count) : null,
     },
-    badgeRing: b && b.completedEvents !== null && b.next !== null ? { have: b.completedEvents, goal: b.next, goalWord: `${formatCount(b.next)} events${b.nextName ? ` · ${b.nextName}` : ''}` } : null,
+    badgeRing: b && b.completedEvents !== null && b.next !== null && b.nextWord ? { have: b.completedEvents, goal: b.next, goalWord: b.nextWord, title: `${formatCount(b.completedEvents)} of ${formatCount(b.next)} ${BADGE_WORDS.completed_bookings.unit(b.next)}` } : null,
     health: {
       unread: inp.healthUnread,
       composite: h.composite,

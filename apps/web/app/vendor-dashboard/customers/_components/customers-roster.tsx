@@ -173,6 +173,10 @@ export function rowLine(r: RosterRow, nowMs: number): { text: string; tone: 'qui
     const fuse = lockRequestFuseLabel(r.expiresAt, new Date(nowMs));
     return { text: fuse ?? 'asked to book', tone: 'warn' };
   }
+  // 📌 C5 (29 Nov): a booking ask that ENDED without a booking is named — "Asked to book · you did not answer in …" —
+  // the same state and words the couple's side reads (`askEnded`, `askLine(ended, 'supplier')`), never a bare
+  // "quiet 9 days" / "no quote yet" beside the couple's "Booking ask expired".
+  if (r.askEnded && r.lane !== 'booked' && r.lane !== 'finished') return { text: r.askEnded.line, tone: 'quiet' };
   if (r.lane === 'waiting') {
     const days = waitingDays(r.waitingSince, nowMs);
     if (days === null) return { text: 'asked', tone: 'warn' };

@@ -21,6 +21,7 @@ import {
   eventDayWords,
   hostRoleWord,
   hostsInOrder,
+  hostNameOf,
   type EventLineHost,
   type EventLines,
   type EventStage,
@@ -275,7 +276,8 @@ export async function readSupplierEventLines(
 
   const nameOf = new Map<string, string>();
   for (const u of usersRead.rows) {
-    const n = (u.display_name ?? '').trim() || (u.first_name ?? '').trim();
+    // 🪪 S4b: a stand-in ("Someone —") is never a name — the host falls to `UNNAMED_HOST` (`hostNameOf`).
+    const n = hostNameOf(u);
     if (n) nameOf.set(u.user_id, n);
   }
   const eventOf = new Map(eventsRead.rows.map((e) => [e.event_id, e]));

@@ -78,7 +78,8 @@ import {
 } from '@/lib/funnel-benchmark';
 import { regionLabel } from '@/lib/region-source';
 import { readShopTrackerFacts } from '@/lib/shop-badges.server';
-import { milestoneLadder, stepName, type TrackerFacts } from '@/lib/shop-badges';
+import type { TrackerFacts } from '@/lib/shop-badges';
+import { badgeGoal } from '@/lib/shop-badge-shelf';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { ratingLine, unmeasuredStats, type MeasuredStatsRow } from '@/lib/business-doing';
 import { shopRatingOf } from '@/lib/shop-rating';
@@ -654,8 +655,9 @@ const readOneAnalytics = cache(async (supabase: SupabaseClient, userId: string, 
       })
     : null;
 
-  // 🏅 The badges as §5's picture — the milestone ladder the tracker already climbs.
-  const ladder = badgeFacts && badgeFacts.completedEvents !== null ? milestoneLadder(badgeFacts.completedEvents) : null;
+  // 🏅 The badges as §5's picture — the Completed bookings badge's OWN goal, the one the Shop shelf and header say
+  // (`badgeGoal` on `SHOP_BADGE_STEPS.completed_bookings`; S1 29 Nov: the ring had climbed `MILESTONE_THRESHOLDS`).
+  const goal = badgeFacts && badgeFacts.completedEvents !== null ? badgeGoal('completed_bookings', badgeFacts.completedEvents) : null;
   const priceKey = pricePosition && 'key' in pricePosition ? pricePosition.key : null;
 
   // 🌱 ANALYTICS, GROWING (owner-approved 6 Nov 2026) — every read above, worded ONCE (growth-view.ts) for the client
@@ -692,10 +694,9 @@ const readOneAnalytics = cache(async (supabase: SupabaseClient, userId: string, 
       ? {
           verified: badgeFacts.verified,
           completedEvents: badgeFacts.completedEvents,
-          earned: ladder?.earned ?? null,
-          earnedName: ladder?.earned ? stepName(ladder.earned) : null,
-          next: ladder?.next ?? null,
-          nextName: ladder?.next ? stepName(ladder.next) : null,
+          earnedWord: goal?.reachedWord ?? null,
+          next: goal?.nextStep ?? null,
+          nextWord: goal?.nextShort ?? null,
         }
       : null,
     health,

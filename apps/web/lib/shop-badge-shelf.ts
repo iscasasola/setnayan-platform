@@ -19,7 +19,7 @@
  */
 import { BADGE_WORDS } from '@/app/vendor-dashboard/shop/_components/badges/badge-page-model';
 import { BADGE_REWARDS, rewardLineFor, tierRewardKey, type BadgeRewardFacts, type GrantedReward, type RewardNames } from './badge-rewards';
-import { SHOP_BADGE_KEYS, SHOP_BADGE_STEPS, TIER_KEYS, shopBadgeTier, tierName, type ShopBadgeKey } from './badge-tiers';
+import { SHOP_BADGE_KEYS, SHOP_BADGE_STEPS, TIER_KEYS, shopBadgeTier, tierName, type ShopBadgeKey, type TierKey } from './badge-tiers';
 
 /** The name the Verified tile wears on the shelf and in every list that names the shelf's badges. */
 export const VERIFIED_TILE_TITLE = 'Setnayan Verified';
@@ -162,6 +162,59 @@ function grantedAt(granted: readonly GrantedReward[] | null, key: string): strin
   return g?.grantedAt ?? null;
 }
 
+/** Where one count stands on its badge's own ladder (`SHOP_BADGE_STEPS[badge]`) — the tile and every ring read this. */
+export type BadgeGoal = {
+  count: number;
+  /** The tier reached; null below Bronze. */
+  reached: TierKey | null;
+  /** The step that tier stands for ("50"); null below Bronze. */
+  reachedStep: number | null;
+  /** "Gold · 50 bookings" — the step reached, never the count; null below Bronze. */
+  reachedWord: string | null;
+  /** The next step and its tier; null at the top. */
+  nextStep: number | null;
+  nextTier: TierKey | null;
+  /** Toward the next tier, 0–100 (100 at the top). */
+  pct: number;
+  /** "Ruby at 100 bookings" · "37 to go" · "Ruby at 100 bookings · 37 to go"; null at the top. */
+  goalAt: string | null;
+  goalToGo: string | null;
+  nextShort: string | null;
+};
+
+/**
+ * 🔒 ONE GOAL FOR ONE BADGE (S1, 29 Nov: the Analytics ring climbed `MILESTONE_THRESHOLDS` to 10 while the Shop shelf
+ * and the Shop header said "Bronze at 5 bookings"). The shelf tile, the Shop header (`shelfNextBadgeLine`) and the
+ * Analytics badge ring all read THIS, on `SHOP_BADGE_STEPS` — so they cannot disagree. 🔒 lib/shop-badge-shelf.test.ts
+ */
+export function badgeGoal(badge: ShopBadgeKey, raw: number): BadgeGoal {
+  const count = Number.isFinite(raw) ? Math.max(0, Math.trunc(raw)) : 0;
+  const steps = SHOP_BADGE_STEPS[badge];
+  const unit = BADGE_WORDS[badge].unit;
+  const reached = shopBadgeTier(badge, count);
+  const ri = reached ? TIER_KEYS.indexOf(reached) : -1;
+  const reachedStep = ri >= 0 ? steps[ri]! : null;
+  const nextStep = steps[ri + 1] ?? null;
+  const nextTier = TIER_KEYS[ri + 1] ?? null;
+  const from = reachedStep ?? 0;
+  const pct = nextStep === null ? 100 : Math.max(0, Math.min(100, Math.round(((count - from) / (nextStep - from)) * 100)));
+  // ONE goal, two lengths: the tile's sheet says `next`, the Shop header and the ring say `nextShort`.
+  const goalAt = nextStep !== null && nextTier ? `${tierName(nextTier)} at ${fmt(nextStep)} ${unit(nextStep)}` : null;
+  const goalToGo = nextStep !== null ? `${fmt(nextStep - count)} to go` : null;
+  return {
+    count,
+    reached,
+    reachedStep,
+    reachedWord: reached && reachedStep !== null ? `${tierName(reached)} · ${fmt(reachedStep)} ${unit(reachedStep)}` : null,
+    nextStep,
+    nextTier,
+    pct,
+    goalAt,
+    goalToGo,
+    nextShort: goalAt && goalToGo ? `${goalAt} · ${goalToGo}` : null,
+  };
+}
+
 /** One tiered badge's tile. */
 export function shelfBadge(badge: ShopBadgeKey, i: ShelfInput): ShelfTile {
   const words = BADGE_WORDS[badge];
@@ -184,22 +237,12 @@ export function shelfBadge(badge: ShopBadgeKey, i: ShelfInput): ShelfTile {
   if (raw == null || !Number.isFinite(raw)) {
     return { ...base, state: 'unread', tier: null, tierName: null, src: badgeArtSrc(family, 1), sub: COULDNT_LOAD, pct: 0, now: null, progress: null, next: null, nextShort: null, reward: firstReward, awardedAt: null };
   }
-  const count = Math.max(0, Math.trunc(raw));
-  const steps = SHOP_BADGE_STEPS[badge];
-  const reached = shopBadgeTier(badge, count);
+  const g = badgeGoal(badge, raw);
+  const { count, reached, nextTier, pct, goalAt, goalToGo, nextShort } = g;
   const ri = reached ? TIER_KEYS.indexOf(reached) : -1;
-  const nextStep = steps[ri + 1] ?? null;
-  const nextTier = TIER_KEYS[ri + 1] ?? null;
-  const from = ri >= 0 ? steps[ri]! : 0;
-  const pct = nextStep === null ? 100 : Math.max(0, Math.min(100, Math.round(((count - from) / (nextStep - from)) * 100)));
-  const unit = words.unit;
-  const now = `Now: ${fmt(count)} ${unit(count)}`;
-  const progress = nextStep !== null && nextTier ? `${pct}% of the way to ${tierName(nextTier)}` : null;
-  // ONE goal, two lengths: the tile's sheet says `next`, the Shop header says `nextShort` — built from the same step.
-  const goalAt = nextStep !== null && nextTier ? `${tierName(nextTier)} at ${fmt(nextStep)} ${unit(nextStep)}` : null;
-  const goalToGo = nextStep !== null ? `${fmt(nextStep - count)} to go` : null;
+  const now = `Now: ${fmt(count)} ${words.unit(count)}`;
+  const progress = g.nextStep !== null && nextTier ? `${pct}% of the way to ${tierName(nextTier)}` : null;
   const next = goalAt && goalToGo ? `Next goal: ${goalAt} — ${goalToGo}` : null;
-  const nextShort = goalAt && goalToGo ? `${goalAt} · ${goalToGo}` : null;
   const reward = rewardLineFor(badge, count, null, i.granted, i.names);
   if (!reached) {
     return { ...base, state: 'locked', tier: null, tierName: null, src: badgeArtSrc(family, 1), sub: 'Not yet', pct, now, progress, next, nextShort, reward, awardedAt: null };

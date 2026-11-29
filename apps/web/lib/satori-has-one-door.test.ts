@@ -67,7 +67,7 @@ async function inkBox(svg: string, threshold = 60) {
   let x0 = Infinity, x1 = -1, y0 = Infinity, y1 = -1;
   for (let y = 0; y < info.height; y++)
     for (let x = 0; x < info.width; x++)
-      if (data[y * info.width + x] < threshold) {
+      if ((data[y * info.width + x] ?? 255) < threshold) {
         x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
       }
   return { x0, x1, y0, y1, w: x1 - x0 };

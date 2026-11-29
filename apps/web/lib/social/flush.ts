@@ -34,6 +34,7 @@ import { isRecapSocialShareAllowed } from '@/lib/social/recap-post';
 import { isBadgeSocialShareAllowed } from '@/lib/social/badge-post';
 import { vendorIdFromBadgeRef } from '@/lib/social/lane-s';
 import { sweepMilestones } from '@/lib/social/milestones';
+import { runAdsTick } from '@/lib/social/meta-ads/engine';
 import { sweepJournalArticles } from '@/lib/social/articles-sweep';
 import { commentOnFacebookPost, facebookOps, isFacebookConfigured, postToFacebookPage } from '@/lib/social/facebook';
 import { isInstagramConfigured, postToInstagramFeed } from '@/lib/social/instagram';
@@ -231,6 +232,10 @@ export async function runSocialFlush(): Promise<boolean> {
         tiktok: ttLive,
       });
     }
+
+    // Setnayan's own Facebook ads (owner 2026-11-30) ride on the same visit: its own 15-minute claim, on hold until
+    // the owner's ads switch and ad account are set, and never throws.
+    await runAdsTick(now);
     return true;
   } catch (err) {
     logQueryError('runSocialFlush (unexpected)', err);

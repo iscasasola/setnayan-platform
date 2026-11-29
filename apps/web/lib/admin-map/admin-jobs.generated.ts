@@ -2,7 +2,7 @@
 // Regenerate with: pnpm --filter @setnayan/web admin:jobs
 //
 // Every job the admin can perform and what it asks for, read out of the action
-// that performs it. 329 jobs, 215 of them form-driven, as of 620f456a2d.
+// that performs it. 336 jobs, 215 of them form-driven, as of 75245915eb1.
 // admin-jobs-are-generated.test.ts fails if this drifts from the code.
 
 import type { AdminJob } from './scan-admin-jobs';
@@ -451,6 +451,15 @@ export const ADMIN_JOBS: readonly AdminJob[] = [
     "destructive": false
   },
   {
+    "name": "changeAd",
+    "phrase": "change ad",
+    "ownerPath": "/admin/social-queue",
+    "resolvedPath": "/admin/social-queue",
+    "fields": [],
+    "refusedWhenEmpty": [],
+    "destructive": false
+  },
+  {
     "name": "clearDbSecret",
     "phrase": "clear db secret",
     "ownerPath": "/admin/secrets",
@@ -571,6 +580,15 @@ export const ADMIN_JOBS: readonly AdminJob[] = [
       "new_slug",
       "reason"
     ],
+    "destructive": false
+  },
+  {
+    "name": "createAdAction",
+    "phrase": "create ad",
+    "ownerPath": "/admin/social-queue",
+    "resolvedPath": "/admin/social-queue",
+    "fields": [],
+    "refusedWhenEmpty": [],
     "destructive": false
   },
   {
@@ -2384,6 +2402,15 @@ export const ADMIN_JOBS: readonly AdminJob[] = [
     "destructive": false
   },
   {
+    "name": "saveAdsSettings",
+    "phrase": "save ads settings",
+    "ownerPath": "/admin/social-queue",
+    "resolvedPath": "/admin/social-queue",
+    "fields": [],
+    "refusedWhenEmpty": [],
+    "destructive": false
+  },
+  {
     "name": "saveAiBandPrice",
     "phrase": "save ai band price",
     "ownerPath": "/admin/pricing",
@@ -2406,6 +2433,15 @@ export const ADMIN_JOBS: readonly AdminJob[] = [
       "op",
       "app_colours"
     ],
+    "refusedWhenEmpty": [],
+    "destructive": false
+  },
+  {
+    "name": "saveAudiencePreset",
+    "phrase": "save audience preset",
+    "ownerPath": "/admin/social-queue",
+    "resolvedPath": "/admin/social-queue",
+    "fields": [],
     "refusedWhenEmpty": [],
     "destructive": false
   },
@@ -2810,6 +2846,15 @@ export const ADMIN_JOBS: readonly AdminJob[] = [
     "destructive": false
   },
   {
+    "name": "searchMetaAudience",
+    "phrase": "search meta audience",
+    "ownerPath": "/admin/social-queue",
+    "resolvedPath": "/admin/social-queue",
+    "fields": [],
+    "refusedWhenEmpty": [],
+    "destructive": false
+  },
+  {
     "name": "seedTraditionsFromDefaults",
     "phrase": "seed traditions from defaults",
     "ownerPath": "/admin/categories",
@@ -2826,6 +2871,15 @@ export const ADMIN_JOBS: readonly AdminJob[] = [
     "fields": [
       "op"
     ],
+    "refusedWhenEmpty": [],
+    "destructive": false
+  },
+  {
+    "name": "setAdsSwitch",
+    "phrase": "set ads switch",
+    "ownerPath": "/admin/social-queue",
+    "resolvedPath": "/admin/social-queue",
+    "fields": [],
     "refusedWhenEmpty": [],
     "destructive": false
   },
@@ -3489,6 +3543,15 @@ export const ADMIN_JOBS: readonly AdminJob[] = [
     "refusedWhenEmpty": [
       "reason"
     ],
+    "destructive": false
+  },
+  {
+    "name": "stopAllAutoAds",
+    "phrase": "stop all auto ads",
+    "ownerPath": "/admin/social-queue",
+    "resolvedPath": "/admin/social-queue",
+    "fields": [],
+    "refusedWhenEmpty": [],
     "destructive": false
   },
   {

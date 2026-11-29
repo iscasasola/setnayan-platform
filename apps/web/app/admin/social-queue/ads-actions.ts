@@ -179,16 +179,25 @@ export async function setAdsSwitch(fd: FormData): Promise<void> {
 export async function stopAllAutoAds(): Promise<void> {
   await requireAdminAction();
   const admin = createAdminClient();
-  await admin.from('meta_ads_settings').update({ auto_enabled: false, updated_at: new Date().toISOString() }).eq('id', true);
-  const { data } = await admin.from('meta_ads').select('ad_id,meta_campaign_id,status').eq('origin', 'auto').in('status', ['next_up', ...ACTIVE_STATUSES]);
+  const off = await admin.from('meta_ads_settings').update({ auto_enabled: false, updated_at: new Date().toISOString() }).eq('id', true);
+  if (off.error) {
+    logQueryError('stopAllAutoAds (switch)', off.error);
+    go('auto', { error: 'save' });
+  }
+  const { data, error: readErr } = await admin.from('meta_ads').select('ad_id,meta_campaign_id,status').eq('origin', 'auto').in('status', ['next_up', ...ACTIVE_STATUSES]);
+  if (readErr) {
+    logQueryError('stopAllAutoAds (read)', readErr);
+    go('auto', { error: 'read' });
+  }
   const rows = (data ?? []) as Array<{ ad_id: string; meta_campaign_id: string | null; status: string }>;
   const g = rows.some((r) => r.meta_campaign_id) ? await adsGraph() : null;
   for (const r of rows) {
     if (r.meta_campaign_id && g?.ok) await pauseAll(g.call, [r.meta_campaign_id]);
-    await admin
+    const { error } = await admin
       .from('meta_ads')
       .update({ status: r.status === 'next_up' ? 'skipped' : 'paused', updated_at: new Date().toISOString() })
       .eq('ad_id', r.ad_id);
+    if (error) logQueryError('stopAllAutoAds (row)', error, { ad_id: r.ad_id });
   }
   revalidatePath('/admin/studio');
   go('auto', { ok: 'stopped_all' });
@@ -215,7 +224,11 @@ export async function changeAd(fd: FormData): Promise<void> {
 
   if (to === 'skip') {
     if (ad!.status !== 'next_up') go(null, { error: 'state' });
-    await admin.from('meta_ads').update({ status: 'skipped', updated_at: now }).eq('ad_id', ad!.ad_id);
+    const saved = await admin.from('meta_ads').update({ status: 'skipped', updated_at: now }).eq('ad_id', ad!.ad_id);
+    if (saved.error) {
+      logQueryError('changeAd', saved.error, { ad_id: ad!.ad_id });
+      go(null, { error: 'save' });
+    }
     revalidatePath('/admin/studio');
     go(null, { ok: 'skipped' });
   }
@@ -226,7 +239,11 @@ export async function changeAd(fd: FormData): Promise<void> {
   if (to === 'pause' || to === 'stop') {
     const r = await pauseAll(g.call, [ad!.meta_campaign_id!]);
     if (!r.ok) go(null, { error: 'meta', detail: r.error.slice(0, 200) });
-    await admin.from('meta_ads').update({ status: to === 'stop' ? 'stopped' : 'paused', updated_at: now }).eq('ad_id', ad!.ad_id);
+    const saved = await admin.from('meta_ads').update({ status: to === 'stop' ? 'stopped' : 'paused', updated_at: now }).eq('ad_id', ad!.ad_id);
+    if (saved.error) {
+      logQueryError('changeAd', saved.error, { ad_id: ad!.ad_id });
+      go(null, { error: 'save' });
+    }
     revalidatePath('/admin/studio');
     go(null, { ok: to === 'stop' ? 'stopped' : 'paused' });
   }
@@ -240,7 +257,11 @@ export async function changeAd(fd: FormData): Promise<void> {
     if (active >= read.settings.max_running) go(null, { error: 'full' });
     const r = await setStatus(g.call, ad!.meta_campaign_id!, 'ACTIVE');
     if (!r.ok) go(null, { error: 'meta', detail: r.error.slice(0, 200) });
-    await admin.from('meta_ads').update({ status: ad!.winner || !ad!.meta_test_adset_id ? 'running' : 'test_running', updated_at: now }).eq('ad_id', ad!.ad_id);
+    const saved = await admin.from('meta_ads').update({ status: ad!.winner || !ad!.meta_test_adset_id ? 'running' : 'test_running', updated_at: now }).eq('ad_id', ad!.ad_id);
+    if (saved.error) {
+      logQueryError('changeAd', saved.error, { ad_id: ad!.ad_id });
+      go(null, { error: 'save' });
+    }
     revalidatePath('/admin/studio');
     go(null, { ok: 'resumed' });
   }
@@ -313,7 +334,7 @@ export async function createAdAction(fd: FormData): Promise<void> {
       creative: { title, message, image_url: imageUrl, b: wantsTest ? { message: bMessage, image_url: bImage } : null },
       linkUrl,
       audience: audience!,
-      dailyBudgetPhp: daily!,
+      perDayPhp: daily!,
       testDays: wantsTest ? s.test_days : 0,
       runDays: runDays!,
       createdBy: userId,

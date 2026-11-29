@@ -11,6 +11,7 @@
  * are closed to every browser role.
  */
 import Link from 'next/link';
+import { formatCount } from '@/lib/format-number';
 import { after } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
@@ -424,7 +425,7 @@ export async function FacebookAdsSurface({
                     <span className="text-sm font-semibold">{BUCKET_LABEL[b]}</span>
                     <span className="text-sm text-ink/70">
                       {p
-                        ? `${p.post.title || p.post.body.slice(0, 80)}${b === 'did_well' && e ? ` · ${e.comments + e.shares} comments + shares` : ''}`
+                        ? `${p.post.title || p.post.body.slice(0, 80)}${b === 'did_well' && e ? ` · ${formatCount(e.comments + e.shares)} comments + shares` : ''}`
                         : 'Nothing fits this rule right now.'}
                     </span>
                   </li>
@@ -486,7 +487,7 @@ export async function FacebookAdsSurface({
                 ? Math.min(a.test_days + a.run_days, Math.max(1, Math.ceil((now.getTime() - Date.parse(a.starts_at)) / 86_400_000)))
                 : null;
             const spent = grossOf(Number(a.spend_php), s.vat_rate);
-            const result = a.goal === 'traffic' ? `${a.link_clicks} link clicks` : a.goal === 'awareness' ? `${a.reach} reached` : `${a.engagements} engagements`;
+            const result = a.goal === 'traffic' ? `${formatCount(a.link_clicks)} link clicks` : a.goal === 'awareness' ? `${formatCount(a.reach)} reached` : `${formatCount(a.engagements)} engagements`;
             const name = a.creative?.title || (a.creative?.message ?? '').slice(0, 70) || a.code;
             return (
               <li key={a.ad_id} className={`${card} grid gap-3 sm:grid-cols-[minmax(0,1.6fr)_auto_auto_minmax(0,1fr)_auto] sm:items-center`}>
@@ -501,7 +502,7 @@ export async function FacebookAdsSurface({
                 </div>
                 <div>
                   <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-[12px] font-semibold ${st.tone}`}>{st.text}</span>
-                  {day ? <span className="mt-1 block text-[12px] text-ink/70">Day {day} of {a.test_days + a.run_days}</span> : null}
+                  {day ? <span className="mt-1 block text-[12px] text-ink/70">Day {formatCount(day)} of {formatCount(a.test_days + a.run_days)}</span> : null}
                 </div>
                 <p className="text-sm tabular-nums">
                   <span className="block text-[12px] text-ink/70">Spent</span>

@@ -80,12 +80,12 @@ export function totalDays(testDays: number, runDays: number): number {
 
 /** The net lifetime budget handed to Meta, and the gross amount held against the cap. */
 export function budgetFor(input: {
-  dailyBudgetPhp: number;
+  perDayPhp: number;
   testDays: number;
   runDays: number;
   vatRate: number | string;
 }): { netPhp: number; reservedPhp: number } {
-  const netPhp = round2(input.dailyBudgetPhp * totalDays(input.testDays, input.runDays));
+  const netPhp = round2(input.perDayPhp * totalDays(input.testDays, input.runDays));
   return { netPhp, reservedPhp: grossOf(netPhp, input.vatRate) };
 }
 

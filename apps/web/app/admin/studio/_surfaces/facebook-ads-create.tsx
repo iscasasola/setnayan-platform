@@ -73,7 +73,7 @@ export function CreateAdSheet({
   const wantsTest = test && bMessage.trim().length > 0;
   const testDays = wantsTest ? money.testDays : 0;
   const plan = useMemo(
-    () => (dailyN > 0 && daysN >= 1 ? budgetFor({ dailyBudgetPhp: dailyN, testDays, runDays: daysN, vatRate: money.vatRate }) : null),
+    () => (dailyN > 0 && daysN >= 1 ? budgetFor({ perDayPhp: dailyN, testDays, runDays: daysN, vatRate: money.vatRate }) : null),
     [dailyN, daysN, testDays, money.vatRate],
   );
   const verdict = plan ? capVerdict(money.cap, money.committed, plan.reservedPhp) : null;

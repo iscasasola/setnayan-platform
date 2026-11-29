@@ -146,7 +146,7 @@ export type NewAd = {
   creative: AdRow['creative'];
   linkUrl: string | null;
   audience: AdAudience;
-  dailyBudgetPhp: number;
+  perDayPhp: number;
   testDays: number;
   runDays: number;
   createdBy: string | null;
@@ -164,7 +164,7 @@ export type InsertResult =
  */
 export async function insertAdWithinCap(admin: Admin, s: AdsSettings, ad: NewAd, now: Date): Promise<InsertResult> {
   const monthKey = manilaMonthKey(now);
-  const { reservedPhp } = budgetFor({ dailyBudgetPhp: ad.dailyBudgetPhp, testDays: ad.testDays, runDays: ad.runDays, vatRate: s.vat_rate });
+  const { reservedPhp } = budgetFor({ perDayPhp: ad.perDayPhp, testDays: ad.testDays, runDays: ad.runDays, vatRate: s.vat_rate });
   const before = await readMonthAds(admin, monthKey);
   if (!before.ok) return { ok: false, reason: 'error', error: 'Could not read this month’s ads, so nothing was created.' };
   const verdict = capVerdict(s.monthly_cap_php, committed(before.ads, monthKey, s.vat_rate).total, reservedPhp);
@@ -184,7 +184,7 @@ export async function insertAdWithinCap(admin: Admin, s: AdsSettings, ad: NewAd,
       creative: ad.creative,
       link_url: ad.linkUrl ? tagLink(ad.linkUrl, code) : null,
       audience: ad.audience,
-      daily_budget_php: ad.dailyBudgetPhp,
+      daily_budget_php: ad.perDayPhp,
       test_days: ad.testDays,
       run_days: ad.runDays,
       reserved_php: reservedPhp,
@@ -205,7 +205,8 @@ export async function insertAdWithinCap(admin: Admin, s: AdsSettings, ad: NewAd,
   if (after.ok) {
     const total = committed(after.ads, monthKey, s.vat_rate).total;
     if (total > Number(s.monthly_cap_php)) {
-      await admin.from('meta_ads').update({ status: 'skipped', last_error: 'Passed the monthly cap at the same moment as another ad.', updated_at: new Date().toISOString() }).eq('ad_id', mine.ad_id);
+      const back = await admin.from('meta_ads').update({ status: 'skipped', last_error: 'Passed the monthly cap at the same moment as another ad.', updated_at: new Date().toISOString() }).eq('ad_id', mine.ad_id);
+      if (back.error) logQueryError('meta ads (step back)', back.error, { ad_id: mine.ad_id });
       return { ok: false, reason: 'cap', remaining: 0, over: Math.round((total - Number(s.monthly_cap_php)) * 100) / 100 };
     }
   }
@@ -467,7 +468,7 @@ async function pickAuto(admin: Admin, s: AdsSettings, monthAds: AdRow[], now: Da
         creative: { title: pick.post.title, message: pick.post.body },
         linkUrl: pick.post.link_url,
         audience,
-        dailyBudgetPhp: daily,
+        perDayPhp: daily,
         testDays: 0,
         runDays,
         createdBy: null,

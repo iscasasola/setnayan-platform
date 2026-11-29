@@ -38,7 +38,7 @@ test('the cap counts what the card pays: spend plus VAT', () => {
 });
 
 test('a whole ad is reserved up front: daily × (test + run days) × (1 + VAT)', () => {
-  assert.deepEqual(budgetFor({ dailyBudgetPhp: 300, testDays: 2, runDays: 4, vatRate: 0.12 }), {
+  assert.deepEqual(budgetFor({ perDayPhp: 300, testDays: 2, runDays: 4, vatRate: 0.12 }), {
     netPhp: 1800,
     reservedPhp: 2016,
   });

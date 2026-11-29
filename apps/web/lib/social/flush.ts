@@ -21,6 +21,7 @@ import {
   type SocialSlot,
 } from '@/lib/social/governor';
 import { sweepLiveUpdate } from '@/lib/social/live-update.server';
+import { sweepUsageFactPost } from '@/lib/social/usage-facts.server';
 import {
   handOffToFacebook,
   settleFacebookPosts,
@@ -110,7 +111,8 @@ type PostRow = {
     | 'event_recap'
     | 'supplier_badge'
     | 'library'
-    | 'live_update';
+    | 'live_update'
+    | 'usage_fact';
   source_ref: string;
   title: string | null;
   body: string;
@@ -178,6 +180,8 @@ export async function runSocialFlush(): Promise<boolean> {
     await reslotQueue(admin, now);
     await assignSchedules(admin, now);
     await sweepLiveUpdate(admin, now);
+    // Real usage facts: today's snapshot, and once a week a Claude-drafted post 7+ days ahead (owner 2026-11-30).
+    await sweepUsageFactPost(admin, now);
 
     // ── Phase 2: dispatch (master switch + ≥1 enabled+configured platform) ─
     // TikTok auto-post is GATED behind isTikTokConfigured() (a token present):

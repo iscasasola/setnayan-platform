@@ -144,7 +144,7 @@ export function CreateAdSheet({
               {posts.map((p) => (
                 <li key={p.post_id}>
                   <label className={option}>
-                    <input type="radio" name="_post" checked={postId === p.post_id} onChange={() => pickPost(p)} className="mt-1" />
+                    <input type="radio" checked={postId === p.post_id} onChange={() => pickPost(p)} className="mt-1" />
                     {p.photo ? (
                       // eslint-disable-next-line @next/next/no-img-element -- remote post art, already public on Facebook
                       <img src={p.photo} alt="" width={56} height={56} className="size-14 flex-none rounded object-cover" />
@@ -178,7 +178,7 @@ export function CreateAdSheet({
           {AD_GOALS.map((g) => (
             <li key={g}>
               <label className={option}>
-                <input type="radio" name="_goal" checked={goal === g} onChange={() => setGoal(g)} className="mt-1" />
+                <input type="radio" checked={goal === g} onChange={() => setGoal(g)} className="mt-1" />
                 <span>
                   <span className="block font-semibold">{GOAL_LABEL[g]}</span>
                   <span className="text-sm text-ink/70">{GOAL_HELP[g]}</span>

@@ -70,7 +70,7 @@ test('T3 · a row: the name, "· N yours", and ONE state word from the pure rule
   // on the preview at 375: "Coordinator…", "Lights & Sou…").
   assert.match(
     BENCH,
-    /<span className="cat-nm">\s*\{t\.label\}\s*\{replan && yours > 0 \? \(\s*<span className="cat-yours">\s*\{' '\}\s*[\s\S]*?· <span data-cat-yours-n="">\{formatCount\(yours\)\}<\/span> yours\s*<\/span>\s*\) : null\}\s*<\/span>/,
+    /<span className="cat-nm">\s*\{t\.label\}\s*\{replan && yours > 0 \? \(\s*<span className="cat-yours">\s*\{' '\}\s*[\s\S]*?· <Count value=\{yours\} id=\{`sup-yours-\$\{t\.tile\}`\} atOnceOnLoad \/> yours\s*<\/span>\s*\) : null\}\s*<\/span>/,
   );
   const flatName = /\.slcat \.fold\.flat \.cat-nm\{([^}]*)\}/.exec(BENCH)?.[1] ?? '';
   assert.match(flatName, /white-space:normal/, 'a long category name cannot wrap');
@@ -80,7 +80,7 @@ test('T3 · a row: the name, "· N yours", and ONE state word from the pure rule
     BENCH,
     /categoryRowState\(\{\s*lockedCount: rowCoverage\?\.lockedCount \?\? 0,\s*covered: rowCoverage\?\.covered \?\? false,\s*vendorCount: yours,\s*quoteInCount: t\.vendors\.filter\(\(v\) => standings\[v\.vendorId\]\?\.needsYou === true\)\.length,\s*\}\)/,
   );
-  assert.match(BENCH, /<span data-cat-st-n="">\{formatCount\(rowState\.n\)\}<\/span>/);
+  assert.match(BENCH, /<Count value=\{rowState\.n\} id=\{`sup-st-\$\{rowState\.kind\}-\$\{t\.tile\}`\} atOnceOnLoad \/>/);
   assert.match(BENCH, /\{rowState\.words\}/);
   // The old shape's bubble and chip do not ALSO draw.
   assert.match(BENCH, /\{!replan && t\.vendors\.length > 0 \? \(\s*<span className="cat-count">/);

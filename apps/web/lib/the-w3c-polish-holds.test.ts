@@ -4,7 +4,7 @@
  * Each fix is small and easy to undo by accident, so each is pinned by its shape. Pinned elsewhere, in the test that
  * already owned the shape:
  *   · C12a — the guest card's More row says nothing on its right: `the-guest-card-is-the-20-nov-card.test.ts` (4).
- *   · item 13 — Find's rows draw their true count, never a count-up from 0: `find-rows.test.ts`,
+ *   · item 13 — Find's rows draw their true count at load (`atOnceOnLoad`): `find-rows.test.ts`,
  *     `the-build-count-moves-at-the-press.test.ts`.
  *   · pass 3 — the bench card hides with no data: `every-graph-is-a-tile.test.ts`.
  * Pinned here:

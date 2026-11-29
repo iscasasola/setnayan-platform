@@ -4757,10 +4757,10 @@ export function ShortlistCategories({
                               {replan && yours > 0 ? (
                                 <span className="cat-yours">
                                   {' '}
-                                  {/* 🪟 A plain figure, never a <Count> (walkthrough 29 Nov, item 13): the count-up started
-                                      at 0 after hydration, so Find flashed "· 0 yours" for about a second over the
-                                      true number the server drew. A save in place still moves it (it is `yours`). */}
-                                  · <span data-cat-yours-n="">{formatCount(yours)}</span> yours
+                                  {/* 🪟 `atOnceOnLoad` (walkthrough 29 Nov, item 13): the count-up started at 0 after hydration,
+                                      so Find flashed "· 0 yours" for about a second over the true number the server
+                                      drew. The true value at load; a save in place still moves it. */}
+                                  · <Count value={yours} id={`sup-yours-${t.tile}`} atOnceOnLoad /> yours
                                 </span>
                               ) : null}
                             </span>
@@ -4803,8 +4803,8 @@ export function ShortlistCategories({
                               <span className={`cat-st${rowState.tone === 'ok' ? ' ok' : ' wn'}`} data-row-state={rowState.kind}>
                                 {rowState.n != null ? (
                                   <>
-                                    {/* 🪟 Plain, like "· N yours" above: no "0 to decide" before the true number. */}
-                                    <span data-cat-st-n="">{formatCount(rowState.n)}</span>{' '}
+                                    {/* 🪟 `atOnceOnLoad`, like "· N yours" above: no "0 to decide" before the true number. */}
+                                    <Count value={rowState.n} id={`sup-st-${rowState.kind}-${t.tile}`} atOnceOnLoad />{' '}
                                   </>
                                 ) : null}
                                 {rowState.words}

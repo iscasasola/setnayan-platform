@@ -130,8 +130,8 @@ test('wiring: the bench says it at every in-place pin; the shell’s cart badge 
   const page = src('page.tsx');
   assert.match(page, /liveTally=\{liveTallyBase\}/, 'the page must hand the shell its inputs');
   assert.match(bench, /vendorCount: yours,/, 'the row’s state word must count a supplier saved here');
-  assert.match(bench, /· <span data-cat-yours-n="">\{formatCount\(yours\)\}<\/span> yours/, '"· N yours" must count a supplier saved here');
-  // 🪟 Walkthrough 29 Nov, item 13: never a count-up here — it painted "· 0 yours" for a second on Find.
-  assert.doesNotMatch(bench, /<Count value=\{yours\}|<Count value=\{rowState\.n\}/, 'a Find row figure counts up from 0 again (the "0 yours" flash)');
+  assert.match(bench, /<Count value=\{yours\} id=\{`sup-yours-\$\{t\.tile\}`\} atOnceOnLoad \/> yours/, '"· N yours" must count a supplier saved here');
+  // 🪟 Walkthrough 29 Nov, item 13: never a count-up from 0 on load here — it painted "· 0 yours" for a second on Find.
+  assert.match(bench, /<Count value=\{rowState\.n\} id=\{`sup-st-\$\{rowState\.kind\}-\$\{t\.tile\}`\} atOnceOnLoad \/>/, 'a Find row figure counts up from 0 again (the "0 to decide" flash)');
   assert.match(bench, /savedChanged: \(\) => setBuiltTick\(\(n\) => n \+ 1\)/);
 });

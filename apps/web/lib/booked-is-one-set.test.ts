@@ -115,8 +115,7 @@ test('item 4 (walkthrough 29 Nov) · Book counts every booked supplier, as Home 
     status,
     depositStep: status === 'contracted' ? ('due' as const) : null,
   }));
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const rows = teamRows(facts as any, { eventId: 'e', today: '2026-11-29' } as any);
+  const rows = teamRows(facts as unknown as Parameters<typeof teamRows>[0], { eventId: 'e', today: '2026-11-29' } as unknown as Parameters<typeof teamRows>[1]);
   assert.equal(teamCountsLine(rows).booked, 12, 'Book’s count leaves out a booked supplier still owed its first payment');
   const body = code('app/dashboard/[eventId]/vendors/_components/booked-body.tsx');
   assert.match(body, /\{formatCount\(booked\.length\)\} booked/);

@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { Fold } from '@/app/_components/fold';
 import { COLLECTION_SECTION_NAME, collectionRows, type CollectionsInput } from '@/lib/supplier-collections';
+import { cardPhotosWords } from '@/lib/portfolio-count-label';
 import { formatCount } from '@/lib/format-number';
 import { parseVideoLink } from '@/lib/video-embed';
 import { videoRowName } from '@/lib/video-link-titles';
@@ -442,7 +443,8 @@ export function CollectionsList({
         ]
           .filter(Boolean)
           .join(' · ');
-  const servicesLine = groups.services === null ? unreadLine : `${n(groups.services.length, 'service card', 'service cards')} · ${n(groups.services.reduce((a, x) => a + x.total, 0), 'photo', 'photos')}`;
+  // 🔢 The cards' photos by the one photo rule (`cardPhotoKeys`, item 8) — never their slots added up card by card.
+  const servicesLine = groups.services === null || !input.cards ? unreadLine : `${n(groups.services.length, 'service card', 'service cards')} · ${cardPhotosWords(input.cards.photos)}`;
   const inspirationLine = looks === null ? unreadLine : looks === 'off' ? '' : looks.length === 0 ? 'No sets yet' : `${n(looks.length, 'set', 'sets')} in the moodboard library`;
   const videoLine = [n(videoLinks.length, 'link', 'links'), songs !== 'off' && songs ? n(songs.count, 'song', 'songs') : null].filter(Boolean).join(' · ');
   const ways: { key: PortfolioWay; title: string; line: string; photos: string[]; icon: ReactNode; found: boolean; body: ReactNode }[] = [

@@ -44,7 +44,7 @@ import { shareShopLink } from '@/lib/share-shop-link';
 import { findFairHits } from '@/lib/fair-presentation';
 import type { ClaimWord } from '@/lib/service-card-checks';
 import { FairNote } from '@/app/_components/fair-note';
-import { hostsOnlyEmptyLine, shopReviewTotalsLine, type ShopReviewTotals } from '@/lib/shop-review-totals';
+import { reviewsEmptyHereLine, shopReviewTotalsLine, type ShopReviewTotals } from '@/lib/shop-review-totals';
 
 /* 🎨 THE ONE COLOUR PICKER — the Mood Board's sheet, the same one every Studio colour opens
    (`lib/every-studio-colour-opens-the-one-picker.test.ts`). Loaded on the first press of the Look circle, so Your
@@ -346,7 +346,7 @@ export function PageParts({
             {d.reviews === null ? (
               <p role="alert" className="text-sm text-[rgb(var(--color-warn))]">Your reviews could not be read just now — not the same as none.</p>
             ) : d.reviews.length === 0 ? (
-              <p className="text-sm text-[color:var(--m-slate-2)]">{hostsOnlyEmptyLine(d.reviewTotals, 'No reviews yet.')}</p>
+              <p className="text-sm text-[color:var(--m-slate-2)]">{reviewsEmptyHereLine(d.reviewTotals, 'No reviews yet.', 'only a couple’s review can be pinned')}</p>
             ) : (
               <PickMenu
                 label="Pinned review"

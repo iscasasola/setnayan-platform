@@ -66,7 +66,7 @@ export default async function YourPage({
 
   return (
     <section className="mx-auto w-full max-w-3xl space-y-4 px-4 pb-32 pt-4 sm:px-6" data-supplier-page="">
-      <ShopSegments on="page" figures={pageFigures({ views30: d.views30, reviewCount: d.reviewCount, rating: d.rating })} gearBody={shopGearBody(sp)} />
+      <ShopSegments on="page" figures={pageFigures({ views30: d.views30, reviewCount: d.reviewCount, rating: d.rating, reviews: d.reviewTotals })} gearBody={shopGearBody(sp)} />
       <h1 className="sr-only">Your page</h1>
       {d.planUnread ? (
         <TemplateFail data="page-plan">

@@ -1,8 +1,8 @@
 /**
- * ⭐ HOW MANY REVIEWS A SHOP HAS — ONE FACT, ONE READER (walkthrough 29 Nov, item 2). Today said "3 guest reviews"
- * while Shop › Analytics said "Your first review lands here." and Your page › Reviews said "No reviews yet": Today
- * counts the guests' reviews (`vendor_guest_reviews`), the other two counted only the couples' (`vendor_reviews`) and
- * called that "none". Every shop screen that says whether reviews exist reads `readShopReviewTotals`
+ * ⭐ HOW MANY REVIEWS A SHOP HAS — ONE FACT, ONE READER (walkthrough 29 Nov, item 2). SetnaProd's Today said 3
+ * reviews while Shop › Analytics' part stars said "Your first review lands here." (none of the three was rated part by
+ * part) and Your page › Reviews said "No reviews yet" (it counted only the trusted ones, booked through Setnayan). A
+ * screen that shows PART of the reviews said "none" about all of them. Every shop screen that says whether reviews exist reads `readShopReviewTotals`
  * (`shop-review-totals.server.ts`) and words it here, so "no reviews" is said only when BOTH are zero.
  *
  * Pure (no imports), so the client page editor can word it too.
@@ -32,10 +32,11 @@ export function shopReviewTotalsLine(t: ShopReviewTotals | null): string {
 }
 
 /**
- * The words for a place that shows ONLY the couples' reviews (a chart of them, the pinned-review pick) when it has
- * none to show. With guest reviews in, it says so instead of "your first review": the shop has reviews.
+ * The words for a place that shows only PART of the reviews (a 12-month chart, the part stars, the replies, the pinned
+ * couple's review) when that part is empty. If the shop has reviews, it names them and says what is missing HERE —
+ * never "your first review" to a shop with three. With none at all (or an unread total) it is the place's own line.
  */
-export function hostsOnlyEmptyLine(t: ShopReviewTotals | null, noneAtAll: string): string {
-  if (t === null || t.guests === 0) return noneAtAll;
-  return `${plural(t.guests, 'guest review', 'guest reviews')} so far — couples’ reviews show here`;
+export function reviewsEmptyHereLine(t: ShopReviewTotals | null, noneAtAll: string, missingHere: string): string {
+  if (t === null || shopHasNoReviews(t)) return noneAtAll;
+  return `${shopReviewTotalsLine(t)} · ${missingHere}`;
 }

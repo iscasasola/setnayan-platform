@@ -126,6 +126,14 @@ test('the umbrella Papic card points at NO single SKU', () => {
   assert.equal(entry!.variablePricing, true, 'per-unit pricing must stay declared');
 });
 
+test('no Papic card promises a free start (C18m — the free pool is retired)', () => {
+  // Owner 16 Nov 2026 (DECISION_LOG "Free 50 Papic credits REMOVED"); the prod switch went off 28 Nov.
+  // A "Free to start" chip on any Papic card is a false claim and a price promise (docs/brand.md claim 3).
+  for (const a of ADD_ONS.filter((x) => x.key.startsWith('papic'))) {
+    assert.equal(a.freeTrial, undefined, `${a.key}: carries a free-trial chip ("${a.freeTrial}") for a retired free pool`);
+  }
+});
+
 test('every surface value is a known ProfileSurface', () => {
   const valid = new Set(['website', 'save_the_date', 'rsvp', 'seating', 'budget', 'schedule', 'monogram', 'day_of', 'gallery', 'livestream', 'song']);
   for (const a of ADD_ONS) {

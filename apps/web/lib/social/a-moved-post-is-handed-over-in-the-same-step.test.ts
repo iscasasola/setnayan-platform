@@ -18,9 +18,11 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { stripComments } from '../strip-comments';
+
 const WEB = join(__dirname, '..', '..');
 const REPO = join(WEB, '..', '..');
-const strip = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+const strip = (src: string) => stripComments(src);
 const ACTIONS = strip(readFileSync(join(WEB, 'app', 'admin', 'social-queue', 'actions.ts'), 'utf8'));
 const FLUSH = strip(readFileSync(join(WEB, 'lib', 'social', 'flush.ts'), 'utf8'));
 const DEPLOY = readFileSync(join(REPO, '.github', 'workflows', 'deploy-prod.yml'), 'utf8');

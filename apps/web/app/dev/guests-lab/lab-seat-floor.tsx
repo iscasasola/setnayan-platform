@@ -4,7 +4,7 @@ import { useMemo, useState, type ComponentProps } from 'react';
 import { SeatingEditor } from '@/app/dashboard/[eventId]/seating/_components/seating-lazy';
 import { SeatFloorWritesContext, type SeatFloorWrites } from '@/app/dashboard/[eventId]/seating/_components/seat-floor-writes';
 import type { SeatingGuest } from '@/app/dashboard/[eventId]/seating/_components/seating-editor';
-import { recommendTableSet, shapeHintFor, type EventTableRow, type TableType } from '@/lib/seating';
+import { parseTableKind, recommendTableSet, shapeHintFor, type EventTableRow, type TableType } from '@/lib/seating';
 import { seatingFloorOf, seatingGridLayout } from '@/lib/seat-plan-engine';
 
 /**
@@ -42,6 +42,7 @@ export function LabSeatFloor({ editorProps }: { editorProps: EditorProps }) {
             y_pos: num(fd, 'y_pos'),
             rotation_deg: 0,
             removed_seats: [],
+            table_kind: parseTableKind(fd.get('table_kind')),
           },
         ]);
         return { tableId: id };

@@ -28,7 +28,7 @@
 import { formatCount } from './format-number';
 
 /** A marker the plan draws once (a singleton), as the editor names it. */
-export type SeatPlanMarker = 'stage' | 'entrance' | 'service' | 'dance' | 'cocktail';
+export type SeatPlanMarker = 'stage' | 'entrance' | 'service' | 'speakers' | 'dance' | 'cocktail';
 
 /** What is selected on the plan — the editor's own two selections. */
 export type SeatPlanSelection = {
@@ -67,7 +67,7 @@ export function parseSeatPlanPiece(key: string | null | undefined): SeatPlanSele
   return none;
 }
 
-const MARKERS: readonly SeatPlanMarker[] = ['stage', 'entrance', 'service', 'dance', 'cocktail'];
+const MARKERS: readonly SeatPlanMarker[] = ['stage', 'entrance', 'service', 'speakers', 'dance', 'cocktail'];
 
 /** One row of the LEFT column. */
 export type SeatPlanPlaceRow = {
@@ -83,6 +83,8 @@ export type SeatPlanPlaceInput = {
   dance: boolean;
   entrance: { enabled: boolean; walkThrough: boolean };
   service: boolean;
+  /** 🔊 The Speakers element (seat plan § 4.7 · E). Omitted = not on the plan. */
+  speakers?: boolean;
   cocktail: { enabled: boolean; label: string };
   booths: ReadonlyArray<{ id: string; label: string }>;
   signs: ReadonlyArray<{ id: string; label: string }>;
@@ -107,6 +109,7 @@ export function seatPlanPlaceRows(input: SeatPlanPlaceInput): SeatPlanPlaceRow[]
   if (input.dance) place('dance', 'Dance floor');
   if (input.entrance.enabled) place('entrance', input.entrance.walkThrough ? 'Walk-through' : 'Entrance');
   if (input.service) place('service', 'Service door');
+  if (input.speakers) place('speakers', 'Speakers');
   if (input.cocktail.enabled) place('cocktail', input.cocktail.label.trim() || 'Cocktail area', 'A second room');
   for (const b of input.booths) rows.push({ key: `booth:${b.id}`, group: 'place', label: b.label.trim() || 'Booth', sub: 'Booth' });
   for (const s of input.signs) rows.push({ key: `sign:${s.id}`, group: 'place', label: s.label.trim() || 'Sign', sub: 'Sign' });

@@ -155,6 +155,7 @@ export function PinCountDoor({
   pressed,
   onPress,
   attrs,
+  atOnceOnLoad,
 }: {
   /** The mark's colour key (`data-pin-dot`): attending · declined · none · seated · unseated · tables. */
   dot: string;
@@ -165,6 +166,8 @@ export function PinCountDoor({
   pressed?: boolean;
   onPress?: () => void;
   attrs?: Record<string, string>;
+  /** The true count at once on load — no count-up frames that read as other numbers (the seat plan's doors). */
+  atOnceOnLoad?: boolean;
 }) {
   return (
     <button
@@ -177,7 +180,7 @@ export function PinCountDoor({
       {...attrs}
     >
       {icon}
-      <b>{value === null ? '—' : <Count value={value} id={id} />}</b>
+      <b>{value === null ? '—' : <Count value={value} id={id} atOnceOnLoad={atOnceOnLoad} />}</b>
       <span className="sr-only"> {value === null ? `${word} · couldn’t read` : word}</span>
     </button>
   );

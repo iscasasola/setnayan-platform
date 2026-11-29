@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { ReadFailed } from '@/app/admin/_components/read-failed';
 import { InfoTip } from '@/app/_components/info-tip';
 import { isPaidSize } from '@/lib/vendor-tier-caps';
@@ -511,6 +512,14 @@ export async function SocialQueueSurface({
     <div>
       <PageMasthead
         title="Social queue"
+        actions={
+          <Link
+            href="/admin/studio?tab=facebook-ads"
+            className="inline-flex min-h-11 items-center justify-center rounded-md bg-ink/[0.06] px-4 text-sm font-semibold text-ink hover:bg-ink/10"
+          >
+            Facebook ads
+          </Link>
+        }
       />
 
       <FlashBanner

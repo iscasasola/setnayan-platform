@@ -227,6 +227,45 @@ export async function listScheduledFacebookPosts(): Promise<{ ok: true; posts: F
   return { ok: true, posts, complete: false };
 }
 
+/**
+ * How a published Page post did: reactions, comments and shares (pages_read_engagement, the Page token we already
+ * hold). Feeds the 20% "8 PM posts that did well" auto-ad rule (owner 2026-11-28). Never throws.
+ */
+export async function readFacebookPostEngagement(
+  postId: string,
+): Promise<{ ok: true; reactions: number; comments: number; shares: number } | { ok: false; error: string }> {
+  const page = await pageGraph();
+  if (!page.ok) return page;
+  const res = await page.call('GET', `/${encodeURIComponent(postId)}`, {
+    fields: 'reactions.summary(total_count).limit(0),comments.summary(total_count).limit(0),shares',
+  });
+  if (!res.ok) return { ok: false, error: res.error };
+  const count = (v: unknown, key: 'summary' | 'count'): number => {
+    const o = v as { summary?: { total_count?: unknown }; count?: unknown } | undefined;
+    const n = key === 'summary' ? o?.summary?.total_count : o?.count;
+    return typeof n === 'number' && Number.isFinite(n) && n >= 0 ? Math.trunc(n) : 0;
+  };
+  return {
+    ok: true,
+    reactions: count(res.body.reactions, 'summary'),
+    comments: count(res.body.comments, 'summary'),
+    shares: count(res.body.shares, 'count'),
+  };
+}
+
+/**
+ * The Marketing API caller for Setnayan's OWN ad account (owner 2026-11-30): the configured System User token AS IS
+ * — ads need the system user, not the Page token the posting path exchanges it for. The same credential posts and
+ * advertises once the owner regenerates it with ads_management + ads_read; one token, one place. Never throws.
+ */
+export async function adsGraph(): Promise<{ ok: true; pageId: string; call: GraphCall } | { ok: false; error: string }> {
+  const { pageId, accessToken } = await resolveMetaConfig();
+  if (!pageId || !accessToken) {
+    return { ok: false, error: 'Facebook is not connected yet: the Page ID and token are missing in Integration settings.' };
+  }
+  return { ok: true, pageId, call: graphCaller(accessToken) };
+}
+
 export type FacebookCommentResult = { ok: true; commentId: string } | { ok: false; error: string };
 
 /**

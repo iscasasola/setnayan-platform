@@ -87,6 +87,12 @@ export type CountToOptions = {
   changeDurationMs?: number;
   /** Skip the animation entirely for values ≤ 0 (CountUp's behaviour). */
   skipNonPositive?: boolean;
+  /**
+   * 🪑 Show the TRUE value at once on load — no 0 → value count — while a later real change still moves. For a figure
+   * whose in-between frames read as wrong facts (walkthrough 27 Nov, item 12: the seat plan's "35 seated · 0 · 9 tables"
+   * first painted "6 · 0 · 2", frames of the count-up mistaken for a stale read).
+   */
+  atOnceOnLoad?: boolean;
 };
 
 /**
@@ -104,7 +110,7 @@ export function countFrame(from: number, value: number, t: number): number {
 }
 
 export function useCountTo(value: number, opts: CountToOptions = {}): number {
-  const { id, durationMs, delayMs = 0, alwaysFromZero = false, fromZeroOnLoad = false, changeDurationMs, skipNonPositive = false } = opts;
+  const { id, durationMs, delayMs = 0, alwaysFromZero = false, fromZeroOnLoad = false, changeDurationMs, skipNonPositive = false, atOnceOnLoad = false } = opts;
   const [display, setDisplay] = useState(value);
   const instanceLast = useRef<number | null>(null);
 
@@ -120,7 +126,7 @@ export function useCountTo(value: number, opts: CountToOptions = {}): number {
     // preview pane): the count would sit on `from` — 0 on load — forever, a
     // real figure rendered as a zero. Hidden → the value at once.
     const hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
-    if (!Number.isFinite(value) || (skipNonPositive && value <= 0) || from === value || hidden || prefersReducedMotion()) {
+    if (!Number.isFinite(value) || (skipNonPositive && value <= 0) || from === value || hidden || prefersReducedMotion() || (atOnceOnLoad && !isChange)) {
       setDisplay(value);
       return;
     }
@@ -182,18 +188,21 @@ export function Count({
   format = 'int',
   id,
   delayMs,
+  atOnceOnLoad,
   className,
   style,
 }: {
   value: number;
   format?: CountFormat | ((n: number) => string);
   id?: string;
+  /** The true value at once on load; only a later change counts (`CountToOptions.atOnceOnLoad`). */
+  atOnceOnLoad?: boolean;
   /** Wait before counting — a stagger inside a section (Analytics, 6 Nov). Absent → at once, as it always was. */
   delayMs?: number;
   className?: string;
   style?: CSSProperties;
 }) {
-  const n = useCountTo(value, { id, delayMs });
+  const n = useCountTo(value, { id, delayMs, atOnceOnLoad });
   const fmt = typeof format === 'function' ? format : FORMATS[format];
   return (
     <span className={className} style={{ fontVariantNumeric: 'tabular-nums', ...style }} data-count={id}>

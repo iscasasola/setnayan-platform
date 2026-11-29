@@ -31,7 +31,7 @@ import {
   whereAskRefusalWords,
   whereRefusalWords,
   whereAskAnswered,
-  whereAskKey,
+  whereAskedKey,
   whereAskRow,
   whereSaveVerdict,
   type InHouseWhere,
@@ -337,7 +337,7 @@ export function WhereAsk({
   const [closed, setClosed] = useState(false);
   useEffect(() => {
     try {
-      setAsked(new Set(JSON.parse(localStorage.getItem(whereAskKey(eventId)) ?? '[]') as string[]));
+      setAsked(new Set(JSON.parse(localStorage.getItem(whereAskedKey(eventId)) ?? '[]') as string[]));
     } catch {
       setAsked(new Set());
     }
@@ -350,7 +350,7 @@ export function WhereAsk({
     setAsked(next);
     setClosed(true);
     try {
-      localStorage.setItem(whereAskKey(eventId), JSON.stringify([...next]));
+      localStorage.setItem(whereAskedKey(eventId), JSON.stringify([...next]));
     } catch {
       // No storage: it stays closed for this visit only.
     }

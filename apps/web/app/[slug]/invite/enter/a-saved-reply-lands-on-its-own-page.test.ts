@@ -26,8 +26,8 @@ test('a signed-in host with no pass replies as their own row — so the reply ha
     signedIn: true,
     ownRows: [{ guestId: 'g-host', qrToken: 't' }],
   });
-  assert.equal(who.kind, 'own_row');
-  assert.equal(who.kind !== 'none' ? who.session.guest_id : null, 'g-host');
+  assert.ok(who.kind === 'own_row', `a signed-in host's own row is not a reply identity (${who.kind})`);
+  assert.equal(who.session.guest_id, 'g-host');
 });
 
 test('the save and the landing it sends every reply to ask the SAME identity', () => {

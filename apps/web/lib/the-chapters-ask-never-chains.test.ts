@@ -45,7 +45,7 @@ test('the sheet is wired to the rule, remembered per event, and ✕ is the same 
   const ask = where.slice(where.indexOf('export function WhereAsk'), where.indexOf('function WhereAskSheet'));
   assert.match(ask, /whereAskRow\(rows, asked, closed\)/);
   assert.match(ask, /setClosed\(true\)/, 'closing does not stop the visit');
-  assert.match(ask, /localStorage\.setItem\(whereAskKey\(eventId\)/, 'who was asked is forgotten on the next visit');
+  assert.match(ask, /localStorage\.setItem\(whereAskedKey\(eventId\)/, 'who was asked is forgotten on the next visit');
   assert.doesNotMatch(ask, /sessionStorage/, 'a per-tab memory re-asks every visit');
   const sheet = where.slice(where.indexOf('function WhereAskSheet'));
   assert.match(sheet, /<Sheet open onClose=\{onSkip\}/, '✕ does something other than Not now');

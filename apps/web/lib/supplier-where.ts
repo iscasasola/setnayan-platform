@@ -249,7 +249,7 @@ export function whereAskAnswered(
 }
 
 /** The browser key that remembers, per event, who has been asked. */
-export const whereAskKey = (eventId: string) => `sn:where-ask-asked:${eventId}`;
+export const whereAskedKey = (eventId: string) => `sn:where-ask-asked:${eventId}`;
 
 /** How many booked rows still need a chapter — the count line's "· 2 need a chapter". */
 export function needWhereCount(wheres: readonly (SupplierWhere | null)[]): number {

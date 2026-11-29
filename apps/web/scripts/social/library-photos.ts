@@ -6,7 +6,7 @@
  *   pnpm --filter web exec tsx scripts/social/library-photos.ts \
  *     --csv <library-v2.orig.csv> --index <images-v2/INDEX.csv> \
  *     --root <facebook-handover dir> --root <Setnayan-social dir> \
- *     --public-base <https public media host> --from 2026-12-01 \
+ *     --public-base <https public media host> --from 2026-11-27 \
  *     --out <that-migration.sql> [--manifest <manifest.json>] [--upload]
  *
  * 1 · lays the images-v2 index over the CSV (overlayImageIndex: the 483 posts whose images were made later);
@@ -14,15 +14,25 @@
  * 3 · finds each image on disk: the first --root under which `<Folder><file>` exists. A planned post with ANY image
  *     missing is left out of the migration and listed — never posted with a hole or a 404;
  * 4 · writes the guarded UPDATE (libraryPhotosMigrationSql) and, with --manifest, the local file → bucket key list;
- * 5 · --upload puts every mapped file in the public media bucket (R2_ACCOUNT_ID / R2_ACCESS_KEY_ID /
- *     R2_SECRET_ACCESS_KEY / R2_BUCKET_MEDIA from the environment; same key → same object, so a re-run is safe).
+ * 5 · adds the files of every LIBRARY_EXTRA_POSTS post dated on or after --from (a planned post that is not a CSV row,
+ *     whose row the restart migration inserts with its photos): uploaded, never in the UPDATE migration;
+ * 6 · --upload puts every mapped file in the public media bucket (R2_ACCOUNT_ID / R2_ACCESS_KEY_ID /
+ *     R2_SECRET_ACCESS_KEY / R2_BUCKET_MEDIA from the environment). Only a file not already there at the same size
+ *     is sent ("already there" counts the rest), so a re-run sends nothing.
  *
  * The rules live in lib/social/library-import.ts.
  */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
 
-import { libraryPhotosMigrationSql, libraryRowsFromCsv, overlayImageIndex, type LibraryRow } from '../../lib/social/library-import';
+import {
+  LIBRARY_EXTRA_POSTS,
+  extraPostImageUrls,
+  libraryPhotosMigrationSql,
+  libraryRowsFromCsv,
+  overlayImageIndex,
+  type LibraryRow,
+} from '../../lib/social/library-import';
 
 /** The one bucket prefix every library photo lives under. */
 const LIBRARY_PHOTO_PREFIX = 'social/library';
@@ -126,6 +136,23 @@ async function main() {
     ready.push(r);
   }
 
+  // The planned posts that are not CSV rows (LIBRARY_EXTRA_POSTS: the opening "Introducing Setnayan"). Their rows
+  // are inserted with these URLs by the restart migration, so they are uploaded here but get no UPDATE. A missing
+  // file stops the run: the restart migration already names every URL.
+  const extras: string[] = [];
+  for (const post of LIBRARY_EXTRA_POSTS.filter((p) => p.date >= from)) {
+    for (const url of extraPostImageUrls(post, imagesBase)) {
+      const rel = url.slice(imagesBase.length + 1);
+      const hit = resolve(rel);
+      if (!hit.local) {
+        console.error(`error: extra post ${post.date} ${post.slot}: missing ${rel}`);
+        process.exit(1);
+      }
+      files.set(`${LIBRARY_PHOTO_PREFIX}/${rel}`, hit.local);
+    }
+    extras.push(`${post.date} ${post.slot} (${post.images.length} image(s))`);
+  }
+
   writeFileSync(outPath, libraryPhotosMigrationSql(ready, basename(csvPath), { fromDate: from }));
   const manifestPath = a.one('--manifest');
   if (manifestPath) {
@@ -140,6 +167,7 @@ async function main() {
     `Wrote ${ready.length} planned post(s), ${files.size} image(s) to ${outPath}; ${reDated.length} found in a re-dated folder; ` +
       `${missing.length} left out for missing files.`,
   );
+  if (extras.length > 0) console.log(`Extra post(s) not in the CSV, uploaded with them: ${extras.join(', ')}.`);
 
   if (a.flags.has('--upload')) {
     const { S3Client, PutObjectCommand, HeadObjectCommand } = await import('@aws-sdk/client-s3');

@@ -469,3 +469,28 @@ export function libraryPhotosMigrationSql(rows: readonly LibraryRow[], sourceLab
   );
   return [...header, 'BEGIN;', '', ...statements, '', 'COMMIT;', ''].join('\n');
 }
+
+/**
+ * A planned post that is NOT a row of the library CSV but whose photos are hosted the same way
+ * (`<public-base>/social/library/<folder><image>`). Owner, 29 Nov 2026: restart Facebook from the first post of the
+ * opening series, "What is Setnayan? 1 of 5 · Introducing Setnayan", which was never in the CSV. Its row is
+ * inserted by the restart migration (supabase/migrations/…_facebook_restart_1_dec.sql) with these photos; the
+ * photo script (scripts/social/library-photos.ts) uploads its files with the CSV's, and
+ * tests/db/facebook-restarts-from-post-1.db.test.ts holds the migration's URLs to this list.
+ */
+export type LibraryExtraPost = { date: string; slot: SocialSlot; folder: string; images: readonly string[] };
+
+export const LIBRARY_EXTRA_POSTS: readonly LibraryExtraPost[] = [
+  {
+    date: '2026-11-27',
+    slot: 'morning',
+    folder: 'batch-1/posts/2026-11-27-introducing-setnayan/',
+    images: ['01', '02', '03', '04', '05', '06', '07', '08', '09'].map((n) => `slides/${n}.jpg`),
+  },
+];
+
+/** The public URL of every image of an extra post, in order, under `imagesBase` (no trailing slash). */
+export function extraPostImageUrls(post: LibraryExtraPost, imagesBase: string): string[] {
+  const folder = post.folder.replace(/^\/+|\/+$/g, '');
+  return post.images.map((x) => `${imagesBase.replace(/\/+$/, '')}/${folder}/${x.replace(/^\/+/, '')}`);
+}

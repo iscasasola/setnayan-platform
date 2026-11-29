@@ -245,7 +245,7 @@ export async function CustomersMoney({ search }: { search: SP }) {
       />
       {walletSheet ? <ShopWalletSheet data={walletSheet} closeHref={moneyHref(window)} /> : null}
       {/* 📱 Frame 05's thumb row: Log a payment — the screen's one main, the ONE row's round at the right (2026-10-22). */}
-      <SupplierThumbRow name="money" label="Money actions" row={<ThumbRow name="money" action={{ node: <MoneyLog customers={logCustomers} /> }} />} />
+      <SupplierThumbRow name="money" label="Money actions" row={<ThumbRow name="money" action={{ node: <MoneyLog customers={logCustomers} />, worded: true }} />} />
     </>
   );
 }

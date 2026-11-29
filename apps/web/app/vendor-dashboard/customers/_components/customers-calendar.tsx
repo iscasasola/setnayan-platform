@@ -94,7 +94,14 @@ export function CustomersCalendar({
   between = null,
   onPicked,
   asksRead = false,
+  initialWholeMonth = false,
 }: {
+  /**
+   * 📅 OPENS ON THE WHOLE MONTH (checker S7, owner ruling 29 Nov 2026: *"All dates" opens the whole month*). Only Today's
+   * "All dates" asks for it (`routes.vendorDashboard.customersWholeMonth`, `?cal=month`); every other way in rests on
+   * the week strip. "Whole month" still folds it back.
+   */
+  initialWholeMonth?: boolean;
   /** Schedule place: the asks were read in the month's one request (Build 2 #43g) — the legend may say "Asking". */
   asksRead?: boolean;
   /**
@@ -167,7 +174,7 @@ export function CustomersCalendar({
     one Clients screen opens on the SHIPPED week strip, and "Whole month" opens the month in place — the month was ~300px
     of the empty top. From 701 the month always shows (`tab:block`), so a computer is unchanged. Nothing new is read.
   */
-  const [wholeMonth, setWholeMonth] = useState(false);
+  const [wholeMonth, setWholeMonth] = useState(initialWholeMonth);
   const restWeek = oneScreen && onClients && !wholeMonth;
   /* "Whole month" is a fold like every other (owner 2026-11-04, app-wide reveal-on-open): when the opened grid runs past
      the bottom, its head glides up to the pin line through the ONE shared reveal. */

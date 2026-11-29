@@ -181,8 +181,9 @@ test('4 · drawn: N of 6 · the bar · the first open · ⚙ in the first row ·
     const body = setup.slice(setup.indexOf(`data-setup-body="${k}"`));
     const end = body.indexOf('data-setup-body=', 20);
     // ⚠ ONE KNOWN DOOR, SAID: the shipped "Services covered" row (`EditableRow`, the same on Your details) still picks
-    // what you do in Coverage (`/vendor-dashboard/services`). It is the shipped editor, mounted as is — not a new link.
-    const own = body.slice(0, end > 0 ? end : undefined).replace(/<a [^>]*href="\/vendor-dashboard\/services"[^>]*>/g, '');
+    // what you do in Coverage (My Shop's "Your services"; `/vendor-dashboard/services` only forwards since S10). It is the
+    // shipped editor, mounted as is — not a new link — and carries `data-coverage-door`.
+    const own = body.slice(0, end > 0 ? end : undefined).replace(/<a [^>]*data-coverage-door=""[^>]*>/g, '');
     assert.doesNotMatch(own, /<a [^>]*href="\/vendor-dashboard\/(profile|services|shop)/, `step ${k} links away instead of doing it here`);
   }
   // House FORM ROWS, not cards (2026-10-28 review: "frames only on what you press"): the mounted editor's rows are flat.

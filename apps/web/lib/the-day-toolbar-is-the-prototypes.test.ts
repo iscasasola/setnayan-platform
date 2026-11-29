@@ -230,8 +230,8 @@ test('(3) the Camera’s page IS the camera: the one camera from its own pieces,
   /* PICKED ON ARRIVING — once, and only when no part is held (the page before's part has been let go by then). */
   assert.match(page, /const drawn = hosts\.length > 0;\s*useEffect\(\(\) => \{\s*if \(!drawn\) return;\s*const t = window\.setTimeout\(\(\) => \{\s*if \(!heldRef\.current\) onPickRef\.current\(\);\s*\}, ARRIVE_MS\);/);
   /* The one camera, in the event's Pro dress as the Maker is told it; its frame is inside its edge, only while picked. */
-  assert.match(page, /const pro = useMaker\(\)\?\.lookPages\?\.camera\?\.pro \?\? false;/);
-  assert.match(page, /<CameraFace pro=\{pro\} logo=\{brand\.logo\} accent=\{brand\.accent\} creditsLeft=\{null\} \/>/);
+  assert.match(page, /const maker = useMaker\(\);\s*const pro = maker\?\.lookPages\?\.camera\?\.pro \?\? false;/);
+  assert.match(page, /<CameraFace pro=\{pro\} logo=\{brand\.logo\} accent=\{brand\.accent\} creditsLeft=\{creditsLeft\} \/>/);
   assert.match(page, /\{picked \? \(\s*<>[\s\S]*?data-camera-part-frame="" className="pointer-events-none absolute inset-0 z-\[3\] border-\[3px\] border-sn-accent"[\s\S]*?>\s*Camera\s*<\/span>/);
   /* The toolbar mounts it for The Day's Camera page only, never under the RSVP stage. */
   const tools = read(`${L}/stage-tools.tsx`);

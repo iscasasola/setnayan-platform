@@ -286,6 +286,8 @@ export function MakerShell({
   const venuePictures = lateValue ? lateValue.venuePictures : venuePicturesGiven;
   const studio = lateValue ? lateValue.studio : studioGiven;
   const hubSettings = lateValue ? lateValue.hubSettings : hubSettingsGiven;
+  /* 📷 The camera drawing's credits chip — the count arrives with the panels; none until then (the chip says the word). */
+  const papicCreditsLeft = lateValue ? lateValue.papicCreditsLeft : null;
   const [stage, setStage] = useState<LifecyclePhase>(initialStage);
   const [device, setDevice] = useState<MakerDevice>('desktop');
   /* 🖥📱 Both needs 1024 px (`makerViewOptions`); narrower, it is drawn as
@@ -673,6 +675,7 @@ export function MakerShell({
       moreHost,
       renderStamp,
       storeShell,
+      papicCreditsLeft,
       seeAs,
       setSeeAs,
       seeAsRole,
@@ -722,7 +725,7 @@ export function MakerShell({
     }),
     // `previewMenu` is a fresh node each render — its rows are read when it opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [eventId, stage, shownDevice, navOpen, selection, select, moreOpen, moreHost, renderStamp, storeShell, seeAs, seeAsRole, seeAsRoles, addScene, detailsItem, detailsDoor, lookVisit, itemVisit, guideTitle, lookPages, factEditors, venuePictures, guestPages, pageJump, clearPageJump, draft, tool, ltNav, eventBar, postEventStory, studioCovers, deskTitle, proLine],
+    [eventId, stage, shownDevice, navOpen, selection, select, moreOpen, moreHost, renderStamp, storeShell, papicCreditsLeft, seeAs, seeAsRole, seeAsRoles, addScene, detailsItem, detailsDoor, lookVisit, itemVisit, guideTitle, lookPages, factEditors, venuePictures, guestPages, pageJump, clearPageJump, draft, tool, ltNav, eventBar, postEventStory, studioCovers, deskTitle, proLine],
   );
 
   /* 🚪 LOOK · DETAILS · PAGE ▾ › PRINTS — three doors into the one Details page

@@ -23,6 +23,10 @@ import { papicCardHref } from '@/lib/papic-home-href';
  * Paths here are the CURRENT, behavior-preserving URLs — renames land as a separate,
  * reviewed step. Builders take their dynamic segments as ordered string params.
  */
+/** `?cal=month` on Clients opens its calendar on the whole month (`routes.vendorDashboard.customersWholeMonth`). */
+export const CLIENTS_WHOLE_MONTH_PARAM = 'cal';
+export const CLIENTS_WHOLE_MONTH_VALUE = 'month';
+
 export const routes = {
   index: () => `/`,
   about: () => `/about`,
@@ -557,6 +561,9 @@ export const routes = {
       const qs = q ? new URLSearchParams(q).toString() : '';
       return `/vendor-dashboard/customers${qs ? `?${qs}` : ''}`;
     },
+    // 📅 "All dates" (checker S7, owner ruling 29 Nov 2026): the Clients calendar opened on the WHOLE MONTH, scrolled to it
+    // (`#calendar`). Every other way in rests on the week strip (DECISION_LOG "SUPPLIER CLIENTS, CLEANER", 19 Nov).
+    customersWholeMonth: () => `/vendor-dashboard/customers?${CLIENTS_WHOLE_MONTH_PARAM}=${CLIENTS_WHOLE_MONTH_VALUE}#calendar`,
     contracts: {
       index: () => `/vendor-dashboard/contracts`,
       detail: (contractId: string) => `/vendor-dashboard/contracts/${contractId}`,

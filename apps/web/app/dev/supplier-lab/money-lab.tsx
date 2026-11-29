@@ -197,7 +197,7 @@ export function MoneyLab({ state, next, open, mpage, wallet: walletState }: { st
       <SupplierThumbRow
         name="money"
         label="Money actions"
-        row={<ThumbRow name="money" action={{ node: <MoneyLog customers={customers} startOpen={open === 'log'} /> }} />}
+        row={<ThumbRow name="money" action={{ node: <MoneyLog customers={customers} startOpen={open === 'log'} />, worded: true }} />}
       />
     </div>
   );

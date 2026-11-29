@@ -1,0 +1,9 @@
+## 2026-11-29 · fix(supplier): "All dates" opens the whole month, "Log a payment" shows its word, old supplier URLs forward in the middleware
+
+Checker fixes S7, S9 and S10 from the 27 Nov supplier walk.
+
+- **S7 (owner ruling 29 Nov):** Today's "All dates" now uses a `lib/routes.ts` builder, `routes.vendorDashboard.customersWholeMonth()`. It lands on the Clients calendar (`#calendar`) with `?cal=month`, which opens `CustomersCalendar` on the whole month (`initialWholeMonth`). Every other way in still rests on the week strip. The "See the month" Next target lost its typed string too, and its behaviour is unchanged. New test: `customers/all-dates-opens-the-whole-month.test.ts`.
+- **S9 (owner ruling 29 Nov):** `ThumbRow` has a worded action seat (`ThumbWordedNode`, `worded: true`). It is the one named exception to "44 px rounds, icon only": the word shows beside the icon, at least 44 px tall. Money's "Log a payment" uses it. The icon stays `TOPIC_ICON.payment` (from #8456). The guard `every-thumb-row-is-the-one-row.test.ts` now also checks that a plain node seat is still icon only, and that only the screens in `WORDED_SEATS` use the worded seat.
+- **S10:** `/vendor-dashboard/reviews`, `/payday`, `/calendar` and `/services` now forward in `lib/legacy-redirects.ts` (`legacyRedirectTarget`, served as a 308 by `middleware.ts`). Before, they were pages that redirected after the shell streamed. The query and the anchor are kept. The four index `page.tsx` stubs are deleted, along with the `calendar` and `payday` `loading.tsx` files. `calendar/[date]`, `services/[serviceId]`, `services/new` and every `actions.ts` stay. `payday` and `reviews` leave `SUPPLIER_CONSOLE_SEGMENTS` because they no longer hold a route. The new rows are covered in `lib/legacy-redirects.test.ts`.
+
+SPEC IMPACT: None. These are owner rulings already recorded in the 29 Nov list (`build-sessions/LIST-STILL-BROKEN-2026-11-29.md`).

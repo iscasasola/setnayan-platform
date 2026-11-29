@@ -32,6 +32,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripComments } from '@/lib/strip-comments';
+import { legacyRedirectTarget } from '@/lib/legacy-redirects';
 import { MONEY_WINDOWS } from '@/lib/vendor-money';
 import { feeDueCopy, waivedFeeCopy, type DueFeeBill } from '@/lib/booking-fee-disclosure';
 
@@ -70,7 +71,9 @@ test('1 · Money is one segment: the old surfaces are gone, Shop draws no copy, 
   }
   assert.doesNotMatch(code(join(VD, 'shop', 'page.tsx')), /<EarningsSurface\b|earnings\/surface/, 'Shop draws a second copy of the money');
   assert.match(code(join(VD, 'earnings', 'page.tsx')), /qs\.set\('seg', 'money'\)[\s\S]*redirect\(`\/vendor-dashboard\/customers\?/, '/earnings does not land on Money');
-  assert.match(code(join(VD, 'payday', 'page.tsx')), /qs\.set\('tab', 'payday'\)[\s\S]*redirect\(`\/vendor-dashboard\/customers\?/, '/payday does not land on Money');
+  // 🔁 S10 (27 Nov walk): /payday is a middleware forward now, not a page — it still lands on Money.
+  assert.ok(!existsSync(join(VD, 'payday', 'page.tsx')), '/payday is a page again — it forwards in the middleware');
+  assert.match(legacyRedirectTarget('/vendor-dashboard/payday') ?? '', /^\/vendor-dashboard\/customers\?tab=payday&seg=money/, '/payday does not land on Money');
 });
 
 // SABOTAGE: give the compact fee row's Pay `main` (or tone="brand") → RED. SABOTAGE: add an ActionButton to the view → RED.
@@ -87,8 +90,9 @@ test('2 · ONE main on Money: Log a payment; the fee row’s Pay is not one, and
   // The waived row has nothing to pay, so nothing to press.
   assert.doesNotMatch(compactBranch(NOTICE, 'WaivedFeeRows'), /<ActionButton\b|<Link\b|<button\b/);
   // Exactly one SupplierThumbRow on Money, holding the log.
-  // The ONE row (owner 2026-10-22): Log a payment is the main verb's round, at the right — no band.
-  assert.match(SEGMENT, /<SupplierThumbRow name="money" label="Money actions" row=\{<ThumbRow name="money" action=\{\{ node: <MoneyLog customers=\{logCustomers\} \/> \}\} \/>\} \/>/);
+  // The ONE row (owner 2026-10-22): Log a payment is the main verb, at the right — no band. 🔤 Its seat is WORDED (checker
+  // S9, owner 29 Nov 2026): the word shows beside the ✓, the one named exception to icon-only.
+  assert.match(SEGMENT, /<SupplierThumbRow name="money" label="Money actions" row=\{<ThumbRow name="money" action=\{\{ node: <MoneyLog customers=\{logCustomers\} \/>, worded: true \}\} \/>\} \/>/);
 });
 
 // SABOTAGE: wrap the rows in `sn-tile` / a bordered rounded box → RED.

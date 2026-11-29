@@ -14,7 +14,11 @@
  *   3 · running it a second time changes nothing;
  *   4 · run after 20 Feb 14:00 Manila, only the 27 Feb post is queued (a passed slot is never queued late);
  *   5 · a slot already held by a post that has gone to Facebook (or by another planned post) is never taken:
- *       that one wedding post is skipped, the holder is untouched, and the other eleven still queue.
+ *       that one wedding post is skipped, the holder is untouched, and the other eleven still queue;
+ *   6 · posts 13–53 (owner "all year round", copy approved 30 Nov; migration
+ *       20271369889751_social_weddings_easier_series_13_to_53): 41 more, Saturdays at 14:00 from 6 Mar to 18 Dec 2027,
+ *       skipping Black Saturday (27 Mar) and Christmas Day; #49 sits on Sunday 21 Nov because 20 Nov 14:00 is
+ *       already planned. Together with 1–12: 53 posts, no two on one instant, no price.
  *
  * Sabotage (measured): dropping the `WHERE v.scheduled_for > now()` filter makes 4 red; dropping step 2 (the
  * auto-post giving way) makes the INSERT skip 12 Dec on the one-post-per-slot index and 1 + 2 red.
@@ -31,6 +35,7 @@ let db: PGlite;
 
 const MIG = join(__dirname, '..', '..', '..', '..', 'supabase', 'migrations');
 const seriesSql = readFileSync(join(MIG, '20271369623529_social_weddings_easier_series_1_to_12.sql'), 'utf8');
+const series2Sql = readFileSync(join(MIG, '20271369889751_social_weddings_easier_series_13_to_53.sql'), 'utf8');
 const SERIES = 'Weddings are so much easier with Setnayan · ';
 const SATURDAYS = [
   '2026-12-12', '2026-12-19', '2026-12-26', '2027-01-02', '2027-01-09', '2027-01-16',
@@ -160,4 +165,27 @@ test('5 · a slot held by a sent post or another planned post is skipped, never 
   assert.equal(sent?.manila, '2026-12-19 14:00');
   assert.equal(sent?.status, 'scheduled_on_fb');
   assert.equal(planned?.manila, '2026-12-26 14:00');
+});
+
+test('6 · posts 13–53: 41 more Saturdays at 14:00 in 2027 (Sunday 21 Nov for #49), 53 in all, no clash, no price', async () => {
+  await db.exec(`DELETE FROM public.social_posts`);
+  await atInstant('2026-12-01 10:00:00+08', seriesSql + series2Sql);
+  const posts = (await all()).filter((r) => r.title.startsWith(SERIES));
+  assert.equal(posts.length, 53);
+  const later = posts.filter((r) => (r.manila ?? '') >= '2027-03-01');
+  assert.equal(later.length, 41);
+  assert.equal(later[0]?.manila, '2027-03-06 14:00');
+  assert.equal(later.at(-1)?.manila, '2027-12-18 14:00');
+  const days = later.map((r) => r.manila?.slice(0, 10));
+  assert.ok(!days.includes('2027-03-27'), 'Black Saturday is skipped');
+  assert.ok(!days.includes('2027-11-20'), '20 Nov 14:00 is already planned');
+  for (const r of later) {
+    assert.equal(r.status, 'scheduled');
+    assert.equal(r.slot, 'afternoon');
+    assert.ok(r.manila?.endsWith(' 14:00'));
+    assert.equal(r.dow, r.manila?.startsWith('2027-11-21') ? 7 : 6, `${r.title} is on the wrong day`);
+    assert.doesNotMatch(`${r.body} ${r.first_comment}`, /(?:₱|\bPHP)\s?\d/i, `${r.title} names a price`);
+  }
+  assert.equal(new Set(posts.map((r) => r.manila)).size, 53);
+  assert.equal(new Set(posts.map((r) => r.source_ref)).size, 53);
 });

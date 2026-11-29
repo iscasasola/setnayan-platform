@@ -38,7 +38,8 @@
 --      the master autopublish_enabled switch.
 --
 -- RLS: the new table is admin-only (the social_milestones pattern: FOR ALL to
--- authenticated USING is_admin()); the service-role flush bypasses it.
+-- authenticated USING is_admin()), and its grants go to service_role only; the
+-- service-role flush is its one writer and reader.
 -- 🛑 NEVER APPLIED BY HAND — the pipeline pushes this file. KEEP IDEMPOTENT.
 -- ============================================================================
 
@@ -149,6 +150,10 @@ CREATE TABLE IF NOT EXISTS public.social_usage_fact_snapshots (
 
 ALTER TABLE public.social_usage_fact_snapshots ENABLE ROW LEVEL SECURITY;
 
+-- Only the service-role flush reads and writes it: no REST reach for anon or a signed-in user.
+REVOKE ALL ON public.social_usage_fact_snapshots FROM PUBLIC, anon, authenticated;
+GRANT ALL ON public.social_usage_fact_snapshots TO service_role;
+
 COMMENT ON TABLE public.social_usage_fact_snapshots IS
   'Owner 2026-11-30. One row per usage fact per Manila day, from social_usage_real_facts(): the history behind "in the last 30 days" in a drafted post. Aggregates only, never names. Written and read by the social flush (lib/social/usage-facts.server.ts).';
 
@@ -156,8 +161,8 @@ DROP POLICY IF EXISTS social_usage_fact_snapshots_admin ON public.social_usage_f
 CREATE POLICY social_usage_fact_snapshots_admin
   ON public.social_usage_fact_snapshots FOR ALL
   TO authenticated
-  USING (public.is_admin())
-  WITH CHECK (public.is_admin());
+  USING ((SELECT public.is_admin()))
+  WITH CHECK ((SELECT public.is_admin()));
 
 -- ── 3 · the new source type ────────────────────────────────────────────────
 ALTER TABLE public.social_posts

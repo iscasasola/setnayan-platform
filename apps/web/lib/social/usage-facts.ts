@@ -80,7 +80,7 @@ export const USAGE_COUNT_FACTS = {
   },
   supplier_chat_events: {
     meaning: 'events where the host talks to suppliers inside Setnayan',
-    feature: 'Supplier chat: quotes, a clear Lock to book, and the date checked before a yes.',
+    feature: 'Supplier chat: quotes, one clear tap to book, and the date checked before a yes.',
     path: '/features/supplier-chat',
     audience: 'supplier',
   },
@@ -121,7 +121,7 @@ export const USAGE_COUNT_KEYS = Object.keys(USAGE_COUNT_FACTS) as UsageCountKey[
 
 const MEDIAN_REPLY: FactDef = {
   meaning: 'the median minutes before a supplier’s first reply to a host in Setnayan chat',
-  feature: 'Supplier chat: quotes, a clear Lock to book, and the date checked before a yes.',
+  feature: 'Supplier chat: quotes, one clear tap to book, and the date checked before a yes.',
   path: '/features/supplier-chat',
   audience: 'supplier',
 };
@@ -328,12 +328,12 @@ export function buildUsagePrompt(input: {
     (f) => `- ${f.id}: print it exactly as "${f.shown}". It is ${f.meaning}.`,
   );
   const system = [
-    'You write one Facebook post for Setnayan, the home of every Filipino celebration (plan it, live it, keep it).',
+    'You write one Facebook post for Setnayan: plan it, live it, keep it.',
     'Match the voice of the example posts exactly: short lines, a hook line ending in " ⤵", a real moment from Filipino event planning, how Setnayan handles it, ONE question to the reader, then a "Try it:" line with the link. Taglish is welcome. Lines of about 12 words or fewer.',
     'HARD RULES. Breaking any one means the post is thrown away:',
     '1. The ONLY numbers you may write are the facts given, printed exactly as given. No other digit anywhere: no years, times, prices, percentages, counts, ages or list numbers.',
     '2. Never mention money, prices, pesos, discounts, "free", plans or fees.',
-    '3. Say "supplier", never "vendor". Say "Event Hub", never "website" or "site". Say "Articles", never "blog". Say "reservation fee", never "down payment". Write "Setnayan" in full.',
+    '3. Say "supplier", never "vendor". Say "Event Hub", never "website" or "site". Say "Articles", never "blog". Write "Setnayan" in full.',
     '4. Never claim: safe, scam-free, guaranteed, trusted, best, first, #1, the only, "iPhone app", "Data Privacy Act compliant". Never name a competitor. Never promise anything that is coming.',
     '5. No pain-point openers: no "Tired of", "Stop", "No more", "Why choose us", "Join now", "Save".',
     '6. Never invent a person, a quote attributed to a real customer, a testimonial or a story presented as real. A familiar moment in quotes ("Anong oras ang first dance?") is fine.',
@@ -385,7 +385,7 @@ const BANNED: ReadonlyArray<[RegExp, string]> = [
   [/\bpabuya\b/i, 'says "Pabuya" (say E-Gifts)'],
   [/\bmonogram\b/i, 'says "Monogram" (say Logo Maker)'],
   [/\b(blog|journal)\b/i, 'says "blog/journal" (say Articles)'],
-  [/\bdown ?payments?\b/i, 'says "down payment" (say reservation fee)'],
+  [/\bdown ?payments?\b/i, 'uses the old word for a reservation fee'],
   [/₱|\bphp\b|\bpesos?\b|\bprices?\b|\bpriced\b|\bfees?\b|\bdiscounts?\b|\bpromo\b/i, 'mentions money or prices'],
   [/\bfree\b/i, 'says "free"'],
   [/%|\bpercent\b/i, 'states a percentage'],
@@ -466,7 +466,7 @@ export function checkUsageDraft(
   if (!draft.body.includes(input.fact.shown)) reasons.push(`does not state the fact as given ("${input.fact.shown}")`);
 
   for (const [re, why] of BANNED) if (re.test(scrubbed)) reasons.push(why);
-  if (CELEBRATION.test(scrubbed.replace(BRAND_LINE, ''))) reasons.push('says "celebration" outside the brand line (say event)');
+  if (CELEBRATION.test(scrubbed.replace(BRAND_LINE, ''))) reasons.push('uses the brand-line noun outside the brand line (say event)');
   if (PAIN_OPENERS.test(draft.body)) reasons.push('opens with a pain-point line');
   if (/#(?!setnayan\b)[a-z]/i.test(scrubbed)) reasons.push('uses a hashtag other than #Setnayan');
 

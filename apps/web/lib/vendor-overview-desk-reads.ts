@@ -26,6 +26,7 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { readAllPages } from '@/lib/read-all-pages';
+import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 
 export type DeskRead<T> = { rows: T[]; error: string | null; complete: boolean };
 
@@ -216,7 +217,7 @@ export async function readBookingsAwaitingCompletion(
         })
         .eq('marketplace_vendor_id', vendorProfileId)
         .is('service_marked_complete_at', null)
-        .in('status', ['contracted', 'deposit_paid', 'delivered', 'complete'])
+        .in('status', [...BOOKED_EVENT_VENDOR_STATUSES])
         // A `covered` cascade line is not a sale and did not work the day; an
         // archived row is a rejected or withdrawn booking. Same exclusions the
         // deposit read makes, for the same reason.

@@ -119,7 +119,7 @@ export type EventServicesFacts = {
   plan: HeldPlan | null;
   /** The held plan's name for the card (a catalogue title, or "Free"). */
   planName: string | null;
-  /** Guest photos left now (the pool's remaining credits); null = could not read. */
+  /** Papic credits left now (the pool's remaining credits); null = could not read. */
   photosLeft: number | null;
   /** Every pack, cheapest first, with its state. What is SHOWN is `shownPacks`. */
   packs: readonly PackFact[];
@@ -237,9 +237,9 @@ export type Cart = {
 
 const fmtCount = (n: number): string => formatCount(n);
 
-/** A photo size's words: "1,000 photos". */
-export function photosLabel(points: number): string {
-  return countNoun(points, 'photo', 'photos');
+/** A Papic size's words: "1,000 credits" (the one unit word, `PAPIC_UNIT`). */
+export function creditsLabel(points: number): string {
+  return countNoun(points, 'credit', 'credits');
 }
 
 /** The cart for a pick — the bar's words and total, and the ONE order's lines (same function, same answer). */
@@ -259,7 +259,7 @@ export function cartFor(facts: EventServicesFacts, pick: EventServicesPick): Car
     lines.push({ code: s.code, label: SINGLE_SHORT[key], php: s.php as number });
   }
   const size = pick.photos ? facts.photos?.find((p) => p.code === pick.photos) ?? null : null;
-  if (size) lines.push({ code: size.code, label: photosLabel(size.points), php: size.php });
+  if (size) lines.push({ code: size.code, label: creditsLabel(size.points), php: size.php });
   const totalPhp = lines.length === 0 || !priced ? null : Math.round(lines.reduce((n, l) => n + l.php, 0) * 100) / 100;
   const adds = (pack?.addsCredits ?? 0) + (size?.points ?? 0);
   const photosAfter = facts.photosLeft === null || (pack && pack.addsCredits === null) ? null : facts.photosLeft + adds;
@@ -293,15 +293,15 @@ export function applySwitch(pick: EventServicesPick, offer: SwitchOffer): EventS
   return { pack: offer.pack, singles: pick.singles.filter((s) => !PACK_HOLDS[offer.pack].includes(s)), photos: pick.photos };
 }
 
-/** The pack line under its name: "Event Hub · Setnayan AI · 3,000 photos" — or, as the next pack, what it adds. */
+/** The pack line under its name: "Event Hub · Setnayan AI · 3,000 credits" — or, as the next pack, what it adds. */
 export function packHoldsLine(pack: PackFact, next: boolean, held: HeldPlan | null): string {
   if (next && held && held !== 'free') {
     const adds = PACK_HOLDS[pack.key].filter((s) => !PACK_HOLDS[held].includes(s)).map((s) => SINGLE_SHORT[s]);
-    const photos = pack.addsCredits !== null && pack.addsCredits > 0 ? [`${countNoun(pack.addsCredits, 'more photo', 'more photos')}`] : [];
+    const photos = pack.addsCredits !== null && pack.addsCredits > 0 ? [`${countNoun(pack.addsCredits, 'more credit', 'more credits')}`] : [];
     return `Adds ${[...adds, ...photos].join(' · ')}`;
   }
   const parts: string[] = PACK_HOLDS[pack.key].map((s) => SINGLE_SHORT[s]);
-  if (pack.credits !== null && pack.credits > 0) parts.push(photosLabel(pack.credits));
+  if (pack.credits !== null && pack.credits > 0) parts.push(creditsLabel(pack.credits));
   return parts.join(' · ');
 }
 
@@ -325,11 +325,12 @@ export function parsePick(raw: unknown): EventServicesPick {
 }
 
 /**
- * 🚪 The door on Today (drawing frame 12): one "Event services" row in Your services — "Free plan · 150 photos left",
- * "Event Pro · 860 photos left". A read that failed says so, never "Free" or 0.
+ * 🚪 The door on Today (drawing frame 12): one "Event services" row in Your services — "Free plan · 150 credits left",
+ * "Event Pro · 860 credits left". The unit is CREDITS (DECISION_LOG 22 Sep "ONE WORD IS 'CREDITS'", owner 29 Nov: it
+ * wins over the 23 Nov drawing's "photos"). A read that failed says so, never "Free" or 0.
  */
 export function eventServicesTodayLine(plan: { key: HeldPlan; name: string } | null, photosLeft: number | null): string {
   const planWords = plan === null ? 'Plan: couldn’t read' : plan.key === 'free' ? 'Free plan' : plan.name;
-  const photos = photosLeft === null ? 'photos left: couldn’t read' : `${countNoun(photosLeft, 'photo', 'photos')} left`;
+  const photos = photosLeft === null ? 'credits left: couldn’t read' : `${countNoun(photosLeft, 'credit', 'credits')} left`;
   return `${planWords} · ${photos}`;
 }

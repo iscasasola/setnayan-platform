@@ -7,6 +7,7 @@ import { centreLogoOnItsInk } from '@/lib/logo-layers';
 import { bespokeSvgToDataUri } from '@/lib/bespoke-monogram-shared';
 import type { AreaLevel, DelegateArea } from '@/lib/delegate-areas';
 import { theirEventRows, type TheirEventRow } from '@/lib/their-event';
+import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 
 /** One guest of the booking group, as `supplier_booking_group` hands it. */
 export type GroupGuest = { name: string; rsvp: string | null; diet: string | null };
@@ -76,7 +77,7 @@ export async function readTheirEvent(
       .select('category')
       .eq('event_id', i.eventId)
       .eq('marketplace_vendor_id', i.vendorProfileId)
-      .in('status', ['contracted', 'deposit_paid', 'delivered', 'complete'])
+      .in('status', [...BOOKED_EVENT_VENDOR_STATUSES])
       .limit(1)
       .maybeSingle(),
     readBookingGroup(supabase, i.eventId),

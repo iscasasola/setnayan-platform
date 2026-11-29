@@ -9,6 +9,7 @@ import {
 } from '@/lib/booking-fee-lock.server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { areBookingsOpen } from '@/lib/bookings-open.server';
+import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 
 /**
  * THE ONE PLACE A BOOKING FEE IS MADE.
@@ -202,7 +203,7 @@ const CATCH_UP_SCAN_LIMIT = 200;
 const CATCH_UP_MAX_MINTS = 10;
 
 /** Booking statuses the lock RPC will charge (`booking_fee_open_lock_charge`). */
-const BOOKED_STATUSES = ['contracted', 'deposit_paid', 'delivered', 'complete'] as const;
+const BOOKED_STATUSES = BOOKED_EVENT_VENDOR_STATUSES;
 
 /** Every live charge status — a booking holding one of these is already made. */
 const LIVE_CHARGE_STATUSES = [

@@ -183,7 +183,7 @@ export type HomeHubFacts = {
 };
 
 export type HomeSuppliersFacts = {
-  /** "N of M booked" at Find's grain (`bookedCategoryTally`, lib/booked-tally.ts): M = categories Find lists, N = booked ones. */
+  /** "N of M categories booked" at Find's grain (`bookedCategoryTally`, lib/booked-tally.ts): M = categories Find lists, N = booked ones. */
   booked: number;
   of: number;
   /** Quotes out with the answer the couple's to give — `SupplierStanding.needsYou` (`buildBenchStandings`). */
@@ -755,7 +755,7 @@ export function suppliersTile(input: HomeControlInput, today: HomeToday): HomeTi
       big: n(s.booked),
       count: { value: s.booked, format: 'int' },
       // No "0 of 0 booked · all booked" when the plan lists no supplier yet — that read as a stray sum.
-      unit: s.of > 0 ? `of ${n(s.of)} booked` : 'booked',
+      unit: s.of > 0 ? `of ${n(s.of)} categories booked` : 'booked',
       sm: s.of > s.booked ? `${n(s.of - s.booked)} still to book` : s.of === 0 ? 'Find your suppliers' : 'all booked',
       href: `/dashboard/${e}/vendors`,
     },

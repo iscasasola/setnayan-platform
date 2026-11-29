@@ -546,7 +546,6 @@ export const routes = {
     attributes: () => `/vendor-dashboard/attributes`,
     bookings: () => `/vendor-dashboard/bookings`,
     branches: () => `/vendor-dashboard/branches`,
-    calendar: () => `/vendor-dashboard/calendar`,
     clients: {
       index: () => `/vendor-dashboard/clients`,
       calendarIcs: (eventId: string) => `/vendor-dashboard/clients/${eventId}/calendar.ics`,
@@ -589,8 +588,13 @@ export const routes = {
     repertoire: () => `/vendor-dashboard/repertoire`,
     recommendations: () => `/vendor-dashboard/recommendations`,
     trackRecord: () => `/vendor-dashboard/track-record`,
-    reviews: () => `/vendor-dashboard/reviews`,
-    services: () => `/vendor-dashboard/services`,
+    // 🏪 S10 (27 Nov walk): `/vendor-dashboard/reviews` and `/services` are middleware forwards now, not pages — each
+    // builder names where the old address lands, so no door pays the hop.
+    reviews: () => `/vendor-dashboard/website#reviews`,
+    /** "Your services" — the service cards live on My Shop (owner 2026-07-02). */
+    services: () => `/vendor-dashboard/shop`,
+    /** One service card's editor (`app/vendor-dashboard/services/[serviceId]`). */
+    serviceCard: (serviceId: string) => `/vendor-dashboard/services/${encodeURIComponent(serviceId)}`,
     performance: () => `/vendor-dashboard/performance`,
     shop: {
       index: () => `/vendor-dashboard/shop`,

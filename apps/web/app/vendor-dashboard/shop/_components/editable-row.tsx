@@ -1,6 +1,7 @@
 'use client';
 
 import { PictureFrameControl } from '@/app/_components/picture-frame-control';
+import { routes } from '@/lib/routes';
 import { DEFAULT_LOGO_FRAME, logoFrameStyle, SHOP_LOGO_UPLOAD, shopLogoLimitsWords, type LogoFrame } from '@/lib/open-shop-logo';
 import { useActionState, useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, MapPin, Pencil, Plus, Send, X } from 'lucide-react';
@@ -424,8 +425,9 @@ export function ServiceCoverageRow({
           tone="brand"
           icon={item.ok ? Pencil : Plus}
           label={item.ok ? 'Manage' : 'Add'}
-          href="/vendor-dashboard/services"
+          href={routes.vendorDashboard.services()}
           className="shrink-0 !h-11"
+          data-coverage-door=""
         />
       </div>
     </li>

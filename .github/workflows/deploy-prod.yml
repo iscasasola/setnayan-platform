@@ -290,6 +290,17 @@ jobs:
         if: steps.gate.outputs.enabled == 'true' && steps.newwork.outputs.any == 'true'
         run: supabase db push --include-all --yes
 
+      # 📣 A migration that moves Facebook posts onto slots cannot call Facebook itself, and the hand-off is cron-free:
+      # it runs on a visit. On 29 Nov a catch-up migration applied at 05:11 Manila and nothing visited until 12:25, so
+      # the 10:00 post missed. So the step that applied the migrations makes one ordinary visit to the front page,
+      # which runs the social flush (app/(hub)/page.tsx). A migration that moves posts also clears
+      # social_publish_settings.last_flush_at, so this visit is not throttled. Never fails the deploy.
+      - name: Hand moved posts to Facebook (one visit to the front page)
+        if: steps.gate.outputs.enabled == 'true' && steps.newwork.outputs.any == 'true'
+        continue-on-error: true
+        run: |
+          curl -sS -o /dev/null --max-time 30 -w "Front page visit → HTTP %{http_code}\n" https://www.setnayan.com/ || true
+
       # Only reached when db push SUCCEEDED (fail-closed). Trigger the Vercel
       # production build+deploy for the now-migrated commit. -f → curl exits
       # non-zero on an HTTP error so a failed hook reddens the run.

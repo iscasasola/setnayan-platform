@@ -53,6 +53,7 @@ export function PageMasthead({
   titleNode,
   actions,
   id,
+  shown = false,
   className = '',
 }: {
   /** The page name. Prefer the page's own `metadata.title` string so the two cannot drift. */
@@ -65,9 +66,15 @@ export function PageMasthead({
   id?: string;
   /** Spacing for the strip. Ignored when there is no strip — an invisible h1 needs no margin. */
   className?: string;
+  /**
+   * 👁 DRAW THE TITLE (walkthrough 29 Nov 2026, pass 2 #14 — `/dashboard/[eventId]/contracts` had no visible name). For
+   * a page that is reached by a back row and carries no other heading, the same h1 is drawn as the ONE screen title
+   * (`text-sn-title`, 30 px / 700) instead of screen-reader-only. One h1 either way, never two.
+   */
+  shown?: boolean;
 }) {
   const heading = (
-    <h1 id={id} className="sr-only">
+    <h1 id={id} className={shown ? 'text-sn-title text-ink' : 'sr-only'} data-masthead-shown={shown ? '' : undefined}>
       {titleNode ?? title}
     </h1>
   );

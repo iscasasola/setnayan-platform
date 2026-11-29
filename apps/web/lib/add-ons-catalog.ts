@@ -680,7 +680,8 @@ const BASE_ADD_ONS: ReadonlyArray<AddOnEntry> = [
     blurb: 'Your guests become the photographers — every candid and clip in your Memories by morning.',
     cta: 'Set up',
     studioGroup: 'capture',
-    freeTrial: 'Free to start',
+    // 🎁 No "Free to start" chip (C18m): the free first-event pool it advertised is retired (owner 16 Nov 2026,
+    // DECISION_LOG "Free 50 Papic credits REMOVED"; prod switch off 28 Nov). The ladder is on the Papic surface.
     // NO serviceKey, deliberately (2026-07-30). It used to be 'PAPIC_SEATS' —
     // the ₱2,999 five-seat pass, `is_active = false` in prod and retired by the
     // two-type lock (owner 2026-07-29), with zero orders ever placed against it.

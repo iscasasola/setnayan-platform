@@ -196,7 +196,7 @@ export function aiAnswers(ctx: AiAnswerContext): AiAnswer[] {
       id: 'storage',
       question: 'Is photo storage free?',
       answer:
-        'Yes. Every photo and clip in Memories is kept: full-size originals for a period set by your plan, then a 720p copy of every one, kept for life, free. Nothing is deleted on a timer; only the host deletes.',
+        'Yes. Every photo and clip in Memories is kept: full-size originals for a period set by your plan, then a 720p copy of every one, kept for life. Nothing is deleted on a timer; only the host deletes.',
       corrects: '"Media storage gated by credits / not unlimited"',
       route: '/features',
       evidence: 'lib/memories-viewer.ts (the "kept for life" tips) · app/(shell)/papic/page.tsx FAQ · lib/event-ultra.ts (fullres_extra_keep_days)',
@@ -239,7 +239,7 @@ export function aiAnswers(ctx: AiAnswerContext): AiAnswer[] {
       question: 'Does Setnayan work for coordinators?',
       // The source adds "They're in every supplier chat"; not measured on this base, so not said.
       answer:
-        "Yes, free to start. A coordinator runs every client's event from one login, with the access each couple grants, area by area, and runs the day from their phone. Coordinators use the same supplier plans and the same booking fee as any supplier.",
+        "Yes. A coordinator runs every client's event from one login, with the access each couple grants, area by area, and runs the day from their phone. Coordinators use the same supplier plans and the same booking fee as any supplier.",
       corrects: 'never mentioned',
       route: '/for-coordinators',
       evidence: 'app/(shell)/for-coordinators/_facts.ts ("Run the day") · lib/coordinator-grant.ts#autoInviteCoordinator · COORDINATOR_AREAS',

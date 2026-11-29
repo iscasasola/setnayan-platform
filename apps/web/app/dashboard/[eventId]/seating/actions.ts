@@ -161,8 +161,12 @@ export async function createTable(formData: FormData) {
   const label = formData.get('table_label');
   const type = formData.get('table_type');
   const capacityRaw = formData.get('capacity');
+  // 🪑 Kind ▾ in the Add box (seat plan § 4.7 · E): optional; absent = Regular. `is_vip` moves in step with the kind.
+  const kindRaw = formData.get('table_kind');
+  const kind: TableKind | null =
+    kindRaw === null ? null : kindRaw === 'regular' || kindRaw === 'vip' || kindRaw === 'elders' || kindRaw === 'spare' ? kindRaw : null;
 
-  if (typeof eventId !== 'string' || typeof label !== 'string' || !isValidTableType(type)) {
+  if (typeof eventId !== 'string' || typeof label !== 'string' || !isValidTableType(type) || (kindRaw !== null && kind === null)) {
     throw new Error('Invalid input');
   }
   const trimmed = label.trim();
@@ -237,6 +241,7 @@ export async function createTable(formData: FormData) {
       table_type: type,
       capacity,
       sort_order: nextSort,
+      ...(kind ? { table_kind: kind, is_vip: kind === 'vip' } : {}),
       ...(xPos != null && yPos != null ? { x_pos: xPos, y_pos: yPos } : {}),
     })
     .select('table_id')

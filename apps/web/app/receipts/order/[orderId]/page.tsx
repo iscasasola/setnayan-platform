@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { getEffectiveVatRatePct } from '@/lib/platform-settings';
-import { ORDER_STATUS_LABEL, formatPhp, isVatInclusiveServiceKey } from '@/lib/orders';
+import { ORDER_STATUS_LABEL, formatPhp, isVatInclusiveServiceKey, orderSlipLegal } from '@/lib/orders';
 import { computeVatFromBase, computeVatFromGross, formatPhpFromString } from '@/lib/receipts';
 import { isStoreShellRequest } from '@/lib/request-platform';
 import { RECEIPT_CTA, ReceiptPage, ReceiptSlip, slipDateTime, slipFigure, type SlipLine, type SlipRow } from '../../_components/receipt-slip';
@@ -90,11 +90,8 @@ export default async function OrderSlipPage({ params }: Props) {
         vatIncluded={vatShown}
         rows={rows}
         refs={[order.public_id, order.reference_code]}
-        legal={
-          waiting || order.status === 'paid' || order.status === 'fulfilled'
-            ? 'Becomes your transaction receipt once the payment is confirmed.'
-            : 'No transaction receipt — no payment was confirmed for this order.'
-        }
+        // 🧾 By the order's real state (C4): the "becomes your receipt" line only while the payment is unconfirmed.
+        legal={orderSlipLegal(order.status)}
       />
     </ReceiptPage>
   );

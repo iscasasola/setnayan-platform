@@ -70,7 +70,16 @@ export type SeatListGuest = {
 };
 
 export type SeatListSeat = { tableId: string; seat: number; guest: SeatListGuest | null };
-export type SeatListUnit = { key: string; label: string; seated: number; capacity: number; seats: SeatListSeat[]; vip?: boolean };
+export type SeatListUnit = {
+  key: string;
+  label: string;
+  seated: number;
+  capacity: number;
+  seats: SeatListSeat[];
+  vip?: boolean;
+  /** 🪑 The kind's one line under the name (seat plan § 4.7 · E): "Kept free for surprise guests" on a Spare table. */
+  kindLine?: string | null;
+};
 
 const HOLD_MS = SEAT_HOLD_MS;
 /** Where a held guest would land — lit while the finger is over it (set straight on the DOM, no re-render). */
@@ -597,6 +606,11 @@ export function SeatList({
         {u.vip ? (
           <span className="ml-2 inline-flex align-[2px]">
             <VipMark />
+          </span>
+        ) : null}
+        {u.kindLine ? (
+          <span className="mt-0.5 block text-sn-md font-normal text-ink/70" data-seat-card-kind-line="">
+            {u.kindLine}
           </span>
         ) : null}
       </>,

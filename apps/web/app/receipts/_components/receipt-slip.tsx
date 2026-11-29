@@ -48,7 +48,8 @@ export function ReceiptSlip({
   vatIncluded: boolean;
   rows: SlipRow[];
   refs: string[];
-  legal: string;
+  /** The small line at the foot. Null = no line is drawn. */
+  legal: string | null;
 }) {
   return (
     <>
@@ -98,7 +99,7 @@ export function ReceiptSlip({
           </span>
         ))}
       </p>
-      <p className="mt-3 text-center text-[11px] leading-snug text-[#6E6A62]">{legal}</p>
+      {legal ? <p className="mt-3 text-center text-[11px] leading-snug text-[#6E6A62]">{legal}</p> : null}
     </article>
     {/* 📋 Text is not selectable (owner 27 Nov 2026, R1): the receipt's number is copied with a button, on the page
         under the slip — never printed (`screen-only`). Every receipt page draws this slip, so all three have it. */}

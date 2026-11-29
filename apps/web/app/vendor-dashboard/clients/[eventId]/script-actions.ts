@@ -76,7 +76,7 @@ function err(message: string): ScriptActionState {
  * Reads on the admin client for the same reason the id does: `event_vendors` has
  * no vendor SELECT policy, so asking on the session answers "no" to everybody.
  */
-async function isBookedStatus(eventVendorId: string): Promise<boolean> {
+async function bookingIdIsBooked(eventVendorId: string): Promise<boolean> {
   const { data } = await createAdminClient()
     .from('event_vendors')
     .select('status')
@@ -146,7 +146,7 @@ export async function saveBlockScript(
   // deliberately does not carry one — a handover and a change order are raised
   // on bookings at stages a cue is not. Read on the same admin client for the
   // same reason the id was.
-  const bookedNow = await isBookedStatus(eventVendorId);
+  const bookedNow = await bookingIdIsBooked(eventVendorId);
   if (!bookedNow) return err('You are not booked on this event.');
 
   // Re-read the block from the DB rather than trusting the form: `is_public`

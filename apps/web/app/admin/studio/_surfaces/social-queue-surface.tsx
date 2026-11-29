@@ -28,13 +28,13 @@ import {
   markConsentPosted,
   markConsentTakenDown,
   markVendorFeatured,
-  postSocialPostNow,
   pullSocialPost,
-  retrySocialPost,
   saveEvergreenItem,
   updatePublishSettings,
-  updateSocialPostBody,
 } from '@/app/admin/social-queue/actions';
+import { SocialQueueOnePost } from './social-queue-one-post';
+import type { QueuePost } from '@/lib/social/queue-view';
+import { phDayKey } from '@/lib/social/governor';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { resolveEventMonogramSvg } from '@/lib/monogram-svg-safe';
 import { PageMasthead } from '@/app/_components/page-masthead';
@@ -76,6 +76,12 @@ type SearchParams = {
   body_saved?: string;
   announcement_created?: string;
   evergreen_saved?: string;
+  moved?: string;
+  photo_added?: string;
+  /** How many posts the switch could not take back from Facebook (`some` when it could not count). */
+  left_on_fb?: string;
+  /** The post to open the queue on after a save. */
+  at?: string;
   error?: string;
 };
 
@@ -135,6 +141,8 @@ type SocialPostRow = {
   title: string;
   body: string;
   media_url: string | null;
+  media_urls?: string[] | null;
+  slot?: string | null;
   link_url: string | null;
   publish_after: string | null;
   hold_until: string | null;
@@ -224,6 +232,10 @@ export async function SocialQueueSurface({
   body_saved,
   announcement_created,
   evergreen_saved,
+  moved,
+  photo_added,
+  left_on_fb,
+  at,
   error,
 }: SearchParams) {
   const search: SearchParams = {
@@ -237,6 +249,9 @@ export async function SocialQueueSurface({
     body_saved,
     announcement_created,
     evergreen_saved,
+    moved,
+    photo_added,
+    left_on_fb,
     error,
   };
   const admin = createAdminClient();
@@ -273,11 +288,11 @@ export async function SocialQueueSurface({
   const { data: scheduledData, error: scheduledErr } = await admin
     .from('social_posts')
     .select(
-      'post_id,source_type,source_ref,title,body,media_url,link_url,publish_after,hold_until,scheduled_for,status,facebook_post_id,platform_results,created_at,updated_at',
+      'post_id,source_type,source_ref,title,body,media_url,media_urls,slot,link_url,publish_after,hold_until,scheduled_for,status,facebook_post_id,platform_results,created_at,updated_at',
     )
     .in('status', ['takedown_needed', 'scheduled', 'scheduled_on_fb', 'publishing'])
     .order('scheduled_for', { ascending: true, nullsFirst: false })
-    .limit(30);
+    .limit(QUEUE_READ_LIMIT);
   if (scheduledErr) {
     logQueryError('AdminSocialQueuePage (social_posts scheduled)', scheduledErr);
   }
@@ -290,7 +305,7 @@ export async function SocialQueueSurface({
   const { data: failedData, error: failedErr } = await admin
     .from('social_posts')
     .select(
-      'post_id,source_type,source_ref,title,body,media_url,link_url,publish_after,hold_until,scheduled_for,status,platform_results,created_at,updated_at',
+      'post_id,source_type,source_ref,title,body,media_url,media_urls,slot,link_url,publish_after,hold_until,scheduled_for,status,platform_results,created_at,updated_at',
     )
     .eq('status', 'failed')
     .order('updated_at', { ascending: false })
@@ -304,7 +319,7 @@ export async function SocialQueueSurface({
   const { data: publishedData, error: publishedErr } = await admin
     .from('social_posts')
     .select(
-      'post_id,source_type,source_ref,title,body,media_url,link_url,publish_after,hold_until,scheduled_for,status,platform_results,created_at,updated_at',
+      'post_id,source_type,source_ref,title,body,media_url,media_urls,slot,link_url,publish_after,hold_until,scheduled_for,status,platform_results,created_at,updated_at',
     )
     .eq('status', 'published')
     .order('updated_at', { ascending: false })
@@ -465,37 +480,84 @@ export async function SocialQueueSurface({
 
   const now = Date.now();
 
+  // ── The one-post queue (owner 29 Nov 2026): every upcoming + failed post, and the published ones for the grid ──
+  const toQueuePost = (p: SocialPostRow): QueuePost => ({
+    post_id: p.post_id,
+    title: p.title,
+    body: p.body,
+    status: p.status as QueuePost['status'],
+    scheduled_for: p.scheduled_for,
+    slot: p.slot ?? null,
+    publish_after: p.publish_after,
+    hold_until: p.hold_until,
+    media: postPhotos(p),
+    error: p.status === 'failed' ? dispatchError(p.platform_results) : null,
+    cutOff:
+      isUnconfirmedHandOff({ status: p.status, facebook_post_id: p.facebook_post_id ?? null, platform_results: p.platform_results as Record<string, unknown> | null }) &&
+      now - new Date(p.updated_at).getTime() > HANDOFF_STUCK_MS,
+    source: SOURCE_LABEL[p.source_type] ?? p.source_type,
+  });
+  const queuePosts: QueuePost[] = [
+    ...scheduledPosts.filter((p) => p.status !== 'takedown_needed'),
+    ...failedPosts,
+    ...publishedPosts,
+  ].map(toQueuePost);
+  const stillOnFacebook = scheduledPosts.filter((p) => p.status === 'takedown_needed');
+  // What the switch could not take back: posts Facebook still holds while autopublish or Facebook is off.
+  const switchedOff = !settings.autopublish_enabled || !settings.facebook_enabled;
+  const heldWhileOff = switchedOff ? scheduledPosts.filter((p) => p.status === 'scheduled_on_fb') : [];
+
   return (
     <div>
       <PageMasthead
         title="Social queue"
       />
 
-      <FlashBanner search={search} />
-
-      {/* In-page anchor nav — the page is long; jump straight to a section. */}
-      <nav
-        aria-label="Page sections"
-        className="mb-6 flex flex-wrap gap-x-4 gap-y-1 text-[12px] font-semibold uppercase tracking-[0.06em] text-ink/70"
-      >
-        <a href="#scheduled" className="hover:text-ink">Scheduled</a>
-        <a href="#failed" className="hover:text-ink">Failed</a>
-        <a href="#published" className="hover:text-ink">Published</a>
-        <a href="#announce" className="hover:text-ink">Announce</a>
-        <a href="#evergreen" className="hover:text-ink">Evergreen</a>
-        <a href="#manual" className="hover:text-ink">Manual</a>
-      </nav>
-
-      {/* ── Autopilot strip — switchboard + env status + last flush ── */}
-      <AutopilotStrip
-        settings={settings}
-        fbConfigured={fbConfigured}
-        igConfigured={igConfigured}
-        ttConfigured={ttConfigured}
-        loadFailed={Boolean(settingsErr)}
+      <FlashBanner
+        search={search}
+        heldWhileOff={heldWhileOff.map((p) => p.title || firstLine(p.body) || 'Untitled post')}
       />
 
-      {/* ── Take-downs — SLA-bound, most urgent regardless of mode ── */}
+      {/* ── The queue, one post at a time + the 3-week grid (owner-approved prototype, 29 Nov 2026) ── */}
+      <SocialQueueOnePost
+        posts={queuePosts}
+        settings={
+          settingsErr
+            ? null
+            : {
+                autopublish: settings.autopublish_enabled,
+                facebook: settings.facebook_enabled,
+                instagram: settings.instagram_enabled,
+                tiktok: settings.tiktok_enabled,
+              }
+        }
+        channels={[
+          settings.facebook_enabled && fbConfigured ? 'Facebook' : null,
+          settings.instagram_enabled && igConfigured ? 'Instagram' : null,
+          settings.tiktok_enabled && ttConfigured ? 'TikTok' : null,
+        ].filter((c): c is string => c !== null)}
+        startDay={phDayKey(new Date(now))}
+        nowIso={new Date(now).toISOString()}
+        openOn={at ?? null}
+        loadFailed={Boolean(scheduledErr) || Boolean(failedErr)}
+        pullWindowHours={SHARE_PULL_WINDOW_HOURS}
+        gateDays={SHARE_PUBLISH_GATE_DAYS}
+      />
+
+      {/* A pulled post Facebook still holds (its delete failed) — it would publish unseen otherwise. */}
+      {stillOnFacebook.length > 0 ? (
+        <ul className="mt-6 grid gap-3 sm:grid-cols-2">
+          {stillOnFacebook.map((p) => (
+            <li key={p.post_id}>
+              <StillOnFacebookCard post={p} />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
+      {/* ── Take-downs — SLA-bound; shown whenever there is one (or the read failed) ── */}
+      {takedowns.length > 0 || takedownErr ? (
+      <div className="mt-8">
       <QueueSection
         title="Take-downs needed"
         hint="Couple revoked consent — remove the post within 24 hours."
@@ -551,89 +613,20 @@ export async function SocialQueueSurface({
           })}
         </ul>
       </QueueSection>
+      </div>
+      ) : null}
 
-      {/* ── Scheduled — the auto-publish queue ── */}
-      <QueueSection
-        id="scheduled"
-        title="Scheduled"
-        hint="Composed by the sweep + slotted by the cadence governor (Facebook ≤2/day · ≥3h apart · 12–1 PM & 7–9 PM, weekends also 10 AM–12 NN). Pull stops a post; Post now skips the hold but never the content gate."
-        count={scheduledPosts.length}
-        loadFailed={Boolean(scheduledErr)}
-        empty="Nothing queued — the sweep composes posts from new consents, supplier verifications, milestones, and the evergreen floor."
+      {/* ── The rest of the page, reached by one link row (prototype: settings stay as they are) ── */}
+      <nav
+        aria-label="Page sections"
+        className="mb-6 mt-8 flex flex-wrap gap-x-4 gap-y-1 border-t border-ink/10 pt-4 text-[12px] font-semibold uppercase tracking-[0.06em] text-ink/70"
       >
-        <ul className="grid gap-3 sm:grid-cols-2">
-          {scheduledPosts.map((p) => (
-            <li key={p.post_id}>
-              <ScheduledPostCard
-                post={p}
-                now={now}
-                channels={[
-                  settings.facebook_enabled && fbConfigured ? 'Facebook' : null,
-                  settings.instagram_enabled && igConfigured ? 'Instagram' : null,
-                  settings.tiktok_enabled && ttConfigured ? 'TikTok' : null,
-                ].filter((c): c is string => c !== null)}
-              />
-            </li>
-          ))}
-        </ul>
-      </QueueSection>
-
-      {/* ── Failed — dispatch errors ── */}
-      <QueueSection
-        id="failed"
-        title="Failed"
-        hint="The Graph API rejected the dispatch — read the error, fix the cause (token, media URL), then retry or pull."
-        count={failedPosts.length}
-        loadFailed={Boolean(failedErr)}
-        empty="No failed dispatches. Graph API errors land here with the error text."
-      >
-        <ul className="grid gap-3 sm:grid-cols-2">
-          {failedPosts.map((p) => {
-            return (
-              <li key={p.post_id}>
-                <article className="space-y-3 bg-terracotta/5 py-4 border-t border-ink/10">
-                  <header className="flex items-start gap-3">
-                    <CardPreview postId={p.post_id} />
-                    <p className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">
-                      {p.title || firstLine(p.body) || 'Untitled post'}
-                    </p>
-                    <SourceChip sourceType={p.source_type} />
-                  </header>
-                  <pre className="whitespace-pre-wrap rounded-md border border-ink/10 bg-ink/[0.03] px-3 py-2 font-sans text-xs text-ink/80">
-                    {p.body}
-                  </pre>
-                  <p className="rounded-md border border-terracotta/30 bg-terracotta/10 px-3 py-2 text-xs text-terracotta-700">
-                    <span className="font-medium">Dispatch error:</span>{' '}
-                    {dispatchError(p.platform_results) || 'No error detail recorded.'}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-2 border-t border-ink/10 pt-3">
-                    <form action={retrySocialPost}>
-                      <input type="hidden" name="post_id" value={p.post_id} />
-                      <SubmitButton pendingLabel="Retrying…" className="button-primary h-9 px-3 text-xs">
-                        Retry
-                      </SubmitButton>
-                    </form>
-                    <ConfirmForm
-                      action={pullSocialPost}
-                      title="Stop this post?"
-                      confirmLabel="Pull"
-                      message="This failed post won't be retried or recomposed. You can't undo a pull."
-                    >
-                      <input type="hidden" name="post_id" value={p.post_id} />
-                      <SubmitButton
-                        pendingLabel="Pulling…"
-                        className="inline-flex h-9 items-center rounded-md border border-terracotta/30 bg-terracotta/5 px-3 text-xs text-terracotta-700 hover:bg-terracotta/15"
-                      >
-                        Pull
-                      </SubmitButton>
-                    </ConfirmForm>
-                  </div>
-                </article>
-              </li>
-            );
-          })}
-        </ul>
-      </QueueSection>
+        <a href="#published" className="inline-flex min-h-11 items-center hover:text-ink">Published</a>
+        <a href="#announce" className="inline-flex min-h-11 items-center hover:text-ink">Announce</a>
+        <a href="#evergreen" className="inline-flex min-h-11 items-center hover:text-ink">Evergreen</a>
+        <a href="#manual" className="inline-flex min-h-11 items-center hover:text-ink">Manual</a>
+        <a href="#autopilot" className="inline-flex min-h-11 items-center hover:text-ink">Autopilot settings</a>
+      </nav>
 
       {/* ── Published — compact audit trail ── */}
       <QueueSection
@@ -834,6 +827,15 @@ export async function SocialQueueSurface({
           </form>
         </article>
       </section>
+
+      {/* ── Autopilot settings — the per-platform switchboard, env status, last flush ── */}
+      <AutopilotStrip
+        settings={settings}
+        fbConfigured={fbConfigured}
+        igConfigured={igConfigured}
+        ttConfigured={ttConfigured}
+        loadFailed={Boolean(settingsErr)}
+      />
 
       {/* ── Manual workflow & sources — the original copy-paste lane ── */}
       <div id="manual" className="mb-8 mt-12 space-y-1 border-t border-ink/15 pt-6">
@@ -1373,63 +1375,25 @@ function TikTokManualPanel({ posts }: { posts: SocialPostRow[] }) {
 }
 
 // ---------------------------------------------------------------------------
-// Scheduled post card
+// A pulled post Facebook still holds
 // ---------------------------------------------------------------------------
 
-function ScheduledPostCard({
-  post,
-  now,
-  channels,
-}: {
-  post: SocialPostRow;
-  now: number;
-  // The channels this post will actually hit (enabled AND configured),
-  // computed by the parent so the button can name them before you click.
-  channels: string[];
-}) {
-  // A hand-off to Facebook cut off before its id was saved is not "publishing": its Pull must stay reachable
-  // (pullPost finds it on the Page and deletes it there first).
-  const cutOffHandOff =
-    isUnconfirmedHandOff({ status: post.status, facebook_post_id: post.facebook_post_id ?? null, platform_results: post.platform_results as Record<string, unknown> | null }) &&
-    now - new Date(post.updated_at).getTime() > HANDOFF_STUCK_MS;
-  const publishing = post.status === 'publishing' && !cutOffHandOff;
+/** How many queued posts the page reads: three weeks of three daily slots is 63, so 200 covers the grid and more. */
+const QUEUE_READ_LIMIT = 200;
 
-  if (post.status === 'takedown_needed') {
-    return (
-      <article className="space-y-3 py-4 border-t border-ink/10">
-        <header className="flex items-start gap-3">
-          <CardPreview postId={post.post_id} />
-          <p className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">
-            {post.title || firstLine(post.body) || 'Untitled post'}
-          </p>
-          <SourceChip sourceType={post.source_type} />
-        </header>
-        <p className="text-sm font-semibold text-terracotta-700">Still scheduled on Facebook — remove it</p>
-        <div className="flex flex-wrap items-center gap-2 border-t border-ink/10 pt-3">
-          <ConfirmForm
-            action={pullSocialPost}
-            title="Remove this post from Facebook?"
-            confirmLabel="Remove"
-            message="This post was pulled, but Facebook still has it scheduled. Remove deletes it on Facebook."
-          >
-            <input type="hidden" name="post_id" value={post.post_id} />
-            <SubmitButton
-              pendingLabel="Removing…"
-              className="inline-flex h-9 items-center rounded-md border border-terracotta/30 bg-terracotta/5 px-3 text-xs text-terracotta-700 hover:bg-terracotta/15"
-            >
-              Remove
-            </SubmitButton>
-          </ConfirmForm>
-        </div>
-      </article>
-    );
-  }
-  const gateAt = post.publish_after ? new Date(post.publish_after).getTime() : null;
-  const gateFuture = gateAt !== null && gateAt > now;
-  const holdAt = post.hold_until ? new Date(post.hold_until).getTime() : null;
-  const holdFuture = holdAt !== null && holdAt > now;
-  const holdHours = holdFuture ? Math.max(1, Math.ceil((holdAt - now) / 3_600_000)) : 0;
+/** A post's own photos, in order: `media_urls` (2+, one multi-photo post), else `media_url`. */
+function postPhotos(p: Pick<SocialPostRow, 'media_url' | 'media_urls'>): string[] {
+  const many = (p.media_urls ?? []).filter((u) => typeof u === 'string' && /^https?:\/\//i.test(u));
+  if (many.length > 0) return many;
+  return p.media_url && /^https?:\/\//i.test(p.media_url) ? [p.media_url] : [];
+}
 
+/**
+ * A pulled post whose delete on Facebook failed (`takedown_needed`): it leads the page with its Remove, because it
+ * would publish unseen otherwise. Every flush retries the delete too (lib/social/fb-queue.ts `retryTakedowns`).
+ */
+function StillOnFacebookCard({ post }: { post: SocialPostRow }) {
+  if (post.status !== 'takedown_needed') return null;
   return (
     <article className="space-y-3 py-4 border-t border-ink/10">
       <header className="flex items-start gap-3">
@@ -1439,97 +1403,23 @@ function ScheduledPostCard({
         </p>
         <SourceChip sourceType={post.source_type} />
       </header>
-
-      <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-ink/70">
-        {post.scheduled_for
-          ? `slot ${formatPhInstant(post.scheduled_for)}`
-          : 'awaiting a governor slot'}
-        {holdFuture ? ` · auto-posts in ~${holdHours}h — pull to stop` : ''}
-        {gateFuture ? ` · gated until ${formatPhDate(post.publish_after)}` : ''}
-      </p>
-
-      <pre className="whitespace-pre-wrap rounded-md border border-ink/10 bg-ink/[0.03] px-3 py-2 font-sans text-xs text-ink/80">
-        {post.body}
-      </pre>
-
-      {publishing ? (
-        <p className="animate-pulse text-[12px] font-semibold uppercase tracking-[0.06em] text-ink/70">
-          publishing…
-        </p>
-      ) : (
-        <>
-          <details className="rounded-md border border-ink/10 bg-white/70">
-            <summary className="cursor-pointer px-3 py-2 text-xs text-ink/65">
-              Edit copy…
-            </summary>
-            <form action={updateSocialPostBody} className="space-y-2 px-3 pb-3">
-              <input type="hidden" name="post_id" value={post.post_id} />
-              <input
-                name="title"
-                type="text"
-                defaultValue={post.title}
-                placeholder="Internal title"
-                className="input-field h-9 w-full text-xs"
-              />
-              <textarea
-                name="body"
-                required
-                rows={4}
-                defaultValue={post.body}
-                className="block w-full rounded-md border border-ink/20 bg-white/70 px-2 py-1 text-xs text-ink"
-              />
-              <SubmitButton pendingLabel="Saving…" className="button-primary h-9 px-3 text-xs">
-                Save copy
-              </SubmitButton>
-            </form>
-          </details>
-
-          <div className="flex flex-wrap items-center gap-2 border-t border-ink/10 pt-3">
-            <ConfirmForm
-              action={pullSocialPost}
-              title="Stop this post?"
-              confirmLabel="Pull"
-              message="This post won't be published and the sweep won't recompose it. You can't undo a pull."
-            >
-              <input type="hidden" name="post_id" value={post.post_id} />
-              <SubmitButton
-                pendingLabel="Pulling…"
-                className="inline-flex h-9 items-center rounded-md border border-terracotta/30 bg-terracotta/5 px-3 text-xs text-terracotta-700 hover:bg-terracotta/15"
-              >
-                Pull
-              </SubmitButton>
-            </ConfirmForm>
-            {/* Post-now skips the hold window but NEVER the content gate —
-                a couple's event-date + 7d is not overridable. */}
-            {!gateFuture ? (
-              <ConfirmForm
-                action={postSocialPostNow}
-                title="Publish this post now?"
-                confirmLabel="Post now"
-                destructive={false}
-                message={
-                  <span>
-                    Posts immediately to{' '}
-                    <span className="font-medium">
-                      {channels.length ? channels.join(' + ') : 'no active channels'}
-                    </span>{' '}
-                    and clears the {SHARE_PULL_WINDOW_HOURS}-hour pull window. The content gate (event date +{' '}
-                    {SHARE_PUBLISH_GATE_DAYS} days) still applies.
-                    <span className="mt-2 block rounded border border-ink/10 bg-ink/[0.03] px-2 py-1 text-ink/70">
-                      “{firstLine(post.body) || post.title || 'Untitled post'}”
-                    </span>
-                  </span>
-                }
-              >
-                <input type="hidden" name="post_id" value={post.post_id} />
-                <SubmitButton pendingLabel="Posting…" className="button-primary h-9 px-3 text-xs">
-                  {channels.length ? `Post now → ${channels.join(' + ')}` : 'Post now'}
-                </SubmitButton>
-              </ConfirmForm>
-            ) : null}
-          </div>
-        </>
-      )}
+      <p className="text-sm font-semibold text-terracotta-700">Still scheduled on Facebook — remove it</p>
+      <div className="flex flex-wrap items-center gap-2 border-t border-ink/10 pt-3">
+        <ConfirmForm
+          action={pullSocialPost}
+          title="Remove this post from Facebook?"
+          confirmLabel="Remove"
+          message="This post was pulled, but Facebook still has it scheduled. Remove deletes it on Facebook."
+        >
+          <input type="hidden" name="post_id" value={post.post_id} />
+          <SubmitButton
+            pendingLabel="Removing…"
+            className="inline-flex h-9 items-center rounded-md border border-terracotta/30 bg-terracotta/5 px-3 text-xs text-terracotta-700 hover:bg-terracotta/15"
+          >
+            Remove
+          </SubmitButton>
+        </ConfirmForm>
+      </div>
     </article>
   );
 }
@@ -1781,7 +1671,7 @@ function QueueSection({
   );
 }
 
-function FlashBanner({ search }: { search: SearchParams }) {
+function FlashBanner({ search, heldWhileOff }: { search: SearchParams; heldWhileOff: string[] }) {
   if (search.error) {
     return <FormFlash tone="error">{decodeURIComponent(search.error)}</FormFlash>;
   }
@@ -1796,13 +1686,25 @@ function FlashBanner({ search }: { search: SearchParams }) {
     ['body_saved', 'Post copy saved.'],
     ['announcement_created', 'Announcement queued at the next available slot.'],
     ['evergreen_saved', 'Evergreen item saved.'],
+    ['moved', 'Post moved — it goes out at its new time.'],
+    ['photo_added', 'Photo added to the post.'],
   ];
   for (const [flag, message] of success) {
     if (search[flag] === '1') {
+      // 🛑 The switch saved, but Facebook did not give every post back (owner 29 Nov 2026): say which, never an error
+      // page. The names are read from the queue as it is NOW — posts Facebook still holds while the switch is off.
+      const stuck = flag === 'settings_saved' && search.left_on_fb ? heldWhileOff : [];
       return (
-        <p className="mb-4 rounded-md border border-success-200 bg-success-50 px-4 py-3 text-sm text-success-800">
-          {message}
-        </p>
+        <div className="mb-4 rounded-md border border-success-200 bg-success-50 px-4 py-3 text-sm text-success-800">
+          <p>{message}</p>
+          {stuck.length > 0 ? (
+            <p className="mt-1 text-warn-900">
+              Facebook did not give back {stuck.length === 1 ? 'one post' : `${stuck.length} posts`} yet:{' '}
+              {stuck.slice(0, 5).join(' · ')}
+              {stuck.length > 5 ? ` and ${stuck.length - 5} more` : ''}. The next flush tries again.
+            </p>
+          ) : null}
+        </div>
       );
     }
   }

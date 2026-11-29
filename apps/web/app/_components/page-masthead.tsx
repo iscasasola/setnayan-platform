@@ -73,8 +73,12 @@ export function PageMasthead({
    */
   shown?: boolean;
 }) {
-  const heading = (
-    <h1 id={id} className={shown ? 'text-sn-title text-ink' : 'sr-only'} data-masthead-shown={shown ? '' : undefined}>
+  const heading = shown ? (
+    <h1 id={id} className="text-sn-title text-ink" data-masthead-shown="">
+      {titleNode ?? title}
+    </h1>
+  ) : (
+    <h1 id={id} className="sr-only">
       {titleNode ?? title}
     </h1>
   );

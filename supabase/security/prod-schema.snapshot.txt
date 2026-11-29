@@ -7,7 +7,7 @@
 # migrations in [ledger] below and asserts the result matches [columns]
 # AND that the same columns are NOT NULL on both sides ([notnull]).
 #
-# ledger: 2035
+# ledger: 2037
 # tables: 553
 # columns: 6646
 # notnull: 3991
@@ -2047,6 +2047,8 @@
 20271368021300
 20271368532360
 20271369013241
+20271369623529
+20271369889751
 [columns]
 account_deletion_requests.admin_note
 account_deletion_requests.created_at

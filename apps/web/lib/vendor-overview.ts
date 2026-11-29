@@ -5,6 +5,7 @@ import { bookedThisMonthCount } from '@/lib/booked-this-month';
 import { shopCountSinceMs } from '@/lib/shop-count-window';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { readAskedServiceNames } from '@/lib/supplier-event-lines.server';
 import { depositProofDisplayUrl } from '@/lib/deposit-proof.server';
 import { isLockHandshakeEnabled } from '@/lib/lock-handshake-flag';
 import { fetchVendorThreadsDetailed } from '@/lib/chat';
@@ -431,10 +432,18 @@ function placeLabel(venue: string | null, region: string | null): string | null 
   return resolveRegion(region)?.display_label ?? null;
 }
 
-/** The vendor's own primary service category label (first listed service). */
-function primaryCategoryLabel(services: string[]): string | null {
-  const first = services.find((s) => s.trim().length > 0);
-  return first ? displayServiceLabel(first) : null;
+/**
+ * 📋 WHAT A CARD SAYS THE CLIENT ASKED FOR (walkthrough 29 Nov, N7). The request's own name, from the one namer Clients
+ * reads (`readAskedServiceNames` → `requestedServices`). It used to be the shop's FIRST listed category on every card:
+ * Ana & Ben's card said "Mobile bar" while Clients said "Classic Photo Booth". With nothing to name, a one-category shop
+ * can only have been asked for that one; a shop with several says nothing rather than guess. A refused read says nothing.
+ */
+function requestLabel(asked: ReadonlyMap<string, string> | null, eventId: string, services: string[]): string | null {
+  if (asked === null) return null;
+  const named = asked.get(eventId);
+  if (named) return named;
+  const listed = [...new Set(services.map((s) => s.trim()).filter(Boolean))];
+  return listed.length === 1 ? displayServiceLabel(listed[0]!) : null;
 }
 
 /**
@@ -448,7 +457,6 @@ export async function fetchVendorOverviewData(
   vendorProfileId: string,
   services: string[],
 ): Promise<VendorOverviewData> {
-  const vendorCategory = primaryCategoryLabel(services);
 
   /*
     ⚡ THREE ROUNDS, NOT FIVE (2026-10-23, the speed pass). The admin-scoped
@@ -591,13 +599,17 @@ export async function fetchVendorOverviewData(
     }
     return firstMessageByThread;
   })();
-  // The reply owed and the first message need only the threads — one round.
-  const [owedReplies, firstMessageByThread] = await Promise.all([
+  // The reply owed, the first message and what each client asked for need only the threads and bookings — one round.
+  const [owedReplies, firstMessageByThread, askedNames] = await Promise.all([
     fetchOwedThreadReplies(
       supabase,
       acceptedThreads.map((t) => t.thread_id),
     ),
     firstMessagesRead,
+    readAskedServiceNames(admin, vendorProfileId, [
+      ...pendingThreads.map((t) => ({ eventId: t.event_id, threadId: t.thread_id })),
+      ...roomRead.events.map((b) => ({ eventId: b.eventId, threadId: b.threadId ?? null })),
+    ]).catch(() => null),
   ]);
 
   // Event-region + venue + name for every event referenced by an inquiry or a
@@ -698,7 +710,7 @@ export async function fetchVendorOverviewData(
         eventDate: t.event?.event_date ?? meta?.eventDate ?? null,
         eventType: meta?.eventType ?? null,
         region: meta?.region ?? null,
-        category: vendorCategory,
+        category: requestLabel(askedNames, t.event_id, services),
         // WHO IS ASKING. `fetchEventMeta` is admin-scoped and has always
         // returned this; the card threw it away and drew a placeholder.
         displayName: meta?.displayName ?? null,
@@ -1019,7 +1031,7 @@ export async function fetchVendorOverviewData(
         eventName: b.eventName,
         date: b.bookedDate,
         place: placeLabel(meta?.venue ?? null, meta?.region ?? null),
-        category: vendorCategory,
+        category: requestLabel(askedNames, b.eventId, services),
         inDays,
         href: door.href,
         threadHref: door.threadHref,

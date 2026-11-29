@@ -1,5 +1,6 @@
 'use client';
 
+import { reviewsEmptyHereLine, type ShopReviewTotals } from '@/lib/shop-review-totals';
 import { formatCount } from '@/lib/format-number';
 import './analytics-growing.css';
 import type { ReactNode } from 'react';
@@ -141,7 +142,7 @@ export type GraphKey = 'sources' | 'cardsell' | 'reply' | 'replyvs' | 'quotes' |
  * recommendations are the 6 / 10 Nov ones, unchanged — only who chooses the window moved (the card, not the page).
  * A graph the plan does not show (the price rail without market intel) is `null`.
  */
-export function graphSpecsFor({ view, graphs, win }: { view: GrowthView; graphs: NewGraphs; win: GrowthWindow }): Record<GraphKey, GraphSpec | null> {
+export function graphSpecsFor({ view, graphs, win, reviewTotals = null }: { view: GrowthView; graphs: NewGraphs; win: GrowthWindow; reviewTotals?: ShopReviewTotals | null }): Record<GraphKey, GraphSpec | null> {
   const w = view.windows[win];
   const byKey = new Map<GrowthRecKey, GrowthRec>(w.recs.map((r) => [r.key, r]));
   /** The graph's rule, only if it fired in this window. */
@@ -428,8 +429,10 @@ export function graphSpecsFor({ view, graphs, win }: { view: GrowthView; graphs:
         ) : null}
       </>
     ),
-    line: repEmpty ? 'Your first review lands here.' : view.rep.line,
-    problem: repEmpty ? 'Your first review lands here.' : view.rep.line,
+    // ⭐ No TRUSTED review is not no review (walkthrough 29 Nov, item 2: SetnaProd's three reviews, none booked through
+    // Setnayan, read "Your first review lands here." here). The one totals reader words it.
+    line: repEmpty ? reviewsEmptyHereLine(reviewTotals, 'Your first review lands here.', 'stars count reviews booked through Setnayan') : view.rep.line,
+    problem: repEmpty ? reviewsEmptyHereLine(reviewTotals, 'Your first review lands here.', 'stars count reviews booked through Setnayan') : view.rep.line,
     rec: recOf('rep'),
     details: (
       <>

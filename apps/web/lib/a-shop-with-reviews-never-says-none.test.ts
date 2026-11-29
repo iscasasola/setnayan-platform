@@ -33,6 +33,11 @@ test('item 2 · Shop › Analytics and Your page word "no reviews" through the o
   assert.doesNotMatch(graphs, /\?\s*'Your first review lands here\.'/, 'a bare "Your first review" denies the guests’ reviews');
   assert.equal((graphs.match(/reviewsEmptyHereLine\(g\.reviewTotals,/g) ?? []).length, 3, 'all three review cards word their empty through the one reader');
   assert.match(code('lib/vendor-store-graphs.server.ts'), /readShopReviewTotals\(session, admin, vendorProfileId\)/);
+  // "What couples say" — no TRUSTED review is not no review (SetnaProd: 3 reviews, 0 trusted).
+  const growing = code('app/vendor-dashboard/performance/_components/analytics-growing.tsx');
+  assert.doesNotMatch(growing, /repEmpty \? 'Your first review lands here\.'/, 'the rating card calls three untrusted reviews "your first review"');
+  assert.match(growing, /repEmpty \? reviewsEmptyHereLine\(reviewTotals,/);
+  assert.match(code('app/vendor-dashboard/performance/_components/analytics-carousel.tsx'), /reviewTotals: props\.store\?\.\['30'\]\.reviewTotals/);
 
   const parts = code('app/vendor-dashboard/website/_components/page-parts.tsx');
   assert.doesNotMatch(parts, /:\s*'No reviews yet'/, 'the rating line hand-types "No reviews yet"');

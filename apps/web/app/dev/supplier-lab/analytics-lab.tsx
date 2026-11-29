@@ -499,7 +499,7 @@ const STORE_EMPTY_ONE = (w: GrowthWindow): StoreGraphs => ({
   revmonth: monthBuckets(NOW_MS, 12).map((m) => ({ key: m.key, label: m.label, count: 0 })),
   substars: { n: 0, avg: { communication: 0, quality: 0, value: 0, on_time: 0 } },
   replied: { replied: 0, total: 0 },
-  reviewTotals: { hosts: 0, guests: 3 },
+  reviewTotals: { hosts: 3, guests: 0 },
 });
 function storeSample(w: GrowthWindow): StoreGraphs {
   const DAYMS = 24 * 60 * 60 * 1000;

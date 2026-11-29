@@ -320,7 +320,6 @@ export default async function BarLab({
                     challenges={LAB_CHALLENGES}
                     chapters={null}
                     totals={{ all: sp.fail === '1' ? null : n + (n ? 4 : 0), papic: null }}
-                    footLine="opens in 51 days"
                     cappedLine={null}
                     emptyLine="Your photos land here as your guests and suppliers shoot."
                     unreadable={sp.fail === '1'}

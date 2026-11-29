@@ -121,7 +121,9 @@ test('the page that mounts it has already matched the cookie to THIS event', () 
   assert.match(
     ENTER,
     // 🗳 #6176: the Maker's RSVP canvas (a VERIFIED host only) draws a sample and reads no key.
-    /const session = canvas \? null : await readGuestSessionForEvent\(event\.event_id as string\);/,
+    // 🗳 29 Nov (B3): the SAME identity the reply was saved as — `readReplyIdentityForEvent` asks `readGuestSessionForEvent`
+    // first, then only the signed-in account's own row on THIS event.
+    /const replyAs = canvas \? null : await readReplyIdentityForEvent\(event\.event_id as string\);\s*const session = replyAs && replyAs\.kind !== 'none' \? replyAs\.session : null;/,
     'the Enter door no longer reads the guest key for THIS event',
   );
   assert.match(

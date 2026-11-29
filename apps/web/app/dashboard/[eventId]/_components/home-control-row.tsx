@@ -20,6 +20,7 @@ import {
   homeWidgetFramed,
   hubReachOf,
   nextHubStage,
+  budgetPaysHeadline,
   paymentsToSettle,
   paysHeldByToday,
   shortDay,
@@ -449,20 +450,14 @@ function DetailCard({
       const held = new Set(paysHeldByToday(b.pays, homeControlTiles(input).today.holds?.pay));
       const pays = b.pays === 'unread' ? null : paymentsToSettle(b.pays).filter((p) => !held.has(p.id));
       const listed = pays ? (pays.length > BUDGET_MAX_PAY_FACES ? pays.slice(0, BUDGET_MAX_PAY_FACES - 1) : pays) : [];
-      const suppliers = pays ? new Set(pays.map((p) => p.vendorId ?? p.who)).size : 0;
       const payFace = (id: string) => tile.faces.find((f) => f.id === `pay-${id}`);
       return (
         <Shell
           k="budget"
           door={budgetPageHref(e)}
          
-          brand={
-            pays === null
-              ? 'Payments couldn’t load'
-              : pays.length > 0
-                ? `${formatCount(pays.length)} ${pays.length === 1 ? 'payment' : 'payments'} to settle · ${formatCount(suppliers)} ${suppliers === 1 ? 'supplier' : 'suppliers'}`
-                : 'Nothing to settle'
-          }
+          // 🔢 The WHOLE list's count (`budgetPaysHeadline`, N4 29 Nov) — the rows below skip only what Today shows.
+          brand={budgetPaysHeadline(b.pays)}
           today={today}
         >
           {listed.length > 0 ? (

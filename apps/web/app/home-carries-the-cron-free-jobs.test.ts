@@ -79,6 +79,11 @@ const JOBS = [
       "the owner's own two-admin requests, which run 24 hours after he types " +
       'the word (DECISION_LOG 2026-11-13) — with no runner they would wait forever',
   },
+  {
+    // 📣 Owner 30 Nov 2026: on 29 Nov posts moved at 05:11 sat unhanded to Facebook until an admin visit at 12:25.
+    fn: 'runSocialFlush',
+    what: 'the Facebook hand-off — a post moved onto a slot would wait for an admin visit and miss its hour',
+  },
 ] as const;
 
 test('ANCHOR — the page source was actually read', () => {

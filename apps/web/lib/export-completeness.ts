@@ -158,6 +158,8 @@ export const EXPORT_DECISIONS: ReadonlyArray<ExportDecision> = [
   { table: 'chat_blocker_shows', decision: 'exported', as: 'chat_blocker_shows' },
   // Round 2 (migration 20271332497337): a decision topic is the conversation's shared record (either side closes it,
   // anyone reopens) — the call made for communities / event_wish_items: who started it only stamps the row.
+  // 📣 2026-11-30 (migration 20271369578376): Setnayan's own Facebook ads.
+  { table: 'meta_ads', decision: 'excluded', why: 'Setnayan\'s own Facebook ad, bought with Setnayan\'s money for Setnayan\'s page — the company\'s marketing record, not the admin\'s. `created_by` only stamps which admin pressed Create (it is SET NULL when that account goes). Holds no data about anyone else.' },
   { table: 'chat_decision_topics', decision: 'excluded', why: 'The conversation\'s shared topic (a title, open or closed), not the opener\'s record: every member of the chat reads, closes and reopens it, and opened_by / closed_by only stamp who pressed. The same call as communities.created_by. The erasure clears both stamps (lib/erasure/coverage.ts).' },
   // 🗳 2026-11-11 (migration 20271338412990): a message filed under a decision, and a chat poll — the same call.
   { table: 'chat_decision_messages', decision: 'excluded', why: 'Which shared message sits under which decision topic: the conversation\'s filing, read, moved and removed by either side. added_by_user_id only stamps who filed it; the message itself is exported to its sender as chat_messages_authored. The erasure clears the stamp (lib/erasure/coverage.ts).' },

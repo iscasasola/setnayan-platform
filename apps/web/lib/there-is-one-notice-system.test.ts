@@ -83,7 +83,7 @@ const STORES_THAT_ARE_NOT_NOTICES: Record<string, string> = {
     'the supplier chat\'s folded payment plan (DECISION_LOG 2026-11-16 CHAT-09) — the logged payments this device already showed, so a NEW one opens the row once (the due-now pins\' rule); a fold of a live record, not a notice',
   'app/dashboard/[eventId]/_components/home-parts.tsx': 'Home Today\'s "Later" fold — a list control the couple moves rows into, not a notice',
   'app/dashboard/[eventId]/vendors/_components/plan-budget-accordion.tsx': 'the budget coach\'s first-use hint inside the accordion — a field explanation, not a notice',
-  'app/dashboard/[eventId]/vendors/_components/booked-where.tsx': '"Where was it?" skipped for this visit — an answer to a question on a booking row',
+  'app/dashboard/[eventId]/vendors/_components/booked-where.tsx': '"Which chapters will they serve?" — who this event was already asked about (one ask per visit, N1 29 Nov), an answer to a question on a booking row',
   'app/[slug]/_components/ticket-popup.tsx': 'the guest\'s ticket shown once per guest (lib/guest-landing.ts) — the ticket itself, not a notice about it',
   'app/[slug]/_components/hub-seen-beacon.tsx': '"who\'s here" presence — the guest was seen on the hub, not a close',
   'app/_components/guest-spotlight.tsx': 'a spotlight tour\'s "seen" — tours are not notices (prototype §1)',

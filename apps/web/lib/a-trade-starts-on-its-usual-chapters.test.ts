@@ -53,7 +53,8 @@ test('1 · the usual chapters come from the category and match the event’s cha
 test('2 · the ask: one sheet, prefilled, nothing saved before Confirm, the one door', () => {
   const where = code('app/dashboard/[eventId]/vendors/_components/booked-where.tsx');
   const ask = where.slice(where.indexOf('export function WhereAsk'));
-  assert.match(ask, /r\.where\?\.kind === 'set' && r\.where\.needsOne && !skipped\.has\(r\.vendorId\)/, 'the sheet asks someone who already has chapters');
+  assert.match(ask, /const row = whereAskRow\(rows, asked, closed\)/, 'the sheet does not pick its supplier through whereAskRow');
+  assert.match(code('lib/supplier-where.ts'), /r\.where\?\.kind === 'set' && r\.where\.needsOne && !asked\.has\(r\.vendorId\)/, 'the sheet asks someone who already has chapters');
   assert.match(ask, /initial=\{row\.suggestWhere/, 'the sheet is not prefilled from the trade');
   const sheet = ask.slice(ask.indexOf('function WhereAskSheet'));
   const pick = sheet.slice(sheet.indexOf('onPick='), sheet.indexOf('buttonText='));

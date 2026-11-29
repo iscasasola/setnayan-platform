@@ -41,7 +41,7 @@ import {
 } from '@/lib/portfolio-groups';
 import { readTagEventLinesOrUnread } from '@/lib/inspiration-tags.server';
 import type { AlbumStats } from '@/lib/portfolio-albums';
-import { portfolioPhotoKeys } from '@/lib/portfolio-count-label';
+import { cardPhotoKeys, portfolioPhotoKeys } from '@/lib/portfolio-count-label';
 
 /**
  * YOUR COLLECTIONS — one count per store, read where each already lives (simpler supplier dashboard step 5;
@@ -154,15 +154,16 @@ export async function loadCollectionsData(
       showcase_photo_r2_keys: string[] | null;
       showcase_video_r2_key: string | null;
     }[];
-    const keys = rows.flatMap((r) => [r.primary_photo_r2_key, ...(r.showcase_photo_r2_keys ?? [])]).filter((k): k is string => Boolean(k));
+    // 🔢 One photo rule (`cardPhotoKeys`, item 8): a photo on two cards is one photo, never two slots.
+    const keys = cardPhotoKeys(rows);
     return {
       cards: rows.length,
-      photos: rows.reduce((a, r) => a + (r.primary_photo_r2_key ? 1 : 0) + (r.showcase_photo_r2_keys?.length ?? 0), 0),
+      photos: keys.length,
       videos: rows.filter((r) => r.showcase_video_r2_key).length,
       previewKeys: keys.slice(0, ALBUM_PREVIEW),
       // 🖼 Your services (§10 #35): one album per card, its own photos.
       perCard: rows.map((r) => {
-        const own = [r.primary_photo_r2_key, ...(r.showcase_photo_r2_keys ?? [])].filter((k): k is string => Boolean(k));
+        const own = cardPhotoKeys([r]);
         return { id: r.vendor_service_id, title: r.title, keys: own.slice(0, ALBUM_OPEN_MAX), total: own.length };
       }),
     };

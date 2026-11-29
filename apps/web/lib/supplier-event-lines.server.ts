@@ -437,3 +437,65 @@ async function readShopPeopleIds(admin: Admin, vendorProfileId: string): Promise
     return null;
   }
 }
+
+/**
+ * 📋 WHAT EACH CLIENT ASKED THIS SHOP FOR — the request's NAME, read lean (walkthrough 29 Nov, N7: for Ana & Ben, Today's
+ * card said "Mobile bar" — the shop's FIRST listed category, on every card — while Clients said "Classic Photo Booth",
+ * what they asked). The same namer Clients and the chat draw (`requestedServices`: the plan row's cards ∪ the couple's
+ * own picks on the thread, else the row's category), over just the three reads it needs, in ONE round — so Today can
+ * run it beside its replies-owed read without a round of its own.
+ *
+ * Answers `eventId → "Classic Photo Booth"` (several asked → joined with " · "); an event with nothing to name is left
+ * out. `null` = a read was refused: the caller draws no service name rather than a guess.
+ */
+export async function readAskedServiceNames(
+  admin: Admin,
+  vendorProfileId: string,
+  asks: ReadonlyArray<{ eventId: string; threadId: string | null }>,
+): Promise<Map<string, string> | null> {
+  const out = new Map<string, string>();
+  const eventIds = [...new Set(asks.map((a) => a.eventId).filter(Boolean))];
+  if (eventIds.length === 0) return out;
+  const threadIds = [...new Set(asks.map((a) => a.threadId).filter((t): t is string => Boolean(t)))];
+  const [planRead, interestsRead, servicesRead] = await Promise.all([
+    readInChunks<{ event_id: string; category: string | null; service_id: string | null; requested_service_ids: string[] | null }>(eventIds, (part) =>
+      admin
+        .from('event_vendors')
+        .select('event_id, category, service_id, requested_service_ids')
+        .eq('marketplace_vendor_id', vendorProfileId)
+        .is('archived_at', null)
+        .in('event_id', part),
+    ),
+    readInChunks<AskedInterest & { thread_id: string; created_at: string | null }>(threadIds, (part) =>
+      admin
+        .from('thread_service_interests')
+        .select('thread_id, vendor_service_id, category_key, source, status, created_at')
+        .in('thread_id', part),
+    ),
+    admin.from('vendor_services').select('vendor_service_id, title, category').eq('vendor_profile_id', vendorProfileId),
+  ]);
+  const refused = planRead.error ?? interestsRead.error ?? servicesRead.error;
+  if (refused) {
+    logQueryError('readAskedServiceNames', refused, { vendorProfileId }, 'graceful_degrade');
+    return null;
+  }
+  const services = ((servicesRead.data ?? []) as Array<{ vendor_service_id: string; title: string | null; category: string | null }>).map((s) => ({
+    id: s.vendor_service_id,
+    name: (s.title ?? '').trim() || (s.category ? displayServiceLabel(s.category) : 'Service'),
+    category: s.category,
+  }));
+  const interestsOf = new Map<string, AskedInterest[]>();
+  for (const i of [...interestsRead.rows].sort((a, b) => (a.created_at ?? '').localeCompare(b.created_at ?? ''))) {
+    interestsOf.set(i.thread_id, [...(interestsOf.get(i.thread_id) ?? []), i]);
+  }
+  for (const { eventId, threadId } of asks) {
+    if (out.has(eventId)) continue;
+    const plan = planRead.rows.filter((r) => r.event_id === eventId);
+    const interests = threadId ? (interestsOf.get(threadId) ?? []) : [];
+    if (plan.length === 0 && interests.length === 0) continue;
+    const { requested } = requestedServices({ plan, interests, services, labelOf: displayServiceLabel });
+    const words = requested.map((s) => s.name).filter(Boolean).join(' · ');
+    if (words) out.set(eventId, words);
+  }
+  return out;
+}

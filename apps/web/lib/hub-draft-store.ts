@@ -473,6 +473,7 @@ export async function readHubLiveState(supabase: SessionClient, eventId: string)
     { data: story, error: storyErr },
     { data: prefs, error: prefsErr },
     ceremonyTime,
+    deadline,
   ] = await Promise.all([
     // 💎 + `slug` — the address guests use today, what a drafted custom address is compared with (2026-10-22).
     // 🗓 + the live date (`HUB_LIVE_DATE_COLUMNS`) — never drafted, read so a drafted ceremony time stands on the live day.
@@ -486,6 +487,11 @@ export async function readHubLiveState(supabase: SessionClient, eventId: string)
     // 🕒 The ceremony time is the Ceremony block's start, not an `events` column
     // (`HUB_DRAFT_CEREMONY_TIME`). A refused read throws — never compared against a guess.
     readLiveCeremonyTime(supabase, eventId),
+    /* ⏳ Reply by — drafted (owner 2026-10-08) but granted to no session (its readers and its writer use the admin
+       client, `HUB_DRAFT_EVENT_COLUMNS`). Left out of live, a drafted Reply by equal to the live one counted as a
+       change forever (walkthrough 29 Nov, N3: Event Settings opened on "Apply N changes" with nothing edited). Read
+       here the same way Apply reads it, and used below only when the session itself could read the event. */
+    createAdminClient().from('events').select('guest_list_edit_deadline').eq('event_id', eventId).maybeSingle(),
   ]);
   if (evErr) throw new Error(`Could not read the live Event Hub: ${evErr.message}`);
   if (rowsErr) throw new Error(`Could not read the live sections: ${rowsErr.message}`);
@@ -494,12 +500,15 @@ export async function readHubLiveState(supabase: SessionClient, eventId: string)
   if (storyErr) throw new Error(`Could not read the live Post Event story: ${storyErr.message}`);
   // Unread is not "no picks" either — Apply would compare against a guess.
   if (prefsErr) throw new Error(`Could not read the live scene styles: ${prefsErr.message}`);
+  // Unread is not "no Reply by" — a drafted date would be compared against a guess.
+  if (ev && deadline.error) throw new Error(`Could not read the live reply-by date: ${deadline.error.message}`);
   const { slug: liveSlug, ...evCols } = (ev ?? {}) as Record<string, unknown>;
   return {
     slug: typeof liveSlug === 'string' ? liveSlug : null,
     events: {
       ...(evCols as HubLiveState['events']),
       ceremony_time: ceremonyTime,
+      ...(ev ? { guest_list_edit_deadline: (deadline.data as { guest_list_edit_deadline?: string | null } | null)?.guest_list_edit_deadline ?? null } : {}),
       // 🎨 The five main colours the page wears live, by slot — what a drafted colour is compared with.
       main_colours: mainColourSlotsOf((ev as { role_palette?: unknown } | null)?.role_palette, (ev as { invite_theme?: unknown } | null)?.invite_theme),
     },

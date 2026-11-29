@@ -511,6 +511,11 @@ export const AUTHOR_UUID_NULLS: ReadonlyArray<{
     why: 'Who opened a call on a shared thread. The call log is the counterparty’s record as much as the subject’s.',
   },
   {
+    table: 'meta_ads',
+    column: 'created_by',
+    why: 'The admin who pressed Create on one of Setnayan\'s own Facebook ads. The ad is the company\'s marketing record and survives; the stamp does not (the FK is also ON DELETE SET NULL).',
+  },
+  {
     table: 'social_posts',
     column: 'created_by',
     why: 'The staff author of an announcement. The announcement is platform content and survives; the stamp does not.',

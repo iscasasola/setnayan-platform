@@ -39,11 +39,17 @@ export function detailsFigures(f: { verified: boolean; docsIn: number; docsTotal
   return out;
 }
 
-export function pageFigures(f: { views30: number | null; reviewCount: number | null; rating: number | null }): PinFigure[] {
+/**
+ * `reviewCount` + `rating` are the shop's ONE star rating (the trusted reviews, `lib/shop-rating.ts`); `reviews` is how
+ * many reviews it HAS, couples' and guests' (`readShopReviewTotals`, walkthrough 29 Nov item 2) — the figure said
+ * "0 reviews" over three because it counted only the trusted ones. Unread → "—".
+ */
+export function pageFigures(f: { views30: number | null; reviewCount: number | null; rating: number | null; reviews: { hosts: number; guests: number } | null }): PinFigure[] {
   const rated = f.reviewCount !== null && f.reviewCount > 0 && f.rating !== null;
+  const had = f.reviews === null ? null : f.reviews.hosts + f.reviews.guests;
   return [
     { key: 'opened', value: f.views30 === null ? null : n(f.views30), word: SHOP_OPENED_WORD, short: 'opened', href: '/vendor-dashboard/shop#analytics' },
-    { key: 'reviews', value: f.reviewCount === null ? null : n(f.reviewCount), word: plural(f.reviewCount, 'review', 'reviews'), href: '/vendor-dashboard/website#reviews' },
+    { key: 'reviews', value: had === null ? null : n(had), word: plural(had, 'review', 'reviews'), href: '/vendor-dashboard/website#reviews' },
     // A shop with no reviews has no rating — said as "new", never a 0 ★ that reads like a bad score.
     { key: 'rating', value: f.reviewCount === null ? null : rated ? (f.rating as number).toFixed(1) : 'New', word: '★ rating', short: '★', href: '/vendor-dashboard/website#reviews' },
   ];

@@ -1110,11 +1110,15 @@ export async function readOwnNotifications(
   supabase: SupabaseClient,
   userId: string,
   limit = 50,
+  /** Kinds this tray never lists (the shop's tray passes `COUPLE_ONLY_NOTICE_TYPES`). Filtered in the read, so `limit` counts only what is shown. */
+  exceptTypes: readonly NotificationType[] = [],
 ): Promise<{ items: NotificationRow[]; unread: boolean }> {
-  const { data, error } = await supabase
+  let query = supabase
     .from('notifications')
     .select('notification_id,user_id,type,title,body,related_url,read_at,created_at,event_id')
-    .eq('user_id', userId)
+    .eq('user_id', userId);
+  if (exceptTypes.length > 0) query = query.not('type', 'in', `(${exceptTypes.join(',')})`);
+  const { data, error } = await query
     .order('created_at', { ascending: false })
     .limit(limit);
   if (error) {

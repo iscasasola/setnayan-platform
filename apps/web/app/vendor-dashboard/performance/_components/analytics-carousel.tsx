@@ -203,7 +203,10 @@ export function AnalyticsCarousel(props: Props & Picks) {
   const base = useMemo(
     () =>
       props.view
-        ? { '30': graphSpecsFor({ view: props.view, graphs: props.graphs['30'], win: '30' }), '12': graphSpecsFor({ view: props.view, graphs: props.graphs['12'], win: '12' }) }
+        ? {
+            '30': graphSpecsFor({ view: props.view, graphs: props.graphs['30'], win: '30', reviewTotals: props.store?.['30'].reviewTotals ?? null }),
+            '12': graphSpecsFor({ view: props.view, graphs: props.graphs['12'], win: '12', reviewTotals: props.store?.['12'].reviewTotals ?? null }),
+          }
         : null,
     [props.view, props.graphs],
   );

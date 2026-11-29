@@ -30,7 +30,7 @@ import { keepsakeDoors, type KeepsakeKey } from '@/lib/memories-keepsakes';
 import { MemoriesKeepsakeRow } from '@/app/_components/memories/memories-keepsake-row';
 import { addCellWords } from '@/lib/memories-add-cell';
 import { UploadsOpenChoice } from '@/app/dashboard/[eventId]/studio/papic/_components/uploads-open-choice';
-import { memoriesCameraWords, memoriesUnreadable } from '@/lib/event-memories-words';
+import { memoriesUnreadable } from '@/lib/event-memories-words';
 import type { MemoriesAlbumKey } from '@/lib/event-memories';
 import { MemoriesSettings } from './_components/memories-settings';
 import { memoriesNotice } from '@/lib/memories-notice';
@@ -387,7 +387,6 @@ export default async function EventMemoriesPage({ params, searchParams }: Props)
       chapters={read.chapters}
       chapterList={read.chapterList}
       totals={{ all: papicTotal === null ? null : papicTotal + hubCount, papic: papicTotal === null ? null : papicTotal - vendorShown - papicItems.filter((p) => p.uploads).length }}
-      footLine={win ? memoriesCameraWords({ startIso: win.startIso, endIso: win.endIso, now: Date.now() }) : null}
       cappedLine={
         !unreadable && papicTotal !== null && papicTotal > papicItems.length && papicItems.length > 0
           ? `${formatCount(papicTotal)} kept · the latest from each camera shown here`

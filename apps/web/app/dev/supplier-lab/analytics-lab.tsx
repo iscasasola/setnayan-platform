@@ -485,7 +485,7 @@ function drawing(): Lab {
  * The Supplier Store drawing's 12 new graphs (supplier_store_graphs_badges_2026-11-23) on fixture rows, put through the
  * same pure bucketing (`windowSeries`) the server reader uses. Sample data — this is a lab.
  */
-const STORE_REFUSED: StoreGraphs = { followers: null, saved: null, photos: null, whenask: null, missed: null, value: null, owed: null, lead: null, types: null, revmonth: null, substars: null, replied: null };
+const STORE_REFUSED: StoreGraphs = { followers: null, saved: null, photos: null, whenask: null, missed: null, value: null, owed: null, lead: null, types: null, revmonth: null, substars: null, replied: null, reviewTotals: null };
 const STORE_EMPTY_ONE = (w: GrowthWindow): StoreGraphs => ({
   followers: windowSeries([], NOW_MS, w),
   saved: windowSeries([], NOW_MS, w),
@@ -499,6 +499,7 @@ const STORE_EMPTY_ONE = (w: GrowthWindow): StoreGraphs => ({
   revmonth: monthBuckets(NOW_MS, 12).map((m) => ({ key: m.key, label: m.label, count: 0 })),
   substars: { n: 0, avg: { communication: 0, quality: 0, value: 0, on_time: 0 } },
   replied: { replied: 0, total: 0 },
+  reviewTotals: { hosts: 3, guests: 0 },
 });
 function storeSample(w: GrowthWindow): StoreGraphs {
   const DAYMS = 24 * 60 * 60 * 1000;
@@ -526,6 +527,7 @@ function storeSample(w: GrowthWindow): StoreGraphs {
     revmonth: months.map((m, i) => ({ key: m.key, label: m.label, count: REVS[i] ?? 0 })),
     substars: { n: 20, avg: { communication: 4.8, quality: 4.9, value: 4.4, on_time: 4.6 } },
     replied: { replied: 14, total: 20 },
+    reviewTotals: { hosts: 20, guests: 3 },
   };
 }
 

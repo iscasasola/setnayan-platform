@@ -356,6 +356,24 @@ export function coupleSupplierNotice(type: NotificationType): CoupleSupplierNoti
   return (COUPLE_SUPPLIER_NOTICES as Partial<Record<NotificationType, CoupleSupplierNotice>>)[type] ?? null;
 }
 
+/**
+ * 📥 WHICH TRAY (walkthrough 29 Nov, N8). One account can be a host AND run a shop, and a notice row carries only its
+ * `user_id`, so the tray decides by KIND, read from this one registry: a kind written `to: 'couple'` is the host's, and
+ * the shop's tray (`/vendor-dashboard/notifications`) never lists it. "9 of your inquiries haven't been answered" is
+ * about the inquiries the account sent as a host; it landed in the SetnaProd supplier tray because that read had no
+ * filter at all.
+ */
+export const COUPLE_ONLY_NOTICE_TYPES: readonly NotificationType[] = (
+  Object.entries(COUPLE_SUPPLIER_NOTICES) as Array<[NotificationType, CoupleSupplierNotice]>
+)
+  .filter(([, n]) => n.to === 'couple')
+  .map(([type]) => type);
+
+/** Does this kind belong in the shop's tray? Every kind does except the couple-only ones. */
+export function belongsInShopTray(type: NotificationType): boolean {
+  return !COUPLE_ONLY_NOTICE_TYPES.includes(type);
+}
+
 /** What `emitNotification` reads from the event row for these emails. */
 export type NoticeEventRow = {
   display_name: string | null;

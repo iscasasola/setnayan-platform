@@ -411,6 +411,7 @@ export const NOT_SHOP_UPLOAD_ROOTS: Readonly<Record<string, string>> = {
   'hub-music': 'Setnayan’s own Event Hub music (admin)',
   'locked-qr-proof': 'a buyer’s proof for a locked QR order',
   taxonomy: 'Setnayan’s category art (admin)',
+  'social-posts': 'a photo on one of Setnayan’s own Facebook queue posts (admin)',
   refinements: 'Setnayan’s category art (admin)',
   editorial: 'the couple’s event story',
   'editorial-vendor': 'Setnayan’s editorial feature about a shop (admin)',

@@ -34,6 +34,7 @@
 // Vendors-tab cards): #conversation · #documents · #payments.
 // ============================================================================
 
+import { ContractsEmptyState } from '@/app/_components/contracts/contract-card';
 import { CopyButton } from '@/app/_components/copy-button';
 import { bookedCounterpartyPhone, shopIsBookedOnEvent } from '@/lib/shop-booking.server';
 import { bookedTelHref, bookedViberHref } from '@/lib/booked-handoff';
@@ -2281,22 +2282,9 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
               Couldn&rsquo;t load contracts just now &mdash; that does not mean there are none.
             </p>
           ) : contracts.length === 0 ? (
-            <div className="space-y-2">
-              <p className="text-xs text-ink/55">
-                No contracts uploaded yet. {displayName} can upload PDFs from
-                their dashboard for you to keep on file.
-              </p>
-              {/* Booking→contract (2026-06-22): couples can't upload contracts
-                  (vendors do), so the start-a-contract path is to ask the vendor
-                  in the thread. Deep-links straight to the conversation. */}
-              <Link
-                href={conversationHref}
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-terracotta/30 bg-terracotta/[0.04] px-3 py-1.5 text-[11px] font-medium text-terracotta-700 transition hover:bg-terracotta/[0.08]"
-              >
-                <MessageCircle aria-hidden className="h-3 w-3" strokeWidth={2} />
-                Ask {displayName} for a contract
-              </Link>
-            </div>
+            /* One line and one door (C18e; owner R3, 27 Nov 2026 "a fixed app, not an app with guidelines"): the same
+               empty state the Contracts page draws. Couples can't upload contracts, so the door is the chat. */
+            <ContractsEmptyState message="No contracts yet." action={{ href: conversationHref, label: 'Open chat' }} />
           ) : (
             <ul className="space-y-2">
               {contracts.map((c) => {

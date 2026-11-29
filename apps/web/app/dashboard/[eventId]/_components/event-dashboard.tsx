@@ -2160,7 +2160,7 @@ export async function EventDashboard({
           : papicHome.photosGathered === null
             ? 'couldn’t count photos just now'
             : papicHome.shotsLeft > 0
-              ? `photos gathered · ${papicHome.shotsLeft.toLocaleString('en-PH')} credits left`
+              ? `photos gathered · ${countNoun(papicHome.shotsLeft, 'credit', 'credits')} left`
               : 'photos gathered'}
       </span>
       {miniFoot('Open Papic')}

@@ -683,6 +683,7 @@ export function NewManualVendorModal({
                   </div>
                   <input
                     ref={fileInputRef}
+                    tabIndex={-1}
                     type="file"
                     name="photo"
                     accept="image/*"

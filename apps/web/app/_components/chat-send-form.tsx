@@ -1142,6 +1142,9 @@ export function ChatSendForm({ threadId, sendAction, lead, attachInputId, userId
           <input
             ref={fileInputRef}
             id={attachInputId}
+            /* One Tab stop (G16b): with `attachInputId` the ＋ sheet's "Share a file" row opens the picker, so the
+               clipped input steps aside; with the paperclip drawn, the input is the keyboard's way in. */
+            tabIndex={attachInputId ? -1 : undefined}
             type="file"
             name="attachment"
             accept={CHAT_ATTACHMENT_ACCEPT}
@@ -1158,12 +1161,12 @@ export function ChatSendForm({ threadId, sendAction, lead, attachInputId, userId
             <label className={lead ? 'sr-only' : SHORTCUT} title="Camera" data-chat-camera="">
               <span className="sr-only">Camera</span>
               <Camera aria-hidden className="h-[22px] w-[22px]" strokeWidth={1.9} />
-              <input ref={cameraRef} id={CHAT_CAMERA_INPUT_ID} type="file" accept={MEDIA_ACCEPT} capture="environment" className="sr-only" onChange={(e) => takeShortcut(e.currentTarget)} />
+              <input ref={cameraRef} id={CHAT_CAMERA_INPUT_ID} tabIndex={lead ? -1 : undefined} type="file" accept={MEDIA_ACCEPT} capture="environment" className="sr-only" onChange={(e) => takeShortcut(e.currentTarget)} />
             </label>
             <label className={lead ? 'sr-only' : SHORTCUT} title="Photo" data-chat-photo="">
               <span className="sr-only">Photo</span>
               <ImageIcon aria-hidden className="h-[22px] w-[22px]" strokeWidth={1.9} />
-              <input ref={photoRef} id={CHAT_PHOTO_INPUT_ID} type="file" accept={MEDIA_ACCEPT} className="sr-only" onChange={(e) => takeShortcut(e.currentTarget)} />
+              <input ref={photoRef} id={CHAT_PHOTO_INPUT_ID} tabIndex={lead ? -1 : undefined} type="file" accept={MEDIA_ACCEPT} className="sr-only" onChange={(e) => takeShortcut(e.currentTarget)} />
             </label>
           </>
         </div>

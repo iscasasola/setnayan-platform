@@ -228,13 +228,8 @@ export function CameraPage({
       {hosts.map((host, i) =>
         createPortal(
           <>
-            <CameraFace
-              pro={pro}
-              logo={brand.logo}
-              accent={brand.accent}
-              /* The Maker reads no Papic pool: no count to show, so the chip says the word and no number (C3). */
-              creditsLeft={null}
-            />
+            {/* The Maker reads no Papic pool: no count to show, so the chip says the word and no number (C3). */}
+            <CameraFace pro={pro} logo={brand.logo} accent={brand.accent} creditsLeft={null} />
             {picked ? (
               <>
                 {/* The frame, INSIDE the edge (prototype `.camfull .pt.on::after`), and the part's name on it. */}

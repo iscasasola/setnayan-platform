@@ -35,7 +35,7 @@ test('C3 · the camera drawing reads its count; it never types one', () => {
   assert.equal(cameraCreditsChip(null), 'Credits left', 'no count → the word alone, never a made-up number');
   const face = code('app/dashboard/[eventId]/launch/_components/stage-panel/camera-face.tsx');
   assert.doesNotMatch(face, /\d[\d,]*\s+credits? left/, 'a hand-typed count is back on the camera drawing');
-  assert.match(face, /\{cameraCreditsChip\(creditsLeft\)\}/);
+  assert.match(face, /\{cameraCreditsChip\(creditsLeft \?\? null\)\}/);
 });
 
 test('C3 · Event services says no "photos" for the Papic unit', () => {

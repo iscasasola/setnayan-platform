@@ -85,7 +85,8 @@ export function CameraFace({
   pro: boolean;
   logo: string | null;
   accent: string | null;
-  creditsLeft: number | null;
+  /** The preview's own count; absent or null = no count to show. */
+  creditsLeft?: number | null;
 }) {
   const tint = cameraDressTint(pro, accent);
   const dressed = pro && Boolean(logo);
@@ -104,7 +105,7 @@ export function CameraFace({
           </Chip>
           <Chip>
             <ImageIcon className="h-3.5 w-3.5" strokeWidth={2} />
-            {cameraCreditsChip(creditsLeft)}
+            {cameraCreditsChip(creditsLeft ?? null)}
           </Chip>
         </span>
       </span>

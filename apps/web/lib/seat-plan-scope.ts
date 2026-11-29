@@ -57,17 +57,39 @@ export function seatsToClear(
   assignments: readonly SeatRowLike[],
   keepLocked = true,
   lockedTables: ReadonlySet<string> = new Set(),
+  keepGuests: ReadonlySet<string> = new Set(),
 ): RestoreSeat[] {
-  return assignments.filter((a) => !(keepLocked && (a.locked === true || lockedTables.has(a.table_id)))).map(asRestore);
+  return assignments.filter((a) => !isFixed(a, keepLocked, lockedTables, keepGuests)).map(asRestore);
 }
 
-/** The seats that STAY (what the seater fills around): locked seats, and every seat at a locked table. */
+const isFixed = (a: SeatRowLike, keepLocked: boolean, lockedTables: ReadonlySet<string>, keepGuests: ReadonlySet<string>) =>
+  keepGuests.has(a.guest_id) || (keepLocked && (a.locked === true || lockedTables.has(a.table_id)));
+
+/**
+ * 💍 WHAT AUTO ARRANGE NEVER MOVES (walkthrough 29 Nov, N2): a locked table, the SWEETHEART table, and the COUPLE
+ * wherever they sit. The seater never fills a sweetheart table and never seats the couple (`autoSeatTakesTable`,
+ * `guestsStillToSeat`), so clearing them under "Seat everyone again" took the couple off their own table for good.
+ * They are kept like a locked seat, on every auto-arrange path. ("Clear all seats" is the host's own act; not this.)
+ */
+export function arrangeKeeps(
+  tables: ReadonlyArray<{ table_id: string; table_type: string; locked?: boolean | null }>,
+  guests: ReadonlyArray<{ guest_id: string; role: string | null }>,
+  coupleRoles: ReadonlySet<string>,
+): { tables: Set<string>; guests: Set<string> } {
+  return {
+    tables: new Set(tables.filter((t) => t.locked === true || t.table_type === 'sweetheart_2').map((t) => t.table_id)),
+    guests: new Set(guests.filter((g) => g.role !== null && coupleRoles.has(g.role)).map((g) => g.guest_id)),
+  };
+}
+
+/** The seats that STAY (what the seater fills around): locked seats, every seat at a locked table, and `keepGuests`. */
 export function seatsThatStay<T extends SeatRowLike>(
   assignments: readonly T[],
   keepLocked = true,
   lockedTables: ReadonlySet<string> = new Set(),
+  keepGuests: ReadonlySet<string> = new Set(),
 ): T[] {
-  return keepLocked ? assignments.filter((a) => a.locked === true || lockedTables.has(a.table_id)) : [];
+  return assignments.filter((a) => isFixed(a, keepLocked, lockedTables, keepGuests));
 }
 
 /** A `restore` list from the client: kept only when every field is well-formed (a junk row is dropped, never repaired). */

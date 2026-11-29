@@ -103,6 +103,21 @@ export function eventChatDate(date: string | null | undefined, nowMs: number): s
   return `(${words})`;
 }
 
+/**
+ * 🏷 THE EVENT'S NAME, ONE RULE FOR THE CHAT AND THE ROW (walkthrough 29 Nov, item 21: Chats said "TEST's Birthday"
+ * while Clients said "TEST walk 2 birthday · date not set" — one event, two names). A name that already says its kind
+ * ("TEST walk 2 birthday", "Reyes debut") or already reads "<someone>'s <thing>" is the EVENT's title and is kept whole
+ * on both screens; only a name of people ("Ana & Ben") is turned into the chat's "<hosts>'s <Kind>". `eventChatTitle`
+ * and `eventRowTitle` both ask this, so they can never disagree about which kind of name it is.
+ */
+export function eventNameIsTitle(name: string | null | undefined, kind: string | null | undefined): boolean {
+  const own = (name ?? '').trim();
+  if (!own) return false;
+  if (/\S['’]s\s+\S/.test(own)) return true;
+  const k = (kind ?? '').trim().toLowerCase();
+  return Boolean(k) && own.toLowerCase().includes(k);
+}
+
 export function eventChatTitle(args: {
   /** The customer as they named their event (`events.display_name`) — null when there is none to show. */
   name: string | null | undefined;
@@ -117,7 +132,7 @@ export function eventChatTitle(args: {
   const own = (args.name ?? '').trim();
   // The event's own title already reads "<someone>'s <thing>" — keep it as the customer wrote it.
   const hosts = eventHostsWords(own);
-  const base = /\S['’]s\s+\S/.test(own) ? own : hosts ? `${hosts}'s ${kind}` : kind;
+  const base = eventNameIsTitle(own, kind) ? own : hosts ? `${hosts}'s ${kind}` : kind;
   const day = eventChatDate(args.date, args.nowMs);
   return `${base} ${day === '(date not set)' && args.options?.trim() ? `(${args.options.trim()})` : day}`;
 }
@@ -151,7 +166,7 @@ export function eventRowTitle(args: {
 }): string {
   const own = (args.name ?? '').trim();
   const kind = args.kind?.trim() || (own ? null : 'Event');
-  const saysKind = Boolean(kind && own && own.toLowerCase().includes(kind.toLowerCase()));
+  const saysKind = Boolean(kind) && eventNameIsTitle(own, kind) && own.toLowerCase().includes((kind ?? '').toLowerCase());
   const said = eventChatDate(args.date, args.nowMs).slice(1, -1);
   const day = said === 'date not set' && args.options?.trim() ? args.options.trim() : said;
   return [own || null, saysKind ? null : kind, day].filter(Boolean).join(' · ');

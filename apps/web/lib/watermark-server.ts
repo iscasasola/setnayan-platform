@@ -556,7 +556,7 @@ async function rasterizeText(opts: {
 }): Promise<Ink> {
   const [file, weight] = FACES[opts.face];
   const [{ default: satori }, fs, path] = await Promise.all([
-    import('satori'),
+    import('@/lib/satori'),
     import('node:fs'),
     import('node:path'),
   ]);

@@ -351,7 +351,7 @@ export function EventServicesView({
           <span className="es-words">
             <b className="es-name">Your plan</b>
             <span className="es-line">
-              {facts.photosLeft === null ? 'Guest photos left: couldn’t read' : `${countNoun(facts.photosLeft, 'guest photo', 'guest photos')} left`}
+              {facts.photosLeft === null ? 'Credits left: couldn’t read' : `${countNoun(facts.photosLeft, 'credit', 'credits')} left`}
             </span>
           </span>
           {facts.planName === null ? <span className="es-unread">Couldn’t read</span> : <b className="es-price">{facts.planName}</b>}
@@ -472,7 +472,7 @@ export function EventServicesView({
                     even={false}
                     label="Photo sizes"
                     data="event-services-photos"
-                    options={facts.photos.map((p) => ({ key: p.code, label: formatCount(p.points), ariaLabel: `${formatCount(p.points)} photos${priceSaid(p.code, p.php) ? `, ${priceSaid(p.code, p.php)}` : ''}` }))}
+                    options={facts.photos.map((p) => ({ key: p.code, label: formatCount(p.points), ariaLabel: `${countNoun(p.points, 'credit', 'credits')}${priceSaid(p.code, p.php) ? `, ${priceSaid(p.code, p.php)}` : ''}` }))}
                     value={pick.photos ? [pick.photos] : []}
                     onToggle={pickPhotos}
                   />
@@ -480,10 +480,10 @@ export function EventServicesView({
                 <p className="es-fine es-indent">
                   {photosLine ? (
                     <>
-                      {photosLine.word} <span className="es-strong">{formatCount(photosLine.n)} photos</span>
+                      {photosLine.word} <span className="es-strong">{countNoun(photosLine.n, 'credit', 'credits')}</span>
                     </>
                   ) : (
-                    'Photos left: couldn’t read'
+                    'Credits left: couldn’t read'
                   )}
                 </p>
               </li>
@@ -513,7 +513,7 @@ export function EventServicesView({
             <b>
               {offer.name} has {offer.holds.length === 2 ? 'both' : 'all of them'}
             </b>
-            {offer.extraPhotos ? `, plus ${formatCount(offer.extraPhotos)} photos,` : ''} for {formatPhp(offer.lessPhp)} less.
+            {offer.extraPhotos ? `, plus ${countNoun(offer.extraPhotos, 'credit', 'credits')},` : ''} for {formatPhp(offer.lessPhp)} less.
           </p>
           <ActionButton tone="brand" quiet icon={ArrowRight} label="Switch" onClick={() => setPick((p) => applySwitch(p, offer))} />
         </div>

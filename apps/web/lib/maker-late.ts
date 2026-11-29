@@ -20,6 +20,8 @@ export type MakerLate = {
   studio: { tiles: readonly StudioTileModel[] } | null;
   /** ⚙ "Your Event Hub" for the Hub's ⚙ Event Hub settings (`hubSettingsEditor`, open) — null: it could not be built. */
   hubSettings: ReactNode;
+  /** 📷 The event's Papic credits left, for the camera drawing's chip (`readEventPoolStatus`) — null: not read. */
+  papicCreditsLeft: number | null;
   /** An unfinished event with no place in the address opens on What's left — decided from the panels' own facts. */
   opensOnGuide: boolean;
 };
@@ -32,5 +34,6 @@ export const MAKER_LATE_UNREAD: MakerLate = {
   venuePictures: null,
   studio: null,
   hubSettings: null,
+  papicCreditsLeft: null,
   opensOnGuide: false,
 };

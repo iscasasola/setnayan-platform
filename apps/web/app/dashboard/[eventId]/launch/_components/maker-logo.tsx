@@ -1050,6 +1050,7 @@ export function MakerLogoDoor({
           )}
           <input
             ref={fileRef}
+            tabIndex={-1}
             type="file"
             accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg"
             className="sr-only"

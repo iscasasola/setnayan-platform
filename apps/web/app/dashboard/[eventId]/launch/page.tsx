@@ -27,6 +27,7 @@ import { createClient } from '@/lib/supabase/server';
 import { readMakerDeskTitle } from '@/lib/maker-desk-title.server';
 import { isStoreShellRequest } from '@/lib/request-platform';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { readEventPoolStatus } from '@/lib/papic-event-pool';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { isTransientReadError, schemaBlipError } from '@/lib/read-retry';
 import { eventMemberTypeOnce } from '@/lib/event-membership-once';
@@ -1223,6 +1224,10 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
   let studio: { tiles: StudioTileModel[] } | null = null;
   /** ⚙ "Your Event Hub", open, for the Hub's ⚙ Event Hub settings — the SAME builder as Info's fold (`hubSettingsEditor`). */
   let hubSettings: ReactNode = null;
+  /* 📷 The camera drawing's credits chip (C3): the event's Papic credits left — the SAME reader and rule as Event
+     services (`readEventPoolStatus`; a failed read is null and draws no number, an event with no pool is 0).
+     Started with the block, awaited at its end, so it adds no trip to the panels. */
+  const papicPoolRead = readEventPoolStatus(createAdminClient(), eventId);
   {
     const printAdmin = createAdminClient();
     /* ⚡ STARTED WITH THE BLOCK (2026-10-23, the speed pass): the See-as roles and their names need only the event's
@@ -2027,6 +2032,7 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
       };
     }
   }
+  const papicPool = await papicPoolRead;
   return {
     details,
     rsvpStage,
@@ -2034,6 +2040,7 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
     venuePictures,
     studio,
     hubSettings,
+    papicCreditsLeft: papicPool.ok ? (papicPool.status.applies ? papicPool.status.remainingPoints : 0) : null,
     /* 🪜 The guided flow's door, decided where its facts are (below: only where the address names no place). */
     opensOnGuide: !printsPage && addressNamesNoPlace && detailsUnfinished && guideAddress === null,
   };

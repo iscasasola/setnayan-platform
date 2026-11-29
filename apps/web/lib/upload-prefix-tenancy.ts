@@ -176,6 +176,9 @@ export function tenancyForPathPrefix(sanitizedPrefix: string): UploadTenancy {
   if (idIndex === -1) return null;
 
   const root = segments[0]?.toLowerCase() ?? '';
+  // An admin-only folder names an id that is not a tenancy (the Social queue's `social-posts/<post_id>/`): the route
+  // answers it with the admin question instead (`isAdminOnlyUploadPrefix`), never with an event lookup.
+  if (ADMIN_ONLY_UPLOAD_ROOTS.has(root)) return null;
   const id = segments[idIndex]!;
   if (THREAD_ROOTS.has(root)) return { kind: 'thread', id };
   if (ORDER_ROOTS.has(root)) return { kind: 'order', id };
@@ -209,7 +212,13 @@ export const UPLOAD_TENANCY_REFUSAL = 'That upload location isn’t allowed.';
  * it is not repeated here. The route asks `isAdminProfile` for these roots, exactly as it does for
  * hub music.
  */
-export const ADMIN_ONLY_UPLOAD_ROOTS: ReadonlySet<string> = new Set(['homepage-bg', 'onboarding']);
+export const ADMIN_ONLY_UPLOAD_ROOTS: ReadonlySet<string> = new Set(['homepage-bg', 'onboarding', 'social-posts']);
+
+/**
+ * 🖼 The Social queue's "Add photo" (owner 29 Nov 2026) uploads a post's photo to `social-posts/<post_id>/` in the
+ * media bucket — public on purpose, since Facebook fetches it by URL — from the admin queue only (the root above).
+ */
+export const SOCIAL_PHOTO_ROOT = 'social-posts';
 
 /** True when the sanitised prefix's first segment is one of the site's admin-only folders. */
 export function isAdminOnlyUploadPrefix(sanitizedPrefix: string): boolean {

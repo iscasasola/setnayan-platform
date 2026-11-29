@@ -15,9 +15,11 @@ import {
   isRealCalendarDate,
   type LibraryRow,
   libraryMigrationSql,
+  libraryPhotosMigrationSql,
   libraryRowsFromCsv,
   librarySourceRef,
   normalizeManilaTime,
+  overlayImageIndex,
   parseCsv,
 } from './library-import';
 
@@ -184,4 +186,77 @@ test('a typed price in the caption, first comment or Door stops the import with 
   assert.match(errors[0] ?? '', /^Line 2: the caption has a typed price \("₱99"\)/);
   assert.match(errors[1] ?? '', /^Line 3: the first comment has a typed price \("PHP 1,990"\)/);
   assert.match(errors[2] ?? '', /^Line 4: the Door has a typed price/);
+});
+
+// ── The photo back-fill (29 Nov 2026 live fix): the queue was imported --images-later, so every planned post went out
+// as the branded card. scripts/social/library-photos.ts attaches the made photos with a guarded UPDATE. The database
+// half (guard + idempotence) is tests/db/the-planned-posts-carry-their-photos.db.test.ts.
+
+test('photos: one guarded UPDATE per planned post with images on or after fromDate; first image + all images', () => {
+  const { rows } = parse(fixture);
+  const sql = libraryPhotosMigrationSql(rows, 'sample.csv', { fromDate: '2026-12-02' });
+  const updates = sql.split('\n').filter((l) => l.startsWith('UPDATE'));
+  const withImages = rows.filter((r) => r.date >= '2026-12-02' && r.mediaUrl !== null);
+  assert.equal(updates.length, withImages.length);
+  assert.ok(withImages.length > 0, 'the fixture needs a row with images on or after the cut');
+  for (const r of withImages) {
+    assert.ok(sql.includes(`source_ref = '${r.sourceRef}'`), `${r.sourceRef} has no UPDATE`);
+    assert.ok(sql.includes(`media_url = '${r.mediaUrl}'`));
+  }
+  // Nothing before the cut, and nothing without an image.
+  for (const r of rows.filter((x) => x.date < '2026-12-02' || x.mediaUrl === null)) {
+    assert.ok(!sql.includes(r.sourceRef), `${r.date} ${r.slot} must not be touched`);
+  }
+});
+
+test('photos: the guard — only a library row still scheduled with no media — is on every UPDATE', () => {
+  const { rows } = parse(fixture);
+  const sql = libraryPhotosMigrationSql(rows, 'sample.csv', { fromDate: '2026-11-01' });
+  const blocks = sql.split('UPDATE ').slice(1);
+  assert.ok(blocks.length > 0);
+  for (const b of blocks) {
+    assert.match(b, /WHERE source_type = 'library' AND source_ref = 'lib-[0-9a-f]{24}' AND status = 'scheduled'/);
+    assert.match(b, /AND media_url IS NULL AND \(media_urls IS NULL OR cardinality\(media_urls\) = 0\);/);
+  }
+  assert.match(sql, /^BEGIN;$/m);
+  assert.match(sql, /^COMMIT;$/m);
+  // Same rows in → same bytes out.
+  assert.equal(sql, libraryPhotosMigrationSql(rows, 'sample.csv', { fromDate: '2026-11-01' }));
+});
+
+test('photos: a bad fromDate stops; no rows → no UPDATE', () => {
+  assert.throws(() => libraryPhotosMigrationSql([], 'x', { fromDate: '2026-12-32' }));
+  assert.ok(!libraryPhotosMigrationSql([], 'x', { fromDate: '2026-12-01' }).includes('UPDATE'));
+});
+
+test('photos: ignorePrices reads a priced row (the back-fill writes no copy); the import still refuses it', () => {
+  const csv = 'Date,Time (Manila),Caption (primary text),Folder,Images\n2026-12-05,20:00,Only ₱99 today,batch-1/posts/x/,a.jpg\n';
+  assert.equal(libraryRowsFromCsv(csv, { imagesBase: BASE }).rows.length, 0);
+  const { rows, errors } = libraryRowsFromCsv(csv, { imagesBase: BASE, ignorePrices: true });
+  assert.deepEqual(errors, []);
+  assert.equal(rows[0]!.mediaUrl, `${BASE}/batch-1/posts/x/a.jpg`);
+});
+
+test('overlayImageIndex: fills an empty-image row by (date, time, post); leaves the rest; lists what matched nothing', () => {
+  const csv = [
+    'Date,Time (Manila),Post,Caption (primary text),Folder,"Images, in this order"',
+    '2026-12-01,20:00,Gift poll,"A, b ""c""",,',
+    '2026-12-02,08:00,Has images,Cap,batch-1/posts/y/,slides/01.jpg',
+    '2026-12-03,20:00,Not indexed,Cap,,',
+  ].join('\n');
+  const index = [
+    'date,time,post,folder,images',
+    '2026-12-01,20:00,Gift poll,2026-12-01-8pm-gift-poll,1.jpg | 2.jpg',
+    '2026-12-02,08:00,Has images,should-not-win,9.jpg',
+    '2027-01-01,20:00,Nobody,orphan,1.jpg',
+  ].join('\n');
+  const out = overlayImageIndex(csv, index);
+  assert.equal(out.filled, 1);
+  assert.deepEqual(out.unmatched.sort(), ['2026-12-02|08:00|Has images', '2027-01-01|20:00|Nobody']);
+  const { rows, errors } = libraryRowsFromCsv(out.text, { imagesBase: BASE });
+  assert.deepEqual(errors, []);
+  assert.equal(rows[0]!.body, 'A, b "c"');
+  assert.deepEqual(rows[0]!.mediaUrls, [`${BASE}/images-v2/2026-12-01-8pm-gift-poll/1.jpg`, `${BASE}/images-v2/2026-12-01-8pm-gift-poll/2.jpg`]);
+  assert.equal(rows[1]!.mediaUrl, `${BASE}/batch-1/posts/y/slides/01.jpg`);
+  assert.equal(rows[2]!.mediaUrl, null);
 });

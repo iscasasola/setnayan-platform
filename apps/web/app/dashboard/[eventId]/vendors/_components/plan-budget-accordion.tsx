@@ -76,8 +76,9 @@ import { NEW_TO_SETNAYAN_LABEL } from '@/lib/reviews';
 import { eventNoun } from '@/lib/event-noun';
 import { formatCount } from '@/lib/format-number';
 import { budgetPageHref } from '@/lib/pillar-parts';
+import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 
-const LOCKED = new Set(['contracted', 'deposit_paid', 'delivered', 'complete']);
+const LOCKED = new Set<string>(BOOKED_EVENT_VENDOR_STATUSES);
 
 // First-run guidance coachmark dismissal flag (owner 2026-06-04). One shared
 // key gates BOTH the top-of-list coachmark and the point-of-action Lock helper,

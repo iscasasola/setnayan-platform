@@ -21,7 +21,7 @@ import {
   FB_SCHEDULE_MIN_LEAD_MS,
   canScheduleOnFacebook,
 } from '@/lib/social/facebook-request';
-import { slotVerdict } from '@/lib/social/governor';
+import { moveTargetRefusal, slotAt, swapRefusal, slotVerdict } from '@/lib/social/governor';
 import { logQueryError } from '@/lib/supabase/error-detect';
 
 /** The row fields this module reads. */
@@ -482,27 +482,63 @@ export async function takeBackUnconfirmedHandOff(
 }
 
 /**
+ * 🗑 A DELETE OF A POST THAT IS ALREADY GONE (owner 29 Nov 2026: a post deleted by hand in Meta made turning
+ * Autopublish off end on the error page). Graph answers a DELETE of a missing object with an error, not a success —
+ * the message reads "Unsupported delete request. Object with ID '…' does not exist, cannot be loaded due to missing
+ * permissions, or does not support this operation" (code 100, subcode 33). Our Graph caller keeps only the MESSAGE,
+ * not the code, and that one message also covers a missing permission, so the words alone are not proof. A refused
+ * delete therefore counts as withdrawn ONLY when both hold:
+ *   1. the refusal is that "does not exist / cannot be loaded" answer, and
+ *   2. a COMPLETE read of the Page's scheduled posts shows nothing for this row — not its id, and not a post at its
+ *      slot second with its text (`matchScheduledPost`) — while that slot is still ahead (so it cannot have gone out).
+ * Anything less keeps the old answer: the delete failed and the row is left as it is.
+ */
+const GRAPH_MISSING_OBJECT = /does not exist|cannot be loaded|Unsupported delete request/i;
+
+export async function goneFromFacebook(
+  row: { facebook_post_id: string | null; scheduled_for?: string | null; body?: string | null },
+  error: string,
+  ops: Pick<FbOps, 'listScheduled'>,
+  now: Date = new Date(),
+): Promise<boolean> {
+  if (!row.facebook_post_id || !GRAPH_MISSING_OBJECT.test(error)) return false;
+  if (!(ms(row.scheduled_for ?? null) > now.getTime())) return false;
+  const listed = await ops.listScheduled();
+  if (!listed.ok || !listed.complete) return false;
+  if (listed.posts.some((p) => p.id === row.facebook_post_id)) return false;
+  return matchScheduledPost({ scheduled_for: row.scheduled_for ?? null, body: row.body ?? '' }, listed.posts).kind === 'none';
+}
+
+/**
  * Take a post back from Facebook (delete it there) and return the row to `toStatus` — `scheduled` when the
  * autopublish or Facebook switch is turned off (it is handed over again once it is back on), `pulled` for a pull or
  * a take-down. If Facebook refuses the delete, the row is left as it is and the reason returned, so it is never
- * marked pulled while the post would still go out.
+ * marked pulled while the post would still go out — unless the post is proven already gone (`goneFromFacebook`).
  */
 export async function withdrawFromFacebook(
   db: Db,
-  row: Pick<QueueRow, 'post_id' | 'facebook_post_id' | 'platform_results'>,
+  row: Pick<QueueRow, 'post_id' | 'facebook_post_id' | 'platform_results'> & Partial<Pick<QueueRow, 'scheduled_for' | 'body'>>,
   ops: FbOps,
   toStatus: 'scheduled' | 'pulled',
+  now: Date = new Date(),
 ): Promise<OpResult> {
+  let alreadyGone = false;
   if (row.facebook_post_id) {
     const removed = await ops.remove(row.facebook_post_id);
-    if (!removed.ok) return removed;
+    if (!removed.ok) {
+      if (!(await goneFromFacebook(row, removed.error, ops, now))) return removed;
+      alreadyGone = true;
+    }
   }
   const { error } = await db
     .from('social_posts')
     .update({
       status: toStatus,
       facebook_post_id: null,
-      platform_results: { ...(row.platform_results ?? {}), facebook: { status: 'withdrawn', withdrawn_at: new Date().toISOString() } },
+      platform_results: {
+        ...(row.platform_results ?? {}),
+        facebook: { status: 'withdrawn', withdrawn_at: new Date().toISOString(), ...(alreadyGone ? { already_gone: true } : {}) },
+      },
       updated_at: new Date().toISOString(),
     })
     .eq('post_id', row.post_id)
@@ -510,25 +546,56 @@ export async function withdrawFromFacebook(
   return error ? { ok: false, error: error.message ?? 'update failed' } : { ok: true };
 }
 
-/** With autopublish or Facebook off, every post still waiting on Facebook comes back to our queue. */
-export async function withdrawAllFromFacebook(db: Db, now: Date, ops: FbOps): Promise<number> {
+/** One post the switch could not take back from Facebook, and why. */
+export type LeftOnFacebook = { post_id: string; title: string | null; error: string };
+
+/**
+ * With autopublish or Facebook off, every post still waiting on Facebook comes back to our queue — inside a time
+ * budget (`budgetMs`), so the switch's own request always answers: a post not reached in time, or whose delete was
+ * refused, is returned in `left` and the next flush tries it again. Never throws.
+ */
+export async function withdrawAllWithin(
+  db: Db,
+  now: Date,
+  ops: FbOps,
+  limits: { budgetMs?: number; clock?: () => number } = {},
+): Promise<{ withdrawn: number; left: LeftOnFacebook[] }> {
+  const out = { withdrawn: 0, left: [] as LeftOnFacebook[] };
+  const clock = limits.clock ?? Date.now;
+  const started = clock();
   const { data, error } = await db
     .from('social_posts')
-    .select('post_id, facebook_post_id, platform_results, scheduled_for')
+    .select('post_id, title, body, facebook_post_id, platform_results, scheduled_for')
     .eq('status', 'scheduled_on_fb')
     .gte('scheduled_for', now.toISOString())
     .limit(200);
   if (error) {
     logQueryError('fb-queue (withdraw scan)', error);
-    return 0;
+    return out;
   }
-  let n = 0;
   for (const row of (data ?? []) as QueueRow[]) {
-    const res = await withdrawFromFacebook(db, row, ops, 'scheduled');
-    if (res.ok) n += 1;
-    else console.warn(`[social] could not take post ${row.post_id} back from Facebook: ${res.error}`);
+    if (limits.budgetMs !== undefined && clock() - started >= limits.budgetMs) {
+      out.left.push({ post_id: row.post_id, title: row.title, error: 'not reached in time; the next flush takes it back' });
+      continue;
+    }
+    let res: OpResult;
+    try {
+      res = await withdrawFromFacebook(db, row, ops, 'scheduled', now);
+    } catch (err) {
+      res = { ok: false, error: err instanceof Error ? err.message : 'unexpected error' };
+    }
+    if (res.ok) out.withdrawn += 1;
+    else {
+      out.left.push({ post_id: row.post_id, title: row.title, error: res.error });
+      console.warn(`[social] could not take post ${row.post_id} back from Facebook: ${res.error}`);
+    }
   }
-  return n;
+  return out;
+}
+
+/** With autopublish or Facebook off, every post still waiting on Facebook comes back to our queue. */
+export async function withdrawAllFromFacebook(db: Db, now: Date, ops: FbOps): Promise<number> {
+  return (await withdrawAllWithin(db, now, ops)).withdrawn;
 }
 
 /** The admin's Pull: delete it on Facebook first when it is already there, then pull the row. */
@@ -549,7 +616,7 @@ export async function pullPost(db: Db, postId: string, ops: FbOps, now: Date = n
     return { ok: false, error: `Facebook may still hold this post (${res.error}); it was not pulled.` };
   }
   if (row.status === 'scheduled_on_fb') {
-    const res = await withdrawFromFacebook(db, row, ops, 'pulled');
+    const res = await withdrawFromFacebook(db, row, ops, 'pulled', now);
     return res.ok ? res : { ok: false, error: `Facebook did not delete the scheduled post (${res.error}); it is still scheduled there.` };
   }
   if (row.status !== 'scheduled' && row.status !== 'failed') {
@@ -690,7 +757,7 @@ export async function takeDownRevoked(
   for (const row of rows) {
     let res: OpResult;
     if (row.status === 'scheduled_on_fb') {
-      res = await withdrawFromFacebook(db, row, ops, 'pulled');
+      res = await withdrawFromFacebook(db, row, ops, 'pulled', now);
     } else if (isUnconfirmedHandOff(row)) {
       res = await takeBackUnconfirmedHandOff(db, row, ops, 'pulled', now);
     } else if (row.status === 'scheduled') {
@@ -776,4 +843,135 @@ export async function retryTakedowns(db: Db, ops: FbOps): Promise<{ removed: str
     }
   }
   return out;
+}
+
+/** The fields a move or a new photo reads from a row. */
+const MOVE_ROW_SELECT = 'post_id, title, body, status, facebook_post_id, platform_results, scheduled_for, slot, publish_after, hold_until';
+type MoveRow = Pick<
+  QueueRow,
+  'post_id' | 'title' | 'body' | 'status' | 'facebook_post_id' | 'platform_results' | 'scheduled_for' | 'slot' | 'publish_after' | 'hold_until'
+>;
+
+/** Statuses that hold a slot (the one-post-per-slot index counts exactly these). */
+const SLOT_HOLDING = ['scheduled', 'scheduled_on_fb', 'publishing', 'published'];
+
+async function readMoveRow(db: Db, postId: string): Promise<{ ok: true; row: MoveRow } | { ok: false; error: string }> {
+  const { data, error } = await db.from('social_posts').select(MOVE_ROW_SELECT).eq('post_id', postId).maybeSingle();
+  if (error) return { ok: false, error: error.message ?? 'read failed' };
+  const row = data as MoveRow | null;
+  if (!row) return { ok: false, error: 'Post not found.' };
+  return { ok: true, row };
+}
+
+/** Why a row may not change right now, or null. A post on Facebook's schedule may: it is taken back first. */
+function notChangeable(row: MoveRow): string | null {
+  if (row.status === 'scheduled' || row.status === 'scheduled_on_fb') return null;
+  if (isUnconfirmedHandOff(row)) return HANDING_OVER_MESSAGE;
+  return 'Post is no longer movable (already publishing or published).';
+}
+
+/** A post on Facebook's schedule comes back to our queue first (deleted there); the normal flush hands it over again. */
+async function takeBackFirst(db: Db, row: MoveRow, ops: FbOps, now: Date): Promise<OpResult> {
+  if (row.status !== 'scheduled_on_fb') return { ok: true };
+  const res = await withdrawFromFacebook(db, row, ops, 'scheduled', now);
+  return res.ok ? res : { ok: false, error: `Facebook did not take the post back (${res.error}); nothing was moved.` };
+}
+
+const SLOT_TAKEN_MESSAGE = 'Another post took that slot a moment ago — pick another.';
+
+/**
+ * 🔀 The admin's Move (owner 29 Nov 2026): put one queued post on a FREE slot, or trade slots with another queued post.
+ * The governor decides what is allowed (`moveTargetRefusal`, `swapRefusal`): real slots only, never onto a taken slot
+ * except as the explicit swap, never ahead of a post's gate. A post Facebook already holds is taken back from Facebook
+ * FIRST (`withdrawFromFacebook`, as Pull does); it waits in our queue at its new time and the normal flush hands it
+ * over again. If Facebook refuses, nothing moves.
+ */
+export async function movePost(
+  db: Db,
+  postId: string,
+  to: { kind: 'slot'; at: Date } | { kind: 'swap'; withPostId: string },
+  ops: FbOps,
+  now: Date = new Date(),
+): Promise<OpResult> {
+  const a = await readMoveRow(db, postId);
+  if (!a.ok) return a;
+  const row = a.row;
+  const blocked = notChangeable(row);
+  if (blocked) return { ok: false, error: blocked };
+  if (row.slot === 'holiday') return { ok: false, error: 'A holiday greeting is written for its date and does not move.' };
+
+  if (to.kind === 'slot') {
+    const { data: takenData, error: takenErr } = await db
+      .from('social_posts')
+      .select('scheduled_for')
+      .in('status', SLOT_HOLDING)
+      .neq('post_id', postId)
+      .gte('scheduled_for', new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString());
+    if (takenErr) return { ok: false, error: takenErr.message ?? 'read failed' };
+    const taken = ((takenData ?? []) as Array<{ scheduled_for: string | null }>).map((r) => r.scheduled_for);
+    const refusal = moveTargetRefusal(to.at, taken, now, row);
+    if (refusal) return { ok: false, error: refusal };
+    const back = await takeBackFirst(db, row, ops, now);
+    if (!back.ok) return back;
+    const { data, error } = await db
+      .from('social_posts')
+      .update({ scheduled_for: to.at.toISOString(), slot: slotAt(to.at), updated_at: new Date().toISOString() })
+      .eq('post_id', postId)
+      .eq('status', 'scheduled')
+      .select('post_id');
+    if (error) return { ok: false, error: error.code === '23505' ? SLOT_TAKEN_MESSAGE : (error.message ?? 'update failed') };
+    return data && data.length > 0 ? { ok: true } : { ok: false, error: 'The post changed while it was being moved; reload the queue.' };
+  }
+
+  if (to.withPostId === postId) return { ok: false, error: 'Pick another post to swap with.' };
+  const b = await readMoveRow(db, to.withPostId);
+  if (!b.ok) return b;
+  const other = b.row;
+  const otherBlocked = notChangeable(other);
+  if (otherBlocked) return { ok: false, error: otherBlocked };
+  const refusal = swapRefusal(row, other, now);
+  if (refusal) return { ok: false, error: refusal };
+  for (const r of [row, other]) {
+    const back = await takeBackFirst(db, r, ops, now);
+    if (!back.ok) return back;
+  }
+  // The one-post-per-slot index counts only rows WITH a slot kind, so the first post steps off its slot (slot = null,
+  // its time kept) while the second takes it; then it takes the second's old time. Each step is conditional.
+  const stamp = new Date().toISOString();
+  const step = async (id: string, fields: Record<string, unknown>) => {
+    const { data, error } = await db.from('social_posts').update({ ...fields, updated_at: stamp }).eq('post_id', id).eq('status', 'scheduled').select('post_id');
+    if (error) return { ok: false as const, error: error.code === '23505' ? SLOT_TAKEN_MESSAGE : (error.message ?? 'update failed') };
+    return data && data.length > 0 ? { ok: true as const } : { ok: false as const, error: 'A post changed while they were being swapped; reload the queue.' };
+  };
+  const off = await step(row.post_id, { slot: null });
+  if (!off.ok) return off;
+  const first = await step(other.post_id, { scheduled_for: row.scheduled_for, slot: row.slot });
+  if (!first.ok) {
+    await step(row.post_id, { slot: row.slot });
+    return first;
+  }
+  return step(row.post_id, { scheduled_for: other.scheduled_for, slot: other.slot });
+}
+
+/**
+ * 🖼 The admin's Add photo (owner 29 Nov 2026): a queued post with no photo of its own gets one. The photo becomes
+ * `media_url` (one photo: the branded card stops standing in). A post Facebook already holds is taken back from
+ * Facebook first — a scheduled post's picture cannot be changed there — and the normal flush hands it over again
+ * with the photo. If Facebook refuses, nothing changes.
+ */
+export async function setPostPhoto(db: Db, postId: string, mediaUrl: string, ops: FbOps, now: Date = new Date()): Promise<OpResult> {
+  const a = await readMoveRow(db, postId);
+  if (!a.ok) return a;
+  const blocked = notChangeable(a.row);
+  if (blocked) return { ok: false, error: blocked === HANDING_OVER_MESSAGE ? blocked : 'Post is no longer editable (already publishing or published).' };
+  const back = await takeBackFirst(db, a.row, ops, now);
+  if (!back.ok) return { ok: false, error: back.error.replace('nothing was moved', 'nothing was changed') };
+  const { data, error } = await db
+    .from('social_posts')
+    .update({ media_url: mediaUrl, media_urls: null, updated_at: new Date().toISOString() })
+    .eq('post_id', postId)
+    .eq('status', 'scheduled')
+    .select('post_id');
+  if (error) return { ok: false, error: error.message ?? 'update failed' };
+  return data && data.length > 0 ? { ok: true } : { ok: false, error: 'The post changed meanwhile; reload the queue.' };
 }

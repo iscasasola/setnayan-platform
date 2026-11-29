@@ -31,6 +31,7 @@ import {
   type PlanCardPick,
 } from './wedding-plan-groups';
 import { hasOutstandingAsk, type ResolvedTask } from './todays-one-thing';
+import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 
 /**
  * The event_vendors statuses that count as "locked" — mirrors
@@ -39,12 +40,7 @@ import { hasOutstandingAsk, type ResolvedTask } from './todays-one-thing';
  * lib/events, which pulls in server-only deps) so this stays a pure, I/O-free,
  * unit-testable leaf. Keep in lock-step with those two sources.
  */
-const CONFIRMED_SET = new Set<string>([
-  'contracted',
-  'deposit_paid',
-  'delivered',
-  'complete',
-]);
+const CONFIRMED_SET = new Set<string>(BOOKED_EVENT_VENDOR_STATUSES);
 
 /** A single blocking choice that needs the couple. */
 export type CockpitDecision = {

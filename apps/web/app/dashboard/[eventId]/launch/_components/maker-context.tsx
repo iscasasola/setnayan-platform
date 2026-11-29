@@ -68,6 +68,8 @@ export type MakerState = {
   renderStamp: string;
   /** App-store shell: Pro-only controls are HIDDEN, not locked, and no price. */
   storeShell: boolean;
+  /** 📷 The event's Papic credits left (arrives with `late`) — null until it is in, or when it could not be read. */
+  papicCreditsLeft: number | null;
   /**
    * 👁 SEE AS ▾ (PR-10, owner 2026-10-04 — it was "See it as…", a role's door):
    * the canvas as a SAMPLE guest who hasn't replied, replied Yes, declined or is

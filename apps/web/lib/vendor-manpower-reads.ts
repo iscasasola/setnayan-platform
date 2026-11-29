@@ -19,8 +19,9 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { readAllPages, readInChunks } from '@/lib/read-all-pages';
+import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 
-export const GIG_BOOKED_STATUSES = ['contracted', 'deposit_paid', 'delivered', 'complete'] as const;
+export const GIG_BOOKED_STATUSES = BOOKED_EVENT_VENDOR_STATUSES;
 
 export async function readBookedEventIdsForGigs(
   admin: SupabaseClient,

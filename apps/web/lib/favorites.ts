@@ -1,4 +1,5 @@
 import { shopPath } from '@/lib/shop-address';
+import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 /**
  * favorites.ts — FAVORITES COME AFTER AN EVENT (owner 2026-11-06, DECISION_LOG "APPROVED: FAVORITES ONLY AFTER AN
  * EVENT"; prototype `favorites-proto/index.html` §D–§G).
@@ -17,7 +18,7 @@ import { shopPath } from '@/lib/shop-address';
  */
 
 /** The statuses that are BOOKED — the database's own list (`set_supplier_where`, `lib/supplier-where.ts`). */
-export const FAVORITE_BOOKED_STATUSES = ['contracted', 'deposit_paid', 'delivered', 'complete'] as const;
+export const FAVORITE_BOOKED_STATUSES = BOOKED_EVENT_VENDOR_STATUSES;
 
 export type FavoriteRefusal = 'signed_out' | 'not_host' | 'before_day' | 'not_booked' | 'not_checked_in' | 'unread';
 export type FavoriteVerdict = { ok: true } | { ok: false; why: FavoriteRefusal };

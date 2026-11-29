@@ -144,7 +144,7 @@ export function SocialQueueOnePost(props: Props) {
             'Nothing queued.'
           )}
         </div>
-        <div className="-mx-4 flex flex-[1_1_100%] gap-2 overflow-x-auto px-4 [scrollbar-width:none] xl:mx-0 xl:flex-[0_1_auto] xl:overflow-visible xl:px-0">
+        <div className="-mx-4 flex flex-[1_1_100%] gap-2 overflow-x-auto px-4 [scrollbar-width:none] min-w-0 xl:mx-0 xl:flex-[0_1_auto] xl:flex-wrap xl:justify-end xl:overflow-visible xl:px-0">
           {QUEUE_FILTERS.map((f) => {
             const n = counts[f];
             const on = filter === f;
@@ -177,7 +177,7 @@ export function SocialQueueOnePost(props: Props) {
           Couldn&rsquo;t load this — refresh to try again.
         </p>
       ) : (
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,500px)_minmax(0,1fr)] xl:items-start">
+        <div className="grid gap-6 xl:grid-cols-[minmax(0,500px)_max-content] xl:items-start">
           <section ref={viewerRef} aria-live="polite" className="scroll-mt-4">
             {current ? (
               <Viewer
@@ -199,7 +199,7 @@ export function SocialQueueOnePost(props: Props) {
               <p className="py-6 text-sm text-ink/70">Nothing queued.</p>
             )}
           </section>
-          <aside className="xl:sticky xl:top-4">
+          <aside className="min-w-0 xl:sticky xl:top-4 xl:max-w-full xl:overflow-x-auto">
             <h2 className="mb-2 text-[12px] font-semibold uppercase tracking-[0.06em] text-ink/70">Next 3 weeks</h2>
             <JumpGrid posts={posts} startDay={startDay} now={now} currentId={current?.post_id ?? null} filter={filter} onGo={(id) => go(id, true)} />
           </aside>

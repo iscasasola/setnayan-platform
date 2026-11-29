@@ -10,6 +10,7 @@ import {
   PROPOSAL_STATUS_LABEL,
   PROPOSAL_STATUS_TONE,
   formatCentavos,
+  quoteStatusNow,
   type ProposalStatus,
 } from '@/lib/vendor-proposals';
 import { SubmitButton } from '@/app/_components/submit-button';
@@ -54,6 +55,7 @@ type ProposalRow = {
   status: ProposalStatus;
   total_centavos: number;
   valid_until: string | null;
+  valid_until_legacy: boolean | null;
   sent_at: string | null;
   created_at: string;
   event_id: string;
@@ -120,7 +122,7 @@ export default async function VendorProposalsPage({ searchParams }: Props) {
       supabase
         .from('vendor_proposals')
         .select(
-          'proposal_id, public_id, title, status, total_centavos, valid_until, sent_at, created_at, event_id',
+          'proposal_id, public_id, title, status, total_centavos, valid_until, valid_until_legacy, sent_at, created_at, event_id',
         )
         .eq('vendor_profile_id', profile.vendor_profile_id)
         .order('created_at', { ascending: false })
@@ -139,7 +141,9 @@ export default async function VendorProposalsPage({ searchParams }: Props) {
     ]);
 
   const templates = (templateRows ?? []) as TemplateRow[];
-  const proposals = (proposalRows ?? []) as ProposalRow[];
+  // ⏳ Expiry wins (N9): a live quote past its date is "Expired" here too, as the chat says.
+  const quoteDay = manilaTodayIsoFor(Date.now());
+  const proposals = ((proposalRows ?? []) as ProposalRow[]).map((p) => ({ ...p, status: quoteStatusNow(p, quoteDay) }));
   if (proposalRowsError) {
     logQueryError(
       'VendorProposalsSurface.rows',

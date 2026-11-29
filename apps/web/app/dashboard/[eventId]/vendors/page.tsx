@@ -2547,22 +2547,32 @@ export default async function VendorsPage({ params, searchParams }: Props) {
     const onePage = isExploreReplanEnabled();
     const buildBudgetPhp =
       ev?.estimated_budget_centavos != null ? Math.round(ev.estimated_budget_centavos / 100) : null;
+    // 📋 ONE RING FOR BUILD'S LINES AND BUILD N/M (walkthrough 29 Nov, item 4). The lines called `resolveBenchRing`
+    // WITHOUT `listedOnly` while Build N/M (below) called it WITH it, so the lines grew the starter and planned
+    // categories the couple never added, folded as "Nobody yet · N", beside a Home that said every category was
+    // booked. Both now read this one ring — only the categories the couple added (owner 2026-11-12), as Find lists.
+    const buildInBuild = new Set([...buildPicksByGroup.values()].flat());
+    const buildRingTiles = shortlistFolders.flatMap((f) =>
+      f.tiles.map((t) => ({
+        tile: t.tile,
+        planned: t.planned,
+        vendorCount: t.vendors.length,
+        lockedCount: t.vendors.filter((v) => isBookedView(v)).length,
+        buildCount: t.vendors.filter((v) => buildInBuild.has(v.vendorId)).length,
+      })),
+    );
+    const buildRing = resolveBenchRing({
+      tiles: buildRingTiles,
+      excludedTiles,
+      pinnedTile: sp.open ?? null,
+      starterTiles: [...starterTilesFor(ev?.event_type ?? null, profileSetup(profile).coreCategories)],
+      listedOnly: true,
+    });
     const buildLines = (() => {
       if (!onePage) return [];
-      const inBuild = new Set([...buildPicksByGroup.values()].flat());
+      const inBuild = buildInBuild;
       const tiles = shortlistFolders.flatMap((f) => f.tiles);
-      const ring = resolveBenchRing({
-        tiles: tiles.map((t) => ({
-          tile: t.tile,
-          planned: t.planned,
-          vendorCount: t.vendors.length,
-          lockedCount: t.vendors.filter((v) => isBookedView(v)).length,
-          buildCount: t.vendors.filter((v) => inBuild.has(v.vendorId)).length,
-        })),
-        excludedTiles,
-        pinnedTile: sp.open ?? null,
-        starterTiles: [...starterTilesFor(ev?.event_type ?? null, profileSetup(profile).coreCategories)],
-      });
+      const ring = buildRing;
       const priceByVendorId = new Map<string, number | null>();
       // What each price comes with — the two lists the old "Current" column
       // saved into a build (the supplier's linked services, the couple's own).
@@ -2922,24 +2932,9 @@ export default async function VendorsPage({ params, searchParams }: Props) {
     const shellTally = (() => {
       const money = buildTally(buildChildren, model.chosenCentavos);
       if (!isExploreReplanEnabled()) return money;
-      const inBuild = new Set([...buildPicksByGroup.values()].flat());
-      const ringTiles = shortlistFolders.flatMap((f) =>
-        f.tiles.map((t) => ({
-          tile: t.tile,
-          planned: t.planned,
-          vendorCount: t.vendors.length,
-          lockedCount: t.vendors.filter((v) => isBookedView(v)).length,
-          buildCount: t.vendors.filter((v) => inBuild.has(v.vendorId)).length,
-        })),
-      );
-      const ring = resolveBenchRing({
-        tiles: ringTiles,
-        excludedTiles,
-        pinnedTile: sp.open ?? null,
-        starterTiles: [...starterTilesFor(ev?.event_type ?? null, profileSetup(profile).coreCategories)],
-        // 📋 Build N/M counts the SAME rows Find lists — only the categories the couple added (owner 2026-11-12).
-        listedOnly: true,
-      });
+      // 📋 Build N/M counts the SAME rows Find lists and Build's lines draw — the one ring above (item 4).
+      const ringTiles = buildRingTiles;
+      const ring = buildRing;
       liveTallyBase.ring = {
         tiles: shortlistFolders.flatMap((f) =>
           f.tiles.map((t) => ({ tile: t.tile, lockedCount: t.vendors.filter((v) => isBookedView(v)).length, vendorIds: t.vendors.map((v) => v.vendorId) })),

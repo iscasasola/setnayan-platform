@@ -9,8 +9,10 @@ import { createClient } from '@/lib/supabase/server';
 import {
   PROPOSAL_STATUS_LABEL,
   formatCentavos,
+  quoteStatusNow,
   type ProposalStatus,
 } from '@/lib/vendor-proposals';
+import { manilaTodayIsoFor } from '@/lib/quote-valid-until';
 import { formatCalendarDate } from '@/lib/events';
 
 /**
@@ -30,6 +32,7 @@ type Row = {
   status: ProposalStatus;
   total_centavos: number;
   valid_until: string | null;
+  valid_until_legacy: boolean | null;
   sent_at: string | null;
 };
 
@@ -59,7 +62,7 @@ export async function VendorProposalsCard({
   const supabase = await createClient();
   const { data, error } = await supabase
     .from('vendor_proposals')
-    .select('proposal_id, public_id, title, status, total_centavos, valid_until, sent_at')
+    .select('proposal_id, public_id, title, status, total_centavos, valid_until, valid_until_legacy, sent_at')
     .eq('event_id', eventId)
     .eq('vendor_profile_id', marketplaceVendorId)
     .order('created_at', { ascending: false });
@@ -73,7 +76,9 @@ export async function VendorProposalsCard({
     return <ReadRefusedNotice what="the quotations on this booking" />;
   }
 
-  const proposals = (data ?? []) as Row[];
+  // ⏳ Expiry wins (N9): the couple never reads "Awaiting your reply" on a quote the chat calls expired.
+  const quoteDay = manilaTodayIsoFor(Date.now());
+  const proposals = ((data ?? []) as Row[]).map((p) => ({ ...p, status: quoteStatusNow(p, quoteDay) }));
   if (proposals.length === 0) return whenEmpty;
 
   // 📐 DESIGN TEMPLATE (14 Nov 2026, rules 2 · 5 · 7 · 13 · 14): no card — the section's grey capitals, then one

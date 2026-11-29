@@ -309,8 +309,9 @@ export function teamRows(
 /** "4 booked · 2 need you" — counted from the same rows the screen draws. */
 export function teamCountsLine(rows: readonly TeamRow[]): { booked: number; needYou: number } {
   return {
-    // "Booked ✓" only after the first payment (Q10) — a yes still waiting on its first payment is not counted booked.
-    booked: rows.filter((r) => r.group === 'booked' && r.pill.text === BOOK_STATUS_BOOKED).length,
+    // 📌 Booked is one set (walkthrough 29 Nov, item 4): every row in the booked group, the rows `isBookedStatus` put
+    // there — the same count Home and Build make. A yes still owed its first payment keeps its "Pay" pill (Q10).
+    booked: rows.filter((r) => r.group === 'booked').length,
     needYou: rows.filter((r) => r.needsYou).length,
   };
 }

@@ -33,7 +33,7 @@ import {
   type BookedView,
 } from '@/lib/booked-rows';
 import { BookedRowList, WaitingRowItem } from './booked-row';
-import { BOOK_STATUS_BOOKED, BOOK_STATUS_PAY } from '@/lib/your-team-rows';
+import { BOOK_STATUS_PAY } from '@/lib/your-team-rows';
 import { BookedTie } from './booked-tie';
 import type { ServiceCounts } from '@/lib/supplier-count';
 import { WhereAsk } from './booked-where';
@@ -146,9 +146,10 @@ export function BookedBody({
         ) : (
           <>
             <p className={SUB}>
-              {/* 📦 "Booked ✓" only after the first payment (owner 2026-11-17, Q10) — a yes still owed its first
-                  payment is counted as what it is. */}
-              {formatCount(booked.filter((r) => r.pill.text === BOOK_STATUS_BOOKED).length)} booked
+              {/* 📌 BOOKED IS ONE SET (walkthrough 29 Nov, item 4): every booked row counts — Home and Build count the
+                  same `isBookedStatus` set, and "3 booked · 9 waiting" read as 3 when Home said 12. A yes still owed its
+                  first payment keeps its own pill (owner 2026-11-17, Q10) and is said beside the count, not left out. */}
+              {formatCount(booked.length)} booked
               {booked.some((r) => r.pill.text === BOOK_STATUS_PAY) ? (
                 <>
                   {' · '}

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from './strip-comments';
-import { eventChatTitle, eventRowTitle, firstNameOf } from './event-chat-title';
+import { eventChatTitle, eventNameIsTitle, eventRowTitle, firstNameOf } from './event-chat-title';
 
 const WEB = join(__dirname, '..');
 const read = (rel: string) => stripComments(readFileSync(join(WEB, rel), 'utf8'));
@@ -70,4 +70,18 @@ test('a Customers row opens THAT event\'s client through the one open path; a ro
   const fn = s.slice(s.indexOf('export function hrefFor('), s.indexOf('\n}\n', s.indexOf('export function hrefFor(')));
   assert.match(fn, /const href = openClientHref\(r\.eventId, rosterLandingFacts\(r, today\)\);\s*return href;/, 'a row builds its own link again');
   assert.match(s, /hasChat: r\.threadId !== null/, 'Chat is chosen without a thread to open');
+});
+
+test('item 21 (walkthrough 29 Nov) · an event TITLE is kept whole in the chat, as Clients keeps it', () => {
+  // Chats said "TEST's Birthday" while Clients said "TEST walk 2 birthday · date not set": one event, two names.
+  assert.equal(eventChatTitle({ name: 'TEST walk 2 birthday', kind: 'Birthday', date: null, nowMs: NOW }), 'TEST walk 2 birthday (date not set)');
+  assert.equal(eventRowTitle({ name: 'TEST walk 2 birthday', kind: 'Birthday', date: null, nowMs: NOW }), 'TEST walk 2 birthday · date not set');
+  assert.equal(eventChatTitle({ name: 'Reyes debut', kind: 'Debut', date: '2026-10-03', nowMs: NOW }), 'Reyes debut (Oct 3)');
+  // A name of people is still the owner's "<hosts>'s <Kind>" in the chat.
+  assert.equal(eventChatTitle({ name: 'Ana & Ben', kind: 'Wedding', date: '2026-12-18', nowMs: NOW }), "Ana & Ben's Wedding (Dec 18)");
+  assert.equal(eventNameIsTitle('TEST walk 2 birthday', 'Birthday'), true);
+  assert.equal(eventNameIsTitle('Ana & Ben', 'Wedding'), false);
+  const lib = read('lib/event-chat-title.ts');
+  assert.match(lib, /const base = eventNameIsTitle\(own, kind\)/, 'the chat title decides "is this a title" on its own again');
+  assert.match(lib, /eventNameIsTitle\(own, kind\) && own\.toLowerCase\(\)\.includes/, 'the row title decides on its own again');
 });

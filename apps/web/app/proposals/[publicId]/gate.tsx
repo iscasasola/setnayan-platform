@@ -27,7 +27,7 @@ export const gateProposal = cache(async (publicId: string) => {
   const { data, error: proposalError } = await supabase
     .from('vendor_proposals')
     .select(
-      'proposal_id, public_id, vendor_profile_id, event_id, title, merge_snapshot, rendered_body, rendered_terms, line_items, total_centavos, payment_schedule, payment_method_ids, status, valid_until, sent_at, resolved_at, created_at, includes_setnayan_gift',
+      'proposal_id, public_id, vendor_profile_id, event_id, title, merge_snapshot, rendered_body, rendered_terms, line_items, total_centavos, payment_schedule, payment_method_ids, status, valid_until, valid_until_legacy, sent_at, resolved_at, created_at, includes_setnayan_gift',
     )
     .eq('public_id', publicId)
     .maybeSingle();

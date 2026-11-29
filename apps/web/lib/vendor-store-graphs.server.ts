@@ -13,6 +13,7 @@ import { readVendorPaydayInstallments } from '@/lib/vendor-payday-read';
 import { moneyPicture } from '@/lib/vendor-money';
 import { heroPhotoUrl } from '@/lib/supplier-hero.server';
 import type { BookingMonthPoint } from '@/lib/vendor-booking-series';
+import { readShopReviewTotals } from '@/lib/shop-review-totals.server';
 import { subStars, topPhotos, windowSeries, type EventKinds, type MonthValue, type OwedTotals, type StoreGraphs, type TopPhotos, type WindowSeries } from '@/lib/vendor-store-graphs';
 
 /**
@@ -143,7 +144,7 @@ export async function readStoreGraphs(input: {
     });
   const since12 = new Date(nowMs - 365 * DAY_MS).toISOString();
   const since30 = new Date(nowMs - 30 * DAY_MS).toISOString();
-  const [follows, saves, photos, heat, missed30, missed12, owed, lead, types, revmonth, substars, coverage] = await Promise.all([
+  const [follows, saves, photos, heat, missed30, missed12, owed, lead, types, revmonth, substars, coverage, reviewTotals] = await Promise.all([
     soft(instantsSince('followers', session, 'vendor_follows', 'followed_at', vendorProfileId, since12), 'followers'),
     soft(instantsSince('saved', admin, 'guest_saved_vendors', 'saved_at', vendorProfileId, since12), 'saved'),
     soft(readTopPhotos(admin, vendorProfileId, pageKeys, nowMs), 'photos'),
@@ -156,6 +157,7 @@ export async function readStoreGraphs(input: {
     soft(fetchReviewMonthly(session, vendorProfileId, 12), 'revmonth'),
     soft(readSubStars(session, vendorProfileId), 'substars'),
     soft(fetchReviewCoverage(session, vendorProfileId), 'replied'),
+    soft(readShopReviewTotals(session, admin, vendorProfileId), 'reviewTotals'),
   ]);
   const series = (xs: string[] | null, w: GrowthWindow): WindowSeries | null => (xs === null ? null : windowSeries(xs, nowMs, w));
   const pick = (w: GrowthWindow): StoreGraphs => ({
@@ -171,6 +173,7 @@ export async function readStoreGraphs(input: {
     revmonth: revmonth ? revmonth.map((m) => ({ key: m.month, label: m.label, count: m.count })) : null,
     substars,
     replied: coverage ? { replied: coverage.repliedCount, total: coverage.totalReviews } : null,
+    reviewTotals,
   });
   return { '30': pick('30'), '12': pick('12') };
 }

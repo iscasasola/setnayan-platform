@@ -205,7 +205,11 @@ import { VENDOR_CATEGORY_LABEL, type BoothVendorOption } from '@/lib/vendors';
 import { BOOTH_FOOTPRINT_M, boothFacingDeg2D } from '@/lib/seating-3d';
 import { useSeatingStore, type SeatingSource } from './seating-store';
 import { useSeatingWrites } from './seating-writes';
-import { dryRun as askDryRun } from '../seat-plan-calls';
+import { acceptArrange, dryRun as askDryRun, previewArrange } from '../seat-plan-calls';
+import { SeatArrangePreview, type ArrangePreviewState } from './seat-arrange-preview';
+/** What an Accept answers with — named through the calls, so the editor imports no action (it shadows its own writes). */
+type AutoArrangeResult = Awaited<ReturnType<typeof acceptArrange>>;
+import type { SeatRepair } from '@/lib/seat-plan-preview';
 import { SEAT_PLAN_SHOW_VIEW_EVENT } from '@/lib/seat-plan-views';
 import { PLAN3D_BOOTH_ADS_ENABLED } from '@/lib/ghost-booths';
 import { useSeatingPresence } from './use-seating-presence';
@@ -213,7 +217,7 @@ import { lockSaysViewOnly, useSeatingLock } from './use-seating-lock';
 import { useSeatingLiveRefresh } from './use-seating-live-refresh';
 import { SeatingLockError } from '../seating-lock-error';
 import { usePrefersReducedMotion } from '@/lib/use-responsive';
-import { SEAT_WRITE_MAX, fixAllWords, packSeatWrites, settleSeatWrites, suggestionFor, seatCheckFromView, type SeatCheckState, type SeatDryRunFeed, type SeatProblem, type SeatSuggestion } from '@/lib/seat-check';
+import { SEAT_WRITE_MAX, fixAllWords, suggestionFor, seatCheckFromView, type SeatCheckState, type SeatDryRunFeed, type SeatProblem, type SeatSuggestion } from '@/lib/seat-check';
 import { SeatCheckSheet } from './seat-check';
 import { EASE_SETTLE, SHEEN_MS } from '@/lib/motion-table';
 import { formatCount } from '@/lib/format-number';
@@ -300,6 +304,8 @@ function isSeatingLockLost(err: unknown): boolean {
 
 /** 📵 What the plan's notice strip says when a press's request never answered or was refused. */
 const SEAT_PLAN_NOT_SAVED = 'Couldn’t save that — please try again.';
+/** 🪑 D · a preview or an Accept that did not go through (seat plan § 4.6): nothing changed, and it says so. */
+const ARRANGE_FAILED_WORDS = 'Couldn’t make a plan. Nothing changed.';
 /** 🪪 Show ⇅ › On the cards — the keys its two choices wear in the menu, and where this device remembers the pick. */
 const CARD_LOOK_KEY = 'card-look:';
 const CARD_LOOK_STORE = 'seating:card-look';
@@ -450,6 +456,11 @@ type Props = {
    * honest "Couldn't check seats · Try again".
    */
   dryRun?: SeatDryRunFeed | null;
+  /**
+   * 🪑 The preview's two engine calls (seat plan § 4.6 · D). Absent: the shipped `previewArrange` / `acceptArrange`
+   * (seat-plan-calls.ts, intents of the existing `autoArrange` action). The lab passes stand-ins (plain client data).
+   */
+  arrangeCalls?: { preview?: typeof previewArrange; accept?: typeof acceptArrange } | null;
 };
 
 export type SeatingDetailsShell = {
@@ -559,6 +570,7 @@ export function SeatingEditor({
   details = null,
   source = null,
   dryRun = null,
+  arrangeCalls = null,
 }: Props) {
   // 🏛 A venue's own hall (Spaces): no guests, no lock, no live presence, no publish/print/3D — the same editor otherwise.
   const isVenue = source?.kind === 'venue';
@@ -1684,12 +1696,13 @@ export function SeatingEditor({
   // walls), (3) the server's role-tier auto-seat fills guests into the layout.
   // Optimistic: the new geometry paints immediately; the server action then
   // persists positions + booths and seats guests in one round-trip.
-  const runAutoArrange = (scope: SeatScope = 'unseated') => {
+  const openArrangePreview = (scope: SeatScope = 'unseated', keep: ReadonlySet<string> = new Set()) => {
     setConfirmAuto(false);
     setAskArrange(false);
     if (!canEdit) return; // view-only: someone else holds the editor lock.
     const rect = canvasRef.current?.getBoundingClientRect();
-    if (!rect || rect.width === 0 || rect.height === 0) return;
+    // Seats › List draws no floor: the engine still plans the seats; a table it adds takes the grid's spot when drawn.
+    if (!rect || rect.width === 0 || rect.height === 0) return askPreview({ scope, layout: {}, before: {}, note: '', locked: keep });
     const fp = boothFp();
     // Owner 2026-09-30 ("it did not add tables"): when the guests who haven't
     // declined need more chairs than the room holds, Auto Arrange ADDS the
@@ -1741,8 +1754,7 @@ export function SeatingEditor({
       return p && tablePlacedByCouple ? { ...t, x_pos: p.x, y_pos: p.y } : t;
     });
     const keepPlaced = new Set(onScreen.filter((t) => t.x_pos !== null && t.y_pos !== null && !added.includes(t)).map((t) => t.table_id));
-    // What Undo puts back: every table's saved spot and every booth before this run.
-    const boothsBefore = booths;
+    // What Undo puts back: every table's saved spot before this run.
     const before: Record<string, { x: number; y: number } | null> = Object.fromEntries(
       tables.map((t) => [t.table_id, t.x_pos !== null && t.y_pos !== null ? { x: Number(t.x_pos), y: Number(t.y_pos) } : null]),
     );
@@ -1780,70 +1792,105 @@ export function SeatingEditor({
       const base = positions[id] ?? defaultGrid(i, arranging.length, !venueScaled);
       layout[id] = nearestFree(base.x, base.y, t, rect, (o) => layout[o.table_id] ?? null);
     }
-    // Sized room → hug the walls; free venue → a row behind the tables.
-    const slots = venueScaled
-      ? boothPerimeterSlots(fp, booths.length)
-      : freeBoothSlots(
-          { x: stage.x, y: stage.y },
-          arranging.map((t, i) => layout[t.table_id] ?? positions[t.table_id] ?? defaultGrid(i, arranging.length, !venueScaled)),
-          booths.length,
-        );
-    const nextBooths = booths.map((b, i) => ({
-      ...b,
-      x_pos: slots[i]?.x ?? b.x_pos,
-      y_pos: slots[i]?.y ?? b.y_pos,
-    }));
-    setPositions((p) => ({ ...p, ...layout }));
-    setBooths(nextBooths);
-    const fd = new FormData();
-    fd.set('event_id', eventId);
-    fd.set('lock_id', lock.lockId ?? '');
-    fd.set('positions', JSON.stringify(layout));
-    fd.set('booths', boothsPayload(nextBooths));
-    fd.set('scope', scope);
+    /* 🪑 D · NOTHING IS SAVED YET (seat plan § 4.6): the layout above only says where any table auto arrange would add
+       stands; the engine plans the seats (`previewArrange`), the preview shows it, and only Accept writes — through
+       `acceptArrange`, the ONE save path (one transaction, one Undo). Booths are no longer re-anchored by a run. */
+    const overflowNote =
+      overflow.length > 0
+        ? ` ⚠ ${overflow.length} table${overflow.length === 1 ? '' : 's'} couldn't fit cleanly at the ${aisleM.toFixed(1)} m walkway (${formatCount(Object.keys(solved.placed).length)} of ${formatCount(arranging.length)} fit). Try a narrower walkway, fewer tables, or a bigger room.`
+        : '';
+    askPreview({ scope, layout, before, note: overflowNote, locked: keep });
+  };
+
+  /* 🪑 THE PREVIEW (seat plan § 4.6 · D) — what it is showing, how it was asked for (so a 🔒 asks again the same way),
+     and whether Accept is writing. */
+  type PreviewAsk = { scope: SeatScope; layout: Record<string, { x: number; y: number }>; before: Record<string, { x: number; y: number } | null>; note: string; locked: ReadonlySet<string> };
+  const [arrangePreview, setArrangePreview] = useState<{ ask: PreviewAsk; state: ArrangePreviewState } | null>(null);
+  const [accepting, setAccepting] = useState(false);
+  /** "Couldn't make a plan. Nothing changed." — with Try again (the same ask). */
+  const [arrangeFailed, setArrangeFailed] = useState<PreviewAsk | null>(null);
+  const previewRun = useRef(0);
+  const askPreview = (ask: PreviewAsk) => {
+    const n = ++previewRun.current;
+    setArrangeFailed(null);
+    const arranging = ask.scope === 'all' ? guests.filter((g) => g.seated_table_id && !g.seat_locked).length + unseatedComing : unseatedComing;
+    setArrangePreview({ ask, state: { status: 'working', arranging, locked: ask.locked } });
+    (arrangeCalls?.preview ?? previewArrange)(eventId, { scope: ask.scope === 'all' ? 'everyone' : 'unseated', lockedTableIds: [...ask.locked], positions: ask.layout })
+      .then((view) => {
+        if (n !== previewRun.current) return;
+        setArrangePreview({ ask, state: 'cannotFit' in view ? { status: 'cannot', view, locked: ask.locked } : { status: 'ready', view, locked: ask.locked } });
+      })
+      .catch(() => {
+        if (n !== previewRun.current) return;
+        // Nothing changed — the preview closes and the toast says so, with Try again.
+        setArrangePreview(null);
+        if (inGuests) setArrangeFailed(ask);
+        else setNotice(ARRANGE_FAILED_WORDS);
+      });
+  };
+  const closePreview = () => {
+    previewRun.current += 1;
+    setArrangePreview(null);
+  };
+  /** 🔒 A row's lock: that table stays as it is, and the preview runs again. */
+  const togglePreviewLock = (tableId: string) => {
+    const cur = arrangePreview;
+    if (!cur || accepting) return;
+    const locked = new Set(cur.ask.locked);
+    if (locked.has(tableId)) locked.delete(tableId);
+    else locked.add(tableId);
+    askPreview({ ...cur.ask, locked });
+  };
+  /** A "cannot fit" repair, one tap: a seat on the named table (then the preview runs again), or the Add box for a table. */
+  const repairPreview = (r: SeatRepair) => {
+    const cur = arrangePreview;
+    if (!cur) return;
+    if (r.kind === 'add_seats') {
+      const t = tables.find((x) => x.table_id === r.tableId);
+      if (t) incSeat(t);
+      setTimeout(() => askPreview(cur.ask), SEARCH_WAIT_MS);
+      return;
+    }
+    closePreview();
+    addTable();
+  };
+  /* ✔ ACCEPT — and Take, Fix and Fix all: the engine's plan, written by `acceptArrange` (one transaction), then ONE line
+     with ONE Undo (the same `intent=undo` as every run). No second save path. */
+  const acceptPlan = (
+    planId: string,
+    words: (res: AutoArrangeResult) => string,
+    after?: { positions?: Record<string, { x: number; y: number } | null>; done?: () => void; failed?: () => void },
+  ) => {
+    if (needsEdit() || accepting) return;
+    setAccepting(true);
     startTransition(async () => {
-      const res = await runGated(() => autoArrange(fd));
-      if (!res) return; // lock lost — runGated already dropped us to view-only.
-      // The action persisted everything it was sent — nothing is "unsaved".
+      const res = await runGated(() => (arrangeCalls?.accept ?? acceptArrange)(eventId, planId, { lockId: lock.lockId }), ARRANGE_FAILED_WORDS);
+      setAccepting(false);
+      if (!res) {
+        after?.failed?.();
+        return;
+      }
+      after?.done?.();
       setDirty(new Set());
-      setBoothsDirty(false);
-      // Keep-apart outcome (Phase 3) — only when rules exist.
-      const keepApartNote =
-        res.totalRules > 0
-          ? ` Honored ${res.satisfiedRules}/${res.totalRules} keep-apart rule${res.totalRules === 1 ? '' : 's'}${
-              res.unsatisfiedRules > 0
-                ? ` — couldn't separate ${res.unsatisfiedRules} (not enough room; try more tables).`
-                : '.'
-            }`
-          : '';
-      // Honest overflow (§ 5): if the walkway is too wide for the room, say so —
-      // with the real count that WOULD fit at the 0.6 m Tight floor (a second
-      // solver pass, so the suggestion is true, not a guess).
-      const fitCount = Object.keys(solved.placed).length;
-      const overflowNote =
-        overflow.length > 0
-          ? ` ⚠ ${overflow.length} table${overflow.length === 1 ? "" : "s"} couldn't fit cleanly at the ${aisleM.toFixed(1)} m walkway (${formatCount(fitCount)} of ${formatCount(arranging.length)} fit)${
-              solved.altPlacedAtFloor > fitCount ? ` — at 0.6 m (Tight) ${solved.altPlacedAtFloor} fit` : ''
-            }. Try a narrower walkway, fewer tables, or a bigger room.`
-          : '';
-      // 🪑 What auto arrange could not keep together, or seat at all — SHOWN, never silent (owner 2026-11-02).
-      const fitWords = cannotFitWords(res.cannotFit ?? [], (id) => guests.find((g) => g.guest_id === id)?.name ?? '');
-      const cannotFitNote = fitWords ? ` ⚠ ${fitWords}.` : '';
-      // The counts come from the SERVER (tables it added, guests it could not
-      // seat) — never from this client's guess — so the toast cannot claim
-      // "everyone has a seat" while anyone is still without one.
-      // ONE truthful line + Undo (owner 2026-10-01, the approved phone frame 2):
-      // the counts are the server's; the tables whose people changed (or that
-      // are new) wear a gold ring until the line is dismissed or undone.
+      const positions = after?.positions ?? {};
       setAutoRun({
-        text: autoArrangeSummary({ tablesAdded: res.tablesAdded, seated: res.seated, unseated: res.unseated }) + keepApartNote + overflowNote + cannotFitNote,
+        text: words(res),
         undo:
-          res.addedTableIds.length > 0 || res.seatedGuestIds.length > 0 || Object.keys(layout).length > 0 || (res.restoreSeats?.length ?? 0) > 0
-            ? { addedTableIds: res.addedTableIds, seatedGuestIds: res.seatedGuestIds, positions: before, booths: boothsBefore, restore: res.restoreSeats ?? [] }
+          res.addedTableIds.length > 0 || res.seatedGuestIds.length > 0 || (res.restoreSeats?.length ?? 0) > 0
+            ? { addedTableIds: res.addedTableIds, seatedGuestIds: res.seatedGuestIds, positions, booths: null, restore: res.restoreSeats ?? [] }
             : null,
         changed: new Set(res.changedTableIds),
       });
     });
+  };
+  const acceptPreview = (planId: string) => {
+    const cur = arrangePreview;
+    if (!cur) return;
+    acceptPlan(
+      planId,
+      (res) => autoArrangeSummary({ tablesAdded: res.tablesAdded, seated: res.seated, unseated: res.unseated }) + cur.ask.note,
+      { positions: cur.ask.before, done: () => setArrangePreview(null) },
+    );
   };
 
   // ↩ Undo the last Auto arrange — an intent of the same action (`autoArrange`
@@ -1880,7 +1927,7 @@ export function SeatingEditor({
   const seatedNow = guests.filter((g) => Boolean(g.seated_table_id)).length;
   const askAutoArrange = () => {
     if (!canEdit || tables.length === 0) return;
-    if (seatedNow === 0) return runAutoArrange('unseated');
+    if (seatedNow === 0) return openArrangePreview('unseated');
     setAskArrange(true);
   };
 
@@ -7649,65 +7696,6 @@ export function SeatingEditor({
   const [justTaken, setJustTaken] = useState<ReadonlySet<string>>(() => new Set());
   /** Each guest with the +1s who move with them (`unitOf`, the drag's own rule), once each. */
   const withUnits = (ids: readonly string[]) => [...new Set(ids.flatMap((id) => { const u = unitOf(id); return [u.leadId, ...u.party]; }))];
-  /** Where every group goes: each table's free chairs handed out ONCE across all of them — never two guests on one chair. */
-  const placeAll = (groups: ReadonlyArray<{ tableId: string; guestIds: readonly string[] }>) => {
-    const pool = new Map<string, number[]>();
-    const byTable = new Map<string, Array<Array<{ guestId: string; seat: number }>>>();
-    for (const g of groups) {
-      const t = tables.find((x) => x.table_id === g.tableId);
-      if (!t) return null;
-      const free = pool.get(t.table_id) ?? freeChairsAt(t);
-      if (free.length < g.guestIds.length) return { short: g.guestIds.length };
-      const seats = g.guestIds.map((guestId, i) => ({ guestId, seat: free[i]! }));
-      pool.set(t.table_id, free.slice(g.guestIds.length));
-      byTable.set(t.table_id, [...(byTable.get(t.table_id) ?? []), seats]);
-    }
-    return { byTable };
-  };
-  /** Seat the groups — ONE write per table (`along`, packed to `SEAT_WRITE_MAX` a write) — and say ONE line with ONE
-      Undo once every write has answered, built ONLY from what landed (`settleSeatWrites`): never a planned count. */
-  const seatGroups = (
-    groups: ReadonlyArray<{ tableId: string; guestIds: readonly string[] }>,
-    words: (tableLabel: string, landedIds: readonly string[]) => string,
-  ) => {
-    const plan = placeAll(groups);
-    if (!plan) return false;
-    if ('short' in plan) {
-      setNotice(`Needs ${formatCount(plan.short!)} ${plan.short === 1 ? 'seat' : 'seats'}`);
-      return false;
-    }
-    const ids = groups.flatMap((g) => [...g.guestIds]);
-    // 🔒 Every group's locks are checked BEFORE anything is written — a lock refuses the whole press, nothing half-done.
-    if (refuseLocked(...ids)) return false;
-    const beforeOf = (gid: string) => {
-      const g = guestsById.get(gid);
-      return g ? [{ id: g.guest_id, tableId: g.seated_table_id, seat: g.seat_number }] : [];
-    };
-    const before = new Map(ids.map((id) => [id, beforeOf(id)] as const));
-    setJustTaken((c) => new Set([...c, ...ids]));
-    const writes = packSeatWrites(plan.byTable);
-    let waiting = writes.length;
-    const answers: boolean[] = [];
-    writes.forEach((w, i) => {
-      const t = tables.find((x) => x.table_id === w.tableId)!;
-      const [first, ...rest] = w.seats;
-      seatGuestHere(t, first!.guestId, first!.seat, rest, (ok) => {
-        answers[i] = ok;
-        waiting -= 1;
-        if (waiting > 0) return;
-        const { landed, missed, firstTableId } = settleSeatWrites(writes, answers);
-        // A write that did not land gives its guests back to the strips at once.
-        if (missed.length) setJustTaken((c) => new Set([...c].filter((id) => !missed.includes(id))));
-        // ONE Undo for exactly what landed — never for a write that was refused or failed.
-        if (landed.length) {
-          const back = landed.flatMap((id) => before.get(id) ?? []);
-          const lt = tables.find((x) => x.table_id === firstTableId);
-          setMoveNote({ text: words(lt?.link_group_label?.trim() || lt?.table_label || '', landed), undo: () => { setMoveNote(null); putBack(back); } });
-        }
-      });
-    });
-    return true;
-  };
   const shortOf = (id: string) => {
     const g = guestsById.get(id);
     return g ? g.short_name || firstNameOf(g.name) : '';
@@ -7719,10 +7707,21 @@ export function SeatingEditor({
     setNotice('Tap Edit first — only one person arranges at a time');
     return true;
   };
-  const takeSuggestion = (sug: SeatSuggestion) => {
+  /* ✦ Take, Fix and Fix all save through the engine's plan (`acceptArrange`, seat plan § 4.6 · D): the SAME path as the
+     preview's Accept — one transaction, one Undo. The guests leave every strip at once; a refused plan gives them back. */
+  const takePlan = (planId: string, ids: readonly string[], words: (res: AutoArrangeResult) => string, done?: () => void) => {
     if (needsEdit()) return;
-    const ids = withUnits(sug.guestIds);
-    seatGroups([{ tableId: sug.tableId, guestIds: ids }], (label, got) => `${got.map(shortOf).join(', ')} → ${label}`);
+    setJustTaken((c) => new Set([...c, ...ids]));
+    acceptPlan(planId, words, {
+      done,
+      // Not saved: the guests go back to their strips at once.
+      failed: () => setJustTaken((c) => new Set([...c].filter((id) => !ids.includes(id)))),
+    });
+  };
+  const seatedWords = (tableId: string) => (res: AutoArrangeResult) => `${res.seatedGuestIds.map(shortOf).filter(Boolean).join(', ')} → ${shownNames.get(tableId) ?? ''}`;
+  const takeSuggestion = (sug: SeatSuggestion) => {
+    if (!sug.planId) return;
+    takePlan(sug.planId, withUnits(sug.guestIds), seatedWords(sug.tableId));
   };
   /** A seat check's Fix: seat them (one write, one Undo), or open the table to look. */
   const fixProblem = (p: SeatProblem) => {
@@ -7732,23 +7731,15 @@ export function SeatingEditor({
       if (unit) setFaceOpen(new Set([unit.key]));
       return;
     }
-    if (needsEdit()) return;
-    const ids = withUnits(p.fix.guestIds);
-    if (seatGroups([{ tableId: p.fix.tableId, guestIds: ids }], (label, got) => `${got.map(shortOf).join(', ')} → ${label}`)) setCheckOpen(false);
+    if (!p.fix.planId) return;
+    takePlan(p.fix.planId, withUnits(p.fix.guestIds), seatedWords(p.fix.tableId), () => setCheckOpen(false));
   };
   /** "Fix all": every problem with a seat fix, then ONE Undo that puts everyone back. */
   const fixAllProblems = () => {
-    if (!checkRunData || needsEdit()) return;
-    // Every fix's guests (with their units), each once, placed against ONE pool of free chairs — then written once.
-    const seen = new Set<string>();
-    const groups = checkRunData.problems.flatMap((p) => {
-      if (p.fix.kind !== 'seat') return [];
-      const ids = withUnits(p.fix.guestIds).filter((id) => !seen.has(id));
-      ids.forEach((id) => seen.add(id));
-      return ids.length ? [{ tableId: p.fix.tableId, guestIds: ids }] : [];
-    });
-    // The count is what LANDED (a failed table's guests are not "seated"), never every planned guest.
-    if (seatGroups(groups, (_label, got) => fixAllWords(got.length, formatCount))) setCheckOpen(false);
+    if (!checkRunData?.fixAllPlanId) return;
+    const ids = checkRunData.problems.flatMap((p) => (p.fix.kind === 'seat' ? withUnits(p.fix.guestIds) : []));
+    // The count is what the ONE transaction wrote (`seatedGuestIds`), never every planned guest.
+    takePlan(checkRunData.fixAllPlanId, ids, (res) => fixAllWords(res.seatedGuestIds.length, formatCount), () => setCheckOpen(false));
   };
   /** The strip a card draws: the dry run's suggestion that fits its free chairs, while "Suggest seats on the cards" is on. */
   const cardSuggestion = (unitKey: string) => {
@@ -8219,14 +8210,14 @@ export function SeatingEditor({
   const phoneMore = (
     <>
       {/* ✨ Owner 2026-10-30 (*"The menu does not work properly"* → ONE top row on every view): the old count row's
-          ✨ Auto arrange tile is GONE in Guests, so its run lives here, first in the ⋯ — the SAME `runAutoArrange`, the
+          ✨ Auto arrange tile is GONE in Guests, so its run lives here, first in the ⋯ — the SAME `openArrangePreview` (seat plan D: a preview first), the
           same refusal (Edit first · no tables), its one line + Undo still rising over the thumb row (`seatToast`). */}
       {inGuests ? (
         <>
           <MenuRow
             icon={Sparkles}
             label={isPending ? 'Arranging…' : 'Auto arrange'}
-            hint={canEdit ? 'Seats everyone by the seating rules · Undo after' : 'Tap Edit first — only one person arranges at a time'}
+            hint={canEdit ? 'Shows the plan first · nothing is saved until you accept' : 'Tap Edit first — only one person arranges at a time'}
             onClick={askAutoArrange}
             disabled={!canEdit || tables.length === 0 || isPending}
             emphasized
@@ -8478,6 +8469,8 @@ export function SeatingEditor({
      plain notices ride it too (`notice`), so the foot of the floor carries no strip at all. */
   const seatToast = moveNote
     ? { text: moveNote.text, onUndo: moveNote.undo, onDismiss: () => setMoveNote(null) }
+    : arrangeFailed
+    ? { text: ARRANGE_FAILED_WORDS, onUndo: () => askPreview(arrangeFailed), actionLabel: 'Try again', bad: true, onDismiss: () => setArrangeFailed(null) }
     : floorNote
     ? { text: floorNote.text, onUndo: floorNote.undo, onDismiss: () => setFloorNote(null) }
     : inGuests && notice
@@ -8794,11 +8787,11 @@ export function SeatingEditor({
             </h2>
             <p className="text-sm text-ink/70">
               {formatCount(seatedNow)} {seatedNow === 1 ? 'guest has' : 'guests have'} a seat.
-              {lockedCount > 0 ? ` ${formatCount(lockedCount)} locked ${lockedCount === 1 ? 'seat stays' : 'seats stay'} either way.` : ''} Undo after.
+              {lockedCount > 0 ? ` ${formatCount(lockedCount)} locked ${lockedCount === 1 ? 'seat stays' : 'seats stay'} either way.` : ''} You see the plan first.
             </p>
             <div className="flex flex-col gap-2">
-              <ActionButton tone="brand" main icon={Sparkles} label={`Only the unseated (${formatCount(unseatedComing)})`} onClick={() => runAutoArrange('unseated')} data-seat-arrange-scope="unseated" className="w-full" />
-              <ActionButton tone="neutral" icon={RotateCcw} label="Seat everyone again" onClick={() => runAutoArrange('all')} data-seat-arrange-scope="all" className="w-full" />
+              <ActionButton tone="brand" main icon={Sparkles} label={`Only the unseated (${formatCount(unseatedComing)})`} onClick={() => openArrangePreview('unseated')} data-seat-arrange-scope="unseated" className="w-full" />
+              <ActionButton tone="neutral" icon={RotateCcw} label="Seat everyone again" onClick={() => openArrangePreview('all')} data-seat-arrange-scope="all" className="w-full" />
             </div>
           </div>
         </Sheet>
@@ -10767,6 +10760,19 @@ export function SeatingEditor({
       ) : null}
 
       {/* auto-arrange confirm */}
+      {/* 🪑 D · the auto-arrange preview (seat plan § 4.6): nothing is saved until Accept. */}
+      {arrangePreview ? (
+        <SeatArrangePreview
+          state={arrangePreview.state}
+          nameOf={shortOf}
+          tableName={(id) => shownNames.get(id) ?? 'A table'}
+          accepting={accepting}
+          onLock={togglePreviewLock}
+          onRepair={repairPreview}
+          onAccept={acceptPreview}
+          onClose={closePreview}
+        />
+      ) : null}
       {confirmAuto ? (
         /* 📐 DESIGN TEMPLATE (14 Nov 2026, rule 9): the house Sheet — handle, title, ✕, equal-width buttons at the foot. */
         <Sheet open onClose={() => setConfirmAuto(false)} labelledById="seat-auto-confirm-title" rise>

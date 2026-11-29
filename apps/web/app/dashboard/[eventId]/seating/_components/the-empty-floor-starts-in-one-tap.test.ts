@@ -104,7 +104,9 @@ test('4 · only the lab stands in for the floor’s writes', () => {
     }
   };
   walk(root);
-  assert.deepEqual(providers, ['dev/guests-lab/lab-seat-floor.tsx']);
+  // The app never provides the stand-ins: only developer labs (app/dev, never shipped) do — the empty floor's lab, and
+  // since seat plan D the dry-run lab, whose preview needs the plan editable to be walked.
+  assert.deepEqual(providers.sort(), ['dev/guests-lab/lab-dry-run.tsx', 'dev/guests-lab/lab-seat-floor.tsx']);
   const ed = code('seating-editor.tsx');
   for (const w of ['createTable', 'buildSeatingDraft', 'deleteTable', 'updateTablePosition']) {
     assert.match(ed, new RegExp(`floorWrites\\?\\.${w} \\?\\? ${w}\\)`), `${w}: the shipped action is not the default`);

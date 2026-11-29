@@ -170,7 +170,7 @@ test('the seating page passes the dry run to the editor from its own reads: no n
   // ONE prop, ONE shape: the feed of the engine's own view — and the loader after every change is the shipped call.
   assert.match(editor, /dryRun\?: SeatDryRunFeed \| null;/);
   assert.equal(editor.match(/^  dryRun\?:/gm)?.length, 1, 'the editor has two dryRun props again');
-  assert.match(editor, /import \{ dryRun as askDryRun \} from '\.\.\/seat-plan-calls';/, 'the editor is not wired to the engine');
+  assert.match(editor, /import \{[^}]*\bdryRun as askDryRun\b[^}]*\} from '\.\.\/seat-plan-calls';/, 'the editor is not wired to the engine');
   assert.match(editor, /const loadDryRun = useMemo\(\(\) => \(hasDryRun \? \(feedLoad \?\? \(\(\) => askDryRun\(eventId\)\)\) : null\), \[hasDryRun, feedLoad, eventId\]\);/, 'the loader is disconnected');
   assert.match(editor, /loadDryRun\(\)\s*\.then\(\(view\) => \{\s*if \(n === checkRun\.current\) setSeatCheck\(seatCheckFromView\(view\)\);/, 'a reloaded view is not drawn');
   assert.match(editor, /useState<SeatCheckState>\(\(\) => \(dryRun\?\.first \? seatCheckFromView\(dryRun\.first\) : \{ status: 'idle' \}\)\)/, 'the first paint ignores the page\'s read');
@@ -190,7 +190,9 @@ test('the engine\'s view drawn by the UI: a move fix seats its guests at its tab
   assert.ok(state.status === 'read');
   assert.deepEqual(state.run.suggestions.map((s) => [s.tableId, s.guestIds]), [[view.status === 'ok' ? view.suggestions[0]!.tableId : '', ['new']]]);
   const p = state.run.problems.find((x) => x.kind === 'plus_one_apart');
-  assert.deepEqual(p?.fix, { kind: 'seat', tableId: 't1', guestIds: ['ana+1'] });
+  assert.ok(p?.fix.kind === 'seat' && typeof p.fix.planId === 'string' && p.fix.planId.length > 0, 'a Fix carries no engine plan for acceptArrange');
+  assert.deepEqual({ ...p.fix, planId: 'x' }, { kind: 'seat', tableId: 't1', guestIds: ['ana+1'], planId: 'x' });
+  assert.ok(state.run.suggestions.every((sug) => typeof sug.planId === 'string'), 'a suggestion carries no engine plan for Take');
   assert.equal(seatCheckLine(state)?.words, `${state.run.problems.length} to look at`);
   // Failed, in either form, is never "All good".
   const failed = seatCheckFromView({ status: 'failed', line: 'Couldn’t check seats · Try again' });

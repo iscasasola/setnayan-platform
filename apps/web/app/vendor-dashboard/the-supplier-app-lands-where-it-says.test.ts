@@ -28,6 +28,7 @@ import React from 'react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from '@/lib/strip-comments';
+import { legacyRedirectTarget } from '@/lib/legacy-redirects';
 import {
   CUSTOMER_LANDINGS,
   customerLandingHref,
@@ -131,13 +132,18 @@ test('1d · the "to come in" number lands on payday, in view', async () => {
 
 test('1e · the redirect stubs name their fold too (old links, emails, notifications)', async () => {
   for (const key of STUBS) {
-    const mod = await import(`./${key}/page`);
     let url = '';
-    try {
-      await mod.default({ searchParams: Promise.resolve({}) });
-    } catch (e) {
-      // next/navigation's redirect throws; the digest carries the target.
-      url = String((e as { digest?: string }).digest ?? '').split(';')[2] ?? '';
+    if (key === 'payday') {
+      // 🔁 S10 (27 Nov walk): /payday is no longer a page — the middleware forwards it (`lib/legacy-redirects.ts`).
+      url = legacyRedirectTarget(`/vendor-dashboard/${key}`) ?? '';
+    } else {
+      const mod = await import(`./${key}/page`);
+      try {
+        await mod.default({ searchParams: Promise.resolve({}) });
+      } catch (e) {
+        // next/navigation's redirect throws; the digest carries the target.
+        url = String((e as { digest?: string }).digest ?? '').split(';')[2] ?? '';
+      }
     }
     assert.match(url, /^\/vendor-dashboard\/customers\?tab=/, `${key} stub did not redirect to the hub: ${url}`);
     assert.ok(url.endsWith(CUSTOMER_LANDINGS[key].anchor), `${key} stub drops the user at the top of the roster: ${url}`);

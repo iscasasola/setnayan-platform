@@ -11,6 +11,7 @@
  * a day count against a threshold of its own.
  */
 import { OTHER_BUCKET, bucketLabel, type EventMoney, type MoneyLine } from './budget-truth';
+import { paymentsStillOwed } from './payments-still-owed';
 
 /** The summary's ONE "Next" line — the earliest dated payment still owed. */
 export type NextPayment = {
@@ -256,8 +257,9 @@ export function buildBudgetList(money: EventMoney): BudgetList {
       const first = lines[0]!;
       const name = first.vendorName?.trim() || first.label;
       const owedPhp = sumPhp(lines.map((l) => l.stillOwedPhp));
-      const dues: SupplierDue[] = lines
-        .filter((l) => l.dueDate !== null && l.stillOwedPhp > 0)
+      // 💸 The dated payments of the ONE list Home's Budget card counts too (`paymentsStillOwed`, N4 29 Nov).
+      const dues: SupplierDue[] = paymentsStillOwed(lines)
+        .filter((l) => l.dueDate !== null)
         .map((l) => ({ label: l.label, dueDate: l.dueDate!, amountPhp: l.stillOwedPhp }))
         .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || b.amountPhp - a.amountPhp);
       return {

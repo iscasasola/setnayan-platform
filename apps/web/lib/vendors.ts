@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { WEDDING_TILE_LABEL, type WeddingTile } from '@/lib/taxonomy';
 import { withBookedByPayment, type PaymentFact } from '@/lib/booked-by-payment';
+import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 import { mergeBookingMoney, readBookingMoney, type BookingMoneyColumn } from '@/lib/event-vendor-money';
 
 export type VendorCategory =
@@ -199,12 +200,8 @@ export const VENDOR_STATUSES: ReadonlyArray<VendorStatus> = [
  * vendors are offered) and by saveBooths' cross-event validation (a booth may
  * only link a booked vendor of the SAME event).
  */
-export const BOOKED_VENDOR_STATUSES = [
-  'contracted',
-  'deposit_paid',
-  'delivered',
-  'complete',
-] as const satisfies ReadonlyArray<VendorStatus>;
+// 📌 The ONE booked set (lib/booked-status.ts), under this module's old name.
+export const BOOKED_VENDOR_STATUSES = BOOKED_EVENT_VENDOR_STATUSES satisfies ReadonlyArray<VendorStatus>;
 
 /**
  * A booked vendor as offered in the seating booth picker — the minimal shape the

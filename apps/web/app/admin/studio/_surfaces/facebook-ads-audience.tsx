@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { SubmitButton } from '@/app/_components/submit-button';
+import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { FormRows, TypedRow } from '@/app/_components/form-row';
 import { saveAudiencePreset, searchMetaAudience } from '@/app/admin/social-queue/ads-actions';
 import { META_AGE_MAX, META_AGE_MIN, audienceProblem, type AdAudience } from '@/lib/social/meta-ads/plan';
@@ -17,6 +18,8 @@ const input = 'min-h-11 w-full rounded-md border border-ink/15 bg-transparent px
 const chip = 'inline-flex min-h-9 items-center gap-1 rounded-full bg-ink/[0.06] pl-3 pr-1 text-sm';
 
 export const EMPTY_AUDIENCE: AdAudience = { locations: [], interests: [], age_min: 21, age_max: 55 };
+
+const RADIUS_OPTIONS = [10, 25, 40, 80].map((km) => ({ key: String(km), label: `+${km} km` }));
 
 type Item = { id: string; name: string; type?: 'region' | 'city' };
 
@@ -66,20 +69,16 @@ export function AudiencePicker({ value, onChange }: { value: AdAudience; onChang
               <li key={l.key} className={chip}>
                 {l.name}
                 {l.type === 'city' ? (
-                  <select
-                    aria-label={`Distance around ${l.name}`}
-                    value={l.radius_km ?? 10}
-                    onChange={(e) =>
-                      onChange({ ...value, locations: value.locations.map((x) => (x.key === l.key ? { ...x, radius_km: Number(e.target.value) } : x)) })
+                  <PickMenu
+                    label={`Distance around ${l.name}`}
+                    value={String(l.radius_km ?? 10)}
+                    options={RADIUS_OPTIONS}
+                    onPick={(k) =>
+                      onChange({ ...value, locations: value.locations.map((x) => (x.key === l.key ? { ...x, radius_km: Number(k) } : x)) })
                     }
-                    className="min-h-9 rounded bg-transparent text-sm"
-                  >
-                    {[10, 25, 40, 80].map((km) => (
-                      <option key={km} value={km}>
-                        +{km} km
-                      </option>
-                    ))}
-                  </select>
+                    dataAttr="data-ad-radius"
+                    compact
+                  />
                 ) : null}
                 <button
                   type="button"

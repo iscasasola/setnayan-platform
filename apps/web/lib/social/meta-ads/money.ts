@@ -168,11 +168,5 @@ export function newAdCode(random: () => number = Math.random): string {
   return `ad-${s}`;
 }
 
-/** ₱ with thousands separators; whole pesos unless there are centavos. */
-export function peso(n: number): string {
-  const whole = Number.isInteger(round2(n));
-  return `₱${round2(n).toLocaleString('en-PH', {
-    minimumFractionDigits: whole ? 0 : 2,
-    maximumFractionDigits: 2,
-  })}`;
-}
+/** Money as people read it: one shared formatter (lib/php.ts), re-exported where the ads code already looks. */
+export { formatPhp as peso } from '@/lib/php';

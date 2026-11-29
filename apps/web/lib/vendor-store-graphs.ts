@@ -1,3 +1,4 @@
+import type { ShopReviewTotals } from '@/lib/shop-review-totals';
 import { formatCount } from '@/lib/format-number';
 import { formatPhpRounded } from '@/lib/php';
 import { bucketInstants, dayBuckets, monthBuckets, type GrowthWindow } from '@/lib/analytics-growing';
@@ -238,4 +239,6 @@ export type StoreGraphs = {
   revmonth: MonthCountPoint[] | null;
   substars: SubStars | null;
   replied: Replied | null;
+  /** ⭐ How many reviews the shop has, couples' and guests' (`readShopReviewTotals`) — so the couples-only graphs never say "your first review" to a shop guests have reviewed. null = unread. */
+  reviewTotals: ShopReviewTotals | null;
 };

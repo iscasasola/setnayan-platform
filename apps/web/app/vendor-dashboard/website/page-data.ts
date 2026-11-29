@@ -25,6 +25,8 @@ import { shopBadges, trackerSummary, type ShopBadge } from '@/lib/shop-badges';
 import { countPortfolioPhotos } from '@/lib/portfolio-count-label';
 import { shopCountSinceIso } from '@/lib/shop-count-window';
 import { shopRatingOf } from '@/lib/shop-rating';
+import { readShopReviewTotals } from '@/lib/shop-review-totals.server';
+import type { ShopReviewTotals } from '@/lib/shop-review-totals';
 
 /**
  * YOUR PAGE — what the page editor needs, read once (simpler supplier dashboard step 5).
@@ -66,6 +68,8 @@ export type PageData = {
   yearsLabel: string | null;
   rating: number | null;
   reviewCount: number | null;
+  /** ⭐ Couples' and guests' reviews, the ONE read every shop screen asks (`readShopReviewTotals`). null = unread. */
+  reviewTotals: ShopReviewTotals | null;
   /** 📌 Couples who opened the page in the last 30 days (v13 Shop › Page's first figure). null = unread, never 0. */
   views30: number | null;
   saved: PageSaved;
@@ -170,6 +174,10 @@ export async function loadPageData(supabase: SupabaseClient, profile: VendorProf
     logQueryError('VendorPage.guestReviews', err, { vendorId });
     return { state: 'refused' };
   });
+  const reviewTotalsRead = readShopReviewTotals(supabase, createAdminClient(), vendorId).catch((err: unknown) => {
+    logQueryError('VendorPage.reviewTotals', err, { vendorId });
+    return null;
+  });
   const storiesRead = (async () => {
     try {
       const bookings = await fetchVendorPoolBookings(supabase, vendorId);
@@ -251,7 +259,7 @@ export async function loadPageData(supabase: SupabaseClient, profile: VendorProf
     return null;
   });
 
-  const [own, reviews, stories, domains, vocab, portfolio, storeShell, badgeFacts, views30, guestReviews] = await Promise.all([
+  const [own, reviews, stories, domains, vocab, portfolio, storeShell, badgeFacts, views30, guestReviews, reviewTotals] = await Promise.all([
     ownRead,
     reviewsRead,
     storiesRead,
@@ -262,6 +270,7 @@ export async function loadPageData(supabase: SupabaseClient, profile: VendorProf
     badgesRead,
     views30Read,
     guestReviewsRead,
+    reviewTotalsRead,
   ]);
 
   const shopRating = shopRatingOf(badgeFacts.trusted);
@@ -322,6 +331,7 @@ export async function loadPageData(supabase: SupabaseClient, profile: VendorProf
     // Unread → null ("Could not be read just now"); no trusted review → 0 ("No reviews yet").
     rating: shopRating.state === 'unread' ? null : shopRating.state === 'rated' ? shopRating.average : 0,
     reviewCount: shopRating.state === 'unread' ? null : shopRating.state === 'rated' ? shopRating.count : 0,
+    reviewTotals,
     views30,
     saved,
     services,

@@ -89,6 +89,7 @@ export default async function YourPage({
           yearsLabel: d.yearsLabel,
           rating: d.rating,
           reviewCount: d.reviewCount,
+          reviewTotals: d.reviewTotals,
           saved: d.saved,
           services: d.services,
           portfolio: d.portfolio,

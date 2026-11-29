@@ -583,6 +583,7 @@ function pageFixture(who: Who): PageClientData {
     yearsLabel: `${2026 - f.since} yrs in business`,
     rating: f.rating,
     reviewCount: f.reviews,
+    reviewTotals: { hosts: f.reviews, guests: 0 },
     saved: pageSavedFrom(
       { ...DEFAULT_MICROSITE, about: f.about, featuredServiceIds: f.services.slice(0, 1) },
       f.services,

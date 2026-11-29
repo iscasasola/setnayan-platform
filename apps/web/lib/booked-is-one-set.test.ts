@@ -16,7 +16,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { stripComments } from './strip-comments';
 
-import { BOOKED_EVENT_VENDOR_STATUSES, isBookedStatus } from './booked-status';
+import { BOOKED_EVENT_VENDOR_STATUSES, bookedSupplierCount, isBookedStatus } from './booked-status';
 import { BOOKED_EVENT_VENDOR_STATUSES as COORDINATOR_SET, isBookedEventVendorStatus } from './coordinator-trade';
 import { BOOKED_VENDOR_STATUSES as SEATING_SET } from './vendors';
 import { BOOKED_VENDOR_STATUSES as DELETION_SET } from './event-deletion-gate';
@@ -100,4 +100,25 @@ test('C2 · each count names its unit (owner: keep both, name the unit)', () => 
   assert.doesNotMatch(row, /of \$\{formatCount\(s\.of\)\} booked`/, 'a bare "N of M booked" leaves the unit to a guess');
   const dash = code('app/dashboard/[eventId]/_components/event-dashboard.tsx');
   assert.match(dash, /of \$\{formatCount\(totalLockableCategories\)\} categories booked`/);
+});
+
+test('item 4 (walkthrough 29 Nov) · Book counts every booked supplier, as Home and Build do', async () => {
+  // Event E: 9 suppliers contracted (their first payment still due) + 3 paid. Home and Build counted 12; Book said
+  // "3 booked · 9 waiting", leaving out the 9 the one set calls booked.
+  const { teamCountsLine, teamRows } = await import('./your-team-rows');
+  const statuses = [...Array(9).fill('contracted'), ...Array(3).fill('deposit_paid')] as string[];
+  const vendorRows = statuses.map((status, i) => ({ vendor_id: `v${i}`, status }));
+  assert.equal(bookedSupplierCount(vendorRows), 12);
+  const facts = statuses.map((status, i) => ({
+    vendorId: `v${i}`,
+    name: `Supplier ${i}`,
+    status,
+    depositStep: status === 'contracted' ? ('due' as const) : null,
+  }));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const rows = teamRows(facts as any, { eventId: 'e', today: '2026-11-29' } as any);
+  assert.equal(teamCountsLine(rows).booked, 12, 'Book’s count leaves out a booked supplier still owed its first payment');
+  const body = code('app/dashboard/[eventId]/vendors/_components/booked-body.tsx');
+  assert.match(body, /\{formatCount\(booked\.length\)\} booked/);
+  assert.doesNotMatch(body, /r\.pill\.text === BOOK_STATUS_BOOKED\)\.length\)\} booked/);
 });

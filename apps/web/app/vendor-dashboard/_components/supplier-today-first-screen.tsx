@@ -28,6 +28,7 @@ import { RENEW_PAPERS_HREF } from '@/lib/papers-renewal';
 import { type ShopPill, type SupplierNextTarget, type TodayNeed, type TodayRowIcon } from '@/lib/supplier-today';
 import { vendorBookingFeePayPath } from '@/lib/vendor-booking-fees';
 import { customerLandingHref } from '@/app/vendor-dashboard/customers/anchors';
+import { routes } from '@/lib/routes';
 import { customerCardHref, supplierChatHref } from '@/lib/upcoming-schedule-door';
 import { fromToday } from '@/lib/picked-client-close';
 import { EventsYouRunRows } from './events-you-run-rows';
@@ -85,7 +86,7 @@ export function nextHref(t: SupplierNextTarget): string {
     }
     case 'dates': {
       // "See the month" — Customers › Dates (S-PR3), the month and its days.
-      const href = '/vendor-dashboard/customers?seg=dates';
+      const href = routes.vendorDashboard.customers({ seg: 'dates' });
       return href;
     }
     case 'day': {
@@ -446,7 +447,7 @@ export function SupplierTodayFirstScreen({
 
       {/* ③ COMING UP — the next three booked events (Setnayan and outside), each opening its day. */}
       <div data-today-coming-up data-tour="today-coming-up">
-        <TodayEyebrow door={{ label: 'All dates', href: '/vendor-dashboard/customers?seg=dates' }}>Coming up</TodayEyebrow>
+        <TodayEyebrow door={{ label: 'All dates', href: routes.vendorDashboard.customersWholeMonth() }}>Coming up</TodayEyebrow>
         {comingUp.length === 0 && comingUpUnread ? (
           <div className="[&>a:first-child]:border-t-0">
             <TodayRow href="/vendor-dashboard" label="Couldn’t load your bookings" line="Refresh in a moment to try again" rowIcon="calendar" marker="coming-up-unread" />

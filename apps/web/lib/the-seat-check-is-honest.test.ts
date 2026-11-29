@@ -7,7 +7,7 @@
  *   2 · the Sheet's "All good" lists only the checks a READ dry run found clean; "Fix all" only when a fix can seat;
  *   3 · a card's suggestion must fit its free chairs; the strip says "Seat N";
  *   4 · no engine (`dryRun` absent) → no strip, no line, no switch; a take / Fix seats the unit in ONE write
- *       (`seatGuestHere` with `along`) with ONE Undo; "Fix all" is one Undo for everyone;
+ *       — since seat plan D (§ 4.6) the engine's plan through `acceptArrange`, ONE transaction — with ONE Undo; "Fix all" is one Undo for everyone;
  *   5 · no guest name goes to any outside AI — the smart layer's files make no network call of their own.
  *
  * SABOTAGE (each seen red, then restored): `seatCheckLine` returning "All good" for a failed run → 1 · the strip drawn
@@ -62,7 +62,7 @@ test('2 · "All good" only from a READ run; "Fix all" only when something can be
   assert.deepEqual(seatChecksAllGood(run), ['household_split', 'elders_near_speaker', 'rsvp_alone']);
   assert.equal(SEAT_CHECK_GOOD.table_over, 'No table is over its seats');
   assert.match(ED, /\{checkRunData \? \(\s*<SeatCheckSheet/, 'the Sheet opens without a read run');
-  assert.match(UI, /\{fixable > 0 \? \(\s*<ActionButton tone="brand" main icon=\{Wand2\} label="Fix all"/, 'Fix all is drawn with nothing to fix');
+  assert.match(UI, /\{fixable > 0 && run\.fixAllPlanId \? \(\s*<ActionButton tone="brand" main icon=\{Wand2\} label="Fix all"/, 'Fix all is drawn with nothing to fix (or no engine plan for it)');
   assert.match(UI, /label=\{p\.fix\.kind === 'seat' \? 'Fix' : 'Review'\}/, 'a problem has more than one press, or none');
 });
 
@@ -80,30 +80,21 @@ test('4 · no engine → nothing drawn; a take or a Fix is ONE write and ONE Und
   assert.match(ED, /if \(!suggestOn \|\| !checkRunData\) return null;/, 'a strip is drawn with no read run');
   assert.match(ED, /\{dryRun \? \(\s*<MenuRow\s+icon=\{Sparkles\}\s+label="Suggest seats on the cards"/, 'the switch is drawn with no engine');
   assert.match(ED, /\.catch\(\(\) => \{\s*if \(n === checkRun\.current\) setSeatCheck\(\{ status: 'failed' \}\);/, 'a failed dry run is not said');
-  // ONE write per table (`along`), and the Undo line only once every write has LANDED (`onSaved`).
-  const groups = ED.slice(ED.indexOf('const seatGroups = '), ED.indexOf('const shortOf = '));
-  assert.match(groups, /const writes = packSeatWrites\(plan\.byTable\);/, 'a table is written past the server cap');
-  assert.match(groups, /seatGuestHere\(t, first!\.guestId, first!\.seat, rest, \(ok\) => \{/, 'a unit is seated in more than one write');
-  // Locks for EVERY group before anything is written; ONE Undo for exactly what landed; a refused table's guests come back.
-  assert.match(groups, /if \(refuseLocked\(\.\.\.ids\)\) return false;[\s\S]*seatGuestHere\(/, 'a lock is found only after other tables were written');
-  assert.match(groups, /const \{ landed, missed, firstTableId \} = settleSeatWrites\(writes, answers\);/, 'the Undo covers writes that never landed');
-  assert.match(groups, /const back = landed\.flatMap\(\(id\) => before\.get\(id\) \?\? \[\]\);/, 'the Undo covers writes that never landed');
-  assert.match(groups, /if \(waiting > 0\) return;/, 'the line waits for a write that will never answer');
-  assert.match(groups, /if \(missed\.length\) setJustTaken\(\(c\) => new Set\(\[\.\.\.c\]\.filter\(\(id\) => !missed\.includes\(id\)\)\)\);/, 'refused guests stay hidden');
-  assert.match(groups, /undo: \(\) => \{ setMoveNote\(null\); putBack\(back\); \}/, 'no Undo for what landed');
-  // Every way out of seatGuestHere answers onDone — a write refused before it is sent still counts down.
-  assert.match(ED, /if \(!canEdit\) return onDone\?\.\(false\);\s*if \(refuseLocked\(guestId, \.\.\.along\.map\(\(x\) => x\.guestId\)\)\) return onDone\?\.\(false\);/);
-  assert.match(ED, /onDone\?\.\(res !== null && !saidLocked\(res\)\);/, 'onDone says landed for a failed or refused write');
-  // Fix all: every placement worked out against ONE pool of free chairs before anything is written (no double-booking).
-  const place = ED.slice(ED.indexOf('const placeAll = '), ED.indexOf('const seatGroups = '));
-  assert.match(place, /const free = pool\.get\(t\.table_id\) \?\? freeChairsAt\(t\);/, 'two fixes can take the same chair');
-  assert.match(place, /pool\.set\(t\.table_id, free\.slice\(g\.guestIds\.length\)\);/);
+  // 🪑 Seat plan D (§ 4.6): a take, a Fix and Fix all are the engine's plan, written by `acceptArrange` — ONE transaction
+  // (`apply_seat_plan`, which re-checks every hard rule, locks included) and ONE Undo, the same path as the preview's Accept.
+  const take = ED.slice(ED.indexOf('const takePlan = '), ED.indexOf('const takeSuggestion = '));
+  assert.match(take, /setJustTaken\(\(c\) => new Set\(\[\.\.\.c, \.\.\.ids\]\)\);\s*acceptPlan\(planId, words, \{/, 'a take is not the engine’s plan');
+  assert.match(take, /failed: \(\) => setJustTaken\(\(c\) => new Set\(\[\.\.\.c\]\.filter\(\(id\) => !ids\.includes\(id\)\)\)\)/, 'refused guests stay hidden');
+  const accept = ED.slice(ED.indexOf('const acceptPlan = ('), ED.indexOf('const acceptPreview = '));
+  assert.match(accept, /\(arrangeCalls\?\.accept \?\? acceptArrange\)\(eventId, planId, \{ lockId: lock\.lockId \}\)/, 'a second save path');
+  assert.match(accept, /if \(!res\) \{\s*after\?\.failed\?\.\(\);\s*return;/, 'a failed accept reads as done');
+  assert.match(accept, /\{ addedTableIds: res\.addedTableIds, seatedGuestIds: res\.seatedGuestIds, positions, booths: null, restore: res\.restoreSeats \?\? \[\] \}/, 'no Undo for what was written');
+  assert.doesNotMatch(ED, /const seatGroups = |const placeAll = /, 'the old fix-by-fix writes came back');
   const all = ED.slice(ED.indexOf('const fixAllProblems = '), ED.indexOf('const cardSuggestion = '));
-  assert.match(all, /seatGroups\(groups,/, 'Fix all writes fix by fix again');
-  assert.doesNotMatch(all, /for \(const f of seats\) if \(seatTogether/, 'Fix all writes fix by fix again');
+  assert.match(all, /takePlan\(checkRunData\.fixAllPlanId, ids,/, 'Fix all is not ONE plan');
   // A take (and a Fix) moves each guest's whole unit — the drag's own rule.
   assert.match(ED, /const withUnits = \(ids: readonly string\[\]\) => \[\.\.\.new Set\(ids\.flatMap\(\(id\) => \{ const u = unitOf\(id\); return \[u\.leadId, \.\.\.u\.party\]; \}\)\)\];/);
-  assert.match(ED.slice(ED.indexOf('const takeSuggestion = ')), /const ids = withUnits\(sug\.guestIds\);/, 'a take leaves the +1 behind');
+  assert.match(ED.slice(ED.indexOf('const takeSuggestion = ')), /takePlan\(sug\.planId, withUnits\(sug\.guestIds\), seatedWords\(sug\.tableId\)\);/, 'a take leaves the +1 behind');
   // Just taken → gone from every strip at once; the dry run is asked once the plan settles.
   assert.match(ED, /sug\.guestIds\.every\(\(id\) => !justTaken\.has\(id\) && !guestsById\.get\(id\)\?\.seated_table_id\)/, 'a just-taken suggestion stays on the card');
   assert.match(ED, /const t = setTimeout\(\(\) => \{\s*runSeatCheck\(\);[\s\S]{0,120}\}, SEARCH_WAIT_MS\);/, 'the dry run is asked on every change, not once things settle');
@@ -139,18 +130,11 @@ test('7 · a partial Fix all says what LANDED: 3 tables, 6 guests, table 2 fails
   // The first table failed → the line names the first table that LANDED, never the planned first.
   assert.equal(settleSeatWrites(writes, [false, true, true]).firstTableId, 't2');
   assert.deepEqual(settleSeatWrites(writes, [false, false, false]), { landed: [], missed: ['a', 'b', 'c', 'd', 'e', 'f'], firstTableId: null });
-  // The editor builds the line from `landed`, never from the planned groups.
+  // The editor builds the line from what the ONE transaction wrote (`seatedGuestIds`), never from the planned groups.
   const all = ED.slice(ED.indexOf('const fixAllProblems = '), ED.indexOf('const cardSuggestion = '));
-  assert.match(all, /seatGroups\(groups, \(_label, got\) => fixAllWords\(got\.length, formatCount\)\)/, 'Fix all counts every planned guest');
+  assert.match(all, /\(res\) => fixAllWords\(res\.seatedGuestIds\.length, formatCount\)/, 'Fix all counts every planned guest');
   assert.doesNotMatch(all, /groups\.reduce\(/, 'Fix all counts every planned guest');
-  const groups = ED.slice(ED.indexOf('const seatGroups = '), ED.indexOf('const shortOf = '));
-  assert.match(groups, /const lt = tables\.find\(\(x\) => x\.table_id === firstTableId\);/, 'the line names a table that did not land');
-  assert.match(groups, /words\(lt\?\.link_group_label\?\.trim\(\) \|\| lt\?\.table_label \|\| '', landed\)/, 'the line is not built from what landed');
-  assert.doesNotMatch(groups, /firstTable = tables\.find\(\(x\) => x\.table_id === groups\[0\]/, 'the line names the planned first table');
-  for (const fn of ['const takeSuggestion = ', 'const fixProblem = ']) {
-    const body = ED.slice(ED.indexOf(fn), ED.indexOf(fn) + 900);
-    assert.match(body, /\(label, got\) => `\$\{got\.map\(shortOf\)\.join\(', '\)\} → \$\{label\}`/, `${fn} names guests that did not land`);
-  }
+  assert.match(ED, /const seatedWords = \(tableId: string\) => \(res: AutoArrangeResult\) => `\$\{res\.seatedGuestIds\.map\(shortOf\)/, 'a take names guests that were not written');
 });
 
 test('8 · no guest dropped past the cap: writes are packed to SEAT_WRITE_MAX and the server refuses, never truncates', () => {

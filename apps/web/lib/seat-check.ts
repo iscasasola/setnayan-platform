@@ -21,13 +21,17 @@ export type SeatSuggestion = {
   guestIds: readonly string[];
   /** Why, in plain words (the solver's score terms): "Santos family · 2 parties · groom's side". */
   reason: string;
+  /** The engine's plan for exactly this seat (`acceptArrange` writes it in one transaction). Absent = no plan to take. */
+  planId?: string;
 };
 
 /** The engine's own five kinds (lib/seat-plan-dry-run.ts) — one name for each, on both sides. */
 export type SeatProblemKind = EngineProblemKind;
 
 /** A problem's one press: seat these guests at that table, or open the table to look. */
-export type SeatProblemFix = { kind: 'seat'; tableId: string; guestIds: readonly string[] } | { kind: 'review'; tableId: string };
+export type SeatProblemFix =
+  | { kind: 'seat'; tableId: string; guestIds: readonly string[]; /** The engine's plan for this fix (`acceptArrange`). */ planId?: string }
+  | { kind: 'review'; tableId: string };
 
 export type SeatProblem = {
   kind: SeatProblemKind;
@@ -38,7 +42,12 @@ export type SeatProblem = {
   fix: SeatProblemFix;
 };
 
-export type DryRun = { suggestions: readonly SeatSuggestion[]; problems: readonly SeatProblem[] };
+export type DryRun = {
+  suggestions: readonly SeatSuggestion[];
+  problems: readonly SeatProblem[];
+  /** "Fix all" as ONE engine plan (`acceptArrange`); null when no problem has a safe move. */
+  fixAllPlanId?: string | null;
+};
 
 /** What the plan knows about its own check: not run yet, read, or failed (never a false "All good"). */
 export type SeatCheckState = { status: 'idle' } | { status: 'read'; run: DryRun } | { status: 'failed' };
@@ -60,12 +69,13 @@ export function seatCheckFromView(view: DryRunView): SeatCheckState {
   return {
     status: 'read',
     run: {
-      suggestions: view.suggestions.map((s) => ({ tableId: s.tableId, guestIds: s.guestIds, reason: s.reason })),
+      suggestions: view.suggestions.map((s) => ({ tableId: s.tableId, guestIds: s.guestIds, reason: s.reason, planId: s.planId })),
+      fixAllPlanId: view.fixAllPlanId,
       problems: view.problems.map((p): SeatProblem => {
         const tableId = p.tableId || null;
         const fix: SeatProblemFix =
           p.fix.kind === 'move' && p.fix.guestIds.length > 0
-            ? { kind: 'seat', tableId: p.fix.tableId, guestIds: p.fix.guestIds }
+            ? { kind: 'seat', tableId: p.fix.tableId, guestIds: p.fix.guestIds, planId: p.fix.planId }
             : { kind: 'review', tableId: p.tableId };
         return { kind: p.kind, guestIds: p.guestIds, tableId, reason: p.reason, fix };
       }),

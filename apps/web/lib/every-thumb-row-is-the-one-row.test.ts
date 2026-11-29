@@ -109,6 +109,42 @@ describe('the row draws one order', () => {
     expect(html.indexOf('aria-hidden')).toBeLessThan(html.indexOf('data-thumb-seat="action"'));
   });
 
+  it('🔤 S9 · the worded action seat shows its word beside the icon, 44 px tall; a plain node seat stays icon only', () => {
+    const btn = createElement('button', { className: 'ab' }, createElement('svg', { 'aria-hidden': true }), createElement('span', { className: 'lbl' }, 'Log a payment'));
+    const worded = renderToStaticMarkup(createElement(ThumbRow, { name: 'money', action: { node: btn, worded: true } }));
+    assert.deepEqual(seats(worded), ['action']);
+    expect(worded).toMatch(/<span class="[^"]*\bactionWorded\b[^"]*" data-thumb-seat="action" data-thumb-worded="">/);
+    const plain = renderToStaticMarkup(createElement(ThumbRow, { name: 'money', action: { node: btn } }));
+    expect(plain).toMatch(/<span class="[^"]*\bactionNode\b[^"]*" data-thumb-seat="action">/);
+    expect(plain).not.toContain('data-thumb-worded');
+    // The CSS: the plain seat hides the word (icon only); the worded seat keeps it and is never shorter than 44 px.
+    const css = read('components/thumb-row.module.css');
+    expect(css).toMatch(/\.actionNode :global\(\.ab \.lbl\) \{ display: none; \}/);
+    const rule = css.match(/\.actionWorded :global\(\.ab\) \{([^}]*)\}/)?.[1] ?? '';
+    expect(rule).toMatch(/min-height: 44px/);
+    expect(rule).not.toMatch(/display: none/);
+    assert.doesNotMatch(css, /\.actionWorded[^{]*\.lbl/, 'something hides the worded seat\'s word');
+  });
+
+  it('🔤 S9 · the worded seat is a NAMED exception — only the screens listed here may use it', () => {
+    /* Owner, 29 Nov 2026: Money's "Log a payment" shows its word — the one exception to icon-only. A new screen that
+       wants a worded seat needs the owner's word and a row here, never a quiet `worded: true`. Dev labs mirror the
+       shipped screen and are exempt. */
+    const WORDED_SEATS = new Set(['app/vendor-dashboard/customers/_components/money-segment.tsx']);
+    const found: string[] = [];
+    const walk = (dir: string) => {
+      for (const name of require('node:fs').readdirSync(join(WEB, dir), { withFileTypes: true }) as { name: string; isDirectory: () => boolean }[]) {
+        if (name.name === 'node_modules' || name.name === '.next' || name.name === 'dev') continue;
+        const rel = `${dir}/${name.name}`;
+        if (name.isDirectory()) walk(rel);
+        else if (rel === 'components/thumb-row.tsx') continue; // the seat's own definition
+        else if (/\.tsx?$/.test(name.name) && !/\.(test|lab)\.tsx?$/.test(name.name) && /\bworded: true\b/.test(stripComments(read(rel)))) found.push(rel);
+      }
+    };
+    for (const root of ['app', 'components', 'lib']) walk(root);
+    assert.deepEqual(found.sort(), [...WORDED_SEATS].sort(), 'a worded thumb-row seat outside the named exception');
+  });
+
   it('the row itself has no band — no glass on the row element', () => {
     const html = renderToStaticMarkup(createElement(ThumbRow, { name: 'probe', field: { placeholder: 'Search events' } }));
     const row = html.match(/<div[^>]*data-thumb-row="probe"[^>]*>/)![0];

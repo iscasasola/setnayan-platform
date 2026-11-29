@@ -356,5 +356,5 @@ test('4 · ship review 21 Nov — Edit picked but the card cannot be found is SA
   assert.match(FIN, /if \(v === FIRST_CARD_EDIT_UNREAD\) return FIRST_CARD_EDIT_UNREAD;/);
   // Today: the flag reaches the welcome, which says it and links the cards.
   assert.match(TOD, /editUnread=\{search\.card_edit === FIRST_CARD_EDIT_UNREAD\}/);
-  assert.match(WEL, /\{editUnread \? \([\s\S]{0,300}\{FIRST_CARD_EDIT_UNREAD_LINE\}[\s\S]{0,200}href="\/vendor-dashboard\/services"/);
+  assert.match(WEL, /\{editUnread \? \([\s\S]{0,300}\{FIRST_CARD_EDIT_UNREAD_LINE\}[\s\S]{0,200}href=\{routes\.vendorDashboard\.services\(\)\}/);
 });

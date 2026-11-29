@@ -12,7 +12,8 @@
  *
  * · NO BAND. Every control is its own frosted glass (`.sn-glass-row`); nothing
  *   is drawn under the row, so the page scrolls through the gaps.
- * · 44 px rounds, icon only — the word is the accessible name (`label`).
+ * · 44 px rounds, icon only — the word is the accessible name (`label`). ONE named exception: the worded action
+ *   seat (`ThumbWordedNode`, Money's "Log a payment", owner 29 Nov 2026) shows its word beside the icon, 44 px tall.
  * · The placeholder NAMES THE PLACE (ruling 2026-09-23) and is at most three
  *   words, so it reads whole at 320 (`every-thumb-row-is-the-one-row.test.ts`).
  * · A screen shows only the seats it has, in this order, and never two main
@@ -102,6 +103,14 @@ export type ThumbMenu = {
  * main verb's 44 round (its word kept as its accessible name) — and the component keeps everything it does.
  */
 export type ThumbNode = { node: ReactNode };
+
+/**
+ * 🔤 THE WORDED ACTION SEAT — the ONE named exception to "44 px rounds, icon only" (checker S9, owner ruling 29 Nov 2026:
+ * Money's "Log a payment" shows its word beside its ✓). The main verb's seat keeps its shipped control and draws its
+ * word next to its icon, a 44 px tall pill instead of the 44 round. Only the action seat takes it, and only where the
+ * guard (`lib/every-thumb-row-is-the-one-row.test.ts`, `WORDED_SEATS`) names the screen — every other seat stays a round.
+ */
+export type ThumbWordedNode = ThumbNode & { worded: true };
 
 export type ThumbField = {
   /** Names the place — "Search guests". ≤ 3 words. */
@@ -217,7 +226,7 @@ export function ThumbRow({
    *  (Guests' "Show & sort", `guests-filter-sheet.tsx`). */
   right?: readonly (ThumbRound | ThumbMenu | ThumbNode)[];
   /** THE one main verb — terracotta, last. A `ThumbMenu` is a ＋ that opens its choices (Seats' Add ▾ Table · Entrance…). */
-  action?: ThumbRound | ThumbNode | ThumbMenu | null;
+  action?: ThumbRound | ThumbNode | ThumbWordedNode | ThumbMenu | null;
   /** A mode row's own buttons, in place of the seats. */
   children?: ReactNode;
   className?: string;
@@ -470,7 +479,11 @@ export function ThumbRow({
               />
             </span>
           ) : action && 'node' in action ? (
-            <span className={`${styles.round} ${styles.actionNode}`} data-thumb-seat="action">
+            <span
+              className={`${styles.round} ${'worded' in action && action.worded ? styles.actionWorded : styles.actionNode}`}
+              data-thumb-seat="action"
+              data-thumb-worded={'worded' in action && action.worded ? '' : undefined}
+            >
               {action.node}
             </span>
           ) : action ? (

@@ -140,7 +140,8 @@ export function SeatCheckSheet({
             </ul>
           </div>
         ) : null}
-        {fixable > 0 ? (
+        {/* Fix all is ONE engine plan (`fixAllPlanId`, written by acceptArrange) — no plan, no button. */}
+        {fixable > 0 && run.fixAllPlanId ? (
           <ActionButton tone="brand" main icon={Wand2} label="Fix all" onClick={onFixAll} className="w-full justify-center" data-testid="seat-check-fix-all" />
         ) : null}
       </div>

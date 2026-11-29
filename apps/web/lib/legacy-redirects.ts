@@ -41,6 +41,7 @@ import { MORE_SERVICES_PARAM, MORE_SERVICES_VALUE } from './studio-hub';
 import { DETAILS_ROWS_MOVED_TO_GUESTS, DETAILS_ROWS_MOVED_TO_SUPPLIERS } from './event-settings-record';
 import { papicCardHref } from './papic-home-href';
 import { DISCOVER_HREF, DISCOVER_PARAM, asksForDiscover } from './discover-href';
+import { CALENDAR_ANCHOR, customerLandingAnchor } from '@/app/vendor-dashboard/customers/anchors';
 
 /** The More menu's address, relative to the event (`studioHubHref`). */
 const MORE_MENU = `?${MORE_SERVICES_PARAM}=${MORE_SERVICES_VALUE}`;
@@ -278,6 +279,54 @@ function retiredTreeTarget(path: string): string | null {
   return null;
 }
 
+/**
+ * 🏪 FOUR OLD SUPPLIER ADDRESSES (checker S10, walk 27 Nov 2026). Each was a `page.tsx` whose only job was
+ * `redirect(...)` — so the console's shell streamed first and the forward arrived in-stream, on the client. Answered
+ * here instead, before any session work, at no route cost. The QUERY IS KEPT (these destinations read it: the Clients
+ * hub's `?m=` / `?pool=` / `?notice=`, My Shop's `?saved` / `?add`), and each lands on its anchor, as the stub did:
+ *   /vendor-dashboard/reviews  → Page › Reviews and stories (`/vendor-dashboard/website#reviews`)
+ *   /vendor-dashboard/payday   → Clients › Money (`?tab=payday&seg=money` + the rest, `#payday`)
+ *   /vendor-dashboard/calendar → Clients › Dates (`?tab=calendar` + the rest; a BARE link scrolls to `#calendar`)
+ *   /vendor-dashboard/services → My Shop (`/vendor-dashboard/shop` + the query)
+ * Only the index pages: `calendar/[date]`, `services/[serviceId]` and `services/new` are still pages.
+ * Held by `lib/legacy-redirects.test.ts`.
+ */
+const SUPPLIER_FORWARDS = ['/vendor-dashboard/reviews', '/vendor-dashboard/payday', '/vendor-dashboard/calendar', '/vendor-dashboard/services'] as const;
+
+function queryOf(search: string): URLSearchParams {
+  const q = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
+  // An empty value carried nothing (the stubs dropped them too).
+  for (const k of [...q.keys()]) if (q.get(k) === '') q.delete(k);
+  return q;
+}
+
+function supplierForwardTarget(path: string, search: string): string | null {
+  if (!(SUPPLIER_FORWARDS as readonly string[]).includes(path)) return null;
+  const carried = queryOf(search);
+  if (path === '/vendor-dashboard/reviews') {
+    const qs = carried.toString();
+    return `/vendor-dashboard/website${qs ? `?${qs}` : ''}#reviews`;
+  }
+  if (path === '/vendor-dashboard/services') {
+    const qs = carried.toString();
+    return `/vendor-dashboard/shop${qs ? `?${qs}` : ''}`;
+  }
+  const q = new URLSearchParams();
+  if (path === '/vendor-dashboard/payday') {
+    // `seg` too: the accordion drops `tab` once a fold is pressed, and Money must stay Money (S-PR4).
+    q.set('tab', 'payday');
+    q.set('seg', 'money');
+    for (const [k, v] of carried) if (k !== 'tab' && k !== 'seg') q.set(k, v);
+    return `/vendor-dashboard/customers?${q.toString()}${customerLandingAnchor('payday')}`;
+  }
+  // calendar — a link carrying params (`?m=` / `?pool=` from the Availability tools) lands on those tools; a bare one
+  // names the calendar (S43 · 3).
+  q.set('tab', 'calendar');
+  for (const [k, v] of carried) if (k !== 'tab') q.set(k, v);
+  const bare = q.toString() === 'tab=calendar';
+  return `/vendor-dashboard/customers?${q.toString()}${bare ? CALENDAR_ANCHOR : ''}`;
+}
+
 const EVENT_SCOPED_RE: ReadonlyMap<string, string> = new Map(EVENT_SCOPED);
 const FIXED_MAP: ReadonlyMap<string, string> = new Map(FIXED);
 
@@ -286,6 +335,7 @@ export const LEGACY_REDIRECT_OLD_PATHS: readonly string[] = [
   ...EVENT_SCOPED.map(([from]) => `/dashboard/<eventId>/${from}`),
   ...FIXED.map(([from]) => from),
   ...[...KEEPS_QUERY.keys()],
+  ...SUPPLIER_FORWARDS,
   '/explore',
   TO_DISCOVER,
   '/dashboard/<eventId>/studio/papic',
@@ -306,6 +356,9 @@ export function legacyRedirectTarget(pathname: string, search = ''): string | nu
 
   const fixed = FIXED_MAP.get(path);
   if (fixed) return fixed;
+
+  const supplier = supplierForwardTarget(path, search);
+  if (supplier) return supplier;
 
   if (path === '/explore') return exploreRedirectTarget(search);
   if (path === TO_DISCOVER) return discoverForwardTarget(search);

@@ -76,7 +76,7 @@ export default async function EditServiceCardPage({
               main
               icon={<RotateCw aria-hidden className="h-4 w-4" strokeWidth={1.9} />}
               label="Try again"
-              href={`${routes.vendorDashboard.services()}/${encodeURIComponent(serviceId)}`}
+              href={routes.vendorDashboard.serviceCard(serviceId)}
             />
           }
         />

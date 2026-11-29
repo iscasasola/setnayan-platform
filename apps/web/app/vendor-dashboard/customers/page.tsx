@@ -152,7 +152,7 @@ import BookingsSurface from '../bookings/surface';
 import { CustomersMoney } from './_components/money-segment';
 import ContractsSurface from '../contracts/surface';
 import ProposalsSurface from '../proposals/surface';
-import { routes } from '@/lib/routes';
+import { CLIENTS_WHOLE_MONTH_VALUE, routes } from '@/lib/routes';
 
 export const metadata = { title: 'Clients' };
 
@@ -226,6 +226,8 @@ type Props = {
     gnotice?: string;
     gmsg?: string;
     gerror?: string;
+    /** `?cal=month` — Today's "All dates" opens the calendar on the whole month (S7); every other way in rests on the week. */
+    cal?: string;
   }>;
 };
 
@@ -392,6 +394,7 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
     services: servicesRead ?? [],
     teamRows: teamRead ?? [],
     reads: monthReads,
+    wholeMonth: search.cal === CLIENTS_WHOLE_MONTH_VALUE,
   }));
   if (meetingsRead.error) logQueryError('VendorCustomersPage.meetings', meetingsRead.error, { vendorProfileId }, 'graceful_degrade');
   if (unreadRead.error) logQueryError('VendorCustomersPage.unread', { message: unreadRead.error }, { vendorProfileId }, 'graceful_degrade');
@@ -1347,7 +1350,10 @@ async function customersMonth({
   services,
   teamRows,
   reads,
+  wholeMonth = false,
 }: {
+  /** Today's "All dates" (`?cal=month`, S7): the month opens whole; otherwise it rests on the week strip. */
+  wholeMonth?: boolean;
   supabase: Awaited<ReturnType<typeof createClient>>;
   vendorProfileId: string;
   todayIso: string;
@@ -1445,6 +1451,7 @@ async function customersMonth({
       initialMonth: month,
       // v113: the one screen opens on its whole list — no day picked until the supplier taps one.
       initialDay: null,
+      initialWholeMonth: wholeMonth,
       todayIso,
       pools,
       // Only what the month and the day's rows read — a block's contact and note never cross the wire.

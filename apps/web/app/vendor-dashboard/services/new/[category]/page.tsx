@@ -1,4 +1,5 @@
 import { getCurrentUser } from '@/lib/auth';
+import { routes } from '@/lib/routes';
 import Link from 'next/link';
 import { loadRequestTree } from '@/lib/service-requests.server';
 import { TellUsHost } from '../../requests/_components/tell-us-host';
@@ -182,7 +183,7 @@ export default async function NewServicePage({
       {/* ‹ only on the whole page: risen over Shop, ✕ is the way out (final check B8). */}
       <BackWhenNotRisen>
       <Link
-        href="/vendor-dashboard/services"
+        href={routes.vendorDashboard.services()}
         className="mb-2 inline-flex min-h-11 items-center gap-1.5 text-[14px] font-medium text-[color:var(--m-slate-2)] hover:text-ink"
       >
         <ArrowLeft aria-hidden className="h-4 w-4" strokeWidth={1.75} />

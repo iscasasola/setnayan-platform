@@ -13,6 +13,10 @@
  * No ML — rules + weights, framework-free + unit-testable.
  */
 
+// 📅 The Clients calendar — where the retired `/vendor-dashboard/calendar` address forwards (checker S10,
+// `lib/legacy-redirects.ts`). Named here so the nudge does not pay the middleware hop.
+const CLIENTS_CALENDAR_HREF = '/vendor-dashboard/customers?tab=calendar#calendar';
+
 export type GrowthRecKey =
   | 'reply_faster'
   | 'add_photos'
@@ -203,7 +207,7 @@ export function buildGrowthRecs(stats: GrowthRecStats | null, opts: GrowthRecOpt
       impact: 'low',
       impactLabel: IMPACT_LABEL.low,
       ctaLabel: 'Open calendar',
-      ctaHref: '/vendor-dashboard/calendar',
+      ctaHref: CLIENTS_CALENDAR_HREF,
       weight: 5,
     });
   }
@@ -219,7 +223,7 @@ export function buildGrowthRecs(stats: GrowthRecStats | null, opts: GrowthRecOpt
       impact: 'high',
       impactLabel: IMPACT_LABEL.high,
       ctaLabel: 'Open calendar',
-      ctaHref: '/vendor-dashboard/calendar',
+      ctaHref: CLIENTS_CALENDAR_HREF,
       weight: 40 + Math.min(opts.lostDates.closed, 10) * 4,
     });
   }

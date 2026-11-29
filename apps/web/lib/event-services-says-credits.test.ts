@@ -44,3 +44,21 @@ test('C3 · Event services says no "photos" for the Papic unit', () => {
   const lib = code('lib/event-services.ts');
   assert.doesNotMatch(lib, /countNoun\([^)]*'photos?'|'more photos?'|photos left/, 'the Papic unit is credits, not photos');
 });
+
+test('C3 · the Maker hands the camera the event’s own credits (one reader, Event services’ rule)', () => {
+  const page = code('app/dashboard/[eventId]/launch/page.tsx');
+  assert.match(page, /readEventPoolStatus\(createAdminClient\(\), eventId\)/, 'the Maker reads the pool through the one reader');
+  assert.match(
+    page,
+    /papicCreditsLeft: papicPool\.ok \? \(papicPool\.status\.applies \? papicPool\.status\.remainingPoints : 0\) : null/,
+    'a failed read must be null (no number), never 0 — the same rule as Event services',
+  );
+  const late = code('lib/maker-late.ts');
+  assert.match(late, /papicCreditsLeft: null,/, 'the unread panels carry no count');
+  const shell = code('app/dashboard/[eventId]/launch/_components/maker-shell.tsx');
+  assert.match(shell, /lateValue \? lateValue\.papicCreditsLeft : null/);
+  const camera = code('app/dashboard/[eventId]/launch/_components/stage-panel/camera-page.tsx');
+  assert.match(camera, /maker\?\.papicCreditsLeft \?\? null/);
+  assert.match(camera, /creditsLeft=\{creditsLeft\}/);
+  assert.doesNotMatch(camera, /creditsLeft=\{null\}/, 'the camera is handed a typed null again');
+});

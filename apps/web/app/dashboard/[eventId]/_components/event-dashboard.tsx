@@ -2997,8 +2997,8 @@ export async function EventDashboard({
                   {!vendorsMeasured
                     ? 'not loaded'
                     : eventType === 'wedding'
-                      ? `${formatCount(lockedVendorCount)} of ${formatCount(totalLockableCategories)} booked`
-                      : `${teamVendors.length} ${teamVendors.length === 1 ? 'vendor' : 'vendors'} booked`}
+                      ? `${formatCount(lockedVendorCount)} of ${formatCount(totalLockableCategories)} categories booked`
+                      : `${formatCount(teamVendors.length)} ${teamVendors.length === 1 ? 'supplier' : 'suppliers'} booked`}
                 </span>
               }
               fullHref={`${base}/vendors`}

@@ -5,6 +5,7 @@ import {
   logQueryError,
 } from '@/lib/supabase/error-detect';
 import { anInvitationStillOnTheList } from '@/lib/event-board';
+import { BOOKED_EVENT_VENDOR_STATUSES, isBookedStatus } from '@/lib/booked-status';
 import { isTransientReadError, schemaBlipError, withSchemaRetry } from '@/lib/read-retry';
 
 export type EventRow = {
@@ -730,12 +731,7 @@ export function eventDateRefusal(
  * actual booking commitment that would be disrupted by a unilateral
  * change, so the edit flips to support-mediated negotiation per § 10.1.
  */
-export const CONFIRMED_VENDOR_STATUSES = [
-  'contracted',
-  'deposit_paid',
-  'delivered',
-  'complete',
-] as const;
+export const CONFIRMED_VENDOR_STATUSES = BOOKED_EVENT_VENDOR_STATUSES; // C2: the one set, `lib/booked-status.ts`
 
 export type ConfirmedVendorStatus = (typeof CONFIRMED_VENDOR_STATUSES)[number];
 
@@ -818,15 +814,14 @@ export async function resolveReceptionAnchor(
       updated_at: string | null;
     };
     const rows = picks as Pick[];
-    const confirmed = new Set<string>(CONFIRMED_VENDOR_STATUSES as unknown as string[]);
 
     // Ordered candidates: locked first (most-recent lock), then considering
     // (oldest first — stable anchor while the couple is still exploring).
     const locked = rows
-      .filter((r) => r.status != null && confirmed.has(r.status))
+      .filter((r) => isBookedStatus(r.status))
       .sort((a, b) => (b.updated_at ?? '').localeCompare(a.updated_at ?? ''));
     const considering = rows
-      .filter((r) => !(r.status != null && confirmed.has(r.status)))
+      .filter((r) => !(isBookedStatus(r.status)))
       .sort((a, b) => (a.created_at ?? '').localeCompare(b.created_at ?? ''));
     const ordered: Array<{ pick: Pick; source: 'locked' | 'considering' }> = [
       ...locked.map((pick) => ({ pick, source: 'locked' as const })),

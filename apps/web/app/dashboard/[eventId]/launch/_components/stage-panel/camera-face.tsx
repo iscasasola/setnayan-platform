@@ -6,6 +6,7 @@ import { cameraDressTint, cameraInkOn } from '@/lib/camera-dress';
 import { FocusCorners } from '@/app/papic/guest/_components/camera-focus-corners';
 import { InfoTip } from '@/app/_components/info-tip';
 import { MAKER_CAMERA_STYLE_FIX, MAKER_CAMERA_STYLE_LOCK } from '@/lib/maker-parts';
+import { countNoun } from '@/lib/format-number';
 import { ToolLock } from './tool-lock';
 
 /**
@@ -66,8 +67,26 @@ function InfoDot() {
   );
 }
 
-/** The camera's whole screen, at the size of the Camera page it fills. */
-export function CameraFace({ pro, logo, accent }: { pro: boolean; logo: string | null; accent: string | null }) {
+/**
+ * The credits chip's words (C3 · DECISION_LOG 22 Sep "ONE WORD IS 'CREDITS'"): the event's own count when the preview
+ * was handed one ("1,240 credits left"); with no count, the word alone ("Credits left") — never a typed number.
+ */
+export function cameraCreditsChip(creditsLeft: number | null): string {
+  return creditsLeft === null ? 'Credits left' : `${countNoun(creditsLeft, 'credit', 'credits')} left`;
+}
+
+/** The camera's whole screen, at the size of the Camera page it fills. `creditsLeft` is the preview's own count, or null. */
+export function CameraFace({
+  pro,
+  logo,
+  accent,
+  creditsLeft,
+}: {
+  pro: boolean;
+  logo: string | null;
+  accent: string | null;
+  creditsLeft: number | null;
+}) {
   const tint = cameraDressTint(pro, accent);
   const dressed = pro && Boolean(logo);
   return (
@@ -85,7 +104,7 @@ export function CameraFace({ pro, logo, accent }: { pro: boolean; logo: string |
           </Chip>
           <Chip>
             <ImageIcon className="h-3.5 w-3.5" strokeWidth={2} />
-            150 credits left
+            {cameraCreditsChip(creditsLeft)}
           </Chip>
         </span>
       </span>

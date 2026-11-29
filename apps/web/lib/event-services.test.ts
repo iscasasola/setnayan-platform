@@ -89,7 +89,7 @@ test('a saving is never said on a guess, against a difference, or at zero or les
 test('a pack and add-ons: ONE cart — the drawing’s “Event Pro + Live Watch + 1,000 photos”, After this: 4,150', () => {
   const f = facts();
   const cart = cartFor(f, { pack: 'pro', singles: ['hub', 'ai', 'live'], photos: 'PAPIC_GUEST_1K' });
-  assert.equal(cart.label, 'Event Pro + Live Watch + 1,000 photos', 'Hub and AI are in the pack — never billed twice');
+  assert.equal(cart.label, 'Event Pro + Live Watch + 1,000 credits', 'Hub and AI are in the pack — never billed twice');
   assert.deepEqual(cart.lines.map((l) => l.code), ['COUPLE_WEBSITE_PRO', 'LIVE_STUDIO', 'PAPIC_GUEST_1K']);
   assert.equal(cart.totalPhp, 5490 + 3990 + 499);
   assert.equal(cart.photosAfter, 4150);
@@ -123,7 +123,7 @@ test('on a plan only the NEXT pack shows, and it says what it adds', () => {
   const shown = shownPacks(f);
   assert.equal(shown.title, 'Next pack');
   assert.deepEqual(shown.packs.map((p) => p.key), ['ultra']);
-  assert.equal(packHoldsLine(shown.packs[0]!, true, 'pro'), 'Adds Live Watch · 3,000 more photos');
+  assert.equal(packHoldsLine(shown.packs[0]!, true, 'pro'), 'Adds Live Watch · 3,000 more credits');
   assert.deepEqual(shownPacks(facts({ plan: 'ultra' })).packs, [], 'Ultra → no pack section');
   assert.equal(shownPacks(facts()).packs.length, 3, 'Free → every pack');
 });

@@ -338,7 +338,8 @@ test('11d · ship review 21 Nov — a failed re-read after the maker answered is
   assert.ok(maker.length > 500, 'makeFirstCard could not be found');
   assert.match(maker, /const after = await findMade\(\);\s*\/\/[\s\S]{0,300}if \(after\.error\) \{[\s\S]{0,200}return \{ ok: true, id: null, live: false, why: FIRST_CARD_MADE_UNREAD \};/);
   // The welcome then sends them to their cards (the id is unknown), not to a new card.
-  assert.match(WELCOME, /card\.why === 'made-unread'\s*\?\s*'\/vendor-dashboard\/services'/);
+  // 🔁 S10 (27 Nov walk): the cards' list is My Shop (`routes.vendorDashboard.services()`); the old address only forwards.
+  assert.match(WELCOME, /card\.why === 'made-unread'\s*\?\s*routes\.vendorDashboard\.services\(\)/);
 });
 
 test('12 · Door A carries the first card through finalize — the claimed welcome never claims a card on a bare ?claimed=1 (20 Nov)', async () => {
@@ -380,7 +381,7 @@ test('12 · Door A carries the first card through finalize — the claimed welco
   // The welcome draws the sentence from the key, with the way to THAT card; refused is an alert.
   assert.match(WELCOME, /cardState === 'refused' \|\| \(cardState === 'draft' && \(cardNote\?\.id \|\| cardNote\?\.why\)\)/);
   assert.match(WELCOME, /firstCardWhySentence\(cardNote\?\.why\)/);
-  assert.match(WELCOME, /href=\{cardNote\?\.id \? `\/vendor-dashboard\/services\/\$\{cardNote\.id\}` : '\/vendor-dashboard\/services'\}/);
+  assert.match(WELCOME, /href=\{cardNote\?\.id \? `\/vendor-dashboard\/services\/\$\{cardNote\.id\}` : routes\.vendorDashboard\.services\(\)\}/);
   assert.match(TODAY, /cardNote=\{claimCardFrom\(search\)\}/);
   // P5's Cards row is never ticked — the cards are drafts until the switch says otherwise.
   assert.match(DOOR, /\$\{CLAIM_CARDS_MADE_AS\}`[^\n]*ok: false \}/);

@@ -54,13 +54,14 @@ import type { BlockedLockReason } from '@/lib/bench-card-actions';
 import { BLOCKED_LOCK_ROW, CANT_LOCK_YET_HEADING } from '@/lib/explore-info-copy';
 import { depositStepHref, type DepositStep } from '@/lib/deposit-pay-step';
 import { formatCount } from '@/lib/format-number';
+import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 
 const peso = (centavos: number) => `₱${Math.round((centavos ?? 0) / 100).toLocaleString('en-PH')}`;
 const pesoFromPhp = (php: number | null) =>
   php == null ? null : `₱${Math.round(php).toLocaleString('en-PH')}`;
 
 // Mirrors LOCKED_STATUSES in vendors-plan-budget.ts (raw event_vendors.status).
-const LOCKED = new Set(['contracted', 'deposit_paid', 'delivered', 'complete']);
+const LOCKED = new Set<string>(BOOKED_EVENT_VENDOR_STATUSES);
 
 /** How many "still needs your decision" rows show before the "…and N more" line. */
 const DECISION_ROW_LIMIT = 4;

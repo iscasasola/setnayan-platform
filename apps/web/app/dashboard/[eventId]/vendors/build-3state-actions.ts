@@ -48,13 +48,14 @@ import {
 } from '@/lib/agreed-total-and-its-changes';
 import { limitedHelperRefusal } from '@/lib/host-gate';
 import { mergeBookingMoney, readBookingMoney } from '@/lib/event-vendor-money';
+import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 
 export type RunBuildResult =
   | { ok: true; filled: number; cleared: number; unfilled: { groupId: string; label: string }[] }
   | { ok: false; error: string };
 
 // Statuses that mean a vendor is already committed/locked — never recomputed.
-const COMMITTED_STATUSES = new Set(['contracted', 'deposit_paid', 'delivered', 'complete']);
+const COMMITTED_STATUSES = new Set<string>(BOOKED_EVENT_VENDOR_STATUSES);
 
 /** Haversine great-circle distance in km (reception anchor → vendor HQ), used
  *  only for the AI-ON compat ranking. Mirrors category-search.ts's distanceKm. */

@@ -5,8 +5,8 @@
  *
  * Three checks:
  *   1. the eight copies the walkthrough named now read the one leaf and keep no set of their own;
- *   2. no source outside the leaf hand-types the four statuses, except the files in `STILL_TO_MOVE` — a list that
- *      may only SHRINK: a new copy fails, and a file that stops copying must leave the list;
+ *   2. no source outside the leaf hand-types the four statuses (the 35 copies left on 29 Nov were moved the same
+ *      day, so there is no list of exceptions);
  *   3. the two counts name their unit (owner ruling C2): Home says "N of M categories booked", the schedule tile
  *      says "N suppliers without a time".
  */
@@ -42,48 +42,6 @@ const MOVED: Record<string, RegExp> = {
   'lib/events.ts': /from '@\/lib\/booked-status'/,
   'lib/suppliers-build.ts': /from '\.\/booked-status'/,
 };
-
-/**
- * Copies found on 29 Nov that the C2 scope did not reach. Each still hand-types the four statuses. Move one to the
- * leaf, then delete its line here. NEVER add a line: a new screen imports `isBookedStatus` instead.
- */
-const STILL_TO_MOVE = new Set<string>([
-  'app/api/v1/vendor/bookings/route.ts',
-  'app/dashboard/[eventId]/_components/event-dashboard.tsx',
-  'app/dashboard/[eventId]/_components/nikah-imam.ts',
-  'app/dashboard/[eventId]/studio/playlist/page.tsx',
-  'app/dashboard/[eventId]/vendors/[vendorId]/review/actions.ts',
-  'app/dashboard/[eventId]/vendors/[vendorId]/review/page.tsx',
-  'app/dashboard/[eventId]/vendors/[vendorId]/workspace/_components/promote-coordinator-card.tsx',
-  'app/dashboard/[eventId]/vendors/_actions/reuse-actions.ts',
-  'app/dashboard/[eventId]/vendors/_components/build-locked.tsx',
-  'app/dashboard/[eventId]/vendors/_components/plan-budget-accordion.tsx',
-  'app/dashboard/[eventId]/vendors/build-3state-actions.ts',
-  'app/vendor-dashboard/clients/[eventId]/script-actions.ts',
-  'lib/admin/suppliers-to-review.ts',
-  'lib/badge-earned.server.ts',
-  'lib/booking-fee-mint.server.ts',
-  'lib/chat-lock-booking.ts',
-  'lib/checklist-budget.ts',
-  'lib/couple-booked-and-settled.ts',
-  'lib/date-change.server.ts',
-  'lib/favorites.ts',
-  'lib/lock-impact-inputs.ts',
-  'lib/officiant-auto-resolve.ts',
-  'lib/papic-supplier-way-in.ts',
-  'lib/pax.ts',
-  'lib/people-with-access.server.ts',
-  'lib/reusable-bookings.server.ts',
-  'lib/reusable-bookings.ts',
-  'lib/setnayan-ai-cockpit.ts',
-  'lib/supplier-night-before-email.ts',
-  'lib/supplier-where.ts',
-  'lib/their-event.server.ts',
-  'lib/vendor-addon-first5-free.ts',
-  'lib/vendor-manpower-reads.ts',
-  'lib/vendor-overview-desk-reads.ts',
-  'lib/vendors-plan-budget.ts',
-]);
 
 const LEAF = 'lib/booked-status.ts';
 
@@ -123,16 +81,14 @@ test('C2 · the eight named copies read the leaf and hand-type nothing', () => {
   }
 });
 
-test('C2 · no new copy of the booked set anywhere (the list of leftovers only shrinks)', () => {
-  const copies = new Set<string>();
+test('C2 · no copy of the booked set anywhere but the leaf', () => {
+  const copies: string[] = [];
   for (const rel of sources()) {
     if (rel === LEAF) continue;
-    if (HAND_TYPED_SET.test(code(rel))) copies.add(rel);
+    if (HAND_TYPED_SET.test(code(rel))) copies.push(rel);
   }
-  const fresh = [...copies].filter((f) => !STILL_TO_MOVE.has(f)).sort();
-  assert.deepEqual(fresh, [], `new copy of the booked statuses — import isBookedStatus / BOOKED_EVENT_VENDOR_STATUSES from '@/lib/booked-status' instead`);
-  const gone = [...STILL_TO_MOVE].filter((f) => !copies.has(f)).sort();
-  assert.deepEqual(gone, [], 'these files no longer copy the set — delete their lines from STILL_TO_MOVE');
+  assert.ok(sources().length > 500, 'the walk is blind');
+  assert.deepEqual(copies.sort(), [], `a copy of the booked statuses — import isBookedStatus / BOOKED_EVENT_VENDOR_STATUSES from '@/lib/booked-status' instead`);
 });
 
 test('C2 · each count names its unit (owner: keep both, name the unit)', () => {

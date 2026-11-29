@@ -8,10 +8,11 @@ import {
 } from '@/lib/api-auth';
 import { clampLimit, vendorJson } from '@/lib/api-vendor';
 import { logQueryError } from '@/lib/supabase/error-detect';
+import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 
 // The BOOKED funnel stages (vendor_status enum). 'considering'/'shortlisted' are
 // pre-commitment and excluded — a booking is a contract or beyond.
-const BOOKED_STATUSES = ['contracted', 'deposit_paid', 'delivered', 'complete'];
+const BOOKED_STATUSES = BOOKED_EVENT_VENDOR_STATUSES;
 
 type BookingRow = {
   public_id: string;

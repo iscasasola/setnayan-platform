@@ -13,6 +13,7 @@ import { rewardWords } from '@/lib/badge-rewards';
 import { grantOwedBadgeRewards, readBadgeRewardFacts, readRewardNames, type GrantSweep } from '@/lib/badge-rewards.server';
 import { settleCardBadges } from '@/lib/card-badges.server';
 import { BADGE_EARNED_CTA, BADGE_EARNED_HREF, badgeEarnedNotice, pickBadgeToTell } from '@/lib/badge-earned';
+import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 
 /**
  * 🏅 FIRING WHEN EARNED (owner 2026-11-15, DECISION_LOG "SUPPLIER BADGES, SEALS AND REWARDS": *"run the same
@@ -131,7 +132,7 @@ async function shopsWithMovedCounts(admin: SupabaseClient, sinceIso: string): Pr
       .from('event_vendors')
       .select('linked_vendor_profile_id, marketplace_vendor_id')
       // Completed bookings and gift points move at delivered/complete; Trusted by at a second booking (contracted+).
-      .in('status', ['contracted', 'deposit_paid', 'delivered', 'complete'])
+      .in('status', [...BOOKED_EVENT_VENDOR_STATUSES])
       .gte('updated_at', sinceIso)
       .limit(1000),
     admin.from('vendor_reviews').select('vendor_profile_id').gte('created_at', sinceIso).limit(1000),

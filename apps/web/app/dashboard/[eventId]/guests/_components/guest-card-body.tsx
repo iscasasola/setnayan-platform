@@ -1233,14 +1233,12 @@ export function GuestCardBody({
             § 3, "Yes, build it" 20 Nov 2026: *"Rare and heavy things sit under More: Not counted for, Passed away, Reset or
             delete"* — each with its ⓘ). Moved, not re-made: every control below is the shipped one, and the two that post
             with the card still do, by `form=` (a closed fold is out of reach, never out of the form). 🕯 It opens by itself
-            for a guest who passed away — the switch that brings them back is the first thing there. ══ */}
+            for a guest who passed away — the switch that brings them back is the first thing there.
+            🤫 NOTHING on its right (owner, 29 Nov 2026, C12a): no "Not counted · Passed away · Delete", no "Can't be removed".
+            The row is a door, not a list of what is behind it. Held by `the-guest-card-is-the-20-nov-card.test.ts` (test 4). ══ */}
         <K.Fold
           summary="More"
-          value={
-            isCouple
-              ? 'Can’t be removed'
-              : [guest.passed_away ? null : 'Not counted', 'Passed away', DeleteControl ? (seatWithNoName ? 'Release seat' : 'Delete') : null].filter(Boolean).join(' · ')
-          }
+          value=""
           open={away}
           last
         >

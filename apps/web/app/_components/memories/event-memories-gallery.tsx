@@ -137,7 +137,6 @@ export function EventMemoriesGallery({
   chapters = null,
   chapterList = [],
   totals,
-  footLine,
   cappedLine,
   emptyLine,
   unreadable,
@@ -166,7 +165,6 @@ export function EventMemoriesGallery({
   chapterList?: ChapterOption[];
   /** Measured counts beyond what the page holds (`All`, `Papic`) — null when not measured. */
   totals: { all: number | null; papic: number | null };
-  footLine: string | null;
   cappedLine: string | null;
   emptyLine: string;
   /** The photo read was refused — say so, never "nothing yet". */
@@ -512,12 +510,10 @@ export function EventMemoriesGallery({
       </div>
 
       {/* 🧹 F-W2-34 (walk 14 Nov): no gesture manual and no "remembered on this device" under the grid — the
-          pinch and the +/− just work. Only the line that says something about THESE photos stays. */}
-      {footLine ? (
-        <p className="pt-2.5 text-[12px] text-ink/55" data-memories-foot="">
-          {footLine}
-        </p>
-      ) : null}
+          pinch and the +/− just work. Only the line that says something about THESE photos stays.
+          📷 N5 (walkthrough 29 Nov): and no camera line here — it was a second reader of the window ("cameras open
+          now") under the Papic block's own gate line ("cameras open Sat 12 Dec"), and it sat under the search row.
+          Where the cameras are is said ONCE, by the Papic block (`papicGuestCamerasLines`). */}
       {cappedLine ? (
         <p className="pt-1 text-[12px] text-ink/55" data-memories-capped="">
           {cappedLine}

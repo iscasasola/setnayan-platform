@@ -16,6 +16,7 @@ import {
   Gift,
   Clapperboard,
   Shirt,
+  Megaphone,
 } from 'lucide-react';
 import { WebsiteSurface } from './_surfaces/website-surface';
 import { RevealStudioSurface } from './_surfaces/reveal-studio-surface';
@@ -30,6 +31,7 @@ import { JournalSpotlightsSurface } from './_surfaces/journal-spotlights-surface
 import { DiscountCodesSurface } from './_surfaces/discount-codes-surface';
 import { ReferralsSurface } from './_surfaces/referrals-surface';
 import { SocialQueueSurface } from './_surfaces/social-queue-surface';
+import { FacebookAdsSurface } from './_surfaces/facebook-ads-surface';
 import { GownFabricTypesSurface } from './_surfaces/gown-fabric-types-surface';
 
 import { requireAdmin } from '@/lib/admin/require-admin';
@@ -77,6 +79,7 @@ const TABS = [
   'discount-codes',
   'referrals',
   'social-queue',
+  'facebook-ads',
 ] as const;
 type Tab = (typeof TABS)[number];
 
@@ -123,6 +126,8 @@ const RAIL: RailItem[] = [
   { key: 'fabric-types', label: 'Fabric types', icon: Shirt, group: 'Content', wired: true, legacyHref: '/admin/studio?tab=fabric-types' },
   // ── Marketing (5) ───────────────────────────────────────────────────────
   { key: 'social-queue', label: 'Social queue', icon: Share2, group: 'Marketing', wired: true, legacyHref: '/admin/social-queue' },
+  // 📣 Setnayan's own Meta ads (owner 2026-11-30). Born inside the studio hub, so legacyHref is its own tab URL.
+  { key: 'facebook-ads', label: 'Facebook ads', icon: Megaphone, group: 'Marketing', wired: true, legacyHref: '/admin/studio?tab=facebook-ads' },
   { key: 'journal-spotlights', label: 'Journal Spotlights', icon: BookOpen, group: 'Marketing', wired: true, legacyHref: '/admin/journal-spotlights' },
 ];
 
@@ -231,7 +236,21 @@ async function AdminStudioPage({ searchParams }: Props) {
             body_saved={first(search.body_saved)}
             announcement_created={first(search.announcement_created)}
             evergreen_saved={first(search.evergreen_saved)}
+            moved={first(search.moved)}
+            photo_added={first(search.photo_added)}
+            left_on_fb={first(search.left_on_fb)}
+            at={first(search.at)}
             error={first(search.error)}
+          />
+        ) : tab === 'facebook-ads' ? (
+          <FacebookAdsSurface
+            view={first(search.view)}
+            ok={first(search.ok)}
+            error={first(search.error)}
+            detail={first(search.detail)}
+            remaining={first(search.remaining)}
+            over={first(search.over)}
+            post={first(search.post)}
           />
         ) : (
           <WebsiteSurface page={first(search.page)} />

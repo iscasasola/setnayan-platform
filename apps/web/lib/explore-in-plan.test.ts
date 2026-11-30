@@ -322,7 +322,9 @@ test('kept: the page shows a wedding its own picks plus what it added, and hands
   assert.match(bench, /starterTiles: replan \? starterTiles : undefined,/);
   // The bench and the page build the ring through the SAME call.
   assert.match(bench, /const inPlanResolution = resolveBenchRing\(\{/);
-  assert.match(page, /const ring = resolveBenchRing\(\{\s*tiles: ringTiles,\s*excludedTiles,\s*pinnedTile: sp\.open \?\? null,\s*starterTiles: \[\.\.\.starterTilesFor\(ev\?\.event_type \?\? null, profileSetup\(profile\)\.coreCategories\)\],\s*listedOnly: true,\s*\}\);/);
+  // (walkthrough 29 Nov, item 4: the ring is resolved ONCE as `buildRing` and read by Build's lines and Build N/M.)
+  assert.match(page, /const buildRing = resolveBenchRing\(\{\s*tiles: buildRingTiles,\s*excludedTiles,\s*pinnedTile: sp\.open \?\? null,\s*starterTiles: \[\.\.\.starterTilesFor\(ev\?\.event_type \?\? null, profileSetup\(profile\)\.coreCategories\)\],\s*listedOnly: true,\s*\}\);/);
+  assert.match(page, /const ringTiles = buildRingTiles;\s*const ring = buildRing;/);
   assert.match(page, /return \{ \.\.\.money, \.\.\.ringBuildCount\(ringTiles, ring\.inPlan\) \};/);
 });
 

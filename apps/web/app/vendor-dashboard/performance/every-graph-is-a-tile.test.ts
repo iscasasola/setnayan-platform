@@ -50,7 +50,7 @@ test('1 · twelve graphs, each built once and drawn as ONE carousel card', () =>
   const keys = [...tree.matchAll(/\bk: '([a-z]+)',/g)].map((m) => m[1]);
   assert.deepEqual([...keys].sort(), [...GRAPHS].sort(), 'every graph has exactly one spec');
   // The spec builder hands back every graph, once (the bench only when the plan shows it).
-  assert.match(tree, /return \{ sources, cardsell, reply, replyvs, quotes, split, calendar, lost, slow, rep, bench: view\.bench\.show \? bench : null, price \};/);
+  assert.match(tree, /return \{ sources, cardsell, reply, replyvs, quotes, split, calendar, lost, slow, rep, bench: view\.bench\.show && \(view\.bench\.unread \|\| !benchEmpty\) \? bench : null, price \};/);
   // The carousel draws each spec through ONE card component, once per key.
   const car = read(CAROUSEL);
   assert.equal((car.match(/<GraphCard\b/g) ?? []).length, 2, 'a second way of drawing a graph (one for the counts, one for the graphs)');

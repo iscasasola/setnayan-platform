@@ -1339,6 +1339,7 @@ export function SeatingEditor({
     if (view === 'plan' && worldRef.current) {
       const p = panRef.current;
       worldRef.current.style.transform = `translate(${p.x}px, ${p.y}px) scale(${zoomRef.current})`;
+      worldRef.current.style.setProperty('--seat-zoom', String(zoomRef.current));
     }
   }, [view]);
 
@@ -3544,6 +3545,8 @@ export function SeatingEditor({
     panRef.current = p;
     if (worldRef.current) {
       worldRef.current.style.transform = `translate(${p.x}px, ${p.y}px) scale(${z})`;
+      // 📐 The zoom, published for what must keep its on-screen size inside the world (the wall grips' 44 px press).
+      worldRef.current.style.setProperty('--seat-zoom', String(z));
     }
     const nd = z >= DETAIL_AT;
     if (nd !== detailRef.current) {
@@ -4799,7 +4802,8 @@ export function SeatingEditor({
       startL: venue.length,
       sx: e.clientX,
       sy: e.clientY,
-      ppm: pxPerMeter,
+      // On-screen pixels per metre at the zoom the room is drawn at, so the wall follows the finger.
+      ppm: pxPerMeter * zoomRef.current,
     };
   };
   const onWallGripMove = (e: React.PointerEvent) => {
@@ -8336,7 +8340,10 @@ export function SeatingEditor({
      its three counts are the row's own doors on EVERY Seats mode (List · 2D · 3D), drawn by the ONE count door
      (`PinCountDoor`) into the row's count seat (`lens.countsSlot`); each opens where its tile did — Seated the list,
      Unseated the list narrowed to who is left, Tables the 2D plan. ✨ Auto arrange moved into the ⋯ (`phoneMore`).
-     Counted here from the plan this editor holds; guests who said no are not counted. */
+     Counted here from the plan this editor holds; guests who said no are not counted.
+     🪑 Each shows its TRUE count at once (`atOnceOnLoad`, walkthrough 27 Nov item 12): the count-up's in-between frames
+     ("6 · 0 · 2" on the way to "35 · 0 · 9") read as wrong numbers. A later real change still moves.
+     🔒 lib/the-seat-counts-never-paint-a-number-they-are-not.test.ts */
   const seatCountsSlot =
     inGuests && lens?.countsSlot
       ? createPortal(
@@ -8349,6 +8356,7 @@ export function SeatingEditor({
               icon={<Armchair aria-hidden strokeWidth={2.2} />}
               onPress={() => onSelectView('list')}
               attrs={{ 'data-seat-count': 'seated' }}
+              atOnceOnLoad
             />
             <PinCountDoor
               dot="unseated"
@@ -8361,6 +8369,7 @@ export function SeatingEditor({
                 openUnseated();
               }}
               attrs={{ 'data-seat-count': 'unseated' }}
+              atOnceOnLoad
             />
             <PinCountDoor
               dot="tables"
@@ -8370,6 +8379,7 @@ export function SeatingEditor({
               icon={<CircleDot aria-hidden strokeWidth={2.2} />}
               onPress={() => onSelectView('2d')}
               attrs={{ 'data-seat-count': 'tables' }}
+              atOnceOnLoad
             />
           </>,
           lens.countsSlot,
@@ -9387,6 +9397,61 @@ export function SeatingEditor({
               </span>
             </>
           ) : null}
+          {/* 📐 THE WALL GRIPS SIT ON THE WALLS (walkthrough 27 Nov, item 12: the length grip drew a 40 × 44 grey block at the
+              CANVAS edge, over the "Has room" legend, while the wall was elsewhere). They live in the world layer, so they
+              ride the room through every pan and zoom, and they are scaled back by the zoom the layer publishes
+              (`--seat-zoom`, `applyView`), so each stays a 44 px press at any zoom. The button itself paints nothing — the
+              house touch floor (`button { min-height: 44px }`) is what had stretched the bar into a block — and a thin
+              bar inside it marks the wall. Drag them to resize the ROOM; the typed Room-size inputs stay the precise way.
+              🔒 lib/the-wall-grips-sit-on-the-walls.test.ts */}
+          {venueScaled ? (
+            <>
+              <button
+                type="button"
+                onPointerDown={press === 'drag' ? onWallGripDown('e') : undefined}
+                onPointerMove={onWallGripMove}
+                onPointerUp={onWallGripUp}
+                onPointerCancel={onWallGripUp}
+                aria-label="Drag to change the room width"
+                title="Drag to resize the room width"
+                data-seat-wall-grip="e"
+                className="group absolute right-0 top-1/2 z-20 flex h-11 w-11 cursor-ew-resize items-center justify-center"
+                style={{ transform: 'translate(50%, -50%) scale(calc(1 / var(--seat-zoom, 1)))' }}
+              >
+                <span aria-hidden className="h-10 w-1.5 rounded-full border border-ink/50 bg-cream group-hover:border-terracotta group-hover:bg-terracotta" />
+              </button>
+              <button
+                type="button"
+                onPointerDown={press === 'drag' ? onWallGripDown('s') : undefined}
+                onPointerMove={onWallGripMove}
+                onPointerUp={onWallGripUp}
+                onPointerCancel={onWallGripUp}
+                aria-label="Drag to change the room length"
+                title="Drag to resize the room length"
+                data-seat-wall-grip="s"
+                className="group absolute bottom-0 left-1/2 z-20 flex h-11 w-11 cursor-ns-resize items-center justify-center"
+                style={{ transform: 'translate(-50%, 50%) scale(calc(1 / var(--seat-zoom, 1)))' }}
+              >
+                <span aria-hidden className="h-1.5 w-10 rounded-full border border-ink/50 bg-cream group-hover:border-terracotta group-hover:bg-terracotta" />
+              </button>
+              <button
+                type="button"
+                onPointerDown={press === 'drag' ? onWallGripDown('se') : undefined}
+                onPointerMove={onWallGripMove}
+                onPointerUp={onWallGripUp}
+                onPointerCancel={onWallGripUp}
+                aria-label="Drag to resize the room"
+                title="Drag to resize the room"
+                data-seat-wall-grip="se"
+                className="group absolute bottom-0 right-0 z-20 flex h-11 w-11 cursor-nwse-resize items-center justify-center"
+                style={{ transform: 'translate(50%, 50%) scale(calc(1 / var(--seat-zoom, 1)))' }}
+              >
+                <span aria-hidden className="flex h-5 w-5 items-center justify-center rounded-md border border-ink/50 bg-cream text-ink/70 group-hover:border-terracotta group-hover:text-terracotta-700">
+                  <Maximize2 className="h-3 w-3 rotate-90" />
+                </span>
+              </button>
+            </>
+          ) : null}
           {/* alignment guide hairlines — drawn while a table drag snaps to
               another table's centre / the room centreline (guidesRef) */}
           {dragId && guidesRef.current.x !== null ? (
@@ -10308,47 +10373,6 @@ export function SeatingEditor({
           ) : null}
 
           {inGuests ? null : zoomStack}
-
-          {/* wall handles (to-scale mode) — drag the right/bottom edge or the
-              SE corner to resize the ROOM; the typed Room-size inputs stay as
-              the precision alternative. px→metres uses the scale frozen at
-              grab (the canvas itself resizes mid-drag). */}
-          {venueScaled ? (
-            <>
-              <button
-                type="button"
-                onPointerDown={press === 'drag' ? onWallGripDown('e') : undefined}
-                onPointerMove={onWallGripMove}
-                onPointerUp={onWallGripUp}
-                onPointerCancel={onWallGripUp}
-                aria-label="Drag to change the room width"
-                title="Drag to resize the room width"
-                className="absolute right-0 top-1/2 z-20 h-10 w-2.5 -translate-y-1/2 cursor-ew-resize rounded-l bg-ink/25 hover:bg-terracotta"
-              />
-              <button
-                type="button"
-                onPointerDown={press === 'drag' ? onWallGripDown('s') : undefined}
-                onPointerMove={onWallGripMove}
-                onPointerUp={onWallGripUp}
-                onPointerCancel={onWallGripUp}
-                aria-label="Drag to change the room length"
-                title="Drag to resize the room length"
-                className="absolute bottom-0 left-1/2 z-20 h-2.5 w-10 -translate-x-1/2 cursor-ns-resize rounded-t bg-ink/25 hover:bg-terracotta"
-              />
-              <button
-                type="button"
-                onPointerDown={press === 'drag' ? onWallGripDown('se') : undefined}
-                onPointerMove={onWallGripMove}
-                onPointerUp={onWallGripUp}
-                onPointerCancel={onWallGripUp}
-                aria-label="Drag to resize the room"
-                title="Drag to resize the room"
-                className="absolute bottom-0 right-0 z-20 flex h-5 w-5 cursor-nwse-resize items-center justify-center rounded-tl-md border border-ink/30 bg-cream text-ink/70 hover:border-terracotta hover:text-terracotta-700"
-              >
-                <Maximize2 className="h-3 w-3 rotate-90" />
-              </button>
-            </>
-          ) : null}
 
           {/* On-object chrome for the selected table (verdict §1 / §2): ONLY the
               rotate handle survives on-canvas — the anchored popover + its POP_H

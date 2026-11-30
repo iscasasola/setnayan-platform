@@ -22,6 +22,22 @@ export function portfolioPhotoKeys(keys: readonly (string | null | undefined)[] 
   return [...new Set((keys ?? []).filter((k): k is string => typeof k === 'string' && k.trim() !== ''))];
 }
 
+/**
+ * 🔢 THE SAME RULE FOR THE SERVICE CARDS' PHOTOS (walkthrough 29 Nov, item 8: Today said 8 photos, Collections said
+ * 10). The 10 was the cards' photo SLOTS — a cover and its showcase, added up card by card — so a photo on two cards,
+ * or a cover repeated in its showcase, counted twice (SetnaProd: 10 slots, 9 photos). A card photo is a distinct
+ * non-empty key, exactly as a page photo is, and the screens call them "card photos" so "photos" alone is the page's.
+ */
+export function cardPhotoKeys(
+  cards: ReadonlyArray<{ primary_photo_r2_key: string | null; showcase_photo_r2_keys: readonly (string | null)[] | null }>,
+): string[] {
+  return portfolioPhotoKeys(cards.flatMap((c) => [c.primary_photo_r2_key, ...(c.showcase_photo_r2_keys ?? [])]));
+}
+
+export function cardPhotosWords(n: number): string {
+  return `${n.toLocaleString('en-PH')} ${n === 1 ? 'card photo' : 'card photos'}`;
+}
+
 /** How many photos the page gallery holds — `portfolioPhotoKeys(keys).length`. */
 export function countPortfolioPhotos(keys: readonly (string | null | undefined)[] | null | undefined): number {
   return portfolioPhotoKeys(keys).length;

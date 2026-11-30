@@ -65,13 +65,6 @@ const NOT_OURS_PREFIX = ['lib/help', 'lib/llms-txt', 'lib/blog'];
  */
 const EXEMPT: ReadonlyArray<{ file: string; figure: string; reason: string }> = [
   {
-    file: 'app/dashboard/[eventId]/launch/_components/stage-panel/camera-face.tsx',
-    figure: '150 credits',
-    reason:
-      'a DRAWING of the guest camera in the Maker (“150 credits left” on its status chip, from the approved ' +
-      'prototype) — an illustrative balance on a picture, not what any plan includes or costs',
-  },
-  {
     file: 'lib/hiring-guide/alert-engine.ts',
     figure: '₱50,000',
     reason: 'a market salary range for a role a supplier is hiring — somebody else’s pay, not a Setnayan price',

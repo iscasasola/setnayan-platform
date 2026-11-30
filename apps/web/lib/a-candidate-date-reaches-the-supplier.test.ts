@@ -26,8 +26,9 @@ test('the options are said from fitDateScope — one, several, a window; nothing
 
 test('the chat title, the Customers row and the Target date fact say the option, not "not set"', () => {
   const options = eventDateOptionWords(walk);
-  assert.equal(eventChatTitle({ name: 'TEST walk 2 birthday', kind: 'Birthday', date: null, nowMs: NOW, options }), "TEST's Birthday (May 22, 2027 · option)");
-  assert.equal(eventChatTitle({ name: 'TEST walk 2 birthday', kind: 'Birthday', date: null, nowMs: NOW }), "TEST's Birthday (date not set)");
+  // Item 21 (walkthrough 29 Nov): a name that says its kind is kept whole in the chat, as Clients keeps it.
+  assert.equal(eventChatTitle({ name: 'TEST walk 2 birthday', kind: 'Birthday', date: null, nowMs: NOW, options }), 'TEST walk 2 birthday (May 22, 2027 · option)');
+  assert.equal(eventChatTitle({ name: 'TEST walk 2 birthday', kind: 'Birthday', date: null, nowMs: NOW }), 'TEST walk 2 birthday (date not set)');
   assert.equal(eventChatTitle({ name: 'Ana', kind: 'Wedding', date: '2027-01-02', nowMs: NOW, options }), "Ana's Wedding (Jan 2, 2027)", 'a set date wins');
   assert.equal(eventRowTitle({ name: 'TEST walk 2 birthday', kind: 'Birthday', date: null, nowMs: NOW, options }), 'TEST walk 2 birthday · May 22, 2027 · option');
   const s = buildCustomerEventSummary({ hostName: null, eventTypeLabel: 'Birthday', eventName: null, createdAt: null, targetDate: null, targetDateOptions: options, pax: null, location: null, lockedVendors: null });

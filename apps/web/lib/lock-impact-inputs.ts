@@ -41,6 +41,7 @@ import type { PlansRowPick } from '@/lib/plans-panel';
 import type { SavedPlanForImpact, ServiceCasualty } from '@/lib/lock-impact';
 import { PLAN_GROUPS, planGroupForCategory } from '@/lib/wedding-plan-groups';
 import type { VendorCategory } from '@/lib/vendors';
+import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 
 /**
  * The statuses that mean "this category is settled" — byte-identical to
@@ -49,12 +50,7 @@ import type { VendorCategory } from '@/lib/vendors';
  * its plan snapshot from. Redeclared here only so this module stays free of a
  * `'use server'` import chain; the three sets are asserted equal in the tests.
  */
-export const IMPACT_LOCKED_STATUSES: ReadonlySet<string> = new Set([
-  'contracted',
-  'deposit_paid',
-  'delivered',
-  'complete',
-]);
+export const IMPACT_LOCKED_STATUSES: ReadonlySet<string> = new Set<string>(BOOKED_EVENT_VENDOR_STATUSES);
 
 /** An `event_vendors` row as this module reads it. */
 export type ImpactVendorRow = {

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { BOOKED_EVENT_VENDOR_STATUSES, isBookedStatus } from './booked-status';
 /**
  * THE ONE ANSWER TO "IS THIS SHOP A COORDINATOR?" (2026-10-19).
  *
@@ -62,13 +63,12 @@ export function isCoordinatorTrade(services: readonly string[] | null | undefine
   return (services ?? []).some((s) => COORDINATOR_TRADE_SET.has(s));
 }
 
-/** The four `event_vendors.status` values that mean BOOKED — the set `current_coordinator_booked_event_ids()` reads. */
-export const BOOKED_EVENT_VENDOR_STATUSES: readonly string[] = ['contracted', 'deposit_paid', 'delivered', 'complete'];
+/** The `event_vendors.status` values that mean BOOKED — the one set in `lib/booked-status.ts` (C2), re-exported so
+ *  the coordinator gates keep their names. `current_coordinator_booked_event_ids()` reads the same SQL twin. */
+export { BOOKED_EVENT_VENDOR_STATUSES };
 
-/** Is this `event_vendors.status` one of the four that mean BOOKED? Total: null, undefined and any other word are not. */
-export function isBookedEventVendorStatus(status: string | null | undefined): boolean {
-  return typeof status === 'string' && BOOKED_EVENT_VENDOR_STATUSES.includes(status);
-}
+/** Is this `event_vendors.status` one that means BOOKED? The one test (`isBookedStatus`), under its old name. */
+export const isBookedEventVendorStatus = isBookedStatus;
 
 /**
  * 🧭 THE BOOKED COORDINATOR (owner 8 Nov 2026: *"only coordinator and hosts has the final say"*) — the TS mirror of
@@ -84,7 +84,7 @@ export function isBookedCoordinator(input: {
 }): boolean {
   const booked =
     input.booked === true ||
-    (input.bookingStatuses ?? []).some((s) => typeof s === 'string' && BOOKED_EVENT_VENDOR_STATUSES.includes(s));
+    (input.bookingStatuses ?? []).some((s) => isBookedStatus(s));
   return booked && isCoordinatorTrade(input.services);
 }
 
@@ -106,7 +106,7 @@ export function bookedSupplierFacts(
 ): Map<string, { bookedSupplier: boolean; bookedCoordinator: boolean }> {
   const out = new Map<string, { bookedSupplier: boolean; bookedCoordinator: boolean }>();
   for (const row of rows) {
-    if (typeof row.status !== 'string' || !BOOKED_EVENT_VENDOR_STATUSES.includes(row.status)) continue;
+    if (!isBookedStatus(row.status)) continue;
     const coordinator = isCoordinatorTrade(row.services);
     for (const id of row.userIds) {
       if (!id) continue;

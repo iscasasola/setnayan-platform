@@ -1,4 +1,5 @@
 import { formatCount } from '@/lib/format-number';
+import { isQuoteLapsed } from '@/lib/vendor-proposals';
 /**
  * lib/vendor-analytics-graphs.ts — THE FIVE NEW ANALYTICS GRAPHS, worded once (Build 6 Lane I, owner 10 Nov: *"what
  * other graphs do we add? No dupes. we want graphs that will help them. tapping shows a recommendation from us on what
@@ -271,7 +272,8 @@ export function quoteStates(
     else if (r.status === 'declined') s.declined += 1;
     else if (r.status === 'expired') s.expired += 1;
     else if (r.status === 'sent' || r.status === 'viewed') {
-      if (r.validUntil && !r.legacy && r.validUntil.slice(0, 10) < todayIso) s.expired += 1;
+      // ⏳ The one lapse rule (`isQuoteLapsed`, N9) — the Quotes panel and the chat ask the same.
+      if (isQuoteLapsed({ status: r.status, valid_until: r.validUntil ? r.validUntil.slice(0, 10) : null, valid_until_legacy: r.legacy }, todayIso)) s.expired += 1;
       else s.waiting += 1;
     } else continue;
     s.sent += 1;

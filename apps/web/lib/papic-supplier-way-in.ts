@@ -19,9 +19,10 @@
  */
 
 import { formatCount } from './format-number';
+import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 
 /** The `event_vendors.status` values the database counts as BOOKED — `current_vendor_booked_event_ids()`. */
-export const SUPPLIER_BOOKED_STATUSES = ['contracted', 'deposit_paid', 'delivered', 'complete'] as const;
+export const SUPPLIER_BOOKED_STATUSES = BOOKED_EVENT_VENDOR_STATUSES;
 
 export type SupplierWayInState =
   | { kind: 'unknown' }

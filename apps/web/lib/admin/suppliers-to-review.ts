@@ -14,14 +14,10 @@
  * PURE — no database — so every rule is executed by a test.
  */
 import { FEE_SETTLED_STATUSES } from '@/lib/event-access-stage';
+import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 
 /** Statuses on `event_vendors` that mean "booked" from the couple's side. */
-export const COUPLE_SIDE_BOOKED_STATUSES: ReadonlySet<string> = new Set([
-  'contracted',
-  'deposit_paid',
-  'delivered',
-  'complete',
-]);
+export const COUPLE_SIDE_BOOKED_STATUSES: ReadonlySet<string> = new Set<string>(BOOKED_EVENT_VENDOR_STATUSES);
 
 export type ReviewBookingRow = {
   eventVendorId: string;

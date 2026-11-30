@@ -38,7 +38,11 @@ test('1 · the pinned row is held by its one guard (Find · Build · Book since 
 test('2 · Find lists only the categories with someone in them — and Build N/M counts the same rows', () => {
   assert.match(BENCH, /pinnedTile: replan \? \(openTile \?\? initialOpenTile\) : initialOpenTile,/, 'a category opened from search does not show while open');
   assert.match(BENCH, /listedOnly: replan,/, 'Find lists empty categories again');
-  assert.match(PAGE, /pinnedTile: sp\.open \?\? null,\s*starterTiles: \[[^\]]*\],\s*listedOnly: true,\s*\}\);\s*liveTallyBase\.ring/, 'Build N/M counts rows Find does not list');
+  // 📋 One ring for Build's lines AND Build N/M (walkthrough 29 Nov, item 4): it is resolved once with `listedOnly`.
+  assert.match(PAGE, /const buildRing = resolveBenchRing\(\{[^}]*pinnedTile: sp\.open \?\? null,\s*starterTiles: \[[^\]]*\],\s*listedOnly: true,\s*\}\);/, 'Build counts rows Find does not list');
+  assert.match(PAGE, /const ringTiles = buildRingTiles;\s*const ring = buildRing;\s*liveTallyBase\.ring/, 'Build N/M resolves a ring of its own again');
+  assert.match(PAGE, /const ring = buildRing;\s*const priceByVendorId/, 'Build’s lines resolve a ring of their own again (the "Nobody yet" fold grew categories Home never counts)');
+  assert.equal((PAGE.match(/resolveBenchRing\(/g) ?? []).length, 1, 'a second ring on the page');
 });
 
 test('3 · an opened category reads Booked → Asked → Liked ideas → Suggested for you → Ideas', () => {

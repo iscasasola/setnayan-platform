@@ -4757,7 +4757,10 @@ export function ShortlistCategories({
                               {replan && yours > 0 ? (
                                 <span className="cat-yours">
                                   {' '}
-                                  · <Count value={yours} id={`sup-yours-${t.tile}`} /> yours
+                                  {/* 🪟 `atOnceOnLoad` (walkthrough 29 Nov, item 13): the count-up started at 0 after hydration,
+                                      so Find flashed "· 0 yours" for about a second over the true number the server
+                                      drew. The true value at load; a save in place still moves it. */}
+                                  · <Count value={yours} id={`sup-yours-${t.tile}`} atOnceOnLoad /> yours
                                 </span>
                               ) : null}
                             </span>
@@ -4800,7 +4803,8 @@ export function ShortlistCategories({
                               <span className={`cat-st${rowState.tone === 'ok' ? ' ok' : ' wn'}`} data-row-state={rowState.kind}>
                                 {rowState.n != null ? (
                                   <>
-                                    <Count value={rowState.n} id={`sup-st-${rowState.kind}-${t.tile}`} />{' '}
+                                    {/* 🪟 `atOnceOnLoad`, like "· N yours" above: no "0 to decide" before the true number. */}
+                                    <Count value={rowState.n} id={`sup-st-${rowState.kind}-${t.tile}`} atOnceOnLoad />{' '}
                                   </>
                                 ) : null}
                                 {rowState.words}

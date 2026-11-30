@@ -18,9 +18,11 @@ test('Details — verified · documents in · details done', () => {
 });
 
 test('Page — opened · reviews · rating; no reviews = "New", an unread count = "—"', () => {
-  assert.deepEqual(pageFigures({ views30: 86, reviewCount: 12, rating: 4.86 }).map((x) => x.value), ['86', '12', '4.9']);
-  assert.deepEqual(pageFigures({ views30: 0, reviewCount: 0, rating: 0 }).map((x) => x.value), ['0', '0', 'New']);
-  assert.deepEqual(pageFigures({ views30: null, reviewCount: null, rating: null }).map((x) => x.value), [null, null, null]);
+  assert.deepEqual(pageFigures({ views30: 86, reviewCount: 12, rating: 4.86, reviews: { hosts: 12, guests: 0 } }).map((x) => x.value), ['86', '12', '4.9']);
+  assert.deepEqual(pageFigures({ views30: 0, reviewCount: 0, rating: 0, reviews: { hosts: 0, guests: 0 } }).map((x) => x.value), ['0', '0', 'New']);
+  // SetnaProd, 29 Nov (item 2): three couples' reviews, none trusted — the figure said 0 reviews.
+  assert.deepEqual(pageFigures({ views30: 0, reviewCount: 0, rating: 0, reviews: { hosts: 3, guests: 0 } }).map((x) => x.value), ['0', '3', 'New']);
+  assert.deepEqual(pageFigures({ views30: null, reviewCount: null, rating: null, reviews: null }).map((x) => x.value), [null, null, null]);
 });
 
 test('Gallery — photos · videos · credits left; an unread wallet is "—", never 0 credits', () => {
@@ -61,7 +63,7 @@ test('Analytics — opened · asked · booked with the change against the 30 day
 test('every figure is a door', () => {
   const all = [
     ...detailsFigures({ verified: true, docsIn: 1, docsTotal: 1, done: 1, of: 1 }),
-    ...pageFigures({ views30: 1, reviewCount: 1, rating: 5 }),
+    ...pageFigures({ views30: 1, reviewCount: 1, rating: 5, reviews: { hosts: 1, guests: 0 } }),
     ...galleryFigures({ photos: 1, videos: 1, credits: 1 }),
     ...analyticsFigures(null, null),
   ];

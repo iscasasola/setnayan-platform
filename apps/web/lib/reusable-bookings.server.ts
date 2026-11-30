@@ -12,6 +12,7 @@ import {
 import { isMarketplaceVendorBookable } from '@/lib/vendor-verification';
 import { areBookingsOpen } from '@/lib/bookings-open.server';
 import { emitNotification } from '@/lib/notification-emit';
+import { isBookedStatus } from '@/lib/booked-status';
 
 /**
  * Reusable Locked Bookings — the DB-touching wrappers. Composes the pure rules
@@ -138,7 +139,7 @@ export async function createReuseRequest(
     .eq('marketplace_vendor_id', vendorProfileId)
     .is('archived_at', null)
     .maybeSingle();
-  if (dup && ['contracted', 'deposit_paid', 'delivered', 'complete'].includes((dup as { status: string }).status)) {
+  if (dup && isBookedStatus((dup as { status: string }).status)) {
     return { status: 'error', reason: 'already_booked_in_target' };
   }
 
@@ -351,7 +352,7 @@ export async function acceptReuseRequest(
   if (existing) {
     // Reuse the existing shortlist row (still unlocked) — set the re-quoted price.
     const ex = existing as { vendor_id: string; status: string };
-    if (['contracted', 'deposit_paid', 'delivered', 'complete'].includes(ex.status)) {
+    if (isBookedStatus(ex.status)) {
       return { status: 'error', reason: 'already_booked_in_target' };
     }
     eventVendorId = ex.vendor_id;

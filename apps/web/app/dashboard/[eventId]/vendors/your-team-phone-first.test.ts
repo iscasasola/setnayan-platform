@@ -265,7 +265,9 @@ test('(c) the Booked body says "Couldn’t load your suppliers" for unreadable, 
   const view = BODY.slice(split);
   assert.match(view, /booked\.length === 0 \? \([\s\S]{0,200}\{BOOKED_EMPTY\}/);
   // A count a person reads is printed through formatCount.
-  // 📦 "Booked ✓" only after the first payment (owner 2026-11-17, Q10) — the count says only those.
-  assert.match(view, /\{formatCount\(booked\.filter\(\(r\) => r\.pill\.text === BOOK_STATUS_BOOKED\)\.length\)\} booked/);
+  // 📌 Booked is one set (walkthrough 29 Nov, item 4): the count is every booked row, as Home and Build count; a yes
+  // still owed its first payment keeps its "Pay" pill (Q10) and is said beside it.
+  assert.match(view, /\{formatCount\(booked\.length\)\} booked/);
+  assert.doesNotMatch(view, /booked\.filter\(\(r\) => r\.pill\.text === BOOK_STATUS_BOOKED\)\.length\)\} booked/);
   assert.match(view, /\{formatCount\(waiting\.length\)\} asked/);
 });

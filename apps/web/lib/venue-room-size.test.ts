@@ -98,8 +98,11 @@ test('an enquiry is not a booking', async () => {
   );
   assert.match(src, /\.in\('status', BOOKED_VENDOR_STATUSES/, 'the query stopped using it');
 
+  // C2 (29 Nov): vendors.ts re-exports the one set; the array itself lives in lib/booked-status.ts.
   const vendors = readFileSync(join(here, 'vendors.ts'), 'utf8');
-  const real = /BOOKED_VENDOR_STATUSES = \[([^\]]+)\]/.exec(vendors)?.[1] ?? '';
+  assert.match(vendors, /BOOKED_VENDOR_STATUSES = BOOKED_EVENT_VENDOR_STATUSES/, 'vendors.ts keeps a booked list of its own again');
+  const leaf = readFileSync(join(here, 'booked-status.ts'), 'utf8');
+  const real = /BOOKED_EVENT_VENDOR_STATUSES = \[([^\]]+)\]/.exec(leaf)?.[1] ?? '';
   for (const loose of ['considering', 'shortlisted']) {
     assert.ok(
       !real.includes(`'${loose}'`),

@@ -87,6 +87,9 @@ const ROOT_CARRIES: Record<string, 'event' | 'thread' | 'order' | 'vendor' | 'us
   // No UUID in the prefix at all, so this module says nothing about them.
   'merchant-qr': null,
   onboarding: null,
+  // The Social queue's Add photo (29 Nov 2026): `social-posts/<post_id>/` — a post id, NOT a tenancy. It is an
+  // admin-only root (ADMIN_ONLY_UPLOAD_ROOTS): the route asks the admin question, and the resolver returns null.
+  'social-posts': null,
   papic: null,
   refinements: null,
   taxonomy: null,
@@ -377,4 +380,9 @@ test('every interpolated pathPrefix has a resolvable static head', () => {
       'string literal, so neither it nor a reader can tell which family they ' +
       'belong to:\n' + unresolved.map((u) => `  • ${u}`).join('\n'),
   );
+});
+
+test('an admin-only root carrying a post id is answered by the admin question, never an event lookup', () => {
+  // `social-posts/<post_id>` (the Social queue's Add photo): read as an event id, every upload there was refused 403.
+  assert.equal(tenancyForPathPrefix(`social-posts/${EVENT}`), null);
 });

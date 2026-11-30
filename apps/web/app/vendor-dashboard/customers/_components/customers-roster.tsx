@@ -15,6 +15,7 @@ import {
   type PipelineCustomer,
 } from '@/lib/vendor-customer-pipeline';
 import { lockRequestFuseLabel } from '@/lib/lock-request-state';
+import { askEndedBadgeWord } from '@/lib/booking-ask-words';
 import { normalizeSearchText } from '@/lib/paginate';
 import { Badge, type BadgeTone } from '@/app/_components/badge';
 // Type only: the page draws the Keep/Give/“Handled by ▾” slot itself, so this module never loads the stay-door form.
@@ -84,6 +85,9 @@ export type RosterRow = PipelineCustomer & {
 /** The badge for a row — a booking ask is "Booking", a sent quote "Quoted". */
 export function rosterBadge(r: RosterRow): { word: string; tone: BadgeTone } {
   if (r.waitingKind === 'booking_ask') return { word: 'Booking', tone: 'wait' };
+  // 📌 An ask that ENDED is named by its pill too, from the same fact as the line and the couple's chat (`askEnded`) —
+  // an expired ask never reads "Holding" (walkthrough 3, 30 Nov). A booking made since outranks it.
+  if (r.askEnded && r.lane !== 'booked' && r.lane !== 'finished') return { word: askEndedBadgeWord(r.askEnded.state), tone: 'quiet' };
   if (r.lane === 'talking' && r.quoted) return { word: 'Quoted', tone: 'quiet' };
   return LANE_BADGE[r.lane];
 }

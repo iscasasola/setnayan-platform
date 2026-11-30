@@ -7,6 +7,7 @@ import { PASSED_AWAY, REPRESENTED_BY, REQUEST_ENTRY_SOURCE } from './guests';
 import { eventRowOnce } from '@/lib/event-row-once';
 import { withBookingMoney } from '@/lib/event-vendor-money';
 import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
+import { livePaxOf } from './live-pax-source';
 
 // Which guests count toward the live pax (events.headcount_basis). 'attending'
 // = sure guests only (owner-locked default). Mirrors the same union in
@@ -227,15 +228,23 @@ export async function resolveLivePax(
   supabase: SupabaseClient,
   eventId: string,
 ): Promise<LivePax> {
+  return (await resolveLivePaxWithSource(supabase, eventId)).pax;
+}
+
+/**
+ * `resolveLivePax`, plus whether the event's ESTIMATE is what set the number (the list counted fewer) — so a screen
+ * that shows it can say so (walkthrough 3: "~150 guests" beside a 6-guest list). One decision, `livePaxOf`.
+ */
+export async function resolveLivePaxWithSource(
+  supabase: SupabaseClient,
+  eventId: string,
+): Promise<{ pax: LivePax; fromEstimate: boolean }> {
   const fin = await readFinalizeState(supabase, eventId);
   // ⚖ OWNER ADD 35 (25 Nov): a refused read prices NOTHING — never the estimate, never a floor of 0. Every caller
   // treats PAX_UNREAD as "no price" and says PAX_UNREAD_WORDS.
-  if (fin.unread) return PAX_UNREAD;
-  if (fin.locked) return fin.finalPax;
+  if (fin.unread || fin.locked) return livePaxOf(fin, null) as { pax: LivePax; fromEstimate: boolean };
   const headcount = await liveHeadcount(supabase, eventId, fin.basis);
-  if (headcount === null) return PAX_UNREAD;
-  if (fin.estimatedPax == null && headcount === 0) return null;
-  return Math.max(fin.estimatedPax ?? 0, headcount);
+  return livePaxOf(fin, headcount) as { pax: LivePax; fromEstimate: boolean };
 }
 
 /** The guest count could not be read (owner Add 35): no price is computed and nothing is charged. */

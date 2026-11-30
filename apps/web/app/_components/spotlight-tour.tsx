@@ -7,7 +7,7 @@ import { formatCount } from '@/lib/format-number';
 import { missingGroups, nextKept, spotlightCount } from '@/lib/spotlight-drops';
 import { Wordmark } from './brand-marks';
 import { Celebrate } from './celebrate';
-import { freeBandFrom, ringFor, tipFor, type Bar, type Box, type Rect } from '@/lib/spotlight-geometry';
+import { freeBandFrom, ringFor, ringWhileUnlit, tipFor, type Bar, type Box, type Rect } from '@/lib/spotlight-geometry';
 import { markSpotlightLaterThisVisit } from '@/lib/spotlight-later';
 
 /**
@@ -442,8 +442,10 @@ export function SpotlightTour({
       const now = Date.now();
       if (missingSince.current == null) missingSince.current = now;
       /* Within the grace the ring HOLDS where it was (the next page is still arriving), so it glides on
-         from there when the element appears — across pages, as the sample's did. After it, the dim lifts. */
-      if (now - missingSince.current > GRACE_MS) setBox(null);
+         from there when the element appears — across pages, as the sample's did. After it, the dim lifts.
+         🔦 A target that IS on this page but cannot be lit (it moved, is mid-glide, sits under a sheet) never keeps
+         the old ring: that ring marks a spot the target has left (`ringWhileUnlit`, walkthrough 3 · 30 Nov). */
+      if (ringWhileUnlit(drawn(step.anchor) !== null, now - missingSince.current, GRACE_MS) === 'clear') setBox(null);
       if (now - missingSince.current > GRACE_MS) {
         // Skip ahead to a later step whose element IS on this screen.
         for (let j = iRef.current + 1; j < steps.length; j++) {
@@ -472,11 +474,29 @@ export function SpotlightTour({
   useEffect(() => {
     place();
     const t = window.setInterval(place, TICK_MS);
-    const onResize = () => place();
-    window.addEventListener('resize', onResize);
+    /* 🔦 The ring follows a page that MOVES, not only a tick later (walkthrough 3, 30 Nov: the Guests row jumped into its
+       pinned bar and the ring stayed a beat on the spot it left). A scroll, a finished glide or a changed page asks
+       again — at most once a frame. */
+    let frame = 0;
+    const soon = () => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        place();
+      });
+    };
+    window.addEventListener('resize', soon);
+    document.addEventListener('scroll', soon, { capture: true, passive: true });
+    document.addEventListener('transitionend', soon, true);
+    const moved = typeof MutationObserver === 'undefined' ? null : new MutationObserver(soon);
+    moved?.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'data-pinned'] });
     return () => {
       window.clearInterval(t);
-      window.removeEventListener('resize', onResize);
+      if (frame) window.cancelAnimationFrame(frame);
+      window.removeEventListener('resize', soon);
+      document.removeEventListener('scroll', soon, { capture: true });
+      document.removeEventListener('transitionend', soon, true);
+      moved?.disconnect();
     };
   }, [place]);
 

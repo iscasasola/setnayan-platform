@@ -27,6 +27,7 @@ import { MEMORIES_HOME, PEOPLE_HOME } from '@/lib/home-segments';
 import { peopleConnectionsEnabled } from '@/lib/people-connections';
 import { getPeopleRoster, waitingRequestCount } from '@/lib/people-roster';
 import { personPageHref } from '@/lib/person-page-link';
+import { realNameOrNull } from '@/lib/no-name';
 import { createClient } from '@/lib/supabase/server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { shopCoverKey } from '@/lib/supplier-hero';
@@ -116,7 +117,8 @@ export async function readUnihomePeople(userId: string): Promise<UnihomePeople> 
           .map((p) => ({
             key: p.key,
             name: p.name.split(/\s+/)[0] ?? p.name,
-            initials: unihomeInitials(p.name),
+            // A person with no name shown ("Someone") gets no letters made from the placeholder — the neutral mark.
+            initials: unihomeInitials(realNameOrNull(p.name) ?? ''),
             photoUrl: null,
             href: personPageHref({ slug: p.slug, publicId: p.publicId }) ?? PEOPLE_HOME,
           }))

@@ -103,7 +103,7 @@ test('🔴 a request says where it came from — through the narrow recipient do
 
 test('🔴 an incoming request never shows MY name as theirs', () => {
   // declared_name on a row somebody else made is the name THEY typed for ME.
-  assert.match(ROSTER_LIB.code, /\(iDeclared \? r\.declared_name\?\.trim\(\) : null\)/);
+  assert.match(ROSTER_LIB.code, /\(iDeclared \? realNameOrNull\(r\.declared_name\) : null\)/);
 });
 
 // ── 3 · Following / Followers ──────────────────────────────────────────────

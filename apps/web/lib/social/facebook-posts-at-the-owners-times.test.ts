@@ -1,14 +1,17 @@
 /**
- * 🕗 FACEBOOK POSTS IN THE OWNER'S THREE SLOTS (owner, 28 Nov 2026, specs DECISION_LOG "FACEBOOK POSTING IS AUTOMATIC,
- * IN THREE DAILY SLOTS" · "THE FACEBOOK DAILY CAP COUNTS THE PLANNED POSTS TOO").
+ * 🕗 FACEBOOK POSTS IN THE OWNER'S SEVEN SLOTS (owner, 30 Nov 2026: "build all 7 slots"; specs DECISION_LOG "SEVEN
+ * DAILY FACEBOOK SLOTS, EACH WITH ITS JOB", superseding the three slots of 28 Nov; "THE FACEBOOK DAILY CAP COUNTS THE
+ * PLANNED POSTS TOO" still holds).
  *
- * 08:00 · 14:00 · 20:00 Manila, plus the 12:00 holiday extra on a planned holiday row only. One post per slot is the
- * whole daily cap, planned posts counted; a live update that finds its 14:00 taken queues for the next free 14:00.
- * Nothing posts outside a slot. Manila is UTC+08:00 with no DST, so day boundaries fall at 16:00 UTC.
+ * 08:00 daily post · 10:00 suppliers · 12:00 the usage fact (a holiday greeting holds it on its date) · 14:00
+ * recognition and every post with no slot of its own · 16:00 Articles · 18:00 the owner's boost post · 20:00
+ * commentable. One post per slot is the whole daily cap, planned posts counted; a post that finds its slot taken
+ * queues for the next free slot of its kind. Nothing posts outside a slot. Manila is UTC+08:00 with no DST.
  *
  * Sabotage (measured): claimFreeSlot not adding a refused slot to `taken` turns the concurrency test red;
- * SLOT_HOUR.afternoon 14 → 13 turns "auto-posts land at 14:00" red; dropping `allowHoliday` from
- * slotAt turns "noon is a slot only for a holiday row" red; `takenSet` ignoring a slot turns the cap tests red.
+ * SLOT_HOUR.afternoon 14 → 13 turns "auto-posts land at 14:00" red; dropping `vendor_feature` from SOURCE_SLOT turns
+ * "each source is coded to its slot" red; dropping the own-kind check in slotVerdict turns "a row publishes only on a
+ * slot of its own kind" red; `takenSet` ignoring a slot turns the cap tests red.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -20,6 +23,9 @@ import {
   isCatchUpInstant,
   claimFreeSlot,
   SLOT_HOUR,
+  SOURCE_SLOT,
+  kindsAtHour,
+  moveTargetRefusal,
   nextAvailableSlot,
   nextFreeSlot,
   phDayKey,
@@ -33,9 +39,31 @@ import {
 const ph = (s: string) => new Date(`${s}+08:00`);
 const phTime = (d: Date) => new Date(d.getTime() + 8 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');
 
-test('three daily slots at 8 AM, 2 PM and 8 PM; the holiday extra at 12 NN', () => {
-  assert.deepEqual(DAILY_SLOTS, ['morning', 'afternoon', 'evening']);
-  assert.deepEqual(SLOT_HOUR, { morning: 8, holiday: 12, afternoon: 14, evening: 20 });
+test('seven daily slots: 8 AM · 10 AM · 12 NN · 2 PM · 4 PM · 6 PM · 8 PM; the holiday greeting shares 12 NN', () => {
+  assert.deepEqual(DAILY_SLOTS, ['morning', 'suppliers', 'noon', 'afternoon', 'articles', 'boost', 'evening']);
+  assert.deepEqual(
+    DAILY_SLOTS.map((s) => SLOT_HOUR[s]),
+    [8, 10, 12, 14, 16, 18, 20],
+  );
+  assert.equal(SLOT_HOUR.holiday, 12);
+  assert.deepEqual(kindsAtHour('noon').sort(), ['holiday', 'noon']);
+  assert.deepEqual(kindsAtHour('suppliers'), ['suppliers']);
+  assert.equal(dailyCap('2026-12-01'), 7);
+});
+
+test('each source is coded to its slot: new shop 10:00, usage fact 12:00, the rest 14:00; a stamped kind is kept', () => {
+  assert.deepEqual(SOURCE_SLOT, { vendor_feature: 'suppliers', usage_fact: 'noon' });
+  assert.equal(reslotKind({ source_type: 'vendor_feature', slot: null }), 'suppliers');
+  assert.equal(reslotKind({ source_type: 'usage_fact', slot: null }), 'noon');
+  for (const source of ['milestone', 'supplier_badge', 'event_recap', 'couple_creation', 'live_update', 'evergreen', 'announcement']) {
+    assert.equal(reslotKind({ source_type: source, slot: null }), 'afternoon', source);
+  }
+  // An Articles teaser and the owner's own post are both `announcement`s: the slot stamped on the row decides.
+  assert.equal(reslotKind({ source_type: 'announcement', slot: 'articles' }), 'articles');
+  assert.equal(reslotKind({ source_type: 'announcement', slot: 'boost' }), 'boost');
+  assert.equal(phTime(nextFreeSlot('suppliers', [], ph('2026-12-01T07:00:00'))), '2026-12-01 10:00');
+  assert.equal(phTime(nextFreeSlot('articles', [], ph('2026-12-01T07:00:00'))), '2026-12-01 16:00');
+  assert.equal(phTime(nextFreeSlot('boost', [], ph('2026-12-01T07:00:00'))), '2026-12-01 18:00');
 });
 
 test('auto-posts land at 14:00, never the old 12–1 PM or 7–9 PM windows', () => {
@@ -77,12 +105,34 @@ test('one post per slot: a morning and an evening plan leave 14:00 free; a third
   assert.equal(phTime(nextFreeSlot('afternoon', [...day, ph('2026-12-01T14:00:00')], ph('2026-12-01T07:00:00'))), '2026-12-02 14:00');
 });
 
-test('noon is a slot only for a holiday row; any other time is not a slot', () => {
-  assert.equal(slotAt(ph('2026-12-25T12:00:00')), null);
-  assert.equal(slotAt(ph('2026-12-25T12:00:00'), true), 'holiday');
+test('each whole slot hour is its slot; any other time is not a slot', () => {
+  assert.equal(slotAt(ph('2026-12-25T12:00:00')), 'noon');
   assert.equal(slotAt(ph('2026-12-25T08:00:00')), 'morning');
+  assert.equal(slotAt(ph('2026-12-25T10:00:00')), 'suppliers');
+  assert.equal(slotAt(ph('2026-12-25T16:00:00')), 'articles');
+  assert.equal(slotAt(ph('2026-12-25T18:00:00')), 'boost');
   assert.equal(slotAt(ph('2026-12-25T19:00:00')), null);
   assert.equal(slotAt(ph('2026-12-25T14:00:01')), null);
+});
+
+test('a row publishes only on a slot of its own kind', () => {
+  const at10 = ph('2026-12-01T10:00:00').toISOString();
+  assert.equal(slotVerdict({ scheduled_for: at10, slot: 'suppliers' }, ph('2026-12-01T10:05:00')), 'publish');
+  assert.equal(slotVerdict({ scheduled_for: at10, slot: 'morning' }, ph('2026-12-01T10:05:00')), 'reslot');
+  assert.equal(slotVerdict({ scheduled_for: at10, slot: null }, ph('2026-12-01T10:05:00')), 'publish', 'a row with no kind yet');
+  const at12 = ph('2026-12-01T12:00:00').toISOString();
+  assert.equal(slotVerdict({ scheduled_for: at12, slot: 'noon' }, ph('2026-12-01T12:05:00')), 'publish');
+});
+
+test('a move may land on any of the seven slots, and says so when it may not', () => {
+  const now = ph('2026-12-01T07:00:00');
+  for (const h of ['08', '10', '12', '14', '16', '18', '20']) {
+    assert.equal(moveTargetRefusal(ph(`2026-12-01T${h}:00:00`), [], now), null, h);
+  }
+  assert.equal(
+    moveTargetRefusal(ph('2026-12-01T11:00:00'), [], now),
+    'Posts go out only at 8:00 AM, 10:00 AM, 12:00 NN, 2:00 PM, 4:00 PM, 6:00 PM or 8:00 PM.',
+  );
 });
 
 test('the dispatcher publishes only inside a slot hour', () => {
@@ -124,15 +174,17 @@ test('"Post now" takes the slot open right now, else the next free 2 PM', () => 
   assert.equal(phTime(postNowSlot([], ph('2026-12-01T08:20:00')).at), '2026-12-01 08:00');
   assert.equal(postNowSlot([], ph('2026-12-01T08:20:00')).slot, 'morning');
   assert.equal(phTime(postNowSlot([ph('2026-12-01T08:00:00')], ph('2026-12-01T08:20:00')).at), '2026-12-01 14:00');
-  assert.equal(phTime(postNowSlot([], ph('2026-12-01T10:00:00')).at), '2026-12-01 14:00');
+  assert.equal(postNowSlot([], ph('2026-12-01T10:00:00')).slot, 'suppliers');
+  assert.equal(phTime(postNowSlot([], ph('2026-12-01T11:00:00')).at), '2026-12-01 14:00');
   assert.equal(phTime(postNowSlot([], ph('2026-12-01T21:30:00')).at), '2026-12-02 14:00');
 });
 
-test('a missed planned post moves to the next free slot of its OWN kind; auto-posts take 2 PM', () => {
+test('a missed post moves to the next free slot of its OWN kind; a holiday greeting retries at 2 PM', () => {
   assert.equal(reslotKind({ source_type: 'library', slot: 'morning' }), 'morning');
   assert.equal(reslotKind({ source_type: 'library', slot: 'evening' }), 'evening');
   assert.equal(reslotKind({ source_type: 'library', slot: 'holiday' }), 'afternoon');
-  assert.equal(reslotKind({ source_type: 'vendor_feature', slot: 'morning' }), 'afternoon');
+  assert.equal(reslotKind({ source_type: 'vendor_feature', slot: 'suppliers' }), 'suppliers');
+  assert.equal(reslotKind({ source_type: 'live_update', slot: 'afternoon' }), 'afternoon');
   assert.equal(reslotKind({ source_type: 'library', slot: null }), 'afternoon');
   // A missed 1 Dec morning, with the plan holding every morning through 31 Dec 2027, lands on 1 Jan 2028.
   const plannedMornings: Date[] = [];
@@ -175,11 +227,11 @@ test('a claim that fails for another reason gives up instead of walking the cale
 // Sabotage (measured): deleting the '2026-11-29' row of CATCH_UP_DAYS turns "a catch-up hour publishes" red; dropping
 // the `catchUpDayIsFull` check in nextFreeSlot turns "a full catch-up day takes nothing more" red.
 
-test('the catch-up is one dated day: 6 posts on 29 Nov, the three slots on 28 and 30 Nov', () => {
+test('the catch-up is one dated day: 6 posts on 29 Nov, the daily slots every other day', () => {
   assert.equal(dailyCap('2026-11-29'), 6);
-  assert.equal(dailyCap('2026-11-28'), 3);
-  assert.equal(dailyCap('2026-11-30'), 3);
-  assert.equal(dailyCap('2027-11-29'), 3, 'the exception never matches again');
+  assert.equal(dailyCap('2026-11-28'), 7);
+  assert.equal(dailyCap('2026-11-30'), 7);
+  assert.equal(dailyCap('2027-11-29'), 7, 'the exception never matches again');
   assert.equal(CATCH_UP_MIN_GAP_MS, 3600e3);
   assert.equal(catchUpDay('2026-11-30'), null);
 });
@@ -207,8 +259,8 @@ test('a slotted row on a catch-up hour publishes in that hour; the same hour a d
   assert.equal(slotVerdict(at28, ph('2026-11-28T12:10:00')), 'reslot');
   const at30 = { ...lib, scheduled_for: ph('2026-11-30T12:00:00').toISOString() };
   assert.equal(slotVerdict(at30, ph('2026-11-30T12:10:00')), 'reslot');
-  // An unslotted row and a holiday row get no catch-up hour.
-  assert.equal(slotVerdict({ slot: null, scheduled_for: at29.scheduled_for }, ph('2026-11-29T12:10:00')), 'reslot');
+  // An unslotted row and a holiday row get no catch-up hour (11:00 is a catch-up hour, not a daily slot).
+  assert.equal(slotVerdict({ slot: null, scheduled_for: ph('2026-11-29T11:00:00').toISOString() }, ph('2026-11-29T11:10:00')), 'reslot');
   assert.equal(slotVerdict({ slot: 'holiday', scheduled_for: ph('2026-11-29T10:00:00').toISOString() }, ph('2026-11-29T10:10:00')), 'reslot');
   // The ordinary slots still work on the catch-up day.
   assert.equal(slotVerdict({ slot: 'afternoon', scheduled_for: ph('2026-11-29T14:00:00').toISOString() }, ph('2026-11-29T14:05:00')), 'publish');
@@ -220,6 +272,6 @@ test('a full catch-up day takes nothing more; an ordinary day is unchanged', () 
   assert.equal(phTime(nextFreeSlot('evening', six.slice(0, 5).concat(ph('2026-11-29T21:00:00')), ph('2026-11-29T09:00:00'))), '2026-11-30 20:00');
   assert.equal(phTime(nextFreeSlot('afternoon', six, ph('2026-11-29T09:00:00'))), '2026-11-30 14:00');
   assert.equal(phTime(postNowSlot(six.filter((d) => d.getUTCHours() !== 0), ph('2026-11-29T08:20:00')).at), '2026-11-29 08:00');
-  // On 30 Nov a 7-post day is impossible anyway: the three slots, one post each, as before.
+  // On 30 Nov: the daily slots, one post each.
   assert.equal(phTime(nextFreeSlot('afternoon', [ph('2026-11-30T08:00:00')], ph('2026-11-30T07:00:00'))), '2026-11-30 14:00');
 });

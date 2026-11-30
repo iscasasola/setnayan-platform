@@ -95,7 +95,7 @@ test('the 3-week grid: daily slots per day, a free slot only where nothing sits 
   const weeks = gridWeeks(QUEUE, '2026-12-01', now);
   assert.equal(weeks.length, 3);
   const first = weeks[0]!;
-  assert.deepEqual(first.rows.map((r) => r.hour), [8, 14, 20]);
+  assert.deepEqual(first.rows.map((r) => r.hour), [8, 10, 12, 14, 16, 18, 20]);
   const day1 = (h: number) => first.rows.find((r) => r.hour === h)!.cells[0]!;
   assert.equal(day1(8).post?.post_id, 'done');
   assert.equal(day1(14).post?.post_id, 'next');
@@ -124,8 +124,8 @@ test('the surface draws the one-post queue, and keeps the shipped confirm texts 
 test('a move goes only to a real, free, future slot past the post\'s gate', () => {
   const taken = [ph('2026-12-02T08:00:00').toISOString()];
   assert.equal(moveTargetRefusal(ph('2026-12-02T14:00:00'), taken, now), null);
-  assert.match(moveTargetRefusal(ph('2026-12-02T15:00:00'), taken, now) ?? '', /8:00 AM, 2:00 PM or 8:00 PM/);
-  assert.match(moveTargetRefusal(ph('2026-12-02T12:00:00'), taken, now) ?? '', /8:00 AM/, 'the holiday 12:00 is not a move target');
+  assert.match(moveTargetRefusal(ph('2026-12-02T15:00:00'), taken, now) ?? '', /8:00 AM, 10:00 AM, 12:00 NN, 2:00 PM, 4:00 PM, 6:00 PM or 8:00 PM/);
+  assert.equal(moveTargetRefusal(ph('2026-12-02T12:00:00'), taken, now), null, 'the daily 12:00 is a move target');
   assert.match(moveTargetRefusal(ph('2026-12-02T08:00:00'), taken, now) ?? '', /swap/);
   assert.match(moveTargetRefusal(ph('2026-12-01T08:00:00'), taken, now) ?? '', /already opened/);
   assert.match(moveTargetRefusal(ph('2026-12-02T14:00:00'), taken, now, { publish_after: ph('2026-12-03T00:00:00').toISOString() }) ?? '', /gate/);

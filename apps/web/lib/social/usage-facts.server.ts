@@ -20,6 +20,7 @@ import {
   parseUsageDraft,
   parseUsageFacts,
   pickUsageFact,
+  USAGE_SLOT,
   pickUsageSlot,
   postableUsageFacts,
   usageAllowedPaths,
@@ -253,7 +254,7 @@ export async function sweepUsageFactPost(admin: Admin, now: Date): Promise<void>
     });
     if (!draft) return;
 
-    // A 14:00 weekday at least 7 days out (the owner's review window), never a slot already held.
+    // A free 12:00 at least 7 days out (the owner's review window), never a slot already held.
     const floor = new Date(now.getTime() + USAGE_REVIEW_WINDOW_DAYS * 24 * 60 * 60 * 1000);
     const { data: takenData, error: takenErr } = await admin
       .from('social_posts')
@@ -274,7 +275,7 @@ export async function sweepUsageFactPost(admin: Admin, now: Date): Promise<void>
     for (let attempt = 0; attempt < 3; attempt += 1) {
       const slot = pickUsageSlot(taken, floor, refused);
       if (!slot) {
-        console.info(`[social] ${week}: no free 14:00 weekday slot for the usage-fact post.`);
+        console.info(`[social] ${week}: no free 12:00 slot for the usage-fact post.`);
         return;
       }
       const { error } = await admin.from('social_posts').insert({
@@ -283,7 +284,7 @@ export async function sweepUsageFactPost(admin: Admin, now: Date): Promise<void>
         title: usageTitle(draft.title),
         body: draft.body,
         link_url: `${siteUrl().replace(/\/$/, '')}${fact.path === '/' ? '' : fact.path}`,
-        slot: 'afternoon',
+        slot: USAGE_SLOT,
         scheduled_for: slot.toISOString(),
         publish_after: floor.toISOString(),
       });

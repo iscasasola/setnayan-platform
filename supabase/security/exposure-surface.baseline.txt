@@ -9,13 +9,13 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 8454
+# facts: 8456
 #   schema    4
 #   rls       0
 #   rlsforce  0
 #   tpriv     676
-#   col       6110
-#   policy    1221
+#   col       6111
+#   policy    1222
 #   view      10
 #   func      433
 #
@@ -4858,6 +4858,7 @@ col	public.social_publish_settings.milestone_autopost_enabled	anon=- authenticat
 col	public.social_publish_settings.recap_autopost_enabled	anon=- authenticated=SIU
 col	public.social_publish_settings.tiktok_enabled	anon=- authenticated=SIU
 col	public.social_publish_settings.updated_at	anon=- authenticated=SIU
+col	public.social_publish_settings.usage_fact_autopost_enabled	anon=- authenticated=SIU
 col	public.songs.apple_track_id	anon=SIU authenticated=SIU
 col	public.songs.artist	anon=SIU authenticated=SIU
 col	public.songs.artwork_url	anon=SIU authenticated=SIU
@@ -7634,6 +7635,7 @@ policy	public.social_evergreen_items|social_evergreen_items_admin	mode=PERMISSIV
 policy	public.social_milestones|social_milestones_admin	mode=PERMISSIVE cmd=ALL roles=authenticated using=( SELECT is_admin() AS is_admin) check=( SELECT is_admin() AS is_admin)
 policy	public.social_posts|social_posts_admin	mode=PERMISSIVE cmd=ALL roles=authenticated using=( SELECT is_admin() AS is_admin) check=( SELECT is_admin() AS is_admin)
 policy	public.social_publish_settings|social_publish_settings_admin	mode=PERMISSIVE cmd=ALL roles=authenticated using=( SELECT is_admin() AS is_admin) check=( SELECT is_admin() AS is_admin)
+policy	public.social_usage_fact_snapshots|social_usage_fact_snapshots_admin	mode=PERMISSIVE cmd=ALL roles=authenticated using=( SELECT is_admin() AS is_admin) check=( SELECT is_admin() AS is_admin)
 policy	public.songs|songs_admin_delete	mode=PERMISSIVE cmd=DELETE roles=authenticated using=( SELECT is_admin() AS is_admin) check=NULL
 policy	public.songs|songs_admin_update	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=( SELECT is_admin() AS is_admin) check=( SELECT is_admin() AS is_admin)
 policy	public.songs|songs_authenticated_insert	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=true

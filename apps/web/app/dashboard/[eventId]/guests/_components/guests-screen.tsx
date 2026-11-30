@@ -2248,7 +2248,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
           {/* 📋 The copy line — in the flow, under the selector, never over anything (guest-copy-mark.tsx). */}
           <GuestListStatus copy={copy} fresh={props.measured} />
           {/* 📱 Portals itself (the house sheet) — placed here only because this row is on every view. */}
-          {replyAsk && measured ? <ReplyPushAsk replied={shownStats.yes + stats.no} /> : null}
+          {replyAsk && measured ? <ReplyPushAsk replied={stats.yes + stats.no} /> : null}
         </div>
         </div>
 

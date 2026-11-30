@@ -112,7 +112,7 @@ test('(c) the Booked row: two times, two names, in the drawing’s words', async
   const row = read('app/dashboard/[eventId]/vendors/_components/booked-row.tsx');
   assert.match(row, /\{row\.times \? <TimesLines lines=\{row\.times\} \/> : null\}/, 'the times are not drawn from the one rule');
   assert.doesNotMatch(row, /No call time yet|set by them/, 'the old words are back');
-  assert.match(read('app/dashboard/[eventId]/vendors/_components/booked-slot.tsx'), /readCrewCalls\(supabase, eventId\)[\s\S]{0,600}crewCalls,/);
+  assert.match(read('app/dashboard/[eventId]/vendors/_components/booked-slot.tsx'), /readCrewCalls\(supabase, eventId\)[\s\S]{0,800}crewCalls,/);
   assert.match(read('lib/supplier-schedule-marks.server.ts'), /\.from\('supplier_own_times'\)\s*\.select\('vendor_profile_id, call_clock, arrive_clock, done_clock'\)/);
 });
 

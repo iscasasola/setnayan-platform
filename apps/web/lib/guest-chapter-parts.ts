@@ -5,6 +5,7 @@
  */
 import { DEFAULT_CHAPTER_LABELS } from '@/lib/schedule';
 import type { InvitedToBlock } from '@/lib/guests';
+import { invitedHeadcount, type InvitedToGuest } from '@/lib/guest-invited-to';
 
 /**
  * The guest parts a SCHEDULE chapter holds (owner-approved mapping, 30 Nov). Ceremony → Ceremony; the default
@@ -25,4 +26,24 @@ export function guestPartsOfChapter(c: { name: string; kind?: string | null }): 
     default:
       return null;
   }
+}
+
+type CountRow = InvitedToGuest & { rsvp_status: string; entry_source?: string | null; passed_away?: boolean | null; represented_by_guest_id?: string | null };
+
+/**
+ * The booked list's chapters with each one's guest count. A chapter with no guest part, or a guest read that did not
+ * answer, carries `guestCount: null` / the chapters unchanged — the list draws "—", never 0. `undefined` / `null`
+ * (no schedule shared / unread) pass straight through.
+ */
+export function chaptersWithGuestCounts<C extends { name: string; kind?: string | null }>(
+  schedule: { chapters: C[] } | null | undefined,
+  guestRead: { measured: boolean; rows: readonly CountRow[] } | null | undefined,
+) {
+  if (schedule === undefined) return undefined;
+  if (schedule === null) return null;
+  if (!guestRead?.measured) return schedule.chapters;
+  return schedule.chapters.map((c) => {
+    const parts = guestPartsOfChapter(c);
+    return { ...c, guestCount: parts ? invitedHeadcount(guestRead.rows, parts) : null };
+  });
 }

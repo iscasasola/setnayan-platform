@@ -25,6 +25,8 @@ import { VENUE_TBA } from './schedule-chapters';
 import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 
 /** The plan groups that are on EVERY chapter and never get a Where (owner: *"Coordinators are all around."*). */
+import { formatCount } from '@/lib/format-number';
+
 export const ON_EVERY_CHAPTER_GROUPS: ReadonlySet<string> = new Set(['coordinator']);
 /** The same, by the booking's stored category (`event_vendors.category`) — what the database checks. */
 export const ON_EVERY_CHAPTER_CATEGORY = 'planner_coordinator';
@@ -113,7 +115,7 @@ export function whereOptions(chapters: readonly WhereChapter[], venues: Readonly
     key: c.blockId,
     // 🎉 The guests of the chapter ride last, so the pill (`label.split(' · ')[0]`) keeps its words. A chapter with no
     // guest part, or an unread count, draws nothing — never "0 guests".
-    label: `${c.name} · ${chapterVenue(c, venues)}${typeof c.guestCount === 'number' ? ` · ${c.guestCount} ${c.guestCount === 1 ? 'guest' : 'guests'}` : ''}`,
+    label: `${c.name} · ${chapterVenue(c, venues)}${typeof c.guestCount === 'number' ? ` · ${formatCount(c.guestCount)} ${c.guestCount === 1 ? 'guest' : 'guests'}` : ''}`,
   }));
 }
 

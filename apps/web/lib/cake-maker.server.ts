@@ -13,7 +13,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { sanitizeRolePalette } from '@/lib/mood-board';
 import { moodCakeColours } from '@/lib/cake-mood-colours';
-import { readShopSpecialToolOpen } from '@/lib/paid-widget-open.server';
+import { readShopMakerOpen } from '@/lib/makers.server';
 import { CAKE_MESSAGE_MAX, fullCakeOffer, sanitizeCakeConfig, type CakeConfig, type CakeConfigRefusal } from '@/lib/cake-config';
 import { cakeDesignOf, cakeOfferOf, isCakeKind, sanitizeCakeShopOptions, type CakeDesign, type CakeShopOptions, type MoodCakeColour } from '@/lib/cake-maker';
 
@@ -35,9 +35,9 @@ export async function readShopCakeMaker(client: SupabaseClient, vendorProfileId:
   return { status: 'ok', data: checked.options };
 }
 
-/** The Cake Maker's gate — `readShopSpecialToolOpen` (lib/paid-widget-open.server.ts, the one answer) for `cake_tool`. */
+/** The Cake Maker's gate — the makers' one door (`readShopMakerOpen`, lib/makers.server.ts) for `cake`. */
 export function readShopCakeToolOpen(admin: SupabaseClient, vendorProfileId: string, eventId: string | null = null): Promise<Read<boolean>> {
-  return readShopSpecialToolOpen(admin, vendorProfileId, 'cake_tool', eventId);
+  return readShopMakerOpen(admin, vendorProfileId, 'cake', eventId);
 }
 
 export type ShopCakeCard = { id: string; name: string; oneCentavos: number | null; usualPrepDays: number | null };

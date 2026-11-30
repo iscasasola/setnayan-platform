@@ -1,0 +1,151 @@
+'use client';
+
+/**
+ * 🛡 ADMIN › STUDIO › MAKERS — a Setnayan admin opens the makers at any time (owner, 30 Nov 2026: *"allow admin
+ * account to access these makers anytime. Cake maker, Gown maker, shoe maker"* · *"setnayan Admin accounts. not
+ * supplier admin accounts. suppliers need to purchase these"*).
+ *
+ *   · The door is the admin console itself: `/admin/studio` runs `requireAdmin()` (public.is_admin), so no shop, plan,
+ *     Toolkit purchase, chat or booking stands in the way — and nobody else ever reaches this tab.
+ *   · Nothing here sells, unlocks or grants a maker to any shop. Suppliers still buy the makers in the Toolkit
+ *     (`PAID_STORE_TOOLS`, lib/supplier-store.ts); their gate (`readShopSpecialToolOpen`) is untouched.
+ *   · Each maker opens on a SAMPLE shop with zero network: the Cake Maker is seeded with `cakeShopTemplate()` (the
+ *     options every shop starts from) and `preview` (Send is off); the Gown Maker opens without `send`, so its last
+ *     step is Done. No price is invented — the sample shop has no cake card, so the total says the shop quotes it.
+ *   · The rows come from `MAKERS` (lib/makers.ts) and open through `canOpenMaker` — "and all future makers" (owner).
+ *   · The Shoe Maker is a prototype in the specs repo only (owner: "a plan, prototype only, not to build yet"); its
+ *     row says so and has no button.
+ *
+ * 🔒 admin/studio/makers-open-for-admins-only.test.ts
+ */
+import { lazy, Suspense, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { useModalA11y } from '@/lib/use-modal-a11y';
+import { usePortalHost } from '@/lib/use-portal-host';
+import { ArrowUpRight, Cake, Footprints, Shirt, X } from 'lucide-react';
+import { ActionButton } from '@/components/action-button';
+import { cakeShopTemplate } from '@/lib/cake-maker';
+import { GOWN_STOCK_FABRICS, startingGownBody, startingGownConfig } from '@/lib/gown-config';
+import type { CakeOpenRead } from '@/app/_components/cake-maker/cake-actions';
+import { MAKERS, canOpenMaker, makerOf, type MakerKey, type MakerViewer } from '@/lib/makers';
+
+// Both makers are heavy (3D): fetched only when an admin presses Open, never in the Studio's first load.
+const CakeDesigner = lazy(() => import('@/app/_components/cake-maker/cake-designer').then((m) => ({ default: m.CakeDesigner })));
+const GownDesigner = lazy(() => import('@/app/_components/gown-maker/gown-designer').then((m) => ({ default: m.GownDesigner })));
+
+export const MAKERS_PREVIEW_SHOP = 'Sample shop';
+export const MAKERS_PREVIEW_LINE = 'Opens on a sample shop. Nothing is sent or saved.';
+/** Said on every `built: 'prototype'` maker's row. */
+export const MAKER_PROTOTYPE_LINE = 'Prototype only. Not built in the app yet.';
+
+/** The Cake Maker's read without a call: the shop template, no cards (no invented price), no couple data. */
+export function cakePreviewRead(): CakeOpenRead {
+  return { ok: true, op: 'open', shopName: MAKERS_PREVIEW_SHOP, options: cakeShopTemplate(), cards: [], mood: [], monogramText: null, guests: null, photos: [] };
+}
+
+const ICONS: Record<MakerKey, typeof Cake> = { cake: Cake, gown: Shirt, shoe: Footprints };
+
+/**
+ * One row per `MAKERS` entry (lib/makers.ts) — a maker added to the registry appears here with no change to this file,
+ * and opens if `canOpenMaker` says so (an admin: every maker built in the app). Its preview is `PREVIEWS` below, a
+ * `Record` over every maker key: a new maker without a preview does not compile.
+ */
+export function MakersSurface({ viewer }: { viewer: MakerViewer }) {
+  const [open, setOpen] = useState<MakerKey | null>(null);
+  const close = () => setOpen(null);
+
+  return (
+    <div className="space-y-3" data-admin-makers="">
+      <p className="text-sn-base text-ink/70">Open a maker any time to check it. Shops still get theirs in the Toolkit.</p>
+
+      <ul className="space-y-2">
+        {MAKERS.map((m) => {
+          const can = canOpenMaker(viewer, m);
+          return (
+            <MakerRow
+              key={m.key}
+              id={m.key}
+              icon={ICONS[m.key]}
+              title={m.title}
+              sub={m.toolkitTitle ? `· shown to suppliers as “${m.toolkitTitle}”` : undefined}
+              line={m.built === 'prototype' ? MAKER_PROTOTYPE_LINE : MAKERS_PREVIEW_LINE}
+              onOpen={can ? () => setOpen(m.key) : undefined}
+            />
+          );
+        })}
+      </ul>
+
+      {open && canOpenMaker(viewer, makerOf(open)) ? <MakerPreview makerKey={open} onClose={close} /> : null}
+    </div>
+  );
+}
+
+type PreviewProps = { onClose: () => void };
+
+/**
+ * Each maker's admin preview, keyed by the registry's key. A `Record` over every `MakerKey`, so a maker added to
+ * `MAKERS` without a preview here does not compile. `null` = nothing in the app to open (a prototype).
+ */
+const PREVIEWS: Record<MakerKey, ((p: PreviewProps) => ReactNode) | null> = {
+  cake: CakePreview,
+  gown: GownPreviewFromStock,
+  shoe: null,
+};
+
+function MakerPreview({ makerKey, onClose }: { makerKey: MakerKey; onClose: () => void }) {
+  const Preview = PREVIEWS[makerKey];
+  return Preview ? <Preview onClose={onClose} /> : null;
+}
+
+function CakePreview({ onClose }: PreviewProps) {
+  const cakeSeed = useMemo(() => cakePreviewRead(), []);
+  return (
+    <Suspense fallback={<div className="fixed inset-0 z-50 bg-paper skeleton" aria-busy="true" />}>
+      <CakeDesigner threadId="admin-preview" seed={cakeSeed} preview onClose={onClose} />
+    </Suspense>
+  );
+}
+
+function GownPreviewFromStock({ onClose }: PreviewProps) {
+  const gownSeed = useMemo(() => ({ config: startingGownConfig(), body: startingGownBody() }), []);
+  const fabrics = useMemo(() => GOWN_STOCK_FABRICS.map((f) => ({ id: f.id, label: f.label })), []);
+  return <GownPreview seed={gownSeed} fabrics={fabrics} onClose={onClose} />;
+}
+
+/** The Gown Maker has no modal of its own, so its preview is one: drawn on <body> (`usePortalHost`), focus held inside. */
+function GownPreview({ seed, fabrics, onClose }: { seed: { config: ReturnType<typeof startingGownConfig>; body: ReturnType<typeof startingGownBody> }; fabrics: { id: string; label: string }[]; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const host = usePortalHost();
+  useModalA11y({ open: true, onClose, containerRef: ref });
+  if (!host) return null;
+  return createPortal(
+    <div ref={ref} className="fixed inset-0 z-50 overflow-y-auto bg-paper" role="dialog" aria-modal="true" aria-label="Gown Maker, admin preview" data-admin-maker-open="gown">
+      <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-ink/10 bg-paper px-4 py-2">
+        <p className="text-sn-sm text-ink/70">Admin preview · {MAKERS_PREVIEW_SHOP}</p>
+        <ActionButton tone="neutral" icon={X} label="Close" onClick={onClose} />
+      </div>
+      <div className="mx-auto max-w-[1200px] p-4">
+        <Suspense fallback={<div className="sn-frame skeleton h-96" aria-busy="true" />}>
+          <GownDesigner seed={seed} fabrics={fabrics} onDone={onClose} />
+        </Suspense>
+      </div>
+    </div>,
+    host,
+  );
+}
+
+function MakerRow({ icon: Icon, title, sub, line, onOpen, id }: { icon: typeof Cake; title: string; sub?: string; line: string; onOpen?: () => void; id: string }) {
+  return (
+    <li className={`flex items-center gap-3 p-3 sn-frame ${onOpen ? '' : 'opacity-70'}`} data-admin-maker={id}>
+      <Icon aria-hidden className="h-5 w-5 flex-none text-ink/70" />
+      <div className="min-w-0 flex-1">
+        <p className="text-sn-md font-semibold text-ink">
+          {title}
+          {sub ? <span className="ml-2 text-sn-sm font-normal text-ink/60">{sub}</span> : null}
+        </p>
+        <p className="text-sn-sm text-ink/70">{line}</p>
+      </div>
+      {onOpen ? <ActionButton tone="brand" icon={ArrowUpRight} label="Open" name={`Open the ${title}`} onClick={onOpen} /> : null}
+    </li>
+  );
+}

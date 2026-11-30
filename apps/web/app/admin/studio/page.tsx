@@ -17,6 +17,7 @@ import {
   Clapperboard,
   Shirt,
   Megaphone,
+  Hammer,
 } from 'lucide-react';
 import { WebsiteSurface } from './_surfaces/website-surface';
 import { RevealStudioSurface } from './_surfaces/reveal-studio-surface';
@@ -33,6 +34,7 @@ import { ReferralsSurface } from './_surfaces/referrals-surface';
 import { SocialQueueSurface } from './_surfaces/social-queue-surface';
 import { FacebookAdsSurface } from './_surfaces/facebook-ads-surface';
 import { GownFabricTypesSurface } from './_surfaces/gown-fabric-types-surface';
+import { MakersSurface } from './_surfaces/makers-surface';
 
 import { requireAdmin } from '@/lib/admin/require-admin';
 import FrontDoorVideosPage from '../background-videos/page';
@@ -74,6 +76,7 @@ const TABS = [
   'songs',
   'moodboard-library',
   'fabric-types',
+  'makers',
   'spotlight-awards',
   'journal-spotlights',
   'discount-codes',
@@ -124,6 +127,9 @@ const RAIL: RailItem[] = [
   // 👗 The Attire Maker's fabric-type registry (gown maker step B5b; owner Q4: Setnayan admin only). Born inside the
   // studio hub, so its legacyHref is its own tab URL.
   { key: 'fabric-types', label: 'Fabric types', icon: Shirt, group: 'Content', wired: true, legacyHref: '/admin/studio?tab=fabric-types' },
+  // 🛡 Owner 30 Nov: a Setnayan admin opens the Cake, Gown and Shoe makers at any time (suppliers still buy them). Born
+  // inside the studio hub, so its legacyHref is its own tab URL.
+  { key: 'makers', label: 'Makers', icon: Hammer, group: 'Content', wired: true, legacyHref: '/admin/studio?tab=makers' },
   // ── Marketing (5) ───────────────────────────────────────────────────────
   { key: 'social-queue', label: 'Social queue', icon: Share2, group: 'Marketing', wired: true, legacyHref: '/admin/social-queue' },
   // 📣 Setnayan's own Meta ads (owner 2026-11-30). Born inside the studio hub, so legacyHref is its own tab URL.
@@ -142,7 +148,7 @@ type Props = {
 };
 
 async function AdminStudioPage({ searchParams }: Props) {
-  await requireAdmin();
+  await requireAdmin(); // ⇒ a Setnayan admin from here on (the Makers tab's `setnayanAdmin: true` rests on this line)
   const search = await searchParams;
   const tab = coerceTab(first(search.tab));
 
@@ -210,6 +216,8 @@ async function AdminStudioPage({ searchParams }: Props) {
           <MoodboardLibrarySurface />
         ) : tab === 'fabric-types' ? (
           <GownFabricTypesSurface />
+        ) : tab === 'makers' ? (
+          <MakersSurface viewer={{ setnayanAdmin: true }} />
         ) : tab === 'spotlight-awards' ? (
           <SpotlightAwardsSurface ok={first(search.ok)} error={first(search.error)} />
         ) : tab === 'journal-spotlights' ? (

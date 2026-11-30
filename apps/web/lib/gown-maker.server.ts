@@ -13,7 +13,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { sanitizeGownOrderLines, type GownOrderLines } from '@/lib/gown-pattern/lines';
 import { publicUrlForStoredAsset } from '@/lib/uploads';
-import { readShopSpecialToolOpen } from '@/lib/paid-widget-open.server';
+import { readShopMakerOpen } from '@/lib/makers.server';
 import {
   GOWN_STOCK_FABRICS,
   sanitizeGownBody,
@@ -79,7 +79,7 @@ export async function readShopGownMaker(client: SupabaseClient, vendorProfileId:
 
 /** The Attire Maker's gate — the one answer (bought in the Toolkit AND on Plus, Pro or Ultra) for `attire_tool`. */
 export function readShopGownToolOpen(admin: SupabaseClient, vendorProfileId: string, eventId: string | null = null): Promise<Read<boolean>> {
-  return readShopSpecialToolOpen(admin, vendorProfileId, 'attire_tool', eventId);
+  return readShopMakerOpen(admin, vendorProfileId, 'gown', eventId);
 }
 
 /** Saves the shop's options (service role, after the caller checked the shop and the plan). False = not saved. */

@@ -3,4 +3,4 @@ import { mountCakeStudio as mount } from './engine';
 import type { MountCakeStudio } from './types';
 
 export const mountCakeStudio: MountCakeStudio = mount;
-export type { CakeStudio, CakeStudioOptions } from './types';
+export type { CakeStudio, CakeStudioOptions, CakeFlowingKind } from './types';

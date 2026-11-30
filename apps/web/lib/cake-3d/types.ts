@@ -4,6 +4,9 @@
  */
 import type { CakeFigureSpec } from '@/lib/cake-config';
 
+/** A flowing accent's kind (the design holds one; the dev lab may stack the prototype's proof set). */
+export type CakeFlowingKind = NonNullable<CakeFigureSpec['flowing']>['kind'];
+
 export type CakeStudioOptions = {
   /** The phone budget: pixel ratio capped (PHONE_3D.dprMax), low-power GPU. */
   phone: boolean;
@@ -27,7 +30,7 @@ export type CakeStudioOptions = {
 
 export type CakeStudio = {
   /** Build (or rebuild) the cake for this spec; fetches any picture set it needs first. */
-  show: (spec: CakeFigureSpec, monogramText?: string | null) => Promise<void>;
+  show: (spec: CakeFigureSpec, monogramText?: string | null, alsoFlowing?: readonly CakeFlowingKind[]) => Promise<void>;
   setDark: (dark: boolean) => void;
   /** The current frame as a webp data URL (the design card's still). */
   capture: () => string;

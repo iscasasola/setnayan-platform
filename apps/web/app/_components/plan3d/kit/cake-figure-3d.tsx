@@ -13,7 +13,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { RotateCcw, Shapes } from 'lucide-react';
 import type { CakeFigureSpec } from '@/lib/cake-config';
-import { mountCakeStudio, type CakeStudio } from '@/lib/cake-3d';
+import { mountCakeStudio, type CakeFlowingKind, type CakeStudio } from '@/lib/cake-3d';
 import { ActionButton } from '@/components/action-button';
 import { ContextLostNotice, isPhoneGpu } from '@/app/_components/plan3d/phone-gpu-budget';
 import css from './cake-view.module.css';
@@ -30,6 +30,7 @@ export default function CakeFigure3D({
   onTierTap,
   still = false,
   onStill,
+  labAlsoFlowing,
 }: {
   spec: CakeFigureSpec;
   /** The monogram's letters — the monogram topper and the plaque carry them. */
@@ -40,6 +41,8 @@ export default function CakeFigure3D({
   /** One frame, no controls — the design card's 3D still. `onStill` receives it as an image. */
   still?: boolean;
   onStill?: (dataUrl: string) => void;
+  /** Dev lab only: stack more flowing accents, to draw the prototype's own proof cake for the side-by-side. */
+  labAlsoFlowing?: readonly CakeFlowingKind[];
 }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const studio = useRef<CakeStudio | null>(null);
@@ -106,9 +109,9 @@ export default function CakeFigure3D({
   // Every change to the design rebuilds the cake on the same canvas (pictures already fetched are reused).
   const specKey = JSON.stringify(spec);
   useEffect(() => {
-    void studio.current?.show(spec, monogramText);
+    void studio.current?.show(spec, monogramText, labAlsoFlowing);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the spec's content, not its identity
-  }, [specKey, monogramText, attempt]);
+  }, [specKey, monogramText, attempt, labAlsoFlowing?.join()]);
 
   const retry = () => {
     setPhase({ kind: 'loading', p: 0 });

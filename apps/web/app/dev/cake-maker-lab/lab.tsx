@@ -189,7 +189,8 @@ export default function CakeMakerLab({ view, fail, n, cake = 'plain' }: { view: 
   if (view === 'proto') {
     // The approved prototype's own cakes (shots/batch-3/several_whole_*), for the side-by-side: 3 round tiers, stacked,
     // buttercream. plain = the bare cake · ivory = ribbon spiral, acrylic names, cupcakes round the base · rose = the
-    // flower cascade and the figurine. Colours are the prototype's Ivory butter and Dusty rose.
+    // flower cascade, pearl strand, ribbon spiral and the figurine (the lab stacks the three flowing accents, as the
+    // prototype's proof cake does; a real design holds one). Colours are the prototype's Ivory butter and Dusty rose.
     const base = resizeCakeTiers({ ...startingCakeConfig(offer, 3), arrangement: 'stacked', finish: 'buttercream', topper: 'none' }, 3);
     const tiers = base.tiers.map((t) => ({ ...t, shape: 'round' as const, tall: false, accent: 'none' as const, kind: 'real' as const }));
     const ivory = { hex: LAB_HEX.hF1DFAE, name: 'Ivory butter' };
@@ -204,7 +205,7 @@ export default function CakeMakerLab({ view, fail, n, cake = 'plain' }: { view: 
     return (
       <main className="mx-auto max-w-3xl p-4" data-lab-view="proto">
         <div className="h-[70dvh]">
-          <CakeView fill spec={pspec} monogramText="A&M" title="Sample cake" />
+          <CakeView fill spec={pspec} monogramText="A&M" title="Sample cake" labAlsoFlowing={cake === 'rose' ? ['pearl_strand', 'ribbon_cascade'] : undefined} />
         </div>
       </main>
     );

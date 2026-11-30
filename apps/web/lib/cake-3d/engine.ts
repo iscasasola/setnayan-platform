@@ -239,10 +239,12 @@ const TOP_ACC = { flowers: 'freshtop', figurine: 'figurine', names: 'names', mon
 const FINISH_KEY = { buttercream: 'buttercream', fondant: 'fondant', semi_naked: 'seminaked' };
 /* where a whole-cake piece runs, and what it says */
 let PLAN = { acc: [], flowFrom: 0, flowTo: 0, plaque: null, names: '', mono: '' };
-function planOf(spec, monogramText) {
+function planOf(spec, monogramText, alsoFlowing = []) {
   const acc = [];
   for (const t of spec.tiers) if (TIER_ACC[t.accent] && !acc.includes(TIER_ACC[t.accent])) acc.push(TIER_ACC[t.accent]);
   if (spec.flowing) acc.push(FLOW_ACC[spec.flowing.kind]);
+  /* the dev lab only: the prototype's proof cake wears several flowing accents at once (the design holds one) */
+  for (const k of alsoFlowing) if (spec.flowing && FLOW_ACC[k] && !acc.includes(FLOW_ACC[k])) acc.push(FLOW_ACC[k]);
   const mono = (monogramText || '').trim();
   if (spec.topper) {
     const k = TOP_ACC[spec.topper.kind];
@@ -410,6 +412,9 @@ newScene.add(newCake);
   const key = new THREE.DirectionalLight(0xfff4e6, 0.55); key.position.set(-1.6, 2.6, 2.2);
   newScene.add(key);
 }
+/* the prototype was drawn on three 0.160; from 0.163 the studio map's diffuse light comes out about a fifth brighter and
+   flatter, so it is turned down to give back the prototype's shadow side (measured across a plain tier, 1 Dec) */
+newScene.environmentIntensity = 0.8;
 const newMat = new THREE.MeshPhysicalMaterial({ color: ICING, vertexColors: true, roughness: 1, normalScale: new THREE.Vector2(1, 1) });
 const boardMatNew = new THREE.MeshPhysicalMaterial({ color: CAKE.stand, vertexColors: true, roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.2 });
 /* white lacquer / gloss plastic for the stand, the plates' pillars */
@@ -2267,24 +2272,56 @@ function loadStudio() {
 }
 
 /* ---------- camera: the whole cake in frame, the prototype's home view ---------- */
-/* the prototype's opening view: the camera at (0.55, mid + 0.32, 1.1) from the 3-tier cake — about 1.3x the fit distance at the app stage's 4:3,
-   looking down a touch (polar ~1.32 rad), 26.6 deg round. The fit scales it for a taller or wider cake. */
-const HOME_POLAR = Math.acos(0.32 / Math.hypot(0.55, 0.32, 1.1)), HOME_AZ = Math.atan2(0.55, 1.1), HOME_AIR = 1.3;
+/* the prototype's opening view: the camera at (0.55, mid + 0.32, 1.1) from the 3-tier cake — looking down a touch
+   (polar ~1.32 rad), 26.6 deg round — with the whole cake filling the stage as it fills the prototype's pane (~86%). */
+const HOME_POLAR = 1.2 /* the prototype's own opening angle, a little from above */, HOME_AZ = Math.atan2(0.55, 1.1), HOME_FILL = 0.86;
 let W = 1, H = 1;
-function fitDistance() {
-  const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-  return HOME_AIR * Math.max((LAY.top * 4 / 3) / (2 * t), (LAY.R * 2 * 23 / 18) / (2 * t * (W / H)));
+/* the cake's real outline as rings of points: every tier's bottom and top edge, the board (and cupcakes) on the floor,
+   the topper's tip. The camera is fitted to these, not to a box, so a cake looking down never wastes the stage. */
+function cakePoints() {
+  const L = LAY, pts = [], ring = (cx, y, r, n = 24) => { for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2; pts.push(new THREE.Vector3(cx + Math.cos(a) * r, y, Math.sin(a) * r)); } };
+  for (const t of L.tiers) { const r = t.r * outline(t.shape).maxR; ring(t.ox, t.y0, r); ring(t.ox, t.y0 + t.h, r); }
+  if (L.arr === 'staircase') { for (const s of L.steps) { ring(s.x, 0, s.w / 2, 8); ring(s.x, s.H, s.w / 2, 8); } }
+  else ring(0, 0, L.R);
+  if (L.towerX) ring(L.towerX, 0.2, 0.09, 12);
+  const topT = L.tiers.reduce((a, t) => (t.y0 + t.h > a.y0 + a.h ? t : a), L.tiers[0]);
+  if (L.top > topT.y0 + topT.h + 0.001) ring(topT.ox, L.top, Math.min(0.05, topT.r * 0.6), 8);
+  return pts;
+}
+const ndcV = new THREE.Vector3();
+/* how far the points reach on screen (normalised device units) with the camera at this place */
+function reach(pts, target, polar, az, d) {
+  camera.position.set(Math.sin(polar) * Math.sin(az), Math.cos(polar), Math.sin(polar) * Math.cos(az)).multiplyScalar(d).add(target);
+  camera.lookAt(target);
+  camera.updateMatrixWorld();
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  for (const p of pts) { ndcV.copy(p).project(camera); x0 = Math.min(x0, ndcV.x); x1 = Math.max(x1, ndcV.x); y0 = Math.min(y0, ndcV.y); y1 = Math.max(y1, ndcV.y); }
+  return { x0, x1, y0, y1 };
+}
+/* the distance and aim at which the cake fills HOME_FILL of the stage, centred */
+function fitView(polar, az) {
+  const pts = cakePoints(), target = new THREE.Vector3(0, LAY.mid, 0);
+  const xs = pts.map((p) => p.x); target.x = (Math.min(...xs) + Math.max(...xs)) / 2;
+  let d = 1;
+  for (let pass = 0; pass < 3; pass++) {
+    let lo = 0.05, hi = 12;
+    for (let k = 0; k < 28; k++) { d = (lo + hi) / 2; const r = reach(pts, target, polar, az, d); if (Math.max(-r.x0, r.x1, -r.y0, r.y1) > HOME_FILL) lo = d; else hi = d; }
+    d = hi;
+    /* centre it: move the aim by the off-centre share of the half-height seen at this distance */
+    const r = reach(pts, target, polar, az, d), half = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * d;
+    target.y += ((r.y0 + r.y1) / 2) * half / Math.sin(polar);
+  }
+  return { d, target };
 }
 function refit() {
   if (!LAY) return;
-  const d = fitDistance();
-  controls.maxDistance = Math.max(2.2, d * 1.5);
-  const target = new THREE.Vector3(0, LAY.mid, 0);
   const az = homed ? Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z) : HOME_AZ;
   const polar = homed ? controls.getPolarAngle() : HOME_POLAR;
-  const dist = homed ? Math.min(controls.maxDistance, Math.max(controls.minDistance, d)) : d;
+  const { d, target } = fitView(polar, az);
+  controls.maxDistance = Math.max(2.2, d * 1.6);
+  controls.minDistance = Math.min(0.22, d * 0.4);
   controls.target.copy(target);
-  camera.position.set(Math.sin(polar) * Math.sin(az), Math.cos(polar), Math.sin(polar) * Math.cos(az)).multiplyScalar(dist).add(target);
+  camera.position.set(Math.sin(polar) * Math.sin(az), Math.cos(polar), Math.sin(polar) * Math.cos(az)).multiplyScalar(d).add(target);
   controls.update();
   homed = true;
   touch();
@@ -2365,9 +2402,9 @@ canvas.addEventListener('webglcontextlost', onLost);
 
 /* ---------- show a spec: fetch what it needs (honest progress), then build ---------- */
 let job = 0;
-async function show(spec, monogramText) {
+async function show(spec, monogramText, alsoFlowing) {
   const my = ++job;
-  PLAN = planOf(spec, monogramText);
+  PLAN = planOf(spec, monogramText, alsoFlowing);
   const key = FINISH_KEY[spec.finish] || 'buttercream';
   const need = [...new Set([...FINISH[key].sets, ...PLAN.acc.flatMap((a) => ACC_SETS[a])])].filter((k) => !sets[k]);
   const first = !newScene.environment;

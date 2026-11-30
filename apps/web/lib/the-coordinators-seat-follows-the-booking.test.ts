@@ -1,7 +1,7 @@
 /**
  * 🧭 THE COORDINATOR'S SEAT FOLLOWS THE BOOKING (ship review of #8094 — 21 Nov 2026 items 1 and 4; 22 Nov 2026 fix 3).
- *   1 · "is this booking a coordinator's?" is the DATABASE's rule — the shop's services (`isCoordinatorTrade`, the
- *       mirror of `services_make_a_coordinator`), never the couple's category alone; an unread shop opens nothing;
+ *   1 · "is this booking a coordinator's?" is the DATABASE's rule, read by RPC (`booking_is_a_coordinators`: the shop's
+ *       services OR the booked card — owner 30 Nov 2026 "seat follows card"), never a TS copy; unread opens nothing;
  *   2 · ONE shared door opens the seat (`openTheCoordinatorsSeatForBooking`, lib/coordinator-grant.ts): it reads the
  *       booking fresh, does nothing unless the row is BOOKED and a coordinator's, stamps the seat with the booking
  *       (`opened_by_event_vendor_id`) so the database closes that seat — and only it — when the booking is cancelled
@@ -29,30 +29,51 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { stripComments } from './strip-comments';
-import { BOOKED_EVENT_VENDOR_STATUSES, bookingIsACoordinators, isBookedEventVendorStatus } from './coordinator-trade';
+import { BOOKED_EVENT_VENDOR_STATUSES, bookedSupplierFacts, bookingIsACoordinators, isBookedEventVendorStatus } from './coordinator-trade';
 
 const WEB = process.cwd();
 /** Comments removed: a guard that matches the comment explaining it cannot fail. */
 const code = (rel: string) => stripComments(readFileSync(join(WEB, rel), 'utf8'));
 
-function shop(result: { data: unknown; error: { message: string } | null }): SupabaseClient {
-  const b: Record<string, unknown> = { select: () => b, eq: () => b, maybeSingle: async () => result };
-  return { from: () => b } as unknown as SupabaseClient;
+function fact(answer: { data: unknown; error: { message: string } | null }, asked: unknown[] = []): SupabaseClient {
+  return {
+    rpc: async (fn: string, args: unknown) => {
+      asked.push({ fn, args });
+      return answer;
+    },
+    from: () => {
+      throw new Error('bookingIsACoordinators reads a table — the rule is the database function, not a TS copy');
+    },
+  } as unknown as SupabaseClient;
 }
 
-test('1 · a shop is a coordinator by its SERVICES; a supplier with no shop by the same list; unread = no', async () => {
-  const coordinatorShop = shop({ data: { services: ['day_of_coordinator'] }, error: null });
-  const floristShop = shop({ data: { services: ['florist'] }, error: null });
-  // The couple filed a florist under "planner_coordinator": the shop's services decide, as in the database.
-  assert.equal(await bookingIsACoordinators(floristShop, { category: 'planner_coordinator', marketplaceVendorId: 'shop' }), false);
-  // …and a coordinator filed under another category is still the coordinator.
-  assert.equal(await bookingIsACoordinators(coordinatorShop, { category: 'misc', marketplaceVendorId: 'shop' }), true);
-  // No shop: only the category exists, read through the same list.
-  assert.equal(await bookingIsACoordinators(floristShop, { category: 'planner_coordinator', marketplaceVendorId: null }), true);
-  assert.equal(await bookingIsACoordinators(floristShop, { category: 'photographer', marketplaceVendorId: null }), false);
-  // A shop that could not be read opens nothing.
-  const unread = shop({ data: null, error: { message: 'timeout' } });
-  assert.equal(await bookingIsACoordinators(unread, { category: 'planner_coordinator', marketplaceVendorId: 'shop' }), false);
+test('1 · "is this booking a coordinator\'s?" is the DATABASE function, by RPC; unread or no booking = no', async () => {
+  // The rule itself (shop list OR booked card OR, no shop, the row's category) lives in
+  // `public.booking_is_a_coordinators` and is proved in tests/db/the-seat-follows-the-booked-card.db.test.ts.
+  const asked: unknown[] = [];
+  assert.equal(await bookingIsACoordinators(fact({ data: true, error: null }, asked), { eventVendorId: 'ev-1' }), true);
+  assert.deepEqual(asked, [{ fn: 'booking_is_a_coordinators', args: { p_event_vendor_id: 'ev-1' } }], 'asks the one fact, for THIS booking');
+  assert.equal(await bookingIsACoordinators(fact({ data: false, error: null }), { eventVendorId: 'ev-1' }), false);
+  // A non-boolean answer is not a yes.
+  assert.equal(await bookingIsACoordinators(fact({ data: 'true', error: null }), { eventVendorId: 'ev-1' }), false);
+  // An answer that could not be read opens nothing.
+  assert.equal(await bookingIsACoordinators(fact({ data: true, error: { message: 'timeout' } }), { eventVendorId: 'ev-1' }), false);
+  // No booking, nothing asked.
+  const none: unknown[] = [];
+  assert.equal(await bookingIsACoordinators(fact({ data: true, error: null }, none), { eventVendorId: null }), false);
+  assert.deepEqual(none, []);
+});
+
+test('1b · the supplier cap twin takes the database\'s per-booking answer over the shop list', () => {
+  // A lights shop that booked a coordinator CARD (owner 30 Nov 2026, "seat follows card") is the coordinator…
+  const facts = bookedSupplierFacts([{ status: 'contracted', services: ['lights_and_sound'], userIds: ['owner'], coordinatorBooking: true }]);
+  assert.deepEqual(facts.get('owner'), { bookedSupplier: true, bookedCoordinator: true });
+  // …a lights card booked from the same shop is not…
+  const lights = bookedSupplierFacts([{ status: 'contracted', services: ['lights_and_sound'], userIds: ['owner'], coordinatorBooking: false }]);
+  assert.deepEqual(lights.get('owner'), { bookedSupplier: true, bookedCoordinator: false });
+  // …and an unread answer falls back to the shop's own list, never wider.
+  const unread = bookedSupplierFacts([{ status: 'contracted', services: ['lights_and_sound'], userIds: ['owner'] }]);
+  assert.deepEqual(unread.get('owner'), { bookedSupplier: true, bookedCoordinator: false });
 });
 
 const GRANT = 'lib/coordinator-grant.ts';

@@ -118,7 +118,7 @@ import { ProposeChange } from './_components/propose-change';
 import { ChangeRequestsQueue } from '@/app/_components/change-requests/change-requests-queue';
 import { readMyChangeRequests, readOpenChangeRequests, readProposeTargets } from '@/lib/change-requests.server';
 import { proposableOps } from '@/lib/change-requests';
-import { COORDINATOR_TRADE_SERVICES, isBookedCoordinator } from '@/lib/coordinator-trade';
+import { COORDINATOR_TRADE_SERVICES, askIsBookedCoordinator } from '@/lib/coordinator-trade';
 import type { DelegateArea } from '@/lib/delegate-areas';
 import { holdsSpecialization } from '@/lib/vendor-specialization-gate';
 import { resolveEventFeeGate, resolveFeeEnforcement } from '@/lib/vendor-event-fee-access.server';
@@ -675,6 +675,9 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   // Stage gate + aggregation live inside the SECURITY DEFINER RPC. An error
   // means the vendor is neither booked nor holds an accepted inquiry on this
   // event (or it doesn't exist); bounce to Clients — UNCHANGED from before.
+  // 🧭 Am I this event's BOOKED COORDINATOR? — the database's own answer (`is_booked_coordinator`: a booking of my shop
+  // whose list OR booked card is the coordinator trade, owner 30 Nov 2026), asked beside the brief so it adds no trip.
+  const bookedCoordinatorP = askIsBookedCoordinator(supabase, eventId, (profile as { services?: string[] | null }).services);
   const { data, error } = await supabase.rpc('get_vendor_event_brief', {
     p_event_id: eventId,
   });
@@ -723,10 +726,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   // page shows the locked panel even if the flag read came back 'unlocked' —
   // otherwise the booked layout would be drawn over NULLs and read as a wedding
   // with nothing planned.
-  const theBookedCoordinator = isBookedCoordinator({
-    booked: isBooked,
-    services: (profile as { services?: string[] | null }).services,
-  });
+  const theBookedCoordinator = isBooked && (await bookedCoordinatorP);
   /* ⚡ The fee gate and the booked supplier's own grants each need only the brief and the profile — asked together, not
      one after the other (speed pass 2026-11-14). Same reads, same fallbacks. */
   const grantsP = isBooked

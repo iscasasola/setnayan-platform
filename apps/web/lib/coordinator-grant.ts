@@ -23,7 +23,7 @@ export type SeatForBookingOutcome =
   | 'opened' // a seat (or, for a coordinator not on Setnayan, a 7-day invite) was written by THIS call
   | 'unchanged' // the seat or invite is already there, or there is nobody to seat — nothing was written
   | 'not_booked' // the row is not in the booked set
-  | 'not_a_coordinator' // booked, but the shop's services are not the coordinator trade
+  | 'not_a_coordinator' // booked, but neither the shop's services nor the booked card is the coordinator trade
   | 'no_booking' // no such row
   | 'unread' // the booking could not be read — logged with its reason
   | 'failed'; // something threw — logged; the booking write that called this stands
@@ -38,8 +38,8 @@ export type SeatForBookingOutcome =
  * write. It decides nothing from what the caller believes: it reads the row FRESH (service role) and
  *   · does nothing unless the status is BOOKED (`BOOKED_EVENT_VENDOR_STATUSES` — the same four the database opens and
  *     closes the seat by), so an ASK that booked nobody opens nothing;
- *   · does nothing unless the booking is a coordinator's (`bookingIsACoordinators` — the database's rule: the shop's
- *     services, never the couple's category alone);
+ *   · does nothing unless the booking is a coordinator's (`bookingIsACoordinators` — the database's own fact, by RPC:
+ *     the shop's services OR the card that was booked, never the couple's category alone for a shop);
  *   · then opens the seat through `autoInviteCoordinator`, stamped with the booking (`opened_by_event_vendor_id`), so
  *     the database closes THAT seat — and only it — when this booking is cancelled.
  *
@@ -72,7 +72,7 @@ export async function openTheCoordinatorsSeatForBooking(
     if (!p.eventVendorId) return 'no_booking';
     const { data, error } = await admin
       .from('event_vendors')
-      .select('event_id, status, category, marketplace_vendor_id, contact_email, vendor_name, lock_requested_by_user_id')
+      .select('event_id, status, marketplace_vendor_id, contact_email, vendor_name, lock_requested_by_user_id')
       .eq('vendor_id', p.eventVendorId)
       .maybeSingle();
     if (error) {
@@ -82,7 +82,6 @@ export async function openTheCoordinatorsSeatForBooking(
     const row = data as {
       event_id: string;
       status: string | null;
-      category: string | null;
       marketplace_vendor_id: string | null;
       contact_email: string | null;
       vendor_name: string | null;
@@ -90,7 +89,7 @@ export async function openTheCoordinatorsSeatForBooking(
     } | null;
     if (!row) return 'no_booking';
     if (!isBookedEventVendorStatus(row.status)) return 'not_booked';
-    if (!(await bookingIsACoordinators(admin, { category: row.category, marketplaceVendorId: row.marketplace_vendor_id }))) {
+    if (!(await bookingIsACoordinators(admin, { eventVendorId: p.eventVendorId }))) {
       return 'not_a_coordinator';
     }
     const { created } = await autoInviteCoordinator(admin, {

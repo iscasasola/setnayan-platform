@@ -4262,6 +4262,9 @@ export const UGAT_JOINTS: UgatJoint[] = [
       { kind: 'check', table: 'event_change_requests', name: 'event_change_requests_payload_ok', mentions: 'payload' },
       { kind: 'check', table: 'event_change_requests', name: 'event_change_requests_op_in_area', mentions: 'area' },
       { kind: 'column', table: 'event_access_requests', column: 'answerable_by_coordinator' },
+      // 🧭 Seat follows card (owner 30 Nov 2026): the booked card is the link `booking_is_a_coordinators` reads.
+      { kind: 'fk', table: 'event_vendors', column: 'service_id', references: 'vendor_services' },
+      { kind: 'fk', table: 'event_moderators', column: 'opened_by_event_vendor_id', references: 'event_vendors' },
     ],
     chain: 2,
     pair: ['TYPE-VENDORS', 'TYPE-EVENTS'],
@@ -4273,9 +4276,9 @@ export const UGAT_JOINTS: UgatJoint[] = [
     writtenBy:
       'askHostForAccess (the ask) · answerAccessRequest → answer_area_access_request (the answer, host or coordinator) · changeRequestAction (propose / withdraw / answer → answer_event_change_request, applied in place)',
     guardedBy:
-      'is_booked_coordinator (the ONE coordinator fact) · the stamp_access_request_answerer trigger · change_request_payload_ok CHECK · answer_* refuse the asker/proposer and a Limited seat · tests/db/a-supplier-proposes-the-coordinator-decides.db.test.ts',
+      'is_booked_coordinator (the ONE coordinator fact, per booking: booking_is_a_coordinators — the shop list OR the booked card) · tests/db/the-seat-follows-the-booked-card.db.test.ts · the stamp_access_request_answerer trigger · change_request_payload_ok CHECK · answer_* refuse the asker/proposer and a Limited seat · tests/db/a-supplier-proposes-the-coordinator-decides.db.test.ts',
     traps:
-      'A wedding_planner_external SEAT is not the coordinator — the answer door wrote that role for every supplier it let in; the trade (booked AND services_make_a_coordinator) is. A capped seat still STORES edit: read moderator_area_level, never permissions_json, or a screen will promise a write the database refuses.',
+      'A wedding_planner_external SEAT is not the coordinator — the answer door wrote that role for every supplier it let in; the booking is (booked AND booking_is_a_coordinators: the shop's services OR the card booked, event_vendors.service_id → vendor_services.category — owner 30 Nov 2026 "seat follows card"; asking only the shop list left a lights shop's booked coordinator card with no seat). A capped seat still STORES edit: read moderator_area_level, never permissions_json, or a screen will promise a write the database refuses.',
   },
   {
     /**

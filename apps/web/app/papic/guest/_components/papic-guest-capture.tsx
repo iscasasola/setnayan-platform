@@ -14,7 +14,6 @@ import {
 } from 'react';
 import {
   BookOpen,
-  ArrowUp,
   Camera,
   Check,
   Send,
@@ -66,6 +65,20 @@ import { CAMERA_PLAIN_TINT } from '@/lib/camera-dress';
 import { SETNAYAN_PHOTO_MARK, type PapicMark } from '@/lib/papic-photo-mark';
 import { FocusCorners } from './camera-focus-corners';
 import { ActionButton } from '@/components/action-button';
+import { Sheet } from '@/app/_components/sheet';
+import { PeekToast } from '@/app/_components/toast/peek-toast';
+import {
+  KWENTO_INVITE_LIFE_MS,
+  KWENTO_INVITE_START,
+  kwentoCelebrant,
+  kwentoInviteDismissed,
+  kwentoInviteIgnored,
+  kwentoInviteOnShot,
+  kwentoInviteOpened,
+  kwentoStorySent,
+  kwentoWords,
+  type KwentoInviteMemory,
+} from '@/lib/kwento-invite';
 import { Ghost } from '@/components/skeletons';
 
 // NO PER-PHOTO TAG LIMIT (owner 2026-08-06: "no tag limit. we can tag as many").
@@ -496,25 +509,24 @@ export function PapicGuestCapture({
   const [justSaved, setJustSaved] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [blocked, setBlocked] = useState(false);
-  // Kwento (0012): after a shot, the guest can tell the couple the story behind
-  // it — the warmest moment to ask. Anchored on the capture just made.
-  //
-  // Two-step voice-depth flow:
-  //   flash  — bottom one-liner (≤50 chars), 5-second auto-dismiss, no consent
-  //             checkbox (covered by the Papic session consent).
-  //   story  — the existing full textarea (≤280 chars) with consent checkbox,
-  //             offered after Flash sends OR after it times out/is dismissed.
+  // 💌 Kwento (0012) · variant A (owner, 1 Dec 2026, `lib/kwento-invite.ts`): after a photo, a SMALL invite in the
+  // controls stack — never over the viewfinder, never a keyboard the guest did not ask for. A tap opens the composer
+  // in a half sheet. The invite comes back by the approved rule, not after every shot.
+  //   invite        — the small pill ("Tell Ana & Miguel the story?"), leaves by itself after 8 s;
+  //   story         — the composer sheet (≤280 chars + the consent tick, RA 10173);
+  //   sent / held   — the toast in the invite's slot, with Undo.
   const [kwentoCaptureId, setKwentoCaptureId] = useState<string | null>(null);
-  const [kwentoFlashText, setKwentoFlashText] = useState('');
+  // The phone's own id of that shot, so the sheet can show its thumbnail.
+  const [kwentoShotId, setKwentoShotId] = useState<string | null>(null);
   const [kwentoStoryText, setKwentoStoryText] = useState('');
   const [kwentoConsent, setKwentoConsent] = useState(false);
-  const [kwentoPhase, setKwentoPhase] = useState<
-    'idle' | 'flash' | 'flash_sending' | 'story' | 'story_sending' | 'sent' | 'held'
-  >('idle');
+  const [kwentoPhase, setKwentoPhase] = useState<'idle' | 'invite' | 'story' | 'story_sending' | 'sent' | 'held'>(
+    'idle',
+  );
   const [kwentoError, setKwentoError] = useState<string | null>(null);
-  const [flashCountdown, setFlashCountdown] = useState(5);
-  const flashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const flashIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const kwentoPhaseRef = useRef(kwentoPhase);
+  kwentoPhaseRef.current = kwentoPhase;
+  const kwentoMemoryRef = useRef<KwentoInviteMemory>(KWENTO_INVITE_START);
   // The just-sent message, so the guest can change their mind and delete it.
   // The 24h window + ownership are enforced server-side by the delete RPC.
   const [sentMessageId, setSentMessageId] = useState<string | null>(null);
@@ -825,24 +837,39 @@ export function PapicGuestCapture({
 
   // ---- clip recording (Option A) --------------------------------------------
 
+  // What may hold the Kwento invite back on a shot, read when the shot lands (not a dependency of the handler).
+  const kwentoBlockRef = useRef({ tagging: false, outOfCredits: false });
+  kwentoBlockRef.current = { tagging, outOfCredits: capReached || poolEmpty || (capApplies && remaining <= 0) };
+
   // After a capture saves (photo OR clip), wire up the Kwento + scan-to-tag
   // affordances anchored on the new capture id. Shared so both paths behave the
-  // same. Photos open the Flash prompt; clips skip it (the moment is recorded).
-  const onSavedCapture = useCallback((captureId: string, openFlash: boolean) => {
-    setKwentoCaptureId(captureId);
-    setKwentoFlashText('');
-    setKwentoStoryText('');
-    setKwentoConsent(false);
-    // Only open the Flash prompt when Kwento is on for the event (free for
-    // every event since 2026-08-21; resolved server-side, never assumed here).
-    setKwentoPhase(canKwento && openFlash ? 'flash' : 'idle');
-    setFlashCountdown(5);
-    setKwentoError(null);
-    setSentMessageId(null);
-    setDeletePhase('idle');
+  // same. A photo MAY carry the small Kwento invite (the rule in lib/kwento-invite.ts decides); a clip never does.
+  const onSavedCapture = useCallback((captureId: string, isPhoto: boolean, shotId: string) => {
+    // A story being written stays on its own photo — a new shot never wipes it.
+    const writing = kwentoPhaseRef.current === 'story' || kwentoPhaseRef.current === 'story_sending';
+    if (canKwento && isPhoto && !writing) {
+      const b = kwentoBlockRef.current;
+      const asked = kwentoInviteOnShot(kwentoMemoryRef.current, Date.now(), {
+        recording: recordingRef.current,
+        tagging: b.tagging,
+        outOfCredits: b.outOfCredits,
+      });
+      kwentoMemoryRef.current = asked.memory;
+      // An invite still showing for the last photo moves to this one; otherwise the rule decides.
+      const showing = kwentoPhaseRef.current === 'invite';
+      if (asked.show || showing) {
+        setKwentoCaptureId(captureId);
+        setKwentoShotId(shotId);
+        setKwentoStoryText('');
+        setKwentoConsent(false);
+        setKwentoError(null);
+        setSentMessageId(null);
+        setDeletePhase('idle');
+        setKwentoPhase('invite');
+      }
+    }
     setLastCaptureId(captureId);
-    // openFlash is true for a photo, false for a held clip (see the call site).
-    setLastCaptureKind(openFlash ? 'photo' : 'clip');
+    setLastCaptureKind(isPhoto ? 'photo' : 'clip');
     setTagging(false);
     setTagCount(0);
     setTagLog([]);
@@ -1027,7 +1054,7 @@ export function PapicGuestCapture({
         }
         // Kwento + scan-to-tag anchor on the LATEST shot only.
         if (b.captureId && e.shot.id === latestShotRef.current) {
-          onSavedCapture(b.captureId, e.shot.media === 'photo');
+          onSavedCapture(b.captureId, e.shot.media === 'photo', e.shot.id);
         }
         return;
       }
@@ -1439,87 +1466,30 @@ export function PapicGuestCapture({
     };
   }, [tagging, handleScan, videoRef]);
 
-  // ---- Kwento Flash countdown timer ----------------------------------------
+  // ---- Kwento invite · it leaves by itself ----------------------------------
 
-  // Starts when Flash phase opens; clears on send, dismiss, or unmount.
+  // Left alone, the invite leaves after KWENTO_INVITE_LIFE_MS with no countdown shown; three ignored in a row are one
+  // dismiss. A new invite (another photo) restarts its life.
   useEffect(() => {
-    if (kwentoPhase !== 'flash') {
-      if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
-      if (flashIntervalRef.current) clearInterval(flashIntervalRef.current);
-      return;
-    }
-    setFlashCountdown(5);
-    flashIntervalRef.current = setInterval(
-      () => setFlashCountdown((c) => Math.max(0, c - 1)),
-      1000,
-    );
-    // Auto-dismiss to Story after 5 seconds.
-    flashTimerRef.current = setTimeout(() => {
-      setKwentoPhase((p) => (p === 'flash' ? 'story' : p));
-    }, 5000);
-    return () => {
-      if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
-      if (flashIntervalRef.current) clearInterval(flashIntervalRef.current);
-    };
-  }, [kwentoPhase]);
+    if (kwentoPhase !== 'invite') return;
+    const t = setTimeout(() => {
+      kwentoMemoryRef.current = kwentoInviteIgnored(kwentoMemoryRef.current, Date.now());
+      setKwentoPhase((p) => (p === 'invite' ? 'idle' : p));
+    }, KWENTO_INVITE_LIFE_MS);
+    return () => clearTimeout(t);
+  }, [kwentoPhase, kwentoCaptureId]);
 
-  // ---- send helpers ---------------------------------------------------------
-
-  const dismissFlash = useCallback(() => {
-    if (kwentoPhase !== 'flash') return;
-    if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
-    if (flashIntervalRef.current) clearInterval(flashIntervalRef.current);
+  const openKwento = useCallback(() => {
+    kwentoMemoryRef.current = kwentoInviteOpened(kwentoMemoryRef.current);
     setKwentoPhase('story');
-  }, [kwentoPhase]);
+  }, []);
 
-  const sendFlash = async () => {
-    if (!kwentoCaptureId || kwentoPhase === 'flash_sending') return;
-    const text = kwentoFlashText.trim();
-    if (text.length < 1) return;
-    if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
-    if (flashIntervalRef.current) clearInterval(flashIntervalRef.current);
-    setKwentoPhase('flash_sending');
+  // ✕ on the invite, or closing the sheet without sending: the invite waits (lib/kwento-invite.ts).
+  const dismissKwento = useCallback(() => {
+    kwentoMemoryRef.current = kwentoInviteDismissed(kwentoMemoryRef.current, Date.now());
+    setKwentoPhase('idle');
     setKwentoError(null);
-    try {
-      const res = await fetch('/api/papic/kwento', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          captureId: kwentoCaptureId,
-          body: text,
-          voiceDepth: 'flash',
-          // Flash consent is covered by the Papic session claim.
-          consent: true,
-        }),
-      });
-      const json = (await res.json().catch(() => ({}))) as {
-        ok?: boolean;
-        state?: string;
-        error?: string;
-        messageId?: string;
-      };
-      if (res.ok && json.ok) {
-        setSentMessageId(json.messageId ?? null);
-        setDeletePhase('idle');
-        // Flash sent → immediately offer Story ("Tell them more?").
-        setKwentoPhase('story');
-        return;
-      }
-      setKwentoPhase('flash');
-      setKwentoError(
-        json.error === 'keep_it_sweet'
-          ? "Let's keep it sweet 💛 — try rephrasing."
-          : json.error === 'limit_reached'
-            ? "You've shared all the photo notes this event allows — salamat!"
-            : json.error === 'too_fast'
-              ? 'One photo note at a time — give it a few seconds.'
-              : "That didn't send — try again.",
-      );
-    } catch {
-      setKwentoPhase('flash');
-      setKwentoError('No signal — try again in a moment.');
-    }
-  };
+  }, []);
 
   const sendStory = async () => {
     if (!kwentoCaptureId || kwentoPhase === 'story_sending') return;
@@ -1545,6 +1515,7 @@ export function PapicGuestCapture({
         messageId?: string;
       };
       if (res.ok && json.ok) {
+        kwentoMemoryRef.current = kwentoStorySent(kwentoMemoryRef.current);
         setKwentoPhase(json.state === 'flagged' ? 'held' : 'sent');
         setSentMessageId(json.messageId ?? null);
         setDeletePhase('idle');
@@ -1721,10 +1692,10 @@ export function PapicGuestCapture({
     );
   }
 
-  // Hoist before JSX to avoid TS2367: kwentoPhase === 'flash' narrows the type
-  // inside the flash JSX block, making === 'flash_sending' always-false there.
-  const isFlashSending = kwentoPhase === 'flash_sending';
+  // Hoisted before JSX so the sheet's `open` and its busy flag read the same phase.
   const isStorySending = kwentoPhase === 'story_sending';
+  const kwentoSay = kwentoWords(kwentoCelebrant(eventName));
+  const kwentoThumb = kwentoShotId ? (sessionShots.find((s) => s.id === kwentoShotId)?.url ?? null) : null;
 
   /* 🖼 My shots: this visit's (a shot still on the phone marked "waiting"), then
      the earlier ones already in this event's Memories (the sheet marks waiting). */
@@ -2312,141 +2283,112 @@ export function PapicGuestCapture({
         ) : null}
 
         <div className={fullScreen ? 'order-1 max-h-[38dvh] space-y-3 overflow-y-auto overscroll-contain empty:hidden' : 'contents'}>
-        {/* ── Flash prompt — bottom one-liner, auto-dismisses in 5 s ──────── */}
-        {/* canKwento gates the whole Kwento UI: the event must own the paid SKU. */}
-        {canKwento && kwentoCaptureId && kwentoPhase === 'flash' ? (
-          <div className="rounded-xl border border-cream/20 bg-cream/8 p-3">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-sm font-medium text-cream/90">
-                <span className="mr-1">⚡</span> One line. What just happened?
-              </p>
-              <span className="shrink-0 rounded-full bg-cream/15 px-2 py-0.5 font-mono text-[11px] text-cream/60">
-                {flashCountdown}s
+        {/* 💌 THE KWENTO INVITE (variant A, owner 1 Dec 2026): one small line in the controls stack — the viewfinder
+            stays clear and the shutter never moves. A tap opens the composer; ✕ lets it wait (lib/kwento-invite.ts). */}
+        {canKwento && kwentoCaptureId && kwentoPhase === 'invite' ? (
+          <div data-kwento-invite="" className="sn-m-pop flex items-center gap-2 rounded-full bg-ink/70 py-1 pl-1 pr-1 text-cream backdrop-blur">
+            <button
+              type="button"
+              onClick={openKwento}
+              className="sn-press flex min-h-[44px] min-w-0 flex-1 items-center gap-2 rounded-full pr-2 text-left"
+            >
+              {kwentoThumb ? (
+                // eslint-disable-next-line @next/next/no-img-element -- a blob: URL of the shot on this phone
+                <img src={kwentoThumb} alt="" className="h-9 w-9 flex-none rounded-full object-cover" />
+              ) : (
+                <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-cream/15">
+                  <BookOpen aria-hidden className="h-4 w-4" strokeWidth={2} />
+                </span>
+              )}
+              <span className="min-w-0">
+                <span className="block truncate text-sn-14 font-semibold">{kwentoSay.invite}</span>
+                <span className="block truncate text-sn-12 text-cream/70">{kwentoSay.inviteSub}</span>
               </span>
+            </button>
+            <ActionButton tone="neutral" quiet iconOnly icon={X} label="Close" onClick={dismissKwento} className="flex-none" />
+          </div>
+        ) : null}
+        </div>
+      </div>
+
+      {/* 💌 THE KWENTO COMPOSER — the shared Sheet, at half; Send is the one main button, inside the box. */}
+      {canKwento ? (
+        <Sheet
+          open={kwentoPhase === 'story' || kwentoPhase === 'story_sending'}
+          onClose={dismissKwento}
+          labelledById="kwento-sheet-title"
+          title={kwentoSay.sheetTitle}
+        >
+          <div data-kwento-sheet="" className="space-y-3 px-5 pb-5 pt-1">
+            <div className="flex items-center gap-3">
+              {kwentoThumb ? (
+                // eslint-disable-next-line @next/next/no-img-element -- a blob: URL of the shot on this phone
+                <img src={kwentoThumb} alt="" className="h-12 w-12 flex-none rounded-lg object-cover" />
+              ) : null}
+              <div className="min-w-0">
+                <h2 id="kwento-sheet-title" className="text-sn-17 font-semibold text-ink">
+                  {kwentoSay.sheetTitle}
+                </h2>
+                <p className="text-sn-13 text-ink/65">{kwentoSay.sheetSub}</p>
+              </div>
             </div>
-            <div className="mt-2 flex gap-2">
-              <input
-                type="text"
-                value={kwentoFlashText}
-                onChange={(e) => setKwentoFlashText(e.target.value.slice(0, 50))}
-                placeholder="Hindi mapigil ang tawa…"
-                className="flex-1 rounded-md border border-cream/15 bg-ink/40 px-3 py-2 text-sm text-cream placeholder:text-cream/30 focus:border-cream/40 focus:outline-none"
-                autoFocus
+            <div className="relative">
+              <textarea
+                value={kwentoStoryText}
+                onChange={(e) => setKwentoStoryText(e.target.value.slice(0, 280))}
+                rows={3}
+                aria-label={kwentoSay.sheetTitle}
+                placeholder={kwentoSay.placeholder}
+                className="input-field w-full resize-none pb-12 pr-14"
               />
               <ActionButton
                 tone="brand"
                 main
                 iconOnly
-                icon={ArrowUp}
+                icon={Send}
                 label="Send"
-                busy={isFlashSending ? 'Sending…' : null}
-                disabled={kwentoFlashText.trim().length === 0}
-                onClick={() => void sendFlash()}
-                className="shrink-0"
+                busy={isStorySending ? 'Sending…' : null}
+                disabled={kwentoStoryText.trim().length === 0 || !kwentoConsent}
+                onClick={() => void sendStory()}
+                className="absolute bottom-2 right-2"
               />
+              <span className="pointer-events-none absolute bottom-3 left-3 text-sn-11 text-ink/45">
+                {formatCount(kwentoStoryText.length)}/280
+              </span>
             </div>
-            <div className="mt-1 flex items-center justify-between">
-              <span className="text-[10px] text-cream/35">{kwentoFlashText.length}/50</span>
-              <button
-                type="button"
-                onClick={dismissFlash}
-                className="text-[11px] text-cream/40 underline underline-offset-2 hover:text-cream/70"
-              >
-                Skip
-              </button>
-            </div>
-            {kwentoError ? (
-              <p className="mt-1 text-xs text-terracotta">{kwentoError}</p>
-            ) : null}
-          </div>
-        ) : null}
-
-        {/* ── Story offer — appears after Flash sends or is dismissed ──────── */}
-        {canKwento && kwentoCaptureId && kwentoPhase === 'story' ? (
-          <div className="rounded-xl border border-cream/15 bg-cream/5 p-3">
-            <p className="text-sm font-medium text-cream/90">
-              ✍️ Tell them more? {sentMessageId ? '(Optional — Flash already sent 💛)' : 'Ano\'ng nangyari dito?'}
-            </p>
-            <textarea
-              value={kwentoStoryText}
-              onChange={(e) => setKwentoStoryText(e.target.value.slice(0, 280))}
-              rows={2}
-              placeholder="Right after the first dance — hindi mapigil ang tawa…"
-              className="mt-2 w-full resize-none rounded-md border border-cream/15 bg-ink/40 px-3 py-2 text-sm text-cream placeholder:text-cream/30 focus:border-cream/40 focus:outline-none"
-            />
-            <div className="mt-1 text-right text-[11px] text-cream/40">{kwentoStoryText.length}/280</div>
-            <label className="mt-1 flex items-start gap-2 text-xs text-cream/70">
+            <p className="text-sn-13 text-ink/70">{kwentoSay.readFirst}</p>
+            <label className="flex min-h-[44px] items-center gap-2 text-sn-13 text-ink/80">
               <input
                 type="checkbox"
                 checked={kwentoConsent}
                 onChange={(e) => setKwentoConsent(e.target.checked)}
-                className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-mulberry"
+                className="h-4 w-4 flex-none accent-mulberry"
               />
-              <span>
-                I&rsquo;m okay for the host &amp; guests to see my name + message, and to
-                use it in their event video. 💛
-              </span>
+              <span>{kwentoSay.consent}</span>
             </label>
-            <div className="mt-2 flex gap-2">
-              <ActionButton
-                tone="brand"
-                main
-                icon={Send}
-                label="Send to the host 💌"
-                busy={isStorySending ? 'Sending…' : null}
-                disabled={kwentoStoryText.trim().length === 0 || !kwentoConsent}
-                onClick={() => void sendStory()}
-                className="flex-1"
-              />
-              {sentMessageId ? (
-                <button
-                  type="button"
-                  onClick={() => setKwentoPhase('sent')}
-                  className="rounded-md border border-cream/15 px-3 py-2 text-sm text-cream/60 hover:text-cream"
-                >
-                  Done
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setKwentoPhase('idle')}
-                  className="rounded-md border border-cream/15 px-3 py-2 text-sm text-cream/60 hover:text-cream"
-                >
-                  Skip
-                </button>
-              )}
-            </div>
             {kwentoError ? (
-              <p className="mt-2 text-xs text-terracotta">{kwentoError}</p>
+              <p role="alert" className="text-sn-13 text-danger">
+                {kwentoError}
+              </p>
             ) : null}
           </div>
-        ) : null}
+        </Sheet>
+      ) : null}
 
-        {/* ── Confirmation / delete ─────────────────────────────────────────── */}
-        {canKwento && (kwentoPhase === 'sent' || kwentoPhase === 'held') ? (
-          <div className="space-y-1 text-center">
-            <p className="text-xs text-cream/80">
-              {kwentoPhase === 'sent'
-                ? 'Naipadala na! 💛 Salamat — your story is on its way to the host.'
-                : 'Sent — held for the host to review first. 💛'}
-            </p>
-            {sentMessageId && deletePhase !== 'deleted' ? (
-              <button
-                type="button"
-                onClick={() => void deleteKwento()}
-                disabled={deletePhase === 'deleting'}
-                className="text-[11px] text-cream/50 underline underline-offset-2 hover:text-cream/80 disabled:opacity-50"
-              >
-                {deletePhase === 'deleting' ? 'Removing…' : 'Changed your mind? Delete this story'}
-              </button>
-            ) : null}
-            {deletePhase === 'deleted' ? (
-              <p className="text-[11px] text-cream/50">Deleted — it won&rsquo;t be shared.</p>
-            ) : null}
-          </div>
-        ) : null}
-        </div>
-      </div>
+      {/* The answer, in the invite's place: the house toast, with Undo while the story can still be taken back. */}
+      {canKwento && (kwentoPhase === 'sent' || kwentoPhase === 'held') ? (
+        <PeekToast
+          key={`${kwentoCaptureId}-${deletePhase}`}
+          tone={deletePhase === 'deleted' ? 'note' : 'ok'}
+          data="kwento"
+          onGone={() => setKwentoPhase((p) => (p === 'sent' || p === 'held' ? 'idle' : p))}
+          action={
+            sentMessageId && deletePhase === 'idle' ? { label: 'Undo', onPress: () => void deleteKwento() } : undefined
+          }
+        >
+          {deletePhase === 'deleted' ? kwentoSay.undone : kwentoPhase === 'held' ? kwentoSay.held : kwentoSay.sent}
+        </PeekToast>
+      ) : null}
 
       <MyShotsSheet
         open={shotsOpen}

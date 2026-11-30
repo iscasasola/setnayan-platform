@@ -28,6 +28,7 @@ import { ADMIN_FRAME } from '@/app/admin/_components/admin-frame';
 import { AdsSettingsForm } from './facebook-ads-settings';
 import { CreateAdSheet, type PickablePost } from './facebook-ads-create';
 import { AudiencePresetForm } from './facebook-ads-audience';
+import { FacebookAdsSignups } from './facebook-ads-signups';
 
 const btn = 'inline-flex min-h-11 items-center justify-center rounded-md px-4 text-sm font-semibold transition-transform active:scale-[0.97]';
 const quiet = `${btn} bg-ink/[0.06] text-ink hover:bg-ink/10`;
@@ -468,6 +469,7 @@ export async function FacebookAdsSurface({
       {flash}
       {holdBanner}
       {capCard}
+      <FacebookAdsSignups />
       <section className="mt-6 grid gap-2">
         <h2 className={label}>Ads</h2>
         {adsRes.error ? <ReadFailed what="the ads" /> : null}

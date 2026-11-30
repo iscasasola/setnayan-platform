@@ -93,6 +93,14 @@ export const DARK_READY: readonly string[] = [
   // for light-only colours. Its sub-pages (Thank-You Video, Download all) stay Light until they are walked.
   // 🔒 `app/dashboard/[eventId]/memories/memories-goes-dark.test.ts`.
   '/dashboard/*/memories$',
+  // 🌗 C4, "FINISH EACH AREA" (owner 1 Dec 2026, Walkthrough 5: the look flipped from tab to tab). The rest of the event's
+  // bar and the doors beside it, each EXACTLY: Suppliers (Find · Build · Booked), Chats (the inbox list) and Event services.
+  // Each was rendered at 390 px light and dark (Find, Build, Booked, the Booked sheet, the inbox, the services list) and
+  // every file it draws was swept for light-only colours. Below them (a supplier's page, a chat thread, Find's category
+  // pages, the Maker behind Hub) stays Light until walked. 🔒 `app/dashboard/[eventId]/the-event-tabs-go-dark.test.ts`.
+  '/dashboard/*/vendors$',
+  '/dashboard/*/messages$',
+  '/dashboard/*/studio/website-pro$',
   // B4, FIRST SLICE (18 Nov 2026 — owner: "do supplier navy dark next"): the supplier dashboard's dark is its own navy
   // (`app/vendor-dashboard/_components/supplier-look.css`, tokens only; `the-navy-is-readable.test.ts`). ONLY the two
   // supplier screens that were rendered in the navy are listed, each exactly: Clients and the customers list. The

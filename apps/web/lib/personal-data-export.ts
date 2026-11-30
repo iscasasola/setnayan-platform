@@ -301,6 +301,7 @@ export async function buildPersonalDataExport(
     chatMutesRes,
     eventTypeAsksRes,
     signupAttributionRes,
+    signupSourceRes,
     vendorReuseRequestsRes,
     workingNotesRes,
     broadcastsSentRes,
@@ -616,6 +617,12 @@ export async function buildPersonalDataExport(
     supabase
       .from('signup_attributions')
       .select('vendor_profile_id, via, src, utm, created_at')
+      .eq('user_id', user.id),
+    // RA 10173 (30 Nov 2026) — which ad (utm words, click id present or not) brought the subject's sign-up (migration
+    // 20271371953179, `signup_sources`): one row, keyed to them (user_id), readable under their own RLS.
+    supabase
+      .from('signup_sources')
+      .select('utm_source, utm_medium, utm_campaign, fbclid_present, created_at')
       .eq('user_id', user.id),
     // RA 10173 (2026-08-04) — RE-BOOKING REQUESTS the subject initiated
     // (migration 20271103100614). AUTHOR-scoped on requested_by_user_id, not
@@ -1248,6 +1255,7 @@ export async function buildPersonalDataExport(
   const chatMutes = listOutcome('chat_thread_mutes', chatMutesRes);
   const eventTypeAsks = listOutcome('event_type_requests', eventTypeAsksRes);
   const signupAttribution = listOutcome('signup_attributions', signupAttributionRes);
+  const signupSource = listOutcome('signup_sources', signupSourceRes);
   const vendorReuseRequests = listOutcome('vendor_reuse_requests', vendorReuseRequestsRes);
   const ownSuggestions = listOutcome('event_inspiration_suggestions', ownSuggestionsRes);
   const couplePhotoShares = listOutcome('couple_photo_shares', couplePhotoSharesRes);
@@ -1435,6 +1443,7 @@ export async function buildPersonalDataExport(
     chatMutes,
     eventTypeAsks,
     signupAttribution,
+    signupSource,
     vendorReuseRequests,
     ownSuggestions,
     eventRemovalReasons,
@@ -1562,6 +1571,7 @@ export async function buildPersonalDataExport(
     chats_you_muted: chatMutes.rows,
     event_type_requests: eventTypeAsks.rows,
     signup_attribution: signupAttribution.rows,
+    signup_source: signupSource.rows,
     vendor_reuse_requests: vendorReuseRequests.rows,
     // 🤝🖼 Photos the subject suggested to couples' boards as a booked supplier (author-scoped).
     inspiration_suggestions_sent: ownSuggestions.rows,

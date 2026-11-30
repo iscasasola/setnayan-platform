@@ -1488,6 +1488,11 @@ export const OWN_ROW_DELETES: ReadonlyArray<{
     why: '🏷 Which shop and printed piece brought the subject’s sign-up (owner 2026-11-16, migration 20271350227421) — one row about this person and nobody else; CASCADE on auth.users covers a hard delete, this is the erasure half. The shop keeps nothing but the aggregate count it already lost the row for.',
   },
   {
+    table: 'signup_sources',
+    column: 'user_id',
+    why: '🎯 Which ad (utm words; a Facebook click id as present-or-not only) brought the subject’s sign-up (30 Nov 2026, migration 20271371953179) — one row about this person and nobody else; CASCADE on auth.users covers a hard delete, this is the erasure half. The admin count of sign-ups per ad simply drops by one.',
+  },
+  {
     table: 'notifications',
     column: 'user_id',
     why: 'The subject’s own notification feed — titles/bodies quote payment amounts and deep-link into their dashboard.',

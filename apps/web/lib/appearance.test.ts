@@ -149,8 +149,8 @@ test('(c) as shipped — dark reaches ONLY the couple’s /dashboard area + the 
   // under an event — Suppliers, the Maker, the Studio, the website editor, seating, the routes below Guests — and the
   // Events board itself stay Light until they are swept and walked (review of #7993, 19 Nov 2026).
   const E = '/dashboard/7f3a9c1e-2b4d-4c6e-8a10-3f5b7d9e1c2a';
-  const SHIPPED_LIGHT = ['/', '/dashboard', '/dashboard/billing', '/dashboard/search', `${E}/vendors/categories`, `${E}/messages/t1`, `${E}/launch`, `${E}/studio`, `${E}/website/editor`, `${E}/seating`, `${E}/guests/checkin`, `${E}/budget/x`, '/vendor-dashboard', '/vendor-dashboard/shop', '/vendor-dashboard/clients/7f3a9c1e', '/admin', '/marco-marga', '/papic/abc'];
-  const SHIPPED_DARK = [E, `${E}/`, `${E}/budget`, `${E}/guests`, `${E}/schedule`, `${E}/vendors`, `${E}/messages`, `${E}/studio/website-pro`, '/dashboard/S89E-4KQ7M2XW9T', '/vendor-dashboard/clients', '/vendor-dashboard/customers', '/dashboard/people', '/dashboard/profile', '/dashboard/library/photos', '/dashboard/samahan/c1', '/login', '/signup', '/signup/you'];
+  const SHIPPED_LIGHT = ['/', '/dashboard', '/dashboard/billing', '/dashboard/search', `${E}/vendors/categories`, `${E}/messages/t1`, `${E}/launch`, `${E}/studio`, `${E}/website/editor`, `${E}/seating`, `${E}/guests/checkin`, `${E}/budget/x`, '/vendor-dashboard/shop/store', '/vendor-dashboard/messages/t1', '/vendor-dashboard/clients/7f3a9c1e', '/admin', '/marco-marga', '/papic/abc'];
+  const SHIPPED_DARK = [E, `${E}/`, `${E}/budget`, `${E}/guests`, `${E}/schedule`, `${E}/vendors`, `${E}/messages`, `${E}/studio/website-pro`, '/dashboard/S89E-4KQ7M2XW9T', '/vendor-dashboard/clients', '/vendor-dashboard/customers', '/vendor-dashboard', '/vendor-dashboard/shop', '/vendor-dashboard/collections', '/vendor-dashboard/messages', '/dashboard/people', '/dashboard/profile', '/dashboard/library/photos', '/dashboard/samahan/c1', '/login', '/signup', '/signup/you'];
   for (const prefersDark of [false, true]) {
     for (const [who, cookie] of Object.entries(COOKIES)) {
       const chose = darkApplies({ pathname: '/dashboard/profile', cookie, appRoutes: ROUTE_RESERVED_SLUGS, prefersDark });
@@ -210,8 +210,9 @@ test('(c2) the sign-in pages follow the phone signed out — exactly /login and 
 
 test('(d) a ready-list entry is always an app route, never a couple’s slug', () => {
   for (const p of DARK_READY) {
-    assert.match(p, /^\/[a-z0-9-]+(\/|$)/, `"${p}" must be an absolute path prefix`);
-    const first = p.split('/')[1] ?? '';
+    // `$` may follow the first segment too ('/vendor-dashboard$': the console's Today, exactly).
+    assert.match(p, /^\/[a-z0-9-]+(\/|\$?$)/, `"${p}" must be an absolute path prefix`);
+    const first = (p.split('/')[1] ?? '').replace(/\$$/, '');
     assert.ok(ROUTE_RESERVED_SLUGS.has(first), `"${p}" starts with "${first}", which is not an app route — it could be a couple's page`);
   }
 });

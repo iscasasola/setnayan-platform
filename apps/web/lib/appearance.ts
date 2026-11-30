@@ -107,6 +107,14 @@ export const DARK_READY: readonly string[] = [
   // rest of the supplier tree stays Light until it is walked — the same rule as the event tree above.
   '/vendor-dashboard/clients$',
   '/vendor-dashboard/customers$',
+  // 🌗 C4, "FINISH EACH AREA" (owner 1 Dec 2026, Walkthrough 5 s15: Clients was navy while Today, Shop and Chats stayed
+  // light). The rest of the supplier bar, each EXACTLY: Today, Shop, Portfolio and the Chats inbox. Walked signed in on
+  // live data at 390 px, light and navy, top to bottom (1 Dec 2026). Below them (a picked client, a chat thread, the
+  // Toolkit, a service card's editor) stays Light until walked. 🔒 `app/vendor-dashboard/the-supplier-tabs-go-navy.test.ts`.
+  '/vendor-dashboard$',
+  '/vendor-dashboard/shop$',
+  '/vendor-dashboard/collections$',
+  '/vendor-dashboard/messages$',
   // …and the sign-in cards, whose dark rules were written 21–22 Oct. Signed-out is always Light (call 4), so
   // these paint dark only for a signed-in person who chose Dark and lands here (a re-auth, an add-account).
   '/login',

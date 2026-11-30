@@ -10,6 +10,8 @@ import { TimeRow } from '@/app/_components/form-row-time';
 import { chapterMove } from '@/lib/chapter-move';
 import { hhmmWords, newDoneWarnings, quarterHourChoices, timesThatStay, type DoneWarning, type ShopNames } from '@/lib/schedule-hand-in-hand';
 import type { KeepAnswer } from '@/lib/form-row';
+import { INVITED_TO_BLOCKS, INVITED_TO_LABELS } from '@/lib/guests';
+import { isInvitedToBlock } from '@/lib/guest-invited-to';
 import {
   CALL_LEAD_CHOICES,
   PHOTO_WHEN,
@@ -655,6 +657,21 @@ export function ChapterSheet({
                 }}
                 data="chapter-photo-when"
               />
+              {c.block_type === 'custom' && (
+                <ChosenRow
+                  name="Counts guests invited to"
+                  label="Shows that part’s guest count to your suppliers"
+                  value={c.guest_part ?? ''}
+                  options={[
+                    { key: '', label: 'No part' },
+                    ...INVITED_TO_BLOCKS.filter((b) => b !== 'rehearsal_dinner').map((b) => ({ key: b, label: INVITED_TO_LABELS[b] })),
+                  ]}
+                  onPick={(k) => {
+                    if (k === '' || (isInvitedToBlock(k) && k !== 'rehearsal_dinner')) void keep({ guest_part: k }, { guest_part: k === '' ? null : k });
+                  }}
+                  data="chapter-guest-part"
+                />
+              )}
               <SwitchRow
                 name="On the invitation"
                 line={
@@ -672,10 +689,20 @@ export function ChapterSheet({
                     setStage('uninvite');
                     return;
                   }
-                  void keep({ on_invitation: next ? 'true' : 'false' }, { on_invitation: next });
+                  void keep({ on_invitation: next ? 'true' : 'false' }, next ? { on_invitation: true } : { on_invitation: false, required: false });
                 }}
                 data="chapter-invite"
               />
+              {c.on_invitation && (
+                <SwitchRow
+                  name="Required"
+                  line="Guests can’t untick this part when they reply. Use it for the part every guest must attend."
+                  on={c.required === true}
+                  disabled={!mayInvite}
+                  onChange={(next) => void keep({ required: next ? 'true' : 'false' }, { required: next })}
+                  data="chapter-required"
+                />
+              )}
               <TypedRow
                 name="Notes"
                 value={c.notes ?? ''}
@@ -726,7 +753,7 @@ export function ChapterSheet({
                 label="Take it off"
                 data-testid="chapter-uninvite-continue"
                 onClick={async () => {
-                  const answer = await keep({ on_invitation: 'false' }, { on_invitation: false });
+                  const answer = await keep({ on_invitation: 'false' }, { on_invitation: false, required: false });
                   setStage('details');
                   setNote(answer.ok ? `${c.label} is off the invitation. Guests who said yes will see it when they open their invitation.` : `${c.label} is still on the invitation — that didn’t save. Try again.`);
                 }}

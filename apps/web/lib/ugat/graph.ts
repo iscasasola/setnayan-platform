@@ -2975,6 +2975,9 @@ export const UGAT_JOINTS: UgatJoint[] = [
       { kind: 'fk', table: 'guest_chapter_replies', column: 'block_id', references: 'event_schedule_blocks' },
       { kind: 'fk', table: 'guest_chapter_replies', column: 'guest_id', references: 'guests' },
       { kind: 'column', table: 'event_schedule_blocks', column: 'on_invitation' },
+      // 👥 A couple-added chapter's guest part and a host's "Required" (20271370448938, owner 2026-11-30): the chapter's own settings; the guest's answers stay in guest_chapter_replies.
+      { kind: 'column', table: 'event_schedule_blocks', column: 'guest_part' },
+      { kind: 'column', table: 'event_schedule_blocks', column: 'required' },
       // ✉ A guest taken OFF one invitation chapter (20271302948959, owner 2026-11-02 "Invited to") — the exception; no row =
       // invited. A row drops that guest's answer to it and the database refuses a later one.
       { kind: 'table', table: 'guest_chapter_not_invited' },

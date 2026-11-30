@@ -18,7 +18,7 @@
  *
  * 🔒 admin/studio/makers-open-for-admins-only.test.ts
  */
-import { lazy, Suspense, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useModalA11y } from '@/lib/use-modal-a11y';
 import { usePortalHost } from '@/lib/use-portal-host';
@@ -47,8 +47,8 @@ const ICONS: Record<MakerKey, typeof Cake> = { cake: Cake, gown: Shirt, shoe: Fo
 
 /**
  * One row per `MAKERS` entry (lib/makers.ts) — a maker added to the registry appears here with no change to this file,
- * and opens if `canOpenMaker` says so (an admin: every maker built in the app). Its preview is `MakerPreview` below,
- * whose switch is exhaustive: a new in-app maker without a preview does not compile.
+ * and opens if `canOpenMaker` says so (an admin: every maker built in the app). Its preview is `PREVIEWS` below, a
+ * `Record` over every maker key: a new maker without a preview does not compile.
  */
 export function MakersSurface({ viewer }: { viewer: MakerViewer }) {
   const [open, setOpen] = useState<MakerKey | null>(null);
@@ -80,26 +80,36 @@ export function MakersSurface({ viewer }: { viewer: MakerViewer }) {
   );
 }
 
+type PreviewProps = { onClose: () => void };
+
+/**
+ * Each maker's admin preview, keyed by the registry's key. A `Record` over every `MakerKey`, so a maker added to
+ * `MAKERS` without a preview here does not compile. `null` = nothing in the app to open (a prototype).
+ */
+const PREVIEWS: Record<MakerKey, ((p: PreviewProps) => ReactNode) | null> = {
+  cake: CakePreview,
+  gown: GownPreviewFromStock,
+  shoe: null,
+};
+
 function MakerPreview({ makerKey, onClose }: { makerKey: MakerKey; onClose: () => void }) {
+  const Preview = PREVIEWS[makerKey];
+  return Preview ? <Preview onClose={onClose} /> : null;
+}
+
+function CakePreview({ onClose }: PreviewProps) {
   const cakeSeed = useMemo(() => cakePreviewRead(), []);
+  return (
+    <Suspense fallback={<div className="fixed inset-0 z-50 bg-paper skeleton" aria-busy="true" />}>
+      <CakeDesigner threadId="admin-preview" seed={cakeSeed} preview onClose={onClose} />
+    </Suspense>
+  );
+}
+
+function GownPreviewFromStock({ onClose }: PreviewProps) {
   const gownSeed = useMemo(() => ({ config: startingGownConfig(), body: startingGownBody() }), []);
   const fabrics = useMemo(() => GOWN_STOCK_FABRICS.map((f) => ({ id: f.id, label: f.label })), []);
-  switch (makerKey) {
-    case 'cake':
-      return (
-        <Suspense fallback={<div className="fixed inset-0 z-50 bg-paper skeleton" aria-busy="true" />}>
-          <CakeDesigner threadId="admin-preview" seed={cakeSeed} preview onClose={onClose} />
-        </Suspense>
-      );
-    case 'gown':
-      return <GownPreview seed={gownSeed} fabrics={fabrics} onClose={onClose} />;
-    case 'shoe':
-      return null; // prototype only — `canOpenMaker` never lets this through
-    default: {
-      const never: never = makerKey;
-      return never;
-    }
-  }
+  return <GownPreview seed={gownSeed} fabrics={fabrics} onClose={onClose} />;
 }
 
 /** The Gown Maker has no modal of its own, so its preview is one: drawn on <body> (`usePortalHost`), focus held inside. */

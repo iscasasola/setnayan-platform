@@ -7,10 +7,10 @@
 # migrations in [ledger] below and asserts the result matches [columns]
 # AND that the same columns are NOT NULL on both sides ([notnull]).
 #
-# ledger: 2039
-# tables: 556
-# columns: 6701
-# notnull: 4030
+# ledger: 2040
+# tables: 557
+# columns: 6706
+# notnull: 4035
 [ledger]
 20260512000000
 20260513000000
@@ -2048,6 +2048,7 @@
 20271368532360
 20271369013241
 20271369547911
+20271369549022
 20271369578376
 20271369623529
 20271369889751
@@ -6729,6 +6730,11 @@ social_publish_settings.milestone_autopost_enabled
 social_publish_settings.recap_autopost_enabled
 social_publish_settings.tiktok_enabled
 social_publish_settings.updated_at
+social_publish_settings.usage_fact_autopost_enabled
+social_usage_fact_snapshots.day
+social_usage_fact_snapshots.fact_key
+social_usage_fact_snapshots.recorded_at
+social_usage_fact_snapshots.value
 songs.apple_track_id
 songs.artist
 songs.artwork_url
@@ -11546,6 +11552,11 @@ social_publish_settings.milestone_autopost_enabled
 social_publish_settings.recap_autopost_enabled
 social_publish_settings.tiktok_enabled
 social_publish_settings.updated_at
+social_publish_settings.usage_fact_autopost_enabled
+social_usage_fact_snapshots.day
+social_usage_fact_snapshots.fact_key
+social_usage_fact_snapshots.recorded_at
+social_usage_fact_snapshots.value
 songs.artist
 songs.created_at
 songs.is_curated_pick

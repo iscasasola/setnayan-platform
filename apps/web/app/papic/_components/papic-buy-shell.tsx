@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFormStatus } from 'react-dom';
 import { Camera, Check, CircleAlert, Clock, Gift, X, Zap } from 'lucide-react';
 import { useModalA11y } from '@/lib/use-modal-a11y';
+import { loadCloses, saveClose } from '@/lib/notice-memory';
 import { startPapicGuestPurchase } from '../buy/actions';
 import type { PapicGuestOffer, PapicGuestSheetOrders, PapicGuestBuyFor } from '@/lib/papic-guest-buy';
 import type { BuyWait } from '@/lib/papic-buy-urgency';
@@ -64,22 +65,11 @@ const GENERIC_ERROR = 'That didn’t go through. Nothing was charged.';
 
 const credits = (n: number) => n.toLocaleString('en-PH');
 
-/** The "seen" mark for a just-settled order, so the done view shows once per phone. */
-const seenKey = (orderId: string) => `papic-buy-seen:${orderId}`;
-function wasSeen(orderId: string): boolean {
-  try {
-    return window.localStorage.getItem(seenKey(orderId)) === '1';
-  } catch {
-    return false;
-  }
-}
-function markSeen(orderId: string): void {
-  try {
-    window.localStorage.setItem(seenKey(orderId), '1');
-  } catch {
-    /* a private window: the done view may show again — harmless */
-  }
-}
+/**
+ * The done view shows ONCE per order. That "shown" mark is kept by the one notice memory
+ * (`lib/notice-memory.ts`) — never a store of its own (`there-is-one-notice-system.test.ts`).
+ */
+const doneNoticeKey = (orderId: string) => `papic-buy-done:${orderId}`;
 
 type View = 'choose' | 'waiting' | 'done';
 
@@ -118,16 +108,33 @@ export function PapicBuyShell({
   const autoOpened = useRef(false);
   const dialogRef = useRef<HTMLDivElement>(null);
   const justSettled = orders.justSettled;
+  // Whether this order's done view was already shown (null = not read yet → it shows; showing twice is harmless).
+  const [doneShown, setDoneShown] = useState<boolean | null>(null);
+  const settledId = justSettled?.orderId ?? null;
+  useEffect(() => {
+    if (!settledId) return;
+    let live = true;
+    loadCloses([doneNoticeKey(settledId)])
+      .then((m) => live && setDoneShown(m.has(doneNoticeKey(settledId))))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [settledId]);
+  const markSeen = useCallback((orderId: string) => {
+    setDoneShown(true);
+    void saveClose(doneNoticeKey(orderId), null).catch(() => undefined);
+  }, []);
 
   // Which view the sheet opens on. A refusal always lands on "choose" (it is
   // about a pack). Otherwise a payment that just landed is shown ONCE, then the
   // ones still being checked, then the packs.
   const firstView = useCallback((): View => {
     if (error) return 'choose';
-    if (justSettled && !wasSeen(justSettled.orderId)) return 'done';
+    if (justSettled && doneShown !== true) return 'done';
     if (orders.pending.length > 0) return 'waiting';
     return 'choose';
-  }, [error, justSettled, orders.pending.length]);
+  }, [error, justSettled, doneShown, orders.pending.length]);
 
   const openSheet = useCallback(() => {
     setView(firstView());
@@ -137,7 +144,7 @@ export function PapicBuyShell({
   const close = useCallback(() => {
     if (view === 'done' && justSettled) markSeen(justSettled.orderId);
     setOpen(false);
-  }, [view, justSettled]);
+  }, [view, justSettled, markSeen]);
   // Escape-to-close, Tab trapped inside, focus moved in on open and restored
   // to the trigger on close (the camera behind is never reachable).
   useModalA11y({ open, onClose: close, containerRef: dialogRef });

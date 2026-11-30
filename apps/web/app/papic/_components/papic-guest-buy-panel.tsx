@@ -197,9 +197,15 @@ async function fetchSheetOrders(
       .eq(column, value)
       .order('created_at', { ascending: false })
       .limit(20);
-    if (error || !Array.isArray(data)) return none;
+    if (error) {
+      // Unreadable → the sheet shows no order pills (the packs still work); said, never silent.
+      console.error('[supabase-error] papic sheet orders: papic_guest_orders', error);
+      return none;
+    }
+    if (!Array.isArray(data)) return none;
     return papicGuestSheetOrders(data as Parameters<typeof papicGuestSheetOrders>[0], Date.now());
-  } catch {
+  } catch (e) {
+    console.error('[supabase-error] papic sheet orders threw', e);
     return none;
   }
 }

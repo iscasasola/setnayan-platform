@@ -25,7 +25,7 @@ export function guestPartsOfChapter(c: { name: string; kind?: string | null; gue
       return ['after_party'];
     case 'custom':
       // A chapter the couple added: the part the host picked on it (migration 20271370448938), else none (shows —).
-      return isInvitedToBlock(c.guestPart) && c.guestPart !== 'rehearsal_dinner' ? [c.guestPart] : null;
+      return isInvitedToBlock(c.guestPart) ? [c.guestPart] : null;
     default:
       return null;
   }

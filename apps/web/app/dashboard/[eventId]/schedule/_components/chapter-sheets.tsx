@@ -664,10 +664,10 @@ export function ChapterSheet({
                   value={c.guest_part ?? ''}
                   options={[
                     { key: '', label: 'No part' },
-                    ...INVITED_TO_BLOCKS.filter((b) => b !== 'rehearsal_dinner').map((b) => ({ key: b, label: INVITED_TO_LABELS[b] })),
+                    ...INVITED_TO_BLOCKS.map((b) => ({ key: b, label: INVITED_TO_LABELS[b] })),
                   ]}
                   onPick={(k) => {
-                    if (k === '' || (isInvitedToBlock(k) && k !== 'rehearsal_dinner')) void keep({ guest_part: k }, { guest_part: k === '' ? null : k });
+                    if (k === '' || isInvitedToBlock(k)) void keep({ guest_part: k }, { guest_part: k === '' ? null : k });
                   }}
                   data="chapter-guest-part"
                 />

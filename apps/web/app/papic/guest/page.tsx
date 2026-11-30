@@ -68,7 +68,6 @@ export default async function PapicGuestPage({
   const sp = await searchParams;
   const buyError = sp?.papic_buy_error ?? null;
   const storeShell = await isStoreShellRequest();
-  const released = sp?.papic_release ?? null;
   /**
    * The event this camera was opened FROM, so a refusal can hand the visitor
    * back their invitation instead of ejecting them to the marketing homepage.
@@ -549,7 +548,7 @@ export default async function PapicGuestPage({
       eventId={session.event_id}
       canReloadOwnCamera
       ownSeatId={ownCamera?.seatId ?? null}
-      released={released}
+      guestId={session.guest_id}
     />
     )}
     </>

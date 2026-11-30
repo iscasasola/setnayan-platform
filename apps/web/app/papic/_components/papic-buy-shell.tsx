@@ -2,68 +2,86 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFormStatus } from 'react-dom';
-import { Camera, Gift, X, Zap } from 'lucide-react';
-import { ActionButton } from '@/components/action-button';
+import { Camera, Check, CircleAlert, Clock, Gift, X, Zap } from 'lucide-react';
 import { useModalA11y } from '@/lib/use-modal-a11y';
-import { startPapicGuestPurchase, releaseGuestDedicatedShots } from '../buy/actions';
-import type { DedicatedShotsStanding, PapicGuestOffer } from '@/lib/papic-guest-buy';
+import { startPapicGuestPurchase } from '../buy/actions';
+import type { PapicGuestOffer, PapicGuestSheetOrders, PapicGuestBuyFor } from '@/lib/papic-guest-buy';
 import type { BuyWait } from '@/lib/papic-buy-urgency';
+import { formatPhp, PRICE_UNREAD } from '@/lib/php';
 import { OverlayBackdrop } from '@/app/_components/overlay-backdrop';
+import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 
 /**
- * "ADD SHOTS" — the guest's doorway, on the capture screen itself.
+ * "ADD CREDITS" — the guest's doorway, on the capture screen itself.
+ *
+ * ── THE SHEET (owner-approved Fable drawing, 1 Dec 2026) ──────────────────
+ * Owner, on the old sheet: too wordy, not like an app. And the rule under it:
+ * *"when they are guests, they can always buy"* · *"but what they buy is only
+ * for their own credits."* · *"yes a, expire with the event."* So:
+ *   • the guest's OWN balance on top ("Your credits");
+ *   • the live packs as three tiles — credits and price, nothing else;
+ *   • a "For" dropdown — "Just me" (the default) or "Everyone here" (ruling a);
+ *   • ONE main button that says what you get and what you pay;
+ *   • the manual check as one line; sign-in folded into the main button;
+ *   • five states: choosing · pressed · waiting for the check · done · error.
+ * Removed with the owner's OK on the drawing: the intro paragraph, the grey wait
+ * box, both section headings, the "% off" text, and the §7b "give the unused
+ * back" button (the choice now happens at the till; the server action stays).
  *
  * Two entries, because the two moments are different (owner-locked 2026-07-29):
- *
- *   1. THE STANDING ENTRY — a quiet pill in the corner, always there. Somebody
- *      who WANTS to chip in should not have to run out of shots first.
+ *   1. THE STANDING ENTRY — a quiet pill in the corner, always there.
  *   2. THE EXHAUSTION MOMENT — the sheet opens by itself the first time the
- *      camera refuses a shot for want of points. That is the highest-intent
- *      second of the whole night: they are holding up a phone at something that
- *      is happening right now.
- *
- * ── HOW IT HEARS ABOUT (2) WITHOUT BEING WIRED INTO THE CAMERA ────────────
- * A window CustomEvent, `papic:out-of-shots`. The alternative was threading a
- * callback through the ~1,400-line capture components and hoisting a new piece
- * of page-level state into each — a lot of edits to two of the most
- * safety-critical files in the app, to move one boolean.
- *
- * The event costs nothing when this component is not mounted (flag off): a
- * dispatch nobody listens to is a no-op, so the capture surfaces render
- * byte-identically with NEXT_PUBLIC_PAPIC_GUEST_BUY unset.
+ *      camera refuses a shot for want of credits, via the window CustomEvent
+ *      `papic:out-of-shots` (a dispatch nobody listens to is a no-op, so the
+ *      capture surfaces render byte-identically with the flag off).
  *
  * ── WHAT THIS COMPONENT IS NOT ────────────────────────────────────────────
  * It is not the authority on anything. It paints offers the server resolved and
- * posts a `service_code` CHOICE; every price, every entitlement and the "your
- * own camera only" rule are re-decided server-side in app/papic/buy/actions.ts.
- * Deleting this file would remove the doorway and change no rule.
+ * posts a `service_code` + `buy_for` CHOICE; every price, every entitlement and
+ * whose credits they become are re-decided server-side in
+ * app/papic/buy/actions.ts. Deleting this file would change no rule.
  */
 
-/** The refusals the buy action can bounce back with. */
+/** The refusals the buy action can bounce back with — one short line each. */
 const ERROR_COPY: Record<string, string> = {
-  unavailable: 'That option is not on sale right now.',
-  // Owner 2026-08-21: "no. it needs to be in a new event." Shots belong to one
-  // celebration, and this one has finished — say the rule, not just "no".
+  unavailable: 'That pack is not on sale right now.',
+  // Owner 2026-08-21: "no. it needs to be in a new event." Say the rule.
   event_over:
-    'This event has finished, so there is nothing left to shoot. Credits are bought for one event at a time — the next one starts fresh.',
-  not_here: "We couldn't tell which camera you're holding. Reopen your QR link and try again.",
-  too_fast: 'One moment — try that again in a few seconds.',
-  unknown_rung: 'That option is no longer available. Pick another one.',
-  no_camera: 'Adding credits to one camera needs a camera of your own.',
+    'This event is over. Credits are bought for one event at a time.',
+  not_here: "We couldn't tell which camera you're holding. Reopen your QR link.",
+  too_fast: 'One moment, then try again.',
+  unknown_rung: 'That pack is gone. Pick another one.',
+  no_camera: "We couldn't set up your camera. Nothing was charged.",
   not_your_camera: 'You can only add credits to the camera you are holding.',
-  not_reloadable:
-    'This camera shoots from the shared pool, so top up the pool instead — those credits work everywhere.',
-  already_pending: 'You already have one of these waiting for payment. Finish that one first.',
-  order_failed: "We couldn't start that order, so nothing was charged. Please try again.",
-  // Owner 2026-08-21: buying needs an account. Without one there is nowhere to
-  // put the receipt and nowhere for the buyer to come back to.
-  needs_account:
-    'Sign in to buy credits — that way your purchase and your receipt stay with you.',
-  // Spec § 7b's reversal half — either nothing was ever kept, or the gap
-  // between reading the number and tapping the button closed it (usually by
-  // shooting, which is the honest way for it to close).
-  nothing_to_release: 'There is nothing unused left to give — the camera has already shot it.',
+  not_reloadable: 'This camera shoots from the shared pool. Pick “Everyone here”.',
+  already_pending: 'That pack is already waiting for a check.',
+  order_failed: 'That didn’t go through. Nothing was charged.',
+  // Owner 2026-08-21: buying needs an account (the receipt has to live somewhere).
+  needs_account: 'Sign in to buy. Your receipt stays with your account.',
+  nothing_to_release: 'There is nothing unused left to give.',
 };
+const GENERIC_ERROR = 'That didn’t go through. Nothing was charged.';
+
+const credits = (n: number) => n.toLocaleString('en-PH');
+
+/** The "seen" mark for a just-settled order, so the done view shows once per phone. */
+const seenKey = (orderId: string) => `papic-buy-seen:${orderId}`;
+function wasSeen(orderId: string): boolean {
+  try {
+    return window.localStorage.getItem(seenKey(orderId)) === '1';
+  } catch {
+    return false;
+  }
+}
+function markSeen(orderId: string): void {
+  try {
+    window.localStorage.setItem(seenKey(orderId), '1');
+  } catch {
+    /* a private window: the done view may show again — harmless */
+  }
+}
+
+type View = 'choose' | 'waiting' | 'done';
 
 export function PapicBuyShell({
   offers,
@@ -71,8 +89,10 @@ export function PapicBuyShell({
   returnTo,
   error,
   wait,
-  standing,
-  released,
+  ownLeft,
+  canKeepForSelf,
+  orders,
+  signInHref,
 }: {
   offers: readonly PapicGuestOffer[];
   /** Present on the seat camera; absent on the guest camera (cookie identity). */
@@ -83,50 +103,68 @@ export function PapicBuyShell({
   /** The confirmation wait, resolved server-side so the promise and the admin
    *  queue's ordering come off one function (lib/papic-buy-urgency.ts). */
   wait: BuyWait;
-  /** Spec § 7b's reversal half — what this camera holds and what its guest
-   *  could still give back. `releasable` is READ from the database, never
-   *  computed here (see lib/papic-guest-buy.ts). Null when the caller has no
-   *  camera of their own. DISPLAY ONLY: the action re-derives it at the moment
-   *  it writes, under the RPC's row lock. */
-  standing?: DedicatedShotsStanding | null;
-  /** `?papic_release=N` from a just-completed release — N is what the DATABASE
-   *  reported moving, not what this page predicted. */
-  released?: string | null;
+  /** The guest's own credits left. null = could not be read ("Couldn't read",
+   *  never a 0 that looks like an empty balance). */
+  ownLeft: number | null;
+  /** May this caller keep credits for themselves? false → "Everyone here" only. */
+  canKeepForSelf: boolean;
+  /** Orders still being checked, and the one that just landed. */
+  orders: PapicGuestSheetOrders;
+  /** Signed out → the main button goes here (sign in, then straight back). */
+  signInHref: string | null;
 }) {
-  const releasedAmount = Number(released);
-  const justReleased = Number.isFinite(releasedAmount) && releasedAmount > 0;
-  const [open, setOpen] = useState<boolean>(Boolean(error) || justReleased);
-  // Only ever auto-open ONCE. A camera that keeps refusing shots would
-  // otherwise re-open this over the viewfinder every time they pressed the
-  // shutter, which turns a helpful offer into a thing to fight with.
+  const [open, setOpen] = useState<boolean>(Boolean(error));
+  const [view, setView] = useState<View>('choose');
   const autoOpened = useRef(false);
-
-  // Escape-to-close, Tab trapped inside, focus moved in on open and restored
-  // to the trigger on close. Without it a guest who opened this over the
-  // viewfinder — often automatically, at the exhaustion moment — could tab
-  // straight out into the camera behind the backdrop with no way back.
   const dialogRef = useRef<HTMLDivElement>(null);
-  const close = useCallback(() => setOpen(false), []);
+  const justSettled = orders.justSettled;
+
+  // Which view the sheet opens on. A refusal always lands on "choose" (it is
+  // about a pack). Otherwise a payment that just landed is shown ONCE, then the
+  // ones still being checked, then the packs.
+  const firstView = useCallback((): View => {
+    if (error) return 'choose';
+    if (justSettled && !wasSeen(justSettled.orderId)) return 'done';
+    if (orders.pending.length > 0) return 'waiting';
+    return 'choose';
+  }, [error, justSettled, orders.pending.length]);
+
+  const openSheet = useCallback(() => {
+    setView(firstView());
+    setOpen(true);
+  }, [firstView]);
+
+  const close = useCallback(() => {
+    if (view === 'done' && justSettled) markSeen(justSettled.orderId);
+    setOpen(false);
+  }, [view, justSettled]);
+  // Escape-to-close, Tab trapped inside, focus moved in on open and restored
+  // to the trigger on close (the camera behind is never reachable).
   useModalA11y({ open, onClose: close, containerRef: dialogRef });
 
   useEffect(() => {
+    // Back from sign-in (`?papic_buy=open`): open where they left off.
+    try {
+      if (new URLSearchParams(window.location.search).get('papic_buy') === 'open') openSheet();
+    } catch {
+      /* no URL to read — stay closed */
+    }
+    // Only ever auto-open ONCE on exhaustion: a camera that keeps refusing would
+    // otherwise re-open this over the viewfinder at every press.
     const onOut = () => {
       if (autoOpened.current) return;
       autoOpened.current = true;
-      setOpen(true);
+      openSheet();
     };
     window.addEventListener('papic:out-of-shots', onOut);
     return () => window.removeEventListener('papic:out-of-shots', onOut);
-  }, []);
+  }, [openSheet]);
 
-  // Nothing to buy is not the same as nothing to say: a releasable balance or
-  // a just-completed release still has something for the button/banner below,
-  // even on a day every rung happens to be off sale.
-  const hasReleaseOffer = Boolean(standing && standing.releasable > 0);
-  if (offers.length === 0 && !hasReleaseOffer && !justReleased) return null;
+  if (offers.length === 0) return null;
 
-  const pool = offers.filter((o) => o.kind === 'pool_topup');
-  const one = offers.filter((o) => o.kind === 'one_reload');
+  const pendingOwn = orders.pending
+    .filter((o) => o.kind === 'one_reload')
+    .reduce((sum, o) => sum + o.points, 0);
 
   return (
     <>
@@ -135,7 +173,7 @@ export function PapicBuyShell({
       <button
         type="button"
         data-papic-add-credits=""
-        onClick={() => setOpen(true)}
+        onClick={openSheet}
         className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,var(--sn-safe-r))] z-40 inline-flex min-h-11 items-center gap-1.5 rounded-full bg-black/60 px-4 py-2 text-xs font-medium text-white backdrop-blur hover:bg-black/75"
       >
         <Camera aria-hidden className="h-3.5 w-3.5" strokeWidth={2} />
@@ -151,98 +189,110 @@ export function PapicBuyShell({
           className="fixed inset-0 z-50 flex items-end justify-center p-0 focus:outline-none sm:items-center sm:p-4"
         >
           <OverlayBackdrop onClose={close} />
-          <div className="relative max-h-[85vh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-2xl bg-surface p-5 text-ink shadow-xl sm:rounded-2xl">
-            <div className="flex items-start justify-between gap-3">
-              <div className="space-y-1">
-                <h2 className="text-lg font-semibold tracking-tight">Add credits</h2>
-                <p className="text-sm text-ink/70">
-                  Keep the cameras going. Sign in first — your credits and your receipt
-                  stay with your account, and the code you scan already has the
-                  amount in it.
-                </p>
+          <div
+            data-papic-buy-sheet=""
+            className="relative flex max-h-[85dvh] w-full max-w-md flex-col gap-sn-4 overflow-y-auto overscroll-contain rounded-t-lg bg-raised px-sn-4 pb-[max(env(safe-area-inset-bottom),24px)] text-ink shadow-xl [animation:sn-sheet-rise_var(--sn-m-move)_var(--sn-m-spring)_backwards] motion-reduce:animate-none sm:rounded-lg"
+          >
+            {/* The top block — title, close, balance. In dark it carries the tone glow (K2); light has none. */}
+            <div
+              className="-mx-sn-4 rounded-t-lg px-sn-4 pt-sn-2"
+              style={{ background: 'var(--color-band-glow, none)' }}
+            >
+              <div aria-hidden className="mx-auto mb-sn-1 h-1 w-9 rounded-full bg-ink/20" />
+              <div className="flex min-h-11 items-center justify-between">
+                <h2 className="text-sn-3xl font-bold tracking-tight">Add credits</h2>
+                <button
+                  type="button"
+                  onClick={close}
+                  aria-label="Close"
+                  className="sn-press -mr-1 inline-flex h-11 w-11 items-center justify-center rounded-full bg-ink/[0.06] text-ink/70"
+                >
+                  <X aria-hidden className="h-5 w-5" strokeWidth={1.75} />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                aria-label="Close"
-                className="rounded-full p-1 text-ink/50 hover:bg-ink/5 hover:text-ink"
-              >
-                <X aria-hidden className="h-5 w-5" strokeWidth={2} />
-              </button>
+              <div className="flex flex-col gap-0.5 py-sn-1" data-papic-own-balance="">
+                <span className="text-sn-md font-medium text-ink/70">Your credits</span>
+                <span className="flex items-center gap-sn-2">
+                  {ownLeft === null ? (
+                    <span className="text-sn-xl font-semibold">Couldn&rsquo;t read</span>
+                  ) : (
+                    <span className="text-sn-title tabular-nums">
+                      {credits(ownLeft)}
+                    </span>
+                  )}
+                  {view === 'done' && justSettled ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-ok/10 px-2.5 py-1 text-sn-sm font-semibold text-ok">
+                      <Check aria-hidden className="h-3 w-3" strokeWidth={2.5} />
+                      {justSettled.kind === 'one_reload'
+                        ? `${credits(justSettled.points)} added`
+                        : `${credits(justSettled.points)} given to everyone`}
+                    </span>
+                  ) : view === 'waiting' && pendingOwn > 0 ? (
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-warn/10 px-2.5 py-1 text-sn-sm font-semibold text-warn">
+                      <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-warn" />
+                      +{credits(pendingOwn)} checking
+                    </span>
+                  ) : null}
+                </span>
+                <span className="text-sn-md text-ink/80">
+                  Your camera spends these first. Nobody else can.
+                </span>
+              </div>
             </div>
 
-            {error ? (
-              <p
-                role="alert"
-                className="mt-4 rounded-xl border border-red-500/30 bg-red-500/5 px-3 py-2 text-sm text-red-700"
-              >
-                {ERROR_COPY[error] ?? 'Something went wrong, and nothing was charged.'}
-              </p>
-            ) : null}
-
-            {!error && justReleased ? (
-              <p
-                role="status"
-                className="mt-4 rounded-xl border border-emerald-500/30 bg-emerald-500/5 px-3 py-2 text-sm text-emerald-700"
-              >
-                Done — {releasedAmount.toLocaleString('en-PH')} credits are in the shared pool now.
-              </p>
-            ) : null}
-
-            {/* The wait, stated before any price — a guest deciding whether to pay
-                needs to know it is not instant, and a same-day guest needs to know
-                they are not simply out of luck. Same source as the queue order. */}
-            <p
-              className={
-                wait.sameDay
-                  ? 'mt-4 rounded-xl border border-terracotta/40 bg-terracotta/5 px-3 py-2 text-xs text-ink/80'
-                  : 'mt-4 rounded-xl border border-ink/10 bg-ink/[0.03] px-3 py-2 text-xs text-ink/70'
-              }
-            >
-              {wait.sameDay ? <Zap aria-hidden className="mr-1 inline h-3.5 w-3.5" strokeWidth={2} /> : null}
-              {wait.copy}
-            </p>
-
-            {one.length > 0 ? (
-              <section className="mt-5 space-y-2">
-                <p className="sn-eye">This camera only</p>
-                <p className="text-xs text-ink/60">
-                  Shots that stay on the camera in your hand — nobody else can spend them.
-                  You shoot these first; when they run out your camera goes back to the
-                  shared pool.
-                </p>
-                {one.map((o) => (
-                  <OfferForm
-                    key={o.serviceCode}
-                    offer={o}
-                    seatToken={seatToken}
-                    returnTo={returnTo}
-                  />
-                ))}
-              </section>
-            ) : null}
-
-            {standing && standing.releasable > 0 ? (
-              <ReleaseSection standing={standing} seatToken={seatToken} returnTo={returnTo} />
-            ) : null}
-
-            {pool.length > 0 ? (
-              <section className="mt-5 space-y-2">
-                <p className="sn-eye">Everyone&rsquo;s pool</p>
-                <p className="text-xs text-ink/60">
-                  Adds to the shared pool every camera at this event shoots from — a gift to
-                  the whole party, not just this phone.
-                </p>
-                {pool.map((o) => (
-                  <OfferForm
-                    key={o.serviceCode}
-                    offer={o}
-                    seatToken={seatToken}
-                    returnTo={returnTo}
-                  />
-                ))}
-              </section>
-            ) : null}
+            {view === 'choose' ? (
+              <ChooseView
+                offers={offers}
+                seatToken={seatToken}
+                returnTo={returnTo}
+                error={error ?? null}
+                wait={wait}
+                canKeepForSelf={canKeepForSelf}
+                signInHref={signInHref}
+              />
+            ) : (
+              <div className="flex flex-col gap-sn-4">
+                {view === 'waiting' ? (
+                  <ul className="rounded-md border border-ink/10" data-papic-buy-waiting="">
+                    {orders.pending.map((o) => (
+                      <li
+                        key={o.orderId}
+                        className="flex min-h-14 items-center justify-between gap-sn-3 border-t border-ink/10 px-sn-3 py-sn-2 first:border-t-0"
+                      >
+                        <span className="flex flex-col">
+                          <span className="text-sn-lg font-semibold tabular-nums">
+                            {credits(o.points)} credits
+                          </span>
+                          <span className="text-sn-sm text-ink/70">
+                            {o.pricePhp != null ? formatPhp(o.pricePhp) : PRICE_UNREAD}
+                            {o.kind === 'pool_topup' ? ' · for everyone' : ' · for you'}
+                          </span>
+                        </span>
+                        <span className="text-sn-sm font-semibold text-warn">Checking</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={close}
+                  className="sn-press inline-flex min-h-[52px] w-full items-center justify-center rounded-full bg-sn-accent text-sn-lg font-bold text-sn-on-accent"
+                >
+                  Back to camera
+                </button>
+                {view === 'waiting' ? <WaitLine wait={wait} /> : null}
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (view === 'done' && justSettled) markSeen(justSettled.orderId);
+                    setView('choose');
+                  }}
+                  className="-mt-sn-2 inline-flex min-h-11 items-center justify-center text-sn-lg font-semibold text-mulberry"
+                >
+                  Buy more credits
+                </button>
+              </div>
+            )}
           </div>
         </div>
       ) : null}
@@ -250,119 +300,191 @@ export function PapicBuyShell({
   );
 }
 
-function OfferForm({
-  offer,
+/** The manual check, as one line (same source as the admin queue's order). */
+function WaitLine({ wait }: { wait: BuyWait }) {
+  return (
+    <p className="-mt-sn-2 flex items-center justify-center gap-1.5 text-center text-sn-sm text-ink/70">
+      {wait.sameDay ? (
+        <Zap aria-hidden className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+      ) : (
+        <Clock aria-hidden className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+      )}
+      {wait.copy}
+    </p>
+  );
+}
+
+const FOR_OPTIONS = [
+  { key: 'me', label: 'Just me', hint: 'Only your camera spends them.' },
+  { key: 'everyone', label: 'Everyone here', hint: 'Every camera at the party can use them.' },
+] as const;
+
+function ChooseView({
+  offers,
   seatToken,
   returnTo,
+  error,
+  wait,
+  canKeepForSelf,
+  signInHref,
 }: {
-  offer: PapicGuestOffer;
+  offers: readonly PapicGuestOffer[];
   seatToken?: string | null;
   returnTo: string;
+  error: string | null;
+  wait: BuyWait;
+  canKeepForSelf: boolean;
+  signInHref: string | null;
 }) {
+  // The middle pack is picked first when there are three — the one most
+  // guests mean; otherwise the first.
+  const [picked, setPicked] = useState<string>(
+    offers[offers.length === 3 ? 1 : 0]?.serviceCode ?? '',
+  );
+  const [forWhom, setForWhom] = useState<PapicGuestBuyFor>(canKeepForSelf ? 'me' : 'everyone');
+  const offer = offers.find((o) => o.serviceCode === picked) ?? offers[0]!;
+  const price = formatPhp(offer.pricePhp);
+
   return (
-    <form action={startPapicGuestPurchase}>
+    <form action={startPapicGuestPurchase} className="flex flex-col gap-sn-4">
       {/* The CHOICE, and only the choice. No price is posted — the server
-          resolves it from the catalog (SEC-4). */}
-      <input type="hidden" name="service_code" value={offer.serviceCode} />
+          resolves it from the catalog (SEC-4) — and `buy_for` is re-decided
+          there too (only the exact word "everyone" gives a pack to the room). */}
       <input type="hidden" name="return_to" value={returnTo} />
+      <input type="hidden" name="buy_for" value={forWhom} />
       {seatToken ? <input type="hidden" name="seat_token" value={seatToken} /> : null}
-      {/* Locks at the first press and names the step (2026-10-13 — a bare
-          submit let two presses race; see lib/one-press-one-order.ts for the
-          server half). The phrase stays readable while it waits. */}
-      <OfferSubmit phrase={offer.phrase} />
+
+      <PackTiles offers={offers} picked={offer.serviceCode} onPick={setPicked} />
+
+      {canKeepForSelf ? (
+        <div className="flex min-h-12 items-center justify-between rounded-md border border-ink/10 pl-sn-3 pr-sn-1">
+          <span className="text-sn-lg text-ink/80">For</span>
+          <PickMenu
+            label="Who are these for?"
+            value={forWhom}
+            options={FOR_OPTIONS}
+            onPick={(k) => setForWhom(k === 'everyone' ? 'everyone' : 'me')}
+            dataAttr="data-papic-buy-for"
+          />
+        </div>
+      ) : null}
+
+      {error ? (
+        <p
+          role="alert"
+          className="flex items-center gap-sn-2 rounded-sm bg-danger/[0.07] px-sn-3 py-2.5 text-sn-md text-danger"
+        >
+          <CircleAlert aria-hidden className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+          {ERROR_COPY[error] ?? GENERIC_ERROR}
+        </p>
+      ) : null}
+
+      {signInHref ? (
+        <>
+          <a
+            href={signInHref}
+            data-papic-buy-sign-in=""
+            className="sn-press inline-flex min-h-[52px] w-full items-center justify-center rounded-full bg-sn-accent text-sn-lg font-bold text-sn-on-accent"
+          >
+            Sign in &amp; buy · {price}
+          </a>
+          <p className="-mt-sn-2 text-center text-sn-sm text-ink/70">
+            Your receipt stays with your account.
+          </p>
+        </>
+      ) : (
+        <>
+          <OfferSubmit
+            label={
+              error
+                ? `Try again · ${price}`
+                : forWhom === 'everyone'
+                  ? `Give ${credits(offer.points)} credits · ${price}`
+                  : `Buy ${credits(offer.points)} credits · ${price}`
+            }
+            gift={forWhom === 'everyone'}
+          />
+          <WaitLine wait={wait} />
+        </>
+      )}
     </form>
   );
 }
 
-/** The offer's own button: pressed at once, locked until the payment page opens. */
-function OfferSubmit({ phrase }: { phrase: string }) {
+/** Three packs, one row — a single-choice group of real radios (the form posts the picked one). */
+function PackTiles({
+  offers,
+  picked,
+  onPick,
+}: {
+  offers: readonly PapicGuestOffer[];
+  picked: string;
+  onPick: (code: string) => void;
+}) {
+  const { pending } = useFormStatus();
+  return (
+    <fieldset
+      disabled={pending}
+      className={`grid gap-sn-2 ${offers.length >= 3 ? 'grid-cols-3' : 'grid-cols-2'} ${pending ? 'opacity-50' : ''}`}
+    >
+      <legend className="sr-only">Credit packs</legend>
+      {offers.map((o) => {
+        const on = o.serviceCode === picked;
+        return (
+          <label
+            key={o.serviceCode}
+            className={`sn-press relative flex min-h-24 cursor-pointer flex-col items-center justify-center rounded-md border px-sn-2 py-sn-3 text-center ${
+              on ? 'border-sn-accent bg-sn-accent/[0.08] ring-1 ring-inset ring-sn-accent' : 'border-ink/10 bg-raised'
+            }`}
+          >
+            <input
+              type="radio"
+              name="service_code"
+              value={o.serviceCode}
+              checked={on}
+              onChange={() => onPick(o.serviceCode)}
+              className="sr-only"
+            />
+            {on ? (
+              <span
+                aria-hidden
+                className="absolute right-1.5 top-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-sn-accent text-sn-on-accent"
+              >
+                <Check className="h-3 w-3" strokeWidth={2.5} />
+              </span>
+            ) : null}
+            <span className="text-sn-2xl font-bold tabular-nums">{credits(o.points)}</span>
+            <span className="text-sn-sm text-ink/70">credits</span>
+            <span className={`mt-1.5 text-sn-lg font-semibold tabular-nums ${on ? 'text-mulberry' : ''}`}>
+              {formatPhp(o.pricePhp)}
+            </span>
+          </label>
+        );
+      })}
+    </fieldset>
+  );
+}
+
+/** The ONE main button: pressed at once, locked until the payment page opens. */
+function OfferSubmit({ label, gift }: { label: string; gift: boolean }) {
   const { pending } = useFormStatus();
   return (
     <button
       type="submit"
-      className="flex w-full items-center justify-between gap-3 rounded-xl border border-ink/15 bg-surface px-4 py-3 text-left text-sm text-ink hover:border-terracotta hover:bg-terracotta/5 disabled:cursor-wait disabled:border-terracotta"
+      className="sn-press inline-flex min-h-[52px] w-full items-center justify-center gap-sn-2 rounded-full bg-sn-accent text-sn-lg font-bold text-sn-on-accent disabled:cursor-wait"
       disabled={pending}
       aria-busy={pending}
       data-pending={pending ? 'true' : undefined}
     >
-      <span>{phrase}</span>
       {pending ? (
-        <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-ink/60">Opening payment…</span>
+        // The step, said — no spinner under /papic (papic-and-panood-wear-the-house-pieces).
+        'Opening payment…'
       ) : (
-        <span aria-hidden className="text-ink/40">
-          &rsaquo;
-        </span>
+        <>
+          {gift ? <Gift aria-hidden className="h-4 w-4" strokeWidth={1.75} /> : null}
+          {label}
+        </>
       )}
     </button>
-  );
-}
-
-/**
- * Spec § 7b's reversal half: "add them to the celebration", for credits she
- * already chose to keep.
- *
- * ONE BUTTON, NO AMOUNT TO TYPE — and no amount posted either. The form carries
- * only where to come back to and, on a seat camera, the claim token; the figure
- * is derived by `papic_release_seat_grants` under its own row lock. See
- * app/papic/buy/actions.ts for why that matters more here than it looks.
- *
- * TWO-STEP ON PURPOSE. This moves real money out of a place only she could
- * reach it and it cannot be undone — 7b's own line, "what can never come back
- * is what the camera already shot", says the irreversibility has to reach her
- * BEFORE she commits, not in a toast afterwards. A single button would make her
- * only warning the moment it is already too late to read it.
- *
- * ⚠ THE COPY SAYS "of what you bought", not "of what is on this camera". Those
- * differ whenever the couple has also handed this camera credits: that is the
- * couple's money, she cannot give it away, and `releasable` is already smaller
- * than `dedicated - spent` in that case. Wording it the other way would promise
- * a number the button does not move.
- */
-function ReleaseSection({
-  standing,
-  seatToken,
-  returnTo,
-}: {
-  standing: DedicatedShotsStanding;
-  seatToken?: string | null;
-  returnTo: string;
-}) {
-  const [confirming, setConfirming] = useState(false);
-  const n = (v: number) => v.toLocaleString('en-PH');
-
-  return (
-    <section className="mt-5 space-y-2 rounded-xl border border-ink/10 bg-ink/[0.02] p-3">
-      <p className="sn-eye">Change your mind?</p>
-      <p className="text-xs text-ink/60">
-        This camera holds {n(standing.dedicated)} credits — {n(standing.spent)} already shot.
-        You can give {n(standing.releasable)} of what you bought to the event.
-      </p>
-
-      {confirming ? (
-        <div className="space-y-2 rounded-lg border border-terracotta/40 bg-terracotta/5 p-3">
-          <p className="text-xs text-ink/80">
-            The {n(standing.spent)} you&rsquo;ve already shot stay yours — those can never come
-            back. This moves {n(standing.releasable)} into the shared pool for everyone, and that
-            part cannot be undone either.
-          </p>
-          <div className="flex gap-2">
-            <form action={releaseGuestDedicatedShots}>
-              <input type="hidden" name="return_to" value={returnTo} />
-              {seatToken ? <input type="hidden" name="seat_token" value={seatToken} /> : null}
-              <ActionButton type="submit" tone="brand" main icon={Gift} label={`Give ${n(standing.releasable)} to the event`} />
-            </form>
-            <ActionButton tone="neutral" icon={X} label="Never mind" onClick={() => setConfirming(false)} />
-          </div>
-        </div>
-      ) : (
-        <button
-          type="button"
-          onClick={() => setConfirming(true)}
-          className="w-full rounded-xl border border-ink/15 bg-surface px-4 py-3 text-left text-sm text-ink hover:border-terracotta hover:bg-terracotta/5"
-        >
-          Give the unused {n(standing.releasable)} to the event
-        </button>
-      )}
-    </section>
   );
 }

@@ -49,7 +49,7 @@ type Props = {
 export default async function PapicSeatPage({ params, searchParams }: Props) {
   const { token } = await params;
   const storeShell = await isStoreShellRequest();
-  const { bridge, papic_buy_error: buyError, papic_release: released, back } = await searchParams;
+  const { bridge, papic_buy_error: buyError, back } = await searchParams;
   // ↩️ The Event Hub tab this camera was opened from (owner 2026-11-22: "back to where they were last") — re-checked
   // against the tab keys; the ✕ is built from the event's own slug, never from this value.
   const backTab = cameraBackTab(back);
@@ -218,7 +218,6 @@ export default async function PapicSeatPage({ params, searchParams }: Props) {
         canReloadOwnCamera={canReloadOwnCamera}
         eventId={(seat.event_id as string) ?? null}
         ownSeatId={(seat.seat_id as string) ?? null}
-        released={released ?? null}
       />
       )}
     </>

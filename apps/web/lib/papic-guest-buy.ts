@@ -12,13 +12,20 @@ import type { PapicPassTier } from './papic-pass-tiers';
  * rung that is not on sale, a second pending order) is a decision a unit test
  * can pin, rather than something you have to stand up a database to believe.
  *
- * ── WHAT A GUEST MAY BUY ──────────────────────────────────────────────────
- *   • POOL TOP-UP — +3,000 / +6,000 / +10,000 into the event's SHARED pool.
- *     Anyone standing at that event may add to the shared pool; it is the
- *     couple's pool, and topping it up is a gift, not a claim on anything.
- *   • ONE RELOAD  — 50 / 100 shots onto THE CAMERA THEY ARE HOLDING. Never
- *     another camera. See `resolveGuestReloadTarget` for why that is a hard
- *     refusal and not a silent redirect.
+ * ── WHAT A GUEST MAY BUY (owner, 1 Dec 2026 — supersedes the two-ladder shape) ──
+ * ONE ladder — the active PAPIC_GUEST rungs — and the guest says WHO it is for:
+ *   • "Just me" (the DEFAULT) → `one_reload`: the credits land on THEIR OWN
+ *     camera. Owner, verbatim: *"when they are guests, they can always buy"* ·
+ *     *"but what they buy is only for their own credits."* Their camera spends
+ *     them first (papic_reserve_capture_split), nobody else can, and unused
+ *     ones expire with the event (owner: *"expire with the event"*).
+ *   • "Everyone here" → `pool_topup`: the same pack into the event's SHARED
+ *     pool, a gift to the whole party (owner: *"yes a"*).
+ *   The legacy Papic One ladder (`papic_one_tiers`) still resolves as
+ *   `one_reload`, so an order minted before this ruling keeps meaning what it
+ *   meant; every one of its rungs is retired today.
+ *   Never another camera. See `resolveGuestReloadTarget` for why that is a hard
+ *   refusal and not a silent redirect.
  *
  * No new rungs and no new prices: both ladders are READ from the same
  * admin-editable tables the host's own pickers read (`papic_pass_tiers`,
@@ -134,8 +141,10 @@ export type PapicGuestRung = {
 };
 
 /**
- * A rung as the buyer sees it: the rung plus its live catalog price and the
- * phrase that describes it.
+ * A pack as the buyer sees it: the rung plus its live catalog price — credits
+ * and price only (owner-approved drawing, 1 Dec 2026: no "% off", no phrase).
+ * WHO it is for is not part of the pack: the guest picks that once, on the
+ * sheet, and the server re-decides it from `buy_for` (see resolveGuestRung).
  *
  * Lives HERE, not in the client component that renders it, because a `'use
  * client'` module must never be the home of shared data or the shapes the
@@ -143,11 +152,9 @@ export type PapicGuestRung = {
  * them.
  */
 export type PapicGuestOffer = {
-  kind: PapicGuestPurchaseKind;
   serviceCode: string;
   points: number;
   pricePhp: number;
-  phrase: string;
 };
 
 /**
@@ -181,26 +188,48 @@ export type GuestRungResolution =
   | { ok: true; rung: PapicGuestRung }
   | { ok: false; reason: 'unknown_rung' };
 
+/** Who a guest's pack is for. "me" is the default (owner, 1 Dec 2026). */
+export type PapicGuestBuyFor = 'me' | 'everyone';
+
 /**
- * PURE. Turn the client's `service_code` CHOICE into a rung, or refuse.
+ * PURE. Read the "For" choice off the form. ONLY the exact word `everyone`
+ * means the shared pool; anything else — absent, blank, misspelled, a File —
+ * is "me", because the owner's rule is that a guest's purchase is their own,
+ * and a malformed form must never quietly turn somebody's own credits into a
+ * gift to the room.
+ */
+export function parseGuestBuyFor(raw: unknown): PapicGuestBuyFor {
+  return typeof raw === 'string' && raw.trim() === 'everyone' ? 'everyone' : 'me';
+}
+
+/**
+ * PURE. Turn the client's `service_code` CHOICE (+ who it is for) into a rung,
+ * or refuse.
  *
- * The refusal is the interesting half. A code that is not on either live ladder
- * is rejected outright — never defaulted to the cheapest rung, never coerced to
- * the other kind. Defaulting would mean a guest who posted a retired code got
- * charged for something they did not pick; coercing would mean a pool code
- * could be spent as a One reload, quietly moving 3,000 shared shots onto one
- * private camera.
+ * The refusal is the interesting half. A code that is not on a live ladder is
+ * rejected outright — never defaulted to the cheapest rung. A PAPIC_GUEST rung
+ * becomes `one_reload` (their own camera) unless the guest chose "everyone";
+ * a legacy Papic One rung is always `one_reload` — it can never be steered
+ * into the shared pool, and a pool rung can never land on another camera
+ * (the camera is resolved from the buyer's credential, never from here).
  */
 export function resolveGuestRung(
   serviceCode: string,
   poolTiers: readonly PapicPassTier[],
   oneTiers: readonly PapicOneTier[],
+  forWhom: PapicGuestBuyFor = 'me',
 ): GuestRungResolution {
   const wanted = (serviceCode ?? '').trim();
   if (!wanted) return { ok: false, reason: 'unknown_rung' };
-  const all = [...guestPoolRungs(poolTiers), ...guestOneRungs(oneTiers)];
-  const rung = all.find((r) => r.serviceCode === wanted);
-  return rung ? { ok: true, rung } : { ok: false, reason: 'unknown_rung' };
+  const ladder = guestPoolRungs(poolTiers).find((r) => r.serviceCode === wanted);
+  if (ladder) {
+    return {
+      ok: true,
+      rung: { ...ladder, kind: forWhom === 'everyone' ? 'pool_topup' : 'one_reload' },
+    };
+  }
+  const one = guestOneRungs(oneTiers).find((r) => r.serviceCode === wanted);
+  return one ? { ok: true, rung: one } : { ok: false, reason: 'unknown_rung' };
 }
 
 // ── "their own camera only" ────────────────────────────────────────────────
@@ -408,5 +437,93 @@ export function guestOrderDescription(rung: PapicGuestRung): string {
   const shots = rung.points.toLocaleString('en-PH');
   return rung.kind === 'pool_topup'
     ? `Papic — guest top-up, ${shots} credits into the event's shared pot`
-    : `Papic — guest reload, ${shots} credits for one camera`;
+    : `Papic — guest's own credits, ${shots} credits for their camera`;
+}
+
+// ── what the sheet shows (owner-approved drawing, 1 Dec 2026) ─────────────
+
+/**
+ * PURE. The guest's own credits LEFT — the number on top of the sheet.
+ *
+ * Mirrors `v_ded_left` in `papic_capture_points_available` (the capture gate's
+ * own figure: dedicated minus what this camera has used, floored at 0), so the
+ * balance a guest reads is the balance their shutter spends from. DISPLAY
+ * ONLY: the capture re-reads it under its lock.
+ *
+ * `null` in → `null` out: an unreadable standing is "Couldn't read", never 0
+ * (a failed read never renders as zero — house law 7).
+ */
+export function papicOwnCreditsLeft(standing: DedicatedShotsStanding | null): number | null {
+  if (!standing) return null;
+  return Math.max(0, standing.dedicated - standing.spent);
+}
+
+/** Order statuses that mean the money was matched and the credits granted. */
+export const PAPIC_GUEST_SETTLED_ORDER_STATUSES: readonly string[] = Object.freeze([
+  'paid',
+  'fulfilled',
+]);
+
+export type PapicGuestSheetOrder = {
+  orderId: string;
+  kind: PapicGuestPurchaseKind;
+  points: number;
+  pricePhp: number | null;
+};
+
+export type PapicGuestSheetOrders = {
+  /** Still waiting for a person to match the payment, newest first. */
+  pending: PapicGuestSheetOrder[];
+  /** The newest order settled within the window — the sheet's "✓ added" view. */
+  justSettled: PapicGuestSheetOrder | null;
+};
+
+/** How long a settled order still shows as "just added" on the sheet. */
+export const PAPIC_GUEST_JUST_SETTLED_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * PURE. Sort a buyer's guest orders into what the sheet says about them:
+ * the ones still being checked, and the newest one that landed recently.
+ * Cancelled orders say nothing. Rows that are not shaped like an order are
+ * skipped rather than guessed at.
+ */
+export function papicGuestSheetOrders(
+  rows: readonly {
+    order_id?: unknown;
+    purchase_kind?: unknown;
+    points?: unknown;
+    order?: { status?: unknown; updated_at?: unknown; requested_total_php?: unknown } | null;
+  }[],
+  now: number,
+): PapicGuestSheetOrders {
+  const pending: { o: PapicGuestSheetOrder; at: number }[] = [];
+  let justSettled: { o: PapicGuestSheetOrder; at: number } | null = null;
+  for (const r of rows) {
+    const kind = r.purchase_kind === 'pool_topup' || r.purchase_kind === 'one_reload' ? r.purchase_kind : null;
+    const points = Number(r.points);
+    const orderId = typeof r.order_id === 'string' ? r.order_id : '';
+    if (!kind || !orderId || !Number.isFinite(points) || points <= 0) continue;
+    const price = Number(r.order?.requested_total_php);
+    const at = Date.parse(String(r.order?.updated_at ?? ''));
+    const o: PapicGuestSheetOrder = {
+      orderId,
+      kind,
+      points: Math.floor(points),
+      pricePhp: Number.isFinite(price) && price > 0 ? price : null,
+    };
+    const status = String(r.order?.status ?? '');
+    if (PAPIC_GUEST_OPEN_ORDER_STATUSES.includes(status)) {
+      pending.push({ o, at: Number.isFinite(at) ? at : 0 });
+    } else if (
+      PAPIC_GUEST_SETTLED_ORDER_STATUSES.includes(status) &&
+      Number.isFinite(at) &&
+      now - at >= 0 &&
+      now - at <= PAPIC_GUEST_JUST_SETTLED_MS &&
+      (!justSettled || at > justSettled.at)
+    ) {
+      justSettled = { o, at };
+    }
+  }
+  pending.sort((a, b) => b.at - a.at);
+  return { pending: pending.map((p) => p.o), justSettled: justSettled?.o ?? null };
 }

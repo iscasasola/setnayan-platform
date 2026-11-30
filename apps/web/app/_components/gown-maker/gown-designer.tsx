@@ -102,7 +102,7 @@ export function GownDesigner({ seed, fabrics, onChange, onDone, send, start = 'm
   const [measured, setMeasured] = useState<{ quantities: GownQuantities; estimates: GownBodyEstimates } | null>(null);
   const [shut, setShut] = useState('');
   const [focus, setFocus] = useState<GownFocusAsk | null>(null);
-  const [pose, setPose] = useState<GownPoseName>('a');
+  const [pose, setPose] = useState<GownPoseName>('down'); // Carmina: she opens arms relaxed, hands closed; the fitting stance is one tap away in Pose.
   const [motion, setMotion] = useState<GownMotionKind | 'stop'>('stop');
   const [twirl, setTwirl] = useState<{ n: number; style: GownTwirlStyle }>({ n: 0, style: 'classic' });
   const [autoTurn, setAutoTurn] = useState<{ speed: number; style: GownTurnStyle }>({ speed: 0, style: 'spin' });
@@ -267,17 +267,20 @@ export function GownDesigner({ seed, fabrics, onChange, onDone, send, start = 'm
   return (
     <div className={css.maker} data-gown-designer>
       <div className={css.stage}>
-        <GownView fill vals={body.vals} fine={{ athletic: body.athletic, bustT: body.bustT, given: body.given }} design={tab !== 'meas' ? config : null} shape={tab !== 'meas' ? config.shape : undefined}
-          onSolved={setSolved} onQuantities={send ? (quantities, estimates) => setMeasured({ quantities, estimates }) : undefined} pose={pose} motion={motion} twirl={twirl} autoTurn={autoTurn} focus={focus}
-          quality={quality} skin={skin} brand={brand} />
-        {check && check !== shut ? (
-          <div className={`sn-frame ${css.check}`} role="status" data-gown-check>
-            <p className="text-sn-13">{check}</p>
-            <ActionButton tone="neutral" quiet iconOnly icon={X} label="Close the note" onClick={() => setShut(check)} />
-          </div>
-        ) : null}
-        <div className={css.stageButtons}>
+        <div className={css.canvas}>
+          <GownView fill vals={body.vals} fine={{ athletic: body.athletic, bustT: body.bustT, given: body.given }} design={tab !== 'meas' ? config : null} shape={tab !== 'meas' ? config.shape : undefined}
+            onSolved={setSolved} onQuantities={send ? (quantities, estimates) => setMeasured({ quantities, estimates }) : undefined} pose={pose} motion={motion} twirl={twirl} autoTurn={autoTurn} focus={focus}
+            quality={quality} skin={skin} brand={brand} />
+          {check && check !== shut ? (
+            <div className={`sn-frame ${css.check}`} role="status" data-gown-check>
+              <p className="text-sn-13">{check}</p>
+              <ActionButton tone="neutral" quiet iconOnly icon={X} label="Close the note" onClick={() => setShut(check)} />
+            </div>
+          ) : null}
           <GownCornerMark logoUrl={brand.logoUrl} shopName={shopName ?? send?.shopName} />
+        </div>
+        {/* One row under the stage: the buttons never cover her (it scrolls sideways on a phone). */}
+        <div className={css.stageButtons}>
           <GownStageButtons pose={pose} motion={motion} onPose={setPose} onMotion={setMotion} twirlStyle={twirl.style} onTwirlStyle={(style) => setTwirl((t) => ({ ...t, style }))}
             onTwirl={() => setTwirl((t) => ({ ...t, n: t.n + 1 }))} autoTurn={autoTurn} onAutoTurn={setAutoTurn}
             quality={quality} onQuality={pickQuality} skin={skin} onSkin={setSkin} />

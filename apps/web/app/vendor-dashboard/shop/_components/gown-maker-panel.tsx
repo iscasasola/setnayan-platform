@@ -312,7 +312,7 @@ function GownMakerEditor({ start }: { start: GownShopOptions }) {
 
       <section className="space-y-2" data-gown-group="branding">
         <h3 className="text-sn-sm font-semibold uppercase tracking-wide text-ink/70">Shop branding</h3>
-        <p className="text-sn-base text-ink/70">Your shop logo shows in the corner of the stage for every client, with &ldquo;made with Setnayan&rdquo; under it. Without a logo, the corner shows the Setnayan line.</p>
+        <p className="text-sn-base text-ink/70">Your logo sits in the stage&rsquo;s corner, with &ldquo;made with Setnayan&rdquo; under it.</p>
         <FormRows>
           <SwitchRow
             name="Logo on the floor"

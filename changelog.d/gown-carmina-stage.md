@@ -21,6 +21,9 @@ The approved Carmina prototype rounds for the Gown Maker's stage, built into the
   - A **Skin** sheet: "Mannequin (neutral)" first, then an undertone and a depth (40 tones).
   - The skin tone is never sent with the order.
   - `lib/gown/body/carmina.ts`.
+- **The stage shows the whole picture:**
+  - The camera frames her head, the gown down to the hem, and the floor print in front of it at every screen size. It stands a little above her middle and looks slightly down (`lib/gown/stage-fit.ts`).
+  - The stage's buttons sit in one row under the canvas, so they never cover the gown. On a phone the row slides sideways.
 - **The gate is unchanged:** the gown still opens through `readShopMakerOpen` / `canOpenMaker` (guard: `lib/gown/brand.test.ts`).
 - **Not in this PR** (follow-up builds):
   - Carmina B1 fabric surfaces. Battery saver's cap on surface detail waits for their LOD levels.

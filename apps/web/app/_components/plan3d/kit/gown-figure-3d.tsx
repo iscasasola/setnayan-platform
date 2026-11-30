@@ -63,6 +63,8 @@ import { ContextLostNotice, usePhoneGpu, useWebglContextLost } from '@/app/_comp
 import { gownQualityDpr, type GownQuality } from '@/lib/gown/quality';
 import { gownSkinLook, gownSkinShader, type GownSkin } from '@/lib/gown/body/carmina';
 import { GownFloorBrand, type GownBrand } from './gown-brand';
+import { GOWN_FLOOR_PRINT, gownFloorPrintZ } from '@/lib/gown/brand';
+import { gownStageFit } from '@/lib/gown/stage-fit';
 
 /** What the stage reports after each solve: what the tape read (cm) and what the body weighs (kg). */
 export type GownSolved = { got: Record<GownTapeKey, number>; kg: number; vals: GownBodyVals };
@@ -868,15 +870,21 @@ function Body({ rig, phone = false, onBusy, vals, fine, shape = 'none', guides =
     busy();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `busy` reads a ref
   }, [autoSpeed, autoStyle]);
+  // Carmina: the camera shows her whole, the hem, and the floor print in front of it (lib/gown/stage-fit).
+  const h = (frame.top - frame.floor) * frame.S;
+  const reach = design && cloth.D.hemR ? cloth.D.hemR * frame.S : frame.width / 2, printOn = !!brand?.floor;
+  const fitIn = { h, width: frame.width, nearZ: printOn ? gownFloorPrintZ(reach) + (GOWN_FLOOR_PRINT.widthM * GOWN_FLOOR_PRINT.px.h) / GOWN_FLOOR_PRINT.px.w / 2 : reach, floorWidth: printOn ? GOWN_FLOOR_PRINT.widthM : 0 };
+  const vfovNow = THREE.MathUtils.degToRad((three.camera as THREE.PerspectiveCamera).fov), aspectNow = three.size.width / Math.max(1, three.size.height);
+  const fitNow = gownStageFit({ ...fitIn, vfov: vfovNow, aspect: aspectNow });
+  const fitTarget = useMemo(() => [0, fitNow.tgtY, 0] as [number, number, number], [fitNow.tgtY]);
   // A9: the stage's side of a close-up, read fresh each time.
   const stageNow = (): GownFocusStage => {
-    const cam = three.camera as THREE.PerspectiveCamera, size = three.size, hh = (frame.top - frame.floor) * frame.S;
-    const vfov = THREE.MathUtils.degToRad(cam.fov), hfov = 2 * Math.atan(Math.tan(vfov / 2) * (size.width / Math.max(1, size.height)));
-    const dist = Math.max((hh * 1.12) / 2 / Math.tan(vfov / 2), (frame.width * 1.2) / 2 / Math.tan(hfov / 2));
+    const cam = three.camera as THREE.PerspectiveCamera, size = three.size;
+    const F = gownStageFit({ ...fitIn, vfov: THREE.MathUtils.degToRad(cam.fov), aspect: size.width / Math.max(1, size.height) });
     const g = pivot.current, D = cloth.D;
     return {
-      rot: turn + spinRot.current, pivotPos: g ? g.position.clone() : new THREE.Vector3(), scale: rig.P.S, camera: cam, target: controls.current?.target ?? new THREE.Vector3(0, hh * 0.5, 0),
-      fitDist: dist, fit: { p: new THREE.Vector3(0, hh * 0.52, dist), q: new THREE.Vector3(0, hh * 0.5, 0) }, min: 1.2, max: 9,
+      rot: turn + spinRot.current, pivotPos: g ? g.position.clone() : new THREE.Vector3(), scale: rig.P.S, camera: cam, target: controls.current?.target ?? new THREE.Vector3(0, F.tgtY, 0),
+      fitDist: F.dist, fit: { p: new THREE.Vector3(0, F.camY, F.dist), q: new THREE.Vector3(0, F.tgtY, 0) }, min: 1.2, max: 12,
       marks: () => {
         const on = !!design && cloth.mesh.visible && !!D.geo;
         let box: [THREE.Vector3, THREE.Vector3] | null = null;
@@ -991,7 +999,6 @@ function Body({ rig, phone = false, onBusy, vals, fine, shape = 'none', guides =
     [cloth],
   );
   const root = rig.mesh.parent ?? rig.mesh;
-  const h = (frame.top - frame.floor) * frame.S;
   useEffect(() => {
     pivot.current?.updateMatrixWorld(true);
   }, [frame, turn]);
@@ -1001,7 +1008,7 @@ function Body({ rig, phone = false, onBusy, vals, fine, shape = 'none', guides =
         <primitive object={root} />
         {loops ? <TapeGuides loops={loops} /> : null}
       </group>
-      {brand ? <GownFloorBrand brand={brand} reach={design && cloth.D.hemR ? cloth.D.hemR * frame.S : frame.width / 2} /> : null}
+      {brand ? <GownFloorBrand brand={brand} reach={reach} /> : null}
       {hand?.tool ? <HandPointer mesh={cloth.mesh} T={cloth.T} hand={hand} ctx={{ cmU: rig.P.S * 100, forbidden: (ph, y, rcm) => (cloth.D.L ? gownCutForbidden(rig, cloth.T, cloth.D.L, ph, y, rcm) : ''), close: (P) => gownHandCutClose(rig, cloth.T, P, design?.cutFill ?? 'open') }} /> : null}
       {/* A hand tool picked: one finger (left button) draws; two fingers (right button) still turn her (v202). */}
       <OrbitControls
@@ -1010,8 +1017,8 @@ function Body({ rig, phone = false, onBusy, vals, fine, shape = 'none', guides =
         onStart={() => { fz.current.on = false; }}
         {...(hand?.tool ? { mouseButtons: { LEFT: -1 as THREE.MOUSE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE }, touches: { ONE: -1 as THREE.TOUCH, TWO: THREE.TOUCH.DOLLY_ROTATE } } : {})}
         enablePan={false}
-        enableDamping minDistance={1.2} maxDistance={9} minPolarAngle={Math.PI * 0.3} maxPolarAngle={Math.PI * 0.55} target={[0, h * 0.5, 0]} />
-      <FitCamera height={h} width={frame.width} />
+        enableDamping minDistance={1.2} maxDistance={12} minPolarAngle={Math.PI * 0.3} maxPolarAngle={Math.PI * 0.55} target={fitTarget} />
+      <FitCamera dist={fitNow.dist} camY={fitNow.camY} tgtY={fitNow.tgtY} />
     </>
   );
 }
@@ -1077,16 +1084,13 @@ function HandPointer({ mesh, T, hand, ctx }: { mesh: THREE.Mesh; T: GownEnvelope
   return null;
 }
 
-/** Fit her whole, head to toe, at any screen shape (v186 `frame`). */
-function FitCamera({ height, width }: { height: number; width: number }) {
-  const { camera, size } = useThree();
+/** Fit her whole, head to toe, with the hem and the floor print in front of her (lib/gown/stage-fit). */
+function FitCamera({ dist, camY, tgtY }: { dist: number; camY: number; tgtY: number }) {
+  const { camera } = useThree();
   useEffect(() => {
-    const cam = camera as THREE.PerspectiveCamera;
-    const vfov = THREE.MathUtils.degToRad(cam.fov), hfov = 2 * Math.atan(Math.tan(vfov / 2) * (size.width / Math.max(1, size.height)));
-    const dist = Math.max((height * 1.12) / 2 / Math.tan(vfov / 2), (width * 1.2) / 2 / Math.tan(hfov / 2));
-    cam.position.set(0, height * 0.52, dist);
-    cam.lookAt(0, height * 0.5, 0);
-  }, [camera, size, height, width]);
+    camera.position.set(0, camY, dist);
+    camera.lookAt(0, tgtY, 0);
+  }, [camera, dist, camY, tgtY]);
   return null;
 }
 

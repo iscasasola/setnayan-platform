@@ -8,6 +8,14 @@
 .stage {
   position: relative;
   min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+/* The canvas and what floats on it (the check note, the corner mark). */
+.canvas {
+  position: relative;
+  min-height: 0;
   overflow: hidden;
   border-radius: var(--m-r-md);
 }
@@ -22,25 +30,26 @@
   padding: 8px 8px 8px 12px;
   z-index: 2;
 }
-.stageButtons {
+/* Carmina branding: the corner mark sits bottom-left on the canvas and never takes a tap. */
+.canvas > [data-gown-brand-mark] {
   position: absolute;
   left: 12px;
-  right: 12px;
   bottom: 12px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  /* The stage stays draggable between the buttons; each button and the menus take their own taps. */
   pointer-events: none;
 }
-.stageButtons > * {
-  pointer-events: auto;
+/* The stage's buttons: one row under the canvas, centred, sliding sideways when it is wider than the screen. */
+.stageButtons {
+  min-width: 0;
 }
-/* Carmina branding: the corner mark sits bottom-left, lifted above the stage's buttons so it never covers one. */
-.stageButtons > [data-gown-brand-mark] {
-  align-self: flex-start;
-  pointer-events: none;
+.stageButtons > [data-gown-stage-buttons] {
+  flex-wrap: nowrap;
+  justify-content: safe center;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-inline: 4px;
+}
+.stageButtons > [data-gown-stage-buttons] > * {
+  flex: none;
 }
 .panel {
   display: grid;

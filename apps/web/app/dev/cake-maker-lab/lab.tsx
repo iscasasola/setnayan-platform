@@ -137,7 +137,7 @@ function sampleOpen(o: CakeShopOptions): CakeOpenRead {
   };
 }
 
-export default function CakeMakerLab({ view, fail, n }: { view: string; fail: boolean; n: number }) {
+export default function CakeMakerLab({ view, fail, n, cake = 'plain' }: { view: string; fail: boolean; n: number; cake?: string }) {
   const shop = useMemo(() => sampleShop(), []);
   const offer = useMemo(() => cakeOfferOf(shop), [shop]);
   const [open, setOpen] = useState(true);
@@ -181,6 +181,30 @@ export default function CakeMakerLab({ view, fail, n }: { view: string; fail: bo
               {s.label} · tall bottom
             </div>
           ))}
+        </div>
+      </main>
+    );
+  }
+
+  if (view === 'proto') {
+    // The approved prototype's own cakes (shots/batch-3/several_whole_*), for the side-by-side: 3 round tiers, stacked,
+    // buttercream. plain = the bare cake · ivory = ribbon spiral, acrylic names, cupcakes round the base · rose = the
+    // flower cascade and the figurine. Colours are the prototype's Ivory butter and Dusty rose.
+    const base = resizeCakeTiers({ ...startingCakeConfig(offer, 3), arrangement: 'stacked', finish: 'buttercream', topper: 'none' }, 3);
+    const tiers = base.tiers.map((t) => ({ ...t, shape: 'round' as const, tall: false, accent: 'none' as const, kind: 'real' as const }));
+    const ivory = { hex: LAB_HEX.hF1DFAE, name: 'Ivory butter' };
+    const rose = { hex: LAB_HEX.hC98B8B, name: 'Dusty rose' };
+    const c: CakeConfig =
+      cake === 'ivory'
+        ? { ...base, tiers, colours: [ivory], flowing: 'ribbon_cascade', flowingFrom: 0, flowingTo: 2, topper: 'names', message: 'Ana & Marco', cupcakes: { packRef: 'pack:24', flavourRef: null, match: true, placement: 'base' } }
+        : cake === 'rose'
+          ? { ...base, tiers, colours: [rose], flowing: 'floral_cascade', flowingFrom: 0, flowingTo: 2, topper: 'figurine' }
+          : { ...base, tiers, colours: [cake === 'plainrose' ? rose : ivory], flowing: 'none', topper: 'none' };
+    const pspec = cakeFigureSpec(c, (r) => flavourLabelOf(shop, r), cupcakeCountOf(c));
+    return (
+      <main className="mx-auto max-w-3xl p-4" data-lab-view="proto">
+        <div className="h-[70dvh]">
+          <CakeView fill spec={pspec} monogramText="A&M" title="Sample cake" />
         </div>
       </main>
     );

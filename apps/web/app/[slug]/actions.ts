@@ -56,7 +56,7 @@ import { resolveRsvpAsk } from '@/lib/rsvp-ask';
 import { REPLY_WINDOW_EVENT_COLUMNS } from '@/lib/reply-window';
 import { replyWindowOfRow } from '@/lib/reply-window.server';
 import { FACE_TAGGING_FIELD, SELFIE_DELETE_FIELD, parseFaceTaggingAnswer, stripInviteFaceFields } from '@/lib/face-tagging-wish';
-import { CANT_CHAPTER_FIELD, resolveChapterReply } from '@/lib/invitation-chapters';
+import { CANT_CHAPTER_FIELD, GOING_CHAPTER_FIELD, GOING_POSTED_FIELD, resolveChapterReply } from '@/lib/invitation-chapters';
 import { readInvitationChapters, writeChapterReplies } from '@/lib/invitation-chapters.server';
 import { answerOneChapter } from './_lib/chapter-reply.server';
 import { CHAPTER_ONLY_FIELD } from './_lib/chapter-reply-fields';
@@ -280,13 +280,14 @@ export async function submitRsvp(
   // ✉ THIS guest's invitation (owner 2026-11-02, "Invited to"): a chapter the hosts took them off is never answered.
   const replyChapters = postedAnswer ? await readInvitationChapters(chapterAdmin, eventId, guestId) : null;
   const cantTicks = formData.getAll(CANT_CHAPTER_FIELD).map(String);
-  if (postedAnswer && replyChapters === null && cantTicks.length > 0) {
+  if (postedAnswer && replyChapters === null && (cantTicks.length > 0 || formData.has(GOING_POSTED_FIELD))) {
     const { data: evNoChapters } = await chapterAdmin.from('events').select('slug').eq('event_id', eventId).maybeSingle();
     const slugNoChapters = evNoChapters?.slug ?? null;
     if (toInvite && slugNoChapters) redirect(`${inviteReplyPath(slugNoChapters)}?rsvp=error`);
     redirect(slugNoChapters ? `/${slugNoChapters}?rsvp=error` : eventAddressUnread('submitRsvp · chapters'));
   }
-  const chapterReply = replyChapters ? resolveChapterReply(postedAnswer, cantTicks, replyChapters) : null;
+  const chapterReply = replyChapters ? resolveChapterReply(postedAnswer, cantTicks, replyChapters, formData.has(GOING_POSTED_FIELD) ? formData.getAll(GOING_CHAPTER_FIELD).map(String) : null)
+    : null;
   // The answer the rest of this action reads: "can't make SOME" arrives as a no and is stored as the yes it is.
   // The guest typed their details on the DECLINE arm, so they are taken from there first (as a no's would be).
   if (chapterReply && chapterReply.status !== postedAnswer) {

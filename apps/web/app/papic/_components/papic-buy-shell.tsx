@@ -221,7 +221,7 @@ export function PapicBuyShell({
                     </span>
                   )}
                   {view === 'done' && justSettled ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-ok/10 px-2.5 py-1 text-sn-sm font-semibold text-ok">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-success/10 px-2.5 py-1 text-sn-sm font-semibold text-success">
                       <Check aria-hidden className="h-3 w-3" strokeWidth={2.5} />
                       {justSettled.kind === 'one_reload'
                         ? `${credits(justSettled.points)} added`

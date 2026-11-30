@@ -104,6 +104,7 @@ import {
   reselectInPlace,
   saveTabView,
   tabDoor,
+  tabForgets,
   takeTabRestore,
 } from './tab-memory';
 
@@ -1056,6 +1057,9 @@ function useTabMemory(items: BottomNavItem[], activeKey: string | null, pathname
   const sig = items.map((it) => `${it.key}=${it.href}${it.onSelect ? '!' : ''}`).join('|');
   const activeRef = useRef(activeTab);
   activeRef.current = activeTab;
+  /* 🔁 The pages the active tab lights but never keeps (Walkthrough 5 C2) — read at each save. */
+  const forgetsRef = useRef(active?.forgets);
+  forgetsRef.current = active?.forgets;
   const lastRetap = useRef<{ tab: string; at: number } | null>(null);
   const [doors, setDoors] = useState<Record<string, string>>({});
   const here = () => window.location.pathname + window.location.search;
@@ -1068,7 +1072,7 @@ function useTabMemory(items: BottomNavItem[], activeKey: string | null, pathname
       const tab = activeRef.current;
       if (!tab) return;
       try {
-        saveTabView(window.sessionStorage, tab, { href: here(), y: window.scrollY });
+        saveTabView(window.sessionStorage, tab, { href: here(), y: window.scrollY }, forgetsRef.current);
       } catch {
         /* storage refused — the tab then opens at its own address, a correct answer */
       }
@@ -1090,7 +1094,7 @@ function useTabMemory(items: BottomNavItem[], activeKey: string | null, pathname
     try {
       const s = window.sessionStorage;
       const back = takeTabRestore(s, activeTab, at);
-      if (activeTab) saveTabView(s, activeTab, { href: at, y: back ?? window.scrollY });
+      if (activeTab) saveTabView(s, activeTab, { href: at, y: back ?? window.scrollY }, forgetsRef.current);
       if (back !== null) {
         const y = back;
         let tries = 0;
@@ -1103,7 +1107,12 @@ function useTabMemory(items: BottomNavItem[], activeKey: string | null, pathname
         frame = requestAnimationFrame(put);
       }
       const next: Record<string, string> = {};
-      for (const it of items) if (it.key !== activeKey && !it.onSelect) next[it.key] = tabDoor(s, it.href);
+      for (const it of items) {
+        if (it.key === activeKey || it.onSelect) continue;
+        // 🔁 A view kept before the tab learned to forget it (Walkthrough 5 C2) opens the tab's own address instead.
+        const door = tabDoor(s, it.href);
+        next[it.key] = tabForgets(door, it.forgets) ? it.href : door;
+      }
       setDoors(next);
     } catch {
       setDoors({});
@@ -1119,7 +1128,7 @@ function useTabMemory(items: BottomNavItem[], activeKey: string | null, pathname
       lastRetap.current = null;
       try {
         const s = window.sessionStorage;
-        if (activeTab) saveTabView(s, activeTab, { href: here(), y: window.scrollY });
+        if (activeTab) saveTabView(s, activeTab, { href: here(), y: window.scrollY }, forgetsRef.current);
         markTabRestore(s, it.href);
       } catch {
         /* storage refused */
@@ -1138,7 +1147,7 @@ function useTabMemory(items: BottomNavItem[], activeKey: string | null, pathname
         let to = it.twin;
         try {
           const s = window.sessionStorage;
-          saveTabView(s, it.href, { href: here(), y: window.scrollY });
+          saveTabView(s, it.href, { href: here(), y: window.scrollY }, it.forgets);
           to = tabDoor(s, it.twin);
           markTabRestore(s, it.twin);
         } catch {

@@ -52,6 +52,7 @@ import { markSavedOnPhone, markShutter, markShutterReady } from '@/lib/papic-upl
 import { developCanvas } from '@/lib/papic-upload/develop';
 import { papicCaptureCost } from '@/lib/papic-cameras-pure';
 import { PapicUploadChip } from '@/app/papic/_components/upload-chip';
+import { ArrowLeft as BackIcon, RotateCw as ReloadIcon } from 'lucide-react';
 import {
   getPapicQualityTier,
   photoJpegQuality,
@@ -1554,7 +1555,7 @@ export function PapicGuestCapture({
   if (blocked) {
     return (
       <CardFrame embedded={embedded} pad="py-12">
-        <div className="mx-auto w-full max-w-md rounded-2xl border border-ink/10 bg-surface p-7 text-center text-ink shadow-sm">
+        <div data-papic-camera-stopped="" className="mx-auto w-full max-w-md rounded-2xl border border-ink/10 bg-surface p-7 text-center text-ink shadow-sm">
           <CircleAlert aria-hidden className="mx-auto h-7 w-7 text-terracotta" strokeWidth={1.75} />
           <h1 className="mt-3 text-xl font-semibold tracking-tight">Camera unavailable</h1>
           <p className="mt-2 text-sm text-ink/65">
@@ -1635,20 +1636,31 @@ export function PapicGuestCapture({
   if (camError) {
     return (
       <CardFrame embedded={embedded} pad="py-12">
-        <div className="mx-auto w-full max-w-md rounded-2xl border border-ink/10 bg-surface p-7 text-center text-ink shadow-sm">
+        <div data-papic-camera-stopped="" className="mx-auto w-full max-w-md rounded-2xl border border-ink/10 bg-surface p-7 text-center text-ink shadow-sm">
           <CircleAlert aria-hidden className="mx-auto h-7 w-7 text-terracotta" strokeWidth={1.75} />
           <h1 className="mt-3 text-xl font-semibold tracking-tight">We need your camera</h1>
           <p className="mt-2 text-sm text-ink/65">
             Allow camera access for Setnayan in your browser, then reload this
             page to start shooting.
           </p>
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            className="mt-5 inline-flex items-center justify-center rounded-md bg-mulberry px-4 py-2 text-sm font-medium text-cream hover:bg-mulberry-600"
-          >
-            Reload &amp; try again
-          </button>
+          {/* 📷 HOW, ON THE PHONE IN THE HAND (Walkthrough 5 G1, 1 Dec 2026): the card said "allow it" and stopped. */}
+          <ul className="mt-4 space-y-2 text-left text-sm text-ink/70" data-papic-camera-steps="">
+            <li>
+              <b className="font-semibold text-ink">iPhone:</b> tap <b className="font-semibold">aA</b> in the address bar ›
+              Website Settings › Camera › Allow.
+            </li>
+            {/* 🍎 Hidden inside the iPhone app (App Review: no other platform named there) — the iPhone line is its answer. */}
+            <li data-web-only="">
+              <b className="font-semibold text-ink">Android:</b> tap the icon left of the address › Permissions › Camera ›
+              Allow.
+            </li>
+          </ul>
+          <ActionButton tone="brand" main icon={ReloadIcon} label="Reload & try again" onClick={() => window.location.reload()} className="mt-5 w-full" />
+          {/* ↩ NEVER A DEAD END (Walkthrough 5 G1): the guest came from the Event Hub (`?from=…&back=…`) — the way back is
+              the camera's own ✕ door, here as a word. */}
+          {exitTo ? (
+            <ActionButton tone="neutral" icon={BackIcon} label="Back to the event" href={cameraExitHref(exitTo.slug, exitTo.tab, added)} className="mt-2 w-full" />
+          ) : null}
         </div>
       </CardFrame>
     );

@@ -36,9 +36,23 @@ export const TWIN_TAP_MS = 300;
 /** Only this app's own paths are ever followed — never `//host` or a full URL. */
 const ownPath = (href: unknown): href is string => typeof href === 'string' && href.startsWith('/') && !href.startsWith('//');
 
-/** Keep where you are in the tab you are on (`tab` = the tab's own address). */
-export function saveTabView(store: TabStore, tab: string, view: TabView): void {
+/** Whether `href` sits under one of a tab's `forgets` prefixes (pure; a prefix matches itself or `prefix/…`). */
+export function tabForgets(href: string, forgets: readonly string[] | undefined): boolean {
+  if (!forgets || forgets.length === 0) return false;
+  const path = href.split(/[?#]/)[0]!;
+  return forgets.some((p) => path === p || path.startsWith(`${p}/`));
+}
+
+/**
+ * Keep where you are in the tab you are on (`tab` = the tab's own address). A page the tab `forgets` (Walkthrough 5 C2:
+ * the event Today's service pages) is never kept — and drops what was kept, so the tab opens its own first screen.
+ */
+export function saveTabView(store: TabStore, tab: string, view: TabView, forgets?: readonly string[]): void {
   if (!ownPath(view.href)) return;
+  if (tabForgets(view.href, forgets)) {
+    store.removeItem(viewKey(tab));
+    return;
+  }
   store.setItem(viewKey(tab), JSON.stringify({ href: view.href, y: Math.max(0, Math.round(view.y)) }));
 }
 

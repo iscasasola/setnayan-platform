@@ -33,6 +33,19 @@ test('C1 · ✕ on Event settings closes it for good — the address, not the st
   assert.doesNotMatch(gear, /<p[^>]*data-event-settings-opening/, 'the "Opening…" line is back');
 });
 
+test('C1 · ✕ stays closed when the page ARRIVED by a ?settings=1 link — the step-back’s landing loses the words too', () => {
+  const gear = code('app/dashboard/[eventId]/_components/home-settings-gear.tsx');
+  const close = gear.slice(gear.indexOf('const setOpen = useCallback('), gear.indexOf('const [got, setGot]'));
+  assert.match(close, /dropLinkWords\(\);/, 'closing no longer drops the words from the address it stands on');
+  assert.match(
+    close,
+    /window\.addEventListener\('popstate', dropLinkWords, \{ once: true \}\);/,
+    'the Sheet’s step-back lands on the link’s own ?settings=1 entry and the next render re-opens the sheet',
+  );
+  assert.match(close, /window\.removeEventListener\('popstate', dropLinkWords\)/, 'a later Back of the person’s own is still edited');
+  assert.match(gear, /function dropLinkWords\(\): void \{[\s\S]*?window\.history\.replaceState\(/, 'the words must leave by replace, never a new entry');
+});
+
 test('C1 · one logo is ONE change on the Apply count — its drawing and its design move together', () => {
   const live = { events: {}, widgets: [], editorial: [] } as unknown as Parameters<typeof planHubDraftApply>[1];
   const d = mergeHubDraft(emptyHubDraft(), { events: { monogram_custom_svg: '<svg/>', monogram_studio_config: { font: 'cardo' } } } as Parameters<typeof mergeHubDraft>[1]);

@@ -843,7 +843,7 @@ html.dark .slcat .fsum .s.td{background:rgb(var(--color-ink) / .08)}
 .slcat .vact-inline-price-row input::placeholder{color:var(--ink-soft);font-weight:500}
 .slcat .vact-inline-price-row button{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;flex:none;border:0;border-radius:var(--m-r-sm);background:var(--mulberry);color:rgb(var(--sn-on-accent));cursor:pointer}
 .slcat .vact-inline-price-row button:disabled{opacity:.55;cursor:default}
-.slcat .vact-inline-price-err{margin:0;font-family:var(--sans);font-size:12px;line-height:1.3;color:var(--danger-900,#7f1d1d)}
+.slcat .vact-inline-price-err{margin:0;font-family:var(--sans);font-size:12px;line-height:1.3;color:rgb(var(--color-danger))}
 .slcat .vact-inline-price-more{font-family:var(--sans);font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--ink-soft);text-decoration:none;text-align:center;padding:2px}
 .slcat .vact-inline-price-more:hover,.slcat .vact-inline-price-more:focus{color:var(--ink);text-decoration:underline}
 .slcat .vact.mini{flex:0 0 auto;width:auto;padding:8px 10px;background:transparent;color:var(--ink-soft);border-color:var(--line);font-size:12px;font-weight:500}
@@ -4789,7 +4789,7 @@ export function ShortlistCategories({
                               )
                             ) : null}
                             {!replan && coveredGroup ? (
-                              <span className="cat-plan" style={{ color: '#41603b' }}>
+                              <span className="cat-plan" style={{ color: 'rgb(var(--color-ok))' }}>
                                 ✓ Covered
                               </span>
                             ) : null}

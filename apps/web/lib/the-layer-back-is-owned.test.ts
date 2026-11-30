@@ -53,12 +53,13 @@ test('the hook is wired to the rule: it opens through layerOpens and every clean
   const hook = src.slice(src.indexOf('export function useBackCloses'));
   assert.match(hook, /const step = layerOpens\(st, id\.current\)/);
   assert.match(hook, /window\.history\.replaceState\(step\.replace, ''\)/);
-  assert.match(hook, /const ours = \(\) => layerMayStepBack\(window\.history\.state, id\.current\)/);
-  // Both deferred clean-ups step back only through `ours()`.
-  const backs = [...hook.matchAll(/window\.history\.back\(\)/g)].length;
-  const guarded = [...hook.matchAll(/if \(ours\(\)\) window\.history\.back\(\)/g)].length;
-  assert.equal(guarded, 2, 'a clean-up steps back without asking whether it still holds the entry');
-  assert.equal(backs, 3, 'the hook gained or lost a step-back (2 clean-ups + the close button)');
+  // Every way a layer closes asks ONE rule: `closeStep` → `layerCloseStep` → `layerMayStepBack`.
+  assert.match(src, /const step = layerCloseStep\(st, id, leaving\(\)\)/);
+  assert.match(src, /export function layerCloseStep[\s\S]*?if \(!layerMayStepBack\(state, id\)\) return null/);
+  const backs = [...src.matchAll(/window\.history\.back\(\)/g)].length;
+  assert.equal(backs, 1, 'a step-back that skips `closeStep` (and so skips asking whether it still holds the entry)');
+  const steps = [...hook.matchAll(/closeStep\(id\.current\)/g)].length;
+  assert.equal(steps, 3, 'the hook gained or lost a way to close (2 clean-ups + the close button)');
   // No layer marks the entry with a bare `true` any more (every mark names its layer).
   assert.doesNotMatch(hook, /\[MARK\]: true/);
 });

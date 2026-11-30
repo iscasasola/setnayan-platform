@@ -28,11 +28,13 @@ import {
   reselectInPlace,
   saveTabView,
   tabDoor,
+  tabForgets,
   takeTabRestore,
 } from './tab-memory';
 import { accountBarItems } from '@/app/dashboard/(launcher)/_components/account-bottom-nav';
 import { vendorBarItems } from '@/app/vendor-dashboard/_components/vendor-bottom-nav';
 import { HOME_HREF } from '@/lib/home-segments';
+import { buildCustomerMenuTree } from '@/lib/customer-menu';
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const src = (rel: string) => stripComments(readFileSync(join(WEB, rel), 'utf8'));
@@ -135,4 +137,27 @@ test('4 · the one double tap: Home ⇄ your shop, only on the tab you are on, o
   assert.match(hook, /to = tabDoor\(s, it\.twin\);\s*markTabRestore\(s, it\.twin\);[\s\S]*?router\.push\(to\)/, 'the twin does not open at its last view');
   assert.match(hook, /go: \(it: BottomNavItem\) => \{\s*lastRetap\.current = null;/, 'a tap on another tab can become half of a double tap');
   // Accessible: the tab stays a real link (`href={door}`) whose single tap is the whole behaviour; the double tap is a shortcut.
+});
+
+/* 🔁 WALKTHROUGH 5 C2 (1 Dec 2026): after a visit to Event services the event bar's Today opened `/studio/website-pro`
+   from every tab. Today LIGHTS the service pages it holds since More left, but never keeps one as its last view. */
+test('5 · Today never keeps a service page as its last view', () => {
+  const s = memStore();
+  const base = '/dashboard/E';
+  const forgets = [`${base}/studio`];
+  saveTabView(s, base, { href: `${base}?seg=money`, y: 300 }, forgets);
+  assert.equal(tabDoor(s, base), `${base}?seg=money`, 'Today no longer keeps its own section');
+  saveTabView(s, base, { href: `${base}/studio/website-pro`, y: 120 }, forgets);
+  assert.equal(tabDoor(s, base), base, 'a service page became the Today tab’s door');
+  assert.equal(tabForgets(`${base}/studio`, forgets), true);
+  assert.equal(tabForgets(`${base}/studioX`, forgets), false, 'a look-alike path is forgotten');
+  assert.equal(tabForgets(`${base}/budget`, forgets), false, 'the Budget (Today’s own page) is forgotten');
+  // The event bar's Today carries the rule; no other tab forgets anything.
+  const menu = buildCustomerMenuTree('E');
+  const today = menu.find((m) => m.key === 'home');
+  assert.deepEqual(today?.forgets, [`${base}/studio`], 'Today no longer forgets the service pages');
+  assert.ok(menu.filter((m) => m.key !== 'home').every((m) => !m.forgets), 'another tab forgets pages');
+  const nav = src('app/_components/nav/bottom-nav.tsx');
+  assert.match(nav, /next\[it\.key\] = tabForgets\(door, it\.forgets\) \? it\.href : door;/, 'a stale kept service page still opens from Today');
+  assert.match(src('app/dashboard/[eventId]/_components/customer-bottom-nav.tsx'), /\.\.\.\(m\.forgets \? \{ forgets: m\.forgets \} : \{\}\)/);
 });

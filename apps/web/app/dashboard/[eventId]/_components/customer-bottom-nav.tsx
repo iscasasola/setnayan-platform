@@ -137,6 +137,7 @@ export function CustomerBottomNav({
         activeMatch: m.activeMatch,
         activeMatchExact: m.activeMatchExact,
         ...(m.activeMatchAlsoExact ? { activeMatchAlsoExact: m.activeMatchAlsoExact } : {}),
+        ...(m.forgets ? { forgets: m.forgets } : {}),
         ...(badge ? { badge } : {}),
       },
     ];

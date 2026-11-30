@@ -65,6 +65,10 @@ export function LoadingActivity() {
     // loading screen away the moment the page is ready, and nothing here delays that.
     const gate = createLoadGate({
       show: () => {
+        // 👻 THE SUPPLIER CONSOLE SHOWS ITS GHOST, NOT A VEIL (Walkthrough 5 S2, 1 Dec 2026): every tab change washed the
+        // page white with "Opening your dashboard ••• DASHBOARD" over the destination's own skeleton — the wrong words
+        // for Shop or Chats, and it hid the Ghost the page already draws. In the console the skeleton IS the loading state.
+        if (window.location.pathname.startsWith('/vendor-dashboard')) return;
         const key = detectRouteKey(window.location.pathname);
         setCtx(ROUTE_STEPS[key] ?? ROUTE_STEPS.route);
       },

@@ -23,6 +23,7 @@ import { ActionButton } from '@/components/action-button';
 import { Sheet } from '@/app/_components/sheet';
 import { RiseScreen, type RiseScreenProps } from '@/app/_components/rise/rise-screen';
 import { BREAKPOINTS } from '@/lib/use-responsive';
+import { layerHolder } from '@/lib/use-back-closes';
 
 /** The supplier dashboard's phone/tablet line — the same 701 its shell and every sheet switch at. */
 export const SHOP_DOOR_PANEL_QUERY = `(min-width: ${BREAKPOINTS.tab}px)`;
@@ -93,6 +94,15 @@ export function ShopDoorPanel({ title, line, labelledById, actions, thumb, fill 
     if (!open) onCloseRef.current();
   }, [open]);
   const shut = () => setOpen(false);
+  /* ✕ STEPS BACK, LIKE THE PHONE'S BACK (Walkthrough 5 S1, 1 Dec 2026: the card maker's ✕ did nothing at 1440, Cancel
+     worked). Closing by state left the Sheet's own history entry on top for a tick, so a risen page's `RiseRoute` read
+     that mark as a tab re-tap and stepped back twice (`history.go(-2)`) while the Sheet stepped back once more — the
+     moves cancelled out and the panel stayed. ✕ now goes back through the Sheet's entry, as `RiseScreen`'s ✕ does: the
+     pop closes the Sheet, then the caller hears it with the entry already gone. */
+  const shutByX = () => {
+    if (layerHolder(window.history.state)) window.history.back();
+    else shut();
+  };
   /* ↘ The window narrowed below 701 while the panel was open → close it the ordinary way (no back-button entry is
      left behind; the caller's onClose runs once the Sheet has taken its entry off). */
   useEffect(() => {
@@ -121,7 +131,7 @@ export function ShopDoorPanel({ title, line, labelledById, actions, thumb, fill 
               {back ? (
                 <ActionButton tone="neutral" iconOnly icon={ChevronLeft} label={back.label} onClick={back.onBack} />
               ) : (
-                <ActionButton tone="neutral" iconOnly icon={X} label="Close" onClick={shut} />
+                <ActionButton tone="neutral" iconOnly icon={X} label="Close" onClick={shutByX} />
               )}
             </span>
             <span className="min-w-0 flex-1">

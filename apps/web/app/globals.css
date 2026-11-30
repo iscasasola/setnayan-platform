@@ -12230,6 +12230,13 @@ html.dark {
   --sn-cb-verified-ink: #8AB6FF;
   --sn-cb-partner-ink: #FFE27A;
 }
+/* 📷 A STOPPED CAMERA SELLS NOTHING (Walkthrough 5 G1, 1 Dec 2026): when the guest camera cannot open (camera blocked by
+   the browser, or the host turned it off), the floating "Add credits" door leaves — credits buy shots the guest cannot
+   take. The card's own Reload and "Back to the event" are the only ways on. */
+body:has([data-papic-camera-stopped]) [data-papic-add-credits] {
+  display: none;
+}
+
 
 /* ══ 🎚 SCRUB — A HELD HAND-OVER (owner 2026-10-09, approved on `review/scrub-prototype.html`: *"them must be on the same
    position to create that keynote like transistion"* · *"let it enter on the last 20% of the build out"* · *"element

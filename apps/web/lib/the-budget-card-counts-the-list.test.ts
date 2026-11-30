@@ -41,6 +41,10 @@ test('the card counts every payment on the list — not what is left after Today
   assert.equal(paysHeldByToday(pays, null).length, 9, 'the fixture is not the walkthrough’s (9 overdue held by Today)');
   assert.equal(budgetPaysHeadline(pays), '15 payments to settle · 7 suppliers');
   assert.equal(budgetPaysHeadline([]), 'Nothing to settle');
+  // 💸 Walkthrough 5 C5: no dated payment but money still owed — never "Nothing to settle" above "still owing ₱13,400".
+  assert.equal(budgetPaysHeadline([], 0), 'Nothing to settle');
+  assert.match(budgetPaysHeadline([], 13400), /^₱13,400 still owed · no payment dates set$/);
+  assert.equal(budgetPaysHeadline(pays, 13400), '15 payments to settle · 7 suppliers', 'dated payments still lead the headline');
   assert.equal(budgetPaysHeadline('unread'), 'Payments couldn’t load', 'a refused read is said, never "Nothing to settle"');
 });
 
@@ -66,5 +70,5 @@ test('the card and the Budget page read ONE list of payments still owed', () => 
 
 test('the card’s headline is the whole list’s count', () => {
   const row = code('app/dashboard/[eventId]/_components/home-control-row.tsx');
-  assert.match(row, /brand=\{budgetPaysHeadline\(b\.pays\)\}/, 'the card counts the rows left after Today again');
+  assert.match(row, /brand=\{budgetPaysHeadline\(b\.pays, b\.owingPhp\)\}/, 'the card counts the rows left after Today again');
 });

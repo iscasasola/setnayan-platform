@@ -352,11 +352,15 @@ export function paysHeldByToday(pays: readonly HomePayLine[] | 'unread' | null |
  * (`paymentsToSettle` over the one ledger list), never from the rows left after Today took its red ones. Counted after
  * that cut it said "8 payments to settle" over a Budget page listing 15, 9 overdue (walkthrough 29 Nov, N4). The rows
  * below still skip what Today already shows (`paysHeldByToday`); only the count is the list's.
+ *
+ * 💸 THE WORDS NEVER CONTRADICT THE NUMBER (Walkthrough 5 C5, 1 Dec 2026): with no payment dated, the headline said
+ * "Nothing to settle" right above "still owing ₱13,400". The list holds only DATED payments; money agreed and still owed
+ * with no date (`owingPhp`, the card's own `resolveEventMoney` figure) is said as owed, with the reason no row shows.
  */
-export function budgetPaysHeadline(pays: readonly HomePayLine[] | 'unread'): string {
+export function budgetPaysHeadline(pays: readonly HomePayLine[] | 'unread', owingPhp = 0): string {
   if (pays === 'unread') return 'Payments couldn’t load';
   const all = paymentsToSettle(pays);
-  if (all.length === 0) return 'Nothing to settle';
+  if (all.length === 0) return owingPhp > 0 ? `${formatPhpRounded(owingPhp)} still owed · no payment dates set` : 'Nothing to settle';
   const suppliers = new Set(all.map((p) => p.vendorId ?? p.who)).size;
   return `${n(all.length)} ${plural(all.length, 'payment', 'payments')} to settle · ${n(suppliers)} ${plural(suppliers, 'supplier', 'suppliers')}`;
 }

@@ -80,6 +80,8 @@ export type CustomerMenu = {
   activeMatchExact?: boolean;
   /** Exact-only landings beside the prefix claims (Home: its own address + the checklist). */
   activeMatchAlsoExact?: string[];
+  /** Pages the tab lights but never keeps as its last view (`BottomNavItem.forgets`) — Today's service pages. */
+  forgets?: string[];
 };
 
 export type CustomerMenuCtx = EventMenuCtx & {
@@ -555,6 +557,9 @@ export function buildCustomerMenuTree(
           // ⚠ Never `${base}` itself as a prefix — that would light Home on every event page.
           activeMatch: [...new Set(eventMenuRowClaims(r))].filter((p) => p !== base),
           activeMatchAlsoExact: [base, `${base}/checklist`],
+          // 🔁 …and the service pages it lights (`/studio/…`, More's old pages) are never Today's "last view": a visit to
+          // Event services must not turn the Today tab into a door to a store page (Walkthrough 5 C2, 1 Dec 2026).
+          forgets: [`${base}/studio`],
         },
       ];
     }

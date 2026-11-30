@@ -1717,6 +1717,8 @@ export const UGAT_JOINTS: UgatJoint[] = [
       { kind: 'table', table: 'event_vendor_count_rules' },
       { kind: 'fk', table: 'event_vendor_count_rules', column: 'event_vendor_id', references: 'event_vendors' },
       { kind: 'column', table: 'event_vendor_count_rules', column: 'group_ids' },
+      // 🎉 The parts a per-head service serves (20271370951016, owner 2026-11-30): the count follows the guests going to them.
+      { kind: 'column', table: 'event_vendor_count_rules', column: 'chapter_ids' },
     ],
     chain: 3,
     pair: ['TYPE-EVENTS', 'TYPE-GUESTS'],

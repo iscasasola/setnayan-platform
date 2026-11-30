@@ -121,9 +121,10 @@ test('the screen and every helper it calls read only the fields the page sends',
 });
 
 test('a lean row carries none of the rest — the QR token never travels with the list', () => {
+  // 🎉 `invited_to_blocks` DOES travel since 30 Nov (Show & sort › Invited to filters and counts by it) — the parts only.
   const lean = toGuestListRow(guestRow({ ...FULL }) as GuestRow) as Record<string, unknown>;
   assert.deepEqual(Object.keys(lean).sort(), [...GUEST_LIST_ROW_FIELDS].sort());
-  for (const k of ['qr_token', 'photo_url', 'public_id', 'event_id', 'created_at', 'attire', 'invited_to_blocks']) {
+  for (const k of ['qr_token', 'photo_url', 'public_id', 'event_id', 'created_at', 'attire']) {
     assert.equal(k in lean, false, `${k} stays on the server`);
   }
   assert.ok(ALL_COLUMNS.length > GUEST_LIST_ROW_FIELDS.length + 10, 'the list sends a fraction of the row');

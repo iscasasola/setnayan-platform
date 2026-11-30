@@ -2662,11 +2662,9 @@
         "/pricing"
       ],
       "actions": [
-        "releaseGuestDedicatedShots",
         "startPapicGuestPurchase"
       ],
       "blocks": [
-        "ActionButton",
         "Code",
         "Cost",
         "DemoFilm",
@@ -2679,7 +2677,6 @@
         "InfoTip",
         "Link",
         "Mini",
-        "OfferForm",
         "OfferSubmit",
         "OverlayBackdrop",
         "PapicAnchor",
@@ -2691,7 +2688,6 @@
         "PapicScan",
         "PersistSeatClipWebCopyResult",
         "RecordSeatCaptureResult",
-        "ReleaseSection",
         "Reveal",
         "Row",
         "Spotlights",

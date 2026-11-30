@@ -59,7 +59,8 @@ const LAB_LOGO = (
 );
 
 /** `?buy=1` — the real floating "Add credits" doorway over the camera, on one fixture rung (it never opens a purchase here). */
-const LAB_OFFERS = [{ kind: 'pool_topup' as const, serviceCode: 'LAB_RUNG', points: 50, pricePhp: 249, phrase: '50 more photos' }];
+const LAB_OFFERS = [{ serviceCode: 'LAB_RUNG', points: 50, pricePhp: 249 }];
+const LAB_NO_ORDERS = { pending: [], justSettled: null };
 
 const LAB_CHAPTER = { blockId: '00000000-0000-4000-8000-0000000c4a01', label: 'Meeting with caterer' };
 
@@ -114,7 +115,7 @@ export function LabCamera({ lane, pro = false, buy = false, chapter = false, cei
 
   return (
     <div className="bg-ink">
-      {buy && lane !== 'vendor' ? <PapicBuyShell offers={LAB_OFFERS} returnTo="/dev/papic-camera-lab" wait={buyWaitCopy(false)} /> : null}
+      {buy && lane !== 'vendor' ? <PapicBuyShell offers={LAB_OFFERS} returnTo="/dev/papic-camera-lab" wait={buyWaitCopy(false)} ownLeft={0} canKeepForSelf orders={LAB_NO_ORDERS} signInHref={null} /> : null}
       {lane === 'seat' ? (
         /* 📷 ONE CAMERA (owner 2026-11-22): a seat is the guest camera in seat mode — the page's own props. */
         <PapicGuestCapture

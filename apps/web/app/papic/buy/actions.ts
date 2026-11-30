@@ -27,6 +27,7 @@ import {
   normalisePayerName,
   normaliseShortEntry,
   papicGuestOrderRow,
+  parseGuestBuyFor,
   resolveGuestRelease,
   resolveGuestReloadTarget,
   resolveGuestRung,
@@ -261,7 +262,11 @@ export async function startPapicGuestPurchase(formData: FormData) {
     fetchPapicPassTiers(admin),
     fetchPapicOneTiers(admin),
   ]);
-  const resolution = resolveGuestRung(rawSku, poolTiers, oneTiers);
+  // WHO it is for — owner, 1 Dec 2026: *"what they buy is only for their own
+  // credits"*, unless they chose "Everyone here". Only the exact word moves a
+  // pack into the shared pool; see parseGuestBuyFor.
+  const forWhom = parseGuestBuyFor(formData.get('buy_for'));
+  const resolution = resolveGuestRung(rawSku, poolTiers, oneTiers, forWhom);
   if (!resolution.ok) backTo(returnTo, 'unknown_rung');
   const rung = resolution.rung;
 

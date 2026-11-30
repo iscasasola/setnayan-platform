@@ -58,7 +58,7 @@ import {
   seatingFloorOf,
   seatingGridLayout,
 } from '@/lib/seat-plan-engine';
-import { parseRestoreSeats, parseSeatScope, restorableSeats, seatsThatStay, seatsToClear, type RestoreSeat } from '@/lib/seat-plan-scope';
+import { arrangeKeeps, parseRestoreSeats, parseSeatScope, restorableSeats, seatsThatStay, seatsToClear, type RestoreSeat } from '@/lib/seat-plan-scope';
 import { refuseLimitedHelper } from '@/lib/host-gate';
 import { checkAutoSeatPlan } from '@/lib/seat-plan-validator';
 import { buildArrangePreview, parseArrangePlan, type ArrangePreview } from '@/lib/seat-plan-preview';
@@ -1234,9 +1234,11 @@ export async function lockAndFill(
 
   // Keep locked seats — and EVERY seat at a locked table (seat plan § 5: a locked table is kept exactly as it is);
   // clear everyone else so the solver re-seats around them. The shared rule, `seatsToClear` / `seatsThatStay`.
-  const lockedTables = new Set(tables.filter((t) => t.locked === true).map((t) => t.table_id));
-  const cleared = seatsToClear(assignments, true, lockedTables);
-  const lockedAssignments = seatsThatStay(assignments, true, lockedTables);
+  // 💍 The sweetheart table and the couple are kept the same way (`arrangeKeeps`; walkthrough 29 Nov, N2).
+  const roleSet = await resolveRoleSetForEvent(eventId);
+  const keeps = arrangeKeeps(tables, guests, roleSet.coupleRoles);
+  const cleared = seatsToClear(assignments, true, keeps.tables, keeps.guests);
+  const lockedAssignments = seatsThatStay(assignments, true, keeps.tables, keeps.guests);
 
   const autoSeatGuestList: AutoSeatGuest[] = guests.map((g) => ({
     guest_id: g.guest_id,
@@ -1259,7 +1261,7 @@ export async function lockAndFill(
     constraints,
     groupMembers: memberships,
     // Iteration 0053 P4 Unit 6: tier by the event's role set (wedding → identical).
-    roleSet: await resolveRoleSetForEvent(eventId),
+    roleSet,
     groupAdjacency: await fetchGroupAdjacency(supabase, eventId),
     roleSeating: floorPlan.role_seating,
     autoSeat: { vipPlusOnes: floorPlan.vip_plus_ones, room: seatRoomPoints(floorPlan) },
@@ -2633,8 +2635,9 @@ export async function autoArrange(formData: FormData): Promise<AutoArrangeResult
 
   // 🪑 "Seat everyone again": every unlocked seat comes off first (kept for Undo); a locked seat never moves.
   // 🔒 …and a LOCKED TABLE keeps everyone at it (seat plan § 5: a locked table is kept exactly as it is).
-  const lockedTables = new Set(existingTables.filter((t) => t.locked === true).map((t) => t.table_id));
-  const restoreSeats = scope === 'all' ? seatsToClear(assignmentsRead, true, lockedTables) : [];
+  // 💍 …and the SWEETHEART table and the couple never move either (`arrangeKeeps`; walkthrough 29 Nov, N2).
+  const keeps = arrangeKeeps(existingTables, guests, roleSet.coupleRoles);
+  const restoreSeats = scope === 'all' ? seatsToClear(assignmentsRead, true, keeps.tables, keeps.guests) : [];
   if (restoreSeats.length > 0) {
     const { error } = await supabase
       .from('event_seat_assignments')
@@ -2644,7 +2647,7 @@ export async function autoArrange(formData: FormData): Promise<AutoArrangeResult
       .in('guest_id', restoreSeats.map((r) => r.guest_id));
     if (error) throw new Error(error.message);
   }
-  const assignments = scope === 'all' ? seatsThatStay(assignmentsRead, true, lockedTables) : assignmentsRead;
+  const assignments = scope === 'all' ? seatsThatStay(assignmentsRead, true, keeps.tables, keeps.guests) : assignmentsRead;
 
   // Room first: when the guests who haven't declined outnumber the open chairs,
   // add the room's default table until they fit — decided HERE from fresh data
@@ -2884,8 +2887,9 @@ async function previewAutoArrange(eventId: string, formData: FormData): Promise<
     throw new Error("Couldn't make a plan. Nothing changed.");
   }
   const keepSet = new Set(keep.filter((id) => tables.some((t) => t.table_id === id)));
-  const closed = new Set([...tables.filter((t) => t.locked === true).map((t) => t.table_id), ...keepSet]);
-  const stay = scope === 'all' ? seatsThatStay(assignments, true, closed) : assignments;
+  const keeps = arrangeKeeps(tables, guests, roleSet.coupleRoles);
+  const closed = new Set([...keeps.tables, ...keepSet]);
+  const stay = scope === 'all' ? seatsThatStay(assignments, true, closed, keeps.guests) : assignments;
   const toAdd = tablesToAddForAutoSeat(
     autoSeatRoom(tables.map((t) => (keepSet.has(t.table_id) ? { ...t, locked: true } : t)), guests, stay, roleSet).shortfall,
     tables.map((t) => t.table_label),

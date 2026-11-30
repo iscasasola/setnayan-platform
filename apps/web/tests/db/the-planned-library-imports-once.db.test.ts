@@ -4,7 +4,8 @@
  *
  *   1 · The import migration `scripts/social/import-library.ts` writes inserts each planned post once: run twice,
  *       the rows stay four; a planned post pulled by hand stays pulled and is not re-inserted.
- *   2 · `slot` refuses anything but the four slots; `library` and `live_update` are allowed source types.
+ *   2 · `slot` refuses anything but the seven daily slots and `holiday` (20271370741678); `library` and
+ *       `live_update` are allowed source types.
  *   2b · ONE POST PER SLOT is a database rule: a second live row on the same slot instant is refused (23505),
  *        a pulled row frees it, an unslotted legacy row is not held to it, and the library import moves an unsent
  *        auto-post off a planned slot (and skips a planned slot a sent post already holds) instead of aborting.
@@ -175,11 +176,14 @@ test('1 · the library import inserts each planned post once, and a pulled one s
   assert.equal(await count(`source_type = 'library' AND status = 'pulled'`), 1);
 });
 
-test('2 · slot takes only the four slots; library and live_update are source types', async () => {
+test('2 · slot takes only the seven daily slots and holiday; library and live_update are source types', async () => {
   await assert.rejects(
-    db.exec(`INSERT INTO public.social_posts (source_type, source_ref, slot) VALUES ('announcement', 'x-1', 'noon')`),
+    db.exec(`INSERT INTO public.social_posts (source_type, source_ref, slot) VALUES ('announcement', 'x-1', 'brunch')`),
     /social_posts_slot_check/,
   );
+  for (const [i, slot] of ['suppliers', 'noon', 'articles', 'boost'].entries()) {
+    await db.exec(`INSERT INTO public.social_posts (source_type, source_ref, slot) VALUES ('announcement', 'seven-${i}', '${slot}')`);
+  }
   await db.exec(`INSERT INTO public.social_posts (source_type, source_ref, slot) VALUES ('live_update', 'live:2026-12-01', 'afternoon')`);
   await assert.rejects(
     db.exec(`INSERT INTO public.social_posts (source_type, source_ref, slot) VALUES ('live_update', 'live:2026-12-01', 'afternoon')`),

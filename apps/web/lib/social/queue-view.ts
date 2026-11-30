@@ -139,9 +139,9 @@ export type GridRow = { hour: number; cells: GridCell[] };
 export type GridWeek = { days: string[]; rows: GridRow[] };
 
 /**
- * Three weeks of days × slots from `startDay`. Every week carries the three daily slots (8 AM · 2 PM · 8 PM); any other
- * hour a post sits on that week (the holiday 12:00, a catch-up day's extra hours) gets a row of its own with only its
- * posts. An empty daily slot still ahead of `now` is FREE (dashed); one already past is just empty.
+ * Three weeks of days × slots from `startDay`. Every week carries the seven daily slots (`DAILY_SLOTS`: 8 AM to 8 PM,
+ * every two hours); any other hour a post sits on that week (a catch-up day's extra hours) gets a row of its own with
+ * only its posts. An empty daily slot still ahead of `now` is FREE (dashed); one already past is just empty.
  */
 export function gridWeeks(posts: readonly QueuePost[], startDay: string, now: Date, weeks = 3): GridWeek[] {
   const byInstant = new Map<string, QueuePost>();

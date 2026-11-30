@@ -5,7 +5,7 @@ import { ChosenRow } from '@/app/_components/form-row';
 import { ShowSortSheet, ShowSortTopic } from '@/app/_components/show-sort-sheet';
 import type { PickOption } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu-types';
 import { PLUS_ONE_FILTERS, type PlusOneFilter } from '@/lib/guest-roster-view';
-import { INVITED_TO_FILTER_PARTS, applyGuestsFilterPick, guestsFilterApplied, guestsFilterOptions } from '@/lib/guests-filter';
+import { applyGuestsFilterPick, guestsFilterApplied, guestsFilterOptions } from '@/lib/guests-filter';
 import { formatCount } from '@/lib/format-number';
 import { PAX_EVERYONE, PAX_SIDE_WORDS, paxKey, paxPickOfKey } from '@/lib/guest-pax-filter';
 import type { GuestsFilterSheetProps } from './guests-filter-sheet';
@@ -38,7 +38,7 @@ const SORT_LINE = 'The order inside each heading';
 const SORT_ABOUT = 'Importance is the page’s own order — the couple first, then the entourage. A +1 always stays beside their guest.';
 
 const INVITED_LINE = 'Who is asked to each part';
-const INVITED_ABOUT = 'The number beside each part is the people invited to it, inside your Show and +1s picks. Pick Coming under Show to see who will actually go.';
+const INVITED_ABOUT = 'Beside each part: the people who said they are going to it, and the ones invited who have not replied yet. A guest who has not replied counts as invited. Pick Coming under Show to see only people who said yes.';
 const INVITED_ALL = 'invited:all';
 const PLUS_ALL = 'plus:all';
 
@@ -48,7 +48,7 @@ export function GuestsFilterPanel({
   hasSides,
   plus,
   asking,
-  invitedCount,
+  invited,
   pax,
   shown,
   onClearAll,
@@ -96,19 +96,21 @@ export function GuestsFilterPanel({
           dataAttr="data-filter-plus"
         />
       ) : null}
-      <ChosenRow
-        data="filter-invited"
-        name="Invited to"
-        line={INVITED_LINE}
-        about={{ words: INVITED_ABOUT }}
-        value={filter.invited ? `invited:${filter.invited}` : INVITED_ALL}
-        options={[
-          { key: INVITED_ALL, label: 'All parts' },
-          ...INVITED_TO_FILTER_PARTS.map((p) => ({ key: `invited:${p.key}`, label: `${p.label} · ${formatCount(invitedCount(p.key))}` })),
-        ]}
-        onPick={pick}
-        dataAttr="data-filter-invited"
-      />
+      {invited ? (
+        <ChosenRow
+          data="filter-invited"
+          name="Invited to"
+          line={INVITED_LINE}
+          about={{ words: INVITED_ABOUT }}
+          value={filter.invited && invited.options.some((o) => o.key === filter.invited) ? `invited:${filter.invited}` : INVITED_ALL}
+          options={[
+            { key: INVITED_ALL, label: `All parts · ${invited.line(null)}` },
+            ...invited.options.map((p) => ({ key: `invited:${p.key}`, label: `${p.label} · ${invited.line(p.key)}` })),
+          ]}
+          onPick={pick}
+          dataAttr="data-filter-invited"
+        />
+      ) : null}
       {pax ? (
         <>
           <ShowSortTopic name={PAX_TOPIC} />

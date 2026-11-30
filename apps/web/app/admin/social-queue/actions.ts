@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation';
 import { after } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { AUTO_POST_SLOT, nextAvailableSlot, postNowSlot } from '@/lib/social/governor';
+import { OWNER_POST_SLOT, nextFreeSlot, postNowSlot } from '@/lib/social/governor';
 import { editPost, movePost, pullPost, setPostPhoto, withdrawAllWithin } from '@/lib/social/fb-queue';
 import { facebookOps } from '@/lib/social/facebook';
 import { runSocialFlush } from '@/lib/social/flush';
@@ -430,8 +430,9 @@ export async function createAnnouncement(formData: FormData) {
     body,
     media_url: readHttpUrl(formData, 'media_url'),
     link_url: readHttpUrl(formData, 'link_url'),
-    scheduled_for: nextAvailableSlot('facebook', takenSlots, now).toISOString(),
-    slot: AUTO_POST_SLOT,
+    // The owner's own post takes the 18:00 boost slot (owner 2026-11-30: "a slot for … boost").
+    scheduled_for: nextFreeSlot(OWNER_POST_SLOT, takenSlots, now).toISOString(),
+    slot: OWNER_POST_SLOT,
     created_by: user_id,
   });
   if (error) failRedirect(error.message);

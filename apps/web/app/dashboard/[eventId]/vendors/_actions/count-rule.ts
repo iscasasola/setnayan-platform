@@ -22,7 +22,7 @@ export async function saveCountRule(input: {
   /** `event_vendors.vendor_id` — the booking. */
   serviceId: string;
   mode: CountMode;
-  /** "r:principal_sponsors" · "g:<group id>". */
+  /** "r:principal_sponsors" · "g:<group id>" · "p:<chapter id>" (a part the service serves). */
   keys: string[];
 }): Promise<SaveCountRuleResult> {
   const eventId = String(input.eventId ?? '').trim();
@@ -36,7 +36,7 @@ export async function saveCountRule(input: {
   const { data, error } = await supabase
     .from('event_vendor_count_rules')
     .upsert(
-      { event_vendor_id: serviceId, event_id: eventId, mode: rule.mode, roles: rule.roles, group_ids: rule.groupIds },
+      { event_vendor_id: serviceId, event_id: eventId, mode: rule.mode, roles: rule.roles, group_ids: rule.groupIds, chapter_ids: rule.chapterIds ?? [] },
       { onConflict: 'event_vendor_id' },
     )
     .select('event_vendor_id')

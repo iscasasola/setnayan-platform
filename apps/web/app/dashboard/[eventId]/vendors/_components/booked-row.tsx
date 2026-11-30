@@ -712,7 +712,7 @@ function BookedFold({ eventId, row, counts = null }: { eventId: string; row: Boo
         </p>
       ) : null}
       {row.room ? <BookedRoomLine line={row.room} threadId={row.threadId} /> : null}
-      {counted && counts ? <BookedCountRule eventId={eventId} service={counted} groups={counts.groups} roster={counts.roster} names={counts.names} /> : null}
+      {counted && counts ? <BookedCountRule eventId={eventId} service={counted} groups={counts.groups} roster={counts.roster} names={counts.names} chapters={counts.chapters ?? []} /> : null}
       {/* K3 (owner 2026-11-12): where this booking feeds the event, as ONE line — no chips. */}
       <p className="text-[12.5px] leading-snug text-ink/70" data-booked-feeds="">
         Used in: <span className="text-ink/70">{row.feeds.join(' · ')}</span>

@@ -43,7 +43,7 @@ export type GuestsFilter = {
   group: RosterView | null;
   sort: GuestsSort;
   /** 🎉 Only guests invited to this part of the celebration. Null = every part (`lib/guest-invited-to.ts`). */
-  invited?: InvitedToBlock | null;
+  invited?: string | null;
 };
 
 export const NO_GUESTS_FILTER: GuestsFilter = { show: null, group: null, sort: 'importance', invited: null };
@@ -94,7 +94,7 @@ export function parseGuestsFilter(sp: Params): GuestsFilter {
     show: isReplyFilter(show) ? show : null,
     group: isRosterView(group) ? group : null,
     sort: isGuestsSort(sort) ? sort : 'importance',
-    invited: isInvitedToBlock(invited) ? invited : null,
+    invited: isInvitedPart(invited) ? invited : null,
   };
 }
 
@@ -141,6 +141,12 @@ export function guestsFilterIsOn(f: GuestsFilter, view: GuestsView): boolean {
 /** One ⇅ option — `group` is the menu's section heading; the current choice of each section wears a ✓. */
 export type GuestsFilterOption = { key: string; label: string; group: 'Show' | 'Group by' | 'Sort'; on: boolean };
 
+/** A part the address may name: one of the five words, or a chapter id (the event decides which, `resolveInvitedKey`). */
+const CHAPTER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function isInvitedPart(v: unknown): v is string {
+  return typeof v === 'string' && (isInvitedToBlock(v) || CHAPTER_ID.test(v));
+}
+
 /** The "Invited to" dropdown's parts, in the guest card's order and words (`INVITED_TO_LABELS`). */
 export const INVITED_TO_FILTER_PARTS: readonly { key: InvitedToBlock; label: string }[] = INVITED_TO_BLOCKS.map((key) => ({ key, label: INVITED_TO_LABELS[key] }));
 
@@ -179,7 +185,7 @@ export function applyGuestsFilterPick(f: GuestsFilter, key: string): GuestsFilte
   if (kind === 'show') return { ...f, show: value === 'all' ? null : isReplyFilter(value) ? value : f.show };
   if (kind === 'group') return isRosterView(value) ? { ...f, group: value } : f;
   if (kind === 'sort') return isGuestsSort(value) ? { ...f, sort: value } : f;
-  if (kind === 'invited') return { ...f, invited: isInvitedToBlock(value) ? value : null };
+  if (kind === 'invited') return { ...f, invited: isInvitedPart(value) ? value : null };
   return null;
 }
 

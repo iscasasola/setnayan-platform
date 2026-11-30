@@ -20,6 +20,7 @@ import {
   librarySourceRef,
   normalizeManilaTime,
   overlayImageIndex,
+  overlayVideoPosters,
   parseCsv,
 } from './library-import';
 
@@ -259,4 +260,25 @@ test('overlayImageIndex: fills an empty-image row by (date, time, post); leaves 
   assert.deepEqual(rows[0]!.mediaUrls, [`${BASE}/images-v2/2026-12-01-8pm-gift-poll/1.jpg`, `${BASE}/images-v2/2026-12-01-8pm-gift-poll/2.jpg`]);
   assert.equal(rows[1]!.mediaUrl, `${BASE}/batch-1/posts/y/slides/01.jpg`);
   assert.equal(rows[2]!.mediaUrl, null);
+});
+
+test('overlayVideoPosters: a video post takes its thumbnail as its one photo; image rows and thumbnail-less videos stay as they are', () => {
+  const csv = [
+    'Date,Time (Manila),Post,Folder,"Images, in this order",Video,Video thumbnail,Caption (primary text)',
+    '2026-12-13,08:00,Spotlight,batch-1/posts/2026-12-04-verified/,,spotlight.mp4,cover.png,"Legit po, ba?"',
+    '2026-12-14,08:00,Slides,batch-1/posts/x/,slides/01.jpg | slides/02.jpg,,,Cap',
+    '2026-12-15,08:00,No poster,batch-1/posts/y/,,spotlight.mp4,,Cap',
+    '2026-12-16,08:00,Both,batch-1/posts/z/,card.jpg,spotlight.mp4,cover.png,Cap',
+  ].join('\n');
+  const out = overlayVideoPosters(csv);
+  assert.deepEqual(out.lines, [2]);
+  const { rows, errors } = libraryRowsFromCsv(out.text, { imagesBase: BASE });
+  assert.deepEqual(errors, []);
+  assert.equal(rows[0]!.line, 2);
+  assert.equal(rows[0]!.body, 'Legit po, ba?');
+  assert.equal(rows[0]!.mediaUrl, `${BASE}/batch-1/posts/2026-12-04-verified/cover.png`);
+  assert.equal(rows[0]!.mediaUrls, null);
+  assert.deepEqual(rows[1]!.mediaUrls, [`${BASE}/batch-1/posts/x/slides/01.jpg`, `${BASE}/batch-1/posts/x/slides/02.jpg`]);
+  assert.equal(rows[2]!.mediaUrl, null, 'a video with no thumbnail is never given a guessed photo');
+  assert.equal(rows[3]!.mediaUrl, `${BASE}/batch-1/posts/z/card.jpg`, 'a row with images keeps them');
 });

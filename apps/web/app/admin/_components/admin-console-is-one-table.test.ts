@@ -165,6 +165,8 @@ const CONVERTED = [
   // threw, which is honest and the least useful honest answer available.
   // storytellers-surface.tsx holds TWO tables and both are converted here.
   'studio/_surfaces/discount-codes-surface.tsx',
+  // Sign-ups by source on the Facebook ads page (1 Dec 2026): a refused read arrives as rows: null, never as zero.
+  'studio/_surfaces/facebook-ads-signups.tsx',
   'studio/_surfaces/patiktok-surface.tsx',
   'studio/_surfaces/real-stories-surface.tsx',
   'studio/_surfaces/referrals-surface.tsx',

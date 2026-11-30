@@ -111,7 +111,7 @@ import { HOST_PAGE_TOURS, HOST_PAGE_TOURS_AFTER } from '@/lib/host-page-tours';
 import { loadGuestHelperCard } from '@/lib/guest-helper-card.server';
 import { quickAddTips } from '@/lib/quick-add-tips';
 import { tableWords } from '@/lib/table-words';
-import { readInviteTagsByGuest } from '@/lib/guest-chapter-invites';
+import { readInviteTagsByGuest, readInvitedModel } from '@/lib/guest-chapter-invites';
 import { AddGuestSheet, OpenAddGuestTextButton } from './_components/add-guest-sheet';
 import { tableDisplayNames, withDisplayNames } from '@/lib/table-auto-name';
 
@@ -579,6 +579,7 @@ export default async function GuestsPage({ params, searchParams }: Props) {
     eventPapic,
     storeShell,
     inviteTagsByGuest,
+    invitedModel,
   ] = await Promise.all([
     userRead,
     roleSetKeyRead,
@@ -595,6 +596,8 @@ export default async function GuestsPage({ params, searchParams }: Props) {
     storeShellRead,
     // 🏷 "After party only" — the rows of guests taken off part of the day (owner 2026-11-02, "Invited to").
     readInviteTagsByGuest(supabase, eventId),
+    // 🎉 The "Invited to" filter's model — the event's chapters or the five words, as the guest card draws them.
+    readInvitedModel(supabase, eventId),
   ]);
   if (!user) redirect('/login');
   if (isDelegateWithoutArea(viewer, 'guest_list')) {
@@ -1153,6 +1156,7 @@ export default async function GuestsPage({ params, searchParams }: Props) {
       tablesMeasured={tablesRead.measured}
       tableByGuest={tableByGuest}
       inviteTagByGuest={inviteTagsByGuest ?? {}}
+      invitedModel={invitedModel}
       notCountedByGuest={notCountedByGuest}
       paxServices={paxServices}
       paxRefused={!notCountedList}

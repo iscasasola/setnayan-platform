@@ -198,7 +198,7 @@ import { GuestsLensContext, type GuestsLens, type SeatsChannel } from './guests-
 import { guestsFilterMenu } from './guests-filter-menu';
 import { NO_FOLDS, foldNarrowed, foldSet, narrowingOf, sectionIsOpen, type NarrowFolds } from './section-fold';
 import { GuestsFilterSheet } from './guests-filter-sheet';
-import { invitedToMatches } from '@/lib/guest-invited-to';
+import { FIVE_WORD_MODEL, invitedKeyMatches, invitedOptions, invitedTally, invitedTallyLine, resolveInvitedKey, type InvitedModel } from '@/lib/guest-invited-model';
 import { paxFilterMatches, type PaxListService, type PaxPick } from '@/lib/guest-pax-filter';
 import { ReplyPushAsk } from './reply-push-ask';
 
@@ -246,6 +246,8 @@ export type GuestsScreenProps = {
   tableByGuest: Record<string, string>;
   /** 🏷 A partial invite's tag — "After party only" · "Not at Ceremony" (owner 2026-11-02, "Invited to"). Absent = none. */
   inviteTagByGuest?: Record<string, string>;
+  /** 🎉 The "Invited to" filter's model (`lib/guest-invited-model.ts`) — null = a read was refused, the row is not drawn. Absent = the five words. */
+  invitedModel?: InvitedModel | null;
   /** 🍽 guest_id → "Not counted for Catering" (owner 2026-11-02, `lib/guest-not-counted.ts`). Absent → no notes. */
   notCountedByGuest?: Record<string, string>;
   /** 🍽 Show & sort › one row per PER-HEAD service: who it counts · who is ticked out (owner 2026-11-12,
@@ -404,6 +406,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
     tables,
     tableByGuest,
     inviteTagByGuest = {},
+    invitedModel: invitedModelProp,
     notCountedByGuest = NO_NOTES,
     paxServices = NO_PAX,
     paxRefused = false,
@@ -648,6 +651,10 @@ export function GuestsScreen(props: GuestsScreenProps) {
       /* the address keeps its old words; the screen shows the new filter either way */
     }
   }, [filter]);
+  // 🎉 "Invited to": the event's own parts (chapters on its invitation, else the five words — the guest card's model). A
+  // pick that is not one of this event's parts is ignored, and a refused read draws no row.
+  const invitedModel: InvitedModel | null = invitedModelProp === undefined ? FIVE_WORD_MODEL : invitedModelProp;
+  const invitedKey = invitedModel ? resolveInvitedKey(invitedModel, filter.invited) : null;
   const replyFilter = filter.show;
   const setReplyFilter = useCallback(
     (next: ReplyFilter | null | ((now: ReplyFilter | null) => ReplyFilter | null)) =>
@@ -658,18 +665,18 @@ export function GuestsScreen(props: GuestsScreenProps) {
   const visible = useMemo(() => {
     const found = q ? withTheirPlusOnes(q, roster.filter((g) => rosterSearchMatches(q, g, facts)), roster) : roster;
     const narrowed =
-      plusFilter || replyFilter || paxPick || filter.invited
+      plusFilter || replyFilter || paxPick || invitedKey
         ? found.filter(
             (g) =>
               plusOneFilterMatches(g, plusFilter) &&
               replyFilterMatches(g, replyFilter) &&
-              invitedToMatches(g, filter.invited) &&
+              (!invitedModel || invitedKeyMatches(g, invitedKey, invitedModel)) &&
               paxFilterMatches(g, paxPick, paxServices),
           )
         : found;
     // ⇅ Sort re-orders the same rows (Importance = the page's own order); a +1 stays beside their guest.
     return sortGuestsFor(narrowed, filter.sort, (id) => tableByGuest[id] ?? null) as GuestRow[];
-  }, [roster, q, facts, plusFilter, replyFilter, filter.invited, paxPick, paxServices, filter.sort, tableByGuest]);
+  }, [roster, q, facts, plusFilter, replyFilter, invitedKey, invitedModel, paxPick, paxServices, filter.sort, tableByGuest]);
 
   // ── The one Sort (list) and the one Arrange (map).
   // ⇅ Group by is the shared filter's (List: Role by default; the Map its own default where it has no Last name).
@@ -692,12 +699,12 @@ export function GuestsScreen(props: GuestsScreenProps) {
   // invisible, a failure that looked like "not found") — and a tap still folds it (owner 2026-11-03, "i cannot
   // collapse the search results group"): the narrowed list keeps its own folds, scoped to that narrowing.
   // 🔒 a-filtered-group-folds.test.ts
-  const filtered = Boolean(plusFilter || replyFilter || paxPick || filter.invited);
+  const filtered = Boolean(plusFilter || replyFilter || paxPick || invitedKey);
   const paxNarrowing = paxPick ? `pax:${paxPick.id}:${paxPick.side}` : null;
   const narrowing = narrowingOf({
     q,
     show: replyFilter ?? null,
-    plus: [plusFilter, paxNarrowing, filter.invited ? `invited:${filter.invited}` : null].filter(Boolean).join('|') || null,
+    plus: [plusFilter, paxNarrowing, invitedKey ? `invited:${invitedKey}` : null].filter(Boolean).join('|') || null,
     group: view,
   });
   const [narrowFolds, setNarrowFolds] = useState<NarrowFolds>(NO_FOLDS);
@@ -1221,7 +1228,10 @@ export function GuestsScreen(props: GuestsScreenProps) {
   // will be for where they are invited to"). "Send N invites" is the whole list's send run, and the Guests tab's trail
   // is everyone — so those two keep reading the whole roster.
   const stats = rosterStats(roster);
-  const shownStats = filter.invited ? { ...rosterStats(roster.filter((g) => invitedToMatches(g, filter.invited))), toInvite: stats.toInvite } : stats;
+  const shownStats =
+    invitedKey && invitedModel
+      ? { ...rosterStats(roster.filter((g) => invitedKeyMatches(g, invitedKey, invitedModel))), toInvite: stats.toInvite }
+      : stats;
   // 🪑 "+1s: N named · M no name yet" — the filter's own rows, counted (`plusOneTally`); none drawn with no +1s.
   const plusTally = plusOneTally(roster);
   const shown = visible.filter((g) => countsTowardEvent(g)).length;
@@ -1534,8 +1544,21 @@ export function GuestsScreen(props: GuestsScreenProps) {
           : null
       }
       /* 🎉 "Invited to" counts follow Show and +1s — the people who will actually go to that part. */
-      invitedCount={(part) =>
-        roster.filter((g) => replyFilterMatches(g, replyFilter) && plusOneFilterMatches(g, plusFilter) && invitedToMatches(g, part)).length
+      invited={
+        invitedModel
+          ? {
+              options: invitedOptions(invitedModel).map((o) => ({ key: o.key, label: o.label })),
+              line: (key) =>
+                invitedTallyLine(
+                  invitedTally(
+                    roster.filter((g) => replyFilterMatches(g, replyFilter) && plusOneFilterMatches(g, plusFilter)),
+                    key,
+                    invitedModel,
+                  ),
+                  key,
+                ),
+            }
+          : null
       }
       asking={requestsInPlace ? { label: `Asking to join · ${formatCount(requests)}`, on: asking, onPick: () => (asking ? closeAsking() : openAsking()) } : null}
       pax={{

@@ -82,15 +82,15 @@ test('a chapter holds the guest parts the owner approved; Prep and added chapter
 test('the sheet draws the row, and the count reads Show and +1s', () => {
   const panel = readFileSync(join(HERE, '..', 'app', 'dashboard', '[eventId]', 'guests', '_components', 'guests-filter-panel.tsx'), 'utf8');
   assert.match(panel, /name="Invited to"/);
-  assert.match(panel, /invitedCount\(p\.key\)/);
+  assert.match(panel, /invited\.line\(p\.key\)/);
   const screen = readFileSync(join(HERE, '..', 'app', 'dashboard', '[eventId]', 'guests', '_components', 'guests-screen.tsx'), 'utf8');
-  assert.match(screen, /replyFilterMatches\(g, replyFilter\) && plusOneFilterMatches\(g, plusFilter\) && invitedToMatches\(g, part\)/);
-  assert.match(screen, /invitedToMatches\(g, filter\.invited\)/);
+  assert.match(screen, /roster\.filter\(\(g\) => replyFilterMatches\(g, replyFilter\) && plusOneFilterMatches\(g, plusFilter\)\),\s*key,\s*invitedModel/);
+  assert.match(screen, /invitedKeyMatches\(g, invitedKey, invitedModel\)/);
 });
 
 test('the header counts are the picked part’s people; the send run and the tab stay whole', () => {
   const screen = readFileSync(join(HERE, '..', 'app', 'dashboard', '[eventId]', 'guests', '_components', 'guests-screen.tsx'), 'utf8');
-  assert.match(screen, /rosterStats\(roster\.filter\(\(g\) => invitedToMatches\(g, filter\.invited\)\)\), toInvite: stats\.toInvite/);
+  assert.match(screen, /rosterStats\(roster\.filter\(\(g\) => invitedKeyMatches\(g, invitedKey, invitedModel\)\)\), toInvite: stats\.toInvite/);
   assert.match(screen, /placeCount\(stats\.total, 'guest', 'guests'\)/);
   assert.match(screen, /const shown = visible\.filter/);
 });

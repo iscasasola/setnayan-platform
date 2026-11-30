@@ -42,6 +42,7 @@ export async function FacebookAdsSignups() {
   const lines = [...byCampaign.entries()]
     .map(([campaign, v]) => ({ campaign, ...v, total: v.vendor + v.customer }))
     .sort((a, b) => b.total - a.total);
+  const top = Math.max(1, ...lines.map((l) => l.total));
   const all = lines.reduce((n, l) => n + l.total, 0);
   const suppliers = lines.reduce((n, l) => n + l.vendor, 0);
   const couples = lines.reduce((n, l) => n + l.customer, 0);
@@ -69,7 +70,7 @@ export async function FacebookAdsSignups() {
                 {l.campaign}
                 {l.source ? <span className="block text-[12px] font-normal text-ink/70">{l.source}</span> : null}
                 <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-ink/[0.06]" aria-hidden="true">
-                  <div className="h-full bg-ink" style={{ width: `${Math.round((l.total / lines[0].total) * 100)}%` }} />
+                  <div className="h-full bg-ink" style={{ width: `${Math.round((l.total / top) * 100)}%` }} />
                 </div>
               </td>
               <td className={NUM}>{formatCount(l.vendor)}</td>

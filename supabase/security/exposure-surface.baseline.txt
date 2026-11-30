@@ -9,12 +9,12 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 8456
+# facts: 8458
 #   schema    4
 #   rls       0
 #   rlsforce  0
 #   tpriv     676
-#   col       6111
+#   col       6113
 #   policy    1222
 #   view      10
 #   func      433
@@ -2096,6 +2096,7 @@ col	public.event_schedule_blocks.egress_minutes_after	anon=SIU authenticated=SIU
 col	public.event_schedule_blocks.end_at	anon=SIU authenticated=SIU
 col	public.event_schedule_blocks.event_id	anon=SIU authenticated=SIU
 col	public.event_schedule_blocks.follows_block_id	anon=SIU authenticated=SIU
+col	public.event_schedule_blocks.guest_part	anon=SIU authenticated=SIU
 col	public.event_schedule_blocks.hours_vendor_id	anon=SIU authenticated=SIU
 col	public.event_schedule_blocks.ingress_minutes_before	anon=SIU authenticated=SIU
 col	public.event_schedule_blocks.is_optional	anon=SIU authenticated=SIU
@@ -2110,6 +2111,7 @@ col	public.event_schedule_blocks.photo_when	anon=SIU authenticated=SIU
 col	public.event_schedule_blocks.photo_who	anon=SIU authenticated=SIU
 col	public.event_schedule_blocks.public_id	anon=SIU authenticated=SIU
 col	public.event_schedule_blocks.released_at	anon=SIU authenticated=SIU
+col	public.event_schedule_blocks.required	anon=SIU authenticated=SIU
 col	public.event_schedule_blocks.responsible_party	anon=SIU authenticated=SIU
 col	public.event_schedule_blocks.responsible_vendor_ids	anon=SIU authenticated=SIU
 col	public.event_schedule_blocks.run_state	anon=SIU authenticated=SIU

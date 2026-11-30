@@ -7,7 +7,7 @@
  *   • `postableUsageFacts` passing the raw count → "counts are round totals" goes red;
  *   • `checkUsageDraft` skipping the number scan → "an invented number is refused" goes red;
  *   • `pickUsageFact` returning the first fact always → "rotation" goes red;
- *   • `pickUsageSlot` allowing weekends → "weekday 14:00 only" goes red.
+ *   • `pickUsageSlot` taking a held 12:00 → "its own 12:00 only" goes red.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -30,6 +30,7 @@ import {
   pickUsageSlot,
   postableUsageFacts,
   usageAllowedPaths,
+  USAGE_SLOT,
   usageSourceRef,
   weekOfRef,
   type PostableFact,
@@ -105,13 +106,16 @@ test('source refs: one per (week, fact), and both halves read back', () => {
   assert.equal(isoWeekKey('2027-01-01'), '2026-W53');
 });
 
-test('weekday 14:00 only, at or after the 7-day floor, never a taken slot', () => {
+test('its own 12:00 only, at or after the 7-day floor, never a taken slot (a holiday greeting holds its own)', () => {
+  assert.equal(USAGE_SLOT, 'noon');
   const floor = new Date('2026-12-11T09:00:00+08:00'); // a Friday morning
-  assert.equal(pickUsageSlot([], floor)?.toISOString(), slotInstant('2026-12-11', 'afternoon').toISOString());
-  const fri = slotInstant('2026-12-11', 'afternoon');
-  assert.equal(pickUsageSlot([fri], floor)?.toISOString(), slotInstant('2026-12-14', 'afternoon').toISOString(), 'skips Sat and Sun');
-  const late = new Date('2026-12-11T15:00:00+08:00');
-  assert.equal(pickUsageSlot([], late)?.toISOString(), slotInstant('2026-12-14', 'afternoon').toISOString());
+  assert.equal(pickUsageSlot([], floor)?.toISOString(), slotInstant('2026-12-11', 'noon').toISOString());
+  const fri = slotInstant('2026-12-11', 'noon');
+  assert.equal(pickUsageSlot([fri], floor)?.toISOString(), slotInstant('2026-12-12', 'noon').toISOString(), 'the next free 12:00');
+  const late = new Date('2026-12-11T13:00:00+08:00');
+  assert.equal(pickUsageSlot([], late)?.toISOString(), slotInstant('2026-12-12', 'noon').toISOString());
+  const christmas = slotInstant('2026-12-25', 'holiday');
+  assert.equal(pickUsageSlot([christmas], new Date('2026-12-25T09:00:00+08:00'))?.toISOString(), slotInstant('2026-12-26', 'noon').toISOString());
 });
 
 const fact = byId('checklist_items')!;

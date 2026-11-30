@@ -17,7 +17,7 @@
  *     Claude as what NOT to repeat.
  */
 import { roundTotal } from '@/lib/social/live-update';
-import { addPhDays, phDayKey, slotInstant } from '@/lib/social/governor';
+import { SOURCE_SLOT, addPhDays, phDayKey, slotInstant } from '@/lib/social/governor';
 
 /** The model that drafts (owner 22 Nov: Opus 5.5 builds; the point here is the library's caliber). */
 export const USAGE_DRAFT_MODEL = 'claude-opus-5-5';
@@ -293,18 +293,19 @@ export function angleFor(timesTold: number): string {
   return USAGE_ANGLES[i]!;
 }
 
+/** The usage fact's own daily slot (owner 2026-11-30: 12:00 carries the true fact of the week). */
+export const USAGE_SLOT = SOURCE_SLOT.usage_fact ?? 'noon';
+
 /**
- * The first 14:00 slot on a weekday (Monday–Friday) at or after `floor`, not in `taken`. Weekends are left free:
- * Sunday 14:00 carries the weekly totals and Saturday 14:00 the planned wedding series (12 Dec – 27 Feb).
+ * The first 12:00 (`USAGE_SLOT`) at or after `floor` that no post holds. A holiday greeting holds its own 12:00,
+ * so `taken` keeps the fact off a holiday.
  */
 export function pickUsageSlot(taken: readonly Date[], floor: Date, skip: ReadonlySet<number> = new Set()): Date | null {
   const takenMs = new Set(taken.map((d) => d.getTime()));
   const first = phDayKey(floor);
   for (let i = 0; i <= SLOT_SEARCH_DAYS; i += 1) {
     const day = addPhDays(first, i);
-    const dow = new Date(`${day}T00:00:00Z`).getUTCDay();
-    if (dow === 0 || dow === 6) continue;
-    const at = slotInstant(day, 'afternoon');
+    const at = slotInstant(day, USAGE_SLOT);
     if (at.getTime() < floor.getTime() || takenMs.has(at.getTime()) || skip.has(at.getTime())) continue;
     return at;
   }

@@ -7,6 +7,7 @@ import { logQueryError } from '@/lib/supabase/error-detect';
 import { chapterExcerpt } from '@/lib/creator-chapters';
 import { articleHref, journalArticleSlug, JOURNAL_SLUG_RENAMES } from '@/lib/journal-move';
 import { onlyPublicArticles } from '@/lib/public-articles';
+import { ARTICLES_SLOT } from '@/lib/social/governor';
 import { siteUrl } from '@/lib/social/urls';
 
 /**
@@ -131,11 +132,11 @@ export async function sweepJournalArticles(
     if (slugsOfArticle(article.slug).some((s) => taken.has(journalTeaserRef(s)))) continue;
     const teaser = composeArticleTeaser(article);
     if (!teaser) continue;
-    const { error } = await admin.from('social_posts').insert(teaser);
+    const { error } = await admin.from('social_posts').insert({ ...teaser, slot: ARTICLES_SLOT });
     // A concurrent flush composing the same teaser hits the unique index — expected, ignore quietly.
     if (error && error.code !== '23505') {
       logQueryError('runSocialFlush (compose journal teaser)', error, { slug: article.slug });
     }
-    return; // ONE teaser per sweep — the governor gives it the next slot
+    return; // ONE teaser per sweep — the governor gives it the next free 16:00 (its own slot)
   }
 }

@@ -216,7 +216,7 @@ test('3 · everything else keeps its time; 1–8 Dec is one post per instant, ev
   const instants = live.map((r) => r.scheduled_for!);
   assert.equal(new Set(instants).size, instants.length, 'two posts share an instant');
   for (const r of live) {
-    assert.ok(slotAt(new Date(r.scheduled_for!), r.slot === 'holiday'), `${r.title} at ${r.scheduled_for} is not a slot`);
+    assert.ok(slotAt(new Date(r.scheduled_for!)), `${r.title} at ${r.scheduled_for} is not a slot`);
   }
   assert.equal(live.length, 8 * 3 + 1, '1–8 Dec: three posts a day, plus the 8 Dec holiday greeting');
 });

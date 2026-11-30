@@ -3,16 +3,21 @@
  *
  * The posting clock of the social auto-publish pipeline. Pure functions, no I/O, no env.
  *
- * Owner, 28 Nov 2026 (specs DECISION_LOG "FACEBOOK POSTING IS AUTOMATIC, IN THREE DAILY SLOTS" ·
- * "WHAT EACH FACEBOOK SLOT CARRIES" · "THE FACEBOOK DAILY CAP COUNTS THE PLANNED POSTS TOO"):
+ * Owner, 30 Nov 2026 ("build all 7 slots", specs DECISION_LOG "SEVEN DAILY FACEBOOK SLOTS, EACH WITH ITS JOB"),
+ * which SUPERSEDES the three daily slots of 28 Nov. Each slot has one job, and each post source is coded to its slot
+ * (`SOURCE_SLOT`, `reslotKind`):
  *
- *   • 08:00 Manila  `morning`   inspirational · problem-solving · what Setnayan is (the planned library)
- *   • 14:00 Manila  `afternoon` last-minute posts (recognitions, new shops, events done, Sunday totals)
- *                               and every post that fits neither 08:00 nor 20:00: every site auto-post lands here
+ *   • 08:00 Manila  `morning`   the daily post: inspirational · problem-solving · what Setnayan is (the planned library)
+ *   • 10:00 Manila  `suppliers` supplier spotlight: a new shop (`vendor_feature`)
+ *   • 12:00 Manila  `noon`      the true fact of the week (`usage_fact`); on a holiday the planned greeting
+ *                               (`holiday`, a planned row with its own date) holds this instant instead
+ *   • 14:00 Manila  `afternoon` recognition and last-minute posts (badges, milestones, events done, live updates,
+ *                               Sunday totals, the Saturday wedding series) and every post with no slot of its own
+ *   • 16:00 Manila  `articles`  an Articles teaser (lib/social/articles-sweep.ts)
+ *   • 18:00 Manila  `boost`     the owner's own post, the one he boosts (the admin "New post")
  *   • 20:00 Manila  `evening`   commentable, viral-ready (the planned library)
- *   • 12:00 Manila  `holiday`   the holiday greeting, an EXTRA post, only on a day a planned holiday row names
  *
- * This SUPERSEDES the 27 Nov 12–1 PM / 7–9 PM windows and the weekend 10 AM window.
+ * An empty slot stays empty: nothing is ever composed just to fill one.
  *
  * The daily cap is the slots themselves: ONE post per slot instant, planned or automatic. A post that finds its
  * slot taken queues for the next free slot of its kind. Nothing is ever posted outside a slot: a slot is open from
@@ -28,22 +33,60 @@
 
 export type SocialPlatform = 'facebook' | 'instagram' | 'tiktok';
 
-/** The four posting slots. `holiday` opens only for a planned holiday row. */
-export type SocialSlot = 'morning' | 'afternoon' | 'evening' | 'holiday';
+/** The seven daily slots, plus `holiday`: the planned greeting that holds the 12:00 instant on its own date. */
+export type SocialSlot = 'morning' | 'suppliers' | 'noon' | 'afternoon' | 'articles' | 'boost' | 'evening' | 'holiday';
+
+/** A slot the governor hands out (every kind but the date-bound holiday greeting). */
+export type DailySlot = Exclude<SocialSlot, 'holiday'>;
 
 /** Manila wall-clock hour of each slot. */
 export const SLOT_HOUR: Readonly<Record<SocialSlot, number>> = {
   morning: 8,
+  suppliers: 10,
+  noon: 12,
   holiday: 12,
   afternoon: 14,
+  articles: 16,
+  boost: 18,
   evening: 20,
 };
 
-/** The three slots every day carries, in time order (the holiday extra is opt-in per row). */
-export const DAILY_SLOTS: readonly SocialSlot[] = ['morning', 'afternoon', 'evening'];
+/** The seven slots every day carries, in time order. */
+export const DAILY_SLOTS: readonly DailySlot[] = ['morning', 'suppliers', 'noon', 'afternoon', 'articles', 'boost', 'evening'];
 
-/** Every slot site auto-posts (milestones, new shops, badges, recaps, teasers, live updates) use. */
-export const AUTO_POST_SLOT = 'afternoon' as const satisfies SocialSlot;
+/** The slot every post with no slot of its own takes (recognitions, milestones, recaps, live updates…). */
+export const AUTO_POST_SLOT = 'afternoon' as const satisfies DailySlot;
+
+/** The owner's own post (the admin "New post"): the one he boosts. */
+export const OWNER_POST_SLOT = 'boost' as const satisfies DailySlot;
+
+/** The Articles teaser's slot (lib/social/articles-sweep.ts stamps it on the row). */
+export const ARTICLES_SLOT = 'articles' as const satisfies DailySlot;
+
+/**
+ * Each automatic source's own slot. A source not named here takes `AUTO_POST_SLOT`. A source whose rows come in
+ * more than one kind (an announcement is an Articles teaser OR the owner's own post) stamps its slot on the row
+ * instead, and `reslotKind` keeps it.
+ */
+export const SOURCE_SLOT: Readonly<Partial<Record<string, DailySlot>>> = {
+  vendor_feature: 'suppliers',
+  usage_fact: 'noon',
+};
+
+/** Every kind that sits at the same Manila hour as `kind` (the 12:00 noon slot shares its instant with holiday). */
+export function kindsAtHour(kind: SocialSlot): SocialSlot[] {
+  return (Object.keys(SLOT_HOUR) as SocialSlot[]).filter((k) => SLOT_HOUR[k] === SLOT_HOUR[kind]);
+}
+
+/** "8:00 AM, 10:00 AM, 12:00 NN, 2:00 PM, 4:00 PM, 6:00 PM or 8:00 PM" — the daily slots, for a refusal line. */
+function slotTimeText(hour: number): string {
+  if (hour === 12) return '12:00 NN';
+  return `${hour % 12 === 0 ? 12 : hour % 12}:00 ${hour < 12 ? 'AM' : 'PM'}`;
+}
+const SLOT_TIMES_TEXT = (() => {
+  const t = DAILY_SLOTS.map((s) => slotTimeText(SLOT_HOUR[s]));
+  return `${t.slice(0, -1).join(', ')} or ${t[t.length - 1]}`;
+})();
 
 /** How long a slot stays open for dispatch after its instant: the first flush inside this hour posts it. */
 export const SLOT_OPEN_MS = 60 * 60 * 1000;
@@ -109,7 +152,12 @@ function catchUpDayIsFull(dayKey: string, held: Set<number>): boolean {
 }
 
 export function isSocialSlot(value: unknown): value is SocialSlot {
-  return value === 'morning' || value === 'afternoon' || value === 'evening' || value === 'holiday';
+  return typeof value === 'string' && Object.prototype.hasOwnProperty.call(SLOT_HOUR, value);
+}
+
+/** True for a slot the governor hands out (a daily slot, never the holiday greeting). */
+export function isDailySlot(value: unknown): value is DailySlot {
+  return isSocialSlot(value) && value !== 'holiday';
 }
 
 /** The PH calendar day (YYYY-MM-DD) an instant falls on. */
@@ -133,15 +181,14 @@ export function slotInstant(dayKey: string, slot: SocialSlot): Date {
 }
 
 /**
- * Which slot an instant is EXACTLY (to the second), or null. 12:00 counts as a slot only for a row that says it is
- * the holiday extra (`allowHoliday`), so a stray noon time never becomes a fourth daily post.
+ * Which daily slot an instant is EXACTLY (to the second), or null. 12:00 is the daily `noon` slot; a holiday
+ * greeting sits on that same instant under its own kind, so the answer for 12:00 is always `noon`.
  */
-export function slotAt(instant: Date, allowHoliday = false): SocialSlot | null {
+export function slotAt(instant: Date): DailySlot | null {
   const ms = instant.getTime();
   if (Number.isNaN(ms)) return null;
   const day = phDayKey(instant);
   for (const slot of DAILY_SLOTS) if (slotInstant(day, slot).getTime() === ms) return slot;
-  if (allowHoliday && slotInstant(day, 'holiday').getTime() === ms) return 'holiday';
   return null;
 }
 
@@ -170,7 +217,7 @@ function takenSet(taken: ReadonlyArray<Date | string | null | undefined>): Set<n
  * `holiday` is never handed out here: the holiday extra exists only as a planned row with its own date.
  */
 export function nextFreeSlot(
-  slot: Exclude<SocialSlot, 'holiday'>,
+  slot: DailySlot,
   taken: ReadonlyArray<Date | string | null | undefined>,
   from: Date,
 ): Date {
@@ -209,12 +256,12 @@ export type SlotVerdict =
   | 'expire';
 
 /**
- * The slot rule for one queued row. `slot` is the row's own slot column: `holiday` lets a 12:00 instant count,
- * anything else must sit on 08:00 / 14:00 / 20:00 exactly. A row with no `scheduled_for` waits for the governor.
+ * The slot rule for one queued row. It must sit exactly on one of the seven daily slot instants (a holiday greeting
+ * sits on 12:00). A row with no `scheduled_for` waits for the governor.
  *
- * A missed post is re-slotted, never lost (controller 2026-11-28): a site auto-post to the next free 14:00, a
- * planned library post to the next free slot OF ITS OWN KIND (a missed 08:00 to the next free 08:00) — the flush
- * logs it and records it on the row. Only a holiday greeting expires: it is written for its date.
+ * A missed post is re-slotted, never lost (controller 2026-11-28): to the next free slot OF ITS OWN KIND
+ * (`reslotKind`: a missed 10:00 supplier post to the next free 10:00) — the flush logs it and records it on the
+ * row. Only a holiday greeting expires: it is written for its date.
  */
 export function slotVerdict(
   row: { scheduled_for: string | null; slot: string | null; source_type?: string | null },
@@ -225,7 +272,11 @@ export function slotVerdict(
   const isHoliday = row.slot === 'holiday';
   // On a catch-up day a slotted row may also sit on any posting hour (CATCH_UP_DAYS); a holiday row never moves.
   const onCatchUpHour = !isHoliday && isSocialSlot(row.slot) && isCatchUpInstant(at);
-  const slot = slotAt(at, isHoliday) ?? (onCatchUpHour ? row.slot : null);
+  // The instant must be a slot of the row's own kind (a 10:00 row is a `suppliers` row; 12:00 serves `noon` and the
+  // holiday greeting). A row with no kind yet (from before the slot column) may sit on any daily slot.
+  const instant = slotAt(at);
+  const fits = instant !== null && (!isSocialSlot(row.slot) || kindsAtHour(row.slot).includes(instant));
+  const slot = fits ? instant : onCatchUpHour ? row.slot : null;
   if (!slot) return 'reslot';
   if (isSlotOpen(at, now)) return 'publish';
   if (at.getTime() > now.getTime()) return 'wait';
@@ -281,7 +332,7 @@ export function slotClashLosers(
 }
 
 /**
- * The admin's "Post now": the daily slot open at `now` if no post holds it, else the next free 14:00. "Now" never
+ * The admin's "Post now": any daily slot open at `now` if no post holds it, else the next free 14:00. "Now" never
  * means outside a slot (owner, 28 Nov 2026).
  */
 export function postNowSlot(taken: ReadonlyArray<Date | string | null | undefined>, now: Date): { at: Date; slot: SocialSlot } {
@@ -296,14 +347,16 @@ export function postNowSlot(taken: ReadonlyArray<Date | string | null | undefine
 }
 
 /**
- * Which daily slot a row re-slots into: a planned library post keeps its own kind (morning / afternoon / evening);
- * every other post, and any row whose slot is unknown, takes the 14:00.
+ * Which daily slot a row is slotted (or re-slotted) into — the one place a post's kind is decided:
+ *   1. a row that already carries a daily slot keeps it (a planned library row, an Articles teaser, the owner's own
+ *      post, a missed post going to the next free slot of its own kind);
+ *   2. else its source's own slot (`SOURCE_SLOT`: a new shop → 10:00, a usage fact → 12:00);
+ *   3. else 14:00 (`AUTO_POST_SLOT`). A missed holiday greeting is retried at 14:00 too.
  */
-export function reslotKind(row: { source_type: string | null; slot: string | null }): Exclude<SocialSlot, 'holiday'> {
-  if (row.source_type === 'library' && (row.slot === 'morning' || row.slot === 'afternoon' || row.slot === 'evening')) {
-    return row.slot;
-  }
-  return AUTO_POST_SLOT;
+export function reslotKind(row: { source_type: string | null; slot: string | null }): DailySlot {
+  if (isDailySlot(row.slot)) return row.slot;
+  if (row.slot === 'holiday') return AUTO_POST_SLOT;
+  return (row.source_type ? SOURCE_SLOT[row.source_type] : undefined) ?? AUTO_POST_SLOT;
 }
 
 /** What one attempt to write a row onto a slot came back with. `taken` = the database's one-post-per-slot index refused it. */
@@ -317,7 +370,7 @@ export type SlotClaimOutcome = 'ok' | 'taken' | 'error';
  * one. Returns the slot it got, or null when the write failed for another reason or kept losing.
  */
 export async function claimFreeSlot(
-  kind: Exclude<SocialSlot, 'holiday'>,
+  kind: DailySlot,
   taken: Date[],
   floor: Date,
   tryClaim: (slot: Date) => Promise<SlotClaimOutcome>,
@@ -336,8 +389,7 @@ export async function claimFreeSlot(
 /**
  * 🔀 THE ADMIN'S MOVE (owner 29 Nov 2026, the Social queue's "Move…"): may a queued post be put on `target`? A move
  * obeys the same clock as everything else, so the answer is null (yes) or the plain reason it may not:
- *   • only a REAL daily slot (08:00 · 14:00 · 20:00 Manila) — never an arbitrary time, never the holiday 12:00
- *     (that one exists only as a planned row with its own date);
+ *   • only a REAL daily slot (one of the seven, `DAILY_SLOTS`) — never an arbitrary time;
  *   • a slot that has not opened yet — a move never posts late or "now" (Post now is its own control);
  *   • never onto a slot another post holds (`taken`) — trading places is the explicit swap, not a move;
  *   • a catch-up day at its cap takes nothing more (`CATCH_UP_DAYS`);
@@ -353,7 +405,7 @@ export function moveTargetRefusal(
 ): string | null {
   const ms = target.getTime();
   if (Number.isNaN(ms)) return 'That is not a time.';
-  if (!slotAt(target)) return 'Posts go out only at 8:00 AM, 2:00 PM or 8:00 PM.';
+  if (!slotAt(target)) return `Posts go out only at ${SLOT_TIMES_TEXT}.`;
   if (ms <= now.getTime()) return 'That slot has already opened — pick a later one.';
   const held = takenSet(taken);
   if (held.has(ms)) return 'Another post holds that slot — swap with it instead.';

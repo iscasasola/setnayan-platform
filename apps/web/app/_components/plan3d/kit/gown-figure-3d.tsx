@@ -7,7 +7,7 @@
  *
  * Phones stay cool (owner rule): the canvas never draws on its own; one loop asks the frame governor
  * (lib/gown/frame-governor) and draws at 30 fps, 4 fps after 15 s without a touch. Only the scene table's three
- * lights, no shadow maps, a capped pixel ratio on phones, and a lost WebGL context falls back to an honest notice.
+ * lights, no shadow maps (the floor's shade is two pictures painted once: gown-floor-shade), a capped pixel ratio on phones, and a lost WebGL context falls back to an honest notice.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
@@ -63,6 +63,7 @@ import { ContextLostNotice, usePhoneGpu, useWebglContextLost } from '@/app/_comp
 import { gownQualityDpr, type GownQuality } from '@/lib/gown/quality';
 import { gownSkinLook, gownSkinShader, type GownSkin } from '@/lib/gown/body/carmina';
 import { GownFloorBrand, type GownBrand } from './gown-brand';
+import { GownFloorShade } from './gown-floor-shade';
 import { GOWN_FLOOR_PRINT, gownFloorPrintZ } from '@/lib/gown/brand';
 import { gownStageFit } from '@/lib/gown/stage-fit';
 
@@ -1008,6 +1009,7 @@ function Body({ rig, phone = false, onBusy, vals, fine, shape = 'none', guides =
         <primitive object={root} />
         {loops ? <TapeGuides loops={loops} /> : null}
       </group>
+      <GownFloorShade scene={scene} h={h} hemReach={hemReach} />
       {brand ? <GownFloorBrand brand={brand} reach={hemReach} /> : null}
       {hand?.tool ? <HandPointer mesh={cloth.mesh} T={cloth.T} hand={hand} ctx={{ cmU: rig.P.S * 100, forbidden: (ph, y, rcm) => (cloth.D.L ? gownCutForbidden(rig, cloth.T, cloth.D.L, ph, y, rcm) : ''), close: (P) => gownHandCutClose(rig, cloth.T, P, design?.cutFill ?? 'open') }} /> : null}
       {/* A hand tool picked: one finger (left button) draws; two fingers (right button) still turn her (v202). */}

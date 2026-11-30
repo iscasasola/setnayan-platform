@@ -872,8 +872,8 @@ function Body({ rig, phone = false, onBusy, vals, fine, shape = 'none', guides =
   }, [autoSpeed, autoStyle]);
   // Carmina: the camera shows her whole, the hem, and the floor print in front of it (lib/gown/stage-fit).
   const h = (frame.top - frame.floor) * frame.S;
-  const reach = design && cloth.D.hemR ? cloth.D.hemR * frame.S : frame.width / 2, printOn = !!brand?.floor;
-  const fitIn = { h, width: frame.width, nearZ: printOn ? gownFloorPrintZ(reach) + (GOWN_FLOOR_PRINT.widthM * GOWN_FLOOR_PRINT.px.h) / GOWN_FLOOR_PRINT.px.w / 2 : reach, floorWidth: printOn ? GOWN_FLOOR_PRINT.widthM : 0 };
+  const hemReach = design && cloth.D.hemR ? cloth.D.hemR * frame.S : frame.width / 2, printOn = !!brand?.floor;
+  const fitIn = { h, width: frame.width, nearZ: printOn ? gownFloorPrintZ(hemReach) + (GOWN_FLOOR_PRINT.widthM * GOWN_FLOOR_PRINT.px.h) / GOWN_FLOOR_PRINT.px.w / 2 : hemReach, floorWidth: printOn ? GOWN_FLOOR_PRINT.widthM : 0 };
   const vfovNow = THREE.MathUtils.degToRad((three.camera as THREE.PerspectiveCamera).fov), aspectNow = three.size.width / Math.max(1, three.size.height);
   const fitNow = gownStageFit({ ...fitIn, vfov: vfovNow, aspect: aspectNow });
   const fitTarget = useMemo(() => [0, fitNow.tgtY, 0] as [number, number, number], [fitNow.tgtY]);
@@ -1008,7 +1008,7 @@ function Body({ rig, phone = false, onBusy, vals, fine, shape = 'none', guides =
         <primitive object={root} />
         {loops ? <TapeGuides loops={loops} /> : null}
       </group>
-      {brand ? <GownFloorBrand brand={brand} reach={reach} /> : null}
+      {brand ? <GownFloorBrand brand={brand} reach={hemReach} /> : null}
       {hand?.tool ? <HandPointer mesh={cloth.mesh} T={cloth.T} hand={hand} ctx={{ cmU: rig.P.S * 100, forbidden: (ph, y, rcm) => (cloth.D.L ? gownCutForbidden(rig, cloth.T, cloth.D.L, ph, y, rcm) : ''), close: (P) => gownHandCutClose(rig, cloth.T, P, design?.cutFill ?? 'open') }} /> : null}
       {/* A hand tool picked: one finger (left button) draws; two fingers (right button) still turn her (v202). */}
       <OrbitControls

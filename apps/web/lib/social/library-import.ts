@@ -427,6 +427,39 @@ export function overlayImageIndex(csvText: string, indexText: string): ImageInde
   return { text: `${out.map((r) => r.map(csvField).join(',')).join('\n')}\n`, filled, unmatched };
 }
 
+export type VideoPosterOverlay = { text: string; lines: number[] };
+
+/**
+ * A planned VIDEO post (the CSV's "Video" set, "Images, in this order" empty) posts its poster as the photo (owner,
+ * 30 Nov 2026: "Post the Spotlight cover images as photos"; the flush has no video path). Each such row takes its
+ * "Video thumbnail" (cover.png) as its one image, in its own Folder. A video row with no thumbnail is left as it is,
+ * never given a guessed image. Returns the CSV with those rows filled and their 1-based line numbers (the
+ * libraryRowsFromCsv `line`), so the photo script can keep only them.
+ */
+export function overlayVideoPosters(csvText: string): VideoPosterOverlay {
+  const table = parseCsv(csvText);
+  const header = table[0] ?? [];
+  const col = {
+    images: columnIndex(header, 'Images'),
+    video: columnIndex(header, 'Video'),
+    thumb: columnIndex(header, 'Video thumbnail'),
+  };
+  if (Object.values(col).some((i) => i < 0)) {
+    throw new Error('overlayVideoPosters: the CSV needs "Images, in this order", "Video" and "Video thumbnail".');
+  }
+  const lines: number[] = [];
+  const out = table.map((r, i) => {
+    const thumb = (r[col.thumb] ?? '').trim();
+    if (i === 0 || (r[col.images] ?? '').trim() || !(r[col.video] ?? '').trim() || !thumb) return r;
+    lines.push(i + 1);
+    const next = [...r];
+    while (next.length < header.length) next.push('');
+    next[col.images] = thumb;
+    return next;
+  });
+  return { text: `${out.map((r) => r.map(csvField).join(',')).join('\n')}\n`, lines };
+}
+
 /** Options for the photo back-fill SQL. */
 export type LibraryPhotoSqlOptions = {
   /** First Manila calendar day (YYYY-MM-DD) whose planned posts get their photos; earlier rows are left out. */

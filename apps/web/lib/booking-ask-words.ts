@@ -28,6 +28,7 @@
  * print these and no hand-typed copy of them).
  */
 import { formatCount } from './format-number';
+import { BOOK_REQUEST_TITLE, type BookRequestState } from './chat-card-lines';
 import { LOCK_ANSWER_WINDOW_HOURS, lockRequestStateOf, type LockRequestRow, type LockRequestState } from './lock-request-state';
 
 export type AskViewer = 'couple' | 'supplier';
@@ -67,6 +68,18 @@ export type AskEnded = 'declined' | 'expired' | 'cancelled';
 
 export function askEndedOf(state: LockRequestState | null | undefined): AskEnded | null {
   return state === 'declined' || state === 'expired' || state === 'cancelled' ? state : null;
+}
+
+/** The chat card each ended ask becomes (the database's own line for it). */
+const ENDED_CARD: Record<AskEnded, BookRequestState> = { expired: 'expired', declined: 'not_available', cancelled: 'withdrawn' };
+
+/**
+ * 📌 THE SUPPLIER'S PILL FOR AN ASK THAT ENDED (walkthrough 3, 30 Nov): the couple's chat read "Booking ask · Expired
+ * without an answer" while the supplier's Clients pill for the same ask read "Holding". The pill reads the same state
+ * (`askEndedOf`) and the chat card's own title for it — never the lane word.
+ */
+export function askEndedBadgeWord(ended: AskEnded): string {
+  return BOOK_REQUEST_TITLE[ENDED_CARD[ended]];
 }
 
 /** The couple's line for an ask that ended: "Asked to book · they said no — you can ask again". */

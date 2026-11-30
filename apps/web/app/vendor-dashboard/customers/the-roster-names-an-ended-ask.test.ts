@@ -13,7 +13,8 @@ import assert from 'node:assert/strict';
 
 import { askLine } from '@/lib/booking-ask-words';
 import { customerLaneOf, type PipelineCustomer } from '@/lib/vendor-customer-pipeline';
-import { eventRowLine, rowLine, type RosterRow } from './_components/customers-roster';
+import { eventRowLine, rosterBadge, rowLine, type RosterRow } from './_components/customers-roster';
+import { BOOK_REQUEST_TITLE } from '@/lib/chat-card-lines';
 
 const NOW = Date.parse('2026-08-20T00:00:00Z');
 
@@ -57,4 +58,19 @@ test('2 · an open ask, no ask, and a booked row say what they said before', () 
   assert.equal(none.askEnded ?? null, null);
   const booked = roster(pipelineRow('expired'), { lane: 'booked', note: { text: 'Balance due', tone: 'warn' } });
   assert.deepEqual(rowLine(booked, NOW), { text: 'Balance due', tone: 'warn' }, 'a booked row keeps its money line');
+});
+
+test('4 · an expired ask can never wear the Holding pill — the pill is the chat card’s own title (walkthrough 3, 30 Nov)', () => {
+  const card = { expired: 'expired', declined: 'not_available', cancelled: 'withdrawn' } as const;
+  for (const ended of ['expired', 'declined', 'cancelled'] as const) {
+    const r = roster(pipelineRow(ended));
+    for (const lane of ['holding', 'talking', 'waiting'] as const) {
+      const badge = rosterBadge({ ...r, lane, waitingKind: null });
+      assert.notEqual(badge.word, 'Holding', `${ended} on ${lane}: the pill said Holding`);
+      assert.equal(badge.word, BOOK_REQUEST_TITLE[card[ended]], `${ended} on ${lane}: the pill is not the chat's word`);
+    }
+  }
+  // A quiet accepted enquiry with no ask still holds; a booking made since outranks the ended ask.
+  assert.equal(rosterBadge({ ...roster(pipelineRow(null)), lane: 'holding' }).word, 'Holding');
+  assert.equal(rosterBadge({ ...roster(pipelineRow('expired')), lane: 'booked' }).word, 'Booked');
 });

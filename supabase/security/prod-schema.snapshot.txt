@@ -7,10 +7,10 @@
 # migrations in [ledger] below and asserts the result matches [columns]
 # AND that the same columns are NOT NULL on both sides ([notnull]).
 #
-# ledger: 2040
+# ledger: 2042
 # tables: 557
-# columns: 6706
-# notnull: 4035
+# columns: 6708
+# notnull: 4036
 [ledger]
 20260512000000
 20260513000000
@@ -2052,6 +2052,8 @@
 20271369578376
 20271369623529
 20271369889751
+20271370448938
+20271370741678
 [columns]
 account_deletion_requests.admin_note
 account_deletion_requests.created_at
@@ -3582,6 +3584,7 @@ event_schedule_blocks.egress_minutes_after
 event_schedule_blocks.end_at
 event_schedule_blocks.event_id
 event_schedule_blocks.follows_block_id
+event_schedule_blocks.guest_part
 event_schedule_blocks.hours_vendor_id
 event_schedule_blocks.ingress_minutes_before
 event_schedule_blocks.is_optional
@@ -3596,6 +3599,7 @@ event_schedule_blocks.photo_when
 event_schedule_blocks.photo_who
 event_schedule_blocks.public_id
 event_schedule_blocks.released_at
+event_schedule_blocks.required
 event_schedule_blocks.responsible_party
 event_schedule_blocks.responsible_vendor_ids
 event_schedule_blocks.run_state
@@ -9715,6 +9719,7 @@ event_schedule_blocks.on_invitation
 event_schedule_blocks.photo_when
 event_schedule_blocks.photo_who
 event_schedule_blocks.public_id
+event_schedule_blocks.required
 event_schedule_blocks.responsible_vendor_ids
 event_schedule_blocks.run_state
 event_schedule_blocks.sort_order

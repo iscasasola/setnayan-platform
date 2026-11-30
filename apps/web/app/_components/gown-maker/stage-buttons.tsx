@@ -16,8 +16,8 @@
  * House pieces only: `ActionButton`, `Sheet`, `PickMenu`. The stage does the moving; this only says what she asked for.
  */
 import { useId, useRef, useState, type ReactNode } from 'react';
-import { Palette, PersonStanding, Rotate3d, RotateCw } from 'lucide-react';
-import { ActionButton } from '@/components/action-button';
+import { ChevronDown, MonitorCog, Palette, PersonStanding, Rotate3d, RotateCw } from 'lucide-react';
+import { ActionButton, actionButtonClass } from '@/components/action-button';
 import { Sheet } from '@/app/_components/sheet';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { GOWN_HOLD_MS, GOWN_STANCES, type GownPoseName } from '@/lib/gown/motion/poses';
@@ -88,9 +88,11 @@ export function GownStageButtons(p: GownStageButtonsProps) {
         {(tap) => <ActionButton tone="neutral" icon={Rotate3d} label="Turn" onClick={tap} caret aria-pressed={p.autoTurn.speed > 0} aria-haspopup="dialog" aria-expanded={open === 'turn'} />}
       </HoldTap>
       {p.quality && p.onQuality ? (
-        <PickMenu label="Quality" buttonText="Quality" value={p.quality} opensUp
+        // A dropdown dressed as its neighbours (icon + word + ▾): a tap opens the three choices, never steps through them.
+        <PickMenu label="Quality" buttonText={GOWN_QUALITIES.find((q) => q.id === p.quality)!.label} value={p.quality} opensUp
           options={GOWN_QUALITIES.map((q) => ({ key: q.id, label: q.label, hint: q.help }))}
-          onPick={(v) => p.onQuality!(v as GownQuality)} dataAttr="data-gown-pick-quality" className="!min-h-11" />
+          onPick={(v) => p.onQuality!(v as GownQuality)} dataAttr="data-gown-pick-quality" className={actionButtonClass('neutral', {})}
+          trigger={<><MonitorCog aria-hidden="true" strokeWidth={1.9} /><span className="lbl">Quality</span><ChevronDown aria-hidden className="-mr-0.5 h-4 w-4 shrink-0" strokeWidth={2} /></>} />
       ) : null}
       {p.onSkin ? (
         <ActionButton tone="neutral" icon={Palette} label="Skin" onClick={() => setOpen('skin')} caret aria-haspopup="dialog" aria-expanded={open === 'skin'} data-gown-skin={skin ? `${skin.u}-${skin.d}` : NEUTRAL} />

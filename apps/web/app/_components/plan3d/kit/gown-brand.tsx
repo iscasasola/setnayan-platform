@@ -86,8 +86,8 @@ export function GownCornerMark({ logoUrl, shopName }: { logoUrl: string | null; 
         // eslint-disable-next-line @next/next/no-img-element -- a shop's own logo URL, any host; drawn small
         <img src={logoUrl} alt={shopName ? `${shopName} logo` : 'Shop logo'} className={css.brandLogo} onError={() => setBroken(true)} />
       ) : null}
-      <span className="text-sn-10 text-ink/70">
-        {GOWN_BRAND_BY} <b className="text-ink">{GOWN_BRAND_NAME}</b>
+      <span className="whitespace-nowrap text-sn-2xs text-ink/70">
+        {GOWN_BRAND_BY} <b className="font-semibold text-ink">{GOWN_BRAND_NAME}</b>
       </span>
     </div>
   );

@@ -33,9 +33,9 @@ export const GOWN_SCENE_IDS = ['studio', 'morning', 'afternoon', 'sunset', 'even
 export type GownSceneId = (typeof GOWN_SCENE_IDS)[number];
 
 export const GOWN_SCENES: Record<GownSceneId, GownScene> = {
-  // v213: the key comes from the upper left, front-side and above, and the even fill is lower, so the bodice and folds get
+  // v213: a soft mid-tone studio wall (so a white gown reads as white). The key comes from the upper left, front-side and above, and the even fill is lower, so the bodice and folds get
   // shape; a cloth facing you gets the same total light as before, so the picked colour reads true.
-  studio: { id: 'studio', label: 'Studio (true colour)', sky: 0xffffff, gnd: 0xdcdcdc, hemi: 1.35, keyC: 0xffffff, key: 1.9, keyP: [-2.7, 4.6, 3.6], rimC: 0xffffff, rim: 0.8, rimP: [2.8, 3.2, -3], env: 1, exp: 1, back: 0, shade: 0.18, bg: '#f0efed', dark: false, sky3: null },
+  studio: { id: 'studio', label: 'Studio (true colour)', sky: 0xffffff, gnd: 0xdcdcdc, hemi: 1.35, keyC: 0xffffff, key: 1.9, keyP: [-2.7, 4.6, 3.6], rimC: 0xffffff, rim: 0.8, rimP: [2.8, 3.2, -3], env: 1, exp: 1, back: 0, shade: 0.18, bg: '#cbc6be', dark: false, sky3: null },
   morning: {
     id: 'morning', label: 'Morning', sky: 0xdce8ff, gnd: 0xe9dfd0, hemi: 1.6, keyC: 0xffe6c4, key: 1.7, keyP: [-3.4, 2.6, 3.0], rimC: 0xdfe8ff, rim: 0.5, rimP: [3, 3, -3], env: 1, exp: 1, back: 0.35, shade: 0.16, bg: '#eef1f3', dark: false,
     sky3: { top: [0.55, 0.72, 1.0], hor: [1.0, 0.93, 0.82], gnd: [0.62, 0.58, 0.52], k: 1.0, spots: [{ d: [-3.4, 2.6, 3.0], c: [1.0, 0.86, 0.66], p: 9, w: 0.22 }] },
@@ -68,7 +68,20 @@ export const GOWN_FLOOR_SHADE = {
   contact: [[0, 0.62], [0.45, 0.5], [0.72, 0.22], [0.88, 0.06], [1, 0]] as const,
   contactK: 1.24, contactPad: 0.1,
   castMaxK: 1.6, px: { w: 256, h: 128 },
+  /** v213 `floorGlow`: the floor fades into the wall; a lighter shade of the wall (Studio's own `--wall-floor`). */
+  glow: [[0, 1], [0.35, 0.85], [0.7, 0.3], [1, 0]] as const,
+  glowR: 3.2, studioFloor: 0xdcd8d1, lift: { light: 0.22, dark: 0.06 },
 } as const;
+
+/** v213 `--wall-vig`: the studio wall is lit a little in the middle and darker at its edges (every scene's backdrop). */
+export const GOWN_STAGE_VIGNETTE = 'radial-gradient(ellipse 80% 72% at 50% 40%, rgba(255,255,255,.16) 0%, rgba(255,255,255,0) 46%, rgba(36,28,20,0) 58%, rgba(36,28,20,.3) 100%)';
+
+/** The floor's own colour for a scene (v213 `floorTone`): Studio's floor, or the backdrop lifted toward white. */
+export function gownFloorTone(id: GownSceneId): number {
+  const S = GOWN_SCENES[id];
+  if (id === 'studio') return GOWN_FLOOR_SHADE.studioFloor;
+  return new THREE.Color(S.bg).lerp(new THREE.Color(0xffffff), S.dark ? GOWN_FLOOR_SHADE.lift.dark : GOWN_FLOOR_SHADE.lift.light).getHex();
+}
 
 /** The mannequin's own colour (v186 `mat`: a warm pale grey, matte) and the measuring tape's (v186 `tapeMat`). */
 export const GOWN_MANNEQUIN = { color: 0xdedbd6, roughness: 0.82, tape: 0xc9a46a } as const;

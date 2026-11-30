@@ -21,3 +21,12 @@ test('a low sun throws a long shade, capped; a wider hem widens the shade and th
   assert.ok(ball.cast.width > slim.cast.width && ball.contact > slim.contact);
   for (const s of Object.values(GOWN_SCENES)) assert.ok(s.shade > 0 && s.shade <= 0.2, `${s.id}: a soft shade (${s.shade})`);
 });
+
+test('the floor fades into the wall: Studio\'s own floor, other scenes their backdrop lifted toward white', async () => {
+  const { gownFloorTone, GOWN_FLOOR_SHADE } = await import('./scenes');
+  assert.equal(gownFloorTone('studio'), GOWN_FLOOR_SHADE.studioFloor);
+  for (const s of Object.values(GOWN_SCENES)) if (s.id !== 'studio') {
+    const lum = (h: number) => ((h >> 16) & 255) + ((h >> 8) & 255) + (h & 255);
+    assert.ok(lum(gownFloorTone(s.id)) > lum(parseInt(s.bg.slice(1), 16)), `${s.id}: the floor is lighter than its wall`);
+  }
+});

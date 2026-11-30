@@ -13,10 +13,14 @@
  * - Skin (Carmina mannequin, specs PR #20): "Mannequin (neutral)" first, then an undertone and a depth (40 tones). Never
  *   sent with the order.
  *
+ * - Light (Carmina full-screen stage, owner 1 Dec): the six lighting scenes, as the prototype's Lighting button.
+ * - Full screen (owner 1 Dec): the stage fills the screen and the steps dock under it; the same button brings the page back.
+ *   The maker shows them as round icons (each a 44 px press, named for a screen reader) in one row in the lower third.
+ *
  * House pieces only: `ActionButton`, `Sheet`, `PickMenu`. The stage does the moving; this only says what she asked for.
  */
 import { useId, useRef, useState, type ReactNode } from 'react';
-import { ChevronDown, MonitorCog, Palette, PersonStanding, Rotate3d, RotateCw } from 'lucide-react';
+import { ChevronDown, Maximize2, Minimize2, MonitorCog, Palette, PersonStanding, Rotate3d, RotateCw, Sun } from 'lucide-react';
 import { ActionButton, actionButtonClass } from '@/components/action-button';
 import { Sheet } from '@/app/_components/sheet';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
@@ -24,6 +28,7 @@ import { GOWN_HOLD_MS, GOWN_STANCES, type GownPoseName } from '@/lib/gown/motion
 import { GOWN_MOVES, type GownMotionKind } from '@/lib/gown/motion/walks';
 import { GOWN_TURN_SPEEDS, GOWN_TURN_STYLES, GOWN_TWIRL_STYLES, type GownTurnStyle, type GownTwirlStyle } from '@/lib/gown/motion/turn';
 import { GOWN_QUALITIES, type GownQuality } from '@/lib/gown/quality';
+import { GOWN_SCENES, GOWN_SCENE_IDS, type GownSceneId } from '@/lib/gown/scenes';
 import { GOWN_SKIN_DEPTHS, GOWN_SKIN_HELP, GOWN_SKIN_HEX, GOWN_SKIN_NEUTRAL_NAME, GOWN_SKIN_START_DEPTH, GOWN_SKIN_UNDERTONES, gownSkinName, type GownSkin, type GownSkinUndertone } from '@/lib/gown/body/carmina';
 
 export type GownStageButtonsProps = {
@@ -42,6 +47,14 @@ export type GownStageButtonsProps = {
   /** Carmina skin: left out, no Skin button. */
   skin?: GownSkin;
   onSkin?: (s: GownSkin) => void;
+  /** Carmina light: left out, no Light button. */
+  scene?: GownSceneId;
+  onScene?: (s: GownSceneId) => void;
+  /** Full screen: left out, no Full screen button. */
+  full?: boolean;
+  onFull?: (on: boolean) => void;
+  /** Round icon buttons (the full-screen stage), each still named for a screen reader. */
+  round?: boolean;
 };
 
 type Open = 'pose' | 'twirl' | 'turn' | 'skin' | null;
@@ -76,26 +89,38 @@ export function GownStageButtons(p: GownStageButtonsProps) {
   const toggleTurn = () => p.onAutoTurn({ speed: p.autoTurn.speed > 0 ? 0 : GOWN_TURN_SPEEDS[1].id, style: p.autoTurn.style });
   const title = open === 'pose' ? 'Pose and motion' : open === 'twirl' ? 'Twirl styles' : open === 'skin' ? 'Skin' : 'Turn';
   const skin = p.skin ?? null, skinU = skin ? skin.u : 'Neutral';
+  const r = !!p.round, caret = !r;
+  const pickClass = actionButtonClass('neutral', { iconOnly: r });
+  const pickFace = (Icon: typeof Sun, word: string) => <><Icon aria-hidden="true" strokeWidth={1.9} />{r ? null : <><span className="lbl">{word}</span><ChevronDown aria-hidden className="-mr-0.5 h-4 w-4 shrink-0" strokeWidth={2} /></>}</>;
   return (
     <div className="flex flex-wrap gap-2" data-gown-stage-buttons>
       <HoldTap onTap={nextPose} onHold={() => setOpen('pose')}>
-        {(tap) => <ActionButton tone="neutral" icon={PersonStanding} label={moving ? 'Still' : 'Pose'} onClick={tap} caret aria-haspopup="dialog" aria-expanded={open === 'pose'} data-gown-pose={p.pose} />}
+        {(tap) => <ActionButton tone="neutral" icon={PersonStanding} label={moving ? 'Still' : 'Pose'} onClick={tap} iconOnly={r} caret={caret} aria-haspopup="dialog" aria-expanded={open === 'pose'} data-gown-pose={p.pose} />}
       </HoldTap>
       <HoldTap onTap={p.onTwirl} onHold={() => setOpen('twirl')}>
-        {(tap) => <ActionButton tone="neutral" icon={RotateCw} label="Twirl" onClick={tap} caret aria-haspopup="dialog" aria-expanded={open === 'twirl'} />}
+        {(tap) => <ActionButton tone="neutral" icon={RotateCw} label="Twirl" onClick={tap} iconOnly={r} caret={caret} aria-haspopup="dialog" aria-expanded={open === 'twirl'} />}
       </HoldTap>
       <HoldTap onTap={toggleTurn} onHold={() => setOpen('turn')}>
-        {(tap) => <ActionButton tone="neutral" icon={Rotate3d} label="Turn" onClick={tap} caret aria-pressed={p.autoTurn.speed > 0} aria-haspopup="dialog" aria-expanded={open === 'turn'} />}
+        {(tap) => <ActionButton tone="neutral" icon={Rotate3d} label="Turn" onClick={tap} iconOnly={r} caret={caret} aria-pressed={p.autoTurn.speed > 0} aria-haspopup="dialog" aria-expanded={open === 'turn'} />}
       </HoldTap>
       {p.quality && p.onQuality ? (
         // A dropdown dressed as its neighbours (icon + word + ▾): a tap opens the three choices, never steps through them.
         <PickMenu label="Quality" buttonText={GOWN_QUALITIES.find((q) => q.id === p.quality)!.label} value={p.quality} opensUp
           options={GOWN_QUALITIES.map((q) => ({ key: q.id, label: q.label, hint: q.help }))}
-          onPick={(v) => p.onQuality!(v as GownQuality)} dataAttr="data-gown-pick-quality" className={actionButtonClass('neutral', {})}
-          trigger={<><MonitorCog aria-hidden="true" strokeWidth={1.9} /><span className="lbl">Quality</span><ChevronDown aria-hidden className="-mr-0.5 h-4 w-4 shrink-0" strokeWidth={2} /></>} />
+          onPick={(v) => p.onQuality!(v as GownQuality)} dataAttr="data-gown-pick-quality" className={pickClass}
+          trigger={pickFace(MonitorCog, 'Quality')} />
       ) : null}
       {p.onSkin ? (
-        <ActionButton tone="neutral" icon={Palette} label="Skin" onClick={() => setOpen('skin')} caret aria-haspopup="dialog" aria-expanded={open === 'skin'} data-gown-skin={skin ? `${skin.u}-${skin.d}` : NEUTRAL} />
+        <ActionButton tone="neutral" icon={Palette} label="Skin" onClick={() => setOpen('skin')} iconOnly={r} caret={caret} aria-haspopup="dialog" aria-expanded={open === 'skin'} data-gown-skin={skin ? `${skin.u}-${skin.d}` : NEUTRAL} />
+      ) : null}
+      {p.scene && p.onScene ? (
+        <PickMenu label="Light" buttonText={GOWN_SCENES[p.scene].label} value={p.scene} opensUp
+          options={GOWN_SCENE_IDS.map((id) => ({ key: id, label: GOWN_SCENES[id].label }))}
+          onPick={(v) => p.onScene!(v as GownSceneId)} dataAttr="data-gown-pick-light" className={pickClass}
+          trigger={pickFace(Sun, 'Light')} />
+      ) : null}
+      {p.onFull ? (
+        <ActionButton tone="neutral" icon={p.full ? Minimize2 : Maximize2} label={p.full ? 'Leave full screen' : 'Full screen'} onClick={() => p.onFull!(!p.full)} iconOnly={r} aria-pressed={!!p.full} data-gown-full={p.full ? 'on' : 'off'} />
       ) : null}
       <Sheet open={open !== null} onClose={() => setOpen(null)} labelledById={titleId} rise>
         <div className="grid gap-3 p-4">

@@ -84,6 +84,48 @@
     overflow-y: auto;
   }
 }
+/* Full screen (owner, 1 Dec: the prototype's full-screen stage). On a phone the stage fills the screen, the stage's round
+   buttons sit in one row in the lower third, and the step docks under them as a sheet that scrolls on its own. On a wide
+   screen the stage still sits left and the step right, filling the window. */
+.maker[data-full] {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  gap: 0;
+  grid-template-rows: minmax(0, 1fr) auto;
+  background: var(--color-paper);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.maker[data-full] .stage {
+  gap: 0;
+}
+.maker[data-full] .canvas {
+  border-radius: 0;
+}
+.maker[data-full] .stageButtons {
+  padding: 8px 8px 12px;
+}
+.maker[data-full] .panel {
+  max-height: 42svh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--m-r-lg) var(--m-r-lg) 0 0;
+}
+@media (min-width: 900px) {
+  .maker[data-full] {
+    grid-template-columns: minmax(0, 1fr) 420px;
+    grid-template-rows: minmax(0, 1fr);
+    gap: 12px;
+    padding: 16px;
+  }
+  .maker[data-full] .canvas {
+    border-radius: var(--m-r-md);
+  }
+  .maker[data-full] .panel {
+    max-height: none;
+    border-radius: var(--m-r-lg);
+  }
+}
 /* A10: the design's picture on the send screen. */
 .stillBox {
   width: 160px;

@@ -7,6 +7,7 @@
   aspect-ratio: 3 / 4;
   border-radius: var(--m-r-md);
   background: var(--gown-scene-bg, var(--color-paper));
+  background-image: var(--gown-scene-vig, none);
   overflow: hidden;
   transition: background-color var(--sn-dur-enter) var(--sn-ease);
 }

@@ -48,9 +48,13 @@ import { GownCornerMark } from '@/app/_components/plan3d/kit/gown-brand';
 import type { GownBrand } from '@/lib/gown/brand';
 import { GOWN_QUALITIES, gownQualityStore, keepGownQuality, readGownQuality, type GownQuality } from '@/lib/gown/quality';
 import type { GownSkin } from '@/lib/gown/body/carmina';
+import type { GownSceneId } from '@/lib/gown/scenes';
 import { useToast } from '@/app/_components/toast/toast-provider';
 import { formatCount } from '@/lib/format-number';
 import css from './gown-designer.module.css';
+
+/** A screen this narrow opens the maker full screen (the layout's own breakpoint). */
+const FULL_ON_OPEN = '(max-width: 899px)';
 
 export type GownDesignerState = { config: GownConfig; body: GownBody };
 export type GownDesignerProps = {
@@ -106,6 +110,11 @@ export function GownDesigner({ seed, fabrics, onChange, onDone, send, start = 'm
   const [motion, setMotion] = useState<GownMotionKind | 'stop'>('stop');
   const [twirl, setTwirl] = useState<{ n: number; style: GownTwirlStyle }>({ n: 0, style: 'classic' });
   const [autoTurn, setAutoTurn] = useState<{ speed: number; style: GownTurnStyle }>({ speed: 0, style: 'spin' });
+  const [scene, setScene] = useState<GownSceneId>('studio');
+  // Owner, 1 Dec: the prototype's full-screen stage. A phone opens in it (the steps dock under the stage); a wide screen
+  // opens with the page, and the same button switches either way.
+  const [full, setFull] = useState(false);
+  useEffect(() => { setFull(window.matchMedia(FULL_ON_OPEN).matches); }, []);
   const snap = useRef<{ i: number; s: GownStepSnap } | null>(null);
   const focusN = useRef(0);
 
@@ -265,12 +274,12 @@ export function GownDesigner({ seed, fabrics, onChange, onDone, send, start = 'm
   const nextWord = tab === 'meas' ? (last || ms.id === 'fineAsk' ? 'Design' : msSteps[at + 1]!.label) : last ? (send ? 'Review and send' : 'Done') : dsSteps[at + 1]!.label;
 
   return (
-    <div className={css.maker} data-gown-designer>
+    <div className={css.maker} data-gown-designer data-full={full ? '' : undefined}>
       <div className={css.stage}>
         <div className={css.canvas}>
           <GownView fill vals={body.vals} fine={{ athletic: body.athletic, bustT: body.bustT, given: body.given }} design={tab !== 'meas' ? config : null} shape={tab !== 'meas' ? config.shape : undefined}
             onSolved={setSolved} onQuantities={send ? (quantities, estimates) => setMeasured({ quantities, estimates }) : undefined} pose={pose} motion={motion} twirl={twirl} autoTurn={autoTurn} focus={focus}
-            quality={quality} skin={skin} brand={brand} />
+            quality={quality} skin={skin} brand={brand} scene={scene} />
           {check && check !== shut ? (
             <div className={`sn-frame ${css.check}`} role="status" data-gown-check>
               <p className="text-sn-13">{check}</p>
@@ -279,11 +288,11 @@ export function GownDesigner({ seed, fabrics, onChange, onDone, send, start = 'm
           ) : null}
           <GownCornerMark logoUrl={brand.logoUrl} shopName={shopName ?? send?.shopName} />
         </div>
-        {/* One row under the stage: the buttons never cover her (it scrolls sideways on a phone). */}
+        {/* One row under the stage, in the lower third: the buttons never cover her (it scrolls sideways on a phone). */}
         <div className={css.stageButtons}>
           <GownStageButtons pose={pose} motion={motion} onPose={setPose} onMotion={setMotion} twirlStyle={twirl.style} onTwirlStyle={(style) => setTwirl((t) => ({ ...t, style }))}
             onTwirl={() => setTwirl((t) => ({ ...t, n: t.n + 1 }))} autoTurn={autoTurn} onAutoTurn={setAutoTurn}
-            quality={quality} onQuality={pickQuality} skin={skin} onSkin={setSkin} />
+            quality={quality} onQuality={pickQuality} skin={skin} onSkin={setSkin} scene={scene} onScene={setScene} full={full} onFull={setFull} round />
         </div>
       </div>
       <section className={`sn-frame ${css.panel}`} aria-labelledby="gown-step-name">

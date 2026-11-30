@@ -27,7 +27,12 @@ The approved Carmina prototype rounds for the Gown Maker's stage, built into the
 - **The stage's light and floor, as the v213 prototype:**
   - Studio's key light comes from the upper left, in front, with less flat fill, so the bodice and folds get shape and the satin shows its highlights (`lib/gown/scenes.ts`). The fabric numbers already matched v213.
   - A soft contact shade at her hem and a soft cast shade laid away from each scene's key light. They are two pictures painted once, with no shadow map and no extra light (`lib/gown/floor-shade.ts`, `gown-floor-shade.tsx`).
-  - The stage's background is unchanged.
+  - The studio wall is v213's soft mid-tone grey, lit in the middle and darker at the edges, and the floor fades into it.
+- **The full-screen stage** (owner, 1 Dec):
+  - On a phone the maker opens full screen: the stage fills the screen, its round buttons (Pose, Twirl, Turn, Quality, Skin, Light, Full screen; each a 44 px press) sit in one row in the lower third, and the step docks under them as a sheet that scrolls on its own.
+  - On a wide screen the stage stays left and the step right; Full screen fills the window with both.
+  - The same button leaves full screen and brings the page (and its Close) back.
+  - A new **Light** button picks one of the six lighting scenes, as the prototype's Lighting button.
 - **She opens with her arms down, close to her sides:** about 7–8° out on an A-line, a little wider over a ball skirt's hips. The arm check now keeps only the forearm and hand off the skirt below the waist; the old check counted the arm resting against her ribs and pushed both arms 20° out. The fitting stance is one tap away in Pose (`lib/gown/motion/poses.ts`).
 - **The gate is unchanged:** the gown still opens through `readShopMakerOpen` / `canOpenMaker` (guard: `lib/gown/brand.test.ts`).
 - **Not in this PR** (follow-up builds):

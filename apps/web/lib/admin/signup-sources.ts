@@ -15,14 +15,14 @@ export type SignupSourceRow = {
  */
 export async function readSignupSources(
   days = 30,
-): Promise<{ ok: true; rows: SignupSourceRow[] } | { ok: false }> {
+): Promise<{ ok: true; rows: SignupSourceRow[] } | { ok: false; error: { message: string } }> {
   try {
     const { data, error } = await createAdminClient().rpc('admin_signup_sources', { p_days: days });
     if (error) {
       console.error('[supabase-error] lib/admin/signup-sources.ts · rpc:admin_signup_sources', error);
-      return { ok: false };
+      return { ok: false, error: { message: error.message } };
     }
-    if (!Array.isArray(data)) return { ok: false };
+    if (!Array.isArray(data)) return { ok: false, error: { message: 'unexpected shape' } };
     return {
       ok: true,
       rows: data.map((r: { utm_source: string | null; utm_campaign: string | null; account_type: string; signups: number | string }) => ({
@@ -32,7 +32,7 @@ export async function readSignupSources(
         signups: Number(r.signups),
       })),
     };
-  } catch {
-    return { ok: false };
+  } catch (err) {
+    return { ok: false, error: { message: err instanceof Error ? err.message : 'read threw' } };
   }
 }

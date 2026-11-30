@@ -2,90 +2,77 @@
  * SIGN-UPS BY SOURCE — which ad brought each new account, last 30 days (owner 1 Dec 2026, drawing
  * `signups-by-source-drawing.html`). One card under the month's cap on the Ads view: a row per campaign, split
  * Suppliers · Couples, with an "All ads" total. Read by the ONE reader `readSignupSources` (lib/admin/signup-sources.ts);
- * a failed read prints ReadFailed, never a zero.
+ * drawn by the admin console's ONE table (`ConsoleTable`), which prints the empty and the couldn't-read states itself —
+ * a failed read is "not measured", never a zero.
  */
+import { UserPlus } from 'lucide-react';
 import { formatCount } from '@/lib/format-number';
 import { readSignupSources } from '@/lib/admin/signup-sources';
-import { ReadFailed } from '@/app/admin/_components/read-failed';
-import { ADMIN_FRAME } from '@/app/admin/_components/admin-frame';
+import { ConsoleTable, type ConsoleColumn } from '@/app/admin/_components/console-table';
 
 const LABEL = 'text-[12px] font-semibold uppercase tracking-[0.06em] text-ink/70';
-const NUM = 'py-3 text-right tabular-nums';
+
+type Line = { campaign: string; source: string | null; vendor: number; customer: number; total: number; isTotal?: true };
+
+const COLUMNS: ConsoleColumn<Line>[] = [
+  {
+    header: 'Ad campaign',
+    cell: (l) => (
+      <span className={l.isTotal ? 'font-semibold' : 'break-words font-semibold'}>
+        {l.campaign}
+        {l.source ? <span className="block text-[12px] font-normal text-ink/70">{l.source}</span> : null}
+      </span>
+    ),
+  },
+  { header: 'Suppliers', align: 'right', cell: (l) => formatCount(l.vendor) },
+  { header: 'Couples', align: 'right', cell: (l) => formatCount(l.customer) },
+  { header: 'Total', align: 'right', cell: (l) => <span className="font-semibold">{formatCount(l.total)}</span> },
+];
 
 export async function FacebookAdsSignups() {
   const res = await readSignupSources(30);
-  const heading = <p className={LABEL}>Sign-ups by source · last 30 days</p>;
-  if (!res.ok) {
-    return (
-      <section className={`${ADMIN_FRAME} mt-5 grid gap-3 p-4`}>
-        {heading}
-        <ReadFailed what="the sign-ups" />
-      </section>
-    );
+  let rows: Line[] | null = null;
+  if (res.ok) {
+    const byCampaign = new Map<string, Line>();
+    for (const r of res.rows) {
+      const key = r.utmCampaign ?? '(no campaign)';
+      const line = byCampaign.get(key) ?? { campaign: key, source: r.utmSource, vendor: 0, customer: 0, total: 0 };
+      if (r.accountType === 'vendor') line.vendor += r.signups;
+      else line.customer += r.signups;
+      line.total += r.signups;
+      byCampaign.set(key, line);
+    }
+    rows = [...byCampaign.values()].sort((a, b) => b.total - a.total);
+    if (rows.length > 0) {
+      const sum = (pick: (l: Line) => number) => rows!.reduce((n, l) => n + pick(l), 0);
+      rows.push({
+        campaign: 'All ads',
+        source: null,
+        vendor: sum((l) => l.vendor),
+        customer: sum((l) => l.customer),
+        total: sum((l) => l.total),
+        isTotal: true,
+      });
+    }
   }
-  if (res.rows.length === 0) {
-    return (
-      <section className={`${ADMIN_FRAME} mt-5 grid gap-2 p-4`}>
-        {heading}
-        <p className="text-sm text-ink/70">No sign-ups from an ad yet. They appear here once someone makes an account from an ad link.</p>
-      </section>
-    );
-  }
-  const byCampaign = new Map<string, { source: string | null; vendor: number; customer: number }>();
-  for (const r of res.rows) {
-    const key = r.utmCampaign ?? '(no campaign)';
-    const row = byCampaign.get(key) ?? { source: r.utmSource, vendor: 0, customer: 0 };
-    if (r.accountType === 'vendor') row.vendor += r.signups;
-    else row.customer += r.signups;
-    byCampaign.set(key, row);
-  }
-  const lines = [...byCampaign.entries()]
-    .map(([campaign, v]) => ({ campaign, ...v, total: v.vendor + v.customer }))
-    .sort((a, b) => b.total - a.total);
-  const top = Math.max(1, ...lines.map((l) => l.total));
-  const all = lines.reduce((n, l) => n + l.total, 0);
-  const suppliers = lines.reduce((n, l) => n + l.vendor, 0);
-  const couples = lines.reduce((n, l) => n + l.customer, 0);
   return (
-    <section className={`${ADMIN_FRAME} mt-5 grid gap-3 p-4`}>
-      <div className="flex items-baseline justify-between gap-3">
-        {heading}
-        <span className="rounded-full bg-ink/[0.06] px-2.5 py-0.5 text-[12px] font-semibold tabular-nums">
-          {formatCount(all)} {all === 1 ? 'account' : 'accounts'}
-        </span>
-      </div>
-      <table className="w-full border-collapse text-sm">
-        <thead>
-          <tr className="border-b border-ink/10 text-[12px] font-semibold text-ink/70">
-            <th className="py-2 text-left">Ad campaign</th>
-            <th className="py-2 text-right">Suppliers</th>
-            <th className="py-2 text-right">Couples</th>
-            <th className="py-2 text-right">Total</th>
-          </tr>
-        </thead>
-        <tbody>
-          {lines.map((l) => (
-            <tr key={l.campaign} className="border-b border-ink/10">
-              <td className="break-words py-3 pr-3 font-semibold">
-                {l.campaign}
-                {l.source ? <span className="block text-[12px] font-normal text-ink/70">{l.source}</span> : null}
-                <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-ink/[0.06]" aria-hidden="true">
-                  <div className="h-full bg-ink" style={{ width: `${Math.round((l.total / top) * 100)}%` }} />
-                </div>
-              </td>
-              <td className={NUM}>{formatCount(l.vendor)}</td>
-              <td className={NUM}>{formatCount(l.customer)}</td>
-              <td className={NUM}>{formatCount(l.total)}</td>
-            </tr>
-          ))}
-          <tr className="font-semibold">
-            <td className="py-3">All ads</td>
-            <td className={NUM}>{formatCount(suppliers)}</td>
-            <td className={NUM}>{formatCount(couples)}</td>
-            <td className={NUM}>{formatCount(all)}</td>
-          </tr>
-        </tbody>
-      </table>
+    <section className="mt-5 grid gap-3">
+      <p className={LABEL}>Sign-ups by source · last 30 days</p>
+      <ConsoleTable
+        rows={rows}
+        columns={COLUMNS}
+        rowKey={(l) => l.campaign}
+        label="Sign-ups by source"
+        reads="the sign-ups"
+        readPermitted
+        readError={res.ok ? null : res.error}
+        minWidth="20rem"
+        empty={{
+          Icon: UserPlus,
+          title: 'No sign-ups from an ad yet',
+          blurb: 'They appear here once someone makes an account from an ad link.',
+        }}
+      />
     </section>
   );
 }

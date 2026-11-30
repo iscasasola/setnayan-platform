@@ -5,6 +5,9 @@ import { DoorShell } from '@/app/_components/door/door-shell';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { resolveGuestCamera } from '@/lib/papic-limited';
 import { eventPapicGuestAccess } from '@/lib/papic-guest';
+import { guestCaptureGate, GUEST_CAPTURE_GATE_COLUMNS } from '@/lib/papic-guest-window';
+import { papicCameraChapter } from '@/lib/papic-chapter.server';
+import { guestGateWords } from '@/lib/papic-guest-gate-words';
 import { getGuestLiveGallery } from '@/lib/guest-live-gallery';
 import { groupIntoChapters, type ChapterContext } from '@/lib/papic-chapters';
 import { papicPoolGalleryActive } from '@/lib/papic-pool-gate';
@@ -199,6 +202,9 @@ export default async function PapicMyCameraPage({ params }: Props) {
         /** Chapter context for "Photos of you" — resolved once, used by all three
          *  render paths so they cannot label the same photo differently. */
         chapters: ChapterContext;
+        /** The event's name and the columns `guestCaptureGate` reads — the camera page's own gate (walkthrough 4). */
+        eventName: string;
+        gate: { earlyAllowed: boolean | null; eventDate: string | null; windowStart: string | null; windowEnd: string | null };
       }
     | null = null;
   if (cleanToken) {
@@ -221,7 +227,7 @@ export default async function PapicMyCameraPage({ params }: Props) {
     if (data) {
       const { data: ev, error: eventError } = await admin
         .from('events')
-        .select('slug, event_date, event_type, papic_window_start')
+        .select(`slug, display_name, event_type, ${GUEST_CAPTURE_GATE_COLUMNS}`)
         .eq('event_id', data.event_id as string)
         .maybeSingle();
       // The guest IS real; a refused event read would drop their "Back to your
@@ -238,6 +244,13 @@ export default async function PapicMyCameraPage({ params }: Props) {
           eventDateIso: (ev?.event_date as string | null) ?? null,
           mode: (ev?.event_type as string | null) === 'travel' ? 'trip' : 'countdown',
           tripStartIso: (ev?.papic_window_start as string | null) ?? null,
+        },
+        eventName: (ev?.display_name as string | null) || 'this event',
+        gate: {
+          earlyAllowed: (ev?.papic_guest_capture_early as boolean | null) ?? null,
+          eventDate: (ev?.event_date as string | null) ?? null,
+          windowStart: (ev?.papic_window_start as string | null) ?? null,
+          windowEnd: (ev?.papic_window_end as string | null) ?? null,
         },
       };
     }
@@ -295,7 +308,39 @@ export default async function PapicMyCameraPage({ params }: Props) {
   if (camera.status === 'none') {
     const access = await eventPapicGuestAccess(admin, guest.event_id);
 
+    /* 📷 WHETHER IS NOT WHEN (walkthrough 4, 1 Dec 2026). `access` says this event HAS guest cameras; it never said they
+       are open TODAY. The page said "Your camera’s ready" a season before the day, its button led to the camera page's
+       "Guest cameras open on the day", and Memories said the same. So it asks the camera page's own gate — and the
+       chapter happening now, which opens a camera early for the people in it — and says that page's words. */
     if (access === 'on') {
+      const gate = guestCaptureGate({ ...guest.gate });
+      const chapter = gate.state === 'open' ? null : await papicCameraChapter(admin, { eventId: guest.event_id, guestId: guest.guest_id });
+      if (gate.state !== 'open' && !chapter) {
+        const words = guestGateWords(gate.state === 'closed' ? 'closed' : 'not_open_yet', gate.eventDay, guest.eventName);
+        return (
+          <DoorShell
+            tone="dead_end"
+            eyebrow={
+              <>
+                <Clock aria-hidden className="h-3.5 w-3.5" strokeWidth={1.75} />
+                Your camera
+              </>
+            }
+            title={words.title}
+            sub={words.sub}
+          >
+            <GuestGallery
+              eventId={guest.event_id}
+              guestId={guest.guest_id}
+              token={cleanToken!}
+              chapters={guest.chapters}
+            />
+            <PoolDoorway eventId={guest.event_id} token={cleanToken!} />
+            {backLink}
+          </DoorShell>
+        );
+      }
+
       return (
         <DoorShell
           eyebrow={

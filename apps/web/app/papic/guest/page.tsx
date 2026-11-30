@@ -1,7 +1,7 @@
 import { papicOwnerTag } from '@/lib/papic-upload/owner-tag.server';
 import { readPoolSoftStopPct } from '@/lib/papic-event-pool';
 import { guestReusesAccountFace } from '@/lib/account-face-profile';
-import { formatPapicDayInWords } from '@/lib/papic-window';
+import { guestGateWords } from '@/lib/papic-guest-gate-words';
 import { Camera, Images, MailOpen } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { DoorShell } from '@/app/_components/door/door-shell';
@@ -68,7 +68,6 @@ export default async function PapicGuestPage({
   const sp = await searchParams;
   const buyError = sp?.papic_buy_error ?? null;
   const storeShell = await isStoreShellRequest();
-  const released = sp?.papic_release ?? null;
   /**
    * The event this camera was opened FROM, so a refusal can hand the visitor
    * back their invitation instead of ejecting them to the marketing homepage.
@@ -278,6 +277,7 @@ export default async function PapicGuestPage({
   // capture route asks at the shutter. Null = the whole event; the event-day gate above then decides, unchanged.
   const chapter = await papicCameraChapter(admin, { eventId: session.event_id, guestId: session.guest_id });
   if (gate.state !== 'open' && !chapter) {
+    const gateWords = guestGateWords(gate.state === 'closed' ? 'closed' : 'not_open_yet', gate.eventDay, eventName);
     return (
       <DoorShell
         tone="dead_end"
@@ -287,28 +287,10 @@ export default async function PapicGuestPage({
             Guest camera
           </>
         }
-        title={
-          gate.state === 'not_open_yet'
-            ? 'Guest cameras open on the day'
-            : 'Guest cameras have closed'
-        }
-        sub={
-          gate.state === 'not_open_yet' ? (
-            <>
-              {/* 📸 The day IN WORDS, on the venue's clock (owner 2026-10-13):
-                  "switches on Saturday, 12 December" — never "on on 2026-12-12". */}
-              Your camera for {eventName} switches on{' '}
-              {formatPapicDayInWords(gate.eventDay) ?? 'the day of the event'}.
-              Your host can open it earlier if they&rsquo;d like shots of the
-              preparations.
-            </>
-          ) : (
-            <>
-              Thanks for shooting at {eventName} — the cameras are closed now.
-              Your photos are still in your Memories.
-            </>
-          )
-        }
+        title={gateWords.title}
+        /* 📸 The day IN WORDS, on the venue's clock (owner 2026-10-13): "switches on Saturday, 12 December" — never
+           "on on 2026-12-12". ONE wording with the personal-QR page (`lib/papic-guest-gate-words.ts`). */
+        sub={gateWords.sub}
       >
         {/* ⚠ THESE TWO SCREENS USED TO END AT THE SENTENCE. "Your photos are
             still in your gallery" named a place and gave no way to reach it,
@@ -549,7 +531,7 @@ export default async function PapicGuestPage({
       eventId={session.event_id}
       canReloadOwnCamera
       ownSeatId={ownCamera?.seatId ?? null}
-      released={released}
+      guestId={session.guest_id}
     />
     )}
     </>

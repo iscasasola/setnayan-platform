@@ -93,7 +93,18 @@ export interface UploaderDeps {
   online: () => boolean;
   setTimer: (fn: () => void, ms: number) => unknown;
   clearTimer: (t: unknown) => void;
+  /**
+   * 📝 How a shot ended, left where every tab of this phone can read it (localStorage in the browser). A tab that
+   * did not send a shot sees it leave the queue — and only this note says whether it landed or was refused.
+   */
+  outcomes?: {
+    note: (shotId: string, outcome: ShotOutcome) => void;
+    read: (shotId: string) => ShotOutcome | null;
+  };
 }
+
+/** How a shot left the queue. */
+export type ShotOutcome = { kind: 'done' } | { kind: 'refused'; code: string };
 
 export type UploaderEvent =
   | { type: 'recorded'; shot: QueuedShot; body: Record<string, unknown> }
@@ -230,6 +241,7 @@ export class PapicUploader {
   async reload(): Promise<void> {
     try {
       const stored = await this.deps.store.loadShots();
+      this.settleGone(new Set(stored.map((s) => s.id)));
       if (this.sender) {
         for (const s of stored) if (!this.shots.has(s.id)) this.shots.set(s.id, s);
       } else {
@@ -242,6 +254,26 @@ export class PapicUploader {
     }
     this.notify();
     this.kick();
+  }
+
+  /**
+   * 📤 SHOTS ANOTHER TAB FINISHED (walkthrough 4, 1 Dec 2026). The owner's phone: three shots, every tier on the
+   * server, Memories said "3 photos" — and the camera's chip said "Sending 1 of 3" until the page was closed. The page
+   * was not the elected sender; the tab that was sent them, and this page's copies stayed in its memory (a sender's
+   * reload only ADDS, and a non-sender heard of the change only through a broadcast that may never arrive). A stored
+   * shot that is gone from the phone's queue has ended: it leaves this page's list too, counted by the note the
+   * sender left — saved, or refused (never guessed: an unnoted end is neither). Shots only in memory, or in flight
+   * here, are this page's own and are never touched.
+   */
+  private settleGone(storedIds: ReadonlySet<string>): void {
+    for (const s of [...this.shots.values()]) {
+      if (s.memoryOnly || storedIds.has(s.id)) continue;
+      if ([...this.inFlight].some((k) => k.includes(`:${s.id}:`))) continue;
+      this.shots.delete(s.id);
+      const outcome = this.deps.outcomes?.read(s.id) ?? null;
+      if (outcome?.kind === 'done') this.doneThisVisit += 1;
+      else if (outcome?.kind === 'refused') this.refused = { count: (this.refused?.count ?? 0) + 1, reason: outcome.code };
+    }
   }
 
   /**
@@ -734,6 +766,8 @@ export class PapicUploader {
   private async finish(shot: QueuedShot): Promise<void> {
     this.shots.delete(shot.id);
     this.doneThisVisit += 1;
+    // Noted BEFORE the stored copy goes, so a tab that sees it leave knows it landed.
+    this.deps.outcomes?.note(shot.id, { kind: 'done' });
     for (const p of ALL_PIECES) this.memBlobs.delete(`${shot.id}:${p}`);
     await this.deps.store.deleteShot(shot, ALL_PIECES).catch(() => {});
     this.emit({ type: 'done', shot });
@@ -744,6 +778,7 @@ export class PapicUploader {
     if (!this.shots.has(shot.id)) return;
     this.shots.delete(shot.id);
     this.refused = { count: (this.refused?.count ?? 0) + 1, reason: code };
+    this.deps.outcomes?.note(shot.id, { kind: 'refused', code });
     for (const p of ALL_PIECES) this.memBlobs.delete(`${shot.id}:${p}`);
     await this.deps.store.deleteShot(shot, ALL_PIECES).catch(() => {});
     this.emit({ type: 'refused', shot, code, body });

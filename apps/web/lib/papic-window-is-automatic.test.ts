@@ -44,7 +44,8 @@ for (const [name, src] of Object.entries(SURFACES)) {
 
 test('the window is said in words, from the saved window or the automatic one', () => {
   assert.match(SURFACES.settings, /formatPapicDayInWords\(win\.startDate\)/);
-  assert.match(SURFACES.settings, /`Papic turns on \$\{on\}` : `On from \$\{from\}`/);
+  // Walkthrough 4 (1 Dec 2026): the line names whose cameras the window is (`SEAT_CAMERAS_WHO`) — never read as the guests'.
+  assert.match(SURFACES.settings, /`\$\{SEAT_CAMERAS_WHO\} turn on \$\{on\}` : `\$\{SEAT_CAMERAS_WHO\} on from \$\{from\}`/);
   assert.match(SURFACES.settings, /papicSpanWords\(/, 'the dates are not said from the window (saved or automatic)');
   assert.match(SURFACES.settings, /sheetTitle="Change dates"/, 'the dates open the shipped picker behind a quiet "Change dates"');
 });

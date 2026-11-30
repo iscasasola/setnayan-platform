@@ -31,7 +31,7 @@
 import { useEffect, useRef } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useToast } from './toast-provider';
-import { planParamToast } from './param-toast';
+import { planParamToast, waitForPage } from './param-toast';
 
 /**
  * Does the page on screen already show the person an error? A visible `role="alert"` with words in it —
@@ -43,6 +43,16 @@ function pageShowsError(): boolean {
     if (el.closest('[data-peek-toast]')) continue;
     if (!(el.textContent ?? '').trim()) continue;
     if (el.getClientRects().length === 0) continue; // display:none / not rendered
+    return true;
+  }
+  return false;
+}
+
+/** Is the page still arriving — a loading screen (`loading.tsx`'s skeleton, `aria-busy`) on screen, not a toast's? */
+function pageIsLoading(): boolean {
+  for (const el of Array.from(document.querySelectorAll('[aria-busy="true"]'))) {
+    if (el.closest('[data-peek-toast]')) continue;
+    if (el.getClientRects().length === 0) continue;
     return true;
   }
   return false;
@@ -61,22 +71,45 @@ export function ToastFromParams() {
   useEffect(() => {
     const key = `${pathname}?${params.toString()}`;
     if (handled.current === key) return;
-    const plan = planParamToast(new URLSearchParams(params.toString()), pageShowsError());
-    if (!plan) {
+    const flags = new URLSearchParams(params.toString());
+    if (!planParamToast(flags, false)) {
       // A clean address: forget the last one, so the SAME flag arriving again (a second save) toasts again.
       handled.current = null;
       return;
     }
     handled.current = key;
 
-    if (plan.toast?.tone === 'error') toast.error(plan.toast.message);
-    else if (plan.toast) toast.success(plan.toast.message);
+    /* ⏳ AN ERROR IS JUDGED ON THE PAGE THAT ARRIVED (walkthrough 4, 1 Dec 2026). Admin › Studio › Facebook ads ›
+       Turn ads on, refused by Meta: the page printed its own red reason AND this bridge fired the generic "Something
+       went wrong — please try again." The address changes while the route's loading screen (`loading.tsx`) is still
+       drawn, so the page's `role="alert"` was not there yet to be seen. An error flag now waits for a loading page to
+       settle (`waitForPage`, capped) before deciding — a page that never settles still gets its toast. */
+    const started = Date.now();
+    let fired = false;
+    let timer: number | undefined;
+    const decide = () => {
+      const shows = pageShowsError();
+      if (!shows && flags.get('error') !== null && waitForPage(pageIsLoading(), Date.now() - started)) {
+        timer = window.setTimeout(decide, 100);
+        return;
+      }
+      fired = true;
+      const plan = planParamToast(flags, shows)!;
+      if (plan.toast?.tone === 'error') toast.error(plan.toast.message);
+      else if (plan.toast) toast.success(plan.toast.message);
 
-    // 🔑 `history.replaceState`, NEVER `router.replace`. The router follows a native replaceState (the address
-    // and useSearchParams update) WITHOUT asking the server for the page again. `router.replace` did ask — and
-    // the page came back drawn without its `?error=`, so the door's own specific error vanished the moment it
-    // appeared (measured on /signup?error=password_leaked, 2026-11-06).
-    window.history.replaceState(window.history.state, '', `${pathname}${plan.search}${window.location.hash}`);
+      // 🔑 `history.replaceState`, NEVER `router.replace`. The router follows a native replaceState (the address
+      // and useSearchParams update) WITHOUT asking the server for the page again. `router.replace` did ask — and
+      // the page came back drawn without its `?error=`, so the door's own specific error vanished the moment it
+      // appeared (measured on /signup?error=password_leaked, 2026-11-06).
+      window.history.replaceState(window.history.state, '', `${pathname}${plan.search}${window.location.hash}`);
+    };
+    decide();
+    return () => {
+      if (timer !== undefined) window.clearTimeout(timer);
+      // Left before deciding (StrictMode's double effect, a quick second navigation): the next run decides it.
+      if (!fired && handled.current === key) handled.current = null;
+    };
   }, [params, pathname, toast]);
 
   return null;

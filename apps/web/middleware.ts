@@ -29,6 +29,12 @@ import { legacyRedirectTarget } from '@/lib/legacy-redirects';
 import { adminMergedForward } from '@/lib/admin/admin-pages';
 import { SUPPLIER_PAGE_NOT_FOUND_REWRITE, isUnknownSupplierPage } from '@/lib/supplier-console-routes';
 import { recordSiteVisit } from '@/lib/visits/record-visit';
+import {
+  FIRST_TOUCH_COOKIE,
+  FIRST_TOUCH_MAX_AGE_SECONDS,
+  encodeFirstTouch,
+  firstTouchFromSearch,
+} from '@/lib/signup-source';
 import { bareWordIsNoEvent, bareWordIsPerson, hubViewRewritePath } from '@/lib/hub-view-route';
 import { HUB_BUST_COOKIE, HUB_BUST_EXEMPT_PATHS, isHubViewPath } from '@/lib/hub-view-key';
 import { SHOP_VIEW_SEGMENT, isShopViewPath, shopRequestShape } from '@/lib/shop-view';
@@ -263,6 +269,23 @@ export async function middleware(request: NextRequest) {
       path: '/',
       maxAge: 60 * 60 * 24 * 7,
     });
+  }
+  // 🎯 FIRST TOUCH (owner 30 Nov 2026, lib/signup-source.ts): a landing that carries utm words or a Facebook click id
+  // leaves ONE short-lived cookie, never overwritten, so the account made later (any door) can name its ad. A visit
+  // with none of them sets nothing.
+  if (request.method === 'GET' && !request.cookies.has(FIRST_TOUCH_COOKIE)) {
+    const touch = firstTouchFromSearch(request.nextUrl.searchParams);
+    if (touch) {
+      response.cookies.set({
+        name: FIRST_TOUCH_COOKIE,
+        value: encodeFirstTouch(touch),
+        httpOnly: true,
+        secure: true,
+        sameSite: 'lax',
+        path: '/',
+        maxAge: FIRST_TOUCH_MAX_AGE_SECONDS,
+      });
+    }
   }
   // VISITS (owner 2026-10-22: traffic in our own admin, no cookies) — one page
   // view counted AFTER the response is on its way; never on the critical path.

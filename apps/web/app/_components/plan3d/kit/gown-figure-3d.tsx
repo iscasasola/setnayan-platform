@@ -59,8 +59,10 @@ import { applyGownSheer, applyGownShine, gownClothColour, gownClothShader, gownS
 import { gownFeelOf } from '@/lib/gown/fabric/feel';
 import { gownFeelShader, gownFeelSync, gownFeelUniforms, gownLiningShader } from '@/lib/gown/fabric/feel-shader';
 import { GOWN_FABRIC_PROPS, GOWN_GLITTER_TULLE, gownClothFeel, gownFabricType } from '@/lib/gown/fabric/types';
-import { canvasDpr } from '@/lib/phone-gpu-budget';
 import { ContextLostNotice, usePhoneGpu, useWebglContextLost } from '@/app/_components/plan3d/phone-gpu-budget';
+import { gownQualityDpr, type GownQuality } from '@/lib/gown/quality';
+import { gownSkinLook, gownSkinShader, type GownSkin } from '@/lib/gown/body/carmina';
+import { GownFloorBrand, type GownBrand } from './gown-brand';
 
 /** What the stage reports after each solve: what the tape read (cm) and what the body weighs (kg). */
 export type GownSolved = { got: Record<GownTapeKey, number>; kg: number; vals: GownBodyVals };
@@ -99,6 +101,12 @@ export type GownFigureProps = {
   /** A10: what this design needs (quantities only, never a price) and the gown's own measurements as the mannequin
    *  estimates them, measured after each full build of the gown. */
   onQuantities?: (q: GownQuantities, estimates: GownBodyEstimates) => void;
+  /** Carmina quality (specs PR #23): how many pixels the stage draws on this device. Auto = as before. */
+  quality?: GownQuality;
+  /** Carmina mannequin (specs PR #20): her skin tone, or null for the mannequin's neutral finish. Never sent with the order. */
+  skin?: GownSkin;
+  /** Carmina branding (specs PR #21): the floor print (the shop's logo, or the Setnayan mark), unless the shop switched it off. */
+  brand?: GownBrand | null;
 };
 /** Where a finger touches the gown, as the hand tools need it; `moved` = more than a tap's few pixels from where it went down. */
 export type GownHandInput = { tool: GownHandTool | null; onHit: (phase: 'down' | 'move' | 'up' | 'cancel', hit: GownHandHit | null, moved: boolean, ctx: GownHandCtx) => void };
@@ -120,7 +128,7 @@ function loadBody(): Promise<GownRig> {
     });
     bytes.catch(() => (bytes = null));
   }
-  return bytes.then((b) => parseGownBody(b.slice(0)));
+  return bytes.then((b) => parseGownBody(b.slice(0), { carmina: true }));
 }
 
 export default function GownFigure3D(props: GownFigureProps) {
@@ -147,7 +155,7 @@ export default function GownFigure3D(props: GownFigureProps) {
       <Canvas
         key={attempt}
         frameloop="never"
-        dpr={canvasDpr(phone, 2)}
+        dpr={gownQualityDpr(props.quality ?? 'auto', phone, typeof window === 'undefined' ? 1 : window.devicePixelRatio)}
         camera={{ position: [0, 0.9, 5], fov: 28, near: 0.05, far: 50 }}
         onCreated={(s) => {
           onCreated(s);
@@ -281,7 +289,7 @@ function beadMaterial(set: GownBeadSet, phone: boolean): THREE.Material {
   return new THREE.MeshStandardMaterial({ color: c, ...L[set.kind] });
 }
 
-function Body({ rig, phone = false, onBusy, vals, fine, shape = 'none', guides = false, turn = 0, design = null, inside = null, scene = 'studio', onSolved, hand = null, handWork = null, pose = 'a', motion = 'stop', twirl = null, autoTurn = null, focus = null, onQuantities }: { rig: GownRig; phone?: boolean; onBusy?: () => void } & GownFigureProps) {
+function Body({ rig, phone = false, onBusy, vals, fine, shape = 'none', guides = false, turn = 0, design = null, inside = null, scene = 'studio', onSolved, hand = null, handWork = null, pose = 'a', motion = 'stop', twirl = null, autoTurn = null, focus = null, onQuantities, skin = null, brand = null }: { rig: GownRig; phone?: boolean; onBusy?: () => void } & GownFigureProps) {
   const pivot = useRef<THREE.Group>(null);
   // A8: her pose, the walk's clock, her turn and the skirt's swing live across builds (the frame loop moves them).
   const S = useMemo(() => emptyGownPose(rig), [rig]);
@@ -295,7 +303,31 @@ function Body({ rig, phone = false, onBusy, vals, fine, shape = 'none', guides =
   const busyRef = useRef(onBusy);
   busyRef.current = onBusy;
   const busy = () => busyRef.current?.();
-  const mat = useMemo(() => new THREE.MeshStandardMaterial({ color: GOWN_MANNEQUIN.color, roughness: GOWN_MANNEQUIN.roughness, metalness: 0 }), []);
+  // Carmina: the body's one material; the skin patch is compiled with it at load, so the first tone tap has no hitch.
+  const skinU = useMemo(() => ({ skinK: { value: 0 }, skinSpec: { value: 1 } }), []);
+  const mat = useMemo(() => {
+    const m = new THREE.MeshStandardMaterial({ color: GOWN_MANNEQUIN.color, roughness: GOWN_MANNEQUIN.roughness, metalness: 0 });
+    m.onBeforeCompile = (sh) => gownSkinShader(sh as unknown as Parameters<typeof gownSkinShader>[0], skinU);
+    return m;
+  }, [skinU]);
+  // The one owner of the body colour (prototype `skinSync`): her tone, or the neutral form.
+  const skinKey = skin ? `${skin.u}${skin.d}` : '';
+  useEffect(() => {
+    const look = gownSkinLook(skin);
+    mat.color.set(look ? look.hex : GOWN_MANNEQUIN.color);
+    mat.roughness = look ? look.roughness : GOWN_MANNEQUIN.roughness;
+    skinU.skinK.value = look ? look.k : 0;
+    skinU.skinSpec.value = look ? look.spec : 1;
+    busy();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `busy` reads a ref; the tone is read through its key
+  }, [mat, skinU, skinKey]);
+  // Carmina quality: a trackpad pinch (Safari's gesturestart) is her hand too; it ends the guided close-up as a drag
+  // or a scroll does (OrbitControls already reports a scroll as a start).
+  useEffect(() => {
+    const el = three.gl.domElement, end = () => { fz.current.on = false; };
+    el.addEventListener('gesturestart', end, { passive: true });
+    return () => el.removeEventListener('gesturestart', end);
+  }, [three.gl]);
   // The gown: one mesh, its cloth material and the light coming through a sheer from behind.
   const cloth = useMemo(() => {
     const sheerBack = { value: 0 };
@@ -969,6 +1001,7 @@ function Body({ rig, phone = false, onBusy, vals, fine, shape = 'none', guides =
         <primitive object={root} />
         {loops ? <TapeGuides loops={loops} /> : null}
       </group>
+      {brand ? <GownFloorBrand brand={brand} reach={design && cloth.D.hemR ? cloth.D.hemR * frame.S : frame.width / 2} /> : null}
       {hand?.tool ? <HandPointer mesh={cloth.mesh} T={cloth.T} hand={hand} ctx={{ cmU: rig.P.S * 100, forbidden: (ph, y, rcm) => (cloth.D.L ? gownCutForbidden(rig, cloth.T, cloth.D.L, ph, y, rcm) : ''), close: (P) => gownHandCutClose(rig, cloth.T, P, design?.cutFill ?? 'open') }} /> : null}
       {/* A hand tool picked: one finger (left button) draws; two fingers (right button) still turn her (v202). */}
       <OrbitControls

@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { computeBones, jointP } from '../body/bones';
 import { BODY_K } from '../body/constants';
 import { clamp, type GownRig } from '../body/rig';
+import { gownHandQ } from '../body/carmina';
 import { heelDraw, skin } from '../body/skin';
 import { reach, type GownEnvelope } from '../dress/table';
 
@@ -120,6 +121,9 @@ export function gownTargetPose(B: GownRig, S: GownPoseState, heelCm: number): (T
     for (const sd of ['L', 'R']) { const i = boneOf(B, `foot.${sd}`); out[i] = out[i] ? qf.clone().multiply(out[i]!) : qf.clone(); }
     S.heelT = a;
   } else S.heelT = 0;
+  // Carmina (specs PR #20): the closed hand, in every pose but the fitting stance (the hand on her hip too).
+  const HQ = B.carmina && S.pose !== 'a' ? gownHandQ(B) : null;
+  if (HQ) for (let i = 0; i < B.nb; i++) if (HQ[i] && !out[i]) out[i] = HQ[i]!.clone();
   return out;
 }
 

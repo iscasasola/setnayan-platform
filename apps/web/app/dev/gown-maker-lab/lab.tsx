@@ -175,7 +175,9 @@ export default function GownMakerLab({ view, scene: sceneIn, guides, body: bodyI
     // A9: the bride's flow end to end, on a SAMPLE seed (no network): measurements, fine-tune, the design steps.
     return (
       <main className="mx-auto max-w-[1200px] p-4" data-lab-view="designer">
-        <GownDesigner seed={{ config: startingGownConfig(), body: startingGownBody() }} fabrics={GOWN_STOCK_FABRICS.map((f) => ({ id: f.id, label: f.label }))} />
+        <GownDesigner seed={{ config: startingGownConfig(), body: startingGownBody() }} fabrics={GOWN_STOCK_FABRICS.map((f) => ({ id: f.id, label: f.label }))}
+          start={bodyIn === 'design' ? 'design' : 'meas'} shopName="Sample shop"
+          brand={{ logoUrl: guides ? '/brand/setnayan-app-icon.svg' : null, floor: scene !== 'evening' }} />
       </main>
     );
   }

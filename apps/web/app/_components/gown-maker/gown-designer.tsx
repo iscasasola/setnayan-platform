@@ -12,6 +12,9 @@
  * - Undo steps back through her last changes. Units: cm or inches (and kg or lb).
  * - The double-check note is a small card on top of the stage; she can close it.
  *
+ * - Carmina (specs PRs #20, #21, #23): the shop's branding on the stage (the corner mark always; the floor print unless
+ *   the shop switched it off), the Quality dropdown (kept per device) and the Skin picker (never sent with the order).
+ *
  * House pieces only: ActionButton, PickMenu, PillSelector, Slider, SwitchRow, `.sn-frame`. No price is ever here.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -41,6 +44,11 @@ import type { GownMotionKind } from '@/lib/gown/motion/walks';
 import type { GownTurnStyle, GownTwirlStyle } from '@/lib/gown/motion/turn';
 import type { GownBodyEstimates } from '@/lib/gown/body/estimate';
 import { GownSend } from './gown-send';
+import { GownCornerMark } from '@/app/_components/plan3d/kit/gown-brand';
+import type { GownBrand } from '@/lib/gown/brand';
+import { GOWN_QUALITIES, gownQualityStore, keepGownQuality, readGownQuality, type GownQuality } from '@/lib/gown/quality';
+import type { GownSkin } from '@/lib/gown/body/carmina';
+import { useToast } from '@/app/_components/toast/toast-provider';
 import { formatCount } from '@/lib/format-number';
 import css from './gown-designer.module.css';
 
@@ -58,13 +66,28 @@ export type GownDesignerProps = {
   send?: { threadId: string; shopName: string; hand?: GownHand; onSent: () => void };
   /** Where she lands (a design she saved opens on the design; the lab opens any part). Measurements first by default. */
   start?: Tab;
+  /** Carmina branding: the shop's logo and its floor switch. Left out = no shop logo, the Setnayan mark on the floor. */
+  brand?: GownBrand;
+  /** The shop's name, for the corner logo's alt text. */
+  shopName?: string;
 };
 
 export type GownDesignerTab = 'meas' | 'design' | 'send';
 type Tab = GownDesignerTab;
 const GIRTHS = ['bust', 'waist', 'hips', 'underbust', 'shoulders'] as const;
 
-export function GownDesigner({ seed, fabrics, onChange, onDone, send, start = 'meas' }: GownDesignerProps) {
+export function GownDesigner({ seed, fabrics, onChange, onDone, send, start = 'meas', brand = { logoUrl: null, floor: true }, shopName }: GownDesignerProps) {
+  const toast = useToast();
+  // Carmina quality: Auto until this device's kept choice is read (after mount, so the server and first paint agree).
+  const [quality, setQuality] = useState<GownQuality>('auto');
+  useEffect(() => setQuality(readGownQuality(gownQualityStore())), []);
+  const pickQuality = (q: GownQuality) => {
+    setQuality(q);
+    keepGownQuality(gownQualityStore(), q);
+    toast.info(GOWN_QUALITIES.find((x) => x.id === q)!.done);
+  };
+  // Carmina skin: hers for this visit only; it lives beside the design, never in it (never sent with the order).
+  const [skin, setSkin] = useState<GownSkin>(null);
   const [config, setConfig] = useState(seed.config);
   const [body, setBody] = useState(seed.body);
   const [tab, setTab] = useState<Tab>(start);
@@ -245,7 +268,8 @@ export function GownDesigner({ seed, fabrics, onChange, onDone, send, start = 'm
     <div className={css.maker} data-gown-designer>
       <div className={css.stage}>
         <GownView fill vals={body.vals} fine={{ athletic: body.athletic, bustT: body.bustT, given: body.given }} design={tab !== 'meas' ? config : null} shape={tab !== 'meas' ? config.shape : undefined}
-          onSolved={setSolved} onQuantities={send ? (quantities, estimates) => setMeasured({ quantities, estimates }) : undefined} pose={pose} motion={motion} twirl={twirl} autoTurn={autoTurn} focus={focus} />
+          onSolved={setSolved} onQuantities={send ? (quantities, estimates) => setMeasured({ quantities, estimates }) : undefined} pose={pose} motion={motion} twirl={twirl} autoTurn={autoTurn} focus={focus}
+          quality={quality} skin={skin} brand={brand} />
         {check && check !== shut ? (
           <div className={`sn-frame ${css.check}`} role="status" data-gown-check>
             <p className="text-sn-13">{check}</p>
@@ -253,8 +277,10 @@ export function GownDesigner({ seed, fabrics, onChange, onDone, send, start = 'm
           </div>
         ) : null}
         <div className={css.stageButtons}>
+          <GownCornerMark logoUrl={brand.logoUrl} shopName={shopName ?? send?.shopName} />
           <GownStageButtons pose={pose} motion={motion} onPose={setPose} onMotion={setMotion} twirlStyle={twirl.style} onTwirlStyle={(style) => setTwirl((t) => ({ ...t, style }))}
-            onTwirl={() => setTwirl((t) => ({ ...t, n: t.n + 1 }))} autoTurn={autoTurn} onAutoTurn={setAutoTurn} />
+            onTwirl={() => setTwirl((t) => ({ ...t, n: t.n + 1 }))} autoTurn={autoTurn} onAutoTurn={setAutoTurn}
+            quality={quality} onQuality={pickQuality} skin={skin} onSkin={setSkin} />
         </div>
       </div>
       <section className={`sn-frame ${css.panel}`} aria-labelledby="gown-step-name">

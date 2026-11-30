@@ -28,7 +28,19 @@
   right: 12px;
   bottom: 12px;
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  /* The stage stays draggable between the buttons; each button and the menus take their own taps. */
+  pointer-events: none;
+}
+.stageButtons > * {
+  pointer-events: auto;
+}
+/* Carmina branding: the corner mark sits bottom-left, lifted above the stage's buttons so it never covers one. */
+.stageButtons > [data-gown-brand-mark] {
+  align-self: flex-start;
+  pointer-events: none;
 }
 .panel {
   display: grid;

@@ -1,0 +1,29 @@
+## 2026-12-01 · feat(gown-maker): the Carmina stage: Quality menu, shop branding, and the mannequin's finish
+
+The approved Carmina prototype rounds for the Gown Maker's stage, built into the shipped maker (`GownDesigner`, `gown-figure-3d.tsx`). Drawings: specs `prototypes/gown_maker_2026-11-27/`: `_mannequin.html` (PR #20), `_detailA.html` on `carmina/gown-branding` (PR #21) and on `carmina/gown-quality` (PR #23).
+
+- **Quality** (PR #23, owner: Sharp "Keep it, labelled"): a dropdown after the motion buttons. A tap opens the three choices and never steps through them.
+  - Auto (the default) draws exactly as before.
+  - Sharp draws the screen's ratio up to 2. It is labelled "slower on phones".
+  - Battery saver draws 1 pixel a point.
+  - The choice is kept per device (`gm-quality`, try/catch). Without storage it holds for the visit.
+  - A Safari trackpad pinch (`gesturestart`) now ends the guided close-up, as a drag and a scroll already did.
+  - `lib/gown/quality.ts`.
+- **Shop branding** (PR #21, owner 1 Dec):
+  - The corner mark is always on, bottom-left above the stage buttons: the shop's logo with "made with Setnayan", or the Setnayan line alone.
+  - The floor print is one see-through plane in front of her hem: the shop's logo, or the Setnayan mark without one.
+  - A new **Shop branding** switch, "Logo on the floor", in the shop's Gown Maker settings turns the floor print off. The corner mark stays.
+  - The switch is kept as `floorLogo` in the shop's Gown Maker options (JSON), like the seam allowances. No migration.
+  - `lib/gown/brand.ts`, `app/_components/plan3d/kit/gown-brand.tsx`.
+- **The mannequin** (PR #20, rounds 1–3), on the stage only (`parseGownBody(…, { carmina: true })`). The older prototype fixtures keep the body they were captured on.
+  - The hands and feet are cleaned once at load (Taubin relax plus a Phong split). Shading follows the shape (`smoothBodyN`).
+  - The hand closes in every pose but the fitting stance, the hand on her hip included.
+  - A **Skin** sheet: "Mannequin (neutral)" first, then an undertone and a depth (40 tones).
+  - The skin tone is never sent with the order.
+  - `lib/gown/body/carmina.ts`.
+- **The gate is unchanged:** the gown still opens through `readShopMakerOpen` / `canOpenMaker` (guard: `lib/gown/brand.test.ts`).
+- **Not in this PR** (follow-up builds):
+  - Carmina B1 fabric surfaces. Battery saver's cap on surface detail waits for their LOD levels.
+  - Prototype v211–v213 and the detail A rounds.
+
+SPEC IMPACT: None. It builds the approved Carmina rounds (owner decisions recorded in each report: CARMINA-MANNEQUIN-REPORT, CARMINA-BRANDING-REPORT, CARMINA-QUALITY-REPORT).

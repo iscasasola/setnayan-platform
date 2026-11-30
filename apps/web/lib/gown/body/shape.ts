@@ -4,6 +4,7 @@
  */
 import { BODY_K, BREAST, FAT, HIP_TO_WAIST_DY, HIP_TO_WAIST_SHARE, PROFILE_DY, PROFILE_N, SEAT_BASE, SEAT_MAX, THIGH_GAP } from './constants';
 import { clamp, smoothstep, type GownRig } from './rig';
+import { smoothBodyN } from './carmina';
 
 const PROF = new Float32Array(PROFILE_N), BELLY = new Float32Array(PROFILE_N), BUTT = new Float32Array(PROFILE_N);
 
@@ -92,6 +93,8 @@ export function morph(B: GownRig): void {
  */
 export function bodyNormals(B: GownRig): void {
   B.geo.computeVertexNormals();
+  // Carmina: the shading follows the shape, not the decimated mesh's long thin triangles.
+  if (B.carmina) smoothBodyN(B);
   const gM = Math.max(0, B.P.b - 1);
   if (!gM) return;
   if (!B.foldN) {

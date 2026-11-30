@@ -57,6 +57,83 @@ export function keepLayerMark(state: unknown): Record<string, unknown> | null {
   return held ? { [MARK]: held } : null;
 }
 
+/**
+ * 🔗 A PRESS ON A LINK THAT LEAVES THIS PAGE (live fault 30 Nov 2026, build 1f7be94: Home's event card menu →
+ * "Open Dashboard" closed the sheet and went nowhere). A sheet whose row is a link closes on the same press that
+ * navigates. Its clean-up used to step back through the layer's entry one tick later — and the slides
+ * (`bar-set-slide.tsx`, `nav-slide-controller.tsx`) start `router.push` a frame later still, inside the View Transition.
+ * The Back landed first, its popstate RESTORE cancelled the push, the address never moved, and the slide's 1.2 s valve
+ * called `skipTransition()` ("AbortError: Transition was skipped"). A plain `<Link>` and a whole-page `<a>` race it too.
+ *
+ * So the press is noted here (window, capture phase, whatever a slide then prevents — it still navigates), and a
+ * layer closing within `LEAVING_MS` of it does NOT step back: it takes its mark off the entry instead and lets the
+ * navigation push the next page. The price is one same-address entry under the new page; a navigation that never
+ * happens is the fault this fixes. Pure: `pressLeavesPage`, `layerCloseStep` (`a-link-in-a-layer-still-navigates.test.ts`).
+ */
+const LEAVING_MS = 600;
+let leavingAt = Number.NEGATIVE_INFINITY;
+let pressWatched = false;
+
+/** Whether a plain press on this anchor leaves the page it is on (pure). */
+export function pressLeavesPage(
+  a: { href: string; target?: string | null; download?: boolean },
+  here: { href: string },
+  press: { button: number; meta?: boolean; ctrl?: boolean; shift?: boolean; alt?: boolean },
+): boolean {
+  if (press.button !== 0 || press.meta || press.ctrl || press.shift || press.alt) return false;
+  if (a.download || (a.target && a.target !== '_self')) return false;
+  let to: URL;
+  let from: URL;
+  try {
+    from = new URL(here.href);
+    to = new URL(a.href, from);
+  } catch {
+    return false;
+  }
+  if (to.protocol !== 'http:' && to.protocol !== 'https:') return false;
+  // Only the hash moving is not leaving: the layer's own Back is still the right way out.
+  return !(to.origin === from.origin && to.pathname === from.pathname && to.search === from.search);
+}
+
+/** What a layer closing does to the history (pure): step back through its own entry, take its mark off, or nothing. */
+export function layerCloseStep(state: unknown, id: string, leaving: boolean): 'back' | 'strip' | null {
+  if (!layerMayStepBack(state, id)) return null;
+  return leaving ? 'strip' : 'back';
+}
+
+function watchPresses() {
+  if (pressWatched || typeof window === 'undefined') return;
+  pressWatched = true;
+  window.addEventListener(
+    'click',
+    (e) => {
+      const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
+      if (!a) return;
+      const leaves = pressLeavesPage(
+        { href: a.href, target: a.target, download: a.hasAttribute('download') },
+        { href: location.href },
+        { button: e.button, meta: e.metaKey, ctrl: e.ctrlKey, shift: e.shiftKey, alt: e.altKey },
+      );
+      if (leaves) leavingAt = performance.now();
+    },
+    true,
+  );
+}
+
+const leaving = () => typeof performance !== 'undefined' && performance.now() - leavingAt < LEAVING_MS;
+
+/** Step back through the layer's entry — unless a link press is taking the page elsewhere; then only drop the mark. */
+function closeStep(id: string): boolean {
+  const st = window.history.state as Record<string, unknown> | null;
+  const step = layerCloseStep(st, id, leaving());
+  if (step === 'back') window.history.back();
+  else if (step === 'strip') {
+    const { [MARK]: _mark, ...rest } = st ?? {};
+    window.history.replaceState(rest, '');
+  }
+  return step === 'back';
+}
+
 let nextLayer = 0;
 
 export function useBackCloses(open: boolean, onClose: () => void): () => void {
@@ -65,7 +142,6 @@ export function useBackCloses(open: boolean, onClose: () => void): () => void {
      the old layer's deferred clean-up sees it is no longer the holder and does NOT step back — which used to close the
      new layer about a second after it opened. Only the current holder ever steps back through the entry. */
   const id = useRef(`layer-${++nextLayer}`);
-  const ours = () => layerMayStepBack(window.history.state, id.current);
   const pushed = useRef(false);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
@@ -74,6 +150,7 @@ export function useBackCloses(open: boolean, onClose: () => void): () => void {
 
   useEffect(() => {
     if (!open) return;
+    watchPresses();
     const st = window.history.state as Record<string, unknown> | null;
     /* React's dev double-effect must not stack two entries for one opening. */
     // An entry another layer marked (the screen this one replaced) is taken over, so that layer's clean-up leaves it be.
@@ -95,7 +172,7 @@ export function useBackCloses(open: boolean, onClose: () => void): () => void {
       window.setTimeout(() => {
         if (openRef.current || !pushed.current) return;
         pushed.current = false;
-        if (ours()) window.history.back();
+        closeStep(id.current);
       }, 0);
     };
   }, [open]);
@@ -111,16 +188,17 @@ export function useBackCloses(open: boolean, onClose: () => void): () => void {
       window.setTimeout(() => {
         if (alive.current || !pushed.current) return;
         pushed.current = false;
-        if (ours()) window.history.back();
+        closeStep(id.current);
       }, 0);
     };
   }, []);
 
   return useCallback(() => {
     if (pushed.current) {
-      /* Back through our own entry — `popstate` above then closes the layer. */
-      window.history.back();
-      return;
+      /* Back through our own entry — `popstate` above then closes the layer. A link press leaving the page only drops
+         the mark (no popstate follows), so the layer is closed here instead. */
+      if (closeStep(id.current)) return;
+      pushed.current = false;
     }
     closeRef.current();
   }, []);

@@ -2,7 +2,7 @@ import 'server-only';
 
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import satori from 'satori';
+import satori from '@/lib/satori';
 import sharp, { type OverlayOptions } from 'sharp';
 import { cardPhotoSignal } from '@/lib/social/card-photo-fetch';
 import { resolvePrintBadgeArt } from '@/lib/print-badge-art';

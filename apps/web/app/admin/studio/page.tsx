@@ -148,7 +148,7 @@ type Props = {
 };
 
 async function AdminStudioPage({ searchParams }: Props) {
-  await requireAdmin();
+  await requireAdmin(); // ⇒ a Setnayan admin from here on (the Makers tab's `setnayanAdmin: true` rests on this line)
   const search = await searchParams;
   const tab = coerceTab(first(search.tab));
 
@@ -217,7 +217,7 @@ async function AdminStudioPage({ searchParams }: Props) {
         ) : tab === 'fabric-types' ? (
           <GownFabricTypesSurface />
         ) : tab === 'makers' ? (
-          <MakersSurface />
+          <MakersSurface viewer={{ setnayanAdmin: true }} />
         ) : tab === 'spotlight-awards' ? (
           <SpotlightAwardsSurface ok={first(search.ok)} error={first(search.error)} />
         ) : tab === 'journal-spotlights' ? (

@@ -12,17 +12,19 @@
  *   · Each maker opens on a SAMPLE shop with zero network: the Cake Maker is seeded with `cakeShopTemplate()` (the
  *     options every shop starts from) and `preview` (Send is off); the Gown Maker opens without `send`, so its last
  *     step is Done. No price is invented — the sample shop has no cake card, so the total says the shop quotes it.
+ *   · The rows come from `MAKERS` (lib/makers.ts) and open through `canOpenMaker` — "and all future makers" (owner).
  *   · The Shoe Maker is a prototype in the specs repo only (owner: "a plan, prototype only, not to build yet"); its
  *     row says so and has no button.
  *
  * 🔒 admin/studio/makers-open-for-admins-only.test.ts
  */
 import { lazy, Suspense, useMemo, useState } from 'react';
-import { Cake, Footprints, Shirt, X } from 'lucide-react';
+import { ArrowUpRight, Cake, Footprints, Shirt, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { cakeShopTemplate } from '@/lib/cake-maker';
 import { GOWN_STOCK_FABRICS, startingGownBody, startingGownConfig } from '@/lib/gown-config';
 import type { CakeOpenRead } from '@/app/_components/cake-maker/cake-actions';
+import { MAKERS, canOpenMaker, makerOf, type MakerKey, type MakerViewer } from '@/lib/makers';
 
 // Both makers are heavy (3D): fetched only when an admin presses Open, never in the Studio's first load.
 const CakeDesigner = lazy(() => import('@/app/_components/cake-maker/cake-designer').then((m) => ({ default: m.CakeDesigner })));
@@ -30,20 +32,23 @@ const GownDesigner = lazy(() => import('@/app/_components/gown-maker/gown-design
 
 export const MAKERS_PREVIEW_SHOP = 'Sample shop';
 export const MAKERS_PREVIEW_LINE = 'Opens on a sample shop. Nothing is sent or saved.';
-export const SHOE_PROTOTYPE_LINE = 'Prototype only. Not built in the app yet.';
+/** Said on every `built: 'prototype'` maker's row. */
+export const MAKER_PROTOTYPE_LINE = 'Prototype only. Not built in the app yet.';
 
 /** The Cake Maker's read without a call: the shop template, no cards (no invented price), no couple data. */
 export function cakePreviewRead(): CakeOpenRead {
   return { ok: true, op: 'open', shopName: MAKERS_PREVIEW_SHOP, options: cakeShopTemplate(), cards: [], mood: [], monogramText: null, guests: null, photos: [] };
 }
 
-type Open = 'cake' | 'gown' | null;
+const ICONS: Record<MakerKey, typeof Cake> = { cake: Cake, gown: Shirt, shoe: Footprints };
 
-export function MakersSurface() {
-  const [open, setOpen] = useState<Open>(null);
-  const cakeSeed = useMemo(() => cakePreviewRead(), []);
-  const gownSeed = useMemo(() => ({ config: startingGownConfig(), body: startingGownBody() }), []);
-  const fabrics = useMemo(() => GOWN_STOCK_FABRICS.map((f) => ({ id: f.id, label: f.label })), []);
+/**
+ * One row per `MAKERS` entry (lib/makers.ts) — a maker added to the registry appears here with no change to this file,
+ * and opens if `canOpenMaker` says so (an admin: every maker built in the app). Its preview is `MakerPreview` below,
+ * whose switch is exhaustive: a new in-app maker without a preview does not compile.
+ */
+export function MakersSurface({ viewer }: { viewer: MakerViewer }) {
+  const [open, setOpen] = useState<MakerKey | null>(null);
   const close = () => setOpen(null);
 
   return (
@@ -51,32 +56,59 @@ export function MakersSurface() {
       <p className="text-sn-base text-ink/70">Open a maker any time to check it. Shops still get theirs in the Toolkit.</p>
 
       <ul className="space-y-2">
-        <MakerRow icon={Cake} title="Cake Maker" line={MAKERS_PREVIEW_LINE} onOpen={() => setOpen('cake')} id="cake" />
-        <MakerRow icon={Shirt} title="Gown Maker" sub="· shown to suppliers as “Attire Maker”" line={MAKERS_PREVIEW_LINE} onOpen={() => setOpen('gown')} id="gown" />
-        <MakerRow icon={Footprints} title="Shoe Maker" line={SHOE_PROTOTYPE_LINE} id="shoe" />
+        {MAKERS.map((m) => {
+          const can = canOpenMaker(viewer, m);
+          return (
+            <MakerRow
+              key={m.key}
+              id={m.key}
+              icon={ICONS[m.key]}
+              title={m.title}
+              sub={m.toolkitTitle ? `· shown to suppliers as “${m.toolkitTitle}”` : undefined}
+              line={m.built === 'prototype' ? MAKER_PROTOTYPE_LINE : MAKERS_PREVIEW_LINE}
+              onOpen={can ? () => setOpen(m.key) : undefined}
+            />
+          );
+        })}
       </ul>
 
-      {open === 'cake' ? (
-        <Suspense fallback={<div className="fixed inset-0 z-50 bg-paper skeleton" aria-busy="true" />}>
-          <CakeDesigner threadId="admin-preview" seed={cakeSeed} preview onClose={close} />
-        </Suspense>
-      ) : null}
+      {open && canOpenMaker(viewer, makerOf(open)) ? <MakerPreview makerKey={open} onClose={close} /> : null}
+    </div>
+  );
+}
 
-      {open === 'gown' ? (
+function MakerPreview({ makerKey, onClose }: { makerKey: MakerKey; onClose: () => void }) {
+  const cakeSeed = useMemo(() => cakePreviewRead(), []);
+  const gownSeed = useMemo(() => ({ config: startingGownConfig(), body: startingGownBody() }), []);
+  const fabrics = useMemo(() => GOWN_STOCK_FABRICS.map((f) => ({ id: f.id, label: f.label })), []);
+  switch (makerKey) {
+    case 'cake':
+      return (
+        <Suspense fallback={<div className="fixed inset-0 z-50 bg-paper skeleton" aria-busy="true" />}>
+          <CakeDesigner threadId="admin-preview" seed={cakeSeed} preview onClose={onClose} />
+        </Suspense>
+      );
+    case 'gown':
+      return (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-paper" role="dialog" aria-modal="true" aria-label="Gown Maker, admin preview" data-admin-maker-open="gown">
           <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-ink/10 bg-paper px-4 py-2">
             <p className="text-sn-sm text-ink/70">Admin preview · {MAKERS_PREVIEW_SHOP}</p>
-            <ActionButton tone="neutral" icon={X} label="Close" onClick={close} />
+            <ActionButton tone="neutral" icon={X} label="Close" onClick={onClose} />
           </div>
           <div className="mx-auto max-w-[1200px] p-4">
             <Suspense fallback={<div className="sn-frame skeleton h-96" aria-busy="true" />}>
-              <GownDesigner seed={gownSeed} fabrics={fabrics} onDone={close} />
+              <GownDesigner seed={gownSeed} fabrics={fabrics} onDone={onClose} />
             </Suspense>
           </div>
         </div>
-      ) : null}
-    </div>
-  );
+      );
+    case 'shoe':
+      return null; // prototype only — `canOpenMaker` never lets this through
+    default: {
+      const never: never = makerKey;
+      return never;
+    }
+  }
 }
 
 function MakerRow({ icon: Icon, title, sub, line, onOpen, id }: { icon: typeof Cake; title: string; sub?: string; line: string; onOpen?: () => void; id: string }) {
@@ -90,7 +122,7 @@ function MakerRow({ icon: Icon, title, sub, line, onOpen, id }: { icon: typeof C
         </p>
         <p className="text-sn-sm text-ink/70">{line}</p>
       </div>
-      {onOpen ? <ActionButton tone="brand" label="Open" onClick={onOpen} /> : null}
+      {onOpen ? <ActionButton tone="brand" icon={ArrowUpRight} label="Open" name={`Open the ${title}`} onClick={onOpen} /> : null}
     </li>
   );
 }

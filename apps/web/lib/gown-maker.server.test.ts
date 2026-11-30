@@ -72,7 +72,11 @@ test('5 · the price list is the Shop Manager’s; the invite asks the verified 
   assert.match(src, /canManageVendor\(await resolveVendorRoleForProfile\(/);
   const invite = src.slice(src.indexOf('// invite') > -1 ? src.indexOf('plusGateRefusal') - 400 : 0, src.indexOf("op === 'status'"));
   assert.match(invite, /plusGateRefusal\(await shopPlusGate\(admin, shop\)\)/);
-  assert.match(read('lib/gown-maker.server.ts'), /readShopSpecialToolOpen\(admin, vendorProfileId, 'attire_tool', eventId\)/);
+  // The gate goes through the makers' one door (lib/makers.server.ts, owner 30 Nov "and all future makers"), which reads
+  // the gown's own Toolkit tool from the registry: still the `attire_tool` purchase, nothing else.
+  assert.match(read('lib/gown-maker.server.ts'), /readShopMakerOpen\(admin, vendorProfileId, 'gown', eventId\)/);
+  assert.match(read('lib/makers.ts'), /key: 'gown'[^}]*tool: 'attire_tool'/);
+  assert.match(read('lib/makers.server.ts'), /readShopSpecialToolOpen\(admin, vendorProfileId, maker\.tool, eventId\)/);
 });
 
 test('6 · the design message names its stored row last; the bride’s text is the estimate or "Ask for a quote"', () => {

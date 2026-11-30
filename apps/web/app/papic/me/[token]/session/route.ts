@@ -65,6 +65,17 @@ export async function GET(req: Request, ctx: { params: Promise<{ token: string }
       event_id: guest.event_id as string,
       qr_token: guest.qr_token as string,
     });
+    /* 🚪 THE CAMERA KNOWS WHICH EVENT (walkthrough 4, 1 Dec 2026). A browser SIGNED IN to an account outranks the pass
+       just written (`lib/pass-account-rule.ts`: a host's own browser, or an account holding another seat here), so the
+       camera page reads no pass — and, told no event, met "Open your invitation first." on a QR that is perfectly
+       good. Naming the guest's own event lets that page's existing doors answer: a host gets their own camera, a
+       signed-in seat is adopted. A signed-out guest — the pass honoured — opens the camera exactly as before. The slug
+       is the event's own, re-checked like any `from`. */
+    if (destPath === '/papic/guest' && !decorate.searchParams.has('from')) {
+      const { data: ev } = await admin.from('events').select('slug').eq('event_id', guest.event_id as string).maybeSingle();
+      const slug = (ev?.slug as string | null) ?? null;
+      if (slug && /^[a-z0-9][a-z0-9-]{0,79}$/.test(slug)) decorate.searchParams.set('from', slug);
+    }
   }
   // Bad/reissued token → still land on the decorator, which shows the friendly
   // "open your invitation first" state (never leak why the token didn't resolve).

@@ -104,3 +104,26 @@ export function tipFor(ring: Box, tip: { h: number }, vw: number, vh: number, ba
   if (ring.x - TIP_GAP - TIP_SIDE >= width) return { left: ring.x - TIP_GAP - width, top: sideTop, width };
   return { left: centred, top: Math.max(insets.top + 12, Math.min(below, vh - insets.bottom - tip.h - 12)), width };
 }
+
+/**
+ * 🔦 A STALE RING IS NEVER HELD OVER AN EMPTY SPOT (walkthrough 3, 30 Nov 2026 — Guests at 820 × 1180: step 1's ring
+ * sat on the empty place the List ▾ row had just left, while the row itself had moved up into its pinned bar).
+ *
+ * When the current step's target cannot be lit this tick, the old ring HOLDS through the grace only when the target is
+ * NOT on the page at all — the next page is still arriving, and the ring glides on from there when it lands. A target
+ * that IS on the page but somewhere else (moved, mid-glide, under a sheet) clears the ring at once: holding it would
+ * light a spot the target no longer is.
+ */
+export function ringWhileUnlit(targetOnPage: boolean, missingForMs: number, graceMs: number): 'hold' | 'clear' {
+  if (targetOnPage) return 'clear';
+  return missingForMs > graceMs ? 'clear' : 'hold';
+}
+
+/**
+ * ✕ WHERE SKIP ENDS (walkthrough 4, 1 Dec 2026): the tour simply closes — never the "You’re set 🎉 · Done" card, which
+ * congratulated a person for a tour they had just declined. The tick-box card ("shows until ticked", owner 12 Nov) is
+ * the one exception: it is the only place that tour can be ticked away, so Skip still leads to it.
+ */
+export function skipEnds(untilTicked: boolean): 'close' | 'card' {
+  return untilTicked ? 'card' : 'close';
+}

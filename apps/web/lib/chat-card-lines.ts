@@ -11,6 +11,20 @@ export type AskSubject = 'quote' | 'plan' | 'form';
 
 export type BookRequestState = 'asked' | 'booked' | 'not_available' | 'withdrawn' | 'closed' | 'expired';
 
+/**
+ * The card's title for each state — the ONE copy. The chat's book-request card draws it, and the supplier's Clients
+ * pill for an ask that ended reads it (`askEndedBadgeWord`, walkthrough 3 · 30 Nov: the chat said "expired" while the
+ * pill said "Holding").
+ */
+export const BOOK_REQUEST_TITLE: Record<BookRequestState, string> = {
+  asked: 'Booking ask',
+  booked: 'Booked ✓',
+  not_available: 'Not available',
+  withdrawn: 'Booking ask withdrawn',
+  closed: 'Booking ask closed',
+  expired: 'Booking ask expired',
+};
+
 /** A booking-ask system line → its card, or null when the line is something else. Exact words, never guessed. */
 export function bookRequestFromLine(body: string | null | undefined): { state: BookRequestState; reason: string | null } | null {
   const b = (body ?? '').trim();

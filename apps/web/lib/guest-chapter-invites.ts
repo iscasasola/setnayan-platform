@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { logQueryError } from './supabase/error-detect';
 import { INVITATION_CHAPTER_FIELDS, invitationChapters, needsNoSeat, partialInviteTag, seatedChapterIds, type InvitationChapter } from './invitation-chapters';
 import { askedOnce } from './request-once';
+import { FIVE_WORD_MODEL, type InvitedModel } from './guest-invited-model';
 
 /**
  * ✉ PER-GUEST "INVITED TO" CHAPTERS — the event-wide reads (owner 2026-11-02, DECISION_LOG "PER-GUEST "INVITED TO"
@@ -115,3 +116,45 @@ export async function readInviteTagsByGuest(client: Client, eventId: string): Pr
   return out;
 }
 
+
+/**
+ * 🎉 THE GUESTS FILTER'S "INVITED TO" MODEL (owner 30 Nov, mirrors the guest card — `lib/guest-invited-model.ts`): the
+ * event's chapters on the invitation, who was taken off each, and each guest's answer per chapter. An event with no
+ * chapter on its invitation answers the five-word model. `null` = a read was refused: the filter row is then not drawn,
+ * never drawn from a half-read model.
+ */
+export async function readInvitedModel(client: Client, eventId: string): Promise<InvitedModel | null> {
+  const chapters = await readInvitationChapterList(client, eventId);
+  if (!chapters) return null;
+  if (chapters.length === 0) return FIVE_WORD_MODEL;
+  const [off, replies] = await Promise.all([readEventNotInvited(client, eventId), readEventChapterReplies(client, eventId)]);
+  if (!off || !replies) return null;
+  const on = new Set(chapters.map((c) => c.block_id));
+  const notInvited: Record<string, string[]> = {};
+  for (const [guestId, set] of off) {
+    const ids = [...set].filter((id) => on.has(id));
+    if (ids.length > 0) notInvited[guestId] = ids;
+  }
+  return { kind: 'chapters', chapters: chapters.map((c) => ({ block_id: c.block_id, label: c.label })), notInvited, replies };
+}
+
+/** Every guest's answer per chapter for one event (`guest_chapter_replies`), page by page. `null` = the read failed. */
+async function readEventChapterReplies(client: Client, eventId: string): Promise<Record<string, Record<string, boolean>> | null> {
+  const out: Record<string, Record<string, boolean>> = {};
+  for (let from = 0; ; from += NOT_INVITED_PAGE) {
+    const { data, error } = await client
+      .from('guest_chapter_replies')
+      .select('guest_id, block_id, attending')
+      .eq('event_id', eventId)
+      .order('guest_id', { ascending: true })
+      .order('block_id', { ascending: true })
+      .range(from, from + NOT_INVITED_PAGE - 1);
+    if (error || !data) {
+      if (error) logQueryError('readEventChapterReplies', error, { event_id: eventId }, 'graceful_degrade');
+      return null;
+    }
+    const rows = Array.isArray(data) ? (data as { guest_id: string; block_id: string; attending: boolean }[]) : [];
+    for (const r of rows) (out[r.guest_id] ??= {})[r.block_id] = r.attending === true;
+    if (rows.length < NOT_INVITED_PAGE) return out;
+  }
+}

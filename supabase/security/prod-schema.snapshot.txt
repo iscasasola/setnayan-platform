@@ -7,10 +7,10 @@
 # migrations in [ledger] below and asserts the result matches [columns]
 # AND that the same columns are NOT NULL on both sides ([notnull]).
 #
-# ledger: 2040
-# tables: 557
-# columns: 6706
-# notnull: 4035
+# ledger: 2047
+# tables: 558
+# columns: 6716
+# notnull: 4041
 [ledger]
 20260512000000
 20260513000000
@@ -2052,6 +2052,13 @@
 20271369578376
 20271369623529
 20271369889751
+20271370448938
+20271370485360
+20271370741678
+20271370853725
+20271370951016
+20271371368039
+20271371953179
 [columns]
 account_deletion_requests.admin_note
 account_deletion_requests.created_at
@@ -3582,6 +3589,7 @@ event_schedule_blocks.egress_minutes_after
 event_schedule_blocks.end_at
 event_schedule_blocks.event_id
 event_schedule_blocks.follows_block_id
+event_schedule_blocks.guest_part
 event_schedule_blocks.hours_vendor_id
 event_schedule_blocks.ingress_minutes_before
 event_schedule_blocks.is_optional
@@ -3596,6 +3604,7 @@ event_schedule_blocks.photo_when
 event_schedule_blocks.photo_who
 event_schedule_blocks.public_id
 event_schedule_blocks.released_at
+event_schedule_blocks.required
 event_schedule_blocks.responsible_party
 event_schedule_blocks.responsible_vendor_ids
 event_schedule_blocks.run_state
@@ -3857,6 +3866,7 @@ event_vendor_booth_posters.poster_ref
 event_vendor_booth_posters.updated_at
 event_vendor_booth_posters.updated_by
 event_vendor_booth_posters.vendor_profile_id
+event_vendor_count_rules.chapter_ids
 event_vendor_count_rules.event_id
 event_vendor_count_rules.event_vendor_id
 event_vendor_count_rules.group_ids
@@ -6652,6 +6662,12 @@ signup_attributions.user_id
 signup_attributions.utm
 signup_attributions.vendor_profile_id
 signup_attributions.via
+signup_sources.created_at
+signup_sources.fbclid_present
+signup_sources.user_id
+signup_sources.utm_campaign
+signup_sources.utm_medium
+signup_sources.utm_source
 site_visit_days.country
 site_visit_days.day
 site_visit_days.device
@@ -7005,6 +7021,7 @@ users.followers_count
 users.id
 users.is_internal
 users.is_team_member
+users.is_test_account
 users.last_ghost_check_at
 users.last_login_at
 users.last_name
@@ -9715,6 +9732,7 @@ event_schedule_blocks.on_invitation
 event_schedule_blocks.photo_when
 event_schedule_blocks.photo_who
 event_schedule_blocks.public_id
+event_schedule_blocks.required
 event_schedule_blocks.responsible_vendor_ids
 event_schedule_blocks.run_state
 event_schedule_blocks.sort_order
@@ -9875,6 +9893,7 @@ event_vendor_booth_posters.event_id
 event_vendor_booth_posters.id
 event_vendor_booth_posters.updated_at
 event_vendor_booth_posters.vendor_profile_id
+event_vendor_count_rules.chapter_ids
 event_vendor_count_rules.event_id
 event_vendor_count_rules.event_vendor_id
 event_vendor_count_rules.group_ids
@@ -11492,6 +11511,9 @@ shop_seals.vendor_profile_id
 signup_attributions.created_at
 signup_attributions.user_id
 signup_attributions.vendor_profile_id
+signup_sources.created_at
+signup_sources.fbclid_present
+signup_sources.user_id
 site_visit_days.country
 site_visit_days.day
 site_visit_days.device
@@ -11738,6 +11760,7 @@ users.followers_count
 users.id
 users.is_internal
 users.is_team_member
+users.is_test_account
 users.locale
 users.marketing_opt_in
 users.planner_mode

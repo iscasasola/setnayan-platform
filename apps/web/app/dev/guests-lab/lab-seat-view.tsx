@@ -4,7 +4,7 @@ import { useCallback } from 'react';
 import { GuestSeatPreview } from '@/app/dashboard/[eventId]/guests/_components/guest-seat-preview';
 import type { GuestSeatPreview as Preview } from '@/app/dashboard/[eventId]/guests/seat-view-actions';
 import type { GuestSeatView } from '@/lib/guest-seat-view';
-import { LAB_SEAT_BOOTHS, LAB_SEAT_TABLES } from './lab-seat-view-data';
+import { LAB_SEAT_BOOTHS, LAB_SEAT_SUPPLIERS, LAB_SEAT_TABLES } from './lab-seat-view-data';
 
 /**
  * 🧪 `?part=seatview` — Seats S1d on fake data: the host's guest-card preview ("As Ana will see it") for each Seats ⚙
@@ -16,7 +16,7 @@ function One({ view, fail = false }: { view: GuestSeatView; fail?: boolean }) {
     async (): Promise<Preview> =>
       fail
         ? { ok: false }
-        : { ok: true, view, tables: LAB_SEAT_TABLES, entrance: { x: 50, y: 96 }, tableId: 'lab-t-1', seatNumber: 3, booths: LAB_SEAT_BOOTHS },
+        : { ok: true, view, tables: LAB_SEAT_TABLES, entrance: { x: 50, y: 96 }, tableId: 'lab-t-1', seatNumber: 3, booths: LAB_SEAT_BOOTHS, suppliers: LAB_SEAT_SUPPLIERS },
     [view, fail],
   );
   return (

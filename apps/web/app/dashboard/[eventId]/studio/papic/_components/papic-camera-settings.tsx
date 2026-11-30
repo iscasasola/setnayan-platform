@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
 import { PAPIC_STYLES } from '@/lib/papic-photo-styles';
-import { PAPIC_UNTIL_WORDS } from '@/lib/papic-glance';
+import { PAPIC_UNTIL_WORDS, SEAT_CAMERAS_WHO } from '@/lib/papic-glance';
 import { papicDayWords, papicSpanWords } from '@/lib/papic-home-card';
 import { GuestContributionsCard } from './guest-contributions-card';
 import type { ReactNode } from 'react';
@@ -96,7 +96,9 @@ export async function PapicCameraSettings({
     if (!on) return papicWaitsForTheDayWords(ev as Record<string, unknown>);
     if (windowState === 'closed') return 'Closed · your day has passed';
     const from = win.startDate ? papicDayWords(`${win.startDate}T00:00:00+08:00`) : on;
-    return `${windowState === 'not_started' ? `Papic turns on ${on}` : `On from ${from}`} · ${PAPIC_UNTIL_WORDS}`;
+    /* 👥 WHOSE CAMERAS (walkthrough 4, 1 Dec 2026): this is the seat window — the couple's and their suppliers' cameras.
+       Bare, "On from Sun, Sep 13" read as the guests' cameras, which open on the event day (the Papic head line). */
+    return `${windowState === 'not_started' ? `${SEAT_CAMERAS_WHO} turn on ${on}` : `${SEAT_CAMERAS_WHO} on from ${from}`} · ${PAPIC_UNTIL_WORDS}`;
   })();
   // The dates as the controller says them — "Sat, Dec 12 → Sun, Dec 13, 12 noon" (the venue's clock).
   const spanWords = win.startDate ? papicSpanWords(`${win.startDate}T00:00:00+08:00`, win.endIso) : null;

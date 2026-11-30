@@ -25,6 +25,8 @@ import { VENUE_TBA } from './schedule-chapters';
 import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 
 /** The plan groups that are on EVERY chapter and never get a Where (owner: *"Coordinators are all around."*). */
+import { formatCount } from '@/lib/format-number';
+
 export const ON_EVERY_CHAPTER_GROUPS: ReadonlySet<string> = new Set(['coordinator']);
 /** The same, by the booking's stored category (`event_vendors.category`) — what the database checks. */
 export const ON_EVERY_CHAPTER_CATEGORY = 'planner_coordinator';
@@ -49,8 +51,12 @@ export type WhereChapter = {
   tags: readonly string[];
   /** The chapter's `block_type` (a default chapter's kind — `pre_ceremony`, `ceremony`, `reception`, `after_party`); null = not read. */
   kind?: string | null;
+  /** 👥 The guest part a chapter the couple added counts (`guest_part`); null = none. */
+  guestPart?: string | null;
   /** ⏰ Time TBA (migration 20271300482585): its stored 00:00 is only its DAY — it goes after that day's timed chapters. */
   timeTba?: boolean;
+  /** 🎉 Guests coming and invited to this chapter (`lib/guest-chapter-parts.ts`); null = it holds no guest part (Prep, a chapter the couple added); undefined = not read. */
+  guestCount?: number | null;
 };
 
 /** A block as read: only top-level rows (`parent_block_id` null) are chapters. */
@@ -63,6 +69,8 @@ export type WhereBlockRow = {
   responsible_vendor_ids?: readonly string[] | null;
   block_type?: string | null;
   time_tba?: boolean | null;
+  /** The guest part a chapter the couple added counts (migration 20271370448938); null = none. */
+  guest_part?: string | null;
 };
 
 /**
@@ -85,6 +93,7 @@ export function whereChaptersFrom(rows: readonly WhereBlockRow[]): WhereChapter[
       startAt: r.start_at ?? null,
       tags: r.responsible_vendor_ids ?? [],
       kind: r.block_type ?? null,
+      guestPart: r.guest_part ?? null,
       timeTba: r.time_tba === true,
     }))
     .sort((a, b) => (chapterDayKey(a) < chapterDayKey(b) ? -1 : chapterDayKey(a) > chapterDayKey(b) ? 1 : 0));
@@ -107,7 +116,12 @@ export function chapterVenue(c: WhereChapter, venues: ReadonlyMap<string, string
 export type WhereOption = { key: string; label: string };
 
 export function whereOptions(chapters: readonly WhereChapter[], venues: ReadonlyMap<string, string>): WhereOption[] {
-  return chapters.map((c) => ({ key: c.blockId, label: `${c.name} · ${chapterVenue(c, venues)}` }));
+  return chapters.map((c) => ({
+    key: c.blockId,
+    // 🎉 The guests of the chapter ride last, so the pill (`label.split(' · ')[0]`) keeps its words. A chapter with no
+    // guest part, or an unread count, draws nothing — never "0 guests".
+    label: `${c.name} · ${chapterVenue(c, venues)}${typeof c.guestCount === 'number' ? ` · ${formatCount(c.guestCount)} ${c.guestCount === 1 ? 'guest' : 'guests'}` : ''}`,
+  }));
 }
 
 /** "Preparation, Reception" · "Preparation, Reception +2" — at most two names, then the count of the rest. */

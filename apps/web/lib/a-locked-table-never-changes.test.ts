@@ -48,8 +48,8 @@ const seat = (guest_id: string, table_id: string, seat_number: number, over: Par
 test('1 · Lock and fill keeps every seat at a locked table, and checks the plan before anything comes off', () => {
   const act = readFileSync(join(__dirname, '..', 'app', 'dashboard', '[eventId]', 'seating', 'actions.ts'), 'utf8');
   const fn = act.slice(act.indexOf('export async function lockAndFill('), act.indexOf('export async function updateTablePosition('));
-  assert.match(fn, /const cleared = seatsToClear\(assignments, true, lockedTables\);/);
-  assert.match(fn, /const lockedAssignments = seatsThatStay\(assignments, true, lockedTables\);/);
+  assert.match(fn, /const cleared = seatsToClear\(assignments, true, keeps\.tables, keeps\.guests\);/);
+  assert.match(fn, /const lockedAssignments = seatsThatStay\(assignments, true, keeps\.tables, keeps\.guests\);/);
   assert.doesNotMatch(fn, /\.delete\(\)\s*\.eq\('event_id', eventId\)\s*\.eq\('locked', false\);/, 'every unpinned seat is still deleted, locked tables included');
   assert.ok(fn.indexOf('checkAutoSeatPlan(') < fn.indexOf(".from('event_seat_assignments')"), 'the check comes before the delete');
   const auto = act.slice(act.indexOf('export async function autoSeatGuests('), act.indexOf('export async function setSeatingAutoplace('));

@@ -34,9 +34,13 @@ export const COUNT_MODE_HINTS: Record<CountMode, string | undefined> = {
   except: undefined,
 };
 
-export type CountRule = { mode: CountMode; roles: GuestRole[]; groupIds: string[] };
+/** `chapterIds` = the invitation parts the service serves (owner 30 Nov, migration 20271370951016); empty/absent = every part. */
+export type CountRule = { mode: CountMode; roles: GuestRole[]; groupIds: string[]; chapterIds?: string[] };
 /** One ATTENDING guest the readers count — their roles, groups and ticks. No id, no name. */
-export type RosterEntry = { r: GuestRole[]; g: string[]; t: string[] };
+/** `c` = the invitation parts this guest counts for (invited, and not a no) — ids only. Absent = not read. */
+export type RosterEntry = { r: GuestRole[]; g: string[]; t: string[]; c?: string[] };
+/** One part guests are asked about (an invitation chapter). */
+export type CountChapter = { id: string; label: string };
 export type CountGroup = { id: string; label: string };
 export type Breakdown = { attending: number; notCounted: number; outsideRule: number; counted: number };
 
@@ -51,7 +55,7 @@ export type CountedService = Breakdown & {
   rule: CountRule;
 };
 /** `names` = the couple's own words for roles (`events.role_names`) — a rule says "Only Bride's Crew" when they renamed her. */
-export type ServiceCounts = { services: CountedService[]; groups: CountGroup[]; roster: RosterEntry[]; names?: RoleNames | null };
+export type ServiceCounts = { services: CountedService[]; groups: CountGroup[]; roster: RosterEntry[]; names?: RoleNames | null; chapters?: CountChapter[] };
 
 export const ALL_ATTENDING: CountRule = { mode: 'all', roles: [], groupIds: [] };
 
@@ -62,6 +66,13 @@ export function isOutsideRule(rule: CountRule, roles: readonly string[], groupId
   return rule.mode === 'only' ? !inRule : inRule;
 }
 
+/** Outside the parts the service serves: it serves some, and this guest counts for none of them. Mirrors the SQL (`guest_counts_for_chapters`). */
+export function isOutsideParts(rule: CountRule, counts: readonly string[] | undefined): boolean {
+  const served = rule.chapterIds ?? [];
+  if (served.length === 0 || counts === undefined) return false;
+  return !served.some((id) => counts.includes(id));
+}
+
 /**
  * The count for one service under a rule — the same split the supplier's ⓘ reads: attending · not counted by the
  * couple (ticked, inside the rule) · outside their rule · counted. Each guest once, however many picks they match.
@@ -70,7 +81,7 @@ export function countFor(roster: readonly RosterEntry[], rule: CountRule, servic
   let notCounted = 0;
   let outsideRule = 0;
   for (const g of roster) {
-    if (isOutsideRule(rule, g.r, g.g)) outsideRule += 1;
+    if (isOutsideRule(rule, g.r, g.g) || isOutsideParts(rule, g.c)) outsideRule += 1;
     else if (g.t.includes(serviceId)) notCounted += 1;
   }
   return { attending: roster.length, notCounted, outsideRule, counted: roster.length - notCounted - outsideRule };
@@ -116,15 +127,24 @@ export function audienceOf(
 /** The rule as tick keys ("r:principal_sponsors", "g:<group id>"). */
 export function keysOfRule(rule: CountRule): string[] {
   const roleKeys = [...new Set(rule.roles.map(roleGroupOf).filter((x) => x !== 'guest'))].map((rg) => `r:${rg}`);
-  return [...roleKeys, ...rule.groupIds.map((id) => `g:${id}`)];
+  return [...roleKeys, ...rule.groupIds.map((id) => `g:${id}`), ...(rule.chapterIds ?? []).map((id) => `p:${id}`)];
 }
 
 /** The ticks → the rule stored (a role group's every role; a group's id). `all` keeps nothing. */
 export function ruleOfKeys(mode: CountMode, keys: readonly string[]): CountRule {
-  if (mode === 'all') return ALL_ATTENDING;
+  // The parts a service serves ("p:<chapter id>") narrow the count whatever the mode — they are not roles or groups.
+  const chapterIds = [...new Set(keys.filter((k) => k.startsWith('p:')).map((k) => k.slice(2)))];
+  const parts = chapterIds.length > 0 ? { chapterIds } : {};
+  if (mode === 'all') return { ...ALL_ATTENDING, ...parts };
   const roles = keys.filter((k) => k.startsWith('r:')).flatMap((k) => rolesOfGroup(k.slice(2) as RoleGroup));
   const groupIds = keys.filter((k) => k.startsWith('g:')).map((k) => k.slice(2));
-  return { mode, roles: [...new Set(roles)], groupIds: [...new Set(groupIds)] };
+  return { mode, roles: [...new Set(roles)], groupIds: [...new Set(groupIds)], ...parts };
+}
+
+/** "Reception" · "Cocktails and Reception" — the parts a service serves, by name; "" when it serves every part. */
+export function servesWords(labels: readonly string[]): string {
+  if (labels.length === 0) return '';
+  return labels.length === 1 ? labels[0]! : `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}`;
 }
 
 /** "Everyone attending" · "Only Principal Sponsors" · "Everyone except Kids, Crew & helpers". */
@@ -183,6 +203,8 @@ export type SupplierHeadcount = {
   mode: CountMode;
   roles: GuestRole[];
   groups: string[];
+  /** The parts the service serves, by name (empty = every part). */
+  chapters?: string[];
 };
 
 /** This guest, as the readers see them: counted at all (attending, not passed away, not represented), roles, groups. */

@@ -37,6 +37,9 @@ const GROUP_ABOUT = 'Side is offered only when your event has sides. The Map sha
 const SORT_LINE = 'The order inside each heading';
 const SORT_ABOUT = 'Importance is the page’s own order — the couple first, then the entourage. A +1 always stays beside their guest.';
 
+const INVITED_LINE = 'Who is asked to each part';
+const INVITED_ABOUT = 'Beside each part: the people who said they are going to it, and the ones invited who have not replied yet. A guest who has not replied counts as invited. Pick Coming under Show to see only people who said yes.';
+const INVITED_ALL = 'invited:all';
 const PLUS_ALL = 'plus:all';
 
 export function GuestsFilterPanel({
@@ -45,6 +48,7 @@ export function GuestsFilterPanel({
   hasSides,
   plus,
   asking,
+  invited,
   pax,
   shown,
   onClearAll,
@@ -90,6 +94,21 @@ export function GuestsFilterPanel({
           options={[{ key: PLUS_ALL, label: 'All guests' }, ...PLUS_ONE_FILTERS.map((f) => ({ key: `plus:${f.key}`, label: f.label }))]}
           onPick={(k) => plus.onPick(k === PLUS_ALL ? null : (k.slice(5) as PlusOneFilter))}
           dataAttr="data-filter-plus"
+        />
+      ) : null}
+      {invited ? (
+        <ChosenRow
+          data="filter-invited"
+          name="Invited to"
+          line={INVITED_LINE}
+          about={{ words: INVITED_ABOUT }}
+          value={filter.invited && invited.options.some((o) => o.key === filter.invited) ? `invited:${filter.invited}` : INVITED_ALL}
+          options={[
+            { key: INVITED_ALL, label: `All parts · ${invited.line(null)}` },
+            ...invited.options.map((p) => ({ key: `invited:${p.key}`, label: `${p.label} · ${invited.line(p.key)}` })),
+          ]}
+          onPick={pick}
+          dataAttr="data-filter-invited"
         />
       ) : null}
       {pax ? (

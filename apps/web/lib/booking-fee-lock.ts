@@ -202,6 +202,7 @@ export function newClientWindowCovers(
 /** Why a lock decision came out the way it did — one word per arm of `booking_fee_open_lock_charge`. */
 export type LockFeeReason =
   | 'off'          // flag off, or no marketplace shop — no charge row at all
+  | 'test_run'     // every couple and the shop's owner are test accounts — no fee at all (owner 30 Nov)
   | 'not_sourced'  // attribution 'import' — the 16 Nov rule: no fee, ever, on this booking
   | 'launch_offer' // one of the launch offer's bookings
   | 'frozen_free'  // a ledger place frozen free before 20 Nov — a waiver already granted stays granted
@@ -228,12 +229,14 @@ export type LockFeeDecision = {
 };
 
 /**
- * The pure LOCK-fee decision — the mirror of `booking_fee_open_lock_charge` (migration 20271360986087, which
+ * The pure LOCK-fee decision — the mirror of `booking_fee_open_lock_charge` (migration 20271370485360, which adds the
+ * 30 Nov test-run arm to 20271360986087, which
  * re-created 20271356196197's body with the 23 Nov gate), arm for arm and in the same order. Deterministic, no I/O.
  * Every number arrives as an argument (the schedule and N come from `platform_settings`); nothing here types a rate,
  * a band, a lock or a count.
  *
  *   1 · flag OFF or no marketplace shop      → no charge
+ *   1b · a TEST RUN (30 Nov)                 → waived, no fee recorded (`waived_import`), before every other arm
  *   2 · attribution 'import', FOR YOU        → waived, no fee recorded (the 16 Nov import rule)
  *   3 · launch offer: a place already held,
  *       or a new one on a FOR YOU event      → waived, fee recorded
@@ -259,6 +262,8 @@ export function decideLockFee(args: {
   attribution: 'sourced' | 'import';
   /** `booking_fee_event_is_for_you(event)` — the event's creator is its celebrant (`events.for_whom = 'self'`). */
   forYou: boolean;
+  /** `booking_fee_is_test_run(event, shop)` — lib/booking-fee-test-run.ts `isTestRunBooking`. Absent ⇒ not a test run. */
+  testRun?: boolean;
   /** `booking_fee_shop_verified_since(shop) IS NOT NULL` — picks the taper over the flat rate. */
   shopVerified: boolean;
   /** `booking_fee_ledger.is_free_booking` on a row frozen before 20 Nov. */
@@ -287,6 +292,8 @@ export function decideLockFee(args: {
     reason,
   });
   if (!args.flagEnabled || !args.onPlatform) return none('off');
+  // ⟵ 30 NOV (owner: "yes waive all fees on test run"): above every other arm, like the RPC.
+  if (args.testRun === true) return none('test_run');
   const forYou = args.forYou === true;
   if (args.attribution === 'import' && forYou) return none('not_sourced');
   const fee = bookingFeePhpFor(Number(args.agreedTotalPhp ?? 0), args.schedule, { verified: args.shopVerified });

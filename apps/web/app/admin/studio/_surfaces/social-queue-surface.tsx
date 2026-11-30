@@ -1387,7 +1387,7 @@ function TikTokManualPanel({ posts }: { posts: SocialPostRow[] }) {
 // A pulled post Facebook still holds
 // ---------------------------------------------------------------------------
 
-/** How many queued posts the page reads: three weeks of three daily slots is 63, so 200 covers the grid and more. */
+/** How many queued posts the page reads: three weeks of seven daily slots is 147, so 200 covers the grid and more. */
 const QUEUE_READ_LIMIT = 200;
 
 /** A post's own photos, in order: `media_urls` (2+, one multi-photo post), else `media_url`. */

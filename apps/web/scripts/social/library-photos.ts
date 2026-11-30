@@ -7,7 +7,7 @@
  *     --csv <library-v2.orig.csv> --index <images-v2/INDEX.csv> \
  *     --root <facebook-handover dir> --root <Setnayan-social dir> \
  *     --public-base <https public media host> --from 2026-11-27 \
- *     --out <that-migration.sql> [--manifest <manifest.json>] [--upload]
+ *     --out <that-migration.sql> [--manifest <manifest.json>] [--video-posters] [--upload]
  *
  * 1 · lays the images-v2 index over the CSV (overlayImageIndex: the 483 posts whose images were made later);
  * 2 · reads every row with libraryRowsFromCsv, images under `<public-base>/social/library/<Folder><file>`;
@@ -20,6 +20,9 @@
  *     R2_SECRET_ACCESS_KEY / R2_BUCKET_MEDIA from the environment). Only a file not already there at the same size
  *     is sent ("already there" counts the rest), so a re-run sends nothing.
  *
+ * --video-posters (owner, 30 Nov 2026: "Post the Spotlight cover images as photos"): only the planned VIDEO posts,
+ *     each with its "Video thumbnail" (cover.png) as its one photo (overlayVideoPosters). The extra posts are skipped.
+ *
  * The rules live in lib/social/library-import.ts.
  */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -31,6 +34,7 @@ import {
   libraryPhotosMigrationSql,
   libraryRowsFromCsv,
   overlayImageIndex,
+  overlayVideoPosters,
   type LibraryRow,
 } from '../../lib/social/library-import';
 
@@ -50,7 +54,7 @@ function args(argv: string[]) {
   const flags = new Set<string>();
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i]!;
-    if (a === '--upload') flags.add(a);
+    if (a === '--upload' || a === '--video-posters') flags.add(a);
     else if (a.startsWith('--') && argv[i + 1] !== undefined) {
       (many[a] ??= []).push(argv[i + 1]!);
       i += 1;
@@ -83,8 +87,19 @@ async function main() {
     for (const u of overlay.unmatched) console.warn(`index unmatched: ${u}`);
   }
 
+  const posters = a.flags.has('--video-posters');
+  let posterLines: Set<number> | null = null;
+  if (posters) {
+    const overlay = overlayVideoPosters(csv);
+    csv = overlay.text;
+    posterLines = new Set(overlay.lines);
+    console.log(`video posters: ${overlay.lines.length} video post(s) take their cover as the photo; every other row is left out.`);
+  }
+
   const imagesBase = `${publicBase}/${LIBRARY_PHOTO_PREFIX}`;
-  const { rows, errors } = libraryRowsFromCsv(csv, { imagesBase, ignorePrices: true });
+  const parsed = libraryRowsFromCsv(csv, { imagesBase, ignorePrices: true });
+  const errors = parsed.errors;
+  const rows = posterLines ? parsed.rows.filter((r) => posterLines!.has(r.line)) : parsed.rows;
   if (errors.length > 0) {
     for (const e of errors) console.error(`error: ${e}`);
     process.exit(1);
@@ -140,7 +155,7 @@ async function main() {
   // are inserted with these URLs by the restart migration, so they are uploaded here but get no UPDATE. A missing
   // file stops the run: the restart migration already names every URL.
   const extras: string[] = [];
-  for (const post of LIBRARY_EXTRA_POSTS.filter((p) => p.date >= from)) {
+  for (const post of posters ? [] : LIBRARY_EXTRA_POSTS.filter((p) => p.date >= from)) {
     for (const url of extraPostImageUrls(post, imagesBase)) {
       const rel = url.slice(imagesBase.length + 1);
       const hit = resolve(rel);

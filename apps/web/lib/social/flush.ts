@@ -18,7 +18,8 @@ import {
   reslotKind,
   slotClashLosers,
   slotVerdict,
-  type SocialSlot,
+  type DailySlot,
+  kindsAtHour,
 } from '@/lib/social/governor';
 import { sweepLiveUpdate } from '@/lib/social/live-update.server';
 import { sweepUsageFactPost } from '@/lib/social/usage-facts.server';
@@ -639,10 +640,10 @@ async function reslotQueue(admin: AdminClient, now: Date): Promise<void> {
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Governor pass: every 'scheduled' row without a slot gets the next FREE slot
-// of its kind (owner 2026-11-28: 2 PM carries every post that fits neither
-// 8 AM nor 8 PM, and one post per slot is the daily cap, planned posts
-// counted). Site auto-posts take 14:00; a planned library post that missed its
-// slot keeps its own kind (reslotKind). The floor is max(now, publish_after,
+// of its kind (owner 2026-11-30: seven daily slots, each with its job; one post
+// per slot is the daily cap, planned posts counted). reslotKind decides the
+// kind: the row's own slot, else its source's (a new shop → 10:00, a usage
+// fact → 12:00), else 14:00. The floor is max(now, publish_after,
 // hold_until), so a slot is never burned on a row that could not go out there.
 // ─────────────────────────────────────────────────────────────────────────────
 async function assignSchedules(admin: AdminClient, now: Date): Promise<void> {
@@ -670,13 +671,13 @@ async function assignSchedules(admin: AdminClient, now: Date): Promise<void> {
   // before the slot column have slot NULL and count for every kind). A planned slot missed here still wins it in
   // the next slot pass (slotClashLosers).
   const takenCutoff = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
-  const takenByKind = new Map<Exclude<SocialSlot, 'holiday'>, Date[]>();
+  const takenByKind = new Map<DailySlot, Date[]>();
   for (const kind of new Set(unscheduled.map(reslotKind))) {
     const { data: takenData, error: takenErr } = await admin
       .from('social_posts')
       .select('scheduled_for')
       .in('status', ['scheduled', 'scheduled_on_fb', 'publishing', 'published'])
-      .or(`slot.is.null,slot.eq.${kind}`)
+      .or(`slot.is.null,slot.in.(${kindsAtHour(kind).join(',')})`)
       .gte('scheduled_for', takenCutoff)
       .order('scheduled_for', { ascending: true })
       .limit(1000);

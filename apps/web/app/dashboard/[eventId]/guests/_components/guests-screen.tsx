@@ -198,6 +198,7 @@ import { GuestsLensContext, type GuestsLens, type SeatsChannel } from './guests-
 import { guestsFilterMenu } from './guests-filter-menu';
 import { NO_FOLDS, foldNarrowed, foldSet, narrowingOf, sectionIsOpen, type NarrowFolds } from './section-fold';
 import { GuestsFilterSheet } from './guests-filter-sheet';
+import { FIVE_WORD_MODEL, invitedKeyMatches, invitedOptions, invitedTally, invitedTallyLine, resolveInvitedKey, type InvitedModel } from '@/lib/guest-invited-model';
 import { paxFilterMatches, type PaxListService, type PaxPick } from '@/lib/guest-pax-filter';
 import { ReplyPushAsk } from './reply-push-ask';
 
@@ -245,6 +246,8 @@ export type GuestsScreenProps = {
   tableByGuest: Record<string, string>;
   /** 🏷 A partial invite's tag — "After party only" · "Not at Ceremony" (owner 2026-11-02, "Invited to"). Absent = none. */
   inviteTagByGuest?: Record<string, string>;
+  /** 🎉 The "Invited to" filter's model (`lib/guest-invited-model.ts`) — null = a read was refused, the row is not drawn. Absent = the five words. */
+  invitedModel?: InvitedModel | null;
   /** 🍽 guest_id → "Not counted for Catering" (owner 2026-11-02, `lib/guest-not-counted.ts`). Absent → no notes. */
   notCountedByGuest?: Record<string, string>;
   /** 🍽 Show & sort › one row per PER-HEAD service: who it counts · who is ticked out (owner 2026-11-12,
@@ -403,6 +406,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
     tables,
     tableByGuest,
     inviteTagByGuest = {},
+    invitedModel: invitedModelProp,
     notCountedByGuest = NO_NOTES,
     paxServices = NO_PAX,
     paxRefused = false,
@@ -647,6 +651,10 @@ export function GuestsScreen(props: GuestsScreenProps) {
       /* the address keeps its old words; the screen shows the new filter either way */
     }
   }, [filter]);
+  // 🎉 "Invited to": the event's own parts (chapters on its invitation, else the five words — the guest card's model). A
+  // pick that is not one of this event's parts is ignored, and a refused read draws no row.
+  const invitedModel: InvitedModel | null = invitedModelProp === undefined ? FIVE_WORD_MODEL : invitedModelProp;
+  const invitedKey = invitedModel ? resolveInvitedKey(invitedModel, filter.invited) : null;
   const replyFilter = filter.show;
   const setReplyFilter = useCallback(
     (next: ReplyFilter | null | ((now: ReplyFilter | null) => ReplyFilter | null)) =>
@@ -657,17 +665,18 @@ export function GuestsScreen(props: GuestsScreenProps) {
   const visible = useMemo(() => {
     const found = q ? withTheirPlusOnes(q, roster.filter((g) => rosterSearchMatches(q, g, facts)), roster) : roster;
     const narrowed =
-      plusFilter || replyFilter || paxPick
+      plusFilter || replyFilter || paxPick || invitedKey
         ? found.filter(
             (g) =>
               plusOneFilterMatches(g, plusFilter) &&
               replyFilterMatches(g, replyFilter) &&
+              (!invitedModel || invitedKeyMatches(g, invitedKey, invitedModel)) &&
               paxFilterMatches(g, paxPick, paxServices),
           )
         : found;
     // ⇅ Sort re-orders the same rows (Importance = the page's own order); a +1 stays beside their guest.
     return sortGuestsFor(narrowed, filter.sort, (id) => tableByGuest[id] ?? null) as GuestRow[];
-  }, [roster, q, facts, plusFilter, replyFilter, paxPick, paxServices, filter.sort, tableByGuest]);
+  }, [roster, q, facts, plusFilter, replyFilter, invitedKey, invitedModel, paxPick, paxServices, filter.sort, tableByGuest]);
 
   // ── The one Sort (list) and the one Arrange (map).
   // ⇅ Group by is the shared filter's (List: Role by default; the Map its own default where it has no Last name).
@@ -690,12 +699,12 @@ export function GuestsScreen(props: GuestsScreenProps) {
   // invisible, a failure that looked like "not found") — and a tap still folds it (owner 2026-11-03, "i cannot
   // collapse the search results group"): the narrowed list keeps its own folds, scoped to that narrowing.
   // 🔒 a-filtered-group-folds.test.ts
-  const filtered = Boolean(plusFilter || replyFilter || paxPick);
+  const filtered = Boolean(plusFilter || replyFilter || paxPick || invitedKey);
   const paxNarrowing = paxPick ? `pax:${paxPick.id}:${paxPick.side}` : null;
   const narrowing = narrowingOf({
     q,
     show: replyFilter ?? null,
-    plus: [plusFilter, paxNarrowing].filter(Boolean).join('|') || null,
+    plus: [plusFilter, paxNarrowing, invitedKey ? `invited:${invitedKey}` : null].filter(Boolean).join('|') || null,
     group: view,
   });
   const [narrowFolds, setNarrowFolds] = useState<NarrowFolds>(NO_FOLDS);
@@ -1215,7 +1224,14 @@ export function GuestsScreen(props: GuestsScreenProps) {
   // ── The counts (they count on load and on change — rule 2).
   // The counts are read off the SAME list the rows are drawn from (`roster`),
   // never a second read — so "List N" and "N attending" equal the rows below.
+  // 🎉 With an "Invited to" part picked, the header's counts are that part's people (owner 30 Nov: "the count on the header
+  // will be for where they are invited to"). "Send N invites" is the whole list's send run, and the Guests tab's trail
+  // is everyone — so those two keep reading the whole roster.
   const stats = rosterStats(roster);
+  const shownStats =
+    invitedKey && invitedModel
+      ? { ...rosterStats(roster.filter((g) => invitedKeyMatches(g, invitedKey, invitedModel))), toInvite: stats.toInvite }
+      : stats;
   // 🪑 "+1s: N named · M no name yet" — the filter's own rows, counted (`plusOneTally`); none drawn with no +1s.
   const plusTally = plusOneTally(roster);
   const shown = visible.filter((g) => countsTowardEvent(g)).length;
@@ -1234,7 +1250,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
      word is still the door to exactly those guests (`pickReply`, `data-reply-filter`); "To invite" is the "Send N
      invites" button (the ONE send run, `/guests/send`); "+1s" and "Asking to join" are one extra line, only when there
      are any. Same numbers, same doors, same hrefs. 🔒 the-summary-carousel-holds-the-doors.test.ts */
-  const pct = (n: number) => (stats.total ? (n / stats.total) * 100 : 0);
+  const pct = (n: number) => (shownStats.total ? (n / shownStats.total) * 100 : 0);
   /** One worded count — the number, then its word; the door to exactly those guests. An exception (no reply, can't
       come) carries its colour only while it is more than none. */
   const wordDoor = (f: ReplyFilter, value: number, id: string, word: string, tone: '' | 'wait' | 'no' = '') => (
@@ -1294,13 +1310,13 @@ export function GuestsScreen(props: GuestsScreenProps) {
     ) : null;
   const plusAll = plusTally.named + plusTally.unnamed;
   const summary = (
-    <div className={styles.sum} data-guests-summary="" style={{ '--gs-yes': pct(stats.yes), '--gs-no': pct(stats.no), '--gs-none': pct(stats.none) } as React.CSSProperties}>
+    <div className={styles.sum} data-guests-summary="" style={{ '--gs-yes': pct(shownStats.yes), '--gs-no': pct(shownStats.no), '--gs-none': pct(shownStats.none) } as React.CSSProperties}>
       <div className={styles.sumTop}>
         <span className={styles.sumBig}>
           <b>
-            <Count value={stats.total} id="gs-total" />
+            <Count value={shownStats.total} id="gs-total" />
           </b>{' '}
-          {stats.total === 1 ? 'guest' : 'guests'}
+          {shownStats.total === 1 ? 'guest' : 'guests'}
           <InfoTip label="About the count" labelClassName="sr-only" className={styles.sumTip}>
             Counted from the list just now. Tap a word to see just those guests; again to see everyone.
           </InfoTip>
@@ -1314,17 +1330,17 @@ export function GuestsScreen(props: GuestsScreenProps) {
         <i data-arc="no" />
       </span>
       <div className={styles.sumWords} data-roster-replies="">
-        {wordDoor('attending', stats.yes, 'gs-yes', RSVP_LIST_WORDS.attending.toLowerCase())}
+        {wordDoor('attending', shownStats.yes, 'gs-yes', RSVP_LIST_WORDS.attending.toLowerCase())}
         <span aria-hidden> · </span>
-        {wordDoor('declined', stats.no, 'gs-no', RSVP_LIST_WORDS.declined.toLowerCase(), 'no')}
+        {wordDoor('declined', shownStats.no, 'gs-no', RSVP_LIST_WORDS.declined.toLowerCase(), 'no')}
         <span aria-hidden> · </span>
-        {wordDoor('none', stats.none, 'gs-none', RSVP_LIST_WORDS.pending.toLowerCase(), 'wait')}
+        {wordDoor('none', shownStats.none, 'gs-none', RSVP_LIST_WORDS.pending.toLowerCase(), 'wait')}
         {/* 🤷 "· 2 maybe" — only when someone still holds a Maybe from before it was retired, so the words add up to
             "N guests". The same door as the others: a tap shows exactly them. */}
-        {stats.maybe > 0 ? (
+        {shownStats.maybe > 0 ? (
           <>
             <span aria-hidden> · </span>
-            {wordDoor('maybe', stats.maybe, 'gs-maybe', RSVP_LIST_WORDS.maybe.toLowerCase(), 'wait')}
+            {wordDoor('maybe', shownStats.maybe, 'gs-maybe', RSVP_LIST_WORDS.maybe.toLowerCase(), 'wait')}
           </>
         ) : null}
       </div>
@@ -1524,6 +1540,23 @@ export function GuestsScreen(props: GuestsScreenProps) {
                 setPlusFilter(next);
                 window.scrollTo({ top: 0 });
               },
+            }
+          : null
+      }
+      /* 🎉 "Invited to" counts follow Show and +1s — the people who will actually go to that part. */
+      invited={
+        invitedModel
+          ? {
+              options: invitedOptions(invitedModel).map((o) => ({ key: o.key, label: o.label })),
+              line: (key) =>
+                invitedTallyLine(
+                  invitedTally(
+                    roster.filter((g) => replyFilterMatches(g, replyFilter) && plusOneFilterMatches(g, plusFilter)),
+                    key,
+                    invitedModel,
+                  ),
+                  key,
+                ),
             }
           : null
       }
@@ -2212,9 +2245,9 @@ export function GuestsScreen(props: GuestsScreenProps) {
               doors={
                 measured && gview === 'map'
                   ? [
-                      pinDoor('attending', stats.yes, 'gs-pin-yes', RSVP_ROW_WORDS.attending, Check),
-                      pinDoor('declined', stats.no, 'gs-pin-no', RSVP_ROW_WORDS.declined, X),
-                      pinDoor('none', stats.none, 'gs-pin-none', RSVP_ROW_WORDS.pending, CircleHelp),
+                      pinDoor('attending', shownStats.yes, 'gs-pin-yes', RSVP_ROW_WORDS.attending, Check),
+                      pinDoor('declined', shownStats.no, 'gs-pin-no', RSVP_ROW_WORDS.declined, X),
+                      pinDoor('none', shownStats.none, 'gs-pin-none', RSVP_ROW_WORDS.pending, CircleHelp),
                     ]
                   : []
               }
@@ -2250,7 +2283,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
               {q || filtered ? (
                 <p className={`${styles.counts} ${styles.mute} ${styles.shownLine}`} data-roster-shown="">
                   <span>
-                    <Count value={shown} id="gs-shown" /> of {formatCount(stats.total)} shown
+                    <Count value={shown} id="gs-shown" /> of {formatCount(shownStats.total)} shown
                   </span>
                   {filtered ? (
                     <button

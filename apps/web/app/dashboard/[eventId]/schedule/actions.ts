@@ -28,6 +28,7 @@ import {
   type SeedCeremonyType,
 } from '@/lib/schedule';
 import { fetchGuestsByEvent } from '@/lib/guests';
+import { isInvitedToBlock } from '@/lib/guest-invited-to';
 import { buildEmceeScript } from '@/lib/emcee-script';
 import { buildRunOfShowSeed } from '@/lib/schedule-run-of-show';
 import { APPROVE_ALL_MAX, computeRetimePatches } from '@/lib/schedule-ros';
@@ -489,6 +490,8 @@ export async function updateScheduleBlock(formData: FormData) {
     egress_minutes_after?: number | null;
     call_lead_minutes?: number;
     on_invitation?: boolean;
+    guest_part?: string | null;
+    required?: boolean;
     photo_who?: string;
     photo_when?: string;
     is_optional?: boolean;
@@ -631,6 +634,25 @@ export async function updateScheduleBlock(formData: FormData) {
       if ((was as { on_invitation?: boolean } | null)?.on_invitation !== true) throw new Error(ONLY_HOSTS_SHOW_GUESTS);
     }
   }
+
+  // 👥 The guest part a chapter the couple added counts (migration 20271370448938): one of the five guest-part words or
+  // none. The database refuses it on a moment, on Prep or on a default chapter, so a refused save shows as failed.
+  const guestPartRaw = formData.get('guest_part');
+  if (guestPartRaw !== null) {
+    const part = String(guestPartRaw);
+    if (part !== '' && !isInvitedToBlock(part)) {
+      throw new Error('Invalid guest part');
+    }
+    patch.guest_part = part === '' ? null : part;
+  }
+  // ✅ Required: guests cannot untick it on the RSVP. Only a chapter on the invitation (the database refuses the rest),
+  // and only the people who may put a chapter on the invitation. Taking a chapter off the invitation drops it.
+  const requiredRaw = formData.get('required');
+  if (requiredRaw !== null) {
+    patch.required = requiredRaw === 'true' || requiredRaw === 'on';
+    if (patch.required === true && !(await mayShowToGuests(supabase, user.id, eventId))) throw new Error(ONLY_HOSTS_SHOW_GUESTS);
+  }
+  if (patch.on_invitation === false) patch.required = false;
 
   // 🕑 "About 3:15" · "2:15/2:30" (migration 20271303051692) — read only when posted.
   const shapePatch = timeShapeFrom(formData);

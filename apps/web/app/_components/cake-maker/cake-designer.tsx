@@ -62,6 +62,7 @@ export function CakeDesigner({
   onSent,
   start = null,
   seed,
+  preview = false,
 }: {
   threadId: string;
   onClose: () => void;
@@ -71,6 +72,8 @@ export function CakeDesigner({
   start?: CakeDesignerStart | null;
   /** Labs only — the shop's read without a call. */
   seed?: CakeOpenRead | 'failed';
+  /** 🛡 Admin › Studio › Makers: a Setnayan admin opens the maker on a sample shop. Send is off — nothing is posted. */
+  preview?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   useModalA11y({ open: true, onClose, containerRef: ref });
@@ -91,7 +94,7 @@ export function CakeDesigner({
     <div className={css.over} data-cake-designer="">
       <div ref={ref} className={css.root} role="dialog" aria-modal="true" aria-labelledby="cake-designer-h" tabIndex={-1}>
         {read.s === 'ok' ? (
-          <Designer data={read.data} threadId={threadId} start={start} onClose={onClose} onSent={onSent} />
+          <Designer data={read.data} threadId={threadId} start={start} onClose={onClose} onSent={onSent} preview={preview} />
         ) : (
           <>
             <Head shop={read.s === 'failed' ? null : 'Opening…'} onClose={onClose} />
@@ -140,7 +143,7 @@ function Head({ shop, sub, onClose, onReset }: { shop: string | null; sub?: stri
   );
 }
 
-function Designer({ data, threadId, start, onClose, onSent }: { data: CakeOpenRead; threadId: string; start: CakeDesignerStart | null; onClose: () => void; onSent?: () => void }) {
+function Designer({ data, threadId, start, onClose, onSent, preview = false }: { data: CakeOpenRead; threadId: string; start: CakeDesignerStart | null; onClose: () => void; onSent?: () => void; preview?: boolean }) {
   const o = data.options;
   const offer = useMemo(() => cakeOfferOf(o), [o]);
   const fresh = useCallback(
@@ -185,7 +188,7 @@ function Designer({ data, threadId, start, onClose, onSent }: { data: CakeOpenRe
 
   const overCap = config.colours.length > o.colourPick;
   const doSend = async () => {
-    if (overCap || send.s === 'sending') return;
+    if (preview || overCap || send.s === 'sending') return;
     setSend({ s: 'sending' });
     try {
       const r = await cakeAction({ op: 'send', threadId, config, cardId });
@@ -453,7 +456,11 @@ function Designer({ data, threadId, start, onClose, onSent }: { data: CakeOpenRe
                   <b data-cake-total="">{design.estimateCentavos != null ? formatCentavosPhp(design.estimateCentavos) : `+${formatCentavosPhp(design.extrasCentavos)} in extras`}</b>
                   <small>{design.estimateCentavos != null ? `An estimate until ${data.shopName} quotes` : `${data.shopName} quotes the price`}</small>
                 </div>
-                <ActionButton tone="brand" main icon={Send} label={send.s === 'sending' ? 'Sending…' : send.s === 'failed' ? 'Send again' : `Send to ${data.shopName}`} onClick={doSend} disabled={overCap || send.s === 'sending'} data-cake-send="" />
+                {preview ? (
+                  <ActionButton tone="neutral" icon={Send} label="Preview: sending is off" disabled data-cake-preview="" />
+                ) : (
+                  <ActionButton tone="brand" main icon={Send} label={send.s === 'sending' ? 'Sending…' : send.s === 'failed' ? 'Send again' : `Send to ${data.shopName}`} onClick={doSend} disabled={overCap || send.s === 'sending'} data-cake-send="" />
+                )}
               </>
             )}
             {send.s === 'failed' ? (

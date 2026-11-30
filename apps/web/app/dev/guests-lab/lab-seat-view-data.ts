@@ -32,3 +32,6 @@ export const LAB_SEAT_BOOTHS: Lab3DBooth[] = [
   } as Lab3DBooth,
 ];
 
+
+/** The lab's booked suppliers: the booth's supplier, plus one booked with no booth (it is still listed). */
+export const LAB_SEAT_SUPPLIERS: string[] = ['Lab Lechon House', 'Lab Films'];

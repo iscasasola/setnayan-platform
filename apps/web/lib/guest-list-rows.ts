@@ -59,6 +59,8 @@ export const GUEST_LIST_ROW_FIELDS = [
   'relation',
   // 🧍 The pair is ONE row (owner 2026-10-27): the holder's row draws "Represented by …" and carries the proxy's reply.
   'represented_by_guest_id',
+  // 🎉 "Invited to" in Show & sort filters by it and counts it (`lib/guest-invited-to.ts`) — the parts, never a person's private data.
+  'invited_to_blocks',
 ] as const satisfies readonly (keyof GuestRow)[];
 
 export type GuestListRow = Pick<GuestRow, (typeof GUEST_LIST_ROW_FIELDS)[number]>;
@@ -70,6 +72,8 @@ export function toGuestListRow(g: GuestRow): GuestListRow {
   // Arrays the search spreads must be arrays, never null.
   out.extra_roles = g.extra_roles ?? [];
   out.custom_tags = g.custom_tags ?? [];
+  // A column not read stays null so `effectiveInvitedTo` falls back to the role's default; a saved list is kept as saved.
+  out.invited_to_blocks = g.invited_to_blocks ?? null;
   return out as GuestListRow;
 }
 

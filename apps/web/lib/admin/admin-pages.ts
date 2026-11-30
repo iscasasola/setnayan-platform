@@ -349,6 +349,9 @@ export const ADMIN_MERGED_PAGES: readonly AdminMergedPage[] = [
         queue: 'social-queue',
         match: ['/admin/studio?tab=social-queue', '/admin/social-queue'],
       }),
+      // 📣 Walkthrough 4 (1 Dec 2026): with no view of its own, `?tab=facebook-ads` fell to the bare `/admin/studio`
+      // match and the header read "Studio · Website" over the Facebook ads surface.
+      v('facebook-ads', 'Facebook ads', '/admin/studio?tab=facebook-ads', { kindGroup: 'Stories & social' }),
     ],
   },
   {

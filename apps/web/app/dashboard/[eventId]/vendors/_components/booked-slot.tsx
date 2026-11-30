@@ -28,6 +28,8 @@ import { readBookedRoomSizes } from '@/lib/booked-room.server';
 import { readCrewCalls, readScheduleMarks } from '@/lib/supplier-schedule-marks.server';
 import { readBookedSchedule } from '@/lib/booked-call-times.server';
 import { readTradeChapters } from '@/lib/trade-chapters';
+import { fetchGuestsByEventMeasured } from '@/lib/guests';
+import { chaptersWithGuestCounts } from '@/lib/guest-chapter-parts';
 import { readOpenDateChange } from '@/lib/date-change.server';
 import { readEventServiceCounts } from '@/lib/supplier-count.server';
 import { ROOM_SIZE_GROUPS, bookedView, type BookedFacts } from '@/lib/booked-rows';
@@ -72,7 +74,7 @@ export async function BookedSlot({
   // Started here so it runs alongside the batch below (which keeps its own shape), awaited after it.
   const favoritesRead =
     user && bookedIds.length > 0 ? offerHostFavorites(createAdminClient(), user.id, eventId) : Promise.resolve(null);
-  const [money, plans, rooms, dateChange, schedule, marks, trade, crewCalls, counts] = await Promise.all([
+  const [money, plans, rooms, dateChange, schedule, marks, trade, guestRead, crewCalls, counts] = await Promise.all([
     isBudgetTruthEnabled() ? resolveEventMoneySettled(supabase, eventId) : Promise.resolve(unreadEventMoney()),
     readBookedPlans(supabase, eventId, bookedIds),
     readBookedRoomSizes(supabase, venueShops),
@@ -83,11 +85,14 @@ export async function BookedSlot({
     scheduleShared && bookedIds.length > 0 ? readScheduleMarks(supabase, eventId) : Promise.resolve(undefined),
     // 📖 Each trade's usual chapters — "Which chapters will they serve?" starts from them (owner 2026-11-04).
     scheduleShared && bookedIds.length > 0 ? readTradeChapters(supabase) : Promise.resolve({ ok: false as const }),
+    // 🎉 The guests of each chapter (owner 30 Nov: "this also applies to the services each supplier sets their chapter to").
+    scheduleShared && bookedIds.length > 0 ? fetchGuestsByEventMeasured(supabase, eventId) : Promise.resolve(null),
     // 🕕 Each supplier's own Crew call (owner 16 Nov "SCHEDULE MODEL") — apart from On site from, same batch.
     scheduleShared && bookedIds.length > 0 ? readCrewCalls(supabase, eventId) : Promise.resolve(undefined),
     // 🧮 "Who they count" per per-head service (owner 2026-11-04) — one request, in the same batch.
     bookedIds.length > 0 ? readEventServiceCounts(supabase, eventId) : Promise.resolve(null),
   ]);
+  const scheduleChapters = chaptersWithGuestCounts(schedule, guestRead);
   const favorites = await favoritesRead;
   const list = buildBudgetList(money);
   const view = bookedView({
@@ -100,7 +105,7 @@ export async function BookedSlot({
     callTimes: schedule === undefined ? undefined : schedule === null ? null : schedule.callTimes,
     marks,
     crewCalls,
-    chapters: schedule === undefined ? undefined : schedule === null ? null : schedule.chapters,
+    chapters: scheduleChapters,
     tradeChapters: trade.ok ? trade.byCategory : null,
   });
   if (favorites) {

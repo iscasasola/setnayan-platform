@@ -9,13 +9,13 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 8456
+# facts: 8468
 #   schema    4
 #   rls       0
 #   rlsforce  0
-#   tpriv     676
-#   col       6111
-#   policy    1222
+#   tpriv     677
+#   col       6121
+#   policy    1223
 #   view      10
 #   func      433
 #
@@ -463,6 +463,7 @@ tpriv	public.shop_gift_stock_entries|authenticated	S
 tpriv	public.shop_papic_wallet_entries|authenticated	S
 tpriv	public.shop_seals|authenticated	S
 tpriv	public.signup_attributions|authenticated	S
+tpriv	public.signup_sources|authenticated	S
 tpriv	public.site_visit_days|authenticated	S
 tpriv	public.site_widgets|anon	SIUD
 tpriv	public.site_widgets|authenticated	SIUD
@@ -2096,6 +2097,7 @@ col	public.event_schedule_blocks.egress_minutes_after	anon=SIU authenticated=SIU
 col	public.event_schedule_blocks.end_at	anon=SIU authenticated=SIU
 col	public.event_schedule_blocks.event_id	anon=SIU authenticated=SIU
 col	public.event_schedule_blocks.follows_block_id	anon=SIU authenticated=SIU
+col	public.event_schedule_blocks.guest_part	anon=SIU authenticated=SIU
 col	public.event_schedule_blocks.hours_vendor_id	anon=SIU authenticated=SIU
 col	public.event_schedule_blocks.ingress_minutes_before	anon=SIU authenticated=SIU
 col	public.event_schedule_blocks.is_optional	anon=SIU authenticated=SIU
@@ -2110,6 +2112,7 @@ col	public.event_schedule_blocks.photo_when	anon=SIU authenticated=SIU
 col	public.event_schedule_blocks.photo_who	anon=SIU authenticated=SIU
 col	public.event_schedule_blocks.public_id	anon=SIU authenticated=SIU
 col	public.event_schedule_blocks.released_at	anon=SIU authenticated=SIU
+col	public.event_schedule_blocks.required	anon=SIU authenticated=SIU
 col	public.event_schedule_blocks.responsible_party	anon=SIU authenticated=SIU
 col	public.event_schedule_blocks.responsible_vendor_ids	anon=SIU authenticated=SIU
 col	public.event_schedule_blocks.run_state	anon=SIU authenticated=SIU
@@ -2357,6 +2360,7 @@ col	public.event_vendor_booth_posters.poster_ref	anon=SIU authenticated=SIU
 col	public.event_vendor_booth_posters.updated_at	anon=SIU authenticated=SIU
 col	public.event_vendor_booth_posters.updated_by	anon=SIU authenticated=SIU
 col	public.event_vendor_booth_posters.vendor_profile_id	anon=SIU authenticated=SIU
+col	public.event_vendor_count_rules.chapter_ids	anon=- authenticated=SIU
 col	public.event_vendor_count_rules.event_id	anon=- authenticated=SIU
 col	public.event_vendor_count_rules.event_vendor_id	anon=- authenticated=SIU
 col	public.event_vendor_count_rules.group_ids	anon=- authenticated=SIU
@@ -4789,6 +4793,12 @@ col	public.signup_attributions.user_id	anon=- authenticated=S
 col	public.signup_attributions.utm	anon=- authenticated=S
 col	public.signup_attributions.vendor_profile_id	anon=- authenticated=S
 col	public.signup_attributions.via	anon=- authenticated=S
+col	public.signup_sources.created_at	anon=- authenticated=S
+col	public.signup_sources.fbclid_present	anon=- authenticated=S
+col	public.signup_sources.user_id	anon=- authenticated=S
+col	public.signup_sources.utm_campaign	anon=- authenticated=S
+col	public.signup_sources.utm_medium	anon=- authenticated=S
+col	public.signup_sources.utm_source	anon=- authenticated=S
 col	public.site_visit_days.country	anon=- authenticated=S
 col	public.site_visit_days.day	anon=- authenticated=S
 col	public.site_visit_days.device	anon=- authenticated=S
@@ -5093,6 +5103,7 @@ col	public.users.followers_count	anon=S authenticated=SU
 col	public.users.id	anon=S authenticated=SU
 col	public.users.is_internal	anon=S authenticated=SU
 col	public.users.is_team_member	anon=S authenticated=SU
+col	public.users.is_test_account	anon=S authenticated=SU
 col	public.users.last_ghost_check_at	anon=S authenticated=SU
 col	public.users.last_login_at	anon=S authenticated=SU
 col	public.users.last_name	anon=S authenticated=SU
@@ -7626,6 +7637,7 @@ policy	public.shop_papic_wallet_entries|shop_papic_wallet_entries_vendor_read	mo
 policy	public.shop_seals|shop_seals_admin_write	mode=PERMISSIVE cmd=ALL roles=authenticated using=( SELECT is_admin() AS is_admin) check=( SELECT is_admin() AS is_admin)
 policy	public.shop_seals|shop_seals_own_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(( SELECT is_admin() AS is_admin) OR (vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids))) check=NULL
 policy	public.signup_attributions|signup_attributions_own_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(user_id = ( SELECT auth.uid() AS uid)) check=NULL
+policy	public.signup_sources|signup_sources_own_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(user_id = ( SELECT auth.uid() AS uid)) check=NULL
 policy	public.site_visit_days|site_visit_days_admin_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=( SELECT is_admin() AS is_admin) check=NULL
 policy	public.site_widgets|site_widgets_admin_write_insert	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=( SELECT is_admin() AS is_admin)
 policy	public.site_widgets|site_widgets_admin_write_update	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=( SELECT is_admin() AS is_admin) check=( SELECT is_admin() AS is_admin)

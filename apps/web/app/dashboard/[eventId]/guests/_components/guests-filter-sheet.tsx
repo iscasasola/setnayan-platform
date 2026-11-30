@@ -34,6 +34,8 @@ export type GuestsFilterSheetProps = {
   hasSides: boolean;
   /** 🪑 The List's own +1 narrowing — null when the list has no +1s (the dropdown is not drawn). */
   plus: { value: PlusOneFilter | null; onPick: (next: PlusOneFilter | null) => void } | null;
+  /** 🎉 The people a pick of "Invited to" shows — null = every part. Follows the Show and +1s picks. */
+  invited: { options: { key: string; label: string }[]; line: (part: string | null) => string } | null;
   /** 📥 "Asking to join · N" inside Show (the couple, R4 slice 11) — null when it is not offered. */
   asking: { label: string; on: boolean; onPick: () => void } | null;
   /** 🍽 One row per PER-HEAD service — "Catering ▾ Everyone · Counted · Not counted" (owner 2026-11-12,

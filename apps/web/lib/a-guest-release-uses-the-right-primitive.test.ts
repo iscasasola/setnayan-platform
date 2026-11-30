@@ -136,16 +136,14 @@ test('the release action posts no amount and passes none to the RPC', () => {
   );
 });
 
-test('the release form renders no amount input', () => {
+test('the release button is OFF the guest sheet (owner-approved drawing, 1 Dec 2026)', () => {
+  // Owner, 1 Dec 2026: a guest's purchase is their own credits, and they choose
+  // "Everyone here" AT THE TILL instead (ruling a); unused own credits expire
+  // with the event (ruling b). The §7b give-back button was listed as removed
+  // on the drawing he approved. The action above stays, and keeps its guards.
   const code = codeOf(BUY_SHELL);
-  const section = code.slice(code.indexOf('function ReleaseSection'));
-  assert.ok(section.length > 0, 'ReleaseSection not found');
-  const names = [...section.matchAll(/<input[^>]*name="([^"]+)"/g)].map((m) => m[1]).sort();
-  assert.deepEqual(
-    names,
-    ['return_to', 'seat_token'],
-    `the release form posts ${JSON.stringify(names)} — one button, no amount`,
-  );
+  assert.ok(!/releaseGuestDedicatedShots/.test(code), 'the give-back button is back on the sheet');
+  assert.ok(!/function ReleaseSection/.test(code), 'the give-back section is back on the sheet');
 });
 
 // ── 4 · ONE definition of how many credits can move ────────────────────────

@@ -116,7 +116,7 @@ test('4 · the keys round-trip, and two services of one trade are told apart', (
 test('5 · the screen narrows by it, every clear drops it, and "· N applied" counts it', () => {
   const screen = read(`${GUESTS}/_components/guests-screen.tsx`);
   assert.match(screen, /paxFilterMatches\(g, paxPick, paxServices\)/);
-  assert.match(screen, /const filtered = Boolean\(plusFilter \|\| replyFilter \|\| paxPick\);/);
+  assert.match(screen, /const filtered = Boolean\(plusFilter \|\| replyFilter \|\| paxPick \|\| invitedKey\);/);
   assert.equal((screen.match(/setPaxPick\(null\);/g) ?? []).length, 2, 'Clear all and × Clear each drop the pax pick');
   const panel = read(`${GUESTS}/_components/guests-filter-panel.tsx`);
   assert.match(panel, /\+ \(pax\?\.value \? 1 : 0\)/);

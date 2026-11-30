@@ -64,7 +64,10 @@ export function LabSeatingWithDryRun({
   check,
   run,
   arrange = null,
+  real = null,
 }: {
+  /** 💍 `&couple=1`: the shipped builder's preview of the sample, per scope (lab-seats-march.tsx). */
+  real?: { unseated: ArrangeView | null; everyone: ArrangeView | null } | null;
   editorProps: EditorProps;
   check: 'ok' | 'fail';
   run: DryRunView;
@@ -87,12 +90,12 @@ export function LabSeatingWithDryRun({
             preview: async (_eventId, opts) => {
               await new Promise((r) => setTimeout(r, arrange === 'slow' ? 600_000 : 600));
               if (arrange === 'fail') throw new Error('lab: no plan');
-              return labArrangeView(editorProps, new Set(opts.lockedTableIds ?? []));
+              return real?.[opts.scope === 'everyone' ? 'everyone' : 'unseated'] ?? labArrangeView(editorProps, new Set(opts.lockedTableIds ?? []));
             },
             accept: async () => NOTHING,
           }
         : null,
-    [arrange, editorProps],
+    [arrange, editorProps, real],
   );
   const writes = useMemo(
     (): SeatFloorWrites | null =>

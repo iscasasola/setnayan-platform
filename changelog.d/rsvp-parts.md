@@ -1,3 +1,5 @@
 The RSVP asks which parts a guest will be at. After "Joyfully accepts", an invitation with two or more chapters shows "Which parts will you be at?" with everything the guest is invited to ticked; they untick a part they can't attend, and the answers are saved per part. A part the host marked Required is ticked and locked, and "I can't make it" no longer offers it. Guests → Show & sort → "Invited to" now reads the same parts the guest card shows (the event's chapters, else the five fixed words), and each part reads "N going · M not replied"; a guest who has not replied counts as invited. No migration beyond #8580.
 
 SPEC IMPACT: None — owner-approved drawing v4 frames 1 and 3 (30 Nov).
+
+Regenerated `lib/ugat/screens.generated.json` (`pnpm ugat:screens`): six Guests-area screens (guests, guests/claims, guests/send, seating, seating/chart, dev/guests-lab) gained `guest_chapter_replies` because they load `lib/guest-chapter-invites.ts`, which now reads each guest's answer per part for the Invited to filter.

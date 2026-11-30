@@ -18,7 +18,10 @@
  *
  * 🔒 admin/studio/makers-open-for-admins-only.test.ts
  */
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useModalA11y } from '@/lib/use-modal-a11y';
+import { usePortalHost } from '@/lib/use-portal-host';
 import { ArrowUpRight, Cake, Footprints, Shirt, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { cakeShopTemplate } from '@/lib/cake-maker';
@@ -89,19 +92,7 @@ function MakerPreview({ makerKey, onClose }: { makerKey: MakerKey; onClose: () =
         </Suspense>
       );
     case 'gown':
-      return (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-paper" role="dialog" aria-modal="true" aria-label="Gown Maker, admin preview" data-admin-maker-open="gown">
-          <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-ink/10 bg-paper px-4 py-2">
-            <p className="text-sn-sm text-ink/70">Admin preview · {MAKERS_PREVIEW_SHOP}</p>
-            <ActionButton tone="neutral" icon={X} label="Close" onClick={onClose} />
-          </div>
-          <div className="mx-auto max-w-[1200px] p-4">
-            <Suspense fallback={<div className="sn-frame skeleton h-96" aria-busy="true" />}>
-              <GownDesigner seed={gownSeed} fabrics={fabrics} onDone={onClose} />
-            </Suspense>
-          </div>
-        </div>
-      );
+      return <GownPreview seed={gownSeed} fabrics={fabrics} onClose={onClose} />;
     case 'shoe':
       return null; // prototype only — `canOpenMaker` never lets this through
     default: {
@@ -109,6 +100,28 @@ function MakerPreview({ makerKey, onClose }: { makerKey: MakerKey; onClose: () =
       return never;
     }
   }
+}
+
+/** The Gown Maker has no modal of its own, so its preview is one: drawn on <body> (`usePortalHost`), focus held inside. */
+function GownPreview({ seed, fabrics, onClose }: { seed: { config: ReturnType<typeof startingGownConfig>; body: ReturnType<typeof startingGownBody> }; fabrics: { id: string; label: string }[]; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const host = usePortalHost();
+  useModalA11y({ open: true, onClose, containerRef: ref });
+  if (!host) return null;
+  return createPortal(
+    <div ref={ref} className="fixed inset-0 z-50 overflow-y-auto bg-paper" role="dialog" aria-modal="true" aria-label="Gown Maker, admin preview" data-admin-maker-open="gown">
+      <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-ink/10 bg-paper px-4 py-2">
+        <p className="text-sn-sm text-ink/70">Admin preview · {MAKERS_PREVIEW_SHOP}</p>
+        <ActionButton tone="neutral" icon={X} label="Close" onClick={onClose} />
+      </div>
+      <div className="mx-auto max-w-[1200px] p-4">
+        <Suspense fallback={<div className="sn-frame skeleton h-96" aria-busy="true" />}>
+          <GownDesigner seed={seed} fabrics={fabrics} onDone={onClose} />
+        </Suspense>
+      </div>
+    </div>,
+    host,
+  );
 }
 
 function MakerRow({ icon: Icon, title, sub, line, onOpen, id }: { icon: typeof Cake; title: string; sub?: string; line: string; onOpen?: () => void; id: string }) {

@@ -16,3 +16,5 @@
   - the "✍️ Tell them more?" box and the second ask after a send.
 
 SPEC IMPACT: The Kwento camera flow changes from Flash + Story to a single invite → story (variant A, owner-approved 1 Dec 2026, drawing kwento-variant-a-2026-12-01.html). The 50-character Flash line is no longer asked from the camera.
+
+- Copy: the invite line and sheet title say "story", not "kwento" — the retired-names guard (owner 2026-09-29: only Papic and Patiktok keep custom names) fails on the word on screen.

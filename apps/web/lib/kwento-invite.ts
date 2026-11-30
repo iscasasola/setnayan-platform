@@ -129,8 +129,8 @@ export function kwentoCelebrant(eventName: string | null | undefined): string {
 export function kwentoWords(celebrant: string) {
   return {
     invite: `Tell ${celebrant} the story?`,
-    inviteSub: 'A little kwento behind this shot',
-    sheetTitle: `A kwento for ${celebrant}`,
+    inviteSub: 'The little story behind this shot',
+    sheetTitle: `A story for ${celebrant}`,
     sheetSub: 'About the photo you just took',
     placeholder: 'Right after the first dance — hindi mapigil ang tawa…',
     readFirst: `${celebrant} read it first. They may share it with your name.`,

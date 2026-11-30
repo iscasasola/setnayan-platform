@@ -39,8 +39,11 @@
 -- would have opened (lib/coordinator-grant.ts `openForTheBookedShop`): accepted, the ruled grant (COORDINATOR_AREAS),
 -- stamped with the booking, plus the same in-app notice. Never for: a host of the event; anybody who has or had a seat
 -- there (a seat a host removed stays removed; UNIQUE (event_id, user_id) holds anyway).
--- 🔒 It honours the SAME gate the app does: while the Data Privacy control `coordinator_consent_money` is ACTIVE the
--- app opens no automatic seat (isCoordinatorConsentGateEnabled), so this backfill opens none either.
+-- 🔒 It honours the SAME gate the app does (lib/coordinator-grant.ts): while the Data Privacy control
+-- `coordinator_consent_money` is ACTIVE, a seat opens only where the hosts RECORDED consent for that shop on that event
+-- (a live `coordinator_access_consents` row) — owner 30 Nov 2026, "Consent when booking". A booking without consent
+-- gets nothing; the hosts can still use the consent-gated "Promote your coordinator" form. Measured 30 Nov: the
+-- control is active on prod, so this opens a seat only where such consent exists.
 --
 -- Never applied by hand — the pipeline's `db push --include-all` applies it.
 -- ============================================================================
@@ -433,12 +436,9 @@ $$;
 DO $backfill$
 DECLARE
   v_opened INTEGER;
+  v_gated  BOOLEAN := EXISTS (SELECT 1 FROM public.data_privacy_controls
+                               WHERE control_key = 'coordinator_consent_money' AND status = 'active');
 BEGIN
-  IF EXISTS (SELECT 1 FROM public.data_privacy_controls
-              WHERE control_key = 'coordinator_consent_money' AND status = 'active') THEN
-    RAISE NOTICE 'the_seat_follows_the_booked_card: coordinator_consent_money is active — no automatic seat opened (the app opens none either)';
-    RETURN;
-  END IF;
 
   WITH due AS (
     SELECT DISTINCT ON (ev.event_id, vp.user_id)
@@ -454,6 +454,10 @@ BEGIN
                         WHERE m.event_id = ev.event_id AND m.user_id = vp.user_id)
        AND NOT EXISTS (SELECT 1 FROM public.event_members em
                         WHERE em.event_id = ev.event_id AND em.user_id = vp.user_id AND em.member_type = 'couple')
+       -- Consent first: while the gate is active, only where the hosts RECORDED consent for this shop on this event.
+       AND (NOT v_gated OR EXISTS (SELECT 1 FROM public.coordinator_access_consents c
+                                    WHERE c.event_id = ev.event_id AND c.vendor_profile_id = ev.marketplace_vendor_id
+                                      AND c.revoked_at IS NULL))
      ORDER BY ev.event_id, vp.user_id, ev.created_at
   ),
   opened AS (
@@ -483,7 +487,7 @@ BEGIN
     FROM opened o
     JOIN public.events e ON e.event_id = o.event_id;
   GET DIAGNOSTICS v_opened = ROW_COUNT;
-  RAISE NOTICE 'the_seat_follows_the_booked_card: % coordinator seat(s) opened', v_opened;
+  RAISE NOTICE 'the_seat_follows_the_booked_card: % coordinator seat(s) opened (consent gate active: %)', v_opened, v_gated;
 END
 $backfill$;
 -- ▲ BACKFILL

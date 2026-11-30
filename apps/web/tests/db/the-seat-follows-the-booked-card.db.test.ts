@@ -12,14 +12,15 @@
  *       supplier who proposes;
  *   3 · the guarded backfill opens the seat (accepted, the ruled grant, stamped with the booking, a notice) for the
  *       coordinator-card booking and NOT for the lights-card booking; un-booking closes it (reason booking_cancelled);
- *       it opens nothing while `coordinator_consent_money` is active, never touches a host, never re-opens a seat a
- *       host removed, and a second run writes nothing.
+ *       while `coordinator_consent_money` is active it opens a seat ONLY where the hosts recorded a live consent for
+ *       that shop ("Consent when booking", owner 30 Nov 2026); it never touches a host, never re-opens a seat a host
+ *       removed, and a second run writes nothing.
  * Every case asserts a VALUE, never only a row count.
  *
  * 🛡 SABOTAGE (each turns this file red; tried 30 Nov 2026): drop the `vs.category` line from booking_is_a_coordinators
  *    → 1, 2, 3, 3b red · drop the `vs.vendor_profile_id = ev.marketplace_vendor_id` guard → 1 red (another shop's card) ·
  *    put `services_make_a_coordinator(b.services)` back in supplier_proposes_only_for → 2 red · drop the consent
- *    gate's RETURN from the backfill → 3b red. (Dropping only the `NOT EXISTS … event_moderators` guard stays green:
+ *    gate's `NOT v_gated OR` consent clause from the backfill → 3b red. (Dropping only the `NOT EXISTS … event_moderators` guard stays green:
  *    UNIQUE (event_id, user_id) with ON CONFLICT DO NOTHING still keeps a removed seat removed — two locks, measured.)
  */
 import { test, before, beforeEach, after } from 'node:test';
@@ -213,14 +214,27 @@ test('3 · the backfill opens the card-booked coordinator’s seat (not the ligh
   assert.deepEqual({ removed: closed!.removed, reason: closed!.reason }, { removed: true, reason: 'booking_cancelled' });
 });
 
-test('3b · the backfill honours the consent gate, never seats a host, never re-opens a seat a host removed', async () => {
-  // The gate: while coordinator_consent_money is active, the app opens no automatic seat — nor does this.
-  const { eventId: gated } = await world();
+test('3b · under the consent gate only a consented booking gets its seat; never a host, never re-opens a seat a host removed', async () => {
+  // The gate (owner 30 Nov 2026, "Consent when booking"): while coordinator_consent_money is active, a seat opens
+  // only where the hosts RECORDED consent for that shop on that event — exactly what the app does.
+  const { eventId: gated, host: gatedHost } = await world();
   const g = await lightsShop();
   await booking(gated, g.shop, g.coordinatorCard);
+  const { eventId: consented, host: consentedHost } = await world();
+  const c = await lightsShop();
+  await booking(consented, c.shop, c.coordinatorCard);
+  const consent = (eventId: string, shopId: string, by: string, revoked = false) =>
+    db.query(
+      `INSERT INTO public.coordinator_access_consents (event_id, vendor_profile_id, consented_by_user_id, coordinator_label, scope_version, revoked_at)
+       VALUES ($1, $2, $3, 'Liwanag', 'v2', CASE WHEN $4 THEN NOW() END)`,
+      [eventId, shopId, by, revoked],
+    );
+  await consent(consented, c.shop, consentedHost);
+  await consent(gated, g.shop, gatedHost, true); // a REVOKED consent is no consent
   await gate('active');
   await db.exec(BACKFILL);
-  assert.equal(await seatOf(gated, g.owner), null, 'a seat opened while the consent gate is active');
+  assert.equal(await seatOf(gated, g.owner), null, 'a seat opened under the gate with no live consent');
+  assert.ok(await seatOf(consented, c.owner), 'the hosts consented and the gate is on — the seat must open');
   await gate('inactive');
 
   // A host whose own shop is booked on their own event is a host, not a seat.

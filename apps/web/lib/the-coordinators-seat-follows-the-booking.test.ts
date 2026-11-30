@@ -268,3 +268,22 @@ test('5 · every file that books is a door of test 3 or a named exemption whose 
   assert.match(venueRow, /category: VENUE_CATEGORY\[venue\.role\],/, 'the own-venue row is no longer a venue category');
   assert.doesNotMatch(venueRow, /contact_email|marketplace_vendor_id/, 'the own-venue row now carries a shop or a contact — it is a door');
 });
+
+test('6 · CONSENT WHEN BOOKING (owner 30 Nov 2026): under the active gate the seat opens only with the hosts’ live consent', () => {
+  const grant = code(GRANT);
+  // The gate no longer shuts every automatic seat — it asks for the hosts' recorded consent first…
+  assert.doesNotMatch(grant, /if \(await isCoordinatorConsentGateEnabled\(\)\) return \{ created: false \};/, 'the gate shuts every seat again, consent or not');
+  assert.match(
+    grant,
+    /if \(\(await isCoordinatorConsentGateEnabled\(\)\) && !\(await hostsConsentedToCoordinator\(admin, \{ eventId: params\.eventId, shopProfileId: params\.shopProfileId \?\? null, email \}\)\)\) \{\s*return \{ created: false \};/,
+    'under the gate a seat opens without the hosts’ consent',
+  );
+  // …and it sits BEFORE any seat is written.
+  const auto = grant.slice(grant.indexOf('async function autoInviteCoordinator('));
+  assert.ok(auto.indexOf('hostsConsentedToCoordinator(admin') < auto.indexOf('openForTheBookedShop(admin'), 'the seat is written before consent is asked');
+  // The consent read: a LIVE row for this event and this shop (or, no shop, this email); unread = no consent.
+  const read = grant.slice(grant.indexOf('async function hostsConsentedToCoordinator('), grant.indexOf('/** Best-effort: the invite is written'));
+  assert.match(read, /\.from\('coordinator_access_consents'\)\.select\('id'\)\.eq\('event_id', p\.eventId\)\.is\('revoked_at', null\)/, 'a revoked consent counts');
+  assert.match(read, /p\.shopProfileId \? q\.eq\('vendor_profile_id', p\.shopProfileId\) : q\.eq\('coordinator_email', p\.email\)/);
+  assert.match(read, /if \(error\) \{\s*console\.error\([\s\S]{0,140}return false;/, 'an unread consent reads as consent');
+});

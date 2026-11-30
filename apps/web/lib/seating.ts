@@ -5,6 +5,7 @@ import { compareTables, sortTables } from './table-order';
 import { rosterRoleRank } from './role-groups';
 import type { GuestRole } from './guests';
 import { isBookable, isPubliclyVisible, parseVisibility } from './vendor-visibility';
+import { isBookedStatus } from './booked-status';
 import { isVendor3dBoothActive } from './vendor-3d-booth-pricing';
 import { boothBrandedAtEvent, fetchEventBrandedBoothVendorIds } from './vendor-3d-booth-event-pricing';
 // Iteration 0053 Phase 2: the wedding seating-tier data now lives in
@@ -2203,7 +2204,7 @@ export async function fetchBooths(
       // TWO relationships to vendor_profiles (linked_vendor_profile_id and
       // marketplace_vendor_id) and an unhinted embed errors as ambiguous.
       'booth_id,event_id,booth_type,label,x_pos,y_pos,sort_order,zone,event_vendor_id,offerings,' +
-        'event_vendors(vendor_name,category,marketplace_vendor_id,vendor_profiles!marketplace_vendor_id(logo_url,tier_state,business_slug,public_visibility,booth_addon_expires_at))',
+        'event_vendors(vendor_name,category,status,marketplace_vendor_id,vendor_profiles!marketplace_vendor_id(logo_url,tier_state,business_slug,public_visibility,booth_addon_expires_at))',
     )
     .eq('event_id', eventId)
     .order('sort_order', { ascending: true })
@@ -2244,14 +2245,17 @@ export async function fetchBooths(
     public_visibility: string | null;
     booth_addon_expires_at: string | null;
   } | null;
-  type EV = { vendor_name: string; category: string; marketplace_vendor_id: string | null; vendor_profiles: VP };
+  type EV = { vendor_name: string; category: string; status: string | null; marketplace_vendor_id: string | null; vendor_profiles: VP };
   type Joined = Omit<FloorBoothRow, 'vendor'> & {
     event_vendors: EV | EV[] | null;
   };
   return (data as unknown as Joined[]).map((b) => {
     // PostgREST returns an embedded to-one as an object, but typings sometimes
     // widen it to an array — normalise to the first row either way.
-    const ev = Array.isArray(b.event_vendors) ? b.event_vendors[0] ?? null : b.event_vendors;
+    const linked = Array.isArray(b.event_vendors) ? b.event_vendors[0] ?? null : b.event_vendors;
+    // 📌 A booth carries its supplier only once the couple has BOOKED them (`isBookedStatus`, lib/booked-status.ts):
+    // a booth linked to a supplier still being considered must not name them on any map (walkthrough 29 Nov, N10).
+    const ev = linked && isBookedStatus(linked.status) ? linked : null;
     const vp = ev ? (Array.isArray(ev.vendor_profiles) ? ev.vendor_profiles[0] ?? null : ev.vendor_profiles) : null;
     return {
       booth_id: b.booth_id,

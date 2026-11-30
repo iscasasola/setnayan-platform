@@ -29,7 +29,7 @@ import {
   type RecommendedTable,
   type SeatAssignmentRow,
 } from '@/lib/seating';
-import { seatsThatStay, seatsToClear, type RestoreSeat, type SeatScope } from '@/lib/seat-plan-scope';
+import { arrangeKeeps, seatsThatStay, seatsToClear, type RestoreSeat, type SeatScope } from '@/lib/seat-plan-scope';
 import { checkAutoSeatPlan } from '@/lib/seat-plan-validator';
 import { suggestionReason, type DryRunGuest } from '@/lib/seat-plan-dry-run';
 import { WEDDING_ROLE_SET, type RoleSet } from '@/lib/role-sets';
@@ -130,9 +130,10 @@ export function buildArrangePreview(input: ArrangePreviewInput): ArrangePreview 
     }),
     ...added,
   ];
-  const closed = new Set(tables.filter((t) => t.locked === true).map((t) => t.table_id));
-  const clearRows: RestoreSeat[] = input.scope === 'all' ? seatsToClear([...input.assignments], true, closed) : [];
-  const stay = input.scope === 'all' ? seatsThatStay([...input.assignments], true, closed) : [...input.assignments];
+  // 💍 A locked table, the sweetheart table and the couple never move (`arrangeKeeps`).
+  const keeps = arrangeKeeps(tables, input.guests, roleSet.coupleRoles);
+  const clearRows: RestoreSeat[] = input.scope === 'all' ? seatsToClear([...input.assignments], true, keeps.tables, keeps.guests) : [];
+  const stay = input.scope === 'all' ? seatsThatStay([...input.assignments], true, keeps.tables, keeps.guests) : [...input.assignments];
 
   const guests: AutoSeatGuest[] = input.guests.map((g) => ({ ...g }));
   const cannotFit: AutoSeatCannotFit[] = [];
@@ -160,10 +161,12 @@ export function buildArrangePreview(input: ArrangePreviewInput): ArrangePreview 
 
   if (checkAutoSeatPlan({ tables, guests, existing: stay, added: rows, nearestVipPlusOnes: input.floor.vip_plus_ones === 'nearest' }).length > 0) return { ok: false };
 
-  // Counts.
-  const seatable = guestsStillToSeat(input.guests, new Set(), roleSet);
-  const seatableIds = new Set(seatable.map((g) => g.guest_id));
+  // Counts — everyone the plan seats, the couple included: "35 of 35", never "33 of 33" while 35 sit (N2).
   const seatedAfter = new Set([...stay.map((s) => s.guest_id), ...rows.map((r) => r.guest_id)]);
+  const seatableIds = new Set([
+    ...guestsStillToSeat(input.guests, new Set(), roleSet).map((g) => g.guest_id),
+    ...input.guests.filter((g) => g.rsvp_status !== 'declined' && keeps.guests.has(g.guest_id) && seatedAfter.has(g.guest_id)).map((g) => g.guest_id),
+  ]);
   const seated = [...seatedAfter].filter((id) => seatableIds.has(id)).length;
   // A cleared guest seated again is not a new seat.
   const before = new Set(input.assignments.map((a) => a.guest_id));
@@ -209,7 +212,7 @@ export function buildArrangePreview(input: ArrangePreviewInput): ArrangePreview 
   return {
     ok: true,
     seated,
-    coming: seatable.length,
+    coming: seatableIds.size,
     rulesBroken: solved?.violations.length ?? 0,
     wishesNotMet: cannotFit.length,
     newSeats,

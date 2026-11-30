@@ -426,7 +426,7 @@ export function TodayNextBadge({ tile }: { tile: { src: string | null; title: st
           <img src={tile.src} alt="" width={64} height={61} className="block h-[61px] w-16" />
         ) : null}
         {tile.locked ? (
-          <i aria-hidden className="absolute -bottom-0.5 -right-0.5 grid h-[22px] w-[22px] place-items-center rounded-full bg-white text-[11px] not-italic shadow">
+          <i aria-hidden className="absolute -bottom-0.5 -right-0.5 grid h-[22px] w-[22px] place-items-center rounded-full bg-frame text-[11px] not-italic shadow">
             🔒
           </i>
         ) : null}

@@ -30,7 +30,7 @@ test('1 · a chapter the couple added counts the part picked on it; none picked 
   assert.equal(guestPartsOfChapter({ name: 'Welcome brunch', kind: 'custom', guestPart: null }), null);
   assert.equal(guestPartsOfChapter({ name: 'Welcome brunch', kind: 'custom' }), null);
   assert.equal(guestPartsOfChapter({ name: 'Welcome brunch', kind: 'custom', guestPart: 'not_a_part' }), null);
-  assert.equal(guestPartsOfChapter({ name: 'Welcome brunch', kind: 'custom', guestPart: 'rehearsal_dinner' }), null, 'the rehearsal dinner has no chapter');
+  assert.deepEqual(guestPartsOfChapter({ name: 'Welcome brunch', kind: 'custom', guestPart: 'rehearsal_dinner' }), ['rehearsal_dinner'], 'a couple chapter may count the rehearsal dinner');
 });
 
 test('2 · Prep and the default chapters keep their own mapping whatever is stored on them', () => {
@@ -57,7 +57,12 @@ test('4 · the migration adds two columns and nothing else', () => {
   const sql = readFileSync(join(dir, file!), 'utf8').replace(/^\s*--.*$/gm, '');
   assert.match(sql, /ADD COLUMN IF NOT EXISTS guest_part TEXT/);
   assert.match(sql, /ADD COLUMN IF NOT EXISTS required BOOLEAN NOT NULL DEFAULT FALSE/);
-  assert.match(sql, /guest_part IN \('ceremony', 'reception', 'cocktails', 'after_party'\)/, 'one vocabulary; no rehearsal dinner');
+  assert.match(sql, /guest_part IN \('ceremony', 'reception', 'cocktails', 'after_party'\)/, 'the first migration: four words');
+  const widen = readdirSync(dir).find((f) => f.endsWith('_chapter_guest_part_allows_rehearsal_dinner.sql'));
+  assert.ok(widen, 'the widening migration is missing');
+  const w = readFileSync(join(dir, widen!), 'utf8').replace(/^\s*--.*$/gm, '');
+  assert.match(w, /guest_part IN \('ceremony', 'reception', 'cocktails', 'after_party', 'rehearsal_dinner'\)/, 'the five words of the invitation');
+  assert.match(w, /parent_block_id IS NULL\s+AND block_type = 'custom'/, 'still only a top-level chapter the couple added');
   assert.match(sql, /parent_block_id IS NULL\s+AND block_type = 'custom'/, 'a part only on a top-level chapter the couple added');
   assert.match(sql, /NOT required OR \(on_invitation AND parent_block_id IS NULL\)/, 'Required only on a chapter on the invitation');
   assert.doesNotMatch(sql, /CREATE TABLE|CREATE POLICY|GRANT |price|centavos/i, 'a second table, a policy or a money field arrived');
@@ -65,7 +70,7 @@ test('4 · the migration adds two columns and nothing else', () => {
 
 test('5 · the save: unknown part refused, Required only by those who may invite, Required drops with the invitation', () => {
   const a = read('app/dashboard/[eventId]/schedule/actions.ts');
-  assert.match(a, /\['ceremony', 'reception', 'cocktails', 'after_party'\] as const\)\.includes\(part/, 'any word is saved as a guest part');
+  assert.match(a, /!isInvitedToBlock\(part\)/, 'only one of the five invitation words is saved as a guest part');
   assert.match(a, /patch\.required === true && !\(await mayShowToGuests\(supabase, user\.id, eventId\)\)/, 'anyone can require a chapter');
   assert.match(a, /if \(patch\.on_invitation === false\) patch\.required = false;/, 'a chapter off the invitation stays required');
 });

@@ -28,6 +28,7 @@ import {
   type SeedCeremonyType,
 } from '@/lib/schedule';
 import { fetchGuestsByEvent } from '@/lib/guests';
+import { isInvitedToBlock } from '@/lib/guest-invited-to';
 import { buildEmceeScript } from '@/lib/emcee-script';
 import { buildRunOfShowSeed } from '@/lib/schedule-run-of-show';
 import { APPROVE_ALL_MAX, computeRetimePatches } from '@/lib/schedule-ros';
@@ -634,12 +635,12 @@ export async function updateScheduleBlock(formData: FormData) {
     }
   }
 
-  // 👥 The guest part a chapter the couple added counts (migration 20271370448938): one of the four chapter words or
+  // 👥 The guest part a chapter the couple added counts (migration 20271370448938): one of the five guest-part words or
   // none. The database refuses it on a moment, on Prep or on a default chapter, so a refused save shows as failed.
   const guestPartRaw = formData.get('guest_part');
   if (guestPartRaw !== null) {
     const part = String(guestPartRaw);
-    if (part !== '' && !(['ceremony', 'reception', 'cocktails', 'after_party'] as const).includes(part as 'ceremony')) {
+    if (part !== '' && !isInvitedToBlock(part)) {
       throw new Error('Invalid guest part');
     }
     patch.guest_part = part === '' ? null : part;

@@ -36,6 +36,18 @@ export const HANDLED_KEYS: readonly string[] = ['error', 'msg', ...SUCCESS_PARAM
 
 export const GENERIC_ERROR = 'Something went wrong — please try again.';
 
+/** How long an error flag waits for a page still on its loading screen before the generic toast is allowed. */
+export const PAGE_SETTLE_MS = 3000;
+
+/**
+ * ⏳ Walkthrough 4 (1 Dec 2026): wait while the page is still loading, up to `PAGE_SETTLE_MS` — the page that arrives
+ * may print the error itself (a `role="alert"`), and then it gets no second, vaguer toast. A page that is not loading
+ * is judged at once, as before.
+ */
+export function waitForPage(pageLoading: boolean, waitedMs: number): boolean {
+  return pageLoading && waitedMs < PAGE_SETTLE_MS;
+}
+
 function dec(v: string): string {
   try {
     return decodeURIComponent(v);

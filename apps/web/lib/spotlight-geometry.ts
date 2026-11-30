@@ -118,3 +118,12 @@ export function ringWhileUnlit(targetOnPage: boolean, missingForMs: number, grac
   if (targetOnPage) return 'clear';
   return missingForMs > graceMs ? 'clear' : 'hold';
 }
+
+/**
+ * ✕ WHERE SKIP ENDS (walkthrough 4, 1 Dec 2026): the tour simply closes — never the "You’re set 🎉 · Done" card, which
+ * congratulated a person for a tour they had just declined. The tick-box card ("shows until ticked", owner 12 Nov) is
+ * the one exception: it is the only place that tour can be ticked away, so Skip still leads to it.
+ */
+export function skipEnds(untilTicked: boolean): 'close' | 'card' {
+  return untilTicked ? 'card' : 'close';
+}

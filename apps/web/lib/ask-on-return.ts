@@ -56,6 +56,37 @@ export function askOnReturnStep(
 }
 
 /**
+ * ☝ ONE QUESTION ON THE PAGE AT A TIME (walkthrough 4, 1 Dec 2026). The Guest list row and the open guest card each
+ * mount their own invite cell, so each kept its own question: a copy in the row and another in the card stacked two
+ * identical "Did you send …?" boxes, and "Not yet" closed the top one to reveal the other — it looked as if Not yet
+ * did nothing, over a card that had asked nothing. Arming one now disarms every other on the page: the question is
+ * about the LAST thing the host took out of Setnayan.
+ */
+export type AskRegistry = {
+  /** Add an asker; returns its own `armed()` and a way to leave. */
+  join: (disarm: () => void) => { armed: () => void; leave: () => void };
+};
+
+export function createAskRegistry(): AskRegistry {
+  const askers = new Set<() => void>();
+  return {
+    join(disarm) {
+      askers.add(disarm);
+      return {
+        armed: () => {
+          for (const other of askers) if (other !== disarm) other();
+        },
+        leave: () => {
+          askers.delete(disarm);
+        },
+      };
+    },
+  };
+}
+
+const PAGE_ASKERS = createAskRegistry();
+
+/**
  * `arm()` right after a press that leaves; `asking` turns true when the host
  * comes back; `settle()` closes the question (Sent or Not yet).
  */
@@ -69,13 +100,29 @@ export function useAskOnReturn(): { arm: () => void; asking: boolean; settle: ()
     if (next.ask) setAsking(true);
   }, []);
 
+  const seat = useRef<{ armed: () => void; leave: () => void } | null>(null);
+  useEffect(() => {
+    const me = PAGE_ASKERS.join(() => {
+      state.current = RETURN_IDLE;
+      setAsking(false);
+    });
+    seat.current = me;
+    return () => {
+      me.leave();
+      seat.current = null;
+    };
+  }, []);
+
   useEffect(() => {
     const onVis = () => step({ kind: document.visibilityState === 'hidden' ? 'hidden' : 'visible' });
     document.addEventListener('visibilitychange', onVis);
     return () => document.removeEventListener('visibilitychange', onVis);
   }, [step]);
 
-  const arm = useCallback(() => step({ kind: 'arm' }), [step]);
+  const arm = useCallback(() => {
+    seat.current?.armed();
+    step({ kind: 'arm' });
+  }, [step]);
   const settle = useCallback(() => {
     step({ kind: 'settle' });
     setAsking(false);

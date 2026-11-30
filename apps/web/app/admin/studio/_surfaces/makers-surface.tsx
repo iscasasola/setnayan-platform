@@ -126,7 +126,7 @@ function GownPreview({ seed, fabrics, onClose }: { seed: { config: ReturnType<ty
 
 function MakerRow({ icon: Icon, title, sub, line, onOpen, id }: { icon: typeof Cake; title: string; sub?: string; line: string; onOpen?: () => void; id: string }) {
   return (
-    <li className={`flex items-center gap-3 p-3 ${onOpen ? 'sn-frame' : 'rounded-xl border border-dashed border-ink/15 text-ink/55'}`} data-admin-maker={id}>
+    <li className={`flex items-center gap-3 p-3 sn-frame ${onOpen ? '' : 'opacity-70'}`} data-admin-maker={id}>
       <Icon aria-hidden className="h-5 w-5 flex-none text-ink/70" />
       <div className="min-w-0 flex-1">
         <p className="text-sn-md font-semibold text-ink">

@@ -18,7 +18,7 @@
  * House pieces only: ActionButton, PickMenu, PillSelector, Slider, SwitchRow, `.sn-frame`. No price is ever here.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Minus, Plus, SkipForward, Undo2, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Minus, Plus, SkipForward, Undo2, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { PillSelector } from '@/app/_components/pill-selector';
 import { Slider } from '@/app/_components/slider';
@@ -55,6 +55,8 @@ import css from './gown-designer.module.css';
 
 /** A screen this narrow opens the maker full screen (the layout's own breakpoint). */
 const FULL_ON_OPEN = '(max-width: 899px)';
+/** A swipe on the sheet's handle this far (px) folds or opens the step; less is a tap. */
+const PEEK_SWIPE_PX = 24;
 
 export type GownDesignerState = { config: GownConfig; body: GownBody };
 export type GownDesignerProps = {
@@ -114,7 +116,20 @@ export function GownDesigner({ seed, fabrics, onChange, onDone, send, start = 'm
   // Owner, 1 Dec: the prototype's full-screen stage. A phone opens in it (the steps dock under the stage); a wide screen
   // opens with the page, and the same button switches either way.
   const [full, setFull] = useState(false);
-  useEffect(() => { setFull(window.matchMedia(FULL_ON_OPEN).matches); }, []);
+  // On a phone the stage's buttons are round icons; a wide screen has the room for their words (the prototype's row).
+  const [narrow, setNarrow] = useState(true);
+  useEffect(() => {
+    const mq = window.matchMedia(FULL_ON_OPEN), on = () => setNarrow(mq.matches);
+    setFull(mq.matches);
+    on();
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  // Full screen on a phone: the step opens folded to a peek (its name and Next), so the stage keeps the screen; a tap or
+  // a swipe up on the handle opens the whole step, a swipe down folds it again.
+  const [peek, setPeek] = useState(true);
+  const swipe = useRef<{ y: number; moved: boolean }>({ y: 0, moved: false });
+  const toggleFull = (on: boolean) => { setFull(on); if (on) setPeek(true); };
   const snap = useRef<{ i: number; s: GownStepSnap } | null>(null);
   const focusN = useRef(0);
 
@@ -292,16 +307,25 @@ export function GownDesigner({ seed, fabrics, onChange, onDone, send, start = 'm
         <div className={css.stageButtons}>
           <GownStageButtons pose={pose} motion={motion} onPose={setPose} onMotion={setMotion} twirlStyle={twirl.style} onTwirlStyle={(style) => setTwirl((t) => ({ ...t, style }))}
             onTwirl={() => setTwirl((t) => ({ ...t, n: t.n + 1 }))} autoTurn={autoTurn} onAutoTurn={setAutoTurn}
-            quality={quality} onQuality={pickQuality} skin={skin} onSkin={setSkin} scene={scene} onScene={setScene} full={full} onFull={setFull} round />
+            quality={quality} onQuality={pickQuality} skin={skin} onSkin={setSkin} scene={scene} onScene={setScene} full={full} onFull={toggleFull} round={narrow} />
         </div>
       </div>
-      <section className={`sn-frame ${css.panel}`} aria-labelledby="gown-step-name">
+      <section className={`sn-frame ${css.panel}`} aria-labelledby="gown-step-name" data-peek={full && narrow && peek ? '' : undefined}>
+        {full && narrow ? (
+          <div className={css.handle}
+            onPointerDown={(e) => { swipe.current = { y: e.clientY, moved: false }; }}
+            onPointerUp={(e) => { const dy = e.clientY - swipe.current.y; if (Math.abs(dy) >= PEEK_SWIPE_PX) { swipe.current.moved = true; setPeek(dy > 0); } }}>
+            <ActionButton tone="neutral" quiet iconOnly icon={peek ? ChevronUp : ChevronDown} label={peek ? 'Show the whole step' : 'Fold the step down'}
+              aria-expanded={!peek} data-gown-peek={peek ? 'peek' : 'open'}
+              onClick={() => { if (swipe.current.moved) { swipe.current.moved = false; return; } setPeek(!peek); }} />
+          </div>
+        ) : null}
         <div className={css.row}>
           <PillSelector label="Part of the maker" value={tab} options={[{ key: 'meas', label: 'Measurements' }, { key: 'design', label: 'Design' }]} onPick={(k: Tab) => setTab(k)} data="gown-tab" />
           <ActionButton tone="neutral" quiet icon={Undo2} label="Undo" onClick={doUndo} disabled={!undo.length} />
         </div>
         {tab === 'send' ? null : <p className="text-sn-12 text-ink/70" data-gown-count>{`${tab === 'meas' ? 'Measurements' : 'Design'} · ${formatCount(at + 1)} of ${formatCount(steps.length)}`}</p>}
-        <h2 id="gown-step-name" className="text-sn-19">{tab === 'meas' ? ms.label : tab === 'send' ? 'Review and send' : ds.label}</h2>
+        <h2 id="gown-step-name" className={`text-sn-19 ${css.stepName}`}>{tab === 'meas' ? ms.label : tab === 'send' ? 'Review and send' : ds.label}</h2>
         {tab === 'send' && send ? (
           <GownSend threadId={send.threadId} shopName={send.shopName} config={config} body={body} hand={send.hand ?? emptyGownHand()} fabrics={fabrics} units={units} measured={measured} onSent={send.onSent} />
         ) : (

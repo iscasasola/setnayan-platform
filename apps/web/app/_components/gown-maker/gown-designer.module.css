@@ -106,10 +106,40 @@
   padding: 8px 8px 12px;
 }
 .maker[data-full] .panel {
-  max-height: 42svh;
+  max-height: 52svh;
   overflow-y: auto;
   overscroll-behavior: contain;
   border-radius: var(--m-r-lg) var(--m-r-lg) 0 0;
+  padding-top: 0;
+}
+/* The sheet's handle: a swipe or a tap opens or folds the step (a 44 px press, centred). */
+.handle {
+  display: flex;
+  justify-content: center;
+  touch-action: none;
+}
+/* Folded to a peek (controller, 1 Dec): the step's name and Next only, about 120 px, so the stage keeps the screen. */
+.panel[data-peek] {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  row-gap: 0;
+  overflow: hidden;
+  padding-bottom: 12px;
+}
+.panel[data-peek] > :not(.handle, .stepName, .nav) {
+  display: none;
+}
+.panel[data-peek] > .handle {
+  grid-column: 1 / -1;
+}
+.panel[data-peek] > .stepName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.panel[data-peek] > .nav {
+  padding-top: 0;
 }
 @media (min-width: 900px) {
   .maker[data-full] {
@@ -125,6 +155,10 @@
     max-height: none;
     border-radius: var(--m-r-lg);
   }
+}
+/* The step's name (folded into the peek beside Next in full screen on a phone). */
+.stepName {
+  min-width: 0;
 }
 /* A10: the design's picture on the send screen. */
 .stillBox {

@@ -35,7 +35,8 @@ export type GownSceneId = (typeof GOWN_SCENE_IDS)[number];
 export const GOWN_SCENES: Record<GownSceneId, GownScene> = {
   // v213: a soft mid-tone studio wall (so a white gown reads as white). The key comes from the upper left, front-side and above, and the even fill is lower, so the bodice and folds get
   // shape; a cloth facing you gets the same total light as before, so the picked colour reads true.
-  studio: { id: 'studio', label: 'Studio (true colour)', sky: 0xffffff, gnd: 0xdcdcdc, hemi: 1.35, keyC: 0xffffff, key: 1.9, keyP: [-2.7, 4.6, 3.6], rimC: 0xffffff, rim: 0.8, rimP: [2.8, 3.2, -3], env: 1, exp: 1, back: 0, shade: 0.18, bg: '#cbc6be', dark: false, sky3: null },
+  // Controller, 1 Dec: the key is one notch above v213 (2.15 vs 1.9) for the satin's brighter streaks; the fabric numbers are v213's.
+  studio: { id: 'studio', label: 'Studio (true colour)', sky: 0xffffff, gnd: 0xdcdcdc, hemi: 1.35, keyC: 0xffffff, key: 2.15, keyP: [-2.7, 4.6, 3.6], rimC: 0xffffff, rim: 0.8, rimP: [2.8, 3.2, -3], env: 1, exp: 1, back: 0, shade: 0.18, bg: '#cbc6be', dark: false, sky3: null },
   morning: {
     id: 'morning', label: 'Morning', sky: 0xdce8ff, gnd: 0xe9dfd0, hemi: 1.6, keyC: 0xffe6c4, key: 1.7, keyP: [-3.4, 2.6, 3.0], rimC: 0xdfe8ff, rim: 0.5, rimP: [3, 3, -3], env: 1, exp: 1, back: 0.35, shade: 0.16, bg: '#eef1f3', dark: false,
     sky3: { top: [0.55, 0.72, 1.0], hor: [1.0, 0.93, 0.82], gnd: [0.62, 0.58, 0.52], k: 1.0, spots: [{ d: [-3.4, 2.6, 3.0], c: [1.0, 0.86, 0.66], p: 9, w: 0.22 }] },

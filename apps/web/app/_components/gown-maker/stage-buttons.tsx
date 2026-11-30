@@ -20,7 +20,7 @@
  * House pieces only: `ActionButton`, `Sheet`, `PickMenu`. The stage does the moving; this only says what she asked for.
  */
 import { useId, useRef, useState, type ReactNode } from 'react';
-import { ChevronDown, Maximize2, Minimize2, MonitorCog, Palette, PersonStanding, Rotate3d, RotateCw, Sun } from 'lucide-react';
+import { Maximize2, Minimize2, MonitorCog, Palette, PersonStanding, Rotate3d, RotateCw, Sun } from 'lucide-react';
 import { ActionButton, actionButtonClass } from '@/components/action-button';
 import { Sheet } from '@/app/_components/sheet';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
@@ -89,19 +89,20 @@ export function GownStageButtons(p: GownStageButtonsProps) {
   const toggleTurn = () => p.onAutoTurn({ speed: p.autoTurn.speed > 0 ? 0 : GOWN_TURN_SPEEDS[1].id, style: p.autoTurn.style });
   const title = open === 'pose' ? 'Pose and motion' : open === 'twirl' ? 'Twirl styles' : open === 'skin' ? 'Skin' : 'Turn';
   const skin = p.skin ?? null, skinU = skin ? skin.u : 'Neutral';
-  const r = !!p.round, caret = !r;
+  // The stage's row is the prototype's: icon and word, no ▾ (a hold still opens each list).
+  const r = !!p.round;
   const pickClass = actionButtonClass('neutral', { iconOnly: r });
-  const pickFace = (Icon: typeof Sun, word: string) => <><Icon aria-hidden="true" strokeWidth={1.9} />{r ? null : <><span className="lbl">{word}</span><ChevronDown aria-hidden className="-mr-0.5 h-4 w-4 shrink-0" strokeWidth={2} /></>}</>;
+  const pickFace = (Icon: typeof Sun, word: string) => <><Icon aria-hidden="true" strokeWidth={1.9} />{r ? null : <span className="lbl">{word}</span>}</>;
   return (
     <div className="flex flex-wrap gap-2" data-gown-stage-buttons>
       <HoldTap onTap={nextPose} onHold={() => setOpen('pose')}>
-        {(tap) => <ActionButton tone="neutral" icon={PersonStanding} label={moving ? 'Still' : 'Pose'} onClick={tap} iconOnly={r} caret={caret} aria-haspopup="dialog" aria-expanded={open === 'pose'} data-gown-pose={p.pose} />}
+        {(tap) => <ActionButton tone="neutral" icon={PersonStanding} label={moving ? 'Still' : 'Pose'} onClick={tap} iconOnly={r} aria-haspopup="dialog" aria-expanded={open === 'pose'} data-gown-pose={p.pose} />}
       </HoldTap>
       <HoldTap onTap={p.onTwirl} onHold={() => setOpen('twirl')}>
-        {(tap) => <ActionButton tone="neutral" icon={RotateCw} label="Twirl" onClick={tap} iconOnly={r} caret={caret} aria-haspopup="dialog" aria-expanded={open === 'twirl'} />}
+        {(tap) => <ActionButton tone="neutral" icon={RotateCw} label="Twirl" onClick={tap} iconOnly={r} aria-haspopup="dialog" aria-expanded={open === 'twirl'} />}
       </HoldTap>
       <HoldTap onTap={toggleTurn} onHold={() => setOpen('turn')}>
-        {(tap) => <ActionButton tone="neutral" icon={Rotate3d} label="Turn" onClick={tap} iconOnly={r} caret={caret} aria-pressed={p.autoTurn.speed > 0} aria-haspopup="dialog" aria-expanded={open === 'turn'} />}
+        {(tap) => <ActionButton tone="neutral" icon={Rotate3d} label="Turn" onClick={tap} iconOnly={r} aria-pressed={p.autoTurn.speed > 0} aria-haspopup="dialog" aria-expanded={open === 'turn'} />}
       </HoldTap>
       {p.quality && p.onQuality ? (
         // A dropdown dressed as its neighbours (icon + word + ▾): a tap opens the three choices, never steps through them.
@@ -111,7 +112,7 @@ export function GownStageButtons(p: GownStageButtonsProps) {
           trigger={pickFace(MonitorCog, 'Quality')} />
       ) : null}
       {p.onSkin ? (
-        <ActionButton tone="neutral" icon={Palette} label="Skin" onClick={() => setOpen('skin')} iconOnly={r} caret={caret} aria-haspopup="dialog" aria-expanded={open === 'skin'} data-gown-skin={skin ? `${skin.u}-${skin.d}` : NEUTRAL} />
+        <ActionButton tone="neutral" icon={Palette} label="Skin" onClick={() => setOpen('skin')} iconOnly={r} aria-haspopup="dialog" aria-expanded={open === 'skin'} data-gown-skin={skin ? `${skin.u}-${skin.d}` : NEUTRAL} />
       ) : null}
       {p.scene && p.onScene ? (
         <PickMenu label="Light" buttonText={GOWN_SCENES[p.scene].label} value={p.scene} opensUp

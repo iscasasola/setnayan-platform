@@ -31,6 +31,9 @@ The approved Carmina prototype rounds for the Gown Maker's stage, built into the
 - **The full-screen stage** (owner, 1 Dec):
   - On a phone the maker opens full screen: the stage fills the screen, its round buttons (Pose, Twirl, Turn, Quality, Skin, Light, Full screen; each a 44 px press) sit in one row in the lower third, and the step docks under them as a sheet that scrolls on its own.
   - On a wide screen the stage stays left and the step right; Full screen fills the window with both.
+  - The step opens folded to a peek (its name and Next), so the stage takes about 80% of a phone's height; a tap or a swipe up on the handle opens the whole step, a swipe down folds it.
+  - On a wide screen the stage buttons show their words beside the icons (Pose · Twirl · Turn · Quality · Skin · Light · Full screen), as in the prototype, with no ▾.
+  - The Studio key light is one notch above v213 for brighter satin streaks; the fabric numbers stay v213's.
   - The same button leaves full screen and brings the page (and its Close) back.
   - A new **Light** button picks one of the six lighting scenes, as the prototype's Lighting button.
 - **She opens with her arms down, close to her sides:** about 7–8° out on an A-line, a little wider over a ball skirt's hips. The arm check now keeps only the forearm and hand off the skirt below the waist; the old check counted the arm resting against her ribs and pushed both arms 20° out. The fitting stance is one tap away in Pose (`lib/gown/motion/poses.ts`).

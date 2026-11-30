@@ -392,3 +392,40 @@ test('🏷 the mark goes to the COPIES only — the original is sent exactly as 
   const row = server.st.rows.get(CCID(1))!;
   assert.ok(row.tiers.has('original'), 'the original still travels');
 });
+
+/**
+ * 📤 WALKTHROUGH 4 (1 Dec 2026): THE CAMERA THAT DID NOT SEND STILL REACHES "All saved".
+ * The owner's phone: every tier on the server, and the camera's chip "Sending 1 of 3" until the page was closed — this
+ * page was not the tab sending them. Two uploaders on one phone queue (two tabs): the one that shoots is not the
+ * sender; the other sends. The shooting tab's chip follows to the end, by the note the sender leaves — and a shot the
+ * sender dropped reads as refused there, never as saved.
+ */
+test('📤 a tab that did not send its shots still reaches "All saved" — and a refused one says so', async () => {
+  const notes = new Map<string, import('./replayer').ShotOutcome>();
+  const outcomes = { note: (id: string, o: import('./replayer').ShotOutcome) => void notes.set(id, o), read: (id: string) => notes.get(id) ?? null };
+  const sending = harness();
+  (sending.u as unknown as { deps: UploaderDeps }).deps.outcomes = outcomes;
+  const shooting = new PapicUploader({ ...(sending.u as unknown as { deps: UploaderDeps }).deps, outcomes });
+  shooting.sender = false;
+  shooting.register({ lane: 'guest', eventId: 'ev-1', ownerTag: null });
+
+  sending.server.st.online = true;
+  for (const n of [1, 2, 3]) await shooting.addShot(photo(n));
+  assert.equal(chipLabel(shooting.snapshot().chip), 'Sending 1 of 3', 'the walkthrough’s chip, before the fix had anything to read');
+
+  await sending.u.reload(); // the sender reads the shots the other tab saved
+  await sending.settle();
+  assert.equal(sending.u.pending(), 0, 'the sender landed them');
+
+  await shooting.reload(); // the recheck (2 s timer, the storage event or the broadcast)
+  assert.equal(shooting.pending(), 0);
+  assert.equal(chipLabel(shooting.snapshot().chip), 'All saved');
+
+  // A shot the sender DROPS is never "saved" in the tab that shot it.
+  await shooting.addShot(photo(4));
+  sending.server.st.blocked = true;
+  await sending.u.reload();
+  await sending.settle();
+  await shooting.reload();
+  assert.match(chipLabel(shooting.snapshot().chip) ?? '', /^Couldn’t save 1$/);
+});

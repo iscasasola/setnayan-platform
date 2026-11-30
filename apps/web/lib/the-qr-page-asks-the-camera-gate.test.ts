@@ -49,3 +49,11 @@ test('4 · the bridge names the guest’s own event for the camera page', () => 
   assert.match(route, /if \(destPath === '\/papic\/guest' && !decorate\.searchParams\.has\('from'\)\) \{/);
   assert.match(route, /if \(slug && \/\^\[a-z0-9\]\[a-z0-9-\]\{0,79\}\$\/\.test\(slug\)\) decorate\.searchParams\.set\('from', slug\);/);
 });
+
+test('5 · the settings window line says whose cameras it is — never read as the guests’', async () => {
+  const { SEAT_CAMERAS_WHO } = await import('./papic-glance');
+  assert.equal(SEAT_CAMERAS_WHO, 'Your and your suppliers’ cameras');
+  const sheet = src('app/dashboard/[eventId]/studio/papic/_components/papic-camera-settings.tsx');
+  assert.match(sheet, /`\$\{SEAT_CAMERAS_WHO\} turn on \$\{on\}` : `\$\{SEAT_CAMERAS_WHO\} on from \$\{from\}`/);
+  assert.doesNotMatch(sheet, /`Papic turns on \$\{on\}` : `On from \$\{from\}`/, 'the bare "On from" again');
+});

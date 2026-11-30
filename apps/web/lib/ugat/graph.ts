@@ -4278,7 +4278,7 @@ export const UGAT_JOINTS: UgatJoint[] = [
     guardedBy:
       'is_booked_coordinator (the ONE coordinator fact, per booking: booking_is_a_coordinators — the shop list OR the booked card) · tests/db/the-seat-follows-the-booked-card.db.test.ts · the stamp_access_request_answerer trigger · change_request_payload_ok CHECK · answer_* refuse the asker/proposer and a Limited seat · tests/db/a-supplier-proposes-the-coordinator-decides.db.test.ts',
     traps:
-      'A wedding_planner_external SEAT is not the coordinator — the answer door wrote that role for every supplier it let in; the booking is (booked AND booking_is_a_coordinators: the shop's services OR the card booked, event_vendors.service_id → vendor_services.category — owner 30 Nov 2026 "seat follows card"; asking only the shop list left a lights shop's booked coordinator card with no seat). A capped seat still STORES edit: read moderator_area_level, never permissions_json, or a screen will promise a write the database refuses.',
+      'A wedding_planner_external SEAT is not the coordinator — the answer door wrote that role for every supplier it let in; the booking is (booked AND booking_is_a_coordinators: the shop’s services OR the card booked, event_vendors.service_id → vendor_services.category — owner 30 Nov 2026 "seat follows card"; asking only the shop list left a lights shop’s booked coordinator card with no seat). A capped seat still STORES edit: read moderator_area_level, never permissions_json, or a screen will promise a write the database refuses.',
   },
   {
     /**

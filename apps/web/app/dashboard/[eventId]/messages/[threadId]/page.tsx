@@ -17,7 +17,8 @@ import { withdrawInquiry } from '@/app/dashboard/[eventId]/messages/actions';
 import { nameForThread, readCoupleThreadSupplierNames } from '@/lib/chat-supplier-names';
 import { canonicalServiceToPlanGroupId } from '@/lib/wedding-plan-groups';
 import { closingCopy } from '@/lib/thread-closing-copy';
-import { PAX_UNREAD, PAX_UNREAD_WORDS, resolveLivePax } from '@/lib/pax';
+import { PAX_UNREAD, PAX_UNREAD_WORDS, resolveLivePaxWithSource } from '@/lib/pax';
+import { YOUR_ESTIMATE } from '@/lib/live-pax-source';
 import { parseThreadView } from '@/lib/thread-view';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { deriveThreadStage } from '@/lib/vendor-thread-stage';
@@ -300,7 +301,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
   // now; the ordering below is kept as it was, costing nothing.
   const livePaxRead = (async () => {
     await Promise.all([markedRead, vendorRead, messagesRead, lockHandshakeRead, pickRead, decisionsRead]);
-    return resolveLivePax(supabase, thread.event_id);
+    return resolveLivePaxWithSource(supabase, thread.event_id);
   })();
 
   // The facts beside the rung — the SAME reader the bench card uses, so the
@@ -618,7 +619,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
     lockHandshake,
     { workspaceHref, quoteLockTarget },
     [threadStage, liveQuoteTotalPhp, decisionPayments],
-    livePax,
+    livePaxSourced,
     standingExtras,
     vendorLabel,
     { bookedMoney, couplePay },
@@ -709,8 +710,12 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
   });
 
   // ⚖ OWNER ADD 35: an unread count is said, never replaced by the inquiry's snapshot or the estimate.
+  const livePax = livePaxSourced.pax;
   const livePaxUnread = livePax === PAX_UNREAD;
   const headerPax = livePaxUnread ? null : (livePax ?? thread.pax_current);
+  // 👥 Walkthrough 3 (30 Nov): the count is the binding one, max(estimate, list) — when the ESTIMATE set it, the header
+  // says so in the Details page's words, so "~150 guests" beside a 6-guest list is not read as the list.
+  const headerPaxIsEstimate = livePax != null && livePax !== PAX_UNREAD && livePaxSourced.fromEstimate;
   const lastThreadMessage = initialMessages[initialMessages.length - 1];
   const threadStanding = buildSupplierStanding({
     stage: threadStage,
@@ -856,6 +861,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
                   {headerPax ? (
                     <span className="whitespace-nowrap">
                       ~{formatCount(headerPax)} guests
+                      {headerPaxIsEstimate ? <span data-header-pax="estimate"> · {YOUR_ESTIMATE.toLowerCase()}</span> : null}
                       {thread.pax_at_inquiry && thread.pax_at_inquiry < headerPax
                         ? ` · was ${formatCount(thread.pax_at_inquiry)} at inquiry`
                         : ''}

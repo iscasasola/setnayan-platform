@@ -29,6 +29,7 @@ import { GownView } from '@/app/_components/plan3d/kit/gown-view';
 import type { GownSolved } from '@/app/_components/plan3d/kit/gown-figure-3d';
 import type { GownFocusAsk } from '@/app/_components/plan3d/kit/gown-focus';
 import { GownStageButtons } from './stage-buttons';
+import { useRevealOnOpen } from '@/app/_components/reveal-on-open';
 import {
   GOWN_BODY_RANGE, GOWN_BODY_SHAPES, GOWN_BUST_POSITIONS, GOWN_COLOURS, GOWN_COLOUR_FAMILIES, GOWN_MATTERS, GOWN_PALETTE_MAX,
   emptyGownHand, type GownBody, type GownBodyKey, type GownConfig, type GownColourFamily, type GownMatter, type GownHand, type GownQuantities,
@@ -129,6 +130,10 @@ export function GownDesigner({ seed, fabrics, onChange, onDone, send, start = 'm
   // a swipe up on the handle opens the whole step, a swipe down folds it again.
   const [peek, setPeek] = useState(true);
   const swipe = useRef<{ y: number; moved: boolean }>({ y: 0, moved: false });
+  // The house reveal-on-open (owner 2026-11-04): opening the step by hand brings its head into view.
+  const panelRef = useRef<HTMLElement>(null);
+  const intendOpen = useRevealOnOpen(!peek, () => ({ head: panelRef.current }));
+  const openPeek = (open: boolean) => { if (open) intendOpen(); setPeek(!open); };
   const toggleFull = (on: boolean) => { setFull(on); if (on) setPeek(true); };
   const snap = useRef<{ i: number; s: GownStepSnap } | null>(null);
   const focusN = useRef(0);
@@ -310,14 +315,14 @@ export function GownDesigner({ seed, fabrics, onChange, onDone, send, start = 'm
             quality={quality} onQuality={pickQuality} skin={skin} onSkin={setSkin} scene={scene} onScene={setScene} full={full} onFull={toggleFull} round={narrow} />
         </div>
       </div>
-      <section className={`sn-frame ${css.panel}`} aria-labelledby="gown-step-name" data-peek={full && narrow && peek ? '' : undefined}>
+      <section ref={panelRef} className={`sn-frame ${css.panel}`} aria-labelledby="gown-step-name" data-peek={full && narrow && peek ? '' : undefined}>
         {full && narrow ? (
           <div className={css.handle}
             onPointerDown={(e) => { swipe.current = { y: e.clientY, moved: false }; }}
-            onPointerUp={(e) => { const dy = e.clientY - swipe.current.y; if (Math.abs(dy) >= PEEK_SWIPE_PX) { swipe.current.moved = true; setPeek(dy > 0); } }}>
+            onPointerUp={(e) => { const dy = e.clientY - swipe.current.y; if (Math.abs(dy) >= PEEK_SWIPE_PX) { swipe.current.moved = true; openPeek(dy < 0); } }}>
             <ActionButton tone="neutral" quiet iconOnly icon={peek ? ChevronUp : ChevronDown} label={peek ? 'Show the whole step' : 'Fold the step down'}
               aria-expanded={!peek} data-gown-peek={peek ? 'peek' : 'open'}
-              onClick={() => { if (swipe.current.moved) { swipe.current.moved = false; return; } setPeek(!peek); }} />
+              onClick={() => { if (swipe.current.moved) { swipe.current.moved = false; return; } openPeek(peek); }} />
           </div>
         ) : null}
         <div className={css.row}>

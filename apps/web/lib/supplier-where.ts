@@ -51,6 +51,8 @@ export type WhereChapter = {
   tags: readonly string[];
   /** The chapter's `block_type` (a default chapter's kind — `pre_ceremony`, `ceremony`, `reception`, `after_party`); null = not read. */
   kind?: string | null;
+  /** 👥 The guest part a chapter the couple added counts (`guest_part`); null = none. */
+  guestPart?: string | null;
   /** ⏰ Time TBA (migration 20271300482585): its stored 00:00 is only its DAY — it goes after that day's timed chapters. */
   timeTba?: boolean;
   /** 🎉 Guests coming and invited to this chapter (`lib/guest-chapter-parts.ts`); null = it holds no guest part (Prep, a chapter the couple added); undefined = not read. */
@@ -67,6 +69,8 @@ export type WhereBlockRow = {
   responsible_vendor_ids?: readonly string[] | null;
   block_type?: string | null;
   time_tba?: boolean | null;
+  /** The guest part a chapter the couple added counts (migration 20271370448938); null = none. */
+  guest_part?: string | null;
 };
 
 /**
@@ -89,6 +93,7 @@ export function whereChaptersFrom(rows: readonly WhereBlockRow[]): WhereChapter[
       startAt: r.start_at ?? null,
       tags: r.responsible_vendor_ids ?? [],
       kind: r.block_type ?? null,
+      guestPart: r.guest_part ?? null,
       timeTba: r.time_tba === true,
     }))
     .sort((a, b) => (chapterDayKey(a) < chapterDayKey(b) ? -1 : chapterDayKey(a) > chapterDayKey(b) ? 1 : 0));

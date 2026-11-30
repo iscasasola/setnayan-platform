@@ -5,7 +5,7 @@
  */
 import { DEFAULT_CHAPTER_LABELS } from '@/lib/schedule';
 import type { InvitedToBlock } from '@/lib/guests';
-import { invitedHeadcount, type InvitedToGuest } from '@/lib/guest-invited-to';
+import { invitedHeadcount, isInvitedToBlock, type InvitedToGuest } from '@/lib/guest-invited-to';
 
 /**
  * The guest parts a SCHEDULE chapter holds (owner-approved mapping, 30 Nov). Ceremony → Ceremony; the default
@@ -13,7 +13,7 @@ import { invitedHeadcount, type InvitedToGuest } from '@/lib/guest-invited-to';
  * Reception; After Party → After-party. Prep and any chapter the couple adds hold no guest part → `null`
  * (the count draws "—", never 0). Rehearsal dinner has no chapter.
  */
-export function guestPartsOfChapter(c: { name: string; kind?: string | null }): readonly InvitedToBlock[] | null {
+export function guestPartsOfChapter(c: { name: string; kind?: string | null; guestPart?: string | null }): readonly InvitedToBlock[] | null {
   switch (c.kind) {
     case 'ceremony':
       return ['ceremony'];
@@ -23,6 +23,9 @@ export function guestPartsOfChapter(c: { name: string; kind?: string | null }): 
       return c.name === DEFAULT_CHAPTER_LABELS.cocktail_reception ? ['cocktails', 'reception'] : ['reception'];
     case 'after_party':
       return ['after_party'];
+    case 'custom':
+      // A chapter the couple added: the part the host picked on it (migration 20271370448938), else none (shows —).
+      return isInvitedToBlock(c.guestPart) && c.guestPart !== 'rehearsal_dinner' ? [c.guestPart] : null;
     default:
       return null;
   }
@@ -35,7 +38,7 @@ type CountRow = InvitedToGuest & { rsvp_status: string; entry_source?: string | 
  * answer, carries `guestCount: null` / the chapters unchanged — the list draws "—", never 0. `undefined` / `null`
  * (no schedule shared / unread) pass straight through.
  */
-export function chaptersWithGuestCounts<C extends { name: string; kind?: string | null }>(
+export function chaptersWithGuestCounts<C extends { name: string; kind?: string | null; guestPart?: string | null }>(
   schedule: { chapters: C[] } | null | undefined,
   guestRead: { measured: boolean; rows: readonly CountRow[] } | null | undefined,
 ) {

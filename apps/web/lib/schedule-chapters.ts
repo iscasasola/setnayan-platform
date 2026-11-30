@@ -63,7 +63,7 @@ export { TIME_TBA, isTimeTba };
 
 /** The fields a chapter is read with (a chapter-only subset of the block, never the canonical block list) — one list, so the reader and the lab can never disagree. */
 export const CHAPTER_FIELDS =
-  'block_id, parent_block_id, label, start_at, end_at, location, spot, notes, ingress_minutes_before, egress_minutes_after, call_lead_minutes, on_invitation, photo_who, photo_when, is_public, sort_order, time_tba, is_optional, travel_from, travel_to, march_key, responsible_vendor_ids, follows_block_id, time_shape, time_or_minutes, hours_vendor_id, block_type';
+  'block_id, parent_block_id, label, start_at, end_at, location, spot, notes, ingress_minutes_before, egress_minutes_after, call_lead_minutes, on_invitation, photo_who, photo_when, is_public, sort_order, time_tba, is_optional, travel_from, travel_to, march_key, responsible_vendor_ids, follows_block_id, time_shape, time_or_minutes, hours_vendor_id, block_type, guest_part, required';
 
 export type Chapter = {
   block_id: string;
@@ -96,6 +96,10 @@ export type Chapter = {
   hours_vendor_id?: string | null;
   /** Its kind (`block_type`) — the rail tints a chapter by it (Prep · Ceremony · Reception · After Party). */
   block_type?: string | null;
+  /** 👥 The guest part a chapter the couple added counts (migration 20271370448938); null = none (supplier lists show —). */
+  guest_part?: string | null;
+  /** ✅ Every guest invited to it must attend — the RSVP locks it on (migration 20271370448938). */
+  required?: boolean;
 };
 
 type BlockRow = Record<string, unknown> & { block_id: string; parent_block_id?: string | null };
@@ -131,6 +135,8 @@ export function chaptersFromBlocks(rows: readonly BlockRow[]): Chapter[] {
       vendor_ids: Array.isArray(r.responsible_vendor_ids) ? r.responsible_vendor_ids.filter((v): v is string => typeof v === 'string') : [],
       hours_vendor_id: typeof r.hours_vendor_id === 'string' ? r.hours_vendor_id : null,
       block_type: typeof r.block_type === 'string' ? r.block_type : null,
+      guest_part: typeof r.guest_part === 'string' ? r.guest_part : null,
+      required: r.required === true,
     }))
     .sort((a, b) => (a.start_at < b.start_at ? -1 : a.start_at > b.start_at ? 1 : 0));
 }

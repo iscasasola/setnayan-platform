@@ -1,0 +1,3 @@
+Schedule › a chapter's sheet gets two settings. A chapter you added can now pick the guest part it counts ("Counts guests invited to": Ceremony, Reception, Cocktails or After-party), so a booked supplier's chapter list shows that part's guest count instead of "—". A chapter on the invitation can be marked Required, which the RSVP will lock on in the next change. Prep and the built-in chapters keep their fixed counts. Migration `20271370448938` adds the two columns to `event_schedule_blocks` (no new table, policy or price field).
+
+SPEC IMPACT: None — owner-approved 30 Nov ("GO on the columns", "Couple's chapters only"); the RSVP and supplier-count follow-ups are separate PRs.

@@ -1,5 +1,6 @@
 'use client';
 
+import { reviewsEmptyHereLine, type ShopReviewTotals } from '@/lib/shop-review-totals';
 import { formatCount } from '@/lib/format-number';
 import './analytics-growing.css';
 import type { ReactNode } from 'react';
@@ -141,7 +142,7 @@ export type GraphKey = 'sources' | 'cardsell' | 'reply' | 'replyvs' | 'quotes' |
  * recommendations are the 6 / 10 Nov ones, unchanged — only who chooses the window moved (the card, not the page).
  * A graph the plan does not show (the price rail without market intel) is `null`.
  */
-export function graphSpecsFor({ view, graphs, win }: { view: GrowthView; graphs: NewGraphs; win: GrowthWindow }): Record<GraphKey, GraphSpec | null> {
+export function graphSpecsFor({ view, graphs, win, reviewTotals = null }: { view: GrowthView; graphs: NewGraphs; win: GrowthWindow; reviewTotals?: ShopReviewTotals | null }): Record<GraphKey, GraphSpec | null> {
   const w = view.windows[win];
   const byKey = new Map<GrowthRecKey, GrowthRec>(w.recs.map((r) => [r.key, r]));
   /** The graph's rule, only if it fired in this window. */
@@ -428,8 +429,10 @@ export function graphSpecsFor({ view, graphs, win }: { view: GrowthView; graphs:
         ) : null}
       </>
     ),
-    line: repEmpty ? 'Your first review lands here.' : view.rep.line,
-    problem: repEmpty ? 'Your first review lands here.' : view.rep.line,
+    // ⭐ No TRUSTED review is not no review (walkthrough 29 Nov, item 2: SetnaProd's three reviews, none booked through
+    // Setnayan, read "Your first review lands here." here). The one totals reader words it.
+    line: repEmpty ? reviewsEmptyHereLine(reviewTotals, 'Your first review lands here.', 'stars count reviews booked through Setnayan') : view.rep.line,
+    problem: repEmpty ? reviewsEmptyHereLine(reviewTotals, 'Your first review lands here.', 'stars count reviews booked through Setnayan') : view.rep.line,
     rec: recOf('rep'),
     details: (
       <>
@@ -469,6 +472,8 @@ export function graphSpecsFor({ view, graphs, win }: { view: GrowthView; graphs:
     door: { label: 'See reviews', href: '/vendor-dashboard/website#reviews' },
   };
 
+  // 🙈 "Not enough shops like yours yet" with nothing to compare is not drawn as a card (pass 3, 29 Nov 2026) — see the
+  // return: the card shows only once there are rows, or as its failure when the read was refused.
   const benchEmpty = !view.bench.rows;
   const bench: GraphSpec = {
     k: 'bench',
@@ -507,7 +512,11 @@ export function graphSpecsFor({ view, graphs, win }: { view: GrowthView; graphs:
       ? 'Not enough prices near you yet.'
       : 'No starting price yet.';
   // Words only on the rail — no amount on a tile (the risen details carry your own starting price).
-  const priceRail = view.price.show ? <PriceRail positioned={{ low: '', med: '', high: '', at: priceEmpty ? S.price.at : view.price.positioned!.at }} unread={view.price.unread} /> : null;
+  // 🙈 NO DATA, NO CARD (walkthrough 29 Nov 2026, pass 3): "Not enough prices near you yet" is a card about nothing, so
+  // with no market data around the shop the card is not drawn. A refused read still draws (as its failure), and a shop
+  // with no starting price of its own is still asked for one — that card has a press.
+  const priceNoData = priceEmpty && !view.price.unread && view.price.emptyWhy === 'no_data';
+  const priceRail = priceNoData ? null : view.price.show ? <PriceRail positioned={{ low: '', med: '', high: '', at: priceEmpty ? S.price.at : view.price.positioned!.at }} unread={view.price.unread} /> : null;
   const price: GraphSpec | null = priceRail
     ? {
         k: 'price',
@@ -534,7 +543,7 @@ export function graphSpecsFor({ view, graphs, win }: { view: GrowthView; graphs:
     : null;
 
   // Opened · Asked · Booked are the carousel's three count cards (`analytics-carousel.tsx`), so no lanes graph here.
-  return { sources, cardsell, reply, replyvs, quotes, split, calendar, lost, slow, rep, bench: view.bench.show ? bench : null, price };
+  return { sources, cardsell, reply, replyvs, quotes, split, calendar, lost, slow, rep, bench: view.bench.show && (view.bench.unread || !benchEmpty) ? bench : null, price };
 }
 
 /** Setnayan vs your own book, counts only (the tile; the pesos stay in the risen details, as approved). */

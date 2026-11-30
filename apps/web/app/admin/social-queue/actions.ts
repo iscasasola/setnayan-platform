@@ -175,6 +175,18 @@ function failRedirect(message: string): never {
   redirect(`/admin/studio?tab=social-queue&error=${encodeURIComponent(message)}`);
 }
 
+/**
+ * 🤝 HAND IT OVER IN THE SAME STEP (owner 30 Nov 2026). Whatever puts a post on a slot (Move, Add photo, Retry, a new
+ * announcement) leaves it waiting in our queue; only the flush hands it to Facebook. On 29 Nov a moved post sat until
+ * the next visit and missed its hour. So the step that moved it clears the 10-minute throttle and runs the flush right
+ * after the response: the hand-over never waits for a visitor. Never throws (runSocialFlush swallows its own errors).
+ */
+async function handOverNow(admin: ReturnType<typeof createAdminClient>): Promise<void> {
+  const { error } = await admin.from('social_publish_settings').update({ last_flush_at: null }).eq('id', true);
+  if (error) console.error('[social] clearing the flush throttle after a move failed', error);
+  after(() => runSocialFlush().catch(() => {}));
+}
+
 function okRedirect(flag: string, extra: Record<string, string> = {}): never {
   revalidatePath('/admin/social-queue');
   const more = Object.entries(extra).map(([k, v]) => `&${k}=${encodeURIComponent(v)}`).join('');
@@ -287,7 +299,8 @@ export async function postSocialPostNow(formData: FormData) {
   if (error) failRedirect(error.message);
   if (!data || data.length === 0) failRedirect('Post is not in a schedulable state.');
 
-  // Reset the flush throttle so the explicit flush below claims immediately.
+  // Reset the flush throttle so the explicit flush below claims immediately; it hands the post to Facebook (or posts
+  // it, when its slot is open) in THIS request. runSocialFlush never throws.
   await admin
     .from('social_publish_settings')
     .update({ last_flush_at: null })
@@ -315,6 +328,7 @@ export async function retrySocialPost(formData: FormData) {
     .select('post_id');
   if (error) failRedirect(error.message);
   if (!data || data.length === 0) failRedirect('Only failed posts can be retried.');
+  await handOverNow(admin);
   okRedirect('retried');
 }
 
@@ -354,6 +368,7 @@ async function moveSocialPost(postId: string, op: 'move' | 'swap', formData: For
     res = await movePost(createAdminClient(), postId, { kind: 'swap', withPostId }, facebookOps);
   }
   if (!res.ok) failRedirect(res.error);
+  await handOverNow(createAdminClient());
   okRedirect('moved', { at: postId });
 }
 
@@ -374,8 +389,10 @@ async function addSocialPostPhoto(postId: string, formData: FormData): Promise<n
   }
   if (!url) failRedirect('Photo storage is not set up, so the photo cannot be shown to Facebook.');
   if (!isPostableImageUrl(url)) failRedirect('Facebook takes JPG, PNG, GIF or WebP photos.');
-  const res = await setPostPhoto(createAdminClient(), postId, url, facebookOps);
+  const admin = createAdminClient();
+  const res = await setPostPhoto(admin, postId, url, facebookOps);
   if (!res.ok) failRedirect(res.error);
+  await handOverNow(admin);
   okRedirect('photo_added', { at: postId });
 }
 
@@ -418,6 +435,7 @@ export async function createAnnouncement(formData: FormData) {
     created_by: user_id,
   });
   if (error) failRedirect(error.message);
+  await handOverNow(admin);
   okRedirect('announcement_created');
 }
 

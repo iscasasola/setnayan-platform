@@ -26,6 +26,7 @@ import { PUBLIC_STAGE_LABELS, PUBLIC_STAGE_ORDER } from '@/lib/public-site-stage
 import type { LifecyclePhase } from '@/lib/invitation-widgets';
 import type { HomeNext } from '@/lib/home-first-screen';
 import type { MoneyLine } from '@/lib/budget-truth';
+import { paymentsStillOwed } from '@/lib/payments-still-owed';
 import type { TodayUrgency } from '@/lib/supplier-today-v2';
 import { planningTodoHref } from '@/lib/checklist-anchor';
 import { dateFinderHref } from '@/lib/home-date-finder';
@@ -344,6 +345,20 @@ export function paysHeldByToday(pays: readonly HomePayLine[] | 'unread' | null |
   if (holdsPay) out.add(holdsPay);
   if (pays && pays !== 'unread') for (const p of paymentsToSettle(pays)) if (payUrgency(p)?.level === 'red') out.add(p.id);
   return [...out];
+}
+
+/**
+ * 🔢 THE BUDGET CARD'S HEADLINE — "15 payments to settle · 7 suppliers" — counted from the WHOLE list
+ * (`paymentsToSettle` over the one ledger list), never from the rows left after Today took its red ones. Counted after
+ * that cut it said "8 payments to settle" over a Budget page listing 15, 9 overdue (walkthrough 29 Nov, N4). The rows
+ * below still skip what Today already shows (`paysHeldByToday`); only the count is the list's.
+ */
+export function budgetPaysHeadline(pays: readonly HomePayLine[] | 'unread'): string {
+  if (pays === 'unread') return 'Payments couldn’t load';
+  const all = paymentsToSettle(pays);
+  if (all.length === 0) return 'Nothing to settle';
+  const suppliers = new Set(all.map((p) => p.vendorId ?? p.who)).size;
+  return `${n(all.length)} ${plural(all.length, 'payment', 'payments')} to settle · ${n(suppliers)} ${plural(suppliers, 'supplier', 'suppliers')}`;
 }
 
 /** The Budget's face count rule (notes): more than five → the fifth face is "+N more to settle". */
@@ -983,8 +998,8 @@ export function homeControlTiles(input: HomeControlInput): { today: HomeToday; t
  */
 export function homePaysFrom(ledger: { allOk: boolean; lines: readonly MoneyLine[] } | null): HomePayLine[] | 'unread' {
   if (!ledger || !ledger.allOk) return 'unread';
-  return ledger.lines
-    .filter((l) => l.kind === 'committed' && l.stillOwedPhp > 0 && (l.source === 'vendor_line_item' || l.source === 'vendor_change_delta'))
+  // 💸 The ONE list the Budget page's dues are read from too (`paymentsStillOwed`, N4 29 Nov).
+  return paymentsStillOwed(ledger.lines)
     .map((l) => ({
       id: l.sourceRef,
       vendorId: l.vendorId,

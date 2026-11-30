@@ -58,6 +58,7 @@ import { maybeRunOAuthRefresh } from '@/lib/oauth-refresh-job';
 import { maybeRunInterconnectionProbes } from '@/lib/interconnect/run';
 import { maybeRunSupplierStorageMeasure } from '@/lib/supplier-storage-measure.server';
 import { maybeRunOwnerApprovals } from '@/lib/admin/self-approval-runner';
+import { runSocialFlush } from '@/lib/social/flush';
 
 // GEO Phase G2 (2026-05-28) — brand-first title + value-prop description.
 // Carried forward so AI answer engines + SERP cards keep extracting the same
@@ -337,6 +338,10 @@ export default async function HomePage({
   // (DECISION_LOG 2026-11-13). Public traffic carries it so a request still
   // runs when he is away from the console. Throttled; never throws.
   after(() => maybeRunOwnerApprovals().catch(() => {}));
+  // 📣 The Facebook hand-off rides on the front page too (owner 30 Nov 2026). It used to ride only on admin pages and a
+  // filtered supplier view, so on 29 Nov posts a migration moved at 05:11 sat unhanded until an admin visit at 12:25
+  // and the 10:00 post missed. Every visit to `/` now carries it; the 10-minute claim keeps it cheap. Never throws.
+  after(() => runSocialFlush().catch(() => {}));
 
   /*
     🏠 A SIGNED-IN VISIT TO THE BARE `/` OPENS HOME (owner 23 Nov 2026, *"Yes, go to Home"*; DECISION_LOG 2026-11-23

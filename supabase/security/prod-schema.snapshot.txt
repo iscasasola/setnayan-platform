@@ -7,10 +7,10 @@
 # migrations in [ledger] below and asserts the result matches [columns]
 # AND that the same columns are NOT NULL on both sides ([notnull]).
 #
-# ledger: 2035
-# tables: 553
-# columns: 6646
-# notnull: 3991
+# ledger: 2040
+# tables: 557
+# columns: 6706
+# notnull: 4035
 [ledger]
 20260512000000
 20260513000000
@@ -2047,6 +2047,11 @@
 20271368021300
 20271368532360
 20271369013241
+20271369547911
+20271369549022
+20271369578376
+20271369623529
+20271369889751
 [columns]
 account_deletion_requests.admin_note
 account_deletion_requests.created_at
@@ -5099,6 +5104,56 @@ media_web_copies.original_ref
 media_web_copies.source
 media_web_copies.web_bytes
 media_web_copies.web_ref
+meta_ads.ad_id
+meta_ads.audience
+meta_ads.bucket
+meta_ads.code
+meta_ads.created_at
+meta_ads.created_by
+meta_ads.creative
+meta_ads.daily_budget_php
+meta_ads.ends_at
+meta_ads.engagements
+meta_ads.facebook_post_id
+meta_ads.goal
+meta_ads.kind
+meta_ads.last_error
+meta_ads.link_clicks
+meta_ads.link_url
+meta_ads.meta_ad_ids
+meta_ads.meta_adset_id
+meta_ads.meta_campaign_id
+meta_ads.meta_test_adset_id
+meta_ads.month_key
+meta_ads.origin
+meta_ads.reach
+meta_ads.reserved_php
+meta_ads.run_days
+meta_ads.social_post_id
+meta_ads.spend_php
+meta_ads.starts_at
+meta_ads.status
+meta_ads.synced_at
+meta_ads.test_days
+meta_ads.updated_at
+meta_ads.winner
+meta_ads_settings.ad_account_id
+meta_ads_settings.ads_enabled
+meta_ads_settings.audience_presets
+meta_ads_settings.auto_daily_budget_php
+meta_ads_settings.auto_enabled
+meta_ads_settings.auto_rules
+meta_ads_settings.auto_run_days
+meta_ads_settings.id
+meta_ads_settings.last_tick_at
+meta_ads_settings.max_running
+meta_ads_settings.monthly_cap_php
+meta_ads_settings.split_did_well_pct
+meta_ads_settings.split_host_pct
+meta_ads_settings.split_supplier_pct
+meta_ads_settings.test_days
+meta_ads_settings.updated_at
+meta_ads_settings.vat_rate
 moodboard_asset_color_ranges.asset_id
 moodboard_asset_color_ranges.region_label
 moodboard_asset_color_ranges.sampled_hex
@@ -6641,6 +6696,11 @@ social_milestones.crossed_at
 social_milestones.metric
 social_milestones.post_id
 social_milestones.threshold
+social_post_engagement.comments
+social_post_engagement.post_id
+social_post_engagement.reactions
+social_post_engagement.read_at
+social_post_engagement.shares
 social_posts.body
 social_posts.created_at
 social_posts.created_by
@@ -6670,6 +6730,11 @@ social_publish_settings.milestone_autopost_enabled
 social_publish_settings.recap_autopost_enabled
 social_publish_settings.tiktok_enabled
 social_publish_settings.updated_at
+social_publish_settings.usage_fact_autopost_enabled
+social_usage_fact_snapshots.day
+social_usage_fact_snapshots.fact_key
+social_usage_fact_snapshots.recorded_at
+social_usage_fact_snapshots.value
 songs.apple_track_id
 songs.artist
 songs.artwork_url
@@ -10508,6 +10573,40 @@ media_web_copies.original_ref
 media_web_copies.source
 media_web_copies.web_bytes
 media_web_copies.web_ref
+meta_ads.ad_id
+meta_ads.audience
+meta_ads.bucket
+meta_ads.code
+meta_ads.created_at
+meta_ads.creative
+meta_ads.daily_budget_php
+meta_ads.engagements
+meta_ads.goal
+meta_ads.kind
+meta_ads.link_clicks
+meta_ads.meta_ad_ids
+meta_ads.month_key
+meta_ads.origin
+meta_ads.reach
+meta_ads.reserved_php
+meta_ads.run_days
+meta_ads.spend_php
+meta_ads.status
+meta_ads.test_days
+meta_ads.updated_at
+meta_ads_settings.ads_enabled
+meta_ads_settings.audience_presets
+meta_ads_settings.auto_enabled
+meta_ads_settings.auto_rules
+meta_ads_settings.id
+meta_ads_settings.max_running
+meta_ads_settings.monthly_cap_php
+meta_ads_settings.split_did_well_pct
+meta_ads_settings.split_host_pct
+meta_ads_settings.split_supplier_pct
+meta_ads_settings.test_days
+meta_ads_settings.updated_at
+meta_ads_settings.vat_rate
 moodboard_asset_color_ranges.asset_id
 moodboard_asset_color_ranges.sampled_hex
 moodboard_asset_color_ranges.slot_id
@@ -11430,6 +11529,11 @@ social_evergreen_items.updated_at
 social_milestones.crossed_at
 social_milestones.metric
 social_milestones.threshold
+social_post_engagement.comments
+social_post_engagement.post_id
+social_post_engagement.reactions
+social_post_engagement.read_at
+social_post_engagement.shares
 social_posts.body
 social_posts.created_at
 social_posts.platform_results
@@ -11448,6 +11552,11 @@ social_publish_settings.milestone_autopost_enabled
 social_publish_settings.recap_autopost_enabled
 social_publish_settings.tiktok_enabled
 social_publish_settings.updated_at
+social_publish_settings.usage_fact_autopost_enabled
+social_usage_fact_snapshots.day
+social_usage_fact_snapshots.fact_key
+social_usage_fact_snapshots.recorded_at
+social_usage_fact_snapshots.value
 songs.artist
 songs.created_at
 songs.is_curated_pick

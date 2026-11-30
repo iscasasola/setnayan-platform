@@ -21,6 +21,7 @@ import {
   type SocialSlot,
 } from '@/lib/social/governor';
 import { sweepLiveUpdate } from '@/lib/social/live-update.server';
+import { sweepUsageFactPost } from '@/lib/social/usage-facts.server';
 import {
   handOffToFacebook,
   settleFacebookPosts,
@@ -34,6 +35,7 @@ import { isRecapSocialShareAllowed } from '@/lib/social/recap-post';
 import { isBadgeSocialShareAllowed } from '@/lib/social/badge-post';
 import { vendorIdFromBadgeRef } from '@/lib/social/lane-s';
 import { sweepMilestones } from '@/lib/social/milestones';
+import { runAdsTick } from '@/lib/social/meta-ads/engine';
 import { sweepJournalArticles } from '@/lib/social/articles-sweep';
 import { commentOnFacebookPost, facebookOps, isFacebookConfigured, postToFacebookPage } from '@/lib/social/facebook';
 import { isInstagramConfigured, postToInstagramFeed } from '@/lib/social/instagram';
@@ -110,7 +112,8 @@ type PostRow = {
     | 'event_recap'
     | 'supplier_badge'
     | 'library'
-    | 'live_update';
+    | 'live_update'
+    | 'usage_fact';
   source_ref: string;
   title: string | null;
   body: string;
@@ -178,6 +181,8 @@ export async function runSocialFlush(): Promise<boolean> {
     await reslotQueue(admin, now);
     await assignSchedules(admin, now);
     await sweepLiveUpdate(admin, now);
+    // Real usage facts: today's snapshot, and once a week a Claude-drafted post 7+ days ahead (owner 2026-11-30).
+    await sweepUsageFactPost(admin, now);
 
     // ── Phase 2: dispatch (master switch + ≥1 enabled+configured platform) ─
     // TikTok auto-post is GATED behind isTikTokConfigured() (a token present):
@@ -231,6 +236,10 @@ export async function runSocialFlush(): Promise<boolean> {
         tiktok: ttLive,
       });
     }
+
+    // Setnayan's own Facebook ads (owner 2026-11-30) ride on the same visit: its own 15-minute claim, on hold until
+    // the owner's ads switch and ad account are set, and never throws.
+    await runAdsTick(now);
     return true;
   } catch (err) {
     logQueryError('runSocialFlush (unexpected)', err);

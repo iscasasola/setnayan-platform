@@ -22,9 +22,11 @@ import {
   PROPOSAL_STATUS_TONE,
   formatCentavos,
   proposalPaperStatus,
+  quoteStatusNow,
   type ProposalLineItem,
   type ProposalStatus,
 } from '@/lib/vendor-proposals';
+import { manilaTodayIsoFor } from '@/lib/quote-valid-until';
 import {
   isResolvedSchedule,
   dueLabel,
@@ -136,7 +138,9 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
   const gate = await gateProposal(publicId);
   if (gate.refused) return <ProposalUnreadable />;
   const { supabase, user } = gate;
-  const proposal = gate.data as ProposalRow;
+  // ⏳ Expiry wins (N9): the quote page says "Expired" past its date, as the chat and the Quotes panel do.
+  const raw = gate.data as ProposalRow & { valid_until_legacy: boolean | null };
+  const proposal: ProposalRow = { ...raw, status: quoteStatusNow(raw, manilaTodayIsoFor(Date.now())) };
 
   // Which side is looking? Org membership decides.
   const ownProfile = await fetchOwnVendorProfile(supabase, user.id);

@@ -7,7 +7,7 @@ import { humanBytes } from '@/lib/website-media';
 import { loadWebsiteMedia } from '@/lib/website-media-server';
 import { MediaTable } from './media-table';
 import { ClearFolderButton } from './clear-folder-button';
-import { formatCount } from '@/lib/format-number';
+import { countNoun, formatCount } from '@/lib/format-number';
 
 /**
  * Admin · Website media — what is actually stored in the media bucket for the
@@ -76,12 +76,12 @@ export default async function AdminWebsiteMediaPage() {
               label="Can be freed"
               value={
                 summary.reclaimableCount
-                  ? `${humanBytes(summary.reclaimableBytes)} · ${summary.reclaimableCount} files`
+                  ? `${humanBytes(summary.reclaimableBytes)} · ${countNoun(summary.reclaimableCount, 'file', 'files')}`
                   : 'Nothing'
               }
             />
             {summary.unknownCount ? (
-              <Stat label="Couldn’t check" value={`${summary.unknownCount} files`} />
+              <Stat label="Couldn’t check" value={countNoun(summary.unknownCount, 'file', 'files')} />
             ) : null}
           </div>
 

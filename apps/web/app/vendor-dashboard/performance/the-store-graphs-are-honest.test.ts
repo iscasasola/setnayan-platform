@@ -45,6 +45,7 @@ const NONE: StoreGraphs = {
   revmonth: null,
   substars: null,
   replied: null,
+  reviewTotals: null,
 };
 
 const NOTHING_YET: StoreGraphs = {
@@ -60,6 +61,7 @@ const NOTHING_YET: StoreGraphs = {
   revmonth: Array.from({ length: 12 }, (_, i) => ({ key: `m${i}`, label: 'Nov', count: 0 })),
   substars: { n: 0, avg: { communication: 0, quality: 0, value: 0, on_time: 0 } },
   replied: { replied: 0, total: 0 },
+  reviewTotals: { hosts: 0, guests: 0 },
 };
 
 test('1 · the twelve sit at the end of the one carousel, in the drawing’s order, marked New; no Albums card', async () => {

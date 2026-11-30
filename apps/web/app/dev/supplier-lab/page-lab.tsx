@@ -583,6 +583,7 @@ function pageFixture(who: Who): PageClientData {
     yearsLabel: `${2026 - f.since} yrs in business`,
     rating: f.rating,
     reviewCount: f.reviews,
+    reviewTotals: { hosts: f.reviews, guests: 0 },
     saved: pageSavedFrom(
       { ...DEFAULT_MICROSITE, about: f.about, featuredServiceIds: f.services.slice(0, 1) },
       f.services,
@@ -797,7 +798,7 @@ export function PageLab({ state, who: rawWho, draft, invited = false, asked = fa
     const d = pageFixture(who);
     return (
       <section className="mx-auto w-full max-w-3xl space-y-4 px-4 pb-32 pt-4 sm:px-6" data-supplier-page="" data-lab-draft={draft ? '' : undefined}>
-        <ShopSegments on="page" figures={pageFigures({ views30: fail ? null : 86, reviewCount: fail ? null : d.reviewCount, rating: d.rating })} />
+        <ShopSegments on="page" figures={pageFigures({ views30: fail ? null : 86, reviewCount: fail ? null : d.reviewCount, rating: d.rating, reviews: fail ? null : { hosts: d.reviewCount ?? 0, guests: 0 } })} />
         <h1 className="sr-only">Your page</h1>
         {draft ? <LabSeedDraft vendorId={d.vendorId} /> : null}
         <PageParts

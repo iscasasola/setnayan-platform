@@ -83,8 +83,10 @@ import {
   PROPOSAL_STATUS_LABEL,
   PROPOSAL_STATUS_TONE,
   formatCentavos,
+  quoteStatusNow,
   type ProposalStatus,
 } from '@/lib/vendor-proposals';
+import { manilaTodayIsoFor } from '@/lib/quote-valid-until';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { RunOfShowHeader } from '@/app/_components/run-of-show-header';
 import type { RunOfShowBlock } from '@/lib/run-of-show';
@@ -594,6 +596,7 @@ type ProposalRow = {
   status: ProposalStatus;
   total_centavos: number;
   valid_until: string | null;
+  valid_until_legacy: boolean | null;
   sent_at: string | null;
   created_at: string;
   /** Read for the accepted quote's terms (`acceptedQuoteTerms`). */
@@ -868,7 +871,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         .maybeSingle(),
       supabase
         .from('vendor_proposals')
-        .select('proposal_id, public_id, title, status, total_centavos, valid_until, sent_at, created_at, line_items, payment_schedule')
+        .select('proposal_id, public_id, title, status, total_centavos, valid_until, valid_until_legacy, sent_at, created_at, line_items, payment_schedule')
         .eq('vendor_profile_id', profile.vendor_profile_id)
         .eq('event_id', eventId)
         .order('created_at', { ascending: false }),
@@ -1069,7 +1072,9 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const isVendorMarked =
     Boolean(completion?.service_marked_complete_at) && !isCompleteConfirmed && !isDisputed;
 
-  const proposals = (proposalRows ?? []) as ProposalRow[];
+  // ⏳ Expiry wins (N9): a live quote past its date reads "Expired" here, as the chat says — not the stored "Sent".
+  const quoteDay = manilaTodayIsoFor(Date.now());
+  const proposals = ((proposalRows ?? []) as ProposalRow[]).map((p) => ({ ...p, status: quoteStatusNow(p, quoteDay) }));
 
   // THE FIRST PAYMENT YOU ASKED FOR — the supplier's end of the couple's
   // "First payment requested" line (2026-09-19). Same rule, same quote

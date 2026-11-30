@@ -461,6 +461,8 @@ const DELIBERATE_EXCLUSIONS: Record<string, string> = {
     'Admin-run vendor due-diligence search — requested_by is the admin who ran it; the dossier is about a BUSINESS listing, not the account holder.',
   moodboard_library_assets:
     'Setnayan-curated mood-board asset library — uploaded_by is the internal stylist/admin who added the asset, not a data subject.',
+  meta_ads:
+    'Setnayan’s OWN Facebook ads, bought with Setnayan’s money — created_by is the admin who pressed Create; the ad holds no data about any account holder.',
   social_posts:
     'Setnayan’s OWN outbound social posts — created_by is the admin who composed the post. The couple-side record is `marketing_share_consents` (exported).',
   fraud_signals:

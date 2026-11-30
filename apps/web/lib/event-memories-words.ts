@@ -1,34 +1,15 @@
 /**
- * event-memories-words.ts — the two lines an event's Memories says about itself (owner 2026-10-23, the approved
+ * event-memories-words.ts — the count an event’s Memories says about itself (owner 2026-10-23, the approved
  * `prototypes/event_bar_memories_tab_2026-10-23.html` frame 3 / `papic_controller_one_page_2026-10-23.html`
- * `galleryCard`): the count at the top ("1,284 photos") and, in the foot line, where the cameras are
- * ("opens in 51 days" · "cameras open now" · "cameras closed"). Pure — `event-memories-words.test.ts`.
+ * `galleryCard`): the count at the top ("1,284 photos"). Where the cameras are is NOT said here any more (N5, walkthrough 29 Nov): it was a
+ * second reader of the window that told the page "cameras open now" under the Papic block's gate line "cameras open Sat
+ * 12 Dec" — the ONE camera line is `papicGuestCamerasLines` (lib/papic-guest-cameras-line.ts). Pure —
+ * `event-memories-words.test.ts`.
  */
 import { formatCount } from '@/lib/format-number';
 
 export function memoriesCountWords(n: number): string {
   return `${formatCount(n)} ${n === 1 ? 'photo' : 'photos'}`;
-}
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-/** Where the cameras are, from the stored (or default) capture window. Null when the window cannot be read. */
-export function memoriesCameraWords({
-  startIso,
-  endIso,
-  now,
-}: {
-  startIso: string | null | undefined;
-  endIso: string | null | undefined;
-  now: number;
-}): string | null {
-  const start = startIso ? Date.parse(startIso) : NaN;
-  const end = endIso ? Date.parse(endIso) : NaN;
-  if (!Number.isFinite(start) || !Number.isFinite(end)) return null;
-  if (now >= end) return 'cameras closed';
-  if (now >= start) return 'cameras open now';
-  const days = Math.ceil((start - now) / DAY_MS);
-  return days <= 1 ? 'opens tomorrow' : `opens in ${formatCount(days)} days`;
 }
 
 /**

@@ -272,7 +272,9 @@ test('the retired "Book of business" lives ON People — outside clients and kep
   // 2026-10-28: under the Booked door (they are booked customers), after the Setnayan rows.
   assert.match(pageSrc, /\{isBooked \? \(\s*<OutsideClientRows\b/, 'the outside clients are not drawn on People');
   assert.match(people, /removeBlock/, 'an outside client can no longer be removed');
-  assert.match(pageSrc, /keptNotesMeasured && keptNotes\.length > 0 \?[\s\S]{0,300}<KeptNotesFold\b/, 'the kept notes are not drawn on People');
+  // 📇 Five tabs (1 Dec 2026): the kept notes moved from the foot to Show and sort › Show › Notes kept — a refused read
+  // says so, none says none.
+  assert.match(pageSrc, /notes: !keptNotesMeasured \?[\s\S]{0,300}keptNotes\.length > 0 \?[\s\S]{0,40}<KeptNotesFold\b/, 'the kept notes are not a Show list');
   assert.equal(/\?open=clients/.test(rosterSrc + pageSrc), false, 'a door still names the retired Clients fold');
 });
 

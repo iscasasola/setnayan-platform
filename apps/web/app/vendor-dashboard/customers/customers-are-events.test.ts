@@ -13,7 +13,7 @@
  *   2. the old `?seg=people` address forwards to Events, every other param kept, BEFORE anything is drawn;
  *   3. a row is titled with the EVENT ("Indalecio & Claire · Wedding · Dec 18"); the same hosts with two events are two
  *      rows with two titles; the row's line says what the event wants, never a person's name again;
- *   4. the list is headed EVENTS, and its found line counts events;
+ *   4. the list is headed by date (five tabs, 1 Dec 2026), one row per event, and its found line counts events;
  *   5. a booked row's money is price · paid · next (owner: "the supplier's own money stays in the row's top line").
  *
  * 🪤 `globalThis.React` before the DYNAMIC import — tsconfig sets `"jsx": "preserve"`.
@@ -151,13 +151,16 @@ test('3 · a row is the EVENT: its whole name · kind · day; two events of the 
   }
 });
 
-test('4 · the list is headed EVENTS, and a search counts events', async () => {
+test('4 · the list is headed by DATE (five tabs), its rows are events, and a search counts events', async () => {
   const { renderToStaticMarkup } = await import('react-dom/server');
   const { EventsHeading } = await import('./_components/customers-roster');
   const head = renderToStaticMarkup(React.createElement(EventsHeading));
   assert.match(head, /data-customers-heading="events"/);
   assert.match(head, />Events</, 'the list heading does not say Events');
-  assert.match(PAGE, /between=\{\s*<>\s*<EventsHeading \/>/, 'the Events list lost its heading');
+  // 📇 FIVE TABS (owner 1 Dec 2026): the face is ONE list grouped by date (This week · <Month> · Earlier), so the one
+  // "Events" heading left it — the rows are still one per event. The heading stays for the lab only.
+  assert.doesNotMatch(PAGE, /<EventsHeading \/>/, 'a second heading sits over the date groups');
+  assert.match(PAGE, /framed=\{choice\.group === 'month'\}/, 'the face is not grouped by date');
   const found = await render([row({})], { query: 'indalecio', counts: { waiting: 0, holding: 0, talking: 0, booked: 3, finished: 0 } });
   assert.match(found, /1 of 3 events/, 'the found line counts customers, not events');
   // v113 `thumb()` (Build 2 #43d): the one Clients screen searches CLIENTS — the rows are still one per event.

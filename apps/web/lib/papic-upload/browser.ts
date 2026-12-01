@@ -46,7 +46,44 @@ function makeDeps(): UploaderDeps {
     setTimer: (fn, ms) => window.setTimeout(fn, ms),
     clearTimer: (t) => window.clearTimeout(t as number),
     outcomes: { note: noteOutcome, read: readOutcome },
+    takeOver: takeOverSending,
   };
+}
+
+type LocksLike = {
+  request: (name: string, ...args: unknown[]) => Promise<void>;
+};
+
+function webLocks(): LocksLike | undefined {
+  return (navigator as Navigator & { locks?: LocksLike }).locks;
+}
+
+/** Become the sender: hold the tab lock for the life of the page. `steal` takes it from a tab that is not letting go. */
+function holdSenderLock(u: PapicUploader, steal: boolean): void {
+  const locks = webLocks();
+  if (!locks) {
+    u.sender = true;
+    return;
+  }
+  const hold = () => {
+    u.sender = true;
+    void u.reload();
+    return new Promise<void>(() => {}); // held for the life of the page
+  };
+  const done = steal ? locks.request(TAB_LOCK, { steal: true }, hold) : locks.request(TAB_LOCK, hold);
+  // A stolen lock rejects the old holder's request (AbortError) — that tab then only saves and announces.
+  void done.catch(() => {
+    u.sender = false;
+  });
+}
+
+/**
+ * 🚫 "TRY AGAIN" FROM A TAB THAT IS NOT THE SENDER (live fault 1 Dec 2026). iOS freezes a tab in the background; a
+ * frozen tab can keep the send lock while the camera in front holds the shots. The person's tap is the signal: this
+ * page steals the lock and sends. Safe — every piece and every record is idempotent by the shutter's id.
+ */
+function takeOverSending(): void {
+  if (instance && !instance.sender) holdSenderLock(instance, true);
 }
 
 /* 📝 HOW EACH SHOT ENDED, FOR THE OTHER TABS (walkthrough 4, 1 Dec 2026 — see `settleGone` in replayer.ts). A tiny note
@@ -165,16 +202,9 @@ export function papicUploader(): PapicUploader {
   // not the sender saves shots and tells the sender; when the sender's tab
   // closes, the next tab takes over. Without Web Locks every tab sends — safe,
   // because every piece and every record is idempotent by the shutter's id.
-  const locks = (navigator as Navigator & {
-    locks?: { request: (name: string, cb: () => Promise<void>) => Promise<void> };
-  }).locks;
-  if (locks) {
+  if (webLocks()) {
     u.sender = false;
-    void locks.request(TAB_LOCK, () => {
-      u.sender = true;
-      void u.reload();
-      return new Promise<void>(() => {}); // held for the life of the page
-    });
+    holdSenderLock(u, false);
   }
   try {
     channel = new BroadcastChannel(CHANNEL);

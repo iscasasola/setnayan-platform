@@ -76,6 +76,12 @@ export const DARK_READY: readonly string[] = [
   '/dashboard/notifications',
   '/dashboard/create-event',
   '/dashboard/samahan',
+  // 🏠 MY HOME (owner 2 Dec 2026, "MY HOME SIMPLER: YES TO ALL 10" + "MY HOME SIMPLER DRAWING APPROVED"; brief § 6 F2:
+  // with Dark chosen My Home stayed light while the event dashboard and People went dark, so moving between them
+  // flashed). EXACTLY `/dashboard` (`$`) — My Home and its `?seg=` views — never the routes below it, which keep their
+  // own entries. The target is the drawing's dark frames (`prototypes/my_home_simpler_2026-12-02/`, 375-*-dark).
+  // 🔒 `lib/appearance.test.ts` (c).
+  '/dashboard$',
   // B3, FIRST SLICE (18 Nov 2026 — owner: "dark mode. YES :D" · pick 5 "the couple's /dashboard goes dark first").
   // ONLY THE FOUR EVENT SCREENS THAT WERE RENDERED IN DARK: the event Home, Budget, Guests and Schedule — each one
   // EXACTLY (`$`), never the routes below it. The rest of the event tree (Suppliers, the Hub door, the Maker, the

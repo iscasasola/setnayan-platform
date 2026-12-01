@@ -450,7 +450,6 @@ function CardFields({ value, onChange, problem }: { value: { number: string; exp
  * token to the store action. Returns the plain reason on a refusal; on success the action redirects (3DS) or answers.
  */
 function useCardSubmit(rail: MakerCardRail, fields: Readonly<Record<string, string>>) {
-  const router = useRouter();
   const toast = useToast();
   const [busy, start] = useTransition();
   const [problem, setProblem] = useState<string | null>(null);
@@ -476,8 +475,8 @@ function useCardSubmit(rail: MakerCardRail, fields: Readonly<Record<string, stri
         setProblem(res.message);
         return;
       }
+      // The action revalidated the maker page; its answer carries the new render (a-save-renders-once).
       if (res.status === 'ok') toast.success(res.message);
-      router.refresh();
     });
   };
   return { busy, problem, submit };

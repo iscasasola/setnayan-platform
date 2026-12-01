@@ -3419,7 +3419,6 @@
         "/[seg]/print",
         "/[seg]/recap",
         "/api/guest/qr",
-        "/dashboard/profile",
         "/join/[seg]",
         "/login?next=[seg]",
         "/papic/guest",

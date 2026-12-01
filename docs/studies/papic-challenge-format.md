@@ -6,7 +6,15 @@
 >
 > **Meaning:** every challenge carries exactly one format: **Photo**, or **Snippet · N seconds**. When a guest arms a challenge, the camera locks to that format. There is no Photo ⇄ Snippet switch, and the clip stops at N seconds.
 >
-> **Not yet in the corpus.** `DECISION_LOG.md` has no row for this ruling. Its last row is the 1 Dec jewellery-maker row.
+> **Not yet in the corpus.** `DECISION_LOG.md` has no row for this ruling. Its last row is the 1 Dec jewellery-maker row. A ready row is in §8.
+>
+> **Owner answers, 1 Dec 2026 (to the four questions in §6):**
+> 1. Early stop: **"no"**. A challenge snippet always runs the full N seconds.
+> 2. **"yes. if not defined then stay 10 seconds"**. The greeting (`pabati`) is 5 s; any clip whose prompt names no length is 10 s.
+> 3. Seat camera: **"yes"**. The same lock applies.
+> 4. Lengths: **"3,5,10"**. Only 3, 5 or 10 seconds.
+>
+> Sections 2 to 7 below already follow these answers. Where the first draft recommended something different, it has been changed.
 
 Anchors below are greppable strings. Paths are from `apps/web/` unless they start with `supabase/`.
 
@@ -132,10 +140,10 @@ Add one column to both tables. Keep `capture_kind` as the photo/clip switch, bec
 -- papic_challenge_library AND papic_missions
 ADD COLUMN clip_seconds smallint;
 CHECK ( (capture_kind = 'photo' AND clip_seconds IS NULL)
-     OR (capture_kind = 'clip'  AND clip_seconds BETWEEN 1 AND 10) )
+     OR (capture_kind = 'clip'  AND clip_seconds IN (3, 5, 10)) )
 ```
 
-- **The upper bound of 10 is the clip cap.** It is not a new number: DECISION_LOG 2026-07-22 §0, `MAX_CLIP_MS`.
+- **The allowed set is the owner's (1 Dec, answer 4: "3,5,10").** 10 is also the existing clip cap (DECISION_LOG 2026-07-22 §0, `MAX_CLIP_MS`). Name the set once in `lib/papic-missions.ts` (for example `CHALLENGE_SNIPPET_SECONDS = [3, 5, 10]`). The CHECK is its SQL twin, and a guard test keeps the two equal.
 - **Library:** make the column NOT NULL for clips through the CHECK above.
 - **Missions:** narrow `papic_missions_capture_kind_check` to `photo · clip`, and make `capture_kind` **NOT NULL** after the backfill. That is the ruling: "all challenges will be created like this."
 
@@ -194,10 +202,10 @@ Prod counts, 1 Dec. Parsed with `(one|…|ten|\d+)[ -]sec` on title plus prompt.
 **The plan:**
 
 1. **Set seconds in the source, not in SQL.** Add `seconds?: number` to pool entries in `lib/papic-challenge-pool.ts`, with a block default of `seconds: 10` for clip blocks. `lib/papic-challenge-sql.ts` emits `clip_seconds` in its `INSERT … ON CONFLICT DO UPDATE`. Regenerate the seed.
-   - The 13 rows above default to **10**. That is today's behaviour, so nothing changes for a guest unless the owner says otherwise (Q2).
-   - `pabati` (id 5): the owner's own example is "5 second greeting video". Recommendation: **5**, and confirm in Q2.
+   - **Ruled (answer 2):** the 13 rows above get **10** ("if not defined then stay 10 seconds"). `pabati` (id 5) gets **5**. `blessing-cam` gets 5 from its own text. Every other clip gets 10.
+   - Every backfilled value is in {3, 5, 10}, so the CHECK holds with no exceptions.
 2. **Add a guard test, `every-clip-names-its-seconds`:**
-   - Every clip entry resolves to a `seconds` value from 1 to 10.
+   - Every clip entry resolves to a `seconds` value in `CHALLENGE_SNIPPET_SECONDS`.
    - Any prompt that names a length ("ten seconds", "10-second", "five seconds") must equal its `seconds`.
    - This keeps §10.7 of the Games spec true ("every clip that asks a guest to SPEAK names the ten seconds") and catches drift. It is modelled on the existing tests in `lib/papic-challenge-pool.test.ts`.
 3. **Event missions (205 rows) in the same migration**, in this order:
@@ -225,7 +233,7 @@ Prod counts, 1 Dec. Parsed with `(one|…|ten|\d+)[ -]sec` on title plus prompt.
 | **On arm** | `mode` is forced to `'photo'`. **Holding does not record.** Hold detection is off while armed, so a hold falls through to a tap. | `mode` is forced to `'snippet'`. A tap starts the clip. |
 | **The switch** | Stays drawn but **disabled** (`disabled`, plus `aria-disabled` with a reason). See §3.2. | Same. |
 | **Recording** | n/a | The stop timer is `N*1000`, not `MAX_CLIP_MS`. The REC bar, the shutter ring and "Recording… Ns left" all count down **from N**. One `clipCapMs` value replaces `MAX_CLIP_MS` in those three places. |
-| **Early stop** | n/a | **Owner question (Q1).** Recommendation: tapping again does **not** stop early; the clip runs to N. "Locked at 5" then means the guest gets exactly 5 seconds, the credit cost is the one shown, and the server check is simple. A stray tap can't stop it early, so Cancel (below) stays as the way out. |
+| **Early stop** | n/a | **Ruled: none (answer 1, "no").** Once started, the clip runs exactly N seconds. A second tap does nothing, and letting go after a hold does nothing. The only way out is a **Cancel** on the recording, which throws the clip away and keeps the challenge armed. The guest gets exactly N seconds, and the credit cost is the one for N. |
 | **Hint lines** | "Tap for the challenge photo." | "Tap to record · stops at N s." This replaces "(up to 10s)" in both the hint line and the `InfoTip`. |
 | **Armed indicator** | "Next shot: {prompt}" plus the format label (`challengeFormatLabel`). | Same, for example "Snippet · 5 s". |
 | **Disarm** ("Cancel the challenge", completion, or the challenge going off air or paused) | `mode` returns to **what the guest had before arming**. Keep it in a ref, and don't reset to Photo, so a guest who chose Snippet keeps it. The switch re-enables, and the cap returns to `MAX_CLIP_MS`. | Same. A disarm during recording waits for the clip to finish; it never cuts it. |
@@ -262,8 +270,8 @@ The camera can't make a wrong shot, so a mismatch only comes from a hand-built P
 
 - When `p_capture_id` is set, read the capture's `media_type, duration_ms`.
 - `RAISE` if `media_type` does not match `m.capture_kind`.
-- For clips, `RAISE` if `duration_ms > clip_seconds*1000 + 750`. The 750 ms covers encoder and timer jitter. It is a technical tolerance, not a money number; record it as a named constant in both the SQL and `lib/`, with its reason.
-- Whether a shorter clip completes depends on Q1. If early stop is allowed, accept any length up to N.
+- For clips, `RAISE` unless `duration_ms` is within a small tolerance of `clip_seconds*1000`, **on both sides**, because early stop is ruled out (answer 1). The tolerance covers encoder and timer jitter. It is a technical value, not a money number; record it as a named constant in both the SQL and `lib/`, with its reason.
+- **A clip cut short does not complete the challenge.** That covers a phone call, the app going to the background, or the camera dropping out. The shot still lands in the event's photos (it is a pool shot), and the guest sees "That one stopped early — try again." The challenge stays armed.
 - This is still one function. `completeMission` already turns a RAISE into `null` → `{ ok:false }`.
 - The guest's message must say why: "That challenge needs a 5-second snippet." Today it says "Couldn't save that one". Add an `error` code to the route.
 
@@ -281,7 +289,7 @@ The camera can't make a wrong shot, so a mismatch only comes from a hand-built P
 | Challenge pill rows (`hint`) | `papic-challenge-panel.tsx` `ChallengePill` | "Prompt · Clip" / "Prompt · Photo" / nothing | "Prompt · Snippet · 5 s" / "Prompt · Photo", always shown. It never says "Clip" (2026-09-22). | Part of A. The offline drawing `supplier_offline_v13_2026-11-24_fable.html` already shows "Prompt · Photo" rows, so this is a word and seconds change. |
 | Couple's list | `couple-challenges-manager.tsx` `KIND_LABEL` | "Photo" / "On camera" | `challengeFormatLabel` | Word change, **no drawing** (fix to a drawn page) |
 | Couple's library picker rows and filter | `_components/challenge-add-sheet.tsx` (`'Clip' : 'Photo'`, `"Photo or clip"`) | Clip/Photo | "Snippet · 10 s"; filter "Photo or snippet" | Word change, no drawing |
-| **Couple "Write your own"** | `challenge-add-sheet.tsx` (prompt input) → `createCoupleChallengeAction` | Text only | **New control:** format `PickMenu` ("Photo", "Snippet · 3 s" … "Snippet · 10 s"), required, no default | **Yes (B)** |
+| **Couple "Write your own"** | `challenge-add-sheet.tsx` (prompt input) → `createCoupleChallengeAction` | Text only | **New control:** a required format `PickMenu` with exactly four choices and no default: Photo · Snippet · 3 s · Snippet · 5 s · Snippet · 10 s. The choices come from `CHALLENGE_SNIPPET_SECONDS`. | **Yes (B)** |
 | **Supplier challenge creation** | `vendor-challenge-section.tsx` → `createVendorChallenge` → `papic_create_vendor_challenge` (gains `p_capture_kind`, `p_clip_seconds`) | Text only | Same control as B | **Yes (C)**. No drawing of this screen exists at all (corpus agent). |
 | Couple's approval of a supplier challenge | `reviewVendorChallengeAction` rows | Prompt | Prompt plus format, so the host approves the format too | Part of C |
 | Run-of-show moment cards / clock | `lib/papic-ceremony-sequence.ts`, `lib/papic-challenge-clock.ts` and their screens | Kind carried | Label via the formatter | Word change, no drawing |
@@ -309,15 +317,16 @@ Everything else is word-only alignment on already-drawn pages, which is exempt u
 
 **The live-fault branch** (`claude/papic-send-stuck-44b616`, not on GitHub; not reviewed here) reportedly lets a seat show the event's challenges as **prompts** via `fetchSeatChallenges`, with no completion.
 
-**Recommendation:** apply the same lock on the seat once a seat "arms" a prompt. It is one camera component, so the lock comes for free if `lockedMode`/`clipCapMs` derive from one `armedChallenge` source on both paths. A prompt that asks for a 5-second greeting should not let the seat shoot a 10-second clip, even with no completion record. Without a completion there is nothing to enforce on the server; the lock is guidance only.
+**Ruled (answer 3, "yes"):** apply the same lock on the seat once a seat "arms" a prompt. It is one camera component, so the lock comes for free if `lockedMode`/`clipCapMs` derive from one `armedChallenge` source on both paths. A prompt that asks for a 5-second greeting should not let the seat shoot a 10-second clip, even with no completion record. Without a completion there is nothing to enforce on the server; the lock is guidance only.
 
 - Build the lock in the shared component, not per lane.
 - When that branch merges, `fetchSeatChallenges` returns the same `capture_kind` + `clip_seconds` fields.
-- The owner confirms in Q3.
 
 ---
 
-## 6 · Questions for the owner (only what the corpus does not answer)
+## 6 · Questions for the owner: ANSWERED 1 Dec 2026
+
+The owner answered all four: **1 no · 2 yes, undefined stays 10 s · 3 yes · 4 lengths 3, 5, 10.** The questions are kept below for the record. No owner question is left open.
 
 1. **Can a guest stop a challenge snippet early?** "Locked at 5" could mean exactly 5 s, or up to 5 s. Recommendation: exactly N. The clip runs to N and Cancel throws it away. The cost is known, and the server check is simple.
 2. **What seconds for the 13 library clips whose prompts name none** (table in §2.4), and is the Pabati greeting (`pabati`, id 5) **5 s**, following your example? Default if you don't rule: 10 s for all of them (today's behaviour), and 5 s for the greeting.
@@ -338,7 +347,7 @@ Already answered by the corpus, so not asked:
 
 | Phase | What | Files | Gate |
 |---|---|---|---|
-| **0 · Corpus** | DECISION_LOG row for the 1 Dec ruling, plus a Games spec §9.2 note ("each challenge names Photo or Snippet · N s"). Fix the stale "5000ms" `duration_ms` comment in the next migration. | corpus `DECISION_LOG.md`, `0012_papic/Papic_Games_and_Vendor_Missions_Spec_2026-07-21.md` | Owner answers Q1–Q4 |
+| **0 · Corpus** | Paste the §8 row into DECISION_LOG, plus a Games spec §9.2 note ("each challenge names Photo or Snippet · 3, 5 or 10 s"). Fix the stale "5000ms" `duration_ms` comment in the next migration. | corpus `DECISION_LOG.md`, `0012_papic/Papic_Games_and_Vendor_Missions_Spec_2026-07-21.md` | None. The owner's answers are in. |
 | **1 · Migration** | `clip_seconds` on both tables; backfill (§2.4); narrow the `pabati` CHECK; `capture_kind` NOT NULL on missions; `papic_guest_missions` drop+create with `clip_seconds`; timed-clock reader; `ensure_papic_auto_missions` writes `photo`; `ensure_papic_board` copies `clip_seconds`; `papic_create_vendor_challenge` gains format parameters; `papic_complete_mission` checks the match. Pool `seconds`, generator, guard test. | `supabase/migrations/<new>.sql`, `lib/papic-challenge-pool.ts`, `lib/papic-challenge-sql.ts`, `lib/papic-challenge-pool.test.ts`, `tests/db/*challenges*.db.test.ts`, `tests/db/ugat-concept.baseline.txt` | `do-not-auto-merge`; Ship's SHIP, then the controller's GO |
 | **2 · Readers** | `GuestMissionRow.clip_seconds`; `challengeFormatLabel` (one formatter); clock and ceremony carry it; route returns the reason code for a refused completion. | `lib/papic-missions.ts`, `lib/papic-challenge-clock.ts`, `lib/papic-ceremony-sequence.ts`, `lib/papic-challenge-picker.ts`, `app/api/papic/guest-missions/route.ts`, `app/api/papic/guest-complete-mission/route.ts`, `lib/papic-games.ts` | Phase 1 live |
 | **3 · Create paths** | Couple write-your-own and supplier create send a format. Copy paths (`addLibraryChallengeAction`, `deleteCoupleChallengeAction` re-insert, ceremony) copy `clip_seconds`. | `app/dashboard/[eventId]/studio/papic/actions.ts`, `lib/papic-games.ts`, `app/vendor-dashboard/clients/[eventId]/actions.ts` | Drawings B, C approved (UI half) |
@@ -356,3 +365,11 @@ Already answered by the corpus, so not asked:
 - Any open PR that edits `papic_guest_missions` or `papic_complete_mission`.
 
 Phases 1 and 2 can be one builder. Phases 4 and 5 can be one builder once the drawings are approved.
+
+---
+
+## 8 · The DECISION_LOG row (ready to paste into the corpus)
+
+| Date | Decision | Why-or-affected-files |
+|---|---|---|
+| 2026-12-01 | **EVERY PAPIC CHALLENGE NAMES ITS EXACT FORMAT, AND THE CAMERA LOCKS TO IT.** Owner, verbatim: *"for the papic challenges. we can also preset what they need for that challenge. example 5 second greeting video. so this should be a 5 second snippet. cannot use other settings. locked at 5."* · *"if it is a photo, a snippet (how many seconds) it needs to be specific. so all challenges will be created like this."* Follow-up rulings, same day: (1) **no early stop**, a challenge snippet runs the full length; (2) the greeting is 5 s, and **a challenge whose prompt names no length is 10 s**; (3) **the seat camera locks the same way**; (4) **only 3, 5 or 10 seconds**. A challenge is **Photo** or **Snippet · 3/5/10 s**. While it is armed, the Photo ⇄ Snippet switch is greyed out in place (not hidden), holding the shutter in Photo does not record, and the countdown starts from N. The server refuses a completion whose shot is the wrong kind or the wrong length. A clip cut short still lands in the event's photos but does not complete the challenge. The cost follows the existing length table (2026-08-11); no price moves. The person-facing word is Snippet (2026-09-22). The clip cap stays 10 s (2026-07-22 §0). | Study + plan: code repo `docs/studies/papic-challenge-format.md` (branch `study/papic-challenge-format`). New column `clip_seconds` on `papic_challenge_library` + `papic_missions`; the last `pabati` value is retired from `papic_missions`. Drawings needed: the armed camera, the couple's write-your-own format picker, and the supplier's challenge form. |

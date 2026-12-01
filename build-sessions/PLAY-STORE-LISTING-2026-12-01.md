@@ -192,7 +192,8 @@ Only the owner does these. Nobody else signs in, uploads or presses anything in 
    12+ testers by email list › start. After 14 days of 12+ opted-in testers, Dashboard › **Apply for production**.
 7. **App Links fingerprint**: Test and release › Setup › App signing › copy the **App signing key certificate
    SHA-256**. Send it to the controller (it is public, not a secret). It goes into
-   `apps/web/public/.well-known/assetlinks.json` with the upload key's fingerprint, so tapped setnayan.com links and
+   `apps/web/public/.well-known/assetlinks.json` beside the upload key's fingerprint (already there since this
+   build: `A0:84:D0:16:…:D5:BA:30:A0`), so tapped setnayan.com links and
    NFC tags open the app.
 8. After Production is approved: send the controller the Play Store link. It goes into Vercel as
    `NEXT_PUBLIC_ANDROID_PLAY_STORE_URL` (the Papic join banner already reads it).

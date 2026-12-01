@@ -245,6 +245,56 @@ function revalidateTemplates() {
   revalidatePath(routes.vendorDashboard.services());
 }
 
+/**
+ * 🆓 op=trial — a maker's free week (owner 2026-12-01, DECISION_LOG 4f25fbd1 · af68afbf · 723109bc; drawing specs
+ * prototypes/maker_free_trial_card_on_file_2026-12-01 frames 1–2). Nothing is asked and nothing is charged: a ₱0 order
+ * of the maker's month SKU, `trial = TRUE`, minted already settled by the server (`compOrderRowFor`, the free-grant
+ * door). `vendor_store_tool_open` opens it like any paid term; `orders_stamp_maker_term` ends it at 00:00 Manila on
+ * day 8; `orders_one_trial_per_maker` refuses a second one even if two taps race.
+ */
+async function startTrial(formData: FormData, who: { userId: string; shopId: string; services: string[] }): Promise<StoreActionState> {
+  const key = String(formData.get('tool') ?? '');
+  if (!isMakerStoreTool(key)) return err('That widget has no free trial.');
+  const supabase = await createClient();
+  const admin = createAdminClient();
+  const facts = await readStoreToolFacts(supabase, admin, who.shopId, who.services, null);
+  const state = toolStatus(key, facts);
+  if (state.kind === 'unread' || facts.trials === null || facts.trials === undefined) return err('Couldn’t check your widgets just now. Nothing was started — try again.');
+  if (state.kind === 'owned') return ok(state.trial ? 'Your free trial is already running.' : 'It is already yours. Open it from Your widgets.');
+  if (state.kind === 'resubscribe') return err(`${MAKER_RESUBSCRIBE_WORDS}. Choose a plan first.`);
+  if (state.kind === 'pending') return err('Your payment for this widget is in review. It opens once our team confirms it.');
+  if (state.kind === 'no_price') return err('This widget’s price is not set yet, so its trial cannot start. Nothing was started.');
+  if (state.kind !== 'buy') return err('Nothing to do.');
+  if (state.needsPlan) return err(`${MAKER_NEEDS_PLAN_WORDS}. Choose a plan first.`);
+  if (state.trial?.kind !== 'available') return err('Your free trial of this maker is used. Pay a month or a year to keep it.');
+  const gated = toolRowFor(key, facts)?.status;
+  if (gated?.kind === 'no_card') return err(`${noCardWords(gated.category)} Nothing was started.`);
+
+  const sku = makerSku(key, 'month');
+  const { data: skuRow } = await admin.from('vendor_billing_catalog').select('title, is_active').eq('sku_code', sku).maybeSingle();
+  const catalog = skuRow as { title?: string | null; is_active?: boolean | null } | null;
+  if (!catalog || catalog.is_active !== true) return err('This widget is not on sale just now, so its trial cannot start. Nothing was started.');
+  const title = catalog.title ?? storeToolOf(key)?.title ?? 'Maker';
+
+  const { error } = await createMoneyWriterClient()
+    .from('orders')
+    .insert(
+      compOrderRowFor(
+        { userId: who.userId, eventId: null, vendorProfileId: who.shopId },
+        { service_key: sku, description: `${title} — free trial`, reference_code: generateReferenceCode(), trial: true },
+      ),
+    );
+  if (error) {
+    if (error.code === '23505') return err('Your free trial of this maker is used. Pay a month or a year to keep it.');
+    logQueryError('storeAction.trial', error, { vendor_profile_id: who.shopId, tool: key });
+    return err('Couldn’t start your free trial just now. Nothing was charged — try again.');
+  }
+  revalidateStore();
+  revalidatePath(routes.vendorDashboard.shop.store.item('tools', key));
+  // A free grant RETURNS — it never reaches the pay page (every-buy-button-lands-on-the-payment-page.test.ts).
+  return { status: 'ok', message: MAKER_TRIAL_STARTED_WORDS };
+}
+
 async function buyTool(formData: FormData, who: { userId: string; shopId: string; services: string[] }): Promise<StoreActionState> {
   const key = String(formData.get('tool') ?? '');
   if (!isPaidStoreTool(key)) return err('That widget is not sold in the Toolkit.');
@@ -328,53 +378,4 @@ async function buyTool(formData: FormData, who: { userId: string; shopId: string
 
   revalidateStore();
   redirect(payPath(referenceCode));
-}
-
-/**
- * 🆓 op=trial — a maker's free week (owner 2026-12-01, DECISION_LOG 4f25fbd1 · af68afbf · 723109bc; drawing specs
- * prototypes/maker_free_trial_card_on_file_2026-12-01 frames 1–2). Nothing is asked and nothing is charged: a ₱0 order
- * of the maker's month SKU, `trial = TRUE`, minted already settled by the server (`compOrderRowFor`, the free-grant
- * door). `vendor_store_tool_open` opens it like any paid term; `orders_stamp_maker_term` ends it at 00:00 Manila on
- * day 8; `orders_one_trial_per_maker` refuses a second one even if two taps race.
- */
-async function startTrial(formData: FormData, who: { userId: string; shopId: string; services: string[] }): Promise<StoreActionState> {
-  const key = String(formData.get('tool') ?? '');
-  if (!isMakerStoreTool(key)) return err('That widget has no free trial.');
-  const supabase = await createClient();
-  const admin = createAdminClient();
-  const facts = await readStoreToolFacts(supabase, admin, who.shopId, who.services, null);
-  const state = toolStatus(key, facts);
-  if (state.kind === 'unread' || facts.trials === null || facts.trials === undefined) return err('Couldn’t check your widgets just now. Nothing was started — try again.');
-  if (state.kind === 'owned') return ok(state.trial ? 'Your free trial is already running.' : 'It is already yours. Open it from Your widgets.');
-  if (state.kind === 'resubscribe') return err(`${MAKER_RESUBSCRIBE_WORDS}. Choose a plan first.`);
-  if (state.kind === 'pending') return err('Your payment for this widget is in review. It opens once our team confirms it.');
-  if (state.kind === 'no_price') return err('This widget’s price is not set yet, so its trial cannot start. Nothing was started.');
-  if (state.kind !== 'buy') return err('Nothing to do.');
-  if (state.needsPlan) return err(`${MAKER_NEEDS_PLAN_WORDS}. Choose a plan first.`);
-  if (state.trial?.kind !== 'available') return err('Your free trial of this maker is used. Pay a month or a year to keep it.');
-  const gated = toolRowFor(key, facts)?.status;
-  if (gated?.kind === 'no_card') return err(`${noCardWords(gated.category)} Nothing was started.`);
-
-  const sku = makerSku(key, 'month');
-  const { data: skuRow } = await admin.from('vendor_billing_catalog').select('title, is_active').eq('sku_code', sku).maybeSingle();
-  const catalog = skuRow as { title?: string | null; is_active?: boolean | null } | null;
-  if (!catalog || catalog.is_active !== true) return err('This widget is not on sale just now, so its trial cannot start. Nothing was started.');
-  const title = catalog.title ?? storeToolOf(key)?.title ?? 'Maker';
-
-  const { error } = await createMoneyWriterClient()
-    .from('orders')
-    .insert(
-      compOrderRowFor(
-        { userId: who.userId, eventId: null, vendorProfileId: who.shopId },
-        { service_key: sku, description: `${title} — free trial`, reference_code: generateReferenceCode(), trial: true },
-      ),
-    );
-  if (error) {
-    if (error.code === '23505') return err('Your free trial of this maker is used. Pay a month or a year to keep it.');
-    logQueryError('storeAction.trial', error, { vendor_profile_id: who.shopId, tool: key });
-    return err('Couldn’t start your free trial just now. Nothing was charged — try again.');
-  }
-  revalidateStore();
-  revalidatePath(routes.vendorDashboard.shop.store.item('tools', key));
-  return ok(MAKER_TRIAL_STARTED_WORDS);
 }

@@ -7,7 +7,7 @@
 # migrations in [ledger] below and asserts the result matches [columns]
 # AND that the same columns are NOT NULL on both sides ([notnull]).
 #
-# ledger: 2047
+# ledger: 2048
 # tables: 558
 # columns: 6716
 # notnull: 4041
@@ -2052,6 +2052,7 @@
 20271369578376
 20271369623529
 20271369889751
+20271370082367
 20271370448938
 20271370485360
 20271370741678

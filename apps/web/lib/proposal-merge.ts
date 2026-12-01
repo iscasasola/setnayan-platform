@@ -20,7 +20,7 @@ export type ProposalBrief = {
     venue_address: string | null;
   };
   booked_categories: string[];
-  pax: { invited: number; attending: number; maybe: number; pending: number };
+  pax: { invited: number; attending: number; maybe: number; pending: number; declined?: number };
   dietary: { meal_counts: Record<string, number> } | null;
   timeline: { label: string; block_type: string; start_at: string | null }[];
   seat_plan: { table_count: number };
@@ -57,7 +57,7 @@ export function minimalBrief(event: ProposalBrief['event']): ProposalBrief {
   return {
     event,
     booked_categories: [],
-    pax: { invited: 0, attending: 0, maybe: 0, pending: 0 },
+    pax: { invited: 0, attending: 0, maybe: 0, pending: 0, declined: 0 },
     dietary: null,
     timeline: [],
     seat_plan: { table_count: 0 },
@@ -92,7 +92,9 @@ export function resolveProposalValues(
     venue_address: brief.event.venue_address,
     guest_count: pax.invited > 0 ? String(pax.attending) : null,
     guest_count_expected: pax.invited > 0 ? String(pax.attending + pax.maybe) : null,
-    guest_count_ceiling: pax.invited > 0 ? String(pax.attending + pax.maybe + pax.pending) : null,
+    // The ceiling is everyone not declined — invited or still to invite. NOT `+ pax.pending`: since 2026-12-02 the
+    // brief's `pending` is "No reply" (invited, not answered), which leaves out guests the couple has yet to invite.
+    guest_count_ceiling: pax.invited > 0 ? String(pax.invited - (pax.declined ?? 0)) : null,
     meal_breakdown: mealBreakdown,
     table_count: brief.seat_plan.table_count > 0 ? String(brief.seat_plan.table_count) : null,
     my_slot: mySlot ? `${mySlot.label} · ${fmtTime(mySlot.start_at)}` : null,

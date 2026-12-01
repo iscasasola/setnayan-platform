@@ -152,7 +152,9 @@ test('1 · the page hands the door the measurement, on public AND private events
 test('2 · closing "Lost QR? Login" returns a guest to their event, everyone else to Discover', () => {
   const page = src('app/login/page.tsx');
   // 🚪 A business door's ✕ goes back to that door first (lib/doors.ts, 24 Nov); the guest rule is unchanged after it.
-  assert.match(page, /dismissHref=\{view\.door \? doorFrontHref\(view\.door, siteOrigin\(\)\) : view\.forGuest \? view\.next : '\/'\}/, 'the ✕ ignores where a guest came from');
+  assert.match(page, /dismissHref=\{view\.door \? doorFrontHref\(view\.door, siteOrigin\(\)\) : view\.forGuest \? view\.next : DISCOVER_FROM_SIGN_IN_HREF\}/, 'the ✕ ignores where a guest came from');
+  // Everyone else goes to Discover at the address the app's login-first rule never sends back (lib/app-login-first.ts, 2 Dec 2026).
+  assert.match(src('lib/app-login-first.ts'), /export const DISCOVER_FROM_SIGN_IN_HREF = `\/\?\$\{DISCOVER_FROM_SIGN_IN_PARAM\}=1`;/);
   // `next` is same-site and `forGuest` means it opens a real event — the ✕ can never be an open redirect or /login.
   const data = src('app/login/_components/login-data.ts');
   assert.match(data, /const next = safeNext\(params\.next\);/);

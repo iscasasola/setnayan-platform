@@ -27,6 +27,7 @@ The owner approved the walkthrough 5 drawing on 1 Dec ("Build all"). Drawing: sp
 - **Guards:**
   - New: `lib/one-filled-main-button-per-screen.test.ts`, one test per screen.
   - Re-aimed on purpose: `the-cover-is-the-store-drawing`, `the-shop-is-layout-a-on-a-computer`, `the-shop-tab-is-v113`, `the-keepsakes-are-a-row`, `add-category-row`, `every-press-reaches-44`, `suppliers-opens-fast`, `your-team-phone-first`.
+- **Labs:** the Memories lab (`/dev/bar-lab/dashboard/ev-lab/memories`) says "Get more credits" like the page.
 - No server action, no migration, no email, no price typed.
 
 SPEC IMPACT: None. It builds the APPROVED drawing (DECISION_LOG 2026-12-01, walkthrough 5).

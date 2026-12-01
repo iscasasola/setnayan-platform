@@ -1,6 +1,6 @@
 -- maker_free_trial
--- Created via `pnpm migration:new` (scripts/new-migration.mjs). Idempotent: ADD COLUMN IF NOT EXISTS · a guarded ADD
--- CONSTRAINT · CREATE UNIQUE INDEX IF NOT EXISTS · CREATE OR REPLACE FUNCTION · REVOKE/GRANT. No table, no policy, no
+-- Created via `pnpm migration:new` (scripts/new-migration.mjs). Idempotent: ADD COLUMN IF NOT EXISTS · DROP/CREATE
+-- TRIGGER · CREATE UNIQUE INDEX IF NOT EXISTS · CREATE OR REPLACE FUNCTION · REVOKE/GRANT. No table, no policy, no
 -- RLS change; no existing grant widens.
 --
 -- ============================================================================
@@ -43,22 +43,39 @@ ALTER TABLE public.orders
 COMMENT ON COLUMN public.orders.trial IS
   'Owner 2026-12-01 (DECISION_LOG 4f25fbd1, 723109bc): TRUE = a maker''s 7-day free trial — a ₱0 order of the maker''s MONTH SKU for one shop, minted settled by the server (compOrderRowFor). Its term ends at 00:00 Manila on day 8 (orders_stamp_maker_term). Once per maker per shop (orders_one_trial_per_maker). Never renewed, never reminded as a renewal.';
 
-DO $$
+-- A trial may only be a free month of a maker, for a shop. ⚠ A TRIGGER, NOT A CHECK: a CHECK is evaluated with the
+-- caller's privileges, and `vendor_maker_sku_months` is not executable by `authenticated` — so a CHECK calling it made
+-- EVERY user-session UPDATE of `orders` fail with "permission denied for function" (caught by
+-- tests/db/orders-pax-snapshot-freeze.db.test.ts). This SECURITY DEFINER function runs as its owner and only on a trial.
+CREATE OR REPLACE FUNCTION public.orders_trial_is_a_free_maker_month()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
 BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_constraint WHERE conname = 'orders_trial_is_a_free_maker_month' AND conrelid = 'public.orders'::regclass
-  ) THEN
-    ALTER TABLE public.orders
-      ADD CONSTRAINT orders_trial_is_a_free_maker_month CHECK (
-        NOT trial
-        OR (
-          vendor_profile_id IS NOT NULL
-          AND COALESCE(requested_total_php, 0) = 0
-          AND COALESCE(public.vendor_maker_sku_months(service_key), 0) = 1  -- NULL (not a maker) must refuse, not pass
-        )
-      );
+  IF NEW.trial
+     AND NOT (
+       NEW.vendor_profile_id IS NOT NULL
+       AND COALESCE(NEW.requested_total_php, 0) = 0
+       AND COALESCE(public.vendor_maker_sku_months(NEW.service_key), 0) = 1  -- NULL (not a maker) must refuse, not pass
+     ) THEN
+    RAISE EXCEPTION 'A free trial is only a free month of a maker, for a shop.' USING ERRCODE = 'check_violation';
   END IF;
-END $$;
+  RETURN NEW;
+END;
+$$;
+
+COMMENT ON FUNCTION public.orders_trial_is_a_free_maker_month() IS
+  'Owner 2026-12-01 (DECISION_LOG 4f25fbd1, 723109bc): refuses an orders row marked trial unless it is a ₱0 order of a maker''s MONTH SKU for a shop. A trigger (not a CHECK) so a user-session UPDATE of orders never needs EXECUTE on vendor_maker_sku_months. Internal.';
+
+REVOKE ALL ON FUNCTION public.orders_trial_is_a_free_maker_month() FROM PUBLIC, anon, authenticated;
+
+DROP TRIGGER IF EXISTS orders_trial_is_a_free_maker_month ON public.orders;
+CREATE TRIGGER orders_trial_is_a_free_maker_month
+  BEFORE INSERT OR UPDATE OF trial, service_key, requested_total_php, vendor_profile_id ON public.orders
+  FOR EACH ROW
+  EXECUTE FUNCTION public.orders_trial_is_a_free_maker_month();
 
 CREATE UNIQUE INDEX IF NOT EXISTS orders_one_trial_per_maker
   ON public.orders (vendor_profile_id, service_key)

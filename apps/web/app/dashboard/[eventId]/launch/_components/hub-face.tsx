@@ -166,7 +166,7 @@ function ToolTile({ icon: Icon, name, line, href, onPress, mark }: { icon: Lucid
       {line ? <span className="block truncate text-sn-11 text-ink/55">{line}</span> : null}
     </>
   );
-  const cls = 'sn-tile sn-press flex min-h-20 min-w-0 flex-col items-start gap-1 !p-3 text-left';
+  const cls = 'sn-frame sn-press flex min-h-20 min-w-0 flex-col items-start gap-1 !p-3 text-left';
   return href ? (
     <Link href={href} className={cls} {...mark}>
       {body}

@@ -10,7 +10,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { stripComments } from '@/lib/strip-comments';
@@ -25,13 +25,11 @@ const WIZARD = read('app/open-shop/_components/open-shop-wizard.tsx');
 const ACTIONS = read('app/open-shop/actions.ts');
 const PAGE = read('app/open-shop/page.tsx');
 const PICKER = read('app/_components/service-picker.tsx');
-const TILES = read('app/open-shop/_components/event-tiles.tsx');
 const PANE = read('app/_components/auth/sign-in-here-panel.tsx');
 const LINK = read('app/_components/auth/sign-in-here-link.tsx');
 const CITY_PIN = read('app/open-shop/_components/city-pin.tsx');
 const PHONE = read('app/open-shop/_components/phone-field.tsx');
 const CARDS = read('app/open-shop/_components/service-cards.tsx');
-const AT_EVENTS = read('app/open-shop/_components/services-at-events.tsx');
 const SHEET = read('app/open-shop/_components/plan-sheet.tsx');
 const LAB = read('app/dev/open-shop-lab/page.lab.tsx');
 const METER = read('lib/open-shop-more-services.ts');
@@ -166,12 +164,11 @@ test('every event type starts ticked — the full roster, not the column default
   assert.match(WIZARD, /type="hidden" name="event_types" value=\{k\}/);
 });
 
-test('the tiles wear the shipped photo and the shipped fallback, as real checkboxes', () => {
-  assert.match(TILES, /eventTypePhotoSrc\(/);
-  assert.match(TILES, /eventTypePlaceholderGradient\(e\.key\)/);
-  assert.match(TILES, /onError=\{\(\) => setNoPhoto\(true\)\}/);
-  assert.match(TILES, /type="checkbox"\s+name="event_types"/);
-  assert.match(TILES, /grid grid-cols-3/, 'three across on a phone');
+// 🔁 2026-12-01 (two-step sign-up): the door no longer draws events, so its tiles + per-event chips were deleted
+// (`ugat-both-ends`: a component nothing mounts). These assert they stay gone.
+test('the event tiles left with the events question (two-step door, owner 2026-12-01)', () => {
+  assert.equal(existsSync(join(WEB, 'app/open-shop/_components/event-tiles.tsx')), false, 'the event tiles are back — mount them or delete them');
+  assert.doesNotMatch(WIZARD, /<EventTiles\b/);
 });
 
 /* ── step 3: the pin's answer is the step's primary action ─────────────────────────────────────────────────────── */
@@ -257,9 +254,7 @@ test('v16 ③ · specialties compile: picks in ink + "+ Add" when closed, every 
 
 test('v16 ④ → v19 · under each ticked event, ONLY the services it takes as chips; none on → refused', () => {
   // v19 (owner 7 Nov): no greyed chips, no "isn't offered" lines; the count is of the offered ones.
-  assert.doesNotMatch(AT_EVENTS, /isn’t offered|isn't offered|aria-disabled/);
-  assert.match(AT_EVENTS, /<Count value=\{onCount\} id=\{`open-shop-ev-\$\{e\.key\}`\} \/> of \{formatOffered\(offered\.length\)\}/);
-  assert.match(AT_EVENTS, /\.filter\(\(x\) => x\.offered\.length > 0\)/);
+  assert.equal(existsSync(join(WEB, 'app/open-shop/_components/services-at-events.tsx')), false, 'the per-event chips are back — mount them or delete them');
   // 🔁 2026-12-01: the per-event choices moved to after opening — the door asks none.
   assert.doesNotMatch(WIZARD, /serviceOnNoEvent|<ServicesAtEvents\b/, 'per-event services are back on the sign-up door');
   // The server keeps each service's own events and refuses one on no event.

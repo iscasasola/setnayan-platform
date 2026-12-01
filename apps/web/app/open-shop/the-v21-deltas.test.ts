@@ -3,7 +3,7 @@
  * `prototypes/open_shop_redesign_2026-11-06/` at v21). Built ONTO the shipped `/open-shop` — every assertion below
  * is about a shipped screen that changed, never a new one.
  *
- * What is EXECUTED: `eventsTheyCanServe` (which event types a set of services can serve). What is READ: the wiring a
+ * What is READ: the wiring a
  * refactor could quietly undo — the row swipe + Undo, the buttons by meaning, the plan's two columns, the quiet
  * password rule, Email hiding Google/Apple, the motion classes and their reduced-motion off switch, the no-photo tile.
  */
@@ -13,14 +13,12 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { stripComments } from '@/lib/strip-comments';
-import { eventsTheyCanServe } from './_components/services-at-events';
 
 const WEB = join(__dirname, '..', '..');
 const read = (rel: string) => stripComments(readFileSync(join(WEB, rel), 'utf8'));
 const WIZARD = read('app/open-shop/_components/open-shop-wizard.tsx');
 const CARDS = read('app/open-shop/_components/service-cards.tsx');
 const PICKER = read('app/_components/service-picker.tsx');
-const AT_EVENTS = read('app/open-shop/_components/services-at-events.tsx');
 const SHEET = read('app/open-shop/_components/plan-sheet.tsx');
 const PW = read('app/_components/password-field.tsx');
 const CSS = readFileSync(join(WEB, 'app/globals.css'), 'utf8');
@@ -70,30 +68,11 @@ test('v18 ② · no text-link actions left on the step-2 surfaces — grey pills
 
 /* ── ③ v19 · "Events you serve" shows only the events their services are offered for ───────────────────────────── */
 
-test('v19 ③ · eventsTheyCanServe — nothing picked → every event; else only where some service is offered', () => {
-  const events: Parameters<typeof eventsTheyCanServe>[0] = [
-    { key: 'wedding', label: 'Wedding', emoji: '' },
-    { key: 'birthday', label: 'Birthday', emoji: '' },
-    { key: 'corporate', label: 'Corporate', emoji: '' },
-  ];
-  const allowed: Record<string, string[] | null> = { cake: ['wedding', 'birthday'], gown: ['wedding'], any: null };
-  const of = (k: string) => allowed[k] ?? null;
-  assert.deepEqual(eventsTheyCanServe(events, [], of).map((e) => e.key), ['wedding', 'birthday', 'corporate']);
-  assert.deepEqual(eventsTheyCanServe(events, [{ key: 'gown', label: 'Gown' }], of).map((e) => e.key), ['wedding']);
-  assert.deepEqual(
-    eventsTheyCanServe(events, [{ key: 'gown', label: 'Gown' }, { key: 'cake', label: 'Cake' }], of).map((e) => e.key),
-    ['wedding', 'birthday'],
-  );
-  // No allowed set = offered everywhere (the coverage editor's rule).
-  assert.equal(eventsTheyCanServe(events, [{ key: 'any', label: 'Any' }], of).length, 3);
-});
-
 // 🔁 RETARGETED 2026-12-01 (two-step sign-up — the events are no longer asked at the door): the SAME rule, "only the
 // events the service is offered for", now decides what the door POSTS — every one of them, ticked.
 test('v19 ③ → 1 Dec · the door posts only (and all of) the events its main service is offered for', () => {
   assert.match(WIZARD, /eventsForService\(service, allowedEventsOf\(serviceTree, service\),/);
   assert.match(WIZARD, /return l\.allowedEventTypes \?\? null;/);
-  assert.doesNotMatch(AT_EVENTS, /aria-disabled|isn’t offered|isn't offered/);
 });
 
 /* ── ④ v19 · the plan explainer: their own picks in two columns, caps from TIER_CAPS, first booking free ─────────── */

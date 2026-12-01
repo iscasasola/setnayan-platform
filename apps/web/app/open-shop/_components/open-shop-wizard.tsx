@@ -31,7 +31,8 @@ import { NameHold } from './name-hold';
 import { SHOP_NAME_HELD_MESSAGE } from '@/lib/shop-name-hold';
 import { openShopLocationError } from '@/lib/open-shop-location-gate';
 import { isPhPhone } from '@/lib/ph-phone';
-import type { EventTileOption } from './event-tiles';
+/** One event type a shop can serve (the admin roster row the door posts, ticked). */
+export type EventTileOption = { key: string; label: string; emoji: string; heroPhotoUrl?: string | null };
 import {
   FIRST_CARD_FIELD,
   OPEN_SHOP_STEP_HEADS,

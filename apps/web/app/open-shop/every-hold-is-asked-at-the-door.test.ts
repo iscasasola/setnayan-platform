@@ -184,13 +184,14 @@ test('the pin left the door — and a shop opened without it is never a dead end
   assert.doesNotMatch(ACTIONS, /hq_address[^;]*locationCity|locationCity[^;]*hq_address/, 'an address is made up from the city');
   // Today: the pin is a setup step done in place — "Your details" counts it.
   assert.ok(setupChecklistKeys('details').includes('maps_pin'), "Today's Your details no longer asks the address");
-  // The hold: with only the address missing, Today and Your details stay open (the way out), Shop is held.
+  // The hold: with only the address missing, Today, Your details and the Shop tab stay open.
   const items = businessProfileChecklist(null).items.map((i) => ({ ...i, ok: i.key !== 'maps_pin' && i.key !== 'logo' }));
   const hold = basicSetupHoldOf({ measured: true, canManage: true, verified: false, checklist: { items, complete: false } });
   assert.deepEqual(hold?.missing, ['maps_pin']);
   assert.equal(pageIsHeld('/vendor-dashboard', hold), false, 'Today is held while the pin is missing — a dead end');
   assert.equal(pageIsHeld('/vendor-dashboard/profile', hold), false, 'Your details, where the address is set, is held');
-  assert.equal(pageIsHeld('/vendor-dashboard/shop', hold), true);
+  // The Shop tab always opens (DECISION_LOG 080ed37c — only going public waits), so a pinless shop can still make its card.
+  assert.equal(pageIsHeld('/vendor-dashboard/shop', hold), false);
   // Your details sets it with the map (the shipped address + pin editor).
   assert.match(read('app/vendor-dashboard/shop/_components/editable-row.tsx'), /case 'maps_pin':/);
 });

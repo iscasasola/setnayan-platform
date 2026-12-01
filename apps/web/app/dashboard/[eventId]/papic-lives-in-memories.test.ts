@@ -14,6 +14,10 @@
  *       carrying a save's outcome; the files' answers go to Memories' own notice; its child pages are untouched.
  *   4 · every control the page offered is reachable from the card (the settings it opens) or Memories — the table.
  *   5 · nothing in the app still links to the gone page.
+ *
+ * RE-AIMED 1 Dec 2026 (owner, answer 5 on the simpler event dashboard: Your services leave Today for the Hub's Tools):
+ * Today draws no service row at all now, so 1a/1b hold "one Papic, never two" on the services row where it is mounted
+ * (`drawBoard`, the same `YourServices`) — and that Today draws neither a card nor a row.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -28,6 +32,7 @@ import { pickHomeNext, type HomeNextInput } from '@/lib/home-first-screen';
 import { papicCardHref, withQuery } from '@/lib/papic-home-href';
 import { papicCountsWords } from '@/lib/papic-card-counts';
 import { legacyRedirectTarget } from '@/lib/legacy-redirects';
+import { drawBoard, loadHome } from './home-render.harness';
 import { stripComments } from '@/lib/strip-comments';
 
 (globalThis as unknown as { React: unknown }).React = React;
@@ -67,6 +72,7 @@ test.before(async () => {
   const mod = await import('@/app/dashboard/[eventId]/_components/home-first-screen');
   Screen = mod.HomeFirstScreen;
   Card = mod.PapicCard;
+  await loadHome();
 });
 
 const NOTHING: HomeNextInput = { guide: null, hasDate: true, guests: { total: 96, unsent: 0 }, noun: 'wedding', papicReady: false, aiOffer: false };
@@ -85,6 +91,10 @@ function today(papicInMemories: boolean, services: unknown[] = [PAPIC_SVC]): str
       serviceCards: true,
     } as never),
   );
+}
+/** The services row where it is mounted (Hub › Tools since 1 Dec 2026), on the same facts. */
+function tools(papicInMemories: boolean): string {
+  return drawBoard({ control: fixtureControl(E, { next: pickHomeNext(NOTHING) }), services: [PAPIC_SVC] as never, papicLeft: 320, papicInMemories, serviceCards: true });
 }
 const CARD = {
   phase: 'before',
@@ -127,14 +137,19 @@ test('1 · Memories draws EXACTLY ONE Papic card — first, above the keepsakes 
 });
 
 test('1a · Today draws NO Papic card, and where the card is in Memories no Papic row either', () => {
-  const html = today(true);
-  assert.equal(count(html, /data-papic-home-card=/g), 0, 'no Papic card on Today');
+  for (const inMemories of [true, false]) {
+    const html = today(inMemories);
+    assert.equal(count(html, /data-papic-home-card=/g), 0, 'no Papic card on Today');
+    assert.equal(count(html, /data-home-service="papic"/g), 0, 'no Papic row on Today — the services are Hub › Tools’');
+  }
+  const html = tools(true);
+  assert.equal(count(html, /data-papic-home-card=/g), 0, 'no Papic card on the services row');
   assert.equal(count(html, /data-home-service="papic"/g), 0, 'and no Papic row — one Papic, in Memories');
   assert.doesNotMatch(code(HOME), /<PapicCard\b|<PapicHomeCard\b|seat="home"/, 'the Today page builds no card');
 });
 
-test('1b · SABOTAGE — the assertions can fail: a viewer whose card is NOT in Memories keeps the shipped row on Today', () => {
-  const html = today(false);
+test('1b · SABOTAGE — the assertions can fail: a viewer whose card is NOT in Memories keeps the shipped row', () => {
+  const html = tools(false);
   assert.equal(count(html, /data-home-service="papic"/g), 1, 'the row is drawn, so the zero above is a real zero');
   assert.equal(count(html, /data-papic-home-card=/g), 0);
   // …and without the gallery's slot the order check has nothing to find.

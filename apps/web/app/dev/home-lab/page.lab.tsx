@@ -130,6 +130,8 @@ import { cookies } from 'next/headers';
 import type { HomeHubPickRead } from '@/app/dashboard/[eventId]/_components/home-cards/hub-pick-types';
 import { NEED_PRESETS, needsColumns, needsForPreset, readEventNeeds, switchOnRows, type NeedPreset } from '@/lib/event-needs';
 import { DayPapicRow, HomeFirstScreen, PapicCard, YourServices } from '@/app/dashboard/[eventId]/_components/home-first-screen';
+import { HomeControlBoardColumn } from '@/app/dashboard/[eventId]/_components/home-control-row';
+import { HomePrintsLine } from '@/app/dashboard/[eventId]/_components/home-prints-line';
 import { fixtureControl, fixtureControlEmpty, fixtureControlUnread, fixturePays, fixtureSchedule } from '@/lib/home-control-fixture';
 import { planningProgress } from '@/lib/preparation';
 import { labPlanningList } from '../schedule-lab/lab-planning';
@@ -384,7 +386,7 @@ const LAB_HUB_PICK: HomeHubPickRead = { ok: true, pinned: null, byDate: 'rsvp' }
 export default async function HomeLab({
   searchParams,
 }: {
-  searchParams: Promise<{ stage?: string; photos?: string; bought?: string; v11?: string; proto?: string; next?: string; unread?: string; fail?: string; hidden?: string; store?: string; papic?: string; view?: string; early?: string; shots?: string; needs?: string; apple?: string; live?: string; screen?: string; shell?: string; paid?: string; order?: string; spot?: string; face?: string; before?: string; type?: string; phase?: string; for?: string; one?: string; coord?: string; level?: string; shop?: string; card?: string; cardphase?: string; head?: string; save?: string; challenges?: string; open?: string; need?: string; state?: string; browser?: string; desk?: string; prints?: string; settings?: string; row?: string; date?: string; nodate?: string; picked?: string; as?: string; asked?: string; person?: string; whos?: string; chapter?: string; sched?: string; plan?: string; times?: string; schedule?: string; moved?: string; page?: string; empty?: string; tomorrow?: string; es?: string; hubvis?: string; pays?: string }>;
+  searchParams: Promise<{ stage?: string; photos?: string; bought?: string; v11?: string; proto?: string; next?: string; unread?: string; fail?: string; hidden?: string; store?: string; papic?: string; view?: string; early?: string; shots?: string; needs?: string; apple?: string; live?: string; screen?: string; shell?: string; paid?: string; order?: string; spot?: string; face?: string; before?: string; type?: string; phase?: string; for?: string; one?: string; coord?: string; level?: string; shop?: string; card?: string; cardphase?: string; head?: string; save?: string; challenges?: string; open?: string; need?: string; state?: string; browser?: string; desk?: string; prints?: string; settings?: string; row?: string; date?: string; nodate?: string; picked?: string; as?: string; asked?: string; person?: string; whos?: string; chapter?: string; sched?: string; plan?: string; times?: string; schedule?: string; moved?: string; page?: string; empty?: string; tomorrow?: string; es?: string; done?: string; isday?: string; board?: string; hubvis?: string; pays?: string }>;
 }) {
   if (process.env.NODE_ENV === 'production') notFound();
   const q = await searchParams;
@@ -490,6 +492,11 @@ export default async function HomeLab({
     eventDate: papicEventDate,
     papicOn: true,
   });
+  /** ✓ What the lab's event finished today (`&done=1`) — the page reads these off the stamped columns. */
+  const LAB_DONE = [
+    { key: 'done:pay:lab-1', title: 'Pay DJ Indak', line: 'Paid · Done' },
+    { key: 'done:task:lab-2', title: 'Send the save-the-date', line: 'Done' },
+  ];
   /* The prototype's ladder seed — for the lab's sheet only; the app reads the catalog. */
   const LAB_SIZES = [
     { serviceCode: 'LAB_100', points: 100, pricePhp: 70, discountPercent: 30 },
@@ -731,8 +738,6 @@ export default async function HomeLab({
     <div className="mx-auto min-h-screen w-full bg-page px-4 pb-6 pt-3 sm:px-6 sm:pt-6 lg:px-8">
       <HomeFirstScreen
         eventId={E}
-        /* ✨ The Memories line (Home redraw 2026-11-02) — the lab's words; the page words it from its own reads. */
-        memories={q.sched === 'day' ? '12 photos so far · filling now' : 'Fills on the day · photos, reels and your Thank-you video'}
         /* ☀ The asks are rows of the ONE list under the card (owner 20 Nov 2026, Event Today, Focus shape):
            (`&level=` retired 2026-11-21 with Limited · Full) · `&tomorrow=1` — a row put off to tomorrow. */
         todayList={{
@@ -746,7 +751,12 @@ export default async function HomeLab({
           }),
           putOffs: q.tomorrow === '1' ? [{ task_key: 'ask:coordinator:lab-seat', until_day: '2999-01-01' }] : [],
           todayIso: manilaToday(),
+          /* ✓ `&done=1` — two rows finished today, greyed at the end (answer 7, 1 Dec 2026); `&done=unread` — the read
+             failed and the list says so. */
+          done: q.done === 'unread' ? null : q.done === '1' ? LAB_DONE : [],
         }}
+        /* 📅 `&isday=1` — the event day itself: Go live and Open the video booth are rows (answer 5, 1 Dec 2026). */
+        isDay={q.isday === '1'}
         /* ⚙ Event Settings on the cover — its rows drawn on the lab's fixture (`lab-event-settings.tsx`), no database. */
         /* `&as=helper|coordinator` — 🪪 a helper's ⚙ (owner 2026-10-31): the same sheet, "Your access" alone, read-only. */
         eventSettings={labAs === null}
@@ -771,37 +781,6 @@ export default async function HomeLab({
         next={next}
         control={labControl}
         needs={labNeeds ? { ...labNeeds, switchOn: switchOnRows(labNeeds, { marketplace: true }) } : null}
-        papicLeft={papicNow.count}
-        /* 🛒 The door on Today (Event services, v4 frame 12) — the lab's words; the page reads the plan (`readEventPlanHeld`). */
-        eventServices={q.es === 'pro' ? 'Event Pro · 860 photos left' : 'Free plan · 150 photos left'}
-        papicSizes={LAB_SIZES}
-        hubPick={unread ? { ok: false, reason: 'unread' } : LAB_HUB_PICK}
-        /* 🖨 The Prints line (R8) — the couple's, where the event needs its Event Hub details; `&prints=0` drops it. */
-        prints={q.prints !== '0' && (labNeeds ? labNeeds.hubDetails : true)}
-        /* 📷 `?card=1` — the couple's Papic card is in Memories since 2026-11-08: Today draws no Papic row, and the lab
-           draws the card under the screen, as Memories' keepsake row hands it on (`PapicCard`). */
-        papicInMemories={q.card === '1'}
-        whosHere={q.whos ? labWhosHere(E, q.whos) : null}
-        apple={
-          q.store === '1' && q.apple === '1'
-            ? {
-                papic: { status: papicNow.status, buy: true, open: null },
-                liveWatch:
-                  q.live === 'on'
-                    ? {
-                        status: liveWatchHomeStatus({
-                          active: true,
-                          owned: true,
-                          where: q.bought === 'web' ? 'web' : q.bought === 'app' ? 'app' : null,
-                        }),
-                        owned: true,
-                        askReady: false,
-                        goLive: q.v11 === '1' ? `/panood/control/${E}` : null,
-                      }
-                    : { status: 'Not on yet · one camera included', owned: false, askReady: true },
-              }
-            : null
-        }
         services={homeServices({
           next: next.kind,
           storeShell: q.store === '1',
@@ -817,6 +796,49 @@ export default async function HomeLab({
           paid: q.store === '1' ? null : labPaid(q.paid, E),
         })}
       />
+      {/* 🚚 `&board=1` — WHAT LEFT TODAY (owner 1 Dec 2026, simpler event dashboard): the board's parts, drawn under
+          the screen on the same fixtures so they can still be looked at — the Hub's Tools mount the services, Prints and
+          Event services; Guests · Budget · Schedule · Suppliers · Event Hub live on their own tabs. Lab only. */}
+      {q.board === '1' ? (
+        <section aria-label="Moved off Today" className="mt-6 flex flex-col gap-3" data-lab-moved-off-today="">
+          <p className="hc-k2"><span className="hc-k2-name">Moved off Today</span><em>Hub › Tools and the tabs</em></p>
+          <HomeControlBoardColumn input={labControl} side="middle" hubPick={unread ? { ok: false, reason: 'unread' } : LAB_HUB_PICK} />
+          <HomeControlBoardColumn input={labControl} side="right" hubPick={unread ? { ok: false, reason: 'unread' } : LAB_HUB_PICK} />
+          {q.whos ? labWhosHere(E, q.whos) : null}
+          {q.prints !== '0' ? <HomePrintsLine eventId={E} /> : null}
+          <YourServices
+            eventId={E}
+            services={homeServices({
+              next: next.kind,
+              storeShell: q.store === '1',
+              papic: papicNow.status,
+              papicDoors: { glance: papicNow, line: papicNow.line, buy: papicNow.buy },
+              ai: aiStatus(unread ? null : false),
+              eventId: E,
+              paid: q.store === '1' ? null : labPaid(q.paid, E),
+            }).filter((x) => x.key !== 'hub' && !(q.card === '1' && x.key === 'papic'))}
+            papicLeft={papicNow.count}
+            papicSizes={LAB_SIZES}
+            eventServices={q.es === 'pro' ? 'Event Pro · 860 photos left' : 'Free plan · 150 photos left'}
+            apple={
+              q.store === '1' && q.apple === '1'
+                ? {
+                    papic: { status: papicNow.status, buy: true, open: null },
+                    liveWatch:
+                      q.live === 'on'
+                        ? {
+                            status: liveWatchHomeStatus({ active: true, owned: true, where: q.bought === 'web' ? 'web' : q.bought === 'app' ? 'app' : null }),
+                            owned: true,
+                            askReady: false,
+                            goLive: q.v11 === '1' ? `/panood/control/${E}` : null,
+                          }
+                        : { status: 'Not on yet · one camera included', owned: false, askReady: true },
+                  }
+                : null
+            }
+          />
+        </section>
+      ) : null}
       {/* 📷 MEMORIES' SEAT — the card Memories draws under its keepsake row (2026-11-08), drawn here on fixtures. */}
       {q.card === '1' ? (
         <section aria-label="Memories" className="mt-6 grid gap-3" data-lab-memories-papic="">

@@ -44,34 +44,14 @@ export type HomeSettingsLink = {
 };
 
 /**
- * 🎴 THE EVENT CARD'S COUNTDOWN (owner-approved Home redraw 2026-11-02, round 3 — `.ecard .cd`): the Countdown widget's
- * figure moved onto the card (the GCash balance-card shape: name · countdown · the ONE thing to do now). The figure is
- * the Countdown's one door — the Date Finder for the couple, Event Details for a helper (`countdown.door`).
+ * 🔢 THE ONE NUMBER LINE (owner 1 Dec 2026, simpler event dashboard — answers 1 · 2, drawing T1): the card shrinks to
+ * the name strip and `10 days · 28 coming · ₱698,500 to pay`, each a door. The words come in already read
+ * (`lib/event-today.ts` `eventTodayNumbers`); a failed read arrives SAID ("Couldn't read …"), never 0.
  */
-export type HomeCardCountdown = {
-  /** "163", "Today", "—" — `countdown.value`. */
-  value: string;
-  /** The figure as a number, so it COUNTS to its value (owner 2026-10-07, H2 — `Count`); null = a word ("Today", "—"). */
-  days: number | null;
-  /** "days to go" — `countdown.label`; empty when the value says it all. */
-  label: string;
-  /** "Saturday, December 12, 2026" · the place — null when there is no firm day. */
-  line: string | null;
-  href: string;
-  /** 🕯 The event whose days are COUNTING DOWN (a day still ahead) — Day turns plays for it; absent = it never does. */
-  turnFor?: string;
-  /** "Sat 12 Dec" — the day on the countdown's ONE line (owner 20 Nov 2026, the card redrawn shorter); absent = `line`. */
-  short?: string | null;
-  /** The place, kept on that one line after the day — null when the event has none. */
-  place?: string | null;
-};
+export type HomeCardNumber = { key: string; figure: string | null; words: string; href: string; unread?: boolean; count?: { value: number; format: 'int' | 'peso' }; turnFor?: string };
 
-/**
- * 🎴 THE CARD'S COUNT LINE (owner 20 Nov 2026, Event Today drawing — "The count joins the card: '8 things need you'"):
- * the strip's item + the rows still on Today's list (`lib/event-today.ts` `eventTodayNeedWords`). Never a number of
- * its own; a read that failed is said here, never "nothing".
- */
-export type HomeCardNeed = { figure: string | null; words: string };
+/** Each number's own Count id — the days keep the countdown's (`home-count`), so a re-render never replays it. */
+const NUMBER_COUNT_ID: Readonly<Record<string, string>> = { days: 'home-count', coming: 'home-coming', pay: 'home-to-pay' };
 
 export function HomeCoverBand({
   cover,
@@ -80,16 +60,14 @@ export function HomeCoverBand({
   settingsRows,
   settingsLink,
   settingsHelper = false,
-  countdown = null,
-  now = null,
-  need = null,
+  numbers = null,
 }: {
-  /** 🎴 "N things need you" — absent on the loading screen and where the list is not drawn. */
-  need?: HomeCardNeed | null;
-  /** 🎴 The card's countdown — absent on the loading screen (it has not read the date's facts). */
-  countdown?: HomeCardCountdown | null;
-  /** ☀ The card's Now row (`HomeToday`) — absent on the loading screen. */
-  now?: ReactNode;
+  /**
+   * 🔢 The one number line (days · coming · to pay) — the simpler Today's mast (1 Dec 2026); absent on the loading
+   * screen (it has not read the facts). It REPLACES the card's countdown, its "N things need you" line and its Now strip
+   * (drawing T1: the count is the list's own head, the strip's item the list's first row).
+   */
+  numbers?: readonly HomeCardNumber[] | null;
   cover: HomeCoverWords;
   ground?: HomeCover | null;
   /** ⚙ The event whose Event Settings the ⚙ opens — the couple's Home only. The loading screen passes none. */
@@ -102,10 +80,8 @@ export function HomeCoverBand({
   settingsHelper?: boolean;
 }) {
   const gear = Boolean(settingsFor);
-  // 🎴 The full card (countdown · Now) — the ⚙ sits by the name at rest and rides the pinned line once stuck.
-  const card = countdown !== null || now !== null;
-  // The countdown's day, on its one line: "Sat 12 Dec" (then the place), or the long line where no short day was handed in.
-  const cardDate = countdown ? (countdown.short ? [countdown.short, countdown.place].filter(Boolean).join(' · ') : countdown.line) : null;
+  // 🎴 The card (the name strip + its number line) — the ⚙ sits by the name at rest and rides the pinned line once stuck.
+  const card = numbers !== null && numbers.length > 0;
   return (
       <div
         data-home-cover={ground?.kind ?? 'colour'}
@@ -139,34 +115,38 @@ export function HomeCoverBand({
             <p aria-hidden className={`hc-ecard-name ${card ? 'text-[24px]' : 'text-[26px]'} font-semibold leading-[1.1] tracking-[-0.01em]`}>{cover.name}</p>
             {cover.forWho ? <HomeForLine tag={cover.forWho} /> : null}
           </div>
-          {countdown ? (
-            <Link href={countdown.href} className="hc-ecard-cd" data-home-card-countdown="" aria-label={`${countdown.value}${countdown.label ? ` ${countdown.label}` : ''}${countdown.line ? ` — ${countdown.line}` : ''}`}>
-              <span className={`hc-ecard-n${countdown.days !== null ? '' : ' hc-ecard-word'}`} aria-hidden>
-                {countdown.days !== null ? (
-                  countdown.turnFor ? (
-                    /* 🕯 Day turns (motion standard § 9 ⑤) — the first open on a new day; once a day. */
-                    <DayTurns eventId={countdown.turnFor} days={countdown.days}><Count value={countdown.days} id="home-count" /></DayTurns>
-                  ) : (
-                    <Count value={countdown.days} id="home-count" />
-                  )
-                ) : countdown.value}
-              </span>
-              {/* 📏 ONE LINE (owner 20 Nov 2026, "make it look better" — the card about 40% less tall): "21 days to go ·
-                  Sat 12 Dec". The full date and the place stay in the door's name; the place stays on the line. */}
-              <span aria-hidden className="hc-ecard-w">
-                {countdown.label}
-                {cardDate ? <span className="hc-ecard-d">{countdown.label ? ` · ${cardDate}` : cardDate}</span> : null}
-              </span>
-            </Link>
-          ) : null}
-          {need ? (
-            <p className="hc-ecard-need" data-home-card-need="">
-              {need.figure ? <b>{need.figure}</b> : null}
-              {need.figure ? ' ' : ''}
-              {need.words}
+          {numbers && numbers.length > 0 ? (
+            <p className="hc-ecard-nums" data-home-card-numbers="">
+              {numbers.map((x, i) => (
+                <span key={x.key} className="contents">
+                  {i > 0 ? (
+                    <span aria-hidden className="hc-ecard-dot">
+                      ·
+                    </span>
+                  ) : null}
+                  {/* The days are the countdown's one door (the Date Finder) — the marker the card's guards follow. */}
+                  <Link href={x.href} className="hc-ecard-num" data-home-card-number={x.key} data-home-card-unread={x.unread ? '' : undefined} {...(x.key === 'days' ? { 'data-home-card-countdown': '' } : {})}>
+                    {x.count ? (
+                      <b>
+                        {x.turnFor ? (
+                          /* 🕯 Day turns (motion standard § 9 ⑤) — the first open on a new day; once a day. */
+                          <DayTurns eventId={x.turnFor} days={x.count.value}>
+                            <Count value={x.count.value} format={x.count.format} id={NUMBER_COUNT_ID[x.key] ?? `home-${x.key}`} />
+                          </DayTurns>
+                        ) : (
+                          <Count value={x.count.value} format={x.count.format} id={NUMBER_COUNT_ID[x.key] ?? `home-${x.key}`} />
+                        )}
+                      </b>
+                    ) : x.figure ? (
+                      <b>{x.figure}</b>
+                    ) : null}
+                    {x.figure && x.words ? ' ' : ''}
+                    {x.words}
+                  </Link>
+                </span>
+              ))}
             </p>
           ) : null}
-          {now}
         </div>
         <HomeCoverPin name={cover.name} date={cover.shortDate} gear={gear} />
         {settingsFor ? (

@@ -5,7 +5,6 @@ import { papicCardHref } from '@/lib/papic-home-href';
 import { switchOnRows } from '@/lib/event-needs';
 import { readEventNeedsFor } from '@/lib/event-needs-read.server';
 import { resolveProfile, surfaceEnabled } from '@/lib/event-type-profile';
-import { makerHasWork } from '@/lib/maker-details-items';
 import { readHomeChecklist, readHomeHub, readHomeSuppliers } from '@/lib/home-control.server';
 import { readHomeSchedule } from '@/lib/home-schedule.server';
 import { composeHomeControl } from './_components/home-control-faces';
@@ -22,6 +21,7 @@ import Link from 'next/link';
 import { AccessRequestsDoorway, accessAsksWaiting, readAccessAsks } from './_components/access-requests-doorway';
 import { MoodBoardAsksDoorway, readMoodBoardAsks, type MoodBoardAsksRead } from './_components/mood-board-asks-doorway';
 import { eventTodayAsks, readEventTodayPutOffs } from './_components/event-today-asks';
+import { readEventDoneToday } from '@/lib/event-today-done.server';
 import { isInPrepWindow } from '@/lib/event-day-prep-window';
 import { manilaToday } from '@/lib/chat-cards';
 import { notFound, redirect } from 'next/navigation';
@@ -141,14 +141,6 @@ import { eventMemberTypeOnce } from '@/lib/event-membership-once';
 import { GiftMoments } from '@/app/_components/gift-moment/gift-moments';
 
 export const dynamic = 'force-dynamic';
-
-/** ✨ The Memories line's words (Home redraw 2026-11-02, round 3 `memLine()`): before · on · after the day. */
-function memoriesLine({ after, day, photos }: { after: boolean; day: boolean; photos: number | null }): string {
-  const shot = photos !== null && photos > 0 ? `${formatCount(photos)} ${photos === 1 ? 'photo' : 'photos'}` : null;
-  if (after) return shot ? `${shot} · everything from the day` : 'Everything from the day, in one place';
-  if (day) return shot ? `${shot} so far · filling now` : 'Filling now';
-  return 'Fills on the day · photos, reels and your Thank-you video';
-}
 
 /*
   ─── THE BROWSER TAB SAID "FILIPINO WEDDING PLANNING + VERIFIED VENDORS" ───
@@ -270,6 +262,9 @@ export default async function EventHomePage({
   // ⏭ THIS PERSON'S "Do it tomorrow" records on this event (`event_today_put_offs`, RLS: own rows); null = unread.
   const todayIso = manilaToday();
   const todayPutOffsRead = startAhead(readEventTodayPutOffs(supabase, eventId, user.id, todayIso).catch(() => null));
+  // ✓ What this event finished today — Today's greyed rows until midnight (owner 1 Dec 2026, answer 7). Read off the
+  // columns that stamp each answer; a refusal is null and the list SAYS so.
+  const todayDoneRead = startAhead(readEventDoneToday(supabase, eventId, todayIso).catch(() => null));
 
   // Lazy expiry sweeps at the top of the dashboard (no-cron architecture per
   // CLAUDE.md 2026-05-14 / PR #47). Fire-and-forget; failures never block the
@@ -1188,6 +1183,7 @@ export default async function EventHomePage({
   const moodAsks = await moodAsksRead;
   const dateChange = await dateChangeRead;
   const todayPutOffs = await todayPutOffsRead;
+  const todayDone = await todayDoneRead;
   const todayAsks = (
     <>
       {/* Self-hiding: renders nothing unless someone is waiting on an answer (owner ruling 2026-07-27 — the host
@@ -1228,8 +1224,8 @@ export default async function EventHomePage({
     <HomeFirstScreen
       eventId={eventId}
       cover={homeCover0}
-      todayList={{ asks: todayRows.asks, bodies: todayRows.bodies, putOffs: todayPutOffs, todayIso, inviteNames: toInviteNames(guests) }}
-      /* ⚙ Event Settings on the cover — the couple's, who change the event's own facts (owner 2026-10-29). */
+      todayList={{ asks: todayRows.asks, bodies: todayRows.bodies, putOffs: todayPutOffs, todayIso, inviteNames: toInviteNames(guests), done: todayDone }}
+      /* ⚙ Event Settings on the name strip — the couple's, who change the event's own facts (owner 2026-10-29). */
       eventSettings={viewerMemberType === 'couple'}
       /* 🪪 …and a helper's (a coordinator or limited helper — every non-host seat is a `coordinator` member): the same ⚙,
          whose sheet holds only "Your access", read-only (owner 2026-10-31). */
@@ -1246,12 +1242,12 @@ export default async function EventHomePage({
       }}
       next={homeNext}
       control={homeControl}
+      /* 📅 The event day's two rows (Go live · Open the video booth) come from the very service entries the Hub's Tools
+         draw — on the day itself only (owner 1 Dec 2026, answer 5). */
       services={homeServiceRowAll}
+      isDay={dayOfActive}
+      /* 🍎 The iPhone app where Apple sells: its Apple rows stay on Today (App Review 3.1.1) — the web draws none. */
       papicLeft={papicNow.count}
-      eventServices={storeShell && !appleFacts ? null : eventServicesTodayLine(eventPlanHeld, papicNow.count)}
-      papicInMemories={papicInMemories}
-      whosHere={whosHereCard}
-      serviceCards={serviceCards}
       apple={
         appleFacts
           ? {
@@ -1292,13 +1288,7 @@ export default async function EventHomePage({
           : null
       }
       ground={homeCover}
-      /* ✨ The Memories line (Home redraw 2026-11-02): its state from what Home already read — the photos Papic gathered
-         (a count only where it was read; never a 0 over a refusal) and where the event is in time. */
-      memories={memoriesLine({ after: afterActive, day: dayOfActive, photos: typeof papicNow.photos === 'number' ? papicNow.photos : null })}
       needs={homeNeeds}
-      /* 🖨 The Prints line (R8) — where Prints has work: the couple, with an Event Hub (the Maker's own `makerHasWork`,
-         which the Prints page asks too), on an event that needs its details (as the Studio tile was offered). */
-      prints={makerHasWork(viewerMemberType, surfaceEnabled(needsProfile, 'website')) && eventNeeds.hubDetails}
     />
     </>
   );
@@ -1477,7 +1467,10 @@ export default async function EventHomePage({
       {dayOfActive ? (
         <div data-home-day="on" className="contents tab:mx-auto tab:flex tab:w-full tab:max-w-5xl tab:flex-col tab:gap-4 lg:grid lg:grid-cols-2 lg:items-start">
           <div data-home-day-now="" className="contents tab:flex tab:min-w-0 tab:flex-col tab:gap-4">
-            {todayAsks}
+            {/* ☑ TODAY LEADS THE DAY TOO (owner 1 Dec 2026, simpler event dashboard, drawing T4): the name strip, the
+                number line and the one list — its asks are rows, and on the day Go live and Open the video booth are
+                rows of it (answer 5), so the console no longer draws the asks as lines or Your services below. */}
+            {homeFirstScreen}
             <AutoPreloadOnEventDay eventId={eventId} eventDate={event.event_date} finished={afterActive} />
             {/* 📶 READY FOR NO SIGNAL — Home › Today, the event day only (EV3, owner 2026-10-28, DECISION_LOG "OFFLINE
                 SAVING IS ALWAYS ON"). Every count is what this render READ: a refused read says "Couldn’t read", never ✓. */}
@@ -1556,15 +1549,8 @@ export default async function EventHomePage({
             </Link>
             )}
 
-            {/* 🧾 The rest of Your services on the day — More left the bar (owner 22 Oct 2026, "Yes remove
-                more"), so every service keeps its door here; Papic is already at the top of the console. */}
-            <YourServices
-              eventId={eventId}
-              services={homeServiceRowAll.filter((s) => s.key !== 'papic')}
-              papicLeft={papicNow.count}
-              cards={serviceCards}
-              eventServices={storeShell && !appleFacts ? null : eventServicesTodayLine(eventPlanHeld, papicNow.count)}
-            />
+            {/* 🧾 Your services moved to Hub › Tools (owner 1 Dec 2026, answer 5); on the day Go live and Open the video
+                booth are rows of the Today list above. */}
           </div>
 
           <details className="sn-tile lg:col-span-2">

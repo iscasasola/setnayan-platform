@@ -67,6 +67,12 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* "We made @handle from your name. Change it" — said once, under the name line. */
+.made {
+  margin: 0 0 8px;
+  font-size: var(--sn-fs-md);
+  color: var(--uh-m1);
+}
 .r1 {
   display: flex;
   align-items: center;

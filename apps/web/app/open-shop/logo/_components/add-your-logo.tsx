@@ -1,7 +1,7 @@
 'use client';
 
 import { startTransition, useActionState, useEffect, useRef, useState } from 'react';
-import { ArrowRight, Clock } from 'lucide-react';
+import { ArrowRight, Check, Clock, ImagePlus } from 'lucide-react';
 
 import { FileUpload } from '@/app/_components/file-upload';
 import { FirstRunBrand } from '@/app/_components/first-run-brand';
@@ -9,7 +9,11 @@ import { useOpenShopHead } from '../../_components/open-shop-layer';
 import '@/app/vendor-dashboard/_components/supplier-look.css';
 import { PictureFrameControl } from '@/app/_components/picture-frame-control';
 import { updateVendorProfileField, type FieldSaveResult } from '@/app/vendor-dashboard/actions';
-import { ActionButton } from '@/components/action-button';
+import { ActionButton, actionButtonClass } from '@/components/action-button';
+import { PhotoPickLabel, PortfolioUploadBody } from '@/app/vendor-dashboard/_components/portfolio-upload';
+import type { PortfolioUploadFacts } from '@/lib/portfolio-upload-facts';
+import { OPEN_SHOP_STEP_COUNT } from '@/lib/open-shop-error-field';
+import { LOGO_AND_COVER_DONE_TITLE, LOGO_AND_COVER_TITLE } from '@/lib/supplier-onboarding';
 import { DEFAULT_LOGO_FRAME, LOGO_FRAME_INPUTS, SHOP_LOGO_UPLOAD, type LogoFrame } from '@/lib/open-shop-logo';
 import { LOGO_LATER } from '@/lib/open-shop-validation';
 import { storedPictureFrame } from '@/lib/picture-frame';
@@ -26,6 +30,12 @@ type SaveAction = (prev: FieldSaveResult | null, form: FormData) => Promise<Fiel
  * after the last one, through My Shop's own logo save — so the logo and its frame have one writer. One status, in
  * place: "Saving…" → "✓ Logo saved". Nothing re-renders the screen (a save never resets the screen).
  * Skip lands on Today before a logo is in; once it is saved, Continue does.
+ *
+ * 🖼 AND THE COVER PHOTO, UNDER IT (owner 2026-12-01, the two-step sign-up: *"we want logo and cover photo"*). A shop's
+ * cover is its first Portfolio photo (or one picked on Your page — `photo-menus.tsx`, "your first Portfolio photo
+ * becomes it"), so the cover is added through THE SHIPPED portfolio uploader (`PhotoPickLabel` → `PortfolioUploadBody`,
+ * the same door as Shop › Cover photo › Upload photo): no new column, no second uploader. Optional, like the logo — a
+ * skipped one stays on Today's first steps.
  */
 export function AddYourLogo({
   vendorProfileId,
@@ -35,6 +45,7 @@ export function AddYourLogo({
   frame: savedFrame,
   saveAction = updateVendorProfileField,
   doneHref = '/vendor-dashboard',
+  cover = null,
 }: {
   vendorProfileId: string;
   shopName: string;
@@ -46,6 +57,8 @@ export function AddYourLogo({
   saveAction?: SaveAction;
   /** W1-B21 — where Continue / Skip go: the plan offer a supplier arrived for (`?plan=`), else Today. */
   doneHref?: string;
+  /** 🖼 The cover photo's uploader facts (the shop and its stored Portfolio list). Absent: no cover row (the dev lab). */
+  cover?: PortfolioUploadFacts | null;
 }) {
   const [ref, setRef] = useState<string>(logoUrl ?? '');
   const [preview, setPreview] = useState<string | null>(displayUrl);
@@ -55,6 +68,11 @@ export function AddYourLogo({
   const [queued, setQueued] = useState(false);
   // The logo was in before this visit, or a save has succeeded here — then Continue, not Skip.
   const [hasSaved, setHasSaved] = useState(Boolean(logoUrl));
+  // 🖼 The cover: already in (a Portfolio photo exists), or saved here. Files picked wait in the shipped uploader.
+  const [coverIn, setCoverIn] = useState(Boolean(cover && cover.storedRefs.length > 0));
+  const [coverFiles, setCoverFiles] = useState<File[] | null>(null);
+  const [coverRound, setCoverRound] = useState(0);
+  const anythingIn = hasSaved || coverIn;
   const timer = useRef<number | null>(null);
   const latest = useRef({ ref, frame });
   /** The logo the last sent save carried — '' for a removal — so its answer says whether a logo is now in. */
@@ -92,7 +110,7 @@ export function AddYourLogo({
   const status = queued || saving ? 'saving' : state?.ok ? 'saved' : null;
   // ⤴ A step of the one open-shop layer (final check B2): its title and "<shop> is open." ride in the head; ✕ lands
   // where Skip and Continue go — the shop is open.
-  useOpenShopHead({ title: hasSaved ? 'Your logo' : 'Add your logo', line: `${shopName} is open.`, leaveTo: doneHref });
+  useOpenShopHead({ title: anythingIn ? LOGO_AND_COVER_DONE_TITLE : LOGO_AND_COVER_TITLE, line: `${shopName} is open.`, leaveTo: doneHref });
 
   return (
     /* 🧱 THE WIZARD'S OWN SHELL (walk 13 Nov 2026, F-W1-08). This screen used to be a centred card — no progress, the
@@ -104,8 +122,8 @@ export function AddYourLogo({
       <div className="flex flex-1 flex-col gap-[18px] px-4 pt-6 md:mx-auto md:w-full md:max-w-[620px] md:px-7 md:pb-9">
         <div className="grid gap-3">
           <FirstRunBrand color="var(--m-ink)" size={13} />
-          <div className="flex gap-1.5" role="progressbar" aria-valuemin={1} aria-valuemax={5} aria-valuenow={5} aria-label="Your shop is open" data-open-shop-segments="">
-            {[1, 2, 3, 4, 5].map((n) => (
+          <div className="flex gap-1.5" role="progressbar" aria-valuemin={1} aria-valuemax={OPEN_SHOP_STEP_COUNT} aria-valuenow={OPEN_SHOP_STEP_COUNT} aria-label="Your shop is open" data-open-shop-segments="">
+            {Array.from({ length: OPEN_SHOP_STEP_COUNT }, (_, i) => i + 1).map((n) => (
               <div key={n} className="h-1 flex-1 rounded-full" style={{ background: 'rgb(var(--color-mulberry))' }} />
             ))}
           </div>
@@ -177,6 +195,47 @@ export function AddYourLogo({
               {LOGO_LATER.hint}
             </span>
           )}
+          {cover ? (
+            <div className="grid gap-2 border-t pt-4" style={{ borderColor: 'var(--m-line)' }} data-open-shop-cover="">
+              <span className="block text-sm font-medium" style={{ color: 'var(--m-ink)' }}>
+                Cover photo
+              </span>
+              <span className="block text-xs" style={{ color: 'var(--m-slate-3)' }}>
+                The big photo at the top of your page. Your first portfolio photo becomes it.
+              </span>
+              {coverFiles ? (
+                <PortfolioUploadBody
+                  key={coverRound}
+                  facts={cover}
+                  files={coverFiles}
+                  onSaved={() => {
+                    setCoverIn(true);
+                    setCoverFiles(null);
+                  }}
+                />
+              ) : (
+                <span className="flex flex-wrap items-center gap-3">
+                  {coverIn ? (
+                    <span className="inline-flex items-center gap-1 text-sm font-medium" style={{ color: 'rgb(var(--color-ok))' }} data-open-shop-cover-in="">
+                      <Check aria-hidden className="h-4 w-4" strokeWidth={2} />
+                      Cover photo in
+                    </span>
+                  ) : null}
+                  <PhotoPickLabel
+                    className={actionButtonClass('neutral')}
+                    data="open-shop-cover-pick"
+                    onPick={(files) => {
+                      setCoverFiles(files);
+                      setCoverRound((r) => r + 1);
+                    }}
+                  >
+                    <ImagePlus aria-hidden strokeWidth={1.9} />
+                    <span className="lbl">{coverIn ? 'Add another photo' : 'Upload cover photo'}</span>
+                  </PhotoPickLabel>
+                </span>
+              )}
+            </div>
+          ) : null}
         </div>
           {/* The thumb row: one content-width pill on the right (BUTTON_RULE) — in the wizard's sticky bottom bar. */}
           <div
@@ -184,7 +243,7 @@ export function AddYourLogo({
             style={{ borderColor: 'var(--m-line)', background: 'var(--m-paper)' }}
             data-open-shop-bar=""
           >
-            {hasSaved ? (
+            {anythingIn ? (
               <ActionButton tone="brand" main icon={ArrowRight} label="Continue" href={doneHref} data-testid="open-shop-logo-continue" />
             ) : (
               <ActionButton tone="neutral" icon={Clock} label="Skip for now" href={doneHref} data-testid="open-shop-logo-skip" />

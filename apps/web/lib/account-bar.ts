@@ -38,18 +38,26 @@
  *    and Shop still draws only for an owner, now as a section. Home keeps the Events tab's `?hub=1` door; Discover
  *    still draws only where `/` opens. The ☰ reads the same two, in the same order (`front-door-shell.tsx`).
  *
+ * 🏠 RE-RULED, 2 Dec 2026 (owner, "yes to all 10" on `MY_HOME_SIMPLER_BRIEF_2026-12-01.md`, answer 2; drawing
+ *    `prototypes/my_home_simpler_2026-12-02/` frames 7 and 9 — DECISION_LOG 2026-12-02 "MY HOME SIMPLER: YES TO ALL 10"
+ *    and "MY HOME SIMPLER DRAWING APPROVED"): the bar is **Home · People · Memories · Discover**. Home is one list
+ *    ("Yours") again, not one scroll, so People and Memories are their own pages with their own list, reached from the
+ *    bar — the same shape as the event and supplier bars. This RETIRES the 23 Nov "no bottom bar because this is a
+ *    unipage" (Unihome v5) and the 11 Nov two-tab Home · Discover. Shop is not a tab: it is a row in Home's list.
+ *    Discover still draws only where `/` opens.
+ *
  * Pure and dependency-free so the server layouts, the client bar and the guard
  * all ask the same function (`app/dashboard/(launcher)/the-account-bar-is-the-ruling.test.ts`).
  */
 
-export type AccountBarTab = 'home' | 'discover';
+export type AccountBarTab = 'home' | 'people' | 'memories' | 'discover';
 
 /** Does this account OWN a shop (not merely work in one)? The prototype's gate — now the Shop SECTION's gate. */
 export function ownsAShop(ctx: { hasVendor: boolean; canOpenShop: boolean }): boolean {
   return ctx.hasVendor && !ctx.canOpenShop;
 }
 
-/** The bar's tabs, in order, for one account on one shell: Home, then Discover where `/` opens. */
+/** The bar's tabs, in order, for one account on one shell: Home · People · Memories, then Discover where `/` opens. */
 export function accountBarTabs({ discoverOpen }: { discoverOpen: boolean }): AccountBarTab[] {
-  return discoverOpen ? ['home', 'discover'] : ['home'];
+  return discoverOpen ? ['home', 'people', 'memories', 'discover'] : ['home', 'people', 'memories'];
 }

@@ -65,3 +65,19 @@ test('the three refusals are distinct messages', () => {
   // And each must name something the vendor can actually do.
   for (const msg of seen) assert.ok(msg.trim().length > 10, `unhelpful message: ${msg}`);
 });
+
+/* ── 🚪 THE DOOR, SINCE THE OWNER'S 2026-12-01 RULING ("yes, pin after opening") ─────────────────────────────────── */
+import { openShopLocationError } from './open-shop-location-gate';
+
+test('the sign-up door accepts a city with no pin — the pin is asked after opening', () => {
+  assert.equal(openShopLocationError({ hasPin: false, confirmed: false, city: 'Quezon City' }), null);
+});
+
+test('the sign-up door still refuses a missing city', () => {
+  assert.equal(openShopLocationError({ hasPin: false, confirmed: false, city: '  ' }), OPEN_SHOP_ERRORS.locationCity);
+});
+
+test('a pin that IS posted keeps its own rule at the door — an unconfirmed pin is refused', () => {
+  assert.equal(openShopLocationError({ hasPin: true, confirmed: false, city: 'Quezon City' }), OPEN_SHOP_ERRORS.locationConfirm);
+  assert.equal(openShopLocationError({ hasPin: true, confirmed: true, city: 'Quezon City' }), null);
+});

@@ -32,22 +32,20 @@ test('1 · My Home is one 720 px column at every width — no card grid of its o
   assert.match(css, /\.col \{\s*width: 100%;\s*max-width: 720px;/, 'the list is not the 720 px column');
   assert.doesNotMatch(css, /grid-template-columns/, 'a card grid is back on Home');
 });
-test('2 · the jump row keeps a tapped icon lit, and the foot lights the last part only when it fills the view', () => {
-  const src = read('app/dashboard/(launcher)/_components/unihome-jump.tsx');
-  assert.match(src, /held\.current = true;/, 'a tap does not hold its icon');
-  assert.doesNotMatch(src, /Date\.now\(\)/, 'the hold is a timer again — it lets go before a short page settles');
-  for (const ev of ['wheel', 'touchstart', 'keydown']) {
-    assert.match(src, new RegExp(`addEventListener\\('${ev}'`), `a hand on the page (${ev}) does not release the hold`);
-  }
-  assert.match(src, /top <= line \+ \(window\.innerHeight - line\) \/ 2\) next = last;/, 'the foot rule lights the last part regardless');
-});
+// RETIRED (simpler My Home, owner-approved 2 Dec 2026): the jump row (Unihome v5's six icons) left Home — drawing
+// `my_home_simpler_2026-12-02` lists it under what it removes; `unihome-is-the-drawing.test.ts` 4 holds it gone.
 
 // SABOTAGE: move `· off` back outside the address span → RED.
 // RE-AIMED (simpler My Home, owner-approved 2 Dec 2026): the public address left Home with the tall profile head — it
 // lives in ⚙ › Profile now (drawing frame 4, another builder's sheet). Home draws no address, so it cannot break there.
 test('3 · the public address left Home with the profile head (⚙ › Profile holds it)', () => {
   const tsx = read('app/dashboard/(launcher)/_components/unihome.tsx');
-  assert.doesNotMatch(tsx, /handle\.slug|className=\{u\.addr/, 'the public address is back on Home — keep it one unit that never breaks mid-word');
+  // The one exception: the once-only "We made @handle from your name · Change it" line (the read that finds it stamps it
+  // seen, so it must be said on the face). It is a sentence, not the address, and it has a test of its own
+  // (unihome-is-the-drawing 4); cut it out before looking for the address.
+  const once = /\{handle\?\.slug && handle\.justMade \?[\s\S]*?\) : null\}/;
+  assert.match(tsx, once, 'anti-vacuity: the once-only username line moved — re-aim this cut');
+  assert.doesNotMatch(tsx.replace(once, ''), /handle\.slug|className=\{u\.addr/, 'the public address is back on Home — keep it one unit that never breaks mid-word');
 });
 test('4 · the switcher rows draw no "@" mark and no second email', () => {
   // Main moved the other-accounts row into the shared `OtherAccountRow` (the sheet and /login draw it); the rule moved with it.

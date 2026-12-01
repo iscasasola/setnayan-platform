@@ -1037,9 +1037,10 @@ function PressFlash({
   );
 }
 
-/** 🔦 A tab's spotlight anchor: `tab-` + the last path segment (`/dashboard/<id>/guests` → `tab-guests`). */
+/** 🔦 A tab's spotlight anchor: `tab-` + the last path segment (`/dashboard/<id>/guests` → `tab-guests`), or the `?seg=`
+ *  it names (`/dashboard?seg=people` → `tab-people` — My Home's tabs share one path, 2 Dec 2026). */
 function tabTourToken(href: string): string {
-  return 'tab-' + (href.split(/[?#]/)[0]!.split('/').filter(Boolean).pop() ?? '');
+  return 'tab-' + (/[?&]seg=([\w-]+)/.exec(href)?.[1] ?? href.split(/[?#]/)[0]!.split('/').filter(Boolean).pop() ?? '');
 }
 
 /**

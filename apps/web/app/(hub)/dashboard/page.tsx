@@ -215,18 +215,13 @@ export default async function HomePage({
     );
   }
 
-  const [rail, handle, asking, cards, eventCounts] = await Promise.all([
-    resolveRailAccount(),
-    readHomeHandle(user.id),
-    peopleConnectionsEnabled() ? waitingRequestCount(user.id).catch(() => null) : Promise.resolve(null),
-    ownsShop && ownedShop ? readHomeCardCounts(ownedShop.id) : Promise.resolve(null),
-    seg === 'events' ? readHomeEventCounts(user.id) : Promise.resolve(null),
-  ]);
-
-  const body =
-    seg === 'people' ? (
+  // 📄 PEOPLE AND MEMORIES ARE THEIR OWN PAGES (owner 2 Dec 2026, "yes to all 10" answer 8 — DECISION_LOG 2026-12-02
+  // "MY HOME SIMPLER: YES TO ALL 10"; drawing `my_home_simpler_2026-12-02` frame 7): no profile head above them and no
+  // Home sections in their picker — the bar's People and Memories tabs are the way between Home's pages. Each draws its
+  // own top (your name · title · count · sliders · ⚙), so none of the head's reads below are made for them.
+  if (seg === 'people') {
+    return (
       <PeopleSegment
-        homeSegs={segs}
         searchParams={{
           error: one('error'),
           saved: one('saved'),
@@ -238,9 +233,20 @@ export default async function HomePage({
           ask: one('ask'),
         }}
       />
-    ) : seg === 'memories' ? (
-      <MemoriesSegment homeSegs={segs} searchParams={{ tab: one('tab'), event: one('event') }} />
-    ) : seg === 'shop' && ownedShop ? (
+    );
+  }
+  if (seg === 'memories') return <MemoriesSegment searchParams={{ tab: one('tab'), event: one('event') }} />;
+
+  const [rail, handle, asking, cards, eventCounts] = await Promise.all([
+    resolveRailAccount(),
+    readHomeHandle(user.id),
+    peopleConnectionsEnabled() ? waitingRequestCount(user.id).catch(() => null) : Promise.resolve(null),
+    ownsShop && ownedShop ? readHomeCardCounts(ownedShop.id) : Promise.resolve(null),
+    seg === 'events' ? readHomeEventCounts(user.id) : Promise.resolve(null),
+  ]);
+
+  const body =
+    seg === 'shop' && ownedShop ? (
       <HomeShopSegment shop={ownedShop} segs={segs} />
     ) : (
       <EventsBoard
@@ -415,6 +421,8 @@ async function UnihomeHome({
   const peopleRead = readUnihomePeople(userId);
   const worthRead = readWorthPlanning(userId).catch(() => null);
   const vocabRead = getEventTypeVocab().catch(() => []);
+  // ⚙ My Home's @handle and Public page (frame 4). It stamps a just-made username seen, and the view says it once.
+  const handleRead = readHomeHandle(userId).catch(() => null);
 
   const membership = (m: 'couple' | 'guest' | 'coordinator') =>
     fetchUserEventsOrReconnect(supabase, userId, m).catch((err: unknown) => {
@@ -544,7 +552,7 @@ async function UnihomeHome({
   ).then((pairs) => new Map(pairs));
 
   // ─── HOME'S ONE WAIT ─────────────────────────────────────────────────────
-  const [shop, people, memories, worth, vocab, ownHero, posters, hubs, helperGrants, coming, needYou] = await Promise.all([
+  const [shop, people, memories, worth, vocab, ownHero, posters, hubs, helperGrants, coming, handle, needYou] = await Promise.all([
     shopRead,
     peopleRead,
     memoriesRead,
@@ -555,6 +563,7 @@ async function UnihomeHome({
     hubRead,
     helperGrantRead,
     comingRead,
+    handleRead,
     needYouRead,
   ]);
   const typeHero = new Map(vocab.map((t) => [t.key, eventTypePhotoSrc(t)]));
@@ -649,6 +658,8 @@ async function UnihomeHome({
       <Unihome
         me={{ name }}
         switcher={switcher}
+        handle={handle}
+        publicAddress={publicHost()}
         events={events}
         shop={shop}
         people={people}

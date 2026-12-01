@@ -73,13 +73,15 @@ test('1 · in the app, your own hub opens in the app’s own view (the session r
   assert.deepEqual(web.assigned, [], 'the web left Home');
 });
 
-test('2 · Home’s Event Hub button (invited and own cards alike) opens through openOwnEventHub', () => {
+// RE-AIMED (simpler My Home, owner-approved 2 Dec 2026): the Unihome v5 "Event Hub" button left Home with its card.
+// An invited row is now the hub's own link, opened IN THE SAME VIEW — in the app that is the app's view, which carries
+// the session (the 1 Dec live fault was the session-less in-app browser sheet, `openEventHub`).
+test('2 · Home’s invited row opens the hub in the same view, never the session-less sheet', () => {
   const src = stripComments(
-    readFileSync(resolve(WEB, 'app', 'dashboard', '(launcher)', '_components', 'unihome-hub-button.tsx'), 'utf8'),
+    readFileSync(resolve(WEB, 'app', 'dashboard', '(launcher)', '_components', 'unihome.tsx'), 'utf8'),
   );
-  assert.match(src, /import \{ openOwnEventHub \} from '@\/lib\/open-external';/);
-  assert.match(src, /e\.preventDefault\(\);\s*openOwnEventHub\(href\);/, 'the Home button opens the sheet again');
-  assert.doesNotMatch(src, /openEventHub\(/, 'the Home button still reaches the session-less sheet');
+  assert.match(src, /<a href=\{card\.hubUrl\}[^>]*data-yours-hub-row=""/, 'anti-vacuity: the invited row is not the hub link');
+  assert.doesNotMatch(src, /openEventHub\(|target="_blank"/, 'the Home row reaches the session-less sheet or leaves the view');
 });
 
 test('3 · a signed-in guest member and a host are recognised; a non-member is not', () => {

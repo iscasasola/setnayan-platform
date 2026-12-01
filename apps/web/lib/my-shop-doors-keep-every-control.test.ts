@@ -29,7 +29,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -187,8 +187,10 @@ test('door 1 holds BOTH the shop information and the papers', () => {
   assert.ok(gear.indexOf('data-shop-gear-page') > -1 && gear.indexOf('data-shop-gear-page') < gear.indexOf('anchor="team"'), 'Your page is not the Shop ⚙’s first row');
   assert.match(read('_components/shop-gear-sections.ts'), /export const YOUR_PAGE_HREF = '\/vendor-dashboard\/website';/);
   const avatar = stripComments(readFileSync(resolve(HERE, '../app/vendor-dashboard/_components/supplier-avatar-rows.ts'), 'utf8'));
-  assert.match(avatar, /key: 'details'/, 'Your details left the account sheet');
-  assert.match(avatar, /'\/vendor-dashboard\/profile'/, 'the account sheet’s Your details goes nowhere');
+  // 🔁 Five tabs (owner 1 Dec 2026, brief § 11.1): the account sheet holds Settings alone — Your details' home is the Shop
+  // face, edited in place (builder D). The room itself stays (`/vendor-dashboard/profile`), and its row is not back here.
+  assert.doesNotMatch(avatar.slice(avatar.indexOf('export function supplierAvatarRows')), /key: 'details'/, 'Your details is an account-sheet row again');
+  assert.ok(existsSync(resolve(HERE, '../app/vendor-dashboard/profile/page.tsx')), 'the Your details room is gone');
   assert.match(read('_components/shop-cover.tsx'), /const REVIEWS_HREF = `\$\{YOUR_PAGE_HREF\}#reviews`;/, 'the cover’s ★ does not open Your page › Reviews');
   assert.match(gear, /anchor="team"/, 'Helpers (Team) left the Shop ⚙');
   assert.match(gear, /anchor="docs"/, 'the papers left the Shop ⚙');

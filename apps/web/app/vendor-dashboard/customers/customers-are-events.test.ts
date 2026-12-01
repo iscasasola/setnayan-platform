@@ -28,7 +28,6 @@ import { stripComments } from '@/lib/strip-comments';
 import { computeEventMoneyPositions } from '@/lib/vendor-customers';
 import type { RosterRow } from './_components/customers-roster';
 import { CUSTOMER_SEGMENTS, CUSTOMER_SEGMENT_LABEL, customersSegmentOf, oldPeopleAddressForward } from './segments';
-import { supplierPageMenuOf } from '../_components/supplier-page-menu';
 
 (globalThis as unknown as { React: unknown }).React = React;
 
@@ -37,13 +36,13 @@ const code = (...rel: string[]) => stripComments(readFileSync(join(HERE, ...rel)
 const PAGE = code('page.tsx');
 const NOW = Date.UTC(2026, 9, 29, 2);
 
-test('1 · the first section is "Events" — on the phone picker and on the bar’s page menu; no "People" left', () => {
+// ✂ The bar's page menu ▾ left (five tabs, owner 1 Dec 2026 — "Page ▾ menu: removed entirely"); the page's own picker
+// is the one place the sections are named, and it is held here.
+test('1 · the first section is "Events" — on the page’s own picker; no "People" left', () => {
   assert.equal(CUSTOMER_SEGMENTS[0], 'events');
   assert.equal(CUSTOMER_SEGMENT_LABEL[CUSTOMER_SEGMENTS[0]], 'Events');
   assert.ok(!Object.values(CUSTOMER_SEGMENT_LABEL).includes('People'), 'a Customers section is called People again');
-  const menu = supplierPageMenuOf('/vendor-dashboard/customers', null);
-  assert.deepEqual(menu?.sections?.map((s) => s.label), ['Events', 'Dates', 'Money']);
-  assert.equal(menu?.section, 'Events');
+  assert.deepEqual(CUSTOMER_SEGMENTS.map((s) => CUSTOMER_SEGMENT_LABEL[s]), ['Events', 'Dates', 'Money']);
 });
 
 test('2 · the old ?seg=people lands on Events, every other param kept — and the page forwards it before drawing', () => {

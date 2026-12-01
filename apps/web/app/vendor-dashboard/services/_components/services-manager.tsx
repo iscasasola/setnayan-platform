@@ -15,6 +15,7 @@ import {
   Plus,
   Tag,
 } from 'lucide-react';
+import { EmptyState } from '@/app/_components/states/empty-state';
 import { createClient } from '@/lib/supabase/server';
 import { ServicesEmptyCard } from '@/app/vendor-dashboard/shop/_components/services-empty-card';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -56,7 +57,7 @@ import {
   type VendorCategory,
   displayServiceLabel,
 } from '@/lib/vendors';
-import { formatPhp } from '@/lib/orders';
+import { formatPhp } from '@/lib/php';
 import { buildLeafIndex } from '@/lib/service-card-kind';
 import { NOT_IN_WHAT_YOU_DO, cardIsOutsideCoverage } from '@/lib/service-card-maker';
 import { getTaxonomy } from '@/lib/taxonomy-db';
@@ -145,6 +146,8 @@ export type ServicesManagerSearch = {
    * pill's reason should lead to the intake, not the pricing page).
    */
   wantCategory?: string;
+  /** 🏷 The Service cards ⚙'s "Categories" door (`?show=categories`): the categories panel opens under the list. */
+  show?: string;
 };
 
 /**
@@ -374,9 +377,19 @@ export async function VendorServicesManager({
   search,
   basePath = '/vendor-dashboard/services',
   toolsByCoverage = {},
+  face = 'shop',
 }: {
   search: ServicesManagerSearch;
   basePath?: string;
+  /**
+   * 🏷 `list` — the Service cards tab (five tabs, owner 1 Dec 2026; drawing `prototypes/supplier_five_tabs_2026-12-01`
+   * frames `cards` · `cards-empty`; owner 1 Dec: "service cards need to show the actual service cards template"): the
+   * SAME reads and the SAME cards — the couple's own card (`ServiceCardView`) with its one row under it (Edit · Share ·
+   * the Online/Offline switch) — and nothing else: no category headings, no medals, no locked badges, no meta line. The
+   * deep-link answers (saved, created, ?add, ?newcard) and "Which services stay on" are unchanged. `shop` (default) is
+   * the Shop page's card list, as shipped.
+   */
+  face?: 'shop' | 'list';
   /** Each service's "Tools on every event" line (the Event Hub's own tools), by coverage id — drawn under its heading. */
   toolsByCoverage?: Readonly<Record<number, string>>;
 }) {
@@ -800,6 +813,7 @@ export async function VendorServicesManager({
             they could" never becomes a score to climb: full reach is the
             ceiling, and it costs one number. */}
         {(() => {
+          if (face === 'list') return null;
           const tally = reachTally(listedServices);
           if (!tally || tally.full === tally.total) return null;
           const short = tally.total - tally.full;
@@ -822,7 +836,13 @@ export async function VendorServicesManager({
         {/* 🧭 "Which services stay on" — only when the plan holds fewer than the shop has (owner 2026-11-06). */}
         <StayOnSection supabase={supabase} vendorProfileId={profile.vendor_profile_id} userId={user.id} />
 
-        {services.length === 0 ? (
+        {services.length === 0 && face === 'list' ? (
+          // 🧾 The Service cards tab, empty (drawing frame `cards-empty`): the house Empty — what it is, how it fills.
+          // The tab's one main button, "Add a service card", is the action (never a second one here).
+          <div className="sn-frame" data-service-cards-empty="">
+            <EmptyState Icon={Tag} title="No service cards yet" blurb="Couples book from your cards." readPermitted />
+          </div>
+        ) : services.length === 0 ? (
           // 🧾 EMPTY LOOKS FINISHED (Lane E): one line + New service — the shared part (`services-empty-card.tsx`).
           <ServicesEmptyCard />
         ) : (
@@ -893,7 +913,7 @@ export async function VendorServicesManager({
               const cardName = svc.title?.trim() || displayServiceLabel(svc.category);
               return (
                 <Fragment key={svc.vendor_service_id}>
-                  {showCovHeader ? (
+                  {showCovHeader && face === 'shop' ? (
                     <li className="px-1 pb-1 pt-3 first:pt-1" data-shop-card-group="">
                       <p
                         className="tabular-nums text-[12px] font-medium uppercase tracking-[0.15em]"
@@ -983,6 +1003,21 @@ export async function VendorServicesManager({
                   remove={removeVendorServiceFromList}
                   footInFace
                   below={
+                    face === 'list' ? (
+                      // 🏷 The Service cards tab (five tabs, owner 1 Dec 2026; owner 1 Dec: "service cards need to show the
+                      // actual service cards template"): the couple's own card + its row, and nothing else under it — no
+                      // medals, no locked medals, no "flat · assigned to You · Full reach" line. Only the plan's hold, which
+                      // explains why a card's switch is not there, stays (an honest state, never hidden).
+                      planHold?.hold === 'held' ? (
+                        <p className="text-[13px]" style={{ color: 'var(--m-orange-deep)' }} data-plan-hold="held">
+                          {HOLD_WORDS.rowLine}
+                        </p>
+                      ) : planHold?.hold === 'scheduled' && planHold.startsOn ? (
+                        <p className="text-[13px]" style={{ color: 'var(--m-slate-2)' }} data-plan-hold="scheduled">
+                          {HOLD_WORDS.scheduledLine(planHold.startsOn)}
+                        </p>
+                      ) : null
+                    ) : (
                     <>
                     {cardBadges.kind === 'ok' && (cardBadges.byCard[svc.vendor_service_id]?.length ?? 0) > 0 ? (
                       <div data-card-medals="">
@@ -1048,6 +1083,7 @@ export async function VendorServicesManager({
                     );
                   })()}
                     </>
+                    )
                   }
                 />
                 </Fragment>
@@ -1064,7 +1100,8 @@ export async function VendorServicesManager({
           The form itself moved to its own page, behind the category browse (ruling 1: pick the category, then name
           it); what stays here is the way in, the "Your requests" row and the promise that nothing waits on us. Also
           where a plan-locked kind in the maker sends a supplier (S3, owner 2026-08-28) — so the heading branches. */}
-      {showProposeForm || myRequests.length > 0 || !requestsMeasured ? (
+      {/* 🏷 The Service cards tab keeps "Your requests" behind its ⚙ (Trade requests); a refused read is still said. */}
+      {showProposeForm || !requestsMeasured || (face === 'shop' && myRequests.length > 0) ? (
       <section
         id={PROPOSE_CATEGORY_ANCHOR_ID}
         className="space-y-4 bg-[rgb(var(--sn-frame-bg))] rounded-[var(--sn-frame-radius)] shadow-sn-frame p-5"
@@ -1139,7 +1176,14 @@ export async function VendorServicesManager({
       {/* 🗂 THE CATEGORIES YOU SERVE — the events and faiths each one serves (the shipped panel, unchanged). Not a third
           section to pick any more: it folds shut at the foot of the one list, and opens in place (Lane E reading — see
           the PR: "No need to add coverage" retires ADDING it here; what each category serves is still edited here). */}
-      <details className="bg-[rgb(var(--sn-frame-bg))] rounded-[var(--sn-frame-radius)] shadow-sn-frame" data-shop-categories-fold="">
+      {/* 🏷 On the Service cards tab it draws only when its ⚙'s "Categories" door asked (`?show=categories`), open. */}
+      {face === 'shop' || search.show === 'categories' ? (
+      <details
+        id="categories"
+        open={face === 'list' || undefined}
+        className="scroll-mt-24 bg-[rgb(var(--sn-frame-bg))] rounded-[var(--sn-frame-radius)] shadow-sn-frame"
+        data-shop-categories-fold=""
+      >
         <summary className="flex min-h-12 cursor-pointer select-none items-center justify-between gap-2 px-4 py-3 text-[14px] font-medium text-ink">
           <span>
             Your categories
@@ -1158,6 +1202,7 @@ export async function VendorServicesManager({
           />
         </div>
       </details>
+      ) : null}
     </div>
   );
 }

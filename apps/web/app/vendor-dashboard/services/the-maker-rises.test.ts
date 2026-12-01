@@ -63,7 +63,8 @@ test('B8 · the ‹ links hide only inside the layer; a hard load keeps them', (
     const i = s.indexOf('<BackWhenNotRisen>');
     assert.ok(i > 0, `${f}: the back link is not wrapped`);
     const inside = s.slice(i, s.indexOf('</BackWhenNotRisen>'));
-    assert.match(inside, /<ChevronLeft|<ArrowLeft/, `${f}: the wrapper holds no back link`);
+    // The shared `BackButton` (its ‹ inside) counts — the maker's ‹ moved onto it (five tabs, 1 Dec 2026).
+    assert.match(inside, /<ChevronLeft|<ArrowLeft|<BackButton\b/, `${f}: the wrapper holds no back link`);
   }
   // ONE piece hides a back link on a risen page — both frames (the phone's RiseScreen and the dialog from 701).
   const back = src('app/vendor-dashboard/_components/back-when-not-risen.tsx');

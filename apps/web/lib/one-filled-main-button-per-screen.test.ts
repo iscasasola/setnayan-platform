@@ -44,10 +44,19 @@ test('2a · the Shop: the services head\'s "New service card" is the one fill; t
   const drawn = page.slice(page.indexOf('<ShopCover'), page.indexOf('<ShopServicesThumb />'));
   assert.ok(drawn.length > 0, 're-anchor: the Shop body moved');
   assert.equal(count(drawn, FILLED), 0, 'the Shop page draws a filled button of its own');
-  // The supplier bar's create door is the same door — it steps aside while the Shop tab is on screen.
-  assert.match(read('app/vendor-dashboard/layout.tsx'), /className="fd-btn-gold" data-create-service-card=""/);
-  const css = read('app/vendor-dashboard/_components/supplier-frame.css');
-  assert.match(css, /html:has\(\[data-shop-tab\]\) \[data-create-service-card\] \{\s*display: none;/, 'the bar\'s Create button shows beside the Shop\'s own');
+  // 🔁 The supplier bar's create door LEFT (five tabs, owner 1 Dec 2026) — nothing beside the Shop's fill to step aside.
+  assert.doesNotMatch(read('app/vendor-dashboard/layout.tsx'), /data-create-service-card/, 'the bar\'s Create button is back beside the Shop\'s own');
+});
+
+test('2c · the Service cards tab: "Add a service card" is the one fill (five tabs, owner 1 Dec 2026)', () => {
+  const page = read('app/vendor-dashboard/services/page.tsx');
+  assert.equal(count(page, FILLED), 1, 'the Service cards tab draws more (or fewer) than its one main button');
+  assert.match(page, /label="Add a service card"/);
+  // The empty tab draws no filled button of its own (its action is the tab's one Add).
+  const manager = read('app/vendor-dashboard/services/_components/services-manager.tsx');
+  const empty = manager.slice(manager.indexOf("services.length === 0 && face === 'list'"), manager.indexOf(') : services.length === 0 ? ('));
+  assert.ok(empty.length > 0, 're-anchor: the empty Service cards tab moved');
+  assert.equal(count(empty, FILLED), 0, 'the empty Service cards tab draws a filled button of its own');
 });
 
 test('2b · the public supplier page: Inquire is the one fill; Get directions is a secondary; ↑ Top floats off the tabs', () => {

@@ -26,7 +26,6 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripComments } from '@/lib/strip-comments';
 import { SHOP_SEGMENT_HREF, SHOP_SEGMENT_LABEL, SHOP_SEGMENT_ORDER } from './_components/shop-sections';
-import { supplierPageMenuOf } from '../_components/supplier-page-menu';
 
 (globalThis as unknown as { React: unknown }).React = React;
 
@@ -34,27 +33,21 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const VD = join(HERE, '..');
 const read = (rel: string) => stripComments(readFileSync(join(VD, rel), 'utf8'));
 
-test('1 · the sections in the page’s own order and words (19 Nov) — and the bar menu lists exactly them', () => {
+// ✂ The bar's page menu ▾ left (five tabs, owner 1 Dec 2026 — "Page ▾ menu: removed entirely"): the page's own ▾ is the
+// one list of the sections now, and every section still has its address.
+test('1 · the sections in the page’s own order and words (19 Nov) — each with its own address', () => {
   assert.deepEqual(
     SHOP_SEGMENT_ORDER.map((s) => SHOP_SEGMENT_LABEL[s]),
     ['Details', 'Portfolio', 'Templates', 'Specialized tools', 'Analytics', 'Bundles and services'],
   );
   // 🖼 THE ONE BUILD (L1, 2026-11-08): the gallery's address is the PORTFOLIO tab now — it names Portfolio until the Shop
   // lane drops the segment (C4), which then also drops 'Portfolio' from the list above and this filter.
-  for (const s of SHOP_SEGMENT_ORDER.filter((x) => x !== 'gallery')) {
-    const m = supplierPageMenuOf(SHOP_SEGMENT_HREF[s], null);
-    assert.equal(m?.tab, 'Shop', `${s} does not name Shop`);
-    assert.equal(m?.section, SHOP_SEGMENT_LABEL[s], `${s}: the bar menu names "${m?.section}"`);
-    assert.deepEqual(m?.sections?.map((x) => x.label), SHOP_SEGMENT_ORDER.map((x) => SHOP_SEGMENT_LABEL[x]));
-  }
-  // Page and Promote left the list, but their screens are still Shop's and still say which section they are.
+  for (const s of SHOP_SEGMENT_ORDER) assert.ok(SHOP_SEGMENT_HREF[s]?.startsWith('/vendor-dashboard/'), `${s} has no address`);
+  // Page and Promote left the list, but their screens are still Shop's and keep their addresses.
   for (const s of ['page', 'promote'] as const) {
     assert.ok(!SHOP_SEGMENT_ORDER.includes(s), `${s} is back in the Shop menu (its button on the cover is its one door)`);
-    const m = supplierPageMenuOf(SHOP_SEGMENT_HREF[s], null);
-    assert.equal(m?.tab, 'Shop');
-    assert.equal(m?.section, SHOP_SEGMENT_LABEL[s], `${s}: its own screen no longer names its section`);
+    assert.ok(SHOP_SEGMENT_HREF[s]?.startsWith('/vendor-dashboard/'), `${s} lost its address`);
   }
-  assert.doesNotMatch(read('_components/supplier-page-menu.tsx'), /\['services',\s*'page'/, 'the bar menu holds its own copy of the list');
 });
 
 test('2 · the row is ONE dropdown on a pinned, folding row — never pills; only the ▾ steps aside from 701', () => {
@@ -65,7 +58,8 @@ test('2 · the row is ONE dropdown on a pinned, folding row — never pills; onl
   assert.match(src, /data-pin-fold=""/);
   assert.match(src, /data-first-row=""/);
   assert.match(src, /className="sticky top-0/, 'the row is not pinned');
-  // `data-shop-segmented` (what supplier-frame.css hides from 701) sits on the ▾'s own span — the figures stay.
+  // `data-shop-segmented` sits on the ▾'s own span — the figures stay. (supplier-frame.css no longer hides it from 701:
+  // the bar's page menu that duplicated it left, five tabs, 1 Dec 2026.)
   const at = src.indexOf('data-shop-segmented=""');
   const span = src.slice(src.lastIndexOf('<span', at), src.indexOf('</span>', at));
   assert.match(span, /<PickMenu/, 'data-shop-segmented is not on the ▾ itself — from 701 it would hide the figures too');

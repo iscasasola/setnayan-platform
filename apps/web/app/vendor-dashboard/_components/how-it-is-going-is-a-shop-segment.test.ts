@@ -38,7 +38,7 @@ const barLit = (path: string) => VENDOR_BOTTOM_NAV_ITEMS.filter((i) => bottomNav
 
 /** Which rail row a URL lights, by the rail's own candidates and resolver. */
 const railLit = (path: string) =>
-  activeRailKey(vendorRailCandidates(resolveVendorDestinations({ role: 'admin' }), { key: '__plan', href: '/vendor-dashboard/subscription' }), path);
+  activeRailKey(vendorRailCandidates(resolveVendorDestinations({ role: 'admin' })), path);
 
 /* 🖼 THE ONE BUILD (owner 7 Nov 2026): the photos are the PORTFOLIO tab now. Until the Shop lane drops its gallery
    segment, that segment's address (`/collections`) is Portfolio's — it lights Portfolio, and is held there instead. */

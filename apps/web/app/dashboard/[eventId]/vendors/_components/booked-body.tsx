@@ -38,6 +38,8 @@ import { BookedTie } from './booked-tie';
 import type { ServiceCounts } from '@/lib/supplier-count';
 import { WhereAsk } from './booked-where';
 import { GoToFind } from './go-to-find';
+import { SuppliersFace } from './suppliers-face';
+import type { StillNeededRow } from '@/lib/suppliers-face';
 
 /** Hairline rows, no boxes; a row's details fold open in place. */
 const BOOKED_CSS =
@@ -85,8 +87,14 @@ export function BookedBody({
   dateChangeUnread = false,
   firstOpen = null,
   counts = null,
+  face = null,
   children,
 }: {
+  /**
+   * 🧭 The Suppliers face (owner 1 Dec 2026): given → booked and still needed, one list by date (`SuppliersFace`).
+   * Absent (a lab, the flag-off bench) → the shipped Booked list, unchanged.
+   */
+  face?: { stillNeeded: readonly StillNeededRow[] | null; categoriesTotal: number } | null;
   /** 🧮 Each per-head service's "Who they count" (`readEventServiceCounts`); null = no rows drawn. */
   counts?: ServiceCounts | null;
   eventId: string;
@@ -134,8 +142,53 @@ export function BookedBody({
         </section>
       ) : null}
 
-      {/* K1 (owner 2026-11-12, "Yes, build it"): no "Booked" heading — the pinned row already says Booked and its
-          count, so the sub-line is the first line under it. Waiting for their yes keeps its heading: another state. */}
+      {/* 🧭 THE FACE (owner 1 Dec 2026, drawing `event_dashboard_simpler_2026-12-01` S1): booked and still needed, one
+          list by date. The count line stays first; the rows are the shipped rows, ordered and filtered by the face. */}
+      {face ? (
+        <section data-booked-section="booked" aria-label="Your suppliers">
+          {booked.length > 0 ? (
+            <p className={SUB}>
+              {formatCount(booked.length)} booked
+              {booked.some((r) => r.pill.text === BOOK_STATUS_PAY) ? (
+                <>
+                  {' · '}
+                  <span className="font-medium text-[rgb(var(--color-warn))]" data-booked-owed="">
+                    {formatCount(booked.filter((r) => r.pill.text === BOOK_STATUS_PAY).length)} waiting for your first payment
+                  </span>
+                </>
+              ) : null}
+              {needWhere > 0 ? (
+                <>
+                  {' · '}
+                  <span className="font-medium text-[rgb(var(--color-warn))]" data-booked-need-where="">
+                    {formatCount(needWhere)} {needWhere === 1 ? 'needs' : 'need'} a chapter
+                  </span>
+                </>
+              ) : null}
+            </p>
+          ) : null}
+          {dateChangeUnread ? (
+            <p className="mt-1 text-sn-md text-ink/70" role="status" data-booked-date-unread="">
+              We couldn’t check whether a date change is waiting.
+            </p>
+          ) : null}
+          <BookedTie eventId={eventId} bookings={booked.map((r) => ({ id: r.vendorId, name: r.name, sub: r.service }))} />
+          <div className="mt-5">
+            <SuppliersFace
+              eventId={eventId}
+              booked={booked}
+              stillNeeded={face.stillNeeded}
+              categoriesTotal={face.categoriesTotal}
+              firstOpen={firstOpen}
+              counts={counts}
+            />
+          </div>
+          {/* 📖 "Which chapters will they serve?" — unchanged (brief: the sheet stays as it is; it remembers "Not now"). */}
+          <WhereAsk eventId={eventId} rows={booked} />
+        </section>
+      ) : (
+      /* K1 (owner 2026-11-12, "Yes, build it"): no "Booked" heading — the pinned row already says Booked and its
+          count, so the sub-line is the first line under it. Waiting for their yes keeps its heading: another state. */
       <section data-booked-section="booked" aria-label="Booked">
         {booked.length === 0 ? (
           <div data-booked-empty="">
@@ -188,6 +241,7 @@ export function BookedBody({
           </>
         )}
       </section>
+      )}
 
       {children}
       </div>

@@ -96,6 +96,15 @@ const BOOKING_TASK_BY_CATEGORY: ReadonlyMap<string, string> = (() => {
   return m;
 })();
 
+/**
+ * 📅 The Planning Stage task that books a supplier of this plan group ("Book your caterer") — or null when the plan has
+ * no such task. Suppliers' "Still needed" rows read their book-by date from this task, never a date of their own
+ * (owner 1 Dec 2026, EVENT_DASHBOARD_SIMPLER_BRIEF § 3.3: *"find that existing date, never invent one"*).
+ */
+export function bookingTaskKeyForGroup(groupId: string | null | undefined): string | null {
+  return (groupId && BOOKING_TASK_BY_GROUP[groupId]) || null;
+}
+
 /** The template key of the task this autofill row is the same work as — or null (it stands on its own). */
 export function twinTaskKey(signal: PlanningTwinSignal | undefined): string | null {
   if (!signal) return null;

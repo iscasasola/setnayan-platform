@@ -548,16 +548,21 @@ export function MakerKeepIt({
             <p className="text-sn-base font-semibold text-ink">Monthly · {month}</p>
           )}
           {rail.open ? (
-            <PillSelector
-              label="How you pay"
-              value={way}
-              options={[
-                { key: 'card' as const, label: `${CARD_WAY_WORDS.title} · ${CARD_WAY_WORDS.line}` },
-                { key: 'hand' as const, label: `${HAND_WAY_WORDS.title} · ${HAND_WAY_WORDS.line}` },
-              ]}
-              onPick={(k) => setWay(k)}
-              data="maker-keep-way"
-            />
+            <div className="grid gap-1">
+              <PillSelector
+                label="How you pay"
+                value={way}
+                options={[
+                  { key: 'card' as const, label: CARD_WAY_WORDS.title },
+                  { key: 'hand' as const, label: HAND_WAY_WORDS.title },
+                ]}
+                onPick={(k) => setWay(k)}
+                data="maker-keep-way"
+              />
+              <span className="px-1 text-sn-md text-[color:var(--m-slate-2)]" data-maker-keep-way-line="">
+                {way === 'card' ? CARD_WAY_WORDS.line : HAND_WAY_WORDS.line}
+              </span>
+            </div>
           ) : (
             <div className="sn-frame grid gap-1 px-4 py-3" data-maker-keep-way="">
               <b className="text-sn-lg font-semibold text-ink">{HAND_WAY_WORDS.title}</b>

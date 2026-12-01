@@ -49,7 +49,8 @@ function useFloorPic(brand: MakerBrand): HTMLImageElement | null {
 export function useMakerFloorPicture(brand: MakerBrand, dark = false): HTMLCanvasElement | null {
   const pic = useFloorPic(brand);
   return useMemo(() => {
-    if (!brand.floor || !pic || typeof document === 'undefined') return null;
+    // `pic` is only ever set in an effect, so the server and the first paint both get null here.
+    if (!brand.floor || !pic) return null;
     const cv = document.createElement('canvas');
     cv.width = MAKER_FLOOR_PRINT.px.w;
     cv.height = MAKER_FLOOR_PRINT.px.h;

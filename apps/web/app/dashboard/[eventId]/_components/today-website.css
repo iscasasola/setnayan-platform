@@ -591,3 +591,34 @@ html.dark [data-home-first-screen] .sg-row.hc-card {
   grid-row: 1 / span 2;
   color: var(--web-m1);
 }
+
+/* ── The one number line (owner 1 Dec 2026, simpler event dashboard — drawing T1: `10 days · 28 coming · ₱698,500 to
+      pay`): three doors on one wrapping line, each a 44 px press; the figure bold, its word second. ── */
+[data-home-first-screen] .hc-ecard-nums {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 8px;
+  margin: 4px 0 0;
+  font-size: 15px;
+  line-height: 1.45;
+}
+[data-home-first-screen] .hc-ecard-num {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: none;
+}
+[data-home-first-screen] .hc-ecard-num b {
+  font-weight: 700;
+}
+[data-home-first-screen] .hc-ecard-dot {
+  opacity: 0.6;
+}
+[data-home-first-screen] .hc-ecard-plain .hc-ecard-num {
+  color: var(--web-m1);
+}
+[data-home-first-screen] .hc-ecard-plain .hc-ecard-num b {
+  color: var(--web-ink);
+}

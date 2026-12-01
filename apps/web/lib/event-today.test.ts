@@ -132,8 +132,10 @@ test('5 · a failed read is a "couldn’t load" row, never "nothing needs you"; 
   assert.equal(a.list[0]!.key, 'ask:date-change', 'a red ask is not first, or a record hid it');
   assert.equal(a.listCount, 6 + 2, 'the offer or the unread row was counted, or an ask was not');
   assert.equal(a.unread, true);
-  // Calm, with everything read: said plainly.
-  const calm = fixtureControl('e1', { budget: { paidPhp: 0, owingPhp: 0, pays: [] }, suppliers: { booked: 0, of: 6, toDecide: [], replied: 0 }, checklist: { done: 1, total: 1, open: 0, dueThisWeek: 0, next: [] } });
+  // Calm, with everything read: said plainly. (Since 1 Dec 2026 — simpler event dashboard — guests not yet invited are a
+  // row of their own, "Send N invites", from the Guests widget that left Today; calm means everyone has theirs too.)
+  const g0 = fixtureControl('e1').guests;
+  const calm = fixtureControl('e1', { guests: g0 && g0 !== 'unread' ? { ...g0, toInvite: 0 } : g0, budget: { paidPhp: 0, owingPhp: 0, pays: [] }, suppliers: { booked: 0, of: 6, toDecide: [], replied: 0 }, checklist: { done: 1, total: 1, open: 0, dueThisWeek: 0, next: [] } });
   calm.next = { ...calm.next, kind: 'plan' } as HomeControlInput['next'];
   const ct = build(calm);
   assert.equal(ct.count, 0);

@@ -144,6 +144,18 @@ export function useOpenRequests(): (() => void) | null {
   return useContext(OpenRequestsContext);
 }
 
+/**
+ * 👣 ⚙ › MARCH, IN PLACE (owner 1 Dec 2026, "SIMPLER EVENT DASHBOARD DRAWING APPROVED", drawing
+ * `prototypes/event_dashboard_simpler_2026-12-01/` frame G3): the view picker left the top row, and March went to the top
+ * of Guests ⚙ ("Plan the day"). The Guests screen provides this only where the event has a march: the row's press closes
+ * the sheet and opens the shipped March, full screen, unchanged. Absent → no March row. 🔒 guests/the-march-is-in-settings.test.ts
+ */
+export const OpenMarchContext = createContext<(() => void) | null>(null);
+
+export function useOpenMarch(): (() => void) | null {
+  return useContext(OpenMarchContext);
+}
+
 export function usePickWho(): (() => void) | null {
   return useContext(PickWhoContext);
 }

@@ -4,8 +4,8 @@
  * the rows `vendors/_components/suppliers-settings-rows.tsx`, the one home of each row `SETTINGS_ROWS`.
  */
 
-/** Suppliers ⚙ — its clusters, in order. */
-export const SUPPLIERS_SETTINGS_CLUSTERS = ['Costs', 'Payments', 'Photos'] as const;
+/** Suppliers ⚙ — its clusters, in order. "Builds" joins the top (owner 1 Dec 2026, drawing S2: Build moves into ⚙). */
+export const SUPPLIERS_SETTINGS_CLUSTERS = ['Builds', 'Costs', 'Payments', 'Photos'] as const;
 
 export type SuppliersSettingsView = {
   /** How you see costs + the stored reply-by date it must carry. Null: the read was refused. */

@@ -41,15 +41,17 @@ test('1 · the sheet: a GuestPopup mounted only while open, two topics, four dro
   for (const name of ['Show', '+1s', 'Group by', 'Sort']) {
     assert.match(SHEET, new RegExp(`<ChosenRow[\\s\\S]{0,80}name="${name.replace('+', '\\+')}"[\\s\\S]{0,60}line=\\{`), `${name} is not ONE dropdown with its one line`);
   }
-  // Five fixed dropdowns (Show, +1s, Invited to — 30 Nov, Group by, Sort) + the per-head services' one row shape (2026-11-12, drawn once per service) — each with its ⓘ.
-  assert.equal((SHEET.match(/about=\{\{ words: /g) ?? []).length, 6, 'a dropdown lost its ⓘ');
+  // Five fixed dropdowns (Show, +1s, Invited to — 30 Nov, Group by, Sort) + the per-head services' one row shape (2026-11-12, drawn once per service)
+  // + the Look row (List · Map — 1 Dec 2026, simpler event dashboard G2) — each with its ⓘ.
+  assert.equal((SHEET.match(/about=\{\{ words: /g) ?? []).length, 7, 'a dropdown lost its ⓘ');
+  assert.match(SHEET, /<FormRow data="filter-look" name="Look" line=\{LOOK_LINE\} about=\{\{ words: LOOK_ABOUT \}\}/, 'the Look row (List · Map) left Show & sort');
   assert.match(SHEET, /Show &amp; sort/);
   assert.match(SHEET, /· \{applied\} applied/, 'the title does not say how many choices are applied');
   assert.match(SHEET, /label="Clear all" disabled=\{applied === 0\} onClick=\{onClearAll\}/, 'Clear all is missing (or live with nothing applied)');
   assert.match(PANEL, /showLabel=\{`Show \$\{formatCount\(shown\)\} \$\{shown === 1 \? 'guest' : 'guests'\}`\}/, '"Show N guests" is missing');
   assert.match(FRAME, /label=\{showLabel\} onClick=\{onClose\}/, 'the frame does not draw the "Show N" it is given');
-  // 🎚 20 Nov (Guests redesign § 8): the look round may sit before the sheet.
-  assert.match(SCREEN, /right=\{lookMenu \? \[lookMenu, \{ node: filterSheet \}\] : \[\{ node: filterSheet \}\]\}/, 'the List’s thumb row does not seat the sheet');
+  // 🎚 1 Dec 2026 (simpler event dashboard, G2): the look round moved INTO the sheet ("Look"), so the sheet is the row's round.
+  assert.match(SCREEN, /right=\{\[\{ node: filterSheet \}\]\}/, 'the List’s thumb row does not seat the sheet');
 });
 
 test('2 · it only filters — no action inside', () => {

@@ -214,10 +214,10 @@ test('6 · Guests draws List · Map · Seats · March — the shipped maker unde
   const { renderGuestsScreen, guestRow } = await import('../app/dashboard/[eventId]/guests/_components/render-guests-screen');
   const guests = [guestRow(), guestRow({ rsvp_status: 'attending' } as never)];
   const list = await renderGuestsScreen({ guests, views: GUESTS_VIEWS });
-  // 🎚 ONE TOP ROW (owner 2026-10-30, *"The menu does not work properly"*, superseding slice 2's segmented row): the row
-  // is ONE ▾ naming the view ("Guests · List"), its menu listing every view; every view is still an address.
+  // 🎚 ONE TOP ROW (owner 2026-10-30), its `View ▾` retired 1 Dec 2026 (simpler event dashboard, frame G1): the row names
+  // the PLACE — `Guests · Seats`, Guests pressed; Map is Show & sort's "Look", March is in ⚙. Every view is still an address.
   const first = list.slice(list.indexOf('data-first-row=""'), list.indexOf('data-guests-view-rounds', list.indexOf('data-first-row=""')));
-  assert.match(first, /data-guests-pin-menu=""[^]*?>Guests · List</, 'the row does not name the view in its ▾');
+  assert.match(first, /data-pill-selector="guests-places"[^]*?aria-pressed="true"[^>]*data-seg="guests"/, 'the row does not name the place it is on');
   assert.doesNotMatch(list, /data-guests-segmented|data-guests-seg=/, 'the segmented Guests | Seats | March row is back');
   for (const v of GUESTS_VIEWS) assert.equal(parseGuestsView(guestsViewHref('e1', v).split('gview=')[1]?.split('&')[0] ?? null), v, `${v} is no longer an address`);
   assert.match(list, /data-guest-rows=""/, 'anti-vacuity: the List drew no rows');
@@ -228,7 +228,7 @@ test('6 · Guests draws List · Map · Seats · March — the shipped maker unde
     const other = view === 'seats' ? 'march' : 'seats';
     assert.doesNotMatch(html, new RegExp(`data-shipped-maker="${other}"`), `${view}: the other maker is mounted before it is opened`);
     assert.match(html, new RegExp(`data-guests-view-body="${view}"[^>]*><div data-shipped-maker="${view}"`), `${view}: the page's maker is not drawn`);
-    assert.match(html, new RegExp(`data-guests-pin-menu=""[^]*?>${view === 'seats' ? 'Seats · 2D' : 'March'}</`), `${view}: the row does not name it`);
+    assert.match(html, new RegExp(`aria-pressed="true"[^>]*data-seg="${view}"`), `${view}: the row does not name it`);
     assert.doesNotMatch(html, /data-guest-rows=""/, `${view}: the list is drawn under the maker`);
     // ⇅ R4 slice 1: the screen's thumb seat is drawn under every view — for a maker it is the EMPTY slot the maker portals
     // THE ThumbRow into (guests-lens.tsx), never the List's own row.
@@ -248,8 +248,10 @@ test('6 · Guests draws List · Map · Seats · March — the shipped maker unde
   assert.match(page, /bodies=\{bodies\}/);
   // …and a switch is a client switch: the view row's press is handled in place, the address follows (`replaceState`).
   const screen = read('app/dashboard/[eventId]/guests/_components/guests-screen.tsx');
-  // 🎚 20 Nov (Guests redesign § 8): the ▾ picks a PLACE, which opens on its last look — still in place, never a navigation.
-  assert.match(screen, /onPick=\{\(k\) => \{\s*if \(k === 'march'\) pickView\('march'\);\s*else if \(k === 'seats'\) chooseSeat\(seatMode\);\s*else pickView\(/, 'a ▾ pick navigates (a server round trip) instead of switching in place');
+  // 🎚 1 Dec 2026 (simpler event dashboard): Guests · Seats picks a PLACE, which opens on its last look — still in place,
+  // never a navigation (20 Nov's rule, kept).
+  assert.match(screen, /onPick=\{\(k\) => \{\s*if \(k === 'march'\) pickView\('march'\);\s*else if \(k === 'seats'\) chooseSeat\(seatMode\);\s*else openGuests\(\);/, 'a place pick navigates (a server round trip) instead of switching in place');
+  assert.match(screen, /const openGuests = \(\) => pickView\(/);
   // ⇅ …carrying the shared Show · Group by · Sort with it (lib/guests-filter.ts), so a switch keeps what is shown.
   assert.match(screen, /const at = guestsViewHref\(eventId, v, \{ seat: v === 'seats' \? seatOfMode\(seat \?\? seatMode\) : null \}\);\s*window\.history\.replaceState\(window\.history\.state, '', hrefWithGuestsFilter\(at, filterRef\.current\)\);/);
   assert.match(page, /<GuestsMarch eventId=\{eventId\} \/>/);

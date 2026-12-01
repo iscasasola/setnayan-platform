@@ -556,7 +556,9 @@ test('wiring: the vendor side shows no plan upsell, add-on price or pack in the 
     src('app/vendor-dashboard/on-the-day/live/[eventId]/papic/page.tsx'),
     /offerPack=\{portfolioCredits\.offerPack && !\(await isStoreShellRequest\(\)\)\}/,
   );
-  assert.match(src('app/vendor-dashboard/layout.tsx'), /planHref=\{storeShell \? null : '\/vendor-dashboard\/subscription'\}/);
+  // 🔁 The rail's Plan row left (five tabs, owner 1 Dec 2026): no rail and no avatar row opens the plan hub at all now,
+  // so nothing in the layout can show it in the store shell.
+  assert.doesNotMatch(src('app/vendor-dashboard/layout.tsx'), /planHref=|\/vendor-dashboard\/subscription/, 'the layout opens the plan hub again');
 });
 
 test('wiring: couple-side upsells and web-bought features stay out of the store shell', () => {

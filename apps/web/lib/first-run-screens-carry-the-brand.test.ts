@@ -166,5 +166,9 @@ test('4 · "Then" is the rail’s next two steps, then the approval', () => {
   // top of Today (`SupplierSetupScreen`); when that screen could not load, the rail's current step is a Needs-you row
   // (the door it was), so the road is never lost.
   assert.match(view, /setupStep: input\.setupDrawn \? null : setupStep,/, 'the setup step is lost when the six steps are not drawn');
-  assert.match(read('app/vendor-dashboard/page.tsx'), /setupDrawn: setup !== null,/, 'the page does not say whether the six steps are drawn');
+  // Five tabs (owner 1 Dec 2026): Today no longer mounts the six-step screen (`SupplierSetupScreen`); setup is ROWS on the one list
+  // (`todaySetupRows`), so the page says the steps are NOT drawn and the rail's current step stays a Needs-you row.
+  const today = read('app/vendor-dashboard/page.tsx');
+  assert.match(today, /setupDrawn: false,/, 'the page does not say the six steps are not drawn');
+  assert.ok(!/<SupplierSetupScreen\b/.test(today), 'the six-step screen is back on Today');
 });

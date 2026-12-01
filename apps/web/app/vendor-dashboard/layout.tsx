@@ -58,10 +58,7 @@ import { needsTermsAgreement } from '@/lib/terms-agreement';
 import { TermsReacceptSheet } from '@/app/_components/terms-reaccept/terms-reaccept-sheet';
 import { Spotlight } from '@/app/_components/spotlight';
 import { completeTour } from '@/lib/tour-actions';
-import { SERVICE_MAKER_HREF } from '@/lib/service-picker-anchor';
 import { OfflineViewerScript } from '@/app/_components/offline-ready/offline-viewer-script';
-import { Suspense } from 'react';
-import { SupplierPageMenu } from './_components/supplier-page-menu';
 /* 📌 The supplier frame from 701 — the page picker stepping aside for the bar's menu, and the two columns. */
 import './_components/supplier-frame.css';
 
@@ -316,7 +313,6 @@ export default async function VendorDashboardLayout({
   // never an id — a rail heading reading `s89v-…` is worse than a plain word.
   const vendorSidebarName =
     vendorProfile?.business_name ?? profile?.display_name ?? profile?.email ?? 'Supplier';
-  const vendorTier = tierProbe.tier;
 
   /*
     ⚠ THE IDENTITY PLAQUE'S AVATAR, ITS "Verified vendor" LINE AND THE LOGO
@@ -472,11 +468,8 @@ export default async function VendorDashboardLayout({
   if (vendorAccess === 'no-vendor') redirect('/open-shop');
   if (vendorAccess === 'unmeasured') redirect('/dashboard');
 
-  // The supplier's own rows in the account sheet (prototype SHEETS.avatar). Step 5's
-  // rows (Your details · Your page · Your collections) + step 6's sheet (Helpers ·
-  // Plan · Settings for an owner or admin, Settings alone for a scoped team member;
-  // Plan never in the store shell — the route is refused there). No read — the role
-  // is already here.
+  // The supplier's own rows in the account sheet: Settings alone (five tabs, owner 1 Dec 2026 — drawing frame `avatar`:
+  // Settings · My Home · Sign out; every other room has its home on a tab). No read — the role is already here.
   const switcherShopRows =
     // FAILS CLOSED (supplier batch walk R6): a role that could not be read is NOT an owner — `resolveVendorRole`
     // already answers 'admin' for a founding owner with no membership row, so null means "not proven", and an
@@ -523,11 +516,14 @@ export default async function VendorDashboardLayout({
         notification with no badge anywhere, and `one-top-bar.test.ts` holds
         the bell on every signed-in tree. It goes when its new home ships.
       */}
+      {/* ✉ NO NUMBER ON THE ENVELOPE (five tabs, owner 1 Dec 2026): the Clients cell keeps the only unread count —
+          one count, one place. The envelope is the plain door to Chats. */}
       <UnreadMessagesBadge
         userId={user.id}
         initialUnread={threadsUnread}
         href={SUPPLIER_CHATS_HREF}
         tour="supplier-messages"
+        count={false}
       />
       <UnreadBellBadge
         userId={user.id}
@@ -596,15 +592,14 @@ export default async function VendorDashboardLayout({
         boundary="tab"
         /* 📌 FROM 701 THE BAR IS THE PAGE'S PINNED ROW (supplier dashboard v13, owner 2026-10-29 "desktop mode is
            wrong" · "and tablet"; prototype approved). The rail runs the window's full height (≥1100 icon + word, 701–1099
-           the 72-px strip) and the ONE bar sits over the content column: the page menu ▾ LEFT; the page's search · ⇅ · ＋
-           (its thumb row, moved up) and this layout's own cluster RIGHT — the same bell, ✉ and avatar, not copies. The
-           phone (<701) is untouched. `supplier-page-menu.tsx` · 🔒 the-supplier-frame-holds.test.ts */
+           the 72-px strip) and the ONE bar sits over the content column: the page's search · ⇅ · ＋ (its thumb row, moved
+           up) and this layout's own cluster RIGHT — the same bell, ✉ and avatar, not copies. The phone (<701) is
+           untouched. 🔒 the-supplier-frame-holds.test.ts */
         pinnedBar={{
-          lead: (
-            <Suspense fallback={null}>
-              <SupplierPageMenu />
-            </Suspense>
-          ),
+          /* ✂ THE PAGE MENU ▾ LEFT (five tabs, owner 1 Dec 2026 — brief § 11.1 "Page ▾ menu: removed entirely"): every
+             row it held has a home on a tab. The row stays — the thumb rows' tools and the Hub's ▾ still seat in it —
+             so its left is only the Hub's slot (`HubEventMenu` / `EventHubBar` portal into `[data-pin-lead-hub]`). */
+          lead: <span className="min-w-0" data-pin-lead-hub="" />,
         }}
         /* FOCUS (owner 2026-09-21): inside the shop the rail is its own menu
            plus one row back to My Home. */
@@ -627,44 +622,11 @@ export default async function VendorDashboardLayout({
             navSlots={navSlots}
             bookingsBadge={bookingsPending}
             threadsBadge={threadsUnread}
-            planHref={storeShell ? null : '/vendor-dashboard/subscription'}
-            tier={vendorTier}
           />
         }
         topBarSlot={topBar}
-        /*
-          🔴 THE SHOP MAKES CARDS, NOT WEDDINGS (owner 2026-08-26). Until today
-          this bar carried the shared "+ Create event", so a supplier standing in
-          their own Shop was one press from a couple's wedding wizard.
-
-          The words are the shop's own: its services screen calls the thing a
-          "service card" and its in-page control "Add a service", and the bar's
-          grammar on Home is "+ Create …". 🔑 The word CREATE is owner-locked in
-          this bar (2026-08-15: renaming it read as DELETING it — he scanned for
-          the word and it was gone), so it stays.
-
-          🔴 IT OPENS THE MAKER ITSELF (owner 2026-08-28: *"i just bounces to a
-          page for a link to service card. we want it to directly go to a page
-          to create a service card."*). It used to open My Shop with a drawer of
-          category links, which is a page ABOUT making a card rather than the
-          card. The kind of service is now asked for ON the card, so one press
-          lands on the thing being made.
-
-          🔴 AND BEFORE THAT IT REACHED NOTHING AT ALL for a supplier with no
-          cards — the person this button is FOR. The old href carried only
-          `#add-service-picker` at `/vendor-dashboard/services`, a retired
-          address that redirects to My Shop and rebuilds the URL from query
-          params, so the fragment was dropped in transit; and the picker sits in
-          the Service cards tab, which a vendor with zero cards does not land
-          on, inside a `<details>` that is shut. The page opened, nothing
-          scrolled, nothing opened, and no error was shown. Both hrefs live in
-          `lib/service-picker-anchor.ts`, never hand-typed.
-        */
-        createSlot={
-          <Link href={SERVICE_MAKER_HREF} className="fd-btn-gold" data-create-service-card="">
-            + Create service card
-          </Link>
-        }
+        /* ✂ NO "+ Create service card" IN THE BAR (five tabs, owner 1 Dec 2026): the Service cards tab's one main button,
+           "Add a service card", is its one home (brief § 11.1). The bar is ✉ · 🔔 · avatar. */
       >
       {/*
         ─── `<SidebarShell>` IS RETIRED (2026-08-15) — ITS LAST THREE JOBS ARE

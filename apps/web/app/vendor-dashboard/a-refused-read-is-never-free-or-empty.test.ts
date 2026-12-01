@@ -26,29 +26,29 @@ const dash = (rel: string) => code(readFileSync(join(HERE, rel), 'utf8'));
 const web = (rel: string) => code(readFileSync(join(WEB, rel), 'utf8'));
 
 test('S-2 · a refused own-row read never draws "Free plan" on a paying shop', () => {
+  // RE-AIMED (five tabs, 1 Dec 2026): the plan chip left the face for the Plan tile (`/subscription`), which says an
+  // unread plan itself. The face words no plan at all — so it cannot word an unread one as "Free".
   const page = dash('shop/page.tsx');
-  assert.match(page, /planLabel: own \? planWord\(own\.tier_state \?\? null\) : null/, 'the plan word must be null when the own row was refused');
-  assert.doesNotMatch(page, /planWord\(data\.tier\)/, 'planWord(null) is "Free" — the cover must not word an unread tier');
   const cover = dash('shop/_components/shop-cover.tsx');
-  assert.match(cover, /const PLAN_UNREAD = 'Couldn’t load your plan';/);
-  const said = [...cover.matchAll(/d\.planLabel == null \? PLAN_UNREAD : `\$\{d\.planLabel\} plan`/g)].length;
-  assert.ok(said >= 1, `the Plan tile's label must say an unread plan — found ${said}`);
-  assert.doesNotMatch(cover, />\s*\{d\.planLabel\} plan/, 'a bare `{d.planLabel} plan` draws "null plan" or "Free plan"');
+  assert.doesNotMatch(page + cover, /planWord\(|planLabel|tier_state/, 'the face words a plan again');
+  assert.match(cover, /<ToolTile href=\{SHOP_TOOL_HREF\.plan\} icon=\{Crown\} word="Plan"/);
 });
 
 test('S-3 · a refused application read never draws "Get verified · 0 of 3 papers"', () => {
+  // RE-AIMED (five tabs): the face draws no papers count — the seal is status only, from the shop row the page is
+  // gated on (never an unread read); the papers live in Settings › Papers.
   const page = dash('shop/page.tsx');
-  assert.match(page, /const verifyUnread = soft\.broke\('latestApplication'\);/);
-  assert.match(page, /unread: verifyUnread,/);
-  assert.match(page, /papers: papersProgress\(verifyUnread \? null :/, 'the Offer Maker lock must not count 0 papers off an unread read');
   const cover = dash('shop/_components/shop-cover.tsx');
-  assert.match(cover, /\) : d\.verified\.unread \? \([\s\S]{0,200}VERIFY_UNREAD[\s\S]{0,200}\) : d\.verified\.inReview \?/, 'the unread branch must come before "Get verified · n of 3"');
+  assert.doesNotMatch(page + cover, /papersProgress\(|Get verified · |fetchLatestApplication/, 'the face counts papers again');
+  assert.match(page, /const isVerified = profile\.public_visibility === 'verified';/);
 });
 
 test('S-4 · a refused own-row read never locks the Offer Maker on a verified shop', () => {
+  // RE-AIMED (five tabs): the Offer Maker left the face with the Templates; the face's own-row read feeds only the cover
+  // key and the About, and a refused one says so (the About slot shows only over a read that came back empty).
   const page = dash('shop/page.tsx');
-  assert.doesNotMatch(page, /verified: own\?\.verification_state === 'verified'/, 'an unread row read as "not verified" locks a verified shop');
-  assert.match(page, /verified: own \? own\.verification_state === 'verified' : profile\.public_visibility === 'verified'/);
+  assert.doesNotMatch(page, /verification_state/, 'the face reads the verification state from the own row again');
+  assert.doesNotMatch(dash('shop/_components/shop-cover.tsx'), /offerMaker|<LockedFeature\b/, 'a lock is back on the face');
 });
 
 test('S-5 · a refused notes read never draws an empty, saveable "In our words" box', () => {
@@ -100,9 +100,11 @@ test('T-3 · a refused bookings read never says "No bookings yet · Add the ones
   const view = web('lib/supplier-today-view.ts');
   assert.match(view, /comingUpUnread: input\.bookingsComplete === false \|\| !input\.schedules\.complete,/);
   assert.match(dash('page.tsx'), /bookingsComplete: data\.bookingsComplete,/);
-  assert.match(dash('_components/supplier-today-screen.tsx'), /comingUpUnread=\{view\.comingUpUnread\}/);
-  const screen = dash('_components/supplier-today-first-screen.tsx');
-  assert.match(screen, /\{comingUp\.length === 0 && comingUpUnread \? \([\s\S]{0,300}Couldn’t load your bookings[\s\S]{0,200}\) : comingUp\.length === 0 \? \(/);
+  // Five tabs (owner 1 Dec 2026): the Coming-up block left Today, so a short bookings read is said as ONE note row on the
+  // list (`eventsUnread` → EVENTS_UNREAD_LINE), never "No bookings yet" and never "done" (today-unread-bookings-are-never-done.test.ts).
+  assert.match(dash('page.tsx'), /eventsUnread: data\.bookingsComplete === false,/);
+  assert.doesNotMatch(dash('_components/supplier-today-first-screen.tsx'), /No bookings yet|Add the ones you already have/, 'the empty Coming-up copy is back on Today');
+  assert.match(dash('_components/today-v2.tsx'), /\{eventsUnread \? <TodayNoteRow label=\{EVENTS_UNREAD_LINE\}/, 'a short bookings read is not said on the list');
 });
 
 test('V-3 · a refused plan read never hides the branches and relabels every card "assigned to You"', () => {

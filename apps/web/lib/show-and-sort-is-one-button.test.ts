@@ -10,7 +10,8 @@
  *       and "Show and sort · changed" with the dot;
  *   3 · the four lists wear it — Guests › List, Guests › Map, Suppliers › Find, Clients — each on its ONE button, fed
  *       by that list's own shipped "is anything not the default" measure;
- *   4 · each of those rows seats exactly ONE control after the search — never two pills;
+ *   4 · each of those rows seats exactly ONE control after the search — never two pills (Guests adds a look round,
+ *       Clients a month round — owner-drawn amendments);
  *   5 · it is the thumb row's 44 round — the same circle the search rests as — never a pill, never under 44 px.
  *
  * Sabotage — run 2026-11-19, each red then restored: `<SlidersHorizontal …>` → `<Filter …>` in sort-face.tsx (1) ·
@@ -120,8 +121,12 @@ test('4 · each row seats exactly ONE control after the search — never two pil
   const at = CLIENTS_PAGE.indexOf('<ThumbRow\n            name="customers"');
   const row = CLIENTS_PAGE.slice(at, CLIENTS_PAGE.indexOf('\n          />', at));
   assert.ok(at >= 0 && row.includes('right={['), 'the Clients row moved — re-aim this guard');
-  assert.equal((row.slice(row.indexOf('right={[')).match(/\bnode: \(/g) ?? []).length, 1, 'Clients seats more than its one button');
-  assert.match(row, /right=\{\[\s*\{\s*node: \(\s*<ClientsShowSort\b/);
+  // 📅 Amended 1 Dec 2026 (five tabs, owner — drawing `supplier_five_tabs_2026-12-01` clients-month): Clients' row gains
+  // ONE month round before the button (the month left the face). Still exactly one Show-and-sort control.
+  const right = row.slice(row.indexOf('right={['));
+  assert.equal((right.match(/\bnode: \(/g) ?? []).length, 2, 'Clients seats more than its month round and its one button');
+  assert.equal((right.match(/<ClientsShowSort\b/g) ?? []).length, 1, 'Clients seats a second Show and sort');
+  assert.match(row, /right=\{\[\s*\{\s*node: \(\s*<ClientsMonthSheet\b[\s\S]*?\{\s*node: \(\s*<ClientsShowSort\b/);
 });
 
 test('5 · it is the thumb row’s 44 round — the search’s own circle — never a pill', () => {

@@ -1,7 +1,14 @@
 'use client';
 
 /**
- * VendorBottomNav — the supplier's phone bar: **Today · Clients · Shop · Portfolio**.
+ * VendorBottomNav — the supplier's phone bar: **Today · Clients · Service cards · Shop · Portfolio**.
+ *
+ * ── FIVE TABS, 1 Dec 2026 (owner, on the five-tab drawing: *"yes to all"*; corpus
+ * `prototypes/supplier_five_tabs_2026-12-01`) ─────────────────────────────────────────────────────────────────────
+ * **Service cards** is the third tab (`services`, `/vendor-dashboard/services`: the list of cards + Add; Bundles and the
+ * makers behind its ⚙, so `/packages` lights it). Today wears **ListChecks** — a list to finish, not the shop. The
+ * card routes left Shop's `activeMatch` for it. Owner/admin, Shop Manager and Marketing see it (where Shop goes); a
+ * helper keeps Today · Clients. Five cells, the house bar's limit. SUPERSEDES THE ONE BUILD's four (below).
  *
  * ── THE ONE BUILD, 8 Nov 2026 (owner, BARS LOCKED 7 Nov: *"remove hub"*; v110 THE ONE BUILD items 1–2) ──────────────
  * The bar is Today · Clients · Shop · Portfolio. The tab word "Customers" became **Clients** (the KEY stays `customers`:
@@ -26,7 +33,7 @@
  * component (same as admin-bottom-nav.tsx).
  */
 
-import { Images, ShoppingBag, Store, Users } from 'lucide-react';
+import { Images, ListChecks, ShoppingBag, Tag, Users } from 'lucide-react';
 import { BottomNav } from '@/app/_components/nav/bottom-nav';
 import { navIconComponent } from '@/app/_components/nav/nav-icon-component';
 import type { BottomNavItem } from '@/app/_components/nav/types';
@@ -36,7 +43,7 @@ import type { VendorDuty } from '@/lib/vendor-duties';
 import type { NavSlotLite } from '@/lib/nav-registry-types';
 import { vendorCustomersBadge } from '@/lib/nav-badges';
 import { HOME_HREF } from '@/lib/home-segments';
-import { VENDOR_CLIENTS_EXTRA_MATCH, VENDOR_PORTFOLIO_EXTRA_MATCH, VENDOR_SHOP_EXTRA_MATCH } from './vendor-nav-destinations';
+import { VENDOR_CLIENTS_EXTRA_MATCH, VENDOR_PORTFOLIO_EXTRA_MATCH, VENDOR_SERVICES_EXTRA_MATCH, VENDOR_SHOP_EXTRA_MATCH } from './vendor-nav-destinations';
 
 export const VENDOR_BOTTOM_NAV_ITEMS: BottomNavItem[] = [
   {
@@ -53,10 +60,10 @@ export const VENDOR_BOTTOM_NAV_ITEMS: BottomNavItem[] = [
     key: 'profile',
     label: 'Today',
     href: '/vendor-dashboard',
-    // 🏪 The storefront, not a house (owner 2026-10-24: "Shop icon not home
-    // icon on Shop's Dashboard Today"). The bar draws the REGISTRY's icon over
-    // this one — slot `vendor.bottom-nav.home` says `Store` too; change both.
-    icon: Store,
+    // ☑ A list to finish (five tabs, owner 1 Dec 2026), not the storefront (the 2026-10-24 `Store` — the shop's face is
+    // the Shop tab's now). The bar draws the REGISTRY's icon over this one — slot `vendor.bottom-nav.home` says
+    // `ListChecks` too; change both.
+    icon: ListChecks,
     activeMatch: '/vendor-dashboard',
     activeMatchExact: true,
     // 👆👆 THE ONE DOUBLE TAP (owner 13 Nov 2026): already on Today, a second quick tap goes back to your Home, at its
@@ -87,6 +94,15 @@ export const VENDOR_BOTTOM_NAV_ITEMS: BottomNavItem[] = [
     ],
   },
   {
+    // 🏷 SERVICE CARDS (five tabs, owner 1 Dec 2026): the shop's cards + Add — the card maker, one card's editor and the
+    // trade requests under `/services`, and Bundles (its ⚙'s first row) and the per-card details beside it.
+    key: 'services',
+    label: 'Service cards',
+    href: '/vendor-dashboard/services',
+    icon: Tag,
+    activeMatch: ['/vendor-dashboard/services', ...VENDOR_SERVICES_EXTRA_MATCH],
+  },
+  {
     // My Shop — the storefront destination + its whole cluster. The sub-routes
     // (verify · reviews · the More-tools rooms · …) light this tab so a
     // bookmarked deep-link never goes "unlit".
@@ -106,10 +122,7 @@ export const VENDOR_BOTTOM_NAV_ITEMS: BottomNavItem[] = [
       // ⚠ NOT /settings · /notifications · /help (2026-10-21): the account's
       // rooms, opened from the profile picture, light no tab. `/more` is a
       // redirect stub to Settings.
-      // My Services was folded into My Shop (2026-07-02) — the retired services
-      // routes light this tab so bookmarks/deep-links never go unlit.
-      '/vendor-dashboard/services',
-      '/vendor-dashboard/attributes',
+      // ✂ `/services` and `/attributes` light Service cards now (five tabs, 1 Dec 2026).
       '/vendor-dashboard/repertoire',
       // Sibling of repertoire; was missing here too, so the tab went unlit while
       // a host sat on his own segments page.
@@ -150,7 +163,7 @@ export function vendorBarItems({
   bookingsBadge?: number | null;
   threadsBadge?: number | null;
 }): BottomNavItem[] {
-  // Role-aware: owner/admin get the four; agent/viewer get Today · Clients, every day. FAILS CLOSED — a role that
+  // Role-aware: owner/admin get the five; agent/viewer get Today · Clients, every day. FAILS CLOSED — a role that
   // could not be read is not an owner.
   // 🧑‍🤝‍🧑 With the six roles read, each role's own destinations (the same rule as the rail, `navKeyVisibleTo`).
   const base = duty

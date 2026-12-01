@@ -166,8 +166,8 @@ test('4 · Today’s welcome reads ?claimed=1 and ?opened=1 — three steps, no 
   assert.ok(TODAY_WELCOME_STEPS.some((s) => s.href === '/open-shop/logo'), 'the logo screen stays reachable');
   for (const line of [TODAY_WELCOME_LINE_UNREAD, todayWelcomeLine({ tierState: 'free', verified: false })])
     assert.doesNotMatch(line, /lead|inquir|booking/i, 'no leads are promised');
-  assert.match(TODAY, /const welcome = welcomeFrom\(search\)/);
-  assert.match(TODAY, /<TodayWelcome\s+kind=\{welcome\}/);
+  // Five tabs (owner 1 Dec 2026): Today no longer mounts the welcome (setup is rows on the one list); the component file keeps its own pins.
+  assert.doesNotMatch(TODAY, /welcomeFrom\(|<TodayWelcome\b/, 'the welcome is mounted on Today again');
   assert.match(WELCOME, /todayWelcomeSteps\(shop\)\.map/);
 });
 
@@ -237,7 +237,8 @@ test('8 · a first card the door could not make is SAID on Today, never dropped 
   assert.match(ACTION, /return \{ ok: false, why: refused \?\? FIRST_CARD_NOT_MADE \}/);
   assert.match(ACTION, /export async function approveFirstCard\(/);
   // The welcome draws it, with Approve card (the shipped maker, through `approveFirstCard`) and the Card Maker.
-  assert.match(TODAY, /card=\{firstCardFrom\(search\)\}/);
+  // Five tabs (owner 1 Dec 2026): Today no longer mounts the welcome (setup is rows on the one list); the component file keeps its own pins.
+  assert.doesNotMatch(TODAY, /firstCardFrom\(|<TodayWelcome\b/, 'Today hands the welcome a first card again');
   assert.match(WELCOME, /<form\s+action=\{approveFirstCard\}/);
   assert.match(WELCOME, /FIRST_CARD_CARRY_LINE\[card\.state\]/);
   assert.match(WELCOME, /role=\{card\.state === 'refused' \? 'alert' : undefined\}/);
@@ -280,7 +281,8 @@ test('11 · "on your page" only when the shipped switch said yes — a refusal i
   assert.doesNotMatch(WIZARD, /· on your page`/);
   assert.match(WELCOME, /FIRST_CARD_RETRY/);
   // …and since 20 Nov the tick is also held to a live card read back NOW (`confirmedCardState`, test 14).
-  assert.match(TODAY, /cardState=\{confirmedCardState\(firstCardStateFrom\(search\), await cardLiveNowP\)\}/);
+  // Five tabs (owner 1 Dec 2026): Today no longer mounts the welcome (setup is rows on the one list); the component file keeps its own pins.
+  assert.doesNotMatch(TODAY, /confirmedCardState\(|cardLiveNowP/, 'Today reads the first-card tick again');
 });
 
 test('9 · Door A (P1 · P3 · P5 · P6) speaks the drawing’s words, and the team door promises no Card Maker', async () => {
@@ -321,7 +323,8 @@ test('11b · ship review 21 Nov — the welcome says what is TRUE of this shop: 
   assert.deepEqual(keys({ tierState: 'pro', verified: true }), ['clients', 'logo'], 'a verified shop is asked to get verified');
   assert.deepEqual(keys(null), ['clients', 'logo'], 'a failed read asks for verification it cannot know is missing');
   // Today hands the welcome its one shop read; the welcome draws only from it.
-  assert.match(TODAY, /shop=\{shopRow \? \{ tierState: shopRow\.tierState \?\? null, verified: shopRow\.verified \} : null\}/);
+  // Five tabs (owner 1 Dec 2026): Today no longer mounts the welcome (setup is rows on the one list); the component file keeps its own pins.
+  assert.doesNotMatch(TODAY, /<TodayWelcome\b[^>]*shop=/, 'Today hands the welcome its shop read again');
   // Door A (P6): the couple's line when that read worked, else this shop's own truth — never a fixed Free.
   assert.match(WELCOME, /claimedWelcomeLine\(claimed\.couple, claimed\.eventWord\) : todayWelcomeLine\(shop\)\}/);
   assert.doesNotMatch(WELCOME, /['"`][^'"`\n]*open on Free/, 'the welcome hard-codes "open on Free" again');
@@ -406,7 +409,8 @@ test('12 · Door A carries the first card through finalize — the claimed welco
   assert.match(WELCOME, /cardState === 'refused' \|\| \(cardState === 'draft' && \(cardNote\?\.id \|\| cardNote\?\.why\)\)/);
   assert.match(WELCOME, /firstCardWhySentence\(cardNote\?\.why\)/);
   assert.match(WELCOME, /href=\{cardNote\?\.id \? `\/vendor-dashboard\/services\/\$\{cardNote\.id\}` : routes\.vendorDashboard\.services\(\)\}/);
-  assert.match(TODAY, /cardNote=\{claimCardFrom\(search\)\}/);
+  // Five tabs (owner 1 Dec 2026): Today no longer mounts the welcome (setup is rows on the one list); the component file keeps its own pins.
+  assert.doesNotMatch(TODAY, /claimCardFrom\(|cardNote=/, 'Today draws the claimed card note again');
   // P5's Cards row is never ticked — the cards are drafts until the switch says otherwise.
   assert.match(DOOR, /\$\{CLAIM_CARDS_MADE_AS\}`[^\n]*ok: false \}/);
   assert.match(sb.CLAIM_CARDS_MADE_AS, /^made when you open — Today says/);
@@ -423,8 +427,8 @@ test('14 · the ✓ survives only what is true now (20 Nov review)', async () =>
   const live = reads.slice(reads.indexOf('export async function readHasLiveCard('));
   assert.match(live, /\.from\('vendor_services'\)[^;]*\.eq\('is_active', true\)/);
   assert.match(live, /if \(error\) \{[^}]*return false;/);
-  assert.match(TODAY, /\? readHasLiveCard\(supabase, vendorProfileId\)/);
-  assert.match(TODAY, /cardState=\{confirmedCardState\(firstCardStateFrom\(search\), await cardLiveNowP\)\}/);
+  // Five tabs (owner 1 Dec 2026): Today no longer mounts the welcome (setup is rows on the one list); the component file keeps its own pins.
+  assert.doesNotMatch(TODAY, /readHasLiveCard\(|confirmedCardState\(/, 'Today reads the live-card tick again');
 });
 
 test('10 · Door C — coordination pre-picked in ONE dropdown, then "Invite shops you trust", "Trusted partners" everywhere', () => {

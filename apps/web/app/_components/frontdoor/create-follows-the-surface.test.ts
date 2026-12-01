@@ -8,7 +8,8 @@
  * a couple's wedding wizard.** That is a wrong button, not a matter of taste.
  *
  * 2026-10-22: the couple's "+ Create event" left the bar entirely (owner,
- * "Create lives on the Events board"); the Shop's own button stays.
+ * "Create lives on the Events board"). 2026-12-01: the Shop's "+ Create service card"
+ * left too (five tabs) — the card is made from the Service cards tab's Add.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -44,36 +45,25 @@ test('🏠 Unihome v5: the RAIL carries "Create an event" on Home only — never
   assert.match(create, /className="fd-rail-create"/, 'the rail create lost its ≥1280-only seat');
 });
 
-test('the Shop makes a service card, and the press opens the maker', () => {
+/*
+  🔁 FLIPPED ON PURPOSE, 2026-12-01 (five tabs, owner "yes to all"; brief § 11.1 "Service cards → the Service cards tab;
+  doors removed: top bar '+ Create service card' …"). The Shop's bar makes nothing now — the card is made from the
+  Service cards tab's one main button, "Add a service card". What this holds is unchanged in kind: the press that makes a
+  card opens THE MAKER ITSELF (never a page of links to it), and the bar never offers a couple's wedding.
+*/
+test('the Service cards tab makes a service card, and the press opens the maker — the bar makes nothing', () => {
   const vendor = read('app/vendor-dashboard/layout.tsx');
-  assert.match(vendor, /createSlot=\{/, 'the Shop lost its own create button');
-  assert.match(vendor, /\+ Create service card/, 'the Shop button stopped naming what it makes');
-  // ⚠ THIS ASSERTION HAS PINNED A BROKEN DESTINATION ONCE ALREADY, AND PASSED
-  // THROUGHOUT. It read `href="/vendor-dashboard/services#add-service-picker"`
-  // and, three lines down, checked that an element with that id EXISTED. Both
-  // were true and the button still did nothing. **Existing is not the same as
-  // reachable**, so what is asserted here is the DESTINATION KIND: the press
-  // must open the maker itself, not a page of links to it (owner 2026-08-28).
-  assert.match(
-    vendor,
-    /href=\{SERVICE_MAKER_HREF\}/,
-    'the Shop button stopped using the one shared maker href',
-  );
-  assert.ok(
-    !/href="\/vendor-dashboard\/services#/.test(vendor),
-    'the Shop button went back to the retired address, whose redirect eats the fragment',
-  );
-  // The maker route has to be a real page, or the button opens a 404 — the
-  // reachability half, kept here because this file owns the button.
-  // The page draws the maker through its one drawing (`NewServiceMaker`, shared with Today's setup sheet, 2026-10-28).
+  assert.doesNotMatch(vendor, /createSlot=\{/, 'the supplier bar grew a create button again');
+  assert.doesNotMatch(vendor, /\+ Create service card/, 'the bar’s "+ Create service card" came back (its one home is the Service cards tab)');
+  const tab = read('app/vendor-dashboard/services/page.tsx');
+  assert.match(tab, /label="Add a service card"/, 'the Service cards tab lost its Add');
+  // ⚠ THIS ASSERTION HAS PINNED A BROKEN DESTINATION ONCE ALREADY, AND PASSED THROUGHOUT (an anchor that existed on a
+  // page whose redirect ate the fragment). Existing is not reachable, so what is asserted is the DESTINATION KIND.
+  assert.match(tab, /href=\{SERVICE_MAKER_HREF\}/, 'the Add stopped using the one shared maker href');
   const maker = read('app/vendor-dashboard/services/new/page.tsx') + read('app/vendor-dashboard/services/new/_components/new-service-maker.tsx');
   assert.match(maker, /<CanvasMaker/, 'the create route stopped rendering the maker');
   assert.ok(maker.length > 500, 'the maker route read back empty — this check is pointed at nothing');
-  // And it must not still offer a wedding.
-  assert.ok(
-    !/\/dashboard\/create-event/.test(vendor),
-    'the Shop still links a supplier at the couple wizard',
-  );
+  assert.ok(!/\/dashboard\/create-event/.test(vendor + tab), 'the Shop still links a supplier at the couple wizard');
 });
 
 test('HQ makes nothing — and null is how it says so', () => {
@@ -84,8 +74,11 @@ test('HQ makes nothing — and null is how it says so', () => {
 test('the locked gold treatment is reused, never re-styled per surface', () => {
   // Owner-locked 2026-08-14: one chrome, one button colour. A surface may change
   // the words and the destination; it may not invent its own button.
+  // 🔁 Since 1 Dec 2026 no surface hands the bar a create button (the Shop's left — five tabs), so what holds is that
+  // nobody brings one back in a look of its own: the bar's treatment is the shell's, and no layout hand-styles one.
   const vendor = read('app/vendor-dashboard/layout.tsx');
-  assert.match(vendor, /className="fd-btn-gold"/, 'the Shop button stopped using the locked treatment');
+  assert.doesNotMatch(vendor, /fd-btn-gold/, 'the supplier layout draws its own bar button again');
+  assert.match(read('app/_components/frontdoor/front-door.css'), /\.fd-btn-gold\b/, 'the locked treatment is gone from the shell');
 });
 
 test('the slot is threaded, not swallowed by the rail', () => {

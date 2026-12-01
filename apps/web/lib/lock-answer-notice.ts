@@ -187,7 +187,7 @@ const AGREE: Record<string, (ctx: LockAnswerContext) => LockAnswerNotice> = {
   service_on_hold: (ctx) => ({
     tone: 'refused',
     text: HOLD_WORDS.refusedYes(ctx.heldService),
-    door: { label: HOLD_WORDS.door, href: '/vendor-dashboard/shop#stay-on' },
+    door: { label: HOLD_WORDS.door, href: '/vendor-dashboard/services#stay-on' },
   }),
   // 💸 A TOP-UP ELSEWHERE IS OVERDUE (owner 2026-11-12, top-up rule 4 — "they cannot accept a new booking until they
   // have settled"). Only an OVERDUE top-up carries over; a held one never does. Said by the app before the RPC.

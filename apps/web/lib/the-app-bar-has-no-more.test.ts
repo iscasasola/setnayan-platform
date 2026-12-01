@@ -218,6 +218,7 @@ test('wiring: the event layout hands the bar `storeShell` and no services list (
   assert.equal(fs.existsSync(path.join(EV, '_components', 'more-services-sheet.tsx')), false, 'the More chooser sheet is back');
   // …and Home's Your services keeps the shell filter (the app shows no paid row Apple does not sell there — App
   // Review 3.1.1; the one rule is `isStoreShellHiddenAddon`, held both ways by the-app-shows-a-door-to-what-apple-sells).
-  const page = fs.readFileSync(path.join(EV, 'page.tsx'), 'utf8');
+  // (Its services list is composed by the event's one Today reader, `composeEventToday`.)
+  const page = fs.readFileSync(path.join(EV, '..', '..', '..', 'lib', 'event-today-read.server.ts'), 'utf8');
   assert.match(page, /!\(storeShell && isStoreShellHiddenAddon\(a\.key, iap\)\)/);
 });

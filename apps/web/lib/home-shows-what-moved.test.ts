@@ -14,7 +14,7 @@
  *
  * Sabotage (2026-11-06, each seen red, then restored): the seats face's door back to `/seating` → 1 red · an unread
  * seat read drawn as nothing → 1 red · the inspiration face's door to Studio › Mood Board → 2 red · `homeUnseated`
- * counting declined guests → 3 red · the page's `unseated:` hand-over removed → 4 red.
+ * counting declined guests → 3 red · the reader's `unseated:` hand-over removed → 4 red.
  *
  * Run: cd apps/web && node --import tsx --test lib/home-shows-what-moved.test.ts
  */
@@ -121,9 +121,11 @@ test('3 · the count is Guests › Seats’ own — no seat and not declined; no
 });
 
 test('4 · it is wired — Home reads both for the planning viewers and hands them to the widgets', () => {
-  const page = code('app/dashboard/[eventId]/page.tsx');
-  assert.match(page, /homePlansRead\.then\(\(plans\) => \(plans \? Promise\.all\(\[readHomeSeatRows\(supabase, eventId\), readHomeInspiration\(supabase, eventId\)\]\) : null\)\)/);
-  assert.match(page, /\{ unseated: homeUnseated\(homeMoved\[0\], guestsMeasured \? guests : null\), inspiration: homeMoved\[1\] \}/);
+  // Read and handed over by the event's one Today reader (the page and My Home's "N need you" both run it).
+  const reader = code('lib/event-today-read.server.ts');
+  assert.match(reader, /plans\s*\.then\(\(p\) => \(p \? Promise\.all\(\[readHomeSeatRows\(supabase, eventId\), readHomeInspiration\(supabase, eventId\)\]\) : null\)\)/);
+  assert.match(reader, /\{ unseated: homeUnseated\(raw\.moved\[0\], guestsMeasured \? guests : null\), inspiration: raw\.moved\[1\] \}/);
+  assert.match(code('app/dashboard/[eventId]/page.tsx'), /homeControl,[\s\S]*?\} = composeEventToday\(todayRaw\)/, 'the page does not take its control row from the Today reader');
   // The desktop cards draw the SAME faces the phone tiles rotate — one fact, two drawings.
   const row = code('app/dashboard/[eventId]/_components/home-control-row.tsx');
   assert.match(row, /const seats = tile\.faces\.find\(\(f\) => f\.id === 'guests-unseated' \|\| f\.id === 'guests-seats-unread'\);/);

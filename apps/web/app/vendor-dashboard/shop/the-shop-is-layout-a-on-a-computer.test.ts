@@ -22,13 +22,17 @@ const CSS = stripComments(readFileSync(join(import.meta.dirname, '../_components
 const SHOP = CSS.slice(CSS.indexOf('[data-shop-desk],'));
 
 // Store drawing v10 (owner 23 Nov 2026): Analytics → Badges → Your tools + Templates (ShopMakers) → Services.
-test('1 · the side column is Analytics → Badges → Your tools + Templates, then the services, all in one wrapper', () => {
+test('1 · the services, then the side column (Analytics → Badges → Your tools + Templates), all in one wrapper', () => {
+  // 🔁 RE-AIMED ON PURPOSE 2026-12-01 (walkthrough 5 § 2a, owner "Build all"): the services come FIRST in the DOM (the
+  // phone's order); on a computer `supplier-frame.css` pins the side column to column 1 and the services to column 2.
   const at = (s: string) => PAGE.indexOf(s);
-  const order = [at('data-shop-desk=""'), at('data-shop-desk-side=""'), at('<OneAnalyticsSection'), at('<ShopBadgeRow'), at('<ShopMakers'), at('data-shop-services=""')];
+  const order = [at('data-shop-desk=""'), at('data-shop-services=""'), at('data-shop-desk-side=""'), at('<OneAnalyticsSection'), at('<ShopBadgeRow'), at('<ShopMakers')];
   assert.ok(order.every((i) => i > 0), `a Shop part is missing: ${order.join(',')}`);
   assert.deepEqual([...order].sort((a, b) => a - b), order, 'the Shop parts are out of the drawn order');
-  const side = PAGE.slice(at('data-shop-desk-side=""'), at('data-shop-services=""'));
-  assert.equal((side.match(/<\/div>/g) ?? []).length - (side.match(/<div\b/g) ?? []).length, 1, 'the side column does not close right before the services');
+  const services = PAGE.slice(at('data-shop-services=""'), at('data-shop-desk-side=""'));
+  assert.match(services, /<\/section>\s*<div $/, 'the services section does not close right before the side column');
+  assert.match(CSS, /\[data-shop-desk\] > \[data-shop-desk-side\] \{[^}]*grid-column: 1;/, 'the side column is not pinned to column 1');
+  assert.match(CSS, /\[data-shop-desk\] > \[data-shop-services\] \{[^}]*grid-column: 2;/, 'the services are not pinned to column 2');
 });
 
 test('2 · below 1280 the wrappers draw nothing', () => {

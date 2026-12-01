@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Plus } from 'lucide-react';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { addChoices, NEW_BUNDLE_HREF } from '@/lib/shop-add-choices';
+import { ActionButton, actionButtonClass } from '@/components/action-button';
 
 /**
  * 🧰 SHOP › YOUR SERVICES — the section's head (Build 3 Lane E items 5–6; prototype § 4, approved v3).
@@ -71,19 +72,28 @@ export function ShopServicesHead({ line, compact, serviceHref, bundlesOn }: { li
               {line}
             </p>
           </div>
-          <PickMenu
-            label="Add"
-            value={null}
-            options={addChoices(bundlesOn).map((c) => ({ key: c.key, label: c.label }))}
-            onPick={go}
-            compact
-            dataAttr="data-shop-services-add"
-            trigger={
-              <span aria-hidden className="grid h-10 w-10 place-items-center rounded-full bg-[rgb(var(--sn-accent))] text-[rgb(var(--sn-on-accent))]">
-                <Plus className="h-5 w-5" strokeWidth={2} />
-              </span>
-            }
-          />
+          {/* ＋ THE PAGE'S ONE MAIN BUTTON (walkthrough 5 § 2a, owner 1 Dec 2026 "Build all"): the round ＋ became the labelled
+              "New service card" — the shop's only filled button. With bundles on it still offers New bundle · New service. */}
+          {bundlesOn ? (
+            <PickMenu
+              label="New service card"
+              buttonText="New bundle or service"
+              value={null}
+              options={addChoices(bundlesOn).map((c) => ({ key: c.key, label: c.label }))}
+              onPick={go}
+              compact
+              dataAttr="data-shop-services-add"
+              className={actionButtonClass('brand', { main: true, extra: 'shrink-0' })}
+              trigger={
+                <>
+                  <Plus aria-hidden strokeWidth={2} />
+                  <span className="lbl">New service card</span>
+                </>
+              }
+            />
+          ) : (
+            <ActionButton tone="brand" main icon={Plus} label="New service card" href={serviceHref} className="shrink-0" data-shop-services-add="" />
+          )}
         </div>
       </div>
     </>

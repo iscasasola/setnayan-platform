@@ -80,7 +80,6 @@ import { LifeFlashCard } from '@/app/dashboard/[eventId]/studio/papic/_component
 import { ServiceParts } from '@/app/dashboard/[eventId]/studio/_components/service-parts';
 import { UploadsOpenChoice } from '@/app/dashboard/[eventId]/studio/papic/_components/uploads-open-choice';
 import { keepsakeDoors, type KeepsakeKey } from '@/lib/memories-keepsakes';
-import { addCellWords } from '@/lib/memories-add-cell';
 import { SCOPE_MIN_MOMENTS } from '@/lib/life-story-moment-graph';
 import type { RecapCoupleSummary } from '@/lib/auto-recap';
 import { appStoreDetailHref } from '@/lib/add-ons-catalog';
@@ -332,11 +331,10 @@ export default async function BarLab({
                           token={sp.claim === '1' ? null : 'lab-no-seat'}
                           eventId={EVENT}
                           pot={pot}
-                          buy={<PapicBuySheet eventId={EVENT} left={typeof pot === 'number' ? pot : null} tone="brand" label="Add more" />}
+                          buy={<PapicBuySheet eventId={EVENT} left={typeof pot === 'number' ? pot : null} tone="brand" label="Get more credits" />}
                         />
                       )
                     }
-                    addCell={addCellWords(addState, pot)}
                     addPicksAtOnce={addState === 'open'}
                     papic={papic}
                     keepsakes={<MemoriesKeepsakeRow key="keepsakes" doors={doors} cards={cards} />}

@@ -661,7 +661,7 @@ export default async function VendorDashboardLayout({
           `lib/service-picker-anchor.ts`, never hand-typed.
         */
         createSlot={
-          <Link href={SERVICE_MAKER_HREF} className="fd-btn-gold">
+          <Link href={SERVICE_MAKER_HREF} className="fd-btn-gold" data-create-service-card="">
             + Create service card
           </Link>
         }

@@ -159,6 +159,12 @@
   }
 }
 
+/* 🖥 The Shop's one main button is its services head's "New service card" (walkthrough 5 § 2a): the supplier bar's
+   "+ Create service card" steps aside while the Shop tab is on screen — the same door, never two on one screen. */
+html:has([data-shop-tab]) [data-create-service-card] {
+  display: none;
+}
+
 /* ── 🖥 SHOP ON A COMPUTER — layout A (owner 16 Nov, the same approval, picks 3 · 4 · 5). The cover and its doors keep the
    full width; from 1280 the analytics, badges and Makers are a 400px side column (440 from 1600) beside the service
    cards; the analytics carousel lays out as a grid (pick 4) and the cards go 2 across, 3 from 1600 (pick 5). Same cards,
@@ -179,12 +185,17 @@
   html:has([data-shop-desk]) [data-supplier-thumb='services']:not([data-thumb-up]) {
     left: calc(var(--thumb-left, 0px) + var(--shop-desk-side) + var(--desk-gap));
   }
+  /* The services come first in the DOM (the phone's order, walkthrough 5 § 2a); each is pinned to its column here. */
   [data-shop-desk] > [data-shop-desk-side] {
     display: block;
     min-width: 0;
+    grid-column: 1;
+    grid-row: 1;
   }
   [data-shop-desk] > [data-shop-services] {
     min-width: 0;
+    grid-column: 2;
+    grid-row: 1;
   }
   [data-shop-desk-side] [data-shop-analytics] [data-snap-track] {
     display: grid;

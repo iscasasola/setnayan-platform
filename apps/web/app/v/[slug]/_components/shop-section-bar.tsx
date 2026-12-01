@@ -18,6 +18,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { ArrowUp } from 'lucide-react';
+import { actionButtonClass } from '@/components/action-button-class';
 
 export type ShopSectionTab = { id: string; label: string };
 
@@ -92,6 +93,8 @@ export function ShopSectionBar({
 }) {
   const navRef = useRef<HTMLElement | null>(null);
   const [current, setCurrent] = useState<string | null>(tabs[0]?.id ?? null);
+  // ↑ Top shows only once the visitor has scrolled away from the top (it has nowhere to go before that).
+  const [away, setAway] = useState(false);
   const holdUntil = useRef(0);
 
   // Which section you are in — the last one whose top has passed under the bar. At the very end of the page the last
@@ -103,6 +106,7 @@ export function ShopSectionBar({
     let ticking = false;
     const track = () => {
       ticking = false;
+      setAway(scroller.top() > window.innerHeight * 0.6);
       if (performance.now() < holdUntil.current) return;
       const nav = navRef.current;
       if (!nav) return;
@@ -188,7 +192,7 @@ export function ShopSectionBar({
   };
 
   if (tabs.length === 0) return null;
-  return (
+  const bar = (
     <nav
       ref={navRef}
       aria-label="On this page"
@@ -208,15 +212,29 @@ export function ShopSectionBar({
           {t.label}
         </a>
       ))}
-      <a
-        href={`#${topId}`}
-        onClick={toTop}
-        aria-label="Back to the top of the page"
-        className="sticky right-0 ml-auto inline-flex min-h-[46px] shrink-0 items-center gap-1.5 whitespace-nowrap bg-page pl-4 pr-3 shadow-[-10px_0_10px_-6px_rgb(var(--sn-page-bg)/0.95)] font-mono text-[0.64rem] font-bold uppercase tracking-[0.12em] text-ink/60 no-underline"
-      >
-        <ArrowUp aria-hidden className="h-3.5 w-3.5" strokeWidth={1.75} />
-        Top
-      </a>
     </nav>
+  );
+  // ↑ TOP FLOATS, OFF THE TABS (walkthrough 5 § 2b, owner 1 Dec 2026 "Build all"): on the strip it covered "Reviews".
+  // On a phone it sits just above the floating Inquire (`SHOP_MAIN_INQUIRE_CLASS`), clear of the quote tray; from 768
+  // it sits at the bottom-right corner. A quiet secondary — Inquire stays the page's one filled button.
+  const top = away ? (
+    <a
+      href={`#${topId}`}
+      onClick={toTop}
+      aria-label="Back to the top of the page"
+      data-shop-to-top=""
+      className={actionButtonClass('neutral', {
+        extra: 'fixed right-4 z-30 bottom-[calc(max(1rem,env(safe-area-inset-bottom))_+_4.25rem)] shadow-sn-frame md:bottom-6 md:right-6',
+      })}
+    >
+      <ArrowUp aria-hidden strokeWidth={1.75} />
+      <span className="lbl">Top</span>
+    </a>
+  ) : null;
+  return (
+    <>
+      {bar}
+      {top}
+    </>
   );
 }

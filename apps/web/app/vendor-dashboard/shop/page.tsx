@@ -777,6 +777,39 @@ async function ShopHome({
             carousel lays out as a grid and the cards go 2 across (3 from 1600). Below 1280 both wrappers draw nothing
             (`display: contents`) — the phone is unchanged. The grid lives in `_components/supplier-frame.css`. */}
         <div data-shop-desk="">
+        {/* 🧰 SERVICES COME STRAIGHT AFTER THE HERO (walkthrough 5 § 2a, owner 1 Dec 2026 "Build all"): the reason for this
+            page used to start ~1.6 screens down, under Analytics, Badges and the Makers. On a computer the side column
+            still sits LEFT of the cards — `supplier-frame.css` pins each to its column, so DOM order is the phone's. */}
+        {/* 🧰 YOUR SERVICES — ONE list (Build 3 Lane E items 5–7; owner: *"Bundles should be first and the services grouped
+            in categories under. They are all services"*): the head (compresses into one sticky row; its ＋ = New bundle ·
+            New service) → BUNDLES → every service card, grouped Group › Category (the one taxonomy). No Coverage · Service
+            cards · Tools picker, no "Add a service or coverage" dropdown, no second "+ Add a service" link. */}
+        <section className="px-4 pt-3" id="services" aria-labelledby="shop-services-h" data-shop-services="" data-tour="shop-services">
+          <ShopServicesHead
+            line={SERVICES_LINE}
+            compact={servicesCompact(data)}
+            serviceHref={SERVICE_MAKER_HREF}
+            bundlesOn={packageAuthoringEnabled()}
+          />
+          {/* 📦 BUNDLES FIRST — the shipped packages; the old Bundles card's anchor still lands here. */}
+          <span id="packages" className="block scroll-mt-24" aria-hidden />
+          {packageAuthoringEnabled() ? <ShopBundles bundles={data.bundles} cards={cardsOf(data)} lock={data.bundleLock} /> : null}
+          <p hidden className="py-3 text-[14px] text-ink/65" data-shop-cards-none="">
+            No services match that search.
+          </p>
+          <VendorServicesManager search={sp} basePath="/vendor-dashboard/shop" toolsByCoverage={toolsByCoverage(data)} />
+          {/* ＋ Services end in their own tile (Store drawing v10, F0): the Card Maker, as the head's ＋ › New service. */}
+          <NewThingTile
+            layout="ghost"
+            href={SERVICE_MAKER_HREF}
+            label="Add a service"
+            className="mt-3 flex min-h-16 items-center justify-center gap-2 text-sn-lg font-semibold text-ink"
+            data-shop-service-add=""
+          >
+            <Plus aria-hidden className="h-5 w-5 text-[color:var(--m-slate-2)]" strokeWidth={2} />
+            Add a service
+          </NewThingTile>
+        </section>
         <div data-shop-desk-side="">
         {/* 📊🎠 ANALYTICS — THE CAROUSEL, AND THE ONLY ANALYTICS (owner 11 Nov 2026: "Analytics should be the carousel" ·
             "one long carousel" · the window "inside each card"). Every graph once, each card with its own 30 days / 12
@@ -813,36 +846,6 @@ async function ShopHome({
         />
         </div>
 
-        {/* 🧰 YOUR SERVICES — ONE list (Build 3 Lane E items 5–7; owner: *"Bundles should be first and the services grouped
-            in categories under. They are all services"*): the head (compresses into one sticky row; its ＋ = New bundle ·
-            New service) → BUNDLES → every service card, grouped Group › Category (the one taxonomy). No Coverage · Service
-            cards · Tools picker, no "Add a service or coverage" dropdown, no second "+ Add a service" link. */}
-        <section className="px-4 pt-3" id="services" aria-labelledby="shop-services-h" data-shop-services="" data-tour="shop-services">
-          <ShopServicesHead
-            line={SERVICES_LINE}
-            compact={servicesCompact(data)}
-            serviceHref={SERVICE_MAKER_HREF}
-            bundlesOn={packageAuthoringEnabled()}
-          />
-          {/* 📦 BUNDLES FIRST — the shipped packages; the old Bundles card's anchor still lands here. */}
-          <span id="packages" className="block scroll-mt-24" aria-hidden />
-          {packageAuthoringEnabled() ? <ShopBundles bundles={data.bundles} cards={cardsOf(data)} lock={data.bundleLock} /> : null}
-          <p hidden className="py-3 text-[14px] text-ink/65" data-shop-cards-none="">
-            No services match that search.
-          </p>
-          <VendorServicesManager search={sp} basePath="/vendor-dashboard/shop" toolsByCoverage={toolsByCoverage(data)} />
-          {/* ＋ Services end in their own tile (Store drawing v10, F0): the Card Maker, as the head's ＋ › New service. */}
-          <NewThingTile
-            layout="ghost"
-            href={SERVICE_MAKER_HREF}
-            label="Add a service"
-            className="mt-3 flex min-h-16 items-center justify-center gap-2 text-sn-lg font-semibold text-ink"
-            data-shop-service-add=""
-          >
-            <Plus aria-hidden className="h-5 w-5 text-[color:var(--m-slate-2)]" strokeWidth={2} />
-            Add a service
-          </NewThingTile>
-        </section>
         </div>
       </div>
       {/* 👍 Tools in the lower third — Search services · Show & sort (the ＋ is the "Add a service" tile now). */}

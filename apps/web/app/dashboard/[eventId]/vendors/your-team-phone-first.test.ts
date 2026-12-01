@@ -88,12 +88,10 @@ test('(a) the order: the date · place line, the ONE Find · Build · Book step 
   assert.equal((body.slice(stick, body.indexOf('<MenuSettingsButton', stick)).match(/<PickMenu\b|data-sup-steps=""/g) ?? []).length, 1, 'a second navigator');
   // The badges are read counts printed through formatCount, never a bare number.
   assert.match(body, /\{formatCount\(n\)\}/, 'a step’s badge is printed raw');
-  // No Jump bar and no page-name row on a phone: the visible name is desktop-only.
-  assert.match(
-    body,
-    /<p aria-hidden className="(?:[^" ]+ )*hidden (?:[^" ]+ )*lg:block(?: [^" ]+)*">\s*Suppliers\s*<\/p>/,
-    'the page-name row shows on a phone',
-  );
+  // No Jump bar. 🔁 RE-AIMED ON PURPOSE 2026-12-01 (walkthrough 5 § 2d, owner "Build all": "A 'Suppliers' title, like
+  // every other page"): the masthead's ONE h1 is drawn at every width — no second, desktop-only name row.
+  assert.match(body, /<PageMasthead title="Suppliers" shown \/>/, 'the Suppliers title is not drawn');
+  assert.doesNotMatch(body, /<p aria-hidden[^>]*>\s*Suppliers\s*<\/p>/, 'a second, desktop-only name row is back');
   assert.doesNotMatch(body, /Jump to|<select\b/);
 });
 

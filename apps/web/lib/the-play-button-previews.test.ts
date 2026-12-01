@@ -115,7 +115,12 @@ test('(3) 👁 is the whole page as a guest — it lets go of nothing, and Exit 
   /* 🔁 RE-AIMED 20 Nov 2026 (DECISION_LOG "EVENT HUB MAKER — ONE TOOLBAR" (5) and "What this removes" 9): holding ▶ is
      gone — the ONE preview is the top bar's 👁, on a phone too. ▶ is a plain tap that plays (Animate's tab). */
   const shell = read(`${L}/maker-shell.tsx`);
-  assert.match(shell, /data-maker-preview-phone=""\s*onClick=\{\(\) => window\.dispatchEvent\(new Event\(MAKER_PREVIEW_EVENT\)\)\}/, 'the phone’s 👁 does not ask for the preview');
+  /* 🔁 RE-AIMED 1 Dec 2026 (simpler event dashboard, drawing H4): on the Hub the phone's 👁 is View — "Preview as a guest"
+     (this same event) or "Open the live page"; a shell with no Hub face keeps the bare eye. */
+  assert.match(shell, /data-maker-preview-phone="">\s*\{hubDoors \? \(\s*<HubViewButton livePath=\{hubFace\.livePath\} \/>/, 'the phone’s 👁 is not View');
+  assert.match(shell, /aria-label="Preview as a guest"\s*onClick=\{\(\) => window\.dispatchEvent\(new Event\(MAKER_PREVIEW_EVENT\)\)\}/, 'the bare 👁 does not ask for the preview');
+  const view = read(`${L}/hub-face.tsx`);
+  assert.match(view, /setOpen\(false\);\s*window\.dispatchEvent\(new Event\(MAKER_PREVIEW_EVENT\)\);/, 'View › Preview as a guest does not ask for the preview');
   assert.match(tools, /const on = \(\) => \{\s*if \(!previewingRef\.current\) enterPreview\(\);\s*\};\s*window\.addEventListener\(MAKER_PREVIEW_EVENT, on\);/, 'the toolbar does not answer the 👁');
   assert.match(tools, /const play = \(\) => \{\s*if \(playing\) return stopPlay\(\);/);
   const bAt = tools.indexOf("aria-label={playing ? 'Stop'");

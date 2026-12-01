@@ -160,7 +160,10 @@ test('(5) Prints is a row of the Hub’s ⚙ — it opens the shipped Prints pag
      before History. */
   assert.ok(hub.indexOf('data="hub-prints"') > hub.indexOf('{doors.hub ??'));
   assert.ok(hub.indexOf('data="hub-prints"') < hub.indexOf('data-hub-settings-group="history"'));
-  assert.match(SHELL, /prints: \{ href: printsPageHref\(eventId\) \},/, 'the ⚙ is not handed the Prints page');
+  /* 🔁 RE-AIMED 1 Dec 2026 (DECISION_LOG "OWNER — SIMPLER EVENT DASHBOARD DRAWING APPROVED", drawing H1: "Hub ⚙ loses
+     … Prints → Tools"): on the Hub the Prints door is a Tools tile; the ⚙ row stays only where the shell draws no Tools. */
+  assert.match(SHELL, /prints: hubFace \? null : \{ href: printsPageHref\(eventId\) \},/, 'the ⚙ is not handed the Prints page where there are no Tools');
+  assert.match(SHELL, /printsHref: hubFace\.printsHref,/, 'Hub › Tools is not handed the Prints page');
 });
 
 test('(6) nothing is drawn over an editor’s page, and ↺ · ✓ stay after the pill', () => {

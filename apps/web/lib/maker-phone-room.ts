@@ -107,8 +107,8 @@ export const MAKER_BAR_PHONE = {
   applyTop: 'max-md:w-11',
   /** ⚙ Event Hub settings — the row's right end (`MenuSettingsButton`, the house 44 px icon-only button). */
   settings: 'max-md:w-11',
-  /** The one Stages | Studio segmented control — it takes what is left of the row. */
-  side: 'max-md:min-w-[150px]',
+  /** The stage pill — it takes what is left of the row (110 px since ⇪ Share joined it, 1 Dec 2026: ‹ · pill · 👁 · ⇪ · ✓ · ⚙). */
+  side: 'max-md:min-w-[110px]',
 } as const;
 
 /**

@@ -43,6 +43,19 @@ export const MAKER_PLAY_SCENE_EVENT = 'setnayan:maker-play-scene';
  * browser (`previewOpensInSameView`). The guided flow's Ready screen draws the
  * same link (its words in `text`), only once it is mounted in the browser.
  */
+/**
+ * ↗ OPEN THE LIVE PAGE (owner 1 Dec 2026, simpler event dashboard, drawing H4 — Today's "View Event Hub" moved to the
+ * Hub): what guests see now, in a new tab, as a row of the desktop's 👁 menu. A phone has it in its View sheet
+ * (`hub-face.tsx` `HubViewButton`).
+ */
+export function OpenLivePageLink({ href, className, onPicked }: { href: string; className: string; onPicked: () => void }) {
+  return (
+    <a role="menuitem" href={href} target="_blank" rel="noopener noreferrer" onClick={onPicked} className={className} data-maker-open-live="">
+      Open the live page
+    </a>
+  );
+}
+
 export function PreviewStageLink({
   href,
   stageLabel,

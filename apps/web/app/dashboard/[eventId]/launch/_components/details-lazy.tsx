@@ -201,6 +201,15 @@ export const StageTools = dynamic(() => import(/* webpackChunkName: "maker-detai
 export const HubSettingsGear = dynamic(() => import(/* webpackChunkName: "maker-details" */ './hub-settings').then((m) => m.HubSettingsGear), {
   loading: () => <span aria-hidden className="block h-11 w-11 shrink-0 rounded-full bg-ink/[0.06]" />,
 });
+/* 🏠 The Hub's face (1 Dec 2026, simpler event dashboard): 👁 View · ⇪ Share on the top row, and the Tools sheet the
+   resting bar's third chip opens (`hub-face.tsx`). Lazy — their 44-px places are held until they arrive. */
+export const HubViewButton = dynamic(() => import(/* webpackChunkName: "maker-details" */ './hub-face').then((m) => m.HubViewButton), {
+  loading: () => <span aria-hidden className="block h-11 w-11 shrink-0 rounded-full bg-ink/[0.06]" />,
+});
+export const HubShareButton = dynamic(() => import(/* webpackChunkName: "maker-details" */ './hub-face').then((m) => m.HubShareButton), {
+  loading: () => <span aria-hidden className="block h-11 w-11 shrink-0 rounded-full bg-ink/[0.06]" />,
+});
+export const HubToolsSheet = dynamic(() => import(/* webpackChunkName: "maker-details" */ './hub-face').then((m) => m.HubToolsSheet));
 
 /* ── 🧭 The new Maker's Studio tools (owner 2026-10-06, plan PR 4 — `MakerDetails`'s `studio`): ONE stand-in for
    every piece (`StudioTool`'s `part`) — each stand-in is bytes in the Maker's first load. Drawn only while the new

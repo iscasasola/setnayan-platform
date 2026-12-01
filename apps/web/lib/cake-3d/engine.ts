@@ -33,6 +33,8 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FontLoader } from 'three/examples/jsm/loaders/FontLoader.js';
 import { TextGeometry } from 'three/examples/jsm/geometries/TextGeometry.js';
+import { MAKER_FLOOR_PRINT, makerFloorPrintDepth } from '@/lib/maker-brand';
+import { cakeFloorPrintWidth, cakeFloorPrintZ } from './brand';
 
 /** Where the picture sets live (`public/cake-3d/`). One folder, one job. */
 export const CAKE_3D_BASE = '/cake-3d';
@@ -78,7 +80,8 @@ function fontOnce() {
 
 /**
  * Mount one cake on a canvas. `opts`: { phone, still, reduced, dark, onProgress(p 0–1), onReady(), onFail(message),
- * onLost(), onTierTap(index) }. Returns { show(spec, monogramText), setDark(dark), capture(), resize(), dispose() }.
+ * onLost(), onTierTap(index) }. Returns { show(spec, monogramText), setDark(dark), setFloorPrint(canvas), capture(),
+ * resize(), dispose() }.
  */
 export function mountCakeStudio(canvas, opts) { /* typed as MountCakeStudio in ./types.ts */
 const phone = !!opts.phone;
@@ -2286,6 +2289,8 @@ function cakePoints() {
   if (L.towerX) ring(L.towerX, 0.2, 0.09, 12);
   const topT = L.tiers.reduce((a, t) => (t.y0 + t.h > a.y0 + a.h ? t : a), L.tiers[0]);
   if (L.top > topT.y0 + topT.h + 0.001) ring(topT.ox, L.top, Math.min(0.05, topT.r * 0.6), 8);
+  /* the maker branding's floor print in front of the board: in frame, like the gown's (lib/maker-brand.ts) */
+  if (printMesh) { const { w, d, z } = printBox(L), c = Math.cos(HOME_AZ), sn = Math.sin(HOME_AZ); for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const x = (sx * w) / 2, zz = z + (sz * d) / 2; pts.push(new THREE.Vector3(x * c + zz * sn, 0, -x * sn + zz * c)); } }
   return pts;
 }
 const ndcV = new THREE.Vector3();
@@ -2426,11 +2431,50 @@ async function show(spec, monogramText, alsoFlowing) {
   ICING = spec.colours[0] || '#F1DFAE';
   ACCENT = spec.colours[1] || null;
   applyNew(key);
+  placePrint();
   if (!homed) {
     refit();
     if (!reduced && !STILL) turn = { t0: performance.now(), from: -0.9 };
   } else refit();
   opts.onReady?.();
+  touch();
+}
+
+/* ---------- the ONE maker branding: the floor print (lib/maker-brand.ts), painted by the page, laid here ---------- */
+/* On the floor in front of the board, facing the studio's opening view (HOME_AZ round, as the gown's faces hers); it
+   never turns with the cake. The still (the design card's picture) carries none: the branding is the preview's. */
+let printCanvas = null, printMesh = null;
+const cakeReach = (L) => (L.arr === 'staircase' ? L.depth / 2 : L.R);
+function printBox(L) {
+  const r = cakeReach(L), w = cakeFloorPrintWidth(r);
+  return { w, d: makerFloorPrintDepth(w), z: cakeFloorPrintZ(r) };
+}
+function dropPrint() {
+  if (!printMesh) return;
+  newScene.remove(printMesh);
+  printMesh.geometry.dispose();
+  printMesh.material.map.dispose();
+  printMesh.material.dispose();
+  printMesh = null;
+}
+function placePrint() {
+  dropPrint();
+  if (!printCanvas || !LAY || STILL) return;
+  const { w, d, z } = printBox(LAY);
+  const tex = new THREE.CanvasTexture(printCanvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  printMesh = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: MAKER_FLOOR_PRINT.opacity, depthWrite: false, toneMapped: false }));
+  printMesh.rotation.set(-Math.PI / 2, HOME_AZ, 0, 'YXZ');
+  printMesh.position.set(Math.sin(HOME_AZ) * z, 0.0005, Math.cos(HOME_AZ) * z);
+  printMesh.renderOrder = -1;
+  newScene.add(printMesh);
+}
+/* the page hands a painted print (or null: off) */
+function setFloorPrint(cv) {
+  printCanvas = cv || null;
+  placePrint();
+  if (LAY) refit();
   touch();
 }
 
@@ -2459,6 +2503,7 @@ function dispose() {
   canvas.removeEventListener('webglcontextlost', onLost);
   controls.dispose();
   disposeGroup(newCake);
+  dropPrint();
   for (const s of Object.values(sets)) if (s.color) { s.color.dispose(); s.normal.dispose(); s.rough.dispose(); }
   newScene.environment?.dispose();
   steelMat.envMap?.dispose();
@@ -2466,5 +2511,5 @@ function dispose() {
   renderer.forceContextLoss();
 }
 
-return { show, setDark, capture, resize, dispose };
+return { show, setDark, setFloorPrint, capture, resize, dispose };
 }

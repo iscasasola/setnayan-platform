@@ -19,6 +19,7 @@ import { ChosenRow, FormRows, TypedRow } from '@/app/_components/form-row';
 import { ADMIN_FRAME } from '@/app/admin/_components/admin-frame';
 import { createAdGroupAction } from '@/app/admin/social-queue/ads-actions';
 import { budgetFor, capVerdict, peso } from '@/lib/social/meta-ads/money';
+import { formatCount } from '@/lib/format-number';
 import { GOAL_LABEL, audienceProblem, type AdAudience, type AdGoal } from '@/lib/social/meta-ads/plan';
 import {
   CAROUSEL_MAX,
@@ -534,8 +535,8 @@ export function CreateAdGroupSheet({
           <dd>{GOAL_LABEL[goal]}</dd>
           <dt className="text-ink/70">Ads</dt>
           <dd>
-            {parsed.map((a) => `${a.name || a.key} (${GROUP_FORMAT_LABEL[a.format]}, ${a.texts.length} text${a.texts.length === 1 ? '' : 's'})`).join(' · ') || '—'}
-            {metaAds ? ` — ${metaAds} ads on Meta, one ad set` : ''}
+            {parsed.map((a) => `${a.name || a.key} (${GROUP_FORMAT_LABEL[a.format]}, ${formatCount(a.texts.length)} text${a.texts.length === 1 ? '' : 's'})`).join(' · ') || '—'}
+            {metaAds ? ` — ${formatCount(metaAds)} ads on Meta, one ad set` : ''}
           </dd>
           <dt className="text-ink/70">Money</dt>
           <dd>{plan ? `${peso(plan.reservedPhp)} with VAT, ${daysN} days` : '—'}</dd>

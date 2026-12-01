@@ -27,6 +27,7 @@
 import type { AdGoal } from './plan';
 import type { GroupUnit } from './graph';
 import { tagLink } from './money';
+import { formatCount } from '@/lib/format-number';
 
 export const AD_MEDIA_ROOT = 'ad-media';
 
@@ -175,7 +176,7 @@ export function groupProblem(ads: readonly GroupAd[]): string | null {
     if (p) return p;
   }
   const total = ads.reduce((n, a) => n + metaAdsFor(a), 0);
-  if (total > MAX_META_ADS_PER_GROUP) return `That makes ${total} ads on Meta; keep it to ${MAX_META_ADS_PER_GROUP}.`;
+  if (total > MAX_META_ADS_PER_GROUP) return `That makes ${formatCount(total)} ads on Meta; keep it to ${formatCount(MAX_META_ADS_PER_GROUP)}.`;
   return null;
 }
 

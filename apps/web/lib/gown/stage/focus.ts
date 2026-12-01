@@ -121,12 +121,14 @@ export const GOWN_AIMS: Record<GownAimName, (m: GownBodyMarks) => GownAim> = {
     const y0 = Math.min(m.lo, m.box[0].y), y1 = Math.max(m.hi, m.box[1].y);
     return { ...a, c: [a.c[0], y0 + (y1 - y0) * 0.45, a.c[2]] };
   },
-  // Carmina B1: the cloth itself, a palm's width of the bodice front between the underbust and the waist (prototype
-  // `AIMS.weave`): the gown's nearest point there, or a little in front of her without a gown.
+  // Carmina B1: the cloth itself, a 12 cm frame (the prototype's close-up) on the skirt front where its folds begin, a
+  // fifth of the way from the waistline to the hem, so a satin shows its bands down each fold (the fitted bodice has no
+  // folds to carry them). The gown's nearest point there; without a gown, her midriff a little in front of her.
   weave: (m) => {
-    const yT = (m.yF + m.yW) / 2, P = m.pos, h = 4 * m.cm;
+    const gown = !!m.pos && m.yHem < m.yWaistline - 20 * m.cm;
+    const yT = gown ? m.yWaistline - 0.2 * (m.yWaistline - m.yHem) : (m.yF + m.yW) / 2, P = gown ? m.pos : null, h = 6 * m.cm;
     let c: P3 | null = null, bz = -1e9;
-    if (P) for (let i = 0; i + 2 < P.length; i += 3) { if (Math.abs(P[i + 1]! - yT) > 1.5 * m.cm || Math.abs(P[i]!) > 4 * m.cm) continue; if (P[i + 2]! > bz) { bz = P[i + 2]!; c = [P[i]!, P[i + 1]!, P[i + 2]!]; } }
+    if (P) for (let i = 0; i + 2 < P.length; i += 3) { if (Math.abs(P[i + 1]! - yT) > 1.5 * m.cm || Math.abs(P[i]!) > 6 * m.cm) continue; if (P[i + 2]! > bz) { bz = P[i + 2]!; c = [P[i]!, P[i + 1]!, P[i + 2]!]; } }
     const o = c ?? [0, yT, m.zc(yT) + 12 * m.cm];
     return { c: o, pts: [[o[0] + h, o[1] + h, o[2]], [o[0] - h, o[1] - h, o[2]], [o[0] - h, o[1] + h, o[2]], [o[0] + h, o[1] - h, o[2]]], R: -0.35 };
   },

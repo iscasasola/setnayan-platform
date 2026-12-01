@@ -20,6 +20,7 @@ Owner, verbatim: *"yes, invited guests only everywhere"*. Every "No reply" now r
 - The receded dashboard's RSVP bar, summary and "N guests haven't replied yet" line (`event-dashboard.tsx`, `lib/rsvp-segments.ts`) now take the list's split. They gain a "to invite" segment.
 - The /activity feed's "awaiting RSVP" (`lib/activity.ts`) now uses the same function.
 - New guard `lib/one-no-reply-everywhere.test.ts`, mutation-checked three ways.
+- Suppliers › Booked: the count line's "waiting for your first payment" and "needs a chapter" words were written twice (the face had copied them); they are now one copy each (`booked-body.tsx`), which brings the vendors page's template score back under its baseline (68 → 64; the face's copy had raised it from 66).
 - Still open: a supplier's view of the couple's guests ("N no reply" in `lib/their-event.ts` / `their-event-parts.tsx`) reads the database brief `get_vendor_event_brief`, which counts every pending row. It needs a brief change.
 
 SPEC IMPACT: None — implements DECISION_LOG 2026-12-02 "OWNER — "NO REPLY" MEANS INVITED GUESTS WHO HAVEN'T ANSWERED, EVERYWHERE." (specs `14e377a4`), which supersedes the 2026-10-07 "not answered" definition.

@@ -306,8 +306,9 @@ async function startTrial(formData: FormData, who: { userId: string; shopId: str
 async function buyTool(formData: FormData, who: { userId: string; shopId: string; services: string[] }): Promise<StoreActionState> {
   const minted = await mintToolOrder(formData, who, null);
   if ('status' in minted) return minted;
+  const { referenceCode } = minted;
   revalidateStore();
-  redirect(payPath(minted.referenceCode));
+  redirect(payPath(referenceCode));
 }
 
 type MintedOrder = { orderId: string; referenceCode: string; pricePhp: number; tool: PaidStoreTool };

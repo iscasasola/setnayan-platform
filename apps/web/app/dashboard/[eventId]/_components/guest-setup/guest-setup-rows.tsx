@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useTransition, type MouseEvent } from 'react';
-import { Check, ChevronRight, Copy, RotateCcw, Share, X } from 'lucide-react';
+import { Check, ChevronRight, Copy, Footprints, RotateCcw, Share, X } from 'lucide-react';
 import { ActionButton, useFitRow } from '@/components/action-button';
 import { ChosenRow, FormRow, FormRows } from '@/app/_components/form-row';
 import { readOneAtATime, type RsvpAskConfig } from '@/lib/rsvp-ask';
@@ -26,7 +26,7 @@ import {
   headcountLockedLine,
   headcountOpenLine,
 } from '@/lib/headcount-row';
-import { useGuestActions, useGuestsExcelSave, useOpenRequests } from '../../guests/_components/guest-actions-context';
+import { useGuestActions, useGuestsExcelSave, useOpenMarch, useOpenRequests } from '../../guests/_components/guest-actions-context';
 import { GuestConfirmActions, GuestPopup } from '../../guests/_components/guest-popup';
 import { plainRefusal } from '../../guests/_components/plain-refusal';
 import { GuestsGetIn } from './guests-get-in';
@@ -108,6 +108,7 @@ export function GuestSetupRows({
 }) {
   /* The shipped actions — the dev lab hands in stand-ins (`guest-actions-context.tsx`). Held under their own names. */
   const { hubDraftAction, updatePaxSettings } = useGuestActions();
+  const marchHere = useOpenMarch() !== null;
   const [local, setLocal] = useState<RsvpAskConfig>(config);
   const latest = useRef<RsvpAskConfig>(config);
   const saved = useRef<RsvpAskConfig>(config);
@@ -171,8 +172,11 @@ export function GuestSetupRows({
       {/* ONE list of the app's Form rows (`FormRows`): the pills share one width and one field is open at a time. The three shared
           parts are handed the SAME frames the Maker hands them (`setup-frames.tsx`) — one part, one look, in both doors. */}
       <FormRows data="guest-setup">
+        {/* 👣 PLAN THE DAY — the March, at the top (owner 1 Dec 2026, simpler event dashboard, frame G3). Only on the
+            Guests screen, only where the event has a march (`useOpenMarch`). */}
+        <MarchRow />
         {/* ⚙ THREE CLUSTERS (owner 2026-10-27, settings per menu; prototype § 4): Getting in · Replies · Closing the list. */}
-        <ClusterHead name={GUESTS_SETTINGS_CLUSTERS[0]} first />
+        <ClusterHead name={GUESTS_SETTINGS_CLUSTERS[0]} first={!marchHere} />
         <GuestsGetIn frame={getInFrame} value={getIn} onPick={(v) => void save(guestsGetInPatch(v), `“${GUESTS_GET_IN_LABEL}”`)} />
         {waiting ? (
           <p className="-mt-1 pb-2.5 pl-0.5 text-[12.5px] text-ink/55" data-setup-waiting="">
@@ -239,6 +243,27 @@ function DownloadExcelRow() {
     <FormRow data="excel" name="Download as Excel" line="Every guest, in one spreadsheet" attrs={{ 'data-setup-row': 'excel' }}>
       <ActionButton tone="neutral" icon={Share} label={excel.label} onClick={excel.save} data-testid="setup-excel" />
     </FormRow>
+  );
+}
+
+/** The ⚙'s first cluster when the March is here (drawing G3: "Plan the day"). */
+export const PLAN_THE_DAY = 'Plan the day';
+
+/**
+ * 👣 MARCH — the shipped March, full screen, opened from the top of Guests ⚙ (owner 1 Dec 2026, simpler event dashboard,
+ * frame G3: the view picker left the top row; Seats stays there, March comes here). Drawn only where the Guests screen
+ * hands the opener (`useOpenMarch`): an event with a march, on the Guests screen.
+ */
+function MarchRow() {
+  const openMarch = useOpenMarch();
+  if (!openMarch) return null;
+  return (
+    <>
+      <ClusterHead name={PLAN_THE_DAY} first />
+      <FormRow data="march" name="March" line="Full screen" attrs={{ 'data-setup-row': 'march' }}>
+        <ActionButton tone="neutral" icon={Footprints} label="Open" onClick={openMarch} data-testid="setup-march" />
+      </FormRow>
+    </>
   );
 }
 

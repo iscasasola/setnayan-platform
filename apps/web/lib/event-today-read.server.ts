@@ -140,17 +140,19 @@ export function startEventTodayReads(
   i: { supabase: SupabaseClient; admin: SupabaseClient; eventId: string; event: object; userId: string; count?: boolean },
 ) {
   const { supabase, admin, eventId, userId } = i;
-  const ev = i.event as Record<string, unknown>;
-  const str = (k: string): string | null => (ev[k] as string | null | undefined) ?? null;
+  const event = i.event as Record<string, unknown>;
+  const str = (k: string): string | null => (event[k] as string | null | undefined) ?? null;
   const eventType = str('event_type');
 
   // ONE phase read (lib/day-of-mode.ts bounds; never restated here).
-  const phase = str('event_date') ? eventClockOf(ev).menu : 'plan';
+  const phase = event.event_date
+    ? eventClockOf(event).menu
+    : 'plan';
   const isNikahEvent = isMuslimWedding({ ceremony_type: str('ceremony_type'), secondary_ceremony_type: str('secondary_ceremony_type') });
 
   // Guests — MEASURED: a refused read reports `measured: false`, and the numbers print "—", never "0 coming"
   // (`lib/guests-read-is-honest.test.ts`). A throw degrades the same way.
-  const guests = fetchGuestsByEventMeasured(supabase, eventId).catch((err: unknown) => {
+  const guestsRead = fetchGuestsByEventMeasured(supabase, eventId).catch((err: unknown) => {
     logQueryError(
       'EventHome (fetchGuestsByEventMeasured threw)',
       err instanceof Error ? err : new Error(String(err)),
@@ -162,7 +164,7 @@ export function startEventTodayReads(
 
   // 📱 Paid / Still owing — the SAME figures the Budget page's tiles print, asked only of a viewer the budget is shared
   // with (`resolveBudgetVisibility`, before any money read). `null` = not measured ("—", never ₱0); `hidden` = not shared.
-  const money = (async (): Promise<{ now: HomeMoneyRead; guard: EventMoney | null }> => {
+  const moneyRead = (async (): Promise<{ now: HomeMoneyRead; guard: EventMoney | null }> => {
     const access = await resolveBudgetVisibility(supabase, eventId, userId).catch(() => null);
     if (!access?.mayRead) return { now: 'hidden', guard: null };
     const read = await readBudgetLiveSummary(supabase, eventId, {
@@ -181,29 +183,29 @@ export function startEventTodayReads(
   })();
 
   // 🕌 Nikah imam designation (Muslim track) — the Nikah essentials' one reader. Only runs for muslim events.
-  const nikah = isNikahEvent
+  const nikahImamRead = isNikahEvent
     ? readNikahImam(supabase, eventId, userId)
     : Promise.resolve({ nikahImamBooked: false, nikahImamNote: null as string | null });
 
   // ── May this viewer see Papic's numbers? (couple + coordinator; fails closed — an unread membership hides them.)
   // The render's ONE membership read (lib/event-membership-once.ts), narrowed to couple / coordinator. The viewer's
   // role also decides the guide and the planning widgets — the same read, never a second.
-  const viewer = (async () => {
-    const { data: memberRow, error: membershipError } = await eventMemberTypeOnce(supabase, eventId, userId);
-    const membership = ['couple', 'coordinator'].includes((memberRow as { member_type?: string | null } | null)?.member_type ?? '')
+  const papicViewerRead = (async () => {
+    const { data: memberRow, error: papicViewerMembershipError } = await eventMemberTypeOnce(supabase, eventId, userId);
+    const papicViewerMembership = ['couple', 'coordinator'].includes((memberRow as { member_type?: string | null } | null)?.member_type ?? '')
       ? memberRow
       : null;
-    if (membershipError) {
-      logQueryError('EventHomePage.papicViewerMembership', membershipError, { event_id: eventId }, 'graceful_degrade');
+    if (papicViewerMembershipError) {
+      logQueryError('EventHomePage.papicViewerMembership', papicViewerMembershipError, { event_id: eventId }, 'graceful_degrade');
     }
-    const canViewPapicCounts = Boolean(membership);
-    const viewerMemberType = (membership as { member_type?: string | null } | null)?.member_type ?? null;
+    const canViewPapicCounts = Boolean(papicViewerMembership);
+    const viewerMemberType = (papicViewerMembership as { member_type?: string | null } | null)?.member_type ?? null;
     return { canViewPapicCounts, viewerMemberType };
   })();
 
   // Setnayan AI's offer (owner-locked 2026-08-30) — the flag, the offer and its settings chain INSIDE one started
   // promise, each asked only when the one before it says so. `paywallOn: null` = could not be resolved: no offer.
-  const ai = (async () => {
+  const aiOfferRead = (async () => {
     const paywallOn = await resolveSetnayanAiPaywallEnabled().catch((): boolean | null => null);
     // 🧭 Suppliers off ⇒ Setnayan AI is not offered here at all (`setnayanAiOffered`, owner 2026-10-26).
     const aiOffer =
@@ -215,10 +217,10 @@ export function startEventTodayReads(
   })();
 
   // 🔒 NO PRICE ON THE FIRST SCREEN IN THE STORE SHELL (lib/store-shell.ts) — a header read, no database trip.
-  const storeShell = isStoreShellRequest();
-  const iapGate = getIapGate().catch(() => ({ storeShell: false, iap: false }));
+  const storeShellRead = isStoreShellRequest();
+  const iapGateRead = getIapGate().catch(() => ({ storeShell: false, iap: false }));
   // 🍎 APPLE IN-APP PURCHASE (owner 2026-10-18): three small reads, made ONLY in the app where Apple sells.
-  const apple = getIapGate()
+  const appleRead = getIapGate()
     .then(async ({ iap }) => {
       if (!iap) return null;
       const ent = await eventEntitlementClient(eventId).catch(() => null);
@@ -249,20 +251,20 @@ export function startEventTodayReads(
 
   // 📷 Papic's status — the SAME reader the dashboard's Papic tile uses, authorised by the membership read. A throw is
   // 'failed' and prints "—".
-  const papicTile = viewer.then(({ canViewPapicCounts: may }) =>
+  const papicTileRead = papicViewerRead.then(({ canViewPapicCounts: may }) =>
     may ? resolvePapicHomeTile(admin, eventId, true).catch((): 'failed' => 'failed') : Promise.resolve(null),
   );
   // 🪜 The guided "What's left" (Details part 5) — the FIRST candidate for the picker. Authorised by the viewer's role.
-  const guide = viewer.then(({ viewerMemberType }) => readHomeGuide({ eventId, memberType: viewerMemberType }).catch(() => null));
+  const homeGuideRead = papicViewerRead.then(({ viewerMemberType }) => readHomeGuide({ eventId, memberType: viewerMemberType }).catch(() => null));
   // 🚪 The type's profile — React-cached, the layout's own read.
-  const profile = startAhead(resolveProfile(eventType ?? 'wedding'));
+  const homeTypeProfileRead = startAhead(resolveProfile(eventType ?? 'wedding'));
 
   // 🧾 EVERY PAID SERVICE + EVENT PRO (owner 2026-10-14): per SKU, is it ON, is a payment waiting, and — only where it
   // is not theirs — the catalogue's price (never a figure in code). A failed read is `null` → "—".
-  const paid = startAhead(
+  const homePaidRead = startAhead(
     i.count && phase !== 'dayof'
       ? Promise.resolve(null)
-      : Promise.all([storeShell, iapGate])
+      : Promise.all([storeShellRead, iapGateRead])
           .then(async ([shell, { iap }]) => {
             // 🍎 The store shell reads these only where Apple sells (`iap`) — and never a web price there.
             if (shell && !iap) return null;
@@ -290,9 +292,9 @@ export function startEventTodayReads(
     chained only on the read that authorises it. A refusal is 'unread' (the widget says "Couldn't load"), never an empty
     widget. The couple and their coordinator plan here; any other viewer gets no planning widgets.
   */
-  const plans = viewer.then(({ viewerMemberType }) => viewerMemberType === 'couple' || viewerMemberType === 'coordinator');
-  const suppliers = startAhead(
-    Promise.all([plans, early.needs, profile])
+  const homePlansRead = papicViewerRead.then(({ viewerMemberType }) => viewerMemberType === 'couple' || viewerMemberType === 'coordinator');
+  const homeSuppliersRead = startAhead(
+    Promise.all([homePlansRead, early.needs, homeTypeProfileRead])
       .then(([plans, needs, profile]) =>
         readHomeSuppliers(supabase, eventId, { show: plans && needs.suppliers && profile.marketplaceEnabled === true, eventType }),
       )
@@ -300,21 +302,21 @@ export function startEventTodayReads(
   );
   /* 🏠 THE LINES FOR WHAT MOVED: the seat plan's rows and the board's counts, for the viewers the planning widgets are
      for. Each read's refusal is 'unread' and its face says so. */
-  const moved = startAhead(
-    plans
-      .then((p) => (p ? Promise.all([readHomeSeatRows(supabase, eventId), readHomeInspiration(supabase, eventId)]) : null))
+  const homeMovedRead = startAhead(
+    homePlansRead
+      .then((plans) => (plans ? Promise.all([readHomeSeatRows(supabase, eventId), readHomeInspiration(supabase, eventId)]) : null))
       .catch((): ['unread', 'unread'] => ['unread', 'unread']),
   );
-  const checklist = startAhead(
-    Promise.all([plans, profile])
-      .then(([p, prof]) =>
-        p
+  const homeChecklistRead = startAhead(
+    Promise.all([homePlansRead, homeTypeProfileRead])
+      .then(([plans, prof]) =>
+        plans
           ? readHomeChecklist(supabase, eventId, {
               profile: { marketplaceEnabled: prof.marketplaceEnabled === true, enabledSurfaces: prof.enabledSurfaces },
               event: {
                 event_type: eventType,
                 event_date: str('event_date'),
-                date_candidates: (ev.date_candidates as string[] | null | undefined) ?? null,
+                date_candidates: (event.date_candidates as string[] | null | undefined) ?? null,
                 date_window_start: str('date_window_start'),
                 created_at: str('created_at'),
               },
@@ -324,11 +326,11 @@ export function startEventTodayReads(
       .catch((): 'unread' => 'unread'),
   );
   // 📅 THE SCHEDULE WIDGET (owner 2026-11-01) — ONE round of four reads (`readHomeSchedule`). A refusal is 'unread'.
-  const schedule = startAhead(
-    plans
-      .then((p) =>
+  const homeScheduleRead = startAhead(
+    homePlansRead
+      .then((plans) =>
         readHomeSchedule(supabase, eventId, {
-          show: p,
+          show: plans,
           tz: str('timezone'),
           // 📅 F-W2-01: no event date → the schedule's days are placeholders; say the clock only.
           undated: !str('event_date'),
@@ -336,9 +338,9 @@ export function startEventTodayReads(
       )
       .catch((): 'unread' => 'unread'),
   );
-  const hub = startAhead(
-    Promise.all([plans, guide, profile, storeShell, apple])
-      .then(([p, g, prof, shell, appleNow]) =>
+  const homeHubRead = startAhead(
+    Promise.all([homePlansRead, homeGuideRead, homeTypeProfileRead, storeShellRead, appleRead])
+      .then(([plans, g, prof, shell, appleNow]) =>
         readHomeHub(
           eventId,
           {
@@ -348,14 +350,14 @@ export function startEventTodayReads(
             event_end_date: str('event_end_date'),
             cleared_at: str('cleared_at'),
             timezone: str('timezone'),
-            venue_latitude: clockRowOf(ev).venue_latitude,
-            venue_longitude: clockRowOf(ev).venue_longitude,
+            venue_latitude: clockRowOf(event).venue_latitude,
+            venue_longitude: clockRowOf(event).venue_longitude,
             std_invitation_launch_date: str('std_invitation_launch_date'),
             launch_mode: str('launch_mode'),
             manual_phase: str('manual_phase'),
           },
           {
-            website: p && surfaceEnabled(prof, 'website'),
+            website: plans && surfaceEnabled(prof, 'website'),
             guide: g ? { stageTitle: g.stageTitle, left: Math.max(0, g.stageTotal - g.stageDone), done: g.done, total: g.total } : null,
             app: Boolean(shell || appleNow),
           },
@@ -371,30 +373,53 @@ export function startEventTodayReads(
     dateChange: early.dateChange,
     putOffs: early.putOffs,
     done: early.done,
-    guests,
-    money,
-    nikah,
-    viewer,
-    ai,
-    storeShell,
-    iapGate,
-    apple,
-    papicTile,
-    guide,
-    profile,
-    paid,
-    suppliers,
-    moved,
-    checklist,
-    schedule,
-    hub,
+    guests: guestsRead,
+    money: moneyRead,
+    nikah: nikahImamRead,
+    viewer: papicViewerRead,
+    ai: aiOfferRead,
+    storeShell: storeShellRead,
+    iapGate: iapGateRead,
+    apple: appleRead,
+    papicTile: papicTileRead,
+    guide: homeGuideRead,
+    profile: homeTypeProfileRead,
+    paid: homePaidRead,
+    suppliers: homeSuppliersRead,
+    moved: homeMovedRead,
+    checklist: homeChecklistRead,
+    schedule: homeScheduleRead,
+    hub: homeHubRead,
   };
   /** Every read above, awaited together — the one batched wait. */
   const all = (async () => {
-    const keys = Object.keys(reads) as (keyof typeof reads)[];
-    const values = await Promise.all(keys.map((k) => reads[k]));
-    const got = Object.fromEntries(keys.map((k, n) => [k, values[n]])) as { [K in keyof typeof reads]: Awaited<(typeof reads)[K]> };
-    return { ...got, eventId, event: ev, phase, isNikahEvent, todayIso: early.todayIso };
+    const [needs, access, mood, dateChange, putOffs, done] = await Promise.all([early.needs, early.access, early.mood, early.dateChange, early.putOffs, early.done]);
+    const [guests, money, nikah, viewer, ai, storeShell, iapGate, apple, papicTile, guide, profile, paid, suppliers, moved, checklist, hub, schedule] =
+      await Promise.all([
+        guestsRead,
+        moneyRead,
+        nikahImamRead,
+        papicViewerRead,
+        aiOfferRead,
+        storeShellRead,
+        iapGateRead,
+        appleRead,
+        papicTileRead,
+        homeGuideRead,
+        homeTypeProfileRead,
+        homePaidRead,
+        homeSuppliersRead,
+        homeMovedRead,
+        homeChecklistRead,
+        homeHubRead,
+        homeScheduleRead,
+      ]);
+    return {
+      needs, access, mood, dateChange, putOffs, done,
+      guests, money, nikah, viewer, ai, storeShell, iapGate, apple, papicTile, guide, profile, paid, suppliers, moved, checklist,
+      schedule, hub,
+      eventId, event, phase, isNikahEvent, todayIso: early.todayIso,
+    };
   })();
   return { ...reads, phase, isNikahEvent, all };
 }
@@ -408,8 +433,12 @@ export type EventTodayRaw = Awaited<EventTodayReads['all']>;
  * `today.count`. `now` is the render's clock (tests pin it).
  */
 export function composeEventToday(raw: EventTodayRaw, now: Date = new Date()) {
-  const { eventId, event: ev, phase, storeShell } = raw;
-  const str = (k: string): string | null => (ev[k] as string | null | undefined) ?? null;
+  const { eventId, event, phase, storeShell } = raw;
+  const str = (k: string): string | null => (event[k] as string | null | undefined) ?? null;
+  const { now: moneyNow, guard: guardMoney } = raw.money;
+  const { nikahImamBooked } = raw.nikah;
+  const { access: accessAsks, mood: moodAsks, dateChange, isNikahEvent } = raw;
+  const { guide: homeGuide, hub: homeHub, suppliers: homeSuppliers, checklist: homeChecklist, schedule: homeSchedule, moved: homeMoved, paid: homePaid } = raw;
   const { canViewPapicCounts, viewerMemberType } = raw.viewer;
   const { aiOffer, aiOfferSettings, paywallOn } = raw.ai;
   const { iap } = raw.iapGate;
@@ -418,7 +447,7 @@ export function composeEventToday(raw: EventTodayRaw, now: Date = new Date()) {
   const afterActive = phase === 'after';
 
   /* 📍 PAPIC AT A GLANCE (owner "Yes", 2026-10-13): from the tile already read + the row's own window and switch. */
-  const papicSwitch = (ev as { papic_on?: unknown }).papic_on;
+  const papicSwitch = (event as { papic_on?: unknown }).papic_on;
   const papicWin = resolveStoredWindow({
     windowStart: str('papic_window_start'),
     windowEnd: str('papic_window_end'),
@@ -442,13 +471,13 @@ export function composeEventToday(raw: EventTodayRaw, now: Date = new Date()) {
   };
   const homeNext = pickHomeNext({
     needs: eventNeeds,
-    guide: raw.guide,
-    hasDate: Boolean(str('event_date')),
+    guide: homeGuide,
+    hasDate: Boolean(event.event_date),
     // 👥 From the SAME measured guest read the numbers below use; a refused read is null.
     guests: homeGuestsRead(guests, guestsMeasured),
     noun: eventNoun(str('event_type')),
     // Papic's page is web-only in the store shell, so the Next card does not send an App Store user there.
-    papicReady: Boolean(str('event_date') && papicNudgeVisible && !storeShell),
+    papicReady: Boolean(event.event_date && papicNudgeVisible && !storeShell),
     papic:
       papicNow.moment && !storeShell && papicNow.count !== null && papicNow.total !== null
         ? { moment: papicNow.moment, left: papicNow.count, total: papicNow.total }
@@ -458,26 +487,25 @@ export function composeEventToday(raw: EventTodayRaw, now: Date = new Date()) {
   // 🔑 THE NUMBERS HOME STATES ARE WORKED OUT ONCE, HERE. 👥 ONE SOURCE for the guest figures: `rosterStats`.
   const homeRoster = rosterStats(guests);
   const facts = homeFacts({
-    eventDate: str('event_date'),
+    eventDate: (event.event_date as string | null) ?? null,
     precision: str('event_date_precision'),
     timezone: str('timezone'),
     guests: { stats: guestStats, measured: guestsMeasured, noReply: homeRoster.none, coming: homeRoster.yes },
-    money: raw.money.now,
+    money: moneyNow,
   });
 
-  const homePaid = raw.paid;
   const aiActiveNow =
     paywallOn === null
       ? null
       : isSetnayanAiActiveForEvent(
-          ev as { planning_mode?: string | null; setnayan_ai_active?: boolean | null; setnayan_ai_active_until?: string | null },
+          event as { planning_mode?: string | null; setnayan_ai_active?: boolean | null; setnayan_ai_active_until?: string | null },
           { paywallEnabled: paywallOn },
         );
   const homePaidPrices = new Map<string, string>();
   /* 🧭 SETNAYAN AI ONLY WITH SUPPLIERS ON (owner 2026-10-26) — unless the event already OWNS it. */
   const saiOffered = setnayanAiOffered(eventNeeds);
   const saiOwned =
-    eventOwnsSetnayanAi(ev as { setnayan_ai_active?: boolean | null; setnayan_ai_active_until?: string | null }) ||
+    eventOwnsSetnayanAi(event as { setnayan_ai_active?: boolean | null; setnayan_ai_active_until?: string | null }) ||
     homePaid?.aiPending === true;
   const saiShown = saiOffered || saiOwned;
   const homePaidReads: Record<string, { active: boolean | null; pending: boolean | null } | null> = {
@@ -502,7 +530,7 @@ export function composeEventToday(raw: EventTodayRaw, now: Date = new Date()) {
         prices: homePaidPrices,
         offered: (a) =>
           !(storeShell && isStoreShellHiddenAddon(a.key, iap)) &&
-          addOnOfferedForEvent(a, needsProfile, (ev as { community_id?: string | null }).community_id ?? null),
+          addOnOfferedForEvent(a, needsProfile, (event as { community_id?: string | null }).community_id ?? null),
         sellableNow: (e) => addOnSellableNow(e, afterActive ? 'after' : 'plan'),
         aiSellable: homePaid.aiPricePhp > 0 && saiOffered,
         refusesPath: (p) => storeShell && isStoreShellWebOnlyPath(p, iap),
@@ -521,10 +549,10 @@ export function composeEventToday(raw: EventTodayRaw, now: Date = new Date()) {
     papicDoors: canViewPapicCounts ? { glance: papicNow, line: papicNow.line, buy: papicNow.buy && viewerMemberType === 'couple' } : null,
     ai: !saiShown ? null : aiStatus(aiActiveNow, comebackHoursLeft),
     // 🕌 One line of the Nikah essentials. A refused guest read is "—", never "0 of 4".
-    nikah: raw.isNikahEvent
+    nikah: isNikahEvent
       ? nikahStatus(
           guestsMeasured
-            ? nikahTrackedDone({ guests, mahrDescription: str('mahr_description'), imamBooked: raw.nikah.nikahImamBooked })
+            ? nikahTrackedDone({ guests, mahrDescription: str('mahr_description'), imamBooked: nikahImamBooked })
             : null,
         )
       : null,
@@ -538,7 +566,7 @@ export function composeEventToday(raw: EventTodayRaw, now: Date = new Date()) {
   */
   const homeControl = composeHomeControl({
     eventId,
-    asks: accessAsksWaiting(raw.access),
+    asks: accessAsksWaiting(accessAsks),
     next: homeNext,
     days: facts.days,
     daysN: facts.figures.days ?? null,
@@ -546,18 +574,22 @@ export function composeEventToday(raw: EventTodayRaw, now: Date = new Date()) {
     venueName: str('venue_name'),
     needs: homeNeeds,
     roster: guestsMeasured ? homeRoster : null,
-    money: raw.money.now,
-    ledger: raw.money.guard ? { allOk: moneyReadsAllOk(raw.money.guard), lines: raw.money.guard.lines } : null,
-    hub: raw.hub,
-    suppliers: raw.suppliers,
-    checklist: raw.checklist,
+    money: moneyNow,
+    ledger: guardMoney ? { allOk: moneyReadsAllOk(guardMoney), lines: guardMoney.lines } : null,
+    hub: homeHub,
+    suppliers: homeSuppliers,
+    checklist: homeChecklist,
     // 📅 The Schedule widget — Release wears ◆ PRO unless the event owns Pro (an unlock belongs to the event).
     schedule:
-      raw.schedule && raw.schedule !== 'unread' ? { ...raw.schedule, pro: homePaidReads[HOME_PAID_SKU.hub]?.active === true } : raw.schedule,
+      homeSchedule && homeSchedule !== 'unread'
+        ? { ...homeSchedule, pro: homePaidReads[HOME_PAID_SKU.hub]?.active === true }
+        : homeSchedule,
     // 📅 The couple's Countdown opens the Date Finder; a helper keeps Event Details.
     countdownDoor: viewerMemberType === 'couple' ? undefined : `/dashboard/${eventId}/details`,
     // 🪑 Guests › Seats' unseated · 💡 the board in Find — absent for a viewer the planning widgets are not for.
-    ...(raw.moved ? { unseated: homeUnseated(raw.moved[0], guestsMeasured ? guests : null), inspiration: raw.moved[1] } : {}),
+    ...(homeMoved
+      ? { unseated: homeUnseated(homeMoved[0], guestsMeasured ? guests : null), inspiration: homeMoved[1] }
+      : {}),
   });
 
   /*
@@ -568,9 +600,9 @@ export function composeEventToday(raw: EventTodayRaw, now: Date = new Date()) {
     ? { asks: [], bodies: {} }
     : eventTodayAsks({
         eventId,
-        access: raw.access,
-        mood: raw.mood,
-        dateChange: raw.dateChange,
+        access: accessAsks,
+        mood: moodAsks,
+        dateChange,
         prep: isInPrepWindow(str('event_date'), now) ? { eventDate: str('event_date') } : null,
         now: now.getTime(),
       });

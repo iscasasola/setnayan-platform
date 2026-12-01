@@ -146,7 +146,9 @@ test('6 · ONE list, mounted on the customer page and in the chat; Guests read o
   assert.match(chat, /<TheirEventColumn\b[\s\S]*?rows=\{rows\}/, 'the right column draws another list');
   const part = code('app/vendor-dashboard/clients/[eventId]/their-event/[part]/page.tsx');
   assert.match(part, /if \(brief\.stage !== 'booked'\) redirect\(clientHref\);/);
-  assert.match(part, /if \(isBookedCoordinator\(\{ booked: true, services \}\)\) redirect\(`\/dashboard\/\$\{eventId\}`\);/);
+  // The booked coordinator (the database's own answer — the shop's list OR the booked card, 30 Nov 2026) goes home.
+  assert.match(part, /const bookedCoordinatorP = askIsBookedCoordinator\(supabase, eventId, services\);/);
+  assert.match(part, /if \(await bookedCoordinatorP\) redirect\(`\/dashboard\/\$\{eventId\}`\);/);
   assert.match(part, /const open = rows\.some\(\(r\) => r\.part === part\);/, 'the page no longer asks whether the part is on the list');
   // The part's body is ONE component for the page and the chat's right column (`their-event-part-body.tsx`).
   const body = code('app/vendor-dashboard/clients/[eventId]/_components/their-event-part-body.tsx');

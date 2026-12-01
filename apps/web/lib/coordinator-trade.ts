@@ -94,6 +94,11 @@ export type ShopBookingOnEvent = {
   services: readonly string[] | null | undefined;
   /** The shop owner's and team members' account ids. */
   userIds: readonly (string | null | undefined)[];
+  /**
+   * The database's own answer for THIS booking (`booking_is_a_coordinators` — the shop's list OR the booked card,
+   * owner 30 Nov 2026). When given it decides; absent, the shop's own list does (the narrower, older answer).
+   */
+  coordinatorBooking?: boolean;
 };
 
 /**
@@ -107,7 +112,7 @@ export function bookedSupplierFacts(
   const out = new Map<string, { bookedSupplier: boolean; bookedCoordinator: boolean }>();
   for (const row of rows) {
     if (!isBookedStatus(row.status)) continue;
-    const coordinator = isCoordinatorTrade(row.services);
+    const coordinator = row.coordinatorBooking ?? isCoordinatorTrade(row.services);
     for (const id of row.userIds) {
       if (!id) continue;
       const prev = out.get(id);
@@ -118,25 +123,56 @@ export function bookedSupplierFacts(
 }
 
 /**
- * 🧭 IS THIS BOOKING A COORDINATOR'S? — the ONE rule, the database's (`public.services_make_a_coordinator`, mirrored
- * by `isCoordinatorTrade`; ship review 21 Nov 2026: the grant was keyed on `category` alone while the DB decides by
- * the shop's services). A shop on Setnayan is a coordinator when its SERVICES are the coordinator trade — exactly what
- * `is_booked_coordinator` reads. A supplier with no shop has only the couple's category, read through the same list.
- * A shop whose services cannot be read is NOT a coordinator (said in the log): access is never opened on a guess.
+ * 🧭 IS THIS BOOKING A COORDINATOR'S? — the ONE rule, and it is the DATABASE's: `public.booking_is_a_coordinators`
+ * (migration 20271370082367), read by RPC so TypeScript holds no second copy. One `event_vendors` row is a
+ * coordinator's when the shop's services are the coordinator trade, OR the CARD the couple booked
+ * (`event_vendors.service_id` → `vendor_services.category`, a card of that shop) is — owner 30 Nov 2026, "Yes, seat
+ * follows card" — OR, for a supplier with no shop, the row's own category is. Every list is
+ * `services_make_a_coordinator`, mirrored by `isCoordinatorTrade`.
+ * An answer that could not be read is NOT a coordinator (said in the log): access is never opened on a guess.
  */
 export async function bookingIsACoordinators(
   admin: SupabaseClient,
-  row: { category: string | null | undefined; marketplaceVendorId: string | null | undefined },
+  row: { eventVendorId: string | null | undefined },
 ): Promise<boolean> {
-  if (!row.marketplaceVendorId) return isCoordinatorTrade(row.category ? [row.category] : []);
-  const { data, error } = await admin
-    .from('vendor_profiles')
-    .select('services')
-    .eq('vendor_profile_id', row.marketplaceVendorId)
-    .maybeSingle();
+  if (!row.eventVendorId) return false;
+  const { data, error } = await admin.rpc('booking_is_a_coordinators', { p_event_vendor_id: row.eventVendorId });
   if (error) {
-    console.error('[bookingIsACoordinators] shop services unread — no seat opened:', error.message);
+    console.error('[bookingIsACoordinators] the booking fact unread — no seat opened:', error.message, { event_vendor_id: row.eventVendorId });
     return false;
   }
-  return isCoordinatorTrade((data as { services: string[] | null } | null)?.services ?? []);
+  return data === true;
+}
+
+/**
+ * The same fact for many bookings at once (one RPC each, in parallel): the ids among `eventVendorIds` that ARE a
+ * coordinator's. An unread answer is left out (not a coordinator — the narrower promise) and said in the log.
+ */
+export async function bookingsThatAreACoordinators(
+  admin: SupabaseClient,
+  eventVendorIds: readonly string[],
+): Promise<Set<string>> {
+  const answers = await Promise.all(
+    [...new Set(eventVendorIds)].map(async (id) => ((await bookingIsACoordinators(admin, { eventVendorId: id })) ? id : null)),
+  );
+  return new Set(answers.filter((id): id is string => id !== null));
+}
+
+/**
+ * 🧭 AM I THE BOOKED COORDINATOR OF THIS EVENT? — the caller's own answer, `public.is_booked_coordinator(event)`, which
+ * asks `booking_is_a_coordinators` of each of the caller's booked rows (the shop's list OR the booked card). For the
+ * supplier's own screens, which hold only their own session. A refused read falls back to the shop's own list
+ * (`isCoordinatorTrade`) — never wider than before the card rule, said in the log. The database re-checks every write.
+ */
+export async function askIsBookedCoordinator(
+  client: SupabaseClient,
+  eventId: string,
+  shopServices: readonly string[] | null | undefined,
+): Promise<boolean> {
+  const { data, error } = await client.rpc('is_booked_coordinator', { p_event_id: eventId });
+  if (error) {
+    console.error('[askIsBookedCoordinator] unread — the shop list decides:', error.message, { event_id: eventId });
+    return isCoordinatorTrade(shopServices);
+  }
+  return data === true;
 }

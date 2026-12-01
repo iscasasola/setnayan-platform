@@ -13,7 +13,8 @@ import { peopleWithAccessHref } from '@/lib/people-with-access-href';
 import { RequestCard, type PendingRequest } from './_components/request-card';
 import { ClaimAccessCard } from './_components/claim-access-card';
 import { readClaimAccessAsks } from '@/lib/claim-access-asks.server';
-import { isBookedCoordinator } from '@/lib/coordinator-trade';
+import { bookingsThatAreACoordinators, isBookedEventVendorStatus } from '@/lib/coordinator-trade';
+import { createAdminClient } from '@/lib/supabase/admin';
 
 export const metadata: Metadata = { title: 'Access requests' };
 
@@ -90,13 +91,14 @@ export default async function AccessRequestsPage({
   const profileIds = [...new Set(rows.map((r) => r.vendor_profile_id).filter(Boolean))] as string[];
   const names = new Map<string, string>();
   // 🧭 Which askers are the BOOKED COORDINATOR (owner 8 Nov 2026) — their share gives Edit, everyone else's gives
-  // "see and propose". Their shop's services + its rows on this event (the couple reads its own event_vendors), in the
-  // same round trip as the names: `isBookedCoordinator`, the mirror of `is_booked_coordinator`.
+  // "see and propose". Their shop's rows on this event (the couple reads its own event_vendors), in the same round trip
+  // as the names; then the database's `booking_is_a_coordinators` for each booked row — the same fact
+  // `is_booked_coordinator` asks.
   const coordinators = new Set<string>();
   if (profileIds.length > 0) {
     const [{ data: profs, error: profsError }, { data: bookingRows, error: bookingError }] = await Promise.all([
-      supabase.from('vendor_profiles').select('vendor_profile_id, business_name, services').in('vendor_profile_id', profileIds),
-      supabase.from('event_vendors').select('marketplace_vendor_id, status').eq('event_id', eventId).in('marketplace_vendor_id', profileIds),
+      supabase.from('vendor_profiles').select('vendor_profile_id, business_name').in('vendor_profile_id', profileIds),
+      supabase.from('event_vendors').select('vendor_id, marketplace_vendor_id, status').eq('event_id', eventId).in('marketplace_vendor_id', profileIds),
     ]);
     // ⚠ the requesters' shop names. Refused, a request shows without one.
     if (profsError) {
@@ -106,16 +108,15 @@ export default async function AccessRequestsPage({
     if (bookingError) {
       logQueryError('AccessRequestsPage.bookings', bookingError, { eventId }, 'graceful_degrade');
     }
-    const statuses = new Map<string, string[]>();
-    for (const b of (bookingRows ?? []) as Array<{ marketplace_vendor_id: string | null; status: string | null }>) {
-      if (!b.marketplace_vendor_id || !b.status) continue;
-      statuses.set(b.marketplace_vendor_id, [...(statuses.get(b.marketplace_vendor_id) ?? []), b.status]);
-    }
-    for (const p of (profs ?? []) as Array<{ vendor_profile_id: string; business_name: string; services: string[] | null }>) {
+    // The hosts' own booked rows (RLS read above); which of them is a coordinator's is the database's one fact
+    // (`booking_is_a_coordinators`: the shop's list OR the booked card — owner 30 Nov 2026), asked server-side.
+    const booked = ((bookingRows ?? []) as Array<{ vendor_id: string; marketplace_vendor_id: string | null; status: string | null }>).filter(
+      (b) => !!b.marketplace_vendor_id && isBookedEventVendorStatus(b.status),
+    );
+    const coordinatorRows = booked.length > 0 ? await bookingsThatAreACoordinators(createAdminClient(), booked.map((b) => b.vendor_id)) : new Set<string>();
+    for (const b of booked) if (coordinatorRows.has(b.vendor_id)) coordinators.add(b.marketplace_vendor_id!);
+    for (const p of (profs ?? []) as Array<{ vendor_profile_id: string; business_name: string }>) {
       names.set(p.vendor_profile_id, p.business_name);
-      if (isBookedCoordinator({ services: p.services, bookingStatuses: statuses.get(p.vendor_profile_id) ?? [] })) {
-        coordinators.add(p.vendor_profile_id);
-      }
     }
   }
 

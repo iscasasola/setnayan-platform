@@ -23,7 +23,7 @@ export type SeatForBookingOutcome =
   | 'opened' // a seat (or, for a coordinator not on Setnayan, a 7-day invite) was written by THIS call
   | 'unchanged' // the seat or invite is already there, or there is nobody to seat — nothing was written
   | 'not_booked' // the row is not in the booked set
-  | 'not_a_coordinator' // booked, but the shop's services are not the coordinator trade
+  | 'not_a_coordinator' // booked, but neither the shop's services nor the booked card is the coordinator trade
   | 'no_booking' // no such row
   | 'unread' // the booking could not be read — logged with its reason
   | 'failed'; // something threw — logged; the booking write that called this stands
@@ -38,8 +38,8 @@ export type SeatForBookingOutcome =
  * write. It decides nothing from what the caller believes: it reads the row FRESH (service role) and
  *   · does nothing unless the status is BOOKED (`BOOKED_EVENT_VENDOR_STATUSES` — the same four the database opens and
  *     closes the seat by), so an ASK that booked nobody opens nothing;
- *   · does nothing unless the booking is a coordinator's (`bookingIsACoordinators` — the database's rule: the shop's
- *     services, never the couple's category alone);
+ *   · does nothing unless the booking is a coordinator's (`bookingIsACoordinators` — the database's own fact, by RPC:
+ *     the shop's services OR the card that was booked, never the couple's category alone for a shop);
  *   · then opens the seat through `autoInviteCoordinator`, stamped with the booking (`opened_by_event_vendor_id`), so
  *     the database closes THAT seat — and only it — when this booking is cancelled.
  *
@@ -72,7 +72,7 @@ export async function openTheCoordinatorsSeatForBooking(
     if (!p.eventVendorId) return 'no_booking';
     const { data, error } = await admin
       .from('event_vendors')
-      .select('event_id, status, category, marketplace_vendor_id, contact_email, vendor_name, lock_requested_by_user_id')
+      .select('event_id, status, marketplace_vendor_id, contact_email, vendor_name, lock_requested_by_user_id')
       .eq('vendor_id', p.eventVendorId)
       .maybeSingle();
     if (error) {
@@ -82,7 +82,6 @@ export async function openTheCoordinatorsSeatForBooking(
     const row = data as {
       event_id: string;
       status: string | null;
-      category: string | null;
       marketplace_vendor_id: string | null;
       contact_email: string | null;
       vendor_name: string | null;
@@ -90,7 +89,7 @@ export async function openTheCoordinatorsSeatForBooking(
     } | null;
     if (!row) return 'no_booking';
     if (!isBookedEventVendorStatus(row.status)) return 'not_booked';
-    if (!(await bookingIsACoordinators(admin, { category: row.category, marketplaceVendorId: row.marketplace_vendor_id }))) {
+    if (!(await bookingIsACoordinators(admin, { eventVendorId: p.eventVendorId }))) {
       return 'not_a_coordinator';
     }
     const { created } = await autoInviteCoordinator(admin, {
@@ -154,18 +153,16 @@ async function autoInviteCoordinator(
   const email = params.email.trim().toLowerCase();
   if (!email && !params.shopProfileId) return { created: false };
 
-  // RA 10173 consent gate (corpus Coordinator_Role_Feature_Spec § 3a). Unlike
-  // the manual "Promote your coordinator" flow (inviteHost), this path fires as
-  // a side effect of a booking-status write — there is NO couple consent
-  // interaction here, so it can't record the couple's data-privacy consent for
-  // sharing guest PII. When the `coordinator_consent_money` Data Privacy control
-  // is ACTIVE, silently auto-creating that PII-sharing delegate would bypass the
-  // recorded-consent requirement the control exists to enforce — so we SUPPRESS
-  // the auto-invite (fail-closed) and leave the couple to promote the
-  // coordinator through the consent-gated manual form, which captures consent +
-  // writes coordinator_access_consents. INACTIVE (default) = exact prior
-  // behavior (auto-grant as before; no consent system is live anyway).
-  if (await isCoordinatorConsentGateEnabled()) return { created: false };
+  // RA 10173 consent gate (corpus Coordinator_Role_Feature_Spec § 3a). When the `coordinator_consent_money` Data
+  // Privacy control is ACTIVE, a PII-sharing delegate is never made without the hosts' RECORDED consent.
+  // 🤝 CONSENT WHEN BOOKING (owner 30 Nov 2026, verbatim: "Consent when booking"): the hosts give that consent at the
+  // booking itself, so a live `coordinator_access_consents` row for THIS coordinator on THIS event opens the seat even
+  // while the control is active — that is the point of the gate: consent first. No consent recorded = no seat
+  // (fail-closed), and the hosts can still use the consent-gated "Promote your coordinator" form. INACTIVE = the seat
+  // opens on booking as before. A consent that cannot be read is no consent (said in the log).
+  if ((await isCoordinatorConsentGateEnabled()) && !(await hostsConsentedToCoordinator(admin, { eventId: params.eventId, shopProfileId: params.shopProfileId ?? null, email }))) {
+    return { created: false };
+  }
 
   // 🧭 AUTOMATIC ON BOOKING (owner 2026-11-21): a booked shop whose owner account is known gets the seat ALREADY
   // ACCEPTED — no link to copy, nothing to accept. Only a coordinator who is not on Setnayan yet (no shop) still gets
@@ -222,6 +219,27 @@ async function autoInviteCoordinator(
   const token = (made as { invitation_token: string | null }).invitation_token;
   const told = token ? await tellTheCoordinator(admin, { eventId: params.eventId, email, shopProfileId: params.shopProfileId ?? null, token }) : false;
   return { created: true, told };
+}
+
+/**
+ * 🤝 Have the hosts RECORDED their RA 10173 consent for this coordinator on this event? A live
+ * (`revoked_at IS NULL`) `coordinator_access_consents` row: for a shop, the row naming that shop (the consent given at
+ * the booking, or the hosts' one-time Agree, `host_agree_coordinator_access`); for a coordinator with no shop, the row
+ * naming that email (the "Promote your coordinator" form). An unread answer is NOT consent — logged, never guessed.
+ */
+async function hostsConsentedToCoordinator(
+  admin: SupabaseClient,
+  p: { eventId: string; shopProfileId: string | null; email: string },
+): Promise<boolean> {
+  if (!p.shopProfileId && !p.email) return false;
+  let q = admin.from('coordinator_access_consents').select('id').eq('event_id', p.eventId).is('revoked_at', null);
+  q = p.shopProfileId ? q.eq('vendor_profile_id', p.shopProfileId) : q.eq('coordinator_email', p.email); // stored lowercased (parseEmail)
+  const { data, error } = await q.limit(1);
+  if (error) {
+    console.error('[autoInviteCoordinator] consent unread — no seat opened:', error.message, { event_id: p.eventId });
+    return false;
+  }
+  return (data ?? []).length > 0;
 }
 
 /** Best-effort: the invite is written; a failed notice never undoes it (the couple's Promote card still has the link). */

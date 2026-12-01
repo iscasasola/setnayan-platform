@@ -164,13 +164,12 @@ test('4 · honest: an unread count says "couldn’t load", never 0 — and the p
   const asking = elementAround(html, html.indexOf('data-customers-door="asking"'));
   assert.match(asking, /couldn’t load|couldn&#x27;t load|couldn&rsquo;t load/, 'an unread count does not say so');
   assert.doesNotMatch(asking, />0</, 'an unread count shows 0');
-  // The page: a short read with nobody → null ("couldn't load"); with somebody → "N+"; only a complete read is plain.
-  const fn = PAGE.slice(PAGE.indexOf('const doorValue = '), PAGE.indexOf('const urlDoor'));
-  assert.ok(fn.length > 50, 'doorValue is gone — the scan is blind');
-  assert.match(fn, /if \(!short\) return formatCount\(n\);/);
-  assert.match(fn, /return n > 0 \? `\$\{formatCount\(n\)\}\+` : null;/, 'a short read is worded as a plain number');
-  assert.match(fn, /const short = rosterIncomplete \|\| \(k === 'booked' && outsideIncomplete\);/, 'a short read of the roster or the outside bookings is not seen');
-  assert.match(PAGE, /value: doorValue\('asking'\)/, 'the doors are not worded through doorValue');
+  // 📇 FIVE TABS (owner 1 Dec 2026): the count tiles left the Clients face, so the page words no count. A short read is
+  // still said — under the list (`incomplete={rosterIncomplete}`), never shown as a shorter list.
+  assert.doesNotMatch(PAGE, /const doorValue = /, 'a count tile is back on the face');
+  assert.match(PAGE, /const rosterIncomplete =\s*!threadsRead\.complete/, 'a short read of the roster is not seen');
+  assert.match(PAGE, /incomplete=\{rosterIncomplete\}/, 'a short read is not said under the list');
+  assert.match(PAGE, /incomplete=\{outsideIncomplete\}/, 'a short read of the outside bookings is not said');
 });
 
 test('5 · one row per EVENT — one thread per event, every row keyed by its event, the event’s chat title on it', async () => {

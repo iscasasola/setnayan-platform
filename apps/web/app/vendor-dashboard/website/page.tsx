@@ -107,7 +107,6 @@ export default async function YourPage({
           personalizePlan,
           storeShell: d.storeShell,
           plans: d.plans,
-          badges: d.badges,
           fairWords,
         }}
         domainBody={

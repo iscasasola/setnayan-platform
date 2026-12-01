@@ -14,7 +14,8 @@
  * sentence says so). "Repeats → admin review → card hidden" is NOT built here — it needs an owner rule on what counts
  * as a repeat.
  *
- * PURE — the Shop tab reads the rows and hands them in (`app/vendor-dashboard/shop/_components/fair-sweep-notice.tsx`).
+ * PURE — `readFairSweep` (`lib/fair-presentation-sweep.server.ts`) reads the rows and hands them in; Today draws each
+ * name as a "Fix the name" row (`todayHealthRows`, five tabs, owner 1 Dec 2026).
  */
 import { fairNoticeLine, findFairHits, type FairField } from './fair-presentation';
 import type { ClaimWord } from './service-card-checks';

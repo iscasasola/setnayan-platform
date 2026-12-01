@@ -76,7 +76,7 @@ import { filterBySearch, paginate, parseSearchParam } from '@/lib/paginate';
 import { isLockHandshakeEnabled } from '@/lib/lock-handshake-flag';
 import { formatCount } from '@/lib/format-number';
 import { isAvailabilityStyle, type AvailabilityStyle } from '@/lib/availability-styles';
-import { CustomersRoster, EventsHeading, type RosterRow } from './_components/customers-roster';
+import { CustomersRoster, type RosterRow } from './_components/customers-roster';
 import { readSupplierEventLines } from '@/lib/supplier-event-lines.server';
 import { stageOfLane } from '@/lib/supplier-event-lines';
 import {
@@ -87,21 +87,17 @@ import {
   type OutsideClient,
   type OutsideCode,
 } from './_components/people-more';
-import { CustomersPin, type CustomersDoor, type CustomersQuick } from './_components/customers-pin';
-import { MeetingsList, PaymentsList, UnreadList } from './_components/clients-tile-lists';
-import {
-  OPEN_MEETING_STATUSES,
-  countWords,
-  openMeetingsWindow,
-  overdueRead,
-  toCollectTileWords,
-  unreadEvents,
-  type ClientMeeting,
-} from './clients-tiles';
+import { CustomersPin } from './_components/customers-pin';
+import { MeetingsList, PaymentsList } from './_components/clients-tile-lists';
+import { ClientsUnreadRows, type UnreadClientRow } from './_components/clients-unread-rows';
+import { ClientsMonthSheet } from './_components/clients-month-sheet';
+import { readClientsUnread } from './clients-unread.server';
+import { EventsYouRunRows } from '../_components/events-you-run-rows';
+import { readEventsYouRunWithNeeds } from '@/lib/events-you-run.server';
+import { OPEN_MEETING_STATUSES, openMeetingsWindow, type ClientMeeting } from './clients-tiles';
 import { moneyPicture } from '@/lib/vendor-money';
 import { ClientsShowSort } from './_components/clients-show-sort';
-import { clientsChoiceOf, groupKeyOf, narrowClients, orderClients, scheduleScopeOptions, type ClientsContext } from './clients-show-sort';
-import { readUnreadChatCountsByThread } from '@/lib/vendor-unread-threads';
+import { clientStatusOf, clientsChoiceApplied, clientsChoiceOf, groupKeyOf, narrowClients, orderClients, scheduleScopeOptions, type ClientsContext } from './clients-show-sort';
 import { resolveAppointmentLabel } from '@/lib/appointments';
 import {
   CUSTOMERS_DOORS,
@@ -126,7 +122,7 @@ import { DatesFolds } from './_components/dates-folds';
 import { BlockDateAdd } from './_components/dates-sheets';
 import { DaySheet, type DaySheetData } from './_components/day-sheet';
 import { readOpenAsks } from './open-asks';
-import { CUSTOMER_SEGMENT_HREFS, customersSegmentOf, foldsOf, oldPeopleAddressForward } from './segments';
+import { CUSTOMER_SEGMENT_HREFS, customersSegmentOf, foldsOf, monthOnArrival, oldPeopleAddressForward } from './segments';
 import { keepParamsFrom } from '../_components/list-pager';
 import { LinkPickMenu } from '@/app/_components/link-pick-menu';
 import { fetchVendorRoomEventsDetailed } from '@/lib/vendor-room-access';
@@ -341,7 +337,10 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
       fetchVendorRoleNames(rosterAdmin, vendorProfileId).catch(() => ({}) as VendorRoleNames),
     ]),
   );
-  const [poolsRead, bookings, blocksRead, threadsRead, paydayRes, meetingsRead, unreadRead] = await Promise.all([
+  // 🗂 Show › Coordinating (five tabs, 1 Dec): this person's live coordinator seats — the cache()d read the layout and
+  // Today start too, so it costs no trip of its own. Fails closed: a refused read says so in the list.
+  const coordinatingRead = startAhead(readEventsYouRunWithNeeds(supabase, user.id).catch(() => ({ events: [], measured: false })));
+  const [poolsRead, bookings, blocksRead, threadsRead, paydayRes, meetingsRead] = await Promise.all([
     // The schedules an outside client can hold a date on (the Add sheet). D-5: the HONEST read — null when refused.
     fetchVendorPoolsOrNull(supabase, vendorProfileId),
     // LEFT ON THE POOL READ — CAPACITY, not the room: `poolBooked` below is the
@@ -368,13 +367,14 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
       .or(openMeetingsWindow(todayIso))
       .order('scheduled_at', { ascending: true, nullsFirst: false })
       .limit(200),
-    // 💬 UNREAD (v113 button) — the shop's unread chat notices, per thread; matched to the list's events below.
-    readUnreadChatCountsByThread(supabase, user.id),
   ]);
   // 👥 Started beside the roster's reads (`teamReads`, above).
   const [teamRead, assignmentsRead, servicesRead] = await teamReads;
 
   const threads = threadsRead.threads;
+  // 💬 UNREAD FIRST (five tabs, 1 Dec): the nav's own rule over the shop's chats (`clients-unread.server.ts`), started
+  // as soon as the threads are known — beside the roster's next reads, not after them.
+  const clientsUnreadRead = startAhead(readClientsUnread(supabase, user.id, threads));
   // D-5 (supplier audit 2026-11-17): a refused pools read is not "no schedules" — it told a shop that already has
   // schedules to "Set how many events you take a day".
   const pools = poolsRead ?? [];
@@ -397,7 +397,6 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
     wholeMonth: search.cal === CLIENTS_WHOLE_MONTH_VALUE,
   }));
   if (meetingsRead.error) logQueryError('VendorCustomersPage.meetings', meetingsRead.error, { vendorProfileId }, 'graceful_degrade');
-  if (unreadRead.error) logQueryError('VendorCustomersPage.unread', { message: unreadRead.error }, { vendorProfileId }, 'graceful_degrade');
   const meetings: ClientMeeting[] = ((meetingsRead.data ?? []) as {
     appointment_id: string;
     event_id: string;
@@ -825,25 +824,61 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
   const rosterIncomplete =
     !threadsRead.complete || !evRead.complete || Boolean(evRead.error) || eventRowsErrorSeen;
   const outsideIncomplete = !blocksRead.complete;
-  /** "3" · "12+" when a read fell short · null (couldn't load) when it fell short with nothing to show. */
-  const doorValue = (k: CustomersDoorKey): string | null => {
-    if (k === 'booked' && monthRead) return monthCount === null ? null : formatCount(monthCount);
-    const n = doorCount(k);
-    const short = rosterIncomplete || (k === 'booked' && outsideIncomplete);
-    if (!short) return formatCount(n);
-    return n > 0 ? `${formatCount(n)}+` : null;
-  };
 
   // The count the address names (`?door=` — the old `talking` is Asking now —, an older `?lane=`, a new outside
   // booking's `?block=`), else none: every event.
   const urlDoor = customersDoorOf(search);
 
   const sp = search as Record<string, string | undefined>;
+  /*
+    🏷 THE STATUS WORD'S MONEY (five tabs, 1 Dec): Money's own picture and its own badges (`moneyBadge`) — Overdue, and
+    Due today / Due soon = To collect — never a second money rule here. A payday read that fell short says so over the
+    list, and no row claims a money state it did not read.
+  */
+  const picture = moneyPicture(paydayIncomplete ? null : paydayRows, 'all', todayIso);
+  const NO_OWE = { overdue: false, collect: false };
+  const owesNow = new Map<string, { overdue: boolean; collect: boolean }>();
+  for (const row of picture.rows) {
+    const w = row.badge?.word;
+    const was = owesNow.get(row.eventId) ?? NO_OWE;
+    owesNow.set(row.eventId, { overdue: was.overdue || w === 'Overdue', collect: was.collect || w === 'Due today' || w === 'Due soon' });
+  }
+  /*
+    💬 UNREAD FIRST (owner 1 Dec 2026): ONE row per unread chat, newest message first, on top of the plain list; while a
+    client sits there it is not repeated under its date. A search or a Show and sort choice draws the plain matches
+    instead (the group is the inbox, not a filter result). A refused read draws no group and says so.
+  */
+  const clientsUnread = await clientsUnreadRead;
+  const threadById = new Map(threads.map((t) => [t.thread_id, t]));
+  const unreadEventIds = new Set([...clientsUnread.threads.keys()].map((id) => threadById.get(id)?.event_id).filter(Boolean) as string[]);
+  const unreadOnTop = !search.q && clientsChoiceApplied(choice, clientsCtx.agent) === 0;
+  const derivedByEvent = new Map(derived.map((r) => [r.eventId, r]));
+  const unreadClientRows: UnreadClientRow[] = [...clientsUnread.threads.entries()]
+    .sort((a, b) => b[1].at.localeCompare(a[1].at))
+    .map(([threadId, u]) => {
+      const eventId = threadById.get(threadId)?.event_id ?? null;
+      const r = eventId ? derivedByEvent.get(eventId) : undefined;
+      const type = eventId ? eventTypeByEvent.get(eventId) : null;
+      const kind = type && type !== 'unspecified' ? eventTypeLabel(type) : null;
+      const service = eventId ? cardOfEvent(eventId)?.title?.trim() || null : null;
+      return {
+        threadId,
+        // Every way into a conversation lands on the picked client's Chat — the one door (`supplierChatHref`).
+        href: routes.vendorDashboard.messages.detail(threadId, eventId),
+        name: (r?.identityRevealed ? r.title : null) ?? (eventId ? eventNameByEvent.get(eventId) : null) ?? 'A client',
+        date: r ? (r.eventDate ?? r.onlyCandidateDate ?? null) : eventId ? (eventDateByEvent.get(eventId) ?? null) : null,
+        line: [kind, service].filter(Boolean).join(' · '),
+        status: r ? clientStatusOf(r.lane, owesNow.get(r.eventId) ?? NO_OWE) : null,
+        preview: u.preview,
+      };
+    });
   const decorate = (r: PipelineCustomer): RosterRow => {
     const t = threadByEvent.get(r.eventId);
     const type = eventTypeByEvent.get(r.eventId);
     return {
       ...r,
+      status: clientStatusOf(r.lane, owesNow.get(r.eventId) ?? NO_OWE),
+      service: cardOfEvent(r.eventId)?.title?.trim() || null,
       note: moneyNote(r, moneyByEvent.get(r.eventId) ?? null, paydayIncomplete),
       kind: type && type !== 'unspecified' ? eventTypeLabel(type) : null,
       quoted: false,
@@ -866,7 +901,8 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
       const subset = { ...noLanes };
       // This month: the month's booked events, whatever lane each sits in now (a day earlier this month may be Done).
       if (k === 'booked' && monthIds) for (const l of CUSTOMER_LANES) subset[l] = lanes[l].filter((r) => monthIds.has(r.eventId));
-      else for (const l of DOOR_LANES[k]) subset[l] = lanes[l];
+      // The plain list leaves out the clients the Unread group already draws on top (they come back once read).
+      else for (const l of DOOR_LANES[k]) subset[l] = k === 'all' && unreadOnTop ? lanes[l].filter((r) => !unreadEventIds.has(r.eventId)) : lanes[l];
       return [
         k,
         rosterView(subset, {
@@ -934,7 +970,7 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
   const allTotal = CUSTOMERS_DOORS.reduce((n, k) => n + doorCount(k), 0);
 
   const DOOR_EMPTY: Record<CustomersListKey, string> = {
-    all: 'No events yet. When somebody asks about a date, or books you, their event shows up here — the ones waiting on you first.',
+    all: 'No clients yet. New inquiries and bookings show here, by date.',
     asking: 'Nobody is asking right now. When somebody asks about a date, their event shows up here first.',
     booked: 'No bookings yet. A booking from outside Setnayan goes here too — add it with Add.',
     done: 'No finished events yet.',
@@ -961,6 +997,12 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
         k,
         <>
           {k === 'booked' ? <BookedMonthScope thisMonth={monthScoped} /> : null}
+          {k === 'all' && unreadOnTop ? <ClientsUnreadRows rows={unreadClientRows} /> : null}
+          {k === 'all' && !clientsUnread.measured ? (
+            <p role="status" className="pt-3 text-sn-13 text-warn" data-clients-unread-unread="">
+              Couldn&rsquo;t read which chats are unread. Reload the page to try again.
+            </p>
+          ) : null}
           <CustomersRoster
             rows={v.paged.items}
             paged={v.paged}
@@ -975,6 +1017,9 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
             anchor={null}
             // 🧾 A6-35 (final check 25 Nov): the month's read fell short (the tile says couldn't load) → the list says so too,
             // never "No events booked this month." under a tile that could not count them.
+            framed={choice.group === 'month'}
+            // Every client is in the Unread group above: nothing more to list (no "no clients" under a full group).
+            hidden={k === 'all' && unreadOnTop && v.paged.total === 0 && unreadClientRows.length > 0}
             emptyLine={
               doorTotal(k) === 0
                 ? monthScoped
@@ -1067,32 +1112,20 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
 
   // One screen, one toast: an outside client's Add / Remove, or any of the month's tools (Build 2 #43a).
   const notice = search.notice ? (EVENTS_NOTICES[search.notice] ?? DATES_NOTICES[search.notice]) : undefined;
-  /*
-    🧮 THE TILES (v113, spec §9 #7; owner 2026-11-08): Booked · Schedules · Asked · To collect, then Overdue (n) › and
-    Unread (n) › under the row. Each shows its list IN PLACE. "Done" left the row and stays a list — Show & sort's Done
-    (spec §10). Money's figures are Money's own picture (`moneyPicture`), never re-added here.
-  */
-  const picture = moneyPicture(paydayIncomplete ? null : paydayRows, 'all', todayIso);
-  const unreadRows = unreadEvents(narrowed, unreadRead.countByThread);
-  const unreadFailed = Boolean(unreadRead.error) || !unreadRead.complete;
-  const doors: CustomersDoor[] = [
-    { key: 'booked', value: doorValue('booked'), word: monthIds ? 'booked this month' : 'booked', dot: 'booked' },
-    { key: 'asking', value: doorValue('asking'), word: 'asked', hot: doorCount('asking') > 0, dot: 'asking' },
-    { key: 'collect', value: toCollectTileWords(picture.totals), word: 'to collect' },
-  ];
-  const overdue = overdueRead(picture.totals);
-  const quick: CustomersQuick[] = [
-    { key: 'overdue', word: 'Overdue', value: overdue ? countWords(overdue) : null, zero: overdue?.n === 0 },
-    {
-      key: 'unread',
-      word: 'Unread',
-      value: countWords({ n: unreadRows.length, complete: !unreadFailed, failed: unreadFailed }),
-      zero: !unreadFailed && unreadRows.length === 0,
-    },
-  ];
   const nameOfEvent = (eventId: string) =>
     listed.find((r) => r.eventId === eventId)?.title ?? eventNameByEvent.get(eventId) ?? 'A client';
-  const tilePanels: Record<string, ReactNode> = {
+  const coordinating = await coordinatingRead;
+  /*
+    ⇅ SHOW AND SORT › SHOW (five tabs, owner 1 Dec 2026 — the tiles, Overdue/Unread pills and the two folds LEFT the face):
+    every other list the face used to carry is one Show pick away, drawn here and shown in place (`CustomersPin`).
+      · To collect / Overdue — Money's own payment rows (`PaymentsList`), unchanged.
+      · Unread — the same rows as the Unread group on top.
+      · Archived — the "Archived and closed chats" fold, with the won / lost roll-up (was `OtherChatsFold` at the foot).
+      · Notes kept — the kept notes (was `KeptNotesFold` at the foot).
+      · Coordinating — this person's coordinator seats (was Today's "Events you run").
+      · Schedules — the meetings still to come.
+  */
+  const showPanels: Record<string, ReactNode> = {
     schedules: <MeetingsList meetings={meetings} nameOf={nameOfEvent} failed={meetingsFailed} />,
     collect: (
       <PaymentsList
@@ -1110,24 +1143,69 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
         empty="Nothing overdue."
       />
     ),
-    unread: (
-      <UnreadList
-        rows={unreadRows}
-        countOf={(t) => unreadRead.countByThread.get(t) ?? 0}
-        failed={unreadFailed}
-      />
+    unread: !clientsUnread.measured ? (
+      <p role="status" className="py-4 text-sn-13 text-warn" data-clients-unread-unread="">
+        Couldn&rsquo;t read which chats are unread. Reload the page to try again.
+      </p>
+    ) : unreadClientRows.length > 0 ? (
+      <ClientsUnreadRows rows={unreadClientRows} />
+    ) : (
+      <p className="py-4 text-sn-14 text-[color:var(--m-slate-2)]" data-clients-unread-none="">
+        Every chat is read.
+      </p>
+    ),
+    // Drawn only from a threads read that happened — after a refusal "no archived chats" would be a false "none".
+    archived:
+      threadsRead.complete || others.length > 0 ? (
+        <OtherChatsFold
+          paged={othersPage}
+          keepParams={keepParamsFrom(sp, ['opage', 'notice', 'add', 'gear'])}
+          returnTo={routes.vendorDashboard.customers({ door: 'asking' })}
+          rollup={<InquiryOutcomesRollup rollup={outcomeRollup} />}
+          incomplete={!threadsRead.complete}
+        />
+      ) : (
+        <p role="status" className="py-4 text-sn-13 text-warn">
+          Couldn&rsquo;t read your archived chats. Reload the page to try again.
+        </p>
+      ),
+    // A refused read says so; a read that found none says that, never an empty fold.
+    notes: !keptNotesMeasured ? (
+      <p role="status" className="py-4 text-sn-13 text-warn">
+        Couldn&rsquo;t read your kept notes. Reload the page to try again.
+      </p>
+    ) : keptNotes.length > 0 ? (
+      <KeptNotesFold notes={keptNotes.map((n) => ({ noteId: n.note_id, body: n.body, createdAt: n.created_at }))} />
+    ) : (
+      <p className="py-4 text-sn-14 text-[color:var(--m-slate-2)]" data-clients-notes-none="">
+        No notes kept. A note stays here when its event is deleted.
+      </p>
+    ),
+    coordinating: !coordinating.measured ? (
+      <p role="status" className="py-4 text-sn-13 text-warn">
+        Couldn&rsquo;t read the events you run. Reload the page to try again.
+      </p>
+    ) : coordinating.events.length > 0 ? (
+      <div className="pt-2" data-clients-coordinating="">
+        <EventsYouRunRows events={coordinating.events} where="events" />
+      </div>
+    ) : (
+      <p className="py-4 text-sn-14 text-[color:var(--m-slate-2)]" data-clients-coordinating-none="">
+        No events you run. When a couple makes you their coordinator, the event shows here.
+      </p>
     ),
   };
-  const panels: Record<string, ReactNode> = { ...rosterPanels, ...tilePanels };
+  const panels: Record<string, ReactNode> = { ...rosterPanels, ...showPanels };
 
   const monthPart = await monthPartRead;
   return (
     <>
       {notice ? <SupplierToast text={notice.text} tone={notice.tone} retry={notice.retry} retryHref="/vendor-dashboard/customers" /> : null}
 
-      {/* 🖥 MAXIMIZE THE SCREEN (owner 2026-10-29) — THE TWO COLUMNS (supplier dashboard v13): from 701 the events sit
-          left and the opened event is drawn right (`CustomersPin` → `SupplierOpenScope`); the chats not on the list and
-          the kept notes follow the list in the left column. On a phone, one column and a row opens in place. */}
+      {/* 🗂 FIVE TABS (owner 1 Dec 2026, drawing `supplier_five_tabs_2026-12-01` clients): the face is ONE list — the
+          Unread group, then This week · <Month> · … · Earlier. The month, the week strip, the segment picker and the
+          tiles left it: the month is the thumb row's calendar button, every filter is Show and sort. From 701 the
+          opened client still sits in the right column (`SupplierOpenScope`). */}
       {/* `#customers` is where the search and every old roster link land; the chats this list opens come back here. */}
       <div id="customers" className="min-w-0 scroll-mt-24" data-customers-events="">
         <ChatOriginMark />
@@ -1136,55 +1214,26 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
           seg="events"
           hrefs={CUSTOMER_SEGMENT_HREFS}
           title={{}}
-          month={monthPart.month}
-          doors={doors}
           panels={panels}
-          quick={quick}
           initial={initialDoor}
           gear={
             <CustomersSettings
-              body={
-                // 🧹 Not available · Waiting list · QR codes live in ⚙ › Teams and days now (owner "Yes, all three", 19 Nov, Q2).
-                search.gear === '1' ? <CustomersSettingsBody seg="events" search={search} daysTools={monthPart.folds} /> : null
-              }
+              body={search.gear === '1' ? <CustomersSettingsBody seg="events" search={search} daysTools={monthPart.folds} /> : null}
             />
           }
-          columns={{ rest: 'No events here yet. When somebody asks about a date, or books you, their event shows up here.' }}
+          columns={{ rest: 'No clients here yet. New inquiries and bookings show here, by date.' }}
           between={
-            <>
-              <EventsHeading />
-              {paydayIncomplete ? (
-                <p role="status" className="mb-2 text-[13px] text-ink/70">
-                  Some payments couldn&rsquo;t load, so your customers&rsquo; money lines say so instead of a figure.
-                  Reload the page to try again.
-                </p>
-              ) : null}
-            </>
-          }
-          after={
-            <div className="mt-6 space-y-2" data-customers-side="">
-              {/* Drawn only from a threads read that happened — after a refusal it would be a false "none". */}
-              {threadsRead.complete || others.length > 0 ? (
-                <OtherChatsFold
-                  paged={othersPage}
-                  keepParams={keepParamsFrom(sp, ['opage', 'notice', 'add', 'gear'])}
-                  returnTo={routes.vendorDashboard.customers({ door: 'asking' })}
-                  rollup={<InquiryOutcomesRollup rollup={outcomeRollup} />}
-                  incomplete={!threadsRead.complete}
-                />
-              ) : null}
-              {/* KEPT NOTES — drawn ONLY from a read that happened AND found some: an empty fold would be noise, and
-                  after a refused read a false "none". */}
-              {keptNotesMeasured && keptNotes.length > 0 ? (
-                <KeptNotesFold notes={keptNotes.map((n) => ({ noteId: n.note_id, body: n.body, createdAt: n.created_at }))} />
-              ) : null}
-            </div>
+            paydayIncomplete ? (
+              <p role="status" className="mb-2 text-sn-13 text-[color:var(--m-slate-2)]">
+                Some payments couldn&rsquo;t load, so a client may show Booked while a payment is due. Reload the page to try
+                again.
+              </p>
+            ) : null
           }
         />
       </div>
 
-      {/* 📱 THE THUMB ROW (v113 `thumb()`, Build 2 #43d): Search clients · ⇅ Show & sort · ＋ Add, each its own glass.
-          "Check a date" left it: the month is on this screen and a picked day's bar says what the day holds. */}
+      {/* 📱 THE THUMB ROW (drawing clients): search · the month · Show and sort, each its own glass. */}
       <SupplierThumbRow
         name="events"
         label="Customer tools"
@@ -1207,6 +1256,15 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
             right={[
               {
                 node: (
+                  <ClientsMonthSheet
+                    month={monthPart.month}
+                    keep={keepParamsFrom(sp, ['from', 'page', 'notice', 'add', 'gear', 'seg', 'cal', 'm'])}
+                    startOpen={monthOnArrival(sp)}
+                  />
+                ),
+              },
+              {
+                node: (
                   <ClientsShowSort
                     choice={choice}
                     initialShow={initialDoor}
@@ -1216,8 +1274,9 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
                     agent={clientsCtx.agent}
                     hasBranches={hasBranches}
                     shown={narrowed.length}
-                    keep={keepParamsFrom(sp, ['svc', 'st', 'client', 'who', 'group', 'sort', 'page', 'notice', 'add', 'gear'])}
+                    keep={keepParamsFrom(sp, ['svc', 'st', 'client', 'who', 'group', 'sort', 'from', 'page', 'notice', 'add', 'gear'])}
                     schedules={scheduleScopeOptions(monthPart.month)}
+                    today={todayIso}
                   />
                 ),
               },
@@ -1467,7 +1526,7 @@ async function customersMonth({
     head: (
       <>
         {blocksIncomplete ? (
-          <p role="status" className="mb-3 text-[13px]" style={{ color: 'rgb(var(--color-warn))' }}>
+          <p role="status" className="mb-3 text-[13px] text-warn">
             Some of your blocked dates couldn&rsquo;t load, so a date you closed may show as open
             here. Reload the page to try again.
           </p>
@@ -1507,7 +1566,8 @@ async function customersMonth({
             datesMeasured: upcomingWaitlistRead.ok,
             dates: upcomingWaitlistRead.groups.map((w) => ({ ...w, picked: pickedByDate.get(w.requestedDate) ?? 0 })),
           }}
-          qrHref="/vendor-dashboard/invite?mode=locked"
+          // 🗂 Five tabs (1 Dec): every QR's one home is Shop › Promote › My QRs — no QR door in Clients ⚙.
+          qrHref={null}
           blockAdd={<BlockDateAdd pools={pools.map((p) => ({ poolId: p.poolId, label: p.label }))} action={addManualBlock} today={todayIso} month={month} />}
           actions={DATES_ACTIONS}
         />
@@ -1791,17 +1851,17 @@ async function CustomersDay({ day, search }: { day: string; search: Awaited<Prop
     <>
       {notice ? <SupplierToast text={notice.text} tone={notice.tone} retry={notice.retry} retryHref={daySheetHref(day)} /> : null}
       {!blocksRead.complete ? (
-        <p role="status" className="mb-3 text-[13px]" style={{ color: 'rgb(var(--color-warn))' }}>
+        <p role="status" className="mb-3 text-[13px] text-warn">
           Some of your blocked dates couldn&rsquo;t load, so this day may show as open. Reload the page to try again.
         </p>
       ) : null}
       {!waitlistRead.ok ? (
-        <p role="status" className="mb-3 text-[13px]" style={{ color: 'rgb(var(--color-warn))' }} data-dates-day-waitlist-unread="">
+        <p role="status" className="mb-3 text-[13px] text-warn" data-dates-day-waitlist-unread="">
           This day&rsquo;s waiting list couldn&rsquo;t load, so couples waiting for it may not show. Reload the page to try again.
         </p>
       ) : null}
       {dayStates === null ? (
-        <p role="status" className="mb-3 text-[13px]" style={{ color: 'rgb(var(--color-warn))' }} data-dates-day-unread="">
+        <p role="status" className="mb-3 text-[13px] text-warn" data-dates-day-unread="">
           This day&rsquo;s hold couldn&rsquo;t load, so a day you held may show as open. Reload the page to try again.
         </p>
       ) : null}

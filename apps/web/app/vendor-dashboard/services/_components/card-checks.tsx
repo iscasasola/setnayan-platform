@@ -176,7 +176,7 @@ export function ServiceMismatchNote({
   if (!mismatch) return null;
   return (
     <div data-card-check="service">
-      <p role="alert" className={NOTE} style={DANGER}>
+      <div role="alert" className={NOTE} style={DANGER}>
         <span className="min-w-0 flex-1">{serviceMismatchLine(mismatch, categoryLabel)}</span>
         <InfoTip label="" ariaLabel="About filing a card" align="end">
           <span className="block font-semibold">One card, one service</span>
@@ -186,7 +186,7 @@ export function ServiceMismatchNote({
           </span>
           {moveWhy ? <span className="mt-1 block text-[color:var(--m-slate-2)]">{moveWhy}</span> : null}
         </InfoTip>
-      </p>
+      </div>
       {onMove && !moveWhy ? (
         <div>
           <ActionButton tone="neutral" icon={MoveRight} label={`Move to ${mismatch.says.label}`} onClick={() => onMove(mismatch.says.key)} className="!h-11" />

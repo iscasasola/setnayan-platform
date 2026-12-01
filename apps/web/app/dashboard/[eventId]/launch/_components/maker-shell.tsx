@@ -48,7 +48,7 @@ import {
   type MakerVenuePictures,
 } from './maker-context';
 import { DETAILS_FIRST_ITEM, DETAILS_LT_SECTION_FIRST, detailsLtSection, isDetailsItemKey, isPrintsItem, movedPageItem, type DetailsItemKey, type DetailsLtSection } from '@/lib/maker-details-items';
-import { makerCameBackToItself, makerDoorLanding, makerLoadNow, makerResumeKey, noteMakerResume, takeMakerResume } from '@/lib/maker-resume';
+import { makerCameBackToItself, makerDoorLanding, makerDoorNeedsTiles, makerLoadNow, makerResumeKey, noteMakerResume, takeMakerResume } from '@/lib/maker-resume';
 import { makerGuestPages } from '@/lib/maker-guest-pages';
 import { SEE_AS, SEE_AS_EDITING, type SeeAs, type SeeAsRoleRow } from '@/lib/see-as';
 import { MAKER_PLAY_SCENE_EVENT, OpenLivePageLink, PreviewStageLink } from './maker-play-menu';
@@ -909,6 +909,9 @@ export function MakerShell({
        new version had arrived; the reload was treated as a door and dropped him on Studio's tiles). A page that
        came back to itself is put back where it was: on the stage, or in the Studio tool it had open. One-shot. */
     const back = cameBack.current && Date.now() < cameBack.current.until ? cameBack.current : null;
+    /* ⏳ A door that names an editor waits for the tiles (`late`) — decided on `[]` it fell to the stage. `studio` is in
+       the deps, so this runs again the moment they land (`makerDoorNeedsTiles`, Mood Board door 1 Dec 2026). */
+    if (latePending && makerDoorNeedsTiles(back, studioTileOfItem(new URLSearchParams(window.location.search).get('item') ?? detailsItem))) return;
     cameBack.current = null;
     /* 🧭 Studio is gone (2026-11-10): an old door that names a page's item lands on that page's editor, risen; any other
        lands on the stage — never on a Studio home (`makerDoorLanding`). The item is the ADDRESS's (`?item=`, written by
@@ -926,7 +929,7 @@ export function MakerShell({
       if (land.at !== 'look') setDetailsDoor((n) => n + 1);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the item is read once, at the door; a later pick is not a door
-  }, [side, selection, select, studio]);
+  }, [side, selection, select, studio, latePending]);
   /* 🔁 …and the note that makes it possible: where the Maker is, kept as it changes (this tab only). */
   useEffect(() => {
     if (!restored.current) return;
@@ -1276,6 +1279,8 @@ export function MakerShell({
                   pending: latePending,
                   guestsSee: () => window.dispatchEvent(new Event(MAKER_OPEN_GUESTS_SEE_EVENT)),
                   gifts: giftsTile ? { line: giftsTile.status, open: () => openStudio('gifts') } : null,
+                  /* 🎨 Event info's Mood Board row opens the board here, in place — never a link under a mounted Maker. */
+                  mood: studio?.tiles.some((t) => t.key === 'mood') ? () => openStudio('mood') : null,
                   /* 🖨 Prints left the ⚙ for Hub › Tools (1 Dec 2026, drawing H1 "Hub ⚙ loses … Prints → Tools"): one door. */
                   prints: hubFace ? null : { href: printsPageHref(eventId) },
                   /* ↺ History moved in from the bar (20 Nov) — the draft bar registered it (`MakerDraftDoor.history`). */

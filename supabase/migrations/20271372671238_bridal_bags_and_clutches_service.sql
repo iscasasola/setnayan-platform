@@ -33,6 +33,8 @@
 -- The code fallback (lib/taxonomy.ts TAXONOMY_MAP) gets the same row in the
 -- same PR, because getTaxonomy() serves it if the read fails.
 --
+-- It also gets its approved starting What's included list (service_included_templates), like every live service.
+--
 -- RLS / GRANTS: unchanged — rows in tables that already have RLS (public read,
 -- admin write). No new table, function or view.
 -- ============================================================================
@@ -50,6 +52,17 @@ ON CONFLICT (canonical_service) DO NOTHING;
 INSERT INTO public.canonical_service_schemas (canonical_service, display_name_en)
 VALUES ('bridal_bags_clutches', 'Bridal bags & clutches')
 ON CONFLICT (canonical_service) DO NOTHING;
+
+-- Its approved starting What's included list (owner 18 Nov: every live service opens with its basics), in the same
+-- table and state as its siblings' (20271351904391: is_proposal FALSE, sort_order 0). Shaped like
+-- `bridal_headpiece`'s: one style choice, then plain lines a bag or clutch shop includes. No amounts (the table's
+-- CHECK refuses one); `basis` none on every row.
+INSERT INTO public.service_included_templates (canonical_service, name, rows, source, is_proposal, sort_order)
+VALUES
+  ('bridal_bags_clutches', 'Bridal bag / clutch basics',
+   '[{"name": "Style", "kind": "choice", "basis": "none", "options": ["Clutch", "Pouch", "Wristlet"]}, {"name": "Colour matching", "kind": "plain", "basis": "none"}, {"name": "Customisation", "kind": "plain", "basis": "none"}, {"name": "Strap or chain", "kind": "plain", "basis": "none"}, {"name": "Dust bag or gift box", "kind": "plain", "basis": "none"}]'::jsonb,
+   'ph_norms', FALSE, 0)
+ON CONFLICT DO NOTHING;
 
 -- ── post-conditions ─────────────────────────────────────────────────────────
 DO $guard$
@@ -78,6 +91,14 @@ BEGIN
        AND coarse_category IS NOT NULL
   ) THEN
     RAISE EXCEPTION 'refusing to apply: jewelleries_accessories does not reach a wedding or has no coarse category';
+  END IF;
+
+  -- (3) a supplier who starts a card for it opens with an approved What's included list.
+  IF NOT EXISTS (
+    SELECT 1 FROM public.service_included_templates
+     WHERE canonical_service = 'bridal_bags_clutches' AND NOT is_proposal
+  ) THEN
+    RAISE EXCEPTION 'refusing to apply: bridal_bags_clutches has no approved starting What''s included list';
   END IF;
 END;
 $guard$;

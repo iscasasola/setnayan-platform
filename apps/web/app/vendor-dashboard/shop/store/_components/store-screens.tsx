@@ -980,7 +980,7 @@ function ToolItem({ d, toolKey }: { d: StoreData; toolKey: string }) {
         )}
       </div>
       {/* 🛠 A maker in a paid term: pay the next month or year here (it starts when this one ends). No auto-renew. */}
-      {maker && s.kind === 'owned' && !s.trial && !sub ? (
+      {maker && s.kind === 'owned' && !s.trial && !sub && !declined ? (
         <div className="mt-3" data-store-renew="">
           {s.renewing ? (
             <ToolChip tone="wait">Next period in review</ToolChip>
@@ -1030,7 +1030,7 @@ function ToolItem({ d, toolKey }: { d: StoreData; toolKey: string }) {
       <ToolSection label="Information" data="store-info">
         <InfoTable
           rows={[
-            { k: 'Price', v: isMakerStoreTool(tool.key) ? withTrialWords(trialOpen, makerCatalogPriceWords(tool.key, d.tools, php, true)) : s.kind === 'buy' ? `${php(s.price)} one-time` : priceWord(s) },
+            { k: 'Price', v: isMakerStoreTool(tool.key) ? withTrialWords(trialOpen && !declined, makerCatalogPriceWords(tool.key, d.tools, php, true)) : s.kind === 'buy' ? `${php(s.price)} one-time` : priceWord(s) },
             ...(trialRuns ? [{ k: 'Status', v: `Free trial to ${trialDayWords(trialRuns)}` }] : []),
             ...(declined && cardSub
               ? [

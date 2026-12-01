@@ -11,6 +11,8 @@
   Both removed, so the Play Data safety form can truthfully say "location: not collected".
 - **versionCode 2 → 3**, versionName stays `1.0` (iPhone is 1.0). A fresh number so the first Play upload can
   never collide with the September bundle.
+- **CI**: `build-android.yml` now asks `setup-android` for `platform-tools` only. Its default also asked for the
+  retired `tools` package, which sdkmanager now refuses (exit 1), so every build died before compiling.
 - Guard: `apps/web/lib/the-android-app-matches-the-iphone.test.ts` (mic · launch colour · no location · Android announces
   sign-in but never the store or push token — it has no Play Billing and no FCM, so the store shell keeps hiding
   every paid digital feature).

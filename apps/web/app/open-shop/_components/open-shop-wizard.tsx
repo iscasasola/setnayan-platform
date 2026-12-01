@@ -916,6 +916,16 @@ export function OpenShopWizard({
                     {coordinating && coordinationLeaves.length > 0 ? (
                       // 🚪 Door C: Coordination pre-picked — ONE dropdown for the main service (owner 19 Nov).
                       <span className="grid gap-2" data-onboarding-coordination="">
+                        {/* PC1: what you do is already picked — Coordination — and the dropdown names which kind. */}
+                        <span className="flex min-h-11 items-center gap-3 text-sn-base" data-onboarding-coordination-picked="">
+                          <b className="min-w-0 flex-1 font-medium" style={{ color: 'var(--m-ink)' }}>
+                            Coordination
+                          </b>
+                          <span className="inline-flex items-center gap-1 text-sn-md font-medium" style={{ color: 'rgb(var(--color-ok))' }}>
+                            <Check aria-hidden className="h-3.5 w-3.5" strokeWidth={2.5} />
+                            Picked
+                          </span>
+                        </span>
                         <PickMenu
                           label="Your main coordination service"
                           value={service}

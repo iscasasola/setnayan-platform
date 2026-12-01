@@ -80,50 +80,37 @@ test('the phone box says the approved sentence, whichever way the number was ref
 
 /* ── the order: 1 Name · 2 What you do · 3 Where you are · 4 About you · 5 Your account (prototype v16) ──────────── */
 
-test('five screens in the approved order, the account SECOND (supplier onboarding, owner 19 Nov)', () => {
-  // 🚪 SUPERSEDES "the account LAST" (2026-11-06): the owner's 19 Nov approval puts Create account second, and every
-  // box the five steps held moves onto Open your shop or into a sheet of Check your shop. Each box is pinned to ITS
-  // panel by the panel's own `data-onboarding-fact`.
-  const fact = (f: string) => {
-    const at = WIZARD.indexOf(`data-onboarding-fact="${f}"`);
-    assert.ok(at > 0, `no ${f} panel`);
-    const next = WIZARD.indexOf('data-onboarding-fact="', at + 10);
-    return WIZARD.slice(at, next > 0 ? next : WIZARD.indexOf('data-onboarding-check'));
+// 🔁 RETARGETED 2026-12-01 — owner: the sign-up is TWO steps ("we want to make it simpler" · "just search or search
+// manually" · "yes, pin after opening"; prototype `open_shop_two_steps_2026-12-01.html`). Every box the door still asks sits on
+// ONE of two panels, pinned by the panel's own `data-open-shop-page`; what moved to after opening is asserted ABSENT.
+test('two screens in the approved order — 1 · Your shop, 2 · Your account (owner 2026-12-01)', () => {
+  const panel = (p: 'shop' | 'account') => {
+    const at = WIZARD.indexOf(`data-open-shop-page="${p}"`);
+    assert.ok(at > 0, `no ${p} panel`);
+    return WIZARD.slice(at, p === 'shop' ? WIZARD.indexOf('data-open-shop-page="account"') : WIZARD.indexOf('data-open-shop-bar=""'));
   };
-  assert.match(fact('name'), /name="shop_name"/);
-  assert.match(fact('categories'), /<ServicePicker\b/);
-  assert.match(fact('categories'), /<ServiceCards\b/);
-  assert.match(fact('events'), /<EventTiles\b/);
-  assert.match(fact('events'), /<ServicesAtEvents\b/);
-  assert.match(fact('where'), /<CityPin\b/);
-  // Contact person: name · role (free text → the shipped `contact_position`, optional); the number is its own sheet.
-  assert.match(fact('contact'), /name="contact_name"/);
-  // 🚪 PB2 (19 Nov fix): the role sits on the account screen ("Your role · Owner"); signed in — no account screen — it
-  // stays in the Contact sheet. ONE box (`roleBox`), mounted in one place or the other.
-  assert.match(WIZARD, /const roleBox = \([\s\S]{0,600}name="contact_position"/);
-  assert.match(fact('contact'), /\{guest \? null : roleBox\}/);
-  assert.match(WIZARD, /\{guest \? roleBox : null\}/);
-  assert.match(fact('number'), /<PhoneField\b/);
-  const account = WIZARD.slice(WIZARD.indexOf("step === ACCOUNT_STEP ? 'space-y-4'"), WIZARD.indexOf('data-onboarding-check'));
-  for (const name of ['contact_email', 'password']) assert.match(account, new RegExp(`name="${name}"`));
-  assert.match(account, /name=\{TERMS_FIELD\}/);
-  // Gone from the door: the logo upload, any role LIST (none exists to reuse).
-  assert.doesNotMatch(WIZARD, /<FileUpload\b/);
-  // 🗓 FLIPPED 1 Dec 2026 — owner "Ask it in signup" (DECISION_LOG 48fb86cf). "In business since" left the door on
-  // 6 Nov, but the basic-setup hold (`lib/basic-setup-gate.ts`) still counts it, so every new shop opened locked out
-  // of its own Shop page. It is back as a REQUIRED row of Check your shop, drawn with Your details' own box.
-  assert.match(fact('since'), /<InBusinessSinceInput\b/);
-  assert.match(fact('since'), /id="open-shop-in_business_since_year"/);
+  const shop = panel('shop');
+  const account = panel('account');
+  for (const box of [/name="shop_name"/, /<ServicePicker\b/, /name="location_city"/, /<PhoneField\b/, /<InBusinessSinceInput\b/, /<VenueSizeFields\b/]) {
+    assert.match(shop, box, `step 1 lost ${box}`);
+  }
+  assert.match(shop, /id="open-shop-in_business_since_year"/);
+  for (const box of [/name="contact_name"|\{nameBox\}/, /name="contact_email"/, /name="password"/, /name=\{TERMS_FIELD\}/, /name="contact_position"/, /<PillSelector<ShopRole>/]) {
+    assert.match(account, box, `step 2 lost ${box}`);
+  }
+  // Moved to after opening — not asked at the door.
+  for (const gone of [/<CityPin\b/, /<EventTiles\b/, /<ServicesAtEvents\b/, /<ServiceCards\b/, /<FirstCardDraft\b/, /<PlanOnLastScreen\b/, /<FileUpload\b/, /data-onboarding-fact=/]) {
+    assert.doesNotMatch(WIZARD, gone, `${gone} is back on the sign-up door`);
+  }
   assert.match(read('app/_components/in-business-since-input.tsx'), /name="in_business_since_year"/);
   assert.match(read('app/vendor-dashboard/shop/_components/editable-row.tsx'), /<InBusinessSinceInput\b/, 'Your details draws its own year box again');
-  // No role LIST either: the ONE dropdown on the door is Door C's coordination service (owner 19 Nov).
+  // The ONE dropdown on the door is Door C's coordination service (owner 19 Nov); the role is three chips, not a list.
   assert.equal((WIZARD.match(/<PickMenu\b/g) ?? []).length, 1, 'a second dropdown appeared on the door');
-  // PC1 (20 Nov): the "What you do · Coordination · Picked" row sits above it — a row, not a second control.
+  // PC1 (20 Nov): the "Coordination · Picked" row sits above it — a row, not a second control.
   assert.match(WIZARD, /data-onboarding-coordination="">\s*(?:\{\s*\}\s*)?<span[^>]*data-onboarding-coordination-picked=""[^]*?<\/span>\s*<\/span>\s*<PickMenu\s+label="Your main coordination service"/);
-  assert.match(WIZARD, /contact: 'Who couples will talk to\.'/);
-  assert.match(WIZARD, /2: guest \? ONBOARDING_HEADS\.account : \['Your shop’s email', 'Where couples and Setnayan reach your shop\.'\]/);
-  // Five segments in the step bar.
-  assert.match(WIZARD, /\(\[1, 2, 3, 4, 5\] as Step\[\]\)\.map\(\(n\) => \(\s*<div key=\{n\} className="h-1 flex-1/);
+  assert.match(WIZARD, /2: OPEN_SHOP_STEP_HEADS\.account,/);
+  // Two segments in the step bar.
+  assert.match(WIZARD, /\(\[1, 2\] as Step\[\]\)\.map\(\(n\) => \(\s*<div key=\{n\} className="h-1 flex-1/);
 });
 
 test('the server runs the same order, and refuses what the browser refuses', () => {
@@ -132,23 +119,26 @@ test('the server runs the same order, and refuses what the browser refuses', () 
     assert.ok(n > 0, `${s} is missing from becomeVendor`);
     return n;
   };
+  // 🔁 2026-12-01: step 1's boxes first (name · service · the events it posts · city · number · year), then step 2's
+  // (the contact name, the email), then the account is made.
   const order = [
     'OPEN_SHOP_ERRORS.shopName',
     'OPEN_SHOP_ERRORS.service',
     'OPEN_SHOP_ERRORS.events',
     'OPEN_SHOP_ERRORS.extraEvents',
-    'locationStepError({',
-    'OPEN_SHOP_ERRORS.contactName',
+    'openShopLocationError({',
+    'OPEN_SHOP_ERRORS.contactPhone',
     'OPEN_SHOP_ERRORS.inBusinessSince',
+    'OPEN_SHOP_ERRORS.contactName',
     'await createVendorAccountForShop(',
   ].map(i);
   assert.deepEqual([...order].sort((a, b) => a - b), order, 'becomeVendor checks the fields out of screen order');
-  // No confirmed pin → no shop (it used to require the city alone).
+  // A posted pin still keeps its rule (an unconfirmed one is refused); a missing pin is not refused (owner 2026-12-01).
   assert.match(ACTIONS, /hasPin: parseCoordPair\(formData\.get\('hq_latitude'\), formData\.get\('hq_longitude'\)\) !== null/);
   assert.match(ACTIONS, /confirmed: formData\.get\('location_confirmed'\) === 'yes'/);
-  assert.match(ACTIONS, /if \(locationError\) redirect\('\/open-shop\?step=3&error=' \+ encodeURIComponent\(locationError\)\)/);
+  assert.match(ACTIONS, /if \(locationError\) redirect\('\/open-shop\?step=1&error=' \+ encodeURIComponent\(locationError\)\)/);
   // No events → refused; the silent ['wedding'] fallback is gone.
-  assert.match(ACTIONS, /if \(submittedEventTypes\.length === 0\)\s*redirect\('\/open-shop\?step=3&error=' \+ encodeURIComponent\(OPEN_SHOP_ERRORS\.events\)\)/);
+  assert.match(ACTIONS, /if \(submittedEventTypes\.length === 0\)\s*redirect\('\/open-shop\?step=1&error=' \+ encodeURIComponent\(OPEN_SHOP_ERRORS\.events\)\)/);
   assert.doesNotMatch(ACTIONS, /:\s*\['wedding'\]/, 'an empty event set is quietly turned into weddings again');
 });
 
@@ -161,17 +151,19 @@ test('?as=coordinator opens on COORDINATOR_TRADE_SERVICES — read from the cons
   assert.match(PICKER, /Coordination services/);
   assert.match(PICKER, /Not a coordinator\?/);
   assert.match(PICKER, /Search all services/);
-  // 🚪 19 Nov: the coordinator door's first screen is Open your shop, Coordination pre-picked (`supplier-onboarding`).
-  assert.match(WIZARD, /1: coordinator \? OPEN_YOUR_COORDINATION_HEAD : OPEN_YOUR_SHOP_HEAD/);
-  assert.match(WIZARD, /onSearchAll=\{\(\) => setAllServices\(true\)\}/);
+  // 🔁 2026-12-01: step 1 is "Your coordination shop", Coordination pre-picked in the ONE dropdown, read from the constant.
+  assert.match(WIZARD, /1: coordinator \? OPEN_SHOP_STEP_HEADS\.coordination : OPEN_SHOP_STEP_HEADS\.shop/);
+  assert.match(WIZARD, /const set = new Set\(COORDINATOR_TRADE_SERVICES\);/);
+  assert.match(WIZARD, /label="Not a coordinator\? Search all services"\s*onClick=\{\(\) => \{\s*setAllServices\(true\);/);
 });
 
+// 🔁 RETARGETED 2026-12-01 (owner: "Events you serve · all are ticked by default anyway" moved to after opening): the
+// door draws no event tiles; it POSTS every event the main service serves, ticked. The full roster is still the default.
 test('every event type starts ticked — the full roster, not the column default', () => {
   assert.match(PAGE, /eventTypeOptions\.map\(\(e\) => e\.key\)/, 'the page no longer hands in the whole roster');
   assert.doesNotMatch(WIZARD, /\['wedding'\]/, 'the wizard falls back to weddings again');
-  // v19 — the tiles are the events their services are offered for; the hint counts the ones on (Count, never replays).
-  assert.match(WIZARD, /<EventTiles\s+options=\{shownEvents\}/);
-  assert.match(WIZARD, /<Count value=\{activeEvents\.length\} id="open-shop-evn" \/> of \{formatCount\(shownEvents\.length\)\} on — untick/);
+  assert.match(WIZARD, /const roster = eventTypeOptions\.map\(\(e\) => e\.key\);/);
+  assert.match(WIZARD, /type="hidden" name="event_types" value=\{k\}/);
 });
 
 test('the tiles wear the shipped photo and the shipped fallback, as real checkboxes', () => {
@@ -189,16 +181,17 @@ test('"Is this your address?" — the full address, a full-width "Yes, that’s 
   assert.match(CITY_PIN, /className="button-primary[^"]*w-full[^"]*"\s+data-open-shop-yes=""/);
   assert.match(CITY_PIN, /data-open-shop-map-busy=""/);
   assert.match(CITY_PIN, /createPortal\(confirmCard, sideSlot\)/);
-  // 🚪 19 Nov: the pin lives in the "Where you are" SHEET, so the card is drawn in place — never portalled behind the
-  // sheet's dark (the portal stays CityPin's for its other callers).
-  assert.match(WIZARD, /sideSlot=\{null\}/);
-  assert.match(WIZARD, /where: 'Type your address; the pin follows\.'/); // PB3·a's own words
+  // 🔁 2026-12-01 (owner: "yes, pin after opening"): the pin left the door — CityPin is the dashboard's address editor.
+  assert.doesNotMatch(WIZARD, /<CityPin\b/, 'the map pin is back on the sign-up door');
 });
 
 /* ── step 2, v14 → v16: one card per category, the plan explained on Continue, events per service ─────────────── */
 
 test('v16 ① · one plain card per CATEGORY; a blank "Also do …?" row; a dashed "Another category" frame → tile → row', () => {
-  assert.match(WIZARD, /\{service && !\(coordinating && step === 1\) \? 'Your services' : 'Main service'\}/);
+  // 🔁 2026-12-01: Door B holds ONE main service (owner: "just search or search manually") — the cards are the claim
+  // door's (and Shop's) piece now; the wizard must not grow them back.
+  assert.doesNotMatch(WIZARD, /<ServiceCards\b/, 'more services can be added at the sign-up door again');
+  assert.match(WIZARD, /What do you do\?/);
   // The card is the tier-2 category (the tree's branch), never the group.
   assert.match(CARDS, /categoryId: b\.tileId,\s*categoryLabel: b\.label,/);
   assert.match(CARDS, /buttonText=\{`Also do \$\{remain\.map\(\(x\) => x\.label\)\.join\(', '\)\}\?`\}/);
@@ -227,12 +220,11 @@ test('v16 ② → 19 Nov · "Before you continue" sits on the LAST screen, only 
   // 🚪 SUPERSEDED placement (owner 19 Nov: "the plan sits on this last screen"): the same body, drawn on You're all set.
   // 19 Nov fix (PB5): "I understand how this works." is on the last screen for EVERY new shop — inside the plan when the
   // picks are past Free, on its own (`PlanAgree`) when they are not — and it gates Open my shop either way.
-  assert.match(WIZARD, /overFree \? <PlanOnLastScreen \{\.\.\.planProps\} \/> : <PlanAgree /);
-  const gate = WIZARD.slice(WIZARD.indexOf('const validateStep = '), WIZARD.indexOf('const focusField'));
-  assert.match(gate, /if \(!planAgreed\) return PLAN_AGREE_ERROR;/);
+  // 🔁 2026-12-01 (two steps): ONE main service always fits Free, so the sign-up door draws no plan and asks no "I
+  // understand" — and the server never required one. The claim door keeps the shipped sheet (asserted below).
+  assert.doesNotMatch(WIZARD, /PlanOnLastScreen|PlanAgree|PLAN_AGREE_ERROR|planAgreed/, 'a plan question is back on the sign-up door');
+  assert.doesNotMatch(ACTIONS, /PLAN_AGREE|plan_agree/, 'the server asks for a plan agreement the door no longer draws');
   assert.match(SHEET, /export function PlanAgree\(/);
-  const submit = WIZARD.slice(WIZARD.indexOf('const submitGate'), WIZARD.indexOf('const saveDraft'));
-  assert.match(submit, /if \(err === PLAN_AGREE_ERROR\) \{\s*setPlanErr\(err\);/);
   assert.match(SHEET, /Before you continue/);
   assert.match(SHEET, /tip\.ladder\.map\(/);
   assert.match(SHEET, /export function PlanOnLastScreen/);
@@ -253,8 +245,9 @@ test('v16 ③ · specialties compile: picks in ink + "+ Add" when closed, every 
   assert.match(CARDS, /<ActionButton tone="neutral" icon=\{Plus\} label=\{`\$\{word\} \(optional\)`\}/);
   assert.match(CARDS, /<ActionButton tone="ok" icon=\{Check\} label="Done"/);
   assert.match(CARDS, /<ActionButton tone="danger" icon=\{Trash2\} label="Remove"/);
-  // ONE open key, held by the wizard — opening one closes the others.
-  assert.match(WIZARD, /const \[openSpecialty, setOpenSpecialty\] = useState<string \| null>\(null\)/);
+  // 🔁 2026-12-01: specialties moved to after opening (prototype "Years in business, specialties, extra categories") —
+  // the sign-up door asks none; the claim door still does, through the same loader.
+  assert.doesNotMatch(WIZARD, /openSpecialty|SPECIALTIES_FIELD/, 'specialties are back on the sign-up door');
   // From the shipped refinement schema, written through the ONE merge.
   // Ruling 5820: the read moved to the ONE loader every picker door shares; the page calls it.
   assert.match(PAGE, /getServicePickerSpecialties\(supabase, serviceTree\)/);
@@ -267,12 +260,11 @@ test('v16 ④ → v19 · under each ticked event, ONLY the services it takes as 
   assert.doesNotMatch(AT_EVENTS, /isn’t offered|isn't offered|aria-disabled/);
   assert.match(AT_EVENTS, /<Count value=\{onCount\} id=\{`open-shop-ev-\$\{e\.key\}`\} \/> of \{formatOffered\(offered\.length\)\}/);
   assert.match(AT_EVENTS, /\.filter\(\(x\) => x\.offered\.length > 0\)/);
-  assert.match(WIZARD, /if \(serviceOnNoEvent\) return OPEN_SHOP_ERRORS\.extraEvents;/);
-  // Events are their own sheet on Check your shop (19 Nov), with the shipped line.
-  assert.match(WIZARD, /events: 'Couples find you by event\.'/);
+  // 🔁 2026-12-01: the per-event choices moved to after opening — the door asks none.
+  assert.doesNotMatch(WIZARD, /serviceOnNoEvent|<ServicesAtEvents\b/, 'per-event services are back on the sign-up door');
   // The server keeps each service's own events and refuses one on no event.
   assert.match(ACTIONS, /parseEventListField\(formData\.get\(MAIN_SERVICE_EVENTS_FIELD\)\)/);
-  assert.match(ACTIONS, /if \(!ev\) redirect\('\/open-shop\?step=3&error=' \+ encodeURIComponent\(OPEN_SHOP_ERRORS\.extraEvents\)\)/);
+  assert.match(ACTIONS, /if \(!ev\) redirect\('\/open-shop\?step=1&error=' \+ encodeURIComponent\(OPEN_SHOP_ERRORS\.extraEvents\)\)/);
   assert.equal(OPEN_SHOP_ERRORS.extraEvents, 'Pick at least one event for each service.');
 });
 
@@ -295,8 +287,9 @@ test('the door never refuses a service for the plan, and writes each one’s eve
   assert.ok(ACTIONS.indexOf('await insertCoverage(') < ACTIONS.indexOf(".update(patch)"));
   assert.match(METER, /by\.length <= caps\.parentCategories && list\.length <= caps\.serviceCardsTotal/);
   assert.doesNotMatch(METER, /parentCategories:\s*\d|serviceCardsTotal:\s*\d/, 'a plan number is typed into the meter');
-  // "Add more later…" is said only BEFORE the pick — once picked, the meter says it with the real numbers.
-  assert.match(WIZARD, /\{service \|\| coordinating \? null : \(\s*<span className="block text-xs"[^>]*data-open-shop-plan-hint=""/);
+  // 🔁 2026-12-01: the sign-up door names no plan — after the pick it says only "You can add more services after."
+  assert.doesNotMatch(WIZARD, /data-open-shop-plan-hint/, 'the plan hint is back on the sign-up door');
+  assert.match(WIZARD, /You can add more services after\./);
   // The lab never ships.
   assert.match(LAB, /if \(process\.env\.NODE_ENV === 'production'\) notFound\(\);/);
 });
@@ -309,7 +302,8 @@ test('no banner at the top — each error is drawn under its box and tied to it'
   for (const f of ['shop_name', 'contact_name', 'contact_email', 'password']) {
     assert.match(WIZARD, new RegExp(`aria-describedby=\\{describedBy\\('${f}'[,)]`), `${f} is not tied to its error`);
   }
-  assert.match(WIZARD, /error=\{errorFor\('location'\)\}/);
+  // 🔁 2026-12-01: the city box is the door's own, tied to its error like the others.
+  assert.match(WIZARD, /aria-describedby=\{describedBy\('location'\)\}/);
   assert.match(CITY_PIN, /aria-describedby=\{error \? 'open-shop-err-location' : undefined\}/);
 });
 

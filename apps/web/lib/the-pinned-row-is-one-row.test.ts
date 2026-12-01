@@ -76,15 +76,17 @@ test('Guests — ONE row on every view, pinned from the start: the one menu · �
   assert.equal(count(stick, 'data-guests-pin-face="summary"'), 1, 'the row is not ONE face');
   const faceAt = stick.indexOf('data-guests-pin-face="summary"');
   const face = stick.slice(faceAt, stick.indexOf('data-guests-view-rounds', faceAt));
-  assert.equal(count(face, 'data-guests-pin-menu=""'), 1, 'the pinned row is not ONE menu');
-  assert.match(face, /data-guests-pin-menu=""[^>]*>[^]*?Guests · List/, 'the pinned menu does not say where you are ("Guests · List")');
+  // 🎚 1 Dec 2026 (simpler event dashboard, frames G1 · G4): the `View ▾` retired — the row names its place. This event
+  // seats nobody (List · Map only), so the place is the one word "Guests", no control (G4).
+  assert.equal(count(face, 'data-guests-pin-menu=""'), 0, 'the retired View ▾ is back in the pinned row');
+  assert.match(face, /data-guests-place-word="">Guests</, 'the pinned row does not say where you are ("Guests")');
   assert.doesNotMatch(face, />Settings<|data-guests-seg="share"/, 'Settings rides in the pinned row');
   const doors = [...face.matchAll(/data-reply-filter="(\w+)"/g)].map((m) => m[1]);
   // 👥 Guests redesign (owner 20 Nov 2026, drawing §1: "Top row holds three things: the view picker, Select, Settings")
   // — the List's ✓ ✕ ? left the row for the summary IN WORDS under it (the same doors, `data-reply-filter`).
   assert.deepEqual(doors, [], 'the List’s ✓ ✕ ? icons are back in the pinned row — they are words under it now');
   assert.ok(html.slice(stripAt).includes('data-reply-filter="attending"'), 'the reply doors are gone from the List altogether');
-  assert.equal(count(face, /<(a|button)\b/g), 1 + doors.length, 'the pinned face holds a control besides its menu and ✓ ✕ ?');
+  assert.equal(count(face, /<(a|button)\b/g), doors.length, 'the pinned face holds a control besides its place and ✓ ✕ ?');
 
   // ⚙ THE ROW ENDS WITH ITS ⚙ — exactly one in the pinned block, not in the face, the first row's last control.
   assert.equal(count(stick, 'data-menu-settings="guests"'), 1, 'the Guests pinned block does not hold exactly one ⚙');

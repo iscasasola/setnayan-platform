@@ -91,6 +91,7 @@ test('the sheet draws the row, and the count reads Show and +1s', () => {
 test('the header counts are the picked part’s people; the send run and the tab stay whole', () => {
   const screen = readFileSync(join(HERE, '..', 'app', 'dashboard', '[eventId]', 'guests', '_components', 'guests-screen.tsx'), 'utf8');
   assert.match(screen, /rosterStats\(roster\.filter\(\(g\) => invitedKeyMatches\(g, invitedKey, invitedModel\)\)\), toInvite: stats\.toInvite/);
-  assert.match(screen, /placeCount\(stats\.total, 'guest', 'guests'\)/);
+  // The send run stays whole: "Send N invites" counts the whole list (the place menu's whole-list count retired 1 Dec 2026).
+  assert.match(screen, /const sendDoor: ReactNode =\s*stats\.toInvite > 0 && !writesOff/);
   assert.match(screen, /const shown = visible\.filter/);
 });

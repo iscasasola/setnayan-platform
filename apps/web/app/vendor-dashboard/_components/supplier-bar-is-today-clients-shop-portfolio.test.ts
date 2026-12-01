@@ -17,12 +17,18 @@
  *   4. A helper (agent / viewer, or a role that could not be read) gets Today · Clients on EVERY day.
  *   5. EVERY ROUTE THE OLD MORE REACHED IS STILL REACHABLE (the frozen map below), now including the Hub through
  *      Today's own doors.
+ *
+ * ── FIVE TABS, 1 Dec 2026 (owner, on the five-tab drawing: *"yes to all"*; corpus
+ * `prototypes/supplier_five_tabs_2026-12-01`) ──────────────────────────────────────────────────────────────────────
+ * The bar and the rail are **Today · Clients · Service cards · Shop · Portfolio**. Today wears **ListChecks** (a list to
+ * finish, never the storefront any more). Service cards goes where Shop goes — owner/admin, Shop Manager, Marketing —
+ * and a helper still gets Today · Clients. Each property above now asks for the five; nothing it covered was dropped.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Home, ShoppingBag, Store } from 'lucide-react';
+import { Home, ListChecks, ShoppingBag, Store } from 'lucide-react';
 
 import { VENDOR_BOTTOM_NAV_ITEMS, vendorBarItems } from './vendor-bottom-nav';
 import { resolveVendorDestinations } from './vendor-nav-destinations';
@@ -41,9 +47,9 @@ const VD = join(import.meta.dirname, '..');
 const read = (rel: string) => stripComments(readFileSync(join(VD, rel), 'utf8'));
 const pathOf = (href: string) => href.split('#')[0]!.split('?')[0]!;
 
-const WORDS = ['Today', 'Clients', 'Shop', 'Portfolio'];
-const BAR_KEYS = ['profile', 'customers', 'shop', 'portfolio'];
-const RAIL_KEYS = ['overview', 'customers', 'shop', 'portfolio'];
+const WORDS = ['Today', 'Clients', 'Service cards', 'Shop', 'Portfolio'];
+const BAR_KEYS = ['profile', 'customers', 'services', 'shop', 'portfolio'];
+const RAIL_KEYS = ['overview', 'customers', 'services', 'shop', 'portfolio'];
 
 /** The registry's default words, as the layout hands them to the bar (`getNavSlotMap` with no overrides). */
 const DEFAULT_SLOTS: Record<string, NavSlotLite> = Object.fromEntries(
@@ -53,19 +59,19 @@ const DEFAULT_SLOTS: Record<string, NavSlotLite> = Object.fromEntries(
   ]),
 );
 
-/* ══ 1 · the bar is the four — web, app shell, registry words ══════════════ */
+/* ══ 1 · the bar is the five — web, app shell, registry words ══════════════ */
 
-test('an owner’s bar is Today · Clients · Shop · Portfolio — on the web and in the iPhone app', () => {
+test('an owner’s bar is Today · Clients · Service cards · Shop · Portfolio — on the web and in the iPhone app', () => {
   for (const role of ['owner', 'admin'] as const) {
     for (const navSlots of [undefined, DEFAULT_SLOTS]) {
       const items = vendorBarItems({ role, navSlots });
       assert.deepEqual(items.map((i) => i.key), BAR_KEYS, `${role}: the bar's keys`);
       assert.deepEqual(items.map((i) => i.label), WORDS, `${role}${navSlots ? ' (registry words)' : ''}: the bar's words`);
-      // The store shell = the iPhone app. Its bar drops any tab whose door is web-only; none of the four may be.
-      assert.deepEqual(barItemsForShell(items, true).map((i) => i.key), BAR_KEYS, `${role}: the app shell's bar is not the four`);
+      // The store shell = the iPhone app. Its bar drops any tab whose door is web-only; none of the five may be.
+      assert.deepEqual(barItemsForShell(items, true).map((i) => i.key), BAR_KEYS, `${role}: the app shell's bar is not the five`);
     }
   }
-  assert.equal(VENDOR_BOTTOM_NAV_ITEMS.length, 4, 'the bar grew a fifth tab');
+  assert.equal(VENDOR_BOTTOM_NAV_ITEMS.length, 5, 'the bar is not five tabs (the house bar holds at most five)');
   assert.ok(!VENDOR_BOTTOM_NAV_ITEMS.some((i) => /more/i.test(i.key) || /more/i.test(i.label)), 'More is back on the bar');
 });
 
@@ -75,9 +81,9 @@ test('no tab is a web-only door in the app shell', () => {
   }
 });
 
-/* ══ 2 · the rail says the same four ═══════════════════════════════════════ */
+/* ══ 2 · the rail says the same five ═══════════════════════════════════════ */
 
-test('the laptop rail says the same four words, in the same order', () => {
+test('the laptop rail says the same five words, in the same order', () => {
   for (const navSlots of [undefined, DEFAULT_SLOTS]) {
     const rows = resolveVendorDestinations({ role: 'admin', navSlots });
     assert.deepEqual(rows.map((r) => r.label), WORDS, `the rail${navSlots ? ' (registry words)' : ''} disagrees with the bar`);
@@ -89,27 +95,45 @@ test('the laptop rail says the same four words, in the same order', () => {
   assert.deepEqual(rail, bar, 'a tab and its rail row open different rooms');
 });
 
-/* ══ 2b · Today wears the shop's icon, never a house ═════════════════════ */
+/* ══ 2b · Today wears a list to finish — never the storefront, never a house ══ */
 
-// Owner, verbatim, 2026-10-24: "Shop icon not home icon on Shop's Dashboard Today."
-// Asked of what is DRAWN — the code's tab AND the registry's slot (the registry
-// wins, so a code-only change would leave the house on every real bar) — on the
-// bar and the rail alike. Today must also stay distinguishable from the Shop tab.
-test('Today wears the storefront (Store), not a house — bar and rail, code and registry', () => {
+// Owner, 1 Dec 2026 (five tabs): Today is "nothing else but a full list of the things they need to accomplish" — its
+// icon is ListChecks. SUPERSEDES the 2026-10-24 storefront ("Shop icon not home icon"), which the Shop tab now owns.
+// Asked of what is DRAWN — the code's tab AND the registry's slot (the registry wins, so a code-only change would leave
+// the old icon on every real bar) — on the bar and the rail alike.
+test('Today wears ListChecks — not the storefront, not a house — bar and rail, code and registry', () => {
   for (const navSlots of [undefined, DEFAULT_SLOTS]) {
     const where = navSlots ? 'registry default' : 'code';
     const bar = vendorBarItems({ role: 'owner', navSlots });
     const today = bar.find((i) => i.key === 'profile');
     const shop = bar.find((i) => i.key === 'shop');
-    assert.equal(today?.icon, Store, `the bar's Today (${where}) is not the storefront`);
-    assert.notEqual(today?.icon, Home, `the bar's Today (${where}) still wears a house`);
+    assert.equal(today?.icon, ListChecks, `the bar's Today (${where}) is not the task list`);
+    assert.notEqual(today?.icon, Store, `the bar's Today (${where}) still wears the storefront`);
+    assert.notEqual(today?.icon, Home, `the bar's Today (${where}) wears a house`);
     assert.notEqual(today?.icon, shop?.icon, `the bar's Today and Shop (${where}) wear the same icon`);
     const rail = resolveVendorDestinations({ role: 'admin', navSlots });
     assert.equal(rail[0]?.label, 'Today');
-    assert.equal(rail[0]?.icon, Store, `the rail's Today (${where}) is not the storefront`);
+    assert.equal(rail[0]?.icon, ListChecks, `the rail's Today (${where}) is not the task list`);
   }
   // The Shop tab keeps its bag — the two must not collapse into one glyph.
   assert.equal(VENDOR_BOTTOM_NAV_ITEMS.find((i) => i.key === 'shop')?.icon, ShoppingBag);
+});
+
+/* ══ 2c · Service cards goes where Shop goes ═══════════════════════════════ */
+
+test('Service cards is seen by the roles that see Shop — and by no one else', () => {
+  for (const duty of ['shop_manager', 'marketing'] as const) {
+    const bar = vendorBarItems({ role: 'agent', duty }).map((i) => i.key);
+    assert.ok(bar.includes('services') && bar.includes('shop'), `${duty}: Service cards and Shop are not both on the bar`);
+    const rail = resolveVendorDestinations({ role: 'agent', duty }).map((r) => r.key);
+    assert.ok(rail.includes('services') && rail.includes('shop'), `${duty}: Service cards and Shop are not both on the rail`);
+  }
+  for (const duty of ['branch_manager', 'account_manager', 'event_crew', 'helper'] as const) {
+    const bar = vendorBarItems({ role: 'agent', duty }).map((i) => i.key);
+    assert.ok(!bar.includes('services') && !bar.includes('shop'), `${duty}: got Service cards or Shop`);
+  }
+  // The tab is the card list's own page, and the route builder says so (not `/shop`, as it did from 2026-07-02).
+  assert.equal(VENDOR_BOTTOM_NAV_ITEMS.find((i) => i.key === 'services')?.href, '/vendor-dashboard/services');
 });
 
 /* ══ 3 · the Hub has no tab — anywhere ════════════════════════════════════ */
@@ -141,7 +165,7 @@ test('a helper gets Today · Clients — on every day, on the bar and the rail',
     }
     assert.deepEqual(resolveVendorDestinations({ role }).map((r) => r.label), ['Today', 'Clients']);
   }
-  assert.ok(!vendorBarItems({ role: 'viewer' }).some((i) => i.key === 'shop' || i.key === 'portfolio'), 'a helper got Shop or Portfolio');
+  assert.ok(!vendorBarItems({ role: 'viewer' }).some((i) => i.key === 'shop' || i.key === 'services' || i.key === 'portfolio'), 'a helper got Shop, Service cards or Portfolio');
 });
 
 test('wiring: the layout no longer reads the event day or the events you run for the nav', () => {
@@ -226,7 +250,7 @@ function stubTarget(path: string): string | null {
   return /redirect\(\s*[`'"]([^`'"$]+)/.exec(src)?.[1] ?? null;
 }
 
-test('🔑 every route the old More reached is reachable from Today · Clients · Shop · Portfolio', () => {
+test('🔑 every route the old More reached is reachable from Today · Clients · Service cards · Shop · Portfolio', () => {
   const one = oneTap();
   const near = new Set([...one, ...twoTaps(one)]);
   const nearPaths = new Set([...near].map(pathOf));

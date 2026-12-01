@@ -22,7 +22,6 @@ import { FrontDoorShell } from '@/app/_components/frontdoor/front-door-shell';
 import { BottomDock, BottomNav } from '@/app/_components/nav/bottom-nav';
 import { VendorRailContext } from '@/app/vendor-dashboard/_components/vendor-rail-context';
 import { vendorBarItems } from '@/app/vendor-dashboard/_components/vendor-bottom-nav';
-import { SupplierPageMenu } from '@/app/vendor-dashboard/_components/supplier-page-menu';
 import '@/app/vendor-dashboard/_components/supplier-frame.css';
 
 /** The pages' own outermost columns — `vendor-dashboard/page.tsx` (Today) and `customers/page.tsx`. */
@@ -37,11 +36,11 @@ export type SupplierLabMeasure = keyof typeof COLUMN | 'own';
 export function SupplierLabShell({
   measure,
   children,
-  page = '/vendor-dashboard',
 }: {
   measure: SupplierLabMeasure;
   children: ReactNode;
-  /** 📌 The dashboard address this lab state draws — the pinned row's page menu names it (v13 frame, 2026-10-29). */
+  /** 📌 The dashboard address this lab state draws. Kept for the callers; the bar's page menu that named it left
+   *  (five tabs, 1 Dec 2026), so nothing reads it now. */
   page?: string;
 }) {
   return (
@@ -50,12 +49,12 @@ export function SupplierLabShell({
       <FrontDoorShell
         variant="app"
         boundary="tab"
-        pinnedBar={{ lead: <SupplierPageMenu path={page} /> }}
+        pinnedBar={{ lead: <span className="min-w-0" data-pin-lead-hub="" /> }}
         account={{ signedIn: true, initials: 'RM', shopName: 'Lumina Studio', isAdmin: false }}
         navLabels={{}}
         focus={{ href: '/dashboard', label: 'My Home', caption: 'Home' }}
         railContext={
-          <VendorRailContext shopName="Lumina Studio" role="owner" navSlots={{}} bookingsBadge={2} threadsBadge={1} planHref={null} tier={null} />
+          <VendorRailContext shopName="Lumina Studio" role="owner" navSlots={{}} bookingsBadge={2} threadsBadge={1} />
         }
         topBarSlot={
           <div className="flex items-center gap-3" data-lab-cluster="">

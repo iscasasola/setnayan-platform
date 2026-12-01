@@ -70,9 +70,15 @@ export type ServiceCardMenuRowProps = {
   /** The card's Delete, at the row's end — a COMPUTER's hover Delete (shown on hover or keyboard focus, never on a touch
    *  screen, where the card swipes). Set only when the row sits inside the card (`ServiceCardItemFooter`). */
   onDelete?: () => void;
+  /**
+   * 🏷 The Online/Offline switch alone (the Service cards tab's list, five tabs, owner 1 Dec 2026 — drawing frame
+   * `cards`: photo · name · From ₱ · switch). The row itself opens the Card Maker, so Edit and Share are not drawn;
+   * the switch, its gates, its refusal line and its saving line are this same row's, unchanged.
+   */
+  switchOnly?: boolean;
 };
 
-export function ServiceCardMenuRow({ vendorServiceId, cardName, isActive, held, editHref, action, save, onToggle, toggling = false, share, onDelete }: ServiceCardMenuRowProps) {
+export function ServiceCardMenuRow({ vendorServiceId, cardName, isActive, held, editHref, action, save, onToggle, toggling = false, share, onDelete, switchOnly = false }: ServiceCardMenuRowProps) {
   const uid = useId().replace(/:/g, '');
   const formId = `card-online-${uid}`;
   const shareTitleId = `card-share-${uid}`;
@@ -96,19 +102,23 @@ export function ServiceCardMenuRow({ vendorServiceId, cardName, isActive, held, 
   return (
     <div data-card-menu={vendorServiceId}>
       <div className="flex items-center gap-2 [&>.ab]:h-11 [&>.ab]:min-h-11 [&>.ab]:w-11" data-card-menu-line="">
-        <ActionButton tone="neutral" icon={Pencil} iconOnly label="Edit" name="Edit" title={`Edit ${cardName}`} href={editHref} data-card-edit={vendorServiceId} />
-        <ActionButton
-          tone="info"
-          icon={Share}
-          iconOnly
-          label="Share to a client"
-          name="Share to a client"
-          title={share ? `Share ${cardName} to a client event` : `Share ${cardName} to a client event — coming next`}
-          onClick={share ? () => setSharing(true) : undefined}
-          waiting={!share}
-          data-card-share={vendorServiceId}
-        />
-        <span className="ml-auto" />
+        {switchOnly ? null : (
+          <>
+            <ActionButton tone="neutral" icon={Pencil} iconOnly label="Edit" name="Edit" title={`Edit ${cardName}`} href={editHref} data-card-edit={vendorServiceId} />
+            <ActionButton
+              tone="info"
+              icon={Share}
+              iconOnly
+              label="Share to a client"
+              name="Share to a client"
+              title={share ? `Share ${cardName} to a client event` : `Share ${cardName} to a client event — coming next`}
+              onClick={share ? () => setSharing(true) : undefined}
+              waiting={!share}
+              data-card-share={vendorServiceId}
+            />
+            <span className="ml-auto" />
+          </>
+        )}
         {held ? (
           <PlanHoldTag />
         ) : (
@@ -162,7 +172,7 @@ export function ServiceCardMenuRow({ vendorServiceId, cardName, isActive, held, 
           {shown ? 'Going online…' : 'Going offline…'}
         </p>
       ) : null}
-      {share ? (
+      {share && !switchOnly ? (
         <ServiceCardShareSheet
           open={sharing}
           onClose={() => setSharing(false)}

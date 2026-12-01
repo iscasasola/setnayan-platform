@@ -4,9 +4,9 @@ import Link from 'next/link';
 import { loadRequestTree } from '@/lib/service-requests.server';
 import { TellUsHost } from '../requests/_components/tell-us-host';
 import { notFound, redirect } from 'next/navigation';
-import { ChevronLeft, RotateCw } from 'lucide-react';
+import { RotateCw } from 'lucide-react';
 import { BackWhenNotRisen } from '../../_components/back-when-not-risen';
-import { routes } from '@/lib/routes';
+import { BackButton } from '@/app/_components/back-button';
 import { ErrorState } from '@/app/_components/states/error-state';
 import { ActionButton } from '@/components/action-button';
 import { createClient } from '@/lib/supabase/server';
@@ -176,10 +176,7 @@ export default async function EditServiceCardPage({
       {/* ‹ only on the whole page: risen over Shop, ✕ is the way out (final check B8). */}
       <BackWhenNotRisen>
       <div className="mb-2 flex min-h-11 items-center gap-2">
-        <Link href="/vendor-dashboard/shop" className="sn-press inline-flex min-h-11 items-center gap-1 text-[15px] font-medium text-sn-accent">
-          <ChevronLeft aria-hidden className="h-5 w-5" strokeWidth={2} />
-          Shop
-        </Link>
+        <BackButton /* 🏷 ‹ Service cards — the cards' home (five tabs, owner 1 Dec 2026; `lib/page-home.ts`) */ route="/vendor-dashboard/services/[serviceId]" variant="tool" />
       </div>
       </BackWhenNotRisen>
       <TellUsHost groups={requestTree?.groups ?? null} retry={`/vendor-dashboard/services/${serviceId}`}>

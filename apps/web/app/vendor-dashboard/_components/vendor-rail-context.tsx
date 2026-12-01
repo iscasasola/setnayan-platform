@@ -32,13 +32,12 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Store, Zap } from 'lucide-react';
+import { Store } from 'lucide-react';
 import { activeRailKey } from '@/app/_components/frontdoor/rail-active';
 import { resolveVendorDestinations, vendorRailCandidates } from './vendor-nav-destinations';
 import type { NavSlotLite } from '@/lib/nav-registry-types';
 import type { VendorTeamRole } from '@/lib/vendor-team';
 import type { VendorDuty } from '@/lib/vendor-duties';
-import { TIER_LABEL, asVendorTier } from '@/lib/vendor-tier-caps';
 import { formatCount } from '@/lib/format-number';
 
 /**
@@ -48,18 +47,13 @@ import { formatCount } from '@/lib/format-number';
  * A renamed row falls back to its own first word, which is the best guess
  * available for a word we have never seen.
  */
-/**
- * The Plan row's key. Deliberately not a word a destination could ever use —
- * the five come from the registry, where an admin names rows, and a collision
- * would silently light two rows or none.
- */
-const PLAN_KEY = '__plan';
-
 const CAPTION: Record<string, string> = {
   // Re-cut 2026-08-26: the landing row reads "Today" everywhere it is drawn.
   overview: 'Today',
   shop: 'Shop',
   customers: 'Clients',
+  // 🏷 Service cards (five tabs, owner 1 Dec 2026) — "Cards" fits the 72-px strip.
+  services: 'Cards',
   // Portfolio (THE ONE BUILD, 8 Nov 2026) — the Hub left the rail; its room lights Clients.
   portfolio: 'Portfolio',
 };
@@ -71,8 +65,6 @@ export function VendorRailContext({
   navSlots,
   bookingsBadge = 0,
   threadsBadge = 0,
-  planHref,
-  tier,
 }: {
   /** The business name, or a neutral word — never blank, never an id. */
   shopName: string;
@@ -103,13 +95,6 @@ export function VendorRailContext({
   bookingsBadge?: number;
   /** Unread-thread count. Real layout data; 0 omits the badge. */
   threadsBadge?: number;
-  /**
-   * The Plan hub. It is passed in rather than hardcoded so the ONE door to it
-   * is declared at the mount site, where a reviewer can see it survived.
-   */
-  planHref: string | null;
-  /** The shop's effective plan from `readVendorTier`; `'unread'` when the read was refused (drawn as "—", never "Free"). */
-  tier: string | null;
 }) {
   const pathname = usePathname() ?? '/vendor-dashboard';
 
@@ -140,14 +125,7 @@ export function VendorRailContext({
     lights it. Passing the real items in — rather than a list rebuilt here —
     is what keeps that true: a copy would have to remember the sentinel.
   */
-  const activeKey = activeRailKey(
-    // The Plan row takes part in the SAME resolution as the five. Asking it
-    // separately with a `pathname.startsWith(planHref)` would be a second
-    // answer to one question AND would light Plan on `/…/subscriptions` — the
-    // missing-trailing-slash bug `match-path.ts` names in its own header.
-    vendorRailCandidates(destinations, planHref ? { key: PLAN_KEY, href: planHref } : null),
-    pathname,
-  );
+  const activeKey = activeRailKey(vendorRailCandidates(destinations), pathname);
 
   return (
     <>
@@ -196,38 +174,11 @@ export function VendorRailContext({
       })}
 
       {/*
-        THE PLAN ROW — the only PERSISTENT door to the subscription hub.
-        It sat pinned under the old sidebar; the five above are owner-locked
-        as "the menu" (2026-07-12), so it stays a separate row rather than
-        becoming a sixth destination. Everything else that links to this hub
-        is a contextual upsell inside a page — remove this and the vendor can
-        reach their own plan only by first hitting a paywall.
-
-        ⚠ The token balance that used to sit beside it is NOT coming back.
-        Tokens are retired (owner 2026-07-21); a counter for a currency that
-        buys nothing is a standing claim that the currency exists.
+        ✂ THE PLAN ROW LEFT (five tabs, owner 1 Dec 2026 — brief § 11.1 "Plan, storage, billing, receipts → Shop grid ›
+        Plan"; doors removed: rail "Plan" · avatar "Plan"). The rail is the five and nothing under them; the Plan hub
+        (`/vendor-dashboard/subscription`) is the Shop's Plan tile, and it lights Shop here (`VENDOR_SHOP_EXTRA_MATCH`).
+        🔒 locks keep their own checkout doors (`every-plan-has-a-checkout-door.test.ts`).
       */}
-      {/* 🔒 NULL IN THE APP STORE / PLAY STORE SHELL. The subscription hub is
-          web-only there (lib/store-shell.ts refuses the route), so a Plan row
-          would be a door to /web-only — the layout passes null and the row is
-          not drawn. */}
-      {planHref ? (
-        <Link
-          href={planHref}
-          className="fd-row"
-          data-on={activeKey === PLAN_KEY ? 'true' : 'false'}
-          aria-current={activeKey === PLAN_KEY ? 'page' : undefined}
-        >
-          <span className="fd-gi" aria-hidden="true">
-            <Zap className="h-[18px] w-[18px]" strokeWidth={1.75} />
-          </span>
-          <span className="fd-label-text">Plan</span>
-          <span className="fd-icon-caption">Plan</span>
-          <span className="fd-ct" title={tier === 'unread' ? 'Couldn\u2019t read your plan' : undefined}>
-            {tier === 'unread' ? '—' : TIER_LABEL[asVendorTier(tier)]}
-          </span>
-        </Link>
-      ) : null}
     </>
   );
 }

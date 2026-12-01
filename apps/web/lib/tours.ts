@@ -1547,7 +1547,7 @@ export const TOURS: Record<TourKey, TourDefinition> = {
   supplier_spotlight_v1: {
     key: 'supplier_spotlight_v1',
     label: 'Supplier — spotlight tour',
-    blurb: 'The four tabs: set up the shop, the page, chat and quotations with each client, and the portfolio.',
+    blurb: 'The five tabs: what to do today, chat and quotations with each client, your service cards, your page, and the portfolio.',
     slides: [],
     // 🔦 OWNER 12 NOV 2026 — the first-login tour walks the four tabs (Today · Clients · Shop · Portfolio) in the order a
     // new supplier fills them in: the set-up list, then the logo, cover photo and service cards (the ones a couple's
@@ -1565,7 +1565,8 @@ export const TOURS: Record<TourKey, TourDefinition> = {
         {
           anchor: 'tab-shop',
           title: 'Shop is your storefront',
-          body: 'Your logo, your cover photo, your service cards and your page.',
+          // 🏷 Service cards are a tab of their own since 1 Dec 2026 (five tabs) — Shop is the page couples see.
+          body: 'Your logo, your cover photo and your page.',
           go: true,
         },
         {

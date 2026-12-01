@@ -15,6 +15,9 @@ import {
   Plus,
   Tag,
 } from 'lucide-react';
+import { EmptyState } from '@/app/_components/states/empty-state';
+import { serviceCardListLine } from '@/lib/service-card-list-line';
+import { ServiceCardListFace } from './service-card-list-face';
 import { createClient } from '@/lib/supabase/server';
 import { ServicesEmptyCard } from '@/app/vendor-dashboard/shop/_components/services-empty-card';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -56,7 +59,7 @@ import {
   type VendorCategory,
   displayServiceLabel,
 } from '@/lib/vendors';
-import { formatPhp } from '@/lib/orders';
+import { formatPhp } from '@/lib/php';
 import { buildLeafIndex } from '@/lib/service-card-kind';
 import { NOT_IN_WHAT_YOU_DO, cardIsOutsideCoverage } from '@/lib/service-card-maker';
 import { getTaxonomy } from '@/lib/taxonomy-db';
@@ -145,6 +148,8 @@ export type ServicesManagerSearch = {
    * pill's reason should lead to the intake, not the pricing page).
    */
   wantCategory?: string;
+  /** 🏷 The Service cards ⚙'s "Categories" door (`?show=categories`): the categories panel opens under the list. */
+  show?: string;
 };
 
 /**
@@ -374,9 +379,18 @@ export async function VendorServicesManager({
   search,
   basePath = '/vendor-dashboard/services',
   toolsByCoverage = {},
+  face = 'shop',
 }: {
   search: ServicesManagerSearch;
   basePath?: string;
+  /**
+   * 🏷 `list` — the Service cards tab (five tabs, owner 1 Dec 2026; drawing `prototypes/supplier_five_tabs_2026-12-01`
+   * frames `cards` · `cards-empty`): the SAME reads and the SAME card pieces, drawn as one framed list — photo · name ·
+   * From ₱ · the Online/Offline switch — and nothing else on the face: no medals, no locked badges, no meta line. The
+   * deep-link answers (saved, created, ?add, ?newcard) and "Which services stay on" are unchanged. `shop` (default) is
+   * the Shop page's card list, as shipped.
+   */
+  face?: 'shop' | 'list';
   /** Each service's "Tools on every event" line (the Event Hub's own tools), by coverage id — drawn under its heading. */
   toolsByCoverage?: Readonly<Record<number, string>>;
 }) {
@@ -800,6 +814,7 @@ export async function VendorServicesManager({
             they could" never becomes a score to climb: full reach is the
             ceiling, and it costs one number. */}
         {(() => {
+          if (face === 'list') return null;
           const tally = reachTally(listedServices);
           if (!tally || tally.full === tally.total) return null;
           const short = tally.total - tally.full;
@@ -822,7 +837,65 @@ export async function VendorServicesManager({
         {/* 🧭 "Which services stay on" — only when the plan holds fewer than the shop has (owner 2026-11-06). */}
         <StayOnSection supabase={supabase} vendorProfileId={profile.vendor_profile_id} userId={user.id} />
 
-        {services.length === 0 ? (
+        {face === 'list' ? (
+          services.length === 0 ? (
+            // 🧾 The Service cards tab, empty (drawing frame `cards-empty`): the house Empty — what it is, how it fills.
+            // The tab's one main button, "Add a service card", is the action (never a second one here).
+            <div className="sn-frame" data-service-cards-empty="">
+              <EmptyState Icon={Tag} title="No service cards yet" blurb="Couples book from your cards." readPermitted />
+            </div>
+          ) : (
+            <ul className="sn-frame divide-y divide-[color:var(--m-line)]" data-service-card-list="">
+              {listedServices.map((svc) => {
+                const cardName = svc.title?.trim() || displayServiceLabel(svc.category);
+                const editHref = `/vendor-dashboard/services/${svc.vendor_service_id}`;
+                const coverUrl = svc.primary_photo_r2_key ? showcaseDisplayUrls[svc.primary_photo_r2_key] ?? null : null;
+                const planHold = planHolds?.get(svc.vendor_service_id) ?? null;
+                // The from-price is the SEARCH's own pricing function (`serviceReach` → smart-sort), never re-computed;
+                // the line's words are `serviceCardListLine` (one place).
+                const line = serviceCardListLine({
+                  isActive: svc.is_active,
+                  hasPhoto: Boolean(svc.primary_photo_r2_key),
+                  fromPhp: serviceReach(svc).startsAtPhp,
+                });
+                return (
+                  <ServiceCardItem
+                    key={svc.vendor_service_id}
+                    layout="row"
+                    liId={`svc-${svc.vendor_service_id}`}
+                    live={svc.is_active}
+                    nameLower={cardName.toLowerCase()}
+                    face={
+                      <ServiceCardListFace
+                        vendorServiceId={svc.vendor_service_id}
+                        href={editHref}
+                        name={cardName}
+                        line={line}
+                        coverUrl={coverUrl}
+                        icon={iconForVendorCategory(svc.category)}
+                      />
+                    }
+                    row={{
+                      vendorServiceId: svc.vendor_service_id,
+                      cardName,
+                      isActive: svc.is_active,
+                      held: planHold?.hold === 'held',
+                      editHref,
+                    }}
+                    action={toggleVendorServiceActive}
+                    deleteRefusal={
+                      cardBookings
+                        ? openBookingsRefusal(cardBookings.get(svc.vendor_service_id)?.open ?? [])
+                        : BOOKINGS_UNREAD
+                    }
+                    warningLines={deleteWarningLines(cardBookings?.get(svc.vendor_service_id)?.picked ?? 0)}
+                    remove={removeVendorServiceFromList}
+                  />
+                );
+              })}
+            </ul>
+          )
+        ) : services.length === 0 ? (
           // 🧾 EMPTY LOOKS FINISHED (Lane E): one line + New service — the shared part (`services-empty-card.tsx`).
           <ServicesEmptyCard />
         ) : (
@@ -1064,7 +1137,8 @@ export async function VendorServicesManager({
           The form itself moved to its own page, behind the category browse (ruling 1: pick the category, then name
           it); what stays here is the way in, the "Your requests" row and the promise that nothing waits on us. Also
           where a plan-locked kind in the maker sends a supplier (S3, owner 2026-08-28) — so the heading branches. */}
-      {showProposeForm || myRequests.length > 0 || !requestsMeasured ? (
+      {/* 🏷 The Service cards tab keeps "Your requests" behind its ⚙ (Trade requests); a refused read is still said. */}
+      {showProposeForm || !requestsMeasured || (face === 'shop' && myRequests.length > 0) ? (
       <section
         id={PROPOSE_CATEGORY_ANCHOR_ID}
         className="space-y-4 bg-[rgb(var(--sn-frame-bg))] rounded-[var(--sn-frame-radius)] shadow-sn-frame p-5"
@@ -1139,7 +1213,14 @@ export async function VendorServicesManager({
       {/* 🗂 THE CATEGORIES YOU SERVE — the events and faiths each one serves (the shipped panel, unchanged). Not a third
           section to pick any more: it folds shut at the foot of the one list, and opens in place (Lane E reading — see
           the PR: "No need to add coverage" retires ADDING it here; what each category serves is still edited here). */}
-      <details className="bg-[rgb(var(--sn-frame-bg))] rounded-[var(--sn-frame-radius)] shadow-sn-frame" data-shop-categories-fold="">
+      {/* 🏷 On the Service cards tab it draws only when its ⚙'s "Categories" door asked (`?show=categories`), open. */}
+      {face === 'shop' || search.show === 'categories' ? (
+      <details
+        id="categories"
+        open={face === 'list' || undefined}
+        className="scroll-mt-24 bg-[rgb(var(--sn-frame-bg))] rounded-[var(--sn-frame-radius)] shadow-sn-frame"
+        data-shop-categories-fold=""
+      >
         <summary className="flex min-h-12 cursor-pointer select-none items-center justify-between gap-2 px-4 py-3 text-[14px] font-medium text-ink">
           <span>
             Your categories
@@ -1158,6 +1239,7 @@ export async function VendorServicesManager({
           />
         </div>
       </details>
+      ) : null}
     </div>
   );
 }

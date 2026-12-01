@@ -61,18 +61,19 @@ const DEFAULT_SLOTS: Record<string, NavSlotLite> = Object.fromEntries(
  * longer reads seats for the bar (−1 read per supplier page). Same strictness on what must never come back: no fifth
  * tab, no Events tab or slot, and the old Events address still forwards to the room.
  */
-test('1 · no tab is added for running an event — the four for an owner, Today · Clients for a helper, every day', () => {
+// 🔁 Five tabs since 1 Dec 2026 (owner, "yes to all"): Service cards joined — still no tab for running an event.
+test('1 · no tab is added for running an event — the five for an owner, Today · Clients for a helper, every day', () => {
   const roles: (VendorTeamRole | null)[] = ['owner', 'admin', 'agent', 'viewer', null];
   for (const role of roles) {
     for (const navSlots of [undefined, DEFAULT_SLOTS]) {
       for (const shell of [false, true]) {
         const items = barItemsForShell(vendorBarItems({ role, navSlots }), shell);
         assert.ok(!items.some((i) => i.key === 'events' || i.key === 'onday'), `${role}: an Events or Hub tab came back`);
-        assert.ok(items.length <= 4, `${role}: more than four tabs`);
+        assert.ok(items.length <= 5, `${role}: more than five tabs`);
       }
     }
   }
-  assert.equal(VENDOR_BOTTOM_NAV_ITEMS.length, 4);
+  assert.equal(VENDOR_BOTTOM_NAV_ITEMS.length, 5);
   const clients = VENDOR_BOTTOM_NAV_ITEMS.find((i) => i.key === 'customers');
   assert.ok([clients?.activeMatch].flat().includes(EVENTS_YOU_RUN_HREF), '"Events you run" (the Hub room) does not light Clients');
   assert.ok([clients?.activeMatch].flat().includes('/vendor-dashboard/events'), 'the old Events address does not light Clients');

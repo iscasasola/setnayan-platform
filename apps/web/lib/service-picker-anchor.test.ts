@@ -160,7 +160,9 @@ test('every Create-a-service link in the product opens the maker', () => {
   // first-run checklist step "Put up your first service" renders ONLY while the
   // supplier has zero cards.
   const sites = [
-    'app/vendor-dashboard/layout.tsx',
+    // 🏷 The Service cards tab's "Add a service card" (five tabs, owner 1 Dec 2026) — it replaced the bar's
+    // "+ Create service card" in `app/vendor-dashboard/layout.tsx`, which makes nothing now.
+    'app/vendor-dashboard/services/page.tsx',
     'lib/vendor-first-steps.ts',
     // The tool pages redraw (v3, 21 Nov 2026): the not-a-music-shop door moved into the screen file.
     'app/vendor-dashboard/repertoire/_components/repertoire-view.tsx',

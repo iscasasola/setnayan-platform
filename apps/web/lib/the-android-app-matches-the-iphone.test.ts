@@ -6,12 +6,15 @@
  *       manifest declares, so without RECORD_AUDIO every request was refused silently;
  *   2 · the launch colour: Warm Alabaster on iOS, so the same on Android — the WebView before first paint AND the
  *       Android 12+ system splash, which ignores android:background;
+ *   4 · no location: the owner ruled the app declares none (DECISION_LOG 2026-10-19); the iOS Info.plist has no
+ *       NSLocation* key, so the manifest has no location permission either — the Data safety form says "not collected".
  *   3 · Android never announces a capability it lacks: no store token (no Play Billing — the store shell then hides
  *       every paid digital feature, lib/store-shell.ts) and no push token (no FCM). It DOES announce native sign-in,
  *       which SetnayanAuthPlugin.java carries.
  *
  * Sabotage: delete RECORD_AUDIO (1 red) · drop the android backgroundColor (2 red) · give Android an appendUserAgent
- * carrying the store token (3 red).
+ * carrying the store token (3 red) ·
+ * re-add ACCESS_FINE_LOCATION (4 red).
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -45,4 +48,10 @@ test('3 · Android announces sign-in, never the store or push tokens', () => {
   assert.match(global, /\bSetnayanSignIn\/1\b/);
   assert.ok(!/SetnayanIAP|SetnayanPush/.test(global), 'the shared user-agent claims a store or push the Android app lacks');
   assert.match(raw('android/app/src/main/java/com/setnayan/app/MainActivity.java'), /registerPlugin\(SetnayanAuthPlugin\.class\)/);
+});
+
+test('4 · the Android app asks for no location, like the iPhone app', () => {
+  const xml = raw(MANIFEST).replace(/<!--[\s\S]*?-->/g, '');
+  assert.ok(!/android\.permission\.ACCESS_(FINE|COARSE|BACKGROUND)_LOCATION/.test(xml), 'Android asks for location');
+  assert.ok(!/NSLocation/.test(raw('ios/App/App/Info.plist')), 'iOS now asks for location — revisit both stores');
 });

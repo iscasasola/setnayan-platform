@@ -87,12 +87,14 @@
     <!-- Camera Bridge (DSLR pairing) — locked transport is WiFi-SDK only
          (0012; USB tether is V2; BLE cannot carry image/video — the previous
          BLE permission block was drift, corrected 2026-06-11 per the Camera
-         Bridge build plan transport-correction workstream). -->
+         Bridge build plan transport-correction workstream).
+         ⚠ 2026-12-01 (Play-readiness): NEARBY_WIFI_DEVICES and ACCESS_FINE_LOCATION
+         are REMOVED. No Android code or plugin pairs a camera yet, and the owner
+         ruled "the app declares no location" (DECISION_LOG 2026-10-19, held for the
+         web by lib/the-app-never-asks-for-location.test.ts). A location permission
+         here would contradict the Data safety form. The Camera Bridge build adds back
+         exactly what its native plugin uses, with its own Data safety answer. -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
-    <!-- Android 13+ (API 33+) WiFi device discovery without location -->
-    <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" android:usesPermissionFlags="neverForLocation" />
-    <!-- Android 12 and below: WiFi scanning requires location -->
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="32" />
 </manifest>

@@ -114,9 +114,12 @@ test('2 · the logo is the second first step, out of "fields left" — and, sinc
     assert.match(code(rel), /verificationSubmitMissing\(\{/, `${rel} stopped calling the one submit gate`);
     assert.doesNotMatch(code(rel), /verificationSubmitMissing\(\{[^}]*(?:profileComplete|onlyLogoMissing)/, `${rel} feeds the business profile into the submit gate again`);
   }
-  for (const rel of ['app/vendor-dashboard/shop/page.tsx', 'app/vendor-dashboard/profile/details-data.ts']) {
+  for (const rel of ['app/vendor-dashboard/profile/details-data.ts']) {
     assert.match(code(rel), /fieldsLeft: profileGaps\(/, `${rel} counts "fields left" its own way`);
   }
+  // Five tabs (1 Dec 2026): the Shop face counts nothing — each gap is a dashed slot of its own, and the logo's gap is
+  // the dashed logo circle itself, so no "fields left" number is drawn there.
+  assert.doesNotMatch(code('app/vendor-dashboard/shop/page.tsx') + code('app/vendor-dashboard/shop/_components/shop-cover.tsx'), /fieldsLeft/, 'the Shop face counts "fields left" its own way');
 });
 
 /* ─── 3 · ONE DOCUMENT COUNT ────────────────────────────────────────────── */

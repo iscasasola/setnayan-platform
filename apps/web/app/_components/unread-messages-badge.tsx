@@ -41,9 +41,14 @@ type Props = {
   href: string;
   /** 🔦 A spotlight tour's anchor token (`data-tour`) — the supplier's Today tour lights the envelope. */
   tour?: string;
+  /**
+   * ✉ Draw the number (default). `false` = the plain door, no number and no poll: the supplier's bar (five tabs, owner
+   * 1 Dec 2026 — "the Clients cell keeps the only unread count"), so one count is never shown twice.
+   */
+  count?: boolean;
 };
 
-export function UnreadMessagesBadge({ userId, initialUnread, href, tour }: Props) {
+export function UnreadMessagesBadge({ userId, initialUnread, href, tour, count = true }: Props) {
   const [unread, setUnread] = useState(initialUnread);
 
   // A fresh server render (a revalidated layout, a router.refresh) wins.
@@ -52,6 +57,7 @@ export function UnreadMessagesBadge({ userId, initialUnread, href, tour }: Props
   }, [initialUnread]);
 
   useEffect(() => {
+    if (!count) return;
     // The poll is loaded once the envelope is on screen (`lib/unread-polls.ts`) — off the first load of every page.
     let stop: (() => void) | null = null;
     let gone = false;
@@ -68,9 +74,10 @@ export function UnreadMessagesBadge({ userId, initialUnread, href, tour }: Props
       gone = true;
       stop?.();
     };
-  }, [userId]);
+  }, [userId, count]);
 
-  const label = unread > 0 ? `Messages · ${unread} unread messages` : 'Messages';
+  const shown = count ? unread : 0;
+  const label = shown > 0 ? `Messages · ${shown} unread messages` : 'Messages';
 
   return (
     /* `fd-round`: the shared bar draws it as a 44px circle below 768 (front-door.css). */
@@ -81,12 +88,12 @@ export function UnreadMessagesBadge({ userId, initialUnread, href, tour }: Props
       className="fd-round sn-hit-2d relative inline-flex h-9 w-9 items-center justify-center rounded-full border border-ink/15 bg-cream text-ink/70 hover:border-terracotta/40 hover:text-terracotta-700"
     >
       <MessageSquare className="h-4 w-4" strokeWidth={1.75} />
-      {unread > 0 ? (
+      {shown > 0 ? (
         <span
           aria-hidden
           className="absolute -right-1 -top-1 inline-flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-terracotta-700 px-1 font-mono text-[9px] font-semibold text-cream"
         >
-          {unread > 9 ? '9+' : unread}
+          {shown > 9 ? '9+' : shown}
         </span>
       ) : null}
     </Link>

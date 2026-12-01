@@ -59,8 +59,6 @@ const ALLOWED: Record<string, string[]> = {
   'app/vendor-dashboard/_components/today-v2-client.tsx': ['!text-white'],
   // white tick and star on their filled chips, over a photo
   'app/vendor-dashboard/_components/today-wrap-up.tsx': ["color: '#fff'"],
-  // the hero's words and pills over its cover
-  'app/vendor-dashboard/_components/supplier-hero.tsx': ['bg-white/[0.92]', 'rounded-b-3xl', 'bg-black/45', 'text-white/90'],
 };
 
 const PALETTE = /\b(?:bg|text|border|ring|from|to|fill|stroke|divide|outline|via|placeholder)-(?:gray|stone|neutral|zinc|slate|red|green|amber|yellow|blue|emerald|orange|rose|sky|indigo|purple|pink|lime|teal|cyan|violet|fuchsia|black)-\d{2,3}\b/;
@@ -118,9 +116,13 @@ test('2 · the files those screens draw type no light-only colour', () => {
   for (const rel of Object.keys(ALLOWED)) assert.ok(files.includes(rel), `ALLOWED names a file the sweep no longer reads: ${rel}`);
 });
 
-test("3 · Today's lock plate reads the frame token", () => {
-  const src = readFileSync(join(WEB, 'app/vendor-dashboard/_components/today-v2.tsx'), 'utf8');
-  assert.match(src, /place-items-center rounded-full bg-frame text-\[11px\] not-italic shadow/, 'the 🔒 plate went back to a typed colour');
+test("3 · Today draws no 🔒 badge plate (it moved to Shop › Badges) and the list rows stay on the frame token", () => {
+  // Five tabs (owner 1 Dec 2026): the Next badge card and its 🔒 plate left Today for Shop › Badges; Today's list rows read the frame token.
+  const src = stripComments(readFileSync(join(WEB, 'app/vendor-dashboard/_components/today-v2.tsx'), 'utf8'));
+  assert.ok(!src.includes('🔒'), 'the 🔒 plate is back on Today');
+  assert.doesNotMatch(src, /bg-white\b/, 'a typed white plate is back on Today');
+  const client = readFileSync(join(WEB, 'app/vendor-dashboard/_components/today-v2-client.tsx'), 'utf8');
+  assert.match(client, /bg-frame px-2\.5 shadow-sn-frame/, 'the open row went back to a typed colour');
 });
 
 test('4 · SABOTAGE — each check can fail', () => {
@@ -129,5 +131,5 @@ test('4 · SABOTAGE — each check can fail', () => {
   assert.equal(unexplained('x.tsx', `<i className="rounded-full bg-white text-[11px]" />`).length, 1);
   assert.equal(unexplained('x.tsx', `<p style={{ color: '#41603b' }} />`).length, 1);
   assert.equal(unexplained('x.tsx', `<p className="text-blue-700" />`).length, 1);
-  assert.equal(unexplained('app/vendor-dashboard/_components/supplier-hero.tsx', `<span className="bg-black/45 px-2.5">`).length, 0);
+  assert.equal(unexplained('app/vendor-dashboard/_components/today-next-events.tsx', `<span className="bg-black/45 px-2.5">`).length, 0);
 });

@@ -29,7 +29,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -39,8 +39,17 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const SHOP = resolve(HERE, '../app/vendor-dashboard/shop');
 const read = (p: string) => stripComments(readFileSync(resolve(SHOP, p), 'utf8'));
 const PAGE = () => read('page.tsx');
+/** The face's old-anchor map, read from its source (a client-free constant). */
+function loadAnchors(): { OLD_SHOP_ANCHORS: Record<string, string> } {
+  const src = read('_components/shop-sections.ts');
+  const body = src.slice(src.indexOf('export const OLD_SHOP_ANCHORS'), src.indexOf('};', src.indexOf('export const OLD_SHOP_ANCHORS')));
+  const out: Record<string, string> = {};
+  for (const m of body.matchAll(/^\s*'?([\w-]+)'?: ([^,]+),/gm)) out[m[1]!] = m[2]!.includes("'") ? m[2]!.replace(/'/g, '').trim() : m[2]!.trim();
+  return { OLD_SHOP_ANCHORS: out };
+}
 
 const count = (src: string, needle: string) => src.split(needle).length - 1;
+const settings_ = () => stripComments(readFileSync(resolve(HERE, '../app/vendor-dashboard/settings/settings-view.tsx'), 'utf8'));
 
 /**
  * Count JSX mounts of a component by NAME, at a real element boundary.
@@ -69,7 +78,9 @@ const SHIPPED_MOUNTS: ReadonlyArray<readonly [string, string]> = [
   // (`shop/_components/shop-cover.tsx`): the logo (now opening its viewer + the shipped framer), Verified / "Get
   // verified · N of 2", the address (Share › Copy your link), View shop ↗; "Finish profile" is Your details' row with its
   // "N fields left". Pinned below, exactly once.
-  ['<ShopCover', 'the cover band (was the hero)'],
+  // ['<ShopCover', …] → RE-AIMED (five tabs, owner 1 Dec 2026): the cover band IS the face (`ShopFace`), the public
+  // page edited in place — logo, name, seal, where, About, View my page, Share. Pinned below, exactly once.
+  ['<ShopFace', 'the face (was the cover band, was the hero)'],
   // ['<ManageTiles', 'door 1 — shop information'] and ['<VerifySection', 'door 1 — your papers'] — MOVED, not
   // retired, by the owner's approval of the simpler supplier dashboard (DECISION_LOG 2026-10-14 "✅ APPROVE: THE
   // SIMPLER …", prototype moments 6–8): the tiles' panels and the papers are now Your details · Your page · Your
@@ -77,7 +88,8 @@ const SHIPPED_MOUNTS: ReadonlyArray<readonly [string, string]> = [
   // a control lost in the move still turns this red.
   // ['<ServicesDisclosure', 'door 3 — what you sell'] — the FOLD retired by owner ruling 2026-11-09 (Build 3 Lane E,
   // file 04 items 5–7: one list, its head compresses into a sticky row). The door itself stays, unfolded:
-  ['<VendorServicesManager', 'door 3 — what you sell'],
+  // ['<VendorServicesManager', 'door 3 — what you sell'] — MOVED (five tabs, owner 1 Dec 2026) to the Service cards tab
+  // with the bundles (their one read is `shop/_components/shop-bundles-read.server.ts`); the face lists no services.
   // ['<EarningsSurface', 'door 5 — earnings'] — RETIRED by owner ruling 2026-10-08 (supplier dashboard round 1,
   // "2. Money": Earnings & payday become Customers › Money; plan § 2 "earnings/surface.tsx … Merge into Customers ›
   // Money"). Deleted with its mount in S-PR4; the year, the fee bills and the legacy payouts are Money's now
@@ -129,7 +141,10 @@ test('the Your-page parts keep every curation control the website editor had', (
     readFileSync(resolve(HERE, '../app/vendor-dashboard/website/_components/page-parts.tsx'), 'utf8'),
   );
   // About · featured services · sections (portfolio · trusted by · stories) · cover · accent · pinned review · stories.
-  for (const part of ['about', 'services', 'portfolio', 'trusted_by', 'editorials', 'hero', 'accent', 'pin', 'stories']) {
+  // ✂ 'about' MOVED (five tabs, 1 Dec 2026) to the Shop face's About ✎ (`shop-face-parts.tsx` AboutEditor, through the
+  // same `applyVendorPageDraft`) — pinned below.
+  assert.match(stripComments(readFileSync(resolve(SHOP, '_components/shop-face-parts.tsx'), 'utf8')), /fd\.append\('field', 'microsite_about'\)[\s\S]*applyVendorPageDraft\(null, fd\)/, 'About can no longer be changed anywhere');
+  for (const part of ['services', 'portfolio', 'trusted_by', 'editorials', 'hero', 'accent', 'pin', 'stories']) {
     assert.ok(
       new RegExp(`change\\(\\{[^}]*\\b${part}\\b`).test(parts) || new RegExp(`\\b${part}:\\s*!shown\\.sections\\.${part}`).test(parts),
       `Your page no longer changes "${part}" — a website-editor control was lost in the move`,
@@ -159,16 +174,18 @@ test('🔑 BOTH DEEP-LINK ANCHORS STILL RESOLVE, AND EXACTLY ONCE EACH', () => {
     door 1 carries both ids on its rows (step 5), once each, and no component
     mounted on this page mints a competing copy.
   */
-  const src = PAGE();
-  assert.equal(count(src, 'id="manage-shop"'), 1, '#manage-shop no longer resolves on My Shop (or is duplicated)');
-  assert.equal(count(src, 'id="get-verified"'), 1, '#get-verified no longer resolves on My Shop (or is duplicated)');
+  // RE-AIMED (five tabs, 1 Dec 2026): a sent `#get-verified` lands on the papers (Your details' docs fold) through the
+  // face's old-anchor map; `#manage-shop` IS the face (the shop's information, edited in place), so it stays put. No
+  // component on the face mints either id.
+  const { OLD_SHOP_ANCHORS } = loadAnchors();
+  assert.equal(OLD_SHOP_ANCHORS['get-verified'], '/vendor-dashboard/profile#docs', '#get-verified no longer lands on the papers');
+  assert.equal(OLD_SHOP_ANCHORS['manage-shop'], undefined, '#manage-shop leaves the face — it IS the face');
   for (const f of readdirSync(resolve(SHOP, '_components')).filter((x) => x.endsWith('.tsx'))) {
     const body = read(`_components/${f}`);
-    // VerifySection keeps its own id for its own screen (Your details); it is not mounted on My Shop.
     if (f === 'verify-section.tsx') continue;
     assert.equal(count(body, 'id="manage-shop"') + count(body, 'id="get-verified"'), 0, `${f} mints a second copy of a door-1 anchor`);
   }
-  assert.equal(mountCount(src, 'VerifySection'), 0, 'VerifySection is mounted on My Shop again — two #get-verified');
+  assert.equal(mountCount(PAGE(), 'VerifySection'), 0, 'VerifySection is mounted on My Shop again');
 });
 
 test('door 1 holds BOTH the shop information and the papers', () => {
@@ -187,13 +204,24 @@ test('door 1 holds BOTH the shop information and the papers', () => {
   assert.ok(gear.indexOf('data-shop-gear-page') > -1 && gear.indexOf('data-shop-gear-page') < gear.indexOf('anchor="team"'), 'Your page is not the Shop ⚙’s first row');
   assert.match(read('_components/shop-gear-sections.ts'), /export const YOUR_PAGE_HREF = '\/vendor-dashboard\/website';/);
   const avatar = stripComments(readFileSync(resolve(HERE, '../app/vendor-dashboard/_components/supplier-avatar-rows.ts'), 'utf8'));
-  assert.match(avatar, /key: 'details'/, 'Your details left the account sheet');
-  assert.match(avatar, /'\/vendor-dashboard\/profile'/, 'the account sheet’s Your details goes nowhere');
-  assert.match(read('_components/shop-cover.tsx'), /const REVIEWS_HREF = `\$\{YOUR_PAGE_HREF\}#reviews`;/, 'the cover’s ★ does not open Your page › Reviews');
+  // 🔁 Five tabs (owner 1 Dec 2026, brief § 11.1): the account sheet holds Settings alone — Your details' home is the Shop
+  // face, edited in place (builder D). The room itself stays (`/vendor-dashboard/profile`), and its row is not back here.
+  assert.doesNotMatch(avatar.slice(avatar.indexOf('export function supplierAvatarRows')), /key: 'details'/, 'Your details is an account-sheet row again');
+  assert.ok(existsSync(resolve(HERE, '../app/vendor-dashboard/profile/page.tsx')), 'the Your details room is gone');
+  // 🔁 RE-AIMED (five tabs, drawing frame `shop`): the face carries no ★ — reviews are reached from Settings › Your page
+  // ("Look, link, reviews"), which lands on Your page, whose Reviews fold answers `#reviews`.
+  assert.match(settings_(), /data="settings-your-page"[^>]*line="Look, link, reviews" href=\{YOUR_PAGE_HREF\}/, 'Settings › Your page no longer leads to the reviews');
+  assert.match(stripComments(readFileSync(resolve(HERE, '../app/vendor-dashboard/website/_components/page-parts.tsx'), 'utf8')), /replaceState\(null, '', '#reviews'\)/, 'Your page lost its Reviews fold');
+  // 🔁 RE-AIMED (five tabs, 1 Dec 2026; drawing frame `shop`): the face draws no ★ rating, so the cover's ★ door left with
+  // it. Reviews keep ONE way in: Settings › Your page (`YOUR_PAGE_HREF`) and its Reviews fold (`anchor="reviews"`).
+  assert.doesNotMatch(read('_components/shop-cover.tsx'), /REVIEWS_HREF|#reviews/, 'a ★ reviews door is back on the face');
+  assert.match(stripComments(readFileSync(resolve(HERE, '../app/vendor-dashboard/website/_components/page-parts.tsx'), 'utf8')), /<Fold anchor="reviews"/, 'Your page lost its Reviews fold');
+  // Five tabs: the face's Settings tile holds Your page · Papers · Team (the ⚙ rows below still serve the sub-screens).
+  const settings = stripComments(readFileSync(resolve(HERE, '../app/vendor-dashboard/settings/settings-view.tsx'), 'utf8'));
+  for (const row of ['data="settings-your-page"', 'data="settings-papers"', 'data="settings-team"']) assert.ok(settings.includes(row), `${row} left Settings`);
   assert.match(gear, /anchor="team"/, 'Helpers (Team) left the Shop ⚙');
   assert.match(gear, /anchor="docs"/, 'the papers left the Shop ⚙');
-  assert.match(read('_components/shop-cover.tsx'), /href="#docs"/, 'the Verified chip does not open the papers');
-  assert.match(src, /id="get-verified"/, 'the papers anchor no longer resolves');
+  assert.doesNotMatch(read('_components/shop-cover.tsx'), /href="#docs"/, 'the seal became a door again (it is status only)');
 });
 
 /*
@@ -217,9 +245,13 @@ test('the rooms the retired rail pointed at still carry their anchors', () => {
   const surface = [PAGE(), ...readdirSync(resolve(SHOP, '_components'))
     .filter((f) => f.endsWith('.tsx'))
     .map((f) => read(`_components/${f}`))].join('\n');
-  for (const id of ['d1', 'manage-shop', 'packages', 'getting-paid', 'shop-folds']) {
-    assert.ok(count(surface, `id="${id}"`) > 0, `#${id} no longer resolves on My Shop — a sent link lands nowhere`);
-  }
+  // RE-AIMED (five tabs, 1 Dec 2026): `#packages` and `#getting-paid` land on their new homes through the face's
+  // old-anchor map; `#d1`, `#manage-shop` and `#shop-folds` named the shop's own information, which IS the face — they
+  // stay put on it.
+  const { OLD_SHOP_ANCHORS } = loadAnchors();
+  for (const id of ['packages', 'getting-paid']) assert.ok(OLD_SHOP_ANCHORS[id], `#${id} lands nowhere — a sent link is lost`);
+  for (const id of ['d1', 'manage-shop', 'shop-folds']) assert.equal(OLD_SHOP_ANCHORS[id], undefined, `#${id} leaves the face`);
+  void surface;
   // #auto-reply moved with its card to Clients settings (THE ONE BUILD, 8 Nov 2026); no link in the tree names it on Shop.
   const clientsSettings = readFileSync(resolve(SHOP, '..', 'customers', '_components', 'customers-settings-body.tsx'), 'utf8');
   assert.ok(count(clientsSettings, 'id="auto-reply"') > 0, '#auto-reply resolves nowhere — the card lost its anchor in Clients settings');

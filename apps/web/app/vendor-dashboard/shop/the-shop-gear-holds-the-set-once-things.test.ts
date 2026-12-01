@@ -120,17 +120,22 @@ test('2 · it holds the four that exist, each the shipped editor, in order (on w
 test('3 · none of them is still on the page — the ⚙ alone holds them', () => {
   const details = src('profile', '_components', 'details-screen.tsx');
   assert.doesNotMatch(details, /<VerifySection\b|anchor="docs"/, 'Shop › Details still draws the documents');
+  // RE-AIMED (five tabs, 1 Dec 2026; drawing frame `shop-settings`): the Shop face's sixth tile IS /settings, and it now
+  // holds the set-once rows — Your page · Papers · Getting paid · Notifications (ONE push switch) · Team · More tools ·
+  // Help · Account. Plan stays its own tile (/subscription), so Settings still has no Plan row.
   const settings = src('settings', 'settings-view.tsx');
-  assert.doesNotMatch(settings, /<PushToggle\b/, 'the Settings page still draws the push switch');
-  assert.doesNotMatch(settings, /\/vendor-dashboard\/subscription|data="settings-plan"/, 'the Settings page still has a Plan row');
-  assert.doesNotMatch(settings, /\/vendor-dashboard\/team|data="settings-helpers"/, 'the Settings page still has a Helpers row');
+  assert.equal(count(settings, /<PushToggle\b/g), 1, 'the Settings page does not draw exactly ONE push switch');
+  assert.doesNotMatch(settings, /\/vendor-dashboard\/subscription|data="settings-plan"/, 'the Settings page has a Plan row — Plan is its own tile');
+  const order = ['data="settings-your-page"', 'data="settings-papers"', 'data="settings-getting-paid"', 'data="settings-notifications"', 'data="settings-team"', 'data="settings-more-tools"', '<HelpSheetRow', 'data="settings-account"'].map((k) => settings.indexOf(k));
+  assert.ok(order.every((n) => n > 0), `a Settings row is missing: ${order.join(',')}`);
+  assert.deepEqual(order, [...order].sort((x, y) => x - y), 'the Settings rows are not in the drawn order');
   // The documents' seats: the Shop ⚙, and a NEW shop's six steps on Today (step 5 "Send your documents", owner
   // 2026-10-28 "done in place" — onboarding, not a page a running shop edits). Never Shop › Details again.
   const verify = sitesOf(/<VerifySection\b/).filter((p) => !p.startsWith('app/dev/'));
   assert.deepEqual(verify.sort(), ['app/vendor-dashboard/_components/supplier-setup-screen.tsx', 'app/vendor-dashboard/shop/_components/shop-settings-body.tsx'], `VerifySection mounts: ${verify.join(', ')}`);
   // The push switch's seats: the Shop ⚙, and Today's ⚙ (Today ⚙ = notifications, owner 2026-10-28) — never a page.
   const push = sitesOf(/<PushToggle\b/).filter((p) => p.startsWith('app/vendor-dashboard/'));
-  assert.deepEqual(push.sort(), ['app/vendor-dashboard/_components/today-settings.tsx', 'app/vendor-dashboard/shop/_components/shop-settings-rows.tsx'], `PushToggle seats: ${push.join(', ')}`);
+  assert.deepEqual(push.sort(), ['app/vendor-dashboard/_components/today-settings.tsx', 'app/vendor-dashboard/settings/settings-view.tsx', 'app/vendor-dashboard/shop/_components/shop-settings-rows.tsx'], `PushToggle seats: ${push.join(', ')}`);
 });
 
 test('4 · every old link still lands', () => {
@@ -152,7 +157,12 @@ test('4 · every old link still lands', () => {
   // (`ShopSettings … local`). Same intent — the ⚙ always has its rows behind it — one form of it.
   // 🎠 4 since 11 Nov 2026: the old Analytics page is no Shop sub-screen any more — Analytics IS the Shop tab's carousel.
   assert.ok(rows.length >= 4, `only ${rows.length} Shop section files walked`);
-  assert.match(src('shop', 'page.tsx'), /gearBody=\{<Suspense fallback=\{<SheetOpening\b[^}]*\}>\{shopGearBodyAlways\(sp\)\}<\/Suspense>\}/, 'the Shop tab’s ⚙ can never open');
+  // RE-AIMED (five tabs, 1 Dec 2026): the Shop face has no cover ⚙ — its Settings tile opens /settings, and an old
+  // `?gear=1` lands there too. The section pages' ⚙ (above) still opens its rows.
+  const face = src('shop', '_components', 'shop-cover.tsx');
+  assert.match(face, /<ToolTile href=\{SHOP_TOOL_HREF\.settings\} icon=\{Settings\} word="Settings"/, 'the face lost its Settings tile');
+  assert.doesNotMatch(src('shop', 'page.tsx'), /gearBody=|shopGearBodyAlways/, 'the cover ⚙ is back on the face');
+  assert.match(src('shop', '_components', 'shop-sections.ts'), /if \(one\('gear'\)\) return SHOP_TOOL_HREF\.settings;/, 'an old ?gear=1 no longer lands on Settings');
   assert.match(src('shop', '_components', 'shop-settings-body.tsx'), /export function shopGearBodyAlways\([^)]*\) \{\s*return <ShopSettingsBody\b/, 'the Shop tab’s ⚙ has no rows behind it');
   assert.match(src('collections', '_components', 'portfolio-view.tsx'), /<PortfolioSettings\b/, 'the Portfolio tab lost its ⚙');
 });

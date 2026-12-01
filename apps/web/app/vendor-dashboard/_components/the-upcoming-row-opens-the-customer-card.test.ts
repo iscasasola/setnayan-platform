@@ -237,11 +237,12 @@ test('7 · a Coming-up row is one link to its own door; the conversation is the 
   // shared one-link `TodayRow` opening its own door.
   // v13 (owner 2026-10-29, "where is the expand look of these rows?"): the week and money rows OPEN (`OpenedRow`), and
   // their one door — inside — is still the row's own (`row.href`).
-  assert.equal(count(firstScreen, /<TodayRow key=\{row\.id\} href=\{row\.href\}/g), 1, 'the Coming-up row no longer opens the row’s own door');
+  // Five tabs (owner 1 Dec 2026): Coming up (and its week / money lists) left Today for Clients — the first screen draws
+  // no Coming-up row at all; each row's one-link door is still built by the shared pure module held by tests 1–6.
+  assert.equal(count(firstScreen, /<TodayRow key=\{row\.id\} href=\{row\.href\}/g), 0, 'a Coming-up row is drawn on Today again');
+  assert.ok(!firstScreen.includes('data-today-coming-up'), 'Coming up is drawn on Today again');
   // ⤴ THE ONE BUILD A5: the week and money lists left Today with the counts row (the stats JUMP to Clients instead).
   assert.equal(count(firstScreen, /<OpenedRow\b/g), 0, 'a week / money list that opened in place is back on Today');
-  const coming = firstScreen.slice(firstScreen.indexOf('data-today-coming-up'));
-  assert.equal(count(coming, /<TodayRow key=\{row\.id\} href=\{row\.href\}/g), 1, 'the Coming-up row no longer opens its own door');
   const rowFn = firstScreen.slice(firstScreen.indexOf('export function TodayRow('), firstScreen.indexOf('export function TodayNoteRow('));
   assert.equal(count(rowFn, /<Link\b/g), 1, 'a row holds more than one link — nested anchors do not work');
   assert.equal(count(sections, /row\.threadHref/g), 0, 'the old Upcoming list is back in the desk file');

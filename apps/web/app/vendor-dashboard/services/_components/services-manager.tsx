@@ -15,6 +15,7 @@ import {
   Plus,
   Tag,
 } from 'lucide-react';
+import { EmptyState } from '@/app/_components/states/empty-state';
 import { createClient } from '@/lib/supabase/server';
 import { ServicesEmptyCard } from '@/app/vendor-dashboard/shop/_components/services-empty-card';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -56,7 +57,7 @@ import {
   type VendorCategory,
   displayServiceLabel,
 } from '@/lib/vendors';
-import { formatPhp } from '@/lib/orders';
+import { formatPhp } from '@/lib/php';
 import { buildLeafIndex } from '@/lib/service-card-kind';
 import { NOT_IN_WHAT_YOU_DO, cardIsOutsideCoverage } from '@/lib/service-card-maker';
 import { getTaxonomy } from '@/lib/taxonomy-db';
@@ -64,6 +65,8 @@ import { labelForVendorCategory } from '@/lib/vendor-category-taxonomy';
 import { iconForVendorCategory } from '@/lib/vendor-service-tools';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { Field } from '@/app/_components/forms/field';
+import { InfoTip } from '@/app/_components/info-tip';
+import { BranchPick } from './branch-pick';
 import {
   createVendorService,
   removeVendorServiceFromList,
@@ -145,6 +148,8 @@ export type ServicesManagerSearch = {
    * pill's reason should lead to the intake, not the pricing page).
    */
   wantCategory?: string;
+  /** 🏷 The Service cards ⚙'s "Categories" door (`?show=categories`): the categories panel opens under the list. */
+  show?: string;
 };
 
 /**
@@ -374,9 +379,19 @@ export async function VendorServicesManager({
   search,
   basePath = '/vendor-dashboard/services',
   toolsByCoverage = {},
+  face = 'shop',
 }: {
   search: ServicesManagerSearch;
   basePath?: string;
+  /**
+   * 🏷 `list` — the Service cards tab (five tabs, owner 1 Dec 2026; drawing `prototypes/supplier_five_tabs_2026-12-01`
+   * frames `cards` · `cards-empty`; owner 1 Dec: "service cards need to show the actual service cards template"): the
+   * SAME reads and the SAME cards — the couple's own card (`ServiceCardView`) with its one row under it (Edit · Share ·
+   * the Online/Offline switch) — and nothing else: no category headings, no medals, no locked badges, no meta line. The
+   * deep-link answers (saved, created, ?add, ?newcard) and "Which services stay on" are unchanged. `shop` (default) is
+   * the Shop page's card list, as shipped.
+   */
+  face?: 'shop' | 'list';
   /** Each service's "Tools on every event" line (the Event Hub's own tools), by coverage id — drawn under its heading. */
   toolsByCoverage?: Readonly<Record<number, string>>;
 }) {
@@ -660,20 +675,20 @@ export async function VendorServicesManager({
           );
         })()
       ) : search.saved ? (
-        <p
+        // One line per fact, as the congratulations block above draws them (template: no long paragraph).
+        <div
           role="status"
-          className="rounded-md border px-4 py-3 text-sm"
+          className="space-y-1.5 rounded-md border px-4 py-3 text-sm"
           style={{ borderColor: 'var(--m-sage)', background: 'var(--m-sage)', color: 'var(--m-ink)' }}
         >
-          Services updated.
-          {Number(search.autonamed) > 0
-            ? ` ${search.autonamed} customization line${
-                Number(search.autonamed) === 1 ? '' : 's'
-              } had no name, so we named ${
-                Number(search.autonamed) === 1 ? 'it' : 'them'
-              } for you — rename any time.`
-            : ''}
-        </p>
+          <p className="font-semibold">Services updated.</p>
+          {Number(search.autonamed) > 0 ? (
+            <p style={{ color: 'var(--m-slate)' }}>
+              {search.autonamed} customization line{Number(search.autonamed) === 1 ? '' : 's'} had no name, so we named{' '}
+              {Number(search.autonamed) === 1 ? 'it' : 'them'} for you — rename any time.
+            </p>
+          ) : null}
+        </div>
       ) : null}
       {search.requested ? (
         <p
@@ -690,8 +705,8 @@ export async function VendorServicesManager({
 
       {/* ── YOUR SERVICE CARDS ──────────────────────────────────────────── */}
       <section className="space-y-3">
-        {/* ✂ The "Your services · + Add a service" header left (Lane E item 6): the section's head and its ＋ (New bundle ·
-            New service) are Shop's (`shop-services-head.tsx`), the same two choices as the thumb row's ＋. */}
+        {/* ✂ The "Your services · + Add a service" header left (Lane E item 6): on the Service cards tab the title is the
+            house masthead and the one Add is "Add a service card" in the thumb row (five tabs, owner 1 Dec 2026). */}
         {/* Category chooser — opens the guided wizard for the chosen category
             (or the inline ?add= form when the wizard is off). Both "Add a
             service" and "Add coverage" jump here. */}
@@ -720,10 +735,9 @@ export async function VendorServicesManager({
             <ChevronDown aria-hidden className="h-4 w-4" strokeWidth={1.75} style={{ color: 'var(--m-slate-3)' }} />
           </summary>
           <div className="space-y-4 border-t px-4 pb-4 pt-4" style={{ borderColor: 'var(--m-line)' }}>
-            <p className="text-[13px]" style={{ color: 'var(--m-slate-2)' }}>
-              Pick a category — a category can hold more than one listing, so
-              you can add another even where you already have coverage.
-            </p>
+            <InfoTip label="Pick a category" labelAs="p" labelClassName="text-[13px] text-[color:var(--m-slate-2)]" align="start">
+              A category can hold more than one listing, so you can add another even where you already have coverage.
+            </InfoTip>
             {SERVICE_GROUPS.map((group) => (
               <div key={group.key} className="space-y-1.5">
                 <p className="tabular-nums text-[12px] uppercase tracking-[0.15em]" style={{ color: 'var(--m-slate-3)' }}>
@@ -800,29 +814,36 @@ export async function VendorServicesManager({
             they could" never becomes a score to climb: full reach is the
             ceiling, and it costs one number. */}
         {(() => {
+          if (face === 'list') return null;
           const tally = reachTally(listedServices);
           if (!tally || tally.full === tally.total) return null;
           const short = tally.total - tally.full;
           return (
-            <p
-              // Read-only, so one line on the page — no tinted box (rule 2); the template's dark grey (rule 13).
-              className="px-1 py-1 text-[13px]"
-              style={{ color: 'var(--m-slate-2)' }}
-            >
-              <span className="font-semibold">
+            // Read-only, so plain lines on the page — no tinted box (rule 2); the template's dark grey (rule 13). The
+            // fact, then its reason, each its own line (template: no long paragraph).
+            <div className="space-y-0.5 px-1 py-1 text-[13px]" style={{ color: 'var(--m-slate-2)' }}>
+              <p className="font-semibold">
                 {formatCount(tally.full)} of {formatCount(tally.total)} {tally.total === 1 ? 'card is' : 'cards are'} reaching
                 everyone {tally.total === 1 ? 'it' : 'they'} could.
-              </span>{' '}
-              {short === 1 ? 'One card has' : `${short} cards have`} no price, so we can’t tell
-              which couples {short === 1 ? 'it' : 'they'} suit.
-            </p>
+              </p>
+              <p>
+                {short === 1 ? 'One card has' : `${formatCount(short)} cards have`} no price, so we can’t tell which couples{' '}
+                {short === 1 ? 'it' : 'they'} suit.
+              </p>
+            </div>
           );
         })()}
 
         {/* 🧭 "Which services stay on" — only when the plan holds fewer than the shop has (owner 2026-11-06). */}
         <StayOnSection supabase={supabase} vendorProfileId={profile.vendor_profile_id} userId={user.id} />
 
-        {services.length === 0 ? (
+        {services.length === 0 && face === 'list' ? (
+          // 🧾 The Service cards tab, empty (drawing frame `cards-empty`): the house Empty — what it is, how it fills.
+          // The tab's one main button, "Add a service card", is the action (never a second one here).
+          <div className="sn-frame" data-service-cards-empty="">
+            <EmptyState Icon={Tag} title="No service cards yet" blurb="Couples book from your cards." readPermitted />
+          </div>
+        ) : services.length === 0 ? (
           // 🧾 EMPTY LOOKS FINISHED (Lane E): one line + New service — the shared part (`services-empty-card.tsx`).
           <ServicesEmptyCard />
         ) : (
@@ -893,7 +914,7 @@ export async function VendorServicesManager({
               const cardName = svc.title?.trim() || displayServiceLabel(svc.category);
               return (
                 <Fragment key={svc.vendor_service_id}>
-                  {showCovHeader ? (
+                  {showCovHeader && face === 'shop' ? (
                     <li className="px-1 pb-1 pt-3 first:pt-1" data-shop-card-group="">
                       <p
                         className="tabular-nums text-[12px] font-medium uppercase tracking-[0.15em]"
@@ -912,8 +933,8 @@ export async function VendorServicesManager({
                   ) : null}
                 <ServiceCardItem
                   liId={`svc-${svc.vendor_service_id}`}
-                  // 🔎 Shop's thumb row narrows these in place (THE ONE BUILD, `shop-services-thumb.tsx`): its words,
-                  // whether it is live, and its name for "Sort · Name". The <li> draws NO frame (owner 10 Nov on
+                  // 🔎 Each card says its words, whether it is live, and its name (the data the retired Shop search and
+                  // "Sort · Name" read; kept for the desk layout and the labs). The <li> draws NO frame (owner 10 Nov on
                   // PR #7464: "You placed the service card inside another frame. No.").
                   live={svc.is_active}
                   nameLower={(svc.title?.trim() || displayServiceLabel(svc.category)).toLowerCase()}
@@ -983,6 +1004,21 @@ export async function VendorServicesManager({
                   remove={removeVendorServiceFromList}
                   footInFace
                   below={
+                    face === 'list' ? (
+                      // 🏷 The Service cards tab (five tabs, owner 1 Dec 2026; owner 1 Dec: "service cards need to show the
+                      // actual service cards template"): the couple's own card + its row, and nothing else under it — no
+                      // medals, no locked medals, no "flat · assigned to You · Full reach" line. Only the plan's hold, which
+                      // explains why a card's switch is not there, stays (an honest state, never hidden).
+                      planHold?.hold === 'held' ? (
+                        <p className="text-[13px]" style={{ color: 'var(--m-orange-deep)' }} data-plan-hold="held">
+                          {HOLD_WORDS.rowLine}
+                        </p>
+                      ) : planHold?.hold === 'scheduled' && planHold.startsOn ? (
+                        <p className="text-[13px]" style={{ color: 'var(--m-slate-2)' }} data-plan-hold="scheduled">
+                          {HOLD_WORDS.scheduledLine(planHold.startsOn)}
+                        </p>
+                      ) : null
+                    ) : (
                     <>
                     {cardBadges.kind === 'ok' && (cardBadges.byCard[svc.vendor_service_id]?.length ?? 0) > 0 ? (
                       <div data-card-medals="">
@@ -1048,6 +1084,7 @@ export async function VendorServicesManager({
                     );
                   })()}
                     </>
+                    )
                   }
                 />
                 </Fragment>
@@ -1064,7 +1101,8 @@ export async function VendorServicesManager({
           The form itself moved to its own page, behind the category browse (ruling 1: pick the category, then name
           it); what stays here is the way in, the "Your requests" row and the promise that nothing waits on us. Also
           where a plan-locked kind in the maker sends a supplier (S3, owner 2026-08-28) — so the heading branches. */}
-      {showProposeForm || myRequests.length > 0 || !requestsMeasured ? (
+      {/* 🏷 The Service cards tab keeps "Your requests" behind its ⚙ (Trade requests); a refused read is still said. */}
+      {showProposeForm || !requestsMeasured || (face === 'shop' && myRequests.length > 0) ? (
       <section
         id={PROPOSE_CATEGORY_ANCHOR_ID}
         className="space-y-4 bg-[rgb(var(--sn-frame-bg))] rounded-[var(--sn-frame-radius)] shadow-sn-frame p-5"
@@ -1092,17 +1130,17 @@ export async function VendorServicesManager({
               is universal (owner, 2026-08-28: "the card is universal fit for any
               service"). Said on the screen, not only in a docblock. */}
           <p className="max-w-prose text-sm" style={{ color: 'var(--m-slate)' }}>
-            You don&rsquo;t have to wait for us. Make your card under{' '}
-            <strong>Miscellaneous</strong> now — it shows under your category&rsquo;s Others, and moves to your own
-            kind the moment we add it.
+            You don&rsquo;t have to wait for us. Make your card under <strong>Miscellaneous</strong> now.
           </p>
+          <InfoTip label="Where it shows meanwhile" labelClassName="text-[13px] text-[color:var(--m-slate-2)]" align="start">
+            It shows under your category&rsquo;s Others, and moves to your own kind the moment we add it.
+          </InfoTip>
         </div>
         {!requestsMeasured ? (
-          <p role="alert" className="text-sm" style={{ color: 'var(--m-ink)' }}>
-            <strong>We couldn&rsquo;t load your requests.</strong> Any
-            request you have already sent us is still with us and still being
-            reviewed — it is not shown here right now.
-          </p>
+          <div role="alert" className="space-y-0.5 text-sm" style={{ color: 'var(--m-ink)' }}>
+            <p className="font-semibold">We couldn&rsquo;t load your requests.</p>
+            <p>Any request you already sent is still with us and still being reviewed.</p>
+          </div>
         ) : null}
         <ul className="divide-y bg-[rgb(var(--sn-frame-bg))] rounded-[var(--sn-frame-radius)] shadow-sn-frame">
           {myRequests.length > 0 ? (
@@ -1139,7 +1177,14 @@ export async function VendorServicesManager({
       {/* 🗂 THE CATEGORIES YOU SERVE — the events and faiths each one serves (the shipped panel, unchanged). Not a third
           section to pick any more: it folds shut at the foot of the one list, and opens in place (Lane E reading — see
           the PR: "No need to add coverage" retires ADDING it here; what each category serves is still edited here). */}
-      <details className="bg-[rgb(var(--sn-frame-bg))] rounded-[var(--sn-frame-radius)] shadow-sn-frame" data-shop-categories-fold="">
+      {/* 🏷 On the Service cards tab it draws only when its ⚙'s "Categories" door asked (`?show=categories`), open. */}
+      {face === 'shop' || search.show === 'categories' ? (
+      <details
+        id="categories"
+        open={face === 'list' || undefined}
+        className="scroll-mt-24 bg-[rgb(var(--sn-frame-bg))] rounded-[var(--sn-frame-radius)] shadow-sn-frame"
+        data-shop-categories-fold=""
+      >
         <summary className="flex min-h-12 cursor-pointer select-none items-center justify-between gap-2 px-4 py-3 text-[14px] font-medium text-ink">
           <span>
             Your categories
@@ -1158,6 +1203,7 @@ export async function VendorServicesManager({
           />
         </div>
       </details>
+      ) : null}
     </div>
   );
 }
@@ -1326,14 +1372,10 @@ function LastMinuteFields({
 }) {
   return (
     <div className="space-y-2 border-t pt-3" style={{ borderColor: 'var(--m-line)' }}>
-      <p className="text-sm font-medium" style={{ color: 'var(--m-ink)' }}>
-        Last-minute bookings
-      </p>
-      <p className="text-[13px]" style={{ color: 'var(--m-slate-2)' }}>
-        Setnayan AI surfaces you to couples close to their date. Set your
-        comfortable lead time, how late you&rsquo;ll still take a rush booking,
-        and an optional surcharge for it.
-      </p>
+      <InfoTip label="Last-minute bookings" labelAs="p" labelClassName="text-sm font-medium text-ink" align="start">
+        Setnayan AI surfaces you to couples close to their date. Set your comfortable lead time, how late you&rsquo;ll
+        still take a rush booking, and an optional surcharge for it.
+      </InfoTip>
       <Field
         label="Recommended lead time (months)"
         htmlFor={`${idPrefix}-lm-lead`}
@@ -1414,19 +1456,7 @@ function BranchSelect({
       htmlFor={id}
       help="Which location offers this service. Only branches you have paid for can be chosen."
     >
-      <select id={id} name="branch_id" defaultValue={defaultValue} className="input-field cursor-pointer">
-        <option value="">Main (no branch)</option>
-        {branches.map((b) => (
-          <option key={b.branch_id} value={b.branch_id}>
-            {b.branch_label}
-          </option>
-        ))}
-        {inactiveOption ? (
-          <option key={inactiveOption.branch_id} value={inactiveOption.branch_id}>
-            {inactiveOption.branch_label} (not active)
-          </option>
-        ) : null}
-      </select>
+      <BranchPick id={id} branches={branches} defaultValue={defaultValue} inactiveOption={inactiveOption} />
     </Field>
   );
 }
@@ -1495,13 +1525,18 @@ function SetnayanGiftField({
           Optional
         </span>
       </div>
+      {/* What it is and what it costs stay on the page; how the count is worked out sits behind the ⓘ. */}
       <p className="text-[13px]" style={{ color: 'var(--m-slate)' }}>
-        Say yes and every couple who books this card gets free Papic photos for their
-        event — a real Setnayan product, given in your name. How many is worked out from
-        your booking fee and appears on the quote, so there is nothing here to set. It is added
-        to your lock bill beside the fee, capped at {cap}% of it.
+        Say yes and every couple who books this card gets free Papic photos for their event.
       </p>
-      <fieldset className="flex gap-2">
+      <p className="text-[13px]" style={{ color: 'var(--m-slate)' }}>
+        It is added to your lock bill beside the fee, capped at {cap}% of it.
+      </p>
+      <InfoTip label="How many photos" labelClassName="text-[13px] text-[color:var(--m-slate-2)]" align="start">
+        A real Setnayan product, given in your name. How many is worked out from your booking fee and appears on the
+        quote, so there is nothing here to set.
+      </InfoTip>
+      <fieldset className="divide-y divide-ink/10">
         <legend className="sr-only">Include a Setnayan gift</legend>
         {[
           { value: 'on', label: 'Yes, include it', on: true },
@@ -1509,8 +1544,8 @@ function SetnayanGiftField({
         ].map((opt) => (
           <label
             key={opt.value}
-            className="flex min-h-[44px] flex-1 cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm"
-            style={{ borderColor: 'var(--m-orange-3)', background: 'var(--m-paper)', color: 'var(--m-ink)' }}
+            className="flex min-h-[44px] cursor-pointer items-center gap-2 py-2 text-sm"
+            style={{ color: 'var(--m-ink)' }}
           >
             <input
               type="radio"
@@ -1524,14 +1559,16 @@ function SetnayanGiftField({
         ))}
       </fieldset>
       {legacyPerkText?.trim() ? (
-        <p className="text-[13px]" style={{ color: 'var(--m-slate)' }}>
-          <span className="font-medium" style={{ color: 'var(--m-ink)' }}>
-            This card also still promises:
-          </span>{' '}
-          &ldquo;{legacyPerkText.trim()}&rdquo; — your own wording, from before the gift became a
-          yes/no. It is still revealed in chat and still binding. It can no longer be edited here;
-          ask Setnayan to change or remove it.
-        </p>
+        <div className="space-y-0.5 text-[13px]" style={{ color: 'var(--m-slate)' }}>
+          <p>
+            <span className="font-medium" style={{ color: 'var(--m-ink)' }}>
+              This card also still promises:
+            </span>{' '}
+            &ldquo;{legacyPerkText.trim()}&rdquo;
+          </p>
+          <p>Your own wording, from before the gift became a yes/no — still revealed in chat and still binding.</p>
+          <p>It can no longer be edited here; ask Setnayan to change or remove it.</p>
+        </div>
       ) : null}
     </div>
   );

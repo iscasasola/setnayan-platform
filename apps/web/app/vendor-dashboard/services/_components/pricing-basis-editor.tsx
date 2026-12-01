@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
+import { Check } from 'lucide-react';
 import { ChosenRow, FormRow, TypedRow } from '@/app/_components/form-row';
 import { unitWord } from '@/lib/per-unit-price';
 
@@ -251,26 +252,28 @@ export function PricingBasisEditor({
         <p className="mb-1.5 text-sm font-medium" style={{ color: 'var(--m-ink)' }}>
           How do you price this?
         </p>
-        <div className="grid grid-cols-3 gap-1.5">
+        <div className="divide-y" style={{ borderColor: line }} role="radiogroup" aria-label="How do you price this?">
           {options.map((o) => {
             const on = basis === o.key;
             return (
               <button
                 key={o.key}
                 type="button"
+                role="radio"
+                aria-checked={on}
                 onClick={() => setBasis(o.key)}
-                className="rounded-xl border px-2 py-2 text-center"
-                style={{
-                  borderColor: on ? 'var(--m-orange-2)' : line,
-                  background: on ? 'var(--m-orange-4)' : 'var(--m-paper-2)',
-                }}
+                className="flex min-h-11 w-full items-center justify-between gap-3 px-1 py-2 text-left"
+                style={{ borderColor: line }}
               >
-                <span className="block text-[13px] font-medium" style={{ color: on ? 'var(--m-orange-2)' : 'var(--m-ink)' }}>
-                  {o.label}
+                <span className="min-w-0">
+                  <span className="block text-[13px] font-medium" style={{ color: on ? 'var(--m-orange-2)' : 'var(--m-ink)' }}>
+                    {o.label}
+                  </span>
+                  <span className="mt-0.5 block text-[12px] leading-tight" style={{ color: 'var(--m-slate-3)' }}>
+                    {o.hint}
+                  </span>
                 </span>
-                <span className="mt-0.5 block text-[10px] leading-tight" style={{ color: 'var(--m-slate-3)' }}>
-                  {o.hint}
-                </span>
+                {on ? <Check aria-hidden className="h-4 w-4 shrink-0" strokeWidth={2} style={{ color: 'var(--m-orange-2)' }} /> : null}
               </button>
             );
           })}
@@ -411,10 +414,7 @@ export function IncludedFlags({
     );
   }
   return (
-    <div
-      className="space-y-2.5 rounded-xl border p-3"
-      style={{ borderColor: line, background: 'var(--m-paper-2)' }}
-    >
+    <div className="space-y-2.5 border-t pt-3" style={{ borderColor: line }}>
       <p className="text-sm font-medium" style={{ color: 'var(--m-ink)' }}>
         What&rsquo;s included in the price?
       </p>

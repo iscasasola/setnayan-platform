@@ -19,17 +19,18 @@ import { stripComments } from '@/lib/strip-comments';
 const here = path.dirname(new URL(import.meta.url).pathname);
 const read = (p: string) => stripComments(readFileSync(path.join(here, p), 'utf8'));
 
-test('the Shop header draws the app seal, the earned circles and the next step', () => {
+test('the Shop face draws the app seal; the earned badges and the next step live behind the Badges tile', () => {
+  // RE-AIMED (five tabs, 1 Dec 2026; drawing frame `shop`): the face keeps the seal, status only. The earned circles
+  // and the next step moved off the face to Shop › Badges — every badge, its steps and what is left.
   const cover = read('_components/shop-cover.tsx');
   assert.match(cover, /badgeImageOf\(verifiedBadge\(\)\)/, 'the Verified seal is the app-drawn ImageBadge');
-  assert.match(cover, /data-shop-cover-seal="verified"/);
-  assert.match(cover, /\(d\.earned \?\? \[\]\)\.map\(/, 'the earned circles are drawn');
-  assert.match(cover, /d\.earned && d\.earned\.length === 0 && d\.nextBadge/, 'nothing earned → the next step is said');
+  assert.match(cover, /data-shop-seal="verified"/);
   const page = read('page.tsx');
-  assert.match(page, /shopBadges\(\{ \.\.\.facts, verified: false \}\)\.filter\(\(b\) => b\.kind === 'milestone' \|\| b\.kind === 'award'\)/);
-  assert.match(page, /nextBadge: shelfNextBadgeLine\(badges\)/, 'the header’s next step is the Completed bookings tile’s own goal');
-  assert.doesNotMatch(page, /nextBadgeShort\(/, 'a second ladder is back in the header');
-  assert.match(page, /earned: data\.earned/);
+  assert.doesNotMatch(cover + page, /d\.earned|nextBadge|shopBadges\(|nextBadgeShort\(/, 'the earned circles or a badge ladder are back on the face');
+  assert.match(cover, /<ToolTile href=\{SHOP_TOOL_HREF\.badges\} icon=\{Award\} word="Badges"/, 'the face lost its Badges tile');
+  const badges = read('badges/page.tsx');
+  assert.match(badges, /readStoreBadges\(/, 'Shop › Badges no longer reads the shop’s badges');
+  assert.match(badges, /<BadgesList tiles=\{tiles\} \/>/, 'Shop › Badges no longer draws them');
 });
 
 test('each Shop › Services card draws its medals from the public read', () => {

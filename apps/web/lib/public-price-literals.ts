@@ -230,13 +230,6 @@ export const PUBLIC_PRICE_LITERALS: readonly PriceLiteral[] = [
       'A made-up deal total / first payment on a Booked QR row in the DEV-ONLY Clients lab (404 in production; Build 2 #34) — a supplier’s own price, not a Setnayan SKU.',
   },
   {
-    file: 'app/dev/supplier-lab/shop-tab-lab.tsx',
-    literal: '₱128',
-    sku: null,
-    reason:
-      'A made-up Shop wallet balance in the DEV-ONLY Shop tab lab (404 in production; Build 2 B) — a fixture balance, not a Setnayan SKU.',
-  },
-  {
     file: 'app/dev/_components/lab-picked-chat.tsx',
     literal: '₱42,000',
     sku: null,

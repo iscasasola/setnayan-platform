@@ -137,7 +137,7 @@ test('Creators is rows — the phone’s row carried up, never a table', () => {
   assert.match(src, /function RoiRow[\s\S]*?<ToolRow\b/);
 });
 
-test('Today reads — every side path is the 48-rem column; the working Today fills the frame with its two columns', () => {
+test('Today reads — every side path is the 48-rem column; the working Today is ONE list in the 36-rem column', () => {
   const cols = columns(read('page.tsx'));
   assert.ok(cols.length >= 4, `read ${cols.length} Today columns — the four render paths each carry one`);
   /*
@@ -145,15 +145,17 @@ test('Today reads — every side path is the 48-rem column; the working Today fi
     Customers › People does. Every other render path (the team member's landing, the unavailable page) still reads.
     (Its two columns — the opened row on the right — left with the open-in-place rows, THE ONE BUILD 8 Nov.)
   */
+  // Five tabs (owner 1 Dec 2026): Today is ONE list (date · title · list), so it no longer fills the frame — the working
+  // Today and its failure state are the 36-rem list column (`max-w-xl`); every other path is still the reading column.
   const wide = cols.filter((c) => /\btab:max-w-none\b/.test(c));
-  assert.equal(wide.length, 1, `exactly the working Today fills the frame — found ${wide.length}: ${wide.join(' | ')}`);
-  for (const c of cols.filter((x) => !wide.includes(x))) assert.match(c, /\btab:max-w-3xl\b/, `a Today side path is not the reading column: "${c}"`);
+  assert.equal(wide.length, 0, `no Today path fills the frame any more — found ${wide.length}: ${wide.join(' | ')}`);
+  for (const c of cols) assert.match(c, /\btab:max-w-3xl\b|^mx-auto w-full max-w-xl\b/, `a Today path is neither the reading column nor the list column: "${c}"`);
   // ⤴ THE ONE BUILD A5/A7: the counts row and its open-in-place right column are retired (rows jump now), so Today is
   // one column that fills the frame from 701 — still exactly one wide render path.
   // The first screen kept its phone 36 rem below 701 and gives it up from 701, so the measure IS the column.
   assert.match(
     read('_components/supplier-today-first-screen.tsx'),
-    /<section data-today-first-screen aria-label="Today" className="mx-auto flex w-full max-w-xl tab:max-w-none flex-col">/,
+    /<section data-today-first-screen aria-label="Today" className="mx-auto flex w-full max-w-xl flex-col">/,
   );
 });
 

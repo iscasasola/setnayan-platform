@@ -41,6 +41,10 @@ import type { UpcomingEventRow } from '@/lib/vendor-overview';
   const load = Mod._load;
   Mod._load = function (request: string, ...rest: unknown[]) {
     if (request.endsWith('.css') || request === 'server-only' || request === 'client-only') return {};
+    // Five tabs (owner 1 Dec 2026): the page's own list draws `TodayQuickRow`, which reads the router.
+    if (request === 'next/navigation') {
+      return { useRouter: () => ({ push() {}, replace() {}, refresh() {} }), usePathname: () => '/vendor-dashboard', useSearchParams: () => new URLSearchParams() };
+    }
     return load.call(this, request, ...rest);
   };
 }
@@ -70,15 +74,13 @@ const booking: UpcomingEventRow = {
 /** Confirmed ₱2,000 of ₱10,170 booked — the owner's Saysay case. */
 const EARNINGS = { confirmedPhp: 2000, expectedPhp: 10170, paydayMeasured: true };
 
-async function render(
-  upcoming: UpcomingEventRow[] = [booking],
-  earnings: typeof EARNINGS | null = EARNINGS,
-): Promise<string> {
-  const { renderToStaticMarkup } = await import('react-dom/server');
-  const { SupplierTodayScreen } = await import('./supplier-today-screen');
-  const { TodayNextEvents } = await import('./today-next-events');
+/**
+ * Five tabs (owner 1 Dec 2026): Today is ONE list. An event that is today is a row of it ("… is today · open the Hub");
+ * Coming up, Next events, the five stats and the ⚙ left Today (Clients · Shop › Business · Shop › Settings), so the
+ * claims about their words are held on the parts that still exist, drawn directly, and Today is held to draw none of them.
+ */
+async function build(upcoming: UpcomingEventRow[], earnings: typeof EARNINGS | null) {
   const { assembleSupplierToday } = await import('@/lib/supplier-today-view');
-  const { assembleNextEvents, nextEventDay } = await import('@/lib/supplier-today-next-events');
   const NOW = Date.UTC(2026, 8, 19);
   const TODAY = '2026-09-19';
   const view = assembleSupplierToday({
@@ -88,33 +90,56 @@ async function render(
     shop: { name: 'Saysay Host and Band', categoryWord: 'Host & band', details: { done: 6, total: 6, complete: true }, awardWord: null, milestoneWord: null },
     views: 12, inquiries28: 1, dayFacts: null, todayIso: TODAY, now: NOW, since: () => new Date(NOW),
   });
-  const next = assembleNextEvents(nextEventDay(upcoming, TODAY), {}, TODAY);
-  return renderToStaticMarkup(
-    React.createElement(SupplierTodayScreen, {
-      view, outcome: null, shopName: 'Saysay Host and Band', todayIso: TODAY, now: NOW,
-      nextEvents: React.createElement(TodayNextEvents, { next }),
-    }),
-  );
+  return { view, NOW, TODAY };
+}
+
+/** The page's own Today (`buildTodayV2` → `SupplierTodayScreen`), the way the page draws it. */
+async function render(
+  upcoming: UpcomingEventRow[] = [booking],
+  earnings: typeof EARNINGS | null = EARNINGS,
+): Promise<string> {
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { SupplierTodayScreen } = await import('./supplier-today-screen');
+  const { buildTodayV2 } = await import('./today-v2-assemble');
+  const { readTodayAside } = await import('@/lib/today-aside');
+  const { view, NOW, TODAY } = await build(upcoming, earnings);
+  const built = buildTodayV2({
+    view, needsAnswer: [], closed: [], deskIncomplete: false, billsUnread: false, now: NOW, reads: null,
+    aside: readTodayAside(null, TODAY), feeForecasts: {}, payoutReadiness: 'unreadable', todayIso: TODAY, events: upcoming,
+  });
+  return renderToStaticMarkup(React.createElement(SupplierTodayScreen, { view: built.view, v2: built.v2, outcome: null, todayIso: TODAY }));
 }
 
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 
 test('a supplier with a booking is told about it — in words that fit every craft', async () => {
-  const t = text(await render());
+  // Five tabs (owner 1 Dec 2026): a booking is a row only on its day; the later ones are Clients' (Coming up left Today).
+  const t = text(await render([{ ...booking, date: '2026-09-19', inDays: 0 }]));
   // Floor: the first screen really rendered the booking (an empty render passes nothing).
-  assert.match(t, /Rosa &amp; Ben|Rosa & Ben/, `the booking did not render: ${t.slice(0, 400)}`);
-  assert.match(t, /Coming up/, 'the Coming-up list did not render');
+  assert.match(t, /Rosa &amp; Ben is today|Rosa & Ben is today/, `the booking did not render: ${t.slice(0, 400)}`);
+  assert.doesNotMatch(text(await render()), /Coming up|Rosa/, 'a later booking or Coming up is drawn on Today');
   const hit = t.match(CRAFT_WORDS);
   assert.equal(hit, null, `photographer-only word "${hit?.[0]}" on the every-supplier Today page: …${t.slice(Math.max(0, (hit?.index ?? 0) - 60), (hit?.index ?? 0) + 60)}…`);
+  // The assembled Coming-up words (now Clients') keep the property too.
+  const { view } = await build([booking], EARNINGS);
+  const coming = view.comingUp.map((c) => `${c.label} ${c.line ?? ''}`).join(' ');
+  assert.match(coming, /Rosa & Ben/);
+  assert.equal(coming.match(CRAFT_WORDS), null, 'a photographer-only word is in the Coming-up rows');
 });
 
-test('"to come in" is the booked total less what is confirmed — on the Money stat, which jumps to the money', async () => {
+test('"to come in" is the booked total less what is confirmed — on the Money stat (now Shop › Business), not on Today', async () => {
   const { owedToYouPhp } = await import('@/lib/supplier-today');
   assert.equal(owedToYouPhp(EARNINGS), 8170, 'the money number is not ₱10,170 − ₱2,000');
-  const html = await render();
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { TodayStats } = await import('./today-stats');
+  const { view } = await build([booking], EARNINGS);
+  const html = renderToStaticMarkup(React.createElement(TodayStats, { stats: view.stats }));
   const money = html.slice(html.indexOf('data-today-stat="money"'), html.indexOf('</a>', html.indexOf('data-today-stat="money"')));
   assert.match(text(money), /₱8K Money to come in/, `the money stat is not ₱10,170 − ₱2,000, worded "to come in": ${text(money)}`);
   assert.doesNotMatch(text(html), /owed to you/, 'the redesign words it "to come in"');
+  // Five tabs (owner 1 Dec 2026): Today draws no stat.
+  const today = await render();
+  assert.doesNotMatch(today, /data-today-stat|Money to come in/);
 });
 
 /*
@@ -125,7 +150,10 @@ test('when payday was not read the money says "couldn\'t load" — never ₱0, n
   const { owedToYouPhp } = await import('@/lib/supplier-today');
   assert.equal(owedToYouPhp({ ...EARNINGS, paydayMeasured: false }), null);
   assert.equal(owedToYouPhp(null), null);
-  const html = await render([booking], { ...EARNINGS, paydayMeasured: false });
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { TodayStats } = await import('./today-stats');
+  const { view } = await build([booking], { ...EARNINGS, paydayMeasured: false });
+  const html = renderToStaticMarkup(React.createElement(TodayStats, { stats: view.stats }));
   const at = html.indexOf('data-today-stat="money"');
   const tile = text(html.slice(html.indexOf('>', at) + 1, html.indexOf('</a>', at)));
   assert.match(tile, /couldn(?:&rsquo;|’|&#x27;|')t load/, `the unread money number does not say so: ${tile}`);
@@ -133,30 +161,36 @@ test('when payday was not read the money says "couldn\'t load" — never ₱0, n
   assert.doesNotMatch(tile, /to come in/, 'an unread number still wears the words of a read one');
 });
 
-test('on an event day the photo card says Today — in words that fit every craft', async () => {
-  const html = await render([{ ...booking, date: '2026-09-19', inDays: 0 }]);
-  const card = html.slice(html.indexOf('data-today-next-events'), html.indexOf('data-today-stats'));
+test('on an event day the photo card says Today — in words that fit every craft; Today itself says "is today · open the Hub"', async () => {
+  const today = [{ ...booking, date: '2026-09-19', inDays: 0 }];
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { TodayNextEvents } = await import('./today-next-events');
+  const { assembleNextEvents, nextEventDay } = await import('@/lib/supplier-today-next-events');
+  const next = assembleNextEvents(nextEventDay(today, '2026-09-19'), {}, '2026-09-19');
+  const card = renderToStaticMarkup(React.createElement(TodayNextEvents, { next }));
   assert.match(text(card), /Next events today/, 'the eyebrow does not say the day');
   assert.match(card, /data-today-next-when=""[^>]*>Today</, 'the photo card does not say Today');
   const hit = text(card).match(CRAFT_WORDS);
   assert.equal(hit, null, `photographer-only word "${hit?.[0]}" on the event-day card`);
   assert.doesNotMatch(card, /on-the-day/, 'the card opens the live console instead of the client’s Hub page');
+  // Five tabs (owner 1 Dec 2026): Today no longer draws the photo card; the day is one row that opens the live console.
+  const html = await render(today);
+  assert.doesNotMatch(html, /data-today-next-events|data-today-next-event=/);
+  assert.match(text(html).replace(/&amp;/g, '&'), /Rosa & Ben is today Today · Manila · open the Hub/);
+  assert.match(html, /href="[^"]*on-the-day[^"]*"/, 'the event row does not open the live console');
 });
 
-// ── 🔒 THE FIRST TAPS: THE HEADER'S ⚙, THEN THE NEXT EVENT ─────
-// Owner 11 Nov, "Today settings yes" (ask e, supplier_queued_asks_2026-11-11): Today's ONE ⚙ sits top-right on the
-// photo header like Shop's and Portfolio's, and rides the pinned Needs-you-today row only once the header has gone —
-// so on the first paint the ⚙ is the header's corner, and the first tap past it is the next event's card.
+// ── 🔒 THE FIRST TAP ─────
+// Five tabs (owner 1 Dec 2026): the ⚙ left Today (Shop › Settings) and Next events with it, so the first tap on Today
+// is the first row of the one list — never a ⚙, never a card above the list.
 
-test('past the header’s ⚙, the first tap on Today is the next event’s card', async () => {
-  const html = await render();
+test('the first tap on Today is the first row of the list — there is no ⚙ and no next-event card above it', async () => {
+  const html = await render([{ ...booking, date: '2026-09-19', inDays: 0 }]);
   const taps = [...html.matchAll(/<(a|button)\b[^>]*>/g)].map((m) => m[0]);
-  assert.ok(taps.length >= 3, 'anti-vacuity: nothing tappable was drawn');
-  assert.match(taps[0]!, /aria-label="Today settings"/, `the header’s corner is not Today’s ⚙: ${taps[0]}`);
-  assert.match(taps[1]!, /data-today-next-event="e1"/, `the first tap past the ⚙ is not the next event: ${taps[1]}`);
-  assert.equal(taps.filter((t) => /aria-label="Today settings"/.test(t)).length, 1, 'more than one ⚙ on Today');
-  const pin = html.slice(html.indexOf('data-today-needs-pin'), html.indexOf('data-today-needs-rows'));
-  assert.doesNotMatch(pin, /aria-label="Today settings"/, 'the ⚙ sits beside the hours while the header is on screen');
+  assert.ok(taps.length >= 1, 'anti-vacuity: nothing tappable was drawn');
+  assert.doesNotMatch(html, /aria-label="Today settings"/, 'a ⚙ is back on Today');
+  assert.doesNotMatch(taps[0]!, /data-today-next-event=/, 'the next-event card is the first tap');
+  assert.ok(html.indexOf('data-today-needs=') < html.indexOf(taps[0]!), 'a tap sits above the list');
 });
 
 test('Today renders the first screen before anything tappable on the page', () => {

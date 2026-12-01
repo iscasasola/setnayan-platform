@@ -16,9 +16,16 @@ import { stripComments } from '@/lib/strip-comments';
 const SUPPLIER = join(process.cwd(), 'app/vendor-dashboard');
 const read = (rel: string) => stripComments(readFileSync(join(SUPPLIER, rel), 'utf8'));
 const MANAGER = read('services/_components/services-manager.tsx');
+// RE-AIMED (five tabs, 1 Dec 2026): the list left the Shop face for the Service cards tab (builder A's page). What the
+// list itself holds stays pinned here; the order on its page (bundles first, the Add a service tile) is that page's to pin.
 const PAGE = read('shop/page.tsx');
-const HEAD = read('shop/_components/shop-services-head.tsx');
-const THUMB = read('shop/_components/shop-services-thumb.tsx');
+const FACE = read('shop/_components/shop-cover.tsx');
+// 🔁 RE-AIMED (five tabs, owner 1 Dec 2026; drawing `supplier_five_tabs_2026-12-01` frames `cards` · `cards-gear`): the
+// Shop's services head (sticky "Your bundles and services" + its New bundle · New service menu) and its thumb row were
+// retired with the list's move — the Service cards tab is the house masthead + ⚙ in one row, the list, and ONE Add in
+// the thumb row. New bundle is the ⚙'s Bundles door (Build a package) and the bundles' own empty state.
+const TAB = read('services/page.tsx');
+const EXISTS = (rel: string) => existsSync(join(SUPPLIER, rel));
 
 test('1 · no section picker — one list', () => {
   assert.ok(!existsSync(join(SUPPLIER, 'services/_components/manager-tabs.tsx')), 'the Coverage · Service cards · Tools picker is back');
@@ -28,33 +35,39 @@ test('1 · no section picker — one list', () => {
 
 test('2 · bundles first, then services grouped Group › Category', () => {
   const at = (re: RegExp) => PAGE.search(re);
-  assert.ok(at(/<ShopServicesHead\b/) < at(/<ShopBundles\b/) && at(/<ShopBundles\b/) < at(/<VendorServicesManager\b/), 'bundles do not come first');
+  assert.ok(at(/<ShopServicesHead\b|<ShopBundles\b|<VendorServicesManager\b/) < 0, 'the list is back on the Shop face');
   assert.match(MANAGER, /const groupLabelOf = /);
   assert.match(MANAGER, /coverageLabels\.pathLabel\(/, 'the group is not read from the one taxonomy');
   assert.match(MANAGER, /data-shop-card-group-label=""/);
 });
 
 // Store drawing v10 (owner 23 Nov 2026): the thumb row's ＋ left; Services ends in its own "Add a service" tile instead.
-test('3 · one add menu (the head): New bundle · New service; the list ends in "Add a service"', () => {
-  const CHOICES = stripComments(readFileSync(join(process.cwd(), 'lib/shop-add-choices.ts'), 'utf8'));
-  assert.match(CHOICES, /label: 'New bundle'/);
-  assert.match(CHOICES, /label: 'New service'/);
-  assert.match(HEAD, /addChoices\(bundlesOn\)/, 'the head’s ＋ is not the two choices');
-  assert.doesNotMatch(THUMB, /addChoices\(|action=\{/, 'the thumb row’s ＋ is back (the services end in their own tile)');
+test('3 · one Add a service card on the tab; New bundle stays reachable; the old add doors stay gone', () => {
+  assert.ok(!EXISTS('shop/_components/shop-services-head.tsx') && !EXISTS('shop/_components/shop-services-thumb.tsx'), 'a second add door (the old head / thumb) is back');
+  assert.equal((TAB.match(/<ActionButton\b/g) ?? []).length, 1, 'the tab draws more than one Add');
+  assert.match(TAB, /label="Add a service card"[\s\S]*?href=\{SERVICE_MAKER_HREF\}/, 'the tab’s Add does not open the shipped maker');
+  // New bundle: the ⚙'s Bundles door lands on Your packages and its "Build a package"; an empty Bundles section offers it too.
+  const GEAR = stripComments(readFileSync(join(process.cwd(), 'lib/service-cards-gear.ts'), 'utf8'));
+  assert.match(GEAR, /key: 'bundles', label: 'Bundles', href: '\/vendor-dashboard\/packages'/, 'the ⚙ lost its Bundles door');
+  assert.match(read('packages/page.tsx'), /label="Build a package"\s*href="\/vendor-dashboard\/packages\/new\?from=packages"/, 'Your packages lost its Build a package');
+  assert.match(read('shop/_components/shop-bundles.tsx'), /label="New bundle" href=\{NEW_BUNDLE_HREF\}/, 'an empty Bundles section lost its New bundle');
   // The tile is the house's NewThingTile, ghost layout (collection-card.tsx): the dashed frame drawn once, not by hand.
-  assert.match(PAGE, /<NewThingTile\s+layout="ghost"\s+href=\{SERVICE_MAKER_HREF\}[\s\S]{0,300}data-shop-service-add=""[\s\S]{0,200}Add a service/, 'the "Add a service" tile is gone');
+  assert.doesNotMatch(PAGE + FACE, /data-shop-service-add=""/, 'the Add a service tile is back on the Shop face');
   assert.doesNotMatch(MANAGER + PAGE, /Add a service or coverage|data-shop-add-service=""/, 'the old add doors are back');
   assert.doesNotMatch(MANAGER, />\s*Add a service\s*</, 'the "+ Add a service" link is back in the list');
 });
 
-test('4 · the head compresses into one sticky row on the house motion', () => {
-  assert.match(HEAD, /sticky top-11/);
-  assert.match(HEAD, /data-shop-services-head=\{stuck \? 'compact' : 'full'\}/);
-  assert.match(HEAD, /var\(--sn-pill-dur\) var\(--sn-pill-spring\)/);
-  assert.doesNotMatch(HEAD, /\b\d{3,4}ms\b/, 'a hand-typed duration');
+test('4 · the list’s head is the house masthead and ⚙ in ONE first row — no hand-made sticky head', () => {
+  // RE-AIMED (five tabs): the compressing sticky head was the Shop's way to title a list mid-page; on its own tab the list
+  // is titled by the house masthead (which carries its own pinned row), with the ⚙ at its right end.
+  const first = TAB.slice(TAB.indexOf('data-first-row=""'), TAB.indexOf('<VendorServicesManager'));
+  assert.ok(first.length > 0, 're-anchor: the tab’s first row moved');
+  assert.match(first, /<PageMasthead title=\{metadata\.title\} shown \/>[\s\S]*<ServiceCardsGear rows=\{gearRows\} \/>/, 'the title and the ⚙ are not one first row');
+  assert.doesNotMatch(TAB + MANAGER, /data-shop-services-head|sticky top-11/, 'a hand-made sticky services head is back');
+  assert.doesNotMatch(TAB, /\b\d{3,4}ms\b/, 'a hand-typed duration');
 });
 
 test('5 · the services list draws its "Tools on every event" line, and the Tools view is gone', () => {
   assert.match(MANAGER, /Tools on every event · /);
-  assert.match(PAGE, /toolsByCoverage=\{toolsByCoverage\(data\)\}/);
+  assert.match(MANAGER, /toolsByCoverage\?: Readonly<Record<number, string>>;/, 'the list no longer takes its tools line');
 });

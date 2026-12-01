@@ -7,40 +7,21 @@
  * photo (the hero wears the placeholder), no badge earned, no bundle, no card, no booked event, an empty Portfolio.
  * Dev only (the lab page 404s in production).
  */
-import { LAB_FAIR_WORDS } from '../lab-fair-words';
-import { FairSweepList } from '@/app/vendor-dashboard/shop/_components/fair-sweep-list';
-import { fairSweepItems } from '@/lib/fair-presentation-sweep';
-import { ShopCover, type CoverData } from '@/app/vendor-dashboard/shop/_components/shop-cover';
-import { CoverPhotoMenu, LogoPhotoMenu } from '@/app/vendor-dashboard/shop/_components/photo-menus';
+import { ShopFace, type FaceData } from '@/app/vendor-dashboard/shop/_components/shop-cover';
 import type { PortfolioUploadFacts } from '@/lib/portfolio-upload-facts';
 import type { ProfileFieldData } from '@/app/vendor-dashboard/shop/_components/editable-row';
-import { ShopBadgeRow } from '@/app/vendor-dashboard/shop/_components/shop-badge-row';
-import { ShopMakers } from '@/app/vendor-dashboard/shop/_components/shop-makers';
 import { ShopTemplates } from '@/app/vendor-dashboard/shop/_components/shop-templates';
 import { ShopFormsMaker } from '@/app/vendor-dashboard/forms/_components/forms-page-body';
 import type { ShopForm } from '@/lib/vendor-forms.server';
 import type { PlanTemplatesRead } from '@/lib/pay-plan-templates';
-import { ShopSettingsRows } from '@/app/vendor-dashboard/shop/_components/shop-settings-rows';
-import { AnalyticsCarousel } from '@/app/vendor-dashboard/performance/_components/analytics-carousel';
-import { labCarouselProps } from './analytics-lab';
-import { ShopServicesHead } from '@/app/vendor-dashboard/shop/_components/shop-services-head';
-import { ShopBundles } from '@/app/vendor-dashboard/shop/_components/shop-bundles';
-import { ServicesEmptyCard } from '@/app/vendor-dashboard/shop/_components/services-empty-card';
-import { ShopServicesThumb } from '@/app/vendor-dashboard/shop/_components/shop-services-thumb';
-import { ServiceCardFace } from '@/app/vendor-dashboard/services/_components/service-card-face';
-import { php } from '@/lib/service-card-snapshot';
 import { PortfolioView } from '@/app/vendor-dashboard/collections/_components/portfolio-view';
 import { LabPortfolioChats } from './portfolio-chats-lab';
 import { BottomDock } from '@/app/_components/nav/bottom-nav';
 import { CoordLabBar } from './coord-lab-bar';
 import { STORE_LAB_STATES, StoreLab, type StoreLabState } from './store-lab';
-import { shopBadges, type TrackerFacts } from '@/lib/shop-badges';
-import { followedBadges, storageMeter } from '@/lib/supplier-store';
-import { routes } from '@/lib/routes';
-import Link from 'next/link';
-import { Plus } from 'lucide-react';
 import { FALLBACK_REWARD_NAMES, type BadgeRewardFacts } from '@/lib/badge-rewards';
-import { shelfNextBadgeLine, shopBadgeShelf } from '@/lib/shop-badge-shelf';
+import type { TrackerFacts } from '@/lib/shop-badges';
+import { shopBadgeShelf } from '@/lib/shop-badge-shelf';
 import type { CollectionsInput } from '@/lib/supplier-collections';
 import type { PageSaved } from '@/lib/supplier-page-draft';
 import { eventAlbums, inspirationAlbums, serviceAlbums, type PortfolioGroups } from '@/lib/portfolio-groups';
@@ -123,129 +104,51 @@ export function labShelf(fail: boolean, none: boolean) {
 }
 
 function shopLab(fail: boolean, none: boolean) {
-  const { facts, tiles } = labShelf(fail, none);
-  const cover: CoverData = {
+  // 🏪 Five tabs (owner 1 Dec 2026): the Shop face — the page edited in place, three numbers, View my page · Share and
+  // the six tools — on fixtures. `none` = a new shop (dashed slots), `fail` = every number "Couldn't read".
+  const uploadFacts: PortfolioUploadFacts = { vendorProfileId: 'lab-shop', storedRefs: none ? [] : [...PHOTOS] };
+  const fields: ProfileFieldData = {
+    business_name: 'SetnaProd', business_owner_name: none ? '' : 'Ana Cruz', hq_address: none ? '' : 'Batangas City', location_city: 'Batangas', hq_latitude: null, hq_longitude: null,
+    contact_phone: none ? '' : '+639171234567', contact_email: none ? '' : 'hello@setnaprod.ph', in_business_since_year: none ? '' : '2019', venue_width_m: '', venue_length_m: '', capacity_min: '', capacity_max: '',
+    logo_url: null, logoDisplayMap: {}, services: ['live_band'], serviceCategoryCount: 1, extraServiceLeaves: [], vendorProfileId: 'lab-shop',
+  };
+  const item = (key: string, label: string, ok: boolean) => ({ key, label, ok, surface: 'profile' as const });
+  const face: FaceData = {
     name: 'SetnaProd',
     initials: 'SP',
     logoUrl: null,
-    logoFrame: { x: 50, y: 50, zoom: 100 } as CoverData['logoFrame'],
+    logoFrame: { x: 50, y: 50, zoom: 100 } as FaceData['logoFrame'],
     logoUnavailable: false,
     coverUrl: none ? null : PHOTOS[0]!,
-    hero: none ? { url: '/placeholders/vendor.webp', kind: 'placeholder' } : { url: PHOTOS[0]!, kind: 'photo' },
-    heroCaption: none ? null : 'Cover · Your page',
+    isVerified: !none,
+    categories: ['Live Band'],
     city: 'Batangas',
-    verified: { isVerified: true, inReview: false, papersIn: 3, papersOf: 3 },
-    rating: fail || none ? null : '4.8',
-    reviews: fail || none ? null : '38 reviews',
-    events: fail ? null : none ? '0 events' : '120 events',
-    earned: facts ? shopBadges({ ...facts, verified: false }).filter((b) => b.kind === 'milestone' || b.kind === 'award') : null,
-    nextBadge: shelfNextBadgeLine(tiles),
-    planLabel: 'Pro',
+    since: none ? null : 2019,
+    about: none ? '' : 'Live strings and a band for weddings and debuts, from Batangas.',
+    numbers: fail ? { views: null, inquiries: null, cardsLive: null } : none ? { views: 0, inquiries: 0, cardsLive: 0 } : { views: 48, inquiries: 3, cardsLive: 2 },
+    checklist: [
+      item('logo', 'Logo', false),
+      item('business_name', 'Shop name', true),
+      item('business_owner_name', 'Business owner', !none),
+      item('maps_pin', 'Company address', !none),
+      item('contact_phone', 'Contact number', !none),
+      item('contact_email', 'Company email', !none),
+      item('in_business_since_year', 'In business since', !none),
+      item('services', 'Services covered', true),
+    ],
+    checklistComplete: !none,
+    fields,
+    asks: { requestOnly: [], pending: [] },
     publicPath: '/setnaprod',
-    websiteLive: true,
-    slug: 'setnaprod',
     shareUrl: 'https://www.setnayan.com/setnaprod',
-    // 🛍 Store v10: the storage row — 3.2 GB of the plan's space (or "Couldn't load" on ?unread=1).
-    storage: { meter: storageMeter('pro', fail ? { status: 'unread' } : { status: 'ok', bytes: none ? 0 : 3_200_000_000 }), next: 'Ultra' },
-  };
-  const top = tiles ? followedBadges(null, tiles).keys.flatMap((k) => tiles.filter((t) => t.key === k)) : null;
-
-  // 📷 Build 3 · integration: the Cover and Logo sheets are the REAL one-short-menus (`photo-menus.tsx`), on fixtures.
-  const uploadFacts: PortfolioUploadFacts = { vendorProfileId: 'lab-shop', storedRefs: none ? [] : [...PHOTOS] };
-  const logoFields: ProfileFieldData = {
-    business_name: 'SetnaProd', business_owner_name: '', hq_address: '', location_city: 'Batangas', hq_latitude: null, hq_longitude: null,
-    contact_phone: '', contact_email: '', in_business_since_year: '', venue_width_m: '', venue_length_m: '', capacity_min: '', capacity_max: '',
-    logo_url: null, logoDisplayMap: {}, services: ['live_band'], serviceCategoryCount: 1, extraServiceLeaves: [], vendorProfileId: 'lab-shop',
+    slug: 'setnaprod',
+    websiteLive: !none,
+    uploadFacts,
+    fairWords: null,
   };
   return (
     <div className="min-h-screen bg-cream pb-40 text-ink" data-shop-tab-lab="">
-      <div className="mx-auto w-full max-w-3xl">
-        <ShopCover
-          d={{ ...cover, uploadFacts }}
-          gearBody={
-            /* Build 2 §10 #31 — the ⚙'s rows from fixtures (Your page first); the folds' editors mount on the real page. */
-            <ShopSettingsRows
-              planLine="Pro · renews 1 Dec"
-              wallet={{ title: 'Shop wallet', line: '₱128 left' }}
-              plan={<p className="text-[13px] text-ink/60">The shipped Plan screen mounts here.</p>}
-              team={<p className="text-[13px] text-ink/60">The shipped Helpers screen mounts here.</p>}
-              docs={{ isVerified: true, docsIn: 2, docsTotal: 2, measured: true, row: { state: 'done', badge: null } as never, section: <p className="text-[13px] text-ink/60">The papers mount here.</p> }}
-            />
-          }
-          promoteBody={null}
-          qrBody={null}
-          logoBody={
-            <div className="space-y-3" data-shop-logo-view="">
-              <LogoPhotoMenu logoUrl={null} logoItem={{ key: 'logo', label: 'Logo', ok: false, surface: 'profile' }} logoFields={logoFields} isVerified />
-            </div>
-          }
-          coverBody={
-            <div className="space-y-3" data-shop-cover-view="">
-              <CoverPhotoMenu coverUrl={cover.coverUrl} facts={uploadFacts} chooseHref="/vendor-dashboard/website#cover" />
-            </div>
-          }
-        />
-        {/* 🚫 "Edit your name" — the sweep's notice, from a fixture (the app reads the shop's own live names). */}
-        <div className="px-4">
-          <FairSweepList
-            items={fairSweepItems(
-              { shopName: 'Rondo Musical', tagline: 'Live strings for weddings', cards: [{ id: 'lab-bar', title: 'Best mobile bar', live: true }, { id: 'lab-booth', title: 'Classic Booth', live: true }], packages: [{ id: 'lab-pkg', name: 'No. 1 Wedding Bundle 🔥', live: true }] },
-              LAB_FAIR_WORDS,
-            )}
-          />
-        </div>
-        {/* 🧰 Services straight after the cover (walkthrough 5 § 2a, the real page's order). */}
-        <section className="px-4 pt-3" id="services" aria-labelledby="shop-services-h" data-shop-services="">
-          <ShopServicesHead
-            line={none ? 'Bundles first, then every service you do, by category' : 'Bundles first, then every service you do, by category · 1 bundle · 2 cards · 1 live'}
-            compact={none ? '' : '1 bundle · 2 cards · 1 live'}
-            serviceHref="#services"
-            bundlesOn
-          />
-          <ShopBundles bundles={fail ? null : none ? [] : [{ id: 'b1', name: 'Bar & mocktail night', priceCentavos: 15_000_000, live: true, cardNames: ['Mobile Bar', 'Mocktail station'], includes: ['2 bartenders', 'Glassware and ice', '4 hours', 'Fresh fruit and syrups'], cardsAlonePhp: 155_000, openBookings: 0, photos: [{ url: '/realstories/jack-jill-g1.jpg', caption: 'Mobile Bar' }, { url: '/realstories/jack-jill-g2.jpg', caption: 'Mocktail station' }, { url: '/realstories/jack-jill-g3.jpg', caption: 'Mobile Bar' }] }]} cards={none ? 0 : 2} />
-          {none ? (
-            <ServicesEmptyCard />
-          ) : (
-            <ul className="space-y-2.5 pt-2" data-shop-card-list="">
-              <li className="px-1 pb-1 pt-1" data-shop-card-group="">
-                <p className="font-mono text-[11px] font-medium uppercase tracking-[0.15em]" style={{ color: 'var(--m-slate-3)' }}>
-                  Booths, carts &amp; bars › Mobile Bar
-                </p>
-                <p className="mt-1 text-[12px] leading-snug text-ink/60">
-                  <span className="font-medium text-ink/75">Tools on every event · </span>Run of show &amp; countdown · Headcount · Review QR
-                </p>
-              </li>
-              <li className="overflow-hidden rounded-2xl p-4" style={{ background: 'var(--m-paper)' }} data-shop-card="">
-                <ServiceCardFace
-                  snap={{ name: 'Mobile Bar by SetnaProd', priceText: `from ${php(110_000)}`, discountBadge: null, includesLine: null, notIncluded: ['Crew meal', 'Transport'], hasExclusive: false, givesSetnayanGift: false, hasCover: false }}
-                  leafPathLabel="Mobile Bar · Booths, carts & bars"
-                />
-              </li>
-            </ul>
-          )}
-          <Link href="#services" className="sn-press mt-3 flex min-h-16 items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[color:var(--m-line)] text-sn-lg font-semibold text-ink" data-shop-service-add="">
-            <Plus aria-hidden className="h-5 w-5 text-[color:var(--m-slate-2)]" strokeWidth={2} />
-            Add a service
-          </Link>
-        </section>
-        {/* 📊🎠 Analytics — THE carousel, the one Analytics (owner 11 Nov 2026), on the analytics lab's own fixtures. */}
-        <AnalyticsCarousel {...labCarouselProps({ shop: none ? 'new' : 'sample', fail, locked: false })} addHref={routes.vendorDashboard.shop.store.shelf('graphs')} />
-        <ShopBadgeRow tiles={top} shopName="SetnaProd" seeAllHref={routes.vendorDashboard.shop.badges()} addHref={routes.vendorDashboard.shop.store.shelf('badges')} />
-        {/* Your tools, then Templates — after the numbers and the badges (Store drawing v10, 23 Nov 2026). */}
-        <ShopMakers
-          scanners={fail ? null : none ? [] : [{ coverageId: 1, label: 'Photography', choice: 'once' }, { coverageId: 2, label: 'Photo booth', choice: 'off' }]}
-          formsBody={null}
-          templatesBody={labTemplates(fail, none)}
-          offers={{ verified: true, running: fail ? null : none ? 0 : 1, total: fail ? null : none ? 0 : 2, papers: '2 of 2' }}
-          categories={none ? [] : ['Live Band', 'Photo Booth']}
-          services={none ? [] : ['live_band']}
-          booked={fail ? null : none ? [] : [{ eventId: 'ev-santos', eventName: 'Santos – Dela Cruz wedding', bookedDate: '2026-11-14' }, { eventId: 'ev-cruz', eventName: 'Cruz debut', bookedDate: '2026-11-21' }]}
-          mine={none ? [{ key: 'scanner' }] : [{ key: 'scanner' }, { key: 'headcount' }, { key: 'run_of_show' }, { key: 'cake_tool' }]}
-          addToolHref={routes.vendorDashboard.shop.store.shelf('tools')}
-          plansSaved={fail ? null : none ? 0 : 2}
-        />
-      </div>
-      <ShopServicesThumb />
+      <ShopFace d={face} />
       {bar}
     </div>
   );

@@ -458,11 +458,10 @@ test('v19 PR 2 · QR designs: Your page built in; removing one only takes it off
   assert.ok(installedQrs({ qrs: [] }).includes('page'), 'My page was removed');
   assert.ok(isBuiltInQr('page') && !isBuiltInQr('dates'));
   const promote = readFileSync(join(WEB, 'app/vendor-dashboard/shop/promote/_components/promote-body.tsx'), 'utf8');
-  assert.match(promote, /readStoreLayout\(supabase, profile\.vendor_profile_id\)\.then\(hiddenQrs\)/);
+  // Five tabs (1 Dec 2026): `/shop/qrs` forwards to Promote › My QRs, so Promote carries the refused-read rule too.
+  assert.match(promote, /readStoreLayout\(supabase, profile\.vendor_profile_id\)\s*\.then\(hiddenQrs\)\s*\.catch\(/);
+  assert.match(promote, /return \[\];\s*\}\)/, 'a refused layout read hides a code');
   assert.match(promote, /<MyQrsList [^>]*hide=\{hide\}/);
-  const page = readFileSync(join(WEB, 'app/vendor-dashboard/shop/qrs/page.tsx'), 'utf8');
-  assert.match(page, /\.then\(hiddenQrs\)\.catch\(\(\) => \[\]\)/);
-  assert.match(page, /<MyQrsList [^>]*hide=\{hide\}/);
   const list = readFileSync(join(WEB, 'app/vendor-dashboard/shop/qrs/_components/my-qrs-list.tsx'), 'utf8');
   assert.match(list, /if \(code !== 'page' && hide\.includes\(code\)\) return null;/);
 });

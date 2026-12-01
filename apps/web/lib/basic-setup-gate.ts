@@ -32,6 +32,13 @@
  *     (`/switch-shop`), and sign-out (the avatar sheet in the top bar, which this never wraps);
  *   · and the page where a missing step is DONE: "Services covered" is set on the shop's Coverage
  *     (`/shop`, `/services` redirects there) — so while services are missing those two are open too.
+ *
+ * 🔓 THE SHOP TAB ALWAYS OPENS (owner, 1 Dec 2026, specs DECISION_LOG 080ed37c: *"Yes, move it"* · *"Yes, merge it"*):
+ * the five-tab Shop is the shop's public page EDITED IN PLACE, so a new shop must reach it to fill its basics there.
+ * `/vendor-dashboard/shop` (the face itself, exact — `OPEN_EXACT_WHILE_SETTING_UP`) is never held. Its tool pages
+ * (`/shop/promote`, `/shop/store`, `/shop/badges`) keep the hold as before: nothing else in the gate changed.
+ * GOING PUBLIC still waits: an unapproved shop rests `hidden` (`PUBLIC_SURFACE_VISIBILITIES` is `verified` only), so
+ * neither its page nor its cards reach a couple while it is held — the Shop face says so in one line.
  */
 import type { BusinessProfileItem } from './vendor-profile';
 
@@ -51,6 +58,9 @@ export const OPEN_WHILE_SETTING_UP: readonly string[] = [
   '/vendor-dashboard/subscription',
   '/vendor-dashboard/switch-shop',
 ];
+
+/** Open while held — these exact addresses only (not the pages under them). The Shop face, 080ed37c. */
+export const OPEN_EXACT_WHILE_SETTING_UP: readonly string[] = ['/vendor-dashboard/shop'];
 
 /** Checklist keys that never hold a page — they gate going live only (the logo, owner 2026-11-06). */
 export const NOT_A_HOLD: ReadonlySet<string> = new Set(['logo']);
@@ -112,6 +122,7 @@ export function pageIsHeld(pathname: string, hold: BasicSetupHold | null, seg?: 
   const path = pathname.replace(/\/+$/, '') || '/';
   if (!under(path, BASIC_SETUP_HOME)) return false; // outside the supplier tree (the event itself) — never held
   if (path === BASIC_SETUP_HOME) return false;
+  if (OPEN_EXACT_WHILE_SETTING_UP.includes(path)) return false;
   for (const key of hold.missing) {
     if ((STEP_HOMES[key] ?? []).some((b) => under(path, b))) return false;
   }

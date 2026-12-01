@@ -82,7 +82,7 @@ test('4 · a tile never shows a price, and a failed read is said', () => {
   assert.equal(hubToolServiceLine('music', row('add', { price: '₱1' })), 'Not added');
   assert.equal(hubToolServiceLine('ai', row('add', { price: 'Try it' })), 'Not added · Try it');
   assert.equal(hubToolServiceLine('booth', row('unread')), HUB_TOOL_UNREAD);
-  assert.match(hubToolServiceLine('live', row('pending')), /waiting/);
+  assert.match(hubToolServiceLine('live', row('pending')), /Waiting/);
   for (const state of ['owned', 'pending', 'add', 'open', 'unread'] as const) {
     assert.doesNotMatch(hubToolServiceLine('live', row(state, { price: '₱9', line: { lead: 'Ready' } })), /₱/, `${state} shows a price`);
   }
@@ -100,6 +100,8 @@ test('5 · Share is the shipped strip, on the top row — and it left the ⚙', 
   assert.match(face, /<StudioQrActions slug=\{slug\} path=\{livePath\} \/>/, 'Share is not the shipped Download QR · NFC · Copy link');
   const shell = strip(read(`${L}/maker-shell.tsx`));
   assert.match(shell, /<HubShareButton slug=\{slug\} livePath=\{hubFace\.livePath\} \/>/);
+  assert.match(shell, /<HubDeskDoors slug=\{slug\} livePath=\{hubFace\.livePath\} \/>/, 'a desktop has no Share · Tools');
+  assert.match(face, /data-hub-desk-tools=""/);
   const studio = strip(read(`${L}/studio-tools.tsx`));
   const share = studio.slice(studio.indexOf('data-hub-settings-group="share-print"'), studio.indexOf('if (bare) return compactRows;'));
   assert.ok(share.length > 100, 'anti-vacuity: the ⚙’s Share and print was not found');

@@ -209,6 +209,9 @@ export const HubViewButton = dynamic(() => import(/* webpackChunkName: "maker-de
 export const HubShareButton = dynamic(() => import(/* webpackChunkName: "maker-details" */ './hub-face').then((m) => m.HubShareButton), {
   loading: () => <span aria-hidden className="block h-11 w-11 shrink-0 rounded-full bg-ink/[0.06]" />,
 });
+export const HubDeskDoors = dynamic(() => import(/* webpackChunkName: "maker-details" */ './hub-face').then((m) => m.HubDeskDoors), {
+  loading: () => <span aria-hidden className="block h-11 w-48 shrink-0 rounded-full bg-ink/[0.06]" />,
+});
 export const HubToolsSheet = dynamic(() => import(/* webpackChunkName: "maker-details" */ './hub-face').then((m) => m.HubToolsSheet));
 
 /* ── 🧭 The new Maker's Studio tools (owner 2026-10-06, plan PR 4 — `MakerDetails`'s `studio`): ONE stand-in for

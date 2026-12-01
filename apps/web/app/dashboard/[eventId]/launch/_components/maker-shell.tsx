@@ -99,7 +99,7 @@ import { useBackCloses } from '@/lib/use-back-closes';
 import type { MakerSide } from './maker-bar';
 import { PickSheetContext, type PickSheet } from '../../website/editor/_components/pick-menu-place';
 /* 🧭 The new Maker's own chrome — lazy, so the shipped Maker's first load carries none of it. */
-import { EditorFieldFocus, HubSettingsGear, HubShareButton, HubToolsSheet, HubViewButton, LowerThirdGrab, MakerLeave, MakerSheet, MakerTour, MakerUpdating, PrintsPageDesk, StageSwitch, StageTools, StudioTool } from './details-lazy';
+import { EditorFieldFocus, HubDeskDoors, HubSettingsGear, HubShareButton, HubToolsSheet, HubViewButton, LowerThirdGrab, MakerLeave, MakerSheet, MakerTour, MakerUpdating, PrintsPageDesk, StageSwitch, StageTools, StudioTool } from './details-lazy';
 import { MAKER_IN_THE_APP_CSS, MAKER_LT_HALF } from '@/lib/maker-phone-room';
 import { detailsItemLayout } from '@/lib/maker-details-items';
 import type { LookSection } from '@/lib/maker-look-sections';
@@ -194,8 +194,11 @@ export function MakerShell({
   hiddenStages,
   printsPage = false,
   hubFace = null,
+  hubToolServices: hubToolServicesGiven = null,
   children,
 }: {
+  /** 🧰 Hub › Tools' services — the lab's; a real event's arrive with `late` (`MakerLate.hubToolServices`). */
+  hubToolServices?: MakerLate['hubToolServices'];
   /**
    * 🏠 THE HUB'S FACE (owner 1 Dec 2026, simpler event dashboard; drawing frames H1–H4): the live page's address, for
    * 👁 View › "Open the live page" and ⇪ Share, and Event services' door, for Tools. Null: none drawn (a lab).
@@ -293,6 +296,7 @@ export function MakerShell({
   const venuePictures = lateValue ? lateValue.venuePictures : venuePicturesGiven;
   const studio = lateValue ? lateValue.studio : studioGiven;
   const hubSettings = lateValue ? lateValue.hubSettings : hubSettingsGiven;
+  const hubToolServices = lateValue ? lateValue.hubToolServices : hubToolServicesGiven;
   /* 📷 The camera drawing's credits chip — the count arrives with the panels; none until then (the chip says the word). */
   const papicCreditsLeft = lateValue ? lateValue.papicCreditsLeft : null;
   const [stage, setStage] = useState<LifecyclePhase>(initialStage);
@@ -633,14 +637,9 @@ export function MakerShell({
         </span>
       ) : null}
       {hubDoors && side === 'stages' ? (
-        <>
-          <span className="contents lg:hidden">
-            <HubShareButton slug={slug} livePath={hubFace.livePath} />
-          </span>
-          <span className="contents max-lg:hidden">
-            <HubShareButton slug={slug} livePath={hubFace.livePath} desk />
-          </span>
-        </>
+        <span className="contents lg:hidden">
+          <HubShareButton slug={slug} livePath={hubFace.livePath} />
+        </span>
       ) : null}
     </>
   );
@@ -1233,6 +1232,12 @@ export function MakerShell({
 
           {/* The desktop's gap between the side switch and the draft (a phone has no room for one). */}
           <i aria-hidden className="hidden flex-1 lg:block" />
+          {/* 🖥 ⇪ Share · 🧰 Tools with their words — a desktop has no resting bar (1 Dec 2026, the drawing's desktop frame). */}
+          {hubDoors && side === 'stages' ? (
+            <span className="hidden lg:contents">
+              <HubDeskDoors slug={slug} livePath={hubFace.livePath} />
+            </span>
+          ) : null}
 
           {/* 💾 ↶ UNDO · 👁 PREVIEW · ✓ APPLY — the draft bar (`applySlot`), mounted
               once, draws the Preview menu between its two (owner 2026-10-04).
@@ -1402,7 +1407,7 @@ export function MakerShell({
               }),
               openStudio: (key) => openStudio(key),
               printsHref: hubFace.printsHref,
-              services: latePending ? 'pending' : lateValue ? lateValue.hubToolServices : null,
+              services: latePending ? 'pending' : hubToolServices,
               gifts: giftsTile ? { line: giftsTile.status, open: () => openStudio('gifts') } : null,
               eventServicesHref: hubFace.eventServicesHref,
             }}

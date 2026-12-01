@@ -61,7 +61,7 @@ export function hubToolServiceLine(key: HubToolServiceKey, row: PaidRow): string
     case 'owned':
       return 'On';
     case 'pending':
-      return 'Payment sent · waiting for approval';
+      return 'Waiting for approval';
     case 'add':
       return key === 'ai' ? 'Not added · Try it' : 'Not added';
     case 'open':

@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState } from 'react';
 import Link from 'next/link';
-import { ChevronRight, ExternalLink, Eye, Gem, Gift, type LucideIcon, Music, Palette, PenTool, Printer, Radio, Share2, Sparkles, Video, BookHeart } from 'lucide-react';
+import { ChevronRight, ExternalLink, Eye, Gem, Gift, type LucideIcon, Music, Palette, PenTool, Plus, Printer, Radio, Share2, Sparkles, Video, BookHeart } from 'lucide-react';
 import { Sheet } from '@/app/_components/sheet';
 import { FormRow, FormRows } from '@/app/_components/form-row';
 import { ActionButton } from '@/components/action-button';
@@ -110,6 +110,19 @@ export function HubShareButton({ slug, livePath, desk = false }: { slug: string 
   );
 }
 
+/**
+ * 🖥 A DESKTOP'S HUB DOORS (drawing, desktop frame: "View, Share and Apply carry words"): ⇪ Share and 🧰 Tools with their
+ * words in the top row — a desktop has no resting bar (its tools column stands instead), so Tools sits here.
+ */
+export function HubDeskDoors({ slug, livePath }: { slug: string | null; livePath: string | null }) {
+  return (
+    <span className="flex items-center gap-1.5" data-hub-desk-doors="">
+      <HubShareButton slug={slug} livePath={livePath} desk />
+      <ActionButton tone="neutral" icon={Plus} label={HUB_TOOLS_LABEL} aria-haspopup="dialog" onClick={() => window.dispatchEvent(new Event(MAKER_OPEN_TOOLS_EVENT))} data-hub-desk-tools="" />
+    </span>
+  );
+}
+
 /* ── 🧰 TOOLS ── */
 
 export type HubToolsInput = {
@@ -169,7 +182,7 @@ export function HubToolsSheet({ tools }: { tools: HubToolsInput }) {
   const shownCard = card ? serviceTiles.find((s) => s.key === card) ?? null : null;
   return (
     <>
-      <Sheet open={open} onClose={() => setOpen(false)} labelledById={titleId} rise>
+      <Sheet open={open} onClose={() => setOpen(false)} labelledById={titleId} rise wide>
         <div className="px-4 pb-4 pt-4" data-hub-tools="">
           <h2 id={titleId} className="pb-3 pr-10 text-sn-19 font-semibold text-ink">
             {HUB_TOOLS_LABEL}

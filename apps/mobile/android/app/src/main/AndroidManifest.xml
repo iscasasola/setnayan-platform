@@ -73,6 +73,17 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
+    <!-- Microphone (2026-12-01, Play-readiness parity with iOS NSMicrophoneUsageDescription).
+         The web asks for audio through getUserMedia — chat voice notes
+         (app/_components/chat/voice-mic.tsx), calls (thread-call-room.tsx) and clips with
+         sound. Capacitor's BridgeWebChromeClient turns the WebView's
+         RESOURCE_AUDIO_CAPTURE request into a runtime RECORD_AUDIO prompt, and it can only
+         prompt for a permission the manifest declares: without this line every mic request
+         in the Android app was refused silently. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
     <!-- Camera Bridge (DSLR pairing) — locked transport is WiFi-SDK only
          (0012; USB tether is V2; BLE cannot carry image/video — the previous
          BLE permission block was drift, corrected 2026-06-11 per the Camera

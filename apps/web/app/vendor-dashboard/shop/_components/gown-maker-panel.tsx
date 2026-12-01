@@ -24,6 +24,7 @@ import { Lock, RotateCcw, RotateCw, Save } from 'lucide-react';
 import { GownSeamAllowRows } from './gown-seam-allow';
 import { GOWN_SEAM_ALLOW_DEFAULT, GOWN_SEAM_ALLOW_INTRO, GOWN_SEAM_KINDS } from '@/lib/gown-pattern/allowance';
 import { GOWN_PAPER_OPTIONS } from '@/lib/gown-pattern/words';
+import { gownFloorLogoOn } from '@/lib/gown/brand';
 import { ActionButton } from '@/components/action-button';
 import { ChosenRow, FormRows, SwitchRow, TypedRow } from '@/app/_components/form-row';
 import { PillSelector } from '@/app/_components/pill-selector';
@@ -305,6 +306,20 @@ function GownMakerEditor({ start }: { start: GownShopOptions }) {
             onPick={(k) => setO((p) => ({ ...p, patPaper: k === 'letter' ? 'letter' : 'a4' }))}
             note="Patterns print at true size, tiled across pages, with a 5 cm test square on every page."
             data="gown-paper"
+          />
+        </FormRows>
+      </section>
+
+      <section className="space-y-2" data-gown-group="branding">
+        <h3 className="text-sn-sm font-semibold uppercase tracking-wide text-ink/70">Shop branding</h3>
+        <p className="text-sn-base text-ink/70">Your logo sits in the stage&rsquo;s corner, with &ldquo;made with Setnayan&rdquo; under it.</p>
+        <FormRows>
+          <SwitchRow
+            name="Logo on the floor"
+            on={gownFloorLogoOn(o)}
+            onChange={(on) => setO((p) => ({ ...p, floorLogo: on }))}
+            note={gownFloorLogoOn(o) ? 'Printed on the floor in front of her: your logo, or the Setnayan mark if you have none.' : 'Off: the corner mark stays.'}
+            data="gown-floor-logo"
           />
         </FormRows>
       </section>

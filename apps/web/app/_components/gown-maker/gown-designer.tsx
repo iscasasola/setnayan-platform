@@ -12,10 +12,13 @@
  * - Undo steps back through her last changes. Units: cm or inches (and kg or lb).
  * - The double-check note is a small card on top of the stage; she can close it.
  *
+ * - Carmina (specs PRs #20, #21, #23): the shop's branding on the stage (the corner mark always; the floor print unless
+ *   the shop switched it off), the Quality dropdown (kept per device) and the Skin picker (never sent with the order).
+ *
  * House pieces only: ActionButton, PickMenu, PillSelector, Slider, SwitchRow, `.sn-frame`. No price is ever here.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Minus, Plus, SkipForward, Undo2, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Minus, Plus, SkipForward, Undo2, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { PillSelector } from '@/app/_components/pill-selector';
 import { Slider } from '@/app/_components/slider';
@@ -26,6 +29,7 @@ import { GownView } from '@/app/_components/plan3d/kit/gown-view';
 import type { GownSolved } from '@/app/_components/plan3d/kit/gown-figure-3d';
 import type { GownFocusAsk } from '@/app/_components/plan3d/kit/gown-focus';
 import { GownStageButtons } from './stage-buttons';
+import { useRevealOnOpen } from '@/app/_components/reveal-on-open';
 import {
   GOWN_BODY_RANGE, GOWN_BODY_SHAPES, GOWN_BUST_POSITIONS, GOWN_COLOURS, GOWN_COLOUR_FAMILIES, GOWN_MATTERS, GOWN_PALETTE_MAX,
   emptyGownHand, type GownBody, type GownBodyKey, type GownConfig, type GownColourFamily, type GownMatter, type GownHand, type GownQuantities,
@@ -41,8 +45,19 @@ import type { GownMotionKind } from '@/lib/gown/motion/walks';
 import type { GownTurnStyle, GownTwirlStyle } from '@/lib/gown/motion/turn';
 import type { GownBodyEstimates } from '@/lib/gown/body/estimate';
 import { GownSend } from './gown-send';
+import { GownCornerMark } from '@/app/_components/plan3d/kit/gown-brand';
+import type { GownBrand } from '@/lib/gown/brand';
+import { GOWN_QUALITIES, gownQualityStore, keepGownQuality, readGownQuality, type GownQuality } from '@/lib/gown/quality';
+import type { GownSkin } from '@/lib/gown/body/carmina';
+import type { GownSceneId } from '@/lib/gown/scenes';
+import { useToast } from '@/app/_components/toast/toast-provider';
 import { formatCount } from '@/lib/format-number';
 import css from './gown-designer.module.css';
+
+/** A screen this narrow opens the maker full screen (the layout's own breakpoint). */
+const FULL_ON_OPEN = '(max-width: 899px)';
+/** A swipe on the sheet's handle this far (px) folds or opens the step; less is a tap. */
+const PEEK_SWIPE_PX = 24;
 
 export type GownDesignerState = { config: GownConfig; body: GownBody };
 export type GownDesignerProps = {
@@ -58,13 +73,28 @@ export type GownDesignerProps = {
   send?: { threadId: string; shopName: string; hand?: GownHand; onSent: () => void };
   /** Where she lands (a design she saved opens on the design; the lab opens any part). Measurements first by default. */
   start?: Tab;
+  /** Carmina branding: the shop's logo and its floor switch. Left out = no shop logo, the Setnayan mark on the floor. */
+  brand?: GownBrand;
+  /** The shop's name, for the corner logo's alt text. */
+  shopName?: string;
 };
 
 export type GownDesignerTab = 'meas' | 'design' | 'send';
 type Tab = GownDesignerTab;
 const GIRTHS = ['bust', 'waist', 'hips', 'underbust', 'shoulders'] as const;
 
-export function GownDesigner({ seed, fabrics, onChange, onDone, send, start = 'meas' }: GownDesignerProps) {
+export function GownDesigner({ seed, fabrics, onChange, onDone, send, start = 'meas', brand = { logoUrl: null, floor: true }, shopName }: GownDesignerProps) {
+  const toast = useToast();
+  // Carmina quality: Auto until this device's kept choice is read (after mount, so the server and first paint agree).
+  const [quality, setQuality] = useState<GownQuality>('auto');
+  useEffect(() => setQuality(readGownQuality(gownQualityStore())), []);
+  const pickQuality = (q: GownQuality) => {
+    setQuality(q);
+    keepGownQuality(gownQualityStore(), q);
+    toast.info(GOWN_QUALITIES.find((x) => x.id === q)!.done);
+  };
+  // Carmina skin: hers for this visit only; it lives beside the design, never in it (never sent with the order).
+  const [skin, setSkin] = useState<GownSkin>(null);
   const [config, setConfig] = useState(seed.config);
   const [body, setBody] = useState(seed.body);
   const [tab, setTab] = useState<Tab>(start);
@@ -79,10 +109,32 @@ export function GownDesigner({ seed, fabrics, onChange, onDone, send, start = 'm
   const [measured, setMeasured] = useState<{ quantities: GownQuantities; estimates: GownBodyEstimates } | null>(null);
   const [shut, setShut] = useState('');
   const [focus, setFocus] = useState<GownFocusAsk | null>(null);
-  const [pose, setPose] = useState<GownPoseName>('a');
+  const [pose, setPose] = useState<GownPoseName>('down'); // Carmina: she opens arms relaxed, hands closed; the fitting stance is one tap away in Pose.
   const [motion, setMotion] = useState<GownMotionKind | 'stop'>('stop');
   const [twirl, setTwirl] = useState<{ n: number; style: GownTwirlStyle }>({ n: 0, style: 'classic' });
   const [autoTurn, setAutoTurn] = useState<{ speed: number; style: GownTurnStyle }>({ speed: 0, style: 'spin' });
+  const [scene, setScene] = useState<GownSceneId>('studio');
+  // Owner, 1 Dec: the prototype's full-screen stage. A phone opens in it (the steps dock under the stage); a wide screen
+  // opens with the page, and the same button switches either way.
+  const [full, setFull] = useState(false);
+  // On a phone the stage's buttons are round icons; a wide screen has the room for their words (the prototype's row).
+  const [narrow, setNarrow] = useState(true);
+  useEffect(() => {
+    const mq = window.matchMedia(FULL_ON_OPEN), on = () => setNarrow(mq.matches);
+    setFull(mq.matches);
+    on();
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  // Full screen on a phone: the step opens folded to a peek (its name and Next), so the stage keeps the screen; a tap or
+  // a swipe up on the handle opens the whole step, a swipe down folds it again.
+  const [peek, setPeek] = useState(true);
+  const swipe = useRef<{ y: number; moved: boolean }>({ y: 0, moved: false });
+  // The house reveal-on-open (owner 2026-11-04): opening the step by hand brings its head into view.
+  const panelRef = useRef<HTMLElement>(null);
+  const intendOpen = useRevealOnOpen(!peek, () => ({ head: panelRef.current }));
+  const openPeek = (open: boolean) => { if (open) intendOpen(); setPeek(!open); };
+  const toggleFull = (on: boolean) => { setFull(on); if (on) setPeek(true); };
   const snap = useRef<{ i: number; s: GownStepSnap } | null>(null);
   const focusN = useRef(0);
 
@@ -242,28 +294,43 @@ export function GownDesigner({ seed, fabrics, onChange, onDone, send, start = 'm
   const nextWord = tab === 'meas' ? (last || ms.id === 'fineAsk' ? 'Design' : msSteps[at + 1]!.label) : last ? (send ? 'Review and send' : 'Done') : dsSteps[at + 1]!.label;
 
   return (
-    <div className={css.maker} data-gown-designer>
+    <div className={css.maker} data-gown-designer data-full={full ? '' : undefined}>
       <div className={css.stage}>
-        <GownView fill vals={body.vals} fine={{ athletic: body.athletic, bustT: body.bustT, given: body.given }} design={tab !== 'meas' ? config : null} shape={tab !== 'meas' ? config.shape : undefined}
-          onSolved={setSolved} onQuantities={send ? (quantities, estimates) => setMeasured({ quantities, estimates }) : undefined} pose={pose} motion={motion} twirl={twirl} autoTurn={autoTurn} focus={focus} />
-        {check && check !== shut ? (
-          <div className={`sn-frame ${css.check}`} role="status" data-gown-check>
-            <p className="text-sn-13">{check}</p>
-            <ActionButton tone="neutral" quiet iconOnly icon={X} label="Close the note" onClick={() => setShut(check)} />
-          </div>
-        ) : null}
+        <div className={css.canvas}>
+          <GownView fill vals={body.vals} fine={{ athletic: body.athletic, bustT: body.bustT, given: body.given }} design={tab !== 'meas' ? config : null} shape={tab !== 'meas' ? config.shape : undefined}
+            onSolved={setSolved} onQuantities={send ? (quantities, estimates) => setMeasured({ quantities, estimates }) : undefined} pose={pose} motion={motion} twirl={twirl} autoTurn={autoTurn} focus={focus}
+            quality={quality} skin={skin} brand={brand} scene={scene} />
+          {check && check !== shut ? (
+            <div className={`sn-frame ${css.check}`} role="status" data-gown-check>
+              <p className="text-sn-13">{check}</p>
+              <ActionButton tone="neutral" quiet iconOnly icon={X} label="Close the note" onClick={() => setShut(check)} />
+            </div>
+          ) : null}
+          <GownCornerMark logoUrl={brand.logoUrl} shopName={shopName ?? send?.shopName} />
+        </div>
+        {/* One row under the stage, in the lower third: the buttons never cover her (it scrolls sideways on a phone). */}
         <div className={css.stageButtons}>
           <GownStageButtons pose={pose} motion={motion} onPose={setPose} onMotion={setMotion} twirlStyle={twirl.style} onTwirlStyle={(style) => setTwirl((t) => ({ ...t, style }))}
-            onTwirl={() => setTwirl((t) => ({ ...t, n: t.n + 1 }))} autoTurn={autoTurn} onAutoTurn={setAutoTurn} />
+            onTwirl={() => setTwirl((t) => ({ ...t, n: t.n + 1 }))} autoTurn={autoTurn} onAutoTurn={setAutoTurn}
+            quality={quality} onQuality={pickQuality} skin={skin} onSkin={setSkin} scene={scene} onScene={setScene} full={full} onFull={toggleFull} round={narrow} />
         </div>
       </div>
-      <section className={`sn-frame ${css.panel}`} aria-labelledby="gown-step-name">
+      <section ref={panelRef} className={`sn-frame ${css.panel}`} aria-labelledby="gown-step-name" data-peek={full && narrow && peek ? '' : undefined}>
+        {full && narrow ? (
+          <div className={css.handle}
+            onPointerDown={(e) => { swipe.current = { y: e.clientY, moved: false }; }}
+            onPointerUp={(e) => { const dy = e.clientY - swipe.current.y; if (Math.abs(dy) >= PEEK_SWIPE_PX) { swipe.current.moved = true; openPeek(dy < 0); } }}>
+            <ActionButton tone="neutral" quiet iconOnly icon={peek ? ChevronUp : ChevronDown} label={peek ? 'Show the whole step' : 'Fold the step down'}
+              aria-expanded={!peek} data-gown-peek={peek ? 'peek' : 'open'}
+              onClick={() => { if (swipe.current.moved) { swipe.current.moved = false; return; } openPeek(peek); }} />
+          </div>
+        ) : null}
         <div className={css.row}>
           <PillSelector label="Part of the maker" value={tab} options={[{ key: 'meas', label: 'Measurements' }, { key: 'design', label: 'Design' }]} onPick={(k: Tab) => setTab(k)} data="gown-tab" />
           <ActionButton tone="neutral" quiet icon={Undo2} label="Undo" onClick={doUndo} disabled={!undo.length} />
         </div>
         {tab === 'send' ? null : <p className="text-sn-12 text-ink/70" data-gown-count>{`${tab === 'meas' ? 'Measurements' : 'Design'} · ${formatCount(at + 1)} of ${formatCount(steps.length)}`}</p>}
-        <h2 id="gown-step-name" className="text-sn-19">{tab === 'meas' ? ms.label : tab === 'send' ? 'Review and send' : ds.label}</h2>
+        <h2 id="gown-step-name" className={`text-sn-19 ${css.stepName}`}>{tab === 'meas' ? ms.label : tab === 'send' ? 'Review and send' : ds.label}</h2>
         {tab === 'send' && send ? (
           <GownSend threadId={send.threadId} shopName={send.shopName} config={config} body={body} hand={send.hand ?? emptyGownHand()} fabrics={fabrics} units={units} measured={measured} onSent={send.onSent} />
         ) : (

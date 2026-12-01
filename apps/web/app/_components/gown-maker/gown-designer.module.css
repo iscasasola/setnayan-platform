@@ -8,6 +8,14 @@
 .stage {
   position: relative;
   min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+/* The canvas and what floats on it (the check note, the corner mark). */
+.canvas {
+  position: relative;
+  min-height: 0;
   overflow: hidden;
   border-radius: var(--m-r-md);
 }
@@ -22,13 +30,26 @@
   padding: 8px 8px 8px 12px;
   z-index: 2;
 }
-.stageButtons {
+/* Carmina branding: the corner mark sits bottom-left on the canvas and never takes a tap. */
+.canvas > [data-gown-brand-mark] {
   position: absolute;
   left: 12px;
-  right: 12px;
   bottom: 12px;
-  display: flex;
-  justify-content: center;
+  pointer-events: none;
+}
+/* The stage's buttons: one row under the canvas, centred, sliding sideways when it is wider than the screen. */
+.stageButtons {
+  min-width: 0;
+}
+.stageButtons > [data-gown-stage-buttons] {
+  flex-wrap: nowrap;
+  justify-content: safe center;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-inline: 4px;
+}
+.stageButtons > [data-gown-stage-buttons] > * {
+  flex: none;
 }
 .panel {
   display: grid;
@@ -62,6 +83,82 @@
     align-content: start;
     overflow-y: auto;
   }
+}
+/* Full screen (owner, 1 Dec: the prototype's full-screen stage). On a phone the stage fills the screen, the stage's round
+   buttons sit in one row in the lower third, and the step docks under them as a sheet that scrolls on its own. On a wide
+   screen the stage still sits left and the step right, filling the window. */
+.maker[data-full] {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  gap: 0;
+  grid-template-rows: minmax(0, 1fr) auto;
+  background: var(--color-paper);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.maker[data-full] .stage {
+  gap: 0;
+}
+.maker[data-full] .canvas {
+  border-radius: 0;
+}
+.maker[data-full] .stageButtons {
+  padding: 8px 8px 12px;
+}
+.maker[data-full] .panel {
+  max-height: 52svh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--m-r-lg) var(--m-r-lg) 0 0;
+  padding-top: 0;
+}
+/* The sheet's handle: a swipe or a tap opens or folds the step (a 44 px press, centred). */
+.handle {
+  display: flex;
+  justify-content: center;
+  touch-action: none;
+}
+/* Folded to a peek (controller, 1 Dec): the step's name and Next only, about 120 px, so the stage keeps the screen. */
+.panel[data-peek] {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  row-gap: 0;
+  overflow: hidden;
+  padding-bottom: 12px;
+}
+.panel[data-peek] > :not(.handle, .stepName, .nav) {
+  display: none;
+}
+.panel[data-peek] > .handle {
+  grid-column: 1 / -1;
+}
+.panel[data-peek] > .stepName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.panel[data-peek] > .nav {
+  padding-top: 0;
+}
+@media (min-width: 900px) {
+  .maker[data-full] {
+    grid-template-columns: minmax(0, 1fr) 420px;
+    grid-template-rows: minmax(0, 1fr);
+    gap: 12px;
+    padding: 16px;
+  }
+  .maker[data-full] .canvas {
+    border-radius: var(--m-r-md);
+  }
+  .maker[data-full] .panel {
+    max-height: none;
+    border-radius: var(--m-r-lg);
+  }
+}
+/* The step's name (folded into the peek beside Next in full screen on a phone). */
+.stepName {
+  min-width: 0;
 }
 /* A10: the design's picture on the send screen. */
 .stillBox {

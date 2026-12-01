@@ -11,7 +11,7 @@
 import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { ErrorState } from '@/app/_components/states/error-state';
-import { GOWN_SCENES, type GownSceneId } from '@/lib/gown/scenes';
+import { GOWN_SCENES, GOWN_STAGE_VIGNETTE, type GownSceneId } from '@/lib/gown/scenes';
 import { gownStillColour, gownStillLayers } from '@/lib/gown/still';
 import type { GownConfig } from '@/lib/gown-config';
 import type { GownFigureProps } from './gown-figure-3d';
@@ -49,7 +49,7 @@ export function GownView({ fill = false, force2d = false, ...figure }: GownViewP
       <div
         className={fill ? `${css.stage} ${css.fill}` : css.stage}
         data-tone={GOWN_SCENES[scene].dark ? 'dark' : 'light'}
-        style={{ ['--gown-scene-bg' as string]: GOWN_SCENES[scene].bg }}
+        style={{ ['--gown-scene-bg' as string]: GOWN_SCENES[scene].bg, ['--gown-scene-vig' as string]: GOWN_STAGE_VIGNETTE }}
       >
         {mode === '3d' ? (
           <GownFigure3D {...figure} onShow2d={() => setMode('2d')} />

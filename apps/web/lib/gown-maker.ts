@@ -299,6 +299,9 @@ export type GownShopOptions = {
   seamAllow?: GownSeamAllow;
   /** B12 (v205 `patPaper`; owner D28): the paper her patterns print on. Absent = A4. */
   patPaper?: GownPaper;
+  /** Carmina branding (specs PR #21): the logo printed on the stage floor (hers, or the Setnayan mark without one).
+   *  Absent = on (the prototype's default); false = off. The corner mark stays either way. */
+  floorLogo?: boolean;
 };
 
 /** The shop's allowances, or the usual ones when she has not set her own. */
@@ -380,7 +383,9 @@ export function sanitizeGownShopOptions(input: unknown): { ok: true; options: Go
   const seamAllow = input.seamAllow !== undefined && input.seamAllow !== null ? gownSeamAllowClean(input.seamAllow) : undefined;
   if (input.patPaper !== undefined && input.patPaper !== 'a4' && input.patPaper !== 'letter') return no('Paper for printing patterns: choose A4 or US Letter.');
   const patPaper = input.patPaper as GownPaper | undefined;
-  return { ok: true, options: { v: GOWN_OPTIONS_VERSION, mode: input.mode, prices, inBase, hours, markupPct: input.markupPct, addOns, ...(seamAllow ? { seamAllow } : {}), ...(patPaper ? { patPaper } : {}) } };
+  if (input.floorLogo !== undefined && typeof input.floorLogo !== 'boolean') return no('Logo on the floor: choose on or off.');
+  const floorOff = input.floorLogo === false;
+  return { ok: true, options: { v: GOWN_OPTIONS_VERSION, mode: input.mode, prices, inBase, hours, markupPct: input.markupPct, addOns, ...(seamAllow ? { seamAllow } : {}), ...(patPaper ? { patPaper } : {}), ...(floorOff ? { floorLogo: false } : {}) } };
 }
 
 /** The add-ons a bride is offered, in list order. Not offered ones are hidden from her. */

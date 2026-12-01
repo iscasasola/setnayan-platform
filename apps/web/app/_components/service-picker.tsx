@@ -31,6 +31,23 @@ export type PickerBranchView = {
 };
 export type PickerParentView = { folderId: string; label: string; branches: PickerBranchView[] };
 
+/**
+ * 🚪 THE SIGN-UP'S ONE PLAIN LIST (owner 2026-12-01: *"just search or search manually"*): every service in the tree ONCE
+ * (a service filed under two categories is one row), A–Z by its name — no groups, no categories. Pure, so it is executed.
+ */
+export function servicesAToZ(tree: readonly PickerParentView[]): PickerLeafView[] {
+  const seen = new Set<string>();
+  const out: PickerLeafView[] = [];
+  for (const p of tree)
+    for (const b of p.branches)
+      for (const l of b.leaves)
+        if (!seen.has(l.canonicalService)) {
+          seen.add(l.canonicalService);
+          out.push(l);
+        }
+  return out.sort((a, b) => a.label.localeCompare(b.label, 'en', { sensitivity: 'base' }));
+}
+
 /** W1-B2 — a service row's accessible name: its label (the service key if a catalogue row has none), then its path. */
 export function serviceRowName(leaf: { label: string; canonicalService: string }, path?: string): string {
   const name = leaf.label.trim() || leaf.canonicalService.replace(/[_-]+/g, ' ');
@@ -156,17 +173,7 @@ export function ServicePicker({
   );
 
   /** 🚪 `plainList`: every service once, A–Z by its name — the one plain list. */
-  const aToZ = useMemo(() => {
-    if (!plainList) return [];
-    const seen = new Set<string>();
-    const out: PickerLeafView[] = [];
-    for (const f of flat)
-      if (!seen.has(f.key)) {
-        seen.add(f.key);
-        out.push(f.leaf);
-      }
-    return out.sort((a, b) => a.label.localeCompare(b.label, 'en', { sensitivity: 'base' }));
-  }, [flat, plainList]);
+  const aToZ = useMemo(() => (plainList ? servicesAToZ(tree) : []), [tree, plainList]);
 
   const q = query.trim().toLowerCase();
   // 🔤 ONE RANKER (owner 2026-11-06: "search that finds the compatible and most likely compatible (to help solve

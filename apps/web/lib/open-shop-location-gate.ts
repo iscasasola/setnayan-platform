@@ -47,3 +47,18 @@ export function locationStepError(input: {
   if (!input.city.trim()) return OPEN_SHOP_ERRORS.locationCity;
   return null;
 }
+
+/**
+ * 🚪 THE DOOR'S RULE SINCE THE OWNER'S 2026-12-01 RULING — "pin after opening" (two-step sign-up, prototype
+ * `open_shop_two_steps_2026-12-01.html`): the sign-up asks only the CITY. The exact address and its pin moved to after
+ * the shop opens (Today's "Your details" fold — `maps_pin` is one of its rows, and the basic-setup hold keeps asking for
+ * it until it is in). `locationStepError` above is still the rule wherever a pin IS the question.
+ *
+ * So the door refuses a missing city — and when a pin IS posted (an older page, a hand-made POST), the pin keeps its
+ * own rule: a pin nobody said "yes" to is still refused. A missing pin is never refused here.
+ */
+export function openShopLocationError(input: { hasPin: boolean; confirmed: boolean; city: string }): string | null {
+  if (input.hasPin && !input.confirmed) return OPEN_SHOP_ERRORS.locationConfirm;
+  if (!input.city.trim()) return OPEN_SHOP_ERRORS.locationCity;
+  return null;
+}

@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Check, ChevronRight, Search, X } from 'lucide-react';
+import { ArrowLeft, Check, ChevronRight, List, Search, X } from 'lucide-react';
 
 import { rankTaxonomyOptionsWithClose } from '@/lib/taxonomy-search-rank';
 import { InfoTip } from '@/app/_components/info-tip';
@@ -76,6 +76,7 @@ export function ServicePicker({
   excludeServices,
   onShop,
   autoFocus = false,
+  plainList = false,
 }: {
   tree: PickerParentView[];
   onPick: (leaf: PickerLeafView) => void;
@@ -104,10 +105,20 @@ export function ServicePicker({
   onShop?: ReadonlySet<string>;
   /** "Another category" puts the cursor in the search box (prototype `add-svc`). */
   autoFocus?: boolean;
+  /**
+   * 🚪 THE TWO-STEP SIGN-UP'S PLAIN PICKER (owner 2026-12-01, verbatim: *"we don't need to see the different categories
+   * of the taxonomy. just search or search manually"* · *"make the rows simple. no need for photos"*; prototype
+   * `open_shop_two_steps_2026-12-01.html`). Only two ways to pick: the same search (the shared ranker, aliases and
+   * "Close matches"), or "Or pick from the full list (N)" — ONE A–Z list of every service as plain text rows. No group
+   * headings, no category tiles, no photos, no icons, no path under a row. Opt-in: every other door is unchanged.
+   */
+  plainList?: boolean;
 }) {
   /** The category (tree branch `tileId`) whose services are open — `null` = the category tiles. */
   const [openCategory, setOpenCategory] = useState<string | null>(null);
   const [query, setQuery] = useState('');
+  /** 🚪 `plainList`: the full A–Z list is open. */
+  const [showAll, setShowAll] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   /** The coordination services, from the constant, in the tree's own order. */
   const coordinatorLeaves = useMemo(
@@ -143,6 +154,19 @@ export function ServicePicker({
       ),
     [tree],
   );
+
+  /** 🚪 `plainList`: every service once, A–Z by its name — the one plain list. */
+  const aToZ = useMemo(() => {
+    if (!plainList) return [];
+    const seen = new Set<string>();
+    const out: PickerLeafView[] = [];
+    for (const f of flat)
+      if (!seen.has(f.key)) {
+        seen.add(f.key);
+        out.push(f.leaf);
+      }
+    return out.sort((a, b) => a.label.localeCompare(b.label, 'en', { sensitivity: 'base' }));
+  }, [flat, plainList]);
 
   const q = query.trim().toLowerCase();
   // 🔤 ONE RANKER (owner 2026-11-06: "search that finds the compatible and most likely compatible (to help solve
@@ -235,6 +259,81 @@ export function ServicePicker({
   );
 
   const coordinatorView = coordinatorOnly && q.length < 2 && !opened;
+
+  if (plainList) {
+    const all = aToZ.filter(offered);
+    const fullListButton = (
+      <ActionButton
+        tone="neutral"
+        quiet
+        icon={List}
+        label={`Or pick from the full list (${all.length})`}
+        onClick={() => {
+          setQuery('');
+          setShowAll(true);
+        }}
+        data-testid="open-shop-full-list"
+      />
+    );
+    const plainRows = (leaves: readonly PickerLeafView[], data: Record<string, string>) => (
+      <div className={listFrame} style={{ borderColor: 'var(--m-line)' }}>
+        <ul className="max-h-[50dvh] divide-y overflow-y-auto overscroll-contain" style={{ borderColor: 'var(--m-line)' }} {...data}>
+          {leaves.map((l) => (
+            <li key={l.canonicalService}>{row(l)}</li>
+          ))}
+        </ul>
+      </div>
+    );
+    return (
+      <div className="space-y-2" data-open-shop-plain-picker="">
+        <div className="flex items-center gap-2 rounded-xl border px-3 py-2" style={{ borderColor: 'var(--m-line)' }}>
+          <Search aria-hidden className="h-4 w-4 shrink-0" strokeWidth={1.75} style={{ color: 'var(--m-slate-3)' }} />
+          <input
+            ref={searchRef}
+            type="search"
+            inputMode="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Type what you do, e.g. florist"
+            className="min-h-8 w-full bg-transparent text-sm outline-none [&::-webkit-search-cancel-button]:appearance-none"
+            aria-label="Search services"
+            // eslint-disable-next-line jsx-a11y/no-autofocus -- the caller asks for the cursor here ("Change")
+            autoFocus={autoFocus}
+          />
+          {query ? (
+            <button type="button" onClick={() => setQuery('')} aria-label="Clear search" className="shrink-0" style={{ color: 'var(--m-slate-3)' }}>
+              <X className="h-4 w-4" strokeWidth={1.75} />
+            </button>
+          ) : null}
+        </div>
+        {q.length >= 2 ? (
+          hits.length > 0 ? (
+            plainRows(hits.map((h) => h.leaf), { 'data-open-shop-hits': '' })
+          ) : (
+            <>
+              {close.length > 0 ? (
+                <>
+                  <p className="text-xs" style={{ color: 'var(--m-slate-3)' }} data-open-shop-close-matches="">
+                    Close matches — did you mean
+                  </p>
+                  {plainRows(close.map((h) => h.leaf), { 'data-open-shop-hits': '' })}
+                </>
+              ) : (
+                <p className="text-xs" style={{ color: 'var(--m-slate-3)' }}>
+                  No match. Try another word, or pick from the full list.
+                </p>
+              )}
+              {fullListButton}
+            </>
+          )
+        ) : showAll ? (
+          plainRows(all, { 'data-open-shop-a-to-z': '' })
+        ) : (
+          fullListButton
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-2">

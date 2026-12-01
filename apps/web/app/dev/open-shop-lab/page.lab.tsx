@@ -7,7 +7,7 @@
  * (`TAXONOMY_MAP`) — the same shape `getOpenShopServiceTree` hands the page. Never press "Open my shop" or "Save logo"
  * here: both call the real server actions.
  *
- *   ?step=1..5     which step is shown first
+ *   ?step=1..2     which step is shown first (two steps since the owner's 2026-12-01 ruling)
  *   ?guest=0       signed in (the account half of step 5 hidden); default signed out
  *   ?taken=1       step 5 after a "this email already has an account" refusal (A8)
  *   ?as=coordinator  the For Coordinators door (step 2 opens on the coordination services)
@@ -49,7 +49,6 @@ import {
   type WeddingFolder,
   type WeddingTile,
 } from '@/lib/taxonomy';
-import { categoryLadder } from '@/lib/vendor-tier-caps';
 import { DEFAULT_LOGO_FRAME } from '@/lib/open-shop-logo';
 import { siteOrigin } from '@/lib/site-origin';
 import { SupplierInviteDoor } from '@/app/vendor/claim/[token]/_components/claim-parts';
@@ -326,7 +325,8 @@ export default async function OpenShopLabPage({
       </OpenShopLayer>
     );
   }
-  const step = (['1', '2', '3', '4', '5'].includes(q.step ?? '') ? Number(q.step) : 1) as 1 | 2 | 3 | 4 | 5;
+  // 🚪 Two steps (owner 2026-12-01): ?step=1 · ?step=2.
+  const step = q.step === '2' ? 2 : 1;
   const guest = q.guest !== '0';
   // ⤴ The real open-shop layer (final check B1): the lab draws what /open-shop draws.
   return (
@@ -356,8 +356,6 @@ export default async function OpenShopLabPage({
       oauth={{ show: true, desktop: false, native: false }}
       // 🍎 `?app=1` draws the wizard as the iPhone app asks for it (the store shell: no plan, no price — 22 Nov).
       storeShell={q.app === '1'}
-      planCategories={q.app === '1' ? [] : categoryLadder()}
-      specialties={LAB_SPECIALTIES}
       emailTaken={q.taken === '1'}
       error={q.taken === '1' ? OPEN_SHOP_ACCOUNT_ERRORS.emailTaken : (q.error ?? undefined)}
       sentTo={q.check_inbox ?? null}

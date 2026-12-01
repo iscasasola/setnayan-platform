@@ -77,6 +77,9 @@ test('1 · each count IS its filter’s rows — and the search words for the sa
     // search-word claim: the word "maybe" also finds a Maybe who does not count toward the event (asking to join,
     // passed away) — the search's own rule, older than this door — while the door, like its siblings, counts who counts.
     maybe: [],
+    // 💌 1 Dec 2026: the Guests tab's "no reply" (invited, no answer yet) is a door, not a search word — the typed
+    // "no reply" keeps the owner's 2026-10-07 meaning (`none`, everyone unanswered).
+    awaiting: [],
   };
   for (let n = 0; n < 6; n++) {
     const r = roster(n);
@@ -87,6 +90,7 @@ test('1 · each count IS its filter’s rows — and the search words for the sa
     assert.equal(stats.none, by('none').length, `roster ${n}: no reply`);
     assert.equal(stats.toInvite, by('toinvite').length, `roster ${n}: to invite`);
     assert.equal(stats.maybe, by('maybe').length, `roster ${n}: maybe`);
+    assert.equal(stats.awaiting, by('awaiting').length, `roster ${n}: no reply (invited)`);
     assert.ok(n === 0 || stats.toInvite > 0, `roster ${n} has nobody to invite — the to-invite door is untested`);
     for (const f of Object.keys(words) as ReplyFilter[]) {
       for (const w of words[f]) {
@@ -105,7 +109,10 @@ test('1b · the screen draws each count as a door holding its number; "to invite
   const html = await renderGuestsScreen({ guests: r });
   // 👥 20 Nov (Guests redesign §1): the summary says the list's own words — "5 coming · 1 can’t come · 2 no reply"
   // (`RSVP_LIST_WORDS`, lowercase in the line).
-  for (const [f, n, word] of [['attending', stats.yes, 'coming'], ['declined', stats.no, 'can’t come'], ['none', stats.none, 'no reply']] as const) {
+  // 💌 1 Dec 2026 (simpler event dashboard, G1): "no reply" is the invited who have not answered (`awaiting`), and a guest
+  // still to invite is its own word — the two add up to every guest who has not answered (`none`).
+  assert.equal(stats.toInvite + stats.awaiting, stats.none, '"to invite" and "no reply" no longer add up to everyone unanswered');
+  for (const [f, n, word] of [['attending', stats.yes, 'coming'], ['declined', stats.no, 'can’t come'], ['awaiting', stats.awaiting, 'no reply'], ...(stats.toInvite > 0 ? ([['toinvite', stats.toInvite, 'to invite']] as const) : [])] as const) {
     const m = new RegExp(`<button[^>]*data-reply-filter="${f}"[^>]*>([\\s\\S]*?)</button>`).exec(html);
     assert.ok(m, `the "${word}" count is not a door`);
     assert.equal(m![1]!.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim(), `${n} ${word}`);

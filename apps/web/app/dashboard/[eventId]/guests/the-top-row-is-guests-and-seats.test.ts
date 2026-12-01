@@ -75,3 +75,27 @@ test('4 · Guests opens on its last look, and the March still tells its own walk
   assert.match(MARCH, /useEffect\(\(\) => \{\s*reportWalks\?\.\(walkTotal\);\s*\}, \[reportWalks, walkTotal\]\);/, 'the March does not tell its walk count');
   assert.match(SCREEN, /reportWalks: setWalkCount,/);
 });
+
+/* 🖥 + ⚙ (batch 1 Dec 2026 — the two gaps the Guests build left open, both within the approved drawing):
+   the desktop frame's "Search and Show & sort sit in the top row, since there is room", and G3's sheet line. */
+test('5 · from 1024 the List’s search and Show & sort sit in the top row; the ⚙ line names March only where there is one', () => {
+  const CSS = readFileSync(join(HERE, '_components', 'guests-screen.module.css'), 'utf8');
+  const MENU = stripComments(readFileSync(join(HERE, '..', '..', '..', '..', 'lib', 'menu-settings.ts'), 'utf8'));
+  // The SAME thumb row (one field, one ≡), on the List only, from the app's one desktop switch (`useIsDesktop`, lg 1024).
+  assert.match(SCREEN, /const isDesk = useIsDesktop\(\);/);
+  assert.match(SCREEN, /const thumbOnTop = isDesk && gview === 'list' && !selectMode;/, 'the top-row search reaches Select, Seats, March or the Map');
+  const rowAt = SCREEN.indexOf('data-first-row="" data-guests-top-row=""');
+  const row = SCREEN.slice(rowAt, SCREEN.indexOf('<MenuSettingsButton menu="guests"', rowAt));
+  assert.match(row, /\{thumbOnTop \? \(\s*<div className=\{styles\.topThumb\} data-guests-top-thumb="">\s*\{thumbSeat\}\s*\{listOverlays\}\s*<\/div>\s*\) : null\}/, 'the desktop top row does not seat the thumb row');
+  assert.ok(row.indexOf('data-guests-top-thumb') < row.indexOf('data-guests-view-rounds'), 'search and Show & sort do not come before Select · ⓘ · ⚙ (the desktop frame)');
+  // …never twice: the thumb's own seat gives it up while it is on top.
+  assert.match(SCREEN, /\) : thumbOnTop \? null : \(\s*thumbSeat\s*\)\}/, 'the thumb row is drawn twice on a desk');
+  assert.match(SCREEN, /\{thumbOnTop \? null : listOverlays\}/);
+  // Before the width is known (the server's render), the thumb's seat is held hidden at 1024 — no jump from the bottom.
+  assert.match(SCREEN, /data-desk-top=\{gview === 'list' && !selectMode \? '' : undefined\}/);
+  assert.match(CSS, /@media \(min-width: 1024px\) \{\s*\.lower\[data-desk-top\] \{\s*display: none;/);
+  // G3: "March, how guests get in, replies" — and without the word March where the event has no march (G4).
+  assert.match(MENU, /guests: \{\s*door: 'first-row-gear',\s*sheet: 'Guests settings',\s*line: 'March, how guests get in, replies\.',/, 'the Guests ⚙ line is not the drawing’s');
+  assert.match(MENU, /export const GUESTS_SHEET_NO_MARCH = \{\s*line: 'How guests get in, replies\.',/);
+  assert.match(SCREEN, /<MenuSettingsButton menu="guests"[^>]*line=\{guestsViews\.includes\('march'\) \? undefined : GUESTS_SHEET_NO_MARCH\}/, 'an event with no march is told its ⚙ holds one');
+});

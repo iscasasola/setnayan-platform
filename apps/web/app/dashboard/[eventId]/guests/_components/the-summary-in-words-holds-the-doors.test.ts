@@ -54,7 +54,11 @@ test('one summary: the total, Send N invites, the bar, the three reply words —
   const stats = rosterStats(GUESTS);
   assert.match(sum!, new RegExp(`data-count="gs-total"[^>]*>${stats.total}<`), 'the total is not the list’s own');
   assert.match(words(sum!), new RegExp(`^${stats.total} guests`), 'the summary does not open on "N guests"');
-  for (const [f, n, w] of [['attending', stats.yes, 'coming'], ['declined', stats.no, 'can’t come'], ['none', stats.none, 'no reply']] as const) {
+  // 💌 1 Dec 2026 (simpler event dashboard, G1): "no reply" is the invited who have not answered (`awaiting`, the SAME set
+  // "Needs you" heads No reply with); a guest still to invite is its own word, so the words still add up to "N guests".
+  assert.ok(stats.toInvite > 0, 'the fixture has nobody to invite — the "to invite" word is untested');
+  assert.equal(stats.yes + stats.no + stats.toInvite + stats.awaiting + stats.maybe, stats.total, 'the summary’s words no longer add up to "N guests"');
+  for (const [f, n, w] of [['attending', stats.yes, 'coming'], ['declined', stats.no, 'can’t come'], ['toinvite', stats.toInvite, 'to invite'], ['awaiting', stats.awaiting, 'no reply']] as const) {
     const m = new RegExp(`<button[^>]*data-reply-filter="${f}"[^>]*>([\\s\\S]*?)</button>`).exec(sum!);
     assert.ok(m, `"${w}" is not a door`);
     assert.equal(words(m![1]!), `${n} ${w}`);
@@ -64,17 +68,22 @@ test('one summary: the total, Send N invites, the bar, the three reply words —
 });
 
 test('Send N invites is the one send run, only while someone is still to invite; words when nobody is left', async () => {
+  // 🙋 1 Dec 2026 (simpler event dashboard, G1): "Send N invites" rides the "Needs you" To invite head — said ONCE on the
+  // page, never again in the summary. It is still the one send run, and still only while someone is to invite.
   const html = await renderGuestsScreen({ guests: GUESTS });
   const sum = div(html, 'data-guests-summary=""')!;
   const n = rosterStats(GUESTS).toInvite;
   assert.ok(n > 0, 'the fixture has nobody to invite — the door is untested');
-  const door = /<a\b[^>]*data-roster-to-invite="door"[^>]*>([\s\S]*?)<\/a>/.exec(sum);
+  assert.equal(count(html, /data-roster-to-invite="door"/g), 1, '"Send N invites" is said twice (or not at all)');
+  assert.doesNotMatch(sum, /data-roster-to-invite="door"/, '"Send N invites" is back in the summary beside "Needs you"');
+  const door = /<a\b[^>]*data-roster-to-invite="door"[^>]*>([\s\S]*?)<\/a>/.exec(html);
   assert.ok(door, 'no "Send N invites"');
   assert.match(door![0], /href="\/dashboard\/e1\/guests\/send"/, 'Send N invites is not the send run');
   assert.equal(words(door![1]!), `Send ${n} invites`);
   const done = await renderGuestsScreen({ guests: [guestRow({ role: 'bride', rsvp_status: 'attending' }), guestRow({ rsvp_status: 'attending' })] });
   const doneSum = div(done, 'data-guests-summary=""')!;
-  assert.doesNotMatch(doneSum, /guests\/send/, 'a link to the send run with nobody to send to');
+  assert.doesNotMatch(done, /guests\/send/, 'a link to the send run with nobody to send to');
+  assert.match(words(doneSum), /Everyone invited|Nobody left to invite/, 'nobody left to invite is no longer said in words');
 });
 
 test('the extra line: +1s and asking to join, only when there are any', async () => {
@@ -85,8 +94,15 @@ test('the extra line: +1s and asking to join, only when there are any', async ()
   assert.match(words(extra!), new RegExp(`^\\+1s · ${t.named} named · ${t.unnamed} no name yet`), 'the line does not say "+1s · N named · N no name yet"');
   assert.match(extra!, /data-plus-filter="named"/);
   assert.match(extra!, /data-plus-filter="unnamed"/);
-  assert.match(extra!, /<a\b(?=[^>]*data-requests-door="")[^>]*href="\/dashboard\/e1\/guests\/claims"/, 'asking to join is not a door to the requests');
-  assert.match(words(extra!), /3 asking to join/);
+  // 🙋 1 Dec 2026 (G1): over the whole list, "Asking to join" is a "Needs you" head — the door to the requests, said once.
+  assert.doesNotMatch(extra!, /data-requests-door=""/, 'asking to join is said twice — in the extra line and in "Needs you"');
+  assert.match(html, /data-needs-you-head="asking"[^]*?<a\b(?=[^>]*data-needs-you-asking="")[^>]*href="\/dashboard\/e1\/guests\/claims"/, 'asking to join is not a door to the requests');
+  assert.match(words(html), /3 waiting/);
+  // …and where "Needs you" is not drawn (Select is on), the extra line keeps it.
+  const searched = await renderGuestsScreen({ guests: GUESTS, requests: 3, initialSelect: true });
+  const extraQ = div(searched, 'data-roster-extra=""');
+  assert.ok(extraQ && /<a\b(?=[^>]*data-requests-door="")[^>]*href="\/dashboard\/e1\/guests\/claims"/.test(extraQ), 'with "Needs you" hidden, asking to join is not a door to the requests');
+  assert.match(words(extraQ!), /3 asking to join/);
   const plain = await renderGuestsScreen({ guests: [guestRow({ role: 'bride', rsvp_status: 'attending' }), guestRow()], requests: 0 });
   assert.equal(div(plain, 'data-roster-extra=""'), null, 'the extra line is drawn with nothing to say');
 });

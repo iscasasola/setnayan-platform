@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState } from 'react';
 import Link from 'next/link';
-import { ChevronRight, ExternalLink, Eye, Gem, Gift, type LucideIcon, Music, Palette, PenTool, Plus, Printer, Radio, Share2, Sparkles, Video, BookHeart } from 'lucide-react';
+import { ChevronRight, ExternalLink, Eye, Gem, Gift, type LucideIcon, Music, Palette, PenTool, Plus, Printer, Radio, Share, Sparkles, Video, BookHeart } from 'lucide-react';
 import { Sheet } from '@/app/_components/sheet';
 import { FormRow, FormRows } from '@/app/_components/form-row';
 import { ActionButton } from '@/components/action-button';
@@ -106,10 +106,10 @@ export function HubShareButton({ slug, livePath, desk = false }: { slug: string 
   return (
     <>
       {desk ? (
-        <ActionButton tone="neutral" icon={Share2} label="Share" aria-haspopup="dialog" onClick={() => setOpen(true)} data-hub-share="" />
+        <ActionButton tone="neutral" icon={Share} label="Share" aria-haspopup="dialog" onClick={() => setOpen(true)} data-hub-share="" />
       ) : (
         <button type="button" aria-label="Share" aria-haspopup="dialog" aria-expanded={open} data-hub-share="" onClick={() => setOpen(true)} className={MAKER_BAR_ICON}>
-          <Share2 aria-hidden className="h-5 w-5" strokeWidth={1.75} />
+          <Share aria-hidden className="h-5 w-5" strokeWidth={1.75} />
         </button>
       )}
       <Sheet open={open} onClose={() => setOpen(false)} labelledById={titleId} rise>

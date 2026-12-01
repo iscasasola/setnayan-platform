@@ -2,6 +2,7 @@ import 'server-only';
 import { resolveMetaConfig } from '@/lib/integration-config';
 import { attachedPhotoUrls, publishMultiPhoto, type GraphCall } from '@/lib/social/facebook-multi-photo';
 import { buildSinglePostRequest, parseScheduledPosts } from '@/lib/social/facebook-request';
+import { describeGraphError, type GraphErrorBody } from '@/lib/social/graph-error';
 import type { FbOps, FbScheduledPost } from '@/lib/social/fb-queue';
 import { socialCardUrl } from '@/lib/social/urls';
 
@@ -34,7 +35,9 @@ import { socialCardUrl } from '@/lib/social/urls';
  * can stamp the row 'failed' and move on without try/catch gymnastics.
  */
 
-const GRAPH_API_BASE = 'https://graph.facebook.com/v21.0';
+// v24.0: the Marketing API version whose changelog makes `is_adset_budget_sharing_enabled` required for ad-set
+// budgets (see meta-ads/graph.ts createCampaign). Page posting is unchanged across these versions.
+const GRAPH_API_BASE = 'https://graph.facebook.com/v24.0';
 
 /** Abort a hung Graph call after ~15s — a flush must never wedge a request. */
 const GRAPH_TIMEOUT_MS = 15_000;
@@ -304,9 +307,9 @@ function graphCaller(token: string): GraphCall {
               body: body.toString(),
               signal: controller.signal,
             });
-      const payload = (await res.json().catch(() => null)) as (Record<string, unknown> & { error?: { message?: string } }) | null;
+      const payload = (await res.json().catch(() => null)) as (Record<string, unknown> & { error?: GraphErrorBody }) | null;
       if (!res.ok || !payload || payload.error) {
-        return { ok: false, error: (payload?.error?.message ?? `Graph API HTTP ${res.status}`).slice(0, 300) };
+        return { ok: false, error: describeGraphError(payload?.error, res.status) };
       }
       return { ok: true, body: payload };
     } catch (err) {

@@ -14,7 +14,7 @@ import { GuestsPart, NumbersPart } from './their-event-parts';
  * not says so and offers "Ask for access to more", never the content. A refused group read is said, never empty.
  */
 export type TheirEventPartBrief = {
-  pax: { invited: number; attending: number; maybe: number; pending: number; declined: number };
+  pax: { invited: number; attending: number; maybe: number; pending: number; declined: number; to_invite?: number };
   timeline: { label: string; start_at: string | null; location: string | null }[];
 };
 

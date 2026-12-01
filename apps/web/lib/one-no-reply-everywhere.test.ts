@@ -13,12 +13,15 @@
  *   3. Every "No reply" surface reads the one count: Home's tile (`homeFacts`, no `stats.pending` fallback), the Event
  *      Hub's "still quiet", the receded dashboard's bar, summary and chase line, the /activity feed, the share sheet.
  *
- * ⚠ NOT COVERED, and said so: a SUPPLIER's view of the couple's guests (`lib/their-event.ts` "N no reply",
- * `their-event-parts.tsx` "No reply") reads `pax.pending` from the database brief `get_vendor_event_brief`, which counts
- * every `rsvp_status = 'pending'` row. Making it invited-only is a brief (SQL) change, open as of 2026-12-02.
- *
+ *   4. The SUPPLIER's view of the couple's guests (`lib/their-event.ts` "N no reply", `their-event-parts.tsx` "No reply",
+ *      the client page's Headcount card) reads `pax.pending` from the database brief `get_vendor_event_brief`; the
+ *      NEWEST migration that defines the brief counts `pending` as invited (`invitation_sent_at IS NOT NULL`) and not
+ *      answered, never the couple — `awaitsReply` in SQL (owner 2026-12-02: "add it after the dashboard is live").
+ *      Executed against the replayed schema in tests/db/supplier-no-reply-is-invited-only.db.test.ts.
+
  * Mutation-checked when written: making `'none'` read the old "every unanswered guest" again turns test 1 red, and
- * putting `stats.pending` back as Home's fallback turns test 3 red.
+ * putting `stats.pending` back as Home's fallback turns test 3 red, and dropping the brief's `invitation_sent_at`
+ * filter turns test 4 red.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -162,4 +165,28 @@ test('3 · every "No reply" surface reads the one count', () => {
   // The Show & sort option and the Map's ? door are the 'none' key.
   assert.match(read('lib/guests-filter.ts'), /\{ key: 'none', label: RSVP_ROW_WORDS\.pending \}/);
   assert.match(read('app/dashboard/[eventId]/guests/_components/guests-screen.tsx'), /pinDoor\('none', shownStats\.none,/);
+});
+
+test('4 · the supplier\'s "No reply" is the brief\'s pending, and the brief counts invited guests only', () => {
+  // The newest migration that (re)defines the brief is the one prod runs — migrations apply in filename order.
+  const MIG = join(WEB, '..', '..', 'supabase', 'migrations');
+  const defining = readdirSync(MIG)
+    .filter((f) => f.endsWith('.sql'))
+    .sort()
+    .filter((f) => /CREATE OR REPLACE FUNCTION public\.get_vendor_event_brief\(/.test(readFileSync(join(MIG, f), 'utf8')));
+  const newest = defining.at(-1);
+  assert.ok(newest, 'no migration defines get_vendor_event_brief');
+  const sql = readFileSync(join(MIG, newest), 'utf8').replace(/--[^\n]*/g, '');
+  const pending = /'pending',\s*COUNT\(\*\) FILTER \(WHERE ([^]*?)\),\s*'declined'/.exec(sql)?.[1] ?? '';
+  assert.match(pending, /g\.rsvp_status = 'pending'/, `${newest}: the brief's pending is not the unanswered rows`);
+  assert.match(pending, /g\.invitation_sent_at IS NOT NULL/, `${newest}: the brief's "No reply" counts guests never invited`);
+  assert.match(pending, /NOT IN \('bride', 'groom', 'celebrant'\)/, `${newest}: the brief's "No reply" counts the couple`);
+
+  // The supplier surfaces that print "No reply" read that one key.
+  assert.match(read('lib/their-event.ts'), /\$\{i\.pax\.pending\} no reply/);
+  assert.match(read('app/vendor-dashboard/clients/[eventId]/_components/their-event-parts.tsx'), /No reply<\/dt><dd[^>]*>\{formatCount\(pax\.pending\)\}/);
+  // The proposal's ceiling is everyone not declined — it must not lean on "No reply" and lose the guests still to invite.
+  const MERGE = read('lib/proposal-merge.ts');
+  assert.match(MERGE, /guest_count_ceiling: pax\.invited > 0 \? String\(pax\.invited - \(pax\.declined \?\? 0\)\) : null,/);
+  assert.doesNotMatch(MERGE, /pax\.pending/, 'the proposal ceiling reads "No reply" as "everyone unanswered"');
 });

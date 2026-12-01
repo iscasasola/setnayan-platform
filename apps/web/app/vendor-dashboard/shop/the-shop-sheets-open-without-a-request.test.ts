@@ -51,7 +51,7 @@ test('2 · the address still opens a sheet on arrival', () => {
 
 test('3 · every sheet body comes with the page — none is gated on the address', () => {
   assert.doesNotMatch(PAGE, /one\('(view|edit)'\)|sp\.(view|edit)\b/, 'a face sheet’s body is gated on the address again (a server round trip per open)');
-  assert.match(PAGE, /<ShopFace d=\{data\} \/>/);
+  assert.match(PAGE, /<ShopFace\s+d=\{data\}/);
 });
 
 test('4 · the old sheet addresses land on their new pages (no dead link)', () => {

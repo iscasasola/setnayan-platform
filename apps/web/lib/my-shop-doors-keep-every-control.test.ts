@@ -207,7 +207,10 @@ test('door 1 holds BOTH the shop information and the papers', () => {
   // face, edited in place (builder D). The room itself stays (`/vendor-dashboard/profile`), and its row is not back here.
   assert.doesNotMatch(avatar.slice(avatar.indexOf('export function supplierAvatarRows')), /key: 'details'/, 'Your details is an account-sheet row again');
   assert.ok(existsSync(resolve(HERE, '../app/vendor-dashboard/profile/page.tsx')), 'the Your details room is gone');
-  assert.match(read('_components/shop-cover.tsx'), /const REVIEWS_HREF = `\$\{YOUR_PAGE_HREF\}#reviews`;/, 'the cover’s ★ does not open Your page › Reviews');
+  // 🔁 RE-AIMED (five tabs, 1 Dec 2026; drawing frame `shop`): the face draws no ★ rating, so the cover's ★ door left with
+  // it. Reviews keep ONE way in: Settings › Your page (`YOUR_PAGE_HREF`) and its Reviews fold (`anchor="reviews"`).
+  assert.doesNotMatch(read('_components/shop-cover.tsx'), /REVIEWS_HREF|#reviews/, 'a ★ reviews door is back on the face');
+  assert.match(stripComments(readFileSync(resolve(HERE, '../app/vendor-dashboard/website/_components/page-parts.tsx'), 'utf8')), /<Fold anchor="reviews"/, 'Your page lost its Reviews fold');
   // Five tabs: the face's Settings tile holds Your page · Papers · Team (the ⚙ rows below still serve the sub-screens).
   const settings = stripComments(readFileSync(resolve(HERE, '../app/vendor-dashboard/settings/settings-view.tsx'), 'utf8'));
   for (const row of ['data="settings-your-page"', 'data="settings-papers"', 'data="settings-team"']) assert.ok(settings.includes(row), `${row} left Settings`);

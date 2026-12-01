@@ -41,7 +41,8 @@ test('1 · the Shop face reads in one batch; the carousel starts on Business bef
   assert.doesNotMatch(face, /preloadServicesManager|preloadOneAnalytics|<Suspense/, 'a streamed part is back on the face');
   const BUSINESS = read('business/page.tsx');
   const pre = BUSINESS.indexOf('preloadOneAnalytics(supabase, user.id, profile);');
-  const wait = BUSINESS.indexOf('await readStoreLayout(');
+  // The layout read now waits in ONE batch with the drawn rows' numbers (`readBusinessRows`) — still after the preload.
+  const wait = BUSINESS.indexOf('await Promise.all([\n    readStoreLayout(');
   assert.ok(pre > 0 && wait > pre, 'the carousel waits for the layout read again');
 });
 

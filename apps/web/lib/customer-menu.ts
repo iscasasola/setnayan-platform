@@ -80,7 +80,7 @@ export type CustomerMenu = {
   activeMatchExact?: boolean;
   /** Exact-only landings beside the prefix claims (Home: its own address + the checklist). */
   activeMatchAlsoExact?: string[];
-  /** Pages the tab lights but never keeps as its last view (`BottomNavItem.forgets`) — Today's service pages. */
+  /** Pages the tab lights but never keeps as its last view (`BottomNavItem.forgets`) — Today's service pages; the Hub's tool addresses (`…/launch?`). */
   forgets?: string[];
 };
 
@@ -572,6 +572,9 @@ export function buildCustomerMenuTree(
         // with its review chip — the SHIPPED deep link (2026-06-12).
         href: key === 'explore' && phase === 'after' ? `${r.href}?tab=build` : r.href,
         activeMatch: [...new Set(eventMenuRowClaims(r))],
+        // 🔁 The Hub tab lands on the Hub page, never back inside the last Maker tool (F2, 1 Dec 2026): it keeps
+        // `/launch` and its scroll, but forgets any `/launch?tool=…` / `?stage=…` address (an entry ending in `?`).
+        ...(key === 'launch' ? { forgets: [`${r.href}?`] } : {}),
       },
     ];
   });

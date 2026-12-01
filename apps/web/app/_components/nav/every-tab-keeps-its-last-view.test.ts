@@ -153,11 +153,30 @@ test('5 · Today never keeps a service page as its last view', () => {
   assert.equal(tabForgets(`${base}/studioX`, forgets), false, 'a look-alike path is forgotten');
   assert.equal(tabForgets(`${base}/budget`, forgets), false, 'the Budget (Today’s own page) is forgotten');
   // The event bar's Today carries the rule; no other tab forgets anything.
-  const menu = buildCustomerMenuTree('E');
+  const menu = buildCustomerMenuTree('E', { websiteEnabled: true });
   const today = menu.find((m) => m.key === 'home');
   assert.deepEqual(today?.forgets, [`${base}/studio`], 'Today no longer forgets the service pages');
-  assert.ok(menu.filter((m) => m.key !== 'home').every((m) => !m.forgets), 'another tab forgets pages');
+  assert.ok(menu.filter((m) => m.key !== 'home' && m.key !== 'launch').every((m) => !m.forgets), 'another tab forgets pages');
   const nav = src('app/_components/nav/bottom-nav.tsx');
   assert.match(nav, /next\[it\.key\] = tabForgets\(door, it\.forgets\) \? it\.href : door;/, 'a stale kept service page still opens from Today');
   assert.match(src('app/dashboard/[eventId]/_components/customer-bottom-nav.tsx'), /\.\.\.\(m\.forgets \? \{ forgets: m\.forgets \} : \{\}\)/);
+});
+
+/* 🔁 F2 (1 Dec 2026): tapping Hub reopened `/launch?tool=details&item=background` — the Look › Background picker — because
+   the tab kept the Maker's tool address as its last view. The Hub keeps its page and scroll, never a tool address. */
+test('6 · the Hub tab never reopens inside the last Maker tool', () => {
+  const s = memStore();
+  const base = '/dashboard/E';
+  const hub = `${base}/launch`;
+  const menu = buildCustomerMenuTree('E', { websiteEnabled: true });
+  const forgets = menu.find((m) => m.key === 'launch')?.forgets;
+  assert.deepEqual(forgets, [`${hub}?`], 'the Hub tab no longer forgets its tool addresses');
+  saveTabView(s, hub, { href: hub, y: 240 }, forgets);
+  assert.equal(tabDoor(s, hub), hub, 'the Hub page itself is no longer kept');
+  saveTabView(s, hub, { href: `${hub}?tool=details&item=background`, y: 0 }, forgets);
+  assert.equal(tabDoor(s, hub), hub, 'a Maker tool address became the Hub tab’s door');
+  assert.equal(tabForgets(`${hub}?stage=look`, forgets), true, 'a stage address is kept');
+  assert.equal(tabForgets(hub, forgets), false, 'the plain Hub page is forgotten');
+  assert.equal(tabForgets(`${hub}/preview?x=1`, forgets), false, 'a page under the Hub is forgotten by a `?` entry');
+  assert.equal(tabForgets(`${base}/launchX?tool=a`, forgets), false, 'a look-alike path is forgotten');
 });

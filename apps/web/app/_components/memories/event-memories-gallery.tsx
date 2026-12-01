@@ -26,9 +26,9 @@
  *     20 Nov the top row led and Papic sat under the keepsakes. 🔒 `memories-papic-is-on-top.test.ts`.
  *   · ＋ THE PAPIC BLOCK'S "Add photos" opens the phone's picker in the same tap (`memories-add-photos.tsx`): the files
  *     it picks are handed to the ONE uploader in the ONE Add photos sheet — never a second uploader.
- *   · THE THUMB ROW: the shared `ThumbRow` — "Search memories" (who took it, the challenge, the Hub's place) and
- *     + Add photos. ＋ THE ADD CELL (owner 2026-10-31; hosts only) is the grid's first tile in All and Your uploads —
- *     a SECOND DOOR TO THE SAME UPLOADER: both call `openAdding`, and both open the ONE Add photos sheet below.
+ *   · THE THUMB ROW: the shared `ThumbRow` — "Search memories" (who took it, the challenge, the Hub's place). ONE WAY TO
+ *     ADD (walkthrough 5 § 2c, owner 1 Dec 2026): the grid's Add cell is gone and the row's ＋ shows only where the page
+ *     draws no Papic block (`rowAdds`); either press calls `openAdding` and opens the ONE Add photos sheet below.
  *
  * The page's own tokens throughout (light and the app's dark). A refused read says so, never an empty gallery.
  */
@@ -144,8 +144,8 @@ export function EventMemoriesGallery({
   timeZone,
   settings = null,
   addPhotos = null,
-  addCell = null,
   addPicksAtOnce = false,
+  rowAdds = false,
   keepsakes = null,
   papic = null,
   blockedGuests = [],
@@ -177,11 +177,15 @@ export function EventMemoriesGallery({
   settings?: ReactNode;
   /** + Add photos — the shipped uploader (or its "Turn this on"), drawn by the server. Null = no door. */
   addPhotos?: ReactNode;
-  /** ＋ The Add cell's words (`addCellWords`) — the grid's first tile opens the SAME sheet as the thumb row. Null = no cell. */
-  addCell?: { line: string; tip: string } | null;
   /** ＋ The Papic block's "Add photos" opens the phone's picker in the same tap — true where `addPhotos` is the uploader
    *  (adding by hand is open); false where it is the turn-on choice, which the press then opens in the one sheet. */
   addPicksAtOnce?: boolean;
+  /**
+   * ＋ ONE WAY TO ADD (walkthrough 5 § 2c, owner 1 Dec 2026 "Build all"): the Papic block's "Add photos" is the page's
+   * one add door — the grid's Add cell and the thumb row's floating ＋ are gone. The thumb row keeps its ＋ only where the
+   * page draws NO Papic block (the store app without Apple's shop), so a host is never left with no way to add.
+   */
+  rowAdds?: boolean;
   /** The keepsake row (Magazine · Recap · Flash · Thank You), drawn by the server — the host's. */
   keepsakes?: ReactNode;
   /** 📷 The ONE Papic card (THE ONE BUILD, owner 8 Nov 2026: Papic moved into Memories), drawn by the server — the
@@ -205,8 +209,8 @@ export function EventMemoriesGallery({
   const [needsLook, setNeedsLook] = useState(false);
   const [moments, setMomentsState] = useState(false);
   const [gearOpen, setGearOpen] = useState(false);
-  /* ＋ THE ONE ADD-PHOTOS HANDLER — the thumb row's ＋ and the grid's Add cell both call it, and both open the one sheet
-     (`the-keepsakes-are-a-row.test.ts`). */
+  /* ＋ THE ONE ADD-PHOTOS HANDLER — the Papic block's turn-on press and (with no Papic block) the thumb row's ＋ call it,
+     and both open the one sheet (`the-keepsakes-are-a-row.test.ts`). */
   const [adding, setAdding] = useState(false);
   const openAdding = useCallback(() => setAdding(true), []);
   /* ＋ THE PAPIC BLOCK'S PRESS — the picker in the same tap; what it picks waits here for the one uploader to take. */
@@ -306,12 +310,6 @@ export function EventMemoriesGallery({
     />
   );
   const gridClass = 'grid gap-[1.5px] [grid-template-columns:repeat(var(--mem-cols),minmax(0,1fr))]';
-  /* ＋ THE ADD CELL — the host's, where an added photo lands (All · Your uploads), and not while a search or the
-     Needs-a-look filter narrows the grid (the cell is not a result). */
-  const addTile =
-    host && addPhotos && addCell && !q.trim() && !needsLook && (album === 'all' || album === 'uploads') ? (
-      <AddCell key="add-cell" words={addCell} dense={dense} roomy={cols <= 3} onAdd={openAdding} />
-    ) : null;
 
   let body: ReactNode;
   let viewOrder: MemoriesItem[] = shown;
@@ -324,7 +322,6 @@ export function EventMemoriesGallery({
   } else if (shown.length === 0) {
     body = (
       <>
-        {addTile ? <div className={gridClass}>{addTile}</div> : null}
         <p className="px-4 py-10 text-center text-[14px] text-ink/60" data-memories-empty="">
           {q.trim()
             ? `Nothing here matches “${q.trim()}”.`
@@ -366,7 +363,6 @@ export function EventMemoriesGallery({
           <section key={c.key} data-memories-moment={c.key}>
             <MomentHead label={c.label} time={c.time} />
             <div className={gridClass}>
-              {gi === 0 ? addTile : null}
               {list.map((it) => tile(it, album === 'all'))}
             </div>
           </section>
@@ -382,7 +378,6 @@ export function EventMemoriesGallery({
   } else {
     body = (
       <div className={gridClass}>
-        {addTile}
         {shown.map((it) => tile(it, album === 'all'))}
       </div>
     );
@@ -525,6 +520,7 @@ export function EventMemoriesGallery({
         q={q}
         onSearch={setQ}
         addPhotos={host ? addPhotos : null}
+        rowAdds={rowAdds}
         adding={adding}
         onAdd={openAdding}
         onAddClose={() => setAdding(false)}
@@ -670,54 +666,6 @@ function Tile({
 }
 
 /**
- * ＋ THE ADD CELL — the grid's first tile, the size of a photo (owner 2026-10-31, "Build both"). "+", "Add photo" and
- * one short line (`addCellWords` — priced by the presign gate's own function); the rest in its ⓘ, which sits beside
- * the press, never inside it (a button inside a button is not a button). A press is `onAdd` — the thumb row's handler.
- * At the densest zoom the cell is a "+" alone, like the photos lose their words there.
- */
-function AddCell({
-  words,
-  dense,
-  roomy,
-  onAdd,
-}: {
-  words: { line: string; tip: string };
-  dense: boolean;
-  roomy: boolean;
-  onAdd: () => void;
-}) {
-  return (
-    <div className="relative aspect-square w-full" data-memories-add-cell="">
-      <button
-        type="button"
-        onClick={onAdd}
-        aria-haspopup="dialog"
-        aria-label={`Add photo — ${words.line}`}
-        data-testid="memories-add-cell"
-        className="sn-press inline-flex h-full min-h-11 w-full min-w-11 flex-col items-center justify-center gap-1 bg-ink/[0.05] p-1 text-center text-ink hover:bg-ink/[0.08]"
-      >
-        <Plus aria-hidden className={dense ? 'h-4 w-4' : 'h-6 w-6 text-terracotta'} strokeWidth={2} />
-        {dense ? null : (
-          <>
-            <span className={`font-medium leading-tight ${roomy ? 'text-[13px]' : 'text-[11px]'}`}>Add photo</span>
-            <span className={`leading-tight text-ink/60 ${roomy ? 'text-[11.5px]' : 'text-[9.5px]'}`} data-memories-add-cell-line="">
-              {words.line}
-            </span>
-          </>
-        )}
-      </button>
-      {dense ? null : (
-        <span className="absolute right-1 top-1">
-          <InfoTip label="" ariaLabel="About adding a photo" align="end">
-            {words.tip}
-          </InfoTip>
-        </span>
-      )}
-    </div>
-  );
-}
-
-/**
  * 🔼 DRAWN INTO <body> — every sheet this gallery opens (the photo's, ⚙ settings, + Add photos). The event layout's
  * `<main>` (`.sn-vt-page`) carries a `view-transition-name`, which makes it the containing block for `position: fixed`
  * and a stacking context: a Sheet left inside it is placed against the page (under the top bar, running a full screen
@@ -740,6 +688,7 @@ function MemoriesThumbRow({
   q,
   onSearch,
   addPhotos,
+  rowAdds,
   adding,
   onAdd,
   onAddClose,
@@ -748,9 +697,11 @@ function MemoriesThumbRow({
   q: string;
   onSearch: (v: string) => void;
   addPhotos: ReactNode;
-  /** The ONE Add photos sheet is open — the gallery's state, so the Add cell opens the same sheet. */
+  /** The row draws its ＋ only where the page has no Papic block (see the gallery's `rowAdds`). */
+  rowAdds: boolean;
+  /** The ONE Add photos sheet is open — the gallery's state, so the Papic block's press opens the same sheet. */
   adding: boolean;
-  /** The ONE handler (`openAdding`) — the ＋ here and the grid's Add cell both call it. */
+  /** The ONE handler (`openAdding`) — the ＋ here (when drawn) and the Papic block's press both reach it. */
   onAdd: () => void;
   onAddClose: () => void;
   /** A sheet is up: slide out of the thumb zone. */
@@ -790,7 +741,7 @@ function MemoriesThumbRow({
               tour: 'memories-search',
               input: { value: q, onChange: (e) => onSearch(e.target.value), 'data-memories-search': '' },
             }}
-            action={addPhotos ? { icon: Plus, label: 'Add photos', onClick: onAdd, testId: 'memories-add-photos', tour: 'memories-add' } : null}
+            action={addPhotos && rowAdds ? { icon: Plus, label: 'Add photos', onClick: onAdd, testId: 'memories-add-photos', tour: 'memories-add' } : null}
           />
         </div>,
         host,

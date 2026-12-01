@@ -43,18 +43,17 @@ test('R1 · the second line names the first three, in order, and trails off only
   assert.equal(addCategoryPreview([]), '');
 });
 
-test('R2 · ONE button: the ＋ disc, the title, the second line and a › — the old sentence and pill are gone', () => {
+test('R2 · ONE button: the page\'s one filled main button, ＋ Add a category — the old sentence and pill are gone', () => {
+  // 🔁 RE-AIMED ON PURPOSE 2026-12-01 (walkthrough 5 § 2d, owner "Build all"): the dashed row (＋ disc · title · second
+  // line · ›) is now Suppliers' ONE filled main button. The first three categories still name it (`buttonText`).
   assert.ok(start > -1 && ROW.length > 0, 'the add row moved — re-anchor');
   assert.equal((ROW.match(/<PickMenu\b/g) ?? []).length, 1);
   assert.match(BENCH, /<div className=\{`addmore \$\{FORM_ROW_RULE\}`\} data-add-to-event="">\s*<PickMenu\b/);
   assert.match(ROW, /dataAttr="data-add-category"/);
   assert.match(ROW, /label=\{ADD_CATEGORY_TITLE\}/);
   assert.match(ROW, /buttonText=\{addCategoryLine\}/);
-  assert.match(ROW, /className="addcat sn-press sn-press-ring"/);
-  assert.match(
-    ROW,
-    /trigger=\{\s*<>\s*<span className="addcat-ic" aria-hidden>\s*<Plus size=\{18\} strokeWidth=\{1\.75\} \/>\s*<\/span>\s*<span className="addcat-t">\s*<span className="addcat-nm">\{ADD_CATEGORY_TITLE\}<\/span>\s*<span className=\{FORM_ROW_SUBLINE\}>\{addCategoryLine\}<\/span>\s*<\/span>\s*<ChevronRight className="addcat-chev" size=\{16\} strokeWidth=\{1\.75\} aria-hidden \/>\s*<\/>\s*\}/,
-  );
+  assert.match(ROW, /className=\{actionButtonClass\('brand', \{ main: true, extra: 'w-full' \}\)\}/);
+  assert.match(ROW, /trigger=\{\s*<>\s*<Plus aria-hidden strokeWidth=\{1\.9\} \/>\s*<span className="lbl">\{ADD_CATEGORY_TITLE\}<\/span>\s*<\/>\s*\}/);
   // The line is the list's own order — the same `poolRows` the dropdown lists.
   assert.match(BENCH, /const addCategoryLine = addCategoryPreview\(poolRows\.map\(\(\{ t \}\) => t\.label\)\);/);
   // The old shape: a sentence before a ▾ pill.

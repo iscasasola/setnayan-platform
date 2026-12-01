@@ -259,9 +259,9 @@ export function ShopCover({
           <PinWord barAbove>Shop</PinWord>
           <span className="min-w-0 flex-1 truncate text-[12.5px] text-ink/60">{counts}</span>
           {d.publicPath ? (
-            <button type="button" onClick={() => setViewOpen(true)} tabIndex={pin < 0.5 ? -1 : undefined} className="inline-flex h-9 items-center gap-1 rounded-full bg-ink px-3 text-[13px] font-semibold text-[color:var(--m-paper)]" data-view-shop-pin="">
-              View shop
-              <ExternalLink aria-hidden className="h-3.5 w-3.5" strokeWidth={2} />
+            <button type="button" onClick={() => setViewOpen(true)} tabIndex={pin < 0.5 ? -1 : undefined} className={actionButtonClass('neutral', { quiet: true })} data-view-shop-pin="">
+              <ExternalLink aria-hidden strokeWidth={2} />
+              <span className="lbl">View shop</span>
             </button>
           ) : null}
           <ShopSettings body={gearBody} local />
@@ -349,8 +349,9 @@ export function ShopCover({
       {d.logoUnavailable ? <p className="px-4 pt-2 text-[12px] text-ink/65">Couldn&rsquo;t load your logo just now.</p> : null}
 
       {/* 🚪 THE COVER'S DOORS (Store drawing `supplier_store_graphs_badges_2026-11-23` v10, F0 — owner 23 Nov 2026): the
-          Storage row (what the shop stores of its plan's space; the plan chip opens the storage sheet), then ONE line —
-          the logo (tap = the picker) · View shop · Toolkit · Share · Promote (v19 adds Toolkit). The QR door is a tab inside Promote now; Gifts lives
+          Storage row (what the shop stores of its plan's space; the plan chip opens the storage sheet), then the logo (tap =
+          the picker) beside a quiet full-width View shop, then one quiet row — Toolkit · Share · Promote (walkthrough 5
+          § 2a, owner 1 Dec: no filled button on the cover; the one main button is the services head's New service card). The QR door is a tab inside Promote now; Gifts lives
           in Promote › Posters & prints (its shipped section); the plan is the chip. 🔒 the-cover-is-the-store-drawing.test.ts */}
       <div className="space-y-3 px-4 pt-3" data-shop-cover-doors="">
         {d.storage ? (
@@ -381,29 +382,32 @@ export function ShopCover({
               type="button"
               onClick={() => setViewOpen(true)}
               aria-label={d.websiteLive ? 'View shop as couples see it' : 'View shop — a preview for your team'}
-              className="sn-press flex min-h-12 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full bg-ink px-3 text-sn-base font-semibold text-[color:var(--m-paper)]"
+              className={actionButtonClass('neutral', { quiet: true, extra: 'min-w-0 flex-1' })}
               data-view-shop=""
             >
-              <ExternalLink aria-hidden className="h-4 w-4 shrink-0" strokeWidth={2} />
-              <span className="truncate">View shop</span>
+              <ExternalLink aria-hidden strokeWidth={2} />
+              <span className="lbl truncate">View shop</span>
             </button>
           ) : (
             <Link href="/vendor-dashboard/profile" className="flex min-h-12 min-w-0 flex-1 items-center rounded-full border border-ink/15 px-4 text-sn-md font-medium text-ink">
               <span className="truncate">Add your shop name</span>
             </Link>
           )}
-          {/* 🧩 Toolkit v19 (frame 0): View shop · Toolkit · Share · Promote — the Toolkit's own door from the cover. */}
-          <Link href={routes.vendorDashboard.shop.store.index()} className={SHARE_PILL} data-shop-cover-icon="toolkit">
-            <Puzzle aria-hidden className="h-4 w-4" strokeWidth={1.9} />
-            Toolkit
+        </div>
+        {/* 🧩 ONE QUIET ROW UNDER VIEW SHOP (walkthrough 5 § 2a, owner 1 Dec "Build all"): Toolkit · Share · Promote, three
+            equal soft-grey buttons — none filled, so the services head's "New service card" is the page's one main button. */}
+        <div className="grid grid-cols-3 gap-2" data-equal-row="" data-shop-cover-line="quiet">
+          <Link href={routes.vendorDashboard.shop.store.index()} className={QUIET_DOOR} data-shop-cover-icon="toolkit">
+            <Puzzle aria-hidden strokeWidth={1.9} />
+            <span className="lbl">Toolkit</span>
           </Link>
-          <button type="button" onClick={() => setShareOpen(true)} disabled={!d.shareUrl} className={SHARE_PILL} data-shop-cover-icon="share">
-            <Share aria-hidden className="h-4 w-4" strokeWidth={1.9} />
-            Share
+          <button type="button" onClick={() => setShareOpen(true)} disabled={!d.shareUrl} className={QUIET_DOOR} data-shop-cover-icon="share">
+            <Share aria-hidden strokeWidth={1.9} />
+            <span className="lbl">Share</span>
           </button>
-          <button type="button" onClick={() => openSheet('promote')} className={SHARE_PILL} data-shop-cover-icon="promote" data-shop-quick="promote">
-            <Megaphone aria-hidden className="h-4 w-4" strokeWidth={1.9} />
-            Promote
+          <button type="button" onClick={() => openSheet('promote')} className={QUIET_DOOR} data-shop-cover-icon="promote" data-shop-quick="promote">
+            <Megaphone aria-hidden strokeWidth={1.9} />
+            <span className="lbl">Promote</span>
           </button>
         </div>
       </div>
@@ -446,10 +450,9 @@ export function ShopCover({
   );
 }
 
-/** Toolkit, Share and Promote: an icon over its word, a small square beside View shop (Store drawing v19, frame 0 —
- *  five compact buttons on one line, so each square is 56 px wide). */
-const SHARE_PILL =
-  'sn-press inline-flex min-h-12 w-14 shrink-0 flex-col items-center justify-center gap-0.5 rounded-2xl bg-[rgb(var(--sn-frame-bg))] py-1.5 text-sn-xs font-semibold text-ink shadow-[var(--sn-frame-shadow-tile)] disabled:opacity-40'; // no-card-ok: a press (the Share and Promote buttons), not a frame
+/** Toolkit, Share and Promote: the shared secondary (soft grey, icon + word), three equal cells in the quiet row under
+ *  View shop (walkthrough 5 § 2a). */
+const QUIET_DOOR = actionButtonClass('neutral', { extra: 'min-w-0' });
 
 /** The plan chip's words — the plan, or that it could not be read (never "Free" on a refused read). */
 function chipWord(plan: string | null): string {

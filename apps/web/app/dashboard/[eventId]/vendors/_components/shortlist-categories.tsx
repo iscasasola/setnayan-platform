@@ -137,7 +137,7 @@ import { CategorySearchOverlay } from './category-search-overlay';
 import { FindThumbRow } from './find-thumb-row';
 import { SUP_REACH_Y, categoryRowState, isCategoryOpen, ringCoveredCount, thumbScopeTile } from '@/lib/suppliers-shell';
 import { Count } from '@/components/count';
-import { ActionButton } from '@/components/action-button';
+import { ActionButton, actionButtonClass } from '@/components/action-button';
 import { ClearButton } from '@/components/clear-field';
 import { SearchAddRow } from '@/components/search-add-row';
 import { cardVerbWords } from '@/lib/supplier-card-verbs';
@@ -4307,8 +4307,6 @@ export function ShortlistCategories({
           carries at most this line; the per-supplier detail belongs on the
           bench card, in the wide left column where they spend their time. */}
       <BenchRollUp folders={folders} standings={standings} />
-      {/* 💡 A · "Your inspiration board" — the first row of Find; it opens the whole board (`find-inspiration.tsx`). */}
-      {inspiration ? <FindInspirationRow board={inspiration} href={findBoardHref(eventId)} /> : null}
       {/* 📋 A BRAND-NEW EVENT (owner 2026-11-12, the organized-Find prototype): Find lists only the categories with
           someone asked or booked, so before the first one there is nothing to list — said, with the way in. */}
       {replan && !searching && benchRows.length === 0 ? (
@@ -5257,17 +5255,13 @@ export function ShortlistCategories({
               const row = poolRows.find((r) => r.t.tile === tile);
               if (row && !planEditing) addTileToPlan(row.t.tile, row.f.folder, row.f.slug);
             }}
-            className="addcat sn-press sn-press-ring"
+            // ＋ THE PAGE'S ONE MAIN BUTTON (walkthrough 5 § 2d, owner 1 Dec 2026 "Build all"): the filled accent, full
+            // width. The first three categories it offers stay in its name (`buttonText`) and open in its dropdown.
+            className={actionButtonClass('brand', { main: true, extra: 'w-full' })}
             trigger={
               <>
-                <span className="addcat-ic" aria-hidden>
-                  <Plus size={18} strokeWidth={1.75} />
-                </span>
-                <span className="addcat-t">
-                  <span className="addcat-nm">{ADD_CATEGORY_TITLE}</span>
-                  <span className={FORM_ROW_SUBLINE}>{addCategoryLine}</span>
-                </span>
-                <ChevronRight className="addcat-chev" size={16} strokeWidth={1.75} aria-hidden />
+                <Plus aria-hidden strokeWidth={1.9} />
+                <span className="lbl">{ADD_CATEGORY_TITLE}</span>
               </>
             }
           />
@@ -5284,6 +5278,9 @@ export function ShortlistCategories({
           ) : null}
         </div>
       ) : null}
+      {/* 💡 "Your inspiration board" — under the list and its Add a category (walkthrough 5 § 2d, owner 1 Dec 2026); it
+          opens the whole board (`find-inspiration.tsx`). */}
+      {inspiration ? <FindInspirationRow board={inspiration} href={findBoardHref(eventId)} /> : null}
       {/* FIND'S THUMB ROW — expand / collapse all · search · add your own. The
           three controls are the bench's own; the row is only where they live
           now (the search box used to sit above the folders). */}

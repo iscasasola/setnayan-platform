@@ -194,22 +194,7 @@ function shopLab(fail: boolean, none: boolean) {
             )}
           />
         </div>
-        {/* 📊🎠 Analytics — THE carousel, the one Analytics (owner 11 Nov 2026), on the analytics lab's own fixtures. */}
-        <AnalyticsCarousel {...labCarouselProps({ shop: none ? 'new' : 'sample', fail, locked: false })} addHref={routes.vendorDashboard.shop.store.shelf('graphs')} />
-        <ShopBadgeRow tiles={top} shopName="SetnaProd" seeAllHref={routes.vendorDashboard.shop.badges()} addHref={routes.vendorDashboard.shop.store.shelf('badges')} />
-        {/* Your tools, then Templates — after the numbers and the badges (Store drawing v10, 23 Nov 2026). */}
-        <ShopMakers
-          scanners={fail ? null : none ? [] : [{ coverageId: 1, label: 'Photography', choice: 'once' }, { coverageId: 2, label: 'Photo booth', choice: 'off' }]}
-          formsBody={null}
-          templatesBody={labTemplates(fail, none)}
-          offers={{ verified: true, running: fail ? null : none ? 0 : 1, total: fail ? null : none ? 0 : 2, papers: '2 of 2' }}
-          categories={none ? [] : ['Live Band', 'Photo Booth']}
-          services={none ? [] : ['live_band']}
-          booked={fail ? null : none ? [] : [{ eventId: 'ev-santos', eventName: 'Santos – Dela Cruz wedding', bookedDate: '2026-11-14' }, { eventId: 'ev-cruz', eventName: 'Cruz debut', bookedDate: '2026-11-21' }]}
-          mine={none ? [{ key: 'scanner' }] : [{ key: 'scanner' }, { key: 'headcount' }, { key: 'run_of_show' }, { key: 'cake_tool' }]}
-          addToolHref={routes.vendorDashboard.shop.store.shelf('tools')}
-          plansSaved={fail ? null : none ? 0 : 2}
-        />
+        {/* 🧰 Services straight after the cover (walkthrough 5 § 2a, the real page's order). */}
         <section className="px-4 pt-3" id="services" aria-labelledby="shop-services-h" data-shop-services="">
           <ShopServicesHead
             line={none ? 'Bundles first, then every service you do, by category' : 'Bundles first, then every service you do, by category · 1 bundle · 2 cards · 1 live'}
@@ -243,6 +228,22 @@ function shopLab(fail: boolean, none: boolean) {
             Add a service
           </Link>
         </section>
+        {/* 📊🎠 Analytics — THE carousel, the one Analytics (owner 11 Nov 2026), on the analytics lab's own fixtures. */}
+        <AnalyticsCarousel {...labCarouselProps({ shop: none ? 'new' : 'sample', fail, locked: false })} addHref={routes.vendorDashboard.shop.store.shelf('graphs')} />
+        <ShopBadgeRow tiles={top} shopName="SetnaProd" seeAllHref={routes.vendorDashboard.shop.badges()} addHref={routes.vendorDashboard.shop.store.shelf('badges')} />
+        {/* Your tools, then Templates — after the numbers and the badges (Store drawing v10, 23 Nov 2026). */}
+        <ShopMakers
+          scanners={fail ? null : none ? [] : [{ coverageId: 1, label: 'Photography', choice: 'once' }, { coverageId: 2, label: 'Photo booth', choice: 'off' }]}
+          formsBody={null}
+          templatesBody={labTemplates(fail, none)}
+          offers={{ verified: true, running: fail ? null : none ? 0 : 1, total: fail ? null : none ? 0 : 2, papers: '2 of 2' }}
+          categories={none ? [] : ['Live Band', 'Photo Booth']}
+          services={none ? [] : ['live_band']}
+          booked={fail ? null : none ? [] : [{ eventId: 'ev-santos', eventName: 'Santos – Dela Cruz wedding', bookedDate: '2026-11-14' }, { eventId: 'ev-cruz', eventName: 'Cruz debut', bookedDate: '2026-11-21' }]}
+          mine={none ? [{ key: 'scanner' }] : [{ key: 'scanner' }, { key: 'headcount' }, { key: 'run_of_show' }, { key: 'cake_tool' }]}
+          addToolHref={routes.vendorDashboard.shop.store.shelf('tools')}
+          plansSaved={fail ? null : none ? 0 : 2}
+        />
       </div>
       <ShopServicesThumb />
       {bar}

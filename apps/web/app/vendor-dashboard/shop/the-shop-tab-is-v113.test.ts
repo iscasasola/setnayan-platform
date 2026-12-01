@@ -37,9 +37,11 @@ test('1 · one scroll, in the ruled order', () => {
   // UP comes before what you READ — Templates and Specialized tools (`<ShopMakers`) sit above Analytics and Badges.
   // 🔁 RE-AIMED ON PURPOSE 2026-11-23 (owner; Store drawing `supplier_store_graphs_badges_2026-11-23` v10): cover ·
   // Analytics · Badges · Your tools + Templates (`<ShopMakers`) · Services.
-  const order = [at(/<ShopCover\b/), at(/<OneAnalyticsSection\b/), at(/<ShopBadgeRow\b/), at(/<ShopMakers\b/), at(/id="services"/)];
+  // 🔁 RE-AIMED ON PURPOSE 2026-12-01 (walkthrough 5 § 2a, owner "Build all"): the services come straight after the
+  // cover — the reason for this page — then Analytics · Badges · Your tools + Templates.
+  const order = [at(/<ShopCover\b/), at(/id="services"/), at(/<OneAnalyticsSection\b/), at(/<ShopBadgeRow\b/), at(/<ShopMakers\b/)];
   assert.ok(order.every((i) => i > 0), `a Shop part is missing: ${order.join(',')}`);
-  assert.deepEqual([...order].sort((a, b) => a - b), order, 'the Shop tab is out of the ruled order (cover · Analytics · Badges · Your tools + Templates · Services)');
+  assert.deepEqual([...order].sort((a, b) => a - b), order, 'the Shop tab is out of the ruled order (cover · Services · Analytics · Badges · Your tools + Templates)');
   assert.doesNotMatch(PAGE, /data-shop-doors=""/, 'loose door rows are back under the cover (§10 #31)');
   assert.doesNotMatch(PAGE, /<ShopSegments\b/, 'the retired Shop ▾ row is back on the Shop tab');
 });

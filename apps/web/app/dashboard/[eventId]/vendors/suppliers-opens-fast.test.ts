@@ -88,7 +88,8 @@ test('(1) the first paint is ONE body — Find — under the pinned line and con
   // Every step on every view, in order; the badges are the read counts (cart · orders), on whichever view.
   const build = rowOf(await paint('build', undefined, { cartCount: 3, ordersCount: 1 }));
   assert.equal(build.on, 'build');
-  assert.match(build.row, /Find\s+3\s+Build\s+1\s+Book/, 'the steps or their badges are out of order');
+  // 🔁 2026-12-01 (walkthrough 5 § 2d): the ink switch draws each badge after its word, not on an icon before it.
+  assert.match(build.row, /Find\s+Build\s+3\s+Book\s+1/, 'the steps or their badges are out of order');
   const booked = rowOf(await paint('budget'));
   assert.equal(booked.on, 'booked');
   assert.equal(booked.face, 'Book');

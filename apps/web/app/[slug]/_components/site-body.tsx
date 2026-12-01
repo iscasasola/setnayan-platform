@@ -1549,6 +1549,8 @@ export async function SiteBody({
   const phasedBody = (
     normalBody: () => React.ReactNode,
     memento: React.ReactNode = null,
+    /** ⏳ The page's own Countdown scene is already drawn (the guest's Save the Date, owner 1 Dec 2026). */
+    sceneCountdownDrawn = false,
   ): React.ReactNode =>
     plan.body === 'editorial' ? (
       // AFTER THE WEDDING: the editorial cover leads, then the site persists
@@ -1663,7 +1665,7 @@ export async function SiteBody({
          (film → names → …), never the full-screen takeover: the takeover, the
          opening and the hand-over belong to "Preview the whole stage". */
       <StdFilmHandoff
-        film={stdFilmView()}
+        film={stdFilmView(sceneCountdownDrawn)}
         marker={makerMark('f:film')}
         asSlide={isMakerCanvas}
         autoplay={!isMakerCanvas}
@@ -1685,7 +1687,7 @@ export async function SiteBody({
 
   /** The Save-the-Date view, factored so the open-browse and flag-off branches
    *  above render the IDENTICAL film rather than two drifting copies. */
-  const stdFilmView = () => (
+  const stdFilmView = (sceneCountdownDrawn = false) => (
       <SaveTheDateView
         displayName={event.display_name}
         dateIso={event.event_date}
@@ -1694,7 +1696,10 @@ export async function SiteBody({
         publicId={event.public_id}
         loveStory={storyOffHere ? null : event.love_story}
         // 👁 The film's stand-in draws a countdown of its own: off when the couple hid it on this stage.
-        countdown={!hiddenOnStage(widgets, 'countdown', lifecyclePhase, phasesEnabled)}
+        // ⏳ ONE COUNTDOWN ON THE GUEST'S SAVE THE DATE (owner 1 Dec 2026, walkthrough 5 · item 1): the guest's page
+        // draws its Countdown scene right under the cover, with "Your invitation and RSVP come here" — the plain
+        // stand-in's own countdown further down was the same clock a second time. The film itself keeps its beats.
+        countdown={!hiddenOnStage(widgets, 'countdown', lifecyclePhase, phasesEnabled) && !(sceneCountdownDrawn && !stdFilm)}
         // Anonymous with no hero media: the STD view carries the text hero
         // (that tree has no monogram hero fallback). Guest: the monogram hero
         // already renders above, so never here. (plan.stdShowTextHero)
@@ -4253,7 +4258,7 @@ export async function SiteBody({
               eventEndDate={(event as { event_end_date?: string | null }).event_end_date ?? null}
             />
           ) : null}
-          </>) : null)}
+          </>) : null, [...leadScenes, ...hereScenes].some((w) => w.widget_type === 'countdown'))}
 
           {/* Menu-shell "Me" anchor (PR6) — used to be an EMPTY div, so a guest
               who tapped Me scrolled to nothing and the real affordance (their

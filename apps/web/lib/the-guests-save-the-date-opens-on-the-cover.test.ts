@@ -12,11 +12,14 @@
  *   (3) the shots are one row of four with "See all 14" — not a grid of fourteen;
  *   (4) a stranger's Save the Date is not told about an invitation it does not hold, and the Invitation stage's cover
  *       keeps its RSVP button and gets no stage pill (nothing else moved);
- *   (5) the guest's corner draws no "Account" button (source: `guest-hub-bar.tsx`).
+ *   (5) the guest's corner draws no "Account" button (source: `guest-hub-bar.tsx`);
+ *   (6) ONE countdown on the guest's Save the Date (controller review of #8614): the plain Save the Date view under the
+ *       scenes drew its own "Until we say" a second time — the one kept is the scene under the cover, with its line.
  *
  * SABOTAGE (each seen RED, then restored): `guestCoverDrawn` back to `plan.body === 'normal'` (1 fails: no names) ·
  * the before-the-day `galleryPart()` mount moved back above the scenes (1 fails: shots before the countdown) · `strip`
- * dropped from the early mount (3 fails: fourteen tiles) · the Account link restored (5 fails).
+ * dropped from the early mount (3 fails: fourteen tiles) · the Account link restored (5 fails) · the guest's
+ * `phasedBody(…)` no longer told its Countdown scene is drawn (6 fails: two countdowns).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -79,4 +82,12 @@ test('(5) a guest’s corner draws no Account button', () => {
   assert.doesNotMatch(src, /\/dashboard\/profile/, 'the guest bar links to an account profile again');
   assert.doesNotMatch(src, />\s*Account\s*</, 'the guest bar draws an "Account" button again');
   assert.doesNotMatch(src, /\bhasAccount\b/, 'the guest bar takes an account prop again');
+});
+
+test('(6) the guest’s Save the Date draws ONE countdown — the scene under the cover, with what comes next', async () => {
+  const words = text(await renderSiteBodyFixture({ identity: earlyGuest(), lifecyclePhase: 'save_the_date' }));
+  assert.equal(words.split('Until we say').length - 1, 1, 'the guest sees the same countdown twice on one scroll');
+  const html = await renderSiteBodyFixture({ identity: earlyGuest(), lifecyclePhase: 'save_the_date' });
+  const kept = html.indexOf('Until we say');
+  assert.ok(kept >= 0 && html.indexOf('data-countdown-foot', kept) > kept, 'the countdown kept is not the one with "Your invitation and RSVP come here"');
 });

@@ -64,8 +64,9 @@ export const HUB_SETTINGS_PRINTS_LINE = 'The six · one settings sheet · a down
 
 /**
  * 🔒 EVENT INFO — what the app runs on (the approved drawing v17 `gearSheet`): names, date, venues and parents are set in
- * Today › Event settings; the guest list, RSVP questions and seats in Guests; the Mood Board and dress colours in Event ›
- * Mood Board. Shown here, edited in their one home.
+ * Today › Event settings; the guest list, RSVP questions and seats in Guests; the Mood Board and dress colours in Hub ›
+ * Look (F4, 1 Dec 2026: the bar has no "Event" menu since Today · Guests · Suppliers · Memories · Hub — the row's
+ * `/studio/mood-board` lands the couple on the Maker's Look › Mood Board). Shown here, edited in their one home.
  */
 export const HUB_EVENT_INFO = [
   {
@@ -76,7 +77,7 @@ export const HUB_EVENT_INFO = [
     href: (id: string) => `/dashboard/${id}?settings=1`,
   },
   { key: 'guests', name: 'Guest list, RSVP questions, seats', line: 'In Guests', why: '', href: (id: string) => guestsSettingsHref(id) },
-  { key: 'mood', name: 'Mood Board and dress colours', line: 'In Event › Mood Board', why: '', href: (id: string) => `/dashboard/${id}/studio/mood-board` },
+  { key: 'mood', name: 'Mood Board and dress colours', line: 'In Hub › Look', why: '', href: (id: string) => `/dashboard/${id}/studio/mood-board` },
 ] as const;
 
 export function HubSettingsGear({

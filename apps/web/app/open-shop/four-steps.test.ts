@@ -12,6 +12,10 @@
  * rejection landing on step 1 throws away three — including the map pin, which
  * is the most effortful thing on the whole flow.
  *
+ * 🔁 RETARGETED 2026-12-01 — owner: *"we want to make it simpler"* (two steps: 1 · Your shop · 2 · Your account; prototype
+ * `open_shop_two_steps_2026-12-01.html`). The rule this file holds is unchanged — a refusal lands on the screen that
+ * holds its box — and the map below now names the TWO steps.
+ *
  * It is guarded by reading the source rather than by running the action because
  * `becomeVendor` calls `redirect()`, which throws a Next.js control-flow signal;
  * asserting on that is asserting on a framework internal. The mapping is a flat,
@@ -20,6 +24,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { OPEN_SHOP_STEP_COUNT, refusalStep } from '../../lib/open-shop-error-field';
 
 const ACTIONS = readFileSync('app/open-shop/actions.ts', 'utf8');
 const WIZARD = readFileSync('app/open-shop/_components/open-shop-wizard.tsx', 'utf8');
@@ -49,23 +54,25 @@ const OWNS: Record<string, number> = {
   // main service, one screen) · 2 · Create your account (SECOND) · 3 · Check your shop (a sheet per fact) · 4 · the
   // first card · 5 · You're all set. A refusal lands on the screen whose list holds its box, and that box's sheet opens.
   service: 1,
-  // "Pick at least one event." (owner 2026-11-06) — the Events you serve sheet on Check your shop.
-  events: 3,
-  // "Pick at least one event for each service." (owner 2026-11-06, v16 ④) — the same sheet.
-  extraEvents: 3,
-  locationPin: 3,
-  locationConfirm: 3,
-  locationCity: 3,
-  contactName: 3,
-  contactPhone: 3,
+  // 🔁 2026-12-01: the two-step door posts the events itself (all ticked) — a refusal about them is step 1's, under
+  // "What do you do?" (the main service decides which events it can serve).
+  events: 1,
+  extraEvents: 1,
+  // The city is on step 1 (the pin moved to after opening — owner 2026-12-01).
+  locationPin: 1,
+  locationConfirm: 1,
+  locationCity: 1,
+  // The contact name is the account's (or the Email way's "Your name") — step 2, Your account.
+  contactName: 2,
+  contactPhone: 1,
   // Owner-locked 2026-08-10: the number must belong to where the shop is. Same
   // screen as the number itself — a refusal that sends someone to a different
   // screen than the box it is about is a refusal they cannot act on.
-  contactPhoneNotPh: 3,
-  // 🗓 "Add the year you started." (owner 1 Dec 2026, "Ask it in signup") — the In business since sheet.
-  inBusinessSince: 3,
-  // 📏 "Add your room’s width and length." (controller 1 Dec 2026) — a venue's Room size sheet.
-  venueSize: 3,
+  contactPhoneNotPh: 1,
+  // 🗓 "Add the year you started." (owner 1 Dec 2026, "Ask it in signup") — step 1, Your shop.
+  inBusinessSince: 1,
+  // 📏 "Add your room’s width and length." (controller 1 Dec 2026) — a venue's room, step 1.
+  venueSize: 1,
   contactEmail: 2,
   // The account screen is SECOND: every refusal about the password or the email's account belongs to the screen that
   // asked for them. lib/open-shop-account.ts owns these strings; the step is owned HERE.
@@ -73,8 +80,8 @@ const OWNS: Record<string, number> = {
   passwordLeaked: 2,
   blacklisted: 2,
   emailTaken: 2,
-  // No box owns it — drawn above the button that retries, which is on the last screen.
-  accountFailed: 5,
+  // No box owns it — drawn above the button that retries, which is on the last screen (step 2 since 2026-12-01).
+  accountFailed: 2,
   // "Pick how you’ll sign in." — the browser's own (the account screen's three buttons); the server never sends it.
   way: 2,
 };
@@ -123,36 +130,29 @@ test('each rejection carries the step that owns its field', () => {
 });
 
 test('the page accepts every step the action can send', () => {
-  // The other half: the action can emit step=4, but if the page only parses
-  // '1' | '2' it silently falls back to 1 and the redirect achieves nothing.
-  for (const n of ['1', '2', '3', '4', '5']) {
-    assert.ok(
-      PAGE.includes(`'${n}'`),
-      `page.tsx does not parse step=${n} — the action's redirect would fall back to step 1`,
-    );
-  }
+  // The other half: if the page only parsed some steps, a redirect naming another would silently fall back to step 1.
+  // 🔁 2026-12-01: two steps — the page clamps whatever `?step=` says through the ONE step rule (`refusalStep`), so an
+  // older page's 3 · 4 · 5 (and the account module's 5) lands on the last step, never on step 1.
+  assert.match(PAGE, /initialStep=\{refusalStep\(null, Number\(step\) \|\| undefined\)\}/, 'page.tsx no longer parses ?step= through refusalStep');
+  assert.equal(refusalStep(null, 1), 1);
+  assert.equal(refusalStep(null, 2), 2);
+  for (const n of [3, 4, 5]) assert.equal(refusalStep(null, n), 2, `step=${n} must land on the last step`);
+  assert.equal(refusalStep(null, undefined), 1);
 });
 
-test('the wizard renders exactly five screens, and only the last one submits', () => {
-  // 🚪 19 Nov: Open your shop · Create your account · Check your shop · the first card · You're all set.
-  for (const gate of [
-    "step === 1 ? 'space-y-4' : 'hidden'",
-    "step === ACCOUNT_STEP ? 'space-y-4' : 'hidden'",
-    // Check your shop: its lines are drawn only on its screen, each fact opening in place under its line.
-    'step === CHECK_STEP\n              ? rows.map((r) => {',
-    "step === CARD_STEP ? 'space-y-4' : 'hidden'",
-    "step === TOTAL_STEPS ? 'space-y-4' : 'hidden'",
-  ]) {
+test('the wizard renders exactly two screens, and only the last one submits', () => {
+  // 🚪 1 Dec 2026: 1 · Your shop · 2 · Your account.
+  for (const gate of ["step === 1 ? `space-y-5 ${slide}` : 'hidden'", "step === ACCOUNT_STEP ? `space-y-5 ${slide}` : 'hidden'"]) {
     assert.ok(WIZARD.includes(gate), `the screen gated by ${gate} is missing`);
   }
-  assert.match(WIZARD, /const ACCOUNT_STEP = 2;/);
-  assert.match(WIZARD, /const CHECK_STEP = 3;/);
-  assert.match(WIZARD, /const CARD_STEP = 4;/);
-  assert.ok(!WIZARD.includes('step === 6'), 'a sixth panel appeared without updating TOTAL_STEPS');
-  assert.match(WIZARD, /const TOTAL_STEPS = 5;/);
-  // A SubmitButton on an earlier step would post a half-filled form. It must sit
-  // in the `step < TOTAL_STEPS ? … : …` false branch — i.e. after the Continue.
-  const cont = WIZARD.indexOf('step < TOTAL_STEPS');
+  assert.match(WIZARD, /const ACCOUNT_STEP: Step = 2;/);
+  assert.equal(OPEN_SHOP_STEP_COUNT, 2);
+  for (const gone of ['CHECK_STEP', 'CARD_STEP', 'TOTAL_STEPS', 'step === 3']) {
+    assert.ok(!WIZARD.includes(gone), `a third screen (${gone}) is back on the two-step door`);
+  }
+  // A SubmitButton on step 1 would post a half-filled form. It must sit in the `step < ACCOUNT_STEP ? … : …` false
+  // branch — i.e. after the Continue.
+  const cont = WIZARD.indexOf('step < ACCOUNT_STEP ? (');
   const submit = WIZARD.indexOf('<SubmitButton');
   assert.ok(cont !== -1 && submit > cont, 'the submit button is not gated behind the last step');
 });
@@ -201,7 +201,8 @@ test('every field validateStep asks for actually exists on the form', () => {
   // The other half of the same failure: a ref that IS attached still returns
   // undefined for a name nobody rendered — a rename of `contact_phone` would
   // reintroduce the identical dead end, one field at a time.
-  const asked = [...WIZARD.matchAll(/read\('([a-z_]+)'\)/g)].map((m) => m[1]!);
+  // 🔁 2026-12-01: the two-step wizard reads every box through `readBox` / `boxEl` (one name each).
+  const asked = [...WIZARD.matchAll(/(?:readBox|boxEl)\('([a-z_]+)'\)/g)].map((m) => m[1]!);
   assert.ok(asked.length >= 3, `validateStep reads suspiciously few fields: ${asked}`);
   const missing = asked.filter((n) => !new RegExp(`name="${n}"`).test(WIZARD + CITY_PIN + PHONE_FIELD + SINCE_FIELD + ROOM_FIELDS));
   assert.deepEqual(
@@ -244,7 +245,8 @@ test('the refusal names the field the vendor can actually see', () => {
     'the refusal says "owner name" while the field is labelled "Your name"',
   );
   // The asterisks left the labels with the 2026-11-06 redesign (the prototype draws none) — the label itself stays.
-  const label = /Your name\s*<\/span>/.test(WIZARD);
+  // 🔁 2026-12-01: the box is drawn by the step's own `label()` helper.
+  const label = /label\('Your name', 'open-shop-contact_name'\)/.test(WIZARD);
   assert.ok(label, 'the field label changed — re-check that the refusal still matches it');
 });
 
@@ -266,44 +268,20 @@ test('🔴 Enter cannot submit the form', () => {
   // button again by another route.
   assert.ok(
     // 🚪 19 Nov: Enter advances only BEFORE the first card (its three ways are buttons), never on the last screen.
-    /if \(step < CARD_STEP\) (?:next|go)\(\)/.test(WIZARD),
+    // 🔁 2026-12-01: two steps — Enter advances from step 1 only, never on the account step (the submit's screen).
+    /if \(step < ACCOUNT_STEP\) (?:next|go)\(\)/.test(WIZARD),
     'the Enter handler advances unconditionally — on the last step that is a submit',
   );
 });
 
-test('a machine-guessed location must be confirmed before the step passes', () => {
-  // Owner: "once i place the map, maybe we can ask if they are located in x city
-  // and to accept." A geocode nobody looked at must not be able to carry a shop
-  // past this step — that is precisely how one was created at an unchecked
-  // address.
-  assert.ok(
-    /location_confirmed/.test(WIZARD),
-    'validateStep(4) no longer requires the location to be confirmed',
-  );
-  assert.ok(
-    /location_confirmed/.test(CITY_PIN),
-    'CityPin no longer emits the confirmation the gate reads — the gate would ' +
-      'refuse every vendor instead, which is the same bug pointing the other way',
-  );
-  // ⚠ REVERSED 2026-08-10. This used to assert the confirmation was CONDITIONAL
-  // on a pin (`const pinned = …`), on the reasoning that demanding it would trap
-  // a vendor whose address the geocoder cannot find. The owner has since made
-  // the pin mandatory, and the trap that reasoning warned about is closed a
-  // different way: the confirmation card now appears for ANY pin, named or not,
-  // so tapping the map always produces something to confirm.
-  //
-  // The rule is no longer asserted by reading this file's text at all — it is a
-  // real function with its own tests (lib/open-shop-location-gate.test.ts), so
-  // it can be broken on purpose and seen to fail. What remains here is only
-  // that the wizard still DELEGATES to it.
-  assert.ok(
-    /locationStepError\(\{/.test(WIZARD),
-    'the wizard no longer delegates step 4 to the tested location rule',
-  );
-  assert.ok(
-    /hasPin: !!boxEl\('hq_latitude'\)\?\.value/.test(WIZARD),
-    'the wizard must feed the real pin field into the rule',
-  );
+// 🔁 RETARGETED 2026-12-01 — owner: "yes, pin after opening. build it". The door no longer draws the map, so the
+// "confirm the guessed pin" rule is no longer asked HERE; what remains is that the door delegates to the tested rule
+// (`openShopLocationError`, lib/open-shop-location-gate.test.ts) in BOTH halves — and that rule still refuses an
+// unconfirmed pin whenever one IS posted. CityPin (still the dashboard's address editor) keeps its own guards below.
+test('the door delegates "where" to the tested rule, in the browser and on the server', () => {
+  assert.match(WIZARD, /openShopLocationError\(\{ hasPin: false, confirmed: false, city \}\)/, 'the wizard no longer delegates the city to the tested rule');
+  assert.match(ACTIONS, /const locationError = openShopLocationError\(\{[\s\S]{0,200}confirmed: formData\.get\('location_confirmed'\) === 'yes'/, 'the server no longer runs the door rule');
+  assert.ok(/location_confirmed/.test(CITY_PIN), 'CityPin no longer emits the confirmation a posted pin is checked against');
 });
 
 test('the map repaints when its step becomes visible', () => {
@@ -382,14 +360,15 @@ test('signed out, the wizard asks for a password and the agreement on the accoun
   // again or to choose a password for an account they already have.
   const pw = WIZARD.indexOf('name="password"');
   assert.notEqual(pw, -1, 'no password field');
-  assert.ok(/\{guest \? \(\s*<label[^]*?name="password"/.test(WIZARD), 'the password field is not gated on `guest`');
+  // 🔁 2026-12-01: the Email way's boxes (name · email · password) sit in ONE guest-gated block.
+  assert.ok(/\{guest \? \([^]{0,400}?<div className=\{taken \? 'hidden' : 'space-y-4'\} data-open-shop-email-way=""[^]*?name="password"/.test(WIZARD), 'the password field is not gated on `guest`');
   // 🚪 19 Nov: the account screen is SECOND, so the box sits in its panel (hidden, still MOUNTED, once they move on —
   // the one submit is on the last screen and must still post it).
   assert.ok(/\{guest \? \(\s*<div className="max-w-\[620px\] space-y-1">[^]*?name=\{TERMS_FIELD\}/.test(WIZARD), 'the terms box is not gated on `guest`');
-  const accountPanel = WIZARD.indexOf("step === ACCOUNT_STEP ? 'space-y-4' : 'hidden'");
+  const accountPanel = WIZARD.indexOf("step === ACCOUNT_STEP ? `space-y-5 ${slide}` : 'hidden'");
   const terms = WIZARD.indexOf('name={TERMS_FIELD}');
-  const checkPanel = WIZARD.indexOf('data-onboarding-check=""');
-  assert.ok(accountPanel !== -1 && accountPanel < terms && terms < checkPanel, 'the terms box is not on the account screen');
+  const bar = WIZARD.indexOf('data-open-shop-bar=""');
+  assert.ok(accountPanel !== -1 && accountPanel < terms && terms < bar, 'the terms box is not on the account screen');
   // and the box is UNTICKED — no defaultChecked anywhere near it (clickwrap, CTRL-B3)
   const termsBlock = WIZARD.slice(WIZARD.indexOf('name={TERMS_FIELD}'), WIZARD.indexOf('name={TERMS_FIELD}') + 200);
   assert.equal(termsBlock.includes('defaultChecked'), false, 'the agreement is pre-ticked');

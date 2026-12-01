@@ -35,7 +35,14 @@ async function create(call: GraphCall, path: string, params: Record<string, stri
   return typeof res.body.id === 'string' ? { ok: true, id: res.body.id } : { ok: false, error: 'Meta returned no id.' };
 }
 
-/** One campaign for one ad, born PAUSED, no special ad category (Setnayan is not housing, jobs, credit or politics). */
+/**
+ * One campaign for one ad, born PAUSED, no special ad category (Setnayan is not housing, jobs, credit or politics).
+ *
+ * `is_adset_budget_sharing_enabled: false` — the budget lives on each AD SET (a LIFETIME budget, see createAdSet),
+ * not on the campaign, and Meta now refuses such a campaign unless it says outright whether ad sets may share
+ * budget ("Must specify True or False in is_adset_budget_sharing_enabled field"; required from Marketing API v24.0).
+ * Sharing works only with daily budgets, so for us it is always false: each ad set stops at its own amount.
+ */
 export function createCampaign(
   call: GraphCall,
   adAccountId: string,
@@ -46,6 +53,7 @@ export function createCampaign(
     objective: metaGoal(input.goal).objective,
     status: 'PAUSED',
     special_ad_categories: '[]',
+    is_adset_budget_sharing_enabled: 'false',
   });
 }
 

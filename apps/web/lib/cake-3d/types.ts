@@ -32,6 +32,8 @@ export type CakeStudio = {
   /** Build (or rebuild) the cake for this spec; fetches any picture set it needs first. */
   show: (spec: CakeFigureSpec, monogramText?: string | null, alsoFlowing?: readonly CakeFlowingKind[]) => Promise<void>;
   setDark: (dark: boolean) => void;
+  /** The maker branding's floor print, painted on a canvas (`useMakerFloorPicture`), or null for none. */
+  setFloorPrint: (print: HTMLCanvasElement | null) => void;
   /** The current frame as a webp data URL (the design card's still). */
   capture: () => string;
   resize: () => void;

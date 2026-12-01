@@ -15,7 +15,7 @@ import { sanitizeRolePalette } from '@/lib/mood-board';
 import { moodCakeColours } from '@/lib/cake-mood-colours';
 import { readShopMakerOpen } from '@/lib/makers.server';
 import { CAKE_MESSAGE_MAX, fullCakeOffer, sanitizeCakeConfig, type CakeConfig, type CakeConfigRefusal } from '@/lib/cake-config';
-import { cakeDesignOf, cakeOfferOf, isCakeKind, sanitizeCakeShopOptions, type CakeDesign, type CakeShopOptions, type MoodCakeColour } from '@/lib/cake-maker';
+import { cakeDesignOf, cakeOfferOf, sanitizeCakeShopOptions, shopCakeCardsOf, type CakeDesign, type ShopCakeCard, type ShopCakeCardRow, type CakeShopOptions, type MoodCakeColour } from '@/lib/cake-maker';
 
 export type Read<T> = { status: 'ok'; data: T } | { status: 'unread' } | { status: 'none' };
 
@@ -40,7 +40,7 @@ export function readShopCakeToolOpen(admin: SupabaseClient, vendorProfileId: str
   return readShopMakerOpen(admin, vendorProfileId, 'cake', eventId);
 }
 
-export type ShopCakeCard = { id: string; name: string; oneCentavos: number | null; usualPrepDays: number | null };
+export type { ShopCakeCard };
 
 /** The shop's live cake cards — the one price a design is estimated from (the same read Make a quote lists). */
 export async function readShopCakeCards(client: SupabaseClient, vendorProfileId: string): Promise<Read<ShopCakeCard[]>> {
@@ -54,18 +54,7 @@ export async function readShopCakeCards(client: SupabaseClient, vendorProfileId:
     logQueryError('readShopCakeCards', error, { vendor_profile_id: vendorProfileId }, 'graceful_degrade');
     return { status: 'unread' };
   }
-  type Row = { vendor_service_id: string; title: string | null; category: string | null; starting_price_php: number | null; usual_prep_days: number | null };
-  return {
-    status: 'ok',
-    data: ((data ?? []) as Row[])
-      .filter((r) => isCakeKind(r.category))
-      .map((r) => ({
-        id: r.vendor_service_id,
-        name: r.title?.trim() || 'Cake',
-        oneCentavos: r.starting_price_php == null ? null : Math.round(Number(r.starting_price_php) * 100),
-        usualPrepDays: r.usual_prep_days,
-      })),
-  };
+  return { status: 'ok', data: shopCakeCardsOf((data ?? []) as ShopCakeCardRow[]) };
 }
 
 /** The couple's own Mood Board colours (the Cake part first), read on their own session. */

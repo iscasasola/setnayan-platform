@@ -59,8 +59,22 @@ import type { GownPaper } from './gown-pattern/words';
 import { parseClientRef } from './r2-client-ref';
 import { gownColourName } from './gown-swatch/scan';
 
-/** The suppliers the Attire Maker is suggested for (owner Q3, 2026-11-27: custom gown makers only for now). */
-export const GOWN_KINDS: ReadonlySet<string> = new Set(['bridal_gown_custom']);
+/**
+ * The suppliers the Attire Maker is suggested for. Owner 2026-12-01, specs DECISION_LOG "WHICH SUPPLIER SERVICES EACH
+ * MAKER IS FOR" (widens the 2026-11-27 "custom gown makers only"): the made-to-order gown and dress services. Rentals
+ * are NOT on it: a rented gown is not designed.
+ */
+export const GOWN_KINDS: ReadonlySet<string> = new Set([
+  'bridal_gown_custom',
+  'debutante_gown',
+  'mother_of_bride_gown',
+  'bridesmaid_dress',
+  'ninang_attire',
+  'flower_girl_dress',
+  'filipiniana_terno',
+  'filipiniana_maria_clara',
+  'filipiniana_balintawak',
+]);
 export function isGownKind(kind: string | null | undefined): boolean {
   return typeof kind === 'string' && GOWN_KINDS.has(kind);
 }

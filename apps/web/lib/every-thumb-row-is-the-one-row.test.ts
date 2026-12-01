@@ -63,9 +63,9 @@ const read = (rel: string) => readFileSync(join(WEB, rel), 'utf8');
 const ADOPTERS: Record<string, { file: string; mounts: RegExp; count: number }> = {
   find: { file: 'app/dashboard/[eventId]/vendors/_components/find-thumb-row.tsx', mounts: /<ThumbRow\b/g, count: 1 },
   guests: { file: 'app/dashboard/[eventId]/guests/_components/guests-screen.tsx', mounts: /<ThumbRow\b/g, count: 2 },
-  // 🏠 Home › Events (owner 11 Nov 2026, "HOME IS THE PROFILE", v3 row 7): the thumb row folded into Home's ONE pinned
-  // row (＋ Event is its action) and the search became the section's first row (`EventsFindInput`, the same Enter).
-  events: { file: 'app/(hub)/dashboard/page.tsx', mounts: /<HomePinnedRow\b|<EventsFindInput\b/g, count: 2 },
+  // 🏠 Home › Events LEFT this list on 2 Dec 2026 (simpler My Home, drawing frame 3): the Events section's pinned row and
+  // its find row went with the full board; "Search events" now lives in the Yours list's Show & sort sheet, and
+  // "Create an event" is the list's one main button — neither is a thumb row.
   discover: { file: 'app/_components/frontdoor/front-door.tsx', mounts: /<DiscoverThumbRow\b/g, count: 1 },
   // The supplier: the ONE Clients screen (Build 2 #43: Events + Dates are one screen, "Check a date" folded into the day
   // bar) · a day — one per screen, two screens in one file.

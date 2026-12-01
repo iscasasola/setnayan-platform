@@ -180,11 +180,15 @@ test('5 · the pinned row is the one switch: no tabs, no big create button, the 
   assert.match(pin, /action \? \{ label: action\.label/, 'the row lost its one action ("＋ Event")');
   const mem = src('app/dashboard/(account)/library/_components/memories-thumb.tsx');
   assert.match(mem, /homeSegOptions\(homeSegs, useHomeSegCounts\(\)\)/, 'Memories\' row lost the sections\' numbers');
+  // 🔁 Re-aimed 2 Dec 2026 (simpler My Home): the Events section's pinned row ("Events ▾ · ＋ Event") went with the full
+  // board (map card: the ▾ picker is retired; "Create an event" stays, floating). The rule kept: Home always has a way
+  // to start an event — now the Yours list's one main button.
   const page = src('app/(hub)/dashboard/page.tsx');
+  assert.doesNotMatch(page, /<HomePinnedRow\s+seg="events"/, 'the retired Events pinned row came back on Home');
   assert.match(
-    page,
-    /<HomePinnedRow\s+seg="events"[\s\S]*?action=\{\{ label: 'Event', ariaLabel: 'Create an event', href: '\/dashboard\/create-event'/,
-    'the Events row no longer carries "＋ Event"',
+    src('app/dashboard/(launcher)/_components/unihome.tsx'),
+    /<ActionButton href="\/dashboard\/create-event" tone="brand" main icon=\{<Plus aria-hidden \/>\} label="Create an event"/,
+    'Home no longer carries "Create an event"',
   );
 
   // The CollapsingTop option itself: a row at rest is live (never inert) and visible.

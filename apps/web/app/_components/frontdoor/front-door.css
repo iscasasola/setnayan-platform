@@ -2681,6 +2681,14 @@ button.fd-ask.quiet {
     transform: translateY(-100%);
   }
 
+  /* 📱 THE DRAWER SAYS WHICH EVENT YOU ARE IN (F3, 1 Dec 2026). The 1279 block hides the event name for the 72px icon
+     strip, and the drawer's restore list (`.fd-rail .fd-label-text, …`) never named it back — so below 1024 the 280px
+     drawer drew "← My Home", the mark, then an empty band where the 1440 rail reads "Maria & Jose". Restored here, at
+     the strip rule's own specificity, so the full-width drawer shows the name like the wide rail. */
+  .fd[data-chrome='app'] .fd-rail .fd-rctx {
+    display: revert;
+  }
+
   /* ⚠ "+ Create" IS DESKTOP-ONLY IN THE APP. A 360px row already carries
      identity, the search and the account cluster. Creation is reached from
      the board's create grid and the bottom bar — the phone's locked grammar.

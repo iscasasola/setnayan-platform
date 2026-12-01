@@ -3,7 +3,7 @@
  * `prototypes/open_shop_redesign_2026-11-06/` at v21). Built ONTO the shipped `/open-shop` — every assertion below
  * is about a shipped screen that changed, never a new one.
  *
- * What is EXECUTED: `eventsTheyCanServe` (which event types a set of services can serve). What is READ: the wiring a
+ * What is READ: the wiring a
  * refactor could quietly undo — the row swipe + Undo, the buttons by meaning, the plan's two columns, the quiet
  * password rule, Email hiding Google/Apple, the motion classes and their reduced-motion off switch, the no-photo tile.
  */
@@ -13,14 +13,12 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { stripComments } from '@/lib/strip-comments';
-import { eventsTheyCanServe } from './_components/services-at-events';
 
 const WEB = join(__dirname, '..', '..');
 const read = (rel: string) => stripComments(readFileSync(join(WEB, rel), 'utf8'));
 const WIZARD = read('app/open-shop/_components/open-shop-wizard.tsx');
 const CARDS = read('app/open-shop/_components/service-cards.tsx');
 const PICKER = read('app/_components/service-picker.tsx');
-const AT_EVENTS = read('app/open-shop/_components/services-at-events.tsx');
 const SHEET = read('app/open-shop/_components/plan-sheet.tsx');
 const PW = read('app/_components/password-field.tsx');
 const CSS = readFileSync(join(WEB, 'app/globals.css'), 'utf8');
@@ -33,12 +31,11 @@ test('v18 ① · every picked-service row sits in the shipped SwipeToDelete; rem
   // A one-service card's header IS the row that swipes; a multi-service card swipes each service row.
   assert.match(CARDS, /\{swipe\(services\[0\]!, header\)\}/);
   assert.match(CARDS, /services\.map\(\(s\) =>\s*swipe\(/);
-  // The wizard's remove keeps a snapshot and gives it back from the house Undo toast.
-  const rm = WIZARD.slice(WIZARD.indexOf('const removeService'), WIZARD.indexOf('const removeService') + 2600);
-  assert.match(rm, /pushUndo\(\{/);
-  assert.match(rm, /label: `\$\{[^}]+\} removed`/);
-  assert.match(WIZARD, /<UndoToastHost \/>/);
-  assert.match(WIZARD, /onRemove=\{removeService\}/);
+  // 🔁 RETARGETED 2026-12-01 — owner: the sign-up holds ONE main service ("we want to make it simpler"), so the
+  // wizard has no list of rows to swipe; its one pick is changed by a grey "Change" pill (prototype `.picked`). The
+  // cards above (and their swipe + Undo) are the claim door's and Shop's.
+  assert.doesNotMatch(WIZARD, /<ServiceCards\b|removeService/, 'a list of picked services is back on the sign-up door');
+  assert.match(WIZARD, /<ActionButton\s+tone="neutral"\s+quiet\s+icon=\{PenLine\}\s+label="Change"/);
   // The v16 "Change / Remove" text links beside each row are gone.
   assert.doesNotMatch(CARDS, />\s*Change\s*<\/button>|>\s*Remove\s*<\/button>/);
 });
@@ -60,8 +57,10 @@ test('v18 ② · no text-link actions left on the step-2 surfaces — grey pills
   assert.match(CARDS, /<ActionButton tone="neutral" icon=\{X\} label="Cancel"/);
   assert.match(PICKER, /<ActionButton tone="neutral" icon=\{ArrowLeft\} label="All categories"/);
   assert.match(PICKER, /<ActionButton\s+tone="neutral"\s+icon=\{Search\}\s+label="Search all services"/);
-  assert.match(WIZARD, /tone="neutral"\s+icon=\{CheckCheck\}\s+label="Select all"/);
-  assert.match(WIZARD, /tone="neutral"\s+icon=\{Eraser\}\s+label="Clear"/);
+  // 🔁 2026-12-01: the door's events are posted, all ticked (no Select all · Clear on the door); its one pill is Change.
+  assert.match(WIZARD, /label="Change"/);
+  // The plain list's "Or pick from the full list (N)" is a grey pill too, never a text link.
+  assert.match(PICKER, /<ActionButton\s+tone="neutral"\s+quiet\s+icon=\{List\}\s+label=\{`Or pick from the full list \(\$\{all\.length\}\)`\}/);
   // The grey back pill, its words a prop since the claim door's plan slide reuses the body (A6) — the sign-up's own by default.
   assert.match(SHEET, /<ActionButton tone="neutral" icon=\{ArrowLeft\} label=\{backLabel\}/);
   assert.match(SHEET, /backLabel = 'Back to my services'/);
@@ -69,30 +68,11 @@ test('v18 ② · no text-link actions left on the step-2 surfaces — grey pills
 
 /* ── ③ v19 · "Events you serve" shows only the events their services are offered for ───────────────────────────── */
 
-test('v19 ③ · eventsTheyCanServe — nothing picked → every event; else only where some service is offered', () => {
-  const events: Parameters<typeof eventsTheyCanServe>[0] = [
-    { key: 'wedding', label: 'Wedding', emoji: '' },
-    { key: 'birthday', label: 'Birthday', emoji: '' },
-    { key: 'corporate', label: 'Corporate', emoji: '' },
-  ];
-  const allowed: Record<string, string[] | null> = { cake: ['wedding', 'birthday'], gown: ['wedding'], any: null };
-  const of = (k: string) => allowed[k] ?? null;
-  assert.deepEqual(eventsTheyCanServe(events, [], of).map((e) => e.key), ['wedding', 'birthday', 'corporate']);
-  assert.deepEqual(eventsTheyCanServe(events, [{ key: 'gown', label: 'Gown' }], of).map((e) => e.key), ['wedding']);
-  assert.deepEqual(
-    eventsTheyCanServe(events, [{ key: 'gown', label: 'Gown' }, { key: 'cake', label: 'Cake' }], of).map((e) => e.key),
-    ['wedding', 'birthday'],
-  );
-  // No allowed set = offered everywhere (the coverage editor's rule).
-  assert.equal(eventsTheyCanServe(events, [{ key: 'any', label: 'Any' }], of).length, 3);
-});
-
-test('v19 ③ · the tiles, the count, "at least one event" and the glance all read the SHOWN events', () => {
-  assert.match(WIZARD, /const shownEvents = eventsTheyCanServe\(eventTypeOptions, picked, allowedOf\);/);
-  assert.match(WIZARD, /<EventTiles\s+options=\{shownEvents\}/);
-  assert.match(WIZARD, /activeEvents\.length === 0/);
-  assert.match(WIZARD, /`\$\{formatCount\(activeEvents\.length\)\} of \$\{formatCount\(shownEvents\.length\)\}`/);
-  assert.doesNotMatch(AT_EVENTS, /aria-disabled|isn’t offered|isn't offered/);
+// 🔁 RETARGETED 2026-12-01 (two-step sign-up — the events are no longer asked at the door): the SAME rule, "only the
+// events the service is offered for", now decides what the door POSTS — every one of them, ticked.
+test('v19 ③ → 1 Dec · the door posts only (and all of) the events its main service is offered for', () => {
+  assert.match(WIZARD, /eventsForService\(service, allowedEventsOf\(serviceTree, service\),/);
+  assert.match(WIZARD, /return l\.allowedEventTypes \?\? null;/);
 });
 
 /* ── ④ v19 · the plan explainer: their own picks in two columns, caps from TIER_CAPS, first booking free ─────────── */
@@ -104,7 +84,9 @@ test('v19 ④ · two columns — what stays Free (the main) and the plan that ho
   // 20 Nov: the free first booking is retired — the lead is the owner's free rule, read from who-words.
   assert.match(SHEET, /export const PLAN_LEAD = `\$\{FEE_FREE_CHIP\}\.`;/);
   assert.doesNotMatch(SHEET, /first booking is free/i);
-  assert.match(WIZARD, /split: planSplit\(/);
+  // 🔁 2026-12-01: the sign-up door draws no plan (one main service fits Free); the claim door still splits its picks.
+  assert.match(read('app/open-shop/_components/claim-door.tsx'), /const split = planSplit\(meter\);/);
+  assert.doesNotMatch(WIZARD, /planSplit\(/);
   assert.doesNotMatch(SHEET, /₱|PHP\s*\d|\b\d+ (categories|per category|services?)\b/, 'a price or a cap is typed into the sheet');
 });
 

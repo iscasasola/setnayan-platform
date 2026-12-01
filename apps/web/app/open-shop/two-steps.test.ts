@@ -110,7 +110,9 @@ test('2 · the door’s picker: search, or ONE plain A–Z list — no group hea
 
 test('3 · no map and no pin on the door — the city only, written as the city', () => {
   assert.doesNotMatch(WIZARD, /<CityPin\b|hq_latitude|hq_longitude|name="hq_address"|location_confirmed/, 'a map or pin is back on the door');
-  assert.match(WIZARD, /<input\s+id="open-shop-location_city"\s+name="location_city"/);
+  // The house one-line field (`TypedRow boxed`, the onboarding's field template); the kept city is posted beside it.
+  assert.match(WIZARD, /<TypedRow\s+boxed\s+name="Where are you based\?"\s+value=\{city\}/);
+  assert.match(WIZARD, /<input type="hidden" id="open-shop-location_city" name="location_city" value=\{city\} \/>/);
   assert.match(WIZARD, /openShopLocationError\(\{ hasPin: false, confirmed: false, city \}\)/);
 });
 

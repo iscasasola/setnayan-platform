@@ -302,8 +302,8 @@ test('no banner at the top — each error is drawn under its box and tied to it'
   for (const f of ['shop_name', 'contact_name', 'contact_email', 'password']) {
     assert.match(WIZARD, new RegExp(`aria-describedby=\\{describedBy\\('${f}'[,)]`), `${f} is not tied to its error`);
   }
-  // 🔁 2026-12-01: the city box is the door's own, tied to its error like the others.
-  assert.match(WIZARD, /aria-describedby=\{describedBy\('location'\)\}/);
+  // 🔁 2026-12-01: the city is the house one-line field; its refusal is drawn right under it.
+  assert.match(WIZARD, /name="location_city" value=\{city\} \/>\s*\{fieldError\('location'\)\}/);
   assert.match(CITY_PIN, /aria-describedby=\{error \? 'open-shop-err-location' : undefined\}/);
 });
 

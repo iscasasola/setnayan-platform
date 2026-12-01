@@ -69,6 +69,7 @@ import type { ClaimWord } from '@/lib/service-card-checks';
 import { FairNote } from '@/app/_components/fair-note';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { PillSelector } from '@/app/_components/pill-selector';
+import { TypedRow } from '@/app/_components/form-row';
 import { COORDINATOR_TRADE_SERVICES, firstCoordinationPick } from '@/lib/coordinator-trade';
 // 🔵 The supplier blue look (owner 19 Nov: the onboarding wears it) — the dashboard's own token scope, re-used.
 import '@/app/vendor-dashboard/_components/supplier-look.css';
@@ -1031,24 +1032,25 @@ export function OpenShopWizard({
                 {fieldError('extras')}
               </div>
 
-              {/* 🏙 Where are you based? — the CITY only. The exact address and its pin come after opening. */}
-              <div className="max-w-[620px] space-y-1">
-                {label('Where are you based?', 'open-shop-location_city')}
-                <input
-                  id="open-shop-location_city"
-                  name="location_city"
+              {/* 🏙 Where are you based? — the CITY only. The exact address and its pin come after opening. The house
+                  one-line field (`TypedRow boxed`); the city it keeps is posted by the hidden box beside it. */}
+              <div className="max-w-[620px] space-y-1" data-open-shop-city="">
+                <TypedRow
+                  boxed
+                  name="Where are you based?"
                   value={city}
-                  onChange={(e) => {
-                    setCity(e.target.value);
+                  placeholder="City or town"
+                  empty="City or town"
+                  maxLength={64}
+                  autoComplete="address-level2"
+                  autoCapitalize="words"
+                  onType={(v) => {
+                    setCity(v);
                     if (errorField === 'location') setBanner(null);
                   }}
-                  maxLength={64}
-                  placeholder="City or town"
-                  autoComplete="address-level2"
-                  className="input-field"
-                  aria-invalid={errorFor('location') ? true : undefined}
-                  aria-describedby={describedBy('location')}
+                  onKeep={setCity}
                 />
+                <input type="hidden" id="open-shop-location_city" name="location_city" value={city} />
                 {fieldError('location')}
               </div>
 

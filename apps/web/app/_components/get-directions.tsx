@@ -35,7 +35,7 @@ type Props = {
   links: DirectionLinks;
   /**
    * `couple` — the Event Hub / The Day: the couple's own page look (ink pill on the venue plate, whose ground is the
-   * plate's paper — `VENUE_CHIP_GROUND`). `template` — the supplier page: the template's main ActionButton.
+   * plate's paper — `VENUE_CHIP_GROUND`). `template` — the supplier page: a neutral secondary ActionButton (the floating Inquire is that page's one main button).
    */
   look: DirectionsLook;
 };

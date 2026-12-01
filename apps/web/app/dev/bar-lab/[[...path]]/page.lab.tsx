@@ -27,22 +27,22 @@
  *                                        ?n=<count> (default 60) · ?empty=1 · ?fail=1 · ?guest=1 (not the host)
  *                                        Every album has fixtures: Papic (some screened / reported / hidden), Challenges
  *                                        (3 challenges, one a supplier's), Event Hub (4 files), Suppliers, Your uploads.
- *                                        + Add photos opens the REAL uploader (`AddToLibrary`) and the real Add more door:
+ *                                        + Add photos opens the REAL uploader (`AddToLibrary`) and the real Get more credits door:
  *                                        ?pot=<credits> (default 24) · ?pot=0 · ?pot=x
  *                                        (unread). A lab holds no camera seat, so a picked file is refused by the signer —
  *                                        which is itself the "a failure says what failed, in place" walk.
  *                                        ?claim=1 — the camera is not this host's yet: one press, the claim rides the pick
  *                                        (`startAddingPhotos`; with no session here it answers "signed out", on the sheet).
- *                                        THE KEEPSAKE ROW + THE ＋ ADD CELL (owner 2026-10-31, "Build both"): the REAL
+ *                                        THE KEEPSAKE ROW (owner 2026-10-31; the ＋ Add cell left in walkthrough 5 § 2c): the REAL
  *                                        `MemoriesKeepsakeRow` opening the REAL cards (fixture reads, nothing fetched) and
- *                                        the REAL Add cell: ?keep=none (Magazine · Recap · Flash dimmed, each with its
+ *                                        ?keep=none (Magazine · Recap · Flash dimmed, each with its
  *                                        reason in the ⓘ; Thank You has no "not yet") · ?add=off (uploads off → the turn-on choice).
  *                                        ?who=tagged|all — ⚙ draws the REAL Who sees what (owner 2026-10-30) at that
  *                                        choice (the lab's ⚙ holds that rule only; the server-read rows need a session)
  *                                        · with ?guest=1&coord=1 — the event's coordinator: no host tools, ⚙ = the rules.
  *                                        📷 THE PAPIC BLOCK ON TOP (owner 2026-11-20, "memories approved"): the REAL card on
  *                                        fixtures — the head picker (stand-in saves), the state line from the gate, the
- *                                        credits, Add photos · Add more — ?papic=open rises its settings (the chapter row on
+ *                                        credits, Add photos · Get more credits — ?papic=open rises its settings (the chapter row on
  *                                        fixtures; the camera settings need a database, so the lab draws Setup & help) ·
  *                                        ?papic=0 drops it · ?pot=x the unread pot ("—").
  *
@@ -297,7 +297,7 @@ export default async function BarLab({
             headLine: cameras.now,
             lineFor: cameras.byHead,
             counts: { total: papicLeft === null ? null : 100150, left: papicLeft },
-            buy: <PapicBuySheet eventId={EVENT} left={papicLeft} tone="neutral" label="Add more" />,
+            buy: <PapicBuySheet eventId={EVENT} left={papicLeft} tone="neutral" label="Get more credits" />,
             add: <MemoriesAddPhotosButton />,
             chapter: <PapicChapterRow eventId={EVENT} chapters={[{ blockId: '00000000-0000-4000-8000-0000000c4a03', label: 'Ceremony', startAt: '2026-12-18T14:00:00Z', photoWho: 'everybody', opensAt: '2026-12-18T06:00:00Z', closesAt: '2026-12-18T07:30:00Z', openedEarlyAt: null, picked: false, captures: 0 }]} nowMs={Date.parse('2026-11-20T02:00:00Z')} standIn="ok" />,
             defaultOpen: sp.papic === 'open',

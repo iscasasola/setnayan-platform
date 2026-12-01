@@ -97,7 +97,7 @@ export function makerTabOf(tool: MakerPartTool): MakerPartTab {
  * ⤢ EXPAND — ONLY WHERE THE WORK NEEDS ROOM (DECISION_LOG 20 Nov "ONE TOOLBAR" (2) + "MAKER EDIT ROWS RUN BY IMPORTANCE"
  * (2)): Logo, Love Story, Schedule, Wedding March, E-Gifts and Memories. A tap ALWAYS selects; ⤢ on the toolbar is the
  * one door to full screen, and ⤡ Minimize, ✓ Done, Esc and Back come back. Dress code has NO ⤢ (its colours keep their
- * one home, Event › Mood Board). Held by `lib/the-toolbar-is-three-tabs.test.ts`.
+ * one home, Hub › Look › Mood Board). Held by `lib/the-toolbar-is-three-tabs.test.ts`.
  *
  * ⏳ Wedding March and Memories are in the drawing's list but have NO full-screen editor in the Maker yet (the March list
  * opens in Guests › March; nothing edits the Memories grid in place), so they get ⤢ when that editor exists — a ⤢ that
@@ -148,7 +148,7 @@ export const MAKER_PART_ANIMATE_STEPS = [
  */
 export const MAKER_EVENT_NAME_LABEL = 'Event name';
 
-/** 🎨 Dress code's one door (20 Nov, "DRESS COLOURS STAY IN MOOD BOARD") — no ⤢: its colours are made in the event's Mood Board. The drawing's row title; its second line ("Made in Event › Mood Board") comes with part 4b's Edit rows — a door is one row (≤ 40). */
+/** 🎨 Dress code's one door (20 Nov, "DRESS COLOURS STAY IN MOOD BOARD") — no ⤢: its colours are made in the event's Mood Board. The drawing's row title; its second line ("Made in Hub › Look") comes with part 4b's Edit rows — a door is one row (≤ 40). */
 export const MAKER_MOOD_BOARD_DOOR_WORDS = 'Colours and mood board';
 
 /* ── the stages and their pages ───────────────────────────────────────────── */

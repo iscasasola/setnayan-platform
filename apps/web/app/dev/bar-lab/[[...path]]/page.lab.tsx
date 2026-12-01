@@ -297,7 +297,7 @@ export default async function BarLab({
             headLine: cameras.now,
             lineFor: cameras.byHead,
             counts: { total: papicLeft === null ? null : 100150, left: papicLeft },
-            buy: <PapicBuySheet eventId={EVENT} left={papicLeft} tone="neutral" label="Add more" />,
+            buy: <PapicBuySheet eventId={EVENT} left={papicLeft} tone="neutral" label="Get more credits" />,
             add: <MemoriesAddPhotosButton />,
             chapter: <PapicChapterRow eventId={EVENT} chapters={[{ blockId: '00000000-0000-4000-8000-0000000c4a03', label: 'Ceremony', startAt: '2026-12-18T14:00:00Z', photoWho: 'everybody', opensAt: '2026-12-18T06:00:00Z', closesAt: '2026-12-18T07:30:00Z', openedEarlyAt: null, picked: false, captures: 0 }]} nowMs={Date.parse('2026-11-20T02:00:00Z')} standIn="ok" />,
             defaultOpen: sp.papic === 'open',

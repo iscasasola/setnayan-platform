@@ -11,7 +11,7 @@ import { socialCardUrl } from '@/lib/social/urls';
  *
  * Facebook Page publishing client (Phase A of the social auto-publish
  * pipeline — corpus `03_Strategy/Social_Sharing_Program_2026-06-12.md` § 8).
- * Thin wrapper over the Graph API v21.0 page-publishing endpoints:
+ * Thin wrapper over the Graph API v24.0 page-publishing endpoints:
  *
  *   • photo posts  → POST /{page-id}/photos  { url, caption }
  *   • multi-photo  → each image POST /{page-id}/photos { published: false }, in order, then

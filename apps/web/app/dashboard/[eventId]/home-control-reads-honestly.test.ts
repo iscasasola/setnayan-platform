@@ -12,6 +12,11 @@
  *
  * SABOTAGE (seen red): render the failed Guests tile with `big: '0'` (1 red) · drop `threadsRes.error` from the
  * Suppliers refusal (3 red) · hand the Budget `pays: []` when the ledger is unresolved (2 + 3 red).
+ *
+ * RE-AIMED 1 Dec 2026 (owner, *"Approve it"* on the simpler event dashboard — drawing
+ * `prototypes/event_dashboard_simpler_2026-12-01/` T2 "Removes (the whole board below the list)"): the part this guard
+ * holds LEFT Today; it is not deleted (the Hub's Tools and the tabs mount the parts), so the guard draws it where it is
+ * mounted — `drawBoard` — with the same assertions. Today draws none of it (`home-upper-opens-lower-grows.test.ts` 0).
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -21,7 +26,7 @@ import { fileURLToPath } from 'node:url';
 import { stripComments } from '@/lib/strip-comments';
 import { fixtureControl, fixtureControlUnread } from '@/lib/home-control-fixture';
 import { HOME_CONTROL_KEYS, composeHomeControl, homeControlTiles } from './_components/home-control-faces';
-import { count, drawHome, loadHome, slice } from './home-render.harness';
+import { count, drawBoard, drawHome, loadHome, slice } from './home-render.harness';
 
 test.before(loadHome);
 
@@ -34,7 +39,7 @@ const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]
 const figures = (html: string) => text(html).replace(/not (₱0|zero)/g, '');
 
 test('1 · every failed widget says so, offers Reload, and draws no 0 / ₱0 — at every width', () => {
-  const html = drawHome({ control: fixtureControlUnread('e1') });
+  const html = drawBoard({ control: fixtureControlUnread('e1') });
   // 🌐 23 Nov 2026 (owner, v5 drawing in the website look): the phone's tiles and the md copy are retired — the board's
   // cards are the ONE copy at every width, so each failed widget is checked there, once.
   assert.equal(count(html, 'data-home-control="compact"') + count(html, 'data-home-control="detail"'), 0, 'a retired copy of the widgets is back');
@@ -50,13 +55,14 @@ test('1 · every failed widget says so, offers Reload, and draws no 0 / ₱0 —
     assert.doesNotMatch(figures(card), /(^|\s)0(\s|$)|₱0/, `board: the failed ${key} card prints a zero`);
     assert.equal(count(card, 'data-hc-dot'), 0, `board: a failed ${key} card has faces to swipe`);
   }
-  // ✅ The To do list under the card: said, with ⟳ — never an empty list.
-  const todo = slice(html, 'data-home-todo="unread"', ['data-home-control="board"']);
+  // ✅ Today's list (the To do that stayed on Today): said, with ⟳ — never an empty list.
+  const today = drawHome({ control: fixtureControlUnread('e1') });
+  const todo = slice(today, 'data-home-todo="unread"', ['data-home-control="board"']);
   assert.ok(todo.length > 0, 'a failed plan read is not said on the To do list');
   assert.match(text(todo), /couldn.t load/i, 'the failed To do does not say it could not load');
   assert.match(todo, /data-home-todo-reload=""/, 'the failed To do offers no Reload');
-  // …and the Today line names the failure, never "on track".
-  assert.doesNotMatch(text(html), /Nothing waits on you|on track/i, 'a failed read reads as calm');
+  // …and Today names the failure, never "on track" or "nothing needs you".
+  assert.doesNotMatch(text(today), /Nothing waits on you|Nothing needs you|on track|done for today/i, 'a failed read reads as calm');
 });
 
 test('2 · a failed widget is ONE face that never rotates; an unresolved ledger draws no payment', () => {
@@ -126,7 +132,7 @@ test('4 · the Schedule widget: a refused read says so — never "No chapters ye
   assert.ok(measured && measured !== 'unread' && measured.chapters === 0, 'an answered, empty read is not a measured zero');
   assert.equal(await readHomeSchedule(client(null), 'e1', { show: false, tz: null }), null, 'a viewer who does not plan gets a widget');
 
-  const html = drawHome({ control: fixtureControl('e1', { schedule: 'unread' }) });
+  const html = drawBoard({ control: fixtureControl('e1', { schedule: 'unread' }) });
   // 🌐 One copy at every width since 23 Nov 2026 (v5 drawing): the board's Schedule tile.
   for (const [where, part] of [
     ['board', slice(slice(html, 'data-home-board="middle"', ['data-home-services']), 'data-home-tile="sched"', ['data-home-board="right"'])],

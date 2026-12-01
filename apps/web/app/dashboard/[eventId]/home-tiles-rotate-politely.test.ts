@@ -13,6 +13,11 @@
  *
  * SABOTAGE (seen red): `tileRotates` ignoring `reducedMotion` (2 red) · the ticker joined unconditionally (3 red) ·
  * RESUME_MS = 15000 (1 red).
+ *
+ * RE-AIMED 1 Dec 2026 (owner, *"Approve it"* on the simpler event dashboard — drawing
+ * `prototypes/event_dashboard_simpler_2026-12-01/` T2 "Removes (the whole board below the list)"): the part this guard
+ * holds LEFT Today; it is not deleted (the Hub's Tools and the tabs mount the parts), so the guard draws it where it is
+ * mounted — `drawBoard` — with the same assertions. Today draws none of it (`home-upper-opens-lower-grows.test.ts` 0).
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -34,7 +39,7 @@ import {
   tilePaused,
   tileRotates,
 } from './_components/home-tile-rotation';
-import { count, drawHome, loadHome, slice } from './home-render.harness';
+import { count, drawBoard, loadHome, slice } from './home-render.harness';
 
 test.before(loadHome);
 
@@ -89,7 +94,7 @@ test('3 · the tile obeys the rule, and the CSS stills itself under reduced moti
 
 test('4 · rendered: the Countdown is one face with no dots; a multi-face tile draws a dot per face', () => {
   const control = fixtureControl('e1', { schedule: fixtureSchedule('day') });
-  const html = drawHome({ control });
+  const html = drawBoard({ control });
   // 🌐 23 Nov 2026 (owner, v5 drawing in the website look): the phone's rotating tiles are retired — the Countdown rides
   // the event card (no tile, no dots) and the Schedule is the ONE tile left on Home, in the board's middle column.
   assert.equal(count(html, 'data-home-control="compact"'), 0, 'the retired compact tiles are back');

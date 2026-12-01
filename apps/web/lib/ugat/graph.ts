@@ -4449,7 +4449,8 @@ export const UGAT_JOINTS: UgatJoint[] = [
       'tests/db/a-tagged-files-photo-shows-in-inspiration-only-when-the-shop-does.db.test.ts (card parts · nothing before the shop shows it · one per photo × part · no public read of source_event_id/event_file_id · removed → retired) · column grants (event_file_id: service role only)',
     traps:
       'Never DELETE a tag that was ever approved — event_inspiration_assets.library_asset_id CASCADES, so a delete takes the tile off every saved board; untag RETIRES. The shop page reads on the service role, which skips the policy, so it filters by the listing view itself (lib/inspiration-tags.server.ts). The gate is LIVE: a Hide or a moved date takes the tag off at once — never copy “shown” into a column.',
-  },  {
+  },
+  {
     /**
      * 📏 THE SUPPLIER STORAGE METER COUNTS EVERYTHING THE SHOP OWNS (owner 2026-11-23, migration 20271360925434). The
      * plan is a storage size; the meter is every stored file (live) plus every row naming the shop (measured nightly),
@@ -4551,7 +4552,8 @@ export const UGAT_JOINTS: UgatJoint[] = [
       'tests/db/gown-maker-keeps-her-numbers-private.db.test.ts (the shop’s rows are the shop’s; a bride in its chat and another shop read none of them directly · no client writes · the registry is read by anyone signed in · a type a fabric uses cannot be deleted · the SKU is priced as the Cake Maker)',
     traps:
       'A bride sees a shop’s fabrics and looks only through the server’s open read, which drops the per-metre price — never widen these policies to the chat’s members. The SKU row copies the Cake Maker’s price at migration time; a later price change is an admin edit of BOTH rows, never a typed amount.',
-  },  {
+  },
+  {
     /**
      * 🆓 THE MAKER'S FREE WEEK (owner 2026-12-01, DECISION_LOG 4f25fbd1 · af68afbf · 723109bc; drawing specs
      * prototypes/maker_free_trial_card_on_file_2026-12-01). One tap, nothing asked: a ₱0 order of the maker's month SKU

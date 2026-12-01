@@ -994,16 +994,7 @@ function ToolItem({ d, toolKey }: { d: StoreData; toolKey: string }) {
       <ToolSection label="Information" data="store-info">
         <InfoTable
           rows={[
-            {
-              k: 'Price',
-              v: isMakerStoreTool(tool.key)
-                ? trialOpen
-                  ? `Free for ${MAKER_TRIAL_DAYS} days, then ${makerCatalogPriceWords(tool.key, d.tools, php, true)}`
-                  : makerCatalogPriceWords(tool.key, d.tools, php, true)
-                : s.kind === 'buy'
-                  ? `${php(s.price)} one-time`
-                  : priceWord(s),
-            },
+            { k: 'Price', v: isMakerStoreTool(tool.key) ? withTrialWords(trialOpen, makerCatalogPriceWords(tool.key, d.tools, php, true)) : s.kind === 'buy' ? `${php(s.price)} one-time` : priceWord(s) },
             ...(trialRuns ? [{ k: 'Status', v: `Free trial to ${trialDayWords(trialRuns)}` }] : []),
             ...(sub
               ? [
@@ -1140,6 +1131,11 @@ function InfoTable({ rows }: { rows: readonly { k: string; v: string }[] }) {
       ))}
     </dl>
   );
+}
+
+/** 🆓 The Information row's price before a maker's free week: "Free for 7 days, then <the catalog price>". */
+function withTrialWords(trialOpen: boolean, catalog: string): string {
+  return trialOpen ? `Free for ${MAKER_TRIAL_DAYS} days, then ${catalog}` : catalog;
 }
 
 /** The price in one or two words — the catalog's (never typed), or the state; a failed read says so, never ₱0. */

@@ -90,6 +90,6 @@ test('4 · a re-run keeps the prices and never turns a row on or off', async () 
   const got = await rows();
   assert.equal(got.get('vendor_tool_cake_tool')?.active, false, 'a re-run never turns a row back on');
   assert.equal(got.get('vendor_tool_bag_tool')?.active, true, 'a re-run never turns a row off');
-  assert.equal(got.get('vendor_tool_cake_tool')?.price, RULING.cake_tool[0]);
-  assert.equal(got.get('vendor_tool_styling_tool_year')?.price, RULING.styling_tool[1]);
+  assert.equal(got.get('vendor_tool_cake_tool')?.price, RULING.cake_tool![0]);
+  assert.equal(got.get('vendor_tool_styling_tool_year')?.price, RULING.styling_tool![1]);
 });

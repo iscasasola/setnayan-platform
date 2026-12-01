@@ -621,20 +621,21 @@ export function MakerShell({
     <>
       <span className="contents max-lg:hidden">{previewTool}</span>
       {side === 'stages' ? (
-        <span className="contents lg:hidden" data-maker-preview-phone="">
-          {hubDoors ? (
+        hubDoors ? (
+          <span className="contents lg:hidden" data-maker-preview-phone="" data-hub-view-slot="">
             <HubViewButton livePath={hubFace.livePath} storeShell={storeShell} />
-          ) : (
-            <button
-              type="button"
-              aria-label="Preview as a guest"
-              onClick={() => window.dispatchEvent(new Event(MAKER_PREVIEW_EVENT))}
-              className={MAKER_BAR_ICON}
-            >
-              <Eye aria-hidden className="h-5 w-5" strokeWidth={1.75} />
-            </button>
-          )}
-        </span>
+          </span>
+        ) : (
+          <button
+            type="button"
+            aria-label="Preview as a guest"
+            data-maker-preview-phone=""
+            onClick={() => window.dispatchEvent(new Event(MAKER_PREVIEW_EVENT))}
+            className={`${MAKER_BAR_ICON} lg:hidden`}
+          >
+            <Eye aria-hidden className="h-5 w-5" strokeWidth={1.75} />
+          </button>
+        )
       ) : null}
       {hubDoors && side === 'stages' ? (
         <span className="contents lg:hidden">

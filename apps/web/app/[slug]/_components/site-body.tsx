@@ -3151,7 +3151,74 @@ export async function SiteBody({
             ? coverRsvpOf({ card: null, visitorHref: replyDoor })
             : null
           : coverRsvpOf({ card: replyCard });
+    /* 🏛 THE GUEST'S EVENT HUB OPENS ON THE COVER ON THE SAVE THE DATE TOO (owner 1 Dec 2026, "Build all" on
+       walkthrough 5 · item 1: *"The cover comes first, as it does for everyone else: monogram, names, date and the
+       event stage"*). The guest's cover was drawn on the ordinary body only — a leftover from when the Save the Date
+       film WAS the page — so an invited guest who had seen the film once met their own selfies and a countdown, and
+       no names, while a stranger with the same link got the cover. Now the same cover on both bodies; never on the
+       editorial (the after-the-day cover leads that page), and never in the Maker's canvas, where the Save the Date is
+       laid out as its own slides (film → names → …) and stays as it was. `the-guests-save-the-date-opens-on-the-cover.test.ts`. */
+    const guestCoverDrawn = (plan.body === 'normal' || (plan.body === 'save_the_date' && !isMakerCanvas)) && plan.heroShouldRender;
+    /** The event stage, said on the cover (drawing: a quiet "Save the date" pill) — the Save the Date only: the
+     *  Invitation's cover carries the RSVP button, and the day has its own banner. */
+    const guestStageBadge =
+      plan.body === 'save_the_date' ? (
+        <p data-cover-stage="" className="mx-auto inline-flex w-fit rounded-full bg-ink/5 px-3 py-1 text-xs font-medium text-ink/70">
+          Save the date
+        </p>
+      ) : null;
     const { group } = tabs;
+    /** 🖼 The guest's gallery block — Photos of you, Your shots, the supplier notice — as ONE mount, drawn in one of
+     *  two places (on the day: where it always stood; before the day: after the stage's scenes). A function, so it is
+     *  built where it is drawn, in the page's order. */
+    const galleryPart = () => (group('gallery', <>{(isLive || isPost) && !partsOff.has('photosofyou') ? (
+                <>
+                {blockMark('photos_of_you')}
+                <PhotosOfYouGallery
+                  gallery={guestLiveGallery}
+                  eventId={event.event_id}
+                  isLive={isLive}
+                  isPost={isPost}
+                  showClaimAccountCta={showClaimAccountCta}
+                  occasion={clientWords.occasion}
+                  eventWord={clientWords.eventWord}
+                  timeZone={eventTimezoneFromCoords(event.venue_latitude, event.venue_longitude)}
+                  sceneStyle={fixedStyle('photos_of_you')}
+                  selfieLine={guest.photo_source === 'selfie' ? SELFIE_LIFETIME_LINE : null}
+                />
+                </>
+              ) : null}
+              {/* 📸 YOUR SHOTS + EVERYONE'S (ONLY IF SHARED) — owner 2026-10-01,
+                  DECISION_LOG "THE EVENT HUB IS FULL SCREEN WITH ONE EXIT…":
+                  the Gallery is the guest's own shots + the photos they are
+                  tagged in (above); everyone's only when the couple's shipped
+                  "Shared gallery" switch is on (`events.pool_gallery_open`). */}
+              {isLive || isPost ? (
+                <YourShotsGallery
+                  shots={guestOwnShots}
+                  qrToken={guest.qr_token || null}
+                  cameraOn={Boolean(papicGuest)}
+                  everyoneHref={poolGalleryOpen && guest.qr_token ? `/papic/me/${encodeURIComponent(guest.qr_token)}/session?next=pool` : null}
+                />
+              ) : earlyOwnShots ? (
+                /* 🖼 BEFORE THE DAY, EARLY SHOOTING ON (owner 2026-10-14, "Only their own
+                   shots"): THEIR shots and nothing else — no "Photos of you", no door to
+                   everyone's, no public chapter. No shots yet → the line and the Camera. */
+                <YourShotsGallery
+                  shots={guestOwnShots}
+                  qrToken={guest.qr_token || null}
+                  cameraOn
+                  everyoneHref={null}
+                  cameraHref={guestCameraHref}
+                  strip
+                />
+              ) : null}
+              {/* 📣 THE 7-DAY GUEST NOTICE (owner 2026-10-03): a supplier at this event will show photos from it on its
+                  own page — one quiet line per supplier, "See them", each photo with Remove. Not gated on the day: a
+                  supplier may put a photo up months later, and the notice must reach the guest whenever it does. */}
+              {supplierPageNotices && supplierPageNotices.length > 0 ? (
+                <SupplierPageNoticeLine eventId={event.event_id} groups={supplierPageNotices} />
+              ) : null}</>, { chapters: true, className: 'space-y-12', id: tabs.on ? SITE_MENU_ANCHORS.gallery : undefined }));
     /* ⚖ THE SCAN-TRAIL OPT-OUT — ONE SMALL LINE, WITH THE GUEST'S OWN THINGS (RA 10173: it may move, never
        vanish). Owner 2026-09-30 moved it off the page body into the "Your details" sheet; the sheet is no longer
        drawn for a guest (owner 2026-10-11, one reply form), so it now stands directly above "Sign out of this
@@ -3302,6 +3369,10 @@ export async function SiteBody({
       artKit={artKit}
       ownClipPlays={isMakerCanvas}
       guestView={!isMakerCanvas}
+      /* 🔜 THE SAVE THE DATE SAYS WHAT COMES NEXT (owner 1 Dec 2026, walkthrough 5 · item 1): under the countdown, one
+         line — nothing on this stage asks for a reply, so the guest is told where it will come. The guest's page
+         only: a stranger holds no invitation. */
+      countdownFoot={pageStage === 'save_the_date' ? 'Your invitation and RSVP come here' : null}
       event={event}
       roleNames={roleNames}
       guest={guest}
@@ -3419,16 +3490,17 @@ export async function SiteBody({
               by the real page's fixture render — its guards (2) and (6); the file may not be named in the app).
               `GUEST_COVER_BOXES`: what the three boxes must say so the wrapped page is still the page. */}
           <HubCoverHold
-            leaves={coverStoredToLeave && plan.body === 'normal' && plan.heroShouldRender}
+            leaves={coverStoredToLeave && plan.body === 'normal' && guestCoverDrawn}
             boxes={GUEST_COVER_BOXES}
             cover={
-          plan.body === 'normal' && plan.heroShouldRender && hasHeroMedia ? (
+          guestCoverDrawn && hasHeroMedia ? (
             /* Pahina masthead (wave A PR-2) — typographic hero + cover plate
                (STRUCTURAL: was text-over-scrim). HeroMonogram mount unchanged. */
             <PahinaMasthead
               eyebrow={mastheadEyebrow(clientWords)}
               displayName={event.display_name}
               {...heroElements}
+              badgeSlot={guestStageBadge}
               rsvp={guestRsvp}
               switchLine={switchAccountName !== null && event.slug && !isEditorCanvas ? <NotYouSwitch slug={event.slug} account={{ firstName: switchAccountName }} /> : null}
               kitSlot={kitCover}
@@ -3447,11 +3519,12 @@ export async function SiteBody({
               mediaSlot={<HeroBackgroundMedia videoUrl={heroVideoUrl} photoUrl={heroPhotoUrl} />}
               mediaCaption={venueLine}
             />
-          ) : plan.body === 'normal' && plan.heroShouldRender ? (
+          ) : guestCoverDrawn ? (
             <PahinaMasthead
               eyebrow={mastheadEyebrow(clientWords)}
               displayName={event.display_name}
               {...heroElements}
+              badgeSlot={guestStageBadge}
               rsvp={guestRsvp}
               switchLine={switchAccountName !== null && event.slug && !isEditorCanvas ? <NotYouSwitch slug={event.slug} account={{ firstName: switchAccountName }} /> : null}
               kitSlot={kitCover}
@@ -3795,53 +3868,9 @@ export async function SiteBody({
                   and is served only when a motion is kept. */}
               {/* 👁 …and not on a stage the couple hid Photos of you on (`partsOff`): withholding the gallery would read as
                   "the read failed", so the section itself stands down. */}
-              {group('gallery', <>{(isLive || isPost) && !partsOff.has('photosofyou') ? (
-                <>
-                {blockMark('photos_of_you')}
-                <PhotosOfYouGallery
-                  gallery={guestLiveGallery}
-                  eventId={event.event_id}
-                  isLive={isLive}
-                  isPost={isPost}
-                  showClaimAccountCta={showClaimAccountCta}
-                  occasion={clientWords.occasion}
-                  eventWord={clientWords.eventWord}
-                  timeZone={eventTimezoneFromCoords(event.venue_latitude, event.venue_longitude)}
-                  sceneStyle={fixedStyle('photos_of_you')}
-                  selfieLine={guest.photo_source === 'selfie' ? SELFIE_LIFETIME_LINE : null}
-                />
-                </>
-              ) : null}
-              {/* 📸 YOUR SHOTS + EVERYONE'S (ONLY IF SHARED) — owner 2026-10-01,
-                  DECISION_LOG "THE EVENT HUB IS FULL SCREEN WITH ONE EXIT…":
-                  the Gallery is the guest's own shots + the photos they are
-                  tagged in (above); everyone's only when the couple's shipped
-                  "Shared gallery" switch is on (`events.pool_gallery_open`). */}
-              {isLive || isPost ? (
-                <YourShotsGallery
-                  shots={guestOwnShots}
-                  qrToken={guest.qr_token || null}
-                  cameraOn={Boolean(papicGuest)}
-                  everyoneHref={poolGalleryOpen && guest.qr_token ? `/papic/me/${encodeURIComponent(guest.qr_token)}/session?next=pool` : null}
-                />
-              ) : earlyOwnShots ? (
-                /* 🖼 BEFORE THE DAY, EARLY SHOOTING ON (owner 2026-10-14, "Only their own
-                   shots"): THEIR shots and nothing else — no "Photos of you", no door to
-                   everyone's, no public chapter. No shots yet → the line and the Camera. */
-                <YourShotsGallery
-                  shots={guestOwnShots}
-                  qrToken={guest.qr_token || null}
-                  cameraOn
-                  everyoneHref={null}
-                  cameraHref={guestCameraHref}
-                />
-              ) : null}
-              {/* 📣 THE 7-DAY GUEST NOTICE (owner 2026-10-03): a supplier at this event will show photos from it on its
-                  own page — one quiet line per supplier, "See them", each photo with Remove. Not gated on the day: a
-                  supplier may put a photo up months later, and the notice must reach the guest whenever it does. */}
-              {supplierPageNotices && supplierPageNotices.length > 0 ? (
-                <SupplierPageNoticeLine eventId={event.event_id} groups={supplierPageNotices} />
-              ) : null}</>, { chapters: true, className: 'space-y-12', id: tabs.on ? SITE_MENU_ANCHORS.gallery : undefined })}
+              {/* 📸 THE GALLERY'S ONE MOUNT (`galleryPart`, below the guest's cover): here on the day and after it; before
+                  the day it is drawn under the stage's own scenes instead (owner 1 Dec 2026). */}
+              {isLive || isPost ? galleryPart() : null}
 
               {/* (The "Keep this event for good" note that stood here folded into the
                   one account card near the top, which says the same thing while
@@ -4143,6 +4172,11 @@ export async function SiteBody({
                 </div>
               ) : null}
               </>, { chapters: true, className: 'space-y-12', id: pageStage === 'event' || detailsMarkOnLead ? undefined : SITE_MENU_ANCHORS.details })}
+              {/* 📸 BEFORE THE DAY THE GUEST'S SHOTS COME AFTER THE STAGE'S SCENES (owner 1 Dec 2026, walkthrough 5 · item 1:
+                  *"Then the countdown … The guest's shots become one row of four … under the countdown"*). On the Save
+                  the Date the countdown is one of these scenes, and the gallery's mount above it put fourteen selfies
+                  first. The same one mount (`galleryPart`), drawn here instead — never both. */}
+              {isLive || isPost ? null : galleryPart()}
               {/* 📱 The scenes whose page is another tab of this guest's bar (the day's venue on Welcome), and
                   the walking order when its tab is not this one. */}
               {scenesOnTabs(awayScenes)}

@@ -21,7 +21,7 @@ import { resolveFaceMode } from '@/lib/papic-face-mode';
 import { dayOfFaceCatchShows } from '@/lib/face-tagging-wish';
 import { isDataPrivacyControlActive } from '@/lib/data-privacy-controls';
 import { PapicGuestCapture } from './_components/papic-guest-capture';
-import { getGuestOwnShots } from '@/lib/guest-live-gallery';
+import { getGuestOwnShots, OWN_SHOTS_SHOWN } from '@/lib/guest-live-gallery';
 import { cameraBackTab } from '@/app/[slug]/_lib/hub-tabs';
 import { PapicGuestBuyPanel } from '@/app/papic/_components/papic-guest-buy-panel';
 import { isStoreShellRequest } from '@/lib/request-platform';
@@ -363,7 +363,7 @@ export default async function PapicGuestPage({
     guestReusesAccountFace(admin, session.event_id, session.guest_id),
     // 📸 The guest's OWN shots: the newest is the thumbnail beside the shutter,
     // and the rest fill "My shots", the sheet over the camera (owner 2026-10-24).
-    getGuestOwnShots(session.event_id, session.guest_id, 30),
+    getGuestOwnShots(session.event_id, session.guest_id, OWN_SHOTS_SHOWN),
     // 🔌 A4-65: the owner's live soft-stop line for the "running low" pill (not the last-resort default).
     readPoolSoftStopPct(admin),
   ]);

@@ -69,13 +69,13 @@ export function MayaVaultCard({
           <span className="text-sn-sm font-semibold text-[color:var(--m-slate-2)]">
             Vault public key · {publicInDb ? 'saved here (leave blank to keep)' : publicInEnv ? 'from env' : 'not set'}
           </span>
-          <PasswordField wrapperClassName="mt-1" name="maya_vault_public_key" autoComplete="off" placeholder={publicInDb ? '••••••••••••••••' : 'pk-...'} className="input-field w-full font-mono" />
+          <PasswordField wrapperClassName="mt-1" name="maya_vault_public_key" autoComplete="off" placeholder={publicInDb ? '••••••••••••••••' : 'pk-...'} className="input-field w-full" />
         </label>
         <label className="block">
           <span className="text-sn-sm font-semibold text-[color:var(--m-slate-2)]">
             Vault secret key · {secretInDb ? 'saved here (leave blank to keep)' : secretInEnv ? 'from env' : 'not set'}
           </span>
-          <PasswordField wrapperClassName="mt-1" name="maya_vault_secret_key" autoComplete="off" placeholder={secretInDb ? '••••••••••••••••' : 'sk-...'} className="input-field w-full font-mono" />
+          <PasswordField wrapperClassName="mt-1" name="maya_vault_secret_key" autoComplete="off" placeholder={secretInDb ? '••••••••••••••••' : 'sk-...'} className="input-field w-full" />
         </label>
         <SubmitButton pendingLabel="Saving…" className={actionButtonClass('brand', { main: true })}>
           Save Vault keys
@@ -93,7 +93,7 @@ export function MayaVaultCard({
 
       <p className="inline-flex items-start gap-2 text-sn-sm text-[color:var(--m-slate-2)]">
         <ShieldAlert aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
-        <span>The public key goes to the supplier’s browser — Maya’s design: the card is tokenised there and never reaches our server. Same host and endpoint as Maya checkout.</span>
+        <span>The public key goes to the supplier’s browser (Maya’s design); the card never reaches our server.</span>
       </p>
     </section>
   );

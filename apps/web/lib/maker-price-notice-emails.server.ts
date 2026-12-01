@@ -46,7 +46,11 @@ export async function runMakerPriceNoticeEmails(): Promise<{ scanned: number; se
       .eq('notice_id', n.notice_id)
       .is('emailed_at', null)
       .select('notice_id');
-    if (claimErr || (claimed ?? []).length === 0) continue;
+    if (claimErr) {
+      console.error('[maker-price-notice-emails] notice claim refused', n.notice_id, claimErr.message);
+      continue;
+    }
+    if ((claimed ?? []).length === 0) continue; // another run claimed it
     sent += await sendNotice(admin, n);
   }
   return { scanned: notices.length, sent };

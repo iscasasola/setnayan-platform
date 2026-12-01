@@ -54,7 +54,10 @@ export async function readMayaVaultSwitch(client: SupabaseClient): Promise<boole
 export async function readMayaVaultSwitchMeasured(client: SupabaseClient): Promise<{ enabled: boolean; readFailed: boolean }> {
   try {
     const { data, error } = await client.from('platform_settings').select('maya_vault_enabled').eq('id', 1).maybeSingle();
-    if (error || !data) return { enabled: false, readFailed: true };
+    if (error || !data) {
+      console.error('[maya-vault] admin switch read refused', error?.message ?? 'no settings row');
+      return { enabled: false, readFailed: true };
+    }
     return { enabled: (data as { maya_vault_enabled?: boolean | null }).maya_vault_enabled === true, readFailed: false };
   } catch {
     return { enabled: false, readFailed: true };
@@ -193,7 +196,10 @@ async function shopCustomerId(admin: SupabaseClient, config: MayaConfig, shop: {
     .eq('vendor_profile_id', shop.id)
     .order('created_at', { ascending: false })
     .limit(1);
-  if (error) return null;
+  if (error) {
+    console.error('[maya-vault] shop customer read refused', error.message);
+    return null;
+  }
   const known = ((data ?? [])[0] as { maya_customer_id?: string } | undefined)?.maya_customer_id;
   if (known) return known;
   const made = await createMayaVaultCustomer(config, { name: shop.name, email: shop.email });
@@ -253,16 +259,23 @@ export async function startCardSave(args: {
     redirectUrl: vaultRedirectUrls(args.origin, returnPath({ step: 'link', card: cardId, tool: args.tool })),
   });
   if (!linked.ok) {
-    await admin.from('vendor_payment_cards').update({ state: 'failed', updated_at: new Date().toISOString() }).eq('card_id', cardId);
+    const { error: fErr } = await admin.from('vendor_payment_cards').update({ state: 'failed', updated_at: new Date().toISOString() }).eq('card_id', cardId);
+    if (fErr) await fault('mark the card failed', fErr.message, { cardId });
     return { kind: 'failed', message: `Maya did not accept that card. ${NOT_CHARGED}` };
   }
-  await admin
+  const { error: tokErr } = await admin
     .from('vendor_payment_cards')
     .update({ maya_card_token: linked.cardToken, masked_pan: linked.maskedPan, card_type: linked.cardType, updated_at: new Date().toISOString() })
     .eq('card_id', cardId);
+  if (tokErr) {
+    // Without Maya's card token the card can never be charged or removed: stop here (nothing was charged).
+    await fault('record the card token', tokErr.message, { cardId });
+    return { kind: 'failed', message: `Couldn’t save your card just now. ${NOT_CHARGED}` };
+  }
   if (linked.verdict === 'verifying' && linked.verificationUrl) return { kind: 'redirect', url: linked.verificationUrl };
   if (linked.verdict === 'failed') {
-    await admin.from('vendor_payment_cards').update({ state: 'failed', updated_at: new Date().toISOString() }).eq('card_id', cardId);
+    const { error: fErr } = await admin.from('vendor_payment_cards').update({ state: 'failed', updated_at: new Date().toISOString() }).eq('card_id', cardId);
+    if (fErr) await fault('mark the card failed', fErr.message, { cardId });
     return { kind: 'failed', message: `Your bank did not confirm that card. ${NOT_CHARGED}` };
   }
   return finishCardLink(cardId, args.origin, args.tool);
@@ -289,20 +302,33 @@ export async function finishCardLink(cardId: string, origin: string, tool: Maker
     const now = await fetchMayaVaultCard(config, { customerId: card.maya_customer_id, cardToken: card.maya_card_token });
     if (!now.ok) return { kind: 'failed', message: `Maya could not confirm your card just now. Try again — ${NOT_CHARGED.toLowerCase()}` };
     if (now.verdict !== 'verified') {
-      if (now.verdict === 'failed') await admin.from('vendor_payment_cards').update({ state: 'failed', updated_at: new Date().toISOString() }).eq('card_id', cardId);
+      if (now.verdict === 'failed') {
+        const { error: fErr } = await admin.from('vendor_payment_cards').update({ state: 'failed', updated_at: new Date().toISOString() }).eq('card_id', cardId);
+        if (fErr) await fault('mark the card failed', fErr.message, { cardId });
+      }
       return { kind: 'failed', message: `Your bank did not confirm that card. ${NOT_CHARGED}` };
     }
     // One verified card per shop: the old one steps aside, and every maker it kept moves to the new card.
     const stamp = new Date().toISOString();
     const { data: old } = await admin.from('vendor_payment_cards').select('card_id').eq('vendor_profile_id', card.vendor_profile_id).eq('state', 'verified');
     const oldIds = ((old ?? []) as { card_id: string }[]).map((r) => r.card_id).filter((id) => id !== cardId);
-    if (oldIds.length) await admin.from('vendor_payment_cards').update({ state: 'removed', removed_at: stamp, updated_at: stamp }).in('card_id', oldIds);
+    if (oldIds.length) {
+      const { error: oErr } = await admin.from('vendor_payment_cards').update({ state: 'removed', removed_at: stamp, updated_at: stamp }).in('card_id', oldIds);
+      if (oErr) {
+        // The one-verified-card index would refuse the new card anyway: stop before verifying it.
+        await fault('retire the old card', oErr.message, { cardId });
+        return { kind: 'failed', message: `Couldn’t save your card just now. ${NOT_CHARGED}` };
+      }
+    }
     const { error: vErr } = await admin.from('vendor_payment_cards').update({ state: 'verified', verified_at: stamp, updated_at: stamp }).eq('card_id', cardId);
     if (vErr) {
       await fault('verify the card', vErr.message, { cardId });
       return { kind: 'failed', message: `Couldn’t save your card just now. ${NOT_CHARGED}` };
     }
-    if (oldIds.length) await admin.from('vendor_maker_subscriptions').update({ card_id: cardId, updated_at: stamp }).in('card_id', oldIds);
+    if (oldIds.length) {
+      const { error: mErr } = await admin.from('vendor_maker_subscriptions').update({ card_id: cardId, updated_at: stamp }).in('card_id', oldIds);
+      if (mErr) await fault('move the makers to the new card', mErr.message, { cardId });
+    }
   }
 
   if (!card.first_order_id) return { kind: 'linked', cardId };
@@ -450,7 +476,10 @@ export async function setMakerRenewal(vendorProfileId: string, tool: MakerStoreT
     .eq('vendor_profile_id', vendorProfileId)
     .eq('tool_sku', makerSku(tool, 'month'))
     .select('sub_id');
-  if (error) return 'error';
+  if (error) {
+    console.error('[maya-vault] renewal switch write refused', error.message);
+    return 'error';
+  }
   return (data ?? []).length ? 'ok' : 'none';
 }
 
@@ -461,7 +490,10 @@ export async function removeShopCard(vendorProfileId: string): Promise<'ok' | 'r
     admin.from('vendor_payment_cards').select('card_id, maya_customer_id, maya_card_token').eq('vendor_profile_id', vendorProfileId).eq('state', 'verified'),
     admin.from('vendor_maker_subscriptions').select('sub_id').eq('vendor_profile_id', vendorProfileId).eq('auto_renew', true),
   ]);
-  if (cErr || sErr) return 'error';
+  if (cErr || sErr) {
+    console.error('[maya-vault] remove-card read refused', cErr?.message ?? sErr?.message);
+    return 'error';
+  }
   if ((subs ?? []).length) return 'renewing';
   const card = ((cards ?? [])[0] ?? null) as { card_id: string; maya_customer_id: string; maya_card_token: string } | null;
   if (!card) return 'none';
@@ -470,6 +502,10 @@ export async function removeShopCard(vendorProfileId: string): Promise<'ok' | 'r
   if (!gone.ok) return 'error';
   const stamp = new Date().toISOString();
   const { error } = await admin.from('vendor_payment_cards').update({ state: 'removed', removed_at: stamp, updated_at: stamp }).eq('card_id', card.card_id);
-  return error ? 'error' : 'ok';
+  if (error) {
+    console.error('[maya-vault] card removal write refused', error.message);
+    return 'error';
+  }
+  return 'ok';
 }
 

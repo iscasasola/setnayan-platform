@@ -1,19 +1,12 @@
 /*
  * supplier-frame.css — the supplier dashboard's FRAME from 701 (supplier dashboard v13, owner 2026-10-29 "desktop mode is
  * wrong" · "and tablet"; prototype approved "Approved."). The bar/rail half lives in `front-door.css`
- * (`[data-pinned-bar]`); this file holds the supplier side: the page's own picker stepping aside for the bar's menu, and
- * the TWO COLUMNS (`SupplierColumns`). Nothing here reaches a phone (<701). Colour tokens only.
+ * (`[data-pinned-bar]`); this file holds the supplier side: the TWO COLUMNS (`SupplierColumns`). Nothing here reaches a phone (<701). Colour tokens only.
  * 🔒 the-supplier-frame-holds.test.ts
  */
 
-/* From 701 the bar's page menu ▾ IS the page's picker — the page's own copy of the same choice steps aside (it stays
-   the phone's, below 701). Named by the attributes those pickers already carry. */
-@media (min-width: 701px) {
-  .fd[data-pinned-bar] [data-customers-view],
-  .fd[data-pinned-bar] [data-shop-segmented] {
-    display: none;
-  }
-}
+/* ✂ The page's own picker no longer steps aside from 701: the bar's page menu ▾ that duplicated it LEFT (five tabs, owner
+   1 Dec 2026 — "Page ▾ menu: removed entirely"), so each page keeps its own picker at every width. */
 
 /* ── TWO COLUMNS — the list left · the opened item / chat / sheet right (prototype v13 `.work` + `.pane`). ──────────
    Phone: one column — the pane is not drawn (an opened row expands in place there). 701–1099: 1fr · 1fr. ≥1100: 5 · 6.
@@ -70,10 +63,6 @@
   }
 }
 
-/* 🗓 The Hub's ▾ (`HubEventMenu`) sits in the pinned row's left from 701; while it is there the plain word steps aside. */
-[data-pin-lead-hub]:has([data-hub-event-menu], [data-event-hub-bar]) > [data-supplier-page-menu='word'] {
-  display: none;
-}
 
 /* ── 🖥 TODAY ON A COMPUTER (owner 16 Nov, DECISION_LOG "SUPPLIER DESKTOP MAIN PAGES APPROVED"; P1 drawing
    `prototypes/supplier_desktop_main_2026-11-16/`, artifact YDmXjk2mRMYcnQg5pKGNqp). Same rows, words and buttons as the
@@ -159,11 +148,6 @@
   }
 }
 
-/* 🖥 The Shop's one main button is its services head's "New service card" (walkthrough 5 § 2a): the supplier bar's
-   "+ Create service card" steps aside while the Shop tab is on screen — the same door, never two on one screen. */
-html:has([data-shop-tab]) [data-create-service-card] {
-  display: none;
-}
 
 /* ── 🖥 SHOP ON A COMPUTER — layout A (owner 16 Nov, the same approval, picks 3 · 4 · 5). The cover and its doors keep the
    full width; from 1280 the analytics, badges and Makers are a 400px side column (440 from 1600) beside the service

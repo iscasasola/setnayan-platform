@@ -74,16 +74,20 @@ test('(e) day headings read "Sun 8 Nov" (uppercased by CSS) on the list, the mon
   assert.equal(dayHeadWords('2027-01-02', '2026-11-08'), 'Sat 2 Jan 2027', 'another year must say its year');
   assert.match(read('_components', 'customers-roster.tsx'), /dayHeadWords\(head,/);
   assert.equal((CAL.match(/dayHeadWords\(/g) ?? []).length >= 2, true, 'the month’s day heads are not "Sun 8 Nov"');
-  // The plain list IS day-headed (v113 GR.ev = 'Day'); the plain address carries no group param.
-  assert.equal(DEFAULT_CLIENTS_GROUP, 'day');
-  assert.equal(clientsChoiceOf({}).group, 'day');
+  // 📇 FIVE TABS (owner 1 Dec 2026): the plain list is headed by DATE — This week · <Month> · … · Earlier — and "Day"
+  // stays one Group by choice. The plain address carries no group param.
+  assert.equal(DEFAULT_CLIENTS_GROUP, 'month');
+  assert.equal(clientsChoiceOf({}).group, 'month');
+  assert.equal(clientsChoiceOf({ group: 'day' }).group, 'day');
   assert.deepEqual(clientsChoiceParams(clientsChoiceOf({})), []);
   // Coming days first (soonest on top), then "No date yet", then days gone by, newest first.
   const r = (eventId: string, eventDate: string | null) => ({ eventId, eventDate, title: eventId, lane: 'booked' }) as unknown as PipelineCustomer;
   const rows = [r('past-old', '2026-10-01'), r('nodate', null), r('soon', '2026-11-09'), r('past-new', '2026-11-01'), r('today', '2026-11-08')];
   const ctx = { serviceOf: () => null, seatsOf: () => [], meSeat: null, agent: false, lastActivity: () => null, today: '2026-11-08' };
-  const ordered = orderClients(rows, clientsChoiceOf({}), ctx, groupKeyOf('day', ctx, () => ''));
+  const ordered = orderClients(rows, clientsChoiceOf({ group: 'day' }), ctx, groupKeyOf('day', ctx, () => ''));
   assert.deepEqual(ordered.map((x) => x.eventId), ['today', 'soon', 'nodate', 'past-new', 'past-old']);
+  const byDate = orderClients(rows, clientsChoiceOf({}), ctx, groupKeyOf('month', ctx, () => ''));
+  assert.deepEqual(byDate.map((x) => x.eventId), ['today', 'soon', 'nodate', 'past-new', 'past-old']);
 });
 
 test('(f) Details: the three numbers drawn inline, never boxed', () => {

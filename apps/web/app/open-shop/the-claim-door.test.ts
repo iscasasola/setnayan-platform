@@ -354,7 +354,9 @@ test('4 · ship review 21 Nov — Edit picked but the card cannot be found is SA
   assert.equal(mod.welcomeEditUnreadPath(mod.WELCOME_CLAIMED_PATH), '/vendor-dashboard?claimed=1&card_edit=unread');
   assert.match(FIN, /editCard === FIRST_CARD_EDIT_UNREAD\s*\?\s*welcomeEditUnreadPath\(WELCOME_CLAIMED_PATH\)/);
   assert.match(FIN, /if \(v === FIRST_CARD_EDIT_UNREAD\) return FIRST_CARD_EDIT_UNREAD;/);
-  // Today: the flag reaches the welcome, which says it and links the cards.
-  assert.match(TOD, /editUnread=\{search\.card_edit === FIRST_CARD_EDIT_UNREAD\}/);
+  // Five tabs (owner 1 Dec 2026): Today no longer mounts the welcome, so the flag no longer reaches it from Today;
+  // the welcome component itself still says it and links the cards.
+  assert.doesNotMatch(TOD, /<TodayWelcome\b/);
+  assert.doesNotMatch(TOD, /editUnread=\{search\.card_edit === FIRST_CARD_EDIT_UNREAD\}/);
   assert.match(WEL, /\{editUnread \? \([\s\S]{0,300}\{FIRST_CARD_EDIT_UNREAD_LINE\}[\s\S]{0,200}href=\{routes\.vendorDashboard\.services\(\)\}/);
 });

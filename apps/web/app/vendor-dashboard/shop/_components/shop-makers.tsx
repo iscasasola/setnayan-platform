@@ -86,6 +86,7 @@ export function ShopMakers({
   mine,
   addToolHref,
   plansSaved,
+  overOnly = false,
 }: {
   /** One line per service; null = the scanner settings could not be read (said so, never "Off"). */
   scanners: ScannerLine[] | null;
@@ -117,6 +118,9 @@ export function ShopMakers({
   addToolHref?: string;
   /** 💳 How many payment plans the shop saved — the Payment plan tile's "2 saved". null = unread; absent = not read. */
   plansSaved?: number | null;
+  /** 🧩 Five tabs (1 Dec 2026): the tile rows left the Shop face, so `?maker=` links (Service cards ⚙ · Offers / Card
+   *  forms) mount only the maker itself OVER Shop — no Your widgets, no Templates row. Closing clears the address. */
+  overOnly?: boolean;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -127,7 +131,8 @@ export function ShopMakers({
   );
   // Which Templates tile opened the panel (its rise starts there); on arrival, the address's kind.
   const [from, setFrom] = useState<TemplateTile['id']>(inUrl === 'templates' && params.get('tpl') === 'plans' ? 'plans' : inUrl === 'templates' ? 'card_forms' : 'chat_forms');
-  const [lockOpen, setLockOpen] = useState(false);
+  // Over Shop, a locked Offer Maker opens on its lock (the tile that would have asked is not drawn).
+  const [lockOpen, setLockOpen] = useState(overOnly && inUrl === 'offers' && !!offers && !offers.verified);
   // 🗂 Saved templates › Discounts and Promos raises the shipped Offer Maker OVER the templates panel (× returns to it).
   const [offersOver, setOffersOver] = useState(false);
   const tiles = useRef<Partial<Record<TemplateTile['id'], HTMLButtonElement | null>>>({});
@@ -145,8 +150,9 @@ export function ShopMakers({
           : null;
   const frame = useRef<HTMLElement | null>(null);
   useEffect(() => {
-    frame.current = (root.current?.closest('[data-shop-tab],[data-shop-tab-lab]') as HTMLElement | null) ?? null;
-  }, []);
+    // Over Shop (`overOnly`) the maker is the face's sibling, so it finds the face's column on the page.
+    frame.current = (root.current?.closest('[data-shop-tab],[data-shop-tab-lab]') as HTMLElement | null) ?? (overOnly ? (document.querySelector('[data-shop-tab]') as HTMLElement | null) : null);
+  }, [overOnly]);
   const tools = specializedToolsFor(categories, services).filter((t) => t.tool.key !== 'spaces' || spacesCount !== 0);
   // 🧰 YOUR TOOLS: the shop's own, in its order; the lab (no `mine`) shows Scanner and the suggested ones.
   const myTools: MyTool[] = (
@@ -194,6 +200,8 @@ export function ShopMakers({
 
   return (
     <div ref={root} data-shop-makers-and-tools="">
+      {overOnly ? null : (
+        <>
       {/* 🧰 YOUR TOOLS (Store drawing `supplier_store_graphs_badges_2026-11-23` v10, F0 — owner 23 Nov 2026): the tools
           this shop uses, in its order — the free ones it added and the paid ones it holds (bought · with its plan). A row opens that tool into the body; "Add a tool" opens the Store's Tools shelf. */}
       <section aria-labelledby="shop-tools-h" data-specialized-tools="" data-your-tools="" id="tools" className="scroll-mt-24">
@@ -321,13 +329,16 @@ export function ShopMakers({
         </section>
       ) : null}
 
+        </>
+      )}
+
       {(open === 'offers' || offersOver) && offers?.verified ? (
         <Suspense fallback={null}>
           <OfferMaker onClose={() => (offersOver ? setOffersOver(false) : go(null))} start={offersOver ? null : offerStart} />
         </Suspense>
       ) : null}
       {lockOpen && offers ? (
-        <LockExplainer lock="offerMaker" need={{ kind: 'verify', progress: offers.papers }} preview={<OfferLockPreview />} onClose={() => setLockOpen(false)} />
+        <LockExplainer lock="offerMaker" need={{ kind: 'verify', progress: offers.papers }} preview={<OfferLockPreview />} onClose={() => { setLockOpen(false); if (overOnly) go(null); }} />
       ) : null}
 
       {cur && cur.k !== 'offers' ? (

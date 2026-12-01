@@ -125,13 +125,16 @@ test('every rail row also tells a screen reader, not just the eye', () => {
   the exact order, the registry agreeing on all four.
   🔁 UPDATED ON PURPOSE, 2026-11-08 — NOT WEAKENED. BARS LOCKED BY OWNER (7 Nov; THE ONE BUILD spec §1/§4): the
   fourth row is Portfolio (key `portfolio`); the Hub left the rail and its room lights Clients.
+  🔁 UPDATED ON PURPOSE, 2026-12-01 — NOT WEAKENED. FIVE TABS (owner, on the five-tab drawing: "yes to all"): the rail
+  is Today · Clients · Service cards · Shop · Portfolio — `services` is the new key (its registry slot
+  `vendor.sidebar.services` already existed and now names this row). Same strictness: the exact set, the exact order.
 */
-test('the four destination KEYS are exactly the owner-approved four', () => {
+test('the five destination KEYS are exactly the owner-approved five', () => {
   assert.deepEqual(
     [...VENDOR_DESTINATIONS.map((d) => d.key)].sort(),
-    ['customers', 'overview', 'portfolio', 'shop'],
-    'BARS LOCKED BY OWNER, 7 Nov 2026 (THE ONE BUILD, supersedes 2026-10-21): the rail ' +
-      'reads Today · Clients · Shop · Portfolio, the phone bar\'s four words; ' +
+    ['customers', 'overview', 'portfolio', 'services', 'shop'],
+    'FIVE TABS, owner 1 Dec 2026 (supersedes THE ONE BUILD\'s four): the rail ' +
+      'reads Today · Clients · Service cards · Shop · Portfolio, the phone bar\'s five words; ' +
       'More is gone — its rows live under the envelope, Shop and the profile picture. ' +
       'The surviving keys are ALSO the staff role-filter set, the ' +
       '`vendor.sidebar.<key>` registry slots and the localStorage section ' +
@@ -167,13 +170,13 @@ test('every destination is named the same in the code and in the rename registry
     );
   }
   // A FLOOR, so a renamed slot key cannot empty the loop and report a pass.
-  assert.equal(checked, 4, `only ${checked} of the four destinations had a registry slot`);
+  assert.equal(checked, 5, `only ${checked} of the five destinations had a registry slot`);
 });
 
-test('the rail order is the 2026-08-26 re-cut — people before setup — then Portfolio', () => {
+test('the rail order is the 2026-08-26 re-cut — people before setup — Service cards before Shop, then Portfolio', () => {
   assert.deepEqual(
     VENDOR_DESTINATIONS.map((d) => d.key),
-    ['overview', 'customers', 'shop', 'portfolio'],
+    ['overview', 'customers', 'services', 'shop', 'portfolio'],
     'Owner re-cut 2026-08-26 ("yes i agree"): My Customers sits ahead of My ' +
       'Shop because people are the daily job and setting up a shop is a once. ' +
       'Order is display-only — nothing reads it — so this is the assertion to ' +
@@ -251,9 +254,9 @@ test('a URL belonging to no row lights NOTHING — never the first row', () => {
    4 · STAFF ARE NOT LOCKED OUT OF A PAGE THEY MAY OPEN
    ══════════════════════════════════════════════════════════════════════════ */
 
-test('an owner sees all four', () => {
+test('an owner sees all five', () => {
   const rows = resolveVendorDestinations({ role: 'admin' });
-  assert.deepEqual(rows.map((r) => r.key), ['overview', 'customers', 'shop', 'portfolio']);
+  assert.deepEqual(rows.map((r) => r.key), ['overview', 'customers', 'services', 'shop', 'portfolio']);
 });
 
 test('a helper gets Today · Clients on every day — the Hub room opens from Clients (THE ONE BUILD, 2026-11-08)', () => {
@@ -261,8 +264,8 @@ test('a helper gets Today · Clients on every day — the Hub room opens from Cl
     assert.deepEqual(resolveVendorDestinations({ role }).map((r) => r.key), ['overview', 'customers']);
   }
   // …and the Hub room lights Clients for them, so a crew helper at the venue is never in a room with no lit tab.
-  assert.equal(activeRailKey(vendorRailCandidates(resolveVendorDestinations({ role: 'agent' }), null), '/vendor-dashboard/on-the-day'), 'customers');
-  assert.deepEqual(resolveVendorDestinations({ role: 'owner' }).map((r) => r.key), ['overview', 'customers', 'shop', 'portfolio']);
+  assert.equal(activeRailKey(vendorRailCandidates(resolveVendorDestinations({ role: 'agent' })), '/vendor-dashboard/on-the-day'), 'customers');
+  assert.deepEqual(resolveVendorDestinations({ role: 'owner' }).map((r) => r.key), ['overview', 'customers', 'services', 'shop', 'portfolio']);
 });
 
 test('an agent still gets the two surfaces they may work', () => {
@@ -325,7 +328,7 @@ test('a renamed row keeps its count — the registry runs BEFORE the badges', ()
 
 test('an absent registry fails OPEN to the in-code words, never to a blank menu', () => {
   const rows = resolveVendorDestinations({ role: 'admin', navSlots: undefined });
-  assert.equal(rows.length, 4);
+  assert.equal(rows.length, 5);
   assert.equal(rows.find((r) => r.key === 'shop')?.label, 'Shop');
 });
 
@@ -525,14 +528,16 @@ test('a desktop vendor can still reach the account menu, and so Sign out', () =>
   );
 });
 
-test('the Plan hub keeps a persistent door', () => {
+/*
+  🔁 FLIPPED ON PURPOSE, 2026-12-01 — the rail's Plan row LEFT (five tabs, owner: "yes to all"; brief § 11.1 "Plan,
+  storage, billing, receipts → Shop grid › Plan", doors removed: rail "Plan" · avatar "Plan"). The persistent door to
+  the Plan hub is the Shop's Plan tile now; what this holds is that the rail does not grow a sixth row back, and that
+  the Plan hub still lights a row (Shop) on the rail, so standing in it is never "nowhere".
+*/
+test('the rail has no Plan row, and the Plan hub lights Shop', () => {
   const rail = code(read(RAIL));
   const layout = code(read(LAYOUT));
-  // Everywhere EXCEPT the App Store / Play Store shell, where the hub is a
-  // refused route (lib/store-shell.ts) and the row would be a door to /web-only.
-  assert.match(layout, /planHref=\{storeShell \? null : '\/vendor-dashboard\/subscription'\}/);
-  assert.match(rail, /href=\{planHref\}/);
-  // Everything else linking to the plan hub is a contextual upsell inside a
-  // page. Lose this row and a vendor reaches their own plan only by first
-  // walking into a paywall.
+  assert.doesNotMatch(layout, /planHref=/, 'the layout hands the rail a Plan row again');
+  assert.doesNotMatch(rail, /planHref|PLAN_KEY/, 'the rail draws a Plan row again');
+  assert.equal(activeRailKey(vendorRailCandidates(resolveVendorDestinations({ role: 'owner' })), '/vendor-dashboard/subscription'), 'shop');
 });

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, useTransition, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
-import { Award, Check, Eye, Globe, Image as ImageIcon, Images, MapPin, Pencil, Sparkles, Star, Store, Share } from 'lucide-react';
+import { Check, Eye, Globe, Image as ImageIcon, Images, Sparkles, Star, Store } from 'lucide-react';
 import { RowIcon } from '../../_components/row-icon';
 import { Fold } from '@/app/_components/fold';
 import { Badge } from '@/app/_components/badge';
@@ -10,11 +10,9 @@ import { InfoTip } from '@/app/_components/info-tip';
 import { PaidMark } from '@/app/_components/paid-mark';
 import { SWITCH_BUTTON, SwitchTrack } from '@/app/_components/switch-track';
 import { useToast } from '@/app/_components/toast/toast-provider';
-import { ActionButton } from '@/components/action-button';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { formatCount } from '@/lib/format-number';
 import {
-  MICROSITE_ABOUT_MAX,
   MICROSITE_ACCENTS,
   MICROSITE_DEFAULT_ACCENT_KEY,
   MICROSITE_FEATURED_EDITORIALS_MAX,
@@ -36,14 +34,10 @@ import { SupplierThumbRow } from '../../_components/supplier-thumb-row';
 import { applyVendorPageDraft } from '../../actions';
 import { setShopPublished } from '../actions';
 import { usePageDraft } from './use-page-draft';
-import { ShopBadgePill } from '@/app/_components/shop-badge-pill';
 import { DemoOnlyMarker } from '@/app/_components/sample-marker';
-import type { ShopBadge } from '@/lib/shop-badges';
 import type { PagePlanLine } from '../page-data';
-import { shareShopLink } from '@/lib/share-shop-link';
 import { findFairHits } from '@/lib/fair-presentation';
 import type { ClaimWord } from '@/lib/service-card-checks';
-import { FairNote } from '@/app/_components/fair-note';
 import { reviewsEmptyHereLine, shopReviewTotalsLine, type ShopReviewTotals } from '@/lib/shop-review-totals';
 
 /* 🎨 THE ONE COLOUR PICKER — the Mood Board's sheet, the same one every Studio colour opens
@@ -110,8 +104,6 @@ export type PageClientData = {
   personalizePlan: string;
   storeShell: boolean;
   plans: PagePlanLine[];
-  /** 🏅 Awards and badges — the pills couples see, composed by `lib/shop-badges.ts` from today's reads. */
-  badges: { summary: string; pills: ShopBadge[] };
   /** 🚫 The claim words this shop may not use — About's live fair-presentation note. Absent/`null` = unread. */
   fairWords?: ClaimWord[] | null;
 };
@@ -175,12 +167,6 @@ export function PageParts({
     });
   };
 
-  const share = async () => {
-    if (!d.publicPath) return;
-    // One implementation of "share the shop's link" (lib/share-shop-link.ts, THE ONE BUILD A3 W4).
-    const outcome = await shareShopLink(`${window.location.origin}${d.publicPath}`, d.businessName);
-    if (outcome === 'copied') toast.success('Link copied.');
-  };
 
   const cover = shown.hero ? d.portfolio.find((p) => p.key === shown.hero)?.url : d.portfolio[0]?.url;
   const accent = resolveMicrositeAccent(shown.accent || MICROSITE_DEFAULT_ACCENT_KEY);
@@ -216,14 +202,6 @@ export function PageParts({
             {d.live ? 'Couples can see it' : 'Not shown yet'}
           </Badge>
         </div>
-        <div className="flex flex-wrap gap-2 px-3.5 pb-3.5">
-          {d.publicPath && d.visible ? (
-            <ActionButton tone="neutral" icon={Eye} label="View my page" href={d.publicPath} target="_blank" className="min-h-11" />
-          ) : (
-            <ActionButton tone="neutral" icon={Eye} label="View my page" waiting className="min-h-11" />
-          )}
-          <ActionButton tone="neutral" icon={Share} label="Share my page" onClick={share} waiting={!d.publicPath || !d.live} className="min-h-11" />
-        </div>
         {d.showBeforeVerified?.offer ? (
           <ShowBeforeVerifiedRow shown={d.showBeforeVerified.shown} />
         ) : !d.live ? (
@@ -240,16 +218,11 @@ export function PageParts({
         </p>
       ) : null}
 
+      {/* 🏪 FIVE TABS (owner 1 Dec 2026, brief § 11.1): name · logo · About · where · View my page · Share live on the Shop
+          face (edited in place), badges on the Shop's Badges tile — their folds here were second doors and left. The
+          cover pick stays: the Shop's "Choose cover photo" lands on it, and it goes live with this page's Apply. */}
       <p className="sn-eye pt-1">Tap a part to change it</p>
       <div className="divide-y divide-[color:var(--m-line)]" data-page-parts="" data-tour="shop-page-list" data-ready={ready ? '' : undefined}>
-        <DatesRow
-          data="page-details"
-          tour="shop-details-row"
-          lead={<RowIcon icon={Pencil} />}
-          title="Your details"
-          line="Name and logo · what you do · where · contact · documents"
-          href="/vendor-dashboard/profile"
-        />
 
         <Fold anchor="cover" data="page-cover" lead={<RowIcon icon={ImageIcon} />} title={`Cover photo${diamond(d.proAsks)}`} line={shown.hero ? 'Your pick' : 'Automatic — your first photo'}>
           <div className="space-y-2 pb-4">
@@ -267,24 +240,6 @@ export function PageParts({
           </div>
         </Fold>
 
-        <Fold anchor="about" data="page-about" lead={<RowIcon icon={Pencil} />} title={`About${diamond(d.personalizeAsks)}`} line={shown.about ? shown.about.split(/(?<=[.!?])\s/)[0] : 'One paragraph · optional'}>
-          <div className="space-y-2 pb-4">
-            {d.personalizeAsks ? <PlanAsk plan={d.personalizePlan} /> : null}
-            <textarea
-              value={shown.about}
-              onChange={(e) => change({ about: e.target.value })}
-              maxLength={MICROSITE_ABOUT_MAX}
-              rows={4}
-              placeholder="Two or three sentences on who you are and the couples you work with."
-              className="input-field w-full"
-              aria-label="About"
-            />
-            <p className="text-xs tabular-nums text-[color:var(--m-slate-2)]">
-              {formatCount(shown.about.length)}/{formatCount(MICROSITE_ABOUT_MAX)}
-            </p>
-            <FairNote hits={aboutFair} field="about" />
-          </div>
-        </Fold>
 
         <Fold
           anchor="services"
@@ -395,23 +350,7 @@ export function PageParts({
           </div>
         </Fold>
 
-        <DatesRow data="page-where" lead={<RowIcon icon={MapPin} />} title="Where you work" line={d.whereLine} href="/vendor-dashboard/profile#where" />
 
-        {/* 🏅 THE PILLS COUPLES SEE (owner 2026-11-06, "ONE HOME FOR EVERY PROMOTE TOOL": Page keeps the badge pills
-            only; the one tracker — bars, next badge, the action that moves each — is Analytics › Your badges). */}
-        <Fold anchor="badges" data="page-badges" lead={<RowIcon icon={Award} />} title="Awards and badges" line={d.badges.summary}>
-          {d.badges.pills.length > 0 ? (
-            <div className="flex flex-wrap gap-2 pb-4 pt-1" data-badge-pills="">
-              {d.badges.pills.map((b) => (
-                <ShopBadgePill key={b.key} badge={b} size="sm" />
-              ))}
-            </div>
-          ) : (
-            <p className="pb-4 pt-1 text-[13.5px] text-[color:var(--m-slate-2)]" data-badge-pills="none">
-              They show here by themselves as you earn them.
-            </p>
-          )}
-        </Fold>
 
         <Fold
           anchor="look"

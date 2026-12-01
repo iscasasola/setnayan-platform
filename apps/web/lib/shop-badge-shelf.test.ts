@@ -108,11 +108,11 @@ test('6 · the Shop header’s "Next badge" is the Completed bookings tile’s o
   assert.equal(shelfNextBadgeLine(top), null);
   assert.equal(shelfNextBadgeLine(shopBadgeShelf({ counts: null, verified: true, granted: [] })), null);
   assert.equal(shelfNextBadgeLine(null), null);
-  // Both Shop callers hand the header the shelf — never a ladder of their own.
-  for (const f of ['app/vendor-dashboard/shop/page.tsx', 'app/dev/supplier-lab/shop-tab-lab.tsx']) {
+  // RE-AIMED (five tabs, 1 Dec 2026): the Shop header's next badge left the face with the badges (Shop › Badges draws
+  // each tile's own goal). Neither the face nor its lab may grow a ladder of its own.
+  for (const f of ['app/vendor-dashboard/shop/page.tsx', 'app/vendor-dashboard/shop/_components/shop-cover.tsx', 'app/dev/supplier-lab/shop-tab-lab.tsx']) {
     const src = stripComments(readFileSync(join(WEB, f), 'utf8'));
-    assert.match(src, /nextBadge: shelfNextBadgeLine\((?:badges|tiles)\)/, `${f}: the header's next badge is not the tile's goal`);
-    assert.doesNotMatch(src, /nextBadgeShort|nextToEarnLine/, `${f}: a second ladder feeds the header`);
+    assert.doesNotMatch(src, /nextBadgeShort|nextToEarnLine/, `${f}: a second ladder feeds the face`);
   }
 });
 

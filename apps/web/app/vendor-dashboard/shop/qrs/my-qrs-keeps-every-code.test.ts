@@ -36,7 +36,9 @@ const read = (rel: string) => stripComments(fs.readFileSync(path.join(WEB, rel),
 const LIST = read('app/vendor-dashboard/shop/qrs/_components/my-qrs-list.tsx');
 const OPENED = read('app/vendor-dashboard/shop/qrs/_components/my-qr-code.tsx');
 const DATA = read('app/vendor-dashboard/shop/qrs/_components/my-qrs-data.ts');
-const PAGE = read('app/vendor-dashboard/shop/qrs/page.tsx');
+// RE-AIMED (five tabs, 1 Dec 2026): My QRs is the first part of Shop › Promote; `/shop/qrs` forwards there.
+const PAGE = read('app/vendor-dashboard/shop/promote/page.tsx');
+const OLD_QRS = read('app/vendor-dashboard/shop/qrs/page.tsx');
 const CODE_PAGE = read('app/vendor-dashboard/shop/qrs/[code]/page.tsx');
 
 /** The app route file an internal href lands on (static segments, then a `[param]` folder). */
@@ -98,17 +100,16 @@ test('3 · "QR designs" has a real door, and no empty "From your widgets" group 
 
 test('4 · every old way in opens My QRs', () => {
   // The cover's QR sheet (Promote's "My QRs" tab where the tabs ship) is the one body, which IS the My QRs list.
-  const cover = read('app/vendor-dashboard/shop/_components/shop-cover.tsx');
-  assert.doesNotMatch(cover, /QR · scan or tap|label: 'QR codes'/, 'the QR entry no longer reads "My QRs"');
-  if (/data="promote-tabs"/.test(cover)) assert.match(cover, /\{ key: 'qr', label: 'My QRs' \}/, 'Promote’s second tab must read "My QRs"');
-  else assert.match(cover, /title="My QRs" body=\{qrBody\}/);
-  assert.match(read('app/vendor-dashboard/shop/page.tsx'), /<PromoteBody search=\{qrSearch\} part="qr" \/>/);
+  // RE-AIMED (five tabs): the face's QR sheet left; the Promote tile and the old address both open My QRs.
+  assert.match(OLD_QRS, /const MY_QRS_HOME = '\/vendor-dashboard\/shop\/promote#my-qrs';[\s\S]*redirect\(MY_QRS_HOME\)/, '/shop/qrs no longer lands on My QRs');
+  assert.match(PAGE, /<PromoteBody search=\{search\} part="all"/);
+  assert.match(read('app/vendor-dashboard/shop/_components/shop-sections.ts'), /if \(sheet === 'qr'\) return `\$\{SHOP_TOOL_HREF\.promote\}#my-qrs`;/, 'an old ?sheet=qr link lands nowhere');
   const body = read('app/vendor-dashboard/shop/promote/_components/promote-body.tsx');
   assert.match(body, /const withQr = part === 'all' \|\| part === 'qr';/);
   // Toolkit v19 (#8231): the list also takes the Toolkit's removed QR designs (`hide`), read beside the rest.
   // "Name your shop first" lands on the name (final check A5-G4-06), no longer back on the Shop tab.
   assert.match(body, /withQr \? <MyQrsList canShare=\{canShare\} setupHref=\{SHOP_NAME_SETUP_HREF\} embedded( hide=\{hide\})? \/>/);
-  assert.match(LIST, /href=\{MY_QRS_HREF\}/, 'the embedded list has no door to the My QRs page');
+  assert.match(LIST, /id="my-qrs"/, 'the list lost its #my-qrs anchor (the old address lands on it)');
   // Links that named a code.
   assert.match(read('app/vendor-dashboard/shop/promote/page.tsx'), /if \(asked\) redirect\(myQrHref\(asked, search\)\);/);
   assert.match(read('app/vendor-dashboard/invite/page.tsx'), /redirect\(myQrHref\(asked, \{ et: search\.et, cat: search\.cat \}\)\)/);

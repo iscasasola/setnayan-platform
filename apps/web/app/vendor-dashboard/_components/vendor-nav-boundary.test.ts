@@ -198,13 +198,16 @@ test('both vendor nav surfaces read the registry slot map', () => {
    🔁 UPDATED ON PURPOSE, 2026-11-08 — NOT WEAKENED. BARS LOCKED BY OWNER (7 Nov; THE ONE BUILD spec §1/§4): the
    bar is Today · Clients · Shop · Portfolio — the Hub left the bar (its room lights Clients), Portfolio is the
    fourth tab. Same strictness: four keys, that order.
+
+   🔁 UPDATED ON PURPOSE, 2026-12-01 — NOT WEAKENED. FIVE TABS (owner, on the five-tab drawing: "yes to all"): Today ·
+   Clients · Service cards · Shop · Portfolio. Same strictness: five keys, that order.
    ══════════════════════════════════════════════════════════════════════════ */
 
-test('the phone bar is Today · Clients · Shop · Portfolio — four keys, that order', () => {
+test('the phone bar is Today · Clients · Service cards · Shop · Portfolio — five keys, that order', () => {
   const src = code(read(join(HERE, 'vendor-bottom-nav.tsx')));
   const list = src.slice(src.indexOf('VENDOR_BOTTOM_NAV_ITEMS'), src.indexOf('export function vendorBarItems'));
   const keys = [...list.matchAll(/^\s{4}key: '([^']+)'/gm)].map((m) => m[1]);
-  assert.deepEqual(keys, ['profile', 'customers', 'shop', 'portfolio']);
+  assert.deepEqual(keys, ['profile', 'customers', 'services', 'shop', 'portfolio']);
 });
 
 test('More is gone — the bar opens no sheet, and /more is a redirect stub to Settings', () => {

@@ -111,16 +111,19 @@ test('1 · the badge tracker, and every reader it reaches, never writes', () => 
 test('2 · the Shop page calls no write; its service-role client feeds only the read-only tracker', () => {
   const page = src('app/vendor-dashboard/shop/page.tsx');
   assert.doesNotMatch(page, WRITE, 'the Shop render writes');
+  // RE-AIMED (five tabs, 1 Dec 2026): the face's ONE service-role client feeds only the carousel's own read-only funnel
+  // reader (views + inquiries this week). The badge tracker moved with the badges to Shop › Badges; the Store's reads
+  // moved to the Toolkit tile. Neither may come back here with a client of its own.
   const admins = [...page.matchAll(/createAdminClient\(\)/g)].length;
-  const intoTracker = [...page.matchAll(/readBadgeRewardTracker\(\s*createAdminClient\(\)/g)].length;
-  // 🛍 The Store's reads (owner 23 Nov 2026): ONE more service-role client, `storeAdmin`, handed only to the tool-state and
-  // stored-bytes readers — both read-only all the way down (checked below).
-  const intoStore = [...page.matchAll(/const storeAdmin = createAdminClient\(\);/g)].length;
-  assert.ok(admins >= 1, 'the tracker no longer reads (the badge rows lost their rewards)');
-  assert.equal(admins, intoTracker + intoStore, 'the Shop render hands its service-role client to something other than the read-only readers');
-  const uses = [...page.matchAll(/\bstoreAdmin\b/g)].length;
-  const allowed = [...page.matchAll(/readStoreToolFacts\(supabase, storeAdmin,|readStoredBytesWithoutMeasuring\(storeAdmin,|const storeAdmin =/g)].length;
-  assert.equal(uses, allowed, 'the Store’s service-role client reaches something other than its two read-only readers');
+  const intoFunnel = [...page.matchAll(/fetchVendorFunnelTotalsResult\(createAdminClient\(\),/g)].length;
+  assert.equal(admins, 1, 'the face makes more (or fewer) than its one service-role client');
+  assert.equal(intoFunnel, 1, 'the face hands its service-role client to something other than the funnel reader');
+  assert.doesNotMatch(page, /storeAdmin|readBadgeRewardTracker\(/, 'the Store or the badge tracker reads on the face again');
+  const funnel = src('lib/vendor-funnel.ts');
+  const fAt = funnel.indexOf('export async function fetchVendorFunnelTotalsResult(');
+  assert.ok(fAt >= 0, 'the funnel reader is gone');
+  const fEnd = funnel.indexOf('\nexport ', fAt + 1);
+  assert.doesNotMatch(funnel.slice(fAt, fEnd < 0 ? undefined : fEnd), WRITE, 'the funnel reader writes');
   assert.doesNotMatch(src('lib/supplier-store.server.ts'), WRITE, 'a Store reader writes');
   // The page's stored-bytes reader is `readStoredBytesWithoutMeasuring`. NOT `readStoredBytes`: that one goes through
   // `vendor_storage_breakdown`, which measures a never-measured shop once (a write).

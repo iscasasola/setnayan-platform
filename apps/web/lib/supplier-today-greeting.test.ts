@@ -54,6 +54,8 @@ test('"N tasks" is the Needs-you list length, handed in from the one view', () =
   const view = readFileSync(join(process.cwd(), 'lib/supplier-today-view.ts'), 'utf8');
   assert.match(view, /const needsCount = input\.deskIncomplete \? null : needs\.length \+ allBills\.length;/);
   const page = readFileSync(join(process.cwd(), 'app/vendor-dashboard/_components/supplier-today-screen.tsx'), 'utf8');
-  assert.match(page, /tasks=\{view\.needsCount\}/, 'the cover’s count is the view’s needsCount');
+  // Five tabs (owner 1 Dec 2026): the cover is gone; the one title ("N things to do") takes the same view.needsCount.
+  assert.match(page, /todayTitle\(view\.needsCount, view\.needsCount === 0\)/, 'the title’s count is the view’s needsCount');
+  assert.doesNotMatch(page, /tasks=\{/, 'the cover’s count is back on Today');
   assert.doesNotMatch(page, /tasks=\{view\.numbers\.waiting/, 'never the old "waiting on you" number');
 });

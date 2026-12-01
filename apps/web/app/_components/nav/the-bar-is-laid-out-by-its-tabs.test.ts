@@ -48,7 +48,8 @@ test('3, 4 and 5 tabs lay out as 3, 4 and 5 columns', () => {
   }
 });
 
-test('the supplier bar is four tabs in four columns — Today · Clients · Shop · Portfolio', () => {
-  assert.deepEqual(VENDOR_BOTTOM_NAV_ITEMS.map((i) => i.label), ['Today', 'Clients', 'Shop', 'Portfolio']);
-  assert.deepEqual(columns(VENDOR_BOTTOM_NAV_ITEMS), { declared: 4, cells: 4 });
+// 🔁 Five tabs, owner 1 Dec 2026 ("yes to all" on the five-tab drawing): Service cards joins, between Clients and Shop.
+test('the supplier bar is five tabs in five columns — Today · Clients · Service cards · Shop · Portfolio', () => {
+  assert.deepEqual(VENDOR_BOTTOM_NAV_ITEMS.map((i) => i.label), ['Today', 'Clients', 'Service cards', 'Shop', 'Portfolio']);
+  assert.deepEqual(columns(VENDOR_BOTTOM_NAV_ITEMS), { declared: 5, cells: 5 });
 });

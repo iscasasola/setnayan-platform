@@ -671,6 +671,7 @@ test('25 · art is lazy: the No. 1 art, the story rig and the confetti load only
     const statics = [...src.matchAll(/^import\s[^;]*?from\s+['"]([^'"]+)['"]/gm)].filter((m) => !/^import\s+type\s/.test(m[0])).map((m) => m[1]);
     if (f !== 'no1-seal-svg.ts') assert.ok(!statics.includes('./no1-rank-art'), `${f} statically imports the No. 1 art`);
     assert.ok(!statics.includes('./no1-seal-svg'), `${f} statically imports the No. 1 builder`);
+    assert.ok(!statics.includes('./no1-seal-3d'), `${f} statically imports the 3D No. 1 seal (three.js)`);
     assert.ok(!statics.includes('./confetti'), `${f} statically imports the confetti`);
     assert.doesNotMatch(src, /export\s*\{[^}]*\}\s*from\s*'\.\/no1-seal-svg'/, `${f} re-exports the No. 1 builder`);
   }
@@ -738,4 +739,43 @@ test('28 · No. 1 keeps its curtain stage: the teaser sits on a black-satin ribb
   // the 15 s No. 1 video vs 10 s, looping on its 0.5 s dip to dark
   assert.match(rig, /export const REVEAL_S = 15;/);
   assert.match(rig, /export const LOOP_DIP_S = 0\.5;/);
+});
+
+/* ── owner 1 Dec 2026, "Yes, that split": the Carmina 3D No. 1 seal in the BIG places only ───────────────────────── */
+
+test('27 · the Carmina No. 1 seal: the moment and the plaque wear it, every small badge keeps the flat art', async () => {
+  const plaque = stripComments(readFileSync(join(DIR, 'seal-plaque.tsx'), 'utf8'));
+  // fetched on the No. 1 tap only, after the flat art (which stays if WebGL cannot start)
+  assert.match(plaque, /await import\(\s*(?:\/\*.*?\*\/\s*)?'\.\/no1-seal-3d'\)/, 'the plaque fetches the 3D seal on its tap');
+  assert.ok(plaque.search(/import\([^)]*'\.\/no1-seal-3d'\)/) > plaque.search(/import\([^)]*'\.\/no1-seal-svg'\)/), 'today’s art first, the 3D seal over it');
+  assert.match(plaque, /seal3d\?\.dispose\(\)/, 'the GPU is freed when the plaque closes');
+  // the still feeds the reveal, the flight and Share as the same kind of seal picture they already take
+  assert.match(plaque, /viewBox="0 0 320 304" width="372" height="354"/, 'the still sits in the No. 1 niche box');
+  // the live seal takes over once landed; its still and the drawn sweep step aside
+  const css = readFileSync(join(DIR, 'award.module.css'), 'utf8');
+  assert.match(css, /\.awMnt\[data-award-live3d\] \.awArt > svg,\s*\.awMnt\[data-award-live3d\] \.awHl \{\s*visibility: hidden;/);
+  // nothing outside the plaque names the 3D seal: cards, search, chat and the 32 px sizes keep today's flat art
+  const { execFileSync } = await import('node:child_process');
+  const WEB = join(DIR, '..', '..', '..');
+  const hits = execFileSync('git', ['ls-files', '--', 'app', 'lib', 'components'], { cwd: WEB, encoding: 'utf8' })
+    .split('\n')
+    .filter((f) => /\.(ts|tsx)$/.test(f) && !f.endsWith('.test.ts'))
+    .filter((f) => f !== 'app/_components/award/seal-plaque.tsx' && f !== 'app/_components/award/no1-seal-3d.ts')
+    .filter((f) => /no1-seal-3d|createNo1Seal3d/.test(stripComments(readFileSync(join(WEB, f), 'utf8'))));
+  assert.deepEqual(hits, [], 'only the plaque opens the 3D seal');
+  // the 3D seal keeps what the owner approved: 34 stones, the hanging loop, no V ribbon stubs, the still's gold depth
+  const s3 = stripComments(readFileSync(join(DIR, 'no1-seal-3d.ts'), 'utf8'));
+  assert.match(s3, /const STONES = 34;/);
+  assert.match(s3, /new THREE\.TorusGeometry\(5\.6, 1\.45, 14, 48\)/, 'the hanging loop (bail)');
+  assert.doesNotMatch(s3, /stubs?\b/i, 'no V ribbon stubs');
+  assert.match(s3, /const STILL_EXPOSURE = 0\.66;/, 'the depth of the approved 512 render');
+  assert.match(s3, /ACESFilmicToneMapping/);
+  assert.match(s3, /new THREE\.PMREMGenerator\(renderer\)/);
+  // the 3D seal reads the award's own year: the ribbon digits, laid out as the flat art lays them
+  const { no1YearGlyphs } = await import('./no1-seal-svg');
+  const y = no1YearGlyphs(2027);
+  assert.equal(y.length, 4, 'one outline per digit');
+  assert.ok(y.every((g) => /^translate\([-\d.]+ [-\d.]+\) rotate\([-\d.]+\) scale\(0\.006 -0\.006\)/.test(g.t) && g.d.startsWith('M')));
+  assert.notDeepEqual(no1YearGlyphs(2031), y);
+  assert.deepEqual(no1YearGlyphs(''), []);
 });

@@ -92,6 +92,25 @@ function yearOutlines(year: string | number): string {
     .join('');
 }
 
+/**
+ * The year's Cinzel Bold digit outlines at rest (the ribbon's first pose), in the art's own units: one `{ t, d }` per
+ * digit, `t` an SVG transform list that starts with the glyph centre's `translate(x y)`. The 3D No. 1 seal
+ * (`no1-seal-3d.ts`) raises these on its ribbon, so the 3D seal reads the award's own year too.
+ */
+export function no1YearGlyphs(year: string | number): Array<{ t: string; d: string }> {
+  const str = String(year).replace(/[^0-9]/g, '');
+  if (!str) return [];
+  const SIZE = 6.3;
+  const first = NO1_YEAR_PATH.values.split(';')[0] ?? '';
+  const pos = layOut(str, SIZE, 1.7, cubic(first));
+  const k = r3(SIZE / 1000);
+  return [...str].map((ch, i) => {
+    const [x, y, a] = pos[i]!;
+    const [adv, d] = CINZEL_DIGITS[ch]!;
+    return { t: `translate(${r3(x)} ${r3(y)}) rotate(${r3(a)}) scale(${k} ${-k}) translate(${-adv / 2} 0)`, d };
+  });
+}
+
 /** The No. 1 seal at `size` wide (the art is 320×304). `uid` prefixes every def id — one per copy on a screen. */
 export function no1SealSvg({ anim = true, size = 200, year, uid = 'n1_' }: { anim?: boolean; size?: number; year: string | number; uid?: string }): string {
   let svg = NO1_ART.replace(/§/g, uid).replace('{{YEAR}}', yearOutlines(year));

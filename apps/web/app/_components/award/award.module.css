@@ -684,6 +684,12 @@
   height: 100%;
   display: block;
 }
+/* owner 1 Dec 2026: the Carmina No. 1 seal turns live in the niche — its still underneath and the drawn highlight sweep
+   step aside (the 3D seal carries its own light and glints) */
+.awMnt[data-award-live3d] .awArt > svg,
+.awMnt[data-award-live3d] .awHl {
+  visibility: hidden;
+}
 .awHl {
   position: absolute;
   inset: 0;

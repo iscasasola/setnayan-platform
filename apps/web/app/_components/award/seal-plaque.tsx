@@ -46,6 +46,7 @@ import { SetnayanMark } from '../setnayan-mark-icon';
 import s from './award.module.css';
 import { arcFrames, exitStageAlpha, flightTarget, plaqueLayout } from './fit';
 import type { ConfettiHandle, ConfettiSeed } from './confetti';
+import type { No1Seal3d } from './no1-seal-3d';
 import { glintSpots, logoWatermarkRings, prefixSvgIds } from './plaque-art';
 import { SEAL_TONE, prefersReducedMotion, serializeArt } from './shared';
 
@@ -102,6 +103,17 @@ export type SealPlaqueProps = {
   onShare?: (sealSvg: string) => void;
   onClose: () => void;
 };
+
+/** The Carmina No. 1 still: the story stage's medal size (900 wide), in the shipped art's 320:304 box. */
+const STILL_W = 900;
+const STILL_H = 855;
+/** The still as the seal picture the reveal, the flight and Share already take: an SVG in the No. 1 niche's size. */
+function no1StillSvg(url: string): string {
+  return (
+    '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 320 304" width="372" height="354" ' +
+    `data-award-no1-3d=""><image width="320" height="304" href="${url}" xlink:href="${url}"/></svg>`
+  );
+}
 
 /** v86 the seal stage's gold motes (`.aw-mo`): [left %, top %, delay s]. */
 const MOTES: ReadonlyArray<readonly [number, number, number]> = [
@@ -240,6 +252,7 @@ export function SealPlaque({
     };
     let ov: HTMLCanvasElement | null = null;
     let setLayer: HTMLCanvasElement | null = null;
+    let seal3d: No1Seal3d | null = null;
     let card: HTMLElement | null = null;
 
     // mounted: the seal is held still on the board; only light (and the flowing ribbon / swaying wreath) moves
@@ -258,8 +271,17 @@ export function SealPlaque({
       }
       return out;
     };
+    // the Carmina No. 1 seal turns live in the niche once it has landed (its own glints ride the stones; the drawn
+    // highlight sweep and the still underneath step aside, `data-award-live3d`)
+    const goLive = () => {
+      const host = art.current;
+      if (!seal3d || dead || !host || host.querySelector('canvas')) return;
+      seal3d.live(host, { reducedMotion: prefersReducedMotion() });
+      mount.current?.setAttribute('data-award-live3d', '');
+    };
     // v86: a glint lands on a random visible diamond (No. 1) or stud (others), never on the velvet, at random moments
     const startGlints = () => {
+      goLive();
       if (prefersReducedMotion()) return;
       const glint = () => {
         const mnt = mount.current;
@@ -316,13 +338,33 @@ export function SealPlaque({
     (async () => {
       // No. 1 with no art handed in: fetch it now (this tap), into this copy, with this copy's own ids
       if (lazyNo1) {
+        let yearGlyphs: Array<{ t: string; d: string }> = [];
         try {
-          const { no1Seal } = await import(/* webpackChunkName: "award-no1" */ './no1-seal-svg');
+          const { no1Seal, no1YearGlyphs } = await import(/* webpackChunkName: "award-no1" */ './no1-seal-svg');
           if (dead) return;
           if (art.current) art.current.innerHTML = no1Seal(year ?? '', 'arch', idp);
+          yearGlyphs = no1YearGlyphs(year ?? '');
         } catch {
           // the art could not be fetched: the plaque still opens, with its words
         }
+        // owner 1 Dec 2026 ("Yes, that split"): the moment and the plaque wear the Carmina 3D seal. Its still takes the
+        // flat art's place for the reveal, the flight and Share; once landed it turns live (`goLive`). If WebGL cannot
+        // start here, today's flat art stays — nothing else changes.
+        try {
+          const { createNo1Seal3d } = await import(/* webpackChunkName: "award-no1-3d" */ './no1-seal-3d');
+          if (dead) return;
+          seal3d = createNo1Seal3d(yearGlyphs);
+          const url = seal3d?.still(STILL_W, STILL_H) ?? '';
+          if (url && art.current) art.current.innerHTML = no1StillSvg(url);
+          else {
+            seal3d?.dispose();
+            seal3d = null;
+          }
+        } catch {
+          seal3d?.dispose();
+          seal3d = null;
+        }
+        if (dead) return;
       }
       if (dead) return;
       const svg = prepArt();
@@ -594,6 +636,7 @@ export function SealPlaque({
       window.clearTimeout(confettiT);
       window.clearTimeout(glT);
       cfH?.stop();
+      seal3d?.dispose();
       d.removeEventListener('cancel', onCancelPlaque);
       si.removeEventListener('cancel', onCancelIntro);
       window.removeEventListener('resize', refit);

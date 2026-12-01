@@ -54,7 +54,8 @@ export type UgatEntityType =
   | 'colourgrant'
   | 'march'
   | 'inspirationpart'
-  | 'supplierscan';
+  | 'supplierscan'
+  | 'makersub';
 
 /** Which live count key drives each type node (see lib/ugat/data.ts). */
 export type UgatCountKey = UgatEntityType;
@@ -1060,8 +1061,37 @@ export const UGAT_TYPES: UgatTypeMeta[] = [
       { verb: 'happen at', to: 'TYPE-EVENTS' },
     ],
   },
+  {
+    /**
+     * 💳 MAKER SUBSCRIPTIONS — a maker kept by card renews by itself (owner 2026-12-01, DECISION_LOG 723109bc ·
+     * f22db349; migration 20271374141552; scope MAKER_FREE_TRIAL_CARD_ON_FILE_SCOPE_2026-12-01.md §2.6 "one new
+     * UGAT_TYPES node"). The shop's card saved through Maya Vault (`vendor_payment_cards`, never a card number), one row
+     * per shop per maker (`vendor_maker_subscriptions`), and the 30-day notice of a maker price rise
+     * (`vendor_maker_price_notices`). The term itself stays an order (TYPE-ORDERS); this node only says it renews.
+     */
+    id: 'TYPE-MAKER-SUBS',
+    type: 'makersub',
+    name: 'Maker subscriptions',
+    blurb: 'a maker kept by card renews by itself — the card is Maya’s token, the term is still an order',
+    countKey: 'makersub',
+    icon: 'tag',
+    color: 'var(--ug-e-makersub)',
+    colorBg: 'var(--ug-e-makersub-bg)',
+    table: 'vendor_maker_subscriptions',
+    x: 1240,
+    y: 980,
+    fields: [
+      { key: 'fk', name: 'vendor_profile_id', note: '→ vendor_profiles; UNIQUE with tool_sku — once per shop per maker (the month SKU)' },
+      { key: 'fk', name: 'card_id', note: '→ vendor_payment_cards (Maya customer id + card token, service-role only; last four and type readable)' },
+      { key: '', name: 'agreed_price_php', note: 'what it was charged last — a renewal inside a price notice’s 30 days keeps it' },
+      { key: '', name: 'auto_renew · renewal_off_at', note: 'Turn off renewal: open to the end of what was paid, nothing more charged' },
+    ],
+    edges: [
+      { verb: 'renew a maker for', to: 'TYPE-VENDORS' },
+      { verb: 'are paid as', to: 'TYPE-ORDERS' },
+    ],
+  },
 ];
-
 
 export const UGAT_TYPE_BY_ID: Record<string, UgatTypeMeta> = Object.fromEntries(
   UGAT_TYPES.map((t) => [t.id, t]),
@@ -1116,6 +1146,12 @@ export const UGAT_TYPE_VOCAB: Record<
     icon: 'tag',
     color: 'var(--ug-e-supplierscan)',
     colorBg: 'var(--ug-e-supplierscan-bg)',
+  },
+  makersub: {
+    label: 'Maker subscription',
+    icon: 'tag',
+    color: 'var(--ug-e-makersub)',
+    colorBg: 'var(--ug-e-makersub-bg)',
   },
   community: {
     label: 'Group',

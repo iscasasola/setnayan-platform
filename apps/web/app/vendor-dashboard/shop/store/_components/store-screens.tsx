@@ -51,7 +51,7 @@ import {
   buyPressWords,
   isMakerBuy,
   isMakerStoreTool,
-  makerPriceWords,
+  makerCatalogPriceWords,
   makerRunsToWords,
   MAKER_PAY_WORDS,
   MAKER_RENEW_WORDS,
@@ -852,7 +852,7 @@ function ToolItem({ d, toolKey }: { d: StoreData; toolKey: string }) {
           )}
         </div>
       ) : null}
-      <ItemStrip cells={[{ k: 'Price', v: priceWord(s) }, { k: 'Works in', v: tool.shelves.map((p) => WIDGET_SHELF_WORD[p]).join(' · ') }, { k: 'For', v: forWord(tags) }]} />
+      <ItemStrip cells={[{ k: 'Price', v: isMakerStoreTool(tool.key) ? makerCatalogPriceWords(tool.key, d.tools, php, false) : priceWord(s) }, { k: 'Works in', v: tool.shelves.map((p) => WIDGET_SHELF_WORD[p]).join(' · ') }, { k: 'For', v: forWord(tags) }]} />
       <ToolSection label="What it adds to your shop" data="store-adds">
         <ul className="sn-frame px-4 py-1">
           {addsOf(tool.key, tool.line).map((x) => (
@@ -889,7 +889,7 @@ function ToolItem({ d, toolKey }: { d: StoreData; toolKey: string }) {
       <ToolSection label="Information" data="store-info">
         <InfoTable
           rows={[
-            { k: 'Price', v: s.kind === 'buy' ? (isMakerBuy(s) ? makerPriceWords(s, php) : `${php(s.price)} one-time`) : priceWord(s) },
+            { k: 'Price', v: isMakerStoreTool(tool.key) ? makerCatalogPriceWords(tool.key, d.tools, php, true) : s.kind === 'buy' ? `${php(s.price)} one-time` : priceWord(s) },
             { k: 'Renewal', v: maker ? 'You pay each month or year; nothing renews by itself' : paid ? 'None — paid once' : 'None — free' },
             { k: 'Suggested for', v: tags.length ? tags.map((t) => t.label).join(', ') : forWord(tags) },
             ...(statusWord(a) ? [{ k: 'Status', v: statusWord(a)! }] : []),
@@ -932,7 +932,6 @@ function InfoTable({ rows }: { rows: readonly { k: string; v: string }[] }) {
 function priceWord(s: ReturnType<typeof toolStatus>): string {
   if (s.kind === 'no_card') return priceWord(s.prior);
   if (s.kind === 'buy') return isMakerBuy(s) ? perPeriodWords(s.price, 'month', php) : php(s.price);
-  if (s.kind === 'owned' && s.until) return makerRunsToWords(s.until);
   if (s.kind === 'owned' || s.kind === 'resubscribe') return 'Owned';
   if (s.kind === 'free' || s.kind === 'verify') return 'Free';
   if (s.kind === 'pending') return 'In review';

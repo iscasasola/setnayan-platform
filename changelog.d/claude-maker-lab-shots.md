@@ -4,4 +4,6 @@ Follow-up to #8607 (the makers are paid by the month or the year, on Pro or Ultr
 
 The 390 and 1280 shots, before (`main` before #8607) and after, are in `build-sessions/shots-maker-subscriptions/`.
 
+**Fix (found in the shots):** on a maker's page during a paid term, the Price cell in the strip and the Price row under Information said "Runs to <date>". They now always show the catalog price: the month in the strip, "<month>/month or <year>/year" under Information. The run date stays only in the top card. The new helper is `makerCatalogPriceWords` (`lib/supplier-store.ts`). Guard: test 7 in `lib/makers-are-monthly-or-yearly.test.ts`.
+
 SPEC IMPACT: None.

@@ -115,8 +115,8 @@ test('3 · the name line: name, serif title, counts, Show & sort, then ONE house
       invited: 1,
       sortSlot: createElement('button', { type: 'button', 'data-sort': '' }, 'Show & sort'),
       pinRow: false,
-      children: createElement('p', null, 'list'),
-    }),
+    } as Omit<React.ComponentProps<typeof HomeProfile>, 'children'> as React.ComponentProps<typeof HomeProfile>,
+    createElement('p', null, 'list')),
   );
   const line = html.slice(html.indexOf('data-home-name-line'));
   const at = (re: RegExp) => line.search(re);

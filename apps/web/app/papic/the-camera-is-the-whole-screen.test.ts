@@ -126,10 +126,12 @@ test('4 · the guest camera: the hint is in an ⓘ, the consent is a compact tog
   assert.match(shell, /data-papic-add-credits=""[\s\S]{0,120}fixed bottom-\[max\(1rem,env\(safe-area-inset-bottom\)\)\] right-\[max\(1rem,var\(--sn-safe-r\)\)\][^"]*min-h-11/, 'Add credits is not the 44 px button at the bottom-right corner the camera keeps clear');
 });
 
-test('5 · 📷 a seat on the one camera: no guest-only rows — no consent line, no challenge pill, no face step', async () => {
+test('5 · 📷 a seat on the one camera: no guest-only rows — no consent line, no face step (challenges come from its page)', async () => {
   const html = await guestCamera(SEAT_MODE);
   assert.doesNotMatch(html, /data-camera-share=""/, 'the guest consent line draws on a seat camera');
-  assert.doesNotMatch(html, /data-tour="camera-challenge"/, 'the guest challenge pill draws on a seat camera');
+  // 🏆 Live fault 1 Dec 2026: a seat DOES show its event's challenges — read by the seat page (`seatChallenges`), never
+  // fetched from the guest session. With no board handed in, no pill draws (held by seat-camera-shows-challenges.test.ts).
+  assert.doesNotMatch(html, /data-camera-challenge/, 'a seat with no board handed in drew a challenge pill');
   assert.doesNotMatch(html, /Add your face so your photos find you/, 'the guest face step draws on a seat camera');
   assert.match(html, /aria-label="How the shutter works"/, 'the seat camera lost the shutter ⓘ');
   assert.match(html, /data-camera-exit=""/, 'the seat camera has no ✕');

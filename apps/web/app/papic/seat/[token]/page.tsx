@@ -21,6 +21,13 @@ import { papicGuestBuyEnabled } from '@/lib/papic-guest-buy-flag';
 import { envFlagEnabled } from '@/lib/env-flag';
 import { CAMERA_BRIDGE_SHOWN_ON_CAMERA } from '@/lib/hidden-guest-extras';
 import { papicCameraChapter } from '@/lib/papic-chapter.server';
+import { captureWindowState } from '@/lib/papic-window';
+import { eventAcceptsNewCaptures } from '@/lib/event-accepts-captures';
+import { seatGateWords } from '@/lib/papic-guest-gate-words';
+import { fetchSeatChallenges } from '@/lib/papic-games';
+import { fetchPauseState, isPaused } from '@/lib/papic-challenge-pause';
+import { eventWordsForEvent } from '@/app/[slug]/_lib/event-words';
+import { SeatCameraClosed } from './_components/seat-camera-closed';
 
 // Papic · seat capture (public, claimer-only)
 //
@@ -101,15 +108,35 @@ export default async function PapicSeatPage({ params, searchParams }: Props) {
   // is read on the admin client. Defensive: pre-migration the papic_style column
   // is absent → error (not throw) → asPapicStyle falls back to ORIG.
   const admin = createAdminClient();
-  const [{ data: styleRow, error: styleErr }, pro] = await Promise.all([
+  const [{ data: styleRow, error: styleErr }, pro, acceptsCaptures, { data: seatMore }] = await Promise.all([
     admin
       .from('events')
       .select(`papic_style, papic_face_mode, event_type, slug, display_name, ${HERO_MONOGRAM_COLUMNS}, logo_wanted, invite_theme, role_palette`)
       .eq('event_id', seat.event_id as string)
       .maybeSingle(),
     cameraProFor(admin, seat.event_id as string),
+    // Fails OPEN inside, like the shutter's own check — a read failure never closes a live camera.
+    eventAcceptsNewCaptures(admin, seat.event_id as string).catch(() => true),
+    // The seat's own window and guest, on the admin client once RLS above proved this is the claimer's seat.
+    admin.from('paparazzi_seats').select('guest_id, valid_from, valid_until').eq('seat_id', seat.seat_id as string).maybeSingle(),
   ]);
+  const more = (seatMore ?? {}) as { guest_id?: string | null; valid_from?: string | null; valid_until?: string | null };
   if (styleErr) console.error('[supabase-error] app/papic/seat/[token]/page.tsx · from:events.select', styleErr);
+  const hubSlug = hubSlugOf((styleRow as { slug?: string | null } | null)?.slug);
+  const eventName = ((styleRow as { display_name?: string | null } | null)?.display_name as string | null) || 'this event';
+
+  // 📷 CLOSED SAYS SO BEFORE THE FIRST SHOT (live fault 1 Dec 2026). The shutter's own fence (`recordSeatCapture`)
+  // refuses outside the seat's window and on a put-away event; a camera drawn anyway took the shot and then could not
+  // send it. The same two rules, asked here first — a courtesy, the record step still enforces.
+  const windowState = captureWindowState(more.valid_from ?? null, more.valid_until ?? null);
+  const gate: 'not_started' | 'closed' | 'put_away' | null = !acceptsCaptures
+    ? 'put_away'
+    : windowState === 'open'
+      ? null
+      : windowState;
+  if (gate) {
+    return <SeatCameraClosed words={seatGateWords(gate, more.valid_from ?? null, eventName)} hubSlug={hubSlug} />;
+  }
 
   const eventStyle = asPapicStyle(
     (styleRow as { papic_style?: string } | null)?.papic_style,
@@ -152,10 +179,9 @@ export default async function PapicSeatPage({ params, searchParams }: Props) {
 
   // 📷 THE CHAPTER THIS CAMERA SHOOTS INTO (owner 2026-11-01): the event's chapter now, only when this claimer may
   // shoot into it (the database's own refusal — its window and its photo rule). Null = the whole event, as before.
-  const { data: seatGuest } = await admin.from('paparazzi_seats').select('guest_id').eq('seat_id', seat.seat_id as string).maybeSingle();
   const chapter = await papicCameraChapter(admin, {
     eventId: seat.event_id as string,
-    guestId: ((seatGuest as { guest_id?: string | null } | null)?.guest_id as string | null) ?? null,
+    guestId: more.guest_id ?? null,
     userId: user.id,
   });
 
@@ -169,7 +195,27 @@ export default async function PapicSeatPage({ params, searchParams }: Props) {
     tint: cameraDressTintOfEvent(pro, dressRow),
     logo: pro && dressRow ? <EventMonogram event={dressRow} size="lg" /> : null,
   };
-  const hubSlug = hubSlugOf((styleRow as { slug?: string | null } | null)?.slug);
+
+  // 🏆 THE EVENT'S CHALLENGES ON THIS CAMERA (live fault 1 Dec 2026 — the owner's own camera showed none while his
+  // board held twenty). Read once here; drawn as prompts for the next shot. A failed read draws no pill (null).
+  let organizer: string | null = null;
+  let eventWord: string | null = null;
+  try {
+    const w = await eventWordsForEvent(seat.event_id as string);
+    organizer = w.organizer;
+    eventWord = w.eventWord;
+  } catch {
+    /* neutral words — never a raw token */
+  }
+  const [board, pause] = await Promise.all([
+    fetchSeatChallenges(admin, {
+      eventId: seat.event_id as string,
+      guestId: more.guest_id ?? null,
+      words: { organizer, eventWord },
+    }),
+    fetchPauseState(admin, seat.event_id as string),
+  ]);
+  const seatChallenges = board.measured ? { missions: board.missions, paused: isPaused(pause) } : null;
 
   return (
     <>
@@ -177,7 +223,7 @@ export default async function PapicSeatPage({ params, searchParams }: Props) {
         /* Standalone and full screen: the camera IS the page (no scroll — CameraPageLock). */
         embedded={false}
         guestName=""
-        eventName={((styleRow as { display_name?: string | null } | null)?.display_name as string | null) || 'this event'}
+        eventName={eventName}
         eventId={(seat.event_id as string) ?? ''}
         /* A seat's shots carry the seat token (the seat lane), never a guest's owner tag. */
         uploadOwner={null}
@@ -199,6 +245,7 @@ export default async function PapicSeatPage({ params, searchParams }: Props) {
         photoMark={photoMarkOfEvent(dressRow, pro)}
         chapter={chapter}
         seat={{ token, geoEnabled, isAnon: Boolean(user.is_anonymous) }}
+        seatChallenges={seatChallenges}
       />
       {bridgeEnabled ? (
         <CameraBridgePanel

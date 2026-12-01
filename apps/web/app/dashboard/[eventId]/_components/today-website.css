@@ -606,6 +606,8 @@ html.dark [data-home-first-screen] .sg-row.hc-card {
 [data-home-first-screen] .hc-ecard-num {
   display: inline-flex;
   align-items: center;
+  /* A flex row drops the space between the figure and its word — the gap puts it back ("163 days", never "163days"). */
+  column-gap: 4px;
   min-height: 44px;
   color: inherit;
   text-decoration: none;

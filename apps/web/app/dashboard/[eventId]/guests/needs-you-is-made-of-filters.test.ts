@@ -43,9 +43,9 @@ test('1 · To invite · No reply · Asking to join, on top of the list, nobody t
   assert.ok(needs, 'the "Needs you" group is not drawn');
   assert.ok(html.indexOf('data-guests-needs-you=""') < html.indexOf('data-guest-section='), '"Needs you" is not above the list');
   assert.match(needs, /data-needs-you-head="toinvite"[^]*?<span[^>]*>2</, 'To invite does not count its two');
-  assert.match(needs, /data-needs-you-head="awaiting"[^]*?<span[^>]*>1</, 'No reply does not count its one (the invited, unanswered)');
+  assert.match(needs, /data-needs-you-head="none"[^]*?<span[^>]*>1</, 'No reply does not count its one (the invited, unanswered)');
   // 💌 ONE "no reply" (batch 1 Dec 2026): the head's number IS the count line's "N no reply" — one function, one set.
-  const line = /<button[^>]*data-reply-filter="awaiting"[^>]*>([\s\S]*?)<\/button>/.exec(html);
+  const line = /<button[^>]*data-reply-filter="none"[^>]*>([\s\S]*?)<\/button>/.exec(html);
   assert.ok(line, 'the count line has no "no reply" door on the same filter as the head');
   assert.equal(line![1]!.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim(), '1 no reply', 'the count line and the No reply head disagree');
   assert.equal(count(needs, /data-needs-you-row="n[12]"/g), 2);
@@ -70,12 +70,12 @@ test('2 · hidden when nothing needs them, and under a search or Select', async 
 
 test('3 · built from the shipped Show filters — no new rule', () => {
   assert.match(SCREEN, /const needToInvite = needsYouOn \? roster\.filter\(\(g\) => replyFilterMatches\(g, 'toinvite'\)\) : \[\];/);
-  assert.match(SCREEN, /const needNoReply = needsYouOn \? roster\.filter\(\(g\) => replyFilterMatches\(g, 'awaiting'\)\) : \[\];/);
-  // …and the count line's "no reply" is the SAME filter's count (`rosterStats().awaiting`), not a second rule.
-  assert.match(SCREEN, /wordDoor\('awaiting', shownStats\.awaiting, 'gs-none'/, 'the count line counts "no reply" its own way');
-  assert.match(LIB, /export function awaitsReply\([^]*?return hasNotAnswered\(g\) && !isToInvite\(g\);/, '"no reply" is no longer "not answered, not still to invite"');
-  assert.match(LIB, /if \(f === 'awaiting'\) return awaitsReply\(g\);/);
-  assert.match(LIB, /awaiting: guests\.filter\(\(g\) => replyFilterMatches\(g, 'awaiting'\)\)\.length,/);
+  assert.match(SCREEN, /const needNoReply = needsYouOn \? roster\.filter\(\(g\) => replyFilterMatches\(g, 'none'\)\) : \[\];/);
+  // …and the count line's "no reply" is the SAME filter's count (`rosterStats().none`), not a second rule.
+  assert.match(SCREEN, /wordDoor\('none', shownStats\.none, 'gs-none'/, 'the count line counts "no reply" its own way');
+  assert.match(LIB, /export function awaitsReply\([^]*?return unanswered\(g\) && !isToInvite\(g\);/, '"no reply" is no longer "not answered, not still to invite"');
+  assert.match(LIB, /return f === 'none' \? awaitsReply\(g\) : g\.rsvp_status === f;/);
+  assert.match(LIB, /none: guests\.filter\(\(g\) => replyFilterMatches\(g, 'none'\)\)\.length,/);
   assert.match(SCREEN, /const needsYouOn = gview === 'list' && measured && !empty && !q && !filtered && !selectMode && !asking;/);
   assert.match(SCREEN, /onSeeAll=\{pickReply\}/, '"See all" is not the shipped filter door');
 });

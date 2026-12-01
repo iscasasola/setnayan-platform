@@ -1569,6 +1569,7 @@ export default async function EventHomePage({
                 daysOut={facts.daysOut}
                 daysToGo={facts.daysToGo}
                 guestStats={facts.guestStats}
+                guestReplies={{ noReply: homeRoster.none, toInvite: homeRoster.toInvite }}
                 guardMoney={guardMoney}
               />
             </div>
@@ -1635,6 +1636,7 @@ export default async function EventHomePage({
                 daysOut={facts.daysOut}
                 daysToGo={facts.daysToGo}
                 guestStats={facts.guestStats}
+                guestReplies={{ noReply: homeRoster.none, toInvite: homeRoster.toInvite }}
                 guardMoney={guardMoney}
               />
             </div>

@@ -54,11 +54,11 @@ test('one summary: the total, Send N invites, the bar, the three reply words —
   const stats = rosterStats(GUESTS);
   assert.match(sum!, new RegExp(`data-count="gs-total"[^>]*>${stats.total}<`), 'the total is not the list’s own');
   assert.match(words(sum!), new RegExp(`^${stats.total} guests`), 'the summary does not open on "N guests"');
-  // 💌 1 Dec 2026 (simpler event dashboard, G1): "no reply" is the invited who have not answered (`awaiting`, the SAME set
+  // 💌 "no reply" is the invited who have not answered (`none` = `awaitsReply`, owner 2026-12-02; the SAME set
   // "Needs you" heads No reply with); a guest still to invite is its own word, so the words still add up to "N guests".
   assert.ok(stats.toInvite > 0, 'the fixture has nobody to invite — the "to invite" word is untested');
-  assert.equal(stats.yes + stats.no + stats.toInvite + stats.awaiting + stats.maybe, stats.total, 'the summary’s words no longer add up to "N guests"');
-  for (const [f, n, w] of [['attending', stats.yes, 'coming'], ['declined', stats.no, 'can’t come'], ['toinvite', stats.toInvite, 'to invite'], ['awaiting', stats.awaiting, 'no reply']] as const) {
+  assert.equal(stats.yes + stats.no + stats.toInvite + stats.none + stats.maybe, stats.total, 'the summary’s words no longer add up to "N guests"');
+  for (const [f, n, w] of [['attending', stats.yes, 'coming'], ['declined', stats.no, 'can’t come'], ['toinvite', stats.toInvite, 'to invite'], ['none', stats.none, 'no reply']] as const) {
     const m = new RegExp(`<button[^>]*data-reply-filter="${f}"[^>]*>([\\s\\S]*?)</button>`).exec(sum!);
     assert.ok(m, `"${w}" is not a door`);
     assert.equal(words(m![1]!), `${n} ${w}`);

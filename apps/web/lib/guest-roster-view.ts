@@ -164,7 +164,7 @@ export function invitationWasSent(g: Pick<InviteFacts, 'invitation_sent_at'>): b
 
 /**
  * 💬 HAS THIS GUEST ANSWERED — Attending, Can't come or Maybe, by the guest or marked by the host. Every reply but
- * 'pending' is an answer (the same line `hasNotAnswered` draws for "No reply"). A read that does not carry
+ * 'pending' is an answer (the same line `unanswered` draws under "No reply"). A read that does not carry
  * `rsvp_status` says nothing, so it is never read as an answer.
  */
 export function hasReplied(g: Pick<InviteFacts, 'rsvp_status'>): boolean {
@@ -256,15 +256,11 @@ export function runArrivals<G extends RunGuest>(known: ReadonlySet<string>, late
 }
 
 /**
- * 🔑 "NO REPLY" — ONE DEFINITION, in the owner's words (2026-10-07: *"no reply will
- * show all guest who have not yet answered"*): every counted guest who has not
- * answered, invited or not — never the couple or the celebrants, who are not asked.
- * Home's "no reply" tile and the "no reply" search word read THIS, so the tile's number
- * is exactly the rows its filter shows. Since 1 Dec 2026 the Guests tab splits it in two
- * — "to invite" (`isToInvite`) and "no reply" (`awaitsReply`, invited, no answer yet) —
- * so its count line and "Needs you" never say one guest twice; the two add up to THIS.
+ * A counted guest who has not answered — invited or not — never the couple or the celebrants, who are not asked.
+ * NOT "No reply" on its own and deliberately NOT exported: "No reply" is `awaitsReply` below (owner 2026-12-02), which
+ * takes the guests still to invite out of this. 🔒 lib/one-no-reply-everywhere.test.ts
  */
-export function hasNotAnswered(g: Pick<GuestRow, 'role' | 'rsvp_status' | 'entry_source' | 'passed_away'>): boolean {
+function unanswered(g: Pick<GuestRow, 'role' | 'rsvp_status' | 'entry_source' | 'passed_away'>): boolean {
   return (
     countsTowardEvent(g) &&
     g.rsvp_status === 'pending' &&
@@ -275,26 +271,27 @@ export function hasNotAnswered(g: Pick<GuestRow, 'role' | 'rsvp_status' | 'entry
 }
 
 /**
- * 💌 "NO REPLY" ON THE GUESTS TAB — INVITED, NO ANSWER YET (owner 1 Dec 2026, simpler event dashboard, DECISION_LOG
- * "SIMPLER EVENT DASHBOARD DRAWING APPROVED"; drawing `prototypes/event_dashboard_simpler_2026-12-01/` frame G1, whose
- * "No reply" rows read "Invited · no answer yet" under a "To invite" group of their own). The guests who have not
- * answered (`hasNotAnswered`) and are NOT still waiting for their own invitation (`isToInvite`) — so the Guests count
- * line's "N no reply", the "Needs you" No reply head and its rows are ONE set, and a guest still to invite is said
- * once, as "to invite". A +1 who comes with their guest is invited through them, so they are here once unanswered.
- * `hasNotAnswered` = `isToInvite` (unanswered) + this, exactly (`rosterStats`: `none = toInvite + awaiting`).
- * 🔒 guests/needs-you-is-made-of-filters.test.ts
+ * 🔑 "NO REPLY" — ONE DEFINITION, EVERYWHERE: INVITED GUESTS WHO HAVE NOT REPLIED (owner 2026-12-02, verbatim:
+ * *"yes, invited guests only everywhere"* — DECISION_LOG 2026-12-02, superseding 2026-10-07's "every guest who has not
+ * yet answered"). The guests who have not answered (`unanswered`) and are NOT still waiting for their own invitation
+ * (`isToInvite`): a guest still to invite is said once, as "to invite", and never as "no reply". A +1 who comes with
+ * their guest is invited through them, so they are here once unanswered. Every "No reply" reads THIS through the one
+ * filter key `'none'` (`replyFilterMatches`): the Guests count line and its door, "Needs you", the Show & sort option,
+ * the Map's ? door, the "no reply" search word, Home's tile, the Event Hub's "still quiet", the share sheet and the
+ * receded dashboard's chase line. For the guests that have not answered at all: `toInvite + none`.
+ * 🔒 lib/one-no-reply-everywhere.test.ts · guests/needs-you-is-made-of-filters.test.ts
  */
 export function awaitsReply(
   g: Pick<GuestRow, 'role' | 'rsvp_status' | 'entry_source' | 'passed_away'> & { invitation_sent_at?: string | null },
 ): boolean {
-  return hasNotAnswered(g) && !isToInvite(g);
+  return unanswered(g) && !isToInvite(g);
 }
 
 /**
  * THE COUNTS LINE, from the same list the rows are drawn from. "No reply" =
- * `hasNotAnswered` (every guest who has not answered — a guest still to invite is
- * ALSO "to invite"; the two overlap, owner 2026-10-07); requests and the
- * passed-away are not counted.
+ * `awaitsReply` (invited, no answer yet — a guest still to invite is "to invite"
+ * only; the two never overlap, owner 2026-12-02); requests and the passed-away
+ * are not counted.
  */
 export function rosterStats(guests: readonly GuestRow[]): {
   total: number;
@@ -303,8 +300,6 @@ export function rosterStats(guests: readonly GuestRow[]): {
   none: number;
   maybe: number;
   toInvite: number;
-  /** The Guests tab's "no reply" — invited, no answer yet (`awaitsReply`). `none = toInvite + awaiting`. */
-  awaiting: number;
 } {
   const counted = guests.filter((g) => countsTowardEvent(g));
   return {
@@ -317,8 +312,6 @@ export function rosterStats(guests: readonly GuestRow[]): {
     maybe: guests.filter((g) => replyFilterMatches(g, 'maybe')).length,
     // The carousel's "To invite" door leaves exactly these rows (`replyFilterMatches(g, 'toinvite')` reads `isToInvite`).
     toInvite: counted.filter((g) => isToInvite(g)).length,
-    // 💌 The Guests tab's "no reply" (1 Dec 2026): ITS filter's rows, like the three above.
-    awaiting: guests.filter((g) => replyFilterMatches(g, 'awaiting')).length,
   };
 }
 
@@ -345,9 +338,8 @@ export function toInviteNames(guests: readonly GuestRow[], max = 6): string[] {
  */
 /** `maybe` (22 Nov 2026): a guest who answered Maybe before it was retired (owner 2026-09-30) is kept as they said it —
  *  the summary names them, so its words always add up to "N guests" (Fable review of the built page). */
-/** `awaiting` (1 Dec 2026): the Guests tab's "no reply" — invited, no answer yet (`awaitsReply`); the count line and
- *  "Needs you" narrow to it in place. `none` stays every guest who has not answered (Home, the search word). */
-export type ReplyFilter = 'attending' | 'declined' | 'none' | 'toinvite' | 'maybe' | 'awaiting';
+/** `none` is "No reply" — `awaitsReply`, invited guests who have not replied (owner 2026-12-02). */
+export type ReplyFilter = 'attending' | 'declined' | 'none' | 'toinvite' | 'maybe';
 
 /**
  * 🎠 `toinvite` (owner 2026-10-27, "APPROVED — GUESTS CAROUSEL STYLE A"): the carousel's fourth count, "To invite", is a
@@ -361,8 +353,7 @@ export function replyFilterMatches(
   if (f === null) return true;
   if (!countsTowardEvent(g)) return false;
   if (f === 'toinvite') return isToInvite(g);
-  if (f === 'awaiting') return awaitsReply(g);
-  return f === 'none' ? hasNotAnswered(g) : g.rsvp_status === f;
+  return f === 'none' ? awaitsReply(g) : g.rsvp_status === f;
 }
 
 /**
@@ -875,7 +866,7 @@ export function withTheirPlusOnes<G extends GuestRow>(query: string, hits: reado
 const GUESTS_OF_WORDS = 'guests of ';
 const TO_INVITE_WORDS = ['to invite', 'not invited', 'uninvited', 'invite'];
 const INVITED_WORDS = ['invited', 'sent'];
-/** "No reply" = `hasNotAnswered` — every guest who has not answered yet (owner 2026-10-07). */
+/** "No reply" = `awaitsReply` — invited guests who have not replied (owner 2026-12-02). */
 const NO_REPLY_WORDS = ['no reply', 'pending', 'not replied', 'no answer', 'waiting', 'awaiting'];
 const SIDE_WORDS: Record<string, GuestRow['side']> = {
   bride: 'bride',
@@ -890,7 +881,7 @@ const SIDE_WORDS: Record<string, GuestRow['side']> = {
  * Does `query` match this guest? Empty → yes.
  *
  *   · "to invite" / "invited" → the invite state (not on the guest row's words);
- *     "no reply" → `hasNotAnswered`, every guest who has not answered yet.
+ *     "no reply" → `awaitsReply`, invited guests who have not replied.
  *   · "bride" / "groom" (and "… side") → that side, plus the bride or groom themselves.
  *   · everything else → the ONE shipped matcher, `guestMatchesSearch`: every
  *     name part, the reply in every word for it ("attending", "no reply",

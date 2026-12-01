@@ -102,11 +102,14 @@ async function factsFor(over: {
 }) {
   const { homeFacts } = await import('@/lib/home-facts');
   const { computeGuestStats } = await import('@/lib/guests');
+  const { rosterStats } = await import('@/lib/guest-roster-view');
+  // The page hands Home the list's own counts (`rosterStats`) — the same call here, never a second count.
+  const roster = rosterStats((over.guests ?? []) as never);
   return homeFacts({
     eventDate: over.date ?? null,
     precision: over.precision ?? 'day',
     timezone: 'Asia/Manila',
-    guests: { stats: computeGuestStats((over.guests ?? []) as never), measured: over.measured ?? true },
+    guests: { stats: computeGuestStats((over.guests ?? []) as never), measured: over.measured ?? true, noReply: roster.none, coming: roster.yes },
     money: over.money === undefined ? 'hidden' : over.money,
   });
 }

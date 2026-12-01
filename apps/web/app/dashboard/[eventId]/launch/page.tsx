@@ -133,6 +133,7 @@ import { passCardDesignFrom, passCardsZipFileNameOf } from '@/lib/pass-card';
 import { isHostMemberType } from '@/app/[slug]/_lib/host-scope';
 import { fetchEventViewer, isDelegateWithoutArea } from '@/lib/event-viewer.server';
 import { fetchGuestsByEventMeasured } from '@/lib/guests';
+import { rosterStats } from '@/lib/guest-roster-view';
 import {
   resolveHubStanding,
   resolveHubFacts,
@@ -541,11 +542,17 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
   };
   const eventSlug: string | null = eventRead.slug ?? null;
 
+  /* 🔑 "Still quiet" / "N guests have not replied yet" is "No reply" — the Guests list's ONE count (`rosterStats().none`
+     = `awaitsReply`, invited guests who have not replied; owner 2026-12-02, "invited guests only everywhere"). So
+     `invited` is the guests who were invited or answered, and `invited − replied` IS that count — never a guest still
+     to invite, a request or the passed-away (the old `rows.length` / `!== 'pending'` counted all three). */
+  const hubRoster = rosterStats(guestRead.rows);
+  const hubReplied = hubRoster.yes + hubRoster.no + hubRoster.maybe;
   const guestFacts: HubGuestRead = {
     shared: mayReadGuestList,
     measured: guestRead.measured,
-    invited: guestRead.rows.length,
-    replied: guestRead.rows.filter((g) => g.rsvp_status !== 'pending').length,
+    invited: hubReplied + hubRoster.none,
+    replied: hubReplied,
   };
 
   const standing = resolveHubStanding(eventRead);

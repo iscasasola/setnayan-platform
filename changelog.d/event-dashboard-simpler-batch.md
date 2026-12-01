@@ -11,3 +11,15 @@ Fixes made in the batch:
 - Regenerated `lib/ugat/screens.generated.json` and `scripts/port-control-baseline.json` with their generators; the only removed controls are Today's board pieces cut by the drawing, and Event services moved to Hub › Tools.
 
 SPEC IMPACT: None — implements the approved drawing and the 2026-12-01 decision rows already in the corpus.
+
+## 2026-12-02 · fix(guests): "No reply" means invited guests who have not replied — everywhere
+
+Owner, verbatim: *"yes, invited guests only everywhere"*. Every "No reply" now reads the one function `awaitsReply()` (`lib/guest-roster-view.ts`) through the one filter key `'none'`. A guest still to invite is "to invite", never "no reply". The old `hasNotAnswered` is gone; its building block `unanswered` is private, and the `'awaiting'` key folded back into `'none'`.
+- These now read the one count: Home's "no reply" tile; `homeFacts` (where `noReply`/`coming` are now required, so there is no `GuestStats.pending` fallback); the "no reply" search words; the Show & sort "No reply" option; the Map's ? door; the Guests count line and "Needs you"; and the share sheet's check-in count.
+- The Event Hub's "Still quiet" / "N guests have not replied yet" (`launch/page.tsx`) is invited − replied from `rosterStats`.
+- The receded dashboard's RSVP bar, summary and "N guests haven't replied yet" line (`event-dashboard.tsx`, `lib/rsvp-segments.ts`) now take the list's split. They gain a "to invite" segment.
+- The /activity feed's "awaiting RSVP" (`lib/activity.ts`) now uses the same function.
+- New guard `lib/one-no-reply-everywhere.test.ts`, mutation-checked three ways.
+- Still open: a supplier's view of the couple's guests ("N no reply" in `lib/their-event.ts` / `their-event-parts.tsx`) reads the database brief `get_vendor_event_brief`, which counts every pending row. It needs a brief change.
+
+SPEC IMPACT: None — implements DECISION_LOG 2026-12-02 "OWNER — "NO REPLY" MEANS INVITED GUESTS WHO HAVEN'T ANSWERED, EVERYWHERE." (specs `14e377a4`), which supersedes the 2026-10-07 "not answered" definition.

@@ -1301,7 +1301,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
   const needToInvite = needsYouOn ? roster.filter((g) => replyFilterMatches(g, 'toinvite')) : [];
   // 💌 ONE "no reply" (1 Dec 2026): the head counts the SAME rows the count line's "N no reply" says — `awaitsReply`
   // through its Show filter, invited and no answer yet. A guest still to invite is said once, under To invite.
-  const needNoReply = needsYouOn ? roster.filter((g) => replyFilterMatches(g, 'awaiting')) : [];
+  const needNoReply = needsYouOn ? roster.filter((g) => replyFilterMatches(g, 'none')) : [];
   const sendInNeedsYou = needToInvite.length > 0;
   /** The summary's one action: "Send N invites" (the send run) · "Share" on a one-link event · a quiet line when done. */
   const sendDoor: ReactNode =
@@ -1379,7 +1379,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
             <span aria-hidden> · </span>
           </>
         ) : null}
-        {wordDoor('awaiting', shownStats.awaiting, 'gs-none', RSVP_LIST_WORDS.pending.toLowerCase(), 'wait')}
+        {wordDoor('none', shownStats.none, 'gs-none', RSVP_LIST_WORDS.pending.toLowerCase(), 'wait')}
         {/* 🤷 "· 2 maybe" — only when someone still holds a Maybe from before it was retired, so the words add up to
             "N guests". The same door as the others: a tap shows exactly them. */}
         {shownStats.maybe > 0 ? (

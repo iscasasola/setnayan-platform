@@ -16,7 +16,7 @@ import styles from './guests-screen.module.css';
  *
  * Made ONLY of filters the list already has — no new rule:
  *   · To invite · n      — `isToInvite` (the Show filter `toinvite`); "Send n invites" (the ONE send run) rides its head.
- *   · No reply · n       — the Show filter `awaiting` (`awaitsReply`: not answered, not still to invite) — the SAME set
+ *   · No reply · n       — the Show filter `none` (`awaitsReply`: invited, not answered — owner 2026-12-02) — the SAME set
  *                          the count line's "N no reply" says, so nobody is drawn twice and the two numbers are one;
  *                          "Nudge" opens the same send run on just them.
  *   · Asking to join · n — the requests waiting (Guests ⚙ › Requests to join); only when more than none.
@@ -63,7 +63,7 @@ export function GuestsNeedsYou({
         {toInvite.length > 0 ? <Rows rows={toInvite} line="No invitation yet" filter="toinvite" onSeeAll={onSeeAll} onOpen={onOpen} /> : null}
         {noReply.length > 0 ? (
           <NeedsHead
-            filter="awaiting"
+            filter="none"
             word="No reply"
             count={noReply.length}
             action={
@@ -73,7 +73,7 @@ export function GuestsNeedsYou({
             }
           />
         ) : null}
-        {noReply.length > 0 ? <Rows rows={noReply} line="Invited · no answer yet" filter="awaiting" mark onSeeAll={onSeeAll} onOpen={onOpen} /> : null}
+        {noReply.length > 0 ? <Rows rows={noReply} line="Invited · no answer yet" filter="none" mark onSeeAll={onSeeAll} onOpen={onOpen} /> : null}
         {askingOn && asking ? (
           <div className="flex min-h-11 items-center gap-2 px-4 py-2" data-needs-you-head="asking">
             <span className="min-w-0 flex-1 text-sn-base font-semibold text-ink">

@@ -32,7 +32,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripComments } from '@/lib/strip-comments';
 import type { GuestRow } from '@/lib/guests';
-import { rosterSections, rosterStats, type RosterFacts, hasNotAnswered } from '@/lib/guest-roster-view';
+import { rosterSections, rosterStats, type RosterFacts, replyFilterMatches } from '@/lib/guest-roster-view';
 import { guestRow, renderGuestsScreen } from './render-guests-screen';
 import { renderSetup } from '../../_components/guest-setup/render-setup';
 
@@ -61,10 +61,11 @@ test('the List count and the attending count equal the rendered rows (executed)'
   assert.equal(stats.total, rows.length, 'List N is not the number of rows drawn');
   assert.equal(stats.yes, rows.filter((r) => r.rsvp_status === 'attending').length, 'N attending is not the attending rows');
   assert.equal(stats.yes, 3);
-  // The replies partition everyone; "to invite" OVERLAPS "no reply" (owner 2026-10-07: no reply =
-  // every guest who has not answered, invited or not), so it is not part of the sum.
+  // The replies partition everyone; "to invite" and "no reply" are separate (owner 2026-12-02: "no reply" = invited guests
+  // who have not replied), so both are part of the sum — plus the unanswered guests neither is said of (the couple).
   assert.equal(
-    stats.no + stats.none + stats.yes + rows.filter((r) => r.rsvp_status === 'maybe').length + rows.filter((r) => r.rsvp_status === 'pending' && !hasNotAnswered(r)).length,
+    stats.no + stats.none + stats.toInvite + stats.yes + rows.filter((r) => r.rsvp_status === 'maybe').length +
+      rows.filter((r) => r.rsvp_status === 'pending' && !replyFilterMatches(r, 'none') && !replyFilterMatches(r, 'toinvite')).length,
     rows.length,
   );
   assert.ok(stats.total > 0 && stats.yes > 0, 'a fixture with attending rows counts zero');

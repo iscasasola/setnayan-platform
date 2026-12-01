@@ -98,8 +98,10 @@ test('2 · the tile counts exactly the rows its filter shows — coming and no r
   const noReply = ROWS.filter((r) => rosterSearchMatches('no reply', r, FACTS));
   assert.equal(coming.length, stats.yes, `"coming" shows ${coming.length} rows; the tile says ${stats.yes}`);
   assert.equal(noReply.length, stats.none, `"no reply" shows ${noReply.length} rows; the tile says ${stats.none}`);
-  // The owner's words: EVERY guest who has not answered — an uninvited guest too, never the couple.
-  assert.equal(stats.none, 3);
+  // The owner's words (2026-12-02, superseding 2026-10-07): "invited guests only everywhere" — the two invited, silent
+  // guests; never the guest not yet invited (they are "to invite"), never the couple.
+  assert.equal(stats.none, 2);
+  assert.ok(noReply.every((r) => r.invitation_sent_at), 'a guest never invited is counted as "no reply"');
   assert.ok(noReply.every((r) => r.role !== 'bride' && r.role !== 'groom'), 'the couple are not asked');
   // …and Home's own facts state those same numbers.
   const facts = homeFacts({

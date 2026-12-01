@@ -123,6 +123,26 @@ export function BookedBody({
   }
 
   const { waiting, booked, unpriced, needWhere = 0 } = state.view;
+  // The two words the count line adds beside "N booked" — ONE copy each, said by the face and by the full list alike.
+  const owed = booked.filter((r) => r.pill.text === BOOK_STATUS_PAY).length;
+  const owedWord =
+    owed > 0 ? (
+      <>
+        {' · '}
+        <span className="font-medium text-[rgb(var(--color-warn))]" data-booked-owed="">
+          {formatCount(owed)} waiting for your first payment
+        </span>
+      </>
+    ) : null;
+  const needWhereWord =
+    needWhere > 0 ? (
+      <>
+        {' · '}
+        <span className="font-medium text-[rgb(var(--color-warn))]" data-booked-need-where="">
+          {formatCount(needWhere)} {needWhere === 1 ? 'needs' : 'need'} a chapter
+        </span>
+      </>
+    ) : null;
   return (
     <div data-booked-body="view">
       <style>{BOOKED_CSS}</style>
@@ -149,22 +169,8 @@ export function BookedBody({
           {booked.length > 0 ? (
             <p className={SUB}>
               {formatCount(booked.length)} booked
-              {booked.some((r) => r.pill.text === BOOK_STATUS_PAY) ? (
-                <>
-                  {' · '}
-                  <span className="font-medium text-[rgb(var(--color-warn))]" data-booked-owed="">
-                    {formatCount(booked.filter((r) => r.pill.text === BOOK_STATUS_PAY).length)} waiting for your first payment
-                  </span>
-                </>
-              ) : null}
-              {needWhere > 0 ? (
-                <>
-                  {' · '}
-                  <span className="font-medium text-[rgb(var(--color-warn))]" data-booked-need-where="">
-                    {formatCount(needWhere)} {needWhere === 1 ? 'needs' : 'need'} a chapter
-                  </span>
-                </>
-              ) : null}
+              {owedWord}
+              {needWhereWord}
             </p>
           ) : null}
           {dateChangeUnread ? (
@@ -203,14 +209,7 @@ export function BookedBody({
                   same `isBookedStatus` set, and "3 booked · 9 waiting" read as 3 when Home said 12. A yes still owed its
                   first payment keeps its own pill (owner 2026-11-17, Q10) and is said beside the count, not left out. */}
               {formatCount(booked.length)} booked
-              {booked.some((r) => r.pill.text === BOOK_STATUS_PAY) ? (
-                <>
-                  {' · '}
-                  <span className="font-medium text-[rgb(var(--color-warn))]" data-booked-owed="">
-                    {formatCount(booked.filter((r) => r.pill.text === BOOK_STATUS_PAY).length)} waiting for your first payment
-                  </span>
-                </>
-              ) : null}
+              {owedWord}
               {unpriced > 0 ? (
                 <>
                   {' · '}
@@ -219,14 +218,7 @@ export function BookedBody({
               ) : (
                 ' · every price set'
               )}
-              {needWhere > 0 ? (
-                <>
-                  {' · '}
-                  <span className="font-medium text-[rgb(var(--color-warn))]" data-booked-need-where="">
-                    {formatCount(needWhere)} {needWhere === 1 ? 'needs' : 'need'} a chapter
-                  </span>
-                </>
-              ) : null}
+              {needWhereWord}
             </p>
             {dateChangeUnread ? (
               <p className="mt-1 text-[12.5px] text-ink/70" role="status" data-booked-date-unread="">

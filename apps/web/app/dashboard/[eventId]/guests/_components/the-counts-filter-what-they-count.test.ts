@@ -48,6 +48,9 @@ function roster(n: number): GuestRow[] {
     // Said yes but not counted — a request to join, and the passed-away — in no count, so in no filter.
     guestRow({ guest_id: `req${n}`, rsvp_status: 'attending', entry_source: 'self_added_unlisted' }),
     guestRow({ guest_id: `mem${n}`, rsvp_status: 'attending', passed_away: true }),
+    // 💌 One guest invited and silent in EVERY roster — "no reply" is invited guests only (owner 2026-12-02), so without
+    // a stamped, unanswered guest the no-reply door would count nobody and go untested.
+    guestRow({ guest_id: `w${n}`, rsvp_status: 'pending', invitation_sent_at: '2026-10-01T00:00:00Z' }),
   ];
   for (let i = 0; i < 9 + n; i++) {
     out.push(
@@ -70,6 +73,7 @@ test('1 · each count IS its filter’s rows — and the search words for the sa
   const words: Record<ReplyFilter, string[]> = {
     attending: ['attending', 'accepted', 'coming'],
     declined: ['not coming', 'declined', 'regrets'],
+    // 🔑 "No reply" = invited guests who have not replied (`awaitsReply`, owner 2026-12-02) — the door AND the typed word.
     none: ['no reply', 'pending', 'waiting'],
     // 🎠 The carousel's fourth door (2026-10-27): "To invite" filters to the rows its number counts.
     toinvite: ['to invite', 'not invited'],
@@ -77,9 +81,6 @@ test('1 · each count IS its filter’s rows — and the search words for the sa
     // search-word claim: the word "maybe" also finds a Maybe who does not count toward the event (asking to join,
     // passed away) — the search's own rule, older than this door — while the door, like its siblings, counts who counts.
     maybe: [],
-    // 💌 1 Dec 2026: the Guests tab's "no reply" (invited, no answer yet) is a door, not a search word — the typed
-    // "no reply" keeps the owner's 2026-10-07 meaning (`none`, everyone unanswered).
-    awaiting: [],
   };
   for (let n = 0; n < 6; n++) {
     const r = roster(n);
@@ -90,7 +91,6 @@ test('1 · each count IS its filter’s rows — and the search words for the sa
     assert.equal(stats.none, by('none').length, `roster ${n}: no reply`);
     assert.equal(stats.toInvite, by('toinvite').length, `roster ${n}: to invite`);
     assert.equal(stats.maybe, by('maybe').length, `roster ${n}: maybe`);
-    assert.equal(stats.awaiting, by('awaiting').length, `roster ${n}: no reply (invited)`);
     assert.ok(n === 0 || stats.toInvite > 0, `roster ${n} has nobody to invite — the to-invite door is untested`);
     for (const f of Object.keys(words) as ReplyFilter[]) {
       for (const w of words[f]) {
@@ -100,6 +100,11 @@ test('1 · each count IS its filter’s rows — and the search words for the sa
     // Anti-vacuity: the fixture has guests who are not counted, and replies of every kind.
     assert.ok(r.some((g) => g.entry_source !== 'host_seeded' && g.rsvp_status === 'attending'), `roster ${n} has no uncounted yes`);
     assert.ok(stats.yes > 2 && stats.no > 0 && stats.none > 0);
+    // 🔑 2 Dec 2026 (owner: "invited guests only everywhere"): a guest still to invite is NEVER "no reply" — not the
+    // door, not the typed word — and the two together are every guest who has not answered.
+    const toInvite = new Set(by('toinvite'));
+    assert.ok(by('none').every((id) => !toInvite.has(id)), `roster ${n}: a guest still to invite is counted as "no reply"`);
+    assert.ok(r.filter((g) => rosterSearchMatches('no reply', g, FACTS)).every((g) => !toInvite.has(g.guest_id)), `roster ${n}: the typed "no reply" finds a guest still to invite`);
   }
 });
 
@@ -109,10 +114,12 @@ test('1b · the screen draws each count as a door holding its number; "to invite
   const html = await renderGuestsScreen({ guests: r });
   // 👥 20 Nov (Guests redesign §1): the summary says the list's own words — "5 coming · 1 can’t come · 2 no reply"
   // (`RSVP_LIST_WORDS`, lowercase in the line).
-  // 💌 1 Dec 2026 (simpler event dashboard, G1): "no reply" is the invited who have not answered (`awaiting`), and a guest
-  // still to invite is its own word — the two add up to every guest who has not answered (`none`).
-  assert.equal(stats.toInvite + stats.awaiting, stats.none, '"to invite" and "no reply" no longer add up to everyone unanswered');
-  for (const [f, n, word] of [['attending', stats.yes, 'coming'], ['declined', stats.no, 'can’t come'], ['awaiting', stats.awaiting, 'no reply'], ...(stats.toInvite > 0 ? ([['toinvite', stats.toInvite, 'to invite']] as const) : [])] as const) {
+  // 💌 "no reply" is the invited who have not answered (`awaitsReply`, owner 2026-12-02 — "invited guests only
+  // everywhere"), and a guest still to invite is its own word — the two never overlap.
+  const unanswered = r.filter((g) => replyFilterMatches(g, 'none') || replyFilterMatches(g, 'toinvite')).length;
+  assert.equal(stats.toInvite + stats.none, unanswered, '"to invite" and "no reply" overlap');
+  assert.ok(stats.toInvite > 0 && stats.none > 0, 'the fixture cannot tell "to invite" from "no reply"');
+  for (const [f, n, word] of [['attending', stats.yes, 'coming'], ['declined', stats.no, 'can’t come'], ['none', stats.none, 'no reply'], ...(stats.toInvite > 0 ? ([['toinvite', stats.toInvite, 'to invite']] as const) : [])] as const) {
     const m = new RegExp(`<button[^>]*data-reply-filter="${f}"[^>]*>([\\s\\S]*?)</button>`).exec(html);
     assert.ok(m, `the "${word}" count is not a door`);
     assert.equal(m![1]!.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim(), `${n} ${word}`);

@@ -5,6 +5,7 @@
  * `/dev/bar-lab` (see the page). Client-side because a tab carries its icon
  * component, which cannot cross from a server page.
  */
+import { useSearchParams } from 'next/navigation';
 import { BottomDock, BottomNav } from '@/app/_components/nav/bottom-nav';
 import type { BottomNavItem } from '@/app/_components/nav/types';
 import { accountBarItems } from '@/app/dashboard/(launcher)/_components/account-bottom-nav';
@@ -78,9 +79,11 @@ export function LabBar({
   kind: 'account' | 'shop' | 'event';
   event?: LabEventBar;
 }) {
+  // `?seg=` names People / Memories on the lab's Home, as on `/dashboard` (2 Dec 2026).
+  const seg = useSearchParams()?.get('seg') ?? null;
   const items: BottomNavItem[] =
     kind === 'account'
-      ? accountBarItems(accountBarTabs({ discoverOpen: true }))
+      ? accountBarItems(accountBarTabs({ discoverOpen: true }), { seg })
       : kind === 'shop'
         ? vendorBarItems({ role: 'owner', navSlots: {}, bookingsBadge: 2, threadsBadge: 1 })
         : labEventBarItems(LAB_EVENT, event);

@@ -30,7 +30,7 @@
  */
 
 /** The menus (and the one Hub tool, Prints) that own a settings sheet — Home's is Event Settings. */
-export type SettingsMenu = 'home' | 'guests' | 'hub' | 'prints' | 'memories' | 'suppliers' | 'people' | 'today' | 'customers' | 'services' | 'shop' | 'supplier-hub' | 'portfolio' | 'client' | 'admin';
+export type SettingsMenu = 'home' | 'guests' | 'hub' | 'prints' | 'memories' | 'suppliers' | 'people' | 'today' | 'customers' | 'services' | 'shop' | 'supplier-hub' | 'portfolio' | 'client' | 'admin' | 'myhome';
 
 export type SettingsEntry = {
   /**
@@ -240,6 +240,19 @@ export const SETTINGS_ENTRY: Record<SettingsMenu, SettingsEntry> = {
     line: 'The settings behind this tab.',
     live: true,
     tip: 'The settings behind this tab. Admin-of-admin — team, secrets, switches, business — is under your avatar.',
+  },
+  /**
+   * 🏠 MY HOME ⚙ (owner 2 Dec 2026, DECISION_LOG "MY HOME SIMPLER: YES TO ALL 10" answer 6; drawing
+   * `prototypes/my_home_simpler_2026-12-02/` frame 4): the account's ONE settings place on My Home — Profile, Public
+   * page, Shops, Your story (`lib/home-gear.ts`). ONE mount, at the right end of My Home's name line
+   * (`home-gear-sheet.tsx`). Billing, Appearance and Switch accounts stay behind the top-right photo.
+   */
+  myhome: {
+    door: 'first-row-gear',
+    sheet: 'My Home settings',
+    line: 'Your profile, your public page, your shops and your story.',
+    live: true,
+    tip: 'Billing, Appearance, Help and switching accounts are behind your photo at the top right.',
   },
 };
 

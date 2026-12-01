@@ -1,10 +1,7 @@
 import { getSwitcherData } from '@/app/_components/account-switcher/get-switcher-data';
 import { ownsAShop } from '@/lib/account-bar';
-import { homeSegments, resolveHomeSeg } from '@/lib/home-segments';
-import { readHomeCardCounts, readHomeHandle } from '@/lib/home-profile.server';
-import { resolveRailAccount } from '@/app/_components/frontdoor/rail-data';
-import { waitingRequestCount } from '@/lib/people-roster';
-import { HomeProfile } from '@/app/dashboard/(launcher)/_components/home-profile';
+import { resolveHomeSeg } from '@/lib/home-segments';
+import { readHomeHandle } from '@/lib/home-profile.server';
 import { Unihome } from '@/app/dashboard/(launcher)/_components/unihome';
 import { readUnihomeMemories, readUnihomePeople, readUnihomeShop } from '@/lib/unihome.server';
 import {
@@ -82,7 +79,6 @@ import { eventTypePhotoSrc, eventTypeRepoPhotoSrc } from '@/app/dashboard/(accou
 import { renderableImageSrc } from '@/lib/event-card-art';
 import { displayUrlForStoredAsset } from '@/lib/uploads';
 import { resolveHero } from '@/lib/event-hero';
-import { peopleConnectionsEnabled } from '@/lib/people-connections';
 
 export const metadata = {
   title: 'Home',
@@ -93,7 +89,7 @@ export const metadata = {
  * DECISION_LOG "HOME PAGE v3 APPROVED"), simpler since 2 Dec 2026 (drawing `prototypes/my_home_simpler_2026-12-02/`).
  * Plain `/dashboard` (and `?hub=1`) is the Yours list (`UnihomeHome`), whose landing rules live in `landHome`.
  * `?seg=events` and `?seg=shop` forward to that list (`yoursForwardFor`); `?seg=people` and `?seg=memories` are the
- * shipped People / Memories bodies inside `HomeProfile`. The old full Events board is gone.
+ * People / Memories pages, each with its own top. The old full Events board is gone.
  */
 export default async function HomePage({
   searchParams,
@@ -117,7 +113,6 @@ export default async function HomePage({
   // 21 Oct gate the Shop tab used). No shop to show = no Shop section, never a section that falls back to Events.
   const ownedShop = switcher?.context.shops.find((s) => s.owned) ?? switcher?.context.shops[0] ?? null;
   const ownsShop = switcher ? ownsAShop(switcher.context) && ownedShop !== null : false;
-  const segs = homeSegments({ ownsShop });
   const seg = resolveHomeSeg(one('seg'), { ownsShop });
 
   // 🏠 UNIHOME v5 (owner-approved 23 Nov 2026, DECISION_LOG "UNIHOME v5 APPROVED"): plain `/dashboard` — and
@@ -140,19 +135,15 @@ export default async function HomePage({
     );
   }
 
-  // Only People and Memories reach here: `?seg=events` and `?seg=shop` forwarded to the Yours list above, and every
-  // other `?seg=` is Home. The full Events board that used to answer `?seg=events` is gone (simpler My Home, 2 Dec).
-  const [rail, handle, asking, cards] = await Promise.all([
-    resolveRailAccount(),
-    readHomeHandle(user.id),
-    peopleConnectionsEnabled() ? waitingRequestCount(user.id).catch(() => null) : Promise.resolve(null),
-    ownsShop && ownedShop ? readHomeCardCounts(ownedShop.id) : Promise.resolve(null),
-  ]);
-
-  const body =
-    seg === 'people' ? (
+  // 📄 PEOPLE AND MEMORIES ARE THEIR OWN PAGES (owner 2 Dec 2026, "yes to all 10" answer 8 — DECISION_LOG 2026-12-02
+  // "MY HOME SIMPLER: YES TO ALL 10"; drawing `my_home_simpler_2026-12-02` frame 7): no profile head above them and no
+  // Home sections in their picker — the bar's People and Memories tabs are the way between Home's pages. Each draws its
+  // own top (your name · title · count · sliders · ⚙). Only these two reach here: `?seg=events` and `?seg=shop`
+  // forwarded to the Yours list above, and every other `?seg=` is Home — so the old full Events board and the profile
+  // head that wrapped the sections are gone (simpler My Home cleanup, 2 Dec 2026).
+  if (seg === 'people') {
+    return (
       <PeopleSegment
-        homeSegs={segs}
         searchParams={{
           error: one('error'),
           saved: one('saved'),
@@ -164,28 +155,20 @@ export default async function HomePage({
           ask: one('ask'),
         }}
       />
-    ) : (
-      <MemoriesSegment homeSegs={segs} searchParams={{ tab: one('tab'), event: one('event') }} />
     );
+  }
+  if (seg === 'memories') return <MemoriesSegment searchParams={{ tab: one('tab'), event: one('event') }} />;
+  // Unreachable: `events` and `shop` forwarded above, and any other `?seg=` is Home. Home again, never a blank page.
+  redirect('/dashboard');
+}
 
-  return (
-    <HomeProfile
-      seg={seg}
-      segs={segs}
-      me={{
-        displayName: switcher?.displayName ?? null,
-        email: switcher?.email ?? user.email ?? '',
-        photoUrl: switcher?.photoUrl ?? null,
-        photoFrame: switcher?.photoFrame ?? null,
-      }}
-      handle={handle}
-      eventCount={rail.signedIn ? rail.eventCount : null}
-      asking={asking}
-      cardCount={cards ? cards.cards : null}
-    >
-      {body}
-    </HomeProfile>
-  );
+/** The public page's address, as a person would type it — the host the app is served from (⚙ › Public page). */
+function publicHost(): string {
+  try {
+    return new URL(process.env.NEXT_PUBLIC_APP_URL || 'https://setnayan.com').host.replace(/^www\./, '');
+  } catch {
+    return 'setnayan.com';
+  }
 }
 
 /** How many rows get their own poster and photo read (live first); the rest wear their type's scene, read once. */
@@ -219,6 +202,8 @@ async function UnihomeHome({
   const peopleRead = readUnihomePeople(userId);
   const worthRead = readWorthPlanning(userId).catch(() => null);
   const vocabRead = getEventTypeVocab().catch(() => []);
+  // ⚙ My Home's @handle and Public page (frame 4). It stamps a just-made username seen, and the view says it once.
+  const handleRead = readHomeHandle(userId).catch(() => null);
 
   const membership = (m: 'couple' | 'guest' | 'coordinator') =>
     fetchUserEventsOrReconnect(supabase, userId, m).catch((err: unknown) => {
@@ -337,7 +322,7 @@ async function UnihomeHome({
       : Promise.resolve(null);
 
   // ─── HOME'S ONE WAIT ─────────────────────────────────────────────────────
-  const [shop, people, memories, worth, vocab, ownHero, posters, hubs, helperGrants, coming] = await Promise.all([
+  const [shop, people, memories, worth, vocab, ownHero, posters, hubs, helperGrants, coming, handle] = await Promise.all([
     shopRead,
     peopleRead,
     memoriesRead,
@@ -348,6 +333,7 @@ async function UnihomeHome({
     hubRead,
     helperGrantRead,
     comingRead,
+    handleRead,
   ]);
   const typeHero = new Map(vocab.map((t) => [t.key, eventTypePhotoSrc(t)]));
 
@@ -461,6 +447,8 @@ async function UnihomeHome({
       <Unihome
         me={{ name }}
         switcher={switcher}
+        handle={handle}
+        publicAddress={publicHost()}
         events={events}
         shop={shop}
         people={people}

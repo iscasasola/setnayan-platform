@@ -1127,7 +1127,7 @@ export const TOURS: Record<TourKey, TourDefinition> = {
   customer_account_bar_v2: {
     key: 'customer_account_bar_v2',
     label: 'Your events and the account bar',
-    blurb: 'Your events in one list, your Home’s sections, then Home, Discover and Switch to.',
+    blurb: 'Your events in one list, then Home, People, Memories, Discover and Switch to.',
     slides: [],
     spotlight: {
       steps: [
@@ -1138,18 +1138,22 @@ export const TOURS: Record<TourKey, TourDefinition> = {
           title: 'Yours',
           body: 'Every event you run, help with or are invited to, soonest first. Tap one to open it. The sliders show, sort and find them.',
         },
-        // 🏠 HOME · DISCOVER (owner 11 Nov 2026, "HOME IS THE PROFILE"): the bar is two tabs, and Events · People ·
-        // Shop · Memories are the sections of Home — switched from the pinned row's "Events ▾" (`home-segments`; the
-        // tab row went 17 Nov 2026).
-        {
-          anchor: 'home-segments',
-          title: 'Your sections',
-          body: 'Events ▾ switches to People and Memories — and your shop, if you run one. ＋ Event starts a new one.',
-        },
+        // 🏠 HOME · PEOPLE · MEMORIES · DISCOVER (owner 2 Dec 2026, "MY HOME SIMPLER: YES TO ALL 10"): the bar's four
+        // tabs, walked in the bar's order. The retired "Events ▾" sections stop (`home-segments`) is gone with its picker.
         {
           anchor: 'tab-dashboard',
           title: 'Home',
-          body: 'This page — you, your events and your people. Inside an event, the bar changes to that event’s own.',
+          body: 'Your events and your shop, one list. Inside an event, the bar changes to that event’s own.',
+        },
+        {
+          anchor: 'tab-people',
+          title: 'People',
+          body: 'Everyone you’ve connected with, your groups and loved ones.',
+        },
+        {
+          anchor: 'tab-memories',
+          title: 'Memories',
+          body: 'Every photo from your events, kept by event.',
         },
         {
           anchor: 'tab-',

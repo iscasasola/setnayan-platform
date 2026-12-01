@@ -4,9 +4,10 @@ import { readLogoFrame } from '@/lib/open-shop-logo';
 import { AddYourLogo } from './_components/add-your-logo';
 import { planOfferPath } from '@/lib/supplier-plan-offer';
 import { gateOpenShopLogo } from './gate';
+import { isSafeNext } from '@/lib/safe-next';
 
 /**
- * /open-shop/logo — "Add your logo", the screen RIGHT AFTER "Open my shop" (owner, the 2026-11-06 gate walk, A2).
+ * /open-shop/logo — "Add your logo and cover photo" (the cover since the two-step sign-up, owner 2026-12-01), the screen RIGHT AFTER "Open my shop" (owner, the 2026-11-06 gate walk, A2).
  *
  * The logo used to sit on step 1, where a signed-out person could not upload it at all ("You must be signed in to
  * upload") — owner: *"if it does not want to upload, then it has no use here"*. Here the shop exists and the person
@@ -15,15 +16,17 @@ import { gateOpenShopLogo } from './gate';
  *
  * Saves through My Shop's own logo save (`updateVendorProfileField`, field `logo`) — one writer for one column.
  */
-export const metadata = { title: 'Add your logo' };
+export const metadata = { title: 'Add your logo and cover photo' };
 
 export default async function OpenShopLogoPage({
   searchParams,
 }: {
-  searchParams: Promise<{ plan?: string }>;
+  searchParams: Promise<{ plan?: string; next?: string }>;
 }) {
-  // W1-B21: the plan a supplier picked on /for-suppliers rides through to its offer.
-  const offer = planOfferPath((await searchParams).plan);
+  const { plan, next } = await searchParams;
+  // 🚪 Two steps (owner 2026-12-01): the door lands here first, carrying where it would have gone (`?next=` — Today's
+  // welcome, the plan offer, or Door C's invite screen). Same-origin only (`safeNext`). Without it, W1-B21's `?plan=`.
+  const offer = isSafeNext(next) ? next : planOfferPath(plan);
   // Sign-in, "no shop" and "no name yet" were decided by ./layout.tsx before streaming; same request, same answer.
   const { row } = await gateOpenShopLogo();
 
@@ -45,6 +48,7 @@ export default async function OpenShopLogoPage({
       displayUrl={displayUrl}
       frame={readLogoFrame(row)}
       doneHref={offer ?? '/vendor-dashboard'}
+      cover={{ vendorProfileId: row.vendor_profile_id, storedRefs: (row.portfolio_r2_keys ?? []).filter(Boolean) }}
     />
   );
 }

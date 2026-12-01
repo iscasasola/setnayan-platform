@@ -12,9 +12,8 @@ import {
   resolvePeopleView,
   type PeopleView,
   type PeopleViewGates,
-  HOME_SEG_KEY_PREFIX,
 } from '@/lib/people-views';
-import { HOME_SEG_LABEL, type HomeSeg } from '@/lib/home-segments';
+import { getSwitcherData } from '@/app/_components/account-switcher/get-switcher-data';
 import { offerableRelations, spouseAbsenceNote, type SpouseContext } from '@/lib/people-add';
 import { dependentPeopleEnabled } from '@/lib/dependent-people-flag';
 import { isDataPrivacyControlActive } from '@/lib/data-privacy-controls';
@@ -110,15 +109,15 @@ export type PeopleSearch = {
  * 🏠 PEOPLE, A SECTION OF HOME (owner 11 Nov 2026, "One profile page approve" — DECISION_LOG "HOME PAGE v3 APPROVED").
  * This is the shipped People page's body, MOVED here unchanged from `people/page.tsx` (which now forwards to
  * `/dashboard?seg=people`, every parameter kept): Home (`(launcher)/page.tsx`) renders it under the profile header
- * when `?seg=people`. The one addition: the pinned row's picker also holds Home's sections (`homeSegs`, v3 row 7).
+ * when `?seg=people`.
+ * ↪ 2 Dec 2026 (MY HOME SIMPLER, answer 8): People is its own page again — no profile head above it and no Home
+ * sections in its picker (the bar's People · Memories tabs are how you move). Its top is your name · People · counts ·
+ * sliders · ⚙ (`people-pinned-row.tsx`).
  */
 export async function PeopleSegment({
   searchParams,
-  homeSegs = [],
 }: {
   searchParams: PeopleSearch;
-  /** Home's sections, in order — the picker's "Home" group. */
-  homeSegs?: readonly HomeSeg[];
 }) {
   const showConnections = peopleConnectionsEnabled();
   // Dependents (minors' SPI) surface only when the env flag AND the
@@ -155,7 +154,7 @@ export async function PeopleSegment({
   // same round as the roster instead of one after another (the spouse rule
   // alone was three more trips after the roster had come back).
   const notMarried: SpouseContext = { civilStatus: null, weddingHasHappened: false };
-  const [roster, followCounts, followList, spouseCtx, settings, groupRows] = await Promise.all([
+  const [roster, followCounts, followList, spouseCtx, settings, groupRows, who] = await Promise.all([
     user ? getPeopleRoster(user.id) : Promise.resolve(null),
     user ? getFollowCounts(user.id) : Promise.resolve({ following: null, followers: null }),
     user && view === 'following'
@@ -173,6 +172,9 @@ export async function PeopleSegment({
     user && view === 'samahan'
       ? (async () => readPeopleGroupRows(await createClient(), createAdminClient(), user.id))()
       : Promise.resolve<PeopleGroupRows | null>(null),
+    // 👤 The top's small line — your name (the layout's switcher read, remembered per request: no new trip). Not read =
+    // no line, never "You".
+    user ? getSwitcherData(user.id).then((d) => d.displayName?.trim() || null, () => null) : Promise.resolve(null),
   ]);
 
   // THE PERSON THE LINK NAMES. Somebody on your list → their roster card (`openPerson`). Anybody else →
@@ -213,13 +215,11 @@ export async function PeopleSegment({
   // THE ≡ LIST (owner 2026-10-22 — the dropdown at the top is removed; Groups, Following and Followers sit under
   // the filter button in the thumb row, the seat Guests keeps its groups in). Requests and Loved ones are not
   // in it: they are the "asking you" count and a folded section of the list.
-  // 🏠 Home's sections lead the picker (v3 row 7, "[Segment ▾] holds the segments and each segment's sub-views").
-  const homeGroup = homeSegs.map((k) => ({ key: `${HOME_SEG_KEY_PREFIX}${k}`, label: HOME_SEG_LABEL[k], group: 'Home' }));
+  // ↪ Home's sections no longer lead the picker (2 Dec 2026): the bar holds Home · People · Memories · Discover.
   const inPeople = (o: PickOption): PickOption => ({ ...o, group: o.group ?? 'People' });
   const picker = {
     view: (['connected', 'following', 'followers', 'samahan'] as PeopleView[]).includes(view) ? view : defaultPeopleView(gates),
     options: [
-      ...homeGroup,
       ...options
         .filter((o) => o.key !== 'requests' && o.key !== 'alaga')
         .map((o) => (o.key === 'connected' ? { ...o, label: o.label.replace(/^Connected/, 'Your people') } : o))
@@ -230,7 +230,7 @@ export async function PeopleSegment({
 
   // 📌 THE PINNED ROW'S PICKER (owner 2026-10-28): People · Groups · Following · Followers · Loved ones, as "People ▾" /
   // "Groups ▾" — the same `?view=` keys as the ≡ list and the rail.
-  const pin = { options: [...homeGroup, ...pinnedViewOptions(options).map(inPeople)], settings };
+  const pin = { who, options: pinnedViewOptions(options).map(inPeople), settings };
 
   // LOVED ONES — "Add a loved one" at the head of its own section, its only home (owner 2026-09-28, and
   // 2026-10-22: a folded section in the list, like Family and Friends — a business alaga included).

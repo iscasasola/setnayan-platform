@@ -60,7 +60,8 @@ test('3 · each step names the head; after the shop opened, ✕ goes where its o
   assert.match(wiz, /className="hidden text-sn-base lg:inline"/);
   assert.match(wiz, /step === ACCOUNT_STEP && signInLine \? \(\s*<p className="text-xs lg:hidden"/, 'the sign-in line vanishes between 768 and 1023');
   assert.ok(wiz.indexOf('useOpenShopHead(') < wiz.indexOf('if (sentTo && !hardLoading)'), 'the head hook sits after an early return');
-  assert.match(src(LOGO), /useOpenShopHead\(\{ title: hasSaved \? 'Your logo' : 'Add your logo', line: `\$\{shopName\} is open\.`, leaveTo: doneHref \}\);/);
+  // 🔁 2026-12-01 (owner: "we want logo and cover photo"): the screen names both, until either is in.
+  assert.match(src(LOGO), /useOpenShopHead\(\{ title: anythingIn \? LOGO_AND_COVER_DONE_TITLE : LOGO_AND_COVER_TITLE, line: `\$\{shopName\} is open\.`, leaveTo: doneHref \}\);/);
   assert.match(src(INVITE), /<OpenShopHeadMark title=\{title\} line=\{line\} leaveTo=\{done\} \/>/);
   const layer = src(LAYER);
   assert.match(layer, /if \(head\.leaveTo\) router\.replace\(head\.leaveTo\);/);

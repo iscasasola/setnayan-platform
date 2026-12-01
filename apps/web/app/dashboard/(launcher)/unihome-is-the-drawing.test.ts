@@ -122,7 +122,10 @@ test('4 · Unihome v5’s pieces are gone: jump icons, the parts, the pinned row
   assert.doesNotMatch(css(), /data-account-bar/, 'Home hides the bottom bar again — the drawing shows it');
   assert.doesNotMatch(css(), /\.fd-acct|\.fd-topright/, 'Home hides the photo at the top right');
   assert.match(src, /data-unihome=""/);
-  assert.match(src, /<AccountSwitcher data=\{switcher\} trigger="gear" \/>/, '⚙ must open the shipped sheet until builder C’s lands');
+  assert.match(src, /gear=\{[\s\S]*?<HomeGearSheet/, 'Q6: Home’s ⚙ must open the ⚙ My Home sheet (frame 4)');
+  assert.doesNotMatch(src, /AccountSwitcher/, 'Q6: the old account sheet must not be a second ⚙ on Home — it stays behind the photo');
+  assert.match(page(), /readHomeHandle\(userId\)/, '⚙ › Profile needs the handle, read in Home’s one wait');
+  assert.match(src, /data-home-username-made=""/, 'a just-made username is said once on the face, since the read stamps it seen');
   assert.match(list(), /<SortFace on=\{changed\} \/>/, 'the sliders must be the shipped Show & sort face');
   assert.match(read('_components', 'yours-show-sort.tsx'), /<ShowSortSheet/, 'Show & sort must be the shipped sheet frame');
 });
@@ -151,6 +154,10 @@ test('6 · every old door lands somewhere real', () => {
   assert.equal(yoursFromHash('#nothing'), null);
   for (const part of ['events', 'shop', 'people', 'memories', 'discover'] as const) assert.equal(unihomeHref(part), `/dashboard#${part}`);
   assert.match(list(), /const door = yoursPartDoor\(hash\);\s*if \(door\) \{\s*router\.replace\(door\);/, 'the old part anchors are not forwarded');
+  // 🔁 2 Dec 2026 (MY HOME SIMPLER, part B, answers 2 and 7): the ☰'s doors under Home are the bar's — People · Memories ·
+  // Discover, each its own page; Events and Shop left. Held by `(account)/my-home-pages-lose-the-old-head.test.ts` 4.
+  const shell = read('..', '..', '_components', 'frontdoor', 'front-door-shell.tsx');
+  assert.deepEqual([...shell.matchAll(/data-home-door="([a-z]+)"/g)].map((m) => m[1]), ['people', 'memories', 'discover']);
 });
 
 test('7 · a failed read says so — never 0; "N need you" is drawn only when measured (Q4)', () => {

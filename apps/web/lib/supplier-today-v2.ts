@@ -562,7 +562,7 @@ export function trendingLines(radar: DemandRadar | null, trendingCard: { title: 
   }
   const look = radar?.hasData ? radar.looks[0] : undefined;
   if (look && look.total > 0) {
-    out.push({ key: 't-look', emoji: '🎞', label: `${look.label} is the look right now`, line: 'The style couples near you pick most', button: 'See looks', href: '/vendor-dashboard/shop#analytics' });
+    out.push({ key: 't-look', emoji: '🎞', label: `${look.label} is the look right now`, line: 'The style couples near you pick most', button: 'See looks', href: '/vendor-dashboard/shop/business' });
   }
   if (trendingCard) {
     out.push({ key: 't-card', emoji: '📈', label: `Your ${trendingCard.title} is Trending`, line: 'Share it while it’s hot', button: 'Share it', href: SHARE_PAGE_HREF, tag: badge('Trending Now badge') });

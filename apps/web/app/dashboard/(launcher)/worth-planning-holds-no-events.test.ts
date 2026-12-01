@@ -121,6 +121,8 @@ test('the Worth-planning strip routes its rows through worthPlanningMoments', ()
     1,
     `expected the reader to apply worthPlanningMoments exactly once, found ${calls.length}`,
   );
-  const strip = stripped('_components/year-moments-strip.tsx');
-  assert.match(strip, /await readWorthPlanning\(userId\)/, 'the strip must read its rows through readWorthPlanning');
+  // 🔁 2 Dec 2026 (simpler My Home): the strip is retired; Worth planning lives in the Yours list's Show & sort, and
+  // Home reads its rows through the same one reader.
+  const home = stripped('../../(hub)/dashboard/page.tsx');
+  assert.match(home, /readWorthPlanning\(userId\)/, 'Home must read the Worth planning rows through readWorthPlanning');
 });

@@ -40,10 +40,13 @@ test('the year shelf gates its empty state on whether the read happened', () => 
   assert.match(lib, /readFailed: Boolean\(rowsErr\) \|\| Boolean\(selfErr\)/,
     'the flag must exist — and it must cover BOTH reads, because either one ' +
     'failing produces the same misleading emptiness');
-  const src = read('../(launcher)/_components/year-moments-strip.tsx');
-  assert.match(src, /const \{ moments, readFailed \} = await readWorthPlanning\(userId\);/, 'the strip must read through the one reader');
-  assert.match(src, /unsure=\{readFailed\}/, 'and must gate the sentence');
-  assert.match(src, /We couldn’t load your dates just now/, 'and say so');
+  // 🔁 AND THE SHELF MOVED (simpler My Home, 2 Dec 2026): the strip is retired; Worth planning is a part of the Yours
+  // list's Show & sort sheet. Home turns a failed read with nothing to show into 'unread', and the sheet says so.
+  const home = read('../../(hub)/dashboard/page.tsx');
+  assert.match(home, /worth === null \|\| \(worth\.readFailed && worth\.moments\.length === 0\)\s*\? 'unread'/, 'Home must gate the sentence on the read');
+  const sheet = read('../(launcher)/_components/yours-show-sort.tsx');
+  assert.match(sheet, /worth === 'unread' \? \(/, 'the sheet must branch on the failed read');
+  assert.match(sheet, /Couldn’t read the days worth planning just now/, 'and say so');
 });
 
 test('Your chapters drops the count it could not take', () => {
@@ -68,8 +71,8 @@ test('none of the three lost its genuine empty state', () => {
   // The honest sentence must survive for the person who really has none —
   // replacing it with the error text everywhere would be the opposite defect.
   assert.match(
-    read('../(launcher)/_components/year-moments-strip.tsx'),
-    /Nothing in the year ahead yet/,
+    read('../(launcher)/_components/yours-show-sort.tsx'),
+    /Nothing coming up to plan for yet\./,
     'the shelf lost the honest sentence for somebody who really has none — ' +
       'showing the error text to everybody is the opposite defect',
   );

@@ -31,6 +31,8 @@ import { MemoriesSegment } from '@/app/dashboard/(account)/library/_components/m
 import { daysToGo } from '@/lib/countdown-target';
 import { redirect } from 'next/navigation';
 import { Spotlight } from '@/app/_components/spotlight';
+import { accountAutosurfaceEnabled } from '@/lib/account-autosurface-flag';
+import { AutoSurfacedEvents } from '@/app/dashboard/(account)/_components/autosurfaced-events';
 import { QuietScheduleRefresh } from '@/app/_components/offline-ready/quiet-schedule-refresh';
 import { guestMePath } from '@/lib/offline-copy-addresses';
 import { offlineSavingOpen } from '@/lib/offline-copies';
@@ -465,9 +467,15 @@ async function UnihomeHome({
         memories={memories}
         initial={initial}
         incoming={
-          <IncomingRequests
-            flash={sp.request_error === '1' ? 'error' : sp.inviter_muted === '1' ? 'muted' : sp.request_declined === '1' ? 'declined' : null}
-          />
+          <>
+            <IncomingRequests
+              flash={sp.request_error === '1' ? 'error' : sp.inviter_muted === '1' ? 'muted' : sp.request_declined === '1' ? 'declined' : null}
+            />
+            {/* #7b (gap G5): events auto-surfaced to this account + a one-tap Leave. Flag-gated, so there is ZERO extra
+                query while FEATURE_ACCOUNT_AUTOSURFACE is off (the default). It moved here from the retired full board
+                (simpler My Home, 2 Dec 2026) — it surfaces events, so it lives with Yours. */}
+            {accountAutosurfaceEnabled() ? <AutoSurfacedEvents userId={userId} /> : null}
+          </>
         }
       />
     </>

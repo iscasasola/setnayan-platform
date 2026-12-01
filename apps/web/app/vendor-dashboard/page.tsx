@@ -298,13 +298,26 @@ export default async function VendorOverviewPage({
   // 🔔 The setup row "Get an alert for every new inquiry" is grey once a device of this person gets the alerts.
   const alertsOnP = readAlertsOn(supabase, vendorProfileId, user.id).catch(() => null);
   const shopRowP = readTodayShopRow(supabase, vendorProfileId);
+  const schedulesP = readTodaySchedules(supabase, vendorProfileId, todayIso);
+  // 🧰 Only a shop not yet verified has setup rows. It needs the shop row and the schedules only, so it starts the
+  // moment those land — beside the overview read, never after it (the 8-trips budget, `the-supplier-today-reads-together`).
+  const firstStepsP: Promise<FirstStepsRail | null> = Promise.all([shopRowP, schedulesP])
+    .then(([row, sched]) =>
+      row?.verified
+        ? null
+        : fetchVendorFirstStepsState(supabase, profile, {
+            verified: row ? row.verified : undefined,
+            blocks: sched.complete ? { notAvailable: sched.notAvailableAhead, outside: sched.outside.length } : undefined,
+          }),
+    )
+    .catch(() => null);
 
   let data;
   let shopRow: TodayShopRow | null;
   let schedules: TodaySchedules;
   try {
     [data, shopRow, schedules] = await timer.track('overview-data', () =>
-      Promise.all([fetchVendorOverviewData(supabase, vendorProfileId, profile.services ?? []), shopRowP, readTodaySchedules(supabase, vendorProfileId, todayIso)]),
+      Promise.all([fetchVendorOverviewData(supabase, vendorProfileId, profile.services ?? []), shopRowP, schedulesP]),
     );
   } catch (err) {
     // eslint-disable-next-line no-console
@@ -334,13 +347,7 @@ export default async function VendorOverviewPage({
   const hasLockAsk = needsAnswer.some((c) => c.kind === 'lock_request');
 
   const [firstSteps, payoutReadiness, feeBillsRead, feeEnforced]: [FirstStepsRail | null, PayoutReadiness, Awaited<ReturnType<typeof fetchDueFeeBills>>, boolean] = await Promise.all([
-    // 🧰 Only a shop not yet verified has setup rows.
-    shopRow?.verified
-      ? Promise.resolve(null)
-      : fetchVendorFirstStepsState(supabase, profile, {
-          verified: shopRow ? shopRow.verified : undefined,
-          blocks: schedules.complete ? { notAvailable: schedules.notAvailableAhead, outside: schedules.outside.length } : undefined,
-        }).catch(() => null),
+    firstStepsP,
     hasLockAsk
       ? readSupplierPayoutReadiness({ adminClient: admin, vendorProfileId, vendorUserId: profile.user_id }).catch((): PayoutReadiness => 'unreadable')
       : Promise.resolve<PayoutReadiness>('unreadable'),

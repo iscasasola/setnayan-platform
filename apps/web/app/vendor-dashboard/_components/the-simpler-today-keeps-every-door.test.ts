@@ -392,7 +392,8 @@ test('10 · the page does not grow: one shop-row read for three, the schedules i
   const page = code('app/vendor-dashboard/page.tsx');
   assert.doesNotMatch(page, /\.from\(/, 'the page reads a table itself again — reads live in their modules, counted');
   assert.doesNotMatch(page, /fetchVendorBusinessStartDate|subscription_credit_php/, 'a single-column shop-row read is back');
-  assert.match(page, /fetchVendorFirstStepsState\(supabase, profile, \{\s*verified: shopRow \? shopRow\.verified : undefined,/, 'first steps reads verification_state again');
+  // The setup rows start beside the overview read (8-trips budget): the shop row lands as `row` in that chain.
+  assert.match(page, /fetchVendorFirstStepsState\(supabase, profile, \{\s*verified: row \? row\.verified : undefined,/, 'first steps reads verification_state again');
   const server = code('lib/supplier-today.server.ts');
   assert.equal((server.match(/\.from\('vendor_profiles'\)/g) ?? []).length, 1);
   assert.equal((server.match(/\.from\('vendor_schedule_pools'\)/g) ?? []).length, 1);

@@ -34,7 +34,21 @@ import {
   type AdGoal,
   type PostForPicking,
 } from './plan';
-import { buildPhase, createCampaign, pauseAll, readAdReview, readInsights, setStatus, type CreativeInput } from './graph';
+import {
+  buildGroup,
+  buildPhase,
+  createCampaign,
+  pauseAll,
+  readAdReview,
+  readInsights,
+  readVideo,
+  setStatus,
+  uploadVideo,
+  type CreativeInput,
+} from './graph';
+import { groupUnits, isGroupCreative, parseGroupAds, type GroupAd } from './group';
+import { publicUrlForStoredAsset } from '@/lib/uploads';
+import { R2_BUCKETS } from '@/lib/r2';
 
 type Admin = ReturnType<typeof createAdminClient>;
 
@@ -72,6 +86,9 @@ export type AdRow = AdMoneyRow & {
     image_url?: string | null;
     title?: string;
     b?: { message?: string; image_url?: string | null } | null;
+    /** An ad group (owner 2026-12-01): several ads in this row's ONE ad set — see group.ts. */
+    group_name?: string;
+    ads?: GroupAd[];
   };
   link_url: string | null;
   audience: unknown;
@@ -84,7 +101,7 @@ export type AdRow = AdMoneyRow & {
   meta_campaign_id: string | null;
   meta_test_adset_id: string | null;
   meta_adset_id: string | null;
-  meta_ad_ids: Record<string, { creativeId?: string; testAdId?: string; runAdId?: string }> | null;
+  meta_ad_ids: Record<string, { creativeId?: string; testAdId?: string; runAdId?: string; videoId?: string; thumbnailUrl?: string }> | null;
   link_clicks: number;
   engagements: number;
   reach: number;
@@ -237,6 +254,9 @@ async function activate(call: GraphCall, ids: readonly string[]): Promise<{ ok: 
   return { ok: true };
 }
 
+/** `waiting`: a group's video is still processing on Facebook — it stays next up and is not a failure. */
+export type LaunchResult = { ok: true } | { ok: false; error: string; waiting?: boolean };
+
 /**
  * Build a next-up ad on Meta and (where allowed) start it. The A/B test runs
  * first when the ad has a version B and test days; otherwise it runs straight.
@@ -248,8 +268,9 @@ export async function launchAd(
   s: AdsSettings,
   ad: AdRow,
   now: Date,
-): Promise<{ ok: true } | { ok: false; error: string }> {
+): Promise<LaunchResult> {
   if (!mayCallMeta(s) || !s.ad_account_id) return { ok: false, error: 'Ads are on hold.' };
+  if (isGroupCreative(ad.creative)) return launchGroup(admin, call, pageId, s, ad, now);
   const audience = parseAudience(ad.audience);
   if (!audience) return { ok: false, error: 'The audience is missing.' };
   const a = creativeFor(ad, 'a');
@@ -304,6 +325,147 @@ export async function launchAd(
     return on;
   }
   await saveAd(admin, ad.ad_id, { ...base, status: testing ? 'test_running' : 'running', last_error: null });
+  return { ok: true };
+}
+
+// ── Ad groups: one campaign, ONE ad set, several ads (owner 2026-12-01) ──────
+
+/** An uploaded `ad-media/` key → the public URL Meta fetches, or null. */
+function mediaUrl(key: string | undefined): string | null {
+  if (!key) return null;
+  try {
+    return publicUrlForStoredAsset(`r2://${R2_BUCKETS.media}/${key}`);
+  } catch {
+    return null;
+  }
+}
+
+/** Every video of a group, keyed the way meta_ad_ids keeps it: `<ad key>-<ratio>`. */
+function groupVideos(ads: readonly GroupAd[]): Array<{ unitKey: string; ad: GroupAd; mediaKey: string; ratio: '4x5' | '9x16' }> {
+  return ads.flatMap((ad) =>
+    ad.format === 'video' ? (ad.videos ?? []).map((v) => ({ unitKey: `${ad.key}-${v.ratio}`, ad, mediaKey: v.media_key, ratio: v.ratio })) : [],
+  );
+}
+
+/**
+ * Get every video of a group onto Facebook. The first pass hands Meta the file;
+ * Meta processes it on its own time, so the group stays NEXT UP (nothing is built,
+ * nothing spends) and the next pass looks again. `waiting` is not a failure.
+ */
+async function prepareGroupVideos(
+  admin: Admin,
+  call: GraphCall,
+  s: AdsSettings,
+  ad: AdRow,
+  ads: readonly GroupAd[],
+): Promise<{ ok: true; ids: NonNullable<AdRow['meta_ad_ids']> } | { ok: false; waiting: boolean; error: string }> {
+  const ids: NonNullable<AdRow['meta_ad_ids']> = { ...(ad.meta_ad_ids ?? {}) };
+  let waiting = false;
+  for (const v of groupVideos(ads)) {
+    const have = ids[v.unitKey] ?? {};
+    if (have.videoId && have.thumbnailUrl) continue;
+    let videoId = have.videoId;
+    if (!videoId) {
+      const fileUrl = mediaUrl(v.mediaKey);
+      if (!fileUrl) return { ok: false, waiting: false, error: `${v.ad.name || v.ad.key}: the video cannot be reached.` };
+      const up = await uploadVideo(call, s.ad_account_id!, { name: `Setnayan ${ad.code} ${v.unitKey}`, fileUrl });
+      if (!up.ok) return { ok: false, waiting: false, error: `${v.ad.name || v.ad.key}: ${up.error}` };
+      videoId = up.id;
+      ids[v.unitKey] = { ...have, videoId };
+    }
+    const read = await readVideo(call, videoId);
+    if (!read.ok || read.state === 'processing' || (read.state === 'ready' && !read.thumbnailUrl)) {
+      waiting = true;
+      continue;
+    }
+    if (read.state === 'error') return { ok: false, waiting: false, error: `${v.ad.name || v.ad.key}: Facebook could not process the video.` };
+    ids[v.unitKey] = { ...ids[v.unitKey], videoId, thumbnailUrl: read.thumbnailUrl! };
+  }
+  if (waiting) {
+    await saveAd(admin, ad.ad_id, { meta_ad_ids: ids, last_error: 'Facebook is still getting the video ready. The group starts on the next check.' });
+    return { ok: false, waiting: true, error: 'Facebook is still getting the video ready.' };
+  }
+  return { ok: true, ids };
+}
+
+/**
+ * Build a next-up GROUP on Meta: one campaign, one ad set holding the group's whole
+ * lifetime budget (per day × days, exactly what was reserved against the cap), and
+ * every ad inside it. No A/B test ad set, ever: a second ad set would restart Meta's
+ * learning, and Meta already shows the better ads in the set more.
+ */
+export async function launchGroup(
+  admin: Admin,
+  call: GraphCall,
+  pageId: string,
+  s: AdsSettings,
+  ad: AdRow,
+  now: Date,
+): Promise<LaunchResult> {
+  if (!mayCallMeta(s) || !s.ad_account_id) return { ok: false, error: 'Ads are on hold.' };
+  const audience = parseAudience(ad.audience);
+  if (!audience) return { ok: false, error: 'The audience is missing.' };
+  const ads = parseGroupAds(ad.creative.ads);
+  if (ads.length === 0) {
+    await saveAd(admin, ad.ad_id, { status: 'failed', last_error: 'The group has no ads.' });
+    return { ok: false, error: 'The group has no ads.' };
+  }
+
+  const videos = await prepareGroupVideos(admin, call, s, ad, ads);
+  if (!videos.ok) {
+    if (!videos.waiting) await saveAd(admin, ad.ad_id, { status: 'failed', last_error: videos.error });
+    return { ok: false, error: videos.error, waiting: videos.waiting };
+  }
+  const plan = groupUnits(ads, ad.code, videos.ids, mediaUrl);
+  if (!plan.ok) {
+    await saveAd(admin, ad.ad_id, { status: 'failed', meta_ad_ids: videos.ids, last_error: plan.error });
+    return plan;
+  }
+
+  const camp = await createCampaign(call, s.ad_account_id, { name: `Setnayan ${ad.code}`, goal: ad.goal });
+  if (!camp.ok) {
+    await saveAd(admin, ad.ad_id, { status: 'failed', meta_ad_ids: videos.ids, last_error: camp.error });
+    return camp;
+  }
+  const startsAt = new Date(now.getTime() + 5 * 60 * 1000);
+  const endsAt = new Date(startsAt.getTime() + ad.run_days * DAY_MS);
+  const built = await buildGroup(call, s.ad_account_id, {
+    name: `Setnayan ${ad.code}`,
+    campaignId: camp.id,
+    goal: ad.goal,
+    audience,
+    pageId,
+    netPhp: Number(ad.daily_budget_php) * ad.run_days,
+    startsAt,
+    endsAt,
+    units: plan.units,
+  });
+  if (!built.ok) {
+    await pauseAll(call, [camp.id]);
+    await saveAd(admin, ad.ad_id, { status: 'failed', meta_campaign_id: camp.id, meta_ad_ids: videos.ids, last_error: built.error });
+    return built;
+  }
+  const ids: NonNullable<AdRow['meta_ad_ids']> = { ...videos.ids };
+  for (const [k, m] of Object.entries(built.made)) ids[k] = { ...ids[k], creativeId: m.creativeId, runAdId: m.adId };
+  const base = {
+    meta_campaign_id: camp.id,
+    meta_adset_id: built.adSetId,
+    meta_ad_ids: ids,
+    test_days: 0,
+    starts_at: startsAt.toISOString(),
+    ends_at: endsAt.toISOString(),
+  };
+  if (!mayActivate(s)) {
+    await saveAd(admin, ad.ad_id, { ...base, status: 'paused', last_error: 'Built paused: ads only start on the live site.' });
+    return { ok: true };
+  }
+  const on = await activate(call, [...Object.values(built.made).map((m) => m.adId), built.adSetId, camp.id]);
+  if (!on.ok) {
+    await pauseAll(call, [camp.id]);
+    await saveAd(admin, ad.ad_id, { ...base, status: 'failed', last_error: on.error });
+    return on;
+  }
+  await saveAd(admin, ad.ad_id, { ...base, status: 'running', last_error: null });
   return { ok: true };
 }
 

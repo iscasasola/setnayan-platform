@@ -283,3 +283,156 @@ export async function buildPhase(
   }
   return { ok: true, adSetId: adSet.id, ads };
 }
+
+// ── Ad groups: one ad set, several ads (owner 2026-12-01) ────────────────────
+
+/**
+ * One ad as Meta will build it inside a group's ad set. A group ad becomes one or
+ * more of these: a carousel once per primary text, a video once per file (4:5, 9:16).
+ */
+export type GroupUnit =
+  | { kind: 'image'; unitKey: string; name: string; texts: string[]; headlines: string[]; link: string; imageUrl: string }
+  | {
+      kind: 'carousel';
+      unitKey: string;
+      name: string;
+      text: string;
+      link: string;
+      cards: Array<{ link: string; imageUrl: string; headline: string }>;
+    }
+  | { kind: 'video'; unitKey: string; name: string; texts: string[]; headlines: string[]; link: string; videoId: string; thumbnailUrl: string };
+
+const learnMore = (link: string) => ({ type: 'LEARN_MORE', value: { link } });
+
+/**
+ * Several primary texts / headlines on one ad: Meta's "text options", sent as an
+ * asset_feed_spec with optimization_type DEGREES_OF_FREEDOM. Meta picks the mix per
+ * person; the ad set's learning is not split.
+ */
+function textOptionsSpec(
+  pageId: string,
+  input: { texts: string[]; headlines: string[]; link: string; media: { images: Array<{ url: string }> } | { videos: Array<{ video_id: string; thumbnail_url: string }> } },
+): Record<string, string> {
+  const feed: Record<string, unknown> = {
+    ...input.media,
+    bodies: input.texts.map((text) => ({ text })),
+    link_urls: [{ website_url: input.link }],
+    call_to_action_types: ['LEARN_MORE'],
+    ad_formats: ['images' in input.media ? 'SINGLE_IMAGE' : 'SINGLE_VIDEO'],
+    optimization_type: 'DEGREES_OF_FREEDOM',
+  };
+  if (input.headlines.length) feed.titles = input.headlines.map((text) => ({ text }));
+  return {
+    object_story_spec: JSON.stringify({ page_id: pageId }),
+    asset_feed_spec: JSON.stringify(feed),
+  };
+}
+
+/** The creative for one group unit. One text and one headline go as a plain post; more go as Meta's text options. */
+export function createUnitCreative(
+  call: GraphCall,
+  adAccountId: string,
+  input: { name: string; pageId: string; unit: GroupUnit },
+): Promise<Ok<{ id: string }> | Fail> {
+  const u = input.unit;
+  const path = `/${adAccountId}/adcreatives`;
+  if (u.kind === 'carousel') {
+    const linkData = {
+      link: u.link,
+      message: u.text,
+      child_attachments: u.cards.map((c) => ({
+        link: c.link,
+        picture: c.imageUrl,
+        ...(c.headline ? { name: c.headline } : {}),
+        call_to_action: learnMore(c.link),
+      })),
+      multi_share_optimized: true,
+      multi_share_end_card: false,
+      call_to_action: learnMore(u.link),
+    };
+    return create(call, path, { name: input.name, object_story_spec: JSON.stringify({ page_id: input.pageId, link_data: linkData }) });
+  }
+  const many = u.texts.length > 1 || u.headlines.length > 1;
+  if (u.kind === 'image') {
+    if (many) {
+      return create(call, path, {
+        name: input.name,
+        ...textOptionsSpec(input.pageId, { texts: u.texts, headlines: u.headlines, link: u.link, media: { images: [{ url: u.imageUrl }] } }),
+      });
+    }
+    const linkData: Record<string, unknown> = { link: u.link, message: u.texts[0], picture: u.imageUrl, call_to_action: learnMore(u.link) };
+    if (u.headlines[0]) linkData.name = u.headlines[0];
+    return create(call, path, { name: input.name, object_story_spec: JSON.stringify({ page_id: input.pageId, link_data: linkData }) });
+  }
+  if (many) {
+    return create(call, path, {
+      name: input.name,
+      ...textOptionsSpec(input.pageId, {
+        texts: u.texts,
+        headlines: u.headlines,
+        link: u.link,
+        media: { videos: [{ video_id: u.videoId, thumbnail_url: u.thumbnailUrl }] },
+      }),
+    });
+  }
+  const videoData: Record<string, unknown> = { video_id: u.videoId, image_url: u.thumbnailUrl, message: u.texts[0], call_to_action: learnMore(u.link) };
+  if (u.headlines[0]) videoData.title = u.headlines[0];
+  return create(call, path, { name: input.name, object_story_spec: JSON.stringify({ page_id: input.pageId, video_data: videoData }) });
+}
+
+/** Hand Meta an uploaded video by its public URL; Meta fetches and processes it on its own time. */
+export function uploadVideo(call: GraphCall, adAccountId: string, input: { name: string; fileUrl: string }): Promise<Ok<{ id: string }> | Fail> {
+  return create(call, `/${adAccountId}/advideos`, { name: input.name, file_url: input.fileUrl });
+}
+
+/** Is Meta done with a video, and what still frame does it offer as the thumbnail? */
+export async function readVideo(
+  call: GraphCall,
+  videoId: string,
+): Promise<Ok<{ state: 'ready' | 'processing' | 'error'; thumbnailUrl: string | null }> | Fail> {
+  const res = await call('GET', `/${videoId}`, { fields: 'status,picture' });
+  if (!res.ok) return res;
+  const status = (res.body.status ?? {}) as { video_status?: unknown };
+  const raw = typeof status.video_status === 'string' ? status.video_status : '';
+  const state = raw === 'ready' ? 'ready' : raw === 'error' ? 'error' : 'processing';
+  const thumbnailUrl = typeof res.body.picture === 'string' && /^https:\/\//i.test(res.body.picture) ? res.body.picture : null;
+  return { ok: true, state, thumbnailUrl };
+}
+
+/**
+ * Build a whole group on Meta inside an existing campaign: ONE ad set (the audience,
+ * the dates, one LIFETIME budget) and one creative + one ad per unit. Everything
+ * PAUSED. A creative already made (a retry) is reused, never made twice.
+ */
+export async function buildGroup(
+  call: GraphCall,
+  adAccountId: string,
+  input: {
+    name: string;
+    campaignId: string;
+    goal: AdGoal;
+    audience: AdAudience;
+    pageId: string;
+    netPhp: number;
+    startsAt: Date;
+    endsAt: Date;
+    units: ReadonlyArray<GroupUnit & { creativeId?: string | null }>;
+  },
+): Promise<Ok<{ adSetId: string; made: Record<string, { creativeId: string; adId: string }> }> | Fail> {
+  if (input.units.length === 0) return { ok: false, error: 'The group has no ads.' };
+  const adSet = await createAdSet(call, adAccountId, input);
+  if (!adSet.ok) return adSet;
+  const made: Record<string, { creativeId: string; adId: string }> = {};
+  for (const u of input.units) {
+    let creativeId = u.creativeId ?? null;
+    if (!creativeId) {
+      const cr = await createUnitCreative(call, adAccountId, { name: `${input.name} · ${u.name}`, pageId: input.pageId, unit: u });
+      if (!cr.ok) return { ok: false, error: `${u.name}: ${cr.error}` };
+      creativeId = cr.id;
+    }
+    const ad = await createAd(call, adAccountId, { name: `${input.name} · ${u.name}`, adSetId: adSet.id, creativeId });
+    if (!ad.ok) return { ok: false, error: `${u.name}: ${ad.error}` };
+    made[u.unitKey] = { creativeId, adId: ad.id };
+  }
+  return { ok: true, adSetId: adSet.id, made };
+}

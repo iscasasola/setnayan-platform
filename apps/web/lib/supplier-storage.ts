@@ -412,6 +412,7 @@ export const NOT_SHOP_UPLOAD_ROOTS: Readonly<Record<string, string>> = {
   'locked-qr-proof': 'a buyer’s proof for a locked QR order',
   taxonomy: 'Setnayan’s category art (admin)',
   'social-posts': 'a photo on one of Setnayan’s own Facebook queue posts (admin)',
+  'ad-media': 'a photo or video in one of Setnayan’s own Facebook ad groups (admin)',
   refinements: 'Setnayan’s category art (admin)',
   editorial: 'the couple’s event story',
   'editorial-vendor': 'Setnayan’s editorial feature about a shop (admin)',

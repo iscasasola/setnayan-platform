@@ -90,6 +90,8 @@ const ROOT_CARRIES: Record<string, 'event' | 'thread' | 'order' | 'vendor' | 'us
   // The Social queue's Add photo (29 Nov 2026): `social-posts/<post_id>/` — a post id, NOT a tenancy. It is an
   // admin-only root (ADMIN_ONLY_UPLOAD_ROOTS): the route asks the admin question, and the resolver returns null.
   'social-posts': null,
+  // Facebook ad groups (1 Dec 2026): `ad-media/<draft id>/` — a random draft id, NOT a tenancy. Admin-only root.
+  'ad-media': null,
   papic: null,
   refinements: null,
   taxonomy: null,

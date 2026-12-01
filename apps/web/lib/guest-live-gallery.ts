@@ -419,6 +419,12 @@ export async function getGuestLiveGallery(
  * successful read (empty is a real answer — "nothing yet"); `null` means only
  * that the read FAILED, and the page says so in different words.
  */
+/**
+ * How many of the guest's own shots a full list reads — the camera's "My shots" sheet (`app/papic/guest/page.tsx`)
+ * and, before the day, the Event Hub's "Your shots" row, whose "See all" opens them in place (owner 1 Dec 2026). One
+ * number, so the Hub's "See all" and the camera's sheet hold the same shots.
+ */
+export const OWN_SHOTS_SHOWN = 30;
 export type GuestOwnShot = { id: string; url: string; capturedAt: string | null };
 export type GuestOwnShots = { shots: GuestOwnShot[]; total: number };
 

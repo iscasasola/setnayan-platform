@@ -40,7 +40,12 @@ const ownPath = (href: unknown): href is string => typeof href === 'string' && h
 export function tabForgets(href: string, forgets: readonly string[] | undefined): boolean {
   if (!forgets || forgets.length === 0) return false;
   const path = href.split(/[?#]/)[0]!;
-  return forgets.some((p) => path === p || path.startsWith(`${p}/`));
+  const query = href.split('#')[0]!.split('?')[1] ?? '';
+  return forgets.some((p) =>
+    // 🔁 An entry ending in `?` forgets that ONE page only while it carries a query — the Hub keeps `/launch` (and
+    // its scroll) but never a Maker tool address like `/launch?tool=details&item=background` (F2, 1 Dec 2026).
+    p.endsWith('?') ? path === p.slice(0, -1) && query !== '' : path === p || path.startsWith(`${p}/`),
+  );
 }
 
 /**

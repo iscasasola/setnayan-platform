@@ -4,7 +4,7 @@
 # GENERATED — never hand-edit:
 #   node apps/web/scripts/lint-no-card.mjs --update-baseline
 # A RATCHET: a count may fall, never rise; a file not listed may hold none.
-# 413 files · 932 lines
+# 404 files · 901 lines
 2 apps/web/app/_components/account-switcher/account-switcher.tsx
 4 apps/web/app/_components/alaala/lens-body.tsx
 1 apps/web/app/_components/amendment-builder.tsx
@@ -138,7 +138,6 @@
 1 apps/web/app/[slug]/venue/_components/guest-venue-loader.tsx
 2 apps/web/app/admin/_components/admin-command-palette.tsx
 1 apps/web/app/admin/_components/admin-search-box.tsx
-1 apps/web/app/admin/accounts/_surfaces/demo-vendors-surface.tsx
 11 apps/web/app/admin/accounts/_surfaces/users-surface.tsx
 4 apps/web/app/admin/accounts/_surfaces/vendors-surface.tsx
 1 apps/web/app/admin/accounts/_surfaces/venues-surface.tsx
@@ -156,7 +155,6 @@
 2 apps/web/app/admin/integrations/_components/known-hash-card.tsx
 6 apps/web/app/admin/integrations/page.tsx
 1 apps/web/app/admin/live-studio-channels/page.tsx
-1 apps/web/app/admin/loading.tsx
 1 apps/web/app/admin/menus/_components/menu-registry-editor.tsx
 2 apps/web/app/admin/moodboard-library/_components/library-editor.tsx
 1 apps/web/app/admin/moodboard-library/_components/screen-findings-panel.tsx
@@ -173,7 +171,6 @@
 1 apps/web/app/admin/vendors/[vendorProfileId]/team/page.tsx
 3 apps/web/app/admin/verify/page.tsx
 1 apps/web/app/admin/website-media/page.tsx
-4 apps/web/app/api/v1/page.tsx
 1 apps/web/app/dashboard/(account)/create-event/_components/create-location-picker.tsx
 2 apps/web/app/dashboard/(account)/profile/page.tsx
 4 apps/web/app/dashboard/(launcher)/_components/event-card-menu.tsx
@@ -270,7 +267,7 @@
 2 apps/web/app/dashboard/[eventId]/studio/papic/_components/guest-allotments-choice.tsx
 2 apps/web/app/dashboard/[eventId]/studio/papic/_components/live-wall-controls.tsx
 2 apps/web/app/dashboard/[eventId]/studio/papic/_components/papic-outcome-banners.tsx
-4 apps/web/app/dashboard/[eventId]/studio/papic/couple-challenges-manager.tsx
+1 apps/web/app/dashboard/[eventId]/studio/papic/couple-challenges-manager.tsx
 1 apps/web/app/dashboard/[eventId]/studio/papic/moderation/page.tsx
 1 apps/web/app/dashboard/[eventId]/studio/papic/recap/page.tsx
 1 apps/web/app/dashboard/[eventId]/studio/papic/vendor-challenges-approval.tsx
@@ -290,7 +287,6 @@
 12 apps/web/app/dashboard/[eventId]/studio/save-the-date/_components/StdBuilderClient.tsx
 3 apps/web/app/dashboard/[eventId]/studio/save-the-date/page.tsx
 1 apps/web/app/dashboard/[eventId]/studio/setnayan-ai/_components/setnayan-ai-value.tsx
-1 apps/web/app/dashboard/[eventId]/studio/setnayan-ai/page.tsx
 3 apps/web/app/dashboard/[eventId]/vendors/_components/accordion-lock.tsx
 1 apps/web/app/dashboard/[eventId]/vendors/_components/find-inspiration.tsx
 1 apps/web/app/dashboard/[eventId]/vendors/_components/find-thumb-row.tsx
@@ -305,7 +301,7 @@
 1 apps/web/app/dashboard/[eventId]/vendors/[vendorId]/workspace/_components/quote-bridge.tsx
 1 apps/web/app/dashboard/[eventId]/vendors/[vendorId]/workspace/_components/self-added-contact-card.tsx
 1 apps/web/app/dashboard/[eventId]/vendors/[vendorId]/workspace/_components/working-folder-notes.tsx
-20 apps/web/app/dashboard/[eventId]/vendors/[vendorId]/workspace/page.tsx
+19 apps/web/app/dashboard/[eventId]/vendors/[vendorId]/workspace/page.tsx
 6 apps/web/app/dashboard/[eventId]/vendors/packages/[bookingId]/page.tsx
 1 apps/web/app/dashboard/[eventId]/vendors/page.tsx
 1 apps/web/app/dashboard/[eventId]/website/_components/apply-pro-sheet.tsx
@@ -319,14 +315,12 @@
 1 apps/web/app/dashboard/[eventId]/website/our-story/milestones-field.tsx
 1 apps/web/app/dev/avatar-sheet-lab/sheet-lab.tsx
 1 apps/web/app/dev/bar-lab/[[...path]]/page.lab.tsx
-1 apps/web/app/dev/empty-looks-lab/page.lab.tsx
 1 apps/web/app/dev/maker-lab/guest/lab-day.tsx
 2 apps/web/app/dev/maker-lab/guest/page.lab.tsx
 1 apps/web/app/dev/maker-lab/guest/scrub-badge.tsx
 1 apps/web/app/dev/me-lab/save-offer-lab.tsx
 4 apps/web/app/download/_download-motion.tsx
 2 apps/web/app/features/_sections/_HowItWorks.tsx
-2 apps/web/app/monogram/public-monogram-studio.tsx
 3 apps/web/app/onboarding/_shared/services-step.tsx
 2 apps/web/app/onboarding/wedding/page.tsx
 1 apps/web/app/open-shop/_components/address-preview.tsx
@@ -339,11 +333,11 @@
 5 apps/web/app/panood/control/[eventId]/_components/venue-screens-section.tsx
 24 apps/web/app/panood/control/[eventId]/page.tsx
 3 apps/web/app/panood/control/[eventId]/transport-row.tsx
-7 apps/web/app/papic/_components/papic-buy-shell.tsx
+1 apps/web/app/papic/_components/papic-buy-shell.tsx
 2 apps/web/app/papic/decorate/_components/kwento-decorator.tsx
 1 apps/web/app/papic/demo/[token]/_components/demo-join-flow.tsx
 1 apps/web/app/papic/demo/[token]/page.tsx
-7 apps/web/app/papic/guest/_components/papic-guest-capture.tsx
+5 apps/web/app/papic/guest/_components/papic-guest-capture.tsx
 4 apps/web/app/papic/me/[token]/_components/guest-story-maker.tsx
 5 apps/web/app/papic/order/[token]/page.tsx
 2 apps/web/app/papic/pool/_components/pool-grid.tsx
@@ -378,9 +372,8 @@
 2 apps/web/app/vendor-dashboard/clients/[eventId]/_components/vendor-challenge-section.tsx
 1 apps/web/app/vendor-dashboard/clients/[eventId]/_components/vendor-part-signoff.tsx
 23 apps/web/app/vendor-dashboard/clients/[eventId]/page.tsx
-2 apps/web/app/vendor-dashboard/deep-search/_components/deep-search-runner.tsx
 1 apps/web/app/vendor-dashboard/forms/_components/form-maker.tsx
-2 apps/web/app/vendor-dashboard/invite/_components/locked-qr-generator.tsx
+1 apps/web/app/vendor-dashboard/invite/_components/locked-qr-generator.tsx
 1 apps/web/app/vendor-dashboard/invite/_components/qr-code-list.tsx
 1 apps/web/app/vendor-dashboard/messages/[threadId]/_components/inquiry-outcome-capture.tsx
 1 apps/web/app/vendor-dashboard/messages/[threadId]/_components/send-proposal-card.tsx
@@ -404,11 +397,10 @@
 1 apps/web/app/vendor-dashboard/services/_components/customization-step.tsx
 1 apps/web/app/vendor-dashboard/services/_components/pricing-basis-editor.tsx
 3 apps/web/app/vendor-dashboard/services/_components/service-list-editors.tsx
-1 apps/web/app/vendor-dashboard/services/_components/services-manager.tsx
 1 apps/web/app/vendor-dashboard/services/_components/showcase-media-fields.tsx
 1 apps/web/app/vendor-dashboard/shop/_components/couple-photos-list.tsx
 2 apps/web/app/vendor-dashboard/shop/_components/docs-body.tsx
-5 apps/web/app/vendor-dashboard/shop/_components/editable-row.tsx
+1 apps/web/app/vendor-dashboard/shop/_components/editable-row.tsx
 3 apps/web/app/vendor-dashboard/shop/_components/verify-section.tsx
 1 apps/web/app/vendor-dashboard/shop/_components/voice-match-card.tsx
 1 apps/web/app/vendor-dashboard/shop/promote/_components/shop-prints-section.tsx

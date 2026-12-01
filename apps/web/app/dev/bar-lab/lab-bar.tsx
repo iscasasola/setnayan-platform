@@ -90,3 +90,18 @@ export function LabBar({
     </BottomDock>
   );
 }
+
+/**
+ * The REAL account bar (Home · People · Memories · Discover, 2 Dec 2026) on a lab page outside `/dashboard`: the tab
+ * the page stands in for (`seg`) is lit at the lab's own address, so a screenshot shows what `/dashboard?seg=…` lights.
+ */
+export function LabAccountBar({ seg, at, asking = null }: { seg: 'people' | 'memories'; at: string; asking?: number | null }) {
+  const items = accountBarItems(accountBarTabs({ discoverOpen: true }), { seg, asking }).map((i) =>
+    i.key === seg ? { ...i, activeMatchAlsoExact: [at] } : i,
+  );
+  return (
+    <BottomDock boundary="tab">
+      <BottomNav items={items} />
+    </BottomDock>
+  );
+}

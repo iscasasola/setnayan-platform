@@ -86,10 +86,10 @@ test('5 · Create an event: one labelled terracotta button after the icon row, i
 
 test('6 · every ☰ door lands on its part of Home, and every See all on a real page', () => {
   for (const part of UNIHOME_PARTS) assert.equal(unihomeHref(part), `/dashboard#${part}`);
+  // 🔁 2 Dec 2026 (MY HOME SIMPLER, answers 2 and 7): the ☰'s doors under Home are the bar's — People · Memories ·
+  // Discover, each its own page; Events and Shop left. Held by `(account)/my-home-pages-lose-the-old-head.test.ts` 4.
   const shell = read('..', '..', '_components', 'frontdoor', 'front-door-shell.tsx');
-  for (const part of UNIHOME_PARTS) {
-    assert.match(shell, new RegExp(`href=\\{unihomeHref\\('${part}'\\)\\} className="fd-row fd-hsub" data-home-door="${part}"`), `the ☰ lost its ${part} door`);
-  }
+  assert.deepEqual([...shell.matchAll(/data-home-door="([a-z]+)"/g)].map((m) => m[1]), ['people', 'memories', 'discover']);
   const src = view();
   for (const see of ['see={PEOPLE_HOME}', 'see={MEMORIES_HOME}', 'UNIHOME_EVENTS_ALL : null', 'discoverFollowingHref(true)', 'discoverSupplierHref(']) {
     assert.ok(src.includes(see), `a See all lost its door: ${see}`);

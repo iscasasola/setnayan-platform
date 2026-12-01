@@ -66,9 +66,14 @@ test('1 · each face has ONE pinned row, alone in its sticky block, and People m
     assert.equal(count(outside, /<(button|a|Link|PickMenu|ActionButton)\b/g), 0, `${file}: something pressable sits in the sticky block beside the row — two rows`);
   }
   const row = read('_components', 'people-pinned-row.tsx');
-  assert.match(row, /<PinnedRow\b/, 'People draws its own row instead of the shared PinnedRow');
+  // 🔁 RE-AIMED 2 Dec 2026 (owner, "MY HOME SIMPLER: YES TO ALL 10", answer 8; drawing frame 7): the row became the
+  // page's top — the shared `AccountListTop` (your name · People/Groups · its count · sliders · ⚙). The "People ▾"
+  // picker is the sliders now (the same list), and the face names the page as its title.
+  assert.match(row, /<AccountListTop\b/, 'People draws its own top instead of the shared AccountListTop');
+  assert.doesNotMatch(row, /<PinnedRow\b/, 'the old "People ▾" pinned row is back');
   assert.equal(count(row, /<MenuSettingsButton\b[^>]*\bmenu="people"/g), 1, 'People does not mount exactly one ⚙');
-  assert.match(row, /buttonText: PINNED_FACE_LABEL\[face\]/, 'the picker does not show "People ▾" / "Groups ▾"');
+  assert.match(row, /title=\{PINNED_FACE_LABEL\[face\]\}/, 'the top does not say "People" / "Groups"');
+  assert.match(row, /<ListSliders\b[\s\S]{0,200}onPick=\{\(k\) => router\.push\(pickedPeopleHref\(k, gates\)\)\}/, 'the sliders do not open the views');
 });
 
 async function renderRow(over: Record<string, unknown> = {}) {
@@ -121,9 +126,9 @@ test('3 · the counts are filter doors — a tap filters; a note replaces them',
     const block = head(read('_components', file));
     const doorsSrc = block.slice(block.indexOf('doors={['), block.indexOf('action={'));
     const n = count(doorsSrc, /\{ key: '/g);
-    // People: connected · asking you. Groups: ONE door, "N unread" (owner 2026-10-28 — it replaced "with stories" and
-    // the "N groups" count, so the row fits at 360).
-    const want = file === 'people-roster-view.tsx' ? 2 : 1;
+    // People: "N connected" — ONE count since 2 Dec 2026 (drawing frame 7; the people asking you lead the list and ride
+    // the bar's People tab). Groups: ONE door, "N unread" (owner 2026-10-28).
+    const want = 1;
     assert.equal(n, want, `${file}: the row has ${n} doors, want ${want}`);
     assert.equal(count(doorsSrc, setter), n, `${file}: a door does not filter the list`);
   }

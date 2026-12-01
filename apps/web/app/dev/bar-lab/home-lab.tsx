@@ -1,5 +1,6 @@
 import { HomeProfile } from '@/app/dashboard/(launcher)/_components/home-profile';
-import { HomeFindRow, HomePinnedRow } from '@/app/dashboard/(launcher)/_components/home-pin';
+import { HomeFindRow, HomeGear, HomePinnedRow } from '@/app/dashboard/(launcher)/_components/home-pin';
+import { AccountListTop } from '@/app/dashboard/(account)/_components/account-list-top';
 import { EventsFindInput } from '@/app/_components/frontdoor/shell-thumb-rows';
 import { MemoriesThumb } from '@/app/dashboard/(account)/library/_components/memories-thumb';
 import { HOME_SEG_LABEL, homeSegments, resolveHomeSeg, type HomeSeg } from '@/lib/home-segments';
@@ -18,6 +19,21 @@ export function HomeLab({ sp }: { sp: Record<string, string | undefined> }) {
   const ownsShop = sp.shop !== '0';
   const segs = homeSegments({ ownsShop });
   const seg = resolveHomeSeg(sp.seg, { ownsShop });
+  // 📄 People and Memories are their own pages (2 Dec 2026): no profile head — the page's own top, as `(hub)/dashboard`.
+  if (seg === 'people' || seg === 'memories') {
+    return (
+      <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
+        <AccountListTop
+          data={seg}
+          who="Ana Mercado"
+          title={HOME_SEG_LABEL[seg]}
+          summary={seg === 'people' ? '6 connected' : '4 events'}
+          tools={<HomeGear />}
+        />
+        <Stand seg={seg} />
+      </div>
+    );
+  }
   return (
     <HomeProfile
       seg={seg}
@@ -114,7 +130,8 @@ function LabBody({ seg, segs }: { seg: HomeSeg; segs: readonly HomeSeg[] }) {
           ]}
           showValue="all"
           download={null}
-          homeSegs={segs}
+          who="Ice Casasola"
+          count="4 events"
         />
         <Stand seg="memories" />
       </div>

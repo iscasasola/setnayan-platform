@@ -51,8 +51,11 @@ test('1 · Memories is a tab, before Hub, opening this event’s Memories, in th
   // The Memories glyph. It was read from the account bar's Memories tab; since 11 Nov 2026 (DECISION_LOG "HOME PAGE v3
   // APPROVED") the account bar is Home · Discover and Memories is a section of Home with no glyph of its own — so the
   // glyph both bars wore (`Sparkles`) is pinned here by name, and the account bar must not grow a second Memories glyph.
+  // 🔁 2 Dec 2026 (owner, "MY HOME SIMPLER: YES TO ALL 10"): the account bar has its Memories tab again — Home · People ·
+  // Memories · Discover — so the glyph is read from it once more, as before 11 Nov, and both bars must wear the same one.
   const account = code(ACCOUNT_BAR);
-  assert.ok(!account.includes("label: 'Memories'"), 'the account bar has a Memories tab again — read its glyph from it, as before');
+  assert.ok(account.includes("label: 'Memories'"), 'the account bar lost its Memories tab');
+  assert.match(account, /key: 'memories',[\s\S]{0,120}icon: Sparkles,/, 'the account bar’s Memories wears another glyph');
   const icon = 'Sparkles';
   const tab = buildCustomerMenuTree('ev', { websiteEnabled: true }).find((m) => m.key === 'memories')!;
   assert.equal((tab.icon as { displayName?: string }).displayName ?? tab.icon.name, icon, 'the event bar’s Memories wears another glyph');

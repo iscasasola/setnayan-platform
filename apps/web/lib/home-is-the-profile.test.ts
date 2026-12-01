@@ -27,12 +27,14 @@ import { accountBarTabs } from '@/lib/account-bar';
 import { stripComments } from '@/lib/strip-comments';
 import {
   HOME_HREF,
+  MEMORIES_HOME,
+  PEOPLE_HOME,
   forwardToHome,
   homeSegHref,
   homeSegments,
   resolveHomeSeg,
 } from '@/lib/home-segments';
-import { unihomeHref } from '@/lib/unihome';
+import { DISCOVER_HREF } from '@/lib/discover-href';
 import { PEOPLE_GROUPS_HREF, peopleViewHref, pickedPeopleHref } from '@/lib/people-views';
 import { personHref } from '@/lib/people-person-link';
 
@@ -53,9 +55,12 @@ function barLabels(): { labels: string[]; hrefs: string[] } {
  * section of Home reached by its jump icons. Signed in, there is no Discover row of its own; the one Discover row is
  * the signed-out front door, Discover's own address.
  */
-test('1 · the ☰ reads the bar\'s two words in the bar\'s order — Home, then Discover as Home\'s last section', () => {
+test('1 · the ☰ reads the bar\'s words in the bar\'s order — Home, then People · Memories · Discover under it', () => {
+  // 🔁 RE-AIMED 2 Dec 2026 (owner, "MY HOME SIMPLER: YES TO ALL 10", answers 2 and 7; drawing frame 9): the bar is
+  // Home · People · Memories · Discover, and the ☰ lists the same — the Home row, then the other three as its small
+  // doors, each landing where the bar's tab does. Events (Home is the list) and Shop (a row in it) left the ☰.
   const bar = barLabels();
-  assert.deepEqual(bar.labels, ['Home', 'Discover']);
+  assert.deepEqual(bar.labels, ['Home', 'People', 'Memories', 'Discover']);
   assert.equal(bar.hrefs[0], HOME_HREF, 'the bar\'s Home is not Home');
   const fd = src('app/_components/frontdoor/front-door-shell.tsx');
   const home = fd.match(/<Link href=\{HOME_HREF\} \{\.\.\.rowProps\('events'\)\} data-home-row="">[\s\S]*?<span className="fd-label-text">([^<]+)<\/span>/);
@@ -64,17 +69,17 @@ test('1 · the ☰ reads the bar\'s two words in the bar\'s order — Home, then
   const signedOutRow = `<Link href={DISCOVER_HREF} {...rowProps('home')}>`;
   assert.equal(fd.split(`{...rowProps('home')}`).length - 1, 1, 'the ☰ draws more than one Discover row');
   assert.ok(fd.indexOf(signedOutRow) > home.index!, 'the signed-out Discover row is not Discover\'s own door, after Home');
-  // Nothing between Home and the signed-out row may be a destination: Home's parts are small doors.
   const between = fd.slice(fd.indexOf('data-home-row=""', home.index!), fd.indexOf(signedOutRow));
-  assert.ok(!/rowProps\(/.test(between.slice(20)), 'a full rail row sits between Home and Discover — only section doors belong there');
-  const doors = [...between.matchAll(/data-home-door="([a-z]+)"/g)].map((m) => m[1]!);
-  for (const seg of ['events', 'people', 'shop', 'memories', 'discover'])
-    assert.ok(doors.includes(seg), `Home's ${seg} door left the ☰`);
-  assert.equal(doors.at(-1), 'discover', `Discover is not Home's last part in the ☰ (${doors.join(' · ')})`);
-  const disc = between.match(/<Link href=\{unihomeHref\('discover'\)\} className="fd-row fd-hsub" data-home-door="discover">\s*<span className="fd-label-text">([^<]+)<\/span>/);
-  assert.ok(disc, 'the ☰\'s Discover door does not land on Home\'s Discover part');
-  assert.equal(disc[1], bar.labels[1], `the ☰'s Discover door reads ${disc[1]}`);
-  assert.equal(unihomeHref('discover'), '/dashboard#discover');
+  assert.ok(!/rowProps\(/.test(between.slice(20)), 'a full rail row sits between Home and Discover — only Home\'s doors belong there');
+  const doors = [...between.matchAll(/<Link href=\{(\w+)\} className="fd-row fd-hsub" data-home-door="([a-z]+)">\s*<span className="fd-label-text">([^<]+?)<\/span>/g)];
+  assert.deepEqual(doors.map((m) => m[2]), ['people', 'memories', 'discover'], 'the ☰\'s doors under Home are not the bar\'s');
+  // Each door is the bar's own address for that tab, under the bar's own word.
+  const want: Record<string, string> = { PEOPLE_HOME: bar.hrefs[1]!, MEMORIES_HOME: bar.hrefs[2]!, DISCOVER_HREF: bar.hrefs[3]! };
+  const real: Record<string, string> = { PEOPLE_HOME, MEMORIES_HOME, DISCOVER_HREF };
+  doors.forEach((m, i) => {
+    assert.equal(real[m[1]!], want[m[1]!], `the ☰'s ${m[2]} door lands somewhere the bar's tab does not`);
+    if (m[2] !== 'memories') assert.equal(m[3], bar.labels[i + 1], `the ☰'s ${m[2]} door reads ${m[3]}`);
+  });
 });
 
 test('2 · Home\'s sections: Events · People · Shop · Memories, Shop only for an owner', () => {
@@ -178,8 +183,9 @@ test('5 · the pinned row is the one switch: no tabs, no big create button, the 
   assert.match(pin, /export \{ homeSegOptions, type HomeSegOption \} from '@\/lib\/home-seg-options';/);
   assert.match(src('lib/home-seg-options.ts'), /dot: true, dotNote: `\$\{formatCount\(n\)\} \$\{word\}`/, 'a number that waits on you is no longer the picker\'s dot');
   assert.match(pin, /action \? \{ label: action\.label/, 'the row lost its one action ("＋ Event")');
+  // 🔁 2 Dec 2026 (MY HOME SIMPLER, answer 8): Memories is its own page — its picker holds no Home sections any more.
   const mem = src('app/dashboard/(account)/library/_components/memories-thumb.tsx');
-  assert.match(mem, /homeSegOptions\(homeSegs, useHomeSegCounts\(\)\)/, 'Memories\' row lost the sections\' numbers');
+  assert.doesNotMatch(mem, /homeSegOptions/, 'Memories\' picker lists Home\'s sections again');
   const page = src('app/(hub)/dashboard/page.tsx');
   assert.match(
     page,

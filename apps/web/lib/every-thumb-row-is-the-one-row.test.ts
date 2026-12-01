@@ -217,13 +217,14 @@ describe('placeholders name the place, short', () => {
       expect(p.words.split(/\s+/).length, `${p.file}: "${p.words}"`).toBeLessThanOrEqual(3);
     }
   });
-  it('Memories draws through Home\'s one pinned row — never a band of its own', () => {
-    // 🏠 Since 11 Nov 2026 ("HOME IS THE PROFILE") Memories is a section of Home: `Memories ▾` · ⚙ is the shared
-    // PinnedRow, and its search is the section's first row.
+  it('Memories draws through the shared page top — never a band of its own', () => {
+    // 🏠 Since 11 Nov 2026 ("HOME IS THE PROFILE") Memories was a section of Home with `Memories ▾` · ⚙ as the shared
+    // PinnedRow. 🔁 2 Dec 2026 (MY HOME SIMPLER, answer 8): it is its own page — the shared top (`AccountListTop`: your
+    // name · Memories · count · sliders · ⚙) — and its search is still the page's first row.
     const f = 'app/dashboard/(account)/library/_components/memories-thumb.tsx';
     if (!existsSync(join(WEB, f))) return;
     const src = stripComments(read(f));
-    expect(src).toMatch(/<PinnedRow\b/);
+    expect(src).toMatch(/<AccountListTop\b/);
     expect(src).not.toMatch(/sn-glass-row/);
     expect(src).toMatch(/placeholder="Search memories"/);
   });

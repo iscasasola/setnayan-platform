@@ -83,7 +83,9 @@ function functionBodies(code: string): Map<string, string> {
 // + vendor_pro_tools_included, vendor_storage_used_bytes, vendor_store_tool_open (2026-11-23, the Store): STABLE SQL reads
 //   of the plan's tools, the stored bytes and a bought tool — no write (migrations 20271356215288, 20271342883073,
 //   20271360126307).
-const READ_ONLY_RPCS = ['vendor_pro_tools_included', 'vendor_storage_used_bytes', 'vendor_store_tool_open', 'service_card_badge_facts', 'shop_booked_loop_count', 'shop_trusted_five_star_count', 'shop_gift_points', 'shop_completed_bookings_count', 'shop_trusted_by_count'];
+// + vendor_maker_plan_open (2026-12-01, the makers on Pro or Ultra): a STABLE SQL read of the shop's plan, no write
+//   (migration 20271372611358). ⛔ NOT orders_stamp_maker_term — a trigger, never called from a reader.
+const READ_ONLY_RPCS = ['vendor_pro_tools_included', 'vendor_maker_plan_open', 'vendor_storage_used_bytes', 'vendor_store_tool_open', 'service_card_badge_facts', 'shop_booked_loop_count', 'shop_trusted_five_star_count', 'shop_gift_points', 'shop_completed_bookings_count', 'shop_trusted_by_count'];
 const WRITE = new RegExp(String.raw`\.(insert|update|upsert|delete)\s*\(|\bgrantOwed\w*\s*\(|\.rpc\(\s*(?!'(?:${READ_ONLY_RPCS.join('|')})')`);
 
 test('1 · the badge tracker, and every reader it reaches, never writes', () => {

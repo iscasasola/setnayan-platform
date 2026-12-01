@@ -13,7 +13,7 @@ import { SWITCH_BUTTON, SwitchTrack } from '@/app/_components/switch-track';
 import { PillSelector } from '@/app/_components/pill-selector';
 import type { LayoutRow } from '@/lib/supplier-store';
 import { storeAction } from '../store-actions';
-import { FormRow } from '@/app/_components/form-row';
+import { TypedRow } from '@/app/_components/form-row';
 import { cardInputProblem, splitExpiry, tokenizeMayaCard } from '@/lib/maya-vault';
 import { CARD_PRIVACY_WORDS, CARD_WAY_WORDS, HAND_WAY_WORDS, thenWords, type MakerCardRail } from '@/lib/maker-subscription';
 
@@ -431,22 +431,16 @@ export function ArrangeEdit({ row, items }: { row: LayoutRow; items: readonly Ar
  * from the catalog read (`lib/php.ts`); none is typed here. Paying by card (frame 5, renews by itself) joins when the
  * Maya card switch is on — until then GCash or BDO is the one way, paid by hand each period.
  */
-/** 💳 The card boxes (frame 5): number, expiry, CVC — `form-row` + `.input-field`. The values stay in this browser. */
+/**
+ * 💳 The card boxes (frame 5): number, expiry, CVC — the house `TypedRow` (boxed). The values stay in this browser:
+ * no `fieldName`, so nothing is posted; `useCardSubmit` hands them straight to Maya.
+ */
 function CardFields({ value, onChange, problem }: { value: { number: string; expiry: string; cvc: string }; onChange: (v: { number: string; expiry: string; cvc: string }) => void; problem: string | null }) {
-  const numId = useId();
-  const expId = useId();
-  const cvcId = useId();
   return (
     <div className="sn-frame px-4" data-maker-card-fields="">
-      <FormRow name="Card number">
-        <input id={numId} aria-label="Card number" className="input-field w-44 text-right" inputMode="numeric" autoComplete="cc-number" placeholder="1234 5678 9012 3456" value={value.number} onChange={(e) => onChange({ ...value, number: e.target.value })} />
-      </FormRow>
-      <FormRow name="Expiry">
-        <input id={expId} aria-label="Expiry" className="input-field w-28 text-right" inputMode="numeric" autoComplete="cc-exp" placeholder="MM / YY" value={value.expiry} onChange={(e) => onChange({ ...value, expiry: e.target.value })} />
-      </FormRow>
-      <FormRow name="CVC" problem={problem}>
-        <input id={cvcId} aria-label="CVC" className="input-field w-20 text-right" inputMode="numeric" autoComplete="cc-csc" placeholder="123" value={value.cvc} onChange={(e) => onChange({ ...value, cvc: e.target.value })} />
-      </FormRow>
+      <TypedRow boxed name="Card number" value={value.number} placeholder="1234 5678 9012 3456" maxLength={23} inputMode="numeric" autoComplete="cc-number" onType={(t) => onChange({ ...value, number: t })} onKeep={(t) => onChange({ ...value, number: t })} />
+      <TypedRow boxed name="Expiry" value={value.expiry} placeholder="MM / YY" maxLength={9} inputMode="numeric" autoComplete="cc-exp" onType={(t) => onChange({ ...value, expiry: t })} onKeep={(t) => onChange({ ...value, expiry: t })} />
+      <TypedRow boxed name="CVC" value={value.cvc} placeholder="123" maxLength={4} inputMode="numeric" autoComplete="cc-csc" onType={(t) => onChange({ ...value, cvc: t })} onKeep={(t) => onChange({ ...value, cvc: t })} note={problem ? <span role="alert">{problem}</span> : null} />
     </div>
   );
 }

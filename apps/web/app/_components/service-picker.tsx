@@ -258,6 +258,43 @@ export function ServicePicker({
     />
   );
 
+  /** The one search box — every mode draws this same box (the shared ranker below reads it). */
+  const searchBox = (
+    <div
+      className="flex items-center gap-2 rounded-xl border px-3 py-2"
+      style={{ borderColor: 'var(--m-line)' }}
+    >
+      <Search aria-hidden className="h-4 w-4 shrink-0" strokeWidth={1.75} style={{ color: 'var(--m-slate-3)' }} />
+      {/* The browser's own search ✕ is hidden: it drew a second clear button beside the one below. */}
+      <input
+        ref={searchRef}
+        type="search"
+        inputMode="search"
+        value={query}
+        onChange={(e) => {
+          setQuery(e.target.value);
+          setOpenCategory(null);
+        }}
+        placeholder={plainList ? 'Type what you do, e.g. florist' : 'Search what you do'}
+        className="min-h-8 w-full bg-transparent text-sm outline-none [&::-webkit-search-cancel-button]:appearance-none"
+        aria-label="Search services"
+        // eslint-disable-next-line jsx-a11y/no-autofocus -- "Another category" (and the sign-up's "Change") opens on the search
+        autoFocus={autoFocus}
+      />
+      {query ? (
+        <button
+          type="button"
+          onClick={() => setQuery('')}
+          aria-label="Clear search"
+          className="shrink-0"
+          style={{ color: 'var(--m-slate-3)' }}
+        >
+          <X className="h-4 w-4" strokeWidth={1.75} />
+        </button>
+      ) : null}
+    </div>
+  );
+
   const coordinatorView = coordinatorOnly && q.length < 2 && !opened;
 
   if (plainList) {
@@ -286,26 +323,7 @@ export function ServicePicker({
     );
     return (
       <div className="space-y-2" data-open-shop-plain-picker="">
-        <div className="flex items-center gap-2 rounded-xl border px-3 py-2" style={{ borderColor: 'var(--m-line)' }}>
-          <Search aria-hidden className="h-4 w-4 shrink-0" strokeWidth={1.75} style={{ color: 'var(--m-slate-3)' }} />
-          <input
-            ref={searchRef}
-            type="search"
-            inputMode="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Type what you do, e.g. florist"
-            className="min-h-8 w-full bg-transparent text-sm outline-none [&::-webkit-search-cancel-button]:appearance-none"
-            aria-label="Search services"
-            // eslint-disable-next-line jsx-a11y/no-autofocus -- the caller asks for the cursor here ("Change")
-            autoFocus={autoFocus}
-          />
-          {query ? (
-            <button type="button" onClick={() => setQuery('')} aria-label="Clear search" className="shrink-0" style={{ color: 'var(--m-slate-3)' }}>
-              <X className="h-4 w-4" strokeWidth={1.75} />
-            </button>
-          ) : null}
-        </div>
+        {searchBox}
         {q.length >= 2 ? (
           hits.length > 0 ? (
             plainRows(hits.map((h) => h.leaf), { 'data-open-shop-hits': '' })
@@ -338,39 +356,7 @@ export function ServicePicker({
   return (
     <div className="space-y-2">
       {/* Search — always available, at any depth. */}
-      <div
-        className="flex items-center gap-2 rounded-xl border px-3 py-2"
-        style={{ borderColor: 'var(--m-line)' }}
-      >
-        <Search aria-hidden className="h-4 w-4 shrink-0" strokeWidth={1.75} style={{ color: 'var(--m-slate-3)' }} />
-        {/* The browser's own search ✕ is hidden: it drew a second clear button beside the one below. */}
-        <input
-          ref={searchRef}
-          type="search"
-          inputMode="search"
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setOpenCategory(null);
-          }}
-          placeholder="Search what you do"
-          className="min-h-8 w-full bg-transparent text-sm outline-none [&::-webkit-search-cancel-button]:appearance-none"
-          aria-label="Search services"
-          // eslint-disable-next-line jsx-a11y/no-autofocus -- "Another category" opens on the search, as drawn
-          autoFocus={autoFocus}
-        />
-        {query ? (
-          <button
-            type="button"
-            onClick={() => setQuery('')}
-            aria-label="Clear search"
-            className="shrink-0"
-            style={{ color: 'var(--m-slate-3)' }}
-          >
-            <X className="h-4 w-4" strokeWidth={1.75} />
-          </button>
-        ) : null}
-      </div>
+      {searchBox}
 
       {coordinatorView ? (
         <>

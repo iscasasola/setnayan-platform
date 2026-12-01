@@ -13,6 +13,12 @@
  * 1 Dec 2026: a venue's "Room size & capacity" was the same lock-out, and is asked at the door too). A new checklist key
  * that holds a page and is not asked fails here, by name.
  *
+ * 🔁 ONE EXCEPTION, BY THE OWNER'S OWN LATER RULING (1 Dec 2026, the two-step sign-up — verbatim: *"yes, pin after
+ * opening. build it"*; prototype `open_shop_two_steps_2026-12-01.html`): the exact address and its map pin (`maps_pin`)
+ * left the door. It is the ONE hold asked right after opening, and this guard now holds the conditions that make that
+ * safe instead of a lock-out: the door asks the CITY, Today's "Your details" fold carries the pin as a setup step done in
+ * place, and Your details (`/vendor-dashboard/profile`) stays open while it is the only thing missing.
+ *
  * EXECUTED too: a shop whose ONLY missing step is the year (the two prod shops, and anyone who opened before this
  * fix) is held, and the way out is open — Today (the setup steps) and Your details (where the year is typed); Shop and
  * a new service card stay held until it is in.
@@ -27,6 +33,7 @@ import { businessProfileChecklist, type VendorProfileRow } from '@/lib/vendor-pr
 import { NOT_A_HOLD, basicSetupHoldOf, pageIsHeld } from '@/lib/basic-setup-gate';
 import { VENUE_SIZE_ERRORS, parseVenueSize, venueServiceKeys } from '@/lib/venue-size';
 import { OPEN_SHOP_ERRORS } from '@/lib/open-shop-validation';
+import { setupChecklistKeys } from '@/lib/supplier-setup';
 import { openShopErrorField } from '@/lib/open-shop-error-field';
 
 const WEB = join(__dirname, '..', '..');
@@ -42,7 +49,6 @@ const ASKED_AT_THE_DOOR: Readonly<Record<string, { file: string; mount: string |
   services: { file: WIZARD_FILE, mount: null, field: 'primary_service', column: 'services' },
   business_owner_name: { file: WIZARD_FILE, mount: null, field: 'contact_name', column: 'business_owner_name' },
   contact_email: { file: WIZARD_FILE, mount: null, field: 'contact_email', column: 'contact_email' },
-  maps_pin: { file: 'app/open-shop/_components/city-pin.tsx', mount: 'CityPin', field: 'hq_address', column: 'hq_address' },
   contact_phone: { file: 'app/open-shop/_components/phone-field.tsx', mount: 'PhoneField', field: 'contact_phone', column: 'contact_phone' },
   in_business_since_year: {
     file: 'app/_components/in-business-since-input.tsx',
@@ -60,6 +66,10 @@ const ASKED_AT_THE_DOOR: Readonly<Record<string, { file: string; mount: string |
   },
 };
 const VIA_PARSE: ReadonlySet<string> = new Set(['venue_size']);
+/** 🔁 The holds asked RIGHT AFTER the shop opens, each by an owner ruling — never a silent gap (see the header). */
+const ASKED_RIGHT_AFTER_OPENING: Readonly<Record<string, string>> = {
+  maps_pin: 'owner 2026-12-01, the two-step sign-up: "yes, pin after opening. build it"',
+};
 
 /** Every checklist key that exists for SOME shop: a plain shop's, plus the venue's extra row. */
 function everyChecklistKey(): string[] {
@@ -73,6 +83,7 @@ test('every checklist key that holds a page is asked at the door — no exceptio
   assert.ok(holds.length >= 8, `anti-vacuity: only ${holds.length} holding keys found`);
   assert.ok(holds.includes('in_business_since_year') && holds.includes('venue_size'), 'a known hold vanished — re-read this guard');
   for (const key of holds) {
+    if (ASKED_RIGHT_AFTER_OPENING[key]) continue; // held by its own test below
     assert.ok(
       ASKED_AT_THE_DOOR[key],
       `"${key}" holds a supplier's pages (lib/basic-setup-gate.ts) but the open-shop door never asks it — every new shop opens locked out. Ask it at the door.`,
@@ -90,7 +101,8 @@ test('each asked step is a real box the wizard mounts, and becomeVendor reads it
     assert.match(ACTIONS, new RegExp(`\\b${ask.column}\\b\\s*[:=,]|patch\\.${ask.column}\\s*=`), `${key}: becomeVendor never writes ${ask.column}`);
   }
   // The year is REQUIRED at the door, not merely offered: the browser holds Continue and the server refuses without it.
-  assert.match(WIZARD, /if \(fact === 'since'\)[\s\S]{0,200}parseInBusinessSince\(readBox\('in_business_since_year'\)/);
+  // 🔁 2026-12-01: step 1's own gate (the two-step door has no per-fact sheets).
+  assert.match(WIZARD, /if \(!parseInBusinessSince\(readBox\('in_business_since_year'\)[\s\S]{0,80}OPEN_SHOP_ERRORS\.inBusinessSince/);
   assert.match(ACTIONS, /if \(!parseInBusinessSince\(formData\.get\('in_business_since_year'\)[\s\S]{0,120}OPEN_SHOP_ERRORS\.inBusinessSince/);
 });
 
@@ -128,7 +140,8 @@ test('a venue is asked its room at the door, with Your details’ own boxes and 
   assert.match(read('app/vendor-dashboard/actions.ts'), /case 'venue_size': \{[\s\S]{0,400}parseVenueSize\(/);
   assert.match(read('app/vendor-dashboard/shop/_components/editable-row.tsx'), /case 'venue_size':[\s\S]{0,400}<VenueSizeFields\b/);
   // The browser: the room row is asked of venues only, and holds Continue until the pair is in.
-  assert.match(WIZARD, /if \(fact === 'room'\) \{[\s\S]{0,300}parseVenueSize\([\s\S]{0,200}OPEN_SHOP_ERRORS\.venueSize/);
+  // 🔁 2026-12-01: step 1's own gate (the two-step door has no per-fact sheets).
+  assert.match(WIZARD, /if \(isVenue\) \{[\s\S]{0,300}parseVenueSize\([\s\S]{0,200}OPEN_SHOP_ERRORS\.venueSize/);
   // The page tells the wizard which main services are venues by the server's own derivation.
   assert.match(read('app/open-shop/page.tsx'), /venueServices=\{venueServices\}/);
 });
@@ -158,4 +171,26 @@ test('a venue opened before this fix — only its room missing — is held, and 
   assert.deepEqual(hold?.missing, ['venue_size']);
   assert.equal(pageIsHeld('/vendor-dashboard/profile', hold), false);
   assert.equal(pageIsHeld('/vendor-dashboard/shop', hold), true);
+});
+
+/* ── 🔁 THE PIN, ASKED RIGHT AFTER OPENING (owner 2026-12-01: "yes, pin after opening. build it") ───────────────────── */
+
+test('the pin left the door — and a shop opened without it is never a dead end', () => {
+  // The door: the city is asked and written; the pin is not asked, and no address is made up from the city.
+  assert.doesNotMatch(WIZARD, /<CityPin\b|name="hq_address"|hq_latitude/, 'the map pin is back on the sign-up door');
+  assert.match(WIZARD, /name="location_city"/, 'the door no longer asks the city');
+  assert.match(ACTIONS, /formData\.get\('location_city'\)/);
+  assert.match(ACTIONS, /if \(locationCity\) patch\.location_city = locationCity;/);
+  assert.doesNotMatch(ACTIONS, /hq_address[^;]*locationCity|locationCity[^;]*hq_address/, 'an address is made up from the city');
+  // Today: the pin is a setup step done in place — "Your details" counts it.
+  assert.ok(setupChecklistKeys('details').includes('maps_pin'), "Today's Your details no longer asks the address");
+  // The hold: with only the address missing, Today and Your details stay open (the way out), Shop is held.
+  const items = businessProfileChecklist(null).items.map((i) => ({ ...i, ok: i.key !== 'maps_pin' && i.key !== 'logo' }));
+  const hold = basicSetupHoldOf({ measured: true, canManage: true, verified: false, checklist: { items, complete: false } });
+  assert.deepEqual(hold?.missing, ['maps_pin']);
+  assert.equal(pageIsHeld('/vendor-dashboard', hold), false, 'Today is held while the pin is missing — a dead end');
+  assert.equal(pageIsHeld('/vendor-dashboard/profile', hold), false, 'Your details, where the address is set, is held');
+  assert.equal(pageIsHeld('/vendor-dashboard/shop', hold), true);
+  // Your details sets it with the map (the shipped address + pin editor).
+  assert.match(read('app/vendor-dashboard/shop/_components/editable-row.tsx'), /case 'maps_pin':/);
 });

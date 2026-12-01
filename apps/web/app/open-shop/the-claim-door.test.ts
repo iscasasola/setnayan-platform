@@ -298,12 +298,14 @@ test('5d · an added service’s card slide: no "Part of the ₱… bundle", no 
 test('4 · P4 (drawing v4): the couple’s first card is DRAFTED — the card, then "Built from what <couple> recorded" — by the ONE piece Door B’s PB4 uses', () => {
   const PIECE = src('app/open-shop/_components/first-card-draft.tsx');
   const WIZARD = src('app/open-shop/_components/open-shop-wizard.tsx');
-  // One piece, two doors: neither door draws the card face by hand any more.
+  // One piece: the claim door does not draw the card face by hand.
+  // 🔁 RETARGETED 2026-12-01 — owner: the self-serve sign-up is two steps and the first card moved to after opening
+  // ("we want to make it simpler"), so Door B no longer drafts a card at all; it must not grow a hand-drawn one either.
   assert.match(PIECE, /export function FirstCardDraft\(/);
-  for (const [name, code] of [['claim door', DOOR], ['wizard', WIZARD]] as const) {
-    assert.equal(code.match(/<FirstCardDraft\b/g)?.length, 1, `the ${name} does not draw its first card with FirstCardDraft`);
-    assert.doesNotMatch(code, /data-(?:onboarding|claim-door)-card-face=""/, `the ${name} draws a card face by hand`);
-  }
+  assert.equal(DOOR.match(/<FirstCardDraft\b/g)?.length, 1, 'the claim door does not draw its first card with FirstCardDraft');
+  assert.doesNotMatch(DOOR, /data-claim-door-card-face=""/, 'the claim door draws a card face by hand');
+  assert.doesNotMatch(WIZARD, /<FirstCardDraft\b|data-onboarding-card-face=""/, 'the two-step sign-up drafts a first card again');
+  assert.match(WIZARD, /name=\{FIRST_CARD_FIELD\.choice\} value="skip"/, 'the two-step sign-up no longer posts Skip for the first card');
   // The claim door's draft: only the couple's own first card, its lines read-only on the face, and where each part came from.
   assert.match(DOOR, /const drafted = i === 0 && !team && !added && !inBundle;/);
   assert.match(DOOR, /sourceHead=\{`Built from what \$\{record\.inviterName\} recorded`\}/);

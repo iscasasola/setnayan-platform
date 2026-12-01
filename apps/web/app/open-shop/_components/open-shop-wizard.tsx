@@ -324,6 +324,8 @@ export function OpenShopWizard({
    */
   const [moving, setMoving] = useState(false);
   const movingRef = useRef(false);
+  /** Continue's icon: the arrow. While the next step is being drawn the button stays pressed and says so (B19). */
+  const continueIcon = ArrowRight;
   const continueBusy = moving ? 'Continuing…' : null;
   // ⚠ The form is ALWAYS MOUNTED (values survive step switches), so the gate reads any step's inputs live, by name.
   const formRef = useRef<HTMLFormElement>(null);
@@ -775,7 +777,7 @@ export function OpenShopWizard({
           </div>
 
           {step === ACCOUNT_STEP && signInLine ? (
-            <p className={`text-xs lg:hidden ${slide}`} style={{ color: 'var(--m-slate-3)' }}>
+            <p className="text-xs lg:hidden" style={{ color: 'var(--m-slate-3)' }}>
               {signInLine}
             </p>
           ) : null}
@@ -1264,7 +1266,7 @@ export function OpenShopWizard({
                   /* Not yet — still a real press: it says what is missing, under its box. */
                   <ActionButton
                     tone="neutral"
-                    icon={ArrowRight}
+                    icon={continueIcon}
                     label="Continue"
                     busy={continueBusy}
                     className="ml-auto"
@@ -1276,7 +1278,7 @@ export function OpenShopWizard({
                   <ActionButton
                     tone="brand"
                     main
-                    icon={ArrowRight}
+                    icon={continueIcon}
                     label="Continue"
                     busy={continueBusy}
                     className="ml-auto"

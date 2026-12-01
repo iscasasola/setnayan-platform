@@ -1,9 +1,8 @@
-import Link from 'next/link';
-import { Printer, QrCode } from 'lucide-react';
+import { LockKeyhole, Printer, QrCode } from 'lucide-react';
 import { TemplateRow, TemplateRows } from '@/app/_components/template-rows';
 import { ToolSection } from '@/app/vendor-dashboard/_components/tool-page';
 import { RowIcon } from '@/app/vendor-dashboard/_components/row-icon';
-import { MY_QRS_HREF, MY_QRS_SHOP_ORDER, MY_QR_WORDS, myQrHref, printWithQrHref, type PromoteQrMode } from '@/lib/supplier-qr-codes';
+import { MY_QRS_SHOP_ORDER, MY_QR_WORDS, myQrHref, printWithQrHref, type PromoteQrMode } from '@/lib/supplier-qr-codes';
 
 /**
  * 🔳 MY QRs — the list (drawing `supplier_store_graphs_badges_2026-11-23`, frame "My QRs", v18). ONE list, drawn in three
@@ -21,8 +20,15 @@ import { MY_QRS_HREF, MY_QRS_SHOP_ORDER, MY_QR_WORDS, myQrHref, printWithQrHref,
  * built — so it is NOT drawn: no empty group. The rows show no small code: the drawing draws the QR mark, and each code is
  * made only on its own page.
  *
+ * 📣 FIVE TABS (owner 1 Dec 2026, brief § 11.1 "Promote … ALL QRs (shortlist + booked one-use)"): this list is Promote's
+ * My QRs and holds EVERY code — the booked one-use codes too, as one door into their ledger (the shipped `/invite`
+ * Booked · one-use, every code issued · claimed · pending · void). The standalone `/shop/qrs` page forwards here.
+ *
  * Server-safe: no hooks, no reads — the caller says whether the shop has a web address yet (every code is built on it).
  */
+/** The booked one-use codes and their ledger — the shipped `/invite` Booked · one-use, its Issued fold open. */
+export const BOOKED_QRS_HREF = '/vendor-dashboard/invite?mode=locked&open=1';
+
 export function MyQrsList({
   canShare,
   setupHref,
@@ -36,18 +42,8 @@ export function MyQrsList({
   hide?: readonly PromoteQrMode[];
 }) {
   return (
-    <div data-my-qrs={embedded ? 'embedded' : 'page'}>
-      {embedded ? (
-        <ToolSection
-          label="My QRs"
-          data="my-qrs"
-          right={
-            <Link href={MY_QRS_HREF} className="sn-press inline-flex min-h-11 items-center text-[rgb(var(--color-link))]" data-my-qrs-open="">
-              Open page
-            </Link>
-          }
-        />
-      ) : null}
+    <div id="my-qrs" className="scroll-mt-24" data-my-qrs={embedded ? 'embedded' : 'page'}>
+      {embedded ? <ToolSection label="My QRs" data="my-qrs" /> : null}
       <ToolSection label="Your shop" data="my-qrs-shop">
         {canShare ? (
           <TemplateRows label="Your shop’s codes">
@@ -76,6 +72,17 @@ export function MyQrsList({
             <TemplateRow title="Name your shop first" line="Your codes are built from your shop’s web address" href={setupHref} data="my-qr-no-address" />
           </TemplateRows>
         )}
+      </ToolSection>
+      <ToolSection label="Booked · one-use" data="my-qrs-booked">
+        <TemplateRows label="Booked · one-use codes">
+          <TemplateRow
+            lead={<RowIcon icon={LockKeyhole} />}
+            title="Booked · one-use"
+            line="One code per deal — scanned once, it locks the booking · every code you issued"
+            href={BOOKED_QRS_HREF}
+            data="my-qr-booked"
+          />
+        </TemplateRows>
       </ToolSection>
       <ToolSection label="QR designs" data="my-qrs-designs">
         <TemplateRows label="QR designs">

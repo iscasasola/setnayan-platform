@@ -71,7 +71,8 @@ test('2 · SubmitButton and ActionButton say the step and stay pressed — no sp
 
 test('3 · the drawing’s three frames: Analytics, the Locked QR proof photo, a form button', () => {
   // Frame 1 · Shop › Analytics: the word shows at once, the card is a grey block.
-  const shop = src('app/vendor-dashboard/shop/page.tsx');
+  // Five tabs (1 Dec 2026): the carousel streams on Shop › Business now, and its placeholder moved with it.
+  const shop = src('app/vendor-dashboard/shop/business/page.tsx');
   const ph = shop.slice(shop.indexOf('function AnalyticsPlaceholder'), shop.indexOf('function AnalyticsPlaceholder') + 600);
   assert.match(ph, />Analytics</, 'the known word does not show at once');
   assert.match(ph, /<Sk className="h-\[260px\] rounded-2xl" \/>/, 'the card is not the skeleton');

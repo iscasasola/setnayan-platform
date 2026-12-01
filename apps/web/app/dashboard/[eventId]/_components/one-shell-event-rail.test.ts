@@ -398,6 +398,22 @@ test('the 72px icon strip drops the event name with the other words', () => {
   );
 });
 
+/* 📱 F3 (1 Dec 2026): the phone ☰ drawer showed an empty band where the 1440 rail reads the event's name — the strip's
+   `display: none` reached the 280px drawer, whose restore list never named `.fd-rctx` back. */
+test('the phone drawer shows the event name the 72px strip hides', () => {
+  const src = readFileSync(CSS, 'utf8');
+  const strip = src.indexOf("  .fd[data-chrome='app'] .fd-rctx,");
+  assert.ok(strip >= 0, 'the app strip no longer hides the event name — re-anchor this guard.');
+  const drawer = src.indexOf("@media (max-width: 1023.98px) {\n  /* Below the desktop breakpoint the app variant");
+  assert.ok(drawer > strip, 'the app’s one sub-1024 block moved before the strip rule — re-anchor this guard.');
+  const block = src.slice(drawer, src.indexOf('\n}\n', drawer));
+  assert.match(
+    block,
+    /\.fd\[data-chrome='app'\] \.fd-rail \.fd-rctx \{\s*display: revert;\s*\}/,
+    'The ☰ drawer no longer restores the event name, so a phone shows an empty band under "My Home".',
+  );
+});
+
 /* ══ 8 · THE EVENT'S MARK SITS ABOVE ITS NAME ═══════════════════════════════
    Owner 2026-09-23, pointing at the `.fd-rctx` name row: *"on top of this,
    show the logo/monogram of the event"*.

@@ -8,6 +8,8 @@ import { linesToAdd, templateLines, type IncludedTemplate } from '@/lib/included
 import { AddLineRow, LineRow } from '@/app/_components/form-row-line';
 import { SwipeToDelete } from '@/app/_components/swipe-to-delete';
 import { pushUndo } from '@/app/dashboard/[eventId]/guests/_components/undo-store';
+import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
+import { InfoTip } from '@/app/_components/info-tip';
 
 /**
  * Repeatable list editors for a service card (service-card redesign · Phase 3b).
@@ -49,6 +51,7 @@ const DISCOUNT_TYPE_LABELS: Record<DiscountType, string> = {
   promo: 'Limited-Time Promo',
   returning: 'Returning Couple',
 };
+const DISCOUNT_TYPE_KEYS = Object.keys(DISCOUNT_TYPE_LABELS) as DiscountType[];
 
 function RowRemove({ onClick, label }: { onClick: () => void; label: string }) {
   return (
@@ -209,12 +212,8 @@ export function InclusionsEditor({
   }
 
   return (
-    <details
-      className="rounded-xl border"
-      style={{ borderColor: line, background: 'var(--m-paper-2)' }}
-      open={rows.length > 0}
-    >
-      <summary className="flex cursor-pointer select-none items-center justify-between gap-2 px-3 py-2.5">
+    <details className="border-t" style={{ borderColor: line }} open={rows.length > 0}>
+      <summary className="flex min-h-11 cursor-pointer select-none items-center justify-between gap-2 px-1 py-2.5">
         <span
           className="flex items-center gap-2 text-sm font-medium"
           style={{ color: 'var(--m-ink)' }}
@@ -223,7 +222,7 @@ export function InclusionsEditor({
           What&rsquo;s included
           {rows.length > 0 ? (
             <span
-              className="inline-flex items-center rounded-full px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.1em]"
+              className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums"
               style={{ background: 'var(--m-orange-4)', color: 'var(--m-orange-deep)' }}
             >
               {rows.length}
@@ -232,12 +231,11 @@ export function InclusionsEditor({
         </span>
         <ChevronDown aria-hidden className="h-4 w-4" strokeWidth={1.75} style={{ color: 'var(--m-slate-3)' }} />
       </summary>
-      <div className="space-y-3 border-t px-3 pb-3 pt-3" style={{ borderColor: line }}>
-        <p className="text-xs" style={{ color: 'var(--m-slate-2)' }}>
-          What your price already includes, in words. A line has no price of its
-          own &mdash; something you charge for is its own service card or a priced
+      <div className="space-y-3 px-1 pb-3 pt-1">
+        <InfoTip label="What your price already includes, in words." labelAs="p" labelClassName="text-xs text-[color:var(--m-slate-2)]" align="start">
+          A line has no price of its own &mdash; something you charge for is its own service card or a priced
           Add-on below.
-        </p>
+        </InfoTip>
 
         {rows.length > 0 ? (
           <div className="space-y-2">
@@ -331,12 +329,8 @@ export function DiscountsEditor({ initial }: { initial: DiscountDraft[] }) {
     setRows((cur) => cur.map((r) => (r.key === key ? { ...r, ...next } : r)));
 
   return (
-    <details
-      className="rounded-xl border"
-      style={{ borderColor: line, background: 'var(--m-paper-2)' }}
-      open={rows.length > 0}
-    >
-      <summary className="flex cursor-pointer select-none items-center justify-between gap-2 px-3 py-2.5">
+    <details className="border-t" style={{ borderColor: line }} open={rows.length > 0}>
+      <summary className="flex min-h-11 cursor-pointer select-none items-center justify-between gap-2 px-1 py-2.5">
         <span
           className="flex items-center gap-2 text-sm font-medium"
           style={{ color: 'var(--m-ink)' }}
@@ -345,7 +339,7 @@ export function DiscountsEditor({ initial }: { initial: DiscountDraft[] }) {
           Discounts
           {rows.length > 0 ? (
             <span
-              className="inline-flex items-center rounded-full px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.1em]"
+              className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums"
               style={{ background: 'var(--m-orange-4)', color: 'var(--m-orange-deep)' }}
             >
               {rows.length}
@@ -354,18 +348,16 @@ export function DiscountsEditor({ initial }: { initial: DiscountDraft[] }) {
         </span>
         <ChevronDown aria-hidden className="h-4 w-4" strokeWidth={1.75} style={{ color: 'var(--m-slate-3)' }} />
       </summary>
-      <div className="space-y-3 border-t px-3 pb-3 pt-3" style={{ borderColor: line }}>
-        <p className="text-xs" style={{ color: 'var(--m-slate-2)' }}>
-          Add as many as you like. Couples are shown the single best discount they
-          qualify for. A Limited-Time Promo needs an expiry date.
-        </p>
-        <p className="text-xs" style={{ color: 'var(--m-slate-2)' }}>
-          Add more than one <strong>Early Booking</strong> row to build a ladder —
-          for example, a bigger discount the further ahead they book. The couple&rsquo;s event date
+      <div className="space-y-3 px-1 pb-3 pt-1">
+        <InfoTip label="Add as many as you like." labelAs="p" labelClassName="text-xs text-[color:var(--m-slate-2)]" align="start">
+          Couples are shown the single best discount they qualify for. A Limited-Time Promo needs an expiry date.
+        </InfoTip>
+        <InfoTip label="Add more than one Early Booking row to build a ladder." labelAs="p" labelClassName="text-xs text-[color:var(--m-slate-2)]" align="start">
+          For example, a bigger discount the further ahead they book. The couple&rsquo;s event date
           picks their tier automatically and names it on your card
           (&ldquo;Booked 6+ months ahead · −10%&rdquo;); you still confirm the
           final price in your reply.
-        </p>
+        </InfoTip>
 
         {rows.length > 0 ? (
           <div className="space-y-3">
@@ -375,21 +367,17 @@ export function DiscountsEditor({ initial }: { initial: DiscountDraft[] }) {
                 className="space-y-2 bg-[rgb(var(--sn-frame-bg))] rounded-[var(--sn-frame-radius)] shadow-sn-frame p-3"
               >
                 <div className="flex items-center gap-2">
-                  <select
-                    name="discount_type"
-                    value={r.discount_type}
-                    onChange={(e) =>
-                      patch(r.key, { discount_type: e.target.value as DiscountType | '' })
-                    }
-                    className="input-field flex-1 cursor-pointer"
-                    aria-label="Discount type"
-                  >
-                    {Object.entries(DISCOUNT_TYPE_LABELS).map(([val, label]) => (
-                      <option key={val} value={val}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
+                  {/* The house dropdown in place of a raw <select>; the hidden input posts the SAME
+                      `discount_type` value per row (a blank row posts the first type, as the select did). */}
+                  <input type="hidden" name="discount_type" value={r.discount_type || DISCOUNT_TYPE_KEYS[0]} />
+                  <PickMenu
+                    label="Discount type"
+                    value={r.discount_type || DISCOUNT_TYPE_KEYS[0] || null}
+                    options={DISCOUNT_TYPE_KEYS.map((key) => ({ key, label: DISCOUNT_TYPE_LABELS[key] }))}
+                    onPick={(key) => patch(r.key, { discount_type: key as DiscountType })}
+                    dataAttr="data-discount-type"
+                    className="min-h-11 flex-1"
+                  />
                   <RowRemove onClick={() => remove(r.key)} label="Remove discount" />
                 </div>
 
@@ -511,12 +499,8 @@ export function PriceBracketsEditor({ initial }: { initial: BracketDraft[] }) {
   const remove = (key: number) => setRows((cur) => cur.filter((r) => r.key !== key));
 
   return (
-    <details
-      className="rounded-xl border"
-      style={{ borderColor: line, background: 'var(--m-paper-2)' }}
-      open={rows.length > 0}
-    >
-      <summary className="flex cursor-pointer select-none items-center justify-between gap-2 px-3 py-2.5">
+    <details className="border-t" style={{ borderColor: line }} open={rows.length > 0}>
+      <summary className="flex min-h-11 cursor-pointer select-none items-center justify-between gap-2 px-1 py-2.5">
         <span
           className="flex items-center gap-2 text-sm font-medium"
           style={{ color: 'var(--m-ink)' }}
@@ -525,7 +509,7 @@ export function PriceBracketsEditor({ initial }: { initial: BracketDraft[] }) {
           Price by guest count
           {rows.length > 0 ? (
             <span
-              className="inline-flex items-center rounded-full px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.1em]"
+              className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums"
               style={{ background: 'var(--m-orange-4)', color: 'var(--m-orange-deep)' }}
             >
               {rows.length}
@@ -534,13 +518,12 @@ export function PriceBracketsEditor({ initial }: { initial: BracketDraft[] }) {
         </span>
         <ChevronDown aria-hidden className="h-4 w-4" strokeWidth={1.75} style={{ color: 'var(--m-slate-3)' }} />
       </summary>
-      <div className="space-y-3 border-t px-3 pb-3 pt-3" style={{ borderColor: line }}>
-        <p className="text-xs" style={{ color: 'var(--m-slate-2)' }}>
-          Optional. Set a locked price per venue-size band — one row with a blank
-          &ldquo;up to&rdquo; is a single flat price. Your card&rsquo;s
+      <div className="space-y-3 px-1 pb-3 pt-1">
+        <InfoTip label="Optional. Set a locked price per venue-size band." labelAs="p" labelClassName="text-xs text-[color:var(--m-slate-2)]" align="start">
+          One row with a blank &ldquo;up to&rdquo; is a single flat price. Your card&rsquo;s
           &ldquo;from ₱X&rdquo; shows the lowest bracket. Leave empty to use the
           Starting price above.
-        </p>
+        </InfoTip>
 
         {rows.length > 0 ? (
           <div className="space-y-2">

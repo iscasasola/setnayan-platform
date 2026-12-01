@@ -37,27 +37,33 @@ const ROW = read('today-v2-client.tsx');
 const PAGE = read('../page.tsx');
 const ASSEMBLE = read('today-v2-assemble.tsx');
 
-test('1 · no photo and no band: the top is the short mast', () => {
+test('1 · no photo and no band — and no mast, greeting or cover: the top is the date and one title', () => {
   for (const [name, src] of [['today-cover.tsx', COVER], ['supplier-today-screen.tsx', SCREEN], ['page.tsx', PAGE]] as const) {
     assert.doesNotMatch(src, /<SupplierHero\b|supplier-hero'|HERO_UPLOAD_PILL/, `${name} mounts or feeds a hero again`);
   }
   assert.doesNotMatch(PAGE, /heroPicture\(|mostViewedPhotoKey\(|\bheroP\b/, 'the page reads a picture for Today again');
   assert.doesNotMatch(COVER, /<img\b|Sample photo|Upload|min-h-\[208px\]|hc-ecard-plain/, 'the mast draws a photo, an Upload door, a fixed height or a band');
+  // Five tabs (owner 1 Dec 2026): the cover/mast (greeting · shop · date chip · ⚙) is not mounted on Today any more; its
+  // component is kept for the lab. Today's top is the date and ONE title.
   assert.match(COVER, /data-today-mast=""/);
   assert.match(COVER, /data-today-greeting=""[\s\S]*data-today-greeted=""[\s\S]*data-today-date-chip=""/, 'the mast lost its greeting, shop or date');
-  assert.match(SCREEN, /gear=\{setup \? null : <TodaySettings \/>\}/, 'the ⚙ is not the one mount on the mast (or still wears the cover look)');
+  for (const [name, src] of [['page.tsx', PAGE], ['supplier-today-screen.tsx', SCREEN], ['supplier-today-first-screen.tsx', FIRST]] as const) {
+    assert.doesNotMatch(src, /<TodayCover\b|<TodaySettings\b|\bcover=\{/, `${name} mounts the mast or its ⚙ on Today again`);
+  }
+  assert.match(FIRST, /data-today-date=""[\s\S]*<PageMasthead titleNode=/);
 });
 
-test('2 · the list comes first; the Next badge card, Next events and the numbers sit under it', () => {
-  const cover = FIRST.indexOf('{setup ? null : cover}');
+test('2 · the list comes first: nothing sits above it but the date, the title and the status line; nothing sits under it', () => {
   const needs = FIRST.indexOf('data-today-needs=""');
-  const top = FIRST.indexOf('<div data-today-top-only="">');
-  const grow = FIRST.indexOf('{grow}');
-  assert.ok(cover > 0 && needs > 0 && top > 0 && grow > 0, 'anti-vacuity: a part of the first screen was not found');
-  assert.ok(cover < needs, 'the list is drawn above the mast');
-  assert.ok(needs < top, 'Next badge · Next events · the numbers are above the list again — the first task is pushed down');
-  assert.ok(top < grow, 'the three blocks lost their place under the list');
-  assert.match(FIRST.slice(top, top + 160), /\{nextBadge\}\s*\{nextEvents\}\s*\{stats\}/, 'one of the three blocks was dropped — they move, they are not removed');
+  const title = FIRST.indexOf('<PageMasthead');
+  const status = FIRST.indexOf('data-supplier-outcome');
+  assert.ok(title > 0 && status > 0 && needs > 0, 'anti-vacuity: a part of the first screen was not found');
+  assert.ok(title < status && status < needs, 'the title, the status line and the list are out of order');
+  // Five tabs (owner 1 Dec 2026): the Next badge card, Next events and the numbers (`data-today-top-only`) and the grow
+  // plan left Today (Shop › Badges · Clients · Shop › Business); nothing is drawn under the list.
+  for (const gone of ['data-today-top-only', '{nextBadge}', '{nextEvents}', '{stats}', '{grow}', 'data-today-coming-up']) {
+    assert.ok(!FIRST.includes(gone), `${gone} is drawn on Today again`);
+  }
 });
 
 // Re-aimed 19 Nov (Fable review of #8032, FIX-FIRST): the fee bills used to move as ONE block at their most pressing
@@ -66,8 +72,9 @@ test('2 · the list comes first; the Next badge card, Next events and the number
 test('3 · one list, most urgent first — no Quick or "Opens a screen" groups; every bill, the permit and today’s events are rows of their own', () => {
   assert.doesNotMatch(V2, />\s*Quick ·|Opens a screen ·|data-today-opens-a-screen|data-today-quick=""/, 'a group heading is back');
   assert.match(V2, /data-today-one-list=""/);
-  assert.match(ASSEMBLE, /const list = todayOneList\(\{ split, bills: i\.view\.bills, events: i\.events \?\? \[\], todayIso: i\.todayIso \}\)/, 'the list is not ordered by urgency as one');
-  assert.match(ASSEMBLE, /const left = i\.deskIncomplete \|\| i\.eventsUnread \? null : list\.length;/, 'the count is not the one list, as drawn');
+  // Five tabs (owner 1 Dec 2026): only today's event is a row (`eventDayOnly`), and the count adds the open health/setup rows.
+  assert.match(ASSEMBLE, /const list = todayOneList\(\{ split, bills: i\.view\.bills, events, todayIso: i\.todayIso \}\)/, 'the list is not ordered by urgency as one');
+  assert.match(ASSEMBLE, /const left = i\.deskIncomplete \|\| i\.eventsUnread \? null : list\.length \+ open\.length;/, 'the count is not the one list, as drawn');
   const list = V2.slice(V2.indexOf('data-today-one-list=""'));
   assert.match(list, /\{list\.map\(\(e\) =>/, 'the list is not drawn in its one order');
   assert.doesNotMatch(V2, /billsBlock|billsLevel/, 'the fee bills move as one block again');

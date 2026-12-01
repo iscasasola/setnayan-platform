@@ -68,7 +68,7 @@ test('(3) "In business since" never holds the inspiration pages — and only tho
   /* Another step still missing → still held there; and EST still holds the rest of the tree. */
   const estAndPhone = { missing: ['in_business_since_year', 'contact_phone'], missingLabels: ['In business since', 'Contact number'] };
   assert.equal(pageIsHeld('/vendor-dashboard/moodboard-library', estAndPhone), true, 'a missing contact no longer holds inspiration');
-  assert.equal(pageIsHeld('/vendor-dashboard/shop', { ...est }), true, 'EST stopped holding the rest of the supplier tree');
+  assert.equal(pageIsHeld('/vendor-dashboard/shop/store', { ...est }), true, 'EST stopped holding the rest of the supplier tree');
 });
 
 test('(4) the form starts on the shop’s own kind; Label is optional and filled from the card', () => {

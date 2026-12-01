@@ -119,10 +119,7 @@ export function ShowcaseMediaFields({
   onClipDurationSeconds?: (seconds: number | null) => void;
 }) {
   return (
-    <div
-      className="space-y-3 rounded-xl border p-3"
-      style={{ borderColor: 'var(--m-line)', background: 'var(--m-paper-2)' }}
-    >
+    <div className="space-y-3 border-t pt-3" style={{ borderColor: 'var(--m-line)' }}>
       <div>
         <p className="text-sm font-medium" style={{ color: 'var(--m-ink)' }}>
           Showcase media

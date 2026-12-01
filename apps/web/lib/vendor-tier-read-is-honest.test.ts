@@ -76,13 +76,14 @@ const here = dirname(fileURLToPath(import.meta.url));
 const web = join(here, '..');
 const src = (rel: string) => stripComments(readFileSync(join(web, rel), 'utf8'));
 
-test('the rail reads the ONE plan reader and draws "—" for an unread plan (A5-G2-01/02)', () => {
+// 🔁 Five tabs (owner 1 Dec 2026): the rail's Plan row — and its plan chip — left; the layout still reads the ONE reader.
+test('the layout reads the ONE plan reader; the rail draws no plan of its own (A5-G2-01/02)', () => {
   const layout = src('app/vendor-dashboard/layout.tsx');
   assert.match(layout, /readVendorTier\(supabase, vendorId\)/);
   assert.doesNotMatch(layout, /tier: row\?\.tier_state/, 'the layout must not read tier_state itself again');
   assert.match(layout, /tierMayLapse\(tierProbe\.storedTier\)/, 'the lapse sweep asks about the STORED plan');
   const rail = src('app/vendor-dashboard/_components/vendor-rail-context.tsx');
-  assert.match(rail, /tier === 'unread' \? '—' : TIER_LABEL\[asVendorTier\(tier\)\]/);
+  assert.doesNotMatch(rail, /TIER_LABEL|asVendorTier/, 'the rail reads a plan again — with no Plan row it has nowhere honest to draw it');
 });
 
 test('Creators, Theft Watch and Share your work read the honest reader (A5-G2-03, A5-G5-04, A5-G4-11)', () => {

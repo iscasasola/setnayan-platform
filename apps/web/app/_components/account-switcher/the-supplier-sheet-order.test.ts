@@ -109,10 +109,10 @@ test('the supplier sheet reads cover → switch → you are in → the shop rows
   const m = marks(await sheet('shop'));
   before(m, 'cover', 'switch');
   before(m, 'switch', 'you-are-in');
-  for (const row of ['details', 'helpers', 'plan', 'settings']) before(m, 'you-are-in', `row:${row}`);
-  before(m, 'row:details', 'row:helpers');
-  before(m, 'row:helpers', 'row:plan');
-  before(m, 'row:plan', 'row:settings');
+  // 🔁 Five tabs (owner 1 Dec 2026, drawing frame `avatar`): the shop's ONE row is Settings — Your details · Helpers ·
+  // Plan left the sheet for their homes on the tabs. The order around it is unchanged.
+  before(m, 'you-are-in', 'row:settings');
+  for (const gone of ['details', 'page', 'helpers', 'plan']) assert.ok(!m.includes(`row:${gone}`), `the sheet draws "${gone}" again`);
   before(m, 'row:settings', 'row:billing');
   before(m, 'row:billing', 'row:appearance');
   before(m, 'row:appearance', 'tiles');

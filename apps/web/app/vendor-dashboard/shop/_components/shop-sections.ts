@@ -15,7 +15,9 @@ export type ShopSegment = 'details' | 'services' | 'page' | 'promote' | 'gallery
  * 📣 + PROMOTE (owner 2026-11-05): the shop's marketing tools in ONE place — its QR codes first (moved from Customers ›
  * QR codes), then the gift stock (moved from the Plan page, part 2), then prints. It sits right after Page, "beside the website" in the owner's words.
  */
-export const SHOP_SEGMENT_ALL: readonly ShopSegment[] = ['details', 'gallery', 'templates', 'tools', 'insights', 'services', 'page', 'promote'];
+// ✂ Five tabs (owner 1 Dec 2026): Templates left the list — they share the Service cards address with Bundles and
+// services (card forms · offers · payment plans sit under the cards), and one address names one section.
+export const SHOP_SEGMENT_ALL: readonly ShopSegment[] = ['details', 'gallery', 'tools', 'insights', 'services', 'page', 'promote'];
 
 /**
  * 🧭 THE MENU FOLLOWS THE PAGE (owner 19 Nov 2026, "Yes, all three"; drawing `shop_final_with_spaces_2026-11-19`, Part 8):
@@ -24,22 +26,80 @@ export const SHOP_SEGMENT_ALL: readonly ShopSegment[] = ['details', 'gallery', '
  * Promote button on the cover already open them, and one thing has one door. Their keys, words and addresses stay
  * (`SHOP_SEGMENT_ALL`) because their own screens still say "Shop · Page" / "Shop · Promote" on the pinned row.
  */
-export const SHOP_SEGMENT_ORDER: readonly ShopSegment[] = ['details', 'gallery', 'templates', 'tools', 'insights', 'services'];
+export const SHOP_SEGMENT_ORDER: readonly ShopSegment[] = ['details', 'gallery', 'tools', 'insights', 'services'];
 
 export const SHOP_SEGMENT_HREF: Readonly<Record<ShopSegment, string>> = {
   details: '/vendor-dashboard/profile',
-  services: '/vendor-dashboard/shop',
+  // 🏷 Five tabs (owner 1 Dec 2026): bundles and service cards are the Service cards tab now.
+  services: '/vendor-dashboard/services',
   page: '/vendor-dashboard/website',
   promote: '/vendor-dashboard/shop/promote',
   gallery: '/vendor-dashboard/collections',
-  // 🎠 Analytics IS the Shop carousel (owner 11 Nov 2026) — the old page folded into it.
-  insights: '/vendor-dashboard/shop#analytics',
-  templates: '/vendor-dashboard/shop#makers',
-  tools: '/vendor-dashboard/shop#tools',
+  // 🎠 Analytics IS the carousel (owner 11 Nov 2026), one tap in from the Shop: its Business tile (five tabs, 1 Dec).
+  insights: '/vendor-dashboard/shop/business',
+  // Card forms · offers · payment plans belong to the cards: Service cards › ⚙ (five tabs, brief § 11.1).
+  templates: '/vendor-dashboard/services',
+  // The Specialized tools (Song bank · Papic challenge · 3D plan · Spaces) are Toolkit items now.
+  tools: '/vendor-dashboard/shop/store',
 };
 
-/** Where ONE Analytics lives — the carousel on the Shop tab (owner 11 Nov 2026, *"Analytics should be the carousel"*). */
-export const ONE_ANALYTICS_HREF = '/vendor-dashboard/shop#analytics';
+/**
+ * Where ONE Analytics lives — the carousel, as the Shop's Business screen (owner 11 Nov 2026, *"Analytics should be the
+ * carousel"*; five tabs, 1 Dec 2026: "Business · the shipped analytics carousel as its own screen, Track record inside").
+ */
+export const ONE_ANALYTICS_HREF = '/vendor-dashboard/shop/business';
+
+/** The Shop's six tools (five-tab drawing, frame `shop`): each tile's one home. */
+export const SHOP_TOOL_HREF = {
+  business: ONE_ANALYTICS_HREF,
+  promote: '/vendor-dashboard/shop/promote',
+  toolkit: '/vendor-dashboard/shop/store',
+  badges: '/vendor-dashboard/shop/badges',
+  plan: '/vendor-dashboard/subscription',
+  settings: '/vendor-dashboard/settings',
+} as const;
+
+/**
+ * 🚪 OLD SHOP ADDRESSES → THE JOB'S NEW HOME (five tabs, owner 1 Dec 2026: "no page is deleted" — a link already sent in
+ * an email, a notification or a bookmark still lands). Read on the server from the query; null = stay on the face.
+ * `#hash` anchors never reach a server — `OLD_SHOP_ANCHORS` below is their client twin.
+ */
+export function oldShopDoor(sp: Record<string, string | string[] | undefined>): string | null {
+  const one = (k: string) => (typeof sp[k] === 'string' ? (sp[k] as string) : '');
+  const open = one('open') || one('tab');
+  if (open === 'payments') {
+    // HOW CLIENTS PAY YOU is Your details' fold (2026-10-14) — with any flash it carried.
+    const qs = new URLSearchParams();
+    for (const k of ['msg', 'error']) if (one(k)) qs.set(k, one(k));
+    return `/vendor-dashboard/profile${qs.toString() ? `?${qs}` : ''}#pay`;
+  }
+  if (open === 'tools') return '/vendor-dashboard/settings#more-tools';
+  // ⚙ The cover's settings sheet is the Settings tile now.
+  if (one('gear')) return SHOP_TOOL_HREF.settings;
+  const sheet = one('sheet');
+  if (sheet === 'promote' || sheet === 'prints') return SHOP_TOOL_HREF.promote;
+  if (sheet === 'qr') return `${SHOP_TOOL_HREF.promote}#my-qrs`;
+  if (sheet === 'storage') return SHOP_TOOL_HREF.plan;
+  // 📋 `?maker=` is NOT an old address: the shipped makers still rise over Shop from it (`shop-maker-over.tsx`).
+  return null;
+}
+
+/** The face's old `#anchors` (they used to jump down this one scroll) → each job's home. Unknown ones stay put. */
+export const OLD_SHOP_ANCHORS: Readonly<Record<string, string>> = {
+  analytics: ONE_ANALYTICS_HREF,
+  graphs: ONE_ANALYTICS_HREF,
+  insights: ONE_ANALYTICS_HREF,
+  badges: SHOP_TOOL_HREF.badges,
+  makers: SHOP_SEGMENT_HREF.templates,
+  templates: SHOP_SEGMENT_HREF.templates,
+  services: SHOP_SEGMENT_HREF.services,
+  packages: SHOP_SEGMENT_HREF.services,
+  tools: SHOP_TOOL_HREF.toolkit,
+  widgets: SHOP_TOOL_HREF.toolkit,
+  docs: '/vendor-dashboard/profile#docs',
+  'get-verified': '/vendor-dashboard/profile#docs',
+  'getting-paid': '/vendor-dashboard/profile#pay',
+};
 
 export const SHOP_SEGMENT_LABEL: Readonly<Record<ShopSegment, string>> = {
   details: 'Details',

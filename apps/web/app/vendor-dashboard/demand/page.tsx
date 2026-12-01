@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import { ONE_ANALYTICS_HREF } from '../shop/_components/shop-sections';
 
 /**
  * /vendor-dashboard/demand — folded into the My Performance page (owner 5-page IA,
@@ -19,6 +20,6 @@ export default async function RedirectDemand({
     if (typeof v === 'string' && v.length > 0 && k !== 'tab') qs.set(k, v);
   }
   const query = qs.toString();
-  // Straight to ONE Analytics (the Shop carousel, owner 11 Nov) — never through the /performance stub.
-  redirect(`/vendor-dashboard/shop${query ? `?${query}` : ''}#analytics`);
+  // Straight to ONE Analytics (the carousel, owner 11 Nov; the Shop's Business screen since 1 Dec) — never through /performance.
+  redirect(`${ONE_ANALYTICS_HREF}${query ? `?${query}` : ''}`);
 }

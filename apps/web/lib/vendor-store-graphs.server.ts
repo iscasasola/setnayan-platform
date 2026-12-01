@@ -52,26 +52,36 @@ async function instantsSince(label: string, client: SupabaseClient, table: strin
   return rows === null ? null : rows.map((r) => str(r[col])).filter((x): x is string => x !== null);
 }
 
-/** Per-photo views, the last 12 months and the last 30 days, from the dedupe ledger (one row = one view). */
-async function readTopPhotos(admin: SupabaseClient, vendorProfileId: string, pageKeys: readonly string[], nowMs: number): Promise<ByWindow<TopPhotos & { urls: Record<string, string> }> | null> {
-  if (pageKeys.length === 0) return { '30': { top: [], total: 0, urls: {} }, '12': { top: [], total: 0, urls: {} } };
-  const since12 = manilaDay(nowMs - 365 * DAY_MS);
-  const since30 = manilaDay(nowMs - 29 * DAY_MS);
+/**
+ * 👁 THE ONE READ OF THE PHOTO-VIEW LEDGER (`vendor_portfolio_photo_view_days`; one row = one viewer-day on one photo).
+ * The Toolkit's photo graphs and Shop › Business's Portfolio row both read through here. Admin client only (the table
+ * has no grant); counts leave, viewer hashes never do. null = refused (said, never zero).
+ */
+export async function readPhotoViewDays(admin: SupabaseClient, vendorProfileId: string, sinceDay: string): Promise<{ photo_key: string; viewed_on: string }[] | null> {
   const rows = await pagedRows('store.photos', vendorProfileId, (a, b) =>
     admin
       .from('vendor_portfolio_photo_view_days')
       .select('photo_key, viewed_on')
       .eq('vendor_profile_id', vendorProfileId)
-      .gte('viewed_on', since12)
+      .gte('viewed_on', sinceDay)
       .order('viewed_on', { ascending: true })
       .range(a, b),
   );
   if (rows === null) return null;
-  const clean = rows.flatMap((r) => {
+  return rows.flatMap((r) => {
     const k = str(r.photo_key);
     const d = str(r.viewed_on);
     return k && d ? [{ photo_key: k, viewed_on: d }] : [];
   });
+}
+
+/** Per-photo views, the last 12 months and the last 30 days, from the dedupe ledger (one row = one view). */
+async function readTopPhotos(admin: SupabaseClient, vendorProfileId: string, pageKeys: readonly string[], nowMs: number): Promise<ByWindow<TopPhotos & { urls: Record<string, string> }> | null> {
+  if (pageKeys.length === 0) return { '30': { top: [], total: 0, urls: {} }, '12': { top: [], total: 0, urls: {} } };
+  const since12 = manilaDay(nowMs - 365 * DAY_MS);
+  const since30 = manilaDay(nowMs - 29 * DAY_MS);
+  const clean = await readPhotoViewDays(admin, vendorProfileId, since12);
+  if (clean === null) return null;
   const w30 = topPhotos(clean, pageKeys, since30);
   const w12 = topPhotos(clean, pageKeys, since12);
   // A photo whose display URL will not sign is left out of the picture (never drawn broken); its views still count.

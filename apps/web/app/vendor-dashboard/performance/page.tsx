@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import { ONE_ANALYTICS_HREF } from '../shop/_components/shop-sections';
 
 export const metadata = { title: 'Analytics · Shop' };
 
@@ -8,9 +9,10 @@ export const metadata = { title: 'Analytics · Shop' };
  * Analytics, the carousel on the Shop tab, and every graph this page drew is one of its cards. Its reads moved,
  * unchanged, to `_components/one-analytics-section.tsx`, which the Shop tab streams.
  *
+ * 📊 Five tabs (owner 1 Dec 2026): the carousel is the Shop's Business screen (`ONE_ANALYTICS_HREF`).
  * The address keeps working (links already sent — emails, bookmarks, the old `/funnel`): it lands on the carousel.
  * Every door inside the app goes STRAIGHT there (`ONE_ANALYTICS_HREF`), never through this stub (no stub bounces).
  */
 export default function PerformanceHome(): never {
-  redirect('/vendor-dashboard/shop#analytics');
+  redirect(ONE_ANALYTICS_HREF);
 }

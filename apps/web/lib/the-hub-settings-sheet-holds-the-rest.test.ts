@@ -50,7 +50,9 @@ test('1 · one sheet in v17’s order — Sharing · On every page · Share and 
   assert.match(HUB, /Event info · the app runs on these/);
   assert.match(HUB, /name: 'Names, date, venues, parents',\s*line: 'Today › Event settings'/, 'the event’s own facts are not sent to Today');
   assert.match(HUB, /'Guest list, RSVP questions, seats', line: 'In Guests'/);
-  assert.match(HUB, /'Mood Board and dress colours', line: 'In Event › Mood Board'/);
+  assert.match(HUB, /'Mood Board and dress colours', line: 'In Hub › Look'/);
+  // F4 (1 Dec 2026): the bar has no "Event" menu any more — the row never sends a couple to a place that is gone.
+  assert.doesNotMatch(HUB, /Event › Mood Board/, 'Event info still points to the retired "Event › Mood Board"');
   // …and no fact of the event's own is edited here (one fact, one editor — Today's).
   assert.doesNotMatch(HUB, /'names'|'date'|'venues'|'parents'/, 'an event fact is edited in the Hub’s ⚙');
 });

@@ -119,6 +119,8 @@ const LABELS: Record<string, string> = {
   '/vendor-dashboard/on-the-day': 'Hub',
   // 🔳 My QRs (owner 23 Nov 2026): one opened code's ‹ is the list.
   '/vendor-dashboard/shop/qrs': 'My QRs',
+  // 📊 Business (five tabs, owner 1 Dec 2026): Track record's ‹ is the screen it sits inside.
+  '/vendor-dashboard/shop/business': 'Business',
   '/admin': 'Work',
   '/admin/payments': 'Money',
   '/admin/accounts': 'People',
@@ -317,7 +319,9 @@ export const HOMES: Readonly<Record<string, Entry>> = {
   '/vendor-dashboard/creators': { home: '/vendor-dashboard/shop' },
   '/vendor-dashboard/theft-watch': { home: '/vendor-dashboard/shop' },
   '/vendor-dashboard/disputes': { home: '/vendor-dashboard/shop' },
-  '/vendor-dashboard/track-record': { home: '/vendor-dashboard/shop' },
+  '/vendor-dashboard/track-record': { home: '/vendor-dashboard/shop/business' },
+  // 🔳 My QRs is Promote's first part now (five tabs, 1 Dec 2026); `/shop/qrs` itself only forwards there.
+  '/vendor-dashboard/shop/qrs/[code]': { home: '/vendor-dashboard/shop/promote' },
   '/vendor-dashboard/activities': { home: '/vendor-dashboard/shop' },
   '/vendor-dashboard/manpower': { home: '/vendor-dashboard/shop' },
   '/vendor-dashboard/lines': { home: '/vendor-dashboard/customers' },

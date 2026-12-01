@@ -13,6 +13,7 @@
  * — the Prints section opens on THAT code (the old sheet's "Put it on…", which handed the code over on the same page).
  * The full story of each part is on `../page.tsx`'s docblock.
  */
+import { logQueryError } from '@/lib/supabase/error-detect';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
@@ -85,7 +86,15 @@ export async function PromoteBody({
 
   // 🧩 Toolkit v19: a QR design the shop removed in the Toolkit is not listed (Your page is built in). Read beside the
   // rest; a refused read hides nothing — every code still shows.
-  const hidePromise = withQr ? readStoreLayout(supabase, profile.vendor_profile_id).then(hiddenQrs) : Promise.resolve([]);
+  // 🔳 A refused layout read hides nothing (every code shows) — My QRs lives here now (five tabs, 1 Dec 2026).
+  const hidePromise = withQr
+    ? readStoreLayout(supabase, profile.vendor_profile_id)
+        .then(hiddenQrs)
+        .catch((err: unknown) => {
+          logQueryError('PromoteBody.hiddenQrs', err, { vendorId: profile.vendor_profile_id }, 'graceful_degrade');
+          return [];
+        })
+    : Promise.resolve([]);
   const [gifts, share, member] = await Promise.all([giftsPromise, sharePromise, memberPromise]);
   const hide = await hidePromise;
 

@@ -44,8 +44,10 @@ const railLit = (path: string) =>
    segment, that segment's address (`/collections`) is Portfolio's — it lights Portfolio, and is held there instead. */
 const PORTFOLIO_ROUTES = ['/vendor-dashboard/collections', ...VENDOR_PORTFOLIO_EXTRA_MATCH].map(pathOf);
 const isPortfolio = (p: string) => PORTFOLIO_ROUTES.some((r) => p === r || p.startsWith(`${r}/`));
+// Five tabs (owner 1 Dec 2026): the service cards are their own tab (`/vendor-dashboard/services`, builder A's) — they
+// light that tab, not Shop, so they leave this Shop list.
 const SEGMENT_ROUTES = [...new Set([...Object.values(SHOP_SEGMENT_HREF), ...VENDOR_SHOP_EXTRA_MATCH].map(pathOf))].filter(
-  (p) => !isPortfolio(p),
+  (p) => !isPortfolio(p) && p !== '/vendor-dashboard/services',
 );
 
 test('the Portfolio addresses light Portfolio, and only Portfolio, on the bar and the rail', () => {
@@ -103,9 +105,10 @@ test('every page a Shop segment opens draws the Shop switcher with that segment 
 });
 
 test('How it is going is the Shop tab’s own Analytics carousel — the old page only redirects onto it', () => {
-  assert.equal(SHOP_SEGMENT_HREF.insights, '/vendor-dashboard/shop#analytics', 'How it is going no longer opens the carousel');
-  const shop = stripComments(readFileSync(join(VD, 'shop', 'page.tsx'), 'utf8'));
-  assert.match(shop, /<OneAnalyticsSection\b/, 'the Shop tab lost its Analytics section');
+  // RE-AIMED (five tabs, 1 Dec 2026): the carousel is the Shop's Business screen, one tile in from the face.
+  assert.equal(SHOP_SEGMENT_HREF.insights, '/vendor-dashboard/shop/business', 'How it is going no longer opens the carousel');
+  const shop = stripComments(readFileSync(join(VD, 'shop', 'business', 'page.tsx'), 'utf8'));
+  assert.match(shop, /<OneAnalyticsSection\b/, 'Shop › Business lost its Analytics section');
   const old = stripComments(readFileSync(join(VD, 'performance', 'page.tsx'), 'utf8'));
-  assert.match(old, /redirect\('\/vendor-dashboard\/shop#analytics'\)/, 'the old address no longer lands on the carousel');
+  assert.match(old, /redirect\(ONE_ANALYTICS_HREF\)/, 'the old address no longer lands on the carousel');
 });

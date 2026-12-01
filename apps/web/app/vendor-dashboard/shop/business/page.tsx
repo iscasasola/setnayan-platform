@@ -1,0 +1,92 @@
+import { Suspense } from 'react';
+import { ShieldCheck } from 'lucide-react';
+import { getCurrentUser } from '@/lib/auth';
+import { routes } from '@/lib/routes';
+import { createClient } from '@/lib/supabase/server';
+import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
+import { readStoreLayout } from '@/lib/supplier-store.server';
+import { Sk } from '@/components/skeletons';
+import { DatesRow } from '../../customers/_components/dates-row';
+import { RowIcon } from '../../_components/row-icon';
+import { ToolFail, ToolPage, ToolPin } from '../../_components/tool-page';
+import { OneAnalyticsSection, preloadOneAnalytics } from '../../performance/_components/one-analytics-section';
+import { ONE_ANALYTICS_HREF } from '../_components/shop-sections';
+
+export const metadata = { title: 'Business · Shop · Supplier' };
+export const dynamic = 'force-dynamic';
+
+/**
+ * 📊 SHOP › BUSINESS — the shipped analytics carousel as its own screen, with Track record inside (five-tab supplier
+ * dashboard, owner 1 Dec 2026; drawing `supplier_five_tabs_2026-12-01` frame `shop-business`; brief § 11.1 "Analytics →
+ * Shop grid › Business"). It MOVED here from the Shop face — the same `OneAnalyticsSection`, its reads, its 30 days /
+ * 12 months switch and the shop's own graph pick (`readStoreLayout`), unchanged. `/performance` and `/demand` land here.
+ *
+ * Reads: the shop, then (at once) its Toolkit layout; the carousel streams in its own Suspense. A refused shop read is
+ * said with Try again — never an empty screen.
+ */
+export default async function ShopBusinessPage() {
+  // Decides without a redirect: this page streams under the dashboard's loading boundary, so a 307 would land after a
+  // 200 (a-route-decides-before-it-streams). The dashboard layout already sends a signed-out visitor to sign in.
+  const user = await getCurrentUser();
+  const supabase = await createClient();
+  const profile = user ? await fetchOwnVendorProfile(supabase, user.id).catch(() => 'unread' as const) : null;
+  if (!user || profile === null) {
+    return (
+      <ToolPage name="business">
+        <ToolPin route="/vendor-dashboard/shop/business" title="Business" />
+        <ToolFail title="No shop on this account yet" line="Open your shop first, then its numbers show here." retryHref={routes.vendorDashboard.shop.index()} data="business-no-shop" />
+      </ToolPage>
+    );
+  }
+
+  if (profile === 'unread') {
+    return (
+      <ToolPage name="business">
+        <ToolPin route="/vendor-dashboard/shop/business" title="Business" />
+        <ToolFail title="Couldn’t read your shop just now" line="Nothing was changed." retryHref={ONE_ANALYTICS_HREF} data="business" />
+      </ToolPage>
+    );
+  }
+
+  preloadOneAnalytics(supabase, user.id, profile);
+  const layout = await readStoreLayout(supabase, profile.vendor_profile_id).catch(() => null);
+
+  return (
+    <ToolPage name="business">
+      <ToolPin route="/vendor-dashboard/shop/business" title="Business" />
+      <div className="-mx-4 sm:-mx-6" id="analytics" data-shop-business="">
+        <Suspense fallback={<AnalyticsPlaceholder />}>
+          <OneAnalyticsSection
+            supabase={supabase}
+            userId={user.id}
+            profile={profile}
+            store={{ graphs: layout?.graphs ?? null, addHref: routes.vendorDashboard.shop.store.shelf('graphs') }}
+          />
+        </Suspense>
+      </div>
+      <div className="sn-frame sn-frame-flush mt-4 px-4" data-business-rows="">
+        <DatesRow
+          data="business-track-record"
+          lead={<RowIcon icon={ShieldCheck} />}
+          title="Track record"
+          line="Your events, reviews and replies, as couples weigh them"
+          href={routes.vendorDashboard.trackRecord()}
+        />
+      </div>
+    </ToolPage>
+  );
+}
+
+/** ⏳ While the carousel streams: the known word at once, the card a grey block (moved with the carousel from the face). */
+function AnalyticsPlaceholder() {
+  return (
+    <section aria-busy="true" aria-label="Analytics, loading" data-shop-analytics-loading="" className="scroll-mt-24">
+      <div className="flex items-baseline justify-between px-4 pb-2 pt-5">
+        <span className="sn-eye">Analytics</span>
+      </div>
+      <div className="px-4">
+        <Sk className="h-[260px] rounded-2xl" />
+      </div>
+    </section>
+  );
+}

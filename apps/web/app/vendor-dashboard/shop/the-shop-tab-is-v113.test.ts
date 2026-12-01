@@ -39,9 +39,13 @@ test('1 · one scroll, in the ruled order', () => {
   // Analytics · Badges · Your tools + Templates (`<ShopMakers`) · Services.
   // 🔁 RE-AIMED ON PURPOSE 2026-12-01 (walkthrough 5 § 2a, owner "Build all"): the services come straight after the
   // cover — the reason for this page — then Analytics · Badges · Your tools + Templates.
-  const order = [at(/<ShopCover\b/), at(/id="services"/), at(/<OneAnalyticsSection\b/), at(/<ShopBadgeRow\b/), at(/<ShopMakers\b/)];
-  assert.ok(order.every((i) => i > 0), `a Shop part is missing: ${order.join(',')}`);
-  assert.deepEqual([...order].sort((a, b) => a - b), order, 'the Shop tab is out of the ruled order (cover · Services · Analytics · Badges · Your tools + Templates)');
+  // 🔁 RE-AIMED ON PURPOSE 2026-12-01 (five tabs, owner; drawing `supplier_five_tabs_2026-12-01` frame `shop`): the
+  // Shop tab is the FACE — the page edited in place, three numbers, View my page, six tiles. Services went to the
+  // Service cards tab, Analytics to Business, Badges to Badges, Your tools + Templates to Toolkit and Service cards.
+  // The face's own order is held by `the-cover-is-the-store-drawing.test.ts`.
+  void at;
+  assert.match(PAGE, /<ShopFace d=\{data\} \/>/, 'the Shop tab does not draw the face');
+  assert.doesNotMatch(PAGE, /id="services"|<OneAnalyticsSection\b|<ShopBadgeRow\b|<ShopMakers\b/, 'an old Shop part is back on the face');
   assert.doesNotMatch(PAGE, /data-shop-doors=""/, 'loose door rows are back under the cover (§10 #31)');
   assert.doesNotMatch(PAGE, /<ShopSegments\b/, 'the retired Shop ▾ row is back on the Shop tab');
 });
@@ -50,9 +54,9 @@ test('2 · the app’s words, never the WRONG or INVENTED ones', () => {
   for (const [name, src] of [['page', PAGE], ['cover', COVER], ['makers', MAKERS]] as const) {
     assert.doesNotMatch(src, />[^<]*\b(Explore|Boost|Approve first|Owner ID|Enterprise|Custom plan|Take a photo|Request a name change)\b[^<]*</, `${name} draws a word the map ruled out`);
   }
-  assert.match(COVER, /Get verified · \{formatCount\(d\.verified\.papersIn\)\} of \{formatCount\(d\.verified\.papersOf\)\} papers/);
-  assert.match(COVER, /href="#docs"/, 'Verified does not open the papers');
-  assert.match(COVER, /View shop/);
+  // RE-AIMED (five tabs): the seal is status only (papers live in Settings › Papers); the one main verb is View my page.
+  assert.match(COVER, /View my page/);
+  assert.doesNotMatch(COVER, /href="#docs"/, 'the seal became a door again');
 });
 
 test('3 · Your tools (its own list, opening each tool), then Templates; no Tools Maker', () => {
@@ -71,7 +75,15 @@ test('3 · Your tools (its own list, opening each tool), then Templates; no Tool
   assert.ok(tools > 0 && templates > tools, 'Templates does not come after Your tools');
   assert.match(MAKERS.slice(tools), />\s*Your widgets\s*<\/h2>[\s\S]*?data-tool-list=""[\s\S]*?data-tool-tile=\{t\.key\}[\s\S]*?data-tool-add=""/, 'Your tools is not a list on the page with its Add a tool row');
   assert.match(MAKERS, /k: 'forms' as const, title: 'Chat forms'/);
-  assert.match(PAGE, /<ShopMakers\s+scanners=\{scanners\}\s+formsBody=\{shopFormsBody\(sp\)\}/, 'the Forms tile has no body behind it (a dead tile)');
+  // RE-AIMED (five tabs): the makers left the face; whichever page draws `<ShopMakers` must hand it the Forms body
+  // (`shopFormsBody(sp)`) — never a dead tile. RE-AIMED (controller, PR #8620): `?maker=offers|forms|templates` (the
+  // Service cards ⚙ rows) still open the shipped maker — over Shop, the maker alone (`ShopMakerOver` → `overOnly`).
+  assert.doesNotMatch(PAGE, /<ShopMakers\b/, 'the makers are back on the face');
+  assert.doesNotMatch(read('_components/shop-sections.ts'), /one\('maker'\)/, 'a ?maker= link is forwarded away instead of opening its maker');
+  assert.match(PAGE, /shopMakerAsked\(sp\) \? \(\s*<Suspense fallback=\{null\}>\s*<ShopMakerOver sp=\{sp\} \/>/, 'a ?maker= link opens no maker over Shop');
+  const over = read('_components/shop-maker-over.tsx');
+  assert.match(over, /<ShopMakers overOnly scanners=\{null\} formsBody=\{shopFormsBody\(sp\)\} templatesBody=\{shopTemplatesBody\(sp\)\} offers=\{offers\} \/>/);
+  assert.match(MAKERS, /\{overOnly \? null : \(/, 'over Shop, the tile rows are drawn again');
   assert.match(read('_components/shop-forms-body.tsx'), /return sp\.maker === 'forms' \? <ShopFormsBody \/> : null;/, 'the Forms body is read when the panel is shut');
   // The tools' lines are already on the page — opening them must not touch the address (a server re-draw of the Shop).
   // 🔁 UPDATED ON PURPOSE 2026-11-19 (Card Maker part 4): Templates is server-drawn like the Forms Maker, so it writes

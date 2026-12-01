@@ -57,23 +57,22 @@ test('1 · ⛔ a refused read is said — never "none", never "0 to go"', () => 
   assert.match(row, /Couldn&rsquo;t load your badges just now\./);
 });
 
-test('2 · the badges are the Shop tab’s one row, directly under the carousel — Analytics draws no second copy', () => {
-  const shop = src('app/vendor-dashboard/shop/page.tsx');
-  const render = shop.slice(shop.indexOf('<OneAnalyticsSection'));
-  // Store drawing v12 (owner 23 Nov 2026): the row shows the badges the shop chose, any number (else the three closest).
-  assert.match(render, /^<OneAnalyticsSection \{\.\.\.data\.analytics\}[^>]*\/>\s*<\/Suspense>\s*(?:\{\s*\}\s*)*<ShopBadgeRow\s+tiles=\{data\.badges \? followedTiles\(data\.badges, data\.layout\) : null\}[\s\S]*?\/>/, 'the badge row is not directly under the carousel');
-  // 🏅 Owner 15 Nov (the approved badges are the only badges) + 17 Nov ("old pop ups of badges"): the row is the v84
-  // shelf, built on the reward engine's own counts — the ones `readBadgeRewardTracker` already read — never beside it.
-  assert.match(shop, /shopBadgeShelf\(\{\s*counts: rewards\?\.facts \?\? null,/);
+test('2 · the badges are Shop › Badges — the face and Analytics draw no second copy', () => {
+  // RE-AIMED (five tabs, 1 Dec 2026; drawing frame `shop`): the badge row left the face (it sat under the carousel) for
+  // the face's Badges tile — Shop › Badges, every badge with its steps and what is left (`readStoreBadges`).
+  const shop = src('app/vendor-dashboard/shop/page.tsx') + src('app/vendor-dashboard/shop/_components/shop-cover.tsx');
+  assert.doesNotMatch(shop, /<ShopBadgeRow\b|shopBadgeShelf\(|readBadgeRewardTracker\(/, 'the badge row is back on the face');
+  const badges = src('app/vendor-dashboard/shop/badges/page.tsx');
+  assert.match(badges, /readStoreBadges\(/, 'Shop › Badges no longer reads the badges');
   for (const f of ['analytics-carousel.tsx', 'analytics-growing.tsx', 'one-analytics-section.tsx', 'graph-tile.tsx']) {
     const a = src(`app/vendor-dashboard/performance/_components/${f}`);
     assert.doesNotMatch(a, /<YourBadges\b|<ShopBadgePill\b|<ShopBadgeRow\b|badgeTracker\(|badgeShelf\(/, `${f} draws the badges a second time`);
   }
 });
 
-test('3 · the tracker facts are read once on the Shop tab; Analytics reads them for the ring only', () => {
+test('3 · the face reads no tracker facts; Analytics reads them once, for the ring only', () => {
   const shop = src('app/vendor-dashboard/shop/page.tsx');
-  assert.equal([...shop.matchAll(/readShopTrackerFacts\(/g)].length, 1, 'the Shop tab reads the tracker facts more than once');
+  assert.equal([...shop.matchAll(/readShopTrackerFacts\(/g)].length, 0, 'the face reads the tracker facts again');
   const section = src('app/vendor-dashboard/performance/_components/one-analytics-section.tsx');
   assert.equal([...section.matchAll(/readShopTrackerFacts\(/g)].length, 1, 'the Analytics section reads the tracker facts more than once');
   // S1 (29 Nov): the ring is the Completed bookings badge's own goal — the-badge-ring-says-the-shelf-goal.test.ts.
@@ -97,16 +96,13 @@ test('5 · 📣🗺 the ONE tracker is the Shop tab’s badge row; Shop › Page
   assert.deepEqual(rows.map((r) => r.kind), ['verified', 'milestone', 'rating', 'years']);
   assert.equal(rows.find((r) => r.kind === 'milestone')?.stateWord, '4 to go');
 
-  // Shop › Page: the pills, and nothing of the tracker.
+  // RE-AIMED (five tabs, 1 Dec 2026): Shop › Page lost its Awards and badges fold (a second door) — no pills, no tracker.
   const parts = src('app/vendor-dashboard/website/_components/page-parts.tsx');
-  const fold = parts.slice(parts.indexOf('anchor="badges"'), parts.indexOf('</Fold>', parts.indexOf('anchor="badges"')));
-  assert.ok(fold.length > 0, 'the Awards and badges fold is gone');
-  assert.match(fold, /<ShopBadgePill key=\{b\.key\} badge=\{b\}/, 'Page lost the badge pills');
-  assert.doesNotMatch(fold, /BadgeTracker|progressbar|data-badge-row|r\.door|Save to print/, 'Page still draws the tracker');
+  assert.doesNotMatch(parts, /anchor="badges"|<ShopBadgePill\b|BadgeTracker/, 'Page draws the badges again');
   assert.doesNotMatch(parts, /from '\.\/badge-tracker'/);
   const data = src('app/vendor-dashboard/website/page-data.ts');
-  assert.doesNotMatch(data, /badgeTracker\(|readShopTrackerFacts\(|nextToEarnLine\(/, 'Page still composes the tracker');
-  assert.match(data, /pills: shopBadges\(badgeFacts\)/);
+  assert.doesNotMatch(data, /badgeTracker\(|readShopTrackerFacts\(|nextToEarnLine\(|pills: shopBadges\(/, 'Page still composes the badges');
+  const fold = '';
   // No go-elsewhere link between the two homes.
   assert.doesNotMatch(fold + view, /Edit in |↗/);
 });

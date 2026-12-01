@@ -28,7 +28,7 @@ import { VENDOR_BOTTOM_NAV_ITEMS, vendorBarItems } from './vendor-bottom-nav';
 import { resolveVendorDestinations } from './vendor-nav-destinations';
 import { supplierAvatarRows, scopedMemberAvatarRows } from './supplier-avatar-rows';
 import { barItemsForShell } from '@/app/_components/nav/bottom-nav';
-import { SHOP_SEGMENT_HREF } from '../shop/_components/shop-sections';
+import { SHOP_SEGMENT_HREF, ONE_ANALYTICS_HREF, SHOP_TOOL_HREF } from '../shop/_components/shop-sections';
 import { settingsMoreTools, SETTINGS_HELP_HREF, SUPPLIER_HELP_ROWS } from '../settings/settings-rows';
 import { SUPPLIER_CHATS_HREF } from '../customers/anchors';
 import { NAV_SLOT_DEFAULTS } from '@/lib/nav-registry-defaults';
@@ -204,6 +204,9 @@ function twoTaps(one: ReadonlySet<string>): Set<string> {
     }
   }
   if (onePaths.has(pathOf(SHOP_SEGMENT_HREF.services))) for (const h of Object.values(SHOP_SEGMENT_HREF)) out.add(h);
+  // Five tabs (1 Dec 2026): the Shop tab is the face, and its six tiles are its doors (Business · Promote · Toolkit ·
+  // Badges · Plan · Settings).
+  if (onePaths.has('/vendor-dashboard/shop')) for (const h of Object.values(SHOP_TOOL_HREF)) out.add(h);
   if (onePaths.has('/vendor-dashboard/settings')) {
     const settings = read('settings/settings-view.tsx') + read('settings/page.tsx');
     for (const m of settings.matchAll(/href="([^"]+)"/g)) out.add(m[1]!);
@@ -223,6 +226,8 @@ function stubTarget(path: string): string | null {
   if (!existsSync(file)) return null;
   const src = stripComments(readFileSync(file, 'utf8'));
   if (/return\s*\(?\s*</.test(src)) return null; // it draws something — a real screen
+  // Five tabs (1 Dec 2026): `/performance` and `/demand` forward through the one named address of the carousel.
+  if (/redirect\(\s*`?\$?\{?ONE_ANALYTICS_HREF\b/.test(src)) return ONE_ANALYTICS_HREF;
   return /redirect\(\s*[`'"]([^`'"$]+)/.exec(src)?.[1] ?? null;
 }
 
@@ -243,8 +248,8 @@ test('🔑 every route the old More reached is reachable from Today · Clients �
   // Premise: the stubs really are stubs, so the loop above is not passing them by accident.
   assert.equal(stubTarget('/vendor-dashboard/more'), '/vendor-dashboard/settings');
   // 🎠 since 11 Nov 2026 the old Analytics page (and its /demand stub) land on the Shop tab's Analytics carousel.
-  assert.ok(stubTarget('/vendor-dashboard/demand')?.startsWith('/vendor-dashboard/shop'));
-  assert.ok(stubTarget('/vendor-dashboard/performance')?.startsWith('/vendor-dashboard/shop'));
+  assert.equal(stubTarget('/vendor-dashboard/demand'), ONE_ANALYTICS_HREF);
+  assert.equal(stubTarget('/vendor-dashboard/performance'), ONE_ANALYTICS_HREF);
   assert.equal(stubTarget('/vendor-dashboard/settings'), null, 'premise: Settings is a real screen');
 });
 

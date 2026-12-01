@@ -24,15 +24,16 @@ const count = (src: string, re: RegExp) => (src.match(new RegExp(re.source, 'g')
 /** Every way a filled main button is written in this codebase. */
 const FILLED = /\bmain\b(?=[\s}=:,])|main: true|button-primary|bg-ink text-|bg-\[rgb\(var\(--sn-accent\)\)\]|bg-sn-accent|bg-mulberry\b|fd-btn-gold/;
 
-test('2a · the Shop: the services head\'s "New service card" is the one fill; the cover is quiet', () => {
+test('2a · the Shop: the face\'s "View my page" is the one fill; the services head keeps its own on its tab', () => {
+  // RE-AIMED (five tabs, owner 1 Dec 2026; drawing frame `shop`): the face draws ONE main button, View my page (live or
+  // waiting — two branches, one drawn), and a quiet Share. The services head moved with the cards to their tab.
   const cover = read('app/vendor-dashboard/shop/_components/shop-cover.tsx');
-  const doors = cover.slice(cover.indexOf('data-shop-cover-doors=""'), cover.indexOf('{shareOpen && d.shareUrl'));
-  assert.ok(doors.length > 0, 're-anchor: the cover doors moved');
-  assert.equal(count(doors, FILLED), 0, 'a filled button is back among the cover doors (View shop · Toolkit · Share · Promote)');
-  const pin = cover.slice(cover.indexOf('data-pinned-row=""'), cover.indexOf('data-shop-cover=""'));
-  assert.equal(count(pin, FILLED), 0, 'the pinned row\'s View shop is filled again');
-  assert.match(cover, /data-view-shop=""/);
-  assert.match(cover, /actionButtonClass\('neutral', \{ quiet: true, extra: 'min-w-0 flex-1' \}\)/, 'View shop is not the quiet full-width row');
+  const face = cover.slice(cover.indexOf('export function ShopFace'), cover.indexOf('function LogoFace'));
+  assert.ok(face.length > 0, 're-anchor: the face moved');
+  const row = face.slice(face.indexOf('data-shop-view-row=""'), face.indexOf('data-shop-tools=""'));
+  assert.equal(count(row, FILLED), 2, 'View my page is not the one fill (live · waiting)');
+  assert.equal(count(face.replace(row, ''), FILLED), 0, 'a second filled button is on the face');
+  assert.match(row, /tone="neutral" quiet icon=\{<Share/, 'Share is not the quiet button');
 
   const head = read('app/vendor-dashboard/shop/_components/shop-services-head.tsx');
   // Two branches (bundles on · off), one button drawn: both are the labelled "New service card".
@@ -40,10 +41,7 @@ test('2a · the Shop: the services head\'s "New service card" is the one fill; t
   assert.equal(count(head, FILLED), 2, 'the services head draws more (or fewer) than its one main button per branch');
 
   const page = read('app/vendor-dashboard/shop/page.tsx');
-  // The drawn Shop (from the cover to the thumb row) — the failed-read state's own "Try again" is another screen.
-  const drawn = page.slice(page.indexOf('<ShopCover'), page.indexOf('<ShopServicesThumb />'));
-  assert.ok(drawn.length > 0, 're-anchor: the Shop body moved');
-  assert.equal(count(drawn, FILLED), 0, 'the Shop page draws a filled button of its own');
+  assert.equal(count(page.slice(page.indexOf('<ShopFace')), FILLED), 0, 'the Shop page draws a filled button of its own');
   // The supplier bar's create door is the same door — it steps aside while the Shop tab is on screen.
   assert.match(read('app/vendor-dashboard/layout.tsx'), /className="fd-btn-gold" data-create-service-card=""/);
   const css = read('app/vendor-dashboard/_components/supplier-frame.css');

@@ -63,8 +63,9 @@ const SURFACES: Surface[] = [
   {
     name: 'About',
     field: 'about',
-    ui: 'app/vendor-dashboard/website/_components/page-parts.tsx',
-    gate: /aboutFair\.length > 0 && changedParts\(draft, d\.saved\)\.includes\('about'\)/,
+    // Five tabs (1 Dec 2026): About is edited on the Shop face (its ✎ sheet); Your page's About fold left.
+    ui: 'app/vendor-dashboard/shop/_components/shop-face-parts.tsx',
+    gate: /disabled=\{text\.trim\(\) === initial\.trim\(\) \|\| aboutFair\.length > 0\}/,
     server: 'app/vendor-dashboard/actions.ts',
     fn: 'export async function applyVendorPageDraft',
     write: '.update({ ...patch, updated_at',
@@ -175,9 +176,12 @@ test('every page that draws a supplier-written field reads the word list and han
   for (const [f, re] of pairs) assert.match(read(f), re, `${f} no longer hands the word list to its field`);
 });
 
-test('the sweep notice is on the Shop tab, streamed, and in-app only', () => {
+test('the sweep notice is off the Shop face (five tabs), and in-app only', () => {
+  // ⏳ RE-AIMED (five tabs, owner 1 Dec 2026; brief § 4.3 "Remove from face: … FairSweepNotice"): the notice left the
+  // face and waits for its new home (handed over — Today is the likely one). Until then it is drawn nowhere; the
+  // in-app-only half below still holds.
   const page = read('app/vendor-dashboard/shop/page.tsx');
-  assert.match(page, /<Suspense fallback=\{null\}>\s*<FairSweepNotice /, 'the "Edit your name" notice left the Shop tab (or stopped streaming)');
+  assert.doesNotMatch(page, /<FairSweepNotice\b/, 'the notice is back on the Shop face');
 });
 
 test('no fair-presentation file names a law or an agency (owner: "remove the DTI statement")', () => {

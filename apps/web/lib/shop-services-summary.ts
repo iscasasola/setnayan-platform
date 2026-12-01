@@ -105,11 +105,16 @@ const HERE = '/vendor-dashboard/shop#shop-services';
  * counted services, so 2 services holding 3 live cards read "3 cards · 2 live" (W1, 15 Nov). `null` rows = unread, and a
  * zero is left out — never "0 cards".
  */
+/** Cards live — the ONE count of live CARDS (never services). null rows = the read failed → null, never 0. */
+export function liveCardCount(rows: readonly ShopServiceRow[] | null): number | null {
+  return rows === null ? null : rows.reduce((t, r) => t + r.liveCards, 0);
+}
+
 export function cardsLiveBits(rows: readonly ShopServiceRow[] | null): string[] {
   if (rows === null) return [];
   const cards = rows.reduce((t, r) => t + r.cards, 0);
   if (cards <= 0) return [];
-  const live = rows.reduce((t, r) => t + r.liveCards, 0);
+  const live = liveCardCount(rows) ?? 0;
   return [`${formatCount(cards)} ${cards === 1 ? 'card' : 'cards'}`, ...(live > 0 ? [`${formatCount(live)} live`] : [])];
 }
 

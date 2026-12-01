@@ -101,10 +101,12 @@ test('B7 · a booked card: the name reads from its start with no pencil; no add 
 
 test('B10 · Logo, Cover photo and Storage are the shared Sheet; the other doors still rise', () => {
   const cover = src('app/vendor-dashboard/shop/_components/shop-cover.tsx');
-  for (const id of ['storage', 'logo', 'cover']) {
-    assert.match(cover, new RegExp(`<ParamSheet open=\\{sheet === '${id}'\\}[^\\n]*data="${id}" half />`), `${id} still rises full screen on a phone`);
+  // RE-AIMED (five tabs, 1 Dec 2026): Storage left for the Plan tile; every face sheet (logo · cover · the three ✎) is
+  // the short Sheet — `FaceSheetFrame` always opens the door `half`.
+  for (const id of ['logo', 'cover', 'about']) {
+    assert.match(cover, new RegExp(`<FaceSheetFrame open=\\{sheet === '${id}'\\}[^\\n]*data="${id}">`), `${id} lost its sheet`);
   }
-  assert.match(cover, /<ShopDoorScreen title=\{title\} onClose=\{onClose\} data=\{`shop-\$\{data\}`\} half=\{half\}>/);
+  assert.match(cover, /<ShopDoorScreen title=\{title\} onClose=\{onClose\} data=\{`shop-\$\{data\}`\} half>/, 'a face sheet rises full screen on a phone');
   const door = src('app/vendor-dashboard/_components/shop-door-screen.tsx');
   assert.ok(door.indexOf('if (props.half) return <ShopDoorPanel {...props} />;') > 0, 'a short door does not open the Sheet');
   assert.ok(

@@ -89,7 +89,7 @@ test('(a) each printed piece’s code names THAT piece, for every code that open
 
 test('(a) the sticker, the share link, the on-screen codes and the photo mark each write their own word', () => {
   assert.match(code('app/api/vendor/door-sticker/route.ts'), /ownDatesUrl\(siteOrigin\(\), slug, 'sticker'\) : ownPageUrl\(siteOrigin\(\), slug, 'sticker'\)/);
-  assert.match(code('app/vendor-dashboard/shop/page.tsx'), /const shareUrl = data\.slug \? ownPageUrl\(siteOrigin\(\), data\.slug, 'link'\)/);
+  assert.match(code('app/vendor-dashboard/shop/page.tsx'), /shareUrl: slug \? ownPageUrl\(siteOrigin\(\), slug, 'link'\)/);
   assert.match(code('app/vendor-dashboard/page.tsx'), /const qrUrl = details\.slug \? ownPageUrl\(siteOrigin\(\), details\.slug, 'link'\)/);
   // 🔳 The on-screen codes moved from Promote to My QRs (23 Nov 2026): Your page and Reviews go through its one builder,
   // Check a date through `checkADateQr` (held above). Each is on screen, so via=link.

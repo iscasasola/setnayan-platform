@@ -1565,7 +1565,7 @@ export const TOURS: Record<TourKey, TourDefinition> = {
         {
           anchor: 'tab-shop',
           title: 'Shop is your storefront',
-          body: 'Your logo, your cover photo, your service cards and your page.',
+          body: 'Your logo, your cover photo, your page and your shop’s tools.',
           go: true,
         },
         {
@@ -1579,16 +1579,11 @@ export const TOURS: Record<TourKey, TourDefinition> = {
           body: 'The big photo at the top of your page. Tap it to pick one that shows your best work.',
         },
         {
-          anchor: 'shop-services',
-          hint: 'Press Next',
-          title: 'Your service cards',
-          body: 'One card for each thing you sell, with a photo, a price and what is included. If a couple added you to their event, what they booked is already here as your first cards — open each one, add a photo and make it yours.',
-        },
-        {
           anchor: 'shop-gear',
-          title: 'Shop settings',
-          // 🧭 Settings v2 (2026-11-13): every ⚙ opens the same full screen.
-          body: 'Your page, your plan, who helps you run the shop and your documents are all in here. Every ⚙ opens the same full screen; ✕ takes you back.',
+          title: 'Settings',
+          // 🧭 Five tabs (owner 1 Dec 2026): the Shop's Settings tile holds what you set once. The service cards stop
+          // left the Shop with the cards (they are their own tab now).
+          body: 'Your page, your papers, getting paid, notifications and who helps you are all in here.',
           go: true,
         },
         {

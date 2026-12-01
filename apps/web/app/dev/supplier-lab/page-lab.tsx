@@ -56,7 +56,7 @@ import { VERIFIED_PRINT_LABEL } from '@/lib/print-badges-v84';
 import { VERIFIED_V84_SIDE, verifiedV84Svg } from '@/lib/verified-v84-art';
 import { ShopBadgePill } from '@/app/_components/shop-badge-pill';
 import { MILESTONE_THRESHOLDS } from '@/lib/service-card-record';
-import { shopBadges, trackerSummary, type ShopBadgeFacts, type TrackerFacts } from '@/lib/shop-badges';
+import { shopBadges, type ShopBadgeFacts, type TrackerFacts } from '@/lib/shop-badges';
 import { ReviewReplies } from '@/app/vendor-dashboard/website/_components/review-replies';
 import type { GuestReviewsRead } from '@/lib/guest-reviews';
 import { setupPapers, type SetupPaper } from '@/lib/setup-papers';
@@ -567,7 +567,6 @@ export function labBadgeFacts(who: Who): TrackerFacts {
 
 function pageFixture(who: Who): PageClientData {
   const f = FIX[who];
-  const bf = labBadgeFacts(who);
   const portfolio = SAMPLE_PHOTOS.map((url, i) => ({ key: `p${i}`, url }));
   const services = f.services.map((key) => ({ key, label: f.labels[key] ?? key }));
   return {
@@ -607,8 +606,6 @@ function pageFixture(who: Who): PageClientData {
     personalizePlan: TIER_LABEL[FIRST_PAID_SIZE],
     storeShell: false,
     plans: pagePlanLines(),
-    // Page keeps the pills only (owner 2026-11-06); the one tracker is the Shop tab's badge row, under the Analytics carousel.
-    badges: { summary: trackerSummary(bf), pills: shopBadges(bf) },
     fairWords: LAB_FAIR_WORDS,
   };
 }

@@ -46,8 +46,8 @@ test('every built maker draws the ONE corner mark and floor print, never its own
   assert.match(gown, /<MakerFloorBrand /);
   assert.doesNotMatch(gown, /CanvasTexture|fillText|drawImage/, 'the gown paints nothing of its own');
   // The cake: the corner mark over its preview, the floor print painted by the shared hook and laid by its engine.
+  assert.match(src('app/_components/plan3d/kit/cake-view.tsx'), /<MakerCornerMark /);
   const cake = src('app/_components/plan3d/kit/cake-figure-3d.tsx');
-  assert.match(cake, /<MakerCornerMark /);
   assert.match(cake, /useMakerFloorPicture\(/);
   assert.match(cake, /setFloorPrint\(/);
   const engine = src('lib/cake-3d/engine.ts');

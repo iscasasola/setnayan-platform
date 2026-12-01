@@ -57,6 +57,21 @@ function addressAsksForSettings(): boolean {
   }
 }
 
+/** How long after a close the step-back's landing is still "this close's" landing — later Backs are the person's own. */
+const LANDING_WINDOW_MS = 3000;
+
+/** Drop the link's words from the entry the address stands on now (no new entry, the history stays the same length). */
+function dropLinkWords(): void {
+  try {
+    const url = new URL(window.location.href);
+    if (!LINK_WORDS.some((k) => url.searchParams.has(k))) return;
+    for (const k of LINK_WORDS) url.searchParams.delete(k);
+    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+  } catch {
+    /* the address keeps its words; the sheet is closed either way */
+  }
+}
+
 export function HomeSettingsGear({
   eventId,
   rows,
@@ -111,14 +126,12 @@ export function HomeSettingsGear({
     setLand(null);
     setPerson(null);
     setFlashFrom(null);
-    try {
-      const url = new URL(window.location.href);
-      if (!LINK_WORDS.some((k) => url.searchParams.has(k))) return;
-      for (const k of LINK_WORDS) url.searchParams.delete(k);
-      window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
-    } catch {
-      /* the address keeps its words; the sheet is closed either way */
-    }
+    dropLinkWords();
+    /* ✕ STAYS CLOSED ON A LINK (Walkthrough 5 C1 follow-up, 1 Dec 2026): the Sheet's own history step lifts off with
+       `history.back()`, which lands on the entry the link ARRIVED on — still `?settings=1` — and the next render opened
+       the sheet again. So the entry the step-back lands on loses the words too, before that render reads them. */
+    window.addEventListener('popstate', dropLinkWords, { once: true });
+    window.setTimeout(() => window.removeEventListener('popstate', dropLinkWords), LANDING_WINDOW_MS);
   }, []);
   const [got, setGot] = useState<{ body: ReactNode } | { reason: string } | null>(null);
   const [reads, setReads] = useState(0);

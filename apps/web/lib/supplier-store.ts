@@ -519,13 +519,6 @@ export function toolStatus(key: SpecializedToolKey, f: ToolFacts): ToolStatus {
   if (isMakerStoreTool(key)) return makerStatus(key, f);
   if (f.owned === null || f.subscribed === null) return { kind: 'unread' };
   if (f.owned.has(key)) return f.subscribed ? { kind: 'owned' } : { kind: 'resubscribe' };
-  // 🔁 A declined card renewal inside its 3 days' grace stays open (owner 2026-12-01, f22db349). SQL twin: the
-  // `grace_until > NOW()` OR in `vendor_store_tool_open` (migration 20271374582595).
-  const graceUntil = f.makerSubs?.[key]?.graceUntil;
-  if (graceUntil && Date.parse(graceUntil) > Date.now()) {
-    if (!plan) return { kind: 'resubscribe', maker: true };
-    return { kind: 'owned', grace: { until: graceUntil } };
-  }
   if (f.pending === null || f.prices === null) return { kind: 'unread' };
   if (f.pending.has(key)) return { kind: 'pending' };
   const price = f.prices[key];
@@ -553,6 +546,13 @@ function makerStatus(key: MakerStoreTool, f: ToolFacts): ToolStatus {
       ...(f.pending?.has(key) ? { renewing: true } : {}),
       ...(trial?.running ? { trial: { ends: trial.ends } } : {}),
     };
+  }
+  // 🔁 A declined card renewal inside its 3 days' grace stays open (owner 2026-12-01, f22db349). SQL twin: the
+  // `grace_until > NOW()` OR in `vendor_store_tool_open` (migration 20271374582595).
+  const graceUntil = f.makerSubs?.[key]?.graceUntil;
+  if (graceUntil && Date.parse(graceUntil) > Date.now()) {
+    if (!plan) return { kind: 'resubscribe', maker: true };
+    return { kind: 'owned', grace: { until: graceUntil } };
   }
   if (f.pending === null || f.prices === null) return { kind: 'unread' };
   if (f.pending.has(key)) return { kind: 'pending' };

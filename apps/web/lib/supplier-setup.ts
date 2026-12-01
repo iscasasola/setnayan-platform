@@ -30,6 +30,8 @@ import type { FirstStepsRail } from '@/lib/vendor-first-steps';
 import type { TourKey } from '@/lib/tours';
 import { DETAILS_CHECKLIST_KEYS } from '@/lib/supplier-details';
 import { formatCount } from '@/lib/format-number';
+import { SERVICE_MAKER_HREF } from '@/lib/service-picker-anchor';
+import type { TodayRowIcon } from '@/lib/supplier-today';
 
 /** At least this many service cards per service (owner 2026-10-28). */
 export const CARDS_PER_SERVICE = 3;
@@ -351,4 +353,75 @@ export function nextOpenAfter(
   if (!now || !now.done || wasDone.has(open)) return open;
   const at = folds.findIndex((f) => f.key === open);
   return [...folds.slice(at + 1), ...folds.slice(0, at)].find((f) => !f.done)?.key ?? null;
+}
+
+/* ─── FIVE TABS: SETUP IS ROWS OF TODAY'S ONE LIST (owner 1 Dec 2026; brief § 4.1, drawing frame `today-new`) ─────────
+ *
+ * The welcome's three steps and the six folds above are no longer drawn on Today. A shop not yet verified gets one ROW
+ * per setup job, each opening that job's ONE home — the row never does the job itself. A row whose work is done is born
+ * grey and stays. Every ✓ is the saved fact the rail or the checklist already measured (never a press).
+ */
+export type TodaySetupRow = { key: string; label: string; line: string; href: string; icon: TodayRowIcon; done: boolean; optional: boolean };
+
+/** Where each setup row lands (one home each — brief § 11.1). */
+export const SETUP_ROW_HREF = {
+  logo: '/vendor-dashboard/shop?view=logo',
+  card: SERVICE_MAKER_HREF,
+  papers: '/vendor-dashboard/profile#docs',
+  clients: '/vendor-dashboard/customers?add=outside',
+  alerts: '/vendor-dashboard/notifications',
+} as const;
+
+/** The Your-details fold a checklist key is edited in (`/vendor-dashboard/profile#name|what|where|contact`). */
+function detailsFoldOf(key: string): string {
+  for (const [fold, keys] of Object.entries(DETAILS_CHECKLIST_KEYS)) if (keys.includes(key)) return fold;
+  return 'name';
+}
+
+export function todaySetupRows(i: {
+  rail: FirstStepsRail;
+  checklist: readonly BusinessProfileItem[];
+  /** An active push token for this person on any device (`vendor_push_tokens`); null = not read (the row stays open). */
+  alertsOn: boolean | null;
+}): TodaySetupRow[] {
+  const step = (k: string) => i.rail.steps.find((s) => s.key === k) ?? null;
+  const missing = i.checklist.filter((c) => !c.ok && c.key !== 'logo');
+  const logo = i.checklist.find((c) => c.key === 'logo');
+  const docs = step('documents');
+  const docsSent = docs?.state === 'waiting';
+  // The rail's own word for papers sent back (`buildFirstStepsRail`: rejected → "Send them again").
+  const docsBack = docs?.state !== 'done' && !docsSent && docs?.cta === 'Send them again';
+  const clientsIn = step('outside_bookings')?.state === 'done' || step('own_customers')?.state === 'done';
+  return [
+    {
+      key: 'setup-details',
+      label: 'Finish your details',
+      line: missing.length === 0 ? 'Done' : `Left: ${(missing[0]?.label ?? '').toLowerCase()}${missing.length > 1 ? ` and ${formatCount(missing.length - 1)} more` : ''}`,
+      href: `/vendor-dashboard/profile#${detailsFoldOf(missing[0]?.key ?? 'business_name')}`,
+      icon: 'shop',
+      done: missing.length === 0,
+      optional: false,
+    },
+    { key: 'setup-logo', label: 'Add your logo', line: logo?.ok ? 'Done' : 'Couples see it on your page', href: SETUP_ROW_HREF.logo, icon: 'image', done: Boolean(logo?.ok), optional: false },
+    {
+      key: 'setup-card',
+      label: 'Make your first service card',
+      line: i.rail.serviceCount > 0 ? 'Done' : 'Pick a service, a price and one photo',
+      href: SETUP_ROW_HREF.card,
+      icon: 'tag',
+      done: i.rail.serviceCount > 0,
+      optional: false,
+    },
+    {
+      key: 'setup-papers',
+      label: 'Send your 3 papers',
+      line: docs?.state === 'done' ? 'Done' : docsSent ? 'Sent · we’re checking them' : docsBack ? 'Sent back · fix and send again' : 'Then wait for our check',
+      href: SETUP_ROW_HREF.papers,
+      icon: 'file',
+      done: docs?.state === 'done' || docsSent,
+      optional: false,
+    },
+    { key: 'setup-clients', label: 'Add clients you already have', line: clientsIn ? 'Done' : 'Optional', href: SETUP_ROW_HREF.clients, icon: 'people', done: clientsIn, optional: true },
+    { key: 'setup-alerts', label: 'Get an alert for every new inquiry', line: i.alertsOn ? 'Done' : 'Optional', href: SETUP_ROW_HREF.alerts, icon: 'bell', done: i.alertsOn === true, optional: true },
+  ];
 }

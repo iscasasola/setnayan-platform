@@ -118,9 +118,13 @@ test('2 · the files those screens draw type no light-only colour', () => {
   for (const rel of Object.keys(ALLOWED)) assert.ok(files.includes(rel), `ALLOWED names a file the sweep no longer reads: ${rel}`);
 });
 
-test("3 · Today's lock plate reads the frame token", () => {
-  const src = readFileSync(join(WEB, 'app/vendor-dashboard/_components/today-v2.tsx'), 'utf8');
-  assert.match(src, /place-items-center rounded-full bg-frame text-\[11px\] not-italic shadow/, 'the 🔒 plate went back to a typed colour');
+test("3 · Today draws no 🔒 badge plate (it moved to Shop › Badges) and the list rows stay on the frame token", () => {
+  // Five tabs (owner 1 Dec 2026): the Next badge card and its 🔒 plate left Today for Shop › Badges; Today's list rows read the frame token.
+  const src = stripComments(readFileSync(join(WEB, 'app/vendor-dashboard/_components/today-v2.tsx'), 'utf8'));
+  assert.ok(!src.includes('🔒'), 'the 🔒 plate is back on Today');
+  assert.doesNotMatch(src, /bg-white\b/, 'a typed white plate is back on Today');
+  const client = readFileSync(join(WEB, 'app/vendor-dashboard/_components/today-v2-client.tsx'), 'utf8');
+  assert.match(client, /bg-frame px-2\.5 shadow-sn-frame/, 'the open row went back to a typed colour');
 });
 
 test('4 · SABOTAGE — each check can fail', () => {

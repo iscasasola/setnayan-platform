@@ -218,10 +218,9 @@ const ANCHOR_HOME: Record<string, string | string[]> = {
   'library-show': 'app/dashboard/(account)/library/_components/memories-thumb.tsx',
   'library-search': 'app/dashboard/(account)/library/_components/memories-thumb.tsx',
   'supplier-messages': 'app/vendor-dashboard/layout.tsx',
-  'today-coming-up': 'app/vendor-dashboard/_components/supplier-today-first-screen.tsx',
-  'today-shop': 'app/vendor-dashboard/_components/supplier-today-first-screen.tsx',
-  // A new shop's "Get your shop live" — the first stop of the tour after step 6 (7 Nov 2026).
-  'today-setup': 'app/vendor-dashboard/_components/supplier-setup-folds.tsx',
+  // Five tabs (owner 1 Dec 2026): Today is one list — its one frame is the stop (Coming up, the Shop row and the
+  // setup folds left Today; the setup steps are rows on this list).
+  'today-needs': 'app/vendor-dashboard/_components/supplier-today-first-screen.tsx',
   'camera-credits': 'app/papic/guest/_components/papic-guest-capture.tsx',
   'camera-challenge': 'app/papic/guest/_components/papic-guest-capture.tsx',
   'camera-mode': 'app/papic/guest/_components/papic-guest-capture.tsx',

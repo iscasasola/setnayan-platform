@@ -103,17 +103,13 @@ test('1 · the layout no longer reads seats for the bar — the bar and the rail
 
 /* ══ 2 · Today — "Events you run" only from that read ═════════════════════════ */
 
-test('2 · Today draws "Events you run" only when the live read has a row', () => {
+// Five tabs (owner 1 Dec 2026): "Events you run" is not on Today any more (it moves to Clients); Today neither reads nor draws it.
+test('2 · Today does not draw "Events you run" — the page reads no coordinator seats', () => {
   const page = src('app/vendor-dashboard/page.tsx');
-  assert.match(page, /readEventsYouRunWithNeeds\(supabase, user\.id\)\.catch\(\(\) => \(\{ events: \[\], measured: false \}\)\)/);
-  assert.match(page, /eventsYouRun=\{eventsYouRun\}/, 'Today is not handed the rows');
-  const screen = src('app/vendor-dashboard/_components/supplier-today-first-screen.tsx');
-  assert.match(screen, /eventsYouRun = \[\]/, 'an absent list must default to none');
-  assert.match(
-    screen,
-    /\{eventsYouRun\.length > 0 \? \(\s*<div data-today-events-you-run>/,
-    'the section is drawn without a live row',
-  );
+  assert.doesNotMatch(page, /readEventsYouRunWithNeeds|eventsYouRun=\{/, 'Today reads or is handed the coordinator rows again');
+  for (const rel of ['app/vendor-dashboard/_components/supplier-today-first-screen.tsx', 'app/vendor-dashboard/_components/supplier-today-screen.tsx', 'app/vendor-dashboard/_components/today-v2.tsx']) {
+    assert.doesNotMatch(src(rel), /data-today-events-you-run|<EventsYouRunRows\b/, `${rel} draws "Events you run" on Today`);
+  }
 });
 
 /* ══ 3 · the customer card ══════════════════════════════════════════════════ */
@@ -244,8 +240,9 @@ test('6 · the rows print WHAT NEEDS THEM from the board’s own attention read;
     /if \(counts === null \|\| unread === null \|\| items === null \|\| items === undefined\) \{\s*summaries\.set\(e\.eventId, null\)/,
     'a refused read must reach the row as null ("Couldn’t load"), never as zeros',
   );
-  // The surfaces that PRINT it read the needs; the tab and the door only ask whether (no attention reads).
-  assert.match(src('app/vendor-dashboard/page.tsx'), /readEventsYouRunWithNeeds\(supabase, user\.id\)/);
+  // The tab and the door only ask whether (no attention reads). Five tabs (owner 1 Dec 2026): Today no longer prints the
+  // needs either — the read stays in its server file for the Clients surface.
+  assert.doesNotMatch(src('app/vendor-dashboard/page.tsx'), /readEventsYouRunWithNeeds/);
   assert.doesNotMatch(src('app/vendor-dashboard/layout.tsx'), /readEventsYouRunWithNeeds/);
 });
 

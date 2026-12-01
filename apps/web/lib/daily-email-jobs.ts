@@ -34,6 +34,9 @@ import { runGuestReminderEmails } from '@/lib/guest-reminder-emails';
 import { runVerifiedBadgeDeadlineSweep } from '@/lib/verified-badge-sweep';
 import { eventWordsFor, type EventWords } from '@/app/[slug]/_lib/event-words';
 import { logQueryError } from '@/lib/supabase/error-detect';
+import { isMakerStoreTool, toolOfSku } from '@/lib/supplier-store';
+import { MAKERS } from '@/lib/makers';
+import { routes } from '@/lib/routes';
 
 /**
  * CRON-FREE daily email jobs — the anniversary digest, subscription-renewal
@@ -388,7 +391,26 @@ export async function runGodchildBirthdayReminders(): Promise<{ scanned: number;
 // ── Subscription renewal reminders ───────────────────────────────────────────
 const REMINDER_DAYS = 7;
 
+/**
+ * 🛠 A maker's paid term (owner 2026-12-01, e3d4af51: a month or a year, re-paid by hand — no auto-renew): the maker the
+ * shop knows ("Cake Maker", "Attire Maker"), or null for any other SKU.
+ */
+function makerTitleFor(serviceKey: string): string | null {
+  const tool = toolOfSku(serviceKey);
+  if (!tool || !isMakerStoreTool(tool)) return null;
+  const m = MAKERS.find((x) => x.tool === tool);
+  return m ? (m.toolkitTitle ?? m.title) : null;
+}
+
+/** Where the reminder's Renew goes: a maker → its Toolkit page (Add a month · Add a year); anything else → pricing. */
+function renewUrlFor(serviceKey: string): string {
+  const tool = toolOfSku(serviceKey);
+  return tool && isMakerStoreTool(tool) ? `${APP_URL}${routes.vendorDashboard.shop.store.item('tools', tool)}` : `${APP_URL}/pricing`;
+}
+
 function productTitleFor(serviceKey: string): string {
+  const maker = makerTitleFor(serviceKey);
+  if (maker) return maker;
   if (serviceKey === 'EVENT_SUBDOMAIN' || serviceKey === 'vendor_subdomain') return 'Custom Subdomain';
   if (serviceKey === 'vendor_ai_addon') return 'Vendor AI';
   if (serviceKey === 'vendor_3d_booth') return '3D Booth';
@@ -442,7 +464,7 @@ export async function runRenewalReminders(): Promise<{ scanned: number; sent: nu
         name: c.buyer_name,
         productTitle: productTitleFor(c.service_key),
         expiresAt: new Date(c.expires_at),
-        renewUrl: `${APP_URL}/pricing`,
+        renewUrl: renewUrlFor(c.service_key),
       });
       const result = await sendEmail({
         to: c.buyer_email,

@@ -48,6 +48,18 @@ import {
   INSTALLED_WORD,
   INSTALL_WORD,
   buyWords,
+  buyPressWords,
+  isMakerBuy,
+  isMakerStoreTool,
+  makerPriceWords,
+  makerRunsToWords,
+  MAKER_PAY_WORDS,
+  MAKER_RENEW_WORDS,
+  MAKER_PERIODS,
+  MAKER_TERM_WORDS,
+  needsPlanWords,
+  perPeriodWords,
+  resubscribeWords,
   toolAct,
   toolFootWords,
   toolIsInstalled,
@@ -71,7 +83,7 @@ import { GraphArt, GraphShelfRow, HeroPill, OnPage, QrArt, StoreBadgeTile, Store
 import { StoreChips, StoreInstalledSwitch, StoreOp, StoreThumb } from './store-client';
 import { WidgetGuideSteps } from './widget-guide';
 import { WIDGET_GUIDES } from '@/lib/supplier-store-guides';
-import { PAID_WIDGET_NEEDS_PLAN_WORDS, PAID_WIDGET_RESUBSCRIBE_WORDS } from '@/lib/special-tools';
+import { PAID_WIDGET_NEEDS_PLAN_WORDS } from '@/lib/special-tools';
 import { toolVideoSrc } from '@/lib/toolkit-videos.server';
 import { formatCount } from '@/lib/format-number';
 import {
@@ -243,7 +255,7 @@ function StoreHeroes({ d, tools }: { d: StoreData; tools: readonly StoreToolRow[
             line={widget.tool.line}
             href={routes.vendorDashboard.shop.store.item('tools', widget.tool.key)}
             art={<ToolArt toolKey={widget.tool.key} />}
-            pill={<HeroPill>{widget.act.kind === 'buy' ? buyWords(widget.act.price, php) : INSTALL_WORD}</HeroPill>}
+            pill={<HeroPill>{widget.act.kind === 'buy' ? buyPressWords(widget.act, php) : INSTALL_WORD}</HeroPill>}
             show={toolShowTags(widget)}
             data={`tool:${widget.tool.key}`}
             wide={graph !== null}
@@ -509,7 +521,7 @@ function YourWidgets({ d }: { d: StoreData }) {
                     <span className="block text-sn-md leading-snug text-[color:var(--m-slate-2)]">{r.tool.line}</span>
                     <span className="mt-1 block text-sn-sm font-semibold text-[color:var(--m-slate-2)]" data-store-yours-places="">
                       {r.tool.shelves.map((p) => WIDGET_SHELF_WORD[p]).join(' · ')}
-                      {r.act.kind === 'resubscribe' ? ` · ${PAID_WIDGET_RESUBSCRIBE_WORDS}` : r.act.kind === 'no_card' ? ` · ${noCardWords(r.act.category)}` : ''}
+                      {r.act.kind === 'resubscribe' ? ` · ${resubscribeWords(r.act)}` : r.act.kind === 'no_card' ? ` · ${noCardWords(r.act.category)}` : ''}
                     </span>
                   </span>
                 </span>
@@ -701,8 +713,26 @@ function ToolItem({ d, toolKey }: { d: StoreData; toolKey: string }) {
   const paid = isPaidStoreTool(tool.key);
   const keys = yourToolKeys(d);
   const tags = row ? row.tags : toolTags(tool, d.tools.hubOverrides);
+  // 🛠 A maker (owner 2026-12-01, e3d4af51): paid by the calendar month or the year, open only on Pro or Ultra.
+  const maker = isMakerStoreTool(tool.key);
+  const ownedWords = s.kind === 'owned' && s.until ? makerRunsToWords(s.until) : 'Owned · paid once';
   const head =
-    s.kind === 'buy' ? (
+    s.kind === 'buy' && isMakerBuy(s) ? (
+      <>
+        <b className="block text-sn-3xl font-bold leading-tight text-ink" data-store-price="">
+          {php(s.price)} <span className="text-sn-lg font-semibold text-[color:var(--m-slate-2)]">/month</span>
+        </b>
+        {s.yearPrice !== null ? (
+          <span className="mt-1 block text-sn-base font-semibold text-ink" data-store-year-price="">
+            or {perPeriodWords(s.yearPrice, 'year', php)}
+          </span>
+        ) : null}
+        <span className="mt-1 block text-sn-base text-[color:var(--m-slate-2)]">{MAKER_TERM_WORDS}</span>
+        <span className="mt-1 block text-sn-base font-semibold text-ink" data-store-needs-plan="">
+          {needsPlanWords(s)}.
+        </span>
+      </>
+    ) : s.kind === 'buy' ? (
       <>
         <b className="block text-sn-3xl font-bold leading-tight text-ink" data-store-price="">
           {php(s.price)} <span className="text-sn-lg font-semibold text-[color:var(--m-slate-2)]">one-time</span>
@@ -715,7 +745,7 @@ function ToolItem({ d, toolKey }: { d: StoreData; toolKey: string }) {
       </>
     ) : (
       <b className={`block text-sn-xl font-semibold ${s.kind === 'unread' ? 'text-[rgb(var(--color-warn))]' : 'text-ink'}`} data-store-state={a.kind}>
-        {a.kind === 'installed' ? (a.builtIn ? 'Built in · always on your shop' : paid ? 'Owned · paid once' : 'Free') : a.kind === 'install' ? (a.owned ? 'Owned · paid once' : 'Free') : toolFootWords(s, php)}
+        {a.kind === 'installed' ? (a.builtIn ? 'Built in · always on your shop' : paid ? ownedWords : 'Free') : a.kind === 'install' ? (a.owned ? ownedWords : 'Free') : toolFootWords(s, php)}
       </b>
     );
   // 🧩 Toolkit v19: one word for the act — Install · Buy ₱… · ✓ Installed (with Remove, never on a built-in).
@@ -770,6 +800,14 @@ function ToolItem({ d, toolKey }: { d: StoreData; toolKey: string }) {
       <span className="contents" data-web-only="">
         <ActionButton tone="brand" main icon={<Sparkles aria-hidden strokeWidth={1.8} />} label="See plans" href={routes.vendorDashboard.subscription()} className="w-full" />
       </span>
+    ) : a.kind === 'buy' && isMakerBuy(a) ? (
+      // 🛠 A maker: one press per period (the month is the main one). 🍎 Web-only, like every Toolkit buy.
+      <span className="flex flex-wrap items-center gap-3" data-web-only="" data-store-periods="">
+        <StoreOp op="buy" fields={{ tool: tool.key, period: 'month' }} tone="brand" main icon={<ShoppingBag aria-hidden strokeWidth={1.8} />} label={MAKER_PAY_WORDS.month} />
+        {a.yearPrice !== null ? (
+          <StoreOp op="buy" fields={{ tool: tool.key, period: 'year' }} tone="neutral" icon={<ShoppingBag aria-hidden strokeWidth={1.8} />} label={MAKER_PAY_WORDS.year} />
+        ) : null}
+      </span>
     ) : a.kind === 'buy' ? (
       // 🍎 Buying is web-only: the iPhone app's shell hides the press (Apple's rules — `lib/store-shell.ts`).
       <span className="contents" data-web-only="">
@@ -800,6 +838,20 @@ function ToolItem({ d, toolKey }: { d: StoreData; toolKey: string }) {
       <div className="mt-4 flex [&>*]:w-full" data-store-buy="">
         {button}
       </div>
+      {/* 🛠 A maker in a paid term: pay the next month or year here (it starts when this one ends). No auto-renew. */}
+      {maker && s.kind === 'owned' ? (
+        <div className="mt-3" data-store-renew="">
+          {s.renewing ? (
+            <ToolChip tone="wait">Next period in review</ToolChip>
+          ) : (
+            <span className="flex flex-wrap items-center gap-3" data-web-only="">
+              {MAKER_PERIODS.map((period) => (
+                <StoreOp key={period} op="buy" fields={{ tool: tool.key, period }} tone="neutral" icon={<ReceiptText aria-hidden strokeWidth={1.8} />} label={MAKER_RENEW_WORDS[period]} />
+              ))}
+            </span>
+          )}
+        </div>
+      ) : null}
       <ItemStrip cells={[{ k: 'Price', v: priceWord(s) }, { k: 'Works in', v: tool.shelves.map((p) => WIDGET_SHELF_WORD[p]).join(' · ') }, { k: 'For', v: forWord(tags) }]} />
       <ToolSection label="What it adds to your shop" data="store-adds">
         <ul className="sn-frame px-4 py-1">
@@ -837,8 +889,8 @@ function ToolItem({ d, toolKey }: { d: StoreData; toolKey: string }) {
       <ToolSection label="Information" data="store-info">
         <InfoTable
           rows={[
-            { k: 'Price', v: s.kind === 'buy' ? `${php(s.price)} one-time` : priceWord(s) },
-            { k: 'Renewal', v: paid ? 'None — paid once' : 'None — free' },
+            { k: 'Price', v: s.kind === 'buy' ? (isMakerBuy(s) ? makerPriceWords(s, php) : `${php(s.price)} one-time`) : priceWord(s) },
+            { k: 'Renewal', v: maker ? 'You pay each month or year; nothing renews by itself' : paid ? 'None — paid once' : 'None — free' },
             { k: 'Suggested for', v: tags.length ? tags.map((t) => t.label).join(', ') : forWord(tags) },
             ...(statusWord(a) ? [{ k: 'Status', v: statusWord(a)! }] : []),
           ]}
@@ -879,7 +931,8 @@ function InfoTable({ rows }: { rows: readonly { k: string; v: string }[] }) {
 /** The price in one or two words — the catalog's (never typed), or the state; a failed read says so, never ₱0. */
 function priceWord(s: ReturnType<typeof toolStatus>): string {
   if (s.kind === 'no_card') return priceWord(s.prior);
-  if (s.kind === 'buy') return php(s.price);
+  if (s.kind === 'buy') return isMakerBuy(s) ? perPeriodWords(s.price, 'month', php) : php(s.price);
+  if (s.kind === 'owned' && s.until) return makerRunsToWords(s.until);
   if (s.kind === 'owned' || s.kind === 'resubscribe') return 'Owned';
   if (s.kind === 'free' || s.kind === 'verify') return 'Free';
   if (s.kind === 'pending') return 'In review';
@@ -898,7 +951,7 @@ function forWord(tags: readonly { label: string }[]): string {
 function statusWord(a: ReturnType<typeof toolAct>): string | null {
   if (a.kind === 'installed') return a.builtIn ? 'Built in · always installed' : INSTALLED_WORD;
   if (a.kind === 'install' && a.owned) return 'Owned · taken off your page. Install again is free.';
-  if (a.kind === 'resubscribe') return PAID_WIDGET_RESUBSCRIBE_WORDS;
+  if (a.kind === 'resubscribe') return resubscribeWords(a);
   if (a.kind === 'no_card') return noCardWords(a.category);
   return null;
 }

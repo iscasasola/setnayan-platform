@@ -8,7 +8,12 @@
  *               not set yet" (never ₱0).
  *   `&none=1`   a new shop: nothing bought, the default tools.
  *   `&unread=1` every read refused — the honest words.
- * The lab holds no price: a price is the catalog row's, and the lab has no catalog.
+ * The lab holds no price: a price is the catalog row's, and the lab has no catalog — EXCEPT the three maker states below,
+ * which carry SAMPLE prices (labelled as such, never read by a real page) so the month/year layout can be seen:
+ *   `store-cake-buy`    a Pro shop with no paid term: the month price, the year price, Pay for a month · Pay for a year.
+ *   `store-cake-plus`   a Plus shop: the prices, "Works only while your shop is on Pro or Ultra", See plans.
+ *   `store-cake-owned`  a Pro shop in a paid term: "Runs to <date>", Add a month · Add a year.
+ * (owner 2026-12-01, specs DECISION_LOG e3d4af51.)
  * Dev only (the lab page 404s in production).
  */
 import type { ReactNode } from 'react';
@@ -20,14 +25,18 @@ import { ToolPin } from '@/app/vendor-dashboard/_components/tool-page';
 import type { CardKey } from '@/app/vendor-dashboard/performance/_components/analytics-cards';
 import type { ShelfTile } from '@/lib/shop-badge-shelf';
 
-export const STORE_LAB_STATES = ['store', 'store-tools', 'store-cake', 'store-graphs', 'store-graph', 'store-badges', 'badges-page', 'store-plans', 'store-av', 'store-plan', 'store-plan-new', 'store-av-item'] as const;
+export const STORE_LAB_STATES = ['store', 'store-tools', 'store-cake', 'store-cake-buy', 'store-cake-plus', 'store-cake-owned', 'store-graphs', 'store-graph', 'store-badges', 'badges-page', 'store-plans', 'store-av', 'store-plan', 'store-plan-new', 'store-av-item'] as const;
 
 /** 🧩 The lab's installed template: "Reserve with 20%", saved as the shop's plan, on two cards. */
 const LAB_PLAN_ID = '0f000000-0000-4000-8000-000000000020';
 export type StoreLabState = (typeof STORE_LAB_STATES)[number];
 
 
-function labStore(fail: boolean, none: boolean, tiles: ShelfTile[] | null): StoreData {
+/** 🧪 SAMPLE maker prices for the three maker lab states only — never a real price; a real page reads the catalog. */
+const LAB_SAMPLE_MAKER = { month: 499, year: 4990 } as const;
+
+function labStore(fail: boolean, none: boolean, tiles: ShelfTile[] | null, state: StoreLabState = 'store'): StoreData {
+  const makerState = state === 'store-cake-buy' || state === 'store-cake-plus' || state === 'store-cake-owned' ? state : null;
   const on: CardKey[] = fail ? ['opened', 'asked', 'booked'] : none ? ['opened', 'asked'] : ['opened', 'asked', 'booked', 'reply', 'slow'];
   return {
     layout: fail
@@ -43,10 +52,14 @@ function labStore(fail: boolean, none: boolean, tiles: ShelfTile[] | null): Stor
     tools: {
       // "none" doubles as the shop that is not Verified yet: its free widgets say "Free once you’re Verified".
       freeOpen: fail ? null : none ? false : true,
-      owned: fail ? null : none ? new Set() : new Set(['cake_tool']),
+      owned: fail ? null : none || makerState === 'store-cake-buy' || makerState === 'store-cake-plus' ? new Set() : new Set(['cake_tool']),
       pending: fail ? null : new Set(),
       subscribed: true,
-      prices: fail ? null : {},
+      prices: fail ? null : makerState ? { cake_tool: LAB_SAMPLE_MAKER.month } : {},
+      // 🛠 The makers' plan half (Pro or Ultra) and term (owner 2026-12-01): Plus in `store-cake-plus` only.
+      makerPlan: fail ? null : makerState !== 'store-cake-plus',
+      yearPrices: fail ? null : makerState ? { cake_tool: LAB_SAMPLE_MAKER.year } : {},
+      heldUntil: fail || none ? {} : { cake_tool: '2027-01-01' },
       picked: fail ? null : none ? null : ['scanner', 'headcount', 'run_of_show'],
       toolsOff: [],
       categoryLabels: ['Live Band', 'Photo Booth'],
@@ -78,7 +91,7 @@ function labStore(fail: boolean, none: boolean, tiles: ShelfTile[] | null): Stor
 }
 
 export function StoreLab({ state, fail, none, tiles, bar }: { state: StoreLabState; fail: boolean; none: boolean; tiles: ShelfTile[] | null; bar: ReactNode }) {
-  const d = labStore(fail, none, tiles);
+  const d = labStore(fail, none, tiles, state);
   const body =
     state === 'store' ? (
       <StoreFront d={d} />
@@ -88,7 +101,7 @@ export function StoreLab({ state, fail, none, tiles, bar }: { state: StoreLabSta
       <StoreShelfScreen shelf="graphs" d={d} />
     ) : state === 'store-badges' ? (
       <StoreShelfScreen shelf="badges" d={d} />
-    ) : state === 'store-cake' ? (
+    ) : state === 'store-cake' || state === 'store-cake-buy' || state === 'store-cake-plus' || state === 'store-cake-owned' ? (
       <StoreItemScreen shelf="tools" itemKey="cake_tool" d={d} />
     ) : state === 'store-graph' ? (
       <StoreItemScreen shelf="graphs" itemKey="replyvs" d={d} />

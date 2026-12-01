@@ -46,6 +46,7 @@ const facts = (over: Partial<ToolFacts> = {}): ToolFacts => ({
   pending: new Set(),
   subscribed: false,
   prices: { cake_tool: 1, song_bank: 1, papic_challenge: 1, plan_3d: 1 },
+  makerPlan: false,
   picked: [],
   toolsOff: [],
   categoryLabels: [],
@@ -74,10 +75,10 @@ test('2 · a tool the shop does not have never appears in the picker', () => {
   assert.deepEqual(shareableTools(facts({ picked: ['run_of_show'], freeOpen: false })).tools, [], 'a shop below Verified shares no free tool');
   assert.deepEqual(shareableTools(facts({ picked: ['scanner', 'headcount'] })).tools, [], 'event-day tools added are still never offered');
   // A paid tool (owner a02673ac): bought AND on Plus, Pro or Ultra. No trial; the plan alone opens nothing.
-  assert.deepEqual(shareableTools(facts({ owned: new Set(['cake_tool']), subscribed: true })).tools, ['cake_tool']);
+  assert.deepEqual(shareableTools(facts({ owned: new Set(['cake_tool']), subscribed: true, makerPlan: true })).tools, ['cake_tool']);
   assert.deepEqual(shareableTools(facts({ subscribed: true })).tools, [], 'a plan alone shares nothing');
   assert.deepEqual(
-    shareableTools(facts({ owned: new Set(['cake_tool', 'plan_3d', 'song_bank', 'papic_challenge']), subscribed: true })).tools,
+    shareableTools(facts({ owned: new Set(['cake_tool', 'plan_3d', 'song_bank', 'papic_challenge']), subscribed: true, makerPlan: true })).tools,
     ['cake_tool', 'plan_3d', 'song_bank'],
     'every paid shareable tool bought and subscribed (the Papic challenge is never shared)',
   );

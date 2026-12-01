@@ -99,6 +99,7 @@ const facts = (over: Partial<ToolFacts> = {}): ToolFacts => ({
   pending: new Set(),
   subscribed: true,
   prices: { cake_tool: 123, song_bank: 123, papic_challenge: 123, plan_3d: 123 },
+  makerPlan: true,
   picked: null,
   toolsOff: [],
   categoryLabels: [],
@@ -134,7 +135,10 @@ test('1 · five paid tools (the Attire Maker joined 27 Nov), one catalog SKU eac
   // The Attire Maker's row is seeded by the gown maker's own migration, priced by copying the Cake Maker's row.
   const gownMig = readdirSync(join(WEB, '../../supabase/migrations')).find((f) => f.endsWith('_gown_maker_shop_designs_and_fittings.sql'));
   assert.ok(gownMig, 'the gown maker migration is missing');
-  const seeded = sql + readFileSync(join(WEB, '../../supabase/migrations', gownMig!), 'utf8');
+  // The makers' YEAR rows are seeded by the maker-subscriptions migration (owner 2026-12-01, e3d4af51).
+  const makerMig = readdirSync(join(WEB, '../../supabase/migrations')).find((f) => f.endsWith('_makers_are_monthly_or_yearly_on_pro_or_ultra.sql'));
+  assert.ok(makerMig, 'the maker subscriptions migration is missing');
+  const seeded = sql + readFileSync(join(WEB, '../../supabase/migrations', gownMig!), 'utf8') + readFileSync(join(WEB, '../../supabase/migrations', makerMig!), 'utf8');
   for (const sku of STORE_TOOL_SKUS) assert.match(seeded, new RegExp(`'${sku}'`), `${sku} is not seeded`);
   for (const f of ['lib/supplier-store.ts', 'lib/supplier-store.server.ts', 'app/vendor-dashboard/shop/store/store-actions.ts']) {
     assert.doesNotMatch(stripComments(readFileSync(join(WEB, f), 'utf8')), /₱\s*\d|price(?:_?[pP]hp)?\s*[:=]\s*\d{2,}/, `${f} types a price`);
@@ -142,7 +146,7 @@ test('1 · five paid tools (the Attire Maker joined 27 Nov), one catalog SKU eac
   // No price → said so; a price → the one-time words; never ₱0.
   assert.deepEqual(toolStatus('cake_tool', facts({ prices: {} })), { kind: 'no_price' });
   assert.deepEqual(toolStatus('cake_tool', facts({ prices: { cake_tool: 0 } })), { kind: 'no_price' });
-  assert.deepEqual(toolStatus('cake_tool', facts()), { kind: 'buy', price: 123, needsPlan: false });
+  assert.deepEqual(toolStatus('cake_tool', facts()), { kind: 'buy', price: 123, needsPlan: false, yearPrice: null });
   assert.equal(toolFootWords({ kind: 'no_price' }, String), 'Price not set yet');
   // A read that failed on the way to "open" never sells.
   assert.deepEqual(toolStatus('cake_tool', facts({ owned: null })), { kind: 'unread' });
@@ -167,8 +171,8 @@ test('2 · bought AND subscribed (owner a02673ac): owned → resubscribe → pen
   assert.match(toolFootWords(free, String), new RegExp(`^123 · ${PAID_WIDGET_NEEDS_PLAN_WORDS}$`));
   assert.equal(PAID_WIDGET_NEEDS_PLAN_WORDS, 'Works only while your shop is on Plus, Pro or Ultra', 'the plan names are read from the table');
   // A subscription read that failed never opens and never sells.
-  assert.deepEqual(toolStatus('cake_tool', facts({ owned: new Set(['cake_tool']), subscribed: null })), { kind: 'unread' });
-  assert.deepEqual(toolStatus('cake_tool', facts({ subscribed: null })), { kind: 'unread' });
+  assert.deepEqual(toolStatus('song_bank', facts({ owned: new Set(['song_bank']), subscribed: null })), { kind: 'unread' });
+  assert.deepEqual(toolStatus('song_bank', facts({ subscribed: null })), { kind: 'unread' });
   assert.deepEqual(toolStatus('plan_3d', facts({ pending: new Set(['plan_3d']) })), { kind: 'pending' });
   // The lock a page outside the Toolkit draws, from the same status.
   assert.deepEqual(widgetLock(off), { owned: true, subscribed: false, price: null });
@@ -491,7 +495,7 @@ test('5920bbf4 · Toolkit v19: one word for the act — Install · Buy ₱… ·
   assert.equal(toolIsInstalled('song_bank', sSong, held), false);
   assert.deepEqual(toolAct('song_bank', sSong, false), { kind: 'install', owned: true });
   // Not bought → Buy with the catalog price; owned off-plan → resubscribe (no "Included" state anywhere).
-  assert.deepEqual(toolAct('cake_tool', toolStatus('cake_tool', facts()), false), { kind: 'buy', price: 123, needsPlan: false });
+  assert.deepEqual(toolAct('cake_tool', toolStatus('cake_tool', facts()), false), { kind: 'buy', price: 123, needsPlan: false, yearPrice: null });
   assert.deepEqual(toolAct('song_bank', toolStatus('song_bank', facts({ owned: new Set(['song_bank']), subscribed: false })), true), { kind: 'resubscribe' });
   assert.equal(buyWords(800, (n) => `₱${n}`), 'Buy ₱800');
   assert.deepEqual([INSTALL_WORD, INSTALLED_WORD], ['Install', 'Installed']);

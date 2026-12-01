@@ -87,9 +87,9 @@ test('1 · a paid widget opens only when bought AND subscribed — the plan alon
   await order(a.vpid, a.ownerId, 'vendor_tool_song_bank', 'submitted');
   assert.equal(await open(a.vpid, 'song_bank'), false, 'an order in review does not open it');
 
-  await order(a.vpid, a.ownerId, 'vendor_tool_cake_tool', 'paid');
+  await order(a.vpid, a.ownerId, 'vendor_tool_plan_3d', 'paid');
   assert.equal(await open(a.vpid, 'song_bank'), false, 'another widget’s order does not open it');
-  assert.equal(await open(a.vpid, 'cake_tool'), true, 'a paid order opens its own widget');
+  assert.equal(await open(a.vpid, 'plan_3d'), true, 'a paid order opens its own widget');
 
   await order(b.vpid, b.ownerId, 'vendor_tool_song_bank', 'paid');
   assert.equal(await open(a.vpid, 'song_bank'), false, 'another shop’s order does not open it');
@@ -101,14 +101,16 @@ test('1 · a paid widget opens only when bought AND subscribed — the plan alon
   await db.query(`UPDATE public.orders SET status = 'refunded'::order_status WHERE order_id = $1`, [paid]);
   assert.equal(await open(c.vpid, 'plan_3d'), false, 'a refund takes it back with no extra write');
 
-  // Bought on Verified: kept, but locked until the shop subscribes ("Works again when you subscribe").
+  // Bought on Verified: kept, but locked until the shop subscribes ("Works again when you subscribe"). (The Song bank:
+  // the makers left this rule on 2026-12-01 — paid by the month or the year, Pro or Ultra only; see
+  // makers-are-monthly-or-yearly-on-pro-or-ultra.db.test.ts.)
   const v = await newShop('verified');
-  await order(v.vpid, v.ownerId, 'vendor_tool_cake_tool', 'paid');
-  assert.equal(await open(v.vpid, 'cake_tool'), false, 'bought on Verified: locked');
+  await order(v.vpid, v.ownerId, 'vendor_tool_song_bank', 'paid');
+  assert.equal(await open(v.vpid, 'song_bank'), false, 'bought on Verified: locked');
   await db.query(`UPDATE public.vendor_profiles SET tier_state = 'solo'::vendor_tier_state, tier_expires_at = NOW() + INTERVAL '20 days' WHERE vendor_profile_id = $1`, [v.vpid]);
-  assert.equal(await open(v.vpid, 'cake_tool'), true, 'subscribed to Plus: it works again with no new buy');
+  assert.equal(await open(v.vpid, 'song_bank'), true, 'subscribed to Plus: it works again with no new buy');
   await db.query(`UPDATE public.vendor_profiles SET tier_expires_at = NOW() - INTERVAL '1 minute' WHERE vendor_profile_id = $1`, [v.vpid]);
-  assert.equal(await open(v.vpid, 'cake_tool'), false, 'the plan lapsed: locked again');
+  assert.equal(await open(v.vpid, 'song_bank'), false, 'the plan lapsed: locked again');
 
   const cols = await db.query<{ c: string }>(
     `SELECT column_name AS c FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'store_trial_ends_at'`,

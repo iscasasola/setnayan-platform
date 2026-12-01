@@ -22,6 +22,7 @@ import {
   MAKER_STORE_TOOLS,
   buyPressWords,
   isMakerStoreTool,
+  makerCatalogPriceWords,
   makerPriceWords,
   makerSku,
   needsPlanWords,
@@ -168,4 +169,34 @@ test('6 · no peso amount typed in code; the migration cites the ruling beside t
   const sql = readFileSync(join(WEB, '../../supabase/migrations', mig), 'utf8');
   assert.match(sql, /Amounts: DECISION_LOG 2026-12-01 \(e3d4af51\)/, 'the month prices cite the ruling');
   assert.match(sql, /10× the month, DECISION_LOG 2026-12-01 e3d4af51/, 'the year prices cite the ruling');
+});
+
+test('7 · a maker’s Price is always the catalog price, never the day its paid term runs to', () => {
+  for (const k of MAKER_STORE_TOOLS) {
+    const running = facts({ owned: new Set([k]), heldUntil: { [k]: '2027-01-01' } });
+    const both = `${fmt(running.prices![k]!)}/month or ${fmt(running.yearPrices![k]!)}/year`;
+    // Every state of the page — paid term, renewal in review, locked on Plus, not paid — says the same price.
+    for (const f of [
+      running,
+      facts({ owned: new Set([k]), pending: new Set([k]), heldUntil: { [k]: '2027-01-01' } }),
+      facts({ owned: new Set([k]), makerPlan: false }),
+      facts(),
+    ]) {
+      assert.equal(makerCatalogPriceWords(k, f, fmt, true), both, `${k}: the Information row`);
+      assert.equal(makerCatalogPriceWords(k, f, fmt, false), `${fmt(f.prices![k]!)}/month`, `${k}: the strip cell`);
+      assert.doesNotMatch(makerCatalogPriceWords(k, f, fmt, true), /Runs to|2027/);
+    }
+    // Honest states: an unread catalog never shows ₱0 or a date; a missing row says so.
+    assert.equal(makerCatalogPriceWords(k, facts({ prices: null }), fmt, true), 'Couldn’t load');
+    assert.equal(makerCatalogPriceWords(k, facts({ prices: {} }), fmt, true), 'Not set yet');
+    assert.equal(makerCatalogPriceWords(k, facts({ yearPrices: null }), fmt, true), `${fmt(11 + 2 * MAKER_STORE_TOOLS.indexOf(k))}/month`, `${k}: no year row → the month alone`);
+  }
+  // The item page's two Price cells read the catalog for a maker; the run date is said only in the top card.
+  const page = stripComments(readFileSync(join(WEB, 'app/vendor-dashboard/shop/store/_components/store-screens.tsx'), 'utf8'));
+  const priceCells = page.match(/k: 'Price', v: [^}]*\}/g) ?? [];
+  const makerCells = priceCells.filter((c) => c.includes('makerCatalogPriceWords(tool.key'));
+  assert.equal(makerCells.length, 2, 'the strip and the Information row both read the maker catalog price');
+  for (const c of priceCells) assert.doesNotMatch(c, /makerRunsToWords|until/, `a Price cell says the run date: ${c}`);
+  const priceWordFn = page.slice(page.indexOf('function priceWord('), page.indexOf('function forWord('));
+  assert.doesNotMatch(priceWordFn, /makerRunsToWords|\.until/, 'priceWord must never say the run date');
 });

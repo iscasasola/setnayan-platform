@@ -1510,8 +1510,8 @@ export default async function VendorsPage({ params, searchParams }: Props) {
       data-sai-offer=""
     >
       <span className="text-sm text-ink/80">
-        See your ranked shortlist. Setnayan AI sorts every supplier by how well they fit your date, budget &amp; guest
-        count.
+        <span className="font-medium text-mulberry">See your ranked shortlist.</span>{' '}
+        Setnayan AI sorts every supplier by how well they fit your date, budget &amp; guest count.
       </span>{' '}
       {/* 🔗 Unlock is a TEXT LINK (walkthrough 5 § 2d): "Add a category" is this page's one filled button. */}
       <span className="whitespace-nowrap text-sm font-semibold text-mulberry" data-sai-unlock="">

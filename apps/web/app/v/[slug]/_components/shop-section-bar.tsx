@@ -224,7 +224,7 @@ export function ShopSectionBar({
       aria-label="Back to the top of the page"
       data-shop-to-top=""
       className={actionButtonClass('neutral', {
-        extra: 'fixed right-4 z-30 bottom-[calc(max(1rem,env(safe-area-inset-bottom))_+_4.25rem)] shadow-sn-frame md:bottom-6 md:right-6',
+        extra: 'fixed right-[max(1rem,var(--sn-safe-r))] z-30 bottom-[calc(max(1rem,env(safe-area-inset-bottom))_+_4.25rem)] shadow-sn-frame md:bottom-6 md:right-[max(1.5rem,var(--sn-safe-r))]',
       })}
     >
       <ArrowUp aria-hidden strokeWidth={1.75} />

@@ -44,6 +44,10 @@ test('C1 · ✕ stays closed when the page ARRIVED by a ?settings=1 link — the
   );
   assert.match(close, /window\.removeEventListener\('popstate', dropLinkWords\)/, 'a later Back of the person’s own is still edited');
   assert.match(gear, /function dropLinkWords\(\): void \{[\s\S]*?window\.history\.replaceState\(/, 'the words must leave by replace, never a new entry');
+  const drop = gear.slice(gear.indexOf('function dropLinkWords'), gear.indexOf('export function HomeSettingsGear'));
+  assert.match(drop, /__NA: _na, __PRIVATE_NEXTJS_INTERNALS_TREE: _tree, \.\.\.ours/, 'Next’s own marks ride along, so its router never learns the address');
+  assert.match(drop, /window\.history\.replaceState\(ours, ''/);
+  assert.doesNotMatch(drop, /replaceState\(window\.history\.state/, 'history.state carries __NA: Next ignores the change and writes ?settings=1 back (live, 1 Dec)');
 });
 
 test('C1 · one logo is ONE change on the Apply count — its drawing and its design move together', () => {

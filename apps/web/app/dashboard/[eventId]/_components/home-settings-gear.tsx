@@ -66,7 +66,12 @@ function dropLinkWords(): void {
     const url = new URL(window.location.href);
     if (!LINK_WORDS.some((k) => url.searchParams.has(k))) return;
     for (const k of LINK_WORDS) url.searchParams.delete(k);
-    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+    /* NEXT'S ROUTER MUST LEARN IT (live trace, 1 Dec 2026): Next only syncs its own router to a `replaceState` whose state
+       is NOT its own — `__NA` marks a call as Next's, so passing `history.state` straight through left the router on
+       `?settings=1`, and its next commit (every ~1.3 s on Home) wrote the words back and the sheet re-opened. Keep every
+       other key (a Sheet's `snLayer` mark); drop Next's two, and Next re-adds them with the new address. */
+    const { __NA: _na, __PRIVATE_NEXTJS_INTERNALS_TREE: _tree, ...ours } = (window.history.state ?? {}) as Record<string, unknown>;
+    window.history.replaceState(ours, '', `${url.pathname}${url.search}${url.hash}`);
   } catch {
     /* the address keeps its words; the sheet is closed either way */
   }

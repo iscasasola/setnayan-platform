@@ -13,7 +13,7 @@
  *   · the trigger's trial case dropped (a trial gets a calendar month)       → 1 RED.
  *   · `orders_one_trial_per_maker` dropped                                   → 2 RED.
  *   · `AND NOT o.trial` dropped from subscriptions_due_for_renewal_reminder  → 4 RED.
- *   · the CHECK's COALESCE dropped (NULL months = a non-maker SKU passes)   → 3 RED (found by this test on 1 Dec).
+ *   · the trial trigger's COALESCE dropped (NULL months = a non-maker SKU passes) → 3 RED (found by this test on 1 Dec).
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';

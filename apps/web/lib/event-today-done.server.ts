@@ -2,6 +2,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { manilaMidnightIso } from '@/lib/supplier-today-v2.server';
+import { readChecklistDoneSince } from '@/lib/checklist';
 import type { EventTodayDone } from '@/lib/event-today';
 
 /**
@@ -23,11 +24,13 @@ import type { EventTodayDone } from '@/lib/event-today';
 export async function readEventDoneToday(supabase: SupabaseClient, eventId: string, todayIso: string): Promise<EventTodayDone[] | null> {
   const since = manilaMidnightIso(todayIso);
   const [tasks, steps, pays] = await Promise.all([
-    supabase.from('event_checklist_items').select('item_id, title').eq('event_id', eventId).eq('status', 'done').gte('completed_at', since).order('completed_at', { ascending: true }),
+    // The plan's own table is read beside its one reader (`lib/checklist.ts`), never here.
+    readChecklistDoneSince(supabase, eventId, since),
     supabase.from('event_preparation_items').select('item_id, label').eq('event_id', eventId).gte('completed_at', since).order('completed_at', { ascending: true }),
     supabase.from('event_vendor_payments').select('payment_id, vendor_id').eq('event_id', eventId).is('payment_refused_at', null).gte('created_at', since).order('created_at', { ascending: true }),
   ]);
-  const bad = [tasks, steps, pays].find((r) => r.error);
+  if (tasks === null) return null;
+  const bad = [steps, pays].find((r) => r.error);
   if (bad) {
     logQueryError('event-today: done today', bad.error, { event_id: eventId }, 'graceful_degrade');
     return null;
@@ -45,7 +48,7 @@ export async function readEventDoneToday(supabase: SupabaseClient, eventId: stri
   }
   return [
     ...payRows.map((p) => ({ key: `done:pay:${p.payment_id}`, title: `Pay ${names.get(p.vendor_id) ?? 'your supplier'}`, line: 'Paid · Done' })),
-    ...((tasks.data ?? []) as Array<{ item_id: string; title: string | null }>).map((t) => ({ key: `done:task:${t.item_id}`, title: t.title?.trim() || 'A plan task', line: 'Done' })),
+    ...tasks.map((t) => ({ key: `done:task:${t.item_id}`, title: t.title?.trim() || 'A plan task', line: 'Done' })),
     ...((steps.data ?? []) as Array<{ item_id: string; label: string | null }>).map((t) => ({ key: `done:step:${t.item_id}`, title: t.label?.trim() || 'A plan step', line: 'Done' })),
   ];
 }

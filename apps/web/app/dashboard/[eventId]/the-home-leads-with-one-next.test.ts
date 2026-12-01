@@ -237,7 +237,7 @@ test('c · an unread number prints "—" or "couldn’t read", never 0', () => {
   assert.equal(glanceDays(null).value, '—');
   // The mast's number line (1 Dec 2026): a failed read is SAID on the number it would have been.
   const html = draw({ control: fixtureControlUnread('e1') });
-  const nums = html.slice(html.indexOf('data-home-card-numbers'), html.indexOf('</p>', html.indexOf('data-home-card-numbers')));
+  const nums = html.slice(html.indexOf('data-home-card-numbers'), html.indexOf('</div>', html.indexOf('data-home-card-numbers')));
   assert.match(nums, /Couldn’t read guests/, 'an unread guest list must say so on its number');
   assert.match(nums, /Couldn’t read the budget/, 'an unread money read must say so on "to pay"');
   assert.doesNotMatch(html, /₱0/, 'an unread sum rendered as ₱0');
@@ -309,7 +309,7 @@ test('d · the store shell draws no services row (both are STORE_SHELL_HIDDEN_AD
 test('e · Today states each fact exactly once — days · coming · to pay — and no Paid / still owing', () => {
   const html = draw();
   assert.equal(count(html, 'data-home-control='), 0, 'a widget is back on Today');
-  const nums = html.slice(html.indexOf('data-home-card-numbers'), html.indexOf('</p>', html.indexOf('data-home-card-numbers')));
+  const nums = html.slice(html.indexOf('data-home-card-numbers'), html.indexOf('</div>', html.indexOf('data-home-card-numbers')));
   for (const k of ['days', 'coming', 'pay']) assert.equal(count(html, `data-home-card-number="${k}"`), 1, `the "${k}" number is not stated exactly once`);
   assert.match(nums.replace(/<[^>]+>/g, ''), /\d+ days ?· ?[\d,]+ coming ?· ?₱[\d,]+ to pay/, 'the line does not read "N days · N coming · ₱N to pay"');
   assert.equal(count(html, 'days to go'), 0, 'the big countdown is back beside the number line');

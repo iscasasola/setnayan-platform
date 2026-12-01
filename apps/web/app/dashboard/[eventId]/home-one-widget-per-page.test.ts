@@ -89,7 +89,7 @@ test('1 · every door inside a widget opens THAT widget’s one page — at ever
   }
   // 🔢 Today's number line (1 Dec 2026): days → the Date Finder · coming → Guests · to pay → Budget — one page each.
   const today = drawHome();
-  const nums = slice(today, 'data-home-card-numbers', ['</p>']);
+  const nums = slice(today, 'data-home-card-numbers', ['</div>']);
   assert.deepEqual(hrefs(nums).map(pageOf), ['Date Finder', 'Guests', 'Budget'], 'a number opens another page');
   const card = slice(today, 'data-home-card-countdown', ['</a>']);
   assert.deepEqual(hrefs(card).map(pageOf), ['Date Finder'], 'the days number opens another page');

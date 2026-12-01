@@ -104,7 +104,7 @@ test('2 · the card’s information is KEPT as the name strip and ONE number lin
   assert.match(text(card), /Wedding · December 12, 2026/, 'the eyebrow left the strip');
   assert.equal(count(card, 'data-home-card-countdown='), 1, 'the days number is not the countdown’s one door');
   assert.match(card, /data-home-card-countdown=""[^>]*href="\/dashboard\/e1\?date=find"|href="\/dashboard\/e1\?date=find"[^>]*data-home-card-countdown=""/, 'the days number no longer opens the Date Finder');
-  const nums = slice(card, 'data-home-card-numbers', ['</p>']);
+  const nums = slice(card, 'data-home-card-numbers', ['</div>']);
   assert.match(text(nums), /51 days ?· ?96 coming ?· ?₱44,550 to pay/, 'the line is not days · coming · to pay');
   assert.match(nums, /data-home-card-number="coming"[^>]*href="\/dashboard\/e1\/guests\?q=coming"/, '"coming" does not open Guests');
   assert.match(nums, /data-home-card-number="pay"[^>]*href="\/dashboard\/e1\/budget"/, '"to pay" does not open Budget');

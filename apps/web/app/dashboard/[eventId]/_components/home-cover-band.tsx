@@ -116,7 +116,7 @@ export function HomeCoverBand({
             {cover.forWho ? <HomeForLine tag={cover.forWho} /> : null}
           </div>
           {numbers && numbers.length > 0 ? (
-            <p className="hc-ecard-nums" data-home-card-numbers="">
+            <div className="hc-ecard-nums" data-home-card-numbers="">
               {numbers.map((x, i) => (
                 <span key={x.key} className="contents">
                   {i > 0 ? (
@@ -130,9 +130,7 @@ export function HomeCoverBand({
                       <b>
                         {x.turnFor ? (
                           /* 🕯 Day turns (motion standard § 9 ⑤) — the first open on a new day; once a day. */
-                          <DayTurns eventId={x.turnFor} days={x.count.value}>
-                            <Count value={x.count.value} format={x.count.format} id={NUMBER_COUNT_ID[x.key] ?? `home-${x.key}`} />
-                          </DayTurns>
+                          <DayTurns eventId={x.turnFor} days={x.count.value}><Count value={x.count.value} format={x.count.format} id="home-count" /></DayTurns>
                         ) : (
                           <Count value={x.count.value} format={x.count.format} id={NUMBER_COUNT_ID[x.key] ?? `home-${x.key}`} />
                         )}
@@ -145,7 +143,7 @@ export function HomeCoverBand({
                   </Link>
                 </span>
               ))}
-            </p>
+            </div>
           ) : null}
         </div>
         <HomeCoverPin name={cover.name} date={cover.shortDate} gear={gear} />

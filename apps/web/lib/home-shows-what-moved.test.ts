@@ -123,8 +123,8 @@ test('3 · the count is Guests › Seats’ own — no seat and not declined; no
 test('4 · it is wired — Home reads both for the planning viewers and hands them to the widgets', () => {
   // Read and handed over by the event's one Today reader (the page and My Home's "N need you" both run it).
   const reader = code('lib/event-today-read.server.ts');
-  assert.match(reader, /plans\s*\.then\(\(p\) => \(p \? Promise\.all\(\[readHomeSeatRows\(supabase, eventId\), readHomeInspiration\(supabase, eventId\)\]\) : null\)\)/);
-  assert.match(reader, /\{ unseated: homeUnseated\(raw\.moved\[0\], guestsMeasured \? guests : null\), inspiration: raw\.moved\[1\] \}/);
+  assert.match(reader, /homePlansRead\s*\.then\(\(plans\) => \(plans \? Promise\.all\(\[readHomeSeatRows\(supabase, eventId\), readHomeInspiration\(supabase, eventId\)\]\) : null\)\)/);
+  assert.match(reader, /\{ unseated: homeUnseated\(homeMoved\[0\], guestsMeasured \? guests : null\), inspiration: homeMoved\[1\] \}/);
   assert.match(code('app/dashboard/[eventId]/page.tsx'), /homeControl,[\s\S]*?\} = composeEventToday\(todayRaw\)/, 'the page does not take its control row from the Today reader');
   // The desktop cards draw the SAME faces the phone tiles rotate — one fact, two drawings.
   const row = code('app/dashboard/[eventId]/_components/home-control-row.tsx');

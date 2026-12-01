@@ -1,5 +1,6 @@
 import type { GuestOwnShots } from '@/lib/guest-live-gallery';
 import { YourShotTile } from './your-shot-tile';
+import { YourShotsStrip } from './your-shots-strip';
 
 /**
  * 📸 THE GALLERY'S "YOUR SHOTS" — and the door to everyone's, only when shared.
@@ -23,7 +24,7 @@ import { YourShotTile } from './your-shot-tile';
  * Three states, three different words — never one for two: a failed read
  * (`null`) says so; an empty one says where shots come from (only when the
  * camera is on — an event with no camera draws nothing); otherwise the shots.
- * Server markup: no client code.
+ * Server markup; the one-row form's "See all" is its own small island (`YourShotsStrip`).
  */
 export function YourShotsGallery({
   shots,
@@ -31,6 +32,7 @@ export function YourShotsGallery({
   cameraOn,
   everyoneHref,
   cameraHref = null,
+  strip = false,
 }: {
   shots: GuestOwnShots | null;
   /** The guest's own key — the Save link's credential. Null: the tiles do not link. */
@@ -45,6 +47,11 @@ export function YourShotsGallery({
    * wall). Null: the line alone.
    */
   cameraHref?: string | null;
+  /**
+   * 📸 ONE ROW WITH "SEE ALL" (owner 1 Dec 2026, walkthrough 5 · item 1) — where the shots sit on the guest's Home,
+   * before the day (`YourShotsStrip`). Off: the full grid, as on the day's own gallery page.
+   */
+  strip?: boolean;
 }) {
   const everyone = everyoneHref ? (
     <a
@@ -87,6 +94,25 @@ export function YourShotsGallery({
       </section>
     );
   }
+  const tile = (s: GuestOwnShots['shots'][number]) =>
+    qrToken ? (
+      <YourShotTile
+        id={s.id}
+        previewUrl={s.url}
+        saveUrl={`/papic/me/${encodeURIComponent(qrToken)}/photo?id=${encodeURIComponent(s.id)}&src=guest`}
+      />
+    ) : (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={s.url} alt="" loading="lazy" className="h-full w-full object-cover" />
+    );
+  if (strip) {
+    return (
+      <section aria-label="Your shots" data-your-shots="" className="space-y-3">
+        <YourShotsStrip tiles={shots.shots.map((s) => ({ id: s.id, node: tile(s) }))} total={shots.total} />
+        {everyone}
+      </section>
+    );
+  }
   return (
     <section aria-label="Your shots" data-your-shots="" className="space-y-3">
       <div className="flex items-baseline justify-between gap-3">
@@ -96,16 +122,7 @@ export function YourShotsGallery({
       <ul className="grid grid-cols-3 gap-1.5">
         {shots.shots.map((s) => (
           <li key={s.id} className="aspect-square overflow-hidden rounded-lg bg-ink/5">
-            {qrToken ? (
-              <YourShotTile
-                id={s.id}
-                previewUrl={s.url}
-                saveUrl={`/papic/me/${encodeURIComponent(qrToken)}/photo?id=${encodeURIComponent(s.id)}&src=guest`}
-              />
-            ) : (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={s.url} alt="" loading="lazy" className="h-full w-full object-cover" />
-            )}
+            {tile(s)}
           </li>
         ))}
       </ul>

@@ -8,7 +8,6 @@ import {
   Images,
   QrCode,
   RefreshCw,
-  User,
   X,
 } from 'lucide-react';
 import { rotateMyGuestQr } from '../rotate-qr-actions';
@@ -32,9 +31,12 @@ import { OverlayBackdrop } from '@/app/_components/overlay-backdrop';
 //                   guest's paid roll camera is live, else /papic/guest when the
 //                   couple's candid camera is open, else hidden.
 //   bottom-right  = Gallery → /papic/me/{qrToken} ("Photos of you").
-//   top-right     = signed-in viewer → /dashboard/profile; otherwise nothing —
-//                   the page's one account card (#claim-account) is the only
-//                   account prompt (owner 2026-09-25).
+//   top-right     = the music button's slot only. No "Account" button for a
+//                   guest (owner 1 Dec 2026, walkthrough 5 · item 1: guests
+//                   never sign in, and it opened the signed-in person's own
+//                   profile while they read someone's invitation). The page's
+//                   one account card (#claim-account) stays the only account
+//                   prompt (owner 2026-09-25).
 //
 // Replaces the two lone floating Papic CTAs that used to sit on this page.
 
@@ -44,7 +46,6 @@ export function GuestHubBar({
   qrSvg,
   cameraReady,
   papicGuestActive,
-  hasAccount,
   galleryCount,
   selfRotateEnabled,
   dayOfLive,
@@ -85,8 +86,6 @@ export function GuestHubBar({
   cameraReady: boolean;
   /** Couple's PAPIC_GUEST candid camera is available. */
   papicGuestActive: boolean;
-  /** Viewer is on a Setnayan account (Supabase auth session present). */
-  hasAccount: boolean;
   /** Count of photos this guest is tagged in (0 when none / not in window). */
   galleryCount: number;
   /** GUEST_QR_SELF_ROTATE flag (server-resolved) — shows "Get a new QR". */
@@ -147,22 +146,12 @@ export function GuestHubBar({
 
   return (
     <>
-      {/* Top-right account affordance. Fixed so it rides above the page chrome;
-          safe-area inset keeps it clear of notches. */}
+      {/* The top-right corner — the music button's slot. Fixed so it rides above the page chrome; safe-area inset
+          keeps it clear of notches. No "Account" button here (owner 1 Dec 2026): a guest never signs in. */}
       <div data-top-corner className="fixed right-[max(0.75rem,var(--sn-safe-r))] top-3 z-40 flex items-start gap-2 [padding-top:env(safe-area-inset-top)]">
         {/* The music button portals in HERE (background-music.tsx), left of the
-            account control — one cluster, never two fixed things stacked. */}
+            corner's other controls — one cluster, never two fixed things stacked. */}
         <div id={TOP_CORNER_SLOT_ID} className="contents" />
-        {hasAccount ? (
-          <Link
-            href="/dashboard/profile"
-            aria-label="Your account"
-            className="inline-flex h-11 items-center gap-1.5 rounded-full border border-ink/10 bg-cream/90 px-3 text-sm font-medium text-ink shadow-sm backdrop-blur transition hover:border-terracotta hover:text-terracotta-700"
-          >
-            <User aria-hidden className="h-4 w-4" strokeWidth={1.75} />
-            <span>Account</span>
-          </Link>
-        ) : null}
         {/* (The "Link to account" chip that stood here was a SECOND account
             prompt beside the page's own card — owner 2026-09-25: one prompt.
             The card, `#claim-account`, is the only one now.) */}

@@ -104,7 +104,7 @@ test('the page resolves it with the one clock’s day, never a bare Date', () =>
 
 test('it renders under the mark, and is not a second fixed bar', () => {
   const src = readFileSync(join(__dirname, '..', 'app', '[slug]', '_components', 'site-body.tsx'), 'utf8');
-  const hero = src.lastIndexOf("plan.body === 'normal' && plan.heroShouldRender", src.indexOf('<ArrivalActionRow'));
+  const hero = src.lastIndexOf('guestCoverDrawn && hasHeroMedia', src.indexOf('<ArrivalActionRow'));
   const row = src.indexOf('<ArrivalActionRow');
   // (It sat above the "Hi again" status card, then above the home-screen card,
   // until the owner removed both on 2026-09-30; then above the account card,

@@ -46,6 +46,10 @@ export function createCampaign(
     objective: metaGoal(input.goal).objective,
     status: 'PAUSED',
     special_ad_categories: '[]',
+    // Meta now refuses a campaign without a campaign budget unless it says whether its ad sets
+    // may share budget ("Invalid parameter" on 2026-12-01 for every launch). Each ad set here holds
+    // its own LIFETIME budget, so sharing is off.
+    is_adset_budget_sharing_enabled: 'false',
   });
 }
 

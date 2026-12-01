@@ -4,6 +4,7 @@ import { attachedPhotoUrls, publishMultiPhoto, type GraphCall } from '@/lib/soci
 import { buildSinglePostRequest, parseScheduledPosts } from '@/lib/social/facebook-request';
 import type { FbOps, FbScheduledPost } from '@/lib/social/fb-queue';
 import { socialCardUrl } from '@/lib/social/urls';
+import { graphErrorText, type GraphErrorBody } from '@/lib/social/graph-error';
 
 /**
  * apps/web/lib/social/facebook.ts
@@ -304,9 +305,9 @@ function graphCaller(token: string): GraphCall {
               body: body.toString(),
               signal: controller.signal,
             });
-      const payload = (await res.json().catch(() => null)) as (Record<string, unknown> & { error?: { message?: string } }) | null;
+      const payload = (await res.json().catch(() => null)) as (Record<string, unknown> & { error?: GraphErrorBody }) | null;
       if (!res.ok || !payload || payload.error) {
-        return { ok: false, error: (payload?.error?.message ?? `Graph API HTTP ${res.status}`).slice(0, 300) };
+        return { ok: false, error: graphErrorText(payload?.error, res.status) };
       }
       return { ok: true, body: payload };
     } catch (err) {

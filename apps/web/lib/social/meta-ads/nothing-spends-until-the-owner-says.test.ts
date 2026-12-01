@@ -112,3 +112,10 @@ test('the migration ships on hold', () => {
   assert.match(sql, /auto_daily_budget_php NUMERIC\(12,2\) CHECK/, 'no default auto budget — the owner types it');
   assert.match(sql, /monthly_cap_php\s+NUMERIC\(12,2\) NOT NULL DEFAULT 30000/);
 });
+
+test('a campaign states that its ad sets do not share budget (Meta refuses it otherwise)', async () => {
+  const { calls, call } = recorder();
+  await createCampaign(call, 'act_123456', { name: 'x', goal: 'traffic' });
+  const camp = calls.find((c) => c.path.endsWith('/campaigns'));
+  assert.equal(camp?.params.is_adset_budget_sharing_enabled, 'false');
+});

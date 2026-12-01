@@ -24,11 +24,11 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { HUB_TOOL_UNREAD, HUB_TOOLS_STUDIO, hubToolOpensCard, hubToolServiceLine } from '@/lib/event-hub-tools';
 import type { PaidRow } from '@/lib/home-first-screen';
+import { stripComments as strip } from '@/lib/strip-comments';
 
 const WEB = path.resolve(__dirname, '../../../../..');
 const L = 'app/dashboard/[eventId]/launch/_components';
 const read = (rel: string) => readFileSync(path.join(WEB, rel), 'utf8');
-const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
 test('1 · the resting bar is the hint over Look · Pages · Tools, and Tools opens the shell’s sheet', () => {
   const tools = strip(read(`${L}/stage-tools.tsx`));

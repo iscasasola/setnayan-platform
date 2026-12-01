@@ -78,7 +78,7 @@ import { readNikahImam } from '@/app/dashboard/[eventId]/_components/nikah-imam'
 import { composeHomeControl } from '@/app/dashboard/[eventId]/_components/home-control-faces';
 
 /** Home's own columns of the event row — every one is carried by `DASHBOARD_ROW_CARRIES`. */
-export const HOME_EVENT_COLUMNS =
+const HOME_EVENT_COLUMNS =
   'event_id, event_date, event_end_date, event_type, ceremony_type, secondary_ceremony_type, cleared_at, timezone, venue_latitude, venue_longitude, region, mahr_description, gender_separation, slug, display_name, created_at, setnayan_ai_active, event_date_precision, planning_mode, setnayan_ai_active_until, date_candidates, date_window_start, papic_on, papic_window_start, papic_window_end, landing_page_visibility, venue_name, std_invitation_launch_date, launch_mode, manual_phase';
 
 /**

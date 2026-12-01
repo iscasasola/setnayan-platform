@@ -202,18 +202,22 @@ test('the event day page hands the console that row, and the console draws it be
   assert.ok(slot > 0 && wall > slot && wall - slot < 200, 'the Papic row is not drawn right before the Live photo wall card');
 });
 
-test('with More gone, Home draws Your services in every phase — first screen, the event day, after the day', () => {
+test('with More gone, every service keeps a door in every phase — the day’s rows, after the day, and Hub › Tools', () => {
+  // RE-AIMED 1 Dec 2026 (owner, answer 5 on the simpler event dashboard: *"Your services leaves Today for the Hub's
+  // Tools; Go live and Open booth come back as Today rows on the event day"* — drawing
+  // `prototypes/event_dashboard_simpler_2026-12-01/` T2 · T4). The first screen and the event day draw no services block
+  // on the web; on the day the live services are ROWS of Today's list (`eventDayRows`, from the same entries); after the
+  // day the summary keeps its block; the iPhone app keeps its Apple rows on Today (App Review's door).
   const page = code('app/dashboard/[eventId]/page.tsx');
   const day = page.slice(page.indexOf('{dayOfActive ? (\n        <div data-home-day="on"'), page.indexOf(') : afterActive && afterSummary ? ('));
-  assert.match(day, /<YourServices[\s\S]*?services=\{homeServiceRowAll\.filter\(\(s\) => s\.key !== 'papic'\)\}/, 'the event day lost Your services');
+  assert.doesNotMatch(day, /<YourServices/, 'the event day draws the services block again — they are Hub › Tools’ and Today’s rows');
+  assert.match(page, /services=\{homeServiceRowAll\}\s*isDay=\{dayOfActive\}/, 'the day’s Go live / Open booth rows are not fed the services');
   const after = page.slice(page.indexOf(') : afterActive && afterSummary ? ('));
   // 📷 Papic's row stands down where its card is drawn in Memories (THE ONE BUILD, 2026-11-08).
   assert.match(after, /<YourServices\s+eventId=\{eventId\}\s+services=\{homeServiceRowAll\.filter\(\(s\) => !\(papicInMemories && s\.key === 'papic'\)\)\}/, 'after the day lost Your services');
   const first = code('app/dashboard/[eventId]/_components/home-first-screen.tsx');
-  // (The Event Hub rose into the control row on the first screen, owner-approved 2026-10-24.)
-  // 📷 …and Papic is not in it where its card is drawn — in Memories since THE ONE BUILD (2026-11-08; it was Today's
-  // from 2026-10-26).
-  assert.match(first, /<YourServices\s+eventId=\{eventId\}\s+services=\{services\.filter\(\(s\) => s\.key !== 'hub' && !\(papicInMemories && s\.key === 'papic'\)\)\}/, 'the first screen lost Your services');
+  assert.match(first, /day: eventDayRows\(\{ eventId, services, isDay, liveController: liveStudioRoamEnabled\(\) \}\)/, 'the first screen does not turn the day’s services into rows');
+  assert.match(first, /\{apple \? <YourServices eventId=\{eventId\} services=\{\[\]\} apple=\{apple\}/, 'the app lost its Apple rows on Today');
   assert.match(first, /id="your-services"/, 'Your services has no address for a door to scroll to');
   // No Next card is on screen in any phase (owner-approved 2026-10-24) — one list, nothing stands down: the input
   // itself names no service (`next: 'plan'`).

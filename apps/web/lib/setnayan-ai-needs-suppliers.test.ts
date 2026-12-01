@@ -154,6 +154,7 @@ const OFFER_SITES = [
   'app/dashboard/[eventId]/page.tsx', // Home: comeback card · Next card · Your services row
   'app/dashboard/[eventId]/vendors/page.tsx', // the Suppliers page's Unlock banner
   'app/dashboard/[eventId]/_components/event-dashboard.tsx', // the free venue-shortlist upsell
+  'lib/event-hub-tool-services.server.ts', // Hub › Tools' service tiles — Today's "Your services" cards, moved (1 Dec 2026)
 ] as const;
 
 test('every named offer site calls setnayanAiOffered( — in code, not a comment', () => {

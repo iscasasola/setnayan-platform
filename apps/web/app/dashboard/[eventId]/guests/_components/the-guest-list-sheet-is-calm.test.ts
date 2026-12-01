@@ -58,20 +58,24 @@ test('2 · the dark behind a guest sheet is the app\'s ONE pop-up dark — no wa
   }
 });
 
-test('4 · the doors are ONE dropdown in ONE row — "Guests · List ▾" listing Guests · Seats · March, one word each, then the view’s counts, rounds and the ⚙ (owner 2026-10-27 ⚙; R4 2026-10-28; slice 2 2026-10-29; ONE row 2026-10-30)', () => {
+test('4 · the doors are ONE row — Guests · Seats in words (March while open), one word each, then the view’s counts, rounds and the ⚙ (owner 2026-10-27 ⚙; R4 2026-10-28; ONE row 2026-10-30; View ▾ retired 1 Dec 2026)', () => {
   // ⤷ 2026-10-30 (owner, iPhone app: *"The menu does not work properly"*): the segmented `Guests | Seats ▾ | March` pill is
   // gone from every view — the doors are the ONE shared dropdown (`PickMenu`, "any set of choices is a dropdown").
   assert.doesNotMatch(SCREEN, /aria-label="Guest list views"|data-guests-segmented|<PillThumb \/>/, 'the segmented pill is back beside the ▾');
   assert.doesNotMatch(SCREEN, /styles\.seg\b/, 'the doors are drawn by this screen’s own CSS again');
-  const menuAt = SCREEN.indexOf('const pinMenu = (');
-  const menu = SCREEN.slice(menuAt, SCREEN.indexOf('\n  );', menuAt));
-  assert.match(menu, /<PickMenu\b[^]*dataAttr="data-guests-pin-menu"[^]*buttonText=\{pinnedMenuWords\(gview, seatMode\)\}/, 'the doors are not the one shared dropdown naming the view');
+  // ⚠ AMENDED 1 Dec 2026 (simpler event dashboard, DECISION_LOG "SIMPLER EVENT DASHBOARD DRAWING APPROVED", G1 · G4): the
+  // `View ▾` retired — the row names its place in words (Guests · Seats, the shared PillSelector), or the one word
+  // "Guests" where the event seats nobody. The ONE row and its ⚙ stand (guests/the-top-row-is-guests-and-seats.test.ts).
+  const menuAt = SCREEN.indexOf('const pinMenu =');
+  const menu = SCREEN.slice(menuAt, SCREEN.indexOf('\n    );', menuAt));
+  assert.match(menu, /<PillSelector\b[^]*data="guests-places"/, 'the row’s places are not the one shared selector naming where you are');
+  assert.match(menu, /data-guests-place-word="">\s*\{GUESTS_TOP_LABEL\.guests\}/, 'an event that seats nobody does not read just "Guests"');
   // Its groups are the TOPS this event has, each in its one word (`lib/guests-views.ts`).
   // ⚠ AMENDED 20 Nov 2026 (Guests redesign § 8, owner "Yes, your picks"): the ▾ lists the three PLACES as lines (no group
   // headings); the looks moved to the thumb row's look round (guests/the-view-menu-is-places-and-looks.test.ts).
   assert.match(SCREEN, /key: 'guests', label: GUESTS_TOP_LABEL\.guests/);
-  assert.match(SCREEN, /key: 'seats', label: GUESTS_TOP_LABEL\.seats/);
-  assert.match(SCREEN, /key: 'march', label: GUESTS_TOP_LABEL\.march/);
+  assert.match(SCREEN, /key: 'seats' as const, label: GUESTS_TOP_LABEL\.seats/);
+  assert.match(SCREEN, /key: 'march' as const, label: GUESTS_TOP_LABEL\.march/);
   const words = Object.values(GUESTS_TOP_LABEL);
   assert.deepEqual(words, ['Guests', 'Seats', 'March'], `the groups read ${words.join(' · ')}`);
   assert.ok(words.every((w) => !/\s/.test(w)), 'a group says more than one word');
@@ -83,7 +87,8 @@ test('4 · the doors are ONE dropdown in ONE row — "Guests · List ▾" listin
   assert.match(
     SCREEN.slice(rowAt),
     // ☑ 3 Nov: the view's rounds slot holds the List's ☑ Select (it left the ≡); Seats still portals its rounds into it.
-    /^[\s\S]*?<PinnedSummary[\s\S]*?\/>\s*(?:\{\s*\}\s*)*<span ref=\{setToolsSlot\}[^>]*data-guests-view-rounds="">\s*\{gview === 'list' && !selectMode[\s\S]*?data-testid="guests-select" \/>\s*\) : null\}\s*<\/span>\s*\{props\.info && !selectMode \? <span className="flex shrink-0" data-guests-info="">\{props\.info\}<\/span> : null\}\s*\{setup \? \(\s*<MenuSettingsButton menu="guests"/,
+    // (🖥 1 Dec 2026: from 1024 the List's search and Show & sort sit between the face and the rounds — `thumbOnTop`.)
+    /^[\s\S]*?<PinnedSummary[\s\S]*?\/>\s*(?:\{\s*\}\s*)*\{thumbOnTop \? \([\s\S]*?data-guests-top-thumb=""[\s\S]*?\) : null\}\s*(?:\{\s*\}\s*)*<span ref=\{setToolsSlot\}[^>]*data-guests-view-rounds="">\s*\{gview === 'list' && !selectMode[\s\S]*?data-testid="guests-select" \/>\s*\) : null\}\s*<\/span>\s*\{props\.info && !selectMode \? <span className="flex shrink-0" data-guests-info="">\{props\.info\}<\/span> : null\}\s*\{setup \? \(\s*<MenuSettingsButton menu="guests"/,
     'the ⚙ does not end the first row after the menu and the rounds',
   );
 });

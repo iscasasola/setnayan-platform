@@ -76,15 +76,17 @@ test('Guests — ONE row on every view, pinned from the start: the one menu · �
   assert.equal(count(stick, 'data-guests-pin-face="summary"'), 1, 'the row is not ONE face');
   const faceAt = stick.indexOf('data-guests-pin-face="summary"');
   const face = stick.slice(faceAt, stick.indexOf('data-guests-view-rounds', faceAt));
-  assert.equal(count(face, 'data-guests-pin-menu=""'), 1, 'the pinned row is not ONE menu');
-  assert.match(face, /data-guests-pin-menu=""[^>]*>[^]*?Guests · List/, 'the pinned menu does not say where you are ("Guests · List")');
+  // 🎚 1 Dec 2026 (simpler event dashboard, frames G1 · G4): the `View ▾` retired — the row names its place. This event
+  // seats nobody (List · Map only), so the place is the one word "Guests", no control (G4).
+  assert.equal(count(face, 'data-guests-pin-menu=""'), 0, 'the retired View ▾ is back in the pinned row');
+  assert.match(face, /data-guests-place-word="">Guests</, 'the pinned row does not say where you are ("Guests")');
   assert.doesNotMatch(face, />Settings<|data-guests-seg="share"/, 'Settings rides in the pinned row');
   const doors = [...face.matchAll(/data-reply-filter="(\w+)"/g)].map((m) => m[1]);
   // 👥 Guests redesign (owner 20 Nov 2026, drawing §1: "Top row holds three things: the view picker, Select, Settings")
   // — the List's ✓ ✕ ? left the row for the summary IN WORDS under it (the same doors, `data-reply-filter`).
   assert.deepEqual(doors, [], 'the List’s ✓ ✕ ? icons are back in the pinned row — they are words under it now');
   assert.ok(html.slice(stripAt).includes('data-reply-filter="attending"'), 'the reply doors are gone from the List altogether');
-  assert.equal(count(face, /<(a|button)\b/g), 1 + doors.length, 'the pinned face holds a control besides its menu and ✓ ✕ ?');
+  assert.equal(count(face, /<(a|button)\b/g), doors.length, 'the pinned face holds a control besides its place and ✓ ✕ ?');
 
   // ⚙ THE ROW ENDS WITH ITS ⚙ — exactly one in the pinned block, not in the face, the first row's last control.
   assert.equal(count(stick, 'data-menu-settings="guests"'), 1, 'the Guests pinned block does not hold exactly one ⚙');
@@ -112,9 +114,10 @@ test('Guests — ONE row on every view, pinned from the start: the one menu · �
   assert.doesNotMatch(screen, /getBoundingClientRect\(\)\.bottom <= bar/, 'the row waits for the carousel to leave again — it would wear two faces');
 });
 
-test('Suppliers — ONE row pins, the same at rest: Find · Build · Book · ⚙; the date · place line scrolls away above it', () => {
-  // Owner 2026-10-30 "all yes" (DECISION_LOG "ONE SELECTOR FOR EVERY PAGE") made it one dropdown; owner 2026-11-17 ("the
-  // find build book" — search · cart · orders, drawing v15) overturned that for Suppliers ONLY: three plain steps, one row.
+test('Suppliers — ONE row pins, the same at rest: ‹ Suppliers or Find suppliers · ⚙; the date · place line scrolls away above it', () => {
+  // Owner 2026-10-30 "all yes" (DECISION_LOG "ONE SELECTOR FOR EVERY PAGE") made it one dropdown; owner 2026-11-17 three
+  // plain steps; owner 1 Dec 2026 ("Approve it", drawing `event_dashboard_simpler_2026-12-01` S1) — no steps: the face is
+  // booked + still needed, so the row holds ‹ Suppliers inside Find or Build, Find suppliers on the face (desktop), and ⚙.
   const src = read('vendors', '_components', 'services-takeover.tsx');
   const at = src.indexOf('data-suppliers-stick=""');
   assert.ok(at > -1, 'the pinned row is gone');
@@ -123,8 +126,9 @@ test('Suppliers — ONE row pins, the same at rest: Find · Build · Book · ⚙
   assert.ok(close > at, 'the pinned row lost its ⚙');
   const stick = src.slice(open, close);
   assert.match(stick, /className="[^"]*\bsticky\b/, 'the selector row is not sticky');
-  assert.equal(count(stick, /<PickMenu\b/g), 0, 'a dropdown is back on the Suppliers row (ruled 17 Nov: three plain steps)');
-  assert.equal(count(stick, /<nav\b[^>]*data-sup-steps=""/g), 1, 'the pinned row holds the one step row');
+  assert.equal(count(stick, /<PickMenu\b/g), 0, 'a dropdown is back on the Suppliers row');
+  assert.equal(count(stick, /data-sup-steps=""/g), 0, 'the retired step row is back on the pinned row');
+  assert.equal(count(stick, /<nav\b[^>]*data-sup-back=""/g), 1, 'the pinned row lost its one way back');
   assert.equal(count(src, /<ISegmented\b|<ISeg\b|data-sup-face/g), 0, 'a segmented row (or the face laid over it) is back');
   assert.equal(count(stick, '{factsSlot}'), 0, 'the date · place line is pinned again — two rows');
   const facts = src.indexOf('{factsSlot}');

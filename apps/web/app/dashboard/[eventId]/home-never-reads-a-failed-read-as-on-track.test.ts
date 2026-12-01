@@ -13,6 +13,12 @@
  *   2 · the Guests widget becomes ONE "Couldn't load" face with ⟳ Reload, never 0 — on the phone and from md up;
  *   3 · a failed money read is SAID on the Budget widget (not hidden like "not shared", never ₱0);
  *   4 · a thrown service read prints "—", never a zero count.
+ *
+ * RE-AIMED 1 Dec 2026 (owner, *"Approve it"* on the simpler event dashboard — drawing
+ * `prototypes/event_dashboard_simpler_2026-12-01/` T1): no Today line and no widgets on Today. The SAME defect is held
+ * where the facts now sit: (1) a thrown guest read is said on the mast's "coming" (its door: Guests) and in the list —
+ * never "on track" / "Nothing needs you" / "done for today"; (2 · 3) the Guests and Budget widgets still say it where they
+ * are mounted (`drawBoard`), and "to pay" says "Couldn't read the budget" on Today; (4) the services row, where mounted.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -22,7 +28,7 @@ import { fileURLToPath } from 'node:url';
 import { stripComments } from '@/lib/strip-comments';
 import { aiStatus, homeServices, papicStatus, pickHomeNext, type HomeNextInput } from '@/lib/home-first-screen';
 import { fixtureControl, fixtureControlUnread } from '@/lib/home-control-fixture';
-import { count, drawHome, loadHome, slice } from './home-render.harness';
+import { count, drawBoard, drawHome, loadHome, slice } from './home-render.harness';
 
 test.before(loadHome);
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -46,24 +52,32 @@ function draw(unread: boolean, input: HomeNextInput = unread ? UNREAD : READ, ov
     ...over,
   });
 }
+/** The board's parts (they left Today), drawn on the same facts. */
+function board(unread: boolean, over: Parameters<typeof drawBoard>[0] = {}): string {
+  const next = pickHomeNext(unread ? UNREAD : READ);
+  return drawBoard({
+    control: unread ? fixtureControlUnread('e1', { next }) : fixtureControl('e1', { next }),
+    services: homeServices({ next: 'plan', storeShell: false, papic: papicStatus({ permitted: true, tile: unread ? 'failed' : { photosGathered: 0, preCapture: true } }), ai: aiStatus(unread ? null : false) }),
+    ...over,
+  });
+}
 /** What a person reads: the markup's text plus every aria-label / title. */
 const words = (html: string) =>
   [html.replace(/<[^>]+>/g, ' '), ...(html.match(/(?:aria-label|title)="[^"]*"/g) ?? [])].join(' ');
 
-test('1 · a thrown guest read is said on the Today line, pointing at Guests — never "on track"', () => {
+test('1 · a thrown guest read is said on Today — on "coming", pointing at Guests — never "on track"', () => {
   assert.equal(pickHomeNext(UNREAD).kind, 'unread');
   // Whatever else is waiting (Papic, the AI offer), an unread list comes first.
   assert.equal(pickHomeNext({ ...UNREAD, papicReady: true, aiOffer: true }).kind, 'unread');
   const html = draw(true);
-  const at = html.lastIndexOf('<', html.indexOf('data-home-today='));
-  const line = html.slice(at, html.indexOf('</button>', at));
-  assert.match(line, /data-home-today="guests"/, 'the line does not point at the Guests widget');
-  assert.match(line, /Guests couldn’t load/);
-  assert.doesNotMatch(words(html), /You are on track|Nothing is waiting|Nothing waits on you/i, 'a failed read read as success');
+  const coming = slice(html, 'data-home-card-number="coming"', ['</a>']);
+  assert.match(coming, /Couldn’t read guests/, 'the "coming" number does not say the guest read failed');
+  assert.match(html, /<a class="hc-ecard-num" data-home-card-number="coming"[^>]*href="\/dashboard\/e1\/guests"/, 'the failed "coming" does not open Guests');
+  assert.doesNotMatch(words(html), /You are on track|Nothing is waiting|Nothing waits on you|Nothing needs you|done for today/i, 'a failed read read as success');
 });
 
 test('2 · the Guests widget says it could not load — one face, with Reload, never 0', () => {
-  const html = draw(true);
+  const html = board(true);
   // 🌐 23 Nov 2026 (owner, v5 drawing in the website look): the phone's Guests tile is retired — the board's card is the
   // ONE Guests widget at every width.
   assert.equal(count(html, 'data-home-tile="guests"'), 0, 'the retired Guests tile is back');
@@ -79,18 +93,21 @@ test('2 · the Guests widget says it could not load — one face, with Reload, n
 });
 
 test('3 · a failed money read is said, not hidden and not ₱0', () => {
-  const html = draw(true);
+  // On Today: "to pay" says so.
+  assert.match(slice(draw(true), 'data-home-card-number="pay"', ['</a>']), /Couldn’t read the budget/, '"to pay" hides a failed money read');
+  assert.equal(count(draw(false, READ, { control: fixtureControl('e1', { budget: null }) }), 'data-home-card-number="pay"'), 0, 'a budget not shared still shows "to pay"');
+  const html = board(true);
   const budget = slice(html, 'data-home-card-key="budget"', ['data-home-card-key="guests"']);
   assert.ok(budget.length > 0, 'the Budget widget vanished like "not shared"');
   assert.match(budget, /Money couldn’t load/);
   assert.doesNotMatch(budget.replace(/not zero|not ₱0/g, ''), /₱0/);
   // …while "not shared" (budget === null) is still absent, as it was.
-  const hidden = draw(false, READ, { control: fixtureControl('e1', { budget: null }) });
+  const hidden = board(false, { control: fixtureControl('e1', { budget: null }) });
   assert.equal(count(hidden, 'data-home-tile="budget"') + count(hidden, 'data-home-card-key="budget"'), 0);
 });
 
 test('4 · a thrown service read prints "—", never a zero count', () => {
-  const html = draw(true);
+  const html = board(true);
   const row = html.slice(html.indexOf('data-home-services'));
   assert.equal(count(row, '>—<'), 2, 'Papic and Setnayan AI must each read "—"');
   assert.doesNotMatch(words(row), /\b0 (orders?|photos?)\b/);

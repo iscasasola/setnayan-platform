@@ -103,16 +103,19 @@ test('2 · Home draws NO door to the Event Details page — at either width the 
   // every width, and its one door is still the Date Finder (a helper's: `countdown.door`, Event Details' sheet).
   assert.equal(tiles.find((t) => t.key === 'count'), undefined, 'the Countdown is a widget again — it is the card’s figure');
   assert.equal(countdownDoor('EVT123'), '/dashboard/EVT123?date=find');
-  const first = code('home-first-screen.tsx');
-  assert.match(first, /href: c\.door \?\? countdownDoor\(eventId\)/, 'the card’s countdown does not open the Date Finder');
+  // 🔢 RE-AIMED 1 Dec 2026 (simpler event dashboard, drawing T1): the card's countdown is the number line's "days" — the
+  // one reader (`eventTodayNumbers`) gives it the same door: a helper's `countdown.door`, else the Date Finder.
+  const lib = readFileSync(join(__dirname, '..', '..', '..', '..', 'lib', 'event-today.ts'), 'utf8');
+  assert.match(lib, /const daysHref = c\.door \?\? countdownDoor\(e\);/, 'the days number does not open the Date Finder');
+  assert.match(code('home-first-screen.tsx'), /numbers=\{eventTodayNumbers\(control\)\}/, 'the card does not draw the number line');
   const card = renderToStaticMarkup(
     React.createElement(HomeCoverBand, {
       cover: { name: 'Cale & Ice', eyebrow: 'Wedding · 14 Feb 2027' },
-      countdown: { value: '51', days: 51, label: 'days to go', line: null, href: countdownDoor('EVT123') },
+      numbers: [{ key: 'days', figure: '51', words: 'days', href: countdownDoor('EVT123'), count: { value: 51, format: 'int' } }],
     }),
   );
   const doors = [...card.matchAll(/<a\b[^>]*href="([^"]*)"/g)].map((m) => m[1]);
-  assert.deepEqual(doors, ['/dashboard/EVT123?date=find'], 'the card’s countdown is not the Date Finder’s one door');
+  assert.deepEqual(doors, ['/dashboard/EVT123?date=find'], 'the days number is not the Date Finder’s one door');
   // 🖥 THE DESKTOP (the detail cards, `md:` up) — never a /details literal.
   const row = code('home-control-row.tsx');
   assert.doesNotMatch(row, /\/details[`'"]/, 'the desktop Home cards link to the Event Details page again');

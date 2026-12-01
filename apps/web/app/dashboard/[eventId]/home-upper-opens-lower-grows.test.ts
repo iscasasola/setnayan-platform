@@ -10,6 +10,13 @@
  *   3 · ONE OPEN AT A TIME: every growing service joins `useOneOpen` (`lib/one-open.ts`), and wraps what it holds in
  *       `OneOpenScope` so a dropdown inside never closes its own card.
  *
+ * RE-AIMED 1 Dec 2026 (owner, *"Approve it"* on the simpler event dashboard, drawing
+ * `prototypes/event_dashboard_simpler_2026-12-01/` T2 "Removes (the whole board below the list)"; DECISION_LOG
+ * retires "HOME IS THE EVENT'S CONTROL CENTER" and "HOME SERVICES ARE WIDGETS" by name): the upper widgets and the
+ * services LEFT Today. The split still holds for the PARTS wherever they are mounted (the Hub's Tools draw the
+ * services, their own tabs the rest) — part 1 draws them as `drawBoard` — and part 0 holds that Today draws neither:
+ * only the list, whose rows open as cards in place (`event-today-is-focus-shaped.test.ts`).
+ *
  * SABOTAGE (seen red): an `aria-expanded` on the Guests tile (1 red) · the service tile drawn as a Link (2 red) ·
  * `useOneOpen` removed from HomeServiceCard (3 red).
  */
@@ -21,17 +28,25 @@ import { fileURLToPath } from 'node:url';
 import { stripComments } from '@/lib/strip-comments';
 import { HOME_CONTROL_KEYS } from './_components/home-control-faces';
 import { fixtureControl, fixtureSchedule } from '@/lib/home-control-fixture';
-import { count, drawHome, loadHome, slice } from './home-render.harness';
+import { count, drawBoard, drawHome, loadHome, slice } from './home-render.harness';
 
 test.before(loadHome);
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const read = (rel: string) => stripComments(readFileSync(join(HERE, ...rel.split('/')), 'utf8'));
 
+test('0 · Today draws no upper widget and no growing service — only the list', () => {
+  const html = drawHome({ control: fixtureControl('e1', { schedule: fixtureSchedule('day') }) });
+  assert.ok(count(html, 'data-event-today-list') > 0, 'premise: the list is drawn');
+  for (const part of ['data-home-control=', 'data-home-card-key=', 'data-home-tile=', 'data-home-services', 'data-home-card-settings']) {
+    assert.equal(count(html, part), 0, `Today still draws ${part}`);
+  }
+});
+
 test('1 · no upper widget grows in place — every one is a door', () => {
   // 🌐 23 Nov 2026 (owner, v5 drawing in the website look): the board's cards are the ONE copy at every width (the
   // phone's tiles and the md copy are retired), with the Schedule the one tile among them.
-  const html = drawHome({ control: fixtureControl('e1', { schedule: fixtureSchedule('day') }) });
+  const html = drawBoard({ control: fixtureControl('e1', { schedule: fixtureSchedule('day') }) });
   assert.equal(count(html, 'data-home-control="compact"') + count(html, 'data-home-control="detail"'), 0, 'a retired copy of the widgets is back');
   const row = slice(html, 'data-home-control="board"', ['data-home-services']);
   assert.ok(row.length > 0, 'premise: the control row is drawn');

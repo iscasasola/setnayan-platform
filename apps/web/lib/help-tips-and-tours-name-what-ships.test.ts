@@ -228,7 +228,8 @@ test('no Help, tour or ⓘ string sends anyone to a More the bar does not have',
   const supplierBar = SUPPLIER_BAR();
   const accountBar = ACCOUNT_BAR();
   // 🔁 UPDATED ON PURPOSE 2026-11-08 (THE ONE BUILD, v113): the supplier bar is Today · Clients · Shop · Portfolio.
-  assert.deepEqual(supplierBar, ['Today', 'Clients', 'Shop', 'Portfolio'], 'premise: the supplier bar is Today · Clients · Shop · Portfolio (2026-11-08)');
+  // 🔁 UPDATED ON PURPOSE 2026-12-01 (five tabs, owner "yes to all"): + Service cards, between Clients and Shop.
+  assert.deepEqual(supplierBar, ['Today', 'Clients', 'Service cards', 'Shop', 'Portfolio'], 'premise: the supplier bar is Today · Clients · Service cards · Shop · Portfolio (2026-12-01)');
   // 🔁 UPDATED ON PURPOSE 11 Nov 2026 ("HOME IS THE PROFILE"): the account bar is Home · Discover.
   assert.deepEqual(accountBar, ['Home', 'Discover'], `premise: the account bar is the 11 Nov 2026 one (read ${accountBar.join(' · ')})`);
   const noMore: Record<Audience, boolean> = {

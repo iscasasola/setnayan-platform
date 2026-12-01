@@ -25,6 +25,7 @@ import type { Paged } from '@/lib/paginate';
 import { formatCount } from '@/lib/format-number';
 import { dayHeadWords } from '@/lib/vendor-dates';
 import { clientLandingPage, customerCardHref, openClientHref, type ClientDoorFacts, type PickedClientPage } from '@/lib/upcoming-schedule-door';
+import { CLIENT_STATUS_WORD, type ClientStatus } from '../clients-show-sort';
 
 /**
  * CUSTOMERS › EVENTS (People until 2026-10-30 — owner: *"Customers still show people and not events"*) — one row per
@@ -80,7 +81,44 @@ export type RosterRow = PipelineCustomer & {
   returning: boolean;
   /** No day set yet → the couple's candidate date(s) / window (`eventDateOptionWords`), else null. */
   dateOptions?: string | null;
+  /**
+   * 🗂 FIVE TABS (owner 1 Dec 2026): the row's one status word (Asked · Booked · To collect · Overdue · Done) and the
+   * service it is about — set by the page; absent = the row as it shipped.
+   */
+  status?: ClientStatus;
+  service?: string | null;
 };
+
+/** The status word's colour, by job (drawing clients: Asked accent · Booked ok · To collect warn · Overdue danger). */
+const STATUS_STYLE: Readonly<Record<ClientStatus, { color: string }>> = {
+  asked: { color: 'rgb(var(--sn-accent-word, var(--sn-accent)))' },
+  booked: { color: 'rgb(var(--color-ok))' },
+  collect: { color: 'rgb(var(--color-warn))' },
+  overdue: { color: 'rgb(var(--color-danger))' },
+  done: { color: 'var(--m-slate-2)' },
+};
+
+/** "19 / DEC" — the client's day, big, over its month (drawing clients `.dt`). No day yet → a dash. */
+export function ClientDateLead({ date }: { date: string | null }) {
+  return (
+    <span aria-hidden className="grid w-11 shrink-0 justify-items-center leading-tight" data-client-date={date ?? ''}>
+      <b className="text-sn-19 font-bold tabular-nums text-ink">{date ? Number(date.slice(8, 10)) : '—'}</b>
+      <em className="text-sn-11 font-semibold uppercase not-italic tracking-wide text-[color:var(--m-slate-2)]">
+        {date ? new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' }) : ''}
+      </em>
+    </span>
+  );
+}
+
+/** The status word, with the unread dot before it while the client has a message waiting. */
+export function ClientStatusWord({ status, unread = false }: { status: ClientStatus; unread?: boolean }) {
+  return (
+    <span className="inline-flex flex-none items-center gap-1.5 text-sn-12 font-bold" style={STATUS_STYLE[status]} data-client-status={status}>
+      {unread ? <i aria-hidden className="block h-2 w-2 rounded-full bg-sn-accent" data-client-unread-dot="" /> : null}
+      {CLIENT_STATUS_WORD[status]}
+    </span>
+  );
+}
 
 /** The badge for a row — a booking ask is "Booking", a sent quote "Quoted". */
 export function rosterBadge(r: RosterRow): { word: string; tone: BadgeTone } {
@@ -299,8 +337,13 @@ export function RosterRowView({
   // 🗂 THE ROW IS THE EVENT (owner 2026-10-29, "Customers are events, not people"): its title is the event's whole name ·
   // kind · day ("Indalecio & Claire · Wedding · Dec 18") — a couple with two events is two rows — and its line is what
   // the event wants from this shop and where it stands. The people are INSIDE: the opened row's "Hosted by".
-  const title = eventRowTitle({ name: r.identityRevealed ? r.title : null, kind: r.kind, date: r.eventDate, nowMs, options: r.dateOptions ?? null });
-  const rowWords = eventRowLine(r, nowMs, lines);
+  const fullTitle = eventRowTitle({ name: r.identityRevealed ? r.title : null, kind: r.kind, date: r.eventDate, nowMs, options: r.dateOptions ?? null });
+  // 🗂 FIVE TABS (1 Dec): the face row is date · name · event · service · status — the day sits in the lead, so the title
+  // is the name alone.
+  const face = r.status !== undefined;
+  const title = face && r.identityRevealed ? r.title : fullTitle;
+  const service = r.service ?? (lines?.requested && lines.requested.length > 0 ? lines.requested.map((x) => x.name).join(' + ') : null);
+  const rowWords = face ? [r.kind, service].filter(Boolean).join(' · ') || (r.dateOptions ?? '') : eventRowLine(r, nowMs, lines);
   const avatar = (
     <span
       aria-hidden
@@ -326,18 +369,29 @@ export function RosterRowView({
         // 🚪 …INTO THE PICKED CLIENT (owner 11 Nov): the one shell with its page menu, on the page the row's step is taken
         // on — never a separate facts card. From 701 the right column still draws the body below.
         opensTo={href}
-        lead={avatar}
+        lead={face ? <ClientDateLead date={r.eventDate ?? r.onlyCandidateDate ?? null} /> : avatar}
         aside={
-          <>
-            {handling?.view.handOver ? (
-              <Badge tone="wait" data="customer-hand-over">
-                Hand over
+          face ? (
+            <>
+              {handling?.view.handOver ? (
+                <Badge tone="wait" data="customer-hand-over">
+                  Hand over
+                </Badge>
+              ) : null}
+              <ClientStatusWord status={r.status!} />
+            </>
+          ) : (
+            <>
+              {handling?.view.handOver ? (
+                <Badge tone="wait" data="customer-hand-over">
+                  Hand over
+                </Badge>
+              ) : null}
+              <Badge tone={badge.tone} data="customer-stage">
+                {badge.word}
               </Badge>
-            ) : null}
-            <Badge tone={badge.tone} data="customer-stage">
-              {badge.word}
-            </Badge>
-          </>
+            </>
+          )
         }
       >
         <div className="pb-3" data-customer-opened={r.lane}>
@@ -385,6 +439,18 @@ export function RosterRowView({
   );
 }
 
+/** The rows, cut where their heading changes (the rows arrive already in heading order). */
+function framedGroups(rows: readonly RosterRow[], groupOf: (r: RosterRow) => string): { head: string; members: RosterRow[] }[] {
+  const out: { head: string; members: RosterRow[] }[] = [];
+  for (const r of rows) {
+    const head = groupOf(r);
+    const last = out[out.length - 1];
+    if (last && last.head === head) last.members.push(r);
+    else out.push({ head, members: [r] });
+  }
+  return out;
+}
+
 export function CustomersRoster({
   rows,
   paged,
@@ -412,7 +478,13 @@ export function CustomersRoster({
   list = null,
   groupOf = null,
   handling = null,
+  framed = false,
 }: {
+  /**
+   * 🗂 FIVE TABS (drawing clients, 1 Dec 2026): each heading's rows sit in ONE house frame (`.sn-frame`) under a quiet
+   * heading — This week · December · Earlier. Off = the shipped hairline list with sticky day headings.
+   */
+  framed?: boolean;
   /** 👤 d–h (f): each client's Hand over / Handled by view and its drawn controls (the page's), keyed by event id. */
   handling?: { views: Readonly<Record<string, ClientHandlingView>>; slots: Readonly<Record<string, ReactNode>> } | null;
   /**
@@ -455,6 +527,10 @@ export function CustomersRoster({
 }) {
   const total = CUSTOMER_LANES.reduce((n, l) => n + counts[l], 0);
   const q = query.trim();
+  /** ONE row look for both layouts (date-framed and the flat list) — the rows are mapped once (`the-roster-pages`). */
+  const rowView = (r: RosterRow) => (
+    <RosterRowView r={r} nowMs={nowMs} query={q} lines={lines[r.eventId] ?? null} list={list} handling={handling?.views[r.eventId] ? { view: handling.views[r.eventId]!, slot: handling.slots[r.eventId] ?? null } : null} />
+  );
   /*
     Sorted soonest-date-first, so the date a shop has to resolve NEXT is the one
     it reads first — and capped, because a warning that becomes a wall of dates
@@ -528,6 +604,24 @@ export function CustomersRoster({
           )
         )
       ) : (
+        framed && groupOf ? (
+          <div data-customers-list="" data-tour="customers-list">
+            {framedGroups(rows, groupOf).map((g) => (
+              <section key={g.head} data-customers-group={g.head}>
+                <p className="px-1 pb-2 pt-4 text-sn-13 font-semibold text-[color:var(--m-slate-2)]" data-customers-group-heading={g.head}>
+                  {g.head}
+                </p>
+                <ul className="sn-frame px-4">
+                  {g.members.map((r) => (
+                    <li key={`${r.lane}:${r.eventId}`} className="[&:first-child>*]:border-t-0">
+                      {rowView(r)}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+        ) : (
         <ul data-customers-list="" data-tour="customers-list">
           {rows.map((r, i) => {
             const head = groupOf ? groupOf(r) : null;
@@ -544,11 +638,12 @@ export function CustomersRoster({
                     {/^\d{4}-\d{2}-\d{2}$/.test(head) ? dayHeadWords(head, new Date(nowMs + 8 * 3_600_000).toISOString().slice(0, 10)) : head}
                   </p>
                 ) : null}
-                <RosterRowView r={r} nowMs={nowMs} query={q} lines={lines[r.eventId] ?? null} list={list} handling={handling?.views[r.eventId] ? { view: handling.views[r.eventId]!, slot: handling.slots[r.eventId] ?? null } : null} />
+                {rowView(r)}
               </li>
             );
           })}
         </ul>
+        )
       )}
 
       {/* The pager: "1–20 of 1,000 · ‹ Prev · 1 2 … 50 · Next ›" — the shared

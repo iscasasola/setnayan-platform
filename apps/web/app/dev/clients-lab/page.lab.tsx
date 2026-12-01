@@ -495,6 +495,7 @@ export default async function ClientsLabPage({ searchParams }: Props) {
               {
                 node: (
                   <ClientsShowSort
+                    today={LAB_TODAY}
                     choice={clientsChoiceOf(sp)}
                     initialShow={show}
                     services={[

@@ -21,8 +21,8 @@
  */
 import { buildEventMenuSections, eventMenuRows, type EventMenuCtx } from '@/lib/customer-menu';
 
-/** The supplier bar, in its order (`vendor-nav-destinations.ts` — a client file; the test holds them equal). */
-export const SUPPLIER_BAR_ROUTES = ['/vendor-dashboard', '/vendor-dashboard/customers', '/vendor-dashboard/shop', '/vendor-dashboard/collections'] as const;
+/** The supplier bar, in its order (`vendor-nav-destinations.ts` — a client file; the test holds them equal). Five tabs, 1 Dec 2026. */
+export const SUPPLIER_BAR_ROUTES = ['/vendor-dashboard', '/vendor-dashboard/customers', '/vendor-dashboard/services', '/vendor-dashboard/shop', '/vendor-dashboard/collections'] as const;
 
 /** Settings — opened from the profile picture (`supplier-avatar-rows.ts`); it holds More tools since 2026-10-21. */
 export const SUPPLIER_SETTINGS_ROUTE = '/vendor-dashboard/settings';

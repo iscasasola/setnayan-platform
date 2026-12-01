@@ -102,7 +102,7 @@ test('a shop that opened before this fix — only the year missing — is held, 
   assert.deepEqual(hold.missing, ['in_business_since_year'], 'the logo is a go-live step, never a hold');
   assert.equal(pageIsHeld('/vendor-dashboard', hold), false, 'Today (the setup steps) is held — a dead end');
   assert.equal(pageIsHeld('/vendor-dashboard/profile', hold), false, 'Your details, where the year is typed, is held — a dead end');
-  assert.equal(pageIsHeld('/vendor-dashboard/shop', hold), true);
+  assert.equal(pageIsHeld('/vendor-dashboard/shop/store', hold), true) // the Shop face itself always opens (080ed37c);
   assert.equal(pageIsHeld('/vendor-dashboard/services/new', hold), true);
   // With the year in, nothing holds (the logo never does).
   const done = businessProfileChecklist(null).items.map((i) => ({ ...i, ok: i.key !== 'logo' }));
@@ -157,5 +157,5 @@ test('a venue opened before this fix — only its room missing — is held, and 
   const hold = basicSetupHoldOf({ measured: true, canManage: true, verified: false, checklist: { items, complete: false } });
   assert.deepEqual(hold?.missing, ['venue_size']);
   assert.equal(pageIsHeld('/vendor-dashboard/profile', hold), false);
-  assert.equal(pageIsHeld('/vendor-dashboard/shop', hold), true);
+  assert.equal(pageIsHeld('/vendor-dashboard/shop/store', hold), true) // the Shop face itself always opens (080ed37c);
 });

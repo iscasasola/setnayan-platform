@@ -154,6 +154,8 @@ export type FirstStepsRail = {
   complete: boolean;
   /** The cards per service the "What you offer" step was measured on (Today's setup fold draws them); null = not read. */
   offer: OfferProgress | null;
+  /** How many service cards the shop has authored (any state) — Today's "Make your first service card" row (1 Dec 2026). */
+  serviceCount: number;
 };
 
 /** Documents are out of the vendor's hands while Setnayan reviews them. */
@@ -364,6 +366,7 @@ export function buildFirstStepsRail(input: FirstStepsInput): FirstStepsRail {
     current: steps.find((s) => s.state === 'now') ?? null,
     complete: verified,
     offer: input.offer ?? null,
+    serviceCount,
   };
 }
 

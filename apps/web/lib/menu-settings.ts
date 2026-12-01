@@ -30,7 +30,7 @@
  */
 
 /** The menus (and the one Hub tool, Prints) that own a settings sheet — Home's is Event Settings. */
-export type SettingsMenu = 'home' | 'guests' | 'hub' | 'prints' | 'memories' | 'suppliers' | 'people' | 'today' | 'customers' | 'shop' | 'supplier-hub' | 'portfolio' | 'client' | 'admin';
+export type SettingsMenu = 'home' | 'guests' | 'hub' | 'prints' | 'memories' | 'suppliers' | 'people' | 'today' | 'customers' | 'services' | 'shop' | 'supplier-hub' | 'portfolio' | 'client' | 'admin';
 
 export type SettingsEntry = {
   /**
@@ -161,6 +161,18 @@ export const SETTINGS_ENTRY: Record<SettingsMenu, SettingsEntry> = {
     line: 'How you get paid, your schedules and days.',
     live: true,
     tip: 'Settings for Clients only. What couples see on your page stays with your Shop.',
+  },
+  /**
+   * 🏷 THE SERVICE CARDS ⚙ (five tabs, owner 1 Dec 2026; drawing `prototypes/supplier_five_tabs_2026-12-01` frame
+   * `cards-gear`): the tab's face is the list + Add; everything else about cards is here — Bundles · Offers · Card forms
+   * · Payment plans · Categories · Trade requests · Tools, each a door to its shipped page or maker.
+   */
+  services: {
+    door: 'first-row-gear',
+    sheet: 'Service cards settings',
+    line: 'Bundles, makers, categories and tools.',
+    live: true,
+    tip: 'What you set once for many cards. Adding a card and switching it online stay on the Service cards list.',
   },
   /**
    * 🗓 THE SUPPLIER'S HUB ⚙ (supplier dashboard v13, prototype `renderViewrow` "Hub ▾ · ⓘ · ⚙"; DECISION_LOG 2026-10-31

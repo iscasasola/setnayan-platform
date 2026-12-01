@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * vendor-nav-destinations.ts — THE four, once.
+ * vendor-nav-destinations.ts — THE five, once.
  *
  * ─── 🔴 THIS FILE IS CLIENT-ONLY, AND THAT IS NOT A STYLE CHOICE ──────────
  * It calls `navIconComponent`, which lives in a `'use client'` module and
@@ -103,9 +103,18 @@
  * (`/vendor-dashboard/collections`, owner/admin only, like Shop). A teammate gets
  * Today · Clients every day. SUPERSEDES the 2026-10-21 re-cut above.
  * 🔒 supplier-bar-is-today-clients-shop-portfolio.test.ts
+ *
+ * ─── FIVE TABS, 1 Dec 2026 — TODAY · CLIENTS · SERVICE CARDS · SHOP · PORTFOLIO ──────────────────────────────────
+ * Owner, on the five-tab drawing (corpus `prototypes/supplier_five_tabs_2026-12-01`, brief
+ * `SUPPLIER_DASHBOARD_SIMPLER_BRIEF_2026-12-01.md` § 4.4 · § 5 · § 11): *"yes to all"*. **Service cards** is a tab of
+ * its own (`services`, `/vendor-dashboard/services` — the list of cards + Add, everything else behind its ⚙), between
+ * Clients and Shop; the daily jobs sit nearest the thumb. Today wears **ListChecks** — it is a list of things to
+ * finish, not the shop (the storefront is Shop's). Service cards goes where Shop goes (owner/admin, Shop Manager,
+ * Marketing — `lib/vendor-role.ts`). The rail's Plan row left (Plan is Shop's Plan tile). SUPERSEDES THE ONE BUILD's
+ * four. 🔒 supplier-bar-is-today-clients-shop-portfolio.test.ts (it now holds the five).
  */
 
-import { Images, ShoppingBag, Store, Users } from 'lucide-react';
+import { Images, ListChecks, ShoppingBag, Tag, Users } from 'lucide-react';
 import { navIconComponent } from '@/app/_components/nav/nav-icon-component';
 import type { NavGroup, NavItem, NavBadge } from '@/app/_components/nav/types';
 import type { NavSlotLite } from '@/lib/nav-registry-types';
@@ -132,12 +141,10 @@ export const VENDOR_DESTINATIONS: readonly NavItem[] = [
     key: 'overview',
     label: 'Today',
     href: '/vendor-dashboard',
-    // 🏪 THE SHOP'S ICON, NOT A HOUSE (owner 2026-10-24: "Shop icon not home
-    // icon on Shop's Dashboard Today"). A house is the couple's event Home; in
-    // the shop the landing wears the storefront — the same `Store` glyph the
-    // couple's menu uses for suppliers. Registry slot `vendor.sidebar.overview`
-    // says `Store` too, and the registry wins — change both or neither.
-    icon: Store,
+    // ☑ A LIST TO FINISH (five tabs, owner 1 Dec 2026): Today is "nothing else but a full list of the things they need
+    // to accomplish". Supersedes the 2026-10-24 storefront (`Store`) — the shop's face is the Shop tab's now. Registry
+    // slot `vendor.sidebar.overview` says `ListChecks` too, and the registry wins — change both or neither.
+    icon: ListChecks,
     matchPrefix: '__overview-exact__',
   },
   {
@@ -146,6 +153,15 @@ export const VENDOR_DESTINATIONS: readonly NavItem[] = [
     href: '/vendor-dashboard/customers',
     icon: Users,
     matchPrefix: '/vendor-dashboard/customers',
+  },
+  {
+    // 🏷 SERVICE CARDS (five tabs, owner 1 Dec 2026): the shop's cards + Add; bundles, makers, categories and tools
+    // behind its ⚙. Owner/admin, Shop Manager and Marketing — where Shop goes.
+    key: 'services',
+    label: 'Service cards',
+    href: '/vendor-dashboard/services',
+    icon: Tag,
+    matchPrefix: '/vendor-dashboard/services',
   },
   {
     key: 'shop',
@@ -178,27 +194,30 @@ export const VENDOR_DESTINATIONS: readonly NavItem[] = [
  *     redirect stub. They lit More until today, so a supplier who tapped the
  *     Shop segment landed on a page whose bar said More.
  *
- * ⚠ NOT the Plan hub: the rail has its own Plan row there, and two rows matching
- * one URL at the same specificity is how a rail lights the wrong one.
+ *   · Plan = `/subscription` (five tabs, owner 1 Dec 2026): the rail's own Plan row left — Plan is the Shop's Plan
+ *     tile now — so the Plan hub lights Shop, on the rail as it already did on the bar.
  */
 export const VENDOR_SHOP_EXTRA_MATCH: readonly string[] = [
   '/vendor-dashboard/website',
   '/vendor-dashboard/profile',
   '/vendor-dashboard/performance',
   '/vendor-dashboard/demand',
+  '/vendor-dashboard/subscription',
 ];
 
 /** Rooms outside `/customers` that light Clients: the Event Hub (it lives under a picked client — THE ONE BUILD) and
  *  the old Events address that forwards to it. ONE list for the bar's `activeMatch` and the rail. */
 export const VENDOR_CLIENTS_EXTRA_MATCH: readonly string[] = ['/vendor-dashboard/on-the-day', '/vendor-dashboard/events'];
 
+/** Rooms outside `/services` that light Service cards: Bundles (its ⚙'s first row) and the per-card details editor. */
+export const VENDOR_SERVICES_EXTRA_MATCH: readonly string[] = ['/vendor-dashboard/packages', '/vendor-dashboard/attributes'];
+
 /** Rooms outside `/collections` that light Portfolio: the inspiration library it draws from. */
 export const VENDOR_PORTFOLIO_EXTRA_MATCH: readonly string[] = ['/vendor-dashboard/moodboard-library'];
 
 /**
  * Every (key, href) the rail's ONE `activeRailKey` resolution weighs: the rows
- * themselves, the rooms that light a row they do not start with, and the Plan
- * row. Pure, so a test asks the rail's own list which row a URL lights instead
+ * themselves and the rooms that light a row they do not start with. Pure, so a test asks the rail's own list which row a URL lights instead
  * of rebuilding it (`how-it-is-going-is-a-shop-segment.test.ts`).
  *
  * An extra only joins when this person HAS that row (staff have no Shop and no
@@ -206,7 +225,6 @@ export const VENDOR_PORTFOLIO_EXTRA_MATCH: readonly string[] = ['/vendor-dashboa
  */
 export function vendorRailCandidates(
   destinations: readonly NavItem[],
-  plan: { key: string; href: string } | null,
 ): RailMatchRow[] {
   const has = (key: string) => destinations.some((d) => d.key === key);
   return [
@@ -218,14 +236,12 @@ export function vendorRailCandidates(
     // The Event Hub room lives under a picked client now (THE ONE BUILD) — it lights Clients; the inspiration library
     // is Portfolio's.
     ...(has('customers') ? VENDOR_CLIENTS_EXTRA_MATCH.map((href) => ({ key: 'customers', href })) : []),
+    ...(has('services') ? VENDOR_SERVICES_EXTRA_MATCH.map((href) => ({ key: 'services', href })) : []),
     ...(has('portfolio') ? VENDOR_PORTFOLIO_EXTRA_MATCH.map((href) => ({ key: 'portfolio', href })) : []),
-    // The Plan row takes part in the SAME resolution — asking it separately
-    // with a `startsWith` would light Plan on `/…/subscriptions`.
-    ...(plan ? [plan] : []),
   ];
 }
 
-/** The four wrapped as the single labelled group the old sidebar rendered. */
+/** The five wrapped as the single labelled group the old sidebar rendered. */
 export function vendorNavGroups(): NavGroup[] {
   return [{ key: 'shell-business', label: 'Menu', items: [...VENDOR_DESTINATIONS] }];
 }

@@ -245,7 +245,6 @@ const MORE_ANCHOR = 'maker-more-settings';
  * opens with a divider, never a box around the group. Frames only on what you press (the boxes).
  */
 const SMALL = 'text-[12px] font-normal text-ink/50';
-const BOX = 'h-12 w-full rounded-xl border border-ink/15 bg-raised px-4 text-[15px] text-ink outline-none focus:border-sn-accent'; // no-card-ok: the class of a text <input> (a field you type in, not a box)
 const HINT = 'mt-1.5 text-[12px] leading-snug text-ink/55';
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -675,6 +674,7 @@ export function CanvasMaker({
       .flatMap((g) => g.options)
       .find((o) => o.value === category)?.label ??
     (category === categoryValue ? categoryLabel : category);
+  const specialtiesLine = category ? `Specialties for ${activeCategoryLabel} open on the card once it is created.` : 'Pick the service first.';
   /**
    * 🗂 THE SERVICES ROW'S SECOND LINE — "Group › Category" (HYBRID, 17 Nov). On the sheet's own list it is the live group
    * and the option's category; a route that fixed the service hands it in (`categoryPath`). Never typed.
@@ -834,6 +834,13 @@ export function CanvasMaker({
   // ★ Customization ships behind the SAME flag as the wizard. It is CREATE-ONLY in the save (one run mints one
   // package), so the edit sheet never mounts it — a second mount would mint a second package.
   const customizationEnabled = packageAuthoringEnabled();
+  const copiedOptionsLine = !initial
+    ? ''
+    : initial.customization.status === 'copied'
+      ? `Its ${initial.customization.items.length === 1 ? 'option' : `${initial.customization.items.length} options`} under What’s included came across too — check them before you save.`
+      : initial.customization.status === 'unreadable'
+        ? 'We couldn’t read the options on that card just now, so none came across.'
+        : 'No options are linked to that card, so none came across.';
 
   /**
    * THE LIVE READ — the face must move while the vendor types. `click` is read a tick later (controlled hidden
@@ -1140,7 +1147,7 @@ export function CanvasMaker({
       packLine={packLine}
     />
   ) : (
-    <div aria-hidden className="h-[138px] rounded-2xl border" style={{ borderColor: line }} />
+    <div aria-hidden className="sn-frame h-[138px]" />
   );
 
   return (
@@ -1213,18 +1220,18 @@ export function CanvasMaker({
 
       {/* ── STARTED FROM ANOTHER CARD — said before anything is pressed. ── */}
       {initial && !isEdit ? (
-        <p className="text-[14px] leading-snug text-ink/70" data-maker-copied="">
-          Started from <b className="text-ink">{initial.sourceTitle ?? 'one of your cards'}</b> — a new card; that one
-          keeps its bookings. Its discounts, terms and other settings came across too — they are on the card once it
-          is made.
-          {customizationEnabled
-            ? initial.customization.status === 'copied'
-              ? ` Its ${initial.customization.items.length === 1 ? 'option' : `${initial.customization.items.length} options`} under What’s included came across too — check them before you save.`
-              : initial.customization.status === 'unreadable'
-                ? ' We couldn’t read the options on that card just now, so none came across.'
-                : ' No options are linked to that card, so none came across.'
-            : ''}
-        </p>
+        <div className="space-y-1 text-[14px] leading-snug text-ink/70" data-maker-copied="">
+          <p>
+            Started from <b className="text-ink">{initial.sourceTitle ?? 'one of your cards'}</b> — a new card; that one
+            keeps its bookings.
+          </p>
+          <InfoTip label="Its discounts, terms and other settings came across too." labelAs="p" align="start">
+            They are on the card once it is made.
+          </InfoTip>
+          {customizationEnabled ? (
+            <p>{copiedOptionsLine}</p>
+          ) : null}
+        </div>
       ) : null}
 
       {/* 🗂 CARD MAKER HYBRID (17 Nov, REMOVES 2 · 3): the pinned "What you offer" pill row and its "From your shop ·
@@ -1685,7 +1692,7 @@ export function CanvasMaker({
                                 detailsSlot
                               ) : (
                                 <p className="text-[14px] text-ink/65">
-                                  {category ? `Specialties for ${activeCategoryLabel} open on the card once it is created.` : 'Pick the service first.'}{' '}
+                                  {specialtiesLine}{' '}
                                   <Link href="/vendor-dashboard/attributes" className="font-semibold text-sn-accent">All details ›</Link>
                                 </p>
                               )}
@@ -1823,14 +1830,7 @@ export function CanvasMaker({
                       />
                       {branches.length > 0 ? (
                         <FormRow name="Branch" data="branch">
-                          <select id="branch_id" name="branch_id" defaultValue={editing?.branchId ?? ''} aria-label="Branch" className="input-field !h-11 w-[150px] flex-none cursor-pointer">
-                            <option value="">You (main)</option>
-                            {branches.map((b) => (
-                              <option key={b.id} value={b.id} disabled={b.usable === false}>
-                                {b.label}{b.usable === false ? ' (not active)' : ''}
-                              </option>
-                            ))}
-                          </select>
+                          <CardBranchPick branches={branches} defaultValue={editing?.branchId ?? ''} />
                         </FormRow>
                       ) : null}
                     </FormRows>
@@ -1872,10 +1872,14 @@ export function CanvasMaker({
                         <OpensRow name="Portfolio · collected" about={{ title: 'Portfolio · collected', words: 'Albums from events this card was booked for · read-only.' }} answer={portfolioLine ?? ''} empty="Read-only" data="portfolio">
                           <div className="pb-3 pt-1">
                             {portfolioSlot ?? (
-                              <p className="text-[14px] text-ink/65">
-                                Each booked event’s album lands here and in Their work on your page. Your cover photos are never
-                                shown as proof.
-                              </p>
+                              <InfoTip
+                                label="Each booked event’s album lands here and in Their work on your page."
+                                labelAs="p"
+                                labelClassName="text-[14px] text-ink/65"
+                                align="start"
+                              >
+                                Your cover photos are never shown as proof.
+                              </InfoTip>
                             )}
                           </div>
                         </OpensRow>
@@ -1934,10 +1938,14 @@ export function CanvasMaker({
                           </button>
                         </>
                       ) : (
-                        <p className="py-2 text-[14px] text-ink/65">
-                          Create shows it to couples as soon as it has a cover, a price and what’s included — or saves it,
-                          not shown yet, until it does. Hide, copy or delete it from the card later.
-                        </p>
+                        <InfoTip
+                          label="Create shows it to couples as soon as it has a cover, a price and what’s included."
+                          labelAs="p"
+                          labelClassName="py-2 text-[14px] text-ink/65"
+                          align="start"
+                        >
+                          Or saves it, not shown yet, until it does. Hide, copy or delete it from the card later.
+                        </InfoTip>
                       )}
                     </div>
                   </MakerGroup>
@@ -2104,10 +2112,14 @@ export function CanvasMaker({
           </KindGroup>
 
           {kindSearchMissed ? (
-            <p className="text-[14px] text-ink/65">
-              Nothing matches “{kindQuery.trim()}”. Try a plainer word — or Ask us and we will add it. You are not stuck:
-              pick <strong>Miscellaneous</strong> for now and change it once we have your kind.
-            </p>
+            <div className="space-y-1">
+              <p className="text-[14px] text-ink/65">
+                Nothing matches “{kindQuery.trim()}”. Try a plainer word — or Ask us and we will add it.
+              </p>
+              <InfoTip label="You are not stuck: pick Miscellaneous for now." labelAs="p" labelClassName="text-[14px] text-ink/65" align="start">
+                Change it once we have your kind.
+              </InfoTip>
+            </div>
           ) : null}
           {lockedWhy ? (
             <p className="text-[14px] text-ink/65">
@@ -2203,10 +2215,14 @@ export function CanvasMaker({
         confirmLabel={null}
       >
         {coverages.length === 0 || !coverageId ? (
-          <p className="text-sm" style={{ color: 'var(--m-slate-2)' }}>
-            Pick the coverage this card sits in first (Who it is for › Coverage) — then choose the events and faiths it
-            is found under.
-          </p>
+          <InfoTip
+            label="Pick the coverage this card sits in first (Who it is for › Coverage)."
+            labelAs="p"
+            labelClassName="text-sm text-[color:var(--m-slate-2)]"
+            align="start"
+          >
+            Then choose the events and faiths it is found under.
+          </InfoTip>
         ) : (
           <form action={saveAudience} className="space-y-4">
             <input type="hidden" name="coverage_id" value={coverageId} />
@@ -2245,10 +2261,14 @@ export function CanvasMaker({
               onToggle={(k) => setFaiths((cur) => toggle(cur, k))}
               disabled={!coverageId}
             />
-            <p className="text-xs" style={{ color: 'var(--m-slate-2)' }}>
-              Who-it&rsquo;s-for is saved on your coverage, not on this card — it saves on its own and your card stays
-              exactly as you left it.
-            </p>
+            <InfoTip
+              label="Who-it’s-for is saved on your coverage, not on this card."
+              labelAs="p"
+              labelClassName="text-xs text-[color:var(--m-slate-2)]"
+              align="start"
+            >
+              It saves on its own and your card stays exactly as you left it.
+            </InfoTip>
             <SubmitButton
               className="button-primary min-h-[44px] disabled:opacity-50"
               pendingLabel="Saving…"
@@ -2325,6 +2345,27 @@ function RowIcon({ children }: { children: ReactNode }) {
  * 🗂 A FRAMED WHITE GROUP (Card Maker HYBRID, owner-approved 17 Nov — REMOVES 8 "Hairlines between rows → framed white
  * groups (clean look)"). The app's one frame (`.sn-frame`, every value a frame token), 14 px sides as drawn (corners are the frame token's); its rows lose their hairlines; an optional mono label with its small aside and its ⓘ on the right.
  */
+/**
+ * 📍 THE CARD'S BRANCH — the house dropdown (`PickMenu`) in place of a raw <select>, posting the SAME `branch_id` field
+ * through a hidden input ('' = main). A lapsed branch stays listed, not pickable, so a card filed under it keeps naming it.
+ */
+function CardBranchPick({ branches, defaultValue }: { branches: { id: string; label: string; usable?: boolean }[]; defaultValue: string }) {
+  const MAIN = 'main';
+  const [value, setValue] = useState(defaultValue || MAIN);
+  const options = [
+    { key: MAIN, label: 'You (main)' },
+    ...branches.map((b) =>
+      b.usable === false ? { key: b.id, label: `${b.label} (not active)`, disabledNote: 'Not active' } : { key: b.id, label: b.label },
+    ),
+  ];
+  return (
+    <>
+      <input type="hidden" id="branch_id" name="branch_id" value={value === MAIN ? '' : value} />
+      <PickMenu label="Branch" value={value} options={options} onPick={setValue} dataAttr="data-card-branch" className="!h-11 w-[150px] flex-none" />
+    </>
+  );
+}
+
 function MakerGroup({ id, label, aside, tip, line, children }: { id: string; label?: string; aside?: string; tip?: string; /** The group's one summary line, as its fold read on the shipped page. */ line?: string; children: ReactNode }) {
   return (
     <section
@@ -2334,7 +2375,7 @@ function MakerGroup({ id, label, aside, tip, line, children }: { id: string; lab
     >
       {label ? (
         <div className="flex min-h-[36px] items-center justify-between gap-2 pb-1 pt-2.5" data-maker-group-label="">
-          <span className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-ink/55">{label}</span>
+          <span className="text-[12px] font-semibold text-ink/55">{label}</span>
           <span className="flex items-center gap-1.5">
             {aside ? <small className="text-[12.5px] text-ink/55">{aside}</small> : null}
             {tip ? (
@@ -2804,7 +2845,7 @@ function ChipGroup({
   if (options.length === 0) return null;
   return (
     <div className="space-y-2">
-      <p className="font-mono text-[10px] uppercase tracking-[0.13em]" style={{ color: 'var(--m-slate-3)' }}>
+      <p className="text-[12px] font-semibold" style={{ color: 'var(--m-slate-3)' }}>
         {heading}
       </p>
       <div className="flex flex-wrap gap-2">

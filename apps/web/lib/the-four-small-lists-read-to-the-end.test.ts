@@ -589,7 +589,8 @@ test('screens: the Overview desk reads through the paged helpers and reports a s
   //   2. BOTH halves are drawn — the asks and the closed lines, in one list;
   assert.match(view, /const needs: TodayNeed\[\] = askOrder\.map\(/, 'the asks are no longer rows');
   assert.match(view, /needs\.push\(\.\.\.closed\.map\(\(card\) => todayNeedOf\(card, now\)\)\);/, 'the closed half is computed and never drawn — those cards would vanish');
-  assert.match(screen, /needs=\{view\.needs\}/, 'the drawing is not handed the list');
+  // Five tabs (owner 1 Dec 2026): the screen draws `view.needs` itself as rows (no `needs=` prop to a drawing any more).
+  assert.match(screen, /view\.needs\.map\(\(n\) => \(/, 'the drawing is not handed the list');
   //   3. the two halves come from ONE `splitDesk` call.
   assert.equal(
     (page.match(/splitDesk\(whatsNew\)/g) ?? []).length,

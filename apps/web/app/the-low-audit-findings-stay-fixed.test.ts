@@ -91,7 +91,8 @@ test('G-1 · the Settings Notifications row reads the nullable count and says an
   assert.doesNotMatch(page, /countUnread\(/, 'G-1: Settings reads countUnread (0 on error) again');
   const view = read('app/vendor-dashboard/settings/settings-view.tsx');
   assert.match(view, /unread: number \| null;/, 'G-1: the view can no longer be told the count is unknown');
-  assert.match(view, /unread === null\s*\?\s*'Couldn’t count what’s new just now/, 'G-1: an unread count is drawn as "nothing new"');
+  // Five tabs (1 Dec 2026): the row leads with the push switch, then says the count could not be read.
+  assert.match(view, /unread === null\s*\?\s*'[^']*couldn’t count what’s new just now/i, 'G-1: an unread count is drawn as "nothing new"');
 });
 
 // ── logged-out crawl (r7660) ───────────────────────────────────────────────────────────────────────────────────

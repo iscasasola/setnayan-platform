@@ -1178,7 +1178,9 @@ export const NAV_SLOT_DEFAULTS: readonly NavSlotDefault[] = [
     label: "Today",
     labelKind: "literal",
     iconKind: "lucide",
-    lucideName: "Store", // the shop's icon, not a house — owner 2026-10-24
+    // ☑ A task list, not a shop (five tabs, owner 1 Dec 2026): Today is "nothing else but a full list" — the
+    // storefront is the Shop tab's. Supersedes the 2026-10-24 Store icon.
+    lucideName: "ListChecks",
     customRef: null,
     sortOrder: 0,
   },
@@ -1193,7 +1195,7 @@ export const NAV_SLOT_DEFAULTS: readonly NavSlotDefault[] = [
     iconKind: "lucide",
     lucideName: "ShoppingBag",
     customRef: null,
-    sortOrder: 2,
+    sortOrder: 3,
   },
   {
     // Clients (was "Customers" — THE ONE BUILD, 8 Nov 2026; key kept) — the booking-pipeline destination.
@@ -1218,7 +1220,9 @@ export const NAV_SLOT_DEFAULTS: readonly NavSlotDefault[] = [
     label: "Today",
     labelKind: "literal",
     iconKind: "lucide",
-    lucideName: "Store", // the shop's icon, not a house — owner 2026-10-24
+    // ☑ A task list, not a shop (five tabs, owner 1 Dec 2026): Today is "nothing else but a full list" — the
+    // storefront is the Shop tab's. Supersedes the 2026-10-24 Store icon.
+    lucideName: "ListChecks",
     customRef: null,
     sortOrder: 0,
   },
@@ -1295,16 +1299,18 @@ export const NAV_SLOT_DEFAULTS: readonly NavSlotDefault[] = [
     sortOrder: 6,
   },
   {
+    // 🏷 SERVICE CARDS — the rail's third row (five tabs, owner 1 Dec 2026: Today · Clients · Service cards · Shop ·
+    // Portfolio). The shop's cards + Add, at its own address again. ⚠ THE REGISTRY LABEL WINS over the code's.
     key: "vendor.sidebar.services",
     scope: "vendor",
     area: "vendor-sidebar",
-    route: "/vendor-dashboard/shop",
-    label: "My Services",
+    route: "/vendor-dashboard/services",
+    label: "Service cards",
     labelKind: "literal",
     iconKind: "lucide",
-    lucideName: "ClipboardList",
+    lucideName: "Tag",
     customRef: null,
-    sortOrder: 7,
+    sortOrder: 2,
   },
   {
     key: "vendor.sidebar.contracts",
@@ -1520,7 +1526,7 @@ export const NAV_SLOT_DEFAULTS: readonly NavSlotDefault[] = [
     iconKind: "lucide",
     lucideName: "Images",
     customRef: null,
-    sortOrder: 3,
+    sortOrder: 4,
   },
   {
     // My Performance — the flat 6-menu destination. Keys match the sidebar item
@@ -1581,7 +1587,7 @@ export const NAV_SLOT_DEFAULTS: readonly NavSlotDefault[] = [
     iconKind: "lucide",
     lucideName: "ShoppingBag",
     customRef: null,
-    sortOrder: 2,
+    sortOrder: 3,
   },
   {
     // Clients (was "Customers" — THE ONE BUILD, 8 Nov 2026; key kept: the badge and the guards hold it).
@@ -1615,16 +1621,17 @@ export const NAV_SLOT_DEFAULTS: readonly NavSlotDefault[] = [
     sortOrder: 3,
   },
   {
+    // 🏷 The bar's third tab (five tabs, owner 1 Dec 2026): Today · Clients · Service cards · Shop · Portfolio.
     key: "vendor.bottom-nav.services",
     scope: "vendor",
     area: "vendor-bottom-nav",
-    route: "/vendor-dashboard/shop",
-    label: "Services",
+    route: "/vendor-dashboard/services",
+    label: "Service cards",
     labelKind: "literal",
     iconKind: "lucide",
-    lucideName: "Briefcase",
+    lucideName: "Tag",
     customRef: null,
-    sortOrder: 4,
+    sortOrder: 2,
   },
   {
     // 🖼 The bar's fourth tab (THE ONE BUILD, 8 Nov 2026): Today · Clients · Shop · Portfolio. It replaces the Hub tab
@@ -1638,7 +1645,7 @@ export const NAV_SLOT_DEFAULTS: readonly NavSlotDefault[] = [
     iconKind: "lucide",
     lucideName: "Images",
     customRef: null,
-    sortOrder: 3,
+    sortOrder: 4,
   },
   {
     key: "vendor.topbar.notifications",

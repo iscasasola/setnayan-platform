@@ -561,7 +561,7 @@ function LabSurface({ fx, body, scene }: { fx: (typeof LAB_SURFACE_FX)[number]; 
     );
   }
   // Accent straps on their own sample (an illusion neckline takes no straps).
-  const strapped = { ...startingGownConfig(), neck: 'v', straps: 'wide', strapCol: 'accent', accentHex: '#c9a227', accentFabric: 'taffeta', colour: 'blush' } as GownConfig;
+  const strapped = { ...startingGownConfig(), neck: 'v', straps: 'wide', strapCol: 'accent', accentHex: GOWN_COLOURS.find((c) => c.id === 'champagne')!.hex, accentFabric: 'taffeta', colour: 'blush' } as GownConfig;
   return (
     <main className={`grid ${fx === 'others' ? 'grid-cols-3' : 'grid-cols-2'} gap-2 p-2`} data-lab-view="surface" data-lab-fx={fx}>
       {fx === 'others' ? <figure className="grid gap-1"><GownView vals={v} fine={fine} scene={scene} design={strapped} focus={close} /><figcaption className="text-sn-12">Accent straps</figcaption></figure> : null}

@@ -77,12 +77,19 @@ test('2c · Memories: the Papic block\'s "Add photos" is the one fill; no Add ce
   assert.match(gallery, /action=\{addPhotos && rowAdds \?/, 'the thumb row\'s floating ＋ shows beside the Papic block');
 });
 
-test('2d · Suppliers: "Add a category" is the one fill; the ink view switch; Unlock is a text link; a title', () => {
+test('2d · Suppliers: "Add a category" is the one fill; the face’s one fill is Find suppliers; Unlock is a text link; a title', () => {
   const takeover = read('app/dashboard/[eventId]/vendors/_components/services-takeover.tsx');
   assert.match(takeover, /<PageMasthead title="Suppliers" shown \/>/, 'the page has no drawn title');
-  const steps = takeover.slice(takeover.indexOf('data-sup-steps=""'), takeover.indexOf('</nav>', takeover.indexOf('data-sup-steps=""')));
-  assert.match(steps, /on \? 'bg-ink text-cream shadow-sm'/, 'the chosen view is not the dark ink');
-  assert.doesNotMatch(steps, /bg-sn-accent|sn-on-accent/, 'the chosen view wears the accent again');
+  // 🧭 The face (owner 1 Dec 2026, drawing S1): no view switch any more — its ONE main button is "Find suppliers"; the
+  // way back from Find or Build is a neutral ‹ Suppliers, never a second fill.
+  const back = takeover.slice(takeover.indexOf('data-sup-back=""'), takeover.indexOf('</nav>', takeover.indexOf('data-sup-back=""')));
+  assert.match(back, /tone="neutral"/, '‹ Suppliers is not a quiet button');
+  assert.doesNotMatch(back, /\bmain\b|tone="brand"/, '‹ Suppliers is a second main button');
+  const face = read('app/dashboard/[eventId]/vendors/_components/suppliers-face.tsx');
+  const faceList = face.slice(face.indexOf('export function SuppliersFace('), face.indexOf('\nfunction FaceThumbRow('));
+  assert.doesNotMatch(faceList, /tone="brand"|\bmain\b/, 'the face list draws a fill of its own beside Find suppliers');
+  assert.match(face, /<FindSuppliersButton \/>/, 'the face’s thumb row lost Find suppliers');
+  assert.match(read('app/dashboard/[eventId]/vendors/_components/find-suppliers-button.tsx'), /tone="brand"\s+main\s+icon=\{Store\}\s+label="Find suppliers"/, 'Find suppliers is not the face’s main button');
   const bench = read('app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx');
   assert.equal(count(bench, /main: true/), 1, 'Find draws more than the one main button');
   assert.match(bench, /dataAttr="data-add-category"[\s\S]{0,700}?actionButtonClass\('brand', \{ main: true/, 'Add a category is not the main button');

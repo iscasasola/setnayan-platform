@@ -124,9 +124,10 @@ test('wiring: the bench says it at every in-place pin; the shell’s cart badge 
   assert.match(shell, /liveBuildTally\(liveTally, \(v, g, drawn\) => builtNowIn\(benchLocalStore\(eventId\), v, g, drawn\)\)/);
   assert.match(shell, /tally: drawnTally,/, 'the drawn tally must not be read directly by the segment or the peek');
   assert.match(shell, /<BuildCart tally=\{tally\} \/>/);
-  // 🛒 2026-11-17: the row's fraction became the cart badge — it re-counts from the SAME store at the SAME tick.
-  assert.match(shell, /countCart\(liveTally, \(v, g, drawn\) => builtNowIn\(benchLocalStore\(eventId\), v, g, drawn\)\)/, 'the cart badge no longer moves at the press');
-  assert.match(shell, /\[liveTally, drawnCart, eventId, builtTick\]/, 'the cart badge does not hear an in-place pin');
+  // 🛒 2026-11-17 the row's fraction became the cart badge; 1 Dec 2026 (owner, drawing S1) the steps — and the badge on
+  // them — left the face. The peek is what moves at the press now, from the same store at the same tick.
+  assert.doesNotMatch(shell, /data-sup-step-badge=/, 'a cart badge is back on a step the face no longer has');
+  assert.match(shell, /\[liveTally, drawnTally, eventId, builtTick\]/, 'the peek does not hear an in-place pin');
   const page = src('page.tsx');
   assert.match(page, /liveTally=\{liveTallyBase\}/, 'the page must hand the shell its inputs');
   assert.match(bench, /vendorCount: yours,/, 'the row’s state word must count a supplier saved here');

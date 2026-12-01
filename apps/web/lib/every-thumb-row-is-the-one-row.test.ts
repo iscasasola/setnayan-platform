@@ -130,7 +130,12 @@ describe('the row draws one order', () => {
     /* Owner, 29 Nov 2026: Money's "Log a payment" shows its word — the one exception to icon-only. A new screen that
        wants a worded seat needs the owner's word and a row here, never a quiet `worded: true`. Dev labs mirror the
        shipped screen and are exempt. */
-    const WORDED_SEATS = new Set(['app/vendor-dashboard/customers/_components/money-segment.tsx']);
+    // 🏪 Couple › Suppliers' face (owner 1 Dec 2026, "Approve it" — drawing `event_dashboard_simpler_2026-12-01` S1 draws
+    // the words "Find suppliers" in the dock): the face's one main verb, worded.
+    const WORDED_SEATS = new Set([
+      'app/vendor-dashboard/customers/_components/money-segment.tsx',
+      'app/dashboard/[eventId]/vendors/_components/suppliers-face.tsx',
+    ]);
     const found: string[] = [];
     const walk = (dir: string) => {
       for (const name of require('node:fs').readdirSync(join(WEB, dir), { withFileTypes: true }) as { name: string; isDirectory: () => boolean }[]) {

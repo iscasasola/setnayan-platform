@@ -68,11 +68,12 @@ function bodyOf(mode: 'find' | 'build' | 'booked'): string {
 
 /* ── (a) the line, the control, one body ─────────────────────────────────── */
 
-test('(a) the order: the date · place line, the ONE Find · Build · Book step row, then one body', () => {
+test('(a) the order: the date · place line, the ONE pinned row (‹ Suppliers · Find suppliers · ⚙), then one body', () => {
   const body = takeoverBody();
   const stick = body.indexOf('data-suppliers-stick');
   const facts = body.indexOf('{factsSlot}');
-  const seg = body.indexOf('data-sup-steps', stick);
+  // 🧭 1 Dec 2026 (owner, drawing S1): no steps — the row's navigator is the way back from Find or Build.
+  const seg = body.indexOf('data-sup-back', stick);
   const find = body.indexOf('data-suppliers-body="find"');
   const build = body.indexOf('data-suppliers-body="build"');
   const booked = body.indexOf('data-suppliers-body="booked"');
@@ -83,11 +84,9 @@ test('(a) the order: the date · place line, the ONE Find · Build · Book step 
   // date · place line still sits ABOVE the control, but OUTSIDE the pinned block — it scrolls away; only the control pins.
   assert.ok(facts < stick && stick < seg, 'the date · place line sits ABOVE the segmented control, outside the pinned block (only the control pins)');
   assert.ok(seg < find && find < build && build < booked, 'the body follows the control, in the order Find · Build · Booked');
-  // ONE control (owner 2026-11-17, "the find build book" — three plain steps; it overturns the 30 Oct dropdown here).
+  // ONE navigator on the row — the way back (1 Dec 2026; the 17 Nov steps and their badges are retired).
   assert.equal((body.match(/<ISegmented\b|<ISeg\b/g) ?? []).length, 0, 'a segmented row is back');
-  assert.equal((body.slice(stick, body.indexOf('<MenuSettingsButton', stick)).match(/<PickMenu\b|data-sup-steps=""/g) ?? []).length, 1, 'a second navigator');
-  // The badges are read counts printed through formatCount, never a bare number.
-  assert.match(body, /\{formatCount\(n\)\}/, 'a step’s badge is printed raw');
+  assert.equal((body.slice(stick, body.indexOf('<MenuSettingsButton', stick)).match(/<PickMenu\b|data-sup-steps=""|data-sup-back=""/g) ?? []).length, 1, 'a second navigator');
   // No Jump bar. 🔁 RE-AIMED ON PURPOSE 2026-12-01 (walkthrough 5 § 2d, owner "Build all": "A 'Suppliers' title, like
   // every other page"): the masthead's ONE h1 is drawn at every width — no second, desktop-only name row.
   assert.match(body, /<PageMasthead title="Suppliers" shown \/>/, 'the Suppliers title is not drawn');
@@ -120,11 +119,10 @@ test('(a) every shipped section has ONE home — Find, Build or Booked', () => {
   }
 });
 
-test('(a) the row’s steps drive the shipped bus, and the bus drives the control', () => {
+test('(a) the row’s way back drives the shipped bus, and the bus drives the control', () => {
   const body = takeoverBody();
-  // A press dispatches the mode's own tab key on the SHIPPED bus — no second channel.
-  // Every pick — Find · Build · Booked — IS the bus (`goToBuildTab`); there are no part pages since 2026-11-02.
-  assert.match(body, /if \(!on\) goToBuildTab\(SUPPLIERS_MODE_TAB\[m\]\);/);
+  // A press dispatches the face's own tab key on the SHIPPED bus — no second channel (‹ Suppliers, 1 Dec 2026).
+  assert.match(body, /goToBuildTab\(SUPPLIERS_MODE_TAB\.booked\)/);
   // The listener is unchanged for every caller, and resolves a key to its body.
   assert.match(body, /window\.addEventListener\(BB_TAB_EVENT, onTab\)/);
   const goTo = body.slice(body.indexOf('const goToSection'), body.indexOf('}, []);', body.indexOf('const goToSection')));
@@ -191,9 +189,9 @@ test('(b) the rows are derived by the one pure module from the page’s existing
 
 test('(b) the Booked body draws the rows the one module decided, and a verb calls the action that already ships', () => {
   // The page hands the body its own rows and facts; the slot makes the money reads.
-  assert.match(PAGE, /const teamSlot = \(\s*<BookedSlot\s+eventId=\{eventId\}\s+rows=\{teamRowList\}\s+facts=\{bookedFacts\}/);
-  // …and it IS the Booked body: mounted once, its own three headings, nothing beside it.
-  assert.match(PAGE, /bookedSlot=\{teamSlot\}/);
+  assert.match(PAGE, /const teamSlotWith = \([^)]*\) => \(\s*<BookedSlot\s+eventId=\{eventId\}\s+rows=\{teamRowList\}\s+facts=\{bookedFacts\}/);
+  // …and it IS the Booked body — the face since 1 Dec 2026: mounted once, nothing beside it.
+  assert.match(PAGE, /bookedSlot=\{teamSlotWith\(faceFacts\)\}/);
   assert.doesNotMatch(PAGE, /MerkadoBudgetLens|budgetSlot=|\bteamSlot=\{/, 'the old lens or a second Booked mount is back on the page');
   assert.equal(takeoverBody().split('{bookedSlot}').length - 1, 1, 'the Booked body is mounted more than once');
   // Booked is just the team (owner 2026-11-02): the body is handed no parts, and the Budget is Home's own page — the

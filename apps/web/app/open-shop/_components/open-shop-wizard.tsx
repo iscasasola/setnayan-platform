@@ -101,6 +101,8 @@ import { COORDINATOR_TRADE_SERVICES, firstCoordinationPick } from '@/lib/coordin
 // 🔵 The supplier blue look (owner 19 Nov: the onboarding wears it) — the dashboard's own token scope, re-used.
 import '@/app/vendor-dashboard/_components/supplier-look.css';
 import { useOpenShopHead } from './open-shop-layer';
+import { InBusinessSinceInput } from '@/app/_components/in-business-since-input';
+import { IN_BUSINESS_SINCE_HELP, IN_BUSINESS_SINCE_LABEL, inBusinessSinceLine, parseInBusinessSince } from '@/lib/in-business-since';
 
 /**
  * The supplier sign-up door — `/open-shop`. 🚪 SINCE 19 NOV 2026 IT IS DOOR B OF THE ONE SUPPLIER ONBOARDING (owner
@@ -121,7 +123,8 @@ import { useOpenShopHead } from './open-shop-layer';
  *
  * ── THE CONTRACT IS PROTOTYPE v16 (owner, 6 Nov: "those are the last fixes") ──────────────────────────────────────
  * `prototypes/open_shop_redesign_2026-11-06/open-shop-redesign-v16.html` in the specs repo, its "Click through it".
- * DECISION_LOG 2026-11-06: "FOUR CALLS ANSWERED" (account LAST; "In business since" and the logo leave the door; events
+ * DECISION_LOG 2026-11-06: "FOUR CALLS ANSWERED" (account LAST; "In business since" and the logo leave the door — the
+ * year came BACK on 1 Dec 2026, owner "Ask it in signup", DECISION_LOG 48fb86cf, as a Check your shop row; events
  * as photo tiles), "EVERY EVENT TYPE STARTS TICKED", "REDESIGN APPROVED" (every error under its own box), "SERVICES
  * SIT TOGETHER, A METER NAMES THE PLAN", "THE PLAN METER COUNTS CATEGORIES AND SERVICES PER CATEGORY". The v16 fixes:
  *   ① a third and fourth category always add (frame → tile → row); the card a pick lands in scrolls in and flashes;
@@ -162,6 +165,7 @@ const SHEET_TITLE: Partial<Record<CheckFact, string>> = {
   where: 'Where you are',
   contact: 'Contact person',
   number: 'Contact number',
+  since: IN_BUSINESS_SINCE_LABEL,
 };
 
 export function OpenShopWizard({
@@ -264,6 +268,8 @@ export function OpenShopWizard({
     contactPosition: string;
     contactPhone: string;
     contactEmail: string;
+    /** 🗓 The shop's saved year (`in_business_since_year`), '' when none — owner 1 Dec 2026, "Ask it in signup". */
+    inBusinessSince?: string;
   };
   error?: string;
   /** W1-B3 — a fresh value on every server render that carries `?error=` (the page stamps it), so a refusal that comes
@@ -453,6 +459,9 @@ export function OpenShopWizard({
   const [confirmedCity, setConfirmedCity] = useState<string | null>(null);
   // 🪪 The typed name wins (owner 13 Nov 2026): a saved/typed name first, the account's only when nothing was typed.
   const [who, setWho] = useState(titleCasePersonName(shopOwnerNameOf(defaults.contactName, accountName) ?? ''));
+  // 🗓 "In business since" as typed (owner 1 Dec 2026, "Ask it in signup" — DECISION_LOG 48fb86cf): the basic-setup
+  // hold counts it, so the door asks it on Check your shop and a missing year holds Continue.
+  const [since, setSince] = useState(defaults.inBusinessSince ?? '');
   // F-W1-13: a different account → "Contact" in the glance follows it (the box itself is remounted by `accountKey`).
   const seenAccount = useRef(accountKey);
   useEffect(() => {
@@ -593,6 +602,10 @@ export function OpenShopWizard({
       // The box's own sentence (owner 2026-11-07): "Use 9XX XXX YYYY, or a landline like 2 8XXX YYYY."
       if (!isPhPhone(readBox('contact_phone'))) return OPEN_SHOP_PHONE_BOX_ERROR;
       return null;
+    }
+    // 🗓 The writer's own range (`parseInBusinessSince`) — the server refuses the same.
+    if (fact === 'since') {
+      return parseInBusinessSince(readBox('in_business_since_year'), new Date().getFullYear()) ? null : OPEN_SHOP_ERRORS.inBusinessSince;
     }
     return null; // package · pay — the self-serve door draws neither
   };
@@ -838,6 +851,7 @@ export function OpenShopWizard({
           phone: read('contact_phone'),
           email: read('contact_email'),
           name: read('contact_name'),
+          since: read('in_business_since_year'),
           address,
           // The address box's own hidden field (`AddressPreview` renders it, not this file).
           ...(at && 'atSubmit' in at ? { atSubmit: true, slug: formRef.current?.querySelector<HTMLInputElement>('input[name="business_slug"]')?.value ?? '' } : {}),
@@ -875,6 +889,7 @@ export function OpenShopWizard({
       write('contact_email', d.email);
       write('contact_position', d.position);
       write('contact_name', d.name ?? '');
+      write('in_business_since_year', d.since ?? '');
       return;
     }
     if (d.shopName) setShopName(d.shopName);
@@ -903,6 +918,10 @@ export function OpenShopWizard({
     if (d.name) {
       write('contact_name', d.name);
       setWho(d.name);
+    }
+    if (d.since) {
+      write('in_business_since_year', d.since);
+      setSince(d.since);
     }
     if (d.address) setRestoredAddress(d.address);
     // Parked at submit: the server's `?step=` already names the step that owns the refusal — keep it. The address it
@@ -973,6 +992,8 @@ export function OpenShopWizard({
   };
   const [title, line] = heads[step];
   const phoneOk = phoneBoxState(phoneDigits, true).state === 'ok';
+  const thisYear = new Date().getFullYear();
+  const sinceLine = inBusinessSinceLine(parseInBusinessSince(since, thisYear), thisYear);
 
   const signInLine = guest ? (
     <>
@@ -1052,6 +1073,7 @@ export function OpenShopWizard({
       where: confirmedCity,
       contact: who.trim() || null,
       number: phoneOk ? `+63 ${formatPhoneDigits(phoneDigits)}` : null,
+      since: sinceLine,
       pay: null,
     },
     SELF_SERVE_LATER,
@@ -1081,6 +1103,7 @@ export function OpenShopWizard({
     events: 'Couples find you by event.',
     where: 'Type your address; the pin follows.',
     contact: 'Who couples will talk to.',
+    since: `${IN_BUSINESS_SINCE_HELP}.`,
   };
   /** The head every fact sheet wears: the grab bar, its name and line. Save is at its foot (`sheetFoot`). */
   const sheetHead = (fact: CheckFact) =>
@@ -1715,6 +1738,30 @@ export function OpenShopWizard({
                 <PhoneField digits={phoneDigits} onDigits={setPhoneDigits} error={errorFor('contact_phone')} />
               </div>
               {sheetFoot('number')}
+            </div>
+
+            {/* ③ In business since — its own sheet (owner 1 Dec 2026, "Ask it in signup"; DECISION_LOG 48fb86cf). The
+                SAME box Your details draws (`InBusinessSinceInput`), posting `in_business_since_year`. */}
+            <div
+              className={inSheet('since') ? sheetClass : 'hidden'}
+              style={sheetStyle('since')}
+              data-onboarding-fact="since" {...sheetProps('since')}
+            >
+              {sheetHead('since')}
+              <label className="block max-w-[620px] space-y-1">
+                <span className="block text-sm font-medium" style={{ color: 'var(--m-ink)' }}>
+                  Year you started
+                </span>
+                <InBusinessSinceInput
+                  id="open-shop-in_business_since_year"
+                  defaultValue={defaults.inBusinessSince ?? ''}
+                  onInput={(e) => setSince(e.currentTarget.value)}
+                  invalid={Boolean(errorFor('in_business_since_year'))}
+                  describedBy={describedBy('in_business_since_year')}
+                />
+                {fieldError('in_business_since_year')}
+              </label>
+              {sheetFoot('since')}
             </div>
 
             {/* 2 · Create your account (SECOND) — signed out, the email + password open in place once "Continue with

@@ -317,6 +317,8 @@ async function OpenShopStreamed({
         contactPosition: row?.business_owner_position ?? '',
         contactPhone: row?.contact_phone ?? '',
         contactEmail: row?.contact_email ?? user?.email ?? '',
+        // 🗓 Owner 1 Dec 2026, "Ask it in signup": a re-run shows the year the shop already has.
+        inBusinessSince: row?.in_business_since_year ? String(row.in_business_since_year) : '',
       }}
       guest={guest}
       // 🧭 `?as=coordinator` (the For Coordinators page's button): step 2 opens on the coordination services, read

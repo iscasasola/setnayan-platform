@@ -26,6 +26,7 @@ import { findFairHits } from '@/lib/fair-presentation';
 import type { ClaimWord } from '@/lib/service-card-checks';
 import { FairNote } from '@/app/_components/fair-note';
 import { IN_BUSINESS_SINCE_HELP, IN_BUSINESS_SINCE_LABEL, inBusinessSinceLine } from '@/lib/in-business-since';
+import { InBusinessSinceInput } from '@/app/_components/in-business-since-input';
 import { mapControlsLeaveTabOrder } from '@/lib/map-controls-leave-tab-order';
 
 type LeafletModule = typeof import('leaflet');
@@ -67,8 +68,6 @@ export type ProfileFieldData = {
    */
   fairWords?: ClaimWord[] | null;
 };
-
-const CURRENT_YEAR = new Date().getFullYear();
 
 /**
  * Fields whose editor is a single plain input (text / tel / email / number).
@@ -969,17 +968,7 @@ function PlainInput({
       );
     case 'in_business_since_year':
       return (
-        <input
-          id="in_business_since_year"
-          name="in_business_since_year"
-          type="number"
-          min={1900}
-          max={CURRENT_YEAR}
-          onInput={onDirty}
-          defaultValue={data.in_business_since_year}
-          placeholder="2017"
-          className="input-field"
-        />
+        <InBusinessSinceInput id="in_business_since_year" onInput={onDirty} defaultValue={data.in_business_since_year} />
       );
     default:
       return null;

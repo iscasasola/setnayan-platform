@@ -19,6 +19,7 @@
 
 /** The five screens, in the approved order. The account is SECOND (owner: "Create account (second, not last)"). */
 import { TIER_LABEL, VENDOR_TIERS, type VendorTier } from './vendor-tier-caps';
+import { IN_BUSINESS_SINCE_LABEL } from './in-business-since';
 
 export const ONBOARDING_SCREENS = ['open', 'account', 'check', 'card', 'done'] as const;
 export type OnboardingScreen = (typeof ONBOARDING_SCREENS)[number];
@@ -109,7 +110,7 @@ export const LOOKS_RIGHT = 'Looks right';
  * Every fact a "Your shop" list can draw. Each door draws its own subset in the drawing's order: Door B/C
  * (`SELF_SERVE_FACTS`, PB3) and Door A (P3 — the couple's record, with what was booked and how they pay).
  */
-export const CHECK_FACTS = ['name', 'categories', 'events', 'where', 'contact', 'number', 'package', 'pay'] as const;
+export const CHECK_FACTS = ['name', 'categories', 'events', 'where', 'contact', 'number', 'since', 'package', 'pay'] as const;
 export type CheckFact = (typeof CHECK_FACTS)[number];
 
 /** The row labels — the drawing's short words (PB3 / P3), not the old step titles. */
@@ -120,6 +121,8 @@ export const CHECK_FACT_LABEL: Readonly<Record<CheckFact, string>> = {
   where: 'Where',
   contact: 'Contact',
   number: 'Number',
+  // 🗓 Owner 1 Dec 2026, "Ask it in signup" (DECISION_LOG 48fb86cf): the year the basic-setup hold counts.
+  since: IN_BUSINESS_SINCE_LABEL,
   package: 'Booked',
   pay: 'They pay you',
 };
@@ -129,15 +132,19 @@ export const CHECK_FACT_EMPTY: Readonly<Partial<Record<CheckFact, string>>> = {
   events: 'Add the events you serve',
   where: 'Add your address',
   number: 'Add a number',
+  since: 'Add the year you started',
   pay: 'GCash, bank or cash',
 };
 export const checkFactEmpty = (fact: CheckFact) => CHECK_FACT_EMPTY[fact] ?? 'Add';
 
 /**
- * PB3's rows, in its order: Shop name · Services · Events · Where · Contact · Number · They pay you. "They pay you" is
- * marked Later — the self-serve door asks for no pay details (they are added in the shop), so it never holds Continue.
+ * PB3's rows, in its order: Shop name · Services · Events · Where · Contact · Number · In business since · They pay you.
+ * "They pay you" is marked Later — the self-serve door asks for no pay details (they are added in the shop), so it never
+ * holds Continue. "In business since" (owner 1 Dec 2026, "Ask it in signup" — DECISION_LOG 48fb86cf) is REQUIRED: the
+ * basic-setup hold (`lib/basic-setup-gate.ts`) counts it, and a door that never asked it locked every new shop out of
+ * its own Shop page.
  */
-export const SELF_SERVE_FACTS: readonly CheckFact[] = ['name', 'categories', 'events', 'where', 'contact', 'number', 'pay'];
+export const SELF_SERVE_FACTS: readonly CheckFact[] = ['name', 'categories', 'events', 'where', 'contact', 'number', 'since', 'pay'];
 /** The self-serve rows that never hold Continue. */
 export const SELF_SERVE_LATER: readonly CheckFact[] = ['pay'];
 /** PB3's line under the list. */
@@ -176,6 +183,7 @@ export const FIELD_FACT: Readonly<Record<string, CheckFact>> = {
   events: 'events',
   location: 'where',
   contact_phone: 'number',
+  in_business_since_year: 'since',
 };
 
 /* ───────────────────────── ③ the first service card ───────────────────────── */

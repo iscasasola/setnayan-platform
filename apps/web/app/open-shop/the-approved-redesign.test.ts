@@ -107,8 +107,15 @@ test('five screens in the approved order, the account SECOND (supplier onboardin
   const account = WIZARD.slice(WIZARD.indexOf("step === ACCOUNT_STEP ? 'space-y-4'"), WIZARD.indexOf('data-onboarding-check'));
   for (const name of ['contact_email', 'password']) assert.match(account, new RegExp(`name="${name}"`));
   assert.match(account, /name=\{TERMS_FIELD\}/);
-  // Gone from the door: the logo upload, "In business since", any role LIST (none exists to reuse).
-  assert.doesNotMatch(WIZARD, /<FileUpload\b|in_business_since_year/);
+  // Gone from the door: the logo upload, any role LIST (none exists to reuse).
+  assert.doesNotMatch(WIZARD, /<FileUpload\b/);
+  // 🗓 FLIPPED 1 Dec 2026 — owner "Ask it in signup" (DECISION_LOG 48fb86cf). "In business since" left the door on
+  // 6 Nov, but the basic-setup hold (`lib/basic-setup-gate.ts`) still counts it, so every new shop opened locked out
+  // of its own Shop page. It is back as a REQUIRED row of Check your shop, drawn with Your details' own box.
+  assert.match(fact('since'), /<InBusinessSinceInput\b/);
+  assert.match(fact('since'), /id="open-shop-in_business_since_year"/);
+  assert.match(read('app/_components/in-business-since-input.tsx'), /name="in_business_since_year"/);
+  assert.match(read('app/vendor-dashboard/shop/_components/editable-row.tsx'), /<InBusinessSinceInput\b/, 'Your details draws its own year box again');
   // No role LIST either: the ONE dropdown on the door is Door C's coordination service (owner 19 Nov).
   assert.equal((WIZARD.match(/<PickMenu\b/g) ?? []).length, 1, 'a second dropdown appeared on the door');
   // PC1 (20 Nov): the "What you do · Coordination · Picked" row sits above it — a row, not a second control.
@@ -132,6 +139,7 @@ test('the server runs the same order, and refuses what the browser refuses', () 
     'OPEN_SHOP_ERRORS.extraEvents',
     'locationStepError({',
     'OPEN_SHOP_ERRORS.contactName',
+    'OPEN_SHOP_ERRORS.inBusinessSince',
     'await createVendorAccountForShop(',
   ].map(i);
   assert.deepEqual([...order].sort((a, b) => a - b), order, 'becomeVendor checks the fields out of screen order');

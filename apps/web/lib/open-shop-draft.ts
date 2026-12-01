@@ -60,6 +60,8 @@ export type OpenShopDraft = {
    *  deploy, and Google / Apple, bring back the two boxes the old draft dropped. Optional: an older draft has none. */
   name?: string;
   address?: string;
+  /** 🗓 "In business since" as typed (owner 1 Dec 2026, "Ask it in signup") — four digits only. Optional. */
+  since?: string;
   /** 🧺 The services added under the main (owner 2026-11-06, prototype v7/v8) — `events: null` = "Same events as the
    *  main". Optional: an older draft has none. Keys only; the server re-resolves every one on submit. */
   added?: { key: string; label: string; events: string[] | null }[];
@@ -139,6 +141,7 @@ export function serializeOpenShopDraft(d: OpenShopDraftInput, now: number = Date
     ...(d.slug ? { slug: str(d.slug, MAX.slug) } : {}),
     ...(d.name ? { name: str(d.name, MAX.name) } : {}),
     ...(d.address ? { address: str(d.address, MAX.address) } : {}),
+    ...(sinceOf(d.since) ? { since: sinceOf(d.since) } : {}),
     ...(d.added && d.added.length ? { added: addedList(d.added) } : {}),
     ...(d.evOff && Object.keys(d.evOff).length ? { evOff: listMap(d.evOff) } : {}),
     ...(d.specialties && Object.keys(d.specialties).length ? { specialties: specialtyMap(d.specialties) } : {}),
@@ -185,12 +188,18 @@ export function parseOpenShopDraft(raw: string | null | undefined, now: number =
     ...(typeof d.slug === 'string' && d.slug ? { slug: d.slug.slice(0, MAX.slug) } : {}),
     ...(typeof d.name === 'string' && d.name ? { name: d.name.slice(0, MAX.name) } : {}),
     ...(typeof d.address === 'string' && d.address ? { address: d.address.slice(0, MAX.address) } : {}),
+    ...(sinceOf(d.since) ? { since: sinceOf(d.since) } : {}),
     ...(Array.isArray(d.added) && d.added.length ? { added: addedList(d.added) } : {}),
     ...(d.evOff && typeof d.evOff === 'object' ? { evOff: listMap(d.evOff) } : {}),
     ...(d.specialties && typeof d.specialties === 'object' ? { specialties: specialtyMap(d.specialties) } : {}),
     ...(d.planAgreed === true ? { planAgreed: true } : {}),
     ...(d.card && typeof d.card === 'object' ? { card: cardOf(d.card) } : {}),
   };
+}
+
+/** The typed year, shape-checked both ways — four digits or nothing (the server's `parseInBusinessSince` judges it). */
+function sinceOf(v: unknown): string {
+  return typeof v === 'string' && /^\d{4}$/.test(v.trim()) ? v.trim() : '';
 }
 
 /** The first card, shape-checked both ways — a name, digits for the price, one of the three ways. */

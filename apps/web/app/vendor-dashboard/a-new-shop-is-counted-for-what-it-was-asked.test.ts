@@ -39,16 +39,16 @@ const code = (rel: string) => stripComments(readFileSync(join(WEB, rel), 'utf8')
 
 /* ─── 1 · EST, ASKED ONCE ON STEP 2 ─────────────────────────────────────── */
 
-// 🔁 RETARGETED 2026-11-06 — owner, "SUPPLIER SIGN-UP REDESIGN — FOUR CALLS ANSWERED": "In business since" LEAVES the
-// sign-up door (Your details on Today asks it, with the same dropdown). The door must not ask it again; the choices
-// and the parser it uses everywhere are still pinned, and the action still never moves a year a shop already has.
-test('1 · "In business since" is off the sign-up door; its choices are "Just starting" first, never a year twice', () => {
+// 🔁 RETARGETED AGAIN 1 Dec 2026 — owner, "Ask it in signup" (DECISION_LOG 48fb86cf). On 2026-11-06 the year LEFT the
+// sign-up door, but the basic-setup hold still counted it, so every new shop was locked out of its own Shop page. It
+// is back, ONCE, as a required row of Check your shop with Your details' own box; the parser and the "written once"
+// rule below are unchanged.
+test('1 · "In business since" is asked ONCE on the sign-up door (Check your shop), with Your details’ own box', () => {
   const wizard = code('app/open-shop/_components/open-shop-wizard.tsx');
-  // 🚪 19 Nov: what you do is on the first screen ("Open your shop") — the services panel, read by its own hook.
-  const at = wizard.indexOf('data-onboarding-fact="categories"');
-  const step2 = wizard.slice(at, wizard.indexOf('data-onboarding-fact="events"'));
-  assert.ok(at > 0 && step2.length > 500, 'anti-vacuity: the What you do panel not found in the wizard');
-  assert.doesNotMatch(wizard, /in_business_since_year|sinceChoices|In business since/, 'the year is back on the sign-up door');
+  const at = wizard.indexOf('data-onboarding-fact="since"');
+  assert.ok(at > 0, 'the year is off the sign-up door again — every new shop opens held');
+  assert.equal((wizard.match(/<InBusinessSinceInput\b/g) ?? []).length, 1, 'the door asks the year more than once');
+  assert.doesNotMatch(wizard, /sinceChoices/, 'a second, hand-made year control on the door');
 
   const choices = inBusinessSinceChoices(2026);
   assert.deepEqual(choices[0], { key: '2026', label: 'Just starting' });

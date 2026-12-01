@@ -417,6 +417,11 @@ export async function becomeVendor(formData: FormData): Promise<void> {
     redirect(
       '/open-shop?step=3&error=' + encodeURIComponent(OPEN_SHOP_ERRORS.contactPhoneNotPh),
     );
+  // 🗓 "In business since" (owner 1 Dec 2026, "Ask it in signup" — DECISION_LOG 48fb86cf): Check your shop asks it,
+  // and the basic-setup hold (`lib/basic-setup-gate.ts`) counts it — a shop opened without it was locked out of its own
+  // Shop page. Same range as the writer below (`parseInBusinessSince`).
+  if (!parseInBusinessSince(formData.get('in_business_since_year'), new Date().getFullYear()))
+    redirect('/open-shop?step=3&error=' + encodeURIComponent(OPEN_SHOP_ERRORS.inBusinessSince));
   // ⑤ The email is the account step's (5 · Your account, prototype v16) — name and number are 4 · About you.
   if (!contactEmail)
     redirect('/open-shop?step=2&error=' + encodeURIComponent(OPEN_SHOP_ERRORS.contactEmail));
@@ -715,8 +720,8 @@ export async function becomeVendor(formData: FormData): Promise<void> {
   // name the admin approves (`tg_vendor_profiles_generate_business_slug` runs on that UPDATE of business_name).
   if (chosenSlug && !existing?.business_slug && !claimsHeldName) patch.business_slug = chosenSlug;
   if (contactPosition) patch.business_owner_position = contactPosition;
-  // "In business since" — asked on step 2 (owner 2026-10-22, journey_fixes Supplier 2 · A). Optional, and
-  // written ONCE: a year already on the shop is never moved from here, because changing it is what clears
+  // "In business since" — asked on Check your shop (owner 1 Dec 2026, "Ask it in signup"; refused above when missing),
+  // and written ONCE: a year already on the shop is never moved from here, because changing it is what clears
   // the DTI experience check (`updateVendorProfileField`), and that belongs to Your details, not a re-run.
   const sinceYear = parseInBusinessSince(formData.get('in_business_since_year'), new Date().getFullYear());
   if (sinceYear && !(existing as { in_business_since_year?: number | null } | null)?.in_business_since_year) {

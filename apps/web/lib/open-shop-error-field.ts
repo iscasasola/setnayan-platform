@@ -22,6 +22,7 @@ export type OpenShopField =
   | 'location'
   | 'contact_name'
   | 'contact_phone'
+  | 'in_business_since_year'
   | 'contact_email'
   | 'password'
   | 'terms'
@@ -43,6 +44,7 @@ const OWNER: ReadonlyArray<readonly [string, OpenShopField]> = [
   [OPEN_SHOP_ERRORS.contactPhone, 'contact_phone'],
   [OPEN_SHOP_ERRORS.contactPhoneNotPh, 'contact_phone'],
   [OPEN_SHOP_PHONE_BOX_ERROR, 'contact_phone'],
+  [OPEN_SHOP_ERRORS.inBusinessSince, 'in_business_since_year'],
   [OPEN_SHOP_ERRORS.contactEmail, 'contact_email'],
   [OPEN_SHOP_ACCOUNT_ERRORS.blacklisted, 'contact_email'],
   [OPEN_SHOP_ACCOUNT_ERRORS.emailTaken, 'contact_email'],
@@ -79,6 +81,7 @@ export const OPEN_SHOP_FIELD_STEP: Readonly<Record<Exclude<OpenShopField, 'submi
   location: 3,
   contact_name: 3,
   contact_phone: 3,
+  in_business_since_year: 3,
   // 2 · Create your account — SECOND, never last
   contact_email: 2,
   password: 2,

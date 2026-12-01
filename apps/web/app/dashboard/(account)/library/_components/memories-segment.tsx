@@ -10,7 +10,9 @@ import { PhotosTab } from './photos-tab';
 import { VendorsTab } from './vendors-tab';
 import { EditorialsTab } from './editorials-tab';
 import { ChallengesTab } from './challenges-tab';
-import { memoriesHomeHref, type HomeSeg } from '@/lib/home-segments';
+import { memoriesHomeHref } from '@/lib/home-segments';
+import { getSwitcherData } from '@/app/_components/account-switcher/get-switcher-data';
+import { formatCount } from '@/lib/format-number';
 import { Spotlight } from '@/app/_components/spotlight';
 import { InfoTip } from '@/app/_components/info-tip';
 import { fetchScheduleBlocks } from '@/lib/schedule';
@@ -101,11 +103,8 @@ const ALBUMS_TIP =
  */
 export async function MemoriesSegment({
   searchParams,
-  homeSegs = [],
 }: {
   searchParams: { tab?: string; event?: string };
-  /** Home's sections, in order — the pinned picker's "Home" group. */
-  homeSegs?: readonly HomeSeg[];
 }) {
   const sp = searchParams;
   const active: ViewKey = resolveLibraryView(sp.tab);
@@ -125,9 +124,11 @@ export async function MemoriesSegment({
   // lens that silently renders nothing.
   const lens: LensKey | null = isLens(active) ? active : null;
   // The events list — every event, the shelf's read — feeds the chapters AND the Event dropdown.
-  const [wall, albumsRead] = await Promise.all([
+  const [wall, albumsRead, who] = await Promise.all([
     lens ? getAlaalaWall(user.id) : Promise.resolve(null),
     getPhotosAlbums(user.id),
+    // 👤 The top's small line — your name (the layout's switcher read, remembered per request). Not read = no line.
+    getSwitcherData(user.id).then((d) => d.displayName?.trim() || null, () => null),
   ]);
   // Oldest first — the shelf's order (owner 2026-08-19: "chronological albums of each event").
   const albums = [...albumsRead.albums].sort((a, b) => {
@@ -177,7 +178,12 @@ export async function MemoriesSegment({
         show={show}
         showValue={active}
         download={picked && picked.role === 'couple' && picked.count > 0 ? `/dashboard/${picked.event.event_id}/memories/download-all` : null}
-        homeSegs={homeSegs}
+        who={who}
+        count={
+          albumsRead.albumsMeasured
+            ? `${formatCount(albums.length)} ${albums.length === 1 ? 'event' : 'events'}`
+            : 'Couldn’t count your events'
+        }
       />
       {/* key remount on view change → the body cross-fades in (§ 2d) */}
       <div key={`${active}:${keep ?? ''}`} className="sn-lens-swap mx-auto w-full max-w-3xl">

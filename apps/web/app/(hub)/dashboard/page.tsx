@@ -14,8 +14,21 @@ import { HomeProfile } from '@/app/dashboard/(launcher)/_components/home-profile
 import { HomeFindRow, HomePinnedRow } from '@/app/dashboard/(launcher)/_components/home-pin';
 import { HomeShopSegment } from '@/app/dashboard/(launcher)/_components/home-shop-segment';
 import { Unihome } from '@/app/dashboard/(launcher)/_components/unihome';
-import { readUnihomeDiscover, readUnihomeMemories, readUnihomePeople, readUnihomeShop } from '@/lib/unihome.server';
-import { UNIHOME_EVENTS_ALL, type UnihomeCardMenu, type UnihomeEventCard, type UnihomeEvents } from '@/lib/unihome';
+import { readUnihomeMemories, readUnihomePeople, readUnihomeShop } from '@/lib/unihome.server';
+import {
+  UNIHOME_EVENTS_ALL,
+  parseYoursShow,
+  parseYoursSort,
+  yoursForwardFor,
+  yoursHref,
+  type UnihomeCardMenu,
+  type UnihomeEventCard,
+  type UnihomeEvents,
+  type YoursPhase,
+  type YoursWorth,
+} from '@/lib/unihome';
+import { fetchGuestsByEventMeasured } from '@/lib/guests';
+import { rosterStats } from '@/lib/guest-roster-view';
 import { memoriesKeptFromViewer } from '@/lib/memories-rules';
 import { permissionsWithinWindow } from '@/lib/delegate-access-window';
 import { storyGate } from '@/lib/story-opens-when-untold';
@@ -168,6 +181,11 @@ export default async function HomePage({
     const v = sp[k];
     return Array.isArray(v) ? v[0] : v;
   };
+  // 🔁 Q8 (simpler My Home, 2 Dec 2026): the old full Events board and the Shop section forward to the Yours list —
+  // `?seg=events` → Show = All (`&putaway=1` → Put away), `?seg=shop` → Show = Shops. A `#finished` / `#worth-planning`
+  // fragment rides the redirect and the list opens that view.
+  const forward = one('seg') === 'events' && one('putaway') === '1' ? yoursHref({ show: 'putaway' }) : yoursForwardFor(one('seg'));
+  if (forward) redirect(forward);
   const switcher = await getSwitcherData(user.id).catch(() => null);
   // The shop the section shows: the one you own, else the one you are on the team of (`ownsAShop` admits both — the
   // 21 Oct gate the Shop tab used). No shop to show = no Shop section, never a section that falls back to Events.
@@ -191,22 +209,18 @@ export default async function HomePage({
           inviter_muted: one('inviter_muted'),
           request_error: one('request_error'),
         }}
+        initial={{ show: parseYoursShow(one('show')), sort: parseYoursSort(one('sort')), q: one('q') ?? '' }}
       />
     );
   }
 
-  const [rail, handle, asking, cards, eventCounts] = await Promise.all([
-    resolveRailAccount(),
-    readHomeHandle(user.id),
-    peopleConnectionsEnabled() ? waitingRequestCount(user.id).catch(() => null) : Promise.resolve(null),
-    ownsShop && ownedShop ? readHomeCardCounts(ownedShop.id) : Promise.resolve(null),
-    seg === 'events' ? readHomeEventCounts(user.id) : Promise.resolve(null),
-  ]);
-
-  const body =
-    seg === 'people' ? (
+  // 📄 PEOPLE AND MEMORIES ARE THEIR OWN PAGES (owner 2 Dec 2026, "yes to all 10" answer 8 — DECISION_LOG 2026-12-02
+  // "MY HOME SIMPLER: YES TO ALL 10"; drawing `my_home_simpler_2026-12-02` frame 7): no profile head above them and no
+  // Home sections in their picker — the bar's People and Memories tabs are the way between Home's pages. Each draws its
+  // own top (your name · title · count · sliders · ⚙), so none of the head's reads below are made for them.
+  if (seg === 'people') {
+    return (
       <PeopleSegment
-        homeSegs={segs}
         searchParams={{
           error: one('error'),
           saved: one('saved'),
@@ -218,9 +232,20 @@ export default async function HomePage({
           ask: one('ask'),
         }}
       />
-    ) : seg === 'memories' ? (
-      <MemoriesSegment homeSegs={segs} searchParams={{ tab: one('tab'), event: one('event') }} />
-    ) : seg === 'shop' && ownedShop ? (
+    );
+  }
+  if (seg === 'memories') return <MemoriesSegment searchParams={{ tab: one('tab'), event: one('event') }} />;
+
+  const [rail, handle, asking, cards, eventCounts] = await Promise.all([
+    resolveRailAccount(),
+    readHomeHandle(user.id),
+    peopleConnectionsEnabled() ? waitingRequestCount(user.id).catch(() => null) : Promise.resolve(null),
+    ownsShop && ownedShop ? readHomeCardCounts(ownedShop.id) : Promise.resolve(null),
+    seg === 'events' ? readHomeEventCounts(user.id) : Promise.resolve(null),
+  ]);
+
+  const body =
+    seg === 'shop' && ownedShop ? (
       <HomeShopSegment shop={ownedShop} segs={segs} />
     ) : (
       <EventsBoard
@@ -364,37 +389,39 @@ function publicHost(): string {
   }
 }
 
-/** How many of your events Home draws before "See all →" (the full board holds every one). */
-const UNIHOME_EVENT_CARDS = 3;
-const UNIHOME_INVITED_ROWS = 3;
+/** How many rows get their own poster and photo read (live first); the rest wear their type's scene, read once. */
+const YOURS_POSTER_READS = 24;
+/** How many "Worth planning" days Show & sort lists. */
+const YOURS_WORTH_ROWS = 3;
 
 /**
- * 🏠 UNIHOME v5 — Home's reads (owner-approved 23 Nov 2026; drawing `unihome-v5.html`). ONE batched wait: the
- * membership reads come first only because the landing rule needs them (`landHome`, the board's own rules); every
- * other read is STARTED before that and awaited in the one `Promise.all` after it. Events use the board's own readers
- * and shelf rules (`mergeBoardMemberships` · `splitEventBoard` · `splitPlanningShelves` · `deriveEventView` ·
- * `planningPosters` · `readPlanningProgress`), so a card on Home can never disagree with the same card on the board.
+ * 🏠 MY HOME, SIMPLER — Home's reads (owner-approved 2 Dec 2026, drawing `prototypes/my_home_simpler_2026-12-02/`).
+ * ONE batched wait: the membership reads come first only because the landing rule needs them (`landHome`, the board's
+ * own rules); every other read is STARTED before that and awaited in the one `Promise.all` after it. The rows use the
+ * board's own readers and shelf rules (`mergeBoardMemberships` · `splitEventBoard` · `splitPlanningShelves` ·
+ * `boardFinished` · `deriveEventView` · `planningPosters`), so a row on Home can never disagree with the event it opens.
  */
 async function UnihomeHome({
   userId,
   email,
   switcher,
   sp,
+  initial,
 }: {
   userId: string;
   email: string;
   switcher: SwitcherData | null;
   sp: { hub?: string; request_declined?: string; inviter_muted?: string; request_error?: string };
+  initial: { show: ReturnType<typeof parseYoursShow>; sort: ReturnType<typeof parseYoursSort>; q: string };
 }) {
   const supabase = await createClient();
   // Started now; awaited together below.
-  const handleRead = readHomeHandle(userId);
   const shopRead = readUnihomeShop(switcher, userId);
   const peopleRead = readUnihomePeople(userId);
-  const memoriesRead = readUnihomeMemories(userId);
-  const discoverRead = readUnihomeDiscover();
   const worthRead = readWorthPlanning(userId).catch(() => null);
   const vocabRead = getEventTypeVocab().catch(() => []);
+  // ⚙ My Home's @handle and Public page (frame 4). It stamps a just-made username seen, and the view says it once.
+  const handleRead = readHomeHandle(userId).catch(() => null);
 
   const membership = (m: 'couple' | 'guest' | 'coordinator') =>
     fetchUserEventsOrReconnect(supabase, userId, m).catch((err: unknown) => {
@@ -414,24 +441,34 @@ async function UnihomeHome({
   const active = organiserEvents.filter((e) => !e.archived);
   landHome({ sp, boardEvents, active, hasConsole: roles.hasVendorAccess || roles.hasAdminAccess, roles, todayISO });
 
+  // The board's shelves, in its own order: today's on top, then soonest first (undated last); celebrated most recent
+  // first; then put away.
   const { comingUp, finished } = splitEventBoard(boardEvents, todayISO);
-  const { happeningNow, planning } = splitPlanningShelves(comingUp, finished, todayISO);
-  const live = [...happeningNow, ...planning];
-  const running = live.filter((e) => eventStance(e.member_type) !== 'invited');
-  const invitedLive = live.filter((e) => eventStance(e.member_type) === 'invited');
-  const shownCards = running.slice(0, UNIHOME_EVENT_CARDS);
-  const shownInvited = invitedLive.slice(0, UNIHOME_INVITED_ROWS);
-  const shown = [...shownCards, ...shownInvited];
+  const { happeningNow, planning, putAway } = splitPlanningShelves(comingUp, finished, todayISO);
+  const celebrated = boardFinished(finished);
+  const ordered: Array<{ e: EventWithRole; phase: YoursPhase }> = [
+    ...happeningNow.map((e) => ({ e, phase: 'today' as const })),
+    ...planning.map((e) => ({ e, phase: 'ahead' as const })),
+    ...celebrated.map((e) => ({ e, phase: 'celebrated' as const })),
+    ...putAway.map((e) => ({ e, phase: 'putaway' as const })),
+  ];
+  const all = ordered.map((o) => o.e);
+  const pictured = all.slice(0, YOURS_POSTER_READS);
+  // The photo: the first event ahead you organise or help with (the view draws the same one, `Unihome`).
+  const heroEvent =
+    ordered.find((o) => (o.phase === 'today' || o.phase === 'ahead') && eventStance(o.e.member_type) !== 'invited')?.e ?? null;
+  // Your photos (frame 6) is read only when nothing is ahead — it is the empty list's door, not a part of Home.
+  const memoriesRead = happeningNow.length + planning.length === 0 ? readUnihomeMemories(userId) : Promise.resolve(null);
 
-  // The cards' own reads — the board's: the hero, the poster, the guests' hub, the organiser's progress.
+  // The rows' own reads — the board's: the hero photo, the poster, the guests' hub.
   const ownHeroRead = (async (): Promise<Map<string, string>> => {
     const out = new Map<string, string>();
-    if (shown.length === 0) return out;
+    if (pictured.length === 0) return out;
     try {
       const { data, error } = await supabase
         .from('events')
         .select('event_id, landing_page_hero_image_url')
-        .in('event_id', shown.map((e) => e.event_id))
+        .in('event_id', pictured.map((e) => e.event_id))
         .not('landing_page_hero_image_url', 'is', null);
       if (error) {
         logQueryError('Unihome (hero SELECT)', error, { user_id: userId }, 'graceful_degrade');
@@ -448,11 +485,11 @@ async function UnihomeHome({
     }
     return out;
   })();
-  const posterRead = planningPosters(supabase, shown, ownHeroRead, userId);
-  // 👁 The Event Hub button — drawn only where guests can open the hub: a slug, and the page Public or Unlisted (the
-  // board's rule, `hubUrlById`), for every card on Home whichever side of it you stand on.
+  const posterRead = planningPosters(supabase, pictured, ownHeroRead, userId);
+  // 👁 An invited row opens the Event Hub — only where guests can open it: a slug, and the page Public or Unlisted (the
+  // board's rule, `hubUrlById`).
   const hubRead = (async (): Promise<Map<string, string>> => {
-    const withSlug = shown.filter((e) => e.slug);
+    const withSlug = all.filter((e) => e.slug && eventStance(e.member_type) === 'invited');
     if (withSlug.length === 0) return new Map();
     const { data, error } = await supabase
       .from('events')
@@ -469,10 +506,10 @@ async function UnihomeHome({
     );
     return new Map(withSlug.filter((e) => open.has(e.event_id)).map((e) => [e.event_id, publicEventPath(e.slug as string)]));
   })().catch(() => new Map<string, string>());
-  // 📋 The tap menu's Memories row for a HELPER follows their Photos grant (Add 40) — the Memories page's own rule
+  // 📋 The ⋯ menu's Memories row for a HELPER follows their Photos grant — the Memories page's own rule
   // (`memoriesKeptFromViewer`), asked of their live, accepted seats in one read. A refused read draws no Memories row:
   // showing less than they have is recoverable, a door that refuses is not.
-  const helperIds = shownCards.filter((e) => eventStance(e.member_type) === 'helper').map((e) => e.event_id);
+  const helperIds = all.filter((e) => eventStance(e.member_type) === 'helper').map((e) => e.event_id);
   const helperGrantRead = (async (): Promise<Map<string, ModeratorPermissions | null>> => {
     if (helperIds.length === 0) return new Map();
     const { data, error } = await supabase
@@ -490,52 +527,35 @@ async function UnihomeHome({
       ((data ?? []) as Array<{ event_id: string; permissions_json: ModeratorPermissions | null }>).map((r) => [r.event_id, r.permissions_json ?? null]),
     );
   })().catch(() => new Map<string, ModeratorPermissions | null>());
-  const progressRead = Promise.all(
-    shownCards
-      .filter((e) => e.member_type === 'couple')
-      .map(async (e): Promise<[string, { done: number; total: number } | null]> => {
-        try {
-          const p = await readPlanningProgress(
-            supabase,
-            e.event_id,
-            {
-              event_type: e.event_type ?? null,
-              event_date: e.event_date ?? null,
-              date_candidates: e.date_candidates ?? null,
-              date_window_start: e.date_window_start ?? null,
-              created_at: e.created_at ?? null,
-            },
-            new Date(`${todayISO}T12:00:00`),
-          );
-          return [e.event_id, p ? { done: p.done, total: p.total } : null];
-        } catch {
-          return [e.event_id, null];
-        }
-      }),
-  );
+  // 👥 The photo's "N coming" — the Guests summary's own count (`rosterStats().yes` over the measured list), for the
+  // organiser only. A read that did not measure is SAID ("Couldn't read guests"), never 0.
+  const comingRead: Promise<number | 'unread' | null> =
+    heroEvent && heroEvent.member_type === 'couple'
+      ? fetchGuestsByEventMeasured(supabase, heroEvent.event_id)
+          .then((r) => (r.measured ? rosterStats(r.rows).yes : ('unread' as const)))
+          .catch(() => 'unread' as const)
+      : Promise.resolve(null);
 
   // ─── HOME'S ONE WAIT ─────────────────────────────────────────────────────
-  const [handle, shop, people, memories, discover, worth, vocab, ownHero, posters, hubs, progress, helperGrants] = await Promise.all([
-    handleRead,
+  const [shop, people, memories, worth, vocab, ownHero, posters, hubs, helperGrants, coming, handle] = await Promise.all([
     shopRead,
     peopleRead,
     memoriesRead,
-    discoverRead,
     worthRead,
     vocabRead,
     ownHeroRead,
     posterRead,
     hubRead,
-    progressRead,
     helperGrantRead,
+    comingRead,
+    handleRead,
   ]);
   const typeHero = new Map(vocab.map((t) => [t.key, eventTypePhotoSrc(t)]));
-  const progressById = new Map(progress);
 
   /*
-    📋 THE CARD'S TAP MENU (owner-approved 25 Nov 2026, brief Add 40): Dashboard · Event Hub · Chat · Memories ·
-    Publish Story · Delete. The Event Hub row is the hub ITSELF for anyone who runs the event — no Public/Unlisted gate,
-    because a private hub admits its signed-in host; only an event with no address yet draws it disabled.
+    📋 THE ROW'S ⋯ MENU (simpler My Home, frame 2): Event Hub · Chat · Memories · Publish Story · Put away. The Event Hub
+    row is the hub ITSELF for anyone who runs the event — no Public/Unlisted gate, because a private hub admits its
+    signed-in host; only an event with no address yet draws it disabled. "Open Dashboard" left the menu: the row is it.
   */
   const cardMenu = (e: EventWithRole, stance: EventStance): UnihomeCardMenu => {
     const organiser = stance === 'organiser';
@@ -560,14 +580,14 @@ async function UnihomeHome({
             open: storyGate({ event_date: e.event_date, event_end_date: e.event_end_date ?? null, archived: e.archived }).open,
           }
         : null,
+      canPutAway: organiser,
       canDelete: organiser,
     };
   };
 
-  const toCard = (e: EventWithRole): UnihomeEventCard => {
-    const v = deriveEventView(e, null, false, todayISO);
+  const toCard = ({ e, phase }: { e: EventWithRole; phase: YoursPhase }): UnihomeEventCard => {
+    const v = deriveEventView(e, null, phase === 'celebrated', todayISO);
     const stance = v.stance ?? 'invited';
-    const p = progressById.get(e.event_id);
     return {
       key: e.event_id,
       eventId: e.event_id,
@@ -575,17 +595,18 @@ async function UnihomeHome({
       kind: v.badge,
       title: e.display_name,
       when: v.dateMeta,
+      day: v.dateLabel,
       countdown: v.countdown,
-      progress:
-        e.member_type !== 'couple'
-          ? null
-          : p === undefined
-            ? null
-            : p === null
-              ? 'Couldn’t read your progress'
-              : p.total > 0
-                ? `${formatCount(p.done)} of ${formatCount(p.total)} done`
-                : null,
+      daysLeft: v.daysLeft,
+      facts: { key: e.event_id, title: e.display_name, stance, phase, dateISO: e.event_date?.slice(0, 10) ?? null },
+      /*
+        🔢 Q4 "N need you" = the event's OWN Today count (`buildEventToday(...).count`, lib/event-today.ts). It is
+        built from the event dashboard's whole read (money, guests, plan, schedule, suppliers, asks, put-offs), which
+        lives in `app/dashboard/[eventId]/page.tsx` and has no shared reader yet. Until that reader exists the figure is
+        NOT MEASURED here — and an unmeasured figure is not drawn (never a 0, never a second count of Home's own).
+      */
+      needYou: null,
+      coming: heroEvent && e.event_id === heroEvent.event_id ? coming : null,
       dashboardHref: stance === 'invited' ? null : v.href,
       hubUrl: hubs.get(e.event_id) ?? null,
       scene: {
@@ -599,13 +620,23 @@ async function UnihomeHome({
     };
   };
 
-  const next = worth?.moments[0] ?? null;
+  const worthRows: YoursWorth[] | 'unread' =
+    worth === null || (worth.readFailed && worth.moments.length === 0)
+      ? 'unread'
+      : worth.moments.slice(0, YOURS_WORTH_ROWS).map((m, i) => ({
+          key: `${m.dateISO}:${m.label}:${i}`,
+          label: m.label,
+          day: worthPlanningDay(m.dateISO),
+          href: m.createEventType ? `/dashboard/create-event?event_type=${encodeURIComponent(m.createEventType)}` : '/dashboard/create-event',
+          celebrationISO: m.dateISO ?? null,
+          forSelf: m.forSelf === true,
+          age: m.age ?? null,
+        }));
   const events: UnihomeEvents = {
-    cards: shownCards.map(toCard),
-    invited: shownInvited.map(toCard),
-    more: Math.max(0, running.length - shownCards.length) + Math.max(0, invitedLive.length - shownInvited.length),
-    counts: refusedAny ? null : { planning: planningCountOf(live), celebrated: boardFinished(finished).length },
-    worth: worth === null || (worth.readFailed && !next) ? 'unread' : next ? { label: next.label, day: worthPlanningDay(next.dateISO) } : null,
+    rows: ordered.map(toCard),
+    counted: !refusedAny,
+    planning: planningCountOf([...happeningNow, ...planning]),
+    worth: worthRows,
   };
   const name = switcher?.displayName?.trim() || email.replace(/@.*$/, '') || 'You';
 
@@ -613,15 +644,15 @@ async function UnihomeHome({
     <>
       <Spotlight tourKey="customer_account_bar_v2" after="host_spotlight_v1" />
       <Unihome
-        me={{ name, photoUrl: switcher?.photoUrl ?? null, photoFrame: switcher?.photoFrame ?? null }}
-        handle={handle}
-        host={publicHost()}
+        me={{ name }}
         switcher={switcher}
+        handle={handle}
+        publicAddress={publicHost()}
         events={events}
         shop={shop}
         people={people}
         memories={memories}
-        discover={discover}
+        initial={initial}
         incoming={
           <IncomingRequests
             flash={sp.request_error === '1' ? 'error' : sp.inviter_muted === '1' ? 'muted' : sp.request_declined === '1' ? 'declined' : null}
@@ -2580,12 +2611,16 @@ function deriveEventView(
   // it shows instead is the one sentence that is true of every kept
   // celebration, in the shelf's own words: it is kept, not graded.
   const keptNote = finished ? 'Kept for good' : null;
+  // 🏠 My Home's quiet row and photo read the countdown's own FIGURE ("16 days", "10 · days") — the same `daysToGo`
+  // number the words above print, never a second count. 0 = the day itself; null = no date ahead.
+  const daysLeft = days == null || days < 0 ? null : days > 1 ? (left?.kind === 'days' ? left.days : null) : days;
   return {
     badge,
     dateLabel,
     place,
     dateMeta,
     countdown,
+    daysLeft,
     status,
     keptNote,
     stance,

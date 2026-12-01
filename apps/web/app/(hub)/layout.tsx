@@ -14,6 +14,8 @@ import { RevealWhatIsSeen } from '@/app/_components/reveal-what-is-seen';
 import { AccountBarSlot } from '@/app/dashboard/(launcher)/_components/account-bar-slot';
 import { accountBarTabs } from '@/lib/account-bar';
 import { discoverOpensHere } from '@/lib/request-platform';
+import { peopleConnectionsEnabled } from '@/lib/people-connections';
+import { waitingRequestCount } from '@/lib/people-roster';
 
 /**
  * ONE LAYOUT FOR HOME AND DISCOVER — route group `(hub)`, covering `/` and `/dashboard` (owner 18 Nov 2026, verbatim:
@@ -118,7 +120,7 @@ export default async function HubLayout({ children }: { children: React.ReactNod
     eventsMeasured: false,
     context: { hasVendor: false, vendorName: null, isAdmin: false, canOpenShop: false, shops: [] },
   };
-  const [shellRes, switcherData, discoverOpen] = await Promise.all([
+  const [shellRes, switcherData, discoverOpen, asking] = await Promise.all([
     getDashboardShell(user.id).catch(() => ({ unreadCount: 0 })),
     getSwitcherData(user.id).catch((err: unknown) => {
       // eslint-disable-next-line no-console
@@ -127,6 +129,9 @@ export default async function HubLayout({ children }: { children: React.ReactNod
     }),
     // Is `/` a door here, or does the app shell bounce it? (lib/request-platform.ts)
     discoverOpensHere(),
+    // 🙋 The People tab's mark (my_home_simpler 2 Dec 2026, frame 7): the people waiting on you, the (account)
+    // layout's same read. Unreadable = null, and the tab draws no mark — never a 0.
+    peopleConnectionsEnabled() ? waitingRequestCount(user.id).catch(() => null) : Promise.resolve(0),
   ]);
 
   return (
@@ -176,6 +181,7 @@ export default async function HubLayout({ children }: { children: React.ReactNod
           tabs={accountBarTabs({ discoverOpen })}
           boundary="tab"
           hasShop={switcherData.context.hasVendor}
+          asking={asking}
         />
         {/* 📲 What the account has, preloaded once the page is idle — the host app for
             the event they host, the supplier app for a shop (owner 2026-10-02, "THE

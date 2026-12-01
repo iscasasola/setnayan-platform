@@ -20,6 +20,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { stripComments } from './strip-comments';
 
 const MOBILE = join(process.cwd(), '..', 'mobile');
 const raw = (rel: string) => readFileSync(join(MOBILE, rel), 'utf8');
@@ -42,7 +43,7 @@ test('2 · Android launches on the same Warm Alabaster as iOS', () => {
 
 test('3 · Android announces sign-in, never the store or push tokens', () => {
   const cfg = raw('capacitor.config.ts');
-  const androidBlock = (/\n  android:\s*\{[\s\S]*?\n  \},/.exec(cfg)?.[0] ?? '').replace(/^\s*\/\/.*$/gm, '');
+  const androidBlock = /\n  android:\s*\{[\s\S]*?\n  \},/.exec(stripComments(cfg))?.[0] ?? '';
   assert.ok(!/appendUserAgent/.test(androidBlock), 'Android has its own user-agent — check it carries no store/push token');
   const global = /\n  appendUserAgent:\s*'([^']+)'/.exec(cfg)?.[1] ?? '';
   assert.match(global, /\bSetnayanSignIn\/1\b/);

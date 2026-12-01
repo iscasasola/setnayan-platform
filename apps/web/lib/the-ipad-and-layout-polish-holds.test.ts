@@ -47,7 +47,12 @@ test('2 · the jump row keeps a tapped icon lit, and the foot lights the last pa
 // lives in ⚙ › Profile now (drawing frame 4, another builder's sheet). Home draws no address, so it cannot break there.
 test('3 · the public address left Home with the profile head (⚙ › Profile holds it)', () => {
   const tsx = read('app/dashboard/(launcher)/_components/unihome.tsx');
-  assert.doesNotMatch(tsx, /handle\.slug|className=\{u\.addr/, 'the public address is back on Home — keep it one unit that never breaks mid-word');
+  // The one exception: the once-only "We made @handle from your name · Change it" line (the read that finds it stamps it
+  // seen, so it must be said on the face). It is a sentence, not the address, and it has a test of its own
+  // (unihome-is-the-drawing 4); cut it out before looking for the address.
+  const once = /\{handle\?\.slug && handle\.justMade \?[\s\S]*?\) : null\}/;
+  assert.match(tsx, once, 'anti-vacuity: the once-only username line moved — re-aim this cut');
+  assert.doesNotMatch(tsx.replace(once, ''), /handle\.slug|className=\{u\.addr/, 'the public address is back on Home — keep it one unit that never breaks mid-word');
 });
 test('4 · the switcher rows draw no "@" mark and no second email', () => {
   // Main moved the other-accounts row into the shared `OtherAccountRow` (the sheet and /login draw it); the rule moved with it.

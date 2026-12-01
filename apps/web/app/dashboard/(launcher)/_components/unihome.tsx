@@ -1,10 +1,11 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { ChevronRight, Plus, Settings, Users } from 'lucide-react';
+import { ChevronRight, Plus, Users } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
-import { AccountSwitcher } from '@/app/_components/account-switcher/account-switcher';
 import type { SwitcherData } from '@/app/_components/account-switcher/get-switcher-data';
 import { MEMORIES_HOME, peopleHomeHref } from '@/lib/home-segments';
+import { HOME_GEAR_HANDLE_HREF } from '@/lib/home-gear';
+import type { HomeHandle } from '@/lib/home-profile.server';
 import { stanceLabel } from '@/lib/event-board';
 import { formatCount } from '@/lib/format-number';
 import type {
@@ -20,6 +21,7 @@ import type {
 import { EventScene } from './event-scene';
 import { EventCardMenu } from './event-card-menu';
 import { YoursList } from './yours-list';
+import { HomeGearSheet } from './home-gear-sheet';
 import u from './unihome.module.css';
 
 /**
@@ -46,8 +48,12 @@ import u from './unihome.module.css';
 
 export type UnihomeViewProps = {
   me: { name: string };
-  /** For ⚙ — the shipped account sheet. null = the switcher read failed: ⚙ goes to Profile & settings instead. */
+  /** The photo and the shops for ⚙ My Home. null = the switcher read failed: ⚙ still opens, with no Shops section read. */
   switcher: SwitcherData | null;
+  /** ⚙ › Profile's @handle and Public page (`readHomeHandle`). null/absent = not read: the sheet says so, never a blank. */
+  handle?: HomeHandle | null;
+  /** The public page's host, as a person would type it ("setnayan.com"). */
+  publicAddress?: string;
   events: UnihomeEvents;
   shop: UnihomeShop;
   people: UnihomePeople;
@@ -374,7 +380,7 @@ function EmptyDoors({ memories }: { memories: UnihomeMemories }) {
 /* ── the page ────────────────────────────────────────────────────────────────────────────────────────────────── */
 
 export function Unihome(props: UnihomeViewProps) {
-  const { me, switcher, events, shop, people, memories, incoming, initial } = props;
+  const { me, switcher, events, shop, people, memories, incoming, initial, handle, publicAddress } = props;
   const rows = events.rows;
   // The photo: the first event ahead that you organise or help with, in the board's order (today's, then soonest).
   const heroCard =
@@ -386,11 +392,14 @@ export function Unihome(props: UnihomeViewProps) {
         <YoursList
           who={me.name}
           gear={
-            switcher ? (
-              <AccountSwitcher data={switcher} trigger="gear" />
-            ) : (
-              <ActionButton tone="neutral" iconOnly icon={<Settings aria-hidden />} label="Settings" name="Profile & settings" href="/dashboard/profile" data-home-gear="" />
-            )
+            /* ⚙ MY HOME (Q6, frame 4): Profile · Public page · Shops · Your story. Billing, Appearance and the rest stay
+               behind the top-right photo (frame 5), so nothing lives in two places. */
+            <HomeGearSheet
+              me={{ name: me.name, photoUrl: switcher?.photoUrl ?? null, photoFrame: switcher?.photoFrame ?? null }}
+              handle={{ slug: handle?.slug ?? null, publicOn: handle?.publicOn ?? null }}
+              publicAddress={publicAddress ?? 'setnayan.com'}
+              shops={switcher}
+            />
           }
           hero={heroCard ? { key: heroCard.key, node: <Hero card={heroCard} /> } : null}
           shopRow={shopRow}
@@ -401,7 +410,21 @@ export function Unihome(props: UnihomeViewProps) {
           planning={events.planning}
           worth={events.worth}
           empty={<EmptyDoors memories={memories} />}
-          incoming={incoming}
+          incoming={
+            <>
+              {/* 🔗 Said ONCE: the username Setnayan made from their name (`readHomeHandle` stamps it seen on this render),
+                  on the face — never only inside the closed ⚙. */}
+              {handle?.slug && handle.justMade ? (
+                <p className={u.made} data-home-username-made="">
+                  We made @{handle.slug} from your name.{' '}
+                  <Link href={HOME_GEAR_HANDLE_HREF} className="inline-flex min-h-11 items-center underline">
+                    Change it
+                  </Link>
+                </p>
+              ) : null}
+              {incoming}
+            </>
+          }
           initial={initial}
         />
       </div>

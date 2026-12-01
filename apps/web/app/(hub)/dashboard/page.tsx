@@ -420,6 +420,8 @@ async function UnihomeHome({
   const peopleRead = readUnihomePeople(userId);
   const worthRead = readWorthPlanning(userId).catch(() => null);
   const vocabRead = getEventTypeVocab().catch(() => []);
+  // ⚙ My Home's @handle and Public page (frame 4). It stamps a just-made username seen, and the view says it once.
+  const handleRead = readHomeHandle(userId).catch(() => null);
 
   const membership = (m: 'couple' | 'guest' | 'coordinator') =>
     fetchUserEventsOrReconnect(supabase, userId, m).catch((err: unknown) => {
@@ -535,7 +537,7 @@ async function UnihomeHome({
       : Promise.resolve(null);
 
   // ─── HOME'S ONE WAIT ─────────────────────────────────────────────────────
-  const [shop, people, memories, worth, vocab, ownHero, posters, hubs, helperGrants, coming] = await Promise.all([
+  const [shop, people, memories, worth, vocab, ownHero, posters, hubs, helperGrants, coming, handle] = await Promise.all([
     shopRead,
     peopleRead,
     memoriesRead,
@@ -546,6 +548,7 @@ async function UnihomeHome({
     hubRead,
     helperGrantRead,
     comingRead,
+    handleRead,
   ]);
   const typeHero = new Map(vocab.map((t) => [t.key, eventTypePhotoSrc(t)]));
 
@@ -643,6 +646,8 @@ async function UnihomeHome({
       <Unihome
         me={{ name }}
         switcher={switcher}
+        handle={handle}
+        publicAddress={publicHost()}
         events={events}
         shop={shop}
         people={people}

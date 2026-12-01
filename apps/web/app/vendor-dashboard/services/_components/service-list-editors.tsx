@@ -372,7 +372,7 @@ export function DiscountsEditor({ initial }: { initial: DiscountDraft[] }) {
                   <input type="hidden" name="discount_type" value={r.discount_type || DISCOUNT_TYPE_KEYS[0]} />
                   <PickMenu
                     label="Discount type"
-                    value={r.discount_type || DISCOUNT_TYPE_KEYS[0]}
+                    value={r.discount_type || DISCOUNT_TYPE_KEYS[0] || null}
                     options={DISCOUNT_TYPE_KEYS.map((key) => ({ key, label: DISCOUNT_TYPE_LABELS[key] }))}
                     onPick={(key) => patch(r.key, { discount_type: key as DiscountType })}
                     dataAttr="data-discount-type"

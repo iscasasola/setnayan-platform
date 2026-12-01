@@ -1,0 +1,27 @@
+{
+  "out": ".",
+  "items": [
+    {
+      "id": "shoptile",
+      "title": "Shop cloth tile · printed at its true size",
+      "line": "A supplier's patterned cloth now prints on the gown from its own repeat tile. A plain cloth asks for no tile.",
+      "stage": "#cbc6be",
+      "labels": ["Before · stock weave", "After · the shop's tile"],
+      "rows": [
+        { "frame": "phone", "before": { "light": "raw/shoptile_plain_375-light.png", "dark": "raw/shoptile_plain_375-dark.png" }, "after": { "light": "raw/shoptile_shop_375-light.png", "dark": "raw/shoptile_shop_375-dark.png" }, "zoom": { "at": [0.38, 0.3, 0.24, 0.18], "scale": 3 } },
+        { "frame": "desktop", "before": { "light": "raw/shoptile_plain_1280-light.png", "dark": "raw/shoptile_plain_1280-dark.png" }, "after": { "light": "raw/shoptile_shop_1280-light.png", "dark": "raw/shoptile_shop_1280-dark.png" }, "crop": [0.1, 0, 0.8, 1], "zoom": { "at": [0.45, 0.3, 0.1, 0.12], "scale": 3 } }
+      ]
+    },
+    {
+      "id": "shoptile-failed",
+      "title": "Shop cloth tile · a tile that does not arrive",
+      "line": "When the tile cannot be loaded, the gown keeps its stock weave and the stage stays up.",
+      "stage": "#cbc6be",
+      "labels": ["Tile arrived", "Tile did not arrive"],
+      "rows": [
+        { "frame": "phone", "before": "raw/shoptile_shop_375-light.png", "after": "raw/shoptilebodyfail_shop_375-light.png" },
+        { "frame": "desktop", "before": "raw/shoptile_shop_1280-light.png", "after": "raw/shoptilebodyfail_shop_1280-light.png", "crop": [0.1, 0, 0.8, 1] }
+      ]
+    }
+  ]
+}

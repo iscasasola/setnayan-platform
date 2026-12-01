@@ -85,6 +85,7 @@ import { gownBraNote, gownLimit, gownSetNumber, gownSnapBustT } from '@/lib/gown
 import { GOWN_SCENES, GOWN_SCENE_IDS, type GownSceneId } from '@/lib/gown/scenes';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { GownStill, GownView } from '@/app/_components/plan3d/kit/gown-view';
+import { gownShopTileOf } from '@/lib/gown/fabric/shop-tile';
 import { GownStageButtons } from '@/app/_components/gown-maker/stage-buttons';
 import { GownDesigner } from '@/app/_components/gown-maker/gown-designer';
 import type { GownPoseName } from '@/lib/gown/motion/poses';
@@ -484,7 +485,7 @@ export default function GownMakerLab({ view, scene: sceneIn, guides, body: bodyI
 }
 
 /** Part 3 (Carmina fabric surfaces): SAMPLE designs that show each piece. Lab sample data only. */
-const LAB_SURFACE_FX = ['effects', 'saver', 'still', 'others', 'photo', 'time'] as const;
+const LAB_SURFACE_FX = ['effects', 'saver', 'still', 'others', 'photo', 'shoptile', 'time'] as const;
 const LAB_SURFACE_LOOKS: Record<(typeof LAB_SURFACE_FX)[number], Partial<GownConfig>> = {
   // Unlined taffeta (light, single cloth): the leg shows faintly; spaghetti straps (the strap shade); folds (the contact shade).
   effects: { fabric: 'taffeta', colour: 'blush', lining: 'none', petti: 'none', straps: 'spaghetti' },
@@ -493,6 +494,8 @@ const LAB_SURFACE_LOOKS: Record<(typeof LAB_SURFACE_FX)[number], Partial<GownCon
   // The veil, the illusion tulle, sheer chiffon sleeves, a tulle overlay and accent straps all take the surface.
   others: { illu: 'neck', neck: 'bateau', sleeve: 'long', sleeveFab: 'chiffon', overlay: 'asym', ovFab: 'tulle', veil: 'chapel', colour: 'blush' },
   photo: { fabric: 'satin', colour: 'ivory' },
+  // A shop's own cloth: the stage loads the tile itself from its URL (&body=close = the weave close up; &body=fail = a tile that never arrives).
+  shoptile: { fabric: 'satin', colour: 'ivory' },
   time: {},
 };
 
@@ -514,6 +517,14 @@ function labSamplePhoto(): HTMLCanvasElement {
 function LabSurface({ fx, body, scene }: { fx: (typeof LAB_SURFACE_FX)[number]; body: string; scene: GownSceneId }) {
   const [photo, setPhoto] = useState<{ tile: HTMLCanvasElement; wcm: number; hcm: number } | null>(null);
   useEffect(() => { if (fx === 'photo') setPhoto({ tile: labSamplePhoto(), wcm: 8, hcm: 8 }); }, [fx]);
+  // The shop tile's URL: the sample photo as a file the stage fetches (a lab stand-in for the shop's own upload).
+  const [tileUrl, setTileUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (fx !== 'shoptile') return;
+    let url = '';
+    labSamplePhoto().toBlob((b) => { if (b) { url = URL.createObjectURL(b); setTileUrl(url); } });
+    return () => { if (url) URL.revokeObjectURL(url); };
+  }, [fx]);
   const fine = { athletic: false, bustT: 0, given: [] as GownBodyKey[] };
   const design = { ...startingGownConfig(), ...LAB_SURFACE_LOOKS[fx] } as GownConfig;
   const close = { key: 'fabric' as const, n: 1, stay: true }, weave = { key: 'weave' as const, n: 1, stay: true };
@@ -560,10 +571,21 @@ function LabSurface({ fx, body, scene }: { fx: (typeof LAB_SURFACE_FX)[number]; 
       </main>
     );
   }
+  if (fx === 'shoptile') {
+    // Left: a plain cloth (no tile, so no request). Right: the shop's tile at its true size, loaded by the stage.
+    const tileFocus = body === 'close' ? weave : undefined;
+    const ask = body === 'fail' ? { url: '/dev/gown-maker-lab/no-such-tile.webp', cm: 8 } : gownShopTileOf({ tileUrl, tileCm: 8 });
+    return (
+      <main className="grid grid-cols-1 gap-2 p-2 sm:grid-cols-2" data-lab-view="surface" data-lab-fx={fx}>
+        <figure className="grid gap-1" data-lab-tile="plain"><GownView vals={v} fine={fine} scene={scene} design={design} focus={tileFocus} /><figcaption className="text-sn-12">Plain cloth</figcaption></figure>
+        <figure className="grid gap-1" data-lab-tile="shop"><GownView vals={v} fine={fine} scene={scene} design={design} fabricTile={ask} focus={tileFocus} /><figcaption className="text-sn-12">{body === 'fail' ? 'Tile did not arrive' : 'Shop tile'}</figcaption></figure>
+      </main>
+    );
+  }
   // Accent straps on their own sample (an illusion neckline takes no straps).
   const strapped = { ...startingGownConfig(), neck: 'v', straps: 'wide', strapCol: 'accent', accentHex: GOWN_COLOURS.find((c) => c.id === 'champagne')!.hex, accentFabric: 'taffeta', colour: 'blush' } as GownConfig;
   return (
-    <main className={`grid ${fx === 'others' ? 'grid-cols-3' : 'grid-cols-2'} gap-2 p-2`} data-lab-view="surface" data-lab-fx={fx}>
+    <main className={`grid ${fx === 'others' ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-2'} gap-2 p-2`} data-lab-view="surface" data-lab-fx={fx}>
       {fx === 'others' ? <figure className="grid gap-1"><GownView vals={v} fine={fine} scene={scene} design={strapped} focus={close} /><figcaption className="text-sn-12">Accent straps</figcaption></figure> : null}
       <figure className="grid gap-1"><GownView vals={v} fine={fine} scene={scene} design={design} fabricPhoto={photo} /><figcaption className="text-sn-12">Whole</figcaption></figure>
       <figure className="grid gap-1"><GownView vals={v} fine={fine} scene={scene} design={design} fabricPhoto={photo} focus={fx === 'photo' ? weave : close} /><figcaption className="text-sn-12">Close</figcaption></figure>

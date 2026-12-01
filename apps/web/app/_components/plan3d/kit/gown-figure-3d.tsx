@@ -18,6 +18,7 @@ import { GOWN_STRAPLESS, emptyGownHand, gownCapeKind, gownCapeNow, gownSleeveIsE
 import { createGownFrameGovernor, type GownFrameGovernor } from '@/lib/gown/frame-governor';
 import { GOWN_MANNEQUIN, GOWN_SCENES, gownSkyTexture, type GownSceneId } from '@/lib/gown/scenes';
 import { installGownToneMapping } from '@/lib/gown/tone';
+import type { GownShopTile } from '@/lib/gown/fabric/shop-tile';
 import { GOWN_BODY_URL, parseGownBody } from '@/lib/gown/body/load';
 import type { GownRig } from '@/lib/gown/body/rig';
 import { solveGownBody } from '@/lib/gown/body/solve';
@@ -69,6 +70,7 @@ import { gownStageFit } from '@/lib/gown/stage-fit';
 import { gownSurfShader, type GownShaderSource } from '@/lib/gown/fabric/surf-shader';
 import { GOWN_SURF, gownSurfLevel, gownSurfMmPx, gownSurfWeave } from '@/lib/gown/fabric/surf';
 import { adoptGownSurf, applyGownSurf, gownSurfAniso, gownSurfAoOn, gownSurfCamOn, gownSurfLegsOn, gownSurfMat, gownSurfPhotoSoon, gownSurfSeeK, gownSurfStrapsOn, gownSurfUniforms, setGownSurfLevel, type GownSurfPhotoIn } from './gown-surf';
+import { useGownShopTile } from './gown-shop-tile';
 
 /** What the stage reports after each solve: what the tape read (cm) and what the body weighs (kg). */
 export type GownSolved = { got: Record<GownTapeKey, number>; kg: number; vals: GownBodyVals };
@@ -116,6 +118,9 @@ export type GownFigureProps = {
   /** Gown Maker part 3 (Carmina B1 `surfPhoto`): a fabric photo's square tile at its true size (cm), printed on the gown
    *  with its own relief and shine in place of the stock weave. None = the stock fabric. */
   fabricPhoto?: GownSurfPhotoIn | null;
+  /** A shop's own cloth: its repeat tile and true size (`gownShopTileOf`). The stage loads it only when given, and
+   *  prints it like a fabric photo; a tile that does not arrive leaves the stock weave. A `fabricPhoto` wins. */
+  fabricTile?: GownShopTile | null;
 };
 /** Where a finger touches the gown, as the hand tools need it; `moved` = more than a tap's few pixels from where it went down. */
 export type GownHandInput = { tool: GownHandTool | null; onHit: (phase: 'down' | 'move' | 'up' | 'cancel', hit: GownHandHit | null, moved: boolean, ctx: GownHandCtx) => void };
@@ -146,6 +151,7 @@ export default function GownFigure3D(props: GownFigureProps) {
   const gov = useMemo(() => createGownFrameGovernor(phone, typeof performance === 'undefined' ? 0 : performance.now()), [phone]);
   const [rig, setRig] = useState<GownRig | null>(null);
   const [failed, setFailed] = useState(false);
+  const shopTile = useGownShopTile(props.fabricPhoto ? null : (props.fabricTile ?? null));
   useEffect(() => {
     let live = true;
     loadBody().then(
@@ -162,7 +168,7 @@ export default function GownFigure3D(props: GownFigureProps) {
   // Part 3: the design card's still is drawn sharper (supersampled); the live stage keeps its quality's ratio.
   const screen = typeof window === 'undefined' ? 1 : window.devicePixelRatio, still = props.still ? gownStillDpr(props.quality ?? 'auto', phone, screen) : null;
   return (
-    <div style={{ width: '100%', height: '100%' }} onPointerDown={wake} onPointerMove={wake} onWheel={wake} onKeyDown={wake} data-gown-stage={rig ? 'ready' : 'loading'}>
+    <div style={{ width: '100%', height: '100%' }} onPointerDown={wake} onPointerMove={wake} onWheel={wake} onKeyDown={wake} data-gown-stage={rig ? 'ready' : 'loading'} data-gown-tile={shopTile.state}>
       <Canvas
         key={attempt}
         frameloop="never"
@@ -177,7 +183,7 @@ export default function GownFigure3D(props: GownFigureProps) {
       >
         <Governor gov={gov} stopAt={props.still && rig ? 1500 : null} />
         <SceneLights scene={props.scene ?? 'studio'} />
-        {rig ? <Body rig={rig} phone={phone} onBusy={wake} pxK={still?.pxK ?? 1} {...props} /> : null}
+        {rig ? <Body rig={rig} phone={phone} onBusy={wake} pxK={still?.pxK ?? 1} {...props} fabricPhoto={props.fabricPhoto ?? shopTile.photo} /> : null}
       </Canvas>
     </div>
   );

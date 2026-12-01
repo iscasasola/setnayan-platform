@@ -171,10 +171,17 @@ Installed apps.
 
 Only the owner does these. Nobody else signs in, uploads or presses anything in Play Console.
 
-0. **Check which account type you have**: Play Console › Settings (gear) › Developer account › Account details.
-   - *Organization*: no closed-test requirement. Go on.
-   - *Personal* (created after Nov 2023): Google requires a **closed test with at least 12 testers, opted in for
-     14 days in a row**, before you can apply for Production. Plan step 6 for that.
+**Account type, confirmed 1 Dec: PERSONAL** (created around 5 Nov). So the order is fixed: verify → create app →
+internal test → closed test (12+ testers, 14 days) → apply for production.
+
+0. **Finish the four verifications first.** No app can be created until they clear. Play Console shows them on
+   the home page and under Settings (gear) › Developer account:
+   - **Identity**: upload the ID documents Google asks for.
+   - **Contact phone**: verify the number by SMS code.
+   - **Android device access**: install the Play Console app on an Android phone and sign in with this account.
+   - **Trader status** (EU Digital Services Act; due **1 Feb 2027**): say whether you act as a trader. A business
+     selling to the public is normally a trader; Google then shows your contact details on the listing.
+   Wait for Google's emails that each one cleared.
 1. **Create app**: All apps › Create app. App name `Setnayan` · Default language English (United States) ·
    App · Free · tick both declarations › Create app.
 2. **Dashboard › Set up your app**: fill each task with the answers above (App access, Ads, Content rating,
@@ -185,17 +192,22 @@ Only the owner does these. Nobody else signs in, uploads or presses anything in 
 4. **Internal testing**: Test and release › Testing › Internal testing › Create new release.
    - Upload the `.aab` (GitHub › Actions › build-android › the run named in the hand-over › Artifacts ›
      `setnayan-release-aab`; unzip it and upload the `.aab` inside).
+   - ⚠ GitHub keeps that artifact **30 days** (run 46652051952 → about 31 Dec 2026). If verification takes longer,
+     ask the controller to run `build-android` again on `main` first; the new `.aab` is identical in content.
    - Release name: `1.0 (3)`. Release notes: `First Android release.` › Next › Save and publish.
 5. **Testers**: Internal testing › Testers › Create email list › add your own Gmail and any team Gmails ›
    Save › copy the **"Join on the web"** link and open it on your Android phone › Accept › install from Play.
-6. *(Personal account only)* **Closed testing**: Testing › Closed testing › Create track › same `.aab` › add
-   12+ testers by email list › start. After 14 days of 12+ opted-in testers, Dashboard › **Apply for production**.
-7. **App Links fingerprint**: Test and release › Setup › App signing › copy the **App signing key certificate
+6. **Closed testing** (required, personal account): Testing › Closed testing › Create track › same `.aab` ›
+   add **12 or more** testers by email list (Gmail addresses; each must open the opt-in link and install) › start.
+   The 14 days count only while 12+ testers stay opted in. Start lining up the 12 now, while verification runs.
+7. **Apply for production**: after 14 days, Dashboard › Apply for production › answer Google's questions about
+   the test › wait for approval (Google says up to 7 days).
+8. **App Links fingerprint**: Test and release › Setup › App signing › copy the **App signing key certificate
    SHA-256**. Send it to the controller (it is public, not a secret). It goes into
    `apps/web/public/.well-known/assetlinks.json` beside the upload key's fingerprint (already there since this
    build: `A0:84:D0:16:…:D5:BA:30:A0`), so tapped setnayan.com links and
    NFC tags open the app.
-8. After Production is approved: send the controller the Play Store link. It goes into Vercel as
+9. After Production is approved: send the controller the Play Store link. It goes into Vercel as
    `NEXT_PUBLIC_ANDROID_PLAY_STORE_URL` (the Papic join banner already reads it).
 
 ## Still open after this build

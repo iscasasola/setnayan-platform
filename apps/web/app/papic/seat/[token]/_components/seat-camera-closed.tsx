@@ -1,13 +1,16 @@
 import Link from 'next/link';
-import { ArrowLeft, Camera } from 'lucide-react';
+import { Camera } from 'lucide-react';
+import { TOPIC_ICON } from '@/lib/topic-icons';
 import { DoorShell } from '@/app/_components/door/door-shell';
 import { actionButtonClass } from '@/components/action-button-class';
 
 /**
  * 📷 A seat camera that is not open now — drawn INSTEAD of the shutter (live fault 1 Dec 2026: a camera that will
  * refuse every shot says so before the first one). The words come from `seatGateWords` (lib/papic-guest-gate-words.ts);
- * the one way out is the Event Hub it was opened from. Shared by the seat page and the camera lab.
+ * the one way on is the Event Hub (a forward door: the map gives a token page no back). Shared by the seat page and the camera lab.
  */
+const HubIcon = TOPIC_ICON.hub;
+
 export function SeatCameraClosed({ words, hubSlug }: { words: { title: string; sub: string }; hubSlug: string | null }) {
   return (
     <DoorShell
@@ -22,9 +25,9 @@ export function SeatCameraClosed({ words, hubSlug }: { words: { title: string; s
       sub={words.sub}
     >
       {hubSlug ? (
-        <Link href={`/${hubSlug}`} data-seat-gate-back="" className={actionButtonClass('neutral')}>
-          <ArrowLeft aria-hidden className="h-4 w-4" strokeWidth={1.75} />
-          Back to the Event Hub
+        <Link href={`/${hubSlug}`} data-seat-gate-hub="" className={actionButtonClass('neutral')}>
+          <HubIcon aria-hidden className="h-4 w-4" strokeWidth={1.75} />
+          Open the Event Hub
         </Link>
       ) : null}
     </DoorShell>

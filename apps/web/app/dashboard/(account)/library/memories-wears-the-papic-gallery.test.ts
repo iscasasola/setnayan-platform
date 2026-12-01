@@ -114,12 +114,14 @@ for (const [what, src, re] of SEATS) {
 test('🔴 THE ONE THUMB ROW (owner 2026-10-22): ≡ · "Search memories" — no band, no ＋ (nothing is added here)', () => {
   // 🏠 Since 11 Nov 2026 ("HOME IS THE PROFILE", v3 rows 6–7) Memories is a section of Home: its one row is Home's
   // PINNED ROW (`Memories ▾` · no number · no action · ⚙), and the search is the first row of the body.
-  assert.match(THUMB, /from '@\/app\/_components\/pinned-row\/pinned-row';/, 'Memories draws its own row instead of the one pinned row');
+  // 🔁 RE-AIMED 2 Dec 2026 (owner, "MY HOME SIMPLER: YES TO ALL 10", answer 8): Memories is its own page — its row is
+  // the shared page top (`AccountListTop`: your name · Memories · its one count · sliders · ⚙), not Home's pinned
+  // "Memories ▾". The sliders hold the same list; still no ＋ (nothing is added here).
+  assert.match(THUMB, /from '\.\.\/\.\.\/_components\/account-list-top';/, 'Memories draws its own top instead of the shared one');
   assert.ok(!/gs\.lower|sn-glass-row/.test(THUMB), 'Memories brought back a band of its own');
-  const row = between(THUMB, '<PinnedRow', '\n        />');
-  assert.ok(row.includes('picker={') && row.includes('gear={'), 'the row lost Memories ▾ or ⚙');
-  assert.match(row, /action=\{null\}/, 'a ＋ appeared on Memories — nothing is added here');
-  assert.match(row, /doors=\{\[\]\}/, 'a number appeared on Memories — v3 row 7: no number');
+  const row = between(THUMB, '<AccountListTop', '\n        />');
+  assert.ok(row.includes('<ListSliders') && row.includes('<HomeGear'), 'the top lost its sliders or ⚙');
+  assert.doesNotMatch(row, /\bPlus\b|ActionButton/, 'a ＋ appeared on Memories — nothing is added here');
   assert.match(THUMB, /<HomeFindRow words="Search memories"/, 'the search left the first row');
   const words = (THUMB.match(/placeholder="([^"]+)"/) ?? [])[1] ?? '';
   assert.equal(words, 'Search memories');

@@ -214,6 +214,9 @@ test('the shared pinned row is ONE line — 44 px, never wraps, the doors give w
   assert.match(row, /box\.scrollWidth > box\.clientWidth/, 'the fit pass does not measure the doors overflowing');
   assert.equal((row.match(/iconOnly=\{tight\}/g) ?? []).length, 2, 'the action does not drop to its icon when the doors overflow');
   const people = stripComments(readFileSync(join(process.cwd(), 'app', 'dashboard', '(account)', 'people', '_components', 'people-pinned-row.tsx'), 'utf8'));
-  assert.match(people, /<PinnedRow\b/, 'People draws its own pinned row instead of the shared one');
+  // 🔁 2 Dec 2026 (owner, "MY HOME SIMPLER: YES TO ALL 10", answer 8): People's row became the page's top — the shared
+  // `AccountListTop` (your name · People · count · sliders · ⚙), drawn with the shared door piece (`PinDoor`), never a copy.
+  assert.match(people, /<AccountListTop\b/, 'People draws its own top instead of the shared one');
+  assert.match(people, /<PinDoor\b/, 'People’s count is no longer the shared door');
   assert.doesNotMatch(people, /className=\{?[^>]*\bpin(Door|Act|Doors)\b/, 'People re-draws a piece of the shared row');
 });

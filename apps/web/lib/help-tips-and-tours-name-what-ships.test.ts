@@ -147,7 +147,7 @@ function barLabels(rel: string, from: RegExp): string[] {
 }
 
 const SUPPLIER_BAR = () => barLabels('app/vendor-dashboard/_components/vendor-nav-destinations.ts', /export const VENDOR_DESTINATIONS/);
-const ACCOUNT_BAR = () => barLabels('app/dashboard/(launcher)/_components/account-bottom-nav.tsx', /const TAB: Record<AccountBarTab/);
+const ACCOUNT_BAR = () => barLabels('app/dashboard/(launcher)/_components/account-bottom-nav.tsx', /function tab\(key: AccountBarTab/);
 
 const GONE: Gone[] = [
   {
@@ -230,8 +230,8 @@ test('no Help, tour or ⓘ string sends anyone to a More the bar does not have',
   // 🔁 UPDATED ON PURPOSE 2026-11-08 (THE ONE BUILD, v113): the supplier bar is Today · Clients · Shop · Portfolio.
   // 🔁 UPDATED ON PURPOSE 2026-12-01 (five tabs, owner "yes to all"): + Service cards, between Clients and Shop.
   assert.deepEqual(supplierBar, ['Today', 'Clients', 'Service cards', 'Shop', 'Portfolio'], 'premise: the supplier bar is Today · Clients · Service cards · Shop · Portfolio (2026-12-01)');
-  // 🔁 UPDATED ON PURPOSE 11 Nov 2026 ("HOME IS THE PROFILE"): the account bar is Home · Discover.
-  assert.deepEqual(accountBar, ['Home', 'Discover'], `premise: the account bar is the 11 Nov 2026 one (read ${accountBar.join(' · ')})`);
+  // 🔁 UPDATED ON PURPOSE 2 Dec 2026 ("MY HOME SIMPLER: YES TO ALL 10"): the account bar is Home · People · Memories · Discover.
+  assert.deepEqual(accountBar, ['Home', 'People', 'Memories', 'Discover'], `premise: the account bar is the 2 Dec 2026 one (read ${accountBar.join(' · ')})`);
   const noMore: Record<Audience, boolean> = {
     supplier: !supplierBar.includes('More'),
     account: !accountBar.includes('More'),

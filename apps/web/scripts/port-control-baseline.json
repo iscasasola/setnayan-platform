@@ -8391,11 +8391,10 @@
         "/dashboard/life-flash",
         "/v/[seg]?src=favorites"
       ],
-      "actions": [
-        "null"
-      ],
+      "actions": [],
       "blocks": [
         "A",
+        "AccountListTop",
         "ActionButton",
         "AlaalaLensBody",
         "AlbumCard",
@@ -8413,10 +8412,10 @@
         "Heading",
         "HomeFindRow",
         "HomeGear",
-        "HomePinPortal",
         "InfoTip",
         "LifeFlashTile",
         "Link",
+        "ListSliders",
         "MemoriesChapters",
         "MemoriesThumb",
         "MemoriesUnreadable",
@@ -8424,7 +8423,6 @@
         "PanelHead",
         "PhotoViewer",
         "PhotosTab",
-        "PinnedRow",
         "Row",
         "SavedVendorCardItem",
         "Section",
@@ -8530,6 +8528,7 @@
         "/onboarding/debut"
       ],
       "actions": [
+        "action",
         "addDependent",
         "addGodparent",
         "createHandoverLink",
@@ -8542,6 +8541,7 @@
       ],
       "blocks": [
         "A",
+        "AccountListTop",
         "AccountThumbRow",
         "ActionButton",
         "ActionResult",
@@ -8582,6 +8582,7 @@
         "Layer",
         "LifeStorySection",
         "Link",
+        "ListSliders",
         "MenuSettingsButton",
         "PeopleFilter",
         "PeopleGroupRows",
@@ -8590,6 +8591,7 @@
         "PeoplePreview",
         "PeopleRosterView",
         "PeopleSettings",
+        "PeopleSettingsDoors",
         "PeopleSettingsRows",
         "PeopleThumb",
         "PeopleViewPicker",
@@ -8599,7 +8601,7 @@
         "PersonNameLink",
         "PersonRow",
         "PickMenu",
-        "PinnedRow",
+        "PinDoor",
         "PlanTogether",
         "Popover",
         "PostedPick",

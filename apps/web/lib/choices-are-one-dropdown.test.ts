@@ -89,7 +89,8 @@ const SURFACES: Surface[] = [
 const CHOICE_STATE = /aria-pressed=\{[^}]*===|aria-current=\{|\sactive=\{[^}]*===/g;
 // `<PinnedRow` counts: its `picker` IS the shared PickMenu ("<Name> ▾", pinned-row.tsx) — Memories' lenses moved into
 // Home's pinned row on 11 Nov 2026 ("HOME IS THE PROFILE").
-const DROPDOWN = /<PickMenu\b|<LinkPickMenu\b|<SelectFilter\b|<select\b|<PinnedRow\b/;
+// `ListSliders` is the shared PickMenu behind a page top's sliders (`account-list-top.tsx`, 2 Dec 2026).
+const DROPDOWN = /<PickMenu\b|<LinkPickMenu\b|<SelectFilter\b|<select\b|<PinnedRow\b|<ListSliders\b/;
 
 export function pillRowsIn(src: string): string[] {
   const hits = [...src.matchAll(CHOICE_STATE)];

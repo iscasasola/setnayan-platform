@@ -95,7 +95,8 @@ test('each `tour` prop a home hands on is stamped as a real data-tour (2026-10-2
     [join('components', 'action-button.tsx'), /data-tour=\{(?:props|p)\.tour\}/],
     // 📌 the shared pinned row's doors (People's counts, 2026-10-28) — handed on by People's row.
     [join('app', '_components', 'pinned-row', 'pinned-row.tsx'), /data-tour=\{doorsTour\}/],
-    [join('app', 'dashboard', '(account)', 'people', '_components', 'people-pinned-row.tsx'), /doorsTour=\{tour\}/],
+    // 🔁 2 Dec 2026 (MY HOME SIMPLER): People's count sits in the page top now — stamped on the count itself.
+    [join('app', 'dashboard', '(account)', 'people', '_components', 'people-pinned-row.tsx'), /data-people-pin=\{face\} data-tour=\{tour\}/],
   ];
   for (const [f, re] of hops) {
     const src = SOURCES.find((x) => x.f === f)?.src;
@@ -114,11 +115,16 @@ test('bar tabs carry tab-<last path segment>, and every tab step names a real ta
   assert.match(nav.src, /data-tour=\{tabTourToken\(item\.href\)\}/, 'the bar no longer stamps its tabs');
   const tabs = steps.filter(({ s }) => s.anchor.startsWith('tab-')).map(({ s }) => s.anchor.slice(4));
   assert.ok(tabs.length >= 4, 'expected the guests / vendors / shop / customers tab steps');
-  // + the account bar (Events · People · Shop · Memories · Discover since 2026-11-11 — `customer_account_bar_v2`, owner 2026-10-22/25).
+  // + the account bar (Home · People · Memories · Discover since 2 Dec 2026 — `customer_account_bar_v2`).
   const menus = SOURCES.filter(({ f }) => /customer-menu\.ts$|vendor-bottom-nav\.tsx$|account-bottom-nav\.tsx$/.test(f)).map(({ src }) => src).join('\n');
   for (const seg of tabs) {
     // A tab's token ignores its query (`/dashboard?hub=1` → tab-dashboard), as `tabTourToken` does.
-    const href = seg === 'vendor-dashboard' ? /['"`]\/vendor-dashboard['"`]/ : new RegExp(`/${seg}(?:\\?[^'"\`]*)?['"\`]`);
+    // My Home's People and Memories tabs share `/dashboard` and are named by `?seg=` (2 Dec 2026) — their address is the
+    // `PEOPLE_HOME` / `MEMORIES_HOME` door, which `tabTourToken` reads as tab-people / tab-memories.
+    const href =
+      seg === 'vendor-dashboard'
+        ? /['"`]\/vendor-dashboard['"`]/
+        : new RegExp(`/${seg}(?:\\?[^'"\`]*)?['"\`]|\\b${seg.toUpperCase()}_HOME\\b`);
     assert.match(menus, href, `no bar tab has an address ending in /${seg} — the tab-${seg} step would never light`);
   }
 });
@@ -201,8 +207,7 @@ const ANCHOR_HOME: Record<string, string | string[]> = {
   'people-view': 'app/dashboard/(account)/people/_components/people-roster-view.tsx',
   'people-find': 'app/dashboard/(account)/people/_components/find-or-invite.tsx',
   'events-planning': 'app/(hub)/dashboard/page.tsx',
-  // 🏠 Home's sections (owner 11 Nov 2026, "HOME IS THE PROFILE") — the `customer_account_bar_v2` stop.
-  'home-segments': 'app/dashboard/(launcher)/_components/home-pin.tsx',
+  // ↪ 'home-segments' left 2 Dec 2026 (MY HOME SIMPLER): the account-bar tour walks the four tabs, not the retired "Events ▾".
   'events-worth': 'app/(hub)/dashboard/page.tsx',
   'account-avatar': 'app/_components/account-switcher/account-switcher.tsx',
   'guests-views': 'app/dashboard/[eventId]/guests/_components/guests-screen.tsx',

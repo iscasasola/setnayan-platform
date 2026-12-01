@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState } from 'react';
 import Link from 'next/link';
-import { ChevronRight, ExternalLink, Eye, Gem, Gift, type LucideIcon, Music, Palette, PenTool, Plus, Printer, Radio, Share2, Sparkles, Video, BookHeart } from 'lucide-react';
+import { ChevronRight, ExternalLink, Eye, Gem, Gift, type LucideIcon, Music, Palette, PenTool, Plus, Printer, Radio, Share, Sparkles, Video, BookHeart } from 'lucide-react';
 import { Sheet } from '@/app/_components/sheet';
 import { FormRow, FormRows } from '@/app/_components/form-row';
 import { ActionButton } from '@/components/action-button';
@@ -106,10 +106,10 @@ export function HubShareButton({ slug, livePath, desk = false }: { slug: string 
   return (
     <>
       {desk ? (
-        <ActionButton tone="neutral" icon={Share2} label="Share" aria-haspopup="dialog" onClick={() => setOpen(true)} data-hub-share="" />
+        <ActionButton tone="neutral" icon={Share} label="Share" aria-haspopup="dialog" onClick={() => setOpen(true)} data-hub-share="" />
       ) : (
         <button type="button" aria-label="Share" aria-haspopup="dialog" aria-expanded={open} data-hub-share="" onClick={() => setOpen(true)} className={MAKER_BAR_ICON}>
-          <Share2 aria-hidden className="h-5 w-5" strokeWidth={1.75} />
+          <Share aria-hidden className="h-5 w-5" strokeWidth={1.75} />
         </button>
       )}
       <Sheet open={open} onClose={() => setOpen(false)} labelledById={titleId} rise>
@@ -166,7 +166,8 @@ function ToolTile({ icon: Icon, name, line, href, onPress, mark }: { icon: Lucid
       {line ? <span className="block truncate text-sn-11 text-ink/55">{line}</span> : null}
     </>
   );
-  const cls = 'sn-tile sn-press flex min-h-20 min-w-0 flex-col items-start gap-1 !p-3 text-left';
+  // The drawing's tool (H2): a soft filled block, no frame and no lift — a door in a grid, not a card (rows on white).
+  const cls = 'sn-press flex min-h-20 min-w-0 flex-col items-start gap-1 rounded-lg bg-ink/[0.05] p-3 text-left dark:bg-white/[0.07]';
   return href ? (
     <Link href={href} className={cls} {...mark}>
       {body}

@@ -16,7 +16,10 @@ import { stripComments } from '@/lib/strip-comments';
 const SUPPLIER = join(process.cwd(), 'app/vendor-dashboard');
 const read = (rel: string) => stripComments(readFileSync(join(SUPPLIER, rel), 'utf8'));
 const MANAGER = read('services/_components/services-manager.tsx');
+// RE-AIMED (five tabs, 1 Dec 2026): the list left the Shop face for the Service cards tab (builder A's page). What the
+// list itself holds stays pinned here; the order on its page (bundles first, the Add a service tile) is that page's to pin.
 const PAGE = read('shop/page.tsx');
+const FACE = read('shop/_components/shop-cover.tsx');
 const HEAD = read('shop/_components/shop-services-head.tsx');
 const THUMB = read('shop/_components/shop-services-thumb.tsx');
 
@@ -28,7 +31,7 @@ test('1 · no section picker — one list', () => {
 
 test('2 · bundles first, then services grouped Group › Category', () => {
   const at = (re: RegExp) => PAGE.search(re);
-  assert.ok(at(/<ShopServicesHead\b/) < at(/<ShopBundles\b/) && at(/<ShopBundles\b/) < at(/<VendorServicesManager\b/), 'bundles do not come first');
+  assert.ok(at(/<ShopServicesHead\b|<ShopBundles\b|<VendorServicesManager\b/) < 0, 'the list is back on the Shop face');
   assert.match(MANAGER, /const groupLabelOf = /);
   assert.match(MANAGER, /coverageLabels\.pathLabel\(/, 'the group is not read from the one taxonomy');
   assert.match(MANAGER, /data-shop-card-group-label=""/);
@@ -42,7 +45,7 @@ test('3 · one add menu (the head): New bundle · New service; the list ends in 
   assert.match(HEAD, /addChoices\(bundlesOn\)/, 'the head’s ＋ is not the two choices');
   assert.doesNotMatch(THUMB, /addChoices\(|action=\{/, 'the thumb row’s ＋ is back (the services end in their own tile)');
   // The tile is the house's NewThingTile, ghost layout (collection-card.tsx): the dashed frame drawn once, not by hand.
-  assert.match(PAGE, /<NewThingTile\s+layout="ghost"\s+href=\{SERVICE_MAKER_HREF\}[\s\S]{0,300}data-shop-service-add=""[\s\S]{0,200}Add a service/, 'the "Add a service" tile is gone');
+  assert.doesNotMatch(PAGE + FACE, /data-shop-service-add=""/, 'the Add a service tile is back on the Shop face');
   assert.doesNotMatch(MANAGER + PAGE, /Add a service or coverage|data-shop-add-service=""/, 'the old add doors are back');
   assert.doesNotMatch(MANAGER, />\s*Add a service\s*</, 'the "+ Add a service" link is back in the list');
 });
@@ -56,5 +59,5 @@ test('4 · the head compresses into one sticky row on the house motion', () => {
 
 test('5 · the services list draws its "Tools on every event" line, and the Tools view is gone', () => {
   assert.match(MANAGER, /Tools on every event · /);
-  assert.match(PAGE, /toolsByCoverage=\{toolsByCoverage\(data\)\}/);
+  assert.match(MANAGER, /toolsByCoverage\?: Readonly<Record<number, string>>;/, 'the list no longer takes its tools line');
 });

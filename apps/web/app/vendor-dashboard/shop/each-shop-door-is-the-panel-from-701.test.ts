@@ -75,7 +75,7 @@ test('3 · every Shop door opens through the door, none past it', () => {
   const tiles = code('app/vendor-dashboard/performance/_components/graph-tile.tsx');
   const doors: Array<[string, string]> = [
     ['Share · ShareSheet', fn(cover, 'ShareSheet')],
-    ['Logo · Promote · QR · Cover · ParamSheet', fn(cover, 'ParamSheet')],
+    ['Logo · Cover · Name · Details · About · FaceSheetFrame', fn(cover, 'FaceSheetFrame')],
     ['View shop · ViewShopScreen', fn(cover, 'ViewShopScreen')],
     ['each Badge · BadgeSheet', fn(badges, 'BadgeSheet')],
     ['each Analytics tile · GraphCard', fn(tiles, 'GraphCard')],
@@ -84,9 +84,10 @@ test('3 · every Shop door opens through the door, none past it', () => {
     assert.ok(body.length > 0, `${name} not found`);
     assert.match(body, /<ShopDoorScreen\b/, `${name} does not open through the Shop door`);
   }
-  for (const id of ['logo', 'cover', 'storage']) assert.match(cover, new RegExp(`<ParamSheet open=\\{sheet === '${id}'\\}`), `the ${id} door lost its screen`);
-  // Promote and QR are ONE sheet with two tabs (Store drawing v10, owner 23 Nov 2026).
-  assert.match(cover, /<ParamSheet\s+open=\{promoteOpen\}/, 'the Promote door lost its screen');
+  // RE-AIMED (five tabs, 1 Dec 2026): the face's sheets are the logo, the cover and the three ✎ editors. Promote/QR and
+  // storage left the face for their tiles (Promote · Plan), each its own page.
+  for (const id of ['logo', 'cover', 'about']) assert.match(cover, new RegExp(`<FaceSheetFrame open=\\{sheet === '${id}'\\}`), `the ${id} door lost its screen`);
+  assert.match(cover, /<FaceSheetFrame key=\{k\} open=\{sheet === k\}/, 'the name and details editors lost their screen');
   for (const src of [cover, badges, tiles]) assert.doesNotMatch(src, /<RiseScreen\b/, 'a door rises past the Shop door');
 });
 

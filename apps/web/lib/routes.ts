@@ -602,6 +602,10 @@ export const routes = {
       badges: () => `/vendor-dashboard/shop/badges`,
       /** 🛠 A maker that opens over Shop on arrival (`shop-makers.tsx` reads `?maker=`): Card forms · Offers · Templates. */
       maker: (maker: 'forms' | 'offers' | 'templates') => `/vendor-dashboard/shop?maker=${maker}`,
+      // 📊 Analytics + Track record, the Shop's Business tile (five tabs, owner 1 Dec 2026).
+      business: () => `/vendor-dashboard/shop/business`,
+      // 📣 My QRs · prints · gifts, the Shop's Promote tile.
+      promote: () => `/vendor-dashboard/shop/promote`,
       // 🛍 The Store — Tools · Graphs · Badges (owner 23 Nov 2026). A shelf opens filtered; an item opens its detail.
       // The Toolkit. A shelf is one of `STORE_SHELVES` (lib/supplier-store.ts, spelt here since that file reads this one);
       // an item is a widget (`tools`), a graph, a QR design (`qr`) or a template (`payment_plans` · `availability`).

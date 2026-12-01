@@ -53,7 +53,7 @@ test('the card’s picture comes from the shared cover rule, through the hero’
   assert.doesNotMatch(DATA, /heroPlaceholderUrl|displayUrlForCatalogueArt/, 'the placeholder chain is heroPicture’s, not a copy');
   // Shop's own hero asks the same function, so the two can never disagree.
   const shop = src('app/vendor-dashboard/shop/page.tsx');
-  assert.match(shop, /shopCoverKey\(portfolio, own\?\.microsite_hero_photo_key\)/);
+  assert.match(shop, /shopCoverKey\(portfolio, \(await ownRead\)\?\.microsite_hero_photo_key\)/);
   assert.doesNotMatch(shop, /portfolio\.includes\(own\.microsite_hero_photo_key\)/, 'the inline rule is back on Shop');
   // The tile draws the cover, and says "Sample photo" for a placeholder.
   assert.match(SHOP_CARD, /<img src=\{s\.cover\.url\}/);

@@ -29,13 +29,20 @@ const PAGE = read('page.tsx');
 const MANAGER = read('../services/_components/services-manager.tsx');
 const SECTION = read('../performance/_components/one-analytics-section.tsx');
 
-test('1 · the Shop starts the service list and the carousel with its own batch', () => {
-  const start = PAGE.indexOf('const ownRead =');
-  const wait = PAGE.indexOf('await Promise.all([\n    ownRead,');
-  assert.ok(start > 0 && wait > start, 'the Shop read block moved');
-  const block = PAGE.slice(PAGE.indexOf("if (!profile) return 'no-vendor';"), wait);
-  assert.match(block, /\n {2}preloadServicesManager\(supabase, profile\);/, 'the service list waits for the cover again');
-  assert.match(block, /\n {2}preloadOneAnalytics\(supabase, user\.id, profile\);/, 'the carousel waits for the cover again');
+test('1 · the Shop face reads in one batch; the carousel starts on Business before its layout read is awaited', () => {
+  // RE-AIMED (five tabs, 1 Dec): the carousel moved to Shop › Business and the service list to the Services tab. The
+  // face now streams nothing — its reads all start at once and are awaited once (see my-shop-reads-at-once).
+  // The one Suspense allowed is the maker that rises OVER the face on `?maker=` (it never holds the face back).
+  // …and the photos couples shared, which draw nothing until one waits (never holding the face back either).
+  const face = PAGE.replace(/<Suspense fallback=\{null\}>\s*<ShopMakerOver sp=\{sp\} \/>\s*<\/Suspense>/, '').replace(
+    /<Suspense fallback=\{null\}>\s*<CouplePhotosToAnswer \/>\s*<\/Suspense>/,
+    '',
+  );
+  assert.doesNotMatch(face, /preloadServicesManager|preloadOneAnalytics|<Suspense/, 'a streamed part is back on the face');
+  const BUSINESS = read('business/page.tsx');
+  const pre = BUSINESS.indexOf('preloadOneAnalytics(supabase, user.id, profile);');
+  const wait = BUSINESS.indexOf('await readStoreLayout(');
+  assert.ok(pre > 0 && wait > pre, 'the carousel waits for the layout read again');
 });
 
 test('2 · the service list asks no second sign-in and awaits its data once', () => {
@@ -63,8 +70,8 @@ test('3 · the carousel reads through one cache, with Batch B and the plan start
   }
 });
 
-test('4 · the Toolkit facts start beside the layout read', () => {
-  assert.match(PAGE, /const toolFactsRead = readStoreToolFacts\(supabase, storeAdmin, vendorId, \(profile\.services \?\? \[\]\) as string\[\], layoutRead\);/);
+test('4 · the Toolkit facts take the layout as a promise (the face no longer reads them)', () => {
+  assert.doesNotMatch(PAGE, /readStoreToolFacts/, 'the Toolkit facts are back on the face');
   const lib = stripComments(readFileSync(join(HERE, '../../../lib/supplier-store.server.ts'), 'utf8'));
   assert.match(lib, /layoutOrRead: StoreLayout \| null \| PromiseLike<StoreLayout \| null>,/);
 });

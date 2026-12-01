@@ -38,7 +38,8 @@ const read = (rel: string) => stripComments(readFileSync(join(VD, rel), 'utf8'))
 test('1 · the sections in the page’s own order and words (19 Nov) — each with its own address', () => {
   assert.deepEqual(
     SHOP_SEGMENT_ORDER.map((s) => SHOP_SEGMENT_LABEL[s]),
-    ['Details', 'Portfolio', 'Templates', 'Specialized tools', 'Analytics', 'Bundles and services'],
+    // ✂ Templates left (five tabs, 1 Dec 2026): it shares the Service cards address with Bundles and services.
+    ['Details', 'Portfolio', 'Specialized tools', 'Analytics', 'Bundles and services'],
   );
   // 🖼 THE ONE BUILD (L1, 2026-11-08): the gallery's address is the PORTFOLIO tab now — it names Portfolio until the Shop
   // lane drops the segment (C4), which then also drops 'Portfolio' from the list above and this filter.
@@ -95,7 +96,9 @@ test('3 · every Shop screen hands its row its own section and its own figures',
   // pinned row; its ⚙ sits at the right of Row 1's heading (`collections/the-portfolio-is-simpler.test.ts`).
   assert.doesNotMatch(read('collections/_components/portfolio-view.tsx'), /<PinWord\b/, 'the Portfolio tab has a pinned row again');
   assert.doesNotMatch(read('shop/page.tsx'), /<ShopSegments\b/, 'the Shop tab draws the retired ▾ row again (v113)');
-  assert.match(read('shop/_components/shop-cover.tsx'), /data-shop-pin="shop"/, 'the Shop tab lost its pinned row');
+  // RE-AIMED (five tabs, 1 Dec 2026): the face has no pinned row of its own — it is the public page edited in place, its
+  // name the page's own h1, under the one top bar.
+  assert.match(read('shop/_components/shop-cover.tsx'), /data-shop-name=""/, 'the Shop face lost its name');
   // Analytics' three numbers are the funnel's own counts — the window's funnel stages, never a second count.
   assert.match(read('performance/_components/analytics-carousel.tsx'), /const f = props\.view\.windows\[win\]\.booking\.funnel;/, 'Analytics figures are not the funnel’s own counts');
   // The albums screen is Gallery's sub-screen: it lights Gallery.

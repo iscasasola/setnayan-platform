@@ -22,7 +22,10 @@ const read = (rel: string) => stripComments(readFileSync(join(HERE, rel), 'utf8'
 const CARD = read('_components/shop-bundle-card.tsx');
 const LIST = read('_components/shop-bundles.tsx');
 const HEAD = read('_components/shop-services-head.tsx');
+// RE-AIMED (five tabs, 1 Dec 2026): the bundles left the Shop face for the Services tab; their read MOVED, unchanged,
+// out of the Shop page into its own loader, which whatever page lists the bundles mounts.
 const PAGE = read('page.tsx');
+const LOADER = read('_components/shop-bundles-read.server.ts');
 const ROW = read('../services/_components/service-card-menu-row.tsx');
 const ACTIONS = read('../packages/actions.ts');
 
@@ -94,7 +97,7 @@ test('4 · off and delete are refused while any booking of it is open — and an
   assert.match(bundleHoldLine(null) ?? '', /Couldn’t check/, 'an unread booking count must never read as "none"');
   assert.match(CARD, /if \(live && hold\) \{\s*setRefusal\(hold\)/, 'Offline no longer waits for the open bookings');
   assert.match(CARD, /function onSwipeDelete[\s\S]{0,120}if \(hold\) \{\s*setRefusal\(hold\)/, 'Delete no longer waits for the open bookings');
-  assert.match(PAGE, /countActiveBookings\(supabase, p\.package_id\)/, 'the Shop no longer reads each bundle’s open bookings');
+  assert.match(LOADER, /countActiveBookings\(supabase, p\.package_id\)/, 'the bundles read no longer reads each bundle’s open bookings');
 });
 
 test('5 · Share is drawn waiting, like before — no new notice without the owner’s word', () => {
@@ -106,12 +109,12 @@ test('5 · Share is drawn waiting, like before — no new notice without the own
 test('6 · the list is "Your bundles and services", bundles first', () => {
   assert.match(HEAD, />\s*Your bundles and services\s*</, 'the head no longer reads "Your bundles and services"');
   assert.doesNotMatch(HEAD, />\s*Your services\s*</, 'the head says "Your services" again');
-  const bundles = PAGE.indexOf('<ShopBundles ');
-  const cards = PAGE.indexOf('<VendorServicesManager ');
-  assert.ok(bundles > 0 && cards > bundles, 'bundles are no longer listed first');
+  // Bundles-first now belongs to the page that lists them (the Services tab); the face lists neither.
+  assert.doesNotMatch(PAGE, /<ShopBundles |<VendorServicesManager /, 'the bundles or the service list are back on the Shop face');
+  assert.match(LOADER, /export async function readShopBundles\(/, 'the one bundles read is gone');
 });
 
 test('7 · the Bundles section shows the shared lock, never hides it', () => {
   assert.match(LIST, /lock \? \([\s\S]{0,200}<LockedFeature lock="bundleMaker"/, 'a locked shop’s Bundles section hides the lock');
-  assert.match(PAGE, /canUse\('bundleMaker', lockShop\)/, 'the Shop draws the lock from a rule of its own, not the shared canUse');
+  assert.match(LOADER, /canUse\('bundleMaker', lockShop\)/, 'the bundles read draws the lock from a rule of its own, not the shared canUse');
 });

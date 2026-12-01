@@ -59,8 +59,6 @@ const ALLOWED: Record<string, string[]> = {
   'app/vendor-dashboard/_components/today-v2-client.tsx': ['!text-white'],
   // white tick and star on their filled chips, over a photo
   'app/vendor-dashboard/_components/today-wrap-up.tsx': ["color: '#fff'"],
-  // the hero's words and pills over its cover
-  'app/vendor-dashboard/_components/supplier-hero.tsx': ['bg-white/[0.92]', 'rounded-b-3xl', 'bg-black/45', 'text-white/90'],
 };
 
 const PALETTE = /\b(?:bg|text|border|ring|from|to|fill|stroke|divide|outline|via|placeholder)-(?:gray|stone|neutral|zinc|slate|red|green|amber|yellow|blue|emerald|orange|rose|sky|indigo|purple|pink|lime|teal|cyan|violet|fuchsia|black)-\d{2,3}\b/;
@@ -133,5 +131,5 @@ test('4 · SABOTAGE — each check can fail', () => {
   assert.equal(unexplained('x.tsx', `<i className="rounded-full bg-white text-[11px]" />`).length, 1);
   assert.equal(unexplained('x.tsx', `<p style={{ color: '#41603b' }} />`).length, 1);
   assert.equal(unexplained('x.tsx', `<p className="text-blue-700" />`).length, 1);
-  assert.equal(unexplained('app/vendor-dashboard/_components/supplier-hero.tsx', `<span className="bg-black/45 px-2.5">`).length, 0);
+  assert.equal(unexplained('app/vendor-dashboard/_components/today-next-events.tsx', `<span className="bg-black/45 px-2.5">`).length, 0);
 });

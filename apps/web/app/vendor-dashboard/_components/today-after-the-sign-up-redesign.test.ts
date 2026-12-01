@@ -96,8 +96,10 @@ test('"Since 2021" — the ordinal only on the anniversary itself', () => {
   assert.equal(todayMilestoneWord({ label: '6th year in business', daysUntil: 1 }, 2021), 'Since 2021', 'a countdown is back');
   assert.equal(todayMilestoneWord(null, null, '2019-03-04'), 'Since 2019');
   assert.equal(todayMilestoneWord(null, null, null), null, 'the Setnayan join date is not when a business started');
+  // Five tabs (owner 1 Dec 2026): the Shop row (and its milestone word) left Today for the Shop tab; the page reads no
+  // milestone, and the word's own function (above) is what the Shop tab uses.
   const page = code('app/vendor-dashboard/page.tsx');
-  assert.match(page, /const milestoneWord = todayMilestoneWord\(/);
+  assert.doesNotMatch(page, /todayMilestoneWord|milestoneWord = /);
   assert.doesNotMatch(page, /in \$\{milestone\.daysUntil\} days/);
 });
 

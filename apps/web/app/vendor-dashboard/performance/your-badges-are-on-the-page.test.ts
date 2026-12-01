@@ -80,8 +80,11 @@ test('3 · the tracker facts are read once on the Shop tab; Analytics reads them
   assert.match(section, /const goal = badgeFacts && badgeFacts\.completedEvents !== null \? badgeGoal\('completed_bookings', badgeFacts\.completedEvents\) : null;/);
 });
 
-test('4 · Today’s earned line stays', () => {
-  assert.match(src('app/vendor-dashboard/page.tsx'), /BadgeEarnedLine/, 'Today’s “You earned …” line was removed without a ruling');
+// Five tabs (owner 1 Dec 2026): Today is one list, so the “You earned …” line left it — badges live in Shop › Badges.
+// The line's component stays (the dev labs mount it); Today must not mount it.
+test('4 · Today no longer draws the earned line; the component stays for the labs', () => {
+  assert.doesNotMatch(src('app/vendor-dashboard/page.tsx'), /<BadgeEarnedLine\b/, 'Today’s “You earned …” line is back');
+  assert.match(src('app/vendor-dashboard/_components/badge-earned-line.tsx'), /export function BadgeEarnedLine\b/, 'the earned line component was deleted');
 });
 
 test('5 · 📣🗺 the ONE tracker is the Shop tab’s badge row; Shop › Page keeps the pills only', () => {

@@ -19,10 +19,14 @@ import { FIRST_PAID_SIZE, TIER_LABEL } from '@/lib/vendor-tier-caps';
 const web = join(dirname(fileURLToPath(import.meta.url)), '..');
 const src = (rel: string) => stripComments(readFileSync(join(web, rel), 'utf8'));
 
-test('Today says "You’re done for today" once — the cover heading, not again in the block (B5-27)', () => {
-  const today = src('app/vendor-dashboard/_components/today-v2.tsx');
-  assert.equal((today.match(/You’re done for today/g) ?? []).length, 1);
-  assert.match(today, /'✓ You’re done for today'/);
+test('Today says "You’re done for today" once — the one title, not again in the list (B5-27)', () => {
+  // Five tabs (owner 1 Dec 2026): the cover heading is now the ONE title (`todayTitle`); the list draws no "done" block of its own.
+  const title = src('lib/supplier-today-v2.ts');
+  assert.equal((title.match(/You’re done for today/g) ?? []).length, 1);
+  assert.match(title, /allDone \? 'You’re done for today' : 'Today'/);
+  for (const rel of ['app/vendor-dashboard/_components/today-v2.tsx', 'app/vendor-dashboard/_components/supplier-today-first-screen.tsx', 'app/vendor-dashboard/_components/supplier-today-screen.tsx']) {
+    assert.doesNotMatch(src(rel), /done for today/i, `${rel} says "done for today" again`);
+  }
 });
 
 test('the Bundle Maker ✕ returns to its opener, from a closed list only (A5-G6-04)', () => {

@@ -1557,7 +1557,8 @@ export const TOURS: Record<TourKey, TourDefinition> = {
     spotlight: {
       steps: [
         {
-          anchor: 'today-setup',
+          // Five tabs (owner 1 Dec 2026): the set-up list is rows on Today's one list.
+          anchor: 'today-needs',
           hint: 'Press Next',
           title: 'Your set-up list',
           body: 'Your shop goes live in a few steps: your name, your details, your logo, what you offer and your documents. Each one ticks itself the moment it is saved.',
@@ -2042,7 +2043,7 @@ export const TOURS: Record<TourKey, TourDefinition> = {
   vendor_today_v2: {
     key: 'vendor_today_v2',
     label: 'Supplier — Today page spotlight',
-    blurb: 'Messages, the three numbers, Coming up and your shop.',
+    blurb: 'Messages and your list for today.',
     slides: [],
     spotlight: {
       steps: [
@@ -2051,20 +2052,16 @@ export const TOURS: Record<TourKey, TourDefinition> = {
           title: 'Messages',
           body: 'Every customer chat, in one place.',
         },
+        // Five tabs (owner 1 Dec 2026): Today is one list — Coming up moved to Clients, the Shop row to Shop.
         {
-          anchor: 'today-coming-up',
-          title: 'Coming up',
-          body: 'Your next booked events, from Setnayan and outside. All dates opens your month.',
-        },
-        {
-          anchor: 'today-shop',
-          title: 'Your shop',
-          body: 'Whether couples can see it yet, and how business is going.',
+          anchor: 'today-needs',
+          title: 'Your list today',
+          body: 'Only what needs you today. Done rows turn grey and stay.',
         },
       ],
       finale: {
         title: 'You’re set 🎉',
-        body: 'The Next card on top always shows the one thing waiting on you.',
+        body: 'Your list always shows what is waiting on you today.',
         button: 'Done',
       },
     },
@@ -2075,26 +2072,15 @@ export const TOURS: Record<TourKey, TourDefinition> = {
   vendor_setup_tour_v1: {
     key: 'vendor_setup_tour_v1',
     label: 'Supplier — a new shop’s Today, after the QR',
-    blurb: 'Get your shop live, Coming up, your shop, Messages and the bar.',
+    blurb: 'Get your shop live, Messages and the bar.',
     slides: [],
     spotlight: {
       steps: [
+        // Five tabs (owner 1 Dec 2026): the setup folds became rows on Today's one list; Coming up and the Shop row left.
         {
-          anchor: 'today-setup',
+          anchor: 'today-needs',
           title: 'Get your shop live',
-          body: 'Six rows — each opens right here. Any order.',
-          hint: 'Press Next',
-        },
-        {
-          anchor: 'today-coming-up',
-          title: 'Coming up',
-          body: 'Bookings land here as couples say yes.',
-          hint: 'Press Next',
-        },
-        {
-          anchor: 'today-shop',
-          title: 'Your shop',
-          body: 'Your page, your cards, your logo — what couples see.',
+          body: 'Each row opens the place that job lives. Any order. Done rows turn grey.',
           hint: 'Press Next',
         },
         {

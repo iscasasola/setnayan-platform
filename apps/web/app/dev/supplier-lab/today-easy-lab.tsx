@@ -33,7 +33,8 @@ import { ClientDayAnswersBody } from '@/app/vendor-dashboard/_components/client-
 import type { TodayOutcome } from '@/app/vendor-dashboard/_components/supplier-today-first-screen';
 import { SupplierSetupScreen } from '@/app/vendor-dashboard/_components/supplier-setup-screen';
 import { TodaySettings } from '@/app/vendor-dashboard/_components/today-settings';
-import { offerProgress } from '@/lib/supplier-setup';
+import { offerProgress, todaySetupRows } from '@/lib/supplier-setup';
+import { businessProfileChecklist } from '@/lib/vendor-profile';
 import { VENDOR_CATEGORIES } from '@/lib/vendors';
 import { myPageUrl } from '@/lib/supplier-qr-codes';
 import type { SpotlightScript } from '@/lib/tours';
@@ -560,7 +561,7 @@ export function TodayEasyLab({ sup: supKey, moment, v2: drawV2 = false, cards = 
 
   // 📋 `&v2=1` — Today v2 through the page's own builder; the reads are the lab's (two replies done, a Trending card,
   // Bronze 2 to go, grow lines set at 20 / 2). Fees are `bookingFeeForecast` on the default schedule, as above.
-  const built = drawV2 && !setup
+  const built = drawV2 || setup
     ? buildTodayV2({
         view,
         needsAnswer,
@@ -616,15 +617,16 @@ export function TodayEasyLab({ sup: supKey, moment, v2: drawV2 = false, cards = 
           ),
         ) as Record<string, FeeDisclosure | null>,
         payoutReadiness: sup.payout,
-        setupDrawn: false,
-        verified: moment !== 'findlock',
-        findable: moment !== 'findlock',
-        findableHref: null,
-        views: sup.views,
-        inquiries28: sup.asked,
-        bookedThisMonth: 6,
         todayIso: TODAY,
-        library,
+        // 🩺 + 🧰 Five tabs (1 Dec 2026): the shop's health (none in the lab) and, on `setup`, its setup rows.
+        health: [],
+        setup: firstSteps
+          ? todaySetupRows({
+              rail: firstSteps,
+              checklist: businessProfileChecklist(null).items.map((it) => ({ ...it, ok: it.key === 'logo' ? !logoNext && Boolean(rail) : Boolean(rail || logoNext) })),
+              alertsOn: false,
+            })
+          : null,
       })
     : null;
 
@@ -638,28 +640,7 @@ export function TodayEasyLab({ sup: supKey, moment, v2: drawV2 = false, cards = 
         view={built?.view ?? view}
         v2={built?.v2 ?? null}
         outcome={outcome}
-        shopName={sup.name}
         todayIso={TODAY}
-        now={NOW}
-        nextEvents={<TodayNextEvents next={nextEvents} />}
-        thumb={<TodayThumbRow />}
-        eventsYouRun={eventsYouRun}
-        library={!built && library && !firstSteps?.steps.some((st) => st.key === 'inspiration' && st.state !== 'done')}
-        setup={
-          firstSteps ? (
-            <SupplierSetupScreen
-              d={labSetupDetails(docs, rail || logoNext ? 'details' : 'fresh')}
-              rail={firstSteps}
-              maker={<p className="py-6 text-center text-[13.5px] text-ink/65" data-lab-maker="">The service maker opens here, over Today — the shipped maker on the real page.</p>}
-              qr={{ svg: qrSvg, url: LAB_SHOP_QR_URL }}
-              tour={tourScript ? { script: tourScript, seen: false, lab: true } : null}
-              paperPayload={labPaperPayload(docs)}
-              today={TODAY}
-              lab
-              gear={<TodaySettings />}
-            />
-          ) : null
-        }
       />
     </div>
   );

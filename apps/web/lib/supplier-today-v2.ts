@@ -215,7 +215,7 @@ export function eventRowWords(e: TodayEventDay): { label: string; line: string }
   const today = e.inDays <= 0;
   return {
     label: `${e.eventName} is ${today ? 'today' : 'tomorrow'}`,
-    line: [today ? e.place : shortDay(e.date), today ? 'run the day' : 'see the day'].filter(Boolean).join(' · '),
+    line: [today ? e.place : shortDay(e.date), today ? 'open the Hub' : 'see the day'].filter(Boolean).join(' · '),
   };
 }
 
@@ -648,4 +648,93 @@ export function roomToGrowRows(i: {
     });
   }
   return out;
+}
+
+/* ─── FIVE TABS: TODAY IS ONE LIST (owner 1 Dec 2026; corpus prototypes/supplier_five_tabs_2026-12-01, brief § 4.1) ─────
+ *
+ * Today holds ONLY what needs the supplier's hand today: money · booking decisions · the event day · reputation · shop
+ * health · setup (new shops). NEVER a reply: an inquiry, a message, a meeting time, a quote or contract draft live in
+ * Clients › Unread (owner 1 Dec: "no reply rows"). A done row turns grey and STAYS (owner 1 Dec: "Just gray it out.
+ * Don't hide it."). 🔒 app/vendor-dashboard/_components/today-is-one-list.test.ts
+ */
+
+/**
+ * The desk kinds that may be a Today row: confirm a reservation fee (`lock`), agree to a booking or a hold about to end
+ * (`lock_request`, amber "Soon" inside the owner's window), a date-change request, reply to a review.
+ */
+export const TODAY_DESK_KINDS: ReadonlySet<WhatsNewCard['kind']> = new Set<WhatsNewCard['kind']>(['lock', 'lock_request', 'date_change', 'review']);
+
+/**
+ * The shipped `needs` a Today row may come from: a desk card of an allowed kind, or the honest "couldn't load" row.
+ * The shop's own gaps (`door-*`) left Today (each has one home now: Settings › Getting paid, Shop › Plan, Service cards).
+ */
+export function isTodayNeed(need: Pick<TodayNeed, 'key'>, cardKind: WhatsNewCard['kind'] | null): boolean {
+  if (need.key === 'unread') return true;
+  return cardKind !== null && TODAY_DESK_KINDS.has(cardKind);
+}
+
+/** Only the event that is TODAY is a row ("… is today · open the Hub"); tomorrow and the week live in Clients. */
+export function eventDayOnly<E extends { inDays: number }>(events: readonly E[]): E[] {
+  return events.filter((e) => Number.isFinite(e.inDays) && e.inDays <= 0);
+}
+
+/** One row of Today that is not a desk card: setup, or the shop's health. `done` rows are drawn grey and stay. */
+export type TodayExtraRow = { key: string; label: string; line: string; href: string; icon: TodayRowIcon; done: boolean };
+
+/** What the done counts may say on Today — only the kinds Today lists (no replies, no deliveries, no cancels). */
+export function todayDoneRows(done: DoneTodayCounts | null): DoneTodayRow[] {
+  const keep = new Set(['done-replies', 'done-payments', 'done-dates', 'done-bookings']);
+  return doneTodayRows(done, 0).filter((r) => keep.has(r.key));
+}
+
+/**
+ * 🩺 SHOP HEALTH (owner 1 Dec): what is wrong on the shop's public face, each a row that opens the field that fixes it.
+ *   · a fair-name fix (`fairSweepItems`, the Shop's sweep) — one row per name;
+ *   · photos a couple tagged the shop in, waiting for Approve (`vendor_couple_photo_shares`, state `waiting`);
+ *   · a live card with no cover photo (`readTodayV2`'s `noCover`).
+ * A read that was refused draws nothing here and is said once by the page ("Couldn't read …"), never as "all fine".
+ */
+export function todayHealthRows(i: {
+  fair: ReadonlyArray<{ kind: string; id: string | null; label: string; what: string; href: string }> | null;
+  couplePhotosWaiting: number | null;
+  noCover: { serviceId: string; title: string } | null;
+}): TodayExtraRow[] {
+  const rows: TodayExtraRow[] = [];
+  for (const f of i.fair ?? []) {
+    rows.push({ key: `fair-${f.kind}-${f.id ?? 'shop'}`, label: `Fix the name “${f.label}”`, line: f.what, href: f.href, icon: 'file', done: false });
+  }
+  if (i.couplePhotosWaiting && i.couplePhotosWaiting > 0) {
+    rows.push({
+      key: 'couple-photos',
+      label: 'Approve photos a couple tagged you in',
+      line: i.couplePhotosWaiting === 1 ? '1 photo waiting' : `${formatCount(i.couplePhotosWaiting)} photos waiting`,
+      href: COUPLE_PHOTOS_HREF,
+      icon: 'image',
+      done: false,
+    });
+  }
+  if (i.noCover) {
+    rows.push({
+      key: `cover-${i.noCover.serviceId}`,
+      label: `${i.noCover.title} has no cover photo`,
+      line: 'Couples see your initials, not a photo',
+      href: `/vendor-dashboard/services/${encodeURIComponent(i.noCover.serviceId)}`,
+      icon: 'image',
+      done: false,
+    });
+  }
+  return rows;
+}
+
+/** Where a couple's tagged photos are approved (the Shop's Approve screen; the in-app notice lands here too). */
+export const COUPLE_PHOTOS_HREF = '/vendor-dashboard/shop#couple-photos';
+
+/**
+ * Today's one title (drawing today-* frames): "5 things to do" · "You're done for today" · "Today" when a part could
+ * not be read — never "done" on a guess.
+ */
+export function todayTitle(left: number | null, allDone: boolean): string {
+  if (left === null) return 'Today';
+  if (left > 0) return `${formatCount(left)} ${left === 1 ? 'thing' : 'things'} to do`;
+  return allDone ? 'You’re done for today' : 'Today';
 }

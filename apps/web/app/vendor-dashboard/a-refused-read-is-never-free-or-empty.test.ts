@@ -100,9 +100,11 @@ test('T-3 · a refused bookings read never says "No bookings yet · Add the ones
   const view = web('lib/supplier-today-view.ts');
   assert.match(view, /comingUpUnread: input\.bookingsComplete === false \|\| !input\.schedules\.complete,/);
   assert.match(dash('page.tsx'), /bookingsComplete: data\.bookingsComplete,/);
-  assert.match(dash('_components/supplier-today-screen.tsx'), /comingUpUnread=\{view\.comingUpUnread\}/);
-  const screen = dash('_components/supplier-today-first-screen.tsx');
-  assert.match(screen, /\{comingUp\.length === 0 && comingUpUnread \? \([\s\S]{0,300}Couldn’t load your bookings[\s\S]{0,200}\) : comingUp\.length === 0 \? \(/);
+  // Five tabs (owner 1 Dec 2026): the Coming-up block left Today, so a short bookings read is said as ONE note row on the
+  // list (`eventsUnread` → EVENTS_UNREAD_LINE), never "No bookings yet" and never "done" (today-unread-bookings-are-never-done.test.ts).
+  assert.match(dash('page.tsx'), /eventsUnread: data\.bookingsComplete === false,/);
+  assert.doesNotMatch(dash('_components/supplier-today-first-screen.tsx'), /No bookings yet|Add the ones you already have/, 'the empty Coming-up copy is back on Today');
+  assert.match(dash('_components/today-v2.tsx'), /\{eventsUnread \? <TodayNoteRow label=\{EVENTS_UNREAD_LINE\}/, 'a short bookings read is not said on the list');
 });
 
 test('V-3 · a refused plan read never hides the branches and relabels every card "assigned to You"', () => {

@@ -75,27 +75,24 @@ test('2 · .home-k2 / .hc-k2 read the tokens, falling back to the old uppercase 
   }
 });
 
-test('3 · the pinned Needs-you row: the house label, its count, no ⚙, no band, no line', () => {
+// Five tabs (owner 1 Dec 2026): the pinned "Needs you today" row is gone (Today is date · one title · one list), so the
+// label rules it held no longer sit on Today; the house label stays on `TodayEyebrow` and on the other supplier sections.
+test('3 · Today has no pinned Needs-you row (no band, no ⚙, no sticky heading); the house label survives on TodayEyebrow', () => {
   const src = stripComments(read('app/vendor-dashboard/_components/supplier-today-first-screen.tsx'));
-  const at = src.indexOf('data-today-needs-pin');
-  assert.ok(at > 0, 'anti-vacuity: the pinned Needs-you row is gone');
-  const row = src.slice(src.lastIndexOf('<', at), src.indexOf('</p>', at) + 4);
-  assert.match(row, /\bhc-k2\b/, 'the row is not the house label');
-  assert.match(row, /<span>Needs you today<\/span>/, 'the title is not sentence case');
-  assert.match(row, /<em data-today-needs-count/, 'the count is not the label’s pill');
-  assert.doesNotMatch(row, /\bsn-pin-hair\b|border-b\b|boxShadow/, 'the row draws a bottom line');
-  assert.doesNotMatch(row, /data-today-needs-gear|TodaySettings/, 'a ⚙ is back on the row');
-  assert.match(row, /background:\s*'var\(--sn-ambient, rgb\(var\(--sn-page-bg\)\)\)'/, 'the row paints a band, not the page’s own ground');
-  assert.match(row, /backgroundAttachment:\s*'fixed'/, 'the row’s ground is not fixed like the page’s, so it shows as a band');
-  assert.doesNotMatch(row, /\buppercase\b/, 'the row types uppercase');
+  assert.doesNotMatch(src, /data-today-needs-pin|data-today-needs-count|Needs you today|data-today-needs-gear|TodaySettings/, 'a pinned Needs-you row (or its ⚙) is back on Today');
+  assert.doesNotMatch(src, /hc-k2 sticky|backgroundAttachment/, 'a pinned band is back on Today');
+  const eyebrow = src.match(/export function TodayEyebrow[\s\S]*?<p className="home-k2[^"]*">/);
+  assert.ok(eyebrow, 'anti-vacuity: TodayEyebrow is not the house label');
+  assert.doesNotMatch(eyebrow[0], /\buppercase\b/, 'TodayEyebrow types uppercase');
 });
 
 test('4 · the drawing’s listed labels draw through the house label, never a typed uppercase', () => {
+  // Five tabs (owner 1 Dec 2026): "Coming up" and "Shop" are not drawn on Today any more; "Next events" stays on its
+  // component (Clients takes it), "Your bundles and services" stays on the Shop services head.
+  const first = stripComments(read('app/vendor-dashboard/_components/supplier-today-first-screen.tsx'));
+  assert.doesNotMatch(first, /<TodayEyebrow[^>]*>(?:Coming up|Shop)<\/TodayEyebrow>/, 'a Coming up / Shop label is back on Today');
   const seats: Array<[string, RegExp]> = [
     ['app/vendor-dashboard/_components/today-next-events.tsx', /<p className="hc-k2[^"]*">\s*<span>Next events<\/span>/],
-    ['app/vendor-dashboard/_components/supplier-today-first-screen.tsx', /<TodayEyebrow[^>]*>Coming up<\/TodayEyebrow>/],
-    ['app/vendor-dashboard/_components/supplier-today-first-screen.tsx', /<TodayEyebrow[^>]*>Shop<\/TodayEyebrow>/],
-    ['app/vendor-dashboard/_components/supplier-today-first-screen.tsx', /export function TodayEyebrow[\s\S]*?<p className="home-k2[^"]*">/],
     ['app/vendor-dashboard/shop/_components/shop-services-head.tsx', /<h2 id="shop-services-h" className="home-k2[^"]*"[^>]*>\s*Your bundles and services/],
   ];
   for (const [f, re] of seats) {

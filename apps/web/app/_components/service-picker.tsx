@@ -282,7 +282,7 @@ export function ServicePicker({
           setQuery(e.target.value);
           setOpenCategory(null);
         }}
-        placeholder={plainList ? 'Type what you do, e.g. florist' : 'Search what you do'}
+        placeholder="Search what you do"
         className="min-h-8 w-full bg-transparent text-sm outline-none [&::-webkit-search-cancel-button]:appearance-none"
         aria-label="Search services"
         // eslint-disable-next-line jsx-a11y/no-autofocus -- "Another category" (and the sign-up's "Change") opens on the search

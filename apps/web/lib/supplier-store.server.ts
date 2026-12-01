@@ -13,7 +13,7 @@ import { readGraphUnlockFacts } from '@/lib/graph-unlocks.server';
 import { graphUnlocks, type GraphUnlocks } from '@/lib/graph-unlocks';
 import { fetchVendorSpecializationSubscription } from '@/lib/vendor-specialization-gate.server';
 import { freeWidgetsOpen } from '@/lib/vendor-specialization-gate';
-import { PAID_STORE_TOOLS, STORE_TOOL_SKUS, readLayout, toolOfSku, toolStatus, type ToolStatus, type PaidStoreTool, type HubOverrides, type StoreLayout, type ToolFacts, type ToolPrice } from '@/lib/supplier-store';
+import { MAKER_STORE_TOOLS, PAID_STORE_TOOLS, STORE_TOOL_SKUS, isMakerStoreTool, periodOfSku, readLayout, toolOfSku, toolStatus, type MakerStoreTool, type ToolStatus, type PaidStoreTool, type HubOverrides, type StoreLayout, type ToolFacts, type ToolPrice } from '@/lib/supplier-store';
 import { nameKey } from '@/lib/hub-tools';
 import { isVendorPapicCaptureEnabled } from '@/lib/vendor-dayof-flags';
 import { shareableTools, type ShareableRead } from '@/lib/chat-tool-share-held';
@@ -108,27 +108,55 @@ export async function readHubOverrides(admin: SupabaseClient): Promise<HubOverri
   }
 }
 
-/** Each paid tool's catalog price (peso, or null when the row has none usable); null = the catalog was refused. */
-export async function readStoreToolPrices(admin: SupabaseClient): Promise<Partial<Record<PaidStoreTool, ToolPrice>> | null> {
+type ToolPrices = Partial<Record<PaidStoreTool, ToolPrice>>;
+type YearPrices = Partial<Record<MakerStoreTool, ToolPrice>>;
+
+const usable = (r: { price_php: number | string | null; is_active: boolean | null }): ToolPrice => {
+  const n = Number(r.price_php);
+  return r.is_active === true && Number.isFinite(n) && n > 0 ? n : null;
+};
+
+/**
+ * Each paid tool's catalog price (a maker's MONTH row) and each maker's YEAR row (peso, or null when the row has none
+ * usable) — one read. null = the catalog was refused.
+ */
+export async function readStoreCatalog(admin: SupabaseClient): Promise<{ prices: ToolPrices; yearPrices: YearPrices } | null> {
   const { data, error } = await admin.from('vendor_billing_catalog').select('sku_code, price_php, is_active').in('sku_code', STORE_TOOL_SKUS as string[]);
   if (error) {
     logQueryError('readStoreToolPrices', error, {}, 'graceful_degrade');
     return null;
   }
-  const out: Partial<Record<PaidStoreTool, ToolPrice>> = Object.fromEntries(PAID_STORE_TOOLS.map((k) => [k, null]));
+  const prices: ToolPrices = Object.fromEntries(PAID_STORE_TOOLS.map((k) => [k, null]));
+  const yearPrices: YearPrices = Object.fromEntries(MAKER_STORE_TOOLS.map((k) => [k, null]));
   for (const r of (data ?? []) as { sku_code: string; price_php: number | string | null; is_active: boolean | null }[]) {
     const k = toolOfSku(r.sku_code);
-    const n = Number(r.price_php);
-    if (k) out[k] = r.is_active === true && Number.isFinite(n) && n > 0 ? n : null;
+    if (!k) continue;
+    if (periodOfSku(r.sku_code) === 'year' && isMakerStoreTool(k)) yearPrices[k] = usable(r);
+    else prices[k] = usable(r);
   }
-  return out;
+  return { prices, yearPrices };
 }
 
-/** Bought (paid / fulfilled) and in-review (submitted) paid tools; null = refused. */
-async function readToolOrders(admin: SupabaseClient, vendorProfileId: string): Promise<{ owned: Set<PaidStoreTool>; pending: Set<PaidStoreTool> } | null> {
+/** Each paid tool's catalog price (a maker's month row); null = the catalog was refused. */
+export async function readStoreToolPrices(admin: SupabaseClient): Promise<ToolPrices | null> {
+  return (await readStoreCatalog(admin))?.prices ?? null;
+}
+
+/** A timestamp as its Manila calendar day, `YYYY-MM-DD`. */
+const manilaDay = (iso: string): string => new Date(new Date(iso).getTime() + 8 * 3_600_000).toISOString().slice(0, 10);
+
+/**
+ * Bought (paid / fulfilled) and in-review (submitted) paid tools; null = refused. A MAKER is owned only while a paid term
+ * covers now (`orders.expires_at` > now, written by the database when the order is paid; owner 2026-12-01, e3d4af51), and
+ * `heldUntil` is the Manila day its last paid term runs to — the same rule as `vendor_store_tool_open`.
+ */
+async function readToolOrders(
+  admin: SupabaseClient,
+  vendorProfileId: string,
+): Promise<{ owned: Set<PaidStoreTool>; pending: Set<PaidStoreTool>; heldUntil: Partial<Record<MakerStoreTool, string>> } | null> {
   const { data, error } = await admin
     .from('orders')
-    .select('service_key, status')
+    .select('service_key, status, expires_at')
     .eq('vendor_profile_id', vendorProfileId)
     .in('service_key', STORE_TOOL_SKUS as string[])
     .in('status', ['submitted', 'paid', 'fulfilled']);
@@ -136,14 +164,46 @@ async function readToolOrders(admin: SupabaseClient, vendorProfileId: string): P
     logQueryError('readStoreToolOrders', error, { vendor_profile_id: vendorProfileId }, 'graceful_degrade');
     return null;
   }
+  const now = Date.now();
   const owned = new Set<PaidStoreTool>();
   const pending = new Set<PaidStoreTool>();
-  for (const r of (data ?? []) as { service_key: string; status: string }[]) {
+  const ends: Partial<Record<MakerStoreTool, number>> = {};
+  for (const r of (data ?? []) as { service_key: string; status: string; expires_at: string | null }[]) {
     const k = toolOfSku(r.service_key);
     if (!k) continue;
-    (r.status === 'submitted' ? pending : owned).add(k);
+    if (r.status === 'submitted') {
+      pending.add(k);
+      continue;
+    }
+    if (!isMakerStoreTool(k)) {
+      owned.add(k);
+      continue;
+    }
+    const end = r.expires_at ? new Date(r.expires_at).getTime() : Number.NaN;
+    if (!Number.isFinite(end) || end <= now) continue; // a lapsed (or never-stamped) term opens nothing
+    owned.add(k);
+    ends[k] = Math.max(ends[k] ?? 0, end);
   }
-  return { owned, pending };
+  const heldUntil: Partial<Record<MakerStoreTool, string>> = {};
+  for (const k of MAKER_STORE_TOOLS) if (ends[k]) heldUntil[k] = manilaDay(new Date(ends[k]!).toISOString());
+  return { owned, pending, heldUntil };
+}
+
+/**
+ * 🛠 Is the shop on Pro or Ultra now — the plan half of a maker (`vendor_maker_plan_open`, service role; owner 2026-12-01,
+ * e3d4af51). null = unread.
+ */
+async function readMakerPlan(admin: SupabaseClient, vendorProfileId: string): Promise<boolean | null> {
+  return admin.rpc('vendor_maker_plan_open', { p_vendor_profile_id: vendorProfileId }).then(
+    ({ data, error }) => {
+      if (error) {
+        logQueryError('readStoreMakerPlan', error, { vendor_profile_id: vendorProfileId }, 'graceful_degrade');
+        return null;
+      }
+      return data === true;
+    },
+    () => null,
+  );
 }
 
 /**
@@ -182,11 +242,12 @@ export async function readStoreToolFacts(
   /** The shop's layout — or the read of it still on its way: the tool reads below never wait for it to START. */
   layoutOrRead: StoreLayout | null | PromiseLike<StoreLayout | null>,
 ): Promise<ToolFacts> {
-  const [freeOpen, orders, subscribed, prices, categoryLabels, hubOverrides, papicCapture, cards, taxonomy, layout] = await Promise.all([
+  const [freeOpen, orders, subscribed, makerPlan, catalog, categoryLabels, hubOverrides, papicCapture, cards, taxonomy, layout] = await Promise.all([
     readFreeOpen(admin, vendorProfileId),
     readToolOrders(admin, vendorProfileId),
     readSubscribed(admin, vendorProfileId),
-    readStoreToolPrices(admin),
+    readMakerPlan(admin, vendorProfileId),
+    readStoreCatalog(admin),
     readCategoryLabels(client, vendorProfileId),
     readHubOverrides(admin),
     // 📷 The Papic camera is listed only while its privacy switch is on; a refused read keeps it off (fail closed).
@@ -201,7 +262,10 @@ export async function readStoreToolFacts(
     owned: orders ? orders.owned : null,
     pending: orders ? orders.pending : null,
     subscribed,
-    prices,
+    prices: catalog ? catalog.prices : null,
+    makerPlan,
+    yearPrices: catalog ? catalog.yearPrices : null,
+    heldUntil: orders?.heldUntil,
     picked: layout?.tools ?? null,
     toolsOff: layout?.toolsOff ?? [],
     categoryLabels,
@@ -231,17 +295,21 @@ export async function readShareableTools(admin: SupabaseClient, vendorProfileId:
  * `owned` = open (bought AND subscribed); `resubscribe` = owned, off-plan; `buy` carries the price and `needsPlan`.
  */
 export async function readPaidWidgetStatus(admin: SupabaseClient, vendorProfileId: string, tool: PaidStoreTool): Promise<ToolStatus> {
-  const [orders, subscribed, prices] = await Promise.all([
+  const [orders, subscribed, makerPlan, catalog] = await Promise.all([
     readToolOrders(admin, vendorProfileId),
     readSubscribed(admin, vendorProfileId),
-    readStoreToolPrices(admin),
+    isMakerStoreTool(tool) ? readMakerPlan(admin, vendorProfileId) : Promise.resolve(null),
+    readStoreCatalog(admin),
   ]);
   return toolStatus(tool, {
     freeOpen: null,
     owned: orders ? orders.owned : null,
     pending: orders ? orders.pending : null,
     subscribed,
-    prices,
+    prices: catalog ? catalog.prices : null,
+    makerPlan,
+    yearPrices: catalog ? catalog.yearPrices : null,
+    heldUntil: orders?.heldUntil,
     picked: null,
     toolsOff: [],
     categoryLabels: [],

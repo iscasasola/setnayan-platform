@@ -12,7 +12,7 @@
  * Saved as ONE row per shop (`vendor_cake_makers`) through `cakeAction({ op: 'save' })`, which runs the same
  * `sanitizeCakeShopOptions` the couple's design is checked against — a refusal is the sentence shown here.
  *
- * 🔒 A PAID WIDGET (owner a02673ac, 23 Nov 2026): open only when bought in the Toolkit AND on Plus, Pro or Ultra. Locked,
+ * 🔒 A PAID WIDGET (owner a02673ac, 23 Nov 2026): open only when paid for this month or year in the Toolkit AND on Pro or Ultra (owner 2026-12-01, e3d4af51). Locked,
  * the page says so with one door to the Cake Maker's Toolkit page (which shows Buy, the plans door, or "Works again when
  * you subscribe") and saves nothing — any saved options stay as they are.
  *
@@ -55,7 +55,7 @@ import {
   tierLabel,
   type CakePriced,
   type CakeShopOptions, CAKE_PICKER_START } from '@/lib/cake-maker';
-import { SPECIAL_TOOLS_LOCKED_WORDS } from '@/lib/special-tools';
+import { MAKER_LOCKED_WORDS } from '@/lib/special-tools';
 import { routes } from '@/lib/routes';
 import { CakeFigure } from '@/app/_components/plan3d/kit/cake-figure';
 import { cakeAction } from '@/app/_components/cake-maker/cake-call';
@@ -112,7 +112,7 @@ function LockedCakeMaker({ saved, options }: { saved: boolean; options: CakeShop
       <div className={`${styles.frame} ${styles.lockRow}`}>
         <Lock aria-hidden className="h-4 w-4 flex-none" />
         <span className={styles.st}>
-          <b>{SPECIAL_TOOLS_LOCKED_WORDS}</b>
+          <b>{MAKER_LOCKED_WORDS}</b>
           <small>Couples design their cake in your chat — tiers, shapes, accents, the 3D cake, cupcakes. Your cards don’t change.</small>
         </span>
         <Link href={routes.vendorDashboard.shop.store.item('tools', 'cake_tool')} className={styles.pill} data-web-only="">

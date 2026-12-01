@@ -25,9 +25,13 @@ test('the meta is under the title, full width, at most 2 lines', () => {
 
 test('a paid widget says its price meta there, and its foot holds only the button', () => {
   const tool = VIEWS.slice(VIEWS.indexOf('export function StoreToolTile('), VIEWS.indexOf('export function toolShowTags('));
-  assert.match(tool, /const meta = s\.kind === 'buy' \? \(s\.needsPlan \? `One-time · \$\{PAID_WIDGET_PLAN_WORDS\}` : 'One-time'\) : null;/);
+  // A one-time widget says "One-time"; a maker (owner 2026-12-01, e3d4af51) says "Monthly or yearly" — both in the meta.
+  const metaExpr = /const meta =([\s\S]+?);\n/.exec(tool)?.[1] ?? '';
+  assert.match(metaExpr, /^\s*s\.kind !== 'buy' \? null :/, 'the meta is said only for a widget on sale');
+  assert.match(metaExpr, /s\.needsPlan \? `One-time · \$\{PAID_WIDGET_PLAN_WORDS\}` : 'One-time'/);
+  assert.match(metaExpr, /isMakerBuy\(s\) \? \(s\.needsPlan \? `Monthly or yearly · \$\{MAKER_PLAN_WORDS\}` : 'Monthly or yearly'\)/);
   assert.match(tool, /s\.kind === 'buy' \? null : toolFootWords\(s, php\)/, 'the One-time words are back in the foot');
   assert.match(tool, /meta=\{meta\}/);
   const foot = /const foot = ([^;]+);/.exec(tool)?.[1] ?? '';
-  assert.doesNotMatch(foot, /One-time/);
+  assert.doesNotMatch(foot, /One-time|Monthly or yearly/);
 });

@@ -29,6 +29,24 @@ export const PAID_WIDGET_NEEDS_PLAN_WORDS = `Works only while your shop is on ${
 /** An OWNED widget on Free or Verified: locked, kept, with the plans door and no second Buy (a02673ac). */
 export const PAID_WIDGET_RESUBSCRIBE_WORDS = 'Works again when you subscribe';
 
+/** 🛠 The plans a paid MAKER term works on, from the plan table (Pro · Ultra; owner 2026-12-01, DECISION_LOG e3d4af51). */
+export const MAKER_PLANS: readonly VendorTier[] = VENDOR_TIERS.filter((t) => TIER_CAPS[t].makers);
+
+/** "Pro or Ultra" — read from the table. */
+export const MAKER_PLAN_WORDS = (() => {
+  const names = MAKER_PLANS.map((t) => TIER_LABEL[t]);
+  return names.length <= 1 ? (names[0] ?? 'a paid plan') : `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}`;
+})();
+
+/** Before payment, on a maker's price: it works only on Pro or Ultra. */
+export const MAKER_NEEDS_PLAN_WORDS = `Works only while your shop is on ${MAKER_PLAN_WORDS}`;
+
+/** A maker's lock line on its own panel (Shop › Makers): how it is paid and where it works. */
+export const MAKER_LOCKED_WORDS = `Paid by the month or the year · works on ${MAKER_PLAN_WORDS}`;
+
+/** A maker paid for, on a plan below Pro: locked until the shop moves to Pro or Ultra. */
+export const MAKER_RESUBSCRIBE_WORDS = `Works again on ${MAKER_PLAN_WORDS}`;
+
 /** The lock line of a paid widget the shop does not have open. */
 export const SPECIAL_TOOLS_LOCKED_WORDS = PAID_WIDGET_NEEDS_PLAN_WORDS;
 

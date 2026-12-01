@@ -16,8 +16,11 @@ import { routes } from '@/lib/routes';
 import {
   cleanLayoutRow,
   isLayoutRow,
+  isMakerPeriod,
+  isMakerStoreTool,
   isPaidStoreTool,
   layoutColumn,
+  makerSku,
   storeToolOf,
   storeToolSku,
   noCardWords,
@@ -29,7 +32,7 @@ import {
   type StoreLayout,
 } from '@/lib/supplier-store';
 import { readStoreLayout, readStoreToolFacts } from '@/lib/supplier-store.server';
-import { PAID_WIDGET_NEEDS_PLAN_WORDS, PAID_WIDGET_RESUBSCRIBE_WORDS } from '@/lib/special-tools';
+import { MAKER_NEEDS_PLAN_WORDS, MAKER_RESUBSCRIBE_WORDS, PAID_WIDGET_NEEDS_PLAN_WORDS, PAID_WIDGET_RESUBSCRIBE_WORDS } from '@/lib/special-tools';
 import {
   avTemplateOf,
   installedToast,
@@ -54,7 +57,9 @@ import { cleanPlanName } from '@/lib/vendor-pay-plans';
  *                    this one write → vendor_profiles.store_layout. `intent` (add · remove · order) only picks the toast.
  *   op=buy           a PAID tool, once: apply-then-pay — a 'submitted' order + a pending payment, then the one pay page.
  *                    The price is the `vendor_billing_catalog` row `vendor_tool_<tool>`; the form sends the tool and the
- *                    pay channel only, never a price. Approval needs no hook: the paid order IS the ownership
+ *                    pay channel only, never a price. A MAKER (owner 2026-12-01, e3d4af51) also sends `period`
+ *                    (month · year) and reads that period's row (`vendor_tool_<tool>` · `vendor_tool_<tool>_year`); it
+ *                    may be paid again while a term runs (the next term starts at its end — the database stamps it). Approval needs no hook: the paid order IS the ownership
  *                    (`vendor_store_tool_open`), so a refund takes it back on its own.
  *   op=template      🧩 a ready-made template (Toolkit templates, specs 24dcf90c), `of` = pay · av, `key`, `act`:
  *                      install — pay: one new saved plan (`vendor_pay_plans`, the shop's own from then on) holding the
@@ -244,7 +249,14 @@ async function buyTool(formData: FormData, who: { userId: string; shopId: string
   //    not work: a bought widget works only on Plus, Pro or Ultra (owner a02673ac) — Free and Verified get the plans door.
   const facts = await readStoreToolFacts(supabase, admin, who.shopId, who.services, null);
   const state = toolStatus(tool, facts);
-  if (state.kind === 'owned') return ok('It is already yours. Open it from Your widgets.');
+  // 🛠 A maker is paid a month or a year at a time and works only on Pro or Ultra (owner 2026-12-01, e3d4af51).
+  const maker = isMakerStoreTool(tool);
+  const period = formData.get('period');
+  if (maker && !isMakerPeriod(period)) return err('Choose a month or a year. You have not been charged.');
+  if (maker && state.kind === 'owned' && state.renewing) return err('Your next period is in review. It starts once our team confirms it.');
+  if (maker && state.kind === 'resubscribe') return err(`${MAKER_RESUBSCRIBE_WORDS}. Choose a plan first — you have not been charged.`);
+  if (maker && state.kind === 'buy' && state.needsPlan) return err(`${MAKER_NEEDS_PLAN_WORDS}. Choose a plan first — you have not been charged.`);
+  if (state.kind === 'owned' && !maker) return ok('It is already yours. Open it from Your widgets.');
   if (state.kind === 'resubscribe') return err(`It is already yours. ${PAID_WIDGET_RESUBSCRIBE_WORDS}.`);
   if (state.kind === 'buy' && state.needsPlan) return err(`${PAID_WIDGET_NEEDS_PLAN_WORDS}. Choose a plan first — you have not been charged.`);
   if (state.kind === 'pending') return err('Your payment for this widget is in review. It opens once our team confirms it.');
@@ -254,7 +266,7 @@ async function buyTool(formData: FormData, who: { userId: string; shopId: string
   if (gated?.kind === 'no_card') return err(`${noCardWords(gated.category)} You have not been charged.`);
 
   // ── The authoritative price + is_active, from the admin-managed row. No row, a retired row or no price refuses.
-  const sku = storeToolSku(tool);
+  const sku = maker && isMakerPeriod(period) ? makerSku(tool, period) : storeToolSku(tool);
   const { data: skuRow } = await admin.from('vendor_billing_catalog').select('price_php, is_active, title').eq('sku_code', sku).maybeSingle();
   const row = skuRow as { price_php?: number | string | null; is_active?: boolean | null; title?: string | null } | null;
   const pricePhp = row ? Number(row.price_php) : Number.NaN;

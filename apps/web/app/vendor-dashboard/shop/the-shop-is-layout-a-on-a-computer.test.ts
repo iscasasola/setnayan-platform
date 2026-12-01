@@ -73,6 +73,9 @@ test('5 · the thumb row starts right of the side column, from the same tokens (
   const rule = WIDE.match(/html:has\(\[data-shop-desk\]\) \[data-supplier-thumb='services'\]:not\(\[data-thumb-up\]\)\s*\{([^}]*)\}/);
   assert.ok(rule, 'the Shop thumb row no longer moves beside the side column from 1280');
   assert.match(rule[1] ?? '', /left:\s*calc\(var\(--thumb-left, 0px\) \+ var\(--shop-desk-side\) \+ var\(--desk-gap\)\)/);
-  const thumb = readFileSync(join(import.meta.dirname, '_components/shop-services-thumb.tsx'), 'utf8');
-  assert.match(thumb, /<SupplierThumbRow\s+name="services"/, 'the row this rule moves is not the Shop’s');
+  // RE-AIMED (five tabs, owner 1 Dec 2026): the Shop's services thumb row was retired with the list's move; the Service
+  // cards tab's row is its one Add (`service-cards`), so no row named `services` may come back without this rule's desk.
+  const tab = readFileSync(join(import.meta.dirname, '../services/page.tsx'), 'utf8');
+  assert.match(tab, /<SupplierThumbRow\s+name="service-cards"/, 'the Service cards tab lost its own thumb row');
+  assert.doesNotMatch(tab + PAGE, /<SupplierThumbRow\s+name="services"/, 'a `services` thumb row is back without the desk it is placed beside');
 });

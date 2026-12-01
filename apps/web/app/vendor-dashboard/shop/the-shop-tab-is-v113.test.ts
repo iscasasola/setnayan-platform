@@ -44,7 +44,8 @@ test('1 · one scroll, in the ruled order', () => {
   // Service cards tab, Analytics to Business, Badges to Badges, Your tools + Templates to Toolkit and Service cards.
   // The face's own order is held by `the-cover-is-the-store-drawing.test.ts`.
   void at;
-  assert.match(PAGE, /<ShopFace d=\{data\} \/>/, 'the Shop tab does not draw the face');
+  assert.match(PAGE, /<ShopFace\s+d=\{data\}\s+answers=\{/, 'the Shop tab does not draw the face');
+  assert.equal((PAGE.match(/<ShopFace\b/g) ?? []).length, 1, 'the face is drawn more than once');
   assert.doesNotMatch(PAGE, /id="services"|<OneAnalyticsSection\b|<ShopBadgeRow\b|<ShopMakers\b/, 'an old Shop part is back on the face');
   assert.doesNotMatch(PAGE, /data-shop-doors=""/, 'loose door rows are back under the cover (§10 #31)');
   assert.doesNotMatch(PAGE, /<ShopSegments\b/, 'the retired Shop ▾ row is back on the Shop tab');

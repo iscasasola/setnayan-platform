@@ -21,7 +21,9 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const read = (rel: string) => stripComments(readFileSync(join(HERE, rel), 'utf8'));
 const CARD = read('_components/shop-bundle-card.tsx');
 const LIST = read('_components/shop-bundles.tsx');
-const HEAD = read('_components/shop-services-head.tsx');
+// 🔁 RE-AIMED (five tabs, owner 1 Dec 2026): the Shop's services head is retired; the bundles are drawn on the Service
+// cards tab, under its card list, by the ONE ShopBundles from the ONE read.
+const TAB = read('../services/page.tsx');
 // RE-AIMED (five tabs, 1 Dec 2026): the bundles left the Shop face for the Services tab; their read MOVED, unchanged,
 // out of the Shop page into its own loader, which whatever page lists the bundles mounts.
 const PAGE = read('page.tsx');
@@ -106,12 +108,16 @@ test('5 · Share is drawn waiting, like before — no new notice without the own
   assert.match(ROW, /\{share \? \(\s*<ServiceCardShareSheet\b/, 'a row without share would open an empty share sheet');
 });
 
-test('6 · the list is "Your bundles and services", bundles first', () => {
-  assert.match(HEAD, />\s*Your bundles and services\s*</, 'the head no longer reads "Your bundles and services"');
-  assert.doesNotMatch(HEAD, />\s*Your services\s*</, 'the head says "Your services" again');
-  // Bundles-first now belongs to the page that lists them (the Services tab); the face lists neither.
+test('6 · the bundles and the services share ONE tab — the Service cards tab — and the Shop face lists neither', () => {
+  // RE-AIMED (five tabs, brief § 4.3 row 16 "Your bundles and services + Bundles + New bundle + every card → MOVE TO
+  // SERVICE CARDS"): the bundles are on the Service cards tab with the cards, drawn by ShopBundles from readShopBundles,
+  // streamed in their own <Suspense> so the cards never wait, and only while bundles are on.
   assert.doesNotMatch(PAGE, /<ShopBundles |<VendorServicesManager /, 'the bundles or the service list are back on the Shop face');
   assert.match(LOADER, /export async function readShopBundles\(/, 'the one bundles read is gone');
+  assert.match(TAB, /packageAuthoringEnabled\(\) \? \(\s*<Suspense fallback=\{null\}>\s*<ServiceCardsBundles \/>/, 'the Service cards tab no longer draws the bundles (or not only while bundles are on)');
+  assert.match(TAB, /readShopBundles\(supabase, vendorId\)/, 'the tab reads the bundles with a second copy, not the one read');
+  assert.match(TAB, /<ShopBundles bundles=\{bundles\} cards=\{cards\} lock=\{lock\} \/>/, 'the tab does not hand the bundles, the card count and the lock to ShopBundles');
+  assert.ok(TAB.indexOf('<VendorServicesManager') < TAB.indexOf('<ServiceCardsBundles'), 'the bundles come before the cards — the tab opens to its card list');
 });
 
 test('7 · the Bundles section shows the shared lock, never hides it', () => {

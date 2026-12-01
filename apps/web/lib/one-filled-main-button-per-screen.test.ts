@@ -13,7 +13,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripComments } from '@/lib/strip-comments';
@@ -35,10 +35,10 @@ test('2a · the Shop: the face\'s "View my page" is the one fill; the services h
   assert.equal(count(face.replace(row, ''), FILLED), 0, 'a second filled button is on the face');
   assert.match(row, /tone="neutral" quiet icon=\{<Share/, 'Share is not the quiet button');
 
-  const head = read('app/vendor-dashboard/shop/_components/shop-services-head.tsx');
-  // Two branches (bundles on · off), one button drawn: both are the labelled "New service card".
-  assert.equal(count(head, /<span className="lbl">New service card<\/span>|label="New service card" href=/), 2, 'the services head lost its labelled "New service card"');
-  assert.equal(count(head, FILLED), 2, 'the services head draws more (or fewer) than its one main button per branch');
+  // The services head (its "New service card") was retired with the move: the Service cards tab's one fill is
+  // "Add a service card" (2c below), and the bundles it carries there draw no fill of their own.
+  assert.ok(!existsSync(join(WEB, 'app/vendor-dashboard/shop/_components/shop-services-head.tsx')), 'the old services head is back beside the tab’s own Add');
+  assert.equal(count(read('app/vendor-dashboard/shop/_components/shop-bundles.tsx'), FILLED), 0, 'the bundles draw a filled button beside the tab’s one Add');
 
   const page = read('app/vendor-dashboard/shop/page.tsx');
   assert.equal(count(page.slice(page.indexOf('<ShopFace')), FILLED), 0, 'the Shop page draws a filled button of its own');

@@ -703,8 +703,8 @@ export async function VendorServicesManager({
 
       {/* ── YOUR SERVICE CARDS ──────────────────────────────────────────── */}
       <section className="space-y-3">
-        {/* ✂ The "Your services · + Add a service" header left (Lane E item 6): the section's head and its ＋ (New bundle ·
-            New service) are Shop's (`shop-services-head.tsx`), the same two choices as the thumb row's ＋. */}
+        {/* ✂ The "Your services · + Add a service" header left (Lane E item 6): on the Service cards tab the title is the
+            house masthead and the one Add is "Add a service card" in the thumb row (five tabs, owner 1 Dec 2026). */}
         {/* Category chooser — opens the guided wizard for the chosen category
             (or the inline ?add= form when the wizard is off). Both "Add a
             service" and "Add coverage" jump here. */}
@@ -932,8 +932,8 @@ export async function VendorServicesManager({
                   ) : null}
                 <ServiceCardItem
                   liId={`svc-${svc.vendor_service_id}`}
-                  // 🔎 Shop's thumb row narrows these in place (THE ONE BUILD, `shop-services-thumb.tsx`): its words,
-                  // whether it is live, and its name for "Sort · Name". The <li> draws NO frame (owner 10 Nov on
+                  // 🔎 Each card says its words, whether it is live, and its name (the data the retired Shop search and
+                  // "Sort · Name" read; kept for the desk layout and the labs). The <li> draws NO frame (owner 10 Nov on
                   // PR #7464: "You placed the service card inside another frame. No.").
                   live={svc.is_active}
                   nameLower={(svc.title?.trim() || displayServiceLabel(svc.category)).toLowerCase()}

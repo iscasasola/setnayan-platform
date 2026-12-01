@@ -49,6 +49,7 @@ function loadAnchors(): { OLD_SHOP_ANCHORS: Record<string, string> } {
 }
 
 const count = (src: string, needle: string) => src.split(needle).length - 1;
+const settings_ = () => stripComments(readFileSync(resolve(HERE, '../app/vendor-dashboard/settings/settings-view.tsx'), 'utf8'));
 
 /**
  * Count JSX mounts of a component by NAME, at a real element boundary.
@@ -207,7 +208,10 @@ test('door 1 holds BOTH the shop information and the papers', () => {
   // face, edited in place (builder D). The room itself stays (`/vendor-dashboard/profile`), and its row is not back here.
   assert.doesNotMatch(avatar.slice(avatar.indexOf('export function supplierAvatarRows')), /key: 'details'/, 'Your details is an account-sheet row again');
   assert.ok(existsSync(resolve(HERE, '../app/vendor-dashboard/profile/page.tsx')), 'the Your details room is gone');
-  assert.match(read('_components/shop-cover.tsx'), /const REVIEWS_HREF = `\$\{YOUR_PAGE_HREF\}#reviews`;/, 'the cover’s ★ does not open Your page › Reviews');
+  // 🔁 RE-AIMED (five tabs, drawing frame `shop`): the face carries no ★ — reviews are reached from Settings › Your page
+  // ("Look, link, reviews"), which lands on Your page, whose Reviews fold answers `#reviews`.
+  assert.match(settings_(), /data="settings-your-page"[^>]*line="Look, link, reviews" href=\{YOUR_PAGE_HREF\}/, 'Settings › Your page no longer leads to the reviews');
+  assert.match(stripComments(readFileSync(resolve(HERE, '../app/vendor-dashboard/website/_components/page-parts.tsx'), 'utf8')), /replaceState\(null, '', '#reviews'\)/, 'Your page lost its Reviews fold');
   // Five tabs: the face's Settings tile holds Your page · Papers · Team (the ⚙ rows below still serve the sub-screens).
   const settings = stripComments(readFileSync(resolve(HERE, '../app/vendor-dashboard/settings/settings-view.tsx'), 'utf8'));
   for (const row of ['data="settings-your-page"', 'data="settings-papers"', 'data="settings-team"']) assert.ok(settings.includes(row), `${row} left Settings`);

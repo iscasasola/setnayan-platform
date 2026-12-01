@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { Plus } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { ThumbRow } from '@/components/thumb-row';
@@ -8,6 +9,12 @@ import { serviceCardsGearRows } from '@/lib/service-cards-gear';
 import { SupplierThumbRow } from '../_components/supplier-thumb-row';
 import { VendorServicesManager, type ServicesManagerSearch } from './_components/services-manager';
 import { ServiceCardsGear } from './_components/service-cards-gear';
+import { getCurrentUser } from '@/lib/auth';
+import { createClient } from '@/lib/supabase/server';
+import { logQueryError } from '@/lib/supabase/error-detect';
+import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
+import { ShopBundles } from '../shop/_components/shop-bundles';
+import { readShopBundles } from '../shop/_components/shop-bundles-read.server';
 
 /**
  * 🏷 /vendor-dashboard/services — THE SERVICE CARDS TAB (five tabs, owner 1 Dec 2026, *"yes to all"*; drawing
@@ -44,6 +51,16 @@ export default async function ServiceCardsPage({ searchParams }: { searchParams:
 
       <VendorServicesManager search={search} face="list" />
 
+      {/* 📦 THE BUNDLES, WITH THEIR SWITCHES (five tabs: "Your bundles and services + Bundles + New bundle + every card →
+          MOVE TO SERVICE CARDS", brief § 4.3 row 16). The shipped `ShopBundles` — each bundle card wears the service card
+          row (Edit · Share · Online/Offline, swipe to delete), the shared lock SHOWN, an unread read said — from its one
+          read (`readShopBundles`). Streamed, so the card list never waits for it. Only while bundles are on. */}
+      {packageAuthoringEnabled() ? (
+        <Suspense fallback={null}>
+          <ServiceCardsBundles />
+        </Suspense>
+      ) : null}
+
       <SupplierThumbRow
         name="service-cards"
         label="Service card actions"
@@ -67,5 +84,28 @@ export default async function ServiceCardsPage({ searchParams }: { searchParams:
         }
       />
     </div>
+  );
+}
+
+/** 📦 The bundles under the card list — `readShopBundles` + a count of the shop's cards (a bundle needs two). */
+async function ServiceCardsBundles() {
+  const user = await getCurrentUser();
+  if (!user) return null;
+  const supabase = await createClient();
+  const profile = await fetchOwnVendorProfile(supabase, user.id);
+  if (!profile) return null;
+  const vendorId = profile.vendor_profile_id as string;
+  const [{ bundles, lock }, cardsRead] = await Promise.all([
+    readShopBundles(supabase, vendorId),
+    supabase.from('vendor_services').select('vendor_service_id', { count: 'exact', head: true }).eq('vendor_profile_id', vendorId).is('branch_copy_of', null),
+  ]);
+  // An unread count stays null — the New bundle door is then never dimmed on a guess.
+  if (cardsRead.error) logQueryError('ServiceCardsBundles.cards', cardsRead.error, { vendorId }, 'graceful_degrade');
+  const cards = cardsRead.error ? null : (cardsRead.count ?? null);
+  return (
+    <section id="bundles" className="scroll-mt-24" data-service-cards-bundles="">
+      <span id="packages" className="block scroll-mt-24" aria-hidden />
+      <ShopBundles bundles={bundles} cards={cards} lock={lock} />
+    </section>
   );
 }

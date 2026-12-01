@@ -51,7 +51,9 @@ test('2 · the address still opens a sheet on arrival', () => {
 
 test('3 · every sheet body comes with the page — none is gated on the address', () => {
   assert.doesNotMatch(PAGE, /one\('(view|edit)'\)|sp\.(view|edit)\b/, 'a face sheet’s body is gated on the address again (a server round trip per open)');
-  assert.match(PAGE, /<ShopFace d=\{data\} \/>/);
+  // The face is drawn with the page's data; its one streamed part (the couple photos to answer) rides in a <Suspense>,
+  // so the face never waits for it (RE-AIMED 1 Dec 2026: the face takes `answers`).
+  assert.match(PAGE, /<ShopFace\s+d=\{data\}\s+answers=\{\s*<Suspense fallback=\{null\}>\s*<CouplePhotosToAnswer \/>\s*<\/Suspense>\s*\}\s*\/>/);
 });
 
 test('4 · the old sheet addresses land on their new pages (no dead link)', () => {

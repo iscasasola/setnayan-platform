@@ -88,12 +88,13 @@ test('3 · Today has no pinned Needs-you row (no band, no ⚙, no sticky heading
 
 test('4 · the drawing’s listed labels draw through the house label, never a typed uppercase', () => {
   // Five tabs (owner 1 Dec 2026): "Coming up" and "Shop" are not drawn on Today any more; "Next events" stays on its
-  // component (Clients takes it), "Your bundles and services" stays on the Shop services head.
+  // component (Clients takes it). The Shop services head ("Your bundles and services") was retired with the list's move to
+  // the Service cards tab, whose title is the house masthead; its Bundles section keeps the house label.
   const first = stripComments(read('app/vendor-dashboard/_components/supplier-today-first-screen.tsx'));
   assert.doesNotMatch(first, /<TodayEyebrow[^>]*>(?:Coming up|Shop)<\/TodayEyebrow>/, 'a Coming up / Shop label is back on Today');
   const seats: Array<[string, RegExp]> = [
     ['app/vendor-dashboard/_components/today-next-events.tsx', /<p className="hc-k2[^"]*">\s*<span>Next events<\/span>/],
-    ['app/vendor-dashboard/shop/_components/shop-services-head.tsx', /<h2 id="shop-services-h" className="home-k2[^"]*"[^>]*>\s*Your bundles and services/],
+    ['app/vendor-dashboard/shop/_components/shop-bundles.tsx', /<p className="home-k2[^"]*">\s*Bundles\s*<\/p>/],
   ];
   for (const [f, re] of seats) {
     const src = stripComments(read(f));

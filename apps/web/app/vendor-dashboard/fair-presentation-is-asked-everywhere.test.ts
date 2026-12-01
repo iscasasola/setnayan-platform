@@ -176,16 +176,25 @@ test('every page that draws a supplier-written field reads the word list and han
   for (const [f, re] of pairs) assert.match(read(f), re, `${f} no longer hands the word list to its field`);
 });
 
-test('the sweep notice is off the Shop face (five tabs), and in-app only', () => {
-  // ⏳ RE-AIMED (five tabs, owner 1 Dec 2026; brief § 4.3 "Remove from face: … FairSweepNotice"): the notice left the
-  // face and waits for its new home (handed over — Today is the likely one). Until then it is drawn nowhere; the
-  // in-app-only half below still holds.
+test('the sweep is a Today row (five tabs), off the Shop face, and in-app only', () => {
+  // 🔁 RE-AIMED (five tabs, owner 1 Dec 2026; brief § 4.3 "Remove from face: … FairSweepNotice"; drawing: "shop health
+  // (… a fair-name fix …)" is a Today row): the notice left the Shop face and its two files were deleted — every name the
+  // sweep finds is now a Today row, read by the ONE reader (`readFairSweep`), each row a door to the field, and a refused
+  // read is said on Today's list, never "all fine".
   const page = read('app/vendor-dashboard/shop/page.tsx');
-  assert.doesNotMatch(page, /<FairSweepNotice\b/, 'the notice is back on the Shop face');
+  assert.doesNotMatch(page, /<FairSweepNotice\b|<FairSweepList\b/, 'the notice is back on the Shop face');
+  const today = stripComments(read('app/vendor-dashboard/page.tsx'));
+  assert.match(today, /const fairP = readFairSweep\(supabase, \{ vendorProfileId,/, 'Today no longer reads the sweep');
+  assert.match(today, /health: todayHealthRows\(\{ fair: fair\?\.items \?\? null,/, 'the sweep’s names are not Today rows');
+  assert.match(today, /healthUnread: \[\.\.\.\(fair \? fair\.unread : \['your shop names'\]\)/, 'a refused sweep reads as "all fine" on Today');
+  const rows = stripComments(read('lib/supplier-today-v2.ts'));
+  assert.match(rows, /for \(const f of i\.fair \?\? \[\]\) \{\s*rows\.push\(\{ key: `fair-\$\{f\.kind\}-\$\{f\.id \?\? 'shop'\}`, label: `Fix the name “\$\{f\.label\}”`, line: f\.what, href: f\.href,/, 'a sweep row is not a door to the field that fixes it');
+  // In-app only: the reader sends nothing.
+  assert.doesNotMatch(stripComments(read('lib/fair-presentation-sweep.server.ts')), /emitNotification|sendEmail|resend/i, 'the sweep sends something');
 });
 
 test('no fair-presentation file names a law or an agency (owner: "remove the DTI statement")', () => {
-  for (const f of ['lib/fair-presentation.ts', 'app/_components/fair-note.tsx', 'lib/fair-presentation-sweep.ts', 'app/vendor-dashboard/shop/_components/fair-sweep-notice.tsx', 'app/vendor-dashboard/shop/_components/fair-sweep-list.tsx']) {
+  for (const f of ['lib/fair-presentation.ts', 'app/_components/fair-note.tsx', 'lib/fair-presentation-sweep.ts', 'lib/fair-presentation-sweep.server.ts', 'lib/supplier-today-v2.ts']) {
     const code = stripComments(read(f));
     assert.doesNotMatch(code, /\bDTI\b|RA\s*7394|Consumer Act/i, `${f} names a law or an agency in what a supplier reads`);
   }

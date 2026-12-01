@@ -7,40 +7,21 @@
  * photo (the hero wears the placeholder), no badge earned, no bundle, no card, no booked event, an empty Portfolio.
  * Dev only (the lab page 404s in production).
  */
-import { LAB_FAIR_WORDS } from '../lab-fair-words';
-import { FairSweepList } from '@/app/vendor-dashboard/shop/_components/fair-sweep-list';
-import { fairSweepItems } from '@/lib/fair-presentation-sweep';
 import { ShopFace, type FaceData } from '@/app/vendor-dashboard/shop/_components/shop-cover';
-import { CoverPhotoMenu, LogoPhotoMenu } from '@/app/vendor-dashboard/shop/_components/photo-menus';
 import type { PortfolioUploadFacts } from '@/lib/portfolio-upload-facts';
 import type { ProfileFieldData } from '@/app/vendor-dashboard/shop/_components/editable-row';
-import { ShopBadgeRow } from '@/app/vendor-dashboard/shop/_components/shop-badge-row';
-import { ShopMakers } from '@/app/vendor-dashboard/shop/_components/shop-makers';
 import { ShopTemplates } from '@/app/vendor-dashboard/shop/_components/shop-templates';
 import { ShopFormsMaker } from '@/app/vendor-dashboard/forms/_components/forms-page-body';
 import type { ShopForm } from '@/lib/vendor-forms.server';
 import type { PlanTemplatesRead } from '@/lib/pay-plan-templates';
-import { ShopSettingsRows } from '@/app/vendor-dashboard/shop/_components/shop-settings-rows';
-import { AnalyticsCarousel } from '@/app/vendor-dashboard/performance/_components/analytics-carousel';
-import { labCarouselProps } from './analytics-lab';
-import { ShopServicesHead } from '@/app/vendor-dashboard/shop/_components/shop-services-head';
-import { ShopBundles } from '@/app/vendor-dashboard/shop/_components/shop-bundles';
-import { ServicesEmptyCard } from '@/app/vendor-dashboard/shop/_components/services-empty-card';
-import { ShopServicesThumb } from '@/app/vendor-dashboard/shop/_components/shop-services-thumb';
-import { ServiceCardFace } from '@/app/vendor-dashboard/services/_components/service-card-face';
-import { php } from '@/lib/service-card-snapshot';
 import { PortfolioView } from '@/app/vendor-dashboard/collections/_components/portfolio-view';
 import { LabPortfolioChats } from './portfolio-chats-lab';
 import { BottomDock } from '@/app/_components/nav/bottom-nav';
 import { CoordLabBar } from './coord-lab-bar';
 import { STORE_LAB_STATES, StoreLab, type StoreLabState } from './store-lab';
-import { shopBadges, type TrackerFacts } from '@/lib/shop-badges';
-import { followedBadges, storageMeter } from '@/lib/supplier-store';
-import { routes } from '@/lib/routes';
-import Link from 'next/link';
-import { Plus } from 'lucide-react';
 import { FALLBACK_REWARD_NAMES, type BadgeRewardFacts } from '@/lib/badge-rewards';
-import { shelfNextBadgeLine, shopBadgeShelf } from '@/lib/shop-badge-shelf';
+import type { TrackerFacts } from '@/lib/shop-badges';
+import { shopBadgeShelf } from '@/lib/shop-badge-shelf';
 import type { CollectionsInput } from '@/lib/supplier-collections';
 import type { PageSaved } from '@/lib/supplier-page-draft';
 import { eventAlbums, inspirationAlbums, serviceAlbums, type PortfolioGroups } from '@/lib/portfolio-groups';

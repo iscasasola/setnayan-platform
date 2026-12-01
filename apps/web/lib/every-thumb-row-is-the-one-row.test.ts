@@ -132,7 +132,9 @@ describe('the row draws one order', () => {
        shipped screen and are exempt. */
     // 🏷 + the Service cards tab's "Add a service card" (owner 1 Dec 2026, "yes to all" on the five-tab drawing, frame
     //   `cards`: the one main button, worded, in the thumb zone).
-    const WORDED_SEATS = new Set(['app/vendor-dashboard/customers/_components/money-segment.tsx', 'app/vendor-dashboard/services/page.tsx']);
+    // The Service cards tab's worded "Add a service card": the same screen's seat, now set by its thumb row component
+    // (search · Show & sort · Add, 1 Dec 2026) instead of inline on its page.
+    const WORDED_SEATS = new Set(['app/vendor-dashboard/customers/_components/money-segment.tsx', 'app/vendor-dashboard/services/_components/service-cards-thumb.tsx']);
     const found: string[] = [];
     const walk = (dir: string) => {
       for (const name of require('node:fs').readdirSync(join(WEB, dir), { withFileTypes: true }) as { name: string; isDirectory: () => boolean }[]) {

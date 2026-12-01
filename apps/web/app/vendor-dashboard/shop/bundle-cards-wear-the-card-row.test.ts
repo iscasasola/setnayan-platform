@@ -108,7 +108,7 @@ test('5 · Share is drawn waiting, like before — no new notice without the own
   assert.match(ROW, /\{share \? \(\s*<ServiceCardShareSheet\b/, 'a row without share would open an empty share sheet');
 });
 
-test('6 · the bundles and the services share ONE tab — the Service cards tab — and the Shop face lists neither', () => {
+test('6 · the bundles and the services share ONE tab — the Service cards tab, bundles first — and the Shop face lists neither', () => {
   // RE-AIMED (five tabs, brief § 4.3 row 16 "Your bundles and services + Bundles + New bundle + every card → MOVE TO
   // SERVICE CARDS"): the bundles are on the Service cards tab with the cards, drawn by ShopBundles from readShopBundles,
   // streamed in their own <Suspense> so the cards never wait, and only while bundles are on.
@@ -117,7 +117,8 @@ test('6 · the bundles and the services share ONE tab — the Service cards tab 
   assert.match(TAB, /packageAuthoringEnabled\(\) \? \(\s*<Suspense fallback=\{null\}>\s*<ServiceCardsBundles \/>/, 'the Service cards tab no longer draws the bundles (or not only while bundles are on)');
   assert.match(TAB, /readShopBundles\(supabase, vendorId\)/, 'the tab reads the bundles with a second copy, not the one read');
   assert.match(TAB, /<ShopBundles bundles=\{bundles\} cards=\{cards\} lock=\{lock\} \/>/, 'the tab does not hand the bundles, the card count and the lock to ShopBundles');
-  assert.ok(TAB.indexOf('<VendorServicesManager') < TAB.indexOf('<ServiceCardsBundles'), 'the bundles come before the cards — the tab opens to its card list');
+  // Owner, verbatim (1 Dec 2026): "yes, bundles first" — the 9 Nov ruling holds on the Service cards tab.
+  assert.ok(TAB.indexOf('<ServiceCardsBundles') > 0 && TAB.indexOf('<ServiceCardsBundles') < TAB.indexOf('<VendorServicesManager'), 'the bundles are no longer first, above the cards');
 });
 
 test('7 · the Bundles section shows the shared lock, never hides it', () => {

@@ -65,6 +65,8 @@ import { labelForVendorCategory } from '@/lib/vendor-category-taxonomy';
 import { iconForVendorCategory } from '@/lib/vendor-service-tools';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { Field } from '@/app/_components/forms/field';
+import { InfoTip } from '@/app/_components/info-tip';
+import { BranchPick } from './branch-pick';
 import {
   createVendorService,
   removeVendorServiceFromList,
@@ -673,20 +675,20 @@ export async function VendorServicesManager({
           );
         })()
       ) : search.saved ? (
-        <p
+        // One line per fact, as the congratulations block above draws them (template: no long paragraph).
+        <div
           role="status"
-          className="rounded-md border px-4 py-3 text-sm"
+          className="space-y-1.5 rounded-md border px-4 py-3 text-sm"
           style={{ borderColor: 'var(--m-sage)', background: 'var(--m-sage)', color: 'var(--m-ink)' }}
         >
-          Services updated.
-          {Number(search.autonamed) > 0
-            ? ` ${search.autonamed} customization line${
-                Number(search.autonamed) === 1 ? '' : 's'
-              } had no name, so we named ${
-                Number(search.autonamed) === 1 ? 'it' : 'them'
-              } for you — rename any time.`
-            : ''}
-        </p>
+          <p className="font-semibold">Services updated.</p>
+          {Number(search.autonamed) > 0 ? (
+            <p style={{ color: 'var(--m-slate)' }}>
+              {search.autonamed} customization line{Number(search.autonamed) === 1 ? '' : 's'} had no name, so we named{' '}
+              {Number(search.autonamed) === 1 ? 'it' : 'them'} for you — rename any time.
+            </p>
+          ) : null}
+        </div>
       ) : null}
       {search.requested ? (
         <p
@@ -733,10 +735,9 @@ export async function VendorServicesManager({
             <ChevronDown aria-hidden className="h-4 w-4" strokeWidth={1.75} style={{ color: 'var(--m-slate-3)' }} />
           </summary>
           <div className="space-y-4 border-t px-4 pb-4 pt-4" style={{ borderColor: 'var(--m-line)' }}>
-            <p className="text-[13px]" style={{ color: 'var(--m-slate-2)' }}>
-              Pick a category — a category can hold more than one listing, so
-              you can add another even where you already have coverage.
-            </p>
+            <InfoTip label="Pick a category" labelAs="p" labelClassName="text-[13px] text-[color:var(--m-slate-2)]" align="start">
+              A category can hold more than one listing, so you can add another even where you already have coverage.
+            </InfoTip>
             {SERVICE_GROUPS.map((group) => (
               <div key={group.key} className="space-y-1.5">
                 <p className="tabular-nums text-[12px] uppercase tracking-[0.15em]" style={{ color: 'var(--m-slate-3)' }}>
@@ -818,18 +819,18 @@ export async function VendorServicesManager({
           if (!tally || tally.full === tally.total) return null;
           const short = tally.total - tally.full;
           return (
-            <p
-              // Read-only, so one line on the page — no tinted box (rule 2); the template's dark grey (rule 13).
-              className="px-1 py-1 text-[13px]"
-              style={{ color: 'var(--m-slate-2)' }}
-            >
-              <span className="font-semibold">
+            // Read-only, so plain lines on the page — no tinted box (rule 2); the template's dark grey (rule 13). The
+            // fact, then its reason, each its own line (template: no long paragraph).
+            <div className="space-y-0.5 px-1 py-1 text-[13px]" style={{ color: 'var(--m-slate-2)' }}>
+              <p className="font-semibold">
                 {formatCount(tally.full)} of {formatCount(tally.total)} {tally.total === 1 ? 'card is' : 'cards are'} reaching
                 everyone {tally.total === 1 ? 'it' : 'they'} could.
-              </span>{' '}
-              {short === 1 ? 'One card has' : `${short} cards have`} no price, so we can’t tell
-              which couples {short === 1 ? 'it' : 'they'} suit.
-            </p>
+              </p>
+              <p>
+                {short === 1 ? 'One card has' : `${formatCount(short)} cards have`} no price, so we can’t tell which couples{' '}
+                {short === 1 ? 'it' : 'they'} suit.
+              </p>
+            </div>
           );
         })()}
 
@@ -1129,17 +1130,17 @@ export async function VendorServicesManager({
               is universal (owner, 2026-08-28: "the card is universal fit for any
               service"). Said on the screen, not only in a docblock. */}
           <p className="max-w-prose text-sm" style={{ color: 'var(--m-slate)' }}>
-            You don&rsquo;t have to wait for us. Make your card under{' '}
-            <strong>Miscellaneous</strong> now — it shows under your category&rsquo;s Others, and moves to your own
-            kind the moment we add it.
+            You don&rsquo;t have to wait for us. Make your card under <strong>Miscellaneous</strong> now.
           </p>
+          <InfoTip label="Where it shows meanwhile" labelClassName="text-[13px] text-[color:var(--m-slate-2)]" align="start">
+            It shows under your category&rsquo;s Others, and moves to your own kind the moment we add it.
+          </InfoTip>
         </div>
         {!requestsMeasured ? (
-          <p role="alert" className="text-sm" style={{ color: 'var(--m-ink)' }}>
-            <strong>We couldn&rsquo;t load your requests.</strong> Any
-            request you have already sent us is still with us and still being
-            reviewed — it is not shown here right now.
-          </p>
+          <div role="alert" className="space-y-0.5 text-sm" style={{ color: 'var(--m-ink)' }}>
+            <p className="font-semibold">We couldn&rsquo;t load your requests.</p>
+            <p>Any request you already sent is still with us and still being reviewed.</p>
+          </div>
         ) : null}
         <ul className="divide-y bg-[rgb(var(--sn-frame-bg))] rounded-[var(--sn-frame-radius)] shadow-sn-frame">
           {myRequests.length > 0 ? (
@@ -1371,14 +1372,10 @@ function LastMinuteFields({
 }) {
   return (
     <div className="space-y-2 border-t pt-3" style={{ borderColor: 'var(--m-line)' }}>
-      <p className="text-sm font-medium" style={{ color: 'var(--m-ink)' }}>
-        Last-minute bookings
-      </p>
-      <p className="text-[13px]" style={{ color: 'var(--m-slate-2)' }}>
-        Setnayan AI surfaces you to couples close to their date. Set your
-        comfortable lead time, how late you&rsquo;ll still take a rush booking,
-        and an optional surcharge for it.
-      </p>
+      <InfoTip label="Last-minute bookings" labelAs="p" labelClassName="text-sm font-medium text-ink" align="start">
+        Setnayan AI surfaces you to couples close to their date. Set your comfortable lead time, how late you&rsquo;ll
+        still take a rush booking, and an optional surcharge for it.
+      </InfoTip>
       <Field
         label="Recommended lead time (months)"
         htmlFor={`${idPrefix}-lm-lead`}
@@ -1459,19 +1456,7 @@ function BranchSelect({
       htmlFor={id}
       help="Which location offers this service. Only branches you have paid for can be chosen."
     >
-      <select id={id} name="branch_id" defaultValue={defaultValue} className="input-field cursor-pointer">
-        <option value="">Main (no branch)</option>
-        {branches.map((b) => (
-          <option key={b.branch_id} value={b.branch_id}>
-            {b.branch_label}
-          </option>
-        ))}
-        {inactiveOption ? (
-          <option key={inactiveOption.branch_id} value={inactiveOption.branch_id}>
-            {inactiveOption.branch_label} (not active)
-          </option>
-        ) : null}
-      </select>
+      <BranchPick id={id} branches={branches} defaultValue={defaultValue} inactiveOption={inactiveOption} />
     </Field>
   );
 }
@@ -1540,13 +1525,18 @@ function SetnayanGiftField({
           Optional
         </span>
       </div>
+      {/* What it is and what it costs stay on the page; how the count is worked out sits behind the ⓘ. */}
       <p className="text-[13px]" style={{ color: 'var(--m-slate)' }}>
-        Say yes and every couple who books this card gets free Papic photos for their
-        event — a real Setnayan product, given in your name. How many is worked out from
-        your booking fee and appears on the quote, so there is nothing here to set. It is added
-        to your lock bill beside the fee, capped at {cap}% of it.
+        Say yes and every couple who books this card gets free Papic photos for their event.
       </p>
-      <fieldset className="flex gap-2">
+      <p className="text-[13px]" style={{ color: 'var(--m-slate)' }}>
+        It is added to your lock bill beside the fee, capped at {cap}% of it.
+      </p>
+      <InfoTip label="How many photos" labelClassName="text-[13px] text-[color:var(--m-slate-2)]" align="start">
+        A real Setnayan product, given in your name. How many is worked out from your booking fee and appears on the
+        quote, so there is nothing here to set.
+      </InfoTip>
+      <fieldset className="divide-y divide-ink/10">
         <legend className="sr-only">Include a Setnayan gift</legend>
         {[
           { value: 'on', label: 'Yes, include it', on: true },
@@ -1554,8 +1544,8 @@ function SetnayanGiftField({
         ].map((opt) => (
           <label
             key={opt.value}
-            className="flex min-h-[44px] flex-1 cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm"
-            style={{ borderColor: 'var(--m-orange-3)', background: 'var(--m-paper)', color: 'var(--m-ink)' }}
+            className="flex min-h-[44px] cursor-pointer items-center gap-2 py-2 text-sm"
+            style={{ color: 'var(--m-ink)' }}
           >
             <input
               type="radio"
@@ -1569,14 +1559,16 @@ function SetnayanGiftField({
         ))}
       </fieldset>
       {legacyPerkText?.trim() ? (
-        <p className="text-[13px]" style={{ color: 'var(--m-slate)' }}>
-          <span className="font-medium" style={{ color: 'var(--m-ink)' }}>
-            This card also still promises:
-          </span>{' '}
-          &ldquo;{legacyPerkText.trim()}&rdquo; — your own wording, from before the gift became a
-          yes/no. It is still revealed in chat and still binding. It can no longer be edited here;
-          ask Setnayan to change or remove it.
-        </p>
+        <div className="space-y-0.5 text-[13px]" style={{ color: 'var(--m-slate)' }}>
+          <p>
+            <span className="font-medium" style={{ color: 'var(--m-ink)' }}>
+              This card also still promises:
+            </span>{' '}
+            &ldquo;{legacyPerkText.trim()}&rdquo;
+          </p>
+          <p>Your own wording, from before the gift became a yes/no — still revealed in chat and still binding.</p>
+          <p>It can no longer be edited here; ask Setnayan to change or remove it.</p>
+        </div>
       ) : null}
     </div>
   );

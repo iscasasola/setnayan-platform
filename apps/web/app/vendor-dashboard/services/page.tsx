@@ -1,7 +1,6 @@
 import { Suspense } from 'react';
 import { Plus } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
-import { ThumbRow } from '@/components/thumb-row';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { packageAuthoringEnabled } from '@/lib/package-authoring-flag';
 import { SERVICE_MAKER_HREF } from '@/lib/service-picker-anchor';
@@ -9,6 +8,7 @@ import { serviceCardsGearRows } from '@/lib/service-cards-gear';
 import { SupplierThumbRow } from '../_components/supplier-thumb-row';
 import { VendorServicesManager, type ServicesManagerSearch } from './_components/services-manager';
 import { ServiceCardsGear } from './_components/service-cards-gear';
+import { ServiceCardsThumb } from './_components/service-cards-thumb';
 import { getCurrentUser } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { logQueryError } from '@/lib/supabase/error-detect';
@@ -49,37 +49,40 @@ export default async function ServiceCardsPage({ searchParams }: { searchParams:
         <ServiceCardsGear rows={gearRows} />
       </div>
 
-      <VendorServicesManager search={search} face="list" />
-
       {/* 📦 THE BUNDLES, WITH THEIR SWITCHES (five tabs: "Your bundles and services + Bundles + New bundle + every card →
           MOVE TO SERVICE CARDS", brief § 4.3 row 16). The shipped `ShopBundles` — each bundle card wears the service card
           row (Edit · Share · Online/Offline, swipe to delete), the shared lock SHOWN, an unread read said — from its one
-          read (`readShopBundles`). Streamed, so the card list never waits for it. Only while bundles are on. */}
+          read (`readShopBundles`). BUNDLES FIRST, above the cards (owner, verbatim: "yes, bundles first" — the 9 Nov
+          ruling); with none it is the shipped small "New bundle" line, so the cards still sit near the top. Streamed, so
+          the card list never waits for it. Only while bundles are on. */}
       {packageAuthoringEnabled() ? (
         <Suspense fallback={null}>
           <ServiceCardsBundles />
         </Suspense>
       ) : null}
 
+      <VendorServicesManager search={search} face="list" />
+      {/* 🔎 Said when the thumb row's search or Show leaves no card showing (`service-cards-thumb.tsx` un-hides it). */}
+      <p hidden className="py-3 text-sn-14 text-[color:var(--m-slate-2)]" data-shop-cards-none="">
+        No cards match that search.
+      </p>
+
+
       <SupplierThumbRow
         name="service-cards"
         label="Service card actions"
         row={
-          <ThumbRow
-            name="service-cards"
-            action={{
-              node: (
-                <ActionButton
-                  tone="brand"
-                  main
-                  icon={<Plus aria-hidden strokeWidth={2} />}
-                  label="Add a service card"
-                  href={SERVICE_MAKER_HREF}
-                  data-service-cards-add=""
-                />
-              ),
-              worded: true,
-            }}
+          <ServiceCardsThumb
+            add={
+              <ActionButton
+                tone="brand"
+                main
+                icon={<Plus aria-hidden strokeWidth={2} />}
+                label="Add a service card"
+                href={SERVICE_MAKER_HREF}
+                data-service-cards-add=""
+              />
+            }
           />
         }
       />

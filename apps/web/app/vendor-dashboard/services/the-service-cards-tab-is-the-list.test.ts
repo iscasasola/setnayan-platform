@@ -95,3 +95,24 @@ test('3 · every ⚙ row is a door to something that ships', () => {
   assert.ok(!serviceCardsGearRows({ bundles: false }).some((r) => r.key === 'bundles'), 'Bundles is a door with bundles off');
   assert.match(read('app/vendor-dashboard/services/page.tsx'), /serviceCardsGearRows\(\{ bundles: packageAuthoringEnabled\(\) \}\)/);
 });
+
+test('4 · search, Show and Sort came with the list — behind the tab’s ONE Show & sort round, never a loose row', () => {
+  // Controller, 1 Dec 2026 (drawing frame `cards`: the list's filter is status and sort): the Shop thumb row's search and
+  // Show/Sort were carried over, not lost — search in the thumb row's field; Show (All · Live · Hidden) and Sort (As listed
+  // · Name) in the house Show & sort sheet, the Clients pattern. Narrowing stays in place: no request.
+  const page = read('app/vendor-dashboard/services/page.tsx');
+  assert.match(page, /<SupplierThumbRow[\s\S]*?row=\{\s*<ServiceCardsThumb\s+add=\{\s*<ActionButton[\s\S]*?label="Add a service card"/, 'the tab’s thumb row is not search · Show & sort · Add');
+  assert.match(page, /data-shop-cards-none=""/, 'a search that finds nothing says nothing');
+  const t = read('app/vendor-dashboard/services/_components/service-cards-thumb.tsx');
+  assert.match(t, /field=\{\{\s*placeholder: 'Search services'/, 'the search left the tab');
+  assert.match(t, /<SortFace on=\{on\} \/>[\s\S]*?<ShowSortSheet\b/, 'Show and Sort are not behind the one Show & sort round');
+  assert.equal((t.match(/<ChosenRow\b/g) ?? []).length, 2, 'the sheet holds more (or fewer) than Show and Sort');
+  assert.match(t, /\{ key: 'all', label: 'All' \},\s*\{ key: 'live', label: 'Live' \},\s*\{ key: 'hidden', label: 'Hidden' \}/);
+  assert.match(t, /\{ key: 'listed', label: 'As listed' \},\s*\{ key: 'name', label: 'Name' \}/);
+  assert.match(t, /document\.querySelector<HTMLElement>\('\[data-shop-card-list\]'\)/, 'the narrowing no longer works on the drawn list');
+  assert.doesNotMatch(t, /fetch\(|router\.(push|replace)|useRouter/, 'a search or a pick asks the server');
+  // …and the list still carries what the narrowing reads.
+  const item = read('app/vendor-dashboard/services/_components/service-card-item.tsx');
+  assert.match(item, /data-shop-card-live=\{live \? '1' : '0'\}/);
+  assert.match(item, /data-shop-card-name=\{nameLower\}/);
+});

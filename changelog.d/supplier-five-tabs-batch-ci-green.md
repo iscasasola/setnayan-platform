@@ -13,3 +13,14 @@
 - Generated: design-rules baseline (paid down), ugat screens, port baseline. Stale allowlist rows removed.
 
 SPEC IMPACT: None
+
+## 2026-12-01 · fix(supplier): Service cards keeps search + Show & sort; bundles first; services-manager to template 0
+
+- The Shop thumb row's search and Show (All · Live · Hidden) / Sort (As listed · Name) are back on the Service cards
+  tab: search in the thumb row's field, Show and Sort behind the one Show & sort round (`ShowSortSheet`, the Clients
+  pattern) — `services/_components/service-cards-thumb.tsx`, the shipped in-place narrowing carried over.
+- Bundles first, above the card list (owner, verbatim: "yes, bundles first").
+- `services-manager.tsx` scores 0 on the design template (was 19): explanations behind InfoTip, notices one line per
+  fact, the gift choice as rows on white, the branch `<select>` → the house PickMenu (`branch-pick.tsx`, same field).
+
+SPEC IMPACT: None

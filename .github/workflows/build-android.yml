@@ -44,6 +44,12 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          # The action's default list is 'tools platform-tools'. Google retired the
+          # legacy 'tools' package, so sdkmanager now exits 1 on it ("Failed to find
+          # package 'tools'") and the whole build died here (first seen 2026-12-01; the
+          # 2026-09-07 runs predate it). The cmdline-tools the action installs replace it.
+          packages: 'platform-tools'
 
       - name: Install required SDK packages
         run: |

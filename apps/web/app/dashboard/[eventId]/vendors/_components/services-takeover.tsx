@@ -43,7 +43,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { formatCount } from '@/lib/format-number';
 import { flushSync } from 'react-dom';
-import { Package, Search, ShoppingCart, Sparkles, type LucideIcon } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { MenuSettingsButton } from '@/app/_components/menu-settings-button';
 import {
@@ -134,7 +134,6 @@ const LANDING_CSS =
 // Suppliers only (his words, 17 Nov): the Find ▾ dropdown, both fractions and the ▶ next button are gone.
 
 /** Each step's icon — the drawing's search · cart · box. */
-const STEP_ICON: Record<SuppliersMode, LucideIcon> = { find: Search, build: ShoppingCart, booked: Package };
 
 function prefersReducedMotion(): boolean {
   return (
@@ -428,16 +427,10 @@ export function ServicesTakeover({
     <section ref={rootRef} data-budget-build-takeover="" data-suppliers-mode={mode} className="mx-auto w-full max-w-5xl lg:max-w-none">
       <style>{LANDING_CSS}</style>
 
-      {/* The page's name: the shared masthead's h1 (screen readers, every
-          width). `<PageMasthead>` is the shipped component — never re-drawn. */}
-      <PageMasthead title="Suppliers" />
-      {/* …and a visible title row from 1024 px only. On a phone the bottom
-          bar names the page and the Maker has no title row either (owner
-          2026-10-07). aria-hidden: the h1 above already says it. 📐 Design template rule 1 (14 Nov 2026): in the
-          body face, not a serif — the owner's desktop name row stays (your-team-phone-first.test.ts pins it). */}
-      <p aria-hidden className="mb-1 hidden text-[28px] font-bold leading-none text-ink lg:block">
-        Suppliers
-      </p>
+      {/* The page's name: the shared masthead's h1, DRAWN at every width (walkthrough 5 § 2d, owner 1 Dec 2026 "Build
+          all": "A 'Suppliers' title, like every other page" — the page used to open on the date and place). One h1;
+          `<PageMasthead shown>` is the shipped component — never re-drawn. */}
+      <PageMasthead title="Suppliers" shown />
 
       {/* ── THE DATE · PLACE LINE — plain content now: it scrolls away under the pinned row (owner 2026-10-27,
           "suppliers, make that 2 row pinned collapse to 1 row" → "pinned approve", Suppliers A). It is still the
@@ -460,9 +453,10 @@ export function ServicesTakeover({
         data-tour="suppliers-segments"
         data-first-row=""
       >
-        <nav aria-label="Suppliers" className="flex min-w-0 items-center gap-1.5" data-sup-steps="">
+        {/* 🖋 THE HOUSE VIEW SWITCH (walkthrough 5 § 2d, owner 1 Dec 2026): Find · Build · Book on one light wash, the
+            chosen one dark ink — never the accent, which is the page's ONE main button (Add a category). */}
+        <nav aria-label="Suppliers" className="inline-flex min-w-0 items-center gap-0.5 rounded-full bg-ink/[0.06] p-[3px]" data-sup-steps="">
           {SUPPLIERS_MODES.map((m) => {
-            const Icon = STEP_ICON[m];
             const on = m === mode;
             const n = badge[m];
             return (
@@ -475,27 +469,19 @@ export function ServicesTakeover({
                 onClick={() => {
                   if (!on) goToBuildTab(SUPPLIERS_MODE_TAB[m]);
                 }}
-                className={`inline-flex min-h-[44px] shrink-0 items-center gap-[7px] rounded-full py-0 pl-2 pr-3 text-sm font-semibold ${
-                  on ? 'bg-sn-accent text-sn-on-accent' : 'text-ink/80 hover:bg-ink/[0.04]'
+                className={`sn-press inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition-colors duration-sn-pill ease-sn motion-reduce:transition-none ${
+                  on ? 'bg-ink text-cream shadow-sm' : 'text-ink/70 hover:text-ink'
                 }`}
               >
-                <span
-                  aria-hidden
-                  className={`relative grid h-[30px] w-[30px] place-items-center rounded-full ${
-                    on ? 'bg-[rgb(var(--sn-on-accent)/0.2)] text-sn-on-accent' : 'bg-[rgb(var(--sn-frame-bg))] text-ink shadow-[inset_0_0_0_1px_rgb(var(--color-ink)/0.14)]'
-                  }`}
-                >
-                  <Icon className="h-[17px] w-[17px]" strokeWidth={1.8} />
-                  {n > 0 ? (
-                    <em
-                      data-sup-step-badge={m}
-                      className="absolute -right-[7px] -top-[5px] grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[rgb(var(--color-danger))] px-[5px] text-[11px] font-extrabold not-italic leading-none text-white shadow-[0_0_0_2px_rgb(var(--sn-page-bg))]"
-                    >
-                      {formatCount(n)}
-                    </em>
-                  ) : null}
-                </span>
                 <span>{SUPPLIERS_MODE_LABEL[m]}</span>
+                {n > 0 ? (
+                  <em
+                    data-sup-step-badge={m}
+                    className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[rgb(var(--color-danger))] px-[5px] text-sn-xs font-extrabold not-italic leading-none text-white"
+                  >
+                    {formatCount(n)}
+                  </em>
+                ) : null}
               </button>
             );
           })}

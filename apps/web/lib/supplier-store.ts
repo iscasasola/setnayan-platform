@@ -950,6 +950,20 @@ export function makerPriceWords(s: Extract<ToolStatus, { kind: 'buy' }>, formatP
   return typeof s.yearPrice === 'number' ? `${month} or ${perPeriodWords(s.yearPrice, 'year', formatPrice)}` : month;
 }
 
+/**
+ * A maker's Price, in every state (buy, in review, paid term, locked off-plan): always the catalog's month price — and,
+ * with `both`, "or <year>" — never the day a paid term runs to (that sits only in the page's top card). Unread prices
+ * say "Couldn’t load", never ₱0; a missing or non-positive row says "Not set yet".
+ */
+export function makerCatalogPriceWords(key: MakerStoreTool, f: ToolFacts, formatPrice: (php: number) => string, both: boolean): string {
+  if (f.prices === null) return 'Couldn’t load';
+  const price = f.prices[key];
+  if (!usablePrice(price)) return 'Not set yet';
+  const month = perPeriodWords(price, 'month', formatPrice);
+  const year = f.yearPrices?.[key];
+  return both && usablePrice(year) ? `${month} or ${perPeriodWords(year, 'year', formatPrice)}` : month;
+}
+
 /** How a maker is paid, in one line — said on its page before payment. Nothing renews by itself (no card on file). */
 export const MAKER_TERM_WORDS = 'A calendar month or a year at a time. Pay again to keep it open; nothing renews by itself.';
 

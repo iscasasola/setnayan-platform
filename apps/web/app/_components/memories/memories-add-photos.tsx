@@ -46,6 +46,7 @@ export function MemoriesAddPhotosButton() {
       label="Add photos"
       onClick={add.pickNow}
       data-testid="papic-add-photos"
+      data-tour="memories-add"
     />
   );
 }

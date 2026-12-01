@@ -100,11 +100,15 @@ test('4 · the Save the Date’s plain stand-in: its own love story and its own 
   for (const reader of READERS) {
     const c: StageCase = { stage: 'save_the_date', reader, arrangement: 'plain' }; // film-led, the film switched off by the link
     const plain = await page(c);
+    // ⏳ ONE COUNTDOWN ON THE GUEST'S SAVE THE DATE (owner 1 Dec 2026, walkthrough 5 · item 1): on a guest's page the
+    // stand-in leaves the countdown to the Countdown scene under the cover (`sceneCountdownDrawn`), so a guest reads
+    // one; a stranger's page still has both. With the scene taken off (the eye), the stand-in counts down again.
+    const both = reader === 'guest' ? 1 : 2;
     assert.equal(times(plain, TOLD), 2, 'anti-vacuity: the stand-in tells the story, and so does the scene below it');
-    assert.equal(times(plain, COUNTDOWN), 2, 'anti-vacuity: the stand-in counts down, and so does the scene below it');
+    assert.equal(times(plain, COUNTDOWN), both, 'anti-vacuity: the stand-in counts down, and so does the scene below it (a guest: the scene only)');
     const noStory = await page(c, { our_love_story: show({ save_the_date: false }) });
     assert.equal(times(noStory, TOLD), 0, `the love story hidden on the Save the Date is told there (${reader})`);
-    assert.equal(times(noStory, COUNTDOWN), 2, 'hiding the story took the countdown');
+    assert.equal(times(noStory, COUNTDOWN), both, 'hiding the story took the countdown');
     const noCount = await page(c, { countdown: show({ save_the_date: false }) });
     assert.equal(times(noCount, COUNTDOWN), 0, `the countdown hidden on the Save the Date still counts down there (${reader})`);
     assert.equal(times(noCount, TOLD), 2);

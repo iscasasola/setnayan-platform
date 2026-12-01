@@ -98,6 +98,11 @@ export const OPEN_SHOP_ERRORS = {
   contactPhoneNotPh:
     'That doesn’t look like a Philippine number. Use 9XX XXX YYYY, or a landline like 2 8XXX YYYY.',
   contactEmail: 'Add a valid company email.',
+  // 🗓 Owner 1 Dec 2026, "Ask it in signup" (DECISION_LOG 48fb86cf): asked on Check your shop, refused when missing —
+  // the basic-setup hold counts it, so a shop opened without it is locked out of its own Shop page.
+  inBusinessSince: 'Add the year you started.',
+  // 📏 A venue's room (controller 1 Dec 2026): the checklist counts it for a venue, so the door requires the pair.
+  venueSize: 'Add your room’s width and length.',
   // ⚠ WAS "Add the city you serve." — a coverage question, on a step headed
   // "Where you are", for a box that is checked against the vendor's DTI, BIR
   // and Mayor's Permit and is locked afterwards. It invited "Metro Manila" or a

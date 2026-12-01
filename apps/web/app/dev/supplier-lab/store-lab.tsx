@@ -79,7 +79,7 @@ function labStore(fail: boolean, none: boolean, tiles: ShelfTile[] | null, state
       toolsOff: [],
       categoryLabels: ['Live Band', 'Photo Booth'],
       services: ['live_band'],
-      cards: fail ? null : ['live_band', 'photo_booth'],
+      cards: fail ? null : makerState ? ['live_band', 'photo_booth', 'wedding_cake'] : ['live_band', 'photo_booth'],
     },
     badges: tiles,
     unlocks: { hidden: new Set(['gifts', 'invites']), locked: [], unsure: [] },

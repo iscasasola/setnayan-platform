@@ -51,6 +51,7 @@ import {
   buyPressWords,
   isMakerBuy,
   isMakerStoreTool,
+  makerCatalogPriceWords,
   makerPriceWords,
   makerRunsToWords,
   MAKER_PAY_WORDS,
@@ -899,7 +900,7 @@ function ToolItem({ d, toolKey }: { d: StoreData; toolKey: string }) {
           )}
         </div>
       ) : null}
-      <ItemStrip cells={[{ k: 'Price', v: priceWord(s) }, { k: 'Works in', v: tool.shelves.map((p) => WIDGET_SHELF_WORD[p]).join(' · ') }, { k: 'For', v: forWord(tags) }]} />
+      <ItemStrip cells={[{ k: 'Price', v: isMakerStoreTool(tool.key) ? makerCatalogPriceWords(tool.key, d.tools, php, false) : priceWord(s) }, { k: 'Works in', v: tool.shelves.map((p) => WIDGET_SHELF_WORD[p]).join(' · ') }, { k: 'For', v: forWord(tags) }]} />
       <ToolSection label="What it adds to your shop" data="store-adds">
         <ul className="sn-frame px-4 py-1">
           {addsOf(tool.key, tool.line).map((x) => (
@@ -938,13 +939,12 @@ function ToolItem({ d, toolKey }: { d: StoreData; toolKey: string }) {
           rows={[
             {
               k: 'Price',
-              v:
-                s.kind === 'buy'
-                  ? isMakerBuy(s)
-                    ? trialOpen
-                      ? `Free for ${MAKER_TRIAL_DAYS} days, then ${makerPriceWords(s, php)}`
-                      : makerPriceWords(s, php)
-                    : `${php(s.price)} one-time`
+              v: isMakerStoreTool(tool.key)
+                ? trialOpen
+                  ? `Free for ${MAKER_TRIAL_DAYS} days, then ${makerCatalogPriceWords(tool.key, d.tools, php, true)}`
+                  : makerCatalogPriceWords(tool.key, d.tools, php, true)
+                : s.kind === 'buy'
+                  ? `${php(s.price)} one-time`
                   : priceWord(s),
             },
             ...(trialRuns ? [{ k: 'Status', v: `Free trial to ${trialDayWords(trialRuns)}` }] : []),
@@ -1032,7 +1032,6 @@ function priceWord(s: ReturnType<typeof toolStatus>): string {
   if (s.kind === 'buy' && isMakerBuy(s) && !s.needsPlan && s.trial?.kind === 'available') return `Free ${MAKER_TRIAL_DAYS} days`;
   if (s.kind === 'buy') return isMakerBuy(s) ? perPeriodWords(s.price, 'month', php) : php(s.price);
   if (s.kind === 'owned' && s.trial) return `Free to ${trialDayWords(s.trial.ends)}`;
-  if (s.kind === 'owned' && s.until) return makerRunsToWords(s.until);
   if (s.kind === 'owned' || s.kind === 'resubscribe') return 'Owned';
   if (s.kind === 'free' || s.kind === 'verify') return 'Free';
   if (s.kind === 'pending') return 'In review';

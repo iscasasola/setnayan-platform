@@ -66,8 +66,13 @@ type Input = {
   lastCaptureKind?: 'photo' | 'clip' | null;
   /** Reports the armed challenge (or null) so the capture stage can show it. */
   onArmedChange?: (armed: ArmedChallenge | null) => void;
-  /** True on a SEAT camera: nothing is fetched or drawn (Challenges are a guest's game). */
-  off?: boolean;
+  /**
+   * 🏆 A SEAT camera's challenges, read by its page (`fetchSeatChallenges`) — live fault 1 Dec 2026: the owner's own
+   * camera showed none while his event had a full board. A seat is not a guest session, so nothing is fetched here
+   * and nothing is completed: on a seat the challenges are PROMPTS — pick one and it rides over the camera for the
+   * next shot. Absent/null = the guest camera (its own fetch, completion and sharing, unchanged).
+   */
+  seatBoard?: { missions: GuestMissionRow[]; paused: boolean } | null;
 };
 
 export type GuestChallenges = ReturnType<typeof useGuestChallenges>;
@@ -77,19 +82,19 @@ export type GuestChallenges = ReturnType<typeof useGuestChallenges>;
  * NEXT_PUBLIC_PAPIC_GAMES_V1 off nothing is fetched and `ready` stays false, so
  * neither the pill nor the follow-up line draws.
  */
-export function useGuestChallenges({ lastCaptureId, lastCaptureKind, onArmedChange, off = false }: Input) {
-  // 📷 `off` — a SEAT camera on the one camera: Challenges are a guest's game (their missions and points live on the
-  // guest session), so a seat never fetches or draws them.
-  const enabled = papicGamesEnabled() && !off;
+export function useGuestChallenges({ lastCaptureId, lastCaptureKind, onArmedChange, seatBoard = null }: Input) {
+  // 🏆 A seat's board arrives from its page; the guest camera fetches its own.
+  const promptOnly = seatBoard !== null;
+  const enabled = papicGamesEnabled() && !promptOnly;
   // Name the last shot: "photo" / "video" once taken, generic "shot" before.
   const shotNoun =
     lastCaptureKind === 'clip' ? 'video' : lastCaptureKind === 'photo' ? 'photo' : 'shot';
-  const [missions, setMissions] = useState<GuestMissionRow[] | null>(null);
+  const [missions, setMissions] = useState<GuestMissionRow[] | null>(seatBoard ? seatBoard.missions : null);
   // ⏸ The coordinator has quieted the challenges so the room can watch the
   // moment (owner 2026-09-01). NOT a reason to empty this list: the board stays
   // exactly as it is and this drives a notice over it. An empty board would be
   // byte-identical to a celebration with no challenges at all.
-  const [paused, setPaused] = useState(false);
+  const [paused, setPaused] = useState(seatBoard?.paused === true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   // SELECT → COMMENCE: the armed challenge + the capture id AT arm time, so
@@ -156,6 +161,12 @@ export function useGuestChallenges({ lastCaptureId, lastCaptureKind, onArmedChan
   // fresh; the RPC upsert resets any previous share on a retake).
   useEffect(() => {
     if (!armed || !lastCaptureId || lastCaptureId === armed.captureIdAtArm) return;
+    // A seat's prompt is answered by the shot itself — there is no guest to complete it for. It clears.
+    if (promptOnly) {
+      setArmed(null);
+      onArmedChangeRef.current?.(null);
+      return;
+    }
     if (completingRef.current) return;
     completingRef.current = true;
     const target: ArmedChallenge = {
@@ -192,7 +203,7 @@ export function useGuestChallenges({ lastCaptureId, lastCaptureKind, onArmedChan
         completingRef.current = false;
       }
     })();
-  }, [armed, lastCaptureId, refresh]);
+  }, [armed, lastCaptureId, refresh, promptOnly]);
 
   // Grant OR withdraw the per-vendor share on a completed mission (§4.1 / §16).
   const setShare = useCallback(
@@ -219,8 +230,8 @@ export function useGuestChallenges({ lastCaptureId, lastCaptureKind, onArmedChan
     [refresh],
   );
 
-  const ready = enabled && !!missions && missions.length > 0;
-  return { ready, missions: missions ?? [], paused, armed, justAttached, busyId, error, shotNoun, arm, disarm, setShare };
+  const ready = (enabled || (promptOnly && papicGamesEnabled())) && !!missions && missions.length > 0;
+  return { ready, promptOnly, missions: missions ?? [], paused, armed, justAttached, busyId, error, shotNoun, arm, disarm, setShare };
 }
 
 const NONE = 'none';
@@ -240,8 +251,12 @@ export function ChallengePill({ c }: { c: GuestChallenges }) {
         m.capture_kind === 'clip' ? ' · Clip' : m.capture_kind === 'photo' ? ' · Photo' : ''
       } · ${
         c.armed?.missionId === m.mission_id
-          ? 'armed — your next shot counts'
-          : m.completed
+          ? c.promptOnly
+            ? 'showing — shoot it next'
+            : 'armed — your next shot counts'
+          : c.promptOnly
+            ? 'pick — it shows over the camera for your next shot'
+            : m.completed
             ? 'done — pick to retake (the new shot replaces it)'
             : 'pick, then shoot'
       }`,
@@ -253,7 +268,7 @@ export function ChallengePill({ c }: { c: GuestChallenges }) {
     ...(c.armed ? [{ key: NONE, label: 'Cancel the challenge', group: 'Challenges' }] : []),
     // §16 — the per-vendor share can be withdrawn (or given) any time, per photo.
     ...ordered
-      .filter((m) => m.completed && m.vendor_id && m.vendor_name)
+      .filter((m) => !c.promptOnly && m.completed && m.vendor_id && m.vendor_name)
       .map((m) => ({
         key: `s:${m.mission_id}`,
         label: m.consent_shared ? `Stop sharing with ${m.vendor_name}` : `Share with ${m.vendor_name}`,
@@ -281,7 +296,13 @@ export function ChallengePill({ c }: { c: GuestChallenges }) {
       onPick={onPick}
       dataAttr="data-camera-challenge"
       compact
-      buttonText={c.armed ? `Challenge · ${c.armed.prompt}` : `Challenges · ${formatCount(done)}/${formatCount(total)}`}
+      buttonText={
+        c.armed
+          ? `Challenge · ${c.armed.prompt}`
+          : c.promptOnly
+            ? `Challenges · ${formatCount(total)}`
+            : `Challenges · ${formatCount(done)}/${formatCount(total)}`
+      }
       className="!min-h-[34px] max-w-[200px] !bg-cream/10 !px-3 !text-[12.5px] !font-medium !text-cream hover:!bg-cream/20 [&_svg]:!text-cream/60"
       />
     </>

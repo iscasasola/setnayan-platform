@@ -34,13 +34,13 @@ test('1 · the Storage row: the meter, honest when unread, and the plan chip ope
   assert.equal(storageMeter('pro', null).kind, 'unread');
 });
 
-test('2 · one line of doors: the logo · View shop · Toolkit · Share · Promote — no quick row', () => {
+test('2 · the logo beside a quiet View shop, then ONE quiet row — Toolkit · Share · Promote (walkthrough 5 § 2a)', () => {
   assert.doesNotMatch(COVER, /data-shop-quick-row/, 'the five-tile quick row is back');
   const one = COVER.slice(COVER.indexOf('data-shop-cover-line="one"'));
-  const at = ['data-tour="shop-logo"', 'data-view-shop=""', 'data-shop-cover-icon="toolkit"', 'data-shop-cover-icon="share"', 'data-shop-cover-icon="promote"'].map((k) => one.indexOf(k));
-  assert.ok(at.every((n) => n >= 0), 'line one lost the logo, View shop, Toolkit, Share or Promote');
-  assert.deepEqual(at, [...at].sort((a, b) => a - b), 'line one is not logo · View shop · Toolkit · Share · Promote');
-  assert.match(one, /href=\{routes\.vendorDashboard\.shop\.store\.index\(\)\} className=\{SHARE_PILL\} data-shop-cover-icon="toolkit"/, 'the Toolkit square is not the Toolkit door');
+  const at = ['data-tour="shop-logo"', 'data-view-shop=""', 'data-shop-cover-line="quiet"', 'data-shop-cover-icon="toolkit"', 'data-shop-cover-icon="share"', 'data-shop-cover-icon="promote"'].map((k) => one.indexOf(k));
+  assert.ok(at.every((n) => n >= 0), 'the cover lost the logo, View shop, Toolkit, Share or Promote');
+  assert.deepEqual(at, [...at].sort((a, b) => a - b), 'the cover is not logo · View shop, then Toolkit · Share · Promote');
+  assert.match(one, /href=\{routes\.vendorDashboard\.shop\.store\.index\(\)\} className=\{QUIET_DOOR\} data-shop-cover-icon="toolkit"/, 'the Toolkit button is not the Toolkit door');
 });
 
 test('3 · Promote: one sheet, Posters & prints · My QRs, the old addresses still land', () => {

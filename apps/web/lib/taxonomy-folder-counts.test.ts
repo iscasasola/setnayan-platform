@@ -52,7 +52,9 @@ const BASELINE: Record<string, number> = {
   documentary: 9,
   // 54 → 62 on 2026-11-07: the eight Ceremony essentials services (owner "add that to the
   // taxonomy") — new services, nothing moved.
-  look: 54,
+  // 54 → 55 on 2026-12-01: Bridal bags & clutches, the Bag Maker's new service (owner "WHICH SUPPLIER
+  // SERVICES EACH MAKER IS FOR") — new service, nothing moved.
+  look: 55,
   // 42 → 43 on 2026-11-07: the photoman (instant prints), a new Photo booth service. Hiding
   // `pabati` the same day changes nothing here: it was already excluded as a Setnayan row.
   booths: 52,
@@ -91,16 +93,17 @@ test('every folder count matches the measured baseline', () => {
   );
 });
 
-test('the countable total is 278 of the 367 taxonomy entries', () => {
+test('the countable total is 279 of the 368 taxonomy entries', () => {
   const total = Object.values(FOLDER_SERVICE_COUNT).reduce((a, b) => a + b, 0);
   assert.equal(
     total,
     // 236 + the 5 put on sale 2026-08-27 + the 12 farewell services added the
     // same day = 253, + the 3 Chairs & tents rentals 2026-10-01 = 256, + the 8 Ceremony
     // essentials and the photoman 2026-11-07 = 265. T1 (16 Nov 2026): + 67 new services − 39 folded
-    // (the 41 folds less the 2 keys this copy never held) − 15 ⛔ hidden = 278.
+    // (the 41 folds less the 2 keys this copy never held) − 15 ⛔ hidden = 278. + Bridal bags &
+    // clutches 2026-12-01 = 279.
     // Re-derived from the deltas, not bumped to match.
-    278,
+    279,
     'the two exclusions (marketplaceHidden, setnayan) must both still apply',
   );
 });

@@ -26,8 +26,6 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripComments } from '@/lib/strip-comments';
 import { KEEPSAKE_ORDER, keepsakeDoors, type KeepsakeReads } from '@/lib/memories-keepsakes';
-import { addCellWords } from '@/lib/memories-add-cell';
-import { papicCaptureCost } from '@/lib/papic-cameras-pure';
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
 const read = (rel: string) => stripComments(readFileSync(join(WEB, rel), 'utf8'));
@@ -129,40 +127,32 @@ test('4 · Thank You has ONE home — the row, not the ⚙', () => {
   assert.equal(count(PAGE, /<ServiceParts\b[^>]*service="papic"/), 1);
 });
 
-test('5 · the ＋ Add cell and the thumb row’s ＋ share ONE handler and ONE sheet — no second uploader', () => {
+test('5 · ONE way to add (walkthrough 5 § 2c, owner 1 Dec 2026): the Papic block\'s Add photos — no Add cell, no second ＋', () => {
+  // 🔁 RE-AIMED ON PURPOSE 2026-12-01: the grid's "Add photo · 3 credits each" tile and the thumb row's floating ＋ were two
+  // more ways to add beside the Papic block's "Add photos". The cell is gone; the row's ＋ is drawn only where the page has
+  // NO Papic block (`rowAdds`), so a host is never left with no way in.
+  assert.doesNotMatch(GALLERY, /function AddCell\b|<AddCell\b|data-memories-add-cell|addTile/, 'the grid\'s Add cell is back');
+  assert.doesNotMatch(PAGE, /addCell|addCellWords/, 'the page builds an Add cell again');
+  assert.match(GALLERY, /action=\{addPhotos && rowAdds \? \{ icon: Plus, label: 'Add photos', onClick: onAdd,/, 'the thumb row\'s ＋ is drawn beside the Papic block again');
+  assert.match(PAGE, /rowAdds = !papicCardShown;/, 'the row\'s ＋ is not tied to the page drawing no Papic block');
+  // Still ONE handler and ONE sheet.
   assert.equal(count(GALLERY, /setAdding\(true\)/), 1, 'something other than the one handler opens the Add photos sheet');
   assert.match(GALLERY, /const openAdding = useCallback\(\(\) => setAdding\(true\), \[\]\)/);
-  assert.match(GALLERY, /<AddCell key="add-cell" words=\{addCell\} dense=\{dense\} roomy=\{cols <= 3\} onAdd=\{openAdding\} \/>/, 'the cell does not call the one handler');
   assert.match(GALLERY, /<MemoriesThumbRow[\s\S]*?onAdd=\{openAdding\}/, 'the thumb row does not call the one handler');
-  assert.match(GALLERY, /label: 'Add photos', onClick: onAdd,/, 'the thumb row’s ＋ has its own handler again');
-  const cell = /function AddCell\([\s\S]*?\n\}\n/.exec(GALLERY)?.[0] ?? '';
-  assert.ok(cell, 'the AddCell component is gone');
-  assert.match(cell, /onClick=\{onAdd\}/);
-  assert.doesNotMatch(cell, /AddToLibrary|<Sheet|<input|startAddingPhotos/, 'the cell grew its own uploader');
   assert.equal(count(GALLERY, /title="Add photos"/), 1, 'a second Add photos sheet');
   assert.equal(count(GALLERY, /\{addPhotos\}/), 1, 'the uploader is drawn in a second place');
-  // The cell is the grid's FIRST tile, in each grid shape it joins.
-  assert.match(GALLERY, /<div className=\{gridClass\}>\s*\{addTile\}\s*\{shown\.map/, 'the cell is not the flat grid’s first tile');
-  assert.match(GALLERY, /\{gi === 0 \? addTile : null\}\s*\{list\.map/, 'the cell is not the first moment’s first tile');
-  assert.match(GALLERY, /\{addTile \? <div className=\{gridClass\}>\{addTile\}<\/div> : null\}/, 'an empty album hides the cell');
 });
 
-test('5 · the cell’s words: the price is the gate’s own function, and its faces are the door’s faces', () => {
-  const open = addCellWords('open', 24);
-  assert.equal(open.line, `${papicCaptureCost('photo', null, 'upload')} credits each`);
-  assert.match(open.tip, /Your uploads/);
-  assert.equal(addCellWords('off', 24).line, 'Turned off');
-  // The page picks the face from the SAME branch that picks the door.
-  // Every host has their own camera since #7111 (2026-10-31), so there is no "other host's" face any more.
-  assert.match(PAGE, /addCell = addCellWords\(!uploadsOpen \? 'off' : 'open', pot\)/);
+test('5 · "Add more" is "Get more credits", and it still opens the one place to buy (Event services, photo sizes)', () => {
+  assert.doesNotMatch(PAGE, /label="Add more"/, 'a buy button says "Add more" again — it sounds like more photos');
+  assert.equal(count(PAGE, /label="Get more credits"/), 4, 'each buy door (block · sheet, app · web) says Get more credits');
+  assert.equal(count(PAGE, /label="Get more credits" href=\{routes\.dashboard\.eventServices\(eventId, 'photos'\)\}/), 2, 'the web\'s Get more credits no longer opens Event services › photos');
 });
 
 test('6 · hosts only — built in the page’s host branch, drawn by the gallery only for a host', () => {
   const branch = /\n  if \(host\) \{[\s\S]*?\n  \}\n/.exec(PAGE)?.[0] ?? '';
   assert.ok(branch, 'the host branch is gone');
   assert.match(branch, /keepsakes = <MemoriesKeepsakeRow\b/, 'the row is built outside the host branch');
-  assert.match(branch, /addCell = addCellWords\(/, 'the cell is built outside the host branch');
   assert.equal(count(PAGE, /<MemoriesKeepsakeRow\b/), 1);
   assert.match(GALLERY, /\{host \? keepsakes : null\}/, 'the gallery draws the row for a guest');
-  assert.match(GALLERY, /const addTile =\s*host && addPhotos && addCell &&/, 'the gallery draws the cell for a guest');
 });

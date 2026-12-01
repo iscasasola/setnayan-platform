@@ -29,6 +29,10 @@ const PAGE = readFileSync('app/open-shop/page.tsx', 'utf8');
 const CITY_PIN = readFileSync('app/open-shop/_components/city-pin.tsx', 'utf8');
 // ☎ The number box moved into its own component (A7, 2026-11-06) — it renders `contact_phone` as a hidden E.164 input.
 const PHONE_FIELD = readFileSync('app/open-shop/_components/phone-field.tsx', 'utf8');
+// 🗓 The year box is the ONE shared with Your details (owner 1 Dec 2026, "Ask it in signup") — it renders `in_business_since_year`.
+const SINCE_FIELD = readFileSync('app/_components/in-business-since-input.tsx', 'utf8');
+// 📏 The room boxes are the ONE set shared with Your details — `box('venue_width_m', …)` posts `name={name}`.
+const ROOM_FIELDS = readFileSync('app/_components/venue-size-fields.tsx', 'utf8').replace(/box\('([a-z_]+)'/g, 'name="$1"');
 // The account-creation refusals (owner 2026-09-22) live in a pure module; its
 // catalogue keys are read so a NEW refusal there cannot ship without a step here.
 const ACCOUNT_MODULE = readFileSync('lib/open-shop-account.ts', 'utf8')
@@ -58,6 +62,10 @@ const OWNS: Record<string, number> = {
   // screen as the number itself — a refusal that sends someone to a different
   // screen than the box it is about is a refusal they cannot act on.
   contactPhoneNotPh: 3,
+  // 🗓 "Add the year you started." (owner 1 Dec 2026, "Ask it in signup") — the In business since sheet.
+  inBusinessSince: 3,
+  // 📏 "Add your room’s width and length." (controller 1 Dec 2026) — a venue's Room size sheet.
+  venueSize: 3,
   contactEmail: 2,
   // The account screen is SECOND: every refusal about the password or the email's account belongs to the screen that
   // asked for them. lib/open-shop-account.ts owns these strings; the step is owned HERE.
@@ -195,7 +203,7 @@ test('every field validateStep asks for actually exists on the form', () => {
   // reintroduce the identical dead end, one field at a time.
   const asked = [...WIZARD.matchAll(/read\('([a-z_]+)'\)/g)].map((m) => m[1]!);
   assert.ok(asked.length >= 3, `validateStep reads suspiciously few fields: ${asked}`);
-  const missing = asked.filter((n) => !new RegExp(`name="${n}"`).test(WIZARD + CITY_PIN + PHONE_FIELD));
+  const missing = asked.filter((n) => !new RegExp(`name="${n}"`).test(WIZARD + CITY_PIN + PHONE_FIELD + SINCE_FIELD + ROOM_FIELDS));
   assert.deepEqual(
     missing,
     [],

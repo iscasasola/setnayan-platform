@@ -66,6 +66,12 @@ type Props = {
    * only, so a background or another style dropped a pick the Accent ▾ had saved). Absent → the card as before.
    */
   kit?: ReactNode;
+  /**
+   * 🔜 WHAT COMES NEXT, AT THE CARD'S FOOT (owner 1 Dec 2026, walkthrough 5 · item 1: the countdown, then *"one line
+   * saying what happens next: 'Your invitation and RSVP come here'"*) — under a hairline, in every style. The guest's
+   * Save the Date hands it in (`site-body.tsx`); absent → the card exactly as before.
+   */
+  foot?: ReactNode;
 };
 
 type Remaining = CountdownReading;
@@ -75,7 +81,7 @@ function compute(target: number): Remaining {
   return countdownReading(target, Date.now());
 }
 
-export function CountdownWidget({ targetIso, timeZone, bare = false, sceneStyle = null, kit = null }: Props) {
+export function CountdownWidget({ targetIso, timeZone, bare = false, sceneStyle = null, kit = null, foot: footLine = null }: Props) {
   // 🔴 THIS LABEL IS A WEDDING VOW. It read "Until we say 'I do'" on a
   // seven-year-old's birthday and on a graduation — seen on the real pages, not
   // caught by any scan, because it contains none of the words a wedding-word
@@ -135,20 +141,25 @@ export function CountdownWidget({ targetIso, timeZone, bare = false, sceneStyle 
 
   const label =
     w.eventWord === 'wedding' ? <>Until we say &lsquo;I do&rsquo;</> : <>Until the day</>;
+  const foot = footLine ? (
+    <p data-countdown-foot="" className="mt-5 border-t border-ink/10 pt-4 font-sans text-sm text-ink/70">
+      {footLine}
+    </p>
+  ) : null;
   if (sceneStyle === 'big-number') {
-    return <CountdownBigNumber label={label} remaining={remaining} targetIso={targetIso} bare={bare} kit={kit} />;
+    return <CountdownBigNumber label={label} remaining={remaining} targetIso={targetIso} bare={bare} kit={kit} foot={foot} />;
   }
   if (sceneStyle === 'offset') {
-    return <CountdownOffset label={label} remaining={remaining} bare={bare} kit={kit} />;
+    return <CountdownOffset label={label} remaining={remaining} bare={bare} kit={kit} foot={foot} />;
   }
   if (sceneStyle === 'line') {
-    return <CountdownLine label={label} remaining={remaining} bare={bare} kit={kit} />;
+    return <CountdownLine label={label} remaining={remaining} bare={bare} kit={kit} foot={foot} />;
   }
   if (sceneStyle === 'circle') {
-    return <CountdownCircle label={label} remaining={remaining} bare={bare} kit={kit} />;
+    return <CountdownCircle label={label} remaining={remaining} bare={bare} kit={kit} foot={foot} />;
   }
   if (sceneStyle === 'calendar') {
-    return <CountdownCalendar label={label} remaining={remaining} targetIso={targetIso} bare={bare} kit={kit} />;
+    return <CountdownCalendar label={label} remaining={remaining} targetIso={targetIso} bare={bare} kit={kit} foot={foot} />;
   }
 
   const boxes: { label: string; value: number | null }[] = [
@@ -183,6 +194,7 @@ export function CountdownWidget({ targetIso, timeZone, bare = false, sceneStyle 
           </div>
         ))}
       </div>
+      {foot}
     </section>
   );
 }

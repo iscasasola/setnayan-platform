@@ -2797,7 +2797,7 @@ async function invitationBody({
         }
       />
       {/* Guest event-page hub bar (owner 2026-06-26) — fixed bottom control bar
-          (My QR · Camera · Photos) + top-right account affordance. Replaces the
+          (My QR · Camera · Photos) + the top-right corner (no Account button: 1 Dec 2026). Replaces the
           two lone floating Papic CTAs that used to sit here; everything it needs
           is already computed above (no new DB reads). The #claim-account anchor
           only exists when the claim section renders (no account + not STD). */}
@@ -2809,7 +2809,6 @@ async function invitationBody({
         qrSvg={qrSvg}
         cameraReady={guestRollCameraReady && !partsOffHere.has('camera')}
         papicGuestActive={papicGuestActive && !partsOffHere.has('camera')}
-        hasAccount={Boolean(viewerAccount)}
         galleryCount={galleryCountHere}
         // 🧭 No "Live hub" chip (20 Nov 2026, one bar per stage): `/hub` sends a guest to this page's Live.
         selfRotateEnabled={envFlagEnabled(process.env.GUEST_QR_SELF_ROTATE)}

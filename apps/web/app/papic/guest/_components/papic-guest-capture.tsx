@@ -41,6 +41,7 @@ import { AddFromPhoneSheet } from './add-from-phone-sheet';
 import { focusPointFromTap, PAPIC_GRID_STORAGE_KEY, zoomSteps } from '@/lib/papic-camera-steps';
 import { InfoTip } from '@/app/_components/info-tip';
 import { ChallengeFollowUp, ChallengePill, useGuestChallenges, type ArmedChallenge } from './papic-challenge-panel';
+import type { GuestMissionRow } from '@/lib/papic-missions';
 import { newClientCaptureId } from '@/lib/papic-client-capture-id';
 import { papicUploader, saveShot } from '@/lib/papic-upload/browser';
 import type { QueuedShot } from '@/lib/papic-upload/schedule';
@@ -337,6 +338,11 @@ type Props = {
    * "Add from your phone" — are not drawn for a seat (the seat page passes them off).
    */
   seat?: { token: string; geoEnabled: boolean; isAnon?: boolean } | null;
+  /**
+   * 🏆 A seat camera's challenges (live fault 1 Dec 2026), read by the seat page through `fetchSeatChallenges`: drawn
+   * as the same pill, as prompts for the next shot. Null on a seat = the board could not be read (no pill, no guess).
+   */
+  seatChallenges?: { missions: GuestMissionRow[]; paused: boolean } | null;
 };
 
 /**
@@ -423,6 +429,7 @@ export function PapicGuestCapture({
   dress = null,
   photoMark = null,
   seat = null,
+  seatChallenges = null,
 }: Props) {
   // 📷 Which lane this camera sends on, and the tag its shots carry: a guest's server-signed owner tag, or the
   // seat's claim token (the seat route resolves the seat from it under the claimer's own session).
@@ -561,7 +568,13 @@ export function PapicGuestCapture({
   // counts for. The panel owns the mechanic; this is display-only state.
   const [armedChallenge, setArmedChallenge] = useState<ArmedChallenge | null>(null);
   // 🏆 The challenges (one hook): the pill left of Photo ⇄ Snippet, the follow-up line under the shutter.
-  const challenges = useGuestChallenges({ lastCaptureId, lastCaptureKind, onArmedChange: setArmedChallenge, off: !!seat });
+  // 🏆 A seat shows its event's board as prompts (its page read it); the guest camera fetches its own.
+  const challenges = useGuestChallenges({
+    lastCaptureId,
+    lastCaptureKind,
+    onArmedChange: setArmedChallenge,
+    seatBoard: seat ? (seatChallenges ?? { missions: [], paused: false }) : null,
+  });
   const [tagging, setTagging] = useState(false);
   const [tagCount, setTagCount] = useState(0);
   // Each scan that tagged somebody, in order: the hint line lists them, and the
@@ -2034,7 +2047,7 @@ export function PapicGuestCapture({
             choose Snippet on purpose. Hold-to-record still works in Photo. */}
         <div className="order-4 flex items-center justify-between gap-2">
           {/* 🏆 "Challenge · … ▾" — the event's running challenges as one dropdown (owner prototype 2026-10-24). */}
-          {!exhausted && !seat ? <span className="inline-flex" data-tour="camera-challenge"><ChallengePill c={challenges} /></span> : null}
+          {!exhausted ? <span className="inline-flex" data-tour="camera-challenge"><ChallengePill c={challenges} /></span> : null}
           <div role="group" aria-label="Photo or snippet" data-tour="camera-mode" className="ml-auto flex shrink-0 gap-0.5 rounded-full bg-cream/10 p-[3px]">
             {(['photo', 'snippet'] as const).map((m) => (
               <button

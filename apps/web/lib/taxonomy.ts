@@ -1272,6 +1272,8 @@ export const TAXONOMY_MAP: Record<string, TaxonomyEntry> = {
   wedding_ring:                      { folder: 'look', tile: 'jewelleries_accessories', phase: 'V1.2' },
   bridal_jewellery:                  { folder: 'look', tile: 'jewelleries_accessories', phase: 'V1.2' },
   bridal_jewellery_rental:           { folder: 'look', tile: 'jewelleries_accessories', phase: 'V1.2', rental: true, marketplaceHidden: true },
+  // Owner 2026-12-01 ("WHICH SUPPLIER SERVICES EACH MAKER IS FOR"): the bride's bag, the Bag Maker's service. Migration 20271372671238.
+  bridal_bags_clutches:              { folder: 'look', tile: 'jewelleries_accessories', phase: 'V1.2' },
   floral_jewellery:                  { folder: 'look', tile: 'jewelleries_accessories', phase: 'V1.2' },
   wedding_veil:                      { folder: 'look', tile: 'jewelleries_accessories', phase: 'V1.2' },
   wedding_garter:                    { folder: 'look', tile: 'jewelleries_accessories', phase: 'V1.2', marketplaceHidden: true },

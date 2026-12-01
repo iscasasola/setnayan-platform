@@ -1506,14 +1506,16 @@ export default async function VendorsPage({ params, searchParams }: Props) {
   const aiOfferBanner = saiOffered ? (
     <Link
       href={routes.dashboard.eventServices(eventId, 'ai')}
-      className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-mulberry/25 bg-mulberry/5 px-4 py-3 transition-colors hover:bg-mulberry/10"
+      className="mb-4 mt-4 block rounded-xl border border-mulberry/25 bg-mulberry/5 px-4 py-3 transition-colors hover:bg-mulberry/10"
+      data-sai-offer=""
     >
       <span className="text-sm text-ink/80">
         <span className="font-medium text-mulberry">See your ranked shortlist.</span>{' '}
         Setnayan AI sorts every supplier by how well they fit your date, budget &amp; guest count.
-      </span>
-      <span className="shrink-0 rounded-md bg-mulberry px-3 py-1.5 text-xs font-medium text-cream">
-        Unlock
+      </span>{' '}
+      {/* 🔗 Unlock is a TEXT LINK (walkthrough 5 § 2d): "Add a category" is this page's one filled button. */}
+      <span className="whitespace-nowrap text-sm font-semibold text-mulberry" data-sai-unlock="">
+        Unlock ›
       </span>
     </Link>
   ) : null;
@@ -2368,10 +2370,9 @@ export default async function VendorsPage({ params, searchParams }: Props) {
   const findInspiration = await findInspirationRead;
   const shortlistMaster = (
     <>
-      {aiOfferBanner}
       {/* The Setnayan AI on/off switch that lived here is RETIRED (owner
           2026-07-15): AI is an entitlement state, not a toggle. Not owned →
-          the plain bench + the Unlock banner above as the only door; owned →
+          the plain bench + the Unlock banner below as the only door; owned →
           the AI-enhanced bench renders unconditionally. */}
       <WaitingForQuotes items={waitingForQuotes} />
       <PendingLockProposals eventId={eventId} proposals={pendingLockProposals} />
@@ -2457,6 +2458,9 @@ export default async function VendorsPage({ params, searchParams }: Props) {
         // hosts made together.
         benchArrangement={benchArrangement}
       />
+      {/* ✨ THE AI SHORTLIST UPSELL GOES UNDER THE COUPLE'S OWN LIST (walkthrough 5 § 2d, owner 1 Dec 2026 "Build all"):
+          it sat above their booked supplier, with a second orange button. */}
+      {aiOfferBanner}
     </>
   );
 

@@ -43,6 +43,7 @@ import {
   ONBOARDING_SCREENS,
   ONBOARDING_STEP,
   SELF_SERVE_FACTS,
+  selfServeFactsFor,
   TODAY_WELCOME_LINE_UNREAD,
   todayWelcomeLine,
   todayWelcomeSteps,
@@ -82,23 +83,30 @@ test('1 · five screens, the account SECOND, the plan on the LAST', () => {
 });
 
 test('2 · Check your shop is ONE list, a sheet per fact, in the drawing’s order', () => {
-  assert.deepEqual([...CHECK_FACTS], ['name', 'categories', 'events', 'where', 'contact', 'number', 'package', 'pay']);
-  // PB3's own order and short words (19 Nov fix: "copy, rows and steps drift from PB1–PB6").
-  assert.deepEqual([...SELF_SERVE_FACTS], ['name', 'categories', 'events', 'where', 'contact', 'number', 'pay']);
+  assert.deepEqual([...CHECK_FACTS], ['name', 'categories', 'events', 'where', 'contact', 'number', 'since', 'room', 'package', 'pay']);
+  // PB3's own order and short words (19 Nov fix: "copy, rows and steps drift from PB1–PB6"), plus "In business since"
+  // after Number (owner 1 Dec 2026, "Ask it in signup" — DECISION_LOG 48fb86cf), and a venue's "Room size" after it
+  // (controller 1 Dec 2026) — drawn for a venue only.
+  assert.deepEqual([...SELF_SERVE_FACTS], ['name', 'categories', 'events', 'where', 'contact', 'number', 'since', 'room', 'pay']);
   assert.deepEqual(
     SELF_SERVE_FACTS.map((f) => CHECK_FACT_LABEL[f]),
-    ['Shop name', 'Services', 'Events', 'Where', 'Contact', 'Number', 'They pay you'],
+    ['Shop name', 'Services', 'Events', 'Where', 'Contact', 'Number', 'In business since', 'Room size', 'They pay you'],
   );
+  assert.ok(!selfServeFactsFor(false).includes('room'), 'a florist is asked a room size');
+  assert.ok(selfServeFactsFor(true).includes('room'), 'a venue is not asked its room');
+  assert.match(WIZARD, /const selfFacts = selfServeFactsFor\(!!service && venueServices\.includes\(service\)\)/);
   assert.equal(checkFactEmpty('events'), 'Add the events you serve');
   assert.equal(checkFactEmpty('where'), 'Add your address');
   assert.equal(checkFactEmpty('number'), 'Add a number');
+  assert.equal(checkFactEmpty('since'), 'Add the year you started');
+  assert.equal(checkFactEmpty('room'), 'Add your room size');
   assert.deepEqual([...ONBOARDING_HEADS.check], ['Your shop', 'Tap a row to fill it.']);
   // Q3 — a row opens a SHEET (PB3·a): the house backdrop + the house modal hook, the panel kept inside the one form.
   assert.match(WIZARD, /<OverlayBackdrop onClose=\{\(\) => setSheet\(null\)\}/);
   assert.match(WIZARD, /useModalA11y\(\{ open: step === CHECK_STEP && sheet !== null/);
   assert.match(WIZARD, /role: 'dialog', 'aria-modal': true/);
   // Every box the 5-step wizard collected after the first screen lives in a sheet on the list.
-  for (const f of ['events', 'extras', 'location', 'contact_name', 'contact_phone'] as const) {
+  for (const f of ['events', 'extras', 'location', 'contact_name', 'contact_phone', 'in_business_since_year', 'venue_size'] as const) {
     assert.equal(OPEN_SHOP_FIELD_STEP[f], 3, `${f} refuses onto Check your shop`);
     assert.ok(FIELD_FACT[f], `${f} has a sheet`);
     assert.ok(SELF_SERVE_FACTS.includes(FIELD_FACT[f]!), `${f}'s sheet is on the self-serve list`);
@@ -106,11 +114,15 @@ test('2 · Check your shop is ONE list, a sheet per fact, in the drawing’s ord
   // The map pin stays — "Where you are" is still the shipped CityPin, now inside its sheet.
   assert.match(WIZARD, /data-onboarding-fact="where"[\s\S]{0,1200}<CityPin/);
   // A missing fact holds Continue and is the one it opens.
-  const rows = checkRows(SELF_SERVE_FACTS, { name: 'Banawe Florals', contact: 'Ana', categories: 'Florist', events: 'Wedding', where: 'Quezon City' }, SELF_SERVE_LATER);
+  const rows = checkRows(selfServeFactsFor(false), { name: 'Banawe Florals', contact: 'Ana', categories: 'Florist', events: 'Wedding', where: 'Quezon City' }, SELF_SERVE_LATER);
   assert.equal(firstMissing(rows), 'number');
   assert.equal(rows.find((r) => r.fact === 'number')?.missing, true);
   // "They pay you" is Later: it never holds Continue.
-  assert.equal(firstMissing(checkRows(SELF_SERVE_FACTS, { name: 'a', contact: 'b', categories: 'c', events: 'd', where: 'e', number: 'f' }, SELF_SERVE_LATER)), null);
+  // The year is NOT Later (owner 1 Dec 2026): with every other row filled it is the one Continue opens.
+  assert.equal(firstMissing(checkRows(selfServeFactsFor(false), { name: 'a', contact: 'b', categories: 'c', events: 'd', where: 'e', number: 'f' }, SELF_SERVE_LATER)), 'since');
+  assert.equal(firstMissing(checkRows(selfServeFactsFor(false), { name: 'a', contact: 'b', categories: 'c', events: 'd', where: 'e', number: 'f', since: '2019 · 7 years' }, SELF_SERVE_LATER)), null);
+  // A venue's room is NOT Later either.
+  assert.equal(firstMissing(checkRows(selfServeFactsFor(true), { name: 'a', contact: 'b', categories: 'c', events: 'd', where: 'e', number: 'f', since: '2019 · 7 years' }, SELF_SERVE_LATER)), 'room');
   assert.ok(!SELF_SERVE_FACTS.includes('package'), 'the self-serve door has no booking to show');
 });
 

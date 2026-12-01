@@ -28,7 +28,6 @@ import { loadRecapCoupleSummary } from '@/lib/auto-recap';
 import { SCOPE_MIN_MOMENTS } from '@/lib/life-story-moment-graph';
 import { keepsakeDoors, type KeepsakeKey } from '@/lib/memories-keepsakes';
 import { MemoriesKeepsakeRow } from '@/app/_components/memories/memories-keepsake-row';
-import { addCellWords } from '@/lib/memories-add-cell';
 import { UploadsOpenChoice } from '@/app/dashboard/[eventId]/studio/papic/_components/uploads-open-choice';
 import { memoriesUnreadable } from '@/lib/event-memories-words';
 import type { MemoriesAlbumKey } from '@/lib/event-memories';
@@ -177,7 +176,8 @@ export default async function EventMemoriesPage({ params, searchParams }: Props)
   // row). ONE PRESS (owner 2026-10-26, live: "it seems there is no add photos" · "the turn on is not working as well
   // fix it"): "Choose photos" opens the picker at once, and the camera is claimed on the way (`startAddingPhotos`).
   let addPhotos: React.ReactNode = null;
-  let addCell: { line: string; tip: string } | null = null;
+  // ＋ The thumb row's ＋ only where no Papic block is drawn — the block's Add photos is otherwise the one way to add.
+  let rowAdds = false;
   // ＋ The Papic block's "Add photos" opens the picker in the same tap where the uploader is the door (adding is open).
   let addPicksAtOnce = false;
   let keepsakes: React.ReactNode = null;
@@ -197,6 +197,7 @@ export default async function EventMemoriesPage({ params, searchParams }: Props)
        (`resolvePapicHomeTile`), started now beside the keepsakes. A refusal is 'failed' → the card's counts say "—",
        never 0. Drawn where Today drew it: the couple's, on the web, and in the app only where Apple sells. */
     const papicCardShown = !iap.storeShell || iap.iap;
+    rowAdds = !papicCardShown;
     const papicTileRead = papicCardShown
       ? resolvePapicHomeTile(createAdminClient(), eventId, true).catch((): 'failed' => 'failed')
       : null;
@@ -235,21 +236,19 @@ export default async function EventMemoriesPage({ params, searchParams }: Props)
       if (potErr) logQueryError('EventMemoriesPage.uploadsPot', potErr, { event_id: eventId }, 'graceful_degrade');
       pot = typeof left === 'number' ? Math.max(0, left) : null;
     }
-    // The ONE Add more — Apple's sheet in the app (it sells there), the web's sheet on the web; the app without Apple's
+    // The ONE Get more credits (it read "Add more" until walkthrough 5 § 2c, 1 Dec 2026) — Apple's sheet in the app (it sells there), the web's sheet on the web; the app without Apple's
     // shop offers no web checkout (the rule `appleIap` above records), so no door there.
     const buy = iap.iap ? (
-      <IapPapicSheet eventId={eventId} left={typeof pot === 'number' ? pot : null} label="Add more" />
+      <IapPapicSheet eventId={eventId} left={typeof pot === 'number' ? pot : null} label="Get more credits" />
     ) : iap.storeShell ? null : (
-      // 🛒 On the web, "Add more" opens Event services with the photo sizes ready (owner 2026-11-23: one place to buy).
-      <ActionButton tone="brand" icon={<Plus aria-hidden strokeWidth={1.9} />} label="Add more" href={routes.dashboard.eventServices(eventId, 'photos')} />
+      // 🛒 On the web, "Get more credits" opens Event services with the photo sizes ready (owner 2026-11-23: one place to buy).
+      <ActionButton tone="brand" icon={<Plus aria-hidden strokeWidth={1.9} />} label="Get more credits" href={routes.dashboard.eventServices(eventId, 'photos')} />
     );
     addPhotos = !uploadsOpen ? (
       <UploadsOpenChoice eventId={eventId} open={false} variant="row" back="memories" />
     ) : (
       <AddToLibrary token={token} eventId={eventId} pot={pot} buy={buy} />
     );
-    // ＋ The grid's Add cell — the SAME door's words, from the same three faces (`lib/memories-add-cell.ts`).
-    addCell = addCellWords(!uploadsOpen ? 'off' : 'open', pot);
     addPicksAtOnce = uploadsOpen;
 
     const [magazine, recap, flash, thankYou] = await keepsakeReads;
@@ -277,7 +276,7 @@ export default async function EventMemoriesPage({ params, searchParams }: Props)
       📷 PAPIC — ONE CARD, IN MEMORIES (THE ONE BUILD, owner 8 Nov 2026: *"Papic + Thank You into Memories"*; supersedes
       2026-10-26 "THE PAPIC CARD LIVES ON HOME › TODAY"), FIRST ON THE PAGE since 20 Nov (owner, "memories approved":
       `prototypes/memories_redesign_2026-11-20/`): the head switch, ONE state line (the gate's answer —
-      `papicGuestCamerasLines`), ONE big "credits left" (Total · Taken in its ⓘ), Add photos · Add more, and every Papic
+      `papicGuestCamerasLines`), ONE big "credits left" (Total · Taken in its ⓘ), Add photos · Get more credits, and every Papic
       setting RISEN full screen from the block ("Shooting into" first; `seat="memories"`, so each save lands back HERE).
       Thank You is already this page's keepsake door — never two doors (`thankYouHref: null`). Old links
       (`/studio/papic…`, `/dashboard/<id>?papic=open…`) forward here (`lib/legacy-redirects.ts`).
@@ -302,13 +301,13 @@ export default async function EventMemoriesPage({ params, searchParams }: Props)
         if (!SAID_BY_THE_NOTICE.has(k) && typeof v === 'string') outcomes[k] = v;
       }
       const poolError = typeof search.papic_pool_error === 'string' ? search.papic_pool_error : null;
-      // The Add more is this page's own, exactly: Apple's sheet in the app · the web's sheet on the web — opened on
+      // Get more credits is this page's own, exactly: Apple's sheet in the app · the web's sheet on the web — opened on
       // arrival when a purchase answered with an error or `?buy=1`. Beside "Add photos" (the main button) since 20 Nov.
       const cardBuy = iap.iap ? (
-        <IapPapicSheet eventId={eventId} left={now.count} label="Add more" />
+        <IapPapicSheet eventId={eventId} left={now.count} label="Get more credits" />
       ) : (
-        // 🛒 One place to buy (owner 2026-11-23): the web's "Add more" is Event services, photo sizes open.
-        <ActionButton tone="neutral" icon={<Plus aria-hidden strokeWidth={1.9} />} label="Add more" href={routes.dashboard.eventServices(eventId, 'photos')} />
+        // 🛒 One place to buy (owner 2026-11-23): the web's "Get more credits" is Event services, photo sizes open.
+        <ActionButton tone="neutral" icon={<Plus aria-hidden strokeWidth={1.9} />} label="Get more credits" href={routes.dashboard.eventServices(eventId, 'photos')} />
       );
       const card: PapicCardInput = {
         phase: win ? papicCardPhase(win.startIso, win.endIso, Date.now()) : null,
@@ -402,7 +401,7 @@ export default async function EventMemoriesPage({ params, searchParams }: Props)
         ) : null
       }
       addPhotos={addPhotos}
-      addCell={addCell}
+      rowAdds={rowAdds}
       addPicksAtOnce={addPicksAtOnce}
       keepsakes={keepsakes}
       papic={papicCard}

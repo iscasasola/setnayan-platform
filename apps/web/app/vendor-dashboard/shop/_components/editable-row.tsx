@@ -26,6 +26,8 @@ import { findFairHits } from '@/lib/fair-presentation';
 import type { ClaimWord } from '@/lib/service-card-checks';
 import { FairNote } from '@/app/_components/fair-note';
 import { IN_BUSINESS_SINCE_HELP, IN_BUSINESS_SINCE_LABEL, inBusinessSinceLine } from '@/lib/in-business-since';
+import { InBusinessSinceInput } from '@/app/_components/in-business-since-input';
+import { VenueSizeFields } from '@/app/_components/venue-size-fields';
 import { mapControlsLeaveTabOrder } from '@/lib/map-controls-leave-tab-order';
 
 type LeafletModule = typeof import('leaflet');
@@ -67,8 +69,6 @@ export type ProfileFieldData = {
    */
   fairWords?: ClaimWord[] | null;
 };
-
-const CURRENT_YEAR = new Date().getFullYear();
 
 /**
  * Fields whose editor is a single plain input (text / tel / email / number).
@@ -792,61 +792,16 @@ function FieldControl({
           htmlFor="venue_width_m"
           help="The rectangle that best fits your function room, in metres. A couple who books you gets their seating plan sized to it instead of guessing."
         >
-          <div className="flex flex-wrap items-end gap-3">
-            <label className="flex flex-col gap-1 text-xs text-ink/70">
-              Width (m)
-              <input
-                type="number"
-                inputMode="decimal"
-                min={1}
-                max={500}
-                step="0.1"
-                id="venue_width_m"
-                name="venue_width_m"
-                defaultValue={data.venue_width_m}
-                onChange={onDirty}
-                className="w-24 rounded-lg border border-ink/15 bg-cream px-2 py-1.5 text-sm outline-none focus:border-terracotta"
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-xs text-ink/70">
-              Length (m)
-              <input
-                type="number"
-                inputMode="decimal"
-                min={1}
-                max={500}
-                step="0.1"
-                name="venue_length_m"
-                defaultValue={data.venue_length_m}
-                onChange={onDirty}
-                className="w-24 rounded-lg border border-ink/15 bg-cream px-2 py-1.5 text-sm outline-none focus:border-terracotta"
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-xs text-ink/70">
-              Seats from
-              <input
-                type="number"
-                inputMode="numeric"
-                min={1}
-                name="capacity_min"
-                defaultValue={data.capacity_min}
-                onChange={onDirty}
-                className="w-24 rounded-lg border border-ink/15 bg-cream px-2 py-1.5 text-sm outline-none focus:border-terracotta"
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-xs text-ink/70">
-              up to
-              <input
-                type="number"
-                inputMode="numeric"
-                min={1}
-                name="capacity_max"
-                defaultValue={data.capacity_max}
-                onChange={onDirty}
-                className="w-24 rounded-lg border border-ink/15 bg-cream px-2 py-1.5 text-sm outline-none focus:border-terracotta"
-              />
-            </label>
-          </div>
+          <VenueSizeFields
+            widthId="venue_width_m"
+            onInput={onDirty}
+            defaults={{
+              venue_width_m: data.venue_width_m,
+              venue_length_m: data.venue_length_m,
+              capacity_min: data.capacity_min,
+              capacity_max: data.capacity_max,
+            }}
+          />
           <p className="mt-2 text-xs text-ink/70">
             Leave the size blank if your space has no fixed room. Both width and
             length, or neither.
@@ -969,17 +924,7 @@ function PlainInput({
       );
     case 'in_business_since_year':
       return (
-        <input
-          id="in_business_since_year"
-          name="in_business_since_year"
-          type="number"
-          min={1900}
-          max={CURRENT_YEAR}
-          onInput={onDirty}
-          defaultValue={data.in_business_since_year}
-          placeholder="2017"
-          className="input-field"
-        />
+        <InBusinessSinceInput id="in_business_since_year" onInput={onDirty} defaultValue={data.in_business_since_year} />
       );
     default:
       return null;

@@ -34,7 +34,7 @@ test('the loader asks the camera gate, with the early flag, from the one event r
 });
 
 test('before the day it loads their own shots — and never the shared-gallery door', () => {
-  assert.match(LOADERS, /earlyOwnShots\s*\?\s*\[await getGuestOwnShots\(event\.event_id, guest\.guest_id\), false\]/);
+  assert.match(LOADERS, /earlyOwnShots\s*\?\s*\[await getGuestOwnShots\(event\.event_id, guest\.guest_id, OWN_SHOTS_SHOWN\), false\]/);
 });
 
 test('the page draws "Your shots" only — no everyone\'s, no Photos of you — and an empty one hands over the Camera', () => {

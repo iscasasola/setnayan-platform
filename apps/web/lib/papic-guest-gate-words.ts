@@ -29,3 +29,32 @@ export function guestGateWords(
     sub: `Thanks for shooting at ${eventName} — the cameras are closed now. Your photos are still in your Memories.`,
   };
 }
+
+/**
+ * 📷 WHAT A SEAT CAMERA'S HOLDER READS WHEN IT IS NOT OPEN NOW (live fault 1 Dec 2026: a camera that will refuse
+ * every shot must say so BEFORE the first one, not show a shutter and a "Sending" that never ends). The same three
+ * refusals `recordSeatCapture` raises at the shutter — its window (`captureWindowState` over the seat's own
+ * `valid_from` / `valid_until`) and a put-away event — in words, with the day on the venue's clock.
+ */
+export function seatGateWords(
+  state: 'not_started' | 'closed' | 'put_away',
+  validFrom: string | null,
+  eventName: string,
+): { title: string; sub: string } {
+  if (state === 'not_started') {
+    return {
+      title: 'This camera isn’t open yet',
+      sub: `Your camera for ${eventName} switches on ${formatPapicDayInWords(validFrom) ?? 'the day it opens'}. Come back then and shoot away.`,
+    };
+  }
+  if (state === 'put_away') {
+    return {
+      title: 'This event isn’t taking photos now',
+      sub: 'The host put this event away, so the cameras are off. They can turn photos back on any time.',
+    };
+  }
+  return {
+    title: 'This camera has closed',
+    sub: `Thanks for shooting at ${eventName} — this camera is closed now. Every photo it sent is in Memories.`,
+  };
+}

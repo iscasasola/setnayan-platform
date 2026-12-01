@@ -112,9 +112,10 @@ export function GetDirections({ title, address, copyText, links, look }: Props) 
   return (
     <>
       {look === 'template' ? (
+        // 🔘 A SECONDARY, NOT A SECOND MAIN (walkthrough 5 § 2b, owner 1 Dec 2026 "Build all"): on a supplier's page the
+        // floating Inquire is the one filled button, so Get directions wears the same secondary as Check a date · Share.
         <ActionButton
-          tone="brand"
-          main
+          tone="neutral"
           icon={Navigation}
           label="Get directions"
           onClick={show}

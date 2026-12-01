@@ -1,3 +1,5 @@
+import { SlidersHorizontal } from 'lucide-react';
+import { ActionButton } from '@/components/action-button';
 import { HomeProfile } from '@/app/dashboard/(launcher)/_components/home-profile';
 import { HomeFindRow, HomePinnedRow } from '@/app/dashboard/(launcher)/_components/home-pin';
 import { EventsFindInput } from '@/app/_components/frontdoor/shell-thumb-rows';
@@ -27,6 +29,28 @@ export function HomeLab({ sp }: { sp: Record<string, string | undefined> }) {
       eventCount={3}
       asking={2}
       cardCount={ownsShop ? 6 : null}
+      {...(sp.yours === '1'
+        ? {
+            // ?yours=1 — My Home simpler (owner 2 Dec 2026, drawing `my_home_simpler_2026-12-02` frames 1 and 4): the
+            // name line with its counts, a stand-in Show & sort (builder A's; here it reloads the lab), the ⚙ with a
+            // shop, and no pinned-row seat. ?shopread=0 — the shops read refused (⚙ › Shops says so).
+            pinRow: false,
+            planning: 3,
+            invited: 1,
+            sortSlot: <ActionButton tone="neutral" iconOnly icon={<SlidersHorizontal aria-hidden />} label="Show & sort" href="/dev/bar-lab/dashboard?yours=1" />,
+            shops: {
+              isAnonymous: false,
+              shopsMeasured: sp.shopread !== '0',
+              context: {
+                hasVendor: ownsShop,
+                vendorName: ownsShop ? 'SetnaProd' : null,
+                isAdmin: false,
+                canOpenShop: !ownsShop,
+                shops: ownsShop && sp.shopread !== '0' ? [{ id: 'lab-shop', name: 'SetnaProd', logoUrl: null, publicHref: '/setnaprod', owned: true }] : [],
+              },
+            },
+          }
+        : {})}
     >
       <LabBody seg={seg} segs={segs} />
     </HomeProfile>

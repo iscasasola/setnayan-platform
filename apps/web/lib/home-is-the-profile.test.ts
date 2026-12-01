@@ -6,7 +6,9 @@
  *   2 · Home's sections are Events · People · Shop · Memories, Shop only for an owner.
  *   3 · Every door into People or Memories lands on Home's section — the old pages forward with every parameter,
  *       and no code links the old addresses (except the matchers that light Home on the pages still under them).
- *   4 · One header: the public `/u/[slug]` and Home draw the same `ProfileHeader`.
+ *   4 · One header: the public `/u/[slug]` draws the shared `ProfileHeader`; Home draws NO second copy of it — since the
+ *       owner's 2 Dec "MY HOME SIMPLER" (answer 6) its tall head left the face for ⚙ › Profile, and the face keeps
+ *       one slim name line (drawing `my_home_simpler_2026-12-02` frame 1).
  *   5 · THE PINNED ROW IS THE ONE SWITCH (owner 13 Nov 2026: "the buttons and the menu events people memories are
  *       dupes. we want them to be simple and just 1"; then 17 Nov 2026, "Yes, all 3" on the user dashboard drawing):
  *       Home passes no pill doors and no "＋ Create an event" to the header, draws no tab row, and draws the section's
@@ -144,21 +146,24 @@ test('3b · no code links the old People or Memories address — every door land
   assert.deepEqual(offenders, [], `these still point at an old address:\n${offenders.join('\n')}`);
 });
 
-test('4 · one header: the public page and Home draw the same ProfileHeader', () => {
+test('4 · one header: the public page draws the shared ProfileHeader; Home only its slim name line + ⚙', () => {
   const pub = src('app/u/[userSlug]/page.tsx');
   const home = src('app/dashboard/(launcher)/_components/home-profile.tsx');
   assert.match(pub, /<ProfileHeader\b/, 'the public page no longer draws the shared header');
   assert.ok(!/<header className="uprof-head"/.test(pub), 'the public page grew its own copy of the header again');
-  assert.match(home, /<ProfileHeader\b[\s\S]*?layout="home"/, 'Home no longer draws the shared header');
   assert.match(pub, /\$\{PROFILE_HEADER_CSS\}/, 'the public page lost the header\'s styles');
+  // Owner 2 Dec 2026 (Q6): the tall head (photo, pens, @handle, address) lives in ⚙ › Profile, not on the face.
+  assert.ok(!/<ProfileHeader\b|uprof-pen|data-home-pen/.test(home), 'Home draws the tall profile head (or its pens) on the face again');
+  assert.match(home, /data-home-name-line=""/, 'Home lost its one name line');
+  assert.match(home, /<HomeGearSheet\b/, 'the name line lost its ⚙ (My Home settings)');
 });
 
 test('5 · the pinned row is the one switch: no tabs, no big create button, the row at rest carries the numbers', () => {
   const home = src('app/dashboard/(launcher)/_components/home-profile.tsx');
-  const header = home.match(/<ProfileHeader\b[\s\S]*?\/>/)?.[0] ?? '';
-  assert.ok(header, 'Home no longer draws the shared header');
-  assert.ok(!/\bdoors=/.test(header), 'Home passes doors to the header again — the same four places drawn twice (owner: "dupes")');
-  assert.ok(!/\bactions=/.test(header), 'Home draws "＋ Create an event" in the header again (owner 17 Nov: "＋ Event" on the row is the way in)');
+  const header = home.slice(home.indexOf('data-home-name-line'), home.indexOf('data-home-username-made'));
+  assert.ok(header.length > 0, 'Home lost its name line');
+  assert.ok(!/\bdoors=/.test(header), 'Home passes doors to the name line again — the same four places drawn twice (owner: "dupes")');
+  assert.ok(!/Create an event/.test(header), 'Home draws "＋ Create an event" in the name line again (owner 17 Nov: "＋ Event" on the row is the way in)');
   assert.ok(!/data-home-door|HomeDoorsInView|data-home-create/.test(home), 'Home grew a door row or a create button beside its pinned row again');
   assert.ok(!/<HomeTabs\b|data-home-segments/.test(home), 'Home draws a tab row again (owner 17 Nov: the tab row goes)');
   // The top draws its row AT REST, over room the header leaves at its foot — not only once the header has gone.

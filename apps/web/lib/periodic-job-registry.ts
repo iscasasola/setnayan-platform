@@ -353,6 +353,15 @@ export const PERIODIC_JOBS: readonly PeriodicJob[] = [
     reportsCount: true,
   },
   {
+    // 💳 ADDED 2026-12-01 (owner, DECISION_LOG f22db349). A maker price rise gets 30 days' notice, emailed once to every
+    // shop renewing that maker by card. Nothing to send until a maker price goes up.
+    key: 'maker-price-notice-emails',
+    kind: 'operational',
+    gapMs: DAILY_GAP_MS,
+    what: "A maker price rise's 30-day notice to the shops renewing it by card",
+    reportsCount: true,
+  },
+  {
     key: 'papic-fullres-drop-warning',
     kind: 'operational',
     gapMs: DAILY_GAP_MS,

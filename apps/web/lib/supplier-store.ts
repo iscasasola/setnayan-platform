@@ -42,6 +42,7 @@ import { MAKER_NEEDS_PLAN_WORDS, MAKER_RESUBSCRIBE_WORDS, PAID_WIDGET_NEEDS_PLAN
 import { dayMonth, formatLongDate } from './format-date';
 import { formatCount } from './format-number';
 import { routes } from './routes';
+import type { MakerCardRail, MakerSubscription } from './maker-subscription';
 import { AV_TEMPLATES, NO_TEMPLATES, PAY_PLAN_TEMPLATES, avInstalled, payInstalled, readTemplatesLayout, type AvTemplate, type PayPlanTemplate, type TemplateKind, type TemplatesLayout } from './toolkit-templates';
 
 // ── THE SHELVES (Toolkit v19) ───────────────────────────────────────────────
@@ -353,6 +354,15 @@ export type ToolFacts = {
    * instant, 00:00 Manila on day 8) and whether it runs now. The map absent or null = unread — no trial is offered.
    */
   trials?: Partial<Record<MakerStoreTool, MakerTrial>> | null;
+  /** 🧾 Each maker's paid periods (newest first): its receipt page reference, the amount and when it was paid. */
+  receipts?: Partial<Record<MakerStoreTool, MakerReceipt[]>>;
+  /**
+   * 💳 Each maker the shop keeps by card (owner 2026-12-01, 723109bc · f22db349): its card, renewal and any price rise
+   * to come. Absent = not read here; null = the read failed (renewal is then not drawn rather than drawn wrong).
+   */
+  makerSubs?: Partial<Record<MakerStoreTool, MakerSubscription>> | null;
+  /** 💳 Whether the Keep-it sheet may offer Card (the Vault switch + keys), and what the browser needs to tokenise. */
+  cardRail?: MakerCardRail;
   /** Your tools in the shop's order (`store_layout.tools`, free and paid keys); null = never arranged (the default set). */
   picked: readonly string[] | null;
   /** Paid tools the shop took off its page (`store_layout.tools_off`) — still owned, just not shown. */
@@ -556,6 +566,9 @@ function makerStatus(key: MakerStoreTool, f: ToolFacts): ToolStatus {
 
 /** The free week's length in days. SQL twin: the `+ 7` in `orders_stamp_maker_term`'s trial case. */
 export const MAKER_TRIAL_DAYS = 7;
+
+/** 🧾 One paid maker period: its pay-page reference (the receipt), the amount (₱, the order's own) and the day. */
+export type MakerReceipt = { reference: string; amount: number; on: string | null };
 
 /** A maker's trial as read: when it ends (an ISO instant) and whether it runs now. */
 export type MakerTrial = { ends: string; running: boolean };

@@ -13,8 +13,10 @@ import { readGraphUnlockFacts } from '@/lib/graph-unlocks.server';
 import { graphUnlocks, type GraphUnlocks } from '@/lib/graph-unlocks';
 import { fetchVendorSpecializationSubscription } from '@/lib/vendor-specialization-gate.server';
 import { freeWidgetsOpen } from '@/lib/vendor-specialization-gate';
-import { MAKER_STORE_TOOLS, PAID_STORE_TOOLS, STORE_TOOL_SKUS, isMakerStoreTool, periodOfSku, readLayout, toolOfSku, toolStatus, type MakerStoreTool, type MakerTrial, type ToolStatus, type PaidStoreTool, type HubOverrides, type StoreLayout, type ToolFacts, type ToolPrice } from '@/lib/supplier-store';
+import { MAKER_STORE_TOOLS, PAID_STORE_TOOLS, STORE_TOOL_SKUS, isMakerStoreTool, periodOfSku, readLayout, toolOfSku, toolStatus, type MakerStoreTool, type MakerReceipt, type MakerTrial, type ToolStatus, type PaidStoreTool, type HubOverrides, type StoreLayout, type ToolFacts, type ToolPrice } from '@/lib/supplier-store';
 import { nameKey } from '@/lib/hub-tools';
+import { readMakerCardRail, readShopMakerSubscriptions } from '@/lib/maya-vault.server';
+import type { MakerCardRail } from '@/lib/maker-subscription';
 import { isVendorPapicCaptureEnabled } from '@/lib/vendor-dayof-flags';
 import { shareableTools, type ShareableRead } from '@/lib/chat-tool-share-held';
 
@@ -158,10 +160,11 @@ async function readToolOrders(
   pending: Set<PaidStoreTool>;
   heldUntil: Partial<Record<MakerStoreTool, string>>;
   trials: Partial<Record<MakerStoreTool, MakerTrial>>;
+  receipts: Partial<Record<MakerStoreTool, MakerReceipt[]>>;
 } | null> {
   const { data, error } = await admin
     .from('orders')
-    .select('service_key, status, expires_at, trial')
+    .select('service_key, status, expires_at, trial, reference_code, requested_total_php, updated_at')
     .eq('vendor_profile_id', vendorProfileId)
     .in('service_key', STORE_TOOL_SKUS as string[])
     .in('status', ['submitted', 'paid', 'fulfilled']);
@@ -174,9 +177,15 @@ async function readToolOrders(
   const pending = new Set<PaidStoreTool>();
   const ends: Partial<Record<MakerStoreTool, number>> = {};
   const trials: Partial<Record<MakerStoreTool, MakerTrial>> = {};
-  for (const r of (data ?? []) as { service_key: string; status: string; expires_at: string | null; trial?: boolean | null }[]) {
+  const receipts: Partial<Record<MakerStoreTool, MakerReceipt[]>> = {};
+  type Row = { service_key: string; status: string; expires_at: string | null; trial?: boolean | null; reference_code?: string | null; requested_total_php?: number | string | null; updated_at?: string | null };
+  for (const r of (data ?? []) as Row[]) {
     const k = toolOfSku(r.service_key);
     if (!k) continue;
+    // 🧾 A receipt for every charge (owner f22db349): each paid maker period, newest first, links to its receipt page.
+    if (isMakerStoreTool(k) && r.trial !== true && (r.status === 'paid' || r.status === 'fulfilled') && r.reference_code) {
+      (receipts[k] ??= []).push({ reference: r.reference_code, amount: Number(r.requested_total_php ?? Number.NaN), on: r.updated_at ?? null });
+    }
     // 🆓 A maker's free week (owner 2026-12-01, 723109bc): remembered for good (once per maker per shop), open while it runs.
     if (r.trial === true && isMakerStoreTool(k) && r.expires_at) {
       trials[k] = { ends: new Date(r.expires_at).toISOString(), running: new Date(r.expires_at).getTime() > now };
@@ -196,7 +205,8 @@ async function readToolOrders(
   }
   const heldUntil: Partial<Record<MakerStoreTool, string>> = {};
   for (const k of MAKER_STORE_TOOLS) if (ends[k]) heldUntil[k] = manilaDay(new Date(ends[k]!).toISOString());
-  return { owned, pending, heldUntil, trials };
+  for (const k of MAKER_STORE_TOOLS) receipts[k]?.sort((a, b) => Date.parse(b.on ?? '') - Date.parse(a.on ?? ''));
+  return { owned, pending, heldUntil, trials, receipts };
 }
 
 /**
@@ -252,7 +262,7 @@ export async function readStoreToolFacts(
   /** The shop's layout — or the read of it still on its way: the tool reads below never wait for it to START. */
   layoutOrRead: StoreLayout | null | PromiseLike<StoreLayout | null>,
 ): Promise<ToolFacts> {
-  const [freeOpen, orders, subscribed, makerPlan, catalog, categoryLabels, hubOverrides, papicCapture, cards, taxonomy, layout] = await Promise.all([
+  const [freeOpen, orders, subscribed, makerPlan, catalog, categoryLabels, hubOverrides, papicCapture, cards, taxonomy, layout, makerSubs, cardRail] = await Promise.all([
     readFreeOpen(admin, vendorProfileId),
     readToolOrders(admin, vendorProfileId),
     readSubscribed(admin, vendorProfileId),
@@ -266,6 +276,9 @@ export async function readStoreToolFacts(
     // The card gate joins on the LIVE taxonomy; `getTaxonomy` falls back to the seed itself when the tables are unread.
     getTaxonomy(),
     layoutOrRead,
+    // 💳 Makers kept by card and whether the card path is open (owner 2026-12-01, 723109bc) — fail closed.
+    readShopMakerSubscriptions(admin, vendorProfileId),
+    readMakerCardRail().catch((): MakerCardRail => ({ open: false })),
   ]);
   return {
     freeOpen,
@@ -277,6 +290,9 @@ export async function readStoreToolFacts(
     yearPrices: catalog ? catalog.yearPrices : null,
     heldUntil: orders?.heldUntil,
     trials: orders ? orders.trials : null,
+    receipts: orders?.receipts,
+    makerSubs,
+    cardRail,
     picked: layout?.tools ?? null,
     toolsOff: layout?.toolsOff ?? [],
     categoryLabels,

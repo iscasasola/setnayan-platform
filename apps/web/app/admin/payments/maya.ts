@@ -2,6 +2,8 @@ import 'server-only';
 
 import { createAdminClient } from '@/lib/supabase/admin';
 import { readMayaGate, mayaSettleDeps } from '@/lib/maya-checkout.server';
+import { resolveMayaVaultConfig } from '@/lib/integration-config';
+import { startMakerSubscriptionForCheckout, vaultCardOfCheckout } from '@/lib/maya-vault.server';
 import { settleMayaPayment, type ApproveOutcome, type MayaSettleResult } from '@/lib/maya-settle';
 import { approvePaymentCore } from './actions';
 
@@ -54,6 +56,14 @@ export async function settleMaya(hint: {
   claimedPaid?: boolean;
 }): Promise<MayaSettleResult> {
   try {
+    // 💳 A saved-card charge (Maya Vault, owner 2026-12-01 723109bc) is asked about with the VAULT keys — the same
+    // settle, the same approval, the same receipt. Once it is approved, the maker renews by itself (frame 7).
+    const vaultCard = await vaultCardOfCheckout(hint);
+    if (vaultCard) {
+      const result = await settleMayaPayment(mayaSettleDeps(await resolveMayaVaultConfig(), approveMayaPayment), hint);
+      if (result.outcome === 'approved' || result.outcome === 'already') await startMakerSubscriptionForCheckout(hint);
+      return result;
+    }
     const { config } = await readMayaGate();
     return await settleMayaPayment(mayaSettleDeps(config, approveMayaPayment), hint);
   } catch (e) {

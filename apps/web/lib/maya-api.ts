@@ -11,6 +11,16 @@
 import type { MayaConfig } from '@/lib/integration-config';
 import { mayaReversalBody, mayaReversalPath, type MayaReversalKind } from '@/lib/maya-reversal';
 import {
+  MAYA_VAULT_PATHS,
+  judgeMayaCard,
+  safeMayaRedirect,
+  vaultChargeBody,
+  vaultCustomerBody,
+  vaultLinkCardBody,
+  type MayaCardLike,
+  type VaultCardVerdict,
+} from '@/lib/maya-vault';
+import {
   MAYA_WEBHOOK_EVENTS,
   mayaApiBase,
   mayaBasicAuth,
@@ -213,4 +223,117 @@ export async function postMayaReversal(
   const message =
     typeof j.message === 'string' ? j.message : typeof j.error?.message === 'string' ? j.error.message : null;
   return { ok: false, status: res.status, code, message };
+}
+
+// ── 💳 Maya Vault: saved cards (owner 2026-12-01, DECISION_LOG 723109bc) ────────────────────────────────────────
+// Paths, bodies and what is NOT verified yet: lib/maya-vault.ts. Every call here uses the Vault SECRET key (the
+// `config` is `resolveMayaVaultConfig`). Never throws; a refusal is a reason, never a key.
+
+export type VaultFault = { ok: false; reason: 'no_keys' | 'bad_endpoint' | 'bad_answer' | MayaFaultReason };
+
+function vaultBase(config: MayaConfig): string | VaultFault {
+  if (!config.secretKey.trim()) return { ok: false, reason: 'no_keys' };
+  return mayaApiBase(config.checkoutEndpoint) ?? { ok: false, reason: 'bad_endpoint' };
+}
+
+/** POST /payments/v1/customers — one Maya customer per shop. */
+export async function createMayaVaultCustomer(
+  config: MayaConfig,
+  shop: { name: string; email: string | null },
+  fetchImpl: FetchLike = fetch,
+): Promise<{ ok: true; customerId: string } | VaultFault> {
+  const base = vaultBase(config);
+  if (typeof base !== 'string') return base;
+  const res = await mayaCall(fetchImpl, `${base}${MAYA_VAULT_PATHS.customers}`, { method: 'POST', key: config.secretKey, body: vaultCustomerBody(shop) });
+  if (!res.ok) return { ok: false, reason: mayaFaultReason(res.status) };
+  const id = (res.json as { id?: unknown } | null)?.id;
+  return typeof id === 'string' && id ? { ok: true, customerId: id } : { ok: false, reason: 'bad_answer' };
+}
+
+export type VaultLinkedCard = { cardToken: string; cardType: string | null; maskedPan: string | null; verdict: VaultCardVerdict; verificationUrl: string | null };
+
+function linkedCard(json: unknown): VaultLinkedCard | null {
+  const c = (json ?? null) as MayaCardLike | null;
+  const token = typeof c?.cardTokenId === 'string' ? c.cardTokenId : '';
+  if (!token) return null;
+  return {
+    cardToken: token,
+    cardType: typeof c?.cardType === 'string' ? c.cardType.slice(0, 32) : null,
+    maskedPan: typeof c?.maskedPan === 'string' ? c.maskedPan.slice(0, 32) : null,
+    verdict: judgeMayaCard(c),
+    verificationUrl: safeMayaRedirect(c?.verificationUrl),
+  };
+}
+
+/** POST /payments/v1/customers/{id}/cards — link the browser's token; Maya answers with a 3DS `verificationUrl`. */
+export async function linkMayaVaultCard(
+  config: MayaConfig,
+  input: { customerId: string; paymentTokenId: string; reference: string; redirectUrl: { success: string; failure: string; cancel: string } },
+  fetchImpl: FetchLike = fetch,
+): Promise<({ ok: true } & VaultLinkedCard) | VaultFault> {
+  const base = vaultBase(config);
+  if (typeof base !== 'string') return base;
+  const res = await mayaCall(fetchImpl, `${base}${MAYA_VAULT_PATHS.cards(input.customerId)}`, {
+    method: 'POST',
+    key: config.secretKey,
+    body: vaultLinkCardBody(input),
+  });
+  if (!res.ok) return { ok: false, reason: mayaFaultReason(res.status) };
+  const card = linkedCard(res.json);
+  return card ? { ok: true, ...card } : { ok: false, reason: 'bad_answer' };
+}
+
+/** GET /payments/v1/customers/{id}/cards/{cardToken} — is the card verified yet? */
+export async function fetchMayaVaultCard(
+  config: MayaConfig,
+  input: { customerId: string; cardToken: string },
+  fetchImpl: FetchLike = fetch,
+): Promise<({ ok: true } & VaultLinkedCard) | VaultFault> {
+  const base = vaultBase(config);
+  if (typeof base !== 'string') return base;
+  const res = await mayaCall(fetchImpl, `${base}${MAYA_VAULT_PATHS.card(input.customerId, input.cardToken)}`, { method: 'GET', key: config.secretKey });
+  if (!res.ok) return { ok: false, reason: mayaFaultReason(res.status) };
+  const card = linkedCard(res.json);
+  return card ? { ok: true, ...card } : { ok: false, reason: 'bad_answer' };
+}
+
+export type VaultChargeResult =
+  | { ok: true; mayaPaymentId: string; payment: MayaPaymentLike; verificationUrl: string | null }
+  | VaultFault;
+
+/**
+ * POST /payments/v1/customers/{id}/cards/{cardToken}/payments — charge a saved card. Maya has NO idempotency header:
+ * the caller looks up every earlier reference first (`fetchMayaPaymentsByReference`) and never charges twice.
+ * A timeout is `no_answer` — the caller must treat it as "maybe charged" and ask Maya by reference before trying again.
+ */
+export async function chargeMayaVaultCard(
+  config: MayaConfig,
+  input: { customerId: string; cardToken: string; amountPhp: number; reference: string; redirectUrl: { success: string; failure: string; cancel: string }; metadata?: Record<string, string> },
+  fetchImpl: FetchLike = fetch,
+): Promise<VaultChargeResult> {
+  const base = vaultBase(config);
+  if (typeof base !== 'string') return base;
+  const res = await mayaCall(fetchImpl, `${base}${MAYA_VAULT_PATHS.cardPayments(input.customerId, input.cardToken)}`, {
+    method: 'POST',
+    key: config.secretKey,
+    body: vaultChargeBody(input),
+  });
+  if (!res.ok) return { ok: false, reason: mayaFaultReason(res.status) };
+  const j = (res.json ?? {}) as MayaPaymentLike & { verificationUrl?: unknown };
+  const id = typeof j.id === 'string' ? j.id : '';
+  if (!id) return { ok: false, reason: 'bad_answer' };
+  return { ok: true, mayaPaymentId: id, payment: j, verificationUrl: safeMayaRedirect(j.verificationUrl) };
+}
+
+/** DELETE /payments/v1/customers/{id}/cards/{cardToken} — Remove card. A card Maya no longer has is removed already. */
+export async function deleteMayaVaultCard(
+  config: MayaConfig,
+  input: { customerId: string; cardToken: string },
+  fetchImpl: FetchLike = fetch,
+): Promise<{ ok: true } | VaultFault> {
+  const base = vaultBase(config);
+  if (typeof base !== 'string') return base;
+  const res = await mayaCall(fetchImpl, `${base}${MAYA_VAULT_PATHS.card(input.customerId, input.cardToken)}`, { method: 'DELETE', key: config.secretKey });
+  if (res.ok || res.status === 404) return { ok: true };
+  return { ok: false, reason: mayaFaultReason(res.status) };
 }

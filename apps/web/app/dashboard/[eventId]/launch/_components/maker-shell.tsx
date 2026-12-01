@@ -623,7 +623,7 @@ export function MakerShell({
       {side === 'stages' ? (
         <span className="contents lg:hidden" data-maker-preview-phone="">
           {hubDoors ? (
-            <HubViewButton livePath={hubFace.livePath} />
+            <HubViewButton livePath={hubFace.livePath} storeShell={storeShell} />
           ) : (
             <button
               type="button"
@@ -1100,7 +1100,7 @@ export function MakerShell({
           {/* ↗ OPEN THE LIVE PAGE (1 Dec 2026, drawing H4 — Today's "View Event Hub" moved here): what guests see now, a
               new tab. A phone has it in its View sheet (`HubViewButton`). */}
           {hubFace?.livePath && hasWork && !printsPage ? (
-            <OpenLivePageLink href={hubFace.livePath} onPicked={close} className={`${MENU_ITEM} max-lg:hidden`} />
+            <OpenLivePageLink href={hubFace.livePath} storeShell={storeShell} onPicked={close} className={`${MENU_ITEM} max-lg:hidden`} />
           ) : null}
           {/* ▶ PLAY (owner 2026-09-25: *"play scene will play on the scene
               editor only. play stage will open a new page"*). */}

@@ -7,6 +7,7 @@ import { Sheet } from '@/app/_components/sheet';
 import { FormRow, FormRows } from '@/app/_components/form-row';
 import { ActionButton } from '@/components/action-button';
 import { MAKER_BAR_ICON } from '@/lib/maker-phone-room';
+import { PREVIEW_SAME_VIEW_QUERY, previewOpensInSameView } from '@/lib/maker-preview-way-back';
 import { HUB_TOOLS_LABEL, MAKER_OPEN_TOOLS_EVENT, hubToolOpensCard, type HubToolServiceKey, type HubToolServiceTile } from '@/lib/event-hub-tools';
 import type { StudioTileKey } from '@/lib/studio-tile-defs';
 import { PRINTS_PAGE_LABEL } from '@/lib/prints-page-href';
@@ -33,12 +34,26 @@ import { StudioQrActions } from './studio-tools';
 /** The words of the View sheet (drawing H4). */
 export const HUB_VIEW_ROWS = {
   preview: { name: 'Preview as a guest', line: 'Your edits, before ✓ Apply' },
-  live: { name: 'Open the live page', line: 'What guests see now · new tab' },
+  live: { name: 'Open the live page', line: 'What guests see now' },
 } as const;
 
 /** 👁 The phone row's eye: one button, two choices (drawing H4). A desktop keeps its Preview menu, which gains the live page. */
-export function HubViewButton({ livePath }: { livePath: string | null }) {
+export function HubViewButton({ livePath, storeShell = false }: { livePath: string | null; storeShell?: boolean }) {
   const [open, setOpen] = useState(false);
+  /* A new tab only where one has a way back (a desktop browser); an app or a phone opens the live page in the same view
+     (`previewOpensInSameView`, the Play menu's rule — `every-preview-has-a-way-back.test.ts`). */
+  const [liveSameView, setLiveSameView] = useState(true);
+  useEffect(() => {
+    setLiveSameView(
+      previewOpensInSameView({
+        storeShell,
+        userAgent: navigator.userAgent,
+        cookie: document.cookie,
+        standalone: window.matchMedia('(display-mode: standalone)').matches,
+        narrow: window.matchMedia(PREVIEW_SAME_VIEW_QUERY).matches,
+      }),
+    );
+  }, [storeShell]);
   const titleId = useId();
   return (
     <>
@@ -65,7 +80,7 @@ export function HubViewButton({ livePath }: { livePath: string | null }) {
             </FormRow>
             {livePath ? (
               <FormRow data="live" name={HUB_VIEW_ROWS.live.name} line={HUB_VIEW_ROWS.live.line} attrs={{ 'data-hub-view-row': 'live' }}>
-                <ActionButton tone="neutral" iconOnly icon={ExternalLink} label={HUB_VIEW_ROWS.live.name} href={livePath} target="_blank" />
+                <ActionButton tone="neutral" iconOnly icon={ExternalLink} label={HUB_VIEW_ROWS.live.name} href={livePath} target={liveSameView ? undefined : '_blank'} />
               </FormRow>
             ) : null}
           </FormRows>

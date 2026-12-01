@@ -109,9 +109,9 @@ test('5 · Share is the shipped strip, on the top row — and it left the ⚙', 
   assert.match(share, /<StudioQrShown/, '"Show the event QR" left the ⚙ — it is a setting and stays');
 });
 
-test('6 · View is Preview as a guest + Open the live page (a new tab)', () => {
+test('6 · View is Preview as a guest + Open the live page (a new tab only where it has a way back)', () => {
   const face = read(`${L}/hub-face.tsx`);
-  assert.match(face, /HUB_VIEW_ROWS\.live\.name\} href=\{livePath\} target="_blank"/);
+  assert.match(face, /HUB_VIEW_ROWS\.live\.name\} href=\{livePath\} target=\{liveSameView \? undefined : '_blank'\}/, 'the live page opens a dead-end tab in an app');
   const play = read(`${L}/maker-play-menu.tsx`);
-  assert.match(play, /export function OpenLivePageLink[\s\S]{0,300}target="_blank"/);
+  assert.match(play, /export function OpenLivePageLink[\s\S]{0,700}target=\{sameView \? undefined : '_blank'\}/);
 });

@@ -117,7 +117,7 @@ test('(3) 👁 is the whole page as a guest — it lets go of nothing, and Exit 
   const shell = read(`${L}/maker-shell.tsx`);
   /* 🔁 RE-AIMED 1 Dec 2026 (simpler event dashboard, drawing H4): on the Hub the phone's 👁 is View — "Preview as a guest"
      (this same event) or "Open the live page"; a shell with no Hub face keeps the bare eye. */
-  assert.match(shell, /data-maker-preview-phone="">\s*\{hubDoors \? \(\s*<HubViewButton livePath=\{hubFace\.livePath\} \/>/, 'the phone’s 👁 is not View');
+  assert.match(shell, /data-maker-preview-phone="">\s*\{hubDoors \? \(\s*<HubViewButton livePath=\{hubFace\.livePath\} storeShell=\{storeShell\} \/>/, 'the phone’s 👁 is not View');
   assert.match(shell, /aria-label="Preview as a guest"\s*onClick=\{\(\) => window\.dispatchEvent\(new Event\(MAKER_PREVIEW_EVENT\)\)\}/, 'the bare 👁 does not ask for the preview');
   const view = read(`${L}/hub-face.tsx`);
   assert.match(view, /setOpen\(false\);\s*window\.dispatchEvent\(new Event\(MAKER_PREVIEW_EVENT\)\);/, 'View › Preview as a guest does not ask for the preview');

@@ -258,7 +258,7 @@ export function GownDesigner({ seed, fabrics, onChange, onDone, send, start = 'm
     if (ds.id === 'fabric') {
       return (
         <>
-          <PickMenu label="Fabric" value={config.fabric} options={gownFabricOrder(fabrics).map((f) => ({ key: f.id, label: f.label }))} onPick={(v) => choose({ key: 'fabric', value: v })} dataAttr="data-gown-pick-fabric" className="w-full !min-h-11" />
+          <PickMenu label="Fabric" value={config.fabric} options={gownFabricOrder(fabrics).map((f) => ({ key: f.id, label: f.label }))} onPick={(v) => { choose({ key: 'fabric', value: v }); focusN.current++; setFocus({ key: 'weave', n: focusN.current, stay: true }); }} dataAttr="data-gown-pick-fabric" className="w-full !min-h-11" />
           <p className="text-sn-13 text-ink/75" data-gown-fabric-line>{gownFabricLine(config.fabric, config.lining !== 'none')}</p>
         </>
       );

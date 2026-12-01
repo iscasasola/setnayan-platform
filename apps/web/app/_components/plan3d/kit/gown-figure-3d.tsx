@@ -66,6 +66,9 @@ import { GownFloorBrand, type GownBrand } from './gown-brand';
 import { GownFloorShade } from './gown-floor-shade';
 import { GOWN_FLOOR_PRINT, gownFloorPrintZ } from '@/lib/gown/brand';
 import { gownStageFit } from '@/lib/gown/stage-fit';
+import { gownSurfShader, type GownShaderSource } from '@/lib/gown/fabric/surf-shader';
+import { GOWN_SURF, gownSurfLevel, gownSurfMmPx } from '@/lib/gown/fabric/surf';
+import { applyGownSurf, gownSurfAniso, gownSurfUniforms, setGownSurfLevel } from './gown-surf';
 
 /** What the stage reports after each solve: what the tape read (cm) and what the body weighs (kg). */
 export type GownSolved = { got: Record<GownTapeKey, number>; kg: number; vals: GownBodyVals };
@@ -346,7 +349,9 @@ function Body({ rig, phone = false, onBusy, vals, fine, shape = 'none', guides =
     const raised = gownRaisedLaceShader(su);
     // v207: the fabric's feel last: folds in the light, the sheer's edges, the satin's long highlight, sequin glints.
     const feelU = gownFeelUniforms(), feel = gownFeelShader(feelU);
-    m.onBeforeCompile = ((sh: Parameters<typeof surface>[0]) => { surface(sh); ilDress(sh); sheen(sh); raised(sh); feel(sh); }) as unknown as THREE.Material['onBeforeCompile'];
+    // Carmina B1: the cloth up close (its weave's relief and shine, the lace motifs, sequin discs), after the feel.
+    const surfU = gownSurfUniforms();
+    m.onBeforeCompile = ((sh: Parameters<typeof surface>[0]) => { surface(sh); ilDress(sh); sheen(sh); raised(sh); feel(sh); gownSurfShader(sh as unknown as GownShaderSource, 'vRest', 'vRestN', { gown: true, fill: true }, surfU as unknown as GownShaderSource['uniforms']); }) as unknown as THREE.Material['onBeforeCompile'];
     // v207: under a lined sheer, the lining shows through (one more draw, stopping at the hem so a sheer train lies alone);
     // an unlined sheer draws its far side first, so where it overlaps it reads denser.
     const linMat = new THREE.MeshStandardMaterial({ roughness: 0.4, metalness: 0, side: THREE.DoubleSide, transparent: true, depthWrite: true, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 });
@@ -370,7 +375,7 @@ function Body({ rig, phone = false, onBusy, vals, fine, shape = 'none', guides =
     const lining = new THREE.Mesh(mesh.geometry, linMat), back = new THREE.Mesh(mesh.geometry, backMat);
     for (const [o, order] of [[lining, -2], [back, -1]] as const) { o.frustumCulled = false; o.renderOrder = order; o.visible = false; mesh.add(o); }
     // The far side follows the cloth's own material each frame (its colour, shine and see-through).
-    back.onBeforeRender = () => { backMat.color.copy(m.color); backMat.sheenColor.copy(m.sheenColor); backMat.opacity = m.opacity; backMat.roughness = m.roughness; backMat.sheen = m.sheen; backMat.sheenRoughness = m.sheenRoughness; backMat.specularIntensity = m.specularIntensity; backMat.envMapIntensity = m.envMapIntensity; };
+    back.onBeforeRender = () => { backMat.color.copy(m.color); backMat.sheenColor.copy(m.sheenColor); backMat.opacity = m.opacity; backMat.roughness = m.roughness; backMat.sheen = m.sheen; backMat.sheenRoughness = m.sheenRoughness; backMat.specularIntensity = m.specularIntensity; backMat.envMapIntensity = m.envMapIntensity; if (backMat.normalMap !== m.normalMap) { backMat.normalMap = backMat.roughnessMap = m.normalMap; backMat.needsUpdate = true; } backMat.normalScale.copy(m.normalScale); };
     // v196 capes: one mesh, four groups: its cloth (the gown's own, or a sheer, or lace), its border, the bands and straps
     // (in the gown or accent colour), the clasps and beads.
     const K = emptyCape(), cape = new THREE.Mesh<THREE.BufferGeometry, THREE.Material[]>(K.geo, [m, m, m, m]);
@@ -452,7 +457,7 @@ function Body({ rig, phone = false, onBusy, vals, fine, shape = 'none', guides =
     const tm = { trim: new THREE.MeshPhysicalMaterial({ roughness: 0.45, sheen: 1, sheenRoughness: 0.3, side: THREE.DoubleSide }), ruffle: new THREE.MeshStandardMaterial({ roughness: 0.55, side: THREE.DoubleSide }), fringe: new THREE.LineBasicMaterial({ transparent: true, opacity: 0.9 }), band: new THREE.MeshStandardMaterial({ roughness: 0.7, side: THREE.DoubleSide }), seam: new THREE.MeshStandardMaterial({ roughness: 0.7, side: THREE.DoubleSide }) };
     // The surface's canvases: made once, in the browser, when first needed.
     const maps = { weave: null as HTMLCanvasElement | null, lace: null as HTMLCanvasElement | null, cut: null as HTMLCanvasElement | null, tex: { weave: null as THREE.CanvasTexture | null, lace: null as THREE.CanvasTexture | null, cut: null as THREE.CanvasTexture | null } };
-    return { su, maps, mesh, m, sheerBack, feelU, lining, linMat, back, ilU, ilMat, ilMesh, ilMap, T: emptyEnvelope(), D: emptyDress(), K, cape, capeSheer, capeBand, capeJewel, capeEdge, SP, straps, strapMat, glit, F, PR, flwMat, flower, pearlMat, pearls, beadGeos, beadGroup, beadSets: [] as { set: GownBeadSet; im: THREE.InstancedMesh }[], sleeves, ruffleBack, robeSleeves, V, veil, vm, laceTile, lm, veilEdge, veilCap, bm, veilBand, closure, em, mdm, cdm, sm, om, overlay, ov: null as GownOverlayMesh | null, im, inner, extras, tm };
+    return { su, maps, mesh, m, backMat, surfU, surf: { k: '', lvl: 2 as 0 | 1 | 2 }, sheerBack, feelU, lining, linMat, back, ilU, ilMat, ilMesh, ilMap, T: emptyEnvelope(), D: emptyDress(), K, cape, capeSheer, capeBand, capeJewel, capeEdge, SP, straps, strapMat, glit, F, PR, flwMat, flower, pearlMat, pearls, beadGeos, beadGroup, beadSets: [] as { set: GownBeadSet; im: THREE.InstancedMesh }[], sleeves, ruffleBack, robeSleeves, V, veil, vm, laceTile, lm, veilEdge, veilCap, bm, veilBand, closure, em, mdm, cdm, sm, om, overlay, ov: null as GownOverlayMesh | null, im, inner, extras, tm };
   }, []);
   const [frame, setFrame] = useState({ S: 1, floor: 0, top: 1.7, ver: 0, width: 0.6 });
   const [loops, setLoops] = useState<Record<GownTapeKey, number[]> | null>(null);
@@ -714,6 +719,14 @@ function Body({ rig, phone = false, onBusy, vals, fine, shape = 'none', guides =
       if (cloth.D.geo && cloth.mesh.geometry !== cloth.D.geo) cloth.mesh.geometry = cloth.lining.geometry = cloth.back.geometry = cloth.D.geo;
       cloth.m.color.setHex(gownClothColour(design.colour, design.colourHex));
       applyGownShine(cloth.m, ft.drawAs, GOWN_SCENES[scene].env);
+      // Carmina B1: the weave tile is drawn in idle time the first time a fabric needs it; it arrives and the cloth takes it.
+      {
+        const k = ft.drawAs, lace = design.lace, studio = scene === 'studio', sceneEnv = GOWN_SCENES[scene].env, aniso = gownSurfAniso(three.gl.capabilities.getMaxAnisotropy());
+        cloth.surfU.snS.value = rig.P.S;
+        cloth.surf.k = `${k}|${lace}|${scene}`;
+        const key = cloth.surf.k, apply = (): void => applyGownSurf(cloth.m, k, cloth.surfU, { studio, sceneEnv, lace, aniso, ready: () => { if (cloth.surf.k === key) { apply(); busy(); } } });
+        apply();
+      }
       // A7b: the design and her hand work, side by side, for the lace, the cut-outs and the beads.
       const work = { ...design, ...(handWork ?? emptyGownHand()) };
       if (lite) {
@@ -885,7 +898,7 @@ function Body({ rig, phone = false, onBusy, vals, fine, shape = 'none', guides =
     const g = pivot.current, D = cloth.D;
     return {
       rot: turn + spinRot.current, pivotPos: g ? g.position.clone() : new THREE.Vector3(), scale: rig.P.S, camera: cam, target: controls.current?.target ?? new THREE.Vector3(0, F.tgtY, 0),
-      fitDist: F.dist, fit: { p: new THREE.Vector3(0, F.camY, F.dist), q: new THREE.Vector3(0, F.tgtY, 0) }, min: 1.2, max: 12,
+      fitDist: F.dist, fit: { p: new THREE.Vector3(0, F.camY, F.dist), q: new THREE.Vector3(0, F.tgtY, 0) }, min: fKey === 'weave' ? GOWN_SURF.weaveNear : 1.2, max: 12,
       marks: () => {
         const on = !!design && cloth.mesh.visible && !!D.geo;
         let box: [THREE.Vector3, THREE.Vector3] | null = null;
@@ -895,7 +908,7 @@ function Body({ rig, phone = false, onBusy, vals, fine, shape = 'none', guides =
           if (!bx.isEmpty()) box = [bx.min.clone(), bx.max.clone()];
         }
         const capeBox = on && cloth.cape.visible ? (cloth.cape.geometry.computeBoundingBox(), [cloth.cape.geometry.boundingBox!.min.clone(), cloth.cape.geometry.boundingBox!.max.clone()] as [THREE.Vector3, THREE.Vector3]) : null;
-        return gownBodyMarks(rig, S.floorY, on ? { hemR: D.hemR, box, capeBox, yHem: box ? box[0].y : undefined } : null);
+        return gownBodyMarks(rig, S.floorY, on ? { hemR: D.hemR, box, capeBox, yHem: box ? box[0].y : undefined, pos: cloth.mesh.visible && D.geo ? D.geo.attributes.position!.array : null } : null);
       },
     };
   };
@@ -951,6 +964,13 @@ function Body({ rig, phone = false, onBusy, vals, fine, shape = 'none', guides =
         writeDress(cloth.D, cloth.T, swing, { pleat: design.pleat, n: design.pleatN, amp: design.pleatCm / 100 / rig.P.S });
         if (cloth.cape.visible) writeCape(cloth.K, cloth.T, swing);
       }
+    }
+    // Carmina B1: the surface's level from how much cloth one pixel covers (far: no weave code at all; half-body: one
+    // projection; close: the full surface). Each level compiles once; the swap after that is immediate.
+    {
+      const cam = state.camera as THREE.PerspectiveCamera, tg = controls.current?.target, d = tg ? cam.position.distanceTo(tg) : cam.position.length();
+      const lvl = gownSurfLevel(cloth.surf.lvl, gownSurfMmPx(d, cam.fov, state.gl.domElement.height), fz.current.on && fKey === 'weave');
+      if (lvl !== cloth.surf.lvl) { cloth.surf.lvl = lvl; setGownSurfLevel([cloth.m, cloth.backMat], cloth.surfU, lvl); moving = true; }
     }
     if (moving) busy();
   });
@@ -1019,7 +1039,7 @@ function Body({ rig, phone = false, onBusy, vals, fine, shape = 'none', guides =
         onStart={() => { fz.current.on = false; }}
         {...(hand?.tool ? { mouseButtons: { LEFT: -1 as THREE.MOUSE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE }, touches: { ONE: -1 as THREE.TOUCH, TWO: THREE.TOUCH.DOLLY_ROTATE } } : {})}
         enablePan={false}
-        enableDamping minDistance={1.2} maxDistance={12} minPolarAngle={Math.PI * 0.3} maxPolarAngle={Math.PI * 0.55} target={fitTarget} />
+        enableDamping minDistance={fKey === 'weave' ? GOWN_SURF.weaveNear : 1.2} maxDistance={12} minPolarAngle={Math.PI * 0.3} maxPolarAngle={Math.PI * 0.55} target={fitTarget} />
       <FitCamera dist={fitNow.dist} camY={fitNow.camY} tgtY={fitNow.tgtY} />
     </>
   );

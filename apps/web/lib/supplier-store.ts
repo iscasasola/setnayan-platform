@@ -39,7 +39,7 @@ import { storageWords } from './downgrade-limits';
 import { meterWords, storageAllowanceBytes } from './supplier-storage';
 import { BADGE_WORDS } from '@/app/vendor-dashboard/shop/_components/badges/badge-page-model';
 import { MAKER_NEEDS_PLAN_WORDS, MAKER_RESUBSCRIBE_WORDS, PAID_WIDGET_NEEDS_PLAN_WORDS, PAID_WIDGET_RESUBSCRIBE_WORDS } from './special-tools';
-import { formatLongDate } from './format-date';
+import { dayMonth, formatLongDate } from './format-date';
 import { formatCount } from './format-number';
 import { routes } from './routes';
 import { AV_TEMPLATES, NO_TEMPLATES, PAY_PLAN_TEMPLATES, avInstalled, payInstalled, readTemplatesLayout, type AvTemplate, type PayPlanTemplate, type TemplateKind, type TemplatesLayout } from './toolkit-templates';
@@ -348,6 +348,11 @@ export type ToolFacts = {
   yearPrices?: Partial<Record<MakerStoreTool, ToolPrice>> | null;
   /** The day each maker's paid term runs to, as a Manila `YYYY-MM-DD` (the last paid term's end). */
   heldUntil?: Partial<Record<MakerStoreTool, string>>;
+  /**
+   * 🆓 Each maker's free trial (owner 2026-12-01, 4f25fbd1 / 723109bc): absent = never tried; else when it ends (the
+   * instant, 00:00 Manila on day 8) and whether it runs now. The map absent or null = unread — no trial is offered.
+   */
+  trials?: Partial<Record<MakerStoreTool, MakerTrial>> | null;
   /** Your tools in the shop's order (`store_layout.tools`, free and paid keys); null = never arranged (the default set). */
   picked: readonly string[] | null;
   /** Paid tools the shop took off its page (`store_layout.tools_off`) — still owned, just not shown. */
@@ -427,9 +432,10 @@ export function toolChipGroups(tagsOf: (tool: SpecializedTool) => readonly ToolT
 export type ToolStatus =
   /**
    * Bought AND subscribed: open. A maker also carries `until` (the Manila day its paid term runs to) and `renewing`
-   * (a next month or year is already in review), so the page can offer the next period or say it is coming.
+   * (a next month or year is already in review), so the page can offer the next period or say it is coming. `trial`:
+   * the term is the maker's free week (its `ends` instant), not a paid one.
    */
-  | { kind: 'owned'; until?: string; renewing?: boolean }
+  | { kind: 'owned'; until?: string; renewing?: boolean; trial?: { ends: string } }
   /**
    * Bought, but the shop is on Free or Verified: locked and kept — "Works again when you subscribe", the plans door, no
    * second Buy. `maker`: a paid maker term on a plan below Pro — "Works again on Pro or Ultra".
@@ -442,8 +448,9 @@ export type ToolStatus =
   /**
    * Not bought. `needsPlan`: on Free or Verified — the price and the notice show, and the button opens the plans door.
    * A maker: `price` is the month, `yearPrice` the year (null = no usable year row), and `needsPlan` = not on Pro or Ultra.
+   * `trial` (a maker whose trials were read): the free week is still to be had, or it ended on a day (then it is paused).
    */
-  | { kind: 'buy'; price: number; needsPlan: boolean; yearPrice?: number | null }
+  | { kind: 'buy'; price: number; needsPlan: boolean; yearPrice?: number | null; trial?: MakerTrialOffer }
   | { kind: 'no_price' }
   /**
    * 🟢 No ONLINE service card serves it (DECISION_LOG 3a2419fd). Kept on the shop — installed stays installed, bought
@@ -519,18 +526,83 @@ const usablePrice = (p: ToolPrice | undefined): p is number => typeof p === 'num
 function makerStatus(key: MakerStoreTool, f: ToolFacts): ToolStatus {
   const plan = f.makerPlan ?? null;
   if (f.owned === null || plan === null) return { kind: 'unread' };
+  const trial = f.trials ? f.trials[key] : undefined;
   if (f.owned.has(key)) {
     if (!plan) return { kind: 'resubscribe', maker: true };
     const until = f.heldUntil?.[key];
-    return { kind: 'owned', ...(until ? { until } : {}), ...(f.pending?.has(key) ? { renewing: true } : {}) };
+    return {
+      kind: 'owned',
+      ...(until ? { until } : {}),
+      ...(f.pending?.has(key) ? { renewing: true } : {}),
+      ...(trial?.running ? { trial: { ends: trial.ends } } : {}),
+    };
   }
   if (f.pending === null || f.prices === null) return { kind: 'unread' };
   if (f.pending.has(key)) return { kind: 'pending' };
   const price = f.prices[key];
   if (!usablePrice(price)) return { kind: 'no_price' };
   const year = f.yearPrices?.[key];
-  return { kind: 'buy', price, needsPlan: !plan, yearPrice: usablePrice(year) ? year : null };
+  // 🆓 The free week (723109bc): offered only when the trials were read — never tried → available; tried → paused.
+  const offer: MakerTrialOffer | undefined = f.trials ? (trial ? { kind: 'ended', on: trial.ends } : { kind: 'available' }) : undefined;
+  return { kind: 'buy', price, needsPlan: !plan, yearPrice: usablePrice(year) ? year : null, ...(offer ? { trial: offer } : {}) };
 }
+
+// ── 🆓 THE MAKER'S FREE WEEK (owner 2026-12-01, DECISION_LOG 4f25fbd1 · af68afbf · f22db349 · 723109bc) ───────────
+//
+// *"we only ask for card details after the trial expires"*. One tap starts it, nothing is asked; once per maker per
+// shop. Days 1–7 are whole Manila days and it ends at 00:00 Manila on day 8 — the database stamps that end
+// (`orders_stamp_maker_term`, `orders.trial`); this file only says it. From then the maker is paused until the shop
+// pays a month or a year. Drawing: specs prototypes/maker_free_trial_card_on_file_2026-12-01 (rev 3, 3ec0ab50).
+
+/** The free week's length in days. SQL twin: the `+ 7` in `orders_stamp_maker_term`'s trial case. */
+export const MAKER_TRIAL_DAYS = 7;
+
+/** A maker's trial as read: when it ends (an ISO instant) and whether it runs now. */
+export type MakerTrial = { ends: string; running: boolean };
+
+/** A maker's trial on its price: still to be had, or ended on a day (the maker is paused until paid). */
+export type MakerTrialOffer = { kind: 'available' } | { kind: 'ended'; on: string };
+
+/** The Manila calendar day (`YYYY-MM-DD`) of an instant. */
+export function manilaDayOfInstant(iso: string): string {
+  return new Date(new Date(iso).getTime() + 8 * 3_600_000).toISOString().slice(0, 10);
+}
+
+/** "8 Dec" — the day a trial ends (the instant 00:00 Manila on day 8 is that day). */
+export function trialDayWords(endsIso: string): string {
+  return dayMonth(manilaDayOfInstant(endsIso)) ?? '';
+}
+
+/** Whole days left in a running trial, counted by Manila days (day 1 → 7 left … the last day → 1 left). */
+export function trialDaysLeft(endsIso: string, nowMs: number): number {
+  const end = Date.parse(manilaDayOfInstant(endsIso));
+  const today = Date.parse(manilaDayOfInstant(new Date(nowMs).toISOString()));
+  return Math.max(0, Math.round((end - today) / 86_400_000));
+}
+
+/** The Manila day the trial started (its end day less the free week). */
+function trialStartDay(endsIso: string): string {
+  return new Date(Date.parse(manilaDayOfInstant(endsIso)) - MAKER_TRIAL_DAYS * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** "1 Dec" — the day a trial started. */
+export function trialStartWords(endsIso: string): string {
+  return dayMonth(trialStartDay(endsIso)) ?? '';
+}
+
+/** "1–8 Dec" (or "28 Nov – 5 Dec") — the trial's span, for the Information row once it ended. */
+export function trialSpanWords(endsIso: string): string {
+  const start = new Date(`${trialStartDay(endsIso)}T00:00:00Z`);
+  const end = new Date(`${manilaDayOfInstant(endsIso)}T00:00:00Z`);
+  const b = dayMonth(manilaDayOfInstant(endsIso)) ?? '';
+  return start.getUTCMonth() === end.getUTCMonth() ? `${start.getUTCDate()}–${b}` : `${trialStartWords(endsIso)} – ${b}`;
+}
+
+export const MAKER_TRIAL_START_WORDS = `Start ${MAKER_TRIAL_DAYS} days free`;
+export const MAKER_TRIAL_NOTHING_ASKED_WORDS = 'Nothing to fill in. No card.';
+export const MAKER_TRIAL_NOTHING_CHARGED_WORDS = 'Nothing is charged by itself.';
+export const MAKER_KEEP_IT_WORDS = 'Keep it';
+export const MAKER_TRIAL_STARTED_WORDS = `Your ${MAKER_TRIAL_DAYS} days start now.`;
 
 /**
  * Is the tool the shop's (Your widgets)? An owned widget stays the shop's when it locks off-plan — nothing a shop
@@ -890,6 +962,7 @@ export function makerRunsToWords(until: string): string {
 export function toolFootWords(s: ToolStatus, formatPrice: (php: number) => string): string {
   switch (s.kind) {
     case 'owned':
+      if (s.trial) return `Free to ${trialDayWords(s.trial.ends)}`;
       return s.until ? makerRunsToWords(s.until) : 'Owned';
     case 'resubscribe':
       return s.maker ? MAKER_RESUBSCRIBE_WORDS : PAID_WIDGET_RESUBSCRIBE_WORDS;
@@ -902,7 +975,10 @@ export function toolFootWords(s: ToolStatus, formatPrice: (php: number) => strin
     case 'buy':
       if (s.yearPrice !== undefined) {
         const price = perPeriodWords(s.price, 'month', formatPrice);
-        return s.needsPlan ? `${price} · ${MAKER_NEEDS_PLAN_WORDS}` : price;
+        if (s.needsPlan) return `${price} · ${MAKER_NEEDS_PLAN_WORDS}`;
+        if (s.trial?.kind === 'available') return `${MAKER_TRIAL_DAYS} days free, then ${price}`;
+        if (s.trial?.kind === 'ended') return `Paused · ${price}`;
+        return price;
       }
       return s.needsPlan ? `${formatPrice(s.price)} · ${PAID_WIDGET_NEEDS_PLAN_WORDS}` : `${formatPrice(s.price)} · one-time`;
     case 'no_price':

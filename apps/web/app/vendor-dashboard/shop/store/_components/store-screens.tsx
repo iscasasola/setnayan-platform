@@ -57,6 +57,14 @@ import {
   MAKER_RENEW_WORDS,
   MAKER_PERIODS,
   MAKER_TERM_WORDS,
+  MAKER_TRIAL_DAYS,
+  MAKER_TRIAL_NOTHING_ASKED_WORDS,
+  MAKER_TRIAL_NOTHING_CHARGED_WORDS,
+  MAKER_TRIAL_START_WORDS,
+  trialDayWords,
+  trialDaysLeft,
+  trialSpanWords,
+  trialStartWords,
   needsPlanWords,
   perPeriodWords,
   resubscribeWords,
@@ -80,7 +88,7 @@ import { MY_QR_WORDS, PROMOTE_QR_MODES, supplierQrHref, type PromoteQrMode } fro
 import { BadgeArt } from '@/app/vendor-dashboard/shop/_components/shop-badge-row';
 import type { StoreData } from './store-data';
 import { GraphArt, GraphShelfRow, HeroPill, OnPage, QrArt, StoreBadgeTile, StoreGraphTile, StoreHeroCard, StoreQrTile, StoreShelfRow, StoreToolTile, TagChips, ToolArt, ToolShelfRow, ToolVideo, php, toolOpenHref, toolShowTags } from './store-views';
-import { StoreChips, StoreInstalledSwitch, StoreOp, StoreThumb } from './store-client';
+import { MakerKeepIt, StoreChips, StoreInstalledSwitch, StoreOp, StoreThumb } from './store-client';
 import { WidgetGuideSteps } from './widget-guide';
 import { WIDGET_GUIDES } from '@/lib/supplier-store-guides';
 import { PAID_WIDGET_NEEDS_PLAN_WORDS } from '@/lib/special-tools';
@@ -716,8 +724,37 @@ function ToolItem({ d, toolKey }: { d: StoreData; toolKey: string }) {
   // 🛠 A maker (owner 2026-12-01, e3d4af51): paid by the calendar month or the year, open only on Pro or Ultra.
   const maker = isMakerStoreTool(tool.key);
   const ownedWords = s.kind === 'owned' && s.until ? makerRunsToWords(s.until) : 'Owned · paid once';
+  // 🆓 The maker's free week (owner 2026-12-01, 723109bc; drawing maker_free_trial_card_on_file_2026-12-01 frames 1, 2, 4).
+  const trialOpen = s.kind === 'buy' && isMakerBuy(s) && !s.needsPlan && s.trial?.kind === 'available';
+  const trialEnded = s.kind === 'buy' && isMakerBuy(s) && !s.needsPlan && s.trial?.kind === 'ended' ? s.trial.on : null;
+  const trialRuns = s.kind === 'owned' && s.trial ? s.trial.ends : null;
   const head =
-    s.kind === 'buy' && isMakerBuy(s) ? (
+    trialOpen && s.kind === 'buy' ? (
+      <>
+        <b className="block text-sn-3xl font-bold leading-tight text-ink" data-store-trial="available">
+          {MAKER_TRIAL_DAYS} days free
+        </b>
+        <span className="mt-1 block text-sn-base text-[color:var(--m-slate-2)]" data-store-price="">
+          Then {perPeriodWords(s.price, 'month', php)}
+          {s.yearPrice != null ? `, or ${perPeriodWords(s.yearPrice, 'year', php)}` : ''}.
+        </span>
+        <span className="mt-1 block text-sn-base font-semibold text-ink">{MAKER_TRIAL_NOTHING_ASKED_WORDS}</span>
+        <span className="mt-1 block text-sn-base text-[color:var(--m-slate-2)]">Works while your shop is on Pro or Ultra.</span>
+      </>
+    ) : trialRuns ? (
+      <TrialRunning ends={trialRuns} />
+    ) : trialEnded && s.kind === 'buy' ? (
+      <>
+        <ToolChip tone="wait">Paused</ToolChip>
+        <b className="mt-2 block text-sn-xl font-semibold leading-tight text-ink" data-store-trial="ended">
+          Your free trial ended on {trialDayWords(trialEnded)}
+        </b>
+        <span className="mt-1 block text-sn-base text-[color:var(--m-slate-2)]">Your designs are kept. Pay to open it again.</span>
+        <span className="mt-1 block text-sn-base font-semibold text-ink" data-store-price="">
+          {makerPriceWords(s, php)}
+        </span>
+      </>
+    ) : s.kind === 'buy' && isMakerBuy(s) ? (
       <>
         <b className="block text-sn-3xl font-bold leading-tight text-ink" data-store-price="">
           {php(s.price)} <span className="text-sn-lg font-semibold text-[color:var(--m-slate-2)]">/month</span>
@@ -800,6 +837,16 @@ function ToolItem({ d, toolKey }: { d: StoreData; toolKey: string }) {
       <span className="contents" data-web-only="">
         <ActionButton tone="brand" main icon={<Sparkles aria-hidden strokeWidth={1.8} />} label="See plans" href={routes.vendorDashboard.subscription()} className="w-full" />
       </span>
+    ) : a.kind === 'buy' && isMakerBuy(a) && trialOpen ? (
+      // 🆓 One tap, nothing asked (723109bc). No payment, so not a buy — but kept web-only beside every Toolkit price.
+      <span className="contents" data-web-only="">
+        <StoreOp op="trial" fields={{ tool: tool.key }} tone="brand" main icon={<Sparkles aria-hidden strokeWidth={1.8} />} label={MAKER_TRIAL_START_WORDS} data="maker-trial-start" />
+      </span>
+    ) : a.kind === 'buy' && isMakerBuy(a) && trialEnded ? (
+      // 🆓 After the free week: "Keep it" → Monthly or Yearly → the one pay page (frame 6). 🍎 Web-only.
+      <span className="contents" data-web-only="">
+        <MakerKeepIt tool={tool.key} title={tool.title} month={perPeriodWords(a.price, 'month', php)} year={a.yearPrice !== null ? perPeriodWords(a.yearPrice, 'year', php) : null} />
+      </span>
     ) : a.kind === 'buy' && isMakerBuy(a) ? (
       // 🛠 A maker: one press per period (the month is the main one). 🍎 Web-only, like every Toolkit buy.
       <span className="flex flex-wrap items-center gap-3" data-web-only="" data-store-periods="">
@@ -839,7 +886,7 @@ function ToolItem({ d, toolKey }: { d: StoreData; toolKey: string }) {
         {button}
       </div>
       {/* 🛠 A maker in a paid term: pay the next month or year here (it starts when this one ends). No auto-renew. */}
-      {maker && s.kind === 'owned' ? (
+      {maker && s.kind === 'owned' && !s.trial ? (
         <div className="mt-3" data-store-renew="">
           {s.renewing ? (
             <ToolChip tone="wait">Next period in review</ToolChip>
@@ -889,13 +936,64 @@ function ToolItem({ d, toolKey }: { d: StoreData; toolKey: string }) {
       <ToolSection label="Information" data="store-info">
         <InfoTable
           rows={[
-            { k: 'Price', v: s.kind === 'buy' ? (isMakerBuy(s) ? makerPriceWords(s, php) : `${php(s.price)} one-time`) : priceWord(s) },
-            { k: 'Renewal', v: maker ? 'You pay each month or year; nothing renews by itself' : paid ? 'None — paid once' : 'None — free' },
+            {
+              k: 'Price',
+              v:
+                s.kind === 'buy'
+                  ? isMakerBuy(s)
+                    ? trialOpen
+                      ? `Free for ${MAKER_TRIAL_DAYS} days, then ${makerPriceWords(s, php)}`
+                      : makerPriceWords(s, php)
+                    : `${php(s.price)} one-time`
+                  : priceWord(s),
+            },
+            ...(trialRuns ? [{ k: 'Status', v: `Free trial to ${trialDayWords(trialRuns)}` }] : []),
+            ...(trialEnded ? [{ k: 'Status', v: `Paused since ${trialDayWords(trialEnded)}` }, { k: 'Free trial', v: `Used ${trialSpanWords(trialEnded)}` }] : []),
+            {
+              k: trialOpen || trialRuns ? 'After' : 'Renewal',
+              v: trialOpen || trialRuns ? 'Pay monthly or yearly to keep it, by GCash or BDO' : maker ? 'You pay each month or year; nothing renews by itself' : paid ? 'None — paid once' : 'None — free',
+            },
             { k: 'Suggested for', v: tags.length ? tags.map((t) => t.label).join(', ') : forWord(tags) },
-            ...(statusWord(a) ? [{ k: 'Status', v: statusWord(a)! }] : []),
+            ...(statusWord(a) && !trialRuns ? [{ k: 'Status', v: statusWord(a)! }] : []),
           ]}
         />
       </ToolSection>
+    </>
+  );
+}
+
+/**
+ * 🆓 A maker's free week, running (drawing frame 2): the days left, the day it ends, and the plain promise that nothing
+ * is charged by itself. Counted by Manila days at render time; the page is dynamic, so it is fresh on every visit.
+ */
+function TrialRunning({ ends }: { ends: string }) {
+  const left = trialDaysLeft(ends, Date.now());
+  const done = Math.min(MAKER_TRIAL_DAYS, Math.max(0, MAKER_TRIAL_DAYS - left));
+  const day = trialDayWords(ends);
+  return (
+    <>
+      <ToolChip tone="quiet">Free trial</ToolChip>
+      <b className="mt-2 block text-sn-3xl font-bold leading-tight text-ink" data-store-trial="running">
+        {left === 1 ? 'Last day' : `${left} days left`}
+      </b>
+      <span className="mt-1 block text-sn-base font-semibold text-ink">Free to {day}.</span>
+      <span className="mt-1 block text-sn-base text-[color:var(--m-slate-2)]">
+        On {day} it pauses until you pay. {MAKER_TRIAL_NOTHING_CHARGED_WORDS}
+      </span>
+      <span
+        className="mt-3 block h-2 overflow-hidden rounded-full bg-[color:var(--sn-hair)]"
+        role="meter"
+        aria-label="Free trial used"
+        aria-valuemin={0}
+        aria-valuemax={MAKER_TRIAL_DAYS}
+        aria-valuenow={done}
+      >
+        <span className="block h-full rounded-full bg-sn-accent" style={{ width: `${(done / MAKER_TRIAL_DAYS) * 100}%` }} />
+      </span>
+      <span className="mt-1 flex justify-between text-sn-sm text-[color:var(--m-slate-2)]">
+        <span>{trialStartWords(ends)}</span>
+        <span>{day}</span>
+      </span>
     </>
   );
 }
@@ -931,7 +1029,9 @@ function InfoTable({ rows }: { rows: readonly { k: string; v: string }[] }) {
 /** The price in one or two words — the catalog's (never typed), or the state; a failed read says so, never ₱0. */
 function priceWord(s: ReturnType<typeof toolStatus>): string {
   if (s.kind === 'no_card') return priceWord(s.prior);
+  if (s.kind === 'buy' && isMakerBuy(s) && !s.needsPlan && s.trial?.kind === 'available') return `Free ${MAKER_TRIAL_DAYS} days`;
   if (s.kind === 'buy') return isMakerBuy(s) ? perPeriodWords(s.price, 'month', php) : php(s.price);
+  if (s.kind === 'owned' && s.trial) return `Free to ${trialDayWords(s.trial.ends)}`;
   if (s.kind === 'owned' && s.until) return makerRunsToWords(s.until);
   if (s.kind === 'owned' || s.kind === 'resubscribe') return 'Owned';
   if (s.kind === 'free' || s.kind === 'verify') return 'Free';

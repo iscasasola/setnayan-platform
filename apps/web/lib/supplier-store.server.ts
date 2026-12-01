@@ -13,7 +13,7 @@ import { readGraphUnlockFacts } from '@/lib/graph-unlocks.server';
 import { graphUnlocks, type GraphUnlocks } from '@/lib/graph-unlocks';
 import { fetchVendorSpecializationSubscription } from '@/lib/vendor-specialization-gate.server';
 import { freeWidgetsOpen } from '@/lib/vendor-specialization-gate';
-import { MAKER_STORE_TOOLS, PAID_STORE_TOOLS, STORE_TOOL_SKUS, isMakerStoreTool, periodOfSku, readLayout, toolOfSku, toolStatus, type MakerStoreTool, type ToolStatus, type PaidStoreTool, type HubOverrides, type StoreLayout, type ToolFacts, type ToolPrice } from '@/lib/supplier-store';
+import { MAKER_STORE_TOOLS, PAID_STORE_TOOLS, STORE_TOOL_SKUS, isMakerStoreTool, periodOfSku, readLayout, toolOfSku, toolStatus, type MakerStoreTool, type MakerTrial, type ToolStatus, type PaidStoreTool, type HubOverrides, type StoreLayout, type ToolFacts, type ToolPrice } from '@/lib/supplier-store';
 import { nameKey } from '@/lib/hub-tools';
 import { isVendorPapicCaptureEnabled } from '@/lib/vendor-dayof-flags';
 import { shareableTools, type ShareableRead } from '@/lib/chat-tool-share-held';
@@ -153,10 +153,15 @@ const manilaDay = (iso: string): string => new Date(new Date(iso).getTime() + 8 
 async function readToolOrders(
   admin: SupabaseClient,
   vendorProfileId: string,
-): Promise<{ owned: Set<PaidStoreTool>; pending: Set<PaidStoreTool>; heldUntil: Partial<Record<MakerStoreTool, string>> } | null> {
+): Promise<{
+  owned: Set<PaidStoreTool>;
+  pending: Set<PaidStoreTool>;
+  heldUntil: Partial<Record<MakerStoreTool, string>>;
+  trials: Partial<Record<MakerStoreTool, MakerTrial>>;
+} | null> {
   const { data, error } = await admin
     .from('orders')
-    .select('service_key, status, expires_at')
+    .select('service_key, status, expires_at, trial')
     .eq('vendor_profile_id', vendorProfileId)
     .in('service_key', STORE_TOOL_SKUS as string[])
     .in('status', ['submitted', 'paid', 'fulfilled']);
@@ -168,9 +173,14 @@ async function readToolOrders(
   const owned = new Set<PaidStoreTool>();
   const pending = new Set<PaidStoreTool>();
   const ends: Partial<Record<MakerStoreTool, number>> = {};
-  for (const r of (data ?? []) as { service_key: string; status: string; expires_at: string | null }[]) {
+  const trials: Partial<Record<MakerStoreTool, MakerTrial>> = {};
+  for (const r of (data ?? []) as { service_key: string; status: string; expires_at: string | null; trial?: boolean | null }[]) {
     const k = toolOfSku(r.service_key);
     if (!k) continue;
+    // 🆓 A maker's free week (owner 2026-12-01, 723109bc): remembered for good (once per maker per shop), open while it runs.
+    if (r.trial === true && isMakerStoreTool(k) && r.expires_at) {
+      trials[k] = { ends: new Date(r.expires_at).toISOString(), running: new Date(r.expires_at).getTime() > now };
+    }
     if (r.status === 'submitted') {
       pending.add(k);
       continue;
@@ -186,7 +196,7 @@ async function readToolOrders(
   }
   const heldUntil: Partial<Record<MakerStoreTool, string>> = {};
   for (const k of MAKER_STORE_TOOLS) if (ends[k]) heldUntil[k] = manilaDay(new Date(ends[k]!).toISOString());
-  return { owned, pending, heldUntil };
+  return { owned, pending, heldUntil, trials };
 }
 
 /**
@@ -266,6 +276,7 @@ export async function readStoreToolFacts(
     makerPlan,
     yearPrices: catalog ? catalog.yearPrices : null,
     heldUntil: orders?.heldUntil,
+    trials: orders ? orders.trials : null,
     picked: layout?.tools ?? null,
     toolsOff: layout?.toolsOff ?? [],
     categoryLabels,
@@ -310,6 +321,7 @@ export async function readPaidWidgetStatus(admin: SupabaseClient, vendorProfileI
     makerPlan,
     yearPrices: catalog ? catalog.yearPrices : null,
     heldUntil: orders?.heldUntil,
+    trials: orders ? orders.trials : null,
     picked: null,
     toolsOff: [],
     categoryLabels: [],

@@ -4551,6 +4551,27 @@ export const UGAT_JOINTS: UgatJoint[] = [
       'tests/db/gown-maker-keeps-her-numbers-private.db.test.ts (the shop’s rows are the shop’s; a bride in its chat and another shop read none of them directly · no client writes · the registry is read by anyone signed in · a type a fabric uses cannot be deleted · the SKU is priced as the Cake Maker)',
     traps:
       'A bride sees a shop’s fabrics and looks only through the server’s open read, which drops the per-metre price — never widen these policies to the chat’s members. The SKU row copies the Cake Maker’s price at migration time; a later price change is an admin edit of BOTH rows, never a typed amount.',
+  },  {
+    /**
+     * 🆓 THE MAKER'S FREE WEEK (owner 2026-12-01, DECISION_LOG 4f25fbd1 · af68afbf · 723109bc; drawing specs
+     * prototypes/maker_free_trial_card_on_file_2026-12-01). One tap, nothing asked: a ₱0 order of the maker's month SKU
+     * marked `trial`, which the maker gate opens like any paid term until 00:00 Manila on day 8.
+     */
+    id: 'J76',
+    claims: [{ kind: 'column', table: 'orders', column: 'trial' }],
+    chain: 4,
+    pair: ['TYPE-VENDORS', 'TYPE-ORDERS'],
+    title: 'Shop → a maker’s free 7-day trial (an order marked trial)',
+    joint: 'orders.trial',
+    cardinality: 'A shop has 0..1 trial order per maker, ever (orders_one_trial_per_maker); it is the maker’s month SKU at ₱0',
+    implementedBy:
+      'orders.trial · CHECK orders_trial_is_a_free_maker_month · orders_stamp_maker_term (the trial case: ends 00:00 Manila on day 8) · maker_trials_due_for_email (the day-4 and last-day emails) · subscriptions_due_for_renewal_reminder skips trials',
+    writtenBy:
+      'The server only: storeAction op=trial (app/vendor-dashboard/shop/store/store-actions.ts, startTrial) through compOrderRowFor on the money-writer client',
+    guardedBy:
+      'tests/db/maker-free-trial.db.test.ts (once per maker per shop · ends at 00:00 Manila on day 8 · opens the maker gate · never reminded as a renewal) · lib/maker-free-trial.test.ts (the Toolkit states)',
+    traps:
+      'A trial is status paid at ₱0, so every reader of "paid maker orders" must decide whether a trial counts: the gate opens it (by design), the renewal reminder must not. Never delete a trial order — it is what makes the trial once only.',
   },
 ];
 

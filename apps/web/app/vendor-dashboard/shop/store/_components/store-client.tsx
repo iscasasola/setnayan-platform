@@ -2,7 +2,7 @@
 
 import { useId, useRef, useState, useTransition, type PointerEvent as ReactPointerEvent, type ReactElement, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { Check, GripVertical, MinusCircle } from 'lucide-react';
+import { ArrowRight, Check, GripVertical, MinusCircle, ShieldCheck } from 'lucide-react';
 import { ActionButton, type ActionTone } from '@/components/action-button';
 import { ThumbRow } from '@/components/thumb-row';
 import { SortFace } from '@/components/sort-face';
@@ -10,6 +10,7 @@ import { useToast } from '@/app/_components/toast/toast-provider';
 import { SupplierThumbRow } from '@/app/vendor-dashboard/_components/supplier-thumb-row';
 import { Sheet } from '@/app/_components/sheet';
 import { SWITCH_BUTTON, SwitchTrack } from '@/app/_components/switch-track';
+import { PillSelector } from '@/app/_components/pill-selector';
 import type { LayoutRow } from '@/lib/supplier-store';
 import { storeAction } from '../store-actions';
 
@@ -415,6 +416,72 @@ export function ArrangeEdit({ row, items }: { row: LayoutRow; items: readonly Ar
           ))}
         </ul>
         {order.length === 0 ? <p className="px-4 py-3 text-sn-base text-[color:var(--m-slate-2)]">Nothing on this row. Add one from the Toolkit.</p> : null}
+      </Sheet>
+    </>
+  );
+}
+
+/**
+ * 🆓 "Keep it" — a maker after its free week (owner 2026-12-01, DECISION_LOG 723109bc; drawing specs
+ * prototypes/maker_free_trial_card_on_file_2026-12-01 frame 6). The sheet picks Monthly or Yearly, says how it is paid,
+ * then "Continue to pay" runs the shipped buy (op=buy + period → the one pay page). Prices arrive already formatted
+ * from the catalog read (`lib/php.ts`); none is typed here. Paying by card (frame 5, renews by itself) joins when the
+ * Maya card switch is on — until then GCash or BDO is the one way, paid by hand each period.
+ */
+export function MakerKeepIt({ tool, title, month, year }: { tool: string; title: string; month: string; year: string | null }) {
+  const [open, setOpen] = useState(false);
+  const [period, setPeriod] = useState<'month' | 'year'>('month');
+  const titleId = useId();
+  const picked = period === 'year' && year ? 'year' : 'month';
+  const options = [
+    { key: 'month' as const, label: `Monthly · ${month}` },
+    ...(year ? [{ key: 'year' as const, label: `Yearly · ${year}` }] : []),
+  ];
+  return (
+    <>
+      <ActionButton tone="brand" main icon={<ArrowRight aria-hidden strokeWidth={2} />} label="Keep it" onClick={() => setOpen(true)} className="w-full" tour="maker-keep-it" />
+      <Sheet
+        open={open}
+        onClose={() => setOpen(false)}
+        labelledById={titleId}
+        foot={
+          <div className="px-4 pb-4 pt-2 [&>*]:w-full" data-web-only="">
+            <StoreOp op="buy" fields={{ tool, period: picked }} tone="brand" main icon={<ArrowRight aria-hidden strokeWidth={2} />} label="Continue to pay" data="maker-keep-pay" />
+          </div>
+        }
+      >
+        <div className="grid gap-3 px-4 pb-2 pt-2">
+          <h2 id={titleId} className="text-sn-xl font-semibold text-ink">
+            Keep your {title}
+          </h2>
+          {options.length > 1 ? (
+            <PillSelector label="How often you pay" value={picked} options={options} onPick={(k) => setPeriod(k)} data="maker-keep-period" />
+          ) : (
+            <p className="text-sn-base font-semibold text-ink">Monthly · {month}</p>
+          )}
+          <div className="sn-frame grid gap-1 px-4 py-3" data-maker-keep-way="">
+            <b className="text-sn-lg font-semibold text-ink">GCash or BDO</b>
+            <span className="text-sn-md text-[color:var(--m-slate-2)]">You pay each time</span>
+          </div>
+          <dl className="sn-frame grid gap-2 px-4 py-3 text-sn-md" data-maker-keep-sum="">
+            <div className="flex justify-between gap-3">
+              <dt className="text-[color:var(--m-slate-2)]">Pay now</dt>
+              <dd className="text-right font-semibold text-ink">{picked === 'year' && year ? year : month}</dd>
+            </div>
+            <div className="flex justify-between gap-3">
+              <dt className="text-[color:var(--m-slate-2)]">Opens</dt>
+              <dd className="text-right font-semibold text-ink">Once our team confirms it</dd>
+            </div>
+            <div className="flex justify-between gap-3">
+              <dt className="text-[color:var(--m-slate-2)]">{picked === 'year' ? 'Next year' : 'Next month'}</dt>
+              <dd className="text-right font-semibold text-ink">You pay again; we remind you</dd>
+            </div>
+          </dl>
+          <p className="flex items-start gap-1.5 text-sn-sm text-[color:var(--m-slate-2)]">
+            <ShieldCheck aria-hidden className="mt-0.5 h-4 w-4 flex-none" strokeWidth={1.8} />
+            Nothing is charged by itself.
+          </p>
+        </div>
       </Sheet>
     </>
   );

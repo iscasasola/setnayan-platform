@@ -344,6 +344,15 @@ export const PERIODIC_JOBS: readonly PeriodicJob[] = [
     reportsCount: true,
   },
   {
+    // 🆓 ADDED 2026-12-01 (owner, DECISION_LOG 723109bc). A maker's free week gets two emails — day 4 and the last
+    // day — saying when it pauses and how to keep it. Every ~6 h so the last-day window is never skipped.
+    key: 'maker-trial-emails',
+    kind: 'operational',
+    gapMs: GUEST_REMINDER_GAP_MS,
+    what: "A maker's free-trial emails on day 4 and the last day",
+    reportsCount: true,
+  },
+  {
     key: 'papic-fullres-drop-warning',
     kind: 'operational',
     gapMs: DAILY_GAP_MS,

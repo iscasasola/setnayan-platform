@@ -14,6 +14,7 @@ import { useHydrated } from '@/lib/use-hydrated';
 import Link from 'next/link';
 import {
   Archive,
+  ArchiveRestore,
   ArrowLeft,
   BookOpen,
   CalendarPlus,
@@ -21,7 +22,6 @@ import {
   Eye,
   HeartHandshake,
   Images,
-  LayoutDashboard,
   Lock,
   MessageCircle,
   MoreHorizontal,
@@ -56,7 +56,6 @@ import { menuShiftIntoView } from '@/lib/menu-place';
 import { Sheet } from '@/app/_components/sheet';
 import { OverlayBackdrop } from '@/app/_components/overlay-backdrop';
 import { useIsDesktop } from '@/lib/use-responsive';
-import { HOLD_MS } from '@/lib/motion-table';
 import type { UnihomeCardMenu } from '@/lib/unihome';
 import ecm from './event-card-menu.module.css';
 
@@ -172,16 +171,15 @@ export function EventCardMenu({
    */
   trigger?: 'menu' | 'remove' | 'card';
   /**
-   * 📋 `trigger="card"` — HOME'S EVENT CARD IS THE MENU'S BUTTON (owner-approved 25 Nov 2026, final-check brief Add 40;
-   * drawing `build-sessions/final-check/drawings/event-card-menu.html`). Tapping the card (or its ⋯, a long-press or a
-   * right-click) opens one menu: Open Dashboard · Open your Event Hub · Open Chat · Open your Memories · Publish Story
-   * · Delete Event. Phone: the house `Sheet`. Desktop: a small menu anchored to the ⋯, over the one scrim. It replaces
-   * the Dashboard · Event Hub · trash buttons under the card. Delete opens INSIDE the same sheet or menu and is the
-   * shipped flow, word for word: what goes, "Put this away" first, an optional reason, then the typed name — the same
-   * server actions and guards.
+   * 📋 `trigger="card"` — MY HOME'S ROW AND ITS ⋯ (simpler My Home, owner-approved 2 Dec 2026, drawing
+   * `prototypes/my_home_simpler_2026-12-02/` frame 2 and Q3). The row's tap OPENS THE DASHBOARD; the ⋯ opens one menu:
+   * Open your Event Hub · Open Chat · Open your Memories · Publish Story · Put away. "Open Dashboard" left the menu
+   * (the row is it), and the 25 Nov "the card is the menu's button" is retired. Phone: the house `Sheet`. Desktop: a
+   * small menu anchored to the ⋯, over the one scrim. A PUT-AWAY row's menu reads "Bring it back", then Delete Event —
+   * the shipped flow inside the same sheet, word for word: what goes, an optional reason, then the typed name.
    */
   card?: {
-    /** The card itself, without links or buttons of its own — the whole of it is the press. */
+    /** The row's face, without links or buttons of its own — the whole of it is the tap that opens the dashboard. */
     body: ReactNode;
     /** The picture for the menu's head. */
     thumb: ReactNode;
@@ -191,6 +189,8 @@ export function EventCardMenu({
     stance: string;
     dashboardHref: string;
     menu: UnihomeCardMenu;
+    /** Where the ⋯ sits: on the photo's corner (the hero) or at the end of a quiet row. */
+    place?: 'hero' | 'row';
   };
 }) {
   const [open, setOpen] = useState(false);
@@ -832,6 +832,8 @@ export function EventCardMenu({
         <CardMenuFrame
           eventName={eventName}
           card={card}
+          archived={archived}
+          onPutAway={putAway}
           open={open || confirming}
           deleting={confirming}
           onOpen={() => setOpen(true)}
@@ -1369,6 +1371,8 @@ function ReasonNote({
 function CardMenuFrame({
   eventName,
   card,
+  archived,
+  onPutAway,
   open,
   deleting,
   onOpen,
@@ -1382,6 +1386,8 @@ function CardMenuFrame({
 }: {
   eventName: string;
   card: NonNullable<CardProp>;
+  archived: boolean;
+  onPutAway: () => void;
   open: boolean;
   deleting: boolean;
   onOpen: () => void;
@@ -1395,18 +1401,16 @@ function CardMenuFrame({
   deleteHeadingId: string;
 }) {
   const desktop = useIsDesktop();
-  const hitRef = useRef<HTMLDivElement>(null);
   const moreRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const wasOpen = useRef(false);
-  const press = useRef<{ timer: number | null; x: number; y: number }>({ timer: null, x: 0, y: 0 });
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const hydrated = useHydrated();
   const nameId = `ecm-name-${card.dashboardHref.replace(/[^a-zA-Z0-9]/g, '')}`;
 
-  // Focus goes back to the card when the menu closes — wherever the close came from.
+  // Focus goes back to the ⋯ when the menu closes — wherever the close came from.
   useEffect(() => {
-    if (wasOpen.current && !open) hitRef.current?.focus();
+    if (wasOpen.current && !open) moreRef.current?.focus();
     wasOpen.current = open;
   }, [open]);
 
@@ -1435,11 +1439,6 @@ function CardMenuFrame({
     const first = panelRef.current?.querySelector<HTMLElement>('[data-ecm-row]:not([aria-disabled="true"]), input, button');
     first?.focus();
   }, [open, desktop, deleting, pos === null]);
-
-  function clearPress() {
-    if (press.current.timer !== null) window.clearTimeout(press.current.timer);
-    press.current.timer = null;
-  }
 
   function onPanelKey(e: React.KeyboardEvent<HTMLDivElement>) {
     const panel = panelRef.current;
@@ -1507,7 +1506,7 @@ function CardMenuFrame({
     <div data-ecm-delete="">{deleteBody}</div>
   ) : (
     <div className={ecm.body}>
-      <CardMenuRows card={card} onNavigate={onClose} onDelete={onDelete} pending={pending} />
+      <CardMenuRows card={card} archived={archived} onNavigate={onClose} onPutAway={onPutAway} onDelete={onDelete} pending={pending} />
       {error ? (
         <p role="alert" className="pb-1 pt-2 text-sn-md font-semibold text-[color:var(--sn-danger)]" data-ecm-error="">
           {error}
@@ -1518,52 +1517,14 @@ function CardMenuFrame({
 
   return (
     <div className={ecm.wrap} data-ecm-card="">
-      <div
-        ref={hitRef}
-        role="button"
-        tabIndex={0}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-label={`${eventName}: open its menu`}
-        className={ecm.hit}
-        data-ecm-hit=""
-        onClick={onOpen}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            onOpen();
-          }
-        }}
-        onContextMenu={(e) => {
-          e.preventDefault();
-          clearPress();
-          onOpen();
-        }}
-        onPointerDown={(e) => {
-          if (e.pointerType === 'mouse') return;
-          clearPress();
-          press.current = {
-            x: e.clientX,
-            y: e.clientY,
-            timer: window.setTimeout(() => {
-              press.current.timer = null;
-              onOpen();
-            }, HOLD_MS),
-          };
-        }}
-        onPointerMove={(e) => {
-          if (Math.abs(e.clientX - press.current.x) > 10 || Math.abs(e.clientY - press.current.y) > 10) clearPress();
-        }}
-        onPointerUp={clearPress}
-        onPointerCancel={clearPress}
-        onPointerLeave={clearPress}
-      >
+      {/* Q3: the row's tap is the dashboard — one tap, no menu in between. */}
+      <Link href={card.dashboardHref} className={ecm.hit} data-ecm-hit="" aria-label={`${eventName}: open its dashboard`}>
         {card.body}
-      </div>
+      </Link>
       <button
         ref={moreRef}
         type="button"
-        className={ecm.more}
+        className={`${ecm.more} ${card.place === 'hero' ? ecm.moreHero : ecm.moreRow}`}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={`Options for ${eventName}`}
@@ -1605,15 +1566,22 @@ function CardMenuFrame({
 
 type CardProp = Parameters<typeof EventCardMenu>[0]['card'];
 
-/** The six rows, in the drawing's order. A row the person may not open is not drawn; one that waits says why. */
+/**
+ * The rows, in frame 2's order: Hub · Chat · Memories · Publish Story · Put away. A row the person may not open is not
+ * drawn; one that waits says why. A put-away row reads "Bring it back", then Delete Event under a divider.
+ */
 function CardMenuRows({
   card,
+  archived,
   onNavigate,
+  onPutAway,
   onDelete,
   pending,
 }: {
   card: NonNullable<CardProp>;
+  archived: boolean;
   onNavigate: () => void;
+  onPutAway: () => void;
   onDelete: () => void;
   pending: boolean;
 }) {
@@ -1665,7 +1633,6 @@ function CardMenuRows({
 
   return (
     <>
-      {row({ href: card.dashboardHref, icon: LayoutDashboard, label: 'Open Dashboard', help: 'Tasks, guests, suppliers and budget.', main: true, mark: 'dashboard' })}
       <div className={ecm.rows}>
         {/* 👁 The hub ITSELF, signed in as you, the way your own QR opens it — view only, never the Maker. A plain
             in-app link: the session rides along (never `openEventHub`, which leaves the app's view). */}
@@ -1695,8 +1662,18 @@ function CardMenuRows({
               mark: 'story',
             })
           : null}
+        {menu.canPutAway ? (
+          <button type="button" className={ecm.row} onClick={onPutAway} disabled={pending} data-ecm-row="putaway">
+            {archived ? <ArchiveRestore aria-hidden strokeWidth={1.9} /> : <Archive aria-hidden strokeWidth={1.9} />}
+            <span className={ecm.tx}>
+              <span className={ecm.lb}>{archived ? 'Bring it back' : 'Put away'}</span>
+              <span className={ecm.hp}>{archived ? 'Back onto your list.' : 'Moves to Show & sort › Put away.'}</span>
+            </span>
+            <ChevronRight aria-hidden className={ecm.end} strokeWidth={2} />
+          </button>
+        ) : null}
       </div>
-      {menu.canDelete ? (
+      {menu.canDelete && archived ? (
         <>
           <div className={ecm.divider} />
           <button

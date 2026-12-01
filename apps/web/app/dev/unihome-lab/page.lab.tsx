@@ -1,14 +1,16 @@
 /**
- * /dev/unihome-lab — Unihome v5 (owner-approved 23 Nov 2026; drawing `prototypes/one_profile_page_2026-11-23/
- * unihome-v5.html`) drawn with sample data inside the real signed-in shell, so it can be walked and photographed beside
- * the drawing's frames without a sign-in. Dev only (`.lab.tsx`, never compiled for production).
+ * /dev/unihome-lab — My Home, simpler: "Yours" (owner-approved 2 Dec 2026; drawing
+ * `prototypes/my_home_simpler_2026-12-02/` frames 1 · 2 · 3 · 6) drawn with sample data inside the real signed-in shell,
+ * so it can be walked and photographed beside the drawing's frames without a sign-in. Dev only (`.lab.tsx`).
  *
- *   ?who=couple    — "No shop yet": Ana Reyes, one wedding she organises, one invitation, People asking 2.
- *   ?who=supplier  — "Runs a shop": Liza Santos, the shop quick view, Shop 3 new, People asking 1.
- *   ?who=new       — "New account": Paolo Cruz, nothing yet — the Example under Events.
- *   &fail=1        — every read refused: each part says it couldn't read, and no number mark is drawn.
+ *   ?who=shop     — frame 1: a shop owner who plans, helps and is invited — the photo, the shop row first, the rows.
+ *   ?who=empty    — frame 6: the shop row, "Plan your first event", Your photos.
+ *   ?who=new      — a brand-new account: only "Plan your first event".
+ *   &fail=1       — the reads refused: each piece says it couldn't read, never a 0.
+ *   &need=1       — sample "N need you" figures, to see the slot drawn (Home leaves it out until Q4's reader lands).
+ *   &show=…&sort=…&q=… — open a Show & sort view, as the address does on /dashboard.
  *
- * The bottom bar is mounted here exactly as the layout mounts it, so the lab proves Home hides it.
+ * The bottom bar is mounted here exactly as the layout mounts it: it shows on Home again.
  */
 import { notFound } from 'next/navigation';
 import '@/app/_components/frontdoor/front-door.css';
@@ -17,8 +19,7 @@ import { AccountSwitcher } from '@/app/_components/account-switcher/account-swit
 import type { SwitcherData } from '@/app/_components/account-switcher/get-switcher-data';
 import { AccountBottomNav } from '@/app/dashboard/(launcher)/_components/account-bottom-nav';
 import { Unihome, type UnihomeViewProps } from '@/app/dashboard/(launcher)/_components/unihome';
-import type { DiscoverEventCard } from '@/lib/discover-events-core';
-import type { UnihomeEventCard } from '@/lib/unihome';
+import { parseYoursShow, parseYoursSort, type UnihomeEventCard, type YoursPhase } from '@/lib/unihome';
 
 const LAB = '/dev/unihome-lab';
 const photo = (key: string) => `/event-types/${key}.webp`;
@@ -44,191 +45,114 @@ function switcherFor(name: string, shop: boolean): SwitcherData {
   };
 }
 
-function card(over: Partial<UnihomeEventCard> & Pick<UnihomeEventCard, 'eventId' | 'stance' | 'title'>): UnihomeEventCard {
+function card(
+  over: Partial<UnihomeEventCard> & Pick<UnihomeEventCard, 'eventId' | 'stance' | 'title'> & { phase?: YoursPhase; dateISO?: string | null },
+): UnihomeEventCard {
+  const { phase = 'ahead', dateISO = '2026-12-12', ...rest } = over;
   return {
     key: over.eventId,
     kind: 'WEDDING',
-    when: 'Sat 13 Mar 2027 · Tagaytay',
+    when: 'Dec 12 · Tagaytay',
+    day: 'Dec 12',
     countdown: null,
-    progress: null,
+    daysLeft: null,
+    needYou: null,
+    coming: null,
+    facts: { key: over.eventId, title: over.title, stance: over.stance, phase, dateISO },
     dashboardHref: over.stance === 'invited' ? null : '#dashboard',
     hubUrl: '#hub',
     scene: { eventType: 'wedding', photoSrc: photo('wedding'), ownPhotoSrc: null, cover: null },
-    archived: false,
-    // 📋 The card's tap menu (brief Add 40) — the organiser's full set; a helper's has no Story and no Delete.
+    archived: phase === 'putaway',
     menu:
       over.stance === 'invited'
         ? null
         : {
             hubHref: '#hub',
             chatHref: '#chat',
-            memoriesHref: '#memories',
-            story: over.stance === 'organiser' ? { href: '#story-publish', open: false } : null,
+            memoriesHref: over.stance === 'helper' ? null : '#memories',
+            story: over.stance === 'organiser' ? { href: '#story-publish', open: phase === 'celebrated' } : null,
+            canPutAway: over.stance === 'organiser',
             canDelete: over.stance === 'organiser',
           },
-    ...over,
+    ...rest,
   };
 }
 
-function upcoming(key: string, title: string, when: string, type: string): DiscoverEventCard {
-  return {
-    key,
-    href: '#event',
-    title,
-    typeLabel: null,
-    datePlate: when,
-    cover: title.slice(0, 2).toUpperCase(),
-    scene: { kind: 'photo', src: photo(type), ground: 'main', legibility: null },
-    paper: null,
-    host: null,
-    regionLabel: null,
-    relation: 'follow',
-    askHref: null,
-  } as DiscoverEventCard;
+const WORTH = [
+  { key: 'w1', label: 'Your birthday, turning 40', day: '16 Dec', href: '/dashboard/create-event?event_type=birthday', celebrationISO: '2026-12-16', forSelf: true, age: 40 },
+];
+
+function rowsFor(fail: boolean, need = false): UnihomeEventCard[] {
+  if (fail) return [];
+  const rows = [
+    card({ eventId: 'e1', stance: 'organiser', title: 'Maria & Jose', daysLeft: 10, day: 'Dec 12', coming: 28, needYou: null }),
+    card({ eventId: 'e2', stance: 'organiser', title: 'Indalecio & Claire', daysLeft: 16, day: 'Dec 18', dateISO: '2026-12-18', scene: { eventType: 'wedding', photoSrc: photo('date'), ownPhotoSrc: null, cover: null } }),
+    card({ eventId: 'e3', stance: 'helper', title: 'Rico & Tess', daysLeft: 40, day: 'Jan 11', dateISO: '2027-01-11' }),
+    card({ eventId: 'e4', stance: 'invited', title: 'Ana & Miguel', day: 'Mar 13', dateISO: '2027-03-13', scene: { eventType: 'wedding', photoSrc: photo('celebration'), ownPhotoSrc: null, cover: null } }),
+    card({ eventId: 'e5', stance: 'organiser', title: 'TEST shop walk', kind: 'BIRTHDAY', day: null, dateISO: null, scene: { eventType: 'birthday', photoSrc: photo('birthday'), ownPhotoSrc: null, cover: null } }),
+    card({ eventId: 'e6', stance: 'organiser', title: 'Lola Nena at 80', kind: 'BIRTHDAY', day: 'Nov 14', dateISO: '2026-11-14', phase: 'celebrated', scene: { eventType: 'birthday', photoSrc: photo('birthday'), ownPhotoSrc: null, cover: null } }),
+    card({ eventId: 'e7', stance: 'organiser', title: 'Office party draft', kind: 'CORPORATE', day: null, dateISO: null, phase: 'putaway', scene: { eventType: 'corporate', photoSrc: photo('corporate'), ownPhotoSrc: null, cover: null } }),
+  ];
+  const sample: Record<string, number> = { e1: 20, e2: 39, e3: 4 };
+  return need ? rows.map((r) => ({ ...r, needYou: sample[r.eventId] ?? null })) : rows;
 }
 
-const SUPPLIERS = [
-  { key: 's1', name: 'Kusinang Bayan', sub: 'Catering · Laguna', coverUrl: photo('corporate'), sample: false, href: '#s1' },
-  { key: 's2', name: 'Tala Films', sub: 'Photo & video · Manila', coverUrl: photo('wedding'), sample: false, href: '#s2' },
-  { key: 's3', name: 'Mayumi Artistry', sub: 'Hair & makeup · Cavite', coverUrl: photo('debut'), sample: false, href: '#s3' },
-  { key: 's4', name: 'Galaw Studio', sub: 'Video · Quezon City', coverUrl: photo('gala_night'), sample: false, href: '#s4' },
-];
+const OWNER_SHOP = (fail: boolean): UnihomeViewProps['shop'] => ({
+  kind: 'owner',
+  id: 'lab-shop',
+  name: 'Liwayway Flowers & Styling',
+  initials: 'LF',
+  logoUrl: null,
+  newCount: fail ? null : 6,
+  cards: fail ? null : { cards: 3, online: 2 },
+});
 
-const UPCOMING = [
-  upcoming('u1', 'Tita Lorna’s 60th', 'Sun 21 Feb · Pasig', 'birthday'),
-  upcoming('u2', 'Kai’s 1st Birthday', 'Sat 6 Mar · Makati', 'celebration'),
-  upcoming('u3', 'Rafa’s Christening', 'Sun 14 Mar · Taguig', 'christening'),
-  upcoming('u4', 'Tito Ben & Tita Luz, 40 years', 'Sat 20 Mar · Lipa', 'anniversary'),
-];
-
-function propsFor(who: string, fail: boolean): Omit<UnihomeViewProps, 'incoming'> {
-  const discover = fail
-    ? { upcoming: { status: 'unavailable' as const }, suppliers: null }
-    : { upcoming: { status: 'ok' as const, items: UPCOMING }, suppliers: SUPPLIERS };
-  if (who === 'supplier') {
+function propsFor(who: string, fail: boolean, need: boolean, initial: UnihomeViewProps['initial']): Omit<UnihomeViewProps, 'incoming'> {
+  if (who === 'empty') {
     return {
-      me: { name: 'Liza Santos', photoUrl: null, photoFrame: null },
-      handle: { slug: 'lizasantos', publicOn: true },
-      host: 'setnayan.com',
+      me: { name: 'Liza Santos' },
       switcher: switcherFor('Liza Santos', true),
-      events: { cards: [], invited: [], more: 0, counts: fail ? null : { planning: 0, celebrated: 0 }, worth: fail ? 'unread' : null },
-      shop: {
-        kind: 'owner',
-        id: 'lab-shop',
-        name: 'Liwayway Flowers & Styling',
-        initials: 'LF',
-        logoUrl: null,
-        publicHref: '/liwayway',
-        verified: fail ? null : true,
-        coverUrl: photo('wedding'),
-        newCount: fail ? null : 3,
-        cards: fail ? null : { cards: 8, online: 6 },
-      },
-      people: {
-        asking: fail ? null : 1,
-        faces: fail
-          ? null
-          : [
-              { key: 'rm', name: 'Rosa', initials: 'RM', photoUrl: null, href: '#p' },
-              { key: 'dt', name: 'Dante', initials: 'DT', photoUrl: null, href: '#p' },
-              { key: 'ec', name: 'Ella', initials: 'EC', photoUrl: null, href: '#p' },
-              { key: 'nb', name: 'Noel', initials: 'NB', photoUrl: null, href: '#p' },
-            ],
-      },
-      memories: fail
-        ? null
-        : [
-            { key: 'm1', title: 'Rosa & Dante’s Wedding', sub: 'Oct 2026', photoUrl: photo('reunion'), href: '#m' },
-            { key: 'm2', title: 'Ella’s Graduation', sub: 'Jul 2026', photoUrl: photo('graduation'), href: '#m' },
-          ],
-      discover,
+      events: { rows: rowsFor(fail).filter((r) => r.facts.phase === 'celebrated'), counted: !fail, planning: 0, worth: fail ? 'unread' : WORTH },
+      shop: OWNER_SHOP(fail),
+      people: { asking: null },
+      memories: fail ? null : { photoUrl: photo('reunion') },
+      initial,
     };
   }
   if (who === 'new') {
     return {
-      me: { name: 'Paolo Cruz', photoUrl: null, photoFrame: null },
-      handle: { slug: null, publicOn: null },
-      host: 'setnayan.com',
+      me: { name: 'Paolo Cruz' },
       switcher: switcherFor('Paolo Cruz', false),
-      events: { cards: [], invited: [], more: 0, counts: { planning: 0, celebrated: 0 }, worth: null },
+      events: { rows: [], counted: true, planning: 0, worth: [] },
       shop: { kind: 'create' },
-      people: { asking: null, faces: [] },
-      memories: [],
-      discover,
+      people: { asking: null },
+      memories: 'none',
+      initial,
     };
   }
   return {
-    me: { name: 'Ana Reyes', photoUrl: null, photoFrame: null },
-    handle: { slug: 'anareyes', publicOn: true },
-    host: 'setnayan.com',
-    switcher: switcherFor('Ana Reyes', false),
-    events: {
-      cards: fail
-        ? []
-        : [
-            card({ eventId: 'e1', stance: 'organiser', title: 'Ana & Miguel', countdown: '110 days to go', progress: '12 of 40 done' }),
-            // 📋 Add 40: after the day, Publish Story is ready; a helper's menu has no Story, no Delete, and no Memories
-            // without Photos; an event with no address draws its hub row waiting.
-            card({
-              eventId: 'e3',
-              stance: 'organiser',
-              title: 'Lola Nena at 80',
-              kind: 'BIRTHDAY',
-              when: 'Sat 14 Nov 2026 · Quezon City',
-              scene: { eventType: 'birthday', photoSrc: photo('birthday'), ownPhotoSrc: null, cover: null },
-              menu: { hubHref: '#hub', chatHref: '#chat', memoriesHref: '#memories', story: { href: '#story-publish', open: true }, canDelete: true },
-            }),
-            card({
-              eventId: 'e4',
-              stance: 'helper',
-              title: 'Rico & Tess',
-              when: 'Sat 22 May 2027 · Iloilo',
-              menu: { hubHref: null, chatHref: '#chat', memoriesHref: null, story: null, canDelete: false },
-            }),
-          ],
-      invited: fail
-        ? []
-        : [card({ eventId: 'e2', stance: 'invited', title: 'Jun & Bea’s Wedding', when: 'Sat 6 Feb 2027 · Batangas', scene: { eventType: 'wedding', photoSrc: photo('date'), ownPhotoSrc: null, cover: null } })],
-      more: 0,
-      counts: fail ? null : { planning: 2, celebrated: 2 },
-      worth: fail ? 'unread' : { label: 'Mama’s 60th', day: '4 Jun' },
-    },
-    shop: fail ? { kind: 'none' } : { kind: 'create' },
-    people: {
-      asking: fail ? null : 2,
-      faces: fail
-        ? null
-        : [
-            { key: 'ms', name: 'Miguel', initials: 'MS', photoUrl: null, href: '#p' },
-            { key: 'ln', name: 'Lola Nena', initials: 'LN', photoUrl: null, href: '#p' },
-            { key: 'cr', name: 'Carla', initials: 'CR', photoUrl: null, href: '#p' },
-            { key: 'jb', name: 'Jun', initials: 'JB', photoUrl: null, href: '#p' },
-          ],
-    },
-    memories: fail
-      ? null
-      : [
-          { key: 'm1', title: 'Mateo’s Christening', sub: 'Aug 2026', photoUrl: photo('christening'), href: '#m' },
-          { key: 'm2', title: 'Carla’s Debut', sub: 'Dec 2025', photoUrl: photo('debut'), href: '#m' },
-          { key: 'm3', title: 'Lola Nena’s 79th', sub: 'Jan 2026', photoUrl: photo('birthday'), href: '#m' },
-          { key: 'm4', title: 'Bea’s Graduation', sub: 'Jul 2025', photoUrl: photo('graduation'), href: '#m' },
-        ],
-    discover,
+    me: { name: 'Liza Santos' },
+    switcher: switcherFor('Liza Santos', true),
+    events: { rows: rowsFor(fail, need), counted: !fail, planning: fail ? 0 : 4, worth: fail ? 'unread' : WORTH },
+    shop: fail ? { kind: 'unread' } : OWNER_SHOP(false),
+    people: { asking: fail ? null : 2 },
+    memories: null,
+    initial,
   };
 }
 
 export default async function UnihomeLab({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   if (process.env.NODE_ENV === 'production') notFound();
   const q = await searchParams;
-  const who = q.who ?? 'couple';
-  const props = propsFor(who, q.fail === '1');
+  const who = q.who ?? 'shop';
+  const props = propsFor(who, q.fail === '1', q.need === '1', { show: parseYoursShow(q.show), sort: parseYoursSort(q.sort), q: q.q ?? '' });
   return (
     <div className="sn-ambient min-h-dvh">
       <FrontDoorShell
         variant="app"
         boundary="tab"
         homePath={LAB}
-        account={{ signedIn: true, initials: 'AR', shopName: who === 'supplier' ? 'Liwayway Flowers & Styling' : null, isAdmin: false, canOpenShop: who !== 'supplier', eventCount: 2 }}
+        account={{ signedIn: true, initials: 'AR', shopName: who === 'new' ? null : 'Liwayway Flowers & Styling', isAdmin: false, canOpenShop: who === 'new', eventCount: 2 }}
         navLabels={{}}
         topBarSlot={props.switcher ? <AccountSwitcher data={props.switcher} /> : null}
       >

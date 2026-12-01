@@ -52,13 +52,17 @@ const ROWS = React.createElement('div', { 'data-guest-setup-marker': '' }, 'the 
 /* 🎚 ONE TOP ROW (owner 2026-10-30, *"The menu does not work properly"*, superseding slice 2's segmented row): the row's
    ONE ▾ ("Guests · List") lists every view; List · Map are Guests' two. The property is unchanged — Settings is never a
    view (it is the ⚙), and List and Map are both still reachable from the row. */
-test('1 · the row is ONE ▾ (Guests · List — List · Map in it) — no Settings view', async () => {
+/* 🎚 1 Dec 2026 (simpler event dashboard, G1 · G4): the `View ▾` retired — the row names its place in words (Guests ·
+   Seats, or just "Guests" where nobody is seated) and List · Map moved to Show & sort's "Look". The property is
+   unchanged: Settings is never a view (it is the ⚙), and List and Map are both still reachable. */
+test('1 · the row names where you are (Guests) — List · Map in Show & sort — no Settings view', async () => {
   const html = await renderGuestsScreen({ guests: [guestRow()], setup: ROWS });
-  assert.doesNotMatch(html, /data-guests-seg=/, 'the segmented pill is back — the row is ONE ▾');
+  assert.doesNotMatch(html, /data-guests-seg=/, 'the segmented pill is back');
   assert.doesNotMatch(html, /gview=share/, 'a link still opens the old Settings segment');
-  assert.match(html, /data-guests-pin-menu=""[^]*?>Guests · List</, 'the row’s ▾ does not say where you are');
+  assert.match(html, /data-guests-place-word="">Guests<|data-pill-selector="guests-places"[^]*?>Guests</, 'the row does not say where you are');
   const screen = code('_components/guests-screen.tsx');
-  assert.match(screen, /const guestModes: PickOption\[\] = guestsViews\.filter\(\(v\) => v === 'list' \|\| v === 'map'\)/, 'Guests ▾ no longer lists List · Map');
+  assert.match(screen, /const guestModes: PickOption\[\] = guestsViews\.filter\(\(v\) => v === 'list' \|\| v === 'map'\)/, 'Guests no longer offers List · Map');
+  assert.match(screen, /look=\{guestModes\.length > 1 \?/, 'List · Map are no longer reachable from the List');
 });
 
 test('2 · one ⚙, last in the first row; the rows only behind it', async () => {
@@ -66,7 +70,7 @@ test('2 · one ⚙, last in the first row; the rows only behind it', async () =>
   assert.equal(count(html, /data-menu-settings="guests"/g), 1, 'Guests does not draw exactly one ⚙');
   assert.equal(count(html, /data-first-row=""/g), 1, 'Guests does not mark exactly one first row');
   const row = elementAround(html, html.indexOf('data-first-row=""'));
-  assert.match(row, /data-guests-pin-menu=""/, 'the first row is not the view row (its ▾)');
+  assert.match(row, /data-guests-pin-face="summary"/, 'the first row is not the place row');
   const door = elementAround(row, row.indexOf('data-menu-settings="guests"'));
   assert.ok(row.endsWith(`${door}</div>`), 'something is drawn after the ⚙ — it is not at the row’s right end');
   assert.doesNotMatch(html, /data-guest-setup-marker/, 'the settings rows draw on the page with the sheet shut — a second door');

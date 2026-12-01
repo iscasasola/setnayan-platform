@@ -1337,6 +1337,29 @@ button.ico {
 .lower[data-on='true'] {
   transform: none;
 }
+/* 🖥 FROM 1024 THE LIST'S SEARCH AND SHOW & SORT SIT IN THE TOP ROW (owner 1 Dec 2026, simpler event dashboard, the
+   Guests desktop frame). The screen draws the same thumb row there (`thumbOnTop`); until it knows its width (the
+   server's render) the thumb's seat is held hidden at this width, so a desk never sees it jump from the bottom. */
+@media (min-width: 1024px) {
+  .lower[data-desk-top] {
+    display: none;
+  }
+}
+.topThumb {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  max-width: 30rem;
+  min-width: 0;
+}
+/* What rises from the field opens UNDER it here — the field is at the top, not the thumb. */
+.topThumb .emptyWays,
+.topThumb .dragHint {
+  left: 0;
+  right: 0;
+  bottom: auto;
+  top: calc(100% + 8px);
+}
 /* 🫧 THE FADE IS ON EACH GLASS CONTROL ITSELF — NEVER ON THE ROW OR ANY WRAPPER AROUND THE CONTROLS. An ancestor with
    opacity below 1 (or an opacity transition running on it) becomes the blur's backdrop root: each control's frosted glass
    then blurs only the empty row, not the list behind it, and reads as a flat white wash (owner 2026-10-27, "the thumb row

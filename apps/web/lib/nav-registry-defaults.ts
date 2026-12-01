@@ -334,7 +334,7 @@ export const NAV_SLOT_DEFAULTS: readonly NavSlotDefault[] = [
     label: "Today",
     labelKind: "literal",
     iconKind: "lucide",
-    lucideName: "House",
+    lucideName: "ListChecks", // the checklist glyph (owner 1 Dec 2026, simpler event dashboard, answer 6)
     customRef: null,
     sortOrder: 0,
   },
@@ -350,7 +350,7 @@ export const NAV_SLOT_DEFAULTS: readonly NavSlotDefault[] = [
     label: "Today",
     labelKind: "literal",
     iconKind: "lucide",
-    lucideName: "House",
+    lucideName: "ListChecks", // the checklist glyph (owner 1 Dec 2026, simpler event dashboard, answer 6)
     customRef: null,
     sortOrder: 0,
   },

@@ -9,6 +9,11 @@
  * the ONE engine, keyed by a stable id so a re-render does not replay and only a
  * real change moves. Rendered here: each figure carries its `data-count` id and
  * the final value (SSR prints the value, so a phone with JS off still reads true).
+ *
+ * RE-AIMED 1 Dec 2026 (owner, *"Approve it"* on the simpler event dashboard — drawing
+ * `prototypes/event_dashboard_simpler_2026-12-01/` T1): Today's mast is one number line — days · coming · to pay — and
+ * each counts through the same `Count` (days keep `home-count`). The widgets' figures LEFT Today with the board; they
+ * still count where they are mounted (`drawBoard`).
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,16 +23,20 @@ import { fileURLToPath } from 'node:url';
 import { stripComments } from '@/lib/strip-comments';
 import { fixtureControl } from '@/lib/home-control-fixture';
 import { homeControlTiles } from './_components/home-control-faces';
-import { count, drawHome, loadHome } from './home-render.harness';
+import { count, drawBoard, drawHome, loadHome } from './home-render.harness';
 
 test.before(loadHome);
 const HERE = dirname(fileURLToPath(import.meta.url));
 const src = (rel: string) => stripComments(readFileSync(join(HERE, ...rel.split('/')), 'utf8'));
 
 test('every numeric face, and the cards’ money, render through Count — each with its id and its true value', () => {
-  const html = draw();
+  const today = draw();
+  const onToday = (id: string) => today.match(new RegExp(`data-count="${id}"[^>]*>([^<]*)<`))?.[1] ?? null;
+  assert.equal(onToday('home-count'), '51', 'days left');
+  assert.equal(onToday('home-coming'), '96', 'guests coming');
+  assert.equal(onToday('home-to-pay'), '₱44,550', 'amount to pay');
+  const html = drawBoard();
   const value = (id: string) => html.match(new RegExp(`data-count="${id}"[^>]*>([^<]*)<`))?.[1] ?? null;
-  assert.equal(value('home-count'), '51', 'days to go');
   // 🌐 23 Nov 2026 (owner, v5 drawing in the website look): the board's cards are the ONE copy of the widgets at every
   // width, and they count under their own ids (`-board`, components/count.tsx plays once per id).
   assert.equal(value('home-guests-coming-board'), '96');
@@ -36,7 +45,7 @@ test('every numeric face, and the cards’ money, render through Count — each 
   assert.equal(value('home-paid-board'), '₱120,450');
   assert.equal(value('home-owing-board'), '₱44,550');
   assert.equal(value('home-paid-pct-board'), '73%');
-  // 🎴 The late ₱8,000 is Now's (Home redraw 2026-11-02, "Now never repeats below") — the next payment row counts.
+  // The Budget section's payment rows count too, wherever it is mounted.
   assert.equal(value('home-pay-li-2-board'), '₱22,275', 'a payment row’s amount does not count');
   // Every face that HAS a number counts it; the words-only faces ("Couldn't load", "Invitation") do not. Only the
   // Schedule is still drawn as a tile (its faces); every other widget states its figures on its board card (above).
@@ -53,7 +62,7 @@ function draw(): string {
 test('the share paid is stated, counted, and true', () => {
   // 🌐 23 Nov 2026 (owner, v5 drawing): the Budget's paid bar is gone — the share paid is a word on the section's one
   // fine line ("Paid ₱… · still owing ₱… · 25% paid of ₱… agreed"), drawn through Count with its true value.
-  const html = drawHome({ control: fixtureControl('e1', { budget: { paidPhp: 250_000, owingPhp: 750_000, pays: [] } }) });
+  const html = drawBoard({ control: fixtureControl('e1', { budget: { paidPhp: 250_000, owingPhp: 750_000, pays: [] } }) });
   assert.match(html, /data-count="home-paid-pct-board"[^>]*>25%</, 'the Budget card does not state 25% paid');
   assert.match(html, /data-home-money=""[\s\S]*?25%<\/span> paid of ₱1,000,000 agreed/, 'the share paid is not said against what was agreed');
 });

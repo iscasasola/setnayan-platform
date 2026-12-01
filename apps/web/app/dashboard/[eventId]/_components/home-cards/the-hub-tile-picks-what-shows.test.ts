@@ -18,6 +18,11 @@
  * SABOTAGE (seen red, then restored): the hub-next face back on `/launch?stage=` (1 red) · the part switches put back
  * in the body (3 red) · the rows put back behind a PickMenu (3 red) · the action without `requireHostMembershipOrThrow` (3 red) · Home's stage reading the date
  * only (3 red) · the `outside(e)` check removed from the tile's pointer handler (4 red).
+ *
+ * RE-AIMED 1 Dec 2026 (owner, *"Approve it"* on the simpler event dashboard — drawing
+ * `prototypes/event_dashboard_simpler_2026-12-01/` T2 "Removes (the whole board below the list)"): the part this guard
+ * holds LEFT Today; it is not deleted (the Hub's Tools and the tabs mount the parts), so the guard draws it where it is
+ * mounted — `drawBoard` — with the same assertions. Today draws none of it (`home-upper-opens-lower-grows.test.ts` 0).
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -27,7 +32,7 @@ import { fileURLToPath } from 'node:url';
 import { stripComments } from '@/lib/strip-comments';
 import { homeControlTiles } from '../home-control-faces';
 import { fixtureControl } from '@/lib/home-control-fixture';
-import { drawHome, loadHome, slice } from '../../home-render.harness';
+import { drawBoard, loadHome, slice } from '../../home-render.harness';
 import { PUBLIC_STAGE_LABELS, PUBLIC_STAGE_ORDER } from '@/lib/public-site-stage-labels';
 
 test.before(loadHome);
@@ -54,7 +59,7 @@ test('1 · every face of the Event Hub tile opens the Event Hub', () => {
 test('2 · the Event Hub widget: Pick what shows (a sheet), Edit in Maker, View, labels in aria, the ⓘ beside the label', () => {
   // 🌐 23 Nov 2026 (owner, v5 drawing in the website look): the phone's Event Hub tile — its two 32-px tiny buttons — is
   // retired; the CARD is the ONE Event Hub widget at every width, and carries the same sheet, with its word.
-  const html = drawHome();
+  const html = drawBoard();
   assert.equal(html.split('data-home-tile="hub"').length - 1, 0, 'the retired Event Hub tile is back');
   const card = slice(html, 'data-home-card-key="hub"', ['data-home-card-key="']);
   const pick = (card.match(/<button [^>]*data-testid="home-hub-pick-open-card"[^>]*>/) ?? [''])[0];

@@ -15,7 +15,9 @@
  * green the whole time; this one renders the bar the way the layout feeds it.
  *
  * WHAT THIS HOLDS:
- *   1 · The tree's four tabs are House · BookUser · Store · AppWindow (Grip left with More, 22 Oct 2026).
+ *   1 · The tree's tabs are ListChecks · BookUser · Store · Sparkles · AppWindow (Grip left with More, 22 Oct 2026;
+ *       RE-AIMED 1 Dec 2026: Today wears the checklist glyph, as on the supplier side — owner's answer 6 on the
+ *       simpler event dashboard, DECISION_LOG "OWNER — SIMPLER EVENT DASHBOARD DRAWING APPROVED". Still one family.)
  *   2 · The registry defaults for the five (bar AND rail) name those same five.
  *   3 · The RENDERED bar — fed the registry defaults, as production is — draws
  *       those five lucide line icons at one stroke, and no mark, no image.
@@ -27,7 +29,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { House, BookUser, Store, AppWindow, Heart, Sparkles, type LucideIcon } from 'lucide-react';
+import { ListChecks, BookUser, Store, AppWindow, Heart, Sparkles, type LucideIcon } from 'lucide-react';
 
 import { buildCustomerMenuTree, EVENT_MENU_ICONS, type CustomerMenuKey } from '@/lib/customer-menu';
 import { NAV_SLOT_DEFAULTS } from '@/lib/nav-registry-defaults';
@@ -46,7 +48,7 @@ const EVENT_ID = 'S89E-ONEFAMILY1';
 
 /** THE OWNER'S PICK, in tab order. */
 const FAMILY: ReadonlyArray<[CustomerMenuKey, LucideIcon, string]> = [
-  ['home', House, 'lucide-house'],
+  ['home', ListChecks, 'lucide-list-checks'],
   ['guests', BookUser, 'lucide-book-user'],
   ['explore', Store, 'lucide-store'],
   // `studio` (More, Grip) left the bar and the rail 22 Oct 2026 — owner, verbatim "Yes remove more".
@@ -157,5 +159,5 @@ test('5 · the desktop rail’s five rows draw the same five icons', () => {
     }
   }
   // And the family is the menu's own map, not a second list.
-  assert.equal(EVENT_MENU_ICONS.overview, House);
+  assert.equal(EVENT_MENU_ICONS.overview, ListChecks);
 });

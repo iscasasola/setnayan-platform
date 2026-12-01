@@ -94,7 +94,10 @@ test('3 · Home’s header carries no button — the Countdown is the couple’s
   assert.equal(cover.match(/<ActionButton\b|<a\b/g)?.length ?? 0, 0, 'the cover carries a button or a raw link — a second door');
   const links = cover.match(/<Link\b[^>]*>/g) ?? [];
   assert.equal(links.length, 1, 'the cover carries a door besides its countdown');
-  assert.match(links[0]!, /href=\{countdown\.href\}[^>]*data-home-card-countdown/, 'the cover’s one door is not the countdown');
+  // 🔢 RE-AIMED 1 Dec 2026 (simpler event dashboard, drawing T1): the card's one kind of door is the number line's —
+  // days (the countdown: `data-home-card-countdown`) · coming · to pay, each to its own page.
+  assert.match(links[0]!, /href=\{x\.href\}[^>]*data-home-card-number=\{x\.key\}/, 'the cover’s one door is not the number line’s');
+  assert.match(cover, /x\.key === 'days' \? \{ 'data-home-card-countdown': '' \}/, 'the days number is not the countdown door');
   // RE-AIMED 2026-10-30 (owner: *"date finder. because we want them to find the date for their event"*; Event Details is
   // combined into Home's ⚙ Event Settings): the Countdown's door is the Date Finder for the couple (`countdownDoor`).
   const faces = code('app/dashboard/[eventId]/_components/home-control-faces.ts');

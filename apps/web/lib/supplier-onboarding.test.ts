@@ -55,10 +55,11 @@ import {
   firstCardLanding,
   firstCardRefusal,
   firstMissing,
+  logoAndCoverPath,
   parseCardPrice,
   welcomeFrom,
 } from './supplier-onboarding';
-import { OPEN_SHOP_FIELD_STEP } from './open-shop-error-field';
+import { OPEN_SHOP_FIELD_STEP, OPEN_SHOP_STEP_COUNT } from './open-shop-error-field';
 import { firstCoordinationPick } from './coordinator-trade';
 import { doorOpenShopHref } from './doors';
 
@@ -76,10 +77,12 @@ test('1 · five screens, the account SECOND, the plan on the LAST', () => {
   for (const f of ['contact_email', 'password', 'terms', 'way'] as const) assert.equal(OPEN_SHOP_FIELD_STEP[f], 2, f);
   assert.equal(OPEN_SHOP_FIELD_STEP.shop_name, 1);
   assert.equal(OPEN_SHOP_FIELD_STEP.service, 1);
-  // The plan is drawn on the last screen, never as a gate on the first.
-  // …and its tick is there for every shop (PB5): inside the plan past Free, on its own otherwise.
-  assert.match(WIZARD, /overFree \? <PlanOnLastScreen \{\.\.\.planProps\} \/> : <PlanAgree /);
-  assert.doesNotMatch(WIZARD, /<PlanSheet\b/);
+  // 🔁 RETARGETED 2026-12-01 — owner: the SELF-SERVE door is two steps ("we want to make it simpler"; prototype
+  // `open_shop_two_steps_2026-12-01.html`). The five-screen vocabulary below is still the CLAIM door's (Door A); the
+  // self-serve door holds TWO steps, account last, and no plan (one main service always fits Free).
+  assert.equal(OPEN_SHOP_STEP_COUNT, 2);
+  assert.match(WIZARD, /const ACCOUNT_STEP: Step = 2;/);
+  assert.doesNotMatch(WIZARD, /<PlanSheet\b|<PlanOnLastScreen\b|<PlanAgree\b/, 'a plan question is back on the self-serve door');
 });
 
 test('2 · Check your shop is ONE list, a sheet per fact, in the drawing’s order', () => {
@@ -94,25 +97,25 @@ test('2 · Check your shop is ONE list, a sheet per fact, in the drawing’s ord
   );
   assert.ok(!selfServeFactsFor(false).includes('room'), 'a florist is asked a room size');
   assert.ok(selfServeFactsFor(true).includes('room'), 'a venue is not asked its room');
-  assert.match(WIZARD, /const selfFacts = selfServeFactsFor\(!!service && venueServices\.includes\(service\)\)/);
+  // 🔁 2026-12-01: the self-serve door asks a venue its room on step 1, by the same venue keys.
+  assert.match(WIZARD, /const isVenue = !!service && venueServices\.includes\(service\);/);
   assert.equal(checkFactEmpty('events'), 'Add the events you serve');
   assert.equal(checkFactEmpty('where'), 'Add your address');
   assert.equal(checkFactEmpty('number'), 'Add a number');
   assert.equal(checkFactEmpty('since'), 'Add the year you started');
   assert.equal(checkFactEmpty('room'), 'Add your room size');
   assert.deepEqual([...ONBOARDING_HEADS.check], ['Your shop', 'Tap a row to fill it.']);
-  // Q3 — a row opens a SHEET (PB3·a): the house backdrop + the house modal hook, the panel kept inside the one form.
-  assert.match(WIZARD, /<OverlayBackdrop onClose=\{\(\) => setSheet\(null\)\}/);
-  assert.match(WIZARD, /useModalA11y\(\{ open: step === CHECK_STEP && sheet !== null/);
-  assert.match(WIZARD, /role: 'dialog', 'aria-modal': true/);
-  // Every box the 5-step wizard collected after the first screen lives in a sheet on the list.
-  for (const f of ['events', 'extras', 'location', 'contact_name', 'contact_phone', 'in_business_since_year', 'venue_size'] as const) {
-    assert.equal(OPEN_SHOP_FIELD_STEP[f], 3, `${f} refuses onto Check your shop`);
-    assert.ok(FIELD_FACT[f], `${f} has a sheet`);
-    assert.ok(SELF_SERVE_FACTS.includes(FIELD_FACT[f]!), `${f}'s sheet is on the self-serve list`);
+  // 🔁 RETARGETED 2026-12-01 — owner: the SELF-SERVE door is two steps ("we want to make it simpler"; prototype
+  // `open_shop_two_steps_2026-12-01.html`). The five-screen vocabulary below is still the CLAIM door's (Door A); the
+  // self-serve door has NO list and no sheets: every box it still asks refuses onto step 1 (Your shop), the contact name
+  // onto step 2 (Your account) — and the map pin left the door for Today ("yes, pin after opening").
+  assert.doesNotMatch(WIZARD, /selfServeFactsFor|<OverlayBackdrop\b|useModalA11y|data-onboarding-fact=/, 'a Check-your-shop list is back on the self-serve door');
+  for (const f of ['events', 'extras', 'location', 'contact_phone', 'in_business_since_year', 'venue_size'] as const) {
+    assert.equal(OPEN_SHOP_FIELD_STEP[f], 1, `${f} refuses onto Your shop`);
   }
-  // The map pin stays — "Where you are" is still the shipped CityPin, now inside its sheet.
-  assert.match(WIZARD, /data-onboarding-fact="where"[\s\S]{0,1200}<CityPin/);
+  assert.equal(OPEN_SHOP_FIELD_STEP.contact_name, 2, 'the contact name is Your account’s');
+  assert.ok(FIELD_FACT.location && SELF_SERVE_FACTS.includes(FIELD_FACT.location), 'the claim door’s fact map lost a row');
+  assert.doesNotMatch(WIZARD, /<CityPin\b/, 'the map pin is back on the self-serve door');
   // A missing fact holds Continue and is the one it opens.
   const rows = checkRows(selfServeFactsFor(false), { name: 'Banawe Florals', contact: 'Ana', categories: 'Florist', events: 'Wedding', where: 'Quezon City' }, SELF_SERVE_LATER);
   assert.equal(firstMissing(rows), 'number');
@@ -168,7 +171,10 @@ test('4 · Today’s welcome reads ?claimed=1 and ?opened=1 — three steps, no 
   assert.match(WELCOME, /todayWelcomeSteps\(shop\)\.map/);
 });
 
-test('5 · no fact the 5-step wizard collected is dropped', () => {
+// 🔁 RETARGETED 2026-12-01 — owner: "input the shop information they need. and link it to a user account … and the role
+// of that account". What the door still POSTS is pinned here; what moved to after opening (extra services, per-event
+// services, specialties, the map pin, the event tiles) is pinned ABSENT, each with the place it is done now.
+test('5 · the two-step door posts every fact it still asks — and none of the ones that moved to after opening', () => {
   for (const name of [
     'name="shop_name"',
     'name="primary_service"',
@@ -176,22 +182,28 @@ test('5 · no fact the 5-step wizard collected is dropped', () => {
     'name="contact_position"',
     'name="contact_email"',
     'name="password"',
+    'name="location_city"',
+    'name="event_types"',
     'name={TERMS_FIELD}',
-    'name={EXTRA_SERVICES_FIELD}',
-    'name={MAIN_SERVICE_EVENTS_FIELD}',
-    'name={SPECIALTIES_FIELD}',
+    'name={FIRST_CARD_FIELD.choice}',
     '<PhoneField',
-    '<CityPin',
-    '<EventTiles',
+    '<InBusinessSinceInput',
+    '<VenueSizeFields',
     '<AddressPreview',
     '<NameHold',
   ]) {
-    assert.ok(WIZARD.includes(name), `the wizard still posts ${name}`);
+    assert.ok(WIZARD.includes(name), `the wizard no longer posts ${name}`);
+  }
+  for (const gone of ['name={EXTRA_SERVICES_FIELD}', 'name={MAIN_SERVICE_EVENTS_FIELD}', 'name={SPECIALTIES_FIELD}', '<CityPin', '<EventTiles']) {
+    assert.ok(!WIZARD.includes(gone), `${gone} is back on the two-step door — it moved to after opening`);
   }
 });
 
-test('6 · the door lands on Today’s welcome, never forced through the logo screen', () => {
-  assert.doesNotMatch(ACTION, /redirect\([^)]*OPEN_SHOP_LOGO_PATH/);
+// 🔁 RETARGETED 2026-12-01 — owner: "we want logo and cover photo" (asked right after opening). The door now stops on the
+// logo + cover screen first, carrying Today's welcome as where it goes next.
+test('6 · the door lands on "Add your logo and cover photo", then Today’s welcome', () => {
+  assert.match(ACTION, /redirect\(logoAndCoverPath\(viaInvite\(/);
+  assert.equal(logoAndCoverPath(WELCOME_OPENED_PATH), `/open-shop/logo?next=${encodeURIComponent(WELCOME_OPENED_PATH)}`);
   assert.match(ACTION, /firstCardLanding\(/);
   assert.equal(WELCOME_OPENED_PATH, '/vendor-dashboard?opened=1');
   assert.equal(WELCOME_CLAIMED_PATH, '/vendor-dashboard?claimed=1');
@@ -435,12 +447,12 @@ test('10 · Door C — coordination pre-picked in ONE dropdown, then "Invite sho
   // (review 19 Nov: an Email-way coordinator never reached it).
   assert.match(ACTION, /const coordinating = formData\.get\('as'\) === 'coordinator';/);
   assert.match(ACTION, /const viaInvite = \(path: string\) => \(coordinating \? `\$\{INVITE_SHOPS_PATH\}\?next=\$\{encodeURIComponent\(path\)\}` : path\);/);
-  assert.match(ACTION, /const afterConfirm = viaInvite\(/);
-  assert.equal((ACTION.match(/redirect\(viaInvite\(/g) ?? []).length, 3, 'every session-path landing: the first card’s outcome, Edit, and the rest');
-  // PC4 · PC6 · PC7, and the tab keeps its shipped word (the rename was the tie and the page section only).
-  assert.match(WIZARD, /coordinating \? YOUR_PAGE_HEAD : ONBOARDING_HEADS\.card\[0\]/);
-  assert.match(WIZARD, /label=\{coordinating \? APPROVE_PAGE : 'Approve card'\}/);
-  assert.match(WIZARD, /\[coordinating \? 'Page' : 'Link',/);
+  // 🔁 2026-12-01: the confirm link and the last landing stop on the logo + cover screen first, then go via the invite.
+  assert.match(ACTION, /: logoAndCoverPath\(viaInvite\(planOfferPath\(plan\)/);
+  assert.equal((ACTION.match(/redirect\(viaInvite\(/g) ?? []).length, 2, 'every session-path card landing: the first card’s outcome and Edit');
+  assert.equal((ACTION.match(/redirect\(logoAndCoverPath\(viaInvite\(/g) ?? []).length, 1, 'the rest: the logo + cover screen, then the invite');
+  // PC4's drafted page left with the first card (owner 2026-12-01): Door C's page is made after opening, from Today.
+  assert.doesNotMatch(WIZARD, /YOUR_PAGE_HEAD|APPROVE_PAGE/, 'the self-serve door drafts a page again');
   assert.match(read('app/vendor/claim/[token]/_components/claim-parts.tsx'), /You&rsquo;ll show on their page as a trusted partner\./);
   assert.match(read('app/vendor-dashboard/partnerships/page.tsx'), /title="Partnerships"/);
   const invite = read('app/open-shop/invite/page.tsx');
@@ -480,7 +492,7 @@ test('13 · Door C makes no "goes live" promise; PC1 says Coordination is picked
   const sb = await import('./supplier-onboarding');
   const INVITE = read('app/open-shop/invite/page.tsx');
   assert.doesNotMatch(WIZARD, /goes live when you open/);
-  assert.match(WIZARD, /setnayan\.com\/\{slug\} · \{PAGE_LINK_LINE\}/);
+  // 🔁 2026-12-01: the drafted page (PC4) left the door with the first card; the line stays the vocabulary's.
   assert.match(sb.PAGE_LINK_LINE, /once it’s live/);
   assert.match(WIZARD, /data-onboarding-coordination-picked=""[\s\S]{0,400}Coordination[\s\S]{0,400}Picked/);
   assert.match(INVITE, /label="Later" href=\{done\}/);

@@ -78,7 +78,9 @@ test('A1 · the account is created only after every field of the shop has passed
   const create = ACTIONS.indexOf('await createVendorAccountForShop(');
   // The location refusal is `locationStepError({…})` since 2026-11-06 (pin · yes · city, the wizard's own rule) —
   // retargeted from the bare `OPEN_SHOP_ERRORS.locationCity` it replaced; `events` joined the same day.
-  for (const refusal of ['OPEN_SHOP_ERRORS.shopName', 'OPEN_SHOP_ERRORS.slugTaken', 'OPEN_SHOP_ERRORS.service', 'OPEN_SHOP_ERRORS.events', 'locationStepError({']) {
+  // 🔁 2026-12-01 (two steps): the door's location rule is `openShopLocationError` (the city; a posted pin keeps its
+  // rule), and the number · year · contact name join the list — every refusal still runs before the account exists.
+  for (const refusal of ['OPEN_SHOP_ERRORS.shopName', 'OPEN_SHOP_ERRORS.slugTaken', 'OPEN_SHOP_ERRORS.service', 'OPEN_SHOP_ERRORS.events', 'openShopLocationError({', 'OPEN_SHOP_ERRORS.contactPhone', 'OPEN_SHOP_ERRORS.inBusinessSince', 'OPEN_SHOP_ERRORS.contactName']) {
     const at = ACTIONS.indexOf(refusal);
     assert.ok(at > 0 && at < create, `${refusal} is checked after the account exists — a refusal then strands an unconfirmed account`);
   }
@@ -86,16 +88,19 @@ test('A1 · the account is created only after every field of the shop has passed
 
 /* ── A2 · logo off step 1, asked after the shop opens ────────────────────────────────────────────────────────── */
 
-test('A2 · the signed-out wizard has no upload; a new shop reaches "Add your logo" from Today’s welcome', () => {
+test('A2 · the signed-out wizard has no upload; a new shop opens on "Add your logo and cover photo", then Today', () => {
   assert.doesNotMatch(WIZARD, /<FileUpload\b/);
-  // 🚪 19 Nov (supplier onboarding): the door lands on Today's welcome, whose second step is the logo screen — it is
-  // no longer forced between the door and Today, and it stays reachable (owner: "Keep /open-shop/logo reachable").
-  assert.doesNotMatch(ACTIONS, /redirect\([^)]*OPEN_SHOP_LOGO_PATH/);
+  // 🔁 RETARGETED 2026-12-01 — owner: "we want logo and cover photo" (asked right after opening, the two-step sign-up).
+  // SUPERSEDES 19 Nov's "no longer forced between the door and Today": the door's last redirect is the logo + cover
+  // screen, carrying where it would have gone (Today's welcome) as `next`; it stays reachable from the welcome too.
+  assert.match(ACTIONS, /redirect\(logoAndCoverPath\(viaInvite\(/);
+  assert.match(read('lib/supplier-onboarding.ts'), /export const LOGO_AND_COVER_PATH = '\/open-shop\/logo';/);
   assert.match(read('lib/supplier-onboarding.ts'), /\{ key: 'logo', label: 'Add your logo', href: '\/open-shop\/logo' \}/);
 });
 
 test('A2 · the logo screen: round preview, the shared framer, Skip → Today, saved by My Shop’s own logo save', () => {
-  assert.match(LOGO_SCREEN, /Add your logo/);
+  // 🔁 2026-12-01: the title is the shared LOGO_AND_COVER_TITLE ("Add your logo and cover photo").
+  assert.match(LOGO_SCREEN, /LOGO_AND_COVER_TITLE/);
   assert.match(LOGO_SCREEN, /roundPreview/);
   assert.match(LOGO_SCREEN, /<PictureFrameControl\b/);
   // W1-B21: Skip goes to `doneHref` — Today by default, the plan offer when one was picked.
@@ -165,12 +170,12 @@ test('A4 · the picker calls the SHARED ranker with reviewed aliases — no priv
 
 /* ── A5 · plan limit at the pick ─────────────────────────────────────────────────────────────────────────────── */
 
-test('A5 · the hint, with the categories per plan read from TIER_CAPS', () => {
-  // 🔁 Retargeted 2026-11-06 to the approved redesign's words (the prototype's `planHint2`), the ⓘ now the label's.
-  assert.match(WIZARD, /label="Add more later\. How many categories you can run depends on your plan"/);
-  assert.match(WIZARD, /ariaLabel="Categories per plan"/);
-  // 🍎 22 Nov: inside the iPhone app the ladder is not read (the app names no plan — the-app-supplier-door-names-no-price).
-  assert.match(PAGE, /planCategories=\{storeShell \? \[\] : categoryLadder\(\)\}/);
+// 🔁 RETARGETED 2026-12-01 — owner: "we want to make it simpler" (two steps, ONE main service). The door no longer says
+// anything about plans — one main service always fits Free — so the A5 hint has no screen to sit on. What still holds:
+// the door names no plan, and the ladder that Shop and /for-suppliers read is TIER_CAPS', never typed.
+test('A5 → 1 Dec · the door names no plan; the categories per plan are still read from TIER_CAPS', () => {
+  assert.doesNotMatch(WIZARD, /How many categories you can run depends on your plan|Categories per plan|planCategories/);
+  assert.doesNotMatch(PAGE, /categoryLadder\(\)/, 'the sign-up reads the plan ladder again');
   const ladder = categoryLadder();
   assert.ok(ladder.length >= 2);
   // Owner 2026-11-22 "FINAL LADDER": no category cap on any paid size — one row for all three.
@@ -183,9 +188,13 @@ test('A5 · the hint, with the categories per plan read from TIER_CAPS', () => {
 
 /* ── A6 · events you serve: Select all · Clear ───────────────────────────────────────────────────────────────── */
 
-test('A6 → v19 · Select all dims when all shown are on, Clear when none — both act on the SHOWN events only', () => {
-  assert.match(WIZARD, /label="Select all"[\s\S]{0,400}disabled=\{shownEvents\.every\(\(e\) => events\.includes\(e\.key\)\)\}/);
-  assert.match(WIZARD, /label="Clear"[\s\S]{0,400}disabled=\{activeEvents\.length === 0\}/);
+// 🔁 RETARGETED 2026-12-01 — owner (two-step sign-up): "Events you serve · all are ticked by default anyway" moved to
+// after opening, so the door has no Select all · Clear to dim. The rule the pair protected — the shop serves every event
+// its service can, unless the supplier says otherwise — is now the door's post (all ticked) plus the dashboard's editor.
+test('A6 → 1 Dec · no event controls on the door — every event posted ticked, edited on the dashboard', () => {
+  assert.doesNotMatch(WIZARD, /label="Select all"|label="Clear"/, 'event controls are back on the sign-up door');
+  assert.match(WIZARD, /name="event_types"/);
+  assert.match(read('app/vendor-dashboard/services/_components/coverage-panel.tsx'), /name="event_types"/);
 });
 
 /* ── A7 · phone box (rules executed in lib/open-shop-phone.test.ts) ──────────────────────────────────────────── */

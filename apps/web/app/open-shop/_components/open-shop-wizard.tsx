@@ -314,6 +314,10 @@ export function OpenShopWizard({
   const [restoredSlug, setRestoredSlug] = useState<string | null>(null);
   // 🪪 The shop's contact name: a saved / typed name first, the account's only when nothing was typed (owner 13 Nov).
   const ownerName = titleCasePersonName(shopOwnerNameOf(defaults.contactName, accountName) ?? '');
+  // 🪪 THE TYPED NAME WINS (owner 13 Nov 2026): what the supplier typed in "Your name" is kept across a sign-in (the
+  // pane, the taken-email sign-in, Google / Apple) — the account's name only fills in when nothing was typed.
+  const [typedName, setTypedName] = useState('');
+  const contactNameFor = (account: string) => (typedName.trim() ? titleCasePersonName(typedName) : account);
   // 🗓 "In business since" as typed (owner 1 Dec 2026, "Ask it in signup" — DECISION_LOG 48fb86cf).
   const [since, setSince] = useState(defaults.inBusinessSince ?? '');
   // 🔄 Page left open across a deploy → the primary button becomes "Tap Reload to keep going" (owner 2026-11-06).
@@ -564,7 +568,10 @@ export function OpenShopWizard({
     if (d.phone) setPhoneDigits(phoneDigitsFromTyped(d.phone));
     write('contact_email', d.email);
     if (d.email) setTakenEmail(d.email);
-    if (d.name) write('contact_name', d.name);
+    if (d.name) {
+      write('contact_name', d.name);
+      setTypedName(d.name);
+    }
     restoreRole();
     if (d.room) restoreRoom(d.room);
     if (d.since) {
@@ -701,7 +708,7 @@ export function OpenShopWizard({
     </label>
   );
   /** Signed in with a name: "Signed in as <name>". With none: the account's email, and a "Your name" box under it. */
-  const signedInAs = ownerName || accountEmail || defaults.contactEmail;
+  const signedInAs = titleCasePersonName(accountName ?? '') || accountEmail || defaults.contactEmail;
   const nameBox = (
     <div className="block max-w-[620px] space-y-1">
       {label('Your name', 'open-shop-contact_name')}
@@ -712,8 +719,11 @@ export function OpenShopWizard({
         // 🪪 The typed name wins (owner 13 Nov 2026). Capitalised on BLUR, not per keystroke.
         onBlur={(e) => {
           e.currentTarget.value = titleCasePersonName(e.currentTarget.value);
+          setTypedName(e.currentTarget.value);
         }}
-        defaultValue={ownerName}
+        onInput={(e) => setTypedName(e.currentTarget.value)}
+        // Redrawn for a new account (`accountKey`), it keeps what was typed — the account's name fills it only when empty.
+        defaultValue={contactNameFor(ownerName)}
         maxLength={128}
         placeholder="Your full name"
         autoComplete="name"
@@ -1152,7 +1162,7 @@ export function OpenShopWizard({
                     <input key={`prefill-${accountKey}`} type="hidden" name={PREFILLED_ACCOUNT_EMAIL_FIELD} value={prefilledAccountEmail} />
                   ) : null}
                   {/* The account has no name yet: ask it here — the shop needs a contact name. */}
-                  {ownerName ? <input key={`name-${accountKey}`} type="hidden" name="contact_name" value={ownerName} /> : nameBox}
+                  {ownerName ? <input key={`name-${accountKey}`} type="hidden" name="contact_name" value={contactNameFor(ownerName)} /> : nameBox}
                   {ownerName ? fieldError('contact_name') : null}
                   {fieldError('contact_email')}
                 </div>

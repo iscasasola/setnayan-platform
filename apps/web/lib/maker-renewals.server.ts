@@ -242,7 +242,11 @@ async function renewOne(admin: SupabaseClient, config: MayaConfig, sub: Sub, by:
     .insert({ sub_id: sub.sub_id, vendor_profile_id: sub.vendor_profile_id, renews_order_id: latest.order_id, order_id: order.orderId, attempt_no: attemptNo, rrn, amount_php: price, started_by: by, status: 'sending' })
     .select('charge_id')
     .maybeSingle();
-  if (claimErr || !claim) return { kind: 'waiting' }; // another run holds this attempt
+  if (claimErr || !claim) {
+    // 23505 = another run holds this attempt (the claim working as meant); anything else is a refused write.
+    if (claimErr && claimErr.code !== '23505') logQueryError('maker-renewals: claim the attempt', claimErr, { sub: sub.sub_id, attemptNo });
+    return { kind: 'waiting' };
+  }
   const chargeId = (claim as { charge_id: string }).charge_id;
 
   const charged = await chargeMayaVaultCard(config, {

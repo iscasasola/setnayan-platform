@@ -1,8 +1,11 @@
 import { Suspense } from 'react';
-import { ShieldCheck } from 'lucide-react';
+import { Images, ShieldCheck, TrendingUp } from 'lucide-react';
 import { getCurrentUser } from '@/lib/auth';
 import { routes } from '@/lib/routes';
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { readBusinessRows } from '@/lib/shop-business-rows.server';
+import { bookedLine, portfolioLine } from '@/lib/shop-business-rows';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { readStoreLayout } from '@/lib/supplier-store.server';
 import { Sk } from '@/components/skeletons';
@@ -49,7 +52,11 @@ export default async function ShopBusinessPage() {
   }
 
   preloadOneAnalytics(supabase, user.id, profile);
-  const layout = await readStoreLayout(supabase, profile.vendor_profile_id).catch(() => null);
+  // ─── EVERY READ BELOW STARTS AT ONCE ───── the Toolkit layout (the graph pick) and the two drawn rows' numbers.
+  const [layout, rows] = await Promise.all([
+    readStoreLayout(supabase, profile.vendor_profile_id).catch(() => null),
+    readBusinessRows(createAdminClient(), profile.vendor_profile_id, (profile.portfolio_r2_keys ?? []) as string[], Date.now()),
+  ]);
 
   return (
     <ToolPage name="business">
@@ -65,6 +72,9 @@ export default async function ShopBusinessPage() {
         </Suspense>
       </div>
       <div className="sn-frame sn-frame-flush mt-4 px-4" data-business-rows="">
+        {/* 📊 The drawn rows (frame `shop-business`): facts, not doors — no chevron. "Couldn’t read" when refused. */}
+        <DatesRow data="business-booked" lead={<RowIcon icon={TrendingUp} />} title="Booked" line={bookedLine(rows.bookedThisMonth)} />
+        <DatesRow data="business-portfolio" lead={<RowIcon icon={Images} />} title="Portfolio" line={portfolioLine(rows.photosOpenedThisWeek)} />
         <DatesRow
           data="business-track-record"
           lead={<RowIcon icon={ShieldCheck} />}

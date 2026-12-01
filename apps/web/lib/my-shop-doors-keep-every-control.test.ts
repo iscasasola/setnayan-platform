@@ -212,6 +212,10 @@ test('door 1 holds BOTH the shop information and the papers', () => {
   // ("Look, link, reviews"), which lands on Your page, whose Reviews fold answers `#reviews`.
   assert.match(settings_(), /data="settings-your-page"[^>]*line="Look, link, reviews" href=\{YOUR_PAGE_HREF\}/, 'Settings › Your page no longer leads to the reviews');
   assert.match(stripComments(readFileSync(resolve(HERE, '../app/vendor-dashboard/website/_components/page-parts.tsx'), 'utf8')), /replaceState\(null, '', '#reviews'\)/, 'Your page lost its Reviews fold');
+  // 🔁 RE-AIMED (five tabs, 1 Dec 2026; drawing frame `shop`): the face draws no ★ rating, so the cover's ★ door left with
+  // it. Reviews keep ONE way in: Settings › Your page (`YOUR_PAGE_HREF`) and its Reviews fold (`anchor="reviews"`).
+  assert.doesNotMatch(read('_components/shop-cover.tsx'), /REVIEWS_HREF|#reviews/, 'a ★ reviews door is back on the face');
+  assert.match(stripComments(readFileSync(resolve(HERE, '../app/vendor-dashboard/website/_components/page-parts.tsx'), 'utf8')), /<Fold anchor="reviews"/, 'Your page lost its Reviews fold');
   // Five tabs: the face's Settings tile holds Your page · Papers · Team (the ⚙ rows below still serve the sub-screens).
   const settings = stripComments(readFileSync(resolve(HERE, '../app/vendor-dashboard/settings/settings-view.tsx'), 'utf8'));
   for (const row of ['data="settings-your-page"', 'data="settings-papers"', 'data="settings-team"']) assert.ok(settings.includes(row), `${row} left Settings`);

@@ -54,6 +54,7 @@ test('3 · every sheet body comes with the page — none is gated on the address
   // The face is drawn with the page's data; its one streamed part (the couple photos to answer) rides in a <Suspense>,
   // so the face never waits for it (RE-AIMED 1 Dec 2026: the face takes `answers`).
   assert.match(PAGE, /<ShopFace\s+d=\{data\}\s+answers=\{\s*<Suspense fallback=\{null\}>\s*<CouplePhotosToAnswer \/>\s*<\/Suspense>\s*\}\s*\/>/);
+  assert.match(PAGE, /<ShopFace\s+d=\{data\}/);
 });
 
 test('4 · the old sheet addresses land on their new pages (no dead link)', () => {

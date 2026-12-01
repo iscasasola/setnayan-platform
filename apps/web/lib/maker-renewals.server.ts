@@ -143,14 +143,18 @@ async function renewOne(admin: SupabaseClient, config: MayaConfig, sub: Sub, by:
 
   if (termEndMs > nowMs) {
     // Paid another way (or already renewed): a renewal order of an older term is stale — cancelled — and grace is over.
-    await createMoneyWriterClient()
+    const { error: staleErr } = await createMoneyWriterClient()
       .from('orders')
       .update({ status: 'cancelled' })
       .eq('vendor_profile_id', sub.vendor_profile_id)
       .eq('status', 'awaiting_payment')
       .not('renews_order_id', 'is', null)
       .neq('renews_order_id', latest.order_id);
-    if (sub.grace_until) await admin.from('vendor_maker_subscriptions').update({ grace_until: null, updated_at: nowIso }).eq('sub_id', sub.sub_id);
+    if (staleErr) logQueryError('maker-renewals: cancel a stale renewal order', staleErr, { sub: sub.sub_id });
+    if (sub.grace_until) {
+      const { error: gErr } = await admin.from('vendor_maker_subscriptions').update({ grace_until: null, updated_at: nowIso }).eq('sub_id', sub.sub_id);
+      if (gErr) logQueryError('maker-renewals: clear grace', gErr, { sub: sub.sub_id });
+    }
     return { kind: 'not_due' };
   }
 
@@ -162,7 +166,8 @@ async function renewOne(admin: SupabaseClient, config: MayaConfig, sub: Sub, by:
   if (planOpen !== true) {
     // Assumption carried from rev 2 (scope §4 step 1): not on Pro or Ultra → no charge, renewal off, one email.
     if (by === 'job') {
-      await admin.from('vendor_maker_subscriptions').update({ auto_renew: false, renewal_off_at: nowIso, updated_at: nowIso }).eq('sub_id', sub.sub_id);
+      const { error: offErr } = await admin.from('vendor_maker_subscriptions').update({ auto_renew: false, renewal_off_at: nowIso, updated_at: nowIso }).eq('sub_id', sub.sub_id);
+      if (offErr) logQueryError('maker-renewals: renewal off (no plan)', offErr, { sub: sub.sub_id });
       await emailShop(sub, tool, 'needs-plan', { termEnd: latest.expires_at, attempts: [] });
     }
     return { kind: 'closed', why: 'no_plan' };
@@ -275,7 +280,8 @@ async function renewOne(admin: SupabaseClient, config: MayaConfig, sub: Sub, by:
 
   // Declined (or 3DS demanded with nobody there): grace starts at the term's end; one email per job attempt.
   if (!sub.grace_until) {
-    await admin.from('vendor_maker_subscriptions').update({ grace_until: graceUntilFor(latest.expires_at), updated_at: nowIso }).eq('sub_id', sub.sub_id);
+    const { error: gErr } = await admin.from('vendor_maker_subscriptions').update({ grace_until: graceUntilFor(latest.expires_at), updated_at: nowIso }).eq('sub_id', sub.sub_id);
+    if (gErr) logQueryError('maker-renewals: start grace', gErr, { sub: sub.sub_id });
   }
   if (by === 'job') {
     const all = [...attempts.filter((a) => a.status !== 'void'), { attemptNo, startedBy: by, status: 'declined', attemptedAt: nowIso }];
@@ -301,7 +307,12 @@ async function renewalOrder(
   if (found) {
     // The price moved since it was minted (a rise came into force, or a fall): the order follows before any charge.
     if (found.status === 'awaiting_payment' && Number(found.requested_total_php) !== price) {
-      await createMoneyWriterClient().from('orders').update({ requested_total_php: price }).eq('order_id', found.order_id).eq('status', 'awaiting_payment');
+      const { error: pErr } = await createMoneyWriterClient().from('orders').update({ requested_total_php: price }).eq('order_id', found.order_id).eq('status', 'awaiting_payment');
+      // The charge must never be a different amount from the order: a refused re-price stops here (no charge).
+      if (pErr) {
+        logQueryError('maker-renewals: re-price the renewal order', pErr, { order: found.order_id });
+        return null;
+      }
     }
     return { orderId: found.order_id, reference: found.reference_code, status: found.status };
   }
@@ -344,10 +355,11 @@ async function recordCheckout(sub: Sub, order: { orderId: string }, rrn: string,
 }
 
 async function markCharge(admin: SupabaseClient, chargeId: string, status: string, mayaPaymentId: string | null, reason: string | null): Promise<void> {
-  await admin
+  const { error } = await admin
     .from('vendor_maker_charges')
     .update({ status, ...(mayaPaymentId ? { maya_payment_id: mayaPaymentId } : {}), reason: reason?.slice(0, 500) ?? null, updated_at: new Date().toISOString() })
     .eq('charge_id', chargeId);
+  if (error) logQueryError('maker-renewals: record the attempt', error, { charge: chargeId, status });
 }
 
 async function emailShop(sub: Sub, tool: MakerStoreTool, kind: MakerRenewalEmailKind, at: { termEnd: string; attempts: RenewalAttempt[] }): Promise<void> {

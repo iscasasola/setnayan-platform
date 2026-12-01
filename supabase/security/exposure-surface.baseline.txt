@@ -9,13 +9,13 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 8505
+# facts: 8524
 #   schema    4
 #   rls       0
 #   rlsforce  0
-#   tpriv     679
-#   col       6151
-#   policy    1228
+#   tpriv     680
+#   col       6167
+#   policy    1230
 #   view      10
 #   func      433
 #
@@ -586,6 +586,7 @@ tpriv	public.vendor_lines|authenticated	SIUD
 tpriv	public.vendor_lock_proposals|authenticated	SIUD
 tpriv	public.vendor_locked_qr_tokens|anon	SIUD
 tpriv	public.vendor_locked_qr_tokens|authenticated	SIUD
+tpriv	public.vendor_maker_charges|authenticated	S
 tpriv	public.vendor_maker_price_notices|authenticated	S
 tpriv	public.vendor_maker_subscriptions|authenticated	S
 tpriv	public.vendor_member_token_wallets|authenticated	SIUD
@@ -3636,6 +3637,7 @@ col	public.orders.payment_method_key	anon=- authenticated=SU
 col	public.orders.platform	anon=- authenticated=SU
 col	public.orders.public_id	anon=- authenticated=SU
 col	public.orders.reference_code	anon=- authenticated=SU
+col	public.orders.renews_order_id	anon=- authenticated=SU
 col	public.orders.requested_total_php	anon=- authenticated=SU
 col	public.orders.service_key	anon=- authenticated=SU
 col	public.orders.setnayan_fee_bps	anon=- authenticated=SU
@@ -5788,6 +5790,21 @@ col	public.vendor_locked_qr_tokens.vendor_profile_id	anon=SIU authenticated=SIU
 col	public.vendor_locked_qr_tokens.vendor_service_id	anon=SIU authenticated=SIU
 col	public.vendor_locked_qr_tokens.vendor_service_ids	anon=SIU authenticated=SIU
 col	public.vendor_locked_qr_tokens.voided_at	anon=SIU authenticated=SIU
+col	public.vendor_maker_charges.amount_php	anon=- authenticated=S
+col	public.vendor_maker_charges.attempt_no	anon=- authenticated=S
+col	public.vendor_maker_charges.attempted_at	anon=- authenticated=S
+col	public.vendor_maker_charges.charge_id	anon=- authenticated=S
+col	public.vendor_maker_charges.maya_payment_id	anon=- authenticated=S
+col	public.vendor_maker_charges.maya_status	anon=- authenticated=S
+col	public.vendor_maker_charges.order_id	anon=- authenticated=S
+col	public.vendor_maker_charges.reason	anon=- authenticated=S
+col	public.vendor_maker_charges.renews_order_id	anon=- authenticated=S
+col	public.vendor_maker_charges.rrn	anon=- authenticated=S
+col	public.vendor_maker_charges.started_by	anon=- authenticated=S
+col	public.vendor_maker_charges.status	anon=- authenticated=S
+col	public.vendor_maker_charges.sub_id	anon=- authenticated=S
+col	public.vendor_maker_charges.updated_at	anon=- authenticated=S
+col	public.vendor_maker_charges.vendor_profile_id	anon=- authenticated=S
 col	public.vendor_maker_price_notices.effective_at	anon=- authenticated=S
 col	public.vendor_maker_price_notices.emailed_at	anon=- authenticated=S
 col	public.vendor_maker_price_notices.new_price_php	anon=- authenticated=S
@@ -7882,6 +7899,8 @@ policy	public.vendor_lock_proposals|vendor_lock_proposals_host_insert	mode=PERMI
 policy	public.vendor_lock_proposals|vendor_lock_proposals_host_select	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((event_id IN ( SELECT current_couple_or_coordinator_event_ids() AS current_couple_or_coordinator_event_ids)) OR ( SELECT is_admin() AS is_admin)) check=NULL
 policy	public.vendor_locked_qr_tokens|vendor_locked_qr_admin_read	mode=PERMISSIVE cmd=SELECT roles=PUBLIC using=( SELECT is_console_admin() AS is_console_admin) check=NULL
 policy	public.vendor_locked_qr_tokens|vendor_locked_qr_vendor_all	mode=PERMISSIVE cmd=ALL roles=PUBLIC using=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) check=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids))
+policy	public.vendor_maker_charges|vendor_maker_charges_admin_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=( SELECT is_admin() AS is_admin) check=NULL
+policy	public.vendor_maker_charges|vendor_maker_charges_shop_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) check=NULL
 policy	public.vendor_maker_price_notices|vendor_maker_price_notices_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=true check=NULL
 policy	public.vendor_maker_subscriptions|vendor_maker_subscriptions_admin_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=( SELECT is_admin() AS is_admin) check=NULL
 policy	public.vendor_maker_subscriptions|vendor_maker_subscriptions_shop_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) check=NULL

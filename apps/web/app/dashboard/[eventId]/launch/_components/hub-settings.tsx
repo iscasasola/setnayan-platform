@@ -53,6 +53,12 @@ export type HubSettingsDoors = {
   guestsSee: () => void;
   /** E-Gifts — its page, and the line its Studio card says ("2 ways to give"); null where the event draws no E-Gifts. */
   gifts: { line: string; open: () => void } | null;
+  /**
+   * 🎨 Mood Board — opens the Maker's own Look › Mood Board editor in place (the sheet closes). A link to
+   * `/studio/mood-board` changed only the address under a Maker that stays mounted, so it opened nothing (1 Dec 2026).
+   * Absent or null: the row keeps its link (an event with no Mood Board tile).
+   */
+  mood?: (() => void) | null;
   /** 🖨 Prints — the shipped Prints page's address (`printsPageHref`); null where the event has no Hub to print from. */
   prints: { href: string } | null;
   /** ↺ History — the draft bar's list and its one step back (`MakerDraftDoor.history`); absent until the bar is up. */
@@ -178,6 +184,8 @@ export function HubSettingsGear({
                       {row.why}
                     </InfoTip>
                   </span>
+                ) : row.key === 'mood' && doors.mood ? (
+                  <ActionButton tone="neutral" iconOnly icon={ChevronRight} label={`Open ${row.line.replace(/^In /, '')}`} onClick={go(doors.mood)} />
                 ) : (
                   <ActionButton tone="neutral" iconOnly icon={ChevronRight} label={`Open ${row.line.replace(/^In /, '')}`} href={row.href(eventId)} />
                 )}

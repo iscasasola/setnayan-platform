@@ -16,8 +16,6 @@ import {
   Tag,
 } from 'lucide-react';
 import { EmptyState } from '@/app/_components/states/empty-state';
-import { serviceCardListLine } from '@/lib/service-card-list-line';
-import { ServiceCardListFace } from './service-card-list-face';
 import { createClient } from '@/lib/supabase/server';
 import { ServicesEmptyCard } from '@/app/vendor-dashboard/shop/_components/services-empty-card';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -385,8 +383,9 @@ export async function VendorServicesManager({
   basePath?: string;
   /**
    * 🏷 `list` — the Service cards tab (five tabs, owner 1 Dec 2026; drawing `prototypes/supplier_five_tabs_2026-12-01`
-   * frames `cards` · `cards-empty`): the SAME reads and the SAME card pieces, drawn as one framed list — photo · name ·
-   * From ₱ · the Online/Offline switch — and nothing else on the face: no medals, no locked badges, no meta line. The
+   * frames `cards` · `cards-empty`; owner 1 Dec: "service cards need to show the actual service cards template"): the
+   * SAME reads and the SAME cards — the couple's own card (`ServiceCardView`) with its one row under it (Edit · Share ·
+   * the Online/Offline switch) — and nothing else: no category headings, no medals, no locked badges, no meta line. The
    * deep-link answers (saved, created, ?add, ?newcard) and "Which services stay on" are unchanged. `shop` (default) is
    * the Shop page's card list, as shipped.
    */
@@ -837,64 +836,12 @@ export async function VendorServicesManager({
         {/* 🧭 "Which services stay on" — only when the plan holds fewer than the shop has (owner 2026-11-06). */}
         <StayOnSection supabase={supabase} vendorProfileId={profile.vendor_profile_id} userId={user.id} />
 
-        {face === 'list' ? (
-          services.length === 0 ? (
-            // 🧾 The Service cards tab, empty (drawing frame `cards-empty`): the house Empty — what it is, how it fills.
-            // The tab's one main button, "Add a service card", is the action (never a second one here).
-            <div className="sn-frame" data-service-cards-empty="">
-              <EmptyState Icon={Tag} title="No service cards yet" blurb="Couples book from your cards." readPermitted />
-            </div>
-          ) : (
-            <ul className="sn-frame divide-y divide-[color:var(--m-line)]" data-service-card-list="">
-              {listedServices.map((svc) => {
-                const cardName = svc.title?.trim() || displayServiceLabel(svc.category);
-                const editHref = `/vendor-dashboard/services/${svc.vendor_service_id}`;
-                const coverUrl = svc.primary_photo_r2_key ? showcaseDisplayUrls[svc.primary_photo_r2_key] ?? null : null;
-                const planHold = planHolds?.get(svc.vendor_service_id) ?? null;
-                // The from-price is the SEARCH's own pricing function (`serviceReach` → smart-sort), never re-computed;
-                // the line's words are `serviceCardListLine` (one place).
-                const line = serviceCardListLine({
-                  isActive: svc.is_active,
-                  hasPhoto: Boolean(svc.primary_photo_r2_key),
-                  fromPhp: serviceReach(svc).startsAtPhp,
-                });
-                return (
-                  <ServiceCardItem
-                    key={svc.vendor_service_id}
-                    layout="row"
-                    liId={`svc-${svc.vendor_service_id}`}
-                    live={svc.is_active}
-                    nameLower={cardName.toLowerCase()}
-                    face={
-                      <ServiceCardListFace
-                        vendorServiceId={svc.vendor_service_id}
-                        href={editHref}
-                        name={cardName}
-                        line={line}
-                        coverUrl={coverUrl}
-                        icon={iconForVendorCategory(svc.category)}
-                      />
-                    }
-                    row={{
-                      vendorServiceId: svc.vendor_service_id,
-                      cardName,
-                      isActive: svc.is_active,
-                      held: planHold?.hold === 'held',
-                      editHref,
-                    }}
-                    action={toggleVendorServiceActive}
-                    deleteRefusal={
-                      cardBookings
-                        ? openBookingsRefusal(cardBookings.get(svc.vendor_service_id)?.open ?? [])
-                        : BOOKINGS_UNREAD
-                    }
-                    warningLines={deleteWarningLines(cardBookings?.get(svc.vendor_service_id)?.picked ?? 0)}
-                    remove={removeVendorServiceFromList}
-                  />
-                );
-              })}
-            </ul>
-          )
+        {services.length === 0 && face === 'list' ? (
+          // 🧾 The Service cards tab, empty (drawing frame `cards-empty`): the house Empty — what it is, how it fills.
+          // The tab's one main button, "Add a service card", is the action (never a second one here).
+          <div className="sn-frame" data-service-cards-empty="">
+            <EmptyState Icon={Tag} title="No service cards yet" blurb="Couples book from your cards." readPermitted />
+          </div>
         ) : services.length === 0 ? (
           // 🧾 EMPTY LOOKS FINISHED (Lane E): one line + New service — the shared part (`services-empty-card.tsx`).
           <ServicesEmptyCard />
@@ -966,7 +913,7 @@ export async function VendorServicesManager({
               const cardName = svc.title?.trim() || displayServiceLabel(svc.category);
               return (
                 <Fragment key={svc.vendor_service_id}>
-                  {showCovHeader ? (
+                  {showCovHeader && face === 'shop' ? (
                     <li className="px-1 pb-1 pt-3 first:pt-1" data-shop-card-group="">
                       <p
                         className="tabular-nums text-[12px] font-medium uppercase tracking-[0.15em]"
@@ -1056,6 +1003,21 @@ export async function VendorServicesManager({
                   remove={removeVendorServiceFromList}
                   footInFace
                   below={
+                    face === 'list' ? (
+                      // 🏷 The Service cards tab (five tabs, owner 1 Dec 2026; owner 1 Dec: "service cards need to show the
+                      // actual service cards template"): the couple's own card + its row, and nothing else under it — no
+                      // medals, no locked medals, no "flat · assigned to You · Full reach" line. Only the plan's hold, which
+                      // explains why a card's switch is not there, stays (an honest state, never hidden).
+                      planHold?.hold === 'held' ? (
+                        <p className="text-[13px]" style={{ color: 'var(--m-orange-deep)' }} data-plan-hold="held">
+                          {HOLD_WORDS.rowLine}
+                        </p>
+                      ) : planHold?.hold === 'scheduled' && planHold.startsOn ? (
+                        <p className="text-[13px]" style={{ color: 'var(--m-slate-2)' }} data-plan-hold="scheduled">
+                          {HOLD_WORDS.scheduledLine(planHold.startsOn)}
+                        </p>
+                      ) : null
+                    ) : (
                     <>
                     {cardBadges.kind === 'ok' && (cardBadges.byCard[svc.vendor_service_id]?.length ?? 0) > 0 ? (
                       <div data-card-medals="">
@@ -1121,6 +1083,7 @@ export async function VendorServicesManager({
                     );
                   })()}
                     </>
+                    )
                   }
                 />
                 </Fragment>

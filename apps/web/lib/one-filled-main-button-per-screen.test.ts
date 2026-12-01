@@ -52,11 +52,11 @@ test('2c · the Service cards tab: "Add a service card" is the one fill (five ta
   const page = read('app/vendor-dashboard/services/page.tsx');
   assert.equal(count(page, FILLED), 1, 'the Service cards tab draws more (or fewer) than its one main button');
   assert.match(page, /label="Add a service card"/);
-  // The list face draws no filled button of its own (its empty state's action is the tab's one Add).
+  // The empty tab draws no filled button of its own (its action is the tab's one Add).
   const manager = read('app/vendor-dashboard/services/_components/services-manager.tsx');
-  const list = manager.slice(manager.indexOf("{face === 'list' ? ("), manager.indexOf(') : services.length === 0 ? ('));
-  assert.ok(list.length > 0, 're-anchor: the list face moved');
-  assert.equal(count(list, FILLED), 0, 'the Service cards list draws a filled button of its own');
+  const empty = manager.slice(manager.indexOf("services.length === 0 && face === 'list'"), manager.indexOf(') : services.length === 0 ? ('));
+  assert.ok(empty.length > 0, 're-anchor: the empty Service cards tab moved');
+  assert.equal(count(empty, FILLED), 0, 'the empty Service cards tab draws a filled button of its own');
 });
 
 test('2b · the public supplier page: Inquire is the one fill; Get directions is a secondary; ↑ Top floats off the tabs', () => {

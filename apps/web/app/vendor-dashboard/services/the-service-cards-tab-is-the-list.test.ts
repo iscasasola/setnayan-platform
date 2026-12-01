@@ -6,16 +6,14 @@
  *   1. `/vendor-dashboard/services` is a PAGE again: the route builder returns it, the old forward to `/shop` is gone,
  *      the console knows the segment, and the page draws the title, the ⚙, the shipped manager as a list, and ONE Add
  *      that opens the shipped maker.
- *   2. The list face is the shipped pieces: `ServiceCardItem layout="row"` + the shipped `toggleVendorServiceActive`
- *      switch (its gate unchanged), swipe-to-delete kept — and nothing else on the face: no medals, no locked medals,
- *      no "flat · assigned to You · Full reach" meta line, no reach tally.
- *   3. The row's one line: "From ₱…" from the search's own pricing function through `formatPhp`; an offline card says
- *      the first thing going online needs; never "₱0".
- *   4. Every ⚙ row is a door to something that ships (a page on disk, or a maker the Shop opens from its `?maker=`).
- *   5. The switch-only row draws no Edit and no Share — the row itself opens the maker.
+ *   2. Each card is the ACTUAL service card (owner 1 Dec: "service cards need to show the actual service cards
+ *      template"): the couple's own `ServiceCardView` inside the shipped `ServiceCardItem`, with its one row (Edit ·
+ *      Share · the shipped `toggleVendorServiceActive` switch, its gate unchanged) and swipe-to-delete — and nothing else
+ *      under it: no category headings, no medals, no locked medals, no "flat · assigned to You · Full reach" line, no
+ *      reach tally. Only the plan's hold line stays (an honest state).
+ *   3. Every ⚙ row is a door to something that ships (a page on disk, or a maker the Shop opens from its `?maker=`).
  * Sabotage (1 Dec 2026, each run and reverted, each RED): `services: () => '/vendor-dashboard/shop'` in routes (1) ·
- * `<CardLockedMedals` dropped into the list face (2) · `From ${fromPhp}` without formatPhp (3) · a ⚙ row to
- * `/vendor-dashboard/nowhere` (4).
+ * the medal row drawn on the list face (2).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -25,9 +23,7 @@ import { stripComments } from '@/lib/strip-comments';
 import { routes } from '@/lib/routes';
 import { legacyRedirectTarget } from '@/lib/legacy-redirects';
 import { SUPPLIER_CONSOLE_SEGMENTS } from '@/lib/supplier-console-routes';
-import { serviceCardListLine } from '@/lib/service-card-list-line';
 import { serviceCardsGearRows } from '@/lib/service-cards-gear';
-import { formatPhp } from '@/lib/php';
 import { SETTINGS_ENTRY } from '@/lib/menu-settings';
 
 const WEB = join(import.meta.dirname, '..', '..', '..');
@@ -48,37 +44,31 @@ test('1 · /vendor-dashboard/services is the Service cards page — not a forwar
   assert.match(read('app/vendor-dashboard/services/_components/service-cards-gear.tsx'), /<MenuSettingsButton menu="services"/);
 });
 
-test('2 · the list face is the shipped card pieces, and nothing else', () => {
+test('2 · each card is the actual service card and its row — and nothing else under it', () => {
   const m = read('app/vendor-dashboard/services/_components/services-manager.tsx');
-  const list = m.slice(m.indexOf("{face === 'list' ? ("), m.indexOf(') : services.length === 0 ? ('));
-  assert.ok(list.length > 500, 're-anchor: the list face moved');
-  assert.match(list, /<ServiceCardItem[\s\S]*?layout="row"/, 'the list stopped using the shipped card item');
-  assert.match(list, /action=\{toggleVendorServiceActive\}/, 'the switch is not the shipped toggle');
-  assert.match(list, /remove=\{removeVendorServiceFromList\}/, 'swipe-to-delete left the list');
-  assert.match(list, /<EmptyState Icon=\{Tag\} title="No service cards yet" blurb="Couples book from your cards\." readPermitted \/>/);
+  // The cards are drawn ONCE for both faces: the couple's own card + the shipped row.
+  assert.equal((m.match(/<ServiceCardItem\b/g) ?? []).length, 1, 'the Service cards tab draws its cards with a second copy');
+  assert.match(m, /<ServiceCardView\b[\s\S]*?footer=\{<ServiceCardItemFooter \/>\}/, 'the card is not the couple’s own ServiceCardView');
+  assert.match(m, /action=\{toggleVendorServiceActive\}/, 'the switch is not the shipped toggle');
+  assert.match(m, /remove=\{removeVendorServiceFromList\}/, 'swipe-to-delete left the cards');
+  assert.match(m, /\{showCovHeader && face === 'shop' \? \(/, 'the category headings draw on the Service cards tab');
+  // Under the card on the list face: only the plan's hold.
+  const at = m.indexOf('below={');
+  const below = m.slice(at, m.indexOf('cardBadges.kind', at));
+  assert.ok(below.length > 100, 're-anchor: the list face’s "below" moved');
   for (const [bad, why] of [
     [/<CardLockedMedals\b/, 'locked-badge rows'],
     [/<CardBadgeRow\b/, 'medal rows'],
     [/data-card-meta|assigned to|paxLabel/, 'the "flat · assigned to You · Full reach" line'],
-    [/reach\.label|reachTally/, 'the reach line'],
-  ] as const) assert.doesNotMatch(list, bad, `the Service cards list draws ${why}`);
-  // The reach tally is the Shop face's alone.
-  assert.match(m, /if \(face === 'list'\) return null;\s*const tally = reachTally/, 'the reach tally draws on the list face');
-  // The switch's gate is unchanged: going online still asks the publish gate.
+    [/reach\.label/, 'the reach line'],
+  ] as const) assert.doesNotMatch(below, bad, `the Service cards tab draws ${why}`);
+  assert.match(below, /data-plan-hold="held"/, 'the plan’s hold is hidden on the Service cards tab');
+  assert.match(m, /if \(face === 'list'\) return null;\s*const tally = reachTally/, 'the reach tally draws on the Service cards tab');
+  assert.match(m, /<EmptyState Icon=\{Tag\} title="No service cards yet" blurb="Couples book from your cards\." readPermitted \/>/);
   assert.match(read('app/vendor-dashboard/services/actions.ts'), /export async function toggleVendorServiceActive/);
 });
 
-test('3 · the row’s one line: From ₱ through formatPhp, an offline card says what it needs, never ₱0', () => {
-  assert.equal(serviceCardListLine({ isActive: true, hasPhoto: true, fromPhp: 12000 }), `From ${formatPhp(12000)}`);
-  assert.equal(serviceCardListLine({ isActive: false, hasPhoto: false, fromPhp: 12000 }), 'Add a photo to go online');
-  assert.equal(serviceCardListLine({ isActive: false, hasPhoto: true, fromPhp: null }), 'Add a price to go online');
-  assert.equal(serviceCardListLine({ isActive: true, hasPhoto: true, fromPhp: null }), 'No price set');
-  assert.doesNotMatch(serviceCardListLine({ isActive: true, hasPhoto: true, fromPhp: null }), /₱\s*0/);
-  const m = read('app/vendor-dashboard/services/_components/services-manager.tsx');
-  assert.match(m, /fromPhp: serviceReach\(svc\)\.startsAtPhp/, 'the from-price is not the search’s own pricing function');
-});
-
-test('4 · every ⚙ row is a door to something that ships', () => {
+test('3 · every ⚙ row is a door to something that ships', () => {
   const pageOf = (href: string) => join(WEB, 'app', href.split(/[?#]/)[0]!.replace(/^\//, ''), 'page.tsx');
   const shopMakers = read('app/vendor-dashboard/shop/_components/shop-makers.tsx');
   const rows = serviceCardsGearRows({ bundles: true });
@@ -104,13 +94,4 @@ test('4 · every ⚙ row is a door to something that ships', () => {
   // Bundles only while bundles are on (the page answers 404 otherwise) — never a door to nothing.
   assert.ok(!serviceCardsGearRows({ bundles: false }).some((r) => r.key === 'bundles'), 'Bundles is a door with bundles off');
   assert.match(read('app/vendor-dashboard/services/page.tsx'), /serviceCardsGearRows\(\{ bundles: packageAuthoringEnabled\(\) \}\)/);
-});
-
-test('5 · the switch-only row draws no Edit and no Share — the row itself opens the maker', () => {
-  const row = read('app/vendor-dashboard/services/_components/service-card-menu-row.tsx');
-  assert.match(row, /\{switchOnly \? null : \(\s*<>\s*<ActionButton tone="neutral" icon=\{Pencil\}/, 'Edit draws on the switch-only row');
-  assert.match(row, /\{share && !switchOnly \? \(/, 'the Share sheet mounts on the switch-only row');
-  const item = read('app/vendor-dashboard/services/_components/service-card-item.tsx');
-  assert.match(item, /<ServiceCardMenuRow \{\.\.\.row\} action=\{action\} save=\{save\} switchOnly \/>/);
-  assert.match(read('app/vendor-dashboard/services/_components/service-card-list-face.tsx'), /<Link href=\{href\}/, 'the row face opens nothing');
 });

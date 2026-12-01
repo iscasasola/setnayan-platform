@@ -7,6 +7,7 @@ import { notFound, redirect } from 'next/navigation';
 import { RotateCw } from 'lucide-react';
 import { BackWhenNotRisen } from '../../_components/back-when-not-risen';
 import { BackButton } from '@/app/_components/back-button';
+import { routes } from '@/lib/routes';
 import { ErrorState } from '@/app/_components/states/error-state';
 import { ActionButton } from '@/components/action-button';
 import { createClient } from '@/lib/supabase/server';

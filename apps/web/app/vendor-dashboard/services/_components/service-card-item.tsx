@@ -61,12 +61,6 @@ export type ServiceCardItemProps = {
   windowMs?: number;
   /** The row and the shop-only facts are drawn INSIDE the card (`<ServiceCardItemFooter />` in the face's footer). */
   footInFace?: boolean;
-  /**
-   * 🏷 `row` — the Service cards tab's list (five tabs, owner 1 Dec 2026; drawing frame `cards`): the face is a list row
-   * (photo · name · From ₱) and the Online/Offline switch sits at its right end (`ServiceCardMenuRow switchOnly`).
-   * Same swipe-left Delete, same warning, same Undo — only where the switch sits changes.
-   */
-  layout?: 'card' | 'row';
 };
 
 type FootCtx = {
@@ -90,7 +84,7 @@ export function ServiceCardItemFooter() {
   );
 }
 
-export function ServiceCardItem({ liId, live, nameLower, face, below, row, action, save, deleteRefusal, warningLines, remove, windowMs, footInFace = false, layout = 'card' }: ServiceCardItemProps) {
+export function ServiceCardItem({ liId, live, nameLower, face, below, row, action, save, deleteRefusal, warningLines, remove, windowMs, footInFace = false }: ServiceCardItemProps) {
   const [gone, setGone] = useState(false);
   const [warn, setWarn] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
@@ -135,19 +129,8 @@ export function ServiceCardItem({ liId, live, nameLower, face, below, row, actio
       data-shop-card-live={live ? '1' : '0'}
       data-shop-card-name={nameLower}
       hidden={gone}
-      className={layout === 'row' ? 'group/card isolate scroll-mt-24' : 'group/card isolate scroll-mt-24 space-y-2'}
+      className="group/card isolate scroll-mt-24 space-y-2"
     >
-      {layout === 'row' ? (
-        <div className="flex items-center gap-3 px-4 py-3" data-card-list-row="">
-          <SwipeToDelete label={`Delete ${row.cardName}`} onDelete={onSwipeDelete} radiusClass="rounded-xl" surfaceClass="bg-frame" className="min-w-0 flex-1">
-            {face}
-          </SwipeToDelete>
-          <div className="shrink-0 text-right">
-            <ServiceCardMenuRow {...row} action={action} save={save} switchOnly />
-          </div>
-        </div>
-      ) : (
-      <>
       <CardFoot.Provider value={footInFace ? { row, action, save, below, onDelete: () => onSwipeDelete(() => {}) } : null}>
         <SwipeToDelete label={`Delete ${row.cardName}`} onDelete={onSwipeDelete} radiusClass="rounded-xl" surfaceClass="bg-cream" hover={!footInFace}>
           {face}
@@ -158,8 +141,6 @@ export function ServiceCardItem({ liId, live, nameLower, face, below, row, actio
           <ServiceCardMenuRow {...row} action={action} save={save} />
           {below}
         </>
-      )}
-      </>
       )}
       {refusal ? (
         <p role="alert" className="whitespace-pre-line text-[13px] leading-snug text-[rgb(var(--color-danger))]" data-card-delete-refusal="">

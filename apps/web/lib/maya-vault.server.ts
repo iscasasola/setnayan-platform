@@ -17,6 +17,7 @@ import { cardWords, vaultRedirectUrls } from '@/lib/maya-vault';
 import { MAKER_STORE_TOOLS, isMakerPeriod, makerSku, periodOfSku, toolOfSku, type MakerStoreTool } from '@/lib/supplier-store';
 import { pendingNotice, type MakerCardRail, type MakerPriceNotice, type MakerSubscription } from '@/lib/maker-subscription';
 import { routes } from '@/lib/routes';
+import { orderReferenceOfRrn } from '@/lib/maker-renewals';
 
 /**
  * lib/maya-vault.server.ts — 💳 the card path's database and Maya wiring (owner 2026-12-01, DECISION_LOG 723109bc ·
@@ -75,6 +76,7 @@ export async function readMakerCardRail(): Promise<MakerCardRail> {
 // ── The shop's makers kept by card (the Toolkit page's read) ───────────────
 
 type SubRow = {
+  sub_id: string;
   tool_sku: string;
   period: string;
   auto_renew: boolean;
@@ -94,17 +96,24 @@ export async function readShopMakerSubscriptions(
   vendorProfileId: string,
   nowMs: number = Date.now(),
 ): Promise<Partial<Record<MakerStoreTool, MakerSubscription>> | null> {
-  const [subs, notices] = await Promise.all([
+  const [subs, notices, charges] = await Promise.all([
     admin
       .from('vendor_maker_subscriptions')
-      .select('tool_sku, period, auto_renew, agreed_price_php, grace_until, renewal_off_at, vendor_payment_cards(masked_pan, card_type, state)')
+      .select('sub_id, tool_sku, period, auto_renew, agreed_price_php, grace_until, renewal_off_at, vendor_payment_cards(masked_pan, card_type, state)')
       .eq('vendor_profile_id', vendorProfileId),
     admin
       .from('vendor_maker_price_notices')
       .select('sku_code, old_price_php, new_price_php, effective_at')
       .gt('effective_at', new Date(nowMs).toISOString()),
+    // 🔁 The renewal attempts (PR C): newest first; each subscription keeps the group of its latest renewal.
+    admin
+      .from('vendor_maker_charges')
+      .select('sub_id, renews_order_id, attempt_no, started_by, status, attempted_at, orders!vendor_maker_charges_renews_order_id_fkey(expires_at)')
+      .eq('vendor_profile_id', vendorProfileId)
+      .order('attempted_at', { ascending: false })
+      .limit(40),
   ]);
-  if (subs.error || notices.error) {
+  if (subs.error || notices.error || charges.error) {
     console.error('[maya-vault] subscriptions read refused', subs.error?.message ?? notices.error?.message);
     return null;
   }
@@ -114,6 +123,21 @@ export async function readShopMakerSubscriptions(
     newPrice: Number(n.new_price_php),
     effectiveAt: n.effective_at,
   }));
+  type ChargeRow = { sub_id: string; renews_order_id: string; attempt_no: number; started_by: 'job' | 'supplier'; status: string; attempted_at: string; orders: { expires_at: string | null } | null };
+  const triesOf = (subId: string): { tries: MakerSubscription['tries']; from: string | null } => {
+    const mine = ((charges.data ?? []) as unknown as ChargeRow[]).filter((c) => c.sub_id === subId);
+    const head = mine[0];
+    if (!head) return { tries: [], from: null };
+    const group = mine.filter((c) => c.renews_order_id === head.renews_order_id);
+    if (group.some((c) => c.status === 'paid')) return { tries: [], from: null };
+    return {
+      tries: group
+        .filter((c) => c.status !== 'void')
+        .map((c) => ({ attemptNo: c.attempt_no, startedBy: c.started_by, status: c.status, attemptedAt: c.attempted_at }))
+        .reverse(),
+      from: head.orders?.expires_at ?? null,
+    };
+  };
   const out: Partial<Record<MakerStoreTool, MakerSubscription>> = {};
   for (const r of (subs.data ?? []) as unknown as SubRow[]) {
     const tool = toolOfSku(r.tool_sku);
@@ -131,6 +155,10 @@ export async function readShopMakerSubscriptions(
       graceUntil: r.grace_until,
       renewalOffAt: r.renewal_off_at,
       notice: pendingNotice(allNotices.filter((n) => n.sku === periodSku), agreed, nowMs),
+      ...(() => {
+        const t = triesOf(r.sub_id);
+        return { tries: t.tries, renewingFrom: t.from };
+      })(),
     };
   }
   return out;
@@ -407,7 +435,7 @@ export async function shopOfCard(cardId: string): Promise<string | null> {
 
 /** The shop a maker order belongs to, by its reference. */
 export async function shopOfReference(reference: string): Promise<string | null> {
-  const { data } = await createAdminClient().from('orders').select('vendor_profile_id').eq('reference_code', reference.toUpperCase()).maybeSingle();
+  const { data } = await createAdminClient().from('orders').select('vendor_profile_id').eq('reference_code', orderReferenceOfRrn(reference.toUpperCase())).maybeSingle();
   return (data as { vendor_profile_id?: string | null } | null)?.vendor_profile_id ?? null;
 }
 

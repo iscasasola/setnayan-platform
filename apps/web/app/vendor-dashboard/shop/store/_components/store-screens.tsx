@@ -17,6 +17,7 @@ import {
   renewalPrice,
   type MakerSubscription,
 } from '@/lib/maker-subscription';
+import { MAKER_GRACE_DAYS, nextTryWords, triedDaysWords } from '@/lib/maker-renewals';
 import {
   GRAPH_GROUPS,
   SHELF_LINE,
@@ -747,8 +748,29 @@ function ToolItem({ d, toolKey }: { d: StoreData; toolKey: string }) {
   const sub: MakerSubscription | null = maker && s.kind === 'owned' && !s.trial && s.until ? (d.tools.makerSubs?.[tool.key as MakerStoreTool] ?? null) : null;
   const runsTo = s.kind === 'owned' && s.until ? (dayMonth(s.until) ?? s.until) : '';
   const subPrice = sub && s.kind === 'owned' && s.until ? nextChargeWords(sub, tool.key as MakerStoreTool, d, s.until) : null;
+  // 🔁 A declined renewal (owner f22db349; frames 9, 10): in its 3 days' grace (open), or paused after it.
+  const cardSub: MakerSubscription | null = maker ? (d.tools.makerSubs?.[tool.key as MakerStoreTool] ?? null) : null;
+  const grace = s.kind === 'owned' && s.grace ? s.grace.until : null;
+  const tries = cardSub?.tries ?? [];
+  const pausedCard = !grace && s.kind === 'buy' && isMakerBuy(s) && !s.needsPlan && cardSub !== null && tries.length > 0;
+  const declined = grace !== null || pausedCard;
+  const lastTry = tries.length ? manilaDayWords(tries[tries.length - 1]!.attemptedAt) : '';
+  const nextTry = grace && cardSub?.renewingFrom ? nextTryWords(Date.parse(cardSub.renewingFrom), tries.map((t) => ({ ...t }))) : '';
   const head =
-    trialOpen && s.kind === 'buy' ? (
+    declined && cardSub ? (
+      <>
+        <ToolChip tone="wait">{grace ? 'Payment needed' : 'Paused'}</ToolChip>
+        <b className="mt-2 block text-sn-xl font-semibold leading-tight text-ink" data-store-renewal-declined={grace ? 'grace' : 'paused'}>
+          {grace ? 'Your card was declined' : 'We couldn’t charge your card'}
+        </b>
+        <span className="mt-1 block text-sn-base text-[color:var(--m-slate-2)]">
+          {grace ? `We tried ${cardSub.card} on ${lastTry}. Your bank said no.` : `We tried on ${triedDaysWords(tries.map((t) => ({ ...t })))}.`}
+        </span>
+        <span className="mt-1 block text-sn-base font-semibold text-ink">
+          {grace ? `Open to ${manilaDayWords(grace)}.${nextTry ? ` We try again on ${nextTry}.` : ''}` : 'Pay to open it again. Your designs are kept.'}
+        </span>
+      </>
+    ) : trialOpen && s.kind === 'buy' ? (
       <>
         <b className="block text-sn-3xl font-bold leading-tight text-ink" data-store-trial="available">
           {MAKER_TRIAL_DAYS} days free
@@ -930,7 +952,21 @@ function ToolItem({ d, toolKey }: { d: StoreData; toolKey: string }) {
         </div>
       ) : null}
       <div className="mt-4 flex [&>*]:w-full" data-store-buy="">
-        {sub ? (
+        {declined && cardSub ? (
+          // 🔁 Three ways, at any point in grace or pause (frames 9, 10). 🍎 Web-only like every Toolkit price.
+          <span className="flex flex-wrap items-center gap-3" data-web-only="" data-store-declined-ways="">
+            <StoreOp op="card" fields={{ act: 'retry', tool: tool.key }} tone="brand" main icon={<ReceiptText aria-hidden strokeWidth={1.8} />} label="Try again" data="maker-renewal-retry" />
+            <MakerCardChange tool={tool.key} rail={rail} label="Use another card" />
+            <MakerKeepIt
+              tool={tool.key}
+              title={tool.title}
+              month={makerCatalogPriceWords(tool.key as MakerStoreTool, d.tools, php, false)}
+              year={typeof d.tools.yearPrices?.[tool.key as MakerStoreTool] === 'number' ? perPeriodWords(d.tools.yearPrices![tool.key as MakerStoreTool] as number, 'year', php) : null}
+              label="Pay another way"
+              quiet
+            />
+          </span>
+        ) : sub ? (
           // One tap, no confirm (scope §4: reversible until the period end, so the house rule asks for none).
           <span className="contents" data-web-only="">
             {sub.autoRenew ? (
@@ -1005,6 +1041,12 @@ function ToolItem({ d, toolKey }: { d: StoreData; toolKey: string }) {
                   : priceWord(s),
             },
             ...(trialRuns ? [{ k: 'Status', v: `Free trial to ${trialDayWords(trialRuns)}` }] : []),
+            ...(declined && cardSub
+              ? [
+                  { k: 'Status', v: grace ? `Open to ${manilaDayWords(grace)}, payment needed` : cardSub.renewingFrom ? `Paused since ${manilaDayWords(new Date(Date.parse(cardSub.renewingFrom) + MAKER_GRACE_DAYS * 86_400_000).toISOString())}` : 'Paused' },
+                  { k: 'Renewal', v: tries.length > 1 ? `${cardSub.card}, declined ${tries.length} times` : `${cardSub.card}, declined ${lastTry}` },
+                ]
+              : []),
             ...(sub
               ? [
                   { k: 'Status', v: sub.autoRenew ? `Paid to ${runsTo}` : `Paid to ${runsTo}, renewal off` },
@@ -1018,8 +1060,8 @@ function ToolItem({ d, toolKey }: { d: StoreData; toolKey: string }) {
                   },
                 ]
               : []),
-            ...(trialEnded ? [{ k: 'Status', v: `Paused since ${trialDayWords(trialEnded)}` }, { k: 'Free trial', v: `Used ${trialSpanWords(trialEnded)}` }] : []),
-            ...(sub
+            ...(trialEnded && !declined ? [{ k: 'Status', v: `Paused since ${trialDayWords(trialEnded)}` }, { k: 'Free trial', v: `Used ${trialSpanWords(trialEnded)}` }] : []),
+            ...(sub || declined
               ? []
               : [
                   {
@@ -1037,7 +1079,7 @@ function ToolItem({ d, toolKey }: { d: StoreData; toolKey: string }) {
                   },
                 ]),
             { k: 'Suggested for', v: tags.length ? tags.map((t) => t.label).join(', ') : forWord(tags) },
-            ...(statusWord(a) && !trialRuns && !sub ? [{ k: 'Status', v: statusWord(a)! }] : []),
+            ...(statusWord(a) && !trialRuns && !sub && !declined ? [{ k: 'Status', v: statusWord(a)! }] : []),
           ]}
         />
       </ToolSection>

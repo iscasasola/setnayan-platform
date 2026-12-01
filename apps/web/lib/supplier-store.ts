@@ -445,7 +445,7 @@ export type ToolStatus =
    * (a next month or year is already in review), so the page can offer the next period or say it is coming. `trial`:
    * the term is the maker's free week (its `ends` instant), not a paid one.
    */
-  | { kind: 'owned'; until?: string; renewing?: boolean; trial?: { ends: string } }
+  | { kind: 'owned'; until?: string; renewing?: boolean; trial?: { ends: string }; grace?: { until: string } }
   /**
    * Bought, but the shop is on Free or Verified: locked and kept — "Works again when you subscribe", the plans door, no
    * second Buy. `maker`: a paid maker term on a plan below Pro — "Works again on Pro or Ultra".
@@ -519,6 +519,13 @@ export function toolStatus(key: SpecializedToolKey, f: ToolFacts): ToolStatus {
   if (isMakerStoreTool(key)) return makerStatus(key, f);
   if (f.owned === null || f.subscribed === null) return { kind: 'unread' };
   if (f.owned.has(key)) return f.subscribed ? { kind: 'owned' } : { kind: 'resubscribe' };
+  // 🔁 A declined card renewal inside its 3 days' grace stays open (owner 2026-12-01, f22db349). SQL twin: the
+  // `grace_until > NOW()` OR in `vendor_store_tool_open` (migration 20271374582595).
+  const graceUntil = f.makerSubs?.[key]?.graceUntil;
+  if (graceUntil && Date.parse(graceUntil) > Date.now()) {
+    if (!plan) return { kind: 'resubscribe', maker: true };
+    return { kind: 'owned', grace: { until: graceUntil } };
+  }
   if (f.pending === null || f.prices === null) return { kind: 'unread' };
   if (f.pending.has(key)) return { kind: 'pending' };
   const price = f.prices[key];

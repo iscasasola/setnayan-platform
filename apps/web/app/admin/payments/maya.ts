@@ -4,6 +4,8 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { readMayaGate, mayaSettleDeps } from '@/lib/maya-checkout.server';
 import { resolveMayaVaultConfig } from '@/lib/integration-config';
 import { startMakerSubscriptionForCheckout, vaultCardOfCheckout } from '@/lib/maya-vault.server';
+import { orderReferenceOfRrn } from '@/lib/maker-renewals';
+import { noteRenewalSettle } from '@/lib/maker-renewals.server';
 import { settleMayaPayment, type ApproveOutcome, type MayaSettleResult } from '@/lib/maya-settle';
 import { approvePaymentCore } from './actions';
 
@@ -60,8 +62,13 @@ export async function settleMaya(hint: {
     // settle, the same approval, the same receipt. Once it is approved, the maker renews by itself (frame 7).
     const vaultCard = await vaultCardOfCheckout(hint);
     if (vaultCard) {
-      const result = await settleMayaPayment(mayaSettleDeps(await resolveMayaVaultConfig(), approveMayaPayment), hint);
+      // A renewal attempt's reference is the order's plus "-R<n>" (one per attempt, lib/maker-renewals.ts): what the
+      // order is owed is read by the ORDER's reference; Maya's answer is still judged against the attempt's own.
+      const deps = mayaSettleDeps(await resolveMayaVaultConfig(), approveMayaPayment);
+      const result = await settleMayaPayment({ ...deps, owedNow: (ref) => deps.owedNow(orderReferenceOfRrn(ref)) }, hint);
       if (result.outcome === 'approved' || result.outcome === 'already') await startMakerSubscriptionForCheckout(hint);
+      // 🔁 A renewal attempt (PR C): its charge row follows the verdict.
+      await noteRenewalSettle(hint, result.outcome);
       return result;
     }
     const { config } = await readMayaGate();

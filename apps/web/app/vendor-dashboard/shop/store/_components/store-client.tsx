@@ -503,6 +503,8 @@ export function MakerKeepIt({
   year,
   rail = { open: false },
   thenFrom,
+  label = 'Keep it',
+  quiet = false,
 }: {
   tool: string;
   title: string;
@@ -512,6 +514,9 @@ export function MakerKeepIt({
   rail?: MakerCardRail;
   /** Today's date (ISO) — the day each later period renews on. */
   thenFrom?: string;
+  /** The opening press: "Keep it" (frame 4), or "Pay another way" beside Try again (frames 9, 10). */
+  label?: string;
+  quiet?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [period, setPeriod] = useState<'month' | 'year'>('month');
@@ -529,7 +534,7 @@ export function MakerKeepIt({
   ];
   return (
     <>
-      <ActionButton tone="brand" main icon={<ArrowRight aria-hidden strokeWidth={2} />} label="Keep it" onClick={() => setOpen(true)} className="w-full" tour="maker-keep-it" />
+      <ActionButton tone={quiet ? 'neutral' : 'brand'} main={!quiet} quiet={quiet} icon={<ArrowRight aria-hidden strokeWidth={2} />} label={label} onClick={() => setOpen(true)} className={quiet ? 'flex-none' : 'w-full'} tour="maker-keep-it" />
       <Sheet
         open={open}
         onClose={() => setOpen(false)}

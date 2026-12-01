@@ -51,6 +51,7 @@ import { readMakerCardRail, removeShopCard, setMakerRenewal, startCardSave, type
 import { renewalOffToast } from '@/lib/maker-subscription';
 import { siteOrigin } from '@/lib/site-origin';
 import { settleMaya } from '@/app/admin/payments/maya';
+import { retryMakerRenewalNow } from '@/app/admin/payments/maker-renewals';
 
 /**
  * 🛍 THE STORE'S ONE SERVER ACTION (owner 23 Nov 2026; drawing specs `prototypes/supplier_store_graphs_badges_2026-11-23/`).
@@ -411,6 +412,7 @@ async function startTrial(formData: FormData, who: { userId: string; shopId: str
  *   save     — Change / Use another card: link a new card; once verified it replaces the old on every maker.
  *   off · on — Turn off renewal (one tap, open to the end of what was paid, nothing more charged) · Turn it back on.
  *   remove   — Remove the card, only once nothing renews on it.
+ *   retry    — 🔁 Try again after a declined renewal (PR C): charge the saved card now, 3DS allowed.
  * 🍎 Web-only like every Toolkit price. Inert while `maya_vault_enabled` is off: pay and save refuse, off/on/remove
  * touch only rows that exist.
  */
@@ -438,6 +440,21 @@ async function cardOp(formData: FormData, who: { userId: string; shopId: string;
     if (res === 'error') return err('Couldn’t remove the card just now. Try again.');
     revalidatePath(itemPath);
     return ok('Card removed.');
+  }
+  if (act === 'retry') {
+    // 🔁 Try again (frames 9, 10; owner f22db349): the supplier is here, so Maya may ask for 3DS. Never a second
+    // charge — every earlier attempt is asked about first (lib/maker-renewals.server.ts).
+    const res = await retryMakerRenewalNow(who.shopId, key);
+    revalidateStore();
+    revalidatePath(itemPath);
+    if (res.kind === 'redirect') redirect(res.url);
+    if (res.kind === 'paid') return ok('Paid. It renews by itself — turn that off anytime on this page.');
+    if (res.kind === 'declined') return err('Your card was declined again. Nothing was charged — use another card or pay another way.');
+    if (res.kind === 'not_due') return ok('Nothing is due. It is already paid.');
+    if (res.kind === 'closed' && res.why === 'rail_off') return err('Card payments are not open just now. Pay another way — nothing was charged.');
+    if (res.kind === 'closed' && res.why === 'no_plan') return err(`${MAKER_NEEDS_PLAN_WORDS}. Choose a plan first — nothing was charged.`);
+    if (res.kind === 'closed') return err('Couldn’t charge your card just now. Nothing was charged — try again.');
+    return ok('Checking your payment with Maya. This page updates once it is confirmed.');
   }
   if (act !== 'pay' && act !== 'save') return err('Nothing to do.');
 

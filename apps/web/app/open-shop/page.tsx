@@ -12,6 +12,8 @@ import { fetchVendorServicePickerVocab } from '@/lib/vendor-service-vocab';
 import { getVendorServableEventTypes } from '@/lib/event-types-db';
 import { displayUrlForStoredAsset } from '@/lib/uploads';
 import { OpenShopWizard } from './_components/open-shop-wizard';
+import { venueServiceKeys } from '@/lib/venue-size';
+import { getTaxonomy } from '@/lib/taxonomy-db';
 import { getServicePickerSpecialties, getServicePickerTree } from '@/lib/service-picker-tree.server';
 import { readBookingFeeJoinSchedule } from '@/lib/booking-fee-disclosure.server';
 import { bookingFeeJoinDisclosure } from '@/lib/booking-fee-disclosure';
@@ -219,6 +221,10 @@ async function OpenShopStreamed({
   // ③ Each service's specialties — the CHIP-shaped refinements of its own schema, through the ONE read every door into
   // the Add-a-service picker shares (`getServicePickerSpecialties`, ruling 5820). Fail-soft: no schema = no chips.
   const specialties = await getServicePickerSpecialties(supabase, serviceTree);
+  // 📏 The main services that make the shop a VENUE — the server's own derivation (`vendorCategoryForLeaf`), so the door
+  // asks a room of exactly the shops the basic-setup hold counts one for (controller 1 Dec 2026). The taxonomy read is
+  // the one the picker tree already made (cached); a failed read falls back to the code map, never to "no venues".
+  const venueServices = venueServiceKeys(serviceTree, (await getTaxonomy().catch(() => null)) ?? { tileCoarseCategory: {} });
   // The signed-in account's own name — shown read-only on step 4 rather than
   // asked (owner 2026-08-10). Fail-soft: null keeps the field editable, which is
   // the right behaviour for an account that has no display name yet.
@@ -293,6 +299,7 @@ async function OpenShopStreamed({
       feeNotice={feeNotice}
       serviceLabels={serviceLabels}
       serviceTree={serviceTree}
+      venueServices={venueServices}
       accountName={accountName}
       // 🔁 F-W1-13: who this page was drawn for, and whether the company email below is the ACCOUNT's (no shop email
       // on record) — so an account change redraws the account's boxes, and the server re-reads an untouched prefill.

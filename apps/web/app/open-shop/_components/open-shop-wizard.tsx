@@ -53,7 +53,7 @@ import {
   TRUSTED_PARTNERS,
   YOUR_PAGE_HEAD,
   SELF_SERVE_CHECK_NOTE,
-  SELF_SERVE_FACTS,
+  selfServeFactsFor,
   SELF_SERVE_LATER,
   checkFactEmpty,
   checkRows,
@@ -102,6 +102,8 @@ import { COORDINATOR_TRADE_SERVICES, firstCoordinationPick } from '@/lib/coordin
 import '@/app/vendor-dashboard/_components/supplier-look.css';
 import { useOpenShopHead } from './open-shop-layer';
 import { InBusinessSinceInput } from '@/app/_components/in-business-since-input';
+import { VenueSizeFields } from '@/app/_components/venue-size-fields';
+import { parseVenueSize, venueSizeLine } from '@/lib/venue-size';
 import { IN_BUSINESS_SINCE_HELP, IN_BUSINESS_SINCE_LABEL, inBusinessSinceLine, parseInBusinessSince } from '@/lib/in-business-since';
 
 /**
@@ -166,6 +168,7 @@ const SHEET_TITLE: Partial<Record<CheckFact, string>> = {
   contact: 'Contact person',
   number: 'Contact number',
   since: IN_BUSINESS_SINCE_LABEL,
+  room: 'Room size & capacity',
 };
 
 export function OpenShopWizard({
@@ -197,6 +200,7 @@ export function OpenShopWizard({
   accountKey = 'guest',
   prefilledAccountEmail = null,
   invitedBy = null,
+  venueServices = ['venue'],
 }: {
   /**
    * 🤝 The shop whose invite link opened this setup (Invite a supplier v3, owner 16 Nov): one "Invited by <shop>" line
@@ -285,6 +289,9 @@ export function OpenShopWizard({
    * `the-app-supplier-door-names-no-price.test.ts`.
    */
   storeShell?: boolean;
+  /** 📏 The main-service keys that make this shop a VENUE (`venueServiceKeys`, the server's own derivation) — those
+   *  shops are asked their room on Check your shop (controller 1 Dec 2026). */
+  venueServices?: readonly string[];
   /** The signed-in account's own name. Shown READ-ONLY when present (owner
    *  2026-08-10: "your name (automatic from their account)") — presented, not
    *  asked. Falls back to an editable input when the account has none, because
@@ -462,6 +469,9 @@ export function OpenShopWizard({
   // 🗓 "In business since" as typed (owner 1 Dec 2026, "Ask it in signup" — DECISION_LOG 48fb86cf): the basic-setup
   // hold counts it, so the door asks it on Check your shop and a missing year holds Continue.
   const [since, setSince] = useState(defaults.inBusinessSince ?? '');
+  // 📏 A venue's room as typed (controller 1 Dec 2026 — the same lock-out, closed for venues). Only the row's answer is
+  // kept here; the four boxes stay uncontrolled like every other box on the door.
+  const [room, setRoom] = useState<Record<string, string>>({});
   // F-W1-13: a different account → "Contact" in the glance follows it (the box itself is remounted by `accountKey`).
   const seenAccount = useRef(accountKey);
   useEffect(() => {
@@ -500,6 +510,8 @@ export function OpenShopWizard({
   useFitRow(eventsBulkRef);
 
   const serviceLabel = pickedLabel ?? (service ? (savedServiceLabel ?? serviceLabels?.[service] ?? null) : null);
+  // 📏 A venue's main service puts the room row on the list (controller 1 Dec 2026); every other shop never sees it.
+  const selfFacts = selfServeFactsFor(!!service && venueServices.includes(service));
   /** Every picked service, the main first (`PickedService` — key + name). */
   const picked: PickedService[] = service ? [{ key: service, label: serviceLabel ?? service }, ...added] : [];
   /** ② The picks hold more than Free does — Continue explains the plans first. */
@@ -604,6 +616,12 @@ export function OpenShopWizard({
       return null;
     }
     // 🗓 The writer's own range (`parseInBusinessSince`) — the server refuses the same.
+    if (fact === 'room') {
+      // Your details' own parse (`parseVenueSize`); at the door the pair is REQUIRED — the hold counts it.
+      const parsed = parseVenueSize((k) => boxEl(k)?.value ?? null);
+      if (!parsed.ok) return parsed.error;
+      return parsed.value.venue_width_m === null ? OPEN_SHOP_ERRORS.venueSize : null;
+    }
     if (fact === 'since') {
       return parseInBusinessSince(readBox('in_business_since_year'), new Date().getFullYear()) ? null : OPEN_SHOP_ERRORS.inBusinessSince;
     }
@@ -627,7 +645,7 @@ export function OpenShopWizard({
       return null;
     }
     if (n === CHECK_STEP) {
-      for (const f of SELF_SERVE_FACTS) {
+      for (const f of selfFacts) {
         const err = validateFact(f);
         if (err) return err;
       }
@@ -852,6 +870,12 @@ export function OpenShopWizard({
           email: read('contact_email'),
           name: read('contact_name'),
           since: read('in_business_since_year'),
+          room: {
+            w: read('venue_width_m'),
+            l: read('venue_length_m'),
+            min: read('capacity_min'),
+            max: read('capacity_max'),
+          },
           address,
           // The address box's own hidden field (`AddressPreview` renders it, not this file).
           ...(at && 'atSubmit' in at ? { atSubmit: true, slug: formRef.current?.querySelector<HTMLInputElement>('input[name="business_slug"]')?.value ?? '' } : {}),
@@ -883,6 +907,11 @@ export function OpenShopWizard({
       const el = formRef.current?.elements.namedItem(name) as HTMLInputElement | null;
       if (el && value && !el.readOnly) el.value = value;
     };
+    const restoreRoom = (r: NonNullable<typeof d.room>) => {
+      const boxes = { venue_width_m: r.w, venue_length_m: r.l, capacity_min: r.min, capacity_max: r.max };
+      for (const [name, value] of Object.entries(boxes)) write(name, value);
+      setRoom(boxes);
+    };
     if (boxesOnly) {
       // No remount: every picked/controlled value is still in state (the pin stays confirmed). Only the boxes the
       // form owns are written back.
@@ -890,6 +919,7 @@ export function OpenShopWizard({
       write('contact_position', d.position);
       write('contact_name', d.name ?? '');
       write('in_business_since_year', d.since ?? '');
+      if (d.room) restoreRoom(d.room);
       return;
     }
     if (d.shopName) setShopName(d.shopName);
@@ -919,6 +949,7 @@ export function OpenShopWizard({
       write('contact_name', d.name);
       setWho(d.name);
     }
+    if (d.room) restoreRoom(d.room);
     if (d.since) {
       write('in_business_since_year', d.since);
       setSince(d.since);
@@ -1065,7 +1096,7 @@ export function OpenShopWizard({
   );
   const eventLabels = eventTypeOptions.filter((e) => activeEvents.includes(e.key)).map((e) => e.label);
   const rows = checkRows(
-    SELF_SERVE_FACTS,
+    selfFacts,
     {
       name: shopName.trim() || null,
       categories: categoryLabels.length ? categoryLabels.join(' · ') : null,
@@ -1074,6 +1105,7 @@ export function OpenShopWizard({
       contact: who.trim() || null,
       number: phoneOk ? `+63 ${formatPhoneDigits(phoneDigits)}` : null,
       since: sinceLine,
+      room: venueSizeLine(room, formatCount),
       pay: null,
     },
     SELF_SERVE_LATER,
@@ -1086,7 +1118,7 @@ export function OpenShopWizard({
    * form, hidden while closed, and the open one is drawn as the sheet — fixed to the bottom of the screen.
    */
   const inSheet = (fact: CheckFact) => step === CHECK_STEP && sheet === fact;
-  const orderOf = (fact: CheckFact) => 10 + 2 * Math.max(0, SELF_SERVE_FACTS.indexOf(fact));
+  const orderOf = (fact: CheckFact) => 10 + 2 * Math.max(0, selfFacts.indexOf(fact));
   const sheetClass =
     'fixed inset-x-0 bottom-[var(--sn-keyboard-h,0px)] z-[var(--sn-z-panel)] mx-auto max-h-[calc(88dvh-var(--sn-keyboard-h,0px))] w-full max-w-[620px] space-y-4 overflow-y-auto overscroll-contain rounded-t-[var(--m-r-lg)] pl-[max(1rem,var(--sn-safe-l))] pr-[max(1rem,var(--sn-safe-r))] pb-[calc(16px+env(safe-area-inset-bottom))] pt-3';
   const sheetStyle = (fact: CheckFact): React.CSSProperties | undefined =>
@@ -1104,6 +1136,7 @@ export function OpenShopWizard({
     where: 'Type your address; the pin follows.',
     contact: 'Who couples will talk to.',
     since: `${IN_BUSINESS_SINCE_HELP}.`,
+    room: 'The rectangle that best fits your function room, in metres.',
   };
   /** The head every fact sheet wears: the grab bar, its name and line. Save is at its foot (`sheetFoot`). */
   const sheetHead = (fact: CheckFact) =>
@@ -1762,6 +1795,29 @@ export function OpenShopWizard({
                 {fieldError('in_business_since_year')}
               </label>
               {sheetFoot('since')}
+            </div>
+
+            {/* ③ Room size & capacity — a VENUE's own sheet (controller 1 Dec 2026: the checklist counts it for a venue,
+                so a new venue was locked out of Shop). The SAME boxes Your details draws (`VenueSizeFields`). */}
+            <div
+              className={inSheet('room') ? sheetClass : 'hidden'}
+              style={sheetStyle('room')}
+              data-onboarding-fact="room" {...sheetProps('room')}
+            >
+              {sheetHead('room')}
+              <div className="block max-w-[620px] space-y-1">
+                <VenueSizeFields
+                  widthId="open-shop-venue_size"
+                  onInput={(e) => {
+                    const { name, value } = e.currentTarget;
+                    setRoom((r) => ({ ...r, [name]: value }));
+                  }}
+                  invalid={Boolean(errorFor('venue_size'))}
+                  describedBy={describedBy('venue_size')}
+                />
+                {fieldError('venue_size')}
+              </div>
+              {sheetFoot('room')}
             </div>
 
             {/* 2 · Create your account (SECOND) — signed out, the email + password open in place once "Continue with

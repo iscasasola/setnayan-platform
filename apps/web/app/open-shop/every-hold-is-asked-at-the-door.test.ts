@@ -8,11 +8,10 @@
  * two real outside shops on prod both stalled on day 1 with 0 service cards and the year NULL.
  *
  * THE PROPERTY (not a phrasing): take every checklist key that HOLDS a page (not in `NOT_A_HOLD`), for any shop —
- * a venue's extra row included. Each one is either
- *   · ASKED by the door: a box the wizard mounts posts it (`name="<field>"` in the file that draws it), and
- *     `becomeVendor` reads that field and writes the key's column; or
- *   · on `NOT_ASKED_YET` with its reason — a list that may only SHRINK, so a new hold with no question can't be added.
- * A new checklist key that holds a page and is neither fails here, by name.
+ * a venue's extra row included. Each one is ASKED by the door: a box the wizard mounts posts it (`name="<field>"` in
+ * the file that draws it), and `becomeVendor` reads that field and writes the key's column. NO EXCEPTIONS (controller,
+ * 1 Dec 2026: a venue's "Room size & capacity" was the same lock-out, and is asked at the door too). A new checklist key
+ * that holds a page and is not asked fails here, by name.
  *
  * EXECUTED too: a shop whose ONLY missing step is the year (the two prod shops, and anyone who opened before this
  * fix) is held, and the way out is open — Today (the setup steps) and Your details (where the year is typed); Shop and
@@ -26,6 +25,9 @@ import { join } from 'node:path';
 import { stripComments } from '@/lib/strip-comments';
 import { businessProfileChecklist, type VendorProfileRow } from '@/lib/vendor-profile';
 import { NOT_A_HOLD, basicSetupHoldOf, pageIsHeld } from '@/lib/basic-setup-gate';
+import { VENUE_SIZE_ERRORS, parseVenueSize, venueServiceKeys } from '@/lib/venue-size';
+import { OPEN_SHOP_ERRORS } from '@/lib/open-shop-validation';
+import { openShopErrorField } from '@/lib/open-shop-error-field';
 
 const WEB = join(__dirname, '..', '..');
 const read = (rel: string) => stripComments(readFileSync(join(WEB, rel), 'utf8'));
@@ -48,17 +50,16 @@ const ASKED_AT_THE_DOOR: Readonly<Record<string, { file: string; mount: string |
     field: 'in_business_since_year',
     column: 'in_business_since_year',
   },
+  // 📏 A venue's room: the four boxes are posted as `name={name}` from `box('venue_width_m', …)`, and read through the
+  // ONE parse Your details uses (`parseVenueSize`) — checked in its own test below.
+  venue_size: {
+    file: 'app/_components/venue-size-fields.tsx',
+    mount: 'VenueSizeFields',
+    field: 'venue_width_m',
+    column: 'venue_width_m',
+  },
 };
-
-/**
- * Holds the door does not ask yet — each with its reason. ONLY SHRINKS: remove a key the day the door asks it (or the
- * day it stops holding a page). Adding one here is not a fix; asking it at the door is.
- */
-const NOT_ASKED_YET: Readonly<Record<string, string>> = {
-  // Only a venue's shop has this row. A venue opened at the door is held until its room size is set on Your details.
-  // Raised to the controller with this PR (asking room size at signup is not ruled) — not part of "Ask it in signup".
-  venue_size: 'venue-only room size — asking it at signup awaits a ruling',
-};
+const VIA_PARSE: ReadonlySet<string> = new Set(['venue_size']);
 
 /** Every checklist key that exists for SOME shop: a plain shop's, plus the venue's extra row. */
 function everyChecklistKey(): string[] {
@@ -67,28 +68,24 @@ function everyChecklistKey(): string[] {
   return Array.from(new Set([...plain, ...venue]));
 }
 
-test('every checklist key that holds a page is asked at the door (or named on the shrinking list)', () => {
+test('every checklist key that holds a page is asked at the door — no exceptions', () => {
   const holds = everyChecklistKey().filter((k) => !NOT_A_HOLD.has(k));
-  assert.ok(holds.length >= 7, `anti-vacuity: only ${holds.length} holding keys found`);
-  assert.ok(holds.includes('in_business_since_year'), 'the year no longer holds — re-read this guard');
+  assert.ok(holds.length >= 8, `anti-vacuity: only ${holds.length} holding keys found`);
+  assert.ok(holds.includes('in_business_since_year') && holds.includes('venue_size'), 'a known hold vanished — re-read this guard');
   for (const key of holds) {
     assert.ok(
-      ASKED_AT_THE_DOOR[key] || NOT_ASKED_YET[key],
+      ASKED_AT_THE_DOOR[key],
       `"${key}" holds a supplier's pages (lib/basic-setup-gate.ts) but the open-shop door never asks it — every new shop opens locked out. Ask it at the door.`,
     );
   }
-  for (const key of Object.keys(NOT_ASKED_YET)) {
-    assert.ok(holds.includes(key), `"${key}" no longer holds a page — take it off NOT_ASKED_YET`);
-    assert.ok(!ASKED_AT_THE_DOOR[key], `"${key}" is asked now — take it off NOT_ASKED_YET`);
-  }
-  assert.ok(Object.keys(NOT_ASKED_YET).length <= 1, 'NOT_ASKED_YET only shrinks');
 });
 
 test('each asked step is a real box the wizard mounts, and becomeVendor reads it and writes its column', () => {
   for (const [key, ask] of Object.entries(ASKED_AT_THE_DOOR)) {
     const src = read(ask.file);
-    assert.match(src, new RegExp(`name="${ask.field}"`), `${key}: ${ask.file} posts no ${ask.field}`);
     if (ask.mount) assert.match(WIZARD, new RegExp(`<${ask.mount}\\b`), `${key}: the wizard no longer mounts <${ask.mount}>`);
+    if (VIA_PARSE.has(key)) continue; // checked in its own test below
+    assert.match(src, new RegExp(`name="${ask.field}"`), `${key}: ${ask.file} posts no ${ask.field}`);
     assert.match(ACTIONS, new RegExp(`formData\\.get\\('${ask.field}'\\)`), `${key}: becomeVendor never reads ${ask.field}`);
     assert.match(ACTIONS, new RegExp(`\\b${ask.column}\\b\\s*[:=,]|patch\\.${ask.column}\\s*=`), `${key}: becomeVendor never writes ${ask.column}`);
   }
@@ -112,4 +109,53 @@ test('a shop that opened before this fix — only the year missing — is held, 
   assert.equal(basicSetupHoldOf({ measured: true, canManage: true, verified: false, checklist: { items: done, complete: false } }), null);
   // Your details draws the year with the same box the door uses.
   assert.match(read('app/vendor-dashboard/shop/_components/editable-row.tsx'), /case 'in_business_since_year':[\s\S]{0,400}<InBusinessSinceInput\b/);
+});
+
+test('a venue is asked its room at the door, with Your details’ own boxes and parse — required there', () => {
+  const fields = read('app/_components/venue-size-fields.tsx');
+  const lib = read('lib/venue-size.ts');
+  assert.match(fields, /name=\{name\}/);
+  for (const f of ['venue_width_m', 'venue_length_m', 'capacity_min', 'capacity_max']) {
+    assert.match(fields, new RegExp(`box\\('${f}'`), `the room boxes post no ${f}`);
+    assert.match(lib, new RegExp(`get\\('${f}'\\)|${f}: `), `parseVenueSize never reads ${f}`);
+  }
+  // The door: a venue (its services lead with 'venue') must give the pair; the parse is the shared one; the patch writes it.
+  assert.match(ACTIONS, /const isVenue = coarseService === 'venue';/);
+  assert.match(ACTIONS, /parseVenueSize\(\(k\) => formData\.get\(k\)\)/);
+  assert.match(ACTIONS, /OPEN_SHOP_ERRORS\.venueSize/);
+  assert.match(ACTIONS, /if \(room\?\.ok\) \{\s*for \(const \[col, v\] of Object\.entries\(room\.value\)\) if \(v !== null\) patch\[col\] = v;/);
+  // Your details saves through the same parse.
+  assert.match(read('app/vendor-dashboard/actions.ts'), /case 'venue_size': \{[\s\S]{0,400}parseVenueSize\(/);
+  assert.match(read('app/vendor-dashboard/shop/_components/editable-row.tsx'), /case 'venue_size':[\s\S]{0,400}<VenueSizeFields\b/);
+  // The browser: the room row is asked of venues only, and holds Continue until the pair is in.
+  assert.match(WIZARD, /if \(fact === 'room'\) \{[\s\S]{0,300}parseVenueSize\([\s\S]{0,200}OPEN_SHOP_ERRORS\.venueSize/);
+  // The page tells the wizard which main services are venues by the server's own derivation.
+  assert.match(read('app/open-shop/page.tsx'), /venueServices=\{venueServices\}/);
+});
+
+test('the room parse: the pair or nothing, sizes up to 500 m, whole guest counts, smallest first', () => {
+  const get = (o: Record<string, string>) => (k: string) => o[k] ?? null;
+  assert.deepEqual(parseVenueSize(get({ venue_width_m: '20', venue_length_m: '30.5', capacity_max: '300' })), {
+    ok: true,
+    value: { venue_width_m: 20, venue_length_m: 30.5, capacity_min: null, capacity_max: 300 },
+  });
+  assert.equal(parseVenueSize(get({})).ok, true, 'Your details may clear the room — the door adds the requirement');
+  assert.deepEqual(parseVenueSize(get({ venue_width_m: '20' })), { ok: false, error: VENUE_SIZE_ERRORS.pair });
+  assert.deepEqual(parseVenueSize(get({ venue_width_m: '501', venue_length_m: '2' })), { ok: false, error: VENUE_SIZE_ERRORS.size });
+  assert.deepEqual(parseVenueSize(get({ venue_width_m: '2', venue_length_m: '2', capacity_min: '1.5' })), { ok: false, error: VENUE_SIZE_ERRORS.guests });
+  assert.deepEqual(parseVenueSize(get({ venue_width_m: '2', venue_length_m: '2', capacity_min: '9', capacity_max: '3' })), { ok: false, error: VENUE_SIZE_ERRORS.order });
+  // Every refusal the door can send about the room is drawn under the room boxes, on Check your shop.
+  for (const e of [...Object.values(VENUE_SIZE_ERRORS), OPEN_SHOP_ERRORS.venueSize]) assert.equal(openShopErrorField(e), 'venue_size', e);
+  // The venue keys: 'venue' itself, and a leaf the code map calls a venue — by the server's own derivation.
+  const keys = venueServiceKeys([{ branches: [{ leaves: [{ canonicalService: 'function_hall', tileId: 'x' }, { canonicalService: 'florist', tileId: 'y' }] }] }], { tileCoarseCategory: {} });
+  assert.ok(keys.includes('venue') && keys.includes('function_hall') && !keys.includes('florist'), keys.join(','));
+});
+
+test('a venue opened before this fix — only its room missing — is held, and Your details is its way out', () => {
+  const venue = businessProfileChecklist({ services: ['venue'] } as unknown as VendorProfileRow);
+  const items = venue.items.map((i) => ({ ...i, ok: i.key !== 'venue_size' && i.key !== 'logo' }));
+  const hold = basicSetupHoldOf({ measured: true, canManage: true, verified: false, checklist: { items, complete: false } });
+  assert.deepEqual(hold?.missing, ['venue_size']);
+  assert.equal(pageIsHeld('/vendor-dashboard/profile', hold), false);
+  assert.equal(pageIsHeld('/vendor-dashboard/shop', hold), true);
 });

@@ -62,6 +62,8 @@ export type OpenShopDraft = {
   address?: string;
   /** 🗓 "In business since" as typed (owner 1 Dec 2026, "Ask it in signup") — four digits only. Optional. */
   since?: string;
+  /** 📏 A venue's room as typed (controller 1 Dec 2026) — width · length · seats from · up to, digits only. Optional. */
+  room?: { w: string; l: string; min: string; max: string };
   /** 🧺 The services added under the main (owner 2026-11-06, prototype v7/v8) — `events: null` = "Same events as the
    *  main". Optional: an older draft has none. Keys only; the server re-resolves every one on submit. */
   added?: { key: string; label: string; events: string[] | null }[];
@@ -142,6 +144,7 @@ export function serializeOpenShopDraft(d: OpenShopDraftInput, now: number = Date
     ...(d.name ? { name: str(d.name, MAX.name) } : {}),
     ...(d.address ? { address: str(d.address, MAX.address) } : {}),
     ...(sinceOf(d.since) ? { since: sinceOf(d.since) } : {}),
+    ...(roomOf(d.room) ? { room: roomOf(d.room)! } : {}),
     ...(d.added && d.added.length ? { added: addedList(d.added) } : {}),
     ...(d.evOff && Object.keys(d.evOff).length ? { evOff: listMap(d.evOff) } : {}),
     ...(d.specialties && Object.keys(d.specialties).length ? { specialties: specialtyMap(d.specialties) } : {}),
@@ -189,6 +192,7 @@ export function parseOpenShopDraft(raw: string | null | undefined, now: number =
     ...(typeof d.name === 'string' && d.name ? { name: d.name.slice(0, MAX.name) } : {}),
     ...(typeof d.address === 'string' && d.address ? { address: d.address.slice(0, MAX.address) } : {}),
     ...(sinceOf(d.since) ? { since: sinceOf(d.since) } : {}),
+    ...(roomOf(d.room) ? { room: roomOf(d.room)! } : {}),
     ...(Array.isArray(d.added) && d.added.length ? { added: addedList(d.added) } : {}),
     ...(d.evOff && typeof d.evOff === 'object' ? { evOff: listMap(d.evOff) } : {}),
     ...(d.specialties && typeof d.specialties === 'object' ? { specialties: specialtyMap(d.specialties) } : {}),
@@ -200,6 +204,15 @@ export function parseOpenShopDraft(raw: string | null | undefined, now: number =
 /** The typed year, shape-checked both ways — four digits or nothing (the server's `parseInBusinessSince` judges it). */
 function sinceOf(v: unknown): string {
   return typeof v === 'string' && /^\d{4}$/.test(v.trim()) ? v.trim() : '';
+}
+
+/** The typed room, shape-checked both ways — numbers only; null when every box is empty. */
+function roomOf(v: unknown): NonNullable<OpenShopDraft['room']> | null {
+  if (!v || typeof v !== 'object') return null;
+  const r = v as Record<string, unknown>;
+  const num = (x: unknown) => (typeof x === 'string' && /^\d{1,6}(\.\d{1,2})?$/.test(x.trim()) ? x.trim() : '');
+  const room = { w: num(r.w), l: num(r.l), min: num(r.min), max: num(r.max) };
+  return room.w || room.l || room.min || room.max ? room : null;
 }
 
 /** The first card, shape-checked both ways — a name, digits for the price, one of the three ways. */

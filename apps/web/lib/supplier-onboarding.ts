@@ -110,7 +110,7 @@ export const LOOKS_RIGHT = 'Looks right';
  * Every fact a "Your shop" list can draw. Each door draws its own subset in the drawing's order: Door B/C
  * (`SELF_SERVE_FACTS`, PB3) and Door A (P3 — the couple's record, with what was booked and how they pay).
  */
-export const CHECK_FACTS = ['name', 'categories', 'events', 'where', 'contact', 'number', 'since', 'package', 'pay'] as const;
+export const CHECK_FACTS = ['name', 'categories', 'events', 'where', 'contact', 'number', 'since', 'room', 'package', 'pay'] as const;
 export type CheckFact = (typeof CHECK_FACTS)[number];
 
 /** The row labels — the drawing's short words (PB3 / P3), not the old step titles. */
@@ -123,6 +123,8 @@ export const CHECK_FACT_LABEL: Readonly<Record<CheckFact, string>> = {
   number: 'Number',
   // 🗓 Owner 1 Dec 2026, "Ask it in signup" (DECISION_LOG 48fb86cf): the year the basic-setup hold counts.
   since: IN_BUSINESS_SINCE_LABEL,
+  // 📏 A venue's room (controller 1 Dec 2026, the same lock-out closed for venues): the checklist's venue-only row.
+  room: 'Room size',
   package: 'Booked',
   pay: 'They pay you',
 };
@@ -133,6 +135,7 @@ export const CHECK_FACT_EMPTY: Readonly<Partial<Record<CheckFact, string>>> = {
   where: 'Add your address',
   number: 'Add a number',
   since: 'Add the year you started',
+  room: 'Add your room size',
   pay: 'GCash, bank or cash',
 };
 export const checkFactEmpty = (fact: CheckFact) => CHECK_FACT_EMPTY[fact] ?? 'Add';
@@ -144,7 +147,16 @@ export const checkFactEmpty = (fact: CheckFact) => CHECK_FACT_EMPTY[fact] ?? 'Ad
  * basic-setup hold (`lib/basic-setup-gate.ts`) counts it, and a door that never asked it locked every new shop out of
  * its own Shop page.
  */
-export const SELF_SERVE_FACTS: readonly CheckFact[] = ['name', 'categories', 'events', 'where', 'contact', 'number', 'since', 'pay'];
+export const SELF_SERVE_FACTS: readonly CheckFact[] = ['name', 'categories', 'events', 'where', 'contact', 'number', 'since', 'room', 'pay'];
+/**
+ * 📏 Rows drawn ONLY for a venue (controller 1 Dec 2026): "Room size & capacity" is on the checklist only when the
+ * shop's services hold 'venue' (`businessProfileChecklist`), so the door asks it only then — required, because the
+ * basic-setup hold counts it. Every other shop never sees the row.
+ */
+export const VENUE_ONLY_FACTS: readonly CheckFact[] = ['room'];
+/** The self-serve rows THIS shop is asked: every row, less the venue-only ones when its main service is not a venue. */
+export const selfServeFactsFor = (isVenue: boolean): readonly CheckFact[] =>
+  isVenue ? SELF_SERVE_FACTS : SELF_SERVE_FACTS.filter((f) => !VENUE_ONLY_FACTS.includes(f));
 /** The self-serve rows that never hold Continue. */
 export const SELF_SERVE_LATER: readonly CheckFact[] = ['pay'];
 /** PB3's line under the list. */
@@ -184,6 +196,7 @@ export const FIELD_FACT: Readonly<Record<string, CheckFact>> = {
   location: 'where',
   contact_phone: 'number',
   in_business_since_year: 'since',
+  venue_size: 'room',
 };
 
 /* ───────────────────────── ③ the first service card ───────────────────────── */

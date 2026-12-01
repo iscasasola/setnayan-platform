@@ -4,6 +4,7 @@ import { isStoreShellRequest } from '@/lib/request-platform';
 import { CHECK_INBOX_FLAG, parkSentTo } from '@/lib/open-shop-sent-to';
 import { parseSupplierPlan, planOfferPath } from '@/lib/supplier-plan-offer';
 import { fairPresentationRefusal } from '@/lib/fair-presentation.server';
+import { parseVenueSize } from '@/lib/venue-size';
 import { parseInBusinessSince } from '@/lib/in-business-since';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -422,6 +423,14 @@ export async function becomeVendor(formData: FormData): Promise<void> {
   // Shop page. Same range as the writer below (`parseInBusinessSince`).
   if (!parseInBusinessSince(formData.get('in_business_since_year'), new Date().getFullYear()))
     redirect('/open-shop?step=3&error=' + encodeURIComponent(OPEN_SHOP_ERRORS.inBusinessSince));
+  // 📏 A VENUE's room (controller 1 Dec 2026 — the same lock-out, closed for venues): 'venue' in `services` puts
+  // "Room size & capacity" on the checklist the hold counts, and `services` leads with `coarseService`. So a venue's
+  // door requires the pair, parsed the ONE way Your details parses it (`parseVenueSize`).
+  const isVenue = coarseService === 'venue';
+  const room = isVenue ? parseVenueSize((k) => formData.get(k)) : null;
+  if (room && !room.ok) redirect('/open-shop?step=3&error=' + encodeURIComponent(room.error));
+  if (room?.ok && room.value.venue_width_m === null)
+    redirect('/open-shop?step=3&error=' + encodeURIComponent(OPEN_SHOP_ERRORS.venueSize));
   // ⑤ The email is the account step's (5 · Your account, prototype v16) — name and number are 4 · About you.
   if (!contactEmail)
     redirect('/open-shop?step=2&error=' + encodeURIComponent(OPEN_SHOP_ERRORS.contactEmail));
@@ -726,6 +735,10 @@ export async function becomeVendor(formData: FormData): Promise<void> {
   const sinceYear = parseInBusinessSince(formData.get('in_business_since_year'), new Date().getFullYear());
   if (sinceYear && !(existing as { in_business_since_year?: number | null } | null)?.in_business_since_year) {
     patch.in_business_since_year = sinceYear;
+  }
+  // 📏 The venue's room, refused above when missing; blanks never clobber (capacity is optional).
+  if (room?.ok) {
+    for (const [col, v] of Object.entries(room.value)) if (v !== null) patch[col] = v;
   }
   if (logoUrl) patch.logo_url = logoUrl;
   if (locationCity) patch.location_city = locationCity;

@@ -24,3 +24,15 @@ SPEC IMPACT: None
   fact, the gift choice as rows on white, the branch `<select>` → the house PickMenu (`branch-pick.tsx`, same field).
 
 SPEC IMPACT: None
+
+## 2026-12-01 · style(supplier-services): tidy the card maker to template score 0
+
+Owner ruling "Tidy the card maker". Every file under `vendor-dashboard/services/_components` now scores 0 on the
+template sheet; `/vendor-dashboard/services` is 0. Long explanations sit behind their ⓘ (InfoTip); the Branch and
+Discount type `<select>`s are the house PickMenu, each posting the SAME field (`branch_id`, `discount_type`) through a
+hidden input; bordered boxes (coverage tiles, the pricing-basis picker, What's included, Showcase media, the three
+editor folds) are plain ruled rows; typewriter captions are plain small text; an unused field-class constant is gone.
+No field added or removed, nothing a form posts changed; port-no-lost-controls clean. Baselines lowered via generators
+(design-rules, no-card, port).
+
+SPEC IMPACT: None.

@@ -19848,6 +19848,7 @@
         "CanvasSheet",
         "CardBadgeRow",
         "CardBadgesRead",
+        "CardBranchPick",
         "CardCheckInput",
         "CardChecksSummary",
         "CardFoot.Provider",

@@ -119,10 +119,11 @@ export function stageBarGridPx(viewportH: number): number {
 export const STAGE_BAR_STOW_PX = STAGE_BAR_HANDLE_PX + STAGE_BAR_LINE_PX + 10;
 /**
  * 🛋 THE RESTING BAR (owner 20 Nov 2026, DECISION_LOG "EVENT HUB MAKER — ONE TOOLBAR" + "MAKER · WAY BACK"): nothing
- * picked, the toolbar is one row — "Tap any scene to edit it" · 🎨 Look · ≡ Pages — over the handle. Every way back
+ * picked, the toolbar is the hint over one row — "Tap any scene to edit it", then 🎨 Look · ≡ Pages · + Tools (1 Dec 2026, the
+ * simpler event dashboard: three chips leave no room beside the hint, so it sits 20 px above them) — over the handle. Every way back
  * (✕, Back, the handle dragged down, a tap outside a scene, Esc) lands here.
  */
-export const STAGE_REST_PX = STAGE_BAR_HANDLE_PX + 44 + 10;
+export const STAGE_REST_PX = STAGE_BAR_HANDLE_PX + 20 + 44 + 10;
 export const STAGE_REST_WORDS = 'Tap any scene to edit it';
 /** Its glide — the app's ONE pin motion (`pin-glide.css`: 300 ms, the Guests curve), so stowing reads as a pin. */
 export const STAGE_BAR_STOW_GLIDE = 'var(--sn-pin-glide-ms,300ms) var(--sn-pin-glide-ease,cubic-bezier(0.2,0.8,0.2,1))';

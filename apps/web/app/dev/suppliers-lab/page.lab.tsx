@@ -126,6 +126,9 @@ import type { DateFit } from '@/lib/calendar-truth';
 import { SuppliersSettingsRows } from '@/app/dashboard/[eventId]/vendors/_components/suppliers-settings-rows';
 import type { SuppliersSettingsView } from '@/lib/suppliers-settings';
 import { formatPhp } from '@/lib/php';
+import { stillNeededOf, type PlanTaskDate } from '@/lib/suppliers-face';
+import { planGroupForTile } from '@/lib/shortlist-taxonomy';
+import { LAB_BUILD_TILES } from './build-fixtures';
 
 const LAB_SUPPLIERS_SETTINGS: SuppliersSettingsView = {
   costs: { mode: 'realtime', deadline: '2026-11-20' },
@@ -385,11 +388,28 @@ export default async function SuppliersLabPage({
     />
   );
 
+  /* 🧭 THE FACE (owner 1 Dec 2026, drawing S1): Build's own lines with nobody booked, dated by fixture Planning Stage
+     tasks. `&face=0` — the shipped list without it; `&tasks=fail` — the task read refused; `&tasks=none` — no dates. */
+  const labTasks: PlanTaskDate[] | null =
+    one('tasks') === 'fail'
+      ? null
+      : one('tasks') === 'none'
+        ? []
+        : [
+            { templateKey: 'book_caterer', dateIso: '2026-03-14' },
+            { templateKey: 'order_cake', dateIso: '2026-04-02' },
+          ];
+  const labLines = LAB_BUILD_TILES.map((t) => ({ tile: t.tile, label: t.label, booked: t.vendors.some((x) => x.status === 'locked') ? t.vendors[0] : null }));
+  const labFace =
+    one('face') === '0'
+      ? null
+      : { stillNeeded: stillNeededOf({ lines: labLines, tasks: labTasks, groupOfTile: planGroupForTile }), categoriesTotal: labLines.length };
+
   const body = (
       <section className="sn-col max-w-none" data-lab-suppliers="">
         <LabSuppliersShell
           // ⚙ Suppliers ⚙ (2026-10-27) — the REAL sheet over a fixture; `&settings=1` opens it.
-          settingsSlot={<SuppliersSettingsRows eventId={LAB_EVENT} view={LAB_SUPPLIERS_SETTINGS} />}
+          settingsSlot={<SuppliersSettingsRows eventId={LAB_EVENT} view={LAB_SUPPLIERS_SETTINGS} buildLine={one('face') === '0' ? null : `This build · ${formatPhp(1_056_000)}`} />}
           settingsOpenAtFirst={one('settings') === '1'}
           start={one('build')}
           answer={one('answer')}
@@ -432,6 +452,7 @@ export default async function SuppliersLabPage({
                   eventId={LAB_EVENT}
                   firstOpen={one('bkopen') ?? null}
                   counts={labServiceCounts({ catering: 'v-bituin', cateringShop: 'Bituin Catering' })}
+                  face={labFace}
                   state={
                     bookedOpts.fail === 'team'
                       ? { kind: 'unreadable', retryHref: '/dev/suppliers-lab?mode=booked' }

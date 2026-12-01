@@ -16,6 +16,10 @@
  *   3. Every old address still lands: each `?tab=` key opens its body, `?part=budget|schedule` FORWARDS to its own page
  *      with its query, `?settings=1` opens the ⚙ sheet.
  *
+ * ⚠ SUPERSEDED AGAIN, 1 Dec 2026 (owner, "Approve it" — DECISION_LOG "SIMPLER EVENT DASHBOARD DRAWING APPROVED"): the
+ * face is booked + still needed in one list; Find is the "Find suppliers" button and Build a row in ⚙. Tests 1 and 2 hold
+ * that; test 3 (every old door lands) is unchanged.
+ *
  * Sabotage (2026-11-02, each reverted, each red): a `Booked · Schedule` option put back in `faceOptions` (2) · the
  * `?part=schedule` forward deleted (3) · an `<ISegmented` put back in the row (1).
  */
@@ -31,17 +35,18 @@ const V = join(process.cwd(), 'app', 'dashboard', '[eventId]', 'vendors');
 const read = (...p: string[]) => stripComments(readFileSync(join(...p), 'utf8'));
 const count = (s: string, re: RegExp) => (s.match(re) ?? []).length;
 
-test('1 · the row is THREE plain steps — Find · Build · Book — and ⚙; no dropdown, no fraction, no ▶ next (owner 2026-11-17)', () => {
+test('1 · the face’s row has NO steps — ‹ Suppliers inside Find or Build, Find suppliers on the face, and ⚙ (owner 1 Dec 2026)', () => {
   const shell = read(V, '_components', 'services-takeover.tsx');
   const at = shell.indexOf('data-suppliers-stick=""');
   const row = shell.slice(shell.lastIndexOf('<div', at), shell.indexOf('<MenuSettingsButton', at));
-  assert.equal(count(row, /<PickMenu\b/g), 0, 'a dropdown is back on the Suppliers row — the 17 Nov ruling replaced it');
-  assert.doesNotMatch(row, /data-sup-row-next|SUPPLIERS_NEXT_MODE|ChevronRight/, 'the ▶ next button is back');
+  assert.equal(count(row, /<PickMenu\b/g), 0, 'a dropdown is back on the Suppliers row');
+  assert.doesNotMatch(row, /data-sup-row-next|SUPPLIERS_NEXT_MODE/, 'the ▶ next button is back');
   assert.doesNotMatch(row, /<CoverCount\b|sup-row-filled|tally\.filled/, 'a fraction is back on the row (it moved to one quiet line in Build)');
-  assert.match(row, /SUPPLIERS_MODES\.map\(/, 'the steps are no longer the three modes, in their order');
-  assert.match(row, /onClick=\{\(\) => \{\s*if \(!on\) goToBuildTab\(SUPPLIERS_MODE_TAB\[m\]\)/, 'a step no longer goes through the shipped bus');
-  assert.match(row, /aria-current=\{on \? 'page' : undefined\}/, 'the step you are on is not said to a screen reader');
-  for (const f of ['services-takeover.tsx', 'booked-body.tsx']) {
+  assert.doesNotMatch(row, /SUPPLIERS_MODES\.map\(|data-sup-step=/, 'the retired Find · Build · Book steps are back on the face');
+  assert.match(row, /mode === 'booked' \? null : \(/, 'the way back is drawn on the face, where there is nowhere to go back to');
+  assert.match(row, /goToBuildTab\(SUPPLIERS_MODE_TAB\.booked\)/, '‹ Suppliers no longer goes through the shipped bus');
+  assert.match(row, /<FindSuppliersButton \/>/, 'the desktop row lost Find suppliers');
+  for (const f of ['services-takeover.tsx', 'booked-body.tsx', 'suppliers-face.tsx']) {
     const src = read(V, '_components', f);
     assert.equal(count(src, /<ISegmented\b|<ISeg\b|I_SEGMENTED_CLASS|<PillTrack\b|role="tablist"|data-sup-face/g), 0, `${f} draws a segmented row`);
   }
@@ -50,16 +55,16 @@ test('1 · the row is THREE plain steps — Find · Build · Book — and ⚙; n
   }
 });
 
-test('2 · the steps are exactly Find · Build · Book — never Schedule or Budget — and each badge is READ', () => {
-  const shell = read(V, '_components', 'services-takeover.tsx');
+test('2 · Build lives in ⚙ — "Plan and compare builds" opens the shipped Build and closes the sheet; Booked is the face', () => {
   assert.deepEqual([...SUPPLIERS_MODES], ['find', 'build', 'booked']);
-  const badges = shell.slice(shell.indexOf('const badge:'), shell.indexOf(';', shell.indexOf('const badge:')));
-  assert.match(badges, /find: 0, build: cart, booked: ordersCount/, 'a badge is no longer the read count (cart · orders)');
-  assert.match(shell, /countCart\(liveTally,/, 'the cart badge no longer moves at the press');
+  const rows = read(V, '_components', 'suppliers-settings-rows.tsx');
+  assert.match(rows, /name="Plan and compare builds"[\s\S]{0,400}?goToBuildTab\('build'\)/, '⚙ no longer opens Build');
+  const shell = read(V, '_components', 'services-takeover.tsx');
+  assert.match(shell, /setSettingsOpen\(false\);\s*goToSection\(next\);/, 'the ⚙ sheet stays open over the body it opened');
   const page = read(V, 'page.tsx');
-  assert.match(page, /cartCount=\{cartCount\(liveTallyBase,/, 'the page no longer reads the cart badge');
-  assert.match(page, /ordersCount=\{ordersWaitingCount\(teamRowList\)\}/, 'the page no longer reads the orders badge');
-  assert.doesNotMatch(shell.slice(shell.indexOf('data-sup-steps'), shell.indexOf('</nav>')), /Schedule|Budget/, 'a step names a Booked part again');
+  // No `?tab=` opens the face (Booked); a Find-only address still opens Find.
+  assert.match(page, /: findOnly\s*\? 'shortlist'\s*: SUPPLIERS_MODE_TAB\.booked;/, 'the page no longer opens on the face');
+  assert.match(page, /buildLine=\{buildSettingsLine\}/, 'the ⚙ Builds row lost its line');
 });
 
 test('3 · every old address still lands on the same view', () => {

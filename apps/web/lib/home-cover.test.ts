@@ -72,8 +72,9 @@ test('the Home header is drawn from it, and the page reads it from the PUBLISHED
   // `settingsFor`, owner *"keep it there"*.)
   // + `settingsLink` (2026-10-30): the address's `?settings=1&row=` opens the ⚙ sheet with the page.
   assert.match(first, /<HomeCoverBand cover=\{cover\} ground=\{ground\} settingsFor=\{eventSettings \|\| helperSettings \? eventId : undefined\} settingsHelper=\{!eventSettings && helperSettings\} settingsRows=\{eventSettingsRows\} settingsLink=\{eventSettingsLink\}\s/);
-  // 🎴 The event card (Home redraw 2026-11-02): the same band carries the countdown and Now.
-  assert.match(first, /settingsLink=\{eventSettingsLink\}\s+countdown=\{\{/);
+  // 🎴 The event card (Home redraw 2026-11-02) carried the countdown and Now; since 1 Dec 2026 (simpler event dashboard,
+  // drawing T1) the same band carries the ONE number line instead — days · coming · to pay, from the one reader.
+  assert.match(first, /settingsLink=\{eventSettingsLink\}\s+numbers=\{eventTodayNumbers\(control\)\}/);
   const card = stripComments(readFileSync(join(__dirname, '../app/dashboard/[eventId]/_components/home-cover-band.tsx'), 'utf8'));
   assert.match(card, /data-home-cover=\{ground\?\.kind \?\? 'colour'\}/);
   assert.match(card, /style=\{\{ background: ground\.scrim \}\}/, 'the picture has no veil under the words');

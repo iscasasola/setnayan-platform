@@ -31,13 +31,23 @@ import type { GuestStats } from '@/lib/guests';
  * telling the truth about the whole invited list.
  */
 
-/** The four RSVP states, plus the fail-honest remainder. */
+/** The four RSVP states, the guests still to invite, plus the fail-honest remainder. */
 export type RsvpSegmentKey =
   | 'attending'
   | 'maybe'
   | 'pending'
+  | 'toinvite'
   | 'declined'
   | 'unaccounted';
+
+/**
+ * 🔑 "No reply" is ONE count everywhere — invited guests who have not replied (owner 2026-12-02, verbatim: *"yes,
+ * invited guests only everywhere"*). `GuestStats.pending` is a row tally of every unanswered guest, invited or not
+ * (it sizes headcount forecasts), so it is NEVER said as "no reply" here: the caller hands the Guests list's own split
+ * — `rosterStats().none` (`awaitsReply`) and `.toInvite` (`isToInvite`) — and a guest still to invite is drawn as
+ * "to invite", never as "no reply yet". 🔒 lib/one-no-reply-everywhere.test.ts
+ */
+export type RsvpReplySplit = { noReply: number; toInvite: number };
 
 export type RsvpSegment = {
   key: RsvpSegmentKey;
@@ -62,6 +72,7 @@ const ORDER: readonly RsvpSegmentKey[] = [
   'attending',
   'maybe',
   'pending',
+  'toinvite',
   'declined',
   'unaccounted',
 ] as const;
@@ -70,6 +81,7 @@ const LABEL_ONE: Readonly<Record<RsvpSegmentKey, string>> = {
   attending: 'attending',
   maybe: 'maybe',
   pending: 'no reply yet',
+  toinvite: 'to invite',
   declined: 'declined',
   unaccounted: 'not counted',
 };
@@ -78,6 +90,7 @@ const COLOR: Readonly<Record<RsvpSegmentKey, string>> = {
   attending: 'var(--sn-success)',
   maybe: 'var(--sn-info)',
   pending: 'var(--sn-warning)',
+  toinvite: 'rgb(var(--color-ink) / 0.2)',
   declined: 'rgb(var(--color-ink) / 0.28)',
   unaccounted: 'rgb(var(--color-ink) / 0.14)',
 };
@@ -146,14 +159,17 @@ export function apportion(counts: readonly number[]): number[] {
  * Returns `[]` when nobody is invited yet — the caller renders no bar at all
  * rather than an empty track, matching the Overview's real-data-or-nothing rule.
  */
-export function rsvpSegments(stats: GuestStats): RsvpSegment[] {
-  const counted = stats.attending + stats.maybe + stats.pending + stats.declined;
+export function rsvpSegments(stats: GuestStats, split: RsvpReplySplit): RsvpSegment[] {
+  const noReply = Math.max(0, split.noReply);
+  const toInvite = Math.max(0, split.toInvite);
+  const counted = stats.attending + stats.maybe + noReply + toInvite + stats.declined;
   const unaccounted = Math.max(0, (stats.total ?? 0) - counted);
 
   const raw: Record<RsvpSegmentKey, number> = {
     attending: Math.max(0, stats.attending),
     maybe: Math.max(0, stats.maybe),
-    pending: Math.max(0, stats.pending),
+    pending: noReply,
+    toinvite: toInvite,
     declined: Math.max(0, stats.declined),
     unaccounted,
   };
@@ -182,11 +198,11 @@ export function rsvpSegments(stats: GuestStats): RsvpSegment[] {
  * to reply" beats "18 of 30" because the second number is the one that implies
  * an action.
  */
-export function rsvpSummary(stats: GuestStats): string {
+export function rsvpSummary(stats: GuestStats, split: RsvpReplySplit): string {
   const invited = stats.total ?? 0;
   if (invited <= 0) return 'No one invited yet';
-  if (stats.pending > 0) {
-    return `${stats.attending} attending · ${stats.pending} still to reply`;
+  if (split.noReply > 0) {
+    return `${stats.attending} attending · ${split.noReply} still to reply`;
   }
   return `${stats.attending} attending of ${invited} invited`;
 }

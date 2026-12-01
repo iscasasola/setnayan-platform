@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { awaitsReply, isToInvite } from '@/lib/guest-roster-view';
 
 export type ActivityItem = {
   id: string;
@@ -34,7 +35,7 @@ export async function fetchEventActivityMeasured(
   const [guestsRes, vendorsRes, ordersRes, blocksRes] = await Promise.all([
     supabase
       .from('guests')
-      .select('guest_id, first_name, last_name, rsvp_status, created_at, updated_at')
+      .select('guest_id, first_name, last_name, rsvp_status, created_at, updated_at, role, entry_source, passed_away, invitation_sent_at, plus_one_of_guest_id, plus_one_name_confirmed_at')
       .eq('event_id', eventId)
       .order('created_at', { ascending: false })
       .limit(perSource),
@@ -62,15 +63,19 @@ export async function fetchEventActivityMeasured(
 
   for (const g of guestsRes.data ?? []) {
     const name = [g.first_name, g.last_name].filter(Boolean).join(' ').trim() || 'Guest';
+    // 🔑 "Awaiting RSVP" is "No reply" — `awaitsReply`, invited guests who have not replied (owner 2026-12-02,
+    // "invited guests only everywhere"); a guest still to invite says so (`isToInvite`), never "awaiting RSVP".
+    const facts = g as unknown as Parameters<typeof awaitsReply>[0] & Parameters<typeof isToInvite>[0];
     const rsvp =
-      g.rsvp_status === 'pending' ? 'awaiting RSVP'
+      g.rsvp_status === 'pending'
+        ? awaitsReply(facts) ? 'awaiting RSVP' : isToInvite(facts) ? 'to invite' : ''
       : g.rsvp_status === 'attending' ? 'confirmed attending'
       : g.rsvp_status === 'declined' ? 'declined'
       : g.rsvp_status ?? '';
     rows.push({
       id: `guest-${g.guest_id}`,
       at: g.created_at,
-      description: `${name} added · ${rsvp}`,
+      description: rsvp ? `${name} added · ${rsvp}` : `${name} added`,
       href: `/dashboard/${eventId}/guests/${g.guest_id}`,
     });
   }

@@ -41,9 +41,9 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { formatCount } from '@/lib/format-number';
 import { flushSync } from 'react-dom';
-import { Sparkles } from 'lucide-react';
+import { ChevronLeft, Sparkles } from 'lucide-react';
+import { ActionButton } from '@/components/action-button';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { MenuSettingsButton } from '@/app/_components/menu-settings-button';
 import {
@@ -56,10 +56,7 @@ import {
   type BudgetBuildTab,
 } from '@/lib/budget-build';
 import {
-  SUPPLIERS_MODES,
-  SUPPLIERS_MODE_LABEL,
   SUPPLIERS_MODE_TAB,
-  cartCount as countCart,
   isModeTab,
   liveBuildTally,
   suppliersModeOfTab,
@@ -73,6 +70,10 @@ import { BuildCart } from './build-cart';
 import { BENCH_BUILT_EVENT, benchLocalStore, builtNowIn } from './bench-local';
 import { CoverRingProvider } from './cover-ring';
 import { SuppliersModeContext, THUMB_SLIDE_MS } from './suppliers-mode';
+import { FindSuppliersButton } from './find-suppliers-button';
+
+/** Where the couple is, beside ‹ Suppliers, inside a body that is not the face. */
+const MODE_WHERE: Record<SuppliersMode, string> = { find: 'Find suppliers', build: 'Builds', booked: 'Suppliers' };
 import { followColumn } from '../../guests/_components/dock-follows-column';
 import { shellBarShows } from '../../guests/_components/use-shell-bar-offset';
 
@@ -149,9 +150,6 @@ export function ServicesTakeover({
   factsSlot,
   tally: drawnTally,
   liveTally = null,
-  bookedCount,
-  cartCount: drawnCart = 0,
-  ordersCount = 0,
   shortlistSlot,
   buildSlot,
   buildBody,
@@ -188,9 +186,9 @@ export function ServicesTakeover({
   liveTally?: LiveTallyBase | null;
   /** "2 booked" — counted from the same rows the Book body draws. (No longer on the row — kept for the lab.) */
   bookedCount: number;
-  /** 🛒 The cart badge as the page drew it — picks not yet asked (`cartCount`). Moves in place with `liveTally`. */
+  /** 🛒 The cart badge — no longer drawn: the face has no segments to carry it (owner 1 Dec 2026). Kept for callers. */
   cartCount?: number;
-  /** 📦 The orders badge — what waits on the couple in Book (`ordersWaitingCount`). */
+  /** 📦 The orders badge — no longer drawn (the face IS Book, its rows say what waits). Kept for callers. */
   ordersCount?: number;
   /** The team, as rows — booked first, one next step each (`team-rows.tsx`). */
   teamSlot?: ReactNode;
@@ -316,7 +314,10 @@ export function ServicesTakeover({
   useEffect(() => {
     const onTab = (e: Event) => {
       const next = (e as CustomEvent<BudgetBuildTab>).detail;
-      if (next && BUDGET_BUILD_TABS.includes(next)) goToSection(next);
+      if (!next || !BUDGET_BUILD_TABS.includes(next)) return;
+      // ⚙ "Plan and compare builds" asks from inside the sheet — the sheet closes as the body swaps.
+      setSettingsOpen(false);
+      goToSection(next);
     };
     window.addEventListener(BB_TAB_EVENT, onTab);
     return () => window.removeEventListener(BB_TAB_EVENT, onTab);
@@ -400,18 +401,6 @@ export function ServicesTakeover({
 
   const drawn = (m: SuppliersMode) => m === mode || seen.has(m);
   const modeState = useMemo(() => ({ mode, leaving, thumbUp }), [mode, leaving]);
-  // 🛒 The cart moves at the press with the tally (the same store, the same tick); 0 → no badge, never "0".
-  const cart = useMemo(
-    () => (liveTally ? countCart(liveTally, (v, g, drawn) => builtNowIn(benchLocalStore(eventId), v, g, drawn)) : drawnCart),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [liveTally, drawnCart, eventId, builtTick],
-  );
-  const badge: Record<SuppliersMode, number> = { find: 0, build: cart, booked: ordersCount };
-  const badgeName: Record<SuppliersMode, string> = {
-    find: '',
-    build: `${formatCount(cart)} to ask`,
-    booked: `${formatCount(ordersCount)} waiting on you`,
-  };
 
   return (
     /* 🔴 THE APP'S TOP BAR STAYS ON SUPPLIERS (owner 2026-10-05). This section
@@ -453,40 +442,30 @@ export function ServicesTakeover({
         data-tour="suppliers-segments"
         data-first-row=""
       >
-        {/* 🖋 THE HOUSE VIEW SWITCH (walkthrough 5 § 2d, owner 1 Dec 2026): Find · Build · Book on one light wash, the
-            chosen one dark ink — never the accent, which is the page's ONE main button (Add a category). */}
-        <nav aria-label="Suppliers" className="inline-flex min-w-0 items-center gap-0.5 rounded-full bg-ink/[0.06] p-[3px]" data-sup-steps="">
-          {SUPPLIERS_MODES.map((m) => {
-            const on = m === mode;
-            const n = badge[m];
-            return (
-              <button
-                key={m}
-                type="button"
-                data-sup-step={m}
-                aria-current={on ? 'page' : undefined}
-                aria-label={n > 0 ? `${SUPPLIERS_MODE_LABEL[m]}, ${badgeName[m]}` : SUPPLIERS_MODE_LABEL[m]}
-                onClick={() => {
-                  if (!on) goToBuildTab(SUPPLIERS_MODE_TAB[m]);
-                }}
-                className={`sn-press inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition-colors duration-sn-pill ease-sn motion-reduce:transition-none ${
-                  on ? 'bg-ink text-cream shadow-sm' : 'text-ink/70 hover:text-ink'
-                }`}
-              >
-                <span>{SUPPLIERS_MODE_LABEL[m]}</span>
-                {n > 0 ? (
-                  <em
-                    data-sup-step-badge={m}
-                    className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[rgb(var(--color-danger))] px-[5px] text-sn-xs font-extrabold not-italic leading-none text-white"
-                  >
-                    {formatCount(n)}
-                  </em>
-                ) : null}
-              </button>
-            );
-          })}
-        </nav>
+        {/* 🧭 NO SEGMENTS ON THE FACE (owner 1 Dec 2026, drawing `event_dashboard_simpler_2026-12-01` S1 — it retires the
+            2026-10-30 Find · Build · Booked face; inside each, the contract stands). The face is booked + still needed;
+            Find is the "Find suppliers" button and Build is a row in ⚙. Inside Find or Build this row is the way back. */}
+        {mode === 'booked' ? null : (
+          <nav aria-label="Suppliers" className="flex min-w-0 items-center gap-2" data-sup-back="">
+            <ActionButton
+              tone="neutral"
+              icon={ChevronLeft}
+              label="Suppliers"
+              name="Back to your suppliers"
+              onClick={() => goToBuildTab(SUPPLIERS_MODE_TAB.booked)}
+            />
+            <span className="truncate text-sn-lg font-semibold text-ink" aria-current="page" data-sup-where={mode}>
+              {MODE_WHERE[mode]}
+            </span>
+          </nav>
+        )}
         <span className="min-w-0 flex-1" aria-hidden />
+        {/* 🖥 From 1024 "Find suppliers" sits in this row (the desktop frame); below it, in the face's thumb row. */}
+        {mode === 'booked' ? (
+          <span className="hidden lg:contents" data-sup-find-desk="">
+            <FindSuppliersButton />
+          </span>
+        ) : null}
         {/* ⚙ The row ends with the menu's ONE ⚙ (owner 2026-10-27) — at rest and pinned, the same button. */}
         {settingsSlot ? (
           <MenuSettingsButton menu="suppliers" open={settingsOpen} onOpenChange={setSettingsOpen}>

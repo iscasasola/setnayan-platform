@@ -72,7 +72,7 @@ test('on the Event Hub page the column card is the Recap’s (post-event only) �
   // the editorial body, so the Invitation's and The Day's pages never draw it.
   const opener = body.lastIndexOf('), recapBody ? (<>', at);
   assert.ok(opener > 0 && at - opener < 2000, 'the column card left the Recap slot (`recapBody ? (<> … </>)`)');
-  const closer = body.indexOf('</>) : null)}', at);
+  const closer = body.indexOf('</>) : null', at);
   assert.ok(closer > at, 'the Recap slot does not close after the column card');
   // …and that slot is what phasedBody draws in the Recap, right after the story.
   assert.match(recapBranch(body), /<EditorialContent[\s\S]*\{memento\}/, 'phasedBody no longer draws its second argument in the Recap');

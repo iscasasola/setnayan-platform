@@ -118,8 +118,13 @@ test('3 · booked is sorted by the next date each is owed something — overdue 
 
 test('4 · wired: the one list’s tasks, the plan group of a Find row, the face handed down; no ?tab= opens it; Build in ⚙', () => {
   const page = read('app', 'dashboard', '[eventId]', 'vendors', 'page.tsx');
-  assert.match(page, /fetchPreparationAgenda\(\{[\s\S]{0,600}?only: 'todo',/, 'the book-by dates no longer come from the one list');
-  assert.match(page, /agenda\.unread\.includes\('task'\)\s*\?\s*null/, 'a refused task read is no longer said');
+  // The read lives in its own reader (batch 1 Dec 2026): a READ of the event's date fields, so the page that also
+  // writes is not mistaken for an event-date writer (lib/event-date-floor.test.ts). The page hands it the event row.
+  const reader = read('lib', 'suppliers-face.server.ts');
+  assert.match(page, /const planTasksRead = startRead\(\s*readStillNeededTaskDates\(supabase, eventId, \{\s*event: ev,\s*profile,/, 'the page no longer reads the book-by dates through the one reader');
+  assert.match(reader, /fetchPreparationAgenda\(\{[\s\S]{0,600}?only: 'todo',/, 'the book-by dates no longer come from the one list');
+  assert.match(reader, /if \(agenda\.unread\.includes\('task'\)\) return null;/, 'a refused task read is no longer said');
+  assert.match(reader, /catch \{\s*return null;\s*\}/, 'a thrown task read is no longer said as refused');
   assert.match(page, /stillNeededOf\(\{ lines: buildLines, tasks: await planTasksRead, groupOfTile: planGroupForTile \}\)/);
   assert.doesNotMatch(page, /readChecklistItems|event_checklist_items/, 'the page reads the plan’s tasks around the one list');
   assert.match(page, /bookedSlot=\{teamSlotWith\(faceFacts\)\}/);

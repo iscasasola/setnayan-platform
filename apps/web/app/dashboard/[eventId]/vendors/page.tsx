@@ -191,9 +191,9 @@ import { PageMasthead } from '@/app/_components/page-masthead';
 import { ViewerBooksProvider } from './_components/viewer-books';
 import { HelpTheHostsChoose } from './_components/help-the-hosts-choose';
 import { BOOKED_SCHEDULE_PART, YOUR_TEAM_BUDGET_PART, budgetPageHref, schedulePageHref } from '@/lib/pillar-parts';
-import { eventRowOnce, openDashboardEventRow } from '@/lib/event-row-once';
-import { fetchPreparationAgenda } from '@/lib/preparation';
-import { stillNeededOf, type PlanTaskDate } from '@/lib/suppliers-face';
+import { openDashboardEventRow } from '@/lib/event-row-once';
+import { stillNeededOf } from '@/lib/suppliers-face';
+import { readStillNeededTaskDates } from '@/lib/suppliers-face.server';
 import { planGroupForTile } from '@/lib/shortlist-taxonomy';
 import { formatPhp } from '@/lib/php';
 import { formatCount } from '@/lib/format-number';
@@ -561,33 +561,10 @@ export default async function VendorsPage({ params, searchParams }: Props) {
   // the rows then say "Couldn't read the date", never "No date yet". The event's creation day rides along (the
   // runway the plan's dates are counted on), from the row this render already opened.
   const planTasksRead = startRead(
-    eventRowOnce(supabase, eventId, 'event_id, created_at', () =>
-      supabase.from('events').select('event_id, created_at').eq('event_id', eventId).maybeSingle(),
-    )
-      .then((row) =>
-        fetchPreparationAgenda({
-          supabase,
-          eventId,
-          eventDate: ev?.event_date ?? null,
-          ceremonyType: ev?.ceremony_type ?? null,
-          now: new Date(),
-          event: {
-            event_type: ev?.event_type ?? null,
-            event_date: ev?.event_date ?? null,
-            date_candidates: ev?.date_candidates ?? null,
-            date_window_start: ev?.date_window_start ?? null,
-            created_at: (row as { data?: { created_at?: string | null } | null }).data?.created_at ?? null,
-          },
-          profile,
-          only: 'todo',
-        }),
-      )
-      .then((agenda): PlanTaskDate[] | null =>
-        agenda.unread.includes('task')
-          ? null
-          : agenda.items.filter((i) => i.source === 'task').map((i) => ({ templateKey: i.templateKey, dateIso: i.dateIso })),
-      )
-      .catch((): PlanTaskDate[] | null => null),
+    readStillNeededTaskDates(supabase, eventId, {
+      event: ev,
+      profile,
+    }),
   );
   // ⚡ The one-per-event groups need nothing but the session — started with the rest (speed pass 2026-11-14; it was
   // awaited alone, mid-page). It never throws; awaited where it was.

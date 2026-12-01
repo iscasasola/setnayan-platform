@@ -217,10 +217,14 @@ test('the vendor has a FORM, not just an action that would accept one', async ()
     'utf8',
   );
 
-  // Every name the action reads must be posted by a real input.
+  // Every name the action reads must be posted by a real input. Since 1 Dec 2026 the four boxes are ONE shared piece
+  // (`app/_components/venue-size-fields.tsx`, also asked at the open-shop door) — Your details mounts it.
+  const fields = readFileSync(join(here, '..', 'app', '_components', 'venue-size-fields.tsx'), 'utf8');
+  assert.match(row, /<VenueSizeFields\b/, 'Your details no longer mounts the room boxes');
+  assert.match(fields, /name=\{name\}/, 'the shared room boxes post no name');
   for (const field of ['venue_width_m', 'venue_length_m', 'capacity_min', 'capacity_max']) {
     assert.ok(
-      new RegExp(`name="${field}"`).test(row),
+      new RegExp(`box\\('${field}'`).test(fields),
       `No input posts '${field}', so the action can never receive it and the ` +
         `vendor cannot state it.`,
     );

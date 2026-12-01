@@ -13,6 +13,7 @@
 import { OPEN_SHOP_ERRORS, OPEN_SHOP_PHONE_BOX_ERROR } from '@/lib/open-shop-validation';
 import { OPEN_SHOP_ACCOUNT_ERRORS } from '@/lib/open-shop-account';
 import { TERMS_REQUIRED_MESSAGE } from '@/lib/terms-agreement';
+import { VENUE_SIZE_ERRORS } from '@/lib/venue-size';
 
 export type OpenShopField =
   | 'shop_name'
@@ -22,6 +23,8 @@ export type OpenShopField =
   | 'location'
   | 'contact_name'
   | 'contact_phone'
+  | 'in_business_since_year'
+  | 'venue_size'
   | 'contact_email'
   | 'password'
   | 'terms'
@@ -43,6 +46,9 @@ const OWNER: ReadonlyArray<readonly [string, OpenShopField]> = [
   [OPEN_SHOP_ERRORS.contactPhone, 'contact_phone'],
   [OPEN_SHOP_ERRORS.contactPhoneNotPh, 'contact_phone'],
   [OPEN_SHOP_PHONE_BOX_ERROR, 'contact_phone'],
+  [OPEN_SHOP_ERRORS.inBusinessSince, 'in_business_since_year'],
+  [OPEN_SHOP_ERRORS.venueSize, 'venue_size'],
+  ...Object.values(VENUE_SIZE_ERRORS).map((e) => [e, 'venue_size'] as const),
   [OPEN_SHOP_ERRORS.contactEmail, 'contact_email'],
   [OPEN_SHOP_ACCOUNT_ERRORS.blacklisted, 'contact_email'],
   [OPEN_SHOP_ACCOUNT_ERRORS.emailTaken, 'contact_email'],
@@ -79,6 +85,8 @@ export const OPEN_SHOP_FIELD_STEP: Readonly<Record<Exclude<OpenShopField, 'submi
   location: 3,
   contact_name: 3,
   contact_phone: 3,
+  in_business_since_year: 3,
+  venue_size: 3,
   // 2 · Create your account — SECOND, never last
   contact_email: 2,
   password: 2,

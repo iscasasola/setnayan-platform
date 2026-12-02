@@ -121,6 +121,13 @@ export const DARK_READY: readonly string[] = [
   '/vendor-dashboard/shop$',
   '/vendor-dashboard/collections$',
   '/vendor-dashboard/messages$',
+  // 🧭 DISCOVER (owner 2 Dec 2026, DECISION_LOG "DISCOVER IS 'EVERYTHING ELSE'; IT GETS DARK MODE" + "DISCOVER
+  // 'EVERYTHING ELSE' DRAWING APPROVED, WITH ALL THREE PICKS"; `prototypes/discover_everything_else_2026-12-02/`).
+  // EXACTLY `/` (`$`). Signed in, `/` is only ever Discover — the feed, its search, the supplier view, Stories and
+  // Inspiration (`signedInRootLanding` sends a bare signed-in `/` to Home) — and every file those views draw was swept
+  // for light-only colours. Signed out, `/` is the landing page and stays Light: `darkApplies` needs a session (call 4).
+  // 🔒 `lib/discover-is-everything-else.test.ts`.
+  '/$',
   // …and the sign-in cards, whose dark rules were written 21–22 Oct. Signed-out is always Light (call 4), so
   // these paint dark only for a signed-in person who chose Dark and lands here (a re-auth, an add-account).
   '/login',

@@ -59,6 +59,7 @@ import {
   gownFitSplit,
   type GownOrderPattern,
 } from '@/lib/gown-maker';
+import type { GownShopCloth } from '@/lib/gown/cloths';
 
 export type Read<T> = { status: 'ok'; data: T } | { status: 'unread' } | { status: 'none' };
 
@@ -114,6 +115,8 @@ export type ShopGownFabricRow = {
   tileKey: string | null;
   /** The tile's true size (cm), or null when none is on record (then it is not printed). */
   tileCm: number | null;
+  /** The colours it comes in. */
+  colours: GownFabricColour[];
 };
 /** What a bride may see of a shop fabric: never its price. */
 export type BrideGownFabric = Omit<ShopGownFabricRow, 'pricePerMetreCentavos'>;
@@ -123,7 +126,7 @@ export type ShopGownLook = { id: string; name: string; photoKey: string | null; 
 export async function readShopGownFabrics(admin: SupabaseClient, vendorProfileId: string): Promise<Read<ShopGownFabricRow[]>> {
   const { data, error } = await admin
     .from('vendor_gown_fabrics')
-    .select('fabric_id, kind, name, code, type_id, price_per_metre_centavos, thumb_key, tile_key, tile_cm')
+    .select('fabric_id, kind, name, code, type_id, colours, price_per_metre_centavos, thumb_key, tile_key, tile_cm')
     .eq('vendor_profile_id', vendorProfileId)
     .eq('active', true)
     .order('kind')
@@ -132,10 +135,11 @@ export async function readShopGownFabrics(admin: SupabaseClient, vendorProfileId
     logQueryError('readShopGownFabrics', error, { vendor_profile_id: vendorProfileId }, 'graceful_degrade');
     return { status: 'unread' };
   }
-  type Row = { fabric_id: string; kind: 'fabric' | 'lace'; name: string; code: string | null; type_id: string | null; price_per_metre_centavos: number | string | null; thumb_key: string | null; tile_key: string | null; tile_cm: number | string | null };
+  type Row = { fabric_id: string; kind: 'fabric' | 'lace'; name: string; code: string | null; type_id: string | null; price_per_metre_centavos: number | string | null; thumb_key: string | null; tile_key: string | null; tile_cm: number | string | null; colours: GownFabricColour[] | null };
   return {
     status: 'ok',
     data: ((data ?? []) as Row[]).map((r) => ({
+      colours: Array.isArray(r.colours) ? r.colours : [],
       id: r.fabric_id,
       kind: r.kind,
       name: r.name,
@@ -147,6 +151,11 @@ export async function readShopGownFabrics(admin: SupabaseClient, vendorProfileId
       tileCm: r.tile_key ? gownTileCm(r.tile_cm == null ? null : Number(r.tile_cm)) : null,
     })),
   };
+}
+
+/** The shop's cloths as the bride's Fabric step draws them: public columns only, the photos as URLs. 🔒 Never a price. */
+export function brideGownCloths(rows: readonly ShopGownFabricRow[]): GownShopCloth[] {
+  return rows.map((r) => ({ id: r.id, kind: r.kind, name: r.name, code: r.code, typeId: r.typeId, thumbUrl: mediaUrlOf(r.thumbKey), tileUrl: mediaUrlOf(r.tileKey), tileCm: r.tileCm, colours: r.colours }));
 }
 
 /** The shop's active looks. */

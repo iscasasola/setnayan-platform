@@ -88,7 +88,7 @@ test('4 · the doors are ONE row — Guests · Seats in words (March while open)
     SCREEN.slice(rowAt),
     // ☑ 3 Nov: the view's rounds slot holds the List's ☑ Select (it left the ≡); Seats still portals its rounds into it.
     // (🖥 1 Dec 2026: from 1024 the List's search and Show & sort sit between the face and the rounds — `thumbOnTop`.)
-    /^[\s\S]*?<PinnedSummary[\s\S]*?\/>\s*(?:\{\s*\}\s*)*\{thumbOnTop \? \([\s\S]*?data-guests-top-thumb=""[\s\S]*?\) : null\}\s*(?:\{\s*\}\s*)*<span ref=\{setToolsSlot\}[^>]*data-guests-view-rounds="">\s*\{gview === 'list' && !selectMode[\s\S]*?data-testid="guests-select" \/>\s*\) : null\}\s*<\/span>\s*\{props\.info && !selectMode \? <span className="flex shrink-0" data-guests-info="">\{props\.info\}<\/span> : null\}\s*\{setup \? \(\s*<MenuSettingsButton menu="guests"/,
+    /^[\s\S]*?<PinnedSummary[\s\S]*?\/>\s*(?:\{\s*\}\s*)*\{thumbOnTop \? \([\s\S]*?data-guests-top-thumb=""[\s\S]*?\) : null\}\s*(?:\{\s*\}\s*)*<span ref=\{setToolsSlot\}[^>]*data-guests-view-rounds="">\s*\{gview === 'list' && !selectMode[\s\S]*?data-testid="guests-select" \/>\s*\) : null\}\s*<\/span>\s*\{props\.info && !selectMode && !editingSeats \? <span className="flex shrink-0" data-guests-info="">\{props\.info\}<\/span> : null\}\s*\{setup && !editingSeats \? \(\s*<MenuSettingsButton menu="guests"/,
     'the ⚙ does not end the first row after the menu and the rounds',
   );
 });

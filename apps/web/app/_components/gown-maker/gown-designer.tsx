@@ -45,6 +45,9 @@ import type { GownMotionKind } from '@/lib/gown/motion/walks';
 import type { GownTurnStyle, GownTwirlStyle } from '@/lib/gown/motion/turn';
 import type { GownBodyEstimates } from '@/lib/gown/body/estimate';
 import { GownSend } from './gown-send';
+import { GownClothPick } from './gown-cloth-pick';
+import { gownClothStep, gownClothTile, type GownShopClothsRead } from '@/lib/gown/cloths';
+import type { GownShopTileState } from '@/lib/gown/fabric/shop-tile';
 import { GownCornerMark } from '@/app/_components/plan3d/kit/gown-brand';
 import type { GownBrand } from '@/lib/gown/brand';
 import { GOWN_QUALITIES, gownQualityStore, keepGownQuality, readGownQuality, type GownQuality } from '@/lib/gown/quality';
@@ -77,13 +80,16 @@ export type GownDesignerProps = {
   brand?: GownBrand;
   /** The shop's name, for the corner logo's alt text. */
   shopName?: string;
+  /** The shop's own cloths for the Fabric step (the "open" read's `cloths`): a failed read is `unread`, and `onRetry`
+   *  reads again. Left out (the admin preview), the step lists the fabric types only. */
+  shopCloths?: { read: GownShopClothsRead; onRetry?: () => void };
 };
 
 export type GownDesignerTab = 'meas' | 'design' | 'send';
 type Tab = GownDesignerTab;
 const GIRTHS = ['bust', 'waist', 'hips', 'underbust', 'shoulders'] as const;
 
-export function GownDesigner({ seed, fabrics, onChange, onDone, send, start = 'meas', brand = { logoUrl: null, floor: true }, shopName }: GownDesignerProps) {
+export function GownDesigner({ seed, fabrics, onChange, onDone, send, start = 'meas', brand = { logoUrl: null, floor: true }, shopName, shopCloths }: GownDesignerProps) {
   const toast = useToast();
   // Carmina quality: Auto until this device's kept choice is read (after mount, so the server and first paint agree).
   const [quality, setQuality] = useState<GownQuality>('auto');
@@ -96,6 +102,9 @@ export function GownDesigner({ seed, fabrics, onChange, onDone, send, start = 'm
   // Carmina skin: hers for this visit only; it lives beside the design, never in it (never sent with the order).
   const [skin, setSkin] = useState<GownSkin>(null);
   const [config, setConfig] = useState(seed.config);
+  // The shop's cloth: what the stage says about its pattern, and her "Try again" count.
+  const [tileState, setTileState] = useState<GownShopTileState>('none');
+  const [tileTry, setTileTry] = useState(0);
   const [body, setBody] = useState(seed.body);
   const [tab, setTab] = useState<Tab>(start);
   const [fineOn, setFineOn] = useState(false);
@@ -197,13 +206,19 @@ export function GownDesigner({ seed, fabrics, onChange, onDone, send, start = 'm
   };
 
   // ─── the design ───
-  const choose = (c: GownChoice) => {
+  const choose = (c: GownChoice, also?: Partial<GownConfig>) => {
     remember();
-    const r = gownChoose(config, c);
+    const r0 = gownChoose(config, c), r = also ? { ...r0, config: { ...r0.config, ...also } } : r0;
     // A colour of her own starts from the colour she sees now, so the design never asks for a colour it lacks.
     setConfig(gownHasCustomHex(String(c.key)) ? gownSeedCustomHex(r.config, c.key as GownCustomColourKey) : r.config);
     setNote(r.notes.join(' '));
   };
+
+  // The shop's own cloths of the chosen type, and the tile the stage asks for (none for a plain cloth or no size on record).
+  const clothStep = gownClothStep(shopCloths?.read, config.fabric, config.fabricRef);
+  const clothTile = useMemo(() => gownClothTile(clothStep.view === 'pick' ? clothStep.picked : null, tileTry),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the picked cloth is named by its id, tile and size
+    [clothStep.view === 'pick' ? clothStep.picked?.id : null, clothStep.view === 'pick' ? clothStep.picked?.tileUrl : null, clothStep.view === 'pick' ? clothStep.picked?.tileCm : null, tileTry]);
 
   const measBody = () => {
     switch (ms.id) {
@@ -258,7 +273,10 @@ export function GownDesigner({ seed, fabrics, onChange, onDone, send, start = 'm
     if (ds.id === 'fabric') {
       return (
         <>
-          <PickMenu label="Fabric" value={config.fabric} options={gownFabricOrder(fabrics).map((f) => ({ key: f.id, label: f.label }))} onPick={(v) => { choose({ key: 'fabric', value: v }); focusN.current++; setFocus({ key: 'weave', n: focusN.current, stay: true }); }} dataAttr="data-gown-pick-fabric" className="w-full !min-h-11" />
+          <PickMenu label="Fabric" value={config.fabric} options={gownFabricOrder(fabrics).map((f) => ({ key: f.id, label: f.label }))} onPick={(v) => { choose({ key: 'fabric', value: v }, v === config.fabric ? undefined : { fabricRef: null }); focusN.current++; setFocus({ key: 'weave', n: focusN.current, stay: true }); }} dataAttr="data-gown-pick-fabric" className="w-full !min-h-11" />
+          <GownClothPick step={clothStep} shopName={shopName ?? send?.shopName ?? 'the shop'} typeName={fabrics.find((f) => f.id === config.fabric)?.label ?? 'Fabric'} tile={tileState}
+            onPick={(id) => { remember(); setConfig({ ...config, fabricRef: id }); setTileTry(0); focusN.current++; setFocus({ key: 'weave', n: focusN.current, stay: true }); }}
+            onRetryRead={shopCloths?.onRetry} onRetryTile={() => setTileTry((n) => n + 1)} />
           <p className="text-sn-13 text-ink/75" data-gown-fabric-line>{gownFabricLine(config.fabric, config.lining !== 'none')}</p>
         </>
       );
@@ -299,7 +317,7 @@ export function GownDesigner({ seed, fabrics, onChange, onDone, send, start = 'm
         <div className={css.canvas}>
           <GownView fill vals={body.vals} fine={{ athletic: body.athletic, bustT: body.bustT, given: body.given }} design={tab !== 'meas' ? config : null} shape={tab !== 'meas' ? config.shape : undefined}
             onSolved={setSolved} onQuantities={send ? (quantities, estimates) => setMeasured({ quantities, estimates }) : undefined} pose={pose} motion={motion} twirl={twirl} autoTurn={autoTurn} focus={focus}
-            quality={quality} skin={skin} brand={brand} scene={scene} />
+            quality={quality} skin={skin} brand={brand} scene={scene} fabricTile={tab !== 'meas' ? clothTile : null} onTile={setTileState} />
           {check && check !== shut ? (
             <div className={`sn-frame ${css.check}`} role="status" data-gown-check>
               <p className="text-sn-13">{check}</p>

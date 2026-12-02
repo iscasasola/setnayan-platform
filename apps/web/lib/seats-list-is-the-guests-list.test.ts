@@ -171,7 +171,9 @@ test('5 · Type ▾ is the shared dropdown over the plan’s shapes, seats − N
   assert.match(pen, /icon=\{Pencil\}/);
   assert.match(pen, /setRenamingTable\(\(cur\) => \(cur === u\.lead\.table_id \? null : u\.lead\.table_id\)\)/);
   assert.match(ED, /label=\{isPending \? 'Arranging…' : 'Auto arrange'\}/, 'Auto arrange left the Seats row’s ⋯');
-  assert.match(ED, /createPortal\(<SeatPlanToolRounds more=\{phoneMore\} trailing=\{phoneTrailing\} \/>, lens\.toolsSlot\)/);
+  // 🪜 2 Dec: with the steps on (Guests), Auto arrange is the People step's thumb menu; the ⋯ stays for the other surfaces.
+  assert.match(ED, /\{ key: 'auto', label: isPending \? 'Arranging…' : 'Auto arrange'/, 'Auto arrange left the People step');
+  assert.match(ED, /<SeatPlanToolRounds more=\{phoneMore\} trailing=\{phoneTrailing\} \/>/);
   // The old row of faces is gone — one list, not two.
   assert.doesNotMatch(ED, /SeatFacesList|seat-faces-list/);
 });

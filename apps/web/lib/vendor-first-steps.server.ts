@@ -1,6 +1,6 @@
 import 'server-only';
 import { readQueuePlace } from '@/lib/verify-queue.server';
-import { queueLine } from '@/lib/verify-queue';
+import { queueLine, ticketLine } from '@/lib/verify-queue';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { notAvailableWindowFilter } from '@/lib/not-available';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -134,7 +134,7 @@ export async function fetchVendorFirstStepsState(
     rejectionReason:
       sentBackSlotKeys(uploads).length > 0 ? null : ((application?.decision_reason as string | null) ?? null),
     // 🎫 The ticket and place in line while the papers wait (owner 2 Dec 2026).
-    queueWords: await readQueuePlace(application).then((p) => (p ? queueLine(p) : null)),
+    queueWords: await readQueuePlace(application).then((p) => (p ? `${queueLine(p)} ${ticketLine(p)}.` : null)),
     inspiration: libraryOpen ? { count: libraryCount } : null,
   });
 }

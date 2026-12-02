@@ -10,7 +10,7 @@
  * rows where the one-line `SP_DD` (small caps, then the value) has room for one. The whole pill is the tap: the
  * PickMenu's button fills it, 44 px, and the name lies over it, letting the tap through.
  */
-export const SP_DD_STACKED = 'relative flex h-11 min-w-0 flex-1 items-stretch rounded-full bg-white ring-1 ring-inset ring-[var(--sp-line)]';
+export const SP_DD_STACKED = 'relative flex h-11 min-w-0 flex-1 items-stretch rounded-full bg-[var(--sp-paper)] ring-1 ring-inset ring-[var(--sp-line)]';
 /* 🔤 The name is 12 px — the Form row's small line (`form-row.tsx` `data-form-row-where`), over a 14-px value, the Form
    row's pill (`FORM_PILL_CLASS`). It was 10.5 px, under the template's smallest type (11 px) — seen on the review
    copy, 2026-10-09: "very small above the value". 5 + 14 + 3 + 18 + 4 = the pill's 44 px. */

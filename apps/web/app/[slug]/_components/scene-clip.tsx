@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { Play } from 'lucide-react';
 import { HUB_VEIL_RELEASED_EVENT } from '@/lib/hub-veil';
 
 /**
@@ -75,6 +76,11 @@ export function SceneClip({
   const [moving, setMoving] = useState(false);
   /** The browser refused to play it (never the veil's own hold, which is an `AbortError`). */
   const [refused, setRefused] = useState(false);
+  /** 🖼 The cover clip could not be drawn — its file failed, or the play was refused before any frame came (owner
+   *  screenshot 2 Dec 2026, #72: a flat grey cover and a broken ▶). The video steps aside (`data-clip-failed`) so the
+   *  ground under it — the still, else the event's own look — shows instead of an empty grey box. */
+  const [framed, setFramed] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   // LOOP: play only while on screen and while the tab is in front; never under
   // reduced motion, never when the guest asked their phone to save data.
@@ -137,10 +143,13 @@ export function SceneClip({
       <>
         <video
           ref={ref}
-          className={className}
+          className={`${className ?? ''}${failed || (refused && !framed) ? ' invisible' : ''}`}
           src={`${src}#t=0.001`}
           data-first-frame=""
-          onPlaying={() => setRefused(false)}
+          {...(failed || (refused && !framed) ? { 'data-clip-failed': '' } : {})}
+          onLoadedData={() => setFramed(true)}
+          onError={() => setFailed(true)}
+          onPlaying={() => (setRefused(false), setFramed(true))}
           {...(position && position !== 'center' ? { style: { objectPosition: position } } : {})}
           muted
           loop
@@ -149,13 +158,14 @@ export function SceneClip({
           aria-hidden
           tabIndex={-1}
         />
-        {refused ? (
+        {refused && framed && !failed ? (
           <span
             data-clip-refused=""
             aria-hidden
-            className="pointer-events-none absolute bottom-[calc(env(safe-area-inset-bottom,0px)+6rem)] left-4 flex h-11 w-11 items-center justify-center rounded-full bg-black/55 text-[18px] leading-none text-white"
+            className="pointer-events-none absolute bottom-[calc(env(safe-area-inset-bottom,0px)+6rem)] left-4 flex h-11 w-11 items-center justify-center rounded-full bg-black/55 text-white"
           >
-            ▶
+            {/* A drawn icon, never the ▶ character — iOS paints that as a blue emoji tile (the "broken" ▶ of #72). */}
+            <Play aria-hidden className="h-[18px] w-[18px] translate-x-px fill-current" strokeWidth={2} />
           </span>
         ) : null}
       </>
@@ -203,7 +213,7 @@ export function SceneClip({
       <video ref={ref} className={className} src={`${src}#t=0.1`} playsInline preload="metadata" />
       {started ? null : (
         <button type="button" className="hub-tpl-play" onClick={start} aria-label={label}>
-          <span aria-hidden>▶</span>
+          <Play aria-hidden className="h-[1em] w-[1em] translate-x-[0.06em] fill-current" strokeWidth={2} />
         </button>
       )}
     </>

@@ -324,6 +324,10 @@ const ARRANGE_FAILED_WORDS = 'Couldn’t make a plan. Nothing changed.';
 const CARD_LOOK_KEY = 'card-look:';
 const CARD_LOOK_STORE = 'seating:card-look';
 
+/** 🧭 How far a dropped table may slide to keep the walkway (the 2 Dec drawing's `settle(list, 1.5)`), metres. Further
+ *  than that, the drop is refused with the reason instead. */
+const SLIDE_MAX_M = 1.5;
+
 // The phone's Type ▾ groups the catalog by kind, in plain words.
 const TABLE_KIND_WORD: Record<TableShapeHint, string> = {
   round: 'Round',
@@ -2960,6 +2964,25 @@ export function SeatingEditor({
   //    move to a chair that stays (`planSquareResize`). A refusal or a failure is said, never a ✓.
   const resizeSquare = (t: EventTableRow, seats: number) => {
     if (!canEdit || t.table_type !== 'square') return;
+    /* 🧭 A bigger table keeps the walkway (2 Dec 2026 drawing): it slides to the nearest free spot close by, or the +
+       is refused with the reason. Fewer seats only ever shrink it. */
+    let slideTo: LocalPos | null = null;
+    const rectR = canvasRef.current?.getBoundingClientRect();
+    if (seats > t.capacity && venueScaled && pxPerMeter && rectR && rectR.width > 0) {
+      const idx = tables.indexOf(t);
+      const at = positions[t.table_id] ?? defaultGrid(idx, tables.length, !venueScaled);
+      const bigger = { ...t, capacity: seats };
+      const posFor = (o: EventTableRow, i: number) => positions[o.table_id] ?? defaultGrid(i, tables.length, !venueScaled);
+      if (overlapsAny(at.x, at.y, bigger, rectR, posFor)) {
+        const slid = nearestFree(at.x, at.y, bigger, rectR, posFor);
+        const farM = Math.hypot(((slid.x - at.x) / 100) * rectR.width, ((slid.y - at.y) / 100) * rectR.height) / pxPerMeter;
+        if (farM > SLIDE_MAX_M || overlapsAny(slid.x, slid.y, bigger, rectR, posFor)) {
+          setNotice('No room for a bigger table here. Move it to open space first.');
+          return;
+        }
+        slideTo = slid;
+      }
+    }
     const fd = new FormData();
     fd.set('event_id', eventId);
     fd.set('lock_id', lock.lockId ?? '');
@@ -2972,7 +2995,12 @@ export function SeatingEditor({
       const res = await runGated(() => updateTableType(fd)); // a failure says SEAT_PLAN_NOT_SAVED
       if (!res) return;
       if (saidLocked(res)) return;
-      setNotice(`“${nameOf(t)}” now seats ${formatCount(seats)}.`);
+      if (slideTo) {
+        const to = slideTo;
+        setPositions((p) => ({ ...p, [t.table_id]: to }));
+        if ((await writeSpot(t.table_id, to)) === null) return;
+      }
+      setNotice(slideTo ? `“${nameOf(t)}” now seats ${formatCount(seats)} and slid over to keep the walkway.` : `“${nameOf(t)}” now seats ${formatCount(seats)}.`);
     });
   };
 
@@ -4227,6 +4255,25 @@ export function SeatingEditor({
             .filter((o) => !memberSet.has(o.table_id))
             .map((o) => poseOfId(o.table_id));
           dropHit = firstDropViolation(movedPoses, others, zonesFor(rectWH), { gapPx: gapPxNow() });
+          /* 🧭 NEVER LEFT OVERLAPPING (2 Dec 2026 drawing, Tables: "a drag … slides to the nearest free spot, or is
+             refused with the reason"). One table dropped too close slides to the nearest spot that keeps the walkway —
+             when that is near (`SLIDE_MAX_M`) and the oracle passes it; otherwise the refusal below stands. A joined
+             set keeps the refusal: it moves as one. */
+          if (dropHit && moved.length === 1 && pxPerMeter) {
+            const idx = tables.findIndex((x) => x.table_id === d.id);
+            const t = tables[idx];
+            const at = t ? positions[d.id] ?? defaultGrid(idx, tables.length, !venueScaled) : null;
+            if (t && at) {
+              const posFor = (o: EventTableRow, i: number) => positions[o.table_id] ?? defaultGrid(i, tables.length, !venueScaled);
+              const slid = nearestFree(at.x, at.y, t, rectWH, posFor);
+              const farM = Math.hypot(((slid.x - at.x) / 100) * rectWH.width, ((slid.y - at.y) / 100) * rectWH.height) / pxPerMeter;
+              if (farM > 0 && farM <= SLIDE_MAX_M && !firstDropViolation([poseAt(t, slid.x, slid.y, rectWH)], others, zonesFor(rectWH), { gapPx: gapPxNow() })) {
+                setPositions((p) => ({ ...p, [d.id]: slid }));
+                setNotice(`${nameOf(t)} slid to the nearest free spot — tables keep the walkway.`);
+                dropHit = null;
+              }
+            }
+          }
         }
         if (dropHit) {
           // Invalid release → snap back to the drag-START pose AND name what it hit

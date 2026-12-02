@@ -23,5 +23,10 @@ PR C of four (shell · Room · Tables · People). The drawing is specs `prototyp
 - **Turn.** In the Tables step a line and a dot stand above the picked table, on a phone too. Dragging the dot turns the table in 15° steps, and the bar's **Turn** turns it 45°. A turn with no room is refused with the reason, as before.
   - Rotate and the dot now save through one write (`commitRotation`).
 - **Undo** takes back a turn (one table or a joined set) and a style change that kept everyone seated.
+- **Tables never land overlapping.** A single table dropped too close to another table or a room part slides to the nearest free spot that keeps the walkway, if one is within 1.5 m (`SLIDE_MAX_M`). The same drop check confirms the new spot, and a line says it slid.
+  - Further than 1.5 m, the drop is refused with the reason, as before. A joined set moves as one and keeps the refusal.
+  - A Square's + does the same: it slides close by, or says "No room for a bigger table here. Move it to open space first." and saves nothing.
+  - Held by `lib/a-table-slides-or-is-refused.test.ts`.
+- **Still to come (the next PR on this line):** connected sets sharing up to 20 seats evenly, and the serpentine drawn as one growing table.
 
 SPEC IMPACT: None. This builds the approved 2 Dec drawing (`prototypes/seat_plan_simple_2026-12-02`) on the table type the owner approved on 2 Dec. No migration.

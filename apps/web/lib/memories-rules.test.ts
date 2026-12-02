@@ -147,7 +147,10 @@ test('2 · the write action asks the helper gate (area null) and the managers ru
 
 test('2 · the ⚙ is drawn for exactly the people the action admits, and a coordinator gets the rules only', () => {
   const page = code('app/dashboard/[eventId]/memories/page.tsx');
-  assert.match(page, /const managerRole[^=]*= host \? 'host' : await memoriesManagerRole\(supabase, eventId, user\.id\)/);
+  // 🔁 UPDATED ON PURPOSE 2026-12-02 (Memories speed pass): the role read is STARTED beside the album read and awaited
+  // with it — the same rule (a host needs no read; anyone else is asked, by their own id), NOT WEAKENED.
+  assert.match(page, /const managerRoleRead[^=]*= host\s*\?\s*Promise\.resolve\('host'\)\s*:\s*memoriesManagerRole\(supabase, eventId, user\.id\)/);
+  assert.match(page, /const \[read, managerRole\] = await Promise\.all\(\[memoriesRead, managerRoleRead\]\)/);
   assert.match(page, /settings=\{\s*managerRole \? \(\s*<MemoriesSettings[^>]*role=\{managerRole\}/);
   const settings = code('app/dashboard/[eventId]/memories/_components/memories-settings.tsx');
   assert.match(

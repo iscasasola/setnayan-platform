@@ -38,6 +38,7 @@ import { fetchEventViewer } from '@/lib/event-viewer.server';
 import { memoriesKeptFromViewer } from '@/lib/memories-rules';
 import { HostsKeepThis, MEMORIES_KEPT_WHY } from '../_components/hosts-keep-this';
 import { Suspense } from 'react';
+import { Sk } from '@/components/skeletons';
 import { SERVICE_NAMES } from '@/lib/service-names';
 import { resolvePapicHomeTile } from '@/lib/papic-home-tile';
 import { papicGlance } from '@/lib/papic-glance';
@@ -143,27 +144,20 @@ export default async function EventMemoriesPage({ params, searchParams }: Props)
   /* 👥 WHO MANAGES THE MEMORIES RULES (owner 2026-10-30): the hosts — `host` above, the couple + every co-host — and
      the event's coordinator. Asked only of a non-host (a host needs no second read); a failed read answers null, so a
      refusal hides the ⚙ rather than drawing a control whose save would be refused (`lib/memories-rules.server.ts`). */
-  const managerRole: MemoriesManagerRole | null = host ? 'host' : await memoriesManagerRole(supabase, eventId, user.id);
+  /* ⚡ STARTED TOGETHER, NOT IN TURN (speed pass, 2 Dec 2026 — owner: *"memories loading time so long"*). The album read,
+     the ⚙ role read, and (below, for a host) the camera, the keepsakes and the Papic card all ask only for this event and
+     this viewer, so none waits for another. The photo grid needs only the album read; everything else is streamed in
+     behind its own <Suspense>, so the grid paints first. */
+  const managerRoleRead: Promise<MemoriesManagerRole | null> = host
+    ? Promise.resolve('host')
+    : memoriesManagerRole(supabase, eventId, user.id);
 
   // `seesAll` = the couple's own sources reach this viewer; a viewer they do not fails closed on the hidden suppliers.
   const isCouple = seesAll;
-  const read = await readEventMemories(supabase, eventId, { host, viewerIsCouple: isCouple });
-  const items = read.items;
-  const papicItems = items.filter((i) => i.memSource !== 'hub');
-  const hubCount = items.length - papicItems.length;
-  const vendorShown = papicItems.filter((p) => p.source === 'vendor').length;
-  // 📸 The measured count less what a chapter holds back from this viewer (Memories by chapter) — never a frame the grid
-  // will not draw.
-  const papicTotal = seesAll ? (count === null ? null : Math.max(0, count - read.withheldCount) + vendorShown) : papicItems.length;
-  const unreadable = read.refused.photos || (memoriesUnreadable(papicItems.length, papicTotal) && hubCount === 0);
-  if (read.refused.photos) {
-    // The reads themselves swallow their errors into [] — say so here, so the refusal reaches Sentry too.
-    logQueryError('EventMemoriesPage.gallery', { message: 'a capture read was refused' }, { event_id: eventId });
-  }
-  const refusedParts: MemoriesAlbumKey[] = [
-    ...(read.refused.hub ? (['hub'] as const) : []),
-    ...(read.refused.challenges ? (['challenges'] as const) : []),
-  ];
+  const memoriesRead = readEventMemories(supabase, eventId, { host, viewerIsCouple: isCouple });
+  // Marked handled at once — the `await` below still throws a refusal into the page, as before.
+  memoriesRead.catch(() => undefined);
+  managerRoleRead.catch(() => undefined);
 
   const win = ev
     ? resolveStoredWindow({ windowStart: ev.papic_window_start, windowEnd: ev.papic_window_end, eventDate: ev.event_date })
@@ -214,63 +208,51 @@ export default async function EventMemoriesPage({ params, searchParams }: Props)
        👥 ONE PER HOST (owner 2026-10-31, "yes. papic credits still"): it mints THIS host's own camera (the 4th argument
        is the viewer's own id, never a form field) when they have none and no spare is waiting, so each couple member and
        each co-host adds photos on their own camera — all from the one shared pool. */
-    if (uploadsOpen && win) {
-      await provisionUploadsCameraAdmin(admin, eventId, { validFrom: win.startIso, validUntil: win.endIso }, user.id);
-    }
-    const hostCam = await readHostCamera(admin, eventId, user.id);
-    if (hostCam.readFailed) logQueryError('EventMemoriesPage.uploadsSeat', { message: 'host camera read refused' }, { event_id: eventId }, 'graceful_degrade');
-    const seat = hostCameraSeat(hostCam.pick);
-    // The token reaches the browser only once the camera is THIS person's; a spare is claimed by the picker on the pick.
-    const mineSeat = hostCam.pick?.kind === 'mine' ? hostCam.pick.seat : null;
-    const token = mineSeat && mineSeat.claimer_user_id === user.id ? (mineSeat.claim_qr_token ?? null) : null;
-    /* 🪙 WHAT THIS CAMERA CAN STILL SPEND (owner 2026-10-25: "adding photos will use up papic credits") — the presign
-       gate's OWN question (`papic_capture_points_available`: the seat's own credits + the event's one pot), so the
-       number on the sheet is the number the server refuses at. (The Unlock pass that once shot unmetered is retired, 2026-11-05.)
-       A read that failed is null — "Couldn't check", never 0. Asked whenever the uploader is drawn — claimed or not. */
-    let pot: UploadPot = null;
-    if (uploadsOpen && seat?.seat_id) {
-      const { data: left, error: potErr } = await admin.rpc('papic_capture_points_available', {
-        p_seat_id: seat.seat_id,
-        p_event_id: eventId,
-      });
-      if (potErr) logQueryError('EventMemoriesPage.uploadsPot', potErr, { event_id: eventId }, 'graceful_degrade');
-      pot = typeof left === 'number' ? Math.max(0, left) : null;
-    }
-    // The ONE Get more credits (it read "Add more" until walkthrough 5 § 2c, 1 Dec 2026) — Apple's sheet in the app (it sells there), the web's sheet on the web; the app without Apple's
-    // shop offers no web checkout (the rule `appleIap` above records), so no door there.
-    const buy = iap.iap ? (
-      <IapPapicSheet eventId={eventId} left={typeof pot === 'number' ? pot : null} label="Get more credits" />
-    ) : iap.storeShell ? null : (
-      // 🛒 On the web, "Get more credits" opens Event services with the photo sizes ready (owner 2026-11-23: one place to buy).
-      <ActionButton tone="brand" icon={<Plus aria-hidden strokeWidth={1.9} />} label="Get more credits" href={routes.dashboard.eventServices(eventId, 'photos')} />
-    );
+    /* ⚡ THE CAMERA'S CHAIN RUNS BESIDE THE ALBUM READ (speed pass, 2 Dec 2026) — mint → this host's camera → what it can
+       spend, in that order (each needs the one before), but no longer in front of the photo grid: the uploader it feeds
+       is streamed in (`HostAddToLibrary`). Same calls, same order, same arguments. */
+    const seatRead: Promise<{ token: string | null; pot: UploadPot }> = (async () => {
+      if (uploadsOpen && win) {
+        await provisionUploadsCameraAdmin(admin, eventId, { validFrom: win.startIso, validUntil: win.endIso }, user.id);
+      }
+      const hostCam = await readHostCamera(admin, eventId, user.id);
+      if (hostCam.readFailed) logQueryError('EventMemoriesPage.uploadsSeat', { message: 'host camera read refused' }, { event_id: eventId }, 'graceful_degrade');
+      const seat = hostCameraSeat(hostCam.pick);
+      // The token reaches the browser only once the camera is THIS person's; a spare is claimed by the picker on the pick.
+      const mineSeat = hostCam.pick?.kind === 'mine' ? hostCam.pick.seat : null;
+      const token = mineSeat && mineSeat.claimer_user_id === user.id ? (mineSeat.claim_qr_token ?? null) : null;
+      /* 🪙 WHAT THIS CAMERA CAN STILL SPEND (owner 2026-10-25: "adding photos will use up papic credits") — the presign
+         gate's OWN question (`papic_capture_points_available`: the seat's own credits + the event's one pot), so the
+         number on the sheet is the number the server refuses at. (The Unlock pass that once shot unmetered is retired, 2026-11-05.)
+         A read that failed is null — "Couldn't check", never 0. Asked whenever the uploader is drawn — claimed or not. */
+      let pot: UploadPot = null;
+      if (uploadsOpen && seat?.seat_id) {
+        const { data: left, error: potErr } = await admin.rpc('papic_capture_points_available', {
+          p_seat_id: seat.seat_id,
+          p_event_id: eventId,
+        });
+        if (potErr) logQueryError('EventMemoriesPage.uploadsPot', potErr, { event_id: eventId }, 'graceful_degrade');
+        pot = typeof left === 'number' ? Math.max(0, left) : null;
+      }
+      return { token, pot };
+    })();
+    seatRead.catch(() => undefined);
     addPhotos = !uploadsOpen ? (
       <UploadsOpenChoice eventId={eventId} open={false} variant="row" back="memories" />
     ) : (
-      <AddToLibrary token={token} eventId={eventId} pot={pot} buy={buy} />
+      <Suspense fallback={<Sk className="h-12 w-full rounded-xl" />}>
+        <HostAddToLibrary eventId={eventId} seatRead={seatRead} iap={iap} />
+      </Suspense>
     );
     addPicksAtOnce = uploadsOpen;
 
-    const [magazine, recap, flash, thankYou] = await keepsakeReads;
-    // Each door opens its SHIPPED card, handed the read above, in its sheet seat (2026-11-20: the sheet's head says the
-    // title once; the card gives its one line + ⓘ and one main button).
-    const cards: Record<KeepsakeKey, React.ReactNode> = {
-      magazine: <MagazineCard eventId={eventId} state={magazine} seat="sheet" />,
-      recap: <RecapCard eventId={eventId} state={recap} seat="sheet" />,
-      flash: <LifeFlashCard eventId={eventId} state={flash} seat="sheet" />,
-      // 🎬 The Thank-You Video door — out of the ⚙, ONE home: this row (owner 2026-10-31).
-      'thank-you': <ServiceParts eventId={eventId} service="papic" door={thankYou} seat="sheet" />,
-    };
-    const doors = keepsakeDoors({
-      magazine,
-      recap,
-      flash,
-      flashMin: SCOPE_MIN_MOMENTS.event,
-      thankYou: thankYou !== null,
-    });
-    /* 🔑 Keyed: its props carry ASYNC server cards, so the element reaches the client still resolving, and React (dev)
-       then asks it for a list key where the gallery draws it among its siblings (measured in the lab, 2026-10-31). */
-    keepsakes = <MemoriesKeepsakeRow key="keepsakes" doors={doors} cards={cards} />;
+    /* 📖 Streamed (speed pass, 2 Dec 2026): the row waits for its four reads on its own, never in front of the grid.
+       No fallback — a row with nothing to offer draws nothing, so a placeholder would promise a row that may not come. */
+    keepsakes = (
+      <Suspense key="keepsakes" fallback={null}>
+        <KeepsakeRowRead eventId={eventId} reads={keepsakeReads} />
+      </Suspense>
+    );
 
     /*
       📷 PAPIC — ONE CARD, IN MEMORIES (THE ONE BUILD, owner 8 Nov 2026: *"Papic + Thank You into Memories"*; supersedes
@@ -282,76 +264,49 @@ export default async function EventMemoriesPage({ params, searchParams }: Props)
       (`/studio/papic…`, `/dashboard/<id>?papic=open…`) forward here (`lib/legacy-redirects.ts`).
     */
     if (papicCardShown) {
-      const papicSwitch = ev?.papic_on;
-      const papicOn = papicSwitch === undefined ? null : papicIsOn(papicSwitch);
-      // The head's facts — the SAME cached read the head's control and its line make (`readPapicHead`), so the line the
-      // switch says on a pick and the line the server draws are one wording (`lineFor`).
-      const [tile, head] = await Promise.all([papicTileRead ?? ('failed' as const), readPapicHead(eventId, papicOn)]);
-      const cameras = head.dates ? papicGuestCamerasLines(head, head.dates, Date.now()) : null;
-      const now = papicGlance({
-        permitted: true,
-        tile,
-        window: { startDate: win?.startDate ?? null, endIso: win?.endIso ?? null },
-        eventDate: ev?.event_date ?? null,
-        papicOn,
-      });
       const outcomes: PapicOutcomes = {};
       for (const k of PAPIC_OUTCOME_KEYS) {
         const v = search[k];
         if (!SAID_BY_THE_NOTICE.has(k) && typeof v === 'string') outcomes[k] = v;
       }
       const poolError = typeof search.papic_pool_error === 'string' ? search.papic_pool_error : null;
-      // Get more credits is this page's own, exactly: Apple's sheet in the app · the web's sheet on the web — opened on
-      // arrival when a purchase answered with an error or `?buy=1`. Beside "Add photos" (the main button) since 20 Nov.
-      const cardBuy = iap.iap ? (
-        <IapPapicSheet eventId={eventId} left={now.count} label="Get more credits" />
-      ) : (
-        // 🛒 One place to buy (owner 2026-11-23): the web's "Get more credits" is Event services, photo sizes open.
-        <ActionButton tone="neutral" icon={<Plus aria-hidden strokeWidth={1.9} />} label="Get more credits" href={routes.dashboard.eventServices(eventId, 'photos')} />
+      // 📷 Streamed (speed pass, 2 Dec 2026): the card waits for its tile + head reads on its own. Its placeholder keeps
+      // the card's place at the top, so the grid under it does not jump when it lands.
+      papicCard = (
+        <Suspense key="papic" fallback={<Sk className="mx-4 mt-3 h-36 rounded-2xl" />}>
+          <PapicCardRead
+            eventId={eventId}
+            papicSwitch={ev?.papic_on}
+            win={win}
+            eventDate={ev?.event_date ?? null}
+            tileRead={papicTileRead}
+            iap={iap}
+            hasAdd={addPhotos !== null}
+            outcomes={outcomes}
+            poolError={poolError}
+          />
+        </Suspense>
       );
-      const card: PapicCardInput = {
-        phase: win ? papicCardPhase(win.startIso, win.endIso, Date.now()) : null,
-        thankYouHref: null,
-        headControl: (
-          <Suspense fallback={null}>
-            <PapicHeadControl eventId={eventId} papicOn={papicOn} />
-          </Suspense>
-        ),
-        headLine: (
-          <Suspense fallback={SERVICE_NAMES.papic.brand}>
-            <PapicHeadLine eventId={eventId} papicOn={papicOn} />
-          </Suspense>
-        ),
-        lineFor: cameras?.byHead ?? null,
-        counts: { total: now.total, left: now.count },
-        buy: cardBuy,
-        add: addPhotos ? <MemoriesAddPhotosButton /> : null,
-        chapter: (
-          <Suspense fallback={null}>
-            <PapicChapterRead eventId={eventId} />
-          </Suspense>
-        ),
-        defaultOpen: hasPapicOutcome(outcomes) || Boolean(poolError),
-        settings: (
-          <>
-            {hasPapicOutcome(outcomes) ? (
-              <div className="pb-4" data-papic-card-outcome="">
-                <PapicOutcomeBanners eventId={eventId} search={outcomes} appleIap={iap.iap} />
-              </div>
-            ) : null}
-            <Suspense fallback={null}>
-              <PapicCameraSettings eventId={eventId} seat="memories" />
-            </Suspense>
-            <PapicCameraHelp appleIap={iap.iap} />
-            <Suspense fallback={null}>
-              <PapicSelfHeal eventId={eventId} />
-            </Suspense>
-          </>
-        ),
-      };
-      papicCard = <PapicCard key="papic" card={card} />;
     }
   }
+
+  const [read, managerRole] = await Promise.all([memoriesRead, managerRoleRead]);
+  const items = read.items;
+  const papicItems = items.filter((i) => i.memSource !== 'hub');
+  const hubCount = items.length - papicItems.length;
+  const vendorShown = papicItems.filter((p) => p.source === 'vendor').length;
+  // 📸 The measured count less what a chapter holds back from this viewer (Memories by chapter) — never a frame the grid
+  // will not draw.
+  const papicTotal = seesAll ? (count === null ? null : Math.max(0, count - read.withheldCount) + vendorShown) : papicItems.length;
+  const unreadable = read.refused.photos || (memoriesUnreadable(papicItems.length, papicTotal) && hubCount === 0);
+  if (read.refused.photos) {
+    // The reads themselves swallow their errors into [] — say so here, so the refusal reaches Sentry too.
+    logQueryError('EventMemoriesPage.gallery', { message: 'a capture read was refused' }, { event_id: eventId });
+  }
+  const refusedParts: MemoriesAlbumKey[] = [
+    ...(read.refused.hub ? (['hub'] as const) : []),
+    ...(read.refused.challenges ? (['challenges'] as const) : []),
+  ];
 
   return (
     /* 🖥 From 701 the library sits in the 48-rem reading column, centred (owner 2026-11-16, DECISION_LOG 75a46e3c
@@ -414,4 +369,149 @@ export default async function EventMemoriesPage({ params, searchParams }: Props)
     <Spotlight tourKey={HOST_PAGE_TOURS.memories} after={HOST_PAGE_TOURS_AFTER} replay="page" />
     </div>
   );
+}
+
+/**
+ * ＋ THE UPLOADER, streamed (speed pass, 2 Dec 2026) — the shipped `AddToLibrary` on this host's own camera, handed the
+ * camera chain's answer (`seatRead`: the token once the camera is theirs, and what it can still spend). Moved out of the
+ * page body unchanged so the photo grid never waits for the mint → camera → pot round trips.
+ */
+async function HostAddToLibrary({
+  eventId,
+  seatRead,
+  iap,
+}: {
+  eventId: string;
+  seatRead: Promise<{ token: string | null; pot: UploadPot }>;
+  iap: { iap: boolean; storeShell: boolean };
+}) {
+  const { token, pot } = await seatRead;
+  // The ONE Get more credits (it read "Add more" until walkthrough 5 § 2c, 1 Dec 2026) — Apple's sheet in the app (it sells there), the web's sheet on the web; the app without Apple's
+  // shop offers no web checkout (the rule `appleIap` above records), so no door there.
+  const buy = iap.iap ? (
+    <IapPapicSheet eventId={eventId} left={typeof pot === 'number' ? pot : null} label="Get more credits" />
+  ) : iap.storeShell ? null : (
+    // 🛒 On the web, "Get more credits" opens Event services with the photo sizes ready (owner 2026-11-23: one place to buy).
+    <ActionButton tone="brand" icon={<Plus aria-hidden strokeWidth={1.9} />} label="Get more credits" href={routes.dashboard.eventServices(eventId, 'photos')} />
+  );
+  return <AddToLibrary token={token} eventId={eventId} pot={pot} buy={buy} />;
+}
+
+/** 📖 THE KEEPSAKE ROW, streamed (speed pass, 2 Dec 2026) — its four reads, read ONCE, sized the row and handed to each card. */
+async function KeepsakeRowRead({
+  eventId,
+  reads,
+}: {
+  eventId: string;
+  reads: Promise<[Awaited<ReturnType<typeof readMagazineCard>>, Awaited<ReturnType<typeof loadRecapCoupleSummary>>, Awaited<ReturnType<typeof readLifeFlashCard>>, Awaited<ReturnType<typeof readServicePart>>]>;
+}) {
+  const [magazine, recap, flash, thankYou] = await reads;
+  // Each door opens its SHIPPED card, handed the read above, in its sheet seat (2026-11-20: the sheet's head says the
+  // title once; the card gives its one line + ⓘ and one main button).
+  const cards: Record<KeepsakeKey, React.ReactNode> = {
+    magazine: <MagazineCard eventId={eventId} state={magazine} seat="sheet" />,
+    recap: <RecapCard eventId={eventId} state={recap} seat="sheet" />,
+    flash: <LifeFlashCard eventId={eventId} state={flash} seat="sheet" />,
+    // 🎬 The Thank-You Video door — out of the ⚙, ONE home: this row (owner 2026-10-31).
+    'thank-you': <ServiceParts eventId={eventId} service="papic" door={thankYou} seat="sheet" />,
+  };
+  const doors = keepsakeDoors({
+    magazine,
+    recap,
+    flash,
+    flashMin: SCOPE_MIN_MOMENTS.event,
+    thankYou: thankYou !== null,
+  });
+  /* 🔑 Keyed: its props carry ASYNC server cards, so the element reaches the client still resolving, and React (dev)
+     then asks it for a list key where the gallery draws it among its siblings (measured in the lab, 2026-10-31). */
+  return <MemoriesKeepsakeRow key="keepsakes" doors={doors} cards={cards} />;
+}
+
+/**
+ * 📷 THE PAPIC CARD, streamed (speed pass, 2 Dec 2026) — FIRST ON THE PAGE since 20 Nov (owner, "memories approved":
+ * `prototypes/memories_redesign_2026-11-20/`); the same card, the same reads (`resolvePapicHomeTile` + `readPapicHead`),
+ * only no longer in front of the photo grid. A refused tile read is 'failed' → the card's counts say "—", never 0.
+ */
+async function PapicCardRead({
+  eventId,
+  papicSwitch,
+  win,
+  eventDate,
+  tileRead,
+  iap,
+  hasAdd,
+  outcomes,
+  poolError,
+}: {
+  eventId: string;
+  papicSwitch: unknown;
+  win: ReturnType<typeof resolveStoredWindow> | null;
+  eventDate: string | null;
+  tileRead: Promise<Awaited<ReturnType<typeof resolvePapicHomeTile>> | 'failed'> | null;
+  iap: { iap: boolean };
+  hasAdd: boolean;
+  outcomes: PapicOutcomes;
+  poolError: string | null;
+}) {
+  const papicOn = papicSwitch === undefined ? null : papicIsOn(papicSwitch);
+  // The head's facts — the SAME cached read the head's control and its line make (`readPapicHead`), so the line the
+  // switch says on a pick and the line the server draws are one wording (`lineFor`).
+  const [tile, head] = await Promise.all([tileRead ?? ('failed' as const), readPapicHead(eventId, papicOn)]);
+  const cameras = head.dates ? papicGuestCamerasLines(head, head.dates, Date.now()) : null;
+  const now = papicGlance({
+    permitted: true,
+    tile,
+    window: { startDate: win?.startDate ?? null, endIso: win?.endIso ?? null },
+    eventDate,
+    papicOn,
+  });
+  // Get more credits is this page's own, exactly: Apple's sheet in the app · the web's sheet on the web — opened on
+  // arrival when a purchase answered with an error or `?buy=1`. Beside "Add photos" (the main button) since 20 Nov.
+  const cardBuy = iap.iap ? (
+    <IapPapicSheet eventId={eventId} left={now.count} label="Get more credits" />
+  ) : (
+    // 🛒 One place to buy (owner 2026-11-23): the web's "Get more credits" is Event services, photo sizes open.
+    <ActionButton tone="neutral" icon={<Plus aria-hidden strokeWidth={1.9} />} label="Get more credits" href={routes.dashboard.eventServices(eventId, 'photos')} />
+  );
+  const card: PapicCardInput = {
+    phase: win ? papicCardPhase(win.startIso, win.endIso, Date.now()) : null,
+    thankYouHref: null,
+    headControl: (
+      <Suspense fallback={null}>
+        <PapicHeadControl eventId={eventId} papicOn={papicOn} />
+      </Suspense>
+    ),
+    headLine: (
+      <Suspense fallback={SERVICE_NAMES.papic.brand}>
+        <PapicHeadLine eventId={eventId} papicOn={papicOn} />
+      </Suspense>
+    ),
+    lineFor: cameras?.byHead ?? null,
+    counts: { total: now.total, left: now.count },
+    buy: cardBuy,
+    add: hasAdd ? <MemoriesAddPhotosButton /> : null,
+    chapter: (
+      <Suspense fallback={null}>
+        <PapicChapterRead eventId={eventId} />
+      </Suspense>
+    ),
+    defaultOpen: hasPapicOutcome(outcomes) || Boolean(poolError),
+    settings: (
+      <>
+        {hasPapicOutcome(outcomes) ? (
+          <div className="pb-4" data-papic-card-outcome="">
+            <PapicOutcomeBanners eventId={eventId} search={outcomes} appleIap={iap.iap} />
+          </div>
+        ) : null}
+        <Suspense fallback={null}>
+          <PapicCameraSettings eventId={eventId} seat="memories" />
+        </Suspense>
+        <PapicCameraHelp appleIap={iap.iap} />
+        <Suspense fallback={null}>
+          <PapicSelfHeal eventId={eventId} />
+        </Suspense>
+      </>
+    ),
+  };
+  return <PapicCard key="papic" card={card} />;
 }

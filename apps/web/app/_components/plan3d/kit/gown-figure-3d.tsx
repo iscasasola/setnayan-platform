@@ -60,15 +60,15 @@ import { gownFeelOf } from '@/lib/gown/fabric/feel';
 import { gownFeelShader, gownFeelSync, gownFeelUniforms, gownLiningShader } from '@/lib/gown/fabric/feel-shader';
 import { GOWN_FABRIC_PROPS, GOWN_GLITTER_TULLE, gownClothFeel, gownFabricType } from '@/lib/gown/fabric/types';
 import { ContextLostNotice, usePhoneGpu, useWebglContextLost } from '@/app/_components/plan3d/phone-gpu-budget';
-import { gownQualityDpr, type GownQuality } from '@/lib/gown/quality';
+import { gownQualityDpr, gownStillDpr, gownSurfMaxLevel, type GownQuality } from '@/lib/gown/quality';
 import { gownSkinLook, gownSkinShader, type GownSkin } from '@/lib/gown/body/carmina';
 import { GownFloorBrand, type GownBrand } from './gown-brand';
 import { GownFloorShade } from './gown-floor-shade';
 import { GOWN_FLOOR_PRINT, gownFloorPrintZ } from '@/lib/gown/brand';
 import { gownStageFit } from '@/lib/gown/stage-fit';
 import { gownSurfShader, type GownShaderSource } from '@/lib/gown/fabric/surf-shader';
-import { GOWN_SURF, gownSurfLevel, gownSurfMmPx } from '@/lib/gown/fabric/surf';
-import { applyGownSurf, gownSurfAniso, gownSurfUniforms, setGownSurfLevel } from './gown-surf';
+import { GOWN_SURF, gownSurfLevel, gownSurfMmPx, gownSurfWeave } from '@/lib/gown/fabric/surf';
+import { adoptGownSurf, applyGownSurf, gownSurfAniso, gownSurfAoOn, gownSurfCamOn, gownSurfLegsOn, gownSurfMat, gownSurfPhotoSoon, gownSurfSeeK, gownSurfStrapsOn, gownSurfUniforms, setGownSurfLevel, type GownSurfPhotoIn } from './gown-surf';
 
 /** What the stage reports after each solve: what the tape read (cm) and what the body weighs (kg). */
 export type GownSolved = { got: Record<GownTapeKey, number>; kg: number; vals: GownBodyVals };
@@ -113,6 +113,9 @@ export type GownFigureProps = {
   skin?: GownSkin;
   /** Carmina branding (specs PR #21): the floor print (the shop's logo, or the Setnayan mark), unless the shop switched it off. */
   brand?: GownBrand | null;
+  /** Gown Maker part 3 (Carmina B1 `surfPhoto`): a fabric photo's square tile at its true size (cm), printed on the gown
+   *  with its own relief and shine in place of the stock weave. None = the stock fabric. */
+  fabricPhoto?: GownSurfPhotoIn | null;
 };
 /** Where a finger touches the gown, as the hand tools need it; `moved` = more than a tap's few pixels from where it went down. */
 export type GownHandInput = { tool: GownHandTool | null; onHit: (phase: 'down' | 'move' | 'up' | 'cancel', hit: GownHandHit | null, moved: boolean, ctx: GownHandCtx) => void };
@@ -156,12 +159,14 @@ export default function GownFigure3D(props: GownFigureProps) {
   if (lost) return <ContextLostNotice onShow2d={props.onShow2d} onRetry={retry} />;
   if (failed) return <ContextLostNotice onShow2d={props.onShow2d} onRetry={() => { setFailed(false); loadBody().then(setRig, () => setFailed(true)); }} />;
   const wake = () => gov.touch(performance.now());
+  // Part 3: the design card's still is drawn sharper (supersampled); the live stage keeps its quality's ratio.
+  const screen = typeof window === 'undefined' ? 1 : window.devicePixelRatio, still = props.still ? gownStillDpr(props.quality ?? 'auto', phone, screen) : null;
   return (
     <div style={{ width: '100%', height: '100%' }} onPointerDown={wake} onPointerMove={wake} onWheel={wake} onKeyDown={wake} data-gown-stage={rig ? 'ready' : 'loading'}>
       <Canvas
         key={attempt}
         frameloop="never"
-        dpr={gownQualityDpr(props.quality ?? 'auto', phone, typeof window === 'undefined' ? 1 : window.devicePixelRatio)}
+        dpr={still ? still.dpr : gownQualityDpr(props.quality ?? 'auto', phone, screen)}
         camera={{ position: [0, 0.9, 5], fov: 28, near: 0.05, far: 50 }}
         onCreated={(s) => {
           onCreated(s);
@@ -172,7 +177,7 @@ export default function GownFigure3D(props: GownFigureProps) {
       >
         <Governor gov={gov} stopAt={props.still && rig ? 1500 : null} />
         <SceneLights scene={props.scene ?? 'studio'} />
-        {rig ? <Body rig={rig} phone={phone} onBusy={wake} {...props} /> : null}
+        {rig ? <Body rig={rig} phone={phone} onBusy={wake} pxK={still?.pxK ?? 1} {...props} /> : null}
       </Canvas>
     </div>
   );
@@ -295,7 +300,7 @@ function beadMaterial(set: GownBeadSet, phone: boolean): THREE.Material {
   return new THREE.MeshStandardMaterial({ color: c, ...L[set.kind] });
 }
 
-function Body({ rig, phone = false, onBusy, vals, fine, shape = 'none', guides = false, turn = 0, design = null, inside = null, scene = 'studio', onSolved, hand = null, handWork = null, pose = 'a', motion = 'stop', twirl = null, autoTurn = null, focus = null, onQuantities, skin = null, brand = null }: { rig: GownRig; phone?: boolean; onBusy?: () => void } & GownFigureProps) {
+function Body({ rig, phone = false, onBusy, vals, fine, shape = 'none', guides = false, turn = 0, design = null, inside = null, scene = 'studio', onSolved, hand = null, handWork = null, pose = 'a', motion = 'stop', twirl = null, autoTurn = null, focus = null, onQuantities, skin = null, brand = null, quality = 'auto', fabricPhoto = null, pxK = 1 }: { rig: GownRig; phone?: boolean; onBusy?: () => void; pxK?: number } & GownFigureProps) {
   const pivot = useRef<THREE.Group>(null);
   // A8: her pose, the walk's clock, her turn and the skirt's swing live across builds (the frame loop moves them).
   const S = useMemo(() => emptyGownPose(rig), [rig]);
@@ -457,7 +462,12 @@ function Body({ rig, phone = false, onBusy, vals, fine, shape = 'none', guides =
     const tm = { trim: new THREE.MeshPhysicalMaterial({ roughness: 0.45, sheen: 1, sheenRoughness: 0.3, side: THREE.DoubleSide }), ruffle: new THREE.MeshStandardMaterial({ roughness: 0.55, side: THREE.DoubleSide }), fringe: new THREE.LineBasicMaterial({ transparent: true, opacity: 0.9 }), band: new THREE.MeshStandardMaterial({ roughness: 0.7, side: THREE.DoubleSide }), seam: new THREE.MeshStandardMaterial({ roughness: 0.7, side: THREE.DoubleSide }) };
     // The surface's canvases: made once, in the browser, when first needed.
     const maps = { weave: null as HTMLCanvasElement | null, lace: null as HTMLCanvasElement | null, cut: null as HTMLCanvasElement | null, tex: { weave: null as THREE.CanvasTexture | null, lace: null as THREE.CanvasTexture | null, cut: null as THREE.CanvasTexture | null } };
-    return { su, maps, mesh, m, backMat, surfU, surf: { k: '', lvl: 2 as 0 | 1 | 2 }, sheerBack, feelU, lining, linMat, back, ilU, ilMat, ilMesh, ilMap, T: emptyEnvelope(), D: emptyDress(), K, cape, capeSheer, capeBand, capeJewel, capeEdge, SP, straps, strapMat, glit, F, PR, flwMat, flower, pearlMat, pearls, beadGeos, beadGroup, beadSets: [] as { set: GownBeadSet; im: THREE.InstancedMesh }[], sleeves, ruffleBack, robeSleeves, V, veil, vm, laceTile, lm, veilEdge, veilCap, bm, veilBand, closure, em, mdm, cdm, sm, om, overlay, ov: null as GownOverlayMesh | null, im, inner, extras, tm };
+    // Part 3 (Carmina `surfAdopt`): the veil, the illusion tulle, sheer sleeves, the overlay, a sheer cape and accent straps
+    // take the gown's surface (each its own compiled program; their own light stays).
+    const adopted = ([[vm, 'veil'], [ilMat, 'illu'], [sm, 'sleeve'], [om, 'overlay'], [capeSheer, 'cape'], [strapMat, 'strap']] as const).map(([mm, slot]) => adoptGownSurf(mm, slot, surfU, 2));
+    // Her fabric photo printed on the gown (the surface shader's own `fabMap`), kept while the same photo stays.
+    const print = { src: null as GownSurfPhotoIn['tile'] | null, tex: null as THREE.Texture | null };
+    return { su, maps, mesh, m, backMat, surfU, surf: { k: '', lvl: 2 as 0 | 1 | 2, gen: 0, photo: null as GownSurfPhotoIn | null }, adopted, print, sheerBack, feelU, lining, linMat, back, ilU, ilMat, ilMesh, ilMap, T: emptyEnvelope(), D: emptyDress(), K, cape, capeSheer, capeBand, capeJewel, capeEdge, SP, straps, strapMat, glit, F, PR, flwMat, flower, pearlMat, pearls, beadGeos, beadGroup, beadSets: [] as { set: GownBeadSet; im: THREE.InstancedMesh }[], sleeves, ruffleBack, robeSleeves, V, veil, vm, laceTile, lm, veilEdge, veilCap, bm, veilBand, closure, em, mdm, cdm, sm, om, overlay, ov: null as GownOverlayMesh | null, im, inner, extras, tm };
   }, []);
   const [frame, setFrame] = useState({ S: 1, floor: 0, top: 1.7, ver: 0, width: 0.6 });
   const [loops, setLoops] = useState<Record<GownTapeKey, number[]> | null>(null);
@@ -501,6 +511,10 @@ function Body({ rig, phone = false, onBusy, vals, fine, shape = 'none', guides =
       const qb: GownBuilt = { cape: null, overlay: null, flutter: [], sleeves: [], lace: null, beads: [], straps: null, flowers: null, illu: null };
       // Her arms ease out until hand and forearm clear the cloth; a moved arm shifts the underarm, so the bodice wraps again.
       if (gownClearArms(rig, S, cloth.T, heel)) dress();
+      // Part 3: the contact shade, from the cloth's rest shape just written (a rebuild only, so it never flickers as she swings).
+      gownSurfAoOn(cloth.D);
+      // Part 3: the other cloths that take the surface on this build, and the anisotropy the tiles are drawn with.
+      const others: [THREE.MeshPhysicalMaterial, string][] = [], aniso = gownSurfAniso(three.gl.capabilities.getMaxAnisotropy());
       // The overlay rides the skirt as written; the cape and the veil keep outside it.
       cloth.ov = buildGownOverlay(rig, cloth.T, cloth.D, design, cloth.ov);
       const ovOut = gownOverlayOut(rig, cloth.ov ? design.overlay : 'none');
@@ -517,6 +531,7 @@ function Body({ rig, phone = false, onBusy, vals, fine, shape = 'none', guides =
           cloth.om.transparent = true;
           cloth.om.depthWrite = false;
           cloth.om.opacity = gownSheerOpacity(glitter ? GOWN_GLITTER_TULLE : GOWN_FABRIC_PROPS[k], true);
+          others.push([cloth.om, k]);
         }
       }
       if (cloth.overlay.parent !== root) root.add(cloth.overlay);
@@ -532,6 +547,7 @@ function Body({ rig, phone = false, onBusy, vals, fine, shape = 'none', guides =
         cloth.sm.transparent = true;
         cloth.sm.depthWrite = false;
         cloth.sm.opacity = gownSheerOpacity(chiffon ? GOWN_FABRIC_PROPS.chiffon : ft.props);
+        others.push([cloth.sm, chiffon ? 'chiffon' : ft.drawAs]);
       }
       for (const sd of ['L', 'R'] as const) {
         const m = cloth.sleeves[sd], on = buildGownSleeve(rig, cloth.T, sd, design, m.geometry);
@@ -593,8 +609,9 @@ function Body({ rig, phone = false, onBusy, vals, fine, shape = 'none', guides =
         else if (now.fab !== 'gown' || sheerGown || accent) {
           const cs = cloth.capeSheer;
           cs.color.setHex(hex);
-          const glitter = now.fab === 'glitter';
-          applyGownShine(cs, now.fab === 'gown' ? ft.drawAs : glitter ? 'tulle' : (now.fab as Exclude<typeof now.fab, 'gown' | 'lace' | 'glitter'>), GOWN_SCENES[scene].env);
+          const glitter = now.fab === 'glitter', ck = now.fab === 'gown' ? ft.drawAs : glitter ? 'tulle' : (now.fab as Exclude<typeof now.fab, 'gown' | 'lace' | 'glitter'>);
+          applyGownShine(cs, ck, GOWN_SCENES[scene].env);
+          others.push([cs, ck]);
           const opaque = now.fab === 'gown' && !sheerGown;
           cs.transparent = !opaque;
           cs.depthWrite = opaque;
@@ -634,11 +651,15 @@ function Body({ rig, phone = false, onBusy, vals, fine, shape = 'none', guides =
       if (strapsOn) qb.straps = cloth.SP;
       if (cloth.straps.parent !== root) root.add(cloth.straps);
       cloth.straps.visible = strapsOn && !inside;
+      // Part 3: the soft shade on the bodice where each strap is sewn on.
+      gownSurfStrapsOn(cloth.surfU, strapsOn && !inside ? cloth.SP.paths : [], rig.P.S);
       if (strapsOn) {
         const accent = design.strapCol === 'accent' && !!design.accentHex;
         if (accent) {
+          const ak = gownFabricType(design.accentFabric ?? design.fabric).drawAs;
           cloth.strapMat.color.setHex(parseInt(design.accentHex!.slice(1), 16));
-          applyGownShine(cloth.strapMat, gownFabricType(design.accentFabric ?? design.fabric).drawAs, GOWN_SCENES[scene].env);
+          applyGownShine(cloth.strapMat, ak, GOWN_SCENES[scene].env);
+          others.push([cloth.strapMat, ak]);
         }
         cloth.straps.material = [accent ? cloth.strapMat : cloth.m, cloth.capeJewel];
       }
@@ -686,6 +707,7 @@ function Body({ rig, phone = false, onBusy, vals, fine, shape = 'none', guides =
       }
       if (cloth.veil.parent !== root) root.add(cloth.veil);
       cloth.veil.visible = v.veil;
+      if (v.veil) others.push([cloth.vm, 'tulle']);
       if (v.edge || v.cap) {
         const laceHex = gownLaceHex(design, gownClothColour(design.colour, design.colourHex)), key = `${design.lace}|${design.laceCol}|${laceHex}`, lt = cloth.laceTile;
         if (lt.key !== key) {
@@ -721,10 +743,17 @@ function Body({ rig, phone = false, onBusy, vals, fine, shape = 'none', guides =
       applyGownShine(cloth.m, ft.drawAs, GOWN_SCENES[scene].env);
       // Carmina B1: the weave tile is drawn in idle time the first time a fabric needs it; it arrives and the cloth takes it.
       {
-        const k = ft.drawAs, lace = design.lace, studio = scene === 'studio', sceneEnv = GOWN_SCENES[scene].env, aniso = gownSurfAniso(three.gl.capabilities.getMaxAnisotropy());
+        const k = ft.drawAs, lace = design.lace, studio = scene === 'studio', sceneEnv = GOWN_SCENES[scene].env, ph = fabricPhoto;
         cloth.surfU.snS.value = rig.P.S;
-        cloth.surf.k = `${k}|${lace}|${scene}`;
-        const key = cloth.surf.k, apply = (): void => applyGownSurf(cloth.m, k, cloth.surfU, { studio, sceneEnv, lace, aniso, ready: () => { if (cloth.surf.k === key) { apply(); busy(); } } });
+        cloth.surf.k = `${k}|${lace}|${scene}|${ph ? `${ph.wcm}x${ph.hcm}` : ''}`;
+        cloth.surf.photo = ph;
+        // Her fabric photo: printed on the gown at its true size (the surface's own print), its relief from the photo itself.
+        const pr = cloth.print;
+        if (ph && pr.src !== ph.tile) { pr.tex?.dispose(); pr.tex = Object.assign(new THREE.Texture(ph.tile), { colorSpace: THREE.SRGBColorSpace, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping }); pr.tex.needsUpdate = true; pr.src = ph.tile; }
+        if (ph && pr.tex) { cloth.su.fabMap.value = pr.tex; cloth.su.fabScale.value.set((rig.P.S * 100) / ph.wcm, (rig.P.S * 100) / ph.hcm); }
+        cloth.su.fabOn.value = ph && pr.tex ? 1 : 0;
+        const key = cloth.surf.k, ready = () => { if (cloth.surf.k === key && cloth.surf.photo === ph) { apply(); busy(); } };
+        const apply = (): void => applyGownSurf(cloth.m, k, cloth.surfU, { studio, sceneEnv, lace, aniso, ready, photo: ph ? gownSurfPhotoSoon(ph, gownSurfWeave(k), aniso, ready) : null });
         apply();
       }
       // A7b: the design and her hand work, side by side, for the lace, the cut-outs and the beads.
@@ -788,10 +817,18 @@ function Body({ rig, phone = false, onBusy, vals, fine, shape = 'none', guides =
         cloth.ilMat.transparent = true;
         cloth.ilMat.depthWrite = false;
         cloth.ilMat.opacity = design.illuCol === 'match' ? GOWN_ILLU_DRAW.opacityMatch : GOWN_ILLU_DRAW.opacity;
+        if (il.zoneOn) others.push([cloth.ilMat, 'tulle']);
         if (cloth.D.geo && cloth.ilMesh.geometry !== cloth.D.geo) cloth.ilMesh.geometry = cloth.D.geo;
         if (cloth.ilMesh.parent !== root) root.add(cloth.ilMesh);
         // Shown only with the gown (not while the Inside view draws it see-through).
         cloth.ilMesh.visible = il.zoneOn && !inside;
+      }
+      {
+        // Part 3 (Carmina `surfLegs`): thin, single, unlined cloth lets her leg show as a faint shadow (not in the Inside view).
+        gownSurfLegsOn(cloth.surfU, inside ? null : rig, gownSurfSeeK(card, { lined: design.lining !== 'none', petti: design.petti !== 'none' }));
+        // The other cloths take their tiles; a tile drawn later applies itself (only while this build is the latest).
+        const gen = ++cloth.surf.gen, run = (): void => { if (cloth.surf.gen !== gen) return; for (const [mm, kk] of others) gownSurfMat(mm, kk, { aniso, ready: () => { run(); busy(); } }); };
+        run();
       }
       // A10: what this design needs, measured on the gown just built (a full build only, never mid-move). Her hand-placed
       // beads are left out here: they travel beside the design and the shop's quote adds them itself.
@@ -856,7 +893,7 @@ function Body({ rig, phone = false, onBusy, vals, fine, shape = 'none', guides =
   };
   useEffect(() => {
     presentRef.current(false, true);
-  }, [rig, key, guides, mat, cloth, scene]);
+  }, [rig, key, guides, mat, cloth, scene, fabricPhoto]);
   // A8: a change of pose blends from where she is; a walk or the jump starts its clock; stopping blends back to her pose.
   useEffect(() => {
     const was = mo.current.kind;
@@ -969,8 +1006,12 @@ function Body({ rig, phone = false, onBusy, vals, fine, shape = 'none', guides =
     // projection; close: the full surface). Each level compiles once; the swap after that is immediate.
     {
       const cam = state.camera as THREE.PerspectiveCamera, tg = controls.current?.target, d = tg ? cam.position.distanceTo(tg) : cam.position.length();
-      const lvl = gownSurfLevel(cloth.surf.lvl, gownSurfMmPx(d, cam.fov, state.gl.domElement.height), fz.current.on && fKey === 'weave');
-      if (lvl !== cloth.surf.lvl) { cloth.surf.lvl = lvl; setGownSurfLevel([cloth.m, cloth.backMat], cloth.surfU, lvl); moving = true; }
+      // Measured in the stage's own pixels (a supersampled still is no closer); Battery saver caps the detail (part 3).
+      cloth.surfU.snPxK.value = pxK;
+      gownSurfCamOn(cloth.surfU, cloth.mesh, cam);
+      const lvl = Math.min(gownSurfMaxLevel(quality), gownSurfLevel(cloth.surf.lvl, gownSurfMmPx(d, cam.fov, state.gl.domElement.height / pxK), fz.current.on && fKey === 'weave')) as 0 | 1 | 2;
+      if (lvl !== cloth.surf.lvl) { cloth.surf.lvl = lvl; setGownSurfLevel([cloth.m, cloth.backMat, ...cloth.adopted], cloth.surfU, lvl); moving = true; }
+      if (state.gl.domElement.dataset.surfLvl !== String(lvl)) state.gl.domElement.dataset.surfLvl = String(lvl);
     }
     if (moving) busy();
   });
@@ -1005,6 +1046,7 @@ function Body({ rig, phone = false, onBusy, vals, fine, shape = 'none', guides =
       cloth.laceTile.tex?.dispose();
       cloth.sm.dispose();
       cloth.om.dispose();
+      cloth.print.tex?.dispose();
       for (const c of cloth.extras.children) (c as THREE.Mesh).geometry.dispose();
       cloth.extras.removeFromParent();
       for (const mm of Object.values(cloth.tm)) mm.dispose();

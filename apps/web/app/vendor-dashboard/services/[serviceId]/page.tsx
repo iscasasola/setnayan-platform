@@ -177,7 +177,7 @@ export default async function EditServiceCardPage({
       {/* ‹ only on the whole page: risen over Shop, ✕ is the way out (final check B8). */}
       <BackWhenNotRisen>
       <div className="mb-2 flex min-h-11 items-center gap-2">
-        <BackButton /* 🏷 ‹ Service cards — the cards' home (five tabs, owner 1 Dec 2026; `lib/page-home.ts`) */ route="/vendor-dashboard/services/[serviceId]" variant="tool" />
+        <BackButton /* 🏷 ‹ Service cards — the cards' home (five tabs, owner 1 Dec 2026; `lib/page-home.ts`) */ route="/vendor-dashboard/services/[serviceId]" variant="tool" inPlace />
       </div>
       </BackWhenNotRisen>
       <TellUsHost groups={requestTree?.groups ?? null} retry={`/vendor-dashboard/services/${serviceId}`}>

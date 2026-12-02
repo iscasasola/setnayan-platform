@@ -1,11 +1,10 @@
 import { getCurrentUser } from '@/lib/auth';
-import { routes } from '@/lib/routes';
-import Link from 'next/link';
+import { BackButton } from '@/app/_components/back-button';
 import { loadRequestTree } from '@/lib/service-requests.server';
 import { TellUsHost } from '../../requests/_components/tell-us-host';
 import { BackWhenNotRisen } from '../../../_components/back-when-not-risen';
 import { notFound, redirect } from 'next/navigation';
-import { ArrowLeft, Heart } from 'lucide-react';
+import { Heart } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { VENDOR_CATEGORIES, type VendorCategory } from '@/lib/vendors';
@@ -182,13 +181,9 @@ export default async function NewServicePage({
     <div className={canvas ? 'mx-auto w-full max-w-6xl px-4 pb-8 pt-4 sm:px-6' : 'mx-auto w-full max-w-2xl px-4 py-8 sm:px-6'}>
       {/* ‹ only on the whole page: risen over Shop, ✕ is the way out (final check B8). */}
       <BackWhenNotRisen>
-      <Link
-        href={routes.vendorDashboard.services()}
-        className="mb-2 inline-flex min-h-11 items-center gap-1.5 text-[14px] font-medium text-[color:var(--m-slate-2)] hover:text-ink"
-      >
-        <ArrowLeft aria-hidden className="h-4 w-4" strokeWidth={1.75} />
-        Services
-      </Link>
+      <div className="mb-2 flex min-h-11 items-center gap-2">
+        <BackButton /* 🏷 ‹ Service cards — the tab's own name, and back where you came from (screenshot fixes, 2 Dec 2026) */ route="/vendor-dashboard/services/new/[category]" variant="tool" inPlace />
+      </div>
       </BackWhenNotRisen>
       {canvas ? null : (
         <>

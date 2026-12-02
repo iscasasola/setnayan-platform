@@ -861,7 +861,9 @@ function AddPeople({
       <label className="input-field mt-2 flex min-w-0 items-center gap-2" data-seat-add-search="">
         <Search aria-hidden className="h-4 w-4 shrink-0 text-ink/60" strokeWidth={2} />
         <input
-          type="search"
+          type="text"
+          inputMode="search"
+          enterKeyHint="search"
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Search anyone, seated or not"
@@ -924,7 +926,10 @@ function AddPeople({
             const g = people[0]!;
             const fits = people.length <= freeSeats.length;
             const free = freeSeats[0];
-            const meta = [at ? `At ${at.label}` : null, g.group || null, g.role || null].filter(Boolean).join(' · ');
+            // The value already filtered by is not said again on every row ("Principal sponsors · Principal sponsors").
+            const meta = [at ? `At ${at.label}` : null, picked && by === 'group' ? null : g.group || null, picked && by === 'role' ? null : g.role || null]
+              .filter(Boolean)
+              .join(' · ');
             return (
               <div key={g.id} className="flex min-h-[52px] min-w-0 items-center gap-3 border-t border-ink/10 py-1.5" data-seat-add-row={g.id} data-seat-add-at={at?.key ?? ''}>
                 {chip(g, g.id)}

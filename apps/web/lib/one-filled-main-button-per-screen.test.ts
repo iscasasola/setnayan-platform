@@ -105,6 +105,8 @@ test('2d · Suppliers: "Add a category" is the one fill; the face’s one fill i
   assert.match(offer, /data-sai-unlock=""/);
   assert.doesNotMatch(offer, /bg-mulberry px|rounded-md bg-/, 'Unlock is a filled button again');
   // …and it sits under the couple's own list, not above it.
-  const master = page.slice(page.indexOf('const shortlistMaster = ('), page.indexOf('const shortlistContent = ('));
-  assert.ok(master.indexOf('<ShortlistCategories') > -1 && master.indexOf('<ShortlistCategories') < master.indexOf('{aiOfferBanner}'), 'the AI upsell sits above the list again');
+  // (Owner 3 Dec 2026: the couple's own list is My list; the offer is its end slot, drawn after every row.)
+  assert.match(page, /<MyList\b[\s\S]{0,1500}?endSlot=\{aiOfferBanner\}/, 'the AI upsell sits above the list again');
+  const list = read('app/dashboard/[eventId]/vendors/_components/my-list.tsx');
+  assert.ok(list.indexOf('{endSlot}') > list.indexOf('groups.map('), 'the AI upsell sits above the list again');
 });

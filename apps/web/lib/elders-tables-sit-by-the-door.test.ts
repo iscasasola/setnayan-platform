@@ -132,7 +132,7 @@ test('the Guests list seat hint never points at a Spare or a locked table', () =
 
 test('the floor plan reads the Speakers element and both ⋯ switches (only an explicit false turns one off)', () => {
   const src = readFileSync(join(__dirname, 'seating.ts'), 'utf8');
-  assert.match(src, /guest_seat_view,speakers_enabled,speakers_x,speakers_y,auto_seat_rsvps,seat_suggestions'/);
+  assert.match(src, /guest_seat_view,speakers_enabled,speakers_x,speakers_y,speakers_width_m,speakers_length_m,entrance_width_m,service_entrance_width_m,auto_seat_rsvps,seat_suggestions'/);
   assert.match(src, /auto_seat_rsvps: \(data as \{ auto_seat_rsvps\?: unknown \}\)\.auto_seat_rsvps !== false/);
   assert.match(src, /seat_suggestions: \(data as \{ seat_suggestions\?: unknown \}\)\.seat_suggestions !== false/);
   const actions = readFileSync(join(__dirname, '..', 'app', 'dashboard', '[eventId]', 'seating', 'actions.ts'), 'utf8');

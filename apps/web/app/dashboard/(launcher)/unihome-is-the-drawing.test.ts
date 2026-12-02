@@ -267,3 +267,26 @@ test('8 · one fixture, one count: the event dashboard’s Today and My Home’s
   assert.equal(t.unread, true);
   assert.equal(eventTodayNeedYou(t), 'unread');
 });
+
+test('9 · a row’s "N need you" is never cut: the lead gives way, the count part never shrinks (controller, 2 Dec)', () => {
+  // At 375 px "YOU HELP · Jan 11 · 40 days · 4 need you" ran past the row and the one ellipsis on the whole
+  // line ate the figure ("4 need y…"). The count now sits in its own part after the lead.
+  const v = view();
+  const sub = v.slice(v.indexOf('const sub = ('), v.indexOf('const face = ('));
+  assert.ok(sub.length > 0, 'The row’s meta line moved; re-aim this guard to it.');
+  const lead = sub.indexOf('className={u.lead}');
+  const need = sub.indexOf('className={u.need}');
+  const words = sub.indexOf('<NeedWords n={card.needYou} />');
+  assert.ok(sub.includes('className={`${u.s} ${u.split}`}'), 'The row’s meta line is no longer the split line.');
+  assert.ok(lead >= 0 && need > lead, 'The row’s meta line lost its two parts (lead, then the count).');
+  assert.ok(words > need, '"N need you" left the part that never shrinks, so the ellipsis can eat it again.');
+  assert.ok(sub.indexOf('{days && !invited ? (') < need, 'The days moved into the count’s part.');
+
+  const c = css();
+  const rule = (name: string) => c.match(new RegExp(`\\.${name} \\{([^}]*)\\}`))?.[1] ?? '';
+  assert.match(rule('need'), /flex:\s*none/, 'The count’s part can shrink again, so the ellipsis can cut it.');
+  assert.doesNotMatch(rule('need'), /overflow:\s*hidden|text-overflow/, 'The count’s part was given an ellipsis.');
+  assert.match(rule('lead'), /min-width:\s*0/, 'The lead no longer gives way, so the count is pushed out of the row.');
+  assert.match(rule('lead'), /text-overflow:\s*ellipsis/, 'The lead no longer ellipsises.');
+  assert.match(rule('split'), /display:\s*flex/, 'The row’s line is one run of text again, and its one ellipsis eats the count.');
+});

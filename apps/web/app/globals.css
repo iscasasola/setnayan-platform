@@ -6273,6 +6273,16 @@ html.dark [data-art='candlelight'] {
 @starting-style {
   .sn-m-toast { translate: 0 calc(100% + 24px); opacity: 0; }
 }
+/* THE UPDATE NOTICE, floating over a plain page: drops in from just above, Move on Spring; transform and opacity only. */
+.sn-m-notice-drop {
+  transition: translate var(--sn-m-move) var(--sn-m-spring), opacity var(--sn-m-quick) var(--sn-m-settle);
+}
+@starting-style {
+  .sn-m-notice-drop { translate: 0 -16px; opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sn-m-notice-drop { transition: none; }
+}
 .sn-m-toast[data-leaving] {
   translate: 0 calc(100% + 24px);
   opacity: 0;

@@ -60,6 +60,7 @@ import { removeFromPeople } from '@/lib/people-remove';
 import { FindField, FindNotes, FindResults, INVITE_SOMEONE_KEY, InviteCard, InviteSheet, useFindOrInvite } from './find-or-invite';
 import { AccountThumbRow, ThumbTool } from '../../_components/account-thumb-row';
 import { PersonAvatar } from './person-avatar';
+import { PeopleNeedsYou } from './people-needs-you';
 import ps from './people-screen.module.css';
 import { PeoplePinnedRow, type PeopleSettings } from './people-pinned-row';
 import Link from 'next/link';
@@ -336,10 +337,23 @@ export function PeopleRosterView({
   const searching = q.length > 0;
   const nameMatches = (p: RosterPerson) => rosterNameMatches(p.name, q);
 
+  /* 🙋 NEEDS YOU ON TOP (owner 2 Dec 2026, DECISION_LOG "PEOPLE IS ONE LIST: NEEDS YOU ON TOP"; drawing
+     `prototypes/people_list_needs_you_2026-12-02/` frame 2). On the whole list, the people asking you and the people
+     you are waiting on lead it as one group (`PeopleNeedsYou`), so the loose request rows and the "Waiting for them"
+     section near the bottom are not drawn again. Each "See all" is the shipped filter, which still draws them in full;
+     Select keeps the plain list. 🔒 people/people-needs-you-is-made-of-filters.test.ts */
+  const needsYouOn = filter === 'all' && !selectMode;
+  const needsYouShown = needsYouOn && (requests.length > 0 || waitingRows.length > 0);
   const visibleSections = sections.filter((s) =>
-    filter === 'all' ? true : filter === 'connected' ? s.key !== 'waiting_them' : filter === 'waiting' ? s.key === 'waiting_them' : false,
+    filter === 'all'
+      ? !(needsYouOn && s.key === 'waiting_them')
+      : filter === 'connected'
+        ? s.key !== 'waiting_them'
+        : filter === 'waiting'
+          ? s.key === 'waiting_them'
+          : false,
   );
-  const showRequests = filter === 'all' || filter === 'asking';
+  const showRequests = (filter === 'all' && !needsYouOn) || filter === 'asking';
   const showExtra = filter === 'all';
 
   const [open, setOpen] = useState<Set<string>>(() => {
@@ -363,6 +377,26 @@ export function PeopleRosterView({
     setSelectMode(false);
     setPicked(new Set());
   };
+
+  /* "Send again" on the Waiting for them head (owner 2 Dec 2026: yes, by the SAME rules as Guests' Nudge — the shipped
+     action on the set, nothing added): the row's own `resendConnectionInvitation`, once for each request still waiting
+     (a label you asked has no email to send again, as on its row). Said as it happened. */
+  const resendable = waitingRows.filter((p) => p.state === 'waiting_them');
+  function sendAgainToAll() {
+    const people = resendable;
+    if (people.length === 0) return;
+    setError(null);
+    setNotice(null);
+    startTransition(async () => {
+      let sent = 0;
+      for (const p of people) {
+        const res = await resendConnectionInvitation(p.connectionId ?? '');
+        if (res.ok && res.delivered) sent += 1;
+      }
+      if (sent === people.length) setNotice(`Sent again to ${formatCount(sent)}.`);
+      else setError(`${formatCount(people.length - sent)} of ${formatCount(people.length)} didn’t send — try again in a moment.`);
+    });
+  }
 
   function askIntoGroup(communityId: string) {
     const name = roster.mySamahan.find((s) => s.id === communityId)?.name ?? 'the group';
@@ -420,6 +454,15 @@ export function PeopleRosterView({
       {filter === 'waiting' ? (
         <p className={`${gs.replied}`} data-people-filter-line="waiting">
           Showing the {formatCount(tally.waiting)} waiting for them ·{' '}
+          <button type="button" className="underline underline-offset-2" onClick={() => setFilter('all')}>
+            Show everyone
+          </button>
+        </p>
+      ) : null}
+      {/* "See all" on Needs you › Asking you lands here — the same way back as the waiting filter's line. */}
+      {filter === 'asking' && tally.asking > 0 ? (
+        <p className={`${gs.replied}`} data-people-filter-line="asking">
+          Showing the {formatCount(tally.asking)} asking you ·{' '}
           <button type="button" className="underline underline-offset-2" onClick={() => setFilter('all')}>
             Show everyone
           </button>
@@ -506,6 +549,22 @@ export function PeopleRosterView({
     </div>
   ) : (
     <div data-people-rows="">
+      {needsYouOn ? (
+        <PeopleNeedsYou
+          asking={requests}
+          waiting={waitingRows}
+          askingRow={(p) => <RequestRow key={p.key} person={p} pending={pending} run={run} />}
+          waitingRow={rowFor}
+          onSendAgain={resendable.length > 0 ? sendAgainToAll : null}
+          sending={pending}
+          onSeeAll={setFilter}
+        />
+      ) : null}
+      {needsYouShown && visibleSections.length > 0 ? (
+        <h2 className="px-1 pb-1 pt-2 text-sn-md font-semibold text-ink/60" data-people-your-people="">
+          Your people
+        </h2>
+      ) : null}
       {/* PINNED — while anybody waits on you, before everything else (owner
           2026-09-28: "Requests pinned at top of Connected"), in the Guest list's
           "requests to join" shape. The bell lands on this page. */}

@@ -276,3 +276,9 @@
   font-size: 13px;
   font-weight: 700;
 }
+
+/* 🙋 "Needs you" (owner 2 Dec 2026, drawing people_list_needs_you frame 2): the waiting rows sit inside the frame, so
+   their swipe surface takes the frame's colour, not the page's. */
+.needsRows {
+  --gs-paper: rgb(var(--sn-frame-bg));
+}

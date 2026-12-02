@@ -420,6 +420,11 @@ export default function PrivacyPage() {
               site that sent you, phone, tablet or computer, the country, and
               whether you were signed in. Only the Setnayan team can see them.
             </li>
+            <li>
+              If you arrived by tapping one of our own ads, the totals also
+              note which ad it was, using that ad&rsquo;s short code. The code
+              names our ad, never you.
+            </li>
           </ul>
         </Section>
 

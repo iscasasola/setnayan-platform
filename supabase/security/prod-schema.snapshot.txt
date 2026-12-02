@@ -7,10 +7,10 @@
 # migrations in [ledger] below and asserts the result matches [columns]
 # AND that the same columns are NOT NULL on both sides ([notnull]).
 #
-# ledger: 2052
-# tables: 558
-# columns: 6716
-# notnull: 4041
+# ledger: 2055
+# tables: 562
+# columns: 6769
+# notnull: 4077
 [ledger]
 20260512000000
 20260513000000
@@ -2064,6 +2064,9 @@
 20271372671238
 20271373136246
 20271373605706
+20271373791668
+20271374141552
+20271374582595
 [columns]
 account_deletion_requests.admin_note
 account_deletion_requests.created_at
@@ -5101,6 +5104,7 @@ maya_checkouts.request_reference_number
 maya_checkouts.status
 maya_checkouts.updated_at
 maya_checkouts.user_id
+maya_checkouts.vault_card_id
 maya_checkouts.verified_at
 media_hash_checks.check_id
 media_hash_checks.checked_at
@@ -5364,10 +5368,12 @@ orders.payment_method_key
 orders.platform
 orders.public_id
 orders.reference_code
+orders.renews_order_id
 orders.requested_total_php
 orders.service_key
 orders.setnayan_fee_bps
 orders.status
+orders.trial
 orders.updated_at
 orders.user_id
 orders.vendor_absorbed_fee
@@ -6050,6 +6056,8 @@ platform_integration_secrets.id
 platform_integration_secrets.last_verified_at
 platform_integration_secrets.maya_public_api_key_enc
 platform_integration_secrets.maya_secret_api_key_enc
+platform_integration_secrets.maya_vault_public_key_enc
+platform_integration_secrets.maya_vault_secret_key_enc
 platform_integration_secrets.meta_page_access_token_enc
 platform_integration_secrets.openai_api_key_enc
 platform_integration_secrets.resend_api_key_enc
@@ -6185,6 +6193,7 @@ platform_settings.max_payment_php
 platform_settings.maya_busy_noticed_at
 platform_settings.maya_checkout_enabled
 platform_settings.maya_checkout_endpoint
+platform_settings.maya_vault_enabled
 platform_settings.meta_page_id
 platform_settings.onboarding_bg_music_enabled
 platform_settings.onboarding_bg_music_r2_key
@@ -7706,6 +7715,39 @@ vendor_locked_qr_tokens.vendor_profile_id
 vendor_locked_qr_tokens.vendor_service_id
 vendor_locked_qr_tokens.vendor_service_ids
 vendor_locked_qr_tokens.voided_at
+vendor_maker_charges.amount_php
+vendor_maker_charges.attempt_no
+vendor_maker_charges.attempted_at
+vendor_maker_charges.charge_id
+vendor_maker_charges.maya_payment_id
+vendor_maker_charges.maya_status
+vendor_maker_charges.order_id
+vendor_maker_charges.reason
+vendor_maker_charges.renews_order_id
+vendor_maker_charges.rrn
+vendor_maker_charges.started_by
+vendor_maker_charges.status
+vendor_maker_charges.sub_id
+vendor_maker_charges.updated_at
+vendor_maker_charges.vendor_profile_id
+vendor_maker_price_notices.effective_at
+vendor_maker_price_notices.emailed_at
+vendor_maker_price_notices.new_price_php
+vendor_maker_price_notices.notice_id
+vendor_maker_price_notices.noticed_at
+vendor_maker_price_notices.old_price_php
+vendor_maker_price_notices.sku_code
+vendor_maker_subscriptions.agreed_price_php
+vendor_maker_subscriptions.auto_renew
+vendor_maker_subscriptions.card_id
+vendor_maker_subscriptions.created_at
+vendor_maker_subscriptions.grace_until
+vendor_maker_subscriptions.period
+vendor_maker_subscriptions.renewal_off_at
+vendor_maker_subscriptions.sub_id
+vendor_maker_subscriptions.tool_sku
+vendor_maker_subscriptions.updated_at
+vendor_maker_subscriptions.vendor_profile_id
 vendor_member_token_wallets.purchased_tokens
 vendor_member_token_wallets.updated_at
 vendor_member_token_wallets.user_id
@@ -7875,6 +7917,20 @@ vendor_payment_asks.status
 vendor_payment_asks.updated_at
 vendor_payment_asks.vendor_profile_id
 vendor_payment_asks.withdrawn_at
+vendor_payment_cards.added_by
+vendor_payment_cards.card_id
+vendor_payment_cards.card_type
+vendor_payment_cards.created_at
+vendor_payment_cards.first_order_id
+vendor_payment_cards.link_rrn
+vendor_payment_cards.masked_pan
+vendor_payment_cards.maya_card_token
+vendor_payment_cards.maya_customer_id
+vendor_payment_cards.removed_at
+vendor_payment_cards.state
+vendor_payment_cards.updated_at
+vendor_payment_cards.vendor_profile_id
+vendor_payment_cards.verified_at
 vendor_payment_methods.account_name
 vendor_payment_methods.account_number
 vendor_payment_methods.created_at
@@ -10754,6 +10810,7 @@ orders.reference_code
 orders.requested_total_php
 orders.setnayan_fee_bps
 orders.status
+orders.trial
 orders.updated_at
 orders.vendor_absorbed_fee
 orders.vendor_net_centavos
@@ -11197,6 +11254,7 @@ platform_settings.loader_variant
 platform_settings.loader_veil_opacity
 platform_settings.max_payment_php
 platform_settings.maya_checkout_enabled
+platform_settings.maya_vault_enabled
 platform_settings.onboarding_bg_music_enabled
 platform_settings.onboarding_bg_music_r2_keys
 platform_settings.onboarding_discount_pct
@@ -12193,6 +12251,33 @@ vendor_locked_qr_tokens.status
 vendor_locked_qr_tokens.token
 vendor_locked_qr_tokens.vendor_profile_id
 vendor_locked_qr_tokens.vendor_service_ids
+vendor_maker_charges.amount_php
+vendor_maker_charges.attempt_no
+vendor_maker_charges.attempted_at
+vendor_maker_charges.charge_id
+vendor_maker_charges.order_id
+vendor_maker_charges.renews_order_id
+vendor_maker_charges.rrn
+vendor_maker_charges.started_by
+vendor_maker_charges.status
+vendor_maker_charges.sub_id
+vendor_maker_charges.updated_at
+vendor_maker_charges.vendor_profile_id
+vendor_maker_price_notices.effective_at
+vendor_maker_price_notices.new_price_php
+vendor_maker_price_notices.notice_id
+vendor_maker_price_notices.noticed_at
+vendor_maker_price_notices.old_price_php
+vendor_maker_price_notices.sku_code
+vendor_maker_subscriptions.agreed_price_php
+vendor_maker_subscriptions.auto_renew
+vendor_maker_subscriptions.card_id
+vendor_maker_subscriptions.created_at
+vendor_maker_subscriptions.period
+vendor_maker_subscriptions.sub_id
+vendor_maker_subscriptions.tool_sku
+vendor_maker_subscriptions.updated_at
+vendor_maker_subscriptions.vendor_profile_id
 vendor_member_token_wallets.purchased_tokens
 vendor_member_token_wallets.updated_at
 vendor_member_token_wallets.user_id
@@ -12305,6 +12390,13 @@ vendor_payment_asks.event_vendor_id
 vendor_payment_asks.status
 vendor_payment_asks.updated_at
 vendor_payment_asks.vendor_profile_id
+vendor_payment_cards.card_id
+vendor_payment_cards.created_at
+vendor_payment_cards.maya_card_token
+vendor_payment_cards.maya_customer_id
+vendor_payment_cards.state
+vendor_payment_cards.updated_at
+vendor_payment_cards.vendor_profile_id
 vendor_payment_methods.created_at
 vendor_payment_methods.is_primary
 vendor_payment_methods.is_shown

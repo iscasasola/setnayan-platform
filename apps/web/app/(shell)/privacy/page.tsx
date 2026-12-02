@@ -100,8 +100,9 @@ export default function PrivacyPage() {
             which is also where any biometric face vector is stored), the APAC
             region (Cloudflare R2, our media storage, which holds photos,
             videos, and the selfie image you upload if you enrol a face),
-            United States (Anthropic — Setnayan AI, supplier Deep Search, and reading
-            an uploaded payment receipt), and United States
+            United States (Anthropic — Setnayan AI, supplier Deep Search, reading
+            an uploaded payment receipt, and reading a supplier&rsquo;s business papers for
+            verification), and United States
             (Google LLC, when you connect the optional Google Drive or YouTube
             integrations, and the Gemini image model when a mood board is
             rendered), the United States (OpenAI, for moderating editorial

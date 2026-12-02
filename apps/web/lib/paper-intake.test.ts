@@ -265,3 +265,11 @@ test('after 3 tries the PERMIT typed form is the demo’s two fields, and the ad
   assert.match(admin, /Typed by the supplier · Try \{formatCount\(typed\.attempts\)\}/);
   assert.match(admin, /permit_number: 'Permit number'/);
 });
+
+test('🧑 the same OWNER printed surname first is the same shop — never "a different shop name" (owner walk 2 Dec 2026)', () => {
+  const dti = mergeIntake({}, [page('dti', m({ registry: 'dti', accountName: 'SETNAYAN SOFTWARE DEVELOPMENT SERVICE', ownerName: 'INDALECIO SACDALAN CASASOLA II' }))], CTX).next;
+  const bir = mergeIntake(dti, [page('b', m({ registry: 'bir', accountName: 'CASASOLA, INDALECIO S. II', ownerName: 'CASASOLA, INDALECIO S. II', registrationNumber: '210334871000' }))], CTX);
+  assert.notEqual(bir.reports[0]!.outcome, 'different_name', bir.reports[0]!.message);
+  const stranger = mergeIntake(dti, [page('s', m({ registry: 'bir', accountName: 'SANTOS, MARIA L.', ownerName: 'SANTOS, MARIA L.', registrationNumber: '210334871000' }))], CTX);
+  assert.equal(stranger.reports[0]!.outcome, 'different_name', 'a different person is still a different shop');
+});

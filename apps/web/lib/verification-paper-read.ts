@@ -98,6 +98,7 @@ Reply with ONE JSON object and nothing else, with exactly these keys:
 
 Rules:
 - Copy values exactly as printed. Never correct, complete or guess a value.
+- On a BIR Form 2303 for an individual: "account_name" is the TRADE NAME when one is printed (null when none is), and "owner_name" is the taxpayer's name exactly as printed (often surname first, e.g. "DELA CRUZ, JUAN P."). Never put the taxpayer's personal name in "account_name" when a trade name is printed.
 - "expiration_date" ONLY when the paper prints one. A BIR Form 2303 usually has no expiry: use null. Never use the issue date, the registration date, or the end of the year as an expiry.
 - If a value is not on the paper, use null. If it is on the paper but you cannot read it, use null AND list the key in "could_not_read".
 - "markings": list them even when they are faint or diagonal across the page. Do NOT list the paper's own standard fine print such as "Not valid without the dry seal".

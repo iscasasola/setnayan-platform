@@ -1,3 +1,4 @@
+import { readQueuePlace } from '@/lib/verify-queue.server';
 import 'server-only';
 import { readRenewalView } from '@/lib/papers-renewal.server';
 
@@ -330,6 +331,8 @@ export async function loadDetailsData(
     decisionReason: sentBackSlotKeys(uploads).length > 0 ? null : ((app?.decision_reason as string | null) ?? null),
     submitMissing: verificationSubmitMissing({ uploads }),
     renewal: await renewalRead,
+    // 🎫 The ticket and place in line while the papers wait (owner 2 Dec 2026).
+    queue: await readQueuePlace(app),
   };
   const requiredIn = verify.requiredIn;
   const isVerified = profile.public_visibility === 'verified';

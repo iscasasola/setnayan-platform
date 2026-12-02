@@ -30,6 +30,7 @@ import type { FirstStepsRail } from '@/lib/vendor-first-steps';
 import type { TourKey } from '@/lib/tours';
 import { DETAILS_CHECKLIST_KEYS } from '@/lib/supplier-details';
 import { formatCount } from '@/lib/format-number';
+import { REQUIRED_DOC_COUNT } from '@/lib/vendor-verification';
 import { SERVICE_MAKER_HREF } from '@/lib/service-picker-anchor';
 import type { TodayRowIcon } from '@/lib/supplier-today';
 
@@ -414,7 +415,8 @@ export function todaySetupRows(i: {
     },
     {
       key: 'setup-papers',
-      label: 'Send your 3 papers',
+      // Owner 2 Dec 2026, "it is now 4 documents": the count is read from the required list, never typed.
+      label: `Send your ${formatCount(REQUIRED_DOC_COUNT)} documents`,
       line: docs?.state === 'done' ? 'Done' : docsSent ? 'Sent · we’re checking them' : docsBack ? 'Sent back · fix and send again' : 'Then wait for our check',
       href: SETUP_ROW_HREF.papers,
       icon: 'file',

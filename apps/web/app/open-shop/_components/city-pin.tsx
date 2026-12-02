@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom';
 import { Check, Crosshair, Info, MapPin } from 'lucide-react';
 
 import { addressFromPin } from '@/lib/pin-address';
+import { actionButtonClass } from '@/components/action-button-class';
 import { pinConfirmCopy } from '@/lib/pin-confirm-copy';
 
 import { detectShopCity, locateShopAddress } from '../city-actions';
@@ -504,7 +505,7 @@ export function CityPin({
       <button
         type="button"
         onClick={() => setConfirmed(true)}
-        className="button-primary inline-flex h-12 w-full items-center justify-center gap-2 rounded-full text-sm"
+        className={actionButtonClass('brand', { main: true, extra: 'w-full' })}
         data-open-shop-yes=""
       >
         <Check className="h-4 w-4" strokeWidth={2.25} aria-hidden />

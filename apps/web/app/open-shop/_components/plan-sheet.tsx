@@ -3,7 +3,7 @@
 import { FEE_FREE_CHIP } from '@/lib/booking-fee-who-words';
 import { ArrowLeft, ArrowRight, Check, Info, LockOpen } from 'lucide-react';
 
-import { ActionButton } from '@/components/action-button';
+import { ActionButton, actionButtonClass } from '@/components/action-button';
 import { InfoTip } from '@/app/_components/info-tip';
 import { Sheet } from '@/app/_components/sheet';
 import { whatEachPlanHolds, type planSplit } from '@/lib/open-shop-more-services';
@@ -108,7 +108,7 @@ function PlanBody({
           <button
             type="button"
             onClick={onContinue}
-            className="button-primary inline-flex h-12 w-full items-center justify-center gap-2 rounded-full text-sm"
+            className={actionButtonClass('brand', { main: true, extra: 'w-full' })}
             data-open-shop-plan-continue=""
           >
             Continue

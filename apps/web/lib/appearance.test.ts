@@ -186,13 +186,14 @@ test('(c) as shipped — dark reaches ONLY the couple’s /dashboard area + the 
 // SABOTAGE: drop SIGNED_OUT_FOLLOWS_PHONE from darkApplies → RED (a dark phone gets a light /login signed out).
 // SABOTAGE: drop the `$` from '/login$' → RED (the follow-the-phone exception leaks under /login).
 // SABOTAGE: make the signed-out choice ignore the cookie → RED (an explicit Light must win).
-test('(c2) the sign-in pages follow the phone signed out — exactly /login and /signup, and an explicit choice wins (owner 24 Nov 2026)', () => {
-  assert.deepEqual([...SIGNED_OUT_FOLLOWS_PHONE].sort(), ['/login$', '/signup$'], 'exactly the two sign-in pages, each exactly');
+// 🌗 2 Dec 2026: the supplier sign-up `/open-shop` joined the two sign-in cards (owner "fix dark mode on the shop sign-up").
+test('(c2) the sign-in pages and the supplier sign-up follow the phone signed out — exactly /login, /signup and /open-shop, and an explicit choice wins (owner 24 Nov · 2 Dec 2026)', () => {
+  assert.deepEqual([...SIGNED_OUT_FOLLOWS_PHONE].sort(), ['/login$', '/open-shop$', '/signup$'], 'exactly the two sign-in pages and the supplier sign-up, each exactly');
   const at = (pathname: string, cookie: string, prefersDark: boolean) =>
     runScript(themeBootstrapScript, pathname, cookie, prefersDark).dark;
   const rule = (pathname: string, cookie: string, prefersDark: boolean) =>
     darkApplies({ pathname, cookie, appRoutes: ROUTE_RESERVED_SLUGS, prefersDark });
-  for (const path of ['/login', '/signup']) {
+  for (const path of ['/login', '/signup', '/open-shop']) {
     for (const f of [at, rule]) {
       assert.equal(f(path, '', true), true, `${path}: signed out, no choice, dark phone → the dark card`);
       assert.equal(f(path, '', false), false, `${path}: signed out, no choice, light phone → light`);
@@ -205,6 +206,7 @@ test('(c2) the sign-in pages follow the phone signed out — exactly /login and 
   for (const f of [at, rule]) {
     assert.equal(f('/signup/you', '', true), false, 'the route below /signup is not a sign-in card — signed out stays Light');
     assert.equal(f('/login-help', '', true), false, 'a look-alike is not the page');
+    assert.equal(f('/open-shop/logo', '', true), false, 'the after-opening logo screen was not walked — it stays Light');
     assert.equal(f('/', '', true), false, 'the front door stays Light signed out (call 4)');
     assert.equal(f('/dashboard/profile', '', true), false, 'a signed-in screen is never dark for a signed-out visitor');
   }

@@ -90,6 +90,23 @@ export function googleLoginHint(raw: FormDataEntryValue | string | null | undefi
 }
 
 /**
+ * The extra query Google gets on EVERY Google sign-in (web · desktop · phone),
+ * so all three shells ask Google the same thing.
+ *
+ * • A typed Google address → `login_hint`: Google opens on that account.
+ * • Otherwise → `prompt: 'select_account'`: Google ALWAYS shows its account
+ *   chooser. Owner, 2 Dec 2026: "why is it when I log in on the app via google,
+ *   i do not get to choose which email address to pick?" — the phone app signs
+ *   in through Safari's own Google session (ASWebAuthenticationSession,
+ *   non-ephemeral), and with no prompt Google silently reused that account.
+ *   `select_account` keeps the one-tap pick of a saved account and adds
+ *   "Use another account". It asks for nothing new (no scope, no consent).
+ */
+export function googleQueryParams(loginHint: string | null): Record<string, string> {
+  return loginHint ? { login_hint: loginHint } : { prompt: 'select_account' };
+}
+
+/**
  * The words of the typed-Google door. The button says exactly what the Google
  * button above it says (`verb` + "Google") — it IS that button, with the
  * address already filled in.

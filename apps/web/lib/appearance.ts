@@ -128,6 +128,12 @@ export const DARK_READY: readonly string[] = [
   // for light-only colours. Signed out, `/` is the landing page and stays Light: `darkApplies` needs a session (call 4).
   // 🔒 `lib/discover-is-everything-else.test.ts`.
   '/$',
+  // 🌗 THE SUPPLIER SIGN-UP (owner 2 Dec 2026: "fix dark mode on the shop sign-up"). EXACTLY `/open-shop` — the two-step
+  // door (Your shop · Your account), its plain A–Z service list, the city box, the coordinator and claim variants that
+  // share its form. Walked at 390 px in the navy, both steps (2 Dec 2026); the three light-only colours it showed —
+  // white-on-white Google / Apple words, navy words on "Open my shop", near-white list dividers — fixed in the same PR.
+  // `/open-shop/logo` (after opening) is NOT listed: it was not walked. 🔒 `app/open-shop/the-door-goes-dark.test.ts`.
+  '/open-shop$',
   // …and the sign-in cards, whose dark rules were written 21–22 Oct. Signed-out is always Light (call 4), so
   // these paint dark only for a signed-in person who chose Dark and lands here (a re-auth, an add-account).
   '/login',
@@ -159,7 +165,8 @@ export function appearanceFromCookie(cookie: string): Appearance {
 }
 
 /**
- * 🌗 THE SIGN-IN CARDS FOLLOW THE PHONE, SIGNED OUT TOO (owner 24 Nov 2026, DECISION_LOG "Sign in and Create account:
+ * 🌗 THE SIGN-IN CARDS FOLLOW THE PHONE, SIGNED OUT TOO (owner 24 Nov 2026; the supplier sign-up `/open-shop` joined
+ * 2 Dec 2026 — owner "fix dark mode on the shop sign-up", and its visitors are signed out by definition; DECISION_LOG "Sign in and Create account:
  * simple, dark, a forming logo": "Make it follow dark" — an exception to 13 Oct call 4 and to K2's "signed-out public
  * pages stay light", for these two cards only). On these routes a SIGNED-OUT visitor with no choice on this device is
  * treated as Automatic: a phone set to dark gets the dark card. An explicit choice still wins (`sn-theme=light` stays
@@ -167,7 +174,7 @@ export function appearanceFromCookie(cookie: string): Appearance {
  * same rule on its own overlay (`sign-in-here-panel.tsx`, `.sn-dark-scope`) — the page behind it keeps its look.
  * Same matcher as the ready-list (`isDarkReady`); the inline <head> script mirrors it (`theme-bootstrap-script.ts`).
  */
-export const SIGNED_OUT_FOLLOWS_PHONE: readonly string[] = ['/login$', '/signup$'];
+export const SIGNED_OUT_FOLLOWS_PHONE: readonly string[] = ['/login$', '/signup$', '/open-shop$'];
 
 /** The choice a signed-out visitor's sign-in card follows: what the cookie holds, else Automatic. */
 export function signInCardChoice(cookie: string): Appearance {

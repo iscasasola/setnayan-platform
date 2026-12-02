@@ -1,11 +1,13 @@
 'use client';
 
 import { useId } from 'react';
+import Link from 'next/link';
 import { CalendarDays, ChevronRight, Search } from 'lucide-react';
 import { Chips } from '@/app/_components/chips';
 import { PillSelector } from '@/app/_components/pill-selector';
 import { ShowSortSheet, ShowSortTopic } from '@/app/_components/show-sort-sheet';
 import { formatCount } from '@/lib/format-number';
+import { routes } from '@/lib/routes';
 import {
   YOURS_SHOWS,
   YOURS_SHOW_WORD,
@@ -102,9 +104,18 @@ export function YoursShowSort({
           Couldn’t read the days worth planning just now. Try again in a moment.
         </p>
       ) : worth.length === 0 ? (
-        <p className="py-2 text-sn-md text-ink/70" data-yours-worth="none">
-          Nothing coming up to plan for yet.
-        </p>
+        <div data-yours-worth="none">
+          <p className="pt-2 text-sn-md text-ink/70">Nothing coming up to plan for yet.</p>
+          {/* The empty part offers the one thing that fills it (kept from the retired year strip, 15 Aug — "a doorway that
+              only opens when there is already something behind it is not a doorway"). `year-view-has-a-door.test.ts`. */}
+          <Link
+            href={routes.dashboard.profile.index()}
+            className="inline-flex min-h-11 items-center text-sn-md font-semibold text-sn-accent underline-offset-4 hover:underline"
+            data-yours-worth-door=""
+          >
+            Add your birthday
+          </Link>
+        </div>
       ) : (
         <div data-yours-worth="">
           {worth.map((w) => (

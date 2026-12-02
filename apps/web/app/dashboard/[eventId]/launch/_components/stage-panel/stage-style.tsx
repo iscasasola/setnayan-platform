@@ -38,6 +38,8 @@ const SP_FRAME_BOX = 'h-full min-h-0 px-[10px] [&>*]:h-full [&>*]:min-h-0 [&>*]:
  * group of their own are named in PR #8072's STATUS as parity gaps.
  */
 export const STAGE_STYLE_GROUPS = ['Layout', 'Background', 'Words', 'Extras ◆'] as const;
+/** The key to the ◆ beside a look, Colour, Size or Width: Event Pro, tried free here, asked for at ✓ Apply. */
+export const STAGE_PRO_KEY = '◆ Event Pro · try it here, asked for at ✓ Apply';
 const STAGE_STYLE_GROUP_HEAD = 'px-[12px] pb-1 pt-2 text-[13px] font-semibold text-[var(--sp-ink)]';
 
 export function StageStyle({ look, background, rows = false, frame = false }: { look: ReactNode; background: ReactNode; arrange?: ReactNode; rows?: boolean; frame?: boolean }) {
@@ -67,7 +69,14 @@ export function StageStyle({ look, background, rows = false, frame = false }: { 
       return (
         <div className="h-full min-h-0 snap-y snap-proximity overflow-y-auto overscroll-contain [scrollbar-width:none]" data-stage-style-scroll="">
           <section aria-label={STAGE_STYLE_GROUPS[0]} className="h-full snap-start" data-stage-style-group="layout">
-            <p className={STAGE_STYLE_GROUP_HEAD}>{STAGE_STYLE_GROUPS[0]}</p>
+            {/* ◆ SAYS WHAT IT IS (owner screenshot 2 Dec 2026, #76: "the ◆ after Size, Width and One line are unexplained"):
+                the house Event Pro mark — tried here free, asked for at ✓ Apply — keyed once, beside the group's name. */}
+            <p className={`${STAGE_STYLE_GROUP_HEAD} flex items-baseline justify-between gap-2`}>
+              <span>{STAGE_STYLE_GROUPS[0]}</span>
+              <span data-stage-pro-key="" className="min-w-0 truncate text-[11px] font-medium text-[var(--sp-mute)]">
+                {STAGE_PRO_KEY}
+              </span>
+            </p>
             <div className={`${SP_STYLE_PANE} h-[calc(100%-28px)]`} data-stage-style={on} data-stage-style-rows="">
               {look}
             </div>

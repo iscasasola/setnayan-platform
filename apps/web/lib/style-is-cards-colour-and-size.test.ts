@@ -44,7 +44,7 @@ const E = 'app/dashboard/[eventId]/website/editor/_components';
 const KEYS = Object.keys(MAKER_PARTS) as MakerPartKey[];
 const has = (classes: string, c: string) => classes.split(' ').includes(c);
 
-test('(1) the cards take the rows left to them, nothing scrolls up and down, and the picked card can rest in the middle', async () => {
+test('(1) the cards take the rows left to them, nothing scrolls up and down, and the row starts at the left gutter', async () => {
   /* The pane: a column as tall as the tool, a row's gap between its rows, cut — never scrolled up and down. */
   for (const c of ['flex', 'h-full', 'flex-col', 'overflow-hidden', 'gap-[var(--sp-rg)]']) assert.ok(has(SP_STYLE_PANE, c), `the Style pane lost ${c}`);
   assert.ok(!SP_STYLE_PANE.split(' ').some((c) => /^overflow-(y-)?(auto|scroll)$/.test(c)), 'Style scrolls up and down');
@@ -85,29 +85,25 @@ test('(1) the cards take the rows left to them, nothing scrolls up and down, and
   const { setStageTool } = await import(`../${L}/stage-panel/store`);
   const options = [{ id: 'a', name: 'Stacked' }, { id: 'b', name: 'One line' }, { id: 'c', name: 'Staggered' }];
   const html = renderToStaticMarkup(React.createElement(StyleCards, { options, value: 'b', onPick: () => {}, pending: false, canvasKey: 'f:hero.names', sceneType: 'hero_names' }));
-  /* In order: a room, the cards, a room — so the first and the last can stand in the middle too. */
+  /* 🔁 RE-AIMED 2 Dec 2026 (owner screenshot #76: "Stacked" began mid-screen, "One line" was cut at the right): the
+     strip has NO room before its first card or after its last — the cards start at the left gutter. Sabotage: put the
+     end rooms back → red. */
   const order = [...html.matchAll(/data-look-end="(first|last)"|data-style-card="([a-z]+)"/g)].map((m) => m[1] ?? m[2]);
-  assert.deepEqual(order, ['first', 'a', 'b', 'c', 'last'], 'the strip has no room before its first card or after its last');
+  assert.deepEqual(order, ['a', 'b', 'c'], 'the strip pads its ends again — the first card starts mid-screen');
   assert.match(html, /^<div role="radiogroup" aria-label="Layout" data-style-carousel="" data-look-cards="" class="([^"]*)"/);
   assert.equal(/^<div[^>]* class="([^"]*)"/.exec(html)?.[1]?.replace(/&amp;/g, '&'), SP_STYLE_STRIP);
   assert.equal((html.match(/aria-checked="true"/g) ?? []).length, 1);
   /* Each card: its picture over its one-line name; no description, no "Recommended". */
   assert.equal((html.match(/data-style-card-preview=""/g) ?? []).length, 3);
   assert.doesNotMatch(html, /Recommended/);
-  /* The picked card is brought to the middle on opening, after a pick (gliding), and when a card or the strip changes size. */
+  /* The picked card is brought into view on opening, after a pick (gliding), and when a card or the strip changes
+     size — as near the middle as the row allows, never past either end (so the first card stays at the gutter). */
   const car = read(`${L}/stage-panel/style-carousel.tsx`);
-  assert.match(car, /c\.scrollTo\(\{ left: Math\.max\(0, on\.offsetLeft \+ on\.offsetWidth \/ 2 - c\.clientWidth \/ 2\), behavior: smooth \? 'smooth' : 'auto' \}\);/);
-  assert.match(car, /const room = \(card: HTMLElement\) => Math\.max\(0, Math\.round\(c\.clientWidth \/ 2 - card\.offsetWidth \/ 2 - gap\)\);/, 'the first / last card cannot reach the middle');
-  assert.match(car, /useLayoutEffect\(\(\) => centre\(false\), \[centre, ends\.first, ends\.last, wide, options\.length\]\);/);
+  assert.match(car, /const left = Math\.max\(0, Math\.min\(c\.scrollWidth - c\.clientWidth, on\.offsetLeft \+ on\.offsetWidth \/ 2 - c\.clientWidth \/ 2\)\);/);
+  assert.match(car, /useLayoutEffect\(\(\) => centre\(false\), \[centre, wide, options\.length\]\);/);
   assert.match(car, /picked\.current = value;\s*centre\(true\);/);
   assert.match(car, /new ResizeObserver\(\(\) => centre\(false\)\)/);
-  /* THE ROOM BESIDE THE FIRST / LAST CARD IS THE STRIP'S OWN (the first look picked leaves the left third empty —
-     the owner's rule is the picked one in the middle, no wrap-around): it is inside the strip, so a swipe that
-     starts there swipes the cards; it has no handler of its own; and the toolbar's swipe-to-the-next-part stands
-     back for anything inside the strip. Never dead space that swallows a swipe. */
-  assert.match(html, /^<div[^>]*data-look-cards=""[^>]*><span aria-hidden="true" data-look-end="first"/);
-  assert.match(html, /<span aria-hidden="true" data-look-end="last" class="shrink-0"[^>]*><\/span><\/div>$/);
-  assert.doesNotMatch(car, /data-look-end="(first|last)"[^>]*on(Click|Pointer|Touch)/);
+  assert.doesNotMatch(car, /data-look-end/, 'an end room is back in the strip');
   /* (2026-10-26) the swipe asks ONE rule (`lib/maker-swipe.ts`) — the carousel is in its skip list, and any sideways-scrolling row is skipped too. */
   assert.match(read(`${L}/stage-tools.tsx`), /swipeMayStep\(t, /, 'a swipe on the strip also steps to the next part');
   assert.match(read('lib/maker-swipe.ts'), /MAKER_SWIPE_SKIP =\s*'[^']*\[data-style-carousel\][^']*'/, 'a swipe on the strip also steps to the next part');
@@ -122,7 +118,7 @@ test('(1) the cards take the rows left to them, nothing scrolls up and down, and
      background of its own gets the look's pane first, its four rows as they were, and the background one snap below —
      the same `StageBackground` rows. A part with none: the look's pane alone, exactly as before. */
   /* 🧰 …in the four groups' order (20 Nov "MAKER TABS REVISITED" (2)): Layout first, its name over it, then Background. */
-  assert.match(rows, new RegExp(`^<div class="[^"]*snap-y[^"]*" data-stage-style-scroll=""><section aria-label="Layout" class="h-full snap-start" data-stage-style-group="layout"><p class="[^"]*">Layout</p><div class="${pane} h-\\[calc\\(100%-28px\\)\\]" data-stage-style="look" data-stage-style-rows="">`), 'the work area’s Style is not laid in rows');
+  assert.match(rows, new RegExp(`^<div class="[^"]*snap-y[^"]*" data-stage-style-scroll=""><section aria-label="Layout" class="h-full snap-start" data-stage-style-group="layout"><p class="[^"]*"><span>Layout</span><span data-stage-pro-key="" class="[^"]*">◆ Event Pro · try it here, asked for at ✓ Apply</span></p><div class="${pane} h-\\[calc\\(100%-28px\\)\\]" data-stage-style="look" data-stage-style-rows="">`), 'the work area’s Style is not laid in rows');
   assert.match(rows, /<section aria-label="Background"[^>]*data-stage-style-bg="">[\s\S]*<b><\/b>/, 'Background is not a row of Style');
   assert.match(renderToStaticMarkup(h(StageStyle, { look: cards, background: null, rows: true })), new RegExp(`^<div class="${pane}" data-stage-style="look" data-stage-style-rows="">`), 'a part with no background lost its look pane');
   assert.doesNotMatch(renderToStaticMarkup(h(StageStyle, { look: cards, background: h('b') })), /data-stage-style-rows/, 'the Reveal’s / the Camera’s / a reply page’s own body was put in rows');

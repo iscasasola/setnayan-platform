@@ -121,6 +121,13 @@ export const DARK_READY: readonly string[] = [
   '/vendor-dashboard/shop$',
   '/vendor-dashboard/collections$',
   '/vendor-dashboard/messages$',
+  // 🧭 DISCOVER (owner 2 Dec 2026, DECISION_LOG "DISCOVER IS 'EVERYTHING ELSE'; IT GETS DARK MODE" + "DISCOVER
+  // 'EVERYTHING ELSE' DRAWING APPROVED, WITH ALL THREE PICKS"; `prototypes/discover_everything_else_2026-12-02/`).
+  // EXACTLY `/` (`$`). Signed in, `/` is only ever Discover — the feed, its search, the supplier view, Stories and
+  // Inspiration (`signedInRootLanding` sends a bare signed-in `/` to Home) — and every file those views draw was swept
+  // for light-only colours. Signed out, `/` is the landing page and stays Light: `darkApplies` needs a session (call 4).
+  // 🔒 `lib/discover-is-everything-else.test.ts`.
+  '/$',
   // 🌗 THE SUPPLIER SIGN-UP (owner 2 Dec 2026: "fix dark mode on the shop sign-up"). EXACTLY `/open-shop` — the two-step
   // door (Your shop · Your account), its plain A–Z service list, the city box, the coordinator and claim variants that
   // share its form. Walked at 390 px in the navy, both steps (2 Dec 2026); the three light-only colours it showed —

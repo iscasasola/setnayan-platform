@@ -73,6 +73,11 @@ export type MarketplaceQuery = {
   /** Page size. The marketplace is browsable, so this is a window, not a cap. */
   limit?: number;
   offset?: number;
+  /**
+   * Shops left out — Discover's shelf leaves out the viewer's own shops (owner 2 Dec 2026, "Discover is everything
+   * else"; `lib/discover-not-yours.ts`). A PostgREST list, `(id1,id2)`, from `notInList`; null/absent leaves out none.
+   */
+  notShops?: string | null;
 };
 
 const SERVICE_COLS =
@@ -140,6 +145,7 @@ export async function fetchMarketplaceServiceCards(
   // explore page passes: `is_demo` is not anon-readable (migration 20271014385411) and stays that way.
 
   if (query.category) q = q.eq('category', query.category);
+  if (query.notShops) q = q.not('vendor_profile_id', 'in', query.notShops);
 
   const text = query.q ? safeForOr(query.q) : '';
   if (text) {

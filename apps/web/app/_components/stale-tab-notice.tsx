@@ -26,8 +26,8 @@
  * ── IT IS NEVER UNDER A SHEET, AND IT IS DRAWN ONCE (walk RW-7853-a, 16 Nov 2026) ───────────────────────────────
  * The typing page it speaks to is most often the phone's full-screen chat thread (z 45), which hid the in-flow notice.
  * While a layer covers the page (`aLayerCoversThePage`, `lib/build-version.ts`) the notice rides the app's top
- * notification layer instead (`stale-tab-notice-lift.tsx`, the peek toast's place); on a plain page it stays in the
- * flow, never fixed over the page. Its wrapper is no longer a second live region. 🔒 lib/the-update-notice-is-on-top.test.ts
+ * notification layer instead (`stale-tab-notice-lift.tsx`, the peek toast's place); on a plain page it floats over the
+ * page, fixed under the safe area, never in the flow. Its wrapper is no longer a second live region. 🔒 lib/the-update-notice-is-on-top.test.ts
  *
  * It also never retries a failed check. If `/api/health` does not answer, that
  * is a network problem, not a version problem, and inventing a version bar out
@@ -54,6 +54,13 @@ import {
   staleTabAction,
 } from '@/lib/build-version';
 import { whenPageSettles } from '@/lib/when-page-settles';
+import motion from './stale-tab-notice.module.css';
+
+/** The floating place and card of the notice on a plain page: fixed, so it never moves the header or the page. */
+const FLOATING_NOTICE_PLACE =
+  'pointer-events-none fixed inset-x-0 top-[calc(8px+env(safe-area-inset-top))] z-sn-pop flex justify-center pl-[max(1rem,var(--sn-safe-l))] pr-[max(1rem,var(--sn-safe-r))]';
+const FLOATING_NOTICE_CARD =
+  `sn-frame ${motion.drop} pointer-events-auto w-full max-w-[640px] shadow-[0_14px_30px_-12px_rgba(0,0,0,.5)]`;
 
 /** The notice on the app's top notification layer, while a sheet or the full-screen thread covers the page. */
 const StaleTabNoticeLift = lazy(() => import('./stale-tab-notice-lift'));
@@ -282,9 +289,13 @@ export function StaleTabNotice() {
       </Suspense>
     );
   }
+  // 🪟 A floating card OVER the page, never in its flow (owner, 2 Dec 2026: "reload must be a popup? it misaligns the
+  // design"): fixed under the safe area, 16 px gutters, the app column's width, above the header (z-nav) and below
+  // every sheet and modal (a covering layer lifts it, above). It takes no tap but its own, so the page stays live.
+  // 🔒 lib/the-notice-never-pushes-the-page.test.ts
   return (
-    <div data-app-chrome="" data-stale-tab-notice="" className="px-4">
-      {notice}
+    <div data-app-chrome="" data-stale-tab-notice="" className={FLOATING_NOTICE_PLACE}>
+      <div className={FLOATING_NOTICE_CARD}>{notice}</div>
     </div>
   );
 }

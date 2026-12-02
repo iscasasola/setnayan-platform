@@ -44,6 +44,7 @@
 /dev/desktop-split-lab	# 2026-11-23 · internal (dev lab, 404 in production) · desktop split view + one editor per part on fixtures (#8210); reached by typing its address
 /dev/details-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/event-group-chat-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
+/dev/facebook-ad-group-lab	# 2026-12-02 · internal (dev lab, 404 in production) · ad groups (several ads in one ad set, carousel + video) on sample data; reached by typing its address
 /dev/favorites-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/fee-rulings-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/files-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address

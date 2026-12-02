@@ -169,7 +169,7 @@ test('save: each style is one fabric row the shop’s own check accepts — its 
   const shop = '11111111-2222-4333-8444-555555555555', ref = `r2://setnayan-media/${gownShopMediaPrefix(shop)}fabrics/swatch-1.webp`;
   const row = gownScanFabricRow({
     name: '  Mikado   spring ', typeId: 'mikado', lace: false, codes: ['', ' MK-02 '],
-    colours: [{ name: 'Ivory', hex: '#F0E8D6' }, { name: ' ', hex: '#6e1c2d' }], priceCentavos: null, thumbKey: ref, tileKey: null,
+    colours: [{ name: 'Ivory', hex: '#F0E8D6' }, { name: ' ', hex: '#6e1c2d' }], priceCentavos: null, thumbKey: ref, tileKey: null, tileCm: null,
   });
   const ok = sanitizeGownShopFabric(row, { vendorProfileId: shop, typeIds: new Set(['mikado']) });
   assert.ok(ok.ok, ok.ok ? '' : ok.problem);
@@ -179,7 +179,14 @@ test('save: each style is one fabric row the shop’s own check accepts — its 
   assert.equal(ok.fabric.kind, 'fabric');
   assert.equal(ok.fabric.pricePerMetreCentavos, null);
   assert.deepEqual(ok.fabric.colours, [{ name: 'Ivory', hex: '#f0e8d6' }, { name: null, hex: '#6e1c2d' }]);
+  // a patterned style keeps its swatch's true size with its tile; a plain one keeps none, whatever was measured
+  const tile = `r2://setnayan-media/${gownShopMediaPrefix(shop)}fabrics/tile-1.webp`;
+  const pat = gownScanFabricRow({ name: 'Jacquard', typeId: 'mikado', lace: false, codes: [], colours: [{ name: 'Ivory', hex: '#f0e8d6' }], priceCentavos: null, thumbKey: ref, tileKey: tile, tileCm: gownSwatchCm(240, 1200, 21) });
+  assert.equal(pat.tileCm, 4.2, 'the scan keeps gownSwatchCm, not drops it');
+  const kept = sanitizeGownShopFabric(pat, { vendorProfileId: shop, typeIds: new Set(['mikado']) });
+  assert.ok(kept.ok && kept.fabric.tileCm === 4.2);
+  assert.equal(gownScanFabricRow({ name: 'P', typeId: 'mikado', lace: false, codes: [], colours: [], priceCentavos: null, thumbKey: ref, tileKey: null, tileCm: 4.2 }).tileCm, null);
   // another shop's photo is refused, never saved
-  const other = gownScanFabricRow({ name: 'X', typeId: 'mikado', lace: true, codes: [], colours: [], priceCentavos: null, thumbKey: 'r2://setnayan-media/vendors/someone-else/gown/fabrics/a.webp', tileKey: null });
+  const other = gownScanFabricRow({ name: 'X', typeId: 'mikado', lace: true, codes: [], colours: [], priceCentavos: null, thumbKey: 'r2://setnayan-media/vendors/someone-else/gown/fabrics/a.webp', tileKey: null, tileCm: null });
   assert.equal(sanitizeGownShopFabric(other, { vendorProfileId: shop, typeIds: new Set(['mikado']) }).ok, false);
 });

@@ -1,0 +1,287 @@
+<title>Gown Fabric Step</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: a states bar on top, then the same Fabric step drawn twice: a 375 px phone and a desktop frame. */
+:root{
+  --page:#F7F5F4; --frame:#FFFFFF; --tile:#F4F2EC; --wash:#EDEAE0;
+  --ink:#2C2A29; --ink2:#3A382F; --ink3:#6E6A62; --line:rgba(44,42,41,.14);
+  --cta:#C24E25; --on-cta:#FFFFFF; --danger:#B3261E;
+  --stage:#cbc6be; --stage-edge:#b3aea6; --mannequin:#eeece9; --cloth:#f3ecdf; --motif:#b9a88f;
+  --shadow:0 1px 2px rgba(44,42,41,.06),0 10px 24px -14px rgba(44,42,41,.28);
+  --font:"Hanken Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --page:#121110; --frame:#1C1A16; --tile:#26231E; --wash:#302C26;
+  --ink:#F7F4EE; --ink2:#D2CCC1; --ink3:#A49E93; --line:rgba(247,244,238,.16);
+  --cta:#EE8456; --on-cta:#1A120C; --danger:#F2817A;
+  --shadow:inset 0 1px 0 rgba(255,244,228,.06),0 14px 30px -14px rgba(0,0,0,.85);
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --page:#121110; --frame:#1C1A16; --tile:#26231E; --wash:#302C26;
+  --ink:#F7F4EE; --ink2:#D2CCC1; --ink3:#A49E93; --line:rgba(247,244,238,.16);
+  --cta:#EE8456; --on-cta:#1A120C; --danger:#F2817A;
+  --shadow:inset 0 1px 0 rgba(255,244,228,.06),0 14px 30px -14px rgba(0,0,0,.85);
+  color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--page);color:var(--ink);font-family:var(--font);font-size:14px;line-height:1.45;
+  padding-block:24px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto;display:grid;gap:24px}
+h1{font-size:30px;line-height:1.15;font-weight:650;margin:0;text-wrap:balance}
+.lede{margin:8px 0 0;color:var(--ink3);font-size:15px;max-width:65ch}
+.eyebrow{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);margin:0 0 8px}
+
+/* The states bar (the drawing's own control, not part of the product) */
+.states{display:flex;flex-wrap:wrap;gap:8px}
+.states button{font:inherit;font-size:13px;font-weight:600;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--frame);color:var(--ink2);cursor:pointer}
+.states button[aria-pressed="true"]{background:var(--ink);color:var(--page);border-color:var(--ink)}
+.states button:focus-visible,.pm:focus-visible,.ab:focus-visible,.clothrow:focus-visible{outline:2px solid var(--cta);outline-offset:2px}
+.what{margin:0;color:var(--ink2);font-size:15px;max-width:70ch}
+
+.boards{display:grid;gap:32px;grid-template-columns:minmax(0,375px) minmax(0,1fr);align-items:start}
+@media (max-width:860px){.boards{grid-template-columns:minmax(0,1fr)}}
+.board{min-width:0}
+
+/* Phone and desktop frames */
+.phone{width:100%;max-width:375px;border-radius:36px;padding:8px;background:var(--wash)}
+.screen{border-radius:28px;overflow:hidden;background:var(--page);position:relative}
+.desk{border-radius:14px;border:1px solid var(--line);background:var(--page);overflow:hidden;position:relative}
+.deskbar{height:22px;border-bottom:1px solid var(--line);background:var(--frame)}
+.maker{display:grid}
+.desk .maker{grid-template-columns:minmax(0,1.25fr) minmax(280px,360px);gap:16px;padding:16px}
+
+/* The stage keeps its scene colours in both themes */
+.stage{background:radial-gradient(120% 90% at 50% 38%,var(--stage) 0%,var(--stage-edge) 100%);position:relative;aspect-ratio:375/400}
+.desk .stage{border-radius:14px;aspect-ratio:auto;min-height:460px}
+.stage svg{position:absolute;inset:0;width:100%;height:100%}
+.stagenote{position:absolute;left:12px;right:12px;bottom:12px;display:flex;gap:8px;align-items:center;justify-content:space-between;
+  background:var(--frame);color:var(--ink);border-radius:14px;padding:8px 8px 8px 12px;box-shadow:var(--shadow);font-size:13px}
+.stagebtns{display:flex;gap:8px;padding:8px 12px;overflow-x:auto}
+.round{flex:none;width:40px;height:40px;border-radius:999px;background:var(--frame);box-shadow:var(--shadow);display:grid;place-items:center;color:var(--ink2)}
+.round svg{width:18px;height:18px}
+
+/* The step panel (.sn-frame) */
+.panel{background:var(--frame);border-radius:22px 22px 0 0;box-shadow:var(--shadow);padding:16px;display:grid;gap:12px}
+.desk .panel{border-radius:22px;align-content:start}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pills{display:inline-flex;background:var(--wash);border-radius:999px;padding:4px}
+.pills span{font-size:13px;font-weight:600;padding:6px 12px;border-radius:999px;color:var(--ink3)}
+.pills .on{background:var(--frame);color:var(--ink);box-shadow:var(--shadow)}
+.count{font-size:12px;color:var(--ink3);margin:0}
+h2{font-size:19px;font-weight:650;margin:0}
+.field{display:grid;gap:4px}
+.field label{font-size:12px;font-weight:600;color:var(--ink3)}
+.pm{font:inherit;width:100%;min-height:44px;border-radius:14px;border:1px solid var(--line);background:var(--frame);color:var(--ink);
+  display:flex;align-items:center;gap:10px;padding:6px 12px;text-align:left;cursor:pointer}
+.pm .grow{flex:1;min-width:0}
+.pm b{display:block;font-size:14px;font-weight:600}
+.pm small{display:block;font-size:12px;color:var(--ink3)}
+.chev{width:16px;height:16px;flex:none;color:var(--ink3)}
+.swatch{width:32px;height:32px;border-radius:8px;flex:none;border:1px solid var(--line);background:var(--cloth)}
+.swatch.pat{background:radial-gradient(circle at 25% 25%,var(--motif) 0 3px,transparent 4px),radial-gradient(circle at 75% 75%,var(--motif) 0 3px,transparent 4px),var(--cloth);background-size:16px 16px}
+.swatch.stripe{background:repeating-linear-gradient(90deg,#e7d9c2 0 4px,#f6efe2 4px 8px)}
+.swatch.blush{background:#f1d3cf}
+.dots{display:flex;gap:4px;margin-top:4px}
+.dots i{width:10px;height:10px;border-radius:999px;border:1px solid var(--line)}
+.line{font-size:13px;color:var(--ink2);margin:0}
+.quiet{color:var(--ink3)}
+.fail{display:flex;gap:8px;align-items:center;justify-content:space-between;background:var(--tile);border-radius:14px;padding:8px 8px 8px 12px;font-size:13px}
+.fail p{margin:0}
+.fail strong{color:var(--danger);font-weight:600}
+.ab{font:inherit;font-size:13px;font-weight:600;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--frame);color:var(--ink);display:inline-flex;gap:6px;align-items:center;cursor:pointer;white-space:nowrap}
+.ab svg{width:16px;height:16px}
+.ab.main{background:var(--cta);color:var(--on-cta);border-color:transparent}
+.nav{display:flex;justify-content:space-between;gap:8px}
+.sk{height:12px;border-radius:4px;background:var(--wash)}
+
+/* The Sheet: half height on a phone, a popover list on desktop */
+.scrim{position:absolute;inset:0;background:rgba(18,17,16,.38)}
+.sheet{position:absolute;left:0;right:0;bottom:0;height:56%;background:var(--frame);border-radius:22px 22px 0 0;box-shadow:var(--shadow);padding:8px 16px 16px;display:grid;grid-template-rows:auto auto 1fr;gap:8px}
+.desk .sheet{left:auto;right:16px;bottom:auto;top:150px;width:360px;height:auto;border-radius:22px;padding:16px}
+.grab{width:36px;height:4px;border-radius:999px;background:var(--line);justify-self:center}
+.desk .grab{display:none}
+.sheet h3{font-size:17px;font-weight:650;margin:0}
+.list{display:grid;gap:8px;align-content:start;overflow:auto}
+.clothrow{font:inherit;color:var(--ink);display:flex;gap:12px;align-items:center;text-align:left;width:100%;min-height:56px;padding:8px 12px;border-radius:14px;border:1px solid transparent;background:var(--tile);cursor:pointer}
+.clothrow[aria-checked="true"]{border-color:var(--ink)}
+.clothrow .grow{flex:1;min-width:0}
+.clothrow b{display:block;font-weight:600}
+.clothrow small{display:block;font-size:12px;color:var(--ink3)}
+.tag{font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--wash);color:var(--ink2);flex:none}
+
+.notes{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.note{background:var(--frame);border-radius:14px;padding:16px;box-shadow:var(--shadow)}
+.note h4{margin:0 0 8px;font-size:15px;font-weight:650}
+.note ul{margin:0;padding-left:18px;display:grid;gap:6px;color:var(--ink2)}
+.note.ask{border:1px solid var(--cta)}
+@media (prefers-reduced-motion:no-preference){.sheet{transition:transform 280ms cubic-bezier(.2,.8,.2,1)}}
+</style>
+
+<div class="wrap">
+  <header>
+    <p class="eyebrow">Drawing for approval · Attire Maker · Design step "Fabric"</p>
+    <h1>Pick the shop's own cloth</h1>
+    <p class="lede">The Fabric step keeps its fabric type menu. A second menu lists the cloths this supplier stocks in that type. Picking one sets the design's cloth, and the mannequin wears its pattern at true size. Sample shop, sample cloths.</p>
+  </header>
+
+  <section aria-label="States">
+    <p class="eyebrow">Choose a state to look at</p>
+    <div class="states" id="states"></div>
+  </section>
+  <p class="what" id="what"></p>
+
+  <div class="boards">
+    <div class="board">
+      <p class="eyebrow">Phone · 375 px</p>
+      <div class="phone"><div class="screen" id="phone"></div></div>
+    </div>
+    <div class="board">
+      <p class="eyebrow">Desktop</p>
+      <div class="desk"><div class="deskbar"></div><div id="desk"></div></div>
+    </div>
+  </div>
+
+  <section class="notes" aria-label="Notes for the build">
+    <div class="note ask">
+      <h4>One thing to decide before the build</h4>
+      <ul>
+        <li>This drawing shows <b>no price per metre</b> to the bride. The shipped read (<code>gownAction</code> "open") strips the price on purpose: "the bride gets the public columns only". If you want the price shown here, say so and that rule changes first.</li>
+      </ul>
+    </div>
+    <div class="note">
+      <h4>How it behaves</h4>
+      <ul>
+        <li>"Fabric" stays the one PickMenu of types. "Cloth from the shop" is a second PickMenu, listing only the cloths of the chosen type, with "Any [type]" first.</li>
+        <li>On a phone the list opens in the Sheet at half height. On desktop it opens as the menu's own list.</li>
+        <li>Each row: thumbnail, name, stock code, its colours. A patterned cloth carries a "Pattern" tag.</li>
+        <li>A plain cloth asks for no pattern file. A patterned cloth with no size on record shows as plain.</li>
+      </ul>
+    </div>
+    <div class="note">
+      <h4>Honest states</h4>
+      <ul>
+        <li>Loading: the gown keeps its plain weave and a quiet line says the pattern is loading. No spinner.</li>
+        <li>Failed: plain weave stays, one short line, and Try again.</li>
+        <li>No own cloths: the second menu is not drawn at all. The step looks as it does today.</li>
+        <li>Couldn't read: the types still work. The cloth menu's place says "Couldn't read the shop's cloths" with Try again, never an empty list.</li>
+      </ul>
+    </div>
+    <div class="note">
+      <h4>Pieces used</h4>
+      <ul>
+        <li>PickMenu, Sheet, ActionButton, PillSelector, <code>.sn-frame</code> / <code>.sn-row</code>, skeleton bars. Nothing new.</li>
+        <li>Data: <code>fabricGroups</code> and <code>fabrics</code> from the "open" read; the pick sets <code>fabricRef</code>; the stage takes <code>fabricTile</code> (#8642).</li>
+      </ul>
+    </div>
+  </section>
+</div>
+
+<script>
+const STATES = [
+  { id: 'plain', label: 'Plain cloth', what: 'She picked a plain cloth from the shop. No pattern file is asked for; the gown takes the cloth\'s colour and weave.' },
+  { id: 'pattern', label: 'Patterned cloth', what: 'She picked a patterned cloth. Its repeat is printed on the gown at the size the shop recorded.' },
+  { id: 'open', label: 'Picker open', what: 'The cloth list: a Sheet at half height on a phone, the menu\'s own list on desktop.' },
+  { id: 'loading', label: 'Pattern loading', what: 'The pattern is on its way. The gown keeps the plain weave until it arrives.' },
+  { id: 'failed', label: 'Pattern failed', what: 'The pattern did not arrive. The gown keeps the plain weave and says so in one line.' },
+  { id: 'none', label: 'No own cloths', what: 'This shop lists no cloths of its own. The step shows the types only, as it does today.' },
+  { id: 'unread', label: 'Couldn\'t read', what: 'The shop\'s cloths could not be read. The types still work; the cloth menu says what happened.' },
+];
+const CLOTHS = [
+  { id: 'any', name: 'Any satin', code: 'The shop chooses the bolt', sw: '', colours: [] },
+  { id: 'p1', name: 'Duchess Satin', code: 'DS-204', sw: '', colours: ['#fbfaf6', '#f3ecdf', '#dcc49c'] },
+  { id: 'p2', name: 'Sampaguita Jacquard', code: 'SJ-118', sw: 'pat', colours: ['#f3ecdf', '#f1d3cf'], pattern: true },
+  { id: 'p3', name: 'Piña Stripe Satin', code: 'PS-061', sw: 'stripe', colours: ['#f6efe2'], pattern: true },
+  { id: 'p4', name: 'Blush Charmeuse', code: 'BC-330', sw: 'blush', colours: ['#f1d3cf', '#e3c3a8'] },
+];
+const icon = {
+  chev: '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>',
+  left: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>',
+  right: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>',
+  retry: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>',
+  dot: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="7"/></svg>',
+};
+let state = 'pattern';
+
+function gown(patterned, uid) {
+  const fill = patterned ? `url(#pat-${uid})` : 'var(--cloth)';
+  return `<svg viewBox="0 0 375 400" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${patterned ? 'Mannequin in a gown with the cloth\'s pattern' : 'Mannequin in a plain gown'}">
+    <defs>
+      <pattern id="pat-${uid}" width="22" height="22" patternUnits="userSpaceOnUse">
+        <rect width="22" height="22" fill="var(--cloth)"/>
+        <g fill="var(--motif)" opacity=".8"><circle cx="11" cy="6" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="16" cy="12" r="2.6"/><circle cx="8.5" cy="17" r="2.6"/><circle cx="13.5" cy="17" r="2.6"/></g>
+      </pattern>
+      <linearGradient id="sh-${uid}" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".10"/><stop offset=".35" stop-color="#000" stop-opacity="0"/><stop offset=".8" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".12"/></linearGradient>
+    </defs>
+    <ellipse cx="187" cy="380" rx="120" ry="10" fill="#000" opacity=".10"/>
+    <g fill="var(--mannequin)">
+      <ellipse cx="187" cy="52" rx="19" ry="25"/>
+      <path d="M179 74h16l3 22h-22z"/>
+      <path d="M150 104c12-8 62-8 74 0l60 62-8 9-58-44H156l-58 44-8-9z"/>
+    </g>
+    <path d="M152 128c10 8 24 8 35 1 11 7 25 7 35-1l6 62 64 178c-60 16-150 16-210 0l64-178z" fill="${fill}"/>
+    <path d="M152 128c10 8 24 8 35 1 11 7 25 7 35-1l6 62 64 178c-60 16-150 16-210 0l64-178z" fill="url(#sh-${uid})"/>
+  </svg>`;
+}
+
+function clothMenu(picked) {
+  const c = CLOTHS.find((x) => x.id === picked);
+  return `<div class="field"><label>Cloth from Tahi ni Carmina</label>
+    <button class="pm" type="button" data-open aria-haspopup="listbox">
+      <span class="swatch ${c.sw}"></span>
+      <span class="grow"><b>${c.name}</b><small>${c.code}</small></span>${icon.chev}
+    </button></div>`;
+}
+
+function panel(s) {
+  const picked = s === 'plain' ? 'p1' : s === 'none' || s === 'unread' ? 'any' : 'p2';
+  let extra = '';
+  if (s === 'none') extra = '';
+  else if (s === 'unread') extra = `<div class="fail" role="status"><p><strong>Couldn't read the shop's cloths.</strong> You can still pick a fabric type.</p><button class="ab" type="button">${icon.retry}Try again</button></div>`;
+  else extra = clothMenu(picked);
+  const line = s === 'plain' ? 'Duchess Satin: a firm satin with a soft glow. It holds a full skirt.'
+    : s === 'loading' ? 'Loading the pattern…'
+    : s === 'none' || s === 'unread' ? 'Satin: smooth with a soft glow. It holds a full skirt.'
+    : 'Sampaguita Jacquard: a woven flower repeat on satin.';
+  const failed = s === 'failed' ? `<div class="fail" role="status"><p><strong>Couldn't load this cloth's pattern.</strong> Showing the plain weave.</p><button class="ab" type="button">${icon.retry}Try again</button></div>` : '';
+  return `<section class="panel">
+    <div class="row"><span class="pills"><span>Measurements</span><span class="on">Design</span></span><span class="ab" style="border-color:transparent;color:var(--ink3)">Undo</span></div>
+    <p class="count">Design · 3 of 14</p>
+    <h2>Fabric</h2>
+    <div class="field"><label>Fabric</label><button class="pm" type="button"><span class="grow"><b>Satin</b></span>${icon.chev}</button></div>
+    ${extra}
+    ${s === 'loading' ? '<div class="sk" style="width:62%"></div>' : ''}
+    <p class="line ${s === 'loading' ? 'quiet' : ''}">${line}</p>
+    ${failed}
+    <nav class="nav"><span class="ab">${icon.left}Back</span><span class="ab main">Next${icon.right}</span></nav>
+  </section>`;
+}
+
+function sheet() {
+  return `<div class="scrim"></div><div class="sheet" role="dialog" aria-label="Cloth from the shop">
+    <span class="grab"></span><h3>Satin from Tahi ni Carmina</h3>
+    <div class="list" role="radiogroup">${CLOTHS.map((c) => `<button class="clothrow" type="button" role="radio" aria-checked="${c.id === 'p2'}">
+      <span class="swatch ${c.sw}"></span>
+      <span class="grow"><b>${c.name}</b><small>${c.code}</small>${c.colours.length ? `<span class="dots">${c.colours.map((h) => `<i style="background:${h}"></i>`).join('')}</span>` : ''}</span>
+      ${c.pattern ? '<span class="tag">Pattern</span>' : ''}</button>`).join('')}</div></div>`;
+}
+
+function maker(s, uid) {
+  const patterned = s === 'pattern' || s === 'open';
+  const btns = Array.from({ length: 6 }, () => `<span class="round">${icon.dot}</span>`).join('');
+  return `<div class="maker"><div><div class="stage">${gown(patterned, uid)}</div><div class="stagebtns" aria-hidden="true">${btns}</div></div>${panel(s)}</div>${s === 'open' ? sheet() : ''}`;
+}
+
+function draw() {
+  document.getElementById('phone').innerHTML = maker(state, 'p');
+  document.getElementById('desk').innerHTML = maker(state, 'd');
+  document.getElementById('what').textContent = STATES.find((x) => x.id === state).what;
+  document.getElementById('states').innerHTML = STATES.map((x) => `<button type="button" id="st-${x.id}" data-state="${x.id}" aria-pressed="${x.id === state}">${x.label}</button>`).join('');
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-state]');
+  if (b) { state = b.dataset.state; draw(); return; }
+  if (e.target.closest('[data-open]')) { state = 'open'; draw(); return; }
+  if (state === 'open' && (e.target.closest('.clothrow') || e.target.closest('.scrim'))) { state = 'pattern'; draw(); }
+});
+draw();
+</script>

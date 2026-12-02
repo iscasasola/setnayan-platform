@@ -299,6 +299,18 @@ test('4 — a live page that disagrees fails; one that agrees is recorded as str
     k.livePage = live({ outcome, numberOnPage: null, nameOnPage: null });
     assert.equal(decideAutoVerify(k).decision, 'verify', `a ${outcome} page falls back to the number-in-link rule`);
   }
+  // 🏷 The page's own status (2 Dec 2026): REGISTERED is recorded; CANCELLED / EXPIRED go to a person; none read is unknown.
+  const reg = clean();
+  reg.livePage = live({ status: 'REGISTERED' });
+  assert.match(decideAutoVerify(reg).checks.find((c) => c.key === 'qr_official')!.detail, /\(REGISTERED\)/);
+  for (const bad of ['CANCELLED', 'EXPIRED', 'not registered']) {
+    const c = clean();
+    c.livePage = live({ status: bad });
+    assert.match(onlyFails(c, 'qr_official').reason, new RegExp(bad));
+  }
+  const unread = clean();
+  unread.livePage = live({ status: null });
+  assert.equal(decideAutoVerify(unread).decision, 'verify');
   // …and never passes on its own: a page that agrees cannot rescue a copied QR.
   const m = clean();
   paper(m, 'dti_certificate').qrTexts = ['https://bnrs.dti.gov.ph/verify?bn=9900001'];

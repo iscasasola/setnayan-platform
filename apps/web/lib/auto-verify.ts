@@ -326,6 +326,16 @@ export function officialQrLink(qrTexts: readonly string[], registry: string): UR
   return null;
 }
 
+/**
+ * A registry status that means the registration stands ("REGISTERED" on the DTI's search page). Anything else read off
+ * the page — cancelled, expired, not registered — goes to a person; no status read is "unknown", never a fail. Kept here
+ * (not in `qr-live-check.ts`) because this file reaches a browser bundle and that one does not need to.
+ */
+export function statusIsGood(status: string | null): boolean | null {
+  if (!status) return null;
+  return /^(registered|active)$/i.test(status.trim());
+}
+
 // ---------------------------------------------------------------------------
 // The decision
 // ---------------------------------------------------------------------------
@@ -462,12 +472,15 @@ export function decideAutoVerify(input: AutoVerifyInput): AutoVerifyDecision {
         false,
         `The ${label} page the QR opens does not show ${live.numberOnPage === false ? `number ${number}` : 'the same name'} — a person checks.`,
       );
+    } else if (live && live.outcome === 'reached' && !live.scriptOnly && statusIsGood(live.status) === false) {
+      // 🏷 The registry's own page says the name is not (or no longer) registered — cancelled, expired… (2 Dec 2026).
+      push('qr_official', false, `The ${label} page the QR opens says the registration is "${live.status}" — a person checks.`);
     } else if (!urlCarriesNumber(link.href, number)) {
       push('qr_official', false, `The official ${label} QR carries a different number from the one printed (${number}) — it may be copied from another paper.`);
     } else {
       const stronger =
         live && live.outcome === 'reached' && live.numberOnPage === true && live.nameOnPage === true
-          ? ' · the registry page shows the same name and number'
+          ? ` · the registry page shows the same name and number${live.status ? ` (${live.status})` : ''}`
           : '';
       push('qr_official', true, `${link.hostname} · number ${number}, same as printed on the paper${stronger}`);
     }

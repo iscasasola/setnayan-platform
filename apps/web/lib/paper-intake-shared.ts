@@ -7,14 +7,8 @@ import { formatCount } from '@/lib/format-number';
 import { isRecognisedRead } from '@/lib/paper-recognised';
 import type { ModelPaperRead } from '@/lib/verification-paper-read';
 
-/** Tries per paper (owner 2026-11-14: "3 tries per paper"). */
-/** 📄 Pages read per shop per Manila day (owner 2 Dec 2026: "limit it to 10 pages"). Client-safe home of the number. */
-export const PAPER_PAGES_PER_DAY = 10;
-
-/** Files per upload — the three business papers and the owner's ID, all at once (owner: "1 upload for the documents"). */
-export const MAX_FILES_PER_INTAKE = 4;
-
-export const MAX_TRIES = 3;
+import { MAX_TRIES } from '@/lib/paper-limits';
+export { MAX_TRIES, PAPER_PAGES_PER_DAY, MAX_FILES_PER_INTAKE } from '@/lib/paper-limits';
 
 /**
  * 🧾 ONE PAPER, ONE STATE (walk W1-B12, 16 Nov 2026). The upload place drew a paper twice from two sources: the list

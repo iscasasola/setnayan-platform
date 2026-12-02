@@ -438,9 +438,16 @@ export function ToolsSheetButton({
       <CakeSlice className="h-[17px] w-[17px]" strokeWidth={1.75} />
     </span>
   );
+  // The end of Ask: right before the "Share" word when the tray draws it (else the tile would sit under Share), else
+  // before the first Share (files) tile, else last. The Cake and Gown tiles both go here (drawing gown_maker_way_in, A2).
+  const endOfAsk = () => {
+    const prop = (it: unknown, k: string) => (it as { props?: Record<string, unknown> })?.props?.[k];
+    const share = items.findIndex((it) => prop(it, 'data-plus-tray') === 'share');
+    return share >= 0 ? share : items.findIndex((it) => prop(it, 'data-plus-group') === 'files');
+  };
   if (cakeOn && threadId && cake === 'couple') {
-    // Full width, at the end of Ask: right before the first Share (files) tile, else last.
-    const at = items.findIndex((it) => (it as { props?: { 'data-plus-group'?: string } })?.props?.['data-plus-group'] === 'files');
+    // Full width, at the end of Ask.
+    const at = endOfAsk();
     const tile = (
       <li key="cake-design" data-thread-tool-row="cake-design" data-cake-plus="couple" className="col-span-2">
         <button
@@ -471,8 +478,8 @@ export function ToolsSheetButton({
     </span>
   );
   if (gownOn && threadId && cake === 'couple') {
-    // 👗 A2: full width, at the end of Ask (the Cake tile's place): right before the first Share tile, else last.
-    const at = items.findIndex((it) => (it as { props?: { 'data-plus-group'?: string } })?.props?.['data-plus-group'] === 'files');
+    // 👗 A2: full width, at the end of Ask (the Cake tile's place).
+    const at = endOfAsk();
     const tile = (
       <li key="gown-design" data-thread-tool-row="gown-design" data-gown-plus="couple" className="col-span-2">
         <button

@@ -46,12 +46,15 @@ export function GownShareSheet({
   onClose,
   onDesignLook,
   seed,
+  madeSeed,
 }: {
   open: boolean;
   onClose: () => void;
   onDesignLook: () => void;
   /** Labs only: the share read without a call ('failed' draws B8, 'loading' holds the Ghost). */
   seed?: GownShareRead | 'failed' | 'loading';
+  /** Labs only: the code already being made (B5) or made (B6). */
+  madeSeed?: { s: 'making' } | { s: 'ok'; url: string; svg: string; title: string; line: string };
 }) {
   const [load, setLoad] = useState<Load>(
     seed === 'failed' ? { s: 'failed', message: 'Couldn’t read your looks.' } : seed && seed !== 'loading' ? { s: 'ok', data: seed } : { s: 'loading' },
@@ -59,7 +62,7 @@ export function GownShareSheet({
   const [look, setLook] = useState('');
   const [event, setEvent] = useState(ANY_EVENT);
   const [as, setAs] = useState<ShareAs>('shortlist');
-  const [made, setMade] = useState<Made>({ s: 'none' });
+  const [made, setMade] = useState<Made>(madeSeed ?? { s: 'none' });
   const read = useCallback(() => {
     setLoad({ s: 'loading' });
     void gownAction({ op: 'share' })

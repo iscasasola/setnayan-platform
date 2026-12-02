@@ -25,6 +25,11 @@ export const GOWN_TILE_LINES = {
 /** One read per chat per page life — reopening the ＋ does not ask again. */
 const SEEN = new Map<string, 'couple' | 'vendor' | 'off'>();
 
+/** Labs only: what the status read would have said for this chat (the ＋ then draws without a call). */
+export function rememberGownTile(threadId: string, v: 'couple' | 'vendor' | 'off'): void {
+  SEEN.set(threadId, v);
+}
+
 /** Is this chat's shop's Attire Maker on, and which side is asking? Null = the read failed (draw nothing). */
 export async function gownChatStatus(threadId: string): Promise<{ on: boolean; side: 'couple' | 'vendor' } | null> {
   const r = await gownAction({ op: 'status', threadId });

@@ -73,7 +73,7 @@ export type GownDesignerProps = {
   /** The last design step's Next. Left out, the last step has no Next (unless `send` is given). */
   onDone?: () => void;
   /** A10: send to the designer from the chat she was invited in. Given, the last design step leads to Review and send. */
-  send?: { threadId: string; shopName: string; hand?: GownHand; onSent: () => void };
+  send?: { threadId: string; shopName: string; hand?: GownHand; onSent: () => void; /** Labs only: draw A8 (no account yet) without a session. */ anon?: boolean };
   /** Where she lands (a design she saved opens on the design; the lab opens any part). Measurements first by default. */
   start?: Tab;
   /** Carmina branding: the shop's logo and its floor switch. Left out = no shop logo, the Setnayan mark on the floor. */
@@ -358,7 +358,7 @@ export function GownDesigner({ seed, fabrics, onChange, onDone, send, start = 'm
         {tab === 'send' ? null : <p className="text-sn-12 text-ink/70" data-gown-count>{`${tab === 'meas' ? 'Measurements' : 'Design'} · ${formatCount(at + 1)} of ${formatCount(steps.length)}`}</p>}
         <h2 id="gown-step-name" className={`text-sn-19 ${css.stepName}`}>{tab === 'meas' ? ms.label : tab === 'send' ? 'Review and send' : ds.label}</h2>
         {tab === 'send' && send ? (
-          <GownSend threadId={send.threadId} shopName={send.shopName} config={config} body={body} hand={send.hand ?? emptyGownHand()} fabrics={fabrics} units={units} measured={measured} onSent={send.onSent} />
+          <GownSend threadId={send.threadId} shopName={send.shopName} config={config} body={body} hand={send.hand ?? emptyGownHand()} fabrics={fabrics} units={units} measured={measured} onSent={send.onSent} anon={send.anon} />
         ) : (
           <div className="grid gap-3" data-gown-step={tab === 'meas' ? ms.id : ds.id}>{tab === 'meas' ? measBody() : designBody()}</div>
         )}

@@ -144,7 +144,7 @@ const LAB_FABRIC_GOWNS: [string, Partial<GownConfig>][] = [
   ['Black lace on ivory', { colour: 'ivory', lace: 'chantilly', laceAt: 'bodice', laceCol: 'black' }],
 ];
 
-export default function GownMakerLab({ view, scene: sceneIn, guides, body: bodyIn, fx = null }: { view: string; scene: string; guides: boolean; body: string; fx?: string | null }) {
+export default function GownMakerLab({ view, scene: sceneIn, guides, body: bodyIn, fx = null, qrSvg = null }: { view: string; scene: string; guides: boolean; body: string; fx?: string | null; qrSvg?: string | null }) {
   const scene: GownSceneId = isScene(sceneIn) ? sceneIn : 'studio';
   const [vals, setVals] = useState<GownBodyVals>(() => ({ ...startingGownBody().vals }));
   const [given, setGiven] = useState<GownBodyKey[]>([]);
@@ -175,7 +175,7 @@ export default function GownMakerLab({ view, scene: sceneIn, guides, body: bodyI
     );
   }
   // The way in and the gown share QR (drawing gown_maker_way_in_2026-12-03), on sample reads.
-  if (view === 'wayin') return <WayInLab fx={fx ?? 'cards'} />;
+  if (view === 'wayin') return <WayInLab fx={fx ?? 'cards'} qrSvg={qrSvg} />;
   if (view === 'cloths') return <LabCloths state={bodyIn} />;
   if (view === 'designer') {
     // A9: the bride's flow end to end, on a SAMPLE seed (no network): measurements, fine-tune, the design steps.

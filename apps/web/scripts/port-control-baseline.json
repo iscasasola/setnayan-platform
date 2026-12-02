@@ -1968,12 +1968,7 @@
         "dashboard/layout.tsx"
       ],
       "destinations": [
-        "/admin",
-        "/dashboard/create-event",
-        "/dashboard/samahan/[seg]",
-        "/dashboard?seg=memories",
-        "/signup?next=[seg]",
-        "/vendor-dashboard"
+        "/signup?next=[seg]"
       ],
       "actions": [
         "routes.dashboard.memories",
@@ -1981,50 +1976,23 @@
         "routes.dashboard.story"
       ],
       "blocks": [
-        "ActionButton",
         "AnonGateProvider",
         "AutoSurfacedEvents",
-        "BoardCardWithMenu",
-        "ClashNotice",
-        "CollectionCard",
-        "CollectionEmptyState",
-        "CollectionGrid",
-        "CollectionPager",
         "DashboardLayout",
-        "EventCardMenu",
-        "EventMonogram",
-        "EventPoster",
-        "EventScene",
-        "EventsBoard",
-        "EventsFindInput",
-        "GlassEventCard",
         "GuidedTour",
-        "HomeFindRow",
-        "HomePinnedRow",
-        "HomeProfile",
-        "HomeShopSegment",
         "IncomingRequests",
         "Link",
         "MemoriesSegment",
-        "NewEventCard",
-        "NewThingTile",
         "Notice",
         "OfflineViewerScript",
         "PendingVendorInquiryDispatcher",
         "PeopleSegment",
-        "PlanningHeaderActions",
-        "PutAwaySwitch",
         "QuietScheduleRefresh",
-        "SectionLabel",
         "SecureAccountBanner",
-        "ShelfInfo",
         "Spotlight",
-        "StanceChip",
-        "SwitchTrack",
         "TermsReacceptSheet",
         "Unihome",
-        "UnihomeHome",
-        "YearMomentsStrip"
+        "UnihomeHome"
       ]
     },
     "/(hub)/dashboard/@modal/(.)create-event": {

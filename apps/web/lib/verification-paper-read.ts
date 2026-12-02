@@ -73,8 +73,8 @@ Say which document it is:
 - "dti": a DTI Certificate of Business Name Registration
 - "sec": an SEC Certificate of Incorporation / Registration
 - "bir": a BIR Certificate of Registration (Form 2303)
-- "lgu": a Mayor's Permit / Business Permit from a city or municipality
-- "other": a real document, but none of the four above (an ID, a receipt, a contract…)
+- "lgu": a Mayor's Permit / Business Permit from a city or municipality. Every city and municipality prints its own layout, so go by the title and the issuer, not the look: any page titled as a local business permit — "Mayor's Permit", "Business Permit", "Permit to Operate", "Business Permit and License", "Municipal Permit", "Mayor's Permit to Operate" or similar — and issued by a city or municipality or one of its offices ("Office of the City Mayor", "Office of the Municipal Mayor", "Business Permits and Licensing Office" / BPLO / BPLD, "City of …", "Municipality of …", "Republic of the Philippines · Province of …"), is "lgu"
+- "other": a real document, but none of the four above (an ID, a receipt, a contract, a Barangay Business Clearance…)
 - "unreadable": you cannot tell what it is
 
 Reply with ONE JSON object and nothing else, with exactly these keys:
@@ -101,6 +101,7 @@ Rules:
 - "expiration_date" ONLY when the paper prints one. A BIR Form 2303 usually has no expiry: use null. Never use the issue date, the registration date, or the end of the year as an expiry.
 - If a value is not on the paper, use null. If it is on the paper but you cannot read it, use null AND list the key in "could_not_read".
 - "markings": list them even when they are faint or diagonal across the page. Do NOT list the paper's own standard fine print such as "Not valid without the dry seal".
+- A Barangay Clearance / Barangay Business Clearance / Barangay Certification is NOT a Mayor's Permit, even when it mentions a business: use "other", and say "barangay clearance" in "read_as".
 - Mark "confident" false for any value you had to guess at, even one character.`;
 
 /** What the model returned, after defensive parsing. */

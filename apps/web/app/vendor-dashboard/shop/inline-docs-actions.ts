@@ -45,8 +45,8 @@ import { DOC_SLOT_KEYS, buildSlotValue } from '@/lib/vendor-verification-slots';
 import { parseRegistrationNumber, UNIQUE_VIOLATION } from '@/lib/vendor-registration-number';
 import { PAIR_COLUMNS } from '@/lib/verification-pairs';
 import { isReadableSlotKey, slotR2Key } from '@/lib/verification-paper-read';
-import { fileTypedValues, openSealedSlot, registrationNumberOnPaper, type IntakeReport, type IntakeSlot } from '@/lib/paper-intake';
-import { MAX_FILES_PER_INTAKE, intakePapers, paperSealKey } from '@/lib/paper-intake.server';
+import { casMerge, fileTypedValues, openSealedSlot, registrationNumberOnPaper, removeFiledPaper, type IntakeReport, type IntakeSlot } from '@/lib/paper-intake';
+import { MAX_FILES_PER_INTAKE, deletePaperFile, intakePapers, paperSealKey } from '@/lib/paper-intake.server';
 import { runAutoVerifyOnSubmit } from '@/lib/auto-verify.server';
 import { REGISTRATION_CLAIM_FAILED_ACTION } from '@/lib/verification-checks';
 import { haversineKm } from '@/lib/geo';
@@ -540,6 +540,81 @@ async function paperIntakeIntent(
   return { ...(await countsFor(admin, draft.applicationId)), ok: true };
 }
 
+/**
+ * 🗑 REMOVE A FILED PAPER (owner 2 Dec 2026, verbatim: *"if they submitted a different document, how can they delete
+ * the uploaded file?"*). A third INTENT of the existing upload action, not a new export — the server-action ceiling
+ * has no headroom.
+ *
+ *   intent=remove_paper · slot_key → empties that paper's slot (`removeFiledPaper`: the file, its sealed read, its
+ *       typed details and its try count — a removal starts it over at try 1) and deletes the file from storage.
+ *
+ * ⛔ ONLY the signed-in supplier's OWN, still-editable DRAFT: the shop is resolved from the session
+ * (`requireVendorId`), the application must be that shop's latest and in `draft` (never pending_review / in_review /
+ * approved — those are locked while Setnayan reviews), and the write is a compare-and-set that re-checks both. It
+ * NEVER starts a new draft (a renewal or a send-back draft is only ever started by an upload).
+ *
+ * 🔗 The file is deleted ONLY when no other application of this shop still names it: a send-back or a renewal draft
+ * carries the earlier application's kept papers by reference, and that application's record keeps its file.
+ */
+async function removePaperIntent(
+  auth: NonNullable<Awaited<ReturnType<typeof requireVendorId>>>,
+  formData: FormData,
+): Promise<DocSlotSaveResult> {
+  const slot = String(formData.get('slot_key') ?? '').trim();
+  if (!isReadableSlotKey(slot)) return { ok: false, error: 'Unknown paper.' };
+  const app = await fetchLatestApplication(auth.supabase, auth.vendorProfileId).catch(() => null);
+  if (!app || app.status !== 'draft') {
+    return { ok: false, error: 'Your papers are with Setnayan now, so they can’t be removed.' };
+  }
+  const admin = createAdminClient();
+  const applicationId = app.application_id;
+  const out = await casMerge({
+    load: async () => {
+      const { data, error } = await admin
+        .from('vendor_verification_applications')
+        .select('doc_uploads,updated_at,status,vendor_profile_id')
+        .eq('application_id', applicationId)
+        .maybeSingle();
+      if (error) logQueryError('inline-docs-actions.ts: removePaper read', error, { vendor_profile_id: auth.vendorProfileId });
+      const row = data as { doc_uploads: unknown; updated_at: string | null; status: string; vendor_profile_id: string } | null;
+      if (error || !row || row.status !== 'draft' || row.vendor_profile_id !== auth.vendorProfileId) return null;
+      return { docUploads: row.doc_uploads ?? {}, version: row.updated_at };
+    },
+    save: async (next, version) => {
+      let q = admin
+        .from('vendor_verification_applications')
+        .update({ doc_uploads: next, docs_complete: requiredDocsComplete(next as DocUploadMap), updated_at: new Date().toISOString() })
+        .eq('application_id', applicationId)
+        .eq('vendor_profile_id', auth.vendorProfileId)
+        .eq('status', 'draft');
+      q = version === null ? q.is('updated_at', null) : q.eq('updated_at', version);
+      const { data, error } = await q.select('application_id');
+      return !error && Array.isArray(data) && data.length === 1;
+    },
+    merge: (cur) => removeFiledPaper(cur, slot),
+  });
+  if (!out) return { ok: false, error: 'That paper couldn’t be removed just now — try again.' };
+  if (!out.removed) return { ...(await countsFor(admin, applicationId)), ok: true };
+
+  const key = out.r2Key;
+  // Is the file still named by another application of this shop (the record a send-back or renewal draft came from)?
+  const { data: others, error: othersErr } = await admin
+    .from('vendor_verification_applications')
+    .select('application_id,doc_uploads')
+    .eq('vendor_profile_id', auth.vendorProfileId)
+    .neq('application_id', applicationId);
+  if (othersErr) logQueryError('inline-docs-actions.ts: removePaper shared-file read', othersErr, { vendor_profile_id: auth.vendorProfileId });
+  // A failed read keeps the file (fail toward keeping a record; an orphan is the lifecycle rule's).
+  const stillNamed =
+    Boolean(othersErr) ||
+    ((others ?? []) as Array<{ doc_uploads: unknown }>).some((o) => JSON.stringify(o.doc_uploads ?? {}).includes(JSON.stringify(key)));
+  if (!stillNamed) await deletePaperFile(key, auth.vendorProfileId);
+
+  revalidatePath('/vendor-dashboard/verify');
+  revalidatePath('/vendor-dashboard');
+  return { ...(await countsFor(admin, applicationId)), ok: true };
+}
+
 async function countsFor(admin: SupabaseClient, applicationId: string) {
   const { data } = await admin
     .from('vendor_verification_applications')
@@ -570,6 +645,9 @@ export async function updateDocUploadInline(
   const intent = String(formData.get('intent') ?? '').trim();
   if (intent === 'intake' || intent === 'typed') {
     return paperIntakeIntent(auth, intent, formData);
+  }
+  if (intent === 'remove_paper') {
+    return removePaperIntent(auth, formData);
   }
 
   const slotKey = String(formData.get('slot_key') ?? '').trim();

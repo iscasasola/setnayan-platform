@@ -141,3 +141,19 @@ export function latestReportBySlot<R extends Pick<IntakeReport, 'slot'>>(reports
 export function unplacedReports<R extends Pick<IntakeReport, 'slot'>>(reports: readonly R[]): R[] {
   return reports.filter((r) => !r.slot);
 }
+
+/**
+ * 🔎 "We read this as …" — the reader's own sentence about a page we could not place or read cleanly, said back to
+ * the supplier so they can tell a bad photo from the wrong paper (owner 2 Dec 2026: "Business permit cannot be
+ * detected"). The reader writes "Read as a …" (`PAPER_READ_PROMPT`'s `read_as`); the screen says it in our voice.
+ * null when the reader said nothing.
+ */
+export function sawLine(saw: string | null | undefined): string | null {
+  const t = (saw ?? '').replace(/\s+/g, ' ').trim();
+  if (!t) return null;
+  const rest = t.replace(/^(?:we\s+)?read\s+(?:this\s+)?as\s+/i, '').replace(/[.。]+$/, '');
+  if (!rest) return null;
+  // "A DTI certificate…" → "a DTI certificate…"; a name ("ICASA ENTERPRISE") keeps its capitals.
+  const said = /^(?:A|An|The)\b/.test(rest) ? `${rest.charAt(0).toLowerCase()}${rest.slice(1)}` : rest;
+  return `We read this as ${said}.`;
+}

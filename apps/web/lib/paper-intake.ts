@@ -34,8 +34,9 @@ import {
 } from '@/lib/verification-paper-read';
 import type { PaperRead } from '@/lib/verification-pairs';
 import { formatLongDate } from '@/lib/format-date';
-import { foldBusinessName, nameSimilarity } from '@/lib/auto-verify';
-import { notRecognisedBecause } from '@/lib/paper-recognised';
+import { foldBusinessName, maskTin, nameSimilarity } from '@/lib/auto-verify';
+import { isBarangayClearance, notRecognisedBecause } from '@/lib/paper-recognised';
+export { isBarangayClearance };
 
 /** Below this similarity (0..1, folded names) a paper is "from a different shop name". */
 export const DIFFERENT_NAME_BELOW = 0.6;
@@ -106,6 +107,12 @@ export type IntakeReport = {
   fields?: Record<string, string>;
   /** Tries used on that slot after this file. */
   attempts?: number;
+  /**
+   * 🔎 What the reader thought this page was, in its own one sentence (`read_as`) — on a page we could not place or
+   * could not read cleanly, so the supplier can tell a bad photo from the wrong paper (owner 2 Dec 2026: "Business
+   * permit cannot be detected"). Their own paper, shown back to them only; never logged unmasked.
+   */
+  saw?: string | null;
 };
 
 export type SlotEvidence = {
@@ -153,7 +160,54 @@ export const INTAKE_MESSAGE = {
   other: 'This isn’t one of the three papers we need.',
   differentName: 'This paper is for a different shop name than your other papers — upload the one for your shop. Not counted as a try.',
   readerDown: 'We couldn’t read papers just now. Try again in a minute.',
+  barangayClearance: 'This is a barangay clearance — we need the Mayor’s / Business Permit from city hall.',
 } as const;
+
+/** Long digit runs (a TIN, a registration number) masked to their last three — for a log line, never the screen. */
+export function maskLongNumbers(text: string | null | undefined): string | null {
+  if (!text) return null;
+  // Seven digits or more is a number worth hiding; a date ("2026-12-31", eight digits) is kept readable.
+  return text
+    .replace(/\d[\d\s-]{4,}\d/g, (m) => (/^\d{4}-\d{2}-\d{2}$/.test(m) || m.replace(/\D/g, '').length < 7 ? m : (maskTin(m) ?? '•••')))
+    .slice(0, 300);
+}
+
+/** `admin_audit_log.action` of the one row written per page the intake refused or could not place. */
+export const PAPER_REFUSED_AUDIT_ACTION = 'vendor_verification_paper_refused';
+
+/** Outcomes that put a paper on file — every OTHER outcome is a refusal or a page we could not place, and is logged. */
+const FILED_OUTCOMES: ReadonlySet<IntakeOutcome> = new Set<IntakeOutcome>(['read_ok', 'replaced', 'tries_used_kept']);
+
+/**
+ * 🧾 WHY A PAGE WAS REFUSED, KEPT ON RECORD (owner 2 Dec 2026: "Business permit cannot be detected" — and prod had no
+ * record of why, because a refused page is deleted and nothing was logged). One log entry per refused / unplaced page:
+ * the outcome, the reader's paper-type guess, its `read_as` sentence, the issuer it read and what it could not read.
+ * NO file bytes, NO file key, NO signed link, and every long number masked (a TIN never reaches the log).
+ */
+export function intakeAuditEntries(
+  pages: readonly PageRead[],
+  reports: readonly IntakeReport[],
+): Array<Record<string, unknown>> {
+  const out: Array<Record<string, unknown>> = [];
+  for (const r of reports) {
+    if (FILED_OUTCOMES.has(r.outcome)) continue;
+    const p = pages.find((x) => x.r2Key === r.r2Key && x.page === r.page) ?? null;
+    const m = p?.model ?? null;
+    out.push({
+      outcome: r.outcome,
+      slot: r.slot,
+      page: r.page,
+      message: maskLongNumbers(r.message),
+      file_problem: p?.fileProblem ? maskLongNumbers(p.fileProblem) : null,
+      registry: m?.registry ?? null,
+      read_as: maskLongNumbers(m?.readAs ?? null),
+      issuer: maskLongNumbers(m?.issuer ?? null),
+      could_not_read: m ? [...m.couldNotRead] : [],
+      qr_found: (p?.qrTexts.length ?? 0) > 0,
+    });
+  }
+  return out;
+}
 
 // ---------------------------------------------------------------------------
 
@@ -333,12 +387,19 @@ export function mergeIntake(
       continue;
     }
     const kind = kindOf(p.model);
+    // 🔎 What the reader thought it was, shown back on a page we could not place (owner 2 Dec 2026).
+    const saw = p.model.readAs ?? null;
     if (kind === 'unknown') {
-      say({ outcome: 'unknown', slot: null, message: INTAKE_MESSAGE.unknown });
+      say({ outcome: 'unknown', slot: null, message: INTAKE_MESSAGE.unknown, saw });
+      continue;
+    }
+    // 🏘 A barangay clearance is never filed as the permit — even when the reader called it `lgu` (owner 2 Dec 2026).
+    if (isBarangayClearance(p.model) && (kind === 'other' || kind === 'lgu')) {
+      say({ outcome: 'other', slot: null, message: INTAKE_MESSAGE.barangayClearance, saw });
       continue;
     }
     if (kind === 'other') {
-      say({ outcome: 'other', slot: null, message: INTAKE_MESSAGE.other });
+      say({ outcome: 'other', slot: null, message: INTAKE_MESSAGE.other, saw });
       continue;
     }
     const slot = SLOT_OF[kind];
@@ -384,7 +445,7 @@ export function mergeIntake(
         // REFUSED AND NOT KEPT — only the try is written.
         base[slot] = { ...stripFile(cur), attempts };
         touched.add(slot);
-        say({ outcome: 'unreadable', slot, message: INTAKE_MESSAGE.unclear, attempts });
+        say({ outcome: 'unreadable', slot, message: INTAKE_MESSAGE.unclear, attempts, saw: p.model.readAs ?? null });
         continue;
       }
       // The third unclear try: KEEP the file, open the typed form.
@@ -493,6 +554,42 @@ export function fileTypedValues(
   }
   base[slot] = sealSlot(slot, { ...s, typed: clean, typed_by_supplier: true, manual: true }, key);
   return { ok: true, next: base };
+}
+
+/**
+ * 🗑 A FILED PAPER CAN BE TAKEN BACK (owner 2 Dec 2026, verbatim: *"if they submitted a different document, how can
+ * they delete the uploaded file?"*). While the application is still the supplier's own draft, a filed paper can be
+ * removed: its slot is emptied entirely — the file reference, the sealed read, the typed details, the pin proposal
+ * AND the try count (a removal starts that paper over at try 1). Nothing of it survives, so it can never later count
+ * as a read paper: `paperState` reads an absent slot as "Waiting for a photo", `isSlotComplete` as not in, and the
+ * Submit check (`openSealedSlot`) finds nothing to open.
+ *
+ * Only Setnayan's own asks are kept — a send-back's reason (`sent_back`, "Needs a new copy · …") and a renewal's
+ * "Ended on …" (`renewal.ended_on`) — so the row asks again for exactly what it asked for. Neither counts as in.
+ *
+ * Returns the r2 key that was filed (for the caller to delete from storage) or `removed: false` when there was no file.
+ */
+export function removeFiledPaper(
+  current: unknown,
+  slot: ReadableSlotKey,
+): { removed: true; next: Record<string, unknown>; r2Key: string } | { removed: false; next: Record<string, unknown> } {
+  const base: Record<string, unknown> =
+    current && typeof current === 'object' && !Array.isArray(current) ? { ...(current as Record<string, unknown>) } : {};
+  const raw = base[slot];
+  const s =
+    raw && typeof raw === 'object' && !Array.isArray(raw)
+      ? (raw as { r2_key?: unknown; sent_back?: unknown; renewal?: { ended_on?: unknown } | null })
+      : null;
+  if (!s || typeof s.r2_key !== 'string' || !s.r2_key) return { removed: false, next: base };
+  const r2Key = s.r2_key;
+  // Markers that say what Setnayan ASKED for (never that a paper is in) stay: a send-back's reason, and a renewal's
+  // "Ended on …" — so the row goes back to asking for exactly what it asked for before.
+  const keep: Record<string, unknown> = {};
+  if (s.sent_back && typeof s.sent_back === 'object') keep.sent_back = s.sent_back;
+  if (s.renewal && typeof s.renewal === 'object' && 'ended_on' in s.renewal) keep.renewal = { ended_on: s.renewal.ended_on ?? null };
+  if (Object.keys(keep).length > 0) base[slot] = { attempts: 0, ...keep };
+  else delete base[slot];
+  return { removed: true, next: base, r2Key };
 }
 
 /**

@@ -11,7 +11,9 @@ import { checkPaperFile, readPaperQr } from '@/lib/verification-paper-file';
 import { transcribe } from '@/lib/verification-paper-read.server';
 import { parseModelPaperJson } from '@/lib/verification-paper-read';
 import {
+  PAPER_REFUSED_AUDIT_ACTION,
   casMerge,
+  intakeAuditEntries,
   mergeIntake,
   type IntakeReport,
   type IntakeSlot,
@@ -191,7 +193,40 @@ export async function intakePapers(args: {
 
   // ── Only clean files are kept: delete the rest from storage ──────────────
   await discard(out.discard, policy);
+  // ── …but WHY a page was refused is kept on record (owner 2 Dec 2026) ────
+  await logRefusals(args.admin, args.applicationId, args.vendorProfileId, intakeAuditEntries(pages, out.reports));
   return { ok: true, reports: out.reports };
+}
+
+/**
+ * 🧾 One `admin_audit_log` row per page the intake refused or could not place (owner 2 Dec 2026, "Business permit
+ * cannot be detected" — prod had no record of why, because a refused page is deleted and nothing was logged). The
+ * entries are built by `intakeAuditEntries`: the outcome, the reader's paper-type guess, its `read_as`, the issuer it
+ * read and what it could not read — never file bytes, never a file key or signed link, every long number masked.
+ * Best effort, like the auto-check's log: a failed write never changes what the supplier is told.
+ */
+async function logRefusals(
+  admin: SupabaseClient,
+  applicationId: string,
+  vendorProfileId: string,
+  entries: ReadonlyArray<Record<string, unknown>>,
+): Promise<void> {
+  if (entries.length === 0) return;
+  try {
+    const { error } = await admin.from('admin_audit_log').insert(
+      entries.map((e) => ({
+        action: PAPER_REFUSED_AUDIT_ACTION,
+        target_table: 'vendor_verification_applications',
+        target_id: applicationId,
+        actor_user_id: null,
+        reason: typeof e.outcome === 'string' ? e.outcome : null,
+        metadata: { ...e, vendor_profile_id: vendorProfileId },
+      })),
+    );
+    if (error) console.error('[intakePapers] refusal log write failed', error.message);
+  } catch {
+    // The log never decides anything.
+  }
 }
 
 async function discard(refs: readonly string[], policy: ReturnType<typeof vendorVerificationDocPolicy>): Promise<void> {
@@ -207,4 +242,13 @@ async function discard(refs: readonly string[], policy: ReturnType<typeof vendor
       }
     }),
   );
+}
+
+/**
+ * 🗑 Delete a REMOVED paper's file from storage, the way the intake deletes a refused one (owner 2 Dec 2026: "how can
+ * they delete the uploaded file?"). Folder-pinned to THIS shop's verification folder (`vendorVerificationDocPolicy`),
+ * so a ref outside it is never touched. Best effort by contract: an orphan is cleaned by the bucket's lifecycle rule.
+ */
+export async function deletePaperFile(r2Ref: string, vendorProfileId: string): Promise<void> {
+  await discard([r2Ref], vendorVerificationDocPolicy(vendorProfileId));
 }

@@ -1,51 +1,42 @@
 'use client';
 
-import { useMemo, useState, useTransition } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { useMemo, useRef, useState, useTransition } from 'react';
+import { Link2, Plus, X } from 'lucide-react';
 
-import { DocSlotCard } from '@/app/_components/verification/doc-slot-card';
-import { FileUpload } from '@/app/_components/file-upload';
+import { ActionButton } from '@/components/action-button';
 import { useToast } from '@/app/_components/toast/toast-provider';
 import {
   APPLICATION_STATUS_LABEL,
-  CLIENT_REFERENCES_MAX,
-  PORTFOLIO_MAX,
-  SOCIAL_PLATFORMS,
   VENDOR_DOC_SLOTS,
-  emptyClientReference,
-  isFilledReference,
-  isSlotComplete,
-  parseClientReferences,
-  parsePortfolioRefs,
   parseSocialLinks,
-  type ClientReference,
-  type DocSlot,
   type DocUpload,
 } from '@/lib/vendor-verification';
+import { addLinks, removeLink, siteLabel } from '@/lib/social-links-box';
+import { formatCount } from '@/lib/format-number';
 import {
   updateDocUploadInline,
   type InlineDocsPayload,
 } from '../inline-docs-actions';
 import { PaperUploadPlace } from './paper-upload-place';
-import { PAIR_SLOT_KEYS } from '@/lib/verification-pairs';
-import { REGISTRATION_NUMBER_TAKEN_MESSAGE } from '@/lib/vendor-registration-number';
-import { useSaveLoader } from '@/components/sd-loader';
-import { formatCount } from '@/lib/format-number';
 
 /**
- * Step 1 of the Get-verified stepper — the vendor's own document uploads.
- * Extracted 2026-07-03 from the retired `inline-documents-row.tsx` when
- * verification lifted out of the Profile checklist into its own section. The
- * Setnayan-run cards are GONE (owner: "we do not need this"), and since
- * 2026-11-14 so is the Google Meet — every slot is an upload. Each upload auto-saves via
- * `updateDocUploadInline`; the 3 REQUIRED docs carry a "Required" chip.
+ * "Verification and documents" — the supplier's papers page, kept SIMPLE (owner 2 Dec 2026, verbatim):
+ *   · *"make that page also simple and easy to upload."*
+ *   · *"on settings > papers — Verification and documents. no need for the portfolio samples, no need client
+ *     reference, but yes on the social media. paste a link. and we auto detect what it is. and add another link."*
+ *   · *"so just like documents 1 upload for the documents"* · *"for the link they can just type and put ',' or just
+ *     keep adding."*
+ *
+ * So the page is: the one upload place for the three papers (`PaperUploadPlace` — it tells which paper each file
+ * is), then Social media as ONE box. Nothing else. Portfolio samples and client references are no longer asked;
+ * whatever an older application already stored stays stored (the admin desk still reads it), and the admin's checks
+ * for them no longer count against a shop (`lib/verification-checks.ts`).
+ *
+ * 🔒 app/vendor-dashboard/shop/the-papers-page-is-simple.test.ts
  */
-/**
- * The optional items — DERIVED by subtracting the three paired papers from the
- * vendor's own slots, never hand-listed. A fifth required paper would move
- * itself out of this list; a hand-written list would silently render it twice.
- */
-const OPTIONAL_DOC_SLOTS = VENDOR_DOC_SLOTS.filter((s) => !PAIR_SLOT_KEYS.has(s.key));
+
+/** The one optional item the supplier is still asked for — found in the shipped slot list, never re-typed. */
+const SOCIAL_SLOT = VENDOR_DOC_SLOTS.find((s) => s.key === 'social_media') ?? null;
 
 export function DocsBody({
   payload,
@@ -60,7 +51,7 @@ export function DocsBody({
 }) {
   const locked = !payload.editable;
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       {locked ? (
         <p
           className="rounded-lg border border-dashed p-3 text-xs"
@@ -72,375 +63,184 @@ export function DocsBody({
         </p>
       ) : null}
 
-      {/* ── THE THREE REQUIRED PAPERS, each beside the details it proves ──
-          Owner 2026-09-09, ported from prototypes/shop_verification_2026-09-09.html.
-          The standalone "Government registration number" box that used to sit
-          here is GONE — it is the same column as the number beside the
-          registration certificate, and two boxes for one number is the drift
-          the pairs exist to remove. Its uniqueness claim is unchanged. */}
-      {/* ── THE ONE UPLOAD PLACE (owner-approved design v10, 2026-11-14) — replaces
-          the papers-beside-the-fields pairs: one button, the app tells which paper
-          each file is, what it read is filled in read-only. */}
+      {/* ── THE ONE UPLOAD PLACE (owner-approved design v10, 2026-11-14): one button, the app tells which paper each
+          file is, what it read is filled in read-only. ── */}
       <PaperUploadPlace payload={payload} vendorProfileId={vendorProfileId} isVerified={isVerified} onSaved={onSaved} />
 
-      {/* ── The three OPTIONAL items — untouched, still today's cards. ── */}
-      <div className="space-y-2">
-        <p
-          className="font-mono text-[10px] uppercase tracking-[0.15em]"
-          style={{ color: 'rgb(var(--color-ink-3))' }}
-        >
-          Optional — these strengthen your shop, none of them hold you up
-        </p>
-      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {OPTIONAL_DOC_SLOTS.map((slot) => {
-          const complete = isSlotComplete(slot.key, payload.docMap[slot.key]);
-          return (
-            <li key={slot.key}>
-              <DocSlotCard slot={slot} complete={complete}>
-                {locked ? (
-                  <p className="text-xs" style={{ color: complete ? 'var(--m-sage-deep)' : 'var(--m-slate-3)' }}>
-                    {complete ? 'Submitted' : 'Not submitted'}
-                  </p>
-                ) : (
-                  <VendorSlotInput
-                    slot={slot}
-                    current={payload.docMap[slot.key] ?? null}
-                    seedDisplayUrls={payload.seedDisplayUrls}
-                    vendorProfileId={vendorProfileId}
-                    onSaved={onSaved}
-                  />
-                )}
-              </DocSlotCard>
-            </li>
-          );
-        })}
-      </ul>
-      </div>
+      {SOCIAL_SLOT ? (
+        <section className="space-y-2" data-social-links="">
+          <h4 className="text-sm font-semibold" style={{ color: 'var(--m-ink)' }}>
+            Social media
+          </h4>
+          <p className="text-xs" style={{ color: 'var(--m-slate-2)' }}>
+            Paste your links. We can tell which site each one is.
+          </p>
+          <SocialLinksBox current={payload.docMap[SOCIAL_SLOT.key] ?? null} locked={locked} onSaved={onSaved} />
+        </section>
+      ) : null}
     </div>
   );
 }
 
-/** The vendor-actionable input for one upload/URL slot — auto-saves on upload. */
-function VendorSlotInput({
-  slot,
+/**
+ * 🔗 ONE BOX FOR EVERY LINK. Type or paste; a comma, a space or Enter adds what is typed (a phone number's own spaces
+ * do not split it). Each link becomes a row saying which site it is, with its ×. Every add and every remove saves at
+ * once — there is no separate Save. Stored as before: `{ [site]: link }`, one link per site; a newer link for the
+ * same site replaces the older one, and the box says so.
+ */
+function SocialLinksBox({
   current,
-  seedDisplayUrls,
-  vendorProfileId,
+  locked,
   onSaved,
 }: {
-  slot: DocSlot;
   current: DocUpload | null;
-  seedDisplayUrls: Record<string, string>;
-  vendorProfileId: string;
+  locked: boolean;
   onSaved: () => void;
 }) {
   const toast = useToast();
+  const seed = useMemo(() => parseSocialLinks(current), [current]);
+  const [links, setLinks] = useState<Record<string, string>>(seed);
+  const [text, setText] = useState('');
+  const [note, setNote] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const saveLoader = useSaveLoader();
+  const inputRef = useRef<HTMLInputElement>(null);
 
-  const save = (fields: {
-    r2Ref?: string;
-    url?: string;
-    referencesJson?: string;
-    socialJson?: string;
-    portfolioJson?: string;
-  }) => {
+  const save = (next: Record<string, string>, before: Record<string, string>) => {
+    setLinks(next);
     start(async () => {
       const fd = new FormData();
-      fd.set('slot_key', slot.key);
-      if (fields.r2Ref !== undefined) fd.set('r2_ref', fields.r2Ref);
-      if (fields.url !== undefined) fd.set('url', fields.url);
-      if (fields.referencesJson !== undefined) fd.set('references_json', fields.referencesJson);
-      if (fields.socialJson !== undefined) fd.set('social_json', fields.socialJson);
-      if (fields.portfolioJson !== undefined) fd.set('portfolio_json', fields.portfolioJson);
-      const res = await saveLoader.run(() => updateDocUploadInline(null, fd), {
-        steps: ['Saving the document'],
-        hint: 'Saving',
-      });
+      fd.set('slot_key', 'social_media');
+      fd.set('social_json', JSON.stringify(next));
+      const res = await updateDocUploadInline(null, fd);
       if (res.ok) {
-        toast.success(`${slot.label} saved.`);
         onSaved();
       } else {
+        setLinks(before);
         toast.error(res.error);
       }
     });
   };
 
-  // ── Social media — 9 labeled platform inputs (owner 2026-07-03). ──────────
-  if (slot.key === 'social_media') {
-    return (
-      <SocialLinksInput
-        current={current}
-        pending={pending}
-        onSave={(map) => save({ socialJson: JSON.stringify(map) })}
-      />
-    );
-  }
-
-  // ── Client references — structured repeater (name·contact·event·date). ────
-  if (slot.key === 'client_references') {
-    return (
-      <ClientReferencesInput
-        current={current}
-        pending={pending}
-        onSave={(refs) => save({ referencesJson: JSON.stringify(refs) })}
-      />
-    );
-  }
-
-  // ── Portfolio — a multi-file photo grid that persists the FULL array. ─────
-  if (slot.key === 'portfolio_samples') {
-    const seedValue = parsePortfolioRefs(current);
-    return (
-      <div className="space-y-1.5">
-        <FileUpload
-          bucket="vendor-verification"
-          pathPrefix={`vendors/${vendorProfileId}/verification/${slot.key}`}
-          name="r2_ref"
-          unsavedHint={null}
-          currentValue={seedValue}
-          initialDisplayUrls={seedDisplayUrls}
-          multiple
-          maxFiles={PORTFOLIO_MAX}
-          maxSizeMB={15}
-          acceptedTypes={['image/png', 'image/jpeg', 'image/webp']}
-          variant="wide"
-          disabled={pending}
-          qrGuard
-          onChange={(val) => {
-            const refs = Array.isArray(val) ? val : val ? [val] : [];
-            // Persist the WHOLE set — the old inline flow saved only refs[0].
-            save({ portfolioJson: JSON.stringify(refs) });
-          }}
-        />
-        <p className="text-[11px]" style={{ color: 'var(--m-slate-3)' }}>
-          {formatCount(seedValue.length)}/{formatCount(PORTFOLIO_MAX)} photos added
-          {pending ? ' · saving…' : ''}
-        </p>
-      </div>
-    );
-  }
-
-  // ── Every remaining upload slot — a single file. ──────────────────────────
-  const seedValue = parsePortfolioRefs(current);
-  return (
-    <div className="space-y-1.5">
-      <FileUpload
-        bucket="vendor-verification"
-        pathPrefix={`vendors/${vendorProfileId}/verification/${slot.key}`}
-        name="r2_ref"
-        unsavedHint={null}
-        currentValue={seedValue[0] ?? null}
-        initialDisplayUrls={seedDisplayUrls}
-        maxSizeMB={15}
-        acceptedTypes={['image/png', 'image/jpeg', 'image/webp', 'application/pdf']}
-        variant="wide"
-        disabled={pending}
-        onChange={(val) => {
-          const ref = Array.isArray(val) ? (val[0] ?? '') : (val ?? '');
-          save({ r2Ref: ref });
-        }}
-      />
-      {pending ? (
-        <p className="inline-flex items-center gap-1.5 text-xs" style={{ color: 'var(--m-slate-3)' }}>
-          Saving…
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
-/**
- * Social media — one labeled input per platform (Website · Facebook · … ·
- * Telegram, `SOCIAL_PLATFORMS`). Reads legacy `{ url }` values via
- * `parseSocialLinks` (mapped onto their detected platform). All optional; the
- * "Save links" button is dirty-gated against the seeded map.
- */
-function SocialLinksInput({
-  current,
-  pending,
-  onSave,
-}: {
-  current: DocUpload | null;
-  pending: boolean;
-  onSave: (map: Record<string, string>) => void;
-}) {
-  const seed = useMemo(() => parseSocialLinks(current), [current]);
-  const [links, setLinks] = useState<Record<string, string>>(seed);
-
-  const trimmed = (m: Record<string, string>): Record<string, string> => {
-    const out: Record<string, string> = {};
-    for (const p of SOCIAL_PLATFORMS) {
-      const v = (m[p.key] ?? '').trim();
-      if (v) out[p.key] = v;
+  const commit = (raw: string) => {
+    if (!raw.trim()) return;
+    const { next, replaced, notLinks } = addLinks(links, raw);
+    const lines: string[] = [];
+    if (replaced.length > 0) {
+      lines.push(`Your newer ${replaced.map(siteLabel).join(' and ')} link replaced the earlier one — one link per site.`);
     }
-    return out;
+    if (notLinks.length > 0) lines.push(`“${notLinks[0]}” isn’t a link, so it wasn’t added.`);
+    setNote(lines.length > 0 ? lines.join(' ') : null);
+    setText(notLinks.join(' '));
+    if (JSON.stringify(next) !== JSON.stringify(links)) save(next, links);
   };
-  const dirty = JSON.stringify(trimmed(links)) !== JSON.stringify(trimmed(seed));
+
+  const entries = Object.entries(links);
 
   return (
     <div className="space-y-2">
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        {SOCIAL_PLATFORMS.map((p) => (
-          <label key={p.key} className="block space-y-1">
-            <span
-              className="font-mono text-[10px] uppercase tracking-[0.12em]"
-              style={{ color: 'var(--m-slate-3)' }}
+      {entries.length > 0 ? (
+        <ul className="space-y-1.5" aria-label="Your links">
+          {entries.map(([site, link]) => (
+            <li
+              key={site}
+              className="sn-row flex min-h-[44px] items-center gap-2 rounded-lg px-3"
+              data-social-link={site}
             >
-              {p.label}
-            </span>
-            <input
-              type={p.kind === 'url' ? 'url' : 'text'}
-              inputMode={p.kind === 'url' ? 'url' : p.kind === 'phone' ? 'tel' : 'text'}
-              value={links[p.key] ?? ''}
-              onChange={(e) => setLinks((prev) => ({ ...prev, [p.key]: e.target.value }))}
-              placeholder={p.placeholder}
-              className="input-field h-9 w-full text-sm"
-            />
-          </label>
-        ))}
-      </div>
-      <button
-        type="button"
-        onClick={() => onSave(trimmed(links))}
-        disabled={pending || !dirty}
-        className="button-secondary h-9 px-3 text-xs disabled:cursor-not-allowed disabled:opacity-50"
-      >
-        {pending ? 'Saving…' : 'Save links'}
-      </button>
-    </div>
-  );
-}
-
-/**
- * Client references — a structured repeater. Each row carries name · contact
- * number · event · date. A fresh blank row auto-appears once the last row is
- * filled (name + contact), up to `CLIENT_REFERENCES_MAX`. The "Save
- * references" button is dirty-gated against the seeded set.
- */
-function ClientReferencesInput({
-  current,
-  pending,
-  onSave,
-}: {
-  current: DocUpload | null;
-  pending: boolean;
-  onSave: (refs: ClientReference[]) => void;
-}) {
-  const seed = useMemo(() => {
-    const parsed = parseClientReferences(current);
-    return parsed.length > 0 ? parsed : [emptyClientReference()];
-  }, [current]);
-  const [rows, setRows] = useState<ClientReference[]>(seed);
-
-  // Auto-open one blank row when the last row is filled and we're under the cap.
-  const withTrailingBlank = (list: ClientReference[]): ClientReference[] => {
-    const last = list[list.length - 1];
-    if (list.length < CLIENT_REFERENCES_MAX && (list.length === 0 || isFilledReference(last))) {
-      return [...list, emptyClientReference()];
-    }
-    return list;
-  };
-
-  const update = (idx: number, patch: Partial<ClientReference>) => {
-    setRows((prev) => {
-      const next = prev.map((r, i) => (i === idx ? { ...r, ...patch } : r));
-      return withTrailingBlank(next);
-    });
-  };
-  const removeRow = (idx: number) => {
-    setRows((prev) => {
-      const next = prev.filter((_, i) => i !== idx);
-      return next.length === 0 ? [emptyClientReference()] : next;
-    });
-  };
-
-  const filled = rows.filter(isFilledReference);
-  const seedFilled = seed.filter(isFilledReference);
-  const dirty = JSON.stringify(filled) !== JSON.stringify(seedFilled);
-
-  return (
-    <div className="space-y-2">
-      <ul className="space-y-2">
-        {rows.map((row, idx) => (
-          <li
-            key={idx}
-            className="space-y-2 rounded-lg border p-2.5"
-            style={{ borderColor: 'var(--m-line)' }}
-          >
-            <div className="flex items-start justify-between gap-2">
-              <span
-                className="font-mono text-[10px] uppercase tracking-[0.12em]"
-                style={{ color: 'var(--m-slate-3)' }}
-              >
-                Reference {idx + 1}
+              <Link2 aria-hidden className="h-4 w-4 shrink-0" strokeWidth={1.75} style={{ color: 'var(--m-slate-2)' }} />
+              <span className="shrink-0 text-xs font-semibold" style={{ color: 'var(--m-ink)' }}>
+                {siteLabel(site)}
               </span>
-              {rows.length > 1 ? (
+              <span className="min-w-0 flex-1 truncate text-xs" style={{ color: 'var(--m-slate-2)' }}>
+                {link}
+              </span>
+              {locked ? null : (
                 <button
                   type="button"
-                  onClick={() => removeRow(idx)}
-                  aria-label={`Remove reference ${idx + 1}`}
-                  className="rounded p-0.5 text-ink/45 hover:text-danger-700"
+                  onClick={() => {
+                    setNote(null);
+                    save(removeLink(links, site), links);
+                  }}
+                  disabled={pending}
+                  aria-label={`Remove your ${siteLabel(site)} link`}
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full disabled:opacity-50"
+                  style={{ color: 'var(--m-slate-2)' }}
                 >
-                  <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden />
+                  <X aria-hidden className="h-4 w-4" strokeWidth={2} />
                 </button>
-              ) : null}
-            </div>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <input
-                autoComplete="off"
-                type="text"
-                value={row.name}
-                onChange={(e) => update(idx, { name: e.target.value })}
-                placeholder="Client name"
-                className="input-field h-9 w-full text-sm"
-              />
-              <input
-                autoComplete="off"
-                type="tel"
-                inputMode="tel"
-                value={row.contact_number}
-                onChange={(e) => update(idx, { contact_number: e.target.value })}
-                placeholder="Contact number"
-                className="input-field h-9 w-full text-sm"
-              />
-              <input
-                type="text"
-                value={row.event}
-                onChange={(e) => update(idx, { event: e.target.value })}
-                placeholder="Event"
-                className="input-field h-9 w-full text-sm"
-              />
-              <input
-                type="date"
-                value={row.date}
-                onChange={(e) => update(idx, { date: e.target.value })}
-                className="input-field h-9 w-full text-sm"
-              />
-            </div>
-          </li>
-        ))}
-      </ul>
-      {rows.length < CLIENT_REFERENCES_MAX && rows.every(isFilledReference) ? (
-        <button
-          type="button"
-          onClick={() => setRows((prev) => [...prev, emptyClientReference()])}
-          className="inline-flex items-center gap-1 text-xs text-ink/65 hover:text-ink"
-        >
-          <Plus className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden />
-          Add another reference
-        </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : locked ? (
+        <p className="text-xs" style={{ color: 'var(--m-slate-2)' }}>
+          No links added.
+        </p>
       ) : null}
-      <button
-        type="button"
-        onClick={() => onSave(filled)}
-        disabled={pending || !dirty}
-        className="button-secondary h-9 px-3 text-xs disabled:cursor-not-allowed disabled:opacity-50"
-      >
-        {pending ? 'Saving…' : 'Save references'}
-      </button>
+
+      {locked ? null : (
+        <div className="flex items-center gap-2">
+          <input
+            ref={inputRef}
+            type="text"
+            inputMode="url"
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            aria-label="Add a link"
+            value={text}
+            onChange={(e) => {
+              const v = e.target.value;
+              // A comma, or a space after something that is not a phone number, adds what was typed.
+              if (/[,\n]$/.test(v) || (/\s$/.test(v) && !/^\+?[\d\s().-]*$/.test(v.trim()))) {
+                commit(v);
+              } else {
+                setText(v);
+              }
+            }}
+            onPaste={(e) => {
+              const pasted = e.clipboardData.getData('text');
+              if (/[,\s]/.test(pasted.trim()) || pasted.includes('.')) {
+                e.preventDefault();
+                commit(`${text} ${pasted}`);
+              }
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                commit(text);
+              }
+            }}
+            onBlur={() => commit(text)}
+            className="input-field h-11 min-w-0 flex-1 text-sm"
+          />
+          <ActionButton
+            tone="brand"
+            icon={Plus}
+            label="Add"
+            name="Add this link"
+            disabled={pending || !text.trim()}
+            onClick={() => {
+              commit(text);
+              inputRef.current?.focus();
+            }}
+          />
+        </div>
+      )}
+
+      {note ? (
+        <p className="text-xs" role="status" style={{ color: 'var(--m-slate-2)' }} data-social-note="">
+          {note}
+        </p>
+      ) : null}
+      {pending ? (
+        <p className="text-xs" role="status" style={{ color: 'var(--m-slate-2)' }}>
+          Saving…
+        </p>
+      ) : entries.length > 0 && !locked ? (
+        <p className="text-xs" style={{ color: 'var(--m-slate-2)' }}>
+          {formatCount(entries.length)} {entries.length === 1 ? 'link' : 'links'} saved.
+        </p>
+      ) : null}
     </div>
   );
 }
-
-

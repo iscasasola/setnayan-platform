@@ -12,4 +12,16 @@ PR C of four (shell · Room · Tables · People). The drawing is specs `prototyp
   - A new Square can be made with 4–12 seats (`maxSeatsOfType`).
 - The guests lab's "Choir" table is a Square.
 
-SPEC IMPACT: None. This builds the approved drawing on the table type the owner approved on 2 Dec.
+### Slice 2 (the drawing's style, chairs and turn)
+
+- **Style as pictures.** A picked table's bar reads its style word (Round, Square, Long, Head table, Sweetheart, Serpentine). It opens a sheet of six pictures, each table drawn with its chairs, plus its seat count (`ShapePicker`, `TablePicture`).
+  - The 13 stored types sit inside the families. A row of seat counts picks between them (Round 8 · 10 · 12).
+  - The same pictures show in the desktop dock's style panel and the Add box.
+- **Chairs as the drawing draws them.** Each chair is a 0.42 × 0.38 m seat with its back on the side away from the table. A taken chair is filled in the guest's colour (`ChairMark`).
+  - The size lives once in the engine (`CHAIR_M`, `lib/seat-plan-engine/geometry.ts`), the same 0.42 m chair the 3D room uses. `chairBackDeg` says which way each chair faces, for every table type and both sides of a serpentine.
+  - A table top shows the cloth's faint inset line.
+- **Turn.** In the Tables step a line and a dot stand above the picked table, on a phone too. Dragging the dot turns the table in 15° steps, and the bar's **Turn** turns it 45°. A turn with no room is refused with the reason, as before.
+  - Rotate and the dot now save through one write (`commitRotation`).
+- **Undo** takes back a turn (one table or a joined set) and a style change that kept everyone seated.
+
+SPEC IMPACT: None. This builds the approved 2 Dec drawing (`prototypes/seat_plan_simple_2026-12-02`) on the table type the owner approved on 2 Dec. No migration.

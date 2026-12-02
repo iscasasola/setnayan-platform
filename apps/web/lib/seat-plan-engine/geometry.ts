@@ -195,7 +195,40 @@ export type TableGeometry = {
   // express — the serpentine ribbon. Renderers fill + stroke this instead of the
   // hub box when present. Omitted for the simple shapes.
   outline?: SeatSlot[];
+  /** 🪑 The serpentine's centre of curvature (centre-origin px): its outer chairs face away from it, its inner chairs
+   *  towards it. Omitted for the simple shapes. Read by `chairBackDeg`. */
+  curveCentre?: SeatSlot;
 };
+
+/**
+ * 🪑 ONE CHAIR, SEEN FROM ABOVE (the 2 Dec 2026 drawing, `prototypes/seat_plan_simple_2026-12-02`): a 0.42 × 0.38 m
+ * seat with 0.09 m corners, and a 0.42 × 0.1 m back on the side AWAY from the table. In metres, so the 2D plan, the
+ * style pictures and the 3D room (whose chair box is the same 0.42 m, `lib/seating-3d.ts`) read one chair.
+ */
+export const CHAIR_M = { seatW: 0.42, seatD: 0.38, seatR: 0.09, backD: 0.1, backR: 0.05 } as const;
+
+/**
+ * 🪑 Which way a chair's back points, in plan degrees (0 = +x, clockwise in the y-down plan), in the table's own
+ * unrotated frame — add the table's rotation to place it. Round: straight out from the centre. Serpentine: away from
+ * the curve's centre on the outside, towards it on the inside. Every straight-edged table: square to the edge the
+ * chair stands at.
+ */
+export function chairBackDeg(geo: TableGeometry, seat: SeatSlot): number {
+  const deg = (r: number) => (r * 180) / Math.PI;
+  if (geo.hub.shape === 'round') return deg(Math.atan2(seat.y, seat.x));
+  if (geo.curveCentre) {
+    const c = geo.curveCentre;
+    const out = deg(Math.atan2(seat.y - c.y, seat.x - c.x));
+    const r = Math.hypot(seat.x - c.x, seat.y - c.y);
+    // the band's middle radius: a chair inside it sits on the concave side and turns its back to the centre
+    return r < SERP_MID_R ? out + 180 : out;
+  }
+  if (Math.abs(seat.x) > geo.hub.w / 2) return seat.x > 0 ? 0 : 180;
+  return seat.y > 0 ? 90 : -90;
+}
+
+/** The serpentine band's middle radius (between its inner 80 and outer 120), px. */
+const SERP_MID_R = 100;
 
 // Rotate a center-origin point by `deg` (seat-space is y-down, so +deg reads as
 // clockwise on screen). Used by the editor + PDF to orient a table — the key to
@@ -359,6 +392,7 @@ export function tableGeometry(
       hub: { w: Ro - Ri + 18, h: maxY - minY, radius: 16, shape: 'ribbon' },
       seats: seatsC,
       outline: outlineC,
+      curveCentre: shift({ x: 0, y: 0 }),
     };
   }
 

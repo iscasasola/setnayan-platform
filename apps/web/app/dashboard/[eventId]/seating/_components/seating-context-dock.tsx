@@ -31,9 +31,14 @@ import { ActionButton, EqualRow } from '@/components/action-button';
 // 🪑⚙ Tables, chairs, the room box and the wall rule come from the ONE seat-plan engine the supplier's Spaces uses too
 // (DECISION_LOG 2026-11-20, "ONE SEAT-PLAN ENGINE FOR THE COUPLE AND THE SUPPLIER").
 import {
+  CHAIR_M,
+  CHAIR_PX,
   TABLE_TYPE_CATALOG,
+  SQUARE_SEATS,
   TABLE_TYPE_LABEL,
+  chairBackDeg,
   shapeHintFor,
+  tableGeometry,
   type TableShapeHint,
   type TableType,
 } from '@/lib/seat-plan-engine';
@@ -272,7 +277,102 @@ export function ShapeGlyph({
   }
 }
 
-const SHAPE_FAMILIES: ReadonlyArray<{ label: string; shape: TableShapeHint }> = [
+/** The chair's drawn box, in metres: the seat and its back fit inside it, centred on the chair's spot. */
+const CHAIR_BOX_M = 0.56;
+
+/**
+ * 🪑 ONE CHAIR, SEEN FROM ABOVE (the 2 Dec 2026 drawing): the seat (`CHAIR_M`, 0.42 × 0.38 m, 0.09 m corners) and its
+ * back on the side away from the table, filled when someone sits there. Drawn in metres inside a `CHAIR_PX` box, so
+ * the floor, the style pictures and the 3D room (the same 0.42 m chair) agree. `backDeg` is `chairBackDeg` plus the
+ * table's turn. Used as an SVG group (`<ChairGlyph>` inside a picture) or as its own `<svg>` (`ChairMark`, the floor).
+ */
+export function ChairGlyph({ x = 0, y = 0, scale = 1, backDeg, taken }: { x?: number; y?: number; scale?: number; backDeg: number; taken?: string | null }) {
+  const { seatW, seatD, seatR, backD, backR } = CHAIR_M;
+  return (
+    <g transform={`translate(${x.toFixed(2)} ${y.toFixed(2)}) scale(${scale}) rotate(${(backDeg + 90).toFixed(1)})`} data-chair-glyph={taken ? 'taken' : 'blank'}>
+      <rect
+        x={-seatW / 2}
+        y={-seatD / 2 + 0.02}
+        width={seatW}
+        height={seatD}
+        rx={seatR}
+        strokeWidth={0.04}
+        className={taken ? undefined : 'fill-cream stroke-current'}
+        style={taken ? { fill: taken, stroke: taken } : undefined}
+      />
+      <rect x={-seatW / 2} y={-seatD / 2 + 0.02 - backD} width={seatW} height={backD} rx={backR} className="fill-current" style={taken ? { fill: taken } : undefined} />
+    </g>
+  );
+}
+
+/** 🪑 The chair as its own picture, filling its `CHAIR_PX` spot on the floor (seating-editor's chairs). */
+export function ChairMark({ backDeg, taken, className }: { backDeg: number; taken?: string | null; className?: string }) {
+  return (
+    <svg
+      aria-hidden
+      viewBox={`${-CHAIR_BOX_M / 2} ${-CHAIR_BOX_M / 2} ${CHAIR_BOX_M} ${CHAIR_BOX_M}`}
+      className={`pointer-events-none absolute inset-0 h-full w-full overflow-visible ${className ?? ''}`}
+    >
+      <ChairGlyph backDeg={backDeg} taken={taken} />
+    </svg>
+  );
+}
+
+/**
+ * 🖼 A table as a picture (the drawing's Style tiles): its top with the cloth's inset line, and every chair facing
+ * away from it — drawn from the ONE `tableGeometry`, so the picture is the table the floor will draw.
+ */
+export function TablePicture({ shape, seats, className }: { shape: TableShapeHint; seats: number; className?: string }) {
+  const geo = tableGeometry(shape, Math.max(1, seats));
+  const k = CHAIR_PX / CHAIR_BOX_M; // metres → the geometry's units
+  const edge = [...geo.seats, ...(geo.outline ?? [])];
+  const reachX = Math.max(geo.hub.w / 2, ...edge.map((p) => Math.abs(p.x))) + CHAIR_PX / 2;
+  const reachY = Math.max(geo.hub.h / 2, ...edge.map((p) => Math.abs(p.y))) + CHAIR_PX / 2;
+  const top =
+    geo.outline && geo.hub.shape === 'ribbon' ? (
+      <path
+        d={geo.outline.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ') + 'Z'}
+        strokeWidth={2.5}
+        className="fill-cream stroke-ink/50"
+      />
+    ) : geo.hub.shape === 'round' ? (
+      <>
+        <circle r={geo.hub.w / 2} strokeWidth={2.5} className="fill-cream stroke-ink/50" />
+        <circle r={Math.max(4, geo.hub.w / 2 - 9)} strokeWidth={1.8} className="fill-none stroke-ink/15" />
+      </>
+    ) : (
+      <>
+        <rect x={-geo.hub.w / 2} y={-geo.hub.h / 2} width={geo.hub.w} height={geo.hub.h} rx={7} strokeWidth={2.5} className="fill-cream stroke-ink/50" />
+        <rect
+          x={-geo.hub.w / 2 + 7}
+          y={-geo.hub.h / 2 + 7}
+          width={Math.max(4, geo.hub.w - 14)}
+          height={Math.max(4, geo.hub.h - 14)}
+          rx={4}
+          strokeWidth={1.8}
+          className="fill-none stroke-ink/15"
+        />
+      </>
+    );
+  return (
+    <svg
+      aria-hidden
+      viewBox={`${(-reachX).toFixed(1)} ${(-reachY).toFixed(1)} ${(reachX * 2).toFixed(1)} ${(reachY * 2).toFixed(1)}`}
+      preserveAspectRatio="xMidYMid meet"
+      className={className}
+    >
+      <g className="text-ink/50">
+        {geo.seats.map((p, i) => (
+          <ChairGlyph key={i} x={p.x} y={p.y} scale={k} backDeg={chairBackDeg(geo, p)} />
+        ))}
+      </g>
+      {top}
+    </svg>
+  );
+}
+
+/** 🖼 The six style families in the drawing's words (Round · Square · Long · Head table · Sweetheart · Serpentine). */
+export const SHAPE_FAMILIES: ReadonlyArray<{ label: string; shape: TableShapeHint }> = [
   { label: 'Round', shape: 'round' },
   { label: 'Square', shape: 'square' },
   { label: 'Long', shape: 'long_banquet' },
@@ -281,13 +381,16 @@ const SHAPE_FAMILIES: ReadonlyArray<{ label: string; shape: TableShapeHint }> = 
   { label: 'Serpentine', shape: 'serpentine' },
 ];
 
+/** The drawing's word for a table's style family. */
+export const styleWord = (t: TableType): string => SHAPE_FAMILIES.find((f) => f.shape === shapeHintFor(t))?.label ?? 'Table';
+
 const capacityOf = (t: TableType): number =>
   TABLE_TYPE_CATALOG.find((c) => c.type === t)?.defaultCapacity ?? 10;
 
 /**
- * §4 — the visual shape picker. Replaces the instant-swap native `<select>`. The
- * 13-type catalog in its 5 family groups, each a footprint glyph + mono capacity,
- * the current type ringed. Selecting a type previews it (`onPreview`) and shows a
+ * §4 — the visual style picker. 🖼 2 Dec 2026 drawing: six family PICTURES (each table drawn with its chairs,
+ * `TablePicture`) and the seat count; the 13 stored types sit inside the families, picked by the seat count row.
+ * The current style is ringed. Selecting a type previews it (`onPreview`) and shows a
  * one-line impact readout. Commit gate: a single tap applies when the table is
  * empty; an explicit Apply / Cancel appears when anyone is seated — `onApply`
  * fires only on Apply, never on select. Reused at create time via `mode='create'`.
@@ -331,11 +434,12 @@ export function ShapePicker({
         ? `keeps all ${formatCount(seatedCount)} seated`
         : null;
 
+  const shownFamily = shapeHintFor(shown);
   return (
-    <div className="w-full border-t border-ink/10 pt-2">
+    <div className="w-full border-t border-ink/10 pt-2" data-seat-style-picker="">
       <div className="mb-1.5 flex items-center justify-between px-1">
         <span className="text-xs font-semibold uppercase tracking-[0.06em] text-ink/70">
-          {mode === 'create' ? 'Table shape' : 'Change shape'}
+          {mode === 'create' ? 'Table style' : 'Style'}
         </span>
         {onCancel ? (
           <button
@@ -344,57 +448,80 @@ export function ShapePicker({
               onPreview?.(null);
               onCancel();
             }}
-            aria-label="Close shape picker"
+            aria-label="Close table style"
             className="flex h-11 w-11 items-center justify-center rounded-full text-ink/70 hover:bg-ink/5"
           >
             <X className="h-4 w-4" />
           </button>
         ) : null}
       </div>
-      <div className="max-h-64 space-y-2 overflow-y-auto pr-0.5">
+      {/* 🖼 The drawing's Style (2 Dec 2026): six pictures, the table drawn with its chairs, and its seat count. The 13
+          stored types sit inside the families; the seat count under the pictures picks between them. */}
+      <div className="grid grid-cols-3 gap-2">
         {SHAPE_FAMILIES.map((fam) => {
           const types = TABLE_TYPE_CATALOG.filter((t) => t.shapeHint === fam.shape);
           if (types.length === 0) return null;
+          const active = shownFamily === fam.shape;
+          // the family's picture: the current table's own size when it is this family, else the family's middle size
+          const pictured = active ? shown : types[Math.floor((types.length - 1) / 2)]!.type;
+          const caps = types.map((t) => t.defaultCapacity);
+          const range =
+            fam.shape === 'square'
+              ? `${formatCount(SQUARE_SEATS.min)}–${formatCount(SQUARE_SEATS.max)} seats`
+              : caps.length > 1
+                ? `${formatCount(Math.min(...caps))}–${formatCount(Math.max(...caps))} seats`
+                : fam.shape === 'serpentine'
+                  ? `1–${formatCount(caps[0]!)} seats`
+                  : `${formatCount(caps[0]!)} seats`;
           return (
-            <div key={fam.shape}>
-              <p className="px-1 pb-1 text-xs font-semibold uppercase tracking-[0.06em] text-ink/70">
-                {fam.label}
-              </p>
-              <div className="grid grid-cols-2 gap-1.5">
-                {types.map((t) => {
-                  const active = shown === t.type;
-                  return (
-                    <button
-                      key={t.type}
-                      type="button"
-                      onClick={() => choose(t.type)}
-                      aria-pressed={active}
-                      className={`flex min-h-11 items-center gap-2 rounded-xl border px-2 py-1.5 text-left transition ${
-                        active
-                          ? 'border-terracotta bg-terracotta/[0.06] text-ink'
-                          : 'border-ink/12 text-ink/70 hover:border-terracotta/50 hover:bg-ink/[0.03]'
-                      }`}
-                    >
-                      <ShapeGlyph
-                        shape={t.shapeHint}
-                        className={`h-4 w-4 shrink-0 ${active ? 'text-terracotta-700' : 'text-ink/70'}`}
-                      />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-xs font-medium leading-tight">
-                          {t.label}
-                        </span>
-                        <span className="block text-xs text-ink/70">
-                          {formatCount(t.defaultCapacity)} seats
-                        </span>
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            <button
+              key={fam.shape}
+              type="button"
+              data-seat-style={fam.shape}
+              onClick={() => choose(active ? shown : pictured)}
+              aria-pressed={active}
+              aria-label={`${fam.label}, ${range}`}
+              className={`flex min-h-11 flex-col items-center gap-1 rounded-xl px-1.5 pb-2 pt-1.5 text-center transition ${
+                active ? 'bg-terracotta/[0.06] ring-2 ring-inset ring-terracotta' : 'ring-1 ring-inset ring-ink/15 hover:bg-ink/[0.03]'
+              }`}
+            >
+              <TablePicture shape={fam.shape} seats={capacityOf(pictured)} className="h-14 w-full max-w-24" />
+              <span className="text-sn-13 font-semibold leading-tight text-ink">{fam.label}</span>
+              <span className="text-sn-11 leading-tight text-ink/70">{range}</span>
+            </button>
           );
         })}
       </div>
+      {(() => {
+        // the seat count inside the picked family: one choice per stored type (Round 8 · 10 · 12)
+        const types = TABLE_TYPE_CATALOG.filter((t) => t.shapeHint === shownFamily);
+        if (types.length < 2) return null;
+        return (
+          <div className="mt-2 flex items-center gap-2 px-1" role="group" aria-label="Seats">
+            <span className="text-xs font-semibold uppercase tracking-[0.06em] text-ink/70">Seats</span>
+            <div className="flex flex-1 flex-wrap gap-1.5">
+              {types.map((t) => {
+                const on = shown === t.type;
+                return (
+                  <button
+                    key={t.type}
+                    type="button"
+                    data-seat-style-count={t.type}
+                    onClick={() => choose(t.type)}
+                    aria-pressed={on}
+                    aria-label={t.label}
+                    className={`min-h-11 min-w-11 rounded-full px-3 text-sn-14 font-semibold tabular-nums transition ${
+                      on ? 'bg-ink text-cream' : 'bg-ink/[0.05] text-ink hover:bg-ink/[0.09]'
+                    }`}
+                  >
+                    {formatCount(t.defaultCapacity)}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })()}
       {gated && pending ? (
         <div className="mt-2 border-t border-ink/10 pt-2">
           <p

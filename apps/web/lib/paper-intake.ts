@@ -34,7 +34,7 @@ import {
 } from '@/lib/verification-paper-read';
 import type { PaperRead } from '@/lib/verification-pairs';
 import { formatLongDate } from '@/lib/format-date';
-import { foldBusinessName, nameSimilarity } from '@/lib/auto-verify';
+import { foldBusinessName, nameSimilarity, samePerson } from '@/lib/auto-verify';
 import { notRecognisedBecause } from '@/lib/paper-recognised';
 
 /** Below this similarity (0..1, folded names) a paper is "from a different shop name". */
@@ -359,7 +359,10 @@ export function mergeIntake(
     // & Film" beside "Liwanag Photo and Film Services") is filed, and the Submit check (auto-verify, check 2) sends
     // it to a person — refusing it here would leave a real shop unable to file its own paper.
     const best = Math.max(0, ...[...theseNames].flatMap((a) => [...otherNames].map((b) => nameSimilarity(a, b))));
-    if (theseNames.size > 0 && otherNames.size > 0 && best < DIFFERENT_NAME_BELOW) {
+    // 🧑 The same OWNER printed in another order is the same shop (owner walk 2 Dec 2026: a BIR 2303 prints the
+    // taxpayer surname first, "CASASOLA, INDALECIO S. II", beside the DTI's "INDALECIO SACDALAN CASASOLA II").
+    const samePersonAnywhere = [...theseNames].some((a) => [...otherNames].some((b) => samePerson(a, b)));
+    if (theseNames.size > 0 && otherNames.size > 0 && best < DIFFERENT_NAME_BELOW && !samePersonAnywhere) {
       say({ outcome: 'different_name', slot, message: INTAKE_MESSAGE.differentName });
       continue;
     }

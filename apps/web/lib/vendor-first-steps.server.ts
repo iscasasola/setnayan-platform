@@ -1,4 +1,6 @@
 import 'server-only';
+import { readQueuePlace } from '@/lib/verify-queue.server';
+import { queueLine } from '@/lib/verify-queue';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { notAvailableWindowFilter } from '@/lib/not-available';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -131,6 +133,8 @@ export async function fetchVendorFirstStepsState(
     // A send-back that named its papers says its reason on those papers only (owner 2026-11-14, "Only the named one").
     rejectionReason:
       sentBackSlotKeys(uploads).length > 0 ? null : ((application?.decision_reason as string | null) ?? null),
+    // 🎫 The ticket and place in line while the papers wait (owner 2 Dec 2026).
+    queueWords: await readQueuePlace(application).then((p) => (p ? queueLine(p) : null)),
     inspiration: libraryOpen ? { count: libraryCount } : null,
   });
 }

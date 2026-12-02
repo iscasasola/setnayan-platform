@@ -155,10 +155,10 @@ export const SUPPLIER_1_TOPICS: HelpTopic[] = [
         body: 'Submit for review needs two things: your business profile finished, and all four required documents in. You can upload documents before your profile is done — the banner counts the fields still left.',
       },
       {
-        // verify-section.tsx 'Submitted — our team reviews within 5 business days.', "15-min Google Meet"
+        // verify-section.tsx + lib/verify-queue.ts (owner 2 Dec 2026): the ticket, the place in line, the window.
         slug: 'supplier-review-and-call',
         title: 'Suppliers: how long does verification take?',
-        body: 'Once you submit, the Setnayan team reviews your documents within 5 business days. Then we contact you to schedule a short Google Meet with an admin — the final confirmation. Verification is free.',
+        body: 'When you submit your three papers you get a ticket number and see how many shops are ahead of you. Setnayan checks submissions in the order they came in, one at a time — it takes 1 hour to 1 week. If your papers come back and you send them again, your place in line starts over. Verification is free.',
       },
       {
         // lib/vendor-verification.ts `VERIFICATION_STATE_LABEL`, "Needs attention"

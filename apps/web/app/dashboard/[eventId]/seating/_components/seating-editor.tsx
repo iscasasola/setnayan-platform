@@ -101,6 +101,7 @@ import { StatusLine } from '@/app/_components/status-line';
 import { Counter } from '@/app/_components/counter';
 import { canStepPartSize, keepPartInRoom, partHasLength, partSizeOf, partSizeWords, stepPartSize, type SizedPart } from '@/lib/seat-plan-part-size';
 import { seatCounter, seatStepWords } from '@/lib/seat-counter';
+import { maxSeatsOfType, squareCounter } from '@/lib/seat-plan-square';
 import {
   BOOTH_CATALOG,
   SIDE_COLORS,
@@ -325,6 +326,7 @@ const CARD_LOOK_STORE = 'seating:card-look';
 // The phone's Type ▾ groups the catalog by kind, in plain words.
 const TABLE_KIND_WORD: Record<TableShapeHint, string> = {
   round: 'Round',
+  square: 'Square',
   long_banquet: 'Long banquet',
   family_head: 'Family head',
   sweetheart: 'Sweetheart',
@@ -2948,6 +2950,24 @@ export function SeatingEditor({
           ? `“${nameOf(t)}” is now a ${newLabel.toLowerCase()} — ${formatCount(res.unseated)} guest${res.unseated === 1 ? '' : 's'} in seats the new shape doesn’t have ${res.unseated === 1 ? 'was' : 'were'} returned to the unseated list.`
           : `“${nameOf(t)}” is now a ${newLabel.toLowerCase()}.`,
       );
+    });
+  };
+
+  // ⬛ A square's seat count (4–12) — saved through `updateTableType` with a capacity; guests whose chair goes away
+  //    move to a chair that stays (`planSquareResize`). A refusal or a failure is said, never a ✓.
+  const resizeSquare = (t: EventTableRow, seats: number) => {
+    if (!canEdit || t.table_type !== 'square') return;
+    const fd = new FormData();
+    fd.set('event_id', eventId);
+    fd.set('lock_id', lock.lockId ?? '');
+    fd.set('table_id', t.table_id);
+    fd.set('table_type', 'square');
+    fd.set('capacity', String(seats));
+    startTransition(async () => {
+      const res = await runGated(() => updateTableType(fd)); // a failure says SEAT_PLAN_NOT_SAVED
+      if (!res) return;
+      if (saidLocked(res)) return;
+      setNotice(`“${nameOf(t)}” now seats ${formatCount(seats)}.`);
     });
   };
 
@@ -6449,6 +6469,23 @@ export function SeatingEditor({
   // ── Verb-row pieces (desktop dock density) ──────────────────────────────────
   /* 🔢 THE SEAT COUNTER — the shared Counter (kind 17), on the phone's sheet and the desktop dock alike. */
   const dockSeatsStepper = (t: EventTableRow) => {
+    // ⬛ A square chooses its count (4–12): −/+ change the table's capacity and the chairs re-spread on four sides.
+    if (t.table_type === 'square') {
+      const q = squareCounter(sanitizeCapacity(t.capacity), occupantsFor(t).filter((g) => g !== null).length);
+      return (
+        <Counter
+          label="Seats at this table"
+          data="seats"
+          value={q.value}
+          onLess={() => q.less !== null && resizeSquare(t, q.less)}
+          onMore={() => q.more !== null && resizeSquare(t, q.more)}
+          lessDisabled={q.less === null || !canEdit}
+          moreDisabled={q.more === null || !canEdit}
+          lessLabel={q.lessLabel}
+          moreLabel={q.moreLabel}
+        />
+      );
+    }
     const c = counterFor(t);
     return (
       <Counter
@@ -12033,10 +12070,11 @@ function AddTablePanel({
   // the type changes. (owner 2026-06-09)
   const seatsFor = (t: TableType) =>
     TABLE_TYPE_CATALOG.find((c) => c.type === t)?.defaultCapacity ?? 10;
+  // A square chooses 4–12 (`maxSeatsOfType`); every other style is capped at its own count.
   const [tableType, setTableType] = useState<TableType>('round_10');
   const [capacity, setCapacity] = useState(venue ? (PLAN_TABLE_SHAPES[0]?.chairs ?? 8) : seatsFor('round_10'));
   const [venuePick, setVenuePick] = useState(VENUE_TABLE_PICKS[0]!);
-  const maxSeats = venue ? PLAN_MAX_CHAIRS : seatsFor(tableType);
+  const maxSeats = venue ? PLAN_MAX_CHAIRS : maxSeatsOfType(tableType);
   // The venue's long table is placed with the couple's long footprint; round and half-moon with the round one.
   const spawnType: TableType = venue ? (venuePick.shape === 'long' ? 'long_banquet_8' : 'round_10') : tableType;
   return (

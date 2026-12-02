@@ -232,6 +232,12 @@ export function ShapeGlyph({
           <circle cx="8" cy="8" r="5.4" />
         </svg>
       );
+    case 'square':
+      return (
+        <svg {...common}>
+          <rect x="3" y="3" width="10" height="10" rx="1.4" />
+        </svg>
+      );
     case 'long_banquet':
       return (
         <svg {...common}>
@@ -268,8 +274,9 @@ export function ShapeGlyph({
 
 const SHAPE_FAMILIES: ReadonlyArray<{ label: string; shape: TableShapeHint }> = [
   { label: 'Round', shape: 'round' },
-  { label: 'Long banquet', shape: 'long_banquet' },
-  { label: 'Family head', shape: 'family_head' },
+  { label: 'Square', shape: 'square' },
+  { label: 'Long', shape: 'long_banquet' },
+  { label: 'Head table', shape: 'family_head' },
   { label: 'Sweetheart', shape: 'sweetheart' },
   { label: 'Serpentine', shape: 'serpentine' },
 ];

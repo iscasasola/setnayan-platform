@@ -27,10 +27,13 @@ export type TableType =
   | 'family_head_14'
   | 'family_head_16'
   | 'sweetheart_2'
-  | 'serpentine';
+  | 'serpentine'
+  // 🟦 Owner 2 Dec 2026 ("Yes, both"), migration 20271374645024: chairs on four sides, 4–12 seats.
+  | 'square';
 
 export type TableShapeHint =
   | 'round'
+  | 'square'
   | 'long_banquet'
   | 'family_head'
   | 'sweetheart'
@@ -45,6 +48,7 @@ export const TABLE_TYPE_CATALOG: ReadonlyArray<{
   { type: 'round_8', label: 'Round (8 seats)', defaultCapacity: 8, shapeHint: 'round' },
   { type: 'round_10', label: 'Round (10 seats)', defaultCapacity: 10, shapeHint: 'round' },
   { type: 'round_12', label: 'Round (12 seats)', defaultCapacity: 12, shapeHint: 'round' },
+  { type: 'square', label: 'Square (8 seats)', defaultCapacity: 8, shapeHint: 'square' },
   { type: 'long_banquet_6', label: 'Long banquet (6 seats)', defaultCapacity: 6, shapeHint: 'long_banquet' },
   { type: 'long_banquet_8', label: 'Long banquet (8 seats)', defaultCapacity: 8, shapeHint: 'long_banquet' },
   { type: 'long_banquet_10', label: 'Long banquet (10 seats)', defaultCapacity: 10, shapeHint: 'long_banquet' },
@@ -78,7 +82,27 @@ export const TABLE_FOOTPRINT_M: Record<TableType, number> = {
   family_head_16: 5.8,
   sweetheart_2: 1.6,
   serpentine: 2.4,
+  square: 2.6,
 };
+
+/** 🟦 A square table seats 4 to 12 (the catalogue rule, migration 20271374645024). */
+export const SQUARE_SEATS = { min: 4, max: 12 } as const;
+
+/**
+ * 🟦 How a square table's chairs split over its four sides — evenly, the extras on the top and bottom first, then the
+ * right and left (6 → 2·1·2·1). Returned in ring order, clockwise from the top: [top, right, bottom, left]. ONE rule,
+ * read by the 2D plan (`tableGeometry`) and the 3D room (`chairLocalPositions`), so both draw the same table.
+ */
+export function squareSideCounts(capacity: number): [number, number, number, number] {
+  const n = Math.max(1, Math.round(capacity));
+  const base = Math.floor(n / 4);
+  const extra = n % 4;
+  // extras go to: top, bottom, right, left
+  const top = base + (extra >= 1 ? 1 : 0);
+  const bottom = base + (extra >= 2 ? 1 : 0);
+  const right = base + (extra >= 3 ? 1 : 0);
+  return [top, right, bottom, base];
+}
 
 // Default placement for a table that hasn't been positioned yet — shared by
 // the editor, the PDF export and the day-of map so an un-arranged layout looks
@@ -335,6 +359,26 @@ export function tableGeometry(
       hub: { w: Ro - Ri + 18, h: maxY - minY, radius: 16, shape: 'ribbon' },
       seats: seatsC,
       outline: outlineC,
+    };
+  }
+
+  // 🟦 Square → chairs on all four sides, spread evenly (`squareSideCounts`), numbered clockwise from the top-left.
+  if (shape === 'square') {
+    const gap = 40;
+    const sides = squareSideCounts(n);
+    const hub = Math.max(56, Math.max(...sides) * gap + 16);
+    const off = hub / 2 + 26;
+    const along = (count: number, i: number) => (count <= 1 ? 0 : -(hub - gap) / 2 + ((hub - gap) / (count - 1)) * i);
+    const seats: SeatSlot[] = [];
+    for (let i = 0; i < sides[0]; i++) seats.push({ x: along(sides[0], i), y: -off });
+    for (let i = 0; i < sides[1]; i++) seats.push({ x: off, y: along(sides[1], i) });
+    for (let i = 0; i < sides[2]; i++) seats.push({ x: -along(sides[2], i), y: off });
+    for (let i = 0; i < sides[3]; i++) seats.push({ x: -off, y: -along(sides[3], i) });
+    const reach = off + CHAIR_PX / 2 + 6;
+    return {
+      box: { w: reach * 2, h: reach * 2 },
+      hub: { w: hub, h: hub, radius: 10, shape: 'rect' },
+      seats,
     };
   }
 

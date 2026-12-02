@@ -33,12 +33,15 @@ export function AccountBarSlot({
   boundary,
   hasShop = false,
   asking = null,
+  labels,
 }: {
   tabs: readonly AccountBarTab[];
   boundary?: ShellBoundary;
   hasShop?: boolean;
   /** People waiting on you — the People tab's mark (my_home_simpler 2 Dec 2026, frame 7). null = not read. */
   asking?: number | null;
+  /** The admin's renames of People / Memories (`accountTabLabels`) — the rail draws the same words. */
+  labels?: Partial<Record<AccountBarTab, string>>;
 }) {
-  return <AccountBottomNav tabs={tabs} boundary={boundary} hasShop={hasShop} asking={asking} />;
+  return <AccountBottomNav tabs={tabs} boundary={boundary} hasShop={hasShop} asking={asking} labels={labels} />;
 }

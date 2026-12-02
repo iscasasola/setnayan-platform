@@ -32,6 +32,7 @@ import { addDaysToIso } from '@/lib/anniversary-dates';
 import { runSupplierNightBeforeEmailReminders } from '@/lib/supplier-night-before-email';
 import { runGuestReminderEmails } from '@/lib/guest-reminder-emails';
 import { runMakerTrialEmails } from '@/lib/maker-trial-emails.server';
+import { runMakerPriceNoticeEmails } from '@/lib/maker-price-notice-emails.server';
 import { runVerifiedBadgeDeadlineSweep } from '@/lib/verified-badge-sweep';
 import { eventWordsFor, type EventWords } from '@/app/[slug]/_lib/event-words';
 import { logQueryError } from '@/lib/supabase/error-detect';
@@ -747,6 +748,11 @@ export async function runDailyEmailJobs(): Promise<void> {
   // so the 24 h last-day window is never skipped; the per order × kind lock keeps the extra runs from double-sending.
   await runClaimedJob('maker-trial-emails', GUEST_REMINDER_GAP_MS, async () => {
     const { sent } = await runMakerTrialEmails();
+    return sent;
+  });
+  // 💳 A maker price rise: 30 days' notice to every shop renewing it by card (owner 2026-12-01, f22db349). Once per notice.
+  await runClaimedJob('maker-price-notice-emails', DAILY_GAP_MS, async () => {
+    const { sent } = await runMakerPriceNoticeEmails();
     return sent;
   });
   await runClaimedJob('papic-fullres-drop-warning', DAILY_GAP_MS, async () => {

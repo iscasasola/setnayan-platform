@@ -2,7 +2,7 @@
 
 import { useId, useRef, useState, useTransition, type PointerEvent as ReactPointerEvent, type ReactElement, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, Check, GripVertical, MinusCircle, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Check, CreditCard, GripVertical, MinusCircle, ShieldCheck } from 'lucide-react';
 import { ActionButton, type ActionTone } from '@/components/action-button';
 import { ThumbRow } from '@/components/thumb-row';
 import { SortFace } from '@/components/sort-face';
@@ -13,6 +13,9 @@ import { SWITCH_BUTTON, SwitchTrack } from '@/app/_components/switch-track';
 import { PillSelector } from '@/app/_components/pill-selector';
 import type { LayoutRow } from '@/lib/supplier-store';
 import { storeAction } from '../store-actions';
+import { TypedRow } from '@/app/_components/form-row';
+import { cardInputProblem, splitExpiry, tokenizeMayaCard } from '@/lib/maya-vault';
+import { CARD_PRIVACY_WORDS, CARD_WAY_WORDS, HAND_WAY_WORDS, thenWords, type MakerCardRail } from '@/lib/maker-subscription';
 
 /**
  * 🛍 THE STORE'S PRESSES (owner 23 Nov 2026; drawing `supplier_store_graphs_badges_2026-11-23` v12).
@@ -428,25 +431,114 @@ export function ArrangeEdit({ row, items }: { row: LayoutRow; items: readonly Ar
  * from the catalog read (`lib/php.ts`); none is typed here. Paying by card (frame 5, renews by itself) joins when the
  * Maya card switch is on — until then GCash or BDO is the one way, paid by hand each period.
  */
-export function MakerKeepIt({ tool, title, month, year }: { tool: string; title: string; month: string; year: string | null }) {
+/**
+ * 💳 The card boxes (frame 5): number, expiry, CVC — the house `TypedRow` (boxed). The values stay in this browser:
+ * no `fieldName`, so nothing is posted; `useCardSubmit` hands them straight to Maya.
+ */
+function CardFields({ value, onChange, problem }: { value: { number: string; expiry: string; cvc: string }; onChange: (v: { number: string; expiry: string; cvc: string }) => void; problem: string | null }) {
+  return (
+    <div className="sn-frame px-4" data-maker-card-fields="">
+      <TypedRow boxed name="Card number" value={value.number} placeholder="1234 5678 9012 3456" maxLength={23} inputMode="numeric" autoComplete="cc-number" onType={(t) => onChange({ ...value, number: t })} onKeep={(t) => onChange({ ...value, number: t })} />
+      <TypedRow boxed name="Expiry" value={value.expiry} placeholder="MM / YY" maxLength={9} inputMode="numeric" autoComplete="cc-exp" onType={(t) => onChange({ ...value, expiry: t })} onKeep={(t) => onChange({ ...value, expiry: t })} />
+      <TypedRow boxed name="CVC" value={value.cvc} placeholder="123" maxLength={4} inputMode="numeric" autoComplete="cc-csc" onType={(t) => onChange({ ...value, cvc: t })} onKeep={(t) => onChange({ ...value, cvc: t })} note={problem ? <span role="alert">{problem}</span> : null} />
+    </div>
+  );
+}
+
+/**
+ * 💳 Tokenise in this browser, straight at Maya (the number never reaches our server), then send ONLY Maya's one-time
+ * token to the store action. Returns the plain reason on a refusal; on success the action redirects (3DS) or answers.
+ */
+function useCardSubmit(rail: MakerCardRail, fields: Readonly<Record<string, string>>) {
+  const toast = useToast();
+  const [busy, start] = useTransition();
+  const [problem, setProblem] = useState<string | null>(null);
+  const submit = (card: { number: string; expiry: string; cvc: string }) => {
+    if (!rail.open) return;
+    const { expMonth, expYear } = splitExpiry(card.expiry);
+    const input = { number: card.number, expMonth, expYear, cvc: card.cvc.trim() };
+    const wrong = cardInputProblem(input);
+    setProblem(wrong);
+    if (wrong) return;
+    start(async () => {
+      const tok = await tokenizeMayaCard({ endpoint: rail.endpoint, publicKey: rail.publicKey, card: input });
+      if (!tok.ok) {
+        setProblem(tok.reason);
+        return;
+      }
+      const fd = new FormData();
+      fd.set('op', 'card');
+      for (const [k, v] of Object.entries(fields)) fd.set(k, v);
+      fd.set('token', tok.paymentTokenId);
+      const res = await storeAction({ status: 'idle' }, fd);
+      if (res.status === 'error') {
+        setProblem(res.message);
+        return;
+      }
+      // The action revalidated the maker page; its answer carries the new render (a-save-renders-once).
+      if (res.status === 'ok') toast.success(res.message);
+    });
+  };
+  return { busy, problem, submit };
+}
+
+const NO_CARD = { number: '', expiry: '', cvc: '' };
+
+/**
+ * 🆓→💳 "Keep it" (drawing frames 5 and 6): Monthly or Yearly, then Card (saved through Maya, renews by itself — only
+ * while the Vault switch is on) or GCash or BDO (you pay each time, the shipped pay page). The terms are said before the
+ * card is saved. Prices arrive formatted from the catalog read; `monthNow` / `yearNow` are the "Today" amounts.
+ */
+export function MakerKeepIt({
+  tool,
+  title,
+  month,
+  year,
+  rail = { open: false },
+  thenFrom,
+  label = 'Keep it',
+  quiet = false,
+}: {
+  tool: string;
+  title: string;
+  month: string;
+  year: string | null;
+  /** The card path (closed = only GCash or BDO is offered). */
+  rail?: MakerCardRail;
+  /** Today's date (ISO) — the day each later period renews on. */
+  thenFrom?: string;
+  /** The opening press: "Keep it" (frame 4), or "Pay another way" beside Try again (frames 9, 10). */
+  label?: string;
+  quiet?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [period, setPeriod] = useState<'month' | 'year'>('month');
+  const [way, setWay] = useState<'card' | 'hand'>(rail.open ? 'card' : 'hand');
+  const [card, setCard] = useState(NO_CARD);
   const titleId = useId();
   const picked = period === 'year' && year ? 'year' : 'month';
+  const price = picked === 'year' && year ? year : month;
+  const amount = price.replace(/\/(month|year)$/, '');
+  const byCard = rail.open && way === 'card';
+  const pay = useCardSubmit(rail, { act: 'pay', tool, period: picked });
   const options = [
     { key: 'month' as const, label: `Monthly · ${month}` },
     ...(year ? [{ key: 'year' as const, label: `Yearly · ${year}` }] : []),
   ];
   return (
     <>
-      <ActionButton tone="brand" main icon={<ArrowRight aria-hidden strokeWidth={2} />} label="Keep it" onClick={() => setOpen(true)} className="w-full" tour="maker-keep-it" />
+      <ActionButton tone={quiet ? 'neutral' : 'brand'} main={!quiet} quiet={quiet} icon={<ArrowRight aria-hidden strokeWidth={2} />} label={label} onClick={() => setOpen(true)} className={quiet ? 'flex-none' : 'w-full'} tour="maker-keep-it" />
       <Sheet
         open={open}
         onClose={() => setOpen(false)}
         labelledById={titleId}
         foot={
           <div className="px-4 pb-4 pt-2 [&>*]:w-full" data-web-only="">
-            <StoreOp op="buy" fields={{ tool, period: picked }} tone="brand" main icon={<ArrowRight aria-hidden strokeWidth={2} />} label="Continue to pay" data="maker-keep-pay" />
+            {byCard ? (
+              <ActionButton tone="brand" main icon={<CreditCard aria-hidden strokeWidth={1.8} />} label={`Pay ${amount}`} waiting={pay.busy} disabled={pay.busy} onClick={() => pay.submit(card)} tour="maker-card-pay" />
+            ) : (
+              <StoreOp op="buy" fields={{ tool, period: picked }} tone="brand" main icon={<ArrowRight aria-hidden strokeWidth={2} />} label="Continue to pay" data="maker-keep-pay" />
+            )}
           </div>
         }
       >
@@ -459,27 +551,87 @@ export function MakerKeepIt({ tool, title, month, year }: { tool: string; title:
           ) : (
             <p className="text-sn-base font-semibold text-ink">Monthly · {month}</p>
           )}
-          <div className="sn-frame grid gap-1 px-4 py-3" data-maker-keep-way="">
-            <b className="text-sn-lg font-semibold text-ink">GCash or BDO</b>
-            <span className="text-sn-md text-[color:var(--m-slate-2)]">You pay each time</span>
-          </div>
+          {rail.open ? (
+            <div className="grid gap-1">
+              <PillSelector
+                label="How you pay"
+                value={way}
+                options={[
+                  { key: 'card' as const, label: CARD_WAY_WORDS.title },
+                  { key: 'hand' as const, label: HAND_WAY_WORDS.title },
+                ]}
+                onPick={(k) => setWay(k)}
+                data="maker-keep-way"
+              />
+              <span className="px-1 text-sn-md text-[color:var(--m-slate-2)]" data-maker-keep-way-line="">
+                {way === 'card' ? CARD_WAY_WORDS.line : HAND_WAY_WORDS.line}
+              </span>
+            </div>
+          ) : (
+            <div className="sn-frame grid gap-1 px-4 py-3" data-maker-keep-way="">
+              <b className="text-sn-lg font-semibold text-ink">{HAND_WAY_WORDS.title}</b>
+              <span className="text-sn-md text-[color:var(--m-slate-2)]">{HAND_WAY_WORDS.line}</span>
+            </div>
+          )}
+          {byCard ? <CardFields value={card} onChange={setCard} problem={pay.problem} /> : null}
           <dl className="sn-frame grid gap-2 px-4 py-3 text-sn-md" data-maker-keep-sum="">
-            <div className="flex justify-between gap-3">
-              <dt className="text-[color:var(--m-slate-2)]">Pay now</dt>
-              <dd className="text-right font-semibold text-ink">{picked === 'year' && year ? year : month}</dd>
-            </div>
-            <div className="flex justify-between gap-3">
-              <dt className="text-[color:var(--m-slate-2)]">Opens</dt>
-              <dd className="text-right font-semibold text-ink">Once our team confirms it</dd>
-            </div>
-            <div className="flex justify-between gap-3">
-              <dt className="text-[color:var(--m-slate-2)]">{picked === 'year' ? 'Next year' : 'Next month'}</dt>
-              <dd className="text-right font-semibold text-ink">You pay again; we remind you</dd>
-            </div>
+            {(byCard
+              ? [
+                  ['Today', amount],
+                  ['Then', thenWords(picked, amount, thenFrom ?? new Date().toISOString())],
+                  ['Renews', 'Automatically'],
+                  ['Cancel', 'Anytime, on this page'],
+                ]
+              : [
+                  ['Pay now', price],
+                  ['Opens', 'Once our team confirms it'],
+                  [picked === 'year' ? 'Next year' : 'Next month', 'You pay again; we remind you'],
+                ]
+            ).map(([k, v]) => (
+              <div key={k} className="flex justify-between gap-3">
+                <dt className="text-[color:var(--m-slate-2)]">{k}</dt>
+                <dd className="text-right font-semibold text-ink">{v}</dd>
+              </div>
+            ))}
           </dl>
           <p className="flex items-start gap-1.5 text-sn-sm text-[color:var(--m-slate-2)]">
             <ShieldCheck aria-hidden className="mt-0.5 h-4 w-4 flex-none" strokeWidth={1.8} />
-            Nothing is charged by itself.
+            {byCard ? CARD_PRIVACY_WORDS : 'Nothing is charged by itself.'}
+          </p>
+        </div>
+      </Sheet>
+    </>
+  );
+}
+
+/** 💳 "Change" / "Use another card" (frames 7, 9): a new card replaces the old on every maker, once Maya verifies it. */
+export function MakerCardChange({ tool, rail, label }: { tool: string; rail: MakerCardRail; label: string }) {
+  const [open, setOpen] = useState(false);
+  const [card, setCard] = useState(NO_CARD);
+  const titleId = useId();
+  const save = useCardSubmit(rail, { act: 'save', tool });
+  if (!rail.open) return null;
+  return (
+    <>
+      <ActionButton tone="neutral" quiet icon={<CreditCard aria-hidden strokeWidth={1.8} />} label={label} onClick={() => setOpen(true)} className="flex-none" tour="maker-card-change" />
+      <Sheet
+        open={open}
+        onClose={() => setOpen(false)}
+        labelledById={titleId}
+        foot={
+          <div className="px-4 pb-4 pt-2 [&>*]:w-full" data-web-only="">
+            <ActionButton tone="brand" main icon={<Check aria-hidden strokeWidth={2} />} label="Save card" waiting={save.busy} disabled={save.busy} onClick={() => save.submit(card)} tour="maker-card-save" />
+          </div>
+        }
+      >
+        <div className="grid gap-3 px-4 pb-2 pt-2">
+          <h2 id={titleId} className="text-sn-xl font-semibold text-ink">
+            {label}
+          </h2>
+          <CardFields value={card} onChange={setCard} problem={save.problem} />
+          <p className="flex items-start gap-1.5 text-sn-sm text-[color:var(--m-slate-2)]">
+            <ShieldCheck aria-hidden className="mt-0.5 h-4 w-4 flex-none" strokeWidth={1.8} />
+            {CARD_PRIVACY_WORDS}
           </p>
         </div>
       </Sheet>

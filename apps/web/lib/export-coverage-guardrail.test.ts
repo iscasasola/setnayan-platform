@@ -184,6 +184,9 @@ function exportedTables(routeSrc: string): Set<string> {
  * exporting the row is itself unsafe. These are answers, not debt.
  */
 const DELIBERATE_EXCLUSIONS: Record<string, string> = {
+  // ── added 2026-12-01 (maker card on file, migration 20271374141552) ──
+  vendor_payment_cards:
+    'A SHOP’s saved card for maker auto-renew (the shop’s, not the person’s): Maya’s ids, the last four and the type — never a card number. added_by is the actor who saved it. The shop sees it on the maker’s Toolkit page.',
   // ── added 2026-11-13 (admin areas × levels, migration 20271350705084) ──
   admin_scopes:
     'Staff console configuration: which admin areas an account may act in (granted_by is an actor stamp). Same kind of fact as the users.is_team_member flag, which the export already carries on the profile; no customer data.',

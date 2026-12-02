@@ -114,7 +114,7 @@ test('2 · the Toolkit state of a maker: open on Pro/Ultra, locked on Plus, both
 
 test('3 · the period lapse: the app counts a maker as owned only while a paid term covers now — the SQL rule', () => {
   const server = stripComments(readFileSync(join(WEB, 'lib/supplier-store.server.ts'), 'utf8'));
-  assert.match(server, /\.select\('service_key, status, expires_at(, trial)?'\)/, 'the order read must carry the term end');
+  assert.match(server, /\.select\('service_key, status, expires_at(, trial(, reference_code, requested_total_php, updated_at)?)?'\)/, 'the order read must carry the term end');
   assert.match(server, /end <= now\) continue/, 'a lapsed maker term must not count as owned');
   assert.match(server, /rpc\('vendor_maker_plan_open'/, 'the Pro-or-Ultra half is read from the database');
   const mig = readdirSync(join(WEB, '../../supabase/migrations')).find((f) => f.endsWith('_makers_are_monthly_or_yearly_on_pro_or_ultra.sql'))!;

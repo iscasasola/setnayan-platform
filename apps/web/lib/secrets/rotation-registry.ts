@@ -422,6 +422,25 @@ export const SECRET_REGISTRY: readonly SecretDef[] = [
     ],
     impact: 'Dormant until Maya activation.',
   },
+  {
+    // 💳 Owner 2026-12-01 (DECISION_LOG 723109bc): a maker kept by card is saved through Maya Vault — its own key pair
+    // (Maya Manager 1.0 issues it; Business Manager's Checkout keys cannot save a card).
+    id: 'maya_vault_keys',
+    label: 'Maya Vault key pair (saved cards)',
+    group: 'payments',
+    store: 'db',
+    envVars: ['MAYA_VAULT_PUBLIC_KEY', 'MAYA_VAULT_SECRET_KEY'],
+    editable: 'db-paste',
+    consoleHref: '/admin/integrations',
+    policyDays: 180,
+    providerUrl: 'https://developers.maya.ph/docs/maya-vault',
+    steps: [
+      'Maya Manager 1.0 → regenerate the Vault public + secret key pair.',
+      'Paste BOTH in the boxes below and Save — live on the next request, no redeploy.',
+      'The two keys are stored separately: fill in the box you are changing and leave the other blank.',
+    ],
+    impact: 'Dormant until the Maya Vault switch is on.',
+  },
 
   // ── observability ─────────────────────────────────────────────────────────
   {
@@ -722,6 +741,8 @@ export const CONSOLE_COLUMN_TO_SECRET_ID: Readonly<Record<string, string>> = {
   tiktok_access_token_enc: 'tiktok_publish',
   maya_public_api_key_enc: 'maya_keys',
   maya_secret_api_key_enc: 'maya_keys',
+  maya_vault_public_key_enc: 'maya_vault_keys',
+  maya_vault_secret_key_enc: 'maya_vault_keys',
 };
 
 /**
@@ -750,6 +771,8 @@ export const CONSOLE_COLUMN_LABEL: Readonly<Record<string, string>> = {
   tiktok_access_token_enc: 'New account access token',
   maya_public_api_key_enc: 'New public API key',
   maya_secret_api_key_enc: 'New secret API key',
+  maya_vault_public_key_enc: 'New Vault public key',
+  maya_vault_secret_key_enc: 'New Vault secret key',
 };
 
 /**

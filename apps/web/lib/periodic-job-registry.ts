@@ -25,6 +25,9 @@
 /** ~once per day (the first eligible request after this gap wins the day). */
 export const DAILY_GAP_MS = 20 * 60 * 60 * 1000;
 
+/** 🔁 Maker card renewals: at most one run per 50 minutes (the workflow fires hourly at :05; traffic fills a gap). */
+export const MAKER_RENEWALS_GAP_MS = 50 * 60 * 1000;
+
 /** ~once per week (slightly under 7d so it reliably fires each week). */
 export const WEEKLY_GAP_MS = 6 * 24 * 60 * 60 * 1000;
 
@@ -350,6 +353,25 @@ export const PERIODIC_JOBS: readonly PeriodicJob[] = [
     kind: 'operational',
     gapMs: GUEST_REMINDER_GAP_MS,
     what: "A maker's free-trial emails on day 4 and the last day",
+    reportsCount: true,
+  },
+  {
+    // 💳 ADDED 2026-12-01 (owner, DECISION_LOG f22db349). A maker price rise gets 30 days' notice, emailed once to every
+    // shop renewing that maker by card. Nothing to send until a maker price goes up.
+    key: 'maker-price-notice-emails',
+    kind: 'operational',
+    gapMs: DAILY_GAP_MS,
+    what: "A maker price rise's 30-day notice to the shops renewing it by card",
+    reportsCount: true,
+  },
+  {
+    // 🔁 ADDED 2026-12-01 (owner, DECISION_LOG f22db349). Charges the saved card of every maker whose term ended
+    // (00:05 Manila via .github/workflows/maker-renewals.yml, hourly, and public traffic as the backstop). Grace and
+    // retries on the next two days. Inert while the Maya Vault switch is off.
+    key: 'maker-renewals',
+    kind: 'operational',
+    gapMs: MAKER_RENEWALS_GAP_MS,
+    what: 'Maker card renewals: charge the saved card when a term ends, retry a decline on the next two days',
     reportsCount: true,
   },
   {

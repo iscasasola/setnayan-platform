@@ -46,6 +46,12 @@ import {
   type PlanPart,
 } from '@/lib/toolkit-templates';
 import { cleanPlanName } from '@/lib/vendor-pay-plans';
+import { MAYA_CHANNEL } from '@/lib/maya-checkout';
+import { readMakerCardRail, removeShopCard, setMakerRenewal, startCardSave, type CardStep } from '@/lib/maya-vault.server';
+import { renewalOffToast } from '@/lib/maker-subscription';
+import { siteOrigin } from '@/lib/site-origin';
+import { settleMaya } from '@/app/admin/payments/maya';
+import { retryMakerRenewalNow } from '@/app/admin/payments/maker-renewals';
 
 /**
  * 🛍 THE STORE'S ONE SERVER ACTION (owner 23 Nov 2026; drawing specs `prototypes/supplier_store_graphs_badges_2026-11-23/`).
@@ -67,6 +73,7 @@ import { cleanPlanName } from '@/lib/vendor-pay-plans';
  *                    payment. A ₱0 order of the maker's MONTH SKU marked `trial`, minted settled (`compOrderRowFor`); the
  *                    database ends it at 00:00 Manila on day 8 and allows one per maker per shop. Only on Pro or Ultra,
  *                    only for a maker the shop never held, and only while its month price is on sale (what it costs after).
+ *   op=card          💳 a maker kept by card (owner 2026-12-01, 723109bc): act = pay · save · off · on · remove — see `cardOp`.
  *   op=template      🧩 a ready-made template (Toolkit templates, specs 24dcf90c), `of` = pay · av, `key`, `act`:
  *                      install — pay: one new saved plan (`vendor_pay_plans`, the shop's own from then on) holding the
  *                                template's percents and days; av: the card maker's "From a template" row offers it.
@@ -126,6 +133,7 @@ export async function storeAction(_prev: StoreActionState, formData: FormData): 
 
   if (op === 'buy') return buyTool(formData, { userId: user.id, shopId, services: (profile.services ?? []) as string[] });
   if (op === 'trial') return startTrial(formData, { userId: user.id, shopId, services: (profile.services ?? []) as string[] });
+  if (op === 'card') return cardOp(formData, { userId: user.id, shopId, services: (profile.services ?? []) as string[], name: String(profile.business_name ?? ''), email: user.email ?? null });
   if (op === 'template') return templateOp(formData, shopId);
 
   if (op !== 'layout') return err('Nothing to do.');
@@ -296,6 +304,25 @@ async function startTrial(formData: FormData, who: { userId: string; shopId: str
 }
 
 async function buyTool(formData: FormData, who: { userId: string; shopId: string; services: string[] }): Promise<StoreActionState> {
+  const minted = await mintToolOrder(formData, who, null);
+  if ('status' in minted) return minted;
+  const { referenceCode } = minted;
+  revalidateStore();
+  redirect(payPath(referenceCode));
+}
+
+type MintedOrder = { orderId: string; referenceCode: string; pricePhp: number; tool: PaidStoreTool };
+
+/**
+ * Every check `op=buy` makes, then the order and its pending payment — the ONE mint for a Toolkit purchase. `card`
+ * set = a maker kept by card (owner 2026-12-01, 723109bc): the order waits for Maya (`awaiting_payment`, channel
+ * maya) instead of going to the pay page, so a card that is not confirmed never reads as "Payment in review".
+ */
+async function mintToolOrder(
+  formData: FormData,
+  who: { userId: string; shopId: string; services: string[] },
+  card: { channel: string } | null,
+): Promise<MintedOrder | StoreActionState> {
   const key = String(formData.get('tool') ?? '');
   if (!isPaidStoreTool(key)) return err('That widget is not sold in the Toolkit.');
   const tool: PaidStoreTool = key;
@@ -335,7 +362,7 @@ async function buyTool(formData: FormData, who: { userId: string; shopId: string
     return err('This widget’s price is not set yet. You have not been charged.');
   }
 
-  const channel = await railForNewOrder(supabase, formData.get('channel'));
+  const channel = card ? card.channel : await railForNewOrder(supabase, formData.get('channel'));
   if (!channel) return err(PAYMENTS_PAUSED_MESSAGE);
   const referenceCode = generateReferenceCode();
 
@@ -348,7 +375,7 @@ async function buyTool(formData: FormData, who: { userId: string; shopId: string
           service_key: sku,
           description: row.title ?? storeToolOf(tool)?.title ?? 'Widget',
           requested_total_php: pricePhp,
-          status: 'submitted',
+          status: card ? 'awaiting_payment' : 'submitted',
           reference_code: referenceCode,
         },
       ),
@@ -375,7 +402,109 @@ async function buyTool(formData: FormData, who: { userId: string; shopId: string
     if (rbErr) console.error('[supabase-error] store-actions: order rollback failed', orderId, rbErr);
     return err('Could not start the payment. Please try again.');
   }
+  return { orderId, referenceCode, pricePhp, tool };
+}
 
+/**
+ * 💳 op=card — a maker kept by card (owner 2026-12-01, DECISION_LOG 723109bc · f22db349; drawing specs
+ * prototypes/maker_free_trial_card_on_file_2026-12-01 frames 5, 7, 8). `act`:
+ *   pay      — Pay and Save: the browser already turned the card into Maya's one-time `token` (the number never reaches
+ *              us); the maker order is minted exactly as op=buy mints it, then the card is linked (3DS while the shop is
+ *              here) and the first period charged. Settled by the shipped Maya path; it then renews by itself.
+ *   save     — Change / Use another card: link a new card; once verified it replaces the old on every maker.
+ *   off · on — Turn off renewal (one tap, open to the end of what was paid, nothing more charged) · Turn it back on.
+ *   remove   — Remove the card, only once nothing renews on it.
+ *   retry    — 🔁 Try again after a declined renewal (PR C): charge the saved card now, 3DS allowed.
+ * 🍎 Web-only like every Toolkit price. Inert while `maya_vault_enabled` is off: pay and save refuse, off/on/remove
+ * touch only rows that exist.
+ */
+async function cardOp(formData: FormData, who: { userId: string; shopId: string; services: string[]; name: string; email: string | null }): Promise<StoreActionState> {
+  const act = String(formData.get('act') ?? '');
+  const key = String(formData.get('tool') ?? '');
+  if (!isMakerStoreTool(key)) return err('Only a maker renews by card.');
+  const itemPath = routes.vendorDashboard.shop.store.item('tools', key);
+
+  if (act === 'off' || act === 'on') {
+    const res = await setMakerRenewal(who.shopId, key, act === 'on');
+    if (res === 'error') return err('Couldn’t change renewal just now. Nothing changed — try again.');
+    if (res === 'none') return err('This maker does not renew by card.');
+    revalidateStore();
+    revalidatePath(itemPath);
+    if (act === 'on') return ok('Renewal on. It renews by itself.');
+    const facts = await readStoreToolFacts(await createClient(), createAdminClient(), who.shopId, who.services, null);
+    const until = facts.heldUntil?.[key];
+    return ok(renewalOffToast(until ? `${until}T00:00:00+08:00` : null));
+  }
+  if (act === 'remove') {
+    const res = await removeShopCard(who.shopId);
+    if (res === 'renewing') return err('Turn off renewal first. Then you can remove the card.');
+    if (res === 'none') return ok('No card is saved.');
+    if (res === 'error') return err('Couldn’t remove the card just now. Try again.');
+    revalidatePath(itemPath);
+    return ok('Card removed.');
+  }
+  if (act === 'retry') {
+    // 🔁 Try again (frames 9, 10; owner f22db349): the supplier is here, so Maya may ask for 3DS. Never a second
+    // charge — every earlier attempt is asked about first (lib/maker-renewals.server.ts).
+    const res = await retryMakerRenewalNow(who.shopId, key);
+    revalidateStore();
+    revalidatePath(itemPath);
+    if (res.kind === 'redirect') redirect(res.url);
+    if (res.kind === 'paid') return ok('Paid. It renews by itself — turn that off anytime on this page.');
+    if (res.kind === 'declined') return err('Your card was declined again. Nothing was charged — use another card or pay another way.');
+    if (res.kind === 'not_due') return ok('Nothing is due. It is already paid.');
+    if (res.kind === 'closed' && res.why === 'rail_off') return err('Card payments are not open just now. Pay another way — nothing was charged.');
+    if (res.kind === 'closed' && res.why === 'no_plan') return err(`${MAKER_NEEDS_PLAN_WORDS}. Choose a plan first — nothing was charged.`);
+    if (res.kind === 'closed') return err('Couldn’t charge your card just now. Nothing was charged — try again.');
+    return ok('Checking your payment with Maya. This page updates once it is confirmed.');
+  }
+  if (act !== 'pay' && act !== 'save') return err('Nothing to do.');
+
+  const token = String(formData.get('token') ?? '').trim();
+  if (!token || token.length > 128) return err('Maya could not read that card. Nothing was charged.');
+  const rail = await readMakerCardRail();
+  if (!rail.open) return err('Card payments are not open just now. Pay by GCash or BDO — nothing was charged.');
+  const origin = siteOrigin();
+
+  if (act === 'save') {
+    const step = await startCardSave({ shop: { id: who.shopId, name: who.name, email: who.email }, userId: who.userId, paymentTokenId: token, origin, order: null, tool: key });
+    return finishCardStep(step, itemPath, 'Card saved. Your makers renew on it.');
+  }
+
+  const minted = await mintToolOrder(formData, who, { channel: MAYA_CHANNEL });
+  if ('status' in minted) return minted;
+  const step = await startCardSave({
+    shop: { id: who.shopId, name: who.name, email: who.email },
+    userId: who.userId,
+    paymentTokenId: token,
+    origin,
+    order: { orderId: minted.orderId, reference: minted.referenceCode, amountPhp: minted.pricePhp },
+    tool: key,
+  });
+  if (step.kind === 'failed') await closeUnchargedOrder(minted.orderId);
+  return finishCardStep(step, itemPath, null);
+}
+
+/** A card that never reached a charge leaves no open order behind (nothing was charged, nothing waits). */
+async function closeUnchargedOrder(orderId: string): Promise<void> {
+  const { data } = await createAdminClient().from('maya_checkouts').select('checkout_id').eq('order_id', orderId).limit(1);
+  if ((data ?? []).length) return; // a charge was sent — Maya decides, never us
+  const { error } = await createMoneyWriterClient().from('orders').update({ status: 'cancelled' }).eq('order_id', orderId).eq('status', 'awaiting_payment');
+  if (error) logQueryError('storeAction.card.close', error, { order_id: orderId });
+}
+
+/** Do what Maya's answer asks: its 3DS page, a settle now, or the plain reason. */
+async function finishCardStep(step: CardStep, itemPath: string, savedWords: string | null): Promise<StoreActionState> {
+  if (step.kind === 'failed') return err(step.message);
+  if (step.kind === 'redirect') redirect(step.url);
   revalidateStore();
-  redirect(payPath(referenceCode));
+  revalidatePath(itemPath);
+  if (step.kind === 'linked') return ok(savedWords ?? 'Card saved.');
+  const settled = await settleMaya({ mayaPaymentId: step.mayaPaymentId, reference: step.reference });
+  revalidatePath(itemPath);
+  return settled.outcome === 'approved' || settled.outcome === 'already'
+    ? ok('Paid. It renews by itself — turn that off anytime on this page.')
+    : settled.outcome === 'closed'
+      ? err('Your card was declined. Nothing was charged — try another card or pay by GCash or BDO.')
+      : ok('Checking your payment with Maya. This page updates once it is confirmed.');
 }

@@ -18,6 +18,14 @@
  *   `store-cake-trial`        never tried: "7 days free", Start 7 days free (frame 1).
  *   `store-cake-trial-run`    running, 5 days left (frame 2).
  *   `store-cake-trial-ended`  ended 2 days ago, paused, Keep it → the sheet (frames 4, 6).
+ * 💳 Kept by card (owner 2026-12-01, 723109bc · f22db349; same drawing). SAMPLE card and dates — never a real one:
+ *   `store-cake-card`          paused, the Vault switch ON: Keep it → the sheet offers Card (frame 5).
+ *   `store-cake-renews`        paid by card, renews by itself, a receipt (frame 7).
+ *   `store-cake-renewal-off`   renewal turned off: Open to …, Remove, Turn renewal back on (frame 8).
+ *   `store-cake-price-notice`  renews, and a price rise is 30 days off (frame 11).
+ * 🔁 A declined renewal (owner f22db349; frames 9, 10). SAMPLE dates:
+ *   `store-cake-declined`  tried today, open through grace, Try again · Use another card · Pay another way (frame 9).
+ *   `store-cake-paused`    tried three days running, grace over: paused, the same three ways (frame 10).
  * Dev only (the lab page 404s in production).
  */
 import type { ReactNode } from 'react';
@@ -28,8 +36,9 @@ import { BadgesList } from '@/app/vendor-dashboard/shop/_components/badges-list'
 import { ToolPin } from '@/app/vendor-dashboard/_components/tool-page';
 import type { CardKey } from '@/app/vendor-dashboard/performance/_components/analytics-cards';
 import type { ShelfTile } from '@/lib/shop-badge-shelf';
+import type { MakerSubscription } from '@/lib/maker-subscription';
 
-export const STORE_LAB_STATES = ['store', 'store-tools', 'store-cake', 'store-cake-buy', 'store-cake-plus', 'store-cake-owned', 'store-cake-trial', 'store-cake-trial-run', 'store-cake-trial-ended', 'store-graphs', 'store-graph', 'store-badges', 'badges-page', 'store-plans', 'store-av', 'store-plan', 'store-plan-new', 'store-av-item'] as const;
+export const STORE_LAB_STATES = ['store', 'store-tools', 'store-cake', 'store-cake-buy', 'store-cake-plus', 'store-cake-owned', 'store-cake-trial', 'store-cake-trial-run', 'store-cake-trial-ended', 'store-cake-card', 'store-cake-renews', 'store-cake-renewal-off', 'store-cake-price-notice', 'store-cake-declined', 'store-cake-paused', 'store-graphs', 'store-graph', 'store-badges', 'badges-page', 'store-plans', 'store-av', 'store-plan', 'store-plan-new', 'store-av-item'] as const;
 
 /** 🧩 The lab's installed template: "Reserve with 20%", saved as the shop's plan, on two cards. */
 const LAB_PLAN_ID = '0f000000-0000-4000-8000-000000000020';
@@ -45,11 +54,38 @@ function labManilaMidnight(days: number): string {
   return new Date(Date.parse(`${today}T00:00:00+08:00`) + days * 86_400_000).toISOString();
 }
 
-const TRIAL_LAB_STATES: readonly StoreLabState[] = ['store-cake-trial', 'store-cake-trial-run', 'store-cake-trial-ended'];
+const TRIAL_LAB_STATES: readonly StoreLabState[] = ['store-cake-trial', 'store-cake-trial-run', 'store-cake-trial-ended', 'store-cake-card'];
+const CARD_LAB_STATES: readonly StoreLabState[] = ['store-cake-renews', 'store-cake-renewal-off', 'store-cake-price-notice'];
+const DECLINED_LAB_STATES: readonly StoreLabState[] = ['store-cake-declined', 'store-cake-paused'];
+
+/** 🧪 SAMPLE card path for the lab: the sandbox host and a placeholder key — a press here reaches nothing real. */
+const LAB_RAIL = { open: true as const, endpoint: 'https://pg-sandbox.paymaya.com/checkout/v1/checkouts', publicKey: 'pk-lab-sample' };
+
+/** A lab "kept by card" row: sample card, the agreed price, renewal on or off, a price rise to come or none. */
+function labSub(state: StoreLabState): MakerSubscription {
+  if (DECLINED_LAB_STATES.includes(state)) {
+    const paused = state === 'store-cake-paused';
+    const from = labManilaMidnight(paused ? -3 : 0);
+    const tries = (paused ? [0, 1, 2] : [0]).map((d, i) => ({ attemptNo: i + 1, startedBy: 'job' as const, status: 'declined', attemptedAt: new Date(Date.parse(from) + d * 86_400_000 + 5 * 60_000).toISOString() }));
+    return { period: 'month', autoRenew: true, agreedPrice: LAB_SAMPLE_MAKER.month, card: 'Visa ·· 4242', cardState: 'verified', graceUntil: paused ? labManilaMidnight(0) : labManilaMidnight(3), renewalOffAt: null, notice: null, tries, renewingFrom: from };
+  }
+  return {
+    period: 'month',
+    autoRenew: state !== 'store-cake-renewal-off',
+    agreedPrice: LAB_SAMPLE_MAKER.month,
+    card: 'Visa ·· 4242',
+    cardState: 'verified',
+    graceUntil: null,
+    renewalOffAt: state === 'store-cake-renewal-off' ? labManilaMidnight(-1) : null,
+    notice: state === 'store-cake-price-notice' ? { sku: 'vendor_tool_cake_tool', oldPrice: LAB_SAMPLE_MAKER.month, newPrice: LAB_SAMPLE_MAKER.month + 100, effectiveAt: labManilaMidnight(40) } : null,
+  };
+}
 
 function labStore(fail: boolean, none: boolean, tiles: ShelfTile[] | null, state: StoreLabState = 'store'): StoreData {
   const trialState = TRIAL_LAB_STATES.includes(state) ? state : null;
-  const makerState = state === 'store-cake-buy' || state === 'store-cake-plus' || state === 'store-cake-owned' || trialState ? state : null;
+  const declinedState = DECLINED_LAB_STATES.includes(state) ? state : null;
+  const cardState = CARD_LAB_STATES.includes(state) ? state : null;
+  const makerState = state === 'store-cake-buy' || state === 'store-cake-plus' || state === 'store-cake-owned' || trialState || cardState || declinedState ? state : null;
   const trialEnds = trialState === 'store-cake-trial-run' ? labManilaMidnight(5) : labManilaMidnight(-2);
   const on: CardKey[] = fail ? ['opened', 'asked', 'booked'] : none ? ['opened', 'asked'] : ['opened', 'asked', 'booked', 'reply', 'slow'];
   return {
@@ -66,15 +102,18 @@ function labStore(fail: boolean, none: boolean, tiles: ShelfTile[] | null, state
     tools: {
       // "none" doubles as the shop that is not Verified yet: its free widgets say "Free once you’re Verified".
       freeOpen: fail ? null : none ? false : true,
-      owned: fail ? null : none || makerState === 'store-cake-buy' || makerState === 'store-cake-plus' || state === 'store-cake-trial' || state === 'store-cake-trial-ended' ? new Set() : new Set(['cake_tool']),
+      owned: fail ? null : none || makerState === 'store-cake-buy' || makerState === 'store-cake-plus' || state === 'store-cake-trial' || state === 'store-cake-trial-ended' || state === 'store-cake-card' || declinedState ? new Set() : new Set(['cake_tool']),
       pending: fail ? null : new Set(),
       subscribed: true,
       prices: fail ? null : makerState ? { cake_tool: LAB_SAMPLE_MAKER.month } : {},
       // 🛠 The makers' plan half (Pro or Ultra) and term (owner 2026-12-01): Plus in `store-cake-plus` only.
       makerPlan: fail ? null : makerState !== 'store-cake-plus',
       yearPrices: fail ? null : makerState ? { cake_tool: LAB_SAMPLE_MAKER.year } : {},
-      heldUntil: fail || none ? {} : trialState === 'store-cake-trial-run' ? { cake_tool: trialEnds.slice(0, 10) } : { cake_tool: '2027-01-01' },
+      heldUntil: fail || none ? {} : trialState === 'store-cake-trial-run' ? { cake_tool: trialEnds.slice(0, 10) } : cardState ? { cake_tool: labManilaMidnight(30).slice(0, 10) } : { cake_tool: '2027-01-01' },
       trials: fail ? null : trialState === 'store-cake-trial' || !trialState ? {} : { cake_tool: { ends: trialEnds, running: trialState === 'store-cake-trial-run' } },
+      makerSubs: fail ? null : cardState || declinedState ? { cake_tool: labSub(state) } : {},
+      cardRail: state === 'store-cake-card' || cardState || declinedState ? LAB_RAIL : { open: false },
+      receipts: cardState ? { cake_tool: [{ reference: 'LABRCPT1', amount: LAB_SAMPLE_MAKER.month, on: labManilaMidnight(-1) }] } : {},
       picked: fail ? null : none ? null : ['scanner', 'headcount', 'run_of_show'],
       toolsOff: [],
       categoryLabels: ['Live Band', 'Photo Booth'],
@@ -116,7 +155,7 @@ export function StoreLab({ state, fail, none, tiles, bar }: { state: StoreLabSta
       <StoreShelfScreen shelf="graphs" d={d} />
     ) : state === 'store-badges' ? (
       <StoreShelfScreen shelf="badges" d={d} />
-    ) : state === 'store-cake' || state === 'store-cake-buy' || state === 'store-cake-plus' || state === 'store-cake-owned' || TRIAL_LAB_STATES.includes(state) ? (
+    ) : state === 'store-cake' || state === 'store-cake-buy' || state === 'store-cake-plus' || state === 'store-cake-owned' || TRIAL_LAB_STATES.includes(state) || CARD_LAB_STATES.includes(state) || DECLINED_LAB_STATES.includes(state) ? (
       <StoreItemScreen shelf="tools" itemKey="cake_tool" d={d} />
     ) : state === 'store-graph' ? (
       <StoreItemScreen shelf="graphs" itemKey="replyvs" d={d} />

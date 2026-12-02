@@ -8,8 +8,9 @@
  *
  *   1 · the white Google / Apple buttons wore `text-ink-on-light`, which falls back to `--color-ink` — near-white in the
  *       navy — so their words vanished. The navy now pins `--color-ink-on-light` to the light mode's navy ink;
- *   2 · "Open my shop" (and the taken-email sign-in) is the legacy `.button-primary`, labelled `text-cream` — the page's
- *       navy in dark, so dark words on the blue. In the navy its words are the accent's white;
+ *   2 · "Open my shop" (and the taken-email sign-in, the claim door's, the map's "Yes", the plan sheet's) wore the legacy `.button-primary`, labelled `text-cream` — the
+ *       page's navy in dark, so dark words on the blue. Both are the house pill now (`actionButtonClass('brand')`), the
+ *       twin of Continue, which already read right (the navy file takes tokens only, so the fix is the button);
  *   3 · the service picker's lists drew `divide-y` in the default line colour — near-white in dark. `dark:divide-ink/10`.
  *
  * And the files the door draws type no light-only colour beyond the reasoned `ALLOWED` lines (same rule and scanner
@@ -76,7 +77,11 @@ test('2 · the three light-only colours the walk found stay fixed', () => {
   const look = stripComments(read('app/vendor-dashboard/_components/supplier-look.css'));
   const navy = look.slice(look.indexOf('html.dark:has([data-supplier-look]) {'));
   assert.match(navy.slice(0, navy.indexOf('}')), /--color-ink-on-light:\s*16 27 48;/, 'the white Google / Apple buttons lost their dark words');
-  assert.match(look, /html\.dark:has\(\[data-supplier-look\]\) \.button-primary \{\s*color: rgb\(var\(--color-on-accent\)\);/, '"Open my shop" lost its white words in the navy');
+  for (const rel of ['open-shop-wizard', 'taken-sign-in', 'claim-door', 'city-pin', 'plan-sheet'].map((n) => `app/open-shop/_components/${n}.tsx`)) {
+    const src = stripComments(read(rel));
+    assert.doesNotMatch(src, /\bbutton-primary\b/, `${rel}: the legacy .button-primary is back (navy words on the blue in dark)`);
+    assert.match(src, /actionButtonClass\('brand', \{ main: true/, `${rel}: its submit is not the house pill`);
+  }
   const picker = stripComments(read('app/_components/service-picker.tsx'));
   const lists = picker.match(/<ul className="[^"]*divide-y[^"]*"/g) ?? [];
   assert.ok(lists.length >= 5, `anti-vacuity: only ${lists.length} picker lists found`);

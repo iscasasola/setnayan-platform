@@ -303,13 +303,6 @@ html.dark:has([data-supplier-look]) {
   --color-ink-on-light: 16 27 48;
 }
 
-/* 🌗 The legacy `.button-primary` labels itself `text-cream`, and cream is the page's navy here — dark words on the
-   blue (2.6:1). In the navy its words are the accent's own white, like `.ab-brand` (open-shop dark sweep, 2 Dec 2026:
-   "Open my shop" and the "email already has an account" sign-in). */
-html.dark:has([data-supplier-look]) .button-primary {
-  color: rgb(var(--color-on-accent));
-}
-
 /* The shell in the navy: its action is the light blue with the page's navy as its label (8.28:1) — `--fd-cream` is the
    shell's ground in dark, so it cannot be white as it is in Light. */
 html.dark:has([data-supplier-look]) .fd {

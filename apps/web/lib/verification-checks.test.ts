@@ -801,19 +801,19 @@ test('no account on file is manual (check the payment settings), never a pass', 
    "delete bank account proof. we do not need that. just the 3. DTI/SEC, BIR, Mayor's/Business Permit".
    The reviewer's documents check passes on the three, and an older application that still carries a bank proof
    loads exactly the same (the stored key is extra, and extra keys never count). */
-test('2026-11-14 · the three papers are enough — the documents check passes with DTI/SEC, BIR 2303 and the permit', () => {
+test('2026-11-14 · the four documents are enough — DTI/SEC, BIR 2303, the permit and (2 Dec 2026) the owner’s ID', () => {
   const three = runVerificationChecks(
-    cleanFacts({ completeSlotKeys: new Set(['dti_certificate', 'bir_2303', 'mayors_permit']) }),
+    cleanFacts({ completeSlotKeys: new Set(['dti_certificate', 'bir_2303', 'mayors_permit', 'government_id']) }),
     NOW,
   );
   const req = byKey(three, 'required_documents');
-  assert.equal(req.outcome, 'pass', 'three papers must be enough to approve');
-  assert.match(req.label, /three/);
-  assert.match(req.detail, /All 3 required/);
+  assert.equal(req.outcome, 'pass', 'the four documents must be enough to approve');
+  assert.match(req.label, /four/);
+  assert.match(req.detail, /All 4 required/);
 
   const withOldBankProof = byKey(
     runVerificationChecks(
-      cleanFacts({ completeSlotKeys: new Set(['dti_certificate', 'bir_2303', 'mayors_permit', 'bank_account_proof']) }),
+      cleanFacts({ completeSlotKeys: new Set(['dti_certificate', 'bir_2303', 'mayors_permit', 'government_id', 'bank_account_proof']) }),
       NOW,
     ),
     'required_documents',
@@ -825,7 +825,7 @@ test('2026-11-14 · the three papers are enough — the documents check passes w
     'required_documents',
   );
   assert.equal(two.outcome, 'mismatch');
-  assert.match(two.detail, /2 of 3/);
+  assert.match(two.detail, /2 of 4/);
   assert.doesNotMatch(two.disagreement!.left.value, /bank/i);
 });
 

@@ -24,7 +24,8 @@ import {
   renewalReadyToSend,
   type RenewalSlotKey,
 } from '@/lib/papers-renewal';
-import { latestReportBySlot, paperState, sawLine, unplacedReports } from '@/lib/paper-intake-shared';
+import { MAX_FILES_PER_INTAKE, PAPER_PAGES_PER_DAY, latestReportBySlot, paperState, sawLine, unplacedReports } from '@/lib/paper-intake-shared';
+import { OWNER_ID_WORD, maskIdNumber } from '@/lib/owner-id';
 import { sentBackOf, type DocUpload } from '@/lib/vendor-verification';
 import type { IntakeReport, IntakeSlot } from '@/lib/paper-intake';
 import type { ModelPaperRead, ReadableSlotKey } from '@/lib/verification-paper-read';
@@ -52,6 +53,8 @@ const ROWS: ReadonlyArray<{ slot: ReadableSlotKey; title: string; hint: string }
   { slot: 'dti_certificate', title: 'DTI or SEC registration', hint: 'Your DTI certificate or SEC registration — either one' },
   { slot: 'bir_2303', title: 'BIR 2303', hint: 'BIR Certificate of Registration, Form 2303' },
   { slot: 'mayors_permit', title: 'Business Permit', hint: 'This year’s Mayor’s / Business Permit' },
+  // 🪪 Owner 2 Dec 2026: the owner's ID — only these three, no selfie. A manager may upload it.
+  { slot: 'government_id', title: 'Owner’s ID', hint: 'The owner’s National ID, Driver’s License or Passport' },
 ];
 
 /** The typed form after three tries — one date for a BIR 2303, which has no end date. */
@@ -70,6 +73,11 @@ const TYPED_FIELDS: Record<ReadableSlotKey, ReadonlyArray<{ key: string; label: 
   // The approved papers demo (DECISION_LOG 7e4de291): "Type what's on your permit instead" — two fields.
   mayors_permit: [
     { key: 'permit_number', label: 'Permit number' },
+    { key: 'valid_until', label: 'Good until' },
+  ],
+  government_id: [
+    { key: 'owner_name', label: 'Name on the ID' },
+    { key: 'id_number', label: 'ID number' },
     { key: 'valid_until', label: 'Good until' },
   ],
 };
@@ -111,6 +119,13 @@ function readLines(slot: ReadableSlotKey, m: ModelPaperRead): Array<[string, str
     if (name) out.push(['Name', name]);
     if (m.registrationNumber) out.push(['TIN', m.registrationNumber]);
     if (addr) out.push(['Address', addr]);
+  } else if (slot === 'government_id') {
+    // 🪪 The ID's number is shown with all but its last four hidden — even to its own owner, on a shared screen.
+    if (m.ownerName) out.push(['Name', m.ownerName]);
+    if (m.idType === 'philsys' || m.idType === 'drivers_license' || m.idType === 'passport') out.push(['ID', OWNER_ID_WORD[m.idType]]);
+    const masked = maskIdNumber(m.idNumber);
+    if (masked) out.push(['Number', masked]);
+    if (until) out.push(['Good until', until]);
   } else {
     if (m.registrationNumber) out.push(['Number', m.registrationNumber]);
     if (addr) out.push(['Address', addr]);
@@ -179,7 +194,8 @@ export function PaperUploadPlace({
     const raw = payload.docMap[r.slot] as { renewal?: unknown } | undefined;
     return Boolean(raw && typeof raw === 'object' && raw.renewal);
   });
-  const standings = ROWS.map((r) => paperStanding(r.slot, payload.docMap[r.slot], renewing));
+  // 🪪 The owner's ID is not part of a renewal's "still good / ended" story — it is simply asked for when absent.
+  const standings = ROWS.map((r) => (r.slot === 'government_id' ? null : paperStanding(r.slot, payload.docMap[r.slot], renewing)));
   const endedSlots = ROWS.filter((_, i) => standings[i]?.kind === 'ended').map((r) => r.slot as RenewalSlotKey);
   const renewLabel = renewing ? renewalButtonLabel(endedSlots) : null;
   // One tap: once every paper of the renewal is in and read clean, the page presses the SAME Submit itself, so clean
@@ -271,7 +287,7 @@ export function PaperUploadPlace({
     <div className="space-y-4">
       {dialog}
       <p className="text-base font-semibold" style={{ color: 'var(--m-ink)' }}>
-        Please upload your 3 documents here.
+        Please upload your 4 documents here.
       </p>
 
       {locked ? null : (
@@ -282,8 +298,8 @@ export function PaperUploadPlace({
             pathPrefix={`vendors/${vendorProfileId}/verification/papers`}
             name="r2_refs"
             multiple
-            maxFiles={3}
-            limitMessage="Pick up to three papers at a time."
+            maxFiles={MAX_FILES_PER_INTAKE}
+            limitMessage="Pick up to four files at a time."
             unsavedHint={null}
             currentValue={[]}
             maxSizeMB={15}
@@ -292,8 +308,8 @@ export function PaperUploadPlace({
             label={renewLabel ?? 'Upload your papers'}
             help={
               renewLabel
-                ? 'The other two are still good. PDF / JPG / PNG up to 15 MB each.'
-                : 'You can pick all three photos at once. A clear phone photo is fine. PDF / JPG / PNG up to 15 MB each.'
+                ? 'The other papers are still good. PDF / JPG / PNG up to 15 MB each.'
+                : `You can pick all four photos at once. A clear phone photo is fine. PDF / JPG / PNG up to 15 MB each. We read up to ${PAPER_PAGES_PER_DAY} pages a day.`
             }
             disabled={pending || sending}
             onChange={(val) => save(Array.isArray(val) ? val : val ? [val] : [])}
@@ -357,10 +373,10 @@ export function PaperUploadPlace({
 
       <div className="flex items-baseline justify-between">
         <h4 className="text-sm font-semibold" style={{ color: 'var(--m-ink)' }}>
-          Your three papers
+          Your four documents
         </h4>
         <span className="text-xs tabular-nums" style={{ color: MUTE }} data-renewal-count={renewing ? '' : undefined}>
-          {renewing ? renewalCountLine(standings) : `${formatCount(inCount)} of 3`}
+          {renewing ? renewalCountLine(standings) : `${formatCount(inCount)} of ${formatCount(ROWS.length)}`}
         </span>
       </div>
 

@@ -168,7 +168,13 @@ export function readRegistryPage(
   const num = paper.number ? paper.number.replace(/[^0-9a-z]/gi, '').toLowerCase() : '';
   const name = paper.name ? foldText(paper.name) : '';
   // One or two words after "Status:" — "Registered", "Active", "Not Registered".
-  const status = /\bstatus\s*[:\-]\s*((?:not\s+)?[A-Za-z]{3,20})\b/i.exec(text)?.[1]?.trim() ?? null;
+  // 🏷 The DTI's own search page (bnrs.dti.gov.ph — opened from Singapore 2 Dec 2026 on a real certificate's QR) prints
+  // the status as a TABLE cell under a "STATUS" header — "REGISTERED" — never as "Status: …". So when there is no
+  // "Status:" line, a registry status word anywhere in the page text is read instead. "REGISTRATION DATE" is not one.
+  const status =
+    /\bstatus\s*[:\-]\s*((?:not\s+)?[A-Za-z]{3,20})\b/i.exec(text)?.[1]?.trim() ??
+    /\b(not\s+registered|registered|cancell?ed|expired|revoked|inactive|active|delisted|suspended)\b/i.exec(text)?.[1]?.trim() ??
+    null;
   const validity =
     /\b(?:valid(?:ity)?(?:\s+until|\s+to)?|expir(?:y|ation|es)(?:\s+date)?)\s*[:\-]?\s*([A-Za-z0-9 ,\/-]{6,30})/i
       .exec(text)?.[1]
@@ -181,3 +187,4 @@ export function readRegistryPage(
     scriptOnly: false,
   };
 }
+

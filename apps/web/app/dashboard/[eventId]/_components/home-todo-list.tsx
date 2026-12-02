@@ -62,7 +62,8 @@ export function HomeTodayList({
           {today.more ? (
             <li className="list-none" data-event-today-more="">
               <Link href={today.more.href} className="et-more flex min-h-16 items-center gap-3 py-2.5">
-                <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-ink/5 text-ink">
+                {/* `et-ico`: the list's ONE icon column (24 px on Today), so this glyph lines up with the rows above it. */}
+                <span aria-hidden className="et-ico grid h-9 w-9 shrink-0 place-items-center rounded-full bg-ink/5 text-ink">
                   <List className="h-[18px] w-[18px]" strokeWidth={1.8} />
                 </span>
                 <span className="grid min-w-0 flex-1">

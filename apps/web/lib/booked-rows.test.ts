@@ -420,3 +420,19 @@ test('A PENDING DATE CHANGE is said on the row of the supplier it is waiting on 
   assert.equal(dateAskFor(view, 'someone-else', now), null);
   assert.equal(dateAskFor(null, 'sv', now), null);
 });
+
+test('🧾 the first-payment pill stands down while the Next line already says that payment (owner’s phone, 2 Dec 2026)', async () => {
+  const { bookedPillShows, NEXT_SET_PRICE } = await import('./booked-rows');
+  const { BOOK_STATUS_PAY } = await import('./your-team-rows');
+  const pay = { text: BOOK_STATUS_PAY, tone: 'warn' as const };
+  assert.equal(bookedPillShows(pay, { kind: 'due', label: 'Downpayment', amountPhp: 10000, dueDate: '2026-10-30', late: true }), false);
+  assert.equal(bookedPillShows(pay, { kind: 'set_price' }), false);
+  assert.equal(bookedPillShows(pay, { kind: 'said', text: BOOK_STATUS_PAY, needsYou: true }), false);
+  // Another sentence on the Next line: the pill still says the payment.
+  assert.equal(bookedPillShows(pay, { kind: 'said', text: 'we couldn’t check your payments', needsYou: false }), true);
+  // Any other pill still shows; the retired plain "Booked" still does not.
+  assert.equal(bookedPillShows({ text: 'Payment under review', tone: 'warn' }, { kind: 'set_price' }), true);
+  assert.equal(bookedPillShows({ text: 'Booked', tone: 'ok' }, { kind: 'set_price' }), false);
+  // Plain words: what to do, never "buffer".
+  assert.doesNotMatch(NEXT_SET_PRICE, /buffer/);
+});

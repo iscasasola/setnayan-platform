@@ -167,6 +167,11 @@ export function LogoSheet({
   }, [open, load]);
 
   const sheet = read?.status === 'ok' ? read : null;
+  // "Logo's own colours" shows the colour the logo is actually drawn in — its first coloured part, else the ink it falls back to.
+  const ownInk = useMemo(() => {
+    const flat = sheet?.mark ? logoFileMark(sheet.mark) : null;
+    return flat?.parts.find((p) => p.fill)?.fill ?? sheet?.fallbackInk ?? '';
+  }, [sheet]);
   const fileName = useMemo(() => (sheet ? logoFileName(sheet.slug, kind, ink) : null), [sheet, kind, ink]);
   const whiteOnWhite = kind === 'png-white' && ink === 'white';
   const previewInk = sheet ? logoFileInkHex(ink, sheet.eventColour) : null;
@@ -246,7 +251,7 @@ export function LogoSheet({
 
   return (
     <Sheet open={open} onClose={onClose} labelledById={titleId} title="Your logo">
-      <div className="flex flex-col pb-6" data-logo-sheet="">
+      <div className="flex flex-col px-4 pb-6" data-logo-sheet="">
         {read === null ? (
           <div className="flex items-center gap-3" aria-busy="true">
             <Sk className="h-24 w-24 rounded-[var(--m-r-sm)]" />
@@ -309,7 +314,7 @@ export function LogoSheet({
                   .map((k) => ({
                     key: k,
                     label: INK_LABEL[k],
-                    icon: <Swatch colour={logoFileInkHex(k, read.eventColour) ?? read.fallbackInk} />,
+                    icon: <Swatch colour={logoFileInkHex(k, read.eventColour) ?? ownInk} />,
                   }))}
                 onPick={(k) => setInk(k as LogoFileInk)}
               />

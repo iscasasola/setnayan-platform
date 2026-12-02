@@ -3,7 +3,7 @@
 The owner asked for the couple's logo to be easy to reach from the dashboard, not inside the Event Hub (3 Dec 2026). The approved drawing is `logo_dashboard_2026-12-03_fable.html` v2.
 
 - **Today:** the logo sits as a 48 px tile beside the names in the cover band. Once the band pins, the same tile rides the pinned line at 28 px. With no logo yet, the tile shows the couple's initials, dashed.
-- **Event Details › Logo / monogram:** the row shows the logo as a thumbnail and opens the same sheet. The Logo studio is one tap further, through "Change your logo".
+- **Event Details › Logo / monogram** (the read-only page helpers see; the couple's Event Details is Home's ⚙ sheet now): the row shows the logo as a thumbnail and opens the same sheet. The Logo studio is one tap further, through "Change your logo".
 - **The "Your logo" sheet:**
   - **Download** as a 3000 px PNG (transparent or on white) or as SVG. Colours: the logo's own, the event colour, black or white. Files are named after the event slug, e.g. `cale-ice-logo-3000.png`.
   - **Send** to suppliers through the shipped chat send: the PNG arrives as an ordinary attachment with an optional note. Every open supplier chat for the event is listed, with booked suppliers ticked first. Each send is reported one by one.

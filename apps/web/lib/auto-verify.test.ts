@@ -233,7 +233,9 @@ test('4 fails alone — a COPIED official QR whose number differs from the paper
   assert.match(d.reason, /different number/);
 });
 test('4 fails alone — a look-alike host', () => {
-  for (const evil of ['https://bnrs.dti.gov.ph.evil.com/verify?bn=5512034', 'https://evil-dti.gov.ph/?bn=5512034', 'https://dti.gov.ph@evil.com/?bn=5512034', 'http://bnrs.dti.gov.ph/verify?bn=5512034']) {
+  // 🧾 2 Dec 2026: plain `http://bnrs.dti.gov.ph/…` left this list — it is what DTI really prints (the owner's own
+  // certificate). The scheme proves nothing a forger could not print; the HOST and the NUMBER do (see the real-QR test).
+  for (const evil of ['https://bnrs.dti.gov.ph.evil.com/verify?bn=5512034', 'https://evil-dti.gov.ph/?bn=5512034', 'https://dti.gov.ph@evil.com/?bn=5512034', 'http://bnrs.dti.gov.ph.evil.com/verify?bn=5512034']) {
     const i = clean();
     paper(i, 'dti_certificate').qrTexts = [evil];
     onlyFails(i, 'qr_official');
@@ -370,4 +372,25 @@ test('verification_state is written by the engine alone in the automatic path', 
     const s = stripComments(readFileSync(join(WEB, f), 'utf8'));
     assert.ok(!/verification_state|public_visibility|\.from\('vendor_profiles'\)\s*\.update/.test(s), `${f} writes the badge itself`);
   }
+});
+
+/* 🧾 THE REAL DTI QR (owner's own certificate, 2 Dec 2026): plain http, the number base64-encoded in keyword2 */
+test('4 passes — a real BNRS QR: http, and the number base64 in the link ("ODI5NzUwOA" = 8297508)', () => {
+  const real = 'http://bnrs.dti.gov.ph/search/search_this?keyword=&keyword2=ODI5NzUwOA';
+  assert.equal(urlCarriesNumber(real, '8297508'), true);
+  assert.equal(urlCarriesNumber(real, '8297509'), false, 'a different number never matches the encoded one');
+  assert.equal(urlCarriesNumber('http://bnrs.dti.gov.ph/search?keyword2=ODI5NzUwODk', '8297508'), false, 'a longer number is not a match');
+  const i = clean();
+  paper(i, 'dti_certificate').qrTexts = [real];
+  paper(i, 'dti_certificate').model = { ...paper(i, 'dti_certificate').model!, registrationNumber: '8297508' };
+  const c = decideAutoVerify(i).checks.find((x) => x.key === 'qr_official')!;
+  assert.ok(c.pass, c.detail);
+});
+
+test('4 still fails — http on a look-alike host, and a credentials-bearing link', () => {
+  const i = clean();
+  paper(i, 'dti_certificate').qrTexts = ['http://bnrs.dti.gov.ph.evil.com/search?keyword2=NTUxMjAzNA'];
+  assert.equal(decideAutoVerify(i).checks.find((x) => x.key === 'qr_official')!.pass, false);
+  paper(i, 'dti_certificate').qrTexts = ['ftp://bnrs.dti.gov.ph/5512034'];
+  assert.equal(decideAutoVerify(i).checks.find((x) => x.key === 'qr_official')!.pass, false, 'only http/https');
 });

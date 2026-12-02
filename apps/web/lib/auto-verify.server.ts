@@ -163,7 +163,7 @@ export async function runAutoVerifyOnSubmit(args: {
         const link = dti ? officialQrLink(papers[0]!.qrTexts, dti.registry) : null;
         const [livePage, duplicates] = await Promise.all([
           link
-            ? liveCheckRegistryPage(link.href, { name: dti?.accountName ?? dti?.ownerName ?? null, number: dti?.registrationNumber ?? null })
+            ? liveCheckRegistryPage(link.href.replace(/^http:/, 'https:'), { name: dti?.accountName ?? dti?.ownerName ?? null, number: dti?.registrationNumber ?? null })
             : Promise.resolve(null),
           duplicateLookups(args.vendorProfileId, dti?.registrationNumber ?? null, papers[1]!.model?.registrationNumber ?? null),
         ]);

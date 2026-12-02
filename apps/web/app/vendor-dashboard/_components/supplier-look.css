@@ -35,25 +35,29 @@ html:not(.dark):has([data-supplier-look]) {
   --color-link-600: 21 83 176; /* #1553B0 */
 
   /* the main button + everything on / picked / tappable — the one blue */
-  --color-mulberry: 34 114 230; /* #2272E6 */
-  --color-mulberry-600: 27 102 210; /* #1B66D2 */
+  /* 2027 — LUMINOUS BLUE HOUR (owner 2 Dec 2026, DECISION_LOG "ENERGY ORANGE FOR YOU AND EVENTS, LUMINOUS BLUE HOUR FOR
+     SUPPLIERS"): light main button = the palette's 2nd colour #1F5FD6 ("light mode button, use second color for both"),
+     white words 5.73:1; frame accents (washes, ghost, chips) = the 3rd colour #D9E6FF. */
+  --color-mulberry: 31 95 214; /* #1F5FD6 */
+  --color-mulberry-600: 28 86 193; /* #1C56C1 — 10 % black, derived · white 6.67 */
   --color-mulberry-700: 21 83 176; /* #1553B0 */
+  --color-on-accent: 255 255 255;
   --sn-on-accent: 255 255 255;
 
   /* the accent slot (selected pills, accent words) — the link blue, so a word in it stays AA on white and on the page */
   --color-terracotta: 23 90 185;
   --color-terracotta-600: 21 83 176;
   --color-terracotta-700: 17 70 150;
-  --accent: #2272e6;
-  --accent-deep: #1b66d2;
-  --accent-soft: #dce6f2; /* the drawing's --acc-soft */
+  --accent: #1f5fd6;
+  --accent-deep: #1c56c1;
+  --accent-soft: #d9e6ff; /* the 3rd colour */
 
   /* status — the drawing's light warn */
   --color-warn: 138 90 0; /* #8A5A00 */
 
   /* the band */
-  --sn-band-from: 27 102 210;
-  --sn-band-to: 34 114 230;
+  --sn-band-from: 31 95 214;
+  --sn-band-to: 31 95 214; /* flat #1F5FD6, white words 5.73 */
 
   /* frames — white cards with a soft shadow (the reference's floating cards), cool lines, pale blue washes */
   --sn-frame-bg: 255 255 255;
@@ -61,8 +65,8 @@ html:not(.dark):has([data-supplier-look]) {
   --sn-frame-shadow: 0 1px 2px rgba(16, 27, 48, 0.04), 0 10px 26px -14px rgba(16, 27, 48, 0.18);
   --sn-frame-shadow-tile: 0 1px 2px rgba(16, 27, 48, 0.05), 0 6px 16px -10px rgba(16, 27, 48, 0.14);
   --m-line: #e1e7f0;
-  --m-paper-2: #e8f0fa; /* the drawing's --ghost */
-  --surface-soft: #dce6f2; /* the drawing's --wash */
+  --m-paper-2: #d9e6ff; /* the 3rd colour (was ghost #E8F0FA) */
+  --surface-soft: #d9e6ff; /* the 3rd colour (was wash #DCE6F2) */
   --sn-hair: rgb(16 27 48 / 0.08);
   /* the warm canvas (#F7F5F0) behind bands and worked lines — the page's own cool white here, so no beige band shows
      on a supplier page (owner 17 Nov, round 3: "uppercase beige" band in the Offer Maker) */
@@ -117,13 +121,13 @@ html:not(.dark):has([data-supplier-look]) {
      tags, "Mark all read", "View all" and the unread dots read these. Re-pointed to the drawing so a sheet opened from
      a supplier page (portalled to <body>, still under this <html> scope) never goes gold (owner 17 Nov). White on
      #2272E6 4.55:1 · #175AB9 on white 6.56:1 · #566275 on white 6.18:1 · #6B7789 on white 4.62:1. */
-  --m-nav-active: #2272e6;
-  --m-orange: #2272e6;
-  --m-orange-2: #1b66d2;
+  --m-nav-active: #1f5fd6;
+  --m-orange: #1f5fd6;
+  --m-orange-2: #1c56c1;
   --m-orange-3: #7db1ff;
-  --m-orange-4: #dce6f2;
+  --m-orange-4: #d9e6ff;
   --m-orange-deep: #1553b0;
-  --m-ivory: #e8f0fa;
+  --m-ivory: #d9e6ff;
   /* 🔵 `--m-ink` AND `--m-mulberry` ARE THE BLUE LOOK'S TOO (owner 19 Nov 2026, "all recommended" — after "supplier
      dashboard is the blue light color"). Both are pointers at `--color-ink` / `--color-mulberry` (the one colour set),
      which this scope re-points above — so every `var(--m-ink)` on a supplier page is the navy ink #101B30 and every
@@ -146,7 +150,7 @@ html:not(.dark):has([data-supplier-look]) {
   --sn-decision-600: initial;
   --sn-decision-word: initial;
   --sn-on-decision: initial;
-  --sn-accent: 34 114 230; /* the blue — the toggle "on" */
+  --sn-accent: 31 95 214; /* the blue — the toggle "on" */
   --color-private: 2 132 199;
   --color-private-text: 3 105 161;
   --color-private-tint: 224 242 254;
@@ -161,18 +165,18 @@ html:not(.dark):has([data-supplier-look]) {
    would be 4.05:1). The app shell's `.fd` is transparent, so the page ground shows through. */
 html:not(.dark):has([data-supplier-look]) .fd {
   --fd-ink: #101b30;
-  --fd-gold: #2272e6;
-  --fd-hi: #2272e6;
-  --fd-gold-press: #1b66d2;
+  --fd-gold: #1f5fd6;
+  --fd-hi: #1f5fd6;
+  --fd-gold-press: #1c56c1;
   --fd-link: #175ab9;
   --fd-line: #e1e7f0;
-  --fd-wash: #dce6f2;
-  --fd-hover: #e8f0fa;
-  --fd-field: #e8f0fa;
+  --fd-wash: #d9e6ff;
+  --fd-hover: #d9e6ff;
+  --fd-field: #d9e6ff;
   --fd-note: #eef3fa;
-  --fd-chip: #dce6f2;
+  --fd-chip: #d9e6ff;
   --fd-chip-hover: #cfd9e6;
-  --fd-quiet: #e8f0fa;
+  --fd-quiet: #d9e6ff;
   --fd-invite: #f4f7fc;
   --fd-invite-line: #cfd9e6;
 }
@@ -204,10 +208,12 @@ html:not(.dark):has([data-supplier-look]) .fd {
  */
 html.dark:has([data-supplier-look]) {
   /* the four surface steps */
-  --color-page: 13 22 38; /* #0D1626 */
-  --color-raised: 23 35 56; /* #172338 — the card */
-  --color-raised-2: 31 47 74; /* #1F2F4A — a tile in a card */
-  --color-wash: 40 58 88; /* #283A58 — chips, the quiet pill, the active tab */
+  /* 2027 (owner 2 Dec 2026): "dark mode will be the first color instead of black" → #0B1F4D; the steps above it are the
+     1st colour with 4 / 8 / 12 % white mixed in (derived; the drawing's 6/10/14 measured too light for the quiet words). */
+  --color-page: 11 31 77; /* #0B1F4D */
+  --color-raised: 21 40 84; /* #152854 — the card */
+  --color-raised-2: 31 49 91; /* #1F315B — a tile in a card */
+  --color-wash: 40 58 98; /* #283A62 — chips, the quiet pill, the active tab */
   /* words */
   --color-ink: 238 242 248; /* #EEF2F8 */
   --color-ink-2: 180 190 206; /* #B4BECE */
@@ -221,17 +227,22 @@ html.dark:has([data-supplier-look]) {
   --sn-paper: #101b2e;
 
   /* the decision — the deep blue, WHITE words (the drawing's one lit pill); toggles wear it (pick 4) */
-  --color-mulberry: 34 114 230; /* #2272E6 */
-  --color-mulberry-600: 27 102 210; /* #1B66D2 — the hover goes DEEPER, so white still reads (5.42) */
-  --color-mulberry-700: 125 177 255; /* words that act → the link blue */
-  --color-on-accent: 255 255 255;
-  /* …and the accent written as a WORD (`text-mulberry`, `text-sn-accent`): the link blue — #2272E6 reads 3.46 as text */
-  --color-mulberry-word: 125 177 255;
-  --sn-accent-word: 125 177 255;
+  /* 2027: the button is the 4th colour #F2B86B with the 1st colour #0B1F4D as its words (8.99); the glow is the 2nd
+     colour #1F5FD6; the accent as a WORD is the gold itself (it reads on the card) */
+  --color-mulberry: 242 184 107; /* #F2B86B */
+  --color-mulberry-600: 245 198 137; /* #F5C689 — 20 % white, derived · navy words 10.11 */
+  --color-mulberry-700: 217 230 255; /* words that act → #D9E6FF */
+  --color-on-accent: 11 31 77;
+  --sn-on-accent: 11 31 77;
+  --sn-accent: 242 184 107;
+  --color-mulberry-word: 242 184 107; /* the gold reads as a word by itself — 8.09 on the card */
+  --sn-accent-word: 242 184 107;
+  --color-glow: 31 95 214;
+  --color-glow-2: 242 184 107;
   --sn-forward-lift: 0 10px 22px -10px rgb(var(--color-mulberry) / 0.75);
 
   /* the small accent — amber (icons, rings, the gold words) */
-  --color-terracotta: 242 169 59; /* #F2A93B */
+  --color-terracotta: 242 184 107; /* #F2B86B — the small accent is the button's gold now (was amber #F2A93B) */
   --color-terracotta-600: 245 184 92;
   --color-terracotta-700: 247 197 110; /* `text-terracotta` reads this — #F7C56E, 9.87 on the card */
   --color-warn: 242 169 59;
@@ -254,8 +265,8 @@ html.dark:has([data-supplier-look]) {
   --ramp-gold-dark: 249 213 149;
 
   /* the hero band — a navy card lit blue from one corner (the glow itself is globals.css's, read from these) */
-  --color-band-from: 26 41 68; /* #1A2944 */
-  --color-band-to: 23 35 56; /* #172338 */
+  --color-band-from: 26 44 88; /* #1A2C58 */
+  --color-band-to: 21 40 84; /* #152854 */
 
   /* the calendar's day that is not offered — a navy cell, never the warm brown; the seat GREEN stays as it is (owner
      14 Nov: "dark mode should still have the same green") */
@@ -266,6 +277,13 @@ html.dark:has([data-supplier-look]) {
   --seat-out: #1f2f4a;
   --seat-out-line: #35496f;
   --seat-hot-line: #f2a93b;
+
+  /* danger, 4 % lighter than the app's dark #F2817A (derived), so it holds 4.5:1 on its own tint over the brighter
+     2027 navy card (4.56; the app's value reads 4.45 there) */
+  --color-danger: 243 134 127; /* #F3867F */
+  /* …and the two category hues that fall under 4.5 on their tint there, lifted the same 4 % (derived) */
+  --color-cat-asked: 241 135 97; /* #F18761 — 4.53 on its tint (was #F0825A, 4.40) */
+  --color-cat-collect: 219 143 195; /* #DB8FC3 — 4.57 (was #D98AC0, 4.39) */
 
   /* private stays sky blue; its tint sits on the navy card */
   --color-private-tint: 28 57 83; /* #1C3953 */
@@ -302,9 +320,9 @@ html.dark:has([data-supplier-look]) {
 /* The shell in the navy: its action is the light blue with the page's navy as its label (8.28:1) — `--fd-cream` is the
    shell's ground in dark, so it cannot be white as it is in Light. */
 html.dark:has([data-supplier-look]) .fd {
-  --fd-gold: #7db1ff;
-  --fd-hi: #7db1ff;
-  --fd-gold-press: #a5c8ff;
+  --fd-gold: #f2b86b;
+  --fd-hi: #f2b86b;
+  --fd-gold-press: #f5c689;
   --fd-m2: #8a97ab;
   --fd-m3: #6e7b90;
   --fd-wash: #122a50; /* the blue at 22 % over the page */

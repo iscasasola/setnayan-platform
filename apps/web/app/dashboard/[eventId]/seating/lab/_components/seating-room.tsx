@@ -56,6 +56,7 @@ import {
 } from '@/lib/mood-board';
 import { resolveDisplayPalette } from '@/lib/room-palette';
 import { guestOutfitOf, seatPlanOutfitOf } from '@/lib/guest-outfit';
+import { defaultSeatLook, seatLookRoleOf, type SeatLook } from '@/lib/seat-plan-look';
 import {
   finalizedPartsNow,
   type PartFinalizationRecord,
@@ -340,6 +341,10 @@ export default async function SeatingLabPage({ params, searchParams }: Props) {
     ? styleFamilyRaw
     : null;
 
+  // 🪑👗 Seat plan step E: each guest's look in the Carmina room, from the SAME dress-code reading the figure's garment
+  // comes from (`guestOutfitOf`). Until a guest picks their look at RSVP (storage awaits the owner's GO) everyone wears
+  // their role's default outfit, in the couple's colours for that role when they set them.
+  const seatLooks: Record<string, SeatLook> = {};
   const guests: Lab3DGuest[] = guestsRaw.map((g) => {
     const seat = seatByGuest.get(g.guest_id);
     const rsvp = (['attending', 'pending', 'maybe', 'declined'] as const).includes(
@@ -351,11 +356,10 @@ export default async function SeatingLabPage({ params, searchParams }: Props) {
        role") — the ONE reading Me › What to wear makes (`guestOutfitOf`), their own column by the "Atty. (Woman)" pick;
        `guests.attire` only as `womanOrManOf`'s last-resort woman-or-man. `outfit` is the kit garment its Wear names. */
     const person = { name_prefix: g.name_prefix ?? null, display_name: g.display_name ?? null, gender: g.gender ?? null, attire: g.attire };
-    const seatOutfit = seatPlanOutfitOf(
-      guestOutfitOf({ role: g.role, dressCodeConfig, palette: displayPalette, person }),
-      g.role,
-      person,
-    );
+    const outfitRead = guestOutfitOf({ role: g.role, dressCodeConfig, palette: displayPalette, person });
+    const seatOutfit = seatPlanOutfitOf(outfitRead, g.role, person);
+    const pick = outfitRead.picks.length === 1 ? outfitRead.picks[0]! : null;
+    seatLooks[g.guest_id] = defaultSeatLook(seatLookRoleOf(pick, seatOutfit.attire), pick ? { style: pick.style, colours: pick.colours, designs: pick.designs ?? null } : null);
     const attire = seatOutfit.attire;
     return {
       id: g.guest_id,
@@ -594,6 +598,7 @@ export default async function SeatingLabPage({ params, searchParams }: Props) {
         sceneObjects={sceneObjects}
         booths={booths}
         signs={signs}
+        seatLooks={seatLooks}
       />
     </section>
   );

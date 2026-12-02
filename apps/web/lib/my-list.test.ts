@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { stripComments } from './strip-comments';
 import { join } from 'node:path';
 import type { ShortlistFolder, ShortlistVendor } from './shortlist-taxonomy';
 import type { SupplierStanding } from './supplier-standing';
@@ -180,6 +181,6 @@ test('a hand-added supplier says it is your record, and where its claim link sta
 
 test('no price is typed in the rules: money only through php.ts', () => {
   const src = readFileSync(join(process.cwd(), 'lib/my-list.ts'), 'utf8');
-  assert.doesNotMatch(src.replace(/\/\*[\s\S]*?\*\//g, ''), /₱\s*\d/);
+  assert.doesNotMatch(stripComments(src), /₱\s*\d/);
   assert.match(src, /from '\.\/php'/);
 });

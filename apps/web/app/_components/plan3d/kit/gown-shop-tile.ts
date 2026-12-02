@@ -22,9 +22,9 @@ function loadTileImage(url: string): Promise<HTMLImageElement> {
 }
 
 export function useGownShopTile(tile: GownShopTile | null): { photo: GownSurfPhotoIn | null; state: GownShopTileState } {
-  const url = tile?.url ?? null, cm = tile?.cm ?? null;
+  const url = tile?.url ?? null, cm = tile?.cm ?? null, n = tile?.n ?? 0;
   const [got, setGot] = useState<{ key: string; photo: GownSurfPhotoIn | null; state: GownShopTileState }>({ key: '', photo: null, state: 'none' });
-  const key = url && cm ? `${url}|${cm}` : '';
+  const key = url && cm ? `${url}|${cm}|${n}` : '';
   useEffect(() => {
     if (!url || !cm) return;
     let live = true;

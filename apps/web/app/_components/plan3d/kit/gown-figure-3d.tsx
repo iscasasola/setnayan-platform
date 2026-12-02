@@ -18,7 +18,7 @@ import { GOWN_STRAPLESS, emptyGownHand, gownCapeKind, gownCapeNow, gownSleeveIsE
 import { createGownFrameGovernor, type GownFrameGovernor } from '@/lib/gown/frame-governor';
 import { GOWN_MANNEQUIN, GOWN_SCENES, gownSkyTexture, type GownSceneId } from '@/lib/gown/scenes';
 import { installGownToneMapping } from '@/lib/gown/tone';
-import type { GownShopTile } from '@/lib/gown/fabric/shop-tile';
+import type { GownShopTile, GownShopTileState } from '@/lib/gown/fabric/shop-tile';
 import { GOWN_BODY_URL, parseGownBody } from '@/lib/gown/body/load';
 import type { GownRig } from '@/lib/gown/body/rig';
 import { solveGownBody } from '@/lib/gown/body/solve';
@@ -121,6 +121,8 @@ export type GownFigureProps = {
   /** A shop's own cloth: its repeat tile and true size (`gownShopTileOf`). The stage loads it only when given, and
    *  prints it like a fabric photo; a tile that does not arrive leaves the stock weave. A `fabricPhoto` wins. */
   fabricTile?: GownShopTile | null;
+  /** How the shop tile is doing (none · loading · on · failed), for the step to say so honestly. */
+  onTile?: (state: GownShopTileState) => void;
 };
 /** Where a finger touches the gown, as the hand tools need it; `moved` = more than a tap's few pixels from where it went down. */
 export type GownHandInput = { tool: GownHandTool | null; onHit: (phase: 'down' | 'move' | 'up' | 'cancel', hit: GownHandHit | null, moved: boolean, ctx: GownHandCtx) => void };
@@ -152,6 +154,8 @@ export default function GownFigure3D(props: GownFigureProps) {
   const [rig, setRig] = useState<GownRig | null>(null);
   const [failed, setFailed] = useState(false);
   const shopTile = useGownShopTile(props.fabricPhoto ? null : (props.fabricTile ?? null));
+  const { onTile } = props, tileState = shopTile.state;
+  useEffect(() => { onTile?.(tileState); }, [onTile, tileState]);
   useEffect(() => {
     let live = true;
     loadBody().then(

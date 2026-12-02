@@ -8,7 +8,7 @@
  */
 
 /** What the stage loads: the tile's public URL and the cm its square side covers on real cloth. */
-export type GownShopTile = { url: string; cm: number };
+export type GownShopTile = { url: string; cm: number; /** Bumped to ask for a failed tile again. */ n?: number };
 
 /** The same span a scanned swatch can measure (`gownSwatchCm` holds its answer inside it). */
 export const GOWN_SHOP_TILE_CM = { min: 0.5, max: 120 } as const;

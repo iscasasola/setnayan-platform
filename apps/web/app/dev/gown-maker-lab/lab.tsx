@@ -86,6 +86,7 @@ import { GOWN_SCENES, GOWN_SCENE_IDS, type GownSceneId } from '@/lib/gown/scenes
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { GownStill, GownView } from '@/app/_components/plan3d/kit/gown-view';
 import { gownShopTileOf } from '@/lib/gown/fabric/shop-tile';
+import type { GownShopCloth, GownShopClothsRead } from '@/lib/gown/cloths';
 import { GownStageButtons } from '@/app/_components/gown-maker/stage-buttons';
 import { GownDesigner } from '@/app/_components/gown-maker/gown-designer';
 import type { GownPoseName } from '@/lib/gown/motion/poses';
@@ -172,6 +173,7 @@ export default function GownMakerLab({ view, scene: sceneIn, guides, body: bodyI
       </main>
     );
   }
+  if (view === 'cloths') return <LabCloths state={bodyIn} />;
   if (view === 'designer') {
     // A9: the bride's flow end to end, on a SAMPLE seed (no network): measurements, fine-tune, the design steps.
     return (
@@ -500,6 +502,40 @@ const LAB_SURFACE_LOOKS: Record<(typeof LAB_SURFACE_FX)[number], Partial<GownCon
 };
 
 /** A SAMPLE fabric photo for the photo relief (drawn here, never a real shop's): a small jacquard of leaves on a fine rib, 8 cm square. */
+/**
+ * The Fabric step with a SAMPLE shop's own cloths (approved drawing build-sessions/gown-fabric-picker/drawing.html).
+ * &body= plain · pattern · loading · failed · none · unread. Sample shop, sample cloths; no network but the tile itself.
+ */
+function LabCloths({ state }: { state: string }) {
+  const [tileUrl, setTileUrl] = useState<string | null>(null);
+  const [reads, setReads] = useState(0);
+  useEffect(() => {
+    let url = '';
+    labSamplePhoto().toBlob((b) => { if (b) { url = URL.createObjectURL(b); setTileUrl(url); } });
+    return () => { if (url) URL.revokeObjectURL(url); };
+  }, []);
+  const type = startingGownConfig().fabric;
+  const colour = (id: string) => { const c = GOWN_COLOURS.find((x) => x.id === id && x.hex !== null)!; return { name: c.label as string, hex: c.hex as string }; };
+  const cloth = (id: string, name: string, code: string, tile: string | null, colours: string[]): GownShopCloth => ({ id, kind: 'fabric', name, code, typeId: type, thumbUrl: null, tileUrl: tile, tileCm: tile ? 8 : null, colours: colours.map(colour) });
+  // A slow tile (loading: the capture script holds this request open; by hand it reads as missing) and a missing one (failed).
+  const patternUrl = state === 'loading' ? '/dev/gown-maker-lab/slow-tile.webp' : state === 'failed' ? '/dev/gown-maker-lab/no-such-tile.webp' : tileUrl;
+  const cloths = [
+    cloth('00000000-0000-4000-8000-0000000000c1', 'Duchess Satin', 'DS-204', null, ['white', 'ivory', 'champagne']),
+    cloth('00000000-0000-4000-8000-0000000000c2', 'Sampaguita Jacquard', 'SJ-118', patternUrl, ['ivory', 'blush']),
+    cloth('00000000-0000-4000-8000-0000000000c3', 'Blush Charmeuse', 'BC-330', null, ['blush']),
+  ];
+  const picked = state === 'plain' ? cloths[0]!.id : state === 'none' || state === 'unread' ? null : cloths[1]!.id;
+  // "Couldn't read" clears on the second Try again, so the retry is seen to work.
+  const read: GownShopClothsRead = state === 'unread' && reads < 2 ? { status: 'unread' } : { status: 'ok', cloths: state === 'none' ? [] : cloths };
+  if ((state === 'pattern') && !tileUrl) return <main className="p-4" data-lab-view="cloths" />;
+  return (
+    <main className="mx-auto max-w-[1200px] p-4" data-lab-view="cloths" data-lab-cloths={state} data-lab-reads={reads}>
+      <GownDesigner seed={{ config: { ...startingGownConfig(), colour: 'ivory', fabricRef: picked }, body: startingGownBody() }} fabrics={GOWN_STOCK_FABRICS.map((f) => ({ id: f.id, label: f.label }))}
+        start="design" shopName="Tahi ni Carmina" shopCloths={{ read, onRetry: () => setReads((n) => n + 1) }} />
+    </main>
+  );
+}
+
 function labSamplePhoto(): HTMLCanvasElement {
   const W = 512, c = document.createElement('canvas');
   c.width = c.height = W;

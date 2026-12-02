@@ -167,8 +167,8 @@ function EventRow({ card }: { card: UnihomeEventCard }) {
   // "N need you" — only an invited row is quieter. `a-celebrated-card-is-not-scored.test.ts`.
   const scored = !invited && phase !== 'celebrated';
   // ✂ THE COUNT IS NEVER CUT (controller, 2 Dec 2026): at 375 px "YOU HELP · Jan 11 · 40 days · 4 need you" ran past
-  // the row and the ellipsis ate the figure ("4 need y…"). The line is two parts now: the lead (who · day · days)
-  // shrinks and ellipsises; the need part never shrinks, so the date gives way before the count does.
+  // the row and the ellipsis ate the figure ("4 need y…"). The line is two parts now: the lead (who · date) shrinks
+  // and ellipsises; the rest (· days · N need you) never shrinks, so the date gives way before the count does.
   const sub = (
     <span className={`${u.s} ${u.split}`}>
       <span className={u.lead}>
@@ -197,14 +197,14 @@ function EventRow({ card }: { card: UnihomeEventCard }) {
             Put away
           </>
         ) : null}
+      </span>
+      <span className={u.need}>
         {days && !invited ? (
           <>
             <Dot />
             <em className={u.em}>{days}</em>
           </>
         ) : null}
-      </span>
-      <span className={u.need}>
         {scored && typeof card.needYou === 'number' && card.needYou > 0 ? <Dot /> : null}
         {scored && card.needYou === 'unread' ? <Dot /> : null}
         {scored ? <NeedWords n={card.needYou} /> : null}

@@ -296,7 +296,7 @@
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-/* An event row's meta line is split in two: the lead (who · day · days) gives way first; the "N need you" part
+/* An event row's meta line is split in two: the lead (who · date) gives way first; the rest (· days · N need you)
    never shrinks, so the count is never cut. */
 .split {
   display: flex;

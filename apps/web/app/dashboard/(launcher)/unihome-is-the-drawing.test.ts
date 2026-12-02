@@ -268,9 +268,9 @@ test('8 · one fixture, one count: the event dashboard’s Today and My Home’s
   assert.equal(eventTodayNeedYou(t), 'unread');
 });
 
-test('9 · a row’s "N need you" is never cut: the lead gives way, the count part never shrinks (controller, 2 Dec)', () => {
+test('9 · a row’s "N need you" is never cut: who · date gives way, days · count never shrink (controller, 2 Dec)', () => {
   // At 375 px "YOU HELP · Jan 11 · 40 days · 4 need you" ran past the row and the one ellipsis on the whole
-  // line ate the figure ("4 need y…"). The count now sits in its own part after the lead.
+  // line ate the figure ("4 need y…"). Days and the count now sit in their own part after the lead (who · date).
   const v = view();
   const sub = v.slice(v.indexOf('const sub = ('), v.indexOf('const face = ('));
   assert.ok(sub.length > 0, 'The row’s meta line moved; re-aim this guard to it.');
@@ -280,7 +280,8 @@ test('9 · a row’s "N need you" is never cut: the lead gives way, the count pa
   assert.ok(sub.includes('className={`${u.s} ${u.split}`}'), 'The row’s meta line is no longer the split line.');
   assert.ok(lead >= 0 && need > lead, 'The row’s meta line lost its two parts (lead, then the count).');
   assert.ok(words > need, '"N need you" left the part that never shrinks, so the ellipsis can eat it again.');
-  assert.ok(sub.indexOf('{days && !invited ? (') < need, 'The days moved into the count’s part.');
+  const daysAt = sub.indexOf('{days && !invited ? (');
+  assert.ok(daysAt > need && daysAt < words, 'The days left the part that never shrinks (only who · date gives way).');
 
   const c = css();
   const rule = (name: string) => c.match(new RegExp(`\\.${name} \\{([^}]*)\\}`))?.[1] ?? '';

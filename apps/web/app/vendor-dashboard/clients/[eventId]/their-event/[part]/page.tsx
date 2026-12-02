@@ -28,7 +28,7 @@ import { PART_BODY_PARTS, TheirEventPartBody } from '../../_components/their-eve
 type Brief = {
   stage: 'booked' | 'inquiry' | 'requested';
   event: { display_name: string | null; event_date: string | null; venue_name: string | null };
-  pax: { invited: number; attending: number; maybe: number; pending: number; declined: number };
+  pax: { invited: number; attending: number; maybe: number; pending: number; declined: number; to_invite?: number };
   monogram: { custom_svg: string | null };
   timeline: { label: string; block_type: string; start_at: string | null; end_at: string | null; location: string | null }[];
   seat_plan: { table_count: number };

@@ -1,136 +1,95 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import {
-  ArrowRight,
-  ArrowUpRight,
-  ChevronRight,
-  HeartHandshake,
-  Plus,
-  Search,
-  Settings,
-  Store,
-} from 'lucide-react';
+import { ChevronRight, Plus, Users } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
-import { CollapsingTop } from '@/app/_components/collapsing-top/collapsing-top';
-import { AccountSwitcher } from '@/app/_components/account-switcher/account-switcher';
 import type { SwitcherData } from '@/app/_components/account-switcher/get-switcher-data';
-import { DiscoverEventCover } from '@/app/_components/frontdoor/discover-event-cover';
-import { ProfileHeader, PROFILE_HEADER_CSS, profileInitials } from '@/app/u/_components/profile-header';
-import { PenLine } from 'lucide-react';
-import { pictureFrameStyle } from '@/lib/picture-frame';
+import { MEMORIES_HOME, peopleHomeHref } from '@/lib/home-segments';
+import { HOME_GEAR_HANDLE_HREF } from '@/lib/home-gear';
 import type { HomeHandle } from '@/lib/home-profile.server';
-import { MEMORIES_HOME, PEOPLE_HOME, peopleHomeHref } from '@/lib/home-segments';
-import { discoverFollowingHref } from '@/lib/discover-pin';
-import { discoverSupplierHref } from '@/lib/discover-suppliers';
 import { stanceLabel } from '@/lib/event-board';
 import { formatCount } from '@/lib/format-number';
-import {
-  UNIHOME_EVENTS_ALL,
-  UNIHOME_TOP_ID,
-  type UnihomeDiscover,
-  type UnihomeEventCard,
-  type UnihomeEvents,
-  type UnihomeMemories,
-  type UnihomePeople,
-  type UnihomeShop,
+import type {
+  UnihomeEventCard,
+  UnihomeEvents,
+  UnihomeMemories,
+  UnihomePeople,
+  UnihomeShop,
+  YoursNeedYou,
+  YoursShow,
+  YoursSort,
 } from '@/lib/unihome';
 import { EventScene } from './event-scene';
 import { EventCardMenu } from './event-card-menu';
-import { UnihomeJump } from './unihome-jump';
-import { UnihomeHubButton } from './unihome-hub-button';
+import { YoursList } from './yours-list';
+import { HomeGearSheet } from './home-gear-sheet';
 import u from './unihome.module.css';
 
 /**
- * unihome.tsx — 🏠 UNIHOME v5, THE ACCOUNT'S ONE HOME (owner-approved 23 Nov 2026, DECISION_LOG "UNIHOME v5 APPROVED";
- * drawing `prototypes/one_profile_page_2026-11-23/unihome-v5.html`, specs 7e314b06).
+ * unihome.tsx — 🏠 MY HOME, SIMPLER: "YOURS" (owner said yes to all 10, DECISION_LOG 2026-12-02 "MY HOME SIMPLER: YES
+ * TO ALL 10"; drawing approved the same day, "MY HOME SIMPLER DRAWING APPROVED", `prototypes/my_home_simpler_2026-12-02/`
+ * v2, specs f7727b35 — frames 1 · 2 · 3 · 6).
  *
- *   your profile (⚙ beside your name) → the six jump icons, which stay at the top → Events · Shop · People · Memories ·
- *   Discover on ONE scroll, each with "See all →" to its full page → "Create an event", labelled, floating bottom
- *   right on a phone (the top of the rail on a computer).
+ *   the name line → the soonest event's photo (days · N need you · N coming) → the shop row, ALWAYS first under the
+ *   photo ("6 new · 2 of 3 cards online", owner 2 Dec) → one quiet row per event, any event happening today on top,
+ *   then soonest first → the floating "Create an event". Show & sort (the sliders) holds Search, Show, Worth planning
+ *   and Sort; past events leave the main list.
  *
- * What it REMOVES from the Home before it (all listed in the drawing's Notes): the `Events ▾` pinned row
- * (`home-pin.tsx` → PinnedRow → PickMenu), the bottom bar (`account-bottom-nav.tsx`) — hidden while this page is on
- * screen (`unihome.module.css`) — and the one-section-at-a-time swap. The round photo at the top right STAYS on Home
- * (owner 24 Nov 2026: "just return the profile icon on the upper right"). The
- * full section pages are unchanged and one tap away (`?seg=events|people|shop|memories`).
+ * Q3: a row's tap opens that event's dashboard; its ⋯ opens Hub · Chat · Memories · Publish Story · Put away. An
+ * invited row opens its Event Hub. Q7: the shop's cover, VERIFIED and stats left Home (the shop's own pages keep them).
+ *
+ * What it REMOVES from Unihome v5 (23 Nov, retired): the tall profile head, the six jump icons, the big photo cards
+ * (only the soonest keeps its photo), the "New event" tile, the Shop quick view, the People · Memories · Discover parts,
+ * and the rule that hid the bottom bar on Home.
  *
  * A VIEW, NOT A READER: the Home page reads everything in one batched wait and hands it here as plain data (so the
- * dev lab can draw it with sample data). Every `null` is "couldn't read" and is drawn as such — never 0, never empty.
+ * dev lab can draw it with sample data). Every `null` / 'unread' is "couldn't read" and is drawn as such.
  * 🔒 app/dashboard/(launcher)/unihome-is-the-drawing.test.ts
  */
 
 export type UnihomeViewProps = {
-  me: { name: string; photoUrl: string | null; photoFrame: SwitcherData['photoFrame'] | null };
-  handle: HomeHandle;
-  /** The public page's host as a person would type it ("setnayan.com"). */
-  host: string;
-  /** For ⚙ — the shipped account sheet. null = the switcher read failed: ⚙ goes to Profile & settings instead. */
+  me: { name: string };
+  /** The photo and the shops for ⚙ My Home. null = the switcher read failed: ⚙ still opens, with no Shops section read. */
   switcher: SwitcherData | null;
+  /** ⚙ › Profile's @handle and Public page (`readHomeHandle`). null/absent = not read: the sheet says so, never a blank. */
+  handle?: HomeHandle | null;
+  /** The public page's host, as a person would type it ("setnayan.com"). */
+  publicAddress?: string;
   events: UnihomeEvents;
   shop: UnihomeShop;
   people: UnihomePeople;
   memories: UnihomeMemories;
-  discover: UnihomeDiscover;
-  /** "Incoming requests" — the board's own block, drawn at the top of Events only while one waits. */
+  /** "Incoming requests" — the board's own block, drawn above the list only while one waits. */
   incoming?: ReactNode;
+  /** The view the address asked for (`?show=` · `?sort=` · `?q=`). */
+  initial: { show: YoursShow; sort: YoursSort; q: string };
 };
 
-/* ── small shared pieces ─────────────────────────────────────────────────────────────────────────────────────── */
+/* ── the words ───────────────────────────────────────────────────────────────────────────────────────────────── */
 
-function SecHead({ id, title, tally, see }: { id: string; title: string; tally?: string | null; see?: string | null }) {
+/** "16 days" · "Tomorrow" · "Today" — the countdown's own figure, short. null = no date ahead. */
+function daysWord(daysLeft: number | null): string | null {
+  if (daysLeft === null || daysLeft < 0) return null;
+  if (daysLeft === 0) return 'Today';
+  if (daysLeft === 1) return 'Tomorrow';
+  return `${formatCount(daysLeft)} days`;
+}
+
+/** "39 need you" (accented) · "Couldn't read Today" (said) · nothing when not measured or zero. */
+function NeedWords({ n }: { n: YoursNeedYou }) {
+  if (n === 'unread') return <span data-yours-need="unread">Couldn’t read Today</span>;
+  if (typeof n !== 'number' || n <= 0) return null;
   return (
-    <div className={u.sh}>
-      <h2 id={id}>{title}</h2>
-      {tally ? <span className={u.cnt}>{tally}</span> : <span className={u.grow} />}
-      {see ? (
-        <Link href={see} className={u.see} aria-label={`See all ${title.toLowerCase()}`}>
-          See all →
-        </Link>
-      ) : null}
-    </div>
+    <em className={u.em} data-yours-need={n}>
+      {formatCount(n)} need you
+    </em>
   );
 }
 
-function HairRow({
-  href,
-  title,
-  sub,
-  right,
-  hot = false,
-  first = false,
-  data,
-}: {
-  href: string;
-  title: string;
-  sub?: string | null;
-  right?: ReactNode;
-  hot?: boolean;
-  first?: boolean;
-  data?: string;
-}) {
-  return (
-    <Link href={href} className={`${u.hr} ${first ? u.hrFirst : ''}`} data-unihome-row={data}>
-      <span className={u.hrL}>
-        <span className={`${u.hrT} ${hot ? u.hot : ''}`}>{title}</span>
-        {sub ? <span className={u.hrS}>{sub}</span> : null}
-      </span>
-      <span className={u.hrR}>
-        {right}
-        <ChevronRight className={u.chev} strokeWidth={2} aria-hidden />
-      </span>
-    </Link>
-  );
+function Dot() {
+  return <span aria-hidden> · </span>;
 }
 
-function Pen({ href, label }: { href: string; label: string }) {
-  return (
-    <Link href={href} className="uprof-pen" aria-label={label} data-home-pen={label}>
-      <PenLine strokeWidth={1.9} aria-hidden />
-    </Link>
-  );
-}
-
-/* ── Events ──────────────────────────────────────────────────────────────────────────────────────────────────── */
+/* ── the pieces ──────────────────────────────────────────────────────────────────────────────────────────────── */
 
 function Scene({ card }: { card: UnihomeEventCard }) {
   return (
@@ -144,44 +103,163 @@ function Scene({ card }: { card: UnihomeEventCard }) {
   );
 }
 
-/**
- * An event you organise or help with. 📋 THE CARD IS THE MENU'S BUTTON (owner-approved 25 Nov 2026, final-check brief
- * Add 40; drawing `build-sessions/final-check/drawings/event-card-menu.html`): a tap on the card, its ⋯, a long-press or
- * a right-click opens Open Dashboard · Open your Event Hub · Open Chat · Open your Memories · Publish Story · Delete
- * Event. It replaces the Dashboard · Event Hub · trash buttons that sat under the card (Unihome v5). Delete is the
- * shipped flow inside the same menu — organisers only.
- */
-function EventCard({ card }: { card: UnihomeEventCard }) {
-  const cover = (
-    <span className={u.cover}>
-      <Scene card={card} />
-      <span className={u.stance}>
-        <HeartHandshake strokeWidth={2.25} aria-hidden />
-        {stanceLabel(card.stance)}
+/** The soonest event you organise or help with: its photo, then days · N need you · N coming. */
+function Hero({ card }: { card: UnihomeEventCard }) {
+  const today = card.daysLeft === 0;
+  const body = (
+    <span className={u.hero} data-yours-hero={card.stance}>
+      <span className={u.heroImg} aria-hidden>
+        <Scene card={card} />
+      </span>
+      <span className={u.tagc}>{stanceLabel(card.stance)}</span>
+      <span className={u.heroIn}>
+        <span className={u.hk}>
+          {card.kind}
+          {card.day ? ` · ${card.day}` : ''}
+        </span>
+        <span className={u.hnm}>{card.title}</span>
+        <span className={u.hn}>
+          {today ? (
+            <span data-yours-hero-num="day">
+              <b>Today is the day</b>
+            </span>
+          ) : card.daysLeft !== null ? (
+            <span data-yours-hero-num="days">
+              <b>{formatCount(card.daysLeft)}</b>
+              {card.daysLeft === 1 ? 'day' : 'days'}
+            </span>
+          ) : (
+            <span data-yours-hero-num="days">
+              <b>—</b>Date to be set
+            </span>
+          )}
+          {typeof card.needYou === 'number' && card.needYou > 0 ? (
+            <span className={u.hu} data-yours-hero-num="need">
+              <b>{formatCount(card.needYou)}</b>need you
+            </span>
+          ) : card.needYou === 'unread' ? (
+            <span data-yours-hero-num="need">
+              <b>—</b>Couldn’t read Today
+            </span>
+          ) : null}
+          {typeof card.coming === 'number' ? (
+            <span data-yours-hero-num="coming">
+              <b>{formatCount(card.coming)}</b>coming
+            </span>
+          ) : card.coming === 'unread' ? (
+            <span data-yours-hero-num="coming">
+              <b>—</b>Couldn’t read guests
+            </span>
+          ) : null}
+        </span>
       </span>
     </span>
   );
-  const words = (
-    <>
-      <span className={u.poK}>{card.kind}</span>
-      <h3 className={u.poT}>{card.title}</h3>
-      <span className={u.poS}>{card.when}</span>
-      {card.countdown || card.progress ? (
-        <span className={u.poM}>
-          {card.countdown ? <span className={u.hot}>{card.countdown}</span> : null}
-          {card.countdown && card.progress ? ' · ' : null}
-          {card.progress}
+  return <Pressable card={card} body={body} place="hero" />;
+}
+
+/** One quiet row: the cover as the thumbnail, the name, then the day · days · N need you. */
+function EventRow({ card }: { card: UnihomeEventCard }) {
+  const invited = card.stance === 'invited';
+  const phase = card.facts.phase;
+  const days = phase === 'today' || phase === 'ahead' ? daysWord(card.daysLeft) : null;
+  // A CELEBRATED ROW IS NEVER SCORED (owner 2026-08-24, kept from the board): the day happened, so it carries no
+  // "N need you" — only an invited row is quieter. `a-celebrated-card-is-not-scored.test.ts`.
+  const scored = !invited && phase !== 'celebrated';
+  // ✂ THE COUNT IS NEVER CUT (controller, 2 Dec 2026): at 375 px "YOU HELP · Jan 11 · 40 days · 4 need you" ran past
+  // the row and the ellipsis ate the figure ("4 need y…"). The line is two parts now: the lead (who · date) shrinks
+  // and ellipsises; the rest (· days · N need you) never shrinks, so the date gives way before the count does.
+  const sub = (
+    <span className={`${u.s} ${u.split}`}>
+      <span className={u.lead}>
+        {card.stance === 'helper' ? (
+          <>
+            <span className={u.whoTag}>You help</span>
+            <Dot />
+          </>
+        ) : null}
+        {card.day ?? 'Date to be set'}
+        {invited ? (
+          <>
+            <Dot />
+            You’re invited
+          </>
+        ) : null}
+        {phase === 'celebrated' ? (
+          <>
+            <Dot />
+            Celebrated
+          </>
+        ) : null}
+        {phase === 'putaway' ? (
+          <>
+            <Dot />
+            Put away
+          </>
+        ) : null}
+      </span>
+      <span className={u.need}>
+        {days && !invited ? (
+          <>
+            <Dot />
+            <em className={u.em}>{days}</em>
+          </>
+        ) : null}
+        {scored && typeof card.needYou === 'number' && card.needYou > 0 ? <Dot /> : null}
+        {scored && card.needYou === 'unread' ? <Dot /> : null}
+        {scored ? <NeedWords n={card.needYou} /> : null}
+      </span>
+    </span>
+  );
+  const face = (
+    <span className={u.yr}>
+      <span className={u.th} aria-hidden>
+        <Scene card={card} />
+      </span>
+      <span className={u.tx}>
+        <span className={u.t}>{card.title}</span>
+        {sub}
+      </span>
+      {/* Room for the ⋯ (a sibling of the link, never inside it); an invited row ends in its chevron. */}
+      {card.menu && card.dashboardHref ? <span className={u.dotsRoom} aria-hidden /> : <ChevronRight className={u.chev} strokeWidth={2} aria-hidden />}
+    </span>
+  );
+  if (card.menu && card.dashboardHref) return <Pressable card={card} body={face} place="row" />;
+  // Invited: the row is the Event Hub (the shipped rule: only when guests can open it). With no hub yet it is a fact,
+  // not a door — no chevron that leads nowhere.
+  if (card.hubUrl) {
+    return (
+      <a href={card.hubUrl} className={u.rowLink} data-yours-hub-row="" data-full-load="">
+        {face}
+      </a>
+    );
+  }
+  return (
+    <div className={u.rowLink} data-yours-static-row="">
+      <span className={u.yr}>
+        <span className={u.th} aria-hidden>
+          <Scene card={card} />
         </span>
-      ) : null}
-    </>
+        <span className={u.tx}>
+          <span className={u.t}>{card.title}</span>
+          {sub}
+        </span>
+      </span>
+    </div>
   );
-  const body = (
-    <article className={`${u.ecard} ${u.dgrid2}`} data-unihome-event={card.stance} aria-label={card.title}>
-      {cover}
-      <div className={u.dright}>{words}</div>
-    </article>
-  );
-  if (!card.menu || !card.dashboardHref) return body;
+}
+
+/** The row (or the photo) is the dashboard; its ⋯ is the menu (frame 2). */
+function Pressable({ card, body, place }: { card: UnihomeEventCard; body: ReactNode; place: 'hero' | 'row' }) {
+  if (!card.menu || !card.dashboardHref) {
+    return card.dashboardHref ? (
+      <Link href={card.dashboardHref} className={u.rowLink}>
+        {body}
+      </Link>
+    ) : (
+      <>{body}</>
+    );
+  }
   return (
     <EventCardMenu
       trigger="card"
@@ -195,411 +273,177 @@ function EventCard({ card }: { card: UnihomeEventCard }) {
         stance: stanceLabel(card.stance),
         dashboardHref: card.dashboardHref,
         menu: card.menu,
+        place,
       }}
     />
   );
 }
 
-/** An event you're invited to — Event Hub only. */
-function InvitedRow({ card }: { card: UnihomeEventCard }) {
-  return (
-    <div className={u.irow} data-unihome-event="invited">
-      <span className={u.thumb} aria-hidden>
-        <Scene card={card} />
+/** The shop row — always first under the photo. Owner: "Your shop · N new · X of Y cards online". */
+function ShopRow({ shop }: { shop: UnihomeShop }): ReactNode {
+  if (shop.kind === 'create' || shop.kind === 'none') return null;
+  const mark =
+    shop.kind === 'unread' ? null : (
+      <span className={`${u.th} ${u.lg}`} aria-hidden>
+        {shop.logoUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={shop.logoUrl} alt="" />
+        ) : (
+          shop.initials
+        )}
       </span>
-      <span className={u.hrL}>
-        <span className={u.tagw}>You’re invited</span>
-        <span className={u.hrT}>{card.title}</span>
-        <span className={u.hrS}>{card.when}</span>
+    );
+  const sub =
+    shop.kind === 'unread' ? (
+      <span className={u.s} role="alert">
+        Couldn’t read your shop just now. Nothing has changed.
       </span>
-      {card.hubUrl ? <UnihomeHubButton href={card.hubUrl} eventName={card.title} small /> : null}
-    </div>
-  );
-}
-
-function NewEventTile() {
-  return (
-    <Link href="/dashboard/create-event" className={u.addtile} data-tour="create-event" data-unihome-new-event="">
-      <span className={u.addmark} aria-hidden>
-        <Plus strokeWidth={2} />
+    ) : shop.kind === 'helper' ? (
+      <span className={u.s}>You help in this shop</span>
+    ) : (
+      <span className={u.s}>
+        Your shop
+        <Dot />
+        {shop.newCount === null ? (
+          <span data-yours-shop-new="unread">Couldn’t read what’s new</span>
+        ) : shop.newCount > 0 ? (
+          <em className={u.em} data-yours-shop-new={shop.newCount}>
+            {formatCount(shop.newCount)} new
+          </em>
+        ) : (
+          <span data-yours-shop-new="0">Nothing new</span>
+        )}
+        <Dot />
+        {shop.cards ? `${formatCount(shop.cards.online)} of ${formatCount(shop.cards.cards)} cards online` : 'Couldn’t count your cards'}
       </span>
-      <span className={u.addT}>
-        <b>New event</b>
-      </span>
-    </Link>
-  );
-}
-
-function EventsPart({ events, incoming }: { events: UnihomeEvents; incoming?: ReactNode }) {
-  const { cards, invited, counts, worth, more } = events;
-  const nothing = cards.length === 0 && invited.length === 0;
-  const tally = counts
-    ? [counts.planning > 0 ? `${formatCount(counts.planning)} planning` : null, counts.celebrated > 0 ? `${formatCount(counts.celebrated)} celebrated` : null]
-        .filter(Boolean)
-        .join(' · ') || null
-    : 'Couldn’t count your events';
-  const hasMore = more > 0 || (counts?.celebrated ?? 0) > 0 || !nothing;
+    );
   return (
-    <section id="events" aria-labelledby="unihome-events" className={u.part} data-unihome-part="events">
-      <SecHead id="unihome-events" title="Events" tally={tally} see={hasMore ? UNIHOME_EVENTS_ALL : null} />
-      {incoming}
-      {cards.map((c) => (
-        <EventCard key={c.key} card={c} />
-      ))}
-      {invited.length > 0 ? (
-        <div>
-          {invited.map((c) => (
-            <InvitedRow key={c.key} card={c} />
-          ))}
-        </div>
-      ) : null}
-      <NewEventTile />
-      {nothing && counts && counts.celebrated === 0 && worth === null ? null : (
-        <div>
-          <HairRow
-            first
-            href={`${UNIHOME_EVENTS_ALL}#worth-planning`}
-            title="Worth planning"
-            right={worth === 'unread' ? 'Couldn’t read' : worth ? `${worth.label} · ${worth.day}` : null}
-            data="worth-planning"
-          />
-          <HairRow
-            href={`${UNIHOME_EVENTS_ALL}#finished`}
-            title="Celebrated"
-            right={counts ? formatCount(counts.celebrated) : 'Couldn’t count'}
-            data="celebrated"
-          />
-        </div>
-      )}
-    </section>
-  );
-}
-
-/* ── Shop ────────────────────────────────────────────────────────────────────────────────────────────────────── */
-
-function CreateShopTile() {
-  return (
-    <Link href="/open-shop" className={`${u.addtile} ${u.shopadd}`} data-unihome-open-shop="">
-      <span className={u.addmark} aria-hidden>
-        <Store strokeWidth={1.9} />
-        <span className={u.plusdot}>
-          <Plus strokeWidth={2.6} />
+    <Link href="/vendor-dashboard" className={u.rowLink} data-yours-shop={shop.kind}>
+      <span className={u.yr}>
+        {mark ?? (
+          <span className={`${u.th} ${u.lg}`} aria-hidden>
+            ·
+          </span>
+        )}
+        <span className={u.tx}>
+          <span className={u.t}>{shop.kind === 'unread' ? 'Your shop' : shop.name}</span>
+          {sub}
         </span>
+        <ChevronRight className={u.chev} strokeWidth={2} aria-hidden />
       </span>
-      <span className={u.addT}>
-        <b>Create your own shop</b>
-        <span className={u.hrS}>Run the business you already have.</span>
-      </span>
-      <ChevronRight className={u.chev} strokeWidth={2} aria-hidden />
     </Link>
   );
 }
 
-function ShopPart({ shop }: { shop: UnihomeShop }) {
-  if (shop.kind === 'unread') {
-    return (
-      <section id="shop" aria-labelledby="unihome-shop" className={u.part} data-unihome-part="shop" data-unihome-shop="unread">
-        <SecHead id="unihome-shop" title="Shop" />
-        <p role="alert" className={u.line}>Couldn’t read your shop just now. Nothing has changed — reload in a moment.</p>
-      </section>
-    );
-  }
-  if (shop.kind === 'none') {
-    // No shop, and the account may not open one (or the shops read was refused — a duplicate shop is permanent).
-    return (
-      <section id="shop" aria-labelledby="unihome-shop" className={u.part} data-unihome-part="shop" data-unihome-shop="none">
-        <SecHead id="unihome-shop" title="Shop" />
-        <p className={u.line}>Shops on Setnayan are run by suppliers. Yours shows here once you have one.</p>
-      </section>
-    );
-  }
+/** "N people are asking to connect" — only while above 0 (frame 1's rows that come and go). */
+function AskingRow({ asking }: { asking: number | null }): ReactNode {
+  if (typeof asking !== 'number' || asking <= 0) return null;
   return (
-    <section id="shop" aria-labelledby="unihome-shop" className={u.part} data-unihome-part="shop" data-unihome-shop={shop.kind}>
-      <SecHead id="unihome-shop" title="Shop" />
-      {shop.kind === 'create' ? <CreateShopTile /> : null}
-      {shop.kind === 'helper' ? (
-        <>
-          <HairRow first href="/vendor-dashboard" title={shop.name} sub="You help in this shop" data="helper-shop" />
-          {shop.canOpenShop ? <CreateShopTile /> : null}
-        </>
-      ) : null}
-      {shop.kind === 'owner' ? (
-        <div className={u.shop} data-unihome-shop-view="">
-          <Link href="/vendor-dashboard" className={u.cover} tabIndex={-1} aria-hidden>
-            {shop.coverUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={shop.coverUrl} alt="" className={u.img} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
-            ) : null}
-          </Link>
-          <div className={u.shopId}>
-            <span className={u.logo} aria-hidden>
-              {shop.logoUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={shop.logoUrl} alt="" />
-              ) : (
-                shop.initials
-              )}
-            </span>
-            <span className={u.shopNm}>
-              <b>{shop.name}</b>
-              <span className={u.tagline}>
-                {shop.verified === true ? <span className={`${u.tagw} ${u.tagOk}`}>Verified</span> : null}
-                {shop.verified === false ? <span className={`${u.tagw} ${u.tagG}`}>Unverified</span> : null}
-                {shop.publicHref ? (
-                  <Link href={shop.publicHref} className={u.vp} data-unihome-view-page="">
-                    View page
-                    <ArrowUpRight strokeWidth={2} aria-hidden />
-                  </Link>
-                ) : null}
-              </span>
-            </span>
-          </div>
-          <div className={u.stats}>
-            <span className={u.stat} data-unihome-stat="new">
-              <b>{shop.newCount === null ? '—' : formatCount(shop.newCount)}</b>
-              <span>{shop.newCount === null ? 'Couldn’t read what’s new' : 'new for your shop'}</span>
-            </span>
-            <span className={u.stat} data-unihome-stat="cards">
-              <b>{shop.cards ? `${formatCount(shop.cards.online)} of ${formatCount(shop.cards.cards)}` : '—'}</b>
-              <span>{shop.cards ? 'service cards online' : 'Couldn’t count your cards'}</span>
-            </span>
-          </div>
-          <Link href="/vendor-dashboard" className={u.supbtn} data-unihome-shop-door="">
-            Open shop dashboard
-            <ArrowRight strokeWidth={2} aria-hidden />
-          </Link>
-        </div>
-      ) : null}
-    </section>
+    <Link href={peopleHomeHref({ view: 'requests' })} className={u.rowLink} data-yours-asking={asking}>
+      <span className={u.yr}>
+        <span className={u.th} aria-hidden>
+          <Users strokeWidth={1.9} />
+        </span>
+        <span className={u.tx}>
+          <span className={`${u.t} ${u.sans}`}>
+            {formatCount(asking)} {asking === 1 ? 'person is' : 'people are'} asking to connect
+          </span>
+        </span>
+        <ChevronRight className={u.chev} strokeWidth={2} aria-hidden />
+      </span>
+    </Link>
   );
 }
 
-/* ── People ──────────────────────────────────────────────────────────────────────────────────────────────────── */
-
-function PeoplePart({ people }: { people: UnihomePeople }) {
-  const asking = typeof people.asking === 'number' && people.asking > 0 ? people.asking : null;
-  const faces = people.faces ?? [];
+/** Frame 6: "Plan your first event", then Your photos when Memories holds anything. */
+function EmptyDoors({ memories }: { memories: UnihomeMemories }) {
   return (
-    <section id="people" aria-labelledby="unihome-people" className={u.part} data-unihome-part="people">
-      <SecHead id="unihome-people" title="People" see={PEOPLE_HOME} />
-      {asking !== null ? (
-        <HairRow first hot href={peopleHomeHref({ view: 'requests' })} title={`${formatCount(asking)} asking you`} data="asking" />
-      ) : null}
-      {faces.length > 0 ? (
-        <div className={u.faces}>
-          {faces.map((f) => (
-            <Link key={f.key} href={f.href} className={u.fc}>
-              <span className={u.av} aria-hidden>
-                {f.photoUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={f.photoUrl} alt="" />
-                ) : (
-                  f.initials
-                )}
-              </span>
-              <span>{f.name}</span>
-            </Link>
-          ))}
-          <Link href={PEOPLE_HOME} className={u.fc} data-unihome-find="">
-            <span className={u.fcAdd} aria-hidden>
-              <Plus strokeWidth={2} />
-            </span>
-            <span>Find</span>
-          </Link>
-        </div>
-      ) : (
-        <>
-          <HairRow first={asking === null} href={PEOPLE_HOME} title="Find or invite your people" data="find-people" />
-        </>
-      )}
-    </section>
-  );
-}
-
-/* ── Memories ────────────────────────────────────────────────────────────────────────────────────────────────── */
-
-function MemoriesPart({ memories }: { memories: UnihomeMemories }) {
-  return (
-    <section id="memories" aria-labelledby="unihome-memories" className={u.part} data-unihome-part="memories">
-      <SecHead id="unihome-memories" title="Memories" see={MEMORIES_HOME} />
-      {memories === null ? (
-        <p className={u.line}>We couldn’t read your albums just now. Your photos are safe; try again in a moment.</p>
-      ) : memories.length === 0 ? (
-        <p className={u.line}>No photos yet.</p>
-      ) : (
-        <div className={u.shelf}>
-          {memories.map((m) => (
-            <Link key={m.key} href={m.href} className={u.st}>
-              <span className={u.stImg}>
+    <div data-yours-doors="">
+      <Link href="/dashboard/create-event" className={u.door} data-yours-first-event="">
+        <span className={u.di} aria-hidden>
+          <Plus strokeWidth={2} />
+        </span>
+        <b className={u.doorT}>Plan your first event</b>
+        <ChevronRight className={u.chev} strokeWidth={2} aria-hidden />
+      </Link>
+      {memories && memories !== 'none' ? (
+        <div className={u.ylist}>
+          <Link href={MEMORIES_HOME} className={u.rowLink} data-yours-photos="">
+            <span className={u.yr}>
+              <span className={u.th} aria-hidden>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={m.photoUrl} alt="" loading="lazy" className={u.img} style={{ width: '100%', height: '100%' }} />
+                <img src={memories.photoUrl} alt="" loading="lazy" />
               </span>
-              <span className={u.stT}>{m.title}</span>
-              {m.sub ? <span className={u.stS}>{m.sub}</span> : null}
-            </Link>
-          ))}
+              <span className={u.tx}>
+                <span className={u.t}>Your photos</span>
+                <span className={u.s}>Memories from your celebrated events</span>
+              </span>
+              <ChevronRight className={u.chev} strokeWidth={2} aria-hidden />
+            </span>
+          </Link>
         </div>
-      )}
-    </section>
-  );
-}
-
-/* ── Discover ────────────────────────────────────────────────────────────────────────────────────────────────── */
-
-function DiscoverPart({ discover }: { discover: UnihomeDiscover }) {
-  const { upcoming, suppliers } = discover;
-  return (
-    <section id="discover" aria-labelledby="unihome-discover" className={`${u.part} ${u.disc}`} data-unihome-part="discover">
-      <div className={u.discH}>
-        <h2 id="unihome-discover">Discover</h2>
-        <ActionButton tone="neutral" iconOnly icon={<Search aria-hidden />} label="Search" name="Search events, people and suppliers" href="/dashboard/search" />
-      </div>
-      {upcoming ? (
-        <>
-          <div className={u.sh}>
-            <h3>Upcoming from people you follow</h3>
-            <span className={u.grow} />
-            <Link href={discoverFollowingHref(true)} className={u.see} aria-label="See all upcoming from people you follow">
-              See all →
-            </Link>
-          </div>
-          {upcoming.status === 'unavailable' ? (
-            <p className={u.line}>We couldn’t check who you follow just now. This does not mean nothing is coming up.</p>
-          ) : upcoming.items.length === 0 ? (
-            <HairRow first href={discoverFollowingHref(true)} title="No events from people you follow" data="follow-people" />
-          ) : (
-            <div className={u.shelf}>
-              {upcoming.items.map((c) => (
-                <Link key={c.key} href={c.href} className={`${u.st} ${u.stWide}`}>
-                  <span className={u.stImg} aria-hidden>
-                    <DiscoverEventCover card={c} />
-                  </span>
-                  <span className={u.stT}>{c.title}</span>
-                  <span className={u.stS}>{c.datePlate}</span>
-                </Link>
-              ))}
-            </div>
-          )}
-        </>
       ) : null}
-      <div className={u.sh}>
-        <h3>Suppliers</h3>
-        <span className={u.meta}>verified only</span>
-        <span className={u.grow} />
-        <Link href={discoverSupplierHref(new URLSearchParams({ verified: '1' }))} className={u.see} aria-label="See all verified suppliers">
-          See all →
-        </Link>
-      </div>
-      {suppliers === null ? (
-        <p className={u.line}>We couldn’t load suppliers just now. Try again in a moment.</p>
-      ) : suppliers.length === 0 ? (
-        <p className={u.line}>Verified suppliers show here as they join.</p>
-      ) : (
-        <div className={u.shelf}>
-          {suppliers.map((s) => (
-            <Link key={s.key} href={s.href} className={u.st}>
-              <span className={u.stImg}>
-                {/* R3 (owner 27 Nov): a shop with no photo of its own draws a plain shop mark — never a stock photo passed off as theirs. */}
-                {s.sample ? (
-                  <span className={u.noCover} aria-hidden>
-                    <Store strokeWidth={1.6} />
-                  </span>
-                ) : (
-                  /* eslint-disable-next-line @next/next/no-img-element */
-                  <img src={s.coverUrl} alt="" loading="lazy" className={u.img} style={{ width: '100%', height: '100%' }} />
-                )}
-              </span>
-              <span className={u.stT}>{s.name}</span>
-              {s.sub ? <span className={u.stS}>{s.sub}</span> : null}
-            </Link>
-          ))}
-        </div>
-      )}
-    </section>
+    </div>
   );
 }
 
 /* ── the page ────────────────────────────────────────────────────────────────────────────────────────────────── */
 
-/** The jump row's height (R) — the drawing's 8 + 60 + 6 px plus its two hairlines. */
-const JUMP_H = 76;
-
 export function Unihome(props: UnihomeViewProps) {
-  const { me, handle, host, switcher, events, shop, people, memories, discover, incoming } = props;
-  const initials = profileInitials(me.name);
-  const photoStyle = pictureFrameStyle(me.photoFrame ?? null);
-  const shopNew = shop.kind === 'owner' ? shop.newCount : null;
+  const { me, switcher, events, shop, people, memories, incoming, initial, handle, publicAddress } = props;
+  const rows = events.rows;
+  // The photo: the first event ahead that you organise or help with, in the board's order (today's, then soonest).
+  const heroCard =
+    rows.find((r) => (r.facts.phase === 'today' || r.facts.phase === 'ahead') && r.stance !== 'invited' && r.dashboardHref) ?? null;
+  const shopRow = ShopRow({ shop });
   return (
     <div className={u.page} data-unihome="">
-      <style>{PROFILE_HEADER_CSS}</style>
-      <CollapsingTop
-        rowHeight={JUMP_H}
-        rowAtRest
-        data={{ 'unihome-top': '' }}
-        row={
-          <div className={u.jumpRow}>
-            <UnihomeJump me={{ photoUrl: me.photoUrl, initials, photoStyle }} marks={{ shop: shopNew, people: people.asking }} />
-          </div>
-        }
-      >
-        <div className={u.col} id={UNIHOME_TOP_ID}>
-          <div className={u.prof} data-home-profile="">
-            <ProfileHeader
-              layout="home"
-              photoSrc={me.photoUrl}
-              photoStyle={photoStyle}
-              initials={initials}
-              heading={me.name}
-              photoEdit={<Pen href="/dashboard/profile?tab=profile" label="Change photo and frame" />}
-              nameEdit={<Pen href="/dashboard/profile?tab=profile#display_name" label="Edit name" />}
-              handle={
-                handle.slug ? (
-                  <>
-                    @{handle.slug}
-                    <span className={u.hdot}> · </span>
-                    {/* The address and its "off" stay one unit: the address never breaks mid-word (it ends in "…" when
-                        it can't fit) and "· off" never lands alone on the next line (walkthrough 27 Nov, testnayan4). */}
-                    <span className={u.addr}>
-                      <Link href={`/u/${handle.slug}`} className={u.addrLink} data-home-public-page="">
-                        {host}/u/{handle.slug}
-                      </Link>
-                      {handle.publicOn === false ? <span className={u.addrOff}>&nbsp;· off</span> : null}
-                    </span>
-                  </>
-                ) : (
-                  <Link href="/dashboard/profile#url-slug" data-home-public-page="">
-                    Choose your @handle
-                  </Link>
-                )
-              }
-              rule={false}
+      <div className={u.col}>
+        <YoursList
+          who={me.name}
+          gear={
+            /* ⚙ MY HOME (Q6, frame 4): Profile · Public page · Shops · Your story. Billing, Appearance and the rest stay
+               behind the top-right photo (frame 5), so nothing lives in two places. */
+            <HomeGearSheet
+              me={{ name: me.name, photoUrl: switcher?.photoUrl ?? null, photoFrame: switcher?.photoFrame ?? null }}
+              handle={{ slug: handle?.slug ?? null, publicOn: handle?.publicOn ?? null }}
+              publicAddress={publicAddress ?? 'setnayan.com'}
+              shops={switcher}
             />
-            {switcher ? (
-              <AccountSwitcher data={switcher} trigger="gear" />
-            ) : (
-              <ActionButton tone="neutral" iconOnly icon={<Settings aria-hidden />} label="Settings" name="Profile & settings" href="/dashboard/profile" data-home-gear="" />
-            )}
-          </div>
-          {/* The row's seat: the jump icons (drawn by `CollapsingTop` over these R px) sit here at rest. */}
-          <div className={u.rowRoom} aria-hidden />
-        </div>
-      </CollapsingTop>
-
-      {/* ➕ CREATE AN EVENT — the one terracotta button on Home. A real button in the tab order RIGHT AFTER the icon
-          row (it follows the top in the page's order); it floats bottom right on a phone, and the computer's rail
-          carries the same door at its top. Opens the shipped New event sheet (`@modal/(.)create-event`). */}
-      <div className={u.create} data-unihome-create="">
-        <ActionButton href="/dashboard/create-event" tone="brand" main icon={<Plus aria-hidden />} label="Create an event" tour="create-event" />
+          }
+          hero={heroCard ? { key: heroCard.key, node: <Hero card={heroCard} /> } : null}
+          shopRow={shopRow}
+          shopCount={shopRow ? 1 : 0}
+          asking={AskingRow({ asking: people.asking })}
+          rows={rows.map((c) => ({ facts: c.facts, node: <EventRow key={c.key} card={c} /> }))}
+          counted={events.counted}
+          planning={events.planning}
+          worth={events.worth}
+          empty={<EmptyDoors memories={memories} />}
+          incoming={
+            <>
+              {/* 🔗 Said ONCE: the username Setnayan made from their name (`readHomeHandle` stamps it seen on this render),
+                  on the face — never only inside the closed ⚙. */}
+              {handle?.slug && handle.justMade ? (
+                <p className={u.made} data-home-username-made="">
+                  We made @{handle.slug} from your name.{' '}
+                  <Link href={HOME_GEAR_HANDLE_HREF} className="inline-flex min-h-11 items-center underline">
+                    Change it
+                  </Link>
+                </p>
+              ) : null}
+              {incoming}
+            </>
+          }
+          initial={initial}
+        />
       </div>
 
-      <div className={u.col}>
-        <EventsPart events={events} incoming={incoming} />
-        <ShopPart shop={shop} />
-        <PeoplePart people={people} />
-        <MemoriesPart memories={memories} />
-        <DiscoverPart discover={discover} />
+      {/* ➕ CREATE AN EVENT — the one terracotta button on Home. It floats bottom right above the bar on a phone; the
+          computer's rail carries the same door at its top. Opens the shipped New event sheet (`@modal/(.)create-event`). */}
+      <div className={u.create} data-unihome-create="">
+        <ActionButton href="/dashboard/create-event" tone="brand" main icon={<Plus aria-hidden />} label="Create an event" tour="create-event" />
       </div>
     </div>
   );
 }
-

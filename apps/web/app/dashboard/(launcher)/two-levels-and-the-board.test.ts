@@ -59,6 +59,10 @@ import {
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const LAUNCHER = resolve(HERE, '..', '..', '(hub)', 'dashboard', 'page.tsx');
+/** The Yours list (simpler My Home, 2 Dec 2026): its view, its list and its pure rules. */
+const VIEW = resolve(HERE, '_components', 'unihome.tsx');
+const LIST = resolve(HERE, '_components', 'yours-list.tsx');
+const UNIHOME_LIB = resolve(HERE, '..', '..', '..', 'lib', 'unihome.ts');
 const AUTOSURFACED = resolve(
   HERE,
   '..',
@@ -328,140 +332,48 @@ test('holding both memberships on one event resolves to the organiser', () => {
 });
 
 // ── 3 · THE CALLER — the launcher actually renders all of it ────────────────
+/*
+  ⚖ RE-AIMED 2 Dec 2026 (simpler My Home, drawing `prototypes/my_home_simpler_2026-12-02/`, owner DECISION_LOG
+  2026-12-02 "MY HOME SIMPLER: YES TO ALL 10"). The board's five shelves are ONE list now, Yours (frame 1). What each
+  check below held, and where it lives now:
+    · "every shelf, always" → every event lands on Yours in exactly one phase, and every phase has its own Show
+      (frame 3). ⚠ Celebrated events are no longer drawn at rest: they are under Show › Celebrated (and `#finished`
+      opens it). That is the drawing's call, and the 13 Aug "two always-present shelves" wording is superseded by it.
+    · the Untold card → the story page: retired here — Untold · Told moved to ⚙ › Your story (map card).
+    · "a card with nowhere to go SAYS SO": the row with no destination is drawn as a fact, never a dead door (no link,
+      no chevron); it says "You’re invited" but no longer the reason. Flagged in the hand-over.
+    · the stance, the one door derivation, and the invited memberships: unchanged, on the Yours row.
+*/
 
 test('the launcher renders EVERY shelf, always', () => {
-  const src = launcher();
-  // FIVE SHELVES SINCE 2026-08-21 (owner). The two this test was written for
-  // are still here under the names he chose: "Coming up" → "Planning", and the
-  // finished pair → "Untold"/"Told". Renaming a shelf is a copy decision; a
-  // shelf DISAPPEARING is the regression, and that is what these still catch.
-  assert.match(
-    src,
-    /<SectionLabel[\s\S]{0,400}?>\s*Planning\s*<\/SectionLabel>/,
-    'The "Planning" shelf heading is gone.',
-  );
-  assert.match(
-    src,
-    /<SectionLabel[\s\S]{0,400}?>\s*Worth planning\s*<\/SectionLabel>/,
-    'The "Worth planning" shelf is gone — the days that come around for this ' +
-      'person have no other home now that the Your Year menu is retired.',
-  );
-  assert.match(
-    src,
-    /<SectionLabel[\s\S]{0,500}?>\s*Now happening\s*<\/SectionLabel>/,
-    'The "Now happening" row is gone.',
-  );
-  // The finished shelf is a NAMED place. Its name depends on whether this
-  // account's stories could be read: "Untold" when they were (owner
-  // 2026-08-21), "Ended" when they were not. Either way it is named, and either
-  // way every finished celebration is on it.
-  assert.match(
-    src,
-    /storiesMeasured\s*\n?\s*\? 'The day has passed/,
-    'The Untold shelf lost the sentence its (i) reveals.',
-  );
-  assert.match(
-    src,
-    /\{storiesMeasured \? 'Untold' : 'Ended'\}/,
-    'The finished shelf heading is gone — the second shelf must be a NAMED ' +
-      'place, not an unlabelled tail of the first.',
-  );
-  assert.match(
-    src,
-    /id="finished"/,
-    'The Finished section lost its own anchor, so nothing can link to it.',
-  );
-  assert.match(
-    src,
-    /id="published"/,
-    'The Published shelf lost its own anchor.',
-  );
+  const page = launcher();
+  // Every membership's events are split by the board's own pure rules, and every phase reaches the list.
+  for (const phase of ['happeningNow', 'planning', 'celebrated', 'putAway']) {
+    assert.match(page, new RegExp(`\\.\\.\\.${phase}\\.map\\(\\(e\\) => \\(\\{ e, phase:`), `the ${phase} events never reach the Yours list`);
+  }
+  assert.match(page, /const celebrated = boardFinished\(finished\);/, 'the finished events are not all kept');
+  // Each phase has its own Show, so none can be lost behind the default view.
+  const lib = read(UNIHOME_LIB);
+  assert.match(lib, /case 'celebrated':\s*return r\.phase === 'celebrated';/, 'Celebrated has no Show — the memories have no way in');
+  assert.match(lib, /case 'putaway':\s*return r\.phase === 'putaway';/, 'Put away has no Show');
+  assert.match(lib, /if \(h === 'finished' \|\| h === 'celebrated'\) return \{ show: 'celebrated' \};/, '`#finished` no longer opens Celebrated');
 });
 
 test('NOTHING gates the finished shelf behind a query param', () => {
-  // 🔑 THE REGRESSION THIS EXISTS FOR. The mutation that must fail here is
-  // re-introducing the toggle — any read of a `show` param, or a `showAll`
-  // condition wrapped around the finished cards.
-  const src = launcher();
-  assert.equal(
-    count(src, /\bshowAll\b/),
-    0,
-    'A `showAll` gate is back on the launcher. The finished shelf must render ' +
-      'whether or not anything switched it on — those are somebody\'s memories.',
-  );
-  assert.equal(
-    count(src, /show=all/),
-    0,
-    'The `?show=all` destination is back.',
-  );
-  assert.equal(
-    count(src, /\bsp\.show\b/),
-    0,
-    'The launcher reads a `show` search param again.',
-  );
-  // …and the finished cards must actually be rendered from the shelf.
-  /*
-    ⚠ ONE COMPOSITION SINCE 2026-08-23 (owner ruling — `DECISION_LOG.md`). The
-    board used to render every shelf twice, phone and desktop, so these counts
-    read `>= 2`. They are EXACT now rather than relaxed: a second mapping means
-    a second card composition came back, which is the thing the ruling removed.
-  */
-  assert.equal(
-    count(src, /unwritten\.map\(/),
-    1,
-    'The finished shelf either renders no cards, or renders a second ' +
-      'composition of them. One card, every width.',
-  );
+  // The old `?show=all` toggle in front of the finished cards must not return on the SERVER: what the list shows is
+  // the viewer's Show & sort choice, never a read that leaves events out.
+  const page = launcher();
+  assert.equal(count(page, /\bshowAll\b/), 0, 'A `showAll` gate is back on the launcher.');
+  assert.equal(count(page, /show=all/), 0, 'The `?show=all` destination is back.');
+  assert.doesNotMatch(page, /\.filter\([^)]*initial\.show/, 'Home filters the rows on the server by the Show — a reload can drop events');
+  assert.match(page, /rows: ordered\.map\(toCard\),/, 'not every event reaches the list');
 });
 
 test('the finished cards are gated by NOTHING except emptiness', () => {
-  // 🚨 THE THIRD HOLE, and it is this file's claim #1 — somebody's memories must
-  // not sit behind a switch. It was enforced by counting three IDENTIFIERS
-  // (`showAll`, `show=all`, `sp.show`) to zero, so any other name for the same
-  // gate passed; and the `finished.map(` count was satisfied inside an arbitrary
-  // condition. **A guard can match a string instead of the act.**
-  //
-  // This asserts the ACT: inside the shelf, the ONLY conditions are whether
-  // there are any cards, and — since the 2026-08-20 split — whether the stories
-  // could be read at all. The second one is allowed ONLY in front of the
-  // write-the-story chips, never in front of a card, which the position checks
-  // below prove rather than trust.
-  const section = sectionBody(launcher(), 'finished');
-  const conditions = [...section.matchAll(/\{([^{}]+?)\s*\?\s*\(/g)].map((m) =>
-    m[1]!.trim(),
-  );
-  // ⚠ TIGHTENED 2026-08-22. This used to allow a second condition,
-  // `storiesMeasured`, because a stand-alone "Write the story of X" chip was
-  // rendered behind it below the cards. The owner retired that chip — the CARD
-  // now carries the story destination itself — so the branch is gone and the
-  // only condition left in this shelf is whether it is empty. Accepting the old
-  // pair would let the gate creep back in front of a card.
-  assert.deepEqual(
-    conditions,
-    ['unwritten.length === 0'],
-    'The finished shelf has a condition other than "is it empty" standing in ' +
-      `front of it: ${JSON.stringify(conditions)}. Whatever it is named, that ` +
-      'is a switch in front of somebody\'s memories.',
-  );
-  assert.equal(
-    count(section, /unwritten\.map\(/),
-    1,
-    'The finished section either renders no cards, or renders a second ' +
-      'composition of them.',
-  );
-  // AND NO CARD MAY BE PUT BEHIND THE MEASURED GATE. `storiesMeasured` still
-  // decides the shelf's NAME and the story override's destination, but it must
-  // never wrap a card again: a refused read would empty somebody's memories.
-  assert.doesNotMatch(
-    section,
-    /storiesMeasured \?\s*\(/,
-    'A `storiesMeasured ? (…)` branch is back inside the finished shelf. Whatever ' +
-      'it wraps, a failed read of the stories would make it vanish.',
-  );
-  assert.ok(
-    section.indexOf('GlassEventCard') > 0,
-    'The finished shelf no longer renders the event card.',
-  );
+  // On the list, a Show with nothing in it says so plainly — never a silent blank where memories should be.
+  const list = read(LIST);
+  assert.match(list, /title=\{q\.trim\(\) \? `Nothing matches “\$\{q\.trim\(\)\}”` : `Nothing under \$\{YOURS_SHOW_WORD\[show\]\}`\}/, 'an empty Show draws nothing at all');
+  assert.equal(count(list, /\{list\.map\(\(r\) =>/), 1, 'the rows render twice, or not at all');
 });
 
 test('every finished celebration is on exactly one shelf', () => {
@@ -482,203 +394,52 @@ test('every finished celebration is on exactly one shelf', () => {
   }
 });
 
-test('the Untold card itself opens THAT EVENT\'S OWN story page — no separate chip', () => {
-  // ⚠ THE MECHANISM CHANGED AGAIN ON 2026-08-22, SAME DAY. The previous
-  // version of this test pinned a stand-alone "Write the story of X" chip
-  // rendered BELOW the card grid. The owner then asked for the chip gone
-  // entirely and the CARD itself to jump straight to the story page — two
-  // controls for one celebration collapsed into the one a person actually
-  // presses. A `<Link>` still does the navigating and still writes nothing;
-  // what moved is which element carries the href.
-  const src = launcher();
-  assert.doesNotMatch(
-    src,
-    /Write the story of/,
-    'The stand-alone chip is back. The card itself is meant to be the control now.',
-  );
-  assert.match(
-    src,
-    /storyHref=\{\s*storiesMeasured && canWriteStoryFor\(event\)\s*\?\s*`\/dashboard\/\$\{event\.event_id\}\/story`\s*:\s*undefined\s*\}/,
-    "The Untold shelf's cards no longer override their href to that event's own story page.",
-  );
-  /*
-    ⚠ THERE USED TO BE TWO CARD GRIDS ON THIS SHELF — a phone chip grid and a
-    desktop card grid — and this counted the override to 2 because wiring it
-    into only one opened correctly on a laptop and wrongly on the phone that
-    showed it to the owner. Since 2026-08-23 one card renders at every width
-    (owner ruling — `DECISION_LOG.md`), so the correct count is 1.
-
-    🔑 THE PROPERTY IS UNCHANGED AND THE CHECK IS NOT WEAKER: it is still EXACT,
-    so a second grid appearing without the override — the original defect — still
-    fails here, and so does the override going missing altogether.
-  */
-  const overrideCount = (
-    src.match(
-      /storyHref=\{\s*storiesMeasured && canWriteStoryFor\(event\)\s*\?\s*`\/dashboard\/\$\{event\.event_id\}\/story`\s*:\s*undefined\s*\}/g,
-    ) ?? []
-  ).length;
-  assert.equal(
-    overrideCount,
-    1,
-    'The story-page override is wired into a number of Untold card ' +
-      'renderings (mobile chips vs. the desktop grid) — the other still opens ' +
-      "the ordinary event dashboard.",
-  );
-  assert.doesNotMatch(
-    src,
-    /href=\{`\/dashboard\/creator\?event=/,
-    'A card points at the Storyteller composer again. That is a different ' +
-      'kind of writing — a blank page, one day can have several, a supplier can ' +
-      'write one too.',
-  );
-});
-
-test('the story-page override never reaches a guest or an unmeasured board', () => {
-  // The override is gated on the SAME two conditions the retired chip used:
-  // `storiesMeasured` (a refused read must not be treated as "nothing written")
-  // and `canWriteStoryFor` (only the organiser may open that editor). Losing
-  // either guard sends a guest, or a board whose read failed, straight into a
-  // celebration's private story editor.
-  const src = launcher();
-  assert.match(
-    src,
-    /storyHref=\{\s*storiesMeasured && canWriteStoryFor\(event\)/,
-    'The story-page override no longer checks storiesMeasured && canWriteStoryFor together.',
-  );
-});
-
 test('the empty Finished shelf explains the shelf and claims no zero', () => {
-  const src = launcher();
-  assert.match(
-    src,
-    /unwritten\.length === 0/,
-    'The empty state for the finished shelf is gone.',
-  );
-  assert.match(
-    src,
-    /Events move here on their own/,
-    'The empty finished shelf lost the line that says what it is FOR.',
-  );
-  // 🔑 fetchUserEvents graceful-degrades to [] on EVERY error including an RLS
-  // denial, so an empty shelf cannot be told apart from a refused read. The old
-  // "N finished events hidden" line was a measured count; nothing may print one.
-  assert.equal(
-    count(src, /finished events? hidden/),
-    0,
-    'A measured count of finished events is being printed again.',
-  );
+  // `fetchUserEvents` graceful-degrades to [] on every error, so an empty Show cannot be told apart from a refused
+  // read — the list says which it is (the unread line), and no measured count of hidden events is ever printed.
+  const list = read(LIST);
+  assert.match(list, /Couldn’t read all your events just now/, 'a refused read looks like an empty list');
+  assert.equal(count(launcher() + list, /finished events? hidden/), 0, 'A measured count of finished events is being printed again.');
 });
 
 test('no card on the board hardcodes the organiser dashboard path', () => {
-  // The one mutation that reintroduces the 404: putting the literal back.
-  const src = launcher();
-  assert.equal(
-    count(src, /href=\{`\/dashboard\/\$\{event\.event_id\}`\}/),
-    0,
-    'A card hardcodes `/dashboard/${event.event_id}` again. For an INVITED event ' +
-      'that is a 404 shown to somebody who was told they belong — the destination ' +
-      'must come from eventBoardHref().',
-  );
-  // ONE DERIVATION. `deriveEventView` computes the href, and each card passes it
-  // through — so the destination, the status line and the reason-it-cannot-open
-  // can never disagree. (They did: the status branch tested `finished` before
-  // `invited`, which made the "nothing to open" sentence unreachable on the
-  // Finished shelf while the card still rendered with no link.)
+  const page = launcher();
+  assert.equal(count(page, /`\/dashboard\/\$\{e(vent)?\.event_id\}`/), 0, 'A row hardcodes `/dashboard/${event_id}` again.');
   assert.match(
-    fnBody(src, 'deriveEventView'),
+    fnBody(page, 'deriveEventView'),
     /const href = eventBoardHref\(event\);/,
-    'deriveEventView stopped deriving the destination, so the card and its ' +
-      'status line can drift apart again.',
+    'deriveEventView stopped deriving the destination, so the row and its status line can drift apart again.',
   );
-  // ⚠ 2026-08-22: two of these now render `href={resolvedHref}`, where
-  // `resolvedHref = storyHref ?? href` — the Untold shelf sends its cards to the
-  // celebration's own story page. The derivation is UNCHANGED and is still the
-  // fallback, which the second assertion below pins: an override that stopped
-  // falling back to `href` would strand an invited guest on a 404 again, which
-  // is the exact bug this whole test exists for.
-  for (const component of ['GlassEventCard']) {
-    const body = fnBody(src, component);
-    if (/const resolvedHref =/.test(body)) {
-      assert.match(
-        body,
-        /const resolvedHref = storyHref \?\? href;/,
-        `${component}'s href override no longer falls back to the shared ` +
-          'derivation — an invited guest with no public page gets a dead link.',
-      );
-      assert.match(
-        body,
-        /href=\{resolvedHref\}/,
-        `${component} computes resolvedHref and then does not use it.`,
-      );
-      continue;
-    }
-    assert.match(
-      body,
-      /href=\{href\}/,
-      `${component} no longer takes its destination from the shared derivation.`,
-    );
-    assert.match(
-      body,
-      /\bhref\b[^\n]*\}\s*=\s*deriveEventView|href,\s*closedReason\s*\}/,
-      `${component} does not read href out of deriveEventView.`,
-    );
-  }
+  assert.match(page, /dashboardHref: stance === 'invited' \? null : v\.href,/, 'a Yours row does not take its door from the one derivation');
 });
 
 test('a card with nowhere to go SAYS SO, on every shelf', () => {
-  // 🚨 THE REGRESSION THIS REPLACES. The reason was a `status` branch, and the
-  // branch order was the defect: `finished` was tested BEFORE `invited`, so an
-  // invited event whose day had passed always read "Celebrated" and the sentence
-  // explaining an unopenable card was UNREACHABLE on the Finished shelf. Prod's
-  // one past event is also its one slug-less event and already carries a live
-  // join token — one scan from a real person meeting a silent dead card.
-  const src = launcher();
+  const page = launcher();
   assert.match(
-    fnBody(src, 'deriveEventView'),
+    fnBody(page, 'deriveEventView'),
     /const closedReason =\s*href === null && invited/,
-    'The reason a card cannot be opened is derived from something other than "it ' +
-      'has no destination". Anything else can be true on one shelf and not another.',
+    'The reason a row cannot be opened is derived from something other than "it has no destination".',
   );
-  assert.equal(
-    count(src, /\{closedReason\}/),
-    1,
-    'The card stopped rendering the reason — a dead card that explains nothing ' +
-      'reads as the app being broken, or as the couple pulling their page. More ' +
-      'than one means a second composition returned.',
-  );
-  assert.match(
-    fnBody(src, 'GlassEventCard'),
-    /\{closedReason\}/,
-    'The reason must be rendered by the card itself, not by a wrapper that ' +
-      'some shelf might forget.',
-  );
+  // The row with no destination is a FACT, not a door: no link, no chevron that leads nowhere.
+  const view = read(VIEW);
+  const row = fnBody(view, 'EventRow');
+  const tail = row.slice(row.indexOf('if (card.hubUrl) {'));
+  assert.match(tail, /<div className=\{u\.rowLink\} data-yours-static-row="">/, 'a row with nowhere to go became a link');
+  assert.doesNotMatch(tail.slice(tail.indexOf('data-yours-static-row')), /ChevronRight/, 'a row with nowhere to go grew a chevron');
 });
 
 test('CardShell actually renders a LINK when there is a destination', () => {
-  // 🚨 A HOLE IN MY OWN GUARD, found by an adversarial audit of this very file.
-  // This PR moved "turn an href into a link" out of the three card components and
-  // into CardShell — but the per-component assertions only prove the href is
-  // HANDED to CardShell. Nothing proved CardShell renders a <Link> at all, so it
-  // could have returned a <div> in every case and **every card on the board would
-  // have stopped being clickable with all tests green.**
   const body = fnBody(collectionCard(), 'CardShell');
-  // And the board's card really goes through it, carrying its destination.
-  assert.match(
-    fnBody(launcher(), 'GlassEventCard'),
-    /<CollectionCard\s+href=\{resolvedHref\}/,
-    'The board card stopped handing its destination to the collection card.',
-  );
   assert.match(
     body,
     /<Link href=\{href\} className=\{className\} style=\{style\}>/,
-    'CardShell stopped rendering a <Link>. Every card on the board is then dead, ' +
-      'and nothing else in this file would notice.',
+    'CardShell stopped rendering a <Link>.',
   );
-  assert.match(
-    body,
-    /if \(!href\) \{/,
-    'CardShell no longer distinguishes "has a destination" from "does not".',
-  );
+  assert.match(body, /if \(!href\) \{/, 'CardShell no longer distinguishes "has a destination" from "does not".');
+  // The Yours row: with a dashboard it is a link (or the menu's link); invited with a hub, the hub.
+  const view = read(VIEW);
+  assert.match(fnBody(view, 'Pressable'), /<Link href=\{card\.dashboardHref\} className=\{u\.rowLink\}>/, 'a row with a dashboard is not a link');
+  assert.match(fnBody(view, 'EventRow'), /<a href=\{card\.hubUrl\} className=\{u\.rowLink\}/, 'an invited row with a hub is not a link');
 });
 
 test('a card with no destination is inert to look at, not just to press', () => {
@@ -709,51 +470,27 @@ test('a card with no destination is inert to look at, not just to press', () => 
 });
 
 test('every card names the stance — checked per component, not per file', () => {
-  const src = launcher();
-  // Sliced to each card component: a file-level count of the helper is satisfied
-  // by StanceChip's own use of it, so it cannot see one card going quiet.
-  assert.match(
-    fnBody(src, 'GlassEventCard'),
-    /<StanceChip stance=\{stance\}/,
-    'The desktop card stopped rendering the stance badge.',
-  );
-  /*
-    The two phone-only compositions that used to print `stanceLabel(stance)`
-    directly are gone; the one card wears the badge, asserted above. The
-    per-component slicing is KEPT rather than collapsed to a file-level match —
-    `StanceChip`'s own body uses the helper, so a file-level count is satisfied
-    by the helper defining itself and cannot see a card going quiet.
-  */
+  const view = read(VIEW);
+  assert.match(fnBody(view, 'Hero'), /\{stanceLabel\(card\.stance\)\}/, 'The photo stopped naming the stance.');
+  const row = fnBody(view, 'EventRow');
+  assert.match(row, /You help/, 'A helper row stopped naming the stance.');
+  assert.match(row, /You’re invited/, 'An invited row stopped naming the stance.');
 });
 
 test('the launcher asks for the invited memberships at all', () => {
-  // Without this read the board is organiser-only and an event somebody joined
-  // by scanning an invitation QR is INVISIBLE to them — which is how it shipped.
-  assert.match(
-    launcher(),
-    /fetchUserEvents(?:OrReconnect)?\(supabase, user\.id, 'guest'\)/,
-    'The launcher no longer reads guest memberships, so an invited event can never ' +
-      'appear on the board.',
-  );
+  const page = launcher();
+  assert.match(page, /fetchUserEventsOrReconnect\(supabase, userId, m\)/, 'The launcher no longer reads memberships through the one helper.');
+  assert.match(page, /membership\('guest'\)/, 'The launcher no longer reads guest memberships.');
 });
 
 test('the invited memberships are actually PUT ON the board', () => {
-  // 🚨 THE SECOND HOLE. The headline feature is "invited events reach the board",
-  // and the only caller-side proof was that the launcher CALLS fetchUserEvents
-  // with 'guest'. Nothing asserted the RESULT was used — so dropping it on the
-  // floor one word later passed. A call is not a consequence.
   const src = launcher();
   assert.match(
     src,
-    /const boardEvents = mergeBoardMemberships\(events, invitedEvents, helpingEvents\);/,
-    'The invited or helper rows are read and then discarded — the board is ' +
-      'organiser-only again, which is exactly how it shipped before this change.',
+    /const boardEvents = mergeBoardMemberships\(organiserEvents, invitedEvents, helpingEvents\);/,
+    'The invited or helper rows are read and then discarded.',
   );
-  assert.match(
-    src,
-    /splitEventBoard\(\s*boardEvents,\s*todayISO,\s*\)/,
-    'The shelves are split from something other than the merged set.',
-  );
+  assert.match(src, /splitEventBoard\(boardEvents, todayISO\)/, 'The list is split from something other than the merged set.');
 });
 
 test('the ⌘K index cannot offer a dead jump', () => {
@@ -1058,13 +795,11 @@ test('home has no greeting eyebrow and no tail hanging off the title', () => {
   // at all and start the outline at "Coming up" with no parent — and that name
   // still claims nothing about how many events you have, so it stays true when
   // the read fails.
-  assert.match(
-    src,
-    // An h2 since 11 Nov 2026: Home's one h1 is the profile header's name (HOME PAGE v3 APPROVED); the board is a section.
-    /<h2 className="sr-only">\s*Your events\s*<\/h2>/,
-    'The home title must still exist for a screen reader and must still claim ' +
-      'nothing about how many events you have.',
-  );
+  // ⚖ 2 Dec 2026 (simpler My Home, frame 1): the page's name is the Yours list's own title, "Yours" — and it still
+  // claims nothing about how many events you have (the tally is its own line, and says when it could not count).
+  const list = read(LIST);
+  assert.match(list, /<h1 className=\{u\.yt\}>Yours<\/h1>/, 'Home lost its one name');
+  assert.doesNotMatch(list, /Kumusta|Pick up where you left off/, 'a greeting or a tail is back on the Yours title');
   assert.doesNotMatch(
     src,
     /<h1 className="text-\[1\.375rem\]/,

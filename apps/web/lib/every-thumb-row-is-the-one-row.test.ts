@@ -63,9 +63,9 @@ const read = (rel: string) => readFileSync(join(WEB, rel), 'utf8');
 const ADOPTERS: Record<string, { file: string; mounts: RegExp; count: number }> = {
   find: { file: 'app/dashboard/[eventId]/vendors/_components/find-thumb-row.tsx', mounts: /<ThumbRow\b/g, count: 1 },
   guests: { file: 'app/dashboard/[eventId]/guests/_components/guests-screen.tsx', mounts: /<ThumbRow\b/g, count: 2 },
-  // 🏠 Home › Events (owner 11 Nov 2026, "HOME IS THE PROFILE", v3 row 7): the thumb row folded into Home's ONE pinned
-  // row (＋ Event is its action) and the search became the section's first row (`EventsFindInput`, the same Enter).
-  events: { file: 'app/(hub)/dashboard/page.tsx', mounts: /<HomePinnedRow\b|<EventsFindInput\b/g, count: 2 },
+  // 🏠 Home › Events LEFT this list on 2 Dec 2026 (simpler My Home, drawing frame 3): the Events section's pinned row and
+  // its find row went with the full board; "Search events" now lives in the Yours list's Show & sort sheet, and
+  // "Create an event" is the list's one main button — neither is a thumb row.
   discover: { file: 'app/_components/frontdoor/front-door.tsx', mounts: /<DiscoverThumbRow\b/g, count: 1 },
   // The supplier: the ONE Clients screen (Build 2 #43: Events + Dates are one screen, "Check a date" folded into the day
   // bar) · a day — one per screen, two screens in one file.
@@ -130,11 +130,17 @@ describe('the row draws one order', () => {
     /* Owner, 29 Nov 2026: Money's "Log a payment" shows its word — the one exception to icon-only. A new screen that
        wants a worded seat needs the owner's word and a row here, never a quiet `worded: true`. Dev labs mirror the
        shipped screen and are exempt. */
+    // 🏪 Couple › Suppliers' face (owner 1 Dec 2026, "Approve it" — drawing `event_dashboard_simpler_2026-12-01` S1 draws
+    // the words "Find suppliers" in the dock): the face's one main verb, worded.
     // 🏷 + the Service cards tab's "Add a service card" (owner 1 Dec 2026, "yes to all" on the five-tab drawing, frame
     //   `cards`: the one main button, worded, in the thumb zone).
     // The Service cards tab's worded "Add a service card": the same screen's seat, now set by its thumb row component
     // (search · Show & sort · Add, 1 Dec 2026) instead of inline on its page.
-    const WORDED_SEATS = new Set(['app/vendor-dashboard/customers/_components/money-segment.tsx', 'app/vendor-dashboard/services/_components/service-cards-thumb.tsx']);
+    const WORDED_SEATS = new Set([
+      'app/vendor-dashboard/customers/_components/money-segment.tsx',
+      'app/dashboard/[eventId]/vendors/_components/suppliers-face.tsx',
+      'app/vendor-dashboard/services/_components/service-cards-thumb.tsx',
+    ]);
     const found: string[] = [];
     const walk = (dir: string) => {
       for (const name of require('node:fs').readdirSync(join(WEB, dir), { withFileTypes: true }) as { name: string; isDirectory: () => boolean }[]) {
@@ -217,13 +223,14 @@ describe('placeholders name the place, short', () => {
       expect(p.words.split(/\s+/).length, `${p.file}: "${p.words}"`).toBeLessThanOrEqual(3);
     }
   });
-  it('Memories draws through Home\'s one pinned row — never a band of its own', () => {
-    // 🏠 Since 11 Nov 2026 ("HOME IS THE PROFILE") Memories is a section of Home: `Memories ▾` · ⚙ is the shared
-    // PinnedRow, and its search is the section's first row.
+  it('Memories draws through the shared page top — never a band of its own', () => {
+    // 🏠 Since 11 Nov 2026 ("HOME IS THE PROFILE") Memories was a section of Home with `Memories ▾` · ⚙ as the shared
+    // PinnedRow. 🔁 2 Dec 2026 (MY HOME SIMPLER, answer 8): it is its own page — the shared top (`AccountListTop`: your
+    // name · Memories · count · sliders · ⚙) — and its search is still the page's first row.
     const f = 'app/dashboard/(account)/library/_components/memories-thumb.tsx';
     if (!existsSync(join(WEB, f))) return;
     const src = stripComments(read(f));
-    expect(src).toMatch(/<PinnedRow\b/);
+    expect(src).toMatch(/<AccountListTop\b/);
     expect(src).not.toMatch(/sn-glass-row/);
     expect(src).toMatch(/placeholder="Search memories"/);
   });

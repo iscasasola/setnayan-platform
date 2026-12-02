@@ -12,6 +12,7 @@ import {
   parseAudience,
   postBucket,
   targetingSpec,
+  ADVANTAGE_MAX_AGE_MIN_CONTROL,
   type PostForPicking,
 } from './plan';
 
@@ -131,6 +132,9 @@ test('targeting keeps location and age fixed and lets Meta widen interests', () 
   });
   assert.deepEqual(spec.geo_locations, { regions: [{ key: 'R1' }], cities: [{ key: 'C1', radius: 25, distance_unit: 'kilometer' }] });
   assert.equal(spec.age_min, 21);
+  // Advantage+ audience refuses an age_max control below 65; the preset's range rides as the suggestion.
+  assert.equal(spec.age_max, 65);
+  assert.deepEqual(spec.age_range, [21, 55]);
   assert.deepEqual(spec.targeting_automation, { advantage_audience: 1 });
   assert.deepEqual(spec.flexible_spec, [{ interests: [{ id: '6003', name: 'Event planning' }] }]);
 });
@@ -141,4 +145,11 @@ test('a malformed preset parses to only its valid parts', () => {
   assert.equal(a?.interests.length, 0);
   assert.equal(a?.age_min, 25);
   assert.equal(a?.age_max, 65);
+});
+
+test('a minimum age above what Advantage+ accepts as a control is lowered to the limit, kept as the suggestion', () => {
+  const spec = targetingSpec({ locations: [{ key: 'R1', name: 'Metro Manila', type: 'region' }], age_min: 38, age_max: 60, interests: [] });
+  assert.equal(spec.age_min, ADVANTAGE_MAX_AGE_MIN_CONTROL);
+  assert.equal(spec.age_max, 65);
+  assert.deepEqual(spec.age_range, [38, 60]);
 });

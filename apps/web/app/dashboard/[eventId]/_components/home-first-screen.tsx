@@ -6,7 +6,6 @@ import { HomeLiveCard } from './home-cards/home-live-card';
 import { HomeMusicCard } from './home-cards/home-music-card';
 import { HomeBoothCard } from './home-cards/home-booth-card';
 import { HomePlannerCard } from './home-cards/home-planner-card';
-import { HomePrintsLine } from './home-prints-line';
 import { liveStudioRoamEnabled } from '@/lib/live-studio-roam';
 import type { PapicCardPhase } from '@/lib/papic-home-card';
 
@@ -15,14 +14,11 @@ import { ActionButton } from '@/components/action-button';
 import { dayPapicView, type DayPapicFace, type HomeNext, type HomeService, type HomeServiceKey, type PaidRow, type PapicRowDoors } from '@/lib/home-first-screen';
 import type { HomeCover } from '@/lib/home-cover';
 import type { HomeCoverWords } from '@/lib/home-cover-words';
-import { HomeToday, HomeTodayFold } from './home-parts';
 import { HomeCoverBand, type HomeSettingsLink } from './home-cover-band';
-import { HomeControlBoardColumn } from './home-control-row';
 import { HomeDateFinder } from './home-date-finder';
-import type { HomeHubPickRead } from './home-cards/hub-pick-types';
-import { countdownDoor, homeNowAction, homeToday, homeWaiting, type HomeControlInput } from './home-control-faces';
-import { HomeMemoriesLine, HomeTodayList } from './home-todo-list';
-import { buildEventToday, eventTodayNeedWords, type EventTodayAsk } from '@/lib/event-today';
+import type { HomeControlInput } from './home-control-faces';
+import { HomeTodayList } from './home-todo-list';
+import { NOTHING_HELD, buildEventToday, eventDayRows, eventTodayNumbers, type EventToday, type EventTodayAsk, type EventTodayDone } from '@/lib/event-today';
 import type { PutOffRecord } from '@/lib/today-put-off';
 import { manilaToday } from '@/lib/chat-cards';
 import { IapPapicSheet } from '@/app/_components/iap/iap-papic-sheet';
@@ -83,54 +79,48 @@ const SERVICE_ICON: Record<HomeServiceKey, LucideIcon> = {
 };
 
 /**
- * 🎛 THE HOME — A CONTROL CENTER FOR THE WHOLE EVENT (owner-approved 2026-10-24, "ok":
- * `Setnayan/prototypes/home_control_center_2026-10-24_fable.html`, corpus 10067d39). Owner: *"our home page handles the
- * full overview and quick access to the different parts of the event. It is basically a control center for the whole
- * event."* Top to bottom, read as the event in time:
+ * ☑ TODAY — THE TO-DO LIST ONLY (owner 1 Dec 2026, *"Approve it"* on Fable's drawing
+ * `prototypes/event_dashboard_simpler_2026-12-01/index.html` T1–T4, DECISION_LOG "OWNER — SIMPLER EVENT DASHBOARD
+ * DRAWING APPROVED; 14 RULINGS RETIRED BY NAME", drawn to the seven answers of "OWNER — THE SIMPLER EVENT DASHBOARD: ALL
+ * 7 RECOMMENDATIONS ACCEPTED"). Top to bottom, and nothing else:
  *
- *   the cover → TODAY (one line, the shipped picker's one thing to do — a pointer, not a door)
- *   → ① Countdown · 📅 Schedule · ② Guests · ③ Event Hub · ④ Suppliers · ⑥ To do · ⑤ Budget — THE UPPER PARTS OPEN THEIR PAGE
- *   → Papic · Who's here · Prints
+ *   the name strip (eyebrow · names · ⚙ Event settings) and ONE line of numbers — days left · guests coming · amount to
+ *   pay, each a door (`eventTodayNumbers`; a failed read says "Couldn't read", never 0)
+ *   → "Needs you today · N": the shipped one list (`lib/event-today.ts`), by urgency, the old Now strip's item its
+ *     first row; on the event day Go live and Open the video booth are rows; what was done today stays, greyed, until
+ *     midnight; "You're done for today" once all is done.
  *
- * 🧱 FRAMES ONLY WHERE YOU ACT (owner 2026-11-01, approved `home_frames_where_you_act_2026-11-01/`): only the Schedule,
- * the Budget and Papic are cards; Countdown, the glance row (Guests · Event Hub · Suppliers · To do, closed by a
- * divider), Who's here, Prints and Your services sit on the page (`HOME_FRAMED_WIDGETS`, `hc-plain`).
- *   → Your services (Papic · Setnayan AI · Live stream · Music · Video booth)             — THE LOWER PARTS GROW IN PLACE
+ * 🚚 THE BOARD LEFT TODAY (retired with the drawing: "HOME IS THE EVENT'S CONTROL CENTER", "HOME SERVICES ARE WIDGETS",
+ * "WHO'S HERE ON HOME", the Prints line, "EVENT HOME: FRAMES ONLY WHERE YOU ACT"): Guests · Budget · Schedule ·
+ * Suppliers · Event Hub, Who's here, Prints, Your services, Event services and the Memories line are no longer drawn
+ * here. Their information stays — as the numbers, as rows, or on their own tab — and their parts are NOT deleted: the
+ * Hub's Tools draw the services, Prints and Event services (`YourServices` below stays exported for it).
  *
- * One widget per page, and no page appears twice. REMOVED (owner): the "Your next step" card (its verb now sits on the
- * widget it is about, the Today line names it), the aggregate "What's next" (it became the Checklist widget — the plan
- * only), the separate coming / no-reply tiles (merged into Guests), the cover's Settings pill (the Countdown is Event
- * Details' one door). The Event Hub rose out of Your services into the control row.
- *
- * 📱 COMPACT ON THE PHONE, DETAIL FROM `md` (owner: *"we also want the compact version"* → no toggle): below 768 px a
- * 2-column grid of small tiles whose faces rotate; from 768 px the same widgets as cards in two columns. The column
- * fills the body from `md` up (`md:max-w-none` — moved down from `lg` so the tablet gets the two columns).
- *
- * 🔴 A failed read always says so on its widget, with ⟳ Reload — never 0, never ₱0 (`home-control-faces.ts`).
- *
- * ⚠ `control.budget === null` means the viewer may not see the budget (a delegate without budget access): the widget
- * is ABSENT, not "—". A money read that failed arrives as 'unread' and is SAID.
+ * ⚠ `control.budget === null` means the viewer may not see the budget (a delegate without budget access): "to pay" is
+ * ABSENT, not "—". A money read that failed arrives as 'unread' and is SAID.
  */
 export type HomeFirstScreenProps = {
   eventId: string;
   cover: HomeCoverWords;
-  /** The shipped picker's ONE thing to do (`pickHomeNext`) — the Today line names it. */
+  /** The shipped picker's ONE thing to do (`pickHomeNext`) — its setup step is a row of the list. */
   next: HomeNext;
-  /** 🎛 Every upper widget's facts, already read (`home-control-faces.ts` words them). */
+  /** 🎛 Every fact the list and the number line word, already read (`composeHomeControl`). */
   control: HomeControlInput;
   /**
-   * ☀ THE ONE LIST'S OWN FACTS (owner 20 Nov 2026, Event Today, Focus shape — it replaces the Today pill lines of
-   * 2026-10-29): every ask that waits on the hosts, already read and worded as a row (`asks`), the shipped answer that
-   * goes inside each open card (`bodies`, by row key), THIS PERSON'S "Do it tomorrow" records on this event (`putOffs`;
-   * null = they could not be read — then nothing is held off), and Manila's day. Nothing renders above the cover: the
-   * cover is the top of Home. Absent = no asks, no records (a lab).
+   * ☀ THE ONE LIST'S OWN FACTS (owner 20 Nov 2026, Event Today, Focus shape): every ask that waits on the hosts, already
+   * read and worded as a row (`asks`), the shipped answer that goes inside each open card (`bodies`, by row key), THIS
+   * PERSON'S "Do it tomorrow" records on this event (`putOffs`; null = they could not be read — then nothing is held
+   * off), Manila's day, and ✓ what was finished today (`done`; null = it could not be read — said). Absent = no asks,
+   * no records (a lab).
    */
-  todayList?: { asks?: readonly EventTodayAsk[]; bodies?: Record<string, ReactNode>; putOffs: readonly PutOffRecord[] | null; todayIso: string; inviteNames?: readonly string[] };
-  /** Papic · Setnayan AI · … with their status — already filtered (store shell). */
+  todayList?: { asks?: readonly EventTodayAsk[]; bodies?: Record<string, ReactNode>; putOffs: readonly PutOffRecord[] | null; todayIso: string; inviteNames?: readonly string[]; done?: readonly EventTodayDone[] | null };
+  /** The event's services (`homeServices`) — read here only for the event day's two rows (Go live · Open the video booth). */
   services: HomeService[];
+  /** 📅 Today is the event day: Go live and Open the video booth become rows (answer 5). */
+  isDay?: boolean;
   /**
-   * ⚙ EVENT SETTINGS ON THE COVER (owner 2026-10-29, *"keep it there"*): the band ends with Home's ⚙, at rest and pinned.
-   * Only the couple (they change the event's own facts); absent = none (a helper, the labs that do not ask for it).
+   * ⚙ EVENT SETTINGS ON THE NAME STRIP (owner 2026-10-29, *"keep it there"*): the strip ends with Today's ⚙, at rest and
+   * pinned. Only the couple (they change the event's own facts); absent = none (a helper, the labs that do not ask for it).
    */
   eventSettings?: boolean;
   /**
@@ -143,217 +133,142 @@ export type HomeFirstScreenProps = {
   eventSettingsRows?: ReactNode;
   /** 🔗 `?settings=1` — the address opens the Event Settings sheet with the page (`HomeSettingsLink`). */
   eventSettingsLink?: HomeSettingsLink;
-  /** 📅 `?date=find` — the address opens the Date Finder with the page (the Countdown's door from elsewhere). */
+  /** 📅 `?date=find` — the address opens the Date Finder with the page (the days number's door from elsewhere). */
   dateFinderOpen?: boolean;
   /** 🖼 The Event Hub's main background under the name (`lib/home-cover.ts`); null = today's colour. */
   ground?: HomeCover | null;
-  /** 🎨 Papic's credits left, for the Buy more sheet's "You have N" and "After this". */
-  papicLeft?: number | null;
-  /** 🛒 The door on Today (Event services, owner 2026-11-23): its one line — the plan and the photos left. */
-  eventServices?: string | null;
-  /** The credit ladder, ONLY when a dev lab already holds it — Home reads it on the tap. */
-  papicSizes?: PoolRung[] | null;
-  /**
-   * 📷 PAPIC'S CARD IS IN MEMORIES (THE ONE BUILD, 2026-11-08 — it was Today's from 2026-10-26). True where Memories
-   * draws it (the couple's, on the web, and in the app where Apple sells): Today then draws no Papic row either — one
-   * Papic, never two. False = the shipped row (a coordinator, a lab, the bare app).
-   */
-  papicInMemories?: boolean;
-  /** 👀 Who's here (owner 2026-10-29) — the team on the dashboard now and the guests viewing the Event Hub. */
-  whosHere?: ReactNode;
-  /** 🧩 Every service as a card that grows in place (the couple's, on the web) — `YourServices` `cards`. */
-  serviceCards?: boolean;
   /**
    * 🚪 WHAT THIS EVENT NEEDS (owner 2026-10-08, Level 1 — `lib/event-needs.ts`). Absent = every need on. A need that is
-   * off is ABSENT, never greyed: no guest list → no Guests widget and the One QR card in its place; no suppliers → no
-   * Suppliers and no Budget. `switchOn` = the needs that are off, for the ONE "Switch on more" row.
+   * off is ABSENT, never greyed: no guest list → no "coming" number and the One QR row in its place. `switchOn` = the
+   * needs that are off, for the ONE "Switch on more" row.
    */
   needs?: { guestList: boolean; suppliers: boolean; hubDetails: boolean; switchOn: SwitchOnNeed[] } | null;
   /**
-   * 🍎 THE IPHONE APP SELLS THROUGH APPLE HERE (owner 2026-10-18; prototype
-   * `in_app_purchase_screens_2026-10-17_fable.html` frames 2 · 11). Set ONLY
-   * when the page's `getIapGate().iap` is true — the store shell, a StoreKit
-   * build, the owner's switch. Then "Your services" carries Papic (Buy more →
-   * Apple) and Live Watch (Activate → Apple, or "On" once owned, whichever side
-   * paid). No row links to a controller the app still sends to /web-only.
-   *
-   * 🍎 Version 1.1 (`IAP_OPENED_ROUTE`, lib/store-shell.ts): the two control pages open in that app, so the Papic
-   * row opens the Papic page (`open`) and an owned Live Watch carries its Go live door (`goLive`, the controller).
-   * Absent / null = the row as #6637 shipped it.
+   * 🍎 ONLY IN THE IPHONE APP, WHERE APPLE SELLS (`getIapGate().iap`, the page's `appleFacts`): the Apple rows — Papic's
+   * Buy more, the Thank-You Video, Live Watch — stay under the list. App Review must find the door to what Apple sells
+   * (3.1.1); the web's Your services moved to Hub › Tools (answer 5), but no ruling moves this door. Absent / null on
+   * the web — nothing changes there.
    */
-  /** 🎛 The Event Hub tile's "Pick what shows" read, ONLY when a dev lab already holds it — Home reads it on the tap. */
-  hubPick?: HomeHubPickRead | null;
+  apple?: HomeAppleRows;
+  /** 🎨 Papic's credits left, for the Apple Buy more sheet's "You have N" — with `apple` only. */
+  papicLeft?: number | null;
   /**
-   * 🖨 THE PRINTS LINE (R8, owner 2026-10-27 "PRINTS LEAVES STUDIO"): drawn where the viewer has Prints to make — the
-   * couple, with an Event Hub, on an event that needs its details (as the Studio tile was offered). Home holds the door
-   * (`HomePrintsLine`); the tool is the Prints page. Absent / false = no line.
+   * ☀ THE ONE TODAY LIST, already composed by the Today reader (`composeEventToday`, lib/event-today-read.server.ts) —
+   * the very list whose count My Home shows as "N need you". Absent (the labs) = built here from the props above.
    */
-  prints?: boolean;
-  /** ✨ The Memories line's state words (round 3) — what Home already read; null = no line (a lab that leaves it out). */
-  memories?: string | null;
-  apple?: {
-    papic: { status: string; buy: boolean; open?: string | null } | null;
-    liveWatch: { status: string; owned: boolean; askReady: boolean; goLive?: string | null } | null;
-    /** 🍎 The Thank-You Video (owner 2026-10-23) — its page opens here and its one pay step is Apple's sheet. */
-    thankYou?: { status: string; owned: boolean; open: string } | null;
-  } | null;
+  today?: EventToday;
 };
 
 export function HomeFirstScreen({
   eventId,
   cover,
-  next,
   control,
   todayList,
   services,
+  isDay = false,
   eventSettings = false,
   helperSettings = false,
   eventSettingsRows,
   eventSettingsLink,
   dateFinderOpen = false,
   ground = null,
-  papicLeft = null,
-  eventServices = null,
-  papicSizes = null,
-  papicInMemories = false,
-  whosHere = null,
-  serviceCards = false,
   needs = null,
   apple = null,
-  hubPick = null,
-  prints = false,
-  memories = null,
+  papicLeft = null,
+  today,
 }: HomeFirstScreenProps) {
   const noList = needs?.guestList === false;
-  const today = homeToday(next, control.guests, homeWaiting(control));
-  const nowAction = homeNowAction(today, control);
-  const c = control.countdown;
-  // ☀ The event's Today as ONE list (owner 20 Nov 2026): what Home already read, ordered by urgency; the strip's item
-  // is left out, and this person's put-offs sit under "Tomorrow".
-  const list = buildEventToday({ control, today, asks: todayList?.asks, putOffs: todayList ? todayList.putOffs : [], todayIso: todayList?.todayIso ?? manilaToday(), inviteNames: todayList?.inviteNames });
+  // ☀ The event's Today as ONE list (owner 20 Nov 2026), by urgency — and since 1 Dec nothing is held out of it for a
+  // strip (`NOTHING_HELD`): the old Now item is simply its first row. This person's put-offs sit under "Tomorrow".
+  const list = today ?? buildEventToday({
+    control,
+    today: NOTHING_HELD,
+    asks: todayList?.asks,
+    putOffs: todayList ? todayList.putOffs : [],
+    todayIso: todayList?.todayIso ?? manilaToday(),
+    inviteNames: todayList?.inviteNames,
+    day: eventDayRows({ eventId, services, isDay, liveController: liveStudioRoamEnabled() }),
+    done: todayList ? todayList.done : undefined,
+  });
   return (
-    /* 📅 "Later" beside a widget's verb folds Now for today, on this device (owner 2026-10-23). */
-    <HomeTodayFold eventId={eventId} kind={next.kind}>
-    <section data-home-first-screen aria-label="Today" className="flex w-full flex-col gap-3 xl:grid xl:grid-cols-3 xl:items-start xl:gap-x-5 xl:gap-y-0">
-      {/* 🖥 THE 1280 BOARD (owner-approved 16 Nov 2026, event dashboard drawing v13): from `xl` Home is three columns —
-          the event card, Next and To do | Guests · Budget · Schedule | Suppliers · Event Hub, then Prints · Your
-          services · Memories. Each column is a wrapper that is `display: contents` below 1280, so the phone and the
-          tablet read the shipped order unchanged; from 1280 each is its own stack, read column by column. */}
-      <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-3" data-home-board-col="left">
-      {/* 🎴 THE EVENT CARD (owner-approved Home redraw 2026-11-02, round 3 — the GCash balance-card shape): the name, the
-          countdown (the Date Finder's door) and NOW, the ONE thing to do with its verb. It still wears the Event Hub's
-          main background (owner 2026-10-07, #6394) and still pins as one line. */}
+    /* 🖥 ONE COLUMN AT EVERY WIDTH (drawing, desktop: "Today is one 720 px column: the mast and the list") — the
+       system's reading column (`max-w-3xl`, the-columns-are-the-system.test.ts), never a width of its own. */
+    <section data-home-first-screen aria-label="Today" className="mx-auto flex w-full max-w-3xl flex-col gap-3">
+      {/* 🎴 THE NAME STRIP + ONE NUMBER LINE (answers 1 · 2): the card's information kept (20 Nov, "the information there
+          is vital"), in one line instead of three blocks. It still wears the Event Hub's main background and pins. */}
       <HomeCoverBand cover={cover} ground={ground} settingsFor={eventSettings || helperSettings ? eventId : undefined} settingsHelper={!eventSettings && helperSettings} settingsRows={eventSettingsRows} settingsLink={eventSettingsLink}
-        countdown={{
-          value: c.hasDate ? c.value : '—',
-          days: c.hasDate && /^\d/.test(c.value) ? c.days : null,
-          label: c.hasDate ? c.label : 'No date yet',
-          line: [c.long, c.placeLine].filter(Boolean).join(' · ') || null,
-          short: c.short ?? null,
-          place: c.placeLine,
-          href: c.door ?? countdownDoor(eventId),
-          turnFor: c.hasDate && /to go$/.test(c.label) ? eventId : undefined,
-        }}
-        need={eventTodayNeedWords(list)}
-        now={<HomeToday target={today.target} words={today.words} tail={today.tail} calm={today.calm} action={nowAction} eventId={eventId} level={today.calm ? null : list.nowUrgency} />}
+        numbers={eventTodayNumbers(control)}
       />
 
-        <div data-home-column className="mx-auto flex w-full max-w-xl flex-col gap-3 md:max-w-none">
-          {/* ☀ NEEDS YOU TODAY — ONE list under the card, by urgency (owner 20 Nov 2026, Event Today, Focus shape): the
-              late and due-soon payments, the plan's three soonest tasks with their tick, and every ask — each a row
-              that opens as a card where it sits. The item the card's strip holds is not repeated. */}
-          <HomeTodayList eventId={eventId} today={list} bodies={todayList?.bodies} />
+      <div data-home-column className="flex w-full flex-col gap-3">
+        {/* ☀ NEEDS YOU TODAY — the one list: urgency order, tap opens in place, drag right its page, drag left "Do it
+            tomorrow" per person, red never put off; done rows greyed at the end until midnight. */}
+        <HomeTodayList eventId={eventId} today={list} bodies={todayList?.bodies} />
 
-          {/* 🚪 ONE QR FOR EVERYONE — where an event has no guest list, the QR IS the way in
-              (owner 2026-10-08; prototype frame 2, its words). Opens the GUESTS' one link + QR (Guests › Invite,
-              `ShareLinkPanel`) — never `/event-qr`, which is the CREW's device-pairing code (`setnayan://crew-pair`).
-              Held by `lib/dashboard-doors-resolve.test.ts`. */}
-          {noList ? (
-            <Link href={`/dashboard/${eventId}/guests/invite`} className="home-card flex items-center gap-3" data-home-one-qr="">
-              <QrCode aria-hidden className="h-12 w-12 shrink-0 text-ink" strokeWidth={1.5} />
-              <span className="min-w-0">
-                <span className="block font-semibold">One QR for everyone</span>
-                <span className="home-s block">Anyone with the link gets in. Share it, print it, stick it on the door.</span>
+        {/* 🍎 The app's Apple rows (App Review's door to what Apple sells) — only where Apple sells; none on the web. */}
+        {apple ? <YourServices eventId={eventId} services={[]} apple={apple} papicLeft={papicLeft} /> : null}
+
+        {/* 🚪 ONE QR FOR EVERYONE — where an event has no guest list, the QR IS the way in
+            (owner 2026-10-08; prototype frame 2, its words). Opens the GUESTS' one link + QR (Guests › Invite,
+            `ShareLinkPanel`) — never `/event-qr`, which is the CREW's device-pairing code (`setnayan://crew-pair`).
+            Held by `lib/dashboard-doors-resolve.test.ts`. */}
+        {noList ? (
+          <Link href={`/dashboard/${eventId}/guests/invite`} className="home-card flex items-center gap-3" data-home-one-qr="">
+            <QrCode aria-hidden className="h-12 w-12 shrink-0 text-ink" strokeWidth={1.5} />
+            <span className="min-w-0">
+              <span className="block font-semibold">One QR for everyone</span>
+              <span className="home-s block">Anyone with the link gets in. Share it, print it, stick it on the door.</span>
+            </span>
+          </Link>
+        ) : null}
+
+        {/* 📅 The days number's Date Finder, in place — the couple's (who change the date); a helper's opens Event Details. */}
+        {eventSettings ? <HomeDateFinder eventId={eventId} openAtFirst={dateFinderOpen} /> : null}
+
+        {/* 🚪 SWITCH ON MORE — the ONE row that keeps what this event left off (owner 2026-10-08:
+            "the rest stays off but can be switched on later from Home's quick setup"). It unfolds in
+            place; each switch writes its need and lands on the shipped setup for it. */}
+        {needs && needs.switchOn.length > 0 ? (
+          <details className="home-card group" data-home-switch-on="" data-tour="home-switch-on">
+            <summary className="flex cursor-pointer list-none items-center gap-2">
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold">Switch on more</span>
+                <span className="home-s block">{needs.switchOn.map((k) => SWITCH_ON_LABEL[k]).join(' · ')}</span>
               </span>
-            </Link>
-          ) : null}
-
-          {/* 📅 The Countdown's Date Finder, in place — the couple's (who change the date); a helper's Countdown opens Event Details. */}
-          {eventSettings ? <HomeDateFinder eventId={eventId} openAtFirst={dateFinderOpen} /> : null}
-        </div>
-      </div>
-
-      {/* 🖥 The board's middle column — Guests · Budget · Schedule (1280 and up only). */}
-      <HomeControlBoardColumn input={control} side="middle" hubPick={hubPick} />
-
-      <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-3" data-home-board-col="right">
-        <div data-home-column="" className="mx-auto flex w-full max-w-xl flex-col gap-3 md:max-w-none">
-          {/* 🖥 The board's right column opens with Suppliers · Event Hub (1280 and up only); what follows is shared. */}
-          <HomeControlBoardColumn input={control} side="right" hubPick={hubPick} />
-
-          {/* 📷 PAPIC — its ONE card moved to Memories (THE ONE BUILD, 2026-11-08); Today draws none. */}
-
-          {/* 👀 WHO'S HERE — after Papic, before Your services (owner 2026-10-29): who of the team is on the dashboard
-              now, and which guests are viewing the Event Hub. */}
-          {whosHere}
-
-
-          {/* 🖨 PRINTS — one line that opens its own page (owner 2026-10-27: "Home gets a Prints line that opens it").
-              A row on the page, a divider above it (owner 2026-11-01: frames only where you act). */}
-          {prints ? (
-            <div className="hc-ruled">
-              <HomePrintsLine eventId={eventId} />
+              <ChevronDown aria-hidden className="h-5 w-5 shrink-0 text-ink/50 transition-transform group-open:rotate-180" strokeWidth={1.9} />
+            </summary>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {needs.switchOn.map((k) => (
+                <form key={k} action={switchOnNeed.bind(null, eventId, k)} className="contents">
+                  <ActionButton
+                    type="submit"
+                    tone="neutral"
+                    icon={<Plus aria-hidden="true" strokeWidth={1.9} />}
+                    label={SWITCH_ON_LABEL[k]}
+                    data-testid={`home-switch-on-${k}`}
+                  />
+                </form>
+              ))}
             </div>
-          ) : null}
-
-          {/* YOUR SERVICES — each grows in place with its quick controls; the Event Hub rose into the control row. */}
-          <YourServices
-            eventId={eventId}
-            services={services.filter((s) => s.key !== 'hub' && !(papicInMemories && s.key === 'papic'))}
-            apple={apple}
-            papicLeft={papicLeft}
-            papicSizes={papicSizes}
-            cards={serviceCards}
-            eventServices={eventServices}
-          />
-
-          {/* ✨ MEMORIES — one slim line of its own, after the widgets (round 3): everything from the day, in one place. */}
-          {memories ? <HomeMemoriesLine eventId={eventId} line={memories} /> : null}
-
-          {/* 🚪 SWITCH ON MORE — the ONE row that keeps what this event left off (owner 2026-10-08:
-              "the rest stays off but can be switched on later from Home's quick setup"). It unfolds in
-              place; each switch writes its need and lands on the shipped setup for it. */}
-          {needs && needs.switchOn.length > 0 ? (
-            <details className="home-card group" data-home-switch-on="" data-tour="home-switch-on">
-              <summary className="flex cursor-pointer list-none items-center gap-2">
-                <span className="min-w-0 flex-1">
-                  <span className="block font-semibold">Switch on more</span>
-                  <span className="home-s block">{needs.switchOn.map((k) => SWITCH_ON_LABEL[k]).join(' · ')}</span>
-                </span>
-                <ChevronDown aria-hidden className="h-5 w-5 shrink-0 text-ink/50 transition-transform group-open:rotate-180" strokeWidth={1.9} />
-              </summary>
-              <div className="mt-3 flex flex-wrap gap-2">
-                {needs.switchOn.map((k) => (
-                  <form key={k} action={switchOnNeed.bind(null, eventId, k)} className="contents">
-                    <ActionButton
-                      type="submit"
-                      tone="neutral"
-                      icon={<Plus aria-hidden="true" strokeWidth={1.9} />}
-                      label={SWITCH_ON_LABEL[k]}
-                      data-testid={`home-switch-on-${k}`}
-                    />
-                  </form>
-                ))}
-              </div>
-            </details>
-          ) : null}
-        </div>
+          </details>
+        ) : null}
       </div>
     </section>
-    </HomeTodayFold>
   );
 }
 
+
+/**
+ * 🍎 THE IPHONE APP SELLS THROUGH APPLE HERE (owner 2026-10-18; prototype `in_app_purchase_screens_2026-10-17_fable.html`
+ * frames 2 · 11). Set ONLY when the page's `getIapGate().iap` is true. Then "Your services" carries Papic (Buy more →
+ * Apple), the Thank-You Video and Live Watch (Activate → Apple, or "On" once owned, whichever side paid).
+ */
+export type HomeAppleRows = {
+  papic: { status: string; buy: boolean; open?: string | null } | null;
+  liveWatch: { status: string; owned: boolean; askReady: boolean; goLive?: string | null } | null;
+  /** 🍎 The Thank-You Video (owner 2026-10-23) — its page opens here and its one pay step is Apple's sheet. */
+  thankYou?: { status: string; owned: boolean; open: string } | null;
+} | null;
 
 /**
  * ⑥ YOUR SERVICES — compact, one line each; never the one that is Next. Its own component since More
@@ -372,7 +287,7 @@ export function YourServices({
 }: {
   eventId: string;
   services: HomeService[];
-  apple?: HomeFirstScreenProps['apple'];
+  apple?: HomeAppleRows;
   papicLeft: number | null;
   papicSizes?: PoolRung[] | null;
   /**
@@ -791,26 +706,31 @@ function AppleServiceRow({
   /** 🍎 The service's own page, where the app opens it (version 1.1) — the words open it; the button stays beside. */
   href?: string | null;
 }) {
+  /* 📐 THE LIST'S OWN ROW SHAPE (owner's phone, 2 Dec 2026: "Your services" crushed into a 24 px column): the glyph in
+     the list's icon column · the name over ONE quiet line (`brand · state`) · the one control at the right. Its own
+     flex row — never the plain tile's grid (`.home-svc > .home-tile` in today-website.css skips this row). `!flex`:
+     `.home-tile` (globals.css) sets `display: block` outside Tailwind's layers, and would stack the row. */
   const words = (
-    <>
-      <span className="home-t">
-        {icon}
-        <span className="truncate">{name}</span>
+    <span className="grid min-w-0">
+      <span className="truncate text-sn-lg font-semibold leading-snug text-ink">{name}</span>
+      <span className="truncate text-sn-md text-ink/60" data-home-apple-line="">
+        {brand && brand !== name ? `${brand} · ${status}` : status}
       </span>
-      <span className="block truncate text-[11px] text-ink/50">{brand}</span>
-      <span className="block truncate text-[12.5px] text-ink/60">{status}</span>
-    </>
+    </span>
   );
   return (
-    <div data-home-service={marker} data-home-apple-row="" className="home-tile flex items-center gap-3">
+    <div data-home-service={marker} data-home-apple-row="" className="home-tile !flex min-h-16 w-full items-center gap-3">
+      <span aria-hidden data-home-apple-icon="" className="grid h-6 w-6 shrink-0 place-items-center text-ink/60 [&>svg]:h-5 [&>svg]:w-5">
+        {icon}
+      </span>
       {href ? (
-        <Link href={href} data-home-apple-open="" className="min-w-0 flex-1 self-stretch py-1">
+        <Link href={href} data-home-apple-open="" className="flex min-h-11 min-w-0 flex-1 items-center self-stretch">
           {words}
         </Link>
       ) : (
-        <span className="min-w-0 flex-1">{words}</span>
+        <span className="flex min-w-0 flex-1 items-center">{words}</span>
       )}
-      {action}
+      {action ? <span className="shrink-0">{action}</span> : null}
     </div>
   );
 }

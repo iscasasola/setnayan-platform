@@ -30,13 +30,6 @@
   padding: 8px 8px 8px 12px;
   z-index: 2;
 }
-/* Carmina branding: the corner mark sits bottom-left on the canvas and never takes a tap. */
-.canvas > [data-gown-brand-mark] {
-  position: absolute;
-  left: 12px;
-  bottom: 12px;
-  pointer-events: none;
-}
 /* The stage's buttons: one row under the canvas, centred, sliding sideways when it is wider than the screen. */
 .stageButtons {
   min-width: 0;

@@ -304,6 +304,8 @@ export const HOMES: Readonly<Record<string, Entry>> = {
   // 🏷 A card's maker and editor go back to the Service cards tab (five tabs, owner 1 Dec 2026 — `/services` is a page
   // again, no longer a redirect into the Shop).
   '/vendor-dashboard/services/*': { home: '/vendor-dashboard/services', label: 'Service cards' },
+  // …and a new card of a kind named in the address (`/services/new/[category]`), two steps down (screenshot fixes, 2 Dec 2026).
+  '/vendor-dashboard/services/new/[category]': { home: '/vendor-dashboard/services', label: 'Service cards' },
   // A request's ‹ is the list it sits in (final check B18 — the pinned row kept the old "‹ Your requests" link's place).
   '/vendor-dashboard/services/requests/[requestId]': { home: '/vendor-dashboard/services/requests', label: 'Your requests' },
   '/vendor-dashboard/on-the-day/live/[eventId]': { home: '/vendor-dashboard/on-the-day' },

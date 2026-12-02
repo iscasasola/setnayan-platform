@@ -24,13 +24,17 @@ test('A6-52 · a schedule row says no "View" that does nothing', () => {
   assert.doesNotMatch(read('app/vendor-dashboard/clients/[eventId]/_components/their-event-part-body.tsx'), />View</);
 });
 
-test('A6-B19 · the Numbers sheet adds up: Coming + Maybe + No reply + Can’t come = Invited, all four drawn', () => {
-  const pax = { invited: 20, attending: 9, maybe: 4, pending: 5, declined: 2 };
-  assert.equal(pax.attending + pax.maybe + pax.pending + pax.declined, pax.invited);
+test('A6-B19 · the Numbers sheet adds up: Coming + Maybe + No reply + To invite + Can’t come = Invited, all drawn', () => {
+  // "No reply" is invited guests only (owner 2026-12-02), so the guests still to invite are their own row.
+  const pax = { invited: 20, attending: 9, maybe: 4, pending: 2, to_invite: 3, declined: 2 };
+  assert.equal(pax.attending + pax.maybe + pax.pending + pax.to_invite + pax.declined, pax.invited);
   const t = text(renderToStaticMarkup(React.createElement(NumbersPart, { pax, group: null })));
-  for (const [word, n] of [['Invited', 20], ['Coming', 9], ['Maybe', 4], ['No reply', 5], ['Can’t come', 2]] as const) {
+  for (const [word, n] of [['Invited', 20], ['Coming', 9], ['Maybe', 4], ['No reply', 2], ['To invite', 3], ['Can’t come', 2]] as const) {
     assert.match(t, new RegExp(`${word} ${n}\\b`), `${word} ${n} is not drawn`);
   }
+  // Nobody left to invite → no empty "To invite 0" row.
+  const none = text(renderToStaticMarkup(React.createElement(NumbersPart, { pax: { ...pax, pending: 5, to_invite: 0 }, group: null })));
+  assert.doesNotMatch(none, /To invite/);
 });
 
 test('A6-57 · the group’s number is the reader’s `counted`, never every row', () => {

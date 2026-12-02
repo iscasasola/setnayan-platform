@@ -23,7 +23,7 @@ export const gateOpenShopLogo = cache(async () => {
   // The shop's own definer view (never the table — see app/open-shop/page.tsx). A refused read is not "no shop".
   const { data, error } = await supabase
     .from('vendor_profiles_self')
-    .select('vendor_profile_id, business_name, logo_url, logo_focal_x, logo_focal_y, logo_zoom')
+    .select('vendor_profile_id, business_name, logo_url, logo_focal_x, logo_focal_y, logo_zoom, portfolio_r2_keys')
     .eq('vendor_profile_id', shop.vendorProfileId)
     .maybeSingle();
   if (error) throw new Error(`open-shop/logo: could not read your shop (${error.message})`);
@@ -34,6 +34,8 @@ export const gateOpenShopLogo = cache(async () => {
     logo_focal_x: number | null;
     logo_focal_y: number | null;
     logo_zoom: number | null;
+    /** 🖼 The Portfolio list — the cover is its first photo (two-step sign-up, owner 2026-12-01). */
+    portfolio_r2_keys: string[] | null;
   } | null;
   // No named shop yet → the wizard is the next step, not this one.
   if (!row?.business_name?.trim()) redirect('/open-shop');

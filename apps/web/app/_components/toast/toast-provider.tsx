@@ -45,7 +45,7 @@ export type ToastApi = {
   dismiss: (id: number) => void;
 };
 
-const ToastContext = createContext<ToastApi | null>(null);
+export const ToastContext = createContext<ToastApi | null>(null);
 const AUTO_DISMISS_MS = 5000;
 
 export function useToast(): ToastApi {

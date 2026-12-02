@@ -131,12 +131,14 @@ test('2 · Home › Your services: the app draws Setnayan AI where Apple sells �
 
 test('3 · every door site asks the ONE rule with `iap` — never the raw set, never the route rule without `iap`', () => {
   const page = code('app/dashboard/[eventId]/page.tsx');
-  assert.match(page, /offered: \(a\) =>\s*!\(storeShell && isStoreShellHiddenAddon\(a\.key, iap\)\)/, 'Home paid rows: offered');
-  assert.match(page, /refusesPath: \(p\) => storeShell && isStoreShellWebOnlyPath\(p, iap\)/, 'Home paid rows: refusesPath');
-  assert.match(page, /if \(shell && !iap\) return null;/, 'Home reads the paid rows in the app only where Apple sells');
-  assert.match(page, /const price = !shell && /, 'a web price is read for the app');
-  assert.match(page, /homePaid\.aiPricePhp > 0 && !storeShell\)/, 'the AI web price is set for the app');
-  assert.match(page, /const homeServicesInput: Parameters<typeof homeServices>\[0\] = \{[\s\S]*?storeShell,\s*iap,/);
+  // Home's paid rows are read and composed by the event's one Today reader (the page awaits and draws them).
+  const reader = code('lib/event-today-read.server.ts');
+  assert.match(reader, /offered: \(a\) =>\s*!\(storeShell && isStoreShellHiddenAddon\(a\.key, iap\)\)/, 'Home paid rows: offered');
+  assert.match(reader, /refusesPath: \(p\) => storeShell && isStoreShellWebOnlyPath\(p, iap\)/, 'Home paid rows: refusesPath');
+  assert.match(reader, /if \(shell && !iap\) return null;/, 'Home reads the paid rows in the app only where Apple sells');
+  assert.match(reader, /const price = !shell && /, 'a web price is read for the app');
+  assert.match(reader, /homePaid\.aiPricePhp > 0 && !storeShell\)/, 'the AI web price is set for the app');
+  assert.match(reader, /const homeServicesInput: Parameters<typeof homeServices>\[0\] = \{[\s\S]*?storeShell,\s*iap,/);
   // Thank You's Home row: Apple's branch, gated by the one rule, opening its page.
   assert.match(page, /thankYou: canViewPapicCounts && appleThankYouOffered/);
   assert.match(page, /!isStoreShellHiddenAddon\(appleThankYouEntry\.key, iap\)/);
@@ -144,7 +146,7 @@ test('3 · every door site asks the ONE rule with `iap` — never the raw set, n
   const parts = code('app/dashboard/[eventId]/studio/_components/service-parts.tsx');
   assert.match(parts, /\{ storeShell, iap \}\] = await Promise\.all\(\[resolveProfileByEvent\(eventId\), getIapGate\(\)\]\)/);
   assert.match(parts, /storeShell && \(isStoreShellHiddenAddon\(entry\.key, iap\) \|\| isStoreShellWebOnlyPath\(href\.split\('\?'\)\[0\]!, iap\)\)/);
-  for (const [rel, src] of [['page.tsx', page], ['service-parts.tsx', parts]] as const) {
+  for (const [rel, src] of [['page.tsx', page], ['event-today-read.server.ts', reader], ['service-parts.tsx', parts]] as const) {
     assert.doesNotMatch(src, /STORE_SHELL_HIDDEN_ADDON_KEYS\.has\(/, `${rel} checks the raw set again — it ignores iap`);
     assert.doesNotMatch(src, /isStoreShellWebOnlyPath\([^()]*(?:\([^()]*\)[^()]*)*\)(?<!, iap\))/, `${rel} asks the route rule without iap`);
   }

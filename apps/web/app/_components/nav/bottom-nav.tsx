@@ -1037,9 +1037,10 @@ function PressFlash({
   );
 }
 
-/** 🔦 A tab's spotlight anchor: `tab-` + the last path segment (`/dashboard/<id>/guests` → `tab-guests`). */
+/** 🔦 A tab's spotlight anchor: `tab-` + the last path segment (`/dashboard/<id>/guests` → `tab-guests`), or the `?seg=`
+ *  it names (`/dashboard?seg=people` → `tab-people` — My Home's tabs share one path, 2 Dec 2026). */
 function tabTourToken(href: string): string {
-  return 'tab-' + (href.split(/[?#]/)[0]!.split('/').filter(Boolean).pop() ?? '');
+  return 'tab-' + (/[?&]seg=([\w-]+)/.exec(href)?.[1] ?? href.split(/[?#]/)[0]!.split('/').filter(Boolean).pop() ?? '');
 }
 
 /**
@@ -1482,8 +1483,10 @@ function BadgeDot({
   // built label ("12 pending, 2 overdue"). Council fix #6 2026-07-09.
   return (
     <span
-      className="absolute -right-1.5 -top-1 inline-flex min-h-[16px] min-w-[16px] items-center justify-center rounded-full px-1 text-[9px] font-semibold leading-none"
-      style={{ background: bg, color: fg }}
+      className="absolute -top-1.5 inline-flex min-h-[16px] min-w-[16px] items-center justify-center whitespace-nowrap rounded-full px-1 text-[9px] font-semibold leading-none"
+      // 🔁 2 Dec 2026 (owner's phone: "9+" sat over the Guests icon): anchored by its LEFT edge just inside the
+      // icon's top-right corner, so a wider "9+" grows outward, away from the glyph, never back over it.
+      style={{ background: bg, color: fg, left: 'calc(100% - 0.375rem)' }}
     >
       <span aria-hidden>{display}</span>
       <span className="sr-only">{label ?? `${formatCount(count)} new`}</span>

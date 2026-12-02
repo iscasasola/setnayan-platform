@@ -87,7 +87,9 @@ test('the pinned block sits UNDER the bar — at its measured height — and row
   // `--stick-h` is the bar plus the block's own height. ⚡ Speed pass 2026-11-24: the block's height is READ before the
   // first write (`const stickH = stick.offsetHeight`), because a read after `--sup-top` is written forces another layout
   // of the whole page — three per call at mount, ~350 ms on a mid phone. Every reading of `sync` comes before its writes.
-  assert.match(src, /const stickH = stick\.offsetHeight;/, 'the block’s own height is no longer part of --stick-h');
+  // 🔁 2 Dec 2026 (owner's phone, the lone ⚙): on the face the row is the title row and does not pin, so it adds 0;
+  // inside Find or Build it is the pinned block and its height counts, read before the first write as before.
+  assert.match(src, /const stickH = stick\.hasAttribute\('data-sup-title-row'\) \? 0 : stick\.offsetHeight;/, 'the block’s own height is no longer part of --stick-h');
   assert.match(src, /root\.style\.setProperty\('--stick-h', `\$\{top \+ stickH\}px`\)/);
   const sync = /const sync = \(\) => \{([\s\S]*?)\n {4}\};/.exec(src)?.[1] ?? '';
   assert.ok(sync, 'the pinned block’s sync is gone — re-anchor on `const sync`');

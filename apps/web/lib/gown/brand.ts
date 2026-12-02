@@ -1,50 +1,31 @@
 /**
- * 👗 gown/brand — the shop's branding on the gown stage (Carmina branding, specs PR #21; owner 30 Nov *"do both"*, and
- * 1 Dec *"show setnayan logo on the floor even without shop logo"*).
+ * 👗 gown/brand — the gown stage's sizes for the ONE maker branding (`lib/maker-brand.ts`, shared by every maker since
+ * 2 Dec: the Cake Maker and the Shoe Maker carry the same corner mark and floor print). Only the gown's own numbers live
+ * here: the print is 0.42 m wide and sits 3 cm past her hem.
  *
- *   · Corner mark: always on, bottom-left of the stage. It shows the shop's logo with "made with Setnayan" under it, or
- *     the Setnayan line alone when the shop has no logo. HTML, not 3D, so it costs nothing a frame.
- *   · Floor print: one flat, see-through plane on the floor in front of her hem. It shows the shop's logo with "Setnayan"
- *     in small type under it, or the Setnayan mark when the shop has no logo. The shop's switch (`floorLogo` in its Gown
- *     Maker options, next to its other gown settings) turns either off; the corner stays.
- *   · The logo is the shop's own (`vendor_profiles.logo_url`), read where the maker opens. Nothing is uploaded here.
- *
- * 🔒 lib/gown/brand.test.ts
+ * 🔒 lib/gown/brand.test.ts · lib/maker-brand.test.ts
  */
+import { MAKER_BRAND_BY, MAKER_BRAND_MARK_URL, MAKER_BRAND_NAME, MAKER_FLOOR_PRINT, makerFloorLogoOn, makerFloorPictureBox, makerFloorPrintZ, type MakerBrand } from '@/lib/maker-brand';
 
 /** What the stage shows. `logoUrl` null = the shop has no logo (the Setnayan mark goes on the floor). */
-export type GownBrand = { logoUrl: string | null; floor: boolean };
+export type GownBrand = MakerBrand;
 
-/** The Setnayan mark (the brand's own file; `0015_main_website/setnayan_logo.svg` in the specs corpus). */
-export const GOWN_BRAND_MARK_URL = '/brand/setnayan-mark.svg';
-export const GOWN_BRAND_BY = 'made with';
-export const GOWN_BRAND_NAME = 'Setnayan';
+export const GOWN_BRAND_MARK_URL = MAKER_BRAND_MARK_URL;
+export const GOWN_BRAND_BY = MAKER_BRAND_BY;
+export const GOWN_BRAND_NAME = MAKER_BRAND_NAME;
 
-/** The prototype's floor print: a 1024 × 640 canvas on a 0.42 m plane, 82% opacity, the caption band 112 px tall. */
+/** The prototype's floor print on a 0.42 m plane. */
 export const GOWN_FLOOR_PRINT = {
-  px: { w: 1024, h: 640, band: 112, font: 58 },
+  ...MAKER_FLOOR_PRINT,
   widthM: 0.42,
-  opacity: 0.82,
   /** The gap between her hem's reach and the print's near edge (m). */
   gapM: 0.03,
-  /** The print's ink: a warm dark grey, as if printed on the stage floor (texture ink, not a UI colour). */
-  ink: 'rgba(60,52,44,0.72)',
-  /** A shop logo is shrunk to this on its long side before it is drawn. */
-  logoMaxPx: 384,
 } as const;
 
 /** Where the print's centre sits in front of her (m, along +z): past the hem's reach plus half the print's depth. */
-export function gownFloorPrintZ(reachM: number): number {
-  const half = (GOWN_FLOOR_PRINT.widthM * (GOWN_FLOOR_PRINT.px.h / GOWN_FLOOR_PRINT.px.w)) / 2;
-  return Math.max(0, reachM) + GOWN_FLOOR_PRINT.gapM + half;
-}
+export const gownFloorPrintZ = (reachM: number): number => makerFloorPrintZ(reachM, GOWN_FLOOR_PRINT.widthM, GOWN_FLOOR_PRINT.gapM);
 
-/** The picture's box on the canvas: fit inside, above the caption band (a mark gets more air than a shop's logo). */
-export function gownFloorPictureBox(nw: number, nh: number, own: boolean): { x: number; y: number; w: number; h: number } {
-  const { w: W, h: H, band } = GOWN_FLOOR_PRINT.px;
-  const k = Math.min((W - 40) / Math.max(1, nw), (H - band - (own ? 40 : 90)) / Math.max(1, nh)), w = nw * k, h = nh * k;
-  return { x: (W - w) / 2, y: (H - band - h) / 2 + 10, w, h };
-}
+export const gownFloorPictureBox = makerFloorPictureBox;
 
-/** The shop's switch, read from its options (absent = on, the prototype's default). */
-export const gownFloorLogoOn = (o: { floorLogo?: boolean } | null | undefined): boolean => o?.floorLogo !== false;
+/** The shop's switch, read from its Gown Maker options (absent = on, the prototype's default). */
+export const gownFloorLogoOn = makerFloorLogoOn;

@@ -37,5 +37,7 @@ test('3 · the Home People card makes no letters from the placeholder', () => {
   assert.equal(unihomeInitials(realNameOrNull('Someone —') ?? ''), '·');
   assert.equal(unihomeInitials(realNameOrNull(ROSTER_UNNAMED) ?? ''), '·');
   assert.equal(unihomeInitials(realNameOrNull('Ana Reyes') ?? ''), 'AR');
-  assert.match(src('unihome.server.ts'), /initials: unihomeInitials\(realNameOrNull\(p\.name\) \?\? ''\)/, 'the card makes initials from the placeholder again');
+  // 🏠 My Home, simpler (2 Dec 2026): the People faces left Home (People has its own page), so Home reads no roster.
+  // If faces come back here, their initials must go through realNameOrNull as the pure checks above hold.
+  assert.doesNotMatch(src('unihome.server.ts'), /getPeopleRoster/, 'People faces are back on Home — their initials must go through realNameOrNull');
 });

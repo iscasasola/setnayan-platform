@@ -7,6 +7,8 @@ import { PRINTS_PAGE_SURFACE, isPrintsPageSurface, printsForward, printsForwardH
 import { eventEntitlementClient } from '@/lib/event-entitlement-client.server';
 import { startAhead } from '@/lib/start-ahead';
 import { MAKER_LATE_UNREAD, type MakerLate } from '@/lib/maker-late';
+import { readEventHubToolServices } from '@/lib/event-hub-tool-services.server';
+import { hubToolCard } from './_components/hub-tool-cards';
 import { needsHidesStage, needsHidesStudioTile, needsLandingStage } from '@/lib/event-needs';
 import { readEventNeedsFor } from '@/lib/event-needs-read.server';
 import Link from 'next/link';
@@ -131,6 +133,7 @@ import { passCardDesignFrom, passCardsZipFileNameOf } from '@/lib/pass-card';
 import { isHostMemberType } from '@/app/[slug]/_lib/host-scope';
 import { fetchEventViewer, isDelegateWithoutArea } from '@/lib/event-viewer.server';
 import { fetchGuestsByEventMeasured } from '@/lib/guests';
+import { rosterStats } from '@/lib/guest-roster-view';
 import {
   resolveHubStanding,
   resolveHubFacts,
@@ -163,6 +166,8 @@ import { planMyselfOn } from '@/lib/plan-myself';
 import { TimelineRowsLoading } from '@/app/_components/timeline-states';
 import { manualLaunchPhase } from '@/lib/invitation-widgets';
 import { publicEventPath } from '@/lib/public-event-url';
+import { printsPageHref } from '@/lib/prints-page-href';
+import { routes } from '@/lib/routes';
 import { studioTiles, type StudioTileModel } from '@/lib/studio-tiles';
 
 // ⭐ THE ONLY SURFACE THAT MAY DECLARE THIS NAME (owner ruling 2026-09-02 —
@@ -446,7 +451,9 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
       // "Our story" door to weddings only, and that door moved here. One more
       // column on a query already running — not a second read.
       // `rsvp_ask_config` added 2026-11-09 the same way: "guests don't reply" drops the Maker's RSVP stage.
-      .select(`slug, timezone, event_type, planning_mode, rsvp_ask_config, ${EVENT_CLOCK_COLUMNS}`)
+      // `community_id`, `setnayan_ai_active(_until)` added 2026-12-01 the same way: Hub › Tools' services ask whether
+      // each is offered and whether Setnayan AI is on (`readEventHubToolServices`).
+      .select(`slug, timezone, event_type, planning_mode, rsvp_ask_config, community_id, setnayan_ai_active, setnayan_ai_active_until, ${EVENT_CLOCK_COLUMNS}`)
       .eq('event_id', eventId)
       .maybeSingle(),
     // S2 fact 2 + 3. The MEASURED read, never the array-only wrapper: this page
@@ -511,6 +518,9 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
     venue_longitude?: number | null;
     event_type?: string | null;
     planning_mode?: string | null;
+    community_id?: string | null;
+    setnayan_ai_active?: boolean | null;
+    setnayan_ai_active_until?: string | null;
     std_invitation_launch_date?: string | null;
     rsvp_ask_config?: unknown;
   } | null;
@@ -532,11 +542,17 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
   };
   const eventSlug: string | null = eventRead.slug ?? null;
 
+  /* 🔑 "Still quiet" / "N guests have not replied yet" is "No reply" — the Guests list's ONE count (`rosterStats().none`
+     = `awaitsReply`, invited guests who have not replied; owner 2026-12-02, "invited guests only everywhere"). So
+     `invited` is the guests who were invited or answered, and `invited − replied` IS that count — never a guest still
+     to invite, a request or the passed-away (the old `rows.length` / `!== 'pending'` counted all three). */
+  const hubRoster = rosterStats(guestRead.rows);
+  const hubReplied = hubRoster.yes + hubRoster.no + hubRoster.maybe;
   const guestFacts: HubGuestRead = {
     shared: mayReadGuestList,
     measured: guestRead.measured,
-    invited: guestRead.rows.length,
-    replied: guestRead.rows.filter((g) => g.rsvp_status !== 'pending').length,
+    invited: hubReplied + hubRoster.none,
+    replied: hubReplied,
   };
 
   const standing = resolveHubStanding(eventRead);
@@ -1228,6 +1244,24 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
      services (`readEventPoolStatus`; a failed read is null and draws no number, an event with no pool is 0).
      Started with the block, awaited at its end, so it adds no trip to the panels. */
   const papicPoolRead = readEventPoolStatus(createAdminClient(), eventId);
+  /* 🧰 HUB › TOOLS' SERVICES (owner 1 Dec 2026, answer 5: "Your services" leave Today for Hub › Tools): the gate's answer
+     per service (`readEventHubToolServices` — Today's own builder), started with the block. Not in the store shell (the
+     app sells none of them here, as Today's cards); a failed read is null and the sheet says it could not be read. */
+  const hubToolServicesRead = storeShell
+    ? Promise.resolve(null)
+    : resolveProfileByEvent(eventId)
+        .then((profile) =>
+          readEventHubToolServices(supabase, {
+            eventId,
+            eventType: eventRow?.event_type ?? null,
+            communityId: eventRow?.community_id ?? null,
+            profile,
+            after: eventHasHappened,
+            event: eventRow ?? {},
+            needs: eventNeeds,
+          }),
+        )
+        .catch((): 'unread' => 'unread');
   {
     const printAdmin = createAdminClient();
     /* ⚡ STARTED WITH THE BLOCK (2026-10-23, the speed pass): the See-as roles and their names need only the event's
@@ -2033,6 +2067,7 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
     }
   }
   const papicPool = await papicPoolRead;
+  const hubToolRows = await hubToolServicesRead;
   return {
     details,
     rsvpStage,
@@ -2043,6 +2078,8 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
     papicCreditsLeft: papicPool.ok ? (papicPool.status.applies ? papicPool.status.remainingPoints : 0) : null,
     /* 🪜 The guided flow's door, decided where its facts are (below: only where the address names no place). */
     opensOnGuide: !printsPage && addressNamesNoPlace && detailsUnfinished && guideAddress === null,
+    /* 🧩 Each owned service carries Today's own card, streamed behind its tile (`hub-tool-cards.tsx`). */
+    hubToolServices: Array.isArray(hubToolRows) ? hubToolRows.map((svc) => ({ ...svc, card: hubToolCard(eventId, svc) })) : hubToolRows,
   };
         })().catch((error: unknown): MakerLate => {
           /* A panel that could not be built is SAID by the shell ("could not be loaded"), never a blank Maker. */
@@ -2127,6 +2164,16 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
          Inside the shell so its dialog sits in the shell's layer. */
       postEventTour={hasWork && !firstVisit && !printsPage ? <MiniTour tourKey="customer_post_event_v1" storeShell={storeShell} /> : null}
       printsPage={printsPage}
+      /* 🏠 The Hub's face (1 Dec 2026): View · Share on the top row, Tools as the third chip — each an existing door. */
+      hubFace={
+        hasWork
+          ? {
+              livePath: eventSlug ? publicEventPath(eventSlug) : null,
+              eventServicesHref: storeShell ? null : routes.dashboard.eventServices(eventId),
+              printsHref: eventNeeds.hubDetails ? printsPageHref(eventId) : null,
+            }
+          : null
+      }
     >
       {hasWork ? (
         <WebsiteEditorPage

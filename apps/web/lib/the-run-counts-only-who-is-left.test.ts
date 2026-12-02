@@ -181,9 +181,11 @@ test('5 · a row’s Share is that guest’s own share — it never opens the ru
   const screen = read('app/dashboard/[eventId]/guests/_components/guests-screen.tsx');
   assert.doesNotMatch(screen, /<GuestInviteCell\b/, 'a guest row carries a Share again');
   assert.match(screen, /href=\{`\/dashboard\/\$\{eventId\}\/guests\/send`\}[\s\S]{0,160}data-roster-to-invite="door"/, 'the summary lost "Send N invites"');
-  // The only door to the run with ids is Select's "Invite N", over the to-invite selected.
-  assert.equal((screen.match(/sendRunHref\(/g) ?? []).length, 1);
+  // The doors to the run with ids: Select's "Invite N", over the to-invite selected — and (1 Dec 2026, simpler event
+  // dashboard frame G1) "Needs you › No reply › Nudge", over the guests sent one who have not answered.
+  assert.equal((screen.match(/sendRunHref\(/g) ?? []).length, 2);
   assert.match(screen, /router\.push\(sendRunHref\(eventId, invitable\.map\(\(g\) => g\.guest_id\)\)\)/);
+  assert.match(screen, /nudgeHref=\{writesOff \? null : sendRunHref\(eventId, needNoReply\.map\(\(g\) => g\.guest_id\)\)\}/);
 });
 
 test('the run page hands the run who answered and whether it was opened on chosen guests', () => {

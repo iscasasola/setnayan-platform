@@ -241,15 +241,11 @@ test('the wordmark leaving did not lose the one-press way home', () => {
   const eventsRow = SHELL_CODE.match(/<Link href=\{HOME_HREF\} \{\.\.\.rowProps\('events'\)\} data-home-row="">/g) ?? [];
   assert.equal(eventsRow.length, 1, `the rail's Home row → /dashboard is missing (found ${eventsRow.length})`);
   const railEvents = SHELL_CODE.slice(SHELL_CODE.indexOf("rowProps('events')"), SHELL_CODE.indexOf("rowProps('events')") + 900);
-  /* "Events", not "Your events" (owner 2026-09-23) — and pinned as the LABEL
-     EXPRESSION, not as a loose word: `Events` on its own also matches the
-     row's `.fd-icon-caption`, so a row that lost its label entirely would
-     still have satisfied this. */
-  assert.match(
-    railEvents,
-    /slotLabel\(RAIL_SLOT\.events, 'Events'\)/,
-    'the rail events row no longer names the board',
-  );
+  /* 🔁 RE-AIMED 2 Dec 2026 (owner, "MY HOME SIMPLER: YES TO ALL 10", answers 1 and 7): Home IS the events list now, so
+     the small "Events" door under it left the ☰ — the one-press way home is the Home row itself, named Home. Pinned as
+     the row's LABEL span, not a loose word (`Home` also matches its `.fd-icon-caption`). */
+  assert.match(railEvents, /<span className="fd-label-text">Home<\/span>/, 'the rail’s Home row lost its name');
+  assert.doesNotMatch(SHELL_CODE, /data-home-door="events"/, 'the retired Events door is back under Home');
 
   const acctMenu = SHELL_CODE.slice(SHELL_CODE.indexOf('function AccountMenu'));
   assert.match(
@@ -609,12 +605,10 @@ test('the events row says Events everywhere, and never points back', () => {
     'The rail row is named "Events" on every surface (owner 2026-09-23). ' +
       'A "Back to…" sentence is the retired §3.6 wording.',
   );
-  // …and the row must still BE there, or the assertion above passes vacuously.
-  assert.match(
-    src,
-    /slotLabel\(RAIL_SLOT\.events, 'Events'\)/,
-    'the events row no longer renders its label through the registry',
-  );
+  // …and the row must still BE there, or the assertion above passes vacuously. 🔁 2 Dec 2026 (MY HOME SIMPLER): the
+  // 'events' slot's row is Home — the events list — and the "Events" door under it is retired, so the row that must be
+  // there is the Home row, through its slot.
+  assert.match(src, /<Link href=\{HOME_HREF\} \{\.\.\.rowProps\('events'\)\} data-home-row="">/, 'the Home (events) row is gone');
   // 🏠 The 'events' slot is the Home row since 11 Nov 2026 — it wears the house, as the bar's Home tab does; the
   // events glyph stays on the focus row inside an event (`FOCUS_ICONS.events`).
   assert.match(src, /<RailIcon as=\{House\} \/>/, 'the Home row lost its icon');

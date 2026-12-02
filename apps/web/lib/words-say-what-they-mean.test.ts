@@ -41,12 +41,14 @@ test('the sites that printed "in N days" go through inDaysWords', () => {
     'lib/whats-next.ts',
     'lib/shop-permit-line.ts',
     'app/dashboard/[eventId]/story/_components/whats-next-step.tsx',
-    'app/dashboard/(launcher)/_components/year-moments-strip.tsx',
   ]) {
     const s = src(rel);
     assert.doesNotMatch(s, /in \$\{[^}]*\} days/, `${rel} prints "in \${n} days" — one day ahead reads "in 1 days"`);
     assert.match(s, /inDaysWords\(/, `${rel} no longer says its day count through inDaysWords`);
   }
+  // 2 Dec 2026 (simpler My Home): the year strip that printed "in N days" is retired; Worth planning in the Yours
+  // list's Show & sort prints the day itself ("4 Jun", `worthPlanningDay`). It must not grow a bare count back.
+  assert.doesNotMatch(src('app/dashboard/(launcher)/_components/yours-show-sort.tsx'), /in \$\{[^}]*\} days/);
 });
 
 test('the countdowns that printed "N days" count through countNoun', () => {

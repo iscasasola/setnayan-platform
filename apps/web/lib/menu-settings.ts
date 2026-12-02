@@ -30,7 +30,7 @@
  */
 
 /** The menus (and the one Hub tool, Prints) that own a settings sheet — Home's is Event Settings. */
-export type SettingsMenu = 'home' | 'guests' | 'hub' | 'prints' | 'memories' | 'suppliers' | 'people' | 'today' | 'customers' | 'services' | 'shop' | 'supplier-hub' | 'portfolio' | 'client' | 'admin';
+export type SettingsMenu = 'home' | 'guests' | 'hub' | 'prints' | 'memories' | 'suppliers' | 'people' | 'today' | 'customers' | 'services' | 'shop' | 'supplier-hub' | 'portfolio' | 'client' | 'admin' | 'myhome';
 
 export type SettingsEntry = {
   /**
@@ -81,10 +81,15 @@ export const SETTINGS_ENTRY: Record<SettingsMenu, SettingsEntry> = {
     live: true,
     tip: 'The event’s own facts. Each menu — Guests, Suppliers, Memories — keeps its own settings under its own ⚙.',
   },
+  /**
+   * 👥 GUESTS ⚙ (owner 1 Dec 2026, simpler event dashboard, drawing `event_dashboard_simpler_2026-12-01` frame G3: the
+   * sheet's line reads "March, how guests get in, replies" — March joined its top when the view picker left the row).
+   * An event with no march reads `GUESTS_SHEET_NO_MARCH` instead (frame G4), so the line never names a row it lacks.
+   */
   guests: {
     door: 'first-row-gear',
     sheet: 'Guests settings',
-    line: 'How guests get in, what you ask, when the list closes.',
+    line: 'March, how guests get in, replies.',
     live: true,
   },
   /**
@@ -236,7 +241,27 @@ export const SETTINGS_ENTRY: Record<SettingsMenu, SettingsEntry> = {
     live: true,
     tip: 'The settings behind this tab. Admin-of-admin — team, secrets, switches, business — is under your avatar.',
   },
+  /**
+   * 🏠 MY HOME ⚙ (owner 2 Dec 2026, DECISION_LOG "MY HOME SIMPLER: YES TO ALL 10" answer 6; drawing
+   * `prototypes/my_home_simpler_2026-12-02/` frame 4): the account's ONE settings place on My Home — Profile, Public
+   * page, Shops, Your story (`lib/home-gear.ts`). ONE mount, at the right end of My Home's name line
+   * (`home-gear-sheet.tsx`). Billing, Appearance and Switch accounts stay behind the top-right photo.
+   */
+  myhome: {
+    door: 'first-row-gear',
+    sheet: 'My Home settings',
+    line: 'Your profile, your public page, your shops and your story.',
+    live: true,
+    tip: 'Billing, Appearance, Help and switching accounts are behind your photo at the top right.',
+  },
 };
+
+/** 👥 Guests ⚙ on an event with no march (drawing G4: "⚙ still holds March at the top only where the event type has a
+ *  march") — the same line without the row it does not have. */
+export const GUESTS_SHEET_NO_MARCH = {
+  line: 'How guests get in, replies.',
+  tip: MENU_SETTINGS_TIP,
+} as const;
 
 export const SETTINGS_MENUS = Object.keys(SETTINGS_ENTRY) as SettingsMenu[];
 

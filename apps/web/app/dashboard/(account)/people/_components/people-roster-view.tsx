@@ -218,8 +218,8 @@ type Run = (fn: () => Promise<{ ok: true } | { ok: false; error: string }>) => v
 /** The ≡ filter button's list (Groups · Following · Followers — owner 2026-10-22). */
 export type PeoplePickerProps = { view: PeopleView; options: readonly PickOption[]; gates: PeopleViewGates };
 
-/** 📌 What the page hands the pinned row: its picker list and People settings' values. */
-export type PeoplePinProps = { options: readonly PickOption[]; settings: PeopleSettings };
+/** 📌 What the page hands the top row: your name, its sliders' list and People settings' values. */
+export type PeoplePinProps = { who: string | null; options: readonly PickOption[]; settings: PeopleSettings };
 
 /** A folded section the page hands in (Loved ones · Groups · Your connection tree), drawn after the roster's own. */
 export type PeopleExtraSection = {
@@ -392,17 +392,17 @@ export function PeopleRosterView({
       <HomePinPortal>
       <div className={gs.stick} data-people-head="">
         <PeoplePinnedRow
+          who={pin.who}
           face="people"
           tour="people-counts"
           view="connected"
           options={pin.options}
           gates={picker.gates}
           note={roster.connectionsUnavailable && tally.connected + tally.waiting + tally.asking === 0 ? REFUSED_COUNTS : nobody ? 'Nobody yet' : null}
+          /* ↪ 2 Dec 2026 (drawing frame 7, "People 6 connected"): the top says ONE count. The people asking you lead the
+             list itself and ride the bar's People tab as its mark, so the top no longer repeats them. */
           doors={[
             { key: 'connected', n: tally.connected, word: 'connected', on: filter === 'connected', onTap: () => setFilter(filter === 'connected' ? 'all' : 'connected') },
-            ...(tally.asking > 0
-              ? [{ key: 'asking', n: tally.asking, word: 'asking you', hot: true, on: filter === 'asking', onTap: () => setFilter(filter === 'asking' ? 'all' : 'asking') }]
-              : []),
           ]}
           action={{ kind: 'invite', onTap: () => setInviting(true) }}
           settings={pin.settings}

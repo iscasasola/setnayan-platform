@@ -158,21 +158,20 @@ test('the search hit draws the shelf’s own card', () => {
 
 /* ── 6 · the host circle ───────────────────────────────────────────────────────────────────────────────────────── */
 
-test('the host circle wears a photo only on your own event or a public profile', () => {
+test('the host circle wears a photo only for a public profile', () => {
   const hosts: DiscoverHost[] = [
     { userId: 'pub', name: 'Ana Reyes', publicSlug: 'ana', photoRef: 'r2://ana' },
     { userId: 'me', name: null, publicSlug: null, photoRef: 'r2://me' },
     { userId: 'priv', name: null, publicSlug: null, photoRef: null },
   ];
-  assert.equal(hostPhotoRef({ host: { name: 'Ana Reyes', slug: 'ana' }, relation: 'connected' }, hosts, 'me'), 'r2://ana');
-  assert.equal(hostPhotoRef({ host: null, relation: 'you' }, hosts, 'me'), 'r2://me');
-  assert.equal(hostPhotoRef({ host: null, relation: null }, hosts, 'me'), null, 'a stranger’s event with no public host');
-  assert.equal(hostPhotoRef({ host: null, relation: 'you' }, hosts, null), null, 'signed out is never “you”');
+  assert.equal(hostPhotoRef({ host: { name: 'Ana Reyes', slug: 'ana' } }, hosts), 'r2://ana');
+  assert.equal(hostPhotoRef({ host: null }, hosts), null, 'a stranger’s event with no public host');
+  // Your own events left Discover (owner 2 Dec 2026), so no card ever wears your own photo.
 
   const loader = src('lib/discover-events.ts');
   assert.match(
     loader,
-    /photoRef: \(isPublic \|\| \(me !== null && u\.user_id === me\)\) && !u\.deleted_at \? \(u\.profile_photo_url \?\? null\) : null/,
+    /photoRef: isPublic && !u\.deleted_at \? \(u\.profile_photo_url \?\? null\) : null/,
     'readHosts must keep a private host’s photo ref off the card',
   );
   assert.match(loader, /renderableImageSrc\(await displayUrlForStoredAsset\(ref\)/, 'sign it the way People to follow does');

@@ -13,10 +13,16 @@
  *       `rosterStats(guests)` call (`.yes` and `.none`), the function the Guests
  *       summary line reads; Home never counts the list a second way.
  *
+ * RE-AIMED 1 Dec 2026 (owner, answers 1 · 2 on the simpler event dashboard — drawing
+ * `prototypes/event_dashboard_simpler_2026-12-01/` T1): the Guests widget left Today; Today's "coming" number is the
+ * door now and opens `/guests?q=coming`, the same filter. The widget's own figures are held where it is mounted
+ * (`drawBoard`).
+ *
  * SABOTAGE (each seen red): drop a link's filter · split the "no reply" definition ·
  * hand Home `coming` from another count (a fixture where the two disagree).
  */
 import test from 'node:test';
+import { drawBoard, loadHome } from './home-render.harness';
 import assert from 'node:assert/strict';
 import React from 'react';
 import { readFileSync } from 'node:fs';
@@ -92,8 +98,10 @@ test('2 · the tile counts exactly the rows its filter shows — coming and no r
   const noReply = ROWS.filter((r) => rosterSearchMatches('no reply', r, FACTS));
   assert.equal(coming.length, stats.yes, `"coming" shows ${coming.length} rows; the tile says ${stats.yes}`);
   assert.equal(noReply.length, stats.none, `"no reply" shows ${noReply.length} rows; the tile says ${stats.none}`);
-  // The owner's words: EVERY guest who has not answered — an uninvited guest too, never the couple.
-  assert.equal(stats.none, 3);
+  // The owner's words (2026-12-02, superseding 2026-10-07): "invited guests only everywhere" — the two invited, silent
+  // guests; never the guest not yet invited (they are "to invite"), never the couple.
+  assert.equal(stats.none, 2);
+  assert.ok(noReply.every((r) => r.invitation_sent_at), 'a guest never invited is counted as "no reply"');
   assert.ok(noReply.every((r) => r.role !== 'bride' && r.role !== 'groom'), 'the couple are not asked');
   // …and Home's own facts state those same numbers.
   const facts = homeFacts({
@@ -139,9 +147,13 @@ test('1 · COMING opens the list filtered to coming, NO REPLY to no reply, CAN\'
   // of its faces opens the exact list it counts — the tile's faces on the phone, the card's figures from md up.
   const { HomeFirstScreen } = await import('./_components/home-first-screen');
   const control = fixtureControl('e1', { next: pickHomeNext({ guide: null, hasDate: true, guests: { total: 9, unsent: 0 }, noun: 'wedding', papicReady: false, aiOffer: false }) });
-  const html = renderToStaticMarkup(
+  const today = renderToStaticMarkup(
     React.createElement(HomeFirstScreen, { eventId: 'e1', cover: { eyebrow: 'Wedding', name: 'A & B' }, next: control.next, control, services: [] } as never),
   );
+  // 🔢 Today's "coming" (1 Dec 2026) opens the list filtered to coming.
+  assert.match(today, /<a class="hc-ecard-num" data-home-card-number="coming"[^>]*href="\/dashboard\/e1\/guests\?q=coming"/, 'Today’s "coming" does not open the coming list');
+  await loadHome();
+  const html = drawBoard({ control });
   // 🌐 23 Nov 2026 (owner, v5 drawing in the website look): the phone's tile is retired — the card's figures (chips on
   // the page) are the ONE copy at every width, and each opens the exact list it counts.
   assert.equal(html.split('data-home-tile="guests"').length - 1, 0, 'the retired Guests tile is back');
@@ -156,7 +168,10 @@ test('1 · COMING opens the list filtered to coming, NO REPLY to no reply, CAN\'
 });
 
 test('3 · the page hands Home the Guests list\'s own counts — one rosterStats call', () => {
-  const page = stripComments(readFileSync(join(HERE, 'page.tsx'), 'utf8'));
+  // Home = the page + the event's one Today reader (`lib/event-today-read.server.ts`).
+  const page =
+    stripComments(readFileSync(join(HERE, 'page.tsx'), 'utf8')) +
+    stripComments(readFileSync(join(HERE, '..', '..', '..', 'lib', 'event-today-read.server.ts'), 'utf8'));
   assert.match(page, /const homeRoster = rosterStats\(guests\);/, 'Home does not read the Guests list\'s own counts');
   assert.match(
     page,

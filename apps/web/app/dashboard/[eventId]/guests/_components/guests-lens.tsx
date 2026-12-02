@@ -70,7 +70,13 @@ export type GuestsLens = {
   reportWalks?: (walks: number) => void;
 };
 
-export type SeatsChannel = { mode: SeatMode; setMode: (mode: SeatMode) => void; show3D: boolean };
+export type SeatsChannel = {
+  mode: SeatMode;
+  setMode: (mode: SeatMode) => void;
+  show3D: boolean;
+  /** 📏 The plan is being edited (its Done is in the row): the Guests ⓘ and ⚙ step aside so the row stays one line. */
+  editing?: boolean;
+};
 
 export const GuestsLensContext = createContext<GuestsLens | null>(null);
 

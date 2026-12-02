@@ -18,7 +18,7 @@ import {
   type FloorSignRow,
   type SeatAssignmentRow,
 } from '@/lib/seating';
-import { BOOTH_FOOTPRINT_M } from '@/lib/seating-3d';
+import { partSizeOf } from '@/lib/seat-plan-part-size';
 import { seatPlanPrintModel, unitPlanName, type SeatPlanPrintGuest, type SeatPlanPrintUnit } from '@/lib/seat-plan-print';
 import { seatPlanRoomName } from '@/lib/seat-plan-details';
 import { formatCount } from '@/lib/format-number';
@@ -72,8 +72,8 @@ export type SeatingPdfInput = {
   assignments: SeatAssignmentRow[];
   guests: SeatingPdfGuest[];
   floorPlan: FloorPlanRow;
-  booths: ReadonlyArray<Pick<FloorBoothRow, 'booth_id' | 'label' | 'x_pos' | 'y_pos' | 'event_vendor_id' | 'zone'>>;
-  signs: ReadonlyArray<Pick<FloorSignRow, 'sign_id' | 'label' | 'x_pos' | 'y_pos'>>;
+  booths: ReadonlyArray<Pick<FloorBoothRow, 'booth_id' | 'label' | 'x_pos' | 'y_pos' | 'event_vendor_id' | 'zone' | 'width_m' | 'length_m'>>;
+  signs: ReadonlyArray<Pick<FloorSignRow, 'sign_id' | 'label' | 'x_pos' | 'y_pos' | 'width_m' | 'length_m'>>;
   /** The event type's couple roles — they are never listed as unseated. */
   coupleRoles: ReadonlySet<string>;
   palette: string[]; // the couple's colours (may be empty)
@@ -235,19 +235,21 @@ export async function buildSeatingPdf(input: SeatingPdfInput): Promise<Uint8Arra
   if (floorPlan.entrance_enabled) {
     const e = pct(floorPlan.entrance_x, floorPlan.entrance_y);
     const deep = floorPlan.entrance_kind === 'tunnel' ? Math.max(1.5, floorPlan.entrance_depth_m) : 0.9;
-    els.push({ cx: e.x, cy: e.y, w: 3, h: deep, label: floorPlan.entrance_kind === 'tunnel' ? 'WALK-THROUGH' : 'ENTRANCE' });
+    els.push({ cx: e.x, cy: e.y, w: partSizeOf('entrance', { w: floorPlan.entrance_width_m }).w, h: deep, label: floorPlan.entrance_kind === 'tunnel' ? 'WALK-THROUGH' : 'ENTRANCE' });
   }
   if (floorPlan.service_entrance_enabled) {
     const s = pct(floorPlan.service_entrance_x, floorPlan.service_entrance_y);
-    els.push({ cx: s.x, cy: s.y, w: 2.4, h: 0.8, label: 'SERVICE' });
+    els.push({ cx: s.x, cy: s.y, w: partSizeOf('service', { w: floorPlan.service_entrance_width_m }).w, h: 0.8, label: 'SERVICE' });
   }
   for (const b of input.booths) {
     const c = pct(b.x_pos, b.y_pos);
-    els.push({ cx: c.x, cy: c.y, w: BOOTH_FOOTPRINT_M.w, h: BOOTH_FOOTPRINT_M.d, label: boothPresenceLabel(b).toUpperCase() });
+    const sz = partSizeOf('booth', { w: b.width_m, l: b.length_m });
+    els.push({ cx: c.x, cy: c.y, w: sz.w, h: sz.l, label: boothPresenceLabel(b).toUpperCase() });
   }
   for (const s of input.signs) {
     const c = pct(s.x_pos, s.y_pos);
-    els.push({ cx: c.x, cy: c.y, w: 1.6, h: 0.6, label: (s.label || 'Sign').toUpperCase() });
+    const sz = partSizeOf('sign', { w: s.width_m, l: s.length_m });
+    els.push({ cx: c.x, cy: c.y, w: sz.w, h: sz.l, label: (s.label || 'Sign').toUpperCase() });
   }
 
   // Everything drawn, in metres → the area the page must hold.

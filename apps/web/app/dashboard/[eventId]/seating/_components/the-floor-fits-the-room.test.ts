@@ -44,7 +44,7 @@ test('2 · the draft says one line with Undo, in the thumb row’s toast — not
   assert.match(ed, /: floorNote\s*\? \{ text: floorNote\.text, onUndo: floorNote\.undo, onDismiss: \(\) => setFloorNote\(null\) \}/, 'the floor’s line is not the toast');
   assert.match(ed, /if \(floorNote\) setMoveNote\(null\);/, 'an older seat-move line hides the floor’s newer one');
   assert.match(ed, /: !inGuests && \(notice \|\| \(autoRun && !isPhone\)\) \? 'notice'/, 'a notice strip can cover the zoom in Guests again');
-  assert.match(ed, /: inGuests && notice\s*\? \{ text: notice, onUndo: null, onDismiss: \(\) => setNotice\(null\) \}/, 'a plain notice is lost in Guests');
+  assert.match(ed, /: inGuests && notice\s*\? \{ text: notice, onUndo: null, bad: notice === refusedNotice, onDismiss: \(\) => setNotice\(null\) \}/, 'a plain notice is lost in Guests, or a refusal is drawn as a ✓');
 });
 
 test('3 · the draft uses the grid, and its Undo takes back exactly its own tables', () => {

@@ -422,6 +422,7 @@ export function LogoSheet({
                       long
                       name="Note"
                       value={note}
+                      empty="Add a note"
                       placeholder="Add a note"
                       maxLength={4000}
                       autoCapitalize="sentences"

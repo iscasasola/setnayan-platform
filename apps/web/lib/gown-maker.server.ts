@@ -42,6 +42,7 @@ import {
   GOWN_ADD_ON_ASK,
   GOWN_ADD_ON_INCLUDED,
   sanitizeGownShopOptions,
+  gownTileCm,
   type GownFabricColour,
   type GownFabricTune,
   type GownShopFabricInput,
@@ -111,6 +112,8 @@ export type ShopGownFabricRow = {
   pricePerMetreCentavos: number | null;
   thumbKey: string | null;
   tileKey: string | null;
+  /** The tile's true size (cm), or null when none is on record (then it is not printed). */
+  tileCm: number | null;
 };
 /** What a bride may see of a shop fabric: never its price. */
 export type BrideGownFabric = Omit<ShopGownFabricRow, 'pricePerMetreCentavos'>;
@@ -120,7 +123,7 @@ export type ShopGownLook = { id: string; name: string; photoKey: string | null; 
 export async function readShopGownFabrics(admin: SupabaseClient, vendorProfileId: string): Promise<Read<ShopGownFabricRow[]>> {
   const { data, error } = await admin
     .from('vendor_gown_fabrics')
-    .select('fabric_id, kind, name, code, type_id, price_per_metre_centavos, thumb_key, tile_key')
+    .select('fabric_id, kind, name, code, type_id, price_per_metre_centavos, thumb_key, tile_key, tile_cm')
     .eq('vendor_profile_id', vendorProfileId)
     .eq('active', true)
     .order('kind')
@@ -129,7 +132,7 @@ export async function readShopGownFabrics(admin: SupabaseClient, vendorProfileId
     logQueryError('readShopGownFabrics', error, { vendor_profile_id: vendorProfileId }, 'graceful_degrade');
     return { status: 'unread' };
   }
-  type Row = { fabric_id: string; kind: 'fabric' | 'lace'; name: string; code: string | null; type_id: string | null; price_per_metre_centavos: number | string | null; thumb_key: string | null; tile_key: string | null };
+  type Row = { fabric_id: string; kind: 'fabric' | 'lace'; name: string; code: string | null; type_id: string | null; price_per_metre_centavos: number | string | null; thumb_key: string | null; tile_key: string | null; tile_cm: number | string | null };
   return {
     status: 'ok',
     data: ((data ?? []) as Row[]).map((r) => ({
@@ -141,6 +144,7 @@ export async function readShopGownFabrics(admin: SupabaseClient, vendorProfileId
       pricePerMetreCentavos: r.price_per_metre_centavos == null ? null : Number(r.price_per_metre_centavos),
       thumbKey: r.thumb_key,
       tileKey: r.tile_key,
+      tileCm: r.tile_key ? gownTileCm(r.tile_cm == null ? null : Number(r.tile_cm)) : null,
     })),
   };
 }
@@ -433,7 +437,7 @@ export async function readShopGownStock(admin: SupabaseClient, vendorProfileId: 
   const [f, l] = await Promise.all([
     admin
       .from('vendor_gown_fabrics')
-      .select('fabric_id, kind, name, code, type_id, colours, price_per_metre_centavos, tune, thumb_key, tile_key, active')
+      .select('fabric_id, kind, name, code, type_id, colours, price_per_metre_centavos, tune, thumb_key, tile_key, tile_cm, active')
       .eq('vendor_profile_id', vendorProfileId)
       .order('kind')
       .order('sort')
@@ -444,7 +448,7 @@ export async function readShopGownStock(admin: SupabaseClient, vendorProfileId: 
     logQueryError('readShopGownStock', (f.error ?? l.error)!, { vendor_profile_id: vendorProfileId }, 'graceful_degrade');
     return { status: 'unread' };
   }
-  type F = { fabric_id: string; kind: 'fabric' | 'lace'; name: string; code: string | null; type_id: string; colours: GownFabricColour[] | null; price_per_metre_centavos: number | string | null; tune: GownFabricTune | null; thumb_key: string | null; tile_key: string | null; active: boolean };
+  type F = { fabric_id: string; kind: 'fabric' | 'lace'; name: string; code: string | null; type_id: string; colours: GownFabricColour[] | null; price_per_metre_centavos: number | string | null; tune: GownFabricTune | null; thumb_key: string | null; tile_key: string | null; tile_cm: number | string | null; active: boolean };
   type L = { look_id: string; name: string; photo_key: string | null; config: unknown; active: boolean };
   return {
     status: 'ok',
@@ -460,6 +464,7 @@ export async function readShopGownStock(admin: SupabaseClient, vendorProfileId: 
         tune: r.tune ?? {},
         thumbKey: r.thumb_key,
         tileKey: r.tile_key,
+        tileCm: r.tile_key ? gownTileCm(r.tile_cm == null ? null : Number(r.tile_cm)) : null,
         thumbUrl: mediaUrlOf(r.thumb_key),
         tileUrl: mediaUrlOf(r.tile_key),
         active: r.active,
@@ -482,6 +487,7 @@ export async function saveShopGownFabric(admin: SupabaseClient, args: { vendorPr
     tune: f.tune,
     thumb_key: f.thumbKey,
     tile_key: f.tileKey,
+    tile_cm: f.tileKey ? f.tileCm : null,
     active: f.active,
     updated_by: args.userId,
     updated_at: new Date().toISOString(),

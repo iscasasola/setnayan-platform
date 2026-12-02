@@ -1,6 +1,6 @@
 'use client';
 
-import { VERIFY_WINDOW_WORDS, queueLine, type QueuePlace } from '@/lib/verify-queue';
+import { VERIFY_WINDOW_WORDS, queueLine, ticketLine, type QueuePlace } from '@/lib/verify-queue';
 import { VERIFY_DOCS_ANCHOR } from '../../_components/get-verified-line';
 import { useActionState, useEffect, useRef, useState } from 'react';
 import { BadgeCheck, Check, ChevronDown, Clock } from 'lucide-react';
@@ -165,6 +165,11 @@ export function VerifySection({
             <Clock aria-hidden className="h-4 w-4 shrink-0" strokeWidth={1.75} />
             <span data-verify-queue="">
               {verify.queue ? queueLine(verify.queue) : `Waiting for Setnayan — your papers are being checked. Checks take ${VERIFY_WINDOW_WORDS}.`}
+              {verify.queue ? (
+                <span className="mt-0.5 block font-mono text-sn-11" data-verify-ticket="">
+                  {ticketLine(verify.queue)}
+                </span>
+              ) : null}
             </span>
           </div>
         ) : null}

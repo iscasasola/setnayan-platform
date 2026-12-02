@@ -588,6 +588,8 @@ export function gownScanFabricRow(s: {
   priceCentavos: number | null;
   thumbKey: string | null;
   tileKey: string | null;
+  /** The swatch's true size (`gownSwatchCm`): kept with the tile, so the mannequin prints it at that size. */
+  tileCm: number | null;
 }) {
   const code = s.codes.map((c) => c.replace(/\s+/g, ' ').trim()).find(Boolean) ?? null;
   return {
@@ -601,6 +603,7 @@ export function gownScanFabricRow(s: {
     tune: {},
     thumbKey: s.thumbKey,
     tileKey: s.tileKey,
+    tileCm: s.tileKey && s.tileCm != null ? Math.round(s.tileCm * 100) / 100 : null,
     active: true,
   };
 }

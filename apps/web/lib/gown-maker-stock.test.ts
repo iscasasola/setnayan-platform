@@ -150,3 +150,47 @@ test('8 · the registry is Setnayan admin only, and is never a shop’s or a bri
   assert.doesNotMatch(surface, /delete/i, 'a fabric type can be deleted — hide it instead');
   assert.match(readFileSync(join(__dirname, '..', 'app/admin/studio/page.tsx'), 'utf8'), /tab === 'fabric-types' \? \(\s*<GownFabricTypesSurface \/>/);
 });
+
+// ── The repeat tile's true size (Gown Maker · shop tile size, owner 1 Dec 2026) ─────────────────────────────────────
+test('tile size · a repeat tile is saved with its true size; a plain cloth keeps none; never a guessed size', async () => {
+  const { GOWN_TILE_CM, GOWN_TILE_SIZES, GOWN_TILE_SIZE_PROBLEM, gownTileCm, gownTileSizeKey } = await import('./gown-maker');
+  const tile = ref(SHOP, 'fabrics/tile-a.webp');
+  // a tile with no size is refused (old rows read as null; a new save must say the size)
+  for (const bad of [undefined, null, 0, 0.4, 301, Number.NaN, '91.44']) {
+    const r = sanitizeGownShopFabric(fabric({ tileKey: tile, tileCm: bad }), ctx);
+    assert.ok(!r.ok && r.problem === GOWN_TILE_SIZE_PROBLEM, `accepted a tile with size ${String(bad)}`);
+  }
+  const yard = sanitizeGownShopFabric(fabric({ tileKey: tile, tileCm: 91.44 }), ctx);
+  assert.ok(yard.ok && yard.fabric.tileCm === 91.44);
+  const small = sanitizeGownShopFabric(fabric({ tileKey: tile, tileCm: 4.2049 }), ctx);
+  assert.ok(small.ok && small.fabric.tileCm === 4.2, 'kept to 2 decimals');
+  // a plain cloth drops any size sent with it
+  const plain = sanitizeGownShopFabric(fabric({ tileKey: null, tileCm: 30.48 }), ctx);
+  assert.ok(plain.ok && plain.fabric.tileCm === null);
+  // the upload's choices: a foot, a yard, custom
+  assert.deepEqual(GOWN_TILE_SIZES.map((s) => [s.key, s.cm]), [['ft', 30.48], ['yard', 91.44], ['custom', null]]);
+  assert.equal(gownTileSizeKey(null), null);
+  assert.equal(gownTileSizeKey(30.48), 'ft');
+  assert.equal(gownTileSizeKey(91.44), 'yard');
+  assert.equal(gownTileSizeKey(50), 'custom');
+  assert.equal(gownTileCm(GOWN_TILE_CM.max + 0.01), null);
+});
+
+test('tile size · both ends: the column is written, read by both readers, and the migration matches the range', async () => {
+  const { readFileSync, readdirSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { GOWN_TILE_CM } = await import('./gown-maker');
+  const SERVER = readFileSync(join(__dirname, 'gown-maker.server.ts'), 'utf8');
+  assert.match(SERVER, /tile_cm: f\.tileKey \? f\.tileCm : null/, 'the writer keeps the size only with a tile');
+  assert.equal((SERVER.match(/thumb_key, tile_key, tile_cm/g) ?? []).length, 2, 'both readers select tile_cm');
+  assert.equal((SERVER.match(/tileCm: r\.tile_key \? gownTileCm\(/g) ?? []).length, 2, 'both readers return tileCm, checked');
+  const dir = join(__dirname, '../../../supabase/migrations');
+  const file = readdirSync(dir).find((f) => f.endsWith('_gown_fabric_tile_size.sql'));
+  assert.ok(file, 'the migration exists');
+  const sql = readFileSync(join(dir, file!), 'utf8');
+  assert.match(sql, /ADD COLUMN IF NOT EXISTS tile_cm NUMERIC\(6, 2\) NULL/);
+  assert.ok(sql.includes(`tile_cm >= ${GOWN_TILE_CM.min} AND tile_cm <= ${GOWN_TILE_CM.max}`), 'the CHECK is the code\'s own range');
+  assert.doesNotMatch(sql, /UPDATE\s+public\.vendor_gown_fabrics/i, 'no backfill: old rows stay without a size');
+  const SCAN = readFileSync(join(__dirname, '../app/vendor-dashboard/shop/_components/gown-swatch-scan.tsx'), 'utf8');
+  assert.match(SCAN, /tileCm: patterned \? first\.cm : null/, 'the scan hands its measured size to the save');
+});

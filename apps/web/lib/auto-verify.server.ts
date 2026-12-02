@@ -42,6 +42,8 @@ import type { ReadableSlotKey } from '@/lib/verification-paper-read';
  * NEVER THROWS; any failure is `to_admin`.
  */
 
+import { expandQrText } from '@/lib/qr-number-decode';
+
 export { AUTO_CHECK_AUDIT_ACTION } from '@/lib/auto-verify-audit';
 import { AUTO_CHECK_AUDIT_ACTION } from '@/lib/auto-verify-audit';
 
@@ -154,7 +156,7 @@ export async function runAutoVerifyOnSubmit(args: {
           return {
             slotKey: k,
             model: s?.evidence?.model ?? null,
-            qrTexts: s?.evidence?.qrTexts ?? [],
+            qrTexts: (s?.evidence?.qrTexts ?? []).map(expandQrText),
             fileProblem: s ? null : row.doc_uploads?.[k] ? 'its read could not be confirmed' : null,
             manual: s?.manual === true,
           };
@@ -163,7 +165,7 @@ export async function runAutoVerifyOnSubmit(args: {
         const link = dti ? officialQrLink(papers[0]!.qrTexts, dti.registry) : null;
         const [livePage, duplicates] = await Promise.all([
           link
-            ? liveCheckRegistryPage(link.href, { name: dti?.accountName ?? dti?.ownerName ?? null, number: dti?.registrationNumber ?? null })
+            ? liveCheckRegistryPage(link.href.replace(/^http:/, 'https:').replace(/#.*$/, ''), { name: dti?.accountName ?? dti?.ownerName ?? null, number: dti?.registrationNumber ?? null })
             : Promise.resolve(null),
           duplicateLookups(args.vendorProfileId, dti?.registrationNumber ?? null, papers[1]!.model?.registrationNumber ?? null),
         ]);

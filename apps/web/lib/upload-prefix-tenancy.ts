@@ -212,13 +212,19 @@ export const UPLOAD_TENANCY_REFUSAL = 'That upload location isn’t allowed.';
  * it is not repeated here. The route asks `isAdminProfile` for these roots, exactly as it does for
  * hub music.
  */
-export const ADMIN_ONLY_UPLOAD_ROOTS: ReadonlySet<string> = new Set(['homepage-bg', 'onboarding', 'social-posts']);
+export const ADMIN_ONLY_UPLOAD_ROOTS: ReadonlySet<string> = new Set(['homepage-bg', 'onboarding', 'social-posts', 'ad-media']);
 
 /**
  * 🖼 The Social queue's "Add photo" (owner 29 Nov 2026) uploads a post's photo to `social-posts/<post_id>/` in the
  * media bucket — public on purpose, since Facebook fetches it by URL — from the admin queue only (the root above).
  */
 export const SOCIAL_PHOTO_ROOT = 'social-posts';
+
+/**
+ * 📣 Facebook ad groups (owner 2026-12-01) upload their photos and videos to `ad-media/<draft id>/` in the media
+ * bucket — public on purpose, since Meta fetches each file by URL — from the admin ads screen only (the root above).
+ * The group stores only the KEY; the server turns it into the URL (lib/social/meta-ads/group.ts `AD_MEDIA_ROOT`).
+ */
 
 /** True when the sanitised prefix's first segment is one of the site's admin-only folders. */
 export function isAdminOnlyUploadPrefix(sanitizedPrefix: string): boolean {

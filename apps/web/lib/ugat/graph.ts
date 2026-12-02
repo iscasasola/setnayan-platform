@@ -4569,6 +4569,7 @@ export const UGAT_JOINTS: UgatJoint[] = [
       { kind: 'fk', table: 'vendor_gown_fabrics', column: 'vendor_profile_id', references: 'vendor_profiles' },
       { kind: 'fk', table: 'vendor_gown_fabrics', column: 'type_id', references: 'gown_fabric_types' },
       { kind: 'column', table: 'vendor_gown_fabrics', column: 'price_per_metre_centavos' },
+      { kind: 'column', table: 'vendor_gown_fabrics', column: 'tile_cm' },
       { kind: 'table', table: 'vendor_gown_looks' },
       { kind: 'fk', table: 'vendor_gown_looks', column: 'vendor_profile_id', references: 'vendor_profiles' },
       { kind: 'table', table: 'gown_fabric_types' },
@@ -4581,7 +4582,7 @@ export const UGAT_JOINTS: UgatJoint[] = [
     cardinality:
       'A shop has 0..1 options row and 0..n fabrics, laces and looks; every fabric points at 0..1 registry type (NULL = not said; renders as crepe)',
     implementedBy:
-      'vendor_gown_makers (options jsonb: price list in centavos, pricing mode, labour hours, seam allowances) · vendor_gown_fabrics (per-metre price NULL = unpriced) · vendor_gown_looks (a saved GownConfig + photo) · gown_fabric_types (the registry, seeded with the prototype’s 15, verified = FALSE)',
+      'vendor_gown_makers (options jsonb: price list in centavos, pricing mode, labour hours, seam allowances) · vendor_gown_fabrics (per-metre price NULL = unpriced; tile_cm = the true size of the repeat tile, NULL = not printed) · vendor_gown_looks (a saved GownConfig + photo) · gown_fabric_types (the registry, seeded with the prototype’s 15, verified = FALSE)',
     writtenBy:
       'The server only, in the gown_tool op of supplierScan (steps B3–B5: save, fabric_save, look_save); gown_fabric_types by Setnayan admin only (owner Q4) through the admin console (step B5b)',
     guardedBy:

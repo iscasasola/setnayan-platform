@@ -1,5 +1,5 @@
 import { Suspense } from 'react';
-import { readNoSeatGuestIds } from '@/lib/guest-chapter-invites';
+import { readSeatPlanChapter } from '@/lib/guest-chapter-invites';
 import { ReadRefusedNotice } from '@/app/dashboard/[eventId]/_components/read-refused-notice';
 import { spreadForDisplay } from '@/lib/table-order';
 import { seatPlacedBy } from '@/lib/seat-why';
@@ -187,7 +187,7 @@ export default async function SeatingPage({ params, searchParams }: Props) {
   const signs = signsRead.rows;
   /* 🪑 SEATS FOLLOW THE INVITATION (owner 2026-11-02): a guest taken off every seated chapter ("after party only") is
      not offered a seat. That read refused → everyone is offered, as before (the arranging actions stop instead). */
-  const noSeat = await readNoSeatGuestIds(supabase, eventId);
+  const { noSeat, chapter: seatChapter } = await readSeatPlanChapter(supabase, eventId);
   const guests = noSeat && noSeat.size > 0 ? guestsRead.rows.filter((g) => !noSeat.has(g.guest_id)) : guestsRead.rows;
   if (avatarCount.error) logQueryError('SeatingPage.avatars', avatarCount.error, { event_id: eventId }, 'graceful_degrade');
   const eventFacts = eventRow.data as { slug?: string | null; timezone?: string | null } | null;
@@ -404,6 +404,7 @@ export default async function SeatingPage({ params, searchParams }: Props) {
       dryRun={{ first: dryRun }}
       initialView={initialView}
       details={details}
+      seatChapter={seatChapter}
       me={{
         id: user.id,
         name:

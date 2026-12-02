@@ -81,20 +81,31 @@ export async function readEventNotInvited(client: Client, eventId: string): Prom
  * was refused: the page offers everyone, as before; an arranging action STOPS (lib/seating-inputs.ts).
  */
 export async function readNoSeatGuestIds(client: Client, eventId: string): Promise<Set<string> | null> {
+  return (await readSeatPlanChapter(client, eventId)).noSeat;
+}
+
+/**
+ * 🪜 THE SEAT PLAN'S CHAPTER, on the same one read (owner 2 Dec 2026, the three-step seat plan, ruling (1): *"seat plan
+ * will be set for a chapter (reception?)"* → the title says "For the Reception"). `chapter` = a seated
+ * chapter's own name (there is one in nearly every event); null when no chapter is seated or the read was refused (the title then names
+ * nothing, never a guess). `noSeat` is exactly `readNoSeatGuestIds`.
+ */
+export async function readSeatPlanChapter(client: Client, eventId: string): Promise<{ noSeat: Set<string> | null; chapter: string | null }> {
   const { data, error } = await invitationChapterQuery(client, eventId, 'block_id, label, block_type');
   if (error || !data) {
     if (error) logQueryError('readNoSeatGuestIds', error, { event_id: eventId }, 'graceful_degrade');
-    return null;
+    return { noSeat: null, chapter: null };
   }
   // A list read always answers a list; anything else (a stand-in client) is read as "no chapter", never thrown on.
   const rows = Array.isArray(data) ? (data as unknown as { block_id: string; label: string; block_type: string | null }[]) : [];
   const seated = seatedChapterIds(rows);
-  if (seated.size === 0) return new Set();
+  if (seated.size === 0) return { noSeat: new Set(), chapter: null };
+  const chapter = rows.find((r) => seated.has(r.block_id))?.label?.trim() || null;
   const off = await readEventNotInvited(client, eventId);
-  if (!off) return null;
+  if (!off) return { noSeat: null, chapter };
   const out = new Set<string>();
   for (const [guestId, set] of off) if (needsNoSeat(seated, set)) out.add(guestId);
-  return out;
+  return { noSeat: out, chapter };
 }
 
 /**

@@ -69,7 +69,7 @@ export default async function NewServiceCardPage({
             Quote
           </Link>
         ) : (
-          <BackButton /* 🏷 ‹ Service cards — the cards' home (five tabs, owner 1 Dec 2026; `lib/page-home.ts`) */ route="/vendor-dashboard/services/new" variant="tool" />
+          <BackButton /* 🏷 ‹ Service cards — the cards' home (five tabs, owner 1 Dec 2026; `lib/page-home.ts`) */ route="/vendor-dashboard/services/new" variant="tool" inPlace />
         )}
         {/* Rule 1 — the way out is the back arrow; the page's name stays for a screen reader only. */}
         <h1 className="sr-only">New service</h1>

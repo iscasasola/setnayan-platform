@@ -29,8 +29,11 @@ export { PickOffRow } from './pick-menu-off-row';
 
 /** Gap between the button and the list. */
 export const PICK_LIST_GAP = 6;
-/** Distance the list always keeps from every screen edge. */
+/** Distance the list always keeps from the top and bottom edges (and a bar). */
 export const PICK_LIST_MARGIN = 8;
+/** 📏 The page's side gutter (house spacing 16): the list never sits closer to the left or right edge than the page's
+ *  own content does (screenshot fixes, 2 Dec 2026 — the card maker's "How the price works" list touched the edge). */
+export const PICK_LIST_SIDE = 16;
 /** The list is never narrower than this, nor than its button. */
 export const PICK_LIST_MIN_WIDTH = 160;
 /** Never taller than this share of the screen, even with room (was `max-h-[60dvh]`). */
@@ -42,12 +45,15 @@ export type PickListPlacement = {
   minWidth: number;
   /** The list scrolls inside itself past this. */
   maxHeight: number;
+  /** 📏 Never past the right side gutter: a list sized by its content (`width: auto`) stops here and wraps its words. */
+  maxWidth: number;
   side: 'below' | 'above';
 };
 
 export function placePickList({
   button,
   listHeight,
+  listWidth = 0,
   viewport,
   minWidth: wanted,
   prefer,
@@ -56,6 +62,9 @@ export function placePickList({
   button: { top: number; bottom: number; left: number; width: number };
   /** The list's full content height (its `scrollHeight`), 0 before it has mounted. */
   listHeight: number;
+  /** The list's drawn width (its `offsetWidth`), 0 before it has mounted — content can make it wider than `minWidth`,
+   *  and the right-edge clamp must use what is drawn. */
+  listWidth?: number;
   /** `floor` (📱 2026-10-20): the bottom bar's top — the list never opens down over the bar (`pickViewport`,
    *  lib/reveal-above-chrome.ts). Absent = the screen's bottom edge. */
   viewport: { width: number; height: number; floor?: number };
@@ -68,9 +77,11 @@ export function placePickList({
 }): PickListPlacement {
   const minWidth = Math.min(
     Math.max(button.width, PICK_LIST_MIN_WIDTH, wanted ?? 0),
-    Math.max(button.width, PICK_LIST_MIN_WIDTH, viewport.width - 2 * PICK_LIST_MARGIN),
+    Math.max(button.width, PICK_LIST_MIN_WIDTH, viewport.width - 2 * PICK_LIST_SIDE),
   );
-  const left = Math.max(PICK_LIST_MARGIN, Math.min(button.left, viewport.width - minWidth - PICK_LIST_MARGIN));
+  const drawnWidth = Math.max(minWidth, listWidth);
+  const left = Math.max(PICK_LIST_SIDE, Math.min(button.left, viewport.width - drawnWidth - PICK_LIST_SIDE));
+  const maxWidth = Math.max(minWidth, viewport.width - left - PICK_LIST_SIDE);
 
   const cap = Math.floor(viewport.height * PICK_LIST_MAX_SHARE);
   const want = Math.min(Math.max(0, listHeight), cap);
@@ -83,6 +94,7 @@ export function placePickList({
       top: button.bottom + PICK_LIST_GAP,
       left,
       minWidth,
+      maxWidth,
       maxHeight: Math.min(cap, roomBelow),
       side: 'below',
     };
@@ -93,6 +105,7 @@ export function placePickList({
     top: button.top - PICK_LIST_GAP - drawn,
     left,
     minWidth,
+    maxWidth,
     maxHeight,
     side: 'above',
   };

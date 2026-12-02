@@ -214,7 +214,9 @@ export function ShopFace({ d, answers = null }: { d: FaceData; answers?: ReactNo
             <button
               type="button"
               onClick={() => openSheet('cover')}
-              className={actionButtonClass('neutral', { extra: 'absolute right-2 top-2' })}
+              // 🌗 Over a photo the neutral button's see-through grey vanished in light mode (screenshot fixes, 2 Dec 2026):
+              // it wears the frame's own solid fill and lift — ink on the white card in light, the raised card in dark.
+              className={actionButtonClass('neutral', { extra: 'absolute right-2 top-2 !bg-frame shadow-sn-frame' })}
               data-shop-change-cover=""
             >
               <Camera aria-hidden strokeWidth={1.9} />

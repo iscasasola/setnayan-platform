@@ -154,3 +154,14 @@ test('dark · the views signed-in `/` draws carry no light-only colour', () => {
     assert.equal(m, null, `${f} draws ${m?.[0]}, which stays light in dark`);
   }
 });
+
+test('5 · in dark the picture-less covers go dark too: no cream card left on a dark Discover', () => {
+  const css = readFileSync(join(WEB, 'app/_components/frontdoor/front-door.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const rule = (sel: string) => css.match(new RegExp(`${sel.replace(/[.]/g, '\\.')}\\s*\\{([^}]*)\\}`))?.[1] ?? '';
+  assert.match(rule('.fd-thumb'), /var\(--fd-thumb-a\)/, '.fd-thumb paints from its tokens, not light literals');
+  assert.match(rule('.fd-thumb-event'), /var\(--fd-event-a\)/, '.fd-thumb-event paints from its tokens, not light literals');
+  const dark = [...css.matchAll(/html\.dark \.fd\s*\{([^}]*)\}/g)].map((m) => m[1]).join('\n');
+  for (const t of ['--fd-thumb-a', '--fd-thumb-b', '--fd-thumb-ink', '--fd-event-a', '--fd-event-b']) {
+    assert.match(dark, new RegExp(`${t}:\\s*rgb\\(var\\(--color-`), `${t} has a dark value from the colour set`);
+  }
+});

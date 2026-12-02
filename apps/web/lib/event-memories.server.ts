@@ -52,13 +52,9 @@ export async function readEventMemories(
 ): Promise<EventMemoriesRead> {
   // WHICH capture reads were refused (review of #6851) — any one makes the photos part "couldn't load".
   const status: { refused: Array<'seat' | 'guest' | 'vendor' | 'hiddenSuppliers'> } = { refused: [] };
-  const [photos, hubRes, missionsRes, completionsRes, reportsRes, blockedRes, suppliersRes, blocksRes, byChapter] = await Promise.all([
-    fetchPapicGallery(supabase, eventId, { compressedOnly: true, includeHeld: host, status, viewerIsCouple }),
-    Promise.all([
-      supabase.from('events').select('landing_page_hero_image_url, our_photos').eq('event_id', eventId).maybeSingle(),
-      supabase.from('invitation_widgets').select('widget_type, config_json').eq('event_id', eventId),
-    ]),
-    // The board's own order (`couple-challenges-manager.tsx`): slot, then when it was made.
+  /* ⚡ The challenges' supplier names are asked the moment the challenge list lands, INSIDE this one Promise.all — not
+     in a second round trip after every part has come back (speed pass, 2 Dec 2026). */
+  const missionsRead = Promise.resolve(
     supabase
       .from('papic_missions')
       .select('mission_id, prompt, source, vendor_id, board_slot, removed_at')
@@ -66,6 +62,28 @@ export async function readEventMemories(
       .eq('approved', true)
       .order('board_slot', { ascending: true, nullsFirst: false })
       .order('created_at', { ascending: true }),
+  );
+  const vendorNamesRead = missionsRead.then(async (res): Promise<{ data: { vendor_id: string; vendor_name: string | null }[] | null }> => {
+    const ids = [
+      ...new Set(
+        ((res.data ?? []) as { source: string | null; vendor_id: string | null }[])
+          .filter((m) => m.source === 'vendor' && m.vendor_id)
+          .map((m) => m.vendor_id as string),
+      ),
+    ];
+    // 🔒 This event's own booked suppliers only — the ids come from this event's challenges, and the read says so too.
+    if (!ids.length) return { data: [] };
+    const { data } = await supabase.from('event_vendors').select('vendor_id, vendor_name').eq('event_id', eventId).in('vendor_id', ids);
+    return { data: (data ?? null) as { vendor_id: string; vendor_name: string | null }[] | null };
+  });
+  const [photos, hubRes, missionsRes, completionsRes, reportsRes, blockedRes, suppliersRes, blocksRes, byChapter, vendorNamesRes] = await Promise.all([
+    fetchPapicGallery(supabase, eventId, { compressedOnly: true, includeHeld: host, status, viewerIsCouple }),
+    Promise.all([
+      supabase.from('events').select('landing_page_hero_image_url, our_photos').eq('event_id', eventId).maybeSingle(),
+      supabase.from('invitation_widgets').select('widget_type, config_json').eq('event_id', eventId),
+    ]),
+    // The board's own order (`couple-challenges-manager.tsx`): slot, then when it was made.
+    missionsRead,
     supabase.from('papic_mission_completions').select('mission_id, capture_id').eq('event_id', eventId).not('capture_id', 'is', null),
     host
       ? supabase.from('user_reports').select('target_id').eq('event_id', eventId).eq('target_type', 'photo')
@@ -80,6 +98,7 @@ export async function readEventMemories(
       .not('linked_vendor_profile_id', 'is', null),
     fetchScheduleBlocks(supabase, eventId).catch(() => null),
     readMemoriesChapters(supabase, eventId),
+    vendorNamesRead,
   ]);
   /* 📸 WHO + WHEN, ENFORCED HERE (migration 20271301555513): the database answers, for this viewer's own session, which
      chapters they see each photo in and which photos they see in NONE — those are dropped below, before anything is
@@ -97,10 +116,7 @@ export async function readEventMemories(
   const missions = ((missionsRes.data ?? []) as { mission_id: string; prompt: string | null; source: string | null; vendor_id: string | null; removed_at?: string | null }[]).filter(
     (m) => !m.removed_at || tagged.has(m.mission_id),
   );
-  const vendorIds = [...new Set(missions.filter((m) => m.source === 'vendor' && m.vendor_id).map((m) => m.vendor_id as string))];
-  const { data: vendorRows } = vendorIds.length
-    ? await supabase.from('event_vendors').select('vendor_id, vendor_name').in('vendor_id', vendorIds)
-    : { data: [] as { vendor_id: string; vendor_name: string | null }[] };
+  const { data: vendorRows } = vendorNamesRes;
   const vendorName = new Map((vendorRows ?? []).map((v) => [v.vendor_id as string, (v.vendor_name as string | null) ?? null]));
   const challenges: MemoriesChallenge[] = missions.map((m) => ({
     id: m.mission_id,

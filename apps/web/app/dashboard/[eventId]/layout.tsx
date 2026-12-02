@@ -746,7 +746,7 @@ export default async function EventLayout({ children, params }: Props) {
             {...eventRailInputs}
             /* 🧭 The lit tab's one level more (owner-approved sidebar rule, 2 Dec 2026), built here so the client never
                loads the route table for it. */
-            subRows={eventRailSubRows(eventId, { seatingEnabled, studioRows })}
+            subRows={eventRailSubRows(eventId, { seatingEnabled, studioRows, phase })}
             /* Never blank — `plaqueName` falls back to the event type for an
                unnamed draft (council acceptance criterion 2026-07-16). */
             eventName={plaqueName}

@@ -131,7 +131,9 @@ test('3 · Home reads the widget through the chapters, in its one round, and han
   assert.match(server, /return homeScheduleFrom\(/, 'the read does not build through homeScheduleFrom');
   assert.match(read('lib/home-schedule.ts'), /const chapters = chaptersFromBlocks\(i\.blocks\);/, 'the facts are not built from the chapters');
   assert.doesNotMatch(read('lib/home-schedule.ts'), /pickTriggerNowNext/, 'the widget reads ONE current block');
-  const page = read('app/dashboard/[eventId]/page.tsx');
+  // Read and composed by the event's one Today reader (`lib/event-today-read.server.ts`); the page awaits it in its one wait (`todayReads.all`).
+  const page = read('lib/event-today-read.server.ts');
+  assert.match(read('app/dashboard/[eventId]/page.tsx'), /todayReads\.all,/, 'the Today reads are not in the page’s one wait');
   assert.match(page, /const homeScheduleRead = startAhead\(/, 'the schedule read is not started with the rest');
   assert.match(page, /homeScheduleRead,\s*\]\);/, 'the schedule read is not in the one wait');
   assert.match(page, /schedule:\s*homeSchedule && homeSchedule !== 'unread'/, 'the page does not hand the read to the control row');

@@ -574,7 +574,8 @@ test('the Overview rail resolves money only when the viewer may read the budget'
     'The Overview must hand the guard the money only when budgetVisibility.mayRead.',
   );
   // …and the money it is handed was resolved by the PAGE only after the same visibility check — never before it.
-  const page = code('app/dashboard/[eventId]/page.tsx');
+  // (The read is the event's one Today reader's — the page awaits it; My Home's "N need you" runs the same one.)
+  const page = code('lib/event-today-read.server.ts');
   assert.match(
     page,
     /if \(!access\?\.mayRead\) return \{ now: 'hidden', guard: null \};[\s\S]{0,800}?readBudgetLiveSummary\(/,

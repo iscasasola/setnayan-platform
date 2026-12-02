@@ -18,7 +18,7 @@ import { HomeCoverBand, type HomeSettingsLink } from './home-cover-band';
 import { HomeDateFinder } from './home-date-finder';
 import type { HomeControlInput } from './home-control-faces';
 import { HomeTodayList } from './home-todo-list';
-import { NOTHING_HELD, buildEventToday, eventDayRows, eventTodayNumbers, type EventTodayAsk, type EventTodayDone } from '@/lib/event-today';
+import { NOTHING_HELD, buildEventToday, eventDayRows, eventTodayNumbers, type EventToday, type EventTodayAsk, type EventTodayDone } from '@/lib/event-today';
 import type { PutOffRecord } from '@/lib/today-put-off';
 import { manilaToday } from '@/lib/chat-cards';
 import { IapPapicSheet } from '@/app/_components/iap/iap-papic-sheet';
@@ -152,6 +152,11 @@ export type HomeFirstScreenProps = {
   apple?: HomeAppleRows;
   /** 🎨 Papic's credits left, for the Apple Buy more sheet's "You have N" — with `apple` only. */
   papicLeft?: number | null;
+  /**
+   * ☀ THE ONE TODAY LIST, already composed by the Today reader (`composeEventToday`, lib/event-today-read.server.ts) —
+   * the very list whose count My Home shows as "N need you". Absent (the labs) = built here from the props above.
+   */
+  today?: EventToday;
 };
 
 export function HomeFirstScreen({
@@ -170,11 +175,12 @@ export function HomeFirstScreen({
   needs = null,
   apple = null,
   papicLeft = null,
+  today,
 }: HomeFirstScreenProps) {
   const noList = needs?.guestList === false;
   // ☀ The event's Today as ONE list (owner 20 Nov 2026), by urgency — and since 1 Dec nothing is held out of it for a
   // strip (`NOTHING_HELD`): the old Now item is simply its first row. This person's put-offs sit under "Tomorrow".
-  const list = buildEventToday({
+  const list = today ?? buildEventToday({
     control,
     today: NOTHING_HELD,
     asks: todayList?.asks,

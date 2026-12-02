@@ -13,7 +13,10 @@
  *       Q7's shop cover · VERIFIED · stats.
  *   5 · a row opens its dashboard (Q3); invited opens its hub only where guests can; one terracotta button.
  *   6 · every old door lands somewhere real (`#finished`, `#worth-planning`, `#people` …).
- *   7 · a failed read says so — never 0; Q4's "N need you" is drawn only when measured.
+ *   7 · a failed read says so — never 0; Q4's "N need you" is drawn only when measured, and comes from the event's
+ *       ONE Today reader (`readEventTodayCount`, lib/event-today-read.server.ts) — never a count of Home's own.
+ *   8 · one fixture, one count: the figure the event dashboard's Today list shows and the figure My Home's row shows
+ *       are the same number, because both are `composeEventToday(...).today` (CLAUDE.md §4, rule C8).
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -171,4 +174,96 @@ test('7 · a failed read says so — never 0; "N need you" is drawn only when me
   assert.match(src, /if \(typeof n !== 'number' \|\| n <= 0\) return null;/, 'an unmeasured "need you" must draw nothing — never 0');
   assert.match(page(), /counted: !refusedAny/, 'refused membership reads must not be counted');
   assert.match(page(), /r\.measured \? rosterStats\(r\.rows\)\.yes : \('unread' as const\)/, '"N coming" must come from the Guests summary’s own count');
+  // 🔢 Q4 — "N need you" is the event's OWN Today count, through the ONE reader the event dashboard composes its list by.
+  const home = page();
+  assert.match(home, /import \{ readEventTodayCount \} from '@\/lib\/event-today-read\.server';/, 'Home does not read the shared Today reader');
+  assert.match(home, /readEventTodayCount\(supabase, o\.e\.event_id, \{ userId \}\)\s*\.catch\(\(\): 'unread' => 'unread'\)/, 'a failed Today read must be said, never 0');
+  assert.match(home, /\(o\.phase === 'today' \|\| o\.phase === 'ahead'\) && eventStance\(o\.e\.member_type\) !== 'invited'/, 'only the events ahead you organise or help with are asked');
+  assert.match(home, /needYou: needYou\.get\(e\.event_id\) \?\? null,/, 'the row does not take the reader’s figure');
+  assert.match(home, /comingRead,\s*handleRead,\s*needYouRead,\s*\]\);/, 'the Today counts are not in Home’s one wait');
+  assert.doesNotMatch(home, /buildEventToday\(|composeHomeControl\(|needYou: \d/, 'Home computes a Today count of its own');
+  const reader = read('..', '..', '..', 'lib', 'event-today-read.server.ts');
+  assert.match(reader, /const reads = startEventTodayReads\(early, \{[^}]*count: true \}\);\s*return eventTodayNeedYou\(composeEventToday\(await reads\.all\)\.today\);/, 'the count is not the composed Today’s');
+  assert.match(reader, /catch \(err\) \{[\s\S]{0,200}?return 'unread';/, 'a thrown Today read must be said, never 0');
+  // …and the event page draws the very list the reader composes (no second build on the page).
+  const event = read('..', '[eventId]', 'page.tsx');
+  assert.match(event, /const todayReads = startEventTodayReads\(todayEarly, /);
+  assert.match(event, /today: eventToday,\s*\} = composeEventToday\(todayRaw\);/);
+  assert.match(event, /today=\{eventToday\}/);
+  assert.match(read('..', '[eventId]', '_components', 'home-first-screen.tsx'), /const list = today \?\? buildEventToday\(\{/);
+});
+
+test('8 · one fixture, one count: the event dashboard’s Today and My Home’s "N need you" agree (Q4)', async () => {
+  // The reader is a server module: `server-only` is Next's build-time alias (the runner cannot resolve it), and its rows
+  // are JSX — the same stub `lib/apple-device.test.ts` uses.
+  (globalThis as unknown as { React: unknown }).React = (await import('react')).default;
+  {
+    const Mod = require('node:module');
+    const load = Mod._load;
+    Mod._load = function (request: string, ...rest: unknown[]) {
+      if (request === 'server-only' || request === 'client-only') return {};
+      return load.call(this, request, ...rest);
+    };
+  }
+  const { composeEventToday } = await import('@/lib/event-today-read.server');
+  const { eventTodayNeedYou, eventTodayHead } = await import('@/lib/event-today');
+  const { computeGuestStats } = await import('@/lib/guests');
+  const day = (n: number) => new Date(Date.UTC(2026, 11, 1 + n)).toISOString().slice(0, 10);
+  const now = new Date(Date.UTC(2026, 11, 1, 2));
+  const guests = [
+    { guest_id: 'g1', full_name: 'Ana', role: 'guest', rsvp_status: null, invitation_sent_at: null },
+    { guest_id: 'g2', full_name: 'Ben', role: 'guest', rsvp_status: null, invitation_sent_at: null },
+    { guest_id: 'g3', full_name: 'Cara', role: 'guest', rsvp_status: 'attending', invitation_sent_at: '2026-11-01T00:00:00Z' },
+  ];
+  const raw = {
+    eventId: 'e1',
+    event: { event_id: 'e1', event_type: 'wedding', event_date: day(40), display_name: 'Maria & Jose', timezone: 'Asia/Manila' },
+    phase: 'plan',
+    isNikahEvent: false,
+    todayIso: day(0),
+    needs: { guestList: true, suppliers: true, hubDetails: true },
+    profile: { marketplaceEnabled: true, enabledSurfaces: [] },
+    viewer: { canViewPapicCounts: true, viewerMemberType: 'couple' },
+    guide: null,
+    guests: { rows: guests, measured: true, stats: computeGuestStats(guests as never) },
+    money: { now: 'hidden', guard: null },
+    nikah: { nikahImamBooked: false, nikahImamNote: null },
+    ai: { aiOffer: null, aiOfferSettings: null, paywallOn: false },
+    storeShell: false,
+    iapGate: { storeShell: false, iap: false },
+    apple: null,
+    papicTile: null,
+    paid: null,
+    suppliers: { booked: 1, of: 6, toDecide: [{ name: 'Ilaw Lights', vendorId: 'v1' }], replied: 0 },
+    moved: null,
+    checklist: { done: 2, total: 10, open: 8, next: [{ id: 't1', title: 'Pick the menu', dueDate: day(2), daysUntilDue: 2 }], dueThisWeek: 1 },
+    schedule: { chapters: 2, now: [], next: [], then: [], toApprove: 1, needYou: 0, oweTimes: 0 },
+    hub: null,
+    access: { ok: true, count: 1, claims: [] },
+    mood: { ok: true, asks: { suggestions: [], changes: [] } },
+    dateChange: { ok: true, view: null },
+    putOffs: [],
+    done: [],
+  } as never;
+
+  // The event dashboard: the list it draws (`today={eventToday}`) and the head over it.
+  const page = composeEventToday(raw, now).today;
+  // My Home: the very same reader's figure (`readEventTodayCount` returns `eventTodayNeedYou` of this list).
+  const home = eventTodayNeedYou(composeEventToday(raw, now).today);
+  // pay none (budget hidden) · 1 plan task · 1 access ask · Schedule's change to answer · 1 quote to answer · invite
+  assert.equal(page.count, 5, page.list.map((r) => r.key).join(', '));
+  assert.equal(home, page.count, 'My Home’s "N need you" is not the event’s Today count');
+  assert.equal(eventTodayHead(page).count, home, 'the dashboard’s head and My Home disagree');
+
+  // A row put off for tomorrow leaves BOTH figures (the person's own records, the same reader).
+  const later = { ...(raw as object), putOffs: [{ task_key: 'task:t1', until_day: day(1) }] } as never;
+  assert.equal(composeEventToday(later, now).today.count, 4, 'a row put off for tomorrow still counts');
+  assert.equal(eventTodayNeedYou(composeEventToday(later, now).today), composeEventToday(later, now).today.count);
+
+  // A Today with nothing to do that could not read part of itself is SAID on Home — never 0.
+  const blind = { ...(raw as object), access: { ok: true, count: 0, claims: [] }, suppliers: 'unread', checklist: null, schedule: null, guests: { rows: [guests[2]], measured: true, stats: computeGuestStats([guests[2]] as never) } } as never;
+  const t = composeEventToday(blind, now).today;
+  assert.equal(t.count, 0);
+  assert.equal(t.unread, true);
+  assert.equal(eventTodayNeedYou(t), 'unread');
 });

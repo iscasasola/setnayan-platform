@@ -17,6 +17,7 @@ import {
 } from '@/lib/unihome';
 import { fetchGuestsByEventMeasured } from '@/lib/guests';
 import { rosterStats } from '@/lib/guest-roster-view';
+import { readEventTodayCount } from '@/lib/event-today-read.server';
 import { memoriesKeptFromViewer } from '@/lib/memories-rules';
 import { permissionsWithinWindow } from '@/lib/delegate-access-window';
 import { storyGate } from '@/lib/story-opens-when-untold';
@@ -321,8 +322,22 @@ async function UnihomeHome({
           .catch(() => 'unread' as const)
       : Promise.resolve(null);
 
+  // 🔢 Q4 "N need you" (simpler My Home) — each event AHEAD that you organise or help with, through the event's OWN
+  // Today reader (`readEventTodayCount`, lib/event-today-read.server.ts — the one the event dashboard's Today list is
+  // composed by), so the row and the dashboard it opens can never disagree. Invited rows and past events are not asked.
+  // A read that failed is 'unread' ("Couldn't read Today"), never 0.
+  const needYouRead: Promise<Map<string, number | 'unread'>> = Promise.all(
+    ordered
+      .filter((o) => (o.phase === 'today' || o.phase === 'ahead') && eventStance(o.e.member_type) !== 'invited')
+      .map((o) =>
+        readEventTodayCount(supabase, o.e.event_id, { userId })
+          .catch((): 'unread' => 'unread')
+          .then((n) => [o.e.event_id, n] as const),
+      ),
+  ).then((pairs) => new Map(pairs));
+
   // ─── HOME'S ONE WAIT ─────────────────────────────────────────────────────
-  const [shop, people, memories, worth, vocab, ownHero, posters, hubs, helperGrants, coming, handle] = await Promise.all([
+  const [shop, people, memories, worth, vocab, ownHero, posters, hubs, helperGrants, coming, handle, needYou] = await Promise.all([
     shopRead,
     peopleRead,
     memoriesRead,
@@ -334,6 +349,7 @@ async function UnihomeHome({
     helperGrantRead,
     comingRead,
     handleRead,
+    needYouRead,
   ]);
   const typeHero = new Map(vocab.map((t) => [t.key, eventTypePhotoSrc(t)]));
 
@@ -384,13 +400,9 @@ async function UnihomeHome({
       countdown: v.countdown,
       daysLeft: v.daysLeft,
       facts: { key: e.event_id, title: e.display_name, stance, phase, dateISO: e.event_date?.slice(0, 10) ?? null },
-      /*
-        🔢 Q4 "N need you" = the event's OWN Today count (`buildEventToday(...).count`, lib/event-today.ts). It is
-        built from the event dashboard's whole read (money, guests, plan, schedule, suppliers, asks, put-offs), which
-        lives in `app/dashboard/[eventId]/page.tsx` and has no shared reader yet. Until that reader exists the figure is
-        NOT MEASURED here — and an unmeasured figure is not drawn (never a 0, never a second count of Home's own).
-      */
-      needYou: null,
+      // 🔢 Q4 "N need you" = the event's OWN Today count (`readEventTodayCount`); absent from the map = not asked
+      // (invited, past, put away) → null, nothing drawn.
+      needYou: needYou.get(e.event_id) ?? null,
       coming: heroEvent && e.event_id === heroEvent.event_id ? coming : null,
       dashboardHref: stance === 'invited' ? null : v.href,
       hubUrl: hubs.get(e.event_id) ?? null,

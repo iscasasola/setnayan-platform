@@ -174,8 +174,9 @@ export function yoursTally(c: Pick<Record<YoursShow, number>, 'planning' | 'invi
 }
 
 /**
- * 🔢 Q4 · "N need you" — the event's OWN Today count (`lib/event-today.ts` `buildEventToday(...).count`), never a
- * number of Home's own. `null` = not measured here: nothing is drawn (never a 0); `'unread'` = the read failed: said.
+ * 🔢 Q4 · "N need you" — the event's OWN Today count, read through the ONE reader the event dashboard's Today list is
+ * composed by (`readEventTodayCount`, lib/event-today-read.server.ts → `buildEventToday(...).count`), never a number of
+ * Home's own. `null` = not asked (invited, past, put away): nothing is drawn; `'unread'` = the read failed: said.
  */
 export type YoursNeedYou = number | 'unread' | null;
 

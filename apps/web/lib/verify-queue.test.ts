@@ -13,17 +13,19 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from '@/lib/strip-comments';
-import { IN_LINE_STATUSES, VERIFY_WINDOW_WORDS, queueLine } from '@/lib/verify-queue';
+import { IN_LINE_STATUSES, VERIFY_WINDOW_WORDS, queueLine, ticketLine } from '@/lib/verify-queue';
 
 const WEB = join(__dirname, '..');
 const read = (rel: string) => stripComments(readFileSync(join(WEB, rel), 'utf8'));
 
 test('1 · the line: ticket, how many ahead, the window — a failed count is said, never "next"', () => {
   assert.equal(VERIFY_WINDOW_WORDS, '1 hour to 1 week');
-  assert.equal(queueLine({ ticket: 'S89V-ABC', ahead: 3, beingChecked: false }), 'Ticket S89V-ABC · 3 shops ahead of you. Checks take 1 hour to 1 week.');
-  assert.equal(queueLine({ ticket: 'S89V-ABC', ahead: 1, beingChecked: false }), 'Ticket S89V-ABC · 1 shop ahead of you. Checks take 1 hour to 1 week.');
-  assert.equal(queueLine({ ticket: 'S89V-ABC', ahead: 0, beingChecked: false }), "Ticket S89V-ABC · You're next. Checks take 1 hour to 1 week.");
-  assert.equal(queueLine({ ticket: 'S89V-ABC', ahead: 0, beingChecked: true }), 'Ticket S89V-ABC · Setnayan is checking your papers now.');
+  // Owner 2 Dec 2026: the place as a number ("You're #4 in line"), the long ticket in small print.
+  assert.equal(queueLine({ ticket: 'S89V-ABC', ahead: 3, beingChecked: false }), "You're #4 in line. Checks take 1 hour to 1 week.");
+  assert.equal(queueLine({ ticket: 'S89V-ABC', ahead: 1, beingChecked: false }), "You're #2 in line. Checks take 1 hour to 1 week.");
+  assert.equal(queueLine({ ticket: 'S89V-ABC', ahead: 0, beingChecked: false }), "You're next in line. Checks take 1 hour to 1 week.");
+  assert.equal(queueLine({ ticket: 'S89V-ABC', ahead: 0, beingChecked: true }), 'Setnayan is checking your papers now.');
+  assert.equal(ticketLine({ ticket: 'S89V-ABC', ahead: 3, beingChecked: false }), 'Ticket S89V-ABC');
   const failed = queueLine({ ticket: 'S89V-ABC', ahead: null, beingChecked: false });
   assert.match(failed, /couldn't read your place in line/);
   assert.doesNotMatch(failed, /next/i, 'an unread count reads as "you are next"');

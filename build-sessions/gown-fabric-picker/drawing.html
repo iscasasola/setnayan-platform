@@ -107,6 +107,16 @@ h2{font-size:19px;font-weight:650;margin:0}
 .clothrow .grow{flex:1;min-width:0}
 .clothrow b{display:block;font-weight:600}
 .clothrow small{display:block;font-size:12px;color:var(--ink3)}
+.price{flex:none;text-align:right;font-weight:600;font-size:13px;font-variant-numeric:tabular-nums}
+.price small{display:block;font-weight:400;font-size:11px;color:var(--ink3)}
+.switchrow{display:flex;gap:12px;align-items:center;justify-content:space-between;background:var(--tile);border-radius:14px;padding:12px}
+.switchrow b{display:block;font-weight:600}
+.switchrow small{color:var(--ink3)}
+.sw{flex:none;width:44px;height:26px;border-radius:999px;background:var(--wash);position:relative;border:1px solid var(--line)}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:999px;background:var(--frame);box-shadow:var(--shadow)}
+.sw.on{background:var(--cta);border-color:transparent}
+.sw.on::after{left:20px}
+.shopside{display:grid;gap:12px;max-width:560px}
 .tag{font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--wash);color:var(--ink2);flex:none}
 
 .notes{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
@@ -141,11 +151,22 @@ h2{font-size:19px;font-weight:650;margin:0}
     </div>
   </div>
 
+  <section aria-label="The shop's switch">
+    <p class="eyebrow">Supplier side · Attire Maker settings (new, for approval)</p>
+    <div class="shopside">
+      <div class="switchrow"><span><b>Show cloth prices to brides</b><small>Off: brides see your cloths without prices.</small></span><span class="sw" role="switch" aria-checked="false" aria-label="Show cloth prices to brides, off"></span></div>
+      <div class="switchrow"><span><b>Show cloth prices to brides</b><small>On: brides see each cloth's price per metre.</small></span><span class="sw on" role="switch" aria-checked="true" aria-label="Show cloth prices to brides, on"></span></div>
+    </div>
+  </section>
+
   <section class="notes" aria-label="Notes for the build">
     <div class="note ask">
-      <h4>One thing to decide before the build</h4>
+      <h4>Price per metre: each shop decides (owner, 2 Dec)</h4>
       <ul>
-        <li>This drawing shows <b>no price per metre</b> to the bride. The shipped read (<code>gownAction</code> "open") strips the price on purpose: "the bride gets the public columns only". If you want the price shown here, say so and that rule changes first.</li>
+        <li>Off by default: the bride sees no price, and the "open" read keeps stripping it.</li>
+        <li>On: each cloth row and the picked cloth show the price per metre, read from the shop's own data and formatted in pesos. See the "Price shown" state.</li>
+        <li>A cloth with no price on record says "Ask the shop for the price". A price that could not be read says "Couldn't read". Never ₱0.</li>
+        <li>The "Price shown" state and the switch below are new and still need your OK.</li>
       </ul>
     </div>
     <div class="note">
@@ -180,6 +201,7 @@ h2{font-size:19px;font-weight:650;margin:0}
 const STATES = [
   { id: 'plain', label: 'Plain cloth', what: 'She picked a plain cloth from the shop. No pattern file is asked for; the gown takes the cloth\'s colour and weave.' },
   { id: 'pattern', label: 'Patterned cloth', what: 'She picked a patterned cloth. Its repeat is printed on the gown at the size the shop recorded.' },
+  { id: 'price', label: 'Price shown', what: 'This shop switched on "Show cloth prices to brides". Each cloth row and the picked cloth show the price per metre. Sample prices. The switch is off by default, and then no price is drawn.' },
   { id: 'open', label: 'Picker open', what: 'The cloth list: a Sheet at half height on a phone, the menu\'s own list on desktop.' },
   { id: 'loading', label: 'Pattern loading', what: 'The pattern is on its way. The gown keeps the plain weave until it arrives.' },
   { id: 'failed', label: 'Pattern failed', what: 'The pattern did not arrive. The gown keeps the plain weave and says so in one line.' },
@@ -188,10 +210,10 @@ const STATES = [
 ];
 const CLOTHS = [
   { id: 'any', name: 'Any satin', code: 'The shop chooses the bolt', sw: '', colours: [] },
-  { id: 'p1', name: 'Duchess Satin', code: 'DS-204', sw: '', colours: ['#fbfaf6', '#f3ecdf', '#dcc49c'] },
-  { id: 'p2', name: 'Sampaguita Jacquard', code: 'SJ-118', sw: 'pat', colours: ['#f3ecdf', '#f1d3cf'], pattern: true },
-  { id: 'p3', name: 'Piña Stripe Satin', code: 'PS-061', sw: 'stripe', colours: ['#f6efe2'], pattern: true },
-  { id: 'p4', name: 'Blush Charmeuse', code: 'BC-330', sw: 'blush', colours: ['#f1d3cf', '#e3c3a8'] },
+  { id: 'p1', name: 'Duchess Satin', code: 'DS-204', price: '₱1,250.00', sw: '', colours: ['#fbfaf6', '#f3ecdf', '#dcc49c'] },
+  { id: 'p2', name: 'Sampaguita Jacquard', code: 'SJ-118', price: '₱2,480.00', sw: 'pat', colours: ['#f3ecdf', '#f1d3cf'], pattern: true },
+  { id: 'p3', name: 'Piña Stripe Satin', code: 'PS-061', price: null, sw: 'stripe', colours: ['#f6efe2'], pattern: true },
+  { id: 'p4', name: 'Blush Charmeuse', code: 'BC-330', price: '₱980.00', sw: 'blush', colours: ['#f1d3cf', '#e3c3a8'] },
 ];
 const icon = {
   chev: '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>',
@@ -223,12 +245,13 @@ function gown(patterned, uid) {
   </svg>`;
 }
 
-function clothMenu(picked) {
+function priceOf(c) { return c.id === 'any' ? '' : c.price ? `<span class="price">${c.price} <small>per metre · sample</small></span>` : '<span class="price"><small>Ask the shop for the price</small></span>'; }
+function clothMenu(picked, withPrice) {
   const c = CLOTHS.find((x) => x.id === picked);
   return `<div class="field"><label>Cloth from Tahi ni Carmina</label>
     <button class="pm" type="button" data-open aria-haspopup="listbox">
       <span class="swatch ${c.sw}"></span>
-      <span class="grow"><b>${c.name}</b><small>${c.code}</small></span>${icon.chev}
+      <span class="grow"><b>${c.name}</b><small>${c.code}</small></span>${withPrice ? priceOf(c) : ''}${icon.chev}
     </button></div>`;
 }
 
@@ -237,7 +260,7 @@ function panel(s) {
   let extra = '';
   if (s === 'none') extra = '';
   else if (s === 'unread') extra = `<div class="fail" role="status"><p><strong>Couldn't read the shop's cloths.</strong> You can still pick a fabric type.</p><button class="ab" type="button">${icon.retry}Try again</button></div>`;
-  else extra = clothMenu(picked);
+  else extra = clothMenu(picked, s === 'price');
   const line = s === 'plain' ? 'Duchess Satin: a firm satin with a soft glow. It holds a full skirt.'
     : s === 'loading' ? 'Loading the pattern…'
     : s === 'none' || s === 'unread' ? 'Satin: smooth with a soft glow. It holds a full skirt.'
@@ -256,19 +279,19 @@ function panel(s) {
   </section>`;
 }
 
-function sheet() {
+function sheet(withPrice) {
   return `<div class="scrim"></div><div class="sheet" role="dialog" aria-label="Cloth from the shop">
     <span class="grab"></span><h3>Satin from Tahi ni Carmina</h3>
     <div class="list" role="radiogroup">${CLOTHS.map((c) => `<button class="clothrow" type="button" role="radio" aria-checked="${c.id === 'p2'}">
       <span class="swatch ${c.sw}"></span>
       <span class="grow"><b>${c.name}</b><small>${c.code}</small>${c.colours.length ? `<span class="dots">${c.colours.map((h) => `<i style="background:${h}"></i>`).join('')}</span>` : ''}</span>
-      ${c.pattern ? '<span class="tag">Pattern</span>' : ''}</button>`).join('')}</div></div>`;
+      ${c.pattern ? '<span class="tag">Pattern</span>' : ''}${withPrice ? priceOf(c) : ''}</button>`).join('')}</div></div>`;
 }
 
 function maker(s, uid) {
-  const patterned = s === 'pattern' || s === 'open';
+  const patterned = s === 'pattern' || s === 'open' || s === 'price';
   const btns = Array.from({ length: 6 }, () => `<span class="round">${icon.dot}</span>`).join('');
-  return `<div class="maker"><div><div class="stage">${gown(patterned, uid)}</div><div class="stagebtns" aria-hidden="true">${btns}</div></div>${panel(s)}</div>${s === 'open' ? sheet() : ''}`;
+  return `<div class="maker"><div><div class="stage">${gown(patterned, uid)}</div><div class="stagebtns" aria-hidden="true">${btns}</div></div>${panel(s)}</div>${s === 'open' ? sheet(false) : s === 'price' ? sheet(true) : ''}`;
 }
 
 function draw() {
@@ -281,7 +304,7 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-state]');
   if (b) { state = b.dataset.state; draw(); return; }
   if (e.target.closest('[data-open]')) { state = 'open'; draw(); return; }
-  if (state === 'open' && (e.target.closest('.clothrow') || e.target.closest('.scrim'))) { state = 'pattern'; draw(); }
+  if ((state === 'open' || state === 'price') && (e.target.closest('.clothrow') || e.target.closest('.scrim'))) { state = 'pattern'; draw(); }
 });
 draw();
 </script>

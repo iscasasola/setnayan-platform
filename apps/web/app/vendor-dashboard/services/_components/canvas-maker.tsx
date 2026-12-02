@@ -32,6 +32,7 @@ import { InfoTip } from '@/app/_components/info-tip';
 import { SWITCH_BUTTON, SWITCH_TRACK, SwitchTrack } from '@/app/_components/switch-track';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { ActionButton } from '@/components/action-button';
+import { ReturnInPlace } from '@/app/_components/chat/chat-back';
 import { SupplierThumbRow } from '@/app/vendor-dashboard/_components/supplier-thumb-row';
 import { SupplierSubmit } from '@/app/vendor-dashboard/_components/supplier-submit';
 import { useModalA11y } from '@/lib/use-modal-a11y';
@@ -414,7 +415,8 @@ export function CanvasMaker({
   giftPacks?: ShopGiftPack[] | null;
   /** What this shop can still offer of each gift kind — null = unread (packs listed as unreadable, never as empty). */
   giftFree?: FreeByKind | null;
-  /** Where Cancel goes. Default: Shop for a saved card, Services for a new one. */
+  /** Where Cancel goes when there is nowhere of ours to go back to. Default: the Service cards tab (the cards' home); with
+   *  a page of ours behind it, Cancel goes back there, in place (`ReturnInPlace`, screenshot fixes 2 Dec 2026). */
   cancelHref?: string;
   /**
    * A card's bookings per date, inside the plan (owner 2026-11-06 — Solo 1 · Pro 3 · Ultra 5, plus any bought "+1
@@ -1133,7 +1135,7 @@ export function CanvasMaker({
     { key: 'custom', label: 'Custom', hint: 'Name your own (per table, per set)' },
   ];
   const basisKey = basis === 'per_unit' && customUnit ? 'custom' : basis;
-  const cancelTo = cancelHref ?? (isEdit ? '/vendor-dashboard/shop' : '/vendor-dashboard/services');
+  const cancelTo = cancelHref ?? '/vendor-dashboard/services';
   /** "Start another from this" for the edit lock's way out — the fold's row is inert while the card is locked. */
   const copyHref = editing ? `/vendor-dashboard/services/new/${category}?from=${editing.serviceId}` : null;
   /** What the couple reads for a shop pack on this card — never a count (lib/gift-pick.ts). */
@@ -1302,7 +1304,7 @@ export function CanvasMaker({
           {/* ═══ 🗂 CARD MAKER HYBRID — THE FIRST PAGE IN FRAMED WHITE GROUPS (owner-approved 17 Nov; specs
               `prototypes/service_card_maker_HYBRID_2026-11-17_fable.html` @ a2542b3, "Proposed · hybrid", and its map).
               A REPOSITION ONLY: every field keeps its shipped name, read and save. Services · Name → Photos → the status
-              line → Price → What's included → How clients book; then More options opens in place, its folds
+              line → Price → What's included → How clients book; then More settings opens in place, its folds
               now framed groups. Hairlines between rows give way to the frames (REMOVES 8). ═══ */}
           <div className="space-y-3 pt-3" data-maker-first="">
             {aboutOpen ? (
@@ -1316,7 +1318,7 @@ export function CanvasMaker({
                 {!isEdit ? (
                   <span className="block">
                     Specialties, extras, the gift, discounts, the payment schedule, crew and transport, and who it is for
-                    are under More options, below — optional, and kept as you type.
+                    are under More settings, below — optional, and kept as you type.
                   </span>
                 ) : null}
               </div>
@@ -1675,7 +1677,7 @@ export function CanvasMaker({
                 // 📌 Its body stops clipping once open and still, so the groups inside pin as slim lines UNDER this one
                 // while you scroll them (owner 2026-11-04; the app-wide 2026-10-29 pin rule). fold.tsx
                 popovers
-                title={isEdit ? 'More settings' : 'More options'}
+                title="More settings"
                 line={isEdit ? `Filled for ${fillWord}` : 'Discounts · crew · payment · who it’s for'}
                 lead={<RowIcon><Settings aria-hidden className="h-5 w-5" strokeWidth={1.75} /></RowIcon>}
               >
@@ -1752,7 +1754,7 @@ export function CanvasMaker({
                             Customization package (migration 20271320001366), not a tier above it. So the shipped row
                             stays until tiers have a schema. */}
                         <div data-maker-group-row="m-inc">
-                          <OpensRow name="What’s included · details" answer="Every line is included" data="m-inc">
+                          <OpensRow name="What’s included · details" answer="All included" data="m-inc">
                             <div className="pb-3 pt-1">
                               {customizationEnabled ? (
                                 <p className="text-[14px] text-ink/65">
@@ -1993,7 +1995,9 @@ export function CanvasMaker({
 
       {/* ═══ THE THUMB ROW — Cancel (grey) · Create / Save card (the one main, terracotta). The shipped row + buttons. ═══ */}
       <SupplierThumbRow name="maker" label="Card actions">
-        <ActionButton tone="neutral" icon={X} label="Cancel" href={cancelTo} />
+        <ReturnInPlace>
+          <ActionButton tone="neutral" icon={X} label="Cancel" href={cancelTo} />
+        </ReturnInPlace>
         {editLocked ? (
           // 🔒 Save IS the lock while a booked client uses the card — a tap explains, never a dead button.
           <ActionButton tone="neutral" main icon={Lock} label="Locked" onClick={() => setLockOpen(true)} />

@@ -1418,6 +1418,7 @@
         "LowestResult",
         "LowestRow",
         "Lucide",
+        "M",
         "Made",
         "MainEl",
         "MakeQuoteCard",
@@ -19876,6 +19877,7 @@
         "CardRecordSection",
         "CardShopOffers",
         "CardShopOffersState",
+        "ChatOriginMark",
         "CheckChip",
         "ChipGroup",
         "ChosenRow",
@@ -19959,6 +19961,7 @@
         "RefinementsEditor",
         "ReportCardPhotoResult",
         "RequestStatusPill",
+        "ReturnInPlace",
         "Row",
         "RowIcon",
         "RowRemove",
@@ -20004,6 +20007,7 @@
         "SupplierThumbRow",
         "Suspense",
         "SwipeToDelete",
+        "SwitchRow",
         "SwitchTrack",
         "TemplateRow",
         "TemplateRows",
@@ -20078,13 +20082,11 @@
       "destinations": [
         "/vendor-dashboard/services/new/[seg]"
       ],
-      "actions": [
-        "routes.vendorDashboard.services"
-      ],
+      "actions": [],
       "blocks": [
+        "BackButton",
         "BackWhenNotRisen",
         "CanvasMaker",
-        "Link",
         "RefinementsEditor",
         "ServiceWizard",
         "TellUsHost"
@@ -20335,6 +20337,7 @@
         "CakeShopOptions",
         "CakeSummary",
         "CallerVendorProfile",
+        "ChatOriginMark",
         "CheckGroup",
         "ChosenRow",
         "CityPin",

@@ -5,9 +5,9 @@
  * approved drawing v8, 3 Dec, the look sheet). Live seated preview on top, then Outfit → Colour → Skin → Hair → Bangs,
  * then Cancel · Save look.
  *
- *   · OUTFIT: only what the couple's dress code allows for their role (`allowedOutfits`), each a still picture of them
+ *   · OUTFIT: only what the hosts' dress code allows for their role (`allowedOutfits`), each a still picture of them
  *     in it; the first is the default they wear until they pick;
- *   · COLOUR: the couple's colours for their role, else the outfit's own;
+ *   · COLOUR: the hosts' colours for their role, else the outfit's own;
  *   · SKIN: the plain mannequin, or the gown maker's 40 tones (4 undertones × 10 depths);
  *   · HAIR per figure, and BANGS as their own pick (owner 3 Dec, "we want bang").
  *
@@ -15,10 +15,9 @@
  * wires to its save. Storing a look needs new columns, which wait for the owner's GO (STATUS needs-owner on the PR);
  * until then the sheet is drawn only in the dev lab (`/dev/seat-plan-3d-lab`).
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Check, X } from 'lucide-react';
 import { Sheet } from '@/app/_components/sheet';
-import { PillButton } from '@/app/_components/pill-track';
 import { ActionButton, EqualRow } from '@/components/action-button';
 import {
   SEAT_COLOUR_NAME,
@@ -52,9 +51,9 @@ export function SeatLookSheet({
   open: boolean;
   /** Their look now (their role's default until they pick). */
   look: SeatLook;
-  /** The couple's dress code for their role. */
+  /** The hosts' dress code for their role. */
   code: SeatDressCode | null;
-  /** The dress code in words ("Long gown or Filipiniana"); null when the couple said nothing. */
+  /** The dress code in words ("Long gown or Filipiniana"); null when the hosts said nothing. */
   codeLabel: string | null;
   dark?: boolean;
   saving?: boolean;
@@ -135,7 +134,7 @@ export function SeatLookSheet({
 
         <section className="pt-3" aria-labelledby="seat-look-outfit">
           <h3 id="seat-look-outfit" className="flex items-baseline gap-2 pb-2 text-sn-15 font-bold text-ink">
-            Outfit <span className="text-sn-14 font-medium text-ink/70">{codeLabel ? `${codeLabel} · the couple’s dress code` : 'Any style · the couple’s dress code'}</span>
+            Outfit <span className="text-sn-14 font-medium text-ink/70">{codeLabel ? `${codeLabel} · the dress code` : 'Any style'}</span>
           </h3>
           <div role="listbox" aria-labelledby="seat-look-outfit" className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1">
             {outfits.map((o) => (
@@ -145,7 +144,7 @@ export function SeatLookSheet({
                 role="option"
                 aria-selected={o.key === draft.outfit}
                 onClick={() => pickOutfit(o.key)}
-                className="w-24 shrink-0 snap-start rounded-lg p-[3px] text-left ring-2 ring-transparent aria-selected:ring-sn-accent"
+                className="w-24 shrink-0 snap-start rounded-lg p-[3px] text-left ring-2 ring-transparent aria-selected:ring-ink"
               >
                 {tiles[o.key] ? (
                   // eslint-disable-next-line @next/next/no-img-element -- a picture drawn on this device, not a file
@@ -175,11 +174,11 @@ export function SeatLookSheet({
             Skin <span className="text-sn-14 font-medium text-ink/70">{draft.skin ? `${SEAT_SKIN_DEPTHS[draft.skin.d]} · ${draft.skin.u}` : 'Mannequin'}</span>
           </h3>
           <div className="flex flex-wrap gap-2 pb-2">
-            <PillButton on={!draft.skin} aria-pressed={!draft.skin} onClick={() => pick({ skin: null })}>Mannequin</PillButton>
+            <Chip on={!draft.skin} onClick={() => pick({ skin: null })}>Mannequin</Chip>
             {SEAT_SKIN_UNDERTONES.map((u) => (
-              <PillButton key={u} on={draft.skin?.u === u} aria-pressed={draft.skin?.u === u} onClick={() => pick({ skin: { u, d: draft.skin ? draft.skin.d : START_DEPTH } })}>
+              <Chip key={u} on={draft.skin?.u === u} onClick={() => pick({ skin: { u, d: draft.skin ? draft.skin.d : START_DEPTH } })}>
                 {u}
-              </PillButton>
+              </Chip>
             ))}
           </div>
           <div role="listbox" aria-labelledby="seat-look-skin" className="flex flex-wrap gap-1">
@@ -193,7 +192,7 @@ export function SeatLookSheet({
           <h3 id="seat-look-hair" className="pb-2 text-sn-15 font-bold text-ink">Hair</h3>
           <div className="flex flex-wrap gap-2" role="group" aria-labelledby="seat-look-hair">
             {hairs.map((h) => (
-              <PillButton key={h} on={h === draft.hair} aria-pressed={h === draft.hair} onClick={() => pick({ hair: h })}>{h}</PillButton>
+              <Chip key={h} on={h === draft.hair} onClick={() => pick({ hair: h })}>{h}</Chip>
             ))}
           </div>
         </section>
@@ -202,7 +201,7 @@ export function SeatLookSheet({
           <h3 id="seat-look-bangs" className="pb-2 text-sn-15 font-bold text-ink">Bangs</h3>
           <div className="flex flex-wrap gap-2" role="group" aria-labelledby="seat-look-bangs">
             {bangs.map(([n]) => (
-              <PillButton key={n} on={n === draft.bangs} aria-pressed={n === draft.bangs} onClick={() => pick({ bangs: n })}>{n}</PillButton>
+              <Chip key={n} on={n === draft.bangs} onClick={() => pick({ bangs: n })}>{n}</Chip>
             ))}
           </div>
         </section>
@@ -211,11 +210,26 @@ export function SeatLookSheet({
   );
 }
 
+/** One choice (skin, hair, bangs), drawn as the guest's Event Hub draws a pressed choice — ink when chosen, a hairline
+ *  when not. The hub wears the hosts' own colours, so it never takes the app's pill selector or accent. 44 px to press. */
+function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onClick}
+      className={`min-h-11 rounded-full border px-4 text-sn-14 font-semibold transition-colors ${on ? 'border-ink bg-ink text-cream' : 'border-ink/25 text-ink/75'}`}
+    >
+      {children}
+    </button>
+  );
+}
+
 /** One colour to pick: a 32 px dot in a 44 px press, ringed when picked. The colour is product data (the fabric, the tone). */
 function Swatch({ hex, label, on, onPick }: { hex: string; label: string; on: boolean; onPick: () => void }) {
   return (
     <button type="button" role="option" aria-selected={on} aria-label={label} onClick={onPick} className="grid size-11 place-items-center rounded-full">
-      <i aria-hidden className={`block size-8 rounded-full ring-1 ring-ink/15 ${on ? 'outline outline-2 outline-offset-2 outline-sn-accent' : ''}`} style={{ background: hex }} />
+      <i aria-hidden className={`block size-8 rounded-full ring-1 ring-ink/15 ${on ? 'outline outline-2 outline-offset-2 outline-ink' : ''}`} style={{ background: hex }} />
     </button>
   );
 }

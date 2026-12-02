@@ -275,7 +275,10 @@ export function seatLookFromAttire(attire: 'gown' | 'suit' | 'neutral', said?: '
 
 /* ── which seat role a guest sits as ───────────────────────────────────── */
 
-/** The app's drawn people (FIGURE_ROLES) → the ten the bake dresses. */
+/**
+ * The app's drawn people (FIGURE_ROLES) → the ten the bake dresses. A `best_woman` guest is drawn as the `best_man`
+ * figure with `who: 'f'`; `seatLookRoleOf` below then refuses the groomsman look for her and dresses her as a woman.
+ */
 const FROM_FIGURE: Readonly<Record<FigureRole, SeatLookRole>> = {
   groom: 'groom', best_man: 'groomsman', groomsman: 'groomsman', ninong: 'ninong', father: 'ninong', sponsor_m: 'ninong',
   bride: 'bride', maid_of_honor: 'bridesmaid', bridesmaid: 'bridesmaid', ninang: 'ninang', mother: 'ninang', sponsor_w: 'ninang',

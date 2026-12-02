@@ -64,8 +64,8 @@ test('5 · the picked table drags, on a phone too', () => {
 });
 
 test('4 · a supplier’s booth opens THE supplier card, with public identity only', () => {
-  assert.match(ED, /roomOnly && d\.kind === 'booth' && booths\.some\(\(b\) => b\.booth_id === d\.id && boothHasSupplier\(b\)\)/, 'a dragged-mode booth tap does not open the card');
-  assert.match(ED, /if \(roomOnly && tap\.kind === 'booth' && booths\.some\(\(b\) => b\.booth_id === tap\.id && boothHasSupplier\(b\)\)\) \{/, 'a phone booth tap does not open the card');
+  assert.match(ED, /roomOnly && !roomPartsEditing && d\.kind === 'booth' && booths\.some\(\(b\) => b\.booth_id === d\.id && boothHasSupplier\(b\)\)/, 'a dragged-mode booth tap does not open the card');
+  assert.match(ED, /if \(roomOnly && !roomPartsEditing && tap\.kind === 'booth' && booths\.some\(\(b\) => b\.booth_id === tap\.id && boothHasSupplier\(b\)\)\) \{/, 'a phone booth tap does not open the card');
   assert.match(ED, /<BoothVendorCard booth=\{boothCardRow \? boothCardFromRow\(boothCardRow\) : null\}/);
   const card = boothCardFromRow({
     booth_id: 'b1', event_id: 'e', booth_type: 'live_cooking', label: 'Lechon', x_pos: 10, y_pos: 20, sort_order: 0, zone: 'reception',

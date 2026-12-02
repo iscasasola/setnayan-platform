@@ -13,7 +13,7 @@ import { MOODBOARD_STYLE_FAMILIES, type MoodboardStyleFamily } from '@/lib/moodb
 import { PILOT_DECOR_ZONES, type DecorLayerCatalog } from '@/lib/reception-decor-layers';
 import { updateJsonColumn, type JsonColumnClient } from '@/lib/update-json-column';
 import { changedFields, mergeFromBase, MERGE_BASE_FIELD, TWO_SCREENS_NOTE } from '@/lib/merge-from-base';
-import { floorPlanRowFrom, seatPlanSettingsFrom } from '@/lib/floor-plan-row';
+import { floorPlanRowFrom, partSizeM, seatPlanSettingsFrom } from '@/lib/floor-plan-row';
 import { floorItemsThisScreenChanged } from '@/lib/floor-items-merge';
 import { SeatingLockError } from './seating-lock-error';
 import { floorPlanOrStop, guestsOrStop, keepApartOrStop, membershipsOrStop } from '@/lib/seating-inputs';
@@ -2141,7 +2141,19 @@ type BoothPayload = {
   event_vendor_id: string | null;
   // Guest-facing "what this booth serves / offers" copy (<=280, or null).
   offerings: string | null;
+  // 📐 Its size (metres, null = the default footprint) — present only when the screen sent it, so an older page never
+  // wipes a size it did not draw.
+  width_m?: number | null;
+  length_m?: number | null;
 };
+
+/** 📐 The size keys a part's payload carries, only when sent (`partSizeM` clamps to the DB CHECK). */
+function sizeFieldsOf(o: Record<string, unknown>): { width_m?: number | null; length_m?: number | null } {
+  return {
+    ...('width_m' in o ? { width_m: partSizeM(o.width_m) } : {}),
+    ...('length_m' in o ? { length_m: partSizeM(o.length_m) } : {}),
+  };
+}
 
 // Parse + clamp the booths JSON. Throws on anything malformed — the editor
 // always sends well-formed data, so a failure here is a tampered request.
@@ -2192,6 +2204,7 @@ function parseBoothsPayload(raw: unknown): BoothPayload[] {
       zone: zone as 'reception' | 'cocktail',
       event_vendor_id: vendorId,
       offerings,
+      ...sizeFieldsOf(o),
     };
   });
 }
@@ -2244,6 +2257,8 @@ async function persistBooths(
       zone: b.zone,
       event_vendor_id: b.event_vendor_id,
       offerings: b.offerings,
+      ...(b.width_m !== undefined ? { width_m: b.width_m } : {}),
+      ...(b.length_m !== undefined ? { length_m: b.length_m } : {}),
     };
     const { error } = b.booth_id
       ? await supabase.from('event_floor_booths').update(row).eq('booth_id', b.booth_id).eq('event_id', eventId)
@@ -2317,6 +2332,8 @@ type SignPayload = {
   y_pos: number;
   rotation_deg: number;
   sort_order: number;
+  width_m?: number | null;
+  length_m?: number | null;
 };
 
 function parseSignsPayload(raw: unknown): SignPayload[] {
@@ -2342,6 +2359,7 @@ function parseSignsPayload(raw: unknown): SignPayload[] {
       y_pos: Math.max(0, Math.min(100, y)),
       rotation_deg: Number.isFinite(rot) ? ((rot % 360) + 360) % 360 : 0,
       sort_order: i,
+      ...sizeFieldsOf(o),
     };
   });
 }
@@ -2384,6 +2402,8 @@ async function persistSigns(
       y_pos: s.y_pos,
       rotation_deg: s.rotation_deg,
       sort_order: s.sort_order,
+      ...(s.width_m !== undefined ? { width_m: s.width_m } : {}),
+      ...(s.length_m !== undefined ? { length_m: s.length_m } : {}),
     };
     const { error } = s.sign_id
       ? await supabase.from('event_floor_signs').update(row).eq('sign_id', s.sign_id).eq('event_id', eventId)

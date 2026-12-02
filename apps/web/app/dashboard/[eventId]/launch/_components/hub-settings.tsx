@@ -53,6 +53,12 @@ export type HubSettingsDoors = {
   guestsSee: () => void;
   /** E-Gifts — its page, and the line its Studio card says ("2 ways to give"); null where the event draws no E-Gifts. */
   gifts: { line: string; open: () => void } | null;
+  /**
+   * 🎨 Mood Board — opens the Maker's own Look › Mood Board editor in place (the sheet closes). A link to
+   * `/studio/mood-board` changed only the address under a Maker that stays mounted, so it opened nothing (1 Dec 2026).
+   * Absent or null: the row keeps its link (an event with no Mood Board tile).
+   */
+  mood?: (() => void) | null;
   /** 🖨 Prints — the shipped Prints page's address (`printsPageHref`); null where the event has no Hub to print from. */
   prints: { href: string } | null;
   /** ↺ History — the draft bar's list and its one step back (`MakerDraftDoor.history`); absent until the bar is up. */
@@ -64,8 +70,9 @@ export const HUB_SETTINGS_PRINTS_LINE = 'The six · one settings sheet · a down
 
 /**
  * 🔒 EVENT INFO — what the app runs on (the approved drawing v17 `gearSheet`): names, date, venues and parents are set in
- * Today › Event settings; the guest list, RSVP questions and seats in Guests; the Mood Board and dress colours in Event ›
- * Mood Board. Shown here, edited in their one home.
+ * Today › Event settings; the guest list, RSVP questions and seats in Guests; the Mood Board and dress colours in Hub ›
+ * Look (F4, 1 Dec 2026: the bar has no "Event" menu since Today · Guests · Suppliers · Memories · Hub — the row's
+ * `/studio/mood-board` lands the couple on the Maker's Look › Mood Board). Shown here, edited in their one home.
  */
 export const HUB_EVENT_INFO = [
   {
@@ -76,7 +83,7 @@ export const HUB_EVENT_INFO = [
     href: (id: string) => `/dashboard/${id}?settings=1`,
   },
   { key: 'guests', name: 'Guest list, RSVP questions, seats', line: 'In Guests', why: '', href: (id: string) => guestsSettingsHref(id) },
-  { key: 'mood', name: 'Mood Board and dress colours', line: 'In Event › Mood Board', why: '', href: (id: string) => `/dashboard/${id}/studio/mood-board` },
+  { key: 'mood', name: 'Mood Board and dress colours', line: 'In Hub › Look', why: '', href: (id: string) => `/dashboard/${id}/studio/mood-board` },
 ] as const;
 
 export function HubSettingsGear({
@@ -178,6 +185,8 @@ export function HubSettingsGear({
                       {row.why}
                     </InfoTip>
                   </span>
+                ) : row.key === 'mood' && doors.mood ? (
+                  <ActionButton tone="neutral" iconOnly icon={ChevronRight} label={`Open ${row.line.replace(/^In /, '')}`} onClick={go(doors.mood)} />
                 ) : (
                   <ActionButton tone="neutral" iconOnly icon={ChevronRight} label={`Open ${row.line.replace(/^In /, '')}`} href={row.href(eventId)} />
                 )}

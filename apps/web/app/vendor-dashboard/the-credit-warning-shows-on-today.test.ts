@@ -57,10 +57,13 @@ test('3 · Today reads the two columns and draws the notice — as a row, in the
     'the credit columns left the one shop-row read',
   );
   assert.match(server, /logQueryError\('supplier-today: shop row'/, 'a failed read is silent');
-  assert.match(page, /todayCreditNotice\(\{ creditPhp: shopRow\.creditPhp, tierExpiresAt: shopRow\.tierExpiresAt \}, Date\.now\(\)\)/, 'Today no longer asks the rule');
+  // Five tabs (owner 1 Dec 2026): Today is one list of today's work, so the page no longer asks the credit rule and hands the
+  // view `credit: null` (the credit and gift door rows left Today). The rule, the reads and the row's words all stay —
+  // `supplierWaiting` below still builds the row from them.
+  assert.doesNotMatch(page, /todayCreditNotice\(/, 'Today asks the credit rule again without the row being redrawn');
+  assert.match(page, /\n\s*credit: null,/, 'the page hands the view something other than "no credit door"');
   // The notice is a ROW under "Also waiting" (S-PR1) — `pickSupplierNext` has no rule for an expiring credit, so it
   // is handed to `supplierWaiting` as a door, drawn whenever it applies, in the prototype's words.
-  assert.match(page, /credit: creditNotice && shopRow \? \{ creditPhp: shopRow\.creditPhp, tierExpiresAt: shopRow\.tierExpiresAt, href: creditNotice\.href \} : null,/, 'Today does not hand the credit warning on');
   assert.match(view, /credit: input\.credit \? \{ \.\.\.creditDoorWords\(input\.credit\.creditPhp, input\.credit\.tierExpiresAt\), href: input\.credit\.href \} : null,/, 'the credit warning is not handed to the Also-waiting rows');
   assert.match(view, /doors: waiting\.doors,/, 'the Also-waiting doors are computed and never drawn');
   // …and the row really comes out the other end, whatever the Next card is.

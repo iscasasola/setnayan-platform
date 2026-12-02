@@ -42,15 +42,18 @@ function walk(dir: string, out: string[] = []): string[] {
 }
 const APP_FILES = walk(join(WEB, 'app')).filter((f) => !f.includes(join('app', 'dev')));
 
-test('1 · the Shop tab streams the one Analytics, with the badge row directly under it', () => {
-  const render = PAGE.slice(PAGE.indexOf('<ShopCover'));
+test('1 · Shop › Business streams the one Analytics; the face draws none of its own', () => {
+  // RE-AIMED (five tabs, 1 Dec 2026): the carousel MOVED off the Shop face to its own screen, Shop › Business; the
+  // badge row it sat above moved to Shop › Badges. Still one carousel, in its own Suspense, and no second Analytics.
+  const BUSINESS = read('app/vendor-dashboard/shop/business/page.tsx');
+  const render = BUSINESS.slice(BUSINESS.indexOf('return (\n    <ToolPage name="business">'));
   const analytics = render.indexOf('<OneAnalyticsSection');
-  const badges = render.indexOf('<ShopBadgeRow');
-  assert.ok(analytics > 0, 'the Shop tab does not draw the Analytics carousel');
-  assert.ok(badges > analytics, 'the badge row is not under the carousel');
-  assert.doesNotMatch(render.slice(analytics + 1, badges), /<(?!\/?Suspense\b)[A-Z]\w*/, 'something sits between the carousel and the badge row');
-  assert.match(render.slice(0, analytics), /<Suspense fallback=\{<AnalyticsPlaceholder \/>\}>\s*$/, 'the carousel no longer streams in its own Suspense');
-  assert.doesNotMatch(PAGE, /buildGrowthRecs|buildGrowthView|SnapCarousel|readNewGraphs/, 'the Shop page reads or draws analytics of its own');
+  assert.ok(analytics > 0, 'Shop › Business does not draw the Analytics carousel');
+  assert.match(render.slice(0, analytics), /<Suspense fallback=\{[^}]*\}>\s*$/, 'the carousel no longer streams in its own Suspense');
+  assert.doesNotMatch(PAGE, /OneAnalyticsSection|ShopBadgeRow/, 'the carousel or the badge row is back on the face');
+  for (const page of [PAGE, BUSINESS]) {
+    assert.doesNotMatch(page, /buildGrowthRecs|buildGrowthView|SnapCarousel|readNewGraphs/, 'a Shop page reads or draws analytics of its own');
+  }
 });
 
 test('2 · one long carousel in the prototype’s order, mounted by the section alone', () => {
@@ -85,10 +88,10 @@ test('3 · the window lives inside each card — a sliding switch, or a fixed la
 });
 
 test('4 · the old Analytics page lands on the carousel; doors go straight there', () => {
-  assert.equal(ONE_ANALYTICS_HREF, '/vendor-dashboard/shop#analytics');
+  assert.equal(ONE_ANALYTICS_HREF, '/vendor-dashboard/shop/business');
   assert.equal(SHOP_SEGMENT_HREF.insights, ONE_ANALYTICS_HREF, 'the Shop › Analytics segment does not open the carousel');
   assert.match(CAROUSEL, /id="analytics"/, 'the carousel lost its #analytics anchor');
-  assert.match(OLD_PAGE, /redirect\('\/vendor-dashboard\/shop#analytics'\)/, 'the old address no longer lands on the carousel');
+  assert.match(OLD_PAGE, /redirect\(ONE_ANALYTICS_HREF\)/, 'the old address no longer lands on the carousel');
   assert.doesNotMatch(OLD_PAGE, /from '@\/lib\/supabase|\.from\(|\.rpc\(/, 'the old Analytics page reads again — a second Analytics');
   const bounced = APP_FILES.filter((f) => !f.endsWith(join('performance', 'page.tsx')))
     // A DOOR (a link, a redirect, a push) — not the Shop row's activeMatch list, which still lights Shop on the old URL.

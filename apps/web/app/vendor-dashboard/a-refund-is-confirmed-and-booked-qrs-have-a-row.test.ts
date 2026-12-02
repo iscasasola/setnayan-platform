@@ -1,9 +1,8 @@
 /**
  * 🔒 SUPPLIER BUILD 2 LANE E — the three UI promises the db tests cannot see (2026-11-08).
  *
- *   1. BOOKED QRs HAVE A ROW IN CLIENTS ⚙ — `customers-settings-body.tsx` draws a "Booked QRs" row whose link is the
- *      QR codes page's Booked mode WITH its ledger open (Waiting · Used · Deleted), and the invite page still opens
- *      that fold on `ledger`.
+ *   1. THE BOOKED QR LEDGER KEEPS ITS DOOR — the QR codes page's Booked mode opens its ledger (Waiting · Used ·
+ *      Deleted) on `ledger`, and /locked-qr lands there. Its row LEFT the Clients ⚙ (five tabs, owner 1 Dec 2026).
  *   2. EVERY MONEY ACTION IS CONFIRMED — "Record a refund" asks (`useConfirm`) BEFORE it calls `recordClientRefund`,
  *      and a "no" returns before any write. The swipe-left remove goes through `deleteWithUndo` (Undo), never a bare
  *      call.
@@ -11,8 +10,7 @@
  *      `clientPaymentView`; the Booked QR form posts `client_name` and the issue action writes it.
  *
  * Source anchors are strings, never line numbers. Run from apps/web: `npx tsx --test <this file>`.
- * SABOTAGE (seen red, 8 Nov 2026): moving `recordClientRefund(fd)` above the `confirm(` call → case 2 red; deleting the
- * Booked QRs `DatesRow` → case 1 red.
+ * SABOTAGE (seen red, 8 Nov 2026): moving `recordClientRefund(fd)` above the `confirm(` call → case 2 red.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -23,12 +21,13 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const read = (rel: string) => fs.readFileSync(path.join(HERE, rel), 'utf8');
 
-test('1 · Clients ⚙ has a "Booked QRs" row that opens the Booked QR ledger', () => {
+test('1 · the Booked QR ledger keeps its door — the QR codes page opens it — after it LEFT the Clients ⚙ (five tabs)', () => {
+  // 📇 FIVE TABS (owner 1 Dec 2026, brief §4.2): the Clients ⚙ keeps Money · Chat forms · Phone calendar only — the
+  // Booked QRs row left it. The ledger itself stays: the QR codes page's Booked mode opens it on `?ledger=`, and the
+  // old /locked-qr address still lands there.
   const gear = read('customers/_components/customers-settings-body.tsx');
-  assert.match(gear, /export const BOOKED_QRS_HREF = '\/vendor-dashboard\/invite\?mode=locked&ledger=1';/, 'the Booked QRs link moved off the ledger');
-  const row = gear.match(/<DatesRow[^>]*?data="customers-gear-booked-qrs"[\s\S]{0,400}?\/>/);
-  assert.ok(row, 'Clients ⚙ lost its Booked QRs row');
-  assert.match(row![0], /href=\{BOOKED_QRS_HREF\}/, 'the Booked QRs row does not link to the ledger');
+  assert.doesNotMatch(gear, /data="customers-gear-booked-qrs"|BOOKED_QRS_HREF/, 'Booked QRs is back in the Clients ⚙');
+  assert.match(read('locked-qr/page.tsx'), /redirect\('\/vendor-dashboard\/invite\?mode=locked&ledger=1#issued'\)/, 'the old Booked QRs address lost the ledger');
   const invite = read('invite/page.tsx');
   assert.match(invite, /search\.ledger/, 'the QR codes page no longer opens its ledger on ?ledger=');
 });

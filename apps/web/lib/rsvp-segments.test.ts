@@ -13,7 +13,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { apportion, rsvpSegments, rsvpSummary } from './rsvp-segments';
+import { apportion, rsvpSegments as rsvpSegmentsSplit, rsvpSummary as rsvpSummarySplit, type RsvpReplySplit } from './rsvp-segments';
 import type { GuestStats } from './guests';
 
 function stats(p: Partial<GuestStats>): GuestStats {
@@ -31,6 +31,13 @@ function stats(p: Partial<GuestStats>): GuestStats {
 }
 
 const sum = (ns: readonly number[]) => ns.reduce((a, b) => a + b, 0);
+
+/** Most cases below are a list where everyone unanswered WAS invited — so "no reply" is every pending row and nobody
+ *  is still to invite. The 2026-12-02 case (owner: "invited guests only everywhere") hands the split explicitly. */
+const allInvited = (st: GuestStats): RsvpReplySplit => ({ noReply: st.pending, toInvite: 0 });
+const rsvpSegments = (st: GuestStats, split: RsvpReplySplit = allInvited(st)) => rsvpSegmentsSplit(st, split);
+const rsvpSummary = (st: GuestStats, split: RsvpReplySplit = allInvited(st)) => rsvpSummarySplit(st, split);
+
 
 test('apportion: the parts always total exactly 100', () => {
   const cases: number[][] = [
@@ -156,4 +163,19 @@ test('the summary leads with what the host still has to chase', () => {
     '20 attending of 22 invited',
   );
   assert.equal(rsvpSummary(stats({})), 'No one invited yet');
+});
+
+test('"no reply" is invited guests only — a guest still to invite is drawn as "to invite", never "no reply yet" (owner 2026-12-02)', () => {
+  // 10 on the list: 4 coming, 6 unanswered — of whom only 2 were invited.
+  const st = stats({ attending: 4, pending: 6, total: 10 });
+  const split = { noReply: 2, toInvite: 4 };
+  const segs = rsvpSegments(st, split);
+  assert.equal(segs.find((s) => s.key === 'pending')?.count, 2, 'the no-reply segment counts guests never invited');
+  assert.equal(segs.find((s) => s.key === 'pending')?.label, '2 no reply yet');
+  assert.equal(segs.find((s) => s.key === 'toinvite')?.label, '4 to invite');
+  assert.equal(segs.find((s) => s.key === 'unaccounted'), undefined, 'the split no longer accounts for the whole list');
+  assert.equal(sum(segs.map((s) => s.pct)), 100);
+  assert.equal(rsvpSummary(st, split), '4 attending · 2 still to reply', 'the summary chases guests never invited');
+  // Nobody invited has gone quiet: nothing to chase, even with guests still to invite.
+  assert.equal(rsvpSummary(st, { noReply: 0, toInvite: 6 }), '4 attending of 10 invited');
 });

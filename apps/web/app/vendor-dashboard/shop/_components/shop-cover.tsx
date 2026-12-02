@@ -1,17 +1,29 @@
 'use client';
 
+import type { ClaimWord } from '@/lib/service-card-checks';
 import { shownAddress } from '@/lib/shop-address';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { ArrowUpRight, ExternalLink, Megaphone, Puzzle, Settings, ShieldCheck, Star, Share } from 'lucide-react';
-import { routes } from '@/lib/routes';
-import { PillSelector } from '@/app/_components/pill-selector';
-import type { StorageMeter } from '@/lib/supplier-store';
-import { STORAGE_UPGRADE_HREF } from '@/lib/supplier-storage';
+import Link from 'next/link';
+import {
+  Award,
+  BarChart3,
+  Camera,
+  Crown,
+  ExternalLink,
+  EyeOff,
+  ImagePlus,
+  Megaphone,
+  Pencil,
+  Plus,
+  Puzzle,
+  Settings,
+  Share,
+  ShieldCheck,
+  type LucideIcon,
+} from 'lucide-react';
 import { ShopDoorScreen } from '@/app/vendor-dashboard/_components/shop-door-screen';
 import { ActionButton, actionButtonClass } from '@/components/action-button';
-import { PinWord } from '@/app/_components/pinned-row/pin-door';
 import { VendorAvatar } from '@/app/_components/vendor-avatar';
 import { formatCount } from '@/lib/format-number';
 import { CopyButton } from '@/app/_components/copy-button';
@@ -19,104 +31,68 @@ import { SaveFileLink } from '@/app/_components/save-file-link';
 import { useToast } from '@/app/_components/toast/toast-provider';
 import type { LogoFrame } from '@/lib/open-shop-logo';
 import { shareShopLink, shopPhotoCardPath } from '@/lib/share-shop-link';
-import { ShopSettings } from './shop-settings';
-import { SupplierHero, type SupplierHeroPicture } from '../../_components/supplier-hero';
-import { PhotoPickLabel, PortfolioUploadDoor } from '../../_components/portfolio-upload';
-import { PickedLogoFiles } from './photo-menus';
+import type { BusinessProfileItem } from '@/lib/vendor-profile';
+import type { LockedIdentityFieldKey } from '@/lib/vendor-corrections';
 import type { PortfolioUploadFacts } from '@/lib/portfolio-upload-facts';
-import { YOUR_PAGE_HREF } from './shop-gear-sections';
 import { ImageBadge } from '@/app/_components/image-badge';
 import { badgeImageOf } from '@/lib/shop-badge-row';
+import { verifiedBadge } from '@/lib/shop-badges';
 import { VIEW_SHOP_CLOSE, viewShopSrc } from '@/lib/view-shop-frame';
-import { verifiedBadge, type ShopBadge } from '@/lib/shop-badges';
-
-/** The cover's "★ · N reviews" — Your page › Reviews and stories (its `Fold anchor="reviews"` opens on the hash). */
-const REVIEWS_HREF = `${YOUR_PAGE_HREF}#reviews`;
+import { PhotoPickLabel } from '../../_components/portfolio-upload';
+import { CoverPhotoMenu, LogoPhotoMenu, PickedLogoFiles } from './photo-menus';
+import { ProfileChecklistEditor } from './profile-checklist-editor';
+import type { ProfileFieldData } from './editable-row';
+import { YOUR_PAGE_HREF } from './shop-gear-sections';
+import { SHOP_TOOL_HREF } from './shop-sections';
+import { AboutEditor, ShopOldAnchors } from './shop-face-parts';
 
 /**
- * 🏪 SHOP'S COVER + PINNED ROW (THE ONE BUILD A3 W1–W6, lane C4; v113 `V.shop`).
+ * 🏪 THE SHOP FACE — five-tab supplier dashboard (owner 1 Dec 2026; drawing `supplier_five_tabs_2026-12-01`, frames
+ * shop · shop-new · shop-fail; specs bd61aa71). The shop's public page EDITED IN PLACE, top to bottom:
  *
- *   cover band — the cover photo (Your page's pick, else the first portfolio photo — the page's own rule) · the logo
- *   (tap → its viewer) · where · the name · "✓ Verified" (or "Get verified · N of 3 papers" — 2026-11-14, the papers are the only step) · ★ · events · the plan
- *   pill · View shop ↗ · Share · Promote · QR · ⚙.
- *   pinned row — "Shop · ★ 4.8 · 120 events · View shop ↗ · ⚙", fading in over the last 48 px as the cover leaves.
+ *   cover ("Change cover" → the shipped `CoverPhotoMenu`) · logo (tap = the picker, then the shipped `LogoPhotoMenu`
+ *   framer) · name ✎ · Setnayan Verified (status only, never a button) · category · city · Since ✎ · About ✎ ·
+ *   a dashed "Add …" slot wherever a couple would see a blank (`businessProfileChecklist`; each vanishes once filled) ·
+ *   three live numbers · View my page (the one main button) + Share (quiet) · the six-tool grid.
  *
- * 🔑 Every sheet is the SHIPPED body, and every body comes WITH the page (`shop/page.tsx` streams Promote · QR · ⚙ in
- * their own <Suspense>; Logo · Cover are drawn from what the page already read) — the picked client's pattern
- * (`clients/[eventId]/_pages/switch.tsx`). Opening or closing a sheet is CLIENT STATE plus `history.replaceState` of
- * its address (`?sheet=promote|qr`, `?view=logo|cover`, `?gear=1`) — NO request, never `router.replace` (8 Nov release
- * gate: each tap used to re-run the whole Shop read; Promote showed 8.4 s after the tap). The address still opens the
- * sheet on arrival (a deep link, a reload). Share is browser-only (copy · photo card · the phone's share sheet).
- * 🔒 the-shop-sheets-open-without-a-request.test.ts.
+ * ✎ EDITS ARE THE SHIPPED EDITORS, IN A SHEET: name · details are Your details' own rows (`ProfileChecklistEditor`,
+ * the /profile folds' editor, with its "Ask to change" rows for a verified shop); About is Your page's About, saved by
+ * its own action (`applyVendorPageDraft`, which still asks fair presentation). Nothing is re-coded here.
  *
- * ⚙ ONE settings door: `ShopSettings` (the shipped `MenuSettingsButton` sheet) sits on the pinned row; the cover's ⚙
- * opens the SAME sheet through the address (`replaceAddressParam` keeps `useSearchParams` in step) — never a second
- * sheet.
- *
- * ⤴ RISE FULL SCREEN — THE SHOP TAB MAP (Build 5 · Lane A, owner 10 Nov on the Shop screenshot: *"Most of these will be
- * the fullscreen grow design"*; corpus `00-BUILD-5-PLAN.md` "Lane A · Rise full screen — the Shop tab map"). Every door
- * here opens the ONE `RiseScreen` out of the door you tapped (bars away, ✕ the exact reverse), never a popup sheet:
- * ⚙ → the Shop settings · Logo 📷 → the logo menu · View shop → the shop as couples see it, in the app (with "Open in
- * browser ↗"), no new tab · Share · Promote · QR · Cover → each its own full screen. The bodies are the same shipped
- * bodies; only the frame they open in changed.
- * L1's `CollapsingTop` (foundation) replaces the fade below when it lands — the content stays.
+ * Every sheet's address (`?view=logo|cover`, `?edit=name|details|about`) is written with `history.replaceState` — a tap
+ * never asks the server (🔒 the-shop-sheets-open-without-a-request.test.ts); the address still opens it on arrival.
  */
-export type CoverData = {
+export type FaceData = {
   name: string;
   initials: string;
   logoUrl: string | null;
   logoFrame: LogoFrame;
   logoUnavailable: boolean;
   coverUrl: string | null;
+  isVerified: boolean;
+  /** The shop's service categories, by their taxonomy words. null = the service read was refused. */
+  categories: string[] | null;
   city: string | null;
-  /** `papersIn` of `papersOf` required papers (2026-11-14: verification is the papers and one Submit — no other steps). */
-  /** `unread` = the application read was REFUSED (supplier audit S-3): say so, never "Get verified · 0 of 3 papers". */
-  verified: { isVerified: boolean; inReview: boolean; papersIn: number; papersOf: number; unread?: boolean };
-  /** "★ 4.8 · 120 events" pieces — null = the read was refused: the events piece says `EVENTS_UNREAD`, never "—" or 0. */
-  rating: string | null;
-  /** "38 reviews" — the trusted-review count beside the ★ (null = unread or none); with `rating` it is the link into
-   *  Your page › Reviews and stories (Build 2 §10 #31). */
-  reviews?: string | null;
-  events: string | null;
-  /** null = the shop's own row was REFUSED (audit S-2) — drawn as PLAN_UNREAD, never as "Free plan". */
-  planLabel: string | null;
-  /** The public page — opened in a new tab; null before the shop has an address. */
+  since: number | null;
+  /** Your page's About. "" = none yet (an "Add" slot); null = the read was refused (said, never a slot). */
+  about: string | null;
+  /** The three live numbers — null = that read was refused ("Couldn't read", never 0). */
+  numbers: { views: number | null; inquiries: number | null; cardsLive: number | null };
+  checklist: BusinessProfileItem[];
+  checklistComplete: boolean;
+  fields: ProfileFieldData;
+  asks: { requestOnly: readonly LockedIdentityFieldKey[]; pending: readonly string[] };
   publicPath: string | null;
-  /** Couples can see the page (admin-approved). Before that, View shop opens the team preview. */
-  websiteLive: boolean;
-  slug: string | null;
-  /** The full URL to copy and share. */
   shareUrl: string | null;
-  /** 🖼 The hero's picture (Lane E 11–12): the cover photo, or the category placeholder. Absent = `coverUrl` as is. */
-  hero?: SupplierHeroPicture | null;
-  /** "Cover · Your page" / "Cover · first photo". */
-  heroCaption?: string | null;
-  /** 📂 The Upload door's facts (owner 9 Nov: Upload opens the device's picker, here). Absent = no door. */
-  uploadFacts?: PortfolioUploadFacts | null;
-  /**
-   * 🏅 THE SHOP CARD'S EARNED BADGES (owner 17 Nov, "badges and seal is still not visible"): the milestone and award
-   * circles the public shop hero draws (`shopBadges`, the same facts) — so the supplier sees on their own card what
-   * couples see. null = the facts read was refused (draw nothing, never "no badges"); [] = none earned yet.
-   */
-  earned?: ShopBadge[] | null;
-  /** "Next badge: Bronze at 5 bookings · 5 to go" — the Completed bookings tile's own goal (`shelfNextBadgeLine`); said when nothing is earned yet; null = unread. */
-  nextBadge?: string | null;
-  /** 💾 The Storage row (Store drawing v10, F0): what the shop stores against its plan (`storageMeter`), and the next
-   *  plan that holds more (the storage sheet's "Go …"; null = none). Absent = no row. */
-  storage?: { meter: StorageMeter; next: string | null };
+  slug: string | null;
+  /** Couples can see the page (admin-approved). Before that, View my page opens the team preview. */
+  websiteLive: boolean;
+  uploadFacts: PortfolioUploadFacts;
+  /** ⚖️ The fair-presentation words the About note asks (null = unread: the note still runs on the built-in words). */
+  fairWords: ClaimWord[] | null;
 };
 
-/**
- * Write one address param WITHOUT a request: `history.replaceState` with a fresh state (`null`), so Next.js copies its
- * own history state and keeps `useSearchParams` in step (a restore, never a fetch) — the cover's ⚙ opens the pinned
- * row's `ShopSettings` this way. `value === null` removes it. The hash is dropped, as the old `router.replace` did.
- */
-
-/** The events count when its read was refused (house honest-read rule, `reads-are-honest.test.ts`): said, never "—" or 0
-    — a "—" beside "Verified — Pro plan" read as part of that line (owner 2026-11-10). */
-const EVENTS_UNREAD = 'Couldn’t load events';
-const PLAN_UNREAD = 'Couldn’t load your plan';
-const VERIFY_UNREAD = 'Couldn’t load your papers';
+/** Write one address param WITHOUT a request (a fresh `history.replaceState`, so `useSearchParams` follows). */
 export function replaceAddressParam(key: string, value: string | null) {
   try {
     const url = new URL(window.location.href);
@@ -125,415 +101,345 @@ export function replaceAddressParam(key: string, value: string | null) {
     const qs = url.searchParams.toString();
     window.history.replaceState(null, '', `${url.pathname}${qs ? `?${qs}` : ''}`);
   } catch {
-    /* an address that cannot be written still shows the right sheet (the state below is what draws it) */
+    /* an address that cannot be written still shows the right sheet (the state is what draws it) */
   }
 }
 
-/**
- * The cover's sheets and the address param that names each (a deep link, a reload, a save coming back). Promote is ONE
- * sheet with two tabs (Store drawing v10 F0b: Posters & prints · QR codes): `?sheet=promote` (and the old `prints`) open
- * it on Posters & prints, `?sheet=qr` on QR codes — links already sent still land. `?sheet=storage` = the plan chip's sheet.
- */
-type CoverSheet = 'promote' | 'prints' | 'qr' | 'storage' | 'logo' | 'cover';
-const SHEET_ADDRESS: Readonly<Record<CoverSheet, readonly [param: string, value: string]>> = {
-  promote: ['sheet', 'promote'],
-  prints: ['sheet', 'prints'],
-  qr: ['sheet', 'qr'],
-  storage: ['sheet', 'storage'],
+type FaceSheet = 'logo' | 'cover' | 'name' | 'details' | 'about';
+const SHEET_ADDRESS: Readonly<Record<FaceSheet, readonly [param: string, value: string]>> = {
   logo: ['view', 'logo'],
   cover: ['view', 'cover'],
+  name: ['edit', 'name'],
+  details: ['edit', 'details'],
+  about: ['edit', 'about'],
 };
-function sheetInAddress(params: { get(k: string): string | null }): CoverSheet | null {
-  for (const [id, [param, value]] of Object.entries(SHEET_ADDRESS) as Array<[CoverSheet, readonly [string, string]]>) {
+function sheetInAddress(params: { get(k: string): string | null }): FaceSheet | null {
+  for (const [id, [param, value]] of Object.entries(SHEET_ADDRESS) as Array<[FaceSheet, readonly [string, string]]>) {
     if (params.get(param) === value) return id;
   }
   return null;
 }
 
-/** A cover door's screen, whose body came with the page (null = still on its way) — risen full screen out of its door. */
-function ParamSheet({ open, onClose, title, body, data, half = false }: { open: boolean; onClose: () => void; title: string; body: ReactNode | null; data: string; half?: boolean }) {
-  if (!open) return null;
-  return (
-    <ShopDoorScreen title={title} onClose={onClose} data={`shop-${data}`} half={half}>
-      <div className="px-4 pb-6 pt-3" data-shop-sheet={data}>
-        {body ?? (
-          <p role="status" className="py-4 text-[13.5px] text-ink/60">
-            Opening…
-          </p>
-        )}
-      </div>
-    </ShopDoorScreen>
-  );
-}
+/** Which /profile rows each ✎ opens — Your details' own folds (`DETAILS_CHECKLIST_KEYS`), as the face groups them. */
+const SHEET_KEYS: Readonly<Record<'name' | 'details', readonly string[]>> = {
+  name: ['business_name', 'business_owner_name'],
+  details: ['services', 'maps_pin', 'in_business_since_year', 'venue_size', 'contact_phone', 'contact_email'],
+};
+const SHEET_TITLE: Readonly<Record<FaceSheet, string>> = {
+  logo: 'Logo',
+  cover: 'Cover photo',
+  name: 'Name',
+  details: 'Your details',
+  about: 'About',
+};
 
-export function ShopCover({
-  d,
-  gearBody,
-  promoteBody,
-  qrBody,
-  logoBody,
-  coverBody,
-}: {
-  d: CoverData;
-  gearBody: ReactNode | null;
-  /** Promote › Posters & prints — the shipped Promote body (Prints · Gifts · Share your work). */
-  promoteBody: ReactNode | null;
-  /** Promote › QR codes — the shipped QR body ("Scan or tap"). */
-  qrBody: ReactNode | null;
-  logoBody: ReactNode | null;
-  coverBody: ReactNode | null;
-}) {
-  const coverRef = useRef<HTMLDivElement>(null);
-  const [pin, setPin] = useState(0);
-  const [shareOpen, setShareOpen] = useState(false);
-  // 👀 View shop rises the shop as couples see it, in the app — client state only (nothing to read; the page loads itself).
-  const [viewOpen, setViewOpen] = useState(false);
+/** The dashed slot's words for each checklist gap (the logo has its own dashed circle). */
+const SLOT_WORD: Readonly<Record<string, string>> = {
+  business_name: 'Add your shop name',
+  business_owner_name: 'Add the business owner',
+  maps_pin: 'Add your address',
+  contact_phone: 'Add a contact number',
+  contact_email: 'Add your email',
+  in_business_since_year: 'Add the year you started',
+  services: 'Add what you do',
+  venue_size: 'Add your room size',
+};
+const slotSheetOf = (key: string): 'name' | 'details' => (SHEET_KEYS.name.includes(key) ? 'name' : 'details');
 
-  // The pinned row fades in over the last 48 px of the cover (v108/v110 item 2: "last 48 px crossfade").
-  useEffect(() => {
-    const el = coverRef.current;
-    if (!el) return;
-    let raf = 0;
-    const measure = () => {
-      raf = 0;
-      const bottom = el.getBoundingClientRect().bottom;
-      const v = Math.max(0, Math.min(1, (48 + 44 - bottom) / 48));
-      setPin((p) => (Math.abs(p - v) < 0.01 ? p : v));
-    };
-    const on = () => {
-      if (!raf) raf = requestAnimationFrame(measure);
-    };
-    measure();
-    window.addEventListener('scroll', on, { passive: true });
-    window.addEventListener('resize', on);
-    return () => {
-      window.removeEventListener('scroll', on);
-      window.removeEventListener('resize', on);
-      if (raf) cancelAnimationFrame(raf);
-    };
-  }, []);
+const READ_FAILED = 'Couldn’t read';
 
-  // 🗂 Which sheet is open: the address on arrival, then client state — a tap never asks the server (see the header).
+/**
+ * `answers` — 📸 the photos couples shared, waiting for the shop's answer (`CouplePhotosToAnswer`, server-streamed). It
+ * draws NOTHING when none wait, so the drawn face is unchanged; when some do, it is the one place Today's and the
+ * notification's `#couple-photos` door lands (`SHOP_COUPLE_PHOTOS_HREF`).
+ */
+export function ShopFace({ d, answers = null }: { d: FaceData; answers?: ReactNode }) {
   const params = useSearchParams();
   const inAddress = sheetInAddress(params);
-  const [sheet, setSheet] = useState<CoverSheet | null>(inAddress);
-  // The address changed under us (a save that came back to `?view=logo`, back/forward): follow it.
+  const [sheet, setSheet] = useState<FaceSheet | null>(inAddress);
   useEffect(() => setSheet(inAddress), [inAddress]);
-  const openSheet = (id: CoverSheet) => {
+  const [logoFiles, setLogoFiles] = useState<File[] | null>(null);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [viewOpen, setViewOpen] = useState(false);
+
+  const openSheet = (id: FaceSheet) => {
     setSheet(id);
     replaceAddressParam(...SHEET_ADDRESS[id]);
   };
-  const closeSheet = (id: CoverSheet) => {
+  const closeSheet = (id: FaceSheet) => {
     setSheet(null);
     replaceAddressParam(SHEET_ADDRESS[id][0], null);
-    if (id === 'logo') setLogoFiles(null); // the picked photo belongs to that one opening
+    if (id === 'logo') setLogoFiles(null);
   };
-  // Promote's tab: the address names it, so a reload lands on the same tab.
-  const promoteTab: 'prints' | 'qr' = sheet === 'qr' ? 'qr' : 'prints';
-  const promoteOpen = sheet === 'promote' || sheet === 'prints' || sheet === 'qr';
-  // ⚙ The pinned row's `ShopSettings` owns the ONE settings sheet; the cover opens it through its address.
-  const openGear = () => replaceAddressParam('gear', '1');
-  // 📷 THE LOGO IS THE BUTTON TOO (owner 19 Nov 2026, "same as the profile photo"): a tap opens the picker at once and the
-  // Logo screen rises with the picked photo in its framer. A VERIFIED shop's logo changes by request, so there the tap
-  // opens the Logo screen as before (its "Ask to change" row) — a picker whose save the server refuses would be a lie.
-  const [logoFiles, setLogoFiles] = useState<File[] | null>(null);
-  const logoPicks = !(d.verified.isVerified && d.logoUrl) && !d.logoUnavailable;
-  const avatar = (
-    <VendorAvatar
-      logoUrl={d.logoUrl}
-      frame={d.logoFrame}
-      initials={d.initials}
-      className="flex h-12 w-12 items-center justify-center rounded-full text-base font-semibold ring-1 ring-ink/10"
-    />
-  );
-  const counts = [d.rating ? `★ ${d.rating}` : null, d.events ?? EVENTS_UNREAD].filter(Boolean).join(' · ');
+
+  const logoItem = d.checklist.find((i) => i.key === 'logo') ?? null;
+  const logoPicks = !(d.isVerified && d.logoUrl) && !d.logoUnavailable;
+  const gaps = d.checklist.filter((i) => !i.ok && i.key !== 'logo');
+  const where = [
+    ...(d.categories === null ? [`${READ_FAILED} your services`] : d.categories.slice(0, 2)),
+    ...(d.city ? [d.city] : []),
+    ...(d.since ? [`Since ${d.since}`] : []),
+  ];
 
   return (
-    <>
-      {/* 📌 THE PINNED ROW — one row, 44 px, a soft hairline; sticky, fading in as the cover leaves. */}
-      <div className="pointer-events-none sticky top-0 z-[6] -mb-11 h-11" aria-hidden={pin < 0.5 ? true : undefined} data-shop-pin="shop" data-pinned-row="">
-        <div
-          className="flex h-11 items-center gap-2 px-4"
-          style={{ opacity: pin, pointerEvents: pin < 0.5 ? 'none' : 'auto', background: 'var(--sn-canvas)', boxShadow: pin > 0.5 ? '0 1px 0 color-mix(in srgb, var(--m-ink) 8%, transparent)' : undefined }}
-        >
-          <PinWord barAbove>Shop</PinWord>
-          <span className="min-w-0 flex-1 truncate text-[12.5px] text-ink/60">{counts}</span>
-          {d.publicPath ? (
-            <button type="button" onClick={() => setViewOpen(true)} tabIndex={pin < 0.5 ? -1 : undefined} className={actionButtonClass('neutral', { quiet: true })} data-view-shop-pin="">
-              <ExternalLink aria-hidden strokeWidth={2} />
-              <span className="lbl">View shop</span>
+    <div className="mx-auto w-full max-w-3xl space-y-3 px-4 pb-32 pt-3" data-shop-tab="" data-shop-face="">
+      <ShopOldAnchors />
+      {!d.websiteLive ? (
+        <p className="flex items-start gap-2 text-sn-md text-[color:var(--m-slate-2)]" data-shop-not-public="">
+          <EyeOff aria-hidden className="mt-0.5 h-4 w-4 flex-none" strokeWidth={1.75} />
+          {d.checklistComplete
+            ? 'Not in Find yet. Your shop shows once Setnayan checks your papers.'
+            : 'Not in Find yet. Fill the dashed parts below first.'}
+        </p>
+      ) : null}
+
+      {/* 🖼 THE PAGE, AS COUPLES SEE IT — edited in place. */}
+      <section className="sn-frame sn-frame-flush" aria-label="Your page" data-shop-page="" data-tour="shop-details">
+        <div className="relative h-36 bg-[color:var(--surface-soft)]" data-shop-cover="" data-tour="shop-cover-photo">
+          {d.coverUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={d.coverUrl} alt="" className="absolute inset-0 h-full w-full object-cover" data-shop-cover-photo="" />
+          ) : (
+            <button
+              type="button"
+              onClick={() => openSheet('cover')}
+              className="sn-press absolute inset-2 flex items-center justify-center gap-2 rounded-lg border-2 border-dashed border-[rgb(var(--color-link))] text-sn-base font-semibold text-[rgb(var(--color-link))]" // no-card-ok: a pressable dashed slot
+              data-shop-slot="cover"
+            >
+              <ImagePlus aria-hidden className="h-5 w-5" strokeWidth={1.75} />
+              Add a cover photo
+            </button>
+          )}
+          {d.coverUrl ? (
+            <button
+              type="button"
+              onClick={() => openSheet('cover')}
+              // 🌗 Over a photo the neutral button's see-through grey vanished in light mode (screenshot fixes, 2 Dec 2026):
+              // it wears the frame's own solid fill and lift — ink on the white card in light, the raised card in dark.
+              className={actionButtonClass('neutral', { extra: 'absolute right-2 top-2 !bg-frame shadow-sn-frame' })}
+              data-shop-change-cover=""
+            >
+              <Camera aria-hidden strokeWidth={1.9} />
+              <span className="lbl">Change cover</span>
             </button>
           ) : null}
-          <ShopSettings body={gearBody} local />
         </div>
-      </div>
 
-      {/* 🖼 THE ONE SUPPLIER HERO (Lane E item 10) — the same part, height and gutters as Today and Portfolio. It wears
-          the cover photo (Your page's pick, else the first portfolio photo), or the category placeholder (item 12). */}
-      <div ref={coverRef} data-shop-cover="" data-tour="shop-details">
-        <SupplierHero
-          eyebrow={<>Shop{d.shareUrl ? ` · ${shownAddress(d.shareUrl)}` : d.city ? ` · ${d.city}` : ''}</>}
-          gear={
-            <button
-              type="button"
-              onClick={openGear}
-              aria-label="Shop settings"
-              className="sn-hit-2d grid h-10 w-10 place-items-center rounded-full border border-white/30 bg-[rgba(20,18,14,.35)] backdrop-blur"
-              data-shop-cover-gear=""
-              data-tour="shop-gear"
-            >
-              <Settings aria-hidden className="h-5 w-5" strokeWidth={1.75} />
-            </button>
-          }
-          title={d.name}
-          titleData="shop-name"
-          sub={
-            <>
-              {/* 🏅 THE APP-DRAWN SEAL (owner 17 Nov: the only seal he saw was the one baked into the photo) — the SAME
-                  Setnayan Verified seal the public shop hero and the Find card draw, from `verification` data. */}
-              {d.verified.isVerified ? (
-                <a href="#docs" className="sn-hit inline-flex items-center gap-1.5 font-semibold" data-shop-cover-seal="verified">
-                  <span className="inline-flex leading-[0]">
-                    <ImageBadge {...badgeImageOf(verifiedBadge())} uid="cover-verified" size={30} label="Setnayan Verified" />
-                  </span>
-                  Setnayan Verified
-                </a>
-              ) : d.verified.unread ? (
-                <a href="#docs" className="sn-hit inline-flex items-center" data-shop-cover-verify="unread">{VERIFY_UNREAD}</a>
-              ) : d.verified.inReview ? (
-                <a href="#docs" className="sn-hit inline-flex items-center">Verification in review</a>
-              ) : (
-                <a href="#docs" className="sn-hit inline-flex items-center gap-1 rounded-full bg-white/15 px-2 py-0.5">
-                  <ShieldCheck aria-hidden className="h-3.5 w-3.5" strokeWidth={2} />
-                  Get verified · {formatCount(d.verified.papersIn)} of {formatCount(d.verified.papersOf)} papers
-                </a>
-              )}
-              {(d.earned ?? []).map((b) => (
-                <a key={b.key} href="#badges" title={b.label} className="sn-hit inline-flex items-center leading-[0]" data-shop-cover-badge={b.key}>
-                  <ImageBadge {...badgeImageOf(b)} uid={`cover-${b.key}`} size={30} label={b.label} />
-                </a>
-              ))}
-              {d.earned && d.earned.length === 0 && d.nextBadge ? (
-                <a href="#badges" className="sn-hit inline-flex items-center text-white/80 underline decoration-white/40 underline-offset-[3px]" data-shop-cover-next="">
-                  {d.nextBadge}
-                </a>
-              ) : null}
-              {/* ⭐ "★ 4.8 · 38 reviews" opens Your page › Reviews and stories — the full reviews list, unchanged (§10 #31). */}
-              {d.rating ? (
-                <Link href={REVIEWS_HREF} className="inline-flex min-h-11 items-center gap-1 underline decoration-white/45 underline-offset-[3px]" data-shop-reviews-link="">
-                  <Star aria-hidden className="h-3 w-3 fill-current" strokeWidth={0} />
-                  {d.rating}
-                  {d.reviews ? ` · ${d.reviews}` : ''}
-                </Link>
-              ) : null}
-              <span className="text-white/75" data-shop-events={d.events == null ? 'unread' : ''}>{d.events ?? EVENTS_UNREAD}</span>
-            </>
-          }
-          picture={d.hero ?? (d.coverUrl ? { url: d.coverUrl, kind: 'photo' } : null)}
-          caption={d.heroCaption ?? null}
-          // 🖼 THE PHOTO IS THE BUTTON (owner 19 Nov 2026: "cover photo should not be an icon but the actual cover photo
-          // tap that"): a tap on the picture opens the device's picker at once, then the shipped Portfolio uploader
-          // with the new photo pre-picked as Your page's draft cover. No Upload pill and no Cover door beside it.
-          photoDoor={
-            d.uploadFacts ? (
-              <span className="absolute inset-0 block" data-tour="shop-cover-photo">
-                <PortfolioUploadDoor facts={d.uploadFacts} coverPick className="absolute inset-0 block" data="shop-cover-pick">
-                  <span className="sr-only">Change your cover photo</span>
-                </PortfolioUploadDoor>
+        <div className="space-y-2 px-4 pb-4">
+          {/* 📷 THE LOGO IS THE BUTTON (owner 19 Nov): a tap opens the picker, then the framer. A verified shop's logo
+              changes by request, so there the tap opens the Logo sheet (its "Ask to change" row). */}
+          <div className="-mt-10 flex" data-tour="shop-logo">
+            {logoPicks ? (
+              <PhotoPickLabel
+                className="relative block shrink-0 rounded-full"
+                data="shop-logo"
+                onPick={(files) => {
+                  setLogoFiles(files);
+                  openSheet('logo');
+                }}
+              >
+                <span className="sr-only">{d.logoUrl ? 'Change your logo' : 'Add your logo'}</span>
+                <LogoFace d={d} />
+              </PhotoPickLabel>
+            ) : (
+              <button type="button" onClick={() => openSheet('logo')} className="relative shrink-0 rounded-full" aria-label="Your logo — view or change" data-shop-logo="">
+                <LogoFace d={d} />
+              </button>
+            )}
+          </div>
+          {d.logoUnavailable ? <p className="text-sn-sm text-[rgb(var(--color-warn))]">Couldn&rsquo;t load your logo just now.</p> : null}
+
+          <div className="flex items-center gap-2">
+            <h1 className="min-w-0 truncate text-sn-3xl font-bold text-ink" data-shop-name="">
+              {d.name}
+            </h1>
+            <EditPen label="Edit your name" onClick={() => openSheet('name')} data="name" />
+          </div>
+
+          {/* 🏅 Status only — couples see the same seal (`verifiedBadge`). Papers live in Settings › Papers. */}
+          {d.isVerified ? (
+            <p className="flex items-center gap-1.5 text-sn-base font-semibold text-[rgb(var(--color-ok))]" data-shop-seal="verified">
+              <span className="inline-flex leading-[0]">
+                <ImageBadge {...badgeImageOf(verifiedBadge())} uid="face-verified" size={22} label="Setnayan Verified" />
               </span>
-            ) : null
-          }
-          data={{ 'shop-hero': '' }}
-        />
-      </div>
-      {d.logoUnavailable ? <p className="px-4 pt-2 text-[12px] text-ink/65">Couldn&rsquo;t load your logo just now.</p> : null}
+              Setnayan Verified
+            </p>
+          ) : (
+            <p className="flex items-center gap-1.5 text-sn-base text-[color:var(--m-slate-2)]" data-shop-seal="not-yet">
+              <ShieldCheck aria-hidden className="h-4 w-4" strokeWidth={1.75} />
+              Not verified yet
+            </p>
+          )}
 
-      {/* 🚪 THE COVER'S DOORS (Store drawing `supplier_store_graphs_badges_2026-11-23` v10, F0 — owner 23 Nov 2026): the
-          Storage row (what the shop stores of its plan's space; the plan chip opens the storage sheet), then the logo (tap =
-          the picker) beside a quiet full-width View shop, then one quiet row — Toolkit · Share · Promote (walkthrough 5
-          § 2a, owner 1 Dec: no filled button on the cover; the one main button is the services head's New service card). The QR door is a tab inside Promote now; Gifts lives
-          in Promote › Posters & prints (its shipped section); the plan is the chip. 🔒 the-cover-is-the-store-drawing.test.ts */}
-      <div className="space-y-3 px-4 pt-3" data-shop-cover-doors="">
-        {d.storage ? (
-          <StorageRow storage={d.storage} plan={d.planLabel} label={d.planLabel == null ? PLAN_UNREAD : `${d.planLabel} plan`} onOpen={() => openSheet('storage')} />
-        ) : null}
-        <div className="flex items-center gap-2" data-shop-cover-line="one">
-          <span className="shrink-0" data-tour="shop-logo">
-          {logoPicks ? (
-            <PhotoPickLabel
-              className="relative block shrink-0 rounded-full"
-              data="shop-logo"
-              onPick={(files) => {
-                setLogoFiles(files);
-                openSheet('logo');
-              }}
-            >
-              <span className="sr-only">Change your logo</span>
-              {avatar}
-            </PhotoPickLabel>
-          ) : (
-            <button type="button" onClick={() => openSheet('logo')} className="relative shrink-0 rounded-full" aria-label="Your logo — view or change" data-shop-logo="">
-              {avatar}
-            </button>
-          )}
-          </span>
-          {d.publicPath ? (
-            <button
-              type="button"
-              onClick={() => setViewOpen(true)}
-              aria-label={d.websiteLive ? 'View shop as couples see it' : 'View shop — a preview for your team'}
-              className={actionButtonClass('neutral', { quiet: true, extra: 'min-w-0 flex-1' })}
-              data-view-shop=""
-            >
-              <ExternalLink aria-hidden strokeWidth={2} />
-              <span className="lbl truncate">View shop</span>
-            </button>
-          ) : (
-            <Link href="/vendor-dashboard/profile" className="flex min-h-12 min-w-0 flex-1 items-center rounded-full border border-ink/15 px-4 text-sn-md font-medium text-ink">
-              <span className="truncate">Add your shop name</span>
-            </Link>
-          )}
+          <div className="flex items-center gap-2">
+            <p className="min-w-0 flex-1 text-sn-base text-[color:var(--m-slate-2)]" data-shop-where="">
+              {where.length ? where.join(' · ') : 'What you do · where'}
+            </p>
+            <EditPen label="Edit what you do, where and since" onClick={() => openSheet('details')} data="details" />
+          </div>
+
+          {d.about === null ? (
+            <p className="text-sn-base text-[rgb(var(--color-warn))]" data-shop-about="unread">
+              {READ_FAILED} your About just now.
+            </p>
+          ) : d.about ? (
+            <div className="flex items-start gap-2">
+              <p className="min-w-0 flex-1 text-sn-lg text-ink" data-shop-about="">
+                {d.about}
+              </p>
+              <EditPen label="Edit your About" onClick={() => openSheet('about')} data="about" />
+            </div>
+          ) : null}
+
+          {/* ➕ THE GAPS — where a couple would see a blank, a dashed slot; each vanishes once filled. */}
+          {gaps.map((g) => (
+            <Slot key={g.key} word={SLOT_WORD[g.key] ?? `Add ${g.label.toLowerCase()}`} onClick={() => openSheet(slotSheetOf(g.key))} data={g.key} />
+          ))}
+          {d.about === '' ? <Slot word="Add a short About" onClick={() => openSheet('about')} data="about" /> : null}
         </div>
-        {/* 🧩 ONE QUIET ROW UNDER VIEW SHOP (walkthrough 5 § 2a, owner 1 Dec "Build all"): Toolkit · Share · Promote, three
-            equal soft-grey buttons — none filled, so the services head's "New service card" is the page's one main button. */}
-        <div className="grid grid-cols-3 gap-2" data-equal-row="" data-shop-cover-line="quiet">
-          <Link href={routes.vendorDashboard.shop.store.index()} className={QUIET_DOOR} data-shop-cover-icon="toolkit">
-            <Puzzle aria-hidden strokeWidth={1.9} />
-            <span className="lbl">Toolkit</span>
-          </Link>
-          <button type="button" onClick={() => setShareOpen(true)} disabled={!d.shareUrl} className={QUIET_DOOR} data-shop-cover-icon="share">
-            <Share aria-hidden strokeWidth={1.9} />
-            <span className="lbl">Share</span>
-          </button>
-          <button type="button" onClick={() => openSheet('promote')} className={QUIET_DOOR} data-shop-cover-icon="promote" data-shop-quick="promote">
-            <Megaphone aria-hidden strokeWidth={1.9} />
-            <span className="lbl">Promote</span>
-          </button>
-        </div>
+      </section>
+
+      {/* 🔢 THREE LIVE NUMBERS — each from the reader Business already counts with; a refused read is said. */}
+      <dl className="sn-frame sn-frame-flush grid grid-cols-3 divide-x divide-[color:var(--m-line)]" data-shop-numbers="">
+        <Num value={d.numbers.views} word="Views this week" data="views" />
+        <Num value={d.numbers.inquiries} word="Inquiries this week" data="inquiries" />
+        <Num value={d.numbers.cardsLive} word="Cards live" data="cards-live" />
+      </dl>
+
+      {/* 👀 THE ONE MAIN BUTTON + a quiet Share. */}
+      <div className="flex items-center gap-2" data-shop-view-row="">
+        {d.publicPath ? (
+          <ActionButton
+            tone="brand"
+            main
+            icon={<ExternalLink aria-hidden strokeWidth={2} />}
+            label="View my page"
+            onClick={() => setViewOpen(true)}
+            className="min-w-0 flex-1"
+            title={d.websiteLive ? 'Your page, as couples see it' : 'Your page — a preview for your team'}
+          />
+        ) : (
+          <ActionButton tone="brand" main icon={<ExternalLink aria-hidden strokeWidth={2} />} label="View my page" waiting className="min-w-0 flex-1" />
+        )}
+        <ActionButton tone="neutral" quiet icon={<Share aria-hidden strokeWidth={1.9} />} label="Share" onClick={() => setShareOpen(true)} disabled={!d.shareUrl} />
       </div>
+
+      {/* 🧰 THE SIX TOOLS — one tap each. */}
+      <nav aria-label="Shop tools" className="grid grid-cols-3 gap-3" data-shop-tools="">
+        <ToolTile href={SHOP_TOOL_HREF.business} icon={BarChart3} word="Business" data="business" />
+        <ToolTile href={SHOP_TOOL_HREF.promote} icon={Megaphone} word="Promote" data="promote" />
+        <ToolTile href={SHOP_TOOL_HREF.toolkit} icon={Puzzle} word="Toolkit" data="toolkit" />
+        <ToolTile href={SHOP_TOOL_HREF.badges} icon={Award} word="Badges" data="badges" />
+        <ToolTile href={SHOP_TOOL_HREF.plan} icon={Crown} word="Plan" data="plan" />
+        <ToolTile href={SHOP_TOOL_HREF.settings} icon={Settings} word="Settings" data="settings" tour="shop-gear" />
+      </nav>
+
+      {answers}
 
       {shareOpen && d.shareUrl ? <ShareSheet url={d.shareUrl} slug={d.slug} name={d.name} onClose={() => setShareOpen(false)} /> : null}
       {viewOpen && d.publicPath ? <ViewShopScreen path={d.publicPath} live={d.websiteLive} shareUrl={d.shareUrl} onClose={() => setViewOpen(false)} /> : null}
-      <ParamSheet
-        open={promoteOpen}
-        onClose={() => closeSheet(sheet === 'qr' ? 'qr' : sheet === 'prints' ? 'prints' : 'promote')}
-        title="Promote"
-        body={
-          <>
-            <div className="pb-3" data-promote-tabs="">
-              <PillSelector
-                label="Promote"
-                value={promoteTab}
-                options={[
-                  { key: 'prints', label: 'Posters & prints' },
-                  { key: 'qr', label: 'My QRs' },
-                ]}
-                onPick={(k) => {
-                  if (k === promoteTab) return;
-                  replaceAddressParam('sheet', k === 'qr' ? 'qr' : 'promote');
-                  setSheet(k === 'qr' ? 'qr' : 'promote');
-                }}
-                data="promote-tabs"
-              />
-            </div>
-            {promoteTab === 'qr' ? qrBody : promoteBody}
-          </>
-        }
-        data="promote"
-      />
-      {d.storage ? (
-        <ParamSheet open={sheet === 'storage'} onClose={() => closeSheet('storage')} title="Storage" body={<StorageBody storage={d.storage} plan={d.planLabel} />} data="storage" half />
-      ) : null}
-      <ParamSheet open={sheet === 'logo'} onClose={() => closeSheet('logo')} title="Logo" body={logoBody ? <PickedLogoFiles.Provider value={logoFiles}>{logoBody}</PickedLogoFiles.Provider> : null} data="logo" half />
-      <ParamSheet open={sheet === 'cover'} onClose={() => closeSheet('cover')} title="Cover photo" body={coverBody} data="cover" half />
-    </>
+
+      <FaceSheetFrame open={sheet === 'logo'} onClose={() => closeSheet('logo')} title={SHEET_TITLE.logo} data="logo">
+        <PickedLogoFiles.Provider value={logoFiles}>
+          <LogoPhotoMenu logoUrl={d.logoUrl} logoItem={logoItem} logoFields={d.fields} isVerified={d.isVerified} />
+        </PickedLogoFiles.Provider>
+      </FaceSheetFrame>
+      <FaceSheetFrame open={sheet === 'cover'} onClose={() => closeSheet('cover')} title={SHEET_TITLE.cover} data="cover">
+        <CoverPhotoMenu coverUrl={d.coverUrl} facts={d.uploadFacts} chooseHref={`${YOUR_PAGE_HREF}#cover`} />
+      </FaceSheetFrame>
+      {(['name', 'details'] as const).map((k) => (
+        <FaceSheetFrame key={k} open={sheet === k} onClose={() => closeSheet(k)} title={SHEET_TITLE[k]} data={k}>
+          <ProfileChecklistEditor
+            items={d.checklist.filter((i) => SHEET_KEYS[k].includes(i.key))}
+            data={d.fields}
+            isVerified={d.isVerified}
+            showProgress={false}
+            asks={d.asks}
+          />
+        </FaceSheetFrame>
+      ))}
+      <FaceSheetFrame open={sheet === 'about'} onClose={() => closeSheet('about')} title={SHEET_TITLE.about} data="about">
+        <AboutEditor initial={d.about ?? ''} words={d.fairWords} onSaved={() => closeSheet('about')} />
+      </FaceSheetFrame>
+    </div>
   );
 }
 
-/** Toolkit, Share and Promote: the shared secondary (soft grey, icon + word), three equal cells in the quiet row under
- *  View shop (walkthrough 5 § 2a). */
-const QUIET_DOOR = actionButtonClass('neutral', { extra: 'min-w-0' });
-
-/** The plan chip's words — the plan, or that it could not be read (never "Free" on a refused read). */
-function chipWord(plan: string | null): string {
-  return plan == null ? PLAN_UNREAD : plan;
-}
-
-/** "12 GB of 128 GB" · "1.2 GB stored" (no limit on the plan) · "Couldn’t load" — never 0 for an unread store. */
-function coverMeterWords(m: StorageMeter): string {
-  if (m.kind === 'unread') return 'Couldn’t load';
-  if (m.kind === 'no_limit') return m.used ? `${m.used} stored` : 'Couldn’t load';
-  return `${m.used} of ${m.total}`;
-}
-
-function StorageBar({ m, big = false }: { m: StorageMeter; big?: boolean }) {
-  if (m.kind !== 'meter') return null;
+function LogoFace({ d }: { d: FaceData }) {
+  if (!d.logoUrl && !d.logoUnavailable) {
+    return (
+      <span
+        className="grid h-20 w-20 place-items-center rounded-full border-2 border-dashed border-[rgb(var(--color-link))] bg-[color:var(--surface-soft)] text-[rgb(var(--color-link))]" // no-card-ok: the logo's dashed slot, a pressable
+        data-shop-slot="logo"
+      >
+        <Plus aria-hidden className="h-7 w-7" strokeWidth={1.75} />
+      </span>
+    );
+  }
   return (
-    <span className={`relative block min-w-0 flex-1 overflow-hidden rounded-full bg-[color:var(--m-line)] ${big ? 'h-2' : 'h-1.5'}`} aria-hidden data-storage-bar="">
-      <i className={`absolute inset-y-0 left-0 block rounded-full ${m.over ? 'bg-[rgb(var(--color-warn))]' : 'bg-[rgb(var(--color-link))]'}`} style={{ width: `${Math.max(m.pct, 2)}%` }} />
+    <span className="relative block">
+      <VendorAvatar
+        logoUrl={d.logoUrl}
+        frame={d.logoFrame}
+        initials={d.initials}
+        className="flex h-20 w-20 items-center justify-center rounded-full text-sn-2xl font-semibold ring-4 ring-[color:var(--m-paper)]"
+      />
+      <span className="absolute -bottom-0.5 -right-0.5 grid h-7 w-7 place-items-center rounded-full bg-[color:var(--m-paper)] text-ink shadow-sn-sm">
+        <Camera aria-hidden className="h-4 w-4" strokeWidth={1.9} />
+      </span>
     </span>
   );
 }
 
-/** 💾 The cover's Storage row: Storage · the bar · "12 GB of 128 GB" · the plan chip (→ the storage sheet). */
-function StorageRow({ storage, plan, label, onOpen }: { storage: NonNullable<CoverData['storage']>; plan: string | null; label: string; onOpen: () => void }) {
-  const m = storage.meter;
+function EditPen({ label, onClick, data }: { label: string; onClick: () => void; data: string }) {
+  return <ActionButton tone="neutral" iconOnly icon={<Pencil aria-hidden strokeWidth={1.9} />} label={label} onClick={onClick} name={`shop-edit-${data}`} />;
+}
+
+function Slot({ word, onClick, data }: { word: string; onClick: () => void; data: string }) {
   return (
-    <div className="flex min-h-11 items-center gap-2.5" data-shop-storage={m.kind}>
-      <span className="text-sn-md font-semibold text-ink">Storage</span>
-      {m.kind === 'meter' ? <StorageBar m={m} /> : <span className="flex-1" />}
-      <span className={`whitespace-nowrap text-sn-md tabular-nums ${m.kind === 'unread' ? 'text-[rgb(var(--color-warn))]' : 'text-[color:var(--m-slate-2)]'}`}>{coverMeterWords(m)}</span>
-      <button
-        type="button"
-        onClick={onOpen}
-        aria-label={`${label} — storage`}
-        className="sn-press inline-flex min-h-11 shrink-0 items-center rounded-full px-1"
-        data-shop-plan-chip=""
-      >
-        <span className={`rounded-full bg-[color:var(--surface-soft)] px-2.5 py-1 text-sn-sm font-semibold ${plan == null ? 'text-[rgb(var(--color-warn))]' : 'text-ink'}`}>
-          {plan == null ? 'Plan' : plan}
-        </span>
-      </button>
+    <button
+      type="button"
+      onClick={onClick}
+      className="sn-press flex min-h-12 w-full items-center gap-2 rounded-lg border-2 border-dashed border-[rgb(var(--color-link))] px-3 text-left text-sn-base font-semibold text-[rgb(var(--color-link))]" // no-card-ok: a pressable dashed slot
+      data-shop-slot={data}
+    >
+      <Plus aria-hidden className="h-5 w-5 flex-none" strokeWidth={2} />
+      {word}
+    </button>
+  );
+}
+
+function Num({ value, word, data }: { value: number | null; word: string; data: string }) {
+  return (
+    <div className="px-3 py-3" data-shop-number={data}>
+      <dd className={value === null ? 'text-sn-base font-semibold text-[rgb(var(--color-warn))]' : 'text-sn-3xl font-bold tabular-nums text-ink'}>
+        {value === null ? READ_FAILED : formatCount(value)}
+      </dd>
+      <dt className="text-sn-sm text-[color:var(--m-slate-2)]">{word}</dt>
     </div>
   );
 }
 
-/**
- * 💾 THE STORAGE SHEET (drawing v10, "Storage"): the plan, what is stored of its space, the bar, and the way up. Display
- * only. The photo-at-an-event limits per plan are not drawn here: they have no home in the catalog or `TIER_CAPS` yet.
- */
-function StorageBody({ storage, plan }: { storage: NonNullable<CoverData['storage']>; plan: string | null }) {
-  const m = storage.meter;
+function ToolTile({ href, icon: Icon, word, data, tour }: { href: string; icon: LucideIcon; word: string; data: string; tour?: string }) {
   return (
-    <div className="space-y-4" data-storage-sheet="">
-      <div className="sn-frame space-y-2 p-4">
-        <span className={`text-sn-md font-semibold ${plan == null ? 'text-[rgb(var(--color-warn))]' : 'text-[color:var(--m-slate-2)]'}`}>{chipWord(plan)}</span>
-        <b className={`block text-sn-3xl font-bold tabular-nums leading-tight ${m.kind === 'unread' ? 'text-[rgb(var(--color-warn))]' : 'text-ink'}`} data-storage-words="">
-          {m.kind === 'unread' ? 'Couldn’t load what you store' : coverMeterWords(m)}
-        </b>
-        {m.kind === 'meter' ? (
-          <span className="flex">
-            <StorageBar m={m} big />
-          </span>
-        ) : null}
-        {m.kind === 'meter' && m.over ? <p className="text-sn-base text-[rgb(var(--color-warn))]">Over your space — new files wait for room. Nothing you stored was changed.</p> : null}
+    <Link href={href} className="sn-frame sn-press flex flex-col items-center gap-2 text-center" data-shop-tool={data} data-tour={tour}>
+      <span className="grid h-12 w-12 place-items-center rounded-lg bg-[color:var(--surface-soft)] text-[rgb(var(--color-link))]">
+        <Icon aria-hidden className="h-6 w-6" strokeWidth={1.75} />
+      </span>
+      <span className="text-sn-base font-semibold text-ink">{word}</span>
+    </Link>
+  );
+}
+
+/** A face sheet: the shipped door screen at half height (`ShopDoorScreen half` = the shared `Sheet`). */
+function FaceSheetFrame({ open, onClose, title, data, children }: { open: boolean; onClose: () => void; title: string; data: string; children: ReactNode }) {
+  if (!open) return null;
+  return (
+    <ShopDoorScreen title={title} onClose={onClose} data={`shop-${data}`} half>
+      <div className="px-4 pb-6 pt-3" data-shop-sheet={data}>
+        {children}
       </div>
-      {m.kind === 'meter' ? (
-        <ul className="sn-frame sn-frame-flush px-4">
-          <li className="flex min-h-14 items-center justify-between gap-3 py-2">
-            <b className="text-sn-lg font-semibold text-ink">Portfolio photos</b>
-            <span className="text-right text-sn-md text-[color:var(--m-slate-2)]">As many as your space holds</span>
-          </li>
-        </ul>
-      ) : null}
-      <div className="flex [&>*]:w-full">
-        {storage.next ? (
-          <ActionButton tone="brand" main icon={<ArrowUpRight aria-hidden strokeWidth={2} />} label={`Go ${storage.next}`} href={STORAGE_UPGRADE_HREF} />
-        ) : (
-          <ActionButton tone="neutral" icon={<ArrowUpRight aria-hidden strokeWidth={2} />} label="See your plan" href={STORAGE_UPGRADE_HREF} />
-        )}
-      </div>
-    </div>
+    </ShopDoorScreen>
   );
 }
 

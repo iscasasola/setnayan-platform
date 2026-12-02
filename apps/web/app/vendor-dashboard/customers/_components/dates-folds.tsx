@@ -108,7 +108,11 @@ export function DatesFolds({
   closures: DatesClosure[];
   closuresIncomplete: boolean;
   waitlist: DatesWaitlist;
-  qrHref: string;
+  /**
+   * The QR codes row. Null = not drawn — Clients ⚙ (five tabs, owner 1 Dec 2026): every QR lives in Shop › Promote ›
+   * My QRs now, one home.
+   */
+  qrHref: string | null;
   /** The "Mark days not available" button + sheet (`BlockDateAdd`, a client island). */
   blockAdd: ReactNode;
   actions: {
@@ -278,13 +282,15 @@ export function DatesFolds({
 
       {/* ── QR CODES › (frames 10 · 40) — Booked · one-use and Crew since 2026-11-05; the marketing codes (Shortlist ·
           Check a date · My page) moved to Shop › Promote, so the line names what is here now. ── */}
-      <DatesRow
-        data="qr"
-        lead={<RowTile><QrCode strokeWidth={1.75} /></RowTile>}
-        title="QR codes"
-        line="Booked · one use each"
-        href={qrHref}
-      />
+      {qrHref ? (
+        <DatesRow
+          data="qr"
+          lead={<RowTile><QrCode strokeWidth={1.75} /></RowTile>}
+          title="QR codes"
+          line="Booked · one use each"
+          href={qrHref}
+        />
+      ) : null}
 
     </div>
   );
@@ -324,7 +330,8 @@ export function DaysSettings({
   namedCalendars: boolean;
   services: DatesService[];
   slotsHref: string;
-  icsHref: string;
+  /** The Phone calendar row. Null = drawn elsewhere — Clients ⚙'s own top row (five tabs, 1 Dec 2026). */
+  icsHref: string | null;
   approveFirst: boolean;
   venue?: boolean;
   actions: {
@@ -483,14 +490,16 @@ export function DaysSettings({
         line="Fixed times couples pick · on each card in your Shop"
         href={slotsHref}
       />
-      <DatesRow
-        data="ics"
-        lead={<RowTile><Share strokeWidth={1.75} /></RowTile>}
-        title="Phone calendar"
-        line="Every booking · .ics"
-        href={icsHref}
-        download="setnayan-bookings.ics"
-      />
+      {icsHref ? (
+        <DatesRow
+          data="ics"
+          lead={<RowTile><Share strokeWidth={1.75} /></RowTile>}
+          title="Phone calendar"
+          line="Every booking · .ics"
+          href={icsHref}
+          download="setnayan-bookings.ics"
+        />
+      ) : null}
     </div>
   );
 }

@@ -60,6 +60,8 @@ export type OpenShopDraft = {
    *  deploy, and Google / Apple, bring back the two boxes the old draft dropped. Optional: an older draft has none. */
   name?: string;
   address?: string;
+  /** 🏙 The city (two-step door, owner 2026-12-01 — the pin comes after opening). Optional: an older draft has none. */
+  city?: string;
   /** 🗓 "In business since" as typed (owner 1 Dec 2026, "Ask it in signup") — four digits only. Optional. */
   since?: string;
   /** 📏 A venue's room as typed (controller 1 Dec 2026) — width · length · seats from · up to, digits only. Optional. */
@@ -79,7 +81,7 @@ export type OpenShopDraft = {
 
 export type OpenShopDraftInput = Omit<OpenShopDraft, 'v' | 'at'>;
 
-const MAX = { name: 128, address: 200, shopName: 128, logoUrl: 512, service: 64, serviceLabel: 128, position: 64, phone: 32, email: 254, event: 64, slug: 32 } as const;
+const MAX = { name: 128, address: 200, city: 64, shopName: 128, logoUrl: 512, service: 64, serviceLabel: 128, position: 64, phone: 32, email: 254, event: 64, slug: 32 } as const;
 
 const str = (v: unknown, max: number): string => (typeof v === 'string' ? v.slice(0, max) : '');
 
@@ -143,6 +145,7 @@ export function serializeOpenShopDraft(d: OpenShopDraftInput, now: number = Date
     ...(d.slug ? { slug: str(d.slug, MAX.slug) } : {}),
     ...(d.name ? { name: str(d.name, MAX.name) } : {}),
     ...(d.address ? { address: str(d.address, MAX.address) } : {}),
+    ...(d.city ? { city: str(d.city, MAX.city) } : {}),
     ...(sinceOf(d.since) ? { since: sinceOf(d.since) } : {}),
     ...(roomOf(d.room) ? { room: roomOf(d.room)! } : {}),
     ...(d.added && d.added.length ? { added: addedList(d.added) } : {}),
@@ -191,6 +194,7 @@ export function parseOpenShopDraft(raw: string | null | undefined, now: number =
     ...(typeof d.slug === 'string' && d.slug ? { slug: d.slug.slice(0, MAX.slug) } : {}),
     ...(typeof d.name === 'string' && d.name ? { name: d.name.slice(0, MAX.name) } : {}),
     ...(typeof d.address === 'string' && d.address ? { address: d.address.slice(0, MAX.address) } : {}),
+    ...(typeof d.city === 'string' && d.city ? { city: d.city.slice(0, MAX.city) } : {}),
     ...(sinceOf(d.since) ? { since: sinceOf(d.since) } : {}),
     ...(roomOf(d.room) ? { room: roomOf(d.room)! } : {}),
     ...(Array.isArray(d.added) && d.added.length ? { added: addedList(d.added) } : {}),

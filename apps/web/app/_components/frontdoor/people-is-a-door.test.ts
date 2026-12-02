@@ -34,9 +34,11 @@ function shell(): string {
 test('the rail offers a real door into People', () => {
   // 🏠 People is a section of Home since 11 Nov 2026 ("HOME IS THE PROFILE"): its door is Home's People door — since
   // Unihome v5 (23 Nov 2026) it lands on Home's People part (`unihomeHref('people')` → `/dashboard#people`).
+  // 🔁 2 Dec 2026 (MY HOME SIMPLER): People is its own page again — the door is `PEOPLE_HOME` (`/dashboard?seg=people`),
+  // the bar's People tab's own address.
   assert.match(
     shell(),
-    /<Link href=\{unihomeHref\('people'\)\} className="fd-row fd-hsub" data-home-door="people">/,
+    /<Link href=\{PEOPLE_HOME\} className="fd-row fd-hsub" data-home-door="people">/,
     'The rail has no door into Home › People. It was a dead notice once; a ' +
       'row that cannot be pressed is the same defect wearing a link-shaped hole.',
   );

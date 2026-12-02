@@ -45,7 +45,7 @@
  */
 
 import {
-  House, BookUser, Store, AppWindow, Grip, Sparkles, Palette, Gem, Camera,
+  ListChecks, BookUser, Store, AppWindow, Grip, Sparkles, Palette, Gem, Camera,
   QrCode, Images, Newspaper, Wallet, Music, Crown, CalendarDays, Armchair, Box,
   Radio, Clapperboard, Gift, UsersRound, CirclePlay, MessageSquareText,
   MessagesSquare, Scale, FileSignature,
@@ -80,7 +80,7 @@ export type CustomerMenu = {
   activeMatchExact?: boolean;
   /** Exact-only landings beside the prefix claims (Home: its own address + the checklist). */
   activeMatchAlsoExact?: string[];
-  /** Pages the tab lights but never keeps as its last view (`BottomNavItem.forgets`) — Today's service pages. */
+  /** Pages the tab lights but never keeps as its last view (`BottomNavItem.forgets`) — Today's service pages; the Hub's tool addresses (`…/launch?`). */
   forgets?: string[];
 };
 
@@ -128,7 +128,9 @@ export type EventMenuIconName =
  * stays in the top bar only. `bottom-nav-is-one-icon-family.test.ts` holds it.
  */
 export const EVENT_MENU_ICONS: Record<EventMenuIconName, LucideIcon> = {
-  overview: House,
+  /* ☑ Today wears the checklist glyph, as on the supplier side (owner 1 Dec 2026, answer 6 on the simpler event
+     dashboard; it was the plain house since 2026-10-07). */
+  overview: ListChecks,
   papic: Camera,
   galleries: Images,
   editorial: Newspaper,
@@ -572,6 +574,9 @@ export function buildCustomerMenuTree(
         // with its review chip — the SHIPPED deep link (2026-06-12).
         href: key === 'explore' && phase === 'after' ? `${r.href}?tab=build` : r.href,
         activeMatch: [...new Set(eventMenuRowClaims(r))],
+        // 🔁 The Hub tab lands on the Hub page, never back inside the last Maker tool (F2, 1 Dec 2026): it keeps
+        // `/launch` and its scroll, but forgets any `/launch?tool=…` / `?stage=…` address (an entry ending in `?`).
+        ...(key === 'launch' ? { forgets: [`${r.href}?`] } : {}),
       },
     ];
   });

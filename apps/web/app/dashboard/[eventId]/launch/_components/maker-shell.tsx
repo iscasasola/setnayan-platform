@@ -4,6 +4,7 @@ import { PickMenu } from '../../website/editor/_components/pick-menu';
 import { createPortal } from 'react-dom';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import type { MakerLate } from '@/lib/maker-late';
+import { HUB_TOOLS_STUDIO } from '@/lib/event-hub-tools';
 import { MakerLateBridge } from './maker-late';
 import { TimelineRowsLoading } from '@/app/_components/timeline-states';
 import { Check, Eye } from 'lucide-react';
@@ -47,10 +48,10 @@ import {
   type MakerVenuePictures,
 } from './maker-context';
 import { DETAILS_FIRST_ITEM, DETAILS_LT_SECTION_FIRST, detailsLtSection, isDetailsItemKey, isPrintsItem, movedPageItem, type DetailsItemKey, type DetailsLtSection } from '@/lib/maker-details-items';
-import { makerCameBackToItself, makerDoorLanding, makerLoadNow, makerResumeKey, noteMakerResume, takeMakerResume } from '@/lib/maker-resume';
+import { makerCameBackToItself, makerDoorLanding, makerDoorNeedsTiles, makerLoadNow, makerResumeKey, noteMakerResume, takeMakerResume } from '@/lib/maker-resume';
 import { makerGuestPages } from '@/lib/maker-guest-pages';
 import { SEE_AS, SEE_AS_EDITING, type SeeAs, type SeeAsRoleRow } from '@/lib/see-as';
-import { MAKER_PLAY_SCENE_EVENT, PreviewStageLink } from './maker-play-menu';
+import { MAKER_PLAY_SCENE_EVENT, OpenLivePageLink, PreviewStageLink } from './maker-play-menu';
 import { MAKER_OPEN_RESET_EVENT } from '../../website/_components/maker-open-reset';
 import { MakerPage } from './maker-page';
 import { registerLiveLoveStory } from './maker-tools';
@@ -98,7 +99,7 @@ import { useBackCloses } from '@/lib/use-back-closes';
 import type { MakerSide } from './maker-bar';
 import { PickSheetContext, type PickSheet } from '../../website/editor/_components/pick-menu-place';
 /* 🧭 The new Maker's own chrome — lazy, so the shipped Maker's first load carries none of it. */
-import { EditorFieldFocus, HubSettingsGear, LowerThirdGrab, MakerLeave, MakerSheet, MakerTour, MakerUpdating, PrintsPageDesk, StageSwitch, StageTools, StudioTool } from './details-lazy';
+import { EditorFieldFocus, HubDeskDoors, HubSettingsGear, HubShareButton, HubToolsSheet, HubViewButton, LowerThirdGrab, MakerLeave, MakerSheet, MakerTour, MakerUpdating, PrintsPageDesk, StageSwitch, StageTools, StudioTool } from './details-lazy';
 import { MAKER_IN_THE_APP_CSS, MAKER_LT_HALF } from '@/lib/maker-phone-room';
 import { detailsItemLayout } from '@/lib/maker-details-items';
 import type { LookSection } from '@/lib/maker-look-sections';
@@ -192,8 +193,17 @@ export function MakerShell({
   seeAsRoles = NO_ROLE_ROWS,
   hiddenStages,
   printsPage = false,
+  hubFace = null,
+  hubToolServices: hubToolServicesGiven = null,
   children,
 }: {
+  /** 🧰 Hub › Tools' services — the lab's; a real event's arrive with `late` (`MakerLate.hubToolServices`). */
+  hubToolServices?: MakerLate['hubToolServices'];
+  /**
+   * 🏠 THE HUB'S FACE (owner 1 Dec 2026, simpler event dashboard; drawing frames H1–H4): the live page's address, for
+   * 👁 View › "Open the live page" and ⇪ Share, and Event services' door, for Tools. Null: none drawn (a lab).
+   */
+  hubFace?: { livePath: string | null; eventServicesHref: string | null; printsHref: string | null } | null;
   /**
    * 🖨 THE PRINTS PAGE (R8, owner 2026-10-27 "PRINTS LEAVES STUDIO" — `lib/prints-page.ts`): this shell draws Prints
    * ALONE, at `/dashboard/<id>/prints` — the shipped Prints workspace whole (the swipe carousel, ⚙ Print settings,
@@ -286,6 +296,7 @@ export function MakerShell({
   const venuePictures = lateValue ? lateValue.venuePictures : venuePicturesGiven;
   const studio = lateValue ? lateValue.studio : studioGiven;
   const hubSettings = lateValue ? lateValue.hubSettings : hubSettingsGiven;
+  const hubToolServices = lateValue ? lateValue.hubToolServices : hubToolServicesGiven;
   /* 📷 The camera drawing's credits chip — the count arrives with the panels; none until then (the chip says the word). */
   const papicCreditsLeft = lateValue ? lateValue.papicCreditsLeft : null;
   const [stage, setStage] = useState<LifecyclePhase>(initialStage);
@@ -602,19 +613,33 @@ export function MakerShell({
   /* 👁 THE ONE PREVIEW, ON A PHONE TOO (owner 20 Nov 2026, DECISION_LOG "EVENT HUB MAKER — ONE TOOLBAR" (5): ‹ · Stage ▾ ·
      👁 · ✓ Apply · ⚙ — it replaces holding ▶). A phone's eye shows the page as a guest gets it, with "See as" and "Exit
      preview" (`stage-tools.tsx`, `MAKER_PREVIEW_EVENT`); a desktop keeps its menu of how the page is seen. */
+  /* 🏠 THE HUB'S FACE (owner 1 Dec 2026, drawing H1/H4): on a phone the one eye opens 👁 View — "Preview as a guest"
+     (the same `MAKER_PREVIEW_EVENT`) or "Open the live page" — and ⇪ Share sits beside it (H3). A desktop keeps its
+     Preview menu (which gains the live page) and Share carries its word. Lazy (`hub-face.tsx`). */
+  const hubDoors = hasWork && !printsPage && hubFace;
   const previewMenu = (
     <>
       <span className="contents max-lg:hidden">{previewTool}</span>
       {side === 'stages' ? (
-        <button
-          type="button"
-          aria-label="Preview as a guest"
-          data-maker-preview-phone=""
-          onClick={() => window.dispatchEvent(new Event(MAKER_PREVIEW_EVENT))}
-          className={`${MAKER_BAR_ICON} lg:hidden`}
-        >
-          <Eye aria-hidden className="h-5 w-5" strokeWidth={1.75} />
-        </button>
+        <span className="contents lg:hidden" data-maker-preview-phone="">
+          {hubDoors ? (
+            <HubViewButton livePath={hubFace.livePath} storeShell={storeShell} />
+          ) : (
+            <button
+              type="button"
+              aria-label="Preview as a guest"
+              onClick={() => window.dispatchEvent(new Event(MAKER_PREVIEW_EVENT))}
+              className={MAKER_BAR_ICON}
+            >
+              <Eye aria-hidden className="h-5 w-5" strokeWidth={1.75} />
+            </button>
+          )}
+        </span>
+      ) : null}
+      {hubDoors && side === 'stages' ? (
+        <span className="contents lg:hidden">
+          <HubShareButton slug={slug} livePath={hubFace.livePath} />
+        </span>
       ) : null}
     </>
   );
@@ -884,6 +909,9 @@ export function MakerShell({
        new version had arrived; the reload was treated as a door and dropped him on Studio's tiles). A page that
        came back to itself is put back where it was: on the stage, or in the Studio tool it had open. One-shot. */
     const back = cameBack.current && Date.now() < cameBack.current.until ? cameBack.current : null;
+    /* ⏳ A door that names an editor waits for the tiles (`late`) — decided on `[]` it fell to the stage. `studio` is in
+       the deps, so this runs again the moment they land (`makerDoorNeedsTiles`, Mood Board door 1 Dec 2026). */
+    if (latePending && makerDoorNeedsTiles(back, studioTileOfItem(new URLSearchParams(window.location.search).get('item') ?? detailsItem))) return;
     cameBack.current = null;
     /* 🧭 Studio is gone (2026-11-10): an old door that names a page's item lands on that page's editor, risen; any other
        lands on the stage — never on a Studio home (`makerDoorLanding`). The item is the ADDRESS's (`?item=`, written by
@@ -901,7 +929,7 @@ export function MakerShell({
       if (land.at !== 'look') setDetailsDoor((n) => n + 1);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the item is read once, at the door; a later pick is not a door
-  }, [side, selection, select, studio]);
+  }, [side, selection, select, studio, latePending]);
   /* 🔁 …and the note that makes it possible: where the Maker is, kept as it changes (this tab only). */
   useEffect(() => {
     if (!restored.current) return;
@@ -1069,6 +1097,11 @@ export function MakerShell({
           <MenuItem on={shownDevice === 'phone'} onClick={() => { setDevice(makerViewToggle(shownDevice)); seeTheStage(); close(); }}>
             <span data-maker-tool-row="view">{shownDevice === 'phone' ? 'Phone — tap for the desktop' : 'Show it on a phone'}</span>
           </MenuItem>
+          {/* ↗ OPEN THE LIVE PAGE (1 Dec 2026, drawing H4 — Today's "View Event Hub" moved here): what guests see now, a
+              new tab. A phone has it in its View sheet (`HubViewButton`). */}
+          {hubFace?.livePath && hasWork && !printsPage ? (
+            <OpenLivePageLink href={hubFace.livePath} storeShell={storeShell} onPicked={close} className={`${MENU_ITEM} max-lg:hidden`} />
+          ) : null}
           {/* ▶ PLAY (owner 2026-09-25: *"play scene will play on the scene
               editor only. play stage will open a new page"*). */}
           {playHref ? (
@@ -1202,6 +1235,12 @@ export function MakerShell({
 
           {/* The desktop's gap between the side switch and the draft (a phone has no room for one). */}
           <i aria-hidden className="hidden flex-1 lg:block" />
+          {/* 🖥 ⇪ Share · 🧰 Tools with their words — a desktop has no resting bar (1 Dec 2026, the drawing's desktop frame). */}
+          {hubDoors && side === 'stages' ? (
+            <span className="hidden lg:contents">
+              <HubDeskDoors slug={slug} livePath={hubFace.livePath} />
+            </span>
+          ) : null}
 
           {/* 💾 ↶ UNDO · 👁 PREVIEW · ✓ APPLY — the draft bar (`applySlot`), mounted
               once, draws the Preview menu between its two (owner 2026-10-04).
@@ -1240,8 +1279,10 @@ export function MakerShell({
                   pending: latePending,
                   guestsSee: () => window.dispatchEvent(new Event(MAKER_OPEN_GUESTS_SEE_EVENT)),
                   gifts: giftsTile ? { line: giftsTile.status, open: () => openStudio('gifts') } : null,
-                  /* 🖨 Prints moved in (Build 6 Lane F, pick B): the shipped Prints page. */
-                  prints: { href: printsPageHref(eventId) },
+                  /* 🎨 Event info's Mood Board row opens the board here, in place — never a link under a mounted Maker. */
+                  mood: studio?.tiles.some((t) => t.key === 'mood') ? () => openStudio('mood') : null,
+                  /* 🖨 Prints left the ⚙ for Hub › Tools (1 Dec 2026, drawing H1 "Hub ⚙ loses … Prints → Tools"): one door. */
+                  prints: hubFace ? null : { href: printsPageHref(eventId) },
                   /* ↺ History moved in from the bar (20 Nov) — the draft bar registered it (`MakerDraftDoor.history`). */
                   history: draft?.history ?? null,
                 }}
@@ -1338,7 +1379,7 @@ export function MakerShell({
         <MakerLowerThird
           itemMenu={ltItemMenu}
           /* 🎬 Stages: the stage ▾ · Style | Text | Animate · ▶ panel takes the lower third (`stage-tools.tsx`). */
-          grab={side === 'stages' ? <StageTools stage={stage} rsvpOpen={ltPick === RSVP_STAGE_KEY} options={page.options} value={page.value} onPickPage={pickPage} onOpenStudio={openStudio} suppliersHref={`/dashboard/${eventId}/vendors`} onPx={setLtPx} /> : <LowerThirdGrab px={ltPx} onPx={setLtPx} />}
+          grab={side === 'stages' ? <StageTools stage={stage} rsvpOpen={ltPick === RSVP_STAGE_KEY} options={page.options} value={page.value} onPickPage={pickPage} onOpenStudio={openStudio} suppliersHref={`/dashboard/${eventId}/vendors`} onPx={setLtPx} tools={Boolean(hubDoors)} /> : <LowerThirdGrab px={ltPx} onPx={setLtPx} />}
           pick={ltPick}
           pickLabel={ltPickLabel}
           where={ltWhereWords}
@@ -1361,6 +1402,22 @@ export function MakerShell({
 
         {/* 🔁 Says "Updating Setnayan…" before the page reloads itself (a new version arriving mid-session). */}
         <MakerUpdating />
+        {/* 🧰 HUB › TOOLS (1 Dec 2026, drawing H2) — the resting bar's third chip opens it (`MAKER_OPEN_TOOLS_EVENT`). */}
+        {hubDoors ? (
+          <HubToolsSheet
+            tools={{
+              studio: HUB_TOOLS_STUDIO.flatMap((key) => {
+                const t = studio?.tiles.find((x) => x.key === key);
+                return t ? [{ key, label: t.label, status: t.status }] : [];
+              }),
+              openStudio: (key) => openStudio(key),
+              printsHref: hubFace.printsHref,
+              services: latePending ? 'pending' : hubToolServices,
+              gifts: giftsTile ? { line: giftsTile.status, open: () => openStudio('gifts') } : null,
+              eventServicesHref: hubFace.eventServicesHref,
+            }}
+          />
+        ) : null}
         {tour ? (
           <MakerTour
             slides={tourSlides}

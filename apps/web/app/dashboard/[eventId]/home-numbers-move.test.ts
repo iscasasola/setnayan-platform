@@ -15,6 +15,12 @@
  *
  * 🪤 `globalThis.React` before the dynamic imports, and the `server-only`
  * shim — see app/pay/[reference]/_components/one-stage-at-a-time.test.ts.
+ *
+ * RE-AIMED 1 Dec 2026 (owner, *"Approve it"* on the simpler event dashboard — drawing
+ * `prototypes/event_dashboard_simpler_2026-12-01/` T1, answers 1 · 2): Today states its numbers on ONE line — days
+ * left · guests coming · amount to pay (`eventTodayNumbers`) — each through `Count` (`home-count` · `home-coming` ·
+ * `home-to-pay`). The same chain, the same rule: each must MOVE with its input, and a read that did not happen is SAID
+ * ("Couldn't read …"), never 0 / ₱0. No-reply and Paid left Today with the board (Guests and Budget state them).
  */
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
@@ -83,12 +89,6 @@ async function paint(f: {
   );
 }
 
-/**
- * The number drawn beside a label — `numberBeside`, widened for `Count` (2026-10-07):
- * the counted figure sits in a `<span>` inside the value's `<div>`.
- */
-const beside = (html: string, label: RegExp): string | null =>
-  numberBeside(html.replace(/<span[^>]*data-count="[^"]*"[^>]*>([^<]*)<\/span>/g, '$1'), label);
 
 const guest = (rsvp_status: string) => ({ rsvp_status, plus_one_count: 0, entry_source: 'host', passed_away: false });
 
@@ -102,11 +102,14 @@ async function factsFor(over: {
 }) {
   const { homeFacts } = await import('@/lib/home-facts');
   const { computeGuestStats } = await import('@/lib/guests');
+  const { rosterStats } = await import('@/lib/guest-roster-view');
+  // The page hands Home the list's own counts (`rosterStats`) — the same call here, never a second count.
+  const roster = rosterStats((over.guests ?? []) as never);
   return homeFacts({
     eventDate: over.date ?? null,
     precision: over.precision ?? 'day',
     timezone: 'Asia/Manila',
-    guests: { stats: computeGuestStats((over.guests ?? []) as never), measured: over.measured ?? true },
+    guests: { stats: computeGuestStats((over.guests ?? []) as never), measured: over.measured ?? true, noReply: roster.none, coming: roster.yes },
     money: over.money === undefined ? 'hidden' : over.money,
   });
 }
@@ -148,7 +151,7 @@ test('days to go moves when today moves — and when the date does', async () =>
       mock.timers.reset();
     }
   };
-  const read = (html: string) => beside(html, /days? to go/);
+  const read = (html: string) => html.match(/data-count="home-count"[^>]*>([^<]*)</)?.[1] ?? null;
   await assertOutputMoves({
     what: 'Home · days to go, two todays',
     render,
@@ -178,7 +181,7 @@ test('a date that is only a month or a year counts down to nothing', async () =>
   assert.equal(month.days.value, '—');
 });
 
-test('coming and no-reply move when the guest list does', async () => {
+test('coming moves when the guest list does', async () => {
   const render = async (gs: Array<ReturnType<typeof guest>>) => {
     const f = await factsFor({ guests: gs });
     const { rosterStats } = await import('@/lib/guest-roster-view');
@@ -189,43 +192,36 @@ test('coming and no-reply move when the guest list does', async () => {
   // The Guests widget's counted figures — the board card's `Count` ids, the ONE copy at every width since 23 Nov 2026
   // (owner, v5 drawing in the website look; the phone's tile that shared the bare ids is retired).
   const counted = (id: string) => (h: string) => h.match(new RegExp(`data-count="${id}"[^>]*>([^<]*)<`))?.[1] ?? null;
-  await assertOutputMoves({ what: 'Home · coming', render, read: counted('home-guests-coming-board'), inputs: [small, big], expect: ['1', '3'] });
-  await assertOutputMoves({ what: 'Home · no reply', render, read: counted('home-guests-noreply-board'), inputs: [small, big], expect: ['1', '2'] });
+  await assertOutputMoves({ what: 'Today · coming', render, read: counted('home-coming'), inputs: [small, big], expect: ['1', '3'] });
 });
 
-test('a guest read that did not happen prints "—", never 0 coming', async () => {
+test('a guest read that did not happen prints "Couldn’t read", never 0 coming', async () => {
   const f = await factsFor({ guests: [], measured: false });
   const html = await paint({ facts: f, roster: null });
-  // Said, not a bare "—" (H3, 2026-10-07): the Guests widget becomes one "couldn't load" face.
-  assert.doesNotMatch(html, /data-count="home-guests-coming/, 'no "coming" number is drawn from a read that did not happen');
-  assert.match(html, /Guest counts couldn’t load/);
-  // The board's Guests card (the ONE copy since 23 Nov 2026), up to the next card.
-  const at = html.indexOf('data-home-card-key="guests"');
-  assert.ok(at > 0, 'the Guests widget is not drawn');
-  const guests = html.slice(at, html.indexOf('data-home-card-key="', at + 20));
-  assert.doesNotMatch(guests, />0</);
+  assert.doesNotMatch(html, /data-count="home-coming"/, 'no "coming" number is drawn from a read that did not happen');
+  const coming = html.slice(html.indexOf('data-home-card-number="coming"'), html.indexOf('</a>', html.indexOf('data-home-card-number="coming"')));
+  assert.match(coming, /Couldn’t read guests/);
+  assert.doesNotMatch(coming, />0</);
 });
 
-test('Paid and Still owing move when the money does — and "—" when it was not read', async () => {
+test('"to pay" moves when the money does — and is SAID when it was not read', async () => {
   const render = async (m: { paid: number; owing: number } | null) => {
     const f = await factsFor({ money: m });
     return paint({ facts: f, money: m });
   };
-  // 🌐 23 Nov 2026 (owner, v5 drawing): Paid and still owing are the Budget section's one fine line, each through Count.
-  const owing = (html: string) => html.match(/ · still owing <span[^>]*>([^<]+)</)?.[1] ?? null;
-  const paid = (html: string) => html.match(/>Paid <span[^>]*>([^<]+)</)?.[1] ?? null;
+  const toPay = (html: string) => html.match(/data-count="home-to-pay"[^>]*>([^<]+)</)?.[1] ?? null;
   const a = await render({ paid: 12_000, owing: 3_000 });
   const b = await render({ paid: 20_000, owing: 500 });
-  assert.notEqual(owing(a), owing(b), 'Still owing did not move with the money');
-  assert.notEqual(paid(a), paid(b), 'Paid did not move with the money');
-  assert.match(owing(a) ?? '', /3,000/);
-  assert.match(owing(b) ?? '', /500/);
+  assert.notEqual(toPay(a), toPay(b), '"to pay" did not move with the money');
+  assert.match(toPay(a) ?? '', /3,000/);
+  assert.match(toPay(b) ?? '', /500/);
   const unread = await render(null);
-  assert.equal(owing(unread), null, 'an unread budget prints no figure at all');
-  assert.match(unread, /Money couldn’t load/, 'an unread budget is SAID (H3), never hidden like "not shared"');
-  assert.doesNotMatch(unread.replace(/not ₱0|not zero/g, ''), /₱0/, 'never ₱0');
+  assert.equal(toPay(unread), null, 'an unread budget prints no figure at all');
+  assert.match(unread, /Couldn’t read the budget/, 'an unread budget is SAID (H3), never hidden like "not shared"');
+  assert.doesNotMatch(unread, /₱0/, 'never ₱0');
   const hidden = await paint({ facts: await factsFor({ money: 'hidden' }), money: 'hidden' });
-  assert.equal(owing(hidden), null, 'a viewer the budget is not shared with gets no money line at all');
+  assert.equal(toPay(hidden), null, 'a viewer the budget is not shared with gets no "to pay" at all');
+  assert.doesNotMatch(hidden, /data-home-card-number="pay"/, 'a budget not shared still draws "to pay"');
 });
 
 test('the helper refuses a number that did not move', async () => {

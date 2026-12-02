@@ -11,6 +11,14 @@
  *   4 · ONE terracotta: every button in the sections and rows is a quiet pill; the strip's is the main one;
  *   5 · the sections' heads say "See all" and the widgets are the board's one copy at every width.
  *
+ * RE-AIMED 1 Dec 2026 (owner, *"Approve it"* on the simpler event dashboard — drawing
+ * `prototypes/event_dashboard_simpler_2026-12-01/` T1–T4; DECISION_LOG "OWNER — SIMPLER EVENT DASHBOARD DRAWING
+ * APPROVED; 14 RULINGS RETIRED BY NAME"). Today is the name strip, one number line and the list — no strip, no board:
+ *   4 · the strip left the card (its item is row one), so Today at rest draws NO terracotta: every row button is the
+ *       quiet pill, and the one main verb shows only inside the row a person opens;
+ *   5 · the board's sections left Today (Hub › Tools and their own tabs): Today draws none of them, and the parts —
+ *       drawn where they are mounted (`drawBoard`) — still say "See all", once each.
+ *
  * SABOTAGE (each seen red once, 23 Nov, then restored): the `:has([data-home-first-screen])` page rule removed (2) ·
  * the tint style put back on the row (3) · `et-tag` dropped from the level word (3) · the quiet-pill rule's selector
  * narrowed to `[data-home-control]` only (4).
@@ -22,7 +30,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripComments } from '@/lib/strip-comments';
 import { fixtureControl } from '@/lib/home-control-fixture';
-import { count, drawHome, loadHome, slice } from './home-render.harness';
+import { count, drawBoard, drawHome, loadHome, slice } from './home-render.harness';
 
 test.before(loadHome);
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -65,19 +73,22 @@ test('3 · rows carry no tint and no edge; the level is an outlined word, still 
   assert.match(row.replace(/<[^>]+>/g, ''), /Soon · ₱22,275/, 'a reader no longer hears the level and the line as one sentence');
 });
 
-test('4 · ONE terracotta: every section and row button is a quiet pill; the strip keeps the main one', () => {
+test('4 · ONE terracotta: every section and row button is a quiet pill; Today at rest draws no main one', () => {
   assert.match(
     sheet(),
     /\[data-home-first-screen\] :is\(\[data-home-control\], \[data-event-today\], \[data-home-services\]\) :is\(button, a\)\.ab\.ab\.ab\.ab \{[^}]*border: 1px solid var\(--web-line\);[^}]*background: transparent;/,
     'the quiet pill does not reach every section and row',
   );
   const html = drawHome();
-  const strip = slice(html, 'data-home-today=', ['</div>']);
-  assert.match(strip, /ab-main/, 'the strip lost its one main button');
+  assert.equal(count(html, 'data-home-today='), 0, 'the Now strip is back on the card');
+  assert.ok(count(html, 'data-event-today-pay=""') > 0, 'premise: the list draws its Pay pills');
+  assert.doesNotMatch(html, /ab-main/, 'Today at rest draws a terracotta main button — the verb belongs inside the opened row');
 });
 
-test('5 · section heads say See all, and the widgets are drawn once', () => {
-  const html = drawHome();
+test('5 · the board left Today; its sections still say See all, drawn once where they are mounted', () => {
+  const today = drawHome();
+  assert.equal(count(today, 'data-home-control=') + count(today, 'data-home-card-key='), 0, 'a board section is back on Today');
+  const html = drawBoard();
   for (const k of ['guests', 'budget', 'sup', 'hub']) {
     const card = slice(html, `data-home-card-key="${k}"`, ['data-home-card-key="', 'data-home-tile="']);
     assert.match(card, /<span aria-hidden="true" class="hc-see-all">See all</, `${k}: the head does not say See all`);

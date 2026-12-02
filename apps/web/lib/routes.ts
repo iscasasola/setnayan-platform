@@ -588,11 +588,11 @@ export const routes = {
     repertoire: () => `/vendor-dashboard/repertoire`,
     recommendations: () => `/vendor-dashboard/recommendations`,
     trackRecord: () => `/vendor-dashboard/track-record`,
-    // 🏪 S10 (27 Nov walk): `/vendor-dashboard/reviews` and `/services` are middleware forwards now, not pages — each
-    // builder names where the old address lands, so no door pays the hop.
+    // 🏪 S10 (27 Nov walk): `/vendor-dashboard/reviews` is a middleware forward, not a page — the builder names where
+    // the old address lands, so no door pays the hop.
     reviews: () => `/vendor-dashboard/website#reviews`,
-    /** "Your services" — the service cards live on My Shop (owner 2026-07-02). */
-    services: () => `/vendor-dashboard/shop`,
+    /** 🏷 The Service cards tab (five tabs, owner 1 Dec 2026): the shop's cards + Add, a page of its own again. */
+    services: () => `/vendor-dashboard/services`,
     /** One service card's editor (`app/vendor-dashboard/services/[serviceId]`). */
     serviceCard: (serviceId: string) => `/vendor-dashboard/services/${encodeURIComponent(serviceId)}`,
     performance: () => `/vendor-dashboard/performance`,
@@ -600,6 +600,12 @@ export const routes = {
       index: () => `/vendor-dashboard/shop`,
       // 🏅 Every badge, its seven steps and what is left (owner 23 Nov 2026).
       badges: () => `/vendor-dashboard/shop/badges`,
+      /** 🛠 A maker that opens over Shop on arrival (`shop-makers.tsx` reads `?maker=`): Card forms · Offers · Templates. */
+      maker: (maker: 'forms' | 'offers' | 'templates') => `/vendor-dashboard/shop?maker=${maker}`,
+      // 📊 Analytics + Track record, the Shop's Business tile (five tabs, owner 1 Dec 2026).
+      business: () => `/vendor-dashboard/shop/business`,
+      // 📣 My QRs · prints · gifts, the Shop's Promote tile.
+      promote: () => `/vendor-dashboard/shop/promote`,
       // 🛍 The Store — Tools · Graphs · Badges (owner 23 Nov 2026). A shelf opens filtered; an item opens its detail.
       // The Toolkit. A shelf is one of `STORE_SHELVES` (lib/supplier-store.ts, spelt here since that file reads this one);
       // an item is a widget (`tools`), a graph, a QR design (`qr`) or a template (`payment_plans` · `availability`).

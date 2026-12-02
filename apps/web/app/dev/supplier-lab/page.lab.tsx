@@ -323,9 +323,7 @@ function TodayLab({ state, toast, earned }: { state: TodayState; toast: string |
       <SupplierTodayScreen
         view={view}
         outcome={t ? { text: t.text, tone: t.tone } : null}
-        shopName="Lumina Studio"
         todayIso={LAB_TODAY}
-        now={NOW}
       />
     </div>
   );
@@ -334,7 +332,7 @@ function TodayLab({ state, toast, earned }: { state: TodayState; toast: string |
 export default async function SupplierLabPage({
   searchParams,
 }: {
-  searchParams: Promise<{ hero?: string; shop?: string; win?: string; thumb?: string; s?: string; toast?: string; q?: string; lane?: string; add?: string; open?: string; next?: string; mpage?: string; easy?: string; sup?: string; who?: string; draft?: string; library?: string; view?: string; sent?: string; rail?: string; logo?: string; gift?: string; invited?: string; shell?: string; wallet?: string; port?: string; spot?: string; none?: string; unread?: string; cohost?: string; asked?: string; coarse?: string; at?: string; docs?: string; gbb?: string; earned?: string; door?: string; block?: string; gear?: string; fail?: string; seg?: string; ev?: string; state?: string; skip?: string; card?: string; domains?: string; scan?: string; answer?: string; two?: string; review?: string; numbers?: string; place?: string; code?: string; verified?: string; locked?: string; v2?: string; cards?: string; tomorrow?: string; wrap?: string }>;
+  searchParams: Promise<{ hero?: string; shop?: string; win?: string; thumb?: string; s?: string; toast?: string; q?: string; lane?: string; add?: string; open?: string; next?: string; mpage?: string; easy?: string; sup?: string; who?: string; draft?: string; library?: string; view?: string; sent?: string; rail?: string; logo?: string; gift?: string; invited?: string; shell?: string; wallet?: string; port?: string; spot?: string; none?: string; unread?: string; cohost?: string; asked?: string; coarse?: string; at?: string; docs?: string; gbb?: string; earned?: string; door?: string; block?: string; gear?: string; fail?: string; seg?: string; ev?: string; state?: string; skip?: string; card?: string; domains?: string; scan?: string; answer?: string; two?: string; review?: string; numbers?: string; place?: string; code?: string; verified?: string; locked?: string; v2?: string; cards?: string; tomorrow?: string; wrap?: string; old?: string }>;
 }) {
   if (process.env.NODE_ENV === 'production') notFound();
   const q = await searchParams;
@@ -370,7 +368,7 @@ export default async function SupplierLabPage({
     // studio and drew "Lumina Studio · Photo & video" under Tita Nena's steps — two shops on one screen, which the real
     // page cannot do (both read the one `profile`) (Build 3 empty modes, 9 Nov).
     const sup = (EASY_SUPPLIERS as readonly string[]).includes(q.sup ?? '') ? (q.sup as EasySupplier) : q.easy === 'setup' ? 'caterer' : 'studio';
-    return wrap(<TodayEasyLab sup={sup} moment={q.easy as EasyMoment} actions={ACTIONS} cards={/^\d+-\d+$/.test(q.cards ?? '') ? { live: Number(q.cards!.split('-')[0]), hidden: Number(q.cards!.split('-')[1]) } : null} library={q.library === '1'} rail={q.rail === 'service' || q.rail === 'docs' ? q.rail : null} logoNext={q.logo === '1'} tomorrow={q.tomorrow === '1'} wrap={q.wrap === '1'} gift={q.gift === 'running' || q.gift === 'soon' ? q.gift : null} docs={q.docs === 'checking' || q.docs === 'fix' || q.docs === 'some' || q.docs === 'unread' ? q.docs : 'none'} gbb={q.gbb ? Number(q.gbb) : 2} coarse={q.coarse === '1'} qrSvg={q.easy === 'setup' ? await renderUrlQrSvg(LAB_SHOP_QR_URL, 220).catch(() => null) : null} tourScript={TOURS[SETUP_TOUR_KEY].spotlight ?? null} heroPhoto={q.hero === '1'} v2={q.v2 === '1'} />, 'today');
+    return wrap(<TodayEasyLab sup={sup} moment={q.easy as EasyMoment} actions={ACTIONS} cards={/^\d+-\d+$/.test(q.cards ?? '') ? { live: Number(q.cards!.split('-')[0]), hidden: Number(q.cards!.split('-')[1]) } : null} library={q.library === '1'} rail={q.rail === 'service' || q.rail === 'docs' ? q.rail : null} logoNext={q.logo === '1'} tomorrow={q.tomorrow === '1'} wrap={q.wrap === '1'} gift={q.gift === 'running' || q.gift === 'soon' ? q.gift : null} docs={q.docs === 'checking' || q.docs === 'fix' || q.docs === 'some' || q.docs === 'unread' ? q.docs : 'none'} gbb={q.gbb ? Number(q.gbb) : 2} coarse={q.coarse === '1'} qrSvg={q.easy === 'setup' ? await renderUrlQrSvg(LAB_SHOP_QR_URL, 220).catch(() => null) : null} tourScript={TOURS[SETUP_TOUR_KEY].spotlight ?? null} heroPhoto={q.hero === '1'} v2={q.v2 === '1'} oldSetup={q.old === '1'} />, 'today');
   }
   if (q.s === 'my-qrs' || q.s === 'my-qr') {
     /* 🔳 Shop › My QRs (owner 23 Nov 2026) — `my-qrs-lab.tsx`; &code=page|reviews|shortlist|dates · &state=fail|no-address. */
@@ -466,7 +464,7 @@ export default async function SupplierLabPage({
     return wrap(<DatesLab state={q.s as DatesState} toast={q.toast} open={q.open} gear={q.gear === '1'} place={q.place === 'promote' ? 'promote' : 'customers'} />, 'wide');
   }
   if (q.s && (PAGE_LAB_STATES as readonly string[]).includes(q.s)) {
-    return wrap(<PageLab state={q.s as PageLabState} who={q.who} draft={q.draft === '1'} invited={q.invited === '1'} asked={q.asked === '1'} port={q.port} fail={q.fail === '1'} gear={q.gear === '1'} domains={q.domains === '1'} shop={q.shop} win={q.win} locked={q.locked === '1'} />, 'own');
+    return wrap(<PageLab state={q.s as PageLabState} who={q.who} draft={q.draft === '1'} invited={q.invited === '1'} asked={q.asked === '1'} port={q.port} fail={q.fail === '1'} gear={q.gear === '1'} domains={q.domains === '1'} shop={q.shop} win={q.win} locked={q.locked === '1'} none={q.none === '1'} />, 'own');
   }
   if (q.s && (MONEY_STATES as readonly string[]).includes(q.s)) {
     return wrap(<MoneyLab state={q.s as MoneyState} next={q.next} open={q.open} mpage={q.mpage} wallet={q.wallet} />, 'reading');

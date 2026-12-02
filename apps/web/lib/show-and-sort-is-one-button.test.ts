@@ -10,7 +10,8 @@
  *       and "Show and sort · changed" with the dot;
  *   3 · the four lists wear it — Guests › List, Guests › Map, Suppliers › Find, Clients — each on its ONE button, fed
  *       by that list's own shipped "is anything not the default" measure;
- *   4 · each of those rows seats exactly ONE control after the search — never two pills;
+ *   4 · each of those rows seats exactly ONE control after the search — never two pills (Guests adds a look round,
+ *       Clients a month round — owner-drawn amendments);
  *   5 · it is the thumb row's 44 round — the same circle the search rests as — never a pill, never under 44 px.
  *
  * Sabotage — run 2026-11-19, each red then restored: `<SlidersHorizontal …>` → `<Filter …>` in sort-face.tsx (1) ·
@@ -111,17 +112,21 @@ test('4 · each row seats exactly ONE control after the search — never two pil
     assert.ok(at >= 0, `the row “${start.replace(/\s+/g, ' ')}” moved — re-aim this guard`);
     return src.slice(at, src.indexOf('\n', src.indexOf('right=', at)));
   };
-  // 🎚 Amended 20 Nov 2026 (Guests redesign § 8, owner "Yes, your picks"): Guests' row gains ONE look round before the
-  // button — *"Thumb row gains one round on Guests and Seats: search · (zoom on 2D) · look · Show and sort. This amends the
-  // approved row in section 2."* Still exactly one Show-and-sort control; the look round is the only other seat.
-  assert.match(seats(SCREEN, '<ThumbRow\n        name="guests"\n'), /right=\{lookMenu \? \[lookMenu, \{ node: filterSheet \}\] : \[\{ node: filterSheet \}\]\}/, 'Guests › List seats more than its look round and its one button');
-  assert.match(seats(SCREEN, '<ThumbRow\n        name="guests-map"'), /right=\{lookMenu \? \[lookMenu, arrangeMenu\] : \[arrangeMenu\]\}/, 'Guests › Map seats more than its look round and its one button');
+  // 🎚 Amended 1 Dec 2026 (simpler event dashboard, frame G1 — owner "Approve it"): Guests' List · Map round left the thumb
+  // row for Show & sort's "Look: List · Map". *"The thumb row's List/Map button leaves, so the thumb row is 🔍 · sliders."*
+  // (The 20 Nov look round stays on Seats only: List · 2D · 3D.)
+  assert.match(seats(SCREEN, '<ThumbRow\n        name="guests"\n'), /right=\{\[\{ node: filterSheet \}\]\}/, 'Guests › List seats more than its one button');
+  assert.match(seats(SCREEN, '<ThumbRow\n        name="guests-map"'), /right=\{\[arrangeMenu\]\}/, 'Guests › Map seats more than its one button');
   assert.match(seats(FIND_ROW, '<ThumbRow\n        name="suppliers-find"'), /right=\{sortMenu \? \[sortMenu\] : \[\]\}/, 'Suppliers › Find seats more than its one button');
   const at = CLIENTS_PAGE.indexOf('<ThumbRow\n            name="customers"');
   const row = CLIENTS_PAGE.slice(at, CLIENTS_PAGE.indexOf('\n          />', at));
   assert.ok(at >= 0 && row.includes('right={['), 'the Clients row moved — re-aim this guard');
-  assert.equal((row.slice(row.indexOf('right={[')).match(/\bnode: \(/g) ?? []).length, 1, 'Clients seats more than its one button');
-  assert.match(row, /right=\{\[\s*\{\s*node: \(\s*<ClientsShowSort\b/);
+  // 📅 Amended 1 Dec 2026 (five tabs, owner — drawing `supplier_five_tabs_2026-12-01` clients-month): Clients' row gains
+  // ONE month round before the button (the month left the face). Still exactly one Show-and-sort control.
+  const right = row.slice(row.indexOf('right={['));
+  assert.equal((right.match(/\bnode: \(/g) ?? []).length, 2, 'Clients seats more than its month round and its one button');
+  assert.equal((right.match(/<ClientsShowSort\b/g) ?? []).length, 1, 'Clients seats a second Show and sort');
+  assert.match(row, /right=\{\[\s*\{\s*node: \(\s*<ClientsMonthSheet\b[\s\S]*?\{\s*node: \(\s*<ClientsShowSort\b/);
 });
 
 test('5 · it is the thumb row’s 44 round — the search’s own circle — never a pill', () => {

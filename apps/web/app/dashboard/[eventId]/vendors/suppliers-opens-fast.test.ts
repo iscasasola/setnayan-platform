@@ -74,25 +74,26 @@ test('(1) the first paint is ONE body — Find — under the pinned line and con
   // The pinned block: the page's date · place line, then the three segments, in order.
   const stick = html.slice(html.indexOf('data-suppliers-stick'), html.indexOf('data-suppliers-body='));
   assert.match(stick, /data-facts-probe=""/, 'the date · place line is missing from the pinned block');
-  // 🛒 Three plain steps name the view (owner 2026-11-17, "the find build book") — the one on screen is `aria-current`.
-  assert.doesNotMatch(stick, /data-seg=/, 'a segmented row is back in the pinned block');
+  // 🧭 No steps any more (owner 1 Dec 2026, drawing S1): inside Find or Build the row says where you are beside the way
+  // back (`aria-current`); on the face it holds Find suppliers (desktop) and ⚙.
+  assert.doesNotMatch(stick, /data-seg=|data-sup-step=/, 'a segmented row is back in the pinned block');
   const rowOf = (h: string) => {
     const s = h.slice(h.indexOf('data-suppliers-stick'), h.indexOf('data-suppliers-body='));
-    const m = /<button[^>]*data-sup-step="(\w+)"[^>]*aria-current="page"[^>]*>([\s\S]*?)<\/button>/.exec(s);
+    const m = /data-sup-where="(\w+)"[^>]*>([\s\S]*?)<\/span>/.exec(s);
     return { on: m?.[1] ?? null, face: (m?.[2] ?? '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(), row: s.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ') };
   };
   assert.equal(rowOf(html).on, 'find', 'the row does not say where you are');
-  assert.equal(rowOf(html).face, 'Find');
+  assert.equal(rowOf(html).face, 'Find suppliers');
+  assert.match(rowOf(html).row, /Suppliers/, 'Find lost its way back to the face');
   // The landing rule reaches the paint as CSS, not as escaped text.
   assert.ok(html.includes('[id^="slfold-"]'), 'the landing CSS was escaped on its way out — the selector would match nothing');
-  // Every step on every view, in order; the badges are the read counts (cart · orders), on whichever view.
   const build = rowOf(await paint('build', undefined, { cartCount: 3, ordersCount: 1 }));
   assert.equal(build.on, 'build');
-  // 🔁 2026-12-01 (walkthrough 5 § 2d): the ink switch draws each badge after its word, not on an icon before it.
-  assert.match(build.row, /Find\s+Build\s+3\s+Book\s+1/, 'the steps or their badges are out of order');
-  const booked = rowOf(await paint('budget'));
-  assert.equal(booked.on, 'booked');
-  assert.equal(booked.face, 'Book');
+  assert.equal(build.face, 'Builds');
+  // The face: no way back (it IS the way back), and Find suppliers in the row.
+  const booked = await paint('budget');
+  assert.equal(rowOf(booked).on, null, 'the face draws a way back to itself');
+  assert.match(booked.slice(booked.indexOf('data-suppliers-stick'), booked.indexOf('data-suppliers-body=')), /data-find-suppliers=""/, 'the face’s row lost Find suppliers');
   assert.doesNotMatch(rowOf(html).row, /vendor|Picks|Shortlist/i);
 });
 

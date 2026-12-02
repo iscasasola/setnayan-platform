@@ -84,11 +84,10 @@ const FORWARDS: readonly (readonly [string, string])[] = [
   ['/features/real-stories/anything', '/?discover=1'],
   ['/tl/features/real-stories', '/?discover=1'],
   ['/tl/features/real-stories/anything', '/?discover=1'],
-  // 🏪 S10 (walk 27 Nov 2026): four supplier stubs that redirected on the client, after the shell streamed.
+  // 🏪 S10 (walk 27 Nov 2026): three supplier stubs that redirected on the client (the fourth, /services, is the Service cards tab again — 1 Dec).
   ['/vendor-dashboard/reviews', '/vendor-dashboard/website#reviews'],
   ['/vendor-dashboard/payday', '/vendor-dashboard/customers?tab=payday&seg=money#payday'],
   ['/vendor-dashboard/calendar', '/vendor-dashboard/customers?tab=calendar#calendar'],
-  ['/vendor-dashboard/services', '/vendor-dashboard/shop'],
 ];
 
 /** The page file each old path used to be (relative to app/). */
@@ -134,7 +133,6 @@ const DELETED_PAGES: readonly string[] = [
   'vendor-dashboard/reviews/page.tsx',
   'vendor-dashboard/payday/page.tsx',
   'vendor-dashboard/calendar/page.tsx',
-  'vendor-dashboard/services/page.tsx',
 ];
 
 test('every retired path forwards to the destination its stub had', () => {
@@ -220,10 +218,11 @@ test('🏪 S10 · the old supplier addresses keep their query and land on their 
   assert.equal(legacyRedirectTarget('/vendor-dashboard/calendar', '?'), '/vendor-dashboard/customers?tab=calendar#calendar');
   assert.equal(legacyRedirectTarget('/vendor-dashboard/calendar', '?m=2026-12&pool=1'), '/vendor-dashboard/customers?tab=calendar&m=2026-12&pool=1');
   assert.equal(legacyRedirectTarget('/vendor-dashboard/calendar', '?notice=saved&m='), '/vendor-dashboard/customers?tab=calendar&notice=saved', 'an empty value carried nothing');
-  // services — My Shop, every deep-link param kept (?saved / ?add — the wizard's return, the "add a service" links).
-  assert.equal(legacyRedirectTarget('/vendor-dashboard/services', '?saved=1&add=photo'), '/vendor-dashboard/shop?saved=1&add=photo');
+  // 🏷 services — the Service cards tab is a page again (five tabs, owner 1 Dec 2026): never forwarded, query and all.
+  assert.equal(legacyRedirectTarget('/vendor-dashboard/services', '?saved=1&add=photo'), null);
   // The child pages are still pages, and so are their neighbours.
   for (const live of [
+    '/vendor-dashboard/services',
     '/vendor-dashboard/calendar/2026-12-05',
     '/vendor-dashboard/services/new',
     '/vendor-dashboard/services/new/catering',

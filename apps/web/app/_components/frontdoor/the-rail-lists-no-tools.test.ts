@@ -284,15 +284,15 @@ test('signed in the rail is your own rows and one Features row — no find row',
       // ➕ On Home the rail's top carries "Create an event" (no `fd-label-text`: it is a button, not a row).
       ' /dashboard/create-event',
       'Home /dashboard',
-      'Events /dashboard#events',
-      'Shop /dashboard#shop',
-      'People /dashboard#people',
-      'Memories /dashboard#memories',
-      'Discover /dashboard#discover',
+      // 🔁 MY HOME SIMPLER (owner 2 Dec 2026, drawing frame 9): the bar's own doors — People · Memories (`?seg=`, the
+      // query is not shown here) · Discover's own door. Events and Shop left the ☰.
+      'People /dashboard',
+      'Memories /dashboard',
+      'Discover /',
       'Setnayan HQ /admin',
       'Features /features',
     ],
-    'signed in = Home (Events · Shop · People · Memories · Discover) · HQ · Features (Unihome v5, 23 Nov 2026)',
+    'signed in = Home (People · Memories · Discover) · HQ · Features (MY HOME SIMPLER, 2 Dec 2026)',
   );
   const links = await rail('app', { signedIn: true, shopName: 'Lab Florals', isAdmin: true }, '/dashboard');
   assert.ok(!links.includes('/explore'), 'a signed-in rail grew a find row again');

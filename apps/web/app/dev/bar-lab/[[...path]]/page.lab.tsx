@@ -384,7 +384,7 @@ export default async function BarLab({
                 eventMonogram={{ display_name: 'Ana & Miguel', monogram_text: 'A&M', monogram_color: null }}
               />
             ) : (
-              <VendorRailContext shopName="Lab Florals" role="owner" navSlots={{}} bookingsBadge={2} threadsBadge={1} planHref={null} tier={null} />
+              <VendorRailContext shopName="Lab Florals" role="owner" navSlots={{}} bookingsBadge={2} threadsBadge={1} />
             )
           }
         >

@@ -13,6 +13,18 @@
  *   e · EACH THING ONCE (owner 2026-10-02, "HOME IS THE FIRST SCREEN ONLY") — per version; the old tiles' content
  *       is reachable at its home (route check);
  *   f · What's next is GONE (not hidden): no row, no dashboard mount, no `only="whatsnext"` mode.
+ *
+ * RE-AIMED 1 Dec 2026 (owner, *"Approve it"* on the simpler event dashboard — drawing
+ * `prototypes/event_dashboard_simpler_2026-12-01/` T1–T4; DECISION_LOG "OWNER — SIMPLER EVENT DASHBOARD DRAWING
+ * APPROVED; 14 RULINGS RETIRED BY NAME" retires "HOME IS THE EVENT'S CONTROL CENTER", "HOME SERVICES ARE WIDGETS" and
+ * the 20 Nov "every lower section kept"). The ONE next thing is still said once — no longer as a Now row on the card
+ * but as the list's FIRST row (`NOTHING_HELD`: the strip's item moves rather than doubles):
+ *
+ *   a · no Now row; what waits first is the list's first row, and the item Now held is in the list;
+ *   c · an unread number on the mast says "Couldn't read", never 0 / ₱0;
+ *   d · Your services LEFT Today for Hub › Tools: Today draws none; the row still answers honestly where it is mounted
+ *       (`drawBoard`);
+ *   e · each fact once on Today: days · coming · to pay, one each — and no Paid / still owing (that is Budget's page).
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -37,7 +49,9 @@ import {
   type HomeNextInput,
 } from '@/lib/home-first-screen';
 import type { HomeFirstScreenProps } from './_components/home-first-screen';
-import { homeNowAction, homeToday, homeWaiting } from './_components/home-control-faces';
+import { drawBoard, loadHome } from './home-render.harness';
+import { homeToday, homeWaiting } from './_components/home-control-faces';
+import { NOTHING_HELD, buildEventToday } from '@/lib/event-today';
 import { fixtureControl, fixtureControlUnread } from '@/lib/home-control-fixture';
 import { buildCustomerMenuTree } from '@/lib/customer-menu';
 
@@ -71,6 +85,7 @@ const STUB = join(process.cwd(), '__server_only_stub_home_first__.js');
 let Screen: typeof import('./_components/home-first-screen').HomeFirstScreen | null = null;
 test.before(async () => {
   Screen = (await import('./_components/home-first-screen')).HomeFirstScreen;
+  await loadHome();
 });
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -135,11 +150,6 @@ function draw(over: Partial<HomeFirstScreenProps> = {}, input: HomeNextInput = N
 
 const count = (html: string, needle: string) => html.split(needle).length - 1;
 const norm = (t: string) => t.replace(/&[a-z#0-9]+;/gi, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
-/** Now's own markup — the row on the event card (Home redraw 2026-11-02, round 3). */
-const todayLine = (html: string) => {
-  const at = html.lastIndexOf('<', html.indexOf('data-home-today='));
-  return html.slice(at, html.indexOf('</div>', at) + 6);
-};
 
 test('the picker walks the order the Home already stacked its nudges in', () => {
   assert.deepEqual(
@@ -155,37 +165,32 @@ test('the picker walks the order the Home already stacked its nudges in', () => 
   task), with ONE button carrying its verb to the place that settles it. Exactly one, on the card, its button the one
   `homeNowAction` names — a door when it has an address, a press when it ticks, points or reloads; none when calm.
 */
-test('a · exactly ONE Now row, on the event card, naming what waits first — with the one button its action names', () => {
+test('a · NO Now row: what waits first is the list’s FIRST row, and the item Now held is in the list', () => {
   for (const state of [...EVERY_STATE.map((s) => [s, controlFor(s)] as const), ...EVERY_STATE.map((s) => [s, calmControl(s)] as const)]) {
     const [input, control] = state;
     const html = draw({ control }, input);
     const next = pickHomeNext(input);
+    assert.equal(count(html, 'data-home-today='), 0, `${next.kind}: the Now row is back on the card`);
+    assert.equal(count(html, 'data-event-today-list'), 1, `${next.kind}: Today must carry exactly one list`);
+    const list = buildEventToday({ control, today: NOTHING_HELD, putOffs: [], todayIso: '2026-11-20' });
+    const first = list.list[0];
+    if (first) assert.ok(html.indexOf(`data-event-today-row="${first.key}"`) === html.indexOf('data-event-today-row="'), `${next.kind}: the first row is not ${first.key}`);
+    // What the strip used to hold is a row now — never lost.
     const t = homeToday(next, control.guests, homeWaiting(control));
-    const act = homeNowAction(t, control);
-    assert.equal(count(html, 'data-home-today='), 1, `${next.kind}: the first screen must carry exactly one Now row`);
-    const at = html.indexOf('data-home-today=');
-    assert.ok(at > html.indexOf('data-home-cover') && at < html.indexOf('data-home-column'), `${next.kind}: Now is not on the event card`);
-    const line = todayLine(html);
-    assert.match(line, /^<div class="hc-now/, `${next.kind}: Now is not the card's row`);
-    assert.match(line, new RegExp(`data-home-today="${t.target}"`), `${next.kind}: Now names ${t.target}`);
-    const presses = [...line.matchAll(/<(a|button)\b[^>]*>/g)].map((m) => m[0]);
-    if (act === null) {
-      assert.deepEqual(presses, [], `${next.kind}: a calm Now carries a button`);
-      continue;
-    }
-    assert.equal(presses.length, 1, `${next.kind}: Now carries ${presses.length} buttons — it carries exactly one`);
-    assert.match(presses[0]!, new RegExp(`aria-label="[^"]*— ${act.point ? 'show it' : act.verb}"`), `${next.kind}: Now’s button does not say ${act.verb}`);
-    if (act.href && !act.tick && !act.point) assert.ok(presses[0]!.includes(`href="${act.href.replace(/&/g, '&amp;')}"`), `${next.kind}: Now’s ${act.verb} does not open ${act.href}`);
-    assert.equal(count(html, 'data-home-next='), 0, `${next.kind}: the Next card is back`);
+    if (t.holds?.pay) assert.ok(html.includes(`data-event-today-row="pay:${t.holds.pay}"`), `${next.kind}: the late payment Now held is not a row`);
+    if (t.holds?.task) assert.ok(html.includes(`data-event-today-row="task:${t.holds.task}"`), `${next.kind}: the task Now held is not a row`);
   }
-  // The redraw's order: a late payment outranks the setup step (here: the picker's invitations).
+  // The order: a late payment is the first row, ahead of the setup step (here: the picker's invitations).
   const busy = controlFor({ ...NOTHING, guests: { total: 96, unsent: 58 } });
-  assert.equal(homeToday(busy.next, busy.guests, homeWaiting(busy)).target, 'budget', 'a late payment no longer comes first');
+  const busyList = buildEventToday({ control: busy, today: NOTHING_HELD, putOffs: [], todayIso: '2026-11-20' });
+  assert.equal(busyList.list[0]?.kind, 'pay', 'a late payment no longer comes first');
+  assert.equal(busyList.list[0]?.urgency?.level, 'red', 'the first row is not the red one');
 });
 
 test('a · the plan branch IS the first screen — and mounts no dashboard', () => {
   assert.equal(count(PAGE, '<HomeFirstScreen'), 1, 'the first screen is drawn once, in one place');
-  assert.equal(count(PAGE, 'homeFirstScreen'), 2, 'the first screen is built once and mounted once');
+  // Built once; mounted by the plan branch AND, since 1 Dec 2026, at the head of the event day (drawing T4).
+  assert.equal(count(PAGE, 'homeFirstScreen'), 3, 'the first screen is built once and mounted on the plan Home and the day');
   assert.ok(PLAN.includes('{homeFirstScreen}'), 'the plan branch must render the first screen');
   assert.equal(count(PLAN, '<EventDashboard'), 0, 'the plan branch mounts a second dashboard');
   assert.doesNotMatch(PAGE, /only="whatsnext"|whatsNext=/, 'What’s next is mounted again');
@@ -224,18 +229,19 @@ test('b · Home draws NO shortcut the event bar already has — in every state (
   }
 });
 
-test('c · an unread number prints "—" or "couldn’t load", never 0', () => {
+test('c · an unread number prints "—" or "couldn’t read", never 0', () => {
   assert.equal(glanceCount(0, false), '—');
   assert.equal(glanceCount(180, false), '—', 'unmeasured is unknown, whatever the rows say');
   assert.equal(glanceCount(0, true), '0', 'a MEASURED zero is a fact and may be stated');
   assert.equal(glanceMoney(null), '—');
   assert.equal(glanceDays(null).value, '—');
-  // The widgets themselves: `home-control-reads-honestly.test.ts` renders every failed one (never 0, never ₱0).
+  // The mast's number line (1 Dec 2026): a failed read is SAID on the number it would have been.
   const html = draw({ control: fixtureControlUnread('e1') });
-  const row = html.slice(html.indexOf('data-home-control="board"'), html.indexOf('data-home-services'));
-  assert.match(row, /Guest counts couldn’t load/, 'an unread guest list must say so on its widget');
-  assert.match(row, /Money couldn’t load/, 'an unread money read must say so on the Budget widget');
-  assert.doesNotMatch(row.replace(/not ₱0/g, ''), /₱0/, 'an unread sum rendered as ₱0');
+  const nums = html.slice(html.indexOf('data-home-card-numbers'), html.indexOf('</div>', html.indexOf('data-home-card-numbers')));
+  assert.match(nums, /Couldn’t read guests/, 'an unread guest list must say so on its number');
+  assert.match(nums, /Couldn’t read the budget/, 'an unread money read must say so on "to pay"');
+  assert.doesNotMatch(html, /₱0/, 'an unread sum rendered as ₱0');
+  assert.doesNotMatch(nums, />0</, 'an unread count rendered as 0');
 });
 
 test('c · the page hands the measurement to the render, not only the rows', () => {
@@ -248,17 +254,12 @@ test('c · the page hands the measurement to the render, not only the rows', () 
   assert.doesNotMatch(PAGE, /measured:\s*true[^}]*\}\s*as Awaited/, 'a failed guest read must never be recast as measured');
 });
 
-test('d · the services row is on the first screen, last, under the control row', () => {
-  const html = draw();
-  assert.equal(count(html, 'data-home-services'), 1, 'the Your services row is missing');
-  const at = html.indexOf('data-home-services');
-  assert.ok(at > html.indexOf('data-home-board="right"'), 'the row sits under the control row');
-  // 🌐 "See all" is a SECTION HEAD's words now (owner 23 Nov 2026, v5 drawing in the website look): each one sits in a
-  // widget whose whole section is already the door to its page — never a link of its own, never under Your services.
-  assert.equal(count(html.slice(at), 'See all'), 0, 'there is nothing under the row to "see all" of');
+test('d · Your services LEFT Today (Hub › Tools); where it is mounted it still opens each service', () => {
+  assert.equal(count(draw(), 'data-home-services'), 0, 'Your services is back on Today — it moved to Hub › Tools (answer 5)');
+  const html = drawBoard({ services: homeServices({ next: 'plan', storeShell: false, papic: papicStatus({ permitted: true, tile: { photosGathered: 12, preCapture: false } }), ai: aiStatus(false) }) });
+  assert.equal(count(html, 'data-home-services'), 1, 'the Your services row is missing where it is mounted');
   // 📷 Without the couple's card (the page was removed 2026-10-26), the Papic row opens Papic's photos, in Memories.
   assert.match(html, /<a data-home-service="papic"[^>]*href="\/dashboard\/e1\/memories"[^>]*>[\s\S]*?On · 12 photos/, 'Papic opens its photos with its status');
-  // The AI buy page is retired (final check R2, 25 Nov): the row opens the event's plans page (Event services).
   // L6 (R2, controller ruling 25 Nov): Setnayan AI opens Event services with the AI choice ready (`?add=ai`).
   assert.match(html, /<a data-home-service="ai"[^>]*href="\/dashboard\/e1\/studio\/website-pro\?add=ai"[^>]*>[\s\S]*?Try it/, 'Setnayan AI opens the plans page with its status');
 });
@@ -272,21 +273,21 @@ test('d · each status is the shipped reader\'s answer, and a failed read is "�
   assert.equal(aiStatus(null), '—');
   assert.equal(aiStatus(true), 'On');
   assert.equal(aiStatus(false), 'Try it');
-  const html = draw({ services: homeServices({ next: 'plan', storeShell: false, papic: papicStatus({ permitted: true, tile: 'failed' }), ai: aiStatus(null) }) });
+  const html = drawBoard({ services: homeServices({ next: 'plan', storeShell: false, papic: papicStatus({ permitted: true, tile: 'failed' }), ai: aiStatus(null) }) });
   const row = html.slice(html.indexOf('data-home-services'));
   assert.equal(count(row, '>—<'), 2, 'both services must read "—" when their reads failed');
   assert.doesNotMatch(row, />0</);
 });
 
-test('d · no service stands down for Today — the line points at it, so it must be there', () => {
-  // The old NEVER TWICE left the Next card's service out of the row. The Today line carries no button of its own, so
-  // the page builds the row with `next: 'plan'` (names no service) — Papic and Setnayan AI stay when they are Today.
+test('d · no service stands down — the row is built with every service, wherever it is mounted', () => {
+  // The old NEVER TWICE left the Next card's service out of the row. The page builds the row with `next: 'plan'`
+  // (names no service), so Papic and Setnayan AI stay in it when the picker names them.
   assert.match(PAGE, /const homeServicesInput: Parameters<typeof homeServices>\[0\] = \{\s*next: 'plan',/, 'the plan Home leaves a service out for Today');
   for (const state of [{ ...NOTHING, papicReady: true }, { ...NOTHING, aiOffer: true }]) {
     const next = pickHomeNext(state);
-    const html = draw({ control: fixtureControl('e1', { next }) }, state);
+    const html = drawBoard({ control: fixtureControl('e1', { next }), services: homeServices({ next: 'plan', storeShell: false, papic: papicStatus({ permitted: true, tile: { photosGathered: 12, preCapture: false } }), ai: aiStatus(false) }) });
     const t = homeToday(next, null);
-    assert.match(html, new RegExp(`data-home-service="${t.target}"`), `${next.kind}: Today points at ${t.target}, which is gone`);
+    assert.match(html, new RegExp(`data-home-service="${t.target}"`), `${next.kind}: the picker names ${t.target}, which is gone from the row`);
   }
 });
 
@@ -305,23 +306,14 @@ test('d · the store shell draws no services row (both are STORE_SHELL_HIDDEN_AD
    the 1280 board); since 23 Nov 2026 (v5 drawing, the website look) the board's cards are the ONE copy at every width,
    so each fact is stated once on the whole screen. */
 
-test('e · each version states each fact exactly once', () => {
+test('e · Today states each fact exactly once — days · coming · to pay — and no Paid / still owing', () => {
   const html = draw();
-  assert.equal(count(html, 'data-home-control="compact"') + count(html, 'data-home-control="detail"'), 0, 'a second copy of the widgets is back');
-  // 🖥 The board's two card columns (owner-approved 16 Nov 2026), the one copy since 23 Nov.
-  const boardMid = html.slice(html.indexOf('data-home-board="middle"'), html.indexOf('data-home-board-col="right"'));
-  const board = boardMid + html.slice(html.indexOf('data-home-board="right"'), html.indexOf('data-home-services'));
-  // 🎴 "days to go" is the event card's (Home redraw 2026-11-02) — stated once on the whole screen, in neither version.
-  assert.equal(count(html, '>days to go<'), 1, 'the card does not state "days to go" exactly once');
-  assert.equal(count(board, 'days to go'), 0, 'a widget states "days to go" again');
-  for (const [what, needle] of [
-    ['"coming"', '> coming<'],
-    ['"no reply"', 'no reply<'],
-  ] as const) {
-    assert.equal(count(html, needle), 1, `${what} is not stated exactly once`);
-  }
-  assert.equal(count(html, '>Paid <'), 1, 'Paid is not stated exactly once');
-  assert.equal(count(html, ' · still owing <'), 1, 'Still owing is not stated exactly once');
+  assert.equal(count(html, 'data-home-control='), 0, 'a widget is back on Today');
+  const nums = html.slice(html.indexOf('data-home-card-numbers'), html.indexOf('</div>', html.indexOf('data-home-card-numbers')));
+  for (const k of ['days', 'coming', 'pay']) assert.equal(count(html, `data-home-card-number="${k}"`), 1, `the "${k}" number is not stated exactly once`);
+  assert.match(nums.replace(/<[^>]+>/g, ''), /\d+ days ?· ?[\d,]+ coming ?· ?₱[\d,]+ to pay/, 'the line does not read "N days · N coming · ₱N to pay"');
+  assert.equal(count(html, 'days to go'), 0, 'the big countdown is back beside the number line');
+  assert.equal(count(html, '>Paid <') + count(html, ' · still owing <'), 0, 'Paid / still owing are Budget’s, not Today’s');
 });
 
 test('e · the Home draws exactly one h1 — the cover name — and it is the first screen\'s', () => {
@@ -338,35 +330,20 @@ test('e · the Home draws exactly one h1 — the cover name — and it is the fi
   assert.match(html, /aria-hidden="true"[^>]*>Ana &amp; Miguel</, 'the seen copy must be hidden from a screen reader, or the name is read twice');
 });
 
-test('e · ONE copy of the widgets at every width — one column, no second section, no toggle', () => {
+test('e · ONE column at every width — the mast and the list, nothing else', () => {
   const html = draw();
   assert.equal(count(html, 'data-home-first-screen'), 1, 'one first screen');
-  // One centred column on a phone; the whole body from md up (owner 2026-10-24: the split moves down from lg to md).
-  assert.match(html, /<div data-home-column[^>]*class="[^"]*\bmax-w-xl\b[^"]*\bmd:max-w-none\b/, 'the column must fill the body from md');
+  // 🖥 Desktop (drawing): "Today is one 720 px column: the mast and the list" — no board columns at any width.
+  assert.match(html, /<section data-home-first-screen="true"[^>]*class="[^"]*\bmax-w-3xl\b/, 'Today is not the one reading column (48 rem, the drawing’s 720 px column)');
+  assert.equal(count(html, 'data-home-board'), 0, 'a board column is back on Today');
   assert.match(html, /data-home-cover="[^"]*"[^>]*class="[^"]*-mx-4[^"]*sm:-mx-6[^"]*lg:-mx-8/, 'the cover cancels the layout gutter at every width — a full-width band');
-  // 🎴 The event card (Home redraw 2026-11-02): square at the top, its bottom corners rounded — nothing else. From 1280
-  // it is the first column's card, round all round (owner-approved 16 Nov 2026, the three-column board) — that one only.
-  assert.match(html, /data-home-cover="[^"]*"[^>]*class="[^"]*\bxl:relative xl:top-0 xl:mx-0 xl:mt-0 xl:rounded-3xl\b/, 'from 1280 the cover is the first column\'s card — in flow, its sticky top reset (Walkthrough 5 C3: a relative box keeps `top` and rose 62 px under the bar)');
-  // 🖼 It scrolls with its column but stays POSITIONED (owner 28 Nov, desktop Today): \`xl:static\` let the photo
-  // ground (\`absolute inset-0\`) escape to the whole viewport and cover every card under it.
   assert.doesNotMatch(html.slice(html.indexOf('data-home-cover'), html.indexOf('data-home-column')), /\bxl:static\b/, 'a static cover lets its photo cover the whole page from 1280');
-  assert.doesNotMatch(html.slice(html.indexOf('data-home-cover'), html.indexOf('data-home-column')).replace(/rounded-b-3xl/, '').replace(/xl:rounded-3xl/, ''), /rounded-(?!full)/, 'the cover band is rounded beyond its bottom corners');
-  // 🌐 ONE copy at every width (owner 23 Nov 2026, v5 drawing — the phone's rotating tiles and the tablet's second copy
-  // are retired): the board's two columns show at every width, stacked under the list below 1280. No toggle.
-  for (const side of ['middle', 'right']) {
-    const at = html.indexOf(`data-home-board="${side}"`);
-    const cls = html.slice(html.lastIndexOf('class="', at), at);
-    assert.ok(at > 0 && !/\bhidden\b/.test(cls), `the board's ${side} column is hidden at some width`);
-  }
   assert.doesNotMatch(html, /Compact|Detail view|aria-pressed="(true|false)"[^>]*>Detail/, 'a Compact/Detail toggle');
   assert.equal(count(html, '#home-all'), 0, 'a "See all" / "#home-all" link with nothing under it');
-  // Every "See all" is a section head's words, inside a widget that is itself the door (never a link of its own).
-  assert.equal(count(html, 'class="hc-see-all">See all<'), count(html, 'See all'), 'a "See all" that is not a section head');
-  // The blocks: cover · Today · the control row (two versions) · services. The cover's Settings pill is GONE — the
-  // Countdown is Event Settings' one door (owner-approved 2026-10-24).
-  for (const marker of ['data-home-today=', 'data-home-board="middle"', 'data-home-board="right"', 'data-home-services']) {
+  for (const marker of ['data-home-cover=', 'data-event-today-list', 'data-home-card-numbers']) {
     assert.equal(count(html, marker), 1, `${marker} must be drawn exactly once`);
   }
+  for (const gone of ['data-home-today=', 'data-home-services', 'data-home-memories', 'data-home-whos-here']) assert.equal(count(html, gone), 0, `${gone} is back on Today`);
   assert.equal(count(html, 'data-home-event-details'), 0, 'the cover’s Settings pill is back — a second door to Event Settings');
   assert.equal(count(html, '<section'), 1, 'one section — a second one is a second block');
 });
@@ -384,13 +361,11 @@ const exists = (route: string) => {
 };
 const read = (route: string) => stripComments(readFileSync(page(route), 'utf8'));
 
-test('e · a calm Now says so with no button — and the To do list under the card opens Planning Stage’s To do', () => {
+test('e · a calm Today carries no strip — and the list’s plan line opens Planning Stage’s To do', () => {
   // The Checklist merged into Planning Stage (owner 2026-11-01); its old address forwards there.
   assert.ok(exists('checklist'), 'the old checklist address still exists (it forwards)');
   const html = draw({ control: calmControl(NOTHING) }, NOTHING);
-  assert.match(todayLine(html), /data-home-today="plan"/, 'the calm Now does not name the plan');
-  assert.match(todayLine(html), /Nothing waits on you/);
-  assert.doesNotMatch(todayLine(html), /<(a|button)\b/, 'a calm Now carries a button');
+  assert.equal(count(html, 'data-home-today='), 0, 'a Now strip is back on the card');
   assert.match(html, /data-home-todo=""[\s\S]*?href="\/dashboard\/e1\/schedule\?view=preparation&amp;filter=todo"/, 'the To do list does not open Planning Stage’s To do filter');
   assert.doesNotMatch(html, /just below|See your plan/i, 'Home still points at a section that no longer exists');
 });
@@ -398,20 +373,15 @@ test('e · a calm Now says so with no button — and the To do list under the ca
 test('e · each removed tile\'s content is reachable at its home', () => {
   // [tile, the route it now lives at, a file under that route, what that file still states]
   const homes: Array<[string, string, string | null, RegExp | null]> = [
-    // 📷 The Papic page was removed 2026-10-26 — the couple's card is on Today; the photos are Memories.
-    ['Papic · N shots / photos → the Papic card on Today, then its photos', 'memories', null, null],
-    // The share's word is "booked" since d19 (2026-10-02, "couples read book, never lock").
-    // 🟠 'Sai · your briefing' and 'The Watch' lived on the Setnayan AI page, which the owner retired (final check R2,
-    // Add 19/20, 25 Nov): its address forwards to the plans page. Their home is the owner's open AI-panel question
-    // (Add 23), so they are not listed here until it has one.
+    ['Papic · N shots / photos → the Papic card, then its photos (Memories)', 'memories', null, null],
     ['Schedule · next → the Schedule page', 'schedule', null, null],
     ['Messages · unread → the chat icon\'s page', 'messages', null, null],
-    ['Needs you this week → the Next card, and the suppliers\' own book / pick steps', 'vendors', 'vendors/_components/build-locked.tsx', />Booked</],
+    ['Needs you this week → the list, and the suppliers\' own book / pick steps', 'vendors', 'vendors/_components/build-locked.tsx', />Booked</],
     ['Hosts card · who holds access + what a helper did → the guest list\'s Access column and the helper\'s guest card', 'guests', 'guests/_components/guest-helper-access.tsx', /./],
     ['Meanwhile · a supplier delivered something → a notification (existing) opening the supplier\'s workspace', 'vendors/[vendorId]/workspace', null, null],
-    ['Decisions list + Coming up → the What\'s next sheet on Home', 'checklist', null, null],
-    ['Budget · committed → the money line, whose page is the budget', 'budget', null, null],
-    ['Guests · coming / no reply → the three numbers, whose page is the roster', 'guests', null, null],
+    ['Decisions list + Coming up → the list on Today', 'checklist', null, null],
+    ['Budget · committed → "to pay", whose page is the budget', 'budget', null, null],
+    ['Guests · coming / no reply → "coming", whose page is the roster', 'guests', null, null],
   ];
   for (const [what, route, file, claim] of homes) {
     assert.ok(exists(route), `${what}: /${route} has no page`);
@@ -419,24 +389,26 @@ test('e · each removed tile\'s content is reachable at its home', () => {
       assert.match(stripComments(readFileSync(join(HERE, ...file.split('/')), 'utf8')), claim, `${what}: ${file} no longer states it`);
     }
   }
-  // The Home hands the way to the two services and the money line.
+  // Today hands the way to the money and the guests (the number line); the services are Hub › Tools'.
   const html = draw();
-  // The money opens the Budget page, Home's own page since 2026-11-01 (owner: "Okay place it in home").
-  // 📷 Papic: without the couple's card, the row opens Papic's photos (Memories) — the Papic page is gone (2026-10-26).
-  for (const href of ['/dashboard/e1/memories', '/dashboard/e1/studio/website-pro?add=ai', '/dashboard/e1/budget']) {
-    assert.ok(html.includes(`href="${href}"`), `the first screen must link ${href}`);
+  for (const href of ['/dashboard/e1/budget', '/dashboard/e1/guests?q=coming']) {
+    assert.ok(html.includes(`href="${href}"`), `Today must link ${href}`);
+  }
+  const board = drawBoard({ services: homeServices({ next: 'plan', storeShell: false, papic: papicStatus({ permitted: true, tile: { photosGathered: 12, preCapture: false } }), ai: aiStatus(false) }) });
+  for (const href of ['/dashboard/e1/memories', '/dashboard/e1/studio/website-pro?add=ai']) {
+    assert.ok(board.includes(`href="${href}"`), `the services row must link ${href}`);
   }
 });
 
-test('e · the Nikah essentials moved to their own page and the Home keeps one line of them', () => {
+test('e · the Nikah essentials moved to their own page and the services row keeps one line of them', () => {
   assert.ok(exists('nikah'), 'the Nikah essentials page exists');
   const nikahPage = read('nikah');
   assert.match(nikahPage, /<NikahEssentialsCard/, 'the page draws the card');
   assert.match(nikahPage, /isMuslimWedding\(/, 'the page is for Muslim weddings only');
   assert.doesNotMatch(PAGE, /<NikahEssentialsCard/, 'the Home draws the card again');
-  const html = draw({ services: homeServices({ next: 'plan', storeShell: false, papic: 'x', ai: 'y', nikah: nikahStatus(3) }) });
+  const html = drawBoard({ services: homeServices({ next: 'plan', storeShell: false, papic: 'x', ai: 'y', nikah: nikahStatus(3) }) });
   assert.match(html, /<a data-home-service="nikah"[^>]*href="\/dashboard\/e1\/nikah"[^>]*>[\s\S]*?3 of 4 in place/, 'a Muslim wedding\'s row opens the page with its count');
-  assert.equal(count(draw(), 'data-home-service="nikah"'), 0, 'every other wedding has no Nikah line');
+  assert.equal(count(drawBoard(), 'data-home-service="nikah"'), 0, 'every other wedding has no Nikah line');
   assert.equal(nikahStatus(null), '—', 'a refused guest read is "—", never "0 of 4"');
   // Free, so it is in the store shell too — the paid two are not.
   assert.deepEqual(homeServices({ next: 'plan', storeShell: true, papic: 'x', ai: 'y', nikah: nikahStatus(1) }).map((x) => x.key), ['nikah']);
@@ -539,11 +511,13 @@ test('f · the guests: "Add your guests" on an empty list, "Send N invitations" 
   assert.equal(pickHomeNext({ ...NOTHING, guests: { total: 0, unsent: 0 } }).title, 'Add your guests');
   // The page feeds the picker from the SAME measured read the numbers use.
   assert.match(PAGE, /guests: homeGuestsRead\(guests, guestsMeasured\),/);
-  // And Now says it with its verb, when nothing waits ahead of it (Home redraw 2026-11-02).
+  // And the list says it with its verb, as a row (1 Dec 2026: no Now strip — the setup step is a row of the list).
   const sending = { ...NOTHING, guests: { total: 96, unsent: 58 } };
-  const html = draw({ control: calmControl(sending) }, sending);
-  assert.match(todayLine(html), /Send the invitations[\s\S]*?href="\/dashboard\/e1\/guests\/send"/);
-  assert.match(html, /href="\/dashboard\/e1\/guests\/send"/);
+  const control = calmControl(sending);
+  const html = draw({ control }, sending);
+  assert.match(html, /data-event-today-row="setup:invite"[\s\S]*?Send the invitations/, 'the invitations step is not a row');
+  const row = buildEventToday({ control, today: NOTHING_HELD, putOffs: [], todayIso: '2026-11-20' }).list.find((r) => r.key === 'setup:invite');
+  assert.equal(row?.door?.href, '/dashboard/e1/guests/send', 'the row’s answer does not open the send page');
 });
 
 /*
@@ -551,14 +525,15 @@ test('f · the guests: "Add your guests" on an empty list, "Send N invitations" 
   "Next card" was). It reads "Today", in plain words, and names the action —
   never a bare "Continue" or "Next". No caption explains it: the words do.
 */
-test('the Now row reads "Now" and names the action — in every state', () => {
+test('every row on Today names the action — never a bare "Continue" or "Next" — in every state', () => {
   for (const state of EVERY_STATE) {
-    const html = draw({ control: calmControl(state) }, state);
+    const control = calmControl(state);
     const kind = pickHomeNext(state).kind;
-    const line = todayLine(html);
-    assert.match(line, />Now<\/span>/, `${kind}: the line does not say what it is`);
-    const words = norm(line.replace(/<[^>]+>/g, ' ')).replace(/^now\s*/, '');
-    assert.ok(words.length > 0, `${kind}: the line names nothing`);
-    assert.ok(!/^(continue|next|go|open)$/i.test(words), `${kind}: the line says "${words}" — it must name the action`);
+    const list = buildEventToday({ control, today: NOTHING_HELD, putOffs: [], todayIso: '2026-11-20' });
+    for (const r of list.list) {
+      assert.ok(r.title.trim().length > 0, `${kind}: a row names nothing`);
+      assert.ok(!/^(continue|next|go|open)$/i.test(r.title.trim()), `${kind}: a row says "${r.title}" — it must name the action`);
+    }
   }
 });
+

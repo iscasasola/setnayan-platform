@@ -23,6 +23,10 @@
  *
  * SABOTAGE (each seen red before this shipped — the PR body lists the runs).
  *
+ * 🔁 RE-AIMED 1 Dec 2026 (FIVE TABS, owner "five tabs"): Today is ONE list — the date, one title, one frame. Tests 1–5 and 9 draw the
+ * page's own list (`buildTodayV2`) or the screen's fallback rows; 6 holds the event-day row; 7 and 8 hold that Coming up and the
+ * Shop row left Today while the assembly still carries them (Clients · the Shop tab); 10 drops the reads Today stopped making.
+ *
  * 🔁 RE-AIMED 2026-11-08 (THE ONE BUILD, v103 + owner v112 *"Jump"*; A2 §3 table): the Next card is retired and every
  * Today row jumps, so each door is asserted WHERE IT LIVES NOW — the booking ask's fee-before-Agree on the client's
  * booking-ask panel; "Pay the booking fee" on the bill row; the event day on today's photo card (its chips) and the
@@ -44,6 +48,10 @@ import type { SupplierTodayInput } from '@/lib/supplier-today-view';
   const load = Mod._load;
   Mod._load = function (request: string, ...rest: unknown[]) {
     if (request === 'server-only' || request === 'client-only') return {};
+    // Five tabs (owner 1 Dec 2026): the page's own list draws `TodayQuickRow`, which reads the router.
+    if (request === 'next/navigation') {
+      return { useRouter: () => ({ push() {}, replace() {}, refresh() {} }), usePathname: () => '/vendor-dashboard', useSearchParams: () => new URLSearchParams() };
+    }
     return load.call(this, request, ...rest);
   };
 }
@@ -100,6 +108,8 @@ const bill = (id: string, name: string, dueOn: string, introducedOn: string | nu
 type Opt = Partial<SupplierTodayInput> & {
   desk?: WhatsNewCard[];
   forecast?: boolean;
+  /** Draw the page's own list (`buildTodayV2`) rather than the screen's fallback rows. */
+  v2?: boolean;
   outcome?: { text: string; tone: 'ok' | 'note' | 'bad'; door?: { label: string; href: string } | null } | null;
 };
 
@@ -136,15 +146,38 @@ async function draw(o: Opt = {}): Promise<{ html: string; view: import('@/lib/su
     since,
     ...o,
   });
+  if (o.v2) {
+    // Five tabs (owner 1 Dec 2026): the list the page really draws — `buildTodayV2`'s one list — not the screen's fallback.
+    const { buildTodayV2 } = await import('./today-v2-assemble');
+    const { readTodayAside } = await import('@/lib/today-aside');
+    const built = buildTodayV2({
+      view,
+      needsAnswer: answer,
+      closed: news,
+      deskIncomplete: false,
+      billsUnread: false,
+      now: NOW,
+      reads: null,
+      aside: readTodayAside(null, TODAY),
+      feeForecasts: {},
+      payoutReadiness: 'ready',
+      todayIso: TODAY,
+      events: o.upcoming ?? UPCOMING,
+    });
+    const html2 = renderToStaticMarkup(React.createElement(SupplierTodayScreen, { view: built.view, v2: built.v2, outcome: o.outcome ?? null, todayIso: TODAY }));
+    return { html: html2, view: built.view };
+  }
   const html = renderToStaticMarkup(
-    React.createElement(SupplierTodayScreen, { view, outcome: o.outcome ?? null, shopName: 'Lumina Studio', todayIso: TODAY, now: NOW }),
+    React.createElement(SupplierTodayScreen, { view, outcome: o.outcome ?? null, todayIso: TODAY }),
   );
   return { html, view };
 }
 /** The Needs-you list, as drawn. */
-const needsOf = (html: string) => html.slice(html.indexOf('data-today-needs='), html.indexOf('data-today-coming-up'));
+// Five tabs (owner 1 Dec 2026): the list is the whole page now — the screen without an assembled list draws `view.needs` as
+// rows marked `data-today-row`, then the booking-fee bills; nothing follows it (no Coming up, no Shop row).
+const needsOf = (html: string) => html.slice(html.indexOf('data-today-needs='));
 /** A Needs-you row's href by its key. */
-const hrefOf = (html: string, key: string) => (needsOf(html).match(new RegExp(`<a[^>]*data-today-need="${key}"[^>]*>`))?.[0].match(/href="([^"]+)"/)?.[1] ?? '').replace(/&amp;/g, '&');
+const hrefOf = (html: string, key: string) => (needsOf(html).match(new RegExp(`<a[^>]*data-today-row="${key}"[^>]*>`))?.[0].match(/href="([^"]+)"/)?.[1] ?? '').replace(/&amp;/g, '&');
 
 /* ═══ 1 · LIVE's NINE RULES — NOW THE ROW ORDER ══════════════════════════ */
 
@@ -154,7 +187,7 @@ test('1 · the order is LIVE’s nine rules — a couple’s ask comes before a 
   assert.deepEqual([...SUPPLIER_NEXT_ORDER], ['run_day', 'answer', 'unread', 'setup', 'findable', 'tomorrow', 'fee', 'payday', 'clear']);
   const { html } = await draw({ desk: [INQUIRY], feeBills: [bill('cruz', 'Cruz wedding', '2026-10-10')] });
   const needs = needsOf(html);
-  const ask = needs.indexOf('data-today-need="inq-am"');
+  const ask = needs.indexOf('data-today-row="inq-am"');
   const fee = needs.indexOf('data-fee-bill-today=""');
   assert.ok(ask > 0 && fee > ask, 'an overdue fee is drawn ahead of a couple’s ask');
 });
@@ -176,10 +209,11 @@ test('2 · a booking ask jumps to the client’s Details — and there the fee i
 // SABOTAGE: `if (names.length > 0)` → `if (false)` → RED.
 test('2b · before the tap: a hall already booked that day, and an unapproved shop, are said on the ask’s row', async () => {
   const halls = { pools: [{ id: 'A', name: 'Hall A' }, { id: 'B', name: 'Hall B' }, { id: 'C', name: 'Hall C' }], outside: [{ blockId: 'o', date: '2026-12-12', clientName: 'Rotary', poolId: 'C' }], complete: true };
-  const row = (h: string) => text(needsOf(h).slice(needsOf(h).indexOf('data-today-need="lockreq-ev-rc"'), needsOf(h).indexOf('</a>', needsOf(h).indexOf('data-today-need="lockreq-ev-rc"'))));
+  const row = (h: string) => text(needsOf(h).slice(needsOf(h).indexOf('data-today-row="lockreq-ev-rc"'), needsOf(h).indexOf('</a>', needsOf(h).indexOf('data-today-row="lockreq-ev-rc"'))));
   const { html } = await draw({ desk: [ASK], schedules: halls, askDayHolds: { 'ev-rc': ['A'] } });
   assert.match(row(html), /Hall A and Hall C are booked that day/, `the taken halls are not said: ${row(html)}`);
-  assert.match(needsOf(html), /data-badge="no"[^>]*>Taken</);
+  // Five tabs (owner 1 Dec 2026): the screen's fallback rows draw no pill; the assembled row still carries "Taken".
+  assert.equal((await draw({ desk: [ASK], schedules: halls, askDayHolds: { 'ev-rc': ['A'] } })).view.needs.find((n) => n.key === 'lockreq-ev-rc')?.pill?.word, 'Taken');
   const two = { ...halls, pools: halls.pools.map((p) => ({ ...p, cap: 2 })) };
   assert.doesNotMatch(row((await draw({ desk: [ASK], schedules: two, askDayHolds: { 'ev-rc': ['A'] } })).html), /booked that day|full that day/);
   assert.match(row((await draw({ desk: [ASK], schedules: two, askDayHolds: { 'ev-rc': ['A', 'A'] } })).html), /Hall A is full that day/);
@@ -206,9 +240,17 @@ test('3 · every kind keeps a page — each row jumps to where its answer is giv
   const t = text(needsOf(html));
   assert.match(t, /Cancel request.*Dizon debut/);
   assert.match(t, /Ask lapsed.*Dela Peña/);
-  assert.match(needsOf(html), /data-badge="quiet"[^>]*>Lapsed</);
+  assert.equal((await draw({ desk: [LAPSED] })).view.needs.find((n) => n.key === 'lap')?.pill?.word, 'Lapsed');
   assert.match(t, /Dispute open.*Setnayan is looking/);
-  assert.equal((text(html).match(/Needs you today/g) ?? []).length, 1, 'the closed lines grew a heading of their own');
+  // Five tabs (owner 1 Dec 2026): there is no "Needs you today" heading any more — the one title says it. And of these
+  // doors only the desk kinds Today keeps (a fee to confirm · a booking to agree · a date change · a review) are rows of
+  // the page's own list; the rest (a reply, a quote, a contract, a delete request, a dispute…) live in Clients.
+  assert.doesNotMatch(text(html), /Needs you today/);
+  const { html: page } = await draw({ desk: [INQUIRY, MOVE, REMOVE, DONE, REVIEW, QUOTE, CONTRACT, LAPSED, DISPUTE], v2: true });
+  for (const kept of ['dc', 'rev']) assert.ok(page.includes(`/${kept === 'dc' ? 'vendor-dashboard/clients/cruz?tab=details&amp;from=today' : 'vendor-dashboard/website#reply_r1'}`), `${kept}: Today lost a kept door`);
+  for (const gone of ['/vendor-dashboard/messages/t-am', '/vendor-dashboard/clients/dz', '/vendor-dashboard/clients/rd', 'open=proposals', 'open=contracts', '/vendor-dashboard/clients/dp', '/vendor-dashboard/messages/t-pz']) {
+    assert.ok(!page.includes(gone), `the page's list still has a row to ${gone}`);
+  }
 });
 
 /* ═══ 4 · THE FEE ROWS AND THE LOCK ═══════════════════════════════════════ */
@@ -217,20 +259,25 @@ test('3 · every kind keeps a page — each row jumps to where its answer is giv
 test('4 · every unpaid fee has its Pay and its introduced line; the lock is said once, for every bill while enforced', async () => {
   const { vendorBookingFeePayPath } = await import('@/lib/vendor-booking-fees');
   const bills = [bill('lt', 'Lim & Tan wedding', '2026-10-20'), bill('cruz', 'Cruz wedding', '2026-10-10', null)];
-  const { html } = await draw({ desk: [INQUIRY], feeBills: bills });
+  // Five tabs (owner 1 Dec 2026): each bill is its own row of the page's one list, its card holding the introduced line + the lock.
+  const { html } = await draw({ desk: [INQUIRY], feeBills: bills, v2: true });
   const rows = html.split('data-fee-bill-today=""').slice(1);
   assert.equal(rows.length, 2, 'not every unpaid fee is a row');
   for (const b of bills) assert.ok(html.includes(`href="${vendorBookingFeePayPath(b.orderId)}"`), `${b.coupleName}: no Pay`);
   const t = text(html);
-  assert.match(t, /Booking fee · Lim & Tan wedding i Setnayan introduced this couple to you on Oct 12, 2026\. ₱4,250\.00 · due Tue 20 Oct/);
-  assert.match(rows[0]!, /role="tooltip"[^>]*>[\s\S]*?data-fee-introduced=""/, 'the introduced line is not in the title’s ⓘ');
-  assert.match(t, /Booking fee · Cruz wedding ₱4,250\.00 · overdue since Sat 10 Oct/);
-  assert.equal((html.match(/data-fee-lock-line=""/g) ?? []).length, 1);
-  assert.match(t, /this event’s details and day-of tools stay locked until the fee is settled/);
-  assert.match(html, /data-fee-lock-line=""[^>]*>[\s\S]*?Locked until the fee is paid[\s\S]*?role="tooltip"/, 'the lock sentence is not behind its ⓘ');
-  assert.match(text((await draw({ desk: [INQUIRY], feeBills: [bills[0]!] })).html), /stay locked until the fee is settled/);
-  assert.doesNotMatch((await draw({ desk: [INQUIRY], feeBills: [bills[0]!], feeEnforced: false })).html, /data-fee-lock-line/);
-  assert.match((await draw({ desk: [INQUIRY], feeBills: bills, feeEnforced: false })).html, /data-fee-lock-line/);
+  // Five tabs (owner 1 Dec 2026): each bill is a row of the one list — its title, its level and amount on the line; the
+  // card holds the introduced line and the lock's sentence (said in each open bill's card while the gate holds).
+  assert.match(t, /Booking fee · Lim & Tan wedding Soon · due Tue 20 Oct ₱4,250\.00 · due Tue 20 Oct Setnayan introduced this couple to you on Oct 12, 2026\./);
+  assert.match(rows[1]!, /data-fee-introduced=""/, 'the introduced line is not in the bill’s card');
+  assert.match(t, /Booking fee · Cruz wedding Overdue · since Sat 10 Oct ₱4,250\.00 · overdue since Sat 10 Oct/);
+  assert.doesNotMatch(rows[0]!.split('data-fee-bill-today=""')[0]!, /data-fee-introduced/, 'a bill with no introduced date said one');
+  const lock = /this event’s details and day-of tools stay locked until the fee is settled/g;
+  assert.equal((t.match(lock) ?? []).length, 2, 'the lock is not said in every open bill’s card while enforced');
+  assert.equal(((await draw({ desk: [INQUIRY], feeBills: [bills[0]!], v2: true })).html.match(lock) ?? []).length, 1);
+  assert.doesNotMatch((await draw({ desk: [INQUIRY], feeBills: [bills[0]!], feeEnforced: false, v2: true })).html, lock, 'the lock is said while it is not enforced and nothing is overdue');
+  const overdueOnly = await draw({ desk: [INQUIRY], feeBills: bills, feeEnforced: false, v2: true });
+  assert.ok(overdueOnly.view.lockLine, 'an overdue bill does not say the gate’s sentence');
+  assert.ok(text(overdueOnly.html).includes(text(overdueOnly.view.lockLine!)), 'the gate’s sentence is not said in the bill’s card');
   // With nothing else waiting the lone fee is still a row with its Pay (the Next card that showed it is retired).
   const alone = (await draw({ feeBills: [bills[0]!], earnings: null })).html;
   assert.match(alone, new RegExp(`href="${vendorBookingFeePayPath(bills[0]!.orderId).replace(/[?/.]/g, '\\$&')}"`));
@@ -260,74 +307,82 @@ test('5 · after Agree with the news held: the shipped sentence and "Pay the boo
 
 /* ═══ 6 · THE EVENT DAY ═══════════════════════════════════════════════════ */
 
-// SABOTAGE: `dayLocked` forced false → RED (a locked day shows its day-of rows).
-test('6 · the event day: the photo card says Today with next moment · checked in, Also today — and nothing of the day while it is locked', async () => {
+// SABOTAGE: `eventDayOnly` returning every booking → RED (tomorrow's and next week's events become rows).
+test('6 · the event day: ONLY today’s event is a row, and it opens the live console — the old day card and Also today are gone', async () => {
   const day = [up('cruz', 'Jun & Liza Cruz', TODAY, 'main', 0), ...UPCOMING];
-  const facts = { startedAt: '12:00', next: { time: '3:30', label: 'Reception' }, line: '12:00 Ceremony · 3:30 Reception', checkedIn: 118 };
-  const { html } = await draw({ desk: [INQUIRY], upcoming: day, dayFacts: facts, earnings: null });
-  assert.match(text(html), /Also today Schedule 12:00 Ceremony · 3:30 Reception Hub/);
-  assert.doesNotMatch(text(html.slice(html.indexOf('data-today-coming-up'))), /Jun & Liza Cruz/, 'today’s event is under Coming up too');
-  // The photo card: Today, and the day's own two as chips (owner Q8) — assembled by the same picker the page uses.
-  const { assembleNextEvents, nextEventDay } = await import('@/lib/supplier-today-next-events');
-  const card = assembleNextEvents(nextEventDay(day, TODAY), { cruz: { dayNext: '3:30 Reception', checkedIn: 118 } }, TODAY)!.cards[0]!;
-  assert.equal(card.when, 'Today');
-  assert.deepEqual(card.chips.map((c) => c.word), ['Next 3:30 Reception', '118 checked in']);
+  const { eventHubViewHref } = await import('@/lib/event-hub-views');
+  const { html } = await draw({ desk: [INQUIRY], upcoming: day, earnings: null, v2: true });
+  const t = text(html);
+  assert.match(t, /Jun & Liza Cruz is today Today · Makati · open the Hub/);
+  assert.equal((html.match(/data-today-event-day="/g) ?? []).length, 1, 'only the event that is today is a row');
+  assert.ok(html.includes(`href="${eventHubViewHref('cruz', 'day')}"`), 'the event row does not open the live console');
+  assert.doesNotMatch(t, /Reyes debut|Cruz wedding/, 'a later booking is a row of Today');
+  assert.doesNotMatch(html, /data-today-also-today|data-today-coming-up|data-today-next-events/, 'the old day parts are drawn on Today again');
+  // Five tabs (owner 1 Dec 2026): the photo card (next moment · checked in), Also today and the day-facts read left Today —
+  // the day's facts live in the live console and Clients. The page hands none of it.
   const page = code('app/vendor-dashboard/page.tsx');
-  assert.match(page, /dayNext: dayFacts\.next \? `\$\{dayFacts\.next\.time\} \$\{dayFacts\.next\.label\}` : null, checkedIn: dayFacts\.checkedIn/, 'the page does not hand the day’s two to the photo card');
-  // 🔒 An unpaid fee on today's event keeps the day locked: no Also today — the bill says why.
-  const locked = await draw({ desk: [INQUIRY], upcoming: day, dayFacts: facts, earnings: null, feeBills: [bill('cruz', 'Jun & Liza Cruz', '2026-10-16')] });
-  assert.doesNotMatch(locked.html, /data-today-also-today/);
+  assert.doesNotMatch(page, /readEventDayFacts|assembleNextEvents|dayNext:|fetchVendorEarningsSummary/, 'the page reads the day’s facts / earnings again');
+  // An unpaid fee on today's event: its bill is a row too, and says why the day is locked.
+  const locked = await draw({ desk: [INQUIRY], upcoming: day, earnings: null, feeBills: [bill('cruz', 'Jun & Liza Cruz', '2026-10-16')], v2: true });
   assert.match(locked.html, /data-fee-bill-today=""/);
-  // The money read now runs every day (the Money stat is always on Today, A4); the day is read only on the day.
-  assert.match(page, /fetchVendorEarningsSummary\(supabase, vendorProfileId\)\.catch\(\(\) => null\),/);
-  assert.match(page, /eventToday \? readEventDayFacts\(/);
+  assert.match(text(locked.html), /stay locked until the fee is settled/);
+  assert.doesNotMatch(locked.html, /data-today-also-today/);
 });
 
 /* ═══ 7 · COMING UP ═══════════════════════════════════════════════════════ */
 
 // SABOTAGE: drop `...schedules.outside.map(` from the Coming-up list → RED.
-test('7 · Coming up carries the bookings from outside, and the schedule’s name when there is more than one', async () => {
+test('7 · Coming up left Today (it is Clients now) — the assembly still carries the outside bookings and the schedule’s name', async () => {
   const pools = { pools: [{ id: 'main', name: 'Main team' }, { id: 'second', name: 'Second team' }], outside: [{ blockId: 'o1', date: '2026-10-15', clientName: 'Tan corporate', poolId: 'second' }], complete: true };
   const { html, view } = await draw({ schedules: pools });
-  const coming = text(html.slice(html.indexOf('data-today-coming-up'), html.indexOf('data-today-shop')));
-  assert.match(coming, /Thu 15 Oct · Tan corporate Second team · from outside/);
-  assert.match(coming, /Sat 17 Oct · Reyes debut Main team · Makati/);
-  assert.match(html, /data-today-row="coming-up-outside"[^>]*href="\/vendor-dashboard\/customers\?seg=dates&amp;day=2026-10-15"|href="\/vendor-dashboard\/customers\?seg=dates&amp;day=2026-10-15"[^>]*data-today-row="coming-up-outside"/);
+  // Five tabs (owner 1 Dec 2026): Next events / Coming up / All dates → Clients. Today draws none of it.
+  assert.doesNotMatch(html, /data-today-coming-up|Coming up|from outside|Main team/);
+  const row = (id: string) => view.comingUp.find((c) => c.id === id);
+  assert.deepEqual([row('out-o1')?.label, row('out-o1')?.line, row('out-o1')?.outside], ['Thu 15 Oct · Tan corporate', 'Second team · from outside', true]);
+  assert.deepEqual([row('up-reyes')?.label, row('up-reyes')?.line], ['Sat 17 Oct · Reyes debut', 'Main team · Makati']);
+  assert.equal(row('out-o1')?.href, '/vendor-dashboard/customers?seg=dates&day=2026-10-15');
   assert.equal(view.numbers.thisWeek, '3', 'an outside booking this week is not counted');
   // One schedule: no name to say.
-  assert.doesNotMatch(text((await draw()).html), /Main team/);
+  assert.ok(!(await draw()).view.comingUp.some((c) => /Main team/.test(c.line ?? '')));
 });
 
 /* ═══ 8 · THE SHOP ROW ═════════════════════════════════════════════════════ */
 
-test('8 · the Shop row says Not sent · Checking · Live · Not yet, what is left of the details, and how business is doing', async () => {
-  const shopOf = async (o: Opt) => text((await draw(o)).html.split('data-today-shop')[1] ?? '');
-  assert.match(await shopOf({}), /Lumina Studio Photo & video · couples can find you Live How is business 312 looked · 14 asked/);
-  assert.match(await shopOf({ findable: false }), /not shown yet Not yet/);
-  assert.match(
-    await shopOf({ verified: false, findable: false, views: null, shop: { name: 'San Agustin Parish', categoryWord: 'Church', details: { done: 4, total: 6, complete: false }, awardWord: null, milestoneWord: null } }),
-    /San Agustin Parish Church · send your documents to get Verified · details 4 of 6 Not sent How is business Couples can open your page by its link and message you/,
-  );
+test('8 · the Shop row left Today (the Shop tab) — the assembly still says Not sent · Live · Not yet, what is left of the details, and how business is doing', async () => {
+  // Five tabs (owner 1 Dec 2026): the Shop row and How is business → the Shop tab. Today draws neither.
+  assert.doesNotMatch((await draw({})).html, /data-today-shop|How is business|looked ·/);
+  const shopOf = async (o: Opt) => (await draw(o)).view;
+  const live = await shopOf({});
+  assert.deepEqual([live.shop.name, live.shop.line, live.shop.pill, live.business.line], ['Lumina Studio', 'Photo & video · couples can find you', 'Live', '312 looked · 14 asked']);
+  const notYet = await shopOf({ findable: false });
+  assert.deepEqual([notYet.shop.line, notYet.shop.pill], ['Photo & video · not shown yet', 'Not yet']);
+  const notSent = await shopOf({ verified: false, findable: false, views: null, shop: { name: 'San Agustin Parish', categoryWord: 'Church', details: { done: 4, total: 6, complete: false }, awardWord: null, milestoneWord: null } });
+  assert.deepEqual([notSent.shop.line, notSent.shop.pill, notSent.business.line], ['Church · send your documents to get Verified · details 4 of 6', 'Not sent', 'Couples can open your page by its link and message you']);
   // A views read that did not come back prints no number at all — never 0.
-  assert.doesNotMatch(await shopOf({ views: null }), /\b0 looked/);
+  assert.equal((await shopOf({ views: null })).business.line, null);
 });
 
 /* ═══ 9 · SETUP ════════════════════════════════════════════════════════════ */
 
-// ⚠ The setup Next card ("N of 7") is retired with the Next card (v103): a new shop's six steps are the top of Today.
-test('9 · a new shop: the six steps on top, no cover row, and no "finish setting up" row repeating them', async () => {
+// ⚠ The setup Next card ("N of 7") is retired with the Next card (v103); five tabs (1 Dec 2026): a new shop's setup is ROWS of the one list.
+test('9 · a new shop: setup is rows of the one list — no six-step block on top, no cover row, no "finish setting up" row repeating them', async () => {
   const { renderToStaticMarkup } = await import('react-dom/server');
   const { SupplierTodayScreen } = await import('./supplier-today-screen');
   const { buildFirstStepsRail } = await import('@/lib/vendor-first-steps');
   const { assembleSupplierToday } = await import('@/lib/supplier-today-view');
+  const { buildTodayV2 } = await import('./today-v2-assemble');
+  const { readTodayAside } = await import('@/lib/today-aside');
+  const { todaySetupRows } = await import('@/lib/supplier-setup');
+  const { businessProfileChecklist } = await import('@/lib/vendor-profile');
   const rail = buildFirstStepsRail({ verified: false, profileDone: 4, profileTotal: 6, serviceCount: 0, docsStatus: 'none', docsIn: 0, docsTotal: 4, submitMissing: [], customerCount: 0 });
   const base = { needsAnswer: [], closed: [], deskIncomplete: false, upcoming: [], schedules: { pools: [], outside: [], complete: true }, firstSteps: rail, verified: false, findable: false, findability: null, feeBills: [], feeEnforced: true, earnings: null, credit: null, payoutReadiness: 'unreadable' as const, payoutHref: '/x', shop: { name: 'S', categoryWord: null, details: { done: 4, total: 6, complete: false }, awardWord: null, milestoneWord: null }, views: null, inquiries28: null, dayFacts: null, todayIso: TODAY, now: NOW, since };
-  const drawn = assembleSupplierToday({ ...base, setupDrawn: true });
-  assert.ok(!drawn.needs.some((n) => n.key === 'door-setup'), 'the six steps are on top AND a row repeats them');
-  assert.ok(assembleSupplierToday({ ...base, setupDrawn: false }).needs.some((n) => n.key === 'door-setup'), 'with no steps drawn, setup lost its door');
-  const html = renderToStaticMarkup(React.createElement(SupplierTodayScreen, { view: drawn, outcome: null, shopName: 'S', todayIso: TODAY, now: NOW, setup: React.createElement('div', { 'data-setup-stub': '' }) }));
-  assert.ok(html.indexOf('data-setup-stub') >= 0 && html.indexOf('data-setup-stub') < html.indexOf('data-today-needs='), 'the six steps are not the top of Today');
-  assert.doesNotMatch(html, /data-today-cover|data-today-stats/, 'a new shop draws the cover row (as shipped it has none)');
+  const view = assembleSupplierToday({ ...base, setupDrawn: false });
+  const setup = todaySetupRows({ rail, checklist: businessProfileChecklist(null).items, alertsOn: false });
+  const built = buildTodayV2({ view, needsAnswer: [], closed: [], deskIncomplete: false, billsUnread: false, now: NOW, reads: null, aside: readTodayAside(null, TODAY), feeForecasts: {}, payoutReadiness: 'unreadable', todayIso: TODAY, setup });
+  const html = renderToStaticMarkup(React.createElement(SupplierTodayScreen, { view: built.view, v2: built.v2, outcome: null, todayIso: TODAY }));
+  assert.ok((html.match(/data-today-extra="setup-/g) ?? []).length >= 3, 'a new shop has no setup rows');
+  assert.doesNotMatch(html, /data-today-row="door-setup"/, 'a row repeats the setup rows');
+  assert.doesNotMatch(html, /data-today-cover|data-today-stats|data-setup-headline|data-fold="setup-/, 'a new shop draws the cover row or the six steps again');
 });
 
 /* ═══ 10 · THE READ CENSUS ════════════════════════════════════════════════ */
@@ -337,15 +392,16 @@ test('10 · the page does not grow: one shop-row read for three, the schedules i
   const page = code('app/vendor-dashboard/page.tsx');
   assert.doesNotMatch(page, /\.from\(/, 'the page reads a table itself again — reads live in their modules, counted');
   assert.doesNotMatch(page, /fetchVendorBusinessStartDate|subscription_credit_php/, 'a single-column shop-row read is back');
-  assert.match(page, /fetchVendorFirstStepsState\(supabase, profile, \{\s*verified: shopRow \? shopRow\.verified : undefined,/, 'first steps reads verification_state again');
+  // The setup rows start beside the overview read (8-trips budget): the shop row lands as `row` in that chain.
+  assert.match(page, /fetchVendorFirstStepsState\(supabase, profile, \{\s*verified: row \? row\.verified : undefined,/, 'first steps reads verification_state again');
   const server = code('lib/supplier-today.server.ts');
   assert.equal((server.match(/\.from\('vendor_profiles'\)/g) ?? []).length, 1);
   assert.equal((server.match(/\.from\('vendor_schedule_pools'\)/g) ?? []).length, 1);
   // The blocks stay embedded in the one schedules read — now with the repeat columns (walk W2), still no read of their own.
   assert.match(server, /vendor_calendar_blocks\(block_id, block_source, blocked_at, blocked_until, client_name, \$\{NOT_AVAILABLE_COLUMNS\}\)/, 'the outside bookings left the one schedules read');
   assert.equal((server.match(/\.from\('vendor_calendar_blocks'\)/g) ?? []).length, 0, 'the blocks grew a read of their own');
-  // Views only once couples can see the shop.
-  assert.match(page, /shopRow\?\.verified \? readTodayViews\(/);
+  // Five tabs (owner 1 Dec 2026): the views / earnings / portfolio reads left Today with the five stats (Shop › Business).
+  assert.doesNotMatch(page, /readTodayViews|fetchVendorEarningsSummary|readTodayPortfolioCount/);
   // 📸 THE ONE BUILD A3: the next event day's facts are ONE batched round — one schedule read and one Hub-setup read for
   // every event (`.in('event_id', …)`), never a read per card.
   const next = server.slice(server.indexOf('export async function readNextEventFacts('));

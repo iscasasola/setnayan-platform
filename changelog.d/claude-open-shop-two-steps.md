@@ -1,0 +1,13 @@
+## 2026-12-01 · feat(open-shop): the supplier sign-up is two steps — Your shop, Your account
+
+Owner, 1 Dec 2026: "we want to make it simpler" · "input the shop information they need. and link it to a user account" · "and the role of that account" · "just search or search manually" · "make the rows simple. no need for photos" · "yes, pin after opening. build it" · "we want logo and cover photo". Approved prototype: specs `prototypes/open_shop_two_steps_2026-12-01.html`. Built on the shipped `/open-shop` wizard, not a new page.
+
+- **Step 1 · Your shop:** shop name (live address, name hold, 50 characters, as before) · what you do (ONE main service: the shared search, or "Or pick from the full list (N)" — one plain A–Z list of text rows, no group headings, tiles or photos) · the city (no map) · the mobile number (fixed +63) · in business since · a venue's room size (venues only).
+- **Step 2 · Your account:** Google · Apple · or Email (your name · email · password); signed in it is one line, "Signed in as … · Not you?". Then your role in the shop (Owner · Manager · Other, posted as the shipped `contact_position`), the Terms, the booking-fee ⓘ and "Open my shop". The typed name still wins over an account's name across a sign-in.
+- **Moved to after opening (all still done on the dashboard):** the exact address and map pin (Today's "Your details" asks it; Your details stays open while it is the only missing step) · the events (posted all ticked) · extra services and specialties · the first service card (posted as Skip; the server's card path is unchanged) · the plan sheet (one service always fits Free).
+- **Right after opening:** `/open-shop/logo` is now "Add your logo and cover photo". The logo control is unchanged; the cover is added through the shipped Portfolio uploader (a shop's cover is its first Portfolio photo). Both optional; Skip / Continue go on to Today's welcome (or the plan, or Door C's invite), carried as `?next=`.
+- **Server:** `openShopLocationError` — the city is required, a pin is optional (a posted pin still needs its "yes"). Every refusal names step 1 or 2 (`OPEN_SHOP_FIELD_STEP`, `refusalStep` clamps an older `?step=3..5` to 2). Signed in, the shop's email falls back to the account's.
+- **Shared picker:** `ServicePicker` gains an opt-in `plainList`; every other surface is unchanged (the new guard renders both).
+- **Guards:** new `app/open-shop/two-steps.test.ts` (4 sabotages seen red). The five-step guards were retargeted to the two-step contract, each citing the ruling; none deleted.
+
+SPEC IMPACT: owner ruling 2026-12-01 — supplier sign-up is two steps; pin, events, extra services, first card move after opening; logo + cover photo asked right after opening.

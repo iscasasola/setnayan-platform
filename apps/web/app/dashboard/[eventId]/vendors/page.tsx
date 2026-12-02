@@ -48,7 +48,7 @@ import { teamCountsLine, teamRows, type TeamRowFacts } from '@/lib/your-team-row
 import type { BookedFacts } from '@/lib/booked-rows';
 import { coveredKeyOf } from '@/lib/supplier-where';
 import { bookingMoneyMoved } from '@/lib/booking-money-moved';
-import { buildTally, cartCount, ordersWaitingCount, suppliersDateFact, suppliersPlaceFact, type LiveTallyBase } from '@/lib/suppliers-shell';
+import { SUPPLIERS_MODE_TAB, buildTally, cartCount, ordersWaitingCount, suppliersDateFact, suppliersPlaceFact, type LiveTallyBase } from '@/lib/suppliers-shell';
 import { dateFitOf, takenOnWords, type DateFit } from '@/lib/calendar-truth';
 import { readCalendarTruth } from '@/lib/calendar-truth.server';
 import { readOpenDateChange } from '@/lib/date-change.server';
@@ -123,7 +123,7 @@ import { InspirationBoardSheet } from './_components/find-inspiration';
 import { InspirationBoardBody } from '../studio/mood-board/_components/mood-board-editor';
 import { readFindInspiration } from '@/lib/find-inspiration.server';
 import type { FindInspiration } from '@/lib/find-inspiration';
-import { Suspense } from 'react';
+import { Suspense, type ComponentProps } from 'react';
 import { readInviteStatusByVendorId } from '@/lib/supplier-invite-status.server';
 import {
   PendingLockProposals,
@@ -192,6 +192,11 @@ import { ViewerBooksProvider } from './_components/viewer-books';
 import { HelpTheHostsChoose } from './_components/help-the-hosts-choose';
 import { BOOKED_SCHEDULE_PART, YOUR_TEAM_BUDGET_PART, budgetPageHref, schedulePageHref } from '@/lib/pillar-parts';
 import { openDashboardEventRow } from '@/lib/event-row-once';
+import { stillNeededOf } from '@/lib/suppliers-face';
+import { readStillNeededTaskDates } from '@/lib/suppliers-face.server';
+import { planGroupForTile } from '@/lib/shortlist-taxonomy';
+import { formatPhp } from '@/lib/php';
+import { formatCount } from '@/lib/format-number';
 
 // The browser tab says what the screen says ("supplier", never "vendor", in UI).
 export const metadata = { title: 'Suppliers' };
@@ -231,6 +236,8 @@ type Props = {
     team?: string;
     /** 💡 `1` = Find with "Your inspiration board" open (`findBoardHref`, reorg R5). */
     board?: string;
+    /** 🔎 `1` = Find with its box open (`findDoorHref`) — an old door, so the page opens on Find. */
+    find?: string;
   }>;
 };
 
@@ -286,11 +293,17 @@ export default async function VendorsPage({ params, searchParams }: Props) {
   // off-registry falls back to the Shortlist bench (owner 2026-06-25 — the
   // Summary cover was removed, the workspace opens straight on Shortlist).
   const sp = await searchParams;
+  // 🧭 THE FACE IS BOOKED + STILL NEEDED (owner 1 Dec 2026, DECISION_LOG "SIMPLER EVENT DASHBOARD DRAWING APPROVED"):
+  // with no `?tab=` the page opens on it. Every OLD address still lands where it did — a `?tab=`, and the Find-only
+  // params (`?open=` a category, `?inspect=` a bench supplier, `?board=1` the inspiration board, `?find=1` its box).
+  const findOnly = Boolean(sp.open || sp.inspect || sp.board === '1' || sp.find === '1');
   const initialTab: BudgetBuildTab = (BUDGET_BUILD_TABS as readonly string[]).includes(
     sp.tab ?? '',
   )
     ? (sp.tab as BudgetBuildTab)
-    : 'shortlist';
+    : findOnly
+      ? 'shortlist'
+      : SUPPLIERS_MODE_TAB.booked;
   const user = await getCurrentUser();
   if (!user) redirect('/login');
   // 💰 THE BUDGET IS ITS OWN PAGE, OPENED FROM HOME (owner 2026-11-01, *"Okay place it in home"*). It was drawn here at
@@ -543,6 +556,16 @@ export default async function VendorsPage({ params, searchParams }: Props) {
   // 🧾 Each self-added card priced per guest / per hour: "₱1,350 per guest · 120 counted · ₱162,000" (owner-approved
   // 2026-11-13). `null` = refused — the cards then draw their one total as shipped, never a made-up line.
   const selfAddedPriceLinesRead = startRead(readSelfAddedPriceLines(supabase, eventId));
+  // 📅 STILL NEEDED'S BOOK-BY DATES (owner 1 Dec 2026, brief § 3.3 ⚠ "never invent one"): the Planning Stage tasks that
+  // book each kind of supplier, through the ONE list (`fetchPreparationAgenda`, its To do read). `null` = refused —
+  // the rows then say "Couldn't read the date", never "No date yet". The event's creation day rides along (the
+  // runway the plan's dates are counted on), from the row this render already opened.
+  const planTasksRead = startRead(
+    readStillNeededTaskDates(supabase, eventId, {
+      event: ev,
+      profile,
+    }),
+  );
   // ⚡ The one-per-event groups need nothing but the session — started with the rest (speed pass 2026-11-14; it was
   // awaited alone, mid-page). It never throws; awaited where it was.
   const onePerEventStarted = startRead(readOnePerEventGroups(supabase));
@@ -2355,7 +2378,8 @@ export default async function VendorsPage({ params, searchParams }: Props) {
     });
     return teamRows(facts, { eventId, lockHandshakeEnabled: isLockHandshakeEnabled() });
   })();
-  const teamSlot = (
+  // 🧭 `face` — the Suppliers face's still-needed rows (owner 1 Dec 2026), known only once the Build lines are drawn.
+  const teamSlotWith = (face: ComponentProps<typeof BookedSlot>['face'] = null) => (
     <BookedSlot
       eventId={eventId}
       rows={teamRowList}
@@ -2363,6 +2387,7 @@ export default async function VendorsPage({ params, searchParams }: Props) {
       firstOpen={typeof sp.team === 'string' && sp.team ? sp.team : null}
       // A delegate the host kept out of the Schedule reads no moments — their rows draw no call-time line.
       scheduleShared={!isDelegateWithoutArea(viewer, 'schedule')}
+      face={face}
     />
   );
   const benchUnread = benchUnreadFrom(unreadRead);
@@ -3064,6 +3089,22 @@ export default async function VendorsPage({ params, searchParams }: Props) {
         <ReuseBookingsPanel />
       </div>
     );
+    // 🧭 THE FACE'S STILL NEEDED (owner 1 Dec 2026, S1): Build's own lines over the one ring Find lists — the categories
+    // with nobody booked — each with its book-by date from the plan. Flag off (no Build lines) → no group is drawn.
+    const faceFacts = onePage
+      ? {
+          stillNeeded: stillNeededOf({ lines: buildLines, tasks: await planTasksRead, groupOfTile: planGroupForTile }),
+          categoriesTotal: buildLines.length,
+        }
+      : null;
+    // ⚙ "Plan and compare builds" — its line is the build's own tally (`shellTally`, the figures Build draws).
+    const buildSettingsLine =
+      shellTally.filled === 0
+        ? 'No build yet'
+        : `This build · ${formatPhp(shellTally.knownPhp)}${buildBudgetPhp != null ? ` of ${formatPhp(buildBudgetPhp)} budget` : ''}${
+            shellTally.unpriced > 0 ? ` · ${formatCount(shellTally.unpriced)} without a price` : ''
+          }`;
+
     return (
       /* 💾 Suppliers is kept on the phone and shown at once on the next open,
          then refreshed (owner 2026-10-02, DECISION_LOG "LAST-SEEN DATA SHOWS
@@ -3081,7 +3122,7 @@ export default async function VendorsPage({ params, searchParams }: Props) {
       <LastSeenCapture page="suppliers">
         <ServicesTakeover
           eventId={eventId}
-          settingsSlot={<SuppliersSettingsRows eventId={eventId} view={await suppliersSettingsRead} />}
+          settingsSlot={<SuppliersSettingsRows eventId={eventId} view={await suppliersSettingsRead} buildLine={buildSettingsLine} />}
           // `?settings=1` — a moved row's old address (`MOVED_SETTINGS`) lands with the sheet open.
           settingsOpenAtFirst={sp.settings === '1'}
           // `?tab=` picks the FIRST body (the lock door, a checklist deep link,
@@ -3104,7 +3145,7 @@ export default async function VendorsPage({ params, searchParams }: Props) {
           cartCount={cartCount(liveTallyBase, (_v, _g, drawn) => drawn)}
           ordersCount={ordersWaitingCount(teamRowList)}
           premium={aiActive}
-          bookedSlot={teamSlot}
+          bookedSlot={teamSlotWith(faceFacts)}
           shortlistSlot={shortlistContent}
           buildSlot={buildSlot}
           // Suppliers PR3 — on the one-screen page the Build body is drawn

@@ -25,7 +25,7 @@
  *                   lands on this lab's ?view=samahan, the lab's People › Groups
  */
 import { notFound } from 'next/navigation';
-import { AccountBottomNav } from '@/app/dashboard/(launcher)/_components/account-bottom-nav';
+import { LabAccountBar } from '../bar-lab/lab-bar';
 import { PeopleRosterView } from '@/app/dashboard/(account)/people/_components/people-roster-view';
 import { FollowListView } from '@/app/dashboard/(account)/people/_components/follow-list-view';
 import { FoundPersonCard } from '@/app/dashboard/(account)/people/_components/found-person-card';
@@ -169,7 +169,7 @@ export default async function PeopleLabPage({
     gates,
   };
   // 📌 The pinned row's picker + People settings (owner 2026-10-28). ?findfail=1 — the setting's read refused.
-  const pin = { options: pinnedViewOptions(options), settings: { findable: sp.findfail === '1' ? null : true } };
+  const pin = { who: 'Ice Casasola', options: pinnedViewOptions(options), settings: { findable: sp.findfail === '1' ? null : true } };
   const groupsRefused = sp.groupsfail === '1' || kind === 'fail';
   const unreadRefused = sp.unreadfail === '1';
   const groupRows = groupsRefused || kind === 'empty' ? [] : unreadRefused ? GROUPS.map((g) => ({ ...g, unread: null })) : GROUPS;
@@ -239,7 +239,7 @@ export default async function PeopleLabPage({
           }}
         />
       ) : null}
-      <AccountBottomNav tabs={['home', 'discover']} />
+      <LabAccountBar seg="people" at="/dev/people-lab" asking={sp.asking ? Number(sp.asking) : null} />
       {/* 🔦 ?tour=bar | people — the account screens' spotlights on this fixture (help-sync, 2026-10-22). */}
       {sp.tour === 'bar' || sp.tour === 'people' ? (
         <LabTour

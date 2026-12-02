@@ -147,10 +147,11 @@ test('(c) as shipped — dark reaches ONLY the couple’s /dashboard area + the 
   // opened on 18 Nov 2026 (owner: "dark mode. YES :D", pick 5); a sibling such as "/dashboardx" is not under it.
   // The event tree opens screen by screen: only the four that were rendered in dark, each EXACTLY. Everything else
   // under an event — Suppliers, the Maker, the Studio, the website editor, seating, the routes below Guests — and the
-  // Events board itself stay Light until they are swept and walked (review of #7993, 19 Nov 2026).
+  // Events board itself stay Light until they are swept and walked (review of #7993, 19 Nov 2026). My Home (`/dashboard`
+  // exactly) joined on 2 Dec 2026 (brief F2).
   const E = '/dashboard/7f3a9c1e-2b4d-4c6e-8a10-3f5b7d9e1c2a';
-  const SHIPPED_LIGHT = ['/', '/dashboard', '/dashboard/billing', '/dashboard/search', `${E}/vendors/categories`, `${E}/messages/t1`, `${E}/launch`, `${E}/studio`, `${E}/website/editor`, `${E}/seating`, `${E}/guests/checkin`, `${E}/budget/x`, '/vendor-dashboard/shop/store', '/vendor-dashboard/messages/t1', '/vendor-dashboard/clients/7f3a9c1e', '/admin', '/marco-marga', '/papic/abc'];
-  const SHIPPED_DARK = [E, `${E}/`, `${E}/budget`, `${E}/guests`, `${E}/schedule`, `${E}/vendors`, `${E}/messages`, `${E}/studio/website-pro`, '/dashboard/S89E-4KQ7M2XW9T', '/vendor-dashboard/clients', '/vendor-dashboard/customers', '/vendor-dashboard', '/vendor-dashboard/shop', '/vendor-dashboard/collections', '/vendor-dashboard/messages', '/dashboard/people', '/dashboard/profile', '/dashboard/library/photos', '/dashboard/samahan/c1', '/login', '/signup', '/signup/you'];
+  const SHIPPED_LIGHT = ['/', '/dashboardx', '/dashboard/billing', '/dashboard/search', `${E}/vendors/categories`, `${E}/messages/t1`, `${E}/launch`, `${E}/studio`, `${E}/website/editor`, `${E}/seating`, `${E}/guests/checkin`, `${E}/budget/x`, '/vendor-dashboard/shop/store', '/vendor-dashboard/messages/t1', '/vendor-dashboard/clients/7f3a9c1e', '/admin', '/marco-marga', '/papic/abc'];
+  const SHIPPED_DARK = [E, `${E}/`, `${E}/budget`, `${E}/guests`, `${E}/schedule`, `${E}/vendors`, `${E}/messages`, `${E}/studio/website-pro`, '/dashboard/S89E-4KQ7M2XW9T', '/vendor-dashboard/clients', '/vendor-dashboard/customers', '/vendor-dashboard', '/vendor-dashboard/shop', '/vendor-dashboard/collections', '/vendor-dashboard/messages', '/dashboard', '/dashboard/', '/dashboard/people', '/dashboard/profile', '/dashboard/library/photos', '/dashboard/samahan/c1', '/login', '/signup', '/signup/you'];
   for (const prefersDark of [false, true]) {
     for (const [who, cookie] of Object.entries(COOKIES)) {
       const chose = darkApplies({ pathname: '/dashboard/profile', cookie, appRoutes: ROUTE_RESERVED_SLUGS, prefersDark });
@@ -168,6 +169,7 @@ test('(c) as shipped — dark reaches ONLY the couple’s /dashboard area + the 
       }
     }
   }
+  assert.ok(DARK_READY.includes('/dashboard$'), 'My Home left the ready-list (brief F2, 2 Dec 2026): it stays light while its neighbours go dark');
   assert.ok(!DARK_READY.includes('/dashboard'), '"/dashboard" as one prefix opens the whole event tree — the Maker, the Studio and the rest are not swept');
   for (const e of ['/dashboard/*$', '/dashboard/*/budget$', '/dashboard/*/guests$', '/dashboard/*/schedule$', '/dashboard/*/memories$', '/dashboard/*/vendors$', '/dashboard/*/messages$', '/dashboard/*/studio/website-pro$']) assert.ok(DARK_READY.includes(e), `${e} left the ready-list`);
   // `*` is an id: it must hold a digit — and no static folder under /dashboard does, so `*` can never be one of them.

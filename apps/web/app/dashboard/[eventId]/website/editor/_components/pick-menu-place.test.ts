@@ -26,7 +26,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripComments } from '@/lib/strip-comments';
-import { PICK_LIST_MARGIN, placePickList, type PickListPlacement } from './pick-menu-place';
+import { PICK_LIST_MARGIN, PICK_LIST_SIDE, placePickList, type PickListPlacement } from './pick-menu-place';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PHONE = { width: 390, height: 844 };
@@ -82,7 +82,7 @@ test('desktop Font dropdown at the right edge (button left 1300) is clamped insi
   const button = { top: 300, bottom: 340, left: 1300, width: 100 };
   const p = placePickList({ button, listHeight: 452, viewport: DESKTOP });
   assertOnScreen(p, 452, DESKTOP);
-  assert.equal(p.left, 1440 - 160 - PICK_LIST_MARGIN);
+  assert.equal(p.left, 1440 - 160 - PICK_LIST_SIDE);
 });
 
 test('a list taller than either side is capped to the room it has, so it scrolls instead of leaving', () => {
@@ -121,4 +121,15 @@ test('the list is portalled to <body> and sits above the Maker overlay', () => {
   assert.ok(Number.isFinite(listZ), 'the listbox carries a z-[n] class');
   assert.ok(Number.isFinite(overlayZ), 'found the Maker overlay z');
   assert.ok(listZ > overlayZ, `list z-[${listZ}] must clear the Maker overlay z-[${overlayZ}]`);
+});
+
+test('📏 a list wider than its floor (content) keeps the 16 px side gutter at 375 — the card maker\'s price basis list', () => {
+  // Measured 2 Dec 2026 on /dev/card-maker-lab: the "How the price works" button at left 195 (150 wide); the list drew
+  // 180 wide and was clamped by its 160 floor, so it ran to x 375 — the screen's edge.
+  const button = { top: 314, bottom: 354, left: 195, width: 150 };
+  const p = placePickList({ button, listHeight: 378, listWidth: 180, viewport: { width: 375, height: 812, floor: 682 } });
+  assert.ok(p.left + 180 <= 375 - PICK_LIST_SIDE, `right ${p.left + 180} is inside the gutter`);
+  assert.ok(p.left >= PICK_LIST_SIDE);
+  // A list sized by its words stops at the gutter (it wraps rather than run to the edge).
+  assert.ok(p.left + p.maxWidth <= 375 - PICK_LIST_SIDE, `its widest reach ${p.left + p.maxWidth} passes the gutter`);
 });

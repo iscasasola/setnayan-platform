@@ -89,9 +89,11 @@ test('the current page is read, not assumed — by the canonical bar', () => {
   assert.match(bar, /from '@\/app\/_components\/nav\/bottom-nav'/, 'it must delegate to the canonical bar');
   // 🏠 The items are the bar's own (`accountBarItems(tabs)`). Since 13 Nov 2026 the section (and place) you left Home
   // on is the SHARED bar's memory (`tab-memory.ts`) — no second, Home-only door here.
-  assert.match(bar, /const items = accountBarItems\(tabs, \{ hasShop \}\);/, 'the items are no longer the bar\'s own');
+  // 🔁 2 Dec 2026 (MY HOME SIMPLER): Home · People · Memories share `/dashboard`, so the bar hands `?seg=` to its own
+  // items (`accountBarItems(tabs, { …, seg })`) — the canonical matcher still decides, on the path.
+  assert.match(bar, /<BottomNav items=\{accountBarItems\(tabs, \{ hasShop, seg, asking \}\)\} \/>/, 'the items are no longer the bar\'s own');
   assert.ok(!/useHomeDoor|sessionStorage/.test(bar), 'the account bar grew its own tab memory beside the shared one');
-  assert.match(bar, /<BottomDock boundary=\{boundary\}>\s*<BottomNav items=\{items\} \/>\s*<\/BottomDock>/, 'mounted inside the dock');
+  assert.match(bar, /<BottomDock boundary=\{boundary\}>[\s\S]*?<BottomNav items=\{accountBarItems[\s\S]*?<\/BottomDock>/, 'mounted inside the dock');
   assert.ok(!/aria-current/.test(bar), 'a hardcoded current page was true on one route and a lie on every other');
   assert.ok(
     !existsSync(join(WEB, 'app/dashboard/(launcher)/_components/home-pill-nav.tsx')),

@@ -55,9 +55,17 @@ test('nothing to fix → nothing drawn', () => {
 
 test('the sweep never writes, never notifies, never emails, never takes a card down', () => {
   const WEB = join(__dirname, '..');
-  for (const f of ['lib/fair-presentation-sweep.ts', 'app/vendor-dashboard/shop/_components/fair-sweep-notice.tsx', 'app/vendor-dashboard/shop/_components/fair-sweep-list.tsx']) {
-    const src = readFileSync(join(WEB, f), 'utf8');
-    const code = stripComments(src);
+  // 🔁 RE-AIMED (five tabs, owner 1 Dec 2026): the Shop notice's two files were deleted — the sweep is Today's rows now.
+  // Held over what runs it: the pure sweep, its one reader, and Today's row builder (`todayHealthRows`).
+  const today = stripComments(readFileSync(join(WEB, 'lib/supplier-today-v2.ts'), 'utf8'));
+  const at = today.indexOf('export function todayHealthRows');
+  assert.ok(at > 0, 're-anchor: Today’s health rows moved');
+  const rows = today.slice(at, today.indexOf('\nexport ', at + 1));
+  for (const [f, code] of [
+    ['lib/fair-presentation-sweep.ts', stripComments(readFileSync(join(WEB, 'lib/fair-presentation-sweep.ts'), 'utf8'))],
+    ['lib/fair-presentation-sweep.server.ts', stripComments(readFileSync(join(WEB, 'lib/fair-presentation-sweep.server.ts'), 'utf8'))],
+    ['lib/supplier-today-v2.ts todayHealthRows', rows],
+  ] as const) {
     assert.doesNotMatch(code, /\.(insert|update|upsert|delete)\(|\.rpc\(/, `${f} writes`);
     assert.doesNotMatch(code, /emitNotification|sendEmail|resend|push-send/i, `${f} notifies`);
     assert.doesNotMatch(code, /is_active\s*:\s*false|hidden_at|unpublish/i, `${f} takes something down`);

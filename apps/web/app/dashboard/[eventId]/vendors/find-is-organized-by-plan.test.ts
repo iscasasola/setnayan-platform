@@ -29,10 +29,11 @@ const PAGE = read('page.tsx');
 // 1 · SUPERSEDED 2026-11-17 (owner: "the find build book" — search · cart · orders, drawing v15): the pinned row's
 // Find ▾ with meanings, its fraction and the ▶ next page are gone; the row is three plain steps with read badges.
 // That rule is held in ONE place, `lib/suppliers-one-dropdown.test.ts` (tests 1–2), so it is not re-asserted here.
-test('1 · the pinned row is held by its one guard (Find · Build · Book since 2026-11-17)', () => {
+test('1 · the pinned row is held by its one guard (no steps since 1 Dec 2026: ‹ Suppliers · Find suppliers · ⚙)', () => {
   const at = SHELL.indexOf('data-suppliers-stick=""');
   const row = SHELL.slice(SHELL.lastIndexOf('<div', at), SHELL.indexOf('<MenuSettingsButton', at));
-  assert.match(row, /data-sup-steps=""/, 'the row is not the Find · Build · Book steps');
+  assert.match(row, /data-sup-back=""/, 'Find lost its way back to the face');
+  assert.doesNotMatch(row, /data-sup-steps=""/, 'the retired Find · Build · Book steps are back');
 });
 
 test('2 · Find lists only the categories with someone in them — and Build N/M counts the same rows', () => {

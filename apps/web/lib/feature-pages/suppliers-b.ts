@@ -89,8 +89,8 @@ export const SUPPLIERS_B_FEATURES: readonly FeaturePageEntry[] = [
     line: { en: 'Free — and couples find you in search.', tl: 'Libre — at mahahanap ka sa search.' },
     title: { en: 'Get Verified as an Event Supplier, Free', tl: 'Magpa-Verified bilang Event Supplier, Libre' },
     description: {
-      en: 'Send three business papers — DTI or SEC, BIR 2303 and your Mayor’s or Business Permit — and the owner’s ID (National ID, Driver’s License or Passport). A Setnayan admin checks them, and Verified puts your shop in search. Free.',
-      tl: 'Ipadala ang tatlong papeles ng negosyo — DTI o SEC, BIR 2303 at Mayor’s o Business Permit — at ang ID ng may-ari (National ID, Driver’s License o Passport). Susuriin ng Setnayan admin, at ilalagay ng Verified ang shop mo sa search. Libre.',
+      en: 'Send your DTI or SEC, BIR 2303, Business Permit and the owner’s ID. A Setnayan admin checks them; Verified puts you in search. Free.',
+      tl: 'Ipadala ang DTI o SEC, BIR 2303, Business Permit at ID ng may-ari. Susuriin ng Setnayan admin; ilalagay ka ng Verified sa search. Libre.',
     },
     answer: {
       en: 'Verified is free. You send your business papers — DTI or SEC registration, BIR 2303 and a Mayor’s or Business Permit — plus the owner’s ID (National ID, Driver’s License or Passport), and prove your email is yours. A Setnayan admin reviews them and contacts you for a final confirmation. A Verified shop shows the Verified seal and appears in search around you.',

@@ -43,7 +43,10 @@ test('1 · the face’s row has NO steps — ‹ Suppliers inside Find or Build,
   assert.doesNotMatch(row, /data-sup-row-next|SUPPLIERS_NEXT_MODE/, 'the ▶ next button is back');
   assert.doesNotMatch(row, /<CoverCount\b|sup-row-filled|tally\.filled/, 'a fraction is back on the row (it moved to one quiet line in Build)');
   assert.doesNotMatch(row, /SUPPLIERS_MODES\.map\(|data-sup-step=/, 'the retired Find · Build · Book steps are back on the face');
-  assert.match(row, /mode === 'booked' \? null : \(/, 'the way back is drawn on the face, where there is nowhere to go back to');
+  // 🔁 2 Dec 2026 (owner's phone: "a lone ⚙ floats on its own row"; drawing S1 `Suppliers ⚙`): on the face the row is
+  // the title row — the title and its ⚙ — and the way back is drawn only inside Find or Build.
+  assert.match(row, /mode === 'booked' \? \(\s*<div className="min-w-0 flex-1">\s*<PageMasthead title="Suppliers" shown \/>/, 'the face’s row is not the title row');
+  assert.match(row, /\) : \(\s*<nav aria-label="Suppliers"[^>]*data-sup-back=""/, 'the way back is drawn on the face, where there is nowhere to go back to');
   assert.match(row, /goToBuildTab\(SUPPLIERS_MODE_TAB\.booked\)/, '‹ Suppliers no longer goes through the shipped bus');
   assert.match(row, /<FindSuppliersButton \/>/, 'the desktop row lost Find suppliers');
   for (const f of ['services-takeover.tsx', 'booked-body.tsx', 'suppliers-face.tsx']) {

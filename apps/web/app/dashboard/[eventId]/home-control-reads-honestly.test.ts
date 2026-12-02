@@ -87,7 +87,8 @@ test('3 · each reader answers "unread" on a refusal, and the page hands it on �
   assert.match(reads, /if \(!standings\) return 'unread';/, 'Suppliers: a refused standing read is not "unread"');
   // To do (owner 2026-11-01): the one list's reader reports a refused task read in `unread` — Home says so.
   assert.match(reads, /if \(agenda === null \|\| agenda\.unread\.length > 0\) return 'unread';/, 'To do: a refused read is not "unread"');
-  const page = read('app/dashboard/[eventId]/page.tsx');
+  // Composed by the event's one Today reader (`lib/event-today-read.server.ts`).
+  const page = read('lib/event-today-read.server.ts');
   assert.match(page, /roster: guestsMeasured \? homeRoster : null,/, 'Guests: an unmeasured read reaches the widget as a count');
   assert.match(page, /money: moneyNow,/);
   assert.match(page, /ledger: guardMoney \? \{ allOk: moneyReadsAllOk\(guardMoney\), lines: guardMoney\.lines \} : null,/, 'Budget: the ledger reaches the widget without its honesty');
@@ -145,6 +146,6 @@ test('4 · the Schedule widget: a refused read says so — never "No chapters ye
     assert.doesNotMatch(figures(part), /(^|\s)0(\s|$)/, `${where}: the failed Schedule prints a zero`);
     assert.equal(count(part, 'data-hc-dot'), 0, `${where}: the failed Schedule has faces to swipe`);
   }
-  const page = read('app/dashboard/[eventId]/page.tsx');
+  const page = read('lib/event-today-read.server.ts');
   assert.match(page, /const homeScheduleRead = startAhead\([\s\S]*?\.catch\(\(\): 'unread' => 'unread'\),\s*\);/, 'homeScheduleRead: a throw is not "unread"');
 });

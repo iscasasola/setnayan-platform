@@ -300,7 +300,8 @@ test('6 · the iPhone app (store shell) draws no paid row — nothing sold there
 });
 
 test('7 · the page hands Home every fact, and no price is typed in the row code', () => {
-  const page = src('app/dashboard/[eventId]/page.tsx');
+  // Home = the page + the event's one Today reader (`lib/event-today-read.server.ts`), which reads and composes the paid rows.
+  const page = src('app/dashboard/[eventId]/page.tsx') + src('lib/event-today-read.server.ts');
   assert.match(page, /const homePaidRead = startAhead\(/, 'the paid reads are started with the rest');
   assert.match(page, /paid: homePaidFactsNow,/, 'Home is handed the paid facts');
   for (const sku of ['live', 'music', 'booth', 'hub']) assert.match(page, new RegExp(`HOME_PAID_SKU\\.${sku}`), `the page never reads ${sku}`);

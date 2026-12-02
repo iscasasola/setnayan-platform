@@ -51,7 +51,7 @@ export const ALLOWED: ReadonlyMap<string, string> = new Map([
   ['app/dashboard/[eventId]/vendors/_components/plan-budget-accordion.tsx', 'tile — a shortlist card’s × in a horizontal card rail (a swipe would fight the rail’s scroll); the other ✕ close a tip and the compare'],
   ['app/dashboard/[eventId]/seating/_components/seating-editor.tsx', 'editor — the selected table’s dock (Delete table), a chair in edit-chairs mode on the plan, the selected marker’s Remove (its table and rule rows are on the swipe)'],
   ['app/dashboard/[eventId]/seating/_components/seat-plan-phone.tsx', 'editor — the selected table’s phone panel: its own “Delete this table” beside Done'],
-  ['app/vendor-dashboard/shop/_components/docs-body.tsx', 'editor field — a client reference’s name / number inputs, written on the documents form’s Save'],
+  ['app/vendor-dashboard/shop/_components/docs-body.tsx', 'chip — a saved link’s × inside the one Social media box (owner 2 Dec 2026: "paste a link… and add another link"; client references are gone)'],
   ['app/dashboard/[eventId]/website/our-story/milestones-field.tsx', 'editor field — a milestone’s year / date / title inputs inside the Our Story form'],
   ['app/dashboard/[eventId]/website/photo-moments/_components/photo-moments-editor.tsx', 'editor field — a photo moment’s card of inputs inside its editor'],
   ['app/dashboard/[eventId]/story/_components/editorial-editor.tsx', 'editor field — a custom column’s name + body and a wish’s fields inside the editorial editor'],

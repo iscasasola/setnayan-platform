@@ -328,13 +328,11 @@ test('coordinators may see Papic counts — the owner ruling, pinned', () => {
   // ⚠ What widened is the NUMBERS on home. The RLS on the three capture tables is
   // untouched, so no coordinator gained access to a photo — and because the counts
   // come from the service-role client, this membership test IS the authorisation.
-  const HOME_SRC = readFileSync(
-    join(dirname(fileURLToPath(import.meta.url)), '..', 'app', 'dashboard', '[eventId]', 'page.tsx'),
-    'utf8',
-  );
+  // Home's membership test lives in the event's one Today reader (`startEventTodayReads`, the page awaits it).
+  const HOME_SRC = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'event-today-read.server.ts'), 'utf8');
   assert.match(
     HOME_SRC,
-    /\.in\('member_type', \['couple', 'coordinator'\]\)/,
+    /\['couple', 'coordinator'\]\.includes\(/,
     "the Papic viewer test must admit couple AND coordinator (mirrors the day-of "
       + 'launcher / galleries hub membership test)',
   );

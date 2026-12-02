@@ -21,9 +21,11 @@ import {
   readAdsSettings,
   readMonthAds,
   type AdRow,
+  type AdsSettings,
 } from '@/lib/social/meta-ads/engine';
 import { AD_GOALS, audienceProblem, parseAudience, type AdGoal } from '@/lib/social/meta-ads/plan';
 import { AD_BUCKETS, manilaMonthKey, type AdBucket } from '@/lib/social/meta-ads/money';
+import { GROUP_GOALS, groupProblem, parseGroupAds } from '@/lib/social/meta-ads/group';
 
 const BASE = '/admin/studio?tab=facebook-ads';
 
@@ -346,22 +348,100 @@ export async function createAdAction(fd: FormData): Promise<void> {
     go('new', { error: 'save' });
   }
 
-  // Start it now if there is room; otherwise it waits as next up.
+  await startIfRoom(admin, s, r.adId, 'created');
+}
+
+/**
+ * Start a just-created ad or group now if there is room; otherwise it waits as next
+ * up and the ads tick starts it. A group whose video Facebook is still processing
+ * also waits (it is not a failure). Always redirects.
+ */
+async function startIfRoom(admin: ReturnType<typeof createAdminClient>, s: AdsSettings, adId: string, okKey: string): Promise<never> {
   const month = await readMonthAds(admin, manilaMonthKey(new Date()));
   const active = month.ok ? month.ads.filter((a) => ACTIVE_STATUSES.includes(a.status)).length : Infinity;
   if (active < s.max_running) {
     const g = await adsGraph();
-    const mine = month.ok ? month.ads.find((a) => a.ad_id === r.adId) : undefined;
+    const mine = month.ok ? month.ads.find((a) => a.ad_id === adId) : undefined;
     if (g.ok && mine) {
       const launched = await launchAd(admin, g.call, g.pageId, s, mine, new Date());
       if (!launched.ok) {
         revalidatePath('/admin/studio');
+        if (launched.waiting) go(null, { ok: 'group_waiting' });
         go(null, { error: 'meta', detail: launched.error.slice(0, 200) });
       }
     }
   }
   revalidatePath('/admin/studio');
-  go(null, { ok: 'created' });
+  go(null, { ok: okKey });
+}
+
+/**
+ * Create an ad GROUP (owner 2026-12-01): several ads — photo, carousel, video, each
+ * with up to 5 texts and headlines — in ONE campaign and ONE ad set for one audience,
+ * under one daily amount. One reservation against the monthly cap holds the whole
+ * group (per day × days × (1 + VAT)); over the cap, nothing is created. Never the
+ * 2-day A/B test: a second ad set would restart Meta's learning.
+ */
+export async function createAdGroupAction(fd: FormData): Promise<void> {
+  const { userId } = await requireAdminAction();
+  const admin = createAdminClient();
+  const read = await readAdsSettings(admin);
+  if (!read.ok) go('group', { error: 'read' });
+  const s = read.settings;
+  if (!mayCallMeta(s)) go('group', { error: 'hold' });
+
+  const name = text(fd, 'group_name').slice(0, 80);
+  if (!name) go('group', { error: 'group_name' });
+  const bucket = text(fd, 'bucket') as AdBucket;
+  if (bucket !== 'supplier' && bucket !== 'host') go('group', { error: 'preset' });
+  const goal = text(fd, 'goal') as AdGoal;
+  if (!GROUP_GOALS.includes(goal)) go('group', { error: 'goal' });
+  const kind = text(fd, 'kind') === 'always_on' ? 'always_on' : 'boost';
+
+  let audienceRaw: unknown = null;
+  let adsRaw: unknown = null;
+  try {
+    audienceRaw = JSON.parse(text(fd, 'audience') || 'null');
+    adsRaw = JSON.parse(text(fd, 'ads') || 'null');
+  } catch {
+    go('group', { error: 'group', detail: 'The form could not be read. Try again.' });
+  }
+  const audience = parseAudience(audienceRaw);
+  if (audienceProblem(audience)) go('group', { error: 'audience' });
+  const ads = parseGroupAds(adsRaw);
+  const problem = groupProblem(ads);
+  if (problem) go('group', { error: 'group', detail: problem });
+
+  const daily = money(fd, 'daily_budget_php');
+  const runDays = int(fd, 'run_days');
+  if (daily === null || Number.isNaN(daily) || daily <= 0) go('group', { error: 'daily' });
+  if (runDays === null || Number.isNaN(runDays) || runDays < 1 || runDays > 30) go('group', { error: 'days' });
+
+  const r = await insertAdWithinCap(
+    admin,
+    s,
+    {
+      origin: 'manual',
+      kind,
+      bucket,
+      goal,
+      socialPostId: null,
+      facebookPostId: null,
+      creative: { title: name, group_name: name, ads },
+      linkUrl: ads[0]!.link,
+      audience: audience!,
+      perDayPhp: daily!,
+      testDays: 0,
+      runDays: runDays!,
+      createdBy: userId,
+    },
+    new Date(),
+  );
+  if (!r.ok) {
+    if (r.reason === 'cap') go('group', { error: 'cap', remaining: String(r.remaining), over: String(r.over) });
+    go('group', { error: 'save' });
+  }
+  await startIfRoom(admin, s, r.adId, 'group_created');
 }
 
 // ── Meta's own search (called from the audience picker) ──────────────────────

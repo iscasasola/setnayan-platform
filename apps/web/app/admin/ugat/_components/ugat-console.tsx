@@ -1620,6 +1620,7 @@ function TablesView({
     march: 'TYPE-MARCH',
     inspirationpart: 'TYPE-INSPIRATION-PARTS',
     supplierscan: 'TYPE-SUPPLIER-SCANS',
+    makersub: 'TYPE-MAKER-SUBS',
   };
 
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;

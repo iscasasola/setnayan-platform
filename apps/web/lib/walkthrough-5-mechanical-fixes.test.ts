@@ -83,3 +83,15 @@ test('S2 · the supplier console shows its Ghost, not the veil — and Chats dra
   assert.ok(existsSync(join(WEB, slot)), 'the client slot borrows the Chats skeleton again (two "Chats" headings)');
   assert.match(code(slot), /return null;/);
 });
+
+test('👻 the event’s Today, Guests and Suppliers show their own Ghost, never the gold veil (owner’s phone, 2 Dec 2026)', async () => {
+  const { eventTabShowsItsGhost } = await import('../components/loading-activity');
+  const id = '6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b';
+  for (const p of [`/dashboard/${id}`, `/dashboard/${id}/guests`, `/dashboard/${id}/vendors`, `/dashboard/${id}/vendors/`]) {
+    assert.equal(eventTabShowsItsGhost(p), true, p);
+  }
+  // Everything else keeps the shipped veil: My Home's pages, the event's other pages, deeper supplier pages.
+  for (const p of ['/dashboard', '/dashboard/profile', '/dashboard/samahan', `/dashboard/${id}/memories`, `/dashboard/${id}/vendors/abc/workspace`, `/dashboard/${id}/launch`]) {
+    assert.equal(eventTabShowsItsGhost(p), false, p);
+  }
+});

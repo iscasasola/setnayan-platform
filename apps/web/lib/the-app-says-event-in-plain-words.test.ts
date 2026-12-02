@@ -234,9 +234,10 @@ const COPY = new Map(FILES.map((f) => [relative(WEB, f), copyIn(f)]));
 
 test('the anchor: the reader walks the whole app and finds real copy, never a comment', () => {
   assert.ok(FILES.length > 1500, `only ${FILES.length} source files — run from apps/web`);
-  const board = COPY.get('app/(hub)/dashboard/page.tsx');
-  assert.ok(board, 'the Events board moved — re-point the anchor');
-  assert.ok(board.some((c) => /moves up here/.test(c.text)), 'the reader did not pick up the Events board copy');
+  // Re-pointed 2 Dec 2026: the Events board is retired; Home's Yours list carries the anchor copy now.
+  const board = COPY.get('app/dashboard/(launcher)/_components/yours-list.tsx');
+  assert.ok(board, 'the Yours list moved — re-point the anchor');
+  assert.ok(board.some((c) => /Couldn’t read all your events just now/.test(c.text)), 'the reader did not pick up the Yours list copy');
   // A comment is not copy (the guard would otherwise convict the docblock explaining a fix).
   assert.ok(copyIn('x.ts', '// your celebration moves up here\nconst a = 1;').length === 0);
   assert.ok(copyIn('x.ts', "import y from './celebration-engine';").length === 0);

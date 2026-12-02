@@ -175,7 +175,8 @@ test('the event tiles left with the events question (two-step door, owner 2026-1
 
 test('"Is this your address?" — the full address, a full-width "Yes, that’s right", the lookup state, the pane', () => {
   assert.match(CITY_PIN, /Is this your address\?/);
-  assert.match(CITY_PIN, /className="button-primary[^"]*w-full[^"]*"\s+data-open-shop-yes=""/);
+  // 🌗 2 Dec 2026: the house pill, not the legacy `.button-primary` (its words went navy on the blue in dark).
+  assert.match(CITY_PIN, /className=\{actionButtonClass\('brand', \{ main: true, extra: 'w-full' \}\)\}\s+data-open-shop-yes=""/);
   assert.match(CITY_PIN, /data-open-shop-map-busy=""/);
   assert.match(CITY_PIN, /createPortal\(confirmCard, sideSlot\)/);
   // 🔁 2026-12-01 (owner: "yes, pin after opening"): the pin left the door — CityPin is the dashboard's address editor.

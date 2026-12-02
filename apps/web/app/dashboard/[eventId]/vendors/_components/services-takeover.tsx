@@ -128,7 +128,10 @@ const LANDING_CSS =
   // motion, and each time the bar came back the block reached its place first —
   // leaving a strip between the bar and the date line where the rows behind
   // showed through (controller's walk at 375, 2026-10-08).
-  '[data-suppliers-stick]{transition:top var(--sn-tuck-dur) var(--sn-tuck-ease),box-shadow .3s ease-out}';
+  '[data-suppliers-stick]{transition:top var(--sn-tuck-dur) var(--sn-tuck-ease),box-shadow .3s ease-out}' +
+  // ⚙ ON THE FACE THE ROW IS THE TITLE ROW (owner's phone, 2 Dec 2026; drawing S1 `Suppliers ⚙`): it does not pin, adds
+  // no gutter bleed and no padding of its own — "Suppliers" and its ⚙ sit on one line, the date · place line under it.
+  '[data-suppliers-stick][data-sup-title-row]{position:relative;top:auto;margin-left:0;margin-right:0;padding:0;min-height:44px;background:none;box-shadow:none}';
 // 🛒 FIND · BUILD · BOOK — SEARCH · CART · ORDERS (owner 2026-11-17: *"technically this is like search, view cart and
 // ordered on a shopping app"* · *"the find build book"*; drawing v15 `shoprow`). Three plain steps, each an icon with
 // its read badge and its word, then the ⚙ — the same at rest and pinned. It OVERTURNS the 30 Oct one-selector rule for
@@ -343,7 +346,8 @@ export function ServicesTakeover({
     // was in effect before (the row's `top` follows over .3s, and `transitionend` asks again once it has arrived).
     const sync = () => {
       const top = shellBarShows(bar) ? bar.getBoundingClientRect().height : 0;
-      const stickH = stick.offsetHeight;
+      // On the face the row is the title row, not pinned: it adds nothing to where a row head pins.
+      const stickH = stick.hasAttribute('data-sup-title-row') ? 0 : stick.offsetHeight;
       const stuck = window.scrollY > 0 && stick.getBoundingClientRect().top <= top + 1;
       if (top !== lastTop) {
         lastTop = top;
@@ -373,7 +377,8 @@ export function ServicesTakeover({
       window.removeEventListener('scroll', sync);
       stick.removeEventListener('transitionend', sync);
     };
-  }, []);
+    // The face's title row and Find's / Build's pinned row are one element: read again when the mode turns it.
+  }, [mode]);
 
   // ── ONE BODY COLUMN: THE THUMB ROWS SIT UNDER IT (owner 2026-10-23, "bottom search bar is misaligned") ──
   // Find's thumb row, Build's bar and the cart peek are portaled into <body> and pinned to the bottom edge, so CSS
@@ -401,6 +406,13 @@ export function ServicesTakeover({
 
   const drawn = (m: SuppliersMode) => m === mode || seen.has(m);
   const modeState = useMemo(() => ({ mode, leaving, thumbUp }), [mode, leaving]);
+  // 📅 The date · place line — ONE element, placed by the mode: above Find's / Build's pinned row (it scrolls away), and
+  // under the face's title row (drawing S1).
+  const factsLine = factsSlot ? (
+    <div className={mode === 'booked' ? 'pt-1' : 'pt-2.5'} data-suppliers-facts="">
+      {factsSlot}
+    </div>
+  ) : null;
 
   return (
     /* 🔴 THE APP'S TOP BAR STAYS ON SUPPLIERS (owner 2026-10-05). This section
@@ -419,16 +431,16 @@ export function ServicesTakeover({
       {/* The page's name: the shared masthead's h1, DRAWN at every width (walkthrough 5 § 2d, owner 1 Dec 2026 "Build
           all": "A 'Suppliers' title, like every other page" — the page used to open on the date and place). One h1;
           `<PageMasthead shown>` is the shipped component — never re-drawn. */}
-      <PageMasthead title="Suppliers" shown />
+      {/* ⚙ ON THE TITLE ROW ON THE FACE (owner's phone, 2 Dec 2026: "a lone ⚙ floats on its own row, with a big empty gap
+          above it"; drawing S1 `Suppliers ⚙`): on Booked the row below holds the title and its ⚙ (and, from 1024, Find
+          suppliers) and comes FIRST; inside Find or Build the title stays here and the row is the pinned way back. The
+          row keeps its one place among these children, so its element (and its measuring) is never re-made. */}
+      {mode === 'booked' ? null : <PageMasthead title="Suppliers" shown />}
 
       {/* ── THE DATE · PLACE LINE — plain content now: it scrolls away under the pinned row (owner 2026-10-27,
           "suppliers, make that 2 row pinned collapse to 1 row" → "pinned approve", Suppliers A). It is still the
           ONLY place the date and the place appear (2026-10-07); each value still opens its sheet. */}
-      {factsSlot ? (
-        <div className="pt-2.5" data-suppliers-facts="">
-          {factsSlot}
-        </div>
-      ) : null}
+      {mode === 'booked' ? null : factsLine}
 
       {/* ── 📌 PINNED: ONE row, at rest and pinned alike — `[Booked ▾]` · its count · ⚙ (owner 2026-10-30
           "all yes", DECISION_LOG "ONE SELECTOR FOR EVERY PAGE"; 2026-10-31 *"Suppliers. needs to have that drop down
@@ -439,13 +451,18 @@ export function ServicesTakeover({
         ref={stickRef}
         data-suppliers-stick=""
         className="sn-ambient sticky top-[var(--sup-top,0px)] z-[15] -mx-4 flex min-h-[52px] items-center gap-2 px-4 py-1.5 data-[stuck]:shadow-[0_1px_0_rgb(var(--color-ink)/0.1)] sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0"
+        data-sup-title-row={mode === 'booked' ? '' : undefined}
         data-tour="suppliers-segments"
         data-first-row=""
       >
         {/* 🧭 NO SEGMENTS ON THE FACE (owner 1 Dec 2026, drawing `event_dashboard_simpler_2026-12-01` S1 — it retires the
             2026-10-30 Find · Build · Booked face; inside each, the contract stands). The face is booked + still needed;
             Find is the "Find suppliers" button and Build is a row in ⚙. Inside Find or Build this row is the way back. */}
-        {mode === 'booked' ? null : (
+        {mode === 'booked' ? (
+          <div className="min-w-0 flex-1">
+            <PageMasthead title="Suppliers" shown />
+          </div>
+        ) : (
           <nav aria-label="Suppliers" className="flex min-w-0 items-center gap-2" data-sup-back="">
             <ActionButton
               tone="neutral"
@@ -459,7 +476,7 @@ export function ServicesTakeover({
             </span>
           </nav>
         )}
-        <span className="min-w-0 flex-1" aria-hidden />
+        {mode === 'booked' ? null : <span className="min-w-0 flex-1" aria-hidden />}
         {/* 🖥 From 1024 "Find suppliers" sits in this row (the desktop frame); below it, in the face's thumb row. */}
         {mode === 'booked' ? (
           <span className="hidden lg:contents" data-sup-find-desk="">
@@ -473,6 +490,9 @@ export function ServicesTakeover({
           </MenuSettingsButton>
         ) : null}
       </div>
+
+      {/* On the face the date · place line sits under the title row (drawing S1). */}
+      {mode === 'booked' ? factsLine : null}
 
       {/* ── ONE BODY ────────────────────────────────────────────────────────
           One column at every width — the section's own width on a computer (owner 2026-10-23). */}

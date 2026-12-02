@@ -282,6 +282,7 @@ export function LabSeats({ guests, seat, big = false, cale = null, vip = null, f
           host: 'guests',
         },
     me: { id: 'lab-user', name: 'Maria' },
+    seatChapter: 'Reception', // 🪜 the steps strip's "For the Reception"
   };
   /* 💍 `&couple=1`: the preview the shipped builder makes of this sample, for both scopes. */
   const realArrange = (() => {

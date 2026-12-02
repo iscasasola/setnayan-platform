@@ -694,6 +694,22 @@ export default async function HomeLab({
               { ...fixtureSchedule(schedPhase, q.plan === 'pro'), timesSet: { shop: 'Lumière Studio', words: 'Crew call 11:00 AM · arrives 12:00 PM · done 10:00 PM' } }
             : fixtureSchedule(schedPhase, q.plan === 'pro');
   const weekOut = schedPhase === 'week' && labSchedule !== null && labSchedule !== 'unread';
+  /* 🍎 The iPhone app's Apple rows (`?store=1&apple=1[&live=on]`): Today draws them, and so does the board below. */
+  const labApple =
+              q.store === '1' && q.apple === '1'
+                ? {
+                    papic: { status: papicNow.status, buy: true, open: null },
+                    liveWatch:
+                      q.live === 'on'
+                        ? {
+                            status: liveWatchHomeStatus({ active: true, owned: true, where: q.bought === 'web' ? 'web' : q.bought === 'app' ? 'app' : null }),
+                            owned: true,
+                            askReady: false,
+                            goLive: q.v11 === '1' ? `/panood/control/${E}` : null,
+                          }
+                        : { status: 'Not on yet · one camera included', owned: false, askReady: true },
+                  }
+                : null;
   /* 👻 `?empty=1` — THE EMPTY LOOK (Build 5 Lane H): a new event, every read answered and empty — each widget's honest
      face with its greyed Example under it (`fixtureControlEmpty`, the same fixture the guard renders). */
   const labControl = q.empty === '1' ? fixtureControlEmpty(E) : (unread ? fixtureControlUnread : fixtureControl)(E, {
@@ -757,6 +773,8 @@ export default async function HomeLab({
         }}
         /* 📅 `&isday=1` — the event day itself: Go live and Open the video booth are rows (answer 5, 1 Dec 2026). */
         isDay={q.isday === '1'}
+        /* 🍎 `?store=1&apple=1[&live=on]` — the iPhone app's Apple rows on Today, as the page draws them (owner's phone, 2 Dec 2026). */
+        apple={labApple ?? undefined}
         /* ⚙ Event Settings on the cover — its rows drawn on the lab's fixture (`lab-event-settings.tsx`), no database. */
         /* `&as=helper|coordinator` — 🪪 a helper's ⚙ (owner 2026-10-31): the same sheet, "Your access" alone, read-only. */
         eventSettings={labAs === null}
@@ -820,22 +838,7 @@ export default async function HomeLab({
             papicLeft={papicNow.count}
             papicSizes={LAB_SIZES}
             eventServices={q.es === 'pro' ? 'Event Pro · 860 photos left' : 'Free plan · 150 photos left'}
-            apple={
-              q.store === '1' && q.apple === '1'
-                ? {
-                    papic: { status: papicNow.status, buy: true, open: null },
-                    liveWatch:
-                      q.live === 'on'
-                        ? {
-                            status: liveWatchHomeStatus({ active: true, owned: true, where: q.bought === 'web' ? 'web' : q.bought === 'app' ? 'app' : null }),
-                            owned: true,
-                            askReady: false,
-                            goLive: q.v11 === '1' ? `/panood/control/${E}` : null,
-                          }
-                        : { status: 'Not on yet · one camera included', owned: false, askReady: true },
-                  }
-                : null
-            }
+            apple={labApple}
           />
         </section>
       ) : null}

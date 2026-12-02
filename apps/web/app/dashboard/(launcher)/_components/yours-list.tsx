@@ -128,7 +128,7 @@ export function YoursList({
 
   return (
     <>
-      <header className={u.yhead} data-yours-head="">
+      <header className={u.yhead} data-yours-head="" data-tour="events-planning">
         <p className={u.who}>{who}</p>
         <div className={u.r1}>
           <h1 className={u.yt}>Yours</h1>

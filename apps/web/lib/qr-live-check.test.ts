@@ -153,3 +153,28 @@ test('a page that shows a DIFFERENT number reads as not on the page', () => {
   const r = readRegistryPage(PAGE.replace('5512034', '9900001'), PAPER);
   assert.equal(r.numberOnPage, false);
 });
+
+// 🏷 THE REAL DTI PAGE (bnrs.dti.gov.ph, opened from Singapore on 2 Dec 2026 from the owner's own certificate QR, and the
+// same table the owner photographed on his phone): name, owner, number and status sit in TABLE CELLS under headers —
+// there is no "Status:" line. The structure below is copied from that page (shortened, synthetic surroundings).
+const DTI_SEARCH_TABLE = `<html><head><script>if (data.is_valid == false) { alert('Invalid Dominant Name'); }</script></head><body>
+<h3>BUSINESS NAME SEARCH</h3><p>1 search results found.</p>
+<table class="table table-bordered table-hovered"><thead><tr><th>BUSINESS NAME</th><th>BUSINESS TERRITORY</th><th>OWNER'S NAME</th>
+<th>CERTIFICATE NO. / BNN</th><th>TRANSACTION/ REGISTRATION DATE</th><th>STATUS</th><th>BUSINESS SCOPE</th></tr></thead>
+<tbody><tr><td>LIWANAG BLOOMS EVENT STYLING</td><td>NATIONAL</td><td>MARIA REYES SANTOS</td><td class="text-center">
+ 5512034
+</td><td>Jun 25, 2026</td><td>
+ REGISTERED
+</td><td>NATIONAL</td></tr></tbody></table></body></html>`;
+
+test('the DTI search table: name, number and the REGISTERED status are read off its cells', () => {
+  const r = readRegistryPage(DTI_SEARCH_TABLE, { name: 'LIWANAG BLOOMS EVENT STYLING', number: '5512034' });
+  assert.deepEqual([r.nameOnPage, r.numberOnPage, r.status, r.scriptOnly], [true, true, 'REGISTERED', false]);
+  // "REGISTRATION DATE" in the header is not read as a status; a cancelled row is.
+  const cancelled = readRegistryPage(DTI_SEARCH_TABLE.replace('REGISTERED', 'CANCELLED'), { name: null, number: null });
+  assert.equal(cancelled.status, 'CANCELLED');
+  const none = readRegistryPage(DTI_SEARCH_TABLE.replace('REGISTERED', ''), { name: null, number: null });
+  assert.equal(none.status, null);
+  // A different certificate is not this paper.
+  assert.equal(readRegistryPage(DTI_SEARCH_TABLE, { name: 'LIWANAG BLOOMS EVENT STYLING', number: '5512035' }).numberOnPage, false);
+});

@@ -114,7 +114,8 @@ test('4 · a thrown service read prints "—", never a zero count', () => {
 });
 
 test('the page hands a failed guest read to the picker as null — never as an empty list', () => {
-  const page = src('page.tsx');
+  // Home = the page + the event's one Today reader (`lib/event-today-read.server.ts`).
+  const page = src('page.tsx') + src('../../../lib/event-today-read.server.ts');
   assert.match(page, /guests: homeGuestsRead\(guests, guestsMeasured\),/);
   assert.match(page, /control=\{homeControl\}/, 'the measurements reach the render');
   assert.match(page, /money: moneyNow,/, 'the money read reaches the composer as read');

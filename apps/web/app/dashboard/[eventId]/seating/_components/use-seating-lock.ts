@@ -66,6 +66,11 @@ export type SeatingLock = {
    * No-op when we're already not editing.
    */
   notifyLost: () => void;
+  /**
+   * 🪜 Done (owner 2 Dec 2026, the three-step seat plan: "the one-editor lock is taken on first touch, Done releases
+   * it"). Gives the lock back now and returns to `idle`, so the next touch takes it again. No-op when not editing.
+   */
+  release: () => void;
 };
 
 /**
@@ -280,5 +285,15 @@ export function useSeatingLock(
     lockIdRef.current = null;
   }, []);
 
-  return { status, lockId, holderLabel, holderHeartbeatAt, acquire, notifyLost };
+  const release = useCallback(() => {
+    const lid = lockIdRef.current;
+    if (!lid) return;
+    lockIdRef.current = null;
+    setLockId(null);
+    setHolderHeartbeatAt(null);
+    setStatus('idle');
+    void createClient().rpc('release_seating_editor_lock', { p_lock_id: lid });
+  }, []);
+
+  return { status, lockId, holderLabel, holderHeartbeatAt, acquire, notifyLost, release };
 }

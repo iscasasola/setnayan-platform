@@ -33,7 +33,8 @@ const read = (...seg: string[]) => readFileSync(join(WEB, ...seg), 'utf8');
 
 // The studio buy page is retired (final check R2, 25 Nov); the two LIVE displays of the AI price are held instead.
 const DISPLAYS = [
-  read('app', 'dashboard', '[eventId]', 'page.tsx'),
+  // Home's AI price is read by the event's one Today reader (the page awaits it; My Home's "N need you" runs it too).
+  read('lib', 'event-today-read.server.ts'),
   read('app', 'dashboard', '[eventId]', '_components', 'event-dashboard.tsx'),
 ];
 const CHARGE = read('lib', 'order-charge-authority.ts');

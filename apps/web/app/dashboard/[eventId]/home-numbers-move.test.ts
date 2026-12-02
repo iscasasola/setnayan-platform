@@ -115,7 +115,10 @@ async function factsFor(over: {
 }
 
 test('page.tsx feeds the first screen — and the dashboard — through the ONE chain this test runs', () => {
-  const src = stripComments(readFileSync(join(HERE, 'page.tsx'), 'utf8'));
+  // Home = the page + the event's one Today reader (`lib/event-today-read.server.ts`), which composes these.
+  const src =
+    stripComments(readFileSync(join(HERE, 'page.tsx'), 'utf8')) +
+    stripComments(readFileSync(join(HERE, '..', '..', '..', 'lib', 'event-today-read.server.ts'), 'utf8'));
   assert.match(src, /facts\s*=\s*homeFacts\(\{[\s\S]{0,400}?eventDate:\s*\(?event\.event_date/, 'the facts come from homeFacts(event.event_date …)');
   // The control row is composed from those facts (`composeHomeControl`, the chain this test runs) and handed over.
   assert.match(src, /composeHomeControl\(\{[\s\S]{0,200}?days: facts\.days,\s*daysN: facts\.figures\.days \?\? null,/);

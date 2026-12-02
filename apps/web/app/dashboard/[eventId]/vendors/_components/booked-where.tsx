@@ -16,7 +16,8 @@
  *
  * Every word and every state is decided in `lib/supplier-where.ts`; this file draws it and calls the one action.
  */
-import { useContext, useEffect, useId, useRef, useState } from 'react';
+import { useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { PickSheetContext, type PickSheet } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu-place';
 import { useRouter } from 'next/navigation';
 import { ChosenRow, FactRow, FormRows, TypedRow } from '@/app/_components/form-row';
 import { Sheet } from '@/app/_components/sheet';
@@ -74,6 +75,22 @@ async function askWhere(vendorId: string, blockIds: string[], note: string): Pro
   if (error || !data) return { ok: false, message: whereAskRefusalWords(error?.message ?? '') };
   return { ok: true };
 }
+
+/**
+ * 📏 SHORT CHOICES (owner's phone, 2 Dec 2026: each chapter wrapped over 4–5 lines — "Cocktail hour · Santuario de San
+ * Vicente de Paul Parish & Shrine of the Poor · 201 guests"): the chapter's NAME is the choice, and its venue · guests
+ * ride one quiet line under it (`PickOption.hint`). The words are the same ones `whereOptions` wrote, only split.
+ */
+function shortChoices(options: readonly WhereOption[]): { key: string; label: string; hint?: string }[] {
+  return options.map((o) => {
+    const [name, ...rest] = o.label.split(' · ');
+    return rest.length > 0 ? { key: o.key, label: name ?? o.label, hint: rest.join(' · ') } : { key: o.key, label: o.label };
+  });
+}
+
+/** How long Confirm waits before it says so (owner's phone, 2 Dec 2026: "Saving…" stayed on the button). */
+const WHERE_ASK_WAIT_MS = 15_000;
+export const WHERE_ASK_SLOW = 'This is taking too long. Check the supplier’s chapters on their row, then try again.';
 
 /** The pill's words: the picked chapters' own names, or the ask. */
 function pillText(options: readonly WhereOption[], picked: readonly string[]): string {
@@ -179,7 +196,7 @@ function WherePick({
       about={{ words: about }}
       label={name}
       value={null}
-      options={options}
+      options={shortChoices(options)}
       picked={picked}
       onPick={pick}
       buttonText={pillText(options, picked)}
@@ -379,6 +396,28 @@ export function WhereAsk({
   );
 }
 
+/**
+ * 📋 THE CHAPTER LIST OPENS AS ITS OWN LIST ON A PHONE (owner's phone, 2 Dec 2026: the dropdown covered the sheet's
+ * title and ran to the screen's right edge). Inside this sheet `PickMenu` hands its list here (`PickSheetContext`, the
+ * Maker's own way — `pickOpensAsSheet`, under 1024 px): the house sheet over the ask, with the page's 16 px gutter.
+ * From 1024 the list opens beside its button, as everywhere.
+ */
+const chapterListSheet: PickSheet = ({ label, onClose, children }) => <ChapterListSheet label={label} onClose={onClose}>{children}</ChapterListSheet>;
+
+function ChapterListSheet({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
+  const id = useId();
+  return (
+    <Sheet open onClose={onClose} labelledById={id}>
+      <div className="flex flex-col gap-2 px-4 pb-[calc(16px+env(safe-area-inset-bottom))] pt-2" data-where-ask-list="">
+        <h3 id={id} className="pr-12 text-sn-xl font-semibold text-ink">
+          {label}
+        </h3>
+        {children}
+      </div>
+    </Sheet>
+  );
+}
+
 function WhereAskSheet({
   name,
   options,
@@ -397,8 +436,14 @@ function WhereAskSheet({
   const [state, setState] = useState<{ kind: 'idle' } | { kind: 'saving' } | { kind: 'error'; text: string } | { kind: 'done' }>({ kind: 'idle' });
   if (state.kind === 'done') return null;
   return (
-    <Sheet open onClose={onSkip} labelledById={headingId} title={`${name} is booked`}>
+    /* 🏷 No mono kicker (owner's phone, 2 Dec 2026: "SEDA VERTIS NORTH IS BOOKED" in a letter-spaced typeface): the sheet's
+       ✕ floats, and the supplier's name is a plain quiet line over the question. */
+    <Sheet open onClose={onSkip} labelledById={headingId}>
+      <PickSheetContext.Provider value={chapterListSheet}>
       <div data-where-ask={name} className="flex flex-col gap-3 px-4 pb-[calc(20px+env(safe-area-inset-bottom))] pt-2">
+        <p className="pr-12 text-sn-md font-semibold text-ink/60" data-where-ask-kicker="">
+          {name} is booked
+        </p>
         <InfoTip label={WHERE_ASK_WORDS.question} labelAs="h3" labelId={headingId} labelClassName="text-[17px] font-semibold text-ink" align="start">
           {WHERE_ASK_WORDS.info}
         </InfoTip>
@@ -407,7 +452,7 @@ function WhereAskSheet({
             name="Chapters"
             label="Chapters"
             value={null}
-            options={options}
+            options={shortChoices(options)}
             picked={picked}
             onPick={(key) => {
               const set = new Set(picked);
@@ -433,12 +478,23 @@ function WhereAskSheet({
             disabled={picked.length === 0 || state.kind === 'saving'}
             onClick={async () => {
               setState({ kind: 'saving' });
-              const res = await onConfirm(picked);
+              // ⏱ A save that never answers is SAID, never "Saving…" for ever: after the wait the button comes back with
+              // the plain reason. Whether it landed is unknown then, so the words send the host to the row to check.
+              let timer: ReturnType<typeof setTimeout> | undefined;
+              const slow = new Promise<SetWhereResult>((done) => {
+                timer = setTimeout(() => done({ ok: false, message: WHERE_ASK_SLOW }), WHERE_ASK_WAIT_MS);
+              });
+              // A save that THROWS (the network dropped) is said the same way, never left on "Saving…".
+              const res = await Promise.race([onConfirm(picked), slow]).catch(
+                (): SetWhereResult => ({ ok: false, message: WHERE_ASK_SLOW }),
+              );
+              clearTimeout(timer);
               setState(res.ok ? { kind: 'done' } : { kind: 'error', text: res.message });
             }}
           />
         </div>
       </div>
+      </PickSheetContext.Provider>
     </Sheet>
   );
 }

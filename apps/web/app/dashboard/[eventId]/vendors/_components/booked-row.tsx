@@ -62,7 +62,7 @@ import { shortDate } from '@/lib/budget-page-view';
 import {
   NEXT_SET_PRICE,
   WAITING_PILL,
-  pillSaysMore,
+  bookedPillShows,
   WAITING_UNTIL,
   type BookedPlan,
   type BookedRow,
@@ -604,7 +604,8 @@ export function BookedRowItem({
       >
         <Logo url={row.logoUrl} initials={row.initials} />
         <span className="min-w-0">
-          <span className="block truncate text-[15px] font-medium text-ink">{row.name}</span>
+          {/* Two lines before it cuts (owner's phone, 2 Dec 2026: "Santuario de San Vicente de Paul Parish & S…"). */}
+          <span className="line-clamp-2 text-[15px] font-medium leading-snug text-ink [overflow-wrap:anywhere]">{row.name}</span>
           <span className="block truncate text-[13px] text-ink/70">
             {[row.service, row.own ? 'added by you' : null, row.updated ? CORRECTIONS_SHORT : null].filter(Boolean).join(' · ')}
           </span>
@@ -647,8 +648,8 @@ export function BookedRowItem({
             </>
           )}
         </span>
-        {/* K2: a pill only when it says more than "Booked" — the pinned row already says it. */}
-        {pillSaysMore(row.pill) ? (
+        {/* K2: a pill only when it says more than "Booked" — and never the first payment twice (2 Dec 2026). */}
+        {bookedPillShows(row.pill, n) ? (
           <span className={`col-start-2 justify-self-start ${PILL} ${PILL_TONE[row.pill.tone]}`}>{row.pill.text}</span>
         ) : null}
       </button>

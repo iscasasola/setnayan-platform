@@ -158,8 +158,10 @@ test('5 · Today never keeps a service page as its last view', () => {
   assert.deepEqual(today?.forgets, [`${base}/studio`], 'Today no longer forgets the service pages');
   assert.ok(menu.filter((m) => m.key !== 'home' && m.key !== 'launch').every((m) => !m.forgets), 'another tab forgets pages');
   const nav = src('app/_components/nav/bottom-nav.tsx');
-  assert.match(nav, /next\[it\.key\] = tabForgets\(door, it\.forgets\) \? it\.href : door;/, 'a stale kept service page still opens from Today');
-  assert.match(src('app/dashboard/[eventId]/_components/customer-bottom-nav.tsx'), /\.\.\.\(m\.forgets \? \{ forgets: m\.forgets \} : \{\}\)/);
+  // 2 Dec 2026: the door also refuses a view the tab does not light (a-tab-keeps-only-its-own-pages.test.ts).
+  assert.match(nav, /next\[it\.key\] = tabForgets\(door, it\.forgets\) \|\| !tabOwnsView\(door, it\) \? it\.href : door;/, 'a stale kept service page still opens from Today');
+  // The bar's (and rail's) one item list carries the tree's forgets through (`customerBarItems`, 2 Dec 2026).
+  assert.match(src('app/dashboard/[eventId]/_components/customer-nav-config.ts'), /\.\.\.\(m\.forgets \? \{ forgets: m\.forgets \} : \{\}\)/);
 });
 
 /* 🔁 F2 (1 Dec 2026): tapping Hub reopened `/launch?tool=details&item=background` — the Look › Background picker — because

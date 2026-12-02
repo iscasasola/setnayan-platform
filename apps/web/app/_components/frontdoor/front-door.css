@@ -93,6 +93,13 @@
   --fd-warm-ink: #7a4a2e;
   --fd-warm-line: #e6cdbc;
   --fd-logo-ground: #ffffff; /* the ground a shop's logo sits on in the card circle (owner 10 Nov) */
+  /* 🌗 the picture-less covers (owner 2 Dec 2026, Discover gets dark): moved out of `.fd-thumb` and `.fd-thumb-event`
+     BYTE FOR BYTE so light does not move — they were light literals that stayed cream under html.dark. */
+  --fd-thumb-a: #e7decd;
+  --fd-thumb-b: #d8cdb9;
+  --fd-thumb-ink: #b0a48a;
+  --fd-event-a: #efe6d6;
+  --fd-event-b: #dccdb4;
   --fd-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --fd-sys: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica,
     Arial, sans-serif;
@@ -147,6 +154,12 @@ html.dark .fd {
   --fd-warm-ink: #f3b59a;
   --fd-warm-line: rgba(243, 181, 154, 0.3);
   --fd-logo-ground: #fbfaf7; /* a logo is drawn for a light ground — it keeps one in dark */
+  /* a picture-less cover is a card one step up the page, its mark in the gold (DARK_MODE_STANDARD: cards one step up) */
+  --fd-thumb-a: rgb(var(--color-raised-2));
+  --fd-thumb-b: rgb(var(--color-raised));
+  --fd-thumb-ink: rgb(var(--color-ink-3));
+  --fd-event-a: rgb(var(--color-raised-2));
+  --fd-event-b: rgb(var(--color-raised));
 }
 
 .fd *,
@@ -1061,10 +1074,10 @@ html.dark .fd {
   border-radius: var(--m-r-md);
   position: relative;
   overflow: hidden;
-  background: linear-gradient(135deg, #e7decd, #d8cdb9);
+  background: linear-gradient(135deg, var(--fd-thumb-a), var(--fd-thumb-b));
   display: grid;
   place-items: center;
-  color: #b0a48a;
+  color: var(--fd-thumb-ink);
   font-size: 10.5px;
   letter-spacing: 0.14em;
 }
@@ -1832,7 +1845,7 @@ h2.fd-sechead,
 .fd-up .fd-thumb-event,
 .fd-thumb-event {
   aspect-ratio: 3 / 4;
-  background: linear-gradient(160deg, #efe6d6, #dccdb4);
+  background: linear-gradient(160deg, var(--fd-event-a), var(--fd-event-b));
 }
 .fd-mono-cover {
   font: 500 34px 'Cormorant Garamond', Georgia, serif;
@@ -3251,27 +3264,22 @@ html[data-chrome-away] [data-account-sheet-layer] {
   outline-offset: 3px;
 }
 
-/* 🏠 HOME'S SECTION DOORS (owner 11 Nov 2026, "One profile page approve" — v3 row 1): Events · People · Shop · Memories
-   as small doors under the Home row, a step quieter than a destination and indented past its icon. Still a 44-px
-   press. Words only, so the 72-px icon strip — which keeps icons and drops words — hides them outright, as it hides
-   every icon-less row; the Home row above them is the strip's one press. */
-.fd-row.fd-hsub {
-  padding-left: 46px;
-  font-size: 13px;
-  color: var(--fd-m1);
-}
+/* 🧭 THE OPEN TAB'S ONE LEVEL MORE (owner-approved sidebar rule, 2 Dec 2026; `rail-sub-list.tsx`) — drawn in the
+   `.fd-msub` look above, under the open tab only. The 72-px icon strip keeps the bar's tabs and drops the list (the
+   page's own picker holds the same sections there), as it dropped every word-only row. Replaces the icon-less small
+   doors under Home, which are the full tab rows now. */
 @media (min-width: 1024px) and (max-width: 1279.98px) {
-  .fd-rail .fd-row.fd-hsub {
+  .fd-rail [data-rail-sub] {
     display: none;
   }
 }
 @media (min-width: 1100px) and (max-width: 1279.98px) {
-  .fd[data-pinned-bar] .fd-rail .fd-row.fd-hsub {
-    display: flex;
+  .fd[data-pinned-bar] .fd-rail [data-rail-sub] {
+    display: block;
   }
 }
 @media (min-width: 701px) and (max-width: 1023.98px) {
-  .fd[data-boundary='tab'] .fd-rail:not([data-open='true']) .fd-row.fd-hsub {
+  .fd[data-boundary='tab'] .fd-rail:not([data-open='true']) [data-rail-sub] {
     display: none;
   }
 }

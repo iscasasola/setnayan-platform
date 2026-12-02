@@ -252,6 +252,10 @@ export const routes = {
       claim: () => `/api/wall/claim`,
       feed: (eventId: string) => `/api/wall/${eventId}/feed`,
     },
+    // 💳 Where Maya sends a supplier back after its 3DS page for a saved card (owner 2026-12-01, 723109bc).
+    mayaVault: {
+      return: () => `/api/maya-vault/return`,
+    },
     webhooks: {
       persona: () => `/api/webhooks/persona`,
       veriff: () => `/api/webhooks/veriff`,

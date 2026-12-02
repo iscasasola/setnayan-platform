@@ -790,7 +790,7 @@ ${pillarPages('Keep it')}
 - **Check a date:** couples see only "available" or "not bookable", never who booked.
 - **The chat is the record:** inquiry, quote, payment plan and receipts in one thread.
 - **QR codes for every moment:** shortlist, check a date, my page, reviews, a client's booking, the crew.
-- **Get Verified, free:** three business papers (DTI or SEC, BIR 2303, Mayor's or Business Permit). Verified shops are shown in search and read by Google and AI.
+- **Get Verified, free:** three business papers (DTI or SEC, BIR 2303, Mayor's or Business Permit) and the owner's ID (National ID, Driver's License or Passport). Verified shops are shown in search and read by Google and AI.
 - **Reviews only from real bookings.** Stars are not sold.
 ${pillarPages('For suppliers')}
 ### Privacy and trust
@@ -923,7 +923,7 @@ Supplier-side: public page editor · inquiry inbox · calendar with intra-day bl
 - **Does Setnayan support discount codes?** Yes — admins issue codes for promos or comp grants. Three types: percentage, capped percentage, and 100% free. One voucher per order, one redemption per couple per code, 8-character alphanumeric, with expiry and optional max-uses cap.
 - **Does Setnayan work for Filipino celebrations specifically?** Yes — built and operated in the Philippines. Seven ceremony types (Catholic, Civil, INC, Christian, Muslim, Cultural, Mixed) and seven venue settings. More than 30 Filipino ceremony roles, including Nikah roles. Multi-faith supplier compatibility tagging.
 - **Where does Setnayan operate?** Philippines.
-- **How are suppliers verified?** The supplier sends three business papers — DTI or SEC registration, BIR 2303, and a Mayor’s or Business Permit — and proves their email; a Setnayan admin reviews them and contacts the supplier for a final confirmation. Free.
+- **How are suppliers verified?** The supplier sends three business papers — DTI or SEC registration, BIR 2303, and a Mayor’s or Business Permit — plus the owner’s ID (National ID, Driver’s License or Passport), and proves their email; a Setnayan admin reviews them and contacts the supplier for a final confirmation. Free.
 - **What about my privacy?** RA 10173 compliant. Guest list and event details are never publicly shared without explicit opt-in. If a real event story is ever published it publishes 30 days post-event, with explicit consent; every showcase on the site today is a labelled sample. NPC registration in progress. DPO contact: dpo@setnayan.com.
 - **How do I contact support?** The contact form at /help.
 

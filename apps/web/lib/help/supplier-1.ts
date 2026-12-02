@@ -140,7 +140,7 @@ export const SUPPLIER_1_TOPICS: HelpTopic[] = [
         slug: 'supplier-which-documents',
         title: 'Suppliers: which documents are required, and which are optional?',
         // Three since the owner's 2026-11-14 ruling (bank proof removed) — the answer said four until 2026-11-18.
-        body: 'Three are required: your DTI or SEC registration, your BIR Form 2303, and your Mayor’s or Business Permit for the current year. Three help but are optional: portfolio samples, a few past client references, and your social media links. Send them as a PDF, JPG or PNG.',
+        body: 'Four are required: your DTI or SEC registration, your BIR Form 2303, this year’s Mayor’s or Business Permit, and the owner’s National ID, Driver’s License or Passport. Your social media links help but are optional. Send papers as a PDF, JPG or PNG.',
       },
       {
         // app/vendor-dashboard/verify/page.tsx redirect(`/vendor-dashboard/profile…#docs`); lib/supplier-setup.ts 'Send your documents'
@@ -155,10 +155,10 @@ export const SUPPLIER_1_TOPICS: HelpTopic[] = [
         body: 'Submit for review needs two things: your business profile finished, and all four required documents in. You can upload documents before your profile is done — the banner counts the fields still left.',
       },
       {
-        // verify-section.tsx 'Submitted — our team reviews within 5 business days.', "15-min Google Meet"
+        // verify-section.tsx + lib/verify-queue.ts (owner 2 Dec 2026): the ticket, the place in line, the window.
         slug: 'supplier-review-and-call',
         title: 'Suppliers: how long does verification take?',
-        body: 'Once you submit, the Setnayan team reviews your documents within 5 business days. Then we contact you to schedule a short Google Meet with an admin — the final confirmation. Verification is free.',
+        body: 'When you submit your papers you get a ticket number and see how many shops are ahead of you. Setnayan checks submissions in the order they came in, one at a time — it takes 1 hour to 1 week. If your papers come back and you send them again, your place in line starts over. Verification is free.',
       },
       {
         // lib/vendor-verification.ts `VERIFICATION_STATE_LABEL`, "Needs attention"

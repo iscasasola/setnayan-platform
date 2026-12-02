@@ -103,7 +103,7 @@ export function HomeCoverBand({
             {/* A presigned R2 URL or the theme's public still — a plain <img>: the signing host is not in the next/image allowlist. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={ground.src} alt="" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
-            <span className="absolute inset-0 block" style={{ background: ground.scrim }} />
+            <span data-home-cover-scrim="" className="absolute inset-0 block" style={{ background: ground.scrim }} />
           </span>
         ) : null}
         <div className={`relative min-w-0 ${card ? 'flex-1' : ''} ${gear && !card ? 'pr-[54px]' : ''} transition-[opacity,transform] duration-[var(--sn-dur-control)] ease-sn group-data-[collapsed]/cover:-translate-y-2.5 group-data-[collapsed]/cover:opacity-0 motion-reduce:transition-none motion-reduce:group-data-[collapsed]/cover:translate-y-0`}>

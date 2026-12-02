@@ -65,7 +65,7 @@ export const STAGE_ITEM_BUTTON =
  * so the face TRAVELS from one tool to the next — and changes WIDTH as it goes, to the word it lands on. ONE colour,
  * as every pill selector: the accent under a white word when a tool is on, grey words when off.
  */
-export const STAGE_TOOL_PILL = 'group/seg relative flex h-11 min-w-0 flex-1 items-center rounded-full border border-[var(--sp-line)] bg-white';
+export const STAGE_TOOL_PILL = 'group/seg relative flex h-11 min-w-0 flex-1 items-center rounded-full border border-[var(--sp-line)] bg-[var(--sp-paper)]';
 /**
  * One of the four — 44 px tall to the thumb (`h-11`), never narrower than 44 (`min-w-11`), its pill clipped 3 px
  * inside (a transparent border — `STAGE_TOOL_INSET` tells the thumb the same 3 px). It paints the pill itself until
@@ -191,10 +191,12 @@ export const SP_STYLE_PANE = 'flex h-full min-h-0 flex-col gap-[var(--sp-rg)] ov
  * band and the picked card's ring and top corners were cut): the cards start one gap (`--sp-rg`) under the band, as
  * every row stands one gap from the next — `STAGE_STRIP_RING_PX` of it is the strip's own padding, which is the room
  * the ring is drawn in; below, the strip reaches the same 4 px into the gap under it. So the ring is whole all round.
+ * 📏 THE FIRST CARD STANDS AT THE GUTTER (owner screenshot 2 Dec 2026, #76): the strip is edge to edge to swipe, but
+ * its padding (and scroll padding) puts the first and last card on the toolbar’s own 10 px gutter, never on the glass edge.
  */
 export const STAGE_STRIP_RING_PX = 4;
 export const SP_STYLE_STRIP =
-  '-mx-[10px] -mb-1 mt-[calc(var(--sp-rg)_-_4px)] flex min-h-0 min-w-0 flex-1 snap-x snap-mandatory items-stretch gap-2 overflow-x-auto overflow-y-hidden py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden';
+  '-mx-[10px] -mb-1 mt-[calc(var(--sp-rg)_-_4px)] flex min-h-0 px-[10px] scroll-px-[10px] min-w-0 flex-1 snap-x snap-mandatory items-stretch gap-2 overflow-x-auto overflow-y-hidden py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden';
 /**
  * A card: the phone-shaped frame at the strip's height (its width follows, 3 : 4), white, a hairline round it, its
  * picture over its name. Picked, it wears the picture tile's ONE ring (`SP_BG_TILE_FACE`, owner-approved: 2 px of the
@@ -322,7 +324,7 @@ export const SP_PHASE =
 /** The 3 px `SP_PHASE` keeps clear around its face (its `border-[3px]`) — what the thumb is laid inside. */
 export const SP_PHASE_INSET = 3;
 /** A labelled dropdown row (prototype `.dd`: white pill, the small caps label, the value, a gold chevron). */
-export const SP_DD = 'relative flex h-11 min-w-0 flex-1 items-center rounded-full bg-white pl-[14px] ring-1 ring-inset ring-[var(--sp-line)]';
+export const SP_DD = 'relative flex h-11 min-w-0 flex-1 items-center rounded-full bg-[var(--sp-paper)] pl-[14px] ring-1 ring-inset ring-[var(--sp-line)]';
 /** The small caps word before a dropdown's value (prototype `.dd small`). */
 export const SP_DD_LABEL = 'max-w-[48%] shrink-0 truncate text-[9.5px] font-bold uppercase tracking-[0.1em] text-[var(--sp-mute)]';
 /**
@@ -346,7 +348,7 @@ export const SP_SWATCH_FACE = 'sn-press-ring relative block h-8 w-8 shrink-0 ove
 /** The picked circle: a gap of the panel's ground, then the accent (never a colour written here). */
 export const SP_SWATCH_ON = '!shadow-[0_0_0_2px_var(--sp-page),0_0_0_4px_rgb(var(--sn-accent))]';
 /** "+" — any colour: a dashed circle, its mark in the accent (the mark that says "you can tap this"). */
-export const SP_SWATCH_MORE = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-dashed border-[var(--sp-line2)] bg-white text-[16px] font-semibold leading-none text-sn-accent';
+export const SP_SWATCH_MORE = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-dashed border-[var(--sp-line2)] bg-[var(--sp-paper)] text-[16px] font-semibold leading-none text-sn-accent';
 /** A layout card (prototype `.lcard`: 62% wide, the real miniature 104 px, its name 18 px). */
 export const SP_LAYOUT_CARD = 'sn-press flex h-32 w-[62%] shrink-0 snap-center flex-col items-stretch gap-1.5 text-left';
 /** The picture's height in a look card (`h-[104px]`). */
@@ -388,16 +390,16 @@ export const SP_LOOK_MARK = 'flex h-[18px] w-0 min-w-full items-center justify-c
 
 /** A pill in Background's third row (Gallery ▸ · Upload ◆) — a `.dd` that opens a sheet. */
 export const SP_PILL_BUTTON =
-  'sn-press flex h-11 min-w-0 flex-1 items-center gap-1.5 rounded-full border border-[var(--sp-line)] bg-white pl-[14px] pr-3 text-left text-[14px] font-medium text-[var(--sp-ink)]';
+  'sn-press flex h-11 min-w-0 flex-1 items-center gap-1.5 rounded-full border border-[var(--sp-line)] bg-[var(--sp-paper)] pl-[14px] pr-3 text-left text-[14px] font-medium text-[var(--sp-ink)]';
 /** ‹ › beside a row (Order) — prototype `.r2 .nb`. */
 export const SP_STEP_BUTTON =
-  'sn-press inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--sp-line)] bg-white text-[var(--sp-ink)] disabled:opacity-35';
+  'sn-press inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--sp-line)] bg-[var(--sp-paper)] text-[var(--sp-ink)] disabled:opacity-35';
 /** The keyboard's bar while typing on the page (prototype `#kbd .kbar`): "Typing · Names" · Done. */
-export const SP_KEY_BAR = 'flex h-11 shrink-0 items-center justify-between border-t border-[var(--sp-line)] bg-white pl-[14px] pr-2 text-[13px] font-semibold text-[var(--sp-ink2)]';
+export const SP_KEY_BAR = 'flex h-11 shrink-0 items-center justify-between border-t border-[var(--sp-line)] bg-[var(--sp-paper)] pl-[14px] pr-2 text-[13px] font-semibold text-[var(--sp-ink2)]';
 /** The same bar when it is FIXED to the screen above the keyboard (edge to edge): its gutters never fall under a
  *  side safe area — `max(the bar's own, the inset)`, each side on its own (iPhone Duo points 21 · 23; held by
  *  lib/every-bar-clears-the-side-insets.test.ts). Identical to `SP_KEY_BAR` wherever the insets are 0. */
-export const SP_KEY_BAR_FIXED = 'flex h-11 shrink-0 items-center justify-between border-t border-[var(--sp-line)] bg-white pl-[max(14px,var(--sn-safe-l))] pr-[max(0.5rem,var(--sn-safe-r))] text-[13px] font-semibold text-[var(--sp-ink2)]';
+export const SP_KEY_BAR_FIXED = 'flex h-11 shrink-0 items-center justify-between border-t border-[var(--sp-line)] bg-[var(--sp-paper)] pl-[max(14px,var(--sn-safe-l))] pr-[max(0.5rem,var(--sn-safe-r))] text-[13px] font-semibold text-[var(--sp-ink2)]';
 export const SP_KEY_DONE = 'sn-press inline-flex h-11 items-center px-1';
 
 /** Every class string a tap lands on, by name — the guard walks them all. */

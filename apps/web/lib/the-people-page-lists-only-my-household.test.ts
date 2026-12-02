@@ -70,8 +70,10 @@ test('🔴 Create Event offers only MY loved ones — never an admin-visible str
 });
 
 test('🔴 the Events board counts MY loved ones — never a bare platform-wide count', () => {
+  // 2 Dec 2026 (simpler My Home): the full Events board — the only Home code that counted dependents — is retired, so
+  // Home reads none today. Should Home count them again, the count must still go through the rule.
   const at = BOARD.indexOf("from('dependents')");
-  assert.ok(at > 0, 're-anchor: the board no longer reads dependents');
+  if (at < 0) return;
   const block = BOARD.slice(at, at + 900);
   assert.doesNotMatch(block, /count: 'exact'/, 'a bare count counts every dependent an admin can see');
   assert.match(block, /myLovedOnes\(/, 'the count skips the rule');

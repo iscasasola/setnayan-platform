@@ -296,6 +296,21 @@
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
+/* An event row's meta line is split in two: the lead (who · date) gives way first; the rest (· days · N need you)
+   never shrinks, so the count is never cut. */
+.split {
+  display: flex;
+  min-width: 0;
+}
+.lead {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.need {
+  flex: none;
+  white-space: pre; /* keeps the " · " before the count: a flex item's leading space would collapse */
+}
 .em {
   font-style: normal;
   font-weight: 600;

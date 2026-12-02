@@ -1127,19 +1127,16 @@ export const TOURS: Record<TourKey, TourDefinition> = {
   customer_account_bar_v2: {
     key: 'customer_account_bar_v2',
     label: 'Your events and the account bar',
-    blurb: 'The Planning and Worth planning shelves, then Home, People, Memories, Discover and Switch to.',
+    blurb: 'Your events in one list, then Home, People, Memories, Discover and Switch to.',
     slides: [],
     spotlight: {
       steps: [
+        // 🏠 Simpler My Home (2 Dec 2026): the board's Planning and Worth planning shelves became ONE list, Yours; Worth
+        // planning moved inside its Show & sort sheet (drawing frame 3), so it is no longer a stop of its own.
         {
           anchor: 'events-planning',
-          title: 'Planning',
-          body: 'Every event you run or are invited to, soonest first. Tap one to open it.',
-        },
-        {
-          anchor: 'events-worth',
-          title: 'Worth planning',
-          body: 'Birthdays and other days that come around. Nothing here is an event yet.',
+          title: 'Yours',
+          body: 'Every event you run, help with or are invited to, soonest first. Tap one to open it. The sliders show, sort and find them.',
         },
         // 🏠 HOME · PEOPLE · MEMORIES · DISCOVER (owner 2 Dec 2026, "MY HOME SIMPLER: YES TO ALL 10"): the bar's four
         // tabs, walked in the bar's order. The retired "Events ▾" sections stop (`home-segments`) is gone with its picker.

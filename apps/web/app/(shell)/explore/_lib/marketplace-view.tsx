@@ -3913,11 +3913,11 @@ export async function MarketplaceView({
             mode only (catalog mode has its own landing chrome). */}
         <div className="mt-4">
           {filters.offSeason ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-300/60 bg-sky-50 px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-info-300/60 bg-info-50 px-4 py-3">
               <p className="inline-flex items-center gap-2 text-sm text-ink/80">
                 <Snowflake
                   aria-hidden
-                  className="h-4 w-4 text-sky-600"
+                  className="h-4 w-4 text-info-600"
                   strokeWidth={1.75}
                 />
                 <span>
@@ -3936,7 +3936,7 @@ export async function MarketplaceView({
           ) : (
             <Link
               href={buildHref(filters, { offSeason: true, page: 1 })}
-              className="inline-flex items-center gap-2 rounded-full border border-sky-300/60 bg-sky-50 px-4 py-2 text-sm font-medium text-sky-800 transition-colors hover:border-sky-400 hover:bg-sky-100"
+              className="inline-flex items-center gap-2 rounded-full border border-info-300/60 bg-info-50 px-4 py-2 text-sm font-medium text-info-800 transition-colors hover:border-info-400 hover:bg-info-100"
             >
               <Snowflake aria-hidden className="h-4 w-4" strokeWidth={1.75} />
               Off-season savings
@@ -4226,7 +4226,7 @@ function ReadsResults({ hits, query }: { hits: ReadHit[]; query: string }) {
           <li key={h.href}>
             <Link
               href={h.href}
-              className="block h-full rounded-2xl border border-ink/10 bg-white/60 p-4 transition hover:border-terracotta/40 hover:bg-white"
+              className="block h-full rounded-2xl border border-ink/10 bg-raised/60 p-4 transition hover:border-terracotta/40 hover:bg-raised"
             >
               <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-terracotta">
                 {h.tag}
@@ -4329,8 +4329,8 @@ function EmptyState({
   // the rest of their search.
   if (filters.offSeason) {
     return (
-      <div className="mt-8 rounded-2xl border border-dashed border-sky-300/60 bg-sky-50/60 p-10 text-center">
-        <p className="font-mono text-[11px] uppercase tracking-[0.25em] text-sky-700">
+      <div className="mt-8 rounded-2xl border border-dashed border-info-300/60 bg-info-50/60 p-10 text-center">
+        <p className="font-mono text-[11px] uppercase tracking-[0.25em] text-info-700">
           Off-season savings
         </p>
         <p className="mt-3 text-base font-medium text-ink">

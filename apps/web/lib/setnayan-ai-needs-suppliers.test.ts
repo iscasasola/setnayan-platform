@@ -151,15 +151,26 @@ const OFFER_SITES = [
   'app/onboarding/[type]/_components/generic-onboarding.tsx', // the generic wizard's mount
   'app/onboarding/simple/actions.ts', // the simple commit
   'app/onboarding/_shared/commit-event.ts', // the generic commit
-  'app/dashboard/[eventId]/page.tsx', // Home: comeback card · Next card · Your services row
+  'app/dashboard/[eventId]/page.tsx', // Home: comeback card · Next card · Your services row (asked by its Today reader)
+  'lib/event-today-read.server.ts', // Home's Today reader: the AI offer, the Next card and the services row it composes
   'app/dashboard/[eventId]/vendors/page.tsx', // the Suppliers page's Unlock banner
   'app/dashboard/[eventId]/_components/event-dashboard.tsx', // the free venue-shortlist upsell
   'lib/event-hub-tool-services.server.ts', // Hub › Tools' service tiles — Today's "Your services" cards, moved (1 Dec 2026)
 ] as const;
 
+/**
+ * A site whose offer is read for it by another file — the event page draws the comeback card from the offer its one
+ * Today reader resolved (`todayRaw.ai`), and that reader asks `setnayanAiOffered` before it resolves any offer.
+ */
+const ASKED_BY: Partial<Record<(typeof OFFER_SITES)[number], { file: string; takes: RegExp }>> = {
+  'app/dashboard/[eventId]/page.tsx': { file: 'lib/event-today-read.server.ts', takes: /\} = todayRaw\.ai;/ },
+};
+
 test('every named offer site calls setnayanAiOffered( — in code, not a comment', () => {
   for (const f of OFFER_SITES) {
-    assert.match(code(f), /\bsetnayanAiOffered\(/, `${f} offers Setnayan AI without asking setnayanAiOffered`);
+    const by = ASKED_BY[f];
+    if (by) assert.match(code(f), by.takes, `${f} no longer takes its offer from ${by.file}`);
+    assert.match(code(by?.file ?? f), /\bsetnayanAiOffered\(/, `${f} offers Setnayan AI without asking setnayanAiOffered`);
   }
 });
 

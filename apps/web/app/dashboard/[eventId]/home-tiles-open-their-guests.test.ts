@@ -168,7 +168,10 @@ test('1 · COMING opens the list filtered to coming, NO REPLY to no reply, CAN\'
 });
 
 test('3 · the page hands Home the Guests list\'s own counts — one rosterStats call', () => {
-  const page = stripComments(readFileSync(join(HERE, 'page.tsx'), 'utf8'));
+  // Home = the page + the event's one Today reader (`lib/event-today-read.server.ts`).
+  const page =
+    stripComments(readFileSync(join(HERE, 'page.tsx'), 'utf8')) +
+    stripComments(readFileSync(join(HERE, '..', '..', '..', 'lib', 'event-today-read.server.ts'), 'utf8'));
   assert.match(page, /const homeRoster = rosterStats\(guests\);/, 'Home does not read the Guests list\'s own counts');
   assert.match(
     page,

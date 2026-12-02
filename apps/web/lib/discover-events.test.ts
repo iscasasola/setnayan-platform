@@ -166,8 +166,8 @@ test('connected outranks follow on a card with two of your people', () => {
   assert.equal(s.people[0]!.relation, 'connected');
 });
 
-test("YOUR OWN public event joins your people's shelf — merged soonest first, once; a stranger's private one never does", () => {
-  // Owner 2026-10-08: "include your own account there."
+test("your OWN events never list — Discover is everything else (owner 2 Dec 2026); a stranger's private one never does", () => {
+  // Owner 2 Dec 2026 ("DISCOVER IS 'EVERYTHING ELSE'"): retires the 2026-10-08 "include your own account there".
   const mine = ev({ event_date: '2026-11-15' });
   const minePrivate = ev({ event_date: '2026-10-10', landing_page_visibility: 'private' });
   const theirs = ev({ event_date: '2026-10-20' });
@@ -181,18 +181,16 @@ test("YOUR OWN public event joins your people's shelf — merged soonest first, 
   ]);
   const s = shelves([mine, theirs, strangerPrivate, minePrivate, mine], {
     hosts,
-    people: new Map([['u-ana', 'follow']]),
-    // The viewer is a member (host) of their own events — condition 6 must not hide them.
+    people: new Map([['u-ana', 'follow'], ['u-me', 'follow']]),
     members: new Set([mine.event_id, minePrivate.event_id]),
     viewerId: 'u-me',
   });
-  assert.deepEqual(s.people.map((c) => c.key), [theirs.event_id, mine.event_id]);
-  assert.equal(s.people.find((c) => c.key === mine.event_id)!.relation, 'you');
-  assert.equal(new Set(s.people.map((c) => c.key)).size, s.people.length, 'no duplicates');
+  assert.deepEqual(s.people.map((c) => c.key), [theirs.event_id]);
   const everywhere = [...s.people, ...s.world].map((c) => c.key);
-  assert.ok(!everywhere.includes(strangerPrivate.event_id));
-  assert.ok(!everywhere.includes(minePrivate.event_id));
-  assert.ok(!s.world.some((c) => c.key === mine.event_id), 'one event in one place');
+  for (const id of [mine.event_id, minePrivate.event_id, strangerPrivate.event_id]) assert.ok(!everywhere.includes(id));
+  // Held twice: even when the membership read misses it, an event the viewer hosts never lists.
+  const missed = shelves([mine, theirs], { hosts, people: new Map([['u-ana', 'follow']]), viewerId: 'u-me' });
+  assert.ok(![...missed.people, ...missed.world].some((c) => c.key === mine.event_id));
 });
 
 test('an event the viewer only ATTENDS (not hosts) still never lists', () => {

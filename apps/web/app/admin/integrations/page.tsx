@@ -18,6 +18,7 @@ import { TestResendButton } from './_components/test-resend-button';
 import { SecretCard } from './_components/secret-card';
 import { OAuthCard } from './_components/oauth-card';
 import { MayaCard } from './_components/maya-card';
+import { MayaVaultCard } from './_components/maya-vault-card';
 import { BuildTimeStatus } from './_components/build-time-status';
 import { KnownHashCard } from './_components/known-hash-card';
 import { getKnownHashIntegrationStatus } from '@/lib/known-hash-match';
@@ -26,6 +27,7 @@ import {
   OAUTH_INTEGRATIONS,
   SOCIAL_INTEGRATIONS,
   MAYA_INTEGRATION,
+  MAYA_VAULT_INTEGRATION,
   getOAuthIntegration,
   getSecretIntegration,
 } from '@/lib/integrations/registry';
@@ -38,6 +40,7 @@ import { siteOrigin } from '@/lib/site-origin';
 import { routes } from '@/lib/routes';
 import { mayaWebhookNotice } from '@/lib/maya-checkout';
 import { readMayaSwitchMeasured } from '@/lib/maya-checkout.server';
+import { readMayaVaultSwitchMeasured } from '@/lib/maya-vault.server';
 // Integration Activation Console.
 //
 // Lets an admin turn integrations on WITHOUT a Vercel redeploy: secrets stored
@@ -71,7 +74,7 @@ export default async function AdminIntegrationsPage({
 
   const admin = createAdminClient();
   // 💳 "Payers see Maya" — read honestly: a refused read is said on the card, never drawn as Off.
-  const mayaSwitch = await readMayaSwitchMeasured(admin);
+  const [mayaSwitch, vaultSwitch] = await Promise.all([readMayaSwitchMeasured(admin), readMayaVaultSwitchMeasured(admin)]);
   const [secretRes, settingsRes, presence, knownHashStatus] = await Promise.all([
     admin
       .from('platform_integration_secrets')
@@ -464,6 +467,15 @@ export default async function AdminIntegrationsPage({
           webhookNotice={mayaWebhookNotice(mayaWebhooks)}
           payersSeeMaya={mayaSwitch.enabled}
           payersSeeMayaUnread={mayaSwitch.readFailed}
+        />
+        {/* 💳 Maya Vault — saved cards for maker auto-renew (owner 2026-12-01, 723109bc). Off until Maya issues the keys. */}
+        <MayaVaultCard
+          publicInDb={secretPresence[MAYA_VAULT_INTEGRATION.publicKeyColumn] ?? false}
+          secretInDb={secretPresence[MAYA_VAULT_INTEGRATION.secretKeyColumn] ?? false}
+          publicInEnv={Boolean(process.env[MAYA_VAULT_INTEGRATION.publicKeyEnv])}
+          secretInEnv={Boolean(process.env[MAYA_VAULT_INTEGRATION.secretKeyEnv])}
+          enabled={vaultSwitch.enabled}
+          unread={vaultSwitch.readFailed}
         />
       </section>
 

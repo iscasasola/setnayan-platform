@@ -39,6 +39,7 @@
  * Pure + input-only so the ordering rules are testable without a database.
  */
 
+import { VERIFY_WINDOW_WORDS } from '@/lib/verify-queue';
 import { SERVICE_MAKER_HREF } from './service-picker-anchor';
 import { formatCount } from '@/lib/format-number';
 import { INSPIRATION_LIBRARY_HREF, INSPIRATION_LIBRARY_ROW } from './inspiration-library-entry';
@@ -126,6 +127,11 @@ export type FirstStepsInput = {
   outsideCount?: number;
   /** Admin's decision reason when the application came back rejected. */
   rejectionReason?: string | null;
+  /**
+   * 🎫 The ticket and place in line while the papers wait (owner 2 Dec 2026 — `lib/verify-queue.ts`). Absent / null =
+   * not waiting or not read; the row then says the window alone.
+   */
+  queueWords?: string | null;
   /**
    * 🌱🖼 "Add to the inspiration library" as a COUNTED step (prototype `supplier_personal_invite_2026-10-23` frame
    * B6, owner-approved) — present only when the shop's trades supply a part (`moodboardLibraryAccessForProfile`,
@@ -267,7 +273,7 @@ export function buildFirstStepsRail(input: FirstStepsInput): FirstStepsRail {
         docsStatus === 'rejected'
           ? `Setnayan sent your papers back${rejectionReason ? `: ${rejectionReason}` : '.'} Fix what's noted and send them again.`
           : underReview
-            ? 'Sent. Setnayan checks these within 5 working days and confirms.'
+            ? (input.queueWords ?? `Sent. Setnayan checks these in ${VERIFY_WINDOW_WORDS} and confirms.`)
             : 'DTI/SEC · BIR · permit · Setnayan checks them, then you get the Verified check.',
       href: '/vendor-dashboard/profile#docs',
       cta: docsStatus === 'rejected' ? 'Send them again' : 'Send documents',

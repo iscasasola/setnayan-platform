@@ -180,7 +180,11 @@ test('7 · K1 no "Booked" heading · K2 a pill only when it says more · K3 "Use
   assert.equal(pillSaysMore({ text: 'Booked', tone: 'ok' }), false);
   assert.equal(pillSaysMore({ text: 'Payment not received', tone: 'warn' }), true);
   // 2 → 1 on 2026-11-27: the greyed sample rows (`BookedRowsExample`) left with the Example look (owner R3).
-  assert.equal((row.match(/pillSaysMore\(/g) ?? []).length, 1, 'K2: a row draws its pill without the rule');
+  // 🔁 2 Dec 2026 (owner's phone, "Waiting for your first payment" twice): the row draws its pill through
+  // `bookedPillShows`, which runs `pillSaysMore` first and then stands the first-payment pill down beside its Next line.
+  assert.equal((row.match(/bookedPillShows\(row\.pill, n\)/g) ?? []).length, 1, 'K2: a row draws its pill without the rule');
+  const src = stripComments(readFileSync(join(process.cwd(), 'lib', 'booked-rows.ts'), 'utf8'));
+  assert.match(src, /export function bookedPillShows\([^]*?\n  if \(!pillSaysMore\(pill\)\) return false;/, 'K2: the one-saying rule skips pillSaysMore');
   assert.match(row, /className=\{`\$\{PILL\} bg-sn-accent\/10 text-sn-accent`\}>\{WAITING_PILL\}/, 'K2: the waiting pill is gone');
   // K3 — one line, no chips.
   const feeds = row.slice(row.indexOf('data-booked-feeds=""'), row.indexOf('data-booked-feeds=""') + 200);

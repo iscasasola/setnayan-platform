@@ -205,6 +205,7 @@ import { GuestsFilterSheet } from './guests-filter-sheet';
 import { FIVE_WORD_MODEL, invitedKeyMatches, invitedOptions, invitedTally, invitedTallyLine, resolveInvitedKey, type InvitedModel } from '@/lib/guest-invited-model';
 import { paxFilterMatches, type PaxListService, type PaxPick } from '@/lib/guest-pax-filter';
 import { ReplyPushAsk } from './reply-push-ask';
+import { NoticeSlot } from '@/app/_components/notices/notices';
 
 
 export type GuestsScreenProps = {
@@ -2385,6 +2386,12 @@ export function GuestsScreen(props: GuestsScreenProps) {
         </div>
         </div>
 
+        {/* 🔔 THIS PAGE'S TOP SLOT, under the pinned row — never above it, where the fixed row hid the question and
+            left "Yes · Not now" orphaned over an empty gap (owner's phone, 2 Dec 2026). The layout's slot stands down
+            on Guests (`event-notice-top.tsx`). */}
+        <div data-guests-notice-top="">
+          <NoticeSlot place="top" className="mb-3" />
+        </div>
         {measured && !makerView ? (
           <>
             <div className={`${styles.summary} ${styles.rise}`} ref={stripRef} data-roster-counts="" data-tour="guests-counts">

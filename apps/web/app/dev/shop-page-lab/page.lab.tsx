@@ -173,6 +173,7 @@ function LabCard({ sample }: { sample: boolean }) {
 function LabShelf() {
   const shop = (name: string, slug: string, folderLabel: string, city: string, isDemo: boolean) => ({
     href: `/${slug}`,
+    vendorProfileId: `lab-${slug}`,
     name,
     folderLabel,
     city,

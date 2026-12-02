@@ -225,7 +225,8 @@ const PRIVATE_UPLOADERS: Record<string, number> = {
   // doc_uploads (lib/paper-intake.server.ts, folder-pinned by vendorVerificationDocPolicy) and the reader is
   // openApplicationDocument (admin, 120 s attachment link) — exactly verify-pairs.tsx's reader.
   'app/vendor-dashboard/shop/_components/paper-upload-place.tsx': 1, // vendor-verification → doc_uploads
-  'app/vendor-dashboard/shop/_components/docs-body.tsx': 2, // vendor-verification → doc_uploads
+  // docs-body.tsx left this list 2 Dec 2026: the portfolio and single-file upload cards are gone from the papers page
+  // (owner: "no need for the portfolio samples, no need client reference"); its one upload place is paper-upload-place.
   'app/vendor-dashboard/payment-options/_components/add-payment-method.tsx': 1, // thread-files → vendor_payment_methods.qr_r2_key
   'app/dashboard/[eventId]/pabuya/_components/pabuya-manager.tsx': 1, // thread-files → event_egift_methods.qr_r2_key
   // Studio › E-Gifts › Add your QR (step 4c, 2026-10-07) — the SAME column and

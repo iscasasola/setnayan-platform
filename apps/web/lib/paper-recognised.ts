@@ -83,9 +83,12 @@ export function testMarkerOn(model: ModelPaperRead): string | null {
   return null;
 }
 
-/** The permit's year when it prints one ("Business Permit 2026", "valid for the year 2026") — read off what was read. */
+/**
+ * The permit's year when the reader saw one in its title ("Business Permit 2026", "valid for the year 2026") — from
+ * the reader's own `read_as` sentence only. Never from the permit NUMBER: "2026-0042" is a serial, not a validity.
+ */
 export function permitYear(m: ModelPaperRead): string | null {
-  for (const t of [m.readAs, m.registrationNumber, ...(m.markings ?? [])]) {
+  for (const t of [m.readAs]) {
     const hit = /\b(20\d{2})\b/.exec(t ?? '');
     if (hit) return hit[1]!;
   }

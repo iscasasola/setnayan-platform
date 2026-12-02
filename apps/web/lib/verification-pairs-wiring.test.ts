@@ -91,8 +91,9 @@ test('the screen renders the ONE upload place (design v10), and the standalone r
     !/name="registration_number"/.test(read(PLACE)),
     'a typed registration-number box is back on the upload place — the number comes off the paper',
   );
-  // The optional slots are DERIVED, never hand-listed.
-  assert.match(body, /VENDOR_DOC_SLOTS\.filter\(\(s\) => !PAIR_SLOT_KEYS\.has\(s\.key\)\)/);
+  // Retargeted 2 Dec 2026 (owner: "no need for the portfolio samples, no need client reference, but yes on the social
+  // media"): the page asks for ONE optional item now, and it is still FOUND in the shipped slot list, never re-typed.
+  assert.match(body, /VENDOR_DOC_SLOTS\.find\(\(s\) => s\.key === 'social_media'\)/);
 });
 
 test('what was read is shown READ-ONLY — the only typed box is the form after the third try', () => {

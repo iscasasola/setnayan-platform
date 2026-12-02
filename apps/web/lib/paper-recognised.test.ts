@@ -72,7 +72,9 @@ const FAKES: Array<{ name: string; slot: ReadableSlotKey; text: string; why: Reg
   { name: 'a DTI certificate with no owner and no validity', slot: 'dti_certificate', text: swap(GENUINE.dti, { owner_name: null, expiration_date: null }), why: /missing the owner's name, the valid-until date/ },
   { name: 'a BIR 2303 with no RDO code and no address', slot: 'bir_2303', text: swap(GENUINE.bir, { rdo: null, address: null }), why: /missing the business address, the RDO code/ },
   { name: 'a BIR 2303 whose "TIN" is not a TIN', slot: 'bir_2303', text: swap(GENUINE.bir, { registration_number: 'OR-88812' }), why: /missing the TIN/ },
-  { name: "a Mayor's Permit with no permit number and no validity", slot: 'mayors_permit', text: swap(GENUINE.lgu, { registration_number: null, expiration_date: null }), why: /missing the permit number, the valid-until date/ },
+  // Retargeted 2 Dec 2026 (owner: "each city has a different mayors permit"): the permit NUMBER is printed on some
+  // layouts and not others, so it is no longer required — the permit is held only for a missing year / validity.
+  { name: "a Mayor's Permit with no permit number and no validity", slot: 'mayors_permit', text: swap(GENUINE.lgu, { registration_number: null, expiration_date: null }), why: /missing the year or the valid-until date/ },
   // An issuer that is not the government body for that type.
   { name: 'a "DTI certificate" issued by a printing shop', slot: 'dti_certificate', text: swap(GENUINE.dti, { issuer: 'Quickprint Document Services' }), why: /not issued by the DTI/ },
   { name: 'a "BIR 2303" issued by a review school', slot: 'bir_2303', text: swap(GENUINE.bir, { issuer: 'Tax Review Academy Inc.' }), why: /not issued by the BIR/ },

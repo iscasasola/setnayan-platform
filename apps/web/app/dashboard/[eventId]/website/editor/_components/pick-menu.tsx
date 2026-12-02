@@ -45,7 +45,7 @@ export function PickMenu({
     if (!b) return;
     const next = placePickList({
       button: b.getBoundingClientRect(), minWidth: menuMinWidth, prefer: opensUp ? 'above' : undefined,
-      listHeight: listRef.current?.scrollHeight ?? 0,
+      listHeight: listRef.current?.scrollHeight ?? 0, listWidth: listRef.current?.offsetWidth ?? 0,
       viewport: pickViewport(b, listRef.current),
     });
     setAt((prev) =>
@@ -53,6 +53,7 @@ export function PickMenu({
       prev.top === next.top &&
       prev.left === next.left &&
       prev.minWidth === next.minWidth &&
+      prev.maxWidth === next.maxWidth &&
       prev.maxHeight === next.maxHeight
         ? prev
         : next,
@@ -180,7 +181,7 @@ export function PickMenu({
               aria-label={label}
               aria-multiselectable={picked ? true : undefined}
               onKeyDown={onKeys}
-              style={{ position: 'fixed', top: at.top, left: at.left, minWidth: at.minWidth, maxHeight: at.maxHeight }}
+              style={{ position: 'fixed', top: at.top, left: at.left, minWidth: at.minWidth, maxWidth: at.maxWidth, maxHeight: at.maxHeight }}
               data-pick-side={at.side}
               data-pick-grid={grid || undefined}
               className="sn-m-pop bg-surface z-[95] overflow-y-auto overscroll-contain rounded-2xl p-1.5 shadow-[0_18px_40px_-18px_rgba(30,26,18,.45)]"

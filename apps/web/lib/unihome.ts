@@ -9,32 +9,20 @@
  * share the full board's membership reads and landing rule). Every field that came from a read can be `null` or
  * 'unread' = "couldn't read": the view then says so — never 0, never an empty that reads as "none".
  *
- * The Unihome v5 jump constants below stay only for the old `#part` doors that still point here; the list forwards
- * them (`yoursFromHash`, and People · Memories · Discover go to their own pages).
+ * Only the old `#part` anchors of Unihome v5 remain (`UnihomePart`, `unihomeHref`), for the ☰ doors that still carry
+ * them; the list forwards them (`yoursFromHash`, and People · Memories · Discover go to their own pages).
  */
 import type { SceneCover } from '@/lib/event-poster';
 import type { EventStance } from '@/lib/event-board';
 import { DISCOVER_HREF } from '@/lib/discover-href';
 import { MEMORIES_HOME, PEOPLE_HOME } from '@/lib/home-segments';
 
-/** The six jump icons, in page order. `you` goes back to the top. */
-export const UNIHOME_JUMPS = ['you', 'events', 'shop', 'people', 'memories', 'discover'] as const;
-export type UnihomeJump = (typeof UNIHOME_JUMPS)[number];
-/** The five parts of the page (every jump but `you`) — their element ids, which the ☰ doors and the icons land on. */
-export type UnihomePart = Exclude<UnihomeJump, 'you'>;
-export const UNIHOME_PARTS: readonly UnihomePart[] = ['events', 'shop', 'people', 'memories', 'discover'];
-
-/** The element id "You" jumps back to — the top of Home. */
-export const UNIHOME_TOP_ID = 'you';
-
-export const UNIHOME_JUMP_WORD: Record<UnihomeJump, string> = {
-  you: 'You',
-  events: 'Events',
-  shop: 'Shop',
-  people: 'People',
-  memories: 'Memories',
-  discover: 'Discover',
-};
+/**
+ * The Unihome v5 part anchors (`/dashboard#events` · `#shop` · `#people` · `#memories` · `#discover`) that the ☰ doors
+ * still carry. The jump icons that drew them left Home with the simpler My Home (2 Dec 2026); the list forwards each
+ * anchor (`yoursFromHash`, `yoursPartDoor`).
+ */
+export type UnihomePart = 'events' | 'shop' | 'people' | 'memories' | 'discover';
 
 /** Home, at one part — the address every ☰ door and every "back to Home" uses. */
 export function unihomeHref(part?: UnihomePart): string {

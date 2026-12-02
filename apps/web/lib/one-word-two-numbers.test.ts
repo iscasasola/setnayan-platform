@@ -52,7 +52,7 @@ test('and it reuses the wording the product already has for this value', () => {
   );
 });
 
-test('home still reports its CHECKLIST share — the measure is pinned, not the wording', () => {
+test('home reports no planned share since the simpler My Home — the measure cannot drift from the event page', () => {
   /*
     🚨 THIS ASSERTION USED TO PIN THE LITERAL `${pct}% planned`, AND THAT MADE IT
     A GUARD AGAINST A FIX.
@@ -72,18 +72,14 @@ test('home still reports its CHECKLIST share — the measure is pinned, not the 
     original harm is fully covered, and a caption may change without asking this
     file's permission.
   */
+  /*
+    ⚖ RE-AIMED 2 Dec 2026 (simpler My Home, drawing `prototypes/my_home_simpler_2026-12-02/` map card: "20 of 94 done"
+    and "43 TASKS OVERDUE · 21%" → one number, "N need you"). Home no longer reports ANY planned share: the board's
+    ring went with the board. The harm this file exists for — two different measures wearing one word — is now held
+    by Home printing no share at all, plus the sibling test below (never the vendor-lock measure).
+  */
   const home = code(HOME);
-  assert.match(
-    home,
-    /const \[checklistByEvent|progressByEvent|pct/,
-    'home must still derive its own checklist figure',
-  );
-  assert.match(
-    home,
-    // Since 2026-11-01 the plan's done/total is the ONE list's To do count (the Checklist merged into Planning Stage).
-    /pct: Math\.round\(\(p\.done \/ p\.total\) \* 100\)/,
-    'and it must still be the plan’s done/total — the measure, not the caption',
-  );
+  assert.doesNotMatch(home, /Math\.round\(\(p\.done \/ p\.total\) \* 100\)|% planned|readPlanningProgress\(/, 'Home prints a planned share again — which measure is it, and does the event page agree?');
 });
 
 test('the two still read DIFFERENT sources, and that is the point', () => {

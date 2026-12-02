@@ -84,44 +84,23 @@ test('the empty state carries its door and never claims a zero', async () => {
   assert.match(html, /href="\/dashboard\/create-event"/);
 });
 
-test('Planning slices by the page, gates the tile on room, and mounts the pager', () => {
-  const src = launcher();
-  assert.match(
-    src,
-    /paginateCollection\(\s*upcoming\.length,\s*parseCollectionPage\(sp\.page\)\s*\)/,
-    'Planning no longer pages `upcoming` by ?page=',
-  );
-  assert.match(
-    src,
-    /upcoming\.slice\(planningPage\.from,\s*planningPage\.to\)/,
-    'Planning computes a page but no longer slices by it',
-  );
-  assert.match(
-    src,
-    /\{upcomingOnPage\.map\(\(event, i\)/,
-    'the Planning grid renders every card, not the page',
-  );
-  assert.doesNotMatch(
-    src,
-    /\{upcoming\.map\(\(event, i\)/,
-    'the Planning grid renders every card, not the page',
-  );
-  assert.match(
-    src,
-    /planningPage\.hasRoomForNewTile \? \(\s*<NewEventCard/,
-    'the dashed tile is no longer gated on the page having room',
-  );
-  assert.match(src, /<CollectionPager[\s\S]{0,120}label="Planning pages"/);
-  assert.match(src, /<CollectionEmptyState\b/, 'Planning lost its empty state');
-});
+/*
+  ⚖ RE-AIMED 2 Dec 2026 (simpler My Home, drawing `prototypes/my_home_simpler_2026-12-02/`). Home's Planning shelf —
+  the only page that wore this template's paging, dashed tile and empty state — is retired with the board: Home is now
+  ONE list (frame 1), the "New event" tile is removed (map card; 29 Nov C16b) and the empty list is frame 6 ("Plan your
+  first event", approved copy). The pager and empty-state pieces themselves are still executed above.
 
+  ⛔ RETIRED: "Planning slices by the page, gates the tile on room, and mounts the pager" — the Yours list does not page.
+  ✅ KEPT, on the Yours list: an empty list is never drawn off a read that did not complete.
+*/
 test('the empty state never says "no events" — the read behind it degrades to []', () => {
-  // `fetchUserEvents` returns [] on a refused read, and a person whose events
-  // have all finished also sees an empty Planning shelf. "No celebrations yet"
-  // (the prototype's line) would be false for both, so Planning's copy says what
-  // the shelf is for and how to start one.
-  const src = launcher();
-  const block = src.match(/<CollectionEmptyState[\s\S]{0,700}?\/>/)?.[0] ?? '';
-  assert.ok(block, 'could not find the empty state');
-  assert.doesNotMatch(block, /\bno (celebrations|events)\b|\bnothing\b|\bfirst event\b/i);
+  // A refused membership read leaves the list empty. The list must SAY it could not read — and only an account whose
+  // reads all came back draws the empty list ("Plan your first event").
+  const page = launcher();
+  assert.match(page, /counted: !refusedAny,/, 'Home no longer tells the list whether its reads came back');
+  const list = stripComments(readFileSync(join(HERE, '_components', 'yours-list.tsx'), 'utf8'));
+  const unread = list.indexOf('{!counted ? (');
+  const empty = list.indexOf('<div data-yours-empty="">');
+  assert.ok(unread > 0 && empty > unread, 'the empty list is drawn before (or without) the "couldn’t read" branch');
+  assert.match(list.slice(unread, empty), /Couldn’t read all your events just now/, 'a refused read draws no sentence');
 });

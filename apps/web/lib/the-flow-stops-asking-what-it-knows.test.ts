@@ -32,7 +32,10 @@ const CARRY = 'lib/onboarding/moment-handoff.ts';
 // `year-page-answers-created-or-not.test.ts` guards at the sending end — both
 // went red when the retirement left the affordance behind, which is exactly
 // what a two-ended guard is for.
-const YEAR = 'app/dashboard/(launcher)/_components/year-moments-list.tsx';
+// 🔁 2 Dec 2026 (simpler My Home): the Year list is retired; the Worth planning rows live in the Yours list's Show &
+// sort sheet, and Home hands each row its age.
+const YEAR = 'app/dashboard/(launcher)/_components/yours-show-sort.tsx';
+const HOME_PAGE = 'app/(hub)/dashboard/page.tsx';
 
 // ── 1 · the celebrant ──────────────────────────────────────────────────────
 test('when we know the celebrant, no empty box is rendered under the answer', () => {
@@ -87,7 +90,8 @@ test('🪤 the carried day is never poured into the anchor', () => {
 // ── 3 · the age ────────────────────────────────────────────────────────────
 test('the age the Year row printed is carried, not re-asked', () => {
   const year = read(YEAR);
-  assert.match(year, /age=\{m\.age \?\? null\}/, 'the Year row must hand over the age it shows');
+  assert.match(year, /age=\{w\.age\}/, 'the Worth planning row must hand over the age it knows');
+  assert.match(read(HOME_PAGE), /age: m\.age \?\? null,/, 'Home must hand each Worth planning row its age');
   const carry = stripComments(read(CARRY));
   assert.match(carry, /age: number \| null;/, 'the carry must have somewhere to put it');
   assert.match(carry, /isPlausibleAge/, 'an untrusted age must be dropped, never clamped');

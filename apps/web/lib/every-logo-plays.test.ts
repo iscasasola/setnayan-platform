@@ -387,7 +387,7 @@ test('6 · the door seals, the event chip and the hero render the PLAYING logo w
 
 test('6 · every page-level screen hands its "animation on" answer down', () => {
   const HANDS = {
-    'app/(hub)/dashboard/page.tsx': /markPlays=\{markPlays\}[\s\S]*plays=\{markPlays\}/,
+    // (2 Dec 2026, simpler My Home: Home's board cards drew the couple's logo; the Yours rows draw none, so Home left.)
     'app/dashboard/[eventId]/launch/_components/maker-made-once.tsx': /markPlays=\{markPlays\}/,
     'app/dashboard/[eventId]/layout.tsx': /eventMonogramPlays=\{railMarkPlays\}/,
     'app/dashboard/[eventId]/_components/event-rail-context.tsx': /plays=\{eventMonogramPlays \?\? eventMonogram\.plays\}/,

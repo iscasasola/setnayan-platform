@@ -163,6 +163,9 @@ function EventRow({ card }: { card: UnihomeEventCard }) {
   const invited = card.stance === 'invited';
   const phase = card.facts.phase;
   const days = phase === 'today' || phase === 'ahead' ? daysWord(card.daysLeft) : null;
+  // A CELEBRATED ROW IS NEVER SCORED (owner 2026-08-24, kept from the board): the day happened, so it carries no
+  // "N need you" — only an invited row is quieter. `a-celebrated-card-is-not-scored.test.ts`.
+  const scored = !invited && phase !== 'celebrated';
   const sub = (
     <span className={u.s}>
       {card.stance === 'helper' ? (
@@ -196,9 +199,9 @@ function EventRow({ card }: { card: UnihomeEventCard }) {
           <em className={u.em}>{days}</em>
         </>
       ) : null}
-      {!invited && typeof card.needYou === 'number' && card.needYou > 0 ? <Dot /> : null}
-      {!invited && card.needYou === 'unread' ? <Dot /> : null}
-      {!invited ? <NeedWords n={card.needYou} /> : null}
+      {scored && typeof card.needYou === 'number' && card.needYou > 0 ? <Dot /> : null}
+      {scored && card.needYou === 'unread' ? <Dot /> : null}
+      {scored ? <NeedWords n={card.needYou} /> : null}
     </span>
   );
   const face = (

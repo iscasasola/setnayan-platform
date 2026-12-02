@@ -93,7 +93,11 @@ test('2 · Home\'s sections: Events · People · Shop · Memories, Shop only for
   assert.equal(homeSegHref('events'), HOME_HREF, 'Events is Home itself, and keeps ?hub=1');
   const page = src('app/(hub)/dashboard/page.tsx');
   assert.match(page, /export default async function HomePage\(/, '/dashboard is no longer Home');
-  assert.match(page, /<HomeProfile[\s\S]*?>\s*\{body\}\s*<\/HomeProfile>/, 'Home no longer wraps the section in the profile');
+  // ⚖ RE-AIMED 2 Dec 2026 (simpler My Home, map card: "the tall profile head on Home, People and Memories" is removed).
+  // No section is wrapped in the profile head any more: People and Memories each draw their own top.
+  assert.doesNotMatch(page, /<HomeProfile\b/, 'a section is wrapped in the retired profile head again');
+  assert.match(page, /if \(seg === 'people'\) \{\s*return \(\s*<PeopleSegment/, 'People no longer answers its own `?seg=`');
+  assert.match(page, /if \(seg === 'memories'\) return <MemoriesSegment/, 'Memories no longer answers its own `?seg=`');
 });
 
 test('3 · the old pages forward to Home\'s sections, every parameter kept', () => {
@@ -191,11 +195,15 @@ test('5 · the pinned row is the one switch: no tabs, no big create button, the 
   // 🔁 2 Dec 2026 (MY HOME SIMPLER, answer 8): Memories is its own page — its picker holds no Home sections any more.
   const mem = src('app/dashboard/(account)/library/_components/memories-thumb.tsx');
   assert.doesNotMatch(mem, /homeSegOptions/, 'Memories\' picker lists Home\'s sections again');
+  // 🔁 Re-aimed 2 Dec 2026 (simpler My Home): the Events section's pinned row ("Events ▾ · ＋ Event") went with the full
+  // board (map card: the ▾ picker is retired; "Create an event" stays, floating). The rule kept: Home always has a way
+  // to start an event — now the Yours list's one main button.
   const page = src('app/(hub)/dashboard/page.tsx');
+  assert.doesNotMatch(page, /<HomePinnedRow\s+seg="events"/, 'the retired Events pinned row came back on Home');
   assert.match(
-    page,
-    /<HomePinnedRow\s+seg="events"[\s\S]*?action=\{\{ label: 'Event', ariaLabel: 'Create an event', href: '\/dashboard\/create-event'/,
-    'the Events row no longer carries "＋ Event"',
+    src('app/dashboard/(launcher)/_components/unihome.tsx'),
+    /<ActionButton href="\/dashboard\/create-event" tone="brand" main icon=\{<Plus aria-hidden \/>\} label="Create an event"/,
+    'Home no longer carries "Create an event"',
   );
 
   // The CollapsingTop option itself: a row at rest is live (never inert) and visible.

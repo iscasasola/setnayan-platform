@@ -860,7 +860,7 @@ function AddPeople({
       <p className="pt-4 text-sn-xs font-bold uppercase tracking-[0.1em] text-ink/60">Add people</p>
       <label className="input-field mt-2 flex min-w-0 items-center gap-2" data-seat-add-search="">
         <Search aria-hidden className="h-4 w-4 shrink-0 text-ink/60" strokeWidth={2} />
-        <input
+        <input // field-ok: the sheet's own search — it filters who is listed to seat, it is never an answer that is kept
           type="text"
           inputMode="search"
           enterKeyHint="search"

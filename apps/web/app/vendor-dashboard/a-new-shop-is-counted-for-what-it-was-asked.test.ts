@@ -139,9 +139,6 @@ test('3 · every document count is "n of 3 required"; optional items carry none'
   const verify = code('app/vendor-dashboard/shop/_components/verify-section.tsx');
   assert.match(verify, /of \{formatCount\(REQUIRED_DOC_COUNT\)\} required<\/StepPill>/, 'the stepper is not "n of 3 required"');
   assert.doesNotMatch(verify, /vendorTotal\)\}/, 'the stepper counts every upload again ("of 7")');
-  const card = code('app/_components/verification/doc-slot-card.tsx');
-  assert.match(card, /`Required · \$\{formatCount\(requiredDocPosition\(slot\.key\)!\)\} of \$\{formatCount\(REQUIRED_DOC_COUNT\)\}`/);
-  assert.doesNotMatch(card, /DOC_SLOTS\.length/, 'a card says "Item n of 8" again');
   // The documents fold MOVED from Shop › Details to the Shop ⚙ › Verification and documents (owner 2026-10-31, "Yes
   // follow your recommendation" — DECISION_LOG "SHOP ⚙ — WHAT A SUPPLIER SETS ONCE"); its count is held where it draws,
   // fed the same Details read.

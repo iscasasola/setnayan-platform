@@ -15,4 +15,7 @@ PR B of four (shell · Room · Tables · People). The drawing is specs `prototyp
 - **The 2D plan draws each sized part's footprint** (dashed, in metres) under its marker.
 - **Buffet** in the Room menu: a custom booth labelled "Buffet" (controller ruling, no migration). Its spot on the floor says "Buffet": a custom booth is called by its own label (`supplierSpots`).
 
+- **The Guests › Seats top row stays one line at 390 px while editing** (controller ruling, 3 Dec). While the plan is edited the row holds Guests|Seats · the save chip · Done · the seat-plan ⚙. Share, the Guests ⓘ and the Guests ⚙ step aside, and Done brings them back (the lens's `SeatsChannel.editing`; guard `lib/seat-plan-row-one-line.test.ts`).
+- **A booked supplier's booth in the Room step while editing:** a tap selects it, so it can be sized and moved, and its card is one press away (**Supplier** in its sheet). Outside editing a tap still opens the card.
+
 SPEC IMPACT: None. This builds the approved drawing on the columns the owner approved on 2 Dec.

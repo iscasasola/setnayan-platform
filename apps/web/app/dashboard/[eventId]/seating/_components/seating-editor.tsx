@@ -3483,7 +3483,8 @@ export function SeatingEditor({
     // 🏪 A supplier spot's chip says its name on a tap (drawing § 5) — to look at, so no editing lock is needed.
     if (roomOnly && tap.kind === 'booth') nameSpot(tap.id);
     // 🏪 2D is the room: a booth a booked supplier runs opens their card — to look at it, so no editing lock is needed.
-    if (roomOnly && tap.kind === 'booth' && booths.some((b) => b.booth_id === tap.id && boothHasSupplier(b))) {
+    // While the Room step is being edited it is a part like any other: a tap selects it (size, move), its card one press on.
+    if (roomOnly && !roomPartsEditing && tap.kind === 'booth' && booths.some((b) => b.booth_id === tap.id && boothHasSupplier(b))) {
       clearSelection();
       setBoothCardId(tap.id);
       return;
@@ -4384,7 +4385,7 @@ export function SeatingEditor({
           );
         }
       }
-    } else if (d && !d.moved && roomOnly && d.kind === 'booth' && booths.some((b) => b.booth_id === d.id && boothHasSupplier(b))) {
+    } else if (d && !d.moved && roomOnly && !roomPartsEditing && d.kind === 'booth' && booths.some((b) => b.booth_id === d.id && boothHasSupplier(b))) {
       // 🏪 2D is the room: a booth a booked supplier runs opens their card (the 3D walk's), not the booth's dock.
       clearSelection();
       setBoothCardId(d.id);
@@ -4868,6 +4869,8 @@ export function SeatingEditor({
      A booth a booked supplier runs opens the supplier card (the 3D walk's `BoothVendorCard`).
      🔒 lib/seats-2d-is-the-room.test.ts */
   const roomOnly = inGuests && !in3d && view === 'plan';
+  /** 🏪 The Room step while editing: a booked supplier's booth is a part to size and move (controller, 3 Dec). */
+  const roomPartsEditing = stepsOn && seatStep === 'room' && canEdit;
   /* 🪪 SEATS › LIST · ON THE CARDS (seat plan § 4.1): the table cards draw Faces (the default) or Names — picked in Show ⇅
      under "On the cards", remembered on this device only (a per-viewer convenience, never a saved setting). */
   const onSeatList = inGuests && !in3d && view === 'list';
@@ -6968,7 +6971,11 @@ export function SeatingEditor({
             onSetOfferings={(v) => setBoothOfferings(b.booth_id, v)}
           />
         );
-        mBody = (<>{partSizeDock('booth', b.booth_id)}{removeBtn}{doneBtn}</>);
+        // 🏪 A booked supplier's booth, selected while the Room step is edited: their card is one press from here.
+        const cardBtn = roomOnly && boothHasSupplier(b) ? (
+          <ActionButton tone="neutral" icon={Store} label="Supplier" onClick={() => setBoothCardId(b.booth_id)} data-seat-booth-card="" />
+        ) : null;
+        mBody = (<>{partSizeDock('booth', b.booth_id)}{cardBtn}{removeBtn}{doneBtn}</>);
       } else if (selM.kind === 'entrance') {
         glyph = <DoorOpen className="h-3.5 w-3.5 text-terracotta-700" />;
         name = entrance.kind === 'tunnel' ? 'Walk-through' : 'Entrance';
@@ -8709,13 +8716,16 @@ export function SeatingEditor({
       {shareMenuBody}
     </>
   );
+  /* 📏 ONE LINE AT 390 PX WHILE EDITING (controller, 3 Dec): Share, the Guests ⓘ and the Guests ⚙ step aside while the plan
+     is being edited (Done ends it and they come back); the seat-plan ⚙ stays. The Guests row hears it on the lens. */
+  const stepEditing = stepsOn && canEdit && !isVenue;
   const seatToolRounds =
     inGuests && lens?.toolsSlot
       ? createPortal(
           stepsOn ? (
             <SeatPlanToolRounds
               settings={seatSettings}
-              share={seatShare}
+              share={stepEditing ? undefined : seatShare}
               trailing={
                 /* 🪜 ONE edit control (controller, 3 Dec): editing starts on the first touch; this slot shows Done ONLY
                    while editing, and nothing otherwise. */
@@ -8775,8 +8785,8 @@ export function SeatingEditor({
   const registerSeats = inGuests ? lens?.registerSeats : undefined;
   useEffect(() => {
     if (!registerSeats) return;
-    registerSeats({ mode: studioView, setMode: (m) => pickPlanViewRef.current(m), show3D });
-  }, [registerSeats, studioView, show3D]);
+    registerSeats({ mode: studioView, setMode: (m) => pickPlanViewRef.current(m), show3D, editing: stepEditing });
+  }, [registerSeats, studioView, show3D, stepEditing]);
   /* 🗂 R4 · Guests › Seats' summary row — the Guests carousel's own cards (`view-summary-cards.tsx`), counted here from
      the plan this editor holds, never typed: the units (linked tables once), who is coming and seated, who is coming and
      still to seat (that count is the door to them). */

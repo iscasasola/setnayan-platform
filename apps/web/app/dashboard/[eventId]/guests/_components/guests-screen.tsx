@@ -454,6 +454,8 @@ export function GuestsScreen(props: GuestsScreenProps) {
      here through the lens (`registerSeats`), and a mode picked while the plan is not on screen waits for it. */
   const [seatMode, setSeatMode] = useState<SeatMode>(seatModeOf(seatAsked));
   const [seatShow3D, setSeatShow3D] = useState(process.env.NEXT_PUBLIC_SEATING_3D !== 'false');
+  /** 📏 The seat plan is being edited — the row keeps one line at 390 px: the ⓘ and the Guests ⚙ step aside until Done. */
+  const [seatEditing, setSeatEditing] = useState(false);
   /** 🎚 Guests redesign § 8 (20 Nov): "A place opens on the look you used last" — Guests' last look (List or Map). Seats'
       last look is `seatMode` itself, which the plan keeps while it is hidden. */
   const lastGuestLook = useRef<'list' | 'map'>(gviewAsked === 'map' ? 'map' : 'list');
@@ -469,8 +471,12 @@ export function GuestsScreen(props: GuestsScreenProps) {
   const seatWanted = useRef<SeatMode | null>(null);
   const registerSeats = useCallback((api: SeatsChannel | null) => {
     seatsApi.current = api;
-    if (!api) return;
+    if (!api) {
+      setSeatEditing(false);
+      return;
+    }
     setSeatShow3D(api.show3D);
+    setSeatEditing(api.editing === true);
     const want = seatWanted.current;
     seatWanted.current = null;
     if (want && want !== api.mode) api.setMode(want);
@@ -497,6 +503,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
   /** 🗺 Map, Seats › 2D and Seats › 3D are ALWAYS FULL SCREEN (`isFullScreenView`) — no ⤢, no toggle: the plan is the
    *  whole screen from under the top nav to the bottom nav (`.fullSurface`). */
   const fullView = isFullScreenView(gview, seatMode);
+  const editingSeats = gview === 'seats' && seatEditing;
   /** 📏 Seats › List owns its height (no page scroll), so it starts right under the pinned row (`.rowSurface`) — never
    *  under the page's own top spacing, which nothing would ever scroll into (owner 2026-10-30, "we want to use that
    *  space"). `startsUnderTheRow`. */
@@ -2370,8 +2377,8 @@ export function GuestsScreen(props: GuestsScreenProps) {
                 <ActionButton tone="neutral" icon={SquareCheck} label="Select" onClick={() => setSelectMode(true)} data-testid="guests-select" />
               ) : null}
             </span>
-            {props.info && !selectMode ? <span className="flex shrink-0" data-guests-info="">{props.info}</span> : null}
-            {setup ? (
+            {props.info && !selectMode && !editingSeats ? <span className="flex shrink-0" data-guests-info="">{props.info}</span> : null}
+            {setup && !editingSeats ? (
               <MenuSettingsButton menu="guests" open={settingsOpen} onOpenChange={openSettings} tour="guests-setup" line={guestsViews.includes('march') ? undefined : GUESTS_SHEET_NO_MARCH}>
                 <OpenMarchContext.Provider value={guestsViews.includes('march') ? openMarch : null}>
                   <PickWhoContext.Provider value={writesOff ? null : pickWho}>{setup}</PickWhoContext.Provider>

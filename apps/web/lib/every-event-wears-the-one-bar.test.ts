@@ -221,8 +221,13 @@ test('with More gone, every service keeps a door in every phase — the day’s 
   assert.match(first, /id="your-services"/, 'Your services has no address for a door to scroll to');
   // No Next card is on screen in any phase (owner-approved 2026-10-24) — one list, nothing stands down: the input
   // itself names no service (`next: 'plan'`).
-  assert.match(page, /const homeServiceRowAll = homeServices\(homeServicesInput\)/);
-  assert.match(page, /const homeServicesInput: Parameters<typeof homeServices>\[0\] = \{\s*next: 'plan',/);
+  // The services list is composed by the event's one Today reader (`composeEventToday`), which also turns the day's
+  // services into Today rows for the list the page draws and My Home counts.
+  const reader = code('lib/event-today-read.server.ts');
+  assert.match(page, /homeServiceRowAll,[\s\S]*?\} = composeEventToday\(todayRaw\)/, 'the page does not take its services from the Today reader');
+  assert.match(reader, /const homeServiceRowAll = homeServices\(homeServicesInput\)/);
+  assert.match(reader, /const homeServicesInput: Parameters<typeof homeServices>\[0\] = \{\s*next: 'plan',/);
+  assert.match(reader, /day: eventDayRows\(\{ eventId, services: homeServiceRowAll, isDay, liveController: liveStudioRoamEnabled\(\) \}\)/, 'the reader does not turn the day’s services into rows');
   const summary = code('app/dashboard/[eventId]/_components/after/finished-event-summary.tsx');
   assert.match(summary, /href=\{`\$\{base\}#your-services`\}/, 'the after summary’s services card points at the retired More again');
 });

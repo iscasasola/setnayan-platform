@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState } from 'react';
 import Link from 'next/link';
-import { ChevronRight, ExternalLink, Eye, Gem, Gift, type LucideIcon, Music, Palette, PenTool, Plus, Printer, Radio, Share, Sparkles, Video, BookHeart } from 'lucide-react';
+import { ChevronRight, ExternalLink, Eye, Gem, Gift, type LucideIcon, Music, Palette, PenTool, Plus, Printer, Radio, Share, Sparkles, Video, BookHeart, X } from 'lucide-react';
 import { Sheet } from '@/app/_components/sheet';
 import { FormRow, FormRows } from '@/app/_components/form-row';
 import { ActionButton } from '@/components/action-button';
@@ -11,6 +11,7 @@ import { PREVIEW_SAME_VIEW_QUERY, previewOpensInSameView } from '@/lib/maker-pre
 import { HUB_TOOLS_LABEL, MAKER_OPEN_TOOLS_EVENT, hubToolOpensCard, type HubToolServiceKey, type HubToolServiceTile } from '@/lib/event-hub-tools';
 import type { StudioTileKey } from '@/lib/studio-tile-defs';
 import { PRINTS_PAGE_LABEL } from '@/lib/prints-page-href';
+import { PRINTS_HOME_LINE } from '@/lib/prints-page';
 import { MAKER_PREVIEW_EVENT } from './maker-context';
 import { StudioQrActions } from './studio-tools';
 
@@ -161,13 +162,22 @@ const SERVICE_ICON: Record<HubToolServiceKey, LucideIcon> = { live: Radio, music
 function ToolTile({ icon: Icon, name, line, href, onPress, mark }: { icon: LucideIcon; name: string; line?: string; href?: string; onPress?: () => void; mark: Record<`data-${string}`, string> }) {
   const body = (
     <>
-      <Icon aria-hidden className="h-5 w-5 text-ink/70" strokeWidth={1.75} />
-      <span className="block text-sn-13 font-semibold leading-tight text-ink">{name}</span>
-      {line ? <span className="block truncate text-sn-11 text-ink/55">{line}</span> : null}
+      <Icon aria-hidden className="h-5 w-5 shrink-0 text-ink/70" strokeWidth={1.75} />
+      {/* 🧱 NOTHING CROSSES A TILE (owner screenshot 2 Dec 2026, #77: "Mark · fonts · animation" ran into the next tile and
+          "Palette + Dress Code" wrapped over its own line): the name takes at most two lines, the line one, each as wide
+          as the tile and cut with … — never wider. */}
+      <span data-hub-tool-name="" className="line-clamp-2 w-full min-w-0 text-sn-13 font-semibold leading-snug text-ink [overflow-wrap:anywhere]">
+        {name}
+      </span>
+      {line ? (
+        <span data-hub-tool-line="" className="block w-full min-w-0 truncate text-sn-11 leading-snug text-ink/70">
+          {line}
+        </span>
+      ) : null}
     </>
   );
   // The drawing's tool (H2): a soft filled block, no frame and no lift — a door in a grid, not a card (rows on white).
-  const cls = 'sn-press flex min-h-20 min-w-0 flex-col items-start gap-1 rounded-lg bg-ink/[0.05] p-3 text-left dark:bg-white/[0.07]';
+  const cls = 'sn-press flex min-h-20 min-w-0 flex-col items-stretch gap-1 overflow-hidden rounded-lg bg-ink/[0.05] p-3 text-left dark:bg-white/[0.07]';
   return href ? (
     <Link href={href} className={cls} {...mark}>
       {body}
@@ -198,16 +208,29 @@ export function HubToolsSheet({ tools }: { tools: HubToolsInput }) {
   const shownCard = card ? serviceTiles.find((s) => s.key === card) ?? null : null;
   return (
     <>
-      <Sheet open={open} onClose={() => setOpen(false)} labelledById={titleId} rise wide>
-        <div className="px-4 pb-4 pt-4" data-hub-tools="">
-          <h2 id={titleId} className="pb-3 pr-10 text-sn-19 font-semibold text-ink">
-            {HUB_TOOLS_LABEL}
-          </h2>
+      <Sheet
+        open={open}
+        onClose={() => setOpen(false)}
+        labelledById={titleId}
+        rise
+        wide
+        /* ✕ IN THE HEAD ROW (owner screenshot 2 Dec 2026, #77: the ✕ floated over the sheet's top edge): "Tools" and its
+           ✕ share one row under the handle — the sheet's own `head`, so nothing is laid over the body. */
+        head={
+          <div className="flex items-center justify-between gap-3 pl-4 pr-2" data-hub-tools-head="">
+            <h2 id={titleId} className="min-w-0 truncate text-sn-19 font-semibold text-ink">
+              {HUB_TOOLS_LABEL}
+            </h2>
+            <ActionButton tone="neutral" quiet iconOnly icon={X} label="Close" onClick={() => setOpen(false)} data-hub-tools-close="" />
+          </div>
+        }
+      >
+        <div className="px-4 pb-4 pt-2" data-hub-tools="">
           <div className="grid grid-cols-3 gap-2" data-hub-tools-grid="">
             {tools.studio.map((t) => (
               <ToolTile key={t.key} icon={STUDIO_ICON[t.key] ?? Palette} name={t.label} line={t.status} onPress={go(() => tools.openStudio(t.key))} mark={{ 'data-hub-tool': t.key }} />
             ))}
-            {tools.printsHref ? <ToolTile icon={Printer} name={PRINTS_PAGE_LABEL} href={tools.printsHref} mark={{ 'data-hub-tool': 'prints' }} /> : null}
+            {tools.printsHref ? <ToolTile icon={Printer} name={PRINTS_PAGE_LABEL} line={PRINTS_HOME_LINE} href={tools.printsHref} mark={{ 'data-hub-tool': 'prints' }} /> : null}
             {serviceTiles.map((s) =>
               s.card && hubToolOpensCard(s.key, s.state) ? (
                 <ToolTile key={s.key} icon={SERVICE_ICON[s.key]} name={s.name} line={s.line} onPress={go(() => setCard(s.key))} mark={{ 'data-hub-tool': s.key, 'data-hub-tool-state': s.state }} />

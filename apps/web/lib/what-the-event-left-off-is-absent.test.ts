@@ -59,7 +59,8 @@ test('Home drops the numbers and the money of what is off, and keeps ONE Switch 
   assert.doesNotMatch(home, /HomeDoorways|doorsHidden/, 'the door pills are back on Home');
   // Since the control row (owner-approved 2026-10-24) the widgets are ABSENT (null) for what is off — decided where the
   // page builds them, and drawn by nothing when null (`home-control-faces.ts`: `if (g === null) return null`).
-  const page0 = read('app/dashboard/[eventId]/page.tsx');
+  // (Built by the event's one Today reader, `lib/event-today-read.server.ts` — the page draws what it composes.)
+  const page0 = read('lib/event-today-read.server.ts');
   assert.match(page0, /needs: homeNeeds,\s*roster:/, 'the control row is not told what the event needs');
   const faces0 = read('app/dashboard/[eventId]/_components/home-control-faces.ts');
   assert.match(faces0, /i\.needs\.guestList === false\s*\?\s*null/, 'the Guests widget shows without a guest list');
@@ -71,7 +72,7 @@ test('Home drops the numbers and the money of what is off, and keeps ONE Switch 
   assert.match(home, /data-home-one-qr/, 'an event with no list has no way in on Home');
   const page = read('app/dashboard/[eventId]/page.tsx');
   assert.match(page, /needs=\{homeNeeds\}/);
-  assert.match(page, /needs: eventNeeds,/, 'the Next card is not told what the event needs');
+  assert.match(page0, /needs: eventNeeds,/, 'the Next card is not told what the event needs');
 });
 
 test('the Maker drops the stages and Studio tiles of what is off, and never opens on one', () => {

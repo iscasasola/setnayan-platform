@@ -30,8 +30,10 @@ test('1 · People and Memories return before the profile head is drawn — and b
   const head = page.indexOf('<HomeProfile');
   const reads = page.indexOf('readHomeHandle(user.id)');
   assert.ok(people > 0 && memories > 0, 'People / Memories no longer answer their own `?seg=`');
-  assert.ok(people < head && memories < head, 'People or Memories is drawn under the old profile head again');
-  assert.ok(people < reads && memories < reads, 'the old head’s reads (handle, card counts) run for People or Memories again');
+  // 2 Dec 2026 (simpler My Home cleanup): with the full board gone nothing else answers a `?seg=`, so the old profile
+  // head and its reads are deleted outright. If either ever returns, People and Memories must still come before it.
+  assert.ok(head === -1 || (people < head && memories < head), 'People or Memories is drawn under the old profile head again');
+  assert.ok(reads === -1 || (people < reads && memories < reads), 'the old head’s reads (handle, card counts) run for People or Memories again');
   // Neither body is handed Home's sections any more.
   assert.doesNotMatch(page, /<(PeopleSegment|MemoriesSegment)[^>]*homeSegs=/, 'a page is handed Home’s sections again');
 });

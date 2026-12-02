@@ -18,7 +18,7 @@ import { HomeCoverBand, type HomeSettingsLink } from './home-cover-band';
 import { HomeDateFinder } from './home-date-finder';
 import type { HomeControlInput } from './home-control-faces';
 import { HomeTodayList } from './home-todo-list';
-import { NOTHING_HELD, buildEventToday, eventDayRows, eventTodayNumbers, type EventTodayAsk, type EventTodayDone } from '@/lib/event-today';
+import { NOTHING_HELD, buildEventToday, eventDayRows, eventTodayNumbers, type EventToday, type EventTodayAsk, type EventTodayDone } from '@/lib/event-today';
 import type { PutOffRecord } from '@/lib/today-put-off';
 import { manilaToday } from '@/lib/chat-cards';
 import { IapPapicSheet } from '@/app/_components/iap/iap-papic-sheet';
@@ -152,6 +152,11 @@ export type HomeFirstScreenProps = {
   apple?: HomeAppleRows;
   /** 🎨 Papic's credits left, for the Apple Buy more sheet's "You have N" — with `apple` only. */
   papicLeft?: number | null;
+  /**
+   * ☀ THE ONE TODAY LIST, already composed by the Today reader (`composeEventToday`, lib/event-today-read.server.ts) —
+   * the very list whose count My Home shows as "N need you". Absent (the labs) = built here from the props above.
+   */
+  today?: EventToday;
 };
 
 export function HomeFirstScreen({
@@ -170,11 +175,12 @@ export function HomeFirstScreen({
   needs = null,
   apple = null,
   papicLeft = null,
+  today,
 }: HomeFirstScreenProps) {
   const noList = needs?.guestList === false;
   // ☀ The event's Today as ONE list (owner 20 Nov 2026), by urgency — and since 1 Dec nothing is held out of it for a
   // strip (`NOTHING_HELD`): the old Now item is simply its first row. This person's put-offs sit under "Tomorrow".
-  const list = buildEventToday({
+  const list = today ?? buildEventToday({
     control,
     today: NOTHING_HELD,
     asks: todayList?.asks,
@@ -700,26 +706,31 @@ function AppleServiceRow({
   /** 🍎 The service's own page, where the app opens it (version 1.1) — the words open it; the button stays beside. */
   href?: string | null;
 }) {
+  /* 📐 THE LIST'S OWN ROW SHAPE (owner's phone, 2 Dec 2026: "Your services" crushed into a 24 px column): the glyph in
+     the list's icon column · the name over ONE quiet line (`brand · state`) · the one control at the right. Its own
+     flex row — never the plain tile's grid (`.home-svc > .home-tile` in today-website.css skips this row). `!flex`:
+     `.home-tile` (globals.css) sets `display: block` outside Tailwind's layers, and would stack the row. */
   const words = (
-    <>
-      <span className="home-t">
-        {icon}
-        <span className="truncate">{name}</span>
+    <span className="grid min-w-0">
+      <span className="truncate text-sn-lg font-semibold leading-snug text-ink">{name}</span>
+      <span className="truncate text-sn-md text-ink/60" data-home-apple-line="">
+        {brand && brand !== name ? `${brand} · ${status}` : status}
       </span>
-      <span className="block truncate text-[11px] text-ink/50">{brand}</span>
-      <span className="block truncate text-[12.5px] text-ink/60">{status}</span>
-    </>
+    </span>
   );
   return (
-    <div data-home-service={marker} data-home-apple-row="" className="home-tile flex items-center gap-3">
+    <div data-home-service={marker} data-home-apple-row="" className="home-tile !flex min-h-16 w-full items-center gap-3">
+      <span aria-hidden data-home-apple-icon="" className="grid h-6 w-6 shrink-0 place-items-center text-ink/60 [&>svg]:h-5 [&>svg]:w-5">
+        {icon}
+      </span>
       {href ? (
-        <Link href={href} data-home-apple-open="" className="min-w-0 flex-1 self-stretch py-1">
+        <Link href={href} data-home-apple-open="" className="flex min-h-11 min-w-0 flex-1 items-center self-stretch">
           {words}
         </Link>
       ) : (
-        <span className="min-w-0 flex-1">{words}</span>
+        <span className="flex min-w-0 flex-1 items-center">{words}</span>
       )}
-      {action}
+      {action ? <span className="shrink-0">{action}</span> : null}
     </div>
   );
 }

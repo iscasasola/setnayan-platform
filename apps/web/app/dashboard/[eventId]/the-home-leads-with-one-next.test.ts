@@ -89,7 +89,10 @@ test.before(async () => {
 });
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const PAGE = stripComments(readFileSync(join(HERE, 'page.tsx'), 'utf8'));
+// Home = the page + the event's one Today reader (`lib/event-today-read.server.ts`), whose reads it awaits and whose composition it draws.
+const PAGE =
+  stripComments(readFileSync(join(HERE, 'page.tsx'), 'utf8')) +
+  stripComments(readFileSync(join(HERE, '..', '..', '..', 'lib', 'event-today-read.server.ts'), 'utf8'));
 /** The plan branch — the last arm of the page's phase ternary, up to the closing wrapper. */
 const DASH = stripComments(readFileSync(join(HERE, '_components', 'event-dashboard.tsx'), 'utf8'));
 const PLAN = PAGE.slice(PAGE.lastIndexOf(') : ('), PAGE.indexOf('</LastSeenCapture>'));

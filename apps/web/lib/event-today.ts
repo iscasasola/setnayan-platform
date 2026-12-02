@@ -504,6 +504,16 @@ export function eventTodayNeedWords(t: Pick<EventToday, 'count' | 'unread'>): { 
 }
 
 /**
+ * 🔢 MY HOME'S "N NEED YOU" (owner-approved 2 Dec 2026, `prototypes/my_home_simpler_2026-12-02/` Q4: *the SAME number
+ * as that event's own Today list*) — the card's own figure (`count`), worded by `eventTodayNeedWords` on the event page.
+ * A Today that holds nothing to do but could not read part of itself is 'unread' ("Couldn't read Today"), never 0.
+ */
+export function eventTodayNeedYou(t: Pick<EventToday, 'count' | 'unread'>): number | 'unread' {
+  if (t.count > 0) return t.count;
+  return t.unread ? 'unread' : 0;
+}
+
+/**
  * 🔢 THE MAST'S ONE LINE OF THREE NUMBERS (owner 1 Dec 2026, answers 1 · 2: *"the event card shrinks to a name strip +
  * one line of numbers"* — days left · guests coming · amount to pay; drawing T1 `10 days · 28 coming · ₱698,500 to
  * pay`). Each is a door — days → the Date Finder (the countdown's own door) · coming → Guests, filtered · to pay →

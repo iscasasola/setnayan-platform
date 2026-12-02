@@ -388,8 +388,8 @@ test('the frame and its ＋ stop in the gap — never on the neighbour’s words
   assert.deepEqual([open.top, open.bottom, open.tapAbove], [78, 182, 44], 'nothing beside it: the full pad and a 44 px tap');
   const edges = read(`${LAUNCH}/add-part-sheet.tsx`);
   assert.match(edges, /partFrameEdges\(box, box\.gapAbove \?\? null, box\.gapBelow \?\? null, PART_PAD\)/, 'the frame is drawn from the gaps');
-  assert.match(edges, /tapAt\(box\.left \+ box\.width \/ 2, fr!\.top, fe!\.tapAbove\)/);
-  assert.match(edges, /tapAt\(box\.left \+ box\.width \/ 2, fr!\.top \+ fr!\.height, fe!\.tapBelow\)/);
+  assert.match(edges, /tapAt\(addX, fr!\.top, fe!\.tapAbove\)/);
+  assert.match(edges, /tapAt\(addX, fr!\.top \+ fr!\.height, fe!\.tapBelow\)/);
 });
 
 /* ── 10 · every visible piece is a part ─────────────────────────────────── */

@@ -366,7 +366,7 @@ function DocsStep({
     <StepShell
       n={n}
       title="Your documents"
-      sub="DTI/SEC, BIR 2303, Business Permit — plus optional extras"
+      sub="DTI/SEC, BIR 2303, Business Permit — plus your social links"
       pill={<StepPill tone={done ? 'done' : 'action'}>{formatCount(shown)} of {formatCount(REQUIRED_DOC_COUNT)} required</StepPill>}
       done={done}
       open={open}

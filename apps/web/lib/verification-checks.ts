@@ -37,10 +37,6 @@
  */
 
 import {
-  CLIENT_REFERENCES_MAX,
-  CLIENT_REFERENCES_MIN,
-  PORTFOLIO_MAX,
-  PORTFOLIO_MIN,
   REQUIRED_DOC_SLOT_KEYS,
   type DocSlot,
   DOC_SLOTS,
@@ -538,81 +534,38 @@ function checkRegistrationNumber(f: CheckFacts): CheckResult {
   }
 }
 
+/**
+ * 📸 PORTFOLIO SAMPLES AND CLIENT REFERENCES ARE NO LONGER ASKED (owner 2 Dec 2026, verbatim: *"no need for the
+ * portfolio samples, no need client reference, but yes on the social media."*). The supplier's papers page stopped
+ * asking for them, so a count below the old 5–10 / 3–5 range would have read as a mismatch on EVERY new application,
+ * forever — a check nobody can satisfy is a gate with no handle. Both checks keep their keys (the desk's set does not
+ * shrink) and their counts (an older application's samples and references are still stored and still shown), but
+ * they never count against a shop: whatever was given — nothing included — passes.
+ */
 function checkPortfolio(f: CheckFacts): CheckResult {
   const key = 'portfolio_count';
-  const label = `${PORTFOLIO_MIN}–${PORTFOLIO_MAX} portfolio samples`;
-  if (f.portfolioCount === null) {
-    return manual(
-      key,
-      label,
-      'The portfolio slot could not be read.',
-      'The stored value did not parse into a list of photos. Open the slot and count by hand.',
-      { slotKey: 'portfolio_samples' },
-    );
-  }
-  if (f.portfolioCount >= PORTFOLIO_MIN && f.portfolioCount <= PORTFOLIO_MAX) {
-    return pass(key, label, `${formatCount(f.portfolioCount)} samples uploaded.`, 'portfolio_samples');
-  }
-  return mismatch(
+  const label = 'Portfolio samples (not asked any more)';
+  const n = f.portfolioCount;
+  return pass(
     key,
     label,
-    `${formatCount(f.portfolioCount)} sample${f.portfolioCount === 1 ? '' : 's'} uploaded — the range is ${PORTFOLIO_MIN}–${PORTFOLIO_MAX}.`,
-    {
-      label: 'What verification asks for',
-      value: `${PORTFOLIO_MIN}–${PORTFOLIO_MAX} samples`,
-      source: 'The portfolio slot on the verification checklist',
-    },
-    {
-      label: 'What this shop uploaded',
-      value: `${f.portfolioCount}`,
-      source: "This application's portfolio slot",
-    },
+    n && n > 0
+      ? `${formatCount(n)} sample${n === 1 ? '' : 's'} given — extra, not asked for since 2 Dec 2026.`
+      : 'Not asked for since 2 Dec 2026.',
     'portfolio_samples',
   );
 }
 
 function checkClientReferences(f: CheckFacts): CheckResult {
   const key = 'client_references';
-  const label = `${CLIENT_REFERENCES_MIN}–${CLIENT_REFERENCES_MAX} past client references`;
-  if (f.clientReferenceCount === null) {
-    return manual(
-      key,
-      label,
-      'The references slot could not be read.',
-      'The stored value did not parse into references. Open the slot and read them by hand.',
-      { slotKey: 'client_references' },
-    );
-  }
-  if (
-    f.clientReferenceCount >= CLIENT_REFERENCES_MIN &&
-    f.clientReferenceCount <= CLIENT_REFERENCES_MAX
-  ) {
-    // 🔑 THIS CHECK IS THE COUNT, NOT THE PHONE CALL. Setnayan still rings 1–2
-    // of them, and an earlier draft returned `manual` here to say so — which
-    // made a correct count permanently un-passable and put a mark on every
-    // clean application forever. A check nobody can ever satisfy is a gate with
-    // no handle; the call belongs to the identity step, which has a stamp.
-    return pass(
-      key,
-      label,
-      `${formatCount(f.clientReferenceCount)} references given — ring 1–2 of them before you decide.`,
-      'client_references',
-    );
-  }
-  return mismatch(
+  const label = 'Past client references (not asked any more)';
+  const n = f.clientReferenceCount;
+  return pass(
     key,
     label,
-    `${formatCount(f.clientReferenceCount)} reference${f.clientReferenceCount === 1 ? '' : 's'} given — the range is ${CLIENT_REFERENCES_MIN}–${CLIENT_REFERENCES_MAX}.`,
-    {
-      label: 'What verification asks for',
-      value: `${CLIENT_REFERENCES_MIN}–${CLIENT_REFERENCES_MAX} references`,
-      source: 'The client-references slot on the verification checklist',
-    },
-    {
-      label: 'What this shop gave',
-      value: `${f.clientReferenceCount}`,
-      source: "This application's client-references slot",
-    },
+    n && n > 0
+      ? `${formatCount(n)} reference${n === 1 ? '' : 's'} given — extra, not asked for since 2 Dec 2026; ring 1–2 of them if you want to.`
+      : 'Not asked for since 2 Dec 2026.',
     'client_references',
   );
 }

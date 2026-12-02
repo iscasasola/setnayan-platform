@@ -97,12 +97,14 @@ test('a shop with everything in comes back all clear', () => {
 
 test('ONE mismatch leaves every other check standing — four-fifths done stays done', () => {
   const clean = summariseChecks(runVerificationChecks(cleanFacts(), NOW));
-  const results = runVerificationChecks(cleanFacts({ portfolioCount: 2 }), NOW);
+  // Retargeted 2 Dec 2026: the portfolio count was this test's one mismatch, and portfolio samples are no longer asked
+  // (owner: "no need for the portfolio samples, no need client reference") — a missing email is the one mismatch now.
+  const results = runVerificationChecks(cleanFacts({ contactEmail: null }), NOW);
   const s = summariseChecks(results);
   assert.equal(s.mismatched, 1, 'exactly one check should have moved');
-  assert.equal(s.manual, 0, 'a bad portfolio count must not send anything else to a human');
+  assert.equal(s.manual, 0, 'a missing email must not send anything else to a human');
   assert.equal(s.passed, clean.passed - 1);
-  assert.equal(byKey(results, 'portfolio_count').outcome, 'mismatch');
+  assert.equal(byKey(results, 'shop_reachable').outcome, 'mismatch');
   assert.equal(byKey(results, 'required_documents').outcome, 'pass');
   assert.equal(byKey(results, 'registration_number').outcome, 'pass');
 });
@@ -213,8 +215,8 @@ test('EVERY mismatch carries two named sides with two sources — never bare "ne
       ],
     },
     { registrationNumberDuplicate: true, registrationNumberHeldAlsoBy: ['Riverside Catering'] },
-    { portfolioCount: PORTFOLIO_MAX + 3 },
-    { clientReferenceCount: 1 },
+    // { portfolioCount: PORTFOLIO_MAX + 3 } and { clientReferenceCount: 1 } left this list on 2 Dec 2026: neither is
+    // asked any more (owner), so neither can disagree — pinned below in "portfolio and references never count against".
     { contactPhone: null, hqAddress: null },
     { inBusinessSinceYear: 2031 },
     { registryAnswer: { kind: 'no_match' } },
@@ -444,7 +446,7 @@ test('a rule that throws is caught as manual and does not take the other checks 
 
 test('mismatches sort above the human pile, which sorts above what is already clear', () => {
   const results = runVerificationChecks(
-    cleanFacts({ portfolioCount: 1, inBusinessSinceYear: null }),
+    cleanFacts({ contactEmail: null, inBusinessSinceYear: null }),
     NOW,
   );
   const order = sortForReview(results).map((r) => r.outcome);
@@ -459,7 +461,7 @@ test('the summary line states the split and never a verdict', () => {
   const clean = summaryLine(summariseChecks(runVerificationChecks(cleanFacts(), NOW)));
   assert.match(clean, /clear/i);
   const mixed = summaryLine(
-    summariseChecks(runVerificationChecks(cleanFacts({ portfolioCount: 1, inBusinessSinceYear: null }), NOW)),
+    summariseChecks(runVerificationChecks(cleanFacts({ contactEmail: null, inBusinessSinceYear: null }), NOW)),
   );
   assert.match(mixed, /mismatch/i);
   assert.match(mixed, /for you/i);
@@ -472,7 +474,7 @@ test('the grant button is warned when anything is unchecked, and left silent whe
   assert.equal(grantWarning(summariseChecks(runVerificationChecks(cleanFacts(), NOW))), null);
 
   const withMismatch = grantWarning(
-    summariseChecks(runVerificationChecks(cleanFacts({ portfolioCount: 1 }), NOW)),
+    summariseChecks(runVerificationChecks(cleanFacts({ contactEmail: null }), NOW)),
   );
   assert.ok(withMismatch);
   assert.match(withMismatch!, /disagrees|disagree/);
@@ -490,9 +492,23 @@ test('a shop with NO checks at all is warned that the badge rests on the reviewe
   assert.match(warning!, /no automatic checks/i);
 });
 
-test('the portfolio range in the message is the shipped range, not a re-typed pair', () => {
-  const r = byKey(runVerificationChecks(cleanFacts({ portfolioCount: 1 }), NOW), 'portfolio_count');
-  assert.match(r.disagreement!.left.value, new RegExp(`${PORTFOLIO_MIN}.{0,3}${PORTFOLIO_MAX}`));
+// Retargeted 2 Dec 2026 (owner: "no need for the portfolio samples, no need client reference, but yes on the social
+// media"): the supplier page no longer asks for either, so no count of them — none, too few or too many — may ever
+// count against a shop. The keys stay (the set never silently shrinks) and a count that WAS given is still said.
+test('portfolio and references never count against a shop — they are not asked any more', () => {
+  for (const over of [
+    { portfolioCount: 0, clientReferenceCount: 0 },
+    { portfolioCount: 1, clientReferenceCount: 1 },
+    { portfolioCount: PORTFOLIO_MAX + 3, clientReferenceCount: 9 },
+    { portfolioCount: null, clientReferenceCount: null },
+  ] satisfies Array<Partial<CheckFacts>>) {
+    const results = runVerificationChecks(cleanFacts(over), NOW);
+    assert.equal(byKey(results, 'portfolio_count').outcome, 'pass', JSON.stringify(over));
+    assert.equal(byKey(results, 'client_references').outcome, 'pass', JSON.stringify(over));
+    assert.equal(summariseChecks(results).allClear, true, `a clean shop stopped being all-clear on ${JSON.stringify(over)}`);
+  }
+  assert.match(byKey(runVerificationChecks(cleanFacts({ portfolioCount: 6 }), NOW), 'portfolio_count').detail, /6 samples given/);
+  assert.match(byKey(runVerificationChecks(cleanFacts({ portfolioCount: PORTFOLIO_MIN - 5 }), NOW), 'portfolio_count').detail, /Not asked/);
 });
 
 // ---------------------------------------------------------------------------

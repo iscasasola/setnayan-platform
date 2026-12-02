@@ -13,14 +13,14 @@ export function GownShareLanding({ read, shopName, eventLabel }: { read: GownSha
   if (!read) return null;
   if (read.status === 'unread') {
     return (
-      <p role="alert" className="mt-4 py-2 text-sn-14" data-gown-share-landing="unread">
+      <p role="alert" className="mt-4 py-2 text-sn-base" data-gown-share-landing="unread">
         We couldn’t load the gown design just now. You can still add {shopName}; the design comes with a reload.
       </p>
     );
   }
   if (read.status === 'none') {
     return (
-      <p role="status" className="mt-4 py-2 text-sn-14 text-ink/70" data-gown-share-landing="gone">
+      <p role="status" className="mt-4 py-2 text-sn-base text-ink/70" data-gown-share-landing="gone">
         This gown design is no longer shared. You can still add {shopName} to your plan.
       </p>
     );
@@ -29,8 +29,8 @@ export function GownShareLanding({ read, shopName, eventLabel }: { read: GownSha
     <div className="sn-frame mt-4 flex gap-3 p-4" data-gown-share-landing="ready">
       <Shirt aria-hidden className="mt-0.5 h-5 w-5 flex-none text-sn-accent" strokeWidth={1.75} />
       <div className="min-w-0">
-        <h2 className="text-sn-17 font-semibold text-ink">{`A gown design for your ${eventLabel ? eventLabel.toLowerCase() : 'event'}`}</h2>
-        <p className="mt-1 text-sn-14 text-ink/75">{`${read.data.name}. Open it in a chat with the shop and make it yours.`}</p>
+        <h2 className="text-sn-xl font-semibold text-ink">{`A gown design for your ${eventLabel ? eventLabel.toLowerCase() : 'event'}`}</h2>
+        <p className="mt-1 text-sn-base text-ink/75">{`${read.data.name}. Open it in a chat with the shop and make it yours.`}</p>
       </div>
     </div>
   );

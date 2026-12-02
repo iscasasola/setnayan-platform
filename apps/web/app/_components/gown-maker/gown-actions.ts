@@ -85,6 +85,7 @@ import {
   readShopGownFabrics,
   brideGownCloths,
   readShopGownLook,
+  mediaUrlOf,
   readShopGownLooks,
   readShopGownMaker,
   readShopGownStock,
@@ -177,7 +178,8 @@ export type GownShareRead = {
   ok: true;
   op: 'share';
   shopName: string;
-  looks: { id: string; name: string }[];
+  /** The look's own photo when the shop added one; else its config draws the small gown figure. Never a price. */
+  looks: { id: string; name: string; photoUrl: string | null; config: unknown }[];
   eventTypes: { key: string; label: string }[];
   inviteUrl: string;
   /** The query parameter the code rides on (`look`). */
@@ -280,7 +282,7 @@ export async function runGownAction(input: GownActionInput): Promise<GownActionR
         ok: true,
         op,
         shopName: (p.business_name ?? '').trim() || 'your shop',
-        looks: looks.data.map((l) => ({ id: l.id, name: l.name })),
+        looks: looks.data.map((l) => ({ id: l.id, name: l.name, photoUrl: mediaUrlOf(l.photoKey), config: l.config })),
         eventTypes: types.map((t) => ({ key: t.key, label: t.label })),
         inviteUrl: buildVendorInviteUrl(p.business_slug, { category: coerceVendorCategory(p.services ?? []) }),
         param: GOWN_LOOK_PARAM,

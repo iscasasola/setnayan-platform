@@ -495,8 +495,8 @@ export function ToolsSheetButton({
         >
           {gownLead}
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-sn-14 font-bold leading-tight text-ink">{GOWN_TILE_WORDS.couple}</span>
-            <span className="mt-0.5 block truncate text-sn-13 leading-tight text-[color:var(--m-slate-2)]">{GOWN_TILE_LINES.couple}</span>
+            <span className="block truncate text-sn-base font-bold leading-tight text-ink">{GOWN_TILE_WORDS.couple}</span>
+            <span className="mt-0.5 block truncate text-sn-md leading-tight text-[color:var(--m-slate-2)]">{GOWN_TILE_LINES.couple}</span>
           </span>
         </button>
       </li>
@@ -509,7 +509,7 @@ export function ToolsSheetButton({
       <li key="for-your-service" data-thread-tool-row="for-your-service" data-cake-plus="service">
         <button type="button" title="Asks only your shop can make" className={`sn-press ${tileClass}`} onClick={() => setLevel('service')}>
           {cakeOn ? cakeLead : gownLead}
-          <span className="min-w-0 flex-1 text-sn-14 font-bold leading-tight text-ink">For your service</span>
+          <span className="min-w-0 flex-1 text-sn-base font-bold leading-tight text-ink">For your service</span>
           <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-[color:var(--m-slate-2)]" strokeWidth={1.9} />
         </button>
       </li>,
@@ -579,8 +579,8 @@ export function ToolsSheetButton({
               >
                 {gownLead}
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sn-14 font-bold leading-tight text-ink">{GOWN_TILE_WORDS.vendor}</span>
-                  <span className="mt-0.5 block truncate text-sn-13 leading-tight text-[color:var(--m-slate-2)]">
+                  <span className="block truncate text-sn-base font-bold leading-tight text-ink">{GOWN_TILE_WORDS.vendor}</span>
+                  <span className="mt-0.5 block truncate text-sn-md leading-tight text-[color:var(--m-slate-2)]">
                     {gownAsk.s === 'sending' ? 'Sending…' : GOWN_TILE_LINES.vendor}
                   </span>
                 </span>
@@ -589,12 +589,12 @@ export function ToolsSheetButton({
           ) : null}
         </ul>
         {gownAsk.s === 'failed' ? (
-          <p role="alert" className="mt-2 text-sn-13 text-danger-700" data-gown-ask-failed="">
+          <p role="alert" className="mt-2 text-sn-md text-danger-700" data-gown-ask-failed="">
             {gownAsk.message}
           </p>
         ) : null}
         {ask.s === 'failed' ? (
-          <p role="alert" className="mt-2 text-sn-13 text-danger-700" data-cake-ask-failed="">
+          <p role="alert" className="mt-2 text-sn-md text-danger-700" data-cake-ask-failed="">
             {ask.message}
           </p>
         ) : null}

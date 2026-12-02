@@ -426,7 +426,7 @@ export async function readGownFitting(supabase: SupabaseClient, designId: string
 export type { ShopGownStockFabric, ShopGownStockLook, GownFabricTypeOption } from '@/lib/gown-maker';
 
 /** The public address of a photo in the media bucket (the shop's own gown folder), or null. */
-function mediaUrlOf(ref: string | null): string | null {
+export function mediaUrlOf(ref: string | null): string | null {
   return ref ? publicUrlForStoredAsset(ref) : null;
 }
 

@@ -11,20 +11,22 @@
  *   fx=cards                                   A1 (both sides) · A9 · A10 · A11 · C6 (both sides)
  *   fx=share · share-loading · share-making · share-done · share-empty · share-failed
  *                                              B2 (B3/B4 by pressing) · Ghost · B5 · B6 · B7 · B8 — Share a design
- *   fx=landing · landing-ghost                 C1/C2's design block, its couldn't-read and gone lines · C3
+ *   fx=landing-out · landing-in · landing-ghost · landing-unread · lock-used   C1 · C2 · C3 · C4 · C5
+ *   fx=look-unread · look-gone                  the shared look could not be read · is no longer shared (one each)
  */
 import { useState } from 'react';
 import { CoupleThreadToolsSheet, ThreadToolsSheet } from '@/app/vendor-dashboard/messages/[threadId]/_components/thread-tools-sheet';
 import { rememberGownTile } from '@/app/_components/gown-maker/gown-plus';
-import { GownDesigner } from '@/app/_components/gown-maker/gown-designer';
 import VendorInviteLoading from '@/app/vendor-invite/[slug]/loading';
+import { GownLookLanding, InviteEventForm, InviteReadFailed, InviteStartPlan } from '@/app/vendor-invite/[slug]/_components/gown-look-landing';
+import { LockCodeDone } from '@/app/vendor/lock/[token]/_components/lock-code-done';
 import { GownChatMaker } from '@/app/_components/gown-maker/gown-chat-maker';
 import type { GownDesignRead, GownLookRead, GownOpenRead, GownShareRead } from '@/app/_components/gown-maker/gown-actions';
 import { GownInviteCard } from '@/app/_components/chat/cards/gown-invite-card';
 import { GownDesignCard, GownLookCard } from '@/app/_components/chat/cards/gown-design-card';
 import { GownShareSheet } from '@/app/vendor-dashboard/shop/_components/gown-share-sheet';
 import { GownShareLanding } from '@/app/_components/gown-maker/gown-share-landing';
-import { GOWN_STOCK_FABRICS, startingGownBody, startingGownConfig } from '@/lib/gown-config';
+import { startingGownBody, startingGownConfig } from '@/lib/gown-config';
 
 const SHOP = 'Sample Atelier';
 const LOOK_ID = '00000000-0000-4000-8000-000000000001';
@@ -77,8 +79,8 @@ const SHARE: GownShareRead = {
   op: 'share',
   shopName: SHOP,
   looks: [
-    { id: LOOK_ID, name: 'Sample look · A-line satin' },
-    { id: '00000000-0000-4000-8000-000000000003', name: 'Sample look · ball gown, mikado' },
+    { id: LOOK_ID, name: 'Sample look · A-line satin', photoUrl: null, config: { sil: 'aline', fabric: 'satin' } },
+    { id: '00000000-0000-4000-8000-000000000003', name: 'Sample look · ball gown, mikado', photoUrl: null, config: { sil: 'ball', fabric: 'mikado' } },
   ],
   eventTypes: [
     { key: 'wedding', label: 'Wedding' },
@@ -98,7 +100,7 @@ export function WayInLab({ fx, qrSvg = null }: { fx: string; qrSvg?: string | nu
   if (fx === 'tray-couple' || fx === 'tray-vendor') {
     return (
       <main className="mx-auto grid max-w-md gap-3 p-4" data-lab-view={fx}>
-        <p className="text-sn-13 text-ink/70">Press ＋ to open the tray.</p>
+        <p className="text-sn-md text-ink/70">Press ＋ to open the tray.</p>
         {fx === 'tray-couple' ? (
           <CoupleThreadToolsSheet eventId="lab-event" threadId={TRAY.couple} />
         ) : (
@@ -108,16 +110,11 @@ export function WayInLab({ fx, qrSvg = null }: { fx: string; qrSvg?: string | nu
     );
   }
   if (fx === 'send' || fx === 'send-anon') {
-    return (
-      <main className="mx-auto max-w-[1200px] p-4" data-lab-view={fx}>
-        <GownDesigner
-          seed={{ config: startingGownConfig(), body: startingGownBody() }}
-          fabrics={GOWN_STOCK_FABRICS.map((f) => ({ id: f.id, label: f.label }))}
-          start="send"
-          shopName={SHOP}
-          send={{ threadId: 'lab-sample-thread', shopName: SHOP, onSent: () => setOpen(false), anon: fx === 'send-anon' }}
-        />
-      </main>
+    // A7 · A8 through the chat's own Gown Maker (its head: ✕ · Gown Maker over the shop · Undo), opened on Review and send.
+    return open ? (
+      <GownChatMaker threadId="lab-sample-thread" shopName={SHOP} seed={OPEN} seedTab="send" seedAnon={fx === 'send-anon'} onClose={() => setOpen(false)} />
+    ) : (
+      <p className="p-4">Closed. Reload to open again.</p>
     );
   }
   if (fx === 'landing-ghost') return <VendorInviteLoading />;
@@ -139,12 +136,43 @@ export function WayInLab({ fx, qrSvg = null }: { fx: string; qrSvg?: string | nu
       </main>
     );
   }
-  if (fx === 'landing') {
+  // C1 · C2 · C4 · C5 — through the page's own parts (`vendor-invite/[slug]/_components/gown-look-landing.tsx`,
+  // `vendor/lock/[token]/_components/lock-code-done.tsx`), one state per picture.
+  const shop = { name: SHOP, logoUrl: null, categoryLabel: 'Attire', city: 'Makati' };
+  const landingLook = { id: LOOK_ID, name: 'Sample look · A-line satin', photoUrl: null, config: { sil: 'aline', fabric: 'satin' } };
+  if (fx === 'landing-out') {
+    return (
+      <GownLookLanding shop={shop} look={landingLook} eventLabel="Wedding">
+        <InviteStartPlan href="/onboarding/wedding" eventLabel="Wedding" loginHref="/login" />
+      </GownLookLanding>
+    );
+  }
+  if (fx === 'landing-in') {
+    return (
+      <GownLookLanding shop={shop} look={landingLook} eventLabel="Wedding">
+        <InviteEventForm
+          slug="sample-atelier"
+          pickedCategory="attire"
+          et="wedding"
+          ci={null}
+          lookId={LOOK_ID}
+          events={[
+            { id: 'lab-event-1', label: 'Sample wedding · Primary · Sat, 17 Oct 2027' },
+            { id: 'lab-event-2', label: 'Sample debut · Date TBD' },
+          ]}
+          submitLabel="Add and open the chat"
+          createHref="/dashboard/create-event"
+        />
+      </GownLookLanding>
+    );
+  }
+  if (fx === 'landing-unread') return <InviteReadFailed lookShared retryHref="/sample-atelier/invite" />;
+  if (fx === 'lock-used') return <LockCodeDone claimed shopName={SHOP} ownEventId={null} />;
+  if (fx === 'look-unread' || fx === 'look-gone') {
+    // Under the shop's shipped head: a look that could not be read, or is no longer shared (one state each).
     return (
       <main className="mx-auto grid max-w-lg gap-2 p-4">
-        <GownShareLanding read={{ status: 'ok', data: { id: LOOK_ID, name: 'Sample look · A-line satin', photoKey: null, config: {}, by: null } }} shopName={SHOP} eventLabel="Wedding" />
-        <GownShareLanding read={{ status: 'unread' }} shopName={SHOP} eventLabel="Wedding" />
-        <GownShareLanding read={{ status: 'none' }} shopName={SHOP} eventLabel="Wedding" />
+        <GownShareLanding read={fx === 'look-unread' ? { status: 'unread' } : { status: 'none' }} shopName={SHOP} eventLabel="Wedding" />
       </main>
     );
   }

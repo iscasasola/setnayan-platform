@@ -1,10 +1,11 @@
+import { LockCodeDone } from './_components/lock-code-done';
 import { getCurrentUser } from '@/lib/auth';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { BOOKINGS_CLOSED_COUPLE_MESSAGE } from '@/lib/bookings-open';
 import { LOCKED_QR_SHOP_NOT_VERIFIED } from '@/lib/vendor-verification';
 import Link from 'next/link';
 import Image from 'next/image';
-import { Lock, CalendarDays, Store, CheckCircle2 } from 'lucide-react';
+import { Lock, CalendarDays, Store } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { listHostEvents } from '@/lib/vendor-couple-invite';
@@ -152,24 +153,7 @@ export default async function VendorLockPage({ params, searchParams }: Props) {
   if (tok.status !== 'pending') {
     const mineAndClaimed =
       tok.status === 'claimed' && user && tok.claimed_by_user_id === user.id;
-    return (
-      <div className="mx-auto w-full max-w-lg px-4 py-10 sm:px-6 text-center">
-        <CheckCircle2 aria-hidden className="mx-auto h-10 w-10" style={{ color: 'rgb(var(--color-ok))' }} strokeWidth={1.5} />
-        <h1 className="mt-4 text-2xl font-semibold tracking-tight">
-          {tok.status === 'claimed' ? 'Already locked in' : 'This QR is no longer valid'}
-        </h1>
-        <p className={`mt-2 ${TEMPLATE_SUBLINE}`}>
-          {tok.status === 'claimed'
-            ? `${vendor.business_name} has already been locked to an event with this QR.`
-            : 'This Locked QR was cancelled by the supplier.'}
-        </p>
-        {mineAndClaimed && tok.claimed_event_id ? (
-          <span className="mt-5 inline-flex">
-            <ActionButton tone="brand" main href={`/dashboard/${tok.claimed_event_id}/vendors`} icon={<Store aria-hidden />} label="Go to your suppliers" />
-          </span>
-        ) : null}
-      </div>
-    );
+    return <LockCodeDone claimed={tok.status === 'claimed'} shopName={vendor.business_name} ownEventId={mineAndClaimed ? tok.claimed_event_id : null} />;
   }
 
   // Resolved ONCE, after the terminal-state early return above (which renders

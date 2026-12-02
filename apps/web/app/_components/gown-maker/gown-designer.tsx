@@ -17,7 +17,7 @@
  *
  * House pieces only: ActionButton, PickMenu, PillSelector, Slider, SwitchRow, `.sn-frame`. No price is ever here.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Minus, Plus, SkipForward, Undo2, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { PillSelector } from '@/app/_components/pill-selector';
@@ -84,14 +84,23 @@ export type GownDesignerProps = {
    *  reads again. Left out (the admin preview), the step lists the fabric types only. */
   shopCloths?: { read: GownShopClothsRead; onRetry?: () => void };
   /** The way in (drawing gown_maker_way_in 2026-12-03, A5): a one-time note on the stage's note card, first open in a chat. */
-  firstNote?: string;
+  firstNote?: ReactNode;
+  /**
+   * Opened inside a layer that draws its own head (the chat's Gown Maker, a `RiseScreen`: ✕ · Gown Maker over the shop ·
+   * Undo). Full screen then fills that layer's body under its head, and Undo is handed to the head (`onUndo`).
+   */
+  contained?: boolean;
+  /** The head's Undo: told whether there is a change to undo, and how. Given, the step's own Undo is not drawn. */
+  onUndo?: (u: { can: boolean; run: () => void }) => void;
+  /** The shop's chip at the stage's top-left: its logo, else its initials (drawing A5). */
+  shopChip?: { name: string; logoUrl: string | null };
 };
 
 export type GownDesignerTab = 'meas' | 'design' | 'send';
 type Tab = GownDesignerTab;
 const GIRTHS = ['bust', 'waist', 'hips', 'underbust', 'shoulders'] as const;
 
-export function GownDesigner({ seed, fabrics, onChange, onDone, send, start = 'meas', brand = { logoUrl: null, floor: true }, shopName, shopCloths, firstNote }: GownDesignerProps) {
+export function GownDesigner({ seed, fabrics, onChange, onDone, send, start = 'meas', brand = { logoUrl: null, floor: true }, shopName, shopCloths, firstNote, contained = false, onUndo, shopChip }: GownDesignerProps) {
   const toast = useToast();
   // Carmina quality: Auto until this device's kept choice is read (after mount, so the server and first paint agree).
   const [quality, setQuality] = useState<GownQuality>('auto');
@@ -169,6 +178,10 @@ export function GownDesigner({ seed, fabrics, onChange, onDone, send, start = 'm
   }, [stepKey]);
 
   const remember = () => setUndo((u) => gownRemember(u, { config, body, heel: config.heel }));
+  const doUndoRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    onUndo?.({ can: undo.length > 0, run: () => doUndoRef.current() });
+  }, [onUndo, undo.length]);
   const doUndo = () => {
     const last = undo[undo.length - 1];
     if (!last) return;
@@ -176,6 +189,9 @@ export function GownDesigner({ seed, fabrics, onChange, onDone, send, start = 'm
     setConfig(last.config);
     setBody(last.body);
   };
+  useEffect(() => {
+    doUndoRef.current = doUndo;
+  });
 
   // ─── her numbers ───
   const setNum = (k: GownBodyKey, v: number) => {
@@ -315,15 +331,15 @@ export function GownDesigner({ seed, fabrics, onChange, onDone, send, start = 'm
   const nextWord = tab === 'meas' ? (last || ms.id === 'fineAsk' ? 'Design' : msSteps[at + 1]!.label) : last ? (send ? 'Review and send' : 'Done') : dsSteps[at + 1]!.label;
 
   return (
-    <div className={css.maker} data-gown-designer data-full={full ? '' : undefined}>
+    <div className={css.maker} data-gown-designer data-full={full ? '' : undefined} data-contained={contained ? '' : undefined}>
       <div className={css.stage}>
-        <div className={css.canvas}>
+        <div className={css.canvas} data-chip={shopChip ? '' : undefined}>
           <GownView fill vals={body.vals} fine={{ athletic: body.athletic, bustT: body.bustT, given: body.given }} design={tab !== 'meas' ? config : null} shape={tab !== 'meas' ? config.shape : undefined}
             onSolved={setSolved} onQuantities={send ? (quantities, estimates) => setMeasured({ quantities, estimates }) : undefined} pose={pose} motion={motion} twirl={twirl} autoTurn={autoTurn} focus={focus}
             quality={quality} skin={skin} brand={brand} scene={scene} fabricTile={tab !== 'meas' ? clothTile : null} onTile={setTileState} />
           {firstNote && !firstShut ? (
             <div className={`sn-frame ${css.check}`} role="status" data-gown-first-note>
-              <p className="text-sn-13">{firstNote}</p>
+              <div className="text-sn-md">{firstNote}</div>
               <ActionButton tone="neutral" quiet iconOnly icon={X} label="Close the note" onClick={() => setFirstShut(true)} />
             </div>
           ) : check && check !== shut ? (
@@ -332,6 +348,7 @@ export function GownDesigner({ seed, fabrics, onChange, onDone, send, start = 'm
               <ActionButton tone="neutral" quiet iconOnly icon={X} label="Close the note" onClick={() => setShut(check)} />
             </div>
           ) : null}
+          {shopChip ? <ShopChip {...shopChip} /> : null}
           <GownCornerMark logoUrl={brand.logoUrl} shopName={shopName ?? send?.shopName} />
         </div>
         {/* One row under the stage, in the lower third: the buttons never cover her (it scrolls sideways on a phone). */}
@@ -353,7 +370,7 @@ export function GownDesigner({ seed, fabrics, onChange, onDone, send, start = 'm
         ) : null}
         <div className={css.row}>
           <PillSelector label="Part of the maker" value={tab} options={[{ key: 'meas', label: 'Measurements' }, { key: 'design', label: 'Design' }]} onPick={(k: Tab) => setTab(k)} data="gown-tab" />
-          <ActionButton tone="neutral" quiet icon={Undo2} label="Undo" onClick={doUndo} disabled={!undo.length} />
+          {onUndo ? null : <ActionButton tone="neutral" quiet icon={Undo2} label="Undo" onClick={doUndo} disabled={!undo.length} />}
         </div>
         {tab === 'send' ? null : <p className="text-sn-12 text-ink/70" data-gown-count>{`${tab === 'meas' ? 'Measurements' : 'Design'} · ${formatCount(at + 1)} of ${formatCount(steps.length)}`}</p>}
         <h2 id="gown-step-name" className={`text-sn-19 ${css.stepName}`}>{tab === 'meas' ? ms.label : tab === 'send' ? 'Review and send' : ds.label}</h2>
@@ -375,5 +392,21 @@ export function GownDesigner({ seed, fabrics, onChange, onDone, send, start = 'm
         </nav>
       </section>
     </div>
+  );
+}
+
+/** The shop on the stage (drawing A5): its logo when it has one that loads, else its initials. */
+function ShopChip({ name, logoUrl }: { name: string; logoUrl: string | null }) {
+  const [broken, setBroken] = useState(false);
+  const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || '·';
+  return (
+    <span className={css.shopChip} data-gown-shop-chip={logoUrl && !broken ? 'logo' : 'initials'} title={name}>
+      {logoUrl && !broken ? (
+        // eslint-disable-next-line @next/next/no-img-element -- the shop's own logo, 36 px
+        <img src={logoUrl} alt={`${name} logo`} onError={() => setBroken(true)} />
+      ) : (
+        <span aria-label={name}>{initials}</span>
+      )}
+    </span>
   );
 }

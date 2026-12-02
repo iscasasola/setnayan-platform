@@ -13,8 +13,9 @@
  * Nothing new is stored: the look is the shop's own row, re-checked on the server at every read and scan. No price.
  * Every state is drawn: the looks loading (Ghost), couldn't read (B8), no looks yet (B7), making the code (B5).
  */
-import { useCallback, useEffect, useState } from 'react';
-import { Plus, QrCode, RefreshCw, RotateCw, Shirt } from 'lucide-react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { ChevronDown, Plus, QrCode, RefreshCw, RotateCw, Shirt } from 'lucide-react';
+import { GownSketch, gownSketchConfig } from '@/app/_components/plan3d/kit/gown-sketch';
 import { ActionButton } from '@/components/action-button';
 import { Sheet } from '@/app/_components/sheet';
 import { PillSelector } from '@/app/_components/pill-selector';
@@ -107,6 +108,8 @@ export function GownShareSheet({
   };
 
   let body;
+  // The ready sheet's main button rides the sheet's foot, so it stays in reach while the sheet opens at half.
+  let foot: ReactNode = null;
   if (load.s === 'loading') {
     body = (
       <div className="grid gap-3" aria-busy="true" data-gown-share="loading">
@@ -145,10 +148,10 @@ export function GownShareSheet({
     // B5: the title and the choices as themselves; only the code is grey.
     body = (
       <div className="grid justify-items-center gap-2 py-4" aria-busy="true" data-gown-share="making">
-        <b className="text-sn-15 text-ink">{lookName}</b>
-        <p className="text-sn-13 text-ink/70">{`${eventLabel} · Shortlist`}</p>
+        <b className="text-sn-lg text-ink">{lookName}</b>
+        <p className="text-sn-md text-ink/70">{`${eventLabel} · Shortlist`}</p>
         <Sk className="h-[200px] w-[200px]" />
-        <p className="text-sn-13 text-ink/70">Making the QR…</p>
+        <p className="text-sn-md text-ink/70">Making the QR…</p>
       </div>
     );
   } else if (made.s === 'ok') {
@@ -168,34 +171,99 @@ export function GownShareSheet({
       </div>
     );
   } else {
-    // B2 / B4: Design ▾ · Event ▾ · They join as.
+    // B2 / B4: Design ▾ · Event ▾ · They join as — each with its name above (drawing B2).
     const { looks, eventTypes } = load.data;
+    const picked = looks.find((l) => l.id === look) ?? null;
+    const eventName = event === ANY_EVENT ? 'Any event' : eventTypes.find((t) => t.key === event)?.label ?? 'Pick an event';
     body = (
-      <div className="grid gap-4" data-gown-share="ready">
-        <PickMenu label="Design" value={look} options={looks.map((l) => ({ key: l.id, label: l.name }))} onPick={setLook} dataAttr="data-gown-share-look" className="w-full !min-h-11" />
-        <PickMenu
-          label="Event"
-          value={event}
-          options={[...eventTypes.map((t) => ({ key: t.key, label: t.label })), { key: ANY_EVENT, label: 'Any event' }]}
-          onPick={setEvent}
-          dataAttr="data-gown-share-event"
-          className="w-full !min-h-11"
-        />
-        <PillSelector label="They join as" value={as} options={JOIN_OPTIONS} onPick={(k) => setAs(k as ShareAs)} data="gown-share-as" />
-        <p className="text-sn-13 text-ink/75">{JOIN_LINE[as]}</p>
+      <div className="grid gap-3" data-gown-share="ready">
+        <Field name="Design">
+          <PickMenu
+            label="Design"
+            value={look}
+            options={looks.map((l) => ({ key: l.id, label: l.name }))}
+            onPick={setLook}
+            dataAttr="data-gown-share-look"
+            className="flex w-full min-h-14 items-center gap-3 rounded-2xl bg-[color:var(--m-paper-2)] px-3 py-2 text-left"
+            trigger={
+              <>
+                <LookThumb look={picked} />
+                <span className="min-w-0 flex-1">
+                  <b className="block truncate text-sn-lg text-ink">{picked?.name ?? 'Pick a look'}</b>
+                  <span className="block text-sn-md text-ink/70">From your looks</span>
+                </span>
+                <ChevronDown aria-hidden className="h-4 w-4 shrink-0 text-sn-accent" strokeWidth={1.9} />
+              </>
+            }
+          />
+        </Field>
+        <Field name="Event">
+          <PickMenu
+            label="Event"
+            value={event}
+            options={[...eventTypes.map((t) => ({ key: t.key, label: t.label })), { key: ANY_EVENT, label: 'Any event' }]}
+            onPick={setEvent}
+            dataAttr="data-gown-share-event"
+            className="flex w-full min-h-12 items-center gap-3 rounded-2xl bg-[color:var(--m-paper-2)] px-4 py-2 text-left"
+            trigger={
+              <>
+                <b className="min-w-0 flex-1 truncate text-sn-lg text-ink">{eventName}</b>
+                <ChevronDown aria-hidden className="h-4 w-4 shrink-0 text-sn-accent" strokeWidth={1.9} />
+              </>
+            }
+          />
+        </Field>
+        <Field name="They join as">
+          <PillSelector label="They join as" value={as} options={JOIN_OPTIONS} onPick={(k) => setAs(k as ShareAs)} data="gown-share-as" />
+        </Field>
+        <p className="text-sn-md text-ink/75">{JOIN_LINE[as]}</p>
         {made.s === 'failed' ? (
-          <p className="text-sn-13" role="alert" data-gown-share-failed="">
+          <p className="text-sn-md" role="alert" data-gown-share-failed="">
             {made.message}
           </p>
         ) : null}
-        <ActionButton tone="brand" main icon={QrCode} label={made.s === 'failed' ? 'Try again' : 'Make the QR'} onClick={make} disabled={!look} data-gown-share-make="" />
+      </div>
+    );
+    foot = (
+      <div className="px-4 pb-4 pt-2">
+        <ActionButton tone="brand" main icon={QrCode} label={made.s === 'failed' ? 'Try again' : 'Make the QR'} onClick={make} disabled={!look} className="w-full" data-gown-share-make="" />
       </div>
     );
   }
 
   return (
-    <Sheet open={open} onClose={onClose} title="Share a design" labelledById="gown-share-title">
-      <div className="p-4">{body}</div>
+    <Sheet open={open} onClose={onClose} labelledById="gown-share-title" foot={foot ?? undefined}>
+      <div className="grid gap-3 p-4 pt-1">
+        {/* The house sheet title (drawing B2), the ✕ floating beside it. */}
+        <h2 id="gown-share-title" className="pr-12 text-sn-2xl font-bold text-ink">
+          Share a design
+        </h2>
+        {body}
+      </div>
     </Sheet>
+  );
+}
+
+/** A control's name above it (drawing B2: Design · Event · They join as). */
+function Field({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <div className="grid gap-1.5">
+      <p className="text-sn-md font-semibold text-ink/80">{name}</p>
+      {children}
+    </div>
+  );
+}
+
+/** The look's photo when the shop added one, else the design card's small gown figure, drawn from the look itself. */
+function LookThumb({ look }: { look: GownShareRead['looks'][number] | null }) {
+  return (
+    <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-sn-sm bg-[color:var(--m-paper)] text-ink" data-gown-share-thumb={look?.photoUrl ? 'photo' : 'figure'}>
+      {look?.photoUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element -- the shop's own look photo, 40 px
+        <img src={look.photoUrl} alt="" width={40} height={40} className="h-10 w-10 object-cover" />
+      ) : (
+        <GownSketch design={gownSketchConfig(look?.config)} className="h-9 w-7" />
+      )}
+    </span>
   );
 }

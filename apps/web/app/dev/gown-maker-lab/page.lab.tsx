@@ -14,7 +14,8 @@
  *   ?view=surface             part 3: the fabric surfaces (&fx=effects · saver · still · others · photo · time, &body=thin · default · severe; time: &body=effects · others)
  *   ?view=wayin               the way in and the share QR (drawing gown_maker_way_in_2026-12-03): &fx=cards · maker ·
  *                             maker-loading · maker-failed · tray-couple · tray-vendor · send · send-anon · share ·
- *                             share-loading · share-making · share-done · share-empty · share-failed · landing · landing-ghost
+ *                             share-loading · share-making · share-done · share-empty · share-failed · landing-out · landing-in ·
+ *                             landing-ghost · landing-unread · lock-used · look-unread · look-gone
  *   ?view=silhouettes         A-line, ball gown, mermaid and sheath side by side (&body=thin · default · severe)
  *   &scene=<id>               studio · morning · afternoon · sunset · evening · indoor
  *   &guides=1                 the measuring-tape guides (bust, underbust, waist, hips)

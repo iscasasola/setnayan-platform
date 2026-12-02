@@ -513,11 +513,11 @@ function LockedQrForm({
       {blockId ? <input type="hidden" name="block_id" value={blockId} /> : null}
       {gownLook && gownLook !== 'unread' ? <input type="hidden" name="gown_look" value={gownLook.id} /> : null}
       {gownLook === 'unread' ? (
-        <p role="alert" className="text-sn-13" data-locked-qr-gown="unread">
+        <p role="alert" className="text-sn-md" data-locked-qr-gown="unread">
           Couldn’t read the look to attach. Go back to Attire Maker › Looks and share it again.
         </p>
       ) : gownLook ? (
-        <p className="text-sn-13 text-ink/75" data-locked-qr-gown="">
+        <p className="text-sn-md text-ink/75" data-locked-qr-gown="">
           <b className="text-ink">Gown design attached · {gownLook.name}</b> · the scan books them with you and opens this design in your chat.
         </p>
       ) : null}

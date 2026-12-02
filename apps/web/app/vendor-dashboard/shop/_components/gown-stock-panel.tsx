@@ -390,7 +390,7 @@ function LookList({ stock, reload }: { stock: Stock; reload?: () => void }) {
   const fresh = (): LookDraft => ({ id: null, name: '', photoKey: null, photoUrl: null, config: { ...(startingGownConfig() as unknown as LookConfig) }, active: true });
   return (
     <div className="space-y-3" data-gown-stock="looks">
-      <p className="text-sn-13 text-ink/75">Looks brides start from, and designs you share.</p>
+      <p className="text-sn-md text-ink/75">Looks brides start from, and designs you share.</p>
       {stock.locked ? null : <ActionButton tone="brand" main icon={Share} label="Share a design" onClick={() => setSharing(true)} className="w-full" data-gown-share-open="" />}
       <GownShareSheet
         open={sharing}

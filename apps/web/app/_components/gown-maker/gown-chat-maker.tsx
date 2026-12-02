@@ -14,8 +14,8 @@
  * Measurements come first; nothing reaches the shop until Send (the one-time note, A5). Send posts ONE design card
  * in this chat and says so in a toast (A9).
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { MessageCircle, RotateCw } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { MessageCircle, RotateCw, Undo2 } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { RiseScreen } from '@/app/_components/rise/rise-screen';
 import { ErrorState } from '@/app/_components/states/error-state';
@@ -31,8 +31,9 @@ export type GownChatStart = { kind: 'design'; config: unknown; body: GownBody | 
 
 type ReadState = { s: 'loading' } | { s: 'failed'; message: string } | { s: 'ok'; data: GownOpenRead };
 
-/** A5's one-time note (once per chat, per device). */
-export const gownFirstNote = (shopName: string) => `Your measurements first, then the design. Nothing reaches ${shopName} until you press Send.`;
+/** A5's one-time note (once per chat, per device), as drawn: the promise in bold, then who it is kept from. */
+export const GOWN_FIRST_NOTE_HEAD = 'Your measurements first, then the design.';
+export const gownFirstNoteLine = (shopName: string) => `Nothing reaches ${shopName} until you press Send.`;
 const FIRST_KEY = (threadId: string) => `sn:gown-first:${threadId}`;
 
 function firstOpenHere(threadId: string): boolean {
@@ -59,7 +60,13 @@ export function GownChatMaker({
   onClose,
   onSent,
   seed,
+  seedTab,
+  seedAnon,
 }: {
+  /** Labs only: open on this part (A7/A8 open on Review and send). */
+  seedTab?: 'meas' | 'design' | 'send';
+  /** Labs only: draw A8 (no account yet) without a session. */
+  seedAnon?: boolean;
   /** Labs only: the shop's read without a call ('failed' draws A6, 'loading' holds A4). */
   seed?: GownOpenRead | 'failed' | 'loading';
   threadId: string;
@@ -84,10 +91,16 @@ export function GownChatMaker({
     if (!seed) load();
   }, [load, seed]);
   // Read after mount: the server cannot see this device's storage, so deciding during render would draw two pages.
+  // Decided once, when the maker is really open — never by the Ghost or a failed read (they would spend the one showing).
   const [first, setFirst] = useState(false);
+  const decided = useRef(false);
   useEffect(() => {
+    if (read.s !== 'ok' || decided.current) return;
+    decided.current = true;
     setFirst(firstOpenHere(threadId));
-  }, [threadId]);
+  }, [read.s, threadId]);
+  // The head's Undo (drawing A5–A8: ✕ · Gown Maker over the shop · Undo), handed up by the designer.
+  const [undo, setUndo] = useState<{ can: boolean; run: () => void }>({ can: false, run: () => {} });
 
   const shopName = read.s === 'ok' ? read.data.shopName : knownShop;
   const ready = read.s === 'ok' ? read.data : null;
@@ -106,12 +119,20 @@ export function GownChatMaker({
   }, [ready]);
 
   return (
-    <RiseScreen title="Gown Maker" line={shopName ?? undefined} kind="zoom" onClose={onClose} data="gown-maker">
+    <RiseScreen
+      title="Gown Maker"
+      line={shopName ?? undefined}
+      kind="zoom"
+      fill
+      onClose={onClose}
+      data="gown-maker"
+      actions={read.s === 'ok' ? <ActionButton tone="neutral" iconOnly icon={Undo2} label="Undo" onClick={undo.run} disabled={!undo.can} data-gown-head-undo="" /> : null}
+    >
       {read.s === 'loading' ? (
         // A4: the maker and the shop as themselves; only the stage and the step are grey.
         <div className="grid gap-3 p-4" aria-busy="true" data-gown-maker-ghost="">
           <Sk className="h-[52vh] w-full" />
-          <p className="text-sn-12 text-ink/70">Measurements · Design</p>
+          <p className="text-sn-sm text-ink/70">Measurements · Design</p>
           <Sk className="h-11 w-full" />
         </div>
       ) : read.s === 'failed' ? (
@@ -131,17 +152,28 @@ export function GownChatMaker({
           />
         </div>
       ) : startAt ? (
-        <div className="p-4" data-gown-chat-maker="">
+        <div className="relative min-h-0 flex-1" data-gown-chat-maker="">
           <GownDesigner
+            contained
+            onUndo={setUndo}
+            shopChip={{ name: read.data.shopName, logoUrl: null }}
             seed={{ config: startAt.config, body: startAt.body }}
-            start={startAt.tab}
+            start={seedTab ?? startAt.tab}
             fabrics={fabrics}
             shopName={read.data.shopName}
             shopCloths={{ read: { status: 'ok', cloths: read.data.cloths }, onRetry: load }}
-            firstNote={first ? gownFirstNote(read.data.shopName) : undefined}
+            firstNote={
+              first ? (
+                <>
+                  <b className="block">{GOWN_FIRST_NOTE_HEAD}</b>
+                  {gownFirstNoteLine(read.data.shopName)}
+                </>
+              ) : undefined
+            }
             send={{
               threadId,
               shopName: read.data.shopName,
+              anon: seedAnon,
               onSent: () => {
                 toast.success(`Sent to ${read.data.shopName}`);
                 onSent?.();

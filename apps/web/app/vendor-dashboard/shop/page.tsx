@@ -31,6 +31,7 @@ import { CouplePhotosToAnswer } from './_components/couple-photos';
 import { oldShopDoor } from './_components/shop-sections';
 import { ShopMakerOver, shopMakerAsked } from './_components/shop-maker-over';
 import { BadgeRewardSweep } from '../_components/badge-reward-sweep';
+import { ChatOriginMark } from '@/app/_components/chat/chat-back';
 
 export const metadata = { title: 'Shop' };
 
@@ -278,6 +279,8 @@ export default async function VendorShopHub({ searchParams }: { searchParams: Pr
 
   return (
     <>
+      {/* ↩ A card opened from here: its ‹ and Cancel come back here, in place (screenshot fixes, 2 Dec 2026). */}
+      <ChatOriginMark />
       <ShopHome />
       {/* 🧩 `?maker=offers|forms|templates` (Service cards ⚙) — the shipped maker rises over the face, nothing else. */}
       {shopMakerAsked(sp) ? (

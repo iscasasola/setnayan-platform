@@ -46,15 +46,20 @@ test('1 · every ActionButton label on the Live Studio page fits a 375 phone', (
   assert.doesNotMatch(page, /Open the controller — go live with one camera, included/);
 });
 
-test('2 · /dashboard: the pens, the handle link and the Search field each press at 44', () => {
+test('2 · /dashboard: the shared pens, the ⚙ rows and the Search field each press at 44', () => {
   const header = read('app/u/_components/profile-header.tsx');
   const pen = header.match(/\n {2}\.uprof-pen \{([^}]*)\}/)?.[1] ?? '';
   assert.match(pen, /width: 44px;/, 'the profile pen box is under 44 wide');
   assert.match(pen, /height: 44px;/, 'the profile pen box is under 44 tall');
   assert.match(pen, /min-height: 44px;/);
   assert.match(header, /\.uprof-head\[data-layout='home'\] \.uprof-handle a \{[^}]*min-height: 44px;/, 'the handle link is an 18-px line again');
+  // Owner 2 Dec 2026 (MY HOME SIMPLER, Q6): the pens and the address left Home's face for ⚙ › Profile — each of the
+  // ⚙'s rows is one whole-row press, held here at 56.
   const home = read('app/dashboard/(launcher)/_components/home-profile.tsx');
-  assert.match(home, /className="uprof-pen"/, 'Home draws its own pen — use the shared one');
+  assert.doesNotMatch(home, /className="uprof-pen"/, 'Home draws the profile pens on its face again — they live in ⚙ › Profile');
+  const gear = readFileSync(join(WEB, 'app/dashboard/(launcher)/_components/home-gear-sheet.module.css'), 'utf8');
+  const row = gear.match(/\n\.row \{([^}]*)\}/)?.[1] ?? '';
+  assert.match(row, /min-height: 56px;/, 'a ⚙ › My Home row presses under 56');
   const css = readFileSync(join(WEB, 'app/dashboard/(launcher)/_components/home-profile.module.css'), 'utf8');
   const input = css.match(/\.find input \{([^}]*)\}/)?.[1] ?? '';
   const h = Number(input.match(/\bheight:\s*(\d+)px/)?.[1]);

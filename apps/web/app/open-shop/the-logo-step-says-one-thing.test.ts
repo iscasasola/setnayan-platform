@@ -27,6 +27,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripComments } from '@/lib/strip-comments';
 import { LOGO_LATER, OPEN_SHOP_LOGO_REQUIRED } from '@/lib/open-shop-validation';
+import { LOGO_AND_COVER_TITLE } from '@/lib/supplier-onboarding';
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (rel: string) => stripComments(readFileSync(join(WEB, rel), 'utf8'));
@@ -43,7 +44,8 @@ test('the logo step says one true thing: not needed to open, needed to get verif
   const wizard = read('app/open-shop/_components/open-shop-wizard.tsx');
   assert.doesNotMatch(wizard, /<FileUpload\b/, 'a logo upload is back on the signed-out wizard, where it cannot upload');
   const step = read('app/open-shop/logo/_components/add-your-logo.tsx');
-  assert.ok(step.includes('Add your logo'), 'the logo screen moved — this guard is pointed at nothing');
+  // 🔁 2026-12-01: its title is the shared "Add your logo and cover photo" (owner: "we want logo and cover photo").
+  assert.ok(step.includes('LOGO_AND_COVER_TITLE') && LOGO_AND_COVER_TITLE.startsWith('Add your logo'), 'the logo screen moved — this guard is pointed at nothing');
   assert.match(step, /\{LOGO_LATER\.hint\}/, 'the hint must be the shared LOGO_LATER.hint');
   assert.doesNotMatch(step, />\s*optional\s*</i, 'a typed "optional" is back beside the logo');
   assert.doesNotMatch(step, /approved/i, 'a typed "approved" sentence is back under the logo');

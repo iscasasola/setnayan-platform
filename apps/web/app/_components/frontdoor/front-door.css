@@ -93,6 +93,13 @@
   --fd-warm-ink: #7a4a2e;
   --fd-warm-line: #e6cdbc;
   --fd-logo-ground: #ffffff; /* the ground a shop's logo sits on in the card circle (owner 10 Nov) */
+  /* 🌗 the picture-less covers (owner 2 Dec 2026, Discover gets dark): moved out of `.fd-thumb` and `.fd-thumb-event`
+     BYTE FOR BYTE so light does not move — they were light literals that stayed cream under html.dark. */
+  --fd-thumb-a: #e7decd;
+  --fd-thumb-b: #d8cdb9;
+  --fd-thumb-ink: #b0a48a;
+  --fd-event-a: #efe6d6;
+  --fd-event-b: #dccdb4;
   --fd-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --fd-sys: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica,
     Arial, sans-serif;
@@ -147,6 +154,12 @@ html.dark .fd {
   --fd-warm-ink: #f3b59a;
   --fd-warm-line: rgba(243, 181, 154, 0.3);
   --fd-logo-ground: #fbfaf7; /* a logo is drawn for a light ground — it keeps one in dark */
+  /* a picture-less cover is a card one step up the page, its mark in the gold (DARK_MODE_STANDARD: cards one step up) */
+  --fd-thumb-a: rgb(var(--color-raised-2));
+  --fd-thumb-b: rgb(var(--color-raised));
+  --fd-thumb-ink: rgb(var(--color-ink-3));
+  --fd-event-a: rgb(var(--color-raised-2));
+  --fd-event-b: rgb(var(--color-raised));
 }
 
 .fd *,
@@ -1061,10 +1074,10 @@ html.dark .fd {
   border-radius: var(--m-r-md);
   position: relative;
   overflow: hidden;
-  background: linear-gradient(135deg, #e7decd, #d8cdb9);
+  background: linear-gradient(135deg, var(--fd-thumb-a), var(--fd-thumb-b));
   display: grid;
   place-items: center;
-  color: #b0a48a;
+  color: var(--fd-thumb-ink);
   font-size: 10.5px;
   letter-spacing: 0.14em;
 }
@@ -1832,7 +1845,7 @@ h2.fd-sechead,
 .fd-up .fd-thumb-event,
 .fd-thumb-event {
   aspect-ratio: 3 / 4;
-  background: linear-gradient(160deg, #efe6d6, #dccdb4);
+  background: linear-gradient(160deg, var(--fd-event-a), var(--fd-event-b));
 }
 .fd-mono-cover {
   font: 500 34px 'Cormorant Garamond', Georgia, serif;

@@ -53,6 +53,12 @@ function detectRouteKey(pathname: string): keyof typeof ROUTE_STEPS {
   return 'route';
 }
 
+/** The event dashboard's tabs whose own skeleton is the loading state — no veil over them. */
+export function eventTabShowsItsGhost(pathname: string): boolean {
+  // An event's id is a uuid — so `/dashboard/profile`, `/dashboard/samahan` and the other My Home pages keep theirs.
+  return /^\/dashboard\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\/(guests|vendors))?\/?$/i.test(pathname);
+}
+
 export function LoadingActivity() {
   // Gate on mount: during SSR + the first client paint we render nothing, so the
   // route skeleton shows alone (instant structure); the branded overlay fades in
@@ -69,6 +75,10 @@ export function LoadingActivity() {
         // page white with "Opening your dashboard ••• DASHBOARD" over the destination's own skeleton — the wrong words
         // for Shop or Chats, and it hid the Ghost the page already draws. In the console the skeleton IS the loading state.
         if (window.location.pathname.startsWith('/vendor-dashboard')) return;
+        // 👻 …AND SO DO THE EVENT'S TODAY, GUESTS AND SUPPLIERS (owner's phone, 2 Dec 2026: Suppliers opened on the full-
+        // screen mark with "Checking your bookings" in dark gold on dark — unreadable). Each tab draws its own Ghost
+        // skeleton (`loading.tsx`), which IS the loading state (house standard Part F).
+        if (eventTabShowsItsGhost(window.location.pathname)) return;
         const key = detectRouteKey(window.location.pathname);
         setCtx(ROUTE_STEPS[key] ?? ROUTE_STEPS.route);
       },

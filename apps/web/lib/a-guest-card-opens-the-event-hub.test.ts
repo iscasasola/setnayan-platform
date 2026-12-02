@@ -72,9 +72,12 @@ test('a guest with ONE invited event is never auto-jumped into a dashboard', () 
 });
 
 test('🔒 the board card takes its door from eventBoardHref, never a hand-built /dashboard path', () => {
+  // 🔁 Re-aimed 2 Dec 2026 (simpler My Home): the board's card is gone; a Yours row takes the same door from the same
+  // derivation (`deriveEventView` → `eventBoardHref`). An invited row draws no dashboard door — it opens the hub.
   const page = read('app/(hub)/dashboard/page.tsx');
-  assert.match(page, /const href = eventBoardHref\(event\);/, 'the card stopped asking the one resolver');
-  assert.match(page, /const resolvedHref = storyHref \?\? href;/);
+  assert.match(page, /const href = eventBoardHref\(event\);/, 'the row stopped asking the one resolver');
+  assert.match(page, /dashboardHref: stance === 'invited' \? null : v\.href,/, 'a Yours row builds its door by hand');
+  assert.doesNotMatch(page, /dashboardHref: `\/dashboard\//, 'a Yours row hand-builds a /dashboard path');
 });
 
 // ── 2. a guest who reaches a host address is sent to the hub ───────────────

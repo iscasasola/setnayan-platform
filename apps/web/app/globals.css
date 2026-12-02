@@ -428,7 +428,11 @@
     --color-on-accent: 26 18 12; /* #1A120C on #EE8456 — 7.11:1 (white reads 2.6:1 there) */
     --color-band-from: 36 31 26; /* #241F1A — the hero is a dark card … */
     --color-band-to: 28 26 22; /* #1C1A16 — … falling to the frame */
-    --color-band-glow: radial-gradient(120% 95% at 88% -8%, rgb(var(--color-mulberry) / 0.4) 0%, rgb(var(--color-mulberry) / 0) 58%), radial-gradient(90% 70% at -10% 110%, rgb(var(--color-terracotta) / 0.16) 0%, rgb(var(--color-terracotta) / 0) 60%); /* lit from one corner */
+    /* The glow is its own job (2 Dec 2026): on the couple side it is the decision colour and the gold, as before; the
+     * supplier's dark look sets its own (Luminous Blue Hour: the blue glow, the gold second light). */
+    --color-glow: var(--color-mulberry);
+    --color-glow-2: var(--color-terracotta);
+    --color-band-glow: radial-gradient(120% 95% at 88% -8%, rgb(var(--color-glow) / 0.4) 0%, rgb(var(--color-glow) / 0) 58%), radial-gradient(90% 70% at -10% 110%, rgb(var(--color-glow-2) / 0.16) 0%, rgb(var(--color-glow-2) / 0) 60%); /* lit from one corner */
     --color-cat-booked: 79 191 138; /* #4FBF8A */
     --color-cat-schedule: 127 175 232; /* #7FAFE8 */
     --color-cat-asked: 240 130 90; /* #F0825A */

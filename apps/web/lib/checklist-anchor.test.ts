@@ -197,7 +197,15 @@ test('the one list resolves the anchor through the shared helper, and dates from
 });
 
 test('the launcher hands the one list its row’s whole date ladder — not e.event_date alone', () => {
+  // ⚖ RE-AIMED 2 Dec 2026 (simpler My Home, drawing `prototypes/my_home_simpler_2026-12-02/` map card: "20 of 94
+  // done" and "43 TASKS OVERDUE · 21%" → one number, "N need you"). The board's progress ring is retired, so Home no
+  // longer reads planning progress at all. The ladder rule still holds wherever progress IS read: if Home ever reads it
+  // again, it must hand over the whole ladder, exactly as the board did.
   const src = readFileSync(LAUNCHER_PAGE, 'utf8');
+  if (!/readPlanningProgress\(/.test(src)) {
+    assert.doesNotMatch(src, /\bpct\b.*planned|progress=\{\{/, 'Home draws a planning score again without reading progress');
+    return;
+  }
   for (const col of ['event_type', 'event_date', 'date_candidates', 'date_window_start', 'created_at']) {
     assert.match(src, new RegExp(`${col}: e\\.${col} \\?\\? null`), `the launcher must pass ${col}`);
   }

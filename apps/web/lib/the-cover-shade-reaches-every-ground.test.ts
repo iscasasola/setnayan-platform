@@ -106,7 +106,7 @@ test('(2) the shade lies OVER the picture — after its still and its clip — a
       const layer = await layerOf(at(g, s));
       assert.ok(layer.veil && layer.veil.opacity > 0, `${name} at ${s}: no veil is laid`);
       const html = renderToStaticMarkup(React.createElement(CoverSceneGround, { layer }));
-      const shadeAt = html.indexOf('data-cover-scene-shade');
+      const shadeAt = html.indexOf('data-cover-scene-shade=""');
       assert.ok(shadeAt > 0, `${name} at ${s}: the shade is not drawn on the cover`);
       for (const [what, re] of [['clip', /<video\b/g], ['still', /background-image:url\(/g]] as const) {
         for (const m of html.matchAll(re)) assert.ok(m.index! < shadeAt, `${name} at ${s}: the ${what} is drawn ABOVE the shade — it would not be shaded`);
@@ -118,7 +118,7 @@ test('(2) the shade lies OVER the picture — after its still and its clip — a
   /* A clip that cannot play (reduced motion · Save-Data · a closed switch · a stranger) leaves its still — under the same veil. */
   const clipLayer = await layerOf(at(GROUNDS[0]![1], 60));
   const stillOnly = renderToStaticMarkup(React.createElement(CoverSceneGround, { layer: { ...clipLayer, clip: null } }));
-  assert.ok(stillOnly.indexOf('background-image:url(') < stillOnly.indexOf('data-cover-scene-shade'), 'the clip’s still is not under the shade');
+  assert.ok(stillOnly.indexOf('background-image:url(') < stillOnly.indexOf('data-cover-scene-shade=""'), 'the clip’s still is not under the shade');
   /* A glass is a pane, not a picture: it takes no veil. */
   assert.equal((await layerOf({ kind: 'glass', color: '#FFFFFF', opacity: 80, shade: 60 } as HubCoverGround)).veil, null, 'a glass took a shade');
 });

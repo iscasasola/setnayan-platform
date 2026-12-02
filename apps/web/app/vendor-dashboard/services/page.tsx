@@ -1,5 +1,6 @@
 import { Suspense } from 'react';
 import { Plus } from 'lucide-react';
+import { ChatOriginMark } from '@/app/_components/chat/chat-back';
 import { ActionButton } from '@/components/action-button';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { packageAuthoringEnabled } from '@/lib/package-authoring-flag';
@@ -44,6 +45,8 @@ export default async function ServiceCardsPage({ searchParams }: { searchParams:
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-4 px-4 pb-32 pt-2 sm:px-6" data-service-cards-tab="">
+      {/* ↩ A card opened from here: its ‹ and Cancel come back here, in place (screenshot fixes, 2 Dec 2026). */}
+      <ChatOriginMark />
       <div className="flex items-center justify-between gap-3" data-first-row="">
         <PageMasthead title={metadata.title} shown />
         <ServiceCardsGear rows={gearRows} />

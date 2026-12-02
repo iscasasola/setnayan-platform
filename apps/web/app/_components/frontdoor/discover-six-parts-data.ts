@@ -36,6 +36,7 @@ import { inspirationPartsInOrder } from '@/lib/inspiration-parts';
 import { readTagEventLines, shownTagFilter } from '@/lib/inspiration-tags.server';
 import { readPublicArticles } from '@/lib/articles-index.server';
 import { articleHref, isJournalArticle } from '@/lib/articles-index';
+import { notInList } from '@/lib/discover-not-yours';
 
 export type Shelf<T> = { status: 'ok'; items: T[] } | { status: 'unavailable' };
 
@@ -46,12 +47,17 @@ export type DiscoverServiceCard = MarketplaceCardFace & { key: string };
 /**
  * The newest service cards of verified shops — the shelf shows `limit`; "See all" opens the supplier view. Each card
  * is the supplier view's own face (`readMarketplaceCardFaces`), so a card is no thinner here than one click later.
+ * `yourShops` — the viewer's own shops, left out in the read itself so the shelf still fills (owner 2 Dec 2026,
+ * "Discover is everything else"; `lib/discover-not-yours.ts`).
  */
-export async function loadDiscoverServiceCards(limit = 8): Promise<Shelf<DiscoverServiceCard>> {
+export async function loadDiscoverServiceCards(
+  limit = 8,
+  yourShops: ReadonlySet<string> = new Set(),
+): Promise<Shelf<DiscoverServiceCard>> {
   try {
     const admin = createAdminClient();
     const [cards, vocab] = await Promise.all([
-      fetchMarketplaceServiceCards(admin, { limit }),
+      fetchMarketplaceServiceCards(admin, { limit, notShops: notInList(yourShops) }),
       getEventTypeVocab(),
     ]);
     const faceFor = await readMarketplaceCardFaces(admin, cards, new Map(vocab.map((t) => [t.key, t.label])), new Date());
@@ -95,6 +101,8 @@ type InspirationRow = {
 export async function loadDiscoverInspiration(
   limit = 12,
   part: string | null = null,
+  /** The viewer's own shops — their photos are on their Home, so Discover leaves them out (owner 2 Dec 2026). */
+  yourShops: ReadonlySet<string> = new Set(),
 ): Promise<Shelf<DiscoverInspirationPhoto> & { parts: DiscoverInspirationPart[] }> {
   const partsSnapshot = await getInspirationParts().catch(() => null);
   const parts: DiscoverInspirationPart[] = partsSnapshot
@@ -115,6 +123,10 @@ export async function loadDiscoverInspiration(
       .is('rejected_at', null)
       .match(findableShopGate('shop'));
     if (narrowTo) q = q.eq('asset_subtype', narrowTo);
+    const notYours = notInList(yourShops);
+    // A narrow view of `.not` for this one call: a second filter on this embedded select trips TS2589.
+    type NotFilter = { not: (column: string, operator: 'in', value: string) => typeof q };
+    if (notYours) q = (q as unknown as NotFilter).not('vendor_profile_id', 'in', notYours);
     // Over-read a little: a Files tag whose photo is not listed is dropped below, never shown.
     const { data, error } = await q.order('created_at', { ascending: false }).order('asset_id').limit(limit * 2);
     if (error) {

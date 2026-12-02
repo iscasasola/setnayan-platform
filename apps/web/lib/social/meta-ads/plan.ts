@@ -84,6 +84,9 @@ export function audienceProblem(a: AdAudience | null | undefined): string | null
 }
 
 /** The Marketing API `targeting` spec for an audience. */
+/** The highest minimum age Meta lets an Advantage+ audience hold as a hard control. */
+export const ADVANTAGE_MAX_AGE_MIN_CONTROL = 25;
+
 export function targetingSpec(a: AdAudience): Record<string, unknown> {
   const regions = a.locations.filter((l) => l.type === 'region').map((l) => ({ key: l.key }));
   const cities = a.locations
@@ -92,10 +95,13 @@ export function targetingSpec(a: AdAudience): Record<string, unknown> {
   const geo: Record<string, unknown> = {};
   if (regions.length) geo.regions = regions;
   if (cities.length) geo.cities = cities;
+  // Advantage+ audience (on below) only accepts age CONTROLS of min ≤ 25 and max 65; a tighter range
+  // is refused. The preset's range stays the owner's intent and is sent as Meta's suggestion instead.
   const spec: Record<string, unknown> = {
     geo_locations: geo,
-    age_min: a.age_min,
-    age_max: a.age_max,
+    age_min: Math.min(a.age_min, ADVANTAGE_MAX_AGE_MIN_CONTROL),
+    age_max: 65,
+    age_range: [a.age_min, a.age_max],
     targeting_automation: { advantage_audience: 1 },
   };
   if (a.interests.length) spec.flexible_spec = [{ interests: a.interests.map((i) => ({ id: i.id, name: i.name })) }];

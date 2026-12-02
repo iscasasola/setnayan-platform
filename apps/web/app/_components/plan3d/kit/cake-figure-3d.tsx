@@ -16,6 +16,8 @@ import type { CakeFigureSpec } from '@/lib/cake-config';
 import { mountCakeStudio, type CakeFlowingKind, type CakeStudio } from '@/lib/cake-3d';
 import { ActionButton } from '@/components/action-button';
 import { ContextLostNotice, isPhoneGpu } from '@/app/_components/plan3d/phone-gpu-budget';
+import { MAKER_BRAND_DEFAULT, type MakerBrand } from '@/lib/maker-brand';
+import { useMakerFloorPicture } from './maker-brand';
 import css from './cake-view.module.css';
 
 const isDark = () => typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
@@ -31,6 +33,7 @@ export default function CakeFigure3D({
   still = false,
   onStill,
   labAlsoFlowing,
+  brand = MAKER_BRAND_DEFAULT,
 }: {
   spec: CakeFigureSpec;
   /** The monogram's letters — the monogram topper and the plaque carry them. */
@@ -43,11 +46,16 @@ export default function CakeFigure3D({
   onStill?: (dataUrl: string) => void;
   /** Dev lab only: stack more flowing accents, to draw the prototype's own proof cake for the side-by-side. */
   labAlsoFlowing?: readonly CakeFlowingKind[];
+  /** The ONE maker branding's floor print (lib/maker-brand.ts): the shop's logo, or the Setnayan mark. Not on a still. */
+  brand?: MakerBrand;
 }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const studio = useRef<CakeStudio | null>(null);
   const [phase, setPhase] = useState<Phase>({ kind: 'loading', p: 0 });
   const [attempt, setAttempt] = useState(0);
+  const [dark, setDark] = useState(isDark);
+  // The floor print in front of the board: painted here (the shared hook), laid by the engine.
+  const print = useMakerFloorPicture(still ? { ...brand, floor: false } : brand, dark);
   // The latest callbacks, so the engine (mounted once per attempt) always calls the current ones.
   const cb = useRef({ onTierTap, onStill });
   cb.current = { onTierTap, onStill };
@@ -94,7 +102,10 @@ export default function CakeFigure3D({
     }
     studio.current = s;
     // The page's own theme switch repaints the studio backdrop.
-    const mo = new MutationObserver(() => s.setDark(isDark()));
+    const mo = new MutationObserver(() => {
+      s.setDark(isDark());
+      setDark(isDark());
+    });
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
     return () => {
       alive = false;
@@ -112,6 +123,10 @@ export default function CakeFigure3D({
     void studio.current?.show(spec, monogramText, labAlsoFlowing);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the spec's content, not its identity
   }, [specKey, monogramText, attempt, labAlsoFlowing?.join()]);
+
+  useEffect(() => {
+    studio.current?.setFloorPrint(print);
+  }, [print, attempt]);
 
   const retry = () => {
     setPhase({ kind: 'loading', p: 0 });

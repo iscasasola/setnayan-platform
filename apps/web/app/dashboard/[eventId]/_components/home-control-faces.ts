@@ -152,7 +152,7 @@ export type HomeTileModel = {
 export type HomeGuestsCounts = {
   /** `rosterStats().yes` — the Guests summary's own "attending" filter. */
   coming: number;
-  /** `rosterStats().none` — `hasNotAnswered`. */
+  /** `rosterStats().none` — `awaitsReply`: invited guests who have not replied (owner 2026-12-02). */
   noReply: number;
   /** `rosterStats().toInvite` — `isToInvite`, the ONE rule ("N to invite"). */
   toInvite: number;
@@ -631,7 +631,7 @@ export function guestsTile(input: HomeControlInput, today: HomeToday): HomeTileM
         unit: 'no reply',
         sm: 'Remind them',
         href: `/dashboard/${e}/guests?q=no+reply`,
-        // No reminder flow exists — "Remind" lands on the filter of who has not answered (notes; no new emails).
+        // No reminder flow exists — "Remind" lands on the filter of who was invited and has not replied (notes; no new emails).
         action: { icon: 'mail', label: 'Remind', href: `/dashboard/${e}/guests?q=no+reply` },
       });
     }

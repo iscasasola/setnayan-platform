@@ -122,4 +122,10 @@ test('4 · the wiring: PickMenu floors at the bar, the Group picker reveals its 
   // The keyboard's edge is the floor — from the one keyboard reading (`lib/keyboard-ride.ts`).
   assert.match(dom, /const screenBottom = visibleBottom\(\);/, 'the keyboard’s edge is not the floor');
   assert.match(read('lib/keyboard-ride.ts'), /Math\.min\(window\.innerHeight, k\.offsetTop \+ k\.height\)/, 'the keyboard’s edge is not the floor');
+  // 🧰 The floating supplier thumb row (Cancel · Save card) is a bar to the foot — its CSS-module class escaped the
+  // `fixed` scan and the card maker's price basis list opened under it (screenshot fixes, 2 Dec 2026).
+  assert.match(dom, /\[data-bottom-bar\]/, 'a floating bottom row is not scanned');
+  assert.match(dom, /el\.hasAttribute\('data-bottom-bar'\) && r\.top > vh \* 0\.5 \? \{ top: r\.top, bottom: vh/, 'a floating bottom row does not reach the foot');
+  const thumb = read('app/vendor-dashboard/_components/supplier-thumb-row.tsx');
+  assert.equal((thumb.match(/data-bottom-bar=""/g) ?? []).length, 2, 'the supplier thumb row (both lower rows) is not marked a bottom bar');
 });

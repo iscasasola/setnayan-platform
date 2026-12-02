@@ -14,6 +14,17 @@
  *   4 · the put-off is written in scope `event`, PER PERSON — the table, the policy, the write and the read agree;
  *   5 · the day-of and after-the-day screens keep their Today lines.
  *
+ * RE-AIMED 1 Dec 2026 (owner, *"Approve it"* on the simpler event dashboard — drawing
+ * `prototypes/event_dashboard_simpler_2026-12-01/` T1–T4, answers 1 · 2 · 5 · 7; DECISION_LOG "OWNER — SIMPLER EVENT
+ * DASHBOARD DRAWING APPROVED; 14 RULINGS RETIRED BY NAME" amends 20 Nov "THE EVENT CARD STAYS"): the list's rules
+ * (1 · 3 · 4) stand unchanged. What moved:
+ *   1 · the list is built with nothing held out (`NOTHING_HELD`) — the strip's item is now a row (here the late
+ *       ₱8,000), so it is counted in the heading;
+ *   2 · the card's INFORMATION is kept, as the name strip and one number line (days · coming · to pay, each a door);
+ *       the count line and the strip are gone (the count is the list's own head);
+ *   5 · the event day leads with the same mast and list (T4) — its asks are rows, Go live / Open booth too; after the
+ *       day keeps its lines; the first screen is handed what was done today.
+ *
  * SABOTAGE (each seen red once, 2026-11-20, then reverted): `orderByUrgency(rows)` → `rows` in the lib (1) ·
  * `useTodayDrag` swapped for a bare object in the row (1) · `need={…}` dropped from the band (2) · `level={…}` dropped
  * from the strip (2) · `row.putOff && canPutOff(level)` → `row.putOff` with the lib's red rule off (3) ·
@@ -26,7 +37,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripComments } from '@/lib/strip-comments';
 import { fixtureControl, fixtureDay } from '@/lib/home-control-fixture';
-import { buildEventToday } from '@/lib/event-today';
+import { NOTHING_HELD, buildEventToday } from '@/lib/event-today';
 import { homeToday, homeWaiting, scheduleTile } from './_components/home-control-faces';
 import { count, drawHome, loadHome, slice } from './home-render.harness';
 
@@ -58,14 +69,16 @@ test('1 · ONE list under the card, by urgency, on the shared parts — never a 
   const html = drawHome({ control: c });
   const cover = html.indexOf('data-home-cover');
   const at = html.indexOf('data-event-today=""');
-  assert.ok(at > cover && at < html.indexOf('data-home-control="board"'), 'the list is not under the card, before the widgets');
+  assert.ok(at > cover, 'the list is not under the card');
+  assert.equal(count(html, 'data-home-control='), 0, 'a widget is back under the list');
   assert.equal(count(html, 'data-event-today-list=""'), 1, 'the first screen draws the list more or less than once');
   const part = slice(html, 'data-event-today=""', ['data-home-control="board"']);
   // The rendered rows are the lib's rows, in the lib's order.
-  const want = buildEventToday({ control: c, today: homeToday(c.next, c.guests, homeWaiting(c)), putOffs: [], todayIso: TODAY }).list.map((r) => r.key);
+  const want = buildEventToday({ control: c, today: NOTHING_HELD, putOffs: [], todayIso: TODAY }).list.map((r) => r.key);
   const drawn = [...part.matchAll(/data-event-today-row="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(drawn, want, 'the rows drawn are not the lib’s rows in the lib’s order');
-  assert.equal(drawn[0], 'task:t1', 'anti-vacuity: the late task is not first');
+  // Anti-vacuity: both red rows lead — the late payment the old strip held, then the late task.
+  assert.deepEqual(drawn.slice(0, 2), ['pay:li-1', 'task:t1'], 'the two red rows do not lead the list');
   // A level is a WORD plus the colour, never colour alone.
   const first = slice(part, 'data-event-today-row="task:t1"', ['data-event-today-row="']);
   assert.match(first, /data-event-today-urgency="red"/);
@@ -73,10 +86,10 @@ test('1 · ONE list under the card, by urgency, on the shared parts — never a 
   const amber = slice(part, 'data-event-today-row="pay:li-2"', ['data-event-today-row="']);
   assert.match(amber, /data-event-today-urgency="amber"/);
   assert.match(text(amber), /Soon · ₱22,275/, 'an amber row does not say its level in words');
-  // The heading counts the rows; the strip's own item is not among them.
+  // The heading counts the rows — the old strip's item among them now (it moved, it is not doubled).
   assert.match(part, /Needs you today/);
   assert.match(part, new RegExp(`<em data-event-today-count="">${want.length}</em>`), 'the heading does not count the rows on Today');
-  assert.ok(!drawn.includes('pay:li-1'), 'the list repeats the payment the card’s strip holds');
+  assert.equal(count(html, 'data-home-today='), 0, 'the strip is back — the late payment would be said twice');
   // The old To do head and the Today pill lines are gone from the first screen.
   assert.doesNotMatch(html, /data-home-today-asks|data-home-today-item|<em>soonest first<\/em>/, 'the To do block or the Today pill lines are back on the first screen');
   const screen = src('app', 'dashboard', '[eventId]', '_components', 'home-first-screen.tsx');
@@ -84,26 +97,23 @@ test('1 · ONE list under the card, by urgency, on the shared parts — never a 
   assert.doesNotMatch(screen, /HomeTodoList|\{asks\}/, 'the first screen still draws the To do block or the asks block');
 });
 
-test('2 · the event card is KEPT: countdown, count line, and the strip with its level word', () => {
+test('2 · the card’s information is KEPT as the name strip and ONE number line — each number a door', () => {
   const c = fixtureControl('e1');
-  c.countdown.short = 'Sat 12 Dec';
   const html = drawHome({ control: c });
   const card = slice(html, 'data-home-cover', ['data-home-column']);
-  assert.equal(count(card, 'data-home-card-countdown='), 1, 'the card lost its countdown');
-  assert.match(card, /data-home-card-countdown=""[^>]*href="\/dashboard\/e1\?date=find"|href="\/dashboard\/e1\?date=find"[^>]*data-home-card-countdown=""/, 'the countdown no longer opens the Date Finder');
-  assert.match(text(card), /51 days to go · Sat 12 Dec · Tagaytay/, 'the countdown is not one line with its day (and the place kept)');
-  assert.match(text(slice(card, 'data-home-card-need', ['data-home-today='])), /^[^>]*> ?7 things need you/, 'the count did not join the card');
-  assert.equal(count(card, 'data-home-today='), 1, 'the card lost its strip');
-  const strip = slice(card, 'data-home-today=', ['</div>']);
-  assert.match(strip, /data-home-now-level="red"/, 'the strip does not wear its level');
-  assert.match(text(card), /Overdue ₱8,000 to Lumière Catering · 3 days late/, 'the strip does not say why it is first');
-  assert.doesNotMatch(text(card), /\bNow\b/, 'the strip says "Now" beside a level word');
-  // With no level, it still says Now.
-  const calm = drawHome({ control: fixtureControl('e1', { budget: { paidPhp: 0, owingPhp: 0, pays: [] } }) });
-  assert.match(text(slice(calm, 'data-home-today=', ['data-home-column'])), /Now /, 'a strip with no level lost its "Now"');
+  assert.match(text(card), /Wedding · December 12, 2026/, 'the eyebrow left the strip');
+  assert.equal(count(card, 'data-home-card-countdown='), 1, 'the days number is not the countdown’s one door');
+  assert.match(card, /data-home-card-countdown=""[^>]*href="\/dashboard\/e1\?date=find"|href="\/dashboard\/e1\?date=find"[^>]*data-home-card-countdown=""/, 'the days number no longer opens the Date Finder');
+  const nums = slice(card, 'data-home-card-numbers', ['</div>']);
+  assert.match(text(nums), /51 days ?· ?96 coming ?· ?₱44,550 to pay/, 'the line is not days · coming · to pay');
+  assert.match(nums, /data-home-card-number="coming"[^>]*href="\/dashboard\/e1\/guests\?q=coming"/, '"coming" does not open Guests');
+  assert.match(nums, /data-home-card-number="pay"[^>]*href="\/dashboard\/e1\/budget"/, '"to pay" does not open Budget');
+  // Gone from the card: the big countdown, the count line and the strip (the count is the list's head; the item is row one).
+  assert.equal(count(card, 'data-home-card-need') + count(card, 'data-home-today='), 0, 'the count line or the strip is back on the card');
+  assert.doesNotMatch(text(card), /days to go/, 'the big countdown is back beside the line');
   const band = src('app', 'dashboard', '[eventId]', '_components', 'home-cover-band.tsx');
-  assert.match(band, /data-home-card-need=""/);
-  assert.match(src('app', 'dashboard', '[eventId]', '_components', 'home-first-screen.tsx'), /need=\{eventTodayNeedWords\(list\)\}/, 'the card’s count is not the list’s own');
+  assert.match(band, /data-home-card-numbers=""/);
+  assert.match(src('app', 'dashboard', '[eventId]', '_components', 'home-first-screen.tsx'), /numbers=\{eventTodayNumbers\(control\)\}/, 'the line is not the one reader’s');
 });
 
 test('3 · a red row never offers "Do it tomorrow", and drags right only', () => {
@@ -148,12 +158,14 @@ test('4 · the put-off is written in scope event, per person', () => {
   assert.equal(count(sql, 'user_id = (SELECT auth.uid()) AND event_id IN (SELECT public.current_event_ids())'), 2, 'the policy is not own-rows-on-my-events for both USING and WITH CHECK');
 });
 
-test('5 · the day-of and after-the-day screens keep their Today lines', () => {
+test('5 · the event day leads with the mast and the list; after the day keeps its Today lines', () => {
   const page = src('app', 'dashboard', '[eventId]', 'page.tsx');
-  assert.match(page, /<div data-home-day-now="" [^>]*>\s*\{todayAsks\}/, 'the day-of console lost its Today lines');
+  assert.match(page, /<div data-home-day-now="" [^>]*>\s*(?:\{\s*\}\s*)*\{homeFirstScreen\}/, 'the day-of console does not lead with Today');
+  assert.match(page, /isDay=\{dayOfActive\}/, 'the first screen is not told it is the event day (Go live · Open booth)');
   assert.match(page, /\{afterActive \? todayAsks : null\}/, 'the after screen lost its Today lines');
-  assert.match(page, /const todayRows = afterActive\s*\? \{ asks: \[\], bodies: \{\} \}/, 'after the day the list would repeat the lines above it');
-  assert.match(page, /todayList=\{\{ asks: todayRows\.asks, bodies: todayRows\.bodies, putOffs: todayPutOffs, todayIso, inviteNames: toInviteNames\(guests\) \}\}/, 'the first screen is not handed the asks as rows');
+  // (Composed by the event's one Today reader (`lib/event-today-read.server.ts`).)
+  assert.match(src('lib', 'event-today-read.server.ts'), /const todayRows = afterActive\s*\? \{ asks: \[\], bodies: \{\} \}/, 'after the day the list would repeat the lines above it');
+  assert.match(page, /todayList=\{\{ asks: todayRows\.asks, bodies: todayRows\.bodies, putOffs: todayPutOffs, todayIso, inviteNames: toInviteNames\(guests\), done: todayDone \}\}/, 'the first screen is not handed the asks as rows and what was done today');
 });
 
 /*

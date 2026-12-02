@@ -159,24 +159,13 @@ test('the Overview focal band is handed the resolver’s cover, and reads the co
 });
 
 test('every glass card on the home board wears the same cover', () => {
+  // 🔁 Re-aimed 2 Dec 2026 (simpler My Home): the board's glass cards are gone; every Yours row's scene wears the same
+  // hub cover, from the one poster resolver, for every phase (today · ahead · celebrated · put away).
   const board = src('app/(hub)/dashboard/page.tsx');
-  assert.match(board, /cover=\{sceneCoverFor\(scenePoster\)\}/, 'the glass card hands the cover to its band');
-  const cards = board.match(/<GlassEventCard\b[\s\S]*?\/>/g) ?? [];
-  assert.ok(cards.length >= 5, `expected the five board shelves' cards, saw ${cards.length}`);
-  for (const card of cards) {
-    assert.ok(
-      /poster=\{posterById\.get\(event\.event_id\)\}/.test(card) ||
-        /scenePoster=\{posterById\.get\(event\.event_id\)\}/.test(card),
-      `a board card wears the stock photo instead of the hub cover:\n${card.slice(0, 200)}`,
-    );
-  }
-  // `finished` is Untold ∪ Told — `splitFinishedByStory` partitions it after
-  // the board's one wait, so the posters read resolves the whole of it.
-  for (const shelf of ['upcomingOnPage', 'happeningNow', 'putAway', 'finished']) {
-    assert.match(
-      board,
-      new RegExp(`planningPosters\\([\\s\\S]{0,400}\\.\\.\\.(?:\\(showPutAway \\? )?${shelf}\\b`),
-      `the ${shelf} shelf's covers are not resolved`,
-    );
+  assert.match(board, /cover: sceneCoverFor\(posters\.get\(e\.event_id\)\)/, 'a Yours row wears the stock photo instead of the hub cover');
+  assert.match(board, /const posterRead = planningPosters\(supabase, pictured, ownHeroRead, userId\);/, 'the rows’ covers are not resolved');
+  assert.match(board, /const pictured = all\.slice\(0, YOURS_POSTER_READS\);/, 'the pictured rows are not the list’s own rows');
+  for (const phase of ['happeningNow', 'planning', 'celebrated', 'putAway']) {
+    assert.match(board, new RegExp(`\\.\\.\\.${phase}\\.map\\(\\(e\\) => \\(\\{ e, phase:`), `the ${phase} rows are not in the list the covers resolve`);
   }
 });

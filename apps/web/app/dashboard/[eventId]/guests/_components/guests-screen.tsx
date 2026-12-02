@@ -78,6 +78,10 @@ import { GuestPopup } from './guest-popup';
 import { useGuestsExcel } from './guests-excel-button';
 import { Handed } from './handed';
 import { MenuSettingsButton } from '@/app/_components/menu-settings-button';
+import { GUESTS_SHEET_NO_MARCH } from '@/lib/menu-settings';
+import { useIsDesktop } from '@/lib/use-responsive';
+import { PillSelector, type PillOption } from '@/app/_components/pill-selector';
+import { GuestsNeedsYou, type NeedsYouRow } from './guests-needs-you';
 import { usePeekToast } from './use-peek-toast';
 import {
   countsTowardEvent,
@@ -124,7 +128,7 @@ import {
   type RosterView,
 } from '@/lib/guest-roster-view';
 import { withStandIns, proxyForWords, representedByWords, type PairOnRow as StandInOnRow, type StandingInOnRow } from '@/lib/guest-proxy';
-import { GuestsExcelContext, OpenRequestsContext, PickWhoContext, useGuestActions } from './guest-actions-context';
+import { GuestsExcelContext, OpenMarchContext, OpenRequestsContext, PickWhoContext, useGuestActions } from './guest-actions-context';
 import { clearDecided, RequestsJustDecided } from './requests-decided';
 import { useRoleNames } from './role-names-context';
 import { guestOptimistic, useGuestOptimistic } from './guest-optimistic-store';
@@ -176,11 +180,11 @@ import {
   guestsViewHref,
   isFullScreenView,
   isGuestsMakerView,
-  pinnedMenuWords,
   seatModeOf,
   seatOfMode,
   startsUnderTheRow,
   type GuestsMakerView,
+  type GuestsTop,
   type GuestsView,
   type SeatMode,
   type SeatView,
@@ -201,6 +205,7 @@ import { GuestsFilterSheet } from './guests-filter-sheet';
 import { FIVE_WORD_MODEL, invitedKeyMatches, invitedOptions, invitedTally, invitedTallyLine, resolveInvitedKey, type InvitedModel } from '@/lib/guest-invited-model';
 import { paxFilterMatches, type PaxListService, type PaxPick } from '@/lib/guest-pax-filter';
 import { ReplyPushAsk } from './reply-push-ask';
+import { NoticeSlot } from '@/app/_components/notices/notices';
 
 
 export type GuestsScreenProps = {
@@ -453,7 +458,8 @@ export function GuestsScreen(props: GuestsScreenProps) {
       last look is `seatMode` itself, which the plan keeps while it is hidden. */
   const lastGuestLook = useRef<'list' | 'map'>(gviewAsked === 'map' ? 'map' : 'list');
   /** 🎚 § 8: the March's walk count for the place menu — reported by the March once it has been drawn; never guessed. */
-  const [walkCount, setWalkCount] = useState<number | null>(null);
+  // The count itself is no longer drawn (the place menu that showed it retired 1 Dec 2026); the March still reports it.
+  const [, setWalkCount] = useState<number | null>(null);
   /** The top row's seat for the view's own rounds (Seats' Edit · ⋯) — the plan portals them in. */
   const [toolsSlot, setToolsSlot] = useState<HTMLElement | null>(null);
   /** The top row's seat for the view's own counts (Seats' seated · unseated · tables) — the plan portals them in. */
@@ -552,6 +558,8 @@ export function GuestsScreen(props: GuestsScreenProps) {
   const holdRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const thumbRef = useRef<HTMLDivElement>(null);
+  /** 🖥 From 1024 the List's search and Show & sort sit in the top row (`thumbOnTop`, the desktop frame). */
+  const isDesk = useIsDesktop();
   const fieldRef = useRef<HTMLInputElement>(null);
   // The coordinator's dark line sits between the bar and this page: the pinned row sits under it, never over it.
   useShellBarOffset(rootRef, '--gs-top', { under: '[data-coordinating-line]' });
@@ -811,6 +819,14 @@ export function GuestsScreen(props: GuestsScreenProps) {
      would render in place. Handed to the ⚙ rows beside Requests (`GuestsExcelContext`); not on the phone's failed copy
      (there is no fresh list to write). 🔒 lib/guest-export-file.test.ts */
   const excel = useGuestsExcel(eventId, toast);
+  /* 👣 ⚙ › MARCH, IN PLACE (owner 1 Dec 2026, simpler event dashboard, frame G3 — the view picker left the top row): the
+     sheet closes and the shipped March opens, full screen, unchanged. Handed to the ⚙ rows (around the sheet, beside
+     Pick who) only where the event has a march (`OpenMarchContext`). */
+  const openMarch = () => {
+    openSettings(false);
+    pickView('march');
+    window.scrollTo({ top: 0 });
+  };
   const setup = setupRows ? (
     <GuestsExcelContext.Provider value={copy?.freshness === 'failed' ? null : excel}>
       <OpenRequestsContext.Provider value={requestsInPlace && !writesOff ? openRequests : null}>{setupRows}</OpenRequestsContext.Provider>
@@ -1228,10 +1244,11 @@ export function GuestsScreen(props: GuestsScreenProps) {
   // will be for where they are invited to"). "Send N invites" is the whole list's send run, and the Guests tab's trail
   // is everyone — so those two keep reading the whole roster.
   const stats = rosterStats(roster);
-  const shownStats =
-    invitedKey && invitedModel
-      ? { ...rosterStats(roster.filter((g) => invitedKeyMatches(g, invitedKey, invitedModel))), toInvite: stats.toInvite }
-      : stats;
+  const partStats = invitedKey && invitedModel ? rosterStats(roster.filter((g) => invitedKeyMatches(g, invitedKey, invitedModel))) : null;
+  const shownStats = partStats ? { ...partStats, toInvite: stats.toInvite } : stats;
+  /** 💌 The count line's "N to invite" — the people it is drawn for (a part's own when one is picked), so its words add
+      up to its "N guests": coming · can't come · to invite · no reply (· maybe). */
+  const shownToInvite = (partStats ?? stats).toInvite;
   // 🪑 "+1s: N named · M no name yet" — the filter's own rows, counted (`plusOneTally`); none drawn with no +1s.
   const plusTally = plusOneTally(roster);
   const shown = visible.filter((g) => countsTowardEvent(g)).length;
@@ -1271,8 +1288,24 @@ export function GuestsScreen(props: GuestsScreenProps) {
   // ✉ F-W2-25 (walk 14 Nov): "Everyone invited" only when every guest who may be invited WAS SENT one — a guest marked
   // Attending by hand answered, so nobody is left to invite, but nothing was sent and "invited" would be untrue.
   const everyoneSent = roster.filter((g) => mayBeInvited(g)).every((g) => invitationWasSent(g));
+  /* 🙋 "NEEDS YOU" FIRST (owner 1 Dec 2026, simpler event dashboard, frame G1; brief § 3.2) — made ONLY of the filters
+     the list already has, counted off this same roster: To invite (`toinvite`), No reply (`none`, for guests already
+     sent one — so nobody is drawn twice) and Asking to join. Over the whole list only: a search, a filter, Select or the
+     requests view hide it. "Send N invites" rides the To invite head, so the summary does not say it twice.
+     🔒 guests/needs-you-is-made-of-filters.test.ts */
+  const needsYouOn = gview === 'list' && measured && !empty && !q && !filtered && !selectMode && !asking;
+  const needRow = (g: GuestRow): NeedsYouRow => ({
+    id: g.guest_id,
+    name: plusWords.get(g.guest_id)?.name ?? displayPersonName(guestNameAsGiven(g) ?? guestDisplayName(g)),
+    initials: guestInitials(g),
+  });
+  const needToInvite = needsYouOn ? roster.filter((g) => replyFilterMatches(g, 'toinvite')) : [];
+  // 💌 ONE "no reply" (1 Dec 2026): the head counts the SAME rows the count line's "N no reply" says — `awaitsReply`
+  // through its Show filter, invited and no answer yet. A guest still to invite is said once, under To invite.
+  const needNoReply = needsYouOn ? roster.filter((g) => replyFilterMatches(g, 'none')) : [];
+  const sendInNeedsYou = needToInvite.length > 0;
   /** The summary's one action: "Send N invites" (the send run) · "Share" on a one-link event · a quiet line when done. */
-  const sendAction: ReactNode =
+  const sendDoor: ReactNode =
     stats.toInvite > 0 && !writesOff ? (
       <Link
         href={`/dashboard/${eventId}/guests/send`}
@@ -1284,6 +1317,10 @@ export function GuestsScreen(props: GuestsScreenProps) {
           Send <Count value={stats.toInvite} id="gs-toinv" /> {stats.toInvite === 1 ? 'invite' : 'invites'}
         </span>
       </Link>
+    ) : null;
+  const sendAction: ReactNode =
+    sendDoor ? (
+      sendInNeedsYou ? null : sendDoor
     ) : stats.toInvite > 0 ? (
       /* 👁 A look-only helper is offered no send — but still told how many are left to invite. */
       <span className={styles.sumLeft} data-roster-to-invite="count">
@@ -1334,6 +1371,15 @@ export function GuestsScreen(props: GuestsScreenProps) {
         <span aria-hidden> · </span>
         {wordDoor('declined', shownStats.no, 'gs-no', RSVP_LIST_WORDS.declined.toLowerCase(), 'no')}
         <span aria-hidden> · </span>
+        {/* 💌 "to invite" · "no reply" (1 Dec 2026): two words, two doors, nobody twice — "no reply" is the invited who have
+            not answered (`awaitsReply`), the SAME set "Needs you" heads No reply with; "to invite" shows only while
+            someone is, so the words still add up to "N guests". */}
+        {shownToInvite > 0 ? (
+          <>
+            {wordDoor('toinvite', shownToInvite, 'gs-toinv-w', 'to invite', 'wait')}
+            <span aria-hidden> · </span>
+          </>
+        ) : null}
         {wordDoor('none', shownStats.none, 'gs-none', RSVP_LIST_WORDS.pending.toLowerCase(), 'wait')}
         {/* 🤷 "· 2 maybe" — only when someone still holds a Maybe from before it was retired, so the words add up to
             "N guests". The same door as the others: a tap shows exactly them. */}
@@ -1345,7 +1391,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
         ) : null}
       </div>
       {/* One extra line, only when there is something to say (drawing: "+1s" and "Asking to join" stay in Show and sort). */}
-      {plusAll > 0 || requests > 0 ? (
+      {plusAll > 0 || (requests > 0 && !needsYouOn) ? (
         <div className={styles.sumWords} data-roster-extra="">
           {plusAll > 0 ? (
             <>
@@ -1368,8 +1414,8 @@ export function GuestsScreen(props: GuestsScreenProps) {
               ))}
             </>
           ) : null}
-          {plusAll > 0 && requests > 0 ? <span aria-hidden> · </span> : null}
-          {requests > 0 ? (
+          {plusAll > 0 && requests > 0 && !needsYouOn ? <span aria-hidden> · </span> : null}
+          {requests > 0 && !needsYouOn ? (
             <Link
               href={`/dashboard/${eventId}/guests/claims`}
               className={`${styles.sumDoor} ${styles.sumWait}`}
@@ -1413,50 +1459,49 @@ export function GuestsScreen(props: GuestsScreenProps) {
     />
   );
 
-  /* 🎚 THE ONE TOP ROW'S MENU (owner 2026-10-30, *"The menu does not work properly"*): the segmented
-     `Guests | Seats ▾ | March` row is GONE from every view — the ▾ below lists every view of Guests, Seats and March, and
-     picking one switches in place from any view, both ways. The addresses stay (`guestsViewHref` / `parseGuestsView`),
-     so every old door still lands. */
+  /* 🎚 THE TOP ROW'S PLACES (owner 1 Dec 2026, DECISION_LOG "SIMPLER EVENT DASHBOARD DRAWING APPROVED", drawing
+     `prototypes/event_dashboard_simpler_2026-12-01/` frames G1 · G4). The `View ▾` picker (2026-10-29 / 10-30) is
+     RETIRED; the one top row and its ⚙ stand. What it held split three ways:
+       · Guests · Seats — two words on the top row, where the event seats anyone (owner's answer 3; an event that seats
+         nobody already has no Seats, so it reads just "Guests");
+       · Map            — Show & sort › "Look: List · Map" (`look` on the sheet; the Map's own round lists it too);
+       · March          — the top of Guests ⚙ ("Plan the day", `OpenMarchContext`), named on this row only while open
+                          (then `Guests · March`: three words and the March's Preview do not fit 375 px).
+     The addresses stay (`guestsViewHref` / `parseGuestsView`), so every old door still lands. Guests opens on the look
+     used last. 🔒 guests/the-top-row-is-guests-and-seats.test.ts */
   const tops = GUESTS_TOPS.filter((t) => t === 'guests' || guestsViews.includes(t));
   const guestModes: PickOption[] = guestsViews.filter((v) => v === 'list' || v === 'map').map((v) => ({ key: v, label: GUESTS_VIEW_LABEL[v] }));
   const seatModes: PickOption[] = SEAT_MODES.filter((m) => m !== '3d' || seatShow3D).map((m) => ({ key: m, label: SEAT_MODE_MENU_LABEL[m] }));
-  /** 📌 The slim pinned row's ONE menu (owner v14: LEFT one menu — page + mode in one dropdown, the groups listed). */
-  /* 🎚 THE PLACE MENU (Guests redesign § 8, owner 20 Nov "Yes, your picks", pick 1): the pill still reads where you are
-     ("Seats · 2D"); it opens THREE lines — the places — each with its count. The looks (List · 2D · 3D, List · Map) moved
-     to one round in the thumb row (`lookMenu`). A place opens on the look you used last. */
-  const placeCount = (n: number | null, one: string, many: string) => (n === null ? undefined : { text: `${formatCount(n)} ${n === 1 ? one : many}`, tone: 'muted' as const });
-  const pinMenuOptions: PickOption[] = [
-    { key: 'guests', label: GUESTS_TOP_LABEL.guests, icon: <Users className="h-[18px] w-[18px]" strokeWidth={1.9} />, trail: measured ? placeCount(stats.total, 'guest', 'guests') : undefined },
-    ...(tops.includes('seats')
-      ? [{ key: 'seats', label: GUESTS_TOP_LABEL.seats, icon: <Armchair className="h-[18px] w-[18px]" strokeWidth={1.9} />, trail: tablesMeasured ? placeCount(tables.length, 'table', 'tables') : undefined }]
-      : []),
-    ...(tops.includes('march') ? [{ key: 'march', label: GUESTS_TOP_LABEL.march, icon: <Footprints className="h-[18px] w-[18px]" strokeWidth={1.9} />, trail: placeCount(walkCount, 'walk', 'walks') }] : []),
+  const placeValue = topOfView(gview);
+  const placeOptions: PillOption<GuestsTop>[] = [
+    { key: 'guests', label: GUESTS_TOP_LABEL.guests },
+    // On the March, the row reads `Guests · March` — three words and the March's own Preview do not fit a 375 px row.
+    ...(tops.includes('seats') && placeValue !== 'march' ? [{ key: 'seats' as const, label: GUESTS_TOP_LABEL.seats }] : []),
+    ...(placeValue === 'march' ? [{ key: 'march' as const, label: GUESTS_TOP_LABEL.march }] : []),
   ];
-  const pinMenuValue = topOfView(gview);
-  const pinMenu = (
-    <PickMenu
-      label="Guests — what you see"
-      value={pinMenuValue}
-      options={pinMenuOptions}
-      onPick={(k) => {
-        if (k === 'march') pickView('march');
-        else if (k === 'seats') chooseSeat(seatMode);
-        else pickView(guestModes.some((o) => o.key === lastGuestLook.current) ? lastGuestLook.current : 'list');
-      }}
-      dataAttr="data-guests-pin-menu"
-      buttonText={pinnedMenuWords(gview, seatMode)}
-      className="sn-press sn-hit inline-flex h-10 min-w-0 shrink items-center gap-1.5 rounded-full bg-ink/[0.06] px-3 text-[14px] font-medium text-ink dark:bg-white/[0.08]"
-      trigger={
-        <>
-          <span className="min-w-0 whitespace-nowrap">{pinnedMenuWords(gview, seatMode)}</span>
-          <ChevronDown aria-hidden className="h-3.5 w-3.5 shrink-0 text-ink/55" strokeWidth={2.2} />
-        </>
-      }
-    />
-  );
-
+  /** Back to Guests — on the look used last (List or Map). */
+  const openGuests = () => pickView(guestModes.some((o) => o.key === lastGuestLook.current) ? lastGuestLook.current : 'list');
+  const pinMenu =
+    placeOptions.length > 1 ? (
+      <PillSelector
+        label="Guests — what you see"
+        value={placeValue}
+        options={placeOptions}
+        grow={false}
+        data="guests-places"
+        onPick={(k) => {
+          if (k === 'march') pickView('march');
+          else if (k === 'seats') chooseSeat(seatMode);
+          else openGuests();
+        }}
+      />
+    ) : (
+      <span className="inline-flex h-10 items-center px-1 text-sn-lg font-semibold text-ink" data-guests-place-word="">
+        {GUESTS_TOP_LABEL.guests}
+      </span>
+    );
   /* 🎚 THE LOOK ROUND (Guests redesign § 8, pick 1): one round in the thumb row wears the current look and opens UPWARD —
-     Guests: List · Map; Seats: List · 2D floor plan · 3D room. March has none. Seats stays one place: a look never
+     Seats: List · 2D floor plan · 3D room (Guests' List · Map is Show & sort's "Look" since 1 Dec 2026). March has none. Seats stays one place: a look never
      leaves it. Absent when a place has one look only. */
   const lookIcon = { list: ListIcon, map: Network, '2d': LayoutGrid, '3d': Box } as const;
   const lookOption = (key: keyof typeof lookIcon, label: string): PickOption => {
@@ -1467,7 +1512,8 @@ export function GuestsScreen(props: GuestsScreenProps) {
       on is not rebuilt on every render. */
   const lookPick = useRef<(k: string) => void>(() => {});
   lookPick.current = (k) => (gview === 'seats' ? chooseSeat(k as SeatMode) : pickView(k as GuestsView));
-  const lookKeys = gview === 'seats' ? seatModes.map((o) => o.key).join() : gview === 'list' || gview === 'map' ? guestModes.map((o) => o.key).join() : '';
+  // 🗺 Seats only (1 Dec 2026): Guests' List · Map moved into Show & sort (`look`), so Guests has no round of its own.
+  const lookKeys = gview === 'seats' ? seatModes.map((o) => o.key).join() : '';
   const lookValue = gview === 'seats' ? seatMode : gview;
   const lookMenu = useMemo<ThumbMenu | null>(() => {
     const keys = lookKeys ? lookKeys.split(',') : [];
@@ -1576,6 +1622,8 @@ export function GuestsScreen(props: GuestsScreenProps) {
       /* ⇕ FOLD ALL IS THE SHEET'S LAST LINE (Guests redesign §1–2, 20 Nov: "⇕ Fold all (thumb row) → last line of the
          Show and sort menu. Each heading still folds on its own"). */
       fold={sections.length > 0 ? { allOpen, onToggle: () => foldSections(sections.map((s) => s.key), !allOpen) } : null}
+      /* 🗺 "Look: List · Map" (1 Dec 2026, frame G2) — the thumb row's List / Map round, moved here. */
+      look={guestModes.length > 1 ? { value: gview === 'map' ? 'map' : 'list', onPick: (v) => pickView(v) } : null}
       tour="guests-sort"
     />
   );
@@ -1596,8 +1644,9 @@ export function GuestsScreen(props: GuestsScreenProps) {
     mark: 'data-thumb-arrange',
     word: true,
     label: 'Show, group or add',
-    extras: addWays,
-    onExtra: (k) => void pickedAddWay(k),
+    /* 🗺 The Map's way back to the List (1 Dec 2026): the same "Look" the List's Show & sort holds. */
+    extras: [...guestModes.map((o) => ({ key: `look:${o.key}`, label: o.label, group: 'Look' })), ...addWays],
+    onExtra: (k) => (k.startsWith('look:') ? pickView(k.slice(5) as GuestsView) : void pickedAddWay(k)),
   });
   /* ⚡ SEARCH OR ADD, ONE ENTER (owner 2026-10-19: "i type a name and it is not found there. when i press enter that should
      add that person there already"). Enter on a line that matches ONE guest opens them; several stay filtered; NOBODY →
@@ -1894,7 +1943,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
       <ThumbRow
         name="guests"
         field={field}
-        right={lookMenu ? [lookMenu, { node: filterSheet }] : [{ node: filterSheet }]}
+        right={[{ node: filterSheet }]}
       />
     );
   } else if (gview === 'map') {
@@ -1904,11 +1953,53 @@ export function GuestsScreen(props: GuestsScreenProps) {
       <ThumbRow
         name="guests-map"
         field={field}
-        right={lookMenu ? [lookMenu, arrangeMenu] : [arrangeMenu]}
+        right={[arrangeMenu]}
         action={writesOff ? null : { icon: Plus, label: 'Add guest', onClick: () => openAddGuest(''), testId: 'map-add-guest' }}
       />
     );
   }
+
+  /* 🖥 FROM 1024 THE SEARCH AND SHOW & SORT SIT IN THE TOP ROW (owner 1 Dec 2026, simpler event dashboard, the Guests
+     desktop frame: "Search and Show & sort sit in the top row, since there is room"). The SAME thumb row — one field, one
+     ≡ — drawn in the first row instead of at the thumb, on the List only (Select keeps its bar at the thumb; Seats, March
+     and the Map keep theirs). The phone is unchanged. Before the page knows its width (the server's render) the thumb's
+     seat is held hidden from 1024 (`data-desk-top`), so a desk never sees it jump from the bottom.
+     🔒 guests/the-top-row-is-guests-and-seats.test.ts */
+  const thumbOnTop = isDesk && gview === 'list' && !selectMode;
+  const thumbSeat = (
+    <div ref={thumbRef} style={{ display: 'flex', flex: 1, minWidth: 0 }}>
+      {thumb}
+    </div>
+  );
+  /** What rises from the List's field — the other ways in, what Enter adds, the drag hint — beside the field, wherever it sits. */
+  const listOverlays = (
+    <>
+      {/* ➕ THE EMPTY FIELD STILL OFFERS EVERY WAY IN (owner 18–19 Nov: no ＋ Add beside the field): while the List's
+          search has the cursor and holds nothing, the other ways (`ADD_WAYS` — From your people · Import a file)
+          stand right above it; the first letter hands over to the typed results, which carry the same rows. A press
+          here never takes the cursor (`holdFocus`), so the box does not vanish under the finger. */}
+      {fieldOn && !q && gview === 'list' && !selectMode && !writesOff ? (
+        <div className={styles.emptyWays} data-empty-ways="" onPointerDown={holdFocus} onMouseDown={holdFocus}>
+          <TypedWays eventId={eventId} label={addMode === 'add' ? 'Add a guest' : 'Type a name to add, or'} />
+        </div>
+      ) : null}
+      {/* 👉 DRAGGED RIGHT, WITH WORDS (Guests redesign §2, "dragged right, adding"): the other ways stay as two rows
+          above the box, then what Enter will add ("› Roman Atkinson · +1 · Groom’s side"). */}
+      {q && !noMatch && addMode === 'add' && gview === 'list' && !selectMode && !writesOff ? (
+        <div className={styles.emptyWays} data-adding-ways="" onPointerDown={holdFocus} onMouseDown={holdFocus}>
+          <TypedWays eventId={eventId} label="Add a guest" />
+          {typedPreview ? <AddPreviewLine text={typedPreview} className={styles.addNext} /> : null}
+        </div>
+      ) : null}
+      {/* 💬 "› Drag the box right to add a guest" — one line above the box while it searches with words (pick 1). */}
+      {gview === 'list' && !selectMode && !writesOff && q && addMode === 'search' ? (
+        <p className={styles.dragHint} data-search-add-hint="">
+          <ChevronRight aria-hidden strokeWidth={2} />
+          Drag the box right to add a guest
+        </p>
+      ) : null}
+    </>
+  );
 
   /** 🏷 The role word on a row's second line ("Best man"), or null: a plain guest has none, and under a role heading
       that already says it ("Principal sponsors" for a principal sponsor) it is not said twice. */
@@ -1952,6 +2043,17 @@ export function GuestsScreen(props: GuestsScreenProps) {
       {/* ⚡ The names just typed — here the moment Enter is pressed, until the re-read list draws their real rows. */}
       {writesOff ? null : <JustAdded eventId={eventId} variant="list" classes={{ row: styles.row ?? '', t: styles.t ?? '', s: styles.s ?? '', acts: styles.acts ?? '' }} />}
       {empty && !q ? <Handed>{empty}</Handed> : null}
+      {needsYouOn ? (
+        <GuestsNeedsYou
+          toInvite={needToInvite.map(needRow)}
+          noReply={needNoReply.map(needRow)}
+          asking={requests > 0 ? { count: requests, href: `/dashboard/${eventId}/guests/claims`, onOpen: requestsInPlace ? openAsking : null } : null}
+          sendAction={sendDoor}
+          nudgeHref={writesOff ? null : sendRunHref(eventId, needNoReply.map((g) => g.guest_id))}
+          onSeeAll={pickReply}
+          onOpen={openCard}
+        />
+      ) : null}
       {/* ➕ SEARCH IS THE ADD (owner 2026-10-25): while the box holds words and the list has hits, the FIRST result adds
           what was typed — the same `addTyped` as Enter, for anyone who does not know Enter — and under it the other ways
           in. Marked as the first result, so the search pin (lib/search-pin.ts) shows it with the hits under it. With no
@@ -2252,6 +2354,13 @@ export function GuestsScreen(props: GuestsScreenProps) {
                   : []
               }
             />
+            {/* 🖥 The List's search and Show & sort, in the top row from 1024 (`thumbOnTop`, the desktop frame). */}
+            {thumbOnTop ? (
+              <div className={styles.topThumb} data-guests-top-thumb="">
+                {thumbSeat}
+                {listOverlays}
+              </div>
+            ) : null}
             {/* 🎚 The view's own rounds (Seats: Edit · ⋯ — the plan draws them here, `lens.toolsSlot`), left of the ⚙. */}
             {/* 🎚 The view's own rounds, left of the ⚙ — Seats portals its Edit · ⋯ here (`lens.toolsSlot`); the List's is ☑ SELECT
                 (owner 3 Nov: Select left the ≡ — the filter only filters). The same select mode and the same bulk bar as before;
@@ -2263,8 +2372,10 @@ export function GuestsScreen(props: GuestsScreenProps) {
             </span>
             {props.info && !selectMode ? <span className="flex shrink-0" data-guests-info="">{props.info}</span> : null}
             {setup ? (
-              <MenuSettingsButton menu="guests" open={settingsOpen} onOpenChange={openSettings} tour="guests-setup">
-                <PickWhoContext.Provider value={writesOff ? null : pickWho}>{setup}</PickWhoContext.Provider>
+              <MenuSettingsButton menu="guests" open={settingsOpen} onOpenChange={openSettings} tour="guests-setup" line={guestsViews.includes('march') ? undefined : GUESTS_SHEET_NO_MARCH}>
+                <OpenMarchContext.Provider value={guestsViews.includes('march') ? openMarch : null}>
+                  <PickWhoContext.Provider value={writesOff ? null : pickWho}>{setup}</PickWhoContext.Provider>
+                </OpenMarchContext.Provider>
               </MenuSettingsButton>
             ) : null}
           </div>
@@ -2275,6 +2386,12 @@ export function GuestsScreen(props: GuestsScreenProps) {
         </div>
         </div>
 
+        {/* 🔔 THIS PAGE'S TOP SLOT, under the pinned row — never above it, where the fixed row hid the question and
+            left "Yes · Not now" orphaned over an empty gap (owner's phone, 2 Dec 2026). The layout's slot stands down
+            on Guests (`event-notice-top.tsx`). */}
+        <div data-guests-notice-top="">
+          <NoticeSlot place="top" className="mb-3" />
+        </div>
         {measured && !makerView ? (
           <>
             <div className={`${styles.summary} ${styles.rise}`} ref={stripRef} data-roster-counts="" data-tour="guests-counts">
@@ -2358,41 +2475,17 @@ export function GuestsScreen(props: GuestsScreenProps) {
             className={selectMode && gview === 'list' ? `${styles.lower} sn-glass-row` : styles.lower}
             data-on={barOn ? 'true' : 'false'}
             data-guests-thumb=""
+            data-desk-top={gview === 'list' && !selectMode ? '' : undefined}
             data-last-seen-hold={selectMode ? '' : undefined}
           >
             {makerView ? (
               /* 🗂 Seats · March draw their ThumbRow HERE (a portal, `guests-lens.tsx`) — the same seat, glass and slide as
                  the List's; whatever rises above it (a seat's "Pick a guest" bar, a toast) stacks over it. */
               <div ref={setThumbSlot} data-guests-thumb-slot={gview} className="pointer-events-none flex min-w-0 flex-1 flex-col gap-2 [&>*]:pointer-events-auto" />
-            ) : (
-              <div ref={thumbRef} style={{ display: 'flex', flex: 1, minWidth: 0 }}>
-                {thumb}
-              </div>
+            ) : thumbOnTop ? null : (
+              thumbSeat
             )}
-            {/* ➕ THE EMPTY FIELD STILL OFFERS EVERY WAY IN (owner 18–19 Nov: no ＋ Add beside the field): while the List's
-                search has the cursor and holds nothing, the other ways (`ADD_WAYS` — From your people · Import a file)
-                stand right above it; the first letter hands over to the typed results, which carry the same rows. A press
-                here never takes the cursor (`holdFocus`), so the box does not vanish under the finger. */}
-            {fieldOn && !q && gview === 'list' && !selectMode && !writesOff ? (
-              <div className={styles.emptyWays} data-empty-ways="" onPointerDown={holdFocus} onMouseDown={holdFocus}>
-                <TypedWays eventId={eventId} label={addMode === 'add' ? 'Add a guest' : 'Type a name to add, or'} />
-              </div>
-            ) : null}
-            {/* 👉 DRAGGED RIGHT, WITH WORDS (Guests redesign §2, "dragged right, adding"): the other ways stay as two rows
-                above the box, then what Enter will add ("› Roman Atkinson · +1 · Groom’s side"). */}
-            {q && !noMatch && addMode === 'add' && gview === 'list' && !selectMode && !writesOff ? (
-              <div className={styles.emptyWays} data-adding-ways="" onPointerDown={holdFocus} onMouseDown={holdFocus}>
-                <TypedWays eventId={eventId} label="Add a guest" />
-                {typedPreview ? <AddPreviewLine text={typedPreview} className={styles.addNext} /> : null}
-              </div>
-            ) : null}
-            {/* 💬 "› Drag the box right to add a guest" — one line above the box while it searches with words (pick 1). */}
-            {gview === 'list' && !selectMode && !writesOff && q && addMode === 'search' ? (
-              <p className={styles.dragHint} data-search-add-hint="">
-                <ChevronRight aria-hidden strokeWidth={2} />
-                Drag the box right to add a guest
-              </p>
-            ) : null}
+            {thumbOnTop ? null : listOverlays}
             {/* 👁 The Map's peek rises just above the thumb row, in the toolbar's seat (slice 6d). */}
             {peek && gview === 'map' && byId.get(peek.id) ? (
               <div className={styles.peekSeat} data-guests-peek-seat="">

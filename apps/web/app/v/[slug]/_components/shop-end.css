@@ -20,6 +20,9 @@
   --fd-line: #e1dcd1;
   --fd-wash: #f3ecdf;
   --fd-logo-ground: #ffffff;
+  --fd-thumb-a: #e7decd;
+  --fd-thumb-b: #d8cdb9;
+  --fd-thumb-ink: #b0a48a;
   --fd-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --fd-sys: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
 }
@@ -29,6 +32,9 @@ html.dark .sn-shopend {
   --fd-line: rgba(251, 250, 247, 0.16);
   --fd-wash: #37301f;
   --fd-logo-ground: #fbfaf7;
+  --fd-thumb-a: rgb(var(--color-raised-2));
+  --fd-thumb-b: rgb(var(--color-raised));
+  --fd-thumb-ink: rgb(var(--color-ink-3));
 }
 
 /* One row of four from 1024 (beside the calling card), two rows of two below. */
@@ -56,10 +62,10 @@ html.dark .sn-shopend {
   border-radius: var(--m-r-md);
   position: relative;
   overflow: hidden;
-  background: linear-gradient(135deg, #e7decd, #d8cdb9);
+  background: linear-gradient(135deg, var(--fd-thumb-a), var(--fd-thumb-b));
   display: grid;
   place-items: center;
-  color: #b0a48a;
+  color: var(--fd-thumb-ink);
   font-size: 10.5px;
   letter-spacing: 0.14em;
 }

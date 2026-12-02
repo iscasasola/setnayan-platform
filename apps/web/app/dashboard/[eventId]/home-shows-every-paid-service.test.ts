@@ -20,6 +20,11 @@
  * `home_service_widgets_2026-10-23.html`, his answers: *"Event Pro FOLDED into the Event Hub widget"* · *"order
  * Papic → Event Hub → …"*): the hub key is still one state, but it is drawn as the Event Hub's card — right after
  * Papic, never a slim "Add" line and never a price (its ◆ line says the state; the Maker's Apply asks for Pro).
+ *
+ * RE-AIMED 1 Dec 2026 (owner, answer 5 on the simpler event dashboard: *"Your services leaves Today for the Hub's
+ * Tools"*; drawing `prototypes/event_dashboard_simpler_2026-12-01/` T2): the PROPERTY is unchanged — one state per
+ * service, one row unless absent — and is held on the row where it is mounted (`drawBoard`: the same `YourServices`
+ * the Hub's Tools draw). Today draws no service row; its "Switch on more" row stays on Today (part 3).
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -48,6 +53,7 @@ import { homePaidFacts, type HomeSkuRead } from '@/lib/home-paid-services';
 import { NEED_PRESETS, needOn, needRows, needsForPreset, switchOnRows } from '@/lib/event-needs';
 import type { HomeFirstScreenProps } from './_components/home-first-screen';
 import { fixtureControl } from '@/lib/home-control-fixture';
+import { drawBoard, loadHome } from './home-render.harness';
 
 (globalThis as unknown as { React: unknown }).React = React;
 type CjsModuleCtor = {
@@ -74,6 +80,7 @@ const STUB = join(process.cwd(), '__server_only_stub_home_paid__.js');
 let Screen: typeof import('./_components/home-first-screen').HomeFirstScreen | null = null;
 test.before(async () => {
   Screen = (await import('./_components/home-first-screen')).HomeFirstScreen;
+  await loadHome();
 });
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -186,8 +193,9 @@ test('3 · what an event leaves off never hides a paid service, and keeps its Sw
     const n = needsForPreset(p, { marketplace: true });
     assert.equal(needOn('papic', n), true, `${p}: Papic must stay on`);
     const off = switchOnRows({ ...n }, { marketplace: true });
-    const html = draw({ needs: { ...n, switchOn: off } });
-    if (off.length > 0) assert.equal(html.split('data-home-switch-on').length - 1, 1, `${p}: what is off must keep its ONE Switch on more row`);
+    const today = draw({ needs: { ...n, switchOn: off } });
+    if (off.length > 0) assert.equal(today.split('data-home-switch-on').length - 1, 1, `${p}: what is off must keep its ONE Switch on more row`);
+    const html = board();
     assert.equal(html.split('data-home-paid=').length - 1, 4, `${p}: a need preset hid a paid row`);
     // The Event Hub rose out of Your services into the control row (owner-approved 2026-10-24) — its card, the ONE copy at
     // every width since 23 Nov 2026 (owner, v5 drawing in the website look).
@@ -232,10 +240,18 @@ function draw(over: Partial<HomeFirstScreenProps> = {}, paid = ALL_ON, storeShel
   };
   return renderToStaticMarkup(React.createElement(Screen!, props));
 }
+/** The services row and the Event Hub widget, where they are mounted (they left Today, 1 Dec 2026). */
+function board(paid = ALL_ON, storeShell = false): string {
+  return drawBoard({
+    control: fixtureControl(E, { next: pickHomeNext(NOTHING) }),
+    services: homeServices({ next: 'plan', storeShell, papic: 'On · 12 photos', ai: 'Try it', eventId: E, paid }),
+  });
+}
 const tagOf = (html: string, key: string) => html.match(new RegExp(`<div[^>]*data-home-service="${key}"[^>]*>[\\s\\S]*?</div>\\s*</div>`))?.[0] ?? '';
 
 test('4 · an event that owns everything (cale-ice: an internal host) draws all six, each with its state', () => {
-  const html = draw();
+  assert.equal(draw().split('data-home-paid=').length - 1, 0, 'a paid service row is back on Today');
+  const html = board();
   for (const key of ['papic', ...SKU_KEYS.filter((k) => k !== 'hub')]) assert.match(html, new RegExp(`data-home-service="${key}"`), `${key} missing`);
   assert.equal(html.split('data-home-paid="owned"').length - 1, 4, 'four owned rows besides Papic');
   assert.doesNotMatch(html, /Not added/, 'nothing is "not added" on an event that owns it all');
@@ -250,7 +266,7 @@ test('4 · an event that owns everything (cale-ice: an internal host) draws all 
 });
 
 test('5 · nothing added: one "Not added" heading, each service ONE slim line with its catalogue price and Add (Setnayan AI: Try it, no price)', () => {
-  const html = draw({}, NONE_ADDED);
+  const html = board(NONE_ADDED);
   assert.equal(html.split('>Not added<').length - 1, 1, 'the heading appears once');
   // 💎 The Event Hub is never a slim "Add" line: it is the Hub's own entry, its ◆ line "Free", no price.
   const hub = homeServices({ next: 'plan', storeShell: false, papic: 'x', ai: 'y', eventId: E, paid: NONE_ADDED }).find((s) => s.key === 'hub');
@@ -278,13 +294,14 @@ test('5 · nothing added: one "Not added" heading, each service ONE slim line wi
 });
 
 test('6 · the iPhone app (store shell) draws no paid row — nothing sold there but through Apple', () => {
-  const html = draw({}, ALL_ON, true);
+  const html = board(ALL_ON, true);
   assert.equal(html.split('data-home-paid=').length - 1, 0);
   assert.equal(homeServices({ next: 'plan', storeShell: true, papic: 'x', ai: 'y', eventId: E, paid: NONE_ADDED }).length, 0);
 });
 
 test('7 · the page hands Home every fact, and no price is typed in the row code', () => {
-  const page = src('app/dashboard/[eventId]/page.tsx');
+  // Home = the page + the event's one Today reader (`lib/event-today-read.server.ts`), which reads and composes the paid rows.
+  const page = src('app/dashboard/[eventId]/page.tsx') + src('lib/event-today-read.server.ts');
   assert.match(page, /const homePaidRead = startAhead\(/, 'the paid reads are started with the rest');
   assert.match(page, /paid: homePaidFactsNow,/, 'Home is handed the paid facts');
   for (const sku of ['live', 'music', 'booth', 'hub']) assert.match(page, new RegExp(`HOME_PAID_SKU\\.${sku}`), `the page never reads ${sku}`);

@@ -7,6 +7,8 @@
  *   · Battery saver draws 1 pixel a point.
  *   · Kept on this device only (`gm-quality` in localStorage). Without storage the choice holds for this visit.
  *   · Nothing is added: no light, shadow or pass.
+ *   · Battery saver also caps the cloth's surface detail (Gown Maker part 3): at most the lighter surface (one projection,
+ *     one plain look-up), even in the weave close-up, and the design card's still is not supersampled.
  *
  * Pure apart from the two storage calls, which never throw.
  * 🔒 lib/gown/quality.test.ts
@@ -30,6 +32,24 @@ export function gownQualityDpr(q: GownQuality, phone: boolean, screen: number): 
   if (q === 'sharp') { const r = Math.min(d, 2); return [r, r]; }
   if (q === 'saver') return [1, 1];
   return canvasDpr(phone, 2);
+}
+
+/** The most surface detail the stage draws for this choice (lib/gown/fabric/surf levels: 2 full · 1 lighter · 0 none). */
+export function gownSurfMaxLevel(q: GownQuality): 0 | 1 | 2 {
+  return q === 'saver' ? 1 : 2;
+}
+
+/**
+ * The design card's still (`GownStill`, Carmina B1 "studio photo", prototype `surfStill.hi`): drawn once, so it is drawn
+ * sharper than the live stage, at up to 2 pixels a point (a computer always 2, so its edges are supersampled; a phone its
+ * own screen's ratio). `pxK` is that over the stage's own ratio: the surface measures its fade and level in the stage's
+ * pixels, so no detail pops in or out. Battery saver keeps the stage's own ratio.
+ */
+export function gownStillDpr(q: GownQuality, phone: boolean, screen: number): { dpr: number; pxK: number } {
+  const d = Number.isFinite(screen) && screen > 0 ? screen : 1, [lo, up] = gownQualityDpr(q, phone, d), base = Math.min(up, Math.max(lo, d));   // the ratio the stage really draws at (the Canvas clamps the screen's into its range)
+  if (q === 'saver') return { dpr: base, pxK: 1 };
+  const hi = Math.min(2, Math.max(d, phone ? 0 : 2));
+  return hi > base + 0.01 ? { dpr: hi, pxK: hi / base } : { dpr: base, pxK: 1 };
 }
 
 /** The choice kept on this device, or Auto (no storage, a blocked read or an unknown value). */

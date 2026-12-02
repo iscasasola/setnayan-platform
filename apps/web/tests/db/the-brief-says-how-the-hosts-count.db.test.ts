@@ -77,5 +77,7 @@ test('the brief hands the hosts’ basis, and the card’s count follows it', as
   await db.query(`UPDATE public.events SET headcount_basis = 'invited' WHERE event_id = $1`, [eventId]);
   pax = await briefPax();
   assert.equal(briefHeadcount(pax as Parameters<typeof briefHeadcount>[0]), 4, 'everyone not declined');
-  assert.deepEqual([pax.invited, pax.attending, pax.maybe, pax.pending, pax.declined], [5, 2, 1, 1, 1], 'the counts themselves are unchanged');
+  // `pending` is 0: Di was never sent an invitation, and since 2026-12-02 the brief's "No reply" is invited guests only
+  // (supplier_no_reply_counts_invited_guests_only — see supplier-no-reply-is-invited-only.db.test.ts).
+  assert.deepEqual([pax.invited, pax.attending, pax.maybe, pax.pending, pax.declined], [5, 2, 1, 0, 1], 'the counts themselves are unchanged');
 });

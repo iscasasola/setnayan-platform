@@ -1,7 +1,8 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
 import { InfoTip } from '@/app/_components/info-tip';
+import { ToastContext } from '@/app/_components/toast/toast-provider';
 import { MAKER_BAR_APPLY, MAKER_BAR_ICON } from '@/lib/maker-phone-room';
 import { actionButtonClass } from '@/components/action-button-class';
 
@@ -62,8 +63,11 @@ export function DraftButton({
   working?: boolean;
 }) {
   const said = name ?? label;
+  /* 🔘 AN OFF ICON STILL ANSWERS (owner screenshot 2 Dec 2026, #72: "the ✓ is grey with no label — it reads as dead"):
+     on a phone the bar has no room for the ⓘ beside it, so a tap on the off icon says why in the one toast. */
+  const toast = useContext(ToastContext);
   return (
-    <span className="inline-flex items-center gap-0.5">
+    <span className={`${bar && disabled ? 'relative ' : ''}inline-flex items-center gap-0.5`}>
       <button
         type="button"
         disabled={disabled}
@@ -92,6 +96,15 @@ export function DraftButton({
           </>
         )}
       </button>
+      {bar && disabled ? (
+        <button
+          type="button"
+          aria-label={`Why ${label} is off`}
+          data-bar-why=""
+          onClick={() => toast?.info(`${label} is off — ${disabledReason}`)}
+          className="absolute inset-0 rounded-full md:hidden"
+        />
+      ) : null}
       {disabled ? (
         <span className={phone ? 'hidden md:inline-flex' : 'inline-flex'}>
           <InfoTip label="" ariaLabel={`Why ${label} is off`} align="end">

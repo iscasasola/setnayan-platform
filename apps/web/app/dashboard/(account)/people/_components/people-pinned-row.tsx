@@ -2,15 +2,25 @@
 
 import { useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Plus, UserPlus } from 'lucide-react';
+import { HandHeart, Plus, UserPlus } from 'lucide-react';
 import type { PickOption } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { MenuSettingsButton } from '@/app/_components/menu-settings-button';
-import { PinnedRow, type PinnedDoor } from '@/app/_components/pinned-row/pinned-row';
+import type { PinnedDoor } from '@/app/_components/pinned-row/pinned-row';
+import { PinDoor } from '@/app/_components/pinned-row/pin-door';
+import { ActionButton } from '@/components/action-button';
 import { SwitchRow } from '@/app/_components/form-row';
-import { PINNED_FACE_LABEL, pickedPeopleHref, type PeopleView, type PeopleViewGates, type PinnedFace } from '@/lib/people-views';
+import { formatCount } from '@/lib/format-number';
+import { PINNED_FACE_LABEL, peopleViewHref, pickedPeopleHref, type PeopleView, type PeopleViewGates, type PinnedFace } from '@/lib/people-views';
+import { AccountListTop, ListSliders } from '../../_components/account-list-top';
 import { saveInPlace } from '@/app/_actions/save-in-place';
 
 /**
+ * ↪ 2 DEC 2026 — THE ROW BECAME THE PAGE'S TOP (owner "yes to all 10" answer 8, DECISION_LOG 2026-12-02 "MY HOME
+ * SIMPLER: YES TO ALL 10"; drawing `prototypes/my_home_simpler_2026-12-02/` frame 7): your name · People · its counts ·
+ * sliders · ⚙ (`AccountListTop`). The "People ▾" picker became the sliders (the same view list, no Home sections — the
+ * bar holds those now), and Invite moved into ⚙ with New group and Loved ones. The counts are still the filter doors.
+ * The history below is the row's, kept.
+ *
  * people-pinned-row.tsx — 📌 THE PEOPLE PAGE'S ONE PINNED ROW (owner 2026-10-28, DECISION_LOG "USER DASHBOARD PART 1 —
  * PEOPLE & GROUPS — APPROVED", *"People and Groups approved. Send it to the build screen"*; the 27 Oct template
  * "THE PINNED ROW IS THE APP-WIDE TEMPLATE"; prototype `prototypes/user_dash_2026-10-28/` frames B–D).
@@ -36,6 +46,7 @@ export type PeopleSettings = { findable: boolean | null };
 
 export function PeoplePinnedRow({
   face,
+  who,
   view,
   options,
   gates,
@@ -46,9 +57,11 @@ export function PeoplePinnedRow({
   tour,
 }: {
   face: PinnedFace;
+  /** The person's name — the top's small line (`AccountListTop`). null = not read: no line. */
+  who: string | null;
   /** 🔦 The spotlight anchor on the doors (`people-counts` on the People face). */
   tour?: string;
-  /** The view the picker shows as picked. */
+  /** The view the sliders show as picked. */
   view: PeopleView;
   /** `pinnedViewOptions(…)` — People · Groups · Following · Followers · Loved ones. */
   options: readonly PickOption[];
@@ -62,29 +75,73 @@ export function PeoplePinnedRow({
   const router = useRouter();
   const [settingsOpen, setSettingsOpen] = useState(false);
   return (
-    <PinnedRow
-      data={{ 'data-people-pin': face }}
-      picker={{
-        label: 'People — show',
-        value: view,
-        buttonText: PINNED_FACE_LABEL[face],
-        options,
-        onPick: (k) => router.push(pickedPeopleHref(k, gates)),
-      }}
-      doors={doors}
-      note={note}
-      doorsTour={tour}
-      action={
-        action.kind === 'invite'
-          ? { label: 'Invite', icon: UserPlus, mark: 'invite', onTap: action.onTap, dialog: true }
-          : { label: 'New', icon: Plus, ariaLabel: 'New group', mark: 'new-group', href: '/dashboard/samahan/new' }
+    <AccountListTop
+      data={`people-${face}`}
+      who={who}
+      title={PINNED_FACE_LABEL[face]}
+      summary={
+        <span className="inline-flex items-center" data-people-pin={face} data-tour={tour}>
+          {note ? (
+            <span role="status" data-pinned-note="">
+              {note}
+            </span>
+          ) : (
+            doors.map((d) => (
+              <PinDoor key={d.key} value={formatCount(d.n)} word={d.word} hot={d.hot} on={d.on} onTap={d.onTap} mark={{ 'data-pinned-door': d.key }} />
+            ))
+          )}
+        </span>
       }
-      gear={
-        <MenuSettingsButton menu="people" open={settingsOpen} onOpenChange={setSettingsOpen}>
-          <PeopleSettingsRows settings={settings} />
-        </MenuSettingsButton>
+      tools={
+        <>
+          <ListSliders
+            label="People — show"
+            value={view}
+            options={options}
+            onPick={(k) => router.push(pickedPeopleHref(k, gates))}
+            dataAttr="data-pinned-picker"
+          />
+          <MenuSettingsButton menu="people" open={settingsOpen} onOpenChange={setSettingsOpen}>
+            <PeopleSettingsDoors
+              action={action}
+              gates={gates}
+              close={() => setSettingsOpen(false)}
+            />
+            <PeopleSettingsRows settings={settings} />
+          </MenuSettingsButton>
+        </>
       }
     />
+  );
+}
+
+/**
+ * ⚙ THE PAGE'S OTHER VERBS (brief § 3.4, drawing frame 7 "Invite leaves the head → People ⚙ (with New group, Loved
+ * ones, the tree)"): Invite someone (the shipped invite sheet — the ≡ list's same "Invite someone"), New group (the page
+ * that already makes one) and Loved ones (their folded section's own view, where "Add a loved one" lives). The
+ * connection tree stays the list's last folded section, where it is drawn.
+ */
+function PeopleSettingsDoors({ action, gates, close }: { action: PinAction; gates: PeopleViewGates; close: () => void }) {
+  return (
+    <div className="flex flex-wrap gap-2 px-4 pb-2 pt-3" data-people-settings-doors="">
+      {action.kind === 'invite' ? (
+        <ActionButton
+          tone="neutral"
+          icon={UserPlus}
+          label="Invite someone"
+          aria-haspopup="dialog"
+          data-pinned-action="invite"
+          onClick={() => {
+            close();
+            action.onTap();
+          }}
+        />
+      ) : null}
+      <ActionButton tone="neutral" icon={Plus} label="New group" href="/dashboard/samahan/new" data-pinned-action="new-group" />
+      {gates.showDependents ? (
+        <ActionButton tone="neutral" icon={HandHeart} label="Loved ones" href={peopleViewHref('alaga', gates)} data-pinned-action="alaga" />
+      ) : null}
+    </div>
   );
 }
 

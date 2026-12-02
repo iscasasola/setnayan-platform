@@ -50,6 +50,8 @@ const COMPONENTS = 'app/dashboard/[eventId]/vendors/_components';
 // the ONE segmented control of the one-screen shell (owner 2026-10-07; corpus
 // `SUPPLIERS_HANDOFF_2026-10-07_fable.md` PR1) — same bus, in the takeover itself.
 const SHELL_RULES = 'lib/suppliers-shell.ts';
+const FACE = 'app/dashboard/[eventId]/vendors/_components/find-suppliers-button.tsx';
+const SETTINGS_ROWS = 'app/dashboard/[eventId]/vendors/_components/suppliers-settings-rows.tsx';
 
 /** The shell's own function — props, hooks and render — up to the next
  *  top-level function, so an assertion about the control cannot accidentally
@@ -100,32 +102,24 @@ test('the masthead is the shared component, never a hand-roll', () => {
    protected is unchanged: no second channel, no re-typed labels.)
    ═══════════════════════════════════════════════════════════════════════════ */
 
-test('a press on a step calls the SHIPPED bus — it does not build a second channel', () => {
-  // The paid-twice mistake this surface already made once. A step goes through
-  // `goToBuildTab`, which dispatches the existing event the takeover's own
-  // listener consumes — no new key, no new event, no handler of its own.
-  // (2026-10-31 the row became ONE dropdown; 2026-11-17 — owner, "the find build book" — three plain steps. The bus is
-  // the same through both.)
+test('every way between the bodies calls the SHIPPED bus — it does not build a second channel', () => {
+  // The paid-twice mistake this surface already made once. ‹ Suppliers, Find suppliers and ⚙ "Plan and compare
+  // builds" each go through `goToBuildTab`, which dispatches the existing event the takeover's own listener consumes —
+  // no new key, no new event, no handler of its own. (2026-10-31 one dropdown; 2026-11-17 three steps; owner 1 Dec 2026
+  // "Approve it" — the face is booked + still needed, Find a button, Build in ⚙. The bus is the same through all.)
   const shell = shellBody();
-  assert.match(shell, /if \(!on\) goToBuildTab\(SUPPLIERS_MODE_TAB\[m\]\);/, 'a step must dispatch the existing bus');
-  assert.doesNotMatch(shell, /onClick=\{\(\) => setMode\(/, 'a step sets the mode behind the bus’s back');
+  assert.match(shell, /onClick=\{\(\) => goToBuildTab\(SUPPLIERS_MODE_TAB\.booked\)\}/, '‹ Suppliers must dispatch the existing bus');
+  assert.match(code(FACE), /onClick=\{\(\) => goToBuildTab\('shortlist'\)\}/, 'Find suppliers must dispatch the existing bus');
+  assert.match(code(SETTINGS_ROWS), /onClick=\{\(\) => goToBuildTab\('build'\)\}/, '⚙ Builds must dispatch the existing bus');
+  assert.doesNotMatch(shell, /onClick=\{\(\) => setMode\(/, 'a press sets the mode behind the bus’s back');
   assert.equal((code(TAKEOVER).match(/new CustomEvent\(/g) ?? []).length, 0, 'the takeover dispatches an event of its own');
 });
 
-test('the steps’ words come from the one module, never authored in the takeover', () => {
+test('the face has no segments — no Find · Build · Book steps on the pinned row (owner 1 Dec 2026)', () => {
   const shell = shellBody();
-  assert.match(shell, /<span>\{SUPPLIERS_MODE_LABEL\[m\]\}<\/span>/, 'a step no longer reads its word from the module');
-  assert.doesNotMatch(shell, />\s*(Find|Build|Booked|Book)\s*</, 'a mode’s word is typed in the takeover');
-  assert.doesNotMatch(shell, /label: '(Find|Build|Booked|Book)/, 'a mode’s word is typed in the takeover');
-  // …and that module says Find · Build · Book (owner 2026-11-17).
-  assert.match(code(SHELL_RULES), /find: 'Find',\s*build: 'Build',\s*booked: 'Book',/);
-});
-
-test('the row offers every mode, and every mode key is a shipped tab', () => {
-  // `suppliers-shell.test.ts` executes that every bus key opens a body and each
-  // body owns one key; here, that the row offers each body, in order.
-  const shell = shellBody();
-  assert.match(shell, /\{SUPPLIERS_MODES\.map\(\(m\) => \{/, 'the row no longer draws one step per mode');
+  assert.doesNotMatch(shell, /SUPPLIERS_MODES\.map/, 'the retired steps are drawn again');
+  assert.doesNotMatch(shell, /data-sup-step=/, 'the retired steps are drawn again');
+  // …and the mode keys every old address uses are unchanged, so each still lands.
   assert.match(code(SHELL_RULES), /SUPPLIERS_MODES = \['find', 'build', 'booked'\] as const/);
   assert.match(code(SHELL_RULES), /find: 'shortlist',\s*build: 'build',\s*booked: 'budget',/);
 });

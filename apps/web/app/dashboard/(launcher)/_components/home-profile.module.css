@@ -21,6 +21,66 @@
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
 }
+/* 🏠 THE NAME LINE (owner 2 Dec 2026, drawing `my_home_simpler_2026-12-02` frame 1): the name, small, over the title
+   and its counts; the caller's Show & sort and the ⚙ at the right end, each 44 px. The title wears the shipped
+   Cormorant Garamond (`--font-editorial-display`, the account sheet's name) — the class `.sn-editorial` itself is the
+   guest Event Hub's scope and would turn the page white, so only its face is borrowed. */
+.nameLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.who {
+  min-width: 0;
+  flex: 1;
+}
+.eyebrow {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--sn-fs-xs);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgb(var(--color-ink-3));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.heading {
+  margin: 4px 0 0;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.title {
+  flex: none;
+  font-family: var(--font-editorial-display), Georgia, serif;
+  font-size: var(--sn-fs-title);
+  font-weight: 600;
+  line-height: 1.08;
+  color: rgb(var(--color-ink));
+}
+.counts {
+  min-width: 0;
+  font-size: var(--sn-fs-lg);
+  font-weight: 400;
+  color: rgb(var(--color-ink-3));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sort {
+  display: inline-flex;
+  flex: none;
+}
+/* The once-said "we made your @handle" line, under the name line. */
+.made {
+  margin: 4px 0 0;
+  font-size: var(--sn-fs-md);
+  color: rgb(var(--color-ink-3));
+}
+
 /* The seat the section's pinned row is portalled into (`HomePinPortal`). Whatever block a section wraps its row in
    (its own sticky band on the old page) is laid flat here: the top already pins, so the row is just a row. */
 .slot {

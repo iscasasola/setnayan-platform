@@ -135,7 +135,7 @@ test('4 · Discover is verified-only through the ONE findable fact — no Discov
   }
   assert.doesNotMatch(CARDS, /verifiedOnly/, 'the service card read grew its own verified-only switch again');
   // Every Discover read asks the findable fact.
-  assert.match(DATA, /fetchMarketplaceServiceCards\(admin, \{ limit \}\)/, 'service cards: not the findable card read');
+  assert.match(DATA, /fetchMarketplaceServiceCards\(admin, \{ limit(?:, notShops: notInList\(yourShops\))? \}\)/, 'service cards: not the findable card read');
   assert.match(DATA, /\.match\(findableShopGate\('shop'\)\)/, 'inspiration: the findable gate is not applied to the shop');
   assert.doesNotMatch(VIEW, /surface === 'discover'\s*\)?\s*[|&]{0,2}[^\n]*verified|verifiedOnly: surface/, 'the supplier view grew a Discover-only verified rule');
 });

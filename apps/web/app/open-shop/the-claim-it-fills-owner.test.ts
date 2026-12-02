@@ -45,19 +45,16 @@ test('(1) the claim door’s two quiet choices sit in ONE row under Accept (P1, 
   assert.doesNotMatch(row, /tone="neutral" icon=/, 'neither is a grey pill any more — both are quiet');
 });
 
-test('(1) Events you serve: the label above, then Select all · Clear as one equal-width row', () => {
-  const at = WIZ.indexOf('id="open-shop-events-label"');
-  const bulk = WIZ.indexOf('data-open-shop-events-bulk=""');
-  assert.ok(at > 0 && bulk > at, 'the label comes first, the row under it');
-  assert.match(WIZ, /<span className="grid grid-cols-2 gap-2 \[&>\.ab\]:w-full \[&>\.ab\]:justify-center" data-open-shop-events-bulk="">/);
-  assert.match(WIZ, /useFitRow\(eventsBulkRef\);/);
-});
-
-test('(3) the per-event services hide behind one quiet row, and open by themselves when a service is on for no event', () => {
-  const fold = WIZ.slice(WIZ.indexOf('<Fold\n                  title="Different services for some events?"'), WIZ.indexOf('</Fold>'));
-  assert.ok(fold.length > 0, 'the Customize fold exists');
-  assert.match(fold, /open=\{customizeOpen \|\| serviceOnNoEvent\}/, 'a refusal is never behind a closed fold');
-  assert.match(fold, /summary=\{customizeOpen \|\| serviceOnNoEvent \? 'Hide' : 'Customize'\}/);
-  assert.match(fold, /<ServicesAtEvents\b/, 'the shipped per-event list, inside');
-  assert.match(WIZ, /const \[customizeOpen, setCustomizeOpen\] = useState\(false\);/, 'shut by default');
+// 🔁 RETARGETED 2026-12-01 — owner: the self-serve sign-up is two steps ("we want to make it simpler"; prototype
+// `open_shop_two_steps_2026-12-01.html` — "Events you serve · all are ticked by default anyway", moved to after opening).
+// The door no longer draws "Events you serve", its Select all · Clear row or the per-event Customize fold, so the two
+// guards above about THEIR shape have no subject on Door B. What still must hold: every event the main service serves is
+// posted TICKED (the standing "EVERY EVENT TYPE STARTS TICKED"), nothing per-event is asked, and the shop edits them on
+// the dashboard's coverage editor — the shipped one, with its own event chips.
+test('(1)(3) → 1 Dec: the door asks no events — every event the main service serves is posted ticked; edited after opening', () => {
+  assert.match(WIZ, /postedEvents\.map\(\(k\) => \(\s*<input key=\{k\} type="hidden" name="event_types" value=\{k\} \/>/, 'the door no longer posts the ticked events');
+  assert.match(WIZ, /return eventsForService\(service, allowedEventsOf\(serviceTree, service\), ticked\.length > 0 \? ticked : roster, \{\}\);/, 'the posted events are not every event the main service serves');
+  assert.doesNotMatch(WIZ, /<EventTiles\b|<ServicesAtEvents\b|data-open-shop-events-bulk|Different services for some events\?/, 'an events question is back on the sign-up door');
+  const coverage = readFileSync(join(web, 'app/vendor-dashboard/services/_components/coverage-panel.tsx'), 'utf8');
+  assert.match(coverage, /name="event_types"/, 'the dashboard no longer edits a service’s events — the door’s defaults could never be changed');
 });

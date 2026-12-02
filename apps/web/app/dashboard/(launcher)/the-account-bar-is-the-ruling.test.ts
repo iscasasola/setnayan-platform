@@ -39,7 +39,8 @@ import { fileURLToPath } from 'node:url';
 import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
-import { AccountBottomNav } from './_components/account-bottom-nav';
+import { AccountBottomNav, accountBarItems } from './_components/account-bottom-nav';
+import { bottomNavItemMatches } from '@/app/_components/nav/bottom-nav';
 import { accountBarTabs } from '@/lib/account-bar';
 import { stripComments } from '@/lib/strip-comments';
 import { isStoreShellWebOnlyPath } from '@/lib/store-shell';
@@ -56,9 +57,9 @@ const src = (rel: string) => stripComments(readFileSync(join(WEB, rel), 'utf8'))
 type Facts = { hasVendor: boolean; canOpenShop: boolean; isAdmin: boolean; discoverOpen: boolean };
 
 /** The bar a layout draws for these facts — the layouts' own expression, rendered. */
-function drawn(f: Facts): { labels: string[]; hrefs: string[]; html: string } {
+function drawn(f: Facts, asking: number | null = null): { labels: string[]; hrefs: string[]; html: string } {
   const tabs = accountBarTabs({ discoverOpen: f.discoverOpen });
-  const html = renderToStaticMarkup(createElement(AccountBottomNav, { tabs }));
+  const html = renderToStaticMarkup(createElement(AccountBottomNav, { tabs, asking }));
   const cells = [...html.matchAll(/<a [^>]*href="([^"]*)"[^>]*>[\s\S]*?<span class="line-clamp-2[^"]*"[^>]*>([^<]*)<\/span>/g)];
   return { labels: cells.map((m) => m[2]!), hrefs: cells.map((m) => m[1]!.replace(/&amp;/g, '&')), html };
 }
@@ -68,17 +69,50 @@ const OWNER = { hasVendor: true, canOpenShop: false, isAdmin: false };
 const TEAM_MEMBER = { hasVendor: true, canOpenShop: true, isAdmin: false };
 const INTERNAL = { hasVendor: false, canOpenShop: true, isAdmin: true };
 
-// 🏠 RE-RULED 11 Nov 2026 (owner, "One profile page approve" — DECISION_LOG "HOME PAGE v3 APPROVED"): the bar is
-// **Home · Discover** for EVERY account. Events · People · Shop · Memories are Home's sections (`lib/home-segments.ts`),
-// Shop still only for an owner — as a section, never a tab. Discover is drawn only where `/` opens, as before.
+// 🏠 RE-RULED 2 Dec 2026 (owner, "yes to all 10" answer 2 — DECISION_LOG 2026-12-02 "MY HOME SIMPLER: YES TO ALL 10";
+// drawing `my_home_simpler_2026-12-02` frame 7): the bar is **Home · People · Memories · Discover** for EVERY account.
+// It retires the 11 Nov Home · Discover ("HOME PAGE v3 APPROVED") and Unihome v5's 23 Nov "no bottom bar because this
+// is a unipage" — Home is one list now, not one scroll. Shop is never a tab (it is a row in Home's list); Admin never.
+// Discover is drawn only where `/` opens, as before.
 const ALL_FACTS = [COUPLE, OWNER, TEAM_MEMBER, INTERNAL];
+const FOUR = ['Home', 'People', 'Memories', 'Discover'];
 
-test('📱 every account gets Home · Discover — a shop owner, a team member and an internal account alike', () => {
-  for (const f of ALL_FACTS) assert.deepEqual(drawn({ ...f, discoverOpen: true }).labels, ['Home', 'Discover']);
+test('📱 every account gets Home · People · Memories · Discover — a shop owner, a team member and an internal account alike', () => {
+  for (const f of ALL_FACTS) assert.deepEqual(drawn({ ...f, discoverOpen: true }).labels, FOUR);
 });
 
 test('📲 a shell that refused `/` would drop only the Discover tab', () => {
-  for (const f of ALL_FACTS) assert.deepEqual(drawn({ ...f, discoverOpen: false }).labels, ['Home']);
+  for (const f of ALL_FACTS) assert.deepEqual(drawn({ ...f, discoverOpen: false }).labels, FOUR.slice(0, 3));
+});
+
+test('🔆 three tabs share `/dashboard`: `?seg=` decides which one is lit — and the old section addresses light their tab', () => {
+  const lit = (path: string, seg: string | null) => {
+    const items = accountBarItems(accountBarTabs({ discoverOpen: true }), { seg });
+    return items.find((it) => bottomNavItemMatches(path, it))?.label ?? null;
+  };
+  assert.equal(lit('/dashboard', null), 'Home');
+  assert.equal(lit('/dashboard', 'events'), 'Home', 'Home’s own Show = All address lights Home');
+  assert.equal(lit('/dashboard', 'people'), 'People');
+  assert.equal(lit('/dashboard', 'memories'), 'Memories');
+  assert.equal(lit('/dashboard/create-event', null), 'Home');
+  assert.equal(lit('/dashboard/people/abc', null), 'People', 'an alaga’s page is People’s');
+  assert.equal(lit('/dashboard/samahan/abc', null), 'People', 'a group’s room is People’s');
+  assert.equal(lit('/dashboard/library', null), 'Memories');
+  assert.equal(lit('/', null), 'Discover');
+  // Exactly ONE tab lights on each page — never two (the canonical bar takes the first match).
+  for (const seg of [null, 'people', 'memories']) {
+    const items = accountBarItems(accountBarTabs({ discoverOpen: true }), { seg });
+    assert.equal(items.filter((it) => bottomNavItemMatches('/dashboard', it)).length, 1, `two tabs claim /dashboard on seg=${seg}`);
+  }
+});
+
+test('🙋 People carries the "asking you" count only while above 0 — an unread count draws no mark, never a 0', () => {
+  const people = (asking: number | null) => accountBarItems(['home', 'people'], { asking })[1]!;
+  assert.equal(people(2).badge?.count, 2);
+  assert.match(people(2).badge?.label ?? '', /2 asking you/);
+  assert.equal(people(0).badge, undefined);
+  assert.equal(people(null).badge, undefined);
+  assert.match(drawn({ ...COUPLE, discoverOpen: true }, 3).html, /3 asking you/, 'the bar no longer draws People’s mark');
 });
 
 test('the bar grid has exactly one column per tab it draws (no blank slot)', () => {
@@ -96,7 +130,7 @@ test('the bar grid has exactly one column per tab it draws (no blank slot)', () 
 
 test('every door is an existing one — Home keeps ?hub=1 — and none is a section, Admin or a floating Create', () => {
   // Discover's own door (`DISCOVER_HREF`): a signed-in bare `/` opens Home since 23 Nov 2026.
-  const doors = new Set(['/dashboard?hub=1', '/?discover=1']);
+  const doors = new Set(['/dashboard?hub=1', '/dashboard?seg=people', '/dashboard?seg=memories', '/?discover=1']);
   let combos = 0;
   for (const hasVendor of [false, true])
     for (const canOpenShop of [false, true])
@@ -105,22 +139,23 @@ test('every door is an existing one — Home keeps ?hub=1 — and none is a sect
           combos++;
           const { labels, hrefs, html } = drawn({ hasVendor, canOpenShop, isAdmin, discoverOpen });
           for (const h of hrefs) assert.ok(doors.has(h), `the bar links to ${h}, which is not one of the ruled doors`);
-          assert.ok(!labels.some((l) => /^(events|people|shop|memories|admin|hq|spaces)$/i.test(l)), `a section or forbidden tab word: ${labels.join(' · ')}`);
+          assert.ok(!labels.some((l) => /^(events|shop|admin|hq|spaces)$/i.test(l)), `a forbidden tab word: ${labels.join(' · ')}`);
           assert.ok(!/create-event/.test(html), 'a Create control is back in the bar — Create lives on Home');
           assert.equal(hrefs[0], '/dashboard?hub=1', 'Home is the first tab, and keeps ?hub=1 (no auto-jump)');
-          assert.deepEqual(labels, discoverOpen ? ['Home', 'Discover'] : ['Home'], 'the bar reads Home · Discover, in that order');
+          assert.deepEqual(labels, discoverOpen ? FOUR : FOUR.slice(0, 3), 'the bar reads Home · People · Memories · Discover, in that order');
         }
   assert.equal(combos, 16);
 });
 
-test('🔦 the account-bar tour walks the bar\'s tabs in the bar\'s own order, and lights Home\'s sections', () => {
-  const { hrefs } = drawn({ ...OWNER, discoverOpen: true });
-  const barTokens = hrefs.map((h) => `tab-${h.split('?')[0]!.split('/').filter(Boolean).at(-1) ?? ''}`);
+test('🔦 the account-bar tour walks the bar\'s tabs in the bar\'s own order — by the anchors the bar draws', () => {
+  const { html } = drawn({ ...OWNER, discoverOpen: true });
+  // The bar's OWN anchors, read off the rendered tabs (`tabTourToken` — `?seg=` names People and Memories).
+  const barTokens = [...html.matchAll(/data-tour="(tab-[^"]*)"/g)].map((m) => m[1]!);
+  assert.deepEqual(barTokens, ['tab-dashboard', 'tab-people', 'tab-memories', 'tab-'], 'the bar’s tour anchors changed');
   const anchors = TOURS.customer_account_bar_v2.spotlight!.steps.map((s) => s.anchor);
   const tourTabs = anchors.filter((a) => a.startsWith('tab-'));
   assert.deepEqual(tourTabs, barTokens, `the tour walks ${tourTabs.join(' → ')}, the bar is ${barTokens.join(' · ')}`);
-  assert.ok(anchors.includes('home-segments'), 'the tour no longer shows where the sections went');
-  assert.match(src('app/dashboard/(launcher)/_components/home-pin.tsx'), /data-tour="home-segments"/, 'the pinned row (the one switch of Home\'s sections, 17 Nov 2026) lost its tour anchor');
+  assert.ok(!anchors.includes('home-segments'), 'the tour still points at the retired "Events ▾" sections picker');
 });
 
 test('the slot loads the bar in its own chunk, server-rendered', () => {
@@ -146,7 +181,7 @@ test('wiring: both layouts draw the ruled tabs from the server-side answers', ()
     const layout = src(f);
     assert.match(
       layout,
-      /<AccountBarSlot\s+tabs=\{accountBarTabs\(\{ discoverOpen \}\)\}\s+boundary="tab"\s+hasShop=\{switcherData\.context\.hasVendor\}\s*\/>/,
+      /<AccountBarSlot\s+tabs=\{accountBarTabs\(\{ discoverOpen \}\)\}\s+boundary="tab"\s+hasShop=\{switcherData\.context\.hasVendor\}\s+asking=\{(asking|requestsWaiting)\}\s*\/>/,
       `${f} no longer hands the bar the ruled tabs`,
     );
     assert.match(layout, /discoverOpensHere\(\)/, `${f} no longer asks whether Discover opens here`);

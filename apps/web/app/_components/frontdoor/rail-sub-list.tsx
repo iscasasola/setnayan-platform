@@ -10,19 +10,32 @@ import { Suspense } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Dot } from 'lucide-react';
-import { getLucideIcon } from '@/lib/nav-icons';
+import type { RailSubIcons } from './rail-sub-icons';
 import { formatCount } from '@/lib/format-number';
 import { litRailSubKey, type RailSubRow } from '@/lib/rail-sub-rows';
 
 type Search = { get(name: string): string | null } | null;
 
-export function RailSubList({ rows, pathname, label, search }: { rows: readonly RailSubRow[]; pathname: string; label: string; search: Search }) {
+export function RailSubList({
+  rows,
+  pathname,
+  label,
+  search,
+  icons,
+}: {
+  rows: readonly RailSubRow[];
+  pathname: string;
+  label: string;
+  search: Search;
+  /** The surface's own glyph map (`rail-sub-icons.ts`) — each rail loads only its own. */
+  icons: RailSubIcons;
+}) {
   if (rows.length === 0) return null;
   const lit = litRailSubKey(rows, pathname, search);
   return (
     <ul className="fd-msub" data-rail-sub="" aria-label={label}>
       {rows.map((r) => {
-        const Icon = getLucideIcon(r.icon) ?? Dot;
+        const Icon = icons[r.icon] ?? Dot;
         const on = r.key === lit;
         return (
           <li key={r.key}>
@@ -46,13 +59,13 @@ export function RailSubList({ rows, pathname, label, search }: { rows: readonly 
   );
 }
 
-function RailSubListBySearch(props: { rows: readonly RailSubRow[]; pathname: string; label: string }) {
+function RailSubListBySearch(props: { rows: readonly RailSubRow[]; pathname: string; label: string; icons: RailSubIcons }) {
   const search = useSearchParams();
   return <RailSubList {...props} search={search} />;
 }
 
 /** For a rail that does not read the address itself: the query is read inside its own Suspense, so nothing above waits. */
-export function RailSubListLive(props: { rows: readonly RailSubRow[]; pathname: string; label: string }) {
+export function RailSubListLive(props: { rows: readonly RailSubRow[]; pathname: string; label: string; icons: RailSubIcons }) {
   if (props.rows.length === 0) return null;
   return (
     <Suspense fallback={<RailSubList {...props} search={null} />}>

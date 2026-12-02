@@ -5,6 +5,7 @@
  * Its own module (2 Dec 2026) so a node test can render the real rows: `front-door-shell.tsx` cannot load outside Next.
  * 🔒 lib/every-rail-is-its-bar.test.ts
  */
+import { Suspense } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { accountBarItems } from '@/lib/account-bar-items';
@@ -13,6 +14,7 @@ import { bottomNavItemMatches } from '@/app/_components/nav/match-path';
 import { formatCount } from '@/lib/format-number';
 import type { RailSubRow } from '@/lib/rail-sub-rows';
 import { RailSubList } from './rail-sub-list';
+import { ACCOUNT_SUB_ICONS } from './rail-sub-icons-account';
 
 /**
  * 🏠 MY HOME'S FOUR ROWS — the account bar's own items (`accountBarItems`), drawn as rail rows. The bar decides which of
@@ -69,7 +71,7 @@ export function AccountRailTabs({
               </>
             ) : null}
           </Link>
-          <RailSubList rows={subs} pathname={pathname} label={item.label} search={search} />
+          <RailSubList rows={subs} pathname={pathname} label={item.label} search={search} icons={ACCOUNT_SUB_ICONS} />
           </div>
         );
       })}
@@ -82,4 +84,17 @@ export function AccountRailTabsBySeg({ asking, pathname, labels, subRows }: { as
   const search = useSearchParams();
   const seg = search?.get('seg') ?? null;
   return <AccountRailTabs seg={seg} asking={asking} pathname={pathname} labels={labels} subRows={subRows} search={search} />;
+}
+
+/**
+ * The account rail as the shell mounts it: drawn at once by path (Home lit), then by `?seg=` once the address is read.
+ * ⚡ The shell loads THIS through `next/dynamic` (2 Dec 2026): only My Home draws it, and a static import put the account
+ * list in every layout's first load — the event Maker's went over its ceiling (`scripts/check-maker-js-budget.mjs`).
+ */
+export function AccountRailTabsLive(props: { asking: number | null; pathname: string; labels: AccountTabLabels; subRows?: AccountSubRows }) {
+  return (
+    <Suspense fallback={<AccountRailTabs seg={null} {...props} />}>
+      <AccountRailTabsBySeg {...props} />
+    </Suspense>
+  );
 }

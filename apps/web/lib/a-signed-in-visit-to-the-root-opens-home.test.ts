@@ -109,7 +109,7 @@ test('every press that MEANS Discover uses its own door — never the bare `/`, 
   // own door, as the bar's Discover tab is.
   // 🔁 2 Dec 2026: the signed-in ☰ draws the account bar's own Discover tab (`account-rail-tabs.tsx`), whose door is
   // DISCOVER_HREF — the same address as the bar's.
-  assert.match(shell, /<AccountRailTabsBySeg\b/, 'the signed-in ☰ Discover door');
+  assert.match(shell, /<AccountRailTabsLive\b/, 'the signed-in ☰ Discover door');
   assert.match(read('lib/account-bar-items.ts'), /href: DISCOVER_HREF,/, 'the signed-in ☰ Discover door is not Discover’s own');
 });
 

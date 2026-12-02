@@ -60,8 +60,9 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { eventRailSubRows } from '@/lib/rail-sub-rows';
+import type { RailSubRow } from '@/lib/rail-sub-rows';
 import { RailSubListLive } from '@/app/_components/frontdoor/rail-sub-list';
+import { EVENT_SUB_ICONS } from './event-rail-sub-icons';
 import { useRailActiveKey } from '@/app/_components/frontdoor/rail-active-key';
 import type { NavSlotLite } from '@/lib/nav-registry-types';
 import type { NavItem } from '@/app/_components/nav/types';
@@ -88,6 +89,7 @@ export function EventRailContext({
   seatingEnabled,
   studioRows,
   storeShell,
+  subRows = {},
 }: {
   eventId: string;
   /** Already resolved server-side, and never blank — see the layout's
@@ -146,6 +148,10 @@ export function EventRailContext({
    *  door `lib/store-shell.ts` refuses (`storeShellRefusesMenuRow`). This is
    *  the ☰ drawer on a phone, so it must not offer "Not available in the app". */
   storeShell?: boolean;
+  /** The lit tab's one level more (`eventRailSubRows`, `lib/rail-sub-rows-event.ts`) as PLAIN DATA, built by the layout
+   *  on the server: building it here put the whole route table (`lib/routes.ts`) in the Maker's first load, over its
+   *  ceiling (`scripts/check-maker-js-budget.mjs`, 2 Dec 2026). Omitted ⇒ no sub-rows. */
+  subRows?: Readonly<Record<string, readonly RailSubRow[]>>;
   /** The five under More Services — plain data built in layout.tsx
    *  (`ourServicesMenuChildren`). See `EventMenuCtx.services`. */
   services?: ReadonlyArray<EventMenuChild>;
@@ -165,7 +171,6 @@ export function EventRailContext({
   const items = customerBarItems(eventId, { phase, hideKeys, seatingEnabled, websiteEnabled, studioRows, storeShell, navSlots, guestCount });
   const activeKey = useRailActiveKey();
   // 🧭 The open tab's one level more (owner-approved sidebar rule, 2 Dec 2026) — each a page that tab already lights.
-  const subRows = eventRailSubRows(eventId, { seatingEnabled, studioRows });
   const pathname = usePathname() ?? '';
 
   return (
@@ -240,7 +245,7 @@ export function EventRailContext({
               </>
             ) : null}
           </Link>
-          {on ? <RailSubListLive rows={subRows[item.key] ?? []} pathname={pathname} label={item.label} /> : null}
+          {on ? <RailSubListLive rows={subRows[item.key] ?? []} pathname={pathname} label={item.label} icons={EVENT_SUB_ICONS} /> : null}
           </div>
         );
       })}

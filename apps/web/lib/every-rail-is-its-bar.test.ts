@@ -75,7 +75,7 @@ const rename = (slots: Record<string, NavSlotLite>, key: string, label: string, 
 test('My Home · the rail draws the account bar’s own list (no hand-typed rows)', () => {
   const shell = code('app/_components/frontdoor/front-door-shell.tsx');
   const rows = code('app/_components/frontdoor/account-rail-tabs.tsx');
-  assert.match(shell, /<AccountRailTabsBySeg\b/, 'the signed-in rail no longer draws the bar’s rows');
+  assert.match(shell, /<AccountRailTabsLive\b/, 'the signed-in rail no longer draws the bar’s rows');
   assert.match(rows, /accountBarItems\(accountBarTabs\(/, 'the rail no longer reads the bar’s list');
   assert.match(rows, /bottomNavItemMatches\(pathname, item\)/, 'the rail no longer lights by the bar’s rule');
   assert.doesNotMatch(shell, /PEOPLE_HOME|MEMORIES_HOME|data-home-door/, 'the rail grew its own People/Memories doors again');

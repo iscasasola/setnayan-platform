@@ -59,7 +59,7 @@
  * them.
  */
 
-import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { isRailFocused, type RailFocus, type RailFocusIcon } from './rail-focus';
@@ -79,7 +79,11 @@ import { ShellBoundaryProvider, type ShellBoundary } from '@/app/_components/she
 import { useOneOpen } from '@/lib/one-open';
 import { POLICY_LINKS } from '@/lib/policy-links';
 import type { Door } from '@/lib/doors';
-import { AccountRailTabs, AccountRailTabsBySeg, type AccountSubRows, type AccountTabLabels } from './account-rail-tabs';
+import dynamic from 'next/dynamic';
+import type { AccountSubRows, AccountTabLabels } from './account-rail-tabs';
+/* ⚡ Only My Home draws the account tabs; loaded on its own so the event and shop layouts' first load does not carry
+   them (the Maker's ceiling, `scripts/check-maker-js-budget.mjs`, 2 Dec 2026). Server-rendered, so no flash. */
+const AccountRailTabsLive = dynamic(() => import('./account-rail-tabs').then((m) => m.AccountRailTabsLive));
 import { RailHomeCreate } from './rail-home-create';
 import type { EventMenuIconName } from '@/lib/customer-menu';
 /*
@@ -1466,9 +1470,7 @@ export function FrontDoorShell({
                   "asking you" mark and lit row. They replace the 2 Dec "Home + three small doors" (MY HOME SIMPLER
                   frame 9), which carried no icon, no mark and never lit People or Memories. Where `/` does not open,
                   the bar has no Discover tab and neither does this (`accountBarTabs`). 🔒 lib/every-rail-is-its-bar.test.ts */}
-              <Suspense fallback={<AccountRailTabs seg={null} asking={accountAsking} pathname={pathname} labels={accountTabWords} subRows={accountSubRows} />}>
-                <AccountRailTabsBySeg asking={accountAsking} pathname={pathname} labels={accountTabWords} subRows={accountSubRows} />
-              </Suspense>
+              <AccountRailTabsLive asking={accountAsking} pathname={pathname} labels={accountTabWords} subRows={accountSubRows} />
             </>
           ) : (
           /* 🧭 Signed out, the Discover row is Discover's own door, `DISCOVER_HREF` (23 Nov 2026). Signed in there is no

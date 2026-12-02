@@ -22,7 +22,7 @@
  * Home's ⚙): it comes from `lib/menu-settings.ts`, and it names the sheet of the event's facts — not Event Details.
  */
 import { customerBarItems } from './customer-nav-config';
-import { eventRailSubRows } from '@/lib/rail-sub-rows';
+import { eventRailSubRows } from '@/lib/rail-sub-rows-event';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';

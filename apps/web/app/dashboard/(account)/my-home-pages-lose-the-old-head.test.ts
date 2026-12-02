@@ -66,6 +66,6 @@ test('4 · the ☰ lists Home · People · Memories · Discover — the bar’s 
   // the rows equal to the bar's at every seg and page.
   const shell = src('app/_components/frontdoor/front-door-shell.tsx');
   assert.doesNotMatch(shell, /data-home-door=/, 'the small doors are back beside the bar’s rows');
-  assert.match(shell, /<AccountRailTabsBySeg\b/);
+  assert.match(shell, /<AccountRailTabsLive\b/);
   assert.deepEqual(accountBarTabs({ discoverOpen: true }), ['home', 'people', 'memories', 'discover']);
 });

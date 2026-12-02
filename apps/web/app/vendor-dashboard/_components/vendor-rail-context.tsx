@@ -39,8 +39,9 @@ import type { NavSlotLite } from '@/lib/nav-registry-types';
 import type { VendorTeamRole } from '@/lib/vendor-team';
 import type { VendorDuty } from '@/lib/vendor-duties';
 import { formatCount } from '@/lib/format-number';
-import { vendorRailSubRows } from '@/lib/rail-sub-rows';
+import { vendorRailSubRows } from '@/lib/rail-sub-rows-vendor';
 import { RailSubListLive } from '@/app/_components/frontdoor/rail-sub-list';
+import { VENDOR_SUB_ICONS } from './vendor-rail-sub-icons';
 
 /**
  * The word the 72px icon strip shows at 1024–1279, keyed by the STABLE key and
@@ -174,7 +175,7 @@ export function VendorRailContext({
               </span>
             ) : null}
           </Link>
-          {on ? <RailSubListLive rows={subRows[item.key] ?? []} pathname={pathname} label={item.label} /> : null}
+          {on ? <RailSubListLive rows={subRows[item.key] ?? []} pathname={pathname} label={item.label} icons={VENDOR_SUB_ICONS} /> : null}
           </div>
         );
       })}

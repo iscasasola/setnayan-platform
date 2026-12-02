@@ -1,3 +1,4 @@
+import { eventRailSubRows } from '@/lib/rail-sub-rows-event';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -279,7 +280,8 @@ test('every rail row is a plain leaf; the ONE level more opens only under the li
   const src = code(readFileSync(RAIL, 'utf8'));
   assert.doesNotMatch(src, /\bitem\.children\b/, 'a rail row renders NavItem.children again');
   assert.match(src, /\{on \? <RailSubListLive rows=\{subRows\[item\.key\] \?\? \[\]\}/, 'the sub-list no longer opens only under the lit tab');
-  assert.match(src, /eventRailSubRows\(eventId,/, 'the sub-rows no longer come from the one source');
+  assert.match(src, /subRows\?: Readonly<Record<string, readonly RailSubRow\[\]>>/, 'the rail no longer takes its sub-rows as plain data');
+  assert.match(code(readFileSync(join(dirname(RAIL), '..', 'layout.tsx'), 'utf8')), /subRows=\{eventRailSubRows\(eventId,/, 'the sub-rows no longer come from the one source');
 });
 
 /* ══ 6 · WHICH ROW IS LIT — one, and the right one ═══════════════════════ */
@@ -569,6 +571,7 @@ async function paintRail(activeKey: string | null): Promise<string> {
         eventName: 'A & M',
         websiteEnabled: true,
         services: [...FIVE],
+        subRows: eventRailSubRows(EVENT_ID, {}),
       }),
     ),
   );

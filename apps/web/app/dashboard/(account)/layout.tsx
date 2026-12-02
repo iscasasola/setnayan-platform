@@ -20,7 +20,7 @@ import { peopleConnectionsEnabled } from '@/lib/people-connections';
 import { dependentPeopleEnabled } from '@/lib/dependent-people-flag';
 import { isDataPrivacyControlActive } from '@/lib/data-privacy-controls';
 import { waitingRequestCount } from '@/lib/people-roster';
-import { accountRailSubRows } from '@/lib/rail-sub-rows';
+import { accountRailSubRows } from '@/lib/rail-sub-rows-account';
 import { SettingsRailContext } from './_components/settings-rail-context';
 
 /**

@@ -20,7 +20,7 @@ import { peopleConnectionsEnabled } from '@/lib/people-connections';
 import { waitingRequestCount } from '@/lib/people-roster';
 import { dependentPeopleEnabled } from '@/lib/dependent-people-flag';
 import { isDataPrivacyControlActive } from '@/lib/data-privacy-controls';
-import { accountRailSubRows } from '@/lib/rail-sub-rows';
+import { accountRailSubRows } from '@/lib/rail-sub-rows-account';
 
 /**
  * ONE LAYOUT FOR HOME AND DISCOVER — route group `(hub)`, covering `/` and `/dashboard` (owner 18 Nov 2026, verbatim:

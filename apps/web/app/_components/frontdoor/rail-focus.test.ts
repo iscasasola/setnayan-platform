@@ -77,7 +77,7 @@ test('the shell draws the way back INSTEAD of Discover and My Home when focused'
   // Unihome v5 (23 Nov 2026): the row is the signed-out Discover door; signed in, Discover is Home's last section.
   const discover = s.indexOf(`<Link href={DISCOVER_HREF} {...rowProps('home')}>`);
   // 🏠 Home sits ABOVE Discover since 11 Nov 2026 ("HOME IS THE PROFILE" — the ☰ reads Home · Discover).
-  const myHome = s.indexOf('<AccountRailTabsBySeg'); // the account bar's four (2 Dec 2026)
+  const myHome = s.indexOf('<AccountRailTabsLive'); // the account bar's four (2 Dec 2026)
   const ctx = s.indexOf('{railContext ? (');
   assert.ok(back >= 0, 'no focused branch in the rail');
   assert.ok(back < myHome && myHome < discover && discover < ctx,
@@ -98,7 +98,7 @@ test('the account tree opens its tab’s own pages under the tab — from the pa
   // 🔁 2 Dec 2026 (owner, approved drawing sidebar_rule_2026-12-02): the account rail no longer focuses into a
   // People / Memories menu. It keeps the bar's four tabs and opens one level under the lit one (`lib/rail-sub-rows.ts`).
   assert.match(code('app/dashboard/(account)/layout.tsx'), /accountSubRows=\{accountRailSubRows\(/);
-  const s = code('lib/rail-sub-rows.ts');
+  const s = code('lib/rail-sub-rows-account.ts');
   assert.match(s, /availablePeopleViews\(gates\)/);
   assert.match(s, /\[\.\.\.LENSES, \.\.\.KEPT\]/);
 });

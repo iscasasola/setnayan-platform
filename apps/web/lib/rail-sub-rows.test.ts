@@ -11,6 +11,8 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
@@ -22,15 +24,14 @@ import { accountBarTabs } from '@/lib/account-bar';
 import { customerBarItems } from '@/app/dashboard/[eventId]/_components/customer-nav-config';
 import { eventRailMatchRows } from '@/app/dashboard/[eventId]/_components/event-rail-match-rows';
 import { vendorBarItems } from '@/app/vendor-dashboard/_components/vendor-bottom-nav';
-import { getLucideIcon } from '@/lib/nav-icons';
-import {
-  RAIL_SUB_MAX,
-  accountRailSubRows,
-  eventRailSubRows,
-  litRailSubKey,
-  vendorRailSubRows,
-  type RailSubRow,
-} from '@/lib/rail-sub-rows';
+import { RAIL_SUB_MAX, RAIL_SUB_ICON_NAMES, litRailSubKey, type RailSubRow } from '@/lib/rail-sub-rows';
+import { accountRailSubRows } from '@/lib/rail-sub-rows-account';
+import { eventRailSubRows } from '@/lib/rail-sub-rows-event';
+import { vendorRailSubRows } from '@/lib/rail-sub-rows-vendor';
+import { ACCOUNT_SUB_ICONS } from '@/app/_components/frontdoor/rail-sub-icons-account';
+import { EVENT_SUB_ICONS } from '@/app/dashboard/[eventId]/_components/event-rail-sub-icons';
+import { VENDOR_SUB_ICONS } from '@/app/vendor-dashboard/_components/vendor-rail-sub-icons';
+import type { RailSubIcons } from '@/app/_components/frontdoor/rail-sub-icons';
 
 (globalThis as unknown as { React: unknown }).React = React;
 
@@ -39,13 +40,13 @@ const split = (href: string) => {
   return { path: path!, params: new URLSearchParams(q) };
 };
 
-function shapeHolds(tag: string, tabHref: string | undefined, rows: readonly RailSubRow[]) {
+function shapeHolds(tag: string, tabHref: string | undefined, rows: readonly RailSubRow[], icons: RailSubIcons) {
   assert.ok(rows.length <= RAIL_SUB_MAX, `${tag}: ${rows.length} rows — more than ${RAIL_SUB_MAX}`);
   assert.equal(new Set(rows.map((r) => r.key)).size, rows.length, `${tag}: two rows share a key`);
   assert.equal(new Set(rows.map((r) => r.href)).size, rows.length, `${tag}: two rows open one page`);
   for (const r of rows) {
     assert.notEqual(r.href, tabHref, `${tag}: the ${r.key} row repeats the tab's own page`);
-    assert.ok(getLucideIcon(r.icon), `${tag}: the ${r.key} row's icon "${r.icon}" is not in the nav allowlist`);
+    assert.ok(icons[r.icon], `${tag}: the ${r.key} row's icon "${r.icon}" has no glyph in its surface's map`);
     assert.ok(r.label.trim().length > 0, `${tag}: the ${r.key} row has no word`);
   }
 }
@@ -66,7 +67,7 @@ test('My Home · every row is a page its own tab lights, never the tab’s own p
     for (const tab of tabs) {
       const rows = sub[tab as keyof typeof sub] ?? [];
       const tag = `${JSON.stringify(ctx)} ${tab}`;
-      shapeHolds(tag, accountBarItems(tabs).find((i) => i.key === tab)?.href, rows);
+      shapeHolds(tag, accountBarItems(tabs).find((i) => i.key === tab)?.href, rows, ACCOUNT_SUB_ICONS);
       for (const r of rows) {
         const { path, params } = split(r.href);
         const bar = accountBarItems(tabs, { seg: params.get('seg') });
@@ -131,7 +132,7 @@ test('An event · every row is a page its own tab lights, never the tab’s own 
       const rows = sub[key]!;
       const tag = `${JSON.stringify(ctx)} ${key}`;
       if (rows.length) assert.ok(items.some((i) => i.key === key), `${tag}: rows under a tab the bar does not have`);
-      shapeHolds(tag, items.find((i) => i.key === key)?.href, rows);
+      shapeHolds(tag, items.find((i) => i.key === key)?.href, rows, EVENT_SUB_ICONS);
       for (const r of rows) {
         const { path } = split(r.href);
         assert.equal(activeRailKey(claims, path), key, `${tag}: ${path} lights ${activeRailKey(claims, path)}, not ${key}`);
@@ -154,7 +155,7 @@ test('A shop · every row is a page its own tab lights, never the tab’s own pa
       const tag = `${role} ${key}`;
       const tabItem = bar.find((b) => railKey(b.key) === key);
       if (!tabItem) continue; // the role has no such tab → the rows never draw
-      shapeHolds(tag, tabItem.href, rows);
+      shapeHolds(tag, tabItem.href, rows, VENDOR_SUB_ICONS);
       for (const r of rows) {
         const { path } = split(r.href);
         const lit = bar.find((b) => bottomNavItemMatches(path, b));
@@ -163,6 +164,17 @@ test('A shop · every row is a page its own tab lights, never the tab’s own pa
     }
   }
   assert.ok(!vendorRailSubRows({ role: 'owner' }).shop!.some((r) => r.key === 'plan'), 'Plan came back (owner 1 Dec removed it)');
+});
+
+test('each surface has its own glyph map, and each surface loads only its own rows (Maker first-load ceiling)', () => {
+  const read = (rel: string) => readFileSync(join(import.meta.dirname, '..', rel), 'utf8');
+  for (const n of RAIL_SUB_ICON_NAMES) assert.ok(ACCOUNT_SUB_ICONS[n] || EVENT_SUB_ICONS[n] || VENDOR_SUB_ICONS[n], `${n} has no glyph on any surface`);
+  assert.doesNotMatch(read('app/dashboard/[eventId]/_components/event-rail-context.tsx'), /rail-sub-icons-account|vendor-rail-sub-icons/, 'the event rail loads another surface’s glyphs');
+  assert.doesNotMatch(read('app/_components/frontdoor/rail-sub-list.tsx'), /lib\/nav-icons/, 'the sub-list pulls the whole nav allowlist into the Maker again');
+  assert.doesNotMatch(read('lib/rail-sub-rows.ts'), /^import (?!type)/m, 'the shared core imports a surface’s page lists again');
+  const eventRail = read('app/dashboard/[eventId]/_components/event-rail-context.tsx');
+  assert.doesNotMatch(eventRail, /from '@\/lib\/(rail-sub-rows-event|routes)'/, 'the event rail builds its rows on the client again — the route table rides into the Maker');
+  assert.match(read('app/dashboard/[eventId]/layout.tsx'), /subRows=\{eventRailSubRows\(eventId, \{ seatingEnabled, studioRows \}\)\}/);
 });
 
 // ─── WHICH ROW IS LIT ─────────────────────────────────────────────────────────────────────────────────────────────

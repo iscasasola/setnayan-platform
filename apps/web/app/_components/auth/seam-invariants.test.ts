@@ -240,7 +240,7 @@ test('the wordmark leaving did not lose the one-press way home', () => {
   // (`/dashboard?hub=1`), and the board is its Events door right under it.
   // 🔁 RE-AIMED 2 Dec 2026 (owner: the sidebars must update like the bottom bars): the rail's Home row IS the account
   // bar's Home tab — drawn from the bar's own list (`accountBarItems`), named Home, landing on HOME_HREF.
-  assert.equal((SHELL_CODE.match(/<AccountRailTabsBySeg\b/g) ?? []).length, 1, 'the rail’s Home row → /dashboard is missing');
+  assert.equal((SHELL_CODE.match(/<AccountRailTabsLive\b/g) ?? []).length, 1, 'the rail’s Home row → /dashboard is missing');
   const items = code(read('../lib/account-bar-items.ts'));
   assert.match(items, /case 'home':\s*return \{\s*key: 'home',\s*label: 'Home',\s*href: HOME_HREF,/, 'the rail’s Home row lost its name or its door');
   assert.doesNotMatch(SHELL_CODE, /data-home-door="events"/, 'the retired Events door is back under Home');
@@ -606,8 +606,8 @@ test('the events row says Events everywhere, and never points back', () => {
   // …and the row must still BE there, or the assertion above passes vacuously. 🔁 2 Dec 2026 (MY HOME SIMPLER): the
   // 'events' slot's row is Home — the events list — and the "Events" door under it is retired, so the row that must be
   // there is the Home row, through its slot.
-  // 🔁 2 Dec 2026: the Home row is the account bar's Home tab (`<AccountRailTabsBySeg>`), wearing the bar's house.
-  assert.match(src, /<AccountRailTabsBySeg\b/, 'the Home (events) row is gone');
+  // 🔁 2 Dec 2026: the Home row is the account bar's Home tab (`<AccountRailTabsLive>`), wearing the bar's house.
+  assert.match(src, /<AccountRailTabsLive\b/, 'the Home (events) row is gone');
   assert.match(code(read('../lib/account-bar-items.ts')), /href: HOME_HREF,\s*icon: House,/, 'the Home row lost its icon');
   assert.match(src, /events: LayoutGrid/, 'the focus row lost the events icon');
   /* THE FOCUS ROW IS THE OTHER HALF, and it lives in the event layout — a

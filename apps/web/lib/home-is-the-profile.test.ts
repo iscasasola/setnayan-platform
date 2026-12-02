@@ -69,12 +69,12 @@ test('1 · the ☰ reads the bar\'s words in the bar\'s order — Home, then Peo
   // word, door, icon and lit tab is the bar's by construction. lib/every-rail-is-its-bar.test.ts holds the parity.
   const fd = src('app/_components/frontdoor/front-door-shell.tsx');
   const rows = src('app/_components/frontdoor/account-rail-tabs.tsx');
-  assert.match(fd, /<AccountRailTabsBySeg\b/, 'the signed-in ☰ no longer draws the bar\'s rows');
+  assert.match(fd, /<AccountRailTabsLive\b/, 'the signed-in ☰ no longer draws the bar\'s rows');
   assert.match(rows, /accountBarItems\(accountBarTabs\(/, 'the ☰\'s rows are not the bar\'s list');
   assert.doesNotMatch(fd, /data-home-door=|fd-hsub/, 'the ☰ grew its own small doors again');
   const signedOutRow = `<Link href={DISCOVER_HREF} {...rowProps('home')}>`;
   assert.equal(fd.split(`{...rowProps('home')}`).length - 1, 1, 'the ☰ draws more than one Discover row');
-  assert.ok(fd.indexOf(signedOutRow) > fd.indexOf('<AccountRailTabsBySeg'), 'the signed-out Discover row is not after the signed-in four');
+  assert.ok(fd.indexOf(signedOutRow) > fd.indexOf('<AccountRailTabsLive'), 'the signed-out Discover row is not after the signed-in four');
 });
 
 test('2 · Home\'s sections: Events · People · Shop · Memories, Shop only for an owner', () => {

@@ -321,7 +321,7 @@ export function ServicePicker({
     );
     const plainRows = (leaves: readonly PickerLeafView[], data: Record<string, string>) => (
       <div className={listFrame} style={{ borderColor: 'var(--m-line)' }}>
-        <ul className="max-h-[50dvh] divide-y overflow-y-auto overscroll-contain" style={{ borderColor: 'var(--m-line)' }} {...data}>
+        <ul className="max-h-[50dvh] divide-y overflow-y-auto overscroll-contain dark:divide-ink/10" style={{ borderColor: 'var(--m-line)' }} {...data}>
           {leaves.map((l) => (
             <li key={l.canonicalService}>{row(l)}</li>
           ))}
@@ -369,7 +369,7 @@ export function ServicePicker({
         <>
           {coordinatorLeaves.length > 0 ? (
             <div className={listFrame} style={{ borderColor: 'var(--m-line)' }}>
-              <ul className="divide-y" style={{ borderColor: 'var(--m-line)' }} data-open-shop-coordinator-services="">
+              <ul className="divide-y dark:divide-ink/10" style={{ borderColor: 'var(--m-line)' }} data-open-shop-coordinator-services="">
                 {heading('Coordination services')}
                 {coordinatorLeaves.filter(offered).map((l) => (
                   <li key={l.canonicalService}>{row(l)}</li>
@@ -395,7 +395,7 @@ export function ServicePicker({
       ) : q.length >= 2 ? (
         hits.length > 0 ? (
           <div className={listFrame} style={{ borderColor: 'var(--m-line)' }}>
-            <ul className="divide-y" style={{ borderColor: 'var(--m-line)' }} data-open-shop-hits="">
+            <ul className="divide-y dark:divide-ink/10" style={{ borderColor: 'var(--m-line)' }} data-open-shop-hits="">
               {heading('Matches')}
               {hits.map((h) => (
                 <li key={h.key}>{row(h.leaf, h.path)}</li>
@@ -407,7 +407,7 @@ export function ServicePicker({
              underneath so a wrong guess is never a dead end. */
           <>
             <div className={listFrame} style={{ borderColor: 'var(--m-line)' }}>
-              <ul className="divide-y" style={{ borderColor: 'var(--m-line)' }} data-open-shop-hits="">
+              <ul className="divide-y dark:divide-ink/10" style={{ borderColor: 'var(--m-line)' }} data-open-shop-hits="">
                 {heading('Close matches — did you mean', { 'data-open-shop-close-matches': '' })}
                 {close.map((h) => (
                   <li key={h.key}>{row(h.leaf, h.path)}</li>
@@ -433,7 +433,7 @@ export function ServicePicker({
         /* A tapped category → its services as rows (prototype v11 `zSvcList`): the category's photo and name, "All
            categories" back, then its group with the category's ⓘ. */
         <div className={listFrame} style={{ borderColor: 'var(--m-line)' }}>
-          <ul className="divide-y" style={{ borderColor: 'var(--m-line)' }} data-open-shop-category-services={opened.category.tileId}>
+          <ul className="divide-y dark:divide-ink/10" style={{ borderColor: 'var(--m-line)' }} data-open-shop-category-services={opened.category.tileId}>
             <li className="flex items-center justify-between gap-2 px-3.5 py-1.5" style={{ background: 'var(--m-paper-2)' }}>
               <span className="flex min-w-0 items-center gap-2">
                 {opened.category.photoUrl ? (

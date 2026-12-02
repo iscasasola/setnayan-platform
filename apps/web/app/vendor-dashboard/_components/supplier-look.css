@@ -315,6 +315,10 @@ html.dark:has([data-supplier-look]) {
   --sn-name-font: var(--font-sans);
   --sn-name-size: 19px;
   --sn-name-weight: 700;
+  /* 🌗 Words on a surface that STAYS LIGHT (`text-ink-on-light`: the white Google / Apple buttons) keep the light
+     mode's navy ink. Unset, the slot falls back to `--color-ink`, which is near-white here — white words on a white
+     button (open-shop dark sweep, 2 Dec 2026). */
+  --color-ink-on-light: 16 27 48;
 }
 
 /* The shell in the navy: its action is the light blue with the page's navy as its label (8.28:1) — `--fd-cream` is the

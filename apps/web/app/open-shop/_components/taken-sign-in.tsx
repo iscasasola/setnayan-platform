@@ -4,6 +4,7 @@ import { useActionState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 
 import { SubmitButton } from '@/app/_components/submit-button';
+import { actionButtonClass } from '@/components/action-button-class';
 import { TurnstileField } from '@/app/_components/auth/turnstile-field';
 import { PasswordField } from '@/app/_components/password-field';
 import { signInInPlace } from '@/app/login/actions';
@@ -72,7 +73,7 @@ export function TakenSignIn({
         <PasswordField name="password" autoComplete="current-password" className="input-field" autoFocus />
       </label>
       <SubmitButton
-        className="button-primary inline-flex h-12 w-full items-center justify-center gap-2 rounded-full text-sm"
+        className={actionButtonClass('brand', { main: true, extra: 'w-full' })}
         pendingLabel="Signing in…"
         overlay={false}
       >

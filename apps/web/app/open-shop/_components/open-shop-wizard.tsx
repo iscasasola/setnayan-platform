@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, Info, LogIn, MailCheck, PenLine, RotateCw } from 'lucide-react';
 
-import { ActionButton } from '@/components/action-button';
+import { ActionButton, actionButtonClass } from '@/components/action-button';
 import { Fill } from '@/components/count';
 import { SubmitButton } from '@/app/_components/submit-button';
 import {
@@ -1311,7 +1311,7 @@ export function OpenShopWizard({
                   />
                 )
               ) : (
-                <SubmitButton className="button-primary inline-flex ml-auto h-11 shrink-0 items-center justify-center gap-2 rounded-full px-5 text-sm" pendingLabel="Opening your shop…">
+                <SubmitButton className={actionButtonClass('brand', { main: true, extra: 'ml-auto shrink-0' })} pendingLabel="Opening your shop…">
                   Open my shop
                 </SubmitButton>
               )}

@@ -88,7 +88,10 @@ export function SeatFaceTray({
   onMore,
   onDrop,
   onPan,
+  onLockedPress,
 }: {
+  /** 🪜 Three steps: a press while not editing TAKES the edit (first touch, ruling (3)) — there is no Edit button. */
+  onLockedPress?: () => void;
   /** Every coming guest with no seat — the tray draws as many faces as its row holds, and "+N" for the rest. */
   faces: readonly TrayFace[];
   /** Groups with someone still to seat — "Lim family · 4". */
@@ -275,6 +278,7 @@ export function SeatFaceTray({
 
   const press = (item: TrayItem) => (e: ReactPointerEvent<HTMLElement>) => {
     // Without Edit nothing lifts; a tap still opens "Move … to…", which says Edit first.
+    if (!canEdit && onLockedPress && e.button === 0) return onLockedPress();
     if (!canEdit || e.button !== 0 || drag.current || pending.current) return;
     const touch = e.pointerType !== 'mouse';
     pending.current = { item, el: e.currentTarget, x: e.clientX, y: e.clientY, touch, pid: e.pointerId, timer: null };
@@ -328,7 +332,9 @@ export function SeatFaceTray({
           {foot ? null : (
             <small className="min-w-0 text-xs text-ink/70" data-seat-tray-hint="">
               {!canEdit
-                ? 'Tap Edit first to seat them.'
+                ? onLockedPress
+                  ? 'Touch a face to start seating.'
+                  : 'Tap Edit first to seat them.'
                 : hasTables
                   ? 'Tap a table, or hold a face and drop it.'
                   : 'No tables yet — Seat everyone for me, or Add a table.'}

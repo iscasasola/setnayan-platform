@@ -248,14 +248,13 @@ import { SeatFaceTray, type FloorDrop, type TrayItem } from './seat-face-tray';
 import { FloorStartButtons, FloorStartCard, FloorStartTitle, OverThumbRow, type FloorHall } from './seat-floor-start';
 import { AddTableBar, DEFAULT_TABLE_TYPE, type TableDraft } from './seat-floor-add';
 import { SeatZoomPill } from './seat-floor-zoom';
-import { SeatPlanSteps, SeatViewPill } from './seat-plan-steps';
+import { SeatPlanSteps } from './seat-plan-steps';
 import {
   SEAT_3D_LOOK_ONLY,
   SEAT_EDITING_STARTED,
   chapterLine,
   openingStep,
   stepDone,
-  viewsFor,
   wrongStepWords,
   type SeatPressKind,
   type SeatStep,
@@ -1219,10 +1218,18 @@ export function SeatingEditor({
      drop the table arrangement"*) — the plan opens read-only and the way in is the Edit button. Say so, once per press. */
   const sayEditFirst = () => {
     if (floorWrites || isVenue) return;
+    /* 🪜 With the steps on there is no Edit button (one edit control, controller 3 Dec): the touch itself opens it, so the
+       only things left to say are "opening" and "someone else has it". */
     setNotice(
-      roomHolder
-        ? `${roomHolder} is editing the seat plan — tap Take over at the top to move tables.`
-        : 'The seat plan is read-only — tap Edit at the top to move tables and seats.',
+      stepsOn
+        ? roomHolder
+          ? `${roomHolder} is editing the seat plan — it opens for you when they tap Done.`
+          : lock.status === 'acquiring'
+            ? 'Opening the seat plan for you…'
+            : 'The seat plan could not be opened for editing — try again in a moment.'
+        : roomHolder
+          ? `${roomHolder} is editing the seat plan — tap Take over at the top to move tables.`
+          : 'The seat plan is read-only — tap Edit at the top to move tables and seats.',
     );
   };
   /* 🪜 THE SEAT PLAN IN THREE STEPS (owner 2 Dec 2026, "i approve the seatplan design"; drawing
@@ -1248,7 +1255,7 @@ export function SeatingEditor({
      shipped answer (their name and Take over). True = editing already. */
   const touchTakes = (): boolean => {
     if (canEdit) return true;
-    if (stepsOn && lock.status === 'idle') {
+    if (stepsOn && (lock.status === 'idle' || lock.status === 'stale_takeover_available')) {
       lock.acquire();
       setNotice(SEAT_EDITING_STARTED);
       return false;
@@ -8196,6 +8203,7 @@ export function SeatingEditor({
         faces={comingUnseated.map((g) => ({ id: g.guest_id, name: g.name, initials: g.initials, photo: g.photo_url }))}
         groups={trayGroups}
         canEdit={canEdit}
+        onLockedPress={stepsOn ? () => void touchTakes() : undefined}
         hasTables={tables.length > 0}
         title={floorEmpty && !addingTable ? <FloorStartTitle toSeat={comingUnseated.length} hall={venueHall} /> : undefined}
         foot={floorEmpty && !addingTable ? <FloorStartButtons {...startProps} /> : undefined}
@@ -8552,7 +8560,16 @@ export function SeatingEditor({
             <SeatPlanToolRounds
               settings={seatSettings}
               share={seatShare}
-              trailing={canEdit && saveState !== 'saved' ? <SaveStatusChip state={saveState} unsavedCount={unsavedCount} savedAt={savedAt} onSave={saveLayout} disabled={!canEdit} /> : null}
+              trailing={
+                /* 🪜 ONE edit control (controller, 3 Dec): editing starts on the first touch; this slot shows Done ONLY
+                   while editing, and nothing otherwise. */
+                canEdit && !isVenue ? (
+                  <>
+                    {saveState !== 'saved' ? <SaveStatusChip state={saveState} unsavedCount={unsavedCount} savedAt={savedAt} onSave={saveLayout} disabled={!canEdit} /> : null}
+                    <ActionButton tone="brand" main icon={Check} label="Done" waiting={releaseAfterSave.current && isPending} onClick={doneEditing} data-seat-plan-done="" />
+                  </>
+                ) : null
+              }
             />
           ) : (
             <SeatPlanToolRounds more={phoneMore} trailing={phoneTrailing} />
@@ -8574,16 +8591,6 @@ export function SeatingEditor({
           ? `${formatCount(displayUnits.length)} ${displayUnits.length === 1 ? 'table' : 'tables'} · ${formatCount(totalSeats)} seats for ${formatCount(nonDeclinedCount)}`
           : `No tables yet · ${formatCount(nonDeclinedCount)} guests to fit`
         : `${formatCount(guests.filter((g) => g.seated_table_id && g.rsvp_status !== 'declined').length)} seated · ${formatCount(unseatedComing)} not seated · ${formatCount(displayUnits.length)} ${displayUnits.length === 1 ? 'table' : 'tables'}`;
-  const stepEdit: Parameters<typeof SeatPlanSteps>[0]['edit'] = isVenue
-    ? null
-    : canEdit
-      ? { label: 'Done', onPress: doneEditing, waiting: releaseAfterSave.current && isPending }
-      : lock.status === 'acquiring'
-        ? { label: 'Opening…', onPress: () => {}, waiting: true }
-        : { label: lock.status === 'stale_takeover_available' ? 'Take over' : 'Edit', onPress: lock.acquire };
-  /* On 2D · 3D the pinned row FLOATS over the plan (the full surface), so the strip starts under it — its measured
-     height, the same margin the side lists wear (`seat-plan-in-guests.tsx` UNDER_THE_ROW). List's surface already
-     starts under the row. */
   const stepsStrip = stepsOn ? (
     <div className={view === 'list' && !in3d ? 'shrink-0' : 'mt-[var(--gs-stick-h,0px)] shrink-0'} data-seat-plan-steps-hold="">
     <SeatPlanSteps
@@ -8591,9 +8598,7 @@ export function SeatingEditor({
       step={seatStep}
       onStep={goStep}
       done={(k) => stepDone(k, stepFacts)}
-      status={`${stepStatus}${!canEdit && seatStep !== 'people' && !in3d ? ' · read-only' : ''}`}
-      edit={stepEdit}
-      views={{ list: viewsFor(seatStep, show3D), value: in3d ? '3d' : view === 'list' ? 'list' : '2d', onPick: pickPlanView }}
+      status={`${stepStatus}${canEdit ? ' · editing' : lock.status === 'acquiring' ? ' · opening…' : ''}`}
     />
     </div>
   ) : null;

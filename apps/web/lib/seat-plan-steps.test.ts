@@ -11,7 +11,6 @@ import {
   stepDone,
   stepMoves,
   stepThatMoves,
-  viewsFor,
   wrongStepWords,
 } from './seat-plan-steps';
 
@@ -51,12 +50,6 @@ test('a step is done by its own fact', () => {
   assert.ok(!stepDone('people', f));
   assert.ok(stepDone('people', { ...f, toSeat: 0 }));
   assert.ok(!stepDone('people', { roomSet: true, tables: 0, toSeat: 0 }), 'no tables is never "everyone seated"');
-});
-
-test('List shows only in People; 3D only when the room can be drawn', () => {
-  assert.deepEqual(viewsFor('room', true), ['2d', '3d']);
-  assert.deepEqual(viewsFor('tables', false), ['2d']);
-  assert.deepEqual(viewsFor('people', true), ['list', '2d', '3d']);
 });
 
 test('the title names the chapter', () => {

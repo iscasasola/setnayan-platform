@@ -69,13 +69,6 @@ export function stepDone(step: SeatStep, input: { roomSet: boolean; tables: numb
   return input.tables > 0 && input.toSeat === 0;
 }
 
-/** The plan's views: List shows only in People (the table cards are people); 3D is look-only. */
-export type SeatView = 'list' | '2d' | '3d';
-
-export function viewsFor(step: SeatStep, show3D: boolean): SeatView[] {
-  return [...(step === 'people' ? (['list'] as const) : []), '2d', ...(show3D ? (['3d'] as const) : [])];
-}
-
 /** "For the Reception": the chapter the seat plan is for (ruling (1)). Null when no chapter is named. */
 export function chapterLine(chapterName: string | null | undefined): string | null {
   const n = chapterName?.trim();

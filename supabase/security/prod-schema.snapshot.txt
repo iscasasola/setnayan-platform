@@ -7,9 +7,9 @@
 # migrations in [ledger] below and asserts the result matches [columns]
 # AND that the same columns are NOT NULL on both sides ([notnull]).
 #
-# ledger: 2055
+# ledger: 2056
 # tables: 562
-# columns: 6769
+# columns: 6770
 # notnull: 4077
 [ledger]
 20260512000000
@@ -2065,6 +2065,7 @@
 20271373136246
 20271373605706
 20271373791668
+20271373926385
 20271374141552
 20271374582595
 [columns]
@@ -7526,6 +7527,7 @@ vendor_gown_fabrics.name
 vendor_gown_fabrics.price_per_metre_centavos
 vendor_gown_fabrics.sort
 vendor_gown_fabrics.thumb_key
+vendor_gown_fabrics.tile_cm
 vendor_gown_fabrics.tile_key
 vendor_gown_fabrics.tune
 vendor_gown_fabrics.type_id

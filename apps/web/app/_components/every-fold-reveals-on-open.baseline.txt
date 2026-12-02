@@ -14,14 +14,12 @@ app/_components/chat-privacy-notice.tsx  # fold
 app/_components/chat-thread-views.tsx  # fold
 app/_components/form-row.tsx  # menu-like
 app/_components/info-tip.tsx  # menu-like
-app/_components/nav/sidebar-section.tsx  # fold
 app/_components/proposal-maker.tsx  # menu-like
 app/_components/site-stage/site-stage.tsx  # menu-like
 app/admin/accounts/_surfaces/users-surface.tsx  # fold
 app/admin/categories/_components/what-couples-choose.tsx  # fold
 app/admin/pricing/_components/catalog-editor.tsx  # menu-like
 app/admin/queues/_components/queues-triage-feed.tsx  # menu-like
-app/dashboard/[eventId]/_components/event-rail-context.tsx  # menu-like
 app/dashboard/[eventId]/_components/expand-card.tsx  # menu-like
 app/dashboard/[eventId]/details/_components/people-with-access.tsx  # menu-like
 app/dashboard/[eventId]/details/_components/record-fold.tsx  # menu-like

@@ -97,6 +97,7 @@ import { formatCount } from '@/lib/format-number';
 import type { ShellBoundary } from '@/app/_components/shell-boundary';
 import { useKeyboardRide } from '@/lib/keyboard-ride';
 import { dispatchTabReselect } from './use-chrome-away';
+import { bottomNavItemMatches } from './match-path';
 import {
   forgetTabView,
   isTwinTap,
@@ -125,37 +126,12 @@ type AccordionProps = {
 
 type Props = FlatProps | AccordionProps;
 
-/**
- * Which bar tab a URL lights — EXPORTED (2026-10-21, the supplier bar Today ·
- * Customers · Shop · Hub) so a test can ask the bar's OWN rule which tab a route lights,
- * instead of re-typing the rule beside it — a second copy of a matcher is how a
- * guard agrees with itself while the bar disagrees. Nothing about how it matches
- * changed. ⚠ It stays IN this file on purpose: a module of its own is another
- * entry in the Maker's shared first load, which sat AT its gzip ceiling on
- * 2026-10-21 (507.0 of 507.0 KB on #6747; main itself measured 507.1 —
- * `scripts/check-bundle-size.mjs`).
- *
- * Exact-only extras first (`activeMatchAlsoExact`) — lets a merged hub tab
- * combine an exact landing (`/admin`) with prefix umbrellas without flipping
- * every match to exact via `activeMatchExact`. A prefix matches itself or
- * itself + '/', so `/budgets` never mis-matches `/budget`.
- */
-export function bottomNavItemMatches(
-  pathname: string,
-  item: Pick<BottomNavItem, 'activeMatch' | 'activeMatchExact' | 'activeMatchAlsoExact'>,
-): boolean {
-  if (item.activeMatchAlsoExact?.some((p) => pathname === p)) return true;
-  const matches = Array.isArray(item.activeMatch) ? item.activeMatch : [item.activeMatch];
-  return item.activeMatchExact
-    ? matches.some((prefix) => pathname === prefix)
-    : matches.some((prefix) => pathname === prefix || pathname.startsWith(prefix + '/'));
-}
-
-const matchesPath = bottomNavItemMatches;
+/** Which bar tab a URL lights — the bar's rule, kept in `match-path.ts` (2 Dec 2026) so the rail lights by it too. */
+export { bottomNavItemMatches };
 
 function useIsActive(pathname: string) {
   return useCallback(
-    (item: BottomNavItem) => matchesPath(pathname, item),
+    (item: BottomNavItem) => bottomNavItemMatches(pathname, item),
     [pathname],
   );
 }
@@ -442,8 +418,8 @@ function BottomNavAccordion({ menus }: { menus: BottomNavMenu[] }) {
     () =>
       topMenus.findIndex(
         (m) =>
-          matchesPath(pathname, m) ||
-          (m.children?.some((c) => matchesPath(pathname, c)) ?? false),
+          bottomNavItemMatches(pathname, m) ||
+          (m.children?.some((c) => bottomNavItemMatches(pathname, c)) ?? false),
       ),
     [topMenus, pathname],
   );
@@ -481,9 +457,9 @@ function BottomNavAccordion({ menus }: { menus: BottomNavMenu[] }) {
   if (open !== null && openMenu) {
     // Section mode — light the active child (slot 1..n) or the hinge (slot 0)
     // if the menu's own route is active.
-    const childIdx = openChildren.findIndex((c) => matchesPath(pathname, c));
+    const childIdx = openChildren.findIndex((c) => bottomNavItemMatches(pathname, c));
     if (childIdx >= 0) activeSlot = 1 + childIdx;
-    else if (matchesPath(pathname, openMenu)) activeSlot = 0;
+    else if (bottomNavItemMatches(pathname, openMenu)) activeSlot = 0;
     else activeSlot = 0; // default: the hinge anchors the section
   } else {
     activeSlot = activeMenuIndex;

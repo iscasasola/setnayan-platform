@@ -28,22 +28,26 @@
 
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import {
+  ALL_PAPER_SLOTS,
+  BUSINESS_PAPER_SLOTS,
   toPaperRead,
   type ModelPaperRead,
   type ReadableSlotKey,
 } from '@/lib/verification-paper-read';
+import { ONLY_THESE_IDS, OWNER_ID_WORD, judgeOwnerId, maskIdNumber } from '@/lib/owner-id';
 import type { PaperRead } from '@/lib/verification-pairs';
 import { formatLongDate } from '@/lib/format-date';
-import { foldBusinessName, nameSimilarity, samePerson } from '@/lib/auto-verify';
-import { notRecognisedBecause } from '@/lib/paper-recognised';
+import { foldBusinessName, maskTin, nameSimilarity, samePerson } from '@/lib/auto-verify';
+import { isBarangayClearance, notRecognisedBecause } from '@/lib/paper-recognised';
+export { isBarangayClearance };
 
 /** Below this similarity (0..1, folded names) a paper is "from a different shop name". */
 export const DIFFERENT_NAME_BELOW = 0.6;
 
-import { MAX_TRIES, NOT_RECOGNISED_PREFIX } from '@/lib/paper-intake-shared';
+import { MAX_TRIES, NOT_RECOGNISED_PREFIX, PAPER_PAGES_PER_DAY } from '@/lib/paper-intake-shared';
 export { MAX_TRIES };
 
-export type DetectedKind = 'dti' | 'sec' | 'bir' | 'lgu' | 'other' | 'unknown';
+export type DetectedKind = 'dti' | 'sec' | 'bir' | 'lgu' | 'id' | 'other' | 'unknown';
 
 /** What reading ONE page produced, before any filing decision. */
 export type PageRead = {
@@ -55,6 +59,13 @@ export type PageRead = {
   /** null = the reader could not run (no key, model down). */
   model: ModelPaperRead | null;
   qrTexts: string[];
+  /** 🧬 The file's fingerprint (sha256 of its bytes) — kept so the same file sent again is never read (paid) twice. */
+  sha256?: string;
+  /**
+   * Set by the server when this page was NOT sent to the reader: the shop has used today's pages, or the very same
+   * file was read before. Never a try, never a charge.
+   */
+  skip?: { outcome: 'daily_limit' | 'same_file'; message: string; slot?: ReadableSlotKey | null };
 };
 
 export type IntakeOutcome =
@@ -69,7 +80,9 @@ export type IntakeOutcome =
   | 'expired'
   | 'file_refused'
   | 'reader_unavailable'
-  | 'different_name';
+  | 'different_name'
+  | 'daily_limit'
+  | 'same_file';
 
 /**
  * 🧾 WHAT DOES NOT COUNT AS A TRY (owner-approved supplier papers demo, DECISION_LOG 7e4de291 — "What doesn't
@@ -93,6 +106,8 @@ export const NOT_A_TRY: readonly IntakeOutcome[] = [
   'expired',
   'file_refused',
   'reader_unavailable',
+  'daily_limit',
+  'same_file',
 ];
 
 export type IntakeReport = {
@@ -106,12 +121,20 @@ export type IntakeReport = {
   fields?: Record<string, string>;
   /** Tries used on that slot after this file. */
   attempts?: number;
+  /**
+   * 🔎 What the reader thought this page was, in its own one sentence (`read_as`) — on a page we could not place or
+   * could not read cleanly, so the supplier can tell a bad photo from the wrong paper (owner 2 Dec 2026: "Business
+   * permit cannot be detected"). Their own paper, shown back to them only; never logged unmasked.
+   */
+  saw?: string | null;
 };
 
 export type SlotEvidence = {
   model: ModelPaperRead | null;
   qrTexts: string[];
   read_at: string;
+  /** 🧬 The fingerprint of the file this was read from. */
+  sha256?: string;
 };
 
 /** What a filed paper looks like in `doc_uploads[slot]`. */
@@ -119,7 +142,7 @@ export type IntakeSlot = {
   r2_key?: string;
   uploaded_at?: string;
   page?: number | null;
-  kind?: 'dti' | 'sec' | 'bir' | 'lgu';
+  kind?: 'dti' | 'sec' | 'bir' | 'lgu' | 'id';
   attempts: number;
   /** Set on the third unclear try: the file is kept and the supplier types. */
   manual?: boolean;
@@ -132,41 +155,106 @@ export type IntakeSlot = {
   sig?: string;
 };
 
-const SLOT_OF: Record<'dti' | 'sec' | 'bir' | 'lgu', ReadableSlotKey> = {
+const SLOT_OF: Record<'dti' | 'sec' | 'bir' | 'lgu' | 'id', ReadableSlotKey> = {
   dti: 'dti_certificate',
   sec: 'dti_certificate',
   bir: 'bir_2303',
   lgu: 'mayors_permit',
+  id: 'government_id',
 };
 
 const PAPER_WORD: Record<ReadableSlotKey, string> = {
   dti_certificate: 'DTI or SEC certificate',
   bir_2303: 'BIR 2303',
   mayors_permit: "Mayor's Permit",
+  government_id: 'owner’s ID',
 };
+
+/**
+ * 📄 PAGES READ PER SHOP PER DAY (owner 2 Dec 2026, verbatim: *"does it auto detect? every upload they make? so if
+ * they keep uploading, we keep getting charged?"* → *"limit it to 10 pages"*). Counted per shop, per Manila day, on
+ * every page actually sent to the reader. The same file sent again is NOT read and NOT counted (its fingerprint is
+ * kept — *"keep a fingerprint, not a copy"*).
+ */
+export { PAPER_PAGES_PER_DAY };
 
 export const INTAKE_MESSAGE = {
   unclear: 'This copy isn’t clear enough — please upload a cleaner one.',
   keptTyped: 'We still can’t read this copy, so we kept it for a person at Setnayan to check.',
   triesUsed: 'This copy wasn’t clearer, so we kept the one you sent before for a person at Setnayan to check.',
-  unknown: 'We couldn’t tell which paper this is. Upload your DTI or SEC certificate, BIR 2303, or Mayor’s Permit.',
-  other: 'This isn’t one of the three papers we need.',
+  unknown: 'We couldn’t tell which paper this is. Upload your DTI or SEC certificate, BIR 2303, Mayor’s Permit, or the owner’s ID.',
+  other: 'This isn’t one of the papers we need.',
+  /** 🪪 Owner's own list (2 Dec 2026). */
+  idNotAllowed: `This ID isn’t one we take. ${ONLY_THESE_IDS} Not counted as a try.`,
+  idDifferentName: 'This ID’s name doesn’t match the owner on your business papers — upload the owner’s ID. Not counted as a try.',
+  /** 📄 Ten pages a day per shop (owner 2 Dec 2026: "limit it to 10 pages"). */
+  dailyLimit: `You’ve used today’s ${PAPER_PAGES_PER_DAY} pages. Try again tomorrow — what you sent is saved.`,
   differentName: 'This paper is for a different shop name than your other papers — upload the one for your shop. Not counted as a try.',
   readerDown: 'We couldn’t read papers just now. Try again in a minute.',
+  barangayClearance: 'This is a barangay clearance — we need the Mayor’s / Business Permit from city hall.',
 } as const;
+
+
+/** Long digit runs (a TIN, a registration number) masked to their last three — for a log line, never the screen. */
+export function maskLongNumbers(text: string | null | undefined): string | null {
+  if (!text) return null;
+  // Seven digits or more is a number worth hiding; a date ("2026-12-31", eight digits) is kept readable.
+  return text
+    .replace(/\d[\d\s-]{4,}\d/g, (m) => (/^\d{4}-\d{2}-\d{2}$/.test(m) || m.replace(/\D/g, '').length < 7 ? m : (maskTin(m) ?? '•••')))
+    .slice(0, 300);
+}
+
+/** `admin_audit_log.action` of the one row written per page the intake refused or could not place. */
+export const PAPER_REFUSED_AUDIT_ACTION = 'vendor_verification_paper_refused';
+
+/** Outcomes that put a paper on file — every OTHER outcome is a refusal or a page we could not place, and is logged. */
+const FILED_OUTCOMES: ReadonlySet<IntakeOutcome> = new Set<IntakeOutcome>(['read_ok', 'replaced', 'tries_used_kept']);
+
+/**
+ * 🧾 WHY A PAGE WAS REFUSED, KEPT ON RECORD (owner 2 Dec 2026: "Business permit cannot be detected" — and prod had no
+ * record of why, because a refused page is deleted and nothing was logged). One log entry per refused / unplaced page:
+ * the outcome, the reader's paper-type guess, its `read_as` sentence, the issuer it read and what it could not read.
+ * NO file bytes, NO file key, NO signed link, and every long number masked (a TIN never reaches the log).
+ */
+export function intakeAuditEntries(
+  pages: readonly PageRead[],
+  reports: readonly IntakeReport[],
+): Array<Record<string, unknown>> {
+  const out: Array<Record<string, unknown>> = [];
+  for (const r of reports) {
+    if (FILED_OUTCOMES.has(r.outcome)) continue;
+    const p = pages.find((x) => x.r2Key === r.r2Key && x.page === r.page) ?? null;
+    const m = p?.model ?? null;
+    out.push({
+      outcome: r.outcome,
+      slot: r.slot,
+      page: r.page,
+      message: maskLongNumbers(r.message),
+      file_problem: p?.fileProblem ? maskLongNumbers(p.fileProblem) : null,
+      registry: m?.registry ?? null,
+      read_as: maskLongNumbers(m?.readAs ?? null),
+      issuer: maskLongNumbers(m?.issuer ?? null),
+      could_not_read: m ? [...m.couldNotRead] : [],
+      qr_found: (p?.qrTexts.length ?? 0) > 0,
+    });
+  }
+  return out;
+}
 
 // ---------------------------------------------------------------------------
 
 export function kindOf(model: ModelPaperRead | null): DetectedKind {
   if (!model) return 'unknown';
   const r = model.registry;
-  if (r === 'dti' || r === 'sec' || r === 'bir' || r === 'lgu' || r === 'other') return r;
+  if (r === 'dti' || r === 'sec' || r === 'bir' || r === 'lgu' || r === 'id' || r === 'other') return r;
   return 'unknown';
 }
 
 /** A recognised paper is CLEAN when nothing is unreadable and its key lines are there. */
 export function isCleanRead(model: ModelPaperRead): boolean {
   if (model.couldNotRead.length > 0) return false;
+  // 🪪 An ID is clean when its holder's name and its number were both read.
+  if (model.registry === 'id') return Boolean(model.ownerName && model.idNumber);
   if (!model.accountName && !model.ownerName) return false;
   if ((model.registry === 'dti' || model.registry === 'sec' || model.registry === 'bir') && !model.registrationNumber) {
     return false;
@@ -201,6 +289,12 @@ function fieldsFor(slot: ReadableSlotKey, model: ModelPaperRead): Record<string,
   } else if (slot === 'bir_2303') {
     set('tin_number', model.registrationNumber);
     set('registered_address', model.address);
+  } else if (slot === 'government_id') {
+    // 🪪 Shown back to the supplier only, and the number masked to its last four.
+    set('owner_name', model.ownerName);
+    const t = model.idType;
+    if (t === 'philsys' || t === 'drivers_license' || t === 'passport') set('id_kind', OWNER_ID_WORD[t]);
+    set('id_number', maskIdNumber(model.idNumber));
   } else {
     set('location_city', model.city);
     set('permit_address', model.address);
@@ -324,6 +418,11 @@ export function mergeIntake(
     seen.add(p.r2Key);
     const say = (r: Omit<IntakeReport, 'r2Key' | 'page'>) => reports.push({ r2Key: p.r2Key, page: p.page, ...r });
 
+    // 📄🧬 Not sent to the reader: today's pages are used, or this exact file was read before. Never a try.
+    if (p.skip) {
+      say({ outcome: p.skip.outcome, slot: p.skip.slot ?? null, message: p.skip.message });
+      continue;
+    }
     if (p.fileProblem) {
       say({ outcome: 'file_refused', slot: null, message: p.fileProblem });
       continue;
@@ -333,23 +432,54 @@ export function mergeIntake(
       continue;
     }
     const kind = kindOf(p.model);
+    // 🔎 What the reader thought it was, shown back on a page we could not place (owner 2 Dec 2026).
+    const saw = p.model.readAs ?? null;
     if (kind === 'unknown') {
-      say({ outcome: 'unknown', slot: null, message: INTAKE_MESSAGE.unknown });
+      say({ outcome: 'unknown', slot: null, message: INTAKE_MESSAGE.unknown, saw });
+      continue;
+    }
+    // 🏘 A barangay clearance is never filed as the permit — even when the reader called it `lgu` (owner 2 Dec 2026).
+    if (isBarangayClearance(p.model) && (kind === 'other' || kind === 'lgu')) {
+      say({ outcome: 'other', slot: null, message: INTAKE_MESSAGE.barangayClearance, saw });
       continue;
     }
     if (kind === 'other') {
-      say({ outcome: 'other', slot: null, message: INTAKE_MESSAGE.other });
+      say({ outcome: 'other', slot: null, message: INTAKE_MESSAGE.other, saw });
       continue;
     }
     const slot = SLOT_OF[kind];
     const cur = slotNow(slot);
+
+    // 🪪 THE OWNER'S ID — only a National ID, a Driver's License or a Passport (owner 2 Dec 2026). Any other ID is
+    // refused, not a try; the one we take must be the OWNER's: its holder is the owner on the business papers.
+    if (kind === 'id') {
+      const verdict = judgeOwnerId(
+        { idType: p.model.idType ?? null, idNumber: p.model.idNumber ?? null, ownerName: p.model.ownerName, expirationDate: p.model.expirationDate, mrz: p.model.mrz ?? [] },
+        ctx.todayManila,
+      );
+      if (verdict.kind === 'not_allowed') {
+        say({ outcome: 'other', slot: null, message: INTAKE_MESSAGE.idNotAllowed, saw });
+        continue;
+      }
+      const owners: string[] = [];
+      for (const k of BUSINESS_PAPER_SLOTS) {
+        const other = slotNow(k);
+        if (hasCleanFile(other) && other.evidence?.model?.ownerName) owners.push(other.evidence.model.ownerName);
+      }
+      if (p.model.ownerName && owners.length > 0 && !owners.some((o) => samePerson(o, p.model!.ownerName!))) {
+        say({ outcome: 'different_name', slot, message: INTAKE_MESSAGE.idDifferentName });
+        continue;
+      }
+    }
 
     // A paper from a DIFFERENT shop name than the clean papers already in is not one of theirs — refused, not a
     // try (NOT_A_TRY). Compared on the REGISTERED names only (account + owner, folded), never the shop's own name,
     // and only when both sides were read: a name we could not read proves nothing either way.
     const theseNames = new Set([p.model.accountName, p.model.ownerName].filter(Boolean).map((n) => foldBusinessName(n!)));
     const otherNames = new Set<string>();
-    for (const k of ['dti_certificate', 'bir_2303', 'mayors_permit'] as const) {
+    // The business papers are compared with each other only — never with the owner's ID, which carries a person's
+    // name and no business name (an SEC company would never match it). The ID is matched on its own, above.
+    for (const k of kind === 'id' ? [] : BUSINESS_PAPER_SLOTS) {
       if (k === slot) continue;
       const other = slotNow(k);
       if (!hasCleanFile(other)) continue;
@@ -387,7 +517,7 @@ export function mergeIntake(
         // REFUSED AND NOT KEPT — only the try is written.
         base[slot] = { ...stripFile(cur), attempts };
         touched.add(slot);
-        say({ outcome: 'unreadable', slot, message: INTAKE_MESSAGE.unclear, attempts });
+        say({ outcome: 'unreadable', slot, message: INTAKE_MESSAGE.unclear, attempts, saw: p.model.readAs ?? null });
         continue;
       }
       // The third unclear try: KEEP the file, open the typed form.
@@ -398,7 +528,7 @@ export function mergeIntake(
         kind,
         attempts,
         manual: true,
-        evidence: { model: p.model, qrTexts: p.qrTexts, read_at: ctx.nowIso },
+        evidence: { model: p.model, qrTexts: p.qrTexts, read_at: ctx.nowIso, ...(p.sha256 ? { sha256: p.sha256 } : {}) },
         read: toPaperRead(slot, p.model, ctx.nowIso),
       } satisfies IntakeSlot;
       touched.add(slot);
@@ -430,7 +560,7 @@ export function mergeIntake(
       page: p.page,
       kind,
       attempts: cur.attempts,
-      evidence: { model: p.model, qrTexts: p.qrTexts, read_at: ctx.nowIso },
+      evidence: { model: p.model, qrTexts: p.qrTexts, read_at: ctx.nowIso, ...(p.sha256 ? { sha256: p.sha256 } : {}) },
       read: { ...toPaperRead(slot, p.model, ctx.nowIso), qrText: p.qrTexts[0] ?? null, qrUnreadable: p.qrTexts.length === 0 },
     } satisfies IntakeSlot;
     touched.add(slot);
@@ -457,7 +587,7 @@ export function mergeIntake(
 
   // Anything this request brought that is not filed now is not kept.
   const filed = new Set<string>();
-  for (const k of ['dti_certificate', 'bir_2303', 'mayors_permit'] as const) {
+  for (const k of ALL_PAPER_SLOTS) {
     const s = asSlot(base[k]);
     if (s?.r2_key) filed.add(s.r2_key);
   }
@@ -499,6 +629,42 @@ export function fileTypedValues(
 }
 
 /**
+ * 🗑 A FILED PAPER CAN BE TAKEN BACK (owner 2 Dec 2026, verbatim: *"if they submitted a different document, how can
+ * they delete the uploaded file?"*). While the application is still the supplier's own draft, a filed paper can be
+ * removed: its slot is emptied entirely — the file reference, the sealed read, the typed details, the pin proposal
+ * AND the try count (a removal starts that paper over at try 1). Nothing of it survives, so it can never later count
+ * as a read paper: `paperState` reads an absent slot as "Waiting for a photo", `isSlotComplete` as not in, and the
+ * Submit check (`openSealedSlot`) finds nothing to open.
+ *
+ * Only Setnayan's own asks are kept — a send-back's reason (`sent_back`, "Needs a new copy · …") and a renewal's
+ * "Ended on …" (`renewal.ended_on`) — so the row asks again for exactly what it asked for. Neither counts as in.
+ *
+ * Returns the r2 key that was filed (for the caller to delete from storage) or `removed: false` when there was no file.
+ */
+export function removeFiledPaper(
+  current: unknown,
+  slot: ReadableSlotKey,
+): { removed: true; next: Record<string, unknown>; r2Key: string } | { removed: false; next: Record<string, unknown> } {
+  const base: Record<string, unknown> =
+    current && typeof current === 'object' && !Array.isArray(current) ? { ...(current as Record<string, unknown>) } : {};
+  const raw = base[slot];
+  const s =
+    raw && typeof raw === 'object' && !Array.isArray(raw)
+      ? (raw as { r2_key?: unknown; sent_back?: unknown; renewal?: { ended_on?: unknown } | null })
+      : null;
+  if (!s || typeof s.r2_key !== 'string' || !s.r2_key) return { removed: false, next: base };
+  const r2Key = s.r2_key;
+  // Markers that say what Setnayan ASKED for (never that a paper is in) stay: a send-back's reason, and a renewal's
+  // "Ended on …" — so the row goes back to asking for exactly what it asked for before.
+  const keep: Record<string, unknown> = {};
+  if (s.sent_back && typeof s.sent_back === 'object') keep.sent_back = s.sent_back;
+  if (s.renewal && typeof s.renewal === 'object' && 'ended_on' in s.renewal) keep.renewal = { ended_on: s.renewal.ended_on ?? null };
+  if (Object.keys(keep).length > 0) base[slot] = { attempts: 0, ...keep };
+  else delete base[slot];
+  return { removed: true, next: base, r2Key };
+}
+
+/**
  * 🔢 THE REGISTRATION NUMBER COMES OFF THE PAPER (owner 2026-11-14, DECISION_LOG 93ed7cd0 cut 2:
  * "the registration number is read from the papers, not typed").
  *
@@ -530,4 +696,53 @@ export async function casMerge<T>(args: {
     if (await args.save(out.next, row.version)) return out;
   }
   return null;
+}
+
+// ---------------------------------------------------------------------------
+// 🧬 The same file is never read twice (owner 2 Dec 2026: "keep a fingerprint, not a copy")
+// ---------------------------------------------------------------------------
+
+/** What happened the last time one file (fingerprint + page) was read — from the read log, never the file. */
+export type PriorRead = { outcome: string; message: string | null; slot: string | null };
+
+/** Outcomes that FILED the page — a re-send of one of these is "already in", not a repeat refusal. */
+const FILED: ReadonlySet<string> = new Set(['read_ok', 'replaced', 'tries_used_kept']);
+
+/**
+ * Should this page be read at all? 🧬 The same file already on file → "already in". The same file refused before →
+ * the same answer again (a repeat of a refused file cannot read any differently). Otherwise null → read it.
+ */
+export function sameFileAnswer(
+  p: { sha256: string; page: number | null },
+  onFile: ReadonlyMap<string, ReadableSlotKey>,
+  prior: ReadonlyMap<string, PriorRead>,
+): PageRead['skip'] | null {
+  const k = `${p.sha256}#${p.page ?? 'x'}`;
+  const filedAs = onFile.get(k);
+  if (filedAs) return { outcome: 'same_file', slot: filedAs, message: `This exact file is already in as your ${SLOT_WORD[filedAs]}. Not counted as a try.` };
+  const before = prior.get(k);
+  if (before && !FILED.has(before.outcome) && before.outcome !== 'reader_unavailable' && before.outcome !== 'daily_limit') {
+    const said = before.message ? ` Last time: “${before.message}”` : '';
+    return { outcome: 'same_file', slot: null, message: `You sent this exact file before.${said} Upload a different copy. Not counted as a try.` };
+  }
+  return null;
+}
+
+const SLOT_WORD: Record<ReadableSlotKey, string> = {
+  dti_certificate: 'DTI or SEC certificate',
+  bir_2303: 'BIR 2303',
+  mayors_permit: 'Business Permit',
+  government_id: 'owner’s ID',
+};
+
+/** The fingerprints of the files already filed in `doc_uploads`, keyed `sha#page`. */
+export function filedFingerprints(docUploads: unknown): Map<string, ReadableSlotKey> {
+  const out = new Map<string, ReadableSlotKey>();
+  if (!docUploads || typeof docUploads !== 'object' || Array.isArray(docUploads)) return out;
+  for (const k of ['dti_certificate', 'bir_2303', 'mayors_permit', 'government_id'] as const) {
+    const s = (docUploads as Record<string, unknown>)[k] as { r2_key?: unknown; page?: unknown; evidence?: { sha256?: unknown } } | undefined;
+    if (!s || typeof s.r2_key !== 'string' || typeof s.evidence?.sha256 !== 'string') continue;
+    out.set(`${s.evidence.sha256}#${typeof s.page === 'number' ? s.page : 'x'}`, k);
+  }
+  return out;
 }

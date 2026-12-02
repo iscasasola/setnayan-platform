@@ -116,7 +116,7 @@ test('bar tabs carry tab-<last path segment>, and every tab step names a real ta
   const tabs = steps.filter(({ s }) => s.anchor.startsWith('tab-')).map(({ s }) => s.anchor.slice(4));
   assert.ok(tabs.length >= 4, 'expected the guests / vendors / shop / customers tab steps');
   // + the account bar (Home · People · Memories · Discover since 2 Dec 2026 — `customer_account_bar_v2`).
-  const menus = SOURCES.filter(({ f }) => /customer-menu\.ts$|vendor-bottom-nav\.tsx$|account-bottom-nav\.tsx$/.test(f)).map(({ src }) => src).join('\n');
+  const menus = SOURCES.filter(({ f }) => /customer-menu\.ts$|vendor-bottom-nav\.tsx$|vendor-nav-destinations\.ts$|account-bottom-nav\.tsx$|account-bar-items\.ts$/.test(f)).map(({ src }) => src).join('\n');
   for (const seg of tabs) {
     // A tab's token ignores its query (`/dashboard?hub=1` → tab-dashboard), as `tabTourToken` does.
     // My Home's People and Memories tabs share `/dashboard` and are named by `?seg=` (2 Dec 2026) — their address is the

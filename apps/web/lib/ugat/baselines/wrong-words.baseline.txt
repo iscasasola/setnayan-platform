@@ -33,7 +33,6 @@ app/_components/home/HomeOverlays.tsx "See the full story →" → /setnayan-ai	
 app/_components/home/HomeOverlays.tsx "Turn on Setnayan AI" → /onboarding/wedding	# first run 2026-10-02 · sign-in & onboarding · a "Messages" row that opens the roster
 app/_components/site-stage/site-stage.tsx "Phone" → /[slug]	# first run 2026-10-02 · guest app · a "Messages" row that opens the roster
 app/_components/storyteller-tile.tsx "A chapter by @" → /u/[userSlug]	# first run 2026-10-02 · public site · a "Messages" row that opens the roster
-app/_components/verification/doc-slot-card.tsx "How to get this" → /help/[slug]	# first run 2026-10-02 · public site · a "Messages" row that opens the roster
 app/(shell)/about/page.tsx "Browse suppliers" → /	# first run 2026-10-02 · public site · a "Messages" row that opens the roster
 app/(shell)/alaala/page.tsx "3D Plan" → /pa3d	# first run 2026-10-02 · public site · a "Messages" row that opens the roster
 app/(shell)/alaala/page.tsx "Logo Maker" → /palogo	# first run 2026-10-02 · public site · a "Messages" row that opens the roster

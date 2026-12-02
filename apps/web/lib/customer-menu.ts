@@ -45,7 +45,7 @@
  */
 
 import {
-  House, BookUser, Store, AppWindow, Grip, Sparkles, Palette, Gem, Camera,
+  ListChecks, BookUser, Store, AppWindow, Grip, Sparkles, Palette, Gem, Camera,
   QrCode, Images, Newspaper, Wallet, Music, Crown, CalendarDays, Armchair, Box,
   Radio, Clapperboard, Gift, UsersRound, CirclePlay, MessageSquareText,
   MessagesSquare, Scale, FileSignature,
@@ -128,7 +128,9 @@ export type EventMenuIconName =
  * stays in the top bar only. `bottom-nav-is-one-icon-family.test.ts` holds it.
  */
 export const EVENT_MENU_ICONS: Record<EventMenuIconName, LucideIcon> = {
-  overview: House,
+  /* ☑ Today wears the checklist glyph, as on the supplier side (owner 1 Dec 2026, answer 6 on the simpler event
+     dashboard; it was the plain house since 2026-10-07). */
+  overview: ListChecks,
   papic: Camera,
   galleries: Images,
   editorial: Newspaper,

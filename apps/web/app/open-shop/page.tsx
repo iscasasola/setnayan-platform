@@ -10,8 +10,8 @@ import { createClient } from '@/lib/supabase/server';
 import { shopConsolePath } from '@/lib/shop-console-path';
 import { fetchVendorServicePickerVocab } from '@/lib/vendor-service-vocab';
 import { getVendorServableEventTypes } from '@/lib/event-types-db';
-import { displayUrlForStoredAsset } from '@/lib/uploads';
 import { OpenShopWizard } from './_components/open-shop-wizard';
+import { refusalStep } from '@/lib/open-shop-error-field';
 import { venueServiceKeys } from '@/lib/venue-size';
 import { getTaxonomy } from '@/lib/taxonomy-db';
 import { getServicePickerSpecialties, getServicePickerTree } from '@/lib/service-picker-tree.server';
@@ -19,7 +19,6 @@ import { readBookingFeeJoinSchedule } from '@/lib/booking-fee-disclosure.server'
 import { bookingFeeJoinDisclosure } from '@/lib/booking-fee-disclosure';
 import { getOAuthGate, isStoreShellRequest } from '@/lib/request-platform';
 import { OAUTH_FLAGS } from '@/app/_components/oauth-button-row';
-import { categoryLadder } from '@/lib/vendor-tier-caps';
 import { readClaimDoor } from '@/lib/claim-door.server';
 import { claimDoorHref } from '@/lib/claim-door';
 import { declineVendorInviteByToken } from '@/lib/vendor-invite-actions';
@@ -192,35 +191,15 @@ async function OpenShopStreamed({
   const chosenEvents =
     ownEvents.length > 0 && !(ownEvents.length === 1 && ownEvents[0] === 'wedding') ? ownEvents : allEventKeys;
 
-  // Pre-resolve a display URL for an already-uploaded logo so the <FileUpload>
-  // thumbnail paints on first load (a fresh signup won't have one yet).
-  // 🚨 THE TRY/CATCH IS LOAD-BEARING, NOT DEFENSIVE DECORATION (2026-08-08).
-  // `displayUrlForStoredAsset` → `presignDisplayUrl` → `requireR2Client()`,
-  // which THROWS when the R2 env is unset. This is a top-level await in the
-  // page body, so an unhandled throw here does not degrade to "no thumbnail" —
-  // it 500s the whole route, and only for a vendor who ALREADY uploaded a logo.
-  // A returning vendor could not open their own onboarding wizard at all, while
-  // a brand-new one sails through, which is the hardest possible shape to
-  // reproduce. A logo thumbnail is decoration; the wizard is the product.
-  const logoDisplayMap: Record<string, string> = {};
-  if (row?.logo_url) {
-    let displayUrl: string | null = null;
-    try {
-      displayUrl = await displayUrlForStoredAsset(row.logo_url);
-    } catch {
-      displayUrl = null;
-    }
-    if (displayUrl) logoDisplayMap[row.logo_url] = displayUrl;
-  }
-
   // The parent -> branch -> leaf tree the picker drills (owner 2026-08-09), with each service's reviewed aliases and
   // each category's photo + ⓘ — read through THE ONE loader every door into the Add-a-service picker shares (ruling
   // 5820: the dashboard's "Add a service" draws the same picker). First-party Setnayan SKUs are stripped inside —
   // picking one would make the shop invisible on /explore. Fail-soft: [] makes the wizard fall back to its flat select.
   const serviceTree = await getServicePickerTree();
   // ③ Each service's specialties — the CHIP-shaped refinements of its own schema, through the ONE read every door into
-  // the Add-a-service picker shares (`getServicePickerSpecialties`, ruling 5820). Fail-soft: no schema = no chips.
-  const specialties = await getServicePickerSpecialties(supabase, serviceTree);
+  // the Add-a-service picker shares (`getServicePickerSpecialties`, ruling 5820). Fail-soft: no schema = no chips. Only
+  // the claim door asks them now — the two-step door (owner 2026-12-01) moved specialties to after opening.
+  const specialties = claimToken && claimDoor?.open ? await getServicePickerSpecialties(supabase, serviceTree) : {};
   // 📏 The main services that make the shop a VENUE — the server's own derivation (`vendorCategoryForLeaf`), so the door
   // asks a room of exactly the shops the basic-setup hold counts one for (controller 1 Dec 2026). The taxonomy read is
   // the one the picker tree already made (cached); a failed read falls back to the code map, never to "no venues".
@@ -304,13 +283,13 @@ async function OpenShopStreamed({
       // 🔁 F-W1-13: who this page was drawn for, and whether the company email below is the ACCOUNT's (no shop email
       // on record) — so an account change redraws the account's boxes, and the server re-reads an untouched prefill.
       accountKey={user?.id ?? 'guest'}
+      accountEmail={user?.email ?? null}
       prefilledAccountEmail={row?.contact_email ? null : (user?.email ?? null)}
       invitedBy={invitedBy}
       existingSlug={row?.business_slug ?? null}
       savedServiceLabel={savedServiceLabel}
       eventTypeOptions={eventTypeOptions}
       vendorProfileId={row?.vendor_profile_id ?? null}
-      logoDisplayMap={logoDisplayMap}
       fairWords={fairWords}
       defaults={{
         shopName: row?.business_name ?? '',
@@ -342,15 +321,14 @@ async function OpenShopStreamed({
       refusalStamp={error ? Date.now() : 0}
       plan={parseSupplierPlan(plan)}
       storeShell={storeShell}
-      planCategories={storeShell ? [] : categoryLadder()}
-      specialties={specialties}
       // A8: the submit was refused because the email has an account → step 4 signs in, right there.
       emailTaken={taken === '1'}
       // A1: the shop is open (`?check_inbox=`, never `?sent=` — that word is a global "Sent." toast) and the account waits for its link (verification on). Only ever the signed-out page.
       sentTo={guest ? sentTo : null}
       // Where "sign in" on that screen lands — the same welcome the email link opens (safe, same-origin only).
       sentToNext={guest && sentTo ? safeNext(after, '/vendor-dashboard') : null}
-      initialStep={(['1', '2', '3', '4', '5'].includes(step ?? '') ? Number(step) : 1) as 1 | 2 | 3 | 4 | 5}
+      // 🚪 Two steps (owner 2026-12-01): `?step=1` · `?step=2`; an older page's 3 · 4 · 5 is the last step.
+      initialStep={refusalStep(null, Number(step) || undefined)}
     />
   );
 }

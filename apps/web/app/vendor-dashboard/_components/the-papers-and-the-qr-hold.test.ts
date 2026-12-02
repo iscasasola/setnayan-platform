@@ -36,24 +36,58 @@ const WEB = join(import.meta.dirname, '..', '..', '..');
 const code = (rel: string) => stripComments(readFileSync(join(WEB, rel), 'utf8'));
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&#x27;/g, "'").replace(/\s+/g, ' ');
 
+/**
+ * Five tabs (owner 1 Dec 2026): Today no longer mounts `SupplierSetupScreen` (a new shop's setup is ROWS on Today; the
+ * papers' home is Settings › Papers and the QR's is the shop). The six folds still exist as a component — the dev lab
+ * mounts it — so the lab's own fixtures are drawn here directly and every assertion on steps 5 and 6 is kept.
+ */
 async function drawLab(docs: 'none' | 'some' | 'checking' | 'fix' | 'unread' = 'none'): Promise<string> {
   const { renderToStaticMarkup } = await import('react-dom/server');
-  const { TodayEasyLab, LAB_SHOP_QR_URL } = await import('@/app/dev/supplier-lab/today-easy-lab');
+  const { SupplierSetupScreen } = await import('./supplier-setup-screen');
+  const { LAB_SHOP_QR_URL } = await import('@/app/dev/supplier-lab/today-easy-lab');
+  const { labPaperPayload, labSetupDetails } = await import('@/app/dev/supplier-lab/page-lab');
+  const { buildFirstStepsRail } = await import('@/lib/vendor-first-steps');
+  const { offerProgress } = await import('@/lib/supplier-setup');
+  const { VENDOR_CATEGORIES } = await import('@/lib/vendors');
+  const { REQUIRED_DOC_COUNT } = await import('@/lib/vendor-verification');
   const { renderUrlQrSvg } = await import('@/lib/qr');
   const { TOURS } = await import('@/lib/tours');
   const { SETUP_TOUR_KEY } = await import('@/lib/supplier-setup');
-  const noop = async () => {};
-  const actions = {
-    acceptInquiry: noop, declineInquiry: noop, confirmLock: noop, rejectLock: noop, agreeLock: noop, declineLock: noop,
-    agreeDeletion: noop, declineDeletion: noop, answerDateChange: noop, postReviewReply: noop, respondMeeting: noop, markServiceComplete: noop,
-  };
   const { ToastProvider } = await import('@/app/_components/toast/toast-provider');
   const qrSvg = await renderUrlQrSvg(LAB_SHOP_QR_URL, 220);
+  const labCards = [
+    { id: 'c1', service: 'catering', title: 'Classic buffet', pricePhp: 450 },
+    { id: 'c2', service: 'catering', title: 'Premium buffet', pricePhp: 650 },
+  ];
+  const rail = buildFirstStepsRail({
+    verified: false,
+    profileDone: 4,
+    profileTotal: 6,
+    hasLogo: false,
+    serviceCount: labCards.length,
+    docsStatus: docs === 'checking' ? 'pending_review' : docs === 'fix' ? 'rejected' : docs === 'some' ? 'draft' : 'none',
+    docsIn: 0,
+    docsTotal: REQUIRED_DOC_COUNT,
+    submitMissing: ['Finish your business profile'],
+    customerCount: 0,
+    inspiration: null,
+    offer: offerProgress(['catering', 'grazing_table'], labCards, new Set<string>(VENDOR_CATEGORIES)),
+  });
+  const script = TOURS[SETUP_TOUR_KEY].spotlight ?? null;
   return renderToStaticMarkup(
     React.createElement(
       ToastProvider,
       null,
-      React.createElement(TodayEasyLab, { sup: 'caterer', moment: 'setup', actions, docs, gbb: 2, qrSvg, tourScript: TOURS[SETUP_TOUR_KEY].spotlight ?? null }),
+      React.createElement(SupplierSetupScreen, {
+        d: labSetupDetails(docs, 'fresh'),
+        rail,
+        maker: React.createElement('p', null, 'The service maker opens here'),
+        qr: { svg: qrSvg, url: LAB_SHOP_QR_URL },
+        tour: script ? { script, seen: false, lab: true } : null,
+        paperPayload: labPaperPayload(docs),
+        today: '2026-10-14',
+        lab: true,
+      }),
     ),
   );
 }
@@ -67,12 +101,13 @@ const between = (html: string, from: string, to?: string) => {
 
 // ── A · the QR ────────────────────────────────────────────────────────────────────────────────────────────────────
 
-test('A1 · Today’s QR is the shop’s own page, /<slug> — built by ownPageUrl, never the shortlist invite', () => {
+test('A1 · the shop’s QR is the shop’s own page, /<slug> — built by myPageUrl, never the shortlist invite; Today builds none', () => {
   const page = code('app/vendor-dashboard/page.tsx');
-  // 💳 The step-6 QR is the supplier's OWN code — the same page, tagged ?src=own (owner 2026-11-13, F-W1-58).
-  assert.match(page, /const qrUrl = details\.slug \? ownPageUrl\(siteOrigin\(\), details\.slug, 'link'\) : null;/, 'the step-6 QR is not built by ownPageUrl');
-  assert.doesNotMatch(page, /buildVendorInviteUrl/, 'Today’s QR went back to the shortlist invite');
+  // Five tabs (owner 1 Dec 2026): Today builds no QR (the setup ROWS link to their homes); the QR is the shop's, drawn by
+  // the setup step's component and the lab. What the QR leads to is still held here.
+  assert.doesNotMatch(page, /ownPageUrl|buildVendorInviteUrl|qrUrl|renderUrlQrSvg/, 'Today builds a QR again');
   assert.doesNotMatch(page, /siteOrigin\(\)\}\/\$\{[^}]*slug/, 'a shop address is typed by hand on Today — build it through ownPageUrl / shopPath');
+  assert.match(code('app/dev/supplier-lab/today-easy-lab.tsx'), /LAB_SHOP_QR_URL = myPageUrl\('https:\/\/www\.setnayan\.com', 'titanena'\)/);
   const { myPageUrl } = require('@/lib/supplier-qr-codes') as typeof import('@/lib/supplier-qr-codes');
   assert.equal(myPageUrl('https://www.setnayan.com', 'titanena'), 'https://www.setnayan.com/titanena');
 });
@@ -177,16 +212,17 @@ test('C1 · the tour after step 6 is the HOUSE spotlight — SpotlightMount, nev
   assert.equal(t.slides.length, 0, 'the setup tour carries carousel slides');
   assert.deepEqual(
     t.spotlight?.steps.map((s) => [s.anchor, s.title]),
+    // Five tabs (owner 1 Dec 2026): the setup folds became rows of Today's one list, and Coming up and the Shop row left
+    // Today — so the first stop lights the list (`today-needs`) and those two stops are gone.
     [
-      ['today-setup', 'Get your shop live'],
-      ['today-coming-up', 'Coming up'],
-      ['today-shop', 'Your shop'],
+      ['today-needs', 'Get your shop live'],
       ['supplier-messages', 'Messages'],
       ['tab-vendor-dashboard', 'The menu'],
     ],
-    'the stops are not the prototype’s, in order',
+    'the stops are not the five-tabs Today’s, in order',
   );
-  // The first stop is drawn on the setup section itself.
+  // The first stop is drawn on the one list itself (the folds' own anchor is kept for the lab).
+  assert.match(code('app/vendor-dashboard/_components/supplier-today-first-screen.tsx'), /data-tour="today-needs"/);
   assert.match(folds, /data-tour="today-setup"/);
 });
 
@@ -207,7 +243,8 @@ test('C2 · the download starts it, once — and its record is step 6’s ✓ (a
   assert.equal(qr(false).done, false, 'days off marked ticks "Download your QR"');
   assert.equal(qr(null).done, false);
   assert.equal(qr(null).badge?.word, 'Couldn’t load');
-  assert.match(code('app/vendor-dashboard/page.tsx'), /readTourSeen\(supabase, user\.id, SETUP_TOUR_KEY\)/);
+  // Five tabs (owner 1 Dec 2026): Today no longer reads the setup tour (it mounts none); the record stays step 6's ✓.
+  assert.doesNotMatch(code('app/vendor-dashboard/page.tsx'), /readTourSeen|SETUP_TOUR_KEY/);
   const seen = code('lib/tour-seen.server.ts');
   assert.match(seen, /if \(error\) \{\s*logQueryError\([^;]*\);\s*return null;\s*\}/, 'a refused tour read reads as "not yet"');
   assert.doesNotMatch(seen, /\?\? false|return false/, 'a refused tour read reads as "not yet"');

@@ -136,7 +136,8 @@ test('3a · what covers the page', () => {
 });
 
 test('3b · the selector matches the marks the real layers carry', () => {
-  assert.equal(LAYER_OVER_THE_PAGE, '[aria-modal="true"], [data-chat-takeover], [data-send-run]');
+  assert.equal(LAYER_OVER_THE_PAGE, '[aria-modal="true"], [data-chat-takeover], [data-send-run], [data-maker-shell]');
+  assert.match(code('app/dashboard/[eventId]/launch/_components/maker-shell.tsx'), /className="fixed z-\[40\][^"]*"\s*data-maker-shell=""/, 'the Maker lost its fixed shell or its mark — the notice would sit cut under the top bar again');
   assert.match(NOTICE, /sendRun: el\.matches\(SEND_RUN_LAYER\)/, 'the send-run test drifted from the selector');
   assert.match(NOTICE, /headBottom: el\.querySelector\(THREAD_HEAD\)\?\.getBoundingClientRect\(\)\.bottom \?\? null/, 'the thread head is not measured');
   assert.match(code('app/dashboard/[eventId]/guests/send/_components/send-run.tsx'), /fixed inset-0 z-\[110\][^"]*"[\s\S]{0,80}data-send-run=""/, 'the send-run screen lost its mark or its z — re-check ruling 10');

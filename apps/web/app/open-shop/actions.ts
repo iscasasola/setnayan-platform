@@ -38,7 +38,7 @@ import {
   fileItsMyBusiness,
 } from '@/lib/shop-name-hold';
 import { parseCoordPair } from '@/lib/parse-coord';
-import { locationStepError } from '@/lib/open-shop-location-gate';
+import { openShopLocationError } from '@/lib/open-shop-location-gate';
 import { parseVendorPhone } from '@/lib/phone-rules';
 import { VENDOR_SLUG_RE } from '@/lib/vendor-slug';
 import { vendorCategoryForLeaf } from '@/lib/vendor-packages';
@@ -90,6 +90,7 @@ import {
   firstCardLivePath,
   firstCardFrom,
   firstCardLanding,
+  logoAndCoverPath,
   parseCardPrice,
   parseFirstCardChoice,
 } from '@/lib/supplier-onboarding';
@@ -259,11 +260,15 @@ export async function becomeVendor(formData: FormData): Promise<void> {
   const contactPhone = phone?.ok ? phone.e164 : contactPhoneRaw;
   // 🔁 F-W1-13 (walk 13 Nov): a company email still exactly as it was PREFILLED from an account is re-read from the
   // account that submits — the page may have been drawn for a different one (`accountEmailAtSubmit`).
-  const contactEmail = accountEmailAtSubmit({
-    posted: cleanEmail(formData.get('contact_email')),
-    prefilled: cleanEmail(formData.get(PREFILLED_ACCOUNT_EMAIL_FIELD)),
-    sessionEmail: sessionUser?.email ? cleanEmail(sessionUser.email) : null,
-  });
+  // 🚪 Two steps (owner 2026-12-01): signed in, "Your account" is one line — "Signed in as …" — with no email box, so
+  // an email the form did not post is the account's own.
+  const sessionEmail = sessionUser?.email ? cleanEmail(sessionUser.email) : null;
+  const contactEmail =
+    accountEmailAtSubmit({
+      posted: cleanEmail(formData.get('contact_email')),
+      prefilled: cleanEmail(formData.get(PREFILLED_ACCOUNT_EMAIL_FIELD)),
+      sessionEmail,
+    }) ?? sessionEmail;
   if (!shopName) redirect('/open-shop?step=1&error=' + encodeURIComponent(OPEN_SHOP_ERRORS.shopName));
   // Logo gate reads the SHARED flag (client wizard reads the same one), so the
   // two layers can never disagree. Off since 2026-07-21 — see the flag's doc.
@@ -349,8 +354,10 @@ export async function becomeVendor(formData: FormData): Promise<void> {
     .filter((v): v is string => typeof v === 'string')
     .map((v) => v.trim())
     .filter((v) => eventVocabKeys.has(v));
+  // 🚪 Two steps (owner 2026-12-01): the door no longer asks the events — "Your shop" posts every event the main
+  // service can serve, ticked (the standing "EVERY EVENT TYPE STARTS TICKED"), and the shop edits them on the dashboard.
   if (submittedEventTypes.length === 0)
-    redirect('/open-shop?step=3&error=' + encodeURIComponent(OPEN_SHOP_ERRORS.events));
+    redirect('/open-shop?step=1&error=' + encodeURIComponent(OPEN_SHOP_ERRORS.events));
   const eventTypes = Array.from(new Set(submittedEventTypes));
   // ── EACH SERVICE'S OWN EVENTS (owner 2026-11-06, prototype v16 ④ "Events you serve") ─────────────────────────
   // Under every ticked event the supplier sees each picked service as a chip — all on, untick per event, greyed where
@@ -364,7 +371,7 @@ export async function becomeVendor(formData: FormData): Promise<void> {
   if (pickedLeaf) {
     const posted = parseEventListField(formData.get(MAIN_SERVICE_EVENTS_FIELD));
     const ev = eventsForAddedService(withinTicked(posted ?? eventTypes), eventVocabKeys, pickedLeafAllowed);
-    if (!ev) redirect('/open-shop?step=3&error=' + encodeURIComponent(OPEN_SHOP_ERRORS.extraEvents));
+    if (!ev) redirect('/open-shop?step=1&error=' + encodeURIComponent(OPEN_SHOP_ERRORS.extraEvents));
     mainEvents = ev;
   }
   // ── AND THE SERVICES ADDED UNDER THE MAIN (owner 2026-11-06, "SERVICES SIT TOGETHER, A METER NAMES THE PLAN";
@@ -385,7 +392,7 @@ export async function becomeVendor(formData: FormData): Promise<void> {
       if (!leaf || seen.has(leaf.canonicalService)) continue;
       seen.add(leaf.canonicalService);
       const ev = eventsForAddedService(withinTicked(x.events ?? eventTypes), eventVocabKeys, leaf.allowedEventTypes);
-      if (!ev) redirect('/open-shop?step=3&error=' + encodeURIComponent(OPEN_SHOP_ERRORS.extraEvents));
+      if (!ev) redirect('/open-shop?step=1&error=' + encodeURIComponent(OPEN_SHOP_ERRORS.extraEvents));
       addedServices.push({ leaf, events: ev });
     }
   }
@@ -397,12 +404,17 @@ export async function becomeVendor(formData: FormData): Promise<void> {
   // alone, so a direct POST (or a page whose gate did not run) could open a shop at an address nobody confirmed.
   // `parseCoordPair` is the one that refuses 0,0 from a missing pair (the Null Island bug below), so an absent pin
   // can never pass as one. The step is 3 — "Where you are" now comes before "You".
-  const locationError = locationStepError({
+  //
+  // 🚪 SUPERSEDED AT THE DOOR 2026-12-01 (owner: "yes, pin after opening. build it"): the two-step door asks the CITY
+  // only; the exact address and its pin are Today's "Your details" (the basic-setup hold keeps asking until it is in).
+  // `openShopLocationError` refuses a missing city, and a pin that IS posted still keeps its own rule (a pin nobody
+  // said yes to is refused) — never a missing pin. No address is made up from the city.
+  const locationError = openShopLocationError({
     hasPin: parseCoordPair(formData.get('hq_latitude'), formData.get('hq_longitude')) !== null,
     confirmed: formData.get('location_confirmed') === 'yes',
     city: locationCity ?? '',
   });
-  if (locationError) redirect('/open-shop?step=3&error=' + encodeURIComponent(locationError));
+  if (locationError) redirect('/open-shop?step=1&error=' + encodeURIComponent(locationError));
   // ── EVERY REJECTION NAMES THE STEP THAT OWNS THE FIELD (1–4) ──────────────
   // Without it the wizard remounts at step 1 and silently discards everything
   // typed on later steps, because none of it has been written to the DB the
@@ -410,28 +422,29 @@ export async function becomeVendor(formData: FormData): Promise<void> {
   // quadrupled: a step-4 rejection landing on step 1 throws away three screens.
   // Needed even with the client gate, since the server rejects shapes the
   // client accepts (and any DB error redirects here too).
-  if (!contactName)
-    redirect('/open-shop?step=3&error=' + encodeURIComponent(OPEN_SHOP_ERRORS.contactName));
   if (!contactPhone)
-    redirect('/open-shop?step=3&error=' + encodeURIComponent(OPEN_SHOP_ERRORS.contactPhone));
+    redirect('/open-shop?step=1&error=' + encodeURIComponent(OPEN_SHOP_ERRORS.contactPhone));
   if (!phone?.ok)
     redirect(
-      '/open-shop?step=3&error=' + encodeURIComponent(OPEN_SHOP_ERRORS.contactPhoneNotPh),
+      '/open-shop?step=1&error=' + encodeURIComponent(OPEN_SHOP_ERRORS.contactPhoneNotPh),
     );
   // 🗓 "In business since" (owner 1 Dec 2026, "Ask it in signup" — DECISION_LOG 48fb86cf): Check your shop asks it,
   // and the basic-setup hold (`lib/basic-setup-gate.ts`) counts it — a shop opened without it was locked out of its own
   // Shop page. Same range as the writer below (`parseInBusinessSince`).
   if (!parseInBusinessSince(formData.get('in_business_since_year'), new Date().getFullYear()))
-    redirect('/open-shop?step=3&error=' + encodeURIComponent(OPEN_SHOP_ERRORS.inBusinessSince));
+    redirect('/open-shop?step=1&error=' + encodeURIComponent(OPEN_SHOP_ERRORS.inBusinessSince));
   // 📏 A VENUE's room (controller 1 Dec 2026 — the same lock-out, closed for venues): 'venue' in `services` puts
   // "Room size & capacity" on the checklist the hold counts, and `services` leads with `coarseService`. So a venue's
   // door requires the pair, parsed the ONE way Your details parses it (`parseVenueSize`).
   const isVenue = coarseService === 'venue';
   const room = isVenue ? parseVenueSize((k) => formData.get(k)) : null;
-  if (room && !room.ok) redirect('/open-shop?step=3&error=' + encodeURIComponent(room.error));
+  if (room && !room.ok) redirect('/open-shop?step=1&error=' + encodeURIComponent(room.error));
   if (room?.ok && room.value.venue_width_m === null)
-    redirect('/open-shop?step=3&error=' + encodeURIComponent(OPEN_SHOP_ERRORS.venueSize));
-  // ⑤ The email is the account step's (5 · Your account, prototype v16) — name and number are 4 · About you.
+    redirect('/open-shop?step=1&error=' + encodeURIComponent(OPEN_SHOP_ERRORS.venueSize));
+  // 🚪 Two steps (owner 2026-12-01): the name and the email are "Your account" — step 2. The name is the account's
+  // (Google / Apple / signed in) or the Email way's "Your name"; with neither, the shop is still refused, on step 2.
+  if (!contactName)
+    redirect('/open-shop?step=2&error=' + encodeURIComponent(OPEN_SHOP_ERRORS.contactName));
   if (!contactEmail)
     redirect('/open-shop?step=2&error=' + encodeURIComponent(OPEN_SHOP_ERRORS.contactEmail));
 
@@ -458,16 +471,18 @@ export async function becomeVendor(formData: FormData): Promise<void> {
   // Email-way coordinator never reached the invite).
   const coordinating = formData.get('as') === 'coordinator';
   const viaInvite = (path: string) => (coordinating ? `${INVITE_SHOPS_PATH}?next=${encodeURIComponent(path)}` : path);
-  const afterConfirm = viaInvite(
-    cardDrafted
-      ? firstCardCarryPath(WELCOME_OPENED_PATH, {
+  // 🖼 Two steps (owner 2026-12-01): with no card drafted (the door now posts Skip), the confirm link opens on "Add your
+  // logo and cover photo" first, then goes on where it always went.
+  const afterConfirm = cardDrafted
+    ? viaInvite(
+        firstCardCarryPath(WELCOME_OPENED_PATH, {
           state: 'waiting',
           title: cardTitle,
           price: cardPrice as number,
           category: cardCategory as string,
-        })
-      : (planOfferPath(plan) ?? firstCardLanding({ choice: cardChoice, cardId: null, category: cardCategory })),
-  );
+        }),
+      )
+    : logoAndCoverPath(viaInvite(planOfferPath(plan) ?? firstCardLanding({ choice: cardChoice, cardId: null, category: cardCategory })));
 
   let user: { id: string; email?: string | null } | null = sessionUser;
   let checkEmail: string | null = null;
@@ -508,7 +523,7 @@ export async function becomeVendor(formData: FormData): Promise<void> {
   if (!user) {
     // Unreachable by construction (every non-existing decision above either
     // redirected or produced a user); kept so the type narrows honestly.
-    redirect('/open-shop?step=5&error=' + encodeURIComponent(OPEN_SHOP_ACCOUNT_ERRORS.accountFailed));
+    redirect('/open-shop?step=2&error=' + encodeURIComponent(OPEN_SHOP_ACCOUNT_ERRORS.accountFailed));
   }
 
 
@@ -896,7 +911,10 @@ export async function becomeVendor(formData: FormData): Promise<void> {
   // W1-B21 (walk 2, 16 Nov 2026): "Start on Plus / Pro / Ultra" carried `?plan=` here — the shop opens, then the
   // plan it came for is offered (the plan sheet, that row open).
   if (cardChoice === 'edit') redirect(viaInvite(firstCardLanding({ choice: cardChoice, cardId, category: cardCategory })));
-  redirect(viaInvite(planOfferPath(plan) ?? firstCardLanding({ choice: cardChoice, cardId, category: cardCategory })));
+  // 🖼 Two steps (owner 2026-12-01: "we want logo and cover photo"): the door posts no card (Skip), and the shop's
+  // first screen is "Add your logo and cover photo" — both optional; its Skip / Continue go on to Today's welcome (or
+  // the plan they came for, or Door C's invite screen).
+  redirect(logoAndCoverPath(viaInvite(planOfferPath(plan) ?? firstCardLanding({ choice: cardChoice, cardId, category: cardCategory }))));
 }
 
 /**

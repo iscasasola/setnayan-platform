@@ -21,7 +21,6 @@ import { isStoreShellRequest } from '@/lib/request-platform';
 import { pageSavedFrom, type PageSaved } from '@/lib/supplier-page-draft';
 import type { DomainRow } from './actions';
 import { readShopBadgeFacts } from '@/lib/shop-badges.server';
-import { shopBadges, trackerSummary, type ShopBadge } from '@/lib/shop-badges';
 import { countPortfolioPhotos } from '@/lib/portfolio-count-label';
 import { shopCountSinceIso } from '@/lib/shop-count-window';
 import { shopRatingOf } from '@/lib/shop-rating';
@@ -94,8 +93,6 @@ export type PageData = {
   planUnread: boolean;
   storeShell: boolean;
   plans: PagePlanLine[];
-  /** 🏅 Awards and badges (`lib/shop-badges.ts`), read on every visit — nothing about a badge is stored. */
-  badges: { summary: string; pills: ShopBadge[] };
 };
 
 type OwnRow = Record<string, unknown> & {
@@ -246,7 +243,8 @@ export async function loadPageData(supabase: SupabaseClient, profile: VendorProf
   ).then((xs) => xs.filter((x): x is { key: string; url: string } => x !== null));
   const shellRead = isStoreShellRequest();
   // 🏅 The badges' facts — the shop's own id, the service-role client (the public stats views + its own row).
-  // Page keeps the pills only (owner 2026-11-06) — the tracker's extra read (couples not yet asked) is Analytics'.
+  // The pills left Your page with its Awards and badges fold (five tabs, 1 Dec 2026: badges are the Shop's Badges tile);
+  // the facts are still read here for the shop's rating (`shopRatingOf`).
   const badgesRead = readShopBadgeFacts(createAdminClient(), vendorId);
   // 📌 v13: "opened your page · 30 d" on the pinned row — one head count, the same store Analytics' funnel counts.
   const views30Read = (async (): Promise<number | null> => {
@@ -349,9 +347,5 @@ export async function loadPageData(supabase: SupabaseClient, profile: VendorProf
     planUnread: ownRefused || !own,
     storeShell,
     plans: pagePlanLines(),
-    badges: {
-      summary: trackerSummary(badgeFacts),
-      pills: shopBadges(badgeFacts),
-    },
   };
 }

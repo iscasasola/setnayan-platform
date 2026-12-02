@@ -11,6 +11,7 @@
  *   ?view=fallback            a phone that cannot draw 3D
  *   ?view=dress               the gown on her: silhouette, neckline, fabric, colour, length, train
  *   ?view=fabrics             v207: the fabric feel, eight sample gowns side by side
+ *   ?view=surface             part 3: the fabric surfaces (&fx=effects · saver · still · others · photo · time, &body=thin · default · severe; time: &body=effects · others)
  *   ?view=silhouettes         A-line, ball gown, mermaid and sheath side by side (&body=thin · default · severe)
  *   &scene=<id>               studio · morning · afternoon · sunset · evening · indoor
  *   &guides=1                 the measuring-tape guides (bust, underbust, waist, hips)
@@ -27,6 +28,6 @@ export default async function GownMakerLabPage(props: Props) {
     const { default: Lab } = await import('./lab');
     const sp = await props.searchParams;
     const one = (k: string) => (typeof sp[k] === 'string' ? (sp[k] as string) : null);
-    return <Lab view={one('view') ?? 'body'} scene={one('scene') ?? 'studio'} guides={one('guides') === '1'} body={one('body') ?? 'default'} />;
+    return <Lab view={one('view') ?? 'body'} scene={one('scene') ?? 'studio'} guides={one('guides') === '1'} body={one('body') ?? 'default'} fx={one('fx')} />;
   }
 }

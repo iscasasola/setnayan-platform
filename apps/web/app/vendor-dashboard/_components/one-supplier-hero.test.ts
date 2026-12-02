@@ -1,8 +1,8 @@
 /**
  * 🔒 ONE HEADER FOR TODAY, SHOP AND PORTFOLIO (Build 3 Lane E item 10, owner 9 Nov: *"Today shop and portfolio initial
  * header should have the same height"*).
- *   1 · All three tabs mount the SAME part (`SupplierHero`) — never a second drawing of a head.
- *   2 · ONE height (208 px), 16 px gutters, the scrim, the placeholder caption "Sample photo · Upload yours".
+ *   1 · No tab draws a photo header (five tabs, 1 Dec 2026: the Shop face is the page itself).
+ *   2 · The hero part is retired; a sample photo never passes as the supplier's cover.
  *   3 · Portfolio has ONE add door (item 3): the hero's Upload pill is gone; the hero offers Upload only as a placeholder.
  *   4 · Portfolio's thumb row is Shop's shape (item 4): Search photos · ⇅ · ＋ Add photos.
  */
@@ -18,7 +18,6 @@ import { stripComments } from '@/lib/strip-comments';
 
 const SUPPLIER = join(process.cwd(), 'app/vendor-dashboard');
 const read = (rel: string) => stripComments(readFileSync(join(SUPPLIER, rel), 'utf8'));
-const HERO = read('_components/supplier-hero.tsx');
 
 // UPDATED ON PURPOSE (owner 2026-11-19, "simple (no header)" · "portfolio simpler approved"): Portfolio has NO header any more, so it
 // mounts no hero. Today and Shop still mount the one hero, exactly once each.
@@ -27,39 +26,27 @@ const HERO = read('_components/supplier-hero.tsx');
 test('1 · Shop mounts the one hero; Today and Portfolio have no photo header', () => {
   assert.doesNotMatch(read('collections/_components/portfolio-view.tsx'), /<SupplierHero\b/, 'Portfolio has a header again');
   assert.doesNotMatch(read('_components/today-cover.tsx'), /<SupplierHero\b|supplier-hero'/, 'Today has a photo header again');
-  for (const f of ['shop/_components/shop-cover.tsx']) {
-    const src = read(f);
-    assert.match(src, /from '(?:\.\.\/)+_components\/supplier-hero'|from '\.\/supplier-hero'/, `${f} does not import the one hero`);
-    assert.equal((src.match(/<SupplierHero\b/g) ?? []).length, 1, `${f} does not mount the one hero exactly once`);
-  }
+  // 🔁 RE-AIMED (five tabs, owner 1 Dec 2026; drawing frames `shop` · `shop-new`): the Shop face is the public page edited
+  // in place — its own cover band, and a dashed "Add a cover photo" slot when there is none, never a sample photo. So
+  // no tab mounts the hero now; the part stays (held below) until a tab asks for it again.
+  const face = read('shop/_components/shop-cover.tsx');
+  assert.doesNotMatch(face, /<SupplierHero\b/, 'the Shop face draws a sample-photo hero over its own cover again');
+  assert.match(face, /data-shop-cover=""/, 'the face lost its own cover band');
+  assert.match(face, /data-shop-slot="cover"/, 'an empty cover is no longer a dashed slot');
 });
 
-test('2 · one height, the gutters, the scrim and the sample caption live in the part', () => {
-  assert.match(HERO, /export const SUPPLIER_HERO_HEIGHT_PX = 208;/);
-  // 208 px whenever its lines fit; in flow, so a long sub row grows it instead of drawing over the eyebrow (W1 F3).
-  assert.match(HERO, /className="relative isolate flex min-h-\[208px\] flex-none flex-col overflow-hidden rounded-b-3xl px-4 pb-4 pt-3\.5/, 'the hero lost its one height or its 16 px gutters');
-  assert.doesNotMatch(HERO, /\babsolute (?:inset-x-4|left-4|right-4|bottom-4|top-16)\b/, 'a hero line is absolutely placed again — it can draw over another');
-  // 🔁 RE-AIMED 2026-11-19: the rows take an extra class only when the photo is a door (Shop — owner, "the actual cover
-  // photo tap that"); the title block is still in flow and still pinned to the bottom.
-  assert.match(HERO, /className=\{`mt-auto pt-2 \$\{over\}`\} data-supplier-hero-foot=""/, 'the title block is not pinned to the bottom');
-  assert.match(HERO, /linear-gradient\(to top/, 'the legibility scrim is gone');
-  assert.match(HERO, /Sample photo · Upload yours/, 'a placeholder could pass as the supplier’s own work');
-});
-
-test('2b · it renders: a photo wears its caption; a placeholder says it is a sample and offers Upload', async () => {
-  const { renderToStaticMarkup } = await import('react-dom/server');
-  const { SupplierHero } = await import('./supplier-hero');
-  const photo = renderToStaticMarkup(
-    React.createElement(SupplierHero, { eyebrow: 'Shop', title: 'SetnaProd', picture: { url: '/x.jpg', kind: 'photo' }, caption: 'Cover · Your page', upload: { href: '#u' } }),
+// 🔁 RE-AIMED (five tabs, owner 1 Dec 2026): no tab mounts the hero, so the part itself was retired (git keeps it) — an
+// unmounted part is an orphan in the Ugat map. Its promise is still held: the Shop face never passes a SAMPLE photo off
+// as the supplier's own cover — an empty cover is the dashed "Add a cover photo" slot, never the category placeholder.
+test('2 · the Shop face never shows a sample photo as the supplier’s cover', () => {
+  const face = read('shop/_components/shop-cover.tsx');
+  assert.doesNotMatch(face, /placeholders\/vendor\.webp|HERO_PLACEHOLDER_FILE|placeholderRefs/, 'the face draws a sample photo as a cover');
+  assert.doesNotMatch(read('shop/page.tsx'), /HERO_PLACEHOLDER_FILE|placeholderRefs|supplier-hero\.server/, 'the face reads a sample photo for its cover');
+  assert.doesNotMatch(
+    [read('_components/today-cover.tsx'), read('collections/_components/portfolio-view.tsx'), face].join('\n'),
+    /from '\.{1,2}\/(?:\.\.\/)*_components\/supplier-hero'|<SupplierHero\b/,
+    'a tab mounts the retired hero again — bring the part back from git with its own drawing first',
   );
-  assert.match(photo, /data-supplier-hero="photo"/);
-  assert.match(photo, /Cover · Your page/);
-  assert.doesNotMatch(photo, /Sample photo|data-supplier-hero-upload/, 'a real photo is captioned as a sample or offers Upload');
-  const sample = renderToStaticMarkup(React.createElement(SupplierHero, { eyebrow: 'Shop', title: 'SetnaProd', picture: null, upload: { href: '#u' } }));
-  assert.match(sample, /data-supplier-hero="placeholder"/);
-  assert.match(sample, /\/placeholders\/vendor\.webp/);
-  assert.match(sample, /Sample photo · Upload yours/);
-  assert.match(sample, /data-supplier-hero-upload=""/);
 });
 
 // UPDATED ON PURPOSE (owner 2026-11-19, "simple (no header)" · "portfolio simpler approved"): there is no band, so no Upload on it. The

@@ -330,8 +330,9 @@ test('🔑 there is a LABELLED way in — the march is an item of Details › St
   // land there (lib/r4-seats-march-forwards.test.ts holds every door); the Guest list's view row offers it.
   assert.equal(makerItemMovedToViewHref('E', 'march'), '/dashboard/E/guests?gview=march');
   assert.match(stripComments(PAGE), /if \(search\.gview === 'walk' \|\| search\.view === 'march'\) \{\s*redirect\(guestsViewHref\(eventId, 'march'\)\);/);
-  // 🎚 2026-10-30: the row is ONE ▾ on every view — March is one of its choices where the event has it (lib/guests-views.ts).
-  assert.match(stripComments(SWITCHER), /\.\.\.\(tops\.includes\('march'\) \? \[\{ key: 'march'/);
+  // 👣 1 Dec 2026 (simpler event dashboard, frame G3): the View ▾ retired — March is the first row of Guests ⚙, handed
+  // to the ⚙ rows only where the event has a march (lib/guests-views.ts says which).
+  assert.match(stripComments(SWITCHER), /<OpenMarchContext\.Provider value=\{guestsViews\.includes\('march'\) \? openMarch : null\}>/);
   assert.match(stripComments(SWITCHER), /const tops = GUESTS_TOPS\.filter\(\(t\) => t === 'guests' \|\| guestsViews\.includes\(t\)\);/);
 });
 

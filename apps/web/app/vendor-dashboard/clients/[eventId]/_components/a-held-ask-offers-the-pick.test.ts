@@ -43,7 +43,7 @@ test('held: no Agree — the forward pill to Which services stay on, and the no 
   const html = await panel('Same-Day Edit');
   assert.doesNotMatch(html, /Agree to this booking/);
   assert.match(html, /data-testid="held-ask-pick"/);
-  assert.match(html, /href="\/vendor-dashboard\/shop#stay-on"/);
+  assert.match(html, /href="\/vendor-dashboard\/services#stay-on"/);
   assert.match(html, /Pick which stay on/);
   assert.match(html, /data-tone="brand"[^>]*data-main=""/, 'the pill is the forward (terracotta, main) button');
   assert.match(html, /Can(?:&#x27;|&rsquo;|’)t take this booking\?/);

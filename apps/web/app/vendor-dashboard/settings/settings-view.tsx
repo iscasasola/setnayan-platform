@@ -1,9 +1,12 @@
 import Link from 'next/link';
 import { ToolPin } from '@/app/vendor-dashboard/_components/tool-page';
-import { Bell, CircleHelp, Repeat, Store, UserRound, Wallet, Wrench } from 'lucide-react';
+import { Bell, CircleHelp, FileText, LayoutTemplate, Repeat, UserRound, Users, Wallet, Wrench } from 'lucide-react';
+import { PushToggle } from '../notifications/push-toggle';
 import type { PayoutReadiness } from '@/lib/deposit-pay-step';
 import { PAYMENT_OPTIONS_HREF } from '../_components/payout-method-nudge';
 import { formatCount } from '@/lib/format-number';
+import { routes } from '@/lib/routes';
+import { YOUR_PAGE_HREF } from '../shop/_components/shop-gear-sections';
 import { Fold } from '@/app/_components/fold';
 import { DatesRow } from '../customers/_components/dates-row';
 import { HelpSheetRow } from './_components/help-sheet';
@@ -46,29 +49,15 @@ export function SettingsView({
     <div className="mx-auto w-full max-w-xl px-4 pb-16 sm:px-6" data-settings-screen="">
       {/* ‹ + the title, the one pinned row (final check B18). Risen from the avatar, the layer's head names it instead. */}
       <ToolPin route="/vendor-dashboard/settings" inPlace title="Settings" />
+      {/* 🧭 FIVE TABS (owner 1 Dec 2026; drawing `supplier_five_tabs_2026-12-01` frame `shop-settings`): Settings is the
+          Shop's sixth tile and holds what a supplier sets once — Your page · Papers · Getting paid · Notifications (ONE
+          push switch; the list itself is the bell) · Team · More tools · Help · Account. The Shop cover ⚙ and Today ⚙
+          left; their rows live here. */}
       <div className="mt-1" data-settings-rows="">
-        <DatesRow data="settings-account" lead={ic(UserRound)} title="Account" line="Profile · password · delete account" href="/dashboard/profile" />
-
-        {/* 🏪 The push switch and the email line MOVED to the Shop ⚙ › Notifications, and Plan and Helpers to its Plan and
-            billing and Team (owner 2026-10-31, "Yes follow your recommendation" — DECISION_LOG "SHOP ⚙ — WHAT A SUPPLIER
-            SETS ONCE"). The inbox stays here: it is what you were told, not a setting. */}
-        <DatesRow
-          data="settings-recent"
-          lead={ic(Bell)}
-          title="Notifications"
-          line={
-            unread === null
-              ? 'Couldn’t count what’s new just now · someone else was booked · payments · reviews'
-              : unread > 0
-                ? `${formatCount(unread)} new · someone else was booked · payments · reviews`
-                : 'Someone else was booked · payments · reviews'
-          }
-          badge={unread !== null && unread > 0 ? { tone: 'no', word: `${formatCount(unread)} new` } : null}
-          href="/vendor-dashboard/notifications"
-        />
-
         {manager ? (
           <>
+            <DatesRow data="settings-your-page" tour="shop-your-page" lead={ic(LayoutTemplate)} title="Your page" line="Look, link, reviews" href={YOUR_PAGE_HREF} />
+            <DatesRow data="settings-papers" lead={ic(FileText)} title="Papers" line="Your papers and their dates" href={`${routes.vendorDashboard.profile()}#docs`} />
             <DatesRow
               data="settings-getting-paid"
               lead={ic(Wallet)}
@@ -80,19 +69,36 @@ export function SettingsView({
                     ? 'Waiting for Setnayan’s review'
                     : payout === 'none'
                       ? 'Not set up yet — couples can’t see how to pay you'
-                      : 'Bank · GCash · QR'
+                      : 'How couples pay you'
               }
               badge={payout === 'none' ? { tone: 'wait', word: 'Set up' } : payout === 'in_review' ? { tone: 'quiet', word: 'Checking' } : null}
               href={PAYMENT_OPTIONS_HREF}
             />
-            <DatesRow
-              data="settings-details"
-              lead={ic(Store)}
-              title="Details · page · collections"
-              line="What couples read about you, and your photos"
-              href="/vendor-dashboard/shop"
-            />
+          </>
+        ) : null}
 
+        <div className="border-t border-[color:var(--m-line)]" data-settings-fold="notifications" id="notifications">
+          <Fold
+            title="Notifications"
+            line={
+              unread === null
+                ? 'This phone’s push switch · couldn’t count what’s new just now'
+                : unread > 0
+                  ? `This phone’s push switch · ${formatCount(unread)} new in the bell`
+                  : 'This phone’s push switch'
+            }
+            lead={<span className="mr-1 flex">{ic(Bell)}</span>}
+            data="settings-notifications"
+          >
+            <div className="py-2" data-settings-push="">
+              <PushToggle />
+            </div>
+          </Fold>
+        </div>
+
+        {manager ? (
+          <>
+            <DatesRow data="settings-team" lead={ic(Users)} title="Team" line="Who helps you, and what each can do" href={routes.vendorDashboard.team()} />
             <div className="border-t border-[color:var(--m-line)]" data-settings-fold="more-tools" id="more-tools">
               <Fold title="More tools" line={`${formatCount(toolCount)} · what couples see · with others · protection`} lead={<span className="mr-1 flex">{ic(Wrench)}</span>} data="settings-more-tools">
                 <div className="pb-3">
@@ -112,6 +118,7 @@ export function SettingsView({
 
         {/* Help opens in place as the shared Sheet (final check B6); /vendor-dashboard/help forwards here with it open. */}
         <HelpSheetRow lead={ic(CircleHelp)} initialOpen={helpOpen} />
+        <DatesRow data="settings-account" lead={ic(UserRound)} title="Account" line="Profile · password · delete account" href="/dashboard/profile" />
         <DatesRow data="settings-switch" lead={ic(Repeat)} title="Your events" line="Switch to Home — the events you plan yourself · another shop from the account menu" href="/dashboard?hub=1" />
       </div>
       <div className="mt-4 border-t border-[color:var(--m-line)] pt-1">

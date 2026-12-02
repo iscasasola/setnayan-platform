@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { canvasDpr } from '@/lib/phone-gpu-budget';
-import { GOWN_QUALITIES, GOWN_QUALITY_KEY, gownQualityDpr, keepGownQuality, readGownQuality } from './quality';
+import { GOWN_QUALITIES, GOWN_QUALITY_KEY, gownQualityDpr, gownStillDpr, gownSurfMaxLevel, keepGownQuality, readGownQuality } from './quality';
 
 test('Auto draws exactly what the stage drew before', () => {
   assert.deepEqual(gownQualityDpr('auto', true, 3), canvasDpr(true, 2));
@@ -35,4 +35,25 @@ test('kept per device; storage that throws never breaks the choice', () => {
   assert.equal(readGownQuality(broken), 'auto');
   assert.equal(keepGownQuality(broken, 'sharp'), false);
   assert.equal(readGownQuality(null), 'auto');
+});
+
+test('part 3 · Battery saver caps the surface detail at the lighter level; Auto and Sharp keep the full close-up', () => {
+  assert.equal(gownSurfMaxLevel('saver'), 1);
+  assert.equal(gownSurfMaxLevel('auto'), 2);
+  assert.equal(gownSurfMaxLevel('sharp'), 2);
+});
+
+test('part 3 · the design card\'s still is supersampled (a computer at 2, a phone up to its screen), never under Battery saver', () => {
+  // A computer with a 1× screen: the stage draws 1, the still 2 (edges supersampled), the surface measured in stage pixels.
+  assert.deepEqual(gownStillDpr('auto', false, 1), { dpr: 2, pxK: 2 });
+  // A computer already at 2: nothing to add.
+  assert.deepEqual(gownStillDpr('auto', false, 2), { dpr: 2, pxK: 1 });
+  // A phone at 3: the stage is capped below 2; the still draws 2.
+  const ph = gownStillDpr('auto', true, 3), base = Math.min(canvasDpr(true, 2)[1], 3);
+  assert.equal(ph.dpr, 2);
+  assert.ok(Math.abs(ph.pxK - 2 / base) < 1e-9);
+  // Battery saver: the stage's own ratio, nothing supersampled.
+  assert.deepEqual(gownStillDpr('saver', false, 1), { dpr: 1, pxK: 1 });
+  assert.deepEqual(gownStillDpr('saver', true, 3), { dpr: 1, pxK: 1 });
+  assert.deepEqual(gownStillDpr('auto', false, Number.NaN), { dpr: 2, pxK: 2 });
 });

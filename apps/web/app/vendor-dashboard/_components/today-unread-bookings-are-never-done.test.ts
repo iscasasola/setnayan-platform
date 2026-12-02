@@ -81,21 +81,14 @@ async function build(eventsUnread: boolean) {
     aside: readTodayAside(null, TODAY),
     feeForecasts: {},
     payoutReadiness: 'ready',
-    setupDrawn: false,
-    verified: true,
-    findable: true,
-    findableHref: null,
-    views: 312,
-    inquiries28: 14,
-    bookedThisMonth: 2,
     todayIso: TODAY,
     billsUnread: false,
     now: NOW,
     events: [],
     eventsUnread,
-    library: false,
   });
-  return { needsCount: out.view.needsCount, html: text(renderToStaticMarkup(React.createElement(React.Fragment, null, out.v2.sub, out.v2.needsRows))) };
+  // Five tabs (owner 1 Dec 2026): the sub line is gone; the ONE title (`v2.title`) is where "You’re done for today" is said.
+  return { needsCount: out.view.needsCount, html: text(renderToStaticMarkup(React.createElement(React.Fragment, null, React.createElement('h1', null, out.v2.title), out.v2.needsRows))) };
 }
 
 test('2 · a short bookings read: no count, never "done", and the list says it could not load', async () => {

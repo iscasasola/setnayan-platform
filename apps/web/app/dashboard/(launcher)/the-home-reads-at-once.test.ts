@@ -30,8 +30,11 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const src = readFileSync(join(here, '..', '..', '(hub)', 'dashboard', 'page.tsx'), 'utf8');
 
+// 🔁 Re-aimed 2 Dec 2026 (simpler My Home): the board that carried these banners is retired; Home's Yours list
+// (`UnihomeHome`) keeps the rule. Its one exception is the membership read the landing rule needs (`landHome`), which
+// comes before the banner — and that must stay ONE Promise.all too (checked below).
 const START = 'EVERY READ BELOW STARTS AT ONCE';
-const WAIT = 'THE ONE WAIT';
+const WAIT = "HOME'S ONE WAIT";
 
 test('the read block and its one wait are both still there, in order', () => {
   const a = src.indexOf(START);
@@ -45,6 +48,15 @@ test('the read block and its one wait are both still there, in order', () => {
     /\]\s*=\s*await Promise\.all\(\[/,
     'the one wait is no longer a single Promise.all',
   );
+  // Before the banner, inside Home: exactly ONE wait at the body's depth — the memberships, all in one Promise.all.
+  const home = src.slice(src.indexOf('async function UnihomeHome('), a);
+  // (`await createClient()` makes the client from the request's cookies — no trip to the database.)
+  const waits = home
+    .split('\n')
+    .filter((l) => /^ {2}\S/.test(l) && /\bawait\b/.test(l) && !/^\s*(\/\/|\/?\*)/.test(l))
+    .filter((l) => !/= await createClient\(\);$/.test(l));
+  assert.equal(waits.length, 1, `Home waits more than once before its reads start:\n${waits.join('\n')}`);
+  assert.match(waits[0]!, /\] = await Promise\.all\(\[$/, 'the membership wait is no longer one Promise.all');
 });
 
 test('no read between them is awaited at the page body depth', () => {

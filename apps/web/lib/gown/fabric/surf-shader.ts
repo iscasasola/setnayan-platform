@@ -5,14 +5,16 @@
  * the weave's relief and shine from the tile (levels 1 and 2 only: `SN_BLD`), the satins' lustre band balanced so the
  * mean colour stays v213's, taffeta's tinted glints, sequin discs, velvet's nap, the sheers' thread and gap, the lace
  * motifs, and in Studio the even room fill in place of part of the hemisphere fill. No light, no shadow map, no pass.
- * The contact shade, the strap shade and the leg seen through thin cloth are wired but off (`snAoK`, `snStrap`, `snSeeK`).
+ * The contact shade, the strap shade and the leg seen through thin cloth (`snAoK`, `snStrap`, `snSeeK`) are on from Gown
+ * Maker part 3; their inputs are worked out in surf-effects. The other cloths (veil, illusion tulle, sheer sleeves, the
+ * overlay, a sheer cape, accent straps) run this same patch without `o.gown` (stage `adoptGownSurf`).
  */
 export type GownShaderSource = { uniforms: Record<string, { value: unknown }>; vertexShader: string; fragmentShader: string };
 
 export const GOWN_SURF_GLSL = `#ifndef SN_BLD
 #define SN_BLD 2
 #endif
-uniform float snLvl; uniform float snS, snPxK, snHemiK, snEnvD, snAoK, snStrapR, snSeeK, snMotifRep, snMotifK; uniform sampler2D snMotif; uniform vec2 snFade; uniform vec4 snStrap[4]; uniform vec3 snLegA[4], snLegB[4]; uniform float snLegR[4];
+uniform float snLvl; uniform float snS, snPxK, snHemiK, snEnvD, snAoK, snStrapR, snSeeK, snMotifRep, snMotifK; uniform sampler2D snMotif; uniform vec2 snFade; uniform vec4 snStrap[4]; uniform vec3 snLegA[4], snLegB[4]; uniform float snLegR[4]; uniform vec3 snCam; uniform float snLegTop;
 #ifdef USE_NORMALMAP
 uniform mat3 normalMapTransform;
 #endif
@@ -37,13 +39,8 @@ vec4 snSeq(vec2 q) {   // Carmina round 2 · sequins worked out per disc (no til
 /** Patch one material's shader (prototype `surfShader`): `P` and `NR` name the varyings holding the cloth's rest position and normal (model units). */
 export function gownSurfShader(sh: GownShaderSource, P: string, NR: string, o: { gown?: boolean; fill?: boolean }, U: Record<string, { value: unknown }>): void {   // P / NR: the varyings holding the cloth's rest position and rest normal (model units) · o.gown: the gown's own shader (contact shade, leg shadow, light character) · o.fill: the fill swap (cloth with the room reflection)
   const ao = !!o.gown; Object.assign(sh.uniforms, U); let f = sh.fragmentShader;
-  if (ao) { sh.vertexShader = 'attribute float snAO;\nvarying float vSnAo;\nvarying vec3 vSnP;\nvarying vec3 vSnC;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-  vSnAo = snAO; vSnP = transformed;
-  #if __VERSION__ >= 300
-  vSnC = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz;   // the camera in the cloth's own units (for the leg seen through thin cloth)
-  #else
-  vSnC = vec3(0.0);
-  #endif`); f = 'varying float vSnAo;\nvarying vec3 vSnP;\nvarying vec3 vSnC;\n' + f; }
+  if (ao) { sh.vertexShader = 'attribute float snAO;\nvarying float vSnAo;\nvarying vec3 vSnP;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+  vSnAo = snAO; vSnP = transformed;`); f = 'varying float vSnAo;\nvarying vec3 vSnP;\n' + f; }   // part 3: the camera in the cloth's own units is a uniform (snCam, set once a frame), not a matrix inverse per vertex
   f = GOWN_SURF_GLSL + f;
   f = f.replace('#include <roughnessmap_fragment>', `#undef USE_ROUGHNESSMAP
   #include <roughnessmap_fragment>
@@ -107,8 +104,9 @@ export function gownSurfShader(sh: GownShaderSource, P: string, NR: string, o: {
   iblIrradiance *= snEnvD / max(envMapIntensity, 1e-4);   // the room's fill: the same for every fabric (only its reflection follows the card)
   #endif`);
   if (ao) f = f.replace('#include <color_fragment>', `#include <color_fragment>
-  if (snSeeK > 0.0 && vCz > -50.0 && vSnC != vec3(0.0)) { vec3 od = vSnP - vSnC; float t0 = length(od); od /= max(t0, 1e-5); float sh = 0.0;   // thin, unlined cloth: her leg behind it shows as a faint shadow (one layer, no cut-out)
-    for (int i = 0; i < 4; i++) { vec3 a = snLegA[i], u = snLegB[i] - a, w = vSnC - a; float A = dot(u, u), Bv = dot(u, od), E = dot(od, w), D = dot(u, w), den = A - Bv * Bv;
+  if (snSeeK > 0.0 && vCz > -50.0) { vec3 od = vSnP - snCam; float t0 = length(od); od /= max(t0, 1e-5); float sh = 0.0;   // thin, unlined cloth: her leg behind it shows as a faint shadow (one layer, no cut-out)
+    if (vSnP.y < snLegTop || od.y < 0.0)   // part 3 (speed): above her legs, an eye ray that rises behind the cloth can never reach them
+    for (int i = 0; i < 4; i++) { vec3 a = snLegA[i], u = snLegB[i] - a, w = snCam - a; float A = dot(u, u), Bv = dot(u, od), E = dot(od, w), D = dot(u, w), den = A - Bv * Bv;
       float sg = den > 1e-8 ? clamp((D - E * Bv) / den, 0.0, 1.0) : 0.0, t = max(t0 + 0.002, sg * Bv - E); sg = clamp((D + t * Bv) / max(A, 1e-8), 0.0, 1.0);
       vec3 q = w + t * od - sg * u; sh = max(sh, 1.0 - smoothstep(0.65, 1.15, length(q) / snLegR[i])); }
     diffuseColor.rgb *= 1.0 - snSeeK * sh; }`);

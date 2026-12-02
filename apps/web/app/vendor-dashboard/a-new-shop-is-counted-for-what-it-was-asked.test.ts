@@ -45,8 +45,10 @@ const code = (rel: string) => stripComments(readFileSync(join(WEB, rel), 'utf8')
 // rule below are unchanged.
 test('1 · "In business since" is asked ONCE on the sign-up door (Check your shop), with Your details’ own box', () => {
   const wizard = code('app/open-shop/_components/open-shop-wizard.tsx');
-  const at = wizard.indexOf('data-onboarding-fact="since"');
+  // 🔁 2026-12-01 (two steps): the year is a box on step 1, "Your shop" — no longer a Check-your-shop sheet.
+  const at = wizard.indexOf('id="open-shop-in_business_since_year"');
   assert.ok(at > 0, 'the year is off the sign-up door again — every new shop opens held');
+  assert.ok(at > wizard.indexOf('data-open-shop-page="shop"') && at < wizard.indexOf('data-open-shop-page="account"'), 'the year left step 1');
   assert.equal((wizard.match(/<InBusinessSinceInput\b/g) ?? []).length, 1, 'the door asks the year more than once');
   assert.doesNotMatch(wizard, /sinceChoices/, 'a second, hand-made year control on the door');
 
@@ -114,9 +116,12 @@ test('2 · the logo is the second first step, out of "fields left" — and, sinc
     assert.match(code(rel), /verificationSubmitMissing\(\{/, `${rel} stopped calling the one submit gate`);
     assert.doesNotMatch(code(rel), /verificationSubmitMissing\(\{[^}]*(?:profileComplete|onlyLogoMissing)/, `${rel} feeds the business profile into the submit gate again`);
   }
-  for (const rel of ['app/vendor-dashboard/shop/page.tsx', 'app/vendor-dashboard/profile/details-data.ts']) {
+  for (const rel of ['app/vendor-dashboard/profile/details-data.ts']) {
     assert.match(code(rel), /fieldsLeft: profileGaps\(/, `${rel} counts "fields left" its own way`);
   }
+  // Five tabs (1 Dec 2026): the Shop face counts nothing — each gap is a dashed slot of its own, and the logo's gap is
+  // the dashed logo circle itself, so no "fields left" number is drawn there.
+  assert.doesNotMatch(code('app/vendor-dashboard/shop/page.tsx') + code('app/vendor-dashboard/shop/_components/shop-cover.tsx'), /fieldsLeft/, 'the Shop face counts "fields left" its own way');
 });
 
 /* ─── 3 · ONE DOCUMENT COUNT ────────────────────────────────────────────── */

@@ -32,10 +32,13 @@ export function AccountBarSlot({
   tabs,
   boundary,
   hasShop = false,
+  asking = null,
 }: {
   tabs: readonly AccountBarTab[];
   boundary?: ShellBoundary;
   hasShop?: boolean;
+  /** People waiting on you — the People tab's mark (my_home_simpler 2 Dec 2026, frame 7). null = not read. */
+  asking?: number | null;
 }) {
-  return <AccountBottomNav tabs={tabs} boundary={boundary} hasShop={hasShop} />;
+  return <AccountBottomNav tabs={tabs} boundary={boundary} hasShop={hasShop} asking={asking} />;
 }

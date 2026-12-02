@@ -21,8 +21,6 @@ app/admin/accounts/_surfaces/users-surface.tsx  # fold
 app/admin/categories/_components/what-couples-choose.tsx  # fold
 app/admin/pricing/_components/catalog-editor.tsx  # menu-like
 app/admin/queues/_components/queues-triage-feed.tsx  # menu-like
-app/dashboard/(launcher)/_components/year-moments-list.tsx  # fold
-app/(hub)/dashboard/page.tsx  # menu-like
 app/dashboard/[eventId]/_components/event-rail-context.tsx  # menu-like
 app/dashboard/[eventId]/_components/expand-card.tsx  # menu-like
 app/dashboard/[eventId]/details/_components/people-with-access.tsx  # menu-like

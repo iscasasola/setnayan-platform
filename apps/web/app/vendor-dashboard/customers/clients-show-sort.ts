@@ -18,15 +18,24 @@
  */
 import { CUSTOMER_LANES, clientFilingDate, type CustomerLane, type PipelineCustomer } from '@/lib/vendor-customer-pipeline';
 
+/**
+ * 🗂 FIVE TABS (owner 1 Dec 2026, drawing `supplier_five_tabs_2026-12-01` clients-show): every filter the old face drew
+ * lives here now — the tiles (Asked · Booked · To collect · Overdue · Unread), Done, and three lists that were folds or
+ * another tab's section: Archived (the "Archived and closed chats" fold), Notes kept (the "Kept notes" fold) and
+ * Coordinating (Today's "Events you run"). Schedules (the meetings still to come) keeps its row: it has no other home.
+ */
 export const CLIENTS_SHOW = [
   { key: 'all', label: 'All' },
   { key: 'asking', label: 'Asked' },
   { key: 'booked', label: 'Booked' },
   { key: 'done', label: 'Done' },
-  { key: 'schedules', label: 'Schedules' },
   { key: 'collect', label: 'To collect' },
   { key: 'overdue', label: 'Overdue' },
   { key: 'unread', label: 'Unread' },
+  { key: 'archived', label: 'Archived' },
+  { key: 'notes', label: 'Notes kept' },
+  { key: 'coordinating', label: 'Coordinating' },
+  { key: 'schedules', label: 'Schedules' },
 ] as const;
 export type ClientsShow = (typeof CLIENTS_SHOW)[number]['key'];
 
@@ -40,6 +49,7 @@ export const CLIENTS_STATUS: readonly { key: CustomerLane; label: string }[] = [
 ];
 
 export const CLIENTS_GROUP = [
+  { key: 'month', label: 'Date' },
   { key: 'status', label: 'Status' },
   { key: 'day', label: 'Day' },
   { key: 'seat', label: 'Handled by' },
@@ -49,18 +59,60 @@ export const CLIENTS_GROUP = [
 ] as const;
 export type ClientsGroup = (typeof CLIENTS_GROUP)[number]['key'];
 /**
- * 🗓 THE PLAIN LIST IS DAY-HEADED (Build 2 row #43a/e, v113 `GR.ev='Day'`): one Clients screen — the month, the tiles, then
- * every client under its day ("SUN 8 NOV"), the coming days first. Status (the lanes, no headings) is a Group by choice.
+ * 🗓 THE PLAIN LIST IS ONE LIST BY DATE (five tabs, owner 1 Dec 2026): This week · <Month> · … · No date yet · Earlier,
+ * the coming days first (`clientDateHead`). Day ("SUN 8 NOV", v113) and Status stay Group by choices.
  */
-export const DEFAULT_CLIENTS_GROUP: ClientsGroup = 'day';
+export const DEFAULT_CLIENTS_GROUP: ClientsGroup = 'month';
 
 export const CLIENTS_SORT = [
+  { key: 'soon', label: 'Soonest first' },
   { key: 'waiting', label: 'Waiting first' },
   { key: 'date', label: 'Event date' },
   { key: 'newest', label: 'Newest message' },
   { key: 'name', label: 'Name' },
 ] as const;
 export type ClientsSort = (typeof CLIENTS_SORT)[number]['key'];
+export const DEFAULT_CLIENTS_SORT: ClientsSort = 'soon';
+
+/**
+ * 📅 FROM DATE (five tabs): `?from=YYYY-MM-DD` — the list shows from that day onward. Written by Show and sort's From
+ * date row (the one date sheet) and by the month sheet's "Show clients from <date>".
+ */
+export const CLIENTS_FROM_PARAM = 'from';
+/** "See the month" in Show and sort opens THE month sheet — the same one as the thumb row's calendar button. */
+export const CLIENTS_MONTH_EVENT = 'customers:month';
+
+/** The heading a client sits under on the plain list. */
+export function clientDateHead(date: string | null, today: string): string {
+  if (!date) return 'No date yet';
+  if (date < today) return 'Earlier';
+  if (date < addDays(today, 7)) return 'This week';
+  const name = MONTH_NAMES[Number(date.slice(5, 7)) - 1] ?? date.slice(0, 7);
+  return date.slice(0, 4) === today.slice(0, 4) ? name : `${name} ${date.slice(0, 4)}`;
+}
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+function addDays(iso: string, n: number): string {
+  return new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+}
+
+/**
+ * 🏷 A CLIENT'S ONE STATUS WORD (drawing clients: Asked · Booked · To collect · Overdue · Done). The lane says asked,
+ * booked or done; Money's own badges (`moneyBadge` — Overdue, Due today, Due soon) say a booked client owes now.
+ */
+export type ClientStatus = 'asked' | 'booked' | 'collect' | 'overdue' | 'done';
+export const CLIENT_STATUS_WORD: Readonly<Record<ClientStatus, string>> = {
+  asked: 'Asked',
+  booked: 'Booked',
+  collect: 'To collect',
+  overdue: 'Overdue',
+  done: 'Done',
+};
+export function clientStatusOf(lane: CustomerLane, money: { overdue: boolean; collect: boolean }): ClientStatus {
+  if (lane !== 'booked' && lane !== 'finished') return 'asked';
+  if (money.overdue) return 'overdue';
+  if (money.collect) return 'collect';
+  return lane === 'booked' ? 'booked' : 'done';
+}
 
 /** The pinned row hears a Show pick on this, and says what it shows on the other (`CustomersPin`). */
 export const CLIENTS_SHOW_EVENT = 'customers:show';
@@ -109,6 +161,8 @@ export type ClientsChoice = {
   who: string | null;
   group: ClientsGroup;
   sort: ClientsSort;
+  /** `?from=` — the list from this day onward (null = every day). */
+  from: string | null;
 };
 
 const one = (v: string | string[] | undefined): string => (typeof v === 'string' ? v : Array.isArray(v) ? (v[0] ?? '') : '');
@@ -117,19 +171,21 @@ export function clientsChoiceOf(sp: Record<string, string | string[] | undefined
   const st = one(sp.st);
   const group = one(sp.group);
   const sort = one(sp.sort);
+  const from = one(sp.from);
   return {
     svc: one(sp.svc) || null,
     st: (CUSTOMER_LANES as readonly string[]).includes(st) ? (st as CustomerLane) : null,
     client: one(sp.client) || null,
     who: one(sp.who) || null,
     group: CLIENTS_GROUP.some((g) => g.key === group) ? (group as ClientsGroup) : DEFAULT_CLIENTS_GROUP,
-    sort: CLIENTS_SORT.some((s) => s.key === sort) ? (sort as ClientsSort) : 'waiting',
+    sort: CLIENTS_SORT.some((s) => s.key === sort) ? (sort as ClientsSort) : DEFAULT_CLIENTS_SORT,
+    from: /^\d{4}-\d{2}-\d{2}$/.test(from) ? from : null,
   };
 }
 
 /** How many choices differ from the plain list ("· N applied"). An agent's own seat is not a choice they made. */
 export function clientsChoiceApplied(c: ClientsChoice, agent: boolean): number {
-  return [c.svc, c.st, c.client, agent ? null : c.who, c.group !== DEFAULT_CLIENTS_GROUP ? 1 : null, c.sort !== 'waiting' ? 1 : null].filter(
+  return [c.svc, c.st, c.client, agent ? null : c.who, c.group !== DEFAULT_CLIENTS_GROUP ? 1 : null, c.sort !== DEFAULT_CLIENTS_SORT ? 1 : null, c.from].filter(
     (v) => v !== null,
   ).length;
 }
@@ -142,7 +198,8 @@ export function clientsChoiceParams(c: ClientsChoice): [string, string][] {
   if (c.client) out.push(['client', c.client]);
   if (c.who) out.push(['who', c.who]);
   if (c.group !== DEFAULT_CLIENTS_GROUP) out.push(['group', c.group]);
-  if (c.sort !== 'waiting') out.push(['sort', c.sort]);
+  if (c.sort !== DEFAULT_CLIENTS_SORT) out.push(['sort', c.sort]);
+  if (c.from) out.push([CLIENTS_FROM_PARAM, c.from]);
   return out;
 }
 
@@ -175,6 +232,10 @@ export function narrowClients<R extends PipelineCustomer>(rows: readonly R[], c:
     if (c.svc && ctx.serviceOf(r.eventId) !== c.svc) return false;
     if (c.st && r.lane !== c.st) return false;
     if (c.client && r.eventId !== c.client) return false;
+    if (c.from) {
+      const d = clientFilingDate(r);
+      if (!d || d < c.from) return false;
+    }
     if (seat) {
       const seats = ctx.seatsOf(r.eventId);
       if (seat === NO_SEAT ? seats.length > 0 : !seats.includes(seat)) return false;
@@ -186,10 +247,11 @@ export function narrowClients<R extends PipelineCustomer>(rows: readonly R[], c:
 /** The heading a row sits under for a Group by (Status draws the shipped list — no headings of its own). */
 export function groupKeyOf(
   group: ClientsGroup,
-  ctx: Pick<ClientsContext, 'seatsOf'>,
+  ctx: Pick<ClientsContext, 'seatsOf' | 'today'>,
   seatName: (id: string) => string,
   where?: { branchOf: (eventId: string) => string | null; cardOf: (eventId: string) => string | null },
 ): ((r: PipelineCustomer) => string) | null {
+  if (group === 'month') return (r) => clientDateHead(clientFilingDate(r), ctx.today ?? '0000-00-00');
   if (group === 'day') return (r) => clientFilingDate(r) ?? 'No date yet';
   if (group === 'branch') return (r) => where?.branchOf(r.eventId) ?? 'No card yet';
   if (group === 'card') return (r) => where?.cardOf(r.eventId) ?? 'No card yet';
@@ -207,7 +269,20 @@ export function groupKeyOf(
  */
 export function orderClients<R extends PipelineCustomer>(rows: readonly R[], c: ClientsChoice, ctx: ClientsContext, groupKey: ((r: PipelineCustomer) => string) | null): R[] {
   const at = new Map(rows.map((r, i) => [r, i]));
+  const today = ctx.today ?? '0000-00-00';
+  /** Soonest first: the coming days in date order, then no date, then the days gone by, newest first. */
+  const soon = (a: R, b: R): number => {
+    const da = clientFilingDate(a);
+    const db = clientFilingDate(b);
+    const bucket = (d: string | null) => (d === null ? 1 : d < today ? 2 : 0);
+    const ba = bucket(da);
+    const bb = bucket(db);
+    if (ba !== bb) return ba - bb;
+    if (da === null || db === null) return at.get(a)! - at.get(b)!;
+    return (ba === 2 ? db.localeCompare(da) : da.localeCompare(db)) || at.get(a)! - at.get(b)!;
+  };
   const within = (a: R, b: R): number => {
+    if (c.sort === 'soon') return soon(a, b);
     if (c.sort === 'date') return (clientFilingDate(a) ?? '9999').localeCompare(clientFilingDate(b) ?? '9999') || at.get(a)! - at.get(b)!;
     if (c.sort === 'name') return a.title.localeCompare(b.title) || at.get(a)! - at.get(b)!;
     if (c.sort === 'newest') return (ctx.lastActivity(b.eventId) ?? '').localeCompare(ctx.lastActivity(a.eventId) ?? '') || at.get(a)! - at.get(b)!;
@@ -215,6 +290,16 @@ export function orderClients<R extends PipelineCustomer>(rows: readonly R[], c: 
   };
   if (!groupKey) return [...rows].sort(within);
   const key = (r: R) => groupKey(r);
+  // Date headings (This week · December · … · Earlier) follow the days themselves: the headings take the order the
+  // soonest-first list meets them, and each keeps its rows in the Sort's order.
+  if (c.group === 'month') {
+    const firstAt = new Map<string, number>();
+    [...rows].sort(soon).forEach((r, i) => {
+      const k = key(r);
+      if (!firstAt.has(k)) firstAt.set(k, i);
+    });
+    return [...rows].sort((a, b) => firstAt.get(key(a))! - firstAt.get(key(b))! || within(a, b));
+  }
   // Days in date order (no date last); other headings in name order.
   // Day: the coming days first (soonest on top, v113 `x.d>=NOWD`), then "No date yet", then days gone by, newest first —
   // a finished event never heads the list above tomorrow's.

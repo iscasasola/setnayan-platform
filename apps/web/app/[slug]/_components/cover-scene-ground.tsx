@@ -28,7 +28,14 @@ export const COVER_SCENE_CREAM_VARS = {
 export function CoverSceneGround({ layer }: { layer: CoverSceneLayer }) {
   return (
     <div aria-hidden data-cover-scene-ground={layer.shape} className="pointer-events-none absolute -top-[var(--cover-scene-pad,0px)] bottom-0 left-1/2 -z-10 w-screen max-w-[100vw] -translate-x-1/2">
-      <div className={`absolute inset-0 ${COVER_SCENE_FULL}`} style={layer.css ? { background: layer.css } : undefined}>
+      {/* 🖼 A CLIP THAT DREW NOTHING (owner screenshot 2 Dec 2026, #72): with no still under it, the veil over an empty
+          clip was a flat grey box. The clip steps aside (`data-clip-failed`, `SceneClip`) and, where the words are in the
+          page's own ink, the veil goes with it — the cover falls back to the event's own look. A cream (paper-ink) cover
+          keeps its veil: its words need the dark under them. */}
+      <div
+        className={`absolute inset-0 ${COVER_SCENE_FULL}${layer.tone === 'cream' ? '' : ' [&:has([data-clip-failed])>:is([data-cover-scene-shade],[data-cover-scene-scrim])]:hidden'}`}
+        style={layer.css ? { background: layer.css } : undefined}
+      >
         {layer.still ? (
           <div
             className="absolute inset-0 bg-cover bg-center"

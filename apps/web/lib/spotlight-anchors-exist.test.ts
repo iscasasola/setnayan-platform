@@ -95,7 +95,8 @@ test('each `tour` prop a home hands on is stamped as a real data-tour (2026-10-2
     [join('components', 'action-button.tsx'), /data-tour=\{(?:props|p)\.tour\}/],
     // 📌 the shared pinned row's doors (People's counts, 2026-10-28) — handed on by People's row.
     [join('app', '_components', 'pinned-row', 'pinned-row.tsx'), /data-tour=\{doorsTour\}/],
-    [join('app', 'dashboard', '(account)', 'people', '_components', 'people-pinned-row.tsx'), /doorsTour=\{tour\}/],
+    // 🔁 2 Dec 2026 (MY HOME SIMPLER): People's count sits in the page top now — stamped on the count itself.
+    [join('app', 'dashboard', '(account)', 'people', '_components', 'people-pinned-row.tsx'), /data-people-pin=\{face\} data-tour=\{tour\}/],
   ];
   for (const [f, re] of hops) {
     const src = SOURCES.find((x) => x.f === f)?.src;
@@ -114,11 +115,16 @@ test('bar tabs carry tab-<last path segment>, and every tab step names a real ta
   assert.match(nav.src, /data-tour=\{tabTourToken\(item\.href\)\}/, 'the bar no longer stamps its tabs');
   const tabs = steps.filter(({ s }) => s.anchor.startsWith('tab-')).map(({ s }) => s.anchor.slice(4));
   assert.ok(tabs.length >= 4, 'expected the guests / vendors / shop / customers tab steps');
-  // + the account bar (Events · People · Shop · Memories · Discover since 2026-11-11 — `customer_account_bar_v2`, owner 2026-10-22/25).
+  // + the account bar (Home · People · Memories · Discover since 2 Dec 2026 — `customer_account_bar_v2`).
   const menus = SOURCES.filter(({ f }) => /customer-menu\.ts$|vendor-bottom-nav\.tsx$|account-bottom-nav\.tsx$/.test(f)).map(({ src }) => src).join('\n');
   for (const seg of tabs) {
     // A tab's token ignores its query (`/dashboard?hub=1` → tab-dashboard), as `tabTourToken` does.
-    const href = seg === 'vendor-dashboard' ? /['"`]\/vendor-dashboard['"`]/ : new RegExp(`/${seg}(?:\\?[^'"\`]*)?['"\`]`);
+    // My Home's People and Memories tabs share `/dashboard` and are named by `?seg=` (2 Dec 2026) — their address is the
+    // `PEOPLE_HOME` / `MEMORIES_HOME` door, which `tabTourToken` reads as tab-people / tab-memories.
+    const href =
+      seg === 'vendor-dashboard'
+        ? /['"`]\/vendor-dashboard['"`]/
+        : new RegExp(`/${seg}(?:\\?[^'"\`]*)?['"\`]|\\b${seg.toUpperCase()}_HOME\\b`);
     assert.match(menus, href, `no bar tab has an address ending in /${seg} — the tab-${seg} step would never light`);
   }
 });
@@ -148,7 +154,7 @@ test('the spotlight never draws the old centred card', () => {
  */
 const ANCHOR_HOME: Record<string, string | string[]> = {
   // (16 Nov 2026, W1-B14) the seven supplier page tours were retired; their stops left this map with them.
-  'create-event': 'app/(hub)/dashboard/page.tsx',
+  'create-event': 'app/dashboard/(launcher)/_components/unihome.tsx',
   'home-tiles': 'app/dashboard/[eventId]/_components/home-control-row.tsx',
   'guests-add': 'app/dashboard/[eventId]/guests/_components/guests-screen.tsx',
   'guests-setup': 'app/dashboard/[eventId]/guests/_components/guests-screen.tsx',
@@ -163,8 +169,7 @@ const ANCHOR_HOME: Record<string, string | string[]> = {
   'shop-logo': 'app/vendor-dashboard/shop/_components/shop-cover.tsx',
   'shop-cover-photo': 'app/vendor-dashboard/shop/_components/shop-cover.tsx',
   'shop-gear': 'app/vendor-dashboard/shop/_components/shop-cover.tsx',
-  'shop-services': 'app/vendor-dashboard/shop/page.tsx',
-  'shop-your-page': 'app/vendor-dashboard/shop/_components/shop-settings-rows.tsx',
+  'shop-your-page': 'app/vendor-dashboard/settings/settings-view.tsx',
   'shop-page-list': 'app/vendor-dashboard/website/_components/page-parts.tsx',
   'customers-list': 'app/vendor-dashboard/customers/_components/customers-roster.tsx',
   'customers-event': 'app/vendor-dashboard/customers/_components/customers-roster.tsx',
@@ -201,10 +206,10 @@ const ANCHOR_HOME: Record<string, string | string[]> = {
   'people-loved-ones': 'app/dashboard/(account)/people/_components/people-roster-view.tsx',
   'people-view': 'app/dashboard/(account)/people/_components/people-roster-view.tsx',
   'people-find': 'app/dashboard/(account)/people/_components/find-or-invite.tsx',
-  'events-planning': 'app/(hub)/dashboard/page.tsx',
-  // 🏠 Home's sections (owner 11 Nov 2026, "HOME IS THE PROFILE") — the `customer_account_bar_v2` stop.
-  'home-segments': 'app/dashboard/(launcher)/_components/home-pin.tsx',
-  'events-worth': 'app/(hub)/dashboard/page.tsx',
+  // 🏠 Simpler My Home (2 Dec 2026): the board is gone; the Yours list's head is the stop, and Worth planning's own
+  // stop (`events-worth`) retired with its shelf — it lives in the Show & sort sheet now.
+  'events-planning': 'app/dashboard/(launcher)/_components/yours-list.tsx',
+  // ↪ 'home-segments' left 2 Dec 2026 (MY HOME SIMPLER): the account-bar tour walks the four tabs, not the retired "Events ▾".
   'account-avatar': 'app/_components/account-switcher/account-switcher.tsx',
   'guests-views': 'app/dashboard/[eventId]/guests/_components/guests-screen.tsx',
   'guests-counts': 'app/dashboard/[eventId]/guests/_components/guests-screen.tsx',
@@ -218,10 +223,9 @@ const ANCHOR_HOME: Record<string, string | string[]> = {
   'library-show': 'app/dashboard/(account)/library/_components/memories-thumb.tsx',
   'library-search': 'app/dashboard/(account)/library/_components/memories-thumb.tsx',
   'supplier-messages': 'app/vendor-dashboard/layout.tsx',
-  'today-coming-up': 'app/vendor-dashboard/_components/supplier-today-first-screen.tsx',
-  'today-shop': 'app/vendor-dashboard/_components/supplier-today-first-screen.tsx',
-  // A new shop's "Get your shop live" — the first stop of the tour after step 6 (7 Nov 2026).
-  'today-setup': 'app/vendor-dashboard/_components/supplier-setup-folds.tsx',
+  // Five tabs (owner 1 Dec 2026): Today is one list — its one frame is the stop (Coming up, the Shop row and the
+  // setup folds left Today; the setup steps are rows on this list).
+  'today-needs': 'app/vendor-dashboard/_components/supplier-today-first-screen.tsx',
   'camera-credits': 'app/papic/guest/_components/papic-guest-capture.tsx',
   'camera-challenge': 'app/papic/guest/_components/papic-guest-capture.tsx',
   'camera-mode': 'app/papic/guest/_components/papic-guest-capture.tsx',

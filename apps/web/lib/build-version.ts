@@ -191,7 +191,13 @@ export function staleTabAction(input: {
 export const MODAL_LAYER = '[aria-modal="true"]';
 /** The guest send-run screen (owner ruling 10, 17 Nov): fixed over everything at z 110, and not aria-modal. */
 export const SEND_RUN_LAYER = '[data-send-run]';
-export const LAYER_OVER_THE_PAGE = `${MODAL_LAYER}, [data-chat-takeover], ${SEND_RUN_LAYER}`;
+/**
+ * The Event Hub Maker (owner screenshots 2 Dec 2026, #72): a full-screen editor fixed under the app's top bar, with the
+ * page's scroll locked. In the flow the notice was pushed under the sticky top bar — a cut strip above the header, and
+ * its orange Reload blurred through the bar as a peach blob. The Maker counts as a layer, so the notice is lifted whole.
+ */
+export const MAKER_LAYER = '[data-maker-shell]';
+export const LAYER_OVER_THE_PAGE = `${MODAL_LAYER}, [data-chat-takeover], ${SEND_RUN_LAYER}, ${MAKER_LAYER}`;
 /** The chat thread's own head band (‹ back · the name): the lifted notice sits BELOW it, never over it (ruling 9). */
 export const THREAD_HEAD = '[data-chat-thread-head]';
 /** The attributes whose change can open or close such a layer without a node being added or removed. */

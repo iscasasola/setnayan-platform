@@ -48,7 +48,9 @@ test('(3) the short form: four things first, the rest under More options IN THE 
   /* More options opens inside the one form: the price row is never unmounted or re-asked by opening it. */
   assert.ok(more > formOpen && more < formClose, 'More options left the card’s form — what was typed would be lost');
   assert.doesNotMatch(src, /hidden=\{!isEdit\} className=\{isEdit \? TOPIC/, 'More options is hidden again while a card is made');
-  assert.match(src, /title=\{isEdit \? 'More settings' : 'More options'\}/);
+  /* 🏷 One name for one control (screenshot fixes, 2 Dec 2026): "More settings", the supplier side's word, on a new card too. */
+  assert.match(src, /title="More settings"/);
+  assert.doesNotMatch(src, /'More options'/, 'the fold is named two ways again');
   for (const k of ['specialties', 'extras', 'gift']) {
     const at = src.search(new RegExp(`(?<!\\[)data-maker-row="${k}"`));
     assert.ok(at > more && at < formClose, `${k} is not under More options in the card’s form`);

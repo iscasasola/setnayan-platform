@@ -69,8 +69,10 @@ test('3 · Shop mounts the door (Today has none since v3); the Cover and Logo sh
   // so it has no hero Upload any more. The rule this file holds — no Upload door goes to a page — now means Today
   // mounts NO upload door at all (test 1 still walks every door that is left); Shop and Portfolio keep the picker.
   assert.doesNotMatch(read('app/vendor-dashboard/page.tsx'), /PortfolioUploadDoor|collections\/upload/, 'Today grew an Upload door again — it has no hero photo to upload to');
-  assert.match(read('app/vendor-dashboard/shop/_components/shop-cover.tsx'), /<PortfolioUploadDoor\b/, 'Shop’s hero Upload is not the picker');
-  const page = read('app/vendor-dashboard/shop/page.tsx');
+  // RE-AIMED (five tabs, 1 Dec 2026): the face has no hero Upload — an empty cover is a dashed slot opening the Cover
+  // menu, whose Upload IS the picker (held below). Both menus are drawn by the face itself.
+  const page = read('app/vendor-dashboard/shop/_components/shop-cover.tsx');
+  assert.doesNotMatch(page, /href=\{?['"`][^'"`]*collections\/upload/, 'a face Upload goes to a page');
   assert.match(page, /<CoverPhotoMenu\b/);
   assert.match(page, /<LogoPhotoMenu\b/);
   const menus = read('app/vendor-dashboard/shop/_components/photo-menus.tsx');

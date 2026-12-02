@@ -21,7 +21,6 @@ import { ChannelLink } from './front-door-feed';
 import { DiscoverEventCover, coverPrintsTheName } from './discover-event-cover';
 
 function relationText(card: Card): string | null {
-  if (card.relation === 'you') return 'Your event';
   if (card.relation === 'connected') return 'Connected';
   if (card.relation === 'follow') return 'You follow them';
   return null;
@@ -37,7 +36,7 @@ export function DiscoverEventCard({ card }: { card: Card }) {
     <div className="fd-item" data-discover-card>
       <DiscoverEventCover card={card} />
       <div className="fd-imeta">
-        {/* 📷 The host's photo when the loader allowed one (`hostPhotoRef`: your own event, or a public profile — the
+        {/* 📷 The host's photo when the loader allowed one (`hostPhotoRef`: a public profile — the
             "People to follow" consent; owner 10 Nov), else initials. A plain <img>: the address is presigned. */}
         {card.hostPhotoUrl ? (
           <span className="fd-ava fd-ava-photo" aria-hidden="true">

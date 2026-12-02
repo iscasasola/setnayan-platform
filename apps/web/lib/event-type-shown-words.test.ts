@@ -43,8 +43,9 @@ test('Discover: the Occasion filter and the Event stories pick both show the ros
   assert.doesNotMatch(src, /(?<!eventTypeShownWords\()\b(shelfOccasions|storyOccasions)\.map\(/, 'a roster reaches a picker without the house words');
 });
 
-test('the supplier door uses the same rule (one rule, not two copies of it)', () => {
-  const src = read('app/open-shop/_components/event-tiles.tsx');
-  assert.match(src, /return eventTypeShownWords\(options\)/);
+// 🔁 2026-12-01: the two-step supplier door draws no event words (it posts every event, ticked), so its tiles were
+// deleted; the rule's only door-side job is gone. Guard that no copy of the word came back there.
+test('the supplier door types no copy of the word (one rule, not two copies of it)', () => {
+  const src = read('app/open-shop/_components/open-shop-wizard.tsx');
   assert.doesNotMatch(src, /'Other events'/, 'the supplier door typed its own copy of the word');
 });

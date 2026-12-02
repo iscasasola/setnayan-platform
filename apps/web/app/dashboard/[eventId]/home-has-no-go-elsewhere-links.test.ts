@@ -10,6 +10,11 @@
  * row's tiles and cards are doors BY RULING ("the upper parts are the ones that open to another page"), and the
  * Event Hub card carries the owner's own second button, "Edit in Maker" (24 Oct: *"Event Hub Maker / Event Hub itself,
  * two buttons"*) — the one "Edit in" this guard allows, by name.
+ *
+ * RE-AIMED 1 Dec 2026 (owner, *"Approve it"* on the simpler event dashboard, drawing
+ * `prototypes/event_dashboard_simpler_2026-12-01/` T1): Today is the name strip, the number line and the list. The
+ * number line's three words are doors to their own page (`hc-ecard-num`, words + figure, like the countdown was); the
+ * Event Hub widget — and its "Edit in Maker" — LEFT Today, so the Maker door is checked where the widget is mounted.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -19,7 +24,7 @@ import { fileURLToPath } from 'node:url';
 import { stripComments } from '@/lib/strip-comments';
 import { pickHomeNext, type HomeNextInput } from '@/lib/home-first-screen';
 import { fixtureControl, fixtureControlUnread } from '@/lib/home-control-fixture';
-import { drawHome, loadHome } from './home-render.harness';
+import { drawBoard, drawHome, loadHome } from './home-render.harness';
 
 test.before(loadHome);
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -56,8 +61,10 @@ test('no arrow link copy on the rendered Home — read, failed, and every Today'
       assert.doesNotMatch(words(html), ARROWS, `${pickHomeNext(k).kind}${unread ? ' (unread)' : ''}: a go-elsewhere arrow`);
     }
   }
-  // The Maker door is on the Event Hub widget and nowhere else.
-  const html = draw(false);
+  // Today draws no Maker door at all (the Event Hub widget left it) …
+  assert.doesNotMatch(draw(false), /aria-label="(?:Edit in )?Maker"/, 'a Maker door is back on Today');
+  // … and where the widget is mounted, the Maker door is on the Event Hub widget and nowhere else.
+  const html = drawBoard({ control: fixtureControl('e1', { next: pickHomeNext(READ) }) });
   // ONCE, on the board's Event Hub card ("Edit in Maker") — since 23 Nov 2026 (owner, v5 drawing in the website look)
   // the board's cards are the ONE copy at every width; the phone tile's pen and the md card's copy are retired. It sits
   // on the Event Hub widget, which the loop below holds.
@@ -85,13 +92,14 @@ test('every control on the Home is a button with icon + word, or a widget door',
   // The widgets are whole-tile / whole-card doors; their tiny actions and dots are named; everything else is an
   // ActionButton (class "ab …") with its word in aria-label. The ⓘ is InfoTip's own button.
   const plain = tags.filter(
-    (t) => !/class="ab |class="hc-door"|class="hc-card-door"|class="hc-fig|class="hc-li"|class="hc-pay hc-more|class="hc-tiny|class="hc-dot|class="hc-today|class="home-tile|class="home-card|class="hc-ecard-cd"|class="hc-todo-words"|class="hc-todoline"|class="hc-memline"|class="et-open |class="et-link |class="et-more |class="et-unread |aria-label="About /.test(t),
+    (t) => !/class="ab |class="hc-door"|class="hc-card-door"|class="hc-fig|class="hc-li"|class="hc-pay hc-more|class="hc-tiny|class="hc-dot|class="hc-today|class="home-tile|class="home-card|class="hc-ecard-cd"|class="hc-ecard-num"|class="hc-todo-words"|class="hc-todoline"|class="hc-memline"|class="et-open |class="et-link |class="et-more |class="et-unread |aria-label="About /.test(t),
   );
   // ☀ RE-AIMED 20 Nov 2026 (Event Today, Focus shape — owner: "run like the Focus of Admin and Today of Suppliers"):
   // the To do rows became the one list's rows. A row's own press (`et-open`) opens it as a card where it sits — not a
   // door elsewhere; `et-more` is the plan's own row, `et-unread` a read that failed, `et-link` the open card's links.
   // 🎴 Home redraw 2026-11-02: the card's countdown (named), and the house list rows — the To do rows, its closing
   // line and the Memories line — words + › (`HomeCardRow`'s shape), each a door to its own page.
+  // 🔢 1 Dec 2026: the mast's number line — "51 days · 96 coming · ₱44,550 to pay", each its own page's door.
   assert.deepEqual(plain, [], 'a control that is neither an ActionButton nor a Home widget door');
   for (const t of tags.filter((x) => /class="(ab |hc-door|hc-card-door|hc-tiny|hc-dot|hc-today|hc-ecard-cd)/.test(x))) assert.match(t, /aria-label="[^"]+"/, `an unnamed control: ${t}`);
 });

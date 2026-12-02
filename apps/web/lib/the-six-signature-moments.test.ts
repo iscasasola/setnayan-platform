@@ -297,7 +297,9 @@ test('what the six share — loaded once, one stagger, each on its shipped scree
     ['app/dashboard/[eventId]/website/_components/hub-draft-bar.tsx', /outcome\.kind === 'live' \? <MakerGoLive /],
     ['app/dashboard/[eventId]/_components/home-control-row.tsx', /<ReplyArrives eventId=\{.+?\} coming=\{g\.coming\}><Count value=\{g\.coming\}/],
     ['app/dashboard/[eventId]/_components/home-tile.tsx', /face\.id === 'guests-coming' && face\.count\) \{\s*return \(\s*<ReplyArrives eventId=\{`tile:/],
-    ['app/dashboard/[eventId]/_components/home-cover-band.tsx', /<DayTurns eventId=\{countdown\.turnFor\} days=\{countdown\.days\}><Count value=\{countdown\.days\} id="home-count" \/><\/DayTurns>/],
+    // 🔢 1 Dec 2026 (simpler event dashboard, drawing T1): the countdown is the number line's "days" — Day turns still
+    // plays on it, counting under the countdown's own id.
+    ['app/dashboard/[eventId]/_components/home-cover-band.tsx', /<DayTurns eventId=\{x\.turnFor\} days=\{x\.count\.value\}><Count value=\{x\.count\.value\} format=\{x\.count\.format\} id="home-count" \/><\/DayTurns>/],
     ['app/vendor-dashboard/subscription/_components/plan-screen.tsx', /<CapizLight\s+subject=\{`shop:/],
     ['app/dashboard/[eventId]/studio/website-pro/page.tsx', /<CapizLight subject=\{`event:\$\{eventId\}`\}/],
   ];

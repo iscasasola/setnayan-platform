@@ -1,7 +1,7 @@
 /**
  * worth-planning.server.ts — "Worth planning": the days that come around for this person (birthdays, anniversaries,
- * the seasons that book out early). ONE reader, used by the full Events board's shelf (`YearMomentsStrip`) and by
- * Unihome v5's one row ("Worth planning · Mama's 60th · 4 Jun"), so the two can never name different days.
+ * the seasons that book out early). ONE reader: Home reads it for the Yours list's Show & sort › Worth planning (simpler
+ * My Home, 2 Dec 2026; the full Events board's shelf and Unihome v5's row that also read it are retired).
  *
  * Two reads in one trip: the account's own events (anchors and recurrences) and its own birthday. A refused read is
  * `readFailed: true` — the callers then say "couldn't read", never "nothing coming up".

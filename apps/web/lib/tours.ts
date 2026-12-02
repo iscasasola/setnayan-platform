@@ -1127,32 +1127,33 @@ export const TOURS: Record<TourKey, TourDefinition> = {
   customer_account_bar_v2: {
     key: 'customer_account_bar_v2',
     label: 'Your events and the account bar',
-    blurb: 'The Planning and Worth planning shelves, your Home’s sections, then Home, Discover and Switch to.',
+    blurb: 'Your events in one list, then Home, People, Memories, Discover and Switch to.',
     slides: [],
     spotlight: {
       steps: [
+        // 🏠 Simpler My Home (2 Dec 2026): the board's Planning and Worth planning shelves became ONE list, Yours; Worth
+        // planning moved inside its Show & sort sheet (drawing frame 3), so it is no longer a stop of its own.
         {
           anchor: 'events-planning',
-          title: 'Planning',
-          body: 'Every event you run or are invited to, soonest first. Tap one to open it.',
+          title: 'Yours',
+          body: 'Every event you run, help with or are invited to, soonest first. Tap one to open it. The sliders show, sort and find them.',
         },
-        {
-          anchor: 'events-worth',
-          title: 'Worth planning',
-          body: 'Birthdays and other days that come around. Nothing here is an event yet.',
-        },
-        // 🏠 HOME · DISCOVER (owner 11 Nov 2026, "HOME IS THE PROFILE"): the bar is two tabs, and Events · People ·
-        // Shop · Memories are the sections of Home — switched from the pinned row's "Events ▾" (`home-segments`; the
-        // tab row went 17 Nov 2026).
-        {
-          anchor: 'home-segments',
-          title: 'Your sections',
-          body: 'Events ▾ switches to People and Memories — and your shop, if you run one. ＋ Event starts a new one.',
-        },
+        // 🏠 HOME · PEOPLE · MEMORIES · DISCOVER (owner 2 Dec 2026, "MY HOME SIMPLER: YES TO ALL 10"): the bar's four
+        // tabs, walked in the bar's order. The retired "Events ▾" sections stop (`home-segments`) is gone with its picker.
         {
           anchor: 'tab-dashboard',
           title: 'Home',
-          body: 'This page — you, your events and your people. Inside an event, the bar changes to that event’s own.',
+          body: 'Your events and your shop, one list. Inside an event, the bar changes to that event’s own.',
+        },
+        {
+          anchor: 'tab-people',
+          title: 'People',
+          body: 'Everyone you’ve connected with, your groups and loved ones.',
+        },
+        {
+          anchor: 'tab-memories',
+          title: 'Memories',
+          body: 'Every photo from your events, kept by event.',
         },
         {
           anchor: 'tab-',
@@ -1547,7 +1548,7 @@ export const TOURS: Record<TourKey, TourDefinition> = {
   supplier_spotlight_v1: {
     key: 'supplier_spotlight_v1',
     label: 'Supplier — spotlight tour',
-    blurb: 'The four tabs: set up the shop, the page, chat and quotations with each client, and the portfolio.',
+    blurb: 'The five tabs: what to do today, chat and quotations with each client, your service cards, your page, and the portfolio.',
     slides: [],
     // 🔦 OWNER 12 NOV 2026 — the first-login tour walks the four tabs (Today · Clients · Shop · Portfolio) in the order a
     // new supplier fills them in: the set-up list, then the logo, cover photo and service cards (the ones a couple's
@@ -1557,7 +1558,8 @@ export const TOURS: Record<TourKey, TourDefinition> = {
     spotlight: {
       steps: [
         {
-          anchor: 'today-setup',
+          // Five tabs (owner 1 Dec 2026): the set-up list is rows on Today's one list.
+          anchor: 'today-needs',
           hint: 'Press Next',
           title: 'Your set-up list',
           body: 'Your shop goes live in a few steps: your name, your details, your logo, what you offer and your documents. Each one ticks itself the moment it is saved.',
@@ -1565,7 +1567,8 @@ export const TOURS: Record<TourKey, TourDefinition> = {
         {
           anchor: 'tab-shop',
           title: 'Shop is your storefront',
-          body: 'Your logo, your cover photo, your service cards and your page.',
+          // 🏷 Service cards are a tab of their own since 1 Dec 2026 (five tabs) — Shop is the page couples see.
+          body: 'Your logo, your cover photo, your page and your shop’s tools.',
           go: true,
         },
         {
@@ -1579,16 +1582,11 @@ export const TOURS: Record<TourKey, TourDefinition> = {
           body: 'The big photo at the top of your page. Tap it to pick one that shows your best work.',
         },
         {
-          anchor: 'shop-services',
-          hint: 'Press Next',
-          title: 'Your service cards',
-          body: 'One card for each thing you sell, with a photo, a price and what is included. If a couple added you to their event, what they booked is already here as your first cards — open each one, add a photo and make it yours.',
-        },
-        {
           anchor: 'shop-gear',
-          title: 'Shop settings',
-          // 🧭 Settings v2 (2026-11-13): every ⚙ opens the same full screen.
-          body: 'Your page, your plan, who helps you run the shop and your documents are all in here. Every ⚙ opens the same full screen; ✕ takes you back.',
+          title: 'Settings',
+          // 🧭 Five tabs (owner 1 Dec 2026): the Shop's Settings tile holds what you set once. The service cards stop
+          // left the Shop with the cards (they are their own tab now).
+          body: 'Your page, your papers, getting paid, notifications and who helps you are all in here.',
           go: true,
         },
         {
@@ -2042,7 +2040,7 @@ export const TOURS: Record<TourKey, TourDefinition> = {
   vendor_today_v2: {
     key: 'vendor_today_v2',
     label: 'Supplier — Today page spotlight',
-    blurb: 'Messages, the three numbers, Coming up and your shop.',
+    blurb: 'Messages and your list for today.',
     slides: [],
     spotlight: {
       steps: [
@@ -2051,20 +2049,16 @@ export const TOURS: Record<TourKey, TourDefinition> = {
           title: 'Messages',
           body: 'Every customer chat, in one place.',
         },
+        // Five tabs (owner 1 Dec 2026): Today is one list — Coming up moved to Clients, the Shop row to Shop.
         {
-          anchor: 'today-coming-up',
-          title: 'Coming up',
-          body: 'Your next booked events, from Setnayan and outside. All dates opens your month.',
-        },
-        {
-          anchor: 'today-shop',
-          title: 'Your shop',
-          body: 'Whether couples can see it yet, and how business is going.',
+          anchor: 'today-needs',
+          title: 'Your list today',
+          body: 'Only what needs you today. Done rows turn grey and stay.',
         },
       ],
       finale: {
         title: 'You’re set 🎉',
-        body: 'The Next card on top always shows the one thing waiting on you.',
+        body: 'Your list always shows what is waiting on you today.',
         button: 'Done',
       },
     },
@@ -2075,26 +2069,15 @@ export const TOURS: Record<TourKey, TourDefinition> = {
   vendor_setup_tour_v1: {
     key: 'vendor_setup_tour_v1',
     label: 'Supplier — a new shop’s Today, after the QR',
-    blurb: 'Get your shop live, Coming up, your shop, Messages and the bar.',
+    blurb: 'Get your shop live, Messages and the bar.',
     slides: [],
     spotlight: {
       steps: [
+        // Five tabs (owner 1 Dec 2026): the setup folds became rows on Today's one list; Coming up and the Shop row left.
         {
-          anchor: 'today-setup',
+          anchor: 'today-needs',
           title: 'Get your shop live',
-          body: 'Six rows — each opens right here. Any order.',
-          hint: 'Press Next',
-        },
-        {
-          anchor: 'today-coming-up',
-          title: 'Coming up',
-          body: 'Bookings land here as couples say yes.',
-          hint: 'Press Next',
-        },
-        {
-          anchor: 'today-shop',
-          title: 'Your shop',
-          body: 'Your page, your cards, your logo — what couples see.',
+          body: 'Each row opens the place that job lives. Any order. Done rows turn grey.',
           hint: 'Press Next',
         },
         {

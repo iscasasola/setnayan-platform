@@ -36,10 +36,23 @@ const STUB = join(process.cwd(), '__server_only_stub_home_render_harness__.js');
 }
 
 let Screen: typeof import('./_components/home-first-screen').HomeFirstScreen | null = null;
+type BoardParts = {
+  Services: typeof import('./_components/home-first-screen').YourServices;
+  Column: typeof import('./_components/home-control-row').HomeControlBoardColumn;
+  Prints: typeof import('./_components/home-prints-line').HomePrintsLine;
+  Memories: typeof import('./_components/home-todo-list').HomeMemoriesLine;
+};
+let Board: BoardParts | null = null;
 
 /** Import the real component once the shims are in place. Call from `test.before`. */
 export async function loadHome(): Promise<void> {
   Screen = (await import('./_components/home-first-screen')).HomeFirstScreen;
+  Board = {
+    Services: (await import('./_components/home-first-screen')).YourServices,
+    Column: (await import('./_components/home-control-row')).HomeControlBoardColumn,
+    Prints: (await import('./_components/home-prints-line')).HomePrintsLine,
+    Memories: (await import('./_components/home-todo-list')).HomeMemoriesLine,
+  };
 }
 
 /** Home as the page draws it on the fixture; `over` replaces any prop. */
@@ -70,3 +83,60 @@ export function slice(html: string, marker: string, until: string[]): string {
 }
 
 export const count = (html: string, needle: string) => html.split(needle).length - 1;
+
+/**
+ * 🚚 THE BOARD THAT LEFT TODAY (owner 1 Dec 2026, simpler event dashboard — drawing
+ * `prototypes/event_dashboard_simpler_2026-12-01/` T2 "Removes (the whole board below the list)"). Today no longer
+ * draws Guests · Budget · Schedule · Suppliers · Event Hub, Who's here, Prints, Your services or the Memories line; their
+ * parts are NOT deleted (the Hub's Tools mount the services, Prints and Event services). The guards that hold those
+ * PARTS draw them here, in the order Today used to draw them, so each part stays held wherever it is mounted —
+ * and `drawHome` holds that Today draws none of them.
+ */
+export type HomeBoardProps = {
+  control?: HomeFirstScreenProps['control'];
+  services?: HomeFirstScreenProps['services'];
+  whosHere?: React.ReactNode;
+  prints?: boolean;
+  memories?: string | null;
+  papicInMemories?: boolean;
+  serviceCards?: boolean;
+  eventServices?: string | null;
+  papicLeft?: number | null;
+  papicSizes?: Parameters<BoardParts['Services']>[0]['papicSizes'];
+  apple?: Parameters<BoardParts['Services']>[0]['apple'];
+  hubPick?: Parameters<BoardParts['Column']>[0]['hubPick'];
+};
+
+export function drawBoard(over: HomeBoardProps = {}): string {
+  const control = over.control ?? fixtureControl('e1');
+  const services =
+    over.services ??
+    homeServices({
+      next: control.next.kind,
+      storeShell: false,
+      papic: papicStatus({ permitted: true, tile: { photosGathered: 0, preCapture: true } }),
+      ai: aiStatus(false),
+    });
+  const b = Board!;
+  const e = control.eventId;
+  return renderToStaticMarkup(
+    React.createElement(
+      'section',
+      { 'data-home-board-parts': '' },
+      React.createElement(b.Column, { input: control, side: 'middle', hubPick: over.hubPick ?? null }),
+      React.createElement(b.Column, { input: control, side: 'right', hubPick: over.hubPick ?? null }),
+      over.whosHere ?? null,
+      over.prints ? React.createElement('div', { className: 'hc-ruled' }, React.createElement(b.Prints, { eventId: e })) : null,
+      React.createElement(b.Services, {
+        eventId: e,
+        services: services.filter((s) => s.key !== 'hub' && !(over.papicInMemories && s.key === 'papic')),
+        apple: over.apple ?? null,
+        papicLeft: over.papicLeft ?? null,
+        papicSizes: over.papicSizes ?? null,
+        cards: over.serviceCards ?? false,
+        eventServices: over.eventServices ?? null,
+      }),
+      over.memories ? React.createElement(b.Memories, { eventId: e, line: over.memories }) : null,
+    ),
+  );
+}

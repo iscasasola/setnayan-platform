@@ -121,7 +121,9 @@ test('the intake tab opens on arrival, and scrolls to itself', () => {
   );
   assert.match(
     manager,
-    /\{showProposeForm \|\| myRequests\.length > 0 \|\| !requestsMeasured \? \(/,
+    // 🔁 2026-12-01 (five tabs): on the Service cards tab's list face "Your requests" lives behind its ⚙ (Trade
+    // requests), so a shop WITH requests draws the block on the Shop face only; an intent and a refused read draw it on both.
+    /\{showProposeForm \|\| !requestsMeasured \|\| \(face === 'shop' && myRequests\.length > 0\) \? \(/,
     'the Requests block stopped drawing for an intent, for a shop with requests, or for a refused read',
   );
   assert.match(

@@ -318,16 +318,19 @@ test('the Maker: its membership read throws a blip before the redirect out', () 
   );
 });
 
-test('Home: all three board reads re-throw a blip instead of an empty board', () => {
+test('Home: all three membership reads re-throw a blip instead of an empty Yours list', () => {
+  // Re-aimed 2 Dec 2026 (simpler My Home): the full board is gone; the Yours list (`UnihomeHome`) reads the same three
+  // memberships through ONE helper, so the helper is checked once and each membership is checked to go through it.
   const s = src('app/(hub)/dashboard/page.tsx');
+  assert.match(
+    s,
+    /fetchUserEventsOrReconnect\(supabase, userId, m\)\.catch\(\(err: unknown\) => \{\s*rethrowIfSchemaBlip\(err\);/,
+    'the membership read swallows a blip into []',
+  );
   for (const mt of ['couple', 'guest', 'coordinator']) {
-    assert.match(
-      s,
-      new RegExp(`fetchUserEventsOrReconnect\\(supabase, user\\.id, '${mt}'\\)\\.catch\\(\\(err: unknown\\) => \\{\\s*rethrowIfSchemaBlip\\(err\\);`),
-      `the ${mt} read swallows a blip into []`,
-    );
+    assert.match(s, new RegExp(`membership\\('${mt}'\\)`), `the ${mt} read no longer goes through the blip-safe helper`);
   }
-  assert.doesNotMatch(s, /\bfetchUserEvents\(supabase/, 'a board read went back to the degrading fetcher');
+  assert.doesNotMatch(s, /\bfetchUserEvents\(supabase/, 'a membership read went back to the degrading fetcher');
 });
 
 test('app/error.tsx: a blip shows Reconnecting… before the honest error', () => {

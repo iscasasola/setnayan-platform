@@ -30,12 +30,13 @@
  *       up" (its own celebrations, which it will date later); it is wrong for a
  *       shelf whose whole order IS the date. A card here promises "this is
  *       coming, on this day" — an event with no day cannot keep that promise.
- *   6 · the viewer is not already a member — it is on their own Events page.
- *       ⚠ EXCEPT an event the viewer HOSTS (owner 2026-10-08, on Discover:
- *       *"you placed there event that from people you follow, include your own
- *       account there."*). The viewer's own public events go on the people
- *       shelf as `relation: 'you'`, merged into its soonest-first order —
- *       conditions 1–5 still hold, so a private event of theirs never lists.
+ *   6 · the viewer is not in it at all — not hosting, helping or invited, the
+ *       events My Home's Yours list holds (`readYoursEventIds`) and every other
+ *       membership. NO EXCEPTION, not even an event the viewer hosts (owner
+ *       2 Dec 2026, DECISION_LOG "DISCOVER IS 'EVERYTHING ELSE'": *"their
+ *       content is on home already. this should be everything else."*). This
+ *       retires the 2026-10-08 ruling that put the viewer's own public events on
+ *       the people shelf as "Your event". 🔒 lib/discover-is-everything-else.test.ts.
  *
  * The loader applies the SAME gate the public profile does
  * (`filterPubliclyVisibleEvents`: visibility + the event type's website
@@ -146,7 +147,7 @@ export type DiscoverHost = {
  * How the viewer is tied to a host. `you` (the viewer hosts it) outranks
  * `connected`, which outranks `follow`.
  */
-export type DiscoverRelation = 'you' | 'connected' | 'follow';
+export type DiscoverRelation = 'connected' | 'follow';
 
 /** What a card renders — plain, serializable, and free of any user id. */
 export type DiscoverEventCard = {
@@ -209,8 +210,8 @@ export type DiscoverSelectInput = {
   /** user id → how the viewer is tied to them. Empty for a stranger. */
   people: ReadonlyMap<string, DiscoverRelation>;
   /**
-   * The signed-in viewer. An event they HOST joins their people shelf as
-   * `relation: 'you'` and is exempt from condition 6. Null/absent when signed out.
+   * The signed-in viewer. An event they host is never listed, even when the
+   * membership read missed it (condition 6, held twice). Null/absent when signed out.
    */
   viewerId?: string | null;
   memberEventIds: ReadonlySet<string>;
@@ -298,9 +299,7 @@ export function datePlate(
 function bestRelation(
   hosts: readonly DiscoverHost[],
   people: ReadonlyMap<string, DiscoverRelation>,
-  viewerId: string | null,
 ): DiscoverRelation | null {
-  if (viewerId && hosts.some((h) => h.userId === viewerId)) return 'you';
   let best: DiscoverRelation | null = null;
   for (const h of hosts) {
     const r = people.get(h.userId);
@@ -332,22 +331,15 @@ function pickHost(
 
 /**
  * 📷 WHOSE PHOTO THE HOST CIRCLE WEARS (owner 10 Nov, DECISION_LOG "DISCOVER'S SHOP CARD — APPROVED"): the named host's
- * — named only with a public profile, and turning it on is the consent to show the photo (`peopleToFollow`'s rule) —
- * else, on the viewer's OWN event, the viewer's. Anyone else: null, and the circle keeps its initials.
+ * — named only with a public profile, and turning it on is the consent to show the photo (`peopleToFollow`'s rule).
+ * Anyone else: null, and the circle keeps its initials. (The viewer's own photo went with their own events, 2 Dec 2026.)
  */
 export function hostPhotoRef(
-  card: Pick<DiscoverEventCard, 'host' | 'relation'>,
+  card: Pick<DiscoverEventCard, 'host'>,
   hosts: readonly DiscoverHost[],
-  viewerId: string | null,
 ): string | null {
-  if (card.host) {
-    const named = hosts.find((h) => h.publicSlug === card.host!.slug);
-    if (named?.photoRef) return named.photoRef;
-  }
-  if (card.relation === 'you' && viewerId) {
-    return hosts.find((h) => h.userId === viewerId)?.photoRef ?? null;
-  }
-  return null;
+  if (!card.host) return null;
+  return hosts.find((h) => h.publicSlug === card.host!.slug)?.photoRef ?? null;
 }
 
 function toCard(
@@ -374,12 +366,10 @@ function toCard(
   };
 }
 
-const NO_MEMBERSHIPS: ReadonlySet<string> = new Set();
-
 /**
  * Split eligible events into the two layers and order each.
  *
- *   people — the viewer's own hosted events and their people's, merged,
+ *   people — the events of the people the viewer follows or is connected to,
  *            soonest first (`splitComingUpAndPast`'s own order, reused).
  *   world  — events in the viewer's region first, each group soonest first.
  */
@@ -393,14 +383,9 @@ export function selectDiscoverShelves(input: DiscoverSelectInput): DiscoverShelv
   for (const e of input.events) {
     if (seen.has(e.event_id)) continue;
     seen.add(e.event_id);
-    if (
-      isDiscoverable(e, {
-        todayISO: input.todayISO,
-        now: input.now,
-        // Condition 6 never hides the viewer's OWN hosted event — it is theirs to see here.
-        memberEventIds: hostedByViewer(e.event_id) ? NO_MEMBERSHIPS : input.memberEventIds,
-      })
-    ) {
+    // Condition 6, held twice: an event the viewer hosts never lists, even if the membership read missed it.
+    if (hostedByViewer(e.event_id)) continue;
+    if (isDiscoverable(e, { todayISO: input.todayISO, now: input.now, memberEventIds: input.memberEventIds })) {
       eligible.push(e as DiscoverEventRow & { slug: string });
     }
   }
@@ -411,7 +396,7 @@ export function selectDiscoverShelves(input: DiscoverSelectInput): DiscoverShelv
   const inRegion: DiscoverEventCard[] = [];
   const elsewhere: DiscoverEventCard[] = [];
   for (const e of comingUp) {
-    const relation = bestRelation(input.hostsByEvent.get(e.event_id) ?? [], input.people, viewerId);
+    const relation = bestRelation(input.hostsByEvent.get(e.event_id) ?? [], input.people);
     if (relation) {
       people.push(toCard(e, input, relation));
       continue;

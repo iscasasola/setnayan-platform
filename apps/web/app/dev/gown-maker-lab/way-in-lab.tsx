@@ -72,9 +72,8 @@ const design = (viewer: 'couple' | 'vendor'): GownDesignRead =>
 
 const look = (viewer: 'couple' | 'vendor'): GownLookRead => ({ ok: true, op: 'look', viewer, lookId: LOOK_ID, name: 'Sample look · A-line satin', shopName: SHOP, rows: ROWS.slice(0, 2) });
 
-const SHARE_URL = 'http://localhost:3000/sample/invite?cat=attire&et=wedding&look=' + LOOK_ID;
-
-const SHARE: GownShareRead = {
+/** The share read on the app's own address (`siteOrigin()`, read by the server page and handed down). */
+const shareRead = (origin: string): GownShareRead => ({
   ok: true,
   op: 'share',
   shopName: SHOP,
@@ -86,16 +85,17 @@ const SHARE: GownShareRead = {
     { key: 'wedding', label: 'Wedding' },
     { key: 'debut', label: 'Debut' },
   ],
-  inviteUrl: 'http://localhost:3000/sample/invite?cat=attire',
+  inviteUrl: `${origin}/sample/invite?cat=attire`,
   param: 'look',
-};
+});
 
 const TRAY = { couple: 'lab-gown-tray-couple', vendor: 'lab-gown-tray-vendor' } as const;
 // The ＋ asks `op:'status'` once per chat; the lab answers it here (the shop's Attire Maker is on).
 rememberGownTile(TRAY.couple, 'couple');
 rememberGownTile(TRAY.vendor, 'vendor');
 
-export function WayInLab({ fx, qrSvg = null }: { fx: string; qrSvg?: string | null }) {
+export function WayInLab({ fx, qrSvg = null, origin = '' }: { fx: string; qrSvg?: string | null; origin?: string }) {
+  const SHARE = shareRead(origin);
   const [open, setOpen] = useState(true);
   if (fx === 'tray-couple' || fx === 'tray-vendor') {
     return (
@@ -128,7 +128,7 @@ export function WayInLab({ fx, qrSvg = null }: { fx: string; qrSvg?: string | nu
       fx === 'share-making'
         ? ({ s: 'making' } as const)
         : fx === 'share-done' && qrSvg
-          ? ({ s: 'ok', url: SHARE_URL, svg: qrSvg, title: 'Sample look · A-line satin', line: 'Wedding · Shortlist' } as const)
+          ? ({ s: 'ok', url: `${origin}/sample/invite?cat=attire&et=wedding&look=${LOOK_ID}`, svg: qrSvg, title: 'Sample look · A-line satin', line: 'Wedding · Shortlist' } as const)
           : undefined;
     return (
       <main className="p-4">
@@ -157,8 +157,8 @@ export function WayInLab({ fx, qrSvg = null }: { fx: string; qrSvg?: string | nu
           ci={null}
           lookId={LOOK_ID}
           events={[
-            { id: 'lab-event-1', label: 'Sample wedding · Primary · Sat, 17 Oct 2027' },
-            { id: 'lab-event-2', label: 'Sample debut · Date TBD' },
+            { id: 'lab-event-1', name: 'Sample wedding', primary: true, date: 'Sat, 17 Oct 2027' },
+            { id: 'lab-event-2', name: 'Sample debut', primary: false, date: 'Date TBD' },
           ]}
           submitLabel="Add and open the chat"
           createHref="/dashboard/create-event"

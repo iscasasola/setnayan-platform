@@ -241,7 +241,9 @@ export default async function VendorInvitePage({ params, searchParams }: Props) 
               lookId={lookShared ? lookId : null}
               events={hostEvents.map((ev) => ({
                 id: ev.event_id,
-                label: `${ev.display_name ?? 'Untitled event'}${ev.is_primary ? ' · Primary' : ''} · ${ev.event_date ? formatEventDate(ev.event_date, 'en-PH') : 'Date TBD'}`,
+                name: ev.display_name ?? 'Untitled event',
+                primary: Boolean(ev.is_primary),
+                date: ev.event_date ? formatEventDate(ev.event_date, 'en-PH') : 'Date TBD',
               }))}
               submitLabel={lookShared ? 'Add and open the chat' : `Add ${vendor.business_name} to my plan`}
               createHref={`/dashboard/create-event?next=${encodeURIComponent(nextPath)}`}

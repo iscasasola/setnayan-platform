@@ -18,12 +18,12 @@ import { ActionButton } from '@/components/action-button';
 import { actionButtonClass } from '@/components/action-button-class';
 import { ErrorState } from '@/app/_components/states/error-state';
 import { SubmitButton } from '@/app/_components/submit-button';
-import { TEMPLATE_SUBLINE } from '@/app/_components/template-rows';
+import { TEMPLATE_SUBLINE, TemplateSection } from '@/app/_components/template-rows';
 import { GownSketch, gownSketchConfig } from '@/app/_components/plan3d/kit/gown-sketch';
 import { GOWN_LOOK_PARAM } from '@/lib/gown-maker';
 import { CLIENT_INVITE_PARAM } from '@/lib/own-clients';
 import { claimVendorInviteToEvent } from '../actions';
-import { EventPick } from './event-pick';
+import { EventPick, type PickableEvent } from './event-pick';
 
 export type LandingShop = { name: string; logoUrl: string | null; categoryLabel: string; city: string | null };
 export type LandingLook = { id: string; name: string; photoUrl: string | null; config: unknown };
@@ -96,7 +96,7 @@ export function InviteEventForm({
   et: string | null;
   ci: string | null;
   lookId: string | null;
-  events: { id: string; label: string }[];
+  events: PickableEvent[];
   submitLabel: string;
   createHref: string;
 }) {
@@ -108,8 +108,13 @@ export function InviteEventForm({
       {ci ? <input type="hidden" name={CLIENT_INVITE_PARAM} value={ci} /> : null}
       {lookId ? <input type="hidden" name={GOWN_LOOK_PARAM} value={lookId} /> : null}
       {/* C2: one dropdown with its name above; one event draws no menu, just the button. */}
-      {events.length > 1 ? <p className="text-sn-md font-semibold text-ink/80">Add to which event?</p> : null}
-      <EventPick events={events} />
+      {events.length > 1 ? (
+        <TemplateSection label="Add to which event?" first>
+          <EventPick events={events} />
+        </TemplateSection>
+      ) : (
+        <EventPick events={events} />
+      )}
       <SubmitButton pendingLabel="Adding…" className={`${actionButtonClass('brand', { main: true })} w-full`}>
         {lookId ? (
           <>

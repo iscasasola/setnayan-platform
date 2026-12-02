@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { ArrowLeftRight, Armchair, Check, Search, UserMinus, Users, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { SwipeToDelete } from '@/app/_components/swipe-to-delete';
@@ -833,6 +833,7 @@ function AddPeople({
   onDrop: (guestId: string, target: SeatDropTarget) => void;
   onSeatAll?: (plan: SeatAllPlan, table: string, leftNames: string[]) => void;
 }) {
+  const searchId = useId();
   const [q, setQ] = useState('');
   const [by, setBy] = useState<SeatFilterBy>('group');
   const [pick, setPick] = useState<string | null>(null);
@@ -858,9 +859,10 @@ function AddPeople({
   return (
     <div className="min-w-0 pb-2" data-seat-add-people="">
       <p className="pt-4 text-sn-xs font-bold uppercase tracking-[0.1em] text-ink/60">Add people</p>
-      <label className="input-field mt-2 flex min-w-0 items-center gap-2" data-seat-add-search="">
+      <label htmlFor={searchId} className="input-field mt-2 flex min-w-0 items-center gap-2" data-seat-add-search="">
         <Search aria-hidden className="h-4 w-4 shrink-0 text-ink/60" strokeWidth={2} />
         <input // field-ok: the sheet's own search — it filters who is listed to seat, it is never an answer that is kept
+          id={searchId}
           type="text"
           inputMode="search"
           enterKeyHint="search"

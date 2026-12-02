@@ -1,0 +1,16 @@
+## 2026-12-03 · seat plan in three steps: Room (every part has a size, a part never covers a table, Buffet)
+
+PR B of four (shell · Room · Tables · People). The drawing is specs `prototypes/seat_plan_simple_2026-12-02`. It reads and writes the size columns of migration `20271374645024` (#8686, live). The owner's GO on 2 Dec was "Yes, both".
+
+- **Every part has a size.** Select a booth, sign, speakers, entrance or service door and its dock shows **W** and **L** (doors: W only) as the house Counter, ½ m a press, held to 0.5–60 m (the DB CHECK).
+  - With no size stored, a part keeps the size the plan already drew (`lib/seat-plan-part-size.ts`, tested).
+  - Saves send a size only when this screen changed it, so an older page never wipes one (`seatPlanSettingsFrom`, `sizeFieldsOf`).
+  - The printed plan draws the stored sizes.
+- **A part never covers a table.**
+  - Growing a part over a table is refused and names the table ("That size would cover Table 4…").
+  - Dropping a booth, or a sized sign or speakers, onto a table goes back with the reason. This uses the stage's oracle, `zoneDropViolation`.
+  - Sized parts are obstacles for tables too (`zonesFor`).
+- **The 2D plan draws each sized part's footprint** (dashed, in metres) under its marker.
+- **Buffet** in the Room menu: a custom booth labelled "Buffet" (controller ruling, no migration).
+
+SPEC IMPACT: None. This builds the approved drawing on the columns the owner approved on 2 Dec.

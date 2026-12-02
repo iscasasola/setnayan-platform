@@ -99,6 +99,7 @@ import { ChosenRow, FormRows, SwitchRow, TypedRow } from '@/app/_components/form
 import { GUEST_SEAT_VIEWS, GUEST_SEAT_VIEW_LABEL, GUEST_SEAT_VIEW_SHORT, parseGuestSeatView, type GuestSeatView } from '@/lib/guest-seat-view';
 import { StatusLine } from '@/app/_components/status-line';
 import { Counter } from '@/app/_components/counter';
+import { canStepPartSize, partHasLength, partSizeOf, partSizeWords, stepPartSize, type SizedPart } from '@/lib/seat-plan-part-size';
 import { seatCounter, seatStepWords } from '@/lib/seat-counter';
 import {
   BOOTH_CATALOG,
@@ -783,6 +784,15 @@ export function SeatingEditor({
     y: floorPlan.speakers_y,
   });
   const speakersSaved = useRef(speakers);
+  /* 📐 EVERY PART HAS A SIZE (Room step, owner 2 Dec "Yes, both"): the floor row's part sizes, metres or null (the
+     default footprint). Saved with the floor, only when changed here (`floorSizesSaved`, the speakers' pattern). Booths
+     and signs carry theirs on their own rows. */
+  const [floorSizes, setFloorSizes] = useState({
+    speakers: { w: floorPlan.speakers_width_m, l: floorPlan.speakers_length_m },
+    entrance: { w: floorPlan.entrance_width_m, l: null as number | null },
+    service: { w: floorPlan.service_entrance_width_m, l: null as number | null },
+  });
+  const floorSizesSaved = useRef(floorSizes);
   const [dance, setDance] = useState({
     enabled: floorPlan.dance_enabled,
     x: floorPlan.dance_x,
@@ -3052,11 +3062,21 @@ export function SeatingEditor({
       out.push({ id: 'cocktail', x: toPx(cocktail.x, 'w'), y: toPx(cocktail.y, 'h'), w: toPx(cocktail.w, 'w'), h: toPx(cocktail.h, 'h') });
     // Vendor booths are obstacles too — real metre footprint (sized room only).
     if (pxPerMeter) {
-      const bw = BOOTH_FOOTPRINT_M.w * pxPerMeter;
-      const bh = BOOTH_FOOTPRINT_M.d * pxPerMeter;
-      booths.forEach((b, i) =>
-        out.push({ id: `booth${i}`, x: toPx(b.x_pos, 'w'), y: toPx(b.y_pos, 'h'), w: bw, h: bh }),
-      );
+      // 📐 Each booth at ITS size (Room step): the stored metres, else `BOOTH_FOOTPRINT_M`.
+      booths.forEach((b, i) => {
+        const sz = partSizeOf('booth', { w: b.width_m, l: b.length_m });
+        out.push({ id: `booth${i}`, x: toPx(b.x_pos, 'w'), y: toPx(b.y_pos, 'h'), w: sz.w * pxPerMeter, h: sz.l * pxPerMeter });
+      });
+      // A SIZED sign or speakers is an obstacle too; unsized they stay the small place-anywhere markers they were.
+      if (speakers.enabled && floorSizes.speakers.w !== null) {
+        const sz = partSizeOf('speakers', floorSizes.speakers);
+        out.push({ id: 'speakers', x: toPx(speakers.x, 'w'), y: toPx(speakers.y, 'h'), w: sz.w * pxPerMeter, h: sz.l * pxPerMeter });
+      }
+      signs.forEach((sg) => {
+        if (sg.width_m == null) return;
+        const sz = partSizeOf('sign', { w: sg.width_m, l: sg.length_m });
+        out.push({ id: `sign-${sg.sign_id}`, x: toPx(sg.x_pos, 'w'), y: toPx(sg.y_pos, 'h'), w: sz.w * pxPerMeter, h: sz.l * pxPerMeter });
+      });
     }
     return out;
   };
@@ -4310,6 +4330,15 @@ export function SeatingEditor({
           });
           const otherZones = zonesFor(rectWH).filter((z) => z.id !== mz.id);
           zoneHit = zoneDropViolation(mz, tablePoses, otherZones, { gapPx: gapPxNow() });
+        } else if (venueScaled && rectM && rectM.width > 0 && (d.kind === 'booth' || d.kind === 'sign' || d.kind === 'speakers')) {
+          // 📐 A PART NEVER COVERS A TABLE (Room step): a booth, and a sized sign or speakers, are checked by the same
+          // oracle as the stage — against the tables only (parts may stand beside each other).
+          const pos =
+            d.kind === 'speakers' ? { x: speakers.x, y: speakers.y } : d.kind === 'booth' ? booths.find((b) => b.booth_id === d.id) : signs.find((x) => x.sign_id === d.id);
+          if (pos) {
+            const at = 'x_pos' in pos ? { x: pos.x_pos, y: pos.y_pos } : pos;
+            zoneHit = partCoversTable(d.kind, d.kind === 'speakers' ? null : d.id, at, null);
+          }
         }
         if (zoneHit) {
           // Invalid → return the marker to its drag-START centre + named refusal.
@@ -4318,6 +4347,9 @@ export function SeatingEditor({
             if (d.kind === 'stage') setStage((s) => ({ ...s, x: p.x, y: p.y }));
             else if (d.kind === 'dance') setDance((dz) => ({ ...dz, x: p.x, y: p.y }));
             else if (d.kind === 'cocktail') setCocktail((c) => ({ ...c, x: p.x, y: p.y }));
+            else if (d.kind === 'speakers') setSpeakers((sp) => ({ ...sp, x: p.x, y: p.y }));
+            else if (d.kind === 'booth') setBooths((bs) => bs.map((b) => (b.booth_id === d.id ? { ...b, x_pos: p.x, y_pos: p.y } : b)));
+            else if (d.kind === 'sign') setSigns((ss) => ss.map((x) => (x.sign_id === d.id ? { ...x, x_pos: p.x, y_pos: p.y } : x)));
           }
           showRejectDrop(zoneHit);
         } else {
@@ -4484,7 +4516,8 @@ export function SeatingEditor({
   // the couple taps it to choose which booth it is. Placement is the same
   // wall/free logic — only the type starts 'unassigned'. The picker opens
   // immediately so the next step is obvious.
-  const addBooth = () => {
+  /** 🍽 Buffet (Room step; controller ruling 2 Dec, no migration): a 'custom' booth labelled "Buffet". */
+  const addBooth = (preset?: { type: Exclude<BoothType, 'unassigned'>; label: string }) => {
     const p = venueScaled
       ? clampBoothToPerimeter(
           50,
@@ -4503,8 +4536,8 @@ export function SeatingEditor({
       {
         booth_id: id,
         event_id: eventId,
-        booth_type: 'unassigned',
-        label: 'New booth',
+        booth_type: preset?.type ?? 'unassigned',
+        label: preset?.label ?? 'New booth',
         x_pos: p.x,
         y_pos: p.y,
         sort_order: bs.length,
@@ -4599,6 +4632,9 @@ export function SeatingEditor({
         event_vendor_id: b.event_vendor_id ?? null,
         // Guest-facing "what this booth serves" copy for the 3D walk card.
         offerings: b.offerings ?? null,
+        // 📐 Its size (null = the default footprint).
+        width_m: b.width_m ?? null,
+        length_m: b.length_m ?? null,
       })),
     );
 
@@ -4612,6 +4648,8 @@ export function SeatingEditor({
         y_pos: s.y_pos,
         rotation_deg: s.rotation_deg,
         sort_order: i,
+        width_m: s.width_m ?? null,
+        length_m: s.length_m ?? null,
       })),
     );
   const addSign = () => {
@@ -4667,6 +4705,97 @@ export function SeatingEditor({
   const clearSelection = () => {
     setHighlightId(null);
     setSelMarker(null);
+  };
+  /* 📐 THE SIZE A PART IS STORED AT (null = its default footprint), and the one place a size changes. */
+  const storedPartSize = (kind: SizedPart, id: string | null): { w: number | null; l: number | null } => {
+    if (kind === 'booth') {
+      const b = booths.find((x) => x.booth_id === id);
+      return { w: b?.width_m ?? null, l: b?.length_m ?? null };
+    }
+    if (kind === 'sign') {
+      const sg = signs.find((x) => x.sign_id === id);
+      return { w: sg?.width_m ?? null, l: sg?.length_m ?? null };
+    }
+    return floorSizes[kind];
+  };
+  /** Would this part, at this spot and size, cover a table? The stage's oracle (`zoneDropViolation`), tables only.
+   *  Only parts with a length have a footprint: a door is part of the wall. */
+  const partCoversTable = (kind: SizedPart, id: string | null, at: { x: number; y: number }, size: { w: number; l: number } | null): DropHit | null => {
+    if (!pxPerMeter || !partHasLength(kind)) return null;
+    if (kind !== 'booth' && !size && storedPartSize(kind, id).w === null) return null; // an unsized sign / speakers
+    const rect = canvasRef.current?.getBoundingClientRect();
+    if (!rect || rect.width <= 0) return null;
+    const rectWH = { width: rect.width, height: rect.height };
+    const sz = size ?? partSizeOf(kind, storedPartSize(kind, id));
+    const zone: OracleZone = { id: `part-${kind}`, x: (at.x / 100) * rect.width, y: (at.y / 100) * rect.height, w: sz.w * pxPerMeter, h: sz.l * pxPerMeter };
+    const poses = tables.map((t, idx) => {
+      const p = positions[t.table_id] ?? defaultGrid(idx, tables.length, !venueScaled);
+      return poseAt(t, p.x, p.y, rectWH);
+    });
+    return zoneDropViolation(zone, poses, [], { gapPx: 0 });
+  };
+  const PART_WORD: Record<SizedPart, string> = { booth: 'booth', sign: 'sign', speakers: 'speakers', entrance: 'entrance', service: 'service door' };
+  /** One ½ m step on one side of the selected part — refused, with the table it would cover, when it would cover one. */
+  const resizePart = (kind: SizedPart, id: string | null, axis: 'w' | 'l', dir: 1 | -1) => {
+    if (!canEdit) return;
+    const cur = partSizeOf(kind, storedPartSize(kind, id));
+    if (!canStepPartSize(cur[axis], dir)) return;
+    const next = { ...cur, [axis]: stepPartSize(cur[axis], dir) };
+    const at =
+      kind === 'booth'
+        ? (() => { const b = booths.find((x) => x.booth_id === id); return b ? { x: b.x_pos, y: b.y_pos } : null; })()
+        : kind === 'sign'
+          ? (() => { const sg = signs.find((x) => x.sign_id === id); return sg ? { x: sg.x_pos, y: sg.y_pos } : null; })()
+          : kind === 'speakers'
+            ? { x: speakers.x, y: speakers.y }
+            : null;
+    if (dir === 1 && at) {
+      const hit = partCoversTable(kind, id, at, next);
+      if (hit) {
+        const t = hit.otherId ? tables.find((x) => x.table_id === hit.otherId) : null;
+        setNotice(`That size would cover ${t ? t.table_label : 'a table'}. Move the table or the ${PART_WORD[kind]} first.`);
+        return;
+      }
+    }
+    const w = next.w;
+    const l = partHasLength(kind) ? next.l : null;
+    if (kind === 'booth') {
+      setBooths((bs) => bs.map((b) => (b.booth_id === id ? { ...b, width_m: w, length_m: l } : b)));
+      setBoothsDirty(true);
+    } else if (kind === 'sign') {
+      setSigns((ss) => ss.map((x) => (x.sign_id === id ? { ...x, width_m: w, length_m: l } : x)));
+      setSignsDirty(true);
+    } else {
+      setFloorSizes((fs) => ({ ...fs, [kind]: { w, l } }));
+      setFloorDirty(true);
+    }
+  };
+  /** The selected part's W and L, ½ m a press (the drawing's "W/L ± ½ m") — the house Counter, one per side. */
+  const partSizeDock = (kind: SizedPart, id: string | null) => {
+    const sz = partSizeOf(kind, storedPartSize(kind, id));
+    const word = PART_WORD[kind];
+    const side = (axis: 'w' | 'l', name: string) => (
+      <span className="inline-flex shrink-0 items-center gap-1">
+        <span aria-hidden className="text-sn-xs font-semibold text-ink/60">{axis === 'w' ? 'W' : 'L'}</span>
+        <Counter
+          label={`${name} of the ${word}, in metres`}
+          data={`part-${axis}`}
+          value={sz[axis]}
+          onLess={() => resizePart(kind, id, axis, -1)}
+          onMore={() => resizePart(kind, id, axis, 1)}
+          lessDisabled={!canEdit || !canStepPartSize(sz[axis], -1)}
+          moreDisabled={!canEdit || !canStepPartSize(sz[axis], 1)}
+          lessLabel={canStepPartSize(sz[axis], -1) ? `Half a metre ${axis === 'w' ? 'narrower' : 'shorter'}` : 'Already the smallest (0.5 m)'}
+          moreLabel={canStepPartSize(sz[axis], 1) ? `Half a metre ${axis === 'w' ? 'wider' : 'longer'}` : 'Already the largest (60 m)'}
+        />
+      </span>
+    );
+    return (
+      <span className="flex shrink-0 flex-wrap items-center gap-2" data-seat-part-size={kind} title={partSizeWords(kind, sz)}>
+        {side('w', 'Width')}
+        {partHasLength(kind) ? side('l', 'Length') : null}
+      </span>
+    );
   };
   // Remove the selected marker/booth/sign from the dock (§1.4). Stage has no
   // remove (honest permanence).
@@ -5100,6 +5229,14 @@ export function SeatingEditor({
             fd.set('speakers_x', String(speakers.x));
             fd.set('speakers_y', String(speakers.y));
           }
+          const sizesChanged = floorSizes !== floorSizesSaved.current;
+          if (sizesChanged) {
+            const m = (v: number | null) => (v === null ? '' : String(v));
+            fd.set('speakers_width_m', m(floorSizes.speakers.w));
+            fd.set('speakers_length_m', m(floorSizes.speakers.l));
+            fd.set('entrance_width_m', m(floorSizes.entrance.w));
+            fd.set('service_entrance_width_m', m(floorSizes.service.w));
+          }
           fd.set('cocktail_enabled', cocktail.enabled ? 'true' : 'false');
           fd.set('cocktail_x', String(cocktail.x));
           fd.set('cocktail_y', String(cocktail.y));
@@ -5116,6 +5253,7 @@ export function SeatingEditor({
           fd.set(MERGE_BASE_FIELD, JSON.stringify(floorBase.current));
           await saveFloorPlan(fd);
           if (speakersMoved) speakersSaved.current = speakers;
+          if (sizesChanged) floorSizesSaved.current = floorSizes;
           const sent: Record<string, string> = {};
           for (const [k, v] of fd.entries()) if (k !== 'event_id' && k !== 'lock_id' && k !== MERGE_BASE_FIELD && typeof v === 'string') sent[k] = v;
           floorBase.current = sent;
@@ -5941,7 +6079,7 @@ export function SeatingEditor({
       <MenuRow icon={Footprints} label="Dance floor" onClick={addDanceFloor} disabled={!canEdit || view !== 'plan' || dance.enabled} />
       <MenuRow icon={Martini} label="Cocktail area" hint="A second room — booths only, no tables" onClick={addCocktailArea} disabled={!canEdit || view !== 'plan' || cocktail.enabled} />
       <MenuRow icon={Signpost} label="Sign" badge={`${signs.length}/24`} onClick={addSign} disabled={!canEdit || view !== 'plan' || signs.length >= 24} />
-      <MenuRow icon={Store} label="Supplier booth" onClick={addBooth} disabled={!canEdit || view !== 'plan'} />
+      <MenuRow icon={Store} label="Supplier booth" onClick={() => addBooth()} disabled={!canEdit || view !== 'plan'} />
 </>
 )}
       {/* §5.4 — "+ Add" is purely additive now; Room size & scale moved to
@@ -6816,7 +6954,7 @@ export function SeatingEditor({
             onSetOfferings={(v) => setBoothOfferings(b.booth_id, v)}
           />
         );
-        mBody = (<>{removeBtn}{doneBtn}</>);
+        mBody = (<>{partSizeDock('booth', b.booth_id)}{removeBtn}{doneBtn}</>);
       } else if (selM.kind === 'entrance') {
         glyph = <DoorOpen className="h-3.5 w-3.5 text-terracotta-700" />;
         name = entrance.kind === 'tunnel' ? 'Walk-through' : 'Entrance';
@@ -6840,6 +6978,7 @@ export function SeatingEditor({
                 </button>
               </div>
             ) : null}
+            {partSizeDock('entrance', null)}
             {removeBtn}
             {doneBtn}
           </>
@@ -6867,11 +7006,11 @@ export function SeatingEditor({
       } else if (selM.kind === 'service') {
         glyph = <Truck className="h-3.5 w-3.5 text-ink/70" />;
         name = 'Service door';
-        mBody = (<>{removeBtn}{doneBtn}</>);
+        mBody = (<>{partSizeDock('service', null)}{removeBtn}{doneBtn}</>);
       } else if (selM.kind === 'speakers') {
         glyph = <Speaker className="h-3.5 w-3.5 text-ink/70" />;
         name = 'Speakers';
-        mBody = (<>{removeBtn}{doneBtn}</>);
+        mBody = (<>{partSizeDock('speakers', null)}{removeBtn}{doneBtn}</>);
       } else if (selM.kind === 'sign') {
         const s = signs.find((x) => x.sign_id === selM.id);
         if (!s) return null;
@@ -6897,6 +7036,7 @@ export function SeatingEditor({
                 <RotateCw className="h-4 w-4" />
               </button>
             </div>
+            {partSizeDock('sign', s.sign_id)}
             {removeBtn}
             {doneBtn}
           </>
@@ -8120,6 +8260,7 @@ export function SeatingEditor({
     { key: 'cocktail', label: 'Cocktail area', disabledNote: !canEdit ? 'Tap Edit first' : view !== 'plan' ? 'On the 2D plan' : cocktail.enabled ? 'Already on the plan' : undefined },
     { key: 'sign', label: `Sign · ${signs.length}/24`, disabledNote: !canEdit ? 'Tap Edit first' : view !== 'plan' ? 'On the 2D plan' : signs.length >= 24 ? 'All 24 placed' : undefined },
     { key: 'booth', label: 'Supplier booth', disabledNote: !canEdit ? 'Tap Edit first' : view !== 'plan' ? 'On the 2D plan' : undefined },
+    { key: 'buffet', label: 'Buffet', disabledNote: !canEdit ? 'Tap Edit first' : view !== 'plan' ? 'On the 2D plan' : undefined },
   ].filter((o) => !isVenue || VENUE_ADD_KINDS.has(o.key));
   /* 🪜 THE THUMB ROW'S MENU FOLLOWS THE STEP (drawing: Room · "Room size" + "Part"; Tables · "Table"; People · "Auto
      arrange"): the SAME options and handlers as the ＋ menu, cut to what the step moves. A pick while nobody holds the
@@ -8171,6 +8312,7 @@ export function SeatingEditor({
     if (k === 'cocktail') return addCocktailArea();
     if (k === 'sign') return addSign();
     if (k === 'booth') return addBooth();
+    if (k === 'buffet') return addBooth({ type: 'custom', label: 'Buffet' });
   };
   const addBar =
     inGuests && addingTable && canEdit ? (
@@ -10093,6 +10235,27 @@ export function SeatingEditor({
               </button>
             </div>
           ) : null}
+
+          {/* 📐 THE SIZE OF EACH SIZED PART, drawn on the floor under its marker (Room step, "W/L ± ½ m"): a dashed
+              footprint in metres — every booth (its stored size or the default), and a sign, the speakers or a door once
+              given a size. Look only: the marker above it takes the presses. A door's strip is its width on the wall. */}
+          {pxPerMeter
+            ? [
+                ...booths.map((b) => ({ key: `b-${b.booth_id}`, x: b.x_pos, y: b.y_pos, sz: partSizeOf('booth', { w: b.width_m, l: b.length_m }) })),
+                ...signs.filter((sg) => sg.width_m != null).map((sg) => ({ key: `s-${sg.sign_id}`, x: sg.x_pos, y: sg.y_pos, sz: partSizeOf('sign', { w: sg.width_m, l: sg.length_m }) })),
+                ...(speakers.enabled && floorSizes.speakers.w !== null ? [{ key: 'speakers', x: speakers.x, y: speakers.y, sz: partSizeOf('speakers', floorSizes.speakers) }] : []),
+                ...(entrance.enabled && floorSizes.entrance.w !== null ? [{ key: 'entrance', x: entrance.x, y: entrance.y, sz: { w: floorSizes.entrance.w, l: 0.4 } }] : []),
+                ...(serviceDoor.enabled && floorSizes.service.w !== null ? [{ key: 'service', x: serviceDoor.x, y: serviceDoor.y, sz: { w: floorSizes.service.w, l: 0.4 } }] : []),
+              ].map((f) => (
+                <div
+                  key={f.key}
+                  aria-hidden
+                  data-seat-part-footprint={f.key}
+                  className="pointer-events-none absolute z-[5] -translate-x-1/2 -translate-y-1/2 rounded-sm border border-dashed border-ink/35 bg-ink/[0.04]"
+                  style={{ left: `${f.x}%`, top: `${f.y}%`, width: f.sz.w * pxPerMeter, height: Math.max(2, f.sz.l * pxPerMeter) }}
+                />
+              ))
+            : null}
 
           {/* vendor booths — perimeter-anchored markers; the drag handler runs
               the wall-snap rules live so they can't leave the legal band */}

@@ -10,7 +10,9 @@ PR B of four (shell · Room · Tables · People). The drawing is specs `prototyp
   - Growing a part over a table is refused and names the table ("That size would cover Table 4…").
   - Dropping a booth, or a sized sign or speakers, onto a table goes back with the reason. This uses the stage's oracle, `zoneDropViolation`.
   - Sized parts are obstacles for tables too (`zonesFor`).
+  - A part against a wall slides inward as it grows, so its footprint never leaves the room. A part bigger than the room is refused (`keepPartInRoom`, tested).
+  - In Guests the refusal is a failure toast, never a ✓ (`refusedNotice`).
 - **The 2D plan draws each sized part's footprint** (dashed, in metres) under its marker.
-- **Buffet** in the Room menu: a custom booth labelled "Buffet" (controller ruling, no migration).
+- **Buffet** in the Room menu: a custom booth labelled "Buffet" (controller ruling, no migration). Its spot on the floor says "Buffet": a custom booth is called by its own label (`supplierSpots`).
 
 SPEC IMPACT: None. This builds the approved drawing on the columns the owner approved on 2 Dec.

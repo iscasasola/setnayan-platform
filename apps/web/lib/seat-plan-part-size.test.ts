@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { canStepPartSize, partHasLength, partSizeOf, partSizeWords, stepPartSize, PART_DEFAULT_M } from './seat-plan-part-size';
+import { canStepPartSize, keepPartInRoom, partHasLength, partSizeOf, partSizeWords, stepPartSize, PART_DEFAULT_M } from './seat-plan-part-size';
 import { partSizeM, seatPlanSettingsFrom } from './floor-plan-row';
 import { BOOTH_FOOTPRINT_M } from './seating-3d';
 
@@ -57,4 +57,13 @@ test('booths and signs carry their size through the read, the screen and the sav
   const act = readFileSync(new URL('../app/dashboard/[eventId]/seating/actions.ts', import.meta.url), 'utf8');
   assert.match(act, /\.\.\.sizeFieldsOf\(o\)/);
   assert.match(act, /\.\.\.\('width_m' in o \? \{ width_m: partSizeM\(o\.width_m\) \} : \{\}\)/, 'an older page never wipes a size');
+});
+
+test('a grown part slides inside the walls, and a part bigger than the room is refused', () => {
+  const room = { w: 24, l: 18 };
+  assert.deepEqual(keepPartInRoom({ x: 50, y: 100 }, { w: 2, l: 1 }, room), { x: 50, y: 100 - (1 / 18) * 50 }, 'on the wall, it steps in by half its length');
+  assert.deepEqual(keepPartInRoom({ x: 50, y: 50 }, { w: 2, l: 1 }, room), { x: 50, y: 50 }, 'a part well inside does not move');
+  const atWall = keepPartInRoom({ x: 50, y: 97 }, { w: 15, l: 9 }, room)!;
+  assert.equal(atWall.y, 75, 'its far edge is the wall');
+  assert.equal(keepPartInRoom({ x: 50, y: 50 }, { w: 25, l: 1 }, room), null);
 });

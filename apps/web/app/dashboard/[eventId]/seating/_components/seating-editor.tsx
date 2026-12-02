@@ -99,7 +99,7 @@ import { ChosenRow, FormRows, SwitchRow, TypedRow } from '@/app/_components/form
 import { GUEST_SEAT_VIEWS, GUEST_SEAT_VIEW_LABEL, GUEST_SEAT_VIEW_SHORT, parseGuestSeatView, type GuestSeatView } from '@/lib/guest-seat-view';
 import { StatusLine } from '@/app/_components/status-line';
 import { Counter } from '@/app/_components/counter';
-import { canStepPartSize, partHasLength, partSizeOf, partSizeWords, stepPartSize, type SizedPart } from '@/lib/seat-plan-part-size';
+import { canStepPartSize, keepPartInRoom, partHasLength, partSizeOf, partSizeWords, stepPartSize, type SizedPart } from '@/lib/seat-plan-part-size';
 import { seatCounter, seatStepWords } from '@/lib/seat-counter';
 import {
   BOOTH_CATALOG,
@@ -1061,6 +1061,12 @@ export function SeatingEditor({
   // seat-what-fits message after a group overflows a table.
   const [pickedGroupId, setPickedGroupId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  /** 📐 A notice that is a refusal (a part size that would cover a table): the Guests toast draws it as a failure, not a ✓. */
+  const [refusedNotice, setRefusedNotice] = useState<string | null>(null);
+  const sayRefused = (text: string) => {
+    setRefusedNotice(text);
+    setNotice(text);
+  };
   /* 🔔 The floor's own one-line results — "Table 2 added beside Table 1 · Undo", "8 guests seated at 2 tables · Undo"
      (owner 2026-11-20: one line with Undo, clear of the zoom). In Guests it is the thumb row's toast (`seatToast`). */
   const [floorNote, setFloorNote] = useState<{ text: string; undo: (() => void) | null } | null>(null);
@@ -4749,24 +4755,32 @@ export function SeatingEditor({
           : kind === 'speakers'
             ? { x: speakers.x, y: speakers.y }
             : null;
-    if (dir === 1 && at) {
-      const hit = partCoversTable(kind, id, at, next);
+    // 📐 The footprint stays inside the walls: a part against a wall slides inward as it grows (a measured room only).
+    const inRoom = at && venueScaled && partHasLength(kind) ? keepPartInRoom(at, next, { w: venue.width, l: venue.length }) : at;
+    if (at && !inRoom) {
+      sayRefused(`That size is bigger than the room. Make the room bigger or the ${PART_WORD[kind]} smaller.`);
+      return;
+    }
+    const moved = inRoom && at && (inRoom.x !== at.x || inRoom.y !== at.y) ? inRoom : null;
+    if (dir === 1 && inRoom) {
+      const hit = partCoversTable(kind, id, inRoom, next);
       if (hit) {
         const t = hit.otherId ? tables.find((x) => x.table_id === hit.otherId) : null;
-        setNotice(`That size would cover ${t ? t.table_label : 'a table'}. Move the table or the ${PART_WORD[kind]} first.`);
+        sayRefused(`That size would cover ${t ? t.table_label : 'a table'}. Move the table or the ${PART_WORD[kind]} first.`);
         return;
       }
     }
     const w = next.w;
     const l = partHasLength(kind) ? next.l : null;
     if (kind === 'booth') {
-      setBooths((bs) => bs.map((b) => (b.booth_id === id ? { ...b, width_m: w, length_m: l } : b)));
+      setBooths((bs) => bs.map((b) => (b.booth_id === id ? { ...b, width_m: w, length_m: l, ...(moved ? { x_pos: moved.x, y_pos: moved.y } : {}) } : b)));
       setBoothsDirty(true);
     } else if (kind === 'sign') {
-      setSigns((ss) => ss.map((x) => (x.sign_id === id ? { ...x, width_m: w, length_m: l } : x)));
+      setSigns((ss) => ss.map((x) => (x.sign_id === id ? { ...x, width_m: w, length_m: l, ...(moved ? { x_pos: moved.x, y_pos: moved.y } : {}) } : x)));
       setSignsDirty(true);
     } else {
       setFloorSizes((fs) => ({ ...fs, [kind]: { w, l } }));
+      if (moved && kind === 'speakers') setSpeakers((sp) => ({ ...sp, x: moved.x, y: moved.y }));
       setFloorDirty(true);
     }
   };
@@ -8918,7 +8932,7 @@ export function SeatingEditor({
     : floorNote
     ? { text: floorNote.text, onUndo: floorNote.undo, onDismiss: () => setFloorNote(null) }
     : inGuests && notice
-    ? { text: notice, onUndo: null, onDismiss: () => setNotice(null) }
+    ? { text: notice, onUndo: null, bad: notice === refusedNotice, onDismiss: () => setNotice(null) }
     : autoRun
       ? { text: autoRun.text, onUndo: autoRun.undo ? undoAutoRun : null, onDismiss: () => setAutoRun(null) }
       : null;

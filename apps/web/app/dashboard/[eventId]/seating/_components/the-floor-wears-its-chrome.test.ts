@@ -120,6 +120,12 @@ test('2 · supplier spots: numbered chips on the floor, their name on a tap, "Su
   assert.match(ed, /const floorSpots = supplierSpots\(booths\);/);
 });
 
+test('2b · a custom booth the host named (the Room menu\'s Buffet) is called by its name', () => {
+  const [buffet] = supplierSpots([{ booth_id: 'b4', booth_type: 'custom', label: 'Buffet', event_vendor_id: null }]);
+  assert.equal(buffet?.name, 'Buffet');
+  assert.equal(buffet?.hint, 'No supplier here yet');
+});
+
 test('3 · "Table ▾" at the Add box’s right end is the ＋ menu’s own list and handler', () => {
   const options = [
     { key: 'table', label: 'New table' },

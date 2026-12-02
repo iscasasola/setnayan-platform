@@ -53,3 +53,18 @@ export function partSizeWords(kind: SizedPart, size: { w: number; l: number }): 
   const m = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
   return partHasLength(kind) ? `${m(size.w)} × ${m(size.l)} m` : `${m(size.w)} m wide`;
 }
+
+/**
+ * A part's centre (in % of the room) moved just enough that its footprint stays inside the walls, or null when the
+ * part is bigger than the room on a side. A booth stands against a wall, so growing it slides it inward, never out.
+ */
+export function keepPartInRoom(
+  at: { x: number; y: number },
+  size: { w: number; l: number },
+  room: { w: number; l: number },
+): { x: number; y: number } | null {
+  if (size.w > room.w || size.l > room.l) return null;
+  const hw = (size.w / room.w) * 50;
+  const hl = (size.l / room.l) * 50;
+  return { x: Math.min(100 - hw, Math.max(hw, at.x)), y: Math.min(100 - hl, Math.max(hl, at.y)) };
+}

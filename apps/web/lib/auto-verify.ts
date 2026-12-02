@@ -251,31 +251,7 @@ export function urlCarriesNumber(href: string, number: string): boolean {
   }
   // Split on anything that is not a letter or digit, so "5512034" does not match "55120340".
   const tokens = decoded.split(/[^0-9a-z]+/i).map((t) => t.toLowerCase());
-  if (tokens.includes(n)) return true;
-  // 🧾 A real DTI certificate (owner's own, 2 Dec 2026) prints its QR as
-  // `http://bnrs.dti.gov.ph/search/search_this?keyword=&keyword2=ODI5NzUwOA` — the number BASE64-encoded
-  // ("ODI5NzUwOA" = "8297508"). Each query value is also read as base64; the same whole-token rule applies.
-  try {
-    for (const v of new URL(href).searchParams.values()) {
-      const b = base64Text(v);
-      if (b && b.split(/[^0-9a-z]+/i).map((t) => t.toLowerCase()).includes(n)) return true;
-    }
-  } catch {
-    /* not a URL — the plain tokens above were the whole answer */
-  }
-  return false;
-}
-
-/** A query value read as base64 (standard or URL-safe, padding optional) — only when it decodes to printable text. */
-function base64Text(v: string): string | null {
-  if (!/^[A-Za-z0-9+/_-]{4,}={0,2}$/.test(v)) return null;
-  try {
-    const std = v.replace(/-/g, '+').replace(/_/g, '/');
-    const text = atob(std + '='.repeat((4 - (std.length % 4)) % 4));
-    return /^[\x20-\x7e]+$/.test(text) ? text : null;
-  } catch {
-    return null;
-  }
+  return tokens.includes(n);
 }
 
 /** The registry host a paper's QR must sit on. */

@@ -83,8 +83,8 @@ export const GOWN_SURF = {
   lvlCut: [0.45, 1.1], lvlHys: 1.08,
   /** The weave view: how much cloth it shows (cm across), and the orbit's nearest distance while it is on (m). */
   weaveNear: 0.12,
-  /** Contact shade and the leg seen through thin cloth: off in this build (their inputs come later). */
-  aoK: 0,
+  /** The contact shade's strength (prototype `snAoK`); its input, the leg seen through and the strap shade are in surf-effects. */
+  aoK: 1,
 } as const;
 
 /** The level for this frame, from the last one and how many mm of cloth one pixel covers (prototype `surfLvlStep`). */

@@ -141,7 +141,7 @@ test('5 · the retired guide is gone from Help, and its address forwards to the 
   // The forward lands on a real answer, and that answer names the three papers.
   const landing = findHelpArticle('how-are-vendors-verified');
   assert.ok(landing, 'the forward points at a Help answer that no longer exists');
-  assert.match(landing.article.body, /DTI or SEC registration, BIR 2303 and a Mayor’s or Business Permit/);
+  assert.match(landing.article.body, /DTI or SEC registration, BIR 2303, a Mayor’s or Business Permit and the owner’s ID/);
 });
 
 test('6 · payout settings are not part of this ruling — the payout method keeps its bank option', () => {

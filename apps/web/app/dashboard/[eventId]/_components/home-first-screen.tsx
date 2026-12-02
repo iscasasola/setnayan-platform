@@ -702,7 +702,8 @@ function AppleServiceRow({
 }) {
   /* 📐 THE LIST'S OWN ROW SHAPE (owner's phone, 2 Dec 2026: "Your services" crushed into a 24 px column): the glyph in
      the list's icon column · the name over ONE quiet line (`brand · state`) · the one control at the right. Its own
-     flex row — never the plain tile's grid (`.home-svc > .home-tile` in today-website.css skips this row). */
+     flex row — never the plain tile's grid (`.home-svc > .home-tile` in today-website.css skips this row). `!flex`:
+     `.home-tile` (globals.css) sets `display: block` outside Tailwind's layers, and would stack the row. */
   const words = (
     <span className="grid min-w-0">
       <span className="truncate text-sn-lg font-semibold leading-snug text-ink">{name}</span>
@@ -712,7 +713,7 @@ function AppleServiceRow({
     </span>
   );
   return (
-    <div data-home-service={marker} data-home-apple-row="" className="home-tile flex min-h-16 w-full items-center gap-3">
+    <div data-home-service={marker} data-home-apple-row="" className="home-tile !flex min-h-16 w-full items-center gap-3">
       <span aria-hidden data-home-apple-icon="" className="grid h-6 w-6 shrink-0 place-items-center text-ink/60 [&>svg]:h-5 [&>svg]:w-5">
         {icon}
       </span>

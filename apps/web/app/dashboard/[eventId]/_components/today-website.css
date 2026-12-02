@@ -513,7 +513,10 @@ html.dark [data-home-first-screen] .sg-row.hc-card {
 
 /* ── Your services · Prints · Memories: hairline rows, state words right ───── */
 [data-home-first-screen] [data-home-services] {
-  padding-top: var(--web-gap);
+  /* 📏 12 px, not the section gap (owner's phone, 2 Dec 2026: "a large gap above Your services"): the list above already
+     ends on the plan line's 48 px tap target (14 px of air under its words) plus the column's 12 px gap — with the
+     section gap on top that was ~52 px of nothing. 14 + 12 + 12 keeps one clear step, no hole. */
+  padding-top: 12px;
   border-top: 0;
 }
 [data-home-first-screen] [data-home-services] > .home-k2 {

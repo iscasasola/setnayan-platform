@@ -9,12 +9,12 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 8525
+# facts: 8533
 #   schema    4
 #   rls       0
 #   rlsforce  0
 #   tpriv     680
-#   col       6168
+#   col       6176
 #   policy    1230
 #   view      10
 #   func      433
@@ -1806,9 +1806,11 @@ col	public.event_floor_booths.event_id	anon=SIU authenticated=SIU
 col	public.event_floor_booths.event_vendor_id	anon=SIU authenticated=SIU
 col	public.event_floor_booths.id	anon=SIU authenticated=SIU
 col	public.event_floor_booths.label	anon=SIU authenticated=SIU
+col	public.event_floor_booths.length_m	anon=SIU authenticated=SIU
 col	public.event_floor_booths.offerings	anon=SIU authenticated=SIU
 col	public.event_floor_booths.sort_order	anon=SIU authenticated=SIU
 col	public.event_floor_booths.updated_at	anon=SIU authenticated=SIU
+col	public.event_floor_booths.width_m	anon=SIU authenticated=SIU
 col	public.event_floor_booths.x_pos	anon=SIU authenticated=SIU
 col	public.event_floor_booths.y_pos	anon=SIU authenticated=SIU
 col	public.event_floor_booths.zone	anon=SIU authenticated=SIU
@@ -1832,6 +1834,7 @@ col	public.event_floor_plan.dance_y	anon=- authenticated=SIU
 col	public.event_floor_plan.entrance_depth_m	anon=- authenticated=SIU
 col	public.event_floor_plan.entrance_enabled	anon=- authenticated=SIU
 col	public.event_floor_plan.entrance_kind	anon=- authenticated=SIU
+col	public.event_floor_plan.entrance_width_m	anon=- authenticated=SIU
 col	public.event_floor_plan.entrance_x	anon=- authenticated=SIU
 col	public.event_floor_plan.entrance_y	anon=- authenticated=SIU
 col	public.event_floor_plan.event_id	anon=- authenticated=SIU
@@ -1843,9 +1846,12 @@ col	public.event_floor_plan.published_at	anon=- authenticated=SIU
 col	public.event_floor_plan.role_seating	anon=- authenticated=SIU
 col	public.event_floor_plan.seat_suggestions	anon=- authenticated=SIU
 col	public.event_floor_plan.service_entrance_enabled	anon=- authenticated=SIU
+col	public.event_floor_plan.service_entrance_width_m	anon=- authenticated=SIU
 col	public.event_floor_plan.service_entrance_x	anon=- authenticated=SIU
 col	public.event_floor_plan.service_entrance_y	anon=- authenticated=SIU
 col	public.event_floor_plan.speakers_enabled	anon=- authenticated=SIU
+col	public.event_floor_plan.speakers_length_m	anon=- authenticated=SIU
+col	public.event_floor_plan.speakers_width_m	anon=- authenticated=SIU
 col	public.event_floor_plan.speakers_x	anon=- authenticated=SIU
 col	public.event_floor_plan.speakers_y	anon=- authenticated=SIU
 col	public.event_floor_plan.stage_h	anon=- authenticated=SIU
@@ -1861,10 +1867,12 @@ col	public.event_floor_signs.created_at	anon=SIU authenticated=SIU
 col	public.event_floor_signs.event_id	anon=SIU authenticated=SIU
 col	public.event_floor_signs.id	anon=SIU authenticated=SIU
 col	public.event_floor_signs.label	anon=SIU authenticated=SIU
+col	public.event_floor_signs.length_m	anon=SIU authenticated=SIU
 col	public.event_floor_signs.rotation_deg	anon=SIU authenticated=SIU
 col	public.event_floor_signs.sign_id	anon=SIU authenticated=SIU
 col	public.event_floor_signs.sort_order	anon=SIU authenticated=SIU
 col	public.event_floor_signs.updated_at	anon=SIU authenticated=SIU
+col	public.event_floor_signs.width_m	anon=SIU authenticated=SIU
 col	public.event_floor_signs.x_pos	anon=SIU authenticated=SIU
 col	public.event_floor_signs.y_pos	anon=SIU authenticated=SIU
 col	public.event_form_sends.event_id	anon=- authenticated=SIU

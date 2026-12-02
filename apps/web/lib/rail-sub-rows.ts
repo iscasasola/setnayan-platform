@@ -47,6 +47,7 @@ export const RAIL_SUB_ICON_NAMES = [
   'Megaphone',
   'Wrench',
   'BarChart2',
+  'ShoppingCart',
 ] as const;
 export type RailSubIcon = (typeof RAIL_SUB_ICON_NAMES)[number];
 

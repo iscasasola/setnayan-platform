@@ -127,7 +127,7 @@ test('An event · every row is a page its own tab lights, never the tab’s own 
     const studioRows = ctx.studioRows as never;
     const items = customerBarItems(EVENT_ID, { ...ctx, studioRows });
     const claims = eventRailMatchRows({ eventId: EVENT_ID, ...ctx, studioRows });
-    const sub = eventRailSubRows(EVENT_ID, { seatingEnabled: ctx.seatingEnabled, studioRows });
+    const sub = eventRailSubRows(EVENT_ID, { seatingEnabled: ctx.seatingEnabled, studioRows, phase: ctx.phase });
     for (const key of Object.keys(sub)) {
       const rows = sub[key]!;
       const tag = `${JSON.stringify(ctx)} ${key}`;
@@ -174,7 +174,7 @@ test('each surface has its own glyph map, and each surface loads only its own ro
   assert.doesNotMatch(read('lib/rail-sub-rows.ts'), /^import (?!type)/m, 'the shared core imports a surface’s page lists again');
   const eventRail = read('app/dashboard/[eventId]/_components/event-rail-context.tsx');
   assert.doesNotMatch(eventRail, /from '@\/lib\/(rail-sub-rows-event|routes)'/, 'the event rail builds its rows on the client again — the route table rides into the Maker');
-  assert.match(read('app/dashboard/[eventId]/layout.tsx'), /subRows=\{eventRailSubRows\(eventId, \{ seatingEnabled, studioRows \}\)\}/);
+  assert.match(read('app/dashboard/[eventId]/layout.tsx'), /subRows=\{eventRailSubRows\(eventId, \{ seatingEnabled, studioRows, phase \}\)\}/);
 });
 
 // ─── WHICH ROW IS LIT ─────────────────────────────────────────────────────────────────────────────────────────────

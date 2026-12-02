@@ -24,6 +24,9 @@
  * 🔒 app/_components/nav/every-tab-keeps-its-last-view.test.ts
  */
 
+import { bottomNavItemMatches } from './match-path';
+import type { BottomNavItem } from './types';
+
 export type TabStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 export type TabView = { href: string; y: number };
 
@@ -35,6 +38,25 @@ export const TWIN_TAP_MS = 300;
 
 /** Only this app's own paths are ever followed — never `//host` or a full URL. */
 const ownPath = (href: unknown): href is string => typeof href === 'string' && href.startsWith('/') && !href.startsWith('//');
+
+/**
+ * 🧭 A tab keeps and opens ONLY its own pages (2 Dec 2026, live fault: inside an event, Suppliers opened the supplier
+ * dashboard). The kept view is written from `window.location`, which can already hold the NEXT page while the old bar
+ * is still mounted (a scroll fired mid-navigation), so a tab could keep another area's address and reopen it on the
+ * next tap. A view the tab does not light by the bar's own rule (`bottomNavItemMatches`) is never kept or followed.
+ * 🔒 app/_components/nav/a-tab-keeps-only-its-own-pages.test.ts
+ */
+export function tabOwnsView(
+  href: string,
+  item: Pick<BottomNavItem, 'href' | 'activeMatch' | 'activeMatchExact' | 'activeMatchAlsoExact'> | null | undefined,
+): boolean {
+  if (!item || !ownPath(href)) return false;
+  const path = href.split(/[?#]/)[0]!;
+  // The tab's own address and what sits under it are its own too — My Home's tabs share `/dashboard` and light by
+  // `?seg=`, which the path rule alone cannot see from another tab.
+  const door = item.href.split(/[?#]/)[0]!;
+  return bottomNavItemMatches(path, item) || path === door || path.startsWith(`${door}/`);
+}
 
 /** Whether `href` sits under one of a tab's `forgets` prefixes (pure; a prefix matches itself or `prefix/…`). */
 export function tabForgets(href: string, forgets: readonly string[] | undefined): boolean {

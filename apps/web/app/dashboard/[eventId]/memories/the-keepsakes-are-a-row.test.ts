@@ -152,7 +152,11 @@ test('5 · "Add more" is "Get more credits", and it still opens the one place to
 test('6 · hosts only — built in the page’s host branch, drawn by the gallery only for a host', () => {
   const branch = /\n  if \(host\) \{[\s\S]*?\n  \}\n/.exec(PAGE)?.[0] ?? '';
   assert.ok(branch, 'the host branch is gone');
-  assert.match(branch, /keepsakes = <MemoriesKeepsakeRow\b/, 'the row is built outside the host branch');
+  // 🔁 UPDATED ON PURPOSE 2026-12-02 (Memories speed pass): the row is streamed — built in `KeepsakeRowRead`, which is
+  // drawn ONCE, and only from inside the host branch. The same check, NOT WEAKENED.
+  assert.match(branch, /keepsakes = \(\s*<Suspense\b[\s\S]{0,120}?<KeepsakeRowRead\b/, 'the row is built outside the host branch');
+  assert.equal(count(PAGE, /<KeepsakeRowRead\b/), 1);
+  assert.match(PAGE, /async function KeepsakeRowRead\([\s\S]*?return <MemoriesKeepsakeRow\b/, 'the row is no longer built by its streamed reader');
   assert.equal(count(PAGE, /<MemoriesKeepsakeRow\b/), 1);
   assert.match(GALLERY, /\{host \? keepsakes : null\}/, 'the gallery draws the row for a guest');
 });

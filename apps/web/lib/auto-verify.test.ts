@@ -7,6 +7,7 @@ import {
   foldBusinessName,
   maskTin,
   nameSimilarity,
+  samePerson,
   tinDigits,
   urlCarriesNumber,
   type AutoVerifyInput,
@@ -370,4 +371,31 @@ test('verification_state is written by the engine alone in the automatic path', 
     const s = stripComments(readFileSync(join(WEB, f), 'utf8'));
     assert.ok(!/verification_state|public_visibility|\.from\('vendor_profiles'\)\s*\.update/.test(s), `${f} writes the badge itself`);
   }
+});
+
+/* 🧑 ONE PERSON, TWO PRINTINGS (owner walk 2 Dec 2026: his real DTI + BIR 2303 read as "a different shop name") */
+test('samePerson — surname first, a middle initial and a generation mark are the same person; a shared word alone is not', () => {
+  assert.equal(samePerson('CASASOLA, INDALECIO S. II', 'INDALECIO SACDALAN CASASOLA II'), true);
+  assert.equal(samePerson('DELA CRUZ, JUAN P.', 'JUAN PEDRO DELA CRUZ'), true);
+  assert.equal(samePerson('JUAN', 'JUAN DELA CRUZ'), false, 'one shared first name is never a match');
+  assert.equal(samePerson('CASASOLA, MARIA S.', 'INDALECIO SACDALAN CASASOLA'), false, 'a relative is not the owner');
+  assert.equal(samePerson('JUAN DELA CRUZ', 'JUAN SANTOS'), false);
+  assert.equal(samePerson('SETNAYAN SOFTWARE DEVELOPMENT SERVICE', 'INDALECIO SACDALAN CASASOLA II'), false);
+});
+
+test('2 passes — a sole proprietor whose BIR 2303 names the taxpayer surname first and prints no trade name', () => {
+  const i = clean();
+  paper(i, 'dti_certificate').model = { ...paper(i, 'dti_certificate').model!, ownerName: 'JUAN PEDRO DELA CRUZ' };
+  paper(i, 'bir_2303').model = { ...paper(i, 'bir_2303').model!, accountName: null, ownerName: 'DELA CRUZ, JUAN P.' };
+  paper(i, 'mayors_permit').model = { ...paper(i, 'mayors_permit').model!, ownerName: 'JUAN P. DELA CRUZ' };
+  const d = decideAutoVerify(i);
+  assert.ok(d.checks.find((c) => c.key === 'name_agrees')!.pass, d.reason);
+});
+
+test('2 still fails — the same owner on a paper that prints ANOTHER business name', () => {
+  const i = clean();
+  paper(i, 'dti_certificate').model = { ...paper(i, 'dti_certificate').model!, ownerName: 'JUAN PEDRO DELA CRUZ' };
+  paper(i, 'bir_2303').model = { ...paper(i, 'bir_2303').model!, accountName: 'KUSINA ROSARIO CATERING', ownerName: 'DELA CRUZ, JUAN P.' };
+  paper(i, 'mayors_permit').model = { ...paper(i, 'mayors_permit').model!, ownerName: 'JUAN P. DELA CRUZ' };
+  assert.equal(decideAutoVerify(i).checks.find((c) => c.key === 'name_agrees')!.pass, false);
 });

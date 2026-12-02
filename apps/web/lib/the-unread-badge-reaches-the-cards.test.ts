@@ -43,9 +43,19 @@ test('the page READS the unread counts and hands them down', () => {
   );
   assert.match(
     PAGE,
-    /unread=\{\{ pairs: \[\.\.\.benchUnread\.countByThread\], measured: benchUnread\.measured \}\}/,
+    // 3 Dec 2026 (drawing S7): the couple's list is My list — the counts go to its rows.
+    /<MyList\b[\s\S]*?unread=\{\{ pairs: \[\.\.\.benchUnread\.countByThread\], measured: benchUnread\.measured \}\}/,
     'pairs, not a Map — this file rebuilds Sets/Maps across the boundary by convention',
   );
+});
+
+test('My list’s rows carry the count through the bench’s own read and words — never a raw map read, never a 0', () => {
+  const LIST = read('app/dashboard/[eventId]/vendors/_components/my-list.tsx');
+  assert.match(LIST, /<ListUnread n=\{cardUnread\(benchUnread, r\.threadId\)\} \/>/, 'a My list row lost its unread count');
+  assert.match(LIST, /measured: unread\?\.measured === true/, 'absent prop must not be truthy-measured');
+  assert.match(LIST, /const label = unreadBadgeLabel\(n\);\s*if \(label == null\) return null;/, 'no string → no badge');
+  assert.match(LIST, /aria-label=\{unreadBadgeAria\(n\) \?\? undefined\}/, 'the count is not announced');
+  assert.doesNotMatch(LIST, /countByThread\.get\(/, 'the dedupe lives in bench-unread.ts');
 });
 
 test('🪤 the badge is on the SUPPLIER card and NOT on the search-result card', () => {

@@ -11,6 +11,9 @@
  *   · PHONE — everything the phone was NOT showing was drawn, shipped and
  *     hydrated anyway (342 KB of the page's 365 KB of markup).
  *
+ * Re-pointed 2026-12-03 at Find | My list (owner, DECISION_LOG 2026-12-03 "OWNER APPROVED"): the store and its cart
+ * are drawn together (side by side from 1024, one at a time on a phone); Builds only when it is opened.
+ *
  * Re-pointed 2026-10-08 at the one-screen shell (Find · Build · Booked, one
  * body — corpus `SUPPLIERS_HANDOFF_2026-10-07_fable.md` PR1). The rule is the
  * same one, restated for three bodies:
@@ -37,12 +40,12 @@ import type { BudgetBuildTab } from '@/lib/budget-build';
 const DIR = join(process.cwd(), 'app', 'dashboard', '[eventId]', 'vendors');
 const code = (...p: string[]) => stripComments(readFileSync(join(DIR, ...p), 'utf8'));
 
-const PROBES = ['team', 'bench', 'picks', 'payments', 'plans'] as const;
+const PROBES = ['find', 'list', 'picks', 'plans'] as const;
 
 async function paint(
   initialTab?: BudgetBuildTab,
   tally = { filled: 2, total: 5, knownPhp: 1_056_000, unpriced: 0 },
-  badges: { cartCount?: number; ordersCount?: number } = {},
+  extra: { listCount?: number; waitsLine?: string | null } = {},
 ): Promise<string> {
   const { renderToStaticMarkup } = await import('react-dom/server');
   const { ServicesTakeover } = await import('./_components/services-takeover');
@@ -51,13 +54,11 @@ async function paint(
       eventId: 'e1',
       ...(initialTab ? { initialTab } : {}),
       tally,
-      bookedCount: 2,
-      ...badges,
+      ...extra,
       factsSlot: React.createElement('b', { 'data-facts-probe': '' }, 'Fri, Dec 18, 2026'),
-      teamSlot: React.createElement('b', { 'data-team-probe': '' }, 'Kuya Mike Events'),
-      shortlistSlot: React.createElement('i', { 'data-bench-probe': '' }),
+      findSlot: React.createElement('i', { 'data-find-probe': '' }),
+      listSlot: React.createElement('i', { 'data-list-probe': '' }),
       buildSlot: React.createElement('i', { 'data-picks-probe': '' }),
-      budgetSlot: React.createElement('i', { 'data-payments-probe': '' }),
       compareSlot: React.createElement('i', { 'data-plans-probe': '' }),
     }),
   );
@@ -65,76 +66,75 @@ async function paint(
 
 /** Which probes a paint drew. */
 const drew = (html: string) => PROBES.filter((p) => new RegExp(`data-${p}-probe=""`).test(html));
+/** The pinned row's words and marks. */
+const stickOf = (h: string) => h.slice(h.lastIndexOf('<', h.indexOf('data-suppliers-stick=""')), h.indexOf('data-suppliers-body='));
 
-test('(1) the first paint is ONE body — Find — under the pinned line and control', async () => {
+test('(1) the first paint is Find and My list — the store and its cart (D1 puts them side by side) — under the one switch; Builds is not drawn', async () => {
+  // Owner 3 Dec 2026 (DECISION_LOG 2026-12-03 "OWNER APPROVED", drawing `suppliers_simplest_2026-12-02` S1 · D1).
   const html = await paint();
-  assert.deepEqual(drew(html), ['bench'], 'the first paint draws a body nobody is looking at');
+  assert.deepEqual(drew(html), ['find', 'list'], 'the first paint draws Builds, which nobody is looking at');
   assert.match(html, /data-suppliers-mode="find"/);
-  assert.equal((html.match(/data-suppliers-body="/g) ?? []).length, 1, 'more than one body in the first paint');
-  // The pinned block: the page's date · place line, then the three segments, in order.
-  const stick = html.slice(html.indexOf('data-suppliers-stick'), html.indexOf('data-suppliers-body='));
-  assert.match(stick, /data-facts-probe=""/, 'the date · place line is missing from the pinned block');
-  // 🧭 No steps any more (owner 1 Dec 2026, drawing S1): inside Find or Build the row says where you are beside the way
-  // back (`aria-current`); on the face it holds Find suppliers (desktop) and ⚙.
-  assert.doesNotMatch(stick, /data-seg=|data-sup-step=/, 'a segmented row is back in the pinned block');
-  const rowOf = (h: string) => {
-    const s = h.slice(h.indexOf('data-suppliers-stick'), h.indexOf('data-suppliers-body='));
-    const m = /data-sup-where="(\w+)"[^>]*>([\s\S]*?)<\/span>/.exec(s);
-    return { on: m?.[1] ?? null, face: (m?.[2] ?? '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(), row: s.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ') };
-  };
-  assert.equal(rowOf(html).on, 'find', 'the row does not say where you are');
-  assert.equal(rowOf(html).face, 'Find suppliers');
-  assert.match(rowOf(html).row, /Suppliers/, 'Find lost its way back to the face');
+  assert.equal((html.match(/data-suppliers-body="/g) ?? []).length, 2, 'more than Find and My list in the first paint');
+  // On a phone only the open one shows: the other is hidden below 1024 (`max-lg:hidden`), never unmounted.
+  assert.match(html, /data-suppliers-body="list"[^>]*class="max-lg:hidden"/, 'My list shows under Find on a phone');
+  // The date · place line is above the pinned row; the pinned row is the ONE switch, Find | My list.
+  const top = html.slice(0, html.indexOf('data-suppliers-stick=""'));
+  assert.match(top, /data-facts-probe=""/, 'the date · place line is missing above the switch');
+  const stick = stickOf(html);
+  assert.match(stick, /data-pill-selector="suppliers-switch"/, 'the switch is not the pinned row');
+  assert.deepEqual([...stick.matchAll(/data-seg="(\w+)"/g)].map((m) => m[1]), ['find', 'list'], 'the switch is not Find | My list');
+  assert.match(stick, /aria-pressed="true"[^>]*data-seg="find"/, 'the switch does not say Find is open');
+  assert.doesNotMatch(stick.replace(/<[^>]*>/g, ' '), /vendor|Picks|Shortlist|Book\b/i);
   // The landing rule reaches the paint as CSS, not as escaped text.
   assert.ok(html.includes('[id^="slfold-"]'), 'the landing CSS was escaped on its way out — the selector would match nothing');
-  const build = rowOf(await paint('build', undefined, { cartCount: 3, ordersCount: 1 }));
-  assert.equal(build.on, 'build');
-  assert.equal(build.face, 'Builds');
-  // The face: no way back (it IS the way back), and Find suppliers in the row.
-  const booked = await paint('budget');
-  assert.equal(rowOf(booked).on, null, 'the face draws a way back to itself');
-  assert.match(booked.slice(booked.indexOf('data-suppliers-stick'), booked.indexOf('data-suppliers-body=')), /data-find-suppliers=""/, 'the face’s row lost Find suppliers');
-  assert.doesNotMatch(rowOf(html).row, /vendor|Picks|Shortlist/i);
+  // Inside Builds the row is the way back, saying where you are.
+  const build = stickOf(await paint('build'));
+  assert.match(build, /data-sup-where="build"/);
+  assert.doesNotMatch(build, /data-pill-selector=/, 'Builds draws the switch instead of its way back');
 });
 
-test('(1) a count of nothing is not drawn — never "Build 0/0" or "0 booked"', async () => {
-  const { renderToStaticMarkup } = await import('react-dom/server');
-  const { ServicesTakeover } = await import('./_components/services-takeover');
+test('(1) a count of nothing is not drawn — never "0" on the switch, never "Build 0/0"', async () => {
   for (const initialTab of ['shortlist', 'build', 'budget'] as const) {
-    const html = renderToStaticMarkup(
-      React.createElement(ServicesTakeover, { eventId: 'e1', initialTab, tally: { filled: 0, total: 0, knownPhp: 0, unpriced: 0 }, bookedCount: 0 }),
-    );
-    assert.doesNotMatch(html, /data-seg-count=|data-sup-row-count-of=/, `${initialTab}: a count of nothing is drawn`);
-    const words = html.slice(html.indexOf('data-suppliers-stick'), html.indexOf('data-suppliers-body=')).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
-    assert.doesNotMatch(words, /\b0 \/ 0\b|\b0 booked\b/, `${initialTab}: a zero is drawn`);
+    const html = await paint(initialTab, { filled: 0, total: 0, knownPhp: 0, unpriced: 0 }, { listCount: 0 });
+    assert.doesNotMatch(html, /data-list-count=|data-seg-count=|data-sup-row-count-of=/, `${initialTab}: a count of nothing is drawn`);
+    const words = stickOf(html).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+    assert.doesNotMatch(words, /\b0 \/ 0\b|\b0 booked\b|\b0\b/, `${initialTab}: a zero is drawn`);
   }
+  // A list with people in it says how many, on the switch (S1 · "My list 3").
+  assert.match(stickOf(await paint(undefined, undefined, { listCount: 3 })), /data-list-count="">3</);
 });
 
-test('(1) a deep link paints ITS body in the first render, and only that one', async () => {
+test('(1) a deep link paints ITS body in the first render', async () => {
   // `?tab=build` — the finished-event summary and the lock door land on the picks.
   const build = await paint('build');
   assert.deepEqual(drew(build), ['picks', 'plans']);
   assert.match(build, /data-suppliers-mode="build"/);
-  // `?tab=compare` is the saved builds, inside Build.
+  // `?tab=compare` is the saved builds, inside Builds.
   assert.deepEqual(drew(await paint('compare')), ['picks', 'plans']);
-  // `?tab=budget` — the payments, under the team's rows.
-  const booked = await paint('budget');
-  assert.deepEqual(drew(booked), ['team', 'payments']);
-  assert.ok(booked.indexOf('data-team-probe') < booked.indexOf('data-payments-probe'), 'the team comes before the payments');
-  // `?tab=shortlist&open=<tile>` — a checklist deep link — is the bench.
-  assert.deepEqual(drew(await paint('shortlist')), ['bench']);
+  // `?tab=budget` — the booked suppliers and their payments — is My list (its Booked row).
+  const list = await paint('budget');
+  assert.match(list, /data-suppliers-mode="list"/);
+  assert.deepEqual(drew(list), ['find', 'list']);
+  assert.match(list, /data-suppliers-body="find"[^>]*class="max-lg:hidden"/, 'Find shows over My list on a phone');
+  // `?tab=shortlist&open=<tile>` — a checklist deep link — is Find.
+  assert.match(await paint('shortlist'), /data-suppliers-mode="find"/);
 });
 
 test('(2) a body is drawn in the commit that opens it, and stays — hidden, never unmounted', () => {
   const src = code('_components', 'services-takeover.tsx');
   assert.match(src, /const drawn = \(m: SuppliersMode\) => m === mode \|\| seen\.has\(m\);/, 'a body is not drawn in the commit that opens it');
-  for (const m of ['find', 'build', 'booked']) {
+  for (const m of ['find', 'list']) {
     assert.match(
       src,
-      new RegExp(`\\{drawn\\('${m}'\\) \\? \\(\\s*<div data-suppliers-body="${m}" hidden=\\{mode !== '${m}'\\}>`),
+      new RegExp(`\\{drawn\\('${m}'\\) \\|\\| onSwitch \\? \\(\\s*<div data-suppliers-body="${m}" hidden=\\{mode !== '${m}' && !onSwitch\\}`),
       `the ${m} body is not gated on drawn(), or is unmounted instead of hidden`,
     );
   }
+  assert.match(
+    src,
+    /\{drawn\('build'\) \? \(\s*<div data-suppliers-body="build" hidden=\{mode !== 'build'\}>/,
+    'the build body is not gated on drawn(), or is unmounted instead of hidden',
+  );
   // Opening commits NOW: the Build body's "open this category" doorway scrolls
   // to a bench row straight after asking for Find over the bus.
   const goTo = src.slice(src.indexOf('const goToSection'), src.indexOf('}, []);', src.indexOf('const goToSection')));
@@ -168,13 +168,11 @@ test('(3) the page starts its independent reads together, after the gates', () =
     ".from('event_bench_arrangement')",
     'resolveAllocationInputs(supabase, eventId)',
     'resolveLivePax(supabase, eventId)',
-    'getEventPreferences(supabase, eventId)',
     'readUnreadChatCountsByThread(supabase, user.id)',
     ".from('budget_builds')",
     ".from('event_category_decisions')",
     'readDepositSteps()',
     'readReviewStatus()',
-    'readCoveredTiles()',
     'readExcludedTiles()',
   ]) {
     assert.ok(block.includes(read), `${read} is no longer started with the others`);
@@ -187,7 +185,7 @@ test('(3) the page starts its independent reads together, after the gates', () =
     /await fetchPlanGroupScope\(/,
     /await resolveAllocationInputs\(/,
     /await resolveLivePax\(/,
-    /await getEventPreferences\(/,
+    /await getEventPreferences\(/, // retired with the bench (3 Dec 2026) — never awaited alone if it returns
     /await readUnreadChatCountsByThread\(/,
     /await fetchActiveCategoryMarketPool\(/,
     /await supabase\s*\.from\('(event_build_picks|event_bench_arrangement|budget_builds)'\)/,

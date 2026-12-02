@@ -315,7 +315,6 @@ test('kept: the page shows a wedding its own picks plus what it added, and hands
   const planned = page.slice(page.indexOf('const plannedTiles = (() => {'), page.indexOf('})();', page.indexOf('const plannedTiles = (() => {')));
   assert.doesNotMatch(planned, /=== 'wedding'\) return undefined/, 'a wedding’s own picks are ignored again');
   assert.match(planned, /const tiles = plannedTileIdSet\(picks\);\s*for \(const t of addedCategoriesOf\(prefs\)\) tiles\.add\(t\);/);
-  assert.match(page, /starterTiles=\{\[\.\.\.starterTilesFor\(ev\?\.event_type \?\? null, profileSetup\(profile\)\.coreCategories\)\]\}/);
   const bench = stripComments(
     readFileSync(join(process.cwd(), 'app', 'dashboard', '[eventId]', 'vendors', '_components', 'shortlist-categories.tsx'), 'utf8'),
   );

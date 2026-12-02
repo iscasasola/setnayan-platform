@@ -134,8 +134,13 @@ test('the bench scrolls the deep-linked tile into view on mount', () => {
   assert.doesNotMatch(src, /setTimeout\([\s\S]{0,200}benchTileAnchorId/);
 });
 
-test('page.tsx still re-keys the bench on ?open= (the remount the effect rides)', () => {
-  assert.match(code(PAGE), /key=\{isExploreReplanEnabled\(\) \? `sl-\$\{sp\.open \?\? ''\}` : undefined\}/);
+test('?open=<tile> still lands on that category — now Find’s own pick, read from the URL (owner 3 Dec 2026)', () => {
+  // The bench (and the remount it rode) retired with the 3 Dec drawing. ?open= now names Find's category, and Find
+  // takes it as a prop on every render, so a new ?open= re-draws it without a remount.
+  const page = code(PAGE);
+  assert.match(page, /\(typeof sp\.c === 'string' && sp\.c\) \|\| \(typeof sp\.open === 'string' && sp\.open\)/);
+  assert.match(page, /<FindGrid[\s\S]{0,200}tile=\{findTile\}/);
+  assert.doesNotMatch(code('app/dashboard/[eventId]/vendors/_components/find-grid.tsx'), /useState\([^)]*tile/, 'Find copied the category into state — a new ?open= would be ignored');
 });
 
 test('the doorway no longer guesses a delay', () => {

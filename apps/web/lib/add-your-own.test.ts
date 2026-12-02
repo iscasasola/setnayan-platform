@@ -166,11 +166,14 @@ test('their link: the prototype’s words, Download and Copy link — and no NFC
 });
 
 test('the couple’s row says the record is theirs and where the link stands', () => {
-  const bench = code(BENCH);
-  assert.ok(bench.includes('ownRecordLine(isBookedView(v))'));
-  assert.match(bench, /inviteStatuses === null \? \(\s*<span className="sc-link" data-invite-status="unread">/);
-  assert.ok(bench.includes('{INVITE_STATUS_UNREAD_LINE}'), 'a failed link read must be said, not drawn as no link');
+  // Owner 3 Dec 2026 — the bench retired; My list's rows carry the same two lines from the same words and read.
+  const list = code('lib/my-list.ts');
+  assert.ok(list.includes("v.marketplaceVendorId == null ? ownRecordLine(state === 'booked') : null"));
+  assert.match(list, /if \(statuses === null\) return v\.marketplaceVendorId == null \? 'unread' : null;/);
+  const row = code('app/dashboard/[eventId]/vendors/_components/my-list.tsx');
+  assert.ok(row.includes('{r.ownRecord}'));
+  assert.ok(row.includes('{r.link === \'unread\' ? INVITE_STATUS_UNREAD_LINE : r.link.line}'), 'a failed link read must be said, not drawn as no link');
   const page = code('app/dashboard/[eventId]/vendors/page.tsx');
   assert.match(page, /startRead\(readInviteStatusByVendorId\(supabase,/, 'the link read must start with the page’s other reads');
-  assert.ok(page.includes('inviteStatusByVendorId={inviteStatusByVendorId}'));
+  assert.ok(page.includes('inviteStatusByVendorId: inviteStatusRead ? await inviteStatusRead : undefined'));
 });

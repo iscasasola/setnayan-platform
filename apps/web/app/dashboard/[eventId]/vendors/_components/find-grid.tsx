@@ -1,0 +1,271 @@
+'use client';
+
+/**
+ * FindGrid — SUPPLIERS › FIND, the shop (owner 3 Dec 2026, "Approve it"; DECISION_LOG 2026-12-03 "OWNER APPROVED";
+ * drawing `prototypes/suppliers_simplest_2026-12-02/` S1 · S2 · S3 · E2 · E3).
+ *
+ *   [🔍 Search suppliers or a name            ]
+ *   [All categories ▾]          142 service cards · free on Jun 12
+ *   (with a category: Your florist inspiration · See all ›)
+ *   ┌card┐ ┌card┐        the ONE service card face (`ServiceFace layout="mall"`) — never a card of Find's own
+ *   ＋ Add to list / ✓ In your list
+ *   ＋ Add "Rosas" yourself — a supplier you already know (the shipped walk)
+ *
+ * Every rule is `lib/find-grid.ts`; the read is `lib/find-grid.server.ts` (server-rendered — search and the category
+ * are the address, `?q=` and `?c=`, so a search is a link you can come back to and no server action is added).
+ * A press on a card opens THE shipped grown card (`detailsHref`, the shop page's `?service=` door).
+ * ＋ Add to list is the shipped `saveVendorToPicks` (the card's own service, under the card's own category); it
+ * answers at once — "In your list" and a toast with View list — with no reload.
+ */
+import { useState, useTransition, type ReactNode } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { Check, Plus, RotateCw, UserPlus } from 'lucide-react';
+import { ActionButton } from '@/components/action-button';
+import { ServiceFace } from '@/app/_components/service-face';
+import { SearchBox } from '@/app/_components/search-box';
+import { ErrorState } from '@/app/_components/states/error-state';
+import { PeekToast } from '@/app/_components/toast/peek-toast';
+import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
+import { SetnayanGiftLine } from '@/app/_components/setnayan-gift-line';
+import { saveVendorToPicks } from '@/app/(shell)/explore/actions';
+import { mallPrice } from '@/lib/mall-card';
+import { PRICE_ON_REQUEST } from '@/lib/bench-service-card';
+import { LIST_ADDED_EVENT, addYourselfWords, findCountWords, type FindGridItem, type FindGridRead, type FindScopeTile } from '@/lib/find-grid';
+import { goToBuildTab } from '@/lib/budget-build';
+import { SUPPLIERS_MODE_TAB } from '@/lib/suppliers-shell';
+import { AddYourOwnWalk, type AddOwnCategory, type AddOwnQuotedShop } from '../../_components/add-your-own-walk';
+
+const ALL = '__all';
+
+export function FindGrid({
+  eventId,
+  read,
+  scope,
+  tile,
+  query,
+  inspiration = null,
+  guests = null,
+  addOwn,
+}: {
+  eventId: string;
+  /** Null = the read failed: "Couldn't read suppliers", never an empty grid. */
+  read: FindGridRead | null;
+  scope: readonly FindScopeTile[];
+  tile: string | null;
+  query: string;
+  /** S2 — the couple's inspiration for the category, on top (`FindInspirationStrip`, server-drawn). */
+  inspiration?: ReactNode;
+  /** The event's guest count — a per-guest card shows the total for it (`mallPrice`). */
+  guests?: number | null;
+  addOwn: { categories: readonly AddOwnCategory[]; quotedShops: readonly AddOwnQuotedShop[] };
+}) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const [added, setAdded] = useState<ReadonlySet<string>>(() => new Set());
+  const [busy, setBusy] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ tone: 'ok' | 'bad'; words: string; retry?: () => void } | null>(null);
+  const [walk, setWalk] = useState(false);
+  const [, startTransition] = useTransition();
+
+  const keepWithout = (key: string) => {
+    const sp = new URLSearchParams(params.toString());
+    sp.delete(key);
+    sp.delete('open');
+    return sp.toString();
+  };
+  const pickCategory = (key: string) => {
+    const sp = new URLSearchParams(params.toString());
+    sp.delete('open');
+    if (key === ALL) sp.delete('c');
+    else sp.set('c', key);
+    sp.set('tab', SUPPLIERS_MODE_TAB.find);
+    router.replace(`${pathname}?${sp.toString()}`, { scroll: false });
+  };
+
+  const add = (item: FindGridItem) => {
+    setBusy(item.key);
+    const fd = new FormData();
+    fd.set('vendor_profile_id', item.profileId);
+    fd.set('event_id', eventId);
+    fd.set('tile', item.tile);
+    if (item.serviceId) fd.set('service_id', item.serviceId);
+    startTransition(async () => {
+      try {
+        const res = await saveVendorToPicks(fd);
+        if (res.status === 'ok' || res.status === 'already_saved') {
+          setAdded((s) => new Set(s).add(item.profileId));
+          if (res.status === 'ok') window.dispatchEvent(new CustomEvent(LIST_ADDED_EVENT));
+          setToast({ tone: 'ok', words: `${item.shop.name} added to ${item.tileLabel}` });
+          // My list is drawn from the page's own read: `saveVendorToPicks` revalidates this page, so its answer carries
+          // the new list — no second render here.
+        } else {
+          setToast({ tone: 'bad', words: `Couldn't add ${item.shop.name}.`, retry: () => add(item) });
+        }
+      } catch {
+        setToast({ tone: 'bad', words: `Couldn't add ${item.shop.name}.`, retry: () => add(item) });
+      } finally {
+        setBusy(null);
+      }
+    });
+  };
+
+  const categoryOptions = [{ key: ALL, label: 'All categories' }, ...scope.map((t) => ({ key: t.tile, label: t.label }))];
+  const tileLabel = tile ? (scope.find((t) => t.tile === tile)?.label ?? null) : null;
+
+  return (
+    <div data-find-grid="" className="space-y-3">
+      <SearchBox
+        placeholder={tileLabel ? `Search ${tileLabel.toLowerCase()} or a name` : 'Search suppliers or a name'}
+        defaultValue={query}
+        keep={keepWithout('q')}
+        data="find-grid"
+      />
+      <div className="flex items-center gap-3">
+        <PickMenu
+          label="Category"
+          value={tile ?? ALL}
+          options={categoryOptions}
+          onPick={pickCategory}
+          dataAttr="find-category"
+          compact
+        />
+        {read ? (
+          <p className="ml-auto text-right text-sn-sm text-ink/70" data-find-count="">
+            {findCountWords(read)}
+          </p>
+        ) : null}
+      </div>
+
+      {tile && inspiration ? <div data-find-inspiration="">{inspiration}</div> : null}
+
+      {read === null ? (
+        <CouldntRead
+          what="suppliers"
+          // one-render: keep (retry) — Try again on a failed read re-asks the page; nothing was written.
+          onRetry={() => router.refresh()}
+        />
+      ) : read.items.length === 0 ? (
+        <p className="py-6 text-center text-sn-base text-ink/70" data-find-none="">
+          {query ? `Nobody called “${query}” yet.` : 'Nobody free on your date here yet.'}
+        </p>
+      ) : (
+        <ul className="grid grid-cols-2 gap-3 lg:grid-cols-3" data-find-cards="">
+          {read.items.map((item) => {
+            const inList = item.inList || added.has(item.profileId);
+            const c = item.card;
+            return (
+              <li key={item.key} className="min-w-0" data-find-card={item.key}>
+                <ServiceFace
+                  layout="mall"
+                  name={c.name || item.tileLabel}
+                  coverUrl={c.coverUrl ?? c.photos?.[0] ?? null}
+                  photos={c.photos ?? null}
+                  path={item.tileLabel}
+                  shop={{ name: item.shop.name, href: null, logoUrl: null, verified: item.shop.verified }}
+                  city={item.shop.city}
+                  rating={item.shop.rating != null ? { avg: item.shop.rating, count: item.shop.reviewCount } : null}
+                  discount={c.discountBadge}
+                  mallPrice={c.priceText ? mallPrice({ perGuest: c.perGuest ?? null, guests, price: c.priceText, priceNote: null }) : null}
+                  price={c.priceText}
+                  priceMissing={PRICE_ON_REQUEST}
+                  includes={c.includesLine}
+                  notIncluded={c.notIncluded}
+                  gift={c.givesSetnayanGift ? <SetnayanGiftLine className="sc-gift" /> : null}
+                  door={c.detailsHref ? { href: c.detailsHref, label: `View ${c.name || item.shop.name}` } : undefined}
+                  footer={
+                    <div className="px-2 pb-2">
+                      {inList ? (
+                        <ActionButton
+                          tone="neutral"
+                          icon={Check}
+                          label="In your list"
+                          className="w-full"
+                          data-find-in-list=""
+                          onClick={() => goToBuildTab(SUPPLIERS_MODE_TAB.list)}
+                        />
+                      ) : (
+                        <ActionButton
+                          tone="neutral"
+                          icon={Plus}
+                          label="Add to list"
+                          className="w-full"
+                          busy={busy === item.key ? 'Adding…' : null}
+                          disabled={busy != null}
+                          data-find-add=""
+                          onClick={() => add(item)}
+                        />
+                      )}
+                    </div>
+                  }
+                />
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {/* S3 — the last row of every search: a supplier they already know, through the shipped walk. */}
+      {read !== null ? (
+        <button
+          type="button"
+          className="sn-frame sn-row flex w-full items-center gap-3 px-4 py-3 text-left"
+          data-find-add-yourself=""
+          onClick={() => setWalk(true)}
+        >
+          <UserPlus className="h-5 w-5 shrink-0 text-ink/70" strokeWidth={1.75} aria-hidden />
+          <span className="min-w-0">
+            <span className="block text-sn-base font-semibold text-ink">{addYourselfWords(query)}</span>
+            <span className="block text-sn-sm text-ink/70">A supplier you already know</span>
+          </span>
+        </button>
+      ) : null}
+
+      {walk ? (
+        <AddYourOwnWalk
+          eventId={eventId}
+          category={(addOwn.categories.find((c) => c.tile === tile) ?? addOwn.categories[0])?.category ?? 'misc'}
+          tile={tile ?? addOwn.categories[0]?.tile ?? null}
+          categoryLabel={(addOwn.categories.find((c) => c.tile === tile) ?? addOwn.categories[0])?.label ?? 'Supplier'}
+          categories={addOwn.categories}
+          initialName={query}
+          quotedShops={addOwn.quotedShops}
+          onClose={() => setWalk(false)}
+          // one-render: keep (no-revalidate) — the add-your-own walk files the card in place (`ANSWER_IN_PLACE_FIELD`): `addManualSupplier` revalidates nothing.
+          onRecorded={() => router.refresh()}
+          onDone={(outcome) => {
+            setWalk(false);
+            setToast({ tone: outcome.whole ? 'ok' : 'bad', words: outcome.said });
+          }}
+        />
+      ) : null}
+
+      {toast ? (
+        <PeekToast
+          tone={toast.tone}
+          data="find-grid"
+          onGone={() => setToast(null)}
+          onRetry={toast.retry}
+          action={toast.tone === 'ok' ? { label: 'View list', onPress: () => goToBuildTab(SUPPLIERS_MODE_TAB.list) } : undefined}
+        >
+          {toast.words}
+        </PeekToast>
+      ) : null}
+    </div>
+  );
+}
+
+/** E3 — a failed read never looks empty: the fact, that nothing changed, and Try again (the shipped `ErrorState`). */
+export function CouldntRead({ what, onRetry }: { what: string; onRetry: () => void }) {
+  return (
+    <div data-couldnt-read={what}>
+      <ErrorState
+        title={`Couldn't read ${what}`}
+        broke="The list did not load."
+        survived="Nothing was changed."
+        todo="Check your connection, then try again."
+        actions={<ActionButton tone="brand" icon={RotateCw} label="Try again" onClick={onRetry} />}
+      />
+    </div>
+  );
+}

@@ -127,7 +127,8 @@ test('🔑 the page reads cards only for the couple’s OWN picks, in the pass t
   // `serviceIdByVendor` is built from the couple's RLS-scoped event_vendors read.
   assert.match(PAGE, /cardsAt \? fetchBenchServiceCards\(admin, serviceIdByVendor, cardsAt\) : Promise\.resolve\(null\)/);
   assert.match(PAGE, /fetchVendorPhotoMaps\(supabase, eventId, isExploreReplanEnabled\(\) \? new Date\(\) : null\)/);
-  assert.match(PAGE, /serviceCardByVendorId=\{photoMaps\.serviceCardByVendorId\}/);
+  // The bench retired (owner 3 Dec 2026); My list reads which suppliers have their own card from the same map.
+  assert.match(PAGE, /ownCardVendorIds: new Set\(Object\.keys\(photoMaps\.serviceCardByVendorId \?\? \{\}\)\)/);
   assert.equal((PAGE.match(/fetchBenchServiceCards\(/g) ?? []).length, 1, 'a second read of the same cards');
 });
 

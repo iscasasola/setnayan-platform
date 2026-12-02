@@ -119,7 +119,10 @@ const BILL: ReadonlyArray<readonly [string, number]> = [
   ['vendors/_components/build-locked.tsx', 1],
   ['vendors/_components/merkado-guard-banner.tsx', 1],
   ['vendors/_components/quote-fill.tsx', 1],
-  ['vendors/_components/services-takeover.tsx', 2],
+  // My list's ★ (owner 3 Dec 2026, drawing S7): the set strip's star and the row's pressed ★ — ICONS (aria-hidden),
+  // the non-text 3:1 bar. The waiting words beside them are terracotta-700.
+  ['vendors/_components/my-list.tsx', 2],
+  ['vendors/_components/services-takeover.tsx', 1],
   ['vendors/_components/vendor-quickview-inspector.tsx', 1],
   ['vendors/packages/[bookingId]/page.tsx', 1],
   ['_components/vendor-itemization-card.tsx', 1],

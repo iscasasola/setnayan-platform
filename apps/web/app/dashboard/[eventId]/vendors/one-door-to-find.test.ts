@@ -63,8 +63,7 @@ test('(a) the Find body draws no second door to Find — no button, no link to t
     React.createElement(ServicesTakeover, {
       eventId: 'e1',
       tally: { filled: 1, total: 4, knownPhp: 0, unpriced: 0 },
-      bookedCount: 1,
-      shortlistSlot: React.createElement('i', { 'data-bench-probe': '' }),
+      findSlot: React.createElement('i', { 'data-bench-probe': '' }),
     }),
   );
   const find = html.slice(html.indexOf('data-suppliers-body="find"'));
@@ -121,10 +120,12 @@ test('(b) both readers draw the list through the ONE component, from the ONE rea
   assert.match(findPage, /<FindCategoryList\b/, 'the Find page no longer draws the shared list');
   assert.doesNotMatch(findPage, /data-find-tile=/, 'the Find page draws category rows of its own again — a second list');
 
+  // 🛒 3 Dec 2026 (owner, DECISION_LOG 2026-12-03 "OWNER APPROVED"): the Suppliers page's Find IS the service-card
+  // grid, with its own category picker — the bench and its bottom search are not on the page, so it neither starts the
+  // category list's read nor draws a category list of its own (one list, the Find page's).
   const suppliers = code('page.tsx');
-  assert.match(suppliers, /startRead\(\s*taxonomyRead\.then\(\(taxonomy\) =>\s*readFindList\(\{/, 'the Suppliers page does not start the Find page’s read');
-  assert.match(suppliers, /<FindCategoryList\s+eventId=\{eventId\}\s+list=\{findRead\.list\}/, 'the empty state is not the shared list');
-  assert.match(suppliers, /findPanel=\{findPanel\}/, 'the list never reaches the bench');
+  assert.doesNotMatch(suppliers, /readFindList\(|<FindCategoryList\b|data-find-tile=/, 'the Suppliers page draws a second category list');
+  assert.match(suppliers, /<FindGrid\b/, 'the Suppliers page lost its Find');
 
   const bench = code('_components', 'shortlist-categories.tsx');
   assert.match(bench, /<FindThumbRow[\s\S]{0,700}?emptyPanel=\{findPanel\}/, 'the bench does not hand the list to the bottom search');

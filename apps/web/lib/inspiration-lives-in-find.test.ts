@@ -149,7 +149,8 @@ test('4 · it is wired — Find draws A and B, the page reads once, ?board=1 ope
 
   const page = code('app/dashboard/[eventId]/vendors/page.tsx');
   assert.match(page, /const findInspirationRead = readFindInspiration\(supabase, eventId, new Set\(marketplaceIds\)\)\.catch\(/);
-  assert.match(page, /inspiration=\{findInspiration\}/);
+  // Owner 3 Dec 2026: the bench retired — Find's grid draws strip B above the chosen category's cards.
+  assert.match(page, /<FindInspirationStrip board=\{findInspiration\} tile=\{findTile\} href=\{findBoardHref\(eventId\)\}/);
   assert.match(page, /\{sp\.board === '1' \? \(\s*<InspirationBoardSheet>[\s\S]*?<InspirationBoardBody eventId=\{eventId\} \/>/);
 
   const editor = code('app/dashboard/[eventId]/studio/mood-board/_components/mood-board-editor.tsx');

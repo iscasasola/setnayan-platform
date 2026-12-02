@@ -324,6 +324,8 @@ export const DASHBOARD_ROW_CARRIES = [
   'monogram_style',
   'monogram_custom_svg',
   'monogram_uploaded_svg',
+  // The couple's "use our names" switch — Today's logo tile honours it as the hero does (Your logo, 3 Dec 2026).
+  'logo_wanted',
   'cleared_at',
   'timezone',
   'event_end_date',

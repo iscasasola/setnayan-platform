@@ -1,6 +1,6 @@
 'use client';
 
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { useShellBarOffset } from '../guests/_components/use-shell-bar-offset';
 import { useStuck } from '@/app/_components/collapsing-top/use-stuck';
 
@@ -25,7 +25,18 @@ export const HOME_PIN_H = 52;
  * With no script the vars are unset, `top` is invalid and the band simply scrolls, as it always did.
  * 🔒 lib/the-pinned-row-is-one-row.test.ts
  */
-export function HomeCoverPin({ name, date, gear = false }: { name: string; date?: string; gear?: boolean }) {
+export function HomeCoverPin({
+  name,
+  date,
+  gear = false,
+  logo = null,
+}: {
+  name: string;
+  date?: string;
+  gear?: boolean;
+  /** 🪪 The 28 px logo tile (owner 3 Dec 2026) — the one pressable thing on this line, and only once it shows. */
+  logo?: ReactNode;
+}) {
   const line = useRef<HTMLSpanElement>(null);
   const band = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
@@ -41,6 +52,7 @@ export function HomeCoverPin({ name, date, gear = false }: { name: string; date?
       data-home-cover-pin=""
       className={`pointer-events-none absolute inset-x-4 bottom-0 ${gear ? 'pr-[54px]' : ''} flex h-[52px] translate-y-2 items-center gap-2.5 opacity-0 transition-[opacity,transform] duration-[var(--sn-dur-control)] ease-sn group-data-[collapsed]/cover:translate-y-0 group-data-[collapsed]/cover:opacity-100 motion-reduce:translate-y-0 motion-reduce:transition-none sm:inset-x-6 lg:inset-x-8`}
     >
+      {logo}
       <span aria-hidden className="min-w-0 flex-1 truncate text-[17px] font-semibold">{name}</span>
       {date ? <span aria-hidden className="shrink-0 text-[13px] opacity-90">{date}</span> : null}
     </span>

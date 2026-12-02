@@ -15,6 +15,7 @@ import { dayPapicView, type DayPapicFace, type HomeNext, type HomeService, type 
 import type { HomeCover } from '@/lib/home-cover';
 import type { HomeCoverWords } from '@/lib/home-cover-words';
 import { HomeCoverBand, type HomeSettingsLink } from './home-cover-band';
+import type { LogoTileFace } from '@/lib/logo-tile';
 import { HomeDateFinder } from './home-date-finder';
 import type { HomeControlInput } from './home-control-faces';
 import { HomeTodayList } from './home-todo-list';
@@ -137,6 +138,8 @@ export type HomeFirstScreenProps = {
   dateFinderOpen?: boolean;
   /** 🖼 The Event Hub's main background under the name (`lib/home-cover.ts`); null = today's colour. */
   ground?: HomeCover | null;
+  /** 🪪 The logo tile's face beside the names (owner 3 Dec 2026, `lib/logo-tile.ts`); absent = no tile. */
+  logo?: LogoTileFace | null;
   /**
    * 🚪 WHAT THIS EVENT NEEDS (owner 2026-10-08, Level 1 — `lib/event-needs.ts`). Absent = every need on. A need that is
    * off is ABSENT, never greyed: no guest list → no "coming" number and the One QR row in its place. `switchOn` = the
@@ -172,6 +175,7 @@ export function HomeFirstScreen({
   eventSettingsLink,
   dateFinderOpen = false,
   ground = null,
+  logo = null,
   needs = null,
   apple = null,
   papicLeft = null,
@@ -198,6 +202,7 @@ export function HomeFirstScreen({
           is vital"), in one line instead of three blocks. It still wears the Event Hub's main background and pins. */}
       <HomeCoverBand cover={cover} ground={ground} settingsFor={eventSettings || helperSettings ? eventId : undefined} settingsHelper={!eventSettings && helperSettings} settingsRows={eventSettingsRows} settingsLink={eventSettingsLink}
         numbers={eventTodayNumbers(control)}
+        logo={logo ? { eventId, face: logo } : null}
       />
 
       <div data-home-column className="flex w-full flex-col gap-3">

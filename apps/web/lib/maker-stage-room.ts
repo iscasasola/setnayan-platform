@@ -191,10 +191,12 @@ export const SP_STYLE_PANE = 'flex h-full min-h-0 flex-col gap-[var(--sp-rg)] ov
  * band and the picked card's ring and top corners were cut): the cards start one gap (`--sp-rg`) under the band, as
  * every row stands one gap from the next — `STAGE_STRIP_RING_PX` of it is the strip's own padding, which is the room
  * the ring is drawn in; below, the strip reaches the same 4 px into the gap under it. So the ring is whole all round.
+ * 📏 THE FIRST CARD STANDS AT THE GUTTER (owner screenshot 2 Dec 2026, #76): the strip is edge to edge to swipe, but
+ * its padding (and scroll padding) puts the first and last card on the toolbar’s own 10 px gutter, never on the glass edge.
  */
 export const STAGE_STRIP_RING_PX = 4;
 export const SP_STYLE_STRIP =
-  '-mx-[10px] -mb-1 mt-[calc(var(--sp-rg)_-_4px)] flex min-h-0 min-w-0 flex-1 snap-x snap-mandatory items-stretch gap-2 overflow-x-auto overflow-y-hidden py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden';
+  '-mx-[10px] -mb-1 mt-[calc(var(--sp-rg)_-_4px)] flex min-h-0 px-[10px] scroll-px-[10px] min-w-0 flex-1 snap-x snap-mandatory items-stretch gap-2 overflow-x-auto overflow-y-hidden py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden';
 /**
  * A card: the phone-shaped frame at the strip's height (its width follows, 3 : 4), white, a hairline round it, its
  * picture over its name. Picked, it wears the picture tile's ONE ring (`SP_BG_TILE_FACE`, owner-approved: 2 px of the

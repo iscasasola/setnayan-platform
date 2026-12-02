@@ -9,6 +9,7 @@ import {
   getSecretIntegration,
   getOAuthIntegration,
   MAYA_INTEGRATION,
+  MAYA_VAULT_INTEGRATION,
 } from '@/lib/integrations/registry';
 import {
   writeIntegrationSecretColumns,
@@ -249,6 +250,11 @@ export async function saveMayaConfig(formData: FormData): Promise<void> {
   if (formData.get('intent') === 'register_webhooks') return registerMayaWebhooksFromCard(adminUserId);
   // 💳 "Payers see Maya" — one tap at the top of this card, its one home (DECISION_LOG v2 drawing row, 21 Nov).
   if (formData.get('intent') === 'payers_see_maya') return savePayersSeeMaya(adminUserId, formData.get('enabled') === '1');
+  // 💳 Maya Vault (owner 2026-12-01, 723109bc) — its keys and its switch live on the same card family: intents, not new
+  // server actions (the action budget is at its ceiling).
+  if (formData.get('intent') === 'vault_switch') return saveMayaVaultSwitch(adminUserId, formData.get('enabled') === '1');
+  if (formData.get('intent') === 'vault_keys') return saveMayaVaultKeys(formData);
+  if (formData.get('intent') === 'vault_clear') return clearMayaVaultKeys();
   const admin = createAdminClient();
 
   // Non-secret config → platform_settings. Written UNCONDITIONALLY each save
@@ -292,6 +298,50 @@ export async function saveMayaConfig(formData: FormData): Promise<void> {
 
   revalidatePath('/admin/integrations');
   redirect('/admin/integrations?saved=1');
+}
+
+/**
+ * 💳 "Suppliers can keep a maker by card" (`platform_settings.maya_vault_enabled`, migration 20271374141552). On + both
+ * Vault keys = the Keep-it sheet offers Card (saved through Maya Vault, renews by itself); off = everyone pays by hand.
+ * Stays OFF until Maya issues the production Vault keys and a sandbox walk passes (scope go-live steps 3–5). Audited.
+ */
+async function saveMayaVaultSwitch(adminUserId: string, enabled: boolean): Promise<never> {
+  const admin = createAdminClient();
+  const { data: changed, error } = await admin
+    .from('platform_settings')
+    .update({ maya_vault_enabled: enabled, updated_at: new Date().toISOString() })
+    .eq('id', 1)
+    .select('id');
+  revalidateTag(GLOBAL_SETTINGS_TAGS.platformSettings);
+  if (error || (changed ?? []).length === 0) redirect('/admin/integrations?error=save_failed');
+  const { error: auditErr } = await admin.from('admin_audit_log').insert({
+    action: enabled ? 'maya_vault_enabled' : 'maya_vault_disabled',
+    actor_user_id: adminUserId,
+    metadata: { maya_vault_enabled: enabled },
+  });
+  if (auditErr) console.error('[saveMayaVaultSwitch] audit insert failed (non-fatal):', auditErr);
+  revalidatePath('/admin/integrations');
+  redirect('/admin/integrations?saved=1');
+}
+
+/** The two Vault keys — each written (encrypted) only when a value was entered; blank keeps the current one. */
+async function saveMayaVaultKeys(formData: FormData): Promise<never> {
+  const patch: Record<string, string> = {};
+  const pub = formData.get('maya_vault_public_key');
+  if (typeof pub === 'string' && pub.trim()) patch[MAYA_VAULT_INTEGRATION.publicKeyColumn] = pub.trim();
+  const sec = formData.get('maya_vault_secret_key');
+  if (typeof sec === 'string' && sec.trim()) patch[MAYA_VAULT_INTEGRATION.secretKeyColumn] = sec.trim();
+  const res = await writeIntegrationSecretColumns(patch, CONSOLE_SAVE_NOTE);
+  if (!res.ok) redirect('/admin/integrations?error=secret_write');
+  revalidatePath('/admin/integrations');
+  redirect('/admin/integrations?saved=1');
+}
+
+async function clearMayaVaultKeys(): Promise<never> {
+  const res = await clearIntegrationSecretColumns([MAYA_VAULT_INTEGRATION.publicKeyColumn, MAYA_VAULT_INTEGRATION.secretKeyColumn]);
+  if (!res.ok) redirect('/admin/integrations?error=clear_failed');
+  revalidatePath('/admin/integrations');
+  redirect('/admin/integrations?cleared=maya_vault');
 }
 
 /**

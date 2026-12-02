@@ -155,6 +155,47 @@ export function foldBusinessName(name: string): string {
   return words.join(' ');
 }
 
+/** Name-suffix words that never make two people different (generation marks). */
+const PERSON_SUFFIXES: ReadonlySet<string> = new Set(['jr', 'sr', 'ii', 'iii', 'iv', 'v']);
+
+/**
+ * 🧑 ONE PERSON, TWO PRINTINGS (owner walk 2 Dec 2026: a real DTI + BIR 2303 pair read as "a different shop name").
+ * A BIR 2303 prints an individual taxpayer SURNAME FIRST ("CASASOLA, INDALECIO S. II"); a DTI certificate prints the
+ * owner first-name first ("INDALECIO SACDALAN CASASOLA II"). Compared letter by letter they are strangers. This says
+ * whether two printed PERSONAL names are the same person: the order of the words does not matter, a generation mark
+ * (Jr, II…) does not matter, and a one-letter initial matches a full word starting with it ("S" = "SACDALAN") — but
+ * every FULL word of the shorter name must appear in the longer, and at least two full words must agree (a shared
+ * first name alone is never a match). For PERSONAL names only — a business name still needs the exact fold.
+ */
+export function samePerson(a: string, b: string): boolean {
+  const words = (n: string) => foldBusinessName(n).split(' ').filter((w) => w && !PERSON_SUFFIXES.has(w));
+  const [x, y] = [words(a), words(b)];
+  if (x.length === 0 || y.length === 0) return false;
+  // Either name may hold the initial the other spells out ("JUAN P." / "JUAN PEDRO"): try both ways round.
+  return fitsInto(x, y) || fitsInto(y, x);
+}
+
+/** Every word of `short` is in `long` — a full word exactly, an initial as a first letter — with ≥ 2 full words agreeing. */
+function fitsInto(short: readonly string[], long: readonly string[]): boolean {
+  if (short.length > long.length) return false;
+  const longFull = long.filter((w) => w.length > 1);
+  const used = new Set<number>();
+  let fullAgree = 0;
+  for (const w of short) {
+    if (w.length > 1) {
+      const at = long.findIndex((l, i) => !used.has(i) && l === w);
+      if (at < 0) return false;
+      used.add(at);
+      fullAgree++;
+    } else {
+      const at = long.findIndex((l, i) => !used.has(i) && l.startsWith(w));
+      if (at < 0) return false;
+      used.add(at);
+    }
+  }
+  return fullAgree >= 2 && longFull.length >= 2;
+}
+
 /** 0..1 similarity (Levenshtein), for SHOWING the admin how close — never for passing. */
 export function nameSimilarity(a: string, b: string): number {
   const x = foldBusinessName(a);
@@ -328,9 +369,28 @@ export function decideAutoVerify(input: AutoVerifyInput): AutoVerifyDecision {
         if (folded.every((s) => s.has(cand))) { common = cand; break; }
       }
     }
+    // 🧑 A sole proprietor's papers agree on the PERSON when they do not all print the business name: the BIR 2303
+    // names the taxpayer (surname first), the DTI certificate the owner (first name first). Every paper must name the
+    // same owner (`samePerson`), and every paper that prints a business name must print the DTI/SEC one exactly.
+    const dtiOwner = dti?.ownerName ?? null;
+    const dtiBusiness = dti?.accountName ? foldBusinessName(dti.accountName) : null;
+    const sameOwnerEverywhere =
+      !common &&
+      dtiOwner !== null &&
+      dtiBusiness !== null &&
+      [bir, permit].every(
+        (m) =>
+          m !== null &&
+          [m.ownerName, m.accountName].some((n) => n !== null && samePerson(dtiOwner, n)) &&
+          (m.accountName === null ||
+            foldBusinessName(m.accountName) === dtiBusiness ||
+            samePerson(dtiOwner, m.accountName)),
+      );
     if (common) {
       const shown = sets[0]!.find((n) => foldBusinessName(n) === common) ?? common;
       push('name_agrees', true, `"${shown}" on all three`);
+    } else if (sameOwnerEverywhere) {
+      push('name_agrees', true, `"${dti!.accountName}", owned by ${dtiOwner} — the same owner on all three`);
     } else {
       // Show the admin the two closest names that are NOT the same.
       const a = sets[0]![0] ?? null;

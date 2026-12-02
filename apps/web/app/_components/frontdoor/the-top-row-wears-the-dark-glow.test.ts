@@ -29,8 +29,8 @@ function rowRules(): { selector: string; body: string }[] {
   const re = /([^{}]+)\{([^{}]*)\}/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(CSS))) {
-    const selector = m[1].trim().replace(/\s+/g, ' ');
-    if (/\.fd-topwrap(?![\w-])/.test(selector)) out.push({ selector, body: m[2] });
+    const selector = (m[1] ?? '').trim().replace(/\s+/g, ' ');
+    if (/\.fd-topwrap(?![\w-])/.test(selector)) out.push({ selector, body: m[2] ?? '' });
   }
   return out;
 }
@@ -41,7 +41,7 @@ test('in dark, the top row layers the K2 glow token over its own frosted fill', 
   const dark = rowRules().filter((r) => /^html\.dark\s+\.fd\[data-chrome='app'\]\s+\.fd-topwrap$/.test(r.selector));
   assert.equal(dark.length, 1, 'expected exactly one `html.dark .fd[data-chrome=\'app\'] .fd-topwrap` rule');
   assert.match(
-    dark[0].body,
+    dark[0]?.body ?? '',
     /background\s*:\s*var\(--color-band-glow,\s*none\)\s*,\s*var\(--fd-topglass\)\s*;/,
     'the dark top row must paint `var(--color-band-glow, none), var(--fd-topglass)` — the glow over its own glass',
   );

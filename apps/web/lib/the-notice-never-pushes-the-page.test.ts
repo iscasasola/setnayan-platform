@@ -21,7 +21,7 @@ test('the flow wrapper is the fixed floating place', () => {
   assert.match(place, /top-\[calc\(\d+px\+env\(safe-area-inset-top\)\)\]/, 'it does not stand under the safe area');
   assert.match(place, /pl-\[max\(1rem,var\(--sn-safe-l\)\)\] pr-\[max\(1rem,var\(--sn-safe-r\)\)\]/, 'lost the 16 px gutters that clear the side insets');
   assert.match(place, /pointer-events-none/, 'it blocks taps on the page');
-  assert.match(NOTICE, /FLOATING_NOTICE_CARD =\s*'[^']*pointer-events-auto/, 'Reload and Hide would take no tap');
+  assert.match(NOTICE, /FLOATING_NOTICE_CARD =\s*`[^`]*pointer-events-auto/, 'Reload and Hide would take no tap');
 });
 
 test('above the header, below the modal', () => {

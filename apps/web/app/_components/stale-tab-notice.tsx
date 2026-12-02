@@ -54,12 +54,13 @@ import {
   staleTabAction,
 } from '@/lib/build-version';
 import { whenPageSettles } from '@/lib/when-page-settles';
+import motion from './stale-tab-notice.module.css';
 
 /** The floating place and card of the notice on a plain page: fixed, so it never moves the header or the page. */
 const FLOATING_NOTICE_PLACE =
   'pointer-events-none fixed inset-x-0 top-[calc(8px+env(safe-area-inset-top))] z-sn-pop flex justify-center pl-[max(1rem,var(--sn-safe-l))] pr-[max(1rem,var(--sn-safe-r))]';
 const FLOATING_NOTICE_CARD =
-  'sn-frame sn-m-notice-drop pointer-events-auto w-full max-w-[640px] shadow-[0_14px_30px_-12px_rgba(0,0,0,.5)]';
+  `sn-frame ${motion.drop} pointer-events-auto w-full max-w-[640px] shadow-[0_14px_30px_-12px_rgba(0,0,0,.5)]`;
 
 /** The notice on the app's top notification layer, while a sheet or the full-screen thread covers the page. */
 const StaleTabNoticeLift = lazy(() => import('./stale-tab-notice-lift'));

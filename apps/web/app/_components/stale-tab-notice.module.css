@@ -1,0 +1,11 @@
+/* THE UPDATE NOTICE, floating over a plain page: drops in from just above, Move on Spring (the motion tokens);
+   transform and opacity only. Its own file so globals.css keeps its size ceiling. */
+.drop {
+  transition: translate var(--sn-m-move) var(--sn-m-spring), opacity var(--sn-m-quick) var(--sn-m-settle);
+}
+@starting-style {
+  .drop { translate: 0 -16px; opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .drop { transition: none; }
+}

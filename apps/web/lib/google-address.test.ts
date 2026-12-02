@@ -19,6 +19,7 @@ import {
   emailDomain,
   googleDomainCheckUrl,
   googleLoginHint,
+  googleQueryParams,
   isGoogleNamedDomain,
   mxPointsAtGoogle,
   normalizeDomain,
@@ -109,14 +110,23 @@ test('the server lookup is wired to the pure rule, fails CLOSED, and the route t
   assert.match(route, /rateLimit\(/, 'the route must be rate-limited');
 });
 
-test('EVERY shell hands the typed address to Google as login_hint', () => {
+test('Google gets the typed address as login_hint, otherwise its account chooser', () => {
+  assert.deepEqual(googleQueryParams('ana@gmail.com'), { login_hint: 'ana@gmail.com' });
+  assert.deepEqual(googleQueryParams(null), { prompt: 'select_account' });
+});
+
+test('EVERY shell asks Google through the one googleQueryParams — hint or chooser', () => {
+  const google = /provider === 'google' \? \{ queryParams: googleQueryParams\(loginHint\) \} : \{\}/;
   const web = read('app/auth/oauth-actions.ts');
   assert.match(web, /googleLoginHint\(formData\.get\('login_hint'\)\)/);
-  assert.match(web, /queryParams:\s*\{\s*login_hint:\s*loginHint\s*\}/);
+  assert.match(web, google);
   const desktop = read('lib/desktop-oauth.ts');
-  assert.match(desktop, /queryParams:\s*\{\s*login_hint:\s*loginHint\s*\}/);
+  assert.match(desktop, google);
   const native = read('lib/native-oauth.ts');
-  assert.match(native, /queryParams:\s*\{\s*login_hint:\s*loginHint\s*\}/);
+  assert.match(native, google);
+  for (const [name, src] of [['web', web], ['desktop', desktop], ['native', native]] as const) {
+    assert.doesNotMatch(src, /login_hint:\s*loginHint/, `${name} must not build Google's query by hand`);
+  }
   assert.match(native, /systemBrowser\(provider, next, accountType, loginHint\)/);
   const door = read('app/_components/auth/google-address-door.tsx');
   assert.match(door, /signInWithProviderDesktop\('google', next, hint(, \{[^}]*\})?\)/); // + the Terms tick on /signup (2026-10-22)

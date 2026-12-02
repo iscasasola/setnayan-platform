@@ -426,6 +426,11 @@ export type FloorPlanRow = {
   speakers_enabled: boolean;
   speakers_x: number;
   speakers_y: number;
+  // 📐 Every part has a size (Room step, owner 2 Dec "Yes, both"): metres, NULL = the shipped default footprint.
+  speakers_width_m: number | null;
+  speakers_length_m: number | null;
+  entrance_width_m: number | null;
+  service_entrance_width_m: number | null;
   // The two ⋯ switches (seat plan § 4.4), on by default: seat a new "yes" by the rules · suggest seats on the cards.
   auto_seat_rsvps: boolean;
   seat_suggestions: boolean;
@@ -471,6 +476,10 @@ export const DEFAULT_FLOOR_PLAN: FloorPlanRow = {
   speakers_enabled: false,
   speakers_x: 10,
   speakers_y: 10,
+  speakers_width_m: null,
+  speakers_length_m: null,
+  entrance_width_m: null,
+  service_entrance_width_m: null,
   auto_seat_rsvps: true,
   seat_suggestions: true,
 };
@@ -488,6 +497,13 @@ export async function fetchFloorPlan(
  * ranks, suggests or states anything from the stage's position asks this; the plain form above cannot tell a real
  * default from an unread one. (No row yet is an ANSWER: `measured: true`, the defaults.) Never throws.
  */
+/** 📐 A stored part size: a positive number of metres, or NULL (the default footprint). */
+export function metresOrNull(v: unknown): number | null {
+  if (v === null || v === undefined) return null;
+  const n = Number(v);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
 export async function fetchFloorPlanMeasured(
   supabase: SupabaseClient,
   eventId: string,
@@ -495,7 +511,7 @@ export async function fetchFloorPlanMeasured(
   const { data, error } = await supabase
     .from('event_floor_plan')
     .select(
-      'stage_x,stage_y,stage_w,stage_h,entrance_enabled,entrance_x,entrance_y,entrance_kind,entrance_depth_m,dance_enabled,dance_x,dance_y,dance_w,dance_h,service_entrance_enabled,service_entrance_x,service_entrance_y,cocktail_enabled,cocktail_x,cocktail_y,cocktail_w,cocktail_h,cocktail_label,cocktail_width_m,cocktail_length_m,cocktail_schedule_block_id,cocktail_vendor_edit,cocktail_linked,venue_width_m,venue_length_m,published_at,priority_order,role_seating,vip_plus_ones,venue_photo_visibility,guest_seat_view,speakers_enabled,speakers_x,speakers_y,auto_seat_rsvps,seat_suggestions',
+      'stage_x,stage_y,stage_w,stage_h,entrance_enabled,entrance_x,entrance_y,entrance_kind,entrance_depth_m,dance_enabled,dance_x,dance_y,dance_w,dance_h,service_entrance_enabled,service_entrance_x,service_entrance_y,cocktail_enabled,cocktail_x,cocktail_y,cocktail_w,cocktail_h,cocktail_label,cocktail_width_m,cocktail_length_m,cocktail_schedule_block_id,cocktail_vendor_edit,cocktail_linked,venue_width_m,venue_length_m,published_at,priority_order,role_seating,vip_plus_ones,venue_photo_visibility,guest_seat_view,speakers_enabled,speakers_x,speakers_y,speakers_width_m,speakers_length_m,entrance_width_m,service_entrance_width_m,auto_seat_rsvps,seat_suggestions',
     )
     .eq('event_id', eventId)
     .maybeSingle();
@@ -562,6 +578,10 @@ export async function fetchFloorPlanMeasured(
     speakers_enabled: Boolean((data as { speakers_enabled?: unknown }).speakers_enabled),
     speakers_x: num((data as { speakers_x?: unknown }).speakers_x, D.speakers_x),
     speakers_y: num((data as { speakers_y?: unknown }).speakers_y, D.speakers_y),
+    speakers_width_m: metresOrNull((data as { speakers_width_m?: unknown }).speakers_width_m),
+    speakers_length_m: metresOrNull((data as { speakers_length_m?: unknown }).speakers_length_m),
+    entrance_width_m: metresOrNull((data as { entrance_width_m?: unknown }).entrance_width_m),
+    service_entrance_width_m: metresOrNull((data as { service_entrance_width_m?: unknown }).service_entrance_width_m),
     // Only an explicit FALSE turns a switch off (both are on by default).
     auto_seat_rsvps: (data as { auto_seat_rsvps?: unknown }).auto_seat_rsvps !== false,
     seat_suggestions: (data as { seat_suggestions?: unknown }).seat_suggestions !== false,
@@ -2143,6 +2163,9 @@ export type FloorBoothRow = {
   x_pos: number;
   y_pos: number;
   sort_order: number;
+  /** 📐 Its size in metres (Room step, owner 2 Dec); null/absent = `BOOTH_FOOTPRINT_M`. */
+  width_m?: number | null;
+  length_m?: number | null;
   // Which room on the blueprint this booth sits in. Derived from geometry
   // (inside the cocktail rect → 'cocktail') at save time; couple-managed
   // perimeter booths stay 'reception'.
@@ -2203,7 +2226,7 @@ export async function fetchBooths(
       // The vendor_profiles embed MUST name its FK column: event_vendors has
       // TWO relationships to vendor_profiles (linked_vendor_profile_id and
       // marketplace_vendor_id) and an unhinted embed errors as ambiguous.
-      'booth_id,event_id,booth_type,label,x_pos,y_pos,sort_order,zone,event_vendor_id,offerings,' +
+      'booth_id,event_id,booth_type,label,x_pos,y_pos,sort_order,width_m,length_m,zone,event_vendor_id,offerings,' +
         'event_vendors(vendor_name,category,status,marketplace_vendor_id,vendor_profiles!marketplace_vendor_id(logo_url,tier_state,business_slug,public_visibility,booth_addon_expires_at))',
     )
     .eq('event_id', eventId)
@@ -2222,7 +2245,7 @@ export async function fetchBooths(
   if (error || !data) {
     const lean = await supabase
       .from('event_floor_booths')
-      .select('booth_id,event_id,booth_type,label,x_pos,y_pos,sort_order,zone,event_vendor_id,offerings')
+      .select('booth_id,event_id,booth_type,label,x_pos,y_pos,sort_order,width_m,length_m,zone,event_vendor_id,offerings')
       .eq('event_id', eventId)
       .order('sort_order', { ascending: true })
       .order('created_at', { ascending: true });
@@ -2232,6 +2255,8 @@ export async function fetchBooths(
       ...b,
       x_pos: Number(b.x_pos),
       y_pos: Number(b.y_pos),
+      width_m: metresOrNull(b.width_m),
+      length_m: metresOrNull(b.length_m),
       zone: b.zone === 'cocktail' ? 'cocktail' : 'reception',
       event_vendor_id: b.event_vendor_id ?? null,
       offerings: b.offerings ?? null,
@@ -2265,6 +2290,8 @@ export async function fetchBooths(
       x_pos: Number(b.x_pos),
       y_pos: Number(b.y_pos),
       sort_order: b.sort_order,
+      width_m: metresOrNull(b.width_m),
+      length_m: metresOrNull(b.length_m),
       zone: b.zone === 'cocktail' ? 'cocktail' : 'reception',
       event_vendor_id: b.event_vendor_id ?? null,
       offerings: (b.offerings ?? null) as string | null,
@@ -2300,6 +2327,9 @@ export type FloorSignRow = {
   y_pos: number;
   rotation_deg: number;
   sort_order: number;
+  /** 📐 Its size in metres (Room step, owner 2 Dec); null/absent = the shipped default footprint. */
+  width_m?: number | null;
+  length_m?: number | null;
 };
 
 export async function fetchSigns(
@@ -2320,7 +2350,7 @@ export async function fetchSignsMeasured(
 ): Promise<{ rows: FloorSignRow[]; measured: boolean }> {
   const { data, error } = await supabase
     .from('event_floor_signs')
-    .select('sign_id,event_id,label,x_pos,y_pos,rotation_deg,sort_order')
+    .select('sign_id,event_id,label,x_pos,y_pos,rotation_deg,sort_order,width_m,length_m')
     .eq('event_id', eventId)
     .order('sort_order', { ascending: true })
     .order('created_at', { ascending: true });
@@ -2334,6 +2364,8 @@ export async function fetchSignsMeasured(
       x_pos: Number(s.x_pos),
       y_pos: Number(s.y_pos),
       rotation_deg: Number(s.rotation_deg),
+      width_m: metresOrNull(s.width_m),
+      length_m: metresOrNull(s.length_m),
     })),
     measured: true,
   };

@@ -33,10 +33,12 @@ const typeWord = (t: BoothType) => (t === 'unassigned' ? 'New booth' : BOOTH_CAT
 export function supplierSpots(booths: readonly SpotBooth[]): SupplierSpot[] {
   return booths.map((b, i) => {
     const booked = Boolean(b.event_vendor_id) && b.label.trim().length > 0;
+    // A custom booth is named by its host ("Buffet", from the Room menu), so its own label is its name.
+    const named = booked || (b.booth_type === 'custom' && b.label.trim().length > 0);
     return {
       id: b.booth_id,
       n: i + 1,
-      name: booked ? b.label.trim() : typeWord(b.booth_type),
+      name: named ? b.label.trim() : typeWord(b.booth_type),
       hint: booked ? typeWord(b.booth_type) : 'No supplier here yet',
     };
   });

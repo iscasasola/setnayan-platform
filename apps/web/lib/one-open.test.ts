@@ -182,7 +182,6 @@ test('modal sheets and persistent navigation stay OUT — a dropdown never close
   for (const file of [
     'app/_components/sheet.tsx',
     'app/_components/nav/bottom-nav.tsx',
-    'app/_components/nav/sidebar-section.tsx',
     'app/_components/account-switcher/account-switcher.tsx',
     /* The one colour picker's sheet (owner 2026-10-08): a sheet, not a dropdown — its triggers join, it does not. */
     'app/dashboard/[eventId]/studio/mood-board/_components/colour-picker-sheet.tsx',

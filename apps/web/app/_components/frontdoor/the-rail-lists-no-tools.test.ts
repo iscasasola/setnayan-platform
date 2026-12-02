@@ -41,7 +41,7 @@ const ROUTER = { push() {}, replace() {}, refresh() {}, prefetch() {}, back() {}
 type Who = { signedIn: boolean; shopName: string | null; isAdmin: boolean };
 
 async function railMenu(variant: 'front-door' | 'app' | 'doorway', who: Who, pathname: string): Promise<string> {
-  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { renderToReadableStream } = await import('react-dom/server');
   const { AppRouterContext } = await import('next/dist/shared/lib/app-router-context.shared-runtime');
   const { PathnameContext } = await import('next/dist/shared/lib/hooks-client-context.shared-runtime');
   const { FrontDoorShell } = await import('./front-door-shell');
@@ -54,13 +54,18 @@ async function railMenu(variant: 'front-door' | 'app' | 'doorway', who: Who, pat
     } as unknown as React.ComponentProps<typeof FrontDoorShell>,
     React.createElement('div', null, 'page'),
   );
-  const html = renderToStaticMarkup(
+  // 2026-12-02: the signed-in account tabs load with next/dynamic (kept out of the Maker's first load), so a
+  // synchronous render paints their Suspense fallback only. Wait for everything lazy, as the real SSR does, so this
+  // guard still reads every row a person sees — the floor below stays where it was.
+  const stream = await renderToReadableStream(
     React.createElement(
       AppRouterContext.Provider,
       { value: ROUTER as never },
       React.createElement(PathnameContext.Provider, { value: pathname }, shell),
     ),
   );
+  await stream.allReady;
+  const html = await new Response(stream).text();
   const at = html.indexOf('id="fd-sections-rail"');
   assert.ok(at > 0, 'the shell painted no rail — this guard is reading the wrong markup');
   const nav = html.slice(at, html.indexOf('</nav>', at));

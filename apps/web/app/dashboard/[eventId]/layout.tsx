@@ -37,6 +37,7 @@ import '@/app/hub-themes.css';
 import './launch/_components/maker-theme-set.css';
 import { railToolsSignedIn } from '@/lib/studio-rail';
 import type { EventStudioRow } from '@/lib/customer-menu';
+import { eventRailSubRows } from '@/lib/rail-sub-rows-event';
 import { EventRailContext } from './_components/event-rail-context';
 import { resolveEventMonogramSvg } from '@/lib/monogram-svg-safe';
 import { logoPlaysFor } from '@/lib/logo-plays.server';
@@ -743,6 +744,9 @@ export default async function EventLayout({ children, params }: Props) {
         railContext={
           <EventRailContext
             {...eventRailInputs}
+            /* 🧭 The lit tab's one level more (owner-approved sidebar rule, 2 Dec 2026), built here so the client never
+               loads the route table for it. */
+            subRows={eventRailSubRows(eventId, { seatingEnabled, studioRows })}
             /* Never blank — `plaqueName` falls back to the event type for an
                unnamed draft (council acceptance criterion 2026-07-16). */
             eventName={plaqueName}

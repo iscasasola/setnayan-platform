@@ -34,8 +34,7 @@
  * of calling `applyRegistry`, which lives in a `'use client'` file because it
  * resolves icon COMPONENTS — something a match row has no use for.
  */
-import { buildCustomerNavGroups } from './customer-nav-config';
-import { SIDEBAR_SLOT_KEYS } from './customer-nav-slot-keys';
+import { barItemsAsRailRows, customerBarItems } from './customer-nav-config';
 import type { RailMatchRow } from '@/app/_components/frontdoor/rail-active';
 import type { NavSlotLite } from '@/lib/nav-registry-types';
 import type { MenuLifecyclePhase } from '@/lib/day-of-mode';
@@ -86,25 +85,10 @@ export type EventRailInputs = {
  * won.
  */
 export function eventRailMatchRows(inputs: EventRailInputs): RailMatchRow[] {
-  const { eventId, navSlots, ...opts } = inputs;
-  return buildCustomerNavGroups(eventId, opts)
-    .flatMap((group) => group.items)
-    .filter((item) => {
-      const slotKey = SIDEBAR_SLOT_KEYS[item.key];
-      return !(slotKey && navSlots?.[slotKey]?.isHidden);
-    })
-    .flatMap((item) => [
-      {
-        key: item.key,
-        href: item.href,
-        ...(item.matchPrefix ? { matchPrefix: item.matchPrefix } : {}),
-      },
-      /*
-        🪑 A PRODUCT ABSORBED INTO THIS ROW (owner 2026-09-24: the 3D Plan row
-        folded into Seat plan) lends its pages as extra match rows under the
-        HOST's key — so `/seating/lab` and `/plan3d` light Seat plan and
-        nothing else, through the one shipped resolver, no special case.
-      */
-      ...(item.alsoMatch ?? []).map((href) => ({ key: item.key, href })),
-    ]);
+  // 🧭 The bar's own tabs and "lights on" lists (2 Dec 2026): the rail lights the tab the phone lights, by the bar's
+  // slot (a hidden tab is neither drawn nor matched). 🔒 lib/every-rail-is-its-bar.test.ts
+  const { eventId, navSlots, guestCount, phase, hideKeys, seatingEnabled, websiteEnabled, studioRows, storeShell } = inputs;
+  return barItemsAsRailRows(
+    customerBarItems(eventId, { navSlots, guestCount, phase, hideKeys, seatingEnabled, websiteEnabled, studioRows, storeShell }),
+  );
 }

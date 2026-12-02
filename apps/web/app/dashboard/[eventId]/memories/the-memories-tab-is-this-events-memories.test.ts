@@ -34,7 +34,7 @@ const GALLERY = 'app/_components/memories/event-memories-gallery.tsx';
 const PINCH = 'app/_components/memories/use-grid-pinch.ts';
 const COVER = 'app/dashboard/[eventId]/_components/home-cover-band.tsx';
 const HOME = 'app/dashboard/[eventId]/_components/home-first-screen.tsx';
-const ACCOUNT_BAR = 'app/dashboard/(launcher)/_components/account-bottom-nav.tsx';
+const ACCOUNT_BAR = 'lib/account-bar-items.ts'; // the bar's one list (2 Dec 2026: the bar and the rail both read it)
 
 // 🔁 UPDATED ON PURPOSE 2026-11-08 (THE ONE BUILD, v113: Today · Guests · Suppliers · Memories · Hub): Memories is the
 // FOURTH tab now, before Hub — found by key, not position; the same checks, NOT WEAKENED.

@@ -72,8 +72,8 @@ function callSites(): { file: string; opts: string }[] {
   const found: { file: string; opts: string }[] = [];
   for (const file of [...walk(join(WEB, 'app')), ...walk(join(WEB, 'lib'))]) {
     const src = stripComments(readFileSync(file, 'utf8'));
-    for (const m of src.matchAll(/buildCustomerMenuTree\s*\(/g)) {
-      // Skip the declaration itself.
+    for (const m of src.matchAll(/(?:buildCustomerMenuTree|customerBarItems)\s*\(/g)) {
+      // Skip the declarations themselves.
       if (/export function\s*$/.test(src.slice(Math.max(0, m.index - 24), m.index))) continue;
       // Take from the opening brace of the options object to its matching close.
       const rest = src.slice(m.index);
@@ -99,7 +99,9 @@ test('the premise: the builder reads gates, and production calls it', () => {
   // is the ONE production caller. Zero would mean the parse found nothing.
   assert.ok(sites.length >= 1, `found ${sites.length} call site(s) — the parse found nothing to check`);
   assert.ok(
-    sites.some((s) => s.file.endsWith('customer-bottom-nav.tsx')),
+    // 2 Dec 2026: the bar's (and the rail's) items are built by `customerBarItems` in customer-nav-config.ts, whose
+    // callers — the bar, the rail and the rail's match rows — are parsed below too.
+    sites.some((s) => s.file.endsWith('customer-nav-config.ts')) && sites.some((s) => s.file.endsWith('customer-bottom-nav.tsx')),
     `the phone bar is not among the parsed callers (${sites.map((s) => s.file).join(', ')})`,
   );
 });

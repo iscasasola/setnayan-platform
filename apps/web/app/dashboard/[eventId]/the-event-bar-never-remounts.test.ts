@@ -23,7 +23,7 @@ import { stripComments } from '@/lib/strip-comments';
 
 const HERE = import.meta.dirname;
 const read = (rel: string) => stripComments(readFileSync(join(HERE, rel), 'utf8'));
-const BARS = ['CustomerBottomNav', 'AccountSwitcher', 'CustomerSidebar', 'SidebarShell'];
+const BARS = ['CustomerBottomNav', 'AccountSwitcher', 'SidebarShell'];
 
 test('1 · the layout draws the bottom bar outside the content that swaps', () => {
   const layout = read('layout.tsx');

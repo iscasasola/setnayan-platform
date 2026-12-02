@@ -166,42 +166,49 @@ function EventRow({ card }: { card: UnihomeEventCard }) {
   // A CELEBRATED ROW IS NEVER SCORED (owner 2026-08-24, kept from the board): the day happened, so it carries no
   // "N need you" — only an invited row is quieter. `a-celebrated-card-is-not-scored.test.ts`.
   const scored = !invited && phase !== 'celebrated';
+  // ✂ THE COUNT IS NEVER CUT (controller, 2 Dec 2026): at 375 px "YOU HELP · Jan 11 · 40 days · 4 need you" ran past
+  // the row and the ellipsis ate the figure ("4 need y…"). The line is two parts now: the lead (who · date) shrinks
+  // and ellipsises; the rest (· days · N need you) never shrinks, so the date gives way before the count does.
   const sub = (
-    <span className={u.s}>
-      {card.stance === 'helper' ? (
-        <>
-          <span className={u.whoTag}>You help</span>
-          <Dot />
-        </>
-      ) : null}
-      {card.day ?? 'Date to be set'}
-      {invited ? (
-        <>
-          <Dot />
-          You’re invited
-        </>
-      ) : null}
-      {phase === 'celebrated' ? (
-        <>
-          <Dot />
-          Celebrated
-        </>
-      ) : null}
-      {phase === 'putaway' ? (
-        <>
-          <Dot />
-          Put away
-        </>
-      ) : null}
-      {days && !invited ? (
-        <>
-          <Dot />
-          <em className={u.em}>{days}</em>
-        </>
-      ) : null}
-      {scored && typeof card.needYou === 'number' && card.needYou > 0 ? <Dot /> : null}
-      {scored && card.needYou === 'unread' ? <Dot /> : null}
-      {scored ? <NeedWords n={card.needYou} /> : null}
+    <span className={`${u.s} ${u.split}`}>
+      <span className={u.lead}>
+        {card.stance === 'helper' ? (
+          <>
+            <span className={u.whoTag}>You help</span>
+            <Dot />
+          </>
+        ) : null}
+        {card.day ?? 'Date to be set'}
+        {invited ? (
+          <>
+            <Dot />
+            You’re invited
+          </>
+        ) : null}
+        {phase === 'celebrated' ? (
+          <>
+            <Dot />
+            Celebrated
+          </>
+        ) : null}
+        {phase === 'putaway' ? (
+          <>
+            <Dot />
+            Put away
+          </>
+        ) : null}
+      </span>
+      <span className={u.need}>
+        {days && !invited ? (
+          <>
+            <Dot />
+            <em className={u.em}>{days}</em>
+          </>
+        ) : null}
+        {scored && typeof card.needYou === 'number' && card.needYou > 0 ? <Dot /> : null}
+        {scored && card.needYou === 'unread' ? <Dot /> : null}
+        {scored ? <NeedWords n={card.needYou} /> : null}
+      </span>
     </span>
   );
   const face = (

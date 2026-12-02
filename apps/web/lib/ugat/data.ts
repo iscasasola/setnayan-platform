@@ -141,6 +141,8 @@ export interface UgatCounts {
   inspirationpart: number | null;
   /** Supplier scans: every claim a supplier's scanner recorded (souvenir-desk rows written by a supplier are not repeated). */
   supplierscan: number | null;
+  /** 💳 Maker subscriptions: every shop × maker kept by card (renewal on or off). */
+  makersub: number | null;
   /** Sub-figures surfaced on the type-node cards. */
   detail: {
     vendorTotalOrgs: number | null;
@@ -251,6 +253,7 @@ async function loadUgatCounts(): Promise<UgatCounts> {
     marchRows,
     inspirationPartRows,
     supplierScanRows,
+    makerSubRows,
   ] = await Promise.all([
     headCount(admin, 'users'),
     headCount(admin, 'events'),
@@ -330,6 +333,7 @@ async function loadUgatCounts(): Promise<UgatCounts> {
     headCount(admin, 'inspiration_parts'),
     // Supplier scans: every claim a supplier's scanner recorded.
     headCount(admin, 'supplier_scan_claims'),
+    headCount(admin, 'vendor_maker_subscriptions'),
   ]);
 
   return {
@@ -360,6 +364,7 @@ async function loadUgatCounts(): Promise<UgatCounts> {
     march: marchRows,
     inspirationpart: inspirationPartRows,
     supplierscan: supplierScanRows,
+    makersub: makerSubRows,
     detail: {
       vendorTotalOrgs: vendorsTotal,
       billingActiveSubs: activeSubs,

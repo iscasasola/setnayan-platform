@@ -46,9 +46,9 @@ const FLOWER_LOGO = svgLogo('rgb(255,255,255)', 'rgb(194,24,91)', 'FLOWER');
 const SETNA_LOGO = svgLogo('rgb(31,58,44)', 'rgb(232,199,122)', 'SETNA');
 
 type LabShop = FrontDoorShop & { nowFolderLabel: string };
-const shop = (s: Omit<LabShop, 'badges'> & { facts: ShopBadgeFacts }): LabShop => {
+const shop = (s: Omit<LabShop, 'badges' | 'vendorProfileId'> & { facts: ShopBadgeFacts }): LabShop => {
   const { facts: f, ...rest } = s;
-  return { ...rest, badges: cardBadges(f) };
+  return { ...rest, vendorProfileId: `lab-${rest.href.slice(1)}`, badges: cardBadges(f) };
 };
 
 const SHOPS: LabShop[] = [
@@ -188,16 +188,14 @@ const LAB_PHOTO = labFacts({
 });
 
 const EVENTS: Card[] = [
-  // Your own event: your photo, even with your profile off.
-  labEvent('maria-and-jose', 'Maria & Jose', 'Ice Casasola', 'you', '/portraits/isabel-santos.avif'),
   // A host with a public profile: their photo.
   labEvent('ana-and-paolo', 'Ana & Paolo', 'Ana Reyes', 'connected', '/portraits/isabella-reyes.avif'),
   // Nobody named (no public profile): initials.
   labEvent('santos-reunion', 'Santos Family Reunion', null, null, null),
   // 🖼 The two covers #7540 matched with Home (name only, no date — owner 2026-11-13): their paper card, and
   // their invitation on their photo. Fixture facts through the real poster rule.
-  { ...labEvent('ana-and-miguel', 'Ana & Miguel', 'Ice Casasola', 'you', null), paper: { poster: LAB_PAPER, ground: null, markText: 'A', markSvg: null, markPlays: false } },
-  { ...labEvent('indalecio-claire', 'Indalecio & Claire', 'Ice Casasola', 'you', null), scene: sceneCoverFor(LAB_PHOTO), scenePoster: { poster: LAB_PHOTO, ground: null, markText: 'I & C', markSvg: null, markPlays: false } },
+  { ...labEvent('ana-and-miguel', 'Ana & Miguel', 'Ana Reyes', 'connected', null), paper: { poster: LAB_PAPER, ground: null, markText: 'A', markSvg: null, markPlays: false } },
+  { ...labEvent('indalecio-claire', 'Indalecio & Claire', 'Ana Reyes', 'connected', null), scene: sceneCoverFor(LAB_PHOTO), scenePoster: { poster: LAB_PHOTO, ground: null, markText: 'I & C', markSvg: null, markPlays: false } },
 ];
 
 const Avatar = () => (

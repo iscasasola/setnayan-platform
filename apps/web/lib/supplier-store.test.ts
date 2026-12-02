@@ -185,9 +185,15 @@ test('2 · bought AND subscribed (owner a02673ac): owned → resubscribe → pen
   const screens = readFileSync(join(WEB, 'app/vendor-dashboard/shop/store/_components/store-screens.tsx'), 'utf8');
   assert.match(screens, /a\.kind === 'resubscribe' \|\| \(a\.kind === 'buy' && a\.needsPlan\) \?/);
   assert.match(screens, /\{PAID_WIDGET_NEEDS_PLAN_WORDS\}\./, 'the Buy block says the plan rule before payment');
-  // The trial is gone end to end (owner 23 Nov, "guides only").
+  // The old widget trial is gone end to end (owner 23 Nov, "guides only"). A MAKER's free week came back on 1 Dec
+  // (DECISION_LOG 4f25fbd1 · 723109bc) as an order marked `trial` — lib/maker-free-trial.test.ts holds it; no other paid
+  // widget carries one.
   const code = ['lib/supplier-store.ts', 'lib/supplier-store.server.ts', 'app/vendor-dashboard/shop/store/store-actions.ts', 'app/vendor-dashboard/shop/_components/shop-makers.tsx', 'app/vendor-dashboard/shop/store/_components/store-views.tsx', 'app/vendor-dashboard/shop/store/_components/store-screens.tsx'];
-  for (const f of code) assert.doesNotMatch(stripComments(readFileSync(join(WEB, f), 'utf8')), /Free trial|trialDays|trialEndsAt|kind: 'trial'|store_trial/, `${f} still carries the trial`);
+  for (const f of code) assert.doesNotMatch(stripComments(readFileSync(join(WEB, f), 'utf8')), /trialEndsAt|kind: 'trial'|store_trial/, `${f} still carries the old widget trial`);
+  for (const k of ['song_bank', 'papic_challenge', 'plan_3d'] as const) {
+    const st = toolStatus(k, facts({ trials: {} }));
+    assert.equal(st.kind === 'buy' && 'trial' in st, false, `${k}: only a maker has a free week`);
+  }
   const mig = readdirSync(join(WEB, '../../supabase/migrations')).find((f) => f.endsWith('_supplier_store_tools_graphs_badges.sql'))!;
   const sql = readFileSync(join(WEB, '../../supabase/migrations', mig), 'utf8').replace(/--[^\n]*/g, '');
   assert.doesNotMatch(sql, /store_trial_ends_at|store_trial_on_verify|INTERVAL '30 days'/, 'the migration still stamps a trial');

@@ -27,10 +27,11 @@ export function PickDoneRow({ note, button, onDone }: { note?: string; button: b
         type="button"
         data-pick-done=""
         onClick={onDone}
-        className="flex min-h-11 w-full items-center justify-between rounded-xl px-3 text-left text-[13px] text-ink/75 hover:bg-ink/5"
+        className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-3 text-left text-[13px] text-ink/75 hover:bg-ink/5"
       >
         <span>{words}</span>
-        <span className="font-semibold text-ink">Done ✓</span>
+        {/* `gap-3` + no shrink: never "Tick as many as apply.Done ✓" run together (owner's phone, 2 Dec 2026). */}
+        <span className="shrink-0 font-semibold text-ink">Done ✓</span>
       </button>
     </li>
   );

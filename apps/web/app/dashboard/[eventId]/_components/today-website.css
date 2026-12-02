@@ -43,6 +43,21 @@ html:not(.dark):has([data-home-first-screen]) {
 }
 
 /* ── The event card, on the page ───────────────────────────────────────────── */
+/* 🌙 THE NAME STRIP IN DARK (owner's phone, 2 Dec 2026: "a bright light band in dark mode"): over the Event Hub's own
+   background the hub's veil and ink are measured for LIGHT (`lib/home-cover.ts` — a light scrim, dark ink), so in dark
+   the strip lit up the top of a dark page. In dark it wears the app's own dark tokens instead: the page colour as the
+   veil (the couple's picture stays only as a faint texture), the dark ink, and the dark mode's one top-block glow
+   (DARK_MODE_STANDARD §3). Light keeps the hub's look exactly. The inline ground values need `!important` to yield. */
+html.dark [data-home-first-screen] [data-home-cover]:is([data-home-cover='image'], [data-home-cover='paper']) {
+  color: rgb(var(--color-ink)) !important;
+}
+html.dark [data-home-first-screen] [data-home-cover='paper'] {
+  background: var(--color-band-glow, none), rgb(var(--sn-page-bg)) !important;
+}
+html.dark [data-home-first-screen] [data-home-cover='image'] [data-home-cover-scrim] {
+  background: var(--color-band-glow, none), color-mix(in srgb, rgb(var(--sn-page-bg)) 86%, transparent) !important;
+}
+
 [data-home-first-screen] .hc-ecard-plain {
   background: rgb(var(--sn-page-bg));
   color: var(--web-ink);
@@ -552,8 +567,10 @@ html.dark [data-home-first-screen] .sg-row.hc-card {
 }
 
 /* A plain service row (no card of its own — e.g. "Planner · Try it"): the drawing's row — glyph · name over its line ·
-   the state words right. The row's own parts are laid on a grid; nothing is moved in the markup. */
-[data-home-first-screen] .home-svc > .home-tile {
+   the state words right. The row's own parts are laid on a grid; nothing is moved in the markup. The iPhone app's
+   Apple rows (`AppleServiceRow`) are their own flex row — glyph · words · control — so this grid never crushes them
+   into its 24 px glyph column (owner's phone, 2 Dec 2026). */
+[data-home-first-screen] .home-svc > .home-tile:not([data-home-apple-row]) {
   display: grid;
   grid-template-columns: 24px minmax(0, 1fr) auto;
   column-gap: 12px;
@@ -564,29 +581,29 @@ html.dark [data-home-first-screen] .sg-row.hc-card {
   background: transparent;
   box-shadow: none;
 }
-[data-home-first-screen] .home-svc > .home-tile > .home-t {
+[data-home-first-screen] .home-svc > .home-tile:not([data-home-apple-row]) > .home-t {
   display: contents;
   font-size: 15px;
   font-weight: 600;
 }
-[data-home-first-screen] .home-svc > .home-tile > .home-t > svg {
+[data-home-first-screen] .home-svc > .home-tile:not([data-home-apple-row]) > .home-t > svg {
   grid-column: 1;
   grid-row: 1 / span 2;
   width: 20px;
   height: 20px;
   color: var(--web-m1);
 }
-[data-home-first-screen] .home-svc > .home-tile > .home-t > span {
+[data-home-first-screen] .home-svc > .home-tile:not([data-home-apple-row]) > .home-t > span {
   grid-column: 2;
   font-size: 15px;
   font-weight: 600;
 }
-[data-home-first-screen] .home-svc > .home-tile > span:not(.home-t) {
+[data-home-first-screen] .home-svc > .home-tile:not([data-home-apple-row]) > span:not(.home-t) {
   grid-column: 2;
   font-size: 13px;
   color: var(--web-m1);
 }
-[data-home-first-screen] .home-svc > .home-tile > span:last-child:not(.home-t) {
+[data-home-first-screen] .home-svc > .home-tile:not([data-home-apple-row]) > span:last-child:not(.home-t) {
   grid-column: 3;
   grid-row: 1 / span 2;
   color: var(--web-m1);

@@ -700,26 +700,30 @@ function AppleServiceRow({
   /** 🍎 The service's own page, where the app opens it (version 1.1) — the words open it; the button stays beside. */
   href?: string | null;
 }) {
+  /* 📐 THE LIST'S OWN ROW SHAPE (owner's phone, 2 Dec 2026: "Your services" crushed into a 24 px column): the glyph in
+     the list's icon column · the name over ONE quiet line (`brand · state`) · the one control at the right. Its own
+     flex row — never the plain tile's grid (`.home-svc > .home-tile` in today-website.css skips this row). */
   const words = (
-    <>
-      <span className="home-t">
-        {icon}
-        <span className="truncate">{name}</span>
+    <span className="grid min-w-0">
+      <span className="truncate text-sn-lg font-semibold leading-snug text-ink">{name}</span>
+      <span className="truncate text-sn-md text-ink/60" data-home-apple-line="">
+        {brand && brand !== name ? `${brand} · ${status}` : status}
       </span>
-      <span className="block truncate text-[11px] text-ink/50">{brand}</span>
-      <span className="block truncate text-[12.5px] text-ink/60">{status}</span>
-    </>
+    </span>
   );
   return (
-    <div data-home-service={marker} data-home-apple-row="" className="home-tile flex items-center gap-3">
+    <div data-home-service={marker} data-home-apple-row="" className="home-tile flex min-h-16 w-full items-center gap-3">
+      <span aria-hidden data-home-apple-icon="" className="grid h-6 w-6 shrink-0 place-items-center text-ink/60 [&>svg]:h-5 [&>svg]:w-5">
+        {icon}
+      </span>
       {href ? (
-        <Link href={href} data-home-apple-open="" className="min-w-0 flex-1 self-stretch py-1">
+        <Link href={href} data-home-apple-open="" className="flex min-h-11 min-w-0 flex-1 items-center self-stretch">
           {words}
         </Link>
       ) : (
-        <span className="min-w-0 flex-1">{words}</span>
+        <span className="flex min-w-0 flex-1 items-center">{words}</span>
       )}
-      {action}
+      {action ? <span className="shrink-0">{action}</span> : null}
     </div>
   );
 }

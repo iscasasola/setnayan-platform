@@ -1,5 +1,6 @@
 import { notFound, redirect } from 'next/navigation';
 import { NoticeSlot } from '@/app/_components/notices/notices';
+import { EventNoticeTop } from './_components/event-notice-top';
 import { COORDINATOR_SEAT_ROLE } from '@/lib/events-you-run';
 import { CoordinatingLine } from './_components/coordinating-line';
 import { applyDelegateAccessWindow } from '@/lib/delegate-access-window.server';
@@ -862,7 +863,8 @@ export default async function EventLayout({ children, params }: Props) {
                   draws nothing on the Home (its cover band) and on the pages that keep their own first row
                   (`EVENT_OWN_ROW`). Built from the SAME inputs as the rail, so the two name one place. */}
               <EventPinnedRow table={eventPinTable(eventRailInputs)} />
-              <NoticeSlot place="top" className="mb-4" />
+              {/* On Guests it stands down: Guests draws its own under its pinned row (`event-notice-top.tsx`). */}
+              <EventNoticeTop />
               {/* Live "free this weekend" promo announcement (self-gates to null
                   when PROMO_FREE_WINDOWS_ENABLED is off or nothing is live). */}
               {/* "You are now a co-host…" · CONFIRM — shows until acknowledged

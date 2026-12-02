@@ -1,0 +1,116 @@
+'use client';
+
+/**
+ * /dev/gown-maker-lab?view=wayin&fx=<frame> — the way in and the gown share QR (drawing
+ * `prototypes/gown_maker_way_in_2026-12-03/`) on SAMPLE reads, no sign-in, no database. Every press runs the shipped
+ * component; a press that would call the server answers with its own plain refusal (no chat behind the lab).
+ *
+ *   fx=maker · maker-loading · maker-failed   A5 · A4 · A6 — the Gown Maker opened from the chat
+ *   fx=cards                                   A1 (both sides) · A9 · A10 · A11 · C6 (both sides)
+ *   fx=share · share-loading · share-empty · share-failed   B2 · B5-ish Ghost · B7 · B8 — the Share a design sheet
+ *   fx=landing                                 C1/C2's design block, and its couldn't-read and gone lines
+ */
+import { useState } from 'react';
+import { GownChatMaker } from '@/app/_components/gown-maker/gown-chat-maker';
+import type { GownDesignRead, GownLookRead, GownOpenRead, GownShareRead } from '@/app/_components/gown-maker/gown-actions';
+import { GownInviteCard } from '@/app/_components/chat/cards/gown-invite-card';
+import { GownDesignCard, GownLookCard } from '@/app/_components/chat/cards/gown-design-card';
+import { GownShareSheet } from '@/app/vendor-dashboard/shop/_components/gown-share-sheet';
+import { GownShareLanding } from '@/app/_components/gown-maker/gown-share-landing';
+import { startingGownBody, startingGownConfig } from '@/lib/gown-config';
+
+const SHOP = 'Sample Atelier';
+const LOOK_ID = '00000000-0000-4000-8000-000000000001';
+
+const OPEN: GownOpenRead = {
+  ok: true,
+  op: 'open',
+  shopName: SHOP,
+  offer: { fabricTypes: ['satin', 'mikado', 'crepe'], fabricRefs: [], laceRefs: [], lookRefs: [LOOK_ID] },
+  fabrics: [],
+  cloths: [],
+  looks: [{ id: LOOK_ID, name: 'Sample look · A-line satin', photoKey: null, config: { sil: 'aline', fabric: 'satin' } }],
+  addOns: [],
+  fabricGroups: { gown: [], accent: [], lining: [] },
+};
+
+const ROWS = [
+  { label: 'Shape', words: 'A-line' },
+  { label: 'Fabric', words: 'Satin' },
+  { label: 'Neckline', words: 'Sweetheart' },
+  { label: 'Sleeves', words: 'Long' },
+];
+
+const design = (viewer: 'couple' | 'vendor'): GownDesignRead =>
+  ({
+    ok: true,
+    op: 'design',
+    viewer,
+    designId: '00000000-0000-4000-8000-000000000002',
+    config: startingGownConfig(),
+    body: startingGownBody(),
+    measures: {},
+    estimateCentavos: null,
+    forShop: null,
+    hand: { s: 'none' },
+    tape: null,
+    pattern: null,
+    rows: ROWS,
+    quote: viewer === 'vendor' ? { offerCentavos: 0, note: '', lines: [] } : null,
+    replaced: false,
+    sentAt: '2026-12-03T02:24:00Z',
+  }) as GownDesignRead;
+
+const look = (viewer: 'couple' | 'vendor'): GownLookRead => ({ ok: true, op: 'look', viewer, lookId: LOOK_ID, name: 'Sample look · A-line satin', shopName: SHOP, rows: ROWS.slice(0, 2) });
+
+const SHARE: GownShareRead = {
+  ok: true,
+  op: 'share',
+  shopName: SHOP,
+  looks: [
+    { id: LOOK_ID, name: 'Sample look · A-line satin' },
+    { id: '00000000-0000-4000-8000-000000000003', name: 'Sample look · ball gown, mikado' },
+  ],
+  eventTypes: [
+    { key: 'wedding', label: 'Wedding' },
+    { key: 'debut', label: 'Debut' },
+  ],
+  inviteUrl: 'http://localhost:3000/sample/invite?cat=attire',
+  param: 'look',
+};
+
+export function WayInLab({ fx }: { fx: string }) {
+  const [open, setOpen] = useState(true);
+  if (fx.startsWith('maker')) {
+    const seed = fx === 'maker-failed' ? 'failed' : fx === 'maker-loading' ? 'loading' : OPEN;
+    return open ? <GownChatMaker threadId="lab-sample-thread" shopName={SHOP} seed={seed} onClose={() => setOpen(false)} /> : <p className="p-4">Closed. Reload to open again.</p>;
+  }
+  if (fx.startsWith('share')) {
+    const seed = fx === 'share-failed' ? 'failed' : fx === 'share-loading' ? 'loading' : fx === 'share-empty' ? { ...SHARE, looks: [] } : SHARE;
+    return (
+      <main className="p-4">
+        <GownShareSheet open={open} onClose={() => setOpen(false)} onDesignLook={() => setOpen(false)} seed={seed} />
+      </main>
+    );
+  }
+  if (fx === 'landing') {
+    return (
+      <main className="mx-auto grid max-w-lg gap-2 p-4">
+        <GownShareLanding read={{ status: 'ok', data: { id: LOOK_ID, name: 'Sample look · A-line satin', photoKey: null, config: {}, by: null } }} shopName={SHOP} eventLabel="Wedding" />
+        <GownShareLanding read={{ status: 'unread' }} shopName={SHOP} eventLabel="Wedding" />
+        <GownShareLanding read={{ status: 'none' }} shopName={SHOP} eventLabel="Wedding" />
+      </main>
+    );
+  }
+  return (
+    <main className="mx-auto grid max-w-md gap-4 p-4" data-lab-view="wayin-cards">
+      <GownInviteCard threadId="lab-sample-thread" viewer="couple" shopName={SHOP} stamp={`${SHOP} · 10:12`} />
+      <GownInviteCard threadId="lab-sample-thread" viewer="vendor" shopName="Your shop" stamp="You · 10:12" />
+      <GownDesignCard threadId="lab-sample-thread" messageId="m1" seed={design('couple')} stamp="You · sent from the Gown Maker · 10:24" />
+      <GownDesignCard threadId="lab-sample-thread" messageId="m2" seed={design('vendor')} stamp="Sample bride · sent from the Gown Maker · 10:24" />
+      <GownDesignCard threadId="lab-sample-thread" messageId="m3" seed="failed" />
+      <GownLookCard threadId="lab-sample-thread" messageId="m4" seed={look('couple')} stamp={`${SHOP} · shared by QR · 10:02`} />
+      <GownLookCard threadId="lab-sample-thread" messageId="m5" seed={look('vendor')} stamp="You · shared by QR · 10:02" />
+    </main>
+  );
+}

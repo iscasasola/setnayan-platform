@@ -14,6 +14,7 @@ import { logQueryError } from '@/lib/supabase/error-detect';
 import { sanitizeGownOrderLines, type GownOrderLines } from '@/lib/gown-pattern/lines';
 import { publicUrlForStoredAsset } from '@/lib/uploads';
 import { readShopMakerOpen } from '@/lib/makers.server';
+import { GOWN_LOOK_REF, formatGownLookBlock } from '@/lib/gown-maker';
 import {
   GOWN_STOCK_FABRICS,
   sanitizeGownBody,
@@ -587,4 +588,69 @@ export async function saveGownFabricType(admin: SupabaseClient, args: { type: Go
   );
   if (error) logQueryError('saveGownFabricType', error, { type_id: t.id }, 'graceful_degrade');
   return !error;
+}
+
+// ── The gown share QR (drawing gown_maker_way_in_2026-12-03, frames B and C) ─────────────────────────────────────
+
+/** One of THIS shop's active looks, by id (the share's scan and the card's read). `none` = not this shop's, or hidden. */
+export async function readShopGownLook(admin: SupabaseClient, args: { vendorProfileId: string; lookId: string }): Promise<Read<ShopGownLook & { by: string | null }>> {
+  const { data, error } = await admin
+    .from('vendor_gown_looks')
+    .select('look_id, name, photo_key, config, updated_by')
+    .eq('look_id', args.lookId)
+    .eq('vendor_profile_id', args.vendorProfileId)
+    .eq('active', true)
+    .maybeSingle();
+  if (error) {
+    logQueryError('readShopGownLook', error, { vendor_profile_id: args.vendorProfileId }, 'graceful_degrade');
+    return { status: 'unread' };
+  }
+  const r = data as { look_id: string; name: string; photo_key: string | null; config: unknown; updated_by: string | null } | null;
+  return r ? { status: 'ok', data: { id: r.look_id, name: r.name, photoKey: r.photo_key, config: r.config, by: r.updated_by } } : { status: 'none' };
+}
+
+/**
+ * The scan (frame C6): the shop's shared look lands as ONE "Gown design for you" message in this couple's chat with the
+ * shop. The thread is opened if it did not exist (one per event + shop, the schema's own UNIQUE), and the look is posted
+ * once per chat — a second scan of the same code adds nothing. Posted as the shop (`sender_role = 'vendor'`, the
+ * member who last saved the look as the sender), the same way a supplier's purchase change is posted. Only a look of
+ * THIS shop, still shown, is posted. Never throws: null = nothing landed (the caller keeps its own landing).
+ */
+export async function postGownLookCard(admin: SupabaseClient, args: { vendorProfileId: string; lookId: string; eventId: string; openedBy: string }): Promise<string | null> {
+  try {
+    const look = await readShopGownLook(admin, { vendorProfileId: args.vendorProfileId, lookId: args.lookId });
+    if (look.status !== 'ok') return null;
+    const { error: upErr } = await admin
+      .from('chat_threads')
+      .upsert({ event_id: args.eventId, vendor_profile_id: args.vendorProfileId, created_by_user_id: args.openedBy }, { onConflict: 'event_id,vendor_profile_id', ignoreDuplicates: true });
+    if (upErr) logQueryError('postGownLookCard.thread.open', upErr, { event_id: args.eventId });
+    const { data: thread, error: threadErr } = await admin.from('chat_threads').select('thread_id').eq('event_id', args.eventId).eq('vendor_profile_id', args.vendorProfileId).maybeSingle();
+    const threadId = (thread as { thread_id?: string } | null)?.thread_id ?? null;
+    if (threadErr || !threadId) {
+      if (threadErr) logQueryError('postGownLookCard.thread', threadErr, { event_id: args.eventId });
+      return null;
+    }
+    const { data: already, error: seenErr } = await admin.from('chat_messages').select('message_id').eq('thread_id', threadId).like('body', `%${GOWN_LOOK_REF}${look.data.id}`).limit(1);
+    if (seenErr) {
+      logQueryError('postGownLookCard.seen', seenErr, { thread_id: threadId });
+      return null;
+    }
+    if ((already ?? []).length > 0) return threadId;
+    const { error } = await admin.from('chat_messages').insert({
+      thread_id: threadId,
+      event_id: args.eventId,
+      vendor_profile_id: args.vendorProfileId,
+      sender_user_id: look.data.by,
+      sender_role: 'vendor',
+      body: formatGownLookBlock(look.data.name, look.data.id),
+    });
+    if (error) {
+      logQueryError('postGownLookCard.insert', error, { thread_id: threadId });
+      return null;
+    }
+    return threadId;
+  } catch (caught) {
+    logQueryError('postGownLookCard (threw)', caught, { event_id: args.eventId });
+    return null;
+  }
 }

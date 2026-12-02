@@ -18,7 +18,7 @@
  * Brides never see this screen, a price on it, or a hidden row.
  */
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { ImagePlus, Plus, RotateCw, Save } from 'lucide-react';
+import { ImagePlus, Plus, RotateCw, Save, Share } from 'lucide-react';
 import { ActionButton, actionButtonClass } from '@/components/action-button';
 import { ChosenRow, FormRows, SwitchRow, TypedRow } from '@/app/_components/form-row';
 import { PillSelector } from '@/app/_components/pill-selector';
@@ -38,6 +38,7 @@ import {
 } from '@/lib/gown-config';
 import { gownAction } from '@/app/_components/gown-maker/gown-call';
 import { GownSwatchScan, GownSwatchScanDoor } from './gown-swatch-scan';
+import { GownShareSheet } from './gown-share-sheet';
 
 type Stock = { shop: string; fabrics: ShopGownStockFabric[]; looks: ShopGownStockLook[]; types: GownFabricTypeOption[]; locked: boolean };
 /** The lab only: swatch-book pages already drawn, so the scan opens on them. */
@@ -384,9 +385,21 @@ const LOOK_CHOICES = [
 
 function LookList({ stock, reload }: { stock: Stock; reload?: () => void }) {
   const [editing, setEditing] = useState<LookDraft | null>(null);
+  // 👗 B1 (drawing gown_maker_way_in_2026-12-03): Share a design — one of these looks as a QR (Shortlist or Booked).
+  const [sharing, setSharing] = useState(false);
   const fresh = (): LookDraft => ({ id: null, name: '', photoKey: null, photoUrl: null, config: { ...(startingGownConfig() as unknown as LookConfig) }, active: true });
   return (
     <div className="space-y-3" data-gown-stock="looks">
+      <p className="text-sn-13 text-ink/75">Looks brides start from, and designs you share.</p>
+      {stock.locked ? null : <ActionButton tone="brand" main icon={Share} label="Share a design" onClick={() => setSharing(true)} className="w-full" data-gown-share-open="" />}
+      <GownShareSheet
+        open={sharing}
+        onClose={() => setSharing(false)}
+        onDesignLook={() => {
+          setSharing(false);
+          setEditing(fresh());
+        }}
+      />
       {stock.looks.length ? (
         <ul className="space-y-2">
           {stock.looks.map((l) => (

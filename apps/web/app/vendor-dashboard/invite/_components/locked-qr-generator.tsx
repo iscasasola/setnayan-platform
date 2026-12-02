@@ -266,7 +266,13 @@ function LockedQrForm({
   initial = null,
   servicePrices = {},
   keptFromRefusal = false,
+  gownLook = null,
+  initialEventType = '',
 }: {
+  /** 👗 Share a design › Booked (drawing gown_maker_way_in_2026-12-03, B4): the shop's look this code carries to the scan. */
+  gownLook?: { id: string; name: string } | 'unread' | null;
+  /** The event the share sheet picked (only with a look). */
+  initialEventType?: string;
   /** RW-378: `initial` is the draft taken back after a refusal (not a code being changed). */
   keptFromRefusal?: boolean;
   /** #34: a waiting code being changed — the form opens filled, and saving voids it after the new one is made. */
@@ -295,7 +301,7 @@ function LockedQrForm({
   const [rows, setRows] = useState<Row[]>(() =>
     initial?.schedule.length ? initial.schedule.map((r) => ({ label: r.label, amount: r.amount, date: r.date })) : [downpaymentRow()],
   );
-  const [eventType, setEventType] = useState(initial?.eventType ?? '');
+  const [eventType, setEventType] = useState(initial?.eventType ?? initialEventType);
   const [serviceRefs, setServiceRefs] = useState<string[]>(initial?.serviceRefs ?? []);
   const [serviceQuery, setServiceQuery] = useState('');
   const [eventDate, setEventDate] = useState(
@@ -505,6 +511,16 @@ function LockedQrForm({
     >
       <input type="hidden" name="schedule_json" value={JSON.stringify(scheduleJson)} />
       {blockId ? <input type="hidden" name="block_id" value={blockId} /> : null}
+      {gownLook && gownLook !== 'unread' ? <input type="hidden" name="gown_look" value={gownLook.id} /> : null}
+      {gownLook === 'unread' ? (
+        <p role="alert" className="text-sn-13" data-locked-qr-gown="unread">
+          Couldn’t read the look to attach. Go back to Attire Maker › Looks and share it again.
+        </p>
+      ) : gownLook ? (
+        <p className="text-sn-13 text-ink/75" data-locked-qr-gown="">
+          <b className="text-ink">Gown design attached · {gownLook.name}</b> · the scan books them with you and opens this design in your chat.
+        </p>
+      ) : null}
       <input type="hidden" name="service_refs" value={JSON.stringify(serviceRefs)} />
       <input type="hidden" name="quote_lines_json" value={JSON.stringify(quoteLinesJson)} />
       {initial?.replaces ? <input type="hidden" name="replaces" value={initial.replaces} /> : null}

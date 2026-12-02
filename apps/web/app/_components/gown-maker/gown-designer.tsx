@@ -83,13 +83,15 @@ export type GownDesignerProps = {
   /** The shop's own cloths for the Fabric step (the "open" read's `cloths`): a failed read is `unread`, and `onRetry`
    *  reads again. Left out (the admin preview), the step lists the fabric types only. */
   shopCloths?: { read: GownShopClothsRead; onRetry?: () => void };
+  /** The way in (drawing gown_maker_way_in 2026-12-03, A5): a one-time note on the stage's note card, first open in a chat. */
+  firstNote?: string;
 };
 
 export type GownDesignerTab = 'meas' | 'design' | 'send';
 type Tab = GownDesignerTab;
 const GIRTHS = ['bust', 'waist', 'hips', 'underbust', 'shoulders'] as const;
 
-export function GownDesigner({ seed, fabrics, onChange, onDone, send, start = 'meas', brand = { logoUrl: null, floor: true }, shopName, shopCloths }: GownDesignerProps) {
+export function GownDesigner({ seed, fabrics, onChange, onDone, send, start = 'meas', brand = { logoUrl: null, floor: true }, shopName, shopCloths, firstNote }: GownDesignerProps) {
   const toast = useToast();
   // Carmina quality: Auto until this device's kept choice is read (after mount, so the server and first paint agree).
   const [quality, setQuality] = useState<GownQuality>('auto');
@@ -117,6 +119,7 @@ export function GownDesigner({ seed, fabrics, onChange, onDone, send, start = 'm
   const [solved, setSolved] = useState<GownSolved | null>(null);
   const [measured, setMeasured] = useState<{ quantities: GownQuantities; estimates: GownBodyEstimates } | null>(null);
   const [shut, setShut] = useState('');
+  const [firstShut, setFirstShut] = useState(false);
   const [focus, setFocus] = useState<GownFocusAsk | null>(null);
   const [pose, setPose] = useState<GownPoseName>('down'); // Carmina: she opens arms relaxed, hands closed; the fitting stance is one tap away in Pose.
   const [motion, setMotion] = useState<GownMotionKind | 'stop'>('stop');
@@ -318,7 +321,12 @@ export function GownDesigner({ seed, fabrics, onChange, onDone, send, start = 'm
           <GownView fill vals={body.vals} fine={{ athletic: body.athletic, bustT: body.bustT, given: body.given }} design={tab !== 'meas' ? config : null} shape={tab !== 'meas' ? config.shape : undefined}
             onSolved={setSolved} onQuantities={send ? (quantities, estimates) => setMeasured({ quantities, estimates }) : undefined} pose={pose} motion={motion} twirl={twirl} autoTurn={autoTurn} focus={focus}
             quality={quality} skin={skin} brand={brand} scene={scene} fabricTile={tab !== 'meas' ? clothTile : null} onTile={setTileState} />
-          {check && check !== shut ? (
+          {firstNote && !firstShut ? (
+            <div className={`sn-frame ${css.check}`} role="status" data-gown-first-note>
+              <p className="text-sn-13">{firstNote}</p>
+              <ActionButton tone="neutral" quiet iconOnly icon={X} label="Close the note" onClick={() => setFirstShut(true)} />
+            </div>
+          ) : check && check !== shut ? (
             <div className={`sn-frame ${css.check}`} role="status" data-gown-check>
               <p className="text-sn-13">{check}</p>
               <ActionButton tone="neutral" quiet iconOnly icon={X} label="Close the note" onClick={() => setShut(check)} />

@@ -12,6 +12,8 @@
  *   ?view=dress               the gown on her: silhouette, neckline, fabric, colour, length, train
  *   ?view=fabrics             v207: the fabric feel, eight sample gowns side by side
  *   ?view=surface             part 3: the fabric surfaces (&fx=effects · saver · still · others · photo · time, &body=thin · default · severe; time: &body=effects · others)
+ *   ?view=wayin               the way in and the share QR (drawing gown_maker_way_in_2026-12-03): &fx=cards · maker ·
+ *                             maker-loading · maker-failed · share · share-loading · share-empty · share-failed · landing
  *   ?view=silhouettes         A-line, ball gown, mermaid and sheath side by side (&body=thin · default · severe)
  *   &scene=<id>               studio · morning · afternoon · sunset · evening · indoor
  *   &guides=1                 the measuring-tape guides (bust, underbust, waist, hips)

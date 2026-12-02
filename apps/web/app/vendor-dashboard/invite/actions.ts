@@ -26,6 +26,7 @@ import { NOT_AVAILABLE_COLUMNS, blockOnDay, notAvailableShapeOf } from '@/lib/no
 import { getVendorAvailableDays, formatDayKey } from '@/lib/vendor-availability';
 import { areBookingsOpen } from '@/lib/bookings-open.server';
 import { isMarketplaceVendorBookable } from '@/lib/vendor-verification';
+import { gownLookIdOf } from '@/lib/gown-maker';
 
 function toAmount(v: FormDataEntryValue | null): number | null {
   // Tolerate thousands separators — the generator submits clean numbers, but a
@@ -39,8 +40,8 @@ function toAmount(v: FormDataEntryValue | null): number | null {
 /** A code made for one outside booking (Customers › People, "Send their code") keeps naming it through a refusal. */
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function failTo(reason: string, blockId: string | null): never {
-  redirect(`/vendor-dashboard/invite?mode=locked&error=${reason}${blockId ? `&block=${blockId}` : ''}`);
+function failTo(reason: string, blockId: string | null, lookId: string | null = null): never {
+  redirect(`/vendor-dashboard/invite?mode=locked&error=${reason}${blockId ? `&block=${blockId}` : ''}${lookId ? `&look=${lookId}` : ''}`);
 }
 
 /** Parse a hidden JSON-array field into a clean string[] (empty on any junk). */
@@ -89,8 +90,11 @@ export async function issueLockedQr(formData: FormData): Promise<void> {
   // `vendor_locked_qr_block_is_own_outside`); here it is only shape-checked and carried through every refusal.
   const rawBlock = String(formData.get('block_id') ?? '').trim();
   const blockId = UUID_RE.test(rawBlock) ? rawBlock : null;
+  // 👗 Share a design › Booked (drawing gown_maker_way_in_2026-12-03, B4): the shop's look this code carries. Shape only
+  // here; the page re-reads it as this shop's own before drawing the code, and the scan re-reads it again.
+  const lookId = gownLookIdOf(formData.get('gown_look'));
   // Typed on the NAME (not only the arrow) so a call narrows like the old function did — TS needs that for `never`.
-  const fail: (reason: string) => never = (reason) => failTo(reason, blockId);
+  const fail: (reason: string) => never = (reason) => failTo(reason, blockId, lookId);
   const supabase = await createClient();
   const {
     data: { user },
@@ -314,6 +318,6 @@ export async function issueLockedQr(formData: FormData): Promise<void> {
     }
   }
 
-  redirect(`/vendor-dashboard/invite?mode=locked&issued=${inserted.token}${blockId ? `&block=${blockId}` : ''}`);
+  redirect(`/vendor-dashboard/invite?mode=locked&issued=${inserted.token}${blockId ? `&block=${blockId}` : ''}${lookId ? `&look=${lookId}` : ''}`);
 }
 

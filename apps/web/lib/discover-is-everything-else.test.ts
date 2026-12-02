@@ -156,7 +156,7 @@ test('dark · the views signed-in `/` draws carry no light-only colour', () => {
 });
 
 test('5 · in dark the picture-less covers go dark too: no cream card left on a dark Discover', () => {
-  const css = readFileSync(join(WEB, 'app/_components/frontdoor/front-door.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const css = src('app/_components/frontdoor/front-door.css');
   const rule = (sel: string) => css.match(new RegExp(`${sel.replace(/[.]/g, '\\.')}\\s*\\{([^}]*)\\}`))?.[1] ?? '';
   assert.match(rule('.fd-thumb'), /var\(--fd-thumb-a\)/, '.fd-thumb paints from its tokens, not light literals');
   assert.match(rule('.fd-thumb-event'), /var\(--fd-event-a\)/, '.fd-thumb-event paints from its tokens, not light literals');

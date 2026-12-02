@@ -274,8 +274,10 @@ import {
   isSeatLockedRefusal,
   parseSeatCardLook,
   planSeatDrop,
+  seatAllDoneWords,
   seatDropRefusalWords,
   seatDropUnit,
+  type SeatAllPlan,
   type SeatCardLook,
   type SeatDropTarget,
 } from '@/lib/seat-list-drop';
@@ -358,6 +360,8 @@ export type SeatingGuest = {
   seat_placed_at?: string | null;
   // Role taxonomy (0001) — drives the popup's "Role" picker tab via roleTier().
   role: string;
+  /** 🪑 The role in this couple's words ("Principal Sponsor", "Bride's Crew") — the People step's Role filter. */
+  role_label?: string | null;
   group_category: string;
   // Catering data (0001 RSVP) — surfaced on the picker rows + list view; the
   // caterer report aggregates it per table unit.
@@ -1445,6 +1449,7 @@ export function SeatingEditor({
     () => new Map(groups.map((g) => [g.group_id, g.color])),
     [groups],
   );
+  const groupLabelById = useMemo(() => new Map(groups.map((g) => [g.group_id, g.label])), [groups]);
   const pickedGuest = pickedId ? guestsById.get(pickedId) ?? null : null;
   const pickedGroup = pickedGroupId ? groups.find((g) => g.group_id === pickedGroupId) ?? null : null;
   // Members the bulk-seat will move — everyone whose primary group is the
@@ -8089,7 +8094,52 @@ export function SeatingEditor({
     nearestPlusOne:
       vipPlusOnes === 'nearest' && Boolean(g.plus_one_of) && (guestsById.get(g.plus_one_of ?? '')?.role.startsWith('principal_sponsor') ?? false),
     locked: g.seat_locked === true,
+    // 🪑 People step: the guest list's own group and role words — the table sheet's Group / Role filter.
+    group: g.group_id ? (groupLabelById.get(g.group_id) ?? null) : null,
+    role: g.role_label ?? null,
   });
+  /* 🪑 PEOPLE STEP · SEAT ALL HERE (seat plan PR D): the sheet's plan (`planSeatAll`, whole units that fit), written by the
+     shipped group seating (`assignGroup`, which plans the same units again on the server, so a +1 is never split), one
+     write per table of the card. One line after, naming who did not fit, with ONE Undo that puts everyone back. */
+  const seatAllHere = (plan: SeatAllPlan, table: string, leftNames: string[]) => {
+    if (needsEdit()) return;
+    const ids = plan.byTable.flatMap((b) => b.units.flat());
+    if (ids.length === 0) return;
+    const before: SeatBefore[] = ids.map((id) => {
+      const g = guestsById.get(id);
+      return { id, tableId: g?.seated_table_id ?? null, seat: g?.seat_number ?? null };
+    });
+    setNotice(null);
+    startTransition(async () => {
+      for (const b of plan.byTable) applyGuestOpt({ type: 'seatGroup', ids: b.units.flat(), tableId: b.tableId });
+      let seated = 0;
+      let locked = 0;
+      for (const b of plan.byTable) {
+        const fd = new FormData();
+        fd.set('event_id', eventId);
+        fd.set('lock_id', lock.lockId ?? '');
+        fd.set('table_id', b.tableId);
+        fd.set('guest_ids', JSON.stringify(b.units.flat()));
+        fd.set('units', JSON.stringify(b.units));
+        const res = await runGated(() => assignGroup(fd));
+        if (res === null) {
+          // Not saved: whoever this press did seat goes back, so a failure never reads as half done.
+          if (seated > 0) putBack(before);
+          return;
+        }
+        seated += res.seated;
+        locked += res.locked ?? 0;
+      }
+      if (locked > 0) setNotice(`${formatCount(locked)} locked ${locked === 1 ? 'seat stays' : 'seats stay'} · Unlock to move`);
+      setMoveNote({
+        text: seatAllDoneWords(seated, table, leftNames, formatCount),
+        undo: () => {
+          setMoveNote(null);
+          putBack(before);
+        },
+      });
+    });
+  };
   /* 🪑 S1c · Seats › List = the Guests list grouped by table: one row per seat that exists (a removed chair is no row),
      in seat order, "8 of 10 seats" counted from those rows — never typed. */
   const faceUnits: SeatListUnit[] = inGuests
@@ -11039,6 +11089,7 @@ export function SeatingEditor({
             suggest={cardSuggestion}
             onTakeSuggestion={takeSuggestion}
             check={dryRun ? { state: seatCheck, onOpen: () => setCheckOpen(true), onRetry: runSeatCheck } : null}
+            onSeatAll={seatAllHere}
           />
         ) : (
           <div className="absolute inset-0 space-y-2 overflow-y-auto p-3">

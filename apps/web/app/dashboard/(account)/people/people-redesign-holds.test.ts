@@ -33,7 +33,7 @@ const ROSTER_VIEW = read('app/dashboard/(account)/people/_components/people-rost
 const FOLLOW_LIB = read('lib/people-follows.ts');
 const FOLLOW_VIEW = read('app/dashboard/(account)/people/_components/follow-list-view.tsx');
 const FIND = read('app/dashboard/(account)/people/_components/find-or-invite.tsx');
-const RAIL = read('app/dashboard/(account)/_components/account-rail-context.tsx');
+const RAIL = read('lib/rail-sub-rows.ts');
 const ACTIONS = read('app/dashboard/(account)/people/actions.ts');
 const FOLLOW_BUTTON = read('app/u/_components/follow-button.tsx');
 const SAMAHAN = read('app/dashboard/(account)/people/_components/samahan-people-section.tsx');
@@ -153,11 +153,12 @@ test('the picker is the shared PickMenu, keyed by view — and the rail lights b
   assert.match(PICKER.code, /<PickMenu[\s\S]*value=\{view\}/, 'the picker is handed something other than the view KEY');
   assert.match(PAGE.code, /resolvePeopleView\(sp\.view, gates\)/);
   const r = RAIL.code;
-  assert.match(r, /resolvePeopleView\(searchParams\?\.get\('view'\), gates\)/);
+  // The rail's People rows (2 Dec 2026: one level under the lit tab) take the page's own list and addresses.
+  assert.match(r, /availablePeopleViews\(gates\)/);
   assert.match(r, /href: peopleViewHref\(v, gates\)/);
   assert.ok(!r.includes('#alaga'), 'the rail points at #alaga again — no element carries that id');
   assert.ok(!r.includes('#connection-tree'), 'a hash-anchor rail row came back; it never lit');
-  assert.match(r, /v !== 'requests' \|\| requestsWaiting !== 0/, 'Requests shows with nobody waiting, or hides on a refusal');
+  assert.match(r, /v !== 'requests' \|\| waiting !== 0/, 'Requests shows with nobody waiting, or hides on a refusal');
 });
 
 test('the Samahan chip says Add — one word per concept', () => {

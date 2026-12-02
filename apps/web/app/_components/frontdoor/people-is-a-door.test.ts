@@ -1,4 +1,9 @@
 import { test } from 'node:test';
+import React, { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { AccountRailTabs } from './account-rail-tabs';
+
+(globalThis as unknown as { React: unknown }).React = React;
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -36,9 +41,12 @@ test('the rail offers a real door into People', () => {
   // Unihome v5 (23 Nov 2026) it lands on Home's People part (`unihomeHref('people')` → `/dashboard#people`).
   // 🔁 2 Dec 2026 (MY HOME SIMPLER): People is its own page again — the door is `PEOPLE_HOME` (`/dashboard?seg=people`),
   // the bar's People tab's own address.
+  // 🔁 2 Dec 2026 (the rail is the bar): the People door is the account bar's People tab, drawn as a full rail row from
+  // the bar's own list — rendered here, so a row that is not a real link fails.
+  const html = renderToStaticMarkup(createElement(AccountRailTabs, { seg: null, asking: null, pathname: '/dashboard', labels: {} }));
   assert.match(
-    shell(),
-    /<Link href=\{PEOPLE_HOME\} className="fd-row fd-hsub" data-home-door="people">/,
+    html,
+    /<a [^>]*data-account-tab="people"[^>]*href="\/dashboard\?seg=people"/,
     'The rail has no door into Home › People. It was a dead notice once; a ' +
       'row that cannot be pressed is the same defect wearing a link-shaped hole.',
   );

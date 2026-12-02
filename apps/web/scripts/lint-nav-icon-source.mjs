@@ -57,8 +57,10 @@ const CHOKEPOINTS = [
   // render the launcher's chrome-less top bar (owner 2026-07-13; PR #3224), so
   // `account-sidebar.tsx` was retired and dropped from this list. If an account
   // nav-chrome surface is ever reintroduced, add it back here.
-  'app/dashboard/[eventId]/_components/customer-sidebar.tsx',
+  // `customer-sidebar.tsx` was deleted 2 Dec 2026: nothing mounted it, and the rail draws the bar's own items
+  // (`customerBarItems` in customer-nav-config.ts, read through customer-bottom-nav.tsx below).
   'app/dashboard/[eventId]/_components/customer-bottom-nav.tsx',
+  'app/dashboard/[eventId]/_components/customer-nav-config.ts',
   // NOTE: the vendor doorway's desktop menu moved into the SHARED front-door
   // rail on 2026-08-14 (One Shell slice 2), and `vendor-sidebar.tsx` was
   // deleted with the rail that hosted it — it had no importers left. The

@@ -13,14 +13,15 @@ import { UnreadBellBadge } from '@/app/_components/unread-bell-badge';
 import { AppRailShell } from '@/app/_components/frontdoor/app-rail-shell';
 import { AccountBarSlot } from '../(launcher)/_components/account-bar-slot';
 import { accountBarTabs } from '@/lib/account-bar';
+import { accountTabLabels } from '@/lib/account-bar-items';
+import { getNavSlotMap } from '@/lib/nav-registry';
 import { discoverOpensHere } from '@/lib/request-platform';
 import { peopleConnectionsEnabled } from '@/lib/people-connections';
 import { dependentPeopleEnabled } from '@/lib/dependent-people-flag';
 import { isDataPrivacyControlActive } from '@/lib/data-privacy-controls';
 import { waitingRequestCount } from '@/lib/people-roster';
-import { AccountRailContext } from './_components/account-rail-context';
+import { accountRailSubRows } from '@/lib/rail-sub-rows';
 import { SettingsRailContext } from './_components/settings-rail-context';
-import { ACCOUNT_FOCUS_PATHS } from './_components/account-focus-paths';
 
 /**
  * Account-scoped chrome — route group `(account)` (URL-transparent), covering
@@ -99,7 +100,7 @@ export default async function AccountDashboardLayout({
     eventsMeasured: false,
     context: { hasVendor: false, vendorName: null, isAdmin: false, canOpenShop: false, shops: [] },
   };
-  const [{ unreadCount }, switcherData, dependentsControlOn, requestsWaiting, discoverOpen] = await Promise.all([
+  const [{ unreadCount }, switcherData, dependentsControlOn, requestsWaiting, discoverOpen, navSlots] = await Promise.all([
     getDashboardShell(user.id),
     // getSwitcherData never returns null after the 2026-06-17 always-on fix; the
     // .catch guards against any unexpected outer throw so the chrome still paints.
@@ -118,6 +119,9 @@ export default async function AccountDashboardLayout({
     peopleConnectionsEnabled() ? waitingRequestCount(user.id) : Promise.resolve(0),
     // Is `/` a door here, or does the app shell bounce it? (lib/request-platform.ts)
     discoverOpensHere(),
+    // 🏷 The admin's words for People / Memories — the bar's and the rail's (`ACCOUNT_TAB_SLOTS`). cache()d: the rail
+    // asks the same map. A failed read keeps the code's words.
+    getNavSlotMap().catch(() => ({})),
   ]);
 
   return (
@@ -130,22 +134,21 @@ export default async function AccountDashboardLayout({
            2026-11-13): the rail's 72-px strip comes down to 701 and the account bar goes with it — ONE boundary, given
            to the shell AND the dock, as the event tree and the supplier dashboard do. Below 701 nothing moves. */
         boundary="tab"
-        /* FOCUS on Memories and People only (owner 2026-09-21) — their own
-           menu plus one row back to My Home. Every other account page keeps
-           the full rail; `AccountRailContext` renders nothing there. */
-        focus={{
-          href: '/dashboard',
-          label: 'My Home',
-          caption: 'Home',
-          paths: ACCOUNT_FOCUS_PATHS,
-        }}
+        /* 🧭 NO FOCUS HERE ANY MORE (2 Dec 2026, "the sidebars did not update like how we updated the bottom navigation
+           bars"): the phone keeps Home · People · Memories · Discover on an alaga's page and a group's room (People
+           lit), so the rail does too — its four rows stay, and the open tab's own views open UNDER it (owner-approved
+           sidebar rule, 2 Dec 2026: `lib/rail-sub-rows.ts`), never swapped for them. It focused on Memories and People
+           since 2026-09-21; those two are bar tabs now, and `/dashboard/library` and `/dashboard/people` forward to
+           Home's pages. */
+        accountAsking={requestsWaiting}
+        accountSubRows={accountRailSubRows({
+          showConnections: peopleConnectionsEnabled(),
+          showDependents: dependentsControlOn,
+          requestsWaiting,
+          hasShop: switcherData.context.hasVendor,
+        })}
         railContext={
           <>
-            <AccountRailContext
-              showConnections={peopleConnectionsEnabled()}
-              showDependents={dependentsControlOn}
-              requestsWaiting={requestsWaiting}
-            />
             {/* Profile & settings' six groups, as rows from 701 (plan D5, 2026-11-13) — nothing on any other page. */}
             <SettingsRailContext />
           </>
@@ -185,6 +188,7 @@ export default async function AccountDashboardLayout({
           boundary="tab"
           hasShop={switcherData.context.hasVendor}
           asking={requestsWaiting}
+          labels={accountTabLabels(navSlots)}
         />
         {/* 📲 What the account has, preloaded once the page is idle — the host app for
             the event they host, the supplier app for a shop (owner 2026-10-02, "THE

@@ -37,7 +37,8 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const WEB = join(HERE, '..');
 const read = (p: string) => readFileSync(join(WEB, p), 'utf8');
 
-const CUSTOMER_BAR = 'app/dashboard/[eventId]/_components/customer-bottom-nav.tsx';
+// The couple bar's items (and the rail's — one list since 2 Dec 2026) are built in `customerBarItems`, in the config.
+const CUSTOMER_BAR = 'app/dashboard/[eventId]/_components/customer-nav-config.ts';
 const CUSTOMER_SIDEBAR_CONFIG = 'app/dashboard/[eventId]/_components/customer-nav-config.ts';
 const CUSTOMER_LAYOUT = 'app/dashboard/[eventId]/layout.tsx';
 const VENDOR_BAR = 'app/vendor-dashboard/_components/vendor-bottom-nav.tsx';
@@ -141,7 +142,7 @@ test("the vendor's phone bar applies the customers badge AFTER the label overlay
     /vendorCustomersBadge\(bookingsBadge, threadsBadge\)/.test(src),
     'The vendor bar does not build the badge from its two counts.',
   );
-  const overlayAt = src.indexOf('navSlots[`vendor.bottom-nav.');
+  const overlayAt = src.indexOf('navSlots[vendorTabSlot('); // the bar's slot, shared with the rail (2 Dec 2026)
   const badgeAt = src.indexOf('vendorCustomersBadge(bookingsBadge');
   assert.ok(
     overlayAt > 0 && badgeAt > overlayAt,

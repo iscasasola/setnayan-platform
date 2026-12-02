@@ -13,9 +13,14 @@ import { AppRailShell } from '@/app/_components/frontdoor/app-rail-shell';
 import { RevealWhatIsSeen } from '@/app/_components/reveal-what-is-seen';
 import { AccountBarSlot } from '@/app/dashboard/(launcher)/_components/account-bar-slot';
 import { accountBarTabs } from '@/lib/account-bar';
+import { accountTabLabels } from '@/lib/account-bar-items';
+import { getNavSlotMap } from '@/lib/nav-registry';
 import { discoverOpensHere } from '@/lib/request-platform';
 import { peopleConnectionsEnabled } from '@/lib/people-connections';
 import { waitingRequestCount } from '@/lib/people-roster';
+import { dependentPeopleEnabled } from '@/lib/dependent-people-flag';
+import { isDataPrivacyControlActive } from '@/lib/data-privacy-controls';
+import { accountRailSubRows } from '@/lib/rail-sub-rows';
 
 /**
  * ONE LAYOUT FOR HOME AND DISCOVER — route group `(hub)`, covering `/` and `/dashboard` (owner 18 Nov 2026, verbatim:
@@ -120,7 +125,7 @@ export default async function HubLayout({ children }: { children: React.ReactNod
     eventsMeasured: false,
     context: { hasVendor: false, vendorName: null, isAdmin: false, canOpenShop: false, shops: [] },
   };
-  const [shellRes, switcherData, discoverOpen, asking] = await Promise.all([
+  const [shellRes, switcherData, discoverOpen, asking, navSlots, dependentsControlOn] = await Promise.all([
     getDashboardShell(user.id).catch(() => ({ unreadCount: 0 })),
     getSwitcherData(user.id).catch((err: unknown) => {
       // eslint-disable-next-line no-console
@@ -132,6 +137,12 @@ export default async function HubLayout({ children }: { children: React.ReactNod
     // 🙋 The People tab's mark (my_home_simpler 2 Dec 2026, frame 7): the people waiting on you, the (account)
     // layout's same read. Unreadable = null, and the tab draws no mark — never a 0.
     peopleConnectionsEnabled() ? waitingRequestCount(user.id).catch(() => null) : Promise.resolve(0),
+    // 🏷 The admin's words for People / Memories — the bar's and the rail's (`ACCOUNT_TAB_SLOTS`). cache()d: the rail
+    // asks the same map. A failed read keeps the code's words.
+    getNavSlotMap().catch(() => ({})),
+    // 🧭 People's Loved ones row under the open tab follows the page's own gate (the flag AND the privacy control) —
+    // the (account) layout's same read. A failed read hides the row; the page itself still answers.
+    dependentPeopleEnabled() ? isDataPrivacyControlActive('dependent_minor_profiles').catch(() => false) : Promise.resolve(false),
   ]);
 
   return (
@@ -145,6 +156,15 @@ export default async function HubLayout({ children }: { children: React.ReactNod
            2026-11-13): the rail's 72-px strip comes down to 701 and the account bar goes with it — ONE boundary, given
            to the shell AND the dock, as the event tree and the supplier dashboard do. Below 701 nothing moves. */
         boundary="tab"
+        /* 🙋 The rail's People row carries the bar's same "asking you" mark (2 Dec 2026, the rail is the bar). */
+        accountAsking={asking}
+        /* 🧭 The open tab's one level more (owner-approved sidebar rule, 2 Dec 2026, `lib/rail-sub-rows.ts`). */
+        accountSubRows={accountRailSubRows({
+          showConnections: peopleConnectionsEnabled(),
+          showDependents: dependentsControlOn,
+          requestsWaiting: asking,
+          hasShop: switcherData.context.hasVendor,
+        })}
         topBarSlot={
           <>
             <UnreadBellBadge
@@ -182,6 +202,7 @@ export default async function HubLayout({ children }: { children: React.ReactNod
           boundary="tab"
           hasShop={switcherData.context.hasVendor}
           asking={asking}
+          labels={accountTabLabels(navSlots)}
         />
         {/* 📲 What the account has, preloaded once the page is idle — the host app for
             the event they host, the supplier app for a shop (owner 2026-10-02, "THE

@@ -37,8 +37,7 @@ import { getLucideIcon } from '@/lib/nav-icons';
 import { navLineIcon } from '@/lib/nav-line-icon';
 import type { NavIconDescriptor, NavSlotLite } from '@/lib/nav-registry-types';
 import { CustomerBottomNav } from './_components/customer-bottom-nav';
-import { buildCustomerNavGroups } from './_components/customer-nav-config';
-import { applyRegistry } from './_components/customer-sidebar';
+import { customerBarItems } from './_components/customer-nav-config';
 
 /* tsconfig's `"jsx": "preserve"` → classic runtime; set React before render
    (precedent: `the-phone-bar-is-anchored.test.ts`). */
@@ -152,8 +151,8 @@ test('4 · an override may relabel and re-pick a line icon — never a mark, an 
 
 test('5 · the desktop rail’s five rows draw the same five icons', () => {
   for (const slots of [undefined, defaultSlots()]) {
-    const groups = buildCustomerNavGroups(EVENT_ID, { websiteEnabled: true });
-    const rows = (slots ? applyRegistry(groups, slots) : groups).flatMap((g) => g.items);
+    // The rail draws the bar's own items since 2 Dec 2026 (`customerBarItems`) — the same slots, the same icons.
+    const rows = customerBarItems(EVENT_ID, { websiteEnabled: true, navSlots: slots });
     for (const [key, icon] of FAMILY) {
       assert.equal(rows.find((r) => r.key === key)?.icon, icon, `the rail’s ${key} row is not ${icon.displayName}`);
     }

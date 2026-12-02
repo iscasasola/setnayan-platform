@@ -147,7 +147,7 @@ function barLabels(rel: string, from: RegExp): string[] {
 }
 
 const SUPPLIER_BAR = () => barLabels('app/vendor-dashboard/_components/vendor-nav-destinations.ts', /export const VENDOR_DESTINATIONS/);
-const ACCOUNT_BAR = () => barLabels('app/dashboard/(launcher)/_components/account-bottom-nav.tsx', /function tab\(key: AccountBarTab/);
+const ACCOUNT_BAR = () => barLabels('lib/account-bar-items.ts', /function tab\(key: AccountBarTab/); // the bar's AND the rail's list (2 Dec 2026)
 
 const GONE: Gone[] = [
   {

@@ -3251,27 +3251,22 @@ html[data-chrome-away] [data-account-sheet-layer] {
   outline-offset: 3px;
 }
 
-/* 🏠 HOME'S SECTION DOORS (owner 11 Nov 2026, "One profile page approve" — v3 row 1): Events · People · Shop · Memories
-   as small doors under the Home row, a step quieter than a destination and indented past its icon. Still a 44-px
-   press. Words only, so the 72-px icon strip — which keeps icons and drops words — hides them outright, as it hides
-   every icon-less row; the Home row above them is the strip's one press. */
-.fd-row.fd-hsub {
-  padding-left: 46px;
-  font-size: 13px;
-  color: var(--fd-m1);
-}
+/* 🧭 THE OPEN TAB'S ONE LEVEL MORE (owner-approved sidebar rule, 2 Dec 2026; `rail-sub-list.tsx`) — drawn in the
+   `.fd-msub` look above, under the open tab only. The 72-px icon strip keeps the bar's tabs and drops the list (the
+   page's own picker holds the same sections there), as it dropped every word-only row. Replaces the icon-less small
+   doors under Home, which are the full tab rows now. */
 @media (min-width: 1024px) and (max-width: 1279.98px) {
-  .fd-rail .fd-row.fd-hsub {
+  .fd-rail [data-rail-sub] {
     display: none;
   }
 }
 @media (min-width: 1100px) and (max-width: 1279.98px) {
-  .fd[data-pinned-bar] .fd-rail .fd-row.fd-hsub {
-    display: flex;
+  .fd[data-pinned-bar] .fd-rail [data-rail-sub] {
+    display: block;
   }
 }
 @media (min-width: 701px) and (max-width: 1023.98px) {
-  .fd[data-boundary='tab'] .fd-rail:not([data-open='true']) .fd-row.fd-hsub {
+  .fd[data-boundary='tab'] .fd-rail:not([data-open='true']) [data-rail-sub] {
     display: none;
   }
 }

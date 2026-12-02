@@ -59,7 +59,7 @@
  * them.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { isRailFocused, type RailFocus, type RailFocusIcon } from './rail-focus';
@@ -79,7 +79,7 @@ import { ShellBoundaryProvider, type ShellBoundary } from '@/app/_components/she
 import { useOneOpen } from '@/lib/one-open';
 import { POLICY_LINKS } from '@/lib/policy-links';
 import type { Door } from '@/lib/doors';
-import { HOME_HREF, MEMORIES_HOME, PEOPLE_HOME } from '@/lib/home-segments';
+import { AccountRailTabs, AccountRailTabsBySeg, type AccountSubRows, type AccountTabLabels } from './account-rail-tabs';
 import { RailHomeCreate } from './rail-home-create';
 import type { EventMenuIconName } from '@/lib/customer-menu';
 /*
@@ -112,7 +112,6 @@ import {
   ArrowLeft,
   Blocks,
   ClipboardCheck,
-  House,
   LayoutGrid,
   Search,
   Store,
@@ -357,7 +356,9 @@ export type RailNavLabels = Record<string, { label: string }>;
  * The mobile navs already read these slots; the rail now reads the same ones.
  */
 const RAIL_SLOT = {
-  events: 'customer.account.events',
+  // 2 Dec 2026: the slots of the account bar's own tabs (`ACCOUNT_TAB_SLOTS`, lib/account-bar-items.ts) — the rail's
+  // People and Memories rows read the same words the bar does. `events` left with the Home row's old name.
+  people: 'customer.account.people',
   alaala: 'customer.account.library',
   // `year` is GONE with its rail row and its registry slot (owner 2026-08-21).
   // Leaving the key would point at a slot that no longer exists, so `slotLabel`
@@ -524,6 +525,13 @@ type Props = {
    */
   homePath?: string;
   /**
+   * 🙋 People waiting on you — the People row's mark, the SAME number the account bar's People tab carries
+   * (`asking`, read once by the account layouts). null/absent = not read here: no mark, as on the bar.
+   */
+  accountAsking?: number | null;
+  /** 🧭 The account tabs' one level more (`lib/rail-sub-rows.ts`), read by the account layout — under the open tab only. */
+  accountSubRows?: AccountSubRows;
+  /**
    * The search control. Left out: SIGNED IN draws no box (2026-10-22, "One
    * thumb row"); signed out draws the front door's marketplace GET form — the
    * one rule in `topBarSearch` (`shell-page-search.ts`), so a mount that
@@ -669,6 +677,8 @@ export function FrontDoorShell({
   pinnedBar,
   door = null,
   homePath = '/dashboard',
+  accountAsking = null,
+  accountSubRows,
 }: Props) {
   const [railOpen, setRailOpen] = useState(false);
   /*
@@ -950,6 +960,8 @@ export function FrontDoorShell({
    */
   const slotLabel = (slot: string, fallback: string) =>
     (inApp && navLabels?.[slot]?.label) || fallback;
+  /** The account tabs' words, renamed in the registry or not — the bar reads the same two slots (`ACCOUNT_TAB_SLOTS`). */
+  const accountTabWords: AccountTabLabels = { people: slotLabel(RAIL_SLOT.people, 'People'), memories: slotLabel(RAIL_SLOT.alaala, 'Memories') };
 
   /*
     SIGNING IN DOES NOT LEAVE THIS PAGE (Redesign Session 6, "the seam").
@@ -1448,26 +1460,15 @@ export function FrontDoorShell({
           {account.signedIn ? (
             <>
               {pathname === homePath ? <RailHomeCreate /> : null}
-              <Link href={HOME_HREF} {...rowProps('events')} data-home-row="">
-                <RailIcon as={House} />
-                <span className="fd-label-text">Home</span>
-                <span className="fd-icon-caption">Home</span>
-              </Link>
-              {/* 🏠 MY HOME, SIMPLER (owner 2 Dec 2026, "yes to all 10" answers 2 and 7 — DECISION_LOG 2026-12-02 "MY HOME
-                  SIMPLER: YES TO ALL 10"; drawing `prototypes/my_home_simpler_2026-12-02/` frame 9): under Home, the
-                  bar's own three doors — People · Memories · Discover. Events left (Home IS the events list) and Shop left
-                  (it is a row in that list; the shop's own dashboard has its own rail). HQ and Features stay fine print. */}
-              <div data-home-doors="">
-                <Link href={PEOPLE_HOME} className="fd-row fd-hsub" data-home-door="people">
-                  <span className="fd-label-text">People</span>
-                </Link>
-                <Link href={MEMORIES_HOME} className="fd-row fd-hsub" data-home-door="memories">
-                  <span className="fd-label-text">{slotLabel(RAIL_SLOT.alaala, 'Memories')}</span>
-                </Link>
-                <Link href={DISCOVER_HREF} className="fd-row fd-hsub" data-home-door="discover">
-                  <span className="fd-label-text">Discover</span>
-                </Link>
-              </div>
+              {/* 🧭 THE RAIL IS THE BAR (owner 2 Dec 2026: *"when I went to tablet mode or desktop view, the sidebars did
+                  not update like how we updated the bottom navigation bars"*). The four rows ARE the account bar's four —
+                  the same list (`accountBarItems`, lib/account-bar-items.ts), so the same order, words, icons, People's
+                  "asking you" mark and lit row. They replace the 2 Dec "Home + three small doors" (MY HOME SIMPLER
+                  frame 9), which carried no icon, no mark and never lit People or Memories. Where `/` does not open,
+                  the bar has no Discover tab and neither does this (`accountBarTabs`). 🔒 lib/every-rail-is-its-bar.test.ts */}
+              <Suspense fallback={<AccountRailTabs seg={null} asking={accountAsking} pathname={pathname} labels={accountTabWords} subRows={accountSubRows} />}>
+                <AccountRailTabsBySeg asking={accountAsking} pathname={pathname} labels={accountTabWords} subRows={accountSubRows} />
+              </Suspense>
             </>
           ) : (
           /* 🧭 Signed out, the Discover row is Discover's own door, `DISCOVER_HREF` (23 Nov 2026). Signed in there is no

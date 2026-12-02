@@ -59,9 +59,9 @@
  */
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
-import { asksForMoreServices } from '@/lib/studio-hub';
+import { usePathname } from 'next/navigation';
+import { eventRailSubRows } from '@/lib/rail-sub-rows';
+import { RailSubListLive } from '@/app/_components/frontdoor/rail-sub-list';
 import { useRailActiveKey } from '@/app/_components/frontdoor/rail-active-key';
 import type { NavSlotLite } from '@/lib/nav-registry-types';
 import type { NavItem } from '@/app/_components/nav/types';
@@ -71,8 +71,7 @@ import { EventMonogram } from '@/app/_components/event-monogram';
 import { FoilGlint } from '@/app/_components/signature/foil-glint';
 import { eventSettingsHref } from '@/lib/people-with-access-href';
 import { SETTINGS_ENTRY } from '@/lib/menu-settings';
-import { buildCustomerNavGroups } from './customer-nav-config';
-import { applyRegistry } from './customer-sidebar';
+import { customerBarItems } from './customer-nav-config';
 import { formatCount } from '@/lib/format-number';
 
 export function EventRailContext({
@@ -84,14 +83,11 @@ export function EventRailContext({
   navSlots,
   hideKeys,
   websiteEnabled,
-  monogramEnabled,
-  slug,
   guestCount,
   phase,
   seatingEnabled,
   studioRows,
   storeShell,
-  services,
 }: {
   eventId: string;
   /** Already resolved server-side, and never blank — see the layout's
@@ -155,67 +151,22 @@ export function EventRailContext({
   services?: ReadonlyArray<EventMenuChild>;
 }) {
   /*
-    THE SAME BUILDER AND THE SAME REGISTRY OVERLAY THE SIDEBAR USES.
+    🧭 THE RAIL IS THE BAR (2 Dec 2026, owner: *"when I went to tablet mode or desktop view, the sidebars did not update
+    like how we updated the bottom navigation bars"*). The rows are the phone bar's own items (`customerBarItems`): the
+    same tabs in the same order, the same words and icons (the BAR's registry slot, `customer.bottom-nav.<key>`), the
+    same Guests count. Until today this drew `buildCustomerNavGroups` through `applyRegistry` (the `customer.sidebar.*`
+    slots): one tree, but two slots per tab, so an admin rename changed half the menu. The More Services row and its
+    opening five are gone with it — the tree has not built that row since 22 Oct 2026 ("Yes remove more").
 
-    🔑 RENDERING LABELS WITHOUT `applyRegistry` WOULD GIVE TWO ANSWERS TO ONE
-    QUESTION: an admin renaming "Marketplace" would see it change on the phone
-    and on the old sidebar, and NOT on the desktop rail — with nothing thrown.
-    The plan names this as trap #6. The overlay also drops rows an admin has
-    hidden, which is the sidebar's shipped behaviour for these keys.
-
-    ⚠ `dayOfOpen` is deliberately not passed. It gates the Guests JOURNEY
-    CHILDREN, and this rail renders children for More Services only (see the
-    plain-leaf lock and its one exception in the header). Passing a
-    client-effect value would buy nothing and would open a hydration split for
-    a row that cannot render.
+    WHICH ROW IS LIT IS NOT DECIDED HERE (2026-08-23): the layout hands the bar's "lights on" lists to the shell
+    (`eventRailMatchRows`), the shell resolves once, and this reads the winner. `null` = no row lit, never a guess.
+    🔒 lib/every-rail-is-its-bar.test.ts
   */
-  const groupsWithHub = applyRegistry(
-    buildCustomerNavGroups(eventId, {
-      hideKeys,
-      websiteEnabled,
-      monogramEnabled,
-      slug,
-      guestCount,
-      phase,
-      seatingEnabled,
-      studioRows,
-      storeShell,
-      services,
-    }),
-    navSlots,
-  );
-
-  /*
-    ─── MORE SERVICES IS A ROW OF THE FIVE (Stage D 2026-09-29; renamed and
-    opened 2026-09-30) ────────────────────────────────────────────────────
-    The shop of Setnayan's own services is ONE row, "More Services" (the
-    `studio` key). It opens to the five — Setnayan AI · Papic · Live Studio ·
-    Music Maker · Patiktok — and their pages light this row.
-
-    The `event` group (its one row, `personalization` → /details) is NOT
-    drawn here at all — see the name below (owner 2026-10-23).
-  */
-  const groups = groupsWithHub.filter((g) => g.key !== 'event');
-
-  /*
-    ─── WHICH ROW IS LIT IS NOT DECIDED HERE ANY MORE (2026-08-23) ──────────
-    This component used to call `activeRailKey` over its OWN rows. That is one
-    resolver per COMPONENT, which is the same mistake as one boolean per ROW,
-    one level up: the shell draws the Studio group over the same URLs this menu
-    claims, so on `/dashboard/<id>/seating/lab` it would light "3D Plan" while
-    this lit "Seat plan", and two lit rows tell the reader they are in two
-    places at once.
-
-    The layout now hands the SAME rows to the shell as `contextMatchRows`; the
-    shell resolves the union once and publishes the winner. Reading it is the
-    whole of this component's part in it.
-
-    🔑 `null` IS A REAL ANSWER and renders as "no row lit". There is no local
-    fallback resolver on purpose — one would silently restore the second answer
-    this removes, and it would look like a safety net while doing it.
-  */
+  const items = customerBarItems(eventId, { phase, hideKeys, seatingEnabled, websiteEnabled, studioRows, storeShell, navSlots, guestCount });
   const activeKey = useRailActiveKey();
-  const moreOpen = useMoreOpen(activeKey === 'studio');
+  // 🧭 The open tab's one level more (owner-approved sidebar rule, 2 Dec 2026) — each a page that tab already lights.
+  const subRows = eventRailSubRows(eventId, { seatingEnabled, studioRows });
+  const pathname = usePathname() ?? '';
 
   return (
     <>
@@ -269,125 +220,43 @@ export function EventRailContext({
       */}
       <div className="fd-rctx">{eventName}</div>
 
-      {groups.map((group) => (
-        <div key={group.key}>
-          {/* A heading over nothing is a fake door in label form — and a
-              section can legitimately empty out here (a vendor-free Simple
-              Event drops Marketplace; an admin can hide a row). */}
-          {group.items.length === 0 ? null : (
-            <>
-              {/* The five carry no heading — an empty label draws nothing
-                  rather than an empty eyebrow. */}
-              {group.label ? (
-                <div className="fd-rlabel fd-rsub">
-                  {group.label}
-                </div>
-              ) : null}
-              {group.items.map((item) => {
-                const Icon = item.icon;
-                const on = activeKey === item.key;
-                // 📂 The one row that opens (owner 2026-09-30) — `studio` only.
-                if (item.key === 'studio' && item.children?.length) {
-                  const [open, setOpen] = moreOpen;
-                  return (
-                    <div key={item.key}>
-                      <button
-                        type="button"
-                        className="fd-row fd-mrow"
-                        data-on={on ? 'true' : 'false'}
-                        aria-expanded={open}
-                        aria-controls="fd-more-services"
-                        onClick={() => setOpen(!open)}
-                      >
-                        {rowInner(Icon, item.label)}
-                        <span className="fd-mchev" aria-hidden="true" />
-                      </button>
-                      <ul id="fd-more-services" className="fd-msub" hidden={!open} aria-label={item.label}>
-                        {item.children.map((c) => (
-                          <li key={c.key}>
-                            <Link href={c.href} className="fd-row fd-mrow fd-mchild">
-                              {rowInner(c.icon, c.label, c.description)}
-                            </Link>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  );
-                }
-                return (
-                  <Link
-                    key={item.key}
-                    href={item.href}
-                    className="fd-row fd-mrow"
-                    /* `data-on` is the style hook the stylesheet already reads;
-                       `aria-current` is the half a screen reader gets. A rail
-                       that only LOOKS right is only half right. Both come from
-                       the one resolver so they can never disagree. */
-                    data-on={on ? 'true' : 'false'}
-                    aria-current={on ? 'page' : undefined}
-                  >
-                    {rowInner(Icon, item.label)}
-                    {item.badge ? (
-                      <>
-                        <span className="fd-ct fd-mono">{formatCount(item.badge.count)}</span>
-                        {item.badge.label ? (
-                          <span className="fd-sr-only">{item.badge.label}</span>
-                        ) : null}
-                      </>
-                    ) : null}
-                  </Link>
-                );
-              })}
-            </>
-          )}
-        </div>
-      ))}
+      {items.map((item) => {
+        const on = activeKey === item.key;
+        return (
+          <div key={item.key}>
+          <Link
+            href={item.href}
+            className="fd-row fd-mrow"
+            /* `data-on` is the style hook; `aria-current` is the half a screen reader gets. Both from the one resolver. */
+            data-on={on ? 'true' : 'false'}
+            aria-current={on ? 'page' : undefined}
+            data-event-tab={item.key}
+          >
+            {rowInner(item.icon, item.label)}
+            {item.badge && item.badge.count > 0 ? (
+              <>
+                <span className="fd-ct fd-mono">{formatCount(item.badge.count)}</span>
+                {item.badge.label ? <span className="fd-sr-only">{item.badge.label}</span> : null}
+              </>
+            ) : null}
+          </Link>
+          {on ? <RailSubListLive rows={subRows[item.key] ?? []} pathname={pathname} label={item.label} /> : null}
+          </div>
+        );
+      })}
     </>
   );
 }
 
-/** One rail row's icon, word and 72px-strip caption — shared by every row. */
-function rowInner(Icon: NavItem['icon'], label: string, sub?: string) {
+/** One rail row's icon, word and 72px-strip caption. */
+function rowInner(Icon: NavItem['icon'], label: string) {
   return (
     <>
       <span className="fd-gi" aria-hidden="true">
         <Icon className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden />
       </span>
-      {/* A service's Setnayan name sits small UNDER its plain name (owner d17). */}
-      <span className="fd-label-text">
-        {sub ? (
-          <span className="flex flex-col leading-tight">
-            {label}
-            <span className="text-[12.5px] text-ink/55">{sub}</span>
-          </span>
-        ) : (
-          label
-        )}
-      </span>
+      <span className="fd-label-text">{label}</span>
       <span className="fd-icon-caption">{label}</span>
     </>
   );
-}
-
-/** More Services' open/closed. CLOSED by default; a tap opens or closes it,
- *  and arriving on one of its five pages (`on`) opens it. Not remembered on the
- *  device any more (owner 2026-10-01, "closed by default"): a remembered "open"
- *  would bring the five back as eleven rows on the next visit. */
-function useMoreOpen(on: boolean): [boolean, (v: boolean) => void] {
-  const [open, setOpen] = useState(on);
-  const [was, setWas] = useState(on);
-  if (on !== was) {
-    setWas(on);
-    if (on) setOpen(true);
-  }
-  /* 🧭 OPENED BY ITS ADDRESS (owner 2026-10-02, tracker d1). The full-page
-     More Services is gone; "the services" now opens Home with `?more=services`
-     (`studioHubHref`) — and on a laptop that means this row, open. Read from
-     the URL each time it changes, so a link from inside the event opens it
-     too, not only a fresh load. Still not remembered. */
-  const search = useSearchParams()?.toString() ?? '';
-  useEffect(() => {
-    if (asksForMoreServices(search)) setOpen(true);
-  }, [search]);
-  return [open, setOpen];
 }

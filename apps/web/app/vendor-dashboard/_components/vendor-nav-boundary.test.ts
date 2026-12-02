@@ -30,6 +30,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { VENDOR_BOTTOM_NAV_ITEMS } from './vendor-bottom-nav';
 
 const HERE = import.meta.dirname;
 const WEB_ROOT = join(HERE, '..', '..', '..');
@@ -204,10 +205,8 @@ test('both vendor nav surfaces read the registry slot map', () => {
    ══════════════════════════════════════════════════════════════════════════ */
 
 test('the phone bar is Today · Clients · Service cards · Shop · Portfolio — five keys, that order', () => {
-  const src = code(read(join(HERE, 'vendor-bottom-nav.tsx')));
-  const list = src.slice(src.indexOf('VENDOR_BOTTOM_NAV_ITEMS'), src.indexOf('export function vendorBarItems'));
-  const keys = [...list.matchAll(/^\s{4}key: '([^']+)'/gm)].map((m) => m[1]);
-  assert.deepEqual(keys, ['profile', 'customers', 'services', 'shop', 'portfolio']);
+  // The bar's list IS the rail's since 2 Dec 2026 (`VENDOR_DESTINATIONS.map`) — ask the real list, not its source text.
+  assert.deepEqual(VENDOR_BOTTOM_NAV_ITEMS.map((i) => i.key), ['profile', 'customers', 'services', 'shop', 'portfolio']);
 });
 
 test('More is gone — the bar opens no sheet, and /more is a redirect stub to Settings', () => {

@@ -216,6 +216,58 @@ export const VENDOR_SERVICES_EXTRA_MATCH: readonly string[] = ['/vendor-dashboar
 export const VENDOR_PORTFOLIO_EXTRA_MATCH: readonly string[] = ['/vendor-dashboard/moodboard-library'];
 
 /**
+ * 🧭 EVERY PAGE EACH TAB LIGHTS, besides its own (`matchPrefix`) — ONE list for the phone bar AND the rail (2 Dec 2026,
+ * owner: *"when I went to tablet mode or desktop view, the sidebars did not update like how we updated the bottom
+ * navigation bars"*). The bar kept a wider hand-typed copy (Messages, Bookings, Verify, Team, … lit their tab on the
+ * phone and nothing on the rail); now `vendorBarItems` and `vendorRailCandidates` both read this.
+ * 🔒 lib/every-rail-is-its-bar.test.ts
+ */
+export const VENDOR_TAB_CLAIMS: Readonly<Record<string, readonly string[]>> = {
+  // Clients — the booking pipeline and everything about the people who book: messages · clients · bookings · calendar
+  // · contracts · proposals · earnings · payday · payment-options, and the Event Hub room under a picked client.
+  customers: [
+    '/vendor-dashboard/messages',
+    '/vendor-dashboard/clients',
+    '/vendor-dashboard/bookings',
+    '/vendor-dashboard/calendar',
+    '/vendor-dashboard/contracts',
+    '/vendor-dashboard/proposals',
+    '/vendor-dashboard/earnings',
+    '/vendor-dashboard/payday',
+    '/vendor-dashboard/payment-options',
+    ...VENDOR_CLIENTS_EXTRA_MATCH,
+  ],
+  services: [...VENDOR_SERVICES_EXTRA_MATCH],
+  // Shop — the storefront and its rooms. ⚠ NOT /settings · /notifications · /help (2026-10-21): the account's rooms,
+  // opened from the profile picture, light no tab.
+  shop: [
+    ...new Set([
+      '/vendor-dashboard/verify',
+      '/vendor-dashboard/theft-watch',
+      '/vendor-dashboard/recommendations',
+      '/vendor-dashboard/partnerships',
+      '/vendor-dashboard/team',
+      '/vendor-dashboard/branches',
+      '/vendor-dashboard/subscription',
+      '/vendor-dashboard/repertoire',
+      '/vendor-dashboard/activities',
+      '/vendor-dashboard/manpower',
+      ...VENDOR_SHOP_EXTRA_MATCH,
+    ]),
+  ],
+  portfolio: [...VENDOR_PORTFOLIO_EXTRA_MATCH],
+};
+
+/**
+ * The registry slot ONE tab's word and icon come from — the bar's (`vendor.bottom-nav.<key>`, Today = `home`), read by
+ * the rail too, so an admin's rename reaches both or neither. (The rail read `vendor.sidebar.<key>` until 2 Dec 2026:
+ * two slots for one tab, and a rename of one changed half the menu.)
+ */
+export function vendorTabSlot(key: string): string {
+  return `vendor.bottom-nav.${key === 'overview' || key === 'profile' ? 'home' : key}`;
+}
+
+/**
  * Every (key, href) the rail's ONE `activeRailKey` resolution weighs: the rows
  * themselves and the rooms that light a row they do not start with. Pure, so a test asks the rail's own list which row a URL lights instead
  * of rebuilding it (`how-it-is-going-is-a-shop-segment.test.ts`).
@@ -226,18 +278,9 @@ export const VENDOR_PORTFOLIO_EXTRA_MATCH: readonly string[] = ['/vendor-dashboa
 export function vendorRailCandidates(
   destinations: readonly NavItem[],
 ): RailMatchRow[] {
-  const has = (key: string) => destinations.some((d) => d.key === key);
   return [
     ...destinations,
-    // ⚠ Settings · Notifications · Help light NO row (2026-10-21): they are the
-    // account's rooms, opened from the profile picture, not a fifth place.
-    // Shop's segments outside /shop (Page · How it is going) light Shop.
-    ...(has('shop') ? VENDOR_SHOP_EXTRA_MATCH.map((href) => ({ key: 'shop', href })) : []),
-    // The Event Hub room lives under a picked client now (THE ONE BUILD) — it lights Clients; the inspiration library
-    // is Portfolio's.
-    ...(has('customers') ? VENDOR_CLIENTS_EXTRA_MATCH.map((href) => ({ key: 'customers', href })) : []),
-    ...(has('services') ? VENDOR_SERVICES_EXTRA_MATCH.map((href) => ({ key: 'services', href })) : []),
-    ...(has('portfolio') ? VENDOR_PORTFOLIO_EXTRA_MATCH.map((href) => ({ key: 'portfolio', href })) : []),
+    ...destinations.flatMap((d) => (VENDOR_TAB_CLAIMS[d.key] ?? []).map((href) => ({ key: d.key, href }))),
   ];
 }
 
@@ -291,7 +334,7 @@ export function resolveVendorDestinations({
   */
   const named = navSlots
     ? items.flatMap((item) => {
-        const slot = navSlots[`vendor.sidebar.${item.key}`];
+        const slot = navSlots[vendorTabSlot(item.key)];
         if (!slot) return [item];
         if (slot.isHidden) return [];
         return [{ ...item, label: slot.label, icon: navIconComponent(slot.icon) }];

@@ -46,8 +46,8 @@ test('the service cards and the Home read the one list — no second table of na
 
 test('every surface draws the Setnayan name UNDER the plain one', () => {
   // (The More sheet left with More, owner 22 Oct 2026 — Home › Your services is the services' surface.)
-  const rail = strip(read('app/dashboard/[eventId]/_components/event-rail-context.tsx'));
-  assert.match(rail, /rowInner\(c\.icon, c\.label, c\.description\)/, 'the rail drops the small line');
+  // (The rail's More Services row and its five children left with More too — since 2 Dec 2026 the event rail draws the
+  // phone bar's own items, and the tree has not built that row since 22 Oct 2026.)
   const nav = strip(read('app/dashboard/[eventId]/_components/customer-nav-config.ts'));
   assert.match(nav, /c\.sub \? \{ description: c\.sub \}/, 'the rail rows lose the Setnayan name on the way');
   const homeCard = strip(read('app/dashboard/[eventId]/_components/home-first-screen.tsx'));

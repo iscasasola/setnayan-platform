@@ -38,6 +38,7 @@ import type { NavSlotLite } from '@/lib/nav-registry-types';
 import {
   VENDOR_DESTINATIONS,
   resolveVendorDestinations,
+  vendorTabSlot,
   vendorRailCandidates,
 } from './vendor-nav-destinations';
 
@@ -155,11 +156,12 @@ test('the five destination KEYS are exactly the owner-approved five', () => {
 */
 test('every destination is named the same in the code and in the rename registry', () => {
   const bySlot = new Map(
-    NAV_SLOT_DEFAULTS.filter((d) => d.area === 'vendor-sidebar').map((d) => [d.key, d]),
+    NAV_SLOT_DEFAULTS.map((d) => [d.key, d]),
   );
   let checked = 0;
   for (const d of VENDOR_DESTINATIONS) {
-    const slot = bySlot.get(`vendor.sidebar.${d.key}`);
+    // The slot the rail AND the bar read since 2 Dec 2026 (`vendorTabSlot`: the bar's `vendor.bottom-nav.<key>`).
+    const slot = bySlot.get(vendorTabSlot(d.key));
     if (!slot) continue;
     checked += 1;
     assert.equal(
@@ -303,7 +305,7 @@ test('a zero count shows NO badge — never a 0', () => {
 test('the registry renames a row', () => {
   const rows = resolveVendorDestinations({
     role: 'admin',
-    navSlots: { 'vendor.sidebar.customers': slot('My Couples') },
+    navSlots: { 'vendor.bottom-nav.customers': slot('My Couples') }, // the bar's slot — the rail reads it too (2 Dec 2026)
   });
   const row = rows.find((r) => r.key === 'customers');
   assert.equal(
@@ -319,7 +321,7 @@ test('a renamed row keeps its count — the registry runs BEFORE the badges', ()
     role: 'admin',
     bookingsBadge: 4,
     threadsBadge: 0,
-    navSlots: { 'vendor.sidebar.customers': slot('My Couples') },
+    navSlots: { 'vendor.bottom-nav.customers': slot('My Couples') }, // the bar's slot — the rail reads it too (2 Dec 2026)
   });
   const row = rows.find((r) => r.key === 'customers');
   assert.equal(row?.label, 'My Couples');

@@ -157,10 +157,10 @@ test('6 · every old door lands somewhere real', () => {
   assert.equal(yoursFromHash('#nothing'), null);
   for (const part of ['events', 'shop', 'people', 'memories', 'discover'] as const) assert.equal(unihomeHref(part), `/dashboard#${part}`);
   assert.match(list(), /const door = yoursPartDoor\(hash\);\s*if \(door\) \{\s*router\.replace\(door\);/, 'the old part anchors are not forwarded');
-  // 🔁 2 Dec 2026 (MY HOME SIMPLER, part B, answers 2 and 7): the ☰'s doors under Home are the bar's — People · Memories ·
-  // Discover, each its own page; Events and Shop left. Held by `(account)/my-home-pages-lose-the-old-head.test.ts` 4.
+  // 🔁 2 Dec 2026: the ☰'s rows ARE the bar's tabs (Home · People · Memories · Discover), drawn from the bar's own list;
+  // Events and Shop left. Held by `(account)/my-home-pages-lose-the-old-head.test.ts` 4 and `lib/every-rail-is-its-bar.test.ts`.
   const shell = read('..', '..', '_components', 'frontdoor', 'front-door-shell.tsx');
-  assert.deepEqual([...shell.matchAll(/data-home-door="([a-z]+)"/g)].map((m) => m[1]), ['people', 'memories', 'discover']);
+  assert.doesNotMatch(shell, /data-home-door=/);
 });
 
 test('7 · a failed read says so — never 0; "N need you" is drawn only when measured (Q4)', () => {

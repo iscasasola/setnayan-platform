@@ -12,6 +12,7 @@
  * Sabotage (2 Dec 2026, each run and reverted): `...homeGroup` back in People's pin options → 2 red; a
  * `data-home-door="shop"` row back in the ☰ → 4 red.
  */
+import { accountBarTabs } from '@/lib/account-bar';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -59,11 +60,12 @@ test('3 · the top: name · title · count · sliders · ⚙ — Invite is in Pe
   assert.match(thumb, /<AccountListTop[\s\S]*title="Memories"/, 'Memories no longer draws the shared top');
 });
 
-test('4 · the ☰ lists People · Memories · Discover under Home — Events and Shop left', () => {
+test('4 · the ☰ lists Home · People · Memories · Discover — the bar’s own tabs; Events and Shop left', () => {
+  // 🔁 2 Dec 2026 (owner: "the sidebars did not update like how we updated the bottom navigation bars"): the small
+  // icon-less doors became the bar's four rows, drawn from the bar's own list. `lib/every-rail-is-its-bar.test.ts` holds
+  // the rows equal to the bar's at every seg and page.
   const shell = src('app/_components/frontdoor/front-door-shell.tsx');
-  const doors = [...shell.matchAll(/data-home-door="([a-z]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(doors, ['people', 'memories', 'discover']);
-  assert.match(shell, /<Link href=\{PEOPLE_HOME\}[^>]*data-home-door="people"/);
-  assert.match(shell, /<Link href=\{MEMORIES_HOME\}[^>]*data-home-door="memories"/);
-  assert.match(shell, /<Link href=\{DISCOVER_HREF\}[^>]*data-home-door="discover"/);
+  assert.doesNotMatch(shell, /data-home-door=/, 'the small doors are back beside the bar’s rows');
+  assert.match(shell, /<AccountRailTabsBySeg\b/);
+  assert.deepEqual(accountBarTabs({ discoverOpen: true }), ['home', 'people', 'memories', 'discover']);
 });

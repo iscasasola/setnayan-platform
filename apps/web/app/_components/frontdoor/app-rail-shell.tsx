@@ -39,6 +39,7 @@
  * (2026-08-15) and mount this from `_doorway.tsx`. `/blog` and Real Stories are
  * NOT mounted and would still need the same treatment first.
  */
+import type { AccountSubRows } from './account-rail-tabs';
 import { DOORWAY_BLEED_PATHS } from './shell-bleed';
 import { DOORWAY_PAGE_SEARCH_PATHS } from './shell-page-search';
 import 'server-only';
@@ -74,6 +75,8 @@ export async function AppRailShell({
   bleed,
   boundary,
   pinnedBar,
+  accountAsking,
+  accountSubRows,
 }: {
   children: React.ReactNode;
   /**
@@ -141,6 +144,10 @@ export async function AppRailShell({
   boundary?: ShellBoundary;
   /** 📌 From 701 the bar is the page's pinned row (page menu ▾ left) — pure pass-through, see `front-door-shell.tsx`. */
   pinnedBar?: { lead: React.ReactNode };
+  /** 🙋 People waiting on you — the rail's People row wears the account bar's same mark. Pure pass-through. */
+  accountAsking?: number | null;
+  /** 🧭 The account tabs' one level more (`accountRailSubRows`, plain data) — drawn under the open tab. Pure pass-through. */
+  accountSubRows?: AccountSubRows;
 }) {
   /*
     ⚡ THE CLUSTER'S READS START IN THIS BATCH (speed audit A2, 27 Nov 2026; the started-not-awaited pattern in
@@ -203,6 +210,8 @@ export async function AppRailShell({
       bleed={bleed}
       boundary={boundary}
       pinnedBar={pinnedBar}
+      accountAsking={accountAsking ?? null}
+      accountSubRows={accountSubRows}
       /*
         Only the public route group has full-bleed routes. The signed-in trees
         get `undefined` and pass `bleed` explicitly if they ever need it.

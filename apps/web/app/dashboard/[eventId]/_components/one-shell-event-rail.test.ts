@@ -272,23 +272,14 @@ test('Budget is never a main room — owner 2026-07-10 (Home\'s own page since 2
   assert.ok(!rows.find((i) => i.key === 'explore')?.alsoMatch?.includes(`/dashboard/${EVENT_ID}/budget`), 'two tabs light /budget');
 });
 
-test('every rail row but More Services is a plain leaf — "solid menu with no submenus" (2026-07-15)', () => {
-  /* 📂 The owner's ONE exception (2026-09-30, DECISION_LOG "THE SIDEBAR ROW
-     'MORE SERVICES' EXPANDS TO THE FIVE"): the `studio` row opens to its five.
-     Every `item.children` read must sit inside that one branch — the branch
-     opens with the `studio` key check and ends at the leaf's `return (`. */
+test('every rail row is a plain leaf; the ONE level more opens only under the lit tab (owner 2 Dec 2026)', () => {
+  /* 🔁 SUPERSEDES the 2026-07-15 lock ("solid menu with no submenus") and its 2026-09-30 More Services exception,
+     on the owner's approved sidebar rule (2 Dec 2026, drawing sidebar_rule_2026-12-02): top level = the bar's tabs;
+     under the LIT tab only, one level from `lib/rail-sub-rows.ts`. No row reads NavItem.children. */
   const src = code(readFileSync(RAIL, 'utf8'));
-  const start = src.indexOf("if (item.key === 'studio' && item.children?.length)");
-  assert.ok(start >= 0, 'the More Services branch is gone — or it is no longer keyed to `studio`');
-  const end = src.indexOf('return (', src.indexOf('</ul>', start));
-  const outside = src.slice(0, start) + src.slice(end);
-  assert.doesNotMatch(
-    outside,
-    /\bitem\.children\b/,
-    'The rail renders NavItem.children for a row other than More Services, which ' +
-      'reverses the owner lock of 2026-07-15 ("solid menu with no submenus") ' +
-      'silently, while looking like a nicety. Sub-navigation lives inside each page.',
-  );
+  assert.doesNotMatch(src, /\bitem\.children\b/, 'a rail row renders NavItem.children again');
+  assert.match(src, /\{on \? <RailSubListLive rows=\{subRows\[item\.key\] \?\? \[\]\}/, 'the sub-list no longer opens only under the lit tab');
+  assert.match(src, /eventRailSubRows\(eventId,/, 'the sub-rows no longer come from the one source');
 });
 
 /* ══ 6 · WHICH ROW IS LIT — one, and the right one ═══════════════════════ */
@@ -587,8 +578,8 @@ test('🔁 More Services is gone from the rail — no sub-group, no toggle, four
   // Rendered, even when a caller still hands the five: the tree builds no row to hang them on.
   for (const lit of ['home', 'studio', null]) {
     const html = await paintRail(lit);
-    assert.doesNotMatch(html, /\bclass="fd-msub"/, 'the More Services sub-group is back');
-    assert.doesNotMatch(html, /\bfd-mchild\b/, 'a service renders as a rail child again');
+    // 2 Dec 2026: one sub-list may open — under the lit tab only, never the five services.
+    assert.equal((html.match(/\bclass="fd-msub"/g) ?? []).length, lit === 'home' ? 1 : 0, 'a sub-list opened under an unlit tab');
     assert.equal((html.match(/<button\b/g) ?? []).length, 0, 'a rail row opens again');
     for (const f of FIVE) assert.ok(!html.includes(f.href), `${f.label} is a rail row again — it lives on Home › Your services`);
     const leaves = [...html.matchAll(/<a\b[^>]*\bclass="fd-row fd-mrow"/g)].length;

@@ -21,6 +21,8 @@
  * `details/` and is out of this guard's reach on purpose. So does the Event Settings SHEET's title (owner 2026-10-29,
  * Home's ⚙): it comes from `lib/menu-settings.ts`, and it names the sheet of the event's facts — not Event Details.
  */
+import { customerBarItems } from './customer-nav-config';
+import { eventRailSubRows } from '@/lib/rail-sub-rows';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
@@ -60,17 +62,12 @@ test('1 · the rail draws no door to Event Details, and no row it could light fo
   // The name is drawn as plain text — the element, not a link around it.
   assert.match(rail, /<div className="fd-rctx">\{eventName\}<\/div>/, 'the event name in the rail is no longer plain text');
 
-  // The rail drops the `event` group, and what it draws then holds no /details row —
-  // so the lit-row resolver's `personalization` answer on /details lights nothing.
-  assert.ok(rail.includes("groupsWithHub.filter((g) => g.key !== 'event')"), 'the rail draws the `event` group again');
-  const all = buildCustomerNavGroups('EVT123', { websiteEnabled: true });
-  assert.ok(all.some((g) => g.key === 'event'), 'the `event` group left the tree — re-read what the rail filters');
-  const drawn = all.filter((g) => g.key !== 'event').flatMap((g) => g.items);
-  // The floor is the ruled bar itself (owner 22 Oct 2026, "Yes remove more" — Home · Guests · Suppliers · Hub): the
-  // rail draws exactly the bar's rows, so a rail that lost one — or this check over nothing — goes red.
-  const bar = buildCustomerMenuTree('EVT123', { websiteEnabled: true }).map((m) => m.key);
+  // 🔁 2 Dec 2026: the rail draws the phone bar's own items (`customerBarItems`) plus one level under the lit tab
+  // (`eventRailSubRows`) — neither holds a /details row, so the lit-row resolver's `personalization` answer lights nothing.
+  assert.match(rail, /customerBarItems\(eventId,/, 'the rail no longer draws the bar’s own items');
+  const bar = customerBarItems('EVT123', { websiteEnabled: true, studioRows: [] });
   assert.ok(bar.length >= 4, 'the bar lost a ruled tab — this check would pass vacuously');
-  assert.deepEqual(drawn.map((i) => i.key), bar, 'the rail draws other rows than the bar — this check would not see them');
+  const drawn = [...bar, ...Object.values(eventRailSubRows('EVT123', {})).flat()];
   const drawnDetails = drawn.filter((i) => i.key === 'personalization' || DETAILS_HREF.test(i.href));
   assert.deepEqual(drawnDetails.map((i) => i.key), [], 'a drawn rail row opens Event Details');
 });

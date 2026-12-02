@@ -195,21 +195,16 @@ test('Shop and HQ sit inside My Home — no second group, no "What you run"', ()
   // Discover (the owner's pick, open question 1 of the drawing) — and HQ stays in the fine print.
   // 🏠 MY HOME SIMPLER (owner 2 Dec 2026, drawing frame 9): the doors under Home are the bar's own — People · Memories ·
   // Discover. Events (Home is the list) and Shop (a row in it) left. HQ stays in the fine print.
-  const home = src.indexOf('data-home-row=""');
-  const people = src.indexOf('data-home-door="people"', home);
-  const memories = src.indexOf('data-home-door="memories"', people);
-  const discover = src.indexOf('data-home-door="discover"', memories);
-  const hq = src.indexOf('href="/admin"', discover);
-  assert.ok(
-    home >= 0 && people > home && memories > people && discover > memories && hq > discover,
-    `Rail order is not Home → People → Memories → Discover … HQ ` +
-      `(found at ${home}, ${people}, ${memories}, ${discover}, ${hq}).`,
-  );
-  const between = src.slice(home, discover);
+  // 🧭 2 Dec 2026 (the rail is the bar): the four are the account bar's own tabs, drawn by `<AccountRailTabsBySeg>` in
+  // the bar's order (lib/every-rail-is-its-bar.test.ts holds the order); HQ stays in the fine print after them.
+  const tabs = src.indexOf('<AccountRailTabsBySeg');
+  const hq = src.indexOf('href="/admin"', tabs);
+  assert.ok(tabs >= 0 && hq > tabs, `Rail order is not Home · People · Memories · Discover … HQ (found at ${tabs}, ${hq}).`);
+  const between = src.slice(src.indexOf('<Suspense fallback={<AccountRailTabs'), src.indexOf('</Suspense>', tabs));
   assert.doesNotMatch(
     between,
     /fd-rdiv|fd-rlabel/,
-    'A divider or heading sits inside My Home’s doors — that is a second group again, which the owner merged away.',
+    'A divider or heading sits inside My Home’s rows — that is a second group again, which the owner merged away.',
   );
 });
 

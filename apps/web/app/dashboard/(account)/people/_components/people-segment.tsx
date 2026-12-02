@@ -73,7 +73,7 @@ const FENCE_ERROR = PEOPLE_ERROR_WORDS;
  * `?view=` requests · connected (default) · following · followers · alaga ·
  * samahan — chosen with ONE shared `PickMenu` (owner: any set of choices is a
  * dropdown), which is the ONLY thing in the header. The rail's rows are the
- * same `?view=` links (`account-rail-context.tsx`), resolved by the same
+ * same `?view=` links (`lib/rail-sub-rows.ts`), resolved by the same
  * `lib/people-views.ts`, so the lit row and the open view cannot disagree.
  *
  * ── EACH DOOR AT THE HEAD OF ITS OWN VIEW, AND NOWHERE ELSE ──────────────

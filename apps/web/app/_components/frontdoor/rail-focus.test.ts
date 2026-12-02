@@ -5,7 +5,6 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripComments } from '@/lib/strip-comments';
 import { isRailFocused } from './rail-focus';
-import { ACCOUNT_FOCUS_PATHS } from '../../dashboard/(account)/_components/account-focus-paths';
 
 /**
  * THE RAIL FOCUSES ON THE SECTION YOU ARE IN.
@@ -36,7 +35,7 @@ test('the rule: focus applies in the app, signed in, on its paths only', () => {
   assert.equal(isRailFocused(F, '/', { inApp: false, signedIn: true }), false, '/ never focuses');
   assert.equal(isRailFocused(F, '/admin', { inApp: true, signedIn: false }), false);
 
-  const acct = { ...F, paths: ACCOUNT_FOCUS_PATHS };
+  const acct = { ...F, paths: ['/dashboard/library', '/dashboard/people', '/dashboard/samahan'] };
   for (const p of ['/dashboard/library', '/dashboard/people', '/dashboard/people/abc', '/dashboard/samahan/new']) {
     assert.equal(isRailFocused(acct, p, IN), true, `${p} should focus`);
   }
@@ -45,7 +44,7 @@ test('the rule: focus applies in the app, signed in, on its paths only', () => {
   }
 });
 
-test('all five sections pass focus back to /dashboard', () => {
+test('the event, the shop and HQ pass focus back to /dashboard; My Home and its account pages never focus', () => {
   const layouts: Array<[string, RegExp]> = [
     /* 'Events', not 'Back to events' — owner 2026-09-23. The icon is pinned
        too: this row is the ONE of the four that is named after where it
@@ -61,13 +60,15 @@ test('all five sections pass focus back to /dashboard', () => {
     ['app/dashboard/[eventId]/layout.tsx', /focus=\{\{\s*href: '\/dashboard',\s*label: 'My Home',\s*caption: 'Home',?\s*\}\}/],
     ['app/vendor-dashboard/layout.tsx', /focus=\{\{\s*href: '\/dashboard',\s*label: 'My Home'/],
     ['app/admin/layout.tsx', /focus=\{\{\s*href: '\/dashboard',\s*label: 'My Home'/],
-    ['app/dashboard/(account)/layout.tsx', /focus=\{\{\s*href: '\/dashboard',\s*label: 'My Home',[\s\S]{0,60}paths: ACCOUNT_FOCUS_PATHS/],
   ];
   for (const [rel, re] of layouts) {
     assert.match(code(rel), re, `${rel} does not focus the rail.`);
   }
   // The (launcher) layout is My Home itself — it must NOT focus.
   assert.doesNotMatch(code('app/(hub)/layout.tsx'), /focus=\{/);
+  // 🔁 2 Dec 2026: nor does the account tree. Its phone bar keeps Home · People · Memories · Discover on an alaga's page
+  // and a group's room, so the rail keeps the same four there and pushes People's own views in under them.
+  assert.doesNotMatch(code('app/dashboard/(account)/layout.tsx'), /focus=\{/);
 });
 
 test('the shell draws the way back INSTEAD of Discover and My Home when focused', () => {
@@ -76,7 +77,7 @@ test('the shell draws the way back INSTEAD of Discover and My Home when focused'
   // Unihome v5 (23 Nov 2026): the row is the signed-out Discover door; signed in, Discover is Home's last section.
   const discover = s.indexOf(`<Link href={DISCOVER_HREF} {...rowProps('home')}>`);
   // 🏠 Home sits ABOVE Discover since 11 Nov 2026 ("HOME IS THE PROFILE" — the ☰ reads Home · Discover).
-  const myHome = s.indexOf('data-home-row=""');
+  const myHome = s.indexOf('<AccountRailTabsBySeg'); // the account bar's four (2 Dec 2026)
   const ctx = s.indexOf('{railContext ? (');
   assert.ok(back >= 0, 'no focused branch in the rail');
   assert.ok(back < myHome && myHome < discover && discover < ctx,
@@ -93,19 +94,13 @@ test('the shell draws the way back INSTEAD of Discover and My Home when focused'
     'in focus the hidden account rows still compete for the lit row.');
 });
 
-test('the account menu switches on exactly the focus paths', () => {
-  const s = code('app/dashboard/(account)/_components/account-rail-context.tsx');
-  const prefixes = [...s.matchAll(/under\(pathname, '([^']+)'\)/g)].map((m) => m[1]);
-  assert.deepEqual(
-    [...new Set(prefixes)].sort(),
-    [...ACCOUNT_FOCUS_PATHS].sort(),
-    'AccountRailContext and ACCOUNT_FOCUS_PATHS disagree: a focused page with no ' +
-      'menu is an empty rail; a menu on an unfocused page draws twice.',
-  );
-  // Memories reads the page's own rule, not a copy of it.
-  assert.match(s, /resolveLibraryView\(/);
-  assert.match(s, /LENSES\.map/);
-  assert.match(s, /KEPT\.map/);
+test('the account tree opens its tab’s own pages under the tab — from the pages’ own lists, not a copy', () => {
+  // 🔁 2 Dec 2026 (owner, approved drawing sidebar_rule_2026-12-02): the account rail no longer focuses into a
+  // People / Memories menu. It keeps the bar's four tabs and opens one level under the lit one (`lib/rail-sub-rows.ts`).
+  assert.match(code('app/dashboard/(account)/layout.tsx'), /accountSubRows=\{accountRailSubRows\(/);
+  const s = code('lib/rail-sub-rows.ts');
+  assert.match(s, /availablePeopleViews\(gates\)/);
+  assert.match(s, /\[\.\.\.LENSES, \.\.\.KEPT\]/);
 });
 
 /**

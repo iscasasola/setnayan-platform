@@ -29,13 +29,10 @@
  */
 
 import { BottomNav } from '@/app/_components/nav/bottom-nav';
-import { navLineIcon } from '@/lib/nav-line-icon';
-import type { BottomNavItem } from '@/app/_components/nav/types';
 import type { NavSlotLite } from '@/lib/nav-registry-types';
 import type { MenuLifecyclePhase } from '@/lib/day-of-mode';
-import { buildCustomerMenuTree, type EventStudioRow } from '@/lib/customer-menu';
-
-import { customerGuestsBadge } from '@/lib/nav-badges';
+import type { EventStudioRow } from '@/lib/customer-menu';
+import { customerBarItems } from './customer-nav-config';
 
 export function CustomerBottomNav({
   eventId,
@@ -110,38 +107,8 @@ export function CustomerBottomNav({
    */
   storeShell?: boolean;
 }) {
-  const tree = buildCustomerMenuTree(eventId, { phase, hideKeys, seatingEnabled, websiteEnabled, studioRows, storeShell });
-
-  const items: BottomNavItem[] = tree.flatMap((m) => {
-    // Registry overrides (label + icon) — every tab has its
-    // `customer.bottom-nav.<key>` slot in NAV_SLOT_DEFAULTS.
-    const slot = navSlots?.[`customer.bottom-nav.${m.key}`];
-    if (slot?.isHidden) return [];
-    const label = slot?.label ?? m.label;
-    // ONE LINE FAMILY (owner 2026-10-07). The slot may pick another lucide
-    // icon; a custom mark, an image or an unknown name falls back to the
-    // tree's icon (`EVENT_MENU_ICONS`). The Setnayan mark is the top bar's
-    // alone — it is no longer this bar's Home.
-    const icon = navLineIcon(slot?.icon, m.icon);
-    // Live badge — the SAME helper the desktop rail's Guest list row uses, so
-    // the phone and the laptop can never show different numbers for the same
-    // thing. Only tabs whose sidebar twin already carries a badge get one;
-    // inventing a count for a tab is a product decision, not a port detail.
-    const badge = m.key === 'guests' ? customerGuestsBadge(guestCount) : undefined;
-    return [
-      {
-        key: m.key,
-        label,
-        icon,
-        href: m.href,
-        activeMatch: m.activeMatch,
-        activeMatchExact: m.activeMatchExact,
-        ...(m.activeMatchAlsoExact ? { activeMatchAlsoExact: m.activeMatchAlsoExact } : {}),
-        ...(m.forgets ? { forgets: m.forgets } : {}),
-        ...(badge ? { badge } : {}),
-      },
-    ];
-  });
+  // 🧭 The ONE list the rail draws too (`customerBarItems`, 2 Dec 2026) — tabs, words, icons, badge and what lights.
+  const items = customerBarItems(eventId, { phase, hideKeys, seatingEnabled, websiteEnabled, studioRows, storeShell, navSlots, guestCount });
 
   return <BottomNav items={items} />;
 }

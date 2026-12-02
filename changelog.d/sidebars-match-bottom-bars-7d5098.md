@@ -1,0 +1,12 @@
+## 2026-12-02 · fix(nav): every tablet and desktop rail now draws its phone bar
+
+Owner, 2 Dec: on a tablet or desktop the sidebars had not changed the way the bottom bars had. Each rail now reads the same list its phone bar reads, so the tabs, order, words, icons, badges and the lit tab are the same at every width.
+
+- **My Home:** the rail draws Home · People · Memories · Discover as full rows from `accountBarItems` (`lib/account-bar-items.ts`), with the People "asking you" badge and the `?seg=` lighting the bar uses. The account rail no longer switches into focus mode on People pages.
+- **Event:** the rail draws `customerBarItems` (the bar's list from the one menu tree) and lights with the bar's own claims. The dead `customer-sidebar.tsx` and the never-built More Services expander are gone.
+- **Supplier:** the bar is now `VENDOR_DESTINATIONS.map(...)` with the shared `VENDOR_TAB_CLAIMS`, so the rail lights Customers on Messages, Shop on Verify and so on, as the bar always did.
+- **Admin labels:** both the rail and the bar read the bar's registry slots (`customer.bottom-nav.*`, `vendor.bottom-nav.*`, `customer.account.people/library`), so one rename changes both.
+- **One level more under the open tab** (owner-approved drawing `prototypes/sidebar_rule_2026-12-02/`): the rail opens at most six rows under the lit tab only, each a page that tab already lights, from `lib/rail-sub-rows.ts`. My Home: Home › Shop (if you run one); People › its views; Memories › Mine · Attended · With me · Albums · Suppliers. Event: Today › Schedule · Budget; Guests › Invite · Confirm · Seat plan · Day-of check-in · Event QR; Suppliers › Find suppliers · Chats · Contracts; Hub › Event Hub · Mood Board · Logo Maker. Supplier: Clients › Dates · Money; Shop › Details · Page · Promote · Specialized tools · Analytics; Portfolio › Moodboard library. The 72-px strip hides the list. The old account focus menu (`account-rail-context.tsx`) is gone.
+- A guard, `lib/every-rail-is-its-bar.test.ts`, fails when a rail and its bar list different tabs or light different ones; `lib/rail-sub-rows.test.ts` fails when a sub-row jumps to another tab, repeats its tab's page, or the list grows past six.
+
+SPEC IMPACT: Small. The rail mirrors the bar at every width and opens one level under the lit tab (drawing sidebar_rule_2026-12-02); the My Home rail's small icon-less doors (MY HOME SIMPLER frame 9) are now full rows, and the `customer.sidebar.*` and `vendor.sidebar.<tab>` slots are no longer read for these tabs (prod has no overrides on them).

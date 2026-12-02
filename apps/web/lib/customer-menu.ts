@@ -401,7 +401,9 @@ export function buildEventMenuSections(
     icon: PILLAR_TAB_ICON.explore,
     // 👷 Manpower is crew the couple's suppliers send, so its page lights Suppliers and the pinned row names it
     // (`Suppliers · Manpower`) — design template rule 1, owner-approved 14 Nov 2026.
-    alsoMatch: [`${base}/manpower`],
+    // 💬 The supplier chats and their contracts are this tab's too (2 Dec 2026, owner-approved sidebar rule): no tab lit
+    // on them before, and the rail opens them under Suppliers (`lib/rail-sub-rows.ts`).
+    alsoMatch: [`${base}/manpower`, `${base}/messages`, `${base}/contracts`],
   });
 
   // HUB — the Event Hub Maker, one row, one word, every phase (key `launch`,

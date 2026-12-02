@@ -33,7 +33,6 @@
  * component (same as admin-bottom-nav.tsx).
  */
 
-import { Images, ListChecks, ShoppingBag, Tag, Users } from 'lucide-react';
 import { BottomNav } from '@/app/_components/nav/bottom-nav';
 import { navIconComponent } from '@/app/_components/nav/nav-icon-component';
 import type { BottomNavItem } from '@/app/_components/nav/types';
@@ -43,106 +42,32 @@ import type { VendorDuty } from '@/lib/vendor-duties';
 import type { NavSlotLite } from '@/lib/nav-registry-types';
 import { vendorCustomersBadge } from '@/lib/nav-badges';
 import { HOME_HREF } from '@/lib/home-segments';
-import { VENDOR_CLIENTS_EXTRA_MATCH, VENDOR_PORTFOLIO_EXTRA_MATCH, VENDOR_SERVICES_EXTRA_MATCH, VENDOR_SHOP_EXTRA_MATCH } from './vendor-nav-destinations';
+import { VENDOR_DESTINATIONS, VENDOR_TAB_CLAIMS, vendorTabSlot } from './vendor-nav-destinations';
 
-export const VENDOR_BOTTOM_NAV_ITEMS: BottomNavItem[] = [
-  {
-    // Today — the at-a-glance landing. Labelled "Today" since the 2026-08-26
-    // re-cut (owner: "yes i agree"): it is the room a shop owner opens in the
-    // morning, and "Overview" named the layout rather than the job. My
-    // Customers sits ahead of My Shop for the same reason — people are the
-    // daily job, setting up a shop is a once.
-    // `key: 'profile'` preserved so any
-    // per-tab localStorage state from existing users doesn't reset on the
-    // 2026-07-01 6-tab reroster. Exact-match override — every other vendor
-    // route also begins with `/vendor-dashboard/`, so a default startsWith
-    // match would keep this tab active on every page.
-    key: 'profile',
-    label: 'Today',
-    href: '/vendor-dashboard',
-    // ☑ A list to finish (five tabs, owner 1 Dec 2026), not the storefront (the 2026-10-24 `Store` — the shop's face is
-    // the Shop tab's now). The bar draws the REGISTRY's icon over this one — slot `vendor.bottom-nav.home` says
-    // `ListChecks` too; change both.
-    icon: ListChecks,
-    activeMatch: '/vendor-dashboard',
-    activeMatchExact: true,
-    // 👆👆 THE ONE DOUBLE TAP (owner 13 Nov 2026): already on Today, a second quick tap goes back to your Home, at its
-    // last view (`tab-memory.ts`). The first tap is still Today's top; the account sheet still holds the way home.
-    twin: HOME_HREF,
-  },
-  {
-    // Clients (was "Customers" — THE ONE BUILD, 8 Nov 2026; the key stays) — the booking-pipeline destination + its
-    // cluster (messages · clients · bookings · calendar · contracts · proposals · earnings · payday · payment-options),
-    // and the Event Hub room, which now lives under a picked client (Hub left the bar, owner 7 Nov "remove hub").
-    key: 'customers',
-    label: 'Clients',
-    href: '/vendor-dashboard/customers',
-    icon: Users,
-    activeMatch: [
-      '/vendor-dashboard/customers',
-      '/vendor-dashboard/messages',
-      '/vendor-dashboard/clients',
-      '/vendor-dashboard/bookings',
-      '/vendor-dashboard/calendar',
-      '/vendor-dashboard/contracts',
-      '/vendor-dashboard/proposals',
-      '/vendor-dashboard/earnings',
-      '/vendor-dashboard/payday',
-      '/vendor-dashboard/payment-options',
-      // The Event Hub room (+ the old Events address that forwards to it) — it lives under a picked client now.
-      ...VENDOR_CLIENTS_EXTRA_MATCH,
-    ],
-  },
-  {
-    // 🏷 SERVICE CARDS (five tabs, owner 1 Dec 2026): the shop's cards + Add — the card maker, one card's editor and the
-    // trade requests under `/services`, and Bundles (its ⚙'s first row) and the per-card details beside it.
-    key: 'services',
-    label: 'Service cards',
-    href: '/vendor-dashboard/services',
-    icon: Tag,
-    activeMatch: ['/vendor-dashboard/services', ...VENDOR_SERVICES_EXTRA_MATCH],
-  },
-  {
-    // My Shop — the storefront destination + its whole cluster. The sub-routes
-    // (verify · reviews · the More-tools rooms · …) light this tab so a
-    // bookmarked deep-link never goes "unlit".
-    key: 'shop',
-    label: 'Shop',
-    href: '/vendor-dashboard/shop',
-    icon: ShoppingBag,
-    activeMatch: [
-      '/vendor-dashboard/shop',
-      '/vendor-dashboard/verify',
-      '/vendor-dashboard/theft-watch',
-      '/vendor-dashboard/recommendations',
-      '/vendor-dashboard/partnerships',
-      '/vendor-dashboard/team',
-      '/vendor-dashboard/branches',
-      '/vendor-dashboard/subscription',
-      // ⚠ NOT /settings · /notifications · /help (2026-10-21): the account's
-      // rooms, opened from the profile picture, light no tab. `/more` is a
-      // redirect stub to Settings.
-      // ✂ `/services` and `/attributes` light Service cards now (five tabs, 1 Dec 2026).
-      '/vendor-dashboard/repertoire',
-      // Sibling of repertoire; was missing here too, so the tab went unlit while
-      // a host sat on his own segments page.
-      '/vendor-dashboard/activities',
-      '/vendor-dashboard/manpower',
-      // Shop's segments outside /shop — Page (Your page · details · collections)
-      // and How it is going (2026-10-21). The one list the rail reads too.
-      ...VENDOR_SHOP_EXTRA_MATCH,
-    ],
-  },
-  {
-    // 🖼 PORTFOLIO (THE ONE BUILD, 8 Nov 2026 — owner "Today · Clients · Shop · Portfolio"): every photo and video the
-    // shop shows — Your collections, and the inspiration library it draws from. Owner/admin only, like Shop.
-    key: 'portfolio',
-    label: 'Portfolio',
-    href: '/vendor-dashboard/collections',
-    icon: Images,
-    activeMatch: ['/vendor-dashboard/collections', ...VENDOR_PORTFOLIO_EXTRA_MATCH],
-  },
-];
+export const VENDOR_BOTTOM_NAV_ITEMS: BottomNavItem[] = VENDOR_DESTINATIONS.map((d): BottomNavItem => {
+  if (d.key === 'overview') {
+    return {
+      // `key: 'profile'` preserved so per-tab localStorage state (tab memory) from existing users doesn't reset.
+      key: 'profile',
+      label: d.label,
+      href: d.href,
+      icon: d.icon,
+      // Exact — every other supplier route also begins with `/vendor-dashboard/`.
+      activeMatch: d.href,
+      activeMatchExact: true,
+      // 👆👆 THE ONE DOUBLE TAP (owner 13 Nov 2026): already on Today, a second quick tap goes back to your Home, at its
+      // last view (`tab-memory.ts`). The first tap is still Today's top; the account sheet still holds the way home.
+      twin: HOME_HREF,
+    };
+  }
+  return {
+    key: d.key,
+    label: d.label,
+    href: d.href,
+    icon: d.icon,
+    activeMatch: [d.matchPrefix ?? d.href, ...(VENDOR_TAB_CLAIMS[d.key] ?? [])],
+  };
+});
 
 /**
  * The tabs THIS person gets, named as THIS deployment names them, with the live
@@ -177,7 +102,7 @@ export function vendorBarItems({
   // href/activeMatch stay in code. No-op when navSlots is absent.
   const labelled = navSlots
     ? base.flatMap((item) => {
-        const slot = navSlots[`vendor.bottom-nav.${item.key === 'profile' ? 'home' : item.key}`];
+        const slot = navSlots[vendorTabSlot(item.key)];
         if (!slot) return [item];
         if (slot.isHidden) return [];
         return [{ ...item, label: slot.label, icon: navIconComponent(slot.icon) }];

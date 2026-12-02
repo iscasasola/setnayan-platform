@@ -40,9 +40,15 @@
 import type { NavGroup, NavItem } from '@/app/_components/nav/types';
 import { customerGuestsBadge } from '@/lib/nav-badges';
 import type { MenuLifecyclePhase } from '@/lib/day-of-mode';
+import type { BottomNavItem } from '@/app/_components/nav/types';
+import type { RailMatchRow } from '@/app/_components/frontdoor/rail-active';
+import type { NavSlotLite } from '@/lib/nav-registry-types';
+import { navLineIcon } from '@/lib/nav-line-icon';
 import {
+  buildCustomerMenuTree,
   buildEventMenuSections,
   EVENT_MENU_ICONS,
+  type CustomerMenuCtx,
   type EventMenuChild,
   type EventStudioRow,
 } from '@/lib/customer-menu';
@@ -118,4 +124,69 @@ export function buildCustomerNavGroups(
         : {}),
     })),
   }));
+}
+
+/**
+ * 🧭 THE EVENT'S TABS — ONE LIST FOR THE PHONE BAR AND THE RAIL (2 Dec 2026, owner: *"when I went to tablet mode or
+ * desktop view, the sidebars did not update like how we updated the bottom navigation bars"*).
+ *
+ * The bar's items, exactly: the one tree's tabs (`buildCustomerMenuTree`), the admin's word and icon from the BAR's
+ * slot (`customer.bottom-nav.<key>`; a hidden slot drops the tab), the Guests head-count badge, and the bar's own
+ * "lights on" lists. `CustomerBottomNav` draws them as tabs; `EventRailContext` draws the same items as rows and
+ * `eventRailMatchRows` lights them from the same lists. Until today the rail read `customer.sidebar.<key>` and its own
+ * match rows: two slots and two rules for one tab. 🔒 lib/every-rail-is-its-bar.test.ts
+ *
+ * Neutral module: the server layout (match rows), the client bar and the client rail all call it.
+ */
+export function customerBarItems(
+  eventId: string,
+  {
+    navSlots,
+    guestCount,
+    phase,
+    hideKeys,
+    seatingEnabled,
+    websiteEnabled,
+    studioRows,
+    storeShell,
+    services,
+  }: CustomerMenuCtx & {
+    navSlots?: Record<string, NavSlotLite>;
+    /** Live head-count → the Guests badge (0/null draws none). */
+    guestCount?: number | null;
+  } = {},
+): BottomNavItem[] {
+  // Every gate the tree reads, forwarded BY NAME (`the-phone-forwards-every-gate.test.ts`): a gate left out drops a tab.
+  const tree = buildCustomerMenuTree(eventId, { phase, hideKeys, seatingEnabled, websiteEnabled, studioRows, storeShell, services });
+  return tree.flatMap((m) => {
+    const slot = navSlots?.[`customer.bottom-nav.${m.key}`];
+    if (slot?.isHidden) return [];
+    // ONE LINE FAMILY (owner 2026-10-07): a custom mark, an image or an unknown name falls back to the tree's icon.
+    const icon = navLineIcon(slot?.icon, m.icon);
+    const badge = m.key === 'guests' ? customerGuestsBadge(guestCount) : undefined;
+    return [
+      {
+        key: m.key,
+        label: slot?.label ?? m.label,
+        icon,
+        href: m.href,
+        activeMatch: m.activeMatch,
+        activeMatchExact: m.activeMatchExact,
+        ...(m.activeMatchAlsoExact ? { activeMatchAlsoExact: m.activeMatchAlsoExact } : {}),
+        ...(m.forgets ? { forgets: m.forgets } : {}),
+        ...(badge ? { badge } : {}),
+      },
+    ];
+  });
+}
+
+/** The rail's match rows for the bar's items — the bar's own "lights on" lists, so a URL lights the same tab on both. */
+export function barItemsAsRailRows(items: readonly BottomNavItem[]): RailMatchRow[] {
+  return items.flatMap((it) => {
+    const prefixes = Array.isArray(it.activeMatch) ? it.activeMatch : [it.activeMatch];
+    return [
+      ...(it.activeMatchAlsoExact ?? []).map((href) => ({ key: it.key, href, exact: true })),
+      ...prefixes.map((href) => (it.activeMatchExact ? { key: it.key, href, exact: true } : { key: it.key, href })),
+    ];
+  });
 }

@@ -8,9 +8,8 @@
  * every row is a group `SettingsShell` already renders (all six are in the DOM; the shell only un-hides one), with the
  * same words and the same glyphs (`SETTINGS_GROUP_META` · `SETTINGS_GROUP_ICONS`).
  *
- * 🔑 WHY A SEPARATE GROUP, NOT A BRANCH OF `AccountRailContext`. That component is the menu of the FOCUSED pages
- * (Memories, People) and `rail-focus.test.ts` holds its prefixes equal to `ACCOUNT_FOCUS_PATHS`. Settings does not
- * focus — the person's own rows stay above it, the shell's "without `focus`" case — so it is its own group.
+ * 🔑 WHY A SEPARATE GROUP. The account tabs' own rows open under the lit tab (`lib/rail-sub-rows.ts`, 2 Dec 2026);
+ * Settings is not one of the bar's tabs, so its groups sit in the rail's context group below them.
  *
  * 🔑 ONE ANSWER FOR WHICH GROUP IS OPEN. The shell owns it (`?tab=` · the hash · a flash param · the default). A row
  * does not navigate: it asks the shell to open its group (`SETTINGS_GO_EVENT`) and the shell answers with what it

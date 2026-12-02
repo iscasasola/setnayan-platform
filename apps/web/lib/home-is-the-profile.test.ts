@@ -64,24 +64,17 @@ test('1 · the ☰ reads the bar\'s words in the bar\'s order — Home, then Peo
   const bar = barLabels();
   assert.deepEqual(bar.labels, ['Home', 'People', 'Memories', 'Discover']);
   assert.equal(bar.hrefs[0], HOME_HREF, 'the bar\'s Home is not Home');
+  // 🔁 RE-AIMED AGAIN 2 Dec 2026 (owner: *"the sidebars did not update like how we updated the bottom navigation
+  // bars"*): the ☰ / rail draws the bar's OWN four as full rows — `AccountRailTabs` renders `accountBarItems`, so every
+  // word, door, icon and lit tab is the bar's by construction. lib/every-rail-is-its-bar.test.ts holds the parity.
   const fd = src('app/_components/frontdoor/front-door-shell.tsx');
-  const home = fd.match(/<Link href=\{HOME_HREF\} \{\.\.\.rowProps\('events'\)\} data-home-row="">[\s\S]*?<span className="fd-label-text">([^<]+)<\/span>/);
-  assert.ok(home, 'the ☰ has no Home row (a link to HOME_HREF marked data-home-row)');
-  assert.equal(home[1], bar.labels[0], `the ☰'s Home row reads ${home[1]}`);
+  const rows = src('app/_components/frontdoor/account-rail-tabs.tsx');
+  assert.match(fd, /<AccountRailTabsBySeg\b/, 'the signed-in ☰ no longer draws the bar\'s rows');
+  assert.match(rows, /accountBarItems\(accountBarTabs\(/, 'the ☰\'s rows are not the bar\'s list');
+  assert.doesNotMatch(fd, /data-home-door=|fd-hsub/, 'the ☰ grew its own small doors again');
   const signedOutRow = `<Link href={DISCOVER_HREF} {...rowProps('home')}>`;
   assert.equal(fd.split(`{...rowProps('home')}`).length - 1, 1, 'the ☰ draws more than one Discover row');
-  assert.ok(fd.indexOf(signedOutRow) > home.index!, 'the signed-out Discover row is not Discover\'s own door, after Home');
-  const between = fd.slice(fd.indexOf('data-home-row=""', home.index!), fd.indexOf(signedOutRow));
-  assert.ok(!/rowProps\(/.test(between.slice(20)), 'a full rail row sits between Home and Discover — only Home\'s doors belong there');
-  const doors = [...between.matchAll(/<Link href=\{(\w+)\} className="fd-row fd-hsub" data-home-door="([a-z]+)">\s*<span className="fd-label-text">([^<]+?)<\/span>/g)];
-  assert.deepEqual(doors.map((m) => m[2]), ['people', 'memories', 'discover'], 'the ☰\'s doors under Home are not the bar\'s');
-  // Each door is the bar's own address for that tab, under the bar's own word.
-  const want: Record<string, string> = { PEOPLE_HOME: bar.hrefs[1]!, MEMORIES_HOME: bar.hrefs[2]!, DISCOVER_HREF: bar.hrefs[3]! };
-  const real: Record<string, string> = { PEOPLE_HOME, MEMORIES_HOME, DISCOVER_HREF };
-  doors.forEach((m, i) => {
-    assert.equal(real[m[1]!], want[m[1]!], `the ☰'s ${m[2]} door lands somewhere the bar's tab does not`);
-    if (m[2] !== 'memories') assert.equal(m[3], bar.labels[i + 1], `the ☰'s ${m[2]} door reads ${m[3]}`);
-  });
+  assert.ok(fd.indexOf(signedOutRow) > fd.indexOf('<AccountRailTabsBySeg'), 'the signed-out Discover row is not after the signed-in four');
 });
 
 test('2 · Home\'s sections: Events · People · Shop · Memories, Shop only for an owner', () => {
@@ -126,9 +119,8 @@ test('3 · the old pages forward to Home\'s sections, every parameter kept', () 
 /** Code that may still NAME an old address: the matchers that light Home on pages still under it, and the forwarders. */
 const MAY_NAME_OLD = new Set([
   'app/_components/frontdoor/rail-active.ts',
-  'app/dashboard/(account)/_components/account-rail-context.tsx',
-  'app/dashboard/(account)/_components/account-focus-paths.ts',
-  'app/dashboard/(launcher)/_components/account-bottom-nav.tsx',
+  // The bar's and the rail's one list (2 Dec 2026): its People / Memories tabs light the old pages under them.
+  'lib/account-bar-items.ts',
   'lib/appearance.ts',
   'lib/stay-ratchet.navigation.ts',
   'app/dev/bar-lab/[[...path]]/page.lab.tsx',

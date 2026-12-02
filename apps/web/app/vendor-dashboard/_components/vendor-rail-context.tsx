@@ -39,6 +39,8 @@ import type { NavSlotLite } from '@/lib/nav-registry-types';
 import type { VendorTeamRole } from '@/lib/vendor-team';
 import type { VendorDuty } from '@/lib/vendor-duties';
 import { formatCount } from '@/lib/format-number';
+import { vendorRailSubRows } from '@/lib/rail-sub-rows';
+import { RailSubListLive } from '@/app/_components/frontdoor/rail-sub-list';
 
 /**
  * The word the 72px icon strip shows at 1024–1279, keyed by the STABLE key and
@@ -126,6 +128,8 @@ export function VendorRailContext({
     is what keeps that true: a copy would have to remember the sentinel.
   */
   const activeKey = activeRailKey(vendorRailCandidates(destinations), pathname);
+  // 🧭 The open tab's one level more (owner-approved sidebar rule, 2 Dec 2026) — each a page that tab already lights.
+  const subRows = vendorRailSubRows({ role, duty });
 
   return (
     <>
@@ -138,13 +142,13 @@ export function VendorRailContext({
         <Store className="inline h-[15px] w-[15px] align-[-2px]" strokeWidth={1.75} aria-hidden="true" />{' '}
         {shopName}
       </div>
-      <div className="fd-rlabel fd-rlabel-sub">Menu</div>
+      {/* ✂ The "Menu" eyebrow left (approved sidebar rule, 2 Dec 2026): the shop's name above is the heading. */}
       {destinations.map((item) => {
         const Icon = item.icon;
         const on = activeKey === item.key;
         return (
+          <div key={item.key}>
           <Link
-            key={item.key}
             href={item.href}
             className="fd-row"
             // NEVER a literal on either of these. A hardcoded `data-on="true"`
@@ -170,6 +174,8 @@ export function VendorRailContext({
               </span>
             ) : null}
           </Link>
+          {on ? <RailSubListLive rows={subRows[item.key] ?? []} pathname={pathname} label={item.label} /> : null}
+          </div>
         );
       })}
 

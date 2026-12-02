@@ -313,7 +313,9 @@ export function officialQrLink(qrTexts: readonly string[], registry: string): UR
     } catch {
       continue;
     }
-    if (u.protocol !== 'https:' || u.username || u.password) continue;
+    // 🧾 http OR https: DTI prints its BNRS QR as plain http (owner's real certificate, 2 Dec 2026). The proof is the
+    // HOST (whole-label match) and the NUMBER in the link, not the scheme; the live read upgrades to https.
+    if ((u.protocol !== 'https:' && u.protocol !== 'http:') || u.username || u.password) continue;
     if (hostIsUnder(u.hostname, off.host)) return u;
   }
   return null;

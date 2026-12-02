@@ -22,7 +22,7 @@ import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { Check, Download, PenLine, Send, Share, Store } from 'lucide-react';
 import { Sheet } from '@/app/_components/sheet';
 import { ActionButton } from '@/components/action-button';
-import { ChosenRow, FormRows } from '@/app/_components/form-row';
+import { ChosenRow, FormRows, TypedRow } from '@/app/_components/form-row';
 import { Sk } from '@/components/skeletons';
 import { useToast } from '@/app/_components/toast/toast-provider';
 import { bespokeSvgToDataUri } from '@/lib/bespoke-monogram-shared';
@@ -414,18 +414,24 @@ export function LogoSheet({
                       .join(' ')}
                   </p>
                 ) : null}
-                <div className="mt-3 rounded-[var(--m-r-lg)] border border-ink/10 bg-raised p-2 focus-within:border-terracotta">
-                  <textarea
-                    rows={2}
-                    value={note}
-                    maxLength={4000}
-                    disabled={sending}
-                    onChange={(e) => setNote(e.target.value)}
-                    placeholder="Add a note"
-                    aria-label="Add a note"
-                    className="block w-full resize-none bg-transparent px-2 py-1 text-base text-ink outline-none placeholder:text-ink/50"
-                  />
-                  <div className="flex justify-end">
+                <div className="mt-3">
+                  {/* The note is the chat message's own words — the one Field template (a long, boxed TypedRow). */}
+                  <div className="sn-frame px-4">
+                    <TypedRow
+                      boxed
+                      long
+                      name="Note"
+                      value={note}
+                      placeholder="Add a note"
+                      maxLength={4000}
+                      autoCapitalize="sentences"
+                      readOnly={sending}
+                      onType={setNote}
+                      onKeep={(t) => setNote(t)}
+                      data="logo-note"
+                    />
+                  </div>
+                  <div className="mt-3 flex justify-end">
                     {allDone ? (
                       <ActionButton tone="brand" main icon={Check} label="Done" onClick={onClose} />
                     ) : failedIds.length > 0 && !sending ? (

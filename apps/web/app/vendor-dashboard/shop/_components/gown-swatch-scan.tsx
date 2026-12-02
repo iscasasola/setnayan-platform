@@ -231,6 +231,8 @@ export function GownSwatchScan({
             priceCentavos: g.meta.priceCentavos,
             thumbKey,
             tileKey: patterned ? (tileKey ?? null) : null,
+            // The tile is cut from the style's first swatch, so it carries that swatch's true size.
+            tileCm: patterned ? first.cm : null,
           }),
         });
         if (!r.ok) throw new Error(r.message);

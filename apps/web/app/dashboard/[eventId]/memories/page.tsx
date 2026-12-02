@@ -281,7 +281,7 @@ export default async function EventMemoriesPage({ params, searchParams }: Props)
             eventDate={ev?.event_date ?? null}
             tileRead={papicTileRead}
             iap={iap}
-            hasAdd={addPhotos !== null}
+            addPhotos={addPhotos !== null}
             outcomes={outcomes}
             poolError={poolError}
           />
@@ -439,7 +439,7 @@ async function PapicCardRead({
   eventDate,
   tileRead,
   iap,
-  hasAdd,
+  addPhotos,
   outcomes,
   poolError,
 }: {
@@ -449,7 +449,7 @@ async function PapicCardRead({
   eventDate: string | null;
   tileRead: Promise<Awaited<ReturnType<typeof resolvePapicHomeTile>> | 'failed'> | null;
   iap: { iap: boolean };
-  hasAdd: boolean;
+  addPhotos: boolean;
   outcomes: PapicOutcomes;
   poolError: string | null;
 }) {
@@ -489,7 +489,7 @@ async function PapicCardRead({
     lineFor: cameras?.byHead ?? null,
     counts: { total: now.total, left: now.count },
     buy: cardBuy,
-    add: hasAdd ? <MemoriesAddPhotosButton /> : null,
+    add: addPhotos ? <MemoriesAddPhotosButton /> : null,
     chapter: (
       <Suspense fallback={null}>
         <PapicChapterRead eventId={eventId} />

@@ -1200,6 +1200,16 @@ export function SeatingEditor({
     }),
     [floorWrites, canEdit, roomHolder, lock.status, lock.acquire, roomGuide],
   );
+  /* ✋ A press on the plan while it is read-only used to do NOTHING (owner 2026-12-02, *"it seems like i cannot drag and
+     drop the table arrangement"*) — the plan opens read-only and the way in is the Edit button. Say so, once per press. */
+  const sayEditFirst = () => {
+    if (floorWrites || isVenue) return;
+    setNotice(
+      roomHolder
+        ? `${roomHolder} is editing the seat plan — tap Take over at the top to move tables.`
+        : 'The seat plan is read-only — tap Edit at the top to move tables and seats.',
+    );
+  };
   const [showAddTable, setShowAddTable] = useState(false);
   const [confirmAuto, setConfirmAuto] = useState(false);
   // 🪑 The last Auto arrange: its one line, what Undo puts back, and the
@@ -3399,7 +3409,10 @@ export function SeatingEditor({
       setBoothCardId(tap.id);
       return;
     }
-    if (!canEdit) return;
+    if (!canEdit) {
+      if (tap.kind === 'table') sayEditFirst();
+      return;
+    }
     if (tap.kind === 'table') {
       const t = tables.find((x) => x.table_id === tap.id);
       if (!t) return;
@@ -3425,7 +3438,10 @@ export function SeatingEditor({
   const onHubPointerDown = (t: EventTableRow) => (e: React.PointerEvent) => {
     // View-only (a peer holds the editor lock): no drag, no seating. Let the
     // event bubble so the canvas can still pan/zoom for inspection.
-    if (!canEdit) return;
+    if (!canEdit) {
+      sayEditFirst();
+      return;
+    }
     if (pickedGroupId) {
       // A group is picked → pressing the hub seats the whole group here.
       e.stopPropagation();
@@ -5857,11 +5873,19 @@ export function SeatingEditor({
     setPositions((p) => ({ ...p, ...at }));
     setDirty((d) => new Set([...d, ...Object.keys(at)]));
   };
-  const arrangeMenuBody = (
+  /* 🗂 The ⋯ menu's pieces (owner 2026-12-02, *"organize the content of this menu… simple and easy"*): each one is
+     drawn ONCE here and composed twice — the desktop Arrange dropdown (`arrangeMenuBody`, unchanged order) and the ⋯
+     (`phoneMore`, grouped by what a person is doing: seats · the room · who sits together · what guests see · share). */
+  const lineUpRow = (
     <>
       {isVenue ? (
         <MenuRow icon={LayoutGrid} label="Line up the tables" hint="In name order, in rows · Save keeps them" onClick={lineUpVenueTables} disabled={!canEdit || tables.length === 0} />
       ) : null}
+    </>
+  );
+  /** Auto-seating · Keep groups together. */
+  const seatingPoliciesBlock = (
+    <>
 {isVenue ? null : (
 <>
       <MenuCaption>Seating policies</MenuCaption>
@@ -5906,6 +5930,11 @@ export function SeatingEditor({
       <MenuDivider />
 </>
 )}
+    </>
+  );
+  /** The one Walkway width (metric). */
+  const walkwayBlock = (
+    <>
       {/* Council verdict § 3 — the one global Walkway width (metric). The clear
           space kept between any two table footprints (chair-back to chair-back).
           Drives live collision + Auto Arrange. Disabled on a free board. */}
@@ -5980,7 +6009,11 @@ export function SeatingEditor({
           </p>
         )}
       </div>
-      <MenuDivider />
+    </>
+  );
+  /** Room size & scale… — opens the popover over the plan. */
+  const roomSizeRow = (
+    <>
       {/* §5.2 — Room size & scale lives here now (policy, not a placeable). The
           auto verbs (Build draft / Fill-around-locked) moved to the gold
           split-button caret (§5.3). */}
@@ -5988,12 +6021,17 @@ export function SeatingEditor({
       {isVenue ? null : (
       <MenuRow
         icon={Ruler}
-        label="Room size & scale…"
-        hint={venueScaled ? `${venue.width}×${venue.length} m` : 'Set the reception footprint'}
+        label="Room size…"
+        hint={!canEdit ? 'Tap Edit first' : venueScaled ? `${venue.width} × ${venue.length} m · tap to change` : 'Not set yet · tap to set the width and length'}
         onClick={() => setShowRoomPanel((v) => !v)}
         disabled={!canEdit || view !== 'plan'}
       />
       )}
+    </>
+  );
+  /** Seating Priority & Guide (the Rules pane). */
+  const priorityRow = (
+    <>
       {details ? (
         <>
           <MenuDivider />
@@ -6012,6 +6050,11 @@ export function SeatingEditor({
           />
         </>
       ) : null}
+    </>
+  );
+  /** The 3D room's own switches. */
+  const room3dBlock = (
+    <>
       {/* ✨ THE 3D ROOM'S SETTINGS (owner 2026-10-30 — the room is view-only; what it adds on is switched here or in its
           own Accents tool, and nothing is placed). */}
       {details?.lab || ghostBoothsEnabled !== undefined ? (
@@ -6039,6 +6082,17 @@ export function SeatingEditor({
           ) : null}
         </>
       ) : null}
+    </>
+  );
+  const arrangeMenuBody = (
+    <>
+      {lineUpRow}
+      {seatingPoliciesBlock}
+      {walkwayBlock}
+      <MenuDivider />
+      {roomSizeRow}
+      {priorityRow}
+      {room3dBlock}
     </>
   );
   const shareMenuBody = (
@@ -8250,33 +8304,45 @@ export function SeatingEditor({
           <MenuDivider />
         </>
       ) : null}
+      {/* 📐 THE ROOM comes second (owner 2026-12-02, *"how to set room size?"* — it sat last, under every add and print
+          row): its size, the walkway, then what goes on the floor. */}
+      <MenuCaption>The room</MenuCaption>
+      {lineUpRow}
+      {roomSizeRow}
+      {walkwayBlock}
+      <MenuCaption>Add a table or element</MenuCaption>
+      {addMenuBody}
+      <MenuDivider />
       {/* ⇅ R4 slice 1: in Guests the thumb row is the shared one — who sits together lives here, in the head's ⋯. */}
       {inGuests ? (
         <>
           {phoneRules}
-          <MenuDivider />
+          {seatingPoliciesBlock}
         </>
-      ) : null}
-      {doorStrip}
-      {plan3dFactsRow}
-      <MenuCaption>Add a table or element</MenuCaption>
-      {addMenuBody}
-      <MenuDivider />
-      {isVenue ? null : (
+      ) : (
         <>
-          <MenuCaption>Share &amp; print</MenuCaption>
-          {shareMenuBody}
+          {seatingPoliciesBlock}
+          {priorityRow}
           <MenuDivider />
         </>
       )}
-      <MenuCaption>The room</MenuCaption>
-      {arrangeMenuBody}
+      {/* What guests see: the early-seats switch, how they see it, the 3D Plan's facts. */}
+      {doorStrip}
+      {plan3dFactsRow}
+      {room3dBlock}
+      {isVenue ? null : (
+        <>
+          <MenuDivider />
+          <MenuCaption>Share &amp; print</MenuCaption>
+          {shareMenuBody}
+        </>
+      )}
     </>
   );
   const phoneTrailing = (
     <>
       {!canEdit ? (
-        <ActionButton tone="neutral" icon={Eye} label={lock.status === 'acquiring' ? 'Opening…' : lock.status === 'stale_takeover_available' ? 'Take over' : 'Edit'} waiting={lock.status === 'acquiring'} onClick={lock.acquire} />
+        <ActionButton tone="neutral" main icon={Pencil} label={lock.status === 'acquiring' ? 'Opening…' : lock.status === 'stale_takeover_available' ? 'Take over' : 'Edit'} waiting={lock.status === 'acquiring'} onClick={lock.acquire} data-seat-plan-edit="" />
       ) : saveState !== 'saved' ? (
         <SaveStatusChip state={saveState} unsavedCount={unsavedCount} savedAt={savedAt} onSave={saveLayout} disabled={!canEdit} />
       ) : null}

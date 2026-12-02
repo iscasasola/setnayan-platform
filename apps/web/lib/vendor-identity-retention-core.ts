@@ -64,7 +64,7 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
  * `doc_uploads` slots deleted on the 90-day clock — the pack's "raw uploads"
  * list, mapped onto the real JSON keys.
  *
- *   government ID        → government_id      (RETIRED 2026-07-03; legacy rows)
+ *   government ID        → government_id      (REINSTATED 2 Dec 2026 as the owner's ID — LIVE)
  *   selfie + liveness    → live_selfie        (RETIRED 2026-07-03; legacy rows)
  *   bank micro-deposit   → bank_account_proof (RETIRED 2026-11-14; legacy rows)
  *   portfolio            → portfolio_samples  (LIVE)

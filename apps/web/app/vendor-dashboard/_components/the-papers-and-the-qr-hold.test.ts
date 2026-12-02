@@ -147,11 +147,13 @@ test('B1 · the papers are REQUIRED_DOC_SLOT_KEYS — never a hand list; drawn a
   const docs = between(await drawLab(), 'data-setup-body="docs"', 'data-setup-body="qr"');
   assert.equal((docs.match(/data-setup-paper-place=""/g) ?? []).length, 1, 'step 5 is not the one paper place');
   const words = text(docs);
-  assert.match(words, /Please upload your 3 documents here\./);
+  assert.match(words, /Please upload your 4 documents here\./);
   assert.equal((words.match(/Upload your papers/g) ?? []).length, 1, 'step 5 has more than one upload button');
-  assert.match(words, /Your three papers 0 of 3/);
+  assert.match(words, /Your four documents 0 of 4/);
   const i = (w: string) => words.indexOf(w);
   assert.ok(i('DTI or SEC registration') > 0 && i('DTI or SEC registration') < i('BIR 2303 Waiting') && i('BIR 2303 Waiting') < i('Business Permit Waiting'));
+  // 🪪 The owner's ID is the fourth (owner 2 Dec 2026, "it is now 4 documents").
+  assert.ok(i('Business Permit Waiting') < i('Owner’s ID Waiting'));
   assert.doesNotMatch(docs, /data-setup-paper="|setup-paper-add/, 'the three separate Add rows are back on Today');
 });
 
@@ -159,16 +161,16 @@ test('B2 · how the papers stand is read off the latest application — and draw
   const { setupPapers } = await import('@/lib/setup-papers');
   const one = { dti_certificate: { r2_key: 'vendors/x/verification/dti_certificate/a.pdf' } };
   const st = (status: string | null) => setupPapers({ measured: true, status, uploads: one })!.map((r) => r.state);
-  assert.deepEqual(st(null), ['none', 'none', 'none']);
-  assert.deepEqual(st('draft'), ['uploaded', 'none', 'none']);
-  assert.deepEqual(st('pending_review'), ['review', 'none', 'none']);
-  assert.deepEqual(st('approved'), ['approved', 'none', 'none']);
-  assert.deepEqual(st('rejected'), ['new_copy', 'new_copy', 'new_copy']);
+  assert.deepEqual(st(null), ['none', 'none', 'none', 'none']);
+  assert.deepEqual(st('draft'), ['uploaded', 'none', 'none', 'none']);
+  assert.deepEqual(st('pending_review'), ['review', 'none', 'none', 'none']);
+  assert.deepEqual(st('approved'), ['approved', 'none', 'none', 'none']);
+  assert.deepEqual(st('rejected'), ['new_copy', 'new_copy', 'new_copy', 'new_copy']);
   // Drawn: one in a draft → "1 of 3", the first MISSING paper marked; under review → nothing to upload.
   const some = text(between(await drawLab('some'), 'data-setup-body="docs"', 'data-setup-body="qr"'));
-  assert.match(some, /Your three papers 1 of 3/);
+  assert.match(some, /Your four documents 1 of 4/);
   const checking = text(between(await drawLab('checking'), 'data-setup-body="docs"', 'data-setup-body="qr"'));
-  assert.match(checking, /Your three papers 3 of 3/);
+  assert.match(checking, /Your four documents 4 of 4/);
   assert.doesNotMatch(checking, /Upload your papers/, 'papers under review can still be uploaded over');
   // An OLD send-back (it named no paper) says its reason once, above the place.
   const fix = between(await drawLab('fix'), 'data-setup-body="docs"', 'data-setup-body="qr"');

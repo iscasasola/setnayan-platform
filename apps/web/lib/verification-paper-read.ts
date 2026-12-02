@@ -39,18 +39,25 @@ import {
   type VerificationPair,
 } from '@/lib/verification-pairs';
 import { formatLongDate } from '@/lib/format-date';
+import { parseIdType, type IdTypeRead } from '@/lib/owner-id';
 
 /** What the reader may say a paper is. `bank` is deliberately absent — it is not read. */
-export type ReadRegistry = 'dti' | 'sec' | 'bir' | 'lgu' | 'other' | 'unreadable';
+export type ReadRegistry = 'dti' | 'sec' | 'bir' | 'lgu' | 'id' | 'other' | 'unreadable';
 
-/** The slots this reader reads. The bank proof is not one of them. */
-export type ReadableSlotKey = 'dti_certificate' | 'bir_2303' | 'mayors_permit';
+/**
+ * The slots this reader reads. The bank proof is not one of them. 🪪 `government_id` is the OWNER'S ID (owner 2 Dec
+ * 2026: National ID · Driver's License · Passport — `lib/owner-id.ts`); the key is the one the 90-day identity sweep
+ * already deletes (`IDENTITY_DOC_SLOTS`).
+ */
+export type ReadableSlotKey = 'dti_certificate' | 'bir_2303' | 'mayors_permit' | 'government_id';
 
-export const READABLE_SLOT_KEYS: ReadonlySet<string> = new Set<ReadableSlotKey>([
-  'dti_certificate',
-  'bir_2303',
-  'mayors_permit',
-]);
+/** The three BUSINESS papers — the ones a business name, a TIN or a permit is read from. Never the owner's ID. */
+export const BUSINESS_PAPER_SLOTS = ['dti_certificate', 'bir_2303', 'mayors_permit'] as const satisfies readonly ReadableSlotKey[];
+
+/** Every paper the one upload place files, in the order the page lists them. */
+export const ALL_PAPER_SLOTS = [...BUSINESS_PAPER_SLOTS, 'government_id'] as const satisfies readonly ReadableSlotKey[];
+
+export const READABLE_SLOT_KEYS: ReadonlySet<string> = new Set<ReadableSlotKey>(ALL_PAPER_SLOTS);
 
 export function isReadableSlotKey(k: string): k is ReadableSlotKey {
   return READABLE_SLOT_KEYS.has(k);
@@ -61,6 +68,7 @@ const SLOT_REGISTRIES: Record<ReadableSlotKey, ReadonlySet<ReadRegistry>> = {
   dti_certificate: new Set(['dti', 'sec']),
   bir_2303: new Set(['bir']),
   mayors_permit: new Set(['lgu']),
+  government_id: new Set(['id']),
 };
 
 /**
@@ -74,14 +82,23 @@ Say which document it is:
 - "sec": an SEC Certificate of Incorporation / Registration
 - "bir": a BIR Certificate of Registration (Form 2303)
 - "lgu": a Mayor's Permit / Business Permit from a city or municipality. Every city and municipality prints its own layout, so go by the title and the issuer, not the look: any page titled as a local business permit — "Mayor's Permit", "Business Permit", "Permit to Operate", "Business Permit and License", "Municipal Permit", "Mayor's Permit to Operate" or similar — and issued by a city or municipality or one of its offices ("Office of the City Mayor", "Office of the Municipal Mayor", "Business Permits and Licensing Office" / BPLO / BPLD, "City of …", "Municipality of …", "Republic of the Philippines · Province of …"), is "lgu"
-- "other": a real document, but none of the four above (an ID, a receipt, a contract, a Barangay Business Clearance…)
+- "id": a person's government photo ID card or passport page (any kind of ID — say which in "id_type")
+- "other": a real document, but none of the five above (a receipt, a contract, a Barangay Business Clearance…)
 - "unreadable": you cannot tell what it is
 
 Reply with ONE JSON object and nothing else, with exactly these keys:
 {
-  "registry": "dti" | "sec" | "bir" | "lgu" | "other" | "unreadable",
+  "registry": "dti" | "sec" | "bir" | "lgu" | "id" | "other" | "unreadable",
+  "id_type": for an "id" only — which ID it is, judged by its LOOK and its printed title, never by what you hope it is:
+     "philsys" = the Philippine National ID: titled "Republika ng Pilipinas" / "Philippine Identification Card" (or the printed ePhilID), issued by the Philippine Statistics Authority (PSA), with a 16-digit card number printed in four groups of four;
+     "drivers_license" = a Philippine Driver's License: titled "Land Transportation Office" / "Driver's License" (or "Non-Professional / Professional Driver's License"), with a license number like A01-23-456789, restriction codes and an expiry;
+     "passport" = a passport's photo page: titled "Pasaporte" / "Passport", issued by the Department of Foreign Affairs (or another country's passport office), with two machine-readable lines of letters, digits and "<" at the bottom;
+     "other_id" = ANY other ID (UMID, SSS, GSIS, voter's, postal, PRC, TIN card, senior citizen, student, company ID…), or an ID you cannot place;
+     null when this is not an "id",
   "account_name": the registered business name as printed (for a sole proprietor with no business name, the owner's name), or null,
-  "owner_name": the owner / proprietor / taxpayer's personal name as printed, or null,
+  "owner_name": the owner / proprietor / taxpayer's personal name as printed (on an "id": the card holder's full name as printed), or null,
+  "id_number": for an "id" only — the ID's own number as printed (the PhilSys card number, the license number, the passport number), or null,
+  "mrz": for a passport only — the machine-readable lines at the bottom, each exactly as printed with every "<", as a list of strings, or [],
   "registration_number": the DTI business name no., the SEC registration no., the BIR TIN (with branch code if printed), or the permit no. — as printed, or null,
   "rdo": the BIR Revenue District Office code, or null,
   "address": the business address as printed, or null,
@@ -99,6 +116,7 @@ Reply with ONE JSON object and nothing else, with exactly these keys:
 Rules:
 - Copy values exactly as printed. Never correct, complete or guess a value.
 - On a BIR Form 2303 for an individual: "account_name" is the TRADE NAME when one is printed (null when none is), and "owner_name" is the taxpayer's name exactly as printed (often surname first, e.g. "DELA CRUZ, JUAN P."). Never put the taxpayer's personal name in "account_name" when a trade name is printed.
+- An "id" is never a business paper: leave "account_name", "registration_number", "tin" and "address" null for it.
 - "expiration_date" ONLY when the paper prints one. A BIR Form 2303 usually has no expiry: use null. Never use the issue date, the registration date, or the end of the year as an expiry.
 - If a value is not on the paper, use null. If it is on the paper but you cannot read it, use null AND list the key in "could_not_read".
 - "markings": list them even when they are faint or diagonal across the page. Do NOT list the paper's own standard fine print such as "Not valid without the dry seal".
@@ -129,6 +147,12 @@ export type ModelPaperRead = {
   issuer?: string | null;
   /** Stamps / watermarks that say the paper is not real ("TEST", "SPECIMEN", "VOID"…), as printed (W1-B34). */
   markings?: readonly string[];
+  /** 🪪 For an `id` only: which ID the reader says it is (`lib/owner-id.ts`). */
+  idType?: IdTypeRead;
+  /** 🪪 For an `id` only: the ID's own number, as printed. */
+  idNumber?: string | null;
+  /** 🪪 For a passport only: its machine-readable lines, as printed. */
+  mrz?: readonly string[];
   /**
    * Keys that HAVE a value but the model did not mark `confident: true`. A
    * missing `confident` object makes every valued key unsure — silence is not
@@ -137,7 +161,7 @@ export type ModelPaperRead = {
   unsure: readonly string[];
 };
 
-const REGISTRY_SET: ReadonlySet<string> = new Set(['dti', 'sec', 'bir', 'lgu', 'other', 'unreadable']);
+const REGISTRY_SET: ReadonlySet<string> = new Set(['dti', 'sec', 'bir', 'lgu', 'id', 'other', 'unreadable']);
 
 function cleanValue(v: unknown, max = 200): string | null {
   if (typeof v !== 'string') return null;
@@ -197,6 +221,7 @@ export function parseModelPaperJson(text: string): ModelPaperRead | null {
     barangay: r.barangay,
     expiration_date: r.expiration_date,
     issuer: r.issuer,
+    id_number: r.id_number,
   };
   const conf =
     r.confident && typeof r.confident === 'object' && !Array.isArray(r.confident)
@@ -213,6 +238,15 @@ export function parseModelPaperJson(text: string): ModelPaperRead | null {
       ? r.markings.map((x) => cleanValue(x, 80)).filter((x): x is string => x !== null).slice(0, 20)
       : [],
     unsure,
+    ...(registry === 'id'
+      ? {
+          idType: parseIdType(r.id_type),
+          idNumber: cleanValue(r.id_number, 40),
+          mrz: Array.isArray(r.mrz)
+            ? r.mrz.map((x) => cleanValue(x, 60)).filter((x): x is string => x !== null).slice(0, 3)
+            : [],
+        }
+      : {}),
     accountName: cleanValue(r.account_name),
     ownerName: cleanValue(r.owner_name),
     registrationNumber: cleanValue(r.registration_number, 80),
@@ -231,6 +265,7 @@ const REGISTRY_NOUN: Record<ReadRegistry, string> = {
   sec: 'an SEC certificate of registration',
   bir: 'a BIR Certificate of Registration (Form 2303)',
   lgu: "a Mayor's / Business Permit",
+  id: 'an ID',
   other: '',
   unreadable: '',
 };
@@ -244,7 +279,7 @@ export function readAsSentence(model: Pick<ModelPaperRead, 'registry' | 'readAs'
   const fallback =
     model.registry === 'unreadable' || model.registry === 'other'
       ? model.registry === 'other'
-        ? 'This is not one of the three papers.'
+        ? 'This is not one of the papers we need.'
         : 'We could not tell what this paper is — a person at Setnayan will look at it.'
       : `Read as ${REGISTRY_NOUN[model.registry]}.`;
   const s = model.readAs;
@@ -273,6 +308,8 @@ const COULD_NOT_READ_MAP: Record<ReadableSlotKey, Record<string, PairFieldKey>> 
     city: 'location_city',
     address: 'permit_address',
   },
+  // 🪪 The owner's ID proves no business field — its read is checked by `lib/owner-id.ts`, never paired.
+  government_id: {},
 };
 
 /** The plain sentence for an expiry. Used by the screen as a note. */
@@ -291,6 +328,22 @@ export function toPaperRead(
   model: ModelPaperRead,
   readAtIso: string,
 ): PaperRead {
+  if (slotKey === 'government_id') {
+    // 🪪 No pair: the ID fills no business field. Only its sentence and its end date are kept — never its number.
+    const fitsId = model.registry === 'id';
+    return {
+      registry: fitsId ? 'id' : 'unreadable',
+      readAs: readAsSentence(model),
+      notes: fitsId && model.expirationDate ? [validUntilNote(model.expirationDate)] : [],
+      values: {},
+      unreadable: [],
+      registryOutcome: 'no_registry',
+      readAt: readAtIso,
+      expiresOn: fitsId ? model.expirationDate : null,
+      qrText: null,
+      qrUnreadable: false,
+    };
+  }
   const pair = VERIFICATION_PAIRS.find((p) => p.slotKey === slotKey) as VerificationPair;
   const pairKeys = new Set<PairFieldKey>(pair.fields.map((f) => f.key));
   const fits = SLOT_REGISTRIES[slotKey].has(model.registry);

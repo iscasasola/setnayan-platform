@@ -437,7 +437,7 @@ export function paperStanding(slot: RenewalSlotKey, raw: unknown, renewing: bool
  */
 export function renewalReadyToSend(slots: ReadonlyArray<unknown>): boolean {
   return (
-    slots.length === 3 &&
+    slots.length >= 3 &&
     slots.every((raw) => {
       const s = raw as SlotLike | null;
       return Boolean(s?.r2_key && s.evidence?.model && !s.manual);

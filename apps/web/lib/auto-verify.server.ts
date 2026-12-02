@@ -45,7 +45,7 @@ import type { ReadableSlotKey } from '@/lib/verification-paper-read';
 export { AUTO_CHECK_AUDIT_ACTION } from '@/lib/auto-verify-audit';
 import { AUTO_CHECK_AUDIT_ACTION } from '@/lib/auto-verify-audit';
 
-const SLOTS: readonly ReadableSlotKey[] = ['dti_certificate', 'bir_2303', 'mayors_permit'];
+const SLOTS: readonly ReadableSlotKey[] = ['dti_certificate', 'bir_2303', 'mayors_permit', 'government_id'];
 
 async function duplicateLookups(
   vendorProfileId: string,

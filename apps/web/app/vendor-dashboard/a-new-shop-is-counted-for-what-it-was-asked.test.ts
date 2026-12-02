@@ -126,16 +126,17 @@ test('2 · the logo is the second first step, out of "fields left" — and, sinc
 
 /* ─── 3 · ONE DOCUMENT COUNT ────────────────────────────────────────────── */
 
-test('3 · every document count is "n of 3 required"; optional items carry none', () => {
-  // Owner 2026-11-14 (DECISION_LOG f69ec167): "just the 3. DTI/SEC, BIR, Mayor's/Business Permit".
-  assert.equal(REQUIRED_DOC_COUNT, 3);
+test('3 · every document count is "n of 4 required"; optional items carry none', () => {
+  // Owner 2026-11-14 (DECISION_LOG f69ec167): "just the 3. DTI/SEC, BIR, Mayor's/Business Permit" — and 2 Dec 2026,
+  // "it is now 4 documents": the owner's ID is the fourth.
+  assert.equal(REQUIRED_DOC_COUNT, 4);
   const req = DOC_SLOTS.filter((s) => REQUIRED_DOC_SLOT_KEYS.has(s.key)).map((s) => requiredDocPosition(s.key));
-  assert.deepEqual(req, [1, 2, 3]);
+  assert.deepEqual(req, [1, 2, 3, 4]);
   for (const s of DOC_SLOTS.filter((x) => !REQUIRED_DOC_SLOT_KEYS.has(x.key))) assert.equal(requiredDocPosition(s.key), null, s.key);
   assert.equal(countCompleteRequiredSlots({ dti_certificate: { r2_key: 'a' }, portfolio_samples: [{ r2_key: 'b' }] } as never), 1, 'an optional upload counts toward the three');
 
   const rail = buildFirstStepsRail(NEW_SHOP);
-  assert.equal(rail.steps.find((s) => s.key === 'documents')?.meter, '0 of 3 required');
+  assert.equal(rail.steps.find((s) => s.key === 'documents')?.meter, '0 of 4 required');
   const verify = code('app/vendor-dashboard/shop/_components/verify-section.tsx');
   assert.match(verify, /of \{formatCount\(REQUIRED_DOC_COUNT\)\} required<\/StepPill>/, 'the stepper is not "n of 3 required"');
   assert.doesNotMatch(verify, /vendorTotal\)\}/, 'the stepper counts every upload again ("of 7")');

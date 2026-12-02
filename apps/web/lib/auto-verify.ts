@@ -78,7 +78,8 @@ export type CheckKey =
   | 'qr_official'
   | 'not_on_another_shop'
   | 'reader_confident'
-  | 'bir_matches_permit';
+  | 'bir_matches_permit'
+  | 'owner_id';
 
 export type AutoCheck = {
   key: CheckKey;
@@ -96,27 +97,31 @@ export type AutoVerifyDecision = {
 };
 
 export const CHECK_LABELS: Record<CheckKey, string> = {
-  papers_read: 'All three papers read',
+  papers_read: 'All three business papers read',
   name_agrees: 'The name agrees across them',
   nothing_expired: 'Nothing expired',
   qr_official: 'The DTI/SEC QR is official and carries the same number',
   not_on_another_shop: 'The number and TIN are on no other shop',
   reader_confident: 'The reader was confident',
   bir_matches_permit: 'The BIR 2303 and the permit match',
+  owner_id: 'The owner’s ID is the owner on the papers',
 };
 
 const PAPER_NAME: Record<ReadableSlotKey, string> = {
   dti_certificate: 'DTI or SEC certificate',
   bir_2303: 'BIR 2303',
   mayors_permit: "Mayor's Permit",
+  government_id: 'owner’s ID',
 };
 
 const FITS: Record<ReadableSlotKey, ReadonlySet<string>> = {
   dti_certificate: new Set(['dti', 'sec']),
   bir_2303: new Set(['bir']),
   mayors_permit: new Set(['lgu']),
+  government_id: new Set(['id']),
 };
 
+/** The three BUSINESS papers checks 1–7 read. The owner's ID has its own check (8). */
 const SLOTS: readonly ReadableSlotKey[] = ['dti_certificate', 'bir_2303', 'mayors_permit'];
 
 // ---------------------------------------------------------------------------
@@ -532,6 +537,31 @@ export function decideAutoVerify(input: AutoVerifyInput): AutoVerifyDecision {
       if (!sameBrgy || !sameCity) why.push(`the addresses differ — BIR 2303: "${where(bir)}" · permit: "${where(permit)}"`);
       push('bir_matches_permit', false, `The BIR 2303 and the permit don't match: ${why.join('; ')}.`);
     }
+  }
+
+  // ── 8 · The owner's ID is the owner on the papers ─────────────────────────
+  // Owner 2 Dec 2026: the owner's ID is required — a National ID, a Driver's License or a Passport, no selfie. A
+  // manager may upload it; the ID must still be the OWNER's. An SEC company prints no owner, so a person checks the
+  // holder is one of its officers.
+  {
+    const p = bySlot.get('government_id');
+    const m = p?.model ?? null;
+    const owners = [dti?.ownerName, bir?.ownerName].filter((n): n is string => Boolean(n));
+    let fail: string | null = null;
+    if (!p) fail = 'No owner’s ID was sent.';
+    else if (p.manual) fail = 'The owner’s ID was typed in after three unreadable tries — a person checks it.';
+    else if (p.fileProblem) fail = `The owner’s ID: ${p.fileProblem}.`;
+    else if (!m || m.registry !== 'id') fail = 'The owner’s ID could not be read as an ID.';
+    else {
+      const held = notRecognisedBecause(m);
+      if (held) fail = `The owner’s ID is not recognised: ${held}.`;
+      else if (m.expirationDate && m.expirationDate < input.todayManila) fail = `The owner’s ID ran out on ${m.expirationDate}.`;
+      else if (m.couldNotRead.length > 0 || m.unsure.length > 0) fail = `A line on the owner’s ID was not read clearly (${[...m.couldNotRead, ...m.unsure].join(', ')}).`;
+      else if (owners.length === 0) fail = `${dti?.registry === 'sec' ? 'An SEC company prints no owner' : 'No owner was read on the business papers'} — a person checks the ID holder (${m.ownerName}) runs the business.`;
+      else if (!owners.some((o) => samePerson(o, m.ownerName!))) fail = `The ID is for ${m.ownerName}, but the papers name ${owners[0]} as the owner.`;
+    }
+    const word = m?.idType === 'philsys' ? 'National ID' : m?.idType === 'drivers_license' ? 'Driver’s License' : m?.idType === 'passport' ? 'Passport' : 'ID';
+    push('owner_id', fail === null, fail ?? `${word} for ${m?.ownerName} — the same owner as on the papers`);
   }
 
   const failed = checks.find((c) => !c.pass);

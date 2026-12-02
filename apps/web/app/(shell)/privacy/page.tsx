@@ -124,7 +124,8 @@ export default function PrivacyPage() {
             Setnayan is a self-service platform, and most of what we hold about
             an account is <strong>self-declared</strong> — you provide your
             profile, your event details, the suppliers you name, and your story
-            yourself. We do <strong>not</strong> require a government ID and do
+            yourself. We do <strong>not</strong> require a government ID — except
+            from a supplier who asks to be verified, below — and do
             not independently verify that this information is accurate; you
             control it and are responsible for keeping it correct. You can view,
             correct, or delete it at any time from your profile or the relevant
@@ -134,7 +135,12 @@ export default function PrivacyPage() {
             We verify identity <strong>only where this notice says so</strong>.
             The main case is <strong>supplier identity verification</strong>: a
             supplier shown as verified has had that credential checked separately.
-            (Third-party identity-verification providers are not yet active — see
+            To be verified, a supplier sends three business papers and the{' '}
+            <strong>business owner&rsquo;s government ID</strong> (a National ID,
+            a Driver&rsquo;s License or a Passport — no selfie). We read the ID only
+            to check that its holder is the owner named on the business papers;
+            the ID is kept private, never shown to couples or guests, and its file
+            is deleted 90 days after we decide. (Third-party identity-verification providers are not yet active — see
             &ldquo;Regulatory posture&rdquo; above.)
           </p>
           <p className="pt-2">

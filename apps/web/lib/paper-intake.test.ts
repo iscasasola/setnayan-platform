@@ -222,6 +222,9 @@ test('every NOT_A_TRY outcome leaves the try count exactly as it was', () => {
     ['file_refused', page('f', null, { fileProblem: 'The file is over 15 MB.' })],
     ['reader_unavailable', page('r', null)],
     ['only_one_needed', page('s', m({ registry: 'sec', accountName: 'LIWANAG PHOTO AND FILM', unsure: ['owner_name', 'account_name'] }))],
+    // 📄🧬 Owner 2 Dec 2026: past today's ten pages, or the same file again — never read, never a try.
+    ['daily_limit', page('l', null, { skip: { outcome: 'daily_limit', message: 'limit' } })],
+    ['same_file', page('sf', null, { skip: { outcome: 'same_file', message: 'again' } })],
   ];
   const seen = new Set<string>();
   for (const [want, pg] of cases) {

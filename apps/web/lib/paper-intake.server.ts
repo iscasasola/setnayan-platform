@@ -1,5 +1,5 @@
 import 'server-only';
-import { createHmac } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { PDFDocument } from 'pdf-lib';
 import { parseClientRef, vendorVerificationDocPolicy } from '@/lib/r2-client-ref';
@@ -11,8 +11,14 @@ import { checkPaperFile, readPaperQr } from '@/lib/verification-paper-file';
 import { transcribe } from '@/lib/verification-paper-read.server';
 import { parseModelPaperJson } from '@/lib/verification-paper-read';
 import {
+  INTAKE_MESSAGE,
+  PAPER_PAGES_PER_DAY,
   PAPER_REFUSED_AUDIT_ACTION,
   casMerge,
+  filedFingerprints,
+  sameFileAnswer,
+  type PriorRead,
+  maskLongNumbers,
   intakeAuditEntries,
   mergeIntake,
   type IntakeReport,
@@ -36,8 +42,9 @@ import {
 const INTAKE_BUDGET_MS = 18_000;
 /** A PDF is split page by page; past this many pages the rest are not read. */
 const MAX_PDF_PAGES = 4;
-/** Files per request (the ruling: 1–3). */
-export const MAX_FILES_PER_INTAKE = 3;
+/** Files per request — the three business papers and the owner's ID (`lib/paper-intake-shared.ts`). */
+import { MAX_FILES_PER_INTAKE } from '@/lib/paper-intake-shared';
+export { MAX_FILES_PER_INTAKE };
 
 /** The paper-seal key, derived from the server secret; null when none is configured. */
 export function paperSealKey(): Buffer | null {
@@ -66,13 +73,19 @@ async function splitPdf(bytes: Uint8Array): Promise<Uint8Array[]> {
   return out;
 }
 
-/**
- * Classify and read ONE file: every page of a PDF on its own. NEVER THROWS.
- * A refused file returns one page carrying `fileProblem`.
- */
-export async function classifyAndRead(r2Key: string, bytes: Uint8Array, timeoutMs = INTAKE_BUDGET_MS): Promise<PageRead[]> {
+/** 🧬 A file's fingerprint: sha256 of its bytes, hex. The fingerprint is kept; a refused file's bytes never are. */
+export function fingerprintOf(bytes: Uint8Array): string {
+  return createHash('sha256').update(bytes).digest('hex');
+}
+
+/** One page, ready to read (or already refused). */
+type PreparedPage = { r2Key: string; sha256: string; page: number | null; bytes: Uint8Array | null; fileProblem: string | null };
+
+/** Check a file and split a PDF into its pages. NEVER THROWS. */
+async function prepareFile(r2Key: string, bytes: Uint8Array): Promise<PreparedPage[]> {
+  const sha256 = fingerprintOf(bytes);
   const check = await checkPaperFile(bytes);
-  if (!check.ok) return [{ r2Key, page: null, fileProblem: check.reason, model: null, qrTexts: [] }];
+  if (!check.ok) return [{ r2Key, sha256, page: null, bytes: null, fileProblem: check.reason }];
   let parts: Uint8Array[] = [bytes];
   if (check.kind === 'pdf') {
     try {
@@ -81,23 +94,101 @@ export async function classifyAndRead(r2Key: string, bytes: Uint8Array, timeoutM
       parts = [bytes];
     }
   }
-  const configured = receiptReaderConfigured();
+  return parts.map((part, i) => ({ r2Key, sha256, page: check.kind === 'pdf' && parts.length > 1 ? i : null, bytes: part, fileProblem: null }));
+}
+
+async function readPage(p: PreparedPage, timeoutMs: number): Promise<PageRead> {
+  const [qr, transcript] = await Promise.all([
+    readPaperQr(p.bytes!),
+    receiptReaderConfigured() ? transcribe(p.bytes!, timeoutMs) : Promise.resolve(null),
+  ]);
+  return { r2Key: p.r2Key, page: p.page, sha256: p.sha256, fileProblem: null, model: transcript ? parseModelPaperJson(transcript) : null, qrTexts: qr.qrTexts };
+}
+
+/**
+ * Classify and read ONE file: every page of a PDF on its own. NEVER THROWS.
+ * A refused file returns one page carrying `fileProblem`. (No daily limit here — `intakePapers` applies it.)
+ */
+export async function classifyAndRead(r2Key: string, bytes: Uint8Array, timeoutMs = INTAKE_BUDGET_MS): Promise<PageRead[]> {
+  const prepared = await prepareFile(r2Key, bytes);
   return Promise.all(
-    parts.map(async (part, i): Promise<PageRead> => {
-      const [qr, transcript] = await Promise.all([
-        readPaperQr(part),
-        configured ? transcribe(part, timeoutMs) : Promise.resolve(null),
-      ]);
-      return {
-        r2Key,
-        page: check.kind === 'pdf' && parts.length > 1 ? i : null,
-        fileProblem: null,
-        model: transcript ? parseModelPaperJson(transcript) : null,
-        qrTexts: qr.qrTexts,
-      };
-    }),
+    prepared.map((p) =>
+      p.fileProblem
+        ? Promise.resolve<PageRead>({ r2Key, page: null, sha256: p.sha256, fileProblem: p.fileProblem, model: null, qrTexts: [] })
+        : readPage(p, timeoutMs),
+    ),
   );
 }
+
+// ---------------------------------------------------------------------------
+// 📄 Ten pages a day · 🧬 the same file is never read twice
+// ---------------------------------------------------------------------------
+
+/** `admin_audit_log.action` of the one row written per page SENT TO THE READER — the day's count and the fingerprints. */
+export const PAPER_READ_AUDIT_ACTION = 'vendor_verification_paper_read';
+
+/** Midnight today in Manila, as an instant. */
+export function manilaDayStartIso(now: Date = new Date()): string {
+  return new Date(`${todayManila(now)}T00:00:00+08:00`).toISOString();
+}
+
+/**
+ * Pages this shop has had read today (Manila). null when the count could not be read — and then the limit is NOT
+ * applied (a failed count must never lock a shop out of its own papers; the cost of one missed count is pennies).
+ */
+async function pagesReadToday(admin: SupabaseClient, vendorProfileId: string): Promise<number | null> {
+  try {
+    const { count, error } = await admin
+      .from('admin_audit_log')
+      .select('audit_log_id', { count: 'exact', head: true })
+      .eq('action', PAPER_READ_AUDIT_ACTION)
+      .eq('metadata->>vendor_profile_id', vendorProfileId)
+      .gte('created_at', manilaDayStartIso());
+    if (error) {
+      console.error('[intakePapers] daily page count failed', error.message);
+      return null;
+    }
+    return count ?? 0;
+  } catch {
+    return null;
+  }
+}
+
+
+/** What happened the last time each of these files (fingerprint + page) was read, for this shop. */
+async function priorReads(admin: SupabaseClient, vendorProfileId: string, hashes: readonly string[]): Promise<Map<string, PriorRead>> {
+  const out = new Map<string, PriorRead>();
+  if (hashes.length === 0) return out;
+  try {
+    const { data, error } = await admin
+      .from('admin_audit_log')
+      .select('metadata,created_at')
+      .eq('action', PAPER_READ_AUDIT_ACTION)
+      .eq('metadata->>vendor_profile_id', vendorProfileId)
+      .in('metadata->>sha256', [...new Set(hashes)])
+      .order('created_at', { ascending: false })
+      .limit(50);
+    if (error) {
+      console.error('[intakePapers] fingerprint lookup failed', error.message);
+      return out;
+    }
+    for (const row of (data ?? []) as Array<{ metadata: Record<string, unknown> | null }>) {
+      const m = row.metadata ?? {};
+      const k = `${String(m.sha256)}#${m.page ?? 'x'}`;
+      if (out.has(k)) continue; // newest first
+      out.set(k, {
+        outcome: typeof m.outcome === 'string' ? m.outcome : '',
+        message: typeof m.message === 'string' ? m.message : null,
+        slot: typeof m.slot === 'string' ? m.slot : null,
+      });
+    }
+  } catch {
+    // No lookup → the file is simply read; never a refusal.
+  }
+  return out;
+}
+
+
 
 export type IntakeResponse =
   | { ok: true; reports: IntakeReport[] }
@@ -121,18 +212,45 @@ export async function intakePapers(args: {
   // ── Read every file (in parallel) ─────────────────────────────────────────
   const located = refs.map((ref) => ({ ref, asset: parseClientRef(ref, policy) }));
   if (located.some((l) => !l.asset)) return { ok: false, error: 'That file reference isn’t valid — re-upload and try again.' };
-  const pages = (
+  const prepared = (
     await Promise.all(
-      located.map(async ({ ref, asset }) => {
+      located.map(async ({ ref, asset }): Promise<PreparedPage[]> => {
         try {
           const { bytes } = await r2GetBytes({ bucket: asset!.bucket, key: asset!.key });
-          return await classifyAndRead(ref, bytes);
+          return await prepareFile(ref, bytes);
         } catch {
-          return [{ r2Key: ref, page: null, fileProblem: 'We couldn’t open that file — upload it again.', model: null, qrTexts: [] } satisfies PageRead];
+          return [{ r2Key: ref, sha256: '', page: null, bytes: null, fileProblem: 'We couldn’t open that file — upload it again.' }];
         }
       }),
     )
   ).flat();
+
+  // ── 🧬 the same file is never read twice · 📄 ten pages a day ────────────
+  const [current, usedToday, prior] = await Promise.all([
+    args.admin
+      .from('vendor_verification_applications')
+      .select('doc_uploads')
+      .eq('application_id', args.applicationId)
+      .maybeSingle()
+      .then(({ data }) => (data as { doc_uploads?: unknown } | null)?.doc_uploads ?? null),
+    pagesReadToday(args.admin, args.vendorProfileId),
+    priorReads(args.admin, args.vendorProfileId, prepared.map((p) => p.sha256).filter(Boolean)),
+  ]);
+  const onFile = filedFingerprints(current);
+  let budget = usedToday === null ? Number.POSITIVE_INFINITY : Math.max(0, PAPER_PAGES_PER_DAY - usedToday);
+  const sentToReader: PreparedPage[] = [];
+  const pages = await Promise.all(
+    prepared.map((p): Promise<PageRead> => {
+      const base = { r2Key: p.r2Key, page: p.page, sha256: p.sha256 || undefined, model: null, qrTexts: [] as string[] };
+      if (p.fileProblem) return Promise.resolve({ ...base, fileProblem: p.fileProblem });
+      const same = p.sha256 ? sameFileAnswer({ sha256: p.sha256, page: p.page }, onFile, prior) : null;
+      if (same) return Promise.resolve({ ...base, fileProblem: null, skip: same });
+      if (budget <= 0) return Promise.resolve({ ...base, fileProblem: null, skip: { outcome: 'daily_limit', message: INTAKE_MESSAGE.dailyLimit } });
+      budget -= 1;
+      sentToReader.push(p);
+      return readPage(p, INTAKE_BUDGET_MS);
+    }),
+  );
 
   // ── The permit locates the shop: a PROPOSAL only ─────────────────────────
   const permitPage = pages.find((p) => p.model?.registry === 'lgu' && p.model.address);
@@ -195,7 +313,50 @@ export async function intakePapers(args: {
   await discard(out.discard, policy);
   // ── …but WHY a page was refused is kept on record (owner 2 Dec 2026) ────
   await logRefusals(args.admin, args.applicationId, args.vendorProfileId, intakeAuditEntries(pages, out.reports));
+  // ── …and every page SENT TO THE READER is counted, with its fingerprint ─
+  await logReads(args.admin, args.applicationId, args.vendorProfileId, sentToReader, out.reports);
   return { ok: true, reports: out.reports };
+}
+
+/**
+ * 📄🧬 One `admin_audit_log` row per page that was sent to the reader (and so cost money): the day's count reads
+ * these, and the fingerprint lets the same file be answered next time without reading it again. Holds the
+ * fingerprint, the outcome and the plain sentence (long numbers masked) — never the file, its key or what it says.
+ * Best effort: a failed write never changes what the supplier is told.
+ */
+async function logReads(
+  admin: SupabaseClient,
+  applicationId: string,
+  vendorProfileId: string,
+  sent: readonly PreparedPage[],
+  reports: readonly IntakeReport[],
+): Promise<void> {
+  if (sent.length === 0) return;
+  try {
+    const { error } = await admin.from('admin_audit_log').insert(
+      sent.map((p) => {
+        const r = reports.find((x) => x.r2Key === p.r2Key && x.page === p.page) ?? null;
+        return {
+          action: PAPER_READ_AUDIT_ACTION,
+          target_table: 'vendor_verification_applications',
+          target_id: applicationId,
+          actor_user_id: null,
+          reason: r?.outcome ?? null,
+          metadata: {
+            vendor_profile_id: vendorProfileId,
+            sha256: p.sha256,
+            page: p.page ?? 'x',
+            outcome: r?.outcome ?? null,
+            slot: r?.slot ?? null,
+            message: maskLongNumbers(r?.message ?? null),
+          },
+        };
+      }),
+    );
+    if (error) console.error('[intakePapers] read log write failed', error.message);
+  } catch {
+    // The log never decides anything.
+  }
 }
 
 /**

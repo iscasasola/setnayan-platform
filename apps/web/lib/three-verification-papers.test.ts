@@ -42,6 +42,9 @@ const THREE: DocUploadMap = {
   dti_certificate: { r2_key: 'r2://setnayan-vendor-verification/vendors/v/dti.pdf', uploaded_at: '2026-11-01T00:00:00Z' },
   bir_2303: { r2_key: 'r2://setnayan-vendor-verification/vendors/v/bir.pdf', uploaded_at: '2026-11-01T00:00:00Z' },
   mayors_permit: { r2_key: 'r2://setnayan-vendor-verification/vendors/v/permit.pdf', uploaded_at: '2026-11-01T00:00:00Z' },
+  // 🪪 Owner 2 Dec 2026, "it is now 4 documents": the owner's ID is the fourth. The fixture keeps its name; it now
+  // holds all four.
+  government_id: { r2_key: 'r2://setnayan-vendor-verification/vendors/v/id.jpg', uploaded_at: '2026-11-01T00:00:00Z' },
 } as DocUploadMap;
 
 const THREE_PLUS_OLD_BANK_PROOF: DocUploadMap = {
@@ -49,9 +52,9 @@ const THREE_PLUS_OLD_BANK_PROOF: DocUploadMap = {
   bank_account_proof: { r2_key: 'r2://setnayan-vendor-verification/vendors/v/bank.pdf', uploaded_at: '2026-10-01T00:00:00Z' },
 } as DocUploadMap;
 
-test('1 · the required papers are exactly DTI/SEC · BIR 2303 · Mayor’s/Business Permit', () => {
-  assert.deepEqual([...REQUIRED_DOC_SLOT_KEYS], ['dti_certificate', 'bir_2303', 'mayors_permit']);
-  assert.equal(REQUIRED_DOC_COUNT, 3);
+test('1 · the required documents are exactly DTI/SEC · BIR 2303 · Mayor’s/Business Permit · the owner’s ID', () => {
+  assert.deepEqual([...REQUIRED_DOC_SLOT_KEYS], ['dti_certificate', 'bir_2303', 'mayors_permit', 'government_id']);
+  assert.equal(REQUIRED_DOC_COUNT, 4);
   assert.ok(!DOC_SLOTS.some((s) => s.key === 'bank_account_proof'), 'bank proof is a checklist slot again');
   assert.ok(!VENDOR_DOC_SLOTS.some((s) => /bank/i.test(`${s.key} ${s.label} ${s.hint}`)), 'a supplier slot still mentions a bank');
   // Owner 2026-11-14 (DECISION_LOG "VERIFICATION IS THREE PAPERS AND ONE SUBMIT"): the Google Meet is not a step.
@@ -60,19 +63,19 @@ test('1 · the required papers are exactly DTI/SEC · BIR 2303 · Mayor’s/Busi
   assert.deepEqual(DOC_SLOTS.map((s) => s.number), DOC_SLOTS.map((_, i) => i + 1));
 });
 
-test('2 · with the three papers, nothing about papers is missing and the supplier can submit', () => {
+test('2 · with the four documents, nothing about papers is missing and the supplier can submit', () => {
   assert.equal(requiredDocsComplete(THREE), true);
-  assert.equal(countCompleteRequiredSlots(THREE), 3);
+  assert.equal(countCompleteRequiredSlots(THREE), 4);
   assert.deepEqual(verificationSubmitMissing({ uploads: THREE }), []);
   // Two papers still stop the submit — and the sentence names only the three.
   const two = { dti_certificate: THREE.dti_certificate, bir_2303: THREE.bir_2303 } as DocUploadMap;
   const missing = verificationSubmitMissing({ uploads: two });
   assert.equal(missing.length, 1);
-  assert.equal(missing[0], 'Upload your DTI/SEC, BIR 2303, and Business Permit');
+  assert.equal(missing[0], 'Upload your DTI/SEC, BIR 2303, Business Permit and the owner’s ID');
   assert.doesNotMatch(missing.join(' '), /bank/i);
-  // The Today rows: three, all in.
+  // The Today rows: four, all in.
   const rows = setupPapers({ measured: true, status: 'draft', uploads: THREE })!;
-  assert.deepEqual(rows.map((r) => r.key), ['dti_certificate', 'bir_2303', 'mayors_permit']);
+  assert.deepEqual(rows.map((r) => r.key), ['dti_certificate', 'bir_2303', 'mayors_permit', 'government_id']);
   assert.ok(rows.every((r) => r.state === 'uploaded'));
 });
 
@@ -85,7 +88,7 @@ test('3 · a shop that sent a bank proof earlier reads exactly the same — the 
     [],
   );
   const rows = setupPapers({ measured: true, status: 'approved', uploads: THREE_PLUS_OLD_BANK_PROOF })!;
-  assert.equal(rows.length, 3, 'the old bank proof drew a fourth row');
+  assert.equal(rows.length, 4, 'the old bank proof drew a fifth row');
   // Nothing here deletes it: the retention sweep still knows the key (the 90-day clock it was always on).
   assert.match(read('lib/vendor-identity-retention-core.ts'), /'bank_account_proof',/);
 });
@@ -117,7 +120,7 @@ test('4 · no supplier-facing sentence asks for, counts or names a bank proof �
     assert.doesNotMatch(src, /\bfour (required )?papers\b|\b4 (required )?papers\b/i, `${rel} still says four papers`);
   }
   // The anti-vacuity: the files are real and carry the three papers in words.
-  assert.match(read('app/vendor-dashboard/_components/setup-paper-place.tsx'), /The three required papers/);
+  assert.match(read('app/vendor-dashboard/_components/setup-paper-place.tsx'), /The four required documents/);
 });
 
 test('5 · the retired guide is gone from Help, and its address forwards to the verification answer', () => {
@@ -125,7 +128,8 @@ test('5 · the retired guide is gone from Help, and its address forwards to the 
   assert.equal(findHelpArticle(slug), undefined, 'the bank-proof guide is back in Help');
   assert.ok(!ALL_HELP_ARTICLES.some(({ article }) => /bank (account )?proof/i.test(`${article.title} ${article.body}`)));
   // The three remaining guides are still linked from their slots.
-  for (const s of DOC_SLOTS.filter((x) => REQUIRED_DOC_SLOT_KEYS.has(x.key))) {
+  // (The owner's ID needs no how-to guide — everybody already has one of the three.)
+  for (const s of DOC_SLOTS.filter((x) => REQUIRED_DOC_SLOT_KEYS.has(x.key) && x.key !== 'government_id')) {
     assert.ok(s.guideSlug && findHelpArticle(s.guideSlug), `${s.key} lost its guide`);
   }
   const config = stripComments(read('next.config.ts'));

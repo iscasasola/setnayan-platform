@@ -138,7 +138,7 @@ export const TOPICS_EXISTING: HelpTopic[] = [
       {
         slug: 'how-are-vendors-verified',
         title: 'How are suppliers verified on Setnayan?',
-        body: 'Suppliers send three business papers — DTI or SEC registration, BIR 2303 and a Mayor’s or Business Permit — and a Setnayan admin checks them before the shop is verified. Verification is free — no listing fee and no badge fee.',
+        body: 'Suppliers send three business papers — DTI or SEC registration, BIR 2303 and a Mayor’s or Business Permit — and the owner’s ID (National ID, Driver’s License or Passport), and a Setnayan admin checks them before the shop is verified. Verification is free — no listing fee and no badge fee.',
       },
       // 🪦 'what-is-pakanta' (Music Maker) left 2026-11-20 — retired (lib/retired-products.ts).
       {
@@ -388,7 +388,7 @@ export const TOPICS_EXISTING: HelpTopic[] = [
         // unverified shop is messaged and booked on its own page); lib/findable-shop.ts (search lists verified only).
         slug: 'freelancer-without-dti',
         title: 'I am a freelancer without DTI registration. Can I join Setnayan?',
-        body: 'Yes. Opening a shop is free and needs no papers. Couples who open your shop through your own link or QR can message you and book you there. To show in search and Discover, your shop must be verified, and that needs three papers: your DTI or SEC registration, your BIR Form 2303, and your Mayor’s or Business Permit. A solo supplier — a photographer, a make-up artist, a calligrapher — registers a business name with the DTI online, usually within minutes — see How to get your DTI or SEC registration.',
+        body: 'Yes. Opening a shop is free and needs no papers. Couples who open your shop through your own link or QR can message you and book you there. To show in search and Discover, your shop must be verified, and that needs three business papers — your DTI or SEC registration, your BIR Form 2303, and your Mayor’s or Business Permit — and the owner’s ID (National ID, Driver’s License or Passport). A solo supplier — a photographer, a make-up artist, a calligrapher — registers a business name with the DTI online, usually within minutes — see How to get your DTI or SEC registration.',
       },
       {
         slug: 'how-to-get-dti-sec-registration',

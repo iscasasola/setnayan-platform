@@ -32,6 +32,7 @@ const ISSUED_BY = {
   sec: 'Securities and Exchange Commission',
   bir: 'Bureau of Internal Revenue',
   lgu: 'Office of the City Mayor, Pasig City',
+  id: 'Land Transportation Office',
 } as Record<string, string>;
 const model = (over: Partial<ModelPaperRead>): ModelPaperRead => ({
   issuer: ISSUED_BY[over.registry ?? 'dti'] ?? null,
@@ -75,8 +76,33 @@ const clean = (): AutoVerifyInput => ({
       qrTexts: [],
       model: model({ registry: 'lgu', registrationNumber: '2026-0042', city: 'Pasig', expirationDate: '2026-12-31', accountName: 'Liwanag Blooms Event Styling Enterprises' }),
     },
+    {
+      // 🪪 The owner's ID (owner 2 Dec 2026) — a Driver's License in the OWNER's name, surname first as LTO prints it.
+      slotKey: 'government_id',
+      fileProblem: null,
+      qrTexts: [],
+      model: idModel(),
+    },
   ],
 });
+
+function idModel(over: Partial<ModelPaperRead> = {}): ModelPaperRead {
+  return model({
+    registry: 'id',
+    idType: 'drivers_license',
+    idNumber: 'N01-12-123456',
+    mrz: [],
+    ownerName: 'DELA CRUZ, JUAN',
+    accountName: null,
+    registrationNumber: null,
+    rdo: null,
+    address: null,
+    city: null,
+    barangay: null,
+    expirationDate: '2030-05-05',
+    ...over,
+  });
+}
 
 function paper(i: AutoVerifyInput, slot: PaperEvidence['slotKey']): PaperEvidence {
   return i.papers.find((p) => p.slotKey === slot)!;
@@ -91,21 +117,22 @@ function onlyFails(i: AutoVerifyInput, key: string) {
   return d;
 }
 
-test('clean papers → verify, seven of seven', () => {
+test('clean papers → verify, eight of eight', () => {
   const d = decideAutoVerify(clean());
   assert.equal(d.decision, 'verify', d.reason);
-  assert.equal(d.checks.length, 7);
+  assert.equal(d.checks.length, 8);
   assert.ok(d.checks.every((c) => c.pass));
   assert.deepEqual(
     d.checks.map((c) => c.label),
     [
-      'All three papers read',
+      'All three business papers read',
       'The name agrees across them',
       'Nothing expired',
       'The DTI/SEC QR is official and carries the same number',
       'The number and TIN are on no other shop',
       'The reader was confident',
       'The BIR 2303 and the permit match',
+      'The owner’s ID is the owner on the papers',
     ],
   );
 });
@@ -399,3 +426,85 @@ test('2 still fails — the same owner on a paper that prints ANOTHER business n
   paper(i, 'mayors_permit').model = { ...paper(i, 'mayors_permit').model!, ownerName: 'JUAN P. DELA CRUZ' };
   assert.equal(decideAutoVerify(i).checks.find((c) => c.key === 'name_agrees')!.pass, false);
 });
+
+
+// ---------------------------------------------------------------------------
+// 🪪 8 · The owner's ID (owner 2 Dec 2026: "National ID, Driver's License and Passport" · no selfie)
+// ---------------------------------------------------------------------------
+
+function withId(m: ModelPaperRead | null, extra: Partial<PaperEvidence> = {}): AutoVerifyInput {
+  const i = clean();
+  const p = paper(i, 'government_id');
+  p.model = m;
+  Object.assign(p, extra);
+  return i;
+}
+
+test('8 fails alone — no owner’s ID was sent', () => {
+  const i = clean();
+  i.papers = i.papers.filter((p) => p.slotKey !== 'government_id');
+  onlyFails(i, 'owner_id');
+});
+
+test('8 fails alone — the ID is somebody else’s (a manager’s own ID is not the owner’s)', () => {
+  const d = onlyFails(withId(idModel({ ownerName: 'SANTOS, MARIA' })), 'owner_id');
+  assert.match(d.reason, /SANTOS, MARIA/);
+});
+
+test('8 fails alone — an ID we do not take (a UMID)', () => {
+  onlyFails(withId(idModel({ idType: 'other_id' })), 'owner_id');
+});
+
+test('8 fails alone — an expired license', () => {
+  const d = onlyFails(withId(idModel({ expirationDate: '2026-01-01' })), 'owner_id');
+  assert.match(d.reason, /ran out/);
+});
+
+test('8 fails alone — a license number that is not an LTO number', () => {
+  onlyFails(withId(idModel({ idNumber: '12345' })), 'owner_id');
+});
+
+test('8 fails alone — a license that does not show the LTO as its issuer', () => {
+  onlyFails(withId(idModel({ issuer: 'Acme Printing Services', readAs: 'Read as a company ID.' })), 'owner_id');
+});
+
+test('8 fails alone — typed after three tries', () => {
+  onlyFails(withId(idModel(), { manual: true }), 'owner_id');
+});
+
+test('8 passes — a National ID (16 digits, no end date) and a Passport whose machine lines add up', () => {
+  const philsys = idModel({ idType: 'philsys', idNumber: '4815-2963-7401-2286', expirationDate: null, issuer: 'Philippine Statistics Authority' });
+  assert.equal(decideAutoVerify(withId(philsys)).decision, 'verify');
+  // ICAO 9303 specimen-style line, check digits computed: number P4821937B? → 9 chars "P4821937B".
+  const line2 = mrzLine('P4821937B', '900101', '300505');
+  const passport = idModel({ idType: 'passport', idNumber: 'P4821937B', issuer: 'Department of Foreign Affairs', mrz: ['P<PHLDELA<CRUZ<<JUAN<<<<<<<<<<<<<<<<<<<<<<<<<', line2] });
+  assert.equal(decideAutoVerify(withId(passport)).decision, 'verify', decideAutoVerify(withId(passport)).reason);
+  // One wrong check digit → a person.
+  const broken = line2.slice(0, 9) + String((Number(line2[9]) + 1) % 10) + line2.slice(10);
+  onlyFails(withId(idModel({ idType: 'passport', idNumber: 'P4821937B', issuer: 'Department of Foreign Affairs', mrz: ['P<PHLX', broken] })), 'owner_id');
+});
+
+test('8 — an SEC company prints no owner, so a person checks the ID holder', () => {
+  const i = clean();
+  paper(i, 'dti_certificate').model = { ...paper(i, 'dti_certificate').model!, ownerName: null };
+  paper(i, 'bir_2303').model = { ...paper(i, 'bir_2303').model!, ownerName: null };
+  const d = decideAutoVerify(i);
+  assert.equal(d.decision, 'to_admin');
+  assert.ok(d.checks.find((c) => c.key === 'owner_id' && !c.pass));
+});
+
+function mrzLine(num: string, dob: string, exp: string): string {
+  const cd = (f: string) => {
+    const w = [7, 3, 1];
+    let sum = 0;
+    for (let k = 0; k < f.length; k++) {
+      const ch = f[k]!;
+      const v = ch >= '0' && ch <= '9' ? ch.charCodeAt(0) - 48 : ch >= 'A' && ch <= 'Z' ? ch.charCodeAt(0) - 55 : 0;
+      sum += v * w[k % 3]!;
+    }
+    return String(sum % 10);
+  };
+  const n = num.padEnd(9, '<');
+  const line = `${n}${cd(n)}PHL${dob}${cd(dob)}M${exp}${cd(exp)}`;
+  return line.padEnd(44, '<');
+}

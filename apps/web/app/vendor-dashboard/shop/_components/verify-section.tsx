@@ -152,7 +152,7 @@ export function VerifySection({
             <p className="text-xs" style={{ color: 'var(--m-slate)' }}>
               {isVerified
                 ? 'Setnayan keeps the papers behind every badge. Send yours when they’re handy — your badge stays either way.'
-                : 'Couples trust and message verified shops first. Add your three papers and press Submit — Setnayan checks them and confirms.'}
+                : 'Couples trust and message verified shops first. Add your four documents and press Submit — Setnayan checks them and confirms.'}
             </p>
           </div>
         </div>
@@ -361,7 +361,7 @@ function DocsStep({
     <StepShell
       n={n}
       title="Your documents"
-      sub="DTI/SEC, BIR 2303, Business Permit — plus your social links"
+      sub="DTI/SEC, BIR 2303, Business Permit, owner’s ID — plus your social links"
       pill={<StepPill tone={done ? 'done' : 'action'}>{formatCount(shown)} of {formatCount(REQUIRED_DOC_COUNT)} required</StepPill>}
       done={done}
       open={open}

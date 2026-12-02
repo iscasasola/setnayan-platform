@@ -47,6 +47,13 @@ const GENUINE = {
     city: 'Pasig', barangay: 'San Antonio', expiration_date: '2026-12-31',
     issuer: 'Office of the City Mayor, Business Permits and Licensing Office, Pasig City', markings: [],
   }),
+  // 🪪 The owner's ID (owner 2 Dec 2026) — read through the same parser, so id_type / id_number are proved to land.
+  id: withConfidence({
+    registry: 'id', id_type: 'drivers_license', id_number: 'D04-15-372918', owner_name: 'SANTOS, MARIA REYES',
+    account_name: null, registration_number: null, tin: null, rdo: null, address: null, city: null, barangay: null,
+    expiration_date: '2029-08-14', issuer: 'Land Transportation Office', markings: [], mrz: [],
+    read_as: 'Read as a Philippine Driver’s License for SANTOS, MARIA REYES.',
+  }),
 };
 
 const parsed = (text: string): ModelPaperRead => {
@@ -83,7 +90,7 @@ const FAKES: Array<{ name: string; slot: ReadableSlotKey; text: string; why: Reg
   { name: 'a paper with no issuing office printed', slot: 'mayors_permit', text: swap(GENUINE.lgu, { issuer: null }), why: /no issuing office/ },
 ];
 
-const SLOT_OF: Record<string, ReadableSlotKey> = { dti: 'dti_certificate', sec: 'dti_certificate', bir: 'bir_2303', lgu: 'mayors_permit' };
+const SLOT_OF: Record<string, ReadableSlotKey> = { dti: 'dti_certificate', sec: 'dti_certificate', bir: 'bir_2303', lgu: 'mayors_permit', id: 'government_id' };
 
 function fileOne(text: string, r2Key = 'r2://vendor-verification/x/p.jpg') {
   const page: PageRead = { r2Key, page: null, fileProblem: null, model: parseModelPaperJson(text), qrTexts: [] };
@@ -142,6 +149,7 @@ function genuineInput(): AutoVerifyInput {
       { slotKey: 'dti_certificate', fileProblem: null, qrTexts: [`https://bnrs.dti.gov.ph/verify?bn=${dti.registrationNumber}`], model: dti },
       { slotKey: 'bir_2303', fileProblem: null, qrTexts: [], model: parsed(GENUINE.bir) },
       { slotKey: 'mayors_permit', fileProblem: null, qrTexts: [], model: parsed(GENUINE.lgu) },
+      { slotKey: 'government_id', fileProblem: null, qrTexts: [], model: parsed(GENUINE.id) },
     ],
   };
 }

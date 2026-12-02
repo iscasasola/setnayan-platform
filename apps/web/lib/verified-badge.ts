@@ -318,7 +318,7 @@ export function badgeReminderCopy(args: {
       return {
         title: `Your papers are due by ${date}`,
         body:
-          `You have ${days} to send your DTI or SEC registration, BIR 2303 and Mayor's Permit ` +
+          `You have ${days} to send your DTI or SEC registration, BIR 2303, Mayor's Permit and the owner's ID ` +
           `to keep your Verified badge. ${STAYS_LISTED}`,
       };
     case 'permit':

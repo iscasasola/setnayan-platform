@@ -70,7 +70,9 @@ test('the page carries SEVEN checks across THREE papers — the bank pair is ret
   // The pairs ARE the required papers — no more, no fewer.
   assert.deepEqual(
     [...PAIR_SLOT_KEYS].sort(),
-    [...REQUIRED_DOC_SLOT_KEYS].sort(),
+    // 🪪 The owner's ID (2 Dec 2026) is required but proves no business field, so it has no pair — it is checked
+    // on its own (`lib/owner-id.ts`, auto-verify check 8).
+    [...REQUIRED_DOC_SLOT_KEYS].filter((k) => k !== 'government_id').sort(),
     'the pairs and the submit gate disagree about which papers are required',
   );
 });

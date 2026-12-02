@@ -170,7 +170,7 @@ test('nothing outside the papers blocks the documents step — the profile gate 
   // An unfinished profile used to block this step with "Finish your business profile"; it never does now.
   const rail = buildFirstStepsRail({
     ...FRESH,
-    submitMissing: ['Upload your DTI/SEC, BIR 2303, and Business Permit'],
+    submitMissing: ['Upload your DTI/SEC, BIR 2303, Business Permit and the owner’s ID'],
   });
   const docs = rail.steps.find((s) => s.key === 'documents');
   assert.equal(docs?.blockedBy, null, 'the documents step is blocked from outside the papers again');

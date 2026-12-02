@@ -140,7 +140,7 @@ export const SUPPLIER_1_TOPICS: HelpTopic[] = [
         slug: 'supplier-which-documents',
         title: 'Suppliers: which documents are required, and which are optional?',
         // Three since the owner's 2026-11-14 ruling (bank proof removed) — the answer said four until 2026-11-18.
-        body: 'Three are required: your DTI or SEC registration, your BIR Form 2303, and your Mayor’s or Business Permit for the current year. Three help but are optional: portfolio samples, a few past client references, and your social media links. Send them as a PDF, JPG or PNG.',
+        body: 'Four documents are required: your DTI or SEC registration, your BIR Form 2303, your Mayor’s or Business Permit for the current year, and the owner’s ID (National ID, Driver’s License or Passport). A manager may upload them, but the ID must be the owner’s. It is kept private and deleted 90 days after we decide. We read up to 10 pages a day, and the same file sent twice is not read again. Three help but are optional: portfolio samples, a few past client references, and your social media links. Send them as a PDF, JPG or PNG.',
       },
       {
         // app/vendor-dashboard/verify/page.tsx redirect(`/vendor-dashboard/profile…#docs`); lib/supplier-setup.ts 'Send your documents'
@@ -158,7 +158,7 @@ export const SUPPLIER_1_TOPICS: HelpTopic[] = [
         // verify-section.tsx + lib/verify-queue.ts (owner 2 Dec 2026): the ticket, the place in line, the window.
         slug: 'supplier-review-and-call',
         title: 'Suppliers: how long does verification take?',
-        body: 'When you submit your three papers you get a ticket number and see how many shops are ahead of you. Setnayan checks submissions in the order they came in, one at a time — it takes 1 hour to 1 week. If your papers come back and you send them again, your place in line starts over. Verification is free.',
+        body: 'When you submit your papers you get a ticket number and see how many shops are ahead of you. Setnayan checks submissions in the order they came in, one at a time — it takes 1 hour to 1 week. If your papers come back and you send them again, your place in line starts over. Verification is free.',
       },
       {
         // lib/vendor-verification.ts `VERIFICATION_STATE_LABEL`, "Needs attention"

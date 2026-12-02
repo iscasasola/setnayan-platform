@@ -273,7 +273,7 @@ export type DocSlot = {
 };
 
 // PRUNED 2026-07-03 (owner: "we do not need this … what we have, that is it"):
-// government_id, live_selfie, phone_email_otp, and amlc_screening are RETIRED.
+// government_id (⚠ REINSTATED 2 Dec 2026 as the owner's ID, the fourth document — see DOC_SLOTS), live_selfie, phone_email_otp, and amlc_screening are RETIRED.
 // Identity confirmation is the 15-min Google Meet; the OTP slot is superseded by
 // the VALIDATE contact-confirmation (the vendor emails + texts Setnayan the
 // token "VALIDATE <shop name>" from their own email/number — stamped on
@@ -320,23 +320,34 @@ export const DOC_SLOTS: readonly DocSlot[] = [
     hint: 'PDF / JPG / PNG up to 15 MB.',
     guideSlug: 'how-to-get-mayors-permit',
   },
+  // 🪪 THE OWNER'S ID IS THE FOURTH DOCUMENT (owner 2 Dec 2026: "but we still need the ID" · "National ID,
+  // Driver's License and Passport" · "ID+ Live selfie is too expensive" → no selfie · "it is now 4 documents"). It
+  // re-uses the retired `government_id` key on purpose: the 90-day identity sweep (`IDENTITY_DOC_SLOTS`) already
+  // deletes it after the decision. A manager may upload it; it must be the OWNER's (`lib/owner-id.ts`, check 8).
+  {
+    key: 'government_id',
+    number: 4,
+    label: 'Owner’s ID',
+    kind: 'upload',
+    hint: 'The owner’s National ID, Driver’s License or Passport. Kept private, and deleted 90 days after we decide.',
+  },
   {
     key: 'portfolio_samples',
-    number: 4,
+    number: 5,
     label: '5–10 portfolio samples',
     kind: 'upload',
     hint: 'Add 5–10 photos of your work — a new slot opens as you add each one, up to 10. JPG / PNG / WEBP. We run a reverse image search to flag stolen portfolios.',
   },
   {
     key: 'client_references',
-    number: 5,
+    number: 6,
     label: '3–5 past client references',
     kind: 'upload',
     hint: 'Add 3–5 past clients — each with a name, contact number, event, and date. A new blank reference appears as you fill each one, up to 5. Setnayan will randomly call 1–2.',
   },
   {
     key: 'social_media',
-    number: 6,
+    number: 7,
     label: 'Social media presence',
     kind: 'upload',
     hint: 'Add any of your public links — website, Facebook, Instagram, TikTok, X, YouTube, Vimeo, Snapchat, WhatsApp, Telegram. All optional; even one helps.',
@@ -354,6 +365,8 @@ export const REQUIRED_DOC_SLOT_KEYS: ReadonlySet<string> = new Set([
   'dti_certificate',
   'bir_2303',
   'mayors_permit',
+  // 🪪 owner 2 Dec 2026 — "it is now 4 documents": the owner's ID (National ID · Driver's License · Passport).
+  'government_id',
 ]);
 
 // ---------------------------------------------------------------------------
@@ -830,7 +843,7 @@ export function seedDraftAfterSendBack(rejectedUploads: DocUploadMap | null | un
 export function verificationSubmitMissing(input: { uploads: DocUploadMap }): string[] {
   const missing: string[] = [];
   if (!requiredDocsComplete(input.uploads)) {
-    missing.push('Upload your DTI/SEC, BIR 2303, and Business Permit');
+    missing.push('Upload your DTI/SEC, BIR 2303, Business Permit and the owner’s ID');
   }
   return missing;
 }

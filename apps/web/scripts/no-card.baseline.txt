@@ -70,7 +70,6 @@
 1 apps/web/app/_components/vendor-event-day-prep-cta.tsx
 10 apps/web/app/_components/vendor-packages/lock-modal.tsx
 1 apps/web/app/_components/vendor-packages/package-card.tsx
-1 apps/web/app/_components/verification/doc-slot-card.tsx
 1 apps/web/app/_components/verification/verification-status-card.tsx
 1 apps/web/app/_components/wayfinding-map.tsx
 1 apps/web/app/(hub)/dashboard/page.tsx

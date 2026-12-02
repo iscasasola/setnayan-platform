@@ -32,6 +32,13 @@ export type MakerSubscription = {
   renewalOffAt: string | null;
   /** The newest price rise of this maker's period SKU not yet in force, if any. */
   notice: MakerPriceNotice | null;
+  /**
+   * 🔁 The current renewal's unpaid attempts (PR C, frames 9, 10), oldest first; empty when the last renewal was paid.
+   * Absent = not read (before PR C's table).
+   */
+  tries?: readonly { attemptNo: number; startedBy: 'job' | 'supplier'; status: string; attemptedAt: string }[];
+  /** 🔁 When the term being renewed ended (ISO) — the day the tries count from. */
+  renewingFrom?: string | null;
 };
 
 /** What the card path can do right now: closed (switch off or a key missing) or open with what the browser needs. */

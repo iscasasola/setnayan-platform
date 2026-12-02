@@ -202,6 +202,12 @@ const ORDER_MINTERS: Record<string, string> = {
     'channel only. Service-role (`createMoneyWriterClient`). Authorized by fetchOwnVendorProfile + ' +
     'resolveVendorRoleForProfile + canManageVendor + specializedToolsPurchaseEligibility (verified, ' +
     'Verified/Supplier Plus; Pro/Ultra refused as already included) + one pending order per shop across both cycles.',
+  'lib/maker-renewals.server.ts':
+    'A maker card renewal (owner 2026-12-01, DECISION_LOG f22db349): ONE awaiting_payment order per term ' +
+    '(orders_one_renewal_per_term). The amount is `renewalPrice` over server reads only — the subscription\'s agreed ' +
+    'price (what was charged last), the ACTIVE vendor_billing_catalog row of the period SKU and the price notices; ' +
+    'no usable catalog price refuses the charge. Nothing comes from a client. Service-role (`createMoneyWriterClient`), ' +
+    'run by the claimed job or the shop manager\'s Try again; settled only through settleMaya.',
   'app/vendor-dashboard/shop/store/store-actions.ts':
     'The Store’s one-time tools (owner 2026-11-23, Store drawing v10): Cake Maker · Song bank · Papic challenge · 3D ' +
     'plan, each bought ONCE and owned forever. pricePhp read server-side from the ACTIVE vendor_billing_catalog row ' +

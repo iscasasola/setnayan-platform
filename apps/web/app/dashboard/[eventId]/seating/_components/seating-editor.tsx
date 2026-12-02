@@ -685,10 +685,12 @@ export function SeatingEditor({
     tablesBase,
     (
       state: EventTableRow[],
-      op: { type: 'delete'; id: string } | { type: 'chair'; id: string; seat: number; removed: boolean } | { type: 'kind'; id: string; kind: TableKind },
+      op: { type: 'delete'; id: string } | { type: 'chair'; id: string; seat: number; removed: boolean } | { type: 'kind'; id: string; kind: TableKind } | { type: 'capacity'; id: string; capacity: number },
     ) =>
       op.type === 'delete'
         ? state.filter((t) => t.table_id !== op.id)
+        : op.type === 'capacity'
+          ? state.map((t) => (t.table_id === op.id ? { ...t, capacity: op.capacity, removed_seats: [] } : t))
         : op.type === 'kind'
           ? state.map((t) => (t.table_id === op.id ? { ...t, table_kind: op.kind, is_vip: op.kind === 'vip' } : t))
           : state.map((t) => {
@@ -2964,6 +2966,8 @@ export function SeatingEditor({
     fd.set('table_type', 'square');
     fd.set('capacity', String(seats));
     startTransition(async () => {
+      /* The number and the chairs move AT the press; a refused save puts them back and says so. */
+      applyTableOpt({ type: 'capacity', id: t.table_id, capacity: seats });
       const res = await runGated(() => updateTableType(fd)); // a failure says SEAT_PLAN_NOT_SAVED
       if (!res) return;
       if (saidLocked(res)) return;

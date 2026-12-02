@@ -154,7 +154,7 @@ test('the spotlight never draws the old centred card', () => {
  */
 const ANCHOR_HOME: Record<string, string | string[]> = {
   // (16 Nov 2026, W1-B14) the seven supplier page tours were retired; their stops left this map with them.
-  'create-event': 'app/(hub)/dashboard/page.tsx',
+  'create-event': 'app/dashboard/(launcher)/_components/unihome.tsx',
   'home-tiles': 'app/dashboard/[eventId]/_components/home-control-row.tsx',
   'guests-add': 'app/dashboard/[eventId]/guests/_components/guests-screen.tsx',
   'guests-setup': 'app/dashboard/[eventId]/guests/_components/guests-screen.tsx',
@@ -206,9 +206,10 @@ const ANCHOR_HOME: Record<string, string | string[]> = {
   'people-loved-ones': 'app/dashboard/(account)/people/_components/people-roster-view.tsx',
   'people-view': 'app/dashboard/(account)/people/_components/people-roster-view.tsx',
   'people-find': 'app/dashboard/(account)/people/_components/find-or-invite.tsx',
-  'events-planning': 'app/(hub)/dashboard/page.tsx',
+  // 🏠 Simpler My Home (2 Dec 2026): the board is gone; the Yours list's head is the stop, and Worth planning's own
+  // stop (`events-worth`) retired with its shelf — it lives in the Show & sort sheet now.
+  'events-planning': 'app/dashboard/(launcher)/_components/yours-list.tsx',
   // ↪ 'home-segments' left 2 Dec 2026 (MY HOME SIMPLER): the account-bar tour walks the four tabs, not the retired "Events ▾".
-  'events-worth': 'app/(hub)/dashboard/page.tsx',
   'account-avatar': 'app/_components/account-switcher/account-switcher.tsx',
   'guests-views': 'app/dashboard/[eventId]/guests/_components/guests-screen.tsx',
   'guests-counts': 'app/dashboard/[eventId]/guests/_components/guests-screen.tsx',

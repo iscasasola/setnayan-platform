@@ -419,7 +419,9 @@ test('4·3 · Home and Discover ask the poster for the name only; the other scre
   const cover = stripComments(readFileSync(join(WEB, 'app/_components/frontdoor/discover-event-cover.tsx'), 'utf8'));
   const posterSrc = stripComments(readFileSync(join(WEB, 'app/_components/event-poster.tsx'), 'utf8'));
   const tags = (src: string) => [...src.matchAll(/<EventPoster\b[\s\S]*?\/>/g)].map((m) => m[0]);
-  assert.ok(tags(home).length >= 1 && tags(home).every((t) => /\bnameOnly\b/.test(t)), 'a Home board poster still prints the date');
+  // 2 Dec 2026 (simpler My Home): the board's posters are retired; Home draws no EventPoster now. Any that returns must
+  // still ask for the name only.
+  assert.ok(tags(home).every((t) => /\bnameOnly\b/.test(t)), 'a Home poster prints the date');
   assert.equal(tags(cover).length, 2, 'expected the photo and the paper poster on the Discover cover');
   assert.ok(tags(cover).every((t) => /\bnameOnly\b/.test(t)), 'a Discover poster still prints the date');
   assert.doesNotMatch(cover, /datePlate|fd-date/, 'the Discover cover reads a date again');

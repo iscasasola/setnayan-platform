@@ -210,7 +210,8 @@ test('one rendering per fact: the shared words and the shared reads', () => {
   }
   // The Paid / Still owing read has one copy. (The Suppliers lens that also read
   // it was retired 2026-10-13 — Booked draws the B4 block over the one resolver.)
-  const home = code('app/dashboard/[eventId]/page.tsx');
+  // Home's copy is the event's one Today reader's (the page awaits it; My Home's "N need you" runs it too).
+  const home = code('lib/event-today-read.server.ts');
   assert.match(home, /readBudgetLiveSummary\(/);
   // The customers' queue no longer restates days to go (the roster does).
   const queue = code('app/vendor-dashboard/bookings/surface.tsx');

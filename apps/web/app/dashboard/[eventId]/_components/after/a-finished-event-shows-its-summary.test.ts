@@ -203,5 +203,7 @@ test('the layout resolves the lifecycle phase in the venue timezone', () => {
   // coordinates (the layout reads `select('*')`) — the Overview body asks the very same call.
   const layout = src('layout.tsx');
   assert.match(layout, /const phase = eventClockOf\(event\)\.menu;/, 'the layout phase call dropped the venue timezone');
-  assert.match(src('page.tsx'), /\? eventClockOf\(event\)\.menu/, 'and the Overview body asks the same clock');
+  // The Overview body's phase is the event's one Today reader (`lib/event-today-read.server.ts`)'s (`todayReads.phase`).
+  assert.match(src('page.tsx'), /const lifecyclePhase = todayReads\.phase;/, 'the Overview body does not take the reader’s phase');
+  assert.match(src('../../../lib/event-today-read.server.ts'), /\? eventClockOf\(event\)\.menu/, 'and the Overview body asks the same clock');
 });

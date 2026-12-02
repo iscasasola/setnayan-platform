@@ -25,12 +25,18 @@ export type QueuePlace = {
   beingChecked: boolean;
 };
 
-/** The one line a supplier reads while they wait. A failed count says so — it never reads as "you're next". */
+/**
+ * The one line a supplier reads while they wait — the PLACE first, as a number they can say out loud (owner 2 Dec
+ * 2026: "You're #4 in line", the long ticket in small print). A failed count says so — it never reads as "you're next".
+ */
 export function queueLine(place: QueuePlace): string {
-  const ticket = `Ticket ${place.ticket}`;
-  if (place.beingChecked) return `${ticket} · Setnayan is checking your papers now.`;
-  if (place.ahead === null) return `${ticket} · We couldn't read your place in line. Checks take ${VERIFY_WINDOW_WORDS}.`;
-  if (place.ahead === 0) return `${ticket} · You're next. Checks take ${VERIFY_WINDOW_WORDS}.`;
-  const shops = place.ahead === 1 ? '1 shop' : `${place.ahead.toLocaleString('en-PH')} shops`;
-  return `${ticket} · ${shops} ahead of you. Checks take ${VERIFY_WINDOW_WORDS}.`;
+  if (place.beingChecked) return 'Setnayan is checking your papers now.';
+  if (place.ahead === null) return `We couldn't read your place in line. Checks take ${VERIFY_WINDOW_WORDS}.`;
+  if (place.ahead === 0) return `You're next in line. Checks take ${VERIFY_WINDOW_WORDS}.`;
+  return `You're #${(place.ahead + 1).toLocaleString('en-PH')} in line. Checks take ${VERIFY_WINDOW_WORDS}.`;
+}
+
+/** The small print under the line: the ticket to quote when they contact Setnayan. */
+export function ticketLine(place: QueuePlace): string {
+  return `Ticket ${place.ticket}`;
 }

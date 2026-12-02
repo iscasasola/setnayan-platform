@@ -945,8 +945,32 @@ export type GownShopFabricInput = {
   thumbKey: string | null;
   /** Patterned cloth only. A plain fabric has none, so picking it makes no tile request. */
   tileKey: string | null;
+  /** The true length (cm) the square tile's side covers on the cloth. Null on a plain cloth, and on an old row saved
+   *  before the size was kept: then the tile is not printed on the mannequin (never a guessed size). */
+  tileCm: number | null;
   active: boolean;
 };
+
+/** What a tile's size may be: from the smallest swatch the scan reports to the largest custom size the upload takes. */
+export const GOWN_TILE_CM = { min: 0.5, max: 300, customMin: 5 } as const;
+/** The upload's size choice (prototype `fabSize`): a foot, a yard, or the shop's own width. Lengths, not prices. */
+export const GOWN_TILE_SIZES = [
+  { key: 'ft', label: '1 foot', cm: 30.48 },
+  { key: 'yard', label: '1 yard', cm: 91.44 },
+  { key: 'custom', label: 'Custom', cm: null },
+] as const;
+export type GownTileSizeKey = (typeof GOWN_TILE_SIZES)[number]['key'];
+/** Which choice a kept size reads as (null = none chosen yet). */
+export function gownTileSizeKey(cm: number | null): GownTileSizeKey | null {
+  if (cm == null) return null;
+  return GOWN_TILE_SIZES.find((s) => s.cm === cm)?.key ?? 'custom';
+}
+/** A tile size, checked and kept to 2 decimals; null when it is not a size. */
+export function gownTileCm(v: unknown): number | null {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return null;
+  const cm = Math.round(v * 100) / 100;
+  return cm >= GOWN_TILE_CM.min && cm <= GOWN_TILE_CM.max ? cm : null;
+}
 
 export type GownShopLookInput = { id: string | null; name: string; photoKey: string | null; config: unknown; active: boolean };
 /** A row of the shop's stock list (server → the shop's own panel only; never in a bride's read). */
@@ -982,6 +1006,8 @@ const text = (v: unknown, max: number): string | null => {
   const t = v.replace(/\s+/g, ' ').trim();
   return t && t.length <= max ? t : null;
 };
+
+export const GOWN_TILE_SIZE_PROBLEM = `Say how big the photo of the pattern is (${GOWN_TILE_CM.min} to ${GOWN_TILE_CM.max} cm).`;
 
 /** One fabric or lace row from the designer's device, checked. Refused (never thinned) when anything is off. */
 export function sanitizeGownShopFabric(
@@ -1022,9 +1048,12 @@ export function sanitizeGownShopFabric(
   const thumbKey = shopRef(r.thumbKey, ctx.vendorProfileId);
   const tileKey = shopRef(r.tileKey, ctx.vendorProfileId);
   if (thumbKey === false || tileKey === false) return no('That photo could not be used. Upload it again.');
+  // A repeat tile is saved with its true size; a plain cloth keeps none.
+  const tileCm = tileKey ? gownTileCm(r.tileCm) : null;
+  if (tileKey && tileCm === null) return no(GOWN_TILE_SIZE_PROBLEM);
   return {
     ok: true,
-    fabric: { id, kind: r.kind, name, code, typeId: r.typeId, colours, pricePerMetreCentavos: (price as number | null) ?? null, tune, thumbKey, tileKey, active: r.active !== false },
+    fabric: { id, kind: r.kind, name, code, typeId: r.typeId, colours, pricePerMetreCentavos: (price as number | null) ?? null, tune, thumbKey, tileKey, tileCm, active: r.active !== false },
   };
 }
 

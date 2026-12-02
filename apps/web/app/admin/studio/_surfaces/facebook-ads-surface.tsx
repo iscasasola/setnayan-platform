@@ -27,6 +27,8 @@ import { changeAd, setAdsSwitch, stopAllAutoAds } from '@/app/admin/social-queue
 import { ADMIN_FRAME } from '@/app/admin/_components/admin-frame';
 import { AdsSettingsForm } from './facebook-ads-settings';
 import { CreateAdSheet, type PickablePost } from './facebook-ads-create';
+import { CreateAdGroupSheet } from './facebook-ads-group';
+import { isGroupCreative } from '@/lib/social/meta-ads/group';
 import { AudiencePresetForm } from './facebook-ads-audience';
 import { FacebookAdsSignups } from './facebook-ads-signups';
 
@@ -36,7 +38,7 @@ const stop = `${btn} border border-danger-600/30 text-danger-700 hover:bg-danger
 const card = `${ADMIN_FRAME} p-4`;
 const label = 'text-[12px] font-semibold uppercase tracking-[0.06em] text-ink/70';
 
-type View = 'ads' | 'auto' | 'settings' | 'new';
+type View = 'ads' | 'auto' | 'settings' | 'new' | 'group';
 
 const ERRORS: Record<string, string> = {
   account: 'That ad account ID does not look right. It is the number after act_ in Meta Ads Manager.',
@@ -70,6 +72,8 @@ const ERRORS: Record<string, string> = {
   post_live: 'Only a post that is already on Facebook can be boosted.',
   link: 'The link must go to setnayan.com.',
   creative: 'A new ad needs text and a link.',
+  group_name: 'Name the group.',
+  group: 'The group cannot be sent yet.',
 };
 
 const OKS: Record<string, string> = {
@@ -81,6 +85,8 @@ const OKS: Record<string, string> = {
   auto_off: 'Auto ads are off.',
   stopped_all: 'Auto is off and every running auto ad is paused.',
   created: 'Ad created.',
+  group_created: 'Group created: one ad set with all its ads.',
+  group_waiting: 'Group created. Facebook is still getting the video ready; the group starts on its own once it is.',
   paused: 'Paused.',
   stopped: 'Stopped.',
   resumed: 'Running again.',
@@ -157,7 +163,7 @@ export async function FacebookAdsSurface({
   over?: string;
   post?: string;
 }) {
-  const view: View = rawView === 'auto' || rawView === 'settings' || rawView === 'new' ? rawView : 'ads';
+  const view: View = rawView === 'auto' || rawView === 'settings' || rawView === 'new' || rawView === 'group' ? rawView : 'ads';
   const admin = createAdminClient();
   after(() => runAdsTick().catch(() => {}));
 
@@ -283,6 +289,23 @@ export async function FacebookAdsSurface({
             shares,
             usedByBucket: used.byBucket,
           }}
+          onHold={onHold}
+        />
+      </div>
+    );
+  }
+
+  if (view === 'group') {
+    const presets = (s.audience_presets ?? {}) as Record<string, unknown>;
+    return (
+      <div>
+        <PageMasthead title="Facebook ads" />
+        <SubNav view={view} />
+        {flash}
+        {holdBanner}
+        <CreateAdGroupSheet
+          presets={{ supplier: parseAudience(presets.supplier), host: parseAudience(presets.host) }}
+          money={{ cap, committed: used.total, vatRate: Number(s.vat_rate) }}
           onHold={onHold}
         />
       </div>
@@ -460,9 +483,14 @@ export async function FacebookAdsSurface({
       <PageMasthead
         title="Facebook ads"
         actions={
-          <Link href="/admin/studio?tab=facebook-ads&view=new" className={`${btn} button-primary`}>
-            New ad
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/admin/studio?tab=facebook-ads&view=group" className={quiet}>
+              New ad group
+            </Link>
+            <Link href="/admin/studio?tab=facebook-ads&view=new" className={`${btn} button-primary`}>
+              New ad
+            </Link>
+          </div>
         }
       />
       <SubNav view={view} />
@@ -490,7 +518,8 @@ export async function FacebookAdsSurface({
                 : null;
             const spent = grossOf(Number(a.spend_php), s.vat_rate);
             const result = a.goal === 'traffic' ? `${formatCount(a.link_clicks)} link clicks` : a.goal === 'awareness' ? `${formatCount(a.reach)} reached` : `${formatCount(a.engagements)} engagements`;
-            const name = a.creative?.title || (a.creative?.message ?? '').slice(0, 70) || a.code;
+            const name = a.creative?.group_name || a.creative?.title || (a.creative?.message ?? '').slice(0, 70) || a.code;
+            const groupSize = isGroupCreative(a.creative) ? (a.creative.ads ?? []).length : 0;
             return (
               <li key={a.ad_id} className={`${card} grid gap-3 sm:grid-cols-[minmax(0,1.6fr)_auto_auto_minmax(0,1fr)_auto] sm:items-center`}>
                 <div className="min-w-0">
@@ -498,6 +527,7 @@ export async function FacebookAdsSurface({
                   <p className="text-sm text-ink/70">
                     {BUCKET_LABEL[a.bucket]} · {GOAL_LABEL[a.goal]}
                     {a.kind === 'always_on' ? ' · always on' : ''}
+                    {groupSize ? ` · group of ${formatCount(groupSize)} ad${groupSize === 1 ? '' : 's'} in one ad set` : ''}
                     {a.origin === 'auto' ? ' · picked by Auto ads' : ''}
                   </p>
                   {a.last_error ? <p className="text-sm text-danger-700">{a.last_error}</p> : null}

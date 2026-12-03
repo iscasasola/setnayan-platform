@@ -112,6 +112,7 @@ import { GuestsScreen } from '@/app/dashboard/[eventId]/guests/_components/guest
 import { parseGuestsFilter } from '@/lib/guests-filter';
 import { GUESTS_VIEWS, parseGuestsView, parseSeatView } from '@/lib/guests-views';
 import { LabMarch, LabSeats } from './lab-seats-march';
+import { labRoomOf } from './lab-seat-joins-room';
 import { LabTopNotice } from './lab-top-notice';
 import { LabTopBar } from './lab-top-bar';
 import type { TitleWaitingPerson } from '@/app/dashboard/[eventId]/guests/_components/titles-waiting';
@@ -1062,7 +1063,7 @@ export default async function GuestsLabPage({
                     views={GUESTS_VIEWS}
                     filter={parseGuestsFilter(sp)}
                     bodies={{
-                      seats: <LabSeats guests={roster} seat={typeof sp.seat === 'string' ? sp.seat : undefined} big={sp.big === '1'} cale={sp.cale === 'before' || sp.cale === 'after' ? sp.cale : null} vip={sp.vip === 'none' || sp.vip === 'beside' || sp.vip === 'nearest' ? sp.vip : null} floor={sp.floor === 'empty' ? 'empty' : null} check={sp.check === '1' ? 'ok' : sp.check === 'fail' ? 'fail' : null} kinds={sp.kinds === '1'} arrange={sp.arrange === '1' ? 'ok' : sp.arrange === 'slow' || sp.arrange === 'fail' ? sp.arrange : null} couple={sp.couple === '1'} joins={sp.joins === '1' ? { serpSeats: typeof sp.serpseats === 'string' && Number.isFinite(Number(sp.serpseats)) ? Number(sp.serpseats) : 5, bend: sp.bend === 's' ? 's' : 'curve', sides: sp.sides === 'both' ? 'both' : 'one' } : null} />,
+                      seats: <LabSeats guests={roster} seat={typeof sp.seat === 'string' ? sp.seat : undefined} big={sp.big === '1'} cale={sp.cale === 'before' || sp.cale === 'after' ? sp.cale : null} vip={sp.vip === 'none' || sp.vip === 'beside' || sp.vip === 'nearest' ? sp.vip : null} floor={sp.floor === 'empty' ? 'empty' : null} check={sp.check === '1' ? 'ok' : sp.check === 'fail' ? 'fail' : null} kinds={sp.kinds === '1'} arrange={sp.arrange === '1' ? 'ok' : sp.arrange === 'slow' || sp.arrange === 'fail' ? sp.arrange : null} couple={sp.couple === '1'} joins={sp.joins === '1' ? { serpSeats: typeof sp.serpseats === 'string' && Number.isFinite(Number(sp.serpseats)) ? Number(sp.serpseats) : 5, bend: sp.bend === 's' ? 's' : 'curve', sides: sp.sides === 'both' ? 'both' : 'one', room: labRoomOf(sp.room), more: typeof sp.more === 'string' && Number.isFinite(Number(sp.more)) ? Number(sp.more) : 0, few: sp.few === '1' } : null} />,
                       march: <LabMarch shape={typeof sp.march === 'string' ? sp.march : null} nicks={sp.nicks === '1'} />,
                     }}
                     guests={empty || fail ? [] : sp.oneqr === '1' ? roster.filter((g) => g.role === 'bride' || g.role === 'groom') : roster}

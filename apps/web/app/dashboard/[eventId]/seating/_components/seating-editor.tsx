@@ -72,7 +72,7 @@ import {
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useCloseOutside } from './close-outside';
-import { ChairMark, ContextDock, ShapeGlyph, ShapePicker, styleWord, type DockEdge } from './seating-context-dock';
+import { ChairGlyph, ChairMark, ContextDock, ShapeGlyph, ShapePicker, styleWord, type DockEdge } from './seating-context-dock';
 import { DayOfEditingBanner } from './day-of-editing-banner';
 import { theDayIsOpenAt, theDayWhenKey, type TheDayInstants, type TheDayWhen } from '@/lib/event-clock';
 import {
@@ -160,6 +160,7 @@ import { KIND_ROW_PREFIX, TABLE_KIND_CHOICES, kindFromRowKey, tableKindButtonWor
 // 🪑⚙ Tables, chairs, the room box and the wall rule come from the ONE seat-plan engine the supplier's Spaces uses too
 // (DECISION_LOG 2026-11-20, "ONE SEAT-PLAN ENGINE FOR THE COUPLE AND THE SUPPLIER").
 import {
+  CHAIR_BOX_M,
   CHAIR_PX,
   TABLE_FOOTPRINT_M,
   defaultTablePosition,
@@ -188,6 +189,10 @@ import {
   type TableType,
   nearestWall,
   fitRoom,
+  openRoom,
+  chairsShowAt,
+  TABLE_NUMBER_M,
+  TABLE_COUNT_M,
   planRoomWords,
   seatingBoxPct,
   seatingJoinRow,
@@ -1152,6 +1157,16 @@ export function SeatingEditor({
   const pinchRef = useRef<{ dist: number; zoom: number; wx: number; wy: number } | null>(null);
   const [detail, setDetail] = useState(true);
   const detailRef = useRef(true);
+  /* 🪑 The table's real shape and its chairs are drawn from `CHAIRS_AT` (a chair at least `CHAIR_MIN_PX` on screen),
+     the names only from `DETAIL_AT` — two flips, each changing rarely. */
+  const [chairsOn, setChairsOn] = useState(true);
+  const chairsOnRef = useRef(true);
+  /* 🔍 THE VIEW EACH STEP WAS LEFT ON (seat plan BUILD-PLAN § 4 row 7): moving Room → Tables → People and back in one
+     visit finds each step where the person left it. `auto` = the plan's own opening view, worked out again when the
+     floor's box changes; a view the person made (a pinch, a pan, −/+, Fit) is kept as it is. Not kept across reloads. */
+  const viewMemoRef = useRef<Record<string, { z: number; p: { x: number; y: number }; auto: boolean }>>({});
+  const viewKeyRef = useRef('plan');
+  const autoViewRef = useRef(false);
   const [search, setSearch] = useState('');
   const [onlyUnseated, setOnlyUnseated] = useState(false);
   const [hiddenGroups, setHiddenGroups] = useState<Set<string>>(new Set());
@@ -1306,6 +1321,8 @@ export function SeatingEditor({
     openingStep({ roomSet: Boolean(floorPlan?.venue_width_m && floorPlan?.venue_length_m), tables: tables.length }),
   );
   const [stepNote, setStepNote] = useState<{ text: string; go: SeatStep | '2d'; button: string } | null>(null);
+  const viewKey = stepsOn ? seatStep : 'plan';
+  viewKeyRef.current = viewKey;
   /** A press on the plan in the wrong step: refused, with where to go. True = the press may go on. */
   const stepLets = (kind: SeatPressKind): boolean => {
     if (!stepsOn) return true;
@@ -3928,15 +3945,15 @@ export function SeatingEditor({
   const ZOOM_MIN = 0.1; // low enough that Fit frames even a large free auto-grow board
   // Owner 2026-10-30, "make it zoom a bit more so the names on the seats are normal font size": the closest zoom
   // is where every table's seat names read at body size on THIS canvas (a fixed 2.6 left them ~5 px on a phone).
-  zoomMaxRef.current = planMaxZoom(
-    metricPpm
-      ? tables.map(
-          (t) =>
-            (rowFootprintM(t) * metricPpm) /
-            rowGeometry(t, t.link_group_id != null).box.w,
-        )
-      : [],
-  );
+  // Each table's drawn scale at zoom 1, chairs drawn (on-screen px per geometry px) — what the render scales it by.
+  const tableScalesAt1 = metricPpm
+    ? tables.map((t) => (rowFootprintM(t) * metricPpm) / rowGeometry(t, t.link_group_id != null).box.w)
+    : [];
+  zoomMaxRef.current = planMaxZoom(tableScalesAt1);
+  /* 🪑 CHAIRS SHOW WHILE A CHAIR CAN BE SEEN (owner 3 Dec, *"the tables and chairs do not show. i just see circles and
+     squares on the seat 2d"*): measured, not a fixed zoom — from where every table's chair is `CHAIR_MIN_PX` on screen
+     (`chairsShowAt`, the shared core). Below it a table is a puck. */
+  const CHAIRS_AT = chairsShowAt(tableScalesAt1);
   /* 🔍 NAMES COME ON A TAP UNTIL THEY CAN BE READ (owner 2026-11-20, drawing § 5; the fault, live at 375: the draft's
      names were microscopic). The chairs and their names were drawn from a fixed zoom (0.72), whatever size that left
      them on THIS screen. In Guests they are drawn only once a name is at least `NAME_READABLE_PX` tall on screen;
@@ -3960,10 +3977,16 @@ export function SeatingEditor({
       // 📐 The zoom, published for what must keep its on-screen size inside the world (the wall grips' 44 px press).
       worldRef.current.style.setProperty('--seat-zoom', String(z));
     }
+    viewMemoRef.current[viewKeyRef.current] = { z, p, auto: autoViewRef.current };
     const nd = z >= DETAIL_AT;
     if (nd !== detailRef.current) {
       detailRef.current = nd;
       setDetail(nd);
+    }
+    const nc = nd || z >= CHAIRS_AT;
+    if (nc !== chairsOnRef.current) {
+      chairsOnRef.current = nc;
+      setChairsOn(nc);
     }
   };
 
@@ -5397,12 +5420,14 @@ export function SeatingEditor({
      tray and the thumb row (`--sn-thumb-room`, less the dock the cell already stops at: the zoom stack's own footing).
      What stands BEYOND a wall stays in view too (a table dragged past one, the cocktail area docked outside).
      🔒 the-floor-fits-the-room.test.ts */
-  const fitView = () => {
+  /** The room as Fit and the opening view read it: the floor's box, what covers its edges, and what stands past a wall. */
+  const roomFrame = () => {
     const canvasEl = canvasRef.current;
     // 📐 Fit in layout pixels (`layoutRectOf`): a pan worked out from a still-zooming box lands off the room.
     const rect = canvasEl ? layoutRectOf(canvasEl) : null;
-    if (!canvasEl || !rect || rect.width === 0) return;
+    if (!canvasEl || !rect || rect.width === 0) return null;
     const also: Array<{ minX: number; minY: number; maxX: number; maxY: number }> = [];
+    const shortSidesM: number[] = [];
     tables.forEach((t, i) => {
       const pos = positions[t.table_id] ?? defaultGrid(i, tables.length, !venueScaled);
       const geo = rowGeometry(t);
@@ -5410,7 +5435,9 @@ export function SeatingEditor({
       const cx = (pos.x / 100) * rect.width;
       const cy = (pos.y / 100) * rect.height;
       also.push({ minX: cx - (geo.box.w * s) / 2, maxX: cx + (geo.box.w * s) / 2, minY: cy - (geo.box.h * s) / 2, maxY: cy + (geo.box.h * s) / 2 });
+      shortSidesM.push((rowFootprintM(t) * Math.min(geo.box.w, geo.box.h)) / geo.box.w);
     });
+    const tableBoxes = also.slice();
     if (cocktail.enabled) {
       also.push({
         minX: ((cocktail.x - cocktail.w / 2) / 100) * rect.width,
@@ -5422,7 +5449,7 @@ export function SeatingEditor({
     const region = regionRef.current;
     const cell = inGuests && regionRef.current ? layoutRectOf(regionRef.current, canvasEl) : null;
     const px = (name: string) => (region ? parseFloat(getComputedStyle(region).getPropertyValue(name)) || 0 : 0);
-    const v = fitRoom({
+    const fit: Parameters<typeof fitRoom>[0] = {
       room: { left: cell ? rect.left - cell.left : 0, top: cell ? rect.top - cell.top : 0, width: rect.width, height: rect.height },
       cell: cell && cell.width > 0 ? { width: cell.width, height: cell.height } : { width: rect.width, height: rect.height },
       inset: cell ? { top: px('--gs-stick-h'), bottom: Math.max(0, px('--sn-thumb-room') - px('--sn-bottomdock-h')) } : undefined,
@@ -5430,8 +5457,60 @@ export function SeatingEditor({
       minZoom: ZOOM_MIN,
       // Fit opens no closer than it always did — only a pinch / + goes past the old cap (#7060).
       maxZoom: Math.min(PLAN_ZOOM_MAX_FLOOR, zoomMaxRef.current),
-    });
+    };
+    return { rect, fit, tableBoxes, shortSidesM };
+  };
+  const fitView = () => {
+    const frame = roomFrame();
+    if (!frame) return;
+    const v = fitRoom(frame.fit);
     applyView(v.zoom, { x: v.x, y: v.y });
+    bumpOverlay((n) => n + 1);
+  };
+  /** A sized room outside Guests opens on its overview: the room at zoom 1, zoomed out by what its wall labels need. */
+  const overviewView = () => {
+    const canvas = canvasRef.current;
+    const world = worldRef.current;
+    if (!canvas || !world) return;
+    applyView(1, { x: 0, y: 0 });
+    const box = canvas.getBoundingClientRect();
+    const z = roomOverviewZoom(box, [...world.querySelectorAll('*')].map((el) => el.getBoundingClientRect()));
+    applyView(z, { x: (box.width * (1 - z)) / 2, y: (box.height * (1 - z)) / 2 });
+  };
+
+  /* 🔍 THE PLAN OPENS READABLE, NEAR THE STAGE (seat plan BUILD-PLAN § 2 "Zoom" · § 4 row 7; ruling (8) of DECISION_LOG
+     2026-12-02 "THE SEAT PLAN IS ONE ROOM IN THREE STEPS"; the fault, live at 375: the plan opened fitted, a table a few
+     pixels wide). Every way the plan opens comes here — each step, a phone, an iPad, a desktop, a shop's Spaces. The
+     shared core decides (`openRoom`): the readable scale measured on the screen, centred on the stage (the tables'
+     middle with none, a hall's Spaces has none), never closer than readable and never farther than Fit; a room that
+     already fits readably, or holds no table, opens fitted exactly as Fit draws it. A step the person already moved
+     on in this visit opens where they left it. It lands at once — no long zoom (read moves, do stays still).
+     🔒 lib/seat-plan-engine/the-plan-opens-readable.test.ts */
+  const openView = () => {
+    const kept = viewMemoRef.current[viewKeyRef.current];
+    if (kept && !kept.auto) {
+      applyView(kept.z, kept.p);
+      bumpOverlay((n) => n + 1);
+      return;
+    }
+    const frame = roomFrame();
+    if (!frame) return;
+    const { rect } = frame;
+    const v = openRoom({
+      ...frame.fit,
+      ppm: rect.width / roomM.w,
+      tableShortSidesM: frame.shortSidesM,
+      focus: isVenue ? null : { x: (stage.x / 100) * rect.width, y: (stage.y / 100) * rect.height },
+      tables: frame.tableBoxes,
+    });
+    autoViewRef.current = true;
+    try {
+      if (!v.fitted) applyView(v.zoom, { x: v.x, y: v.y });
+      else if (venueScaled && !inGuests) overviewView();
+      else applyView(v.zoom, { x: v.x, y: v.y });
+    } finally {
+      autoViewRef.current = false;
+    }
     bumpOverlay((n) => n + 1);
   };
 
@@ -5462,16 +5541,8 @@ export function SeatingEditor({
      to measure. */
   useEffect(() => {
     if (!venueScaled || view !== 'plan') return;
-    const frame = requestAnimationFrame(() => {
-      const canvas = canvasRef.current;
-      const world = worldRef.current;
-      if (!canvas || !world) return;
-      if (inGuests) return fitViewRef.current(); // Guests: Fit is the whole room, clear of the pinned row and the thumb row
-      applyView(1, { x: 0, y: 0 });
-      const box = canvas.getBoundingClientRect();
-      const z = roomOverviewZoom(box, [...world.querySelectorAll('*')].map((el) => el.getBoundingClientRect()));
-      applyView(z, { x: (box.width * (1 - z)) / 2, y: (box.height * (1 - z)) / 2 });
-    });
+    // Readable near the stage; a room that fits readably opens on its overview (Guests: Fit, clear of the chrome).
+    const frame = requestAnimationFrame(() => openViewRef.current());
     return () => cancelAnimationFrame(frame);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [venueScaled, view]);
@@ -5491,8 +5562,10 @@ export function SeatingEditor({
       return;
     }
     if (prevFreeCountRef.current !== tables.length) {
+      const opening = prevFreeCountRef.current === -1;
       prevFreeCountRef.current = tables.length;
-      fitView();
+      if (opening) openView();
+      else fitView();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tables.length, venueScaled, view]);
@@ -5652,11 +5725,20 @@ export function SeatingEditor({
   // Re-fit whenever the region size changes (mount + every resize).
   const fitViewRef = useRef<() => void>(() => {});
   fitViewRef.current = fitView;
+  const openViewRef = useRef<() => void>(() => {});
+  openViewRef.current = openView;
   useEffect(() => {
     if (view !== 'plan' || region.w === 0) return;
-    fitViewRef.current();
+    openViewRef.current();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [region.w, region.h, view]);
+  // 🔍 A step opens where the person left it in this visit, else readable near the stage.
+  useEffect(() => {
+    if (view !== 'plan') return;
+    const f = requestAnimationFrame(() => openViewRef.current());
+    return () => cancelAnimationFrame(f);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the step, never every render
+  }, [viewKey]);
   // To-scale letterbox box: the largest room-aspect rectangle that fits the
   // measured cell. GUN B (Sync verdict 2026-07-16 · § 2): the FREE board now
   // letterboxes to the DEFAULT 20×30 aspect exactly like a sized room — so the
@@ -7506,6 +7588,7 @@ export function SeatingEditor({
      settles (the head, the tools and the sheet arrive after the first frame), until the couple moves
      the view themselves (the zoom or pan then differs from the last fit, and it is left alone). */
   const studioFitRef = useRef<{ z: number; x: number; y: number } | null>(null);
+  const addSeenRef = useRef(false);
   useEffect(() => {
     if (!studioSeat || view !== 'plan') return;
     const region = regionRef.current;
@@ -7520,14 +7603,7 @@ export function SeatingEditor({
         const canvas = canvasRef.current;
         const world = worldRef.current;
         if (!canvas || !world) return;
-        if (venueScaled && !inGuests) {
-          applyView(1, { x: 0, y: 0 });
-          const box = canvas.getBoundingClientRect();
-          const z = roomOverviewZoom(box, [...world.querySelectorAll('*')].map((el) => el.getBoundingClientRect()));
-          applyView(z, { x: (box.width * (1 - z)) / 2, y: (box.height * (1 - z)) / 2 });
-        } else {
-          fitView();
-        }
+        openView();
         studioFitRef.current = { z: zoomRef.current, x: panRef.current.x, y: panRef.current.y };
       });
     };
@@ -7545,7 +7621,11 @@ export function SeatingEditor({
   useEffect(() => {
     if (!inGuests || view !== 'plan') return;
     const t = setTimeout(() => {
-      fitViewRef.current();
+      // 🔍 The first pass is the plan opening (readable near the stage); every later add or draft shows the room.
+      if (!addSeenRef.current) {
+        addSeenRef.current = true;
+        openViewRef.current();
+      } else fitViewRef.current();
       studioFitRef.current = { z: zoomRef.current, x: panRef.current.x, y: panRef.current.y };
     }, 80);
     return () => clearTimeout(t);
@@ -10892,9 +10972,12 @@ export function SeatingEditor({
               : null;
             // 🪑 A serpentine of many pieces keeps its curved band zoomed out too: one curved table with one number,
             // never a stack of cards (seat plan BUILD-PLAN § 4 row 5).
-            const showRibbon = ribbonPath !== null && (detail || (!!serpUnit && serpUnit.members.length > 1));
-            /** 🔍 Zoomed out in Guests: the table is its number and a ring that fills (drawing § 5). */
+            const showRibbon = ribbonPath !== null && (chairsOn || (!!serpUnit && serpUnit.members.length > 1));
+            /** 🔍 Zoomed out in Guests: the table is its number and how full it is (drawing § 5) — on the drawn table, with
+             *  its chairs, while a chair can be seen; a ring that fills only once it is a puck. */
             const farLook = inGuests && !detail;
+            /** 🪑 The drawing's number and count, in metres (`TABLE_NUMBER_M` · `TABLE_COUNT_M`), in this table's pixels. */
+            const pxPerM = geo.box.w / rowFootprintM(t);
             // To-scale factor: render the table at its true footprint relative
             // to the room. GUN B (Sync verdict 2026-07-16): metric on BOTH boards
             // — the free board now scales against the 20×30 box exactly like a
@@ -10902,7 +10985,7 @@ export function SeatingEditor({
             // canvasW === 0 first paint.)
             const tableScale = metricPpm
               ? (rowFootprintM(t) * metricPpm) /
-                (detail ? geo.box.w : geo.hub.w + 12)
+                (chairsOn ? geo.box.w : geo.hub.w + 12)
               : 1;
 
             return (
@@ -10918,8 +11001,8 @@ export function SeatingEditor({
                 style={{
                   left: `${pos.x}%`,
                   top: `${pos.y}%`,
-                  width: detail ? geo.box.w : geo.hub.w + 12,
-                  height: detail ? geo.box.h : geo.hub.h + 12,
+                  width: chairsOn ? geo.box.w : geo.hub.w + 12,
+                  height: chairsOn ? geo.box.h : geo.hub.h + 12,
                   transform: `translate(-50%, -50%) scale(${tableScale})`,
                   transition: dragging
                     ? 'none'
@@ -11012,7 +11095,33 @@ export function SeatingEditor({
                   </svg>
                 ) : null}
 
-                {/* chairs — only at detail zoom; pucks when zoomed out */}
+                {/* 🪑 chairs while they can be seen — ONE picture per table until the names print (no press, no name:
+                    a pan or a pinch moves one transform, and 40 tables are 40 small SVGs, not 400 buttons) — then every
+                    chair is its own press with its guest. Pucks only once a chair would be a speck (`CHAIRS_AT`). */}
+                {chairsOn && !detail ? (
+                  <svg
+                    aria-hidden
+                    data-plan-chairs={t.table_id}
+                    className="pointer-events-none absolute inset-0 h-full w-full overflow-visible text-ink/50"
+                    viewBox={`0 0 ${geo.box.w} ${geo.box.h}`}
+                  >
+                    {geo.seats.map((s0, i) => {
+                      if (removed.has(i)) return null;
+                      const s = rot ? rotatePoint(s0, rot) : s0;
+                      const occupant = occ[i] ?? null;
+                      return (
+                        <ChairGlyph
+                          key={i}
+                          x={geo.box.w / 2 + s.x}
+                          y={geo.box.h / 2 + s.y}
+                          scale={CHAIR_PX / CHAIR_BOX_M}
+                          backDeg={chairBackDeg(geo, s0) + rot}
+                          taken={occupant ? colorFor(occupant) : null}
+                        />
+                      );
+                    })}
+                  </svg>
+                ) : null}
                 {detail
                   ? geo.seats.map((s0, i) => {
                   const s = rot ? rotatePoint(s0, rot) : s0;
@@ -11164,10 +11273,10 @@ export function SeatingEditor({
                     <KindMark kind={kindOf(t)} />
                     {farLook ? (
                       <>
-                        <span className="font-bold leading-none text-ink" style={{ fontSize: Math.round(geo.hub.h * 0.4) }} data-plan-table-num="">
+                        <span className="font-bold leading-none text-ink" style={{ fontSize: chairsOn ? Math.round(TABLE_NUMBER_M * pxPerM) : Math.round(geo.hub.h * 0.4) }} data-plan-table-num="">
                           {num || '·'}
                         </span>
-                        <span className="mt-[3%] whitespace-nowrap leading-none text-ink/70" style={{ fontSize: Math.max(8, Math.round(geo.hub.h * 0.15)) }}>
+                        <span className="mt-[3%] whitespace-nowrap leading-none text-ink/70" style={{ fontSize: chairsOn ? Math.round(TABLE_COUNT_M * pxPerM) : Math.max(8, Math.round(geo.hub.h * 0.15)) }} data-plan-table-count="">
                           {formatCount(shownFilled)} of {formatCount(shownCap)}
                         </span>
                       </>
@@ -11200,7 +11309,7 @@ export function SeatingEditor({
                     }}
                   >
                     {/* 🧺 The cloth (2 Dec 2026 drawing): a faint line inset from the table top's edge. */}
-                    {farLook ? null : (
+                    {farLook && !chairsOn ? null : (
                       <span
                         aria-hidden
                         data-table-cloth=""
@@ -11216,10 +11325,10 @@ export function SeatingEditor({
                       {farLook ? (
                         <>
                           {/* Zoomed out, the number is what is read — sized to the table, not to the zoom. */}
-                          <span className="font-bold leading-none text-ink" style={{ fontSize: Math.round(geo.hub.h * 0.4) }} data-plan-table-num="">
+                          <span className="font-bold leading-none text-ink" style={{ fontSize: chairsOn ? Math.round(TABLE_NUMBER_M * pxPerM) : Math.round(geo.hub.h * 0.4) }} data-plan-table-num="">
                             {num || '·'}
                           </span>
-                          <span className="mt-[3%] leading-none text-ink/70" style={{ fontSize: Math.max(8, Math.round(geo.hub.h * 0.15)) }}>
+                          <span className="mt-[3%] whitespace-nowrap leading-none text-ink/70" style={{ fontSize: chairsOn ? Math.round(TABLE_COUNT_M * pxPerM) : Math.max(8, Math.round(geo.hub.h * 0.15)) }} data-plan-table-count="">
                             {formatCount(shownFilled)} of {formatCount(shownCap)}
                           </span>
                         </>
@@ -11232,7 +11341,7 @@ export function SeatingEditor({
                         </>
                       )}
                     </div>
-                    {farLook ? <TableFillRing round={geo.hub.shape === 'round'} w={geo.hub.w} h={geo.hub.h} radius={geo.hub.radius} filled={shownFilled} of={shownCap} /> : null}
+                    {farLook && !chairsOn ? <TableFillRing round={geo.hub.shape === 'round'} w={geo.hub.w} h={geo.hub.h} radius={geo.hub.radius} filled={shownFilled} of={shownCap} /> : null}
                   </button>
                 )}
               </div>

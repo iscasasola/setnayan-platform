@@ -169,6 +169,7 @@ import {
   chairBackDeg,
   TABLE_TYPE_CATALOG,
   TABLE_TYPE_LABEL,
+  TABLE_SHAPE_WORD,
   shapeHintFor,
   tableGeometry,
   rowGeometry,
@@ -1223,7 +1224,15 @@ export function SeatingEditor({
   // declared here, fed into the hook, then refreshed by the effect after the
   // presence peer list resolves below — breaking the lock↔presence data cycle.
   const [liveHolderHeartbeatAt, setLiveHolderHeartbeatAt] = useState<string | null>(null);
-  const lock = useSeatingLock(eventId, me.name, liveHolderHeartbeatAt);
+  /* 🗑 Table deletes waiting out their Undo window still need the lock: written before it is given back (Done, leaving). */
+  const heldDeleteFlushes = useRef<Set<() => Promise<void>>>(new Set());
+  const lock = useSeatingLock(eventId, me.name, liveHolderHeartbeatAt, {
+    beforeRelease: () => {
+      const waiting = [...heldDeleteFlushes.current];
+      heldDeleteFlushes.current.clear();
+      return Promise.all(waiting.map((flush) => flush()));
+    },
+  });
   /* 🧪 The lab's stand-ins for the floor's four writes (null in the app — `seat-floor-writes.ts`). With them the lab
      edits its fixture floor in memory, so it holds Edit without a lock. */
   const floorWrites = useSeatFloorWrites();
@@ -1767,7 +1776,7 @@ export function SeatingEditor({
         }
         return next;
       });
-    deleteWithUndo({
+    const { flush } = deleteWithUndo({
       label: `${label} deleted`,
       hide: () => hold(true),
       restore: () => hold(false),
@@ -1786,6 +1795,8 @@ export function SeatingEditor({
       },
       failed: `Couldn’t delete ${label}. It’s back — try again.`,
     });
+    // A flush after the write (or an Undo) is a no-op — `deleteWithUndo` runs each once.
+    heldDeleteFlushes.current.add(flush);
   };
   const removeTable = (tableId: string) =>
     removeTables([tableId], shownNames.get(tableId) ?? 'The table');
@@ -3246,12 +3257,30 @@ export function SeatingEditor({
   //    the status line with Undo — ONE step back. ─────────────────────────────────────────────────────────────────────
   const counterFor = (t: EventTableRow) => {
     const cap = sanitizeCapacity(t.capacity);
-    return seatCounter({ capacity: cap, removed: removedSeatSet(t.removed_seats, cap), occupied: occupantsFor(t).map((g) => g !== null) });
+    const occ = occupantsFor(t);
+    return seatCounter({
+      capacity: cap,
+      removed: removedSeatSet(t.removed_seats, cap),
+      occupied: occ.map((g) => g !== null),
+      locked: occ.map((g) => g?.seat_locked === true),
+    });
   };
   const decSeat = (t: EventTableRow) => {
     if (!canEdit) return;
-    const seat = counterFor(t).less;
+    const c = counterFor(t);
+    const seat = c.less;
     if (seat === null) return; // every remaining chair is occupied
+    /* ⬇ MOVE THEM DOWN (owner 4 Dec 2026): the guest in the top chair moves into the highest empty one FIRST, and the
+       chair goes only once that move is saved — a refused move leaves the table as it was, never a guest on a gone chair. */
+    const mover = c.moveDown ? occupantsFor(t)[c.moveDown.from] : null;
+    if (c.moveDown && mover) {
+      seatGuestHere(t, mover.guest_id, c.moveDown.to, [], (landed) => {
+        if (!landed) return;
+        toggleSeat(t.table_id, seat, true);
+        setSeatNotice({ tableId: t.table_id, seat, removed: true });
+      });
+      return;
+    }
     toggleSeat(t.table_id, seat, true);
     setSeatNotice({ tableId: t.table_id, seat, removed: true });
   };
@@ -3799,7 +3828,12 @@ export function SeatingEditor({
   const onHubPointerDown = (t: EventTableRow) => (e: React.PointerEvent) => {
     // View-only (a peer holds the editor lock): no drag, no seating. Let the
     // event bubble so the canvas can still pan/zoom for inspection.
-    if (stepsOn && seatStep !== 'tables' && !pickedId && !pickedGroupId) return; // the tap says where to go (runTap)
+    if (stepsOn && seatStep !== 'tables' && !pickedId && !pickedGroupId) {
+      // The tap says where to go (runTap) — remembered here, because a computer's table never gets `onTapDown` (its press
+      // is this one), so without it a click on a table in the People step opened nothing (walkthrough PR #8695, 3 Dec).
+      tapRef.current = { kind: 'table', id: t.table_id, sx: e.clientX, sy: e.clientY };
+      return;
+    }
     if (!touchTakes()) return;
     if (pickedGroupId) {
       // A group is picked → pressing the hub seats the whole group here.
@@ -5822,8 +5856,9 @@ export function SeatingEditor({
     const unit = displayUnits.find((u) => u.members.some((m) => m.table_id === tableId));
     onSelectView('list');
     if (!unit) return;
-    setFaceOpen((c) => (c.has(unit.key) ? c : new Set([...c, unit.key])));
-    requestAnimationFrame(() => document.querySelector(`[data-seat-card="${CSS.escape(unit.key)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+    // The list is drawn on the next frame; ONE key added to `faceOpen` then RAISES that table's sheet (`SeatList`'s
+    // doorbell) — added at once, the list mounted already holding it and nothing rose (walkthrough PR #8695, 3 Dec).
+    requestAnimationFrame(() => requestAnimationFrame(() => setFaceOpen(new Set([unit.key]))));
   };
   /** 🪜 Pick a step. List lives only in People, so leaving People on List lands on 2D; nothing picked is carried over. */
   const goStep = (to: SeatStep) => {
@@ -6210,7 +6245,7 @@ export function SeatingEditor({
                             {formatCount(filled)}/{formatCount(cap)} {cap === 1 ? 'seat' : 'seats'} ·{' '}
                             {u.members.length > 1
                               ? `${u.members.length} tables joined`
-                              : TABLE_TYPE_LABEL[u.lead.table_type]}
+                              : TABLE_SHAPE_WORD[u.lead.table_type]}
                           </>
                         )}
                       </span>
@@ -7654,9 +7689,9 @@ export function SeatingEditor({
           if (serp && serp.members.length > 1) {
             if (serp.lead.table_id !== t.table_id) return [];
             const seated = serp.members.reduce((n, m) => n + seatedAt(m.table_id), 0);
-            return [{ id: t.table_id, label: nameOf(t), shape: TABLE_TYPE_LABEL[t.table_type], seated, seats: serp.capacity }];
+            return [{ id: t.table_id, label: nameOf(t), shape: TABLE_SHAPE_WORD[t.table_type], seated, seats: serp.capacity }];
           }
-          return [{ id: t.table_id, label: nameOf(t), shape: TABLE_TYPE_LABEL[t.table_type], seated: seatedAt(t.table_id), seats: effectiveCapacity(t.capacity, t.removed_seats) }];
+          return [{ id: t.table_id, label: nameOf(t), shape: TABLE_SHAPE_WORD[t.table_type], seated: seatedAt(t.table_id), seats: effectiveCapacity(t.capacity, t.removed_seats) }];
         }),
         dance: dance.enabled,
         entrance: { enabled: entrance.enabled, walkThrough: entrance.kind === 'tunnel' },
@@ -8466,7 +8501,9 @@ export function SeatingEditor({
           const removed = removedSeatSet(m.removed_seats, m.capacity);
           return occupantsFor(m).flatMap((g, i) => (removed.has(i) ? [] : [{ tableId: m.table_id, seat: i, guest: g ? faceOf(g) : null }]));
         });
-        return { key: u.key, label: u.label, seated: seats.filter((x) => x.guest).length, capacity: seats.length, seats, vip: u.members.some((m) => m.is_vip === true), kindLine: tableKindCardLine(u.lead) };
+        // The name the table SHOWS (`nameOf`, its auto name) — the side list and 2D say "Barkada", so its card and sheet do
+        // too, not the stored "Table 2" (walkthrough PR #8695, 3 Dec). A joined set keeps its set's name.
+        return { key: u.key, label: u.members.length > 1 ? u.label : nameOf(u.lead), seated: seats.filter((x) => x.guest).length, capacity: seats.length, seats, vip: u.members.some((m) => m.is_vip === true), kindLine: tableKindCardLine(u.lead) };
       })
     : [];
   /* ✋ A guest let go on a seat row, or "To seat" (`planSeatDrop`, the ONE answer the drag and "tap · move" share): the
@@ -8849,7 +8886,7 @@ export function SeatingEditor({
           onPick={(k) => {
             if (canEdit) changeStyle(m, k as TableType);
           }}
-          buttonText={TABLE_TYPE_LABEL[m.table_type]}
+          buttonText={TABLE_SHAPE_WORD[m.table_type]}
           dataAttr="data-seat-list-type"
           compact
           className="shrink-0 border border-ink/15"
@@ -11497,7 +11534,7 @@ export function SeatingEditor({
                             <span className="block text-xs text-ink/70">
                               {u.members.length > 1
                                 ? `${u.members.length} tables joined`
-                                : TABLE_TYPE_LABEL[u.lead.table_type]}
+                                : TABLE_SHAPE_WORD[u.lead.table_type]}
                             </span>
                           </span>
                           <Badge tone={full ? 'ok' : 'quiet'}>

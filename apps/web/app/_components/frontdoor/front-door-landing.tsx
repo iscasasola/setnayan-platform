@@ -35,6 +35,7 @@
  */
 import type { CSSProperties, ReactNode } from 'react';
 import Link from 'next/link';
+import { FREE_EVENT_NAME } from '@/lib/event-plans';
 
 import { marketingPhoto, marketingSmallPhoto } from '@/lib/front-page-photos';
 import {
@@ -461,10 +462,11 @@ export function FrontDoorLanding({
           </h2>
         </div>
         <details className="fl-all">
-          <summary>{planCount === 1 && pricesRead ? 'See the Free plan' : planCount === 1 ? 'See the plans' : `See the ${PLAN_COUNT_WORD[planCount] ?? formatCount(planCount)} plans`}</summary>
+          <summary>{planCount === 1 && pricesRead ? `See the ${FREE_EVENT_NAME} plan` : planCount === 1 ? 'See the plans' : `See the ${PLAN_COUNT_WORD[planCount] ?? formatCount(planCount)} plans`}</summary>
           <div className="fl-list">
+            {/* 🏷 The free level's one name (owner 3 Dec 2026: Free Event · Event Plus · Event Pro · Event Ultra). */}
             <PlanRow
-              name="Free"
+              name={FREE_EVENT_NAME}
               price={<span className="fl-pp">₱0</span>}
               one="Everything you need to run your event. For everybody."
               items={[

@@ -14,6 +14,14 @@
 export const PLAN_PRICE_CODES = { plus: 'EVENT_PLUS', pro: 'COUPLE_WEBSITE_PRO', ultra: 'EVENT_ULTRA' } as const;
 
 /**
+ * 🏷 THE FREE LEVEL'S NAME (owner 3 Dec 2026, DECISION_LOG "OWNER — TODAY, PLANNED SIMPLY": *"Free Event if they have not
+ * purchased an event Plan"*). The couples' levels read Free Event · Event Plus · Event Pro · Event Ultra — on Today's
+ * plan fact, on the plan screen (Event services) and on /pricing, all from this one word.
+ * 🔒 lib/today-glance.test.ts
+ */
+export const FREE_EVENT_NAME = 'Free Event';
+
+/**
  * 📌 WHAT COVERS THE EVENT'S PLAN ON "ORDERS AND RECEIPTS" (L5 · C10). Read by `readEventPlanCoverage`
  * (lib/event-services.server.ts) through the same ownership chain the gates use, so this page and the gates agree:
  *

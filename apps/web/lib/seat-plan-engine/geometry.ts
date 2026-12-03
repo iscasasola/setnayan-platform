@@ -65,6 +65,13 @@ export const TABLE_TYPE_LABEL: Record<TableType, string> = Object.fromEntries(
   TABLE_TYPE_CATALOG.map((t) => [t.type, t.label]),
 ) as Record<TableType, string>;
 
+/** The shape alone — "Round", "Long banquet" — for a table that is already placed: its own seat count is beside it
+ *  (the stepper, "3/3 seats"), so the type's default "(10 seats)" on a 4-seat table was a second, wrong number
+ *  (walkthrough PR #8695, 3 Dec). The picker's options keep the full label: there it names what a new pick gives. */
+export const TABLE_SHAPE_WORD: Record<TableType, string> = Object.fromEntries(
+  TABLE_TYPE_CATALOG.map((t) => [t.type, t.label.replace(/\s*\(.*\)$/, '')]),
+) as Record<TableType, string>;
+
 // Real-world footprint WIDTH (metres) of each table type including its ring of
 // chairs — maps onto tableGeometry().box.w so the editor can scale a table to
 // true size relative to the venue. Standard event-industry dimensions: round

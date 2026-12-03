@@ -74,7 +74,8 @@ test('the Home header is drawn from it, and the page reads it from the PUBLISHED
   assert.match(first, /<HomeCoverBand cover=\{cover\} ground=\{ground\} settingsFor=\{eventSettings \|\| helperSettings \? eventId : undefined\} settingsHelper=\{!eventSettings && helperSettings\} settingsRows=\{eventSettingsRows\} settingsLink=\{eventSettingsLink\}\s/);
   // 🎴 The event card (Home redraw 2026-11-02) carried the countdown and Now; since 1 Dec 2026 (simpler event dashboard,
   // drawing T1) the same band carries the ONE number line instead — days · coming · to pay, from the one reader.
-  assert.match(first, /settingsLink=\{eventSettingsLink\}\s+numbers=\{eventTodayNumbers\(control\)\}/);
+  // Since 3 Dec 2026 ("TODAY, PLANNED SIMPLY") the line is the five-fact panel: the second row's facts ride in beside it.
+  assert.match(first, /settingsLink=\{eventSettingsLink\}\s+facts=\{eventTodayPlanFacts\(control, plan\)\}\s+numbers=\{eventTodayNumbers\(control\)\}/);
   const card = stripComments(readFileSync(join(__dirname, '../app/dashboard/[eventId]/_components/home-cover-band.tsx'), 'utf8'));
   assert.match(card, /data-home-cover=\{ground\?\.kind \?\? 'colour'\}/);
   assert.match(card, /style=\{\{ background: ground\.scrim \}\}/, 'the picture has no veil under the words');

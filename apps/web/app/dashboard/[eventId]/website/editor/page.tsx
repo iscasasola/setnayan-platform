@@ -195,7 +195,7 @@ export default async function WebsiteEditorPage({
   searchParams,
 }: {
   params: Promise<{ eventId: string }>;
-  searchParams: Promise<{ open?: string; pin?: string; maker?: string; scene?: string; chain?: string; draft_error?: string }>;
+  searchParams: Promise<{ open?: string; pin?: string; maker?: string; scene?: string; chain?: string; draft_error?: string; add?: string }>;
 }) {
   const { eventId } = await params;
   const {
@@ -205,6 +205,7 @@ export default async function WebsiteEditorPage({
     scene: sceneParam,
     chain: chainParam,
     draft_error: draftError,
+    add: addParam,
   } = await searchParams;
   const user = await getCurrentUser();
   if (!user) redirect('/login');
@@ -1711,7 +1712,8 @@ export default async function WebsiteEditorPage({
         /* 🎟 The Reveal panel's `ownsPro` is the OPENINGS' (gate 1) — every ◆ it draws is an opening's. */
         reveal: <MakerRevealPanel eventId={eventId} ownsPro={ownsOpenings} storeShell={storeShell} proShell={proShell} part="settings" />,
         'reveal-options': <MakerRevealPanel eventId={eventId} ownsPro={ownsOpenings} storeShell={storeShell} proShell={proShell} part="options" />,
-        logo: <MakerLogoPanel eventId={eventId} storeShell={storeShell} proShell={proShell} />,
+        /* ⬆ `?add=image` — the logo sheet's "Upload your own" lands on Add a layer › Image (owner 3 Dec 2026). */
+        logo: <MakerLogoPanel eventId={eventId} storeShell={storeShell} proShell={proShell} add={addParam === 'image' ? 'image' : null} />,
         /* 🪟 STUDIO › LOOK'S SAMPLE SCREEN (owner 2026-10-08, DECISION_LOG "THE LOOK PREVIEW IS A SAMPLE OF WHAT IS
            BEING EDITED"): the header text and the two buttons, on the real background, drawn in the browser — Look
            mounts no guest-page frame. Handed the drafted values this page ALREADY read (no read is added): the look

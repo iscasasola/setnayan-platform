@@ -23,7 +23,7 @@ test('C3 · the one word is credits', () => {
 });
 
 test('C3 · Today’s Event services line counts credits', () => {
-  assert.equal(eventServicesTodayLine({ key: 'free', name: 'Free' }, 1240), 'Free plan · 1,240 credits left');
+  assert.equal(eventServicesTodayLine({ key: 'free', name: 'Free Event' }, 1240), 'Free Event · 1,240 credits left');
   assert.equal(eventServicesTodayLine({ key: 'pro', name: 'Event Pro' }, 1), 'Event Pro · 1 credit left');
   assert.equal(eventServicesTodayLine(null, null), 'Plan: couldn’t read · credits left: couldn’t read');
   assert.equal(creditsLabel(3000), '3,000 credits');

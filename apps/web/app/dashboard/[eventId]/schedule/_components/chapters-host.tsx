@@ -61,11 +61,10 @@ import { PickMenu } from '../../website/editor/_components/pick-menu';
 import { Tip } from './day-ui';
 import { ViewAsMenu } from './schedule-view-as';
 import { ChapterPanesContext, ChaptersContext, useChapters, type ChaptersApi as Api } from './chapters-context';
-import { nextChapterId } from '@/lib/day-list';
 import { saveWhere } from '../../vendors/_components/booked-where';
 import { ReleaseRow, type ReleaseState } from './announce-button';
 import { ChosenRow, FORM_PILL_CLASS, FormRow, FormRows } from '@/app/_components/form-row';
-import { lengthWords } from '@/lib/day-list';
+import { lengthWords, nextChapterId } from '@/lib/day-list';
 import { ChapterDeleteWords, ChapterSheet, DoneWarningBox, LAB_CHAPTER_DOORS, NewChapterSheet, newChapter, realChapterDoors, type ChapterDoors } from './chapter-sheets';
 import { newDoneWarnings, shopNamesOf, timesThatStay, type DoneWarning } from '@/lib/schedule-hand-in-hand';
 import { PeekToast } from '@/app/_components/toast/peek-toast';
@@ -129,7 +128,7 @@ export type TaskWhoList = {
 };
 
 /** "Bituin Catering" → "BC". */
-function initialsOf(name: string): string {
+function twoLetterInitials(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
   return ((words[0]?.[0] ?? '') + (words.length > 1 ? (words[words.length - 1]?.[0] ?? '') : (words[0]?.[1] ?? ''))).toUpperCase();
 }
@@ -1337,7 +1336,7 @@ function ChapterPage({
             {suppliers.map((s) => (
               <li key={s.id} data-chapter-supplier={s.id} className="flex min-h-14 items-center gap-3 border-t border-ink/10 py-2">
                 <span aria-hidden className="grid h-11 w-11 flex-none place-items-center rounded-full bg-ink/[0.05] text-[14px] font-semibold text-ink/65">
-                  {initialsOf(s.name)}
+                  {twoLetterInitials(s.name)}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-[15px] font-semibold text-ink">{s.name}</span>
@@ -1349,7 +1348,7 @@ function ChapterPage({
             {picking.map((s) => (
               <li key={`picking:${s.id}`} data-chapter-supplier-picking={s.id} className="flex min-h-14 items-center gap-3 border-t border-ink/10 py-2">
                 <span aria-hidden className="grid h-11 w-11 flex-none place-items-center rounded-full border border-dashed border-ink/35 text-sn-base font-semibold text-ink/60">
-                  {initialsOf(s.name)}
+                  {twoLetterInitials(s.name)}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sn-lg font-semibold text-ink">{s.name}</span>

@@ -180,7 +180,7 @@ export function NewChapterSheet({
   const [state, setState] = useState<'idle' | 'saving' | 'failed'>('idle');
   // A name is enough: a blank Starts is no time yet (owner 2026-11-01).
   const ready = label.trim().length > 0 && (time === '' || /^\d{2}:\d{2}$/.test(time));
-  const endLength = time && end ? lengthWords(minutesBetween(time, end)) : null;
+  const endLength = time && end ? lengthWords(clockMinutesAcross(time, end)) : null;
   const venueNames = [...new Set(venues.map((v) => v.trim()).filter(Boolean))];
   return (
     <Sheet open onClose={onClose} labelledById={headingId} title="New chapter">
@@ -291,7 +291,8 @@ export function NewChapterSheet({
 const TYPE_A_NAME = '__type__';
 
 /** "23:00" → "01:00" = 120 (an end before its start runs past midnight). */
-function minutesBetween(from: string, to: string): number {
+/** Minutes from one wall-clock "HH:MM" to the next, across midnight (an end at or before the start is the next day). */
+function clockMinutesAcross(from: string, to: string): number {
   const m = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
   const d = (m(to) - m(from) + 1440) % 1440;
   return d === 0 ? 1440 : d;

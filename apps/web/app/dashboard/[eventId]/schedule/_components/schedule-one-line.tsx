@@ -189,7 +189,7 @@ export function ScheduleOneLine({
   const chapterPane = panes?.chapter ?? null;
   const phoneChapter = Boolean(chapterPane && panes?.picked);
 
-  const viewsBlock = (
+  const viewsBody = (
     <div className={settled ? '' : 'mt-3'}>
       {meetings ? <div hidden={view === 'event-day'}>{meetings}</div> : null}
       {(Object.keys(panels) as ScheduleLineView[]).map((k) => (
@@ -323,7 +323,7 @@ export function ScheduleOneLine({
             className={`mt-3 lg:grid lg:items-start lg:gap-6 ${chapterPane ? 'lg:grid-cols-2 xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)_minmax(15rem,4fr)]' : 'lg:grid-cols-1 xl:grid-cols-[minmax(0,11fr)_minmax(15rem,4fr)]'}`}
           >
             <div className={`min-w-0${phoneChapter ? ' max-lg:hidden' : ''}`} data-schedule-day-pane="">
-              {viewsBlock}
+              {viewsBody}
             </div>
             {chapterPane ? (
               <div
@@ -338,7 +338,7 @@ export function ScheduleOneLine({
             </aside>
           </div>
         ) : (
-          viewsBlock
+          viewsBody
         )}
       </div>
     </ScheduleViewOnScreen.Provider>

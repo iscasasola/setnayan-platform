@@ -21,7 +21,7 @@ import { createClient } from '@/lib/supabase/server';
 // lib/schedule-seed.server.ts.
 import { seedDefaultChapters, seedNonWeddingRunOfShow } from '@/lib/schedule-seed.server';
 import { VENDOR_CATEGORY_LABEL, type VendorCategory } from '@/lib/vendors';
-import { isOnEveryChapter, pickedOf, whereChaptersFrom, whereNames } from '@/lib/supplier-where';
+import { VENUE_CATEGORIES, isOnEveryChapter, pickedOf, whereChaptersFrom, whereNames } from '@/lib/supplier-where';
 import {
   scheduleBlockLabelFor,
   SCHEDULE_BLOCK_TYPES,
@@ -724,7 +724,7 @@ export default async function CoupleSchedulePage({ params, searchParams }: Props
       const cat = catOf.get(v.id) ?? null;
       v.trade = cat ? (VENDOR_CATEGORY_LABEL[cat as VendorCategory] ?? null) : null;
       v.everyChapter = isOnEveryChapter(null, cat);
-      if (cat === 'venue' || cat === 'religious_venue') bookedVenues.push(v.name);
+      if (cat && VENUE_CATEGORIES.has(cat)) bookedVenues.push(v.name);
     }
     if (!catsErr && chapterRead?.ok) {
       const trades = await readTradeChapters(supabase);

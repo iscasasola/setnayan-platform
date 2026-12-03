@@ -711,6 +711,19 @@ export async function submitRsvp(
     }
   }
 
+  // 🚪 BACK THROUGH THE INVITATION LINK (owner 3 Dec 2026, "Leave this event": *"Your invitation link brings you
+  // back"*). A guest who left hid this event from their Home (`event_members.hidden_at`, `leaveEvent`); a fresh answer
+  // that is not a no brings it back. Only the membership bound to THIS seat, and only a hidden one.
+  if (!replyLocked && status !== 'declined') {
+    const { error: unhideErr } = await admin
+      .from('event_members')
+      .update({ hidden_at: null })
+      .eq('event_id', eventId)
+      .eq('guest_id', guestId)
+      .not('hidden_at', 'is', null);
+    if (unhideErr) logQueryError('submitRsvp (un-hide on a fresh reply)', unhideErr, { event_id: eventId }, 'graceful_degrade');
+  }
+
   // Smart seat-plan Phase 5 (gap G2): a guest confirming from their own invite
   // should get a seat if they don't have one (e.g. added before any tables
   // existed, or self-joined). Gap-fill only — NO reseat, so a confirmed guest's

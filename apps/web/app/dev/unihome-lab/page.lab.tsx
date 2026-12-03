@@ -9,6 +9,8 @@
  *   &fail=1       — the reads refused: each piece says it couldn't read, never a 0.
  *   &need=1       — sample "N need you" figures, to see the slot drawn (Home leaves it out until Q4's reader lands).
  *   &show=…&sort=…&q=… — open a Show & sort view, as the address does on /dashboard.
+ *   &left=1       — Home after "Leave this event" (drawing `event_hub_exit_and_leave_2026-12-03_fable` frame 5): the closable
+ *                   "You left Maria & Jose’s wedding." line on top (`LeftEventNotice`).
  *
  * The bottom bar is mounted here exactly as the layout mounts it: it shows on Home again.
  */
@@ -19,6 +21,7 @@ import { AccountSwitcher } from '@/app/_components/account-switcher/account-swit
 import type { SwitcherData } from '@/app/_components/account-switcher/get-switcher-data';
 import { AccountBottomNav } from '@/app/dashboard/(launcher)/_components/account-bottom-nav';
 import { Unihome, type UnihomeViewProps } from '@/app/dashboard/(launcher)/_components/unihome';
+import { LeftEventNotice } from '@/app/dashboard/(launcher)/_components/left-event-line';
 import { parseYoursShow, parseYoursSort, type UnihomeEventCard, type YoursPhase } from '@/lib/unihome';
 
 const LAB = '/dev/unihome-lab';
@@ -157,7 +160,7 @@ export default async function UnihomeLab({ searchParams }: { searchParams: Promi
         topBarSlot={props.switcher ? <AccountSwitcher data={props.switcher} /> : null}
       >
         <main className="sn-vt-page">
-          <Unihome {...props} />
+          <Unihome {...props} incoming={q.left === '1' ? <LeftEventNotice eventId="lab-left" called="Maria & Jose’s wedding" /> : undefined} />
         </main>
         <AccountBottomNav tabs={['home', 'discover']} boundary="tab" />
       </FrontDoorShell>

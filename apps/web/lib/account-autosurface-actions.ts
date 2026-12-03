@@ -1,31 +1,131 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getCurrentUser } from '@/lib/auth';
+import { logQueryError } from '@/lib/supabase/error-detect';
+import { findGuestSeatForUserMeasured } from '@/lib/guest-membership-session';
+import { isSignedInEventHost } from '@/lib/slug-access';
+import { theDayWindow } from '@/lib/day-of-mode';
+import { eventTimezoneFromCoords } from '@/lib/event-timezone.server';
+import { publicEventPath } from '@/lib/public-event-url';
+import { homeAfterLeaving, leaveIsOffered } from '@/lib/leave-event';
 
 /**
- * Account auto-surface opt-out ("leave") — #7b. The guest says NO from their own
- * event picker → hide the auto-surfaced event. Guarded to the caller's OWN
- * `auto_surfaced` membership: a real (explicitly-joined) membership is never
- * touched, and one account can't hide another's row. Admin client because
- * event_members RLS doesn't let a guest member self-update. (Declining the RSVP
- * is the other "no" path — handled DB-side by `hide_autosurfaced_on_decline`.)
+ * 🚪 THE ONE "LEAVE" OF AN EVENT — two doors, one export (the server-action budget: fold, never raise the ceiling).
+ *
+ *   · `scope` absent — account auto-surface opt-out (#7b). The guest says NO from their own event picker → hide the
+ *     auto-surfaced event. Guarded to the caller's OWN `auto_surfaced` membership: a real (explicitly-joined)
+ *     membership is never touched. (Declining the RSVP is the other "no" — DB-side, `hide_autosurfaced_on_decline`.)
+ *   · `scope=event` — "Leave this event" at the foot of Me (owner, 3 Dec 2026; DECISION_LOG "A WAY OUT OF THE EVENT
+ *     HUB, AND "LEAVE THIS EVENT" ON ME"). See `leaveThisEvent`.
+ *
+ * Admin client because event_members RLS doesn't let a guest member self-update; every write below is pinned to the
+ * caller's OWN rows by `user.id` (from the session, never the form), so one account can't touch another's.
  */
-export async function leaveAutoSurfacedEvent(formData: FormData): Promise<void> {
+export async function leaveEvent(formData: FormData): Promise<void> {
   const eventId = String(formData.get('event_id') ?? '');
   if (!eventId) return;
   const user = await getCurrentUser();
   if (!user) return;
+  if (formData.get('scope') === 'event') return leaveThisEvent(eventId, user.id);
 
   const admin = createAdminClient();
-  await admin
+  const { error } = await admin
     .from('event_members')
     .update({ hidden_at: new Date().toISOString() })
     .eq('event_id', eventId)
     .eq('user_id', user.id)
     .eq('auto_surfaced', true)
     .is('hidden_at', null);
+  if (error) logQueryError('leaveEvent (autosurfaced hide)', error, { event_id: eventId }, 'graceful_degrade');
 
   revalidatePath('/dashboard');
+}
+
+/**
+ * "LEAVE THIS EVENT" — the drawn answers are the ruling, each through the path that already does it:
+ *
+ *   1. THE GUARD. The seat is the account's OWN (`findGuestSeatForUserMeasured`: their own `event_members` row,
+ *      member_type 'guest', live seat) — the guest id is never read from the form. Not a host (`isSignedInEventHost`).
+ *      Before the day only (`leaveIsOffered`, the one clock). A refused read refuses: it is thrown, and the box says so.
+ *   2. THE REPLY becomes Can't make it — the reply's own columns (`rsvp_status` · `rsvp_set_by` · `rsvp_responded_at`),
+ *      as `submitRsvp` writes a guest's own decline. The plus-ones on the same invitation (`plus_one_of_guest_id`) leave
+ *      with them (controller default, 3 Dec). The couple learns it from the reply on their list: no new notice type.
+ *   3. THE SEAT is freed by the database's own decline rule (`free_seat_on_decline`, on every decline path) — for them
+ *      and each plus-one. A role-holder's named stand-in keeps the seat, as that rule already says.
+ *   4. THE CHATS: General is "the hosts + every guest whose reply is attending" (`chat_group_member_ids`), so the
+ *      decline takes them out of it in the same write.
+ *   5. THE HOME: their own membership is hidden (`event_members.hidden_at`, as the auto-surface leave does — here not
+ *      limited to auto-surfaced rows). A fresh reply from the invitation link un-hides it (`submitRsvp`).
+ *
+ * Lands on Home with "You left <event>." (`homeAfterLeaving`).
+ */
+async function leaveThisEvent(eventId: string, userId: string): Promise<void> {
+  const admin = createAdminClient();
+  const [seatRead, isHost, eventRes] = await Promise.all([
+    findGuestSeatForUserMeasured(eventId, userId),
+    isSignedInEventHost(eventId),
+    admin
+      .from('events')
+      .select('slug, event_date, event_end_date, venue_latitude, venue_longitude')
+      .eq('event_id', eventId)
+      .maybeSingle(),
+  ]);
+  if (!seatRead.measured || eventRes.error || !eventRes.data) {
+    if (eventRes.error) logQueryError('leaveThisEvent (events)', eventRes.error, { event_id: eventId }, 'will_throw');
+    throw new Error('leave refused');
+  }
+  const ev = eventRes.data as {
+    slug: string | null;
+    event_date: string | null;
+    event_end_date: string | null;
+    venue_latitude: number | null;
+    venue_longitude: number | null;
+  };
+  const tz = eventTimezoneFromCoords(ev.venue_latitude, ev.venue_longitude);
+  const offered = leaveIsOffered({
+    signedIn: true,
+    ownSeat: seatRead.seat !== null,
+    isHost,
+    canvas: false,
+    dayOpensMs: ev.event_date ? theDayWindow(ev.event_date, tz, ev.event_end_date).opensMs : Number.NaN,
+    nowMs: Date.now(),
+  });
+  if (!offered || !seatRead.seat) throw new Error('leave refused');
+  const guestId = seatRead.seat.guestId;
+
+  // 2 + 3 + 4 — the guest and the plus-ones they bring: Can't make it. Only rows not already a no, so an unchanged
+  // answer keeps its own date.
+  const now = new Date().toISOString();
+  const { error: replyErr } = await admin
+    .from('guests')
+    .update({ rsvp_status: 'declined', rsvp_set_by: 'guest', rsvp_responded_at: now, updated_at: now })
+    .eq('event_id', eventId)
+    .or(`guest_id.eq.${guestId},plus_one_of_guest_id.eq.${guestId}`)
+    .is('deleted_at', null)
+    .neq('rsvp_status', 'declined');
+  if (replyErr) {
+    logQueryError('leaveThisEvent (guests decline)', replyErr, { event_id: eventId }, 'will_throw');
+    throw new Error('leave refused');
+  }
+
+  // 5 — their own membership leaves Home.
+  const { error: hideErr } = await admin
+    .from('event_members')
+    .update({ hidden_at: now })
+    .eq('event_id', eventId)
+    .eq('user_id', userId)
+    .eq('guest_id', guestId)
+    .is('hidden_at', null);
+  if (hideErr) {
+    logQueryError('leaveThisEvent (hide membership)', hideErr, { event_id: eventId }, 'will_throw');
+    throw new Error('leave refused');
+  }
+
+  revalidatePath('/dashboard');
+  revalidatePath(`/dashboard/${eventId}/guests`);
+  if (ev.slug) revalidatePath(publicEventPath(ev.slug));
+  redirect(homeAfterLeaving(eventId));
 }

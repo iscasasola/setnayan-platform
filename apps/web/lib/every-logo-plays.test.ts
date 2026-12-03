@@ -448,6 +448,7 @@ const STILL: Record<string, string> = {
   'app/dev/open-shop-lab/page.lab.tsx': 'a dev-only lab: its `data:image/svg+xml` is a drawn stand-in payment QR (renderUrlQrSvg of an example.test URL) on the sample claim door’s pay way — a QR code, not the couple’s saved logo',
   'app/dev/supplier-plan-lab/page.lab.tsx': 'a dev-only lab: its `data:image/svg+xml` URI is the v84 Setnayan Verified (lib/verified-v84-art.ts) a fixture shop\u2019s Prints sheet lists as a print badge — a shop badge, not the couple\u2019s saved logo',
   'app/dev/supplier-lab/page-lab.tsx': 'a dev-only lab: its `data:image/svg+xml` URIs are the badges’ PRINT FILE (lib/shop-badge-print.ts) handed to Save to print so the lab saves with no session — a shop’s badge pill, not the couple’s saved logo',
+  'app/dashboard/[eventId]/_components/logo-sheet.tsx': 'the “Your logo” sheet’s preview of the FILE about to be downloaded, in the ink picked for it — an export, not the logo shown as itself',
   'app/papic/decorate/_components/kwento-decorator.tsx': 'a flat colour swatch beside each caption-colour option in a dropdown — not a logo',
 };
 

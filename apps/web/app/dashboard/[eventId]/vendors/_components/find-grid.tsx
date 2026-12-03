@@ -34,6 +34,7 @@ import { LIST_ADDED_EVENT, addYourselfWords, findCountWords, type FindGridItem, 
 import { goToBuildTab } from '@/lib/budget-build';
 import { SUPPLIERS_MODE_TAB } from '@/lib/suppliers-shell';
 import { findGridEmptyWords } from '@/lib/supplier-find-empty';
+import { INLINE_MORE_NOT_YOUR_EVENT } from '@/lib/explore-info-copy';
 import { AddYourOwnWalk, type AddOwnCategory, type AddOwnQuotedShop } from '../../_components/add-your-own-walk';
 
 const ALL = '__all';
@@ -100,6 +101,9 @@ export function FindGrid({
           setToast({ tone: 'ok', words: `${item.shop.name} added to ${item.tileLabel}` });
           // My list is drawn from the page's own read: `saveVendorToPicks` revalidates this page, so its answer carries
           // the new list — no second render here.
+        } else if (res.status === 'not_your_event') {
+          // The one refusal a couple can act on: never the catch-all, which reads as a database failure.
+          setToast({ tone: 'bad', words: INLINE_MORE_NOT_YOUR_EVENT });
         } else {
           setToast({ tone: 'bad', words: `Couldn't add ${item.shop.name}.`, retry: () => add(item) });
         }

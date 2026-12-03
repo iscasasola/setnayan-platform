@@ -19,6 +19,7 @@
 import type { ShortlistFolder, ShortlistVendor } from './shortlist-taxonomy';
 import type { SupplierStanding } from './supplier-standing';
 import { isBookedView } from './booked-status';
+import { isUnavailableOnDate } from './bench-card-actions';
 import { routes } from './routes';
 import { formatPhp } from './php';
 import { formatCount } from './format-number';
@@ -196,7 +197,8 @@ export function buildMyList(args: {
           marketplaceVendorId: v.marketplaceVendorId,
           threadId: v.threadId,
           // A booking outranks the calendar: only a supplier still in play is said to be taken.
-          takenOn: state !== 'booked' && v.dateFit === 'booked' ? (args.takenOnLabel ?? LIST_WORDS.takenThatDay) : null,
+          // The card's own predicate (`isUnavailableOnDate`): a couple's own pending ask is never "taken".
+          takenOn: state !== 'booked' && isUnavailableOnDate(true, v) ? (args.takenOnLabel ?? LIST_WORDS.takenThatDay) : null,
           link: linkOf(v, args.inviteStatusByVendorId, args.ownCardVendorIds?.has(v.vendorId) === true),
           ownRecord: v.marketplaceVendorId == null ? ownRecordLine(state === 'booked') : null,
         };

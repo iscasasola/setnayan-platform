@@ -127,12 +127,8 @@ test('(b) both readers draw the list through the ONE component, from the ONE rea
   assert.doesNotMatch(suppliers, /readFindList\(|<FindCategoryList\b|data-find-tile=/, 'the Suppliers page draws a second category list');
   assert.match(suppliers, /<FindGrid\b/, 'the Suppliers page lost its Find');
 
-  const bench = code('_components', 'shortlist-categories.tsx');
-  assert.match(bench, /<FindThumbRow[\s\S]{0,700}?emptyPanel=\{findPanel\}/, 'the bench does not hand the list to the bottom search');
-
-  const row = code('_components', 'find-thumb-row.tsx');
-  assert.match(row, /const showPanel = open && up && text\.trim\(\) === '';/, 'the list shows while typing, or never');
-  assert.match(row, /data-find-empty=""[\s\S]{0,900}?\{emptyPanel\}/, 'the open box does not draw the list it was handed');
+  // Owner 3 Dec: retire the old bench — the bench and its bottom search (`FindThumbRow`'s empty panel) are gone, so the
+  // bench → thumb-row → list hand-off assertions are retired; the Find page's own list (above) is the one list.
 });
 
 test('(c) a refused booked read says so — and no row reads "Booked ✓"', async () => {

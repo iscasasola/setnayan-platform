@@ -278,7 +278,7 @@ test('10 · zoomed all the way in, a seat name reads at body size (owner 2026-10
   // 358 / 390 px phone and an 820 px tablet canvas of the free board, must reach ≥ 13 px at the closest zoom.
   const caps: Record<keyof typeof TABLE_FOOTPRINT_M, number> = {
     round_8: 8, round_10: 10, round_12: 12, long_banquet_6: 6, long_banquet_8: 8, long_banquet_10: 10,
-    family_head_12: 12, family_head_14: 14, family_head_16: 16, sweetheart_2: 2, serpentine: 10,
+    family_head_12: 12, family_head_14: 14, family_head_16: 16, sweetheart_2: 2, serpentine: 10, square: 12,
   };
   const scaleOf = (type: keyof typeof TABLE_FOOTPRINT_M, canvasW: number) =>
     (TABLE_FOOTPRINT_M[type] * (canvasW / DEFAULT_ROOM_M.w)) / tableGeometry(shapeHintFor(type), caps[type]).box.w;

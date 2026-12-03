@@ -1,7 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
-import { ArrowLeftRight, Armchair, Check, ChevronDown, ChevronUp, Plus, UserMinus } from 'lucide-react';
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { ArrowLeftRight, Armchair, Check, Search, UserMinus, Users, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { SwipeToDelete } from '@/app/_components/swipe-to-delete';
 import gs from '@/app/dashboard/[eventId]/guests/_components/guests-screen.module.css';
@@ -14,12 +14,22 @@ import {
   cardUnits,
   nameChipWords,
   namesWithinCap,
+  planSeatAll,
   readSeatDrop,
+  SEAT_FILTER_BYS,
+  seatAllButtonWords,
   seatDropAttrs,
+  seatFilterChoices,
+  seatFilterValue,
+  seatNameMatches,
   seatTallyWords,
+  type SeatAllPlan,
   type SeatCardLook,
   type SeatDropTarget,
+  type SeatFilterBy,
 } from '@/lib/seat-list-drop';
+import { PillSelector } from '@/app/_components/pill-selector';
+import { PickMenu } from '../../website/editor/_components/pick-menu';
 import { formatCount } from '@/lib/format-number';
 import { VipMark } from './vip-mark';
 import { CardSuggestion, SeatCheckLine } from './seat-check';
@@ -67,6 +77,10 @@ export type SeatListGuest = {
   nearestPlusOne?: boolean;
   /** Their seat is locked (#17) — a hand move answers "Locked · Unlock to move". */
   locked?: boolean;
+  /** 🪑 People step: their group on the guest list (its label) — the table sheet's Group filter. */
+  group?: string | null;
+  /** 🪑 People step: their role on the guest list, in the couple's words — the table sheet's Role filter. */
+  role?: string | null;
 };
 
 export type SeatListSeat = { tableId: string; seat: number; guest: SeatListGuest | null };
@@ -114,6 +128,7 @@ export function SeatList({
   suggest = () => null,
   onTakeSuggestion,
   check = null,
+  onSeatAll,
 }: {
   units: SeatListUnit[];
   /** The coming guests with no seat. */
@@ -152,6 +167,9 @@ export function SeatList({
   onTakeSuggestion?: (s: SeatSuggestion) => void;
   /** ✦ The seat check's ONE line under the counts — null while there is no engine to ask. */
   check?: { state: SeatCheckState; onOpen: () => void; onRetry: () => void } | null;
+  /** 🪑 People step · Seat all here: the planned whole units per table (`planSeatAll`), the table's name, and the names
+   *  of who did not fit. The editor writes it (the shipped `assignGroup`) with one Undo. Absent = no Seat all. */
+  onSeatAll?: (plan: SeatAllPlan, table: string, leftNames: string[]) => void;
 }) {
   const listRef = useRef<HTMLDivElement>(null);
   /* ⇔ ONE state for every row's buttons (Swap · Remove), the Guests list's own fit (BUTTON_RULE 3a). */
@@ -418,9 +436,7 @@ export function SeatList({
   const [sheet, setSheet] = useState<string | null>(null);
   /* ⇔ The risen table's rows are one group too (Move · Seat fit as one — icon + word, word, or icon). */
   const sheetRef = useRef<HTMLDivElement>(null);
-  /** "Add a guest" open on the risen table — the names stay listed so they are tapped one after another (pick 5). */
-  const [adding, setAdding] = useState(false);
-  useRowState(sheetRef, [sheet, units, unseated, canEdit, pickedId, adding]);
+  useRowState(sheetRef, [sheet, units, unseated, canEdit, pickedId]);
   /* A search or a count door that opens ONE table in the editor's `open` (goToFound · openUnseated) raises it here. The
      editor's set is only a doorbell now: it is emptied on arrival and whenever the risen table closes, so the same table
      can ring again (a second Enter on the same search). More than one key added at once is never a raise. */
@@ -444,14 +460,13 @@ export function SeatList({
   const close = () => {
     if (sheet && seenOpen.current.has(sheet)) onToggleRef.current(sheet);
     setSheet(null);
-    setAdding(false);
   };
   const unit = sheet && sheet !== UNSEATED ? (units.find((u) => u.key === sheet) ?? null) : null;
   // A table deleted (or renamed into another unit) while risen: back to the cards.
   useEffect(() => {
     if (sheet && sheet !== UNSEATED && !unit) close();
-    if (sheet === UNSEATED && unseated.length === 0 && !adding) close();
-  }, [sheet, unit, unseated.length, adding]);
+    if (sheet === UNSEATED && unseated.length === 0) close();
+  }, [sheet, unit, unseated.length]);
   /** A table's free seats, in order. */
   const freeOf = (u: SeatListUnit) => u.seats.filter((x) => !x.guest);
   /** "Seats 5 to 10" · "Seat 7" · "Seats 2, 5 and 9". */
@@ -636,7 +651,6 @@ export function SeatList({
           if (free) onSeatHere(free.tableId, free.seat);
           return;
         }
-        setAdding(false);
         setSheet(u.key);
       },
       // The card says how many chairs it has free, so a unit it cannot hold never lights on it (`hit`).
@@ -700,51 +714,21 @@ export function SeatList({
                     </span>
                     <span className="block text-[12.5px] text-ink/60">{seatWords(free)}</span>
                   </span>
-                  {canEdit && unseated.length > 0 ? (
-                    <span className={gs.acts} data-row-acts="">
-                      <ActionButton
-                        tone="neutral"
-                        icon={adding ? ChevronUp : ChevronDown}
-                        label="Add a guest"
-                        aria-expanded={adding}
-                        onClick={() => setAdding((v) => !v)}
-                        data-testid="seat-sheet-add"
-                      />
-                    </span>
-                  ) : null}
                 </div>
               );
             })()}
-            {/* ➕ The names still to seat — each tap seats one at the next free chair, and the list stays (pick 5). */}
-            {adding && canEdit ? (
-              <div className="pb-2" data-seat-sheet-to-seat="">
-                <p className="pt-3 text-[11.5px] font-bold uppercase tracking-[0.1em] text-ink/60">
-                  To seat · {formatCount(unseated.length)}
-                </p>
-                {unseated.length === 0 ? (
-                  <p className="py-2 text-[13.5px] text-ink/70">Everyone coming has a seat.</p>
-                ) : (
-                  unseated.map((g) => {
-                    const free = freeOf(unit)[0];
-                    return (
-                      <button
-                        key={g.id}
-                        type="button"
-                        disabled={!free}
-                        className="sn-press flex min-h-[52px] w-full min-w-0 items-center gap-3 border-t border-ink/10 py-1.5 text-left disabled:opacity-40"
-                        onClick={() => {
-                          if (free) onDrop(g.id, { kind: 'seat', tableId: free.tableId, seat: free.seat, occupantId: null });
-                        }}
-                        data-seat-sheet-pick={g.id}
-                      >
-                        {chip(g, g.id)}
-                        <span className="min-w-0 flex-1 truncate text-[15px] text-ink">{g.name}</span>
-                        <Plus aria-hidden className="h-4 w-4 shrink-0 text-ink/50" strokeWidth={2} />
-                      </button>
-                    );
-                  })
-                )}
-              </div>
+            {/* ➕ ADD PEOPLE (seat plan PR D): search anyone · filter Not seated by Group or Role · Seat all here. The list
+                stays open, so names are tapped one after another (round two, pick 5). */}
+            {canEdit ? (
+              <AddPeople
+                key={unit.key}
+                unit={unit}
+                units={units}
+                unseated={unseated}
+                chip={chip}
+                onDrop={onDrop}
+                onSeatAll={onSeatAll}
+              />
             ) : null}
             {/* 🛠 THIS TABLE — Shape ▾ · Seats − N + · VIP ▾ (the editor's own tools), then Rename and Done (thumb zone). */}
             <p className="mt-6 text-[11.5px] font-bold uppercase tracking-[0.1em] text-ink/60">This table</p>
@@ -803,10 +787,7 @@ export function SeatList({
               cardLook === 'names' ? namesOf(unseated) : cardUnits(unseated.slice(0, CARD_CHAIRS)).map(unitChip),
               cardLook === 'faces' && unseated.length > CARD_CHAIRS ? <span className="text-[12.5px] text-ink/60">+{formatCount(unseated.length - CARD_CHAIRS)} more</span> : null,
               `To seat, ${formatCount(unseated.length)} — open`,
-              () => {
-                setAdding(false);
-                setSheet(UNSEATED);
-              },
+              () => setSheet(UNSEATED),
               seatDropAttrs({ kind: 'unseated' }),
             )
           : null}
@@ -818,6 +799,171 @@ export function SeatList({
         {units.map(tableCard)}
       </div>
       {risen}
+    </div>
+  );
+}
+
+/** The most rows the sheet lists at once; past it a line says to search (a 300-guest list is not one long scroll). */
+const ADD_ROWS = 40;
+const ALL = '__all__';
+
+/**
+ * ➕ ADD PEOPLE — the risen table's fill (seat plan PR D, owner 2 Dec 2026; drawing
+ * `prototypes/seat_plan_simple_2026-12-02/` People step › `openTable`):
+ *   · SEARCH ANYONE, seated or not. Someone seated elsewhere shows their table ("At Table 4") and a Move here; someone
+ *     not seated, a Seat here. Either is THE plan's own drop (`onDrop`, the editor's `dropSeat` → `planSeatDrop`): their
+ *     +1s come along, a locked seat says so, and the drop's line carries its Undo.
+ *   · Without a search: Not seated, filtered by GROUP or ROLE (the pill selector, then the value's dropdown with how many
+ *     people each holds). A value picked → SEAT ALL HERE: whole units only, the first that fit (`planSeatAll` — the
+ *     server's `assignGroup` asks the same planner), the rest named after.
+ * Group and role are the guest list's own (the editor hands them in on each guest) — no second reader of either.
+ */
+function AddPeople({
+  unit,
+  units,
+  unseated,
+  chip,
+  onDrop,
+  onSeatAll,
+}: {
+  unit: SeatListUnit;
+  units: readonly SeatListUnit[];
+  unseated: readonly SeatListGuest[];
+  chip: (g: SeatListGuest, key: string) => ReactNode;
+  onDrop: (guestId: string, target: SeatDropTarget) => void;
+  onSeatAll?: (plan: SeatAllPlan, table: string, leftNames: string[]) => void;
+}) {
+  const searchId = useId();
+  const [q, setQ] = useState('');
+  const [by, setBy] = useState<SeatFilterBy>('group');
+  const [pick, setPick] = useState<string | null>(null);
+  const freeSeats = unit.seats.filter((x) => !x.guest);
+  /** Each table of this card with its free chairs, in order — what a Seat all may fill. */
+  const bins = [...new Set(unit.seats.map((x) => x.tableId))].map((tableId) => ({ tableId, free: freeSeats.filter((x) => x.tableId === tableId).length }));
+  /* Everyone as UNITS (a guest and the +1s who sit with them, the cards' own `cardUnits`), each with where they sit. */
+  const notSeated = cardUnits([...unseated]);
+  const everyone: Array<{ unit: SeatListGuest[]; at: SeatListUnit | null }> = [
+    ...notSeated.map((u) => ({ unit: u, at: null })),
+    ...units.flatMap((t) => cardUnits(t.seats.flatMap((x) => (x.guest ? [x.guest] : []))).map((u) => ({ unit: u, at: t }))),
+  ];
+  const choices = seatFilterChoices(notSeated, by);
+  const picked = pick && choices.some((c) => c.value === pick) ? pick : null;
+  const typed = q.trim();
+  const rows = typed
+    ? everyone.filter((r) => r.at?.key !== unit.key && r.unit.some((g) => seatNameMatches(g.name, typed)))
+    : notSeated.filter((u) => !picked || seatFilterValue(u[0]!, by) === picked).map((u) => ({ unit: u, at: null }));
+  /* Seat all: only with a value picked and no search (the drawing's rule — a search is for one person). */
+  const bulk = !typed && picked && onSeatAll ? rows.map((r) => r.unit) : [];
+  const plan = bulk.length ? planSeatAll(bulk.map((u) => u.map((g) => g.id)), bins) : null;
+  const nameOf = new Map(bulk.flat().map((g) => [g.id, g.name]));
+  return (
+    <div className="min-w-0 pb-2" data-seat-add-people="">
+      <p className="pt-4 text-sn-xs font-bold uppercase tracking-[0.1em] text-ink/60">Add people</p>
+      <label htmlFor={searchId} className="input-field mt-2 flex min-w-0 items-center gap-2" data-seat-add-search="">
+        <Search aria-hidden className="h-4 w-4 shrink-0 text-ink/60" strokeWidth={2} />
+        <input // field-ok: the sheet's own search — it filters who is listed to seat, it is never an answer that is kept
+          id={searchId}
+          type="text"
+          inputMode="search"
+          enterKeyHint="search"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Search anyone, seated or not"
+          aria-label="Search anyone, seated or not"
+          autoComplete="off"
+          className="min-w-0 flex-1 bg-transparent outline-none"
+        />
+        {q ? (
+          <button type="button" onClick={() => setQ('')} aria-label="Clear the search" className="inline-grid h-11 w-11 shrink-0 place-items-center text-ink/60">
+            <X aria-hidden className="h-4 w-4" strokeWidth={2} />
+          </button>
+        ) : null}
+      </label>
+      {!typed && notSeated.length > 0 ? (
+        <div className="flex min-w-0 items-center gap-2 pt-2" data-seat-add-filter="">
+          <PillSelector
+            label="Filter Not seated by"
+            value={by}
+            grow={false}
+            options={SEAT_FILTER_BYS.map((b) => ({ key: b.key, label: b.label }))}
+            onPick={(k) => {
+              setBy(k);
+              setPick(null);
+            }}
+            data="seat-add-by"
+          />
+          <PickMenu
+            label={by === 'group' ? 'Group' : 'Role'}
+            value={picked ?? ALL}
+            buttonText={picked ?? `All not seated · ${formatCount(notSeated.reduce((n, u) => n + u.length, 0))}`}
+            options={[
+              { key: ALL, label: 'All not seated', trail: { text: formatCount(notSeated.reduce((n, u) => n + u.length, 0)), tone: 'muted' as const } },
+              ...choices.map((c) => ({ key: c.value, label: c.value, trail: { text: formatCount(c.people), tone: 'muted' as const } })),
+            ]}
+            onPick={(k) => setPick(k === ALL ? null : k)}
+            dataAttr="data-seat-add-value"
+            compact
+            className="min-w-0 flex-1 border border-ink/15"
+          />
+        </div>
+      ) : null}
+      {plan && plan.need > 0 ? (
+        <ActionButton
+          tone="brand"
+          main
+          icon={Users}
+          label={seatAllButtonWords(plan.seated, plan.need, formatCount)}
+          disabled={plan.seated === 0}
+          onClick={() => onSeatAll?.(plan, unit.label, plan.left.map((u) => nameOf.get(u[0]!) ?? '').filter(Boolean))}
+          className="mt-3 w-full justify-center"
+          data-testid="seat-add-all"
+          data-seat-add-all=""
+        />
+      ) : null}
+      <div className="pt-1" data-seat-add-list="">
+        {rows.length === 0 ? (
+          <p className="py-3 text-sn-md text-ink/70">{typed ? 'No one by that name.' : 'Everyone in this list has a seat.'}</p>
+        ) : (
+          rows.slice(0, ADD_ROWS).map(({ unit: people, at }) => {
+            const g = people[0]!;
+            const fits = people.length <= freeSeats.length;
+            const free = freeSeats[0];
+            // The value already filtered by is not said again on every row ("Principal sponsors · Principal sponsors").
+            const meta = [at ? `At ${at.label}` : null, picked && by === 'group' ? null : g.group || null, picked && by === 'role' ? null : g.role || null]
+              .filter(Boolean)
+              .join(' · ');
+            return (
+              <div key={g.id} className="flex min-h-[52px] min-w-0 items-center gap-3 border-t border-ink/10 py-1.5" data-seat-add-row={g.id} data-seat-add-at={at?.key ?? ''}>
+                {chip(g, g.id)}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sn-lg text-ink">
+                    {g.name}
+                    {people.length > 1 ? <span className="text-sn-md text-ink/60"> +{formatCount(people.length - 1)}</span> : null}
+                  </span>
+                  {meta ? <span className="block truncate text-sn-sm text-ink/60">{meta}</span> : null}
+                </span>
+                <ActionButton
+                  tone="neutral"
+                  icon={at ? ArrowLeftRight : Armchair}
+                  label={at ? 'Move here' : 'Seat here'}
+                  name={`${at ? 'Move' : 'Seat'} ${g.name} here${people.length > 1 ? ` with ${formatCount(people.length - 1)} more` : ''}`}
+                  disabled={!fits || !free}
+                  onClick={() => {
+                    // THE plan's own drop: the unit comes along, and the list stays for the next name.
+                    if (free) onDrop(g.id, { kind: 'seat', tableId: free.tableId, seat: free.seat, occupantId: null });
+                  }}
+                  data-seat-sheet-pick={g.id}
+                />
+              </div>
+            );
+          })
+        )}
+        {rows.length > ADD_ROWS ? (
+          <p className="py-2 text-sn-sm text-ink/60" data-seat-add-more="">
+            {formatCount(rows.length - ADD_ROWS)} more · search a name to find them
+          </p>
+        ) : null}
+      </div>
     </div>
   );
 }

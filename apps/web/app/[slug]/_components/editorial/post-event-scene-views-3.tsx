@@ -235,7 +235,7 @@ export function SeatingScene({
           <span
             key={t.id}
             className={`absolute grid -translate-x-1/2 -translate-y-1/2 place-items-center font-serif text-base font-semibold ${
-              long ? 'h-10 w-24 rounded-full' : 'h-12 w-12 rounded-full'
+              long ? 'h-10 w-24 rounded-full' : t.shape === 'square' ? 'h-12 w-12 rounded-md' : 'h-12 w-12 rounded-full'
             } ${mine(t.label) ? 'bg-terracotta-700 text-cream shadow-[0_10px_18px_-8px_rgb(var(--color-terracotta))]' : 'bg-cream text-ink shadow-[inset_0_0_0_1.5px_rgb(var(--color-ink)/0.5)]'}`}
             style={{ left: `${t.xPct}%`, top: `${t.yPct}%` }}
           >

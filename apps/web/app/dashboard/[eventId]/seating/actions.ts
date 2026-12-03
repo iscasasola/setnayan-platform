@@ -60,6 +60,7 @@ import {
 } from '@/lib/seat-plan-engine';
 import { arrangeKeeps, parseRestoreSeats, parseSeatScope, restorableSeats, seatsThatStay, seatsToClear, type RestoreSeat } from '@/lib/seat-plan-scope';
 import { refuseLimitedHelper } from '@/lib/host-gate';
+import { clampSeatsOfType, maxSeatsOfType, minSeatsOfType, planSquareResize } from '@/lib/seat-plan-square';
 import { checkAutoSeatPlan } from '@/lib/seat-plan-validator';
 import { buildArrangePreview, parseArrangePlan, type ArrangePreview } from '@/lib/seat-plan-preview';
 import { seatPlanDryRun } from '@/lib/seat-plan-dry-run';
@@ -70,6 +71,7 @@ import { readTableDisplayNames } from '@/lib/table-auto-name.server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { placedByAuto, placedByCouple } from '@/lib/seat-why';
 import { SEAT_WRITE_MAX } from '@/lib/seat-check';
+import { planSeatAll } from '@/lib/seat-list-drop';
 import { SEAT_LOCKED_REFUSAL, lockedSeatGuests, tablesHoldLockedSeats, tablesWithLockedSeats, type SeatLockedRefusal } from '@/lib/seat-lock.server';
 
 function clampPct(v: unknown): number | null {
@@ -173,11 +175,10 @@ export async function createTable(formData: FormData) {
   if (trimmed.length === 0 || trimmed.length > 64) {
     throw new Error('Label must be 1–64 chars');
   }
-  // A table's capacity can't exceed its TYPE's seat count (a Sweetheart seats 2,
-  // not 10). Cap at the type's defaultCapacity, not a global 32. (owner 2026-06-09)
-  const typeSeats = TABLE_TYPE_CATALOG.find((t) => t.type === type)?.defaultCapacity ?? 8;
+  // A table's seats are capped by its TYPE (a Sweetheart seats 2; a square 4–12). (owner 2026-06-09)
+  const typeSeats = maxSeatsOfType(type);
   const capacity = Math.max(
-    1,
+    minSeatsOfType(type),
     Math.min(typeSeats, typeof capacityRaw === 'string' ? Number(capacityRaw) || typeSeats : typeSeats),
   );
 
@@ -561,6 +562,24 @@ export async function assignGroup(
   } catch {
     throw new Error('Invalid guest list');
   }
+  /* 🧑‍🤝‍🧑 People step · Seat all here (seat plan PR D): `units` — each guest with the +1s who come along — seats WHOLE
+     units only (`planSeatAll`, the sheet's own planner), so a +1 is never split from their guest at the last chair. */
+  let units: string[][] | null = null;
+  const unitsRaw = formData.get('units');
+  if (typeof unitsRaw === 'string') {
+    try {
+      const parsed = JSON.parse(unitsRaw);
+      units = Array.isArray(parsed)
+        ? parsed
+            .filter((u): u is unknown[] => Array.isArray(u))
+            .map((u) => u.filter((x): x is string => typeof x === 'string' && x.length > 0))
+            .filter((u) => u.length > 0)
+        : [];
+    } catch {
+      throw new Error('Invalid guest list');
+    }
+    guestIds = [...new Set(units.flat())];
+  }
   if (guestIds.length === 0) return { seated: 0, requested: 0, overflow: 0 };
 
   const supabase = await createClient();
@@ -595,7 +614,15 @@ export async function assignGroup(
   // Free seats = effective (occupiable) capacity minus who's already here.
   const incoming = guestIds.filter((id) => !alreadyHere.has(id) && !pinned.has(id));
   const free = Math.max(0, effectiveCapacity(table.capacity, table.removed_seats) - alreadyHere.size);
-  const toSeat = incoming.slice(0, free);
+  // Units: a unit holding a locked member stays whole where it is (counted in `locked`); members already here keep
+  // their chair; the rest sit only as whole units that fit.
+  const unitPlan = units
+    ? planSeatAll(
+        units.filter((u) => !u.some((id) => pinned.has(id))).map((u) => u.filter((id) => !alreadyHere.has(id))),
+        [{ tableId, free }],
+      )
+    : null;
+  const toSeat = unitPlan ? unitPlan.byTable.flatMap((b) => b.units.flat()) : incoming.slice(0, free);
 
   let seat = 0;
   const rows = toSeat.map((guestId) => {
@@ -619,7 +646,7 @@ export async function assignGroup(
   return {
     seated: rows.length + guestIds.filter((id) => alreadyHere.has(id)).length,
     requested: guestIds.length,
-    overflow: incoming.length - toSeat.length,
+    overflow: unitPlan ? unitPlan.left.flat().length : incoming.length - toSeat.length,
     ...(pinned.size ? { locked: pinned.size } : {}),
   };
 }
@@ -1504,7 +1531,13 @@ export async function updateTableType(
   if (typeof eventId !== 'string' || typeof tableId !== 'string' || !isValidTableType(newType)) {
     throw new Error('Invalid input');
   }
-  const newCapacity = TABLE_TYPE_CATALOG.find((t) => t.type === newType)?.defaultCapacity ?? 8;
+  // ⬛ A square chooses its count (4–12): a `capacity` sent with a square sets it, and the chairs re-spread.
+  // Every other style resets to its catalog count, as before.
+  const capacityRaw = formData.get('capacity');
+  const newCapacity =
+    newType === 'square' && typeof capacityRaw === 'string' && capacityRaw.length > 0
+      ? clampSeatsOfType('square', Number(capacityRaw))
+      : TABLE_TYPE_CATALOG.find((t) => t.type === newType)?.defaultCapacity ?? 8;
 
   const supabase = await createClient();
   const {
@@ -1519,6 +1552,43 @@ export async function updateTableType(
   // (dropped on the table without a specific chair) beyond capacity also clear.
   const assignments = await fetchAssignments(supabase, eventId);
   const here = assignments.filter((a) => a.table_id === tableId);
+  // ⬛ Into a square: guests whose chair goes away MOVE to a chair that stays (never dropped silently);
+  // only a true surplus is unseated. A locked guest is never moved.
+  if (newType === 'square') {
+    const plan = planSquareResize(here, newCapacity);
+    const touched = new Set([...plan.unseat, ...plan.moves.map((m) => m.guest_id)]);
+    if (here.filter((a) => touched.has(a.guest_id)).some((a) => a.locked)) {
+      revalidatePath(`/dashboard/${eventId}/seating`);
+      return { unseated: 0, ...SEAT_LOCKED_REFUSAL };
+    }
+    if (plan.unseat.length > 0) {
+      const { error: delErr } = await supabase
+        .from('event_seat_assignments')
+        .delete()
+        .eq('event_id', eventId)
+        .eq('table_id', tableId)
+        .in('guest_id', plan.unseat);
+      if (delErr) throw new Error(delErr.message);
+    }
+    for (const m of plan.moves) {
+      const { error: mvErr } = await supabase
+        .from('event_seat_assignments')
+        .update({ seat_number: m.seat })
+        .eq('event_id', eventId)
+        .eq('table_id', tableId)
+        .eq('guest_id', m.guest_id);
+      if (mvErr) throw new Error(mvErr.message);
+    }
+    const { error: sqErr } = await supabase
+      .from('event_tables')
+      .update({ table_type: newType, capacity: newCapacity, removed_seats: [], updated_at: new Date().toISOString() })
+      .eq('table_id', tableId)
+      .eq('event_id', eventId);
+    if (sqErr) throw new Error(sqErr.message);
+    await refreshSeatingLock(supabase, lockIdFrom(formData));
+    revalidatePath(`/dashboard/${eventId}/seating`);
+    return { unseated: plan.unseat.length };
+  }
   const toUnseat = here.filter(
     (a) => a.seat_number === null || a.seat_number < 0 || a.seat_number >= newCapacity,
   );

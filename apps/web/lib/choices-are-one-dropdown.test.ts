@@ -68,10 +68,11 @@ const SURFACES: Surface[] = [
     to: 'function GroupUnread(',
   },
   {
+    // 📐 PR B2: the room's presets moved into the Room size sheet.
     name: 'Seat plan — room size',
-    file: 'app/dashboard/[eventId]/seating/_components/seating-editor.tsx',
-    from: 'change it if your room is different.',
-    to: 'Stage + dance-floor dimensions',
+    file: 'app/dashboard/[eventId]/seating/_components/room-size-sheet.tsx',
+    from: 'Pick a room</p>',
+    to: 'Or type its size</p>',
   },
   { name: 'Memories lenses', file: 'app/dashboard/(account)/library/_components/memories-thumb.tsx' },
   {

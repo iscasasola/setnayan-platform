@@ -87,7 +87,7 @@ test('4 · a look’s name and photo are checked; its design goes on to the conf
 test('5 · the ops ride the one dispatcher, are the Shop Manager’s, and the stock read stays out of a bride’s read', () => {
   const src = readFileSync(join(__dirname, '..', 'app/_components/gown-maker/gown-actions.ts'), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '');
   const shopBranch = src.slice(src.indexOf("op === 'stock' || op === 'fabric_save' || op === 'look_save'"), src.indexOf('// invite') > -1 ? src.indexOf('const threadId') : undefined);
-  assert.match(shopBranch, /if \(op !== 'invite' && !canManageVendor\(/, 'the stock ops are not the Shop Manager’s');
+  assert.match(shopBranch, /if \(op !== 'invite' && op !== 'share' && op !== 'share_qr' && !canManageVendor\(/, 'the stock ops are not the Shop Manager’s');
   assert.ok(shopBranch.indexOf("if (op === 'stock')") < shopBranch.indexOf('if (!allowed.data)'), 'a locked shop can no longer read its stock');
   assert.ok(shopBranch.indexOf('if (!allowed.data)') < shopBranch.indexOf("if (op === 'fabric_save')"), 'a locked shop can save');
   assert.match(shopBranch, /sanitizeGownShopFabric\(/);

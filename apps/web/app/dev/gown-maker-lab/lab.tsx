@@ -89,6 +89,7 @@ import { gownShopTileOf } from '@/lib/gown/fabric/shop-tile';
 import type { GownShopCloth, GownShopClothsRead } from '@/lib/gown/cloths';
 import { GownStageButtons } from '@/app/_components/gown-maker/stage-buttons';
 import { GownDesigner } from '@/app/_components/gown-maker/gown-designer';
+import { WayInLab } from './way-in-lab';
 import type { GownPoseName } from '@/lib/gown/motion/poses';
 import type { GownMotionKind } from '@/lib/gown/motion/walks';
 import type { GownTurnStyle, GownTwirlStyle } from '@/lib/gown/motion/turn';
@@ -143,7 +144,7 @@ const LAB_FABRIC_GOWNS: [string, Partial<GownConfig>][] = [
   ['Black lace on ivory', { colour: 'ivory', lace: 'chantilly', laceAt: 'bodice', laceCol: 'black' }],
 ];
 
-export default function GownMakerLab({ view, scene: sceneIn, guides, body: bodyIn, fx = null }: { view: string; scene: string; guides: boolean; body: string; fx?: string | null }) {
+export default function GownMakerLab({ view, scene: sceneIn, guides, body: bodyIn, fx = null, qrSvg = null, origin = '' }: { view: string; scene: string; guides: boolean; body: string; fx?: string | null; qrSvg?: string | null; origin?: string }) {
   const scene: GownSceneId = isScene(sceneIn) ? sceneIn : 'studio';
   const [vals, setVals] = useState<GownBodyVals>(() => ({ ...startingGownBody().vals }));
   const [given, setGiven] = useState<GownBodyKey[]>([]);
@@ -173,6 +174,8 @@ export default function GownMakerLab({ view, scene: sceneIn, guides, body: bodyI
       </main>
     );
   }
+  // The way in and the gown share QR (drawing gown_maker_way_in_2026-12-03), on sample reads.
+  if (view === 'wayin') return <WayInLab fx={fx ?? 'cards'} qrSvg={qrSvg} origin={origin} />;
   if (view === 'cloths') return <LabCloths state={bodyIn} />;
   if (view === 'designer') {
     // A9: the bride's flow end to end, on a SAMPLE seed (no network): measurements, fine-tune, the design steps.

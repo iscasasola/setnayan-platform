@@ -2127,6 +2127,14 @@ button.fd-ask.quiet {
   -webkit-backdrop-filter: blur(18px) saturate(1.4);
   border-bottom: 1px solid var(--fd-line);
 }
+/* 🌙 K2 · DARK KEEPS THE GLOW (house standard Part K2, dark standard §3). The shared top row is the first block on
+   every signed-in screen, and in dark it drew flat glass on every page. It now wears the ONE glow token over its own
+   frosted fill: `--color-band-glow` is the family's recipe (couple terracotta, supplier blue, admin monochrome — each
+   look re-points the token), so nothing here names a colour. DARK ONLY: light keeps its glass untouched (the token
+   is `none` there anyway; the selector says it twice). 🔒 the-top-row-wears-the-dark-glow.test.ts */
+html.dark .fd[data-chrome='app'] .fd-topwrap {
+  background: var(--color-band-glow, none), var(--fd-topglass);
+}
 
 /* ══ THE ACCOUNT-LEVEL SCREENS WEAR THE MARK AND THE WORD (owner 2026-10-21) ══
    Owner, "yes to all" to the controller's ruling 4: on the account-level

@@ -88,6 +88,7 @@
 /dev/rise-route-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/schedule-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/search-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
+/dev/seat-people-lab	# 2026-12-03 · internal (dev, prototypes) · seat plan People step lab (#8695), a page nobody can reach without typing its address
 /dev/selfie-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/service-card-row-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/service-requests-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address

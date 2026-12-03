@@ -50,6 +50,16 @@ export const PROMOTE_HREF = '/vendor-dashboard/shop/promote';
 /** Customers › QR codes — Booked · one-use and Crew for an event. */
 export const CUSTOMERS_QR_HREF = '/vendor-dashboard/invite';
 
+/**
+ * 👗 Share a design › Booked (drawing gown_maker_way_in_2026-12-03, B4): the shipped Booked QR form, open, with the
+ * shop's look attached (`look`) and the event it is for (`et`). The code it makes carries `?look=` to the scan.
+ */
+export function gownBookedShareHref(lookId: string, eventType: string | null): string {
+  const qs = new URLSearchParams({ mode: 'locked', open: '1', look: lookId });
+  if (eventType) qs.set('et', eventType);
+  return `${CUSTOMERS_QR_HREF}?${qs.toString()}`;
+}
+
 export function isPromoteQrMode(mode: SupplierQrMode): mode is PromoteQrMode {
   return (PROMOTE_QR_MODES as readonly string[]).includes(mode);
 }

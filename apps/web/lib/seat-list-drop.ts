@@ -164,6 +164,117 @@ export function readSeatDrop(d: { seatDrop?: string; seatDropTable?: string; sea
   return { kind: 'seat', tableId: d.seatDropTable, seat, occupantId: d.seatDropGuest || null };
 }
 
+/* ═══ 🪑 PEOPLE STEP · THE TABLE SHEET (seat plan PR D, owner 2 Dec 2026, drawing `prototypes/seat_plan_simple_2026-12-02/`
+   "open a table, then fill it: search anyone (someone seated elsewhere shows their table and a Move here), or filter Not
+   seated by Group or Role and Seat all here (+1s come along; only what fits is seated)"). Pure: the sheet
+   (`seat-list.tsx`) and the server's `assignGroup` (`seating/actions.ts`) ask the SAME planner, so the button's count,
+   the write and the words after it never disagree. ═══ */
+
+/** A filter on Not seated: by the guest's group on the guest list, or by their role on it. */
+export type SeatFilterBy = 'group' | 'role';
+export const SEAT_FILTER_BYS: ReadonlyArray<{ key: SeatFilterBy; label: string }> = [
+  { key: 'group', label: 'Group' },
+  { key: 'role', label: 'Role' },
+];
+/** The bucket a guest with no group (or no role word) is counted under. */
+export const SEAT_NO_GROUP = 'No group';
+export const SEAT_NO_ROLE = 'No role';
+
+/** The value a unit is filtered by — its LEAD's (a +1 always comes along with the guest who brings them). */
+export function seatFilterValue(lead: { group?: string | null; role?: string | null }, by: SeatFilterBy): string {
+  const v = (by === 'group' ? lead.group : lead.role)?.trim();
+  return v || (by === 'group' ? SEAT_NO_GROUP : SEAT_NO_ROLE);
+}
+
+/**
+ * The choices a Group / Role filter offers: each value among the Not seated UNITS, with how many PEOPLE it holds (a pair
+ * counts 2), the biggest first (ties by name). Nobody not seated → no choices.
+ */
+export function seatFilterChoices<G extends { group?: string | null; role?: string | null }>(
+  units: readonly (readonly G[])[],
+  by: SeatFilterBy,
+): Array<{ value: string; people: number }> {
+  const counts = new Map<string, number>();
+  for (const u of units) {
+    const lead = u[0];
+    if (!lead) continue;
+    const v = seatFilterValue(lead, by);
+    counts.set(v, (counts.get(v) ?? 0) + u.length);
+  }
+  return [...counts.entries()]
+    .map(([value, people]) => ({ value, people }))
+    .sort((a, b) => b.people - a.people || a.value.localeCompare(b.value));
+}
+
+/** A name matches a search: every typed word is in it, any case, any accent ("jose" finds "José Rizal"). */
+export function seatNameMatches(name: string, q: string): boolean {
+  const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase();
+  const words = fold(q).split(/\s+/).filter(Boolean);
+  if (!words.length) return false;
+  const hay = fold(name);
+  return words.every((w) => hay.includes(w));
+}
+
+/** One table a Seat all may fill, and how many free chairs it has (a joined set: each of its tables, in order). */
+export type SeatAllBin = { tableId: string; free: number };
+export type SeatAllPlan = {
+  /** What each table takes: whole units, in the order given. */
+  byTable: Array<{ tableId: string; units: string[][] }>;
+  /** People seated by the plan. */
+  seated: number;
+  /** People asked for. */
+  need: number;
+  /** The units that did not fit — named after the write ("still to seat"). */
+  left: string[][];
+};
+
+/**
+ * 🧑‍🤝‍🧑 SEAT ALL HERE — whole units only (R3: a +1 never sits apart from the guest who brings them), in the order given,
+ * each into the first table with a chair for every one of them. A unit too big for the chairs left is skipped, and the
+ * smaller units after it still sit ("only the people who fit are seated, and the rest are named").
+ */
+export function planSeatAll(units: readonly (readonly string[])[], bins: readonly SeatAllBin[]): SeatAllPlan {
+  const room = bins.map((b) => ({ tableId: b.tableId, free: Math.max(0, Math.floor(b.free)), units: [] as string[][] }));
+  const left: string[][] = [];
+  let seated = 0;
+  let need = 0;
+  for (const u of units) {
+    if (u.length === 0) continue;
+    need += u.length;
+    const bin = room.find((b) => b.free >= u.length);
+    if (!bin) {
+      left.push([...u]);
+      continue;
+    }
+    bin.free -= u.length;
+    bin.units.push([...u]);
+    seated += u.length;
+  }
+  return { byTable: room.filter((b) => b.units.length > 0).map(({ tableId, units: us }) => ({ tableId, units: us })), seated, need, left };
+}
+
+/** The button's words: "Seat all 6 here", or — when not everyone fits — "Seat 4 of 6 here". */
+export function seatAllButtonWords(seated: number, need: number, fmt: (n: number) => string = String): string {
+  return seated >= need ? `Seat all ${fmt(need)} here` : `Seat ${fmt(seated)} of ${fmt(need)} here`;
+}
+
+/** How many names a "still to seat" line says before "and N more". */
+export const SEAT_ALL_NAMES = 3;
+
+/**
+ * The line after a Seat all: "6 seated at Table 3." · "4 seated at Table 3 · Still to seat: Ana R., Ben C." · past three
+ * names "… and 2 more". The rest are NAMED, never just counted.
+ */
+export function seatAllDoneWords(seated: number, table: string, leftNames: readonly string[], fmt: (n: number) => string = String): string {
+  const head = `${fmt(seated)} seated at ${table}`;
+  if (!leftNames.length) return `${head}.`;
+  const shown = leftNames.slice(0, SEAT_ALL_NAMES).join(', ');
+  const more = leftNames.length - SEAT_ALL_NAMES;
+  const line = `${head} · Still to seat: ${shown}${more > 0 ? ` and ${fmt(more)} more` : ''}`;
+  // A short name ending in its initial ("Ben C.") is not given a second full stop.
+  return line.endsWith('.') ? line : `${line}.`;
+}
+
 /** "Table 5 · 8 of 10 seats" — the header's count, its words (the Guests list's "· N"). */
 export function seatTallyWords(seated: number, capacity: number, fmt: (n: number) => string = String): string {
   return `${fmt(seated)} of ${fmt(capacity)} ${capacity === 1 ? 'seat' : 'seats'}`;

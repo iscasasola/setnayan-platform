@@ -25,6 +25,7 @@ import {
   allowedOutfits,
   coloursFor,
   defaultSeatLook,
+  isBlackCloth,
   hairSetOf,
   sanitizeSeatLook,
   seatLookRoleOf,
@@ -94,4 +95,22 @@ test('the seat role follows the dress-code pick, and a man in a woman’s role s
   assert.equal(seatLookRoleOf({ role: 'bridesmaid', who: 'm' }), 'guestm');
   assert.equal(seatLookRoleOf({ role: null, who: 'girl' }), 'flowergirl');
   assert.equal(seatLookRoleOf(null, 'suit'), 'guestm');
+});
+
+test('🖤 a guest is never pre-picked in black (owner, 4 Dec 2026: "Keep it, not the default") — but may still pick it', () => {
+  assert.ok(isBlackCloth('#1D1D1F') && isBlackCloth('#000000'), 'black is not read as black');
+  assert.ok(!isBlackCloth('#3B3A3A') && !isBlackCloth('#1E2638'), 'charcoal or midnight is read as black');
+  const BLACK_FIRST: SeatDressCode = { style: 'long_gown', colours: ['#000000', '#7A2E3A'] };
+  for (const role of ['guestw', 'guestm'] as const) {
+    for (const code of [null, BLACK_FIRST, { style: 'long_gown', colours: ['#1D1D1F', '#2F6B57'] }] as const) {
+      const d = defaultSeatLook(role, code);
+      assert.ok(!isBlackCloth(d.colour), `${role} starts in black (${d.colour})`);
+      assert.ok(!isBlackCloth(sanitizeSeatLook({ colour: 'nope' }, role, code).colour), `${role}'s fallback is black`);
+    }
+  }
+  // Black stays a choice: the guest palette's Black, on outfits that wear the palette (a barong keeps its piña colours).
+  for (const [role, outfit] of [['guestw', 'cowl'], ['guestm', 'suit']] as const) {
+    assert.equal(sanitizeSeatLook({ outfit, colour: '#1D1D1F' }, role, null).colour, '#1D1D1F', `${role} can no longer pick black`);
+  }
+  assert.equal(defaultSeatLook('guestw', { style: 'long_gown', colours: ['#000000'] }).colour, '#000000', 'black-only is left with no colour');
 });

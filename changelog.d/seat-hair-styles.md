@@ -42,3 +42,4 @@
   - **Shots:** `build-sessions/seat-hair/built/`.
 
 SPEC IMPACT: Builds Fable's Carmina hair design (`HAIR_CARMINA_DESIGN.md`) into the 3D figures; retires the baked hair caps (the corpus bake can drop `bakeHairCap`). Sets the hair proportion rule (thirds + golden ratio, measured) for the 3D figures. Adds to the hair list of the approved Carmina seat plan drawing (v8) and sets role defaults. Needs a DECISION_LOG row and the bake patch applied to the corpus prototype `carmina_seat_plan_3d_2026-12-02/bake/`.
+- A guest is never pre-picked in black (owner, 4 Dec 2026: black reads as mourning — "Keep it, not the default"). `startingColour` gives a guest the first colour that is not black (every channel ≤ 0x2A), unless black is the only one; black stays a pick. Guard: `seat-plan-look.test.ts` (went red with the rule removed).

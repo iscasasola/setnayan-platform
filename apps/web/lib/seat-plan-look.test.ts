@@ -19,6 +19,7 @@ import {
   SEAT_LOOK_ROLES,
   SEAT_ROLES,
   SEAT_HAIRS,
+  SEAT_ROLE_HAIR,
   SEAT_BANGS,
   SEAT_COLOUR_NAME,
   allowedOutfits,
@@ -80,7 +81,7 @@ test('an unpicked guest wears their role default; a stored look never draws blan
   assert.equal(bad.outfit, 'cowl');
   assert.equal(bad.colour, SEAT_ROLES.guestw.outfits[0]!.colours[0]);
   assert.equal(bad.skin, null);
-  assert.equal(bad.hair, SEAT_HAIRS[hairSetOf('guestw')][0]);
+  assert.equal(bad.hair, SEAT_ROLE_HAIR.guestw, 'an unknown hair reads as the role default');
   assert.equal(bad.bangs, 'None');
   const good = sanitizeSeatLook({ outfit: 'halter', colour: '#7a2e3a', skin: { u: 'Olive', d: 4 }, hair: 'Wolf cut', bangs: 'Curtain bangs', picked: true }, 'guestw');
   assert.deepEqual(good, { role: 'guestw', outfit: 'halter', colour: '#7A2E3A', skin: { u: 'Olive', d: 4 }, hair: 'Wolf cut', bangs: 'Curtain bangs', picked: true });

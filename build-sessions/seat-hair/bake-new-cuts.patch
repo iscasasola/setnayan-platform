@@ -1,0 +1,39 @@
+--- a/prototypes/carmina_seat_plan_3d_2026-12-02/bake/bake.mjs
++++ b/prototypes/carmina_seat_plan_3d_2026-12-02/bake/bake.mjs
+@@ -113,7 +113,7 @@
+   const Iw = Array.from(geo.index.array, (v) => wi[v]);
+   const octx = { P: keep.map((i) => P[i]), Pr: keep.map((i) => P0[i]), reg: keep.map((i) => reg[i]), side: keep.map((i) => (P0[i].x > 0 ? 'L' : 'R')), I: Iw, Jr: J, Jp: Pj.map((v) => v.clone().add(T)), id };
+   const outfits = await bakeOutfits(which, octx), hairCap = {};
+-  const CUTS = which === 'female' ? ['short', 'bob', 'long', 'sleek', 'shag', 'layers', 'crop', 'blunt', 'curtain', 'fringe'] : ['short', 'bob', 'long', 'crop', 'top', 'fade', 'fringe', 'curtain', 'blunt'];
++  const CUTS = which === 'female' ? ['short', 'bob', 'long', 'sleek', 'shag', 'layers', 'crop', 'blunt', 'curtain', 'fringe'] : ['short', 'bob', 'long', 'crop', 'top', 'fade', 'fringe', 'curtain', 'blunt', 'flow', 'lcurt', 'frcrop', 'lifted', 'liftfr', 'curt2', 'frfr'];
+   for (const c of CUTS) hairCap[c] = await bakeHairCap(which, octx, c);
+ 
+   if (process.env.DBG) for (const r of ['hand', 'forearm', 'upperarm']) for (const sd of [-1, 1]) { const bb = new THREE.Box3(); P.forEach((v, i) => reg[i] === r && Math.sign(v.x) === sd && bb.expandByPoint(v)); console.error('posed', which, r, sd, r3b(bb.min), r3b(bb.max)); }
+--- a/prototypes/carmina_seat_plan_3d_2026-12-02/bake/outfits.mjs
++++ b/prototypes/carmina_seat_plan_3d_2026-12-02/bake/outfits.mjs
+@@ -220,6 +220,16 @@
+     blunt: { bangs: (ax) => 0.105 - 0.04 * clamp((ax - 0.045) / 0.025) },
+     curtain: { bangs: (ax) => 0.076 + 0.05 * clamp(ax / 0.055) - 0.025 * clamp((ax - 0.058) / 0.02) },
+     fringe: { bangs: (ax, a) => 0.094 + 0.007 * Math.sin(a * 26) - 0.035 * clamp((ax - 0.05) / 0.025) },
++    /* men's modern cuts (owner's references, 3 Dec): a textured curtain flow with no fade, layered curtains swept past
++       the ears, a French crop over a low taper, a soft lifted fringe; and the lifted fringe's own short, proud bangs */
++    flow: { side: 0.088, back: 0.132, flare: 0.012, lift: 2.6, jag: 0.003 },
++    lcurt: { side: 0.1, back: 0.152, flare: 0.018, lift: 2.3, jag: 0.002 },
++    frcrop: { side: 0, back: 0.05, lift: 2.0, jag: 0.004 },
++    lifted: { side: 0.045, back: 0.1, lift: 2.8, jag: 0.002 },
++    liftfr: { bangs: (ax, a) => 0.058 + 0.003 * Math.sin(a * 18) - 0.016 * clamp((ax - 0.05) / 0.025), blift: 3 },
++    /* a soft centre-parted curtain (the forehead shows at the part, the fringe longest at the temples) and a soft crop fringe */
++    curt2: { bangs: (ax) => 0.07 + 0.03 * clamp(ax / 0.05) - 0.02 * clamp((ax - 0.058) / 0.02), blift: 2.2 },
++    frfr: { bangs: (ax, a) => 0.088 + 0.003 * Math.sin(a * 20) - 0.03 * clamp((ax - 0.05) / 0.025), blift: 1.6 },
+   };
+   const SH = { side: 0, back: 0, flare: 0, lift: 1, jag: 0, ...SHAPES[shape] };
+   const ang = (p) => Math.atan2(p.x, p.z - zc);
+@@ -235,7 +245,7 @@
+   const F = Float32Array.from({ length: n }, (_, i) => f(i));
+   /* fuller on top, thinning to almost nothing at the hairline so it grows from the skin; bob and long hair flare as they fall.
+      Bangs lie a little proud of the cap so they read over it. */
+-  const lift = SH.bangs ? (y, fv) => 0.0075 * (0.45 + 0.55 * clamp(fv / 0.012))
++  const lift = SH.bangs ? (y, fv) => 0.0075 * (SH.blift ?? 1) * (0.45 + 0.55 * clamp(fv / 0.012))
+     : (y, fv) => { const d = top - y; return (0.0035 + 0.009 * clamp(1 - d / 0.12)) * SH.lift * (0.18 + 0.82 * clamp(fv / 0.018)) + SH.flare * clamp((d - 0.1) / 0.12); };
+   const verts = [], map = new Map(), tris = [];
+   const put = (p, nn, yRest, fv) => { const q = p.clone().addScaledVector(nn, lift(yRest, fv)); verts.push(q.x, q.y, q.z); return verts.length / 3 - 1; };

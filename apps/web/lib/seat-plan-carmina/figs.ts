@@ -16,6 +16,7 @@ import {
   SEAT_HAIR_DARK,
   SEAT_HAIR_MANNEQUIN,
   SEAT_HAIRS,
+  SEAT_HAIR_OWN_FRINGE,
   SEAT_ROLES,
   SEAT_VEIL,
   bangsOf,
@@ -158,6 +159,13 @@ const HAIR_STYLES: Readonly<Record<string, readonly HairPiece[]>> = {
   'Long layers': [['HCAP', 'layers'], ['drape', at(0, 1.11, -0.065, [1.2, 1.0, 0.4])]],
   'Textured crop': [['HCAP', 'crop']],
   'Undercut fade': [['HCAP', 'top'], ['HCAP', 'fade']],
+  /* the bridesmaids' and flower girl's half-up: long hair down, the top drawn back to a small knot at the crown */
+  'Half-up': [LONG, ['drape', at(0, 1.12, -0.07, [1.05, 1, 0.34])], ['ball', ball(0, 1.4, -0.135, 1, [0.05, 0.042, 0.04])]],
+  /* the men's modern cuts (owner's references, 3 Dec), each baked from the skull, each with its own fringe */
+  'Curtain flow': [['HCAP', 'flow'], ['HCAP', 'curt2']],
+  'Layered curtains': [['HCAP', 'lcurt'], ['HCAP', 'curt2']],
+  'French crop': [['HCAP', 'frcrop'], ['HCAP', 'fade'], ['HCAP', 'frfr']],
+  'Soft lifted fringe': [['HCAP', 'lifted'], ['HCAP', 'liftfr']],
 };
 /** Every hair style a role can pick has a shape here (held by the test). */
 export const CARMINA_HAIR_STYLE_NAMES = Object.keys(HAIR_STYLES);
@@ -186,9 +194,10 @@ export function lookPieces(look: SeatLook, figs: Pick<CarminaFigs, 'marks'>): Ca
   if (o.veil) out.push(['veil', 'tulle', new THREE.Matrix4().multiplyMatrices(m.headXf, VEIL_M), SEAT_VEIL]);
   const hairCol = look.skin ? SEAT_HAIR_DARK : SEAT_HAIR_MANNEQUIN;
   const bang = bangsOf(look.role).find(([n]) => n === look.bangs)?.[1] ?? null;
-  if (bang) out.push([`hcap.${f}.${bang}`, 'hair', I4, hairCol]);
   const set: readonly string[] = SEAT_HAIRS[hairSetOf(look.role)];
-  const style = HAIR_STYLES[set.includes(look.hair) ? look.hair : set[0]!]!;
+  const name = set.includes(look.hair) ? look.hair : set[0]!, style = HAIR_STYLES[name]!;
+  /* a cut with its own fringe wears that one, never a second fringe from the bangs pick */
+  if (bang && !SEAT_HAIR_OWN_FRINGE.includes(name)) out.push([`hcap.${f}.${bang}`, 'hair', I4, hairCol]);
   for (const [g, hm] of style) {
     if (g === 'HCAP') {
       const cap = hm as string;

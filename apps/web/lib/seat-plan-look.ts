@@ -140,9 +140,9 @@ export const SEAT_VEIL = '#FBFAF7';
 /* ── hair and bangs (drawing `HAIRS`, `BANGS`) ─────────────────────────── */
 
 export const SEAT_HAIRS = {
-  w: ['Low bun', 'Sleek low bun', 'High bun', 'Ponytail', 'Long straight', 'Long layers', 'Long waves', 'Wolf cut', 'Bob', 'Braided crown', 'Pixie'],
-  m: ['Short crop', 'Textured crop', 'Side part', 'Undercut fade', 'Slick back', 'Buzz', 'Curly top', 'Waves', 'Man bun'],
-  wc: ['Bob', 'Ponytail', 'Pigtails', 'Long straight', 'Long waves', 'Braided crown'],
+  w: ['Low bun', 'Sleek low bun', 'High bun', 'Ponytail', 'Long straight', 'Long layers', 'Long waves', 'Wolf cut', 'Bob', 'Braided crown', 'Pixie', 'Half-up'],
+  m: ['Short crop', 'Textured crop', 'Side part', 'Undercut fade', 'Slick back', 'Buzz', 'Curly top', 'Waves', 'Man bun', 'Curtain flow', 'Layered curtains', 'French crop', 'Soft lifted fringe'],
+  wc: ['Bob', 'Ponytail', 'Pigtails', 'Long straight', 'Long waves', 'Braided crown', 'Half-up'],
   mc: ['Short crop', 'Side part', 'Buzz', 'Curly top', 'Slick back'],
 } as const;
 export type SeatHairSet = keyof typeof SEAT_HAIRS;
@@ -151,6 +151,22 @@ export type SeatHairSet = keyof typeof SEAT_HAIRS;
 export const SEAT_BANGS: Readonly<Record<'w' | 'm', ReadonlyArray<readonly [string, string | null]>>> = {
   w: [['None', null], ['Curtain bangs', 'curtain'], ['Blunt bangs', 'blunt']],
   m: [['None', null], ['Textured fringe', 'fringe'], ['Curtain fringe', 'curtain']],
+};
+
+/**
+ * The men's modern cuts that carry their own fringe (owner's references, 3 Dec: textured curtain flow, layered curtains,
+ * French crop, soft lifted fringe). Worn with one of these, the bangs pick is "None": the cut's fringe is part of it.
+ */
+export const SEAT_HAIR_OWN_FRINGE: readonly string[] = ['Curtain flow', 'Layered curtains', 'French crop', 'Soft lifted fringe'];
+
+/**
+ * Each role's hair until the guest picks (Philippine wedding guides, Dec 2026): the entourage steps down from the bride —
+ * the bride's low bun under the veil, the ninang's sleek low bun, the bridesmaids' and flower girl's half-up, a guest's
+ * long waves; the groom and ninong a classic side part, the groomsmen a French crop, a man guest the curtain flow.
+ */
+export const SEAT_ROLE_HAIR: Readonly<Record<SeatLookRole, string>> = {
+  bride: 'Low bun', ninang: 'Sleek low bun', bridesmaid: 'Half-up', flowergirl: 'Half-up', guestw: 'Long waves',
+  groom: 'Side part', ninong: 'Side part', groomsman: 'French crop', ringbearer: 'Side part', guestm: 'Curtain flow',
 };
 
 export const hairSetOf = (role: SeatLookRole): SeatHairSet => {
@@ -234,10 +250,10 @@ export function coloursFor(outfit: SeatOutfit, code?: SeatDressCode | null): str
   return theirs.length && outfit.kind !== 'barong' ? theirs : [...outfit.colours];
 }
 
-/** What a guest wears until they pick: the role's first allowed outfit, its first colour, the plain mannequin. */
+/** What a guest wears until they pick: the role's first allowed outfit, its first colour, the plain mannequin, the role's hair. */
 export function defaultSeatLook(role: SeatLookRole, code?: SeatDressCode | null): SeatLook {
   const o = allowedOutfits(role, code)[0]!;
-  return { role, outfit: o.key, colour: coloursFor(o, code)[0]!, skin: null, hair: SEAT_HAIRS[hairSetOf(role)][0], bangs: bangsOf(role)[0]![0], picked: false };
+  return { role, outfit: o.key, colour: coloursFor(o, code)[0]!, skin: null, hair: SEAT_ROLE_HAIR[role], bangs: bangsOf(role)[0]![0], picked: false };
 }
 
 /**
@@ -254,7 +270,7 @@ export function sanitizeSeatLook(raw: unknown, role: SeatLookRole, code?: SeatDr
   const colour = typeof r.colour === 'string' && colours.includes(r.colour.toUpperCase()) ? r.colour.toUpperCase() : colours[0]!;
   const hairs: readonly string[] = SEAT_HAIRS[hairSetOf(role)];
   const hair = typeof r.hair === 'string' && hairs.includes(r.hair) ? r.hair : base.hair;
-  const bangs = typeof r.bangs === 'string' && bangsOf(role).some(([n]) => n === r.bangs) ? r.bangs : base.bangs;
+  const bangs = SEAT_HAIR_OWN_FRINGE.includes(hair) ? 'None' : typeof r.bangs === 'string' && bangsOf(role).some(([n]) => n === r.bangs) ? r.bangs : base.bangs;
   return { role, outfit: o.key, colour, skin: gownSkinClean(r.skin), hair, bangs, picked: r.picked === true };
 }
 

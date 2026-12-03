@@ -17,6 +17,7 @@ import { parseVideoLink } from '@/lib/video-embed';
 import { VIDEO_TITLE_MAX, videoRowName, videoTitlesFor } from '@/lib/video-link-titles';
 import { PhotoViewer } from '@/app/_components/gallery/photo-viewer';
 import { PhotoChatContext, SendPhotoToChat, PHOTO_CHAT_WORDS } from './send-photo-to-chat';
+import { GridTile, GridZoomButtons, MEMORIES_GRID_CLASS, MemoriesGridFrame, MomentHead, useGridZoom, type GridZoom } from '@/app/_components/memories/memories-grid';
 
 /**
  * 🖼 THE OPENED COLLECTION (approved Portfolio, owner 9 Nov — "And this is how it expands if we open an album", with
@@ -25,11 +26,14 @@ import { PhotoChatContext, SendPhotoToChat, PHOTO_CHAT_WORDS } from './send-phot
  *   · It RISES out of the tapped tile or section head through the ONE in-body panel (`BodyPanel`, §10 #40): the top
  *     bar and the bottom nav stay, × shrinks it back into the same tile at the exact prior scroll.
  *   · Its head is the collection's name — a long album name WRAPS TO TWO LINES before it is cut — and its count.
- *   · Its body is a dense FULL-BLEED 3-column grid with 2-px gaps — the approved exception to the 16-px gutter rule;
- *     every text and button row in it keeps 16/16. Past what was loaded, a "+N" tile goes to the album's own screen.
+ *   · Its body is THE MEMORIES GRID ITSELF (owner 3 Dec 2026: *"the portfolio should look similar to the grid styles of
+ *     memories. it should display the similar practices"* → "Approve all" on `prototypes/long_press_select_2026-12-03/`):
+ *     `memories-grid.tsx` — edge to edge, square tiles, 1.5 px gaps, the columns following the pinch (phone) or − / +
+ *     (desktop), sticky album heads. Every photo the album holds is drawn and each picture loads as it scrolls in, like
+ *     Memories (answer 8) — no "+N" tile; the album's own screen stays one row under it.
  *   · One tap on a photo opens it in THE shared photo viewer (`PhotoViewer`, ruling 5951), on that photo: it SLIDES to
  *     its neighbours, and its one action is Send to a chat (`send-photo-to-chat.tsx`). The hand-over Show stays on
- *     the Show button. Deferred: Select (several photos at once).
+ *     the Show button.
  * 🔒 collections/the-portfolio-is-collections.test.ts · _components/the-body-panel-keeps-the-navs.test.ts
  */
 export type OpenedPhotos = {
@@ -39,7 +43,7 @@ export type OpenedPhotos = {
   /** A second quiet line — an event's service cards booked at it ("Full styling · Lights & sound"). */
   note?: string | null;
   urls: string[];
-  /** How many the collection holds (the "+N" tile counts the rest). */
+  /** How many the collection holds. */
   total: number;
   /** Where the whole collection lives, when it has its own screen. */
   href: string | null;
@@ -73,11 +77,34 @@ export function OpenedCollection({
 }
 
 /**
- * 🖼 A COLLECTION'S PHOTOS AS THE DENSE FULL-BLEED GRID — 3 columns, 2-px gaps, a "+N" tile past what was loaded, the
- * album's own screen as one row under it; one tap on a photo opens Show on it. Drawn by an opened collection (above) and
- * by a group risen full screen from its head (`portfolio-sections.tsx`, `GroupRise`) — one grid, never a second copy.
+ * 🖼 A COLLECTION'S PHOTOS ON THE MEMORIES GRID — the album's own screen as one row under it; one tap on a photo opens
+ * the viewer on it. Drawn by an opened collection (above) and by a group risen full screen from its head
+ * (`portfolio-sections.tsx`, `GroupRise`) — one grid, never a second copy.
  */
 export function PhotoGrid({ photos, data }: { photos: OpenedPhotos; data: string }) {
+  const zoom = useGridZoom();
+  return (
+    <>
+      <ZoomRow zoom={zoom} />
+      <MemoriesGridFrame zoom={zoom} bleed data-portfolio-grid={data}>
+        <AlbumPhotos photos={photos} data={data} zoom={zoom} />
+      </MemoriesGridFrame>
+    </>
+  );
+}
+
+/** − / + on a desktop, at the top right of the grid (the phone pinches). */
+function ZoomRow({ zoom }: { zoom: GridZoom }) {
+  if (zoom.scale === 'phone') return null;
+  return (
+    <div className="flex justify-end px-4 pb-2">
+      <GridZoomButtons zoom={zoom} />
+    </div>
+  );
+}
+
+/** One album's tiles on the shared grid, and its viewer. */
+function AlbumPhotos({ photos, data, zoom }: { photos: OpenedPhotos; data: string; zoom: GridZoom }) {
   const [showAt, setShowAt] = useState<number | null>(null);
   const [sending, setSending] = useState(false);
   // 💬 The Portfolio page hands its client chats down; anywhere else there is no Send to a chat button.
@@ -95,7 +122,6 @@ export function PhotoGrid({ photos, data }: { photos: OpenedPhotos; data: string
       if (u) new Image().src = u;
     }
   }, [at, photos.urls]);
-  const more = photos.total - photos.urls.length;
   return (
     <div data-collection-open={data} {...(photos.unlisted ? { 'data-top-up-unlisted': '' } : {})}>
       {photos.unlisted ? (
@@ -110,31 +136,19 @@ export function PhotoGrid({ photos, data }: { photos: OpenedPhotos; data: string
       {photos.urls.length === 0 ? (
         <p className="px-4 py-4 text-[13.5px] text-ink/65">These photos couldn&rsquo;t be shown just now.</p>
       ) : (
-        // 💸 Greyed while its top-up is overdue — the grid itself is the shipped one, unchanged.
+        // 💸 Greyed while its top-up is overdue — the grid itself is the shared one, unchanged.
         <div className={photos.unlisted ? 'opacity-[.45] grayscale' : undefined}>
-        <ul className="grid grid-cols-3 gap-[2px]" data-collection-grid="" data-bleed="">
-          {photos.urls.map((u, i) => (
-            <li key={`${i}-${u}`} className="aspect-square overflow-hidden bg-ink/5">
-              <button type="button" onClick={() => setShowAt(i)} aria-label={`Photo ${formatCount(i + 1)} of ${formatCount(photos.total)}`} className="block h-full w-full">
-                {/* eslint-disable-next-line @next/next/no-img-element -- presigned display URLs */}
-                <img src={u} alt="" className="h-full w-full object-cover" loading="lazy" />
-              </button>
-            </li>
-          ))}
-          {more > 0 ? (
-            <li className="aspect-square">
-              {photos.href ? (
-                <Link href={photos.href} className="grid h-full w-full place-items-center bg-ink/[0.06] text-[17px] font-semibold text-ink/70" data-album-more="">
-                  +{formatCount(more)}
-                </Link>
-              ) : (
-                <span className="grid h-full w-full place-items-center bg-ink/[0.06] text-[17px] font-semibold text-ink/70" data-album-more="">
-                  +{formatCount(more)}
-                </span>
-              )}
-            </li>
-          ) : null}
-        </ul>
+          <div className={MEMORIES_GRID_CLASS} data-collection-grid="" data-bleed="">
+            {photos.urls.map((u, i) => (
+              <GridTile
+                key={`${i}-${u}`}
+                src={u}
+                label={`Photo ${formatCount(i + 1)} of ${formatCount(photos.total)}`}
+                onOpen={() => setShowAt(i)}
+                dense={zoom.dense}
+              />
+            ))}
+          </div>
         </div>
       )}
       {photos.href ? (
@@ -163,22 +177,32 @@ export function PhotoGrid({ photos, data }: { photos: OpenedPhotos; data: string
 }
 
 /**
- * 📚 A GROUP OF ALBUMS, RISEN — every album in the group under its own name and count, each its full-bleed grid
- * (`PhotoGrid`). One level: the albums open IN PLACE on the risen screen, never a second screen on top.
+ * 📚 A GROUP OF ALBUMS, RISEN — ONE Memories grid with a sticky head per album ("name · count", like a Memories
+ * moment), each album its own run of tiles. One level: the albums open IN PLACE on the risen screen, never a second
+ * screen on top. The risen panel scrolls inside itself, so the heads stick at its top.
  */
 export function AlbumGrids({ albums, data }: { albums: (OpenedPhotos & { key: string })[]; data: string }) {
+  const zoom = useGridZoom();
   return (
-    <div className="space-y-5" data-portfolio-albums-risen={data}>
-      {albums.map((a) => (
-        <section key={a.key} aria-label={a.title} data-portfolio-risen-album={a.key}>
-          <h3 className="px-4 pb-2">
-            <b className="line-clamp-2 block text-[16px] font-semibold leading-tight text-ink">{a.title}</b>
-            {a.sub ? <small className="block truncate text-[12.5px] text-ink/60">{a.sub}</small> : null}
-            {a.note ? <small className="block truncate text-[12.5px] text-ink/60" data-album-services="">{a.note}</small> : null}
-          </h3>
-          <PhotoGrid photos={a} data={data} />
-        </section>
-      ))}
+    <div data-portfolio-albums-risen={data}>
+      <ZoomRow zoom={zoom} />
+      <MemoriesGridFrame zoom={zoom} bleed data-portfolio-grid={data}>
+        {albums.map((a) => (
+          <section key={a.key} aria-label={a.title} data-portfolio-risen-album={a.key}>
+            <MomentHead label={`${a.title} · ${formatCount(a.total)}`} top="top-0" />
+            {a.sub.replace(/\s*·?\s*[\d,]+ photos?$/, '') ? (
+              <small className="block truncate px-4 text-sn-sm text-ink/60 sm:px-6 lg:px-8">{a.sub.replace(/\s*·?\s*[\d,]+ photos?$/, '')}</small>
+            ) : null}
+            {a.note ? (
+              <small className="block truncate px-4 text-sn-sm text-ink/60 sm:px-6 lg:px-8" data-album-services="">
+                {a.note}
+              </small>
+            ) : null}
+            <div className="h-1.5" aria-hidden />
+            <AlbumPhotos photos={a} data={data} zoom={zoom} />
+          </section>
+        ))}
+      </MemoriesGridFrame>
     </div>
   );
 }

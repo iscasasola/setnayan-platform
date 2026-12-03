@@ -16,6 +16,8 @@ import { fetchUserRoleSummary } from '@/lib/roles';
 import { needsTermsAgreement } from '@/lib/terms-agreement';
 import { TermsReacceptSheet } from '@/app/_components/terms-reaccept/terms-reaccept-sheet';
 import { OfflineViewerScript } from '@/app/_components/offline-ready/offline-viewer-script';
+// ✋ Long-press select's look (Memories, the Library wall, the Portfolio) — its own file, loaded where those screens live.
+import '@/app/_components/memories/photo-select.css';
 
 /**
  * Root dashboard layout — shared by BOTH the account route group `(account)`

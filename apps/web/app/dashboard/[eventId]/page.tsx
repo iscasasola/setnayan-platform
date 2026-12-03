@@ -9,6 +9,7 @@ import { HomeWhosHereCard } from './_components/home-cards/home-whos-here-card';
 import { eventEntitlementClient } from '@/lib/event-entitlement-client.server';
 import { readEventPlanHeld } from '@/lib/event-services.server';
 import { eventServicesTodayLine } from '@/lib/event-services';
+import { routes } from '@/lib/routes';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AccessRequestsDoorway } from './_components/access-requests-doorway';
@@ -629,6 +630,11 @@ export default async function EventHomePage({
       todayList={{ asks: todayRows.asks, bodies: todayRows.bodies, putOffs: todayPutOffs, todayIso, inviteNames: toInviteNames(guests), done: todayDone }}
       /* ☀ The one Today list — composed by the Today reader, the figure My Home's "N need you" shows. */
       today={eventToday}
+      /* ⭐ YOUR PLAN, the band panel's last fact (owner 3 Dec 2026, "TODAY, PLANNED SIMPLY"): the plan held, from the very
+         read the Event services door already takes (`readEventPlanHeld`, in the one wait) — "Free Event" with none
+         paid. It opens the plan screen (Event services); in the iPhone app that same screen sells through Apple, and
+         where Apple does not sell the plan is said with no door (the screen would only send them back here). */
+      plan={{ held: eventPlanHeld, href: storeShell && !appleFacts ? null : routes.dashboard.eventServices(eventId) }}
       /* ⚙ Event Settings on the name strip — the couple's, who change the event's own facts (owner 2026-10-29). */
       eventSettings={viewerMemberType === 'couple'}
       /* 🪪 …and a helper's (a coordinator or limited helper — every non-host seat is a `coordinator` member): the same ⚙,

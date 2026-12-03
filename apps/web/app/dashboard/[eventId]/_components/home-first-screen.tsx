@@ -18,7 +18,7 @@ import { HomeCoverBand, type HomeSettingsLink } from './home-cover-band';
 import { HomeDateFinder } from './home-date-finder';
 import type { HomeControlInput } from './home-control-faces';
 import { HomeTodayList } from './home-todo-list';
-import { NOTHING_HELD, buildEventToday, eventDayRows, eventTodayNumbers, type EventToday, type EventTodayAsk, type EventTodayDone } from '@/lib/event-today';
+import { NOTHING_HELD, buildEventToday, eventDayRows, eventTodayNumbers, eventTodayPlanFacts, type EventToday, type EventTodayAsk, type EventTodayDone, type EventTodayPlan } from '@/lib/event-today';
 import type { PutOffRecord } from '@/lib/today-put-off';
 import { manilaToday } from '@/lib/chat-cards';
 import { IapPapicSheet } from '@/app/_components/iap/iap-papic-sheet';
@@ -84,8 +84,9 @@ const SERVICE_ICON: Record<HomeServiceKey, LucideIcon> = {
  * DRAWING APPROVED; 14 RULINGS RETIRED BY NAME", drawn to the seven answers of "OWNER — THE SIMPLER EVENT DASHBOARD: ALL
  * 7 RECOMMENDATIONS ACCEPTED"). Top to bottom, and nothing else:
  *
- *   the name strip (eyebrow · names · ⚙ Event settings) and ONE line of numbers — days left · guests coming · amount to
- *   pay, each a door (`eventTodayNumbers`; a failed read says "Couldn't read", never 0)
+ *   the name strip (eyebrow · names · ⚙ Event settings) and ONE frosted panel of five facts (3 Dec 2026, "TODAY, PLANNED
+ *   SIMPLY") — days left · guests coming · amount to pay (`eventTodayNumbers`), then next on the schedule · your plan
+ *   (`eventTodayPlanFacts`), each a door; a failed read says "Couldn't read", never 0
  *   → "Needs you today · N": the shipped one list (`lib/event-today.ts`), by urgency, the old Now strip's item its
  *     first row; on the event day Go live and Open the video booth are rows; what was done today stays, greyed, until
  *     midnight; "You're done for today" once all is done.
@@ -138,6 +139,12 @@ export type HomeFirstScreenProps = {
   /** 🖼 The Event Hub's main background under the name (`lib/home-cover.ts`); null = today's colour. */
   ground?: HomeCover | null;
   /**
+   * ⭐ YOUR PLAN, the panel's last fact (owner 3 Dec 2026, "TODAY, PLANNED SIMPLY"): the held plan from the ONE reader
+   * (`readEventPlanHeld` — "Free Event" with none paid; null = the read failed) and the plan screen it opens (null = no
+   * door: the iPhone app where Apple does not sell). Absent = no plan fact (the loading screen, a lab that leaves it).
+   */
+  plan?: EventTodayPlan | null;
+  /**
    * 🚪 WHAT THIS EVENT NEEDS (owner 2026-10-08, Level 1 — `lib/event-needs.ts`). Absent = every need on. A need that is
    * off is ABSENT, never greyed: no guest list → no "coming" number and the One QR row in its place. `switchOn` = the
    * needs that are off, for the ONE "Switch on more" row.
@@ -172,6 +179,7 @@ export function HomeFirstScreen({
   eventSettingsLink,
   dateFinderOpen = false,
   ground = null,
+  plan = null,
   needs = null,
   apple = null,
   papicLeft = null,
@@ -197,6 +205,7 @@ export function HomeFirstScreen({
       {/* 🎴 THE NAME STRIP + ONE NUMBER LINE (answers 1 · 2): the card's information kept (20 Nov, "the information there
           is vital"), in one line instead of three blocks. It still wears the Event Hub's main background and pins. */}
       <HomeCoverBand cover={cover} ground={ground} settingsFor={eventSettings || helperSettings ? eventId : undefined} settingsHelper={!eventSettings && helperSettings} settingsRows={eventSettingsRows} settingsLink={eventSettingsLink}
+        facts={eventTodayPlanFacts(control, plan)}
         numbers={eventTodayNumbers(control)}
       />
 

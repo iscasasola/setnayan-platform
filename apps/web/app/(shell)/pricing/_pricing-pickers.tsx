@@ -5,6 +5,7 @@ import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/p
 import { InfoTip } from '@/app/_components/info-tip';
 import { ListChecks } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
+import { FREE_EVENT_NAME } from '@/lib/event-plans';
 
 /**
  * /pricing's client pieces (owner 2026-10-25, prototype `pricing_ours_only_2026-10-25` revision 5): Event Pro's
@@ -102,8 +103,10 @@ export function IncludedGroup({ rows, shown = 6 }: { rows: readonly IncludedRow[
   const [open, setOpen] = useState(false);
   return (
     <div data-pricing-included="">
-      <p className="m-0 pb-1 pt-5 font-mono text-[10.5px] uppercase leading-none tracking-[0.16em] text-terracotta-700">
-        Included with every event
+      {/* 🏷 The couples' first level by its name (owner 3 Dec 2026, DECISION_LOG "OWNER — TODAY, PLANNED SIMPLY": Free Event ·
+          Event Plus · Event Pro · Event Ultra) — the same word Today's plan fact and the plan screen say. */}
+      <p className="m-0 pb-1 pt-5 font-mono text-[10.5px] uppercase leading-none tracking-[0.16em] text-terracotta-700" data-pricing-first-level="">
+        {FREE_EVENT_NAME} · Included with every event
       </p>
       <ul className="m-0 list-none p-0">
         {rows.map((r, i) => (

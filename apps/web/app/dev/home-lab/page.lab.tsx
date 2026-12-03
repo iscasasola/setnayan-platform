@@ -83,6 +83,9 @@
  *     [&before=1]                    the console as `main` drew it before 22 Oct (no Papic; with &shell=1,
  *                                    main's bar rule too — `/dev/bar-lab`'s `was=1`)
  *     [&shell=1&type=…&needs=…]      the REAL event bar for that type (`/dev/bar-lab`'s gates), phase dayof
+ *   ?sched=untimed|after             📅 Today's schedule fact (3 Dec 2026): no chapter keeps a clock · every one has passed
+ *   ?held=free|plus|pro|ultra|unread ⭐ Today's plan fact (3 Dec 2026): the held plan ("Free Event" with none paid)
+ *   ?photo=1                         🖼 the band on the Event Hub's photo ground (the drawing's frames; the frosted panel over a picture)
  *   ?sched=before|week|day|none|unread|off  📅 the Schedule widget (owner 2026-11-01, approved
  *                                    `home_frames_where_you_act_2026-11-01/`): 40 days out (default) · one week out
  *                                    (Release, Countdown at 7) · the day · no chapters yet · its read failed · absent;
@@ -177,6 +180,9 @@ import { EventTeamPresenceLab } from '@/app/dashboard/[eventId]/_components/even
 import { labOpenMarchCard } from '@/app/dev/details-lab/lab-march-cards';
 import type { HubViewers } from '@/lib/whos-here';
 import { LabGuestsSee } from './lab-guests-see';
+import { routes } from '@/lib/routes';
+import { FREE_EVENT_NAME } from '@/lib/event-plans';
+import { PLAN_NAME } from '@/lib/plan-buy-doors';
 
 /**
  * 👀 `?whos=live|alone|joining|failed|unread|nonames|off|busy` — Home › Who's here (owner 2026-10-29) on fixtures: the
@@ -386,7 +392,7 @@ const LAB_HUB_PICK: HomeHubPickRead = { ok: true, pinned: null, byDate: 'rsvp' }
 export default async function HomeLab({
   searchParams,
 }: {
-  searchParams: Promise<{ stage?: string; photos?: string; bought?: string; v11?: string; proto?: string; next?: string; unread?: string; fail?: string; hidden?: string; store?: string; papic?: string; view?: string; early?: string; shots?: string; needs?: string; apple?: string; live?: string; screen?: string; shell?: string; paid?: string; order?: string; spot?: string; face?: string; before?: string; type?: string; phase?: string; for?: string; one?: string; coord?: string; level?: string; shop?: string; card?: string; cardphase?: string; head?: string; save?: string; challenges?: string; open?: string; need?: string; state?: string; browser?: string; desk?: string; prints?: string; settings?: string; row?: string; date?: string; nodate?: string; picked?: string; as?: string; asked?: string; person?: string; whos?: string; chapter?: string; sched?: string; plan?: string; times?: string; schedule?: string; moved?: string; page?: string; empty?: string; tomorrow?: string; es?: string; done?: string; isday?: string; board?: string; hubvis?: string; pays?: string }>;
+  searchParams: Promise<{ stage?: string; photos?: string; bought?: string; v11?: string; proto?: string; next?: string; unread?: string; fail?: string; hidden?: string; store?: string; papic?: string; view?: string; early?: string; shots?: string; needs?: string; apple?: string; live?: string; screen?: string; shell?: string; paid?: string; order?: string; spot?: string; face?: string; before?: string; type?: string; phase?: string; for?: string; one?: string; coord?: string; level?: string; shop?: string; card?: string; cardphase?: string; head?: string; save?: string; challenges?: string; open?: string; need?: string; state?: string; browser?: string; desk?: string; prints?: string; settings?: string; row?: string; date?: string; nodate?: string; picked?: string; as?: string; asked?: string; person?: string; whos?: string; chapter?: string; sched?: string; plan?: string; times?: string; schedule?: string; moved?: string; page?: string; empty?: string; tomorrow?: string; es?: string; done?: string; isday?: string; board?: string; hubvis?: string; pays?: string; held?: string; photo?: string }>;
 }) {
   if (process.env.NODE_ENV === 'production') notFound();
   const q = await searchParams;
@@ -689,6 +695,11 @@ export default async function HomeLab({
         ? ('unread' as const)
         : q.sched === 'none'
           ? { chapters: 0, now: [], next: [], then: [], toApprove: 0, needYou: 0, oweTimes: 0, pro: false }
+          : /* 📅 Today's schedule fact (3 Dec 2026): `untimed` — no chapter keeps a clock yet · `after` — every chapter has passed. */
+            q.sched === 'untimed'
+            ? { chapters: 2, untimed: 2, now: [], next: [], then: [], toApprove: 0, needYou: 0, oweTimes: 0, pro: false }
+            : q.sched === 'after'
+              ? { chapters: 7, untimed: 0, now: [], next: [], then: [], toApprove: 0, needYou: 0, oweTimes: 0, pro: false }
           : q.times === '1'
             ? // 🕕 `&times=1`: a supplier set their own times (owner 16 Nov) — the line in this card.
               { ...fixtureSchedule(schedPhase, q.plan === 'pro'), timesSet: { shop: 'Lumière Studio', words: 'Crew call 11:00 AM · arrives 12:00 PM · done 10:00 PM' } }
@@ -796,8 +807,15 @@ export default async function HomeLab({
           name: F.name,
           ...(labForWho ? { forWho: labForWho } : {}),
         }}
+        ground={q.photo === '1' ? { kind: 'image', src: '/event-types/wedding.webp', ink: '#FBFAF7', scrim: 'rgba(20,14,10,.62)' } : null}
         next={next}
         control={labControl}
+        /* ⭐ The plan fact (3 Dec 2026): `&held=free|plus|pro|ultra|unread` — the held plan as the one reader names it
+           (default Event Pro); `?store=1` without `&apple=1` — the app where Apple does not sell: said, no door. */
+        plan={{
+          held: q.held === 'unread' || unread ? null : labHeldPlan(q.held),
+          href: q.store === '1' && !labApple ? null : routes.dashboard.eventServices(E),
+        }}
         needs={labNeeds ? { ...labNeeds, switchOn: switchOnRows(labNeeds, { marketplace: true }) } : null}
         services={homeServices({
           next: next.kind,
@@ -938,4 +956,11 @@ function LabBoard({ tagged, one }: { tagged: boolean; one: boolean }) {
       </CollectionGrid>
     </div>
   );
+}
+
+/** ⭐ The plan the lab's event holds (`?held=`), named as `readEventPlanHeld` names it — "Free Event" with none paid. */
+function labHeldPlan(held: string | undefined): { key: string; name: string } {
+  if (held === 'free') return { key: 'free', name: FREE_EVENT_NAME };
+  if (held === 'plus' || held === 'ultra') return { key: held, name: PLAN_NAME[held] };
+  return { key: 'pro', name: PLAN_NAME.pro };
 }

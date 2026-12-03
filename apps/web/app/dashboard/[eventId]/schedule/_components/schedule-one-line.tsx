@@ -25,11 +25,12 @@
  * swaps what is shown in place — no request, no render — and writes `?view=` so a reload and Back come back to it.
  * 🔒 lib/the-schedule-page-is-one-line.test.ts
  */
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Tip } from './day-ui';
 import { PickMenu } from '../../website/editor/_components/pick-menu';
 import { ScheduleViewOnScreen } from './schedule-sheet';
-import { useChapters } from './chapters-context';
+import { useChapterPanes, useChapters } from './chapters-context';
+import { useShellBarOffset } from '../../guests/_components/use-shell-bar-offset';
 import { Settings, X } from 'lucide-react';
 import { lensWords } from '@/lib/schedule-view-as';
 import { chapterStage } from '@/lib/schedule-chapters';
@@ -52,7 +53,8 @@ export function ScheduleOneLine({
   panels,
 }: {
   initial: ScheduleLineView;
-  /** In the dropdown's order, each with its count (the open list's trailing number). */
+  /** In the dropdown's order, each with its count (the open list's trailing number). Where chapters are drawn, Event
+   *  Day's count is the day's chapters — the same number the row says (fault 12). */
   views: ReadonlyArray<{ key: ScheduleLineView; label: string; count: number }>;
   /** "Friday 18 December 2026 · 50 days to go" — the ⓘ's label. */
   dateLine: string;
@@ -68,10 +70,13 @@ export function ScheduleOneLine({
   meetings?: ReactNode;
   panels: Record<ScheduleLineView, ReactNode>;
 }) {
-  const [view, setView] = useState<ScheduleLineView>(initial);
-  /* 📖 The page's dropdown also lists every chapter and + New chapter (owner 2026-11-01, the approved prototype's
-     `viewPick`): a chapter opens its page (`chapters-host.tsx`). */
+  const [ownView, setOwnView] = useState<ScheduleLineView>(initial);
+  /* 📖 Where chapters are drawn the view is the page's ONE (held by the chapters host), so the dropdown, the day and the
+     chapter pane read the same one. */
   const chapters = useChapters();
+  const panes = useChapterPanes();
+  const view = chapters ? chapters.view : ownView;
+  const setView = (v: ScheduleLineView) => (chapters ? chapters.setView(v) : setOwnView(v));
   // `?view=` changed by Back/Forward (a pick only replaces it) — follow it.
   useEffect(() => {
     const onPop = () => {
@@ -80,11 +85,9 @@ export function ScheduleOneLine({
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
-  }, []);
-  const pick = (key: string) => {
-    if (chapters && key === 'chapter:new') return chapters.add();
-    if (chapters && key.startsWith('chapter:')) return chapters.open(key.slice('chapter:'.length));
-    if (key !== 'event-day' && key !== 'preparation') return;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the listener reads the live setter
+  }, [chapters?.setView]);
+  const showView = (key: ScheduleLineView) => {
     if (key === view) return;
     setView(key);
     try {
@@ -96,15 +99,28 @@ export function ScheduleOneLine({
     }
     window.scrollTo({ top: 0 });
   };
-  const current = views.find((v) => v.key === view) ?? views[0];
+  /* 🔽 THE ONE DROPDOWN (Simplest Schedule, owner 3 Dec 2026, fault 8): the views with their counts, then Show — every
+     chapter of the day, or one alone (it opens beside the list on a desktop). The chip's ✕ is the one way to clear.
+     "+ New chapter" is not here: the list's last row and the thumb pill are its home. */
+  const pick = (key: string) => {
+    if (chapters && key === SHOW_ALL) return chapters.setDayFilter(null);
+    if (chapters && key.startsWith(SHOW_ONE)) {
+      if (view !== 'event-day') showView('event-day');
+      return chapters.setDayFilter(key.slice(SHOW_ONE.length));
+    }
+    if (key === 'event-day' || key === 'preparation') showView(key);
+  };
   /* 📐 THE 4 NOV ROW (owner 2026-11-04, "Match the 4 Nov prototype", frames 1–2): on the chapters page the one line is
      [Event Day ▾] 4 chapters · 👤 · ⚙ — the date line, its ⓘ, Announce and Share live in Schedule settings (⚙). Where
      no chapters are drawn (the Maker, a failed read) the line stays as it was. */
   const settled = Boolean(chapters);
-  const dayChapters = chapters
+  const dayChapters = chapters ? chapters.chapters.filter((c) => chapterStage(c, chapters.eventDay) === 'day') : [];
+  const viewChapters = chapters
     ? chapters.chapters.filter((c) => chapterStage(c, chapters.eventDay) === (view === 'preparation' ? 'planning' : 'day'))
     : [];
-  const chapterCount = dayChapters.length;
+  const chapterCount = viewChapters.length;
+  /* 🔢 ONE COUNT (fault 12): Event Day's number in the list IS the day's chapters — the row's "4 chapters". */
+  const countOf = (v: { key: ScheduleLineView; count: number }) => (chapters && v.key === 'event-day' ? dayChapters.length : v.count);
   /* 📌 Slice 8: the row is PINNED and never hides; once the page scrolls it cross-fades to a tighter face of the
      same doors (labels shrink to their counts) — the height never changes, so nothing jumps. */
   const [tight, setTight] = useState(false);
@@ -115,7 +131,11 @@ export function ScheduleOneLine({
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, [settled]);
-  const narrowed = chapters?.dayFilter ? (chapters.chapters.find((c) => c.block_id === chapters.dayFilter) ?? null) : null;
+  /* 📏 Pinned UNDER the app's top bar, never behind it (fault 13: a white panel cut off at the top edge) — the bar's
+     own height, read the way every pinned row reads it. */
+  const stick = useRef<HTMLDivElement>(null);
+  useShellBarOffset(stick);
+  const narrowed = chapters && view === 'event-day' && chapters.dayFilter ? (chapters.chapters.find((c) => c.block_id === chapters.dayFilter) ?? null) : null;
   const lensOn = chapters && chapters.viewAs && chapters.lens.kind !== 'everyone' ? lensWords(chapters.viewAs.data, chapters.lens) : null;
   const lineParts = (
     <>
@@ -142,68 +162,97 @@ export function ScheduleOneLine({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- handed up when what it shows changes
   }, [hand, view, dateLine, info, notes, announce, share]);
 
+  const current = views.find((v) => v.key === view) ?? views[0];
+  const options = [
+    ...views.map((v) => ({
+      key: v.key,
+      label: v.label,
+      group: chapters ? 'Schedule' : undefined,
+      trail: countOf(v) > 0 ? { text: formatCount(countOf(v)), tone: 'muted' as const } : undefined,
+    })),
+    ...(chapters && dayChapters.length > 0
+      ? [
+          { key: SHOW_ALL, label: 'Every chapter', group: 'Show' },
+          // The day's order, the chapters with no time last — as the list draws them.
+          ...[...dayChapters.filter((c) => !c.time_tba), ...dayChapters.filter((c) => c.time_tba)].map((c) => ({
+            key: `${SHOW_ONE}${c.block_id}`,
+            label: c.label,
+            group: 'Show',
+            trail: c.time_tba ? { text: 'Time not set', tone: 'muted' as const } : undefined,
+          })),
+        ]
+      : []),
+  ];
+  const picked = chapters ? (view === 'event-day' ? (narrowed ? `${SHOW_ONE}${narrowed.block_id}` : SHOW_ALL) : view) : view;
+  /* 🖥 The chapter beside the list (desktop) — or, tapped on a phone, in its place. With no chapter the list takes the
+     middle too (the drawing's frame 8). */
+  const chapterPane = panes?.chapter ?? null;
+  const phoneChapter = Boolean(chapterPane && panes?.picked);
+
+  const viewsBlock = (
+    <div className={settled ? '' : 'mt-3'}>
+      {meetings ? <div hidden={view === 'event-day'}>{meetings}</div> : null}
+      {(Object.keys(panels) as ScheduleLineView[]).map((k) => (
+        <div key={k} hidden={k !== view} data-schedule-panel={k}>
+          {panels[k]}
+        </div>
+      ))}
+    </div>
+  );
+
   return (
     <ScheduleViewOnScreen.Provider value={view}>
       <div data-schedule-one-line={view}>
-        {/* ── THE ONE LINE: the view ▾ · the day's own tools (Event Day only) · 🔊 Announce. */}
+        {/* 📅 The date line, under the page's title and above the pinned row (the drawing's frame 1); it is in ⚙ too. */}
+        {settled ? (
+          <p className={`-mt-3 pb-2 text-[13px] text-ink/60${phoneChapter ? ' max-lg:hidden' : ''}`} data-schedule-date-under="">
+            {dateLine}
+          </p>
+        ) : null}
+        {/* ── THE ONE LINE, FULL WIDTH (fault 1): the one dropdown · the count, or the chip with ✕ · the day's tools · ⚙.
+            On a phone with a chapter open, the chapter's own row stands in its place. */}
         <div
-          className={settled ? `sticky top-0 z-20 -mx-4 flex h-14 items-center gap-1 bg-cream px-4 transition-shadow duration-200 ${tight ? 'shadow-[0_1px_0_rgba(27,26,23,0.08)]' : ''}` : 'flex min-h-11 items-center gap-1.5'}
+          ref={stick}
+          className={
+            settled
+              ? `sticky top-[var(--gs-top,0px)] z-20 flex h-14 items-center gap-2 border-b border-ink/10 bg-cream transition-shadow duration-200 ${phoneChapter ? 'max-lg:hidden ' : ''}${tight ? 'shadow-[0_1px_0_rgb(var(--color-ink)/0.08)]' : ''}`
+              : 'flex min-h-11 items-center gap-1.5'
+          }
           data-schedule-line=""
           data-schedule-line-tight={settled && tight ? '' : undefined}
         >
           <span className={settled ? 'flex flex-none items-center' : 'flex min-w-0 shrink items-center'}>
             <PickMenu
               label="Schedule view"
-              value={view}
+              value={picked}
               buttonText={current?.label}
-              options={[
-                ...views.map((v) => ({
-                  key: v.key,
-                  label: v.label,
-                  group: chapters ? 'Schedule' : undefined,
-                  trail: v.count > 0 ? { text: String(v.count), tone: 'muted' as const } : undefined,
-                })),
-                ...(chapters?.canEdit ? [{ key: 'chapter:new', label: '+ New chapter', group: 'Chapters' }] : []),
-                ...(chapters?.chapters ?? []).map((c) => ({ key: `chapter:${c.block_id}`, label: c.label, group: 'Chapters' })),
-              ]}
+              options={options}
               onPick={pick}
               dataAttr="data-schedule-view"
               compact
+              dim={settled}
             />
           </span>
-          {/* The day's tools are the Event Day's only: `hidden` as a CLASS — a `flex` class beats the attribute. */}
-          {/* 🔎 "4 chapters" is a DOOR (slice 8, "Changed 2"): it narrows the day to one chapter, and reads as a tinted
-              chip with ✕ while narrowed. */}
-          {settled && chapters && view === 'event-day' && narrowed ? (
-            <span className="flex min-w-0 items-center rounded-full bg-terracotta/15" data-schedule-count-chip="">
-              <span className="max-w-[7rem] truncate pl-3 text-[14px] font-semibold text-ink">{narrowed.label}</span>
-              <button
-                type="button"
-                onClick={() => chapters.setDayFilter(null)}
-                aria-label="Show every chapter"
-                className="sn-press grid h-11 w-9 place-items-center rounded-full text-ink/70"
-              >
-                <X aria-hidden className="h-4 w-4" strokeWidth={2.2} />
-              </button>
-            </span>
-          ) : settled && chapters && view === 'event-day' && chapterCount > 1 ? (
-            <span className="flex-none" data-schedule-count="">
-              <PickMenu
-                label="Show one chapter"
-                value="all"
-                buttonText={tight || lensOn ? `≡ ${formatCount(chapterCount)}` : `${formatCount(chapterCount)} chapters`}
-                options={[
-                  { key: 'all', label: 'Every chapter', trail: { text: formatCount(chapterCount), tone: 'muted' as const } },
-                  ...dayChapters.map((c) => ({ key: c.block_id, label: c.label, group: 'Show one chapter' })),
-                ]}
-                onPick={(k) => chapters.setDayFilter(k === 'all' ? null : k)}
-                dataAttr="data-schedule-chapter-door"
-                compact
-              />
-            </span>
+          {settled && chapters && narrowed ? (
+            <>
+              <span className="hidden whitespace-nowrap text-sn-base text-ink/60 md:inline" data-schedule-count="">
+                1 of {formatCount(chapterCount)} chapters
+              </span>
+              <span className="flex min-w-0 items-center rounded-full bg-terracotta/15" data-schedule-count-chip="">
+                <span className="max-w-[9rem] truncate pl-3 text-sn-base font-semibold text-ink">{narrowed.label}</span>
+                <button
+                  type="button"
+                  onClick={() => chapters.setDayFilter(null)}
+                  aria-label="Show every chapter"
+                  className="sn-press grid h-11 w-11 place-items-center rounded-full text-ink/70"
+                >
+                  <X aria-hidden className="h-4 w-4" strokeWidth={2.2} />
+                </button>
+              </span>
+            </>
           ) : settled ? (
-            <span className="min-w-0 truncate text-[14px] text-ink/60" data-schedule-count="">
-              {formatCount(chapterCount)} chapter{chapterCount === 1 ? '' : 's'}
+            <span className="min-w-0 truncate whitespace-nowrap text-sn-base text-ink/60" data-schedule-count="">
+              {tight && !lensOn ? `≡ ${formatCount(chapterCount)}` : `${formatCount(chapterCount)} chapter${chapterCount === 1 ? '' : 's'}`}
             </span>
           ) : null}
           <span
@@ -218,7 +267,7 @@ export function ScheduleOneLine({
               onClick={() => chapters?.openSettings()}
               aria-label="Schedule settings"
               data-schedule-settings-open=""
-              className={`sn-press grid h-10 w-10 flex-none place-items-center rounded-full border border-ink/15 text-ink${view !== 'event-day' ? ' ml-auto' : ''}`}
+              className={`sn-press grid h-11 w-11 flex-none place-items-center rounded-full border border-ink/15 text-ink${view !== 'event-day' ? ' ml-auto' : ''}`}
             >
               <Settings aria-hidden className="h-5 w-5" strokeWidth={1.8} />
             </button>
@@ -230,63 +279,72 @@ export function ScheduleOneLine({
         {/* 📖 A new event's day opens with what to do with its four chapters (prototype frame 1) — under the one line,
             only while they are still the defaults, unfilled, and only for someone who may change them. */}
         {settled && view === 'event-day' && chapters?.canEdit && defaultChaptersUnfilled(chapters.chapters) ? (
-          <p data-default-chapters-tell="" className="mt-2 border-b border-ink/10 pb-2 text-[15px] text-ink">
+          <p data-default-chapters-tell="" className={`mt-2 border-b border-ink/10 pb-2 text-[15px] text-ink${phoneChapter ? ' max-lg:hidden' : ''}`}>
             {DEFAULT_CHAPTERS_TELL} <Tip>{DEFAULT_CHAPTERS_TIP}</Tip>
           </p>
         ) : null}
 
-        {/* 📅 Slice 8 ("Changed 5"): the date line sits under the pinned row and scrolls away; it is in ⚙ too. A filter
-            says what you are seeing and how to clear it, right under it. */}
-        {settled ? (
-          <div className="mt-1 space-y-1" data-schedule-under-line="">
-            <p className="text-[13px] text-ink/60" data-schedule-date-under="">
-              {dateLine}
-            </p>
-            {view === 'event-day' && (narrowed || lensOn) ? (
-              <p className="text-[13px] text-ink/70" data-schedule-filter-line="">
-                {lensOn ? (
-                  <>
-                    Seeing the day as <b className="font-semibold text-ink">{lensOn}</b> ·{' '}
-                    <button type="button" className="font-semibold text-ink underline" onClick={() => chapters?.setLens({ kind: 'everyone' })}>
-                      Show everyone
-                    </button>
-                  </>
-                ) : narrowed ? (
-                  <>
-                    Showing <b className="font-semibold text-ink">{narrowed.label}</b> only ·{' '}
-                    <button type="button" className="font-semibold text-ink underline" onClick={() => chapters?.setDayFilter(null)}>
-                      Show every chapter
-                    </button>
-                  </>
-                ) : null}
-              </p>
+        {/* 📅 What is shown, said — never a second clear (fault 8: the chip's ✕ is the one). The lens has its own ✕. */}
+        {settled && view === 'event-day' && (narrowed || lensOn) ? (
+          <p className={`mt-1 text-[13px] text-ink/70${phoneChapter ? ' max-lg:hidden' : ''}`} data-schedule-filter-line="">
+            {lensOn ? (
+              <>
+                Seeing the day as <b className="font-semibold text-ink">{lensOn}</b> ·{' '}
+                <button type="button" className="font-semibold text-ink underline" onClick={() => chapters?.setLens({ kind: 'everyone' })}>
+                  Show everyone
+                </button>
+              </>
+            ) : narrowed ? (
+              <>
+                Showing <b className="font-semibold text-ink">{narrowed.label}</b> only
+              </>
             ) : null}
-          </div>
+          </p>
         ) : null}
         {/* ── THE DATE LINE — everything else about the day is inside its ⓘ (inside ⚙ on the chapters page). */}
         {settled ? null : (
-        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[13px] text-ink/60" data-schedule-date-line="">
-          <span>{dateLine}</span>
-          <Tip>
-            <span className="block space-y-1.5">
-              {info}
-              {notes[view] ? <span className="block">{notes[view]}</span> : null}
-            </span>
-          </Tip>
-          {share ? <span className="ml-auto">{share}</span> : null}
-        </div>
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[13px] text-ink/60" data-schedule-date-line="">
+            <span>{dateLine}</span>
+            <Tip>
+              <span className="block space-y-1.5">
+                {info}
+                {notes[view] ? <span className="block">{notes[view]}</span> : null}
+              </span>
+            </Tip>
+            {share ? <span className="ml-auto">{share}</span> : null}
+          </div>
         )}
 
-        {/* ── THE VIEWS, each drawn once and kept; the moments start right here. */}
-        <div className="mt-3">
-          {meetings ? <div hidden={view === 'event-day'}>{meetings}</div> : null}
-          {(Object.keys(panels) as ScheduleLineView[]).map((k) => (
-            <div key={k} hidden={k !== view} data-schedule-panel={k}>
-              {panels[k]}
+        {/* ── THE VIEWS, each drawn once and kept, BESIDE the chapter and the people on a desktop (fault 2: the page
+            uses the whole body; three columns from 1280, two from 1024). */}
+        {settled ? (
+          <div
+            data-schedule-panes=""
+            className={`mt-3 lg:grid lg:items-start lg:gap-6 ${chapterPane ? 'lg:grid-cols-2 xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)_minmax(15rem,4fr)]' : 'lg:grid-cols-1 xl:grid-cols-[minmax(0,11fr)_minmax(15rem,4fr)]'}`}
+          >
+            <div className={`min-w-0${phoneChapter ? ' max-lg:hidden' : ''}`} data-schedule-day-pane="">
+              {viewsBlock}
             </div>
-          ))}
-        </div>
+            {chapterPane ? (
+              <div
+                className={`min-w-0 lg:border-l lg:border-ink/10 lg:pl-6${phoneChapter ? '' : ' max-lg:hidden'}`}
+                data-schedule-chapter-pane=""
+              >
+                {chapterPane}
+              </div>
+            ) : null}
+            <aside className="hidden min-w-0 xl:block xl:border-l xl:border-ink/10 xl:pl-6" data-schedule-people="">
+              {panes?.people ?? null}
+            </aside>
+          </div>
+        ) : (
+          viewsBlock
+        )}
       </div>
     </ScheduleViewOnScreen.Provider>
   );
 }
+
+/** The one dropdown's Show keys: every chapter, or one alone. */
+const SHOW_ALL = 'show:all';
+const SHOW_ONE = 'show:';

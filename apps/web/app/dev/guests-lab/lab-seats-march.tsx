@@ -41,7 +41,7 @@ const LAB_TABLES_SMALL: EventTableRow[] = [
   ['Sponsors', 'round_10', 30, 30],
   ['Family', 'round_10', 70, 30],
   ['Barkada', 'round_8', 30, 62],
-  ['Choir', 'round_8', 70, 62],
+  ['Choir', 'square', 70, 62], // ⬛ a Square (4–12, chairs on four sides) — seat plan Tables step
 ].map(([label, type, x, y], i) => ({
   table_id: `lab-t-${i}`,
   public_id: `S89T-LAB000000${i}`,

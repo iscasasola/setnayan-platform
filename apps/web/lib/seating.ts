@@ -64,6 +64,8 @@ export {
   rotatePoint,
   rotationWorldY,
   shapeHintFor,
+  squareSideCounts,
+  SQUARE_SEATS,
   tableGeometry,
   worldToPctM,
   type SeatSlot,
@@ -2691,6 +2693,7 @@ export function computeAutoLayout(input: AutoLayoutInput): Record<string, { x: n
     sweetheart: 0,
     family_head: 1,
     round: 2,
+    square: 2,
     long_banquet: 3,
     serpentine: 4,
   };
@@ -4302,6 +4305,7 @@ export function solveAutoLayout(input: SolveLayoutInput): SolveLayoutResult {
       sweetheart: 0,
       family_head: 1,
       round: 2,
+      square: 2,
       long_banquet: 3,
       serpentine: 4,
     };

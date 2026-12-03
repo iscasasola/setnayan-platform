@@ -33,6 +33,7 @@ import { PRICE_ON_REQUEST } from '@/lib/bench-service-card';
 import { LIST_ADDED_EVENT, addYourselfWords, findCountWords, type FindGridItem, type FindGridRead, type FindScopeTile } from '@/lib/find-grid';
 import { goToBuildTab } from '@/lib/budget-build';
 import { SUPPLIERS_MODE_TAB } from '@/lib/suppliers-shell';
+import { findGridEmptyWords } from '@/lib/supplier-find-empty';
 import { AddYourOwnWalk, type AddOwnCategory, type AddOwnQuotedShop } from '../../_components/add-your-own-walk';
 
 const ALL = '__all';
@@ -147,7 +148,7 @@ export function FindGrid({
         />
       ) : read.items.length === 0 ? (
         <p className="py-6 text-center text-sn-base text-ink/70" data-find-none="">
-          {query ? `Nobody called “${query}” yet.` : 'Nobody free on your date here yet.'}
+          {findGridEmptyWords(query)}
         </p>
       ) : (
         <ul className="grid grid-cols-2 gap-3 lg:grid-cols-3" data-find-cards="">

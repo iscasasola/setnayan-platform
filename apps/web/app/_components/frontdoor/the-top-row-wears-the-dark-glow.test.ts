@@ -92,6 +92,24 @@ test('one glow on event Home: the bar yields to exactly the covers that glow the
   );
 });
 
+test('one glow on Memories: the bar yields to the Papic card that wears the glow', () => {
+  const PAPIC = readFileSync(
+    join(HERE, '..', '..', 'dashboard', '[eventId]', '_components', 'papic-home-card.tsx'),
+    'utf8',
+  );
+  // The card still glows, and still carries the marker the bar reads — or this yield points at nothing.
+  assert.match(
+    PAPIC,
+    /\[background-image:var\(--color-band-glow,none\)\][^>]*data-papic-top-glow=""/,
+    'the Papic card lost its glow or its `data-papic-top-glow` marker',
+  );
+  const yields = rowRules().filter(
+    (r) => /^html\.dark\b/.test(r.selector) && /:has\(\[data-papic-top-glow\]\)/.test(r.selector),
+  );
+  assert.equal(yields.length, 1, 'expected one dark top-row rule that yields to the glowing Papic card');
+  assert.doesNotMatch(yields[0]!.body, /--color-band-glow/, 'on Memories the bar must keep plain glass');
+});
+
 test('light keeps the glass, and the token it reads is still none in light and a glow in dark', () => {
   const base = rowRules().find((r) => /^\.fd\[data-chrome='app'\] \.fd-topwrap$/.test(r.selector) && /position\s*:\s*sticky/.test(r.body));
   assert.ok(base, 'the sticky top-row rule is gone');

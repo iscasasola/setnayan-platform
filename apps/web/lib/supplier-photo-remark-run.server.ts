@@ -1,6 +1,6 @@
 import 'server-only';
 
-import type { SupabaseClient } from '@supabase/supabase-js';
+import { createAdminClient } from './supabase/admin';
 import { desiredMarkKind, pendingRemarks, remarkOne, type MarkKind, type OriginalRow } from './supplier-photo-remark.server';
 import { shopMarkFromRow } from './supplier-mark-spec.server';
 import { REMARKS_PER_PRESS } from './supplier-photo-remark-count';
@@ -20,6 +20,10 @@ import { REMARKS_PER_PRESS } from './supplier-photo-remark-count';
  * A few photos per press (`REMARKS_PER_PRESS`) so one press stays well inside a server function's time; the button
  * says how many remain. IDEMPOTENT: a re-marked row records its new `mark_kind` only after its bytes are written,
  * so a press that dies half-way is finished by the next one.
+ *
+ * 🔑 SERVICE ROLE, made HERE (never handed in): the shop read names `next_renewal_due_at`, which a browser session may
+ * not SELECT (lib/security/shop-contact-is-not-session-readable.test.ts). The public bytes are written through the
+ * publish door's own `putPublic` (lib/supplier-photo-publish.server.ts), so this file writes nothing to storage itself.
  */
 
 type ShopRow = {
@@ -34,7 +38,8 @@ type ShopRow = {
 type Pending = { ok: true; rows: OriginalRow[]; slugs: Map<string, string | null> } | { ok: false; error: string };
 
 /** Read every paired photo and its shop; answer the rows still wearing the wrong mark. Reads only. */
-async function readPending(db: SupabaseClient): Promise<Pending> {
+async function readPending(): Promise<Pending> {
+  const db = createAdminClient();
   const originals = await db.from('supplier_photo_originals').select('id, vendor_profile_id, public_ref, original_ref, frame, mark_kind');
   if (originals.error) return { ok: false, error: `the photo list could not be read (${originals.error.message})` };
   const rows = (originals.data ?? []) as OriginalRow[];
@@ -57,8 +62,8 @@ async function readPending(db: SupabaseClient): Promise<Pending> {
 export type RemarkCount = { ok: true; pending: number } | { ok: false; error: string };
 
 /** The dry run the admin page shows beside the button: how many photos still wear an old mark. Writes nothing. */
-export async function countPendingRemarks(db: SupabaseClient): Promise<RemarkCount> {
-  const p = await readPending(db);
+export async function countPendingRemarks(): Promise<RemarkCount> {
+  const p = await readPending();
   return p.ok ? { ok: true, pending: p.rows.length } : p;
 }
 
@@ -67,10 +72,11 @@ export type RemarkRun =
   | { ok: false; error: string };
 
 /** Re-mark up to `limit` pending photos from their clean copies. The one write; the admin action calls it. */
-export async function runPendingRemarks(db: SupabaseClient, limit = REMARKS_PER_PRESS): Promise<RemarkRun> {
-  const p = await readPending(db);
+export async function runPendingRemarks(limit = REMARKS_PER_PRESS): Promise<RemarkRun> {
+  const p = await readPending();
+  const db = createAdminClient();
   if (!p.ok) return p;
-  const [{ r2GetBytes, r2Upload, R2_BUCKETS }, { defaultDeps }, { parseStoredAsset }, { revalidateShopPage }] = await Promise.all([
+  const [{ r2GetBytes, R2_BUCKETS }, { defaultDeps }, { parseStoredAsset }, { revalidateShopPage }] = await Promise.all([
     import('./r2'),
     import('./supplier-photo-publish.server'),
     import('./uploads'),
@@ -96,10 +102,10 @@ export async function runPendingRemarks(db: SupabaseClient, limit = REMARKS_PER_
           if (!at || at.kind !== 'r2' || at.bucket !== R2_BUCKETS.vendorVerification) throw new Error(`not a clean-copy ref: ${ref}`);
           return (await r2GetBytes({ bucket: R2_BUCKETS.vendorVerification, key: at.key })).bytes;
         },
-        putBytes: async (ref, bytes, contentType) => {
+        putBytes: async (ref, bytes) => {
           const at = parseStoredAsset(ref);
           if (!at || at.kind !== 'r2' || at.bucket !== R2_BUCKETS.media) throw new Error(`not a media ref: ${ref}`);
-          await r2Upload({ bucket: R2_BUCKETS.media, key: at.key, body: bytes, contentType });
+          await painter.putPublic(at.key, bytes);
         },
         setMarkKind: async (id, kind) => {
           const { error } = await db
@@ -122,6 +128,6 @@ export async function runPendingRemarks(db: SupabaseClient, limit = REMARKS_PER_
     }
   }
   for (const id of touched) revalidateShopPage(id, p.slugs.get(id));
-  const after = await countPendingRemarks(db);
+  const after = await countPendingRemarks();
   return { ok: true, remarked, failed, remaining: after.ok ? after.pending : null, firstError };
 }

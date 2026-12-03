@@ -2,7 +2,6 @@
 
 import { revalidatePath } from 'next/cache';
 import { requireAdminAction } from '@/lib/admin/require-admin';
-import { createAdminClient } from '@/lib/supabase/admin';
 import { runPendingRemarks, type RemarkRun } from '@/lib/supplier-photo-remark-run.server';
 
 /**
@@ -13,7 +12,7 @@ import { runPendingRemarks, type RemarkRun } from '@/lib/supplier-photo-remark-r
 export async function refreshPhotoMarksAction(): Promise<RemarkRun> {
   await requireAdminAction();
   try {
-    const run = await runPendingRemarks(createAdminClient());
+    const run = await runPendingRemarks();
     revalidatePath('/admin/accounts');
     return run;
   } catch (err) {

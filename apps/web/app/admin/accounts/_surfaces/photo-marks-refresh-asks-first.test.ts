@@ -40,7 +40,7 @@ test('the action checks the admin before the job', () => {
 
 test('the Suppliers tab shows the count, or says it could not read it', () => {
   const src = read(join(HERE, 'vendors-surface.tsx'));
-  assert.match(src, /countPendingRemarks\(admin\)/);
+  assert.match(src, /countPendingRemarks\(\)/);
   assert.match(src, /photoMarks\.ok \? <PhotoMarksButton pending=\{photoMarks\.pending\} \/> : <ReadFailed/);
 });
 

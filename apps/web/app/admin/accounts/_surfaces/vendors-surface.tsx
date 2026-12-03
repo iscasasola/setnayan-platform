@@ -298,7 +298,7 @@ export async function VendorsSurface({
   const { prices: invitePrices, ok: invitePricesRead } = await readPersonalInvitePlanPricesRead();
   const inviteCategories = VENDOR_CATEGORIES.map((key) => ({ key, label: displayServiceLabel(key) }));
   // 🔏 The photo-mark dry run (owner 2026-12-04) — read-only: how many supplier photos still wear an old mark.
-  const photoMarks = await countPendingRemarks(admin).catch((e: unknown): RemarkCount => ({ ok: false, error: e instanceof Error ? e.message : String(e) }));
+  const photoMarks = await countPendingRemarks().catch((e: unknown): RemarkCount => ({ ok: false, error: e instanceof Error ? e.message : String(e) }));
 
   return (
     <div>

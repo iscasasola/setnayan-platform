@@ -49,7 +49,7 @@ export function PhotoMarksButton({ pending }: { pending: number }) {
           </span>
           {showButton ? (
             <span className="mt-px block text-[13px] text-ink/65">
-              Up to {REMARKS_PER_PRESS} per press, after you confirm — press again if more remain
+              Up to {formatCount(REMARKS_PER_PRESS)} per press, after you confirm — press again if more remain
             </span>
           ) : null}
         </span>
@@ -73,12 +73,12 @@ export function PhotoMarksButton({ pending }: { pending: number }) {
       ) : null}
       {result?.ok ? (
         <p className="mt-2 text-[13px] text-ink/70" role="status">
-          Refreshed {result.remarked} photo{result.remarked === 1 ? '' : 's'}
-          {result.failed > 0 ? `, ${result.failed} could not be refreshed (${result.firstError ?? 'unknown error'})` : ''}.{' '}
+          Refreshed {formatCount(result.remarked)} photo{result.remarked === 1 ? '' : 's'}
+          {result.failed > 0 ? `, ${formatCount(result.failed)} could not be refreshed (${result.firstError ?? 'unknown error'})` : ''}.{' '}
           {result.remaining == null
             ? 'How many remain could not be measured — reopen the page to re-check.'
             : result.remaining > 0
-              ? `${result.remaining} still to go.`
+              ? `${formatCount(result.remaining)} still to go.`
               : 'Nothing left to do.'}
         </p>
       ) : null}

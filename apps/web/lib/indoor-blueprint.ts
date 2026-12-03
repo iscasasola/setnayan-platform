@@ -36,6 +36,7 @@ import { defaultTablePosition, type EventTableRow, type TableType } from '@/lib/
 
 export type WayfindingShape =
   | 'circle'
+  | 'square'
   | 'long_banquet'
   | 'family_head'
   | 'sweetheart'
@@ -50,6 +51,7 @@ export function wayfindingShapeFor(type: TableType): WayfindingShape {
   if (type.startsWith('long_banquet_')) return 'long_banquet';
   if (type.startsWith('family_head_')) return 'family_head';
   if (type === 'sweetheart_2') return 'sweetheart';
+  if (type === 'square') return 'square';
   if (type.startsWith('serpentine_')) return 'serpentine';
   return 'circle';
 }

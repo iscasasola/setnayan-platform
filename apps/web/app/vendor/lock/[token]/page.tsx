@@ -1,10 +1,11 @@
+import { LockCodeDone } from './_components/lock-code-done';
 import { getCurrentUser } from '@/lib/auth';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { BOOKINGS_CLOSED_COUPLE_MESSAGE } from '@/lib/bookings-open';
 import { LOCKED_QR_SHOP_NOT_VERIFIED } from '@/lib/vendor-verification';
 import Link from 'next/link';
 import Image from 'next/image';
-import { Lock, CalendarDays, Store, CheckCircle2 } from 'lucide-react';
+import { Lock, CalendarDays, Store } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { listHostEvents } from '@/lib/vendor-couple-invite';
@@ -30,6 +31,9 @@ import {
   TemplateSection,
 } from '@/app/_components/template-rows';
 import { claimLockedQr } from './actions';
+import { GOWN_LOOK_PARAM, gownLookIdOf } from '@/lib/gown-maker';
+import { readShopGownLook } from '@/lib/gown-maker.server';
+import { GownShareLanding } from '@/app/_components/gown-maker/gown-share-landing';
 import { formatCount } from '@/lib/format-number';
 import { routes } from '@/lib/routes';
 
@@ -40,7 +44,7 @@ export const metadata = {
 
 type Props = {
   params: Promise<{ token: string }>;
-  searchParams: Promise<{ status?: string }>;
+  searchParams: Promise<{ status?: string; look?: string }>;
 };
 
 const STATUS_COPY: Record<string, string> = {
@@ -90,7 +94,9 @@ type ScheduleRow = {
 
 export default async function VendorLockPage({ params, searchParams }: Props) {
   const { token } = await params;
-  const { status } = await searchParams;
+  const { status, look: rawLook } = await searchParams;
+  // 👗 A Booked code made from Share a design (drawing gown_maker_way_in_2026-12-03, B4 → C): the shop's look it carries.
+  const lookId = gownLookIdOf(rawLook);
 
   const admin = createAdminClient();
   const { data: tok, error: tokError } = await admin
@@ -138,31 +144,16 @@ export default async function VendorLockPage({ params, searchParams }: Props) {
   const supabase = await createClient();
   const user = await getCurrentUser();
 
-  const nextPath = `/vendor/lock/${token}`;
+  const nextPath = `/vendor/lock/${token}${lookId ? `?${GOWN_LOOK_PARAM}=${lookId}` : ''}`;
+  // Only a waiting code shows the look (a used one keeps its shipped refusal, C5); only THIS shop's look, still shown.
+  const lookRead = lookId && tok.status === 'pending' ? await readShopGownLook(admin, { vendorProfileId: tok.vendor_profile_id, lookId }) : null;
   const statusMessage = status ? STATUS_COPY[status] ?? null : null;
 
   // Already consumed → show the terminal state (own claim gets a link back).
   if (tok.status !== 'pending') {
     const mineAndClaimed =
       tok.status === 'claimed' && user && tok.claimed_by_user_id === user.id;
-    return (
-      <div className="mx-auto w-full max-w-lg px-4 py-10 sm:px-6 text-center">
-        <CheckCircle2 aria-hidden className="mx-auto h-10 w-10" style={{ color: 'rgb(var(--color-ok))' }} strokeWidth={1.5} />
-        <h1 className="mt-4 text-2xl font-semibold tracking-tight">
-          {tok.status === 'claimed' ? 'Already locked in' : 'This QR is no longer valid'}
-        </h1>
-        <p className={`mt-2 ${TEMPLATE_SUBLINE}`}>
-          {tok.status === 'claimed'
-            ? `${vendor.business_name} has already been locked to an event with this QR.`
-            : 'This Locked QR was cancelled by the supplier.'}
-        </p>
-        {mineAndClaimed && tok.claimed_event_id ? (
-          <span className="mt-5 inline-flex">
-            <ActionButton tone="brand" main href={`/dashboard/${tok.claimed_event_id}/vendors`} icon={<Store aria-hidden />} label="Go to your suppliers" />
-          </span>
-        ) : null}
-      </div>
-    );
+    return <LockCodeDone claimed={tok.status === 'claimed'} shopName={vendor.business_name} ownEventId={mineAndClaimed ? tok.claimed_event_id : null} />;
   }
 
   // Resolved ONCE, after the terminal-state early return above (which renders
@@ -212,6 +203,8 @@ export default async function VendorLockPage({ params, searchParams }: Props) {
         <h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink">{vendor.business_name}</h1>
         {vendor.tagline ? <p className={`mt-1 ${TEMPLATE_SUBLINE}`}>{vendor.tagline}</p> : null}
       </div>
+
+      <GownShareLanding read={lookRead} shopName={vendor.business_name} eventLabel={eventTypeLabel} />
 
       {/* Deal summary */}
       <TemplateSection label="The deal" data="lock-deal">
@@ -303,6 +296,7 @@ export default async function VendorLockPage({ params, searchParams }: Props) {
             adminClient={admin}
             agreedDate={agreedDate}
             eventTypeKey={eventTypeKey}
+            lookId={lookRead?.status === 'ok' ? lookId : null}
           />
         )}
       </div>
@@ -369,7 +363,10 @@ async function ClaimForm({
   adminClient,
   agreedDate,
   eventTypeKey,
+  lookId = null,
 }: {
+  /** 👗 The shop's look this code carries: the claim posts it in their chat and lands them there. */
+  lookId?: string | null;
   token: string;
   userId: string;
   nextPath: string;
@@ -458,6 +455,7 @@ async function ClaimForm({
   return (
     <form action={claimLockedQr} className="space-y-3">
       <input type="hidden" name="token" value={token} />
+      {lookId ? <input type="hidden" name="gown_look" value={lookId} /> : null}
       <p className="text-[11.5px] font-bold uppercase tracking-[0.1em] text-[color:var(--m-slate-2)]">Lock into which event?</p>
       <fieldset className="[&>label+label]:border-t [&>label+label]:border-[color:var(--m-line)]">
         {hostEvents.map((ev, i) => {

@@ -336,26 +336,25 @@ export function fitRoom(input: {
 }
 
 /**
- * 🔍 THE PLAN OPENS READABLE, NEAR THE STAGE (seat plan BUILD-PLAN § 2 "Zoom" · § 4 row 7; DECISION_LOG 2026-12-02 "THE
- * SEAT PLAN IS ONE ROOM IN THREE STEPS", ruling (8): *opens readable near the stage, Fit shows the whole room*). The fault
- * it replaces, live at 375: the plan opened fitted to the whole room, so a table was a few pixels wide.
+ * 🔍 THE PLAN OPENS ON THE ROOM'S WIDTH, AT THE STAGE END (seat plan BUILD-PLAN § 2 "Zoom" · § 4 row 7; DECISION_LOG
+ * 2026-12-02 "THE SEAT PLAN IS ONE ROOM IN THREE STEPS", ruling (8): *opens readable near the stage, Fit shows the
+ * whole room*). The approved drawing opens a 20 × 30 m hall at 375 with the room's WIDTH across the floor, the stage
+ * end at the top, and every table drawn with its chairs and its number (Ship's review of #8735). The fault it replaces,
+ * live at 375: the plan opened fitted to the whole room, a table a few pixels wide.
  *
- * READABLE is measured on the screen, from the approved drawing (`prototypes/seat_plan_simple_2026-12-02`), never a zoom
- * number: a table's number and its "6 of 10" are drawn in metres, as the drawing draws them (`TABLE_NUMBER_M` ·
- * `TABLE_COUNT_M`), and the plan is readable once
- *   · the count reads at the type scale's floor (`text-sn-9`, the drawing's own 9.2 px at its opening scale),
- *   · the number reads at `text-sn-13` (the drawing's 13.6 px), and
- *   · the smallest table — its top and its chairs, the thing a person taps — is at least the 44 px tap target on its
- *     short side.
- * Whichever needs the most pixels a metre wins (`readablePpm`).
+ * A table's number and its "6 of 10" are drawn in metres, as the drawing draws them (`TABLE_NUMBER_M` ·
+ * `TABLE_COUNT_M`), so they grow with the table. READABLE is the 44 px tap target on the smallest table's short side,
+ * chairs in (`readablePpm`) — measured on the screen, never a zoom number. It only decides how close a room too WIDE to
+ * read at its width opens (a 40 m hall on a phone): closer, up to twice its width fit, never so close that a 20 m room
+ * shows one table.
  */
 export const TABLE_NUMBER_M = 0.62;
 export const TABLE_COUNT_M = 0.42;
-export const READABLE_PX = { table: 44, number: 13, count: 9 } as const;
+export const READABLE_PX = { table: 44 } as const;
 
-/** The on-screen pixels a metre the plan needs to be readable, for tables whose short sides (chairs in) are these metres. */
+/** The on-screen pixels a metre that make the smallest table (short sides in metres, chairs in) a 44 px tap target. */
 export function readablePpm(tableShortSidesM: readonly number[]): number {
-  let ppm = Math.max(READABLE_PX.number / TABLE_NUMBER_M, READABLE_PX.count / TABLE_COUNT_M);
+  let ppm = 0;
   for (const m of tableShortSidesM) if (m > 0 && Number.isFinite(m)) ppm = Math.max(ppm, READABLE_PX.table / m);
   return ppm;
 }
@@ -383,12 +382,14 @@ export function chairsShowAt(tableScales: readonly number[]): number {
  * `fitRoom`'s input, plus:
  *   · `ppm` — the room's pixels a metre at zoom 1;
  *   · `tableShortSidesM` — each table's short side, chairs in, in metres (none = an empty room);
- *   · `focus` — the stage's centre in the room's pixels, or null when there is no stage; then the tables' middle is.
- *     Near the stage is halfway from it to the table nearest it: the stage's edge and the front row, together.
- *   · `tables` — the tables' boxes, in the room's pixels (for their middle).
- * A room that already fits readably, or holds no table, opens fitted (`fitted`). Otherwise it opens at exactly the
- * readable scale — never closer, never farther than Fit — centred on the stage (or the tables), and kept on the room:
- * no more than a small margin of floor beyond a wall shows while the room is bigger than the screen.
+ *   · `focus` — the stage's centre in the room's pixels, or null when there is no stage;
+ *   · `tables` — the tables' boxes, in the room's pixels.
+ * A room whose every table is already a 44 px tap at Fit, or that holds no table, opens FITTED (`fitted`), exactly as Fit
+ * draws it. Otherwise it opens with the room's WIDTH across the free floor, its STAGE END against the top (or the
+ * bottom, when the stage stands at the far wall; the tables' middle with no stage) — but zoomed out as far as it takes
+ * for every table to stay in view (the drawing opens on all twelve). A room too wide for its tables to
+ * be tapped at its width opens closer — at the readable scale, never past twice its width fit — centred across on the
+ * stage (or the tables). Never farther than Fit; never more than a 16 px margin of floor past a wall.
  */
 export function openRoom(
   input: Parameters<typeof fitRoom>[0] & {
@@ -400,32 +401,13 @@ export function openRoom(
 ): { zoom: number; x: number; y: number; fitted: boolean } {
   const fit = fitRoom(input);
   if (input.tableShortSidesM.length === 0 || !(input.ppm > 0)) return { ...fit, fitted: true };
-  let zoom = readablePpm(input.tableShortSidesM) / input.ppm;
-  if (input.maxZoom !== undefined) zoom = Math.min(input.maxZoom, zoom);
-  if (zoom <= fit.zoom) return { ...fit, fitted: true };
+  const tapZoom = readablePpm(input.tableShortSidesM) / input.ppm;
+  if (fit.zoom >= tapZoom) return { ...fit, fitted: true };
   const { room, cell } = input;
   const it = { top: 0, right: 0, bottom: 0, left: 0, ...input.inset };
   const freeW = Math.max(1, cell.width - it.left - it.right);
   const freeH = Math.max(1, cell.height - it.top - it.bottom);
-  const ts = input.tables.filter((b) => [b.minX, b.minY, b.maxX, b.maxY].every(Number.isFinite));
-  let focus = input.focus;
-  if (focus && ts.length) {
-    // NEAR the stage: halfway from the stage to the table nearest it, so the front row shows under the stage's edge
-    // on a short phone floor, whichever wall the stage stands on.
-    const st = focus;
-    const centre = (b: (typeof ts)[number]) => ({ x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 });
-    const near = ts.map(centre).reduce((a, c) => (Math.hypot(c.x - st.x, c.y - st.y) < Math.hypot(a.x - st.x, a.y - st.y) ? c : a));
-    focus = { x: (st.x + near.x) / 2, y: (st.y + near.y) / 2 };
-  }
-  if (!focus) {
-    focus = ts.length
-      ? {
-          x: (Math.min(...ts.map((b) => b.minX)) + Math.max(...ts.map((b) => b.maxX))) / 2,
-          y: (Math.min(...ts.map((b) => b.minY)) + Math.max(...ts.map((b) => b.maxY))) / 2,
-        }
-      : { x: room.width / 2, y: room.height / 2 };
-  }
-  // What must stay reachable: the walls and anything standing past them, with the 16 px spacing step of floor round.
+  // What must stay reachable: the walls and anything standing past them.
   let minX = 0;
   let minY = 0;
   let maxX = room.width;
@@ -437,12 +419,37 @@ export function openRoom(
     maxX = Math.max(maxX, b.maxX);
     maxY = Math.max(maxY, b.maxY);
   }
+  const pad = input.pad ?? 0.06;
+  const stage = input.focus;
+  const ts = input.tables.filter((b) => [b.minX, b.minY, b.maxX, b.maxY].every(Number.isFinite));
+  const tMinY = ts.length ? Math.min(...ts.map((b) => b.minY)) : 0;
+  const tMaxY = ts.length ? Math.max(...ts.map((b) => b.maxY)) : room.height;
+  const tablesMid = ts.length
+    ? { x: (Math.min(...ts.map((b) => b.minX)) + Math.max(...ts.map((b) => b.maxX))) / 2, y: (tMinY + tMaxY) / 2 }
+    : { x: room.width / 2, y: room.height / 2 };
+  const stageTop = !!stage && stage.y <= (minY + maxY) / 2;
+  // The room's width across the free floor…
+  const widthZoom = (freeW / Math.max(1, maxX - minX)) * (1 - pad);
+  // …but never so close that a table falls out of view: from the stage's wall to the farthest table (no stage: the
+  // tables' own span) stays in the free height.
+  const spanY = !stage ? tMaxY - tMinY : stageTop ? tMaxY - minY : maxY - tMinY;
+  const tablesZoom = (freeH / Math.max(1, spanY)) * (1 - pad);
+  let zoom = Math.min(widthZoom, tablesZoom);
+  // A room too WIDE for its tables to be tapped at its width (a 40 m hall on a phone) opens closer: readable, at most
+  // twice its width fit.
+  if (zoom < tapZoom && widthZoom < tapZoom && widthZoom <= tablesZoom) zoom = Math.min(tapZoom, 2 * widthZoom);
+  if (input.maxZoom !== undefined) zoom = Math.min(input.maxZoom, zoom);
+  if (zoom <= fit.zoom) return { ...fit, fitted: true };
   const margin = 16 / zoom;
-  // The middle of the view, in the room's pixels: on the focus, then pulled back so the view stays on the room.
+  const halfW = freeW / 2 / zoom;
+  const halfH = freeH / 2 / zoom;
+  // Kept on the room: a span that fits is centred; one that does not shows no more than the margin past a wall.
   const keep = (c: number, half: number, lo: number, hi: number) =>
     hi - lo + 2 * margin <= 2 * half ? (lo + hi) / 2 : Math.max(lo - margin + half, Math.min(hi + margin - half, c));
-  const cx = keep(focus.x, freeW / 2 / zoom, minX, maxX);
-  const cy = keep(focus.y, freeH / 2 / zoom, minY, maxY);
+  const cx = keep(stage ? stage.x : tablesMid.x, halfW, minX, maxX);
+  // The stage end against the top — or against the bottom when the stage stands past the room's middle.
+  const wantY = !stage ? tablesMid.y : stageTop ? minY - margin + halfH : maxY + margin - halfH;
+  const cy = keep(wantY, halfH, minY, maxY);
   const midX = it.left + freeW / 2 - room.left;
   const midY = it.top + freeH / 2 - room.top;
   return { zoom, x: midX - zoom * cx, y: midY - zoom * cy, fitted: false };

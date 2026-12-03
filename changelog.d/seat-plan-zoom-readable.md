@@ -1,19 +1,25 @@
-## 2026-12-04 · feat(seat plan): the plan opens readable near the stage, and tables keep their chairs zoomed out
+## 2026-12-04 · feat(seat plan): the plan opens on the room at the stage end, the phone floor gets its height back, and tables keep their chairs zoomed out
 
 Seat plan BUILD-PLAN § 4 row 7 (DECISION_LOG 2026-12-02 "THE SEAT PLAN IS ONE ROOM IN THREE STEPS", ruling (8)), plus the owner's 3 Dec report: *"the tables and chairs do not show. i just see circles and squares on the seat 2d"*.
 
-- **Opens readable, near the stage.** Every way the plan opens goes through one opener (`openView` → `openRoom` in `lib/seat-plan-engine/rows.ts`, next to `fitRoom`): each step, a phone, an iPad, a desktop, a shop's Spaces.
-  - Readable is measured on the screen, from the drawing: a table's number at 13 px and its "6 of 10" at 9 px (drawn in metres as the drawing draws them, 0.62 m and 0.42 m), and the smallest table at least 44 px across. Whichever needs the most pixels a metre sets the scale (`readablePpm`).
-  - It centres halfway from the stage to the table nearest it, so the stage's edge and the front row show together. With no stage (a hall's Spaces) it centres on the tables. It never shows more than a 16 px margin past a wall.
-  - A room that already reads whole, or has no tables, opens fitted, exactly as Fit draws it. It never opens closer than readable. It lands at once, with no animation.
+- **Opens on the room, stage end first.** Every way the plan opens goes through one opener (`openView` → `openRoom` in `lib/seat-plan-engine/rows.ts`, next to `fitRoom`): each step, a phone, an iPad, a desktop, a shop's Spaces.
+  - It fits the room's width to the floor, with the stage's wall at the top (or the foot, for a stage at the far wall), and never cuts off a table: when the tables run deeper than the floor, their depth sets the scale. With no stage (a hall's Spaces) it frames the tables.
+  - Only a very wide room (its tables under a 44 px tap at its width) opens closer: at the 44 px tap (`readablePpm`), never past twice its width fit. It never opens so close that a 20 m room shows one table.
+  - A room that already fits, or has no tables, opens fitted, exactly as Fit draws it. It lands at once, with no animation.
   - Each step keeps the view the person left it on, for the visit (not across reloads).
+- **The floor gets its height back on a phone (Guests › Seats › 2D).** Measured at 375 × 812: the free floor was 123 px; it is now about 399 px.
+  - The floor read the pinned row's height twice under the steps strip (104 px lost). It now reads it once.
+  - The "To seat" dock shows on the People step only, not on Room or Tables.
+  - The legend is one line: Full · Has room · Empty only while tables are rings, and Supplier spots at its end.
+  - The steps strip folds the chapter and its status into one line under the pills.
+  - The scale bar is hidden on a phone in Guests.
 - **Fit** is unchanged: it still shows the whole room (`fitRoom`, now reading the same `roomFrame` as the opener).
 - **Chairs show while a chair can be drawn.** The fixed 0.72 puck zoom is gone. A table keeps its real shape and chairs whenever a chair's seat is at least 1 CSS px on screen (`chairsShowAt`, `CHAIR_MIN_PX`). Below that, a table is a puck. Names still print only from the names zoom (`DETAIL_AT`).
   - Until the names print, each table's chairs are ONE SVG (no per-chair buttons), so a 40-table room pans and pinches as one transform.
   - The number and the count sit in the middle of the drawn table, at the drawing's size. The ring that fills is kept for the puck.
 - `CHAIR_BOX_M` moved from `seating-context-dock.tsx` into `lib/seat-plan-engine/geometry.ts`, beside `CHAIR_M`.
 - **Lab:** `&joins=1` takes `&room=WxD`, `&more=N` (N more round tables of 10) and `&few=1` (the round table alone), for the normal hall, the 40-table room and the small room. Still lab data only, with every write stood in.
-- **Guard:** `lib/seat-plan-engine/the-plan-opens-readable.test.ts`. `the-floor-fits-the-room` and `the-seat-plan-on-the-phone` were updated for the new shape.
+- **Guard:** `lib/seat-plan-engine/the-plan-opens-readable.test.ts` (on 375 with the drawing's sample room the opening shows every table, chairs at the opening and at Fit, the Tables step draws no To-seat dock). `the-floor-fits-the-room`, `the-seat-plan-on-the-phone`, `the-seat-plan-drags-on-a-phone` and `the-floor-wears-its-chrome` were updated for the new shape.
 - No new server action. No migration.
 
 SPEC IMPACT: None. This builds the approved drawing's Zoom row (BUILD-PLAN § 2 / § 4 row 7) and the owner's 3 Dec chairs report.

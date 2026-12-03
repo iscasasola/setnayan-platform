@@ -8767,7 +8767,7 @@ export function SeatingEditor({
     onAddTable: () => addTable(),
     venue: isVenue,
   };
-  const startCard = inGuests && floorEmpty && !addingTable && !(isPhone && comingUnseated.length > 0) ? (
+  const startCard = inGuests && floorEmpty && !addingTable && !(isPhone && comingUnseated.length > 0 && (!stepsOn || seatStep === 'people')) ? (
       <OverThumbRow mark="start">
         <FloorStartCard {...startProps} />
       </OverThumbRow>
@@ -8861,8 +8861,11 @@ export function SeatingEditor({
        </div>
       </OverThumbRow>
     ) : null;
+  /* 🪜 The faces still to seat belong to the People step (Ship's review of #8735: the dock starved the Room and Tables
+     floors); they stay one tap away there. Without the steps, as before. */
+  const trayHere = !stepsOn || seatStep === 'people';
   const seatTray =
-    roomOnly && isPhone && comingUnseated.length > 0 ? (
+    roomOnly && isPhone && trayHere && comingUnseated.length > 0 ? (
       <SeatFaceTray
         faces={comingUnseated.map((g) => ({ id: g.guest_id, name: g.name, initials: g.initials, photo: g.photo_url }))}
         groups={trayGroups}
@@ -9610,14 +9613,20 @@ export function SeatingEditor({
       <OverThumbRow mark="legend">
         {/* 🔎 Find's pill ("Name · Table · Seat N", seat plan C) rides with the legend, above what is over the thumb row. */}
         {foundPill}
-        <p data-seat-legend="" className="pointer-events-none flex flex-wrap items-center gap-x-3 gap-y-0.5 px-1 text-[11px] leading-tight text-ink/70">
+        {/* 📏 ONE line (Ship's review of #8735): the counts, the rings' key only while tables are rings (with their chairs
+            drawn the chairs say it), and Supplier spots at its end — never a second row over the floor. */}
+        <p data-seat-legend="" className="pointer-events-none flex flex-nowrap items-center gap-x-3 whitespace-nowrap px-1 text-[11px] leading-tight text-ink/70">
           <span>
             <b className="font-semibold text-ink">{formatCount(seatedNow)}</b> seated · <b className="font-semibold text-ink">{formatCount(comingUnseated.length)}</b> to seat
           </span>
-          <span className="inline-flex items-center gap-1"><i aria-hidden className="h-2.5 w-2.5 rounded-full border-2 border-success-600" />Full</span>
-          <span className="inline-flex items-center gap-1"><i aria-hidden className="h-2.5 w-2.5 rounded-full border-2 border-gold" />Has room</span>
-          <span className="inline-flex items-center gap-1"><i aria-hidden className="h-2.5 w-2.5 rounded-full border-2 border-ink/20" />Empty</span>
-          {floorSpots.length > 0 ? <SupplierSpotsLegend spots={floorSpots} onPick={setSpotNamed} /> : null}
+          {chairsOn ? null : (
+            <>
+              <span className="inline-flex items-center gap-1"><i aria-hidden className="h-2.5 w-2.5 rounded-full border-2 border-success-600" />Full</span>
+              <span className="inline-flex items-center gap-1"><i aria-hidden className="h-2.5 w-2.5 rounded-full border-2 border-gold" />Has room</span>
+              <span className="inline-flex items-center gap-1"><i aria-hidden className="h-2.5 w-2.5 rounded-full border-2 border-ink/20" />Empty</span>
+            </>
+          )}
+          {floorSpots.length > 0 ? <span className="pointer-events-auto ml-auto shrink-0"><SupplierSpotsLegend spots={floorSpots} onPick={setSpotNamed} /></span> : null}
         </p>
       </OverThumbRow>
     ) : null;
@@ -10164,7 +10173,15 @@ export function SeatingEditor({
 
       {/* ---------------- Canvas cell — fills all remaining height (verdict §1) ---------------- */}
       {/* ✋ `data-plan-floor`: the floor a face from the tray is dragged over (`seat-face-tray.tsx` pans it near its edges). */}
-      <div ref={regionRef} data-plan-floor="" className={`relative min-h-0 flex-1 overflow-hidden ${details ? '' : 'lg:flex-none'}`}>
+      {/* 📐 With the three steps on, the steps strip already stands under the pinned row (`mt-[var(--gs-stick-h)]`), so the
+          floor starts below it: nothing pinned covers its top, and Fit, the opening and the tray's edge-pan read 0 there
+          (they read the row's height twice — 104 px of a 375 phone's floor stood empty above the room). */}
+      <div
+        ref={regionRef}
+        data-plan-floor=""
+        className={`relative min-h-0 flex-1 overflow-hidden ${details ? '' : 'lg:flex-none'}`}
+        style={stepsOn ? ({ ['--gs-stick-h' as string]: '0px' } as React.CSSProperties) : undefined}
+      >
 
         {/* 📐 Room size — the house sheet, as the drawing draws it (PR B2): a room or its width × length, and the walkway
             between tables. "Use this size" turns the room to scale, keeps the walkway and says so; the floor's Save
@@ -11359,7 +11376,9 @@ export function SeatingEditor({
           {/* Feature B — adaptive scale bar. Fixed to the canvas (not the
               pan/zoom world layer) at the room's default overview px-per-metre,
               so big rooms stay legible. */}
-          {scaleBar ? (
+          {/* 📏 Not on a phone in Guests: the room's corner already says its size, Room size is the Room step's, and the bar
+              stood on the one line under the plan (Ship's review of #8735). */}
+          {scaleBar && !(inGuests && isPhone) ? (
             // §5.4 — the passive scale bar is now the spatial doorway to the
             // room-size popover (same home as Arrange → Room size & scale).
             <button

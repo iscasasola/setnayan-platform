@@ -18,6 +18,8 @@
  * requires every `'use server'` module here to refuse production itself.
  */
 import { notFound } from 'next/navigation';
+// ✋ Long-press select's look (Memories, the Library wall, the Portfolio) — its own file, loaded where those screens live.
+import '@/app/_components/memories/photo-select.css';
 
 export default function DevLabsLayout({ children }: { children: React.ReactNode }) {
   if (process.env.NODE_ENV === 'production') notFound();

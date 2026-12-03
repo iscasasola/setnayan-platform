@@ -236,3 +236,78 @@ export async function saveMediaToDevice(url: string, baseName: string): Promise<
     return 'failed';
   }
 }
+
+/**
+ * 📸 SAVE THE PICKED PHOTOS — long-press select's Save (owner 3 Dec 2026, answer 1: *"one share sheet with all files on
+ * phone (Web Share with files, falling back to a zip); one zip on desktop"*). The files are the ORIGINALS the caller
+ * names (`saveUrl` / `downloadUrl` through `shareSourceOf` — never a screen copy), fetched a few at a time. A file that
+ * could not be fetched is skipped and counted, never pretended. Never throws.
+ *
+ * `expired`: the phone refused the share because the tap ran out while the files were fetched (`NotAllowedError`) —
+ * the caller keeps `files` and asks for one more tap (`shareOrZipFiles` with them in hand).
+ */
+export type SaveManyResult = 'shared' | 'dismissed' | 'zipped' | 'expired' | 'too-large' | 'failed';
+
+export async function fetchFilesForSave(
+  sources: readonly { url: string; baseName: string }[],
+  nameFor: (baseName: string, type: string) => string,
+): Promise<{ files: File[]; missed: number }> {
+  const files: (File | null)[] = new Array(sources.length).fill(null);
+  let next = 0;
+  const worker = async () => {
+    while (next < sources.length) {
+      const i = next++;
+      const s = sources[i]!;
+      try {
+        const res = await fetch(s.url);
+        if (!res.ok) continue;
+        const blob = await res.blob();
+        const type = blob.type || 'image/jpeg';
+        files[i] = new File([blob], nameFor(s.baseName, type), { type });
+      } catch {
+        /* counted below as missed */
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(4, sources.length) }, worker));
+  const got = files.filter((f): f is File => f !== null);
+  return { files: got, missed: sources.length - got.length };
+}
+
+/** The share sheet with every file on a touch device that can take them; else (and on a computer) ONE zip. */
+export async function shareOrZipFiles(files: readonly File[], zipName: string): Promise<SaveManyResult> {
+  if (files.length === 0) return 'failed';
+  const touch = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+  if (touch && canShareFiles() && navigator.canShare({ files: [...files] })) {
+    try {
+      await navigator.share({ files: [...files] });
+      return 'shared';
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') return 'dismissed';
+      if (e instanceof DOMException && e.name === 'NotAllowedError') return 'expired';
+      // else fall through to the zip
+    }
+  }
+  try {
+    const { storeZip, ZipTooLargeError } = await import('./store-zip');
+    let bytes: Uint8Array;
+    try {
+      bytes = storeZip(await Promise.all(files.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()), date: new Date(f.lastModified) }))));
+    } catch (e) {
+      if (e instanceof ZipTooLargeError) return 'too-large';
+      throw e;
+    }
+    const zip = new File([bytes as BlobPart], zipName, { type: 'application/zip' });
+    const objectUrl = URL.createObjectURL(zip);
+    const a = document.createElement('a');
+    a.href = objectUrl;
+    a.download = zip.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 10_000);
+    return 'zipped';
+  } catch {
+    return 'failed';
+  }
+}

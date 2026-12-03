@@ -259,8 +259,11 @@ export function makeCarminaMaterials(opts: { maxAniso: number; phone: boolean })
     outfits.set(key, m);
     return m;
   };
-  const all = [cloth, satin, gold, wood, cushion, charger, plate, glass, floor, tulle, hair, stubble];
-  return { cloth, satin, gold, wood, cushion, charger, plate, glass, floor, shade, blob, tulle, hair, stubble, outfit, outfits, all, linen: LINEN };
+  /* under the close-up's hair strips: the hair's own colour and polish as one smooth surface, so where the strips part
+     the head reads as more combed hair (no darker patches, no grey streaks of the shell's own locks) */
+  const hairBase = new THREE.MeshPhysicalMaterial({ color: C.white, roughness: 0.4, specularIntensity: 0.55, envMapIntensity: 0.18 });
+  const all = [cloth, satin, gold, wood, cushion, charger, plate, glass, floor, tulle, hair, stubble, hairBase];
+  return { cloth, satin, gold, wood, cushion, charger, plate, glass, floor, shade, blob, tulle, hair, stubble, hairBase, outfit, outfits, all, linen: LINEN };
 }
 
 /** The white shirt zone of the bake (lib/seat-plan-look `SEAT_SHIRT`). */

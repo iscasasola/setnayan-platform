@@ -43,6 +43,8 @@ export type HairStripGuide = {
   /** waves: how far a strand swings (m) and how many times root to tip (0 = straight) */
   wave: number;
   waves: number;
+  /** a cut worn long hangs past its shell's edge; a groomed short cut ends clean at it, lying close (its fringe still falls) */
+  hangs: boolean;
   /** gathered into a bun or tie: the strands rooted above this line (U below the crown) run to it (null: none) */
   gather: number | null;
   /** ribbons, the locks they gather into, and the points along each */
@@ -52,14 +54,14 @@ export type HairStripGuide = {
 };
 
 /* a short cut is many short, narrow strips; a long one fewer, longer ones (the triangles stay ~9–14k either way) */
-const GUIDE: HairStripGuide = { comb: 'down', fringe: null, part: 0, hang: 0, maxLen: 0.5, volume: 0.004, frontLift: 0, wave: 0, waves: 0, gather: null, strands: 480, clumps: 60, segs: 9 };
+const GUIDE: HairStripGuide = { comb: 'down', fringe: null, part: 0, hang: 0, maxLen: 0.5, volume: 0.004, frontLift: 0, wave: 0, waves: 0, hangs: false, gather: null, strands: 400, clumps: 52, segs: 10 };
 const guide = (g: Partial<HairStripGuide>): HairStripGuide => ({ ...GUIDE, ...g });
 
 /**
  * Curtain flow (the owner's reference): a centre part; the front lifts and falls forward, parting to show the forehead's
  * golden point, sweeping out to the cheekbone at the temples; top and sides combed down. No fade.
  */
-export const CURTAIN_FLOW_STRIPS: HairStripGuide = guide({ fringe: { centre: 1.12, temple: 2.1, lift: 0.55, sweep: 0.5 }, volume: 0.016, strands: 360, clumps: 48, segs: 12 });
+export const CURTAIN_FLOW_STRIPS: HairStripGuide = guide({ hangs: true, fringe: { centre: 1.12, temple: 2.1, lift: 0.55, sweep: 0.5 }, volume: 0.016, strands: 360, clumps: 48, segs: 12 });
 
 /** The bangs picks, as strips (the shells' `curtain` · `blunt` · `fringe` caps). */
 const BANG_FRINGE: Readonly<Record<string, HairStripFringe>> = {
@@ -80,14 +82,14 @@ export const HAIR_STRIP_GUIDES: Readonly<Record<string, { g: HairStripGuide; dro
   'Sleek low bun': { g: guide({ comb: 'back', gather: 9, volume: 0.002 }) },
   'High bun': { g: guide({ comb: 'back', gather: 9 }) },
   Ponytail: { g: guide({ comb: 'back', gather: 9 }) },
-  'Long straight': { g: guide({ strands: 380, clumps: 48, segs: 14 }) },
-  'Long layers': { g: guide({ hang: 0.2, strands: 380, clumps: 48, segs: 14 }) },
-  'Long waves': { g: guide({ wave: 0.006, waves: 2.5, strands: 380, clumps: 48, segs: 18 }) },
-  'Wolf cut': { g: guide({ hang: 0.25, wave: 0.0025, waves: 1.5, volume: 0.01, strands: 400, clumps: 52, segs: 12 }) },
-  Bob: { g: guide({ hang: 0.05, strands: 400, clumps: 52, segs: 12 }) },
+  'Long straight': { g: guide({ hangs: true, strands: 380, clumps: 48, segs: 14 }) },
+  'Long layers': { g: guide({ hangs: true, hang: 0.2, strands: 380, clumps: 48, segs: 14 }) },
+  'Long waves': { g: guide({ hangs: true, wave: 0.006, waves: 2.5, strands: 380, clumps: 48, segs: 18 }) },
+  'Wolf cut': { g: guide({ hangs: true, hang: 0.25, wave: 0.0025, waves: 1.5, volume: 0.01, strands: 400, clumps: 52, segs: 12 }) },
+  Bob: { g: guide({ hangs: true, hang: 0.05, strands: 400, clumps: 52, segs: 12 }) },
   'Braided crown': { g: guide({ comb: 'back', maxLen: 0.12 }) },
   Pixie: { g: guide({ maxLen: 0.06, part: -0.06, fringe: { centre: 1.25, temple: 1.6, lift: 0.3, sweep: 0.9 }, volume: 0.008 }), drop: true },
-  'Half-up': { g: guide({ gather: 0.9, strands: 380, clumps: 48, segs: 14 }) },
+  'Half-up': { g: guide({ hangs: true, gather: 0.9, strands: 380, clumps: 48, segs: 14 }) },
   Pigtails: { g: guide({ gather: 9 }) },
   'Short crop': { g: guide({ maxLen: 0.045 }) },
   'Textured crop': { g: guide({ maxLen: 0.05, fringe: { centre: 1.25, temple: 1.5, lift: 0.35, sweep: 0.15 }, wave: 0.0015, waves: 1.5, volume: 0.008 }) },
@@ -100,7 +102,7 @@ export const HAIR_STRIP_GUIDES: Readonly<Record<string, { g: HairStripGuide; dro
   Waves: { g: guide({ maxLen: 0.05, wave: 0.003, waves: 2, volume: 0.006, strands: 400, segs: 11 }), drop: true },
   'Man bun': { g: guide({ comb: 'back', gather: 9 }) },
   'Curtain flow': { g: CURTAIN_FLOW_STRIPS },
-  'Layered curtains': { g: guide({ fringe: { centre: 1.25, temple: 2.3, lift: 0.5, sweep: 0.55 }, hang: 0.15, volume: 0.014, strands: 360, clumps: 48, segs: 12 }) },
+  'Layered curtains': { g: guide({ hangs: true, fringe: { centre: 1.25, temple: 2.3, lift: 0.5, sweep: 0.55 }, hang: 0.15, volume: 0.014, strands: 360, clumps: 48, segs: 12 }) },
   'French crop': { g: guide({ maxLen: 0.045, fringe: { centre: 0.95, temple: 1.05, lift: 0.25, sweep: 0.05 }, volume: 0.006 }) },
   'Soft lifted fringe': { g: guide({ comb: 'back', maxLen: 0.08, volume: 0.01, frontLift: 0.008 }) },
 };
@@ -278,7 +280,11 @@ export function growHairStrips(shell: THREE.BufferGeometry, prop: CarminaHeadPro
       } else if (kind === 'fringe' ? p.y < fringeEnd : p.y < ends[bin(p)]!) break;
       if (len >= maxLen) break;
       const at = locate(sf, p);
-      if (!free && (!at.onHair || at.dist > 0.025)) free = true;
+      if (!free && (!at.onHair || at.dist > 0.025)) {
+        /* a groomed short cut ends at its shell's edge, close to the head (only its fringe and a gathered strand go on) */
+        if (!g.hangs && kind === 'comb') break;
+        free = true;
+      }
       if (!free) {
         /* on the head: comb along the surface, gravity laid onto it (or toward the bun) */
         const pull = to ? aim : DOWN.clone().addScaledVector(at.n, -at.n.dot(DOWN));
@@ -313,18 +319,26 @@ export function growHairStrips(shell: THREE.BufferGeometry, prop: CarminaHeadPro
   };
 
   /* locks: guide strands first, every other strand gathers toward its nearest guide of its own kind at the tip */
-  const guides = roots.slice(0, g.clumps).map((r) => ({ root: r, kind: kindOf(r), path: grow(r, 0.0015 + rnd() * 0.002, 1) }));
+  /* LAYERED as real hair falls: a strand rooted higher lies further out, so the hair from the crown covers the roots
+     below it (never shingles of roots on tips) */
+  const layer = (r: THREE.Vector3) => 0.0012 + 0.0045 * clamp((r.y - (top - 2.8 * U)) / (2.8 * U));
+  const guides = roots.slice(0, g.clumps).map((r) => ({ root: r, kind: kindOf(r), path: grow(r, layer(r) + rnd() * 0.0006, 1) }));
   const strands: THREE.Vector3[][] = guides.map((x) => x.path);
   for (const r of roots.slice(g.clumps)) {
     const kind = kindOf(r), side = Math.sign(r.x - g.part);
     let best: (typeof guides)[number] | null = null, bd = 1e9;
     for (const gd of guides) { const dd = gd.root.distanceToSquared(r); if (gd.kind === kind && Math.sign(gd.root.x - g.part) === side && dd < bd) { bd = dd; best = gd; } }
-    const own = grow(r, 0.001 + rnd() * 0.004, 0.9 + rnd() * 0.2);
+    /* GROOMED (owner, 3 Dec: "classy and elite", not a just-out-of-the-bath mess): an even layer, even lengths */
+    const own = grow(r, layer(r) + rnd() * 0.0008, 0.97 + rnd() * 0.06);
     if (!best) { strands.push(own); continue; }
     const shift = r.clone().sub(best.root), path = best.path;
     strands.push(own.map((p, i) => {
       const t = i / SEGS;
-      return p.clone().lerp(path[i]!.clone().addScaledVector(shift, 1 - 0.8 * t), 0.55 * t);
+      /* combed: it runs beside its lock's guide the whole way (parallel, never crossing), closing in a little at the end */
+      const q = p.clone().lerp(path[i]!.clone().addScaledVector(shift, 1 - 0.35 * t), 0.6 + 0.3 * t);
+      /* combing never makes it longer than the cut */
+      if (kind !== 'gather') q.y = Math.max(q.y, ends[bin(q)]!);
+      return q;
     }));
   }
 
@@ -382,9 +396,9 @@ export function growHairStrips(shell: THREE.BufferGeometry, prop: CarminaHeadPro
   };
   const occ = strands.map((pts) => pts.map((p) => {
     const at = locate(sf, p);
-    const ao = Math.exp(-0.16 * over(p, at.n, 0.02, 0.005)) * (0.55 + 0.45 * clamp(at.height / 0.006));
-    const key = Math.exp(-0.2 * over(p, L, 0.03, 0.004));
-    return [Math.max(0.35, ao), Math.max(0.3, key)] as const;
+    const ao = Math.exp(-0.05 * over(p, at.n, 0.02, 0.005)) * (0.8 + 0.2 * clamp(at.height / 0.006));
+    const key = Math.exp(-0.1 * over(p, L, 0.03, 0.004));
+    return [Math.max(0.7, ao), Math.max(0.7, key)] as const;
   }));
 
   /* ribbons: lying on the head (across = along the surface, square to the strand), narrowing to the tip */
@@ -397,7 +411,7 @@ export function growHairStrips(shell: THREE.BufferGeometry, prop: CarminaHeadPro
     /* a strip is about a fifth as wide as it is long (a short cut's strips are narrow, never shingles) */
     let len = 0;
     for (let i = 1; i < pts.length; i++) len += pts[i]!.distanceTo(pts[i - 1]!);
-    const w0 = clamp(len * 0.2, 0.0035, 0.012) * (0.8 + rnd() * 0.4), sv = rnd();
+    const w0 = clamp(len * 0.28, 0.005, 0.016) * (0.85 + rnd() * 0.3), sv = rnd();
     for (let i = 0; i <= SEGS; i++) {
       const p = pts[i]!, t = i / SEGS, Nn = locate(sf, p).n;
       T.subVectors(pts[Math.min(i + 1, SEGS)]!, pts[Math.max(i - 1, 0)]!).normalize();
@@ -442,7 +456,7 @@ export function growHairStrips(shell: THREE.BufferGeometry, prop: CarminaHeadPro
  */
 export function makeHairStripMaterial(sheenColor: string, pass: 'solid' | 'soft' = 'solid'): THREE.MeshPhysicalMaterial {
   const soft = pass === 'soft';
-  const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.62, sheen: 0.15, sheenRoughness: 0.6, sheenColor: new THREE.Color(sheenColor), envMapIntensity: 0.35, side: THREE.DoubleSide, alphaTest: soft ? 0.02 : 0.5, transparent: soft, depthWrite: !soft, depthFunc: soft ? THREE.LessDepth : THREE.LessEqualDepth });
+  const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.4, specularIntensity: 0.55, sheen: 0.04, sheenRoughness: 0.5, sheenColor: new THREE.Color(sheenColor), envMapIntensity: 0.18, side: THREE.DoubleSide, alphaTest: soft ? 0.02 : 0.5, transparent: soft, depthWrite: !soft, depthFunc: soft ? THREE.LessDepth : THREE.LessEqualDepth });
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = 'attribute vec2 hairUV;\nattribute vec3 hairT;\nattribute float hairSeed;\nattribute vec2 hairOcc;\nvarying vec2 vUV;\nvarying vec3 vHT;\nvarying float vSeed;\nvarying vec2 vOcc;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
 \tvUV = hairUV; vSeed = hairSeed; vOcc = hairOcc;
@@ -453,23 +467,28 @@ export function makeHairStripMaterial(sheenColor: string, pass: 'solid' | 'soft'
 \tvHT = normalize(mat3(modelViewMatrix) * ht);`);
     sh.fragmentShader = 'varying vec2 vUV;\nvarying vec3 vHT;\nvarying float vSeed;\nvarying vec2 vOcc;\nfloat stripHash(float n) { return fract(sin(n * 127.1) * 43758.5453); }\n' + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
-\tfloat lane = vUV.x * 7.0, lf = fract(lane), r = stripHash(floor(lane) * 7.13 + vSeed * 91.7);
+\tfloat lane = vUV.x * 12.0, lf = fract(lane), r = stripHash(floor(lane) * 7.13 + vSeed * 91.7);
 \t/* strands thinner than a pixel fade into their average cover (no speckle); a tip ends over at least a pixel */
 \tfloat fw = fwidth(lane), fv = max(0.06, fwidth(vUV.y) * 1.5);
 \tfloat thin = mix(1.0 - smoothstep(0.16, 0.44, abs(lf - 0.5)), 0.55, smoothstep(0.3, 0.9, fw));
-\tfloat alive = 1.0 - smoothstep(1.0 - r * 0.42 - fv, 1.0 - r * 0.42, vUV.y);
+\t/* neat ends: the strands of a strip end together, softly (not split into wisps) */
+\tfloat alive = 1.0 - smoothstep(1.0 - r * 0.12 - fv - 0.08, 1.0 - r * 0.12, vUV.y);
 \tfloat edge = 1.0 - smoothstep(0.7, 1.0, abs(vUV.x - 0.5) * 2.0);
-\tfloat body = (1.0 - smoothstep(0.3, 0.75, vUV.y)) * edge;
-\tdiffuseColor.a = max(body, thin * alive * edge);${soft ? '\n\tif (diffuseColor.a >= 0.5) discard;\n\tdiffuseColor.a *= 1.6;' : ''}
-\tdiffuseColor.rgb *= mix(0.5, 1.0, smoothstep(0.0, 0.3, vUV.y)) * mix(0.85, 1.1, r) * mix(0.82, 1.0, thin) * mix(0.9, 1.06, vSeed);`)
+\tfloat body = (1.0 - smoothstep(0.6, 0.95, vUV.y)) * edge;
+\t/* a strip grows out from under the hair: it fades in at its root (no edge where it starts, no scales on the crown) */
+\tdiffuseColor.a = max(body, mix(0.75, 1.0, thin) * alive * edge) * smoothstep(0.0, 0.14, vUV.y);${soft ? '\n\tif (diffuseColor.a >= 0.5) discard;\n\tdiffuseColor.a *= 1.6;' : ''}
+\t/* one even colour: the strands show as a fine grain, never as stripes or patches */
+\tdiffuseColor.rgb *= mix(0.82, 1.0, smoothstep(0.0, 0.25, vUV.y)) * mix(0.97, 1.02, r) * mix(0.94, 1.0, thin) * mix(0.97, 1.02, vSeed);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 \tvec3 hT = normalize(vHT - normal * dot(vHT, normal));
 \tvec3 hB = normalize(cross(normal, hT));
-\tnormal = normalize(normal + hB * ((vUV.x - 0.5) * 0.9 + (lf - 0.5) * 0.25));`)
+\tnormal = normalize(normal + hB * ((vUV.x - 0.5) * 0.3 + (lf - 0.5) * 0.06));`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 \t#if NUM_DIR_LIGHTS > 0
 \tvec3 hV = normalize(vViewPosition);
-\tfloat hShift = (r - 0.5) * 0.25 + (vSeed - 0.5) * 0.2;
+\t/* the gloss is the head's: the material's own shine on the smooth head normal makes one polished band; the strand
+\t   highlight is only a faint grain (strong, it catches each crossing strip apart: a wet, patchy look) */
+\tfloat hShift = (vSeed - 0.5) * 0.05;
 \tvec3 hT1 = normalize(hT + normal * (hShift + 0.1)), hT2 = normalize(hT + normal * (hShift - 0.15));
 \tvec3 hTint = diffuseColor.rgb * vec3(3.4, 2.9, 2.4) + vec3(0.06, 0.04, 0.02);
 \tfloat hD1, hD2, hWrap;
@@ -479,7 +498,7 @@ export function makeHairStripMaterial(sheenColor: string, pass: 'solid' | 'soft'
 \t\thH = normalize(directionalLights[ i ].direction + hV);
 \t\thD1 = dot(hT1, hH); hD2 = dot(hT2, hH);
 \t\thWrap = clamp(dot(normal, directionalLights[ i ].direction) * 0.6 + 0.4, 0.0, 1.0);
-\t\treflectedLight.directSpecular += directionalLights[ i ].color * hWrap * (0.6 + 0.4 * thin) * (0.16 * pow(sqrt(max(0.0, 1.0 - hD1 * hD1)), 90.0) + 0.12 * hTint * pow(sqrt(max(0.0, 1.0 - hD2 * hD2)), 22.0));
+\t\treflectedLight.directSpecular += directionalLights[ i ].color * hWrap * (0.05 * pow(sqrt(max(0.0, 1.0 - hD1 * hD1)), 48.0) + 0.03 * hTint * pow(sqrt(max(0.0, 1.0 - hD2 * hD2)), 16.0));
 \t}
 \t#pragma unroll_loop_end
 \t#endif
@@ -496,13 +515,13 @@ export function makeHairStripMaterial(sheenColor: string, pass: 'solid' | 'soft'
 /* ── a look's hair as strips: the look sheet's close-up ─────────────────────── */
 
 const grown = new WeakMap<CarminaFigs, Map<string, THREE.BufferGeometry | null>>();
-const darker = (hex: string) => `#${new THREE.Color(hex).multiplyScalar(0.8).getHexString()}`;
+const under = (hex: string) => `#${new THREE.Color(hex).multiplyScalar(0.94).getHexString()}`;
 
 export type LookHairStrips = {
   /** how this look's hair is combed (its cut's guide; a bangs pick's fringe over it), and the shell it grows on */
   guide: HairStripGuide;
   shell: string;
-  /** the look's pieces under the strips: the cut's shell darker (the hair's depth), its fringe shells and the shapes the strips replace gone */
+  /** the look's pieces under the strips: the cut's shell as smooth polished hair, its fringe shells and the shapes the strips replace gone */
   pieces: (pieces: CarminaPiece[]) => CarminaPiece[];
   /** the hair colour the strips wear, and where they sit (a child's figure is smaller) */
   colour: string;
@@ -539,7 +558,9 @@ export function lookHairStrips(look: SeatLook, figs: CarminaFigs): LookHairStrip
     pieces: (ps) =>
       ps.flatMap((p): CarminaPiece[] => {
         const c = capName(p[0]);
-        if (p[0] === main[0] && p[1] === 'hair') return [[p[0], p[1], p[2], darker(p[3] as string)]];
+        /* under the strips: the hair's own colour and polish, one smooth surface (the shell's own locks would show
+           through the gaps as grey streaks; a darker matte one as dark patches) */
+        if (p[0] === main[0] && p[1] === 'hair') return [[p[0], 'hairBase', p[2], under(p[3] as string)]];
         if (c !== null && FRINGE_CAPS.includes(c)) return [];
         if (entry.drop && isBall(p[0])) return [];
         return [p];

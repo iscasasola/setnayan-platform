@@ -7,7 +7,7 @@
  *   3. a bun or tie is where the hair goes: the gathered cuts' strands end at it;
  *   4. the strand shadows are baked: every point carries an ambient and a key-light shade in (0, 1], the roots (under
  *      the rest of the hair) darker than the tips;
- *   5. the shells under the strips: the cut's own darker, its fringe shells gone (one fringe, never two);
+ *   5. under the strips: the cut's own shell as smooth polished hair, its fringe shells gone (one fringe, never two);
  *   6. honest without the head's proportion: no strips (null), never a guess.
  */
 import { test } from 'node:test';
@@ -77,8 +77,10 @@ test("the cut's shape holds: the face stays clear below the fringe line, nothing
     for (let i = 0; i < p.length; i += 3) {
       const x = p[i]!, y = p[i + 1]!, z = p[i + 2]!;
       /* a ribbon's half width and one step of slack past the line; the fringe's line is lowest at the part */
-      if (z > zc + half * 0.3 && Math.abs(x) < 0.05 && y < line(x) - 0.012) overFace++;
-      assert.ok(y > low - prop.U * (g.hang + 0.1) - 0.02, `${label(look)}: a strand hangs to ${y.toFixed(3)}, below the cut (${low.toFixed(3)})`);
+      /* the face: |x| under the grower's 58 mm less a strip's half width (a lock beside the cheek may reach 8 mm in) */
+      if (z > zc + half * 0.3 && Math.abs(x) < 0.045 && y < line(x) - 0.012) overFace++;
+      /* slack: a ribbon's half width and the last growing step (8 mm) past the line */
+      assert.ok(y > low - prop.U * (g.hang + 0.1) - 0.03, `${label(look)}: a strand hangs to ${y.toFixed(3)}, below the cut (${low.toFixed(3)})`);
     }
     assert.equal(overFace, 0, `${label(look)}: ${overFace} points hang over the face`);
   }
@@ -137,7 +139,7 @@ test('the strand shadows are baked: shades in (0, 1], the roots darker than the 
   }
 });
 
-test('under the strips: the cut\'s shell darker, its fringe shells gone, nothing else touched', () => {
+test('under the strips: the cut\'s shell as smooth hair, its fringe shells gone, nothing else touched', () => {
   for (const look of looks) {
     const ls = lookHairStrips(look, figs);
     if (!ls) continue;
@@ -147,8 +149,8 @@ test('under the strips: the cut\'s shell darker, its fringe shells gone, nothing
     assert.equal(fringes.length, 0, `${label(look)}: a fringe shell stays under the strips' fringe`);
     const outfit = before[0]!;
     assert.deepEqual(after[0], outfit, `${label(look)}: the outfit changed`);
-    const darkened = after.filter(([g, mk], i) => mk === 'hair' && g.startsWith('hcap.') && before.find(([b]) => b === g)?.[3] !== after[i]![3]);
-    assert.equal(darkened.length, 1, `${label(look)}: one shell (the cut's) sits darker under the strips`);
+    const darkened = after.filter(([g, mk], i) => mk === 'hairBase' && g === ls.shell && before.find(([b]) => b === g)?.[3] !== after[i]![3]);
+    assert.equal(darkened.length, 1, `${label(look)}: one shell (the cut's) sits under the strips as smooth hair`);
   }
 });
 

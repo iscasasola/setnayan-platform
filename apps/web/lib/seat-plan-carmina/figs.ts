@@ -265,7 +265,7 @@ export function buildCarminaCrowd(
         geo.setAttribute(k, new THREE.InstancedBufferAttribute(arr, 3));
       }
     }
-    const mat = b.mk === 'hair' ? mats.hair : b.mk === 'stubble' ? mats.stubble : b.mk === 'tulle' ? mats.tulle : mats.outfit(b.mk, figs.outfitSrc.get(b.mk)!);
+    const mat = b.mk === 'hair' ? mats.hair : b.mk === 'stubble' ? mats.stubble : b.mk === 'hairBase' ? mats.hairBase : b.mk === 'tulle' ? mats.tulle : mats.outfit(b.mk, figs.outfitSrc.get(b.mk)!);
     const im = new THREE.InstancedMesh(geo, mat, b.ms.length);
     b.ms.forEach((m, j) => {
       im.setMatrixAt(j, m);

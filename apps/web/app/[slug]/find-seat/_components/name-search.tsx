@@ -317,7 +317,8 @@ export function FoundCard({
     <div className="mx-6 mt-4 rounded-[var(--hub-radius,1rem)] border border-ink/25 bg-cream/60 px-4 pb-4 pt-3.5 text-center" aria-live="polite" data-found-table>
       <p className="m-0 font-serif text-[2.2rem] italic leading-none text-terracotta-700">you&rsquo;re at</p>
       <p className="m-0 mt-0.5 font-serif text-[3.25rem] font-medium leading-[1.02] text-ink">
-        {matches.length > 1 ? matches.map((m) => m.table_label).join(' or ') : first.table_label}
+        {/* 🪑 Two pieces of one joined set share its name: a name is said once ("Table 1", never "Table 1 or Table 1"). */}
+        {matches.length > 1 ? [...new Set(matches.map((m) => m.table_label))].join(' or ') : first.table_label}
       </p>
       {tables.length > 0 ? (
         <div className="-mx-1 mt-2.5">

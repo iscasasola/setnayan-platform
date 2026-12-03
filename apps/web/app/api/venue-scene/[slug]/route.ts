@@ -3,8 +3,9 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { displayUrlForStoredAsset } from '@/lib/uploads';
 import { resolveBoothStudioContent } from '@/lib/booth-studio';
 import { withYourTableName } from '@/lib/venue-your-table';
+import type { VenueSceneTable } from '@/lib/seating-3d';
 import { sanitizeRolePalette } from '@/lib/mood-board';
-import { withBoothShopFacts } from '@/app/[slug]/venue/_lib/venue-scene-joins.server';
+import { withBoothShopFacts, withSerpentineSides } from '@/app/[slug]/venue/_lib/venue-scene-joins.server';
 import { readShownTableNames } from '@/lib/table-auto-name.server';
 
 // Guest photos in the payload (present only for a token holder + a host setting
@@ -146,5 +147,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
     resolved as { booths?: Array<{ id: string; vendor?: Record<string, unknown> | null }> | null },
     row?.event_id ?? null,
   );
-  return NextResponse.json({ ...withShops, rolePalette: sanitizeRolePalette(row?.role_palette ?? null) });
+  // 🪑 A serpentine's side(s): the page's own join, so a refresh never drops the inside chairs.
+  const withSides = await withSerpentineSides(
+    admin,
+    withShops as typeof withShops & { tables?: VenueSceneTable[] | null },
+    row?.event_id ?? null,
+  );
+  return NextResponse.json({ ...withSides, rolePalette: sanitizeRolePalette(row?.role_palette ?? null) });
 }

@@ -95,6 +95,58 @@ export type Lab3DTable = {
   vip?: boolean;
 };
 
+/** 🪑 One table of the guests' published venue scene (`public_venue_scene`, `id` = the table's public id), plus the
+ *  serpentine's side(s) the page joins in (`withSerpentineSides`). */
+export type VenueSceneTable = {
+  id: string;
+  type: string;
+  capacity: number;
+  xPct: number;
+  yPct: number;
+  rotationDeg: number;
+  removedSeats: number[];
+  linkGroupId?: string | null;
+  serpentineSides?: 'one' | 'both';
+};
+
+/**
+ * 🪑 THE GUESTS' 3D VENUE WEARS THE SERPENTINE'S SIDE (seat plan BUILD-PLAN § 4 row 5 · owner GO 3 Dec, "chairs on both
+ * sides"). The published scene predates `event_tables.serpentine_sides`; the page and the live refresh join it in from
+ * the event's own rows (by public id) — ONLY on serpentine pieces, and only that one field, so a guest reads exactly
+ * what they read before plus the side. A row it cannot match keeps one side (the shipped look). Pure.
+ * 🔒 seat-plan-place-units.test.ts
+ */
+export function joinSerpentineSides<S extends { tables?: ReadonlyArray<VenueSceneTable> | null }>(
+  scene: S,
+  rows: ReadonlyArray<{ public_id: string | null; serpentine_sides: unknown }>,
+): S {
+  if (!scene.tables || scene.tables.length === 0) return scene;
+  const both = new Set(rows.filter((r) => r.public_id && r.serpentine_sides === 'both').map((r) => r.public_id as string));
+  return {
+    ...scene,
+    tables: scene.tables.map((t) =>
+      shapeHintFor(t.type) === 'serpentine' ? { ...t, serpentineSides: both.has(t.id) ? 'both' : 'one' } : t,
+    ),
+  };
+}
+
+/** A published scene table → the shared 3D table the room draws (the couple's room reads the same `Lab3DTable`). */
+export function venueSceneTable(t: VenueSceneTable): Lab3DTable {
+  return {
+    id: t.id,
+    label: '',
+    type: t.type,
+    shape: shapeHintFor(t.type),
+    capacity: t.capacity,
+    removedSeats: t.removedSeats ?? [],
+    xPct: t.xPct,
+    yPct: t.yPct,
+    rotationDeg: t.rotationDeg,
+    linkGroupId: t.linkGroupId ?? null,
+    serpentineSides: t.serpentineSides === 'both' ? 'both' : 'one',
+  };
+}
+
 export type Lab3DFloor = {
   /** metres; null when the couple never set a venue size (free board). */
   venueWidthM: number | null;

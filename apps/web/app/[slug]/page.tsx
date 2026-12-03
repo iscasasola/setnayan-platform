@@ -110,7 +110,9 @@ import {
 } from '@/lib/launch-save-the-date';
 import { publicTicketUrl } from '@/lib/ticket-url';
 import { formatEventDate } from '@/lib/events';
-import { getDayOfPhase, morningAfterInstantMs, type DayOfPhase } from '@/lib/day-of-mode';
+import { getDayOfPhase, morningAfterInstantMs, theDayWindow, type DayOfPhase } from '@/lib/day-of-mode';
+import { eventCalled, leaveIsOffered, replyGoesTo } from '@/lib/leave-event';
+import { LeaveThisEvent } from './_components/leave-this-event';
 import { eventTimezoneFromCoords } from '@/lib/event-timezone.server';
 import { GuestHubBar, GuestMeSection } from './_components/guest-hub-bar';
 import { CAMERA_ADDED_PARAM, addedShots, hubTabsOn } from './_lib/hub-tabs';
@@ -189,6 +191,7 @@ import { PrivateLanding } from './_components/private-landing';
 import { SiteBody } from './_components/site-body';
 import { STORY_LATER } from './_lib/story-later';
 import { DiscoverArrivalBack } from './_components/discover-arrival-back';
+import { HubWayOutGate } from './_components/hub-way-out-gate';
 import { envFlagEnabled } from '@/lib/env-flag';
 import { startAhead } from '@/lib/start-ahead';
 import { guestHubDesktopEnabled } from '@/lib/guest-hub-desktop-flag';
@@ -735,6 +738,12 @@ async function publicInvitationPage({ params, searchParams }: Props) {
           an invited guest never sees it (2026-11-12, DECISION_LOG "DISCOVER WITH SUPPLIERS — PROTOTYPE APPROVED",
           answer 3). The server draws nothing here, so the cached Event Hub is unchanged. */}
       <DiscoverArrivalBack />
+      {/* ‹ SETNAYAN — the way out to the person's own Home, top-left on every page of the event, the cover included
+          (owner 3 Dec 2026, DECISION_LOG "A WAY OUT OF THE EVENT HUB"). Only a signed-in member of this event gets it
+          (`HubWayOutGate`); its own boundary, so the page never waits on it. Never on the cached hub. */}
+      <Suspense fallback={null}>
+        <HubWayOutGate eventId={event.event_id} canvas={asksForEditorBridge(search)} />
+      </Suspense>
     <Suspense
       fallback={
         <InvitationSkeleton
@@ -2743,6 +2752,26 @@ async function invitationBody({
           viewerAccount?.id && viewerSeat?.guestId === guest.guest_id && !isEditorCanvas
             ? (guest.first_name ?? '').trim().split(/\s+/)[0] ?? ''
             : null
+        }
+        /* 🚪 "LEAVE THIS EVENT" ON ME (owner 3 Dec 2026, DECISION_LOG "A WAY OUT OF THE EVENT HUB, AND "LEAVE THIS EVENT"
+           ON ME"): only the signed-in account's OWN seat, never a host, before the day only (`leaveIsOffered`). The action
+           re-checks all of it (`leaveEvent`, scope=event). */
+        leaveSlot={
+          leaveIsOffered({
+            signedIn: Boolean(viewerAccount?.id),
+            ownSeat: viewerSeat?.guestId === guest.guest_id,
+            isHost: Boolean(ownerCapability),
+            canvas: isEditorCanvas,
+            dayOpensMs: event.event_date ? theDayWindow(event.event_date, venueTz, event.event_end_date ?? null).opensMs : Number.NaN,
+            nowMs: Date.now(),
+          }) ? (
+            <LeaveThisEvent
+              eventId={event.event_id}
+              called={eventCalled(event.display_name, event.event_type)}
+              replyTo={replyGoesTo(event.display_name, event.event_type)}
+              tableLabel={guestHubData.tableLabel ?? null}
+            />
+          ) : null
         }
         chapterReplies={chapterReplies}
         removedChapterLabels={removedChapterLabels}

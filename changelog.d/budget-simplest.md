@@ -12,4 +12,4 @@
 - The CSS module is tokens only: no hex, raw ms, easing curve or typed font size.
 - Guards: `the-simplest-budget-holds`, `budget-simplest-view`, `a-refused-payment-is-not-paid`. The older budget guards were re-pointed at the new components; none was loosened.
 
-SPEC IMPACT: None. Builds `prototypes/budget_simplest_2026-12-03/` and the DECISION_LOG 3 Dec "SIMPLEST BUDGET" row as approved. Answer 7 (a per-supplier price-range switch) needs a new column and waits for the owner.
+SPEC IMPACT: None. Builds `prototypes/budget_simplest_2026-12-03/` and the DECISION_LOG 3 Dec "SIMPLEST BUDGET" row as approved. Answer 7: the owner kept "Show suppliers my price range" event-wide (3 Dec), so no new column.

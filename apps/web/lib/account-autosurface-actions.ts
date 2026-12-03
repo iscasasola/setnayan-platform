@@ -9,6 +9,7 @@ import { logQueryError } from '@/lib/supabase/error-detect';
 import { findGuestSeatForUserMeasured } from '@/lib/guest-membership-session';
 import { isSignedInEventHost } from '@/lib/slug-access';
 import { theDayWindow } from '@/lib/day-of-mode';
+import { EVENT_CLOCK_COLUMNS } from '@/lib/event-clock';
 import { eventTimezoneFromCoords } from '@/lib/event-timezone.server';
 import { publicEventPath } from '@/lib/public-event-url';
 import { homeAfterLeaving, leaveIsOffered } from '@/lib/leave-event';
@@ -80,7 +81,7 @@ async function leaveThisEvent(eventId: string, userId: string, note: string | nu
     isSignedInEventHost(eventId),
     admin
       .from('events')
-      .select('slug, event_date, event_end_date, venue_latitude, venue_longitude')
+      .select(`${EVENT_CLOCK_COLUMNS}, slug`)
       .eq('event_id', eventId)
       .maybeSingle(),
   ]);
@@ -88,7 +89,7 @@ async function leaveThisEvent(eventId: string, userId: string, note: string | nu
     if (eventRes.error) logQueryError('leaveThisEvent (events)', eventRes.error, { event_id: eventId }, 'will_throw');
     throw new Error('leave refused');
   }
-  const ev = eventRes.data as {
+  const ev = eventRes.data as unknown as {
     slug: string | null;
     event_date: string | null;
     event_end_date: string | null;

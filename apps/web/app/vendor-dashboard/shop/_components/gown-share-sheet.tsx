@@ -176,7 +176,7 @@ export function GownShareSheet({
     const picked = looks.find((l) => l.id === look) ?? null;
     const eventName = event === ANY_EVENT ? 'Any event' : eventTypes.find((t) => t.key === event)?.label ?? 'Pick an event';
     body = (
-      <div className="grid gap-3" data-gown-share="ready">
+      <div className="grid gap-2" data-gown-share="ready">
         <Field name="Design">
           <PickMenu
             label="Design"
@@ -184,7 +184,7 @@ export function GownShareSheet({
             options={looks.map((l) => ({ key: l.id, label: l.name }))}
             onPick={setLook}
             dataAttr="data-gown-share-look"
-            className="flex w-full min-h-14 items-center gap-3 rounded-2xl bg-[color:var(--m-paper-2)] px-3 py-2 text-left"
+            className="flex w-full min-h-12 items-center gap-3 rounded-2xl bg-[color:var(--m-paper-2)] px-3 py-1.5 text-left"
             trigger={
               <>
                 <LookThumb look={picked} />
@@ -204,7 +204,7 @@ export function GownShareSheet({
             options={[...eventTypes.map((t) => ({ key: t.key, label: t.label })), { key: ANY_EVENT, label: 'Any event' }]}
             onPick={setEvent}
             dataAttr="data-gown-share-event"
-            className="flex w-full min-h-12 items-center gap-3 rounded-2xl bg-[color:var(--m-paper-2)] px-4 py-2 text-left"
+            className="flex w-full min-h-11 items-center gap-3 rounded-2xl bg-[color:var(--m-paper-2)] px-4 py-1.5 text-left"
             trigger={
               <>
                 <b className="min-w-0 flex-1 truncate text-sn-lg text-ink">{eventName}</b>
@@ -213,10 +213,6 @@ export function GownShareSheet({
             }
           />
         </Field>
-        <Field name="They join as">
-          <PillSelector label="They join as" value={as} options={JOIN_OPTIONS} onPick={(k) => setAs(k as ShareAs)} data="gown-share-as" />
-        </Field>
-        <p className="text-sn-md text-ink/75">{JOIN_LINE[as]}</p>
         {made.s === 'failed' ? (
           <p className="text-sn-md" role="alert" data-gown-share-failed="">
             {made.message}
@@ -225,7 +221,12 @@ export function GownShareSheet({
       </div>
     );
     foot = (
-      <div className="px-4 pb-4 pt-2">
+      <div className="grid gap-2 border-t border-ink/10 px-4 pb-3 pt-2">
+        {/* They join as, what that choice does, and the button: pinned together so the half-height sheet never cuts them. */}
+        <Field name="They join as">
+          <PillSelector label="They join as" value={as} options={JOIN_OPTIONS} onPick={(k) => setAs(k as ShareAs)} data="gown-share-as" />
+        </Field>
+        <p className="text-sn-md text-ink/75" data-gown-share-join-line="">{JOIN_LINE[as]}</p>
         <ActionButton tone="brand" main icon={QrCode} label={made.s === 'failed' ? 'Try again' : 'Make the QR'} onClick={make} disabled={!look} className="w-full" data-gown-share-make="" />
       </div>
     );
@@ -233,7 +234,7 @@ export function GownShareSheet({
 
   return (
     <Sheet open={open} onClose={onClose} labelledById="gown-share-title" foot={foot ?? undefined}>
-      <div className="grid gap-3 p-4 pt-1">
+      <div className="grid gap-2 p-4 pt-1">
         {/* The house sheet title (drawing B2), the ✕ floating beside it. */}
         <h2 id="gown-share-title" className="pr-12 text-sn-2xl font-bold text-ink">
           Share a design
@@ -247,7 +248,7 @@ export function GownShareSheet({
 /** A control's name above it (drawing B2: Design · Event · They join as). */
 function Field({ name, children }: { name: string; children: ReactNode }) {
   return (
-    <div className="grid gap-1.5">
+    <div className="grid gap-1">
       <p className="text-sn-md font-semibold text-ink/80">{name}</p>
       {children}
     </div>

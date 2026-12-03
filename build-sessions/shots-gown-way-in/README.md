@@ -28,7 +28,7 @@ File names:
 | A8 | `fx=send-anon`, scrolled to Save and send | Same title. "Your email" is a boxed field, with the name above the box. |
 | A9 · A10 · A11 | `fx=cards` (3rd · 4th · 5th card) | A11 is shot as "Couldn't read" only; the card's loading state has no lab seed. |
 | B1 | `/dev/gown-shop-lab?view=looks` | |
-| B2 | `fx=share` | The house title "Share a design", not the eyebrow. Each control has its name above it: Design, Event, They join as. The Design row shows the look's thumbnail and "From your looks". With no photo, the thumbnail is the design card's small gown figure (`GownSketch`). The house sheet opens at half height and scrolls inside, so Make the QR sits in the sheet's pinned foot and stays in reach. |
+| B2 | `fx=share` | The house title "Share a design", not the eyebrow. Each control has its name above it: Design, Event, They join as. The Design row shows the look's thumbnail and "From your looks". With no photo, the thumbnail is the design card's small gown figure (`GownSketch`). The house sheet opens at half height and scrolls inside. So the sheet's pinned foot holds They join as, its line and Make the QR: the choice, what it does and the button are never cut. Design and Event sit above. On Booked (B4), the three-line note tucks the bottom few pixels of the Event box under the foot's divider; the text stays readable and the body scrolls. |
 | B3 | `fx=share`, Event ▾ pressed | The shipped PickMenu popover (accepted). |
 | B4 | `fx=share`, Booked pressed | The date is on the shipped Booked form (accepted). |
 | B5 | `fx=share-making` | |

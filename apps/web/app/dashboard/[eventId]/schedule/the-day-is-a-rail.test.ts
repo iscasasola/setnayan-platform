@@ -271,7 +271,8 @@ test('7 · every set of choices is ONE PickMenu — the Maker’s — never a se
   // phase · for (Studio only, owner 2026-10-07) · tag a supplier (inspector) · phase · starts · runs for · from · through · by (sheets) · view as (rail)
   assert.equal(pickMenus['_components/moment-inspector.tsx'], 3);
   assert.equal(pickMenus['_components/day-sheets.tsx'], 6);
-  assert.equal(pickMenus['_components/day-rail.tsx'], 1);
+  // View as, and (Simplest Schedule frame 8) an empty event's "Start from a template".
+  assert.equal(pickMenus['_components/day-rail.tsx'], 2);
   // A quantity is a −/+ stepper: starts and ends (inspector); starts, runs for, by (sheets).
   assert.equal(count(read('_components/moment-inspector.tsx'), /<Stepper\b/g), 2);
   assert.equal(count(read('_components/day-sheets.tsx'), /<Stepper\b/g), 3);

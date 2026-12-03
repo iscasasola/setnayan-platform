@@ -155,6 +155,10 @@ export type SupplierDue = {
   label: string;
   dueDate: string;
   amountPhp: number;
+  /** Whole days from the resolver's one clock — negative once late. */
+  daysUntilDue: number | null;
+  /** Past its date (`MoneyLine.dueState === 'overdue'`). */
+  overdue: boolean;
 };
 
 /** A booked supplier: agreed · paid · owed, one row. */
@@ -260,7 +264,13 @@ export function buildBudgetList(money: EventMoney): BudgetList {
       // 💸 The dated payments of the ONE list Home's Budget card counts too (`paymentsStillOwed`, N4 29 Nov).
       const dues: SupplierDue[] = paymentsStillOwed(lines)
         .filter((l) => l.dueDate !== null)
-        .map((l) => ({ label: l.label, dueDate: l.dueDate!, amountPhp: l.stillOwedPhp }))
+        .map((l) => ({
+          label: l.label,
+          dueDate: l.dueDate!,
+          amountPhp: l.stillOwedPhp,
+          daysUntilDue: l.daysUntilDue,
+          overdue: l.dueState === 'overdue',
+        }))
         .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || b.amountPhp - a.amountPhp);
       return {
         vendorId,
@@ -433,4 +443,176 @@ export function payTargetVendor(
   const line = lines.find((l) => (l.source === 'vendor_line_item' || l.source === 'vendor_change_delta') && l.sourceRef === pay);
   if (!line?.vendorId || line.stillOwedPhp <= 0) return null;
   return (listed ?? []).some((r) => r.vendorId === line.vendorId) ? line.vendorId : null;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// THE SIMPLEST BUDGET (owner-approved 3 Dec 2026, `prototypes/budget_simplest_2026-12-03/`)
+// ═══════════════════════════════════════════════════════════════════════════
+
+/**
+ * 📅 ONE ROW OF "DUE NEXT" — every dated payment still owed, earliest first (the drawing's Due next: "picked like
+ * `pickDuePayments` but per payment"). Hosts and the coordinator read the same rows; an expense with a due date is in
+ * it too (answer 9). Agreed lines only, as `pickNextPayment`: a quote nobody agreed to is never "due".
+ */
+export type DueNextRow = {
+  /** The line's own `costKey` — stable across renders. */
+  key: string;
+  dueDate: string;
+  /** Whole days from the resolver's one clock (`MoneyLine.daysUntilDue`) — negative once late. */
+  daysUntilDue: number | null;
+  overdue: boolean;
+  /** The supplier's name, or the expense's own name. */
+  name: string;
+  /** The payment's own label ("Half" · "Balance") — null for an expense, whose name already says it. */
+  label: string | null;
+  /** The category's label ("Florals & Decor"). */
+  service: string;
+  amountPhp: number;
+  vendorId: string | null;
+  costId: string | null;
+};
+
+export function pickDueNext(lines: readonly MoneyLine[]): DueNextRow[] {
+  return lines
+    .filter((l) => l.kind === 'committed' && l.dueDate !== null && l.stillOwedPhp > 0)
+    .map((l) => {
+      const isCost = l.source === 'event_cost';
+      return {
+        key: l.costKey,
+        dueDate: l.dueDate!,
+        daysUntilDue: l.daysUntilDue,
+        overdue: l.dueState === 'overdue',
+        name: (l.vendorName?.trim() || l.label) ?? l.label,
+        label: isCost || !l.vendorName ? null : l.label,
+        service: bucketLabel(l.bucket),
+        amountPhp: l.stillOwedPhp,
+        vendorId: l.vendorId,
+        costId: isCost ? l.sourceRef : null,
+      };
+    })
+    .sort(
+      (a, b) =>
+        a.dueDate.localeCompare(b.dueDate) || b.amountPhp - a.amountPhp || a.name.localeCompare(b.name),
+    );
+}
+
+/** "5 days late" · "today" · "in 2 days" — spells out the resolver's day count; no threshold of its own. */
+export function dueDayWords(daysUntilDue: number | null): string | null {
+  if (daysUntilDue === null) return null;
+  if (daysUntilDue < 0) {
+    const n = -daysUntilDue;
+    return `${n} ${n === 1 ? 'day' : 'days'} late`;
+  }
+  if (daysUntilDue === 0) return 'today';
+  return `in ${daysUntilDue} ${daysUntilDue === 1 ? 'day' : 'days'}`;
+}
+
+/**
+ * 📊 ONE BAR OF "BY CATEGORY" (23 Nov ruling, built 3 Dec; answer 4). Each bar measures what is AGREED in a category
+ * against that category's SUGGESTED SHARE — `BudgetLedgerRow.plannedPhp`, the one answer `resolvePlanned` gives (the
+ * hosts' saved figure wins, else the engine's suggestion from the target). With no share there is no bar: "no share
+ * set" is said, never a bar against ₱0. Percentages are never invented here; they are `agreed ÷ share`.
+ */
+export type CategoryBar = {
+  bucketId: string;
+  label: string;
+  agreedPhp: number;
+  paidPhp: number;
+  owedPhp: number;
+  /** The suggested share, or null when the category has none. */
+  sharePhp: number | null;
+  /** agreed ÷ share as a whole percent, or null with no share. May pass 100 (over the share). */
+  ofSharePct: number | null;
+  /** How many suppliers, purchases or expenses carry money here. */
+  count: number;
+  /** What `count` counts: Setnayan's own row counts purchases. */
+  countWord: 'supplier' | 'purchase' | 'expense';
+};
+
+export function categoryBars(
+  rows: ReadonlyArray<Pick<BudgetLedgerRowLike, 'bucketId' | 'label' | 'agreedPhp' | 'paidPhp' | 'owedPhp' | 'plannedPhp'>>,
+  lines: readonly MoneyLine[],
+): { booked: CategoryBar[]; others: CategoryBar[] } {
+  const committed = lines.filter((l) => l.kind === 'committed');
+  const bars = rows.map((r): CategoryBar => {
+    const mine = committed.filter((l) => l.bucket === r.bucketId);
+    const vendors = new Set(mine.filter((l) => l.vendorId !== null).map((l) => l.vendorId));
+    const orders = mine.filter((l) => l.source === 'setnayan_order').length;
+    const costs = mine.filter((l) => l.source === 'event_cost').length;
+    const countWord: CategoryBar['countWord'] = vendors.size > 0 ? 'supplier' : orders > 0 ? 'purchase' : 'expense';
+    const count = vendors.size > 0 ? vendors.size : orders > 0 ? orders : costs;
+    const share = r.plannedPhp !== null && r.plannedPhp > 0 ? r.plannedPhp : null;
+    return {
+      bucketId: r.bucketId,
+      label: r.label,
+      agreedPhp: r.agreedPhp,
+      paidPhp: r.paidPhp,
+      owedPhp: r.owedPhp,
+      sharePhp: share,
+      ofSharePct: share === null ? null : Math.round((r.agreedPhp / share) * 100),
+      count,
+      countWord,
+    };
+  });
+  return { booked: bars.filter((b) => b.agreedPhp > 0), others: bars.filter((b) => b.agreedPhp <= 0) };
+}
+
+/** The fields `categoryBars` reads from a `BudgetLedgerRow` (`lib/budget-ledger.ts`), without importing the engine. */
+type BudgetLedgerRowLike = {
+  bucketId: string;
+  label: string;
+  agreedPhp: number;
+  paidPhp: number;
+  owedPhp: number;
+  plannedPhp: number | null;
+};
+
+/**
+ * ✅ WHERE A LOGGED PAYMENT STANDS (`event_vendor_payments`; words from `lib/payment-history.ts`).
+ *   confirmed  the supplier said it arrived — it stays
+ *   waiting    a supplier on Setnayan has not answered — it counts, and the hosts may still remove it
+ *   refused    the supplier said it never arrived — it does NOT count as Paid (answer 2)
+ *   own        a supplier off Setnayan: nobody is asked to confirm — it counts, and may be removed
+ */
+export type PaymentStanding = 'confirmed' | 'waiting' | 'refused' | 'own';
+
+export function paymentStanding(args: {
+  onSetnayan: boolean;
+  vendorConfirmedAt: string | null | undefined;
+  paymentRefusedAt: string | null | undefined;
+}): PaymentStanding {
+  if (args.paymentRefusedAt) return 'refused';
+  if (args.vendorConfirmedAt) return 'confirmed';
+  return args.onSetnayan ? 'waiting' : 'own';
+}
+
+/** The hosts may remove a payment only until the supplier confirms it (answer 8). The server re-checks. */
+export function paymentRemovable(standing: PaymentStanding): boolean {
+  return standing !== 'confirmed';
+}
+
+/** The words under a payment, as the couple reads them. */
+export function standingWords(standing: PaymentStanding, supplier: string): string | null {
+  if (standing === 'confirmed') return `Confirmed by ${supplier}`;
+  if (standing === 'waiting') return `Waiting for ${supplier} to confirm`;
+  if (standing === 'refused') return `${supplier} says it hasn’t arrived`;
+  return null;
+}
+
+/**
+ * Σ of a group's rows, said in its heading ("₱1,533,500 owed" · "₱2,096 paid"). A sum of the list's own rows — the
+ * list is the resolver's lines, so the heading and the summary cannot disagree. `null` for a refused group.
+ */
+export function groupTotals(list: BudgetList): {
+  suppliersOwedPhp: number | null;
+  ordersPaidPhp: number | null;
+  ordersOwedPhp: number | null;
+  expensesOwedPhp: number | null;
+} {
+  return {
+    suppliersOwedPhp: list.suppliers === null ? null : sumPhp(list.suppliers.map((r) => r.owedPhp)),
+    ordersPaidPhp: list.orders === null ? null : sumPhp(list.orders.map((r) => r.amountPhp - r.owedPhp)),
+    ordersOwedPhp: list.orders === null ? null : sumPhp(list.orders.map((r) => r.owedPhp)),
+    expensesOwedPhp: list.expenses === null ? null : sumPhp(list.expenses.map((r) => r.owedPhp)),
+  };
 }

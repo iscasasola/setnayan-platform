@@ -20,7 +20,7 @@
  * 🔒 app/dashboard/[eventId]/schedule/view-as-shows-only-whats-theirs.test.ts
  */
 import { useMemo, useState } from 'react';
-import { Search, UserRound, X } from 'lucide-react';
+import { ChevronDown, Search, UserRound, X } from 'lucide-react';
 import { PaidMark } from '@/app/_components/paid-mark';
 import { paidMarkState } from '@/lib/paid-mark';
 import { TIME_TBA, chapterWhen, chapterWhere, type Chapter } from '@/lib/schedule-chapters';
@@ -76,8 +76,12 @@ export function ViewAsMenu({
   const q = query.trim().toLowerCase();
   const shown = q ? options.filter((o) => o.key === lensKey(lens) || o.key === VIEW_AS_PRO_DOOR || o.label.toLowerCase().includes(q)) : options;
   /* 📋 Slice 8 ("Changed 1 — View as shows its state"): the round 👤 stays a bare icon while the day is Everyone's, and
-     becomes a tinted chip "👤 DJ Migs ✕" once a view is on — the ✕ goes back to Everyone. */
+     becomes a tinted chip "👤 DJ Migs ✕" once a view is on — the ✕ goes back to Everyone.
+     🖥 SIMPLEST SCHEDULE, frame 1 (follow-ups, owner 3 Dec 2026): from 1024 px the SAME control is the labelled pill
+     "👤 Everyone ▾" — what the day is seen as, in words, with the dropdown's arrow. One control, two faces: never a
+     second View as. A press opens its choices (house rule: a dropdown opens its list). */
   const chip = round && lens.kind !== 'everyone';
+  const deskArrow = <ChevronDown aria-hidden data-view-as-arrow="" className="hidden h-3.5 w-3.5 flex-none text-sn-accent lg:block" strokeWidth={2} />;
   const menu = (
     <PickMenu
       label="View as"
@@ -88,17 +92,25 @@ export function ViewAsMenu({
         chip ? (
           <span className="flex min-w-0 items-center gap-1.5">
             <UserRound aria-hidden className="h-4 w-4 flex-none" strokeWidth={1.9} />
-            <span className="max-w-[4.75rem] truncate text-[14px] font-semibold">{lensWords(input.data, lens)}</span>
+            <span className="max-w-[4.75rem] truncate text-[14px] font-semibold lg:max-w-[12rem]">{lensWords(input.data, lens)}</span>
+            {deskArrow}
           </span>
         ) : round ? (
-          <UserRound aria-hidden className="h-5 w-5" strokeWidth={1.8} />
+          <>
+            <UserRound aria-hidden className="h-5 w-5 lg:hidden" strokeWidth={1.8} />
+            <span className="hidden min-w-0 items-center gap-1.5 lg:flex" data-view-as-pill="">
+              <UserRound aria-hidden className="h-4 w-4 flex-none" strokeWidth={1.9} />
+              <span className="truncate text-sn-base font-semibold">{lensWords(input.data, lens)}</span>
+              {deskArrow}
+            </span>
+          </>
         ) : undefined
       }
       className={
         chip
-          ? 'sn-press flex h-11 min-w-0 items-center rounded-full bg-terracotta/15 pl-3 pr-2 text-ink'
+          ? 'sn-press flex h-11 min-w-0 items-center rounded-full bg-terracotta/15 pl-3 pr-2 text-ink lg:pr-3'
           : round
-            ? 'sn-press grid h-11 w-9 flex-none place-items-center rounded-full text-ink'
+            ? 'sn-press grid h-11 w-9 flex-none place-items-center rounded-full text-ink lg:flex lg:w-auto lg:max-w-[14rem] lg:bg-ink/[0.05] lg:px-3.5'
             : ''
       }
       dataAttr="data-schedule-lens"

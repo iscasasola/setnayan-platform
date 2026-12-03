@@ -86,6 +86,7 @@
  *   ?sched=untimed|after             📅 Today's schedule fact (3 Dec 2026): no chapter keeps a clock · every one has passed
  *   ?held=free|plus|pro|ultra|unread ⭐ Today's plan fact (3 Dec 2026): the held plan ("Free Event" with none paid)
  *   ?photo=1                         🖼 the band on the Event Hub's photo ground (the drawing's frames; the frosted panel over a picture)
+ *   ?logo=1                          🪪 #8696's logo tile beside the names (the couple's initials, dashed — no R2 in a lab)
  *   ?sched=before|week|day|none|unread|off  📅 the Schedule widget (owner 2026-11-01, approved
  *                                    `home_frames_where_you_act_2026-11-01/`): 40 days out (default) · one week out
  *                                    (Release, Countdown at 7) · the day · no chapters yet · its read failed · absent;
@@ -392,7 +393,7 @@ const LAB_HUB_PICK: HomeHubPickRead = { ok: true, pinned: null, byDate: 'rsvp' }
 export default async function HomeLab({
   searchParams,
 }: {
-  searchParams: Promise<{ stage?: string; photos?: string; bought?: string; v11?: string; proto?: string; next?: string; unread?: string; fail?: string; hidden?: string; store?: string; papic?: string; view?: string; early?: string; shots?: string; needs?: string; apple?: string; live?: string; screen?: string; shell?: string; paid?: string; order?: string; spot?: string; face?: string; before?: string; type?: string; phase?: string; for?: string; one?: string; coord?: string; level?: string; shop?: string; card?: string; cardphase?: string; head?: string; save?: string; challenges?: string; open?: string; need?: string; state?: string; browser?: string; desk?: string; prints?: string; settings?: string; row?: string; date?: string; nodate?: string; picked?: string; as?: string; asked?: string; person?: string; whos?: string; chapter?: string; sched?: string; plan?: string; times?: string; schedule?: string; moved?: string; page?: string; empty?: string; tomorrow?: string; es?: string; done?: string; isday?: string; board?: string; hubvis?: string; pays?: string; held?: string; photo?: string }>;
+  searchParams: Promise<{ stage?: string; photos?: string; bought?: string; v11?: string; proto?: string; next?: string; unread?: string; fail?: string; hidden?: string; store?: string; papic?: string; view?: string; early?: string; shots?: string; needs?: string; apple?: string; live?: string; screen?: string; shell?: string; paid?: string; order?: string; spot?: string; face?: string; before?: string; type?: string; phase?: string; for?: string; one?: string; coord?: string; level?: string; shop?: string; card?: string; cardphase?: string; head?: string; save?: string; challenges?: string; open?: string; need?: string; state?: string; browser?: string; desk?: string; prints?: string; settings?: string; row?: string; date?: string; nodate?: string; picked?: string; as?: string; asked?: string; person?: string; whos?: string; chapter?: string; sched?: string; plan?: string; times?: string; schedule?: string; moved?: string; page?: string; empty?: string; tomorrow?: string; es?: string; done?: string; isday?: string; board?: string; hubvis?: string; pays?: string; held?: string; photo?: string; logo?: string }>;
 }) {
   if (process.env.NODE_ENV === 'production') notFound();
   const q = await searchParams;
@@ -807,6 +808,7 @@ export default async function HomeLab({
           name: F.name,
           ...(labForWho ? { forWho: labForWho } : {}),
         }}
+        logo={q.logo === '1' ? { src: null, initials: 'AM' } : null}
         ground={q.photo === '1' ? { kind: 'image', src: '/event-types/wedding.webp', ink: '#FBFAF7', scrim: 'rgba(20,14,10,.62)' } : null}
         next={next}
         control={labControl}

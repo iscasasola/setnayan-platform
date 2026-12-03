@@ -15,6 +15,7 @@
  *
  *   ?part=seatview  Seats S1d — the guest's seat page for `&view=both|2d|3d` + the guest card's preview of each
  *   ?part=loading   Guests' own loading screen (`guests/loading.tsx`) — the List's shape in Ghost rows, nothing fades
+ *   &notice=1       (the Guests screen) the reply ask in the screen's own top slot, at once, on every view
  *   ?part=notices   the Notifications list, scrolled under the account thumb bar
  *   ?part=head      (retired with the phone title + ⋯ — redirects to part=screen)
  *   ?part=card      a guest's card (Daniel Ramos) — tap Invite or ⋯; &plusone=1 a +1's seat (TBA), &named=1 a named +1;
@@ -111,6 +112,7 @@ import { GuestsScreen } from '@/app/dashboard/[eventId]/guests/_components/guest
 import { parseGuestsFilter } from '@/lib/guests-filter';
 import { GUESTS_VIEWS, parseGuestsView, parseSeatView } from '@/lib/guests-views';
 import { LabMarch, LabSeats } from './lab-seats-march';
+import { LabTopNotice } from './lab-top-notice';
 import { LabTopBar } from './lab-top-bar';
 import type { TitleWaitingPerson } from '@/app/dashboard/[eventId]/guests/_components/titles-waiting';
 import { titleButtonText, titleKey } from '@/lib/guest-title';
@@ -1050,6 +1052,7 @@ export default async function GuestsLabPage({
                   <div className="contents" data-guests-title-group="">
                     <h1 className="sr-only">Guests</h1>
                   </div>
+                  {sp.notice === '1' ? <LabTopNotice /> : null}
                   <LabGuestActions refuse={sp.refuse === '1'} addMs={labAddMs} openCard={labOpenCard}>
                   <GuestsScreen
                     eventId={EVENT}

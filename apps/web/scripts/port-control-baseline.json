@@ -4337,6 +4337,7 @@
       ],
       "actions": [],
       "blocks": [
+        "ActionButton",
         "AnimatedMonogramHero",
         "ArrayBuffer",
         "ArrivalBloom",
@@ -4346,8 +4347,8 @@
         "EventMonogramBadge",
         "EventSetnayanMarkLine",
         "GuestPushPrompt",
-        "InlineNotice",
         "Link",
+        "Notice",
         "PersonalPass",
         "PromptCard",
         "PublicTableView",

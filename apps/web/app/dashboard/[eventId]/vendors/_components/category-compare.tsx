@@ -37,12 +37,13 @@ export function CategoryCompare({
   onStar: (r: ListRow) => void;
   onClose: () => void;
 }) {
+  const hasDay = dateLabel != null;
   const cols = rows.map((r) => ({ row: r, col: compareColumnOf(r, r.quotePhp, facts[r.vendorId], nowMs) }));
   const lines: Array<{ key: string; name: string; cell: (c: (typeof cols)[number]['col']) => ReactNode }> = [
     {
       key: 'quote',
       name: COMPARE_WORDS.quote,
-      cell: (c) => <span className={c.quote.from ? 'text-ink/70' : 'font-semibold text-ink'}>{c.quote.words}</span>,
+      cell: (c) => <span className={`tabular-nums ${c.quote.from ? 'text-ink/70' : 'font-semibold text-ink'}`}>{c.quote.words}</span>,
     },
     { key: 'until', name: COMPARE_WORDS.goodUntil, cell: (c) => c.goodUntil },
     { key: 'included', name: COMPARE_WORDS.included, cell: (c) => c.included },
@@ -59,12 +60,13 @@ export function CategoryCompare({
       onClose={onClose}
       data="category-compare"
       actions={
+        // No committed day yet → the same door sets one (as Build's line did); with one → the days they all can do.
         <ActionButton
           tone="neutral"
           icon={Sparkles}
-          label={COMPARE_WORDS.help}
-          name="Help me choose — the days every one of them can do"
-          onClick={() => openSuppliersFactSheet('date', true)}
+          label={hasDay ? COMPARE_WORDS.help : COMPARE_WORDS.setDate}
+          name={hasDay ? 'Help me choose — the days every one of them can do' : COMPARE_WORDS.setDate}
+          onClick={() => openSuppliersFactSheet('date', hasDay)}
         />
       }
     >

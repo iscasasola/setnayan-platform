@@ -890,9 +890,8 @@ const ENTRY_CALLERS: Record<string, { folds: string[]; readsNoPrice: string[] }>
   },
   buildPlanBudgetModel: {
     folds: ['app/dashboard/[eventId]/vendors/page.tsx'],
-    // `/dev/swipe-rows-lab/suppliers` draws the real Your team on two FIXTURE candidates priced NULL (`./fixtures`) —
-    // no event, no database, 404 in production — so it prints no price at all.
-    readsNoPrice: ['app/dev/swipe-rows-lab/suppliers/page.lab.tsx'],
+    // (`/dev/swipe-rows-lab/suppliers`'s Your team part left with the Build tab, 3 Dec 2026 — it no longer calls this.)
+    readsNoPrice: [],
   },
   bucketVendorsByGroup: {
     folds: ['app/dashboard/[eventId]/vendors/page.tsx', 'lib/vendors-plan-budget.ts'],

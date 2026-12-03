@@ -379,7 +379,7 @@ test('e · each removed tile\'s content is reachable at its home', () => {
     ['Papic · N shots / photos → the Papic card, then its photos (Memories)', 'memories', null, null],
     ['Schedule · next → the Schedule page', 'schedule', null, null],
     ['Messages · unread → the chat icon\'s page', 'messages', null, null],
-    ['Needs you this week → the list, and the suppliers\' own book / pick steps', 'vendors', 'vendors/_components/build-locked.tsx', />Booked</],
+    ['Needs you this week → the list, and the suppliers\' own book / pick steps', 'vendors', 'vendors/_components/my-list.tsx', /title=\{LIST_WORDS\.booked\}/],
     ['Hosts card · who holds access + what a helper did → the guest list\'s Access column and the helper\'s guest card', 'guests', 'guests/_components/guest-helper-access.tsx', /./],
     ['Meanwhile · a supplier delivered something → a notification (existing) opening the supplier\'s workspace', 'vendors/[vendorId]/workspace', null, null],
     ['Decisions list + Coming up → the list on Today', 'checklist', null, null],

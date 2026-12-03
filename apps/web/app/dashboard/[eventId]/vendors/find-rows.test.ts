@@ -35,12 +35,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from '@/lib/strip-comments';
-import { COVERAGE_STRIP_HEADING } from '@/lib/explore-info-copy';
 
 const DIR = join(process.cwd(), 'app', 'dashboard', '[eventId]', 'vendors', '_components');
 const SHELL = stripComments(readFileSync(join(DIR, 'services-takeover.tsx'), 'utf8'));
 
-test('T2 · the shell still names the list "Cover your event"', () => {
-  assert.equal(COVERAGE_STRIP_HEADING, 'Cover your event');
-  assert.match(SHELL, /shortlist: isExploreReplanEnabled\(\) \? COVERAGE_STRIP_HEADING : 'Saved',/);
+// T2 retired 3 Dec 2026 (PR 2, drawing suppliers_simplest_2026-12-02): the shell's section headings left with the
+// Build body — the switch says "Find" and "My list" (`SUPPLIERS_MODE_LABEL`), so "Cover your event" names nothing.
+test('T2 · the shell names no retired section heading', () => {
+  assert.doesNotMatch(SHELL, /SECTION_HEADING|Cover your event/);
 });

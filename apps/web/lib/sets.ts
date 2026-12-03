@@ -166,7 +166,8 @@ export function compareSetsOf(a: BuildCard, b: BuildCard, budgetPhp: number | nu
     if (ra?.booked && rb?.booked && ra.full === rb.full) continue;
     const ca = cellOf(ra);
     const cb = cellOf(rb);
-    rows.push({ label: ra?.label ?? rb?.label ?? '', a: ca, b: cb, same: ca.who === cb.who });
+    // Two blanks are not "the same supplier" — nobody was chosen in either.
+    rows.push({ label: ra?.label ?? rb?.label ?? '', a: ca, b: cb, same: ca.who != null && ca.who === cb.who });
   }
   return {
     booked: {

@@ -183,12 +183,6 @@ export function buildLinesOf(args: {
   });
 }
 
-/** A line's React key and DOM handle: its category, plus the supplier on a further booked line in that category. */
-export function buildLineKey(l: BuildLine, at: number, lines: readonly BuildLine[]): string {
-  const first = lines.findIndex((x) => x.tile === l.tile) === at;
-  return first ? l.tile : `${l.tile}:${l.booked?.vendorId ?? at}`;
-}
-
 /** One line per category — a further booked line in the same category is not a category of its own. */
 function firstLinePerTile(lines: readonly BuildLine[]): BuildLine[] {
   const seen = new Set<string>();

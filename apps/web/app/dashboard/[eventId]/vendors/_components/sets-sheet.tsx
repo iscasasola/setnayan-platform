@@ -24,6 +24,7 @@ import { createPortal } from 'react-dom';
 import { Check, ChevronRight, Columns2, Layers, Pencil, Plus, Save, Star, Trash2, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { PeekToast } from '@/app/_components/toast/peek-toast';
+import { SwipeToDelete } from '@/app/_components/swipe-to-delete';
 import { RiseScreen } from '@/app/_components/rise/rise-screen';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { ScheduleSheet, SheetField, SheetFoot } from '@/app/dashboard/[eventId]/schedule/_components/schedule-sheet';
@@ -206,8 +207,8 @@ export function SetsControl({ eventId, view, budgetPhp, dateLine }: {
           {!list.measured ? (
             <li className="px-1 py-3 text-sn-sm text-ink/70" data-sets-unread="">{SETS_WORDS.unreadBuilds}</li>
           ) : null}
-          {list.rows.map((r) => (
-            <li key={r.id} className="border-b border-ink/10">
+          {list.rows.map((r) => {
+            const row = (
               <button
                 type="button"
                 data-set-row={r.id}
@@ -229,8 +230,30 @@ export function SetsControl({ eventId, view, budgetPhp, dateLine }: {
                   <ChevronRight className="h-5 w-5 shrink-0 text-ink/40" aria-hidden />
                 )}
               </button>
-            </li>
-          ))}
+            );
+            // Owner 2026-11-03: every list row deletes by its swipe, with Undo — a saved set too. The unsaved row has
+            // nothing to delete, so it does not swipe.
+            return r.saved ? (
+              <SwipeToDelete
+                key={r.id}
+                as="li"
+                label={`Delete ${r.name}`}
+                radiusClass="rounded-none"
+                className="border-b border-ink/10"
+                busy={pending}
+                onDelete={(close) => {
+                  close();
+                  remove(r.card);
+                }}
+              >
+                {row}
+              </SwipeToDelete>
+            ) : (
+              <li key={r.id} className="border-b border-ink/10">
+                {row}
+              </li>
+            );
+          })}
           <li className="border-b border-ink/10">
             <button
               type="button"
@@ -447,7 +470,7 @@ function Cell({ c }: { c: CompareCell }) {
   return (
     <>
       <span className="block break-words">{c.who}</span>
-      {c.money ? <span className="block text-ink/70">{c.money}</span> : null}
+      {c.money ? <span className="block tabular-nums text-ink/70">{c.money}</span> : null}
     </>
   );
 }
@@ -455,7 +478,7 @@ function Cell({ c }: { c: CompareCell }) {
 function Total({ words, estimate }: { words: string; estimate: boolean }) {
   return (
     <>
-      <b className="block">{words}</b>
+      <b className="block tabular-nums">{words}</b>
       {estimate ? <span className="block text-ink/70">{SETS_WORDS.estimate}</span> : null}
     </>
   );

@@ -46,7 +46,6 @@ import {
   type LiveTallyBase,
   type SuppliersMode,
 } from '@/lib/suppliers-shell';
-import { COVERAGE_STRIP_HEADING } from '@/lib/explore-info-copy';
 import { BuildCart } from './build-cart';
 import { BENCH_BUILT_EVENT, benchLocalStore, builtNowIn } from './bench-local';
 import { SuppliersModeContext, THUMB_SLIDE_MS } from './suppliers-mode';

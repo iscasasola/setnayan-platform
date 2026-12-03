@@ -191,7 +191,6 @@ test('5 · the five pages\' thumb docks take their desktop place from the same l
   }
   for (const rel of [
     'app/dashboard/[eventId]/vendors/_components/find-thumb-row.tsx',
-    'app/dashboard/[eventId]/vendors/_components/build-body.tsx',
     'app/dashboard/[eventId]/vendors/_components/build-cart.tsx',
     // The account tree took the line too (plan D5, 2026-11-13): People's / Memories' row and a group's chat row.
     'app/dashboard/(account)/_components/account-thumb-row.tsx',

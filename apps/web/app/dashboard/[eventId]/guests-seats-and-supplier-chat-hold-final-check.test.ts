@@ -39,15 +39,16 @@ test('A2-G11: Find never links a shop to "#"', () => {
   assert.match(s, /shopsRead\.results\.flatMap\(\(r\) => \(r\.slug \?/);
 });
 
-test('A2-G1: Build "Ask to book" and Compare "book" are drawn only for a viewer who books', () => {
-  const body = src('app/dashboard/[eventId]/vendors/_components/build-body.tsx');
-  assert.match(body, /const books = useViewerBooks\(\);/);
-  assert.match(body, /\{books && askable\(line\) \?/);
-  const compare = src('app/dashboard/[eventId]/vendors/_components/build-compare.tsx');
-  assert.match(compare, /const books = useViewerBooks\(\);/);
-  const gate = compare.indexOf('{books ? (');
-  const book = compare.indexOf("onApply(c.snapshot, 'lock', c.title)");
-  assert.ok(gate >= 0 && book > gate, 'the book button sits inside the books gate');
+test('A2-G1: the Suppliers page draws no Book door at all — a set books nothing (PR 2, 3 Dec 2026)', () => {
+  // The Build tab's "Ask to book" and Compare's "book" were gated on `useViewerBooks()`. Both left with the tab
+  // (owner-approved drawing suppliers_simplest_2026-12-02: "choosing a set asks nothing and books nothing"). Booking is
+  // the chat's Lock, which only a host reaches. So the gate is now an absence: no Sets / My list file may book.
+  for (const rel of ['sets-sheet.tsx', 'my-list.tsx', 'category-compare.tsx']) {
+    const f = src(`app/dashboard/[eventId]/vendors/_components/${rel}`);
+    assert.doesNotMatch(f, /finalizeVendor|AccordionLockButton|lockDeal|lockPackage/, `${rel} grew a Book door`);
+  }
+  // Using a set only moves the ★: the one write it makes is the shipped pick copy.
+  assert.match(src('app/dashboard/[eventId]/vendors/_components/sets-sheet.tsx'), /use: applyBuildToWorking/);
 });
 
 test('A2-G4: the stored payment notes read as "reservation fee" and "supplier"; other notes pass through', () => {

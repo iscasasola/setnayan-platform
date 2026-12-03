@@ -2621,10 +2621,9 @@ export default async function VendorsPage({ params, searchParams }: Props) {
       };
     })();
 
-    // ── THE BUILD BODY, AS ONE VALUE (`lib/suppliers-build.ts`) ──────────────
-    // Each build's "Free:" line is the row the old compare table printed, read
-    // from the SAME two maps (`compareAvailability` · `compareAnchoredDate`):
-    // no calendar read → no line, never "free" and never "taken".
+    // ── THE SET, AS ONE VALUE (`lib/suppliers-build.ts`) ─────────────────────
+    // The ★ (`event_build_picks`) and the saved sets (`budget_builds`) that Sets ▾ (S11) and Compare sets (S12)
+    // draw. Choosing a set asks nothing and books nothing (drawing `suppliers_simplest_2026-12-02`).
     const buildDayLabel = planPrecision === 'day' && planDate ? formatDayKeyLabel(planDate.slice(0, 10)) : null;
     const buildView = onePage
       ? buildViewOf({

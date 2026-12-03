@@ -41,7 +41,8 @@ const count = (s: string, re: RegExp) => (s.match(re) ?? []).length;
 
 test('1 · the pinned row is the ONE switch, Find | My list — no steps, no dropdown, no fraction (owner 3 Dec 2026)', () => {
   // DECISION_LOG 2026-12-03 "OWNER APPROVED", drawing `suppliers_simplest_2026-12-02` S1: "Suppliers ⚙" is the title row;
-  // the pinned row under it is `Find | My list` (the shipped PillSelector). Inside Builds the row is the way back.
+  // the pinned row under it is `Find | My list` (the shipped PillSelector). PR 2: Builds left (Sets live on My list), so
+  // the row is the switch at every moment — there is no third body to come back from.
   const shell = read(V, '_components', 'services-takeover.tsx');
   const at = shell.indexOf('data-suppliers-stick=""');
   const row = shell.slice(shell.lastIndexOf('<div', at), shell.indexOf('{/* ── ONE BODY', at));
@@ -50,9 +51,9 @@ test('1 · the pinned row is the ONE switch, Find | My list — no steps, no dro
   assert.doesNotMatch(row, /<CoverCount\b|sup-row-filled|tally\.filled/, 'a fraction is back on the row');
   assert.doesNotMatch(row, /SUPPLIERS_MODES\.map\(|data-sup-step=/, 'the retired Find · Build · Book steps are back');
   assert.equal(count(row, /<PillSelector\b/g), 1, 'the row is not the one Find | My list switch');
-  assert.match(row, /onSwitch \? \(\s*<PillSelector[\s\S]*?options=\{switchOptions\}/, 'the switch is not drawn from SUPPLIERS_SWITCH');
-  assert.match(row, /\) : \(\s*<>\s*<nav aria-label="Suppliers"[^>]*data-sup-back=""/, 'Builds lost its way back');
-  assert.match(row, /goToBuildTab\(SUPPLIERS_MODE_TAB\.list\)/, '‹ Suppliers no longer goes through the shipped bus');
+  assert.match(row, /<PillSelector[\s\S]*?options=\{switchOptions\}/, 'the switch is not drawn from SUPPLIERS_SWITCH');
+  assert.match(shell, /const switchOptions = SUPPLIERS_SWITCH\.map\(/, 'the switch is not drawn from SUPPLIERS_SWITCH');
+  assert.doesNotMatch(row, /data-sup-back=""|onSwitch/, 'a way back (or a row that is sometimes not the switch) is back');
   // The title row holds the title and its ⚙ (2 Dec 2026, "a lone ⚙ floats on its own row").
   assert.match(shell, /data-sup-title="">\s*<div className="min-w-0 flex-1">\s*<PageMasthead title="Suppliers" shown \/>/, 'the title row is not "Suppliers ⚙"');
   for (const f of ['services-takeover.tsx', 'booked-body.tsx', 'my-list.tsx', 'find-grid.tsx']) {
@@ -64,21 +65,20 @@ test('1 · the pinned row is the ONE switch, Find | My list — no steps, no dro
   }
 });
 
-test('2 · Builds lives in ⚙ — "Plan and compare builds" opens the shipped Build and closes the sheet; the tab opens on Find', () => {
-  assert.deepEqual([...SUPPLIERS_MODES], ['find', 'list', 'build']);
+test('2 · Builds left ⚙ — the saved builds are Sets on My list; the tab opens on Find', () => {
+  assert.deepEqual([...SUPPLIERS_MODES], ['find', 'list']);
   const rows = read(V, '_components', 'suppliers-settings-rows.tsx');
-  assert.match(rows, /name="Plan and compare builds"[\s\S]{0,400}?goToBuildTab\('build'\)/, '⚙ no longer opens Build');
-  const shell = read(V, '_components', 'services-takeover.tsx');
-  assert.match(shell, /setSettingsOpen\(false\);\s*goToSection\(next\);/, 'the ⚙ sheet stays open over the body it opened');
+  assert.doesNotMatch(rows, /Plan and compare builds|goToBuildTab\('build'\)/, '⚙ points at a Build body that is gone');
   const page = read(V, 'page.tsx');
   // No `?tab=` opens Find (README Q1, the drawing's choice).
   assert.match(page, /\? \(sp\.tab as BudgetBuildTab\)\s*: SUPPLIERS_MODE_TAB\.find;/, 'the page no longer opens on Find');
-  assert.match(page, /buildLine=\{buildSettingsLine\}/, 'the ⚙ Builds row lost its line');
+  assert.doesNotMatch(page, /buildLine=|buildSettingsLine/, 'the ⚙ Builds row came back');
+  assert.match(page, /setsSlot=\{/, 'Sets ▾ left My list');
 });
 
 test('3 · every old address still lands on the same view', () => {
   // Each `?tab=` key opens a body, and the body's own key is one of them (the bus is unchanged).
-  for (const tab of BUDGET_BUILD_TABS) assert.ok(['find', 'list', 'build'].includes(suppliersModeOfTab(tab)), tab);
+  for (const tab of BUDGET_BUILD_TABS) assert.ok(['find', 'list'].includes(suppliersModeOfTab(tab)), tab);
   for (const [mode, tab] of Object.entries(SUPPLIERS_MODE_TAB)) assert.equal(suppliersModeOfTab(tab), mode);
   const shell = read(V, '_components', 'services-takeover.tsx');
   assert.match(shell, /new URLSearchParams\(window\.location\.search\)\.get\('tab'\)/, 'a `?tab=` written while loading is no longer adopted');

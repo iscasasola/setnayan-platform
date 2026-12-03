@@ -16,7 +16,7 @@ import { bookedCategoryTally, bookedSupplierCount, isBookedStatus } from './book
 import { resolveBenchRing, ringBuildCount } from './explore-in-plan';
 import { tileForCategory } from './shortlist-taxonomy';
 import { BOOKED_EVENT_VENDOR_STATUSES } from './vendor-funnel';
-import { buildCounts, buildLineKey, buildLinesOf, buildMoneyOf, buildViewOf, type BuildLineInputVendor } from './suppliers-build';
+import { buildCounts, buildLinesOf, buildMoneyOf, buildViewOf, type BuildLineInputVendor } from './suppliers-build';
 import { planningCountOf } from './event-board';
 import { pickNextPayment, pickDuePayments } from './budget-page-view';
 import type { MoneyLine } from './budget-truth';
@@ -185,20 +185,12 @@ test('C1 · two bookings in one category are two lines, and the rows add up to t
   assert.equal(rowsSum, view.money.bookedPhp, 'the rows sum to the header (₱810,000 vs ₱715,000 was the defect)');
   // Counted per category: photo + video is one category, both booked.
   assert.deepEqual(buildCounts(lines), { filled: 11, total: 11, toBook: 0 });
-  // Keys are unique (React) and the first line in a category keeps the category's own handle.
-  const keys = lines.map((l, i) => buildLineKey(l, i, lines));
-  assert.equal(new Set(keys).size, keys.length);
-  assert.ok(keys.includes('photo_video') && keys.includes('photo_video:alon'));
   // Compare draws one row per category, never a duplicate "Photo & Video".
   assert.equal(view.cards[0]!.rows.length, 11);
 });
 
-test('C1 · source guard: the Build rows are keyed per line, not per category', () => {
-  const body = code('app/dashboard/[eventId]/vendors/_components/build-body.tsx');
-  assert.match(body, /key=\{buildLineKey\(line,/);
-  assert.match(body, /data-build-line=\{lineKey\}/);
-  assert.doesNotMatch(body, /key=\{line\.tile\}/);
-});
+// C1's source guard (the Build body's rows keyed per line) retired with the Build body, 3 Dec 2026 (PR 2): no screen
+// draws a row per line now — Compare sets draws one per category, held by the pure test above (rows.length).
 
 // ── C6 · "N PLANNING" AND THE HUB'S REACH ────────────────────────────────────
 

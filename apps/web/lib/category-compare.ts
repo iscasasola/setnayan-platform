@@ -39,6 +39,7 @@ export const COMPARE_WORDS = {
   seeQuote: 'See quote',
   ask: 'Ask for a quote',
   help: 'Help me choose',
+  setDate: 'Set the date',
 } as const;
 
 /** What the page read about one supplier on the list. Absent fields were not read for them. */

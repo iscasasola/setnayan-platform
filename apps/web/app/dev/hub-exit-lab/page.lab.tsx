@@ -9,7 +9,8 @@ import { MeStageLab } from '../me-lab/me-stage-lab';
  * `event_hub_exit_and_leave_2026-12-03_fable`), drawn with the real components so each frame can be photographed Now
  * beside Proposed without a signed-in guest. Dev only (`.lab.tsx`).
  *
- *   ?frame=hub&v=now|new   — frame 1: the Event Hub's cover (the real `PahinaMasthead`, `/dev/hero-lab`, no database), with
+ *   ?frame=hub&v=now|new   — frame 1: the guest Event Hub at its cover (`/dev/maker-lab/guest`: the real guest page drawn
+ *                            from fixtures — `PahinaMasthead`, the reply button, the swipe line — no database), with
  *                            the way out on top for a signed-in member (`new`). The button is `position: fixed`, so it sits
  *                            exactly where the page's own mount puts it. (`/maria-and-jose`, the sample event, works too
  *                            where the dev server reaches the database: `&live=1`.)
@@ -48,7 +49,7 @@ export default async function HubExitLab({ searchParams }: { searchParams: Promi
   }
   return (
     <>
-      <iframe title="The sample event" src={q.live === '1' ? '/maria-and-jose' : '/dev/hero-lab?photo=1&names=short'} className="fixed inset-0 h-dvh w-full border-0" />
+      <iframe title="The sample event" src={q.live === '1' ? '/maria-and-jose' : '/dev/maker-lab/guest'} className="fixed inset-0 h-dvh w-full border-0" />
       {proposed ? <HubWayOut /> : null}
     </>
   );

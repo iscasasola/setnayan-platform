@@ -9,7 +9,8 @@
  *       day, nor in the Maker's canvas. The page asks the host question from its server-verified capability.
  *   (3) The action cannot touch another user's row: the account comes from the session, the guest id from the
  *       account's OWN seat read — never from the form — and every write is pinned to them. It re-checks host and day.
- *   (4) A fresh, not-no reply un-hides the membership bound to that seat (the invitation link brings them back).
+ *   (4) A fresh, not-no reply un-hides the membership bound to that seat (the invitation link brings them back), and
+ *       puts them back in exactly the group chats that leave took them out of — never one they left another way.
  *   (5) The drawn words, word for word.
  *   (6) The leave note (`event_leave_notes`) is readable by its own guest only; `chat_group_leave` admits a guest only
  *       once their own guest membership of that event is hidden, and writes only their own member row.
@@ -99,10 +100,12 @@ test('(3) the action cannot touch another user’s row', () => {
   const hide = body.slice(body.indexOf(".from('event_members')"));
   assert.match(hide, /\.eq\('user_id', userId\)/);
   assert.match(hide, /\.eq\('guest_id', guestId\)/);
-  // The note is written for them only: pinned to the session's account, never an id from the form.
+  // The note (and the groups the leave left) is written for them only: pinned to the session's account.
   const note = body.slice(body.indexOf(".from('event_leave_notes')"));
-  assert.match(note, /\.upsert\(\{ event_id: eventId, user_id: userId, note/);
-  assert.match(note, /\.delete\(\)\.eq\('event_id', eventId\)\.eq\('user_id', userId\)/);
+  assert.match(note, /\.upsert\(\{ event_id: eventId, user_id: userId, note, left_at: now, left_thread_ids: leftThreadIds \}/);
+  // Only a group the RPC really left is recorded — never one they were already out of.
+  assert.match(body, /if \(g\.left_at \|\| /);
+  assert.match(body, /if \(!groupErr && said === 'left'\) leftThreadIds\.push\(g\.thread_id\);/);
   // The group chats are left AS THEMSELVES (their own session; the RPC reads auth.uid()), never with the admin client,
   // and only role and made groups (General drops them on the decline).
   assert.match(body, /const own = await createClient\(\);/);
@@ -131,9 +134,11 @@ test('(6) the leave note is readable by its own guest only — never the couple,
   assert.match(home, /\.from\('event_leave_notes'\)\.select\('note'\)\.eq\('event_id', eventId\)\.eq\('user_id', userId\)/);
   const homeDash = read('app/(hub)/dashboard/page.tsx');
   assert.match(homeDash, /<LeftEventLine userId=\{userId\}/);
-  // Nobody else touches the table: the leave (writer), their Home (reader), and the person's own data export and
+  // Nobody else touches the table: the leave (writer), their Home (reader), the way back (reads and empties the groups
+  // list, for the account it just un-hid), and the person's own data export and
   // erasure (both pinned to the subject's id by their own guards).
   assert.deepEqual(leaveNotesReaders().sort(), [
+    'app/[slug]/actions.ts',
     'app/dashboard/(launcher)/_components/left-event-line.tsx',
     'lib/account-autosurface-actions.ts',
     'lib/erasure/coverage.ts',
@@ -164,12 +169,16 @@ test('(4) a fresh reply that is not a no un-hides the membership bound to that s
   assert.match(block, /if \(!replyLocked && status !== 'declined'\)/);
   assert.match(block, /\.update\(\{ hidden_at: null \}\)/);
   assert.match(block, /\.eq\('guest_id', guestId\)/);
-  // …and their role and made group chats come back: only the accounts of the membership just un-hidden, only this
-  // event's role/made groups, only rows the leave stamped.
+  // …and their role and made group chats come back: only for the account of the membership just un-hidden, and ONLY
+  // the groups that leave recorded (`left_thread_ids`) — a group they left some other way stays left. Undone once.
   assert.match(block, /\.not\('hidden_at', 'is', null\)\s*\.select\('user_id'\)/);
-  assert.match(block, /\.eq\('event_id', eventId\)\s*\.eq\('kind', 'group'\)\s*\.in\('group_kind', \['role', 'made'\]\)/);
+  assert.match(block, /\.from\('event_leave_notes'\)\s*\.select\('left_thread_ids'\)\s*\.eq\('event_id', eventId\)\s*\.eq\('user_id', userId\)/);
   assert.match(block, /\.update\(\{ left_at: null, left_note: null, joined_at:/);
-  assert.match(block, /\.in\('thread_id', threadIds\)\s*\.in\('user_id', returning\)\s*\.not\('left_at', 'is', null\)/);
+  assert.match(block, /\.in\('thread_id', threadIds\)\s*\.eq\('user_id', userId\)\s*\.not\('left_at', 'is', null\)/);
+  assert.doesNotMatch(block, /\.from\('chat_threads'\)/); // never "every role/made group of the event"
+  assert.match(block, /\.update\(\{ left_thread_ids: \[\] \}\)/);
+  // The migration keeps that list beside the note.
+  assert.match(readRoot(MIGRATION), /left_thread_ids UUID\[\] NOT NULL DEFAULT '\{\}'/);
 });
 
 test('(5) the drawn words', () => {

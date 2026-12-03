@@ -1,5 +1,6 @@
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
+import { Check } from 'lucide-react';
 import { InlineNotice } from '@/app/_components/notices/inline-notice';
 import { eventCalled, leftEventLine, leftNoteLine } from '@/lib/leave-event';
 
@@ -40,13 +41,19 @@ export async function LeftEventLine({ userId, eventId }: { userId: string; event
   return <LeftEventNotice eventId={eventId} called={eventCalled(ev.display_name, ev.event_type)} note={note} />;
 }
 
-/** The line itself — the view the reader above draws, and the dev lab draws with sample words. */
+/**
+ * The line itself — the view the reader above draws, and the dev lab draws with sample words. The drawing's ✓ is the
+ * notice's own `mark` slot (the token green, `--color-ok`). Its close is the house news close, "Got it": `NoticeLine`
+ * (`app/_components/notices/notices.tsx`) draws every closable news line's close as the kind's word (`closeWord`,
+ * `lib/notices.ts`) — the drawing's × is that same close.
+ */
 export function LeftEventNotice({ eventId, called, note = null }: { eventId: string; called: string; note?: string | null }) {
   return (
     <InlineNotice
       kind="news"
       noticeKey={`left-event:${eventId}`}
       title={leftEventLine(called)}
+      mark={<Check aria-hidden className="h-4 w-4 shrink-0 text-[rgb(var(--color-ok))]" strokeWidth={2.4} data-left-event-mark="" />}
       detail={note ? leftNoteLine(note) : undefined}
       className="mb-4"
     />

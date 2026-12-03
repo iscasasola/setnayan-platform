@@ -6,6 +6,9 @@
  *   ?who=shop     — frame 1: a shop owner who plans, helps and is invited — the photo, the shop row first, the rows.
  *   ?who=empty    — frame 6: the shop row, "Plan your first event", Your photos.
  *   ?who=new      — a brand-new account: only "Plan your first event".
+ *   ?who=guest    — the drawing's guest (`event_hub_exit_and_leave_2026-12-03_fable` frames 3 and 5): a guest at Maria &
+ *                   Jose's wedding and at Paolo's 30th, host of a family reunion, no shop. With `&left=1` the wedding they
+ *                   left is GONE from the list (Home's list skips a hidden membership) and no other "Maria & Jose" exists.
  *   &fail=1       — the reads refused: each piece says it couldn't read, never a 0.
  *   &need=1       — sample "N need you" figures, to see the slot drawn (Home leaves it out until Q4's reader lands).
  *   &show=…&sort=…&q=… — open a Show & sort view, as the address does on /dashboard.
@@ -110,7 +113,28 @@ const OWNER_SHOP = (fail: boolean): UnihomeViewProps['shop'] => ({
   cards: fail ? null : { cards: 3, online: 2 },
 });
 
-function propsFor(who: string, fail: boolean, need: boolean, initial: UnihomeViewProps['initial']): Omit<UnihomeViewProps, 'incoming'> {
+/** The drawing's guest. `left` drops the wedding they left, exactly as Home's own read does (`hidden_at`). */
+function guestRows(left: boolean): UnihomeEventCard[] {
+  const rows = [
+    card({ eventId: 'g1', stance: 'invited', title: 'Maria & Jose', day: 'Dec 18', dateISO: '2026-12-18', when: 'Dec 18 · Quezon City' }),
+    card({ eventId: 'g2', stance: 'invited', title: 'Paolo’s 30th birthday', kind: 'BIRTHDAY', day: 'Jan 9', dateISO: '2027-01-09', when: 'Jan 9 · Makati', scene: { eventType: 'birthday', photoSrc: photo('birthday'), ownPhotoSrc: null, cover: null } }),
+    card({ eventId: 'g3', stance: 'organiser', title: 'Reyes family reunion', kind: 'REUNION', day: 'Feb 14', dateISO: '2027-02-14', when: 'Feb 14 · Batangas', scene: { eventType: 'reunion', photoSrc: photo('reunion'), ownPhotoSrc: null, cover: null } }),
+  ];
+  return left ? rows.filter((r) => r.eventId !== 'g1') : rows;
+}
+
+function propsFor(who: string, fail: boolean, need: boolean, initial: UnihomeViewProps['initial'], left = false): Omit<UnihomeViewProps, 'incoming'> {
+  if (who === 'guest') {
+    return {
+      me: { name: 'Carmela Reyes' },
+      switcher: switcherFor('Carmela Reyes', false),
+      events: { rows: guestRows(left), counted: true, planning: 1, worth: [] },
+      shop: { kind: 'create' },
+      people: { asking: null },
+      memories: 'none',
+      initial,
+    };
+  }
   if (who === 'empty') {
     return {
       me: { name: 'Liza Santos' },
@@ -148,14 +172,14 @@ export default async function UnihomeLab({ searchParams }: { searchParams: Promi
   if (process.env.NODE_ENV === 'production') notFound();
   const q = await searchParams;
   const who = q.who ?? 'shop';
-  const props = propsFor(who, q.fail === '1', q.need === '1', { show: parseYoursShow(q.show), sort: parseYoursSort(q.sort), q: q.q ?? '' });
+  const props = propsFor(who, q.fail === '1', q.need === '1', { show: parseYoursShow(q.show), sort: parseYoursSort(q.sort), q: q.q ?? '' }, q.left === '1');
   return (
     <div className="sn-ambient min-h-dvh">
       <FrontDoorShell
         variant="app"
         boundary="tab"
         homePath={LAB}
-        account={{ signedIn: true, initials: 'AR', shopName: who === 'new' ? null : 'Liwayway Flowers & Styling', isAdmin: false, canOpenShop: who === 'new', eventCount: 2 }}
+        account={{ signedIn: true, initials: who === 'guest' ? 'CR' : 'AR', shopName: who === 'new' || who === 'guest' ? null : 'Liwayway Flowers & Styling', isAdmin: false, canOpenShop: who === 'new' || who === 'guest', eventCount: who === 'guest' ? 3 : 2 }}
         navLabels={{}}
         topBarSlot={props.switcher ? <AccountSwitcher data={props.switcher} /> : null}
       >

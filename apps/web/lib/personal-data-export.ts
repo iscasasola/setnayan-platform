@@ -1054,7 +1054,7 @@ export async function buildPersonalDataExport(
     admin
       ? admin
           .from('event_leave_notes')
-          .select('event_id, note, left_at')
+          .select('event_id, note, left_at, left_thread_ids')
           .eq('user_id', user.id)
           .order('left_at', { ascending: true })
       : Promise.resolve(null),

@@ -68,8 +68,8 @@ export async function leaveEvent(formData: FormData): Promise<void> {
  *      posted exactly as when a host leaves.
  *   5. THE HOME: their own membership is hidden (`event_members.hidden_at`, as the auto-surface leave does — here not
  *      limited to auto-surfaced rows). A fresh reply from the invitation link un-hides it (`submitRsvp`).
- *   6. THE NOTE ("Your note for leaving", ≤ 200) is kept for them only: `event_leave_notes` (no API role reaches it),
- *      written here pinned to the session's account. No note, no row (an old note is cleared).
+ *   6. THE NOTE ("Your note for leaving", ≤ 200, optional) is kept for them only: `event_leave_notes` (no API role
+ *      reaches it), written here pinned to the session's account, with the groups step 4 left (`left_thread_ids`).
  *
  * Lands on Home with "You left <event>." (`homeAfterLeaving`).
  */
@@ -135,23 +135,25 @@ async function leaveThisEvent(eventId: string, userId: string, note: string | nu
     throw new Error('leave refused');
   }
 
-  // 6 — the note, theirs alone.
-  const noteWrite = note
-    ? admin.from('event_leave_notes').upsert({ event_id: eventId, user_id: userId, note, left_at: now }, { onConflict: 'event_id,user_id' })
-    : admin.from('event_leave_notes').delete().eq('event_id', eventId).eq('user_id', userId);
-  const { error: noteErr } = await noteWrite;
-  if (noteErr) logQueryError('leaveThisEvent (leave note)', noteErr, { event_id: eventId }, 'graceful_degrade');
-
-  // 4 — their role groups and made groups, as themselves (the RPC reads auth.uid(); never another account).
+  // 4 — their role groups and made groups, as themselves (the RPC reads auth.uid(); never another account). Only the
+  // groups this leave really took them out of are recorded, so the way back undoes exactly these.
   const own = await createClient();
   const groups = await readEventGroups(own, eventId);
+  const leftThreadIds: string[] = [];
   for (const g of groups ?? []) {
     if (g.left_at || (g.group_kind !== 'role' && g.group_kind !== 'made')) continue;
     const { data: said, error: groupErr } = await own.rpc('chat_group_leave', { p_thread_id: g.thread_id, p_note: null });
-    if (groupErr || (said !== 'left' && said !== 'not_a_member')) {
+    if (!groupErr && said === 'left') leftThreadIds.push(g.thread_id);
+    else if (groupErr || said !== 'not_a_member') {
       logQueryError('leaveThisEvent (chat_group_leave)', groupErr ?? { message: String(said) }, { event_id: eventId, thread_id: g.thread_id }, 'graceful_degrade');
     }
   }
+
+  // 6 — the note, theirs alone, and the groups the leave left (one row per event and account; a new leave replaces it).
+  const { error: leaveRowErr } = await admin
+    .from('event_leave_notes')
+    .upsert({ event_id: eventId, user_id: userId, note, left_at: now, left_thread_ids: leftThreadIds }, { onConflict: 'event_id,user_id' });
+  if (leaveRowErr) logQueryError('leaveThisEvent (leave row)', leaveRowErr, { event_id: eventId }, 'graceful_degrade');
 
   revalidatePath('/dashboard');
   revalidatePath(`/dashboard/${eventId}/guests`);

@@ -4,12 +4,14 @@
 -- 🚪 "LEAVE THIS EVENT" ON ME (owner, 3 Dec 2026 — DECISION_LOG "A WAY OUT OF THE EVENT HUB, AND "LEAVE THIS EVENT"
 -- ON ME"; owner 4 Dec 2026, "Yes, add it", for the two drawn answers that had no schema):
 --
---   1 · THE GUEST'S OWN LEAVE NOTE ("Your note for leaving", ≤ 200, kept for the guest only — as in "Leave this
---       chat?"). NOT a column on `event_members`: `member_reads_membership` lets the COUPLE read every member row of
+--   1 · THE GUEST'S OWN LEAVE NOTE, AND WHAT THE LEAVE DID ("Your note for leaving", ≤ 200, kept for the guest
+--       only — as in "Leave this chat?"). NOT a column on `event_members`: `member_reads_membership` lets the COUPLE read every member row of
 --       their event, so a column there would be read by the very people it is kept from. Its own table, one row per
 --       (event, account), with RLS ON and NO policy and NO grant: nothing reaches it through the public API (anon or
 --       authenticated — the exposure surface does not widen). Only the server touches it (service role), and every
 --       read and write there is pinned to the session's own account: the leave action writes it, their Home reads it.
+--       The same row lists the group chats the leave took them out of (`left_thread_ids`), so a fresh reply through
+--       the invitation link puts them back in exactly those.
 --
 --   2 · A GUEST WHO LEFT THE EVENT LEAVES ITS ROLE AND MADE GROUP CHATS. `chat_group_leave` admitted hosts only
 --       (`cannot_leave` for everyone else), so a guest with a role stayed in their role group after leaving the
@@ -21,8 +23,11 @@
 CREATE TABLE IF NOT EXISTS public.event_leave_notes (
   event_id   UUID NOT NULL REFERENCES public.events(event_id) ON DELETE CASCADE,
   user_id    UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
-  note       TEXT NOT NULL CHECK (char_length(note) BETWEEN 1 AND 200),
+  note       TEXT CHECK (note IS NULL OR char_length(note) BETWEEN 1 AND 200),
   left_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  -- The role and made group chats THIS leave took them out of. "Your invitation link brings you back" undoes exactly
+  -- these (and empties the list) — never a group they left some other way.
+  left_thread_ids UUID[] NOT NULL DEFAULT '{}',
   PRIMARY KEY (event_id, user_id)
 );
 ALTER TABLE public.event_leave_notes ENABLE ROW LEVEL SECURITY;
@@ -30,7 +35,7 @@ ALTER TABLE public.event_leave_notes ENABLE ROW LEVEL SECURITY;
 CREATE INDEX IF NOT EXISTS event_leave_notes_user_id_idx ON public.event_leave_notes(user_id);
 
 COMMENT ON TABLE public.event_leave_notes IS
-  'A guest''s own note when they left an event ("Leave this event", owner 3 Dec 2026). Server-only (no API grant); read and written pinned to that account.';
+  'A guest''s own leave of an event ("Leave this event", owner 3 Dec 2026): their optional note, and the group chats the leave took them out of. Server-only (no API grant); read and written pinned to that account.';
 
 -- No policy, no grant: RLS denies every API role; the server (service role) reads and writes, pinned to the session.
 REVOKE ALL ON public.event_leave_notes FROM PUBLIC, anon, authenticated;

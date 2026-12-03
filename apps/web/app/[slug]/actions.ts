@@ -714,10 +714,9 @@ export async function submitRsvp(
   // 🚪 BACK THROUGH THE INVITATION LINK (owner 3 Dec 2026, "Leave this event": *"Your invitation link brings you
   // back"*). A guest who left hid this event from their Home (`event_members.hidden_at`, `leaveEvent`); a fresh answer
   // that is not a no brings it back. Only the membership bound to THIS seat, and only a hidden one.
-  // It brings back their ROLE and MADE group chats too (owner 4 Dec, "Yes, add it"): the leave stamped `left_at` on
-  // their own `chat_thread_members` rows, and a guest has no other way to leave a group (`chat_group_leave` admits a
-  // guest only once their membership is hidden), so clearing those stamps undoes exactly that leave. General needs
-  // nothing: it follows the attending reply.
+  // It brings back their ROLE and MADE group chats too (owner 4 Dec): EXACTLY the ones that leave took them out of,
+  // as it recorded them (`event_leave_notes.left_thread_ids`) — never a group they left some other way. The list is
+  // then emptied, so it is undone once. General needs nothing: it follows the attending reply.
   if (!replyLocked && status !== 'declined') {
     const { data: back, error: unhideErr } = await admin
       .from('event_members')
@@ -728,24 +727,35 @@ export async function submitRsvp(
       .select('user_id');
     if (unhideErr) logQueryError('submitRsvp (un-hide on a fresh reply)', unhideErr, { event_id: eventId }, 'graceful_degrade');
     const returning = ((back ?? []) as { user_id: string | null }[]).map((r) => r.user_id).filter((u): u is string => Boolean(u));
-    if (returning.length > 0) {
-      const { data: groups, error: groupsErr } = await admin
-        .from('chat_threads')
-        .select('thread_id')
+    for (const userId of returning) {
+      const { data: leave, error: leaveErr } = await admin
+        .from('event_leave_notes')
+        .select('left_thread_ids')
         .eq('event_id', eventId)
-        .eq('kind', 'group')
-        .in('group_kind', ['role', 'made']);
-      if (groupsErr) logQueryError('submitRsvp (groups to rejoin)', groupsErr, { event_id: eventId }, 'graceful_degrade');
-      const threadIds = ((groups ?? []) as { thread_id: string }[]).map((g) => g.thread_id);
-      if (threadIds.length > 0) {
-        const { error: rejoinErr } = await admin
-          .from('chat_thread_members')
-          .update({ left_at: null, left_note: null, joined_at: new Date().toISOString() })
-          .in('thread_id', threadIds)
-          .in('user_id', returning)
-          .not('left_at', 'is', null);
-        if (rejoinErr) logQueryError('submitRsvp (rejoin group chats)', rejoinErr, { event_id: eventId }, 'graceful_degrade');
+        .eq('user_id', userId)
+        .maybeSingle();
+      if (leaveErr) {
+        logQueryError('submitRsvp (groups the leave left)', leaveErr, { event_id: eventId }, 'graceful_degrade');
+        continue;
       }
+      const threadIds = ((leave as { left_thread_ids: string[] | null } | null)?.left_thread_ids ?? []).filter(Boolean);
+      if (threadIds.length === 0) continue;
+      const { error: rejoinErr } = await admin
+        .from('chat_thread_members')
+        .update({ left_at: null, left_note: null, joined_at: new Date().toISOString() })
+        .in('thread_id', threadIds)
+        .eq('user_id', userId)
+        .not('left_at', 'is', null);
+      if (rejoinErr) {
+        logQueryError('submitRsvp (rejoin group chats)', rejoinErr, { event_id: eventId }, 'graceful_degrade');
+        continue;
+      }
+      const { error: emptyErr } = await admin
+        .from('event_leave_notes')
+        .update({ left_thread_ids: [] })
+        .eq('event_id', eventId)
+        .eq('user_id', userId);
+      if (emptyErr) logQueryError('submitRsvp (groups undone)', emptyErr, { event_id: eventId }, 'graceful_degrade');
     }
   }
 

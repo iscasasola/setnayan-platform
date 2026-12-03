@@ -86,7 +86,7 @@ import type { BookedZoneCandidate } from '@/lib/reception-suggestion-chips';
 import { coldSparkFrame, coldSparkObstacles } from '@/app/_components/plan3d/kit/entrance-tunnel';
 import { SERPENTINE_TOP_GEO } from '@/app/_components/plan3d/kit/serpentine-top';
 import { CarminaRoom, type CarminaTable } from '@/app/_components/plan3d/kit/carmina-room';
-import { seatLookFromAttire, type SeatLook } from '@/lib/seat-plan-look';
+import { SEAT_MANNEQUIN_READY, seatLookFromAttire, type SeatLook } from '@/lib/seat-plan-look';
 import { SEAT_PLAN_SHOW_VIEW_EVENT } from '@/lib/seat-plan-views';
 import { RoomViewTools } from './room-view-tools';
 import { AccentsSheet } from './accents-sheet';
@@ -1287,7 +1287,7 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
           </Suspense>
         ) : null}
 
-        <CarminaRoom tables={carminaTables} onReady={() => setCarminaOn(true)} onFailed={() => setCarminaOn(false)} />
+        <CarminaRoom tables={carminaTables} figures={SEAT_MANNEQUIN_READY} onReady={() => setCarminaOn(true)} onFailed={() => setCarminaOn(false)} />
         {tables.map((t) => (
           <TableMesh
             key={t.id}
@@ -1300,6 +1300,7 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
             reduced={reduced}
             crowdLow={crowdLow}
             carmina={carminaOn}
+            carminaFigures={carminaOn && SEAT_MANNEQUIN_READY}
           />
         ))}
 
@@ -1961,6 +1962,7 @@ function TableMesh({
   reduced,
   crowdLow,
   carmina = false,
+  carminaFigures = false,
 }: {
   table: LiveTable;
   room: { w: number; d: number };
@@ -1974,6 +1976,9 @@ function TableMesh({
   /** 🪑 The Carmina room has drawn this table's cloth, chairs and seated guests (seat plan step E): this table then
    *  draws only what the Carmina room does not — the centrepiece, the VIP mark, removed-seat ghosts, +1 ghosts. */
   carmina?: boolean;
+  /** …and drawn its seated guests as the mannequin. Off while the mannequin is not ready (`SEAT_MANNEQUIN_READY`,
+   *  owner 2026-12-03): the old avatars stay, seated on the Carmina chairs (seat 0.45 m + cushion; theirs 0.46 m). */
+  carminaFigures?: boolean;
 }) {
   const ref = useRef<THREE.Group>(null);
   const { camera } = useThree();
@@ -2018,7 +2023,7 @@ function TableMesh({
   // seamless: CrowdField's 'done' end-state is already transform-identical to
   // <SeatedAvatar>, and this batch reproduces <SeatedAvatar>, so the settle
   // handoff (Crowd unmounts → steady seated) lands on the identical transform.
-  const instanceSeated = !carmina && (crowdLow || far || reduced);
+  const instanceSeated = !carminaFigures && (crowdLow || far || reduced);
   const { seatedInstances, instancedSeatIdx } = useMemo(() => {
     const out: SeatedInstance[] = [];
     const idx = new Set<number>();
@@ -2200,7 +2205,7 @@ function TableMesh({
         const isRemoved = table.removedSeats.includes(i);
         if (!isRemoved && !tok) return null;
         if (tok && !isRemoved && instancedSeatIdx.has(i)) return null; // body is in the batch
-        if (carmina && tok?.spec && !isRemoved) return null; // a real guest: the Carmina room draws them
+        if (carminaFigures && tok?.spec && !isRemoved) return null; // a real guest: the Carmina room draws them
         return (
           <group key={i} position={[c.x, 0, c.z]} rotation={[0, ang, 0]}>
             {isRemoved ? (

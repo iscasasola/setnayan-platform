@@ -149,6 +149,7 @@ import { resolveHubTheme } from '../_lib/hub-look';
 import { sanitizeRolePalette } from '@/lib/mood-board';
 import { resolveDisplayPalette } from '@/lib/room-palette';
 import { fetchSeatLooks, seatLookOf, seatLookPlaceOfGuest } from '@/lib/seat-plan-look-of-guest';
+import { SEAT_MANNEQUIN_READY } from '@/lib/seat-plan-look';
 import { ChooseYourLook } from './choose-your-look';
 import { stdAccentFromPalette, paletteSwatches } from '@/lib/site-palette';
 import { RED_GOLD_PALETTE } from '@/lib/feel-palettes';
@@ -794,7 +795,7 @@ export async function SiteBody({
   // role names (one round trip). Its own query (`fetchSeatLooks`): a refusal only means their role's default look.
   const [roleNames, savedSeatLooks] = await Promise.all([
     loadEventRoleNames(createAdminClient(), event.event_id),
-    identity.kind === 'guest' ? fetchSeatLooks(createAdminClient(), event.event_id, identity.guest.guest_id) : Promise.resolve(null),
+    SEAT_MANNEQUIN_READY && identity.kind === 'guest' ? fetchSeatLooks(createAdminClient(), event.event_id, identity.guest.guest_id) : Promise.resolve(null),
   ]);
   // 🔤 THE EVENT'S NAME STYLE (owner 2026-09-30) — the Place card prints the
   // guest's name in it. Read only where a guest's own page is drawn (the one
@@ -2910,8 +2911,9 @@ export async function SiteBody({
        under What to wear, by the same gate as the four parts (a guest on the list, List only · Guests reply; never the
        Maker's canvas). Its role and dress code come from the one place the room and the save read
        (`seatLookPlaceOfGuest`), from this guest's own row, so what they pick here is what the room draws. */
+    // ⏸ Not drawn while the mannequin is not ready (`SEAT_MANNEQUIN_READY`, owner 2026-12-03): the sheet previews it.
     const seatLookPlace =
-      pageStage === 'rsvp' && tabsOn && !isMakerCanvas &&
+      SEAT_MANNEQUIN_READY && pageStage === 'rsvp' && tabsOn && !isMakerCanvas &&
       readGuestsGetIn(event.rsvp_ask_config) === 'list' &&
       readerIsListed({ kind: 'guest', entrySource: (guest as { entry_source?: string | null }).entry_source ?? null })
         ? seatLookPlaceOfGuest({

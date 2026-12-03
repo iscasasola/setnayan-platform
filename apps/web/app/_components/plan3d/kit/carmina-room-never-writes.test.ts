@@ -51,6 +51,18 @@ test('the room mounts it once, and then draws no second chair or figure', () => 
   assert.equal((ROOM.match(/<CarminaRoom\b/g) ?? []).length, 1, 'mounted once, for the whole room');
   assert.match(ROOM, /\{carmina \? null : \(\s*<InstancedChairs/, 'the kit chairs step out under the chiavari');
   assert.match(ROOM, /\{carmina \? null : serpGeo \?/, 'the plain table body steps out under the linen');
-  assert.match(ROOM, /if \(carmina && tok\?\.spec && !isRemoved\) return null;/, 'a real guest is drawn once, by the Carmina room');
-  assert.match(ROOM, /const instanceSeated = !carmina &&/, 'the old instanced crowd stays empty under the Carmina room');
+  /* one switch decides who draws a seated guest: the mannequin (Carmina room) or the old avatar (TableMesh), never both */
+  assert.match(ROOM, /<CarminaRoom tables=\{carminaTables\} figures=\{SEAT_MANNEQUIN_READY\}/, 'the Carmina room does not follow the mannequin switch');
+  assert.match(ROOM, /carminaFigures=\{carminaOn && SEAT_MANNEQUIN_READY\}/, 'the tables do not follow the mannequin switch');
+  assert.match(ROOM, /if \(carminaFigures && tok\?\.spec && !isRemoved\) return null;/, 'a real guest is drawn once, by the Carmina room');
+  assert.match(ROOM, /const instanceSeated = !carminaFigures &&/, 'the old instanced crowd stays empty under the mannequin');
+});
+
+test('the mannequin stays off until it is fixed (owner 2026-12-03): old avatars in the room, no look door on Me', () => {
+  const look = read(join(WEB, 'lib', 'seat-plan-look.ts'));
+  assert.match(look, /export const SEAT_MANNEQUIN_READY = false;/, 'the mannequin was switched on — only once the owner says it is fixed (then change this line)');
+  const room = read(join(HERE, 'carmina-room.tsx'));
+  assert.match(room, /if \(!figures\) return;\s*let live = true;\s*loadCarminaFigs\(\)/, 'the baked figures are fetched with the mannequin off');
+  const hub = read(join(WEB, 'app', '[slug]', '_components', 'site-body.tsx'));
+  assert.match(hub, /SEAT_MANNEQUIN_READY && pageStage === 'rsvp'/, 'the Choose your look door is drawn with the mannequin off');
 });

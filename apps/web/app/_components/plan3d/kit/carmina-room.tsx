@@ -71,7 +71,7 @@ function clothOutline(shape: ShapeHint, capacity: number): Array<[number, number
 }
 
 /** Build the whole room's Carmina pieces into one group (static: the room is view-only). */
-function buildRoom(tables: readonly CarminaTable[], chair: 'gold' | 'wood', figs: CarminaFigs, mats: CarminaMaterials, shared: ReturnType<typeof sharedGeometries>) {
+function buildRoom(tables: readonly CarminaTable[], chair: 'gold' | 'wood', figs: CarminaFigs | null, mats: CarminaMaterials, shared: ReturnType<typeof sharedGeometries>) {
   const room = new THREE.Group();
   room.name = 'carmina-room';
   const seats: THREE.Matrix4[] = [], looks: Array<SeatLook | null> = [];
@@ -137,8 +137,9 @@ function buildRoom(tables: readonly CarminaTable[], chair: 'gold' | 'wood', figs
   place(shared.place.plate, mats.plate, PLACE_AT.plate, 'plates');
   place(shared.place.glass, mats.glass, PLACE_AT.glass, 'glasses');
   room.add(settings);
-  const crowd = buildCarminaCrowd(seats, looks, figs, mats);
-  room.add(crowd);
+  /* the mannequin crowd only when its figures are in hand (`figures` on); else the room's own avatars sit here */
+  const crowd = figs ? buildCarminaCrowd(seats, looks, figs, mats) : null;
+  if (crowd) room.add(crowd);
   return { room, crowd, frames, settings, guests: looks.filter(Boolean).length, chairs: seats.length };
 }
 
@@ -168,6 +169,7 @@ export function CarminaRoom({
   tables,
   chair = 'gold',
   dark: darkSaid,
+  figures = true,
   onReady,
   onFailed,
   onStats,
@@ -176,6 +178,11 @@ export function CarminaRoom({
   chair?: 'gold' | 'wood';
   /** Evening light. Unsaid, it follows the app's own theme (`html.dark`, which the theme provider sets). */
   dark?: boolean;
+  /**
+   * Draw the seated guests as the mannequin (the baked figures, fetched once). Off (`SEAT_MANNEQUIN_READY` false,
+   * owner 2026-12-03): only the tables, chairs and place settings, nothing is fetched, and the room's old avatars stay.
+   */
+  figures?: boolean;
   onReady?: () => void;
   onFailed?: (e: Error) => void;
   onStats?: (s: CarminaRoomStats) => void;
@@ -186,6 +193,7 @@ export function CarminaRoom({
   const camera = useThree((s) => s.camera);
   const [figs, setFigs] = useState<CarminaFigs | null>(null);
   useEffect(() => {
+    if (!figures) return;
     let live = true;
     loadCarminaFigs().then(
       (f) => live && setFigs(f),
@@ -196,13 +204,16 @@ export function CarminaRoom({
     };
     // onFailed is a report hook; a new identity must not refetch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [figures]);
   const phone = typeof window !== 'undefined' && (window.matchMedia?.('(pointer: coarse)').matches || window.innerWidth < 600);
   const mats = useMemo(() => makeCarminaMaterials({ maxAniso: gl.capabilities.getMaxAnisotropy(), phone }), [gl, phone]);
   const shared = useMemo(sharedGeometries, []);
   useEffect(() => applyCarminaEnv(mats, dark ? 0.42 : 1, dark ? 0.85 : 1), [mats, dark]);
 
-  const built = useMemo(() => (figs ? buildRoom(tables, chair, figs, mats, shared) : null), [figs, tables, chair, mats, shared]);
+  const built = useMemo(
+    () => (!figures ? buildRoom(tables, chair, null, mats, shared) : figs ? buildRoom(tables, chair, figs, mats, shared) : null),
+    [figures, figs, tables, chair, mats, shared],
+  );
   useEffect(() => {
     if (!built) return;
     let tris = 0, meshes = 0;
@@ -215,7 +226,7 @@ export function CarminaRoom({
     onStats?.({ guests: built.guests, chairs: built.chairs, meshes, tris: Math.round(tris) });
     onReady?.();
     return () => {
-      disposeCarminaCrowd(built.crowd);
+      if (built.crowd) disposeCarminaCrowd(built.crowd);
       built.room.traverse((o) => {
         if (o instanceof THREE.Mesh && o.userData.own) o.geometry.dispose();
         if (o instanceof THREE.InstancedMesh) o.dispose();

@@ -27,6 +27,16 @@ import { GOWN_SKIN_DEPTHS, GOWN_SKIN_HEX, GOWN_SKIN_UNDERTONES, gownSkinClean, t
 
 /* ── the ten seat roles ─────────────────────────────────────────────────── */
 
+/**
+ * ⏸ THE MANNEQUIN IS NOT READY YET (owner, 2026-12-03: "the mannequin is not yet ready. we use the old avatar until
+ * mannequin is fixed"). While this is false:
+ *   · the 3D room keeps the Carmina tables, cloths, chairs and place settings, and seats the OLD avatars on them
+ *     (`CarminaRoom` with `figures` off builds no mannequin crowd and never fetches the baked figures);
+ *   · the guest's "Choose your look" door on Invitation › Me is not drawn (its sheet previews the mannequin).
+ * The looks, the save and the stored column all stay built; flipping this to true is the whole switch back.
+ */
+export const SEAT_MANNEQUIN_READY = false;
+
 export const SEAT_LOOK_ROLES = ['bride', 'groom', 'ninang', 'ninong', 'bridesmaid', 'groomsman', 'flowergirl', 'ringbearer', 'guestw', 'guestm'] as const;
 export type SeatLookRole = (typeof SEAT_LOOK_ROLES)[number];
 

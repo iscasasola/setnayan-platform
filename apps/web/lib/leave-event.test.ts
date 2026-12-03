@@ -87,7 +87,11 @@ test('(3) the action cannot touch another user’s row', () => {
   const src = read('lib/account-autosurface-actions.ts');
   const body = src.slice(src.indexOf('async function leaveThisEvent('));
   // The account is the session's; the guest is the account's own seat — the form gives only the event.
-  assert.match(src, /const user = await getCurrentUser\(\);\s*if \(!user\) return;/);
+  assert.match(src, /const user = await getCurrentUser\(\);\s*if \(!user\) \{\s*if \(leavingTheEvent\) throw new Error\('leave refused'\);/);
+  // It never redirects (a save never re-draws the screen); the box opens Home only after it returned.
+  assert.doesNotMatch(src, /\bredirect\(/);
+  const box = read('app/[slug]/_components/leave-this-event.tsx');
+  assert.match(box, /await leaveEvent\(fd\);\s*\} catch \{[\s\S]*?return;\s*\}[\s\S]*?router\.push\(homeAfterLeaving\(eventId\)\);/);
   assert.match(src, /leaveThisEvent\(eventId, user\.id, leaveNoteFrom\(/);
   assert.match(body, /findGuestSeatForUserMeasured\(eventId, userId\)/);
   assert.match(body, /const guestId = seatRead\.seat\.guestId;/);

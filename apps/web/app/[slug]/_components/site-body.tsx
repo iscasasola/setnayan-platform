@@ -4315,7 +4315,13 @@ export async function SiteBody({
             <div data-guest-foot="" className={plan.fullBleed ? `${PAGE_COLUMN} space-y-6` : 'space-y-6'}>
               {scanTrail}
               {signOut}
-              {leaveSlot ? <div className="text-center">{leaveSlot}</div> : null}
+            </div>
+          )}
+          {/* 🚪 "Leave this event" sits after the foot, OUTSIDE it: the opt-out and the sign-out above render for every
+              guest, unconditionally (a-guest-can-decline-the-scan-trail); only this pill is conditional. */}
+          {tabs.on || !leaveSlot ? null : (
+            <div className={plan.fullBleed ? `${PAGE_COLUMN} mt-6 text-center` : 'mt-6 text-center'} data-guest-leave="">
+              {leaveSlot}
             </div>
           )}
         </article>

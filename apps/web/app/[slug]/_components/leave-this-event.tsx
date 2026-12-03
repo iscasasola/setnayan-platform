@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
 import { DoorOpen, LogOut } from 'lucide-react';
 import { ConfirmDialog } from '@/app/_components/confirm-dialog';
 import { LeaveNoteField } from '@/app/_components/chat/leave-chat-dialogs';
@@ -11,6 +12,7 @@ import {
   LEAVE_EVENT_HOME,
   LEAVE_EVENT_REFUSED,
   LEAVE_EVENT_TITLE,
+  homeAfterLeaving,
   leaveEventLead,
   leavingLine,
 } from '@/lib/leave-event';
@@ -45,6 +47,7 @@ export function LeaveThisEvent({
   const [note, setNote] = useState('');
   const [refused, setRefused] = useState(false);
   const [pending, start] = useTransition();
+  const router = useRouter();
 
   const leave = (typed?: string) => {
     if (pending) return;
@@ -57,12 +60,14 @@ export function LeaveThisEvent({
     start(async () => {
       try {
         await leaveEvent(fd);
-      } catch (err) {
-        // A redirect is how a leave that landed goes Home — only a real refusal is said.
-        if (err && typeof err === 'object' && 'digest' in err && String((err as { digest?: unknown }).digest).startsWith('NEXT_REDIRECT')) throw err;
+      } catch {
+        // The action throws on every refusal; it is said, and nothing moves.
         setRefused(true);
         setOpen(false);
+        return;
       }
+      // Every write landed: open Home with "You left <event>." (the action never redirects).
+      router.push(homeAfterLeaving(eventId));
     });
   };
 

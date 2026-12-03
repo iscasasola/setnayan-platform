@@ -1,7 +1,6 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { redirect } from 'next/navigation';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import { getCurrentUser } from '@/lib/auth';
@@ -12,7 +11,7 @@ import { theDayWindow } from '@/lib/day-of-mode';
 import { EVENT_CLOCK_COLUMNS } from '@/lib/event-clock';
 import { eventTimezoneFromCoords } from '@/lib/event-timezone.server';
 import { publicEventPath } from '@/lib/public-event-url';
-import { homeAfterLeaving, leaveIsOffered } from '@/lib/leave-event';
+import { leaveIsOffered } from '@/lib/leave-event';
 import { leaveNoteFrom } from '@/lib/chat-members';
 import { readEventGroups } from '@/lib/chat-groups';
 
@@ -30,10 +29,18 @@ import { readEventGroups } from '@/lib/chat-groups';
  */
 export async function leaveEvent(formData: FormData): Promise<void> {
   const eventId = String(formData.get('event_id') ?? '');
-  if (!eventId) return;
+  const leavingTheEvent = formData.get('scope') === 'event';
+  // The event leave answers by returning, so a missing event or account must REFUSE, never return as if it landed.
+  if (!eventId) {
+    if (leavingTheEvent) throw new Error('leave refused');
+    return;
+  }
   const user = await getCurrentUser();
-  if (!user) return;
-  if (formData.get('scope') === 'event') {
+  if (!user) {
+    if (leavingTheEvent) throw new Error('leave refused');
+    return;
+  }
+  if (leavingTheEvent) {
     const typed = formData.get('note');
     return leaveThisEvent(eventId, user.id, leaveNoteFrom(typeof typed === 'string' ? typed : null));
   }
@@ -72,7 +79,8 @@ export async function leaveEvent(formData: FormData): Promise<void> {
  *   6. THE NOTE ("Your note for leaving", ≤ 200, optional) is kept for them only: `event_leave_notes` (no API role
  *      reaches it), written here pinned to the session's account, with the groups step 4 left (`left_thread_ids`).
  *
- * Lands on Home with "You left <event>." (`homeAfterLeaving`).
+ * It returns once every write has landed and THROWS on any refusal — never a redirect (a save never re-draws the screen,
+ * `a-save-never-resets-the-screen`): the box itself then opens Home with "You left <event>." (`homeAfterLeaving`).
  */
 async function leaveThisEvent(eventId: string, userId: string, note: string | null): Promise<void> {
   const admin = createAdminClient();
@@ -159,5 +167,4 @@ async function leaveThisEvent(eventId: string, userId: string, note: string | nu
   revalidatePath('/dashboard');
   revalidatePath(`/dashboard/${eventId}/guests`);
   if (ev.slug) revalidatePath(publicEventPath(ev.slug));
-  redirect(homeAfterLeaving(eventId));
 }

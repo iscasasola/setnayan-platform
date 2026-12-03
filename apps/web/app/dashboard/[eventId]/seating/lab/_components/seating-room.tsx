@@ -56,6 +56,7 @@ import {
 } from '@/lib/mood-board';
 import { resolveDisplayPalette } from '@/lib/room-palette';
 import { guestOutfitOf, seatPlanOutfitOf } from '@/lib/guest-outfit';
+import { effectiveRoleOf, proxyPairs } from '@/lib/guest-proxy';
 import type { SeatLook } from '@/lib/seat-plan-look';
 import { fetchSeatLooks, seatLookOf, seatLookPlaceOf } from '@/lib/seat-plan-look-of-guest';
 import {
@@ -348,7 +349,12 @@ export default async function SeatingLabPage({ params, searchParams }: Props) {
   // their Event Hub link), narrowed to their role's dress code, else their role's default outfit. Role and dress code
   // come from the ONE place the guest's own look sheet asks (`seatLookPlaceOf`), so what they picked is what is drawn.
   const seatLooks: Record<string, SeatLook> = {};
+  // 🧍 A STAND-IN WEARS THE ROLE THEY STAND IN FOR (owner 2026-10-27: *"the dress code, call time, will be same as
+  // their proxy role"*) — the same reading as their invitation and the host's card (`effectiveRoleOf`), paired from
+  // the guest rows already read (`represented_by_guest_id`), so no second query. Seating order stays on their own row.
+  const { holderOf: standInFor } = proxyPairs(guestsRaw);
   const guests: Lab3DGuest[] = guestsRaw.map((g) => {
+    const dressRole = effectiveRoleOf(g, standInFor.get(g.guest_id));
     const seat = seatByGuest.get(g.guest_id);
     const rsvp = (['attending', 'pending', 'maybe', 'declined'] as const).includes(
       g.rsvp_status as 'attending' | 'pending' | 'maybe' | 'declined',
@@ -360,12 +366,12 @@ export default async function SeatingLabPage({ params, searchParams }: Props) {
        the "Atty. (Woman)" pick; `guests.attire` only as `womanOrManOf`'s last-resort woman-or-man. */
     const person = { name_prefix: g.name_prefix ?? null, display_name: g.display_name ?? null, gender: g.gender ?? null, attire: g.attire };
     const seatOutfit = seatPlanOutfitOf(
-      guestOutfitOf({ role: g.role, dressCodeConfig, palette: displayPalette, person }),
-      g.role,
+      guestOutfitOf({ role: dressRole, dressCodeConfig, palette: displayPalette, person }),
+      dressRole,
       person,
     );
     // the look asks the same reader (pure) again for its Wear, and places the guest within it
-    const outfit = guestOutfitOf({ role: g.role, dressCodeConfig, palette: displayPalette, person });
+    const outfit = guestOutfitOf({ role: dressRole, dressCodeConfig, palette: displayPalette, person });
     seatLooks[g.guest_id] = seatLookOf(seatLookPlaceOf(outfit, seatOutfit), savedLooks.byGuest.get(g.guest_id));
     const attire = seatOutfit.attire;
     return {
@@ -388,7 +394,7 @@ export default async function SeatingLabPage({ params, searchParams }: Props) {
       attireColor:
         attire === 'neutral'
           ? null
-          : resolveAttirePaletteColor(g.role, displayPalette, sideAttireColor(displayPalette, g.side)),
+          : resolveAttirePaletteColor(dressRole, displayPalette, sideAttireColor(displayPalette, g.side)),
       // LAB-ONLY meal emote source (Fable §3.6): meal_preference already rides
       // the couple-scoped fetchGuestsByEvent select (RLS scopes it to this
       // member's event, same as every guest field above) — boil it to a

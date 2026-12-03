@@ -1520,6 +1520,11 @@ export const OWN_ROW_DELETES: ReadonlyArray<{
     why: 'CASCADE + NOT NULL — the subject\u2019s own seat as a host in a supplier conversation, with the note they left (2026-11-09, migrations 20271330575424 · 20271330723629). Seats are the ONLY door a host reads a thread through (current_thread_ids()), so it goes with them; the thread, its messages and the other hosts\u2019 seats are untouched.',
   },
   {
+    table: 'event_leave_notes',
+    column: 'user_id',
+    why: 'CASCADE + PRIMARY KEY (so NOT NULL) — the note THIS person kept for themself when they left an event ("Leave this event", migration 20271376109018). Nobody else ever reads it (no API grant; the server reads it pinned to them), so it has no counterparty value and goes with them.',
+  },
+  {
     table: 'chat_blocker_shows',
     column: 'user_id',
     why: 'CASCADE + NOT NULL — how many times THIS person was shown a chat blocker (migration 20271331503438). A per-person UI counter with no counterparty value.',

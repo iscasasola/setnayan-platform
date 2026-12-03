@@ -11,8 +11,12 @@ The owner approved the drawing "as is" on 3 Dec (specs `prototypes/event_hub_exi
   - The reply and the plus-ones' replies become Can't make it. The database's own decline rule frees the seats and takes them out of General chat. The membership is hidden from Home (`event_members.hidden_at`).
   - A fresh reply that is not a no un-hides it (`submitRsvp`), so the invitation link brings them back.
   - Home shows "You left <event>." once, as a closable house notice (`LeftEventLine`). The name comes from the person's own hidden membership.
-- **Guard:** `lib/leave-event.test.ts`.
+  - **The note** ("Your note for leaving", up to 200) is kept for the guest only, in a new table `event_leave_notes`. RLS is on with no policy and no grant, so no API role reaches it (the exposure surface does not widen). The server's leave action writes it and Home reads it under "You left", both pinned to the session's own account. It is not a column on `event_members`, because the couple can read every member row there.
+  - **Role and made group chats** are left too, as the guest themself (`chat_group_leave`, own session), after the membership is hidden. "<name> left this chat" is posted as when a host leaves.
+- **Migration `20271376109018_guests_leave_an_event` (additive, owner "Yes, add it", 4 Dec):** the `event_leave_notes` table (RLS on, server-only), and `chat_group_leave` gains one arm. A guest whose own guest membership of that event is hidden may now leave its groups; a guest still in the event still cannot. Ugat: a reasoned line in `tests/db/ugat-concept.baseline.txt`. The note is in the person's own data export (`event_leave_notes`, counted towards `export_complete`) and goes with them on erasure (`OWN_ROW_DELETES`).
+- **Guard:** `lib/leave-event.test.ts`, which also holds the note's no-policy, no-grant table and its one pinned reader and the `chat_group_leave` arm.
 - **Debt down:** the auto-surface leave now reads its write error. One line was removed from `lib/supabase-unread-error.baseline.txt`.
-- **No migration, no new notice type, no email.**
+- **No new notice type, no email.**
+- **Not done:** coming back through the invitation link does not re-enter the role or made groups the guest left; a host adds them back.
 
-SPEC IMPACT: None. It builds the APPROVED drawing. Two drawn answers need schema, so they are not built here and are flagged to the controller in the PR body: where the guest's own leave note is kept, and leaving role and made group chats (`chat_group_leave` refuses a guest).
+SPEC IMPACT: None. It builds the APPROVED drawing, including the two drawn answers the owner cleared for schema on 4 Dec.

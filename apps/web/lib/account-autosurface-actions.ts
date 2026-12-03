@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { createClient } from '@/lib/supabase/server';
 import { getCurrentUser } from '@/lib/auth';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { findGuestSeatForUserMeasured } from '@/lib/guest-membership-session';
@@ -11,6 +12,8 @@ import { theDayWindow } from '@/lib/day-of-mode';
 import { eventTimezoneFromCoords } from '@/lib/event-timezone.server';
 import { publicEventPath } from '@/lib/public-event-url';
 import { homeAfterLeaving, leaveIsOffered } from '@/lib/leave-event';
+import { leaveNoteFrom } from '@/lib/chat-members';
+import { readEventGroups } from '@/lib/chat-groups';
 
 /**
  * 🚪 THE ONE "LEAVE" OF AN EVENT — two doors, one export (the server-action budget: fold, never raise the ceiling).
@@ -29,7 +32,10 @@ export async function leaveEvent(formData: FormData): Promise<void> {
   if (!eventId) return;
   const user = await getCurrentUser();
   if (!user) return;
-  if (formData.get('scope') === 'event') return leaveThisEvent(eventId, user.id);
+  if (formData.get('scope') === 'event') {
+    const typed = formData.get('note');
+    return leaveThisEvent(eventId, user.id, leaveNoteFrom(typeof typed === 'string' ? typed : null));
+  }
 
   const admin = createAdminClient();
   const { error } = await admin
@@ -57,12 +63,17 @@ export async function leaveEvent(formData: FormData): Promise<void> {
  *      and each plus-one. A role-holder's named stand-in keeps the seat, as that rule already says.
  *   4. THE CHATS: General is "the hosts + every guest whose reply is attending" (`chat_group_member_ids`), so the
  *      decline takes them out of it in the same write.
+ *      Their ROLE groups and the groups a host MADE are left through `chat_group_leave` with their own session (it
+ *      admits a guest whose own membership is hidden, 20271376109018) — after step 5, so "<name> left this chat" is
+ *      posted exactly as when a host leaves.
  *   5. THE HOME: their own membership is hidden (`event_members.hidden_at`, as the auto-surface leave does — here not
  *      limited to auto-surfaced rows). A fresh reply from the invitation link un-hides it (`submitRsvp`).
+ *   6. THE NOTE ("Your note for leaving", ≤ 200) is kept for them only: `event_leave_notes` (no API role reaches it),
+ *      written here pinned to the session's account. No note, no row (an old note is cleared).
  *
  * Lands on Home with "You left <event>." (`homeAfterLeaving`).
  */
-async function leaveThisEvent(eventId: string, userId: string): Promise<void> {
+async function leaveThisEvent(eventId: string, userId: string, note: string | null): Promise<void> {
   const admin = createAdminClient();
   const [seatRead, isHost, eventRes] = await Promise.all([
     findGuestSeatForUserMeasured(eventId, userId),
@@ -122,6 +133,24 @@ async function leaveThisEvent(eventId: string, userId: string): Promise<void> {
   if (hideErr) {
     logQueryError('leaveThisEvent (hide membership)', hideErr, { event_id: eventId }, 'will_throw');
     throw new Error('leave refused');
+  }
+
+  // 6 — the note, theirs alone.
+  const noteWrite = note
+    ? admin.from('event_leave_notes').upsert({ event_id: eventId, user_id: userId, note, left_at: now }, { onConflict: 'event_id,user_id' })
+    : admin.from('event_leave_notes').delete().eq('event_id', eventId).eq('user_id', userId);
+  const { error: noteErr } = await noteWrite;
+  if (noteErr) logQueryError('leaveThisEvent (leave note)', noteErr, { event_id: eventId }, 'graceful_degrade');
+
+  // 4 — their role groups and made groups, as themselves (the RPC reads auth.uid(); never another account).
+  const own = await createClient();
+  const groups = await readEventGroups(own, eventId);
+  for (const g of groups ?? []) {
+    if (g.left_at || (g.group_kind !== 'role' && g.group_kind !== 'made')) continue;
+    const { data: said, error: groupErr } = await own.rpc('chat_group_leave', { p_thread_id: g.thread_id, p_note: null });
+    if (groupErr || (said !== 'left' && said !== 'not_a_member')) {
+      logQueryError('leaveThisEvent (chat_group_leave)', groupErr ?? { message: String(said) }, { event_id: eventId, thread_id: g.thread_id }, 'graceful_degrade');
+    }
   }
 
   revalidatePath('/dashboard');

@@ -11,6 +11,8 @@
  *       account's OWN seat read — never from the form — and every write is pinned to them. It re-checks host and day.
  *   (4) A fresh, not-no reply un-hides the membership bound to that seat (the invitation link brings them back).
  *   (5) The drawn words, word for word.
+ *   (6) The leave note (`event_leave_notes`) is readable by its own guest only; `chat_group_leave` admits a guest only
+ *       once their own guest membership of that event is hidden, and writes only their own member row.
  *
  * NOT PROVEN HERE: the writes against a real database (`free_seat_on_decline` freeing the seat is the database's own
  * rule, held by its own tests) — walked in the browser for the PR's screenshots.
@@ -18,7 +20,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
+import { readdirSync, statSync } from 'node:fs';
 import {
   HOME_FROM_THE_HUB,
   eventCalled,
@@ -84,7 +87,7 @@ test('(3) the action cannot touch another user’s row', () => {
   const body = src.slice(src.indexOf('async function leaveThisEvent('));
   // The account is the session's; the guest is the account's own seat — the form gives only the event.
   assert.match(src, /const user = await getCurrentUser\(\);\s*if \(!user\) return;/);
-  assert.match(src, /leaveThisEvent\(eventId, user\.id\)/);
+  assert.match(src, /leaveThisEvent\(eventId, user\.id, leaveNoteFrom\(/);
   assert.match(body, /findGuestSeatForUserMeasured\(eventId, userId\)/);
   assert.match(body, /const guestId = seatRead\.seat\.guestId;/);
   assert.doesNotMatch(body, /formData/);
@@ -96,9 +99,62 @@ test('(3) the action cannot touch another user’s row', () => {
   const hide = body.slice(body.indexOf(".from('event_members')"));
   assert.match(hide, /\.eq\('user_id', userId\)/);
   assert.match(hide, /\.eq\('guest_id', guestId\)/);
+  // The note is written for them only: pinned to the session's account, never an id from the form.
+  const note = body.slice(body.indexOf(".from('event_leave_notes')"));
+  assert.match(note, /\.upsert\(\{ event_id: eventId, user_id: userId, note/);
+  assert.match(note, /\.delete\(\)\.eq\('event_id', eventId\)\.eq\('user_id', userId\)/);
+  // The group chats are left AS THEMSELVES (their own session; the RPC reads auth.uid()), never with the admin client,
+  // and only role and made groups (General drops them on the decline).
+  assert.match(body, /const own = await createClient\(\);/);
+  assert.match(body, /own\.rpc\('chat_group_leave'/);
+  assert.doesNotMatch(body, /admin\.rpc\('chat_group_leave'/);
+  assert.match(body, /g\.group_kind !== 'role' && g\.group_kind !== 'made'/);
+  // ...after the membership is hidden — the arm in chat_group_leave that admits a guest needs that hide.
+  assert.ok(body.indexOf("own.rpc('chat_group_leave'") > body.indexOf('.update({ hidden_at: now })'));
   // A refused read refuses — never a leave on a guess.
   assert.match(body, /if \(!seatRead\.measured \|\| eventRes\.error \|\| !eventRes\.data\)/);
 });
+
+const MIGRATION = 'supabase/migrations/20271376109018_guests_leave_an_event.sql';
+const readRoot = (rel: string) => readFileSync(join(web, '..', '..', rel), 'utf8');
+
+test('(6) the leave note is readable by its own guest only — never the couple, never the public API', () => {
+  const sql = readRoot(MIGRATION);
+  assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.event_leave_notes/);
+  assert.match(sql, /ALTER TABLE public\.event_leave_notes ENABLE ROW LEVEL SECURITY;/);
+  // No policy and no grant: no API role (anon, authenticated — so not the couple either) reaches a row.
+  assert.doesNotMatch(sql, /CREATE POLICY[^;]*event_leave_notes/);
+  assert.doesNotMatch(sql, /GRANT [^;]*event_leave_notes/);
+  assert.match(sql, /REVOKE ALL ON public\.event_leave_notes FROM PUBLIC, anon, authenticated;/);
+  // The one server reader is pinned to the session's own account.
+  const home = read('app/dashboard/(launcher)/_components/left-event-line.tsx');
+  assert.match(home, /\.from\('event_leave_notes'\)\.select\('note'\)\.eq\('event_id', eventId\)\.eq\('user_id', userId\)/);
+  const homeDash = read('app/(hub)/dashboard/page.tsx');
+  assert.match(homeDash, /<LeftEventLine userId=\{userId\}/);
+  // Nobody else touches the table: the leave (writer), their Home (reader), and the person's own data export and
+  // erasure (both pinned to the subject's id by their own guards).
+  assert.deepEqual(leaveNotesReaders().sort(), [
+    'app/dashboard/(launcher)/_components/left-event-line.tsx',
+    'lib/account-autosurface-actions.ts',
+    'lib/erasure/coverage.ts',
+    'lib/export-completeness.ts',
+    'lib/personal-data-export.ts',
+  ]);
+});
+
+test('(6) chat_group_leave admits a guest only once THEIR OWN guest membership of that event is hidden', () => {
+  const sql = readRoot(MIGRATION);
+  const fn = sql.slice(sql.indexOf('CREATE OR REPLACE FUNCTION public.chat_group_leave'));
+  assert.match(fn, /v_uid\s+UUID := auth\.uid\(\);/);
+  assert.match(fn, /v_kind IS DISTINCT FROM 'host'\s+AND NOT \(\s+v_kind = 'guest'/);
+  assert.match(fn, /em\.event_id = v_event AND em\.user_id = v_uid\s+AND em\.member_type = 'guest' AND em\.hidden_at IS NOT NULL/);
+  // Only the caller's own member row is written.
+  assert.match(fn, /INSERT INTO public\.chat_thread_members \(thread_id, user_id, left_at, left_note\)\s+VALUES \(p_thread_id, v_uid,/);
+  assert.match(fn, /REVOKE ALL ON FUNCTION public\.chat_group_leave\(UUID, TEXT\) FROM PUBLIC, anon;/);
+  // Additive only.
+  assert.doesNotMatch(sql, /\bDROP (TABLE|COLUMN|FUNCTION)\b|RENAME/);
+});
+
 
 test('(4) a fresh reply that is not a no un-hides the membership bound to that seat', () => {
   const src = read('app/[slug]/actions.ts');
@@ -124,3 +180,21 @@ test('(5) the drawn words', () => {
   assert.match(ui, /cancelLabel="Not now"/);
   assert.match(ui, /busy=\{pending \? 'Leaving…' : null\}/);
 });
+
+/** Every source file under app/ and lib/ that names the note table (tests excluded). */
+function leaveNotesReaders(): string[] {
+  const root = web;
+  const out: string[] = [];
+  const walk = (dir: string) => {
+    for (const name of readdirSync(dir)) {
+      if (name === 'node_modules' || name.startsWith('.')) continue;
+      const full = join(dir, name);
+      if (statSync(full).isDirectory()) walk(full);
+      else if (/\.(ts|tsx)$/.test(name) && !/\.test\.tsx?$/.test(name) && readFileSync(full, 'utf8').includes("'event_leave_notes'"))
+        out.push(relative(root, full));
+    }
+  };
+  walk(join(root, 'app'));
+  walk(join(root, 'lib'));
+  return out;
+}

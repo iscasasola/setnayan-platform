@@ -84,3 +84,6 @@ export function leaveIsOffered(f: {
 export function wayOutShows(f: { signedIn: boolean; member: boolean; canvas: boolean }): boolean {
   return f.signedIn && f.member && !f.canvas;
 }
+
+/** Under "You left <event>.", their own note, kept for them only (`event_leave_notes`). */
+export const leftNoteLine = (note: string): string => `Your note, for you only: “${note}”`;

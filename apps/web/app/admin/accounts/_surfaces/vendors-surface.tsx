@@ -23,6 +23,8 @@ import { InviteVendorForm } from '@/app/admin/vendors/_components/invite-vendor-
 import { revokeAdminVendorInvite } from '@/app/admin/vendors/actions';
 import { ConsoleTable } from '@/app/admin/_components/console-table';
 import { PageMasthead } from '@/app/_components/page-masthead';
+import { PhotoMarksButton } from './photo-marks-button';
+import { countPendingRemarks, type RemarkCount } from '@/lib/supplier-photo-remark-run.server';
 
 /**
  * The three read ceilings on this surface, named once each and disclosed where
@@ -295,6 +297,8 @@ export async function VendorsSurface({
   // A8·D-6: a refused read is said above the form, so a plan listed with no price is not read as "no price".
   const { prices: invitePrices, ok: invitePricesRead } = await readPersonalInvitePlanPricesRead();
   const inviteCategories = VENDOR_CATEGORIES.map((key) => ({ key, label: displayServiceLabel(key) }));
+  // 🔏 The photo-mark dry run (owner 2026-12-04) — read-only: how many supplier photos still wear an old mark.
+  const photoMarks = await countPendingRemarks(admin).catch((e: unknown): RemarkCount => ({ ok: false, error: e instanceof Error ? e.message : String(e) }));
 
   return (
     <div>
@@ -304,6 +308,8 @@ export async function VendorsSurface({
 
       {invitePricesRead ? null : <ReadFailed what="the plan prices for the invite" />}
       <InviteVendorForm prices={invitePrices} categories={inviteCategories} />
+
+      {photoMarks.ok ? <PhotoMarksButton pending={photoMarks.pending} /> : <ReadFailed what="which supplier photos still wear an old mark" />}
 
       {/* New vendor requests — couples' manual-adds awaiting a vendor claim
           (owner 2026-06-09). Each is a couple-source pending invite minted by

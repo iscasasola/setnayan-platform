@@ -233,7 +233,6 @@ import {
   planMaxZoom,
   planPress,
   PLAN_ZOOM_MAX_FLOOR,
-  ROOM_PRESETS,
   seatAtChoices,
   seatPlanGuestSections,
   seatPlanHeadline,
@@ -265,6 +264,7 @@ import { SeatRoomLinkContext, type SeatRoomLink } from './seat-room-link';
 import { useSeatFloorWrites } from './seat-floor-writes';
 import { MoveGuestSheet, SeatToast, PeopleSheet, PhoneSeatPlanFoot, PhoneSeatPlanHead, PhoneTableDock, SeatPlanToolRounds, StudioSeatPlanHead, StudioSeatPlanTools } from './seat-plan-phone';
 import { Sheet } from '@/app/_components/sheet';
+import { RoomSizeSheet } from './room-size-sheet';
 import { SEAT_LIST_UNSEATED, SeatList, type SeatListGuest, type SeatListUnit } from './seat-list';
 import { KindMark } from './vip-mark';
 import type { RestoreSeat, SeatScope } from '@/lib/seat-plan-scope';
@@ -331,7 +331,7 @@ const TABLE_KIND_WORD: Record<TableShapeHint, string> = {
   serpentine: 'Serpentine',
 };
 
-// Room-size presets: ROOM_PRESETS (lib/seat-plan-details.ts) — the phone's status
+// Room-size presets: ROOM_PRESETS (lib/seat-plan-details.ts, picked in ./room-size-sheet.tsx) — the phone's status
 // line and the A3 print name the room from the same list.
 
 export type SeatingGuest = {
@@ -6186,8 +6186,10 @@ export function SeatingEditor({
 )}
     </>
   );
-  /** The one Walkway width (metric). */
-  const walkwayBlock = (
+  /** The one Walkway width (metric). 📐 PR B2: a couple's walkway lives in the Room size sheet (`RoomSizeSheet`), beside
+   *  the size — the drawing keeps them together. This block stays only for a venue's hall, which has no Room size sheet
+   *  (the hall is sized in Spaces). */
+  const walkwayBlock = !isVenue ? null : (
     <>
       {/* Council verdict § 3 — the one global Walkway width (metric). The clear
           space kept between any two table footprints (chair-back to chair-back).
@@ -6276,7 +6278,7 @@ export function SeatingEditor({
       <MenuRow
         icon={Ruler}
         label="Room size…"
-        hint={!canEdit ? 'Tap Edit first' : venueScaled ? `${venue.width} × ${venue.length} m · tap to change` : 'Not set yet · tap to set the width and length'}
+        hint={!canEdit ? 'Tap Edit first' : venueScaled ? `${venue.width} × ${venue.length} m · walkway ${aisleM.toFixed(1)} m` : 'Not set yet · tap to set the size and the walkway'}
         onClick={() => setShowRoomPanel((v) => !v)}
         disabled={!canEdit || view !== 'plan'}
       />
@@ -8684,8 +8686,8 @@ export function SeatingEditor({
   ) : null;
   /* 🪜 ⚙ and Share replace the ⋯ in Guests › Seats (drawing: "⚙ holds who sits together and what guests see. Share
      holds the prints. The ⋯ menu is gone."). Every row is the shipped piece, drawn once (#8682's named blocks). Room size
-     and the parts moved to the Room step's thumb menu, Auto arrange to People's; the walkway waits in ⚙ until the Room
-     step's size sheet (PR B) holds it. The Edit / Done button moved into the steps strip. */
+     and the parts moved to the Room step's thumb menu, Auto arrange to People's; the walkway moved into the Room step's
+     size sheet (PR B2, `RoomSizeSheet`). The Edit / Done button moved into the steps strip. */
   const seatSettings = (
     <>
       {phoneRules}
@@ -8705,9 +8707,6 @@ export function SeatingEditor({
       {doorStrip}
       {plan3dFactsRow}
       {room3dBlock}
-      <MenuDivider />
-      <MenuCaption>The room</MenuCaption>
-      {walkwayBlock}
     </>
   );
   const seatShare = (
@@ -9596,187 +9595,88 @@ export function SeatingEditor({
       {/* ✋ `data-plan-floor`: the floor a face from the tray is dragged over (`seat-face-tray.tsx` pans it near its edges). */}
       <div ref={regionRef} data-plan-floor="" className={`relative min-h-0 flex-1 overflow-hidden ${details ? '' : 'lg:flex-none'}`}>
 
-        {/* Room size & scale — right-anchored popover over the canvas (verdict
-            §2 row 2). Floats (absolute) so it never pushes the canvas down. */}
-        {view === 'plan' && showRoomPanel && !isVenue ? (
-          <div
-            className="absolute right-2 top-2 z-40 flex max-h-[calc(100%-1rem)] w-[min(92vw,40rem)] flex-wrap items-end gap-4 overflow-y-auto rounded-2xl bg-cream p-4 shadow-lg ring-1 ring-ink/10"
-            /* 🗺 In Guests the plan's top is under the pinned row (the plan is the whole screen) — the panel opens below it. */
-            style={inGuests ? { top: 'calc(var(--gs-stick-h, 0px) + 0.5rem)', maxHeight: 'calc(100% - var(--gs-stick-h, 0px) - 1rem)' } : undefined}
-          >
-            <div className="flex w-full items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-[0.06em] text-ink/70">Room size &amp; scale</span>
-              <button
-                type="button"
-                onClick={() => setShowRoomPanel(false)}
-                aria-label="Close room size"
-                className="flex h-11 w-11 items-center justify-center rounded-full text-ink/70 hover:bg-ink/5"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <FormRows data="seat-plan-room-scale">
-              <SwitchRow
-                name="Show room to scale"
-                on={venue.enabled}
-                onChange={(on) => {
-                  setVenue((v) => ({ ...v, enabled: on }));
-                  setFloorDirty(true);
-                }}
-              />
-            </FormRows>
-            <label className="flex flex-col gap-1">
-              <span className="text-xs font-semibold uppercase tracking-[0.06em] text-ink/70">Width (m)</span>
-              <input
-                type="number"
-                min={1}
-                max={500}
-                step={0.5}
-                value={venue.width}
-                onChange={(e) => {
-                  setVenue((v) => ({ ...v, width: Number(e.target.value) || 0 }));
-                  setFloorDirty(true);
-                }}
-                className="min-h-11 w-24 rounded-xl border border-ink/15 bg-cream px-3 py-2 text-sm outline-none focus:border-terracotta"
-              />
-            </label>
-            <label className="flex flex-col gap-1">
-              <span className="text-xs font-semibold uppercase tracking-[0.06em] text-ink/70">Length (m)</span>
-              <input
-                type="number"
-                min={1}
-                max={500}
-                step={0.5}
-                value={venue.length}
-                onChange={(e) => {
-                  setVenue((v) => ({ ...v, length: Number(e.target.value) || 0 }));
-                  setFloorDirty(true);
-                }}
-                className="min-h-11 w-24 rounded-xl border border-ink/15 bg-cream px-3 py-2 text-sm outline-none focus:border-terracotta"
-              />
-            </label>
-            {/* WHERE THE NUMBER CAME FROM (2026-08-07). A room that silently
-                resizes itself is alarming; one that says who sized it is a
-                helpful colleague. Shown only while the size still matches what
-                the venue stated — the moment the couple changes it, it is their
-                room and the note stops claiming otherwise. */}
-            {suggestedRoomSize &&
-            venue.width === suggestedRoomSize.widthM &&
-            venue.length === suggestedRoomSize.lengthM ? (
-              <p className="text-xs text-ink/70">
-                Sized from <span className="font-medium text-ink">{suggestedRoomSize.vendorName}</span> —
-                change it if your room is different.
-              </p>
-            ) : null}
-            {/* Feature B — room-size presets: one tap sets a common footprint and
-                switches to-scale mode on (the typed inputs stay for fine-tuning). */}
-            {/* Room sizes — ONE dropdown (owner rule 2026-09-28: a choice of
-                several is a dropdown, never a pill row). Picking one sets the
-                footprint and turns to-scale on, as the preset pills did. */}
-            <div className="flex flex-col gap-1">
-              <span className="text-xs font-semibold uppercase tracking-[0.06em] text-ink/70">Room size</span>
-              <PickMenu
-                label="Room size"
-                value={
-                  venueScaled
-                    ? (ROOM_PRESETS.find((p) => venue.width === p.width && venue.length === p.length)?.label ?? null)
-                    : null
-                }
-                dataAttr="data-room-preset"
-                buttonText={
-                  venueScaled &&
-                  ROOM_PRESETS.some((p) => venue.width === p.width && venue.length === p.length)
-                    ? undefined
-                    : 'Pick a common size'
-                }
-                options={ROOM_PRESETS.map((p) => ({ key: p.label, label: `${p.label} · ${p.width} × ${p.length} m` }))}
-                onPick={(key) => {
-                  const p = ROOM_PRESETS.find((r) => r.label === key);
-                  if (!p) return;
-                  setVenue({ enabled: true, width: p.width, length: p.length });
-                  setFloorDirty(true);
-                }}
-                className="self-start"
-              />
-            </div>
-            {/* Stage + dance-floor dimensions in metres. Sizes store as percent
-                of the canvas, so they only map to metres once a room size is
-                set; otherwise size the stage/dance with their drag grips. */}
-            {venueScaled ? (
-              <>
-                <MetreSizeField
-                  label="Stage W (m)"
-                  metres={(stage.w / 100) * venue.width}
-                  onMetres={(m) => {
-                    setStage((s) => ({ ...s, w: Math.max(2, Math.min(100, (m / venue.width) * 100)) }));
-                    setFloorDirty(true);
-                  }}
-                />
-                <MetreSizeField
-                  label="Stage L (m)"
-                  metres={(stage.h / 100) * venue.length}
-                  onMetres={(m) => {
-                    setStage((s) => ({ ...s, h: Math.max(2, Math.min(100, (m / venue.length) * 100)) }));
-                    setFloorDirty(true);
-                  }}
-                />
-                {dance.enabled ? (
-                  <>
-                    <MetreSizeField
-                      label="Dance W (m)"
-                      metres={(dance.w / 100) * venue.width}
-                      onMetres={(m) => {
-                        setDance((d) => ({ ...d, w: Math.max(2, Math.min(100, (m / venue.width) * 100)) }));
-                        setFloorDirty(true);
-                      }}
-                    />
-                    <MetreSizeField
-                      label="Dance L (m)"
-                      metres={(dance.h / 100) * venue.length}
-                      onMetres={(m) => {
-                        setDance((d) => ({ ...d, h: Math.max(2, Math.min(100, (m / venue.length) * 100)) }));
-                        setFloorDirty(true);
-                      }}
-                    />
-                  </>
-                ) : null}
-                {cocktail.enabled ? (
-                  <>
-                    <MetreSizeField
-                      label="Cocktail W (m)"
-                      metres={(cocktail.w / 100) * venue.width}
-                      onMetres={(m) => {
-                        setCocktail((c) => ({
-                          ...c,
-                          w: Math.max(2, Math.min(100, (m / venue.width) * 100)),
-                        }));
-                        setFloorDirty(true);
-                      }}
-                    />
-                    <MetreSizeField
-                      label="Cocktail L (m)"
-                      metres={(cocktail.h / 100) * venue.length}
-                      onMetres={(m) => {
-                        setCocktail((c) => ({
-                          ...c,
-                          h: Math.max(2, Math.min(100, (m / venue.length) * 100)),
-                        }));
-                        setFloorDirty(true);
-                      }}
-                    />
-                  </>
-                ) : null}
-              </>
-            ) : null}
-            <div className="flex-1 text-xs text-ink/70">
-              <InfoTip label="About the room size" labelAs="span" align="start">
-                Enter your reception room’s width × length and tables render at their true footprint, so you can see what
-                fits.{' '}
-                {venueScaled ? 'Stage & dance-floor sizes are in metres too.' : 'Zoom in to seat people; Fit to see the whole room.'}
-              </InfoTip>
-            </div>
-          </div>
-        ) : null}
+        {/* 📐 Room size — the house sheet, as the drawing draws it (PR B2): a room or its width × length, and the walkway
+            between tables. "Use this size" turns the room to scale, keeps the walkway and says so; the floor's Save
+            writes the size as before. A venue's hall is sized in its own Spaces sheet. */}
+        {isVenue ? null : (
+          <RoomSizeSheet
+            open={view === 'plan' && showRoomPanel}
+            onClose={() => setShowRoomPanel(false)}
+            width={venue.width}
+            length={venue.length}
+            walkwayM={aisleM}
+            suggested={suggestedRoomSize}
+            parts={
+              venueScaled ? (
+                <>
+                  <MetreSizeField
+                    label="Stage W (m)"
+                    metres={(stage.w / 100) * venue.width}
+                    onMetres={(m) => {
+                      setStage((s) => ({ ...s, w: Math.max(2, Math.min(100, (m / venue.width) * 100)) }));
+                      setFloorDirty(true);
+                    }}
+                  />
+                  <MetreSizeField
+                    label="Stage L (m)"
+                    metres={(stage.h / 100) * venue.length}
+                    onMetres={(m) => {
+                      setStage((s) => ({ ...s, h: Math.max(2, Math.min(100, (m / venue.length) * 100)) }));
+                      setFloorDirty(true);
+                    }}
+                  />
+                  {dance.enabled ? (
+                    <>
+                      <MetreSizeField
+                        label="Dance W (m)"
+                        metres={(dance.w / 100) * venue.width}
+                        onMetres={(m) => {
+                          setDance((d) => ({ ...d, w: Math.max(2, Math.min(100, (m / venue.width) * 100)) }));
+                          setFloorDirty(true);
+                        }}
+                      />
+                      <MetreSizeField
+                        label="Dance L (m)"
+                        metres={(dance.h / 100) * venue.length}
+                        onMetres={(m) => {
+                          setDance((d) => ({ ...d, h: Math.max(2, Math.min(100, (m / venue.length) * 100)) }));
+                          setFloorDirty(true);
+                        }}
+                      />
+                    </>
+                  ) : null}
+                  {cocktail.enabled ? (
+                    <>
+                      <MetreSizeField
+                        label="Cocktail W (m)"
+                        metres={(cocktail.w / 100) * venue.width}
+                        onMetres={(m) => {
+                          setCocktail((c) => ({ ...c, w: Math.max(2, Math.min(100, (m / venue.width) * 100)) }));
+                          setFloorDirty(true);
+                        }}
+                      />
+                      <MetreSizeField
+                        label="Cocktail L (m)"
+                        metres={(cocktail.h / 100) * venue.length}
+                        onMetres={(m) => {
+                          setCocktail((c) => ({ ...c, h: Math.max(2, Math.min(100, (m / venue.length) * 100)) }));
+                          setFloorDirty(true);
+                        }}
+                      />
+                    </>
+                  ) : null}
+                </>
+              ) : null
+            }
+            onUse={({ width, length, walkwayM }) => {
+              setVenue({ enabled: true, width, length });
+              setAisleM(walkwayM);
+              setFloorDirty(true);
+              setShowRoomPanel(false);
+              setAutoRun({ text: `Room set to ${width} × ${length} m.`, undo: null, changed: new Set() });
+            }}
+          />
+        )}
 
         {/* The Context Dock (built above as `dockNode`). */}
         {dockInline ? null : dockNode}
@@ -10838,8 +10738,8 @@ export function SeatingEditor({
               type="button"
               onClick={() => setShowRoomPanel(true)}
               disabled={!canEdit || isVenue}
-              aria-label="Room size & scale"
-              title="Room size & scale"
+              aria-label="Room size"
+              title="Room size"
               className="absolute bottom-[64px] left-3 z-20 flex flex-col items-start gap-0.5 rounded px-1 hover:bg-cream/60 disabled:cursor-default lg:bottom-3"
             >
               <span className="rounded bg-cream/80 px-1 text-xs font-medium tabular-nums text-ink/70">
@@ -11612,6 +11512,7 @@ function BoothIcon({ type, className }: { type: BoothType; className?: string })
 
 // A metres number input for the stage / dance-floor dimensions in the room
 // panel. Shows one decimal; commits the typed value on change.
+/** 📐 A part's size in metres, typed (the Room size sheet's "Stage and floors"). Kept as typed: the floor redraws. */
 function MetreSizeField({
   label,
   metres,
@@ -11622,10 +11523,11 @@ function MetreSizeField({
   onMetres: (m: number) => void;
 }) {
   return (
-    <label className="flex flex-col gap-1">
-      <span className="text-xs font-semibold uppercase tracking-[0.06em] text-ink/70">{label}</span>
+    <label className="flex min-w-0 flex-col gap-1.5 text-sn-md font-semibold text-ink/70">
+      {label}
       <input
         type="number"
+        inputMode="decimal"
         min={0.5}
         max={200}
         step={0.5}
@@ -11634,12 +11536,11 @@ function MetreSizeField({
           const m = Number(e.target.value);
           if (Number.isFinite(m) && m > 0) onMetres(m);
         }}
-        className="min-h-11 w-24 rounded-xl border border-ink/15 bg-cream px-3 py-2 text-sm outline-none focus:border-terracotta"
+        className="input-field w-full"
       />
     </label>
   );
 }
-
 
 function MemberRow({
   guest,

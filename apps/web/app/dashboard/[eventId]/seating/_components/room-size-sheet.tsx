@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Check } from 'lucide-react';
 import { Sheet } from '@/app/_components/sheet';
-import { FormRow, FormRows } from '@/app/_components/form-row';
+import { FORM_PICK_CLASS, FormRow, FormRows } from '@/app/_components/form-row';
 import { Counter } from '@/app/_components/counter';
 import { ActionButton } from '@/components/action-button';
 import { ROOM_PRESETS } from '@/lib/seat-plan-details';
@@ -19,7 +19,8 @@ import { PickMenu } from '../../website/editor/_components/pick-menu';
  * walkway, a short toast). Saving the floor is unchanged — the editor's Save writes the room size as it always has; the
  * walkway stays a per-session setting, as it was in ⚙.
  *
- * The presets are the shipped `ROOM_PRESETS` in the house dropdown (`PickMenu`: a choice of several is a dropdown).
+ * The presets are the shipped `ROOM_PRESETS` in the house dropdown (`PickMenu`: a choice of several is a dropdown), wearing
+ * the house form-dropdown frame (`FORM_PICK_CLASS`) — a bare PickMenu is white-on-white with no edge in light mode.
  */
 
 /** The walkway's range and step, in metres — the shipped − / + (0.6 single file … 2.0). */
@@ -138,7 +139,7 @@ export function RoomSizeSheet({
             setW(String(p.width));
             setL(String(p.length));
           }}
-          className="self-start"
+          className={`${FORM_PICK_CLASS} self-start`}
         />
 
         <p className={caption}>Or type its size</p>

@@ -9,15 +9,15 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 8533
+# facts: 8536
 #   schema    4
 #   rls       0
 #   rlsforce  0
 #   tpriv     680
-#   col       6176
+#   col       6177
 #   policy    1230
 #   view      10
-#   func      433
+#   func      435
 #
 schema	auth	usage=anon,authenticated
 schema	extensions	usage=anon,authenticated
@@ -3146,6 +3146,7 @@ col	public.guests.rsvp_responded_at	anon=SIU authenticated=SIU
 col	public.guests.rsvp_set_by	anon=SIU authenticated=SIU
 col	public.guests.rsvp_status	anon=SIU authenticated=SIU
 col	public.guests.scan_tracking_opt_out	anon=SIU authenticated=SIU
+col	public.guests.seat_look	anon=SIU authenticated=SIU
 col	public.guests.seating_priority	anon=SIU authenticated=SIU
 col	public.guests.seniority_rank	anon=SIU authenticated=SIU
 col	public.guests.side	anon=SIU authenticated=SIU
@@ -8442,12 +8443,14 @@ func	public.setnayan_ai_price_tier(p_event_type text)	secdef=no exec=anon,authen
 func	public.settle_event_date_change(p_request_id uuid, p_action text, p_event_vendor_id uuid)	secdef=yes exec=authenticated search_path=public
 func	public.settle_vendor_deposit_dispute(p_event_vendor_id uuid, p_outcome text, p_note text)	secdef=yes exec=authenticated search_path=public
 func	public.settle_vendor_payment_dispute(p_payment_id uuid, p_outcome text, p_note text)	secdef=yes exec=authenticated search_path=public
+func	public.shop_album_photos_remove(p_vendor_profile_id uuid, p_photo_ids uuid[])	secdef=yes exec=authenticated search_path=public, pg_temp
 func	public.shop_gift_pack_stock_status(p_vendor_profile_id uuid, p_except_event_id uuid)	secdef=no exec=authenticated search_path=public, pg_temp
 func	public.shop_gift_reward_pack_status(p_vendor_profile_id uuid, p_except_event_id uuid)	secdef=no exec=authenticated search_path=public, pg_temp
 func	public.shop_gift_reward_stock_status(p_vendor_profile_id uuid, p_except_event_id uuid)	secdef=no exec=authenticated search_path=public, pg_temp
 func	public.shop_gift_stock_status(p_vendor_profile_id uuid, p_except_event_id uuid)	secdef=no exec=authenticated search_path=public, pg_temp
 func	public.shop_papic_wallet_balance(p_vendor_profile_id uuid)	secdef=no exec=authenticated search_path=public, pg_temp
 func	public.shop_portfolio_commit(p_vendor_profile_id uuid, p_refs text[], p_spend_ref text)	secdef=yes exec=authenticated search_path=public, pg_temp
+func	public.shop_portfolio_forget_views(p_vendor_profile_id uuid, p_refs text[])	secdef=yes exec=authenticated search_path=public, pg_temp
 func	public.shop_portfolio_ref_credits(p_ref text)	secdef=no exec=authenticated search_path=public, pg_temp
 func	public.story_dial_bucket_counts(p_event_id uuid, p_window_start timestamp with time zone, p_window_end timestamp with time zone, p_bucket_minutes integer)	secdef=no exec=authenticated search_path=public
 func	public.supersede_prior_vendor_proposals(p_event_id uuid, p_vendor_profile_id uuid, p_keep_proposal_id uuid)	secdef=yes exec=authenticated search_path=public

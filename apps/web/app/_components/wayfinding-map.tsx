@@ -260,6 +260,8 @@ function TableMarker({
   const dimensions =
     shape === 'circle'
       ? 'h-16 w-16 rounded-full'
+      : shape === 'square'
+        ? 'h-14 w-14 rounded-md'
       : shape === 'long_banquet'
         ? 'h-10 w-28 rounded-md'
         : shape === 'family_head'

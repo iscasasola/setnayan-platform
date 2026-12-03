@@ -122,7 +122,10 @@ test('Suppliers — ONE row pins, the same at rest: ‹ Suppliers or Find suppli
   const at = src.indexOf('data-suppliers-stick=""');
   assert.ok(at > -1, 'the pinned row is gone');
   const open = src.lastIndexOf('<div', at);
-  const close = src.indexOf('<MenuSettingsButton', at);
+  // Owner 3 Dec 2026: the ⚙ is built once (`const gear`, the one MenuSettingsButton mount) and drawn in the title row on
+  // Find | My list, and in the pinned row inside Builds — so the pinned row still ends with it.
+  assert.match(src, /const gear = settingsSlot \? \(\s*<MenuSettingsButton menu="suppliers"/, 'the ⚙ is no longer the one shared mount');
+  const close = src.indexOf('{gear}', at);
   assert.ok(close > at, 'the pinned row lost its ⚙');
   const stick = src.slice(open, close);
   assert.match(stick, /className="[^"]*\bsticky\b/, 'the selector row is not sticky');
@@ -138,9 +141,10 @@ test('Suppliers — ONE row pins, the same at rest: ‹ Suppliers or Find suppli
   // TOO"): the row is the menu's first row, and after the ⚙ nothing else before </div>.
   const rowEnd = src.indexOf('\n      </div>', close);
   const tail = src.slice(close, rowEnd);
-  assert.match(src.slice(open, at + 400), /data-first-row=""/, 'the pinned row is not marked as the menu’s first row');
-  assert.equal(count(tail, /<MenuSettingsButton\b[^>]*\bmenu="suppliers"/g), 1, 'the pinned row does not end with Suppliers ⚙');
-  assert.equal(count(tail.slice(tail.indexOf('</MenuSettingsButton>')), /<(?!\/)[A-Za-z]/g), 0, 'something is drawn after the ⚙');
+  // (The opening tag is read to its end: the 3 Dec row carries the D1 switch rule, so it runs longer than 400 chars.)
+  assert.match(src.slice(open, src.indexOf('\n      >', at)), /data-first-row=""/, 'the pinned row is not marked as the menu’s first row');
+  assert.ok(tail.startsWith('{gear}'), 'the pinned row does not end with Suppliers ⚙');
+  assert.equal(count(tail.slice('{gear}'.length), /<(?!\/)[A-Za-z]|\{[A-Za-z]/g), 0, 'something is drawn after the ⚙');
 });
 
 test('Home — the cover pins as one line: names · date · ⚙, the ⚙ its one control, drawn at rest too', async () => {

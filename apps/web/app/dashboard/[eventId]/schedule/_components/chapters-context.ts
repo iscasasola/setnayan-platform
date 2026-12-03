@@ -53,7 +53,45 @@ export type ChaptersApi = {
    * the phone's own time edit (`lib/chapter-move.ts` → `ChapterDoors.save`), with Undo. The page never resets.
    */
   moveChapter: (id: string, minutes: number) => void;
+  /**
+   * 🗂 THE PAGE'S VIEW (Event Day · Planning Stage), held here so the one dropdown, the day and the chapter pane read the
+   * same one (Simplest Schedule, owner 3 Dec 2026).
+   */
+  view: 'event-day' | 'preparation';
+  setView: (v: 'event-day' | 'preparation') => void;
+  /**
+   * 🖥 The chapter the desktop's middle pane shows: the one tapped, else the filter's, else the NEXT one (owner 3 Dec:
+   * "Desktop opens the next chapter by itself"). Its row is marked on a desktop. null = no chapter in this view.
+   */
+  shownId: string | null;
+  /** ⏰ "Set time" on a chapter with no time: one press, the time kept as it is picked (the day's own time box). */
+  setTime: (id: string, hhmm: string) => Promise<{ ok: true } | { ok: false; error?: string }>;
+  /**
+   * 📋 BOOKED SUPPLIERS ON NO CHAPTER — "Needs a chapter", each with the chapter their trade usually serves (null = none
+   * suggested). One press puts them there at once, with Undo (`addToChapter`).
+   */
+  needsChapter: readonly { id: string; name: string; chapterId: string | null; chapterLabel: string | null }[];
+  addToChapter: (vendorId: string, chapterId: string) => void;
+  /** 📱 "N need you ›" on a phone: the Needs you list in a sheet (a desktop shows it in the people column). */
+  openNeeds: () => void;
 };
+
+/**
+ * 🖥 THE PANES BESIDE THE DAY (desktop): the chapter the middle shows, and the people column. Drawn by the host, laid out
+ * by the one line under its full-width row (`schedule-one-line.tsx`). `picked` = a person tapped it (a phone shows it in
+ * place of the day); otherwise it is only the desktop's.
+ */
+export type ChapterPanes = {
+  chapter: ReactNode | null;
+  picked: boolean;
+  people: ReactNode;
+};
+
+export const ChapterPanesContext = createContext<ChapterPanes | null>(null);
+
+export function useChapterPanes(): ChapterPanes | null {
+  return useContext(ChapterPanesContext);
+}
 
 export const ChaptersContext = createContext<ChaptersApi | null>(null);
 

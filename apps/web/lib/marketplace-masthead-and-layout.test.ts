@@ -108,7 +108,8 @@ test('every way between the bodies calls the SHIPPED bus — it does not build a
   // no new key, no new event, no handler of its own. (2026-10-31 one dropdown; 2026-11-17 three steps; owner 1 Dec 2026
   // "Approve it" — the face is booked + still needed, Find a button, Build in ⚙. The bus is the same through all.)
   const shell = shellBody();
-  assert.match(shell, /onClick=\{\(\) => goToBuildTab\(SUPPLIERS_MODE_TAB\.booked\)\}/, '‹ Suppliers must dispatch the existing bus');
+  // Owner 3 Dec 2026: ‹ Suppliers (and the waits line) now lead to My list — the cart — through the same bus.
+  assert.match(shell, /onClick=\{\(\) => goToBuildTab\(SUPPLIERS_MODE_TAB\.list\)\}/, '‹ Suppliers must dispatch the existing bus');
   assert.match(code(FACE), /onClick=\{\(\) => goToBuildTab\('shortlist'\)\}/, 'Find suppliers must dispatch the existing bus');
   assert.match(code(SETTINGS_ROWS), /onClick=\{\(\) => goToBuildTab\('build'\)\}/, '⚙ Builds must dispatch the existing bus');
   assert.doesNotMatch(shell, /onClick=\{\(\) => setMode\(/, 'a press sets the mode behind the bus’s back');
@@ -119,9 +120,11 @@ test('the face has no segments — no Find · Build · Book steps on the pinned 
   const shell = shellBody();
   assert.doesNotMatch(shell, /SUPPLIERS_MODES\.map/, 'the retired steps are drawn again');
   assert.doesNotMatch(shell, /data-sup-step=/, 'the retired steps are drawn again');
-  // …and the mode keys every old address uses are unchanged, so each still lands.
-  assert.match(code(SHELL_RULES), /SUPPLIERS_MODES = \['find', 'build', 'booked'\] as const/);
-  assert.match(code(SHELL_RULES), /find: 'shortlist',\s*build: 'build',\s*booked: 'budget',/);
+  // Owner 3 Dec 2026: the one switch is Find | My list (`SUPPLIERS_SWITCH`), never the three steps — and every old
+  // address still lands: ?tab=shortlist → Find, ?tab=budget → My list, ?tab=build → Builds.
+  assert.match(code(SHELL_RULES), /SUPPLIERS_MODES = \['find', 'list', 'build'\] as const/);
+  assert.match(code(SHELL_RULES), /SUPPLIERS_SWITCH: readonly SuppliersMode\[\] = \['find', 'list'\];/);
+  assert.match(code(SHELL_RULES), /find: 'shortlist',\s*list: 'budget',\s*build: 'build',/);
 });
 
 test('ONE pinned block, and nothing in the takeover is fixed', () => {
@@ -169,7 +172,8 @@ test('the crest no longer tells every couple they are on a premium tier', () => 
   // what was false was "premium tier".
   const src = code(TAKEOVER);
   assert.doesNotMatch(src, /premium tier/i);
-  assert.match(src, /free while we are in launch/);
+  // Owner 3 Dec 2026: the approved drawing has no Setnayan AI line over Find. If it comes back, it says the honest thing.
+  if (/data-sai-line/.test(src)) assert.match(src, /free while we are in launch/);
 });
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -192,9 +196,14 @@ test('Plans is MOVED, not duplicated — no display-toggled second mount', () =>
   // The mistake this catches was nearly shipped: `lg:hidden` + `hidden lg:block`
   // reads like a move but is `display`, so BOTH copies stay in the DOM —
   // duplicate `#svc-compare` ids and two mounts of the panel's client state.
+  // (Owner 3 Dec 2026, D1: from 1024 px Find and My list sit side by side; below it the inactive one is
+  // `max-lg:hidden`. That is ONE mount per body, shown or not by width — so the rule is "each body once".)
   const src = code(TAKEOVER);
-  assert.doesNotMatch(src, /lg:hidden/);
+  assert.doesNotMatch(src, /(?<!max-)lg:hidden/);
   assert.equal((src.match(/<ServiceSection tab="compare"/g) ?? []).length, 1);
+  for (const body of ['find', 'list', 'build']) {
+    assert.equal((src.match(new RegExp(`data-suppliers-body="${body}"`, 'g')) ?? []).length, 1, `the ${body} body is mounted twice`);
+  }
 });
 
 test('the keys that resolve by id are untouched', () => {
@@ -204,7 +213,11 @@ test('the keys that resolve by id are untouched', () => {
   assert.match(src, /`svc-\$\{tab\}`/, 'the #svc-<tab> anchor id builder');
   assert.match(src, /BB_TAB_EVENT/);
   assert.match(src, /searchParams\.set\('tab', next\)/, "?tab= is still mirrored");
+  // Find and My list carry `#svc-shortlist` / `#svc-budget` on their own <section> (owner 3 Dec 2026).
   for (const tab of ['shortlist', 'build', 'compare', 'budget']) {
-    assert.equal((src.match(new RegExp(`<ServiceSection tab="${tab}"`, 'g')) ?? []).length, 1, `#svc-${tab} is gone or doubled`);
+    const n =
+      (src.match(new RegExp(`<ServiceSection tab="${tab}"`, 'g')) ?? []).length +
+      (src.match(new RegExp(`id=\\{sectionId\\('${tab}'\\)\\}`, 'g')) ?? []).length;
+    assert.equal(n, 1, `#svc-${tab} is gone or doubled`);
   }
 });

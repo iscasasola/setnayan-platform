@@ -73,6 +73,7 @@ export type SeatPlanPrintModel = {
 
 const KIND: Record<TableShapeHint, string> = {
   round: 'Round',
+  square: 'Square',
   long_banquet: 'Long',
   family_head: 'Family head',
   sweetheart: 'Sweetheart',

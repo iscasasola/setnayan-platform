@@ -49,8 +49,11 @@ import {
   type PortfolioShow,
   type PortfolioSort,
   type PortfolioWay,
+  type AlbumKind,
   type RowAlbum,
 } from '@/lib/portfolio-albums';
+import { PAGE_GROUP, cardGroup } from '@/lib/portfolio-select';
+import { SelectOnOpenContext } from './portfolio-select';
 import { recordAlbumOpen } from '@/lib/portfolio-album-opens';
 
 /**
@@ -116,6 +119,7 @@ export function CollectionsList({
   placesUnread = false,
   onNothing,
   drawAll = false,
+  selectAsk = 0,
 }: {
   input: CollectionsInput;
   /** The shipped gallery editors (portfolio · videos · Instagram), mounted in the Add photos fold. */
@@ -154,10 +158,19 @@ export function CollectionsList({
   drawAll?: boolean;
   /** Told whenever "the search words match nothing here" changes — the thumb row then offers ＋ Add photos. */
   onNothing?: (nothing: boolean) => void;
+  /** ✋ ⚙ › Select photos was pressed (a count, so each press is new): "All albums" rises already in select mode. */
+  selectAsk?: number;
 }) {
   const [open, setOpen] = useState<Open | null>(null);
   // 🚪 The way in that is risen full screen ('all' = every album), or none.
   const [way, setWay] = useState<PortfolioWay | 'all' | null>(editOpen ? 'all' : null);
+  // ✋ "All albums" opened by ⚙ › Select photos starts in select mode (the phone's other door besides the hold).
+  const [selectOnOpen, setSelectOnOpen] = useState(false);
+  useEffect(() => {
+    if (selectAsk <= 0) return;
+    setSelectOnOpen(true);
+    setWay('all');
+  }, [selectAsk]);
   // `#gallery-media` (the page gallery's editor, Instagram's callback, every "Edit" and "Add photos" door) lives inside
   // "All albums" now — an address ending in it rises that screen, and the shipped Fold opens itself on the same hash.
   useEffect(() => {
@@ -176,16 +189,26 @@ export function CollectionsList({
   const sorted = <T,>(list: T[] | null, _name: (x: T) => string): T[] | null => list;
   const rows = Object.fromEntries(collectionRows(input).map((r) => [r.key, r]));
   const openPhotos = (key: string, photos: OpenedPhotos) => (origin: HTMLElement | null) => setOpen({ kind: 'photos', key, photos, origin });
-  const albumPhotos = (a: PortfolioAlbum): OpenedPhotos => ({ title: a.title, sub: a.line, note: a.services && a.services.length > 0 ? a.services.join(' · ') : null, urls: a.urls, total: a.total, href: a.href, unlisted: a.unlisted ?? null });
+  // ✋ `group` = where the photos are drawn from, for long-press select (`lib/portfolio-select.ts`).
+  const albumPhotos = (a: PortfolioAlbum, kind: AlbumKind): OpenedPhotos => ({
+    title: a.title,
+    sub: a.line,
+    note: a.services && a.services.length > 0 ? a.services.join(' · ') : null,
+    urls: a.urls,
+    total: a.total,
+    href: a.href,
+    unlisted: a.unlisted ?? null,
+    group: kind === 'service' ? cardGroup(a.key) : kind === 'event' ? 'events' : kind === 'inspiration' ? 'inspiration' : PAGE_GROUP,
+  });
   /** ⤴ What a group's head rises into: its count, the grid (photos · albums), and its own page as one row. */
   const riseOf = (line: string | null | undefined, body: ReactNode, page: GroupRise['page'] = null): GroupRise => ({ line: line ?? '', body, page });
-  const albumsRise = (id: string, albums: PortfolioAlbum[] | null) => {
+  const albumsRise = (id: string, albums: PortfolioAlbum[] | null, kind: AlbumKind) => {
     const shown = (albums ?? []).filter((a) => a.urls.length > 0);
-    return shown.length > 0 ? <AlbumGrids data={id} albums={shown.map((a) => ({ key: a.key, ...albumPhotos(a) }))} /> : null;
+    return shown.length > 0 ? <AlbumGrids data={id} albums={shown.map((a) => ({ key: a.key, ...albumPhotos(a, kind) }))} /> : null;
   };
 
   /* ── ON MY PAGE — the page gallery ─────────────────────────────────────────── */
-  const pagePhotos: OpenedPhotos = { title: SECTION_NAME.page, sub: rows.page?.line ?? '', urls: allPhotos, total: allPhotos.length, href: null };
+  const pagePhotos: OpenedPhotos = { title: SECTION_NAME.page, sub: rows.page?.line ?? '', urls: allPhotos, total: allPhotos.length, href: null, group: PAGE_GROUP };
   const pageDoor: Door = uploadFacts ? { kind: 'upload', facts: uploadFacts } : { kind: 'link', label: 'Add photos', href: '#gallery-media', icon: Images };
   const onMyPage = (
     <PortfolioSection
@@ -220,14 +243,14 @@ export function CollectionsList({
       id={id}
       title={SECTION_NAME[id]}
       countLabel={count}
-      rise={riseOf(count ?? empty, albumsRise(id, albums), { title: id === 'cards' ? 'Your service cards' : 'Every event album', line: 'Its own screen', href })}
+      rise={riseOf(count ?? empty, albumsRise(id, albums, id === 'cards' ? 'service' : 'event'), { title: id === 'cards' ? 'Your service cards' : 'Every event album', line: 'Its own screen', href })}
     >
       {albums === null || albums.length === 0 ? (
         <EmptyRail id={id} line={empty} door={door} icon={icon} unread={albums === null} />
       ) : (
         <Rail data={id}>
           {albums.map((a) => (
-            <Tile key={a.key} name={a.title} sub={a.unlisted ? TOP_UP_WORDS.unlisted : a.line} photo={a.urls[0] ?? null} icon={icon} open={openPhotos(`${id}:${a.key}`, albumPhotos(a))} data={id} />
+            <Tile key={a.key} name={a.title} sub={a.unlisted ? TOP_UP_WORDS.unlisted : a.line} photo={a.urls[0] ?? null} icon={icon} open={openPhotos(`${id}:${a.key}`, albumPhotos(a, id === 'cards' ? 'service' : 'event'))} data={id} />
           ))}
         </Rail>
       )}
@@ -263,7 +286,7 @@ export function CollectionsList({
         rise={riseOf(
           rows.instagram?.line,
           ig?.connected && instagramPhotos.length > 0 ? (
-            <PhotoGrid photos={{ title: SECTION_NAME.instagram, sub: rows.instagram?.line ?? '', urls: instagramPhotos, total: instagramPhotos.length, href: null }} data="instagram" />
+            <PhotoGrid photos={{ title: SECTION_NAME.instagram, sub: rows.instagram?.line ?? '', urls: instagramPhotos, total: instagramPhotos.length, href: null, group: 'instagram' }} data="instagram" />
           ) : null,
         )}
       >
@@ -274,7 +297,7 @@ export function CollectionsList({
                 key={`${i}-${u}`}
                 name=""
                 photo={u}
-                open={openPhotos('instagram', { title: SECTION_NAME.instagram, sub: rows.instagram?.line ?? '', urls: instagramPhotos, total: instagramPhotos.length, href: null })}
+                open={openPhotos('instagram', { title: SECTION_NAME.instagram, sub: rows.instagram?.line ?? '', urls: instagramPhotos, total: instagramPhotos.length, href: null, group: 'instagram' })}
                 data="instagram"
               />
             ))}
@@ -300,7 +323,7 @@ export function CollectionsList({
         id="moodboard"
         title={SECTION_NAME.moodboard}
         countLabel={moodboard && moodboard.looks > 0 ? n(moodboard.looks, 'set', 'sets') : null}
-        rise={riseOf(moodboard && moodboard.looks > 0 ? n(moodboard.looks, 'set', 'sets') : null, albumsRise('moodboard', Array.isArray(looks) ? looks : null), {
+        rise={riseOf(moodboard && moodboard.looks > 0 ? n(moodboard.looks, 'set', 'sets') : null, albumsRise('moodboard', Array.isArray(looks) ? looks : null, 'inspiration'), {
           title: INSPIRATION_LIBRARY_ROW.label,
           line: 'Its own screen',
           href: INSPIRATION_LIBRARY_HREF,
@@ -317,7 +340,7 @@ export function CollectionsList({
         ) : (
           <Rail data="moodboard">
             {looks.map((a) => (
-              <Tile key={a.key} name={a.title} sub={a.line} photo={a.urls[0] ?? null} icon={ic(Palette)} open={openPhotos(`inspiration:${a.key}`, albumPhotos(a))} data="moodboard" />
+              <Tile key={a.key} name={a.title} sub={a.line} photo={a.urls[0] ?? null} icon={ic(Palette)} open={openPhotos(`inspiration:${a.key}`, albumPhotos(a, 'inspiration'))} data="moodboard" />
             ))}
             {libraryOpen ? <AddTile door={libraryDoor} data="moodboard" /> : null}
           </Rail>
@@ -424,7 +447,7 @@ export function CollectionsList({
   );
   const openAlbum = (a: RowAlbum) => (origin: HTMLElement | null) => {
     void recordAlbumOpen(vendorId, a.kind, a.key);
-    setOpen({ kind: 'photos', key: `${a.kind}:${a.key}`, photos: a.album ? albumPhotos(a.album) : pagePhotos, origin });
+    setOpen({ kind: 'photos', key: `${a.kind}:${a.key}`, photos: a.album ? albumPhotos(a.album, a.kind) : pagePhotos, origin });
   };
   const needle = words.trim().toLowerCase();
   const hit = (...texts: (string | null | undefined)[]) => !needle || texts.some((t) => (t ?? '').toLowerCase().includes(needle));
@@ -491,7 +514,7 @@ export function CollectionsList({
   useEffect(() => {
     onNothing?.(nothing);
   }, [nothing, onNothing]);
-  const allAlbums = everyAlbum.filter((a) => a.album).map((a) => ({ key: `${a.kind}:${a.key}`, ...albumPhotos(a.album!) }));
+  const allAlbums = everyAlbum.filter((a) => a.album).map((a) => ({ key: `${a.kind}:${a.key}`, ...albumPhotos(a.album!, a.kind) }));
 
   return (
     <div ref={rootRef} className="pb-2" data-collections-list="" data-tour="collections-list" data-portfolio-nothing={nothing ? '' : undefined}>
@@ -591,10 +614,19 @@ export function CollectionsList({
         </RiseScreen>
       ) : null}
       {way === 'all' ? (
-        <RiseScreen title="All albums" line={n(everyAlbum.length, 'album', 'albums')} onClose={() => setWay(null)} data="portfolio-way-all">
+        <RiseScreen
+          title="All albums"
+          line={n(everyAlbum.length, 'album', 'albums')}
+          onClose={() => {
+            setWay(null);
+            setSelectOnOpen(false);
+          }}
+          data="portfolio-way-all"
+        >
           <div className="pb-6" data-portfolio-way-open="all">
             <WayBody>
-              {sections.page}
+              {/* ✋ ⚙ › Select photos starts the page gallery's grid in select mode — the photos most often moved or deleted. */}
+              <SelectOnOpenContext.Provider value={selectOnOpen}>{sections.page}</SelectOnOpenContext.Provider>
               {sections.instagram}
               {allAlbums.length > 0 ? (
                 <div className="pt-5">

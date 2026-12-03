@@ -100,6 +100,8 @@ export default async function YourCollectionsPage({
         // device's picker in place (owner 11 Nov "c. yes"), priced exactly as the uploader below would.
         albumStats={d.albumStats}
         placesUnread={d.placesUnread}
+        // ✋ Long-press select: each photo's stored ref, the photos filed into a client's files, the groups to move to.
+        select={d.select}
         chats={{ targets: chatsAnswer.status === 'ok' ? chatsAnswer.targets : null, share: offerServiceInterest }}
         uploadFacts={{ vendorProfileId: d.vendorId, storedRefs: d.portfolioRefs }}
         gallery={

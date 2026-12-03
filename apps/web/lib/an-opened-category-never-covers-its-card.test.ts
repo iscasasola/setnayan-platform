@@ -21,7 +21,6 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from '@/lib/strip-comments';
 import {
-  CAT_HEAD_VAR,
   MAX_RELANDS,
   PIN_LANDING_ATTR,
   STICK_LINE_VAR,
@@ -32,8 +31,8 @@ import {
 import { pinRoomShortfall } from '@/lib/pin-room';
 
 const read = (p: string) => stripComments(readFileSync(join(__dirname, '..', p), 'utf8'));
-const BENCH = read('app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx');
-const SHELL = read('app/dashboard/[eventId]/vendors/_components/services-takeover.tsx');
+// Owner 3 Dec 2026: retire the old bench — its opened categories (rows 2 and 3) left with it; Find and My list open
+// no category in place. Rows 1, 1b, 4 and 5 hold shared pieces (the landing hold, the top bar, the room, the lab).
 const LAB = readFileSync(join(__dirname, '..', 'app/dev/suppliers-lab/lab-stage.tsx'), 'utf8');
 
 /** The smallest DOM `holdLandingLine` touches: a root with a style, the window's listeners, a MutationObserver. */
@@ -123,43 +122,6 @@ test('1b · the top bar does not answer the page’s own landing', () => {
   assert.ok(landing < step.indexOf('setHidden('), 'the bar moves before it asks whether the page is landing');
   assert.equal(offTheLine(110, 109), false, 'a pixel is on the line');
   assert.equal(offTheLine(113, 109), true, 'four pixels low is off it (WebKit after a fold above)');
-});
-
-test('2 · the bench’s landing holds its line on the takeover root, and lets go on cleanup', () => {
-  const land = BENCH.slice(BENCH.indexOf('const [landing, setLanding]'), BENCH.indexOf('}, [landing]);'));
-  assert.ok(land.length > 0, 'the landing effect is gone');
-  assert.match(
-    land,
-    /const release = holdLandingLine\(benchRef\.current\?\.closest<HTMLElement>\('\[data-budget-build-takeover\]'\) \?\? null, land, \{\s*row,\s*holder: benchRef\.current,\s*\}\);/,
-    'the landing aims once and never looks at the line again — the 2026-10-29 cover',
-  );
-  assert.match(land, /return \(\) => \{[\s\S]*release\(\);[\s\S]*\}/, 'the hold outlives its landing — an old row is pulled back');
-  // The takeover root is the element that carries both the attribute and `--stick-h`.
-  assert.match(SHELL, /<section ref=\{rootRef\} data-budget-build-takeover=""/, 'the hold watches an element that does not own --stick-h');
-  assert.match(SHELL, /root\.style\.setProperty\('--stick-h'/, '--stick-h is no longer written on the takeover root');
-  assert.equal(STICK_LINE_VAR, '--stick-h');
-  // Each open head's height is measured onto its row.
-  assert.match(
-    BENCH,
-    /measureOpenHeads\(benchRef\.current, '\.cat\.open', ':scope > \.cat-head-row'\)/,
-    'the cards clear a head whose height nobody measured',
-  );
-});
-
-test('3 · the row lands ON the line; its body and cards clear the line plus their own head', () => {
-  assert.match(
-    SHELL,
-    /\.slcat \[id\^="sltile-"\]\{scroll-margin-top:var\(--stick-h,150px\)\}/,
-    'an opened row lands off the line — the head jumps a strip as the page moves',
-  );
-  assert.doesNotMatch(SHELL, /\[id\^="sltile-"\][^{]*\{scroll-margin-top:calc\(var\(--stick-h,150px\) \+ 14px\)/, 'the 14 px strip is back');
-  const cards = /\.cat\.open>\.cat-collapse>\.cat-body,[^{]*\.cat\.open \.cat-body :is\(\.vcw,\[id\]\)\{scroll-margin-top:calc\(var\(--stick-h,150px\) \+ var\((--[a-z-]+),0px\)\)\}/.exec(
-    SHELL,
-  );
-  assert.ok(cards, 'a card scrolled to inside an open category lands under its head');
-  assert.equal(cards[1], CAT_HEAD_VAR, 'the cards clear a head height nobody writes');
-  // The head pins where the row lands.
-  assert.match(BENCH, /\.cat\.open>\.cat-head-row\{position:sticky;top:var\(--stick-h,150px\)/, 'the head pins somewhere the row does not land');
 });
 
 test('4 · a page shorter than the screen still gets all the room it needs', () => {

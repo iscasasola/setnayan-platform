@@ -187,16 +187,27 @@ test('the editor seeds from it, and the couple can still override', async () => 
     'The precedence broke. The couple\'s own number must come FIRST, the ' +
       'venue\'s second, and the historical 20×30 last.',
   );
+  // 📐 PR B2: the note lives in the Room size sheet now (`room-size-sheet.tsx`) — the editor hands it the venue's size.
+  const sheet = readFileSync(
+    join(here, '..', 'app', 'dashboard', '[eventId]', 'seating', '_components', 'room-size-sheet.tsx'),
+    'utf8',
+  );
   assert.match(
     editor,
+    /suggested=\{suggestedRoomSize\}/,
+    'The editor no longer hands the venue\'s size to the Room size sheet, so the ' +
+      'couple is never told where the number came from.',
+  );
+  assert.match(
+    sheet,
     /Sized from/,
     'The couple is not told where the number came from. A room that silently ' +
       'resizes itself is alarming.',
   );
   // The note must stop claiming the venue's authorship once they change it.
   assert.match(
-    editor,
-    /venue\.width === suggestedRoomSize\.widthM/,
+    sheet,
+    /wM === suggested\.widthM && lM === suggested\.lengthM/,
     'The provenance note is shown unconditionally, so it keeps crediting the ' +
       'venue for a size the couple has since changed.',
   );

@@ -21,7 +21,7 @@ import { createClient } from '@/lib/supabase/server';
 // lib/schedule-seed.server.ts.
 import { seedDefaultChapters, seedNonWeddingRunOfShow } from '@/lib/schedule-seed.server';
 import { VENDOR_CATEGORY_LABEL, type VendorCategory } from '@/lib/vendors';
-import { isOnEveryChapter, pickedOf, whereChaptersFrom, whereNames } from '@/lib/supplier-where';
+import { VENUE_CATEGORIES, isOnEveryChapter, pickedOf, whereChaptersFrom, whereNames } from '@/lib/supplier-where';
 import {
   scheduleBlockLabelFor,
   SCHEDULE_BLOCK_TYPES,
@@ -708,6 +708,9 @@ export default async function CoupleSchedulePage({ params, searchParams }: Props
   /* 📋 Slice 8: a booked supplier on NO chapter yet is a dashed face on the chapters its trade usually serves
      (slice 2's "needs a chapter", `suggestedChapters`). A refused read draws no dashed face — never a wrong one. */
   const picking: Record<string, string[]> = {};
+  /** 🏛 The event's booked venues by shop name — Add a chapter's Venue and a chapter's Venue row offer them first
+   *  (Simplest Schedule, owner 3 Dec 2026). From the same trades read; refused → none offered, never a guessed one. */
+  const bookedVenues: string[] = [];
   if (taskSuppliers.length > 0) {
     const { data: cats, error: catsErr } = await supabase
       .from('event_vendors')
@@ -721,6 +724,7 @@ export default async function CoupleSchedulePage({ params, searchParams }: Props
       const cat = catOf.get(v.id) ?? null;
       v.trade = cat ? (VENDOR_CATEGORY_LABEL[cat as VendorCategory] ?? null) : null;
       v.everyChapter = isOnEveryChapter(null, cat);
+      if (cat && VENUE_CATEGORIES.has(cat)) bookedVenues.push(v.name);
     }
     if (!catsErr && chapterRead?.ok) {
       const trades = await readTradeChapters(supabase);
@@ -793,7 +797,8 @@ export default async function CoupleSchedulePage({ params, searchParams }: Props
                       .join(', ') || (m.responsible_party ?? ''),
                 }),
               ),
-            venues: [],
+            venues: bookedVenues,
+            release: canAnnounce ? scheduleRelease : null,
             tasks: taskRead?.ok ? taskRead.value : null,
             contacts: contactRead?.ok ? contactRead.value : null,
             who: { suppliers: taskSuppliers, people: peopleRead?.ok ? peopleRead.value : null },
@@ -1187,7 +1192,7 @@ export default async function CoupleSchedulePage({ params, searchParams }: Props
        SHOWS INSTANTLY, THEN REFRESHES"). Payment due dates carry `data-money`
        and are never kept (lib/last-seen). Not inside the Maker (`?maker=1`). */
     <LastSeenCapture page="schedule">
-    <section className={`sn-col sn-col-wide space-y-5${oneLine ? ' xl:max-w-[100rem]' : ''}`} data-schedule-page={oneLine ? '' : undefined}>
+    <section className={`sn-col sn-col-wide space-y-5${oneLine ? ' lg:max-w-none' : ''}`} data-schedule-page={oneLine ? '' : undefined}>
       {/* Inside the Maker, Details' own header names it; on its own page, the shared masthead. */}
       {inMaker ? null : <PageMasthead title="Schedule" />}
       {/* ✍️ One editor per part (owner 2026-11-21): the day below is held by one person at a time. */}
@@ -1209,7 +1214,7 @@ export default async function CoupleSchedulePage({ params, searchParams }: Props
 
       {suppliersUnread ? <ReadRefusedNotice what="your suppliers" partial className="mb-3" /> : null}
       {/* 📖 The chapters (owner 2026-11-01): a tapped chapter opens its page over the views — one place, this page. */}
-      <ChaptersFrame eventId={eventId} input={chaptersInput} dateLine={dateLine}>
+      <ChaptersFrame eventId={eventId} input={chaptersInput} dateLine={dateLine} initialView={active}>
       {oneLine ? (
         /* 📅 THE SCHEDULE PAGE (owner 2026-10-31, live iPhone: *"so many upper space not used"*; frames 19 · 19b · 20 —
            drawn under Suppliers › Booked until 2026-11-02): ONE line — the view ▾ · the day's tools · 🔊 — then the date
@@ -1238,7 +1243,9 @@ export default async function CoupleSchedulePage({ params, searchParams }: Props
           }}
           announce={
             canAnnounce ? (
-              <AnnounceButton eventId={eventId} isEventDay={isEventDay} recent={recentAnnouncements} round release={scheduleRelease} />
+              /* 📣 Release has its own sheet now (people column · ⚙), no longer through Announce (Simplest Schedule).
+                 Where no chapters are drawn (a trip, a failed read) Announce keeps it. */
+              <AnnounceButton eventId={eventId} isEventDay={isEventDay} recent={recentAnnouncements} round release={chaptersInput?.measured ? null : scheduleRelease} />
             ) : null
           }
           share={shareSchedule}
@@ -1323,10 +1330,22 @@ export default async function CoupleSchedulePage({ params, searchParams }: Props
 }
 
 /** The chapters' host around the page's views — or the views alone where none are drawn (the Maker, a trip). */
-function ChaptersFrame({ eventId, input, dateLine, children }: { eventId: string; input: ChaptersInput | null; dateLine: string; children: ReactNode }) {
+function ChaptersFrame({
+  eventId,
+  input,
+  dateLine,
+  initialView,
+  children,
+}: {
+  eventId: string;
+  input: ChaptersInput | null;
+  dateLine: string;
+  initialView: 'event-day' | 'preparation';
+  children: ReactNode;
+}) {
   if (!input) return <>{children}</>;
   return (
-    <ChaptersHost eventId={eventId} input={input} dateLine={dateLine}>
+    <ChaptersHost eventId={eventId} input={input} dateLine={dateLine} initialView={initialView}>
       {children}
     </ChaptersHost>
   );

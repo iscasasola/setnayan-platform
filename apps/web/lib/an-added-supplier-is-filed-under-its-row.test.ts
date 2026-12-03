@@ -220,14 +220,11 @@ test('6 · every add path posts the row, and both add actions write the checked 
   assert.match(modal, /<input type="hidden" name="category_key" value=\{filedUnder\.tile\} \/>/, 'the sheet’s own add drops the row');
   assert.match(modal, /homeTile === openedFrom\s*\?\s*\{ category, tile: tile \?\? null \}/, 'an untouched sheet no longer posts the row it was opened from');
 
-  // The bench hands every add its row, and builds the dropdown one entry per row.
-  const bench = strip(readFileSync(join(process.cwd(), 'app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx'), 'utf8'));
-  const opens = bench.match(/setManual\(\{[^}]*\}\)/g) ?? [];
-  assert.ok(opens.length >= 4, `only ${opens.length} ways to open an add`);
-  for (const o of opens) assert.match(o, /tile: [\w.]+\.tile/, `an add opens without its row: ${o}`);
-  assert.match(bench, /categories=\{addOwnCategoriesFromRows\(benchRows\)\}/, 'the walk’s dropdown is not built one entry per row');
-  assert.match(bench, /<AddYourOwnWalk[\s\S]{0,200}tile=\{manual\.tile\}/, 'the walk opens without its row');
-  assert.match(bench, /<NewManualVendorModal\s+eventId=\{eventId\}\s+category=\{manual\.category\}\s+tile=\{manual\.tile\}/, 'the sheet opens without its row');
-  // After the add, the page lands on the ROW it went under, not the first row sharing its category.
-  assert.match(bench, /outcome\.tile\s*\?\s*benchRows\.find\(\(r\) => r\.t\.tile === outcome\.tile\)/);
+  // Owner 3 Dec 2026: retire the old bench — Find opens the add with its row, and the page builds the dropdown one
+  // entry per row. (The bench's "land on the row it went under" left with the bench: Find has no rows to land on.)
+  const find = strip(readFileSync(join(process.cwd(), 'app/dashboard/[eventId]/vendors/_components/find-grid.tsx'), 'utf8'));
+  assert.match(find, /<AddYourOwnWalk[\s\S]{0,400}tile=\{tile \?\? addOwn\.categories\[0\]\?\.tile \?\? null\}/, 'the walk opens without its row');
+  assert.match(find, /categories=\{addOwn\.categories\}/, 'the walk’s dropdown is not the page’s list of rows');
+  const page = strip(readFileSync(join(process.cwd(), 'app/dashboard/[eventId]/vendors/page.tsx'), 'utf8'));
+  assert.match(page, /categories: addOwnCategoriesFromRows\(/, 'the walk’s dropdown is not built one entry per row');
 });

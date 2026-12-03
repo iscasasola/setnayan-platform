@@ -99,6 +99,12 @@ export type PickMenuProps = {
   /** ⬆ Open the list above the button whenever it fits there (admin reorg v10: dropdowns in a phone sheet open
    *  upward, toward the thumb). Absent = below when it fits, as before. */
   opensUp?: boolean;
+  /**
+   * 🌫 DIM AND LOCK THE PAGE while the list is open (owner 24 Nov 2026, rule K3: *"anything on top dims, blurs and locks
+   * what is behind"*) — the one backdrop (`OverlayBackdrop`) under the list; a press on it closes the list and nothing
+   * behind is pressed. Opt-in screen by screen (the Schedule first, 3 Dec); absent → the list is as it was.
+   */
+  dim?: boolean;
   /** What the control is, for a screen reader ("This stage's menu"). */
   label: string;
   /** The option shown on the button. */

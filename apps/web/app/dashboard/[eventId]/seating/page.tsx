@@ -43,7 +43,7 @@ import { seatShortName } from '@/lib/seat-list-drop';
 import { seatPlanDryRun } from '@/lib/seat-plan-dry-run';
 import { dryRunView, stillUnseated, type DryRunView } from '@/lib/seat-plan-api';
 import { tableDisplayNames } from '@/lib/table-auto-name';
-import { PASSED_AWAY, REPRESENTED_BY, REQUEST_ENTRY_SOURCE, SIDE_ORDER, computeGuestStats, countsTowardEvent, headcountForBasis } from '@/lib/guests';
+import { PASSED_AWAY, REPRESENTED_BY, REQUEST_ENTRY_SOURCE, SIDE_ORDER, computeGuestStats, countsTowardEvent, guestRoleLabel, headcountForBasis } from '@/lib/guests';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { peopleLabels } from '@/lib/details-your-event';
 import type { SeatingDetailsShell, SeatingGuest, SeatingGroup } from './_components/seating-editor';
@@ -261,6 +261,9 @@ export default async function SeatingPage({ params, searchParams }: Props) {
       seat_placed_by: seatPlacedBy(seat?.placed_by),
       seat_placed_at: seat?.placed_at ?? null,
       role: g.role,
+      // 🪑 People step: the role in this couple's own words (`guestRoleLabel`), built here so the editor's chunk never
+      // imports the role-word modules (the bundle note in lib/role-seating-labels.ts).
+      role_label: guestRoleLabel(g.role, roleNames),
       group_category: g.group_category,
       meal_preference: g.meal_preference,
       dietary_restrictions: g.dietary_restrictions,

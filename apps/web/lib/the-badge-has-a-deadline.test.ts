@@ -136,8 +136,8 @@ const BADGE_SITE_BILL: ReadonlyMap<string, { count: number; why: string }> = new
     { count: 1, why: 'Feeds resolveVendorDisplayName only — SavedVendorCard has no verified field, no badge renders here.' },
   ],
   [
-    'app/dashboard/[eventId]/vendors/_actions/bench-marketplace-search.ts',
-    { count: 1, why: 'Feeds resolveVendorDisplayName only — the returned row carries no verified field. (Its isVendorNameRevealed logo gate left 2026-11-17 with ruling (15).)' },
+    'lib/market-shop-names.server.ts',
+    { count: 1, why: 'Feeds resolveVendorDisplayName only — the returned row carries no verified field. (Moved out of bench-marketplace-search.ts 3 Dec 2026 so Find shares it; its isVendorNameRevealed logo gate left 2026-11-17 with ruling (15).)' },
   ],
   [
     'app/dashboard/[eventId]/vendors/_actions/category-search.ts',

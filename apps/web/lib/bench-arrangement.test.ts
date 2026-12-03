@@ -254,45 +254,7 @@ test('the note names the lens Reset would give the rail back to', () => {
 // the kind of mistake that type-checks, passes every test above, and is only
 // visible to a couple who lost work.
 
-test('the bench applies the arrangement to the SORTED rail, and the sink stays last', async () => {
-  const { readFileSync } = await import('node:fs');
-  const { join } = await import('node:path');
-  const { stripComments } = await import('@/lib/strip-comments');
-
-  const WEB = join(import.meta.dirname, '..');
-  const BENCH = 'app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx';
-  const src = stripComments(readFileSync(join(WEB, BENCH), 'utf8'));
-  assert.ok(src.length > 60_000, `the bench read as ${src.length} chars — the scan is not reading it`);
-
-  // lens → the couple's own hand → sink. Composing the other way round lets the
-  // sort overwrite the order the couple set by hand, which is the whole feature
-  // silently not working.
-  assert.match(
-    src,
-    // 🔖 20 Nov · saved-first (`lib/saved-first.ts`) is a stable partition over the lens's answer, before the hand —
-    // the couple's pins still win over it. Allowed between the two, nothing else.
-    /applyBenchArrangement\(\s*(?:savedFirst\(\s*)?sortWithReasons\(/,
-    'the arrangement is no longer applied to the sorted rail',
-  );
-  // 2026-09-11 · H5 — there are now TWO sinks, and BOTH still run over the
-  // arranged rail, after it: the HARD tier ("Not available on your date")
-  // takes its cards out of `arrangedRail` first, and the SOFT tier partitions
-  // what that leaves. The claim this guards — the couple's hand is applied
-  // before any sink, never after — is unchanged; only the composition grew.
-  assert.match(
-    src,
-    /sinkUnavailable\(\s*arrangedRail,/,
-    'the hard date sink no longer runs over the arranged rail',
-  );
-  assert.match(
-    src,
-    /partitionByBuildFit\(\s*availability\.available,/,
-    'the soft date sink no longer runs over what the hard sink left of the arranged rail',
-  );
-  // The drop index is measured against what is ON SCREEN. Measuring it against
-  // the unsorted list would drop cards in the wrong slot for every lens but one.
-  assert.match(src, /const railOrder = rail\.fits\.map/, 'the drop index lost its reference order');
-});
+// Owner 3 Dec 2026: retire the old bench — the rail this arranged left with it; My list draws no hand-moved rail.
 
 test('Reset reaches ONE category, and a save replaces rather than merges', async () => {
   const { readFileSync } = await import('node:fs');

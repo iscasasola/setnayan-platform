@@ -84,10 +84,13 @@ test('the couple page reads the ONE truth — not the blocks-only read that call
   const server = src('lib', 'calendar-truth.server.ts');
   assert.match(server, /service_cards_unbookable_on/, "the lock's own refusal");
   assert.match(server, /vendor_schedule_pools/, 'a calendar exists = a schedule pool');
-  for (const f of [
-    ['app', 'dashboard', '[eventId]', 'vendors', '_components', 'shortlist-categories.tsx'],
-    ['app', 'dashboard', '[eventId]', 'vendors', '_components', 'vendor-quickview-inspector.tsx'],
-  ]) {
-    assert.match(src(...f), /dateFit === 'not_set'[\s\S]{0,400}DATE_FIT_WORDS\.not_set/, `${f.at(-1)} says "not set"`);
+  // Owner 3 Dec 2026: retire the old bench — its card and quick view (which printed "Not set") left with it. My list
+  // says a supplier is taken only through the card's own predicate (`isUnavailableOnDate`, which reads the same fit)
+  // and never calls a day free.
+  const list = src('lib', 'my-list.ts');
+  assert.match(list, /isUnavailableOnDate\(true, v\)/, 'My list’s "taken" is not the card’s own predicate');
+  assert.match(src('lib', 'bench-card-actions.ts'), /vendor\.dateFit === 'booked'/, 'the predicate no longer reads the one fit');
+  for (const f of [['lib', 'my-list.ts'], ['app', 'dashboard', '[eventId]', 'vendors', '_components', 'my-list.tsx']]) {
+    assert.doesNotMatch(src(...f), /DATE_FIT_WORDS\.free|'Free'/, `${f.at(-1)} calls a day free`);
   }
 });

@@ -56,7 +56,8 @@ const keys = (xs: NoticeFacts[]) => xs.map((x) => x.key);
 test('at most two at the top, in priority order; the rest wait behind "N more"', () => {
   const a = arrange([ask, todo, oldNews, newNews, block, live], { hasTop: true, hasEnd: true });
   assert.deepEqual(keys(a.top), ['live', 'block']);
-  assert.deepEqual(keys(a.more), ['new', 'old', 'todo', 'ask']);
+  assert.deepEqual(keys(a.more), ['new', 'old', 'todo']);
+  assert.deepEqual(keys(a.float), ['ask'], 'the ask floats');
 });
 
 test('news is newest first', () => {
@@ -69,9 +70,14 @@ test('only one live notice takes the top', () => {
   assert.deepEqual(keys(a.more), ['live2']);
 });
 
-test('an ask never takes the top while anything else waits — and does when it is alone', () => {
-  assert.deepEqual(keys(arrange([ask, newNews], { hasTop: true, hasEnd: false }).top), ['new']);
-  assert.deepEqual(keys(arrange([ask], { hasTop: true, hasEnd: false }).top), ['ask']);
+test('an ask never takes the top, the end or the tray — it floats (owner, 3 Dec 2026), alone or not', () => {
+  for (const open of [[ask, newNews], [ask], [ask, live, offer]]) {
+    for (const opts of [{ hasTop: true, hasEnd: true }, { hasTop: false, hasEnd: false }, { hasTop: true, hasEnd: false, guest: true }]) {
+      const a = arrange(open, opts);
+      assert.ok(![...a.top, ...a.end, ...a.more].includes(ask), 'an alerts ask was placed in the page');
+      assert.deepEqual(keys(a.float), ['ask']);
+    }
+  }
 });
 
 test('one offer at the end of the page; a second waits', () => {
@@ -83,7 +89,8 @@ test('one offer at the end of the page; a second waits', () => {
 test('a guest page holds one line', () => {
   const a = arrange([newNews, ask], { hasTop: true, hasEnd: false, guest: true });
   assert.deepEqual(keys(a.top), ['new']);
-  assert.deepEqual(keys(a.more), ['ask']);
+  assert.deepEqual(keys(a.more), []);
+  assert.deepEqual(keys(a.float), ['ask']);
 });
 
 test('a page with no slot sends everything to the tray', () => {

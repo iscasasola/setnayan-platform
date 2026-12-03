@@ -16,7 +16,7 @@ const CSS = readFileSync(join(WEB, 'app/globals.css'), 'utf8');
 const place = /const FLOATING_NOTICE_PLACE =\s*'([^']+)'/.exec(NOTICE)?.[1] ?? '';
 
 test('the flow wrapper is the fixed floating place', () => {
-  assert.match(NOTICE, /<div data-app-chrome="" data-stale-tab-notice="" className=\{FLOATING_NOTICE_PLACE\}>/);
+  assert.match(NOTICE, /<div\s+data-app-chrome=""\s+data-stale-tab-notice=""\s+className=\{FLOATING_NOTICE_PLACE\}/);
   assert.match(place, /(?:^|\s)fixed(?:\s|$)/, 'the notice wrapper is not fixed — it would push the page down');
   assert.match(place, /top-\[calc\(\d+px\+env\(safe-area-inset-top\)\)\]/, 'it does not stand under the safe area');
   assert.match(place, /pl-\[max\(1rem,var\(--sn-safe-l\)\)\] pr-\[max\(1rem,var\(--sn-safe-r\)\)\]/, 'lost the 16 px gutters that clear the side insets');

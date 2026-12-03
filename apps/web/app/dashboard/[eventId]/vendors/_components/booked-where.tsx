@@ -46,7 +46,7 @@ import { BookedStandInCtx } from './booked-stand-ins';
  * 📍 THE ONE WRITE — `set_supplier_where`, on the host's own session (no server action: the database gates on the host,
  * writes the chapters, and tells a booked supplier of a change in the same statement, so nothing can skip the notice).
  */
-async function saveWhere(args: { vendorId: string; blockIds: string[]; coveredGroup: string | null }): Promise<SetWhereResult> {
+export async function saveWhere(args: { vendorId: string; blockIds: string[]; coveredGroup: string | null }): Promise<SetWhereResult> {
   const { data, error } = await createClient().rpc('set_supplier_where', {
     p_vendor_id: args.vendorId,
     p_block_ids: args.blockIds,

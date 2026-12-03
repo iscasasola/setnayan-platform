@@ -1,0 +1,87 @@
+/* ✋ LONG-PRESS SELECT (owner 3 Dec 2026, "Approve all" on `prototypes/long_press_select_2026-12-03/`) — the ONE look of
+   select mode, in its own file (loaded by the dashboard, supplier and /dev layouts, where every selecting screen lives) so the shared
+   stylesheet stays in budget — the look of select mode on the event Memories grid, the Library wall and the supplier Portfolio (`use-photo-select.ts`,
+   `photo-select-bar.tsx`). A held tile presses in (Tap), a picked one sits in at .86 with the small radius and wears the
+   accent tick (Quick, Settle); the hold ring fills over the hold by two halves turning — transform only, and still under
+   reduced motion. Nothing here touches `user-select` or the touch callout: R1 stays whole. */
+[data-select-id] .sn-pick-ph {
+  transition: transform var(--sn-m-tap) var(--sn-m-settle);
+}
+[data-select-id][data-holding] .sn-pick-ph {
+  transform: scale(0.94);
+  border-radius: var(--m-r-sm);
+}
+[data-select-id][data-picked] .sn-pick-ph {
+  transform: scale(0.86);
+  border-radius: var(--m-r-sm);
+}
+.sn-pick-tick {
+  transition: transform var(--sn-m-quick) var(--sn-m-settle), opacity var(--sn-m-quick) var(--sn-m-settle);
+}
+@starting-style {
+  .sn-pick-tick {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+}
+.sn-pick-row {
+  transition: opacity var(--sn-m-quick) var(--sn-m-settle);
+}
+@starting-style {
+  .sn-pick-row {
+    opacity: 0;
+  }
+}
+.sn-pick-bar {
+  transition: transform var(--sn-m-move) var(--sn-m-settle);
+}
+.sn-pick-ring {
+  width: 26px;
+  height: 26px;
+  border-radius: var(--m-r-full);
+  background: rgb(var(--color-cream) / 0.7);
+  -webkit-mask: radial-gradient(circle, transparent 8px, currentColor 9px);
+  mask: radial-gradient(circle, transparent 8px, currentColor 9px);
+}
+.sn-pick-ring > span {
+  position: absolute;
+  inset: 0;
+}
+.sn-pick-ring-r {
+  clip-path: inset(0 0 0 50%);
+}
+.sn-pick-ring-l {
+  clip-path: inset(0 50% 0 0);
+}
+.sn-pick-ring i {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--m-r-full);
+  transform: rotate(0deg);
+}
+.sn-pick-ring-r i {
+  background: linear-gradient(to right, rgb(var(--sn-accent)) 50%, transparent 50%);
+  animation: sn-pick-sweep calc(var(--sn-hold) / 2) linear both;
+}
+.sn-pick-ring-l i {
+  background: linear-gradient(to right, transparent 50%, rgb(var(--sn-accent)) 50%);
+  animation: sn-pick-sweep calc(var(--sn-hold) / 2) linear both;
+  animation-delay: calc(var(--sn-hold) / 2);
+}
+@keyframes sn-pick-sweep {
+  to {
+    transform: rotate(180deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sn-pick-ring i {
+    animation: none;
+    transform: rotate(180deg);
+  }
+  [data-select-id] .sn-pick-ph,
+  .sn-pick-tick,
+  .sn-pick-row,
+  .sn-pick-bar {
+    transition: none;
+  }
+}

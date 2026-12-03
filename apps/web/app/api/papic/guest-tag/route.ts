@@ -18,8 +18,10 @@ import { parsePapicTagScan } from '@/lib/papic-tag';
 export const runtime = 'nodejs';
 
 export async function POST(req: Request) {
-  const session = await readGuestSession();
-  if (!session) {
+  // 🐛 (owner bug 2026-12-03): the camera names its event; a pass for another event is not this guest here.
+  const askedEvent = new URL(req.url).searchParams.get('event');
+  const session = await readGuestSession(askedEvent ? { eventId: askedEvent } : undefined);
+  if (!session || (askedEvent && session.event_id !== askedEvent)) {
     return NextResponse.json({ ok: false, error: 'no_session' }, { status: 401 });
   }
 

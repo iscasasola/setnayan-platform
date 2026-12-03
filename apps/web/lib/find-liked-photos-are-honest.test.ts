@@ -36,11 +36,5 @@ test("a liked photo opens its OWN card, never the shop's other saved card", () =
   assert.equal(likedCardFor('svc-buffet', null), null);
 });
 
-test('Find routes the liked-photo door through likedCardFor with the photo\'s own card id', () => {
-  const src = stripComments(
-    readFileSync(join(process.cwd(), 'app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx'), 'utf8'),
-  );
-  assert.match(src, /card: likedCardFor\(p\.serviceId, /);
-  const cards = stripComments(readFileSync(join(process.cwd(), 'lib/bench-service-cards.ts'), 'utf8'));
-  assert.match(cards, /serviceId: row\.vendor_service_id,/, 'a bench card must carry its own id to be matched');
-});
+// Owner 3 Dec 2026: retire the old bench — it was the only caller of `FindLikedIdeas` and of `likedCardFor`'s door.
+// Find draws the inspiration strip (S2), not the liked-ideas row; reported to the controller, not asserted here.

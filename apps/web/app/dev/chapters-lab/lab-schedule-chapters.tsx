@@ -83,6 +83,8 @@ export function LabScheduleChapters({
         asks: asks === 'fail' ? null : asks ? LAB_ASKS : [],
         // 📋 Slice 8: a booked supplier that hasn't picked a chapter yet — a dashed face on the Ceremony (its trade's usual one).
         picking: empty || defaults ? {} : { '00000000-0000-4000-8000-0000000000c4': ['v-hmua'] },
+        // 📣 Release in its own sheet (Simplest Schedule) — a Pro event, not released yet; the lab writes nothing.
+        release: viewOnly ? null : { kind: 'ok', releasedAt: released ? '2026-12-01T10:00:00.000Z' : null, pro: !free, proHref: null },
       };
   if (!mounted) return null;
   return (

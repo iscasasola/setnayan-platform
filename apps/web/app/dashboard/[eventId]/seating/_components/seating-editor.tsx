@@ -72,7 +72,7 @@ import {
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useCloseOutside } from './close-outside';
-import { ContextDock, ShapeGlyph, ShapePicker, type DockEdge } from './seating-context-dock';
+import { ChairMark, ContextDock, ShapeGlyph, ShapePicker, styleWord, type DockEdge } from './seating-context-dock';
 import { DayOfEditingBanner } from './day-of-editing-banner';
 import { theDayIsOpenAt, theDayWhenKey, type TheDayInstants, type TheDayWhen } from '@/lib/event-clock';
 import {
@@ -99,7 +99,9 @@ import { ChosenRow, FormRows, SwitchRow, TypedRow } from '@/app/_components/form
 import { GUEST_SEAT_VIEWS, GUEST_SEAT_VIEW_LABEL, GUEST_SEAT_VIEW_SHORT, parseGuestSeatView, type GuestSeatView } from '@/lib/guest-seat-view';
 import { StatusLine } from '@/app/_components/status-line';
 import { Counter } from '@/app/_components/counter';
+import { canStepPartSize, keepPartInRoom, partHasLength, partSizeOf, partSizeWords, stepPartSize, type SizedPart } from '@/lib/seat-plan-part-size';
 import { seatCounter, seatStepWords } from '@/lib/seat-counter';
+import { maxSeatsOfType, squareCounter } from '@/lib/seat-plan-square';
 import {
   BOOTH_CATALOG,
   SIDE_COLORS,
@@ -164,6 +166,7 @@ import {
   effectiveCapacity,
   removedSeatSet,
   rotatePoint,
+  chairBackDeg,
   TABLE_TYPE_CATALOG,
   TABLE_TYPE_LABEL,
   shapeHintFor,
@@ -232,7 +235,6 @@ import {
   planMaxZoom,
   planPress,
   PLAN_ZOOM_MAX_FLOOR,
-  ROOM_PRESETS,
   seatAtChoices,
   seatPlanGuestSections,
   seatPlanHeadline,
@@ -264,6 +266,7 @@ import { SeatRoomLinkContext, type SeatRoomLink } from './seat-room-link';
 import { useSeatFloorWrites } from './seat-floor-writes';
 import { MoveGuestSheet, SeatToast, PeopleSheet, PhoneSeatPlanFoot, PhoneSeatPlanHead, PhoneTableDock, SeatPlanToolRounds, StudioSeatPlanHead, StudioSeatPlanTools } from './seat-plan-phone';
 import { Sheet } from '@/app/_components/sheet';
+import { RoomSizeSheet } from './room-size-sheet';
 import { SEAT_LIST_UNSEATED, SeatList, type SeatListGuest, type SeatListUnit } from './seat-list';
 import { KindMark } from './vip-mark';
 import type { RestoreSeat, SeatScope } from '@/lib/seat-plan-scope';
@@ -273,8 +276,10 @@ import {
   isSeatLockedRefusal,
   parseSeatCardLook,
   planSeatDrop,
+  seatAllDoneWords,
   seatDropRefusalWords,
   seatDropUnit,
+  type SeatAllPlan,
   type SeatCardLook,
   type SeatDropTarget,
 } from '@/lib/seat-list-drop';
@@ -321,16 +326,21 @@ const ARRANGE_FAILED_WORDS = 'Couldn’t make a plan. Nothing changed.';
 const CARD_LOOK_KEY = 'card-look:';
 const CARD_LOOK_STORE = 'seating:card-look';
 
+/** 🧭 How far a dropped table may slide to keep the walkway (the 2 Dec drawing's `settle(list, 1.5)`), metres. Further
+ *  than that, the drop is refused with the reason instead. */
+const SLIDE_MAX_M = 1.5;
+
 // The phone's Type ▾ groups the catalog by kind, in plain words.
 const TABLE_KIND_WORD: Record<TableShapeHint, string> = {
   round: 'Round',
+  square: 'Square',
   long_banquet: 'Long banquet',
   family_head: 'Family head',
   sweetheart: 'Sweetheart',
   serpentine: 'Serpentine',
 };
 
-// Room-size presets: ROOM_PRESETS (lib/seat-plan-details.ts) — the phone's status
+// Room-size presets: ROOM_PRESETS (lib/seat-plan-details.ts, picked in ./room-size-sheet.tsx) — the phone's status
 // line and the A3 print name the room from the same list.
 
 export type SeatingGuest = {
@@ -357,6 +367,8 @@ export type SeatingGuest = {
   seat_placed_at?: string | null;
   // Role taxonomy (0001) — drives the popup's "Role" picker tab via roleTier().
   role: string;
+  /** 🪑 The role in this couple's words ("Principal Sponsor", "Bride's Crew") — the People step's Role filter. */
+  role_label?: string | null;
   group_category: string;
   // Catering data (0001 RSVP) — surfaced on the picker rows + list view; the
   // caterer report aggregates it per table unit.
@@ -682,10 +694,12 @@ export function SeatingEditor({
     tablesBase,
     (
       state: EventTableRow[],
-      op: { type: 'delete'; id: string } | { type: 'chair'; id: string; seat: number; removed: boolean } | { type: 'kind'; id: string; kind: TableKind },
+      op: { type: 'delete'; id: string } | { type: 'chair'; id: string; seat: number; removed: boolean } | { type: 'kind'; id: string; kind: TableKind } | { type: 'capacity'; id: string; capacity: number },
     ) =>
       op.type === 'delete'
         ? state.filter((t) => t.table_id !== op.id)
+        : op.type === 'capacity'
+          ? state.map((t) => (t.table_id === op.id ? { ...t, capacity: op.capacity, removed_seats: [] } : t))
         : op.type === 'kind'
           ? state.map((t) => (t.table_id === op.id ? { ...t, table_kind: op.kind, is_vip: op.kind === 'vip' } : t))
           : state.map((t) => {
@@ -783,6 +797,15 @@ export function SeatingEditor({
     y: floorPlan.speakers_y,
   });
   const speakersSaved = useRef(speakers);
+  /* 📐 EVERY PART HAS A SIZE (Room step, owner 2 Dec "Yes, both"): the floor row's part sizes, metres or null (the
+     default footprint). Saved with the floor, only when changed here (`floorSizesSaved`, the speakers' pattern). Booths
+     and signs carry theirs on their own rows. */
+  const [floorSizes, setFloorSizes] = useState({
+    speakers: { w: floorPlan.speakers_width_m, l: floorPlan.speakers_length_m },
+    entrance: { w: floorPlan.entrance_width_m, l: null as number | null },
+    service: { w: floorPlan.service_entrance_width_m, l: null as number | null },
+  });
+  const floorSizesSaved = useRef(floorSizes);
   const [dance, setDance] = useState({
     enabled: floorPlan.dance_enabled,
     x: floorPlan.dance_x,
@@ -1051,6 +1074,12 @@ export function SeatingEditor({
   // seat-what-fits message after a group overflows a table.
   const [pickedGroupId, setPickedGroupId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  /** 📐 A notice that is a refusal (a part size that would cover a table): the Guests toast draws it as a failure, not a ✓. */
+  const [refusedNotice, setRefusedNotice] = useState<string | null>(null);
+  const sayRefused = (text: string) => {
+    setRefusedNotice(text);
+    setNotice(text);
+  };
   /* 🔔 The floor's own one-line results — "Table 2 added beside Table 1 · Undo", "8 guests seated at 2 tables · Undo"
      (owner 2026-11-20: one line with Undo, clear of the zoom). In Guests it is the thumb row's toast (`seatToast`). */
   const [floorNote, setFloorNote] = useState<{ text: string; undo: (() => void) | null } | null>(null);
@@ -1120,6 +1149,8 @@ export function SeatingEditor({
   const [dockOverflow, setDockOverflow] = useState(false);
   useOneOpen(dockOverflow, setDockOverflow); // one open at a time — lib/one-open.ts
   const [shapePickerOpen, setShapePickerOpen] = useState(false);
+  /** 🖼 The table whose style is open as pictures (Guests › Seats › Tables, the 2 Dec drawing's Style sheet). */
+  const [styleSheetFor, setStyleSheetFor] = useState<string | null>(null);
   const [previewType, setPreviewType] = useState<TableType | null>(null);
   const [degEdit, setDegEdit] = useState<string | null>(null);
   // The seat counter's last step — "Chair N removed." / "Chair N is back." with Undo (kind 12 status line; owner 2026-10-13).
@@ -1429,6 +1460,7 @@ export function SeatingEditor({
     () => new Map(groups.map((g) => [g.group_id, g.color])),
     [groups],
   );
+  const groupLabelById = useMemo(() => new Map(groups.map((g) => [g.group_id, g.label])), [groups]);
   const pickedGuest = pickedId ? guestsById.get(pickedId) ?? null : null;
   const pickedGroup = pickedGroupId ? groups.find((g) => g.group_id === pickedGroupId) ?? null : null;
   // Members the bulk-seat will move — everyone whose primary group is the
@@ -2730,9 +2762,14 @@ export function SeatingEditor({
 
   // Persist a final orientation exactly (1° granularity — unlike the ±15°
   // buttons, a continuous gesture may land on a fine angle via Shift).
-  const commitRotation = (tableId: string, deg: number) => {
+  const commitRotation = (tableId: string, deg: number, undoable = true, from?: number) => {
     if (!canEdit) return;
     const next = normDeg(deg);
+    // the angle Undo goes back to: a drag passes where it started (the live angle has already moved with the finger)
+    const was = from ?? (() => {
+      const row = tables.find((x) => x.table_id === tableId);
+      return row ? rotationOf(row) : null;
+    })();
     // § 1 root cause 4: only a legal angle persists. If the target angle would
     // collide with a non-joint neighbour, refuse it (revert to the stored angle)
     // — legal-joint partners are exempt so a chain-snapped joint still commits.
@@ -2765,6 +2802,12 @@ export function SeatingEditor({
           delete n[tableId];
           return n;
         });
+        return;
+      }
+      /* ↩ Undo takes the turn back (2 Dec 2026 drawing: "Undo takes back each change"), through the same write. */
+      if (undoable && was !== null && was !== next) {
+        const row = tables.find((x) => x.table_id === tableId);
+        pushUndo({ label: `${row ? nameOf(row) : 'The table'} turned`, undo: async () => turnRef.current.commitRotation(tableId, was, false) });
       }
     });
   };
@@ -2858,7 +2901,7 @@ export function SeatingEditor({
   };
 
   // Rotate a whole unit by a discrete step (the ±15° / Flip buttons).
-  const rotateGroupBy = (memberIds: string[], deltaDeg: number) => {
+  const rotateGroupBy = (memberIds: string[], deltaDeg: number, undoable = true) => {
     if (!canEdit || !deltaDeg) return;
     const rect = canvasRef.current?.getBoundingClientRect();
     if (!rect || rect.width === 0 || rect.height === 0) return;
@@ -2870,6 +2913,7 @@ export function SeatingEditor({
     }
     const { nextPos, nextRot } = applyGroupRotation(snap, deltaDeg);
     persistGroupTransform(nextPos, nextRot);
+    if (undoable) pushUndo({ label: 'The joined tables turned', undo: async () => turnRef.current.rotateGroupBy(memberIds, -deltaDeg, false) });
   };
 
   // Rotate a table by `delta` degrees (or to an absolute angle). Snaps to 15°,
@@ -2884,38 +2928,16 @@ export function SeatingEditor({
     }
     const base = absolute ? 0 : rotationOf(t);
     const next = ((Math.round((base + delta) / 15) * 15) % 360 + 360) % 360;
-    // § 1 root cause 4: refuse a single-table rotation with no room (joint-exempt).
-    const rectR = canvasRef.current?.getBoundingClientRect();
-    if (rectR && rectR.width > 0) {
-      const cur = positions[t.table_id] ?? defaultGrid(tables.indexOf(t), tables.length, !venueScaled);
-      if (rotationBlocked(t, cur.x, cur.y, next, rectR)) {
-        setNotice('No room to rotate that table there — move it to more open space first.');
-        return;
-      }
-    }
-    setRotById((m) => ({ ...m, [t.table_id]: next }));
-    const fd = new FormData();
-    fd.set('event_id', eventId);
-    fd.set('lock_id', lock.lockId ?? '');
-    fd.set('table_id', t.table_id);
-    fd.set('rotation_deg', String(next));
-    startTransition(async () => {
-      /* ↩ Not saved (said by runGated): the table turns back to its saved angle. */
-      if ((await runGated(() => updateTableRotation(fd))) === null) {
-        setRotById((m) => {
-          const n = { ...m };
-          delete n[t.table_id];
-          return n;
-        });
-      }
-    });
+    // One write for every single-table turn: the room check, the save, the put-back on a failure and the Undo.
+    commitRotation(t.table_id, next);
   };
 
   // Change a table's STYLE (long → round, etc.). Capacity resets to the new
   // shape and guests in chairs the new shape lacks are returned to the pool;
   // the notice reports how many. Optimistic so the shape flips instantly.
-  const changeStyle = (t: EventTableRow, newType: TableType) => {
+  const changeStyle = (t: EventTableRow, newType: TableType, undoable = true) => {
     if (!canEdit) return;
+    const oldType = t.table_type;
     if (newType === t.table_type) return;
     const fd = new FormData();
     fd.set('event_id', eventId);
@@ -2932,6 +2954,58 @@ export function SeatingEditor({
           ? `“${nameOf(t)}” is now a ${newLabel.toLowerCase()} — ${formatCount(res.unseated)} guest${res.unseated === 1 ? '' : 's'} in seats the new shape doesn’t have ${res.unseated === 1 ? 'was' : 'were'} returned to the unseated list.`
           : `“${nameOf(t)}” is now a ${newLabel.toLowerCase()}.`,
       );
+      /* ↩ Undo puts the old style back — when nobody lost a chair (a guest returned to the list is seated again by hand). */
+      if (undoable && res.unseated === 0) {
+        pushUndo({ label: `“${nameOf(t)}” is now a ${newLabel.toLowerCase()}`, undo: async () => turnRef.current.changeStyle({ ...t, table_type: newType }, oldType, false) });
+      }
+    });
+  };
+
+  /** The newest turn and style writers, for an Undo pressed after the plan has moved on (its closure holds stale tables). */
+  const turnRef = useRef({ commitRotation, rotateGroupBy, changeStyle });
+  turnRef.current = { commitRotation, rotateGroupBy, changeStyle };
+
+  // ⬛ A square's seat count (4–12) — saved through `updateTableType` with a capacity; guests whose chair goes away
+  //    move to a chair that stays (`planSquareResize`). A refusal or a failure is said, never a ✓.
+  const resizeSquare = (t: EventTableRow, seats: number) => {
+    if (!canEdit || t.table_type !== 'square') return;
+    /* 🧭 A bigger table keeps the walkway (2 Dec 2026 drawing): it slides to the nearest free spot close by, or the +
+       is refused with the reason. Fewer seats only ever shrink it. */
+    let slideTo: LocalPos | null = null;
+    const rectR = canvasRef.current?.getBoundingClientRect();
+    if (seats > t.capacity && venueScaled && pxPerMeter && rectR && rectR.width > 0) {
+      const idx = tables.indexOf(t);
+      const at = positions[t.table_id] ?? defaultGrid(idx, tables.length, !venueScaled);
+      const bigger = { ...t, capacity: seats };
+      const posFor = (o: EventTableRow, i: number) => positions[o.table_id] ?? defaultGrid(i, tables.length, !venueScaled);
+      if (overlapsAny(at.x, at.y, bigger, rectR, posFor)) {
+        const slid = nearestFree(at.x, at.y, bigger, rectR, posFor);
+        const farM = Math.hypot(((slid.x - at.x) / 100) * rectR.width, ((slid.y - at.y) / 100) * rectR.height) / pxPerMeter;
+        if (farM > SLIDE_MAX_M || overlapsAny(slid.x, slid.y, bigger, rectR, posFor)) {
+          setNotice('No room for a bigger table here. Move it to open space first.');
+          return;
+        }
+        slideTo = slid;
+      }
+    }
+    const fd = new FormData();
+    fd.set('event_id', eventId);
+    fd.set('lock_id', lock.lockId ?? '');
+    fd.set('table_id', t.table_id);
+    fd.set('table_type', 'square');
+    fd.set('capacity', String(seats));
+    startTransition(async () => {
+      /* The number and the chairs move AT the press; a refused save puts them back and says so. */
+      applyTableOpt({ type: 'capacity', id: t.table_id, capacity: seats });
+      const res = await runGated(() => updateTableType(fd)); // a failure says SEAT_PLAN_NOT_SAVED
+      if (!res) return;
+      if (saidLocked(res)) return;
+      if (slideTo) {
+        const to = slideTo;
+        setPositions((p) => ({ ...p, [t.table_id]: to }));
+        if ((await writeSpot(t.table_id, to)) === null) return;
+      }
+      setNotice(slideTo ? `“${nameOf(t)}” now seats ${formatCount(seats)} and slid over to keep the walkway.` : `“${nameOf(t)}” now seats ${formatCount(seats)}.`);
     });
   };
 
@@ -3052,11 +3126,21 @@ export function SeatingEditor({
       out.push({ id: 'cocktail', x: toPx(cocktail.x, 'w'), y: toPx(cocktail.y, 'h'), w: toPx(cocktail.w, 'w'), h: toPx(cocktail.h, 'h') });
     // Vendor booths are obstacles too — real metre footprint (sized room only).
     if (pxPerMeter) {
-      const bw = BOOTH_FOOTPRINT_M.w * pxPerMeter;
-      const bh = BOOTH_FOOTPRINT_M.d * pxPerMeter;
-      booths.forEach((b, i) =>
-        out.push({ id: `booth${i}`, x: toPx(b.x_pos, 'w'), y: toPx(b.y_pos, 'h'), w: bw, h: bh }),
-      );
+      // 📐 Each booth at ITS size (Room step): the stored metres, else `BOOTH_FOOTPRINT_M`.
+      booths.forEach((b, i) => {
+        const sz = partSizeOf('booth', { w: b.width_m, l: b.length_m });
+        out.push({ id: `booth${i}`, x: toPx(b.x_pos, 'w'), y: toPx(b.y_pos, 'h'), w: sz.w * pxPerMeter, h: sz.l * pxPerMeter });
+      });
+      // A SIZED sign or speakers is an obstacle too; unsized they stay the small place-anywhere markers they were.
+      if (speakers.enabled && floorSizes.speakers.w !== null) {
+        const sz = partSizeOf('speakers', floorSizes.speakers);
+        out.push({ id: 'speakers', x: toPx(speakers.x, 'w'), y: toPx(speakers.y, 'h'), w: sz.w * pxPerMeter, h: sz.l * pxPerMeter });
+      }
+      signs.forEach((sg) => {
+        if (sg.width_m == null) return;
+        const sz = partSizeOf('sign', { w: sg.width_m, l: sg.length_m });
+        out.push({ id: `sign-${sg.sign_id}`, x: toPx(sg.x_pos, 'w'), y: toPx(sg.y_pos, 'h'), w: sz.w * pxPerMeter, h: sz.l * pxPerMeter });
+      });
     }
     return out;
   };
@@ -3457,7 +3541,8 @@ export function SeatingEditor({
     // 🏪 A supplier spot's chip says its name on a tap (drawing § 5) — to look at, so no editing lock is needed.
     if (roomOnly && tap.kind === 'booth') nameSpot(tap.id);
     // 🏪 2D is the room: a booth a booked supplier runs opens their card — to look at it, so no editing lock is needed.
-    if (roomOnly && tap.kind === 'booth' && booths.some((b) => b.booth_id === tap.id && boothHasSupplier(b))) {
+    // While the Room step is being edited it is a part like any other: a tap selects it (size, move), its card one press on.
+    if (roomOnly && !roomPartsEditing && tap.kind === 'booth' && booths.some((b) => b.booth_id === tap.id && boothHasSupplier(b))) {
       clearSelection();
       setBoothCardId(tap.id);
       return;
@@ -4133,7 +4218,7 @@ export function SeatingEditor({
             persistGroupTransform(nextPos, nextRot);
           }
         } else {
-          commitRotation(rg.tableId, rg.latest);
+          commitRotation(rg.tableId, rg.latest, true, rg.startRot);
         }
       }
     }
@@ -4175,6 +4260,25 @@ export function SeatingEditor({
             .filter((o) => !memberSet.has(o.table_id))
             .map((o) => poseOfId(o.table_id));
           dropHit = firstDropViolation(movedPoses, others, zonesFor(rectWH), { gapPx: gapPxNow() });
+          /* 🧭 NEVER LEFT OVERLAPPING (2 Dec 2026 drawing, Tables: "a drag … slides to the nearest free spot, or is
+             refused with the reason"). One table dropped too close slides to the nearest spot that keeps the walkway —
+             when that is near (`SLIDE_MAX_M`) and the oracle passes it; otherwise the refusal below stands. A joined
+             set keeps the refusal: it moves as one. */
+          if (dropHit && moved.length === 1 && pxPerMeter) {
+            const idx = tables.findIndex((x) => x.table_id === d.id);
+            const t = tables[idx];
+            const at = t ? positions[d.id] ?? defaultGrid(idx, tables.length, !venueScaled) : null;
+            if (t && at) {
+              const posFor = (o: EventTableRow, i: number) => positions[o.table_id] ?? defaultGrid(i, tables.length, !venueScaled);
+              const slid = nearestFree(at.x, at.y, t, rectWH, posFor);
+              const farM = Math.hypot(((slid.x - at.x) / 100) * rectWH.width, ((slid.y - at.y) / 100) * rectWH.height) / pxPerMeter;
+              if (farM > 0 && farM <= SLIDE_MAX_M && !firstDropViolation([poseAt(t, slid.x, slid.y, rectWH)], others, zonesFor(rectWH), { gapPx: gapPxNow() })) {
+                setPositions((p) => ({ ...p, [d.id]: slid }));
+                setNotice(`${nameOf(t)} slid to the nearest free spot — tables keep the walkway.`);
+                dropHit = null;
+              }
+            }
+          }
         }
         if (dropHit) {
           // Invalid release → snap back to the drag-START pose AND name what it hit
@@ -4310,6 +4414,15 @@ export function SeatingEditor({
           });
           const otherZones = zonesFor(rectWH).filter((z) => z.id !== mz.id);
           zoneHit = zoneDropViolation(mz, tablePoses, otherZones, { gapPx: gapPxNow() });
+        } else if (venueScaled && rectM && rectM.width > 0 && (d.kind === 'booth' || d.kind === 'sign' || d.kind === 'speakers')) {
+          // 📐 A PART NEVER COVERS A TABLE (Room step): a booth, and a sized sign or speakers, are checked by the same
+          // oracle as the stage — against the tables only (parts may stand beside each other).
+          const pos =
+            d.kind === 'speakers' ? { x: speakers.x, y: speakers.y } : d.kind === 'booth' ? booths.find((b) => b.booth_id === d.id) : signs.find((x) => x.sign_id === d.id);
+          if (pos) {
+            const at = 'x_pos' in pos ? { x: pos.x_pos, y: pos.y_pos } : pos;
+            zoneHit = partCoversTable(d.kind, d.kind === 'speakers' ? null : d.id, at, null);
+          }
         }
         if (zoneHit) {
           // Invalid → return the marker to its drag-START centre + named refusal.
@@ -4318,6 +4431,9 @@ export function SeatingEditor({
             if (d.kind === 'stage') setStage((s) => ({ ...s, x: p.x, y: p.y }));
             else if (d.kind === 'dance') setDance((dz) => ({ ...dz, x: p.x, y: p.y }));
             else if (d.kind === 'cocktail') setCocktail((c) => ({ ...c, x: p.x, y: p.y }));
+            else if (d.kind === 'speakers') setSpeakers((sp) => ({ ...sp, x: p.x, y: p.y }));
+            else if (d.kind === 'booth') setBooths((bs) => bs.map((b) => (b.booth_id === d.id ? { ...b, x_pos: p.x, y_pos: p.y } : b)));
+            else if (d.kind === 'sign') setSigns((ss) => ss.map((x) => (x.sign_id === d.id ? { ...x, x_pos: p.x, y_pos: p.y } : x)));
           }
           showRejectDrop(zoneHit);
         } else {
@@ -4346,7 +4462,7 @@ export function SeatingEditor({
           );
         }
       }
-    } else if (d && !d.moved && roomOnly && d.kind === 'booth' && booths.some((b) => b.booth_id === d.id && boothHasSupplier(b))) {
+    } else if (d && !d.moved && roomOnly && !roomPartsEditing && d.kind === 'booth' && booths.some((b) => b.booth_id === d.id && boothHasSupplier(b))) {
       // 🏪 2D is the room: a booth a booked supplier runs opens their card (the 3D walk's), not the booth's dock.
       clearSelection();
       setBoothCardId(d.id);
@@ -4484,7 +4600,8 @@ export function SeatingEditor({
   // the couple taps it to choose which booth it is. Placement is the same
   // wall/free logic — only the type starts 'unassigned'. The picker opens
   // immediately so the next step is obvious.
-  const addBooth = () => {
+  /** 🍽 Buffet (Room step; controller ruling 2 Dec, no migration): a 'custom' booth labelled "Buffet". */
+  const addBooth = (preset?: { type: Exclude<BoothType, 'unassigned'>; label: string }) => {
     const p = venueScaled
       ? clampBoothToPerimeter(
           50,
@@ -4503,8 +4620,8 @@ export function SeatingEditor({
       {
         booth_id: id,
         event_id: eventId,
-        booth_type: 'unassigned',
-        label: 'New booth',
+        booth_type: preset?.type ?? 'unassigned',
+        label: preset?.label ?? 'New booth',
         x_pos: p.x,
         y_pos: p.y,
         sort_order: bs.length,
@@ -4599,6 +4716,9 @@ export function SeatingEditor({
         event_vendor_id: b.event_vendor_id ?? null,
         // Guest-facing "what this booth serves" copy for the 3D walk card.
         offerings: b.offerings ?? null,
+        // 📐 Its size (null = the default footprint).
+        width_m: b.width_m ?? null,
+        length_m: b.length_m ?? null,
       })),
     );
 
@@ -4612,6 +4732,8 @@ export function SeatingEditor({
         y_pos: s.y_pos,
         rotation_deg: s.rotation_deg,
         sort_order: i,
+        width_m: s.width_m ?? null,
+        length_m: s.length_m ?? null,
       })),
     );
   const addSign = () => {
@@ -4667,6 +4789,105 @@ export function SeatingEditor({
   const clearSelection = () => {
     setHighlightId(null);
     setSelMarker(null);
+  };
+  /* 📐 THE SIZE A PART IS STORED AT (null = its default footprint), and the one place a size changes. */
+  const storedPartSize = (kind: SizedPart, id: string | null): { w: number | null; l: number | null } => {
+    if (kind === 'booth') {
+      const b = booths.find((x) => x.booth_id === id);
+      return { w: b?.width_m ?? null, l: b?.length_m ?? null };
+    }
+    if (kind === 'sign') {
+      const sg = signs.find((x) => x.sign_id === id);
+      return { w: sg?.width_m ?? null, l: sg?.length_m ?? null };
+    }
+    return floorSizes[kind];
+  };
+  /** Would this part, at this spot and size, cover a table? The stage's oracle (`zoneDropViolation`), tables only.
+   *  Only parts with a length have a footprint: a door is part of the wall. */
+  const partCoversTable = (kind: SizedPart, id: string | null, at: { x: number; y: number }, size: { w: number; l: number } | null): DropHit | null => {
+    if (!pxPerMeter || !partHasLength(kind)) return null;
+    if (kind !== 'booth' && !size && storedPartSize(kind, id).w === null) return null; // an unsized sign / speakers
+    const rect = canvasRef.current?.getBoundingClientRect();
+    if (!rect || rect.width <= 0) return null;
+    const rectWH = { width: rect.width, height: rect.height };
+    const sz = size ?? partSizeOf(kind, storedPartSize(kind, id));
+    const zone: OracleZone = { id: `part-${kind}`, x: (at.x / 100) * rect.width, y: (at.y / 100) * rect.height, w: sz.w * pxPerMeter, h: sz.l * pxPerMeter };
+    const poses = tables.map((t, idx) => {
+      const p = positions[t.table_id] ?? defaultGrid(idx, tables.length, !venueScaled);
+      return poseAt(t, p.x, p.y, rectWH);
+    });
+    return zoneDropViolation(zone, poses, [], { gapPx: 0 });
+  };
+  const PART_WORD: Record<SizedPart, string> = { booth: 'booth', sign: 'sign', speakers: 'speakers', entrance: 'entrance', service: 'service door' };
+  /** One ½ m step on one side of the selected part — refused, with the table it would cover, when it would cover one. */
+  const resizePart = (kind: SizedPart, id: string | null, axis: 'w' | 'l', dir: 1 | -1) => {
+    if (!canEdit) return;
+    const cur = partSizeOf(kind, storedPartSize(kind, id));
+    if (!canStepPartSize(cur[axis], dir)) return;
+    const next = { ...cur, [axis]: stepPartSize(cur[axis], dir) };
+    const at =
+      kind === 'booth'
+        ? (() => { const b = booths.find((x) => x.booth_id === id); return b ? { x: b.x_pos, y: b.y_pos } : null; })()
+        : kind === 'sign'
+          ? (() => { const sg = signs.find((x) => x.sign_id === id); return sg ? { x: sg.x_pos, y: sg.y_pos } : null; })()
+          : kind === 'speakers'
+            ? { x: speakers.x, y: speakers.y }
+            : null;
+    // 📐 The footprint stays inside the walls: a part against a wall slides inward as it grows (a measured room only).
+    const inRoom = at && venueScaled && partHasLength(kind) ? keepPartInRoom(at, next, { w: venue.width, l: venue.length }) : at;
+    if (at && !inRoom) {
+      sayRefused(`That size is bigger than the room. Make the room bigger or the ${PART_WORD[kind]} smaller.`);
+      return;
+    }
+    const moved = inRoom && at && (inRoom.x !== at.x || inRoom.y !== at.y) ? inRoom : null;
+    if (dir === 1 && inRoom) {
+      const hit = partCoversTable(kind, id, inRoom, next);
+      if (hit) {
+        const t = hit.otherId ? tables.find((x) => x.table_id === hit.otherId) : null;
+        sayRefused(`That size would cover ${t ? t.table_label : 'a table'}. Move the table or the ${PART_WORD[kind]} first.`);
+        return;
+      }
+    }
+    const w = next.w;
+    const l = partHasLength(kind) ? next.l : null;
+    if (kind === 'booth') {
+      setBooths((bs) => bs.map((b) => (b.booth_id === id ? { ...b, width_m: w, length_m: l, ...(moved ? { x_pos: moved.x, y_pos: moved.y } : {}) } : b)));
+      setBoothsDirty(true);
+    } else if (kind === 'sign') {
+      setSigns((ss) => ss.map((x) => (x.sign_id === id ? { ...x, width_m: w, length_m: l, ...(moved ? { x_pos: moved.x, y_pos: moved.y } : {}) } : x)));
+      setSignsDirty(true);
+    } else {
+      setFloorSizes((fs) => ({ ...fs, [kind]: { w, l } }));
+      if (moved && kind === 'speakers') setSpeakers((sp) => ({ ...sp, x: moved.x, y: moved.y }));
+      setFloorDirty(true);
+    }
+  };
+  /** The selected part's W and L, ½ m a press (the drawing's "W/L ± ½ m") — the house Counter, one per side. */
+  const partSizeDock = (kind: SizedPart, id: string | null) => {
+    const sz = partSizeOf(kind, storedPartSize(kind, id));
+    const word = PART_WORD[kind];
+    const side = (axis: 'w' | 'l', name: string) => (
+      <span className="inline-flex shrink-0 items-center gap-1">
+        <span aria-hidden className="text-sn-xs font-semibold text-ink/60">{axis === 'w' ? 'W' : 'L'}</span>
+        <Counter
+          label={`${name} of the ${word}, in metres`}
+          data={`part-${axis}`}
+          value={sz[axis]}
+          onLess={() => resizePart(kind, id, axis, -1)}
+          onMore={() => resizePart(kind, id, axis, 1)}
+          lessDisabled={!canEdit || !canStepPartSize(sz[axis], -1)}
+          moreDisabled={!canEdit || !canStepPartSize(sz[axis], 1)}
+          lessLabel={canStepPartSize(sz[axis], -1) ? `Half a metre ${axis === 'w' ? 'narrower' : 'shorter'}` : 'Already the smallest (0.5 m)'}
+          moreLabel={canStepPartSize(sz[axis], 1) ? `Half a metre ${axis === 'w' ? 'wider' : 'longer'}` : 'Already the largest (60 m)'}
+        />
+      </span>
+    );
+    return (
+      <span className="flex shrink-0 flex-wrap items-center gap-2" data-seat-part-size={kind} title={partSizeWords(kind, sz)}>
+        {side('w', 'Width')}
+        {partHasLength(kind) ? side('l', 'Length') : null}
+      </span>
+    );
   };
   // Remove the selected marker/booth/sign from the dock (§1.4). Stage has no
   // remove (honest permanence).
@@ -4725,6 +4946,8 @@ export function SeatingEditor({
      A booth a booked supplier runs opens the supplier card (the 3D walk's `BoothVendorCard`).
      🔒 lib/seats-2d-is-the-room.test.ts */
   const roomOnly = inGuests && !in3d && view === 'plan';
+  /** 🏪 The Room step while editing: a booked supplier's booth is a part to size and move (controller, 3 Dec). */
+  const roomPartsEditing = stepsOn && seatStep === 'room' && canEdit;
   /* 🪪 SEATS › LIST · ON THE CARDS (seat plan § 4.1): the table cards draw Faces (the default) or Names — picked in Show ⇅
      under "On the cards", remembered on this device only (a per-viewer convenience, never a saved setting). */
   const onSeatList = inGuests && !in3d && view === 'list';
@@ -5100,6 +5323,14 @@ export function SeatingEditor({
             fd.set('speakers_x', String(speakers.x));
             fd.set('speakers_y', String(speakers.y));
           }
+          const sizesChanged = floorSizes !== floorSizesSaved.current;
+          if (sizesChanged) {
+            const m = (v: number | null) => (v === null ? '' : String(v));
+            fd.set('speakers_width_m', m(floorSizes.speakers.w));
+            fd.set('speakers_length_m', m(floorSizes.speakers.l));
+            fd.set('entrance_width_m', m(floorSizes.entrance.w));
+            fd.set('service_entrance_width_m', m(floorSizes.service.w));
+          }
           fd.set('cocktail_enabled', cocktail.enabled ? 'true' : 'false');
           fd.set('cocktail_x', String(cocktail.x));
           fd.set('cocktail_y', String(cocktail.y));
@@ -5116,6 +5347,7 @@ export function SeatingEditor({
           fd.set(MERGE_BASE_FIELD, JSON.stringify(floorBase.current));
           await saveFloorPlan(fd);
           if (speakersMoved) speakersSaved.current = speakers;
+          if (sizesChanged) floorSizesSaved.current = floorSizes;
           const sent: Record<string, string> = {};
           for (const [k, v] of fd.entries()) if (k !== 'event_id' && k !== 'lock_id' && k !== MERGE_BASE_FIELD && typeof v === 'string') sent[k] = v;
           floorBase.current = sent;
@@ -5941,7 +6173,7 @@ export function SeatingEditor({
       <MenuRow icon={Footprints} label="Dance floor" onClick={addDanceFloor} disabled={!canEdit || view !== 'plan' || dance.enabled} />
       <MenuRow icon={Martini} label="Cocktail area" hint="A second room — booths only, no tables" onClick={addCocktailArea} disabled={!canEdit || view !== 'plan' || cocktail.enabled} />
       <MenuRow icon={Signpost} label="Sign" badge={`${signs.length}/24`} onClick={addSign} disabled={!canEdit || view !== 'plan' || signs.length >= 24} />
-      <MenuRow icon={Store} label="Supplier booth" onClick={addBooth} disabled={!canEdit || view !== 'plan'} />
+      <MenuRow icon={Store} label="Supplier booth" onClick={() => addBooth()} disabled={!canEdit || view !== 'plan'} />
 </>
 )}
       {/* §5.4 — "+ Add" is purely additive now; Room size & scale moved to
@@ -6031,8 +6263,10 @@ export function SeatingEditor({
 )}
     </>
   );
-  /** The one Walkway width (metric). */
-  const walkwayBlock = (
+  /** The one Walkway width (metric). 📐 PR B2: a couple's walkway lives in the Room size sheet (`RoomSizeSheet`), beside
+   *  the size — the drawing keeps them together. This block stays only for a venue's hall, which has no Room size sheet
+   *  (the hall is sized in Spaces). */
+  const walkwayBlock = !isVenue ? null : (
     <>
       {/* Council verdict § 3 — the one global Walkway width (metric). The clear
           space kept between any two table footprints (chair-back to chair-back).
@@ -6121,7 +6355,7 @@ export function SeatingEditor({
       <MenuRow
         icon={Ruler}
         label="Room size…"
-        hint={!canEdit ? 'Tap Edit first' : venueScaled ? `${venue.width} × ${venue.length} m · tap to change` : 'Not set yet · tap to set the width and length'}
+        hint={!canEdit ? 'Tap Edit first' : venueScaled ? `${venue.width} × ${venue.length} m · walkway ${aisleM.toFixed(1)} m` : 'Not set yet · tap to set the size and the walkway'}
         onClick={() => setShowRoomPanel((v) => !v)}
         disabled={!canEdit || view !== 'plan'}
       />
@@ -6294,6 +6528,23 @@ export function SeatingEditor({
   // ── Verb-row pieces (desktop dock density) ──────────────────────────────────
   /* 🔢 THE SEAT COUNTER — the shared Counter (kind 17), on the phone's sheet and the desktop dock alike. */
   const dockSeatsStepper = (t: EventTableRow) => {
+    // ⬛ A square chooses its count (4–12): −/+ change the table's capacity and the chairs re-spread on four sides.
+    if (t.table_type === 'square') {
+      const q = squareCounter(sanitizeCapacity(t.capacity), occupantsFor(t).filter((g) => g !== null).length);
+      return (
+        <Counter
+          label="Seats at this table"
+          data="seats"
+          value={q.value}
+          onLess={() => q.less !== null && resizeSquare(t, q.less)}
+          onMore={() => q.more !== null && resizeSquare(t, q.more)}
+          lessDisabled={q.less === null || !canEdit}
+          moreDisabled={q.more === null || !canEdit}
+          lessLabel={q.lessLabel}
+          moreLabel={q.moreLabel}
+        />
+      );
+    }
     const c = counterFor(t);
     return (
       <Counter
@@ -6816,7 +7067,11 @@ export function SeatingEditor({
             onSetOfferings={(v) => setBoothOfferings(b.booth_id, v)}
           />
         );
-        mBody = (<>{removeBtn}{doneBtn}</>);
+        // 🏪 A booked supplier's booth, selected while the Room step is edited: their card is one press from here.
+        const cardBtn = roomOnly && boothHasSupplier(b) ? (
+          <ActionButton tone="neutral" icon={Store} label="Supplier" onClick={() => setBoothCardId(b.booth_id)} data-seat-booth-card="" />
+        ) : null;
+        mBody = (<>{partSizeDock('booth', b.booth_id)}{cardBtn}{removeBtn}{doneBtn}</>);
       } else if (selM.kind === 'entrance') {
         glyph = <DoorOpen className="h-3.5 w-3.5 text-terracotta-700" />;
         name = entrance.kind === 'tunnel' ? 'Walk-through' : 'Entrance';
@@ -6840,6 +7095,7 @@ export function SeatingEditor({
                 </button>
               </div>
             ) : null}
+            {partSizeDock('entrance', null)}
             {removeBtn}
             {doneBtn}
           </>
@@ -6867,11 +7123,11 @@ export function SeatingEditor({
       } else if (selM.kind === 'service') {
         glyph = <Truck className="h-3.5 w-3.5 text-ink/70" />;
         name = 'Service door';
-        mBody = (<>{removeBtn}{doneBtn}</>);
+        mBody = (<>{partSizeDock('service', null)}{removeBtn}{doneBtn}</>);
       } else if (selM.kind === 'speakers') {
         glyph = <Speaker className="h-3.5 w-3.5 text-ink/70" />;
         name = 'Speakers';
-        mBody = (<>{removeBtn}{doneBtn}</>);
+        mBody = (<>{partSizeDock('speakers', null)}{removeBtn}{doneBtn}</>);
       } else if (selM.kind === 'sign') {
         const s = signs.find((x) => x.sign_id === selM.id);
         if (!s) return null;
@@ -6897,6 +7153,7 @@ export function SeatingEditor({
                 <RotateCw className="h-4 w-4" />
               </button>
             </div>
+            {partSizeDock('sign', s.sign_id)}
             {removeBtn}
             {doneBtn}
           </>
@@ -7928,7 +8185,52 @@ export function SeatingEditor({
     nearestPlusOne:
       vipPlusOnes === 'nearest' && Boolean(g.plus_one_of) && (guestsById.get(g.plus_one_of ?? '')?.role.startsWith('principal_sponsor') ?? false),
     locked: g.seat_locked === true,
+    // 🪑 People step: the guest list's own group and role words — the table sheet's Group / Role filter.
+    group: g.group_id ? (groupLabelById.get(g.group_id) ?? null) : null,
+    role: g.role_label ?? null,
   });
+  /* 🪑 PEOPLE STEP · SEAT ALL HERE (seat plan PR D): the sheet's plan (`planSeatAll`, whole units that fit), written by the
+     shipped group seating (`assignGroup`, which plans the same units again on the server, so a +1 is never split), one
+     write per table of the card. One line after, naming who did not fit, with ONE Undo that puts everyone back. */
+  const seatAllHere = (plan: SeatAllPlan, table: string, leftNames: string[]) => {
+    if (needsEdit()) return;
+    const ids = plan.byTable.flatMap((b) => b.units.flat());
+    if (ids.length === 0) return;
+    const before: SeatBefore[] = ids.map((id) => {
+      const g = guestsById.get(id);
+      return { id, tableId: g?.seated_table_id ?? null, seat: g?.seat_number ?? null };
+    });
+    setNotice(null);
+    startTransition(async () => {
+      for (const b of plan.byTable) applyGuestOpt({ type: 'seatGroup', ids: b.units.flat(), tableId: b.tableId });
+      let seated = 0;
+      let locked = 0;
+      for (const b of plan.byTable) {
+        const fd = new FormData();
+        fd.set('event_id', eventId);
+        fd.set('lock_id', lock.lockId ?? '');
+        fd.set('table_id', b.tableId);
+        fd.set('guest_ids', JSON.stringify(b.units.flat()));
+        fd.set('units', JSON.stringify(b.units));
+        const res = await runGated(() => assignGroup(fd));
+        if (res === null) {
+          // Not saved: whoever this press did seat goes back, so a failure never reads as half done.
+          if (seated > 0) putBack(before);
+          return;
+        }
+        seated += res.seated;
+        locked += res.locked ?? 0;
+      }
+      if (locked > 0) setNotice(`${formatCount(locked)} locked ${locked === 1 ? 'seat stays' : 'seats stay'} · Unlock to move`);
+      setMoveNote({
+        text: seatAllDoneWords(seated, table, leftNames, formatCount),
+        undo: () => {
+          setMoveNote(null);
+          putBack(before);
+        },
+      });
+    });
+  };
   /* 🪑 S1c · Seats › List = the Guests list grouped by table: one row per seat that exists (a removed chair is no row),
      in seat order, "8 of 10 seats" counted from those rows — never typed. */
   const faceUnits: SeatListUnit[] = inGuests
@@ -8120,6 +8422,7 @@ export function SeatingEditor({
     { key: 'cocktail', label: 'Cocktail area', disabledNote: !canEdit ? 'Tap Edit first' : view !== 'plan' ? 'On the 2D plan' : cocktail.enabled ? 'Already on the plan' : undefined },
     { key: 'sign', label: `Sign · ${signs.length}/24`, disabledNote: !canEdit ? 'Tap Edit first' : view !== 'plan' ? 'On the 2D plan' : signs.length >= 24 ? 'All 24 placed' : undefined },
     { key: 'booth', label: 'Supplier booth', disabledNote: !canEdit ? 'Tap Edit first' : view !== 'plan' ? 'On the 2D plan' : undefined },
+    { key: 'buffet', label: 'Buffet', disabledNote: !canEdit ? 'Tap Edit first' : view !== 'plan' ? 'On the 2D plan' : undefined },
   ].filter((o) => !isVenue || VENUE_ADD_KINDS.has(o.key));
   /* 🪜 THE THUMB ROW'S MENU FOLLOWS THE STEP (drawing: Room · "Room size" + "Part"; Tables · "Table"; People · "Auto
      arrange"): the SAME options and handlers as the ＋ menu, cut to what the step moves. A pick while nobody holds the
@@ -8171,6 +8474,7 @@ export function SeatingEditor({
     if (k === 'cocktail') return addCocktailArea();
     if (k === 'sign') return addSign();
     if (k === 'booth') return addBooth();
+    if (k === 'buffet') return addBooth({ type: 'custom', label: 'Buffet' });
   };
   const addBar =
     inGuests && addingTable && canEdit ? (
@@ -8521,8 +8825,8 @@ export function SeatingEditor({
   ) : null;
   /* 🪜 ⚙ and Share replace the ⋯ in Guests › Seats (drawing: "⚙ holds who sits together and what guests see. Share
      holds the prints. The ⋯ menu is gone."). Every row is the shipped piece, drawn once (#8682's named blocks). Room size
-     and the parts moved to the Room step's thumb menu, Auto arrange to People's; the walkway waits in ⚙ until the Room
-     step's size sheet (PR B) holds it. The Edit / Done button moved into the steps strip. */
+     and the parts moved to the Room step's thumb menu, Auto arrange to People's; the walkway moved into the Room step's
+     size sheet (PR B2, `RoomSizeSheet`). The Edit / Done button moved into the steps strip. */
   const seatSettings = (
     <>
       {phoneRules}
@@ -8542,9 +8846,6 @@ export function SeatingEditor({
       {doorStrip}
       {plan3dFactsRow}
       {room3dBlock}
-      <MenuDivider />
-      <MenuCaption>The room</MenuCaption>
-      {walkwayBlock}
     </>
   );
   const seatShare = (
@@ -8553,13 +8854,16 @@ export function SeatingEditor({
       {shareMenuBody}
     </>
   );
+  /* 📏 ONE LINE AT 390 PX WHILE EDITING (controller, 3 Dec): Share, the Guests ⓘ and the Guests ⚙ step aside while the plan
+     is being edited (Done ends it and they come back); the seat-plan ⚙ stays. The Guests row hears it on the lens. */
+  const stepEditing = stepsOn && canEdit && !isVenue;
   const seatToolRounds =
     inGuests && lens?.toolsSlot
       ? createPortal(
           stepsOn ? (
             <SeatPlanToolRounds
               settings={seatSettings}
-              share={seatShare}
+              share={stepEditing ? undefined : seatShare}
               trailing={
                 /* 🪜 ONE edit control (controller, 3 Dec): editing starts on the first touch; this slot shows Done ONLY
                    while editing, and nothing otherwise. */
@@ -8619,8 +8923,8 @@ export function SeatingEditor({
   const registerSeats = inGuests ? lens?.registerSeats : undefined;
   useEffect(() => {
     if (!registerSeats) return;
-    registerSeats({ mode: studioView, setMode: (m) => pickPlanViewRef.current(m), show3D });
-  }, [registerSeats, studioView, show3D]);
+    registerSeats({ mode: studioView, setMode: (m) => pickPlanViewRef.current(m), show3D, editing: stepEditing });
+  }, [registerSeats, studioView, show3D, stepEditing]);
   /* 🗂 R4 · Guests › Seats' summary row — the Guests carousel's own cards (`view-summary-cards.tsx`), counted here from
      the plan this editor holds, never typed: the units (linked tables once), who is coming and seated, who is coming and
      still to seat (that count is the door to them). */
@@ -8776,7 +9080,7 @@ export function SeatingEditor({
     : floorNote
     ? { text: floorNote.text, onUndo: floorNote.undo, onDismiss: () => setFloorNote(null) }
     : inGuests && notice
-    ? { text: notice, onUndo: null, onDismiss: () => setNotice(null) }
+    ? { text: notice, onUndo: null, bad: notice === refusedNotice, onDismiss: () => setNotice(null) }
     : autoRun
       ? { text: autoRun.text, onUndo: autoRun.undo ? undoAutoRun : null, onDismiss: () => setAutoRun(null) }
       : null;
@@ -8842,19 +9146,21 @@ export function SeatingEditor({
             {/* ONE slim row at 390: Rotate keeps its word (12 Oct "buttons keep their words"), the shape's word is never cut
                 (`shrink-0`), the ⋯ is a 44 px round; on a narrower phone the row wraps rather than cut a word. */}
             <div className="flex min-w-0 flex-wrap items-center gap-0.5">
-              <ActionButton tone="neutral" quiet icon={RotateCw} label="Rotate" disabled={!canEdit} onClick={() => rotateTable(st, 90)} />
-              <PickMenu
-                label="Shape"
-                value={st.table_type}
-                options={TABLE_TYPE_CATALOG.map((c) => ({ key: c.type, label: c.label, group: TABLE_KIND_WORD[c.shapeHint] }))}
-                onPick={(k) => {
-                  if (canEdit) changeStyle(st, k as TableType);
-                }}
-                buttonText={TABLE_KIND_WORD[shapeHintFor(st.table_type)]}
-                dataAttr="data-seat-table-shape"
-                compact
-                className="shrink-0 border border-ink/15"
+              {/* 🖼 2 Dec 2026 drawing: the style's word ▾ opens the style as pictures (`ShapePicker`) — its seat count is
+                  the stepper beside it, so one slim row still fits at 390 — and Turn turns 45° (the dot above the table
+                  turns in 15° steps). */}
+              <ActionButton
+                tone="neutral"
+                quiet
+                icon={<ShapeGlyph shape={shapeHintFor(st.table_type)} className="h-4 w-4" />}
+                aria-haspopup="dialog"
+                label={styleWord(st.table_type)}
+                disabled={!canEdit}
+                onClick={() => setStyleSheetFor(st.table_id)}
+                data-seat-table-style=""
+                className="shrink-0 !px-2"
               />
+              <ActionButton tone="neutral" quiet icon={RotateCw} label="Turn" disabled={!canEdit} onClick={() => rotateTable(st, 45)} className="shrink-0 !px-2" />
               {dockSeatsStepper(st)}
               <PickMenu
                 label="More for this table"
@@ -9098,6 +9404,27 @@ export function SeatingEditor({
           </div>
         </Sheet>
       ) : null}
+      {(() => {
+        const st = styleSheetFor ? tables.find((t) => t.table_id === styleSheetFor) ?? null : null;
+        if (!st) return null;
+        return (
+          <Sheet open onClose={() => setStyleSheetFor(null)} labelledById="seat-style-title" rise>
+            <div className="flex min-w-0 flex-col gap-2 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4" data-seat-style-sheet="">
+              <h2 id="seat-style-title" className="pr-10 text-sn-17 font-semibold leading-snug text-ink">
+                Table style · {nameOf(st)}
+              </h2>
+              <ShapePicker
+                value={st.table_type}
+                seatedCount={seatedAt(st.table_id)}
+                onApply={(tt) => {
+                  changeStyle(st, tt);
+                  setStyleSheetFor(null);
+                }}
+              />
+            </div>
+          </Sheet>
+        );
+      })()}
       {askClear ? (
         <Sheet open onClose={() => setAskClear(false)} labelledById="seat-clear-ask-title" rise>
           <div className="flex min-w-0 flex-col gap-3 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4" data-seat-clear-ask="">
@@ -9430,187 +9757,88 @@ export function SeatingEditor({
       {/* ✋ `data-plan-floor`: the floor a face from the tray is dragged over (`seat-face-tray.tsx` pans it near its edges). */}
       <div ref={regionRef} data-plan-floor="" className={`relative min-h-0 flex-1 overflow-hidden ${details ? '' : 'lg:flex-none'}`}>
 
-        {/* Room size & scale — right-anchored popover over the canvas (verdict
-            §2 row 2). Floats (absolute) so it never pushes the canvas down. */}
-        {view === 'plan' && showRoomPanel && !isVenue ? (
-          <div
-            className="absolute right-2 top-2 z-40 flex max-h-[calc(100%-1rem)] w-[min(92vw,40rem)] flex-wrap items-end gap-4 overflow-y-auto rounded-2xl bg-cream p-4 shadow-lg ring-1 ring-ink/10"
-            /* 🗺 In Guests the plan's top is under the pinned row (the plan is the whole screen) — the panel opens below it. */
-            style={inGuests ? { top: 'calc(var(--gs-stick-h, 0px) + 0.5rem)', maxHeight: 'calc(100% - var(--gs-stick-h, 0px) - 1rem)' } : undefined}
-          >
-            <div className="flex w-full items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-[0.06em] text-ink/70">Room size &amp; scale</span>
-              <button
-                type="button"
-                onClick={() => setShowRoomPanel(false)}
-                aria-label="Close room size"
-                className="flex h-11 w-11 items-center justify-center rounded-full text-ink/70 hover:bg-ink/5"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <FormRows data="seat-plan-room-scale">
-              <SwitchRow
-                name="Show room to scale"
-                on={venue.enabled}
-                onChange={(on) => {
-                  setVenue((v) => ({ ...v, enabled: on }));
-                  setFloorDirty(true);
-                }}
-              />
-            </FormRows>
-            <label className="flex flex-col gap-1">
-              <span className="text-xs font-semibold uppercase tracking-[0.06em] text-ink/70">Width (m)</span>
-              <input
-                type="number"
-                min={1}
-                max={500}
-                step={0.5}
-                value={venue.width}
-                onChange={(e) => {
-                  setVenue((v) => ({ ...v, width: Number(e.target.value) || 0 }));
-                  setFloorDirty(true);
-                }}
-                className="min-h-11 w-24 rounded-xl border border-ink/15 bg-cream px-3 py-2 text-sm outline-none focus:border-terracotta"
-              />
-            </label>
-            <label className="flex flex-col gap-1">
-              <span className="text-xs font-semibold uppercase tracking-[0.06em] text-ink/70">Length (m)</span>
-              <input
-                type="number"
-                min={1}
-                max={500}
-                step={0.5}
-                value={venue.length}
-                onChange={(e) => {
-                  setVenue((v) => ({ ...v, length: Number(e.target.value) || 0 }));
-                  setFloorDirty(true);
-                }}
-                className="min-h-11 w-24 rounded-xl border border-ink/15 bg-cream px-3 py-2 text-sm outline-none focus:border-terracotta"
-              />
-            </label>
-            {/* WHERE THE NUMBER CAME FROM (2026-08-07). A room that silently
-                resizes itself is alarming; one that says who sized it is a
-                helpful colleague. Shown only while the size still matches what
-                the venue stated — the moment the couple changes it, it is their
-                room and the note stops claiming otherwise. */}
-            {suggestedRoomSize &&
-            venue.width === suggestedRoomSize.widthM &&
-            venue.length === suggestedRoomSize.lengthM ? (
-              <p className="text-xs text-ink/70">
-                Sized from <span className="font-medium text-ink">{suggestedRoomSize.vendorName}</span> —
-                change it if your room is different.
-              </p>
-            ) : null}
-            {/* Feature B — room-size presets: one tap sets a common footprint and
-                switches to-scale mode on (the typed inputs stay for fine-tuning). */}
-            {/* Room sizes — ONE dropdown (owner rule 2026-09-28: a choice of
-                several is a dropdown, never a pill row). Picking one sets the
-                footprint and turns to-scale on, as the preset pills did. */}
-            <div className="flex flex-col gap-1">
-              <span className="text-xs font-semibold uppercase tracking-[0.06em] text-ink/70">Room size</span>
-              <PickMenu
-                label="Room size"
-                value={
-                  venueScaled
-                    ? (ROOM_PRESETS.find((p) => venue.width === p.width && venue.length === p.length)?.label ?? null)
-                    : null
-                }
-                dataAttr="data-room-preset"
-                buttonText={
-                  venueScaled &&
-                  ROOM_PRESETS.some((p) => venue.width === p.width && venue.length === p.length)
-                    ? undefined
-                    : 'Pick a common size'
-                }
-                options={ROOM_PRESETS.map((p) => ({ key: p.label, label: `${p.label} · ${p.width} × ${p.length} m` }))}
-                onPick={(key) => {
-                  const p = ROOM_PRESETS.find((r) => r.label === key);
-                  if (!p) return;
-                  setVenue({ enabled: true, width: p.width, length: p.length });
-                  setFloorDirty(true);
-                }}
-                className="self-start"
-              />
-            </div>
-            {/* Stage + dance-floor dimensions in metres. Sizes store as percent
-                of the canvas, so they only map to metres once a room size is
-                set; otherwise size the stage/dance with their drag grips. */}
-            {venueScaled ? (
-              <>
-                <MetreSizeField
-                  label="Stage W (m)"
-                  metres={(stage.w / 100) * venue.width}
-                  onMetres={(m) => {
-                    setStage((s) => ({ ...s, w: Math.max(2, Math.min(100, (m / venue.width) * 100)) }));
-                    setFloorDirty(true);
-                  }}
-                />
-                <MetreSizeField
-                  label="Stage L (m)"
-                  metres={(stage.h / 100) * venue.length}
-                  onMetres={(m) => {
-                    setStage((s) => ({ ...s, h: Math.max(2, Math.min(100, (m / venue.length) * 100)) }));
-                    setFloorDirty(true);
-                  }}
-                />
-                {dance.enabled ? (
-                  <>
-                    <MetreSizeField
-                      label="Dance W (m)"
-                      metres={(dance.w / 100) * venue.width}
-                      onMetres={(m) => {
-                        setDance((d) => ({ ...d, w: Math.max(2, Math.min(100, (m / venue.width) * 100)) }));
-                        setFloorDirty(true);
-                      }}
-                    />
-                    <MetreSizeField
-                      label="Dance L (m)"
-                      metres={(dance.h / 100) * venue.length}
-                      onMetres={(m) => {
-                        setDance((d) => ({ ...d, h: Math.max(2, Math.min(100, (m / venue.length) * 100)) }));
-                        setFloorDirty(true);
-                      }}
-                    />
-                  </>
-                ) : null}
-                {cocktail.enabled ? (
-                  <>
-                    <MetreSizeField
-                      label="Cocktail W (m)"
-                      metres={(cocktail.w / 100) * venue.width}
-                      onMetres={(m) => {
-                        setCocktail((c) => ({
-                          ...c,
-                          w: Math.max(2, Math.min(100, (m / venue.width) * 100)),
-                        }));
-                        setFloorDirty(true);
-                      }}
-                    />
-                    <MetreSizeField
-                      label="Cocktail L (m)"
-                      metres={(cocktail.h / 100) * venue.length}
-                      onMetres={(m) => {
-                        setCocktail((c) => ({
-                          ...c,
-                          h: Math.max(2, Math.min(100, (m / venue.length) * 100)),
-                        }));
-                        setFloorDirty(true);
-                      }}
-                    />
-                  </>
-                ) : null}
-              </>
-            ) : null}
-            <div className="flex-1 text-xs text-ink/70">
-              <InfoTip label="About the room size" labelAs="span" align="start">
-                Enter your reception room’s width × length and tables render at their true footprint, so you can see what
-                fits.{' '}
-                {venueScaled ? 'Stage & dance-floor sizes are in metres too.' : 'Zoom in to seat people; Fit to see the whole room.'}
-              </InfoTip>
-            </div>
-          </div>
-        ) : null}
+        {/* 📐 Room size — the house sheet, as the drawing draws it (PR B2): a room or its width × length, and the walkway
+            between tables. "Use this size" turns the room to scale, keeps the walkway and says so; the floor's Save
+            writes the size as before. A venue's hall is sized in its own Spaces sheet. */}
+        {isVenue ? null : (
+          <RoomSizeSheet
+            open={view === 'plan' && showRoomPanel}
+            onClose={() => setShowRoomPanel(false)}
+            width={venue.width}
+            length={venue.length}
+            walkwayM={aisleM}
+            suggested={suggestedRoomSize}
+            parts={
+              venueScaled ? (
+                <>
+                  <MetreSizeField
+                    label="Stage W (m)"
+                    metres={(stage.w / 100) * venue.width}
+                    onMetres={(m) => {
+                      setStage((s) => ({ ...s, w: Math.max(2, Math.min(100, (m / venue.width) * 100)) }));
+                      setFloorDirty(true);
+                    }}
+                  />
+                  <MetreSizeField
+                    label="Stage L (m)"
+                    metres={(stage.h / 100) * venue.length}
+                    onMetres={(m) => {
+                      setStage((s) => ({ ...s, h: Math.max(2, Math.min(100, (m / venue.length) * 100)) }));
+                      setFloorDirty(true);
+                    }}
+                  />
+                  {dance.enabled ? (
+                    <>
+                      <MetreSizeField
+                        label="Dance W (m)"
+                        metres={(dance.w / 100) * venue.width}
+                        onMetres={(m) => {
+                          setDance((d) => ({ ...d, w: Math.max(2, Math.min(100, (m / venue.width) * 100)) }));
+                          setFloorDirty(true);
+                        }}
+                      />
+                      <MetreSizeField
+                        label="Dance L (m)"
+                        metres={(dance.h / 100) * venue.length}
+                        onMetres={(m) => {
+                          setDance((d) => ({ ...d, h: Math.max(2, Math.min(100, (m / venue.length) * 100)) }));
+                          setFloorDirty(true);
+                        }}
+                      />
+                    </>
+                  ) : null}
+                  {cocktail.enabled ? (
+                    <>
+                      <MetreSizeField
+                        label="Cocktail W (m)"
+                        metres={(cocktail.w / 100) * venue.width}
+                        onMetres={(m) => {
+                          setCocktail((c) => ({ ...c, w: Math.max(2, Math.min(100, (m / venue.width) * 100)) }));
+                          setFloorDirty(true);
+                        }}
+                      />
+                      <MetreSizeField
+                        label="Cocktail L (m)"
+                        metres={(cocktail.h / 100) * venue.length}
+                        onMetres={(m) => {
+                          setCocktail((c) => ({ ...c, h: Math.max(2, Math.min(100, (m / venue.length) * 100)) }));
+                          setFloorDirty(true);
+                        }}
+                      />
+                    </>
+                  ) : null}
+                </>
+              ) : null
+            }
+            onUse={({ width, length, walkwayM }) => {
+              setVenue({ enabled: true, width, length });
+              setAisleM(walkwayM);
+              setFloorDirty(true);
+              setShowRoomPanel(false);
+              setAutoRun({ text: `Room set to ${width} × ${length} m.`, undo: null, changed: new Set() });
+            }}
+          />
+        )}
 
         {/* The Context Dock (built above as `dockNode`). */}
         {dockInline ? null : dockNode}
@@ -10094,6 +10322,27 @@ export function SeatingEditor({
             </div>
           ) : null}
 
+          {/* 📐 THE SIZE OF EACH SIZED PART, drawn on the floor under its marker (Room step, "W/L ± ½ m"): a dashed
+              footprint in metres — every booth (its stored size or the default), and a sign, the speakers or a door once
+              given a size. Look only: the marker above it takes the presses. A door's strip is its width on the wall. */}
+          {pxPerMeter
+            ? [
+                ...booths.map((b) => ({ key: `b-${b.booth_id}`, x: b.x_pos, y: b.y_pos, sz: partSizeOf('booth', { w: b.width_m, l: b.length_m }) })),
+                ...signs.filter((sg) => sg.width_m != null).map((sg) => ({ key: `s-${sg.sign_id}`, x: sg.x_pos, y: sg.y_pos, sz: partSizeOf('sign', { w: sg.width_m, l: sg.length_m }) })),
+                ...(speakers.enabled && floorSizes.speakers.w !== null ? [{ key: 'speakers', x: speakers.x, y: speakers.y, sz: partSizeOf('speakers', floorSizes.speakers) }] : []),
+                ...(entrance.enabled && floorSizes.entrance.w !== null ? [{ key: 'entrance', x: entrance.x, y: entrance.y, sz: { w: floorSizes.entrance.w, l: 0.4 } }] : []),
+                ...(serviceDoor.enabled && floorSizes.service.w !== null ? [{ key: 'service', x: serviceDoor.x, y: serviceDoor.y, sz: { w: floorSizes.service.w, l: 0.4 } }] : []),
+              ].map((f) => (
+                <div
+                  key={f.key}
+                  aria-hidden
+                  data-seat-part-footprint={f.key}
+                  className="pointer-events-none absolute z-[5] -translate-x-1/2 -translate-y-1/2 rounded-sm border border-dashed border-ink/35 bg-ink/[0.04]"
+                  style={{ left: `${f.x}%`, top: `${f.y}%`, width: f.sz.w * pxPerMeter, height: Math.max(2, f.sz.l * pxPerMeter) }}
+                />
+              ))
+            : null}
+
           {/* vendor booths — perimeter-anchored markers; the drag handler runs
               the wall-snap rules live so they can't leave the legal band */}
           {booths.map((b, bi) => {
@@ -10499,16 +10748,11 @@ export function SeatingEditor({
                               once the floor went frameless every tinted square read as a coloured tile). The approved
                               Guests prototype draws every seat as a circle in the guest's colour; a blank one, dashed.
                               🔒 lib/seats-in-guests-are-frameless.test.ts. */}
-                          <span
-                            aria-hidden
-                            data-seat-chair="taken"
-                            className="absolute inset-[10%] rounded-full border"
-                            style={{
-                              borderColor: colorFor(occupant),
-                              backgroundColor: colorFor(occupant),
-                              opacity: 0.24,
-                            }}
-                          />
+                          {/* 🪑 2 Dec 2026 drawing: the chair itself — its seat, and its back away from the table — filled
+                              in the guest's colour (supersedes the 29 Oct round slot). 🔒 seats-in-guests-are-frameless. */}
+                          <span aria-hidden data-seat-chair="taken" className="absolute inset-0 opacity-60">
+                            <ChairMark backDeg={chairBackDeg(geo, s0) + rot} taken={colorFor(occupant)} />
+                          </span>
                           {/* the guest sitting on it */}
                           <SeatBadge guest={occupant} color={colorFor(occupant)} />
                           {/* 🔎 Find lit this seat (seat plan C): two pulses, then it stays lit. */}
@@ -10534,7 +10778,9 @@ export function SeatingEditor({
                           {/* Blueprint empty-seat slot — a footprint outline, not
                               a chair. `border-current` inherits the pick/idle
                               colour so the affordance stays obvious. */}
-                          <span data-seat-chair="blank" className="block h-[70%] w-[70%] rounded-full border border-dashed border-current" />
+                          <span data-seat-chair="blank" aria-hidden className="relative block h-full w-full">
+                            <ChairMark backDeg={chairBackDeg(geo, s0) + rot} />
+                          </span>
                         </button>
                       )}
                       {/* §3 — delete this chair. ONLY in edit-chairs mode now (no
@@ -10602,6 +10848,15 @@ export function SeatingEditor({
                       transform: rot ? `translate(-50%, -50%) rotate(${rot}deg)` : undefined,
                     }}
                   >
+                    {/* 🧺 The cloth (2 Dec 2026 drawing): a faint line inset from the table top's edge. */}
+                    {farLook ? null : (
+                      <span
+                        aria-hidden
+                        data-table-cloth=""
+                        className="pointer-events-none absolute inset-1.5 border border-ink/10"
+                        style={{ borderRadius: geo.hub.shape === 'round' ? '9999px' : Math.max(2, geo.hub.radius - 4) }}
+                      />
+                    )}
                     <div
                       className="flex flex-col items-center"
                       style={rot ? { transform: `rotate(${-rot}deg)` } : undefined}
@@ -10651,8 +10906,8 @@ export function SeatingEditor({
               type="button"
               onClick={() => setShowRoomPanel(true)}
               disabled={!canEdit || isVenue}
-              aria-label="Room size & scale"
-              title="Room size & scale"
+              aria-label="Room size"
+              title="Room size"
               className="absolute bottom-[64px] left-3 z-20 flex flex-col items-start gap-0.5 rounded px-1 hover:bg-cream/60 disabled:cursor-default lg:bottom-3"
             >
               <span className="rounded bg-cream/80 px-1 text-xs font-medium tabular-nums text-ink/70">
@@ -10728,7 +10983,8 @@ export function SeatingEditor({
             const left = Math.max(10, Math.min(rect.width - 10, cx));
             // §2 — the rotate handle's canonical home is 12 o'clock on the object
             // ("opposite the popover" dies with the popover).
-            const handleTop = cy - halfH - 24;
+            // 🔄 2 Dec 2026 drawing: a line up from the table to a dot — drag the dot to turn, in 15° steps.
+            const handleTop = cy - halfH - 30;
             // §4 — ghost-preview the candidate footprint on canvas while the shape
             // picker stages a change (before Apply).
             const previewNode =
@@ -10754,14 +11010,23 @@ export function SeatingEditor({
                     );
                   })()
                 : null;
-            if (isPhone || !canEdit) return previewNode;
+            /* On a phone the dot shows in the seat plan's Tables step (the drawing's turn handle); elsewhere on a phone
+               the Turn button does it. */
+            if (!canEdit || (isPhone && !(stepsOn && seatStep === 'tables'))) return previewNode;
             return (
               <>
                 {previewNode}
+                <span
+                  aria-hidden
+                  data-seat-turn-line=""
+                  className="pointer-events-none absolute z-40 w-0.5 -translate-x-1/2 bg-terracotta"
+                  style={{ left, top: handleTop, height: Math.max(0, cy - halfH - handleTop) }}
+                />
                 <button
                   type="button"
-                  aria-label="Rotate table — drag in a circle (hold Shift for 1° steps)"
-                  title="Drag to rotate · Shift = 1°"
+                  data-seat-turn-handle=""
+                  aria-label="Turn table — drag in a circle (hold Shift for 1° steps)"
+                  title="Drag to turn · Shift = 1°"
                   onPointerDown={(e) => {
                     e.stopPropagation();
                     e.preventDefault();
@@ -10805,9 +11070,12 @@ export function SeatingEditor({
                         } else {
                           const { nextPos, nextRot } = applyGroupRotation(h.snap, h.latest - h.startRot);
                           persistGroupTransform(nextPos, nextRot);
+                          const turned = h.latest - h.startRot;
+                          const ids = h.members;
+                          pushUndo({ label: 'The joined tables turned', undo: async () => turnRef.current.rotateGroupBy(ids, -turned, false) });
                         }
                       } else {
-                        commitRotation(h.tableId, h.latest);
+                        commitRotation(h.tableId, h.latest, true, h.startRot);
                       }
                     }
                     e.stopPropagation();
@@ -10815,10 +11083,10 @@ export function SeatingEditor({
                   onPointerCancel={() => {
                     handleRotRef.current = null;
                   }}
-                  className="absolute z-40 flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 cursor-grab items-center justify-center rounded-full border-2 border-terracotta bg-cream text-terracotta-700 shadow-sm hover:bg-terracotta/10 active:cursor-grabbing"
+                  className="absolute z-40 flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 cursor-grab touch-none items-center justify-center rounded-full active:cursor-grabbing"
                   style={{ left, top: handleTop }}
                 >
-                  <RotateCw className="h-3.5 w-3.5" />
+                  <span aria-hidden className="block h-4 w-4 rounded-full border-2 border-cream bg-terracotta shadow-sm" />
                 </button>
               </>
             );
@@ -10852,6 +11120,7 @@ export function SeatingEditor({
             suggest={cardSuggestion}
             onTakeSuggestion={takeSuggestion}
             check={dryRun ? { state: seatCheck, onOpen: () => setCheckOpen(true), onRetry: runSeatCheck } : null}
+            onSeatAll={seatAllHere}
           />
         ) : (
           <div className="absolute inset-0 space-y-2 overflow-y-auto p-3">
@@ -11425,6 +11694,7 @@ function BoothIcon({ type, className }: { type: BoothType; className?: string })
 
 // A metres number input for the stage / dance-floor dimensions in the room
 // panel. Shows one decimal; commits the typed value on change.
+/** 📐 A part's size in metres, typed (the Room size sheet's "Stage and floors"). Kept as typed: the floor redraws. */
 function MetreSizeField({
   label,
   metres,
@@ -11435,10 +11705,11 @@ function MetreSizeField({
   onMetres: (m: number) => void;
 }) {
   return (
-    <label className="flex flex-col gap-1">
-      <span className="text-xs font-semibold uppercase tracking-[0.06em] text-ink/70">{label}</span>
+    <label className="flex min-w-0 flex-col gap-1.5 text-sn-md font-semibold text-ink/70">
+      {label}
       <input
         type="number"
+        inputMode="decimal"
         min={0.5}
         max={200}
         step={0.5}
@@ -11447,12 +11718,11 @@ function MetreSizeField({
           const m = Number(e.target.value);
           if (Number.isFinite(m) && m > 0) onMetres(m);
         }}
-        className="min-h-11 w-24 rounded-xl border border-ink/15 bg-cream px-3 py-2 text-sm outline-none focus:border-terracotta"
+        className="input-field w-full"
       />
     </label>
   );
 }
-
 
 function MemberRow({
   guest,
@@ -11846,10 +12116,11 @@ function AddTablePanel({
   // the type changes. (owner 2026-06-09)
   const seatsFor = (t: TableType) =>
     TABLE_TYPE_CATALOG.find((c) => c.type === t)?.defaultCapacity ?? 10;
+  // A square chooses 4–12 (`maxSeatsOfType`); every other style is capped at its own count.
   const [tableType, setTableType] = useState<TableType>('round_10');
   const [capacity, setCapacity] = useState(venue ? (PLAN_TABLE_SHAPES[0]?.chairs ?? 8) : seatsFor('round_10'));
   const [venuePick, setVenuePick] = useState(VENUE_TABLE_PICKS[0]!);
-  const maxSeats = venue ? PLAN_MAX_CHAIRS : seatsFor(tableType);
+  const maxSeats = venue ? PLAN_MAX_CHAIRS : maxSeatsOfType(tableType);
   // The venue's long table is placed with the couple's long footprint; round and half-moon with the round one.
   const spawnType: TableType = venue ? (venuePick.shape === 'long' ? 'long_banquet_8' : 'round_10') : tableType;
   return (

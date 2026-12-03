@@ -52,7 +52,6 @@ import {
   type GownSilhouette,
 } from './gown-config';
 import { GOWN_ADD_ONS, type GownAddOnKey } from './gown-add-ons';
-import { formatCentavosPhp } from './php';
 import { formatCount } from './format-number';
 import { GOWN_SEAM_ALLOW_DEFAULT, gownSeamAllowClean, type GownSeamAllow } from './gown-pattern/allowance';
 import type { GownPaper } from './gown-pattern/words';
@@ -807,13 +806,55 @@ export function gownDesignWords(design: Pick<GownConfig, 'sil' | 'fabric'>): str
   return `${SIL_LABEL[design.sil] ?? 'Gown'} in ${fabricLabel(design.fabric).toLowerCase()}`;
 }
 
-/** The one message a sent design posts. Only the estimate (or "Ask for a quote") — never a cost. */
-export function formatGownDesignBlock(design: Pick<GownConfig, 'sil' | 'fabric'>, forBride: GownDesignForBride, designId: string): string {
-  return [
-    `${GOWN_DESIGN_HEAD}${gownDesignWords(design)}`,
-    forBride.estimateCentavos != null ? `Estimate: ${formatCentavosPhp(forBride.estimateCentavos)}. The quote decides.` : 'Ask for a quote: the designer prices this design.',
-    `${GOWN_DESIGN_REF}${designId}`,
-  ].join('\n');
+/** The line every sent design carries in place of a price (owner, 3 Dec 2026: no estimate on the gown card; the shop
+ *  prices the design in the chat with Make a quote). */
+export const GOWN_DESIGN_PRICED_IN_CHAT = 'The shop prices this design in the chat.';
+
+/**
+ * The one message a sent design posts. Never a price (owner, 3 Dec 2026, "Approve all four" · question 1): the estimate
+ * stays on the stored row for the shop's Make a quote only; the message and both faces of the card carry none.
+ */
+export function formatGownDesignBlock(design: Pick<GownConfig, 'sil' | 'fabric'>, _forBride: GownDesignForBride, designId: string): string {
+  return [`${GOWN_DESIGN_HEAD}${gownDesignWords(design)}`, GOWN_DESIGN_PRICED_IN_CHAT, `${GOWN_DESIGN_REF}${designId}`].join('\n');
+}
+
+// ── The gown share QR (drawing gown_maker_way_in_2026-12-03, frames B and C) ──────────────────────────────────────
+// A shop shares one of its saved Looks as a QR. The code rides the shop's shipped Shortlist QR (`/{shop}/invite`) or
+// Booked QR (`/vendor/lock/<token>`) with `?look=<look id>`; the scan posts ONE "from the shop" card in that couple's
+// chat. No new table: the look is the shop's own `vendor_gown_looks` row, re-checked as the shop's on every read.
+
+/** The query parameter a gown share rides on (the Shortlist landing, the Booked landing, the Booked form). */
+export const GOWN_LOOK_PARAM = 'look';
+/** The head of the shop's "Gown design for you" message (its card's third face, "From the shop"). */
+export const GOWN_LOOK_HEAD = '👗 Gown design for you · ';
+export const GOWN_LOOK_REF = 'Look ref: ';
+
+const UUID_ONLY = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** A `?look=` value: a look id's shape only (whose look it is, the server decides). Anything else is none. */
+export function gownLookIdOf(raw: unknown): string | null {
+  const v = typeof raw === 'string' ? raw.trim() : '';
+  return UUID_ONLY.test(v) ? v.toLowerCase() : null;
+}
+
+/** The one message a shared look posts in the couple's chat (as the shop). Words only; the card reads the look. */
+export function formatGownLookBlock(lookName: string, lookId: string): string {
+  return [`${GOWN_LOOK_HEAD}${lookName.trim() || 'Gown'}`, 'Make it yours in the Gown Maker. What you send comes back here as your design.', `${GOWN_LOOK_REF}${lookId}`].join('\n');
+}
+
+/** The look a "Gown design for you" message names, or null when the message is not one. */
+export function gownLookRefOf(body: string | null | undefined): string | null {
+  const text = body ?? '';
+  if (!text.startsWith(GOWN_LOOK_HEAD)) return null;
+  const at = text.lastIndexOf(GOWN_LOOK_REF);
+  return at < 0 ? null : gownLookIdOf(text.slice(at + GOWN_LOOK_REF.length));
+}
+
+/** Add `?look=<id>` to a shipped QR address (Shortlist or Booked). */
+export function withGownLook(url: string, lookId: string): string {
+  const u = new URL(url);
+  u.searchParams.set(GOWN_LOOK_PARAM, lookId);
+  return u.toString();
 }
 
 // ── B8 · the design card and the quote it pre-fills ────────────────────────────────────────────────────────────
@@ -872,14 +913,17 @@ export const GOWN_CARD_WORDS = {
   replaced: 'Replaced',
   brideReplaced: 'You sent a newer design below. This one is kept for the record.',
   shopReplaced: 'They sent a newer design below. Quote from that one.',
-  estimate: 'Estimate',
-  ask: 'Ask for a quote',
-  brideEstimate: 'From the shop’s starting price and what you picked. Their quote decides.',
-  shopEstimate: 'From your price list and what she picked. Your quote decides.',
-  brideAsk: 'The shop prices this design in the chat.',
-  shopAsk: 'Your price list doesn’t price this design yet, so you quote it.',
+  // Owner, 3 Dec 2026: no estimate on either face; the shop prices the design in the chat with Make a quote.
+  brideAsk: GOWN_DESIGN_PRICED_IN_CHAT,
+  shopAsk: 'Quote from her design. Her measurements are on the order.',
+  open: 'Open in Gown Maker',
   unread: 'Couldn’t load this gown design',
   unreadWhy: 'The design is saved; only this read failed. It is never shown as empty.',
+  // The third face, "from the shop" (frame C6): a look the shop shared by QR.
+  lookTitle: 'Gown design for you',
+  fromShop: 'From the shop',
+  lookLine: 'Make it yours. What you send comes back here as your design.',
+  lookShopLine: 'Shared by QR. What she sends comes back here as her design.',
 } as const;
 
 /** The quote the shop's Make a quote opens with: what she saw as the offer, and her priced add-ons as its lines. */

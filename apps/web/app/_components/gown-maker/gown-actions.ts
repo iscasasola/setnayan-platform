@@ -17,6 +17,11 @@ import 'server-only';
  *   · `fit`     — the designer saves the tape at the fitting (`gown_fittings`, the shop only).
  *   · `types` / `type_save` — Admin › Studio › Fabric types (step B5b): the fabric-type registry, Setnayan admin only
  *                 (owner Q4). Hide, never delete.
+ *   · `look`    — the shop's shared look, read for its card's third face "From the shop" (drawing gown_maker_way_in
+ *                 2026-12-03, C6): either side of that chat; the look is re-read as THIS chat's shop's own, active.
+ *   · `share`   — Shop › Attire Maker › Looks › Share a design (frames B1–B8): the shop's active looks, the event types and
+ *                 its Shortlist address. Any member of the shop (the invite's rule); nothing is written — the code rides
+ *                 the shipped Shortlist QR and Booked QR with `?look=`.
  *   · `stock` / `fabric_save` / `look_save` — Shop › Attire Maker › Fabrics and lace, Inspirations (step B5): the shop's
  *                 own stock, hidden rows and prices included (Shop Manager only; bought AND on a plan to save). A fabric's
  *                 photos must sit in the shop's own gown folder; a look's design gets the same check a bride's does.
@@ -38,6 +43,10 @@ import {
   GOWN_DESIGN_NOT_SENT,
   GOWN_DESIGN_UNREADABLE,
   GOWN_INVITE_BODY,
+  GOWN_LOOK_PARAM,
+  gownLookIdOf,
+  gownLookRefOf,
+  withGownLook,
   formatGownDesignBlock,
   gownDesignOf,
   gownDesignRefOf,
@@ -75,6 +84,8 @@ import {
   readGownMakerOn,
   readShopGownFabrics,
   brideGownCloths,
+  readShopGownLook,
+  mediaUrlOf,
   readShopGownLooks,
   readShopGownMaker,
   readShopGownStock,
@@ -95,6 +106,9 @@ import {
   type ShopGownStockLook,
 } from '@/lib/gown-maker.server';
 import type { GownOffer } from '@/lib/gown-config';
+import { getCreatableEventTypes } from '@/lib/event-types-db';
+import { renderUrlQrSvg } from '@/lib/qr';
+import { buildVendorInviteUrl, coerceVendorCategory } from '@/lib/vendor-couple-invite';
 import { gownCutContext, type GownCutContext } from '@/lib/gown-pattern/cutting-list';
 import type { GownSeamAllow } from '@/lib/gown-pattern/allowance';
 import type { GownPaper } from '@/lib/gown-pattern/export';
@@ -148,8 +162,35 @@ export type GownDesignRead = {
   sentAt: string;
 };
 
+/** The card's third face (C6): a look the shop shared by QR. Words only; never a price. */
+export type GownLookRead = {
+  ok: true;
+  op: 'look';
+  viewer: 'vendor' | 'couple';
+  lookId: string;
+  name: string;
+  shopName: string;
+  rows: GownCardRow[];
+};
+
+/** Share a design (B1–B8): what the sheet picks from. `inviteUrl` is the shop's Shortlist address, scoped to its kind. */
+export type GownShareRead = {
+  ok: true;
+  op: 'share';
+  shopName: string;
+  /** The look's own photo when the shop added one; else its config draws the small gown figure. Never a price. */
+  looks: { id: string; name: string; photoUrl: string | null; config: unknown }[];
+  eventTypes: { key: string; label: string }[];
+  inviteUrl: string;
+  /** The query parameter the code rides on (`look`). */
+  param: string;
+};
+
 export type GownActionInput =
   | { op: 'design'; threadId: string; messageId: string }
+  | { op: 'look'; threadId: string; messageId: string }
+  | { op: 'share' }
+  | { op: 'share_qr'; lookId: unknown; eventType: unknown }
   | { op: 'open'; threadId: string }
   | { op: 'send'; threadId: string; config: unknown; body: unknown; measures: unknown; quantities: unknown; addOns: unknown; hand?: unknown; lines?: unknown }
   | { op: 'invite'; threadId: string }
@@ -166,6 +207,9 @@ export type GownActionInput =
 export type GownActionResult =
   | GownDesignRead
   | GownOpenRead
+  | GownLookRead
+  | GownShareRead
+  | { ok: true; op: 'share_qr'; url: string; svg: string; lookName: string; eventLabel: string | null }
   | { ok: true; op: 'send' | 'invite' | 'save' | 'fit' }
   | { ok: true; op: 'status'; on: boolean; side: 'couple' | 'vendor' }
   | { ok: true; op: 'options'; options: GownShopOptions; saved: boolean; locked: boolean }
@@ -204,12 +248,13 @@ export async function runGownAction(input: GownActionInput): Promise<GownActionR
   }
 
   // ── The shop's own tool page, and the shop's invite ──────────────────────
-  if (op === 'options' || op === 'save' || op === 'invite' || op === 'stock' || op === 'fabric_save' || op === 'look_save') {
+  if (op === 'options' || op === 'save' || op === 'invite' || op === 'share' || op === 'share_qr' || op === 'stock' || op === 'fabric_save' || op === 'look_save') {
     const profile = await fetchOwnVendorProfile(supabase, user.id);
     if (!profile) return fail('Only a shop can do this.');
     const shop = profile.vendor_profile_id;
     // 🔒 The price list is the Shop Manager's (owner · admin), like every shop write. A refused role read denies.
-    if (op !== 'invite' && !canManageVendor(await resolveVendorRoleForProfile(supabase, user.id, shop))) {
+    // The invite and the share write nothing of the shop's: any member may post or show them.
+    if (op !== 'invite' && op !== 'share' && op !== 'share_qr' && !canManageVendor(await resolveVendorRoleForProfile(supabase, user.id, shop))) {
       return fail('Only the shop owner or an admin can change the Attire Maker.');
     }
     const admin = createAdminClient();
@@ -227,6 +272,40 @@ export async function runGownAction(input: GownActionInput): Promise<GownActionR
       return { ok: true, op, shop, fabrics: stock.data.fabrics, looks: stock.data.looks, types: types.data, locked: !allowed.data };
     }
     if (!allowed.data) return fail('The Attire Maker isn’t on for your shop yet. Open it in the Toolkit; your saved price list is kept.');
+    if (op === 'share') {
+      // B8: a refused read of the looks is "Couldn't read your looks", never "No saved looks yet".
+      const p = profile as { business_name?: string | null; business_slug?: string | null; services?: string[] | null };
+      if (!p.business_slug) return fail('Name your shop first: the code opens your shop’s page.');
+      const [looks, types] = await Promise.all([readShopGownLooks(admin, shop), getCreatableEventTypes().catch(() => null)]);
+      if (looks.status !== 'ok' || !types) return fail('Couldn’t read your looks. Try again.');
+      return {
+        ok: true,
+        op,
+        shopName: (p.business_name ?? '').trim() || 'your shop',
+        looks: looks.data.map((l) => ({ id: l.id, name: l.name, photoUrl: mediaUrlOf(l.photoKey), config: l.config })),
+        eventTypes: types.map((t) => ({ key: t.key, label: t.label })),
+        inviteUrl: buildVendorInviteUrl(p.business_slug, { category: coerceVendorCategory(p.services ?? []) }),
+        param: GOWN_LOOK_PARAM,
+      };
+    }
+    if (op === 'share_qr') {
+      // B5 → B6: the Shortlist code for one of THIS shop's shown looks. Nothing is stored: it is the shop's shipped
+      // Shortlist QR address with the event type and `?look=`, drawn on the server like every shop code.
+      const p = profile as { business_slug?: string | null; services?: string[] | null };
+      const i = input as { lookId: unknown; eventType: unknown };
+      const lookId = gownLookIdOf(i.lookId);
+      if (!p.business_slug || !lookId) return fail('Pick one of your looks first.');
+      const [look, types] = await Promise.all([readShopGownLook(admin, { vendorProfileId: shop, lookId }), getCreatableEventTypes().catch(() => null)]);
+      if (look.status === 'unread' || !types) return fail('Couldn’t make the QR. Nothing was made; try again.');
+      if (look.status === 'none') return fail('That look is hidden or gone. Pick another.');
+      const et = typeof i.eventType === 'string' ? types.find((t) => t.key === i.eventType) ?? null : null;
+      const url = withGownLook(buildVendorInviteUrl(p.business_slug, { eventType: et?.key ?? null, category: coerceVendorCategory(p.services ?? []) }), lookId);
+      try {
+        return { ok: true, op, url, svg: await renderUrlQrSvg(url), lookName: look.data.name, eventLabel: et?.label ?? null };
+      } catch {
+        return fail('Couldn’t make the QR. Nothing was made; try again.');
+      }
+    }
     if (op === 'fabric_save') {
       const types = await readGownFabricTypeIds(supabase);
       if (types.status !== 'ok') return fail();
@@ -286,6 +365,42 @@ export async function runGownAction(input: GownActionInput): Promise<GownActionR
     const on = await readGownMakerOn(createAdminClient(), shop);
     if (on.status !== 'ok') return fail();
     return { ok: true, op: 'status', on: on.data, side: profile && profile.vendor_profile_id === shop ? 'vendor' : 'couple' };
+  }
+
+  // ── A shared look's card, "From the shop" (either side of the chat) ─────
+  if (op === 'look') {
+    const messageId = String((input as { messageId?: string }).messageId ?? '');
+    const [msgRes, threadRes] = await Promise.all([
+      supabase.from('chat_messages').select('body, sender_role').eq('message_id', messageId).eq('thread_id', threadId).maybeSingle(),
+      supabase.from('chat_threads').select('vendor_profile_id').eq('thread_id', threadId).maybeSingle(),
+    ]);
+    const failed = msgRes.error ?? threadRes.error;
+    if (failed) {
+      logQueryError('gownAction.look', failed, { thread_id: threadId }, 'graceful_degrade');
+      return fail();
+    }
+    const msg = msgRes.data as { body: string | null; sender_role: string | null } | null;
+    // Only the shop's own message names a shared look.
+    const lookId = msg?.sender_role === 'vendor' ? gownLookRefOf(msg.body) : null;
+    const shop = (threadRes.data as { vendor_profile_id: string } | null)?.vendor_profile_id;
+    if (!lookId || !shop) return fail();
+    const admin = createAdminClient();
+    const [look, profile, shopRes] = await Promise.all([
+      readShopGownLook(admin, { vendorProfileId: shop, lookId }),
+      fetchOwnVendorProfile(supabase, user.id),
+      admin.from('vendor_profiles').select('business_name').eq('vendor_profile_id', shop).maybeSingle(),
+    ]);
+    if (look.status === 'unread' || shopRes.error) return fail();
+    if (look.status === 'none') return fail('The shop no longer shares this look. Ask them in the chat.');
+    return {
+      ok: true,
+      op: 'look',
+      viewer: profile && profile.vendor_profile_id === shop ? 'vendor' : 'couple',
+      lookId,
+      name: look.data.name,
+      shopName: ((shopRes.data as { business_name: string | null } | null)?.business_name ?? '').trim() || 'the shop',
+      rows: gownDesignRows(look.data.config, [], null).filter((r) => r.label !== 'Add-ons' && r.label !== 'By hand'),
+    };
   }
 
   // ── A design's card (either side of the chat) ────────────────────────────
@@ -356,7 +471,8 @@ export async function runGownAction(input: GownActionInput): Promise<GownActionR
       config: stored.data.config,
       body: stored.data.body,
       measures: stored.data.measures,
-      estimateCentavos: stored.data.estimateCentavos,
+      // Owner, 3 Dec 2026: no estimate on the card; only the shop's Make a quote (`quote`) carries it. Her read holds none.
+      estimateCentavos: isShop ? stored.data.estimateCentavos : null,
       forShop,
       hand: stored.data.hand,
       tape,

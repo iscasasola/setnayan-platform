@@ -81,7 +81,10 @@ test('(4) the claim action refuses a paused shop, and the QR page says "This sho
   assert.ok(zoneAt > 0, 'the action zone moved — re-anchor this test');
   const zone = page.slice(zoneAt);
   assert.match(zone.slice(0, 400), /\{paused \? \(/, 'the paused notice is no longer the first branch of the action zone');
-  assert.ok(zone.indexOf('{SHOP_PAUSED_LINE}') < zone.indexOf('claimVendorInviteToEvent'), 'the form renders before the notice');
+  // The add-to-plan form is drawn by InviteEventForm (gown way in, PR #8699); it still posts to the claim action.
+  assert.ok(zone.indexOf('<InviteEventForm') > 0, 'the action zone no longer draws the add-to-plan form');
+  assert.ok(zone.indexOf('{SHOP_PAUSED_LINE}') < zone.indexOf('<InviteEventForm'), 'the form renders before the notice');
+  assert.match(read('app/vendor-invite/[slug]/_components/gown-look-landing.tsx'), /<form action=\{claimVendorInviteToEvent\}/, 'the add-to-plan form no longer posts to the claim action');
   assert.equal(SHOP_PAUSED_LINE, 'This shop is paused', 'the owner\'s words changed');
   assert.ok(SHOP_PAUSED_DETAIL.length > 0);
 });

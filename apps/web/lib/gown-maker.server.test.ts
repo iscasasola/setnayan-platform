@@ -79,17 +79,19 @@ test('5 · the price list is the Shop Manager’s; the invite asks the verified 
   assert.match(read('lib/makers.server.ts'), /readShopSpecialToolOpen\(admin, vendorProfileId, maker\.tool, eventId\)/);
 });
 
-test('6 · the design message names its stored row last; the bride’s text is the estimate or "Ask for a quote"', () => {
+test('6 · the design message names its stored row last; it never carries a price (owner, 3 Dec 2026)', () => {
   const id = '3f2b8c1e-9a4d-4e6b-8c2a-1d2e3f4a5b6c';
   const c = startingGownConfig();
   const ask = formatGownDesignBlock(c, { estimateCentavos: null, withinBase: false, addOns: [] }, id);
   assert.ok(ask.startsWith(GOWN_DESIGN_HEAD));
-  assert.match(ask, /Ask for a quote/);
+  assert.match(ask, /The shop prices this design in the chat\./);
   assert.equal(gownDesignRefOf(ask), id);
   assert.equal(gownDesignRefOf(`${ask}\nthanks`), null, 'the ref is the LAST line');
   assert.equal(gownDesignRefOf(`${GOWN_DESIGN_REF}${id}`), null, 'only a gown design message names a gown design');
+  // Drawing gown_maker_way_in_2026-12-03, question 1: no estimate on the message or either face of the card.
   const priced = formatGownDesignBlock(c, { estimateCentavos: 12345600, withinBase: true, addOns: [] }, id);
-  assert.match(priced, /^Estimate: /m);
+  assert.equal(priced, ask, 'an estimate reached the message');
+  assert.doesNotMatch(priced, /Estimate|₱/);
   assert.doesNotMatch(priced, /cost|markup|labour|supplies/i);
 });
 
@@ -158,7 +160,9 @@ test('10 · B8: her add-ons are stored as sent and read back honestly; the quote
   const card = strip(read('app/_components/chat/cards/gown-design-card.tsx'));
   assert.doesNotMatch(card, /forShop|Centavos\b(?<!estimateCentavos|offerCentavos)|cost|markup|labour|supplies/i, 'the card reads a cost');
   assert.match(card, /quoting && !bride && quote/, 'Make a quote opens for the bride');
-  assert.match(card, /formatCentavosPhp\(estimateCentavos\)/);
+  // Owner, 3 Dec 2026 ("Approve all four", question 1): no estimate on either face; her read holds none.
+  assert.doesNotMatch(card, /formatCentavosPhp|estimateCentavos/, 'the card shows an estimate');
+  assert.match(design, /estimateCentavos: isShop \? stored\.data\.estimateCentavos : null,/, 'her read carries the estimate');
   // The stream draws a bride's design as the card, and only hers.
   const stream = strip(read('app/_components/chat-message-stream.tsx'));
   assert.match(stream, /const gownDesign = m\.sender_role === 'couple' && isGownDesign\(m\.body\);/);

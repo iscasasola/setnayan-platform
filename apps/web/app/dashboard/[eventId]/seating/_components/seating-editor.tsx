@@ -72,7 +72,7 @@ import {
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useCloseOutside } from './close-outside';
-import { ContextDock, ShapeGlyph, ShapePicker, type DockEdge } from './seating-context-dock';
+import { ChairMark, ContextDock, ShapeGlyph, ShapePicker, styleWord, type DockEdge } from './seating-context-dock';
 import { DayOfEditingBanner } from './day-of-editing-banner';
 import { theDayIsOpenAt, theDayWhenKey, type TheDayInstants, type TheDayWhen } from '@/lib/event-clock';
 import {
@@ -101,6 +101,7 @@ import { StatusLine } from '@/app/_components/status-line';
 import { Counter } from '@/app/_components/counter';
 import { canStepPartSize, keepPartInRoom, partHasLength, partSizeOf, partSizeWords, stepPartSize, type SizedPart } from '@/lib/seat-plan-part-size';
 import { seatCounter, seatStepWords } from '@/lib/seat-counter';
+import { maxSeatsOfType, squareCounter } from '@/lib/seat-plan-square';
 import {
   BOOTH_CATALOG,
   SIDE_COLORS,
@@ -165,6 +166,7 @@ import {
   effectiveCapacity,
   removedSeatSet,
   rotatePoint,
+  chairBackDeg,
   TABLE_TYPE_CATALOG,
   TABLE_TYPE_LABEL,
   shapeHintFor,
@@ -324,9 +326,14 @@ const ARRANGE_FAILED_WORDS = 'Couldn’t make a plan. Nothing changed.';
 const CARD_LOOK_KEY = 'card-look:';
 const CARD_LOOK_STORE = 'seating:card-look';
 
+/** 🧭 How far a dropped table may slide to keep the walkway (the 2 Dec drawing's `settle(list, 1.5)`), metres. Further
+ *  than that, the drop is refused with the reason instead. */
+const SLIDE_MAX_M = 1.5;
+
 // The phone's Type ▾ groups the catalog by kind, in plain words.
 const TABLE_KIND_WORD: Record<TableShapeHint, string> = {
   round: 'Round',
+  square: 'Square',
   long_banquet: 'Long banquet',
   family_head: 'Family head',
   sweetheart: 'Sweetheart',
@@ -687,10 +694,12 @@ export function SeatingEditor({
     tablesBase,
     (
       state: EventTableRow[],
-      op: { type: 'delete'; id: string } | { type: 'chair'; id: string; seat: number; removed: boolean } | { type: 'kind'; id: string; kind: TableKind },
+      op: { type: 'delete'; id: string } | { type: 'chair'; id: string; seat: number; removed: boolean } | { type: 'kind'; id: string; kind: TableKind } | { type: 'capacity'; id: string; capacity: number },
     ) =>
       op.type === 'delete'
         ? state.filter((t) => t.table_id !== op.id)
+        : op.type === 'capacity'
+          ? state.map((t) => (t.table_id === op.id ? { ...t, capacity: op.capacity, removed_seats: [] } : t))
         : op.type === 'kind'
           ? state.map((t) => (t.table_id === op.id ? { ...t, table_kind: op.kind, is_vip: op.kind === 'vip' } : t))
           : state.map((t) => {
@@ -1140,6 +1149,8 @@ export function SeatingEditor({
   const [dockOverflow, setDockOverflow] = useState(false);
   useOneOpen(dockOverflow, setDockOverflow); // one open at a time — lib/one-open.ts
   const [shapePickerOpen, setShapePickerOpen] = useState(false);
+  /** 🖼 The table whose style is open as pictures (Guests › Seats › Tables, the 2 Dec drawing's Style sheet). */
+  const [styleSheetFor, setStyleSheetFor] = useState<string | null>(null);
   const [previewType, setPreviewType] = useState<TableType | null>(null);
   const [degEdit, setDegEdit] = useState<string | null>(null);
   // The seat counter's last step — "Chair N removed." / "Chair N is back." with Undo (kind 12 status line; owner 2026-10-13).
@@ -2751,9 +2762,14 @@ export function SeatingEditor({
 
   // Persist a final orientation exactly (1° granularity — unlike the ±15°
   // buttons, a continuous gesture may land on a fine angle via Shift).
-  const commitRotation = (tableId: string, deg: number) => {
+  const commitRotation = (tableId: string, deg: number, undoable = true, from?: number) => {
     if (!canEdit) return;
     const next = normDeg(deg);
+    // the angle Undo goes back to: a drag passes where it started (the live angle has already moved with the finger)
+    const was = from ?? (() => {
+      const row = tables.find((x) => x.table_id === tableId);
+      return row ? rotationOf(row) : null;
+    })();
     // § 1 root cause 4: only a legal angle persists. If the target angle would
     // collide with a non-joint neighbour, refuse it (revert to the stored angle)
     // — legal-joint partners are exempt so a chain-snapped joint still commits.
@@ -2786,6 +2802,12 @@ export function SeatingEditor({
           delete n[tableId];
           return n;
         });
+        return;
+      }
+      /* ↩ Undo takes the turn back (2 Dec 2026 drawing: "Undo takes back each change"), through the same write. */
+      if (undoable && was !== null && was !== next) {
+        const row = tables.find((x) => x.table_id === tableId);
+        pushUndo({ label: `${row ? nameOf(row) : 'The table'} turned`, undo: async () => turnRef.current.commitRotation(tableId, was, false) });
       }
     });
   };
@@ -2879,7 +2901,7 @@ export function SeatingEditor({
   };
 
   // Rotate a whole unit by a discrete step (the ±15° / Flip buttons).
-  const rotateGroupBy = (memberIds: string[], deltaDeg: number) => {
+  const rotateGroupBy = (memberIds: string[], deltaDeg: number, undoable = true) => {
     if (!canEdit || !deltaDeg) return;
     const rect = canvasRef.current?.getBoundingClientRect();
     if (!rect || rect.width === 0 || rect.height === 0) return;
@@ -2891,6 +2913,7 @@ export function SeatingEditor({
     }
     const { nextPos, nextRot } = applyGroupRotation(snap, deltaDeg);
     persistGroupTransform(nextPos, nextRot);
+    if (undoable) pushUndo({ label: 'The joined tables turned', undo: async () => turnRef.current.rotateGroupBy(memberIds, -deltaDeg, false) });
   };
 
   // Rotate a table by `delta` degrees (or to an absolute angle). Snaps to 15°,
@@ -2905,38 +2928,16 @@ export function SeatingEditor({
     }
     const base = absolute ? 0 : rotationOf(t);
     const next = ((Math.round((base + delta) / 15) * 15) % 360 + 360) % 360;
-    // § 1 root cause 4: refuse a single-table rotation with no room (joint-exempt).
-    const rectR = canvasRef.current?.getBoundingClientRect();
-    if (rectR && rectR.width > 0) {
-      const cur = positions[t.table_id] ?? defaultGrid(tables.indexOf(t), tables.length, !venueScaled);
-      if (rotationBlocked(t, cur.x, cur.y, next, rectR)) {
-        setNotice('No room to rotate that table there — move it to more open space first.');
-        return;
-      }
-    }
-    setRotById((m) => ({ ...m, [t.table_id]: next }));
-    const fd = new FormData();
-    fd.set('event_id', eventId);
-    fd.set('lock_id', lock.lockId ?? '');
-    fd.set('table_id', t.table_id);
-    fd.set('rotation_deg', String(next));
-    startTransition(async () => {
-      /* ↩ Not saved (said by runGated): the table turns back to its saved angle. */
-      if ((await runGated(() => updateTableRotation(fd))) === null) {
-        setRotById((m) => {
-          const n = { ...m };
-          delete n[t.table_id];
-          return n;
-        });
-      }
-    });
+    // One write for every single-table turn: the room check, the save, the put-back on a failure and the Undo.
+    commitRotation(t.table_id, next);
   };
 
   // Change a table's STYLE (long → round, etc.). Capacity resets to the new
   // shape and guests in chairs the new shape lacks are returned to the pool;
   // the notice reports how many. Optimistic so the shape flips instantly.
-  const changeStyle = (t: EventTableRow, newType: TableType) => {
+  const changeStyle = (t: EventTableRow, newType: TableType, undoable = true) => {
     if (!canEdit) return;
+    const oldType = t.table_type;
     if (newType === t.table_type) return;
     const fd = new FormData();
     fd.set('event_id', eventId);
@@ -2953,6 +2954,58 @@ export function SeatingEditor({
           ? `“${nameOf(t)}” is now a ${newLabel.toLowerCase()} — ${formatCount(res.unseated)} guest${res.unseated === 1 ? '' : 's'} in seats the new shape doesn’t have ${res.unseated === 1 ? 'was' : 'were'} returned to the unseated list.`
           : `“${nameOf(t)}” is now a ${newLabel.toLowerCase()}.`,
       );
+      /* ↩ Undo puts the old style back — when nobody lost a chair (a guest returned to the list is seated again by hand). */
+      if (undoable && res.unseated === 0) {
+        pushUndo({ label: `“${nameOf(t)}” is now a ${newLabel.toLowerCase()}`, undo: async () => turnRef.current.changeStyle({ ...t, table_type: newType }, oldType, false) });
+      }
+    });
+  };
+
+  /** The newest turn and style writers, for an Undo pressed after the plan has moved on (its closure holds stale tables). */
+  const turnRef = useRef({ commitRotation, rotateGroupBy, changeStyle });
+  turnRef.current = { commitRotation, rotateGroupBy, changeStyle };
+
+  // ⬛ A square's seat count (4–12) — saved through `updateTableType` with a capacity; guests whose chair goes away
+  //    move to a chair that stays (`planSquareResize`). A refusal or a failure is said, never a ✓.
+  const resizeSquare = (t: EventTableRow, seats: number) => {
+    if (!canEdit || t.table_type !== 'square') return;
+    /* 🧭 A bigger table keeps the walkway (2 Dec 2026 drawing): it slides to the nearest free spot close by, or the +
+       is refused with the reason. Fewer seats only ever shrink it. */
+    let slideTo: LocalPos | null = null;
+    const rectR = canvasRef.current?.getBoundingClientRect();
+    if (seats > t.capacity && venueScaled && pxPerMeter && rectR && rectR.width > 0) {
+      const idx = tables.indexOf(t);
+      const at = positions[t.table_id] ?? defaultGrid(idx, tables.length, !venueScaled);
+      const bigger = { ...t, capacity: seats };
+      const posFor = (o: EventTableRow, i: number) => positions[o.table_id] ?? defaultGrid(i, tables.length, !venueScaled);
+      if (overlapsAny(at.x, at.y, bigger, rectR, posFor)) {
+        const slid = nearestFree(at.x, at.y, bigger, rectR, posFor);
+        const farM = Math.hypot(((slid.x - at.x) / 100) * rectR.width, ((slid.y - at.y) / 100) * rectR.height) / pxPerMeter;
+        if (farM > SLIDE_MAX_M || overlapsAny(slid.x, slid.y, bigger, rectR, posFor)) {
+          setNotice('No room for a bigger table here. Move it to open space first.');
+          return;
+        }
+        slideTo = slid;
+      }
+    }
+    const fd = new FormData();
+    fd.set('event_id', eventId);
+    fd.set('lock_id', lock.lockId ?? '');
+    fd.set('table_id', t.table_id);
+    fd.set('table_type', 'square');
+    fd.set('capacity', String(seats));
+    startTransition(async () => {
+      /* The number and the chairs move AT the press; a refused save puts them back and says so. */
+      applyTableOpt({ type: 'capacity', id: t.table_id, capacity: seats });
+      const res = await runGated(() => updateTableType(fd)); // a failure says SEAT_PLAN_NOT_SAVED
+      if (!res) return;
+      if (saidLocked(res)) return;
+      if (slideTo) {
+        const to = slideTo;
+        setPositions((p) => ({ ...p, [t.table_id]: to }));
+        if ((await writeSpot(t.table_id, to)) === null) return;
+      }
+      setNotice(slideTo ? `“${nameOf(t)}” now seats ${formatCount(seats)} and slid over to keep the walkway.` : `“${nameOf(t)}” now seats ${formatCount(seats)}.`);
     });
   };
 
@@ -4165,7 +4218,7 @@ export function SeatingEditor({
             persistGroupTransform(nextPos, nextRot);
           }
         } else {
-          commitRotation(rg.tableId, rg.latest);
+          commitRotation(rg.tableId, rg.latest, true, rg.startRot);
         }
       }
     }
@@ -4207,6 +4260,25 @@ export function SeatingEditor({
             .filter((o) => !memberSet.has(o.table_id))
             .map((o) => poseOfId(o.table_id));
           dropHit = firstDropViolation(movedPoses, others, zonesFor(rectWH), { gapPx: gapPxNow() });
+          /* 🧭 NEVER LEFT OVERLAPPING (2 Dec 2026 drawing, Tables: "a drag … slides to the nearest free spot, or is
+             refused with the reason"). One table dropped too close slides to the nearest spot that keeps the walkway —
+             when that is near (`SLIDE_MAX_M`) and the oracle passes it; otherwise the refusal below stands. A joined
+             set keeps the refusal: it moves as one. */
+          if (dropHit && moved.length === 1 && pxPerMeter) {
+            const idx = tables.findIndex((x) => x.table_id === d.id);
+            const t = tables[idx];
+            const at = t ? positions[d.id] ?? defaultGrid(idx, tables.length, !venueScaled) : null;
+            if (t && at) {
+              const posFor = (o: EventTableRow, i: number) => positions[o.table_id] ?? defaultGrid(i, tables.length, !venueScaled);
+              const slid = nearestFree(at.x, at.y, t, rectWH, posFor);
+              const farM = Math.hypot(((slid.x - at.x) / 100) * rectWH.width, ((slid.y - at.y) / 100) * rectWH.height) / pxPerMeter;
+              if (farM > 0 && farM <= SLIDE_MAX_M && !firstDropViolation([poseAt(t, slid.x, slid.y, rectWH)], others, zonesFor(rectWH), { gapPx: gapPxNow() })) {
+                setPositions((p) => ({ ...p, [d.id]: slid }));
+                setNotice(`${nameOf(t)} slid to the nearest free spot — tables keep the walkway.`);
+                dropHit = null;
+              }
+            }
+          }
         }
         if (dropHit) {
           // Invalid release → snap back to the drag-START pose AND name what it hit
@@ -6456,6 +6528,23 @@ export function SeatingEditor({
   // ── Verb-row pieces (desktop dock density) ──────────────────────────────────
   /* 🔢 THE SEAT COUNTER — the shared Counter (kind 17), on the phone's sheet and the desktop dock alike. */
   const dockSeatsStepper = (t: EventTableRow) => {
+    // ⬛ A square chooses its count (4–12): −/+ change the table's capacity and the chairs re-spread on four sides.
+    if (t.table_type === 'square') {
+      const q = squareCounter(sanitizeCapacity(t.capacity), occupantsFor(t).filter((g) => g !== null).length);
+      return (
+        <Counter
+          label="Seats at this table"
+          data="seats"
+          value={q.value}
+          onLess={() => q.less !== null && resizeSquare(t, q.less)}
+          onMore={() => q.more !== null && resizeSquare(t, q.more)}
+          lessDisabled={q.less === null || !canEdit}
+          moreDisabled={q.more === null || !canEdit}
+          lessLabel={q.lessLabel}
+          moreLabel={q.moreLabel}
+        />
+      );
+    }
     const c = counterFor(t);
     return (
       <Counter
@@ -9057,19 +9146,21 @@ export function SeatingEditor({
             {/* ONE slim row at 390: Rotate keeps its word (12 Oct "buttons keep their words"), the shape's word is never cut
                 (`shrink-0`), the ⋯ is a 44 px round; on a narrower phone the row wraps rather than cut a word. */}
             <div className="flex min-w-0 flex-wrap items-center gap-0.5">
-              <ActionButton tone="neutral" quiet icon={RotateCw} label="Rotate" disabled={!canEdit} onClick={() => rotateTable(st, 90)} />
-              <PickMenu
-                label="Shape"
-                value={st.table_type}
-                options={TABLE_TYPE_CATALOG.map((c) => ({ key: c.type, label: c.label, group: TABLE_KIND_WORD[c.shapeHint] }))}
-                onPick={(k) => {
-                  if (canEdit) changeStyle(st, k as TableType);
-                }}
-                buttonText={TABLE_KIND_WORD[shapeHintFor(st.table_type)]}
-                dataAttr="data-seat-table-shape"
-                compact
-                className="shrink-0 border border-ink/15"
+              {/* 🖼 2 Dec 2026 drawing: the style's word ▾ opens the style as pictures (`ShapePicker`) — its seat count is
+                  the stepper beside it, so one slim row still fits at 390 — and Turn turns 45° (the dot above the table
+                  turns in 15° steps). */}
+              <ActionButton
+                tone="neutral"
+                quiet
+                icon={<ShapeGlyph shape={shapeHintFor(st.table_type)} className="h-4 w-4" />}
+                aria-haspopup="dialog"
+                label={styleWord(st.table_type)}
+                disabled={!canEdit}
+                onClick={() => setStyleSheetFor(st.table_id)}
+                data-seat-table-style=""
+                className="shrink-0 !px-2"
               />
+              <ActionButton tone="neutral" quiet icon={RotateCw} label="Turn" disabled={!canEdit} onClick={() => rotateTable(st, 45)} className="shrink-0 !px-2" />
               {dockSeatsStepper(st)}
               <PickMenu
                 label="More for this table"
@@ -9313,6 +9404,27 @@ export function SeatingEditor({
           </div>
         </Sheet>
       ) : null}
+      {(() => {
+        const st = styleSheetFor ? tables.find((t) => t.table_id === styleSheetFor) ?? null : null;
+        if (!st) return null;
+        return (
+          <Sheet open onClose={() => setStyleSheetFor(null)} labelledById="seat-style-title" rise>
+            <div className="flex min-w-0 flex-col gap-2 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4" data-seat-style-sheet="">
+              <h2 id="seat-style-title" className="pr-10 text-sn-17 font-semibold leading-snug text-ink">
+                Table style · {nameOf(st)}
+              </h2>
+              <ShapePicker
+                value={st.table_type}
+                seatedCount={seatedAt(st.table_id)}
+                onApply={(tt) => {
+                  changeStyle(st, tt);
+                  setStyleSheetFor(null);
+                }}
+              />
+            </div>
+          </Sheet>
+        );
+      })()}
       {askClear ? (
         <Sheet open onClose={() => setAskClear(false)} labelledById="seat-clear-ask-title" rise>
           <div className="flex min-w-0 flex-col gap-3 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4" data-seat-clear-ask="">
@@ -10636,16 +10748,11 @@ export function SeatingEditor({
                               once the floor went frameless every tinted square read as a coloured tile). The approved
                               Guests prototype draws every seat as a circle in the guest's colour; a blank one, dashed.
                               🔒 lib/seats-in-guests-are-frameless.test.ts. */}
-                          <span
-                            aria-hidden
-                            data-seat-chair="taken"
-                            className="absolute inset-[10%] rounded-full border"
-                            style={{
-                              borderColor: colorFor(occupant),
-                              backgroundColor: colorFor(occupant),
-                              opacity: 0.24,
-                            }}
-                          />
+                          {/* 🪑 2 Dec 2026 drawing: the chair itself — its seat, and its back away from the table — filled
+                              in the guest's colour (supersedes the 29 Oct round slot). 🔒 seats-in-guests-are-frameless. */}
+                          <span aria-hidden data-seat-chair="taken" className="absolute inset-0 opacity-60">
+                            <ChairMark backDeg={chairBackDeg(geo, s0) + rot} taken={colorFor(occupant)} />
+                          </span>
                           {/* the guest sitting on it */}
                           <SeatBadge guest={occupant} color={colorFor(occupant)} />
                           {/* 🔎 Find lit this seat (seat plan C): two pulses, then it stays lit. */}
@@ -10671,7 +10778,9 @@ export function SeatingEditor({
                           {/* Blueprint empty-seat slot — a footprint outline, not
                               a chair. `border-current` inherits the pick/idle
                               colour so the affordance stays obvious. */}
-                          <span data-seat-chair="blank" className="block h-[70%] w-[70%] rounded-full border border-dashed border-current" />
+                          <span data-seat-chair="blank" aria-hidden className="relative block h-full w-full">
+                            <ChairMark backDeg={chairBackDeg(geo, s0) + rot} />
+                          </span>
                         </button>
                       )}
                       {/* §3 — delete this chair. ONLY in edit-chairs mode now (no
@@ -10739,6 +10848,15 @@ export function SeatingEditor({
                       transform: rot ? `translate(-50%, -50%) rotate(${rot}deg)` : undefined,
                     }}
                   >
+                    {/* 🧺 The cloth (2 Dec 2026 drawing): a faint line inset from the table top's edge. */}
+                    {farLook ? null : (
+                      <span
+                        aria-hidden
+                        data-table-cloth=""
+                        className="pointer-events-none absolute inset-1.5 border border-ink/10"
+                        style={{ borderRadius: geo.hub.shape === 'round' ? '9999px' : Math.max(2, geo.hub.radius - 4) }}
+                      />
+                    )}
                     <div
                       className="flex flex-col items-center"
                       style={rot ? { transform: `rotate(${-rot}deg)` } : undefined}
@@ -10865,7 +10983,8 @@ export function SeatingEditor({
             const left = Math.max(10, Math.min(rect.width - 10, cx));
             // §2 — the rotate handle's canonical home is 12 o'clock on the object
             // ("opposite the popover" dies with the popover).
-            const handleTop = cy - halfH - 24;
+            // 🔄 2 Dec 2026 drawing: a line up from the table to a dot — drag the dot to turn, in 15° steps.
+            const handleTop = cy - halfH - 30;
             // §4 — ghost-preview the candidate footprint on canvas while the shape
             // picker stages a change (before Apply).
             const previewNode =
@@ -10891,14 +11010,23 @@ export function SeatingEditor({
                     );
                   })()
                 : null;
-            if (isPhone || !canEdit) return previewNode;
+            /* On a phone the dot shows in the seat plan's Tables step (the drawing's turn handle); elsewhere on a phone
+               the Turn button does it. */
+            if (!canEdit || (isPhone && !(stepsOn && seatStep === 'tables'))) return previewNode;
             return (
               <>
                 {previewNode}
+                <span
+                  aria-hidden
+                  data-seat-turn-line=""
+                  className="pointer-events-none absolute z-40 w-0.5 -translate-x-1/2 bg-terracotta"
+                  style={{ left, top: handleTop, height: Math.max(0, cy - halfH - handleTop) }}
+                />
                 <button
                   type="button"
-                  aria-label="Rotate table — drag in a circle (hold Shift for 1° steps)"
-                  title="Drag to rotate · Shift = 1°"
+                  data-seat-turn-handle=""
+                  aria-label="Turn table — drag in a circle (hold Shift for 1° steps)"
+                  title="Drag to turn · Shift = 1°"
                   onPointerDown={(e) => {
                     e.stopPropagation();
                     e.preventDefault();
@@ -10942,9 +11070,12 @@ export function SeatingEditor({
                         } else {
                           const { nextPos, nextRot } = applyGroupRotation(h.snap, h.latest - h.startRot);
                           persistGroupTransform(nextPos, nextRot);
+                          const turned = h.latest - h.startRot;
+                          const ids = h.members;
+                          pushUndo({ label: 'The joined tables turned', undo: async () => turnRef.current.rotateGroupBy(ids, -turned, false) });
                         }
                       } else {
-                        commitRotation(h.tableId, h.latest);
+                        commitRotation(h.tableId, h.latest, true, h.startRot);
                       }
                     }
                     e.stopPropagation();
@@ -10952,10 +11083,10 @@ export function SeatingEditor({
                   onPointerCancel={() => {
                     handleRotRef.current = null;
                   }}
-                  className="absolute z-40 flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 cursor-grab items-center justify-center rounded-full border-2 border-terracotta bg-cream text-terracotta-700 shadow-sm hover:bg-terracotta/10 active:cursor-grabbing"
+                  className="absolute z-40 flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 cursor-grab touch-none items-center justify-center rounded-full active:cursor-grabbing"
                   style={{ left, top: handleTop }}
                 >
-                  <RotateCw className="h-3.5 w-3.5" />
+                  <span aria-hidden className="block h-4 w-4 rounded-full border-2 border-cream bg-terracotta shadow-sm" />
                 </button>
               </>
             );
@@ -11985,10 +12116,11 @@ function AddTablePanel({
   // the type changes. (owner 2026-06-09)
   const seatsFor = (t: TableType) =>
     TABLE_TYPE_CATALOG.find((c) => c.type === t)?.defaultCapacity ?? 10;
+  // A square chooses 4–12 (`maxSeatsOfType`); every other style is capped at its own count.
   const [tableType, setTableType] = useState<TableType>('round_10');
   const [capacity, setCapacity] = useState(venue ? (PLAN_TABLE_SHAPES[0]?.chairs ?? 8) : seatsFor('round_10'));
   const [venuePick, setVenuePick] = useState(VENUE_TABLE_PICKS[0]!);
-  const maxSeats = venue ? PLAN_MAX_CHAIRS : seatsFor(tableType);
+  const maxSeats = venue ? PLAN_MAX_CHAIRS : maxSeatsOfType(tableType);
   // The venue's long table is placed with the couple's long footprint; round and half-moon with the round one.
   const spawnType: TableType = venue ? (venuePick.shape === 'long' ? 'long_banquet_8' : 'round_10') : tableType;
   return (

@@ -179,5 +179,8 @@ test('4 · the plan’s gate cannot reject, says the failure, and plain-state pr
   ]) {
     assert.match(src, put, `a press that did not save is left looking saved: ${put}`);
   }
-  assert.equal(count(src, 'updateTableRotation(fd))) === null) {'), 2, 'a single table’s turn that did not save stays turned');
+  /* 2 Dec 2026 (seat plan Tables step): Rotate and the handle's commit were two copies of one write; `rotateTable` now
+     calls `commitRotation`, so ONE write site turns a table back when its save fails — and it adds the turn's Undo. */
+  assert.equal(count(src, 'updateTableRotation(fd))) === null) {'), 1, 'a single table’s turn that did not save stays turned');
+  assert.match(src, /const next = \(\(Math\.round\(\(base \+ delta\) \/ 15\) \* 15\) % 360 \+ 360\) % 360;\s*commitRotation\(t\.table_id, next\);/, 'Rotate writes a turn of its own again');
 });

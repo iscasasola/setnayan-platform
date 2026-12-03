@@ -38,6 +38,7 @@ import {
   fitRoomToCell,
   canvasPxToPctM,
   contentBoundsM,
+  squareSideCounts,
   type PoseM,
 } from './seating';
 // RE-EXPORTS (verdict § 3): the shared projection API, surfaced from the 3D
@@ -58,7 +59,7 @@ export {
 };
 export type { PoseM };
 
-export type ShapeHint = 'round' | 'long_banquet' | 'family_head' | 'sweetheart' | 'serpentine';
+export type ShapeHint = 'round' | 'square' | 'long_banquet' | 'family_head' | 'sweetheart' | 'serpentine';
 
 /**
  * The couple's CANONICAL mark for a 3D surface — their bespoke/uploaded SVG, or
@@ -673,6 +674,11 @@ export function tableDims(shape: ShapeHint, capacity: number): { w: number; d: n
       return { w: capacity >= 12 ? 1.7 : capacity >= 10 ? 1.5 : 1.3, d: 0, round: true };
     case 'sweetheart':
       return { w: 1.1, d: 0.6, round: false };
+    case 'square': {
+      // 🟦 The top grows with its busiest side (`squareSideCounts`, the 2D plan's own rule): 0.6 m a chair, at least 0.9 m.
+      const side = Math.max(0.9, Math.max(...squareSideCounts(capacity)) * 0.6);
+      return { w: side, d: side, round: false };
+    }
     case 'serpentine': {
       const b = serpentineBand();
       return { w: b.bboxW, d: b.bboxD, round: false };
@@ -730,6 +736,20 @@ export function chairLocalPositions(shape: ShapeHint, capacity: number, even = f
       const z = Math.sin(a) * r;
       out.push({ x, z, faceY: Math.atan2(-x, -z) });
     }
+    return out;
+  }
+  if (shape === 'square') {
+    // 🟦 Four sides, the 2D plan's split and order (clockwise from the top), every gaze on the table centre.
+    const side = tableDims(shape, capacity).w;
+    const edge = side / 2 + 0.4;
+    const span = Math.max(0, side - 0.6);
+    const along = (count: number, i: number) => (count <= 1 ? 0 : -span / 2 + (span / (count - 1)) * i);
+    const [top, right, bottom, left] = squareSideCounts(capacity);
+    const push = (x: number, z: number) => out.push({ x, z, faceY: Math.atan2(-x, -z) });
+    for (let i = 0; i < top; i++) push(along(top, i), -edge);
+    for (let i = 0; i < right; i++) push(edge, along(right, i));
+    for (let i = 0; i < bottom; i++) push(-along(bottom, i), edge);
+    for (let i = 0; i < left; i++) push(-edge, -along(left, i));
     return out;
   }
   if (shape === 'sweetheart') {
@@ -884,6 +904,7 @@ export function tableFootprintDiscs(
   switch (table.shape) {
     case 'round':
     case 'sweetheart':
+    case 'square':
       return [{ c: base, r: tableAvoidR(table) }];
     case 'serpentine': {
       const { centre } = serpentineBand();

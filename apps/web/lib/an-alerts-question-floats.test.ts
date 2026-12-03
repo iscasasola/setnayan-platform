@@ -87,7 +87,7 @@ test('3 · <Notice> draws an ask floating, portalled to <body>; the page slots d
   assert.match(fn, /const entry = arranged\(s\)\.float\[0\];/, 'the card does not take the FIRST ask only');
   assert.match(fn, /const mine = entry\?\.id === id;/);
   assert.match(fn, /useFloatingSpotFree\(mine && settled\)/, 'the card does not wait for the floating spot');
-  assert.match(fn, /createPortal\(\s*<div data-app-chrome="" data-floating-ask=\{entry\.key\} className=\{card\.askPlace\}[^>]*>/, 'not portalled at the floating place');
+  assert.match(fn, /createPortal\(\s*<div data-app-chrome="" data-floating-ask=\{entry\.key\} className=\{`\$\{card\.askPlace\} z-sn-pop`\}[^>]*>/, 'not portalled at the floating place, on the Pop layer');
   assert.match(fn, /document\.body/);
   const slot = src.slice(src.indexOf('export function NoticeSlot('), src.indexOf('/** What the bell lists'));
   assert.match(slot, /const lines = place === 'top' \? a\.top : a\.end;/, 'a page slot draws something other than the top and the end');
@@ -128,7 +128,7 @@ test('6 · where it rests: Pop layer, above the bottom bar or a thumb row; botto
   const css = stripComments(read('app/_components/notices/floating-card.module.css'));
   const base = /\.askPlace \{([^}]*)\}/.exec(css)?.[1] ?? '';
   assert.match(base, /position: fixed;/);
-  assert.match(base, /z-index: var\(--sn-z-pop\);/, 'not on the Pop layer (above the bars, under every sheet)');
+  assert.doesNotMatch(base, /z-index/, 'a second z for the place — the layer is the `z-sn-pop` class on it (test 3)');
   assert.match(base, /bottom: max\(\s*calc\(var\(--sn-bottomdock-h, calc\(env\(safe-area-inset-bottom\) \+ 64px\)\) \+ 16px\),\s*var\(--sn-ask-lift, 0px\)\s*\);/, 'a phone: not 16 px above the bottom bar / the thumb row');
   const desk = /@media \(min-width: 1024px\) \{\s*\.askPlace \{([^}]*)\}/.exec(css)?.[1] ?? '';
   assert.match(desk, /width: 400px;/);

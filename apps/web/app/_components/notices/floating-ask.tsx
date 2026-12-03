@@ -46,7 +46,7 @@ export default function FloatingAskCard({ id }: { id: string }) {
   const lift = useFloorLift(mine && settled && free);
   if (!mine || !settled || !free) return null;
   return createPortal(
-    <div data-app-chrome="" data-floating-ask={entry.key} className={card.askPlace} style={{ ['--sn-ask-lift' as string]: `${lift}px` }}>
+    <div data-app-chrome="" data-floating-ask={entry.key} className={`${card.askPlace} z-sn-pop`} style={{ ['--sn-ask-lift' as string]: `${lift}px` }}>
       <div className={`${card.card} ${card.rise} ${BY_ITS_OWN_WIDTH}`} data-floating-card="">
         <NoticeLine
           entry={{ ...entry, mark: entry.mark ?? <Bell aria-hidden className="h-4 w-4 shrink-0 text-ink/60" strokeWidth={1.75} data-notice-mark="bell" /> }}

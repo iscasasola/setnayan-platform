@@ -18,10 +18,9 @@
 /* THE QUESTION'S PLACE — on a phone 16 px above whatever is pinned at the bottom: the bottom bar, or a floating thumb row
    (`--sn-ask-lift`, measured off the rows by `useFloorLift`, already holds its 16 px breath); from 1024 the page's
    bottom-right corner, 32 px in and 24 px up (or above a floating row there — the seat plan's corner rounds), 400 px
-   wide. The Pop layer: above the bars, under every sheet. */
+   wide. The Pop layer (`z-sn-pop` on the place, `floating-ask.tsx`): above the bars, under every sheet. */
 .askPlace {
   position: fixed;
-  z-index: var(--sn-z-pop);
   left: max(16px, var(--sn-safe-l, 0px));
   right: max(16px, var(--sn-safe-r, 0px));
   bottom: max(

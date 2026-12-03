@@ -10,11 +10,11 @@ Built from approved drawing v8 (specs `prototypes/carmina_seat_plan_3d_2026-12-0
   - hair with the strand finish.
 
   The whole room is instanced, so draws fall from 377 to 142 on the drawing's room in the dev lab. The baked figures arrive in one lazy fetch (`/seat-plan/carmina-figs.json`). Until they do, or if the fetch fails, the room's own tables and figures stand in.
-- **The look sheet** (`app/[slug]/_components/seat-look-sheet.tsx`): a live seated preview, then Outfit (pictures of you in each) → Colour → Skin → Hair → Bangs, then Cancel · Save look. For now it is drawn only in `/dev/seat-plan-3d-lab`. Saving a look needs `guests.seat_look`, which waits for the owner's GO in its own migration PR.
+- **The look sheet** (`app/[slug]/_components/seat-look-sheet.tsx`): a live seated preview, then Outfit (pictures of you in each) → Colour → Skin → Hair → Bangs, then Cancel · Save look. It opens from **"Choose your look"** on the guest's Invitation › Me, under What to wear (a guest on the list, no login), and saves to `guests.seat_look` (`saveMySeatLook`): the guest comes from their session, and the pick is narrowed to their role's dress code before it is stored. The 3D room draws each guest's saved look, or their role's default until they pick. Role and dress code are worked out in one place (`lib/seat-plan-look-of-guest.ts`) for the room, the save and the door. The saved looks are read in their own query, so if the column is ever unreadable everyone simply wears their default.
 - **3D never writes:** `carmina-room-never-writes.test.ts` checks four things:
   - no action, database client, lock or write verb;
   - one GET of the baked figures;
   - no press handlers;
   - each guest drawn once.
 
-SPEC IMPACT: None. This builds approved drawing v8 as drawn. The storage column (`guests.seat_look`) is a separate PR waiting for the owner's GO.
+SPEC IMPACT: None. This builds approved drawing v8 as drawn. The storage column (`guests.seat_look`) is its own migration PR (#8697, owner GO 2026-12-03), which must be live before this PR merges.

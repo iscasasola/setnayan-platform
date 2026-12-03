@@ -10,10 +10,10 @@
  *      outfits may this guest wear"), and the room still reads, never writes;
  *   4. the shared guest read never names `seat_look` — a column the database lacks would empty every guest list.
  *
- * SABOTAGES (2026-12-03, each run → red → restored): `.eq('guest_id', session.guest_id)` → `.eq('guest_id', guestId)`
- * with a `guestId` argument → RED · the `sanitizeSeatLook(` before the update removed (stores `picked` raw) → RED ·
- * `seat_look` added to `fetchGuestsByEventMeasured`'s select → RED · the room's `seatLookOf(` replaced by
- * `defaultSeatLook(` → RED.
+ * SABOTAGES (2026-12-03, each landed (occurrence count before → after) → RED → restored): the update keyed on
+ * `String(picked)` instead of `session.guest_id` (10→9) → RED · `const look = picked as SeatLook` instead of
+ * `sanitizeSeatLook(picked …)` (1→0) → RED · a `"seat_look"` constant in lib/guests.ts (0→1) → RED · the room's
+ * saved look replaced by `null` (1→0) → RED.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';

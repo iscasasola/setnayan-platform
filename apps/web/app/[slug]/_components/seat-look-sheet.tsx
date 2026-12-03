@@ -11,9 +11,9 @@
  *   · SKIN: the plain mannequin, or the gown maker's 40 tones (4 undertones × 10 depths);
  *   · HAIR per figure, and BANGS as their own pick (owner 3 Dec, "we want bang").
  *
- * A guest never logs in: the sheet is opened from the Event Hub link and hands the look to `onSave`, which the page
- * wires to its save. Storing a look needs new columns, which wait for the owner's GO (STATUS needs-owner on the PR);
- * until then the sheet is drawn only in the dev lab (`/dev/seat-plan-3d-lab`).
+ * A guest never logs in: the sheet is opened from their Event Hub link (Invitation › Me, `choose-your-look.tsx`) and
+ * hands the look to `onSave`, which there is `saveMySeatLook` (`guests.seat_look`, owner GO 2026-12-03). The dev lab
+ * (`/dev/seat-plan-3d-lab`) draws it on sample data.
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Check, X } from 'lucide-react';

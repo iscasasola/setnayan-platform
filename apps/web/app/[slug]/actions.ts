@@ -56,6 +56,7 @@ import { sanitizeRolePalette } from '@/lib/mood-board';
 import { resolveDisplayPalette } from '@/lib/room-palette';
 import { sanitizeSeatLook, seatLookToStored, type SeatLook } from '@/lib/seat-plan-look';
 import { seatLookPlaceOfGuest } from '@/lib/seat-plan-look-of-guest';
+import { ENTOURAGE_COLUMNS } from '@/lib/entourage';
 import { holdsARole } from '@/lib/guest-proxy';
 import { resolveRsvpAsk } from '@/lib/rsvp-ask';
 import { REPLY_WINDOW_EVENT_COLUMNS } from '@/lib/reply-window';
@@ -1999,7 +2000,7 @@ export async function saveMySeatLook(eventId: string, picked: unknown): Promise<
   const [guestRes, eventRes] = await Promise.all([
     admin
       .from('guests')
-      .select('guest_id, role, name_prefix, display_name, gender, attire')
+      .select(`${ENTOURAGE_COLUMNS}, gender, attire`)
       .eq('guest_id', session.guest_id)
       .eq('event_id', eventId)
       .maybeSingle(),

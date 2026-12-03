@@ -19,14 +19,14 @@
  * no second scope rule here to drift.
  *
  * This module only REGROUPS: the DB folders (tier 1) are the supplier's words
- * ("Booths, carts & bars", "Hosts, music & program"); the five groups below are
+ * ("Booths, carts & bars", "Hosts, music & program"); the 8 display folders below are
  * the host's. The DB tier names are unchanged — this is a page-level map.
  *
  * ── THE MAP IS EXHAUSTIVE BY TYPE ───────────────────────────────────────────
  * `FIND_GROUP_OF_TILE` is a `Record<WeddingTile, FindGroupId>`, so a new tile
  * added to the taxonomy without a group here fails `tsc` — it cannot silently
- * fall into "more". (A tile the DB knows and the code does not still lands in
- * `more` rather than vanishing.)
+ * fall into "Rides & more". (A tile the DB knows and the code does not still lands in
+ * `rides_more` rather than vanishing.)
  */
 import type { WeddingTile } from '@/lib/taxonomy';
 import { formatCount } from '@/lib/format-number';
@@ -34,22 +34,30 @@ import type { ShortlistFolder } from '@/lib/shortlist-taxonomy';
 
 export type FindGroupId =
   | 'farewell'
-  | 'venue_food'
-  | 'look_style'
+  | 'venue_church'
+  | 'food_drinks'
   | 'photos_video'
-  | 'music_program'
-  | 'paperwork'
-  | 'more';
+  | 'your_look'
+  | 'styling_flowers'
+  | 'program_people'
+  | 'cards_gifts'
+  | 'rides_more';
 
-/** Page order. A group with no category in scope simply does not render. */
+/**
+ * Page order — THE 8 DISPLAY FOLDERS (owner 3 Dec 2026, "Merge to 8"; drawing `suppliers_simplest_2026-12-02` S13),
+ * plus a wake's own service folder first. Only the grouping changes: the categories and their data (`lib/taxonomy.ts`)
+ * stay as shipped. A folder with no category in scope simply does not render.
+ */
 export const FIND_GROUP_ORDER: readonly FindGroupId[] = [
   'farewell',
-  'venue_food',
-  'look_style',
+  'venue_church',
+  'food_drinks',
   'photos_video',
-  'music_program',
-  'paperwork',
-  'more',
+  'your_look',
+  'styling_flowers',
+  'program_people',
+  'cards_gifts',
+  'rides_more',
 ];
 
 export const FIND_GROUP_OF_TILE: Readonly<Record<WeddingTile, FindGroupId>> = {
@@ -58,115 +66,117 @@ export const FIND_GROUP_OF_TILE: Readonly<Record<WeddingTile, FindGroupId>> = {
   cremation: 'farewell',
   memorial_park: 'farewell',
   officiants: 'farewell',
-  counseling_seminars: 'paperwork',
-  // ── Venue & food
-  reception: 'venue_food',
-  ceremony_venue: 'venue_food',
-  accommodation: 'venue_food',
-  restaurant_reservation: 'venue_food',
-  catering: 'venue_food',
-  cake: 'venue_food',
-  stations: 'venue_food',
-  crew_meals: 'venue_food',
-  dessert: 'venue_food',
-  food_cart: 'venue_food',
-  food_truck: 'venue_food',
-  mobile_bar: 'venue_food',
-  coffee_espresso: 'venue_food',
-  mocktail: 'venue_food',
-  chairs_tents: 'venue_food',
-  // ── Look & style
-  brides_attire: 'look_style',
-  grooms_attire: 'look_style',
-  womens_attire: 'look_style',
-  mens_attire: 'look_style',
-  filipiniana_barongs: 'look_style',
-  hmua: 'look_style',
-  grooming: 'look_style',
-  wellness_fitness: 'look_style',
-  jewelleries_accessories: 'look_style',
-  ceremony_essentials: 'look_style',
-  stylist_decorator: 'look_style',
-  florist: 'look_style',
-  led_wall: 'look_style',
-  dance_floor: 'look_style',
-  outdoor: 'look_style',
-  fireworks: 'look_style',
-  // ── Photos & video
+  // ── Venue & church — where it happens, and what the church asks for
+  reception: 'venue_church',
+  ceremony_venue: 'venue_church',
+  accommodation: 'venue_church',
+  restaurant_reservation: 'venue_church',
+  chairs_tents: 'venue_church',
+  ceremony_essentials: 'venue_church',
+  wedding_paperwork: 'venue_church',
+  counseling_seminars: 'venue_church',
+  // ── Food & drinks
+  catering: 'food_drinks',
+  cake: 'food_drinks',
+  stations: 'food_drinks',
+  crew_meals: 'food_drinks',
+  dessert: 'food_drinks',
+  food_cart: 'food_drinks',
+  food_truck: 'food_drinks',
+  mobile_bar: 'food_drinks',
+  coffee_espresso: 'food_drinks',
+  mocktail: 'food_drinks',
+  // ── Photo & video
   photo_video: 'photos_video',
   editorial: 'photos_video',
   livestream: 'photos_video',
   photo_booth: 'photos_video',
   digital_services: 'photos_video',
-  // ── Music & program
-  live_band: 'music_program',
-  choir: 'music_program',
-  orchestra: 'music_program',
-  wedding_singer: 'music_program',
-  dj: 'music_program',
-  choreographer: 'music_program',
-  performers: 'music_program',
-  host_mc: 'music_program',
-  av_production: 'music_program',
-  speaker_talent: 'music_program',
-  kids_entertainer: 'music_program',
-  lights_sound: 'music_program',
-  reveal_element: 'music_program',
-  // ── Paperwork (prints and giveaways for every type without the papers)
-  wedding_paperwork: 'paperwork',
-  printing: 'paperwork',
-  souvenir_giveaways: 'paperwork',
-  trophies_awards: 'paperwork',
-  // ── Getting there & the rest
-  coordinator: 'more',
-  date_specialist: 'more',
-  travel_honeymoon: 'more',
-  bridal_car: 'more',
-  guest_shuttle: 'more',
-  escort: 'more',
-  transfers_rentals: 'more',
-  tour_activity: 'more',
-  tour_guide: 'more',
-  referee_official: 'more',
-  event_medic: 'more',
-  everything_else: 'more',
-  event_insurance: 'more',
-  personal_accident_insurance: 'more',
-  travel_insurance: 'more',
-  massage_chair: 'more',
-  perfume_bar: 'more',
-  arcade_games: 'more',
-  henna_tattoo: 'more',
-  mini_nail_bar: 'more',
-  tarot_astrology_palmistry: 'more',
-  caricature_calligraphy_painting: 'more',
-  engraving_embroidery: 'more',
+  // ── Your look
+  brides_attire: 'your_look',
+  grooms_attire: 'your_look',
+  womens_attire: 'your_look',
+  mens_attire: 'your_look',
+  filipiniana_barongs: 'your_look',
+  hmua: 'your_look',
+  grooming: 'your_look',
+  wellness_fitness: 'your_look',
+  jewelleries_accessories: 'your_look',
+  // ── Styling & flowers
+  stylist_decorator: 'styling_flowers',
+  florist: 'styling_flowers',
+  led_wall: 'styling_flowers',
+  dance_floor: 'styling_flowers',
+  outdoor: 'styling_flowers',
+  fireworks: 'styling_flowers',
+  // ── Program & people
+  coordinator: 'program_people',
+  live_band: 'program_people',
+  choir: 'program_people',
+  orchestra: 'program_people',
+  wedding_singer: 'program_people',
+  dj: 'program_people',
+  choreographer: 'program_people',
+  performers: 'program_people',
+  host_mc: 'program_people',
+  av_production: 'program_people',
+  speaker_talent: 'program_people',
+  kids_entertainer: 'program_people',
+  lights_sound: 'program_people',
+  reveal_element: 'program_people',
+  // ── Cards & gifts
+  printing: 'cards_gifts',
+  souvenir_giveaways: 'cards_gifts',
+  trophies_awards: 'cards_gifts',
+  engraving_embroidery: 'cards_gifts',
+  // ── Rides & more
+  bridal_car: 'rides_more',
+  guest_shuttle: 'rides_more',
+  escort: 'rides_more',
+  transfers_rentals: 'rides_more',
+  tour_activity: 'rides_more',
+  tour_guide: 'rides_more',
+  travel_honeymoon: 'rides_more',
+  date_specialist: 'rides_more',
+  referee_official: 'rides_more',
+  event_medic: 'rides_more',
+  everything_else: 'rides_more',
+  event_insurance: 'rides_more',
+  personal_accident_insurance: 'rides_more',
+  travel_insurance: 'rides_more',
+  massage_chair: 'rides_more',
+  perfume_bar: 'rides_more',
+  arcade_games: 'rides_more',
+  henna_tattoo: 'rides_more',
+  mini_nail_bar: 'rides_more',
+  tarot_astrology_palmistry: 'rides_more',
+  caricature_calligraphy_painting: 'rides_more',
 };
 
 /**
- * The heading over a group. A wake reads its own words (frame 6: "The
- * service"); "Paperwork" is only true for a type that has papers to file —
- * a birthday's same group is its prints and giveaways (frame 5).
+ * The folder's name, in everyday words (drawing S13). A wake reads its own words where the folder's would jar
+ * ("The service", "Flowers & setting", "Music & prayers").
  */
-export function findGroupLabel(
-  id: FindGroupId,
-  ctx: { solemn: boolean; hasPaperwork: boolean },
-): string {
+export function findGroupLabel(id: FindGroupId, ctx: { solemn: boolean }): string {
   switch (id) {
     case 'farewell':
       return 'The service';
-    case 'venue_food':
-      return ctx.solemn ? 'Food & seating' : 'Venue & food';
-    case 'look_style':
-      return ctx.solemn ? 'Flowers & setting' : 'Look & style';
+    case 'venue_church':
+      return 'Venue & church';
+    case 'food_drinks':
+      return 'Food & drinks';
     case 'photos_video':
-      return 'Photos & video';
-    case 'music_program':
-      return ctx.solemn ? 'Music & prayers' : 'Music & program';
-    case 'paperwork':
-      return ctx.hasPaperwork ? 'Paperwork' : 'Prints & giveaways';
-    case 'more':
-      return 'Getting there & more';
+      return 'Photo & video';
+    case 'your_look':
+      return 'Your look';
+    case 'styling_flowers':
+      return ctx.solemn ? 'Flowers & setting' : 'Styling & flowers';
+    case 'program_people':
+      return ctx.solemn ? 'Music & prayers' : 'Program & people';
+    case 'cards_gifts':
+      return 'Cards & gifts';
+    case 'rides_more':
+      return 'Rides & more';
   }
 }
 
@@ -346,7 +356,6 @@ export function buildFindList(args: {
   }
 
   const byTile = new Map(all.map((c) => [c.tile, c]));
-  const hasPaperwork = byTile.has('wedding_paperwork');
 
   // Popular is skipped while searching — the results ARE the answer then.
   const popularKeys = POPULAR_BY_TYPE[eventType ?? 'wedding'] ?? POPULAR_DEFAULT;
@@ -357,7 +366,7 @@ export function buildFindList(args: {
 
   const buckets = new Map<FindGroupId, FindCategory[]>();
   for (const c of all) {
-    const g = (FIND_GROUP_OF_TILE as Record<string, FindGroupId | undefined>)[c.tile] ?? 'more';
+    const g = (FIND_GROUP_OF_TILE as Record<string, FindGroupId | undefined>)[c.tile] ?? 'rides_more';
     const arr = buckets.get(g);
     if (arr) arr.push(c);
     else buckets.set(g, [c]);
@@ -369,7 +378,7 @@ export function buildFindList(args: {
     if (!categories || categories.length === 0) continue;
     groups.push({
       id,
-      label: findGroupLabel(id, { solemn: args.solemn, hasPaperwork }),
+      label: findGroupLabel(id, { solemn: args.solemn }),
       categories,
       bookedCount: booked ? categories.filter((c) => c.booked).length : null,
     });

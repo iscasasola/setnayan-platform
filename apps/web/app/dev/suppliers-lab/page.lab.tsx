@@ -81,6 +81,7 @@ import { DatePlaceLine } from '@/app/dashboard/[eventId]/vendors/_components/dat
 import { buildShortlistFolders, categoryKeyForAdd } from '@/lib/shortlist-taxonomy';
 import { LAB_SHOE_SERVICE_LABELS, labShoesTaxonomy } from './info-fixtures';
 import { WEDDING_TILES_BY_PARENT } from '@/lib/taxonomy';
+import { findCategoryModelOf, fitsLineOf } from '@/lib/find-categories';
 import { buildFindList, FIND_GROUP_OF_TILE, pickFindHeaderPhotos, popularTilesFor } from '@/lib/supplier-find';
 import { Search } from 'lucide-react';
 import { LAB_SEED_CATEGORY_PHOTOS } from './seed-photos';
@@ -301,6 +302,29 @@ export default async function SuppliersLabPage({
      fixtures, through the real rules (`findGridItems`, `buildMyList`). `&find=fail` — the read refused (E3);
      `&find=empty` — nobody free (S2's none line); `&list=empty` — nothing added yet (E1); `&set=1` — two ★. */
   const findScope = folders.flatMap((f) => f.tiles.map((t) => ({ tile: t.tile, label: t.label })));
+  // 🗂 S1 · S13 · S14 · S15 — the REAL category rules on the lab's own scope. `&cats=fail` — the read refused. The search
+  // words are a lab fixture standing in for Admin › Categories › search words ("bulaklak" → Florist).
+  const labCategories = one('cats') === 'fail'
+    ? null
+    : findCategoryModelOf({
+        list: buildFindList({
+          // No database: a wedding drops a wake's own services the way its scope does.
+          folders: folders.map((f) => ({ ...f, tiles: f.tiles.filter((t) => (FIND_GROUP_OF_TILE as Record<string, string>)[t.tile] !== 'farewell') })),
+          eventType: 'wedding',
+          solemn: false,
+          booked: new Set(folders.flatMap((f) => f.tiles.filter((t) => t.vendors.some((v) => v.status === 'locked')).map((t) => t.tile as string))),
+          counts: LAB_FIND_COUNTS,
+        }),
+        usual: [...popularTilesFor('wedding')],
+        wordsByTile: new Map([
+          ['florist', ['bulaklak', 'flowers']],
+          ['catering', ['lechon', 'food']],
+          ['hmua', ['make-up', 'mua']],
+          ['live_band', ['kanta', 'band']],
+        ]),
+        bookedMeasured: true,
+        fits: fitsLineOf({ eventType: 'wedding', ceremonyType: 'catholic', typeLabel: null }),
+      });
   const findTile = (() => {
     const want = one('c') ?? one('open');
     return want && findScope.some((t) => t.tile === want) ? want : null;
@@ -408,6 +432,7 @@ export default async function SuppliersLabPage({
               eventId={LAB_EVENT}
               read={findRead}
               scope={findScope}
+              categories={labCategories}
               tile={findTile}
               query={one('q') ?? ''}
               guests={150}

@@ -31,15 +31,17 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const src = (p: string) => stripComments(readFileSync(resolve(HERE, p), 'utf8'));
 
 const action = src('../app/(shell)/explore/actions.ts');
-const bench = src('../app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx');
+// Owner 3 Dec: retire the old bench — the save on the Suppliers page is now the Find grid's ＋ Add to list.
+const grid = src('../app/dashboard/[eventId]/vendors/_components/find-grid.tsx');
 const events = src('../lib/events.ts');
 
-test('the bench sends the event it is standing in', () => {
-  const fn = bench.slice(bench.indexOf('const saveFromMore'), bench.indexOf('const undoFromMore'));
+test('Find sends the event it is standing in', () => {
+  const fn = grid.slice(grid.indexOf('const add = '), grid.indexOf('const categoryOptions'));
+  assert.ok(fn.length > 0, 'Find’s add moved — re-point this guard');
   assert.match(
     fn,
     /fd\.set\('event_id', eventId\)/,
-    'the bench stopped sending its own eventId, so the save re-derives a ' +
+    'Find stopped sending its own eventId, so the save re-derives a ' +
       '"primary" event and a pick can land in a different wedding',
   );
 });
@@ -98,9 +100,9 @@ test('“hosts an event” has ONE definition, shared with the resolver', () => 
 
 test('the refusal names the cause instead of the catch-all', () => {
   assert.match(
-    bench,
-    /INLINE_MORE_NOT_YOUR_EVENT/,
-    'the bench collapsed "not your event" back into "we couldn’t save that vendor", ' +
+    grid,
+    /INLINE_MORE_NOT_YOUR_EVENT|not_your_event/,
+    'Find collapsed "not your event" back into "we couldn’t save that vendor", ' +
       'which is how a wrong event looks identical to a database failure',
   );
 });

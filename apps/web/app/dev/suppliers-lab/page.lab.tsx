@@ -76,10 +76,7 @@
  * Run with `NEXT_PUBLIC_EXPLORE_REPLAN_ENABLED=true` — the one-screen page is
  * behind that flag, and a client bundle reads it at build time.
  */
-import { labInspiration } from './inspiration-fixtures';
-import { nearRows } from '@/lib/find-sort-choices';
 import { notFound } from 'next/navigation';
-import { InspectorLayout } from '@/app/_components/inspector/inspector-column';
 import { DatePlaceLine } from '@/app/dashboard/[eventId]/vendors/_components/date-place-line';
 import { buildShortlistFolders, categoryKeyForAdd } from '@/lib/shortlist-taxonomy';
 import { LAB_SHOE_SERVICE_LABELS, labShoesTaxonomy } from './info-fixtures';
@@ -87,36 +84,34 @@ import { WEDDING_TILES_BY_PARENT } from '@/lib/taxonomy';
 import { buildFindList, FIND_GROUP_OF_TILE, pickFindHeaderPhotos, popularTilesFor } from '@/lib/supplier-find';
 import { Search } from 'lucide-react';
 import { LAB_SEED_CATEGORY_PHOTOS } from './seed-photos';
-import { homeTileForRow, LOCKED_VENDOR_STATUSES } from '@/lib/shortlist-taxonomy';
 import { FindCategoryList } from '@/app/dashboard/[eventId]/vendors/_components/find-category-list';
 import { resolveBenchRing } from '@/lib/explore-in-plan';
 import { type LiveTallyBase } from '@/lib/suppliers-shell';
 import { SuppliersLabStage } from './lab-stage';
 import { LabShell } from '@/app/dev/_components/lab-shell';
-import { LabBench } from './lab-bench';
-import { MALL_REAL_GUESTS, mallRealFixtures } from './mall-fixtures';
-import { labSupplierShare } from '../lab-supplier-share';
-import { renderUrlQrSvg } from '@/lib/qr';
+import { mallRealFixtures } from './mall-fixtures';
 import {
   LAB_ADDED_ROW,
   labAddedRowPriced,
   LAB_CARDS,
-  LAB_CLAIM_URL,
   LAB_ENRICHMENT,
   LAB_EVENT,
   LAB_FIND_COUNTS,
   LAB_ROWS,
   LAB_STANDINGS,
   labDunkinRow,
-  labInviteStatuses,
   labOwnRow,
 } from './fixtures';
 import { LabSuppliersShell } from './lab-build';
+import VendorsLoading from '@/app/dashboard/[eventId]/vendors/loading';
+import { FindGrid } from '@/app/dashboard/[eventId]/vendors/_components/find-grid';
+import { MyList } from '@/app/dashboard/[eventId]/vendors/_components/my-list';
+import { findGridItems, type FindGridRead } from '@/lib/find-grid';
+import { buildMyList, listWaitsWords } from '@/lib/my-list';
 import { BookedBody } from '@/app/dashboard/[eventId]/vendors/_components/booked-body';
 import { labServiceCounts } from '@/app/dev/count-fixtures';
 import { LabBookedStandIns } from './lab-booked';
-import { labBookedBudget, labBookedMoney, labBookedNow, labBookedView, labTeamRows, type LabBookedOptions } from './booked-fixtures';
-import { ordersWaitingCount } from '@/lib/suppliers-shell';
+import { labBookedBudget, labBookedMoney, labBookedNow, labBookedView, type LabBookedOptions } from './booked-fixtures';
 import { priceToday } from '@/lib/price-summary';
 import { BookedBudgetSection } from '@/app/dashboard/[eventId]/vendors/_components/booked-budget';
 import { moneyStageOf } from './money-pair';
@@ -126,9 +121,6 @@ import type { DateFit } from '@/lib/calendar-truth';
 import { SuppliersSettingsRows } from '@/app/dashboard/[eventId]/vendors/_components/suppliers-settings-rows';
 import type { SuppliersSettingsView } from '@/lib/suppliers-settings';
 import { formatPhp } from '@/lib/php';
-import { stillNeededOf, type PlanTaskDate } from '@/lib/suppliers-face';
-import { planGroupForTile } from '@/lib/shortlist-taxonomy';
-import { LAB_BUILD_TILES } from './build-fixtures';
 
 const LAB_SUPPLIERS_SETTINGS: SuppliersSettingsView = {
   costs: { mode: 'realtime', deadline: '2026-11-20' },
@@ -230,21 +222,6 @@ export default async function SuppliersLabPage({
         ...(dunkin ? [labDunkinRow(dunkin)] : []),
         ...(own ? [own] : []),
       ];
-  const claimQrSvg = await renderUrlQrSvg(LAB_CLAIM_URL);
-  // The self-added supplier's Share (Find → a card added by hand): the real message and card, on Tita's sample facts.
-  const supplierShare = await labSupplierShare(
-    {
-      shopName: "Tita Baby's Catering",
-      contactPerson: 'Maria Santos',
-      eventWord: 'wedding',
-      eventDate: '2026-12-18',
-      datePrecision: 'day',
-      service: 'Catering',
-      hostsName: 'Ana & Paolo',
-      services: ['Catering'],
-    },
-    LAB_CLAIM_URL,
-  );
 
   const factOptions: LabFactOptions = {
     help: one('help') === 'none' || one('help') === 'unread' || one('help') === 'nomonth' ? (one('help') as 'none' | 'unread' | 'nomonth') : 'ok',
@@ -318,92 +295,59 @@ export default async function SuppliersLabPage({
     ring: { tiles: folders.flatMap((f) => f.tiles.map((t) => ({ tile: t.tile, lockedCount: t.vendors.filter((v) => v.status === 'locked').length, vendorIds: t.vendors.map((v) => v.vendorId) }))), inPlan: [...ring.inPlan] },
     drawnIn: [],
   };
-  // The bottom search's empty state — the Find page's own list (`FindCategoryList`) on the lab's scope:
-  // the bench folders with no rows (as `readFindList` builds them), booked = the fixtures' locked rows.
-  // `&findfail=1` — the booked read was refused (no row may say "Booked ✓").
-  const findBooked = one('findfail') === '1'
-    ? null
-    : new Set(
-        rows
-          .filter((r) => LOCKED_VENDOR_STATUSES.includes(r.status ?? ''))
-          .map((r) => homeTileForRow({ category: r.category }))
-          .filter((t): t is NonNullable<typeof t> => t != null),
-      );
-  const findList = buildFindList({
-    // No database here, so no Admin › Scope categories: drop a wake's own services the way a wedding's scope does.
-    folders: buildShortlistFolders({ vendorRows: [], eventType: 'wedding', faithSet: new Set(), eventId: LAB_EVENT }).map((f) => ({
-      ...f,
-      tiles: f.tiles.filter((t) => (FIND_GROUP_OF_TILE as Record<string, string>)[t.tile] !== 'farewell'),
+  /* 🛍 FIND · 🛒 MY LIST (owner 3 Dec 2026, drawing `suppliers_simplest_2026-12-02`) — the REAL grid and the REAL list on
+     fixtures, through the real rules (`findGridItems`, `buildMyList`). `&find=fail` — the read refused (E3);
+     `&find=empty` — nobody free (S2's none line); `&list=empty` — nothing added yet (E1); `&set=1` — two ★. */
+  const findScope = folders.flatMap((f) => f.tiles.map((t) => ({ tile: t.tile, label: t.label })));
+  const findTile = (() => {
+    const want = one('c') ?? one('open');
+    return want && findScope.some((t) => t.tile === want) ? want : null;
+  })();
+  const listedIds = new Set(vendors.map((v) => v.vendorId));
+  const findShops = vendors
+    .filter((v) => LAB_CARDS[v.vendorId])
+    .map((v) => ({
+      vendorProfileId: v.vendorId,
+      name: v.name,
+      nameAnonymized: false,
+      city: 'Quezon City',
+      logoUrl: null,
+      rating: 4.8,
+      reviewCount: 24,
+      slug: v.vendorId,
+      tiles: [],
+      verified: true,
+    }));
+  const tileOfVendor = new Map(vendors.map((v) => [v.vendorId, folders.flatMap((f) => f.tiles).find((t) => t.vendors.includes(v))?.tile ?? '']));
+  const findItems = findGridItems({
+    shops: findShops,
+    cards: findShops.map((sh) => ({
+      serviceId: `svc-${sh.vendorProfileId}`,
+      profileId: sh.vendorProfileId,
+      service: tileOfVendor.get(sh.vendorProfileId) ?? '',
+      fromPhp: null,
+      card: { ...LAB_CARDS[sh.vendorProfileId]!, detailsHref: `/dev/suppliers-lab?service=${sh.vendorProfileId}` },
     })),
-    eventType: 'wedding',
-    solemn: false,
-    booked: findBooked,
-    counts: LAB_FIND_COUNTS,
+    tileOfService: new Map(findScope.map((t) => [t.tile, t])),
+    inList: one('list') === 'empty' ? new Set() : listedIds,
+  }).filter((i) => !findTile || i.tile === findTile);
+  const findRead: FindGridRead | null =
+    one('find') === 'fail'
+      ? null
+      : { items: one('find') === 'empty' ? [] : findItems, availability: 'checked', days: ['2026-12-12'], more: false };
+  const listView = buildMyList({
+    eventId: LAB_EVENT,
+    folders: one('list') === 'empty' ? folders.map((f) => ({ ...f, tiles: f.tiles.map((t) => ({ ...t, vendors: [] })) })) : folders,
+    standings: LAB_STANDINGS,
+    payHrefByVendorId: { 'v-seda': '/dev/suppliers-lab?mode=booked' },
+    starredVendorIds: new Set(one('set') === '1' ? ['v-hiraya', 'v-lumina'] : []),
+    // The self-added cake shops' claim links (sample words from the shipped reader's set).
+    inviteStatusByVendorId: {
+      'v-tinapay': { key: 'opened', line: 'They opened your link · not joined yet', tone: 'warn' },
+      'v-asukal': { key: 'expired', line: 'Your link ran out with no answer', tone: 'danger' },
+    },
   });
-  const findPanel = (
-    <FindCategoryList eventId={LAB_EVENT} list={findList} bookedMeasured={findBooked !== null} eventType="wedding" solemn={false} />
-  );
-  const bench = (
-    <LabBench
-      key={`sl-${one('open') ?? ''}`}
-      fail={one('fail') === '1'}
-      sheetFail={one('sheetfail') === '1'}
-      slow={one('slow') === '1'}
-      writeFail={one('writefail') === '1'}
-      findDates={one('dates')}
-      findCards={one('cards')}
-      folders={folders}
-      eventId={LAB_EVENT}
-      // 📍 `&near=both` — the event has a reception AND a ceremony pin, so the ⇅'s Sort offers "Nearest to reception"
-      // · "Nearest to ceremony" (owner 2026-10-30); absent → the shipped single "Nearest" row.
-      nearOptions={
-        one('near') === 'both'
-          ? nearRows({ reception: { latitude: 14.1, longitude: 120.94 }, ceremony: { latitude: 14.56, longitude: 121.02 } })
-          : undefined
-      }
-      standings={LAB_STANDINGS}
-      initialOpenTile={one('open')}
-      starterTiles={[...popularTilesFor('wedding')]}
-      serviceCardByVendorId={mallReal ? mallReal.cards : LAB_CARDS}
-      mallEvent={mallReal ? { guests: one('guests') === 'none' ? null : MALL_REAL_GUESTS, askVenue: one('venue') === 'none' } : undefined}
-      payHrefByVendorId={{ 'v-seda': `/dev/suppliers-lab?open=reception` }}
-      inviteStatusByVendorId={one('links') === 'fail' ? null : labInviteStatuses(Date.now())}
-      selfAddedPriceLines={basisSample ? { 'v-tita': { basis: basisSample.basis, count: basisSample.count } } : undefined}
-      claimQrSvg={claimQrSvg}
-      supplierShare={supplierShare}
-      unread={{ pairs: [['t-lola', 2]], measured: true }}
-      findPanel={findPanel}
-      inspiration={labInspiration(one('insp'))}
-      convergence={
-        one('date') === 'set'
-          ? { tone: 'anchored', headline: 'Your date is set: Sat, Dec 12, 2026', detail: 'Every card below shows whether that supplier is free that day.' }
-          : one('date') === 'conflict'
-            ? {
-                tone: 'conflict',
-                headline: 'No single date works — swap one',
-                detail: 'Kusina Talahib and Tanglaw Frames share no free day in the dates you are considering. Drop one of them from your build and the rest of your suppliers line up again.',
-              }
-            : null
-      }
-    />
-  );
-
-  /* 🧭 THE FACE (owner 1 Dec 2026, drawing S1): Build's own lines with nobody booked, dated by fixture Planning Stage
-     tasks. `&face=0` — the shipped list without it; `&tasks=fail` — the task read refused; `&tasks=none` — no dates. */
-  const labTasks: PlanTaskDate[] | null =
-    one('tasks') === 'fail'
-      ? null
-      : one('tasks') === 'none'
-        ? []
-        : [
-            { templateKey: 'book_caterer', dateIso: '2026-03-14' },
-            { templateKey: 'order_cake', dateIso: '2026-04-02' },
-          ];
-  const labLines = LAB_BUILD_TILES.map((t) => ({ tile: t.tile, label: t.label, booked: t.vendors.some((x) => x.status === 'locked') ? t.vendors[0] : null }));
-  const labFace =
-    one('face') === '0'
-      ? null
-      : { stillNeeded: stillNeededOf({ lines: labLines, tasks: labTasks, groupOfTile: planGroupForTile }), categoriesTotal: labLines.length };
+  const listFilled = new Set(listView.groups.filter((g) => g.rows.some((r) => r.starred)).map((g) => g.tile)).size + (booked > 0 ? 1 : 0);
 
   const body = (
       <section className="sn-col max-w-none" data-lab-suppliers="">
@@ -442,17 +386,40 @@ export default async function SuppliersLabPage({
           // Batch 5 join: on Find the shell counts Build N/M live from the Find fixtures (b3fix, main); on the Build tab
           // the lab shell's own Build-body view is the count (`lab-build.tsx`), so the live base is not handed over there.
           liveTally={one('tab') === 'build' ? null : liveTally}
-          bookedCount={booked}
-          // 📦 The orders badge, read the page's way from the fixture rows (`ordersWaitingCount`).
-          ordersCount={ordersWaitingCount(labTeamRows(bookedOpts))}
-          shortlistSlot={<InspectorLayout paramKey="inspect" hasSelection={false} master={bench} inspector={null} />}
-          bookedSlot={
+          findSlot={
+            <FindGrid
+              eventId={LAB_EVENT}
+              read={findRead}
+              scope={findScope}
+              tile={findTile}
+              query={one('q') ?? ''}
+              guests={150}
+              inspiration={null}
+              addOwn={{ categories: [], quotedShops: [] }}
+            />
+          }
+          listCount={listView.count}
+          waitsLine={listWaitsWords(listView)}
+          listSlot={
+            <MyList
+              eventId={LAB_EVENT}
+              view={listView}
+              strip={{
+                filled: listFilled,
+                total: listView.groups.length + (booked > 0 ? 1 : 0),
+                booked,
+                knownPhp: one('set') === '1' ? 1_056_000 : 0,
+                unpriced: 0,
+                budgetPhp: 1_500_000,
+                estimate: true,
+              }}
+              bookedSlot={
             <LabBookedStandIns payFail={one('payfail') === '1'} paySlow={one('payslow') === '1'} whereFail={one('wherefail') === '1'} money={bookedOpts.money} today={priceToday(labBookedNow(bookedOpts))}>
               <BookedBody
                   eventId={LAB_EVENT}
                   firstOpen={one('bkopen') ?? null}
                   counts={labServiceCounts({ catering: 'v-bituin', cateringShop: 'Bituin Catering' })}
-                  face={labFace}
+                  face={null}
                   state={
                     bookedOpts.fail === 'team'
                       ? { kind: 'unreadable', retryHref: '/dev/suppliers-lab?mode=booked' }
@@ -464,11 +431,15 @@ export default async function SuppliersLabPage({
                   ) : null}
                 </BookedBody>
             </LabBookedStandIns>
+              }
+            />
           }
         />
       </section>
   );
   /* `&shell=1` — the REAL One Shell (rail + bar, `boundary="tab"`) instead of the stand-ins. */
+  // `&loading=1` — E2, the real loading screen (`vendors/loading.tsx`), in the shell.
+  if (one('loading') === '1') return <LabShell eventId={LAB_EVENT}><VendorsLoading /></LabShell>;
   if (one('shell') === '1') return <LabShell eventId={LAB_EVENT}>{body}</LabShell>;
   return <SuppliersLabStage>{body}</SuppliersLabStage>;
 }

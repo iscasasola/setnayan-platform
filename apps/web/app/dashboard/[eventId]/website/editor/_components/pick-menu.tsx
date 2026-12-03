@@ -4,8 +4,9 @@ import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, type K
 import { createPortal } from 'react-dom';
 import { ChevronDown } from 'lucide-react';
 import { PickDoneRow } from './pick-done-row';
+import { PickScrim } from './pick-menu-scrim';
 import { useOneOpen } from '@/lib/one-open';
-import { PickOffRow, PickSheetContext, fontRowClass, groupHeadClass, pickArrowClass, pickButtonClass, pickInHub, pickOpensAsSheet, pickOptionClass, pickRuns, pickTickClass, pickTrailClass, pickViewport, placePickList, type PickListPlacement } from './pick-menu-place';
+import { PickOffRow, PickSheetContext, pickPressOutside, fontRowClass, groupHeadClass, pickArrowClass, pickButtonClass, pickInHub, pickOpensAsSheet, pickOptionClass, pickRuns, pickTickClass, pickTrailClass, pickViewport, placePickList, type PickListPlacement } from './pick-menu-place';
 import type { PickMenuProps, PickOption } from './pick-menu-types';
 
 export type { PickOption, PickMenuProps } from './pick-menu-types';
@@ -28,6 +29,7 @@ export function PickMenu({
   trigger,
   menuMinWidth,
   opensUp,
+  dim = false,
 }: PickMenuProps) {
   const [open, setOpen] = useState(false);
   const oo = useOneOpen(open, setOpen);
@@ -80,7 +82,7 @@ export function PickMenu({
   useEffect(() => {
     if (!open) return;
     const onDown = (e: PointerEvent) => {
-      if (!btnRef.current?.contains(e.target as Node) && !listRef.current?.contains(e.target as Node)) setOpen(false);
+      if (pickPressOutside(e.target, btnRef.current, listRef.current)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -172,6 +174,7 @@ export function PickMenu({
           </>
         )}
       </button>
+      {open && dim && !asSheet ? <PickScrim onClose={() => setOpen(false)} /> : null}
       {open && at && !asSheet
         ? createPortal(
             <ul

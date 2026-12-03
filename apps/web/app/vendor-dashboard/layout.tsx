@@ -61,6 +61,8 @@ import { completeTour } from '@/lib/tour-actions';
 import { OfflineViewerScript } from '@/app/_components/offline-ready/offline-viewer-script';
 /* 📌 The supplier frame from 701 — the page picker stepping aside for the bar's menu, and the two columns. */
 import './_components/supplier-frame.css';
+// ✋ Long-press select's look (Memories, the Library wall, the Portfolio) — its own file, loaded where those screens live.
+import '@/app/_components/memories/photo-select.css';
 
 /**
  * Vendor dashboard layout — the shop, under the ONE shell.

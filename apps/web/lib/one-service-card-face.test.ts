@@ -73,10 +73,8 @@ test('every adapter renders the face and draws nothing of its own', () => {
 });
 
 test("Find's card is drawn by the face too", () => {
-  const find = src('app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx');
-  const at = find.indexOf('function InlineMoreCard(');
-  assert.ok(at >= 0, 'InlineMoreCard moved — point this test at it');
-  const body = find.slice(at, find.indexOf('\nfunction ', at + 10));
+  // Owner 3 Dec: retire the old bench — Find's card is the grid's card now.
+  const body = src('app/dashboard/[eventId]/vendors/_components/find-grid.tsx');
   assert.match(body, /<ServiceFace\b/, "Find's card stopped using the one face");
   assert.doesNotMatch(body, /className="sc-price|className="sc-inc|className="sc-not/, 'Find draws its own facts again');
 });

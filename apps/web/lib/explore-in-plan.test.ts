@@ -308,20 +308,16 @@ test('kept: "＋ Add" writes the added list — never the onboarding picks — a
   assert.ok(fn.indexOf('archived_at: null') > -1 && fn.indexOf('archived_at: null') < host);
 });
 
-test('kept: the page shows a wedding its own picks plus what it added, and hands the bench the ring', () => {
+test('kept: the page shows a wedding its own picks plus what it added, and hands Find the same folders', () => {
   const page = stripComments(
     readFileSync(join(process.cwd(), 'app', 'dashboard', '[eventId]', 'vendors', 'page.tsx'), 'utf8'),
   );
   const planned = page.slice(page.indexOf('const plannedTiles = (() => {'), page.indexOf('})();', page.indexOf('const plannedTiles = (() => {')));
   assert.doesNotMatch(planned, /=== 'wedding'\) return undefined/, 'a wedding’s own picks are ignored again');
   assert.match(planned, /const tiles = plannedTileIdSet\(picks\);\s*for \(const t of addedCategoriesOf\(prefs\)\) tiles\.add\(t\);/);
-  assert.match(page, /starterTiles=\{\[\.\.\.starterTilesFor\(ev\?\.event_type \?\? null, profileSetup\(profile\)\.coreCategories\)\]\}/);
-  const bench = stripComments(
-    readFileSync(join(process.cwd(), 'app', 'dashboard', '[eventId]', 'vendors', '_components', 'shortlist-categories.tsx'), 'utf8'),
-  );
-  assert.match(bench, /starterTiles: replan \? starterTiles : undefined,/);
-  // The bench and the page build the ring through the SAME call.
-  assert.match(bench, /const inPlanResolution = resolveBenchRing\(\{/);
+  // Owner 3 Dec 2026: retire the old bench — it drew its own ring; Find's categories are now the page's own folders
+  // (`findScope` from `shortlistFolders`), so Find and My list list the same categories.
+  assert.match(page, /const findScope = shortlistFolders\.flatMap\(\(f\) => f\.tiles\.map\(\(t\) => \(\{ tile: t\.tile as string, label: t\.label \}\)\)\);/);
   // (walkthrough 29 Nov, item 4: the ring is resolved ONCE as `buildRing` and read by Build's lines and Build N/M.)
   assert.match(page, /const buildRing = resolveBenchRing\(\{\s*tiles: buildRingTiles,\s*excludedTiles,\s*pinnedTile: sp\.open \?\? null,\s*starterTiles: \[\.\.\.starterTilesFor\(ev\?\.event_type \?\? null, profileSetup\(profile\)\.coreCategories\)\],\s*listedOnly: true,\s*\}\);/);
   assert.match(page, /const ringTiles = buildRingTiles;\s*const ring = buildRing;/);

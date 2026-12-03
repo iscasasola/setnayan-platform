@@ -138,7 +138,8 @@ test('C2 · Budget, Book and Build decide "booked" through the one reader — no
   // The screen rows (status 'locked', set by the reader above): Build and Book ask isBookedView, never === 'locked'.
   const view: Record<string, string> = {
     'Build lines': 'lib/suppliers-build.ts',
-    'Book / Find shortlist': 'app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx',
+    // Owner 3 Dec 2026: retire the old bench — My list decides booked through the same reader.
+    'My list': 'lib/my-list.ts',
     'vendors page counts': 'app/dashboard/[eventId]/vendors/page.tsx',
   };
   for (const [surface, file] of Object.entries(view)) {

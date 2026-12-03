@@ -974,6 +974,9 @@ export const DEFAULT_CHAPTER_LABELS: Readonly<Record<DefaultChapterKey, string>>
   after_party: 'After Party',
 };
 
+/** ➕ "What" on Add a chapter offers these first (the usual chapters) — the same four names, never a second list. */
+export const USUAL_CHAPTER_NAMES: readonly string[] = Object.values(DEFAULT_CHAPTER_LABELS);
+
 /** The approved prototype's hours (frame 1): Prep 7–12 · Ceremony 1:30–3:30 · Cocktail + Reception 5–10 · After Party
  *  10:30 onward. The host re-times every one; these only place them on the day. */
 const DEFAULT_CHAPTER_HOURS = {

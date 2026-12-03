@@ -143,7 +143,15 @@ test('5 · access is AUTOMATIC on booking — an accepted seat with the ruled gr
 
 test('6 · Suppliers: no Book / Pay / Cancel for the coordinator, and the page says who books', () => {
   assert.match(code('app/dashboard/[eventId]/vendors/_components/viewer-books.tsx'), /new Set\(\['book', 'pay'\]\)/);
-  assert.match(code('app/dashboard/[eventId]/vendors/_components/bench-vendor-actions.tsx'), /viewerBooks \|\| !HOST_ONLY_VERBS\.has\(v\.key\)/);
+  // Owner 3 Dec: retire the old bench. Its card held back Book / Pay for a coordinator; My list draws no buttons, but
+  // a row due a payment links to Pay — so for a coordinator My list must carry no pay link (gated on who books).
+  const listPage = code('app/dashboard/[eventId]/vendors/page.tsx');
+  const listCall = listPage.slice(listPage.indexOf('buildMyList({'), listPage.indexOf('});', listPage.indexOf('buildMyList({')));
+  const listView = code('app/dashboard/[eventId]/vendors/_components/my-list.tsx');
+  assert.ok(
+    /payHrefByVendorId:\s*viewer\.isCouple\s*\?/.test(listCall) || /useViewerBooks\(\)/.test(listView),
+    'My list offers a coordinator the Pay link — only a host books or pays',
+  );
   assert.match(code('app/dashboard/[eventId]/vendors/_components/booked-row.tsx'), /if \(!viewerBooks && \(v\.key === 'pay' \|\| v\.key === 'payments' \|\| v\.key === 'cancel'\)\) return null;/);
   assert.match(code('app/dashboard/[eventId]/vendors/_components/book-this-build.tsx'), /return useViewerBooks\(\) \? <BookThisBuildBody/);
   const page = code('app/dashboard/[eventId]/vendors/page.tsx');

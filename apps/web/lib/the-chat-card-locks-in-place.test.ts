@@ -38,7 +38,9 @@ const count = (src: string, re: RegExp) => (src.match(re) ?? []).length;
 
 const STREAM = 'app/_components/chat-message-stream.tsx';
 const LOCK = 'app/dashboard/[eventId]/vendors/_components/accordion-lock.tsx';
-const BENCH = 'app/dashboard/[eventId]/vendors/_components/bench-vendor-actions.tsx';
+// Owner 3 Dec: retire the old bench. The bench card's lock went with it; Build is the Suppliers surface that still
+// mounts the one lock (`build-body.tsx`), so that is the twin the card must share a module with.
+const BENCH = 'app/dashboard/[eventId]/vendors/_components/build-body.tsx';
 const COUPLE = 'app/dashboard/[eventId]/messages/[threadId]/page.tsx';
 const SUPPLIER = 'app/vendor-dashboard/messages/[threadId]/page.tsx';
 const OVERVIEW = 'app/vendor-dashboard/page.tsx';
@@ -79,7 +81,7 @@ test('couple · the card mounts the bench’s own lock component — the same mo
     1,
     'the stream does not import the bench’s AccordionLockButton',
   );
-  assert.equal(count(bench, /import \{ AccordionLockButton \} from '\.\/accordion-lock';/g), 1, 'the bench no longer uses the same component');
+  assert.equal(count(bench, /import \{ AccordionLockButton \} from '\.\/accordion-lock';/g), 1, 'Build no longer uses the same lock component');
   assert.equal(count(card, /<AccordionLockButton\b/g), 1, 'the card must mount the lock exactly once');
   // Gated on the shared rule, and fed the target the server resolved.
   assert.equal(count(card, /quoteState\.offerLock && lockTarget \?/g), 1, 'the lock is not gated on quoteCardState');

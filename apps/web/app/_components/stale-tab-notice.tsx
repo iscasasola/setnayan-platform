@@ -48,6 +48,8 @@ import {
   SELF_UPDATE_KEY_PREFIX,
   THREAD_HEAD,
   whereTheNoticeLifts,
+  updateCardPlace,
+  type UpdateCardPlace,
   claimSelfUpdate,
   hasUnsavedTyping,
   servingVersionFrom,
@@ -55,12 +57,16 @@ import {
 } from '@/lib/build-version';
 import { whenPageSettles } from '@/lib/when-page-settles';
 import motion from './stale-tab-notice.module.css';
+import card from './notices/floating-card.module.css';
 
-/** The floating place and card of the notice on a plain page: fixed, so it never moves the header or the page. */
+/** The floating place and card of the notice on a plain page: fixed, so it never moves the header or the page. Its
+ *  top, left and width are measured (`updateCardPlace`): 8 px UNDER the top bar, centred on the page area beside the
+ *  rail — the class's own top is the fallback while no bar shows (owner approved 3 Dec 2026). */
 const FLOATING_NOTICE_PLACE =
   'pointer-events-none fixed inset-x-0 top-[calc(8px+env(safe-area-inset-top))] z-sn-pop flex justify-center pl-[max(1rem,var(--sn-safe-l))] pr-[max(1rem,var(--sn-safe-r))]';
-const FLOATING_NOTICE_CARD =
-  `sn-frame ${motion.drop} pointer-events-auto w-full max-w-[640px] shadow-[0_14px_30px_-12px_rgba(0,0,0,.5)]`;
+/** ONE surface (`floating-card.module.css`): the notice inside draws no panel of its own (`flat`). It is the notice's
+ *  own wrapper, so nothing is drawn while the notice's code loads or after Hide — never an empty card. */
+const FLOATING_NOTICE_CARD = `${card.card} ${motion.drop} pointer-events-auto w-full max-w-[640px]`;
 
 /** The notice on the app's top notification layer, while a sheet or the full-screen thread covers the page. */
 const StaleTabNoticeLift = lazy(() => import('./stale-tab-notice-lift'));
@@ -243,6 +249,46 @@ export function StaleTabNotice() {
     };
   }, [showing]);
 
+  // 📏 Where the card rests on a plain page: under the top bar's measured bottom, centred on the page area (`<main>`),
+  // read again when the bar slides away or comes back (scroll, its own attributes) and on a resize. Only while it shows.
+  const [place, setPlace] = useState<UpdateCardPlace | null>(null);
+  const floating = showing && !lift;
+  useEffect(() => {
+    if (!floating) {
+      setPlace(null);
+      return;
+    }
+    let frame = 0;
+    const read = () => {
+      frame = 0;
+      const bar = document.querySelector<HTMLElement>('.shell-topbar');
+      const barBox = bar && window.getComputedStyle(bar).display !== 'none' ? bar.getBoundingClientRect() : null;
+      const page = document.querySelector('main')?.getBoundingClientRect() ?? null;
+      const next = updateCardPlace({
+        barBottom: barBox && barBox.height > 0 ? barBox.bottom : null,
+        pageLeft: page?.left ?? 0,
+        pageWidth: page?.width ?? 0,
+        viewport: window.innerWidth,
+      });
+      setPlace((was) => (was && was.top === next.top && was.left === next.left && was.width === next.width ? was : next));
+    };
+    const soon = () => {
+      if (!frame) frame = window.requestAnimationFrame(read);
+    };
+    read();
+    const bar = document.querySelector('.shell-topbar');
+    const watch = bar ? new MutationObserver(soon) : null;
+    if (bar) watch?.observe(bar, { attributes: true, attributeFilter: ['data-hidden', 'style', 'class'] });
+    window.addEventListener('resize', soon);
+    window.addEventListener('scroll', soon, { passive: true });
+    return () => {
+      watch?.disconnect();
+      window.removeEventListener('resize', soon);
+      window.removeEventListener('scroll', soon);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, [floating]);
+
   // 🔔 Inventory #46 — a LIVE notice (info) in the one notice system (owner approved 14 Nov 2026): "Reload · Hide", at the
   // very top, never fixed over the page. Since 16 Nov it shows ONLY on a page holding unsaved typing (or once the one
   // self-update for this version is spent) — that page never reloads by itself. "Hide" is kept by the one notice memory against the
@@ -253,6 +299,9 @@ export function StaleTabNotice() {
   // longer announces a second copy. It is drawn in the flow OR on the top layer — never both.
   const notice = (
     <LazyInlineNotice
+      // Floating, the notice's own wrapper IS the one card (never drawn empty); lifted, the top layer carries it bare.
+      className={lift ? undefined : FLOATING_NOTICE_CARD}
+      flat={!lift}
       kind="live"
       tone="info"
       noticeKey={`app-updated:${servingVersion}`}
@@ -294,8 +343,13 @@ export function StaleTabNotice() {
   // every sheet and modal (a covering layer lifts it, above). It takes no tap but its own, so the page stays live.
   // 🔒 lib/the-notice-never-pushes-the-page.test.ts
   return (
-    <div data-app-chrome="" data-stale-tab-notice="" className={FLOATING_NOTICE_PLACE}>
-      <div className={FLOATING_NOTICE_CARD}>{notice}</div>
+    <div
+      data-app-chrome=""
+      data-stale-tab-notice=""
+      className={FLOATING_NOTICE_PLACE}
+      style={place ? { top: place.top ?? undefined, left: place.left, width: place.width, right: 'auto' } : undefined}
+    >
+      {notice}
     </div>
   );
 }

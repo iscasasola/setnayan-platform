@@ -56,11 +56,13 @@ test('3 · the drag is desktop only', () => {
 
 test('4 · the three widths', () => {
   const list = code(`${SCHED}day-list.tsx`);
-  assert.match(list, /md:grid md:grid-cols-2 md:gap-x-6" data-day-moments=""/, 'iPad portrait does not lay moments in two sub-columns');
+  assert.match(list, /md:grid md:grid-cols-2 md:gap-x-6 lg:hidden" data-day-moments=""/, 'iPad portrait does not lay moments in two sub-columns');
   const host = code(`${SCHED}chapters-host.tsx`);
-  assert.match(host, /lg:grid lg:grid-cols-2 lg:items-start lg:gap-6 xl:grid-cols-\[minmax\(0,1fr\)_minmax\(0,1fr\)_17rem\]/, 'no day-beside-chapter / three-column layout');
-  assert.match(host, /className=\{current \? 'min-w-0 max-lg:hidden' : 'min-w-0'\} data-schedule-day-pane=""/, 'the day hides beside an opened chapter on a wide screen');
-  assert.match(host, /<aside className="hidden min-w-0 xl:block" data-schedule-people="">/, 'the desktop has no people column');
+  // 🧭 Simplest Schedule (3 Dec 2026): the panes are laid out by the one line, under its full-width row.
+  const line = code(`${SCHED}schedule-one-line.tsx`);
+  assert.match(line, /lg:grid lg:items-start lg:gap-6 \$\{chapterPane \? 'lg:grid-cols-2 xl:grid-cols-\[minmax\(0,5fr\)_minmax\(0,6fr\)_minmax\(15rem,4fr\)\]'/, 'no day-beside-chapter / three-column layout');
+  assert.match(line, /className=\{`min-w-0\$\{phoneChapter \? ' max-lg:hidden' : ''\}`\} data-schedule-day-pane=""/, 'the day does not give way to a tapped chapter on a phone');
+  assert.match(line, /<aside className="hidden min-w-0 xl:block xl:border-l xl:border-ink\/10 xl:pl-6" data-schedule-people="">/, 'the desktop has no people column');
   assert.match(host, /data-chapter-foot=""/, 'the desktop chapter has no inline Edit · Add a moment bar');
   const pill = code(`${SCHED}schedule-sheet.tsx`);
   assert.match(pill, /\$\{inlineOnDesktop \? ' xl:hidden' : ''\}/, 'the floating pill still floats on a desktop');

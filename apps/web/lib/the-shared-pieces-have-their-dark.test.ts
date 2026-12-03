@@ -56,7 +56,7 @@ const SOURCES = [
   'app/_components/chips.tsx',
   'app/_components/toast/peek-toast.tsx',
   'app/_components/confirm-dialog.tsx',
-  'app/_components/requirements-modal.tsx',
+  // (Owner 3 Dec: retire the old bench — the requirements modal was mounted only by it, and went with it.)
   'app/_components/timeline-row.tsx',
   'components/print-button.tsx',
   'app/dashboard/[eventId]/website/editor/_components/pick-menu-place.ts',
@@ -101,7 +101,6 @@ test('the pieces wear the approved card in dark — named, so a "fix" to some ot
   assert.ok(buttons.length >= 2);
   for (const b of buttons) assert.ok(has(b, 'dark:bg-raised'), `a toast pill is white in dark: ${b}`);
   assert.match(read('app/_components/confirm-dialog.tsx'), /data-confirm-box=""[\s\S]{0,200}dark:bg-raised/, 'the confirm box is not the card in dark');
-  assert.match(read('app/_components/requirements-modal.tsx'), /bg-cream dark:bg-raised/, 'the requirements modal is not the card in dark');
 });
 
 test('globals.css: the switch, the QR plate and the shared filled buttons have their dark', () => {

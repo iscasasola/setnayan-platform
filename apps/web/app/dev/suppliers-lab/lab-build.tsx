@@ -57,7 +57,6 @@ export function LabSuppliersShell({
   start,
   answer = null,
   covers = false,
-  bookedCount,
   ...shell
 }: ShellProps & { start: string | null; answer?: string | null; covers?: boolean }) {
   const bituin = (ANSWERS as readonly string[]).includes(answer ?? '') ? (answer as (typeof ANSWERS)[number]) : 'declined';
@@ -186,9 +185,6 @@ export function LabSuppliersShell({
     <BuildWritesStandInCtx.Provider value={writes}>
       <ServicesTakeover
         {...shell}
-        bookedCount={bookedCount}
-        // 🛒 The cart badge, the page's way: picks in the build not yet asked (`buildCounts().toBook`).
-        cartCount={view.counts.toBook}
         tally={{ filled: view.counts.filled, total: view.counts.total, knownPhp: view.money.bookedPhp + view.money.toBookPhp, unpriced: view.money.unpriced }}
         buildBody={
           <BuildBody

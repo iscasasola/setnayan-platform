@@ -1,0 +1,61 @@
+/* 🪟 THE FLOATING NOTICE CARD — ONE SURFACE (owner approved 3 Dec 2026, corpus
+   `prototypes/floating_notice_card_2026-12-03/` § 1): a mark, one line, one main button, one quiet word; the frame's
+   colour, radius and lift; padding 8 · 16. No inner panel (`NoticeLine flat`). In dark a lighter surface with a hairline,
+   because a shadow does not read on a dark page. Used by the update card (`stale-tab-notice.tsx`) and the alerts
+   question (`notices.tsx` › FloatingAsk). Tokens only. 🔒 lib/the-floating-card-is-one-surface.test.ts */
+.card {
+  background: rgb(var(--sn-frame-bg));
+  border: 1px solid transparent;
+  border-radius: var(--sn-frame-radius);
+  box-shadow: var(--sn-frame-shadow);
+  padding: 8px 8px 8px 16px;
+}
+:global(html.dark) .card {
+  background: rgb(var(--color-raised-2));
+  border-color: rgb(var(--color-ink) / 0.14);
+}
+
+/* THE QUESTION'S PLACE — on a phone 16 px above whatever is pinned at the bottom: the bottom bar, or a floating thumb row
+   (`--sn-ask-lift`, measured off the rows by `useFloorLift`, already holds its 16 px breath); from 1024 the page's
+   bottom-right corner, 32 px in and 24 px up (or above a floating row there — the seat plan's corner rounds), 400 px
+   wide. The Pop layer: above the bars, under every sheet. */
+.askPlace {
+  position: fixed;
+  z-index: var(--sn-z-pop);
+  left: max(16px, var(--sn-safe-l, 0px));
+  right: max(16px, var(--sn-safe-r, 0px));
+  bottom: max(
+    calc(var(--sn-bottomdock-h, calc(env(safe-area-inset-bottom) + 64px)) + 16px),
+    var(--sn-ask-lift, 0px)
+  );
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+@media (min-width: 1024px) {
+  .askPlace {
+    left: auto;
+    right: max(32px, var(--sn-safe-r, 0px));
+    width: 400px;
+    bottom: max(calc(24px + env(safe-area-inset-bottom)), var(--sn-ask-lift, 0px));
+  }
+}
+.askPlace > * {
+  pointer-events: auto;
+  width: 100%;
+}
+
+/* IT RISES 16 px (Move on Spring) and fades in (Quick on Settle) — the update card's drop, mirrored. Transform and
+   opacity only; reduced motion: no travel. */
+.rise {
+  transition: translate var(--sn-m-move) var(--sn-m-spring), opacity var(--sn-m-quick) var(--sn-m-settle);
+}
+@starting-style {
+  .rise { translate: 0 16px; opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rise { transition: opacity var(--sn-m-quick) var(--sn-m-settle); }
+  @starting-style {
+    .rise { translate: 0 0; }
+  }
+}

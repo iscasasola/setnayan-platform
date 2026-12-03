@@ -9,11 +9,15 @@
  *   <NoticeLine …/>      the one look: mark · one line with ⓘ · its action · the kind's close word.
  *   <NoticesWaiting/>    the bell's "Waiting on this page" group.
  *
- * Nothing pops up by itself. "N more" opens the bell (signed in) or a "For you" sheet with Close (a guest page has no
- * bell). Buttons are 44px. Every notice that can close says how, in the kind's word.
+ * "N more" opens the bell (signed in) or a "For you" sheet with Close (a guest page has no bell). Buttons are 44px.
+ * Every notice that can close says how, in the kind's word.
+ *
+ * 🪟 The one exception to "nothing pops up by itself" (owner approved 3 Dec 2026): an alerts ASK floats — one card,
+ * one surface, bottom-right on a desk and above the bottom bar on a phone (`FloatingAsk`, `lib/notices.ts`), never in
+ * the page's flow, and only while the one floating spot is free (`floating-spot.ts`).
  */
 
-import { useEffect, useId, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { InfoTip } from '@/app/_components/info-tip';
 import { OverlayBackdrop } from '@/app/_components/overlay-backdrop';
@@ -33,6 +37,10 @@ import {
 import type { ReactNode } from 'react';
 import { useHydrated } from '@/lib/use-hydrated';
 import { BY_ITS_OWN_WIDTH, NOTICE_ACTION, NOTICE_QUIET } from './notice-styles';
+import { Bell } from 'lucide-react';
+import { useFloatingSpotFree, useFloorLift } from './floating-spot';
+import { whenPageSettles } from '@/lib/when-page-settles';
+import card from './floating-card.module.css';
 export { NOTICE_ACTION };
 
 function useStore() {
@@ -89,7 +97,51 @@ export function Notice(props: NoticeProps) {
       }),
     [id, noticeKey, kind, title, titleNode, detail, actions, mark, blocking, ask, closable, tone, at, bell],
   );
-  return null;
+  // 🪟 An alerts ask is drawn by itself, floating — never by a slot in the page (`arrange` keeps it out of them).
+  return kind === 'todo' && ask ? <FloatingAsk id={id} /> : null;
+}
+
+/** The page has settled once since this tab loaded (`whenPageSettles`): a question never arrives on the first paint. */
+let settledOnce = false;
+function usePageSettled(): boolean {
+  const [settled, setSettled] = useState(settledOnce);
+  useEffect(() => {
+    if (settled) return;
+    return whenPageSettles(() => {
+      settledOnce = true;
+      setSettled(true);
+    });
+  }, [settled]);
+  return settled;
+}
+
+/**
+ * 🪟 THE ALERTS QUESTION, FLOATING (owner approved 3 Dec 2026, corpus `prototypes/floating_notice_card_2026-12-03/`):
+ * the first open ask (`arranged().float[0]`) in ONE card — the bell, one line with its ⓘ, ONE filled Yes, the quiet
+ * "Not now" (no ×) — portalled to <body> at the floating place. It waits while the spot is taken (the update card, a
+ * toast), while a layer covers the page, while the page holds it (Seats while editing), while a text box has focus, and
+ * until the page has settled. Its rules (2.5 s, two Not nows, the iPhone ⓘ, the app's own path) stay with each ask.
+ * 🔒 lib/an-alerts-question-floats.test.ts
+ */
+function FloatingAsk({ id }: { id: string }) {
+  const s = useStore();
+  const entry = arranged(s).float[0];
+  const mine = entry?.id === id;
+  const settled = usePageSettled();
+  const free = useFloatingSpotFree(mine && settled);
+  const lift = useFloorLift(mine && settled && free);
+  if (!mine || !settled || !free) return null;
+  return createPortal(
+    <div data-app-chrome="" data-floating-ask={entry.key} className={card.askPlace} style={{ ['--sn-ask-lift' as string]: `${lift}px` }}>
+      <div className={`${card.card} ${card.rise} ${BY_ITS_OWN_WIDTH}`} data-floating-card="">
+        <NoticeLine
+          entry={{ ...entry, mark: entry.mark ?? <Bell aria-hidden className="h-4 w-4 shrink-0 text-ink/60" strokeWidth={1.75} data-notice-mark="bell" /> }}
+          flat
+        />
+      </div>
+    </div>,
+    document.body,
+  );
 }
 
 // ── the one look ──────────────────────────────────────────────────────────────
@@ -134,8 +186,11 @@ export function NoticeLine({
   more = 0,
   onMore,
   last = true,
+  flat = false,
 }: {
   entry: NoticeEntry;
+  /** Inside a floating card (`floating-card.module.css`): the card IS the surface — the live kind draws no panel of its own. */
+  flat?: boolean;
   /** How many wait behind this line ("N more"), drawn on the LAST top line only. */
   more?: number;
   onMore?: () => void;
@@ -150,8 +205,8 @@ export function NoticeLine({
       data-notice-key={entry.key}
       className={[
         LINE_ROOT,
-        live ? `rounded-md border px-4 py-2.5 ${TONE[entry.tone ?? 'info']}` : 'py-2.5',
-        !live && !last ? 'border-b border-ink/10' : '',
+        flat ? '' : live ? `rounded-md border px-4 py-2.5 ${TONE[entry.tone ?? 'info']}` : 'py-2.5',
+        !flat && !live && !last ? 'border-b border-ink/10' : '',
       ].join(' ')}
     >
       {/* Row 1 — the mark and ONE short line; the rest is behind the ⓘ. */}

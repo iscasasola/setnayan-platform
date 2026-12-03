@@ -33,9 +33,18 @@ export const cardGroup = (serviceId: string) => `card:${serviceId}`;
 export function cardIdOf(group: string): string | null {
   return group.startsWith('card:') && group.length > 5 ? group.slice(5) : null;
 }
-/** A group the shop holds its own photos in — the only groups a photo is deleted from or moved between. */
+/** A group the shop holds its own photos in — the only groups a photo is moved between. */
 export function isOwnGroup(group: string): boolean {
   return group === PAGE_GROUP || cardIdOf(group) !== null;
+}
+/**
+ * The shop's private event albums (`vendor_papic_portfolio_photos`). 🗑 Owner 3 Dec 2026 ("Delete for good"): an album
+ * photo CAN be deleted — hidden, never hard-deleted, its import credit stays spent — but never moved (unchanged).
+ */
+export const ALBUM_GROUP = 'events';
+/** A group a photo may be deleted from: the page, a card, or an event album. */
+export function isDeletableGroup(group: string): boolean {
+  return isOwnGroup(group) || group === ALBUM_GROUP;
 }
 
 /** One drawn tile: where it is drawn (its group) and the stored ref behind it (null = not the shop's own photo). */
@@ -44,9 +53,13 @@ export type PortfolioTile = { id: string; group: string; ref: string | null };
 /** The photos filed into a client's event files: stored ref → the event (its real name, from data). */
 export type FiledIn = ReadonlyMap<string, { eventId: string; name: string }>;
 
-/** Does this button take this photo? Both take the same ones: the shop's own, not filed into a client's files. */
-export function portfolioTakes(t: PortfolioTile, filed: FiledIn): boolean {
-  return isOwnGroup(t.group) && Boolean(t.ref) && !filed.has(t.ref!);
+/**
+ * Does this button take this photo? Never one filed into a client's files. Move takes the shop's own page and card
+ * photos; Delete takes those AND its event-album photos (owner 3 Dec 2026).
+ */
+export function portfolioTakes(t: PortfolioTile, filed: FiledIn, op: PortfolioBulkKey = 'move'): boolean {
+  const group = op === 'delete' ? isDeletableGroup(t.group) : isOwnGroup(t.group);
+  return group && Boolean(t.ref) && !filed.has(t.ref!);
 }
 
 const isAre = (n: number) => (n === 1 ? 'is' : 'are');
@@ -65,26 +78,57 @@ export type PortfolioBulkPlan = { actions: BulkAction<PortfolioBulkKey, Portfoli
 
 /** The bar for these picked photos: Move to group · Delete, each with the photos it takes, and the one line. */
 export function portfolioBulkPlan(picked: readonly PortfolioTile[], filed: FiledIn): PortfolioBulkPlan {
-  const can = picked.filter((t) => portfolioTakes(t, filed));
-  const actions = PORTFOLIO_BULK_ORDER.map((key) => ({ key, label: LABEL[key], can, total: picked.length }));
+  const actions = PORTFOLIO_BULK_ORDER.map((key) => ({ key, label: LABEL[key], can: picked.filter((t) => portfolioTakes(t, filed, key)), total: picked.length }));
   return { actions, why: whyLine(picked, actions, (t) => t.id, (t) => portfolioSkipReason(t, filed)) };
 }
 
-/** The delete sheet's one line for the ones that stay — null when every picked photo goes. */
+/** The move sheet's one line for the ones that stay — null when every picked photo moves. */
 export function portfolioStaysLine(picked: readonly PortfolioTile[], filed: FiledIn): string | null {
   const left = picked.filter((t) => !portfolioTakes(t, filed));
   if (left.length === 0) return null;
   return `${reasonList(tallyReasons(left, (t) => portfolioSkipReason(t, filed)))} — ${left.length === 1 ? 'it stays' : 'they stay'}.`;
 }
 
-const photosWord = (n: number) => `${formatCount(n)} ${n === 1 ? 'photo' : 'photos'}`;
-/** The drawing's question, asked once with the real count. */
-export const portfolioDeleteTitle = (n: number) => `Delete ${photosWord(n)} from your portfolio?`;
-export const portfolioDeleteLine = (n: number) => `${n === 1 ? 'It leaves' : 'They leave'} your page and every album ${n === 1 ? 'it is' : 'they are'} in. This cannot be undone.`;
+/**
+ * 🗑 THE CONFIRMATION'S LINES UNDER THE BODY (owner 3 Dec 2026, "Delete for good" drawing): each kind of photo that
+ * stays, then — when the pick has event-album photos — that their import credits are not returned. Empty = no lines.
+ *   "1 is in the Santos – Dela Cruz wedding’s files. It stays."
+ *   "2 are from your event albums. The credits used to import them aren’t returned."
+ */
+export function portfolioDeleteNotes(picked: readonly PortfolioTile[], filed: FiledIn): string[] {
+  const left = picked.filter((t) => !portfolioTakes(t, filed, 'delete'));
+  const stays = [...tallyReasons(left, (t) => portfolioSkipReason(t, filed)).values()]
+    .sort((x, y) => y.n - x.n)
+    .map(({ reason, n }) => `${reason.words(n)}. ${n === 1 ? 'It stays' : 'They stay'}.`);
+  const albums = picked.filter((t) => t.group === ALBUM_GROUP && portfolioTakes(t, filed, 'delete')).length;
+  if (albums > 0) {
+    stays.push(
+      albums === 1
+        ? '1 is from your event albums. The credit used to import it isn’t returned.'
+        : `${formatCount(albums)} are from your event albums. The credits used to import them aren’t returned.`,
+    );
+  }
+  return stays;
+}
 
-/** What a finished press says, counted — never pretended. `kept` = every picked photo the press did not change. */
+const photosWord = (n: number) => `${formatCount(n)} ${n === 1 ? 'photo' : 'photos'}`;
+/** The drawing's question, asked once with the count of what will really go. */
+export const portfolioDeleteTitle = (n: number) => `Delete ${photosWord(n)} for good?`;
+export const portfolioDeleteLine = (n: number) =>
+  `This is permanent. ${n === 1 ? 'It leaves' : 'They leave'} your page, every album and your storage, and can’t be brought back.`;
+/** The confirmation's red button — the only press that deletes. */
+export const PORTFOLIO_DELETE_CONFIRM = 'Delete for good';
+
+/**
+ * What a finished press says, counted — never pretended. Delete: the drawing's toast, "5 photos deleted. Your storage
+ * has the room back." — `kept` = photos it meant to delete and did not. Move: `kept` = every picked photo it left.
+ */
 export function portfolioDoneWords(op: PortfolioBulkKey, done: number, kept: number, to: string | null = null): string {
-  const head = op === 'delete' ? `${formatCount(done)} deleted` : `${formatCount(done)} moved${to ? ` to ${to}` : ''}`;
+  if (op === 'delete') {
+    const head = `${photosWord(done)} deleted. Your storage has the room back.`;
+    return kept ? `${head} ${formatCount(kept)} couldn’t be deleted.` : head;
+  }
+  const head = `${formatCount(done)} moved${to ? ` to ${to}` : ''}`;
   return kept ? `${head} · ${formatCount(kept)} kept` : head;
 }
 
@@ -109,7 +153,7 @@ export function parsePicks(raw: unknown): Pick[] {
     if (!x || typeof x !== 'object') continue;
     const { id, group, ref } = x as Record<string, unknown>;
     if (typeof id !== 'string' || typeof group !== 'string' || typeof ref !== 'string') continue;
-    if (!id || id.length > 2000 || !ref.startsWith('r2://') || ref.length > 500 || !isOwnGroup(group)) continue;
+    if (!id || id.length > 2000 || !ref.startsWith('r2://') || ref.length > 500 || !isDeletableGroup(group)) continue;
     out.push({ id, group, ref });
   }
   return out;
@@ -168,6 +212,60 @@ export function planPortfolioDelete(shop: ShopPhotos, picks: readonly Pick[], fi
     if (!same(next, c.order)) cards.set(c.id, next);
   }
   return { page: same(page, shop.page) ? null : page, cards, done: ok.map((p) => p.id), kept, missing, full: [] };
+}
+
+/** One of the shop's own event-album rows, as the SERVER read it (`vendor_papic_portfolio_photos`, not hidden). */
+export type AlbumRow = { photoId: string; ref: string };
+
+export type AlbumPlan = { photoIds: string[]; done: string[]; kept: string[]; missing: string[] };
+
+/**
+ * 🗑 DELETE AN EVENT-ALBUM PHOTO (owner 3 Dec 2026): a pick from the albums is the shop's only when the server found its
+ * row (under the shop's id, not hidden) by the stored ref the phone named; a filed one stays. The row is then hidden by
+ * `shop_album_photos_remove`, which checks both rules again.
+ */
+export function planAlbumDelete(rows: readonly AlbumRow[], picks: readonly Pick[], filed: ReadonlySet<string>): AlbumPlan {
+  const byRef = new Map(rows.map((r) => [r.ref, r.photoId] as const));
+  const out: AlbumPlan = { photoIds: [], done: [], kept: [], missing: [] };
+  for (const p of picks) {
+    const id = p.group === ALBUM_GROUP ? byRef.get(p.ref) : undefined;
+    if (!id) out.missing.push(p.id);
+    else if (filed.has(p.ref)) out.kept.push(p.id);
+    else {
+      if (!out.photoIds.includes(id)) out.photoIds.push(id);
+      out.done.push(p.id);
+    }
+  }
+  return out;
+}
+
+/** Every row that may still name a stored file, read AFTER the delete's writes, under the shop's own id. */
+export type StillNamed = {
+  page: readonly string[];
+  cards: readonly string[];
+  /** `event_supplier_files` grp 'linked' `portfolio_ref`. */
+  filed: readonly string[];
+  /** `supplier_page_photo_notices` — a notice of an album photo removed in this same press does not count. */
+  notices: ReadonlyArray<{ photoId: string; ref: string }>;
+  /** `vendor_papic_portfolio_photos` keys (still and video) — a row removed in this same press does not count. */
+  albums: ReadonlyArray<{ photoId: string; refs: readonly string[] }>;
+};
+
+/**
+ * 🔒 A STORED FILE IS DELETED ONLY WHEN NO ROW STILL NAMES IT: not the page list, not any card, not a client's filed
+ * event file, not a page notice, not another album row. `removed` = the album photos this press hid (their own rows
+ * and notices name their files, and do not keep them). Pure, so the rule is executed by its test.
+ */
+export function portfolioFilesToDelete<T extends { ref: string }>(candidates: readonly T[], named: StillNamed, removed: ReadonlySet<string>): T[] {
+  const kept = new Set<string>([...named.page, ...named.cards, ...named.filed]);
+  for (const n of named.notices) if (!removed.has(n.photoId)) kept.add(n.ref);
+  for (const a of named.albums) if (!removed.has(a.photoId)) for (const r of a.refs) kept.add(r);
+  const seen = new Set<string>();
+  return candidates.filter((c) => {
+    if (!c.ref || kept.has(c.ref) || seen.has(c.ref)) return false;
+    seen.add(c.ref);
+    return true;
+  });
 }
 
 /**

@@ -17,4 +17,6 @@ Built from approved drawing v8 (specs `prototypes/carmina_seat_plan_3d_2026-12-0
   - no press handlers;
   - each guest drawn once.
 
+**⏸ The mannequin is switched off for now** (owner, 3 Dec: "the mannequin is not yet ready. we use the old avatar until mannequin is fixed"). One switch, `SEAT_MANNEQUIN_READY` in `lib/seat-plan-look.ts`, is false: the room keeps the Carmina tables, cloths, chairs and place settings and seats the old avatars on them, the baked figures are never fetched, and the guest's "Choose your look" door is not drawn. Everything else stays built; flipping it to true turns the mannequin and the door back on.
+
 SPEC IMPACT: None. This builds approved drawing v8 as drawn. The storage column (`guests.seat_look`) is its own migration PR (#8697, owner GO 2026-12-03), which must be live before this PR merges.

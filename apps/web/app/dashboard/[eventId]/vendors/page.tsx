@@ -60,6 +60,7 @@ import { plannedTileIdSet } from '@/lib/leaf-suggestions';
 import { addedCategoriesOf, resolveBenchRing, ringBuildCount } from '@/lib/explore-in-plan';
 import { starterTilesFor } from '@/lib/supplier-find';
 import { readFindGrid } from '@/lib/find-grid.server';
+import { readFindCategories } from '@/lib/find-categories.server';
 import { buildMyList, listWaitsWords, quoteOf } from '@/lib/my-list';
 import { addOwnCategoriesFromRows } from '@/lib/add-your-own';
 import { FindGrid } from './_components/find-grid';
@@ -2004,6 +2005,22 @@ export default async function VendorsPage({ params, searchParams }: Props) {
         ),
       }));
 
+  // 🗂 CATEGORIES MADE SMALL (owner 3 Dec 2026, drawing S1 · S13 · S14 · S15): Still need chips, the 8 folders and the
+  // words a category answers to — over the SAME scope Find lists, started here, awaited with the page's other reads.
+  const findCategoriesRead = readFindCategories({
+    admin: createAdminClient(),
+    folders: shortlistFolders,
+    eventType: ev?.event_type ?? null,
+    ceremonyType: ev?.ceremony_type ?? null,
+    typeWord: profile.terminology.eventWord,
+    solemn: profile.terminology.register === 'solemn',
+    usual: [...starterTilesFor(ev?.event_type ?? null, profileSetup(profile).coreCategories)],
+    taxonomy,
+  }).catch((err) => {
+    console.error('[vendors] find categories read failed', err);
+    return null;
+  });
+
   // ── Owner 2026-09-11 · which build picks cannot be locked right now ────────
   // Read off the CARD's own resolver — the same call the bench makes — so the
   // Picks column never offers "Lock to confirm" for a supplier whose card hides
@@ -2757,6 +2774,7 @@ export default async function VendorsPage({ params, searchParams }: Props) {
               eventId={eventId}
               read={await findGridRead}
               scope={findScope}
+              categories={await findCategoriesRead}
               tile={findTile}
               query={findQuery}
               guests={Number.isInteger(ev?.estimated_pax) && (ev?.estimated_pax ?? 0) > 0 ? (ev?.estimated_pax ?? null) : null}

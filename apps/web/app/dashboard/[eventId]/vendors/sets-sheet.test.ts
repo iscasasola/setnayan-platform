@@ -41,7 +41,7 @@ test('2 · the save refuses a twin on the server too — and the sheet says so b
 });
 
 test('3 · opening a set never re-opens a booked category, and can be undone', () => {
-  const use = SETS.slice(SETS.indexOf('const useSet = '), SETS.indexOf('const startSave = '));
+  const use = SETS.slice(SETS.indexOf('const openSet = '), SETS.indexOf('const startSave = '));
   assert.match(use, /writes\.use\(\{ eventId, picks: card\.apply, lockedPlanGroupIds: locked \}\)/);
   assert.match(use, /undo: \(\) => run\(\[\(\) => writes\.use\(\{ eventId, picks: before, lockedPlanGroupIds: locked \}\)\]\)/);
 });

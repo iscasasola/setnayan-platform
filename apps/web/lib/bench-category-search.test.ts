@@ -169,7 +169,7 @@ test('add-and-stay reports back, and the list repaints from the add itself', () 
   // (`lib/a-save-renders-once.test.ts`). Re-pointed from the bench (owner 3 Dec 2026).
   assert.match(code(OVERLAY), /onAdded\?\.\(vendorProfileId\)/);
   const src = code(FIND);
-  const add = src.slice(src.indexOf('const add = (item: FindGridItem) =>'), src.indexOf('const categoryOptions'));
+  const add = src.slice(src.indexOf('const add = (item: FindGridItem) =>'), src.indexOf('const tileLabel = '));
   assert.ok(add.includes('await saveVendorToPicks(fd)'), 'Find’s add moved');
   assert.doesNotMatch(add, /router\.refresh\(\)/, 'Find refreshes again after an add — the page draws twice');
 });

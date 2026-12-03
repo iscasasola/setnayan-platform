@@ -407,9 +407,10 @@ test('the itemization log is replaced, not duplicated, for a Setnayan supplier',
   const sheets = src('app/dashboard/[eventId]/budget/_components/budget-sheets.tsx');
   const sheetDoor = sheets.indexOf("door === 'amount_to_pay' ? (");
   assert.ok(sheetDoor > 0, 'the supplier sheet no longer sends a Setnayan supplier to Amount to pay');
+  // 3 Dec 2026 (the simplest Budget): the door is Suppliers' shipped Pay sheet, opened in place (`onPay`).
   assert.match(
     sheets.slice(sheetDoor, sheetDoor + 260),
-    /href=\{extras\.amountToPayHref\}/,
+    /onClick=\{onPay\}/,
     'for a Setnayan supplier, "Record a payment" must be the Amount to pay door, not a second form',
   );
   assert.match(sheets, /door === 'unknown' \? null :/, 'an unchecked door is offered a payment form');

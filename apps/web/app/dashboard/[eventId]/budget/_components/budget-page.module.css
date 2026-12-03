@@ -1,32 +1,28 @@
 /*
- * budget-page.module.css — the Budget page, translated from the approved
- * prototype `prototypes/budget_page_2026-10-08_fable.html` (owner 2026-10-08:
- * "budget looks good!"). Class names follow the prototype's so a reader can
- * hold the two side by side: .sum · .grid · .cell · .k · .v · .target ·
- * .saved · .meter · .legend · .nextdue.
+ * budget-page.module.css — the simplest Budget (owner-approved 3 Dec 2026, `prototypes/budget_simplest_2026-12-03/`).
+ * Class names follow the drawing's (.tot · .figs · .cols · .lhead · .grp · .row · .cat · .pane · .due · .mini · .pl ·
+ * .frow) so a reader can hold the two side by side.
  *
- * Tokens are the shipped ones (never a hex from the prototype's own palette):
- *   ink = --color-ink · line = ink at 10% · gold = --sn-gold-500 ·
- *   ok / danger = the button-rule tones · wine = --color-mulberry-700 (the
- *   deepest terracotta — what this page already used for "Owed").
+ * 🎨 TOKENS ONLY (house standard; the 3 Dec fault list: "the page's own style file types raw values"). Type is the
+ * `--sn-fs-*` scale, space the `--sn-space-*` steps, corners `--m-r-*`, colour the "one colour set, by job"
+ * (`--color-*`), motion the `--sn-m-*` speeds and easings. No hex, no fallback hex, no raw ms, no raw easing curve.
  *
- * Money is set in the APP font with tabular numerals — never monospace
- * (`money-wears-the-ledger-face.test.ts`).
+ * Money is set in the APP font with tabular numerals — never monospace (`money-wears-the-ledger-face.test.ts`).
  */
 
 .page {
-  /* the prototype's own type scale: 15px on a 1.4 line */
-  font-size: 15px;
+  font-size: var(--sn-fs-lg);
   line-height: 1.4;
   --bp-ink: rgb(var(--color-ink));
-  --bp-mute: rgb(var(--color-ink) / 0.6);
+  --bp-mute: rgb(var(--color-ink-2));
+  --bp-faint: rgb(var(--color-ink-3));
   --bp-line: rgb(var(--color-ink) / 0.1);
-  --bp-gild: var(--sn-gold-500, #a9834b);
-  --bp-ok: rgb(var(--color-ok, 43 116 74));
-  --bp-danger: rgb(var(--color-danger, 179 38 30));
-  --bp-wine: rgb(var(--color-mulberry-700, 157 63 30));
+  --bp-wash: rgb(var(--color-wash));
+  --bp-gild: rgb(var(--color-gild));
+  --bp-ok: rgb(var(--color-ok));
+  --bp-danger: rgb(var(--color-danger));
+  --bp-wine: rgb(var(--color-mulberry-700));
   --bp-brand: rgb(var(--color-mulberry));
-  --bp-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   min-width: 0;
 }
 
@@ -38,33 +34,46 @@
 .mute {
   color: var(--bp-mute);
 }
+.wine {
+  color: var(--bp-wine);
+}
+.ok {
+  color: var(--bp-ok);
+}
+.bad {
+  color: var(--bp-danger);
+}
 
-/* ═══ summary — rows, not tiles ═══ */
+/* ═══ totals — the screen's top block; in dark it alone carries the glow ═══ */
 .sum {
-  margin-top: 10px;
+  padding: var(--sn-space-3) 0 var(--sn-space-4);
+  border-bottom: 1px solid var(--bp-line);
+  background: var(--color-band-glow, none);
 }
 .grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0 18px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sn-space-3) var(--sn-space-4);
+}
+/* Four in one row from the tablet up (the drawing's D1; two by two stays the phone's). */
+@media (min-width: 701px) {
+  .grid[data-cols='4'] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0 var(--sn-space-5);
+  }
 }
 .cell {
-  padding: 10px 0 8px;
-  border-top: 1px solid var(--bp-line);
   min-width: 0;
 }
-.cell:nth-child(-n + 2) {
-  border-top: 0;
-}
 .k {
-  font-size: 12px;
+  font-size: var(--sn-fs-sm);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--bp-mute);
   display: flex;
   align-items: center;
-  gap: 2px;
-  min-height: 18px;
+  gap: var(--sn-space-1);
+  min-height: 20px;
 }
 /* The label InfoTip prints inherits the row's type; the popover does not. */
 .k :global(.sn-tip) {
@@ -72,10 +81,10 @@
   letter-spacing: normal;
 }
 .v {
-  font-size: 24px;
+  font-size: var(--sn-fs-3xl);
   line-height: 1.15;
-  font-weight: 500;
-  margin-top: 2px;
+  font-weight: 700;
+  margin-top: var(--sn-space-1);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -87,63 +96,97 @@
 .vWine {
   color: var(--bp-wine);
 }
-.vMuted {
+/* "Couldn't read" — words, never "—" and never ₱0 (3 Dec: "—" looked like "no target"). */
+.vUnread {
+  font-size: var(--sn-fs-lg);
+  font-weight: 600;
   color: var(--bp-mute);
-  font-weight: 400;
+  white-space: normal;
+}
+.vNote {
+  display: block;
+  font-size: var(--sn-fs-md);
+  font-weight: 500;
+  color: var(--bp-mute);
+  margin-top: var(--sn-space-1);
 }
 .target {
-  display: flex;
+  display: inline-flex;
   align-items: baseline;
-  gap: 4px;
+  gap: var(--sn-space-2);
+  max-width: 100%;
   min-width: 0;
 }
 .target input {
   width: 100%;
   min-width: 0;
   border: 0;
-  border-bottom: 1px dashed var(--bp-mute);
+  border-bottom: 1px dashed var(--bp-faint);
   border-radius: 0;
   background: none;
-  padding: 0 0 1px;
+  padding: 0 0 2px;
   font: inherit;
-  font-size: 24px;
-  font-weight: 500;
+  font-size: var(--sn-fs-3xl);
+  font-weight: 700;
   line-height: 1.15;
   color: inherit;
   outline: none;
   box-shadow: none;
 }
-/* The app's touch floor (globals.css, `@media (pointer: coarse)`) forces every
-   input to 16px !important so iOS does not zoom on focus — which drew the
-   Target at 16px on every phone while its neighbours stand at 24px. 24px is
-   above that floor, so the zoom it guards against cannot happen here. The
-   selector repeats the floor's own `:not()` chain so it outranks it. */
+/* The app's touch floor (globals.css, `@media (pointer: coarse)`) forces every input to 16px !important so iOS does not
+   zoom on focus. The Target stands at the figures' size, above that floor, so the zoom cannot happen here. The selector
+   repeats the floor's own `:not()` chain so it outranks it. */
 @media (pointer: coarse) {
   .target input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']) {
-    font-size: 24px !important;
+    font-size: var(--sn-fs-3xl) !important;
   }
 }
 .target input:focus,
 .target input:focus-visible {
-  border-bottom-color: var(--bp-brand);
-  border-bottom-style: solid;
+  border-bottom: 2px solid var(--bp-brand);
+  padding-bottom: 1px;
   outline: none;
   box-shadow: none;
 }
 .pencil {
   color: var(--bp-mute);
-  font-size: 20px;
+  font-size: var(--sn-fs-xl);
   flex: none;
-  margin-right: 2px;
+}
+/* "Set a target" — the empty Target is an invitation, never an empty dashed field (D9). */
+.setTarget {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sn-space-2);
+  min-height: 44px;
+  margin-block: calc(var(--sn-space-2) * -1);
+  border: 0;
+  border-bottom: 1px dashed var(--bp-wine);
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-size: var(--sn-fs-xl);
+  font-weight: 700;
+  color: var(--bp-wine);
+  cursor: pointer;
+}
+.ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sn-space-2);
+  margin-top: var(--sn-space-2);
+  font-size: var(--sn-fs-md);
+  color: var(--bp-ink);
 }
 .saved {
   text-transform: none;
   letter-spacing: normal;
-  font-size: 12px;
+  font-size: var(--sn-fs-sm);
   color: var(--bp-ok);
-  margin-left: 6px;
+  margin-left: var(--sn-space-1);
   opacity: 0;
-  transition: opacity 200ms;
+  transition: opacity var(--sn-m-quick) var(--sn-m-settle);
 }
 .saved[data-on='true'] {
   opacity: 1;
@@ -154,10 +197,10 @@
 
 .meter {
   position: relative;
-  height: 6px;
+  height: 8px;
   border-radius: var(--m-r-xs);
-  background: var(--bp-line);
-  margin: 12px 0 6px;
+  background: var(--bp-wash);
+  margin: var(--sn-space-4) 0 var(--sn-space-2);
   overflow: hidden;
 }
 .meterAgreed,
@@ -181,8 +224,8 @@
 }
 .legend {
   display: flex;
-  gap: 14px;
-  font-size: 12px;
+  gap: var(--sn-space-1) var(--sn-space-4);
+  font-size: var(--sn-fs-md);
   color: var(--bp-mute);
   align-items: center;
   flex-wrap: wrap;
@@ -191,9 +234,8 @@
   display: inline-block;
   width: 8px;
   height: 8px;
-  /* the prototype's 2px corner on an 8px swatch — a square, not a dot */
-  border-radius: 25%;
-  margin-right: 5px;
+  border-radius: var(--m-r-xs);
+  margin-right: var(--sn-space-1);
   vertical-align: middle;
 }
 .swPaid {
@@ -203,25 +245,27 @@
   background: var(--bp-gild);
 }
 .swTarget {
-  background: var(--bp-line);
+  background: var(--bp-wash);
+  box-shadow: inset 0 0 0 1px var(--bp-line);
 }
 .left {
   margin-left: auto;
+  font-weight: 600;
+  color: var(--bp-ink);
 }
-.wine {
-  color: var(--bp-wine);
+.left.wine {
+  color: var(--bp-danger);
 }
 .nextdue {
   display: flex;
-  gap: 8px;
+  gap: var(--sn-space-2);
   align-items: baseline;
-  margin-top: 12px;
-  font-size: 14px;
-  padding-top: 12px;
+  margin-top: var(--sn-space-3);
+  font-size: var(--sn-fs-base);
+  padding-top: var(--sn-space-3);
   border-top: 1px solid var(--bp-line);
   min-width: 0;
 }
-/* "₱528,000 · Seda Vertis North · Oct 5" — it carries the amount, so it wraps, never cut (as `.svc` below). */
 .nextTxt {
   min-width: 0;
   overflow-wrap: break-word;
@@ -229,108 +273,217 @@
 .nextTxt b {
   font-weight: 700;
 }
+/* A quiet word with a full 44px press that does not make its line taller ("Pay ›" · "Try again"). */
 .go {
   margin-left: auto;
   color: var(--bp-wine);
   font: inherit;
-  font-weight: 500;
+  font-weight: 600;
   white-space: nowrap;
   background: none;
   border: 0;
   padding: 0;
   cursor: pointer;
   text-decoration: none;
-  /* A full 44px thumb target that does not make the 14px line taller: the
-     box grows, the negative margin hands the extra height back to the row. */
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
-  margin-block: -14px;
-  /* …and 44px WIDE: "Pay ›" is 30px of words. The box grows toward the row's
-     own text (it already sits at the far end), the words stay right-aligned. */
-  min-width: 44px;
   justify-content: flex-end;
+  min-height: 44px;
+  min-width: 44px;
+  margin-block: calc(var(--sn-space-3) * -1);
+}
+.go:disabled {
+  opacity: 0.55;
+  cursor: progress;
+}
+
+/* ═══ the body: the list, (from 1600) By category beside it, and the right pane ═══ */
+.cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sn-space-5);
+  padding-top: var(--sn-space-3);
+  align-items: start;
+}
+.side {
+  display: none;
+}
+.paneCol {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .cols {
+    grid-template-columns: minmax(0, 1fr) 400px;
+  }
+  .paneCol {
+    display: block;
+    position: sticky;
+    top: var(--sn-space-4);
+  }
+  /* A phone's Due next leads the list; on a computer it rests in the pane instead. */
+  .phoneDue {
+    display: none;
+  }
+}
+/* From 1600 the list and By category sit side by side — no switch to press (answer 5, D2). */
+@media (min-width: 1600px) {
+  .cols {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) 440px;
+    gap: var(--sn-space-5);
+  }
+  .side {
+    display: block;
+  }
+  .viewSwitch {
+    display: none;
+  }
+}
+.main {
+  min-width: 0;
+}
+/* List · By category: one shows at a time below 1600; from 1600 the list stays and By category moves beside it. */
+.catInMain {
+  display: none;
+}
+.main[data-view='category'] .catInMain {
+  display: block;
+}
+.main[data-view='category'] .listWrap {
+  display: none;
+}
+@media (min-width: 1600px) {
+  .main[data-view='category'] .catInMain {
+    display: none;
+  }
+  .main[data-view='category'] .listWrap {
+    display: block;
+  }
+}
+
+/* the row above the list: List · By category, Show ▾, search, ⋯ and (on a computer) ＋ Record */
+.lhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sn-space-2);
+  min-height: 44px;
+}
+.grow {
+  flex: 1;
+}
+.deskOnly {
+  display: none;
+}
+@media (min-width: 701px) {
+  .deskOnly {
+    display: inline-flex;
+  }
+}
+.colt {
+  font-size: var(--sn-fs-sm);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--bp-mute);
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+.filterline {
+  font-size: var(--sn-fs-md);
+  color: var(--bp-mute);
+  margin-top: var(--sn-space-2);
 }
 
 /* ═══ the one list — three groups, hairline rows ═══ */
 .list {
-  margin-top: 8px;
+  margin-top: var(--sn-space-1);
 }
 .grp {
   display: flex;
   align-items: baseline;
-  gap: 8px;
-  margin: 22px 0 4px;
+  gap: var(--sn-space-2);
+  margin: var(--sn-space-5) 0 var(--sn-space-1);
 }
-.grp h2 {
-  font-size: 19px;
+.grp:first-child {
+  margin-top: var(--sn-space-2);
+}
+.grp h2,
+.grp h3 {
+  font-size: var(--sn-fs-2xl);
   line-height: 1.15;
-  font-weight: 500;
+  font-weight: 700;
   letter-spacing: -0.01em;
   margin: 0;
   color: var(--bp-ink);
 }
 .cnt {
   color: var(--bp-mute);
-  font-size: 14px;
+  font-size: var(--sn-fs-base);
+}
+.grpSum {
+  margin-left: auto;
+  font-size: var(--sn-fs-md);
+  color: var(--bp-mute);
 }
 .row {
   display: grid;
   grid-template-columns: 40px minmax(0, 1fr) auto;
-  gap: 12px;
+  gap: var(--sn-space-3);
   align-items: center;
-  padding: 11px 0;
+  padding: var(--sn-space-2) 0;
   border: 0;
   border-top: 1px solid var(--bp-line);
-  min-height: 56px;
+  min-height: 60px;
   width: 100%;
   background: none;
   color: var(--bp-ink);
   font: inherit;
   text-align: left;
 }
-button.row {
+button.row,
+a.row {
   cursor: pointer;
+  text-decoration: none;
 }
 .grp + .row,
 .grp + [data-swipe-row] .row {
   border-top: 0;
 }
+/* The row open in the pane — a wash, not a box. */
+.row[data-open='true'] {
+  background: var(--bp-wash);
+  border-radius: var(--m-r-sm);
+  border-top-color: transparent;
+}
 .logo {
   width: 40px;
   height: 40px;
-  border-radius: 50%;
-  border: 1px solid var(--bp-line);
+  border-radius: var(--m-r-full);
   display: grid;
   place-items: center;
-  font-size: 11.5px;
-  letter-spacing: 0.06em;
+  font-size: var(--sn-fs-sm);
+  font-weight: 700;
+  letter-spacing: 0.04em;
   color: var(--bp-mute);
-  background: rgb(var(--color-cream));
+  background: var(--bp-wash);
 }
 .logoS {
-  background: color-mix(in srgb, var(--bp-gild) 16%, transparent);
   color: var(--bp-gild);
-  border-color: transparent;
-  font-weight: 700;
-  font-size: 13px;
 }
 .mid {
   min-width: 0;
 }
 .name {
-  font-weight: 500;
-  font-size: 15px;
+  font-weight: 600;
+  font-size: var(--sn-fs-lg);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   display: block;
 }
-/* The line under a name carries MONEY ("Reception venue · ₱105,600 paid"), so it wraps — it is never cut. On one
-   line with an ellipsis it lost the amount on every phone from 320 to 414 (fits-every-phone 2026-10-21). The name
-   above it may still truncate: a long name is a name, a cut amount is a wrong number. */
+/* The line under a name carries MONEY, so it wraps — it is never cut (fits-every-phone 2026-10-21). */
 .svc {
-  font-size: 13px;
+  font-size: var(--sn-fs-md);
   color: var(--bp-mute);
   overflow-wrap: break-word;
   display: block;
@@ -338,6 +491,7 @@ button.row {
 .end {
   display: flex;
   align-items: center;
+  gap: var(--sn-space-1);
 }
 .amt {
   text-align: right;
@@ -345,12 +499,12 @@ button.row {
 }
 .amt b {
   display: block;
-  font-weight: 500;
-  font-size: 15px;
+  font-weight: 700;
+  font-size: var(--sn-fs-lg);
 }
 .amt small {
   display: block;
-  font-size: 12px;
+  font-size: var(--sn-fs-md);
   color: var(--bp-mute);
 }
 .amt small.wine {
@@ -360,71 +514,320 @@ button.row {
   color: var(--bp-ok);
 }
 .chev {
-  color: var(--bp-mute);
-  font-size: 16px;
-  margin-left: 6px;
+  color: var(--bp-faint);
+  display: grid;
+  place-items: center;
+}
+.receipt {
+  color: rgb(var(--color-link));
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 .empty {
-  padding: 10px 0 4px;
+  padding: var(--sn-space-3) 0;
   color: var(--bp-mute);
-  font-size: 14px;
+  font-size: var(--sn-fs-base);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sn-space-1) var(--sn-space-4);
 }
 .fail {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-  padding: 12px 0;
-  border-top: 1px solid var(--bp-line);
-  color: var(--bp-mute);
-  font-size: 14px;
+  gap: var(--sn-space-1) var(--sn-space-3);
+  padding: var(--sn-space-2) 0;
+  color: var(--bp-ink);
+  font-size: var(--sn-fs-base);
 }
 .dot {
   width: 8px;
   height: 8px;
-  border-radius: 50%;
+  border-radius: var(--m-r-full);
   background: var(--bp-danger);
   flex: none;
 }
-/* "Retry" — the prototype's quiet wine word at the row's end, with a full
-   44px thumb target that does not make the row taller (as .go does). */
 .retry {
-  margin-left: auto;
   color: var(--bp-wine);
   font: inherit;
-  font-weight: 500;
+  font-weight: 600;
   background: none;
   border: 0;
-  padding: 0 0 0 12px;
+  padding: 0;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  margin-block: -12px;
+  margin-block: calc(var(--sn-space-3) * -1);
 }
 .retry:disabled {
   opacity: 0.55;
   cursor: progress;
 }
-/* The line under the summary while All ▾ is on Owing or Paid. */
-.filterline {
-  font-size: 13px;
+
+/* ═══ By category ═══ */
+.cat {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--sn-space-1) var(--sn-space-3);
+  align-items: center;
+  min-height: 68px;
+  padding: var(--sn-space-3) 0;
+  border-top: 1px solid var(--bp-line);
+}
+.colt + .cat,
+.lhead + .cat,
+.catHead + .cat {
+  border-top: 0;
+}
+.catName {
+  font-weight: 600;
+}
+.pc {
+  font-size: var(--sn-fs-md);
   color: var(--bp-mute);
-  margin-top: 10px;
+  font-weight: 500;
+  margin-left: var(--sn-space-2);
+}
+.cb {
+  grid-column: 1 / 3;
+  height: 8px;
+  border-radius: var(--m-r-xs);
+  background: var(--bp-wash);
+  position: relative;
+  overflow: hidden;
+}
+.cb i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--bp-gild);
+  border-radius: var(--m-r-xs);
+}
+.cb i.cbPaid {
+  background: var(--bp-ok);
+}
+.cb i.cbOver {
+  background: var(--bp-danger);
+}
+.cs {
+  grid-column: 1 / 3;
+  font-size: var(--sn-fs-md);
+  color: var(--bp-mute);
+}
+.catHead {
+  min-height: 0;
 }
 
-/* ═══ the frosted thumb row — fixed over the list, above the bottom nav ═══
-   ＋ Add expense · All ▾ · search (B3). The row has no fill of its own: the
-   dropdown and the search wear `.sn-glass-row` (they blur what is behind them)
-   and Add keeps its full colour. */
+/* ═══ the pane (a computer) — the same content a phone's sheet shows ═══ */
+.pane {
+  padding: var(--sn-space-4);
+  min-width: 0;
+}
+.ph {
+  display: flex;
+  align-items: center;
+  gap: var(--sn-space-2);
+  min-height: 44px;
+}
+.ph h2,
+.ph h3 {
+  font-size: var(--sn-fs-2xl);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin: 0;
+  min-width: 0;
+}
+.ph .phEnd {
+  margin-left: auto;
+}
+.psub {
+  font-size: var(--sn-fs-md);
+  color: var(--bp-mute);
+  margin: 0 0 var(--sn-space-2);
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sn-space-1);
+  min-height: 44px;
+  font: inherit;
+  font-size: var(--sn-fs-base);
+  font-weight: 600;
+  color: var(--bp-mute);
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.due {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  gap: var(--sn-space-3);
+  align-items: center;
+  min-height: 60px;
+  padding: var(--sn-space-2) 0;
+  border-top: 1px solid var(--bp-line);
+}
+.psub + .due,
+.ph + .due {
+  border-top: 0;
+}
+.dueD {
+  font-size: var(--sn-fs-base);
+  font-weight: 700;
+}
+.dueD small {
+  display: block;
+  font-size: var(--sn-fs-sm);
+  font-weight: 500;
+  color: var(--bp-mute);
+}
+.dueD[data-late='true'] small {
+  color: var(--bp-danger);
+}
+.dueEnd {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.dueEnd b {
+  font-weight: 700;
+}
+.more {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sn-space-3);
+  min-height: 52px;
+  border-top: 1px solid var(--bp-line);
+  font-size: var(--sn-fs-base);
+  color: var(--bp-mute);
+}
+.mini {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sn-space-3);
+  margin: var(--sn-space-2) 0;
+}
+.mini .k {
+  min-height: 0;
+}
+.mini .v {
+  font-size: var(--sn-fs-xl);
+  margin-top: 0;
+}
+.sect {
+  font-size: var(--sn-fs-sm);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--bp-mute);
+  margin: var(--sn-space-4) 0 0;
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+}
+.pl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--sn-space-1) var(--sn-space-3);
+  align-items: center;
+  min-height: 52px;
+  padding: var(--sn-space-2) 0;
+  border-top: 1px solid var(--bp-line);
+  width: 100%;
+  background: rgb(var(--color-raised));
+  color: var(--bp-ink);
+}
+.sect + .pl,
+.sect + [data-swipe-row] .pl {
+  border-top: 0;
+}
+.pl small {
+  display: block;
+  font-size: var(--sn-fs-md);
+  color: var(--bp-mute);
+}
+.pl small.bad {
+  color: var(--bp-danger);
+}
+.plA {
+  font-weight: 700;
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.plA[data-refused='true'] {
+  text-decoration: line-through;
+  color: var(--bp-mute);
+}
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sn-space-2);
+  margin-top: var(--sn-space-4);
+  justify-content: flex-end;
+  align-items: center;
+}
+
+/* form rows — label left, one control right */
+.sheet {
+  padding: var(--sn-space-4) var(--sn-space-4) var(--sn-space-2);
+  color: var(--bp-ink);
+}
+.sheetBody {
+  margin-top: var(--sn-space-1);
+}
+.frow {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  gap: var(--sn-space-3);
+  align-items: center;
+  min-height: 60px;
+  border-top: 1px solid var(--bp-line);
+}
+.frow:first-child {
+  border-top: 0;
+}
+.frow > label,
+.fieldLabel {
+  font-size: var(--sn-fs-base);
+  color: var(--bp-mute);
+  display: flex;
+  gap: var(--sn-space-1);
+  align-items: center;
+}
+.frow :global(.input-field) {
+  min-height: 44px;
+}
+.pick {
+  justify-self: stretch;
+}
+.hint {
+  font-size: var(--sn-fs-md);
+  color: var(--bp-mute);
+  margin: var(--sn-space-2) 0 0;
+}
+.said {
+  font-size: var(--sn-fs-md);
+  color: var(--bp-mute);
+  margin-top: var(--sn-space-3);
+}
+.saidBad {
+  color: var(--bp-danger);
+}
+
+/* ═══ the phone's thumb row — fixed above the bottom nav (a computer has the row above the list instead) ═══ */
 .lower {
   position: fixed;
   left: 0;
   right: 0;
   bottom: calc(var(--sn-ride-h, var(--sn-bottomdock-h, calc(env(safe-area-inset-bottom) + 64px))));
   /* Side gutters clear a side safe area (every-bar-clears-the-side-insets.test.ts). */
-  padding: 10px max(16px, var(--sn-safe-r)) 10px max(16px, var(--sn-safe-l));
+  padding: var(--sn-space-3) max(var(--sn-space-4), var(--sn-safe-r)) var(--sn-space-3) max(var(--sn-space-4), var(--sn-safe-l));
   display: flex;
-  gap: 8px;
+  gap: var(--sn-space-2);
   align-items: center;
   z-index: 25;
   pointer-events: none;
@@ -432,147 +835,31 @@ button.row {
 .lower > * {
   pointer-events: auto;
 }
-/* ⌨ RIDING THE KEYBOARD (owner 2026-10-24; `useRidingRow`, typing-band.tsx): while the search is typed into with the
-   keyboard up, the field is the whole row — ＋ and Show fold — and it wears the accent ring on the band's plate. */
-.lower[data-riding] > :not([data-glass-row='budget-search'], [data-ride-band]) { display: none; }
+/* ⌨ RIDING THE KEYBOARD (`useRidingRow`, typing-band.tsx): while the search is typed into, the field is the whole row. */
+.lower[data-riding] > :not([data-glass-row='budget-search'], [data-ride-band]) {
+  display: none;
+}
 .lower[data-riding] > [data-glass-row='budget-search'] {
-  background: rgb(var(--color-cream)); box-shadow: inset 0 0 0 2px rgb(var(--sn-accent)); backdrop-filter: none; -webkit-backdrop-filter: none;
+  background: rgb(var(--color-cream));
+  box-shadow: inset 0 0 0 2px rgb(var(--sn-accent));
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
-.grow {
-  flex: 1;
-}
-/* A desktop has no bottom nav and a wide column: the row floats bottom-right
-   at the page's own width (the Find thumb row's placement). */
-/* From 701, not 1024 (owner 2026-10-19): the couple dashboard's dock is gone from 701 (`BottomDock boundary="tab"`), so this row takes its desktop place on the same line instead of sitting on a dock that is no longer there. */
-/* `- 128px` = the 72-px rail strip + the two 28-px edges: at 701 a 720-px row would reach under the rail. From 1024 the 720 cap is the smaller, so nothing there moves. */
+/* From 701 the couple dashboard has no bottom dock and the page has its own row above the list (fault: the floating
+   row hung off the window's edge). */
 @media (min-width: 701px) {
   .lower {
-    bottom: 28px;
-    left: auto;
-    right: 28px;
-    width: min(720px, calc(100vw - 128px));
-    padding: 0;
+    display: none;
   }
 }
-/* Room under the last row so the fixed row never sits on top of a figure. */
+/* Room under the last row on a phone so the fixed row never sits on a figure. */
 .listRoom {
   padding-bottom: 72px;
 }
-
-/* ═══ sheets ═══ */
-.sheet {
-  padding: 18px 16px 8px;
-  color: var(--bp-ink);
-}
-.sheet h3 {
-  font-size: 20px;
-  font-weight: 500;
-  letter-spacing: -0.01em;
-  margin: 0 48px 2px 0;
-}
-.sheetSub {
-  font-size: 13px;
-  color: var(--bp-mute);
-}
-.sheetBody {
-  margin-top: 8px;
-}
-.field {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 0;
-  border-top: 1px solid var(--bp-line);
-  min-height: 56px;
-}
-.field:first-child {
-  border-top: 0;
-}
-.field label,
-.fieldLabel {
-  font-size: 15px;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.field input {
-  border: 0;
-  border-bottom: 1px dashed var(--bp-mute);
-  border-radius: 0;
-  background: none;
-  text-align: right;
-  width: 150px;
-  font: inherit;
-  font-size: 16px;
-  color: inherit;
-  outline: none;
-  box-shadow: none;
-  padding: 2px 0;
-}
-.field input.wide {
-  width: 190px;
-}
-.field input:focus,
-.field input:focus-visible {
-  border-bottom: 1px solid var(--bp-brand);
-  outline: none;
-  box-shadow: none;
-}
-.field input::placeholder {
-  color: var(--bp-mute);
-}
-/* The dropdown's own pill, outlined as drawn — on the sheet's paper the
-   shipped button's white wash alone does not read as a control. */
-.pick {
-  border: 1px solid var(--bp-line);
-}
-.optional {
-  font-size: 12px;
-  color: var(--bp-mute);
-  margin-left: 4px;
-}
-.acts {
-  display: flex;
-  gap: 8px;
-  margin-top: 14px;
-  justify-content: flex-end;
-  align-items: center;
-  flex-wrap: wrap;
-}
-.pay {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 2px 10px;
-  padding: 10px 0;
-  border-top: 1px solid var(--bp-line);
-  font-size: 14px;
-}
-.pay:first-child {
-  border-top: 0;
-}
-.payD {
-  color: var(--bp-mute);
-  font-size: 13px;
-}
-.payA {
-  text-align: right;
-  font-weight: 500;
-}
-.payDue {
-  color: var(--bp-wine);
-  font-weight: 400;
-}
-.payOk {
-  color: var(--bp-ok);
-}
-.said {
-  font-size: 13px;
-  color: var(--bp-mute);
-  margin-top: 10px;
-}
-.saidBad {
-  color: var(--bp-danger);
+@media (min-width: 701px) {
+  .listRoom {
+    padding-bottom: var(--sn-space-5);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

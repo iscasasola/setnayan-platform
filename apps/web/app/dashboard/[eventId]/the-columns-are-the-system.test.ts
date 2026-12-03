@@ -51,11 +51,17 @@ test('Guests List and Setup read; the Map is the wide stage', () => {
   assert.match(map, new RegExp(`max-width:\\s*${WIDE.css};`), 'the Map is not the 64-rem wide stage');
 });
 
-test('Budget reads', () => {
+// 🖥 SUPERSEDED FOR BUDGET (owner-approved 3 Dec 2026, `prototypes/budget_simplest_2026-12-03/`, DECISION_LOG "THE
+// SIMPLEST BUDGET"): the 768 px column was a named fault — Budget fills the body like Home, Guests List and Suppliers,
+// with the list and the right pane (and from 1600 px By category) side by side. Each sn-col section is uncapped.
+test('Budget fills the body', () => {
   const page = read('budget/page.tsx');
   const sections = [...page.matchAll(/<section className="sn-col([^"]*)"/g)];
   assert.ok(sections.length >= 1, 'the budget page lost its sn-col section');
-  for (const m of sections) assert.match(m[1]!, new RegExp(`\\b${READING.tw}\\b`), `a budget column is not the reading column: "sn-col${m[1]}"`);
+  for (const m of sections) {
+    assert.match(m[1]!, /\bmax-w-none\b/, `a budget column is capped again: "sn-col${m[1]}"`);
+    assert.doesNotMatch(m[1]!, new RegExp(`\\b${READING.tw}\\b`), 'the budget is back in the 768 px reading column');
+  }
 });
 
 // (The Studio product that read as a column here was the Papic page — removed 2026-10-26; its card lives on Home ›

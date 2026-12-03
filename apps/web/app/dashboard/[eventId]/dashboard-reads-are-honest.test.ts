@@ -105,10 +105,14 @@ test('#18 · Recap and the keepsake row: a refused count is said, never 0 or "op
   assert.doesNotMatch(r.reason ?? '', /opens once/);
 });
 
-test('#44 · Budget: a refused target read says "Couldn’t load the target", never "—" or an empty field', () => {
+test('#44 · Budget: a refused target read says "Couldn’t read" with Try again, never "—" or an empty field', () => {
   assert.match(src(`${D}budget/page.tsx`), /targetUnread: eventData === null && Boolean\(eventRes\.error\)/);
   assert.match(src(`${D}budget/_components/budget-screen.tsx`), /targetUnread=\{summary\.targetUnread\}/);
-  before(src(`${D}budget/_components/budget-summary.tsx`), '{targetUnread ? (', ') : canEdit ? (', 'the refusal is drawn before the field');
+  // The simplest Budget (3 Dec 2026): the target cell is one chain — refused · view-only · "Set a target" · the field.
+  const summary = src(`${D}budget/_components/budget-summary.tsx`);
+  before(summary, 'const targetCell = targetUnread ? (', ') : !canEdit ? (', 'the refusal is drawn before anything else');
+  before(summary, ') : !canEdit ? (', '<input', 'the refusal is drawn before the field');
+  assert.match(summary.slice(summary.indexOf('const targetCell = targetUnread ? ('), summary.indexOf(') : !canEdit ? (')), /\{COULD_NOT_READ\}/, 'the refusal is said in words');
 });
 
 test('#20 · Access requests: a refused read is said, never "Nothing waiting on you."', () => {

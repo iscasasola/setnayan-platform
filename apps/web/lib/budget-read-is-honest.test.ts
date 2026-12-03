@@ -305,21 +305,19 @@ test('on a refused read the summary is handed UNKNOWN figures — not legacy num
     /const ledgerRefused = moneyRead !== null && !moneyReadsAllOk\(moneyRead\);/,
     'the page must know that the resolver ran and a source failed',
   );
+  // The simplest Budget (owner-approved 3 Dec 2026, drawing D12): Agreed · Paid · Owed are sums over every source, so
+  // with one refused ALL THREE are unknown and say "Couldn't read" — the old "₱X+" Owed floor is retired with the
+  // drawing, because a floor beside two unread figures read as the whole.
   assert.match(
     src,
-    /ledgerRefused\s*\?\s*\{ agreedPhp: null, paidPhp: null, owedPhp: owedFloor\?\.php \?\? null, owedAtLeast: owedFloor !== null \}/,
-    'Agreed · Paid are sums over all three sources: with one refused they are unknown; Owed is only ever the FLOOR',
-  );
-  assert.match(
-    src,
-    /const owedFloor = ledgerRefused && moneyRead \? bookedBudgetBlock\(moneyRead, stripMoney\.targetPhp\)\.owed : null;/,
-    "B3: the floor is the Suppliers block's own rule (bookedBudgetBlock) — one rule, so the two surfaces cannot print different Owed",
+    /ledgerRefused\s*\?\s*\{ agreedPhp: null, paidPhp: null, owedPhp: null \}/,
+    'Agreed · Paid · Owed are sums over all three sources: with one refused they are unknown',
   );
   assert.match(src, /partial: ledgerRefused,/, 'and the summary is told the ledger is partial, so it can say so');
-  assert.match(src, /const nextPayment: NextPayment \| null = ledgerRefused\s*\?\s*null/, 'and no "Next" payment is named from half a ledger');
+  assert.match(src, /const due: DueNextView = money\s*\?/, 'and Due next is read only from a whole ledger (null says "Couldn’t read")');
 });
 
-test('an unknown figure is drawn as a dash, and its meter draws no bar', () => {
+test('an unknown figure says "Couldn’t read", and its meter draws no bar', () => {
   const summary = stripComments(
     readFileSync(join(HERE, '..', 'app/dashboard/[eventId]/budget/_components/budget-summary.tsx'), 'utf8'),
   );
@@ -331,8 +329,8 @@ test('an unknown figure is drawn as a dash, and its meter draws no bar', () => {
   const figure = figures.slice(figures.indexOf('function Figure('));
   assert.match(
     figure,
-    /if \(value === null\) \{\s*return <div className=\{`\$\{styles\.v\} \$\{styles\.vMuted\}`\}>—<\/div>;/,
-    'a null figure must print "—"; falling through to <Peso value={0}> is the defect',
+    /if \(value === null\) \{\s*return \(\s*<div className=\{`\$\{styles\.v\} \$\{styles\.vUnread\}`\} data-budget-unread-figure="">\s*\{COULD_NOT_READ\}/,
+    'a null figure must say "Couldn’t read" (3 Dec 2026; "—" read as nothing owed); falling through to <Peso value={0}> is the defect',
   );
   assert.doesNotMatch(summary + figures, /\?\?\s*0\b/, 'no `?? 0` in the summary — that is how unknown becomes ₱0');
   assert.match(summary, /budgetMeter\(\{ targetPhp, agreedPhp, paidPhp \}\)/, 'the meter is handed the same nullable figures');
@@ -372,7 +370,7 @@ test('every group answers a refused read with words — before it considers the 
     );
   }
   const unread = screen.slice(screen.indexOf('function GroupUnread('));
-  assert.match(unread, /Couldn&rsquo;t load \{what\}\./, 'the refusal must be said in words');
+  assert.match(unread, /Couldn&rsquo;t read \{what\}\./, 'the refusal must be said in words');
 });
 
 // ── B3 · a refused group can be asked again; a floor is said as a floor ─────
@@ -382,7 +380,9 @@ test('a refused group carries Retry, and Retry re-reads the page — never a cli
     readFileSync(join(HERE, '..', 'app/dashboard/[eventId]/budget/_components/budget-screen.tsx'), 'utf8'),
   );
   const unread = screen.slice(screen.indexOf('function GroupUnread('), screen.indexOf('function GroupWhy('));
-  assert.match(unread, /onClick=\{onRetry\}[\s\S]*>\s*Retry\s*<\/button>/, 'the failed group must offer Retry');
+  assert.match(unread, /<TryAgain onRetry=\{onRetry\}/, 'the failed group must offer Try again');
+  const again = screen.slice(screen.indexOf('function TryAgain('), screen.indexOf('function GroupUnread('));
+  assert.match(again, /onClick=\{onRetry\}[\s\S]*>\s*Try again\s*<\/button>/, 'Try again must press onRetry');
   assert.match(screen, /const retry = \(\) => startRetry\(\(\) => router\.refresh\(\)\);/, 'Retry is a fresh server render of the ONE resolver');
   for (const what of ['your suppliers', 'your purchases', 'your expenses']) {
     assert.match(screen, new RegExp(`<GroupUnread what="${what}" onRetry=\\{onRetry\\}`), `"${what}" lost its Retry`);
@@ -405,18 +405,17 @@ test('a filtered or searched group is drawn from `shown`, and only after the ref
   }
 });
 
-test('an Owed floor is drawn with its "+", and a partial ledger says so where "left of target" would be', () => {
+test('a floor keeps its "+", and a partial ledger says so where "left of target" would be', () => {
   const summary = stripComments(
     readFileSync(join(HERE, '..', 'app/dashboard/[eventId]/budget/_components/budget-summary.tsx'), 'utf8'),
   );
   // ✂ THE ONE BUILD (8 Nov): the Owed cell is handed to `BudgetFigures`, which draws the floor's "+".
-  assert.match(summary, /\{ key: 'owed', label: 'Owed', value: owedPhp, id: 'budget-owed', tone: 'wine', atLeast: owedAtLeast \}/);
+  assert.match(summary, /\{ key: 'owed', label: 'Owed', value: owedPhp, id: 'budget-owed', tone: 'wine' \}/);
   const figures = stripComments(
     readFileSync(join(HERE, '..', 'app/dashboard/[eventId]/budget/_components/budget-figures.tsx'), 'utf8'),
   );
   const figure = figures.slice(figures.indexOf('function Figure('));
   assert.match(figure, /<Peso value=\{value\} id=\{id\} \/>\s*\{atLeast \? '\+' : null\}/, 'a floor printed without its "+" reads as the whole');
-  assert.match(summary, /partial \? \(\s*<BudgetLegendRight wine partial>\s*part of this couldn&rsquo;t load/, 'the legend must say the ledger is partial');
-  assert.match(summary, /: partial\s*\? 'unread'/, 'a partial ledger hands the Next line "unread"');
-  assert.match(figures, /couldn&rsquo;t check/, 'a partial ledger draws "couldn\'t check" for Next — an absent line reads "nothing due"');
+  assert.match(summary, /<BudgetLegendRight wine partial>\s*Part of your budget couldn&rsquo;t be read, so the totals are not shown\./, 'the legend must say the ledger is partial');
+  assert.match(summary, /partial \? \(\s*unreadLine\s*\)/, 'a partial ledger draws the unread line where "left of target" would be');
 });

@@ -17,7 +17,7 @@
 #   col       6177
 #   policy    1230
 #   view      10
-#   func      433
+#   func      435
 #
 schema	auth	usage=anon,authenticated
 schema	extensions	usage=anon,authenticated

@@ -144,14 +144,15 @@ test('4 · ONE row open at a time; the opened row’s verbs are ONE row of equal
   assert.match(row, /label: tiles && v\.tile \? v\.tile : v\.label,\s*name: v\.label,/, 'a tile lost its full accessible name');
 });
 
-test('5 · the Budget page’s supplier row opens the SAME Pay sheet the Team row opens', () => {
-  const budget = read('budget', 'page.tsx');
-  // Wherever the event has suppliers (a Booked › Team to open it from), the one plan, one door.
-  assert.match(budget, /supplierOpens=\{profile\.marketplaceEnabled === true \? 'plan' : 'ledger'\}/);
+test('5 · the Budget page pays a Setnayan supplier through the SAME Pay sheet the Team row opens', () => {
+  // The simplest Budget (owner-approved 3 Dec 2026): a supplier row opens its own view in the right pane (a sheet on a
+  // phone); paying a supplier ON SETNAYAN from there is still the one Booked Pay sheet — never a second form.
   const screen = read('budget', '_components', 'budget-screen.tsx');
   assert.match(screen, /import\('\.\.\/\.\.\/vendors\/_components\/pay-sheet'\)\.then\(\(m\) => m\.PaySheet\)/, 'not the Booked Pay sheet');
-  assert.match(screen, /const paying = planDoor && sheet\?\.kind === 'pay' \? sheet\.vendorId : null;/);
-  assert.match(screen, /sheet=\{paying \? null : sheet\}/, 'both sheets can open at once');
+  assert.match(screen, /onPay=\{setPaying\}/, 'the supplier view cannot reach the Pay sheet');
+  assert.match(screen, /\{paying \? \(\s*<PaySheet\s+eventId=\{eventId\}\s+vendorId=\{paying\}/, 'the Pay sheet is not the one opened');
+  const sheets = read('budget', '_components', 'budget-sheets.tsx');
+  assert.match(sheets, /door === 'amount_to_pay' \? \(\s*<ActionButton[^>]*onClick=\{onPay\}/, 'a Setnayan supplier is offered a second form');
 });
 
 test('6 · only the hosts and the coordinator show a moment to guests', () => {

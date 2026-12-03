@@ -114,7 +114,7 @@ test('4 · the editor: both docks draw the Counter; −/+ read the rules; Undo i
   assert.match(ed, /const incSeat = \(t: EventTableRow\) => \{[\s\S]{0,200}const seat = counterFor\(t\)\.more;[\s\S]{0,200}toggleSeat\(t\.table_id, seat, false\);\s*setSeatNotice\(\{ tableId: t\.table_id, seat, removed: false \}\);/);
   assert.match(ed, /const undoSeatRemoval = \(\) => \{\s*if \(!seatNotice\) return;\s*toggleSeat\(seatNotice\.tableId, seatNotice\.seat, !seatNotice\.removed\);\s*setSeatNotice\(null\);/, 'Undo is not the opposite of the last step');
   const toggle = ed.slice(ed.indexOf('const toggleSeat = (tableId: string, seatNumber: number, removed: boolean) => {'), ed.indexOf('// --- collision avoidance'));
-  assert.match(toggle, /startTransition\(async \(\) => \{\s*applyTableOpt\(\{ type: 'chair', id: tableId, seat: seatNumber, removed \}\);\s*await runGated\(\(\) => setTableSeat\(fd\)\);/, 'the chair is not drawn at the press, or not saved by setTableSeat');
+  assert.match(toggle, /startTransition\(async \(\) => \{\s*applyTableOpt\(\{ type: 'chair', id: tableId, seat: seatNumber, removed \}\);\s*(?:const res = )?await runGated\(\(\) => setTableSeat\(fd\)\);/, 'the chair is not drawn at the press, or not saved by setTableSeat');
   assert.match(ed, /op\.removed\) next\.add\(op\.seat\);\s*else next\.delete\(op\.seat\);/, 'the optimistic chair op does not add/remove the chair');
   /* The phone sheet gets the Counter, its line and the step; the desktop dock the same Counter. */
   assert.match(ed, /seats=\{dockSeatsStepper\(st\)\}\s*seatsLine=\{counterFor\(st\)\.line\}\s*seatNote=\{seatNote\}/);

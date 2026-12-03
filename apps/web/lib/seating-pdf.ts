@@ -12,6 +12,7 @@ import {
   rotatePoint,
   shapeHintFor,
   tableGeometry,
+  parseSerpentineSides,
   type EventTableRow,
   type FloorBoothRow,
   type FloorPlanRow,
@@ -203,7 +204,7 @@ export async function buildSeatingPdf(input: SeatingPdfInput): Promise<Uint8Arra
       ? { x: Number(t.x_pos), y: Number(t.y_pos) }
       : defaultTablePosition(i, tables.length, !sized);
   const geos = tables.map((t) => {
-    const g = tableGeometry(shapeHintFor(t.table_type), t.capacity, t.link_group_id != null);
+    const g = tableGeometry(shapeHintFor(t.table_type), t.capacity, t.link_group_id != null, parseSerpentineSides(t.serpentine_sides));
     const mPerPx = TABLE_FOOTPRINT_M[t.table_type] / g.box.w;
     const rot = t.rotation_deg || 0;
     return {

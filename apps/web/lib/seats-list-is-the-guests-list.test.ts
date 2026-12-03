@@ -166,7 +166,8 @@ test('4 · the drag is THE shared one (edge scroll), "tap · move" stays beside 
 test('5 · Type ▾ is the shared dropdown over the plan’s shapes, seats − N + the plan’s Counter; Auto arrange stays in the row’s ⋯', () => {
   const tools = ED.slice(ED.indexOf('const seatListTools = '));
   assert.match(tools, /<PickMenu\s+label="Table type"[\s\S]*?options=\{TABLE_TYPE_CATALOG\.map[\s\S]*?changeStyle\(m, k as TableType\)/);
-  assert.match(tools, /\{dockSeatsStepper\(m\)\}/, 'the table lost seats − N +');
+  // 🪑 Seat plan PR 5: a joined set or a serpentine shows its ONE seats − N + once (on its first table) — still the same stepper.
+  assert.match(tools, /\{(?:!countsAsUnit\(u\) \|\| m === u\.members\[0\] \? )?dockSeatsStepper\(m\)(?: : null)?\}/, 'the table lost seats − N +');
   const pen = ED.slice(ED.indexOf('const seatListPencil = '), ED.indexOf('const seatListRename = '));
   assert.match(pen, /icon=\{Pencil\}/);
   assert.match(pen, /setRenamingTable\(\(cur\) => \(cur === u\.lead\.table_id \? null : u\.lead\.table_id\)\)/);

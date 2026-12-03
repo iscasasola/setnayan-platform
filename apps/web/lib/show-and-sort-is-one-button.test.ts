@@ -8,7 +8,7 @@
  *       (`ListFilter`), and no hand-drawn sort icon;
  *   2 · the dot (mulberry, top-right) is drawn ONLY when something is not the default; the name is "Show and sort",
  *       and "Show and sort · changed" with the dot;
- *   3 · the four lists wear it — Guests › List, Guests › Map, Suppliers › Find, Clients — each on its ONE button, fed
+ *   3 · the lists wear it — Guests › List, Guests › Map, Clients (Suppliers › Find left 3 Dec: the grid has none) — each on its ONE button, fed
  *       by that list's own shipped "is anything not the default" measure;
  *   4 · each of those rows seats exactly ONE control after the search — never two pills (Guests adds a look round,
  *       Clients a month round — owner-drawn amendments);
@@ -47,8 +47,8 @@ const G = 'app/dashboard/[eventId]/guests/_components/';
 const SCREEN = read(`${G}guests-screen.tsx`);
 const SHEET = read(`${G}guests-filter-sheet.tsx`);
 const MENU = read(`${G}guests-filter-menu.tsx`);
-const FIND_MENU = read('app/dashboard/[eventId]/vendors/_components/find-sort-menu.tsx');
-const FIND_ROW = read('app/dashboard/[eventId]/vendors/_components/find-thumb-row.tsx');
+// Owner 3 Dec: retire the old bench. Suppliers › Find is the grid now — the approved drawing
+// (`suppliers_simplest_2026-12-02` S1) gives it a search and a category menu, no Show-and-sort — so it left this set.
 const CLIENTS = read('app/vendor-dashboard/customers/_components/clients-show-sort.tsx');
 const CLIENTS_PAGE = read('app/vendor-dashboard/customers/page.tsx');
 
@@ -87,7 +87,7 @@ test('2 · the dot only when something is not the default — and the name says 
   assert.equal(sortLabel(true), 'Show and sort · changed');
 });
 
-test('3 · the four lists wear it, each on its one button, from its own measure', () => {
+test('3 · the three lists wear it, each on its one button, from its own measure', () => {
   // Guests › List — the sheet's opener.
   assert.match(SHEET, /const on = guestsFilterIsOn\(props\.filter, 'list'\) \|\| Boolean\(props\.plus\?\.value\) \|\| Boolean\(props\.asking\?\.on\) \|\| Boolean\(props\.pax\?\.value\);/);
   assert.match(SHEET, /aria-label=\{sortLabel\(on\)\}[\s\S]{0,400}<SortFace on=\{on\} \/>/, 'Guests › List does not wear the face');
@@ -95,13 +95,10 @@ test('3 · the four lists wear it, each on its one button, from its own measure'
   assert.match(MENU, /label: word \? sortLabel\(alsoOn \|\| guestsFilterIsOn\(filter, view\)\) : label,/);
   assert.match(MENU, /face: word \? <SortFace on=\{alsoOn \|\| guestsFilterIsOn\(filter, view\)\} \/> : <FilterFace/);
   assert.match(SCREEN, /const arrangeMenu: ThumbMenu = guestsFilterMenu\(\{[\s\S]{0,200}\bword: true,/, 'Guests › Map does not wear the face');
-  // Suppliers › Find.
-  assert.match(FIND_MENU, /label: sortLabel\(narrowing > 0 \|\| reordered\),/);
-  assert.match(FIND_MENU, /face: <SortFace on=\{narrowing > 0 \|\| reordered\} \/>,/, 'Suppliers › Find does not wear the face');
   // Clients.
   assert.match(CLIENTS, /const on = applied > 0;/);
   assert.match(CLIENTS, /aria-label=\{sortLabel\(on\)\}[\s\S]{0,400}<SortFace on=\{on\} \/>/, 'Clients does not wear the face');
-  for (const [name, src] of [['guests-filter-sheet', SHEET], ['find-sort-menu', FIND_MENU], ['clients-show-sort', CLIENTS]] as const) {
+  for (const [name, src] of [['guests-filter-sheet', SHEET], ['clients-show-sort', CLIENTS]] as const) {
     assert.doesNotMatch(src, /FilterFace|ListFilter|\bFilter\b[^a-zA-Z]*from 'lucide-react'/, `${name} still draws the old face`);
   }
 });
@@ -117,7 +114,6 @@ test('4 · each row seats exactly ONE control after the search — never two pil
   // (The 20 Nov look round stays on Seats only: List · 2D · 3D.)
   assert.match(seats(SCREEN, '<ThumbRow\n        name="guests"\n'), /right=\{\[\{ node: filterSheet \}\]\}/, 'Guests › List seats more than its one button');
   assert.match(seats(SCREEN, '<ThumbRow\n        name="guests-map"'), /right=\{\[arrangeMenu\]\}/, 'Guests › Map seats more than its one button');
-  assert.match(seats(FIND_ROW, '<ThumbRow\n        name="suppliers-find"'), /right=\{sortMenu \? \[sortMenu\] : \[\]\}/, 'Suppliers › Find seats more than its one button');
   const at = CLIENTS_PAGE.indexOf('<ThumbRow\n            name="customers"');
   const row = CLIENTS_PAGE.slice(at, CLIENTS_PAGE.indexOf('\n          />', at));
   assert.ok(at >= 0 && row.includes('right={['), 'the Clients row moved — re-aim this guard');

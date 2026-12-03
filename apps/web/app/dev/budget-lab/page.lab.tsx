@@ -15,6 +15,9 @@
  *   ?state=failed    "Bought on Setnayan" could not be read — unknown, never ₱0 or empty
  *   ?state=unread    nothing could be read at all (also what the kill-switch draws)
  *   ?state=view      a delegate who may read but not write: no Target field, no verbs
+ *   ?state=coordinator  the booked coordinator: view-only, Due next carries "Remind the hosts"
+ *   ?state=refused   a payment the supplier says never arrived: shown, struck, and NOT counted as Paid (3 Dec)
+ *   ?state=overpaid  one supplier paid past what was agreed: "₱X paid past what was agreed" under Paid
  *   ?state=over      agreed runs past the target (the meter's red tail)
  *   ?state=empty     a new event: no target, nothing agreed, nothing added
  *   ?state=setnayan  the first supplier is ON Setnayan: Chat opens their thread,
@@ -29,16 +32,18 @@
  */
 import { LabShell } from '@/app/dev/_components/lab-shell';
 import { notFound } from 'next/navigation';
-import { BudgetScreen, type SupplierExtras } from '@/app/dashboard/[eventId]/budget/_components/budget-screen';
-import { knownMoneyTotals, unreadEventMoney, computeEventMoney } from '@/lib/budget-truth';
-import { buildBudgetList, pickNextPayment } from '@/lib/budget-page-view';
-import { bookedBudgetBlock } from '@/lib/booked-budget';
+import { BudgetScreen, type DueNextView, type SupplierExtras } from '@/app/dashboard/[eventId]/budget/_components/budget-screen';
+import { knownMoneyTotals, unreadEventMoney, computeEventMoney, moneyReadsAllOk, type EventMoney } from '@/lib/budget-truth';
+import { buildBudgetList, categoryBars, pickDueNext } from '@/lib/budget-page-view';
+import { buildBudgetLedger } from '@/lib/budget-ledger';
+import { TRIGGER_THRESHOLDS } from '@/lib/setnayan-ai-triggers';
+import { ShareBudgetBandToggle } from '@/app/dashboard/[eventId]/budget/_components/share-budget-band-toggle';
 import { costCategoryOptions } from '@/lib/event-costs';
 import { depositStepHref } from '@/lib/deposit-pay-step';
 import { TraditionNotes } from '@/app/dashboard/[eventId]/budget/_components/tradition-notes';
 import { BudgetFileActions } from '@/app/dashboard/[eventId]/budget/_components/budget-file-actions';
 import { LabBudgetFiles } from './lab-budget-files';
-import { labMoney, labFilmMoney, LAB_NOW, LAB_PAYMENTS } from './fixture';
+import { labMoney, labFilmMoney, LAB_NOW, LAB_PAYMENTS, LAB_SHARES } from './fixture';
 import { LabBudgetFilm } from './lab-budget-film';
 import { LabPageSpotlight } from '@/app/dev/_components/lab-page-spotlight';
 import { TOURS } from '@/lib/tours';
@@ -76,19 +81,28 @@ export default async function BudgetLabPage({
         : state === 'unread'
           ? unreadEventMoney()
           : // `?late=1`: the clock 73 days past the Oct 5 payment — the summary reads "Overdue · since", never "Next" (L5 · C9).
-            labMoney(undefined, q.late === '1' ? new Date('2026-12-17T04:00:00Z') : LAB_NOW);
+            labMoney(undefined, q.late === '1' ? new Date('2026-12-17T04:00:00Z') : LAB_NOW, {
+              refused: state === 'refused',
+              overpaid: state === 'overpaid',
+            });
   const known = knownMoneyTotals(money);
   const list = buildBudgetList(money);
   // `?state=over` lowers the target under what is agreed; nothing else changes.
   const targetPhp = state === 'over' ? 1_000_000 : money.targetPhp;
-  // A refused source: Owed is the floor the page prints ("₱994,400+"), by the page's own rule.
-  const owedFloor = known.partial ? bookedBudgetBlock(money, targetPhp).owed : null;
+  const allOk = moneyReadsAllOk(money);
 
   const supplierExtras: Record<string, SupplierExtras> = {};
   for (const [i, row] of (list.suppliers ?? []).entries()) {
     const onSetnayan = state === 'setnayan' && i === 0;
+    const refusedRow =
+      state === 'refused' && row.vendorId === 'sv'
+        ? [{ paymentId: 'p3', paidAt: '2026-09-28', amountPhp: 528_000, method: 'GCash', standing: 'refused' as const, receiptHref: null }]
+        : [];
     supplierExtras[row.vendorId] = {
-      payments: LAB_PAYMENTS[row.vendorId] ?? [],
+      payments: [
+        ...(LAB_PAYMENTS[row.vendorId] ?? []).map((p) => (onSetnayan ? { ...p, standing: 'waiting' as const } : p)),
+        ...refusedRow,
+      ],
       door: onSetnayan ? 'amount_to_pay' : 'log',
       amountToPayHref: depositStepHref(E, row.vendorId),
       chat: onSetnayan ? { kind: 'thread' } : { kind: 'link', href: `/dashboard/${E}/messages` },
@@ -108,10 +122,11 @@ export default async function BudgetLabPage({
           agreedPhp: filmKnown.agreedPhp,
           paidPhp: filmKnown.paidPhp,
           owedPhp: filmKnown.owedAtLeastPhp,
-          owedAtLeast: false,
+          overpaidPhp: film.overpaid,
           partial: false,
-          next: pickNextPayment(film.lines),
         },
+        due: labDue(film),
+        bars: labBars(film),
         list: buildBudgetList(film),
         supplierExtras: Object.fromEntries(
           (buildBudgetList(film).suppliers ?? []).map((row) => [
@@ -123,7 +138,7 @@ export default async function BudgetLabPage({
       };
     };
     const film = (
-      <main className={q.shell === '1' ? 'sn-col max-w-3xl' : 'sn-col'} style={q.shell === '1' ? undefined : { maxWidth: 720, margin: '0 auto', padding: '8px 16px 96px' }} data-budget-lab="film">
+      <main className={q.shell === '1' ? 'sn-col max-w-none' : 'sn-col'} style={q.shell === '1' ? undefined : { maxWidth: 720, margin: '0 auto', padding: '8px 16px 96px' }} data-budget-lab="film">
         <LabBudgetFilm before={filmProps(false)} after={filmProps(true)} />
       </main>
     );
@@ -131,32 +146,36 @@ export default async function BudgetLabPage({
   }
 
   const body = (
-    /* With `&shell=1` the column is the real page's (`budget/page.tsx`: `sn-col max-w-3xl` = the 48-rem reading column,
-       inside the layout's gutter that LabShell draws) — the old 720-px lab cap made the desktop walk measure a column
-       the real page does not have. Without the shell it stays the phone stand-in it always was. */
+    /* With `&shell=1` the column is the real page's (`budget/page.tsx`: `sn-col max-w-none` = the full body since 3 Dec,
+       inside the layout's gutter that LabShell draws). Without the shell it stays the phone stand-in it always was. */
     <main
-      className={q.shell === '1' ? 'sn-col max-w-3xl' : 'sn-col'}
+      className={q.shell === '1' ? 'sn-col max-w-none' : 'sn-col'}
       style={q.shell === '1' ? undefined : { maxWidth: 720, margin: '0 auto', padding: '8px 16px 96px' }}
       data-budget-lab={state}
     >
-      {/* 📤 Budget's REAL file actions (Share · spreadsheet · calendar), their files answered by the lab's stand-in. */}
-      <LabBudgetFiles state={state}>
-        <div className="mb-4">
-          <BudgetFileActions eventId={E} fileSlug="mara-jun" moneyAnswered={state !== 'unread'} />
-        </div>
-      </LabBudgetFiles>
       <BudgetScreen
         eventId={E}
-        canEdit={state !== 'view'}
+        canEdit={state !== 'view' && state !== 'coordinator'}
+        remind={state === 'coordinator'}
         summary={{
-          targetPhp,
+          targetPhp: state === 'empty' ? null : targetPhp,
           agreedPhp: known.agreedPhp,
           paidPhp: known.paidPhp,
-          owedPhp: known.partial ? (owedFloor?.php ?? null) : known.owedAtLeastPhp,
-          owedAtLeast: owedFloor !== null,
+          owedPhp: known.partial ? null : known.owedAtLeastPhp,
+          overpaidPhp: money.overpaid,
           partial: known.partial,
-          next: known.partial ? null : pickNextPayment(money.lines),
         }}
+        due={allOk ? labDue(money) : null}
+        bars={allOk ? labBars(money) : null}
+        /* ⋯ Budget's REAL file actions (Share · spreadsheet · calendar), their files answered by the lab's stand-in. */
+        more={
+          <LabBudgetFiles state={state}>
+            <div className="flex flex-col gap-sn-4">
+              <BudgetFileActions eventId={E} fileSlug="mara-jun" moneyAnswered={state !== 'unread'} />
+              {state === 'view' || state === 'coordinator' ? null : <ShareBudgetBandToggle eventId={E} initialShare={false} />}
+            </div>
+          </LabBudgetFiles>
+        }
         list={list}
         supplierExtras={supplierExtras}
         categories={costCategoryOptions('wedding')}
@@ -174,4 +193,20 @@ export default async function BudgetLabPage({
   );
   /* `&shell=1` — the REAL One Shell (rail + bar, `boundary="tab"`) around the ledger. */
   return q.shell === '1' ? <LabShell eventId={E}>{body}</LabShell> : body;
+}
+
+/** Due next, as the page builds it (`pickDueNext` over the lab's ledger). */
+function labDue(money: EventMoney): DueNextView {
+  return {
+    rows: pickDueNext(money.lines),
+    overduePhp: money.due.overduePhp,
+    dueSoonPhp: money.due.dueSoonPhp,
+    windowDays: TRIGGER_THRESHOLDS.paymentDueWindowDays,
+  };
+}
+
+/** By category, as the page builds it (`buildBudgetLedger` → `categoryBars`), with the lab's sample shares. */
+function labBars(money: EventMoney) {
+  const ledger = buildBudgetLedger({ money, savedPlanPhp: LAB_SHARES });
+  return categoryBars(ledger.rows, money.lines);
 }

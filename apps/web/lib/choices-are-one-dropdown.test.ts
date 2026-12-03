@@ -48,13 +48,10 @@ const SURFACES: Surface[] = [
     to: 'function TemplateCard(',
   },
   {
-    name: 'Your Team — Sort by',
-    file: 'app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx',
-    // The ONE dropdown is built once (`sortMenu`) and drawn by the pre-replan
-    // bar and by each "More to compare" head — re-anchored 2026-10-08 when it
-    // moved out of the bar's own JSX.
-    from: 'const sortMenu = (',
-    to: '<UnreadCtx.Provider value={benchUnread}>',
+    // Owner 3 Dec 2026: retire the old bench — its Sort by left with it. Find's category is the one choice now, and
+    // the drawing (S1) draws it as "All categories ▾", one dropdown, never pills.
+    name: 'Suppliers Find — category',
+    file: 'app/dashboard/[eventId]/vendors/_components/find-grid.tsx',
   },
   {
     name: 'Budget tour — Save / Standard / Splurge',
@@ -67,8 +64,8 @@ const SURFACES: Surface[] = [
     // prototype draws it as ONE "All ▾" dropdown, "never pills".
     name: 'Budget — All · Owing · Paid',
     file: 'app/dashboard/[eventId]/budget/_components/budget-screen.tsx',
+    // The simplest Budget (3 Dec 2026): the thumb row is the file's last component, so its window runs to the end.
     from: 'function ThumbRow(',
-    to: 'function GroupUnread(',
   },
   {
     // 📐 PR B2: the room's presets moved into the Room size sheet.

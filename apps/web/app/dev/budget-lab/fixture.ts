@@ -17,7 +17,7 @@ const E = '00000000-0000-4000-8000-000000000000';
 export const LAB_NOW = new Date('2026-10-01T04:00:00Z');
 
 /** `now` — the lab's clock; `?late=1` moves it to 17 Dec, 73 days past the Oct 5 payment (L5 · C9). */
-export function labMoney(reads?: MoneyReadStatus, now: Date = LAB_NOW): EventMoney {
+export function labMoney(reads?: MoneyReadStatus, now: Date = LAB_NOW, opts: { refused?: boolean; overpaid?: boolean } = {}): EventMoney {
   const ordersFailed = reads?.orders === 'failed';
   return computeEventMoney({
     targetCentavos: 225_000_000,
@@ -32,7 +32,11 @@ export function labMoney(reads?: MoneyReadStatus, now: Date = LAB_NOW): EventMon
     ],
     payments: [
       { payment_id: 'p1', vendor_id: 'sv', line_item_id: 'sv-1', amount_php: 105_600, paid_at: '2026-08-02T03:00:00Z' },
-      { payment_id: 'p2', vendor_id: 'sd', line_item_id: null, amount_php: 26_499, paid_at: '2026-07-21T03:00:00Z' },
+      { payment_id: 'p2', vendor_id: 'sd', line_item_id: null, amount_php: opts.overpaid ? 30_000 : 26_499, paid_at: '2026-07-21T03:00:00Z' },
+      // `?state=refused` — a payment the supplier says never arrived: logged, shown, and NOT counted as Paid (3 Dec).
+      ...(opts.refused
+        ? [{ payment_id: 'p3', vendor_id: 'sv', line_item_id: 'sv-2', amount_php: 528_000, paid_at: '2026-09-28T03:00:00Z', payment_refused_at: '2026-09-29T03:00:00Z' }]
+        : []),
     ],
     // A refused read contributes no rows — exactly what the resolver hands the core.
     orders: ordersFailed
@@ -44,7 +48,8 @@ export function labMoney(reads?: MoneyReadStatus, now: Date = LAB_NOW): EventMon
         ],
     costs: [
       { cost_id: 'e1', plan_group_id: 'ceremony_venue', label: 'Church offering', amount_php: 15_000, paid_php: 15_000, due_date: null },
-      { cost_id: 'e2', plan_group_id: 'attire', label: 'Entourage gowns', amount_php: 84_000, paid_php: 40_000, due_date: null },
+      // An expense with a due date shows in Due next (answer 9).
+      { cost_id: 'e2', plan_group_id: 'attire', label: 'Entourage gowns', amount_php: 84_000, paid_php: 40_000, due_date: '2026-10-20' },
     ],
     pricing: new Map(),
     packageLockedCentavos: new Map(),
@@ -56,9 +61,20 @@ export function labMoney(reads?: MoneyReadStatus, now: Date = LAB_NOW): EventMon
 
 /** How each fixture payment was made — the "· Bank transfer" a sheet's Paid row prints. */
 export const LAB_PAYMENTS: Record<string, SupplierPayment[]> = {
-  sv: [{ paymentId: 'p1', paidAt: '2026-08-02', amountPhp: 105_600, method: 'Bank transfer' }],
-  sd: [{ paymentId: 'p2', paidAt: '2026-07-21', amountPhp: 26_499, method: 'GCash' }],
+  sv: [{ paymentId: 'p1', paidAt: '2026-08-02', amountPhp: 105_600, method: 'Bank transfer', standing: 'own', receiptHref: null }],
+  sd: [{ paymentId: 'p2', paidAt: '2026-07-21', amountPhp: 26_499, method: 'GCash', standing: 'own', receiptHref: null }],
 };
+
+/**
+ * 📊 The lab's suggested shares — SAMPLE figures for the lab only (the page reads `resolvePlanned` over the hosts' saved
+ * plan and the engine's suggestion, which need the database). Never shown outside `/dev`.
+ */
+export const LAB_SHARES: ReadonlyMap<string, number> = new Map([
+  ['venue', 900_000],
+  ['ceremony_venue', 40_000],
+  ['attire', 120_000],
+  ['catering', 700_000],
+]);
 
 /**
  * 🎬 `?state=film` — the ledger the front page's Budget clip is filmed on (owner 2026-11-23, "Yes, film the six").

@@ -1772,6 +1772,14 @@ export const TOURS: Record<TourKey, TourDefinition> = {
     spotlight: {
       steps: [
         {
+          // 🧊 The band's five-fact panel (owner 3 Dec 2026, DECISION_LOG "OWNER — TODAY, PLANNED SIMPLY"): one stop,
+          // its words the drawing's own. First, so a person meets it before the list.
+          anchor: 'home-glance',
+          hint: 'Press Next',
+          title: 'Your event at a glance',
+          body: 'Tap any part to open it.',
+        },
+        {
           anchor: 'home-today',
           hint: 'Press Next',
           title: 'Now',
@@ -1971,20 +1979,21 @@ export const TOURS: Record<TourKey, TourDefinition> = {
   customer_suppliers_v1: {
     key: 'customer_suppliers_v1',
     label: 'Suppliers — first visit',
-    blurb: 'Find · Build · Booked, a category, your inspiration board, and adding your own supplier.',
+    blurb: 'Find and My list, a category, your inspiration board, and adding your own supplier.',
     slides: [],
     spotlight: {
       steps: [
         {
           anchor: 'suppliers-segments',
-          title: 'Find · Build · Booked',
+          title: 'Find · My list',
           // 🏅 J6 (2026-11-15): the one badge a couple meets on a supplier today is Setnayan Verified.
-          body: 'Find suppliers, build your set with its total, and see who you booked. The check beside a name means Setnayan Verified.',
+          // Owner 3 Dec: the switch is Find | My list (drawing `suppliers_simplest_2026-12-02`).
+          body: 'Find service cards, then keep the ones you like in My list. The check beside a name means Setnayan Verified.',
         },
         {
           anchor: 'suppliers-category',
-          title: 'One row per kind',
-          body: 'Each kind of supplier your event needs. Tap one to open it.',
+          title: 'Pick a category',
+          body: 'Each kind of supplier your event needs. Pick one to see only its cards.',
         },
         {
           /* 💡 Reorg R5 (owner 2026-10-28, "INSPIRATION LIVES IN SUPPLIERS › FIND") — the board left Studio's Mood Board. */
@@ -1995,7 +2004,7 @@ export const TOURS: Record<TourKey, TourDefinition> = {
         {
           anchor: 'suppliers-add-own',
           title: 'Add your own',
-          body: 'Type their name in the search, then tap 🔍 — it turns into ＋ and adds a supplier you already know. They don’t need to be on Setnayan.',
+          body: 'The last row adds a supplier you already know. They don’t need to be on Setnayan.',
         },
       ],
       finale: {

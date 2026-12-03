@@ -73,8 +73,11 @@ test('1b · two cards in one tile resolve the same way every time', () => {
 });
 
 test('1c · every bench save says which tile, and the save records that card', () => {
-  const bench = code('app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx');
-  assert.match(bench, /if \(moreTile\) fd\.set\('tile', moreTile\)/, '"More in X" saves the shop, not the card, again');
+  // Owner 3 Dec: retire the old bench — its "More in X" save is gone; the Find grid's ＋ Add to list is the save now.
+  const grid = code('app/dashboard/[eventId]/vendors/_components/find-grid.tsx');
+  assert.match(grid, /fd\.set\('tile', item\.tile\)/, 'Find’s Add saves the shop, not the card, again');
+  assert.match(grid, /if \(item\.serviceId\) fd\.set\('service_id', item\.serviceId\)/, 'Find’s Add no longer names the card it pressed');
+  assert.match(grid, /fd\.set\('event_id', eventId\)/, 'Find’s Add no longer says which event');
   const sheet = code('app/dashboard/[eventId]/vendors/_components/category-search-overlay.tsx');
   assert.match(sheet, /if \(tile\) fd\.set\('tile', tile\)/, 'the search sheet saves the shop, not the card, again');
   assert.match(sheet, /fd\.set\('event_id', eventId\)/, 'the search sheet no longer says which event');
@@ -104,10 +107,11 @@ test('2 · the search card shows the service card’s cover before the logo', ()
   assert.equal(benchCardImage({ photoUrl: null, logoUrl: null }), null, 'no picture → the caller draws initials');
   const search = code('app/dashboard/[eventId]/vendors/_actions/category-search.ts');
   assert.match(search, /photoUrl: r\.primary_photo_url \?\? null/, 'the search dropped the card cover again');
-  for (const f of ['shortlist-categories.tsx', 'category-search-overlay.tsx']) {
-    const src = code(`app/dashboard/[eventId]/vendors/_components/${f}`);
-    assert.match(src, /benchCardImage\((v|r)\)/, `${f} draws the logo only again`);
-  }
+  const sheet = code('app/dashboard/[eventId]/vendors/_components/category-search-overlay.tsx');
+  assert.match(sheet, /benchCardImage\((v|r)\)/, 'category-search-overlay.tsx draws the logo only again');
+  // Owner 3 Dec: retire the old bench — the Find grid's card is the one service card face, cover first.
+  const grid = code('app/dashboard/[eventId]/vendors/_components/find-grid.tsx');
+  assert.match(grid, /coverUrl=\{c\.coverUrl \?\? c\.photos\?\.\[0\] \?\? null\}/, 'the Find card lost the service card’s cover');
 });
 
 test('4 · the interest chip asks the card what it is before the coarse key', () => {

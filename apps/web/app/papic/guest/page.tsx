@@ -83,7 +83,24 @@ export default async function PapicGuestPage({
   /** 📸 The Event Hub tab the camera was opened from — its × returns there
    *  (Live when it was opened directly). Re-checked against the tab keys. */
   const backTab = backSlug ? cameraBackTab(sp?.back) : null;
-  const session = await readGuestSession();
+  /** The event behind `?from=` (null when none, or when the slug names no event). */
+  let fromEventIdUpFront: string | null = null;
+  if (backSlug) {
+    const { data: fromEv, error: fromEvErr } = await createAdminClient()
+      .from('events')
+      .select('event_id')
+      .eq('slug', backSlug)
+      .maybeSingle();
+    if (fromEvErr) throw new Error(`papic/guest: could not read the event: ${fromEvErr.message}`);
+    fromEventIdUpFront = (fromEv?.event_id as string | undefined) ?? null;
+  }
+  // 🐛 (owner bug 2026-12-03): the camera opened from Kale & Ice's hub asked the Kwento for "Ana & Miguel" — the
+  // ACTIVE pass in this browser named another event, and the page took it without asking which event it was opened
+  // from (so the shot was also filed to that other event). Ask for the pass OF the event it was opened from; a pass
+  // for any other event is no pass here (the doors below then decide: host camera, seat adopt, or "open your invite").
+  const heldSession = await readGuestSession(fromEventIdUpFront ? { eventId: fromEventIdUpFront } : undefined);
+  const session =
+    fromEventIdUpFront && heldSession && heldSession.event_id !== fromEventIdUpFront ? null : heldSession;
 
   if (!session) {
     // 📷 A HOST GETS THEIR OWN CAMERA (owner 2026-11-22, live fix — `lib/papic-host-door.ts`): the Hub's bar sends the

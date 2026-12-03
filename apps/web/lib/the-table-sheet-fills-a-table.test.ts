@@ -62,6 +62,8 @@ test('1 · Seat all seats whole units that fit, in order, and returns the rest',
 test('2 · the button and the line after it say what fits and name who did not', () => {
   assert.equal(seatAllButtonWords(6, 6), 'Seat all 6 here');
   assert.equal(seatAllButtonWords(4, 6), 'Seat 4 of 6 here');
+  assert.equal(seatAllButtonWords(0, 1, String, 0), 'This table is full');
+  assert.equal(seatAllButtonWords(0, 3, String, 2), 'Not enough seats here');
   assert.equal(seatAllDoneWords(6, 'Table 3', []), '6 seated at Table 3.');
   assert.equal(seatAllDoneWords(4, 'Table 3', ['Ana R.', 'Ben C.']), '4 seated at Table 3 · Still to seat: Ana R., Ben C.');
   assert.equal(seatAllDoneWords(1, 'Ninongs', ['A', 'B', 'C', 'D', 'E']), '1 seated at Ninongs · Still to seat: A, B, C and 2 more.');

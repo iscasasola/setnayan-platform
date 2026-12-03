@@ -18,11 +18,6 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { resolve, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-import { stripComments } from '@/lib/strip-comments';
 import { buildShortlistFolders } from '@/lib/shortlist-taxonomy';
 import { fallbackSnapshot, type TaxonomySnapshot } from '@/lib/taxonomy-snapshot';
 import { categoryInfoText, someCategoryNeedsItsServicesNamed } from '@/lib/explore-info-copy';
@@ -107,33 +102,6 @@ test('the page reads service names only while some category needs the built line
   assert.equal(someCategoryNeedsItsServicesNamed(withShoes({ categoryHints: { shoes: 'Written.', party_favors: 'Written.' } })), false);
 });
 
-/* ── source · the row draws what it is given, with no hidden-ⓘ branch ─────── */
-
-const HERE = dirname(fileURLToPath(import.meta.url));
-const BENCH = stripComments(
-  readFileSync(resolve(HERE, '../app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx'), 'utf8'),
-);
-
-/** The 60 non-space characters before a site — enough to see a `cond ? (` or `cond && (` that guards it. */
-function leadIn(site: string): string {
-  const i = BENCH.indexOf(site);
-  assert.ok(i > -1, `the ⓘ call site is gone: ${site}`);
-  return BENCH.slice(Math.max(0, i - 400), i).replace(/\s+/g, '').slice(-60);
-}
-
-test('source · the category ⓘ is drawn with no branch, and shows the resolved text', () => {
-  const site = '<Explain title={t.label} label={categoryHintButtonLabel(t.label)} data="category-hint"';
-  assert.equal(BENCH.split(site).length - 1, 1, 'the category ⓘ must be drawn exactly once per row');
-  const before = leadIn(site);
-  assert.ok(!/(\?\(|&&\(|\?<|&&<)$/.test(before), `the category ⓘ sits behind a condition again: …${before}`);
-  const after = BENCH.slice(BENCH.indexOf(site), BENCH.indexOf(site) + 300);
-  assert.match(after, /data="category-hint"[^>]*>\s*\{t\.hint\}\s*<\/Explain>/, 'the category ⓘ no longer shows `t.hint`');
-  assert.ok(!/categoryHintForTile\(/.test(BENCH), 'the row resolves its own ⓘ again — a lookup that can miss a category Admin added');
-});
-
-test('source · the group ⓘ is drawn with no branch, and shows the resolved text', () => {
-  const site = '<Explain title={folder.label} label={folderHintButtonLabel(folder.label)} data="folder-hint"';
-  const before = leadIn(site);
-  assert.ok(!/(\?\(|&&\(|\?<|&&<)$/.test(before), `the group ⓘ sits behind a condition again: …${before}`);
-  assert.ok(!/folderHintFor\(/.test(BENCH), 'the row looks its group ⓘ up in code again');
-});
+/* Owner 3 Dec 2026: retire the old bench — the two source checks here read its category and group rows, which left
+   with it. The text above is still total; Find and My list do not draw a category ⓘ at all yet (reported to the
+   controller as a rule the new screens break, not asserted here). */

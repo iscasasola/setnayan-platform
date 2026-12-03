@@ -55,7 +55,7 @@ const AREA2_DIALOGS = [
   'app/dashboard/[eventId]/guests/_components/add-from-people-sheet.tsx',
   'app/dashboard/[eventId]/guests/_components/overlay-primitives.tsx',
   'app/dashboard/[eventId]/guests/_components/guests-screen.tsx',
-  'app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx',
+  // owner 3 Dec: retire the old bench — Find and My list hand-roll no sheet (they open the shared Sheet).
 ];
 
 test('2 · every hand-rolled sheet on the area-2 pages switches on the line, and docks at 440', () => {

@@ -2333,6 +2333,8 @@ export function GuestsScreen(props: GuestsScreenProps) {
         data-guests-full={fullView ? '' : undefined}
         data-seat-mode={gview === 'seats' ? seatMode : undefined}
         data-guests-copy={copy ? copy.freshness : undefined}
+        // 🪟 Seats while editing: the alerts question WAITS until Done (owner approved 3 Dec 2026) — never over the plan.
+        data-floating-ask-wait={editingSeats ? '' : undefined}
       >
         {/* 📌 The holder keeps the block's height in the flow while the block itself is pinned (fixed) — pinning moves
             nothing under it (`--gs-stick-h`, measured off the block). */}
@@ -2388,7 +2390,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
           </div>
           {/* 📋 The copy line — in the flow, under the selector, never over anything (guest-copy-mark.tsx). */}
           <GuestListStatus copy={copy} fresh={props.measured} />
-          {/* 📱 Portals itself (the house sheet) — placed here only because this row is on every view. */}
+          {/* 📱 Floats itself (the one floating card, `notices.tsx` › FloatingAsk) — placed here only because this row is on every view. */}
           {replyAsk && measured ? <ReplyPushAsk replied={stats.yes + stats.no} /> : null}
         </div>
         </div>

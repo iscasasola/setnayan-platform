@@ -18,6 +18,7 @@
  */
 
 import { countNoun, formatCount } from '@/lib/format-number';
+import { FREE_EVENT_NAME } from '@/lib/event-plans';
 
 /** The three packs, cheapest first — `PLAN_PRICE_CODES` (lib/event-plans.ts) is their catalogue key. */
 export const PACK_KEYS = ['plus', 'pro', 'ultra'] as const;
@@ -325,12 +326,12 @@ export function parsePick(raw: unknown): EventServicesPick {
 }
 
 /**
- * 🚪 The door on Today (drawing frame 12): one "Event services" row in Your services — "Free plan · 150 credits left",
+ * 🚪 The door on Today (drawing frame 12): one "Event services" row in Your services — "Free Event · 150 credits left",
  * "Event Pro · 860 credits left". The unit is CREDITS (DECISION_LOG 22 Sep "ONE WORD IS 'CREDITS'", owner 29 Nov: it
  * wins over the 23 Nov drawing's "photos"). A read that failed says so, never "Free" or 0.
  */
 export function eventServicesTodayLine(plan: { key: HeldPlan; name: string } | null, photosLeft: number | null): string {
-  const planWords = plan === null ? 'Plan: couldn’t read' : plan.key === 'free' ? 'Free plan' : plan.name;
+  const planWords = plan === null ? 'Plan: couldn’t read' : plan.key === 'free' ? FREE_EVENT_NAME : plan.name;
   const photos = photosLeft === null ? 'credits left: couldn’t read' : `${countNoun(photosLeft, 'credit', 'credits')} left`;
   return `${planWords} · ${photos}`;
 }

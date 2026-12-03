@@ -3,8 +3,8 @@
  * page (owner 2026-10-07; corpus `SUPPLIERS_HANDOFF_2026-10-07_fable.md` PR1;
  * prototype `prototypes/suppliers_page_2026-10-07_fable.html`).
  *
- * The screen has the Maker's shape: one segmented control — Find · Build ·
- * Booked — over ONE body that swaps. Everything here can be decided without a
+ * The screen has the Maker's shape: one switch — Find · My list (3 Dec 2026; Builds from ⚙) —
+ * over ONE body that swaps. Everything here can be decided without a
  * DOM, so it is unit-tested (`suppliers-shell.test.ts`) and the shell
  * (`services-takeover.tsx`), the page and the tests cannot disagree.
  *
@@ -19,38 +19,44 @@ import { LOCKED_VENDOR_STATUSES } from './shortlist-taxonomy';
 import { teamMoney } from './your-team';
 import { ringBuildCount } from './explore-in-plan';
 
-/* ── THE THREE MODES ─────────────────────────────────────────────────────── */
-
-export const SUPPLIERS_MODES = ['find', 'build', 'booked'] as const;
-export type SuppliersMode = (typeof SUPPLIERS_MODES)[number];
+/* ── THE MODES: FIND · MY LIST (owner 3 Dec 2026, drawing `suppliers_simplest_2026-12-02`) ─────────────────── */
 
 /**
- * The word on each step. "Build", never "Picks" (owner 2026-10-07). 🛒 FIND · BUILD · BOOK (owner 2026-11-17, "the find
- * build book" — search · cart · orders): the page is "Book"; "Booked ✓" stays as a status on its rows. The mode KEY
- * stays `booked` — every `?tab=` and bus key keeps landing (`SUPPLIERS_MODE_TAB`).
+ * 🛒 FIND · MY LIST — the shopping app (owner 3 Dec 2026, "Approve it"; DECISION_LOG 2026-12-03 "OWNER APPROVED"):
+ * the couple sees Find first (browse = the shop) and My list (the cart). One switch, two words. It retires the
+ * 1 Dec face (Book was the face) — the booked suppliers are the Booked row at the end of My list.
+ *
+ * `build` is NOT on the switch: it stays reachable from ⚙ "Plan and compare builds" until the Sets PR moves its parts
+ * into My list (the drawing's S11 · S12). It is drawn with the ‹ Suppliers way back, as it shipped.
  */
+export const SUPPLIERS_MODES = ['find', 'list', 'build'] as const;
+export type SuppliersMode = (typeof SUPPLIERS_MODES)[number];
+
+/** The two views on the switch, in order (drawing S1: `Find | My list`). */
+export const SUPPLIERS_SWITCH: readonly SuppliersMode[] = ['find', 'list'];
+
+/** The words. "My list", never "Shortlist" or "cart"; "Find", never "Shop" (the drawing's note). */
 export const SUPPLIERS_MODE_LABEL: Record<SuppliersMode, string> = {
   find: 'Find',
-  build: 'Build',
-  booked: 'Book',
+  list: 'My list',
+  build: 'Builds',
 };
 
 /**
- * Each mode's own bus key — what a press on its segment dispatches over
- * `goToBuildTab`, and what `?tab=` mirrors. Three of the four shipped tab keys
- * ARE the three modes; the fourth (`compare`, the saved builds) lives inside
- * Build and is scrolled to.
+ * Each mode's own bus key — what a press on its segment dispatches over `goToBuildTab`, and what `?tab=` mirrors.
+ * The KEYS stay the shipped ones so every old address keeps landing: `shortlist` is Find, `budget` (the booked
+ * suppliers and their payments) is My list, where the Booked row now lives; `build` and `compare` open Builds.
  */
 export const SUPPLIERS_MODE_TAB: Record<SuppliersMode, BudgetBuildTab> = {
   find: 'shortlist',
+  list: 'budget',
   build: 'build',
-  booked: 'budget',
 };
 
 /** Which body holds a section — every bus key and every `?tab=` resolves here. */
 export function suppliersModeOfTab(tab: BudgetBuildTab): SuppliersMode {
   if (tab === 'build' || tab === 'compare') return 'build';
-  if (tab === 'budget') return 'booked';
+  if (tab === 'budget') return 'list';
   return 'find';
 }
 

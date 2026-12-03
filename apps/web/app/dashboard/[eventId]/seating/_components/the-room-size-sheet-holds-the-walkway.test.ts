@@ -66,3 +66,8 @@ test('3 · the walkway words, range and step are the drawing’s; a bad size is 
   assert.equal(roomMetres('24'), 24);
   assert.match(sheet, /disabled=\{bad\}/, 'the button is grey while the size is wrong');
 });
+
+test('4 · the room dropdown wears the house form-dropdown frame (a bare PickMenu has no edge on a white sheet in light mode)', () => {
+  assert.match(sheet, /import \{[^}]*\bFORM_PICK_CLASS\b[^}]*\} from '@\/app\/_components\/form-row'/);
+  assert.match(sheet, /<PickMenu[\s\S]*?className=\{`\$\{FORM_PICK_CLASS\}[^`]*`\}/, 'the room dropdown lost its frame');
+});

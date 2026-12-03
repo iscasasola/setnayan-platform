@@ -158,7 +158,8 @@ const ANCHOR_HOME: Record<string, string | string[]> = {
   'home-tiles': 'app/dashboard/[eventId]/_components/home-control-row.tsx',
   'guests-add': 'app/dashboard/[eventId]/guests/_components/guests-screen.tsx',
   'guests-setup': 'app/dashboard/[eventId]/guests/_components/guests-screen.tsx',
-  'suppliers-find': 'app/dashboard/[eventId]/vendors/_components/find-thumb-row.tsx',
+  // Owner 3 Dec: retire the old bench — the search field is Find's own box now.
+  'suppliers-find': 'app/dashboard/[eventId]/vendors/_components/find-grid.tsx',
   'day-live': 'app/dashboard/[eventId]/page.tsx',
   'day-planning': 'app/dashboard/[eventId]/page.tsx',
   'post-story': 'app/dashboard/[eventId]/_components/after/finished-event-summary.tsx',
@@ -190,6 +191,8 @@ const ANCHOR_HOME: Record<string, string | string[]> = {
   'mood-board-palette': ['app/dashboard/[eventId]/studio/mood-board/_components/mood-board-editor.tsx', 'app/dashboard/[eventId]/studio/mood-board/_components/mood-board-studio.tsx'],
   'mood-board-reception': ['app/dashboard/[eventId]/studio/mood-board/_components/mood-board-editor.tsx', 'app/dashboard/[eventId]/studio/mood-board/_components/mood-board-studio.tsx'],
   'mood-board-share': 'app/dashboard/[eventId]/studio/mood-board/_components/mood-board-editor.tsx',
+  /* 🧊 3 Dec 2026 ("TODAY, PLANNED SIMPLY"): the band's five-fact panel. */
+  'home-glance': 'app/dashboard/[eventId]/_components/home-cover-band.tsx',
   'home-today': 'app/dashboard/[eventId]/_components/home-parts.tsx',
   'home-faces': 'app/dashboard/[eventId]/_components/home-control-row.tsx',
   'home-services': 'app/dashboard/[eventId]/_components/home-first-screen.tsx',
@@ -216,9 +219,11 @@ const ANCHOR_HOME: Record<string, string | string[]> = {
   'guests-row': 'app/dashboard/[eventId]/guests/_components/guests-screen.tsx',
   'guests-sort': 'app/dashboard/[eventId]/guests/_components/guests-screen.tsx',
   'suppliers-segments': 'app/dashboard/[eventId]/vendors/_components/services-takeover.tsx',
-  'suppliers-category': 'app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx',
+  // Owner 3 Dec: retire the old bench. Find is the grid: its category menu is the "one row per kind" stop, and its
+  // last row (＋ Add yourself) is where you add your own — the thumb row is no longer mounted.
+  'suppliers-category': 'app/dashboard/[eventId]/vendors/_components/find-grid.tsx',
   'suppliers-inspiration': 'app/dashboard/[eventId]/vendors/_components/find-inspiration.tsx',
-  'suppliers-add-own': 'app/dashboard/[eventId]/vendors/_components/find-thumb-row.tsx',
+  'suppliers-add-own': 'app/dashboard/[eventId]/vendors/_components/find-grid.tsx',
   'library-event': 'app/dashboard/(account)/library/_components/memories-chapters.tsx',
   'library-show': 'app/dashboard/(account)/library/_components/memories-thumb.tsx',
   'library-search': 'app/dashboard/(account)/library/_components/memories-thumb.tsx',

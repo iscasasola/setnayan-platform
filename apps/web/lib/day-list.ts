@@ -88,11 +88,11 @@ export function initialsOf(name: string): string {
   return (words.slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || '?').slice(0, 2);
 }
 
-/** "2 suppliers · 1 picking" · "1 supplier" · "no suppliers yet". */
+/** "2 suppliers · 1 picking" · "1 supplier" · "No supplier yet". */
 export function facesWords(faces: readonly ListFace[]): string {
   const on = faces.filter((f) => !f.picking).length;
   const picking = faces.length - on;
-  if (faces.length === 0) return 'no suppliers yet';
+  if (faces.length === 0) return 'No supplier yet';
   const head = `${formatCount(on)} supplier${on === 1 ? '' : 's'}`;
   if (on === 0) return `${formatCount(picking)} picking`;
   return picking > 0 ? `${head} · ${formatCount(picking)} picking` : head;
@@ -167,4 +167,35 @@ export function dayList(input: {
     prev = c;
   }
   return out;
+}
+
+/**
+ * 🖥 THE CHAPTER A DESKTOP OPENS BY ITSELF (Simplest Schedule, owner 3 Dec 2026: *"Desktop opens the next chapter by
+ * itself"*): the one happening now; otherwise the next one by time; the first if all are past. A chapter with no time
+ * is opened only when no chapter has one. `nowIso` is the wall clock written like the blocks (null = not known yet —
+ * then the first). null = no chapter at all (the list takes the middle).
+ */
+export function nextChapterId(
+  chapters: readonly Pick<ListChapter, 'block_id' | 'start_at' | 'end_at' | 'time_tba'>[],
+  nowIso: string | null,
+): string | null {
+  const timed = chapters.filter((c) => !c.time_tba).sort((a, b) => ms(a.start_at) - ms(b.start_at));
+  if (timed.length === 0) return chapters[0]?.block_id ?? null;
+  const now = ms(nowIso);
+  if (Number.isFinite(now)) {
+    for (let i = 0; i < timed.length; i++) {
+      const c = timed[i]!;
+      const next = timed[i + 1];
+      const until = Number.isFinite(ms(c.end_at)) ? ms(c.end_at) : next ? ms(next.start_at) : ms(c.start_at) + 4 * 3_600_000;
+      if (ms(c.start_at) <= now && now < until) return c.block_id;
+    }
+    const ahead = timed.find((c) => ms(c.start_at) > now);
+    if (ahead) return ahead.block_id;
+  }
+  return timed[0]!.block_id;
+}
+
+/** ⏰ The chapters with no time yet — the list's last group, "Time not set · N" (never outside the list). */
+export function unsetWords(n: number): string {
+  return `Time not set · ${formatCount(n)}`;
 }

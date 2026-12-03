@@ -31,7 +31,6 @@ const BUILD_LIB = src('lib/suppliers-build.ts');
 const BUILD_BODY = src('app/dashboard/[eventId]/vendors/_components/build-body.tsx');
 const BOOK = src('app/dashboard/[eventId]/vendors/_components/book-this-build.tsx');
 const SHEET_LIB = src('lib/supplier-sheet.ts');
-const SHORTLIST = src('app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx');
 
 const count = (s: string, re: RegExp) => (s.match(re) ?? []).length;
 
@@ -96,8 +95,8 @@ test('THE COUPLE\'S SIDE, executed: the Build line and the Find sheet read the s
     assert.equal(supplierAskOutcomeOf({ status: 'considering', lock_request_state: s === 'declined' ? 'declined' : s === 'expired' ? 'expired' : 'cancelled' }, true)?.line, askLine(s, 'supplier'));
   }
   assert.equal(sheetStateLine({ booked: false, asked: true, lockState: 'requested', quoteIn: false, inBuild: true, hasThread: true, selfAdded: false }), askLine('requested', 'couple'));
-  // Both Find call sites hand the sheet the row's state.
-  assert.equal(count(SHORTLIST, /lockState: (v|there)\.lockRequestState,/g), 2, 'a Find sheet line is blind to how the ask ended');
+  // Owner 3 Dec 2026: retire the old bench — its two Find-sheet call sites left with it. Build (above) still says how
+  // an ask ended; My list's row does not yet (reported, not asserted here).
 });
 
 test('NO HAND-TYPED COPY: "Asked to book" is spelled once, in lib/booking-ask-words.ts', () => {

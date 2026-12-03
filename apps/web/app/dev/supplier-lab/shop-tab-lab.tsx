@@ -25,6 +25,7 @@ import { shopBadgeShelf } from '@/lib/shop-badge-shelf';
 import type { CollectionsInput } from '@/lib/supplier-collections';
 import type { PageSaved } from '@/lib/supplier-page-draft';
 import { eventAlbums, inspirationAlbums, serviceAlbums, type PortfolioGroups } from '@/lib/portfolio-groups';
+import { moveTargets } from '@/lib/portfolio-select';
 
 export const SHOP_TAB_STATES = ['shop-tab', 'portfolio-tab', ...STORE_LAB_STATES] as const;
 export type ShopTabState = (typeof SHOP_TAB_STATES)[number];
@@ -237,6 +238,18 @@ function portfolioLab(fail: boolean, none: boolean) {
           uploadFacts={{ vendorProfileId: 'lab', storedRefs: [] }}
           gallery={<p className="py-3 text-[13px] text-ink/60">The shipped uploader (GalleryMedia) mounts here on the real page.</p>}
           // 🖼 Row 1's numbers — sample figures (fixtures, never measured); `&unread=1` = every count refused.
+          // ✋ Long-press select from fixtures (`lab: true` — a press answers here, no database): every sample picture is a
+          // page / card photo, and one of them is filed into the Santos – Dela Cruz wedding's files, so it stays.
+          select={
+            fail || none
+              ? null
+              : {
+                  refByUrl: Object.fromEntries(PHOTOS.map((u, i) => [u, `r2://setnayan-media/vendors/lab/portfolio/lab-${i}.jpg`])),
+                  filed: { 'r2://setnayan-media/vendors/lab/portfolio/lab-2.jpg': { eventId: 'ev-santos', name: 'Santos – Dela Cruz wedding' } },
+                  targets: moveTargets('On my page', serviceCards.map((c) => ({ id: c.id, title: c.title }))),
+                  lab: true,
+                }
+          }
           albumStats={fail ? { serviceOpens: null, pageViews: null, opened: null } : { serviceOpens: Object.fromEntries((groups.services ?? []).map((a, i) => [a.key, [212, 41, 12][i] ?? 0])), pageViews: none ? 0 : 96, opened: {} }}
         />
         </LabPortfolioChats>

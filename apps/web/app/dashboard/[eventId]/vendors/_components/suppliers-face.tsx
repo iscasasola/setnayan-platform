@@ -180,7 +180,7 @@ function FaceThumbRow({
   const desk = useIsDesktop('lg');
   const [host, setHost] = useState<HTMLElement | null>(null);
   useEffect(() => setHost(document.body), []);
-  const wanted = mode === 'booked' && !leaving;
+  const wanted = mode === 'list' && !leaving;
   const [up, setUp] = useState(false);
   useEffect(() => {
     if (!wanted) {

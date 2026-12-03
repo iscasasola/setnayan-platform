@@ -9,6 +9,7 @@
  *   3  the bench's "Covered N of M" line is not drawn under the calm header (it publishes the count instead)
  *   4  a SETTLED date ('anchored') draws no banner under it; a conflict (every other tone) still does
  *   5  ⟳ (2026-11-12) the page-level ⓘ left with the header; the words stay in lib/explore-info-copy.ts
+ *   (3 · 4 retired 3 Dec with the old bench — owner: retire it in this PR)
  *   6  the count is read, never pressed — no button, no link
  */
 import test from 'node:test';
@@ -20,7 +21,6 @@ import { EXPLORE_INFO_DATE } from '@/lib/explore-info-copy';
 
 const read = (p: string) => stripComments(readFileSync(join(__dirname, p), 'utf8'));
 const SHELL = read('_components/services-takeover.tsx');
-const BENCH = read('_components/shortlist-categories.tsx');
 const RING = read('_components/cover-ring.tsx');
 const BUILD = read('_components/build-body.tsx');
 
@@ -38,26 +38,10 @@ test('2 · (2026-11-17) the count is ONE quiet line atop Build — "Covered N of
   assert.match(RING, /if \(!ring \|\| ring\.total <= 0\) return null;/);
 });
 
-test('3 · under the calm header the bench draws no "Covered N of M" line — it publishes the count', () => {
-  assert.match(BENCH, /const coverInHeader = useCoverHeaderOwnsTheCount\(\) && replan;/);
-  assert.match(BENCH, /usePublishCoverRing\(ringCovered, stripTiles\.length, coverInHeader\);/, 'the header never hears the count');
-  assert.match(
-    BENCH,
-    /\{replan && stripTiles\.length > 0 && coverInHeader \? null : replan && stripTiles\.length > 0 \? \(\s*<p className="rowsum"/,
-    'the "Covered N of M" line draws under the calm header again — the count twice',
-  );
-});
-
-test('4 · a settled date draws no banner under the calm header; a conflict still does', () => {
-  assert.match(
-    BENCH,
-    // 🔔 Since the one notice system (14 Nov 2026) the banner is a live notice drawn where it stands.
-    /\{convergence && !\(coverInHeader && convergence\.tone === 'anchored'\) \? \(\s*(?:\/\/[^\n]*\n\s*)*<InlineNotice\s+kind="live"/,
-    'the settled-date banner is back, or a warning tone is hidden with it',
-  );
-  // Only 'anchored' is hidden — never the conflict, a narrowing build, or "Booking these suppliers sets your date".
-  assert.doesNotMatch(BENCH, /convergence\.tone === '(?:conflict|narrowing|converged)'\)\s*\?\s*null/);
-});
+// Owner 3 Dec: retire the old bench. 3 (the bench's own "Covered N of M" line and its publish of the count) and 4 (the
+// bench's settled-date banner) lived only in the deleted `shortlist-categories.tsx` and are retired with it. NOTE for
+// the controller: nothing publishes the cover ring now, and the page no longer draws the date-conflict banner — see the
+// PR body; Build (PR 2) owns both.
 
 test('5 · (2026-11-12) the ⓘ words stay one place — "free that day" is still said in the copy module', () => {
   assert.match(EXPLORE_INFO_DATE, /free that day/);

@@ -1,10 +1,13 @@
 /* THE UPDATE NOTICE, floating over a plain page: drops in from just above, Move on Spring (the motion tokens);
-   transform and opacity only. Its own file so globals.css keeps its size ceiling. */
+   transform and opacity only. Its own file so globals.css keeps its size ceiling.
+   It starts only as far up as the gap it rests in (`UNDER_THE_BAR_GAP`, 8 px under the bar or the safe area), so its
+   top edge is never above the screen's edge, not even for one frame (owner approved 3 Dec 2026: it started 16 px up from
+   8 px, cut by the screen while fully opaque). 🔒 lib/the-update-card-rests-under-the-bar.test.ts */
 .drop {
   transition: translate var(--sn-m-move) var(--sn-m-spring), opacity var(--sn-m-quick) var(--sn-m-settle);
 }
 @starting-style {
-  .drop { translate: 0 -16px; opacity: 0; }
+  .drop { translate: 0 -8px; opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .drop { transition: none; }

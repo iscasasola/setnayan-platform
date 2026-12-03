@@ -19,7 +19,8 @@ import { routes } from '@/lib/routes';
 
 const DIR = join(process.cwd(), 'app/dashboard/[eventId]/vendors');
 const read = (rel: string) => stripComments(readFileSync(join(DIR, rel), 'utf8'));
-const BENCH = read('_components/shortlist-categories.tsx');
+// owner 3 Dec: retire the old bench — Find's empty state is find-grid.tsx's now.
+const GRID = read('_components/find-grid.tsx');
 const LIKED = read('_components/find-inspiration.tsx');
 const SHEET = read('_components/category-search-overlay.tsx');
 const PAGE = read('categories/page.tsx');
@@ -34,19 +35,21 @@ test('one line, from one place', () => {
 });
 
 test('no Find surface explains, promises or repeats itself', () => {
-  for (const [name, src] of Object.entries({ BENCH, LIKED, SHEET, PAGE })) {
+  for (const [name, src] of Object.entries({ GRID, LIKED, SHEET, PAGE })) {
     for (const re of BANNED) assert.doesNotMatch(src, re, `${name} still says ${re}`);
   }
 });
 
-test('the open category: its list says the line, with no heading over nothing; nothing liked draws nothing', () => {
-  assert.match(BENCH, /moreToCompareEmpty\(label, moreQ, hasOwn\)/);
-  assert.match(BENCH, /\{noneListed \? null : \(\s*<div className="morehead">/);
-  assert.match(BENCH, /t\.vendors\.length > 0 \? \(\s*<p className="planh" data-find-planning="">/);
+test('the open category: one line, no heading over nothing, no button of its own; nothing liked draws nothing', () => {
+  // owner 3 Dec: retire the old bench — the rule now reads Find's grid: an empty read is ONE line and grows no button.
+  const none = GRID.slice(GRID.indexOf('data-find-none=""'), GRID.indexOf('</p>', GRID.indexOf('data-find-none=""')));
+  assert.ok(none.length > 0, "Find's empty line moved — re-anchor");
+  assert.doesNotMatch(none, /<ActionButton|<h[1-6]\b/);
+  // The words come from the one copy source, never typed in the grid.
+  assert.match(none, /\{findGridEmptyWords\(query\)\}/);
+  assert.doesNotMatch(none, /Nobody/);
   assert.match(LIKED, /if \(liked\.length === 0\) return null;/);
   assert.doesNotMatch(LIKED, /data-find-liked-empty/);
-  // Find's ONE add stays the thumb row's ＋ — the empty category grows no button of its own.
-  assert.doesNotMatch(BENCH, /data-find-none-listed[^>]*>[\s\S]{0,400}<ActionButton/);
 });
 
 test('the search sheet and the category page say the same line', () => {

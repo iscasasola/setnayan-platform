@@ -23,12 +23,14 @@ import type { MarkSpec } from './photo-mark-geometry';
 /**
  * What a public copy carries:
  *   'setnayan' · 'verified'          the Seal and plate (2026-11-04) — a shop not verified / verified
- *   'row' · 'row-verified'           🔏 THE NEW SUPPLIER PHOTO MARK (owner-approved 2026-11-15: the bottom row, the QR on
- *                                    every shop) — not verified / verified (the shop's logo circle)
- * Only the two 'row' kinds are ever DESIRED now, so every photo still carrying the Seal and plate is pending and is
- * re-marked from its clean copy into the new mark — the 5892 re-mark path, no second mechanism.
+ *   'row' · 'row-verified'           the bottom row (owner-approved 2026-11-15) — not verified / verified
+ *   'ghost' · 'ghost-verified'       🔏 THE GHOST AND THE CREDIT (owner 2026-12-03: the shop's logo centred and see-through,
+ *                                    the Setnayan credit lower right, the QR lower left) — not verified / verified (the
+ *                                    centred logo)
+ * Only the two 'ghost' kinds are ever DESIRED now, so every photo still carrying an older look is pending and is
+ * re-marked from its clean copy into the new one — the 5892 re-mark path, no second mechanism.
  */
-export type MarkKind = 'setnayan' | 'verified' | 'row' | 'row-verified';
+export type MarkKind = 'setnayan' | 'verified' | 'row' | 'row-verified' | 'ghost' | 'ghost-verified';
 
 export type OriginalRow = {
   id: number;
@@ -39,9 +41,9 @@ export type OriginalRow = {
   mark_kind: MarkKind;
 };
 
-/** What the public copy SHOULD carry, from the shop's spec now — always the 2026-11-15 row. */
+/** What the public copy SHOULD carry, from the shop's spec now — always the 2026-12-03 ghost and credit. */
 export function desiredMarkKind(spec: Extract<MarkSpec, { kind: 'supplier' }>): MarkKind {
-  return spec.verified ? 'row-verified' : 'row';
+  return spec.verified ? 'ghost-verified' : 'ghost';
 }
 
 /** The rows whose public copy disagrees with their shop's state — pure. */

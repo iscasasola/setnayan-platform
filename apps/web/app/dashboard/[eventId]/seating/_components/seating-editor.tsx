@@ -3578,7 +3578,12 @@ export function SeatingEditor({
   const onHubPointerDown = (t: EventTableRow) => (e: React.PointerEvent) => {
     // View-only (a peer holds the editor lock): no drag, no seating. Let the
     // event bubble so the canvas can still pan/zoom for inspection.
-    if (stepsOn && seatStep !== 'tables' && !pickedId && !pickedGroupId) return; // the tap says where to go (runTap)
+    if (stepsOn && seatStep !== 'tables' && !pickedId && !pickedGroupId) {
+      // The tap says where to go (runTap) — remembered here, because a computer's table never gets `onTapDown` (its press
+      // is this one), so without it a click on a table in the People step opened nothing (walkthrough PR #8695, 3 Dec).
+      tapRef.current = { kind: 'table', id: t.table_id, sx: e.clientX, sy: e.clientY };
+      return;
+    }
     if (!touchTakes()) return;
     if (pickedGroupId) {
       // A group is picked → pressing the hub seats the whole group here.
@@ -5601,8 +5606,9 @@ export function SeatingEditor({
     const unit = displayUnits.find((u) => u.members.some((m) => m.table_id === tableId));
     onSelectView('list');
     if (!unit) return;
-    setFaceOpen((c) => (c.has(unit.key) ? c : new Set([...c, unit.key])));
-    requestAnimationFrame(() => document.querySelector(`[data-seat-card="${CSS.escape(unit.key)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+    // The list is drawn on the next frame; ONE key added to `faceOpen` then RAISES that table's sheet (`SeatList`'s
+    // doorbell) — added at once, the list mounted already holding it and nothing rose (walkthrough PR #8695, 3 Dec).
+    requestAnimationFrame(() => requestAnimationFrame(() => setFaceOpen(new Set([unit.key]))));
   };
   /** 🪜 Pick a step. List lives only in People, so leaving People on List lands on 2D; nothing picked is carried over. */
   const goStep = (to: SeatStep) => {

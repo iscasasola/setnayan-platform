@@ -57,6 +57,10 @@ export async function withSerpentineSides<S extends { tables?: ReadonlyArray<Ven
 ): Promise<S> {
   if (!eventId || !scene.tables || !scene.tables.some((t) => t.type.startsWith('serpentine'))) return scene;
   const { data, error } = await admin.from('event_tables').select('public_id,serpentine_sides').eq('event_id', eventId);
-  if (error) return scene;
+  if (error) {
+    // Fail-soft, said: every serpentine keeps one side (the shipped look), and the reason is logged.
+    console.warn('[venue-scene] serpentine sides unread — drawing one side', { eventId, error: error.message });
+    return scene;
+  }
   return joinSerpentineSides(scene, (data ?? []) as Array<{ public_id: string | null; serpentine_sides: unknown }>);
 }

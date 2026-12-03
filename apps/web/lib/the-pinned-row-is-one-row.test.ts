@@ -150,7 +150,9 @@ test('Suppliers — ONE row pins, the same at rest: ‹ Suppliers or Find suppli
 test('Home — the cover pins as one line: names · date · ⚙, the ⚙ its one control, drawn at rest too', async () => {
   const band = read('_components', 'home-cover-band.tsx');
   assert.match(band, /\bsticky top-\[calc\(var\(--home-bar\)-var\(--home-band-h\)\+52px\)\]/, 'the cover band does not pin with a negative top');
-  assert.match(band, /<HomeCoverPin name=\{cover\.name\} date=\{cover\.shortDate\} gear=\{gear\} \/>/);
+  // 🪪 …plus the couple's logo tile at its left end (owner 3 Dec 2026, "Your logo" drawing v2 — "the same tile rides the
+  // pinned line at 28 px"): the ONE other control, passed in, never drawn by the pin itself.
+  assert.match(band, /<HomeCoverPin name=\{cover\.name\} date=\{cover\.shortDate\} gear=\{gear\} logo=\{logo \? <LogoTile eventId=\{logo\.eventId\} face=\{logo\.face\} pinned \/> : null\} \/>/);
   assert.match(read('_components', 'home-first-screen.tsx'), /<HomeCoverBand [^>]*settingsFor=\{eventSettings \|\| helperSettings \? eventId : undefined\}/, 'the Home does not hand its band the ⚙');
   const pin = read('_components', 'home-cover-pin.tsx');
   assert.doesNotMatch(pin, /<button\b|<Link\b|<select\b|<nav\b|<a\b|ActionButton|MenuSettingsButton/, 'the Home pin grew a control — its ⚙ is the band’s one mount');
@@ -182,6 +184,24 @@ test('Home — the cover pins as one line: names · date · ⚙, the ⚙ its one
   const loading = renderToStaticMarkup(React.createElement(HomeCoverBand, { cover: { name: 'Cale & Ice', eyebrow: 'Wedding', shortDate: 'Dec 5' } }));
   assert.equal(count(loading, /<(a|button)\b/g), 0, 'the loading band draws a control');
   assert.doesNotMatch(loading, /pr-\[54px\]/, 'the loading band leaves room for a ⚙ it does not draw');
+  // 🪪 With the logo: the band's controls are the ⚙ and the logo tile twice (at rest · pinned), and the pinned line's one
+  // control is that tile, ahead of <names> · <date>.
+  const withLogo = renderToStaticMarkup(
+    React.createElement(HomeCoverBand, {
+      cover: { name: 'Cale & Ice', eyebrow: 'Wedding · 5 Dec 2026', shortDate: 'Dec 5' },
+      settingsFor: 'e1',
+      logo: { eventId: 'e1', face: { src: null, initials: 'CI' } },
+    }),
+  );
+  assert.equal(count(withLogo, /<(a|button)\b/g), 3, 'the band holds a control besides its ⚙ and its logo tile');
+  assert.equal(count(withLogo, /data-logo-tile="band"/g), 1);
+  const pinAt = withLogo.indexOf('<span data-home-cover-pin');
+  const pinned = withLogo.slice(pinAt, withLogo.indexOf('data-home-settings-gear', pinAt));
+  assert.ok(pinAt >= 0 && pinned.length > 0, 'no pinned line drawn with the logo');
+  assert.equal(count(pinned, /<(a|button)\b/g), 1, 'the pinned line holds a control besides its logo tile');
+  const tile = /<button[^>]*data-logo-tile="pinned"[^>]*>/.exec(pinned);
+  assert.ok(tile && /\binvisible\b/.test(tile[0]) && /group-data-\[collapsed\]\/cover:visible/.test(tile[0]), 'the pinned tile is pressable before the band has pinned');
+  assert.ok(pinned.indexOf('data-logo-tile') < pinned.indexOf('Cale &amp; Ice'), 'the tile is not ahead of the names');
 });
 
 /*

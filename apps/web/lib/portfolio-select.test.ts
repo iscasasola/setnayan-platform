@@ -4,19 +4,29 @@
  *   · a photo filed into a client's event files is never deleted or moved — counted as kept, named by its event;
  *   · a photo that is not the shop's, or not in the group the phone named, is never touched (`missing`);
  *   · Delete takes the photo off the page AND every card; Move lands it first, then takes it off its old group;
- *   · a card never takes more than its limit, nor an event-album page photo.
+ *   · a card never takes more than its limit, nor an event-album page photo;
+ *   · 🗑 (owner 3 Dec 2026, "Delete for good") Delete also takes the event-album photos — Move never does — and the
+ *     confirmation says so: "Delete N photos for good?", N = what will really go, one line per kind that stays, and the
+ *     album line about credits; a stored file is deleted only when no row still names it.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  ALBUM_GROUP,
   PAGE_GROUP,
   cardGroup,
   parsePicks,
+  planAlbumDelete,
   planPortfolioDelete,
   planPortfolioMove,
   portfolioBulkPlan,
+  portfolioDeleteLine,
+  portfolioDeleteNotes,
+  portfolioDeleteTitle,
   portfolioDoneWords,
+  portfolioFilesToDelete,
   portfolioStaysLine,
+  type StillNamed,
   type FiledIn,
   type PortfolioTile,
   type ShopPhotos,
@@ -45,8 +55,30 @@ test('photos the shop does not hold here are skipped with their own words, never
   assert.equal(portfolioBulkPlan([tile(1), tile(3)], new Map()).why, null);
 });
 
-test('the toast counts what happened: "4 deleted · 1 kept"', () => {
-  assert.equal(portfolioDoneWords('delete', 4, 1), '4 deleted · 1 kept');
+const ALB = (n: number) => `r2://setnayan-media/papic/vendor-shop/portfolio/ev-1/a${n}.jpg`;
+const albumTile = (n: number): PortfolioTile => ({ id: `events|${n}`, group: ALBUM_GROUP, ref: ALB(n) });
+
+test('🗑 Delete takes the event-album photos too; Move never does — the drawing’s six picks, five go', () => {
+  const picked = [tile(1), tile(2), tile(3), tile(4), albumTile(1), albumTile(2)];
+  const plan = portfolioBulkPlan(picked, FILED);
+  const [move, del] = plan.actions;
+  assert.equal(move!.key, 'move');
+  assert.equal(move!.can.length, 3, 'Move took an event-album photo, or the filed one');
+  assert.equal(del!.can.length, 5, 'Delete must take the album photos and leave only the filed one');
+  assert.equal(portfolioDeleteTitle(del!.can.length), 'Delete 5 photos for good?');
+  assert.equal(portfolioDeleteLine(5), 'This is permanent. They leave your page, every album and your storage, and can’t be brought back.');
+  assert.deepEqual(portfolioDeleteNotes(picked, FILED), [
+    '1 is in the Santos – Dela Cruz wedding’s files. It stays.',
+    '2 are from your event albums. The credits used to import them aren’t returned.',
+  ]);
+  assert.deepEqual(portfolioDeleteNotes([tile(1)], new Map()), [], 'no lines when every photo goes and none is from an album');
+  assert.equal(portfolioDeleteNotes([albumTile(1)], new Map())[0], '1 is from your event albums. The credit used to import it isn’t returned.');
+});
+
+test('the toast counts what really went: "5 photos deleted. Your storage has the room back."', () => {
+  assert.equal(portfolioDoneWords('delete', 5, 0), '5 photos deleted. Your storage has the room back.');
+  assert.equal(portfolioDoneWords('delete', 1, 0), '1 photo deleted. Your storage has the room back.');
+  assert.equal(portfolioDoneWords('delete', 4, 1), '4 photos deleted. Your storage has the room back. 1 couldn’t be deleted.');
   assert.equal(portfolioDoneWords('move', 3, 0, 'Photo booth'), '3 moved to Photo booth');
 });
 
@@ -94,6 +126,35 @@ test('move to the page from a card; a filed photo never moves; an unknown group 
 
 test('the phone’s list is read defensively', () => {
   assert.deepEqual(parsePicks('not json'), []);
-  assert.deepEqual(parsePicks(JSON.stringify([{ id: 'a', group: 'events', ref: R(1) }, { id: 'b', group: 'page', ref: 'https://x' }])), []);
+  assert.deepEqual(parsePicks(JSON.stringify([{ id: 'a', group: 'inspiration', ref: R(1) }, { id: 'b', group: 'page', ref: 'https://x' }])), []);
   assert.equal(parsePicks(JSON.stringify([{ id: 'a', group: 'card:c1', ref: R(1) }])).length, 1);
+  assert.equal(parsePicks(JSON.stringify([{ id: 'a', group: ALBUM_GROUP, ref: ALB(1) }])).length, 1, 'an event-album pick is a Delete pick now');
+});
+
+test('🗑 album delete: only a row the server found under the shop; a filed one stays; Move never takes it', () => {
+  const rows = [{ photoId: 'p1', ref: ALB(1) }, { photoId: 'p2', ref: ALB(2) }];
+  const plan = planAlbumDelete(rows, [pick(ALB(1), ALBUM_GROUP), pick(ALB(2), ALBUM_GROUP), pick(ALB(9), ALBUM_GROUP), pick(ALB(1), PAGE_GROUP)], new Set([ALB(2)]));
+  assert.deepEqual(plan.photoIds, ['p1']);
+  assert.deepEqual(plan.done, [`${ALBUM_GROUP}|${ALB(1)}`]);
+  assert.deepEqual(plan.kept, [`${ALBUM_GROUP}|${ALB(2)}`], 'a filed album photo must stay');
+  assert.equal(plan.missing.length, 2, 'a stranger’s photo, or one not named from the albums, is missing');
+  const moved = planPortfolioMove({ page: [ALB(1)], cards: [{ id: 'c1', order: [] }] }, [pick(ALB(1), ALBUM_GROUP)], cardGroup('c1'), new Set());
+  assert.deepEqual(moved.done, [], 'Move took an event-album photo');
+});
+
+test('🔒 a stored file is deleted only when no row still names it', () => {
+  const cand = (ref: string) => ({ ref });
+  const named: StillNamed = {
+    page: [R(1)],
+    cards: [R(2)],
+    filed: [R(3)],
+    notices: [{ photoId: 'p-other', ref: R(4) }, { photoId: 'p-gone', ref: R(5) }],
+    albums: [{ photoId: 'p-other', refs: [ALB(1)] }, { photoId: 'p-gone', refs: [ALB(2), ALB(3)] }],
+  };
+  const go = portfolioFilesToDelete([R(1), R(2), R(3), R(4), R(5), ALB(1), ALB(2), ALB(3), R(6), R(6)].map(cand), named, new Set(['p-gone']));
+  assert.deepEqual(
+    go.map((c) => c.ref),
+    [R(5), ALB(2), ALB(3), R(6)],
+    'a file still on the page, a card, a filed event file, another notice or another album row was deleted — or a gone one kept',
+  );
 });

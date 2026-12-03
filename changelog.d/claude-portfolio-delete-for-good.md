@@ -1,0 +1,13 @@
+## 2026-12-03 · feat(portfolio): Delete is for good — the file, its view counts and event-album photos go too
+
+Owner, 3 Dec 2026 (DECISION_LOG "OWNER — PORTFOLIO DELETE IS PERMANENT, AFTER A CONFIRMATION" and "OWNER — GO: PORTFOLIO DELETE FOR GOOD"). Builds on #8707 (long-press select). Approved drawing v2: claude.ai/artifact/NuCTq8UR6a4vwivJCLchPk.
+
+- **The confirmation.** The bar's Delete only opens the sheet: "Delete N photos for good?" · "This is permanent. They leave your page, every album and your storage, and can’t be brought back." · red **Delete for good** / **Keep them**. Keep them, ✕, a tap outside and Back delete nothing. N counts only what will really go. One line per kind that stays ("1 is in the Santos – Dela Cruz wedding’s files. It stays.") and, when the pick has event-album photos, "N are from your event albums. The credits used to import them aren’t returned." `BulkDeleteSheet` improved in place: a `confirm` word and a list of lines (Memories unchanged).
+- **The toast:** "N photos deleted. Your storage has the room back."
+- **Event-album photos can be deleted** (never moved). Each bar button now counts its own photos.
+- **Server (`lib/portfolio-select.server.ts`, still inside `updateVendorProfileField` — no new action):** page + card writes → `shop_album_photos_remove` (hides the row, `credits_spent` untouched, `size_bytes` 0 for the meter; the shipped trigger pulls its page copy) → `shop_portfolio_forget_views` → each stored file no row still names (page, any card, a filed event file, a page notice, another album row) is deleted through `planCleanupDelete` → `executeCleanupDelete` only. A page/card photo's pairing row and private clean copy go with it. A failed delete is an orphan, never an error.
+- **New cleanup scopes** beside the others: `vendorPortfolioPhotoScope` (`vendors/<shop>/portfolio/` + `vendors/<shop>/services/` only — never the logo, forms or papers) and `vendorPhotoCleanCopyScope` (`vendor-originals/<shop>/` in the private bucket). No new exemption in `every-cleanup-delete-is-pinned`.
+- **Migration** `portfolio_delete_for_good`: two owner-only functions, no new table or column. A filed photo is refused by its key and by its page copy.
+- Guards: `collections/portfolio-delete-is-for-good.test.ts` (confirmation only · order · pinned path · hidden not deleted, credits kept, owner-only), `a-filed-photo-is-never-deleted-or-moved.test.ts` extended (album + storage), `lib/portfolio-select.test.ts`, `lib/cleanup-delete-scope.test.ts`, `tests/db/portfolio-delete-for-good.db.test.ts`.
+
+SPEC IMPACT: None beyond the two 3 Dec DECISION_LOG rows already in the corpus (this builds them).

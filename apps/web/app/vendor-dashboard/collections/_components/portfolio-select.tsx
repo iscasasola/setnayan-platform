@@ -13,6 +13,10 @@
  * into a client's event files is counted as skipped, with one plain line ("1 is in the Santos – Dela Cruz wedding’s
  * files"). Move opens a sheet whose group is the house dropdown (`PickMenu`, which opens its choices). Every press goes
  * to the SHIPPED `updateVendorProfileField` (field `portfolio_select`), which checks every photo again.
+ *
+ * 🗑 DELETE IS FOR GOOD (owner 3 Dec 2026): the bar's Delete ONLY opens the confirmation, "Delete N photos for good?"
+ * (N = what will really go, event-album photos included), and only its red "Delete for good" deletes. Keep them, ✕, a
+ * tap outside and Back all close it and delete nothing. The toast: "N photos deleted. Your storage has the room back."
  */
 import { createContext, useContext, useEffect, useId, useMemo, useState, useTransition, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -26,8 +30,10 @@ import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/p
 import { useRiseClose } from '@/app/_components/rise/rise-screen';
 import { formatCount } from '@/lib/format-number';
 import {
+  PORTFOLIO_DELETE_CONFIRM,
   portfolioBulkPlan,
   portfolioDeleteLine,
+  portfolioDeleteNotes,
   portfolioDeleteTitle,
   portfolioDoneWords,
   portfolioStaysLine,
@@ -168,10 +174,10 @@ export function PortfolioSelectLayer({ g }: { g: PortfolioGridSelect }) {
   const filed = filedOf(facts);
   const picked = select.picked.map((id) => tiles.get(id)).filter((t): t is PortfolioTile => Boolean(t));
   const plan = select.on ? portfolioBulkPlan(picked, filed) : null;
-  const can = plan?.actions[0]?.can ?? [];
+  const canOf = (op: PortfolioBulkKey) => plan?.actions.find((a) => a.key === op)?.can ?? [];
 
   const run = async (op: PortfolioBulkKey, to: MoveTarget | null) => {
-    const list = can;
+    const list = canOf(op);
     setBusy(op);
     let r: { ok: true; picked?: { done: string[]; failed: number } } | { ok: false; error: string };
     if (facts?.lab) {
@@ -199,7 +205,9 @@ export function PortfolioSelectLayer({ g }: { g: PortfolioGridSelect }) {
     }
     if (op === 'delete') startTransition(() => g.setGone(done));
     select.done();
-    say({ text: portfolioDoneWords(op, done.length, picked.length - done.length, to?.label ?? null), tone: r.picked?.failed ? 'note' : 'ok' });
+    // Delete counts what it meant to take and did not; Move every picked photo it left.
+    const kept = (op === 'delete' ? list.length : picked.length) - done.length;
+    say({ text: portfolioDoneWords(op, done.length, kept, to?.label ?? null), tone: r.picked?.failed ? 'note' : 'ok' });
   };
 
   const ICON: Record<PortfolioBulkKey, BarAction['icon']> = { move: FolderInput, delete: Trash2 };
@@ -218,14 +226,15 @@ export function PortfolioSelectLayer({ g }: { g: PortfolioGridSelect }) {
     <>
       {select.on && plan ? <SelectBar data="portfolio" actions={actions} why={plan.why} away={sheet !== null} over foot={inRise} /> : null}
       {select.on && sheet === 'move' && facts ? (
-        <MoveSheet count={can.length} targets={facts.targets} skipped={stays} pending={busy === 'move'} onMove={(to) => void run('move', to)} onClose={() => setSheet(null)} />
+        <MoveSheet count={canOf('move').length} targets={facts.targets} skipped={stays} pending={busy === 'move'} onMove={(to) => void run('move', to)} onClose={() => setSheet(null)} />
       ) : null}
       {select.on && sheet === 'delete' ? (
         <BulkDeleteSheet
-          count={can.length}
-          stays={stays}
+          count={canOf('delete').length}
+          stays={portfolioDeleteNotes(picked, filed)}
           title={portfolioDeleteTitle}
           line={portfolioDeleteLine}
+          confirm={PORTFOLIO_DELETE_CONFIRM}
           pending={busy === 'delete'}
           onContinue={() => void run('delete', null)}
           onKeep={() => setSheet(null)}

@@ -433,6 +433,34 @@ export function vendorFormMediaScope(vendorProfileId: unknown): CleanupScope {
   return mintScope(`vendor_questions:${v}`, [{ bucket: MEDIA, prefixes: [`vendors/${v}/forms/`] }]);
 }
 
+/**
+ * 🗑 A supplier's OWN Portfolio photo, deleted for good from the Portfolio's select bar (owner 3 Dec 2026, "Delete for
+ * good"): the page gallery's uploads (`portfolio-form.tsx` files them under `vendors/<shop>/portfolio/…`, the album page
+ * copies under `…/portfolio/from-album/`) and the service cards' photos (`card-photo-gallery.tsx`,
+ * `showcase-media-fields.tsx`, `service-wizard.tsx`: `vendors/<shop>/services/…`). Only those two folders: the shop's
+ * logo, forms and posters beside them, and its verification papers (another bucket), are never this cleanup's.
+ * `lib/portfolio-select.server.ts` reaches it only for a photo it just took off the page and every card, and only once
+ * no page, card, filed event file, page notice or album row still names it.
+ */
+export function vendorPortfolioPhotoScope(vendorProfileId: unknown): CleanupScope {
+  const v = safeId(vendorProfileId);
+  if (!v) return emptyScope('vendor_portfolio_photos');
+  return mintScope(`vendor_portfolio_photos:${v}`, [{ bucket: MEDIA, prefixes: [`vendors/${v}/portfolio/`, `vendors/${v}/services/`] }]);
+}
+
+/**
+ * 🔏 The PRIVATE clean copy behind one marked Portfolio photo (`supplier_photo_originals.original_ref`): the browser mark
+ * files every clean copy flat under `vendor-originals/<shop>/` (`upload-mark.ts`), the server publish under
+ * `vendor-originals/<shop>/server/…` — so this scope is the shop's whole originals folder in the private bucket, and
+ * never another shop's. Reached ONLY with the original_ref of the pairing row of a Portfolio photo just deleted for good
+ * (`lib/portfolio-select.server.ts`), and only when no other pairing row names the same clean copy — never a listing.
+ */
+export function vendorPhotoCleanCopyScope(vendorProfileId: unknown): CleanupScope {
+  const v = safeId(vendorProfileId);
+  if (!v) return emptyScope('supplier_photo_originals');
+  return mintScope(`supplier_photo_originals:${v}`, [{ bucket: VENDOR_VERIFICATION, prefixes: [`vendor-originals/${v}/`] }]);
+}
+
 /** A shop's logo — `vendors/<vendor_profile_id>/logo/…` in media. */
 export function vendorLogoScope(vendorProfileId: unknown): CleanupScope {
   const v = safeId(vendorProfileId);

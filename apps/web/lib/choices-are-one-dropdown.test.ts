@@ -64,8 +64,8 @@ const SURFACES: Surface[] = [
     // prototype draws it as ONE "All ▾" dropdown, "never pills".
     name: 'Budget — All · Owing · Paid',
     file: 'app/dashboard/[eventId]/budget/_components/budget-screen.tsx',
+    // The simplest Budget (3 Dec 2026): the thumb row is the file's last component, so its window runs to the end.
     from: 'function ThumbRow(',
-    to: 'function GroupUnread(',
   },
   {
     // 📐 PR B2: the room's presets moved into the Room size sheet.

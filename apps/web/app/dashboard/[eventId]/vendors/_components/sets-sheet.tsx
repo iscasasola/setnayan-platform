@@ -23,11 +23,12 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, u
 import { createPortal } from 'react-dom';
 import { Check, ChevronRight, Columns2, Layers, Pencil, Plus, Save, Star, Trash2, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
+import { FormRows, TypedRow } from '@/app/_components/form-row';
 import { PeekToast } from '@/app/_components/toast/peek-toast';
 import { SwipeToDelete } from '@/app/_components/swipe-to-delete';
 import { RiseScreen } from '@/app/_components/rise/rise-screen';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
-import { ScheduleSheet, SheetField, SheetFoot } from '@/app/dashboard/[eventId]/schedule/_components/schedule-sheet';
+import { ScheduleSheet, SheetFoot } from '@/app/dashboard/[eventId]/schedule/_components/schedule-sheet';
 import { BB_TAB_EVENT } from '@/lib/budget-build';
 import { MAX_BUILD_TITLE_LEN, autoBuildTitle } from '@/lib/named-builds';
 import { setsOpenOfTab } from '@/lib/suppliers-shell';
@@ -97,7 +98,7 @@ export function SetsControl({ eventId, view, budgetPhp, dateLine, fromVendorIds 
   }, []);
 
   /** Open a set: My list's ★ become that set's (the shipped Use). Nothing is asked or booked. */
-  const useSet = (card: BuildCard) => {
+  const openSet = (card: BuildCard) => {
     const current = view.cards.find((c) => c.id === 'current');
     const before = current?.apply ?? [];
     const locked = view.lockedGroupIds;
@@ -217,7 +218,7 @@ export function SetsControl({ eventId, view, budgetPhp, dateLine, fromVendorIds 
                 data-set-row={r.id}
                 data-set-open={r.open ? 'yes' : 'no'}
                 disabled={pending || r.open || !r.saved}
-                onClick={() => useSet(r.card)}
+                onClick={() => openSet(r.card)}
                 className="flex min-h-14 w-full items-center gap-3 px-1 py-2 text-left disabled:cursor-default"
               >
                 <Star className={`h-5 w-5 shrink-0 ${r.open ? 'fill-current text-terracotta' : 'text-ink/40'}`} strokeWidth={2} aria-hidden />
@@ -327,15 +328,20 @@ export function SetsControl({ eventId, view, budgetPhp, dateLine, fromVendorIds 
               submitName();
             }}
           >
-            <SheetField label={naming.kind === 'rename' ? 'Name' : <>Name <span className="text-ink/70">(optional)</span></>}>
-              <input
+            <FormRows>
+              <TypedRow
+                boxed
+                name={naming.kind === 'rename' ? 'Name' : 'Name (optional)'}
                 value={name}
-                onChange={(e) => setName(e.target.value)}
-                maxLength={MAX_BUILD_TITLE_LEN}
+                empty={naming.kind === 'rename' ? naming.card.name : nextAuto}
                 placeholder={naming.kind === 'rename' ? naming.card.name : nextAuto}
+                maxLength={MAX_BUILD_TITLE_LEN}
                 autoComplete="off"
+                onType={setName}
+                onKeep={(t) => setName(t)}
+                data="set-name"
               />
-            </SheetField>
+            </FormRows>
             <SheetFoot>
               <ActionButton tone="neutral" icon={X} label="Cancel" onClick={() => setNaming(null)} />
               <ActionButton tone="brand" main icon={Save} label={naming.kind === 'rename' ? 'Rename' : 'Save set'} type="submit" disabled={pending} />
@@ -384,7 +390,7 @@ export function SetsControl({ eventId, view, budgetPhp, dateLine, fromVendorIds 
                 icon={Star}
                 label={`${SETS_WORDS.use} ${bRow.name}`}
                 disabled={pending || !bRow.saved}
-                onClick={() => useSet(bRow.card)}
+                onClick={() => openSet(bRow.card)}
               />
             </div>
           }

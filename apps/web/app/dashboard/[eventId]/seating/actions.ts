@@ -71,6 +71,7 @@ import { readTableDisplayNames } from '@/lib/table-auto-name.server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { placedByAuto, placedByCouple } from '@/lib/seat-why';
 import { SEAT_WRITE_MAX } from '@/lib/seat-check';
+import { planSeatAll } from '@/lib/seat-list-drop';
 import { SEAT_LOCKED_REFUSAL, lockedSeatGuests, tablesHoldLockedSeats, tablesWithLockedSeats, type SeatLockedRefusal } from '@/lib/seat-lock.server';
 
 function clampPct(v: unknown): number | null {
@@ -561,6 +562,24 @@ export async function assignGroup(
   } catch {
     throw new Error('Invalid guest list');
   }
+  /* 🧑‍🤝‍🧑 People step · Seat all here (seat plan PR D): `units` — each guest with the +1s who come along — seats WHOLE
+     units only (`planSeatAll`, the sheet's own planner), so a +1 is never split from their guest at the last chair. */
+  let units: string[][] | null = null;
+  const unitsRaw = formData.get('units');
+  if (typeof unitsRaw === 'string') {
+    try {
+      const parsed = JSON.parse(unitsRaw);
+      units = Array.isArray(parsed)
+        ? parsed
+            .filter((u): u is unknown[] => Array.isArray(u))
+            .map((u) => u.filter((x): x is string => typeof x === 'string' && x.length > 0))
+            .filter((u) => u.length > 0)
+        : [];
+    } catch {
+      throw new Error('Invalid guest list');
+    }
+    guestIds = [...new Set(units.flat())];
+  }
   if (guestIds.length === 0) return { seated: 0, requested: 0, overflow: 0 };
 
   const supabase = await createClient();
@@ -595,7 +614,15 @@ export async function assignGroup(
   // Free seats = effective (occupiable) capacity minus who's already here.
   const incoming = guestIds.filter((id) => !alreadyHere.has(id) && !pinned.has(id));
   const free = Math.max(0, effectiveCapacity(table.capacity, table.removed_seats) - alreadyHere.size);
-  const toSeat = incoming.slice(0, free);
+  // Units: a unit holding a locked member stays whole where it is (counted in `locked`); members already here keep
+  // their chair; the rest sit only as whole units that fit.
+  const unitPlan = units
+    ? planSeatAll(
+        units.filter((u) => !u.some((id) => pinned.has(id))).map((u) => u.filter((id) => !alreadyHere.has(id))),
+        [{ tableId, free }],
+      )
+    : null;
+  const toSeat = unitPlan ? unitPlan.byTable.flatMap((b) => b.units.flat()) : incoming.slice(0, free);
 
   let seat = 0;
   const rows = toSeat.map((guestId) => {
@@ -619,7 +646,7 @@ export async function assignGroup(
   return {
     seated: rows.length + guestIds.filter((id) => alreadyHere.has(id)).length,
     requested: guestIds.length,
-    overflow: incoming.length - toSeat.length,
+    overflow: unitPlan ? unitPlan.left.flat().length : incoming.length - toSeat.length,
     ...(pinned.size ? { locked: pinned.size } : {}),
   };
 }

@@ -23,6 +23,7 @@ import 'server-only';
  *
  * Every refused read is `{ ok: false }` with the words to show — never an empty gown maker.
  */
+import type { GownShopCloth } from '@/lib/gown/cloths';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
@@ -73,6 +74,7 @@ import {
   readGownFitting,
   readGownMakerOn,
   readShopGownFabrics,
+  brideGownCloths,
   readShopGownLooks,
   readShopGownMaker,
   readShopGownStock,
@@ -103,6 +105,7 @@ export type GownOpenRead = {
   shopName: string;
   offer: GownOffer;
   fabrics: BrideGownFabric[];
+  cloths: GownShopCloth[];
   looks: { id: string; name: string; photoKey: string | null; config: unknown }[];
   addOns: GownDesignForBride['addOns'];
   /** B15: the Fabric step, grouped by family, each slot offering only the types that suit it. */
@@ -442,6 +445,8 @@ export async function runGownAction(input: GownActionInput): Promise<GownActionR
     },
     // 🔒 Never the per-metre price: the bride gets the public columns only.
     fabrics: fabrics.data.map(({ pricePerMetreCentavos: _price, ...publicCols }) => publicCols),
+    // The Fabric step's own cloths (approved drawing, 2 Dec 2026): photos as URLs, the tile's true size, never a price.
+    cloths: brideGownCloths(fabrics.data),
     looks: looks.data,
     addOns: brideAddOnsOf(options.data),
   };

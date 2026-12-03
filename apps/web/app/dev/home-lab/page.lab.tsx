@@ -134,6 +134,9 @@ import { cookies } from 'next/headers';
 import type { HomeHubPickRead } from '@/app/dashboard/[eventId]/_components/home-cards/hub-pick-types';
 import { NEED_PRESETS, needsColumns, needsForPreset, readEventNeeds, switchOnRows, type NeedPreset } from '@/lib/event-needs';
 import { DayPapicRow, HomeFirstScreen, PapicCard, YourServices } from '@/app/dashboard/[eventId]/_components/home-first-screen';
+import { LabLogoSheetReadProvider } from '@/app/dashboard/[eventId]/_components/logo-sheet';
+import { logoTileFace } from '@/lib/logo-tile';
+import type { LogoSheetRead } from '@/lib/logo-share-types';
 import { HomeControlBoardColumn } from '@/app/dashboard/[eventId]/_components/home-control-row';
 import { HomePrintsLine } from '@/app/dashboard/[eventId]/_components/home-prints-line';
 import { fixtureControl, fixtureControlEmpty, fixtureControlUnread, fixturePays, fixtureSchedule } from '@/lib/home-control-fixture';
@@ -752,6 +755,9 @@ export default async function HomeLab({
       labControl.suppliers = { ...labControl.suppliers, inspiration: refused ? 'unread' : { photos: 24, parts: 6 } };
     }
   }
+  /* 🪪 `&logo=1|none` — the cover band's logo tile and its "Your logo" sheet (owner 3 Dec 2026), the sheet read from
+     the lab's fixture (`LabLogoSheetReadProvider`), so Change your logo · Upload your own can be looked at with no database. */
+  const labLogo = q.logo === '1' || q.logo === 'none' ? q.logo : null;
   const home = (
     /* The EVENT LAYOUT's own gutter (`app/dashboard/[eventId]/layout.tsx` — px-4 · sm:px-6 · lg:px-8, pt-3 ·
        sm:pt-6): the cover band cancels exactly that gutter to run edge to edge, so a lab that pads by less draws
@@ -766,6 +772,7 @@ export default async function HomeLab({
     <div className="mx-auto min-h-screen w-full bg-page px-4 pb-6 pt-3 sm:px-6 sm:pt-6 lg:px-8">
       <HomeFirstScreen
         eventId={E}
+        logo={labLogo ? logoTileFace({ display_name: F.name, monogram_custom_svg: labLogo === '1' ? LAB_EVENT_MARK : null, logo_wanted: true }) : null}
         /* ☀ The asks are rows of the ONE list under the card (owner 20 Nov 2026, Event Today, Focus shape):
            (`&level=` retired 2026-11-21 with Limited · Full) · `&tomorrow=1` — a row put off to tomorrow. */
         todayList={{
@@ -808,7 +815,6 @@ export default async function HomeLab({
           name: F.name,
           ...(labForWho ? { forWho: labForWho } : {}),
         }}
-        logo={q.logo === '1' ? { src: null, initials: 'AM' } : null}
         ground={q.photo === '1' ? { kind: 'image', src: '/event-types/wedding.webp', ink: 'rgb(251 250 247)', scrim: 'rgba(20,14,10,.62)' } : null}
         next={next}
         control={labControl}
@@ -874,13 +880,14 @@ export default async function HomeLab({
     </>
   );
   /* `&spot=1` — 👋 the host spotlight's first run over this Home: the once-only welcome, then the shipped steps. */
+  const homeLogo = labLogo ? <LabLogoSheetReadProvider read={labLogoRead(labLogo === '1', F.name)}>{home}</LabLogoSheetReadProvider> : home;
   const lit = q.spot === '1' ? (
     <>
-      {home}
+      {homeLogo}
       {TOURS.host_spotlight_v1.spotlight ? <LabSpotlight name="Isabel" script={TOURS.host_spotlight_v1.spotlight} /> : null}
     </>
   ) : (
-    home
+    homeLogo
   );
   /* `&shell=1` — the REAL One Shell (rail + bar, `boundary="tab"`); the Home draws the layout's gutter itself. */
   /* The REAL event bar (`labEventBar` — five tabs since 23 Oct 2026, Memories after Hub), Home lit. */
@@ -891,6 +898,32 @@ export default async function HomeLab({
   ) : (
     lit
   );
+}
+
+/* 🪪 The couple's logo on the lab event — a ring and a diamond, drawn as plain shapes so it can be made into a file. */
+const LAB_EVENT_MARK =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path fill-rule="evenodd" d="M50 6a44 44 0 1 0 0.01 0ZM50 13a37 37 0 1 1-0.01 0Z" fill="rgb(140 105 50)"/><path d="M50 26 74 50 50 74 26 50Z" fill="rgb(44 42 41)"/></svg>';
+
+function labLogoRead(withLogo: boolean, names: string): LogoSheetRead {
+  return {
+    status: 'ok',
+    slug: 'lab-event',
+    names,
+    dateLabel: 'Dec 18, 2026',
+    mark: withLogo ? LAB_EVENT_MARK : null,
+    fileable: withLogo,
+    eventColour: null,
+    fallbackInk: 'rgb(44 42 41)',
+    draftDiffers: false,
+    chats: {
+      status: 'ok',
+      rows: [
+        { threadId: 'lab-t1', name: 'Bloom & Vine Florals', initials: 'BV', category: 'Florist', booked: true },
+        { threadId: 'lab-t2', name: 'Casa Lumen Photo', initials: 'CL', category: 'Photographer', booked: false },
+      ],
+    },
+    manual: { status: 'ok', rows: [] },
+  };
 }
 
 /* 🏷 "For <name>" fixtures (prototype for_tag_on_event_cards_2026-10-22.html): the shop's round

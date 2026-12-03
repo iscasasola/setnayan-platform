@@ -528,3 +528,23 @@ export function retimeLayers(layers: LogoLayer[]): LogoLayer[] {
       : l,
   );
 }
+
+/* ⬆ "USE IT AS YOUR WHOLE LOGO?" (owner 3 Dec 2026, "Upload your own") — the editor's three decisions, pure, so
+   `app/dashboard/[eventId]/_components/the-logo-is-on-the-dashboard.test.ts` holds the claim and not a proxy. */
+
+/** Whether an image read onto a logo of `layersBefore` layers asks the question: only over other layers (and only
+ *  when the image was actually added — a full logo refuses a new layer). */
+export function uploadAsksWhole(layersBefore: number): boolean {
+  return layersBefore > 0 && layersBefore < LOGO_MAX_LAYERS;
+}
+
+/** The layers the question counts — every one but the uploaded image (0 once the image itself is gone). */
+export function uploadAskOthers(layers: readonly Pick<LogoLayer, 'id'>[], imageId: string | null): number {
+  if (!imageId || !layers.some((l) => l.id === imageId)) return 0;
+  return layers.filter((l) => l.id !== imageId).length;
+}
+
+/** "Use it as my logo" — the draft keeps only the image (re-timed as the stack's one layer). The image gone → unchanged. */
+export function keepOnlyLayer(layers: LogoLayer[], imageId: string): LogoLayer[] {
+  return layers.some((l) => l.id === imageId) ? retimeLayers(layers.filter((l) => l.id === imageId)) : layers;
+}

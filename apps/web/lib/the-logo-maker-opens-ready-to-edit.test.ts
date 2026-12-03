@@ -32,7 +32,12 @@ test('1 · the editor opens with the top layer picked, and a tap on the empty fr
   assert.doesNotMatch(logo, /setSheet\(null\)/, 'a panel can be shut with no way back to it');
   /* RE-AIMED 2026-10-18 (L2 — the Layers panel became the layers carousel, always drawn): the panel opens on the
      picked layer's tools, in the tool that layer has. */
-  assert.match(logo, /useState<'tools' \| 'add'>\('tools'\)/, 'the editor no longer opens on the picked layer’s tools');
+  /* WIDENED 2026-12-03 ("Upload your own"): only the address `?add=image` opens on Add a layer; without it, the tools. */
+  assert.match(
+    logo,
+    /useState<'tools' \| 'add'>\(\(\) => \(add === 'image' \? 'add' : 'tools'\)\)/,
+    'the editor no longer opens on the picked layer’s tools',
+  );
   assert.match(logo, /useState<LogoTool>\(\(\) => toolFor\(layers\[layers\.length - 1\]\)\)/, 'the editor opens on a tool the top layer may not have');
 });
 

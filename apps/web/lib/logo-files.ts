@@ -93,3 +93,9 @@ export function logoFileName(slug: string | null | undefined, kind: LogoFileKind
 export function logoFileBackground(kind: LogoFileKind): string | null {
   return kind === 'png-white' ? WHITE : null;
 }
+
+/** ⬆ "Upload your own" (owner 3 Dec 2026, the "Your logo" sheet) — the Maker's own Logo address (the one Change / Make
+ *  your logo use), asking the editor to open on Add a layer with Image marked (`maker-logo.tsx` `add`). */
+export function logoUploadHref(maker: string): string {
+  return `${maker}${maker.includes('?') ? '&' : '?'}add=image`;
+}

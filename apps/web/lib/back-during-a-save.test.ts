@@ -87,6 +87,10 @@ test('it is mounted once, at the app root (Providers), and the seat plan keeps n
   const web = process.cwd();
   const prov = stripComments(readFileSync(join(web, 'app/providers.tsx'), 'utf8'));
   assert.match(prov, /<BackDuringASave \/>/);
+  // The guard loads after the page has drawn: no static import, so nothing is added to any first-load bundle.
+  const mount = stripComments(readFileSync(join(web, 'app/_components/back-during-a-save.tsx'), 'utf8'));
+  assert.match(mount, /import\('@\/lib\/back-during-a-save'\)/);
+  assert.doesNotMatch(mount, /^import .*back-during-a-save/m);
   const ed = stripComments(readFileSync(join(web, 'app/dashboard/[eventId]/seating/_components/seating-editor.tsx'), 'utf8'));
   assert.doesNotMatch(ed, /backDuringWrite|writesOut/);
 });

@@ -48,6 +48,13 @@ type ConfirmDialogProps = {
   equalRow?: boolean;
   /** The answer's icon, when the default bin / tick would say the wrong thing (a door out, a door back in). */
   confirmIcon?: ComponentType<SVGProps<SVGSVGElement> & { strokeWidth?: number | string }>;
+  /**
+   * ⏳ THE ANSWER IS WORKING (owner 3 Dec 2026, "Leave this event?": pressed → "Leaving…" and one line under the row
+   * saying what is loading). While set, the answer stays pressed with this word (`ActionButton busy`), "Not now" waits,
+   * and `busyLine` is said under the row. Absent → the box is exactly as it was.
+   */
+  busy?: string | null;
+  busyLine?: string | null;
   onConfirm: () => void;
   onCancel: () => void;
 };
@@ -61,6 +68,8 @@ export function ConfirmDialog({
   destructive = false,
   equalRow = false,
   confirmIcon,
+  busy = null,
+  busyLine = null,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
@@ -126,9 +135,10 @@ export function ConfirmDialog({
               icon={confirmIcon ?? (destructive ? Trash2 : Check)}
               label={confirmLabel}
               onClick={onConfirm}
+              busy={busy}
               className="w-full"
             />
-            <ActionButton tone="neutral" icon={X} label={cancelLabel} onClick={onCancel} className="w-full" />
+            <ActionButton tone="neutral" icon={X} label={cancelLabel} onClick={onCancel} disabled={Boolean(busy)} className="w-full" />
           </div>
         ) : (
           <div className="mt-5 flex flex-wrap justify-center gap-2">
@@ -142,6 +152,11 @@ export function ConfirmDialog({
             />
           </div>
         )}
+        {busyLine ? (
+          <p className="mt-2.5 text-sn-md font-medium text-ink/70" aria-live="polite" data-confirm-busy-line="">
+            {busyLine}
+          </p>
+        ) : null}
       </div>
     </dialog>
   );

@@ -1214,7 +1214,7 @@ export default async function CoupleSchedulePage({ params, searchParams }: Props
 
       {suppliersUnread ? <ReadRefusedNotice what="your suppliers" partial className="mb-3" /> : null}
       {/* 📖 The chapters (owner 2026-11-01): a tapped chapter opens its page over the views — one place, this page. */}
-      <ChaptersFrame eventId={eventId} input={chaptersInput} dateLine={dateLine} initialView={active}>
+      <ChaptersFrame eventId={eventId} input={chaptersInput} dateLine={dateLine} initialView={active} initialPlanFilter={planFilter}>
       {oneLine ? (
         /* 📅 THE SCHEDULE PAGE (owner 2026-10-31, live iPhone: *"so many upper space not used"*; frames 19 · 19b · 20 —
            drawn under Suppliers › Booked until 2026-11-02): ONE line — the view ▾ · the day's tools · 🔊 — then the date
@@ -1335,17 +1335,20 @@ function ChaptersFrame({
   input,
   dateLine,
   initialView,
+  initialPlanFilter,
   children,
 }: {
   eventId: string;
   input: ChaptersInput | null;
   dateLine: string;
   initialView: 'event-day' | 'preparation';
+  /** ✅ `?filter=todo` — Planning Stage's filter, now held by the page's one dropdown. */
+  initialPlanFilter: 'all' | 'todo';
   children: ReactNode;
 }) {
   if (!input) return <>{children}</>;
   return (
-    <ChaptersHost eventId={eventId} input={input} dateLine={dateLine} initialView={initialView}>
+    <ChaptersHost eventId={eventId} input={input} dateLine={dateLine} initialView={initialView} initialPlanFilter={initialPlanFilter}>
       {children}
     </ChaptersHost>
   );

@@ -36,6 +36,7 @@ import { lensWords } from '@/lib/schedule-view-as';
 import { chapterStage } from '@/lib/schedule-chapters';
 import { formatCount } from '@/lib/format-number';
 import { DEFAULT_CHAPTERS_TELL, DEFAULT_CHAPTERS_TIP, defaultChaptersUnfilled } from '@/lib/schedule';
+import { PLAN_FILTER_KEY, planFilterOf, planFilterOptions } from '@/lib/schedule-plan-filter';
 
 export type ScheduleLineView = 'event-day' | 'preparation';
 
@@ -103,6 +104,9 @@ export function ScheduleOneLine({
      chapter of the day, or one alone (it opens beside the list on a desktop). The chip's ✕ is the one way to clear.
      "+ New chapter" is not here: the list's last row and the thumb pill are its home. */
   const pick = (key: string) => {
+    // ✅ Planning Stage's Everything · To do — the same choices the agenda's own dropdown offered (frame 3).
+    const plan = chapters && key.startsWith('plan:') ? planFilterOf(key) : null;
+    if (chapters && plan) return chapters.setPlanFilter(plan);
     if (chapters && key === SHOW_ALL) return chapters.setDayFilter(null);
     if (chapters && key.startsWith(SHOW_ONE)) {
       if (view !== 'event-day') showView('event-day');
@@ -170,7 +174,15 @@ export function ScheduleOneLine({
       group: chapters ? 'Schedule' : undefined,
       trail: countOf(v) > 0 ? { text: formatCount(countOf(v)), tone: 'muted' as const } : undefined,
     })),
-    ...(chapters && dayChapters.length > 0
+    ...(chapters && view === 'preparation' && chapters.planning
+      ? planFilterOptions(chapters.planning.counts).map((o) => ({
+          key: PLAN_FILTER_KEY[o.key],
+          label: o.label,
+          group: 'Show',
+          trail: { text: o.trail, tone: 'muted' as const },
+        }))
+      : []),
+    ...(chapters && view === 'event-day' && dayChapters.length > 0
       ? [
           { key: SHOW_ALL, label: 'Every chapter', group: 'Show' },
           // The day's order, the chapters with no time last — as the list draws them.
@@ -183,7 +195,17 @@ export function ScheduleOneLine({
         ]
       : []),
   ];
-  const picked = chapters ? (view === 'event-day' ? (narrowed ? `${SHOW_ONE}${narrowed.block_id}` : SHOW_ALL) : view) : view;
+  const picked = chapters
+    ? view === 'event-day'
+      ? narrowed
+        ? `${SHOW_ONE}${narrowed.block_id}`
+        : SHOW_ALL
+      : chapters.planning
+        ? PLAN_FILTER_KEY[chapters.planFilter]
+        : view
+    : view;
+  /* 🔢 Planning Stage's row says its steps (frame 7: "94 steps · 6 to do") — the agenda's own figures. */
+  const plan = chapters && view === 'preparation' ? chapters.planning : null;
   /* 🖥 The chapter beside the list (desktop) — or, tapped on a phone, in its place. With no chapter the list takes the
      middle too (the drawing's frame 8). */
   const chapterPane = panes?.chapter ?? null;
@@ -250,9 +272,14 @@ export function ScheduleOneLine({
                 </button>
               </span>
             </>
+          ) : settled && plan ? (
+            <span className="min-w-0 truncate whitespace-nowrap text-sn-base text-ink/60" data-schedule-count="" data-schedule-plan-count="">
+              {formatCount(plan.counts.all)} step{plan.counts.all === 1 ? '' : 's'}
+              <span className="max-md:hidden"> · {formatCount(plan.counts.open)} to do</span>
+            </span>
           ) : settled ? (
             <span className="min-w-0 truncate whitespace-nowrap text-sn-base text-ink/60" data-schedule-count="">
-              {tight && !lensOn ? `≡ ${formatCount(chapterCount)}` : `${formatCount(chapterCount)} chapter${chapterCount === 1 ? '' : 's'}`}
+              {chapterCount === 0 ? 'No chapters' : tight && !lensOn ? `≡ ${formatCount(chapterCount)}` : `${formatCount(chapterCount)} chapter${chapterCount === 1 ? '' : 's'}`}
             </span>
           ) : null}
           <span

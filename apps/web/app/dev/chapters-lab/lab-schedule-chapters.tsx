@@ -9,7 +9,7 @@
  *   ?view=1    a viewer who cannot edit            ?free=1   a Free event: View as wears ◆ PRO and opens the upgrade
  * Drawn after mount: the rail reads the clock (the Schedule lab's own reason).
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import ScheduleLabClient from '../schedule-lab/schedule-lab-client';
 import { ScheduleOneLine } from '@/app/dashboard/[eventId]/schedule/_components/schedule-one-line';
 import { SCHEDULE_TOOLS_SLOT } from '@/app/dashboard/[eventId]/schedule/_components/schedule-tools-slot';
@@ -32,7 +32,16 @@ export function LabScheduleChapters({
   held = false,
   lock = false,
   times = false,
+  stage = 'event-day',
+  planFilter = 'all',
+  planning = null,
 }: {
+  /** `?stage=planning`: open on Planning Stage. */
+  stage?: 'event-day' | 'preparation';
+  /** `&filter=todo`: Planning Stage opens on To do (held by the one dropdown). */
+  planFilter?: 'all' | 'todo';
+  /** 🗓 The REAL Planning Stage agenda on the lab's fixtures, drawn by the lab's server page. */
+  planning?: ReactNode;
   /** `?held=1`: 🏛 with `?defaults=1`, Blue Leaf holds Cocktail + Reception's hours. */
   held?: boolean;
   /** `?defaults=1`: 📖 a NEW wedding's four default chapters, as the seed writes them (2026-11-03). */
@@ -90,10 +99,12 @@ export function LabScheduleChapters({
   return (
     <ChaptersHost eventId="00000000-0000-4000-8000-00000000e001" input={input} dateLine="Friday 18 December 2026 · 47 days to go"
       lab
+      initialView={stage}
+      initialPlanFilter={planFilter}
       labOpen={openMoment ? { chapter: LAB_CHAPTERS[0]!.block_id, moment: LAB_MOMENT_ROW.block_id } : null}
     >
       <ScheduleOneLine
-        initial="event-day"
+        initial={stage}
         views={[
           { key: 'event-day', label: 'Event Day', count: empty ? 0 : defaults ? fresh.chapters.length : 7 },
           { key: 'preparation', label: 'Planning Stage', count: empty ? 0 : 1 },
@@ -103,8 +114,13 @@ export function LabScheduleChapters({
         notes={{}}
         announce={null}
         panels={{
-          'event-day': <ScheduleLabClient bare frame="line" toolsSlot={SCHEDULE_TOOLS_SLOT} noRequests={defaults} />,
-          preparation: <PlanningChapters />,
+          'event-day': <ScheduleLabClient bare frame="line" toolsSlot={SCHEDULE_TOOLS_SLOT} noRequests={defaults || empty} />,
+          preparation: (
+            <>
+              <PlanningChapters />
+              {planning}
+            </>
+          ),
         }}
       />
     </ChaptersHost>

@@ -75,6 +75,9 @@ import { Sheet } from '@/app/_components/sheet';
 import { LAB_MOMENT_DOORS, MomentLayer, MomentSheet, NewMomentSheet, clashMomentOf, realMomentDoors, taskNamesFrom } from './moment-sheets';
 import type { HostAsk } from '@/lib/schedule-ask';
 import { AskSupplierSection } from './ask-supplier-section';
+import { PlanningStepPane } from './planning-step-pane';
+import { nextStepId, type PlanningStep } from '@/lib/planning-step';
+import { keepPlanFilterInAddress, type PlanFilterCounts, type PlanningFilter } from '@/lib/schedule-plan-filter';
 
 /** An empty field, as the drawing says it: a press away from being set, never "TBA" or a hint. */
 const NOT_SET = 'Not set';
@@ -199,10 +202,13 @@ export function ChaptersHost({
   lab = false,
   labOpen = null,
   initialView = 'event-day',
+  initialPlanFilter = 'all',
   children,
 }: {
   /** The view the page opened on (`?view=`) — the one dropdown, the day and the chapter pane read it from here. */
   initialView?: 'event-day' | 'preparation';
+  /** ✅ Planning Stage's filter as the page opened (`?filter=todo` — the old /checklist link); the one dropdown sets it. */
+  initialPlanFilter?: PlanningFilter;
   eventId: string;
   input: ChaptersInput;
   /** "Friday 18 December 2026 · 47 days to go" — the chapter page keeps the Schedule's date line. */
@@ -226,6 +232,11 @@ export function ChaptersHost({
   /** 🔎 The day narrowed to one chapter from the one dropdown's Show (slice 8; Simplest Schedule 3 Dec). */
   const [dayFilter, setDayFilter] = useState<string | null>(null);
   const [view, setViewState] = useState<'event-day' | 'preparation'>(initialView);
+  /** ✅ Planning Stage's Everything · To do, and the agenda's figures and steps (handed up by the agenda). */
+  const [planFilter, setPlanFilterState] = useState<PlanningFilter>(initialPlanFilter);
+  const [planning, setPlanning] = useState<{ counts: PlanFilterCounts; steps: readonly PlanningStep[] } | null>(null);
+  /** 🗓 The step a person opened beside the list (desktop, frame 7). */
+  const [openStepId, setOpenStepId] = useState<string | null>(null);
   /** 🕐 The wall clock, read after mount (the server draws the first chapter; the day itself then opens the running one). */
   const [wallNow, setWallNow] = useState<string | null>(null);
   useEffect(() => {
@@ -358,6 +369,8 @@ export function ChaptersHost({
   }, [liveChapters, moments, tasks, who]);
   const needsChapter = useMemo(() => {
     const picking = input.measured ? (input.picking ?? {}) : {};
+    // 📭 No chapter at all (frame 8): there is nothing to put a supplier on — they read "No chapter yet", never "Needs you".
+    if (liveChapters.length === 0) return [];
     return who.suppliers
       .filter((v) => !v.everyChapter && !served.has(v.id))
       .map((v) => {
@@ -410,7 +423,16 @@ export function ChaptersHost({
   const inView = liveChapters.filter((c) => chapterStage(c, input.measured ? input.eventDay : null) === stageOf(view));
   const filterOn = view === 'event-day' && dayFilter && inView.some((c) => c.block_id === dayFilter) ? dayFilter : null;
   const pickedId = openId && liveChapters.some((c) => c.block_id === openId) ? openId : null;
-  const shownId = pickedId ?? filterOn ?? nextChapterId(inView, wallNow);
+  /* 🗓 PLANNING STAGE (frame 7): the middle opens a STEP — the one tapped, else the next one by itself — unless a chapter
+     before the day was tapped. With no step at all, the next chapter before the day, as before. */
+  const steps = planning?.steps ?? [];
+  const stepShownId =
+    view === 'preparation' && !pickedId && steps.length > 0
+      ? openStepId && steps.some((x) => x.id === openStepId)
+        ? openStepId
+        : nextStepId(steps, wallNow ? wallNow.slice(0, 10) : null)
+      : null;
+  const shownId = pickedId ?? filterOn ?? (stepShownId ? null : nextChapterId(inView, wallNow));
   const api = useMemo<Api | null>(
     () =>
       input.measured
@@ -421,6 +443,7 @@ export function ChaptersHost({
             openId,
             open: (id) => {
               setFlash(null);
+              setOpenStepId(null);
               setOpenId(id);
               // A phone shows the chapter in the day's place, from its top; a desktop keeps the list where it is.
               if (!window.matchMedia('(min-width: 1024px)').matches) window.scrollTo({ top: 0 });
@@ -476,6 +499,18 @@ export function ChaptersHost({
               setPendingAdd({ vendorId, name: v.name, chapterId, chapterLabel: c.label });
             },
             openNeeds: () => setNeedsOpen(true),
+            planFilter,
+            setPlanFilter: (f) => {
+              setPlanFilterState(f);
+              keepPlanFilterInAddress(f);
+            },
+            planning,
+            setPlanning,
+            stepShownId,
+            openStep: (id) => {
+              setOpenId(null);
+              setOpenStepId(id);
+            },
             moveChapter: (id, minutes) => {
               const c = chapters.find((x) => x.block_id === id);
               if (!c || !input.canEdit || c.time_tba) return;
@@ -513,7 +548,7 @@ export function ChaptersHost({
           }
         : null,
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the add/undo helpers read state through refs
-    [chapters, moments, tasks, who, shops, input, openId, pendingDelete, lens, setSettingsPart, dayFilter, doors, view, shownId, needsChapter, pickingNow, lab],
+    [chapters, moments, tasks, who, shops, input, openId, pendingDelete, lens, setSettingsPart, dayFilter, doors, view, shownId, needsChapter, pickingNow, lab, planFilter, planning, stepShownId],
   );
 
   if (!input.measured || !api) {
@@ -529,6 +564,7 @@ export function ChaptersHost({
 
   const sorted = sortChapters(chapters.filter((c) => c.block_id !== pendingDelete?.block_id));
   const current = shownId ? (chapters.find((c) => c.block_id === shownId) ?? null) : null;
+  const stepShown = !current && stepShownId ? (steps.find((x) => x.id === stepShownId) ?? null) : null;
   const openMoment = momentSheet?.kind === 'edit' ? (moments.find((x) => x.block_id === momentSheet.id) ?? null) : null;
   // ⚠ The moments with a task in two places at once (§3c #5) — flagged on their rows, never refused.
   const clashedMoments = new Set<string>();
@@ -571,6 +607,7 @@ export function ChaptersHost({
         <ChapterPage
           key={`page:${current.block_id}`}
           chapter={current}
+          picked={Boolean(pickedId)}
           chapters={sorted}
           moments={moments.filter((m) => m.parent_block_id === current.block_id)}
           tasks={tasks}
@@ -616,6 +653,8 @@ export function ChaptersHost({
               : null
           }
         />
+          ) : stepShown ? (
+            <PlanningStepPane key={`step:${stepShown.id}`} eventId={eventId} step={stepShown} eventDay={input.eventDay} canEdit={input.canEdit} lab={lab} />
           ) : null,
         }}
       >
@@ -979,6 +1018,7 @@ function ChapterPage({
   venues = [],
   onVenue,
   held = null,
+  picked = true,
   viewAs = null,
   onSettings,
 }: {
@@ -1004,6 +1044,9 @@ function ChapterPage({
   viewAs?: { input: ViewAsInput; lens: ViewLens; setLens: (l: ViewLens) => void } | null;
   /** ⚙ Opens Schedule settings. */
   onSettings: () => void;
+  /** 📱 A person opened it. Unpicked, it is only the desktop's middle (the next chapter, by itself): a phone draws the day,
+   *  so its thumb row stays the day's ("+ Add a chapter"), never this chapter's Edit · Add a moment. */
+  picked?: boolean;
   chapter: Chapter;
   chapters: Chapter[];
   moments: ChapterMoment[];
@@ -1363,7 +1406,7 @@ function ChapterPage({
         </section>
       ) : null}
 
-      {canEdit ? <ChapterThumbRow onEdit={onEdit} onAddMoment={() => onAddMoment(open)} /> : null}
+      {canEdit ? <ChapterThumbRow onEdit={onEdit} onAddMoment={() => onAddMoment(open)} phoneHidden={!picked} /> : null}
       {/* 🖥 A desktop's tools are inline (slice 10): Edit · + Add a moment, a right-aligned bar at the chapter's foot. */}
       {canEdit ? (
         <div className="mt-4 hidden justify-end gap-2 border-t border-ink/10 pt-3 xl:flex" data-chapter-foot="">
@@ -1382,7 +1425,7 @@ function ChapterPage({
 }
 
 /** The chapter page's thumb row — Edit, in the thumb zone above the bottom nav (the prototype's `thumb()`). */
-function ChapterThumbRow({ onEdit, onAddMoment }: { onEdit: () => void; onAddMoment: () => void }) {
+function ChapterThumbRow({ onEdit, onAddMoment, phoneHidden = false }: { onEdit: () => void; onAddMoment: () => void; phoneHidden?: boolean }) {
   const [host, setHost] = useState<HTMLElement | null>(null);
   useEffect(() => setHost(document.body), []);
   const rowRef = useRef<HTMLDivElement>(null);
@@ -1390,7 +1433,7 @@ function ChapterThumbRow({ onEdit, onAddMoment }: { onEdit: () => void; onAddMom
   if (!host) return null;
   return createPortal(
     <div
-      className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--sn-ride-h,var(--sn-bottomdock-h,64px))_+_12px)] z-30 flex justify-end tab:bottom-6 tab:right-[var(--sup-col-right,1.5rem)] tab:left-auto xl:hidden"
+      className={`pointer-events-none fixed inset-x-0 bottom-[calc(var(--sn-ride-h,var(--sn-bottomdock-h,64px))_+_12px)] z-30 flex justify-end tab:bottom-6 tab:right-[var(--sup-col-right,1.5rem)] tab:left-auto xl:hidden${phoneHidden ? ' max-lg:hidden' : ''}`}
       data-chapter-thumb=""
       data-safe-x=""
     >

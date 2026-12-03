@@ -84,7 +84,8 @@ test('4 · the two counts agree', () => {
 
 test('5 · a desktop never shows an empty middle while chapters exist', () => {
   const host = code('_components/chapters-host.tsx');
-  assert.match(host, /const shownId = pickedId \?\? filterOn \?\? nextChapterId\(inView, wallNow\);/, 'the middle waits for a tap');
+  // (Follow-ups: on Planning Stage a step takes the middle first — `schedule-follow-ups.test.ts` guard 4.)
+  assert.match(host, /const shownId = pickedId \?\? filterOn \?\? \(stepShownId \? null : nextChapterId\(inView, wallNow\)\);/, 'the middle waits for a tap');
   assert.doesNotMatch(host, /Open a chapter to see it here/, 'the empty middle is back');
   // The rule itself: any chapter → an id; the running one on the day; the next one ahead; the first if all are past.
   const cs = [chapter('a', T(14, 30), T(15, 30)), chapter('b', T(17), T(19)), chapter('c', T(19), T(23)), chapter('p', T(0), null, { time_tba: true })];

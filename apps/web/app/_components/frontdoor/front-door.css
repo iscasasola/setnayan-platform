@@ -2135,6 +2135,14 @@ button.fd-ask.quiet {
 html.dark .fd[data-chrome='app'] .fd-topwrap {
   background: var(--color-band-glow, none), var(--fd-topglass);
 }
+/* ☝ ONE GLOW PER SCREEN. Event Home's own top block is the name strip, and the dark standard names "the hero on Home"
+   as the block that glows: in dark its picture / paper cover already wears the glow (today-website.css, "THE NAME STRIP
+   IN DARK"). Under it the bar's glow drew a second one stacked above, so there the bar keeps its plain glass. A plain
+   colour cover draws no glow, so the bar keeps its own — the screen always has exactly one.
+   🔒 the-top-row-wears-the-dark-glow.test.ts (the cover kinds here = the kinds that glow there) */
+html.dark .fd[data-chrome='app']:has([data-home-first-screen] [data-home-cover]:is([data-home-cover='image'], [data-home-cover='paper'])) .fd-topwrap {
+  background: var(--fd-topglass);
+}
 
 /* ══ THE ACCOUNT-LEVEL SCREENS WEAR THE MARK AND THE WORD (owner 2026-10-21) ══
    Owner, "yes to all" to the controller's ruling 4: on the account-level

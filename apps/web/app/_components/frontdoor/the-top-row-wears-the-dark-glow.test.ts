@@ -62,6 +62,36 @@ test('the top row names no colour for its glow — the token is the one recipe',
   }
 });
 
+/** The cover kinds a selector names, e.g. `[data-home-cover='image']` → image. */
+function coverKinds(s: string): string[] {
+  return [...s.matchAll(/\[data-home-cover='(\w+)'\]/g)].map((x) => x[1] ?? '').sort();
+}
+
+test('one glow on event Home: the bar yields to exactly the covers that glow there', () => {
+  const HOME = stripComments(
+    readFileSync(join(HERE, '..', '..', 'dashboard', '[eventId]', '_components', 'today-website.css'), 'utf8'),
+  );
+  const glowing = new Set<string>();
+  for (const m of HOME.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const sel = m[1] ?? '';
+    if (/^\s*html\.dark\b/.test(sel) && /\[data-home-first-screen\]/.test(sel) && GLOW.test(m[2] ?? '')) {
+      for (const k of coverKinds(sel)) glowing.add(k);
+    }
+  }
+  assert.ok(glowing.size > 0, 'Home\'s dark name strip lost its glow — this guard no longer knows the top block');
+
+  const yields = rowRules().filter((r) => /^html\.dark\b/.test(r.selector) && /\[data-home-first-screen\]/.test(r.selector));
+  assert.equal(yields.length, 1, 'expected one dark top-row rule that yields to Home\'s glowing cover');
+  const y = yields[0]!;
+  assert.doesNotMatch(y.body, /--color-band-glow/, 'on Home the bar must keep plain glass under the glowing cover');
+  assert.match(y.body, /background\s*:\s*var\(--fd-topglass\)\s*;/, 'the yielding bar lost its glass');
+  assert.deepEqual(
+    coverKinds(y.selector),
+    [...glowing].sort(),
+    'the bar yields to a different set of cover kinds than the ones that glow — two glows, or none',
+  );
+});
+
 test('light keeps the glass, and the token it reads is still none in light and a glow in dark', () => {
   const base = rowRules().find((r) => /^\.fd\[data-chrome='app'\] \.fd-topwrap$/.test(r.selector) && /position\s*:\s*sticky/.test(r.body));
   assert.ok(base, 'the sticky top-row rule is gone');

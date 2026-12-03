@@ -31,5 +31,6 @@
   - **Close-up:** the strips get a taper band, so near the edge they grow shorter and finer. The base under them thins into the skin at its edge (grain, alpha to coverage). The fringe trim allows for a strip's width where the line climbs.
   - **Bake patch:** `build-sessions/seat-hair/bake-new-cuts.patch` regenerated; it applies with `git apply --check`.
   - **Shots:** `hair_{male,female}.jpg` (the room), `strips_every_cut_{male,female}.jpg` (the close-up).
+- Fable design, Carmina-level hair (owner, 3 Dec: "use fable to design the hair to make it more carmina"), drawing only, not built: `build-sessions/seat-hair/fable/` (`hair_carmina_prototype.html`, the spec `HAIR_CARMINA_DESIGN.md`, a tinted hair texture set drawn in code, before/after shots at 375 px and desktop). Six cuts are sculpted: sleek low bun, glass bob, Hollywood waves, side part, slick back, curtain flow. Waits for the owner's OK before any build.
 
 SPEC IMPACT: Sets the hair proportion rule (thirds + golden ratio, measured) for the 3D figures. Adds to the hair list of the approved Carmina seat plan drawing (v8) and sets role defaults. Needs a DECISION_LOG row and the bake patch applied to the corpus prototype `carmina_seat_plan_3d_2026-12-02/bake/`.

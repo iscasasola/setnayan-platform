@@ -23,7 +23,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from '@/lib/strip-comments';
-import { THUMB_ROOM_BREATH, THUMB_ROOM_VAR, thumbRoomPx } from '@/lib/thumb-room';
+import { THUMB_ROOM_BREATH, THUMB_ROOM_VAR, floatsAtTheFoot, thumbRoomPx } from '@/lib/thumb-room';
 
 const WEB = join(__dirname, '..');
 const read = (p: string) => readFileSync(join(WEB, p), 'utf8');
@@ -195,4 +195,16 @@ test('8 · a bar that mounts LATER (portalled to <body> after a null first commi
     /<main data-shell-main=""/,
     'the chapters lab dropped the event column — a walk cannot see the room',
   );
+});
+
+test('9 · a row pinned in the TOP half (Guests › List on a desk) asks for no room — it measured ~947 px before', () => {
+  // 1280 x 1000 desk: the pinned top row sits at y 72..116 inside a fixed block whose computed `bottom` is ~880.
+  assert.equal(floatsAtTheFoot({ rowTop: 72, rowHeight: 44, viewportH: 1000 }), false);
+  // The same screen's foot row (a desk's `bottom: 16px`) and a phone's row on the dock still float at the foot.
+  assert.equal(floatsAtTheFoot({ rowTop: 928, rowHeight: 44, viewportH: 1000 }), true);
+  assert.equal(floatsAtTheFoot({ rowTop: 700, rowHeight: 44, viewportH: 844 }), true);
+  // The measurement applies it, so a top-pinned row can never publish the token.
+  const src = stripComments(read('lib/thumb-room.ts'));
+  const measure = src.slice(src.indexOf('export function measureThumbRoom('), src.indexOf('export function useThumbRoom'));
+  assert.match(measure, /if \(!floatsAtTheFoot\(/, 'measureThumbRoom no longer asks whether the row is at the foot');
 });

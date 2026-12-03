@@ -30,6 +30,7 @@ const read = (f: string) => readFileSync(join(process.cwd(), f), 'utf8');
 const code = (f: string) => stripComments(read(f));
 
 const PAGE = 'app/dashboard/[eventId]/memories/page.tsx';
+const GRID = 'app/_components/memories/memories-grid.tsx';
 const GALLERY = 'app/_components/memories/event-memories-gallery.tsx';
 const PINCH = 'app/_components/memories/use-grid-pinch.ts';
 const COVER = 'app/dashboard/[eventId]/_components/home-cover-band.tsx';
@@ -68,10 +69,16 @@ test('2 · the page is the shared, frameless, zoomable grid — and a refused re
   assert.match(page, /memoriesUnreadable\(/, 'the page decides "empty" without the count beside it');
   assert.match(page, /readEventMemories\(/, 'the page does not read this event’s photos (every album, one read)');
 
-  const g = code(GALLERY);
+  // 3 Dec 2026 (long-press select): the gallery's grid wrapper, tile and zoom moved — not renamed — into the ONE shared
+  // grid Portfolio also draws (`memories-grid.tsx`). Every check below reads the gallery AND that file, and the gallery
+  // must still draw it, handing it its own zoom.
+  const own = code(GALLERY);
+  assert.match(own, /from '\.\/memories-grid'/, 'the gallery no longer draws the shared Memories grid');
+  assert.match(own, /<MemoriesGridFrame zoom=\{zoom\}/, 'the shared grid is not handed the gallery’s zoom');
+  const g = `${own}\n${code(GRID)}`;
   // Columns from the zoom state — never a fixed number.
   // One wrapper carries the zoom as \`--mem-cols\`; every grid under it (moments, challenges) reads it.
-  assert.match(g, /'--mem-cols' as string\]:\s*String\(cols\)/, 'the grid’s columns no longer follow the zoom');
+  assert.match(g, /'--mem-cols' as string\]:\s*String\((?:zoom\.)?cols\)/, 'the grid’s columns no longer follow the zoom');
   assert.match(g, /repeat\(var\(--mem-cols\),minmax\(0,1fr\)\)/, 'a grid does not read the zoom');
   assert.doesNotMatch(g, /grid-cols-\d/, 'a fixed column count crept in');
   // Edge to edge: the grid cancels the layout gutter, and nothing frames it.

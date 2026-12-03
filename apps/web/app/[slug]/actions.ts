@@ -51,7 +51,15 @@ import { moderateKwentoText } from '@/lib/kwento-moderation';
 import { SONG_ARTIST_MAX, SONG_TITLE_MAX } from '@/lib/guest-song-request-rule';
 import { cookies, headers } from 'next/headers';
 import type { GuestRole, MealPreference, RsvpStatus } from '@/lib/guests';
-import { holdsARole } from '@/lib/guest-proxy';
+import { routes } from '@/lib/routes';
+import { sanitizeRolePalette } from '@/lib/mood-board';
+import { resolveDisplayPalette } from '@/lib/room-palette';
+import { sanitizeSeatLook, seatLookToStored, type SeatLook } from '@/lib/seat-plan-look';
+import { seatLookPlaceOfGuest } from '@/lib/seat-plan-look-of-guest';
+import { ENTOURAGE_COLUMNS } from '@/lib/entourage';
+import { guestNamePartsOf } from '@/lib/attire-rows';
+import { effectiveRoleOf, holdsARole } from '@/lib/guest-proxy';
+import { readGuestStandIn } from '@/lib/guest-proxy.server';
 import { resolveRsvpAsk } from '@/lib/rsvp-ask';
 import { REPLY_WINDOW_EVENT_COLUMNS } from '@/lib/reply-window';
 import { replyWindowOfRow } from '@/lib/reply-window.server';
@@ -1968,4 +1976,61 @@ export async function askToBeUnnamed(eventId: string): Promise<UnnameResult> {
 
   await revalidateEventSlug(eventId);
   return { ok: true, changed };
+}
+
+export type SeatLookSaveResult = { ok: true; look: SeatLook } | { ok: false; message: string };
+
+/**
+ * 🪑👗 A GUEST SAVES THEIR OWN SEAT LOOK — from their Event Hub link, no login (seat plan step E, approved drawing v8;
+ * storage `guests.seat_look`, owner GO 2026-12-03). The look is what they wear in their chair in the 3D seat plan.
+ *
+ * 🔒 THE GUEST COMES FROM THEIR SESSION, NEVER FROM THE ARGUMENTS — the invite-link cookie, or the seat a signed-in
+ * account holds at this event (`readGuestSessionForEvent`, the RSVP's own gate). Nobody can dress somebody else.
+ *
+ * 🔒 THE PICK IS NEVER TRUSTED. It is narrowed to what their role's dress code allows (`sanitizeSeatLook`), part by
+ * part, from the SAME place the room reads it (`seatLookPlaceOfGuest`) — so a hand-made request can store only a look
+ * the couple's dress code permits, and the room draws exactly what was saved.
+ *
+ * Its failure says so in words and changes nothing (no partial write: one UPDATE of one column on one row).
+ */
+export async function saveMySeatLook(eventId: string, picked: unknown): Promise<SeatLookSaveResult> {
+  const session = await readGuestSessionForEvent(eventId);
+  if (!session || session.event_id !== eventId) {
+    return { ok: false, message: 'Open this from your own invitation link to choose your look.' };
+  }
+  const admin = createAdminClient();
+  const [guestRes, eventRes, standIn] = await Promise.all([
+    admin
+      .from('guests')
+      .select(`${ENTOURAGE_COLUMNS}, gender, attire`)
+      .eq('guest_id', session.guest_id)
+      .eq('event_id', eventId)
+      .maybeSingle(),
+    admin.from('events').select('dress_code_config, role_palette').eq('event_id', eventId).maybeSingle(),
+    // 🧍 A guest standing in for a role holder picks within THAT role's dress code (the hub offers it so): the same
+    // reading as their invitation. A refused read is null — they pick as themselves.
+    readGuestStandIn(admin, eventId, { guest_id: session.guest_id }),
+  ]);
+  const g = guestRes.data as ({ role?: GuestRole | null; attire?: unknown } & Parameters<typeof guestNamePartsOf>[0]) | null;
+  const ev = eventRes.data as { dress_code_config?: unknown; role_palette?: unknown } | null;
+  if (guestRes.error || eventRes.error || !g || !ev) {
+    return { ok: false, message: 'We couldn’t reach your invitation just now. Please try again.' };
+  }
+  const place = seatLookPlaceOfGuest({
+    role: effectiveRoleOf({ role: g.role ?? 'guest', extra_roles: [] }, standIn.standingInFor),
+    dressCodeConfig: ev.dress_code_config ?? null,
+    palette: resolveDisplayPalette(sanitizeRolePalette(ev.role_palette)),
+    person: { ...guestNamePartsOf(g), attire: g.attire },
+  });
+  const look = { ...sanitizeSeatLook(picked, place.role, place.code), picked: true };
+  const { error } = await admin
+    .from('guests')
+    .update({ seat_look: seatLookToStored(look) })
+    .eq('guest_id', session.guest_id)
+    .eq('event_id', eventId);
+  if (error) return { ok: false, message: 'We couldn’t save your look just now. Please try again.' };
+  await everyCopyIsNowStale(eventId);
+  revalidatePath(routes.dashboard.seating.index(eventId));
+  revalidatePath(routes.dashboard.guests.index(eventId));
+  return { ok: true, look };
 }

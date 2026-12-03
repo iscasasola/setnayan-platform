@@ -31,6 +31,7 @@ import type { BookedZoneCandidate } from '@/lib/reception-suggestion-chips';
 import type { ReceptionDesign } from '@/lib/reception-scene';
 import type { MoodboardStyleFamily } from '@/lib/moodboard-templates';
 import type { GhostBooth3D } from '@/lib/ghost-booths';
+import type { SeatLook } from '@/lib/seat-plan-look';
 
 /* 🖼 NEVER A BLANK SCREEN (owner 2026-11-20, drawing § 6; the fault, live: 15–20 s of black while the room loaded). The
    room's code and its scene take that long on a phone; the couple's own floor plan is already known. So the plan is
@@ -93,6 +94,8 @@ type Props = {
    *  categories + the couple's master toggle. Empty/true when the flag is off. */
   ghostBooths: GhostBooth3D[];
   ghostBoothsEnabled: boolean;
+  /** 🪑👗 Each guest's look in the Carmina room (seat plan step E) — see `SeatingLab3D`'s `seatLooks`. */
+  seatLooks?: Readonly<Record<string, SeatLook>>;
 };
 
 export function SeatingLabLoader(props: Props) {

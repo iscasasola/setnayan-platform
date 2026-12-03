@@ -3,8 +3,10 @@
 /**
  * reply-push-ask.tsx — "GET A NOTICE ON THIS PHONE WHEN GUESTS REPLY?" ON GUESTS —
  * an alerts ASK in the one notice system (inventory #21, owner approved 14 Nov
- * 2026): a To-do line (it was a sheet), "Yes · Not now"; it stops after the
- * second "Not now" and never takes the top while anything else waits.
+ * 2026): "Yes · Not now"; it stops after the second "Not now". Since 3 Dec 2026 it
+ * FLOATS (the one floating card, `notices.tsx` › FloatingAsk): never a row in the
+ * page, which pushed the list and hid under Seats' pinned row; on Seats while
+ * editing it waits until Done (`data-floating-ask-wait`).
  *
  * Owner, 2026-10-31: guest replies stopped emailing the hosts and go to the
  * phone instead ("The notification on the phone not on the app"). The only way
@@ -29,7 +31,8 @@
 
 import { useEffect, useState } from 'react';
 import { Notice } from '@/app/_components/notices/notices';
-import { NOTICE_ACTION } from '@/app/_components/notices/notice-styles';
+import { BellRing } from 'lucide-react';
+import { ActionButton } from '@/components/action-button';
 import { closeNotice } from '@/app/_components/notices/notice-store';
 import { deviceOs } from '@/lib/apple-device';
 import { isStoreShellInBrowser } from '@/lib/store-shell';
@@ -111,9 +114,8 @@ export function ReplyPushAsk({ replied }: { replied: number }) {
       detail={ios ? `${REPLY_ASK_COPY.iosLine}. ${REPLY_ASK_COPY.iosHow}` : REPLY_ASK_COPY.info}
       actions={
         ios ? null : (
-          <button type="button" onClick={yes} disabled={busy} className={NOTICE_ACTION}>
-            {busy ? 'Turning on…' : REPLY_ASK_COPY.yes}
-          </button>
+          // 🪟 The floating card's ONE filled main (owner approved 3 Dec 2026); "Turning on…" says it at once.
+          <ActionButton tone="brand" main icon={BellRing} label={busy ? 'Turning on…' : REPLY_ASK_COPY.yes} waiting={busy} onClick={yes} />
         )
       }
       // The per-device answer kept before the one notice system — honoured, so nobody is asked again early.

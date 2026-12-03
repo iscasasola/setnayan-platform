@@ -913,6 +913,9 @@ function ExpenseGroup({
               key={e.costId}
               label={`Delete ${e.name}`}
               radiusClass=""
+              /* The row sits on the page, not a card; and its opened view carries Remove, so no hover ✕ shifts it on a computer. */
+              surfaceClass="bg-page"
+              hover={false}
               onDelete={() =>
                 deleteWithUndo({
                   label: `${e.name} deleted`,

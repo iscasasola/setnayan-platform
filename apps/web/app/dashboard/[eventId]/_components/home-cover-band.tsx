@@ -3,6 +3,8 @@ import type { HomeCoverWords } from '@/lib/home-cover-words';
 import { forTagWords, type ForTag } from '@/lib/for-tag';
 import { ForTagMark } from '@/app/_components/for-tag-mark';
 import { HomeCoverPin } from './home-cover-pin';
+import { LogoTile } from './logo-door';
+import type { LogoTileFace } from '@/lib/logo-tile';
 import { HomeSettingsGear, type HomeSettingsLanded } from './home-settings-gear';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
@@ -61,7 +63,13 @@ export function HomeCoverBand({
   settingsLink,
   settingsHelper = false,
   numbers = null,
+  logo = null,
 }: {
+  /**
+   * 🪪 The couple's logo beside the names (owner 3 Dec 2026, drawing `logo_dashboard_2026-12-03_fable.html` v2) — a 48 px
+   * tile that opens "Your logo"; the pinned line carries it at 28 px. Absent on the loading screen.
+   */
+  logo?: { eventId: string; face: LogoTileFace } | null;
   /**
    * 🔢 The one number line (days · coming · to pay) — the simpler Today's mast (1 Dec 2026); absent on the loading
    * screen (it has not read the facts). It REPLACES the card's countdown, its "N things need you" line and its Now strip
@@ -110,10 +118,13 @@ export function HomeCoverBand({
           {/* The page's one h1. Screen-reader only: the name is drawn once, below, for the eye — and
               BEFORE the eyebrow, so `lint-page-masthead` does not read a label-over-h1. */}
           <h1 className="sr-only">{cover.name}</h1>
-          <div className={card && gear ? 'min-h-[44px] pr-[54px]' : ''}>
+          <div className={`${card && gear ? 'min-h-[44px] pr-[54px]' : ''} ${logo ? 'flex items-center gap-3' : ''}`}>
+            {logo ? <LogoTile eventId={logo.eventId} face={logo.face} /> : null}
+            <div className={logo ? 'min-w-0 flex-1' : 'contents'}>
             <p className="hc-ecard-kick truncate text-[12px] uppercase tracking-[0.12em] opacity-85">{cover.eyebrow}</p>
             <p aria-hidden className={`hc-ecard-name ${card ? 'text-[24px]' : 'text-[26px]'} font-semibold leading-[1.1] tracking-[-0.01em]`}>{cover.name}</p>
             {cover.forWho ? <HomeForLine tag={cover.forWho} /> : null}
+            </div>
           </div>
           {numbers && numbers.length > 0 ? (
             <div className="hc-ecard-nums" data-home-card-numbers="">
@@ -146,7 +157,7 @@ export function HomeCoverBand({
             </div>
           ) : null}
         </div>
-        <HomeCoverPin name={cover.name} date={cover.shortDate} gear={gear} />
+        <HomeCoverPin name={cover.name} date={cover.shortDate} gear={gear} logo={logo ? <LogoTile eventId={logo.eventId} face={logo.face} pinned /> : null} />
         {settingsFor ? (
           <HomeSettingsGear
             eventId={settingsFor}

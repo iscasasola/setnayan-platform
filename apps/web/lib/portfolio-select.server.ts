@@ -11,15 +11,31 @@ import { parseClientRef, vendorOwnedMediaPolicy } from '@/lib/r2-client-ref';
 import { vendorQrGuardRejects } from '@/lib/vendor-qr-media-guard';
 import { VENDOR_QR_MEDIA_ERROR } from '@/lib/vendor-qr-guard-shared';
 import { hashAndScanVendorImages, releaseCardPhotos } from '@/lib/vendor-image-repost-watch';
+import { isR2Configured } from '@/lib/r2';
+import { executeCleanupDelete } from '@/lib/cleanup-delete';
 import {
+  planCleanupDelete,
+  vendorPhotoCleanCopyScope,
+  vendorPortfolioAlbumScope,
+  vendorPortfolioPhotoScope,
+  type CleanupScope,
+} from '@/lib/cleanup-delete-scope';
+import { deleteSupplierPageCopy } from '@/lib/supplier-page-notice.server';
+import {
+  ALBUM_GROUP,
   PAGE_GROUP,
   cardIdOf,
+  isOwnGroup,
   parsePicks,
+  planAlbumDelete,
   planPortfolioDelete,
   planPortfolioMove,
+  portfolioFilesToDelete,
+  type AlbumRow,
   type Pick,
   type PortfolioPlan,
   type ShopPhotos,
+  type StillNamed,
 } from '@/lib/portfolio-select';
 
 /**
@@ -35,14 +51,19 @@ import {
  *   · then plans with the pure rules (`lib/portfolio-select.ts`): a photo not the shop's, or not where the phone said, is
  *     `missing`; a filed photo is `kept` — it is never deleted or moved.
  *
- * 🗑 DELETE REMOVES WHAT THE SHIPPED SINGLE-PHOTO PATHS REMOVE, no more and no less:
- *   · a page photo leaves `portfolio_r2_keys` through `shop_portfolio_commit` — the page gallery's own save (Edit my page
- *     photos), which also stores nothing else;
- *   · a card photo leaves the card through the card maker's own list rule (`cardPhotoFields`: the next photo becomes the
- *     primary), and the card's photo hashes let go of it (`releaseCardPhotos`), as the card maker's save does.
- *   Neither shipped path deletes the stored file or the photo's view rows, and nothing in the app deletes
- *   `vendor_portfolio_photo_views` / `_view_days` (only their one writer and the service role may touch them), so this
- *   does not either — stated on the PR, never invented here.
+ * 🗑 DELETE IS FOR GOOD (owner 3 Dec 2026, DECISION_LOG "PORTFOLIO DELETE IS FOR GOOD"; it runs only after the
+ * confirmation sheet's "Delete for good"). In this order:
+ *   1 · a page photo leaves `portfolio_r2_keys` through `shop_portfolio_commit` (the page gallery's own save); a card
+ *       photo leaves the card through the card maker's own list rule (`cardPhotoFields`) and its hashes let go
+ *       (`releaseCardPhotos`);
+ *   2 · then its view counts go (`shop_portfolio_forget_views`, owner-only; it re-checks the photo is really gone);
+ *   3 · an event-album photo is HIDDEN by `shop_album_photos_remove` (owner-only, never a hard delete: its
+ *       `credits_spent` stays — the import credit is not returned), which also pulls its page copy off the page;
+ *   4 · then each stored file that NO row still names (`portfolioFilesToDelete`: page, any card, a filed event file, a
+ *       page notice, another album row) is deleted through the pinned path only — `planCleanupDelete` with the row's
+ *       own scope, then `executeCleanupDelete`, which also gives the room back on the storage meter. A delete that
+ *       fails leaves an orphan, never an error to the supplier (the house contract of lib/cleanup-delete.ts).
+ *   A photo filed into a client's event files is never deleted: not from the page, a card, an album, or storage.
  *
  * Every write is checked by the rows it returns; a photo counts as done only when every write it needed landed.
  */
@@ -63,16 +84,27 @@ export type PortfolioSelectResult = { ok: true; picked: PortfolioPickedAnswer } 
 
 const NOTHING_CHANGED = 'We couldn’t change those photos just now. Nothing changed — try again.';
 
-/** Every place the shop holds its own photos, read under its own id. Null = a read failed (fail closed). */
-async function readShopPhotos(supabase: SupabaseClient, shopId: string, refs: readonly string[]): Promise<{ shop: ShopPhotos; filed: Set<string> } | null> {
-  const [prof, cards, files] = await Promise.all([
+/**
+ * Every place the shop holds its own photos, read under its own id. Null = a read failed (fail closed). `albumRefs` =
+ * the refs picked from the event albums: their rows are read here (not hidden), so a pick is the shop's only when found.
+ */
+async function readShopPhotos(
+  supabase: SupabaseClient,
+  shopId: string,
+  refs: readonly string[],
+  albumRefs: readonly string[],
+): Promise<{ shop: ShopPhotos; filed: Set<string>; albums: AlbumRow[] } | null> {
+  const [prof, cards, files, albums] = await Promise.all([
     supabase.from('vendor_profiles').select('portfolio_r2_keys').eq('vendor_profile_id', shopId).maybeSingle(),
     supabase.from('vendor_services').select('vendor_service_id, primary_photo_r2_key, showcase_photo_r2_keys').eq('vendor_profile_id', shopId),
     refs.length
       ? supabase.from('event_supplier_files').select('portfolio_ref').eq('vendor_profile_id', shopId).eq('grp', 'linked').in('portfolio_ref', [...refs])
       : Promise.resolve({ data: [], error: null }),
+    albumRefs.length
+      ? supabase.from('vendor_papic_portfolio_photos').select('photo_id, r2_object_key').eq('vendor_profile_id', shopId).is('hidden_at', null).in('r2_object_key', [...albumRefs])
+      : Promise.resolve({ data: [], error: null }),
   ]);
-  for (const [site, r] of [['page', prof], ['cards', cards], ['filed', files]] as const) {
+  for (const [site, r] of [['page', prof], ['cards', cards], ['filed', files], ['albums', albums]] as const) {
     if (r.error) {
       logQueryError(`portfolioSelect.read.${site}`, r.error, { vendor_profile_id: shopId });
       return null;
@@ -86,7 +118,125 @@ async function readShopPhotos(supabase: SupabaseClient, shopId: string, refs: re
       cards: rows.map((c) => ({ id: c.vendor_service_id, order: cardPhotoOrder(c.primary_photo_r2_key, c.showcase_photo_r2_keys) })),
     },
     filed: new Set(((files.data ?? []) as { portfolio_ref: string | null }[]).map((f) => f.portfolio_ref).filter((r): r is string => Boolean(r))),
+    albums: ((albums.data ?? []) as { photo_id: string; r2_object_key: string }[]).map((a) => ({ photoId: a.photo_id, ref: a.r2_object_key })),
   };
+}
+
+/** An album photo `shop_album_photos_remove` hid: its keys and its page copy, for the file delete. */
+type RemovedAlbumPhoto = { photo_id: string; event_id: string; key: string | null; video: string | null; page_ref: string | null };
+
+/** 🗑 Hide the picked album photos (owner-only; credits_spent untouched). Null = the call failed — nothing was hidden. */
+async function removeAlbumPhotos(supabase: SupabaseClient, shopId: string, photoIds: string[]): Promise<RemovedAlbumPhoto[] | null> {
+  const { data, error } = await supabase.rpc('shop_album_photos_remove', { p_vendor_profile_id: shopId, p_photo_ids: photoIds });
+  const out = data as { status?: string; removed?: RemovedAlbumPhoto[] } | null;
+  if (error || out?.status !== 'ok') {
+    logQueryError('portfolioSelect.albumRemove', error ?? { message: `status ${out?.status ?? 'none'}` }, { vendor_profile_id: shopId });
+    return null;
+  }
+  return Array.isArray(out.removed) ? out.removed : [];
+}
+
+/** The view counts of photos that are gone (owner-only; it re-checks each is off the page, every card, and not filed). */
+async function forgetViews(supabase: SupabaseClient, shopId: string, refs: string[]): Promise<void> {
+  const { data, error } = await supabase.rpc('shop_portfolio_forget_views', { p_vendor_profile_id: shopId, p_refs: refs });
+  const status = (data as { status?: string } | null)?.status;
+  // Best-effort: the photo is already gone; a count left behind names a photo no page draws.
+  if (error || status !== 'ok') logQueryError('portfolioSelect.forgetViews', error ?? { message: `status ${status ?? 'none'}` }, { vendor_profile_id: shopId });
+}
+
+/** Every row that may still name one of `refs`, read AFTER the writes, under the shop's own id. Null = a read failed. */
+async function readStillNamed(supabase: SupabaseClient, shopId: string, refs: string[]): Promise<StillNamed | null> {
+  const [prof, cards, files, notices, stills, videos] = await Promise.all([
+    supabase.from('vendor_profiles').select('portfolio_r2_keys').eq('vendor_profile_id', shopId).maybeSingle(),
+    supabase.from('vendor_services').select('primary_photo_r2_key, showcase_photo_r2_keys').eq('vendor_profile_id', shopId),
+    supabase.from('event_supplier_files').select('portfolio_ref').eq('vendor_profile_id', shopId).eq('grp', 'linked').in('portfolio_ref', refs),
+    supabase.from('supplier_page_photo_notices').select('photo_id, page_ref').eq('vendor_profile_id', shopId).in('page_ref', refs),
+    supabase.from('vendor_papic_portfolio_photos').select('photo_id, r2_object_key, video_r2_key').eq('vendor_profile_id', shopId).in('r2_object_key', refs),
+    supabase.from('vendor_papic_portfolio_photos').select('photo_id, r2_object_key, video_r2_key').eq('vendor_profile_id', shopId).in('video_r2_key', refs),
+  ]);
+  for (const [site, r] of [['page', prof], ['cards', cards], ['filed', files], ['notices', notices], ['albums', stills], ['videos', videos]] as const) {
+    if (r.error) {
+      logQueryError(`portfolioSelect.stillNamed.${site}`, r.error, { vendor_profile_id: shopId });
+      return null;
+    }
+  }
+  if (!prof.data) return null;
+  type Album = { photo_id: string; r2_object_key: string | null; video_r2_key: string | null };
+  const cardRows = (cards.data ?? []) as { primary_photo_r2_key: string | null; showcase_photo_r2_keys: string[] | null }[];
+  return {
+    page: ((prof.data as { portfolio_r2_keys: string[] | null }).portfolio_r2_keys ?? []).filter(Boolean),
+    cards: cardRows.flatMap((c) => cardPhotoOrder(c.primary_photo_r2_key, c.showcase_photo_r2_keys)),
+    filed: ((files.data ?? []) as { portfolio_ref: string | null }[]).map((f) => f.portfolio_ref).filter((r): r is string => Boolean(r)),
+    notices: ((notices.data ?? []) as { photo_id: string; page_ref: string }[]).map((n) => ({ photoId: n.photo_id, ref: n.page_ref })),
+    albums: [...((stills.data ?? []) as Album[]), ...((videos.data ?? []) as Album[])].map((a) => ({
+      photoId: a.photo_id,
+      refs: [a.r2_object_key, a.video_r2_key].filter((r): r is string => Boolean(r)),
+    })),
+  };
+}
+
+/** One stored file the press may delete, with the scope of the row it came from. */
+type Doomed = { ref: string; scope: CleanupScope; kind: 'shop' | 'album' | 'page_copy' };
+
+/** Delete one file through the pinned path. Never throws: a failure leaves an orphan, never an error to the supplier. */
+async function deleteOne(ref: string, scope: CleanupScope): Promise<boolean> {
+  const plan = planCleanupDelete(ref, scope);
+  if (!plan.ok) {
+    console.error('[portfolio-select] refused to delete a file outside its scope', plan.reason, scope.label);
+    return false;
+  }
+  try {
+    await executeCleanupDelete(plan.target);
+    return true;
+  } catch (err) {
+    console.error('[portfolio-select] could not delete a stored file — left as an orphan', scope.label, err instanceof Error ? err.message : err);
+    return false;
+  }
+}
+
+/**
+ * 🗑 THE STORED FILES — deleted only when no row still names them (`portfolioFilesToDelete`), only through the pinned path.
+ *   · a page or card photo (`vendorPortfolioPhotoScope`): its pairing row (`supplier_photo_originals`) goes first, so
+ *     the re-mark job can never write it back, then the marked file, then its private clean copy
+ *     (`vendorPhotoCleanCopyScope`) when no other pairing row names that copy;
+ *   · an album photo (`vendorPortfolioAlbumScope`, its own event folder): the still and the video;
+ *   · the page copy the album photo's hide pulled off the page: the shipped `deleteSupplierPageCopy` (its own scope).
+ */
+async function deleteStoredFiles(supabase: SupabaseClient, shopId: string, goneRefs: string[], removed: RemovedAlbumPhoto[]): Promise<void> {
+  const doomed: Doomed[] = [
+    ...goneRefs.map((ref) => ({ ref, scope: vendorPortfolioPhotoScope(shopId), kind: 'shop' as const })),
+    ...removed.flatMap((r) =>
+      [r.key, r.video].filter((k): k is string => Boolean(k)).map((ref) => ({ ref, scope: vendorPortfolioAlbumScope(shopId, r.event_id), kind: 'album' as const })),
+    ),
+    ...removed.filter((r) => r.page_ref).map((r) => ({ ref: r.page_ref!, scope: vendorPortfolioPhotoScope(shopId), kind: 'page_copy' as const })),
+  ];
+  if (doomed.length === 0 || !isR2Configured()) return;
+  const named = await readStillNamed(supabase, shopId, [...new Set(doomed.map((d) => d.ref))]);
+  if (!named) return; // Unread → nothing is deleted (fail closed, toward keeping the file).
+  const go = portfolioFilesToDelete(doomed, named, new Set(removed.map((r) => r.photo_id)));
+  await Promise.all(
+    go.map(async (d) => {
+      if (d.kind === 'page_copy') return deleteSupplierPageCopy(shopId, d.ref);
+      if (d.kind === 'album') return void (await deleteOne(d.ref, d.scope));
+      const pair = await supabase.from('supplier_photo_originals').delete().eq('vendor_profile_id', shopId).eq('public_ref', d.ref).select('original_ref');
+      if (pair.error) {
+        // The pairing could not be let go: keep the file (the re-mark job would otherwise name a file that is gone).
+        logQueryError('portfolioSelect.pairing', pair.error, { vendor_profile_id: shopId });
+        return;
+      }
+      await deleteOne(d.ref, d.scope);
+      for (const { original_ref } of (pair.data ?? []) as { original_ref: string }[]) {
+        const other = await supabase.from('supplier_photo_originals').select('public_ref').eq('vendor_profile_id', shopId).eq('original_ref', original_ref).limit(1);
+        if (other.error) {
+          // Unread: keep the clean copy (an orphan in the shop's private folder, never a copy another photo still needs).
+          logQueryError('portfolioSelect.cleanCopyShared', other.error, { vendor_profile_id: shopId });
+          continue;
+        }
+        if ((other.data ?? []).length > 0) continue;
+        await deleteOne(original_ref, vendorPhotoCleanCopyScope(shopId));
+      }
+    }),
+  );
 }
 
 /** The page list written through the gallery's own one step (owner-only, under the shop row's lock). */
@@ -156,18 +306,58 @@ export async function runPortfolioSelect(supabase: SupabaseClient, shopId: strin
   const to = String(fd.get('to') ?? '');
   if (op === 'move' && to !== PAGE_GROUP && cardIdOf(to) === null) return { ok: false, error: 'Pick a group to move them to.' };
 
-  const read = await readShopPhotos(supabase, shopId, [...new Set(picks.map((p) => p.ref))]);
+  const read = await readShopPhotos(
+    supabase,
+    shopId,
+    [...new Set(picks.map((p) => p.ref))],
+    op === 'delete' ? [...new Set(picks.filter((p) => p.group === ALBUM_GROUP).map((p) => p.ref))] : [],
+  );
   if (!read) return { ok: false, error: NOTHING_CHANGED };
   const { shop, filed } = read;
 
   if (op === 'delete') {
-    const plan = planPortfolioDelete(shop, picks, filed);
-    if (plan.done.length === 0) return answer(plan, [], 0);
-    const pageOk = plan.page === null ? true : await writePage(supabase, shopId, plan.page);
+    // The page and the cards first (the shop's own groups), then the event albums.
+    const ownPicks = picks.filter((p) => isOwnGroup(p.group));
+    const albumPicks = picks.filter((p) => p.group === ALBUM_GROUP);
+    const plan = planPortfolioDelete(shop, ownPicks, filed);
+    const albumPlan = planAlbumDelete(read.albums, albumPicks, filed);
+    let pageOk = true;
     const cardOk = new Map<string, boolean>();
-    for (const [id, order] of plan.cards) cardOk.set(id, await writeCard(supabase, shopId, id, order));
-    const bad = failedIds(picks, plan, pageOk, cardOk, 'delete', '');
-    return answer(plan, plan.done.filter((id) => !bad.has(id)), bad.size);
+    if (plan.done.length > 0) {
+      pageOk = plan.page === null ? true : await writePage(supabase, shopId, plan.page);
+      for (const [id, order] of plan.cards) cardOk.set(id, await writeCard(supabase, shopId, id, order));
+    }
+    const bad = failedIds(ownPicks, plan, pageOk, cardOk, 'delete', '');
+    const ownDone = plan.done.filter((id) => !bad.has(id));
+    const doneIds = new Set(ownDone);
+    const goneRefs = [...new Set(ownPicks.filter((p) => doneIds.has(p.id)).map((p) => p.ref))];
+
+    const removed = albumPlan.photoIds.length > 0 ? await removeAlbumPhotos(supabase, shopId, albumPlan.photoIds) : [];
+    const removedIds = new Set((removed ?? []).map((r) => r.photo_id));
+    const albumIdByRef = new Map(read.albums.map((a) => [a.ref, a.photoId] as const));
+    const albumDone = albumPlan.done.filter((id) => {
+      const p = albumPicks.find((x) => x.id === id);
+      return p ? removedIds.has(albumIdByRef.get(p.ref) ?? '') : false;
+    });
+    // A row the function left alone (filed through its page copy, or already gone) stayed; a refused call failed.
+    const albumKept = removed === null ? 0 : albumPlan.done.length - albumDone.length;
+    const albumFailed = removed === null ? albumPlan.done.length : 0;
+
+    // The view counts of every photo that is really gone — the page photos, and the page copies the albums pulled.
+    const pageCopies = (removed ?? []).map((r) => r.page_ref).filter((r): r is string => Boolean(r));
+    if (goneRefs.length + pageCopies.length > 0) await forgetViews(supabase, shopId, [...goneRefs, ...pageCopies]);
+
+    await deleteStoredFiles(supabase, shopId, goneRefs, removed ?? []);
+    return {
+      ok: true,
+      picked: {
+        done: [...ownDone, ...albumDone],
+        kept: plan.kept.length + albumPlan.kept.length + albumKept,
+        missing: plan.missing.length + albumPlan.missing.length,
+        full: 0,
+        failed: bad.size + albumFailed,
+      },
+    };
   }
 
   // MOVE — the photo lands in its new group FIRST, then leaves its old one: a failure never loses a photo.

@@ -179,23 +179,67 @@ export function makeCarminaMaterials(opts: { maxAniso: number; phone: boolean })
   const shade = new THREE.MeshBasicMaterial({ color: C.shade, transparent: true, vertexColors: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const blob = new THREE.MeshBasicMaterial({ color: C.shade, map: blobTex(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   const tulle = new THREE.MeshPhysicalMaterial({ color: C.white, roughness: 0.6, transparent: true, opacity: 0.38, side: THREE.DoubleSide, depthWrite: false, sheen: 0.5, sheenColor: new THREE.Color(C.white), envMapIntensity: 0.8 });
-  /* hair, the Carmina finish: fine strands combed out from the crown (two layers of stripes, a little waviness), a soft
-     sheen band along them, darker at the roots — drawn in the shader from the piece's own shape: no texture to load. */
-  const hair = new THREE.MeshPhysicalMaterial({ color: C.white, roughness: 0.42, sheen: 0.7, sheenRoughness: 0.32, sheenColor: new THREE.Color(C.hairSheen), envMapIntensity: 0.8, side: THREE.DoubleSide });
+  /* hair, the Carmina finish: real hair is LOCKS of fine strands combed out from the crown, not a painted shell. In the
+     shader, from the piece's own shape (no texture to load):
+       · locks: 16 clumps of uneven width round the crown, each split into ~3 smaller locks, combed in a gentle
+         curve (not straight spokes); each is shaded as a soft rounded bundle (its normal turns across it), with a soft dark
+         gap between clumps and its own small shift in tone;
+       · strands: two fine stripe layers along each lock, a little waviness;
+       · tips: each clump ends at its own length and comes to a point (`hairTip`, baked: 0 at the roots, 1 at the edge), so
+         a hairline and a fringe break into tapered locks instead of a cut rim (soft edges with MSAA: alpha to coverage);
+       · light: the two highlight bands real hair shows ALONG the strands (Kajiya-Kay: a sharp white one, a softer tinted
+         one lower), broken lock by lock; the round plastic highlight is damped. Darker at the roots. */
+  const hair = new THREE.MeshPhysicalMaterial({ color: C.white, roughness: 0.62, sheen: 0.35, sheenRoughness: 0.5, sheenColor: new THREE.Color(C.hairSheen), envMapIntensity: 0.55, side: THREE.DoubleSide, alphaTest: 0.5, alphaToCoverage: true });
   hair.onBeforeCompile = (sh) => {
-    sh.vertexShader = 'varying vec3 vHP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvHP = position;');
-    sh.fragmentShader = 'varying vec3 vHP;\n' + sh.fragmentShader
+    sh.vertexShader = 'attribute float hairTip;\nvarying vec3 vHP;\nvarying float vTip;\nvarying vec3 vHT;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+\tvHP = position; vTip = hairTip;
+\tvec3 hd = position - vec3(0.0, 1.38, 0.0);
+\tvec3 ht = hd - objectNormal * dot(hd, objectNormal);
+\tht = dot(ht, ht) < 1e-8 ? vec3(0.0, -1.0, 0.0) : ht;
+\t#ifdef USE_INSTANCING
+\tht = mat3(instanceMatrix) * ht;
+\t#endif
+\tvHT = normalize(mat3(modelViewMatrix) * ht);`);
+    sh.fragmentShader = 'varying vec3 vHP;\nvarying float vTip;\nvarying vec3 vHT;\nfloat hairHash(float n) { return fract(sin(n * 127.1) * 43758.5453); }\n' + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
 \tvec3 hp = vHP - vec3(0.0, 1.38, 0.03);
-\tfloat ang = atan(hp.x, hp.z), along = length(hp);
-\tfloat wav = sin(along * 38.0) * 0.06;
-\tfloat s1 = sin((ang + wav) * 110.0), s2 = sin((ang - wav * 0.6) * 290.0 + along * 20.0);
-\tfloat strand = clamp(0.5 + 0.32 * s1 + 0.22 * s2, 0.0, 1.0);
-\tfloat root = smoothstep(0.02, 0.16, along);
-\tdiffuseColor.rgb *= mix(0.72, 1.12, strand) * mix(0.82, 1.0, root);`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = mix(0.55, 0.32, strand);');
+\tfloat along = length(hp), a0 = atan(hp.x, hp.z);
+\tfloat ang = a0 + sin(along * 18.0 + a0 * 2.0) * 0.09 + sin(along * 31.0 - a0 * 5.0) * 0.04;
+\tfloat lk = ang * 16.0 / 6.2831853 + 0.3 * sin(ang * 5.0 + 1.3), lockId = floor(lk), u = fract(lk);
+\tfloat lk2 = ang * 48.0 / 6.2831853 + 0.4 * sin(ang * 11.0), u2 = fract(lk2);
+\tfloat r1 = hairHash(lockId), r2 = hairHash(lockId + 31.7), r3 = hairHash(floor(lk2) + 7.3);
+\tfloat fine = 0.5 + 0.5 * sin(ang * 600.0 + r3 * 6.0), fine2 = 0.5 + 0.5 * sin(ang * 1300.0 + along * 40.0);
+\tfloat strand = 0.55 * fine + 0.45 * fine2;
+\tfloat gap = mix(1.0, smoothstep(0.0, 0.12, u) * smoothstep(1.0, 0.88, u), 0.6) * mix(1.0, smoothstep(0.0, 0.25, u2) * smoothstep(1.0, 0.75, u2), 0.35);
+\tdiffuseColor.rgb *= mix(0.7, 1.0, gap) * mix(0.9, 1.06, strand) * mix(0.93, 1.07, r1) * mix(0.75, 1.0, smoothstep(0.02, 0.15, along));
+\tfloat keep = 0.7 + 0.25 * r2 - 0.55 * abs(u - 0.5) - 0.08 * abs(u2 - 0.5);
+\tdiffuseColor.a = clamp(0.5 + (keep - vTip) * 5.0, 0.0, 1.0);`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = mix(0.7, 0.55, strand);')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+\tvec3 hT = normalize(vHT - normal * dot(vHT, normal));
+\tvec3 hB = normalize(cross(normal, hT));
+\tnormal = normalize(normal + hB * ((u - 0.5) * 0.55 + (u2 - 0.5) * 0.25 + (fine - 0.5) * 0.12));`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+\t#if NUM_DIR_LIGHTS > 0
+\tvec3 hV = normalize(vViewPosition);
+\tfloat hShift = (r1 - 0.5) * 0.25 + (r3 - 0.5) * 0.12 + (fine - 0.5) * 0.08;
+\tvec3 hT1 = normalize(hT + normal * (hShift + 0.1)), hT2 = normalize(hT + normal * (hShift - 0.15));
+\tvec3 hTint = diffuseColor.rgb * vec3(3.4, 2.9, 2.4) + vec3(0.06, 0.04, 0.02);
+\tfloat hD1, hD2, hWrap;
+\tvec3 hH;
+\t#pragma unroll_loop_start
+\tfor ( int i = 0; i < NUM_DIR_LIGHTS; i ++ ) {
+\t\thH = normalize(directionalLights[ i ].direction + hV);
+\t\thD1 = dot(hT1, hH); hD2 = dot(hT2, hH);
+\t\thWrap = clamp(dot(normal, directionalLights[ i ].direction) * 0.6 + 0.4, 0.0, 1.0);
+\t\treflectedLight.directSpecular += directionalLights[ i ].color * hWrap * gap * (0.6 + 0.4 * strand) * (0.28 * pow(sqrt(max(0.0, 1.0 - hD1 * hD1)), 90.0) + 0.22 * hTint * pow(sqrt(max(0.0, 1.0 - hD2 * hD2)), 22.0));
+\t}
+\t#pragma unroll_loop_end
+\t#endif`);
   };
-  hair.customProgramCacheKey = () => 'sn-carmina-hair';
+  /* a fade's stubble: hair too short to have locks, a matte tone over the skin */
+  const stubble = new THREE.MeshPhysicalMaterial({ color: C.white, roughness: 0.85, envMapIntensity: 0.4 });
+  hair.customProgramCacheKey = () => 'sn-carmina-hair-locks';
   const outfits = new Map<string, THREE.MeshPhysicalMaterial>();
   /** One material per baked outfit (its own roughness, fixed colours), one shader for all: each vertex's zone picks its tint. */
   const outfit = (key: string, src: { rough: number; emb?: boolean; f1: string; shoe: string }) => {
@@ -215,8 +259,8 @@ export function makeCarminaMaterials(opts: { maxAniso: number; phone: boolean })
     outfits.set(key, m);
     return m;
   };
-  const all = [cloth, satin, gold, wood, cushion, charger, plate, glass, floor, tulle, hair];
-  return { cloth, satin, gold, wood, cushion, charger, plate, glass, floor, shade, blob, tulle, hair, outfit, outfits, all, linen: LINEN };
+  const all = [cloth, satin, gold, wood, cushion, charger, plate, glass, floor, tulle, hair, stubble];
+  return { cloth, satin, gold, wood, cushion, charger, plate, glass, floor, shade, blob, tulle, hair, stubble, outfit, outfits, all, linen: LINEN };
 }
 
 /** The white shirt zone of the bake (lib/seat-plan-look `SEAT_SHIRT`). */

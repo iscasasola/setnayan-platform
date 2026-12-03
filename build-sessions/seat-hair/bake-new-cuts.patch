@@ -11,7 +11,12 @@
    if (process.env.DBG) for (const r of ['hand', 'forearm', 'upperarm']) for (const sd of [-1, 1]) { const bb = new THREE.Box3(); P.forEach((v, i) => reg[i] === r && Math.sign(v.x) === sd && bb.expandByPoint(v)); console.error('posed', which, r, sd, r3b(bb.min), r3b(bb.max)); }
 --- a/prototypes/carmina_seat_plan_3d_2026-12-02/bake/outfits.mjs
 +++ b/prototypes/carmina_seat_plan_3d_2026-12-02/bake/outfits.mjs
-@@ -220,6 +220,16 @@
+@@ -216,10 +216,20 @@
+     short: { side: 0.035, back: 0.095 }, bob: { side: 0.11, back: 0.135, flare: 0.022 }, long: { side: 0.13, back: 0.2, flare: 0.03 },
+     sleek: { side: 0.035, back: 0.095, lift: 0.5 }, shag: { side: 0.12, back: 0.165, flare: 0.034, lift: 1.25, jag: 0.016 },
+     layers: { side: 0.14, back: 0.2, flare: 0.036, lift: 1.1, jag: 0.01 },
+-    crop: { side: 0.03, back: 0.085, lift: 1.4, jag: 0.007 }, top: { side: -0.03, back: 0.025, lift: 1.8, jag: 0.004 }, fade: { side: 0.045, back: 0.1, lift: 0.14 },
++    crop: { side: 0.03, back: 0.085, lift: 1.4, jag: 0.007 }, top: { side: -0.03, back: 0.025, lift: 1.8, jag: 0.004 }, fade: { side: 0.045, back: 0.1, lift: 0.14, tipw: 0.004 },
      blunt: { bangs: (ax) => 0.105 - 0.04 * clamp((ax - 0.045) / 0.025) },
      curtain: { bangs: (ax) => 0.076 + 0.05 * clamp(ax / 0.055) - 0.025 * clamp((ax - 0.058) / 0.02) },
      fringe: { bangs: (ax, a) => 0.094 + 0.007 * Math.sin(a * 26) - 0.035 * clamp((ax - 0.05) / 0.025) },
@@ -28,12 +33,33 @@
    };
    const SH = { side: 0, back: 0, flare: 0, lift: 1, jag: 0, ...SHAPES[shape] };
    const ang = (p) => Math.atan2(p.x, p.z - zc);
-@@ -235,7 +245,7 @@
+@@ -235,10 +245,13 @@
    const F = Float32Array.from({ length: n }, (_, i) => f(i));
    /* fuller on top, thinning to almost nothing at the hairline so it grows from the skin; bob and long hair flare as they fall.
       Bangs lie a little proud of the cap so they read over it. */
 -  const lift = SH.bangs ? (y, fv) => 0.0075 * (0.45 + 0.55 * clamp(fv / 0.012))
 +  const lift = SH.bangs ? (y, fv) => 0.0075 * (SH.blift ?? 1) * (0.45 + 0.55 * clamp(fv / 0.012))
      : (y, fv) => { const d = top - y; return (0.0035 + 0.009 * clamp(1 - d / 0.12)) * SH.lift * (0.18 + 0.82 * clamp(fv / 0.018)) + SH.flare * clamp((d - 0.1) / 0.12); };
-   const verts = [], map = new Map(), tris = [];
-   const put = (p, nn, yRest, fv) => { const q = p.clone().addScaledVector(nn, lift(yRest, fv)); verts.push(q.x, q.y, q.z); return verts.length / 3 - 1; };
+-  const verts = [], map = new Map(), tris = [];
+-  const put = (p, nn, yRest, fv) => { const q = p.clone().addScaledVector(nn, lift(yRest, fv)); verts.push(q.x, q.y, q.z); return verts.length / 3 - 1; };
++  /* the tip: 0 at the roots, 1 at the hair's edge, over the last few cm (how far a lock may taper: long hair most, a fade
++     none). The shader cuts each lock's end against it, so the edge breaks into tapered locks, not a cut rim. */
++  const tipW = SH.tipw ?? (SH.bangs ? 0.02 : 0.012 + 0.012 * clamp((SH.side + SH.back) / 0.3) + SH.flare * 0.4 + SH.jag);
++  const verts = [], tips = [], map = new Map(), tris = [];
++  const put = (p, nn, yRest, fv) => { const q = p.clone().addScaledVector(nn, lift(yRest, fv)); verts.push(q.x, q.y, q.z); tips.push(Math.round(255 * (1 - clamp(fv / tipW)))); return verts.length / 3 - 1; };
+   const v = (i) => { if (!map.has(i)) map.set(i, put(P[i], N[i], Pr[i].y, F[i])); return map.get(i); };
+   const cut = (a, b) => { const k = a < b ? a + ',' + b : b + ',' + a; if (!map.has(k)) { const t = F[a] / (F[a] - F[b]); map.set(k, put(P[a].clone().lerp(P[b], t), N[a].clone().lerp(N[b], t).normalize(), Pr[a].y + (Pr[b].y - Pr[a].y) * t, 0)); } return map.get(k); };
+   for (let t = 0; t < I.length; t += 3) {
+@@ -253,9 +266,9 @@
+     }
+   }
+   const pos = Float32Array.from(verts), [si] = MeshoptSimplifier.simplify(Uint32Array.from(tris), pos, 3, Math.min(tris.length, 700 * 3), 0.01, ['LockBorder']);
+-  const remap = new Map(), P2 = [];
+-  const li = Array.from(si, (k) => { if (!remap.has(k)) { remap.set(k, remap.size); P2.push(pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2]); } return remap.get(k); });
++  const remap = new Map(), P2 = [], T2 = [];
++  const li = Array.from(si, (k) => { if (!remap.has(k)) { remap.set(k, remap.size); P2.push(pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2]); T2.push(tips[k]); } return remap.get(k); });
+   const b64 = (ta) => Buffer.from(ta.buffer, ta.byteOffset, ta.byteLength).toString('base64');
+   console.error(which, shape, 'hair cap tris', li.length / 3);
+-  return { p: b64(Int16Array.from(P2, (x) => Math.round(x * 10000))), i: b64(Uint16Array.from(li)) };
++  return { p: b64(Int16Array.from(P2, (x) => Math.round(x * 10000))), i: b64(Uint16Array.from(li)), t: b64(Uint8Array.from(T2)) };
+ }

@@ -4,7 +4,8 @@
 - A cut with its own fringe (`SEAT_HAIR_OWN_FRINGE`) wears no Bangs pick: the guest's look sheet hides the Bangs row for it, and `sanitizeSeatLook` stores "None", so there is no double fringe and no dead control.
 - `public/seat-plan/carmina-figs.json` rebaked with 7 new hair caps; every existing piece is byte-identical. The corpus bake needs `build-sessions/seat-hair/bake-new-cuts.patch` applied (checked with `git apply --check`).
 - Lab: `/dev/seat-plan-3d-lab?view=hair&fig=male|female` draws each style from the front, three-quarters and the back. Shots: `build-sessions/seat-hair/`.
-- Guard: `lib/seat-plan-carmina/hair.test.ts` (every hair is drawn from baked caps; role defaults are in their lists; own-fringe cuts wear exactly one fringe).
-- Limit: the caps are shells around the skull, so close up they read as sculpted hair, not strands. That is fine at seat-plan distance.
+- Guard: `lib/seat-plan-carmina/hair.test.ts` (every hair is drawn from baked caps; role defaults are in their lists; own-fringe cuts wear exactly one fringe; every cap carries its tips; a fade is stubble).
+- Hair that reads as hair, not a shell (owner, 3 Dec: "not like a mop placed on the head"): the hair shader (`makeCarminaMaterials` → `hair`) draws combed clumps of uneven width that curve from the crown, each a soft rounded bundle of fine strands; the two highlight bands real hair shows along the strands (Kajiya-Kay), broken clump by clump; darker roots. Each clump ends at its own length in a point, from a baked `hairTip` per cap point (0 roots → 1 edge), so hairlines and fringes break into tapered locks (alpha to coverage). A fade is now matte stubble (`stubble` material), not locks. Cap shapes unchanged; the figures file grows 12 KB.
+- Limit: still a shaded shell, not separate strand geometry, so the outline of a cut is the cap's outline (a bowl for some short cuts). Separate hair cards would be the next step and is new asset work.
 
 SPEC IMPACT: Adds to the hair list of the approved Carmina seat plan drawing (v8) and sets role defaults. Needs a DECISION_LOG row and the bake patch applied to the corpus prototype `carmina_seat_plan_3d_2026-12-02/bake/`.

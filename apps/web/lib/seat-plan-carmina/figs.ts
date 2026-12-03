@@ -35,7 +35,7 @@ type FigSrc = {
   r: Record<string, B64>;
   lm: Record<string, unknown>;
   outfits: Record<string, { p: B64; z: B64; i: B64; rough: number; emb: boolean; f1: string; shoe: string }>;
-  hairCap: Record<string, { p: B64; i: B64 }>;
+  hairCap: Record<string, { p: B64; i: B64; t?: B64 }>;
 };
 export type CarminaFigsJson = { female: FigSrc; male: FigSrc };
 
@@ -99,6 +99,8 @@ export function decodeCarminaFigs(json: CarminaFigsJson): CarminaFigs {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(positions(hcap.p), 3));
       g.setIndex(new THREE.BufferAttribute(b64(hcap.i, Uint16Array), 1));
+      /* roots 0 → edge 1: where the hair shader tapers each lock's end */
+      if (hcap.t) g.setAttribute('hairTip', new THREE.BufferAttribute(b64(hcap.t, Uint8Array), 1, true));
       g.computeVertexNormals();
       geo.set(`hcap.${f}.${shape}`, g);
     }
@@ -202,7 +204,7 @@ export function lookPieces(look: SeatLook, figs: Pick<CarminaFigs, 'marks'>): Ca
     if (g === 'HCAP') {
       const cap = hm as string;
       /* a fade: the skin shows through the stubble */
-      out.push([`hcap.${f}.${cap}`, 'hair', I4, cap === 'fade' ? `#${new THREE.Color(hairCol).lerp(new THREE.Color(skin), 0.55).getHexString()}` : hairCol]);
+      out.push([`hcap.${f}.${cap}`, cap === 'fade' ? 'stubble' : 'hair', I4, cap === 'fade' ? `#${new THREE.Color(hairCol).lerp(new THREE.Color(skin), 0.35).getHexString()}` : hairCol]);
     } else out.push([g, 'hair', new THREE.Matrix4().multiplyMatrices(m.headXf, (hm as THREE.Matrix4 | null) ?? I4), hairCol]);
   }
   return out;
@@ -245,7 +247,7 @@ export function buildCarminaCrowd(seats: readonly THREE.Matrix4[], looks: Readon
         geo.setAttribute(k, new THREE.InstancedBufferAttribute(arr, 3));
       }
     }
-    const mat = b.mk === 'hair' ? mats.hair : b.mk === 'tulle' ? mats.tulle : mats.outfit(b.mk, figs.outfitSrc.get(b.mk)!);
+    const mat = b.mk === 'hair' ? mats.hair : b.mk === 'stubble' ? mats.stubble : b.mk === 'tulle' ? mats.tulle : mats.outfit(b.mk, figs.outfitSrc.get(b.mk)!);
     const im = new THREE.InstancedMesh(geo, mat, b.ms.length);
     b.ms.forEach((m, j) => {
       im.setMatrixAt(j, m);

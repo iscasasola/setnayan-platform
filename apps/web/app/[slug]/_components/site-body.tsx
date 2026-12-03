@@ -147,6 +147,9 @@ import { GuestColumnCard } from './guest-column-card';
 import { WRITE_A_COLUMN_SHOWN_IN_APP } from '@/lib/hidden-guest-extras';
 import { resolveHubTheme } from '../_lib/hub-look';
 import { sanitizeRolePalette } from '@/lib/mood-board';
+import { resolveDisplayPalette } from '@/lib/room-palette';
+import { fetchSeatLooks, seatLookOf, seatLookPlaceOfGuest } from '@/lib/seat-plan-look-of-guest';
+import { ChooseYourLook } from './choose-your-look';
 import { stdAccentFromPalette, paletteSwatches } from '@/lib/site-palette';
 import { RED_GOLD_PALETTE } from '@/lib/feel-palettes';
 import { fallbackSeedFromPublicId } from '@/lib/wax-seal/types';
@@ -787,7 +790,12 @@ export async function SiteBody({
   // 🏷 THE COUPLE'S WORDS FOR ROLES (owner 2026-09-30 — Bridesmaid → "Bride's
   // Crew"). Read once per request (cached loader), graceful: an unreadable
   // value is the usual words. Handed to every widget that names a reader's role.
-  const roleNames = await loadEventRoleNames(createAdminClient(), event.event_id);
+  // 🪑👗 …and, for a guest, their own saved seat look (`guests.seat_look`) for Me's "Choose your look" — read beside the
+  // role names (one round trip). Its own query (`fetchSeatLooks`): a refusal only means their role's default look.
+  const [roleNames, savedSeatLooks] = await Promise.all([
+    loadEventRoleNames(createAdminClient(), event.event_id),
+    identity.kind === 'guest' ? fetchSeatLooks(createAdminClient(), event.event_id, identity.guest.guest_id) : Promise.resolve(null),
+  ]);
   // 🔤 THE EVENT'S NAME STYLE (owner 2026-09-30) — the Place card prints the
   // guest's name in it. Read only where a guest's own page is drawn (the one
   // tree with a Place card); graceful: unreadable is Full.
@@ -2898,6 +2906,34 @@ export async function SiteBody({
     /* 💌 THE HOSTS' NOTE TO THIS GUEST (owner 2026-10-20, `guestMeNoteShown`): under Your role on Me, by the same gate
        as the four parts — and read from THIS reader's own row (`loadGuestOwnRow`), so it is only ever theirs. Never on
        the Maker's canvas (no real guest is reading it there). */
+    /* 🪑👗 CHOOSE YOUR LOOK (seat plan step E, approved drawing v8) — this guest's look in the 3D seat plan, on Me
+       under What to wear, by the same gate as the four parts (a guest on the list, List only · Guests reply; never the
+       Maker's canvas). Its role and dress code come from the one place the room and the save read
+       (`seatLookPlaceOfGuest`), from this guest's own row, so what they pick here is what the room draws. */
+    const seatLookPlace =
+      pageStage === 'rsvp' && tabsOn && !isMakerCanvas &&
+      readGuestsGetIn(event.rsvp_ask_config) === 'list' &&
+      readerIsListed({ kind: 'guest', entrySource: (guest as { entry_source?: string | null }).entry_source ?? null })
+        ? seatLookPlaceOfGuest({
+            role: guest.role ?? null,
+            dressCodeConfig: event.dress_code_config ?? null,
+            palette: resolveDisplayPalette(sanitizeRolePalette(event.role_palette)),
+            person: {
+              name_prefix: (guest as { name_prefix?: string | null }).name_prefix ?? null,
+              display_name: (guest as { display_name?: string | null }).display_name ?? null,
+              gender: (guest as { gender?: string | null }).gender ?? null,
+              attire: (guest as { attire?: unknown }).attire,
+            },
+          })
+        : null;
+    const lookDoor = seatLookPlace ? (
+      <ChooseYourLook
+        eventId={event.event_id}
+        look={seatLookOf(seatLookPlace, savedSeatLooks?.byGuest.get(guest.guest_id))}
+        code={seatLookPlace.code}
+        codeLabel={seatLookPlace.codeLabel}
+      />
+    ) : null;
     const meNote =
       pageStage === 'rsvp' && tabsOn && !isMakerCanvas
         ? guestMeNoteShown({
@@ -4316,9 +4352,10 @@ export async function SiteBody({
                 line. Its one place: `GuestMe plain` draws no Save of its own. */}
             {meSave ? <div data-me-save-slot="">{meSave}</div> : null}
             {/* 👤 Your place · A note from the couple · What to wear · Arrive by · Coming with you. */}
-            {meParts.length > 0 || meNote ? (
+            {meParts.length > 0 || meNote || lookDoor ? (
               <GuestMeParts
                 note={meNote}
+                lookDoor={lookDoor}
                 partLooks={meLooks}
                 parts={meParts}
                 words={clientWords}

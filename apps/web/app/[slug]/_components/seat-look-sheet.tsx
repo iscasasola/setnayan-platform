@@ -45,6 +45,7 @@ export function SeatLookSheet({
   codeLabel,
   dark = false,
   saving = false,
+  error = null,
   onCancel,
   onSave,
 }: {
@@ -57,6 +58,8 @@ export function SeatLookSheet({
   codeLabel: string | null;
   dark?: boolean;
   saving?: boolean;
+  /** Why the last save failed, in words; shown over the buttons so Save look is the Try again. */
+  error?: string | null;
   onCancel: () => void;
   onSave: (look: SeatLook) => void;
 }) {
@@ -115,10 +118,17 @@ export function SeatLookSheet({
       onClose={onCancel}
       labelledById="seat-look-title"
       foot={
+        <>
+        {error ? (
+          <p role="alert" className="px-4 pt-2 text-sn-13 font-semibold text-danger-700" data-seat-look-error="">
+            {error}
+          </p>
+        ) : null}
         <EqualRow className="px-4 pt-2">
           <ActionButton tone="neutral" quiet icon={X} label="Cancel" onClick={onCancel} />
           <ActionButton tone="brand" main icon={Check} label="Save look" waiting={saving} onClick={() => onSave({ ...draft, picked: true })} />
         </EqualRow>
+        </>
       }
     >
       <div className="px-4 pb-5 pt-1">

@@ -4,19 +4,18 @@
  * the look sheet is open and snaps still pictures for the outfit tiles. Plain three.js (no React tree), made once per
  * sheet and disposed with it. It shows only: it writes nothing.
  *
- * HAIR, CLOSE: the live view wears the cut grown as strips (`lookHairStrips`, owner 3 Dec: "wire it into the look
- * sheet") over its shell, darker, so a guest who pinches in sees locks, not a cap. A cut is grown once per sheet
- * (~0.1–0.3 s), just after the shell first draws, then kept: switching back to it is instant. The outfit tiles (small)
- * and the room (100 guests) keep the shells.
+ * HAIR, CLOSE: the live view wears the cut sculpted in full (`hair-sculpt.ts`, Fable's drawing, 3 Dec: three layers,
+ * baby hairs at the hairline), so a guest who pinches in sees combed hair. A cut is sculpted once per page (~0.01–0.15
+ * s), just after its light version first draws, then kept: switching back to it is instant. On a large screen the
+ * finer hair set (2048) replaces the room's once it lands. The outfit tiles (small) wear the room's light version.
  */
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { SeatLook } from '@/lib/seat-plan-look';
-import { CARMINA_COLOUR, applyCarminaEnv, carminaTheme, makeCarminaMaterials, type CarminaMaterials } from '@/lib/seat-plan-carmina/materials';
-import { hairStripMeshes, lookHairStrips, makeHairStripMaterial } from '@/lib/seat-plan-carmina/hair-cards';
+import { applyCarminaEnv, carminaTheme, loadCarminaHairSet, makeCarminaMaterials, type CarminaMaterials } from '@/lib/seat-plan-carmina/materials';
 import { chairFrameGeometry, cushionGeometry } from '@/lib/seat-plan-carmina/room';
-import { buildCarminaCrowd, disposeCarminaCrowd, type CarminaFigs } from '@/lib/seat-plan-carmina/figs';
+import { buildCarminaCrowd, carminaHairReady, disposeCarminaCrowd, type CarminaFigs } from '@/lib/seat-plan-carmina/figs';
 
 export type CarminaLookStage = {
   set: (look: SeatLook) => void;
@@ -48,31 +47,28 @@ export function createCarminaLookStage(canvas: HTMLCanvasElement, figs: CarminaF
   sc.add(new THREE.Mesh(frameGeo, opts.chair === 'wood' ? mats.wood : mats.gold), new THREE.Mesh(cushionGeo, mats.cushion));
   const seat = new THREE.Matrix4();
   let crowd: THREE.Group | null = null;
-  /* the strips' two passes (the solid body, then the soft tips) */
-  const stripMats = [makeHairStripMaterial(CARMINA_COLOUR.hairSheen, 'solid'), makeHairStripMaterial(CARMINA_COLOUR.hairSheen, 'soft')] as const;
-  /** Draw a look; with `strips`, its hair as strips when that cut is grown. Returns the cut still to grow, if any. */
-  const draw = (look: SeatLook, strips: boolean) => {
+  /** Draw a look: its hair in the close-up's full sculpt, or the room's light version. */
+  const draw = (look: SeatLook, close: boolean) => {
     if (crowd) { sc.remove(crowd); disposeCarminaCrowd(crowd); }
-    const hair = strips ? lookHairStrips(look, figs) : null;
-    const geo = hair?.ready() ? hair.grow() : null;
-    crowd = buildCarminaCrowd([seat], [look], figs, mats, hair && geo ? (_look, pieces) => hair.pieces(pieces) : undefined);
-    if (hair && geo) for (const m of hairStripMeshes(geo, stripMats, hair.colour, hair.frame)) crowd.add(m);
+    crowd = buildCarminaCrowd([seat], [look], figs, mats, { close });
     sc.add(crowd);
-    return hair && !hair.ready() ? hair : null;
   };
-  let shown: SeatLook | null = null, growing: ReturnType<typeof setTimeout> | null = null;
+  let shown: SeatLook | null = null, growing: ReturnType<typeof setTimeout> | null = null, gone = false;
   const set = (look: SeatLook) => {
     shown = look;
     if (growing !== null) clearTimeout(growing);
     growing = null;
-    const todo = draw(look, true);
-    /* the shell draws now; the strips replace it once grown (after this frame, so a pick never waits on them) */
-    if (todo) growing = setTimeout(() => { growing = null; todo.grow(); if (shown === look) draw(look, true); }, 50);
+    const ready = carminaHairReady(figs, look, true);
+    draw(look, ready);
+    /* the light version draws now; the full sculpt replaces it once made (after this frame, so a pick never waits) */
+    if (!ready) growing = setTimeout(() => { growing = null; if (shown === look) draw(look, true); }, 50);
   };
+  /* a large screen: the finer hair set, once it lands (a failure keeps the room's set: nothing to report) */
+  if (window.innerWidth > 600) loadCarminaHairSet(2048).then((s2) => { if (!gone) mats.bindHair(s2); }, () => undefined);
   const ctl = new OrbitControls(cam, canvas);
   ctl.enableDamping = true;
   ctl.enablePan = false;
-  /* pinch where you look: on the hair, it comes close (the strips are made for it) */
+  /* pinch where you look: on the hair, it comes close (the close-up's sculpt is made for it) */
   ctl.zoomToCursor = true;
   ctl.maxPolarAngle = Math.PI / 2.08;
   const size = (w: number, h: number) => { r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); };
@@ -109,10 +105,10 @@ export function createCarminaLookStage(canvas: HTMLCanvasElement, figs: CarminaF
     theme,
     dispose() {
       running = false;
+      gone = true;
       shown = null;
       if (growing !== null) clearTimeout(growing);
       if (crowd) disposeCarminaCrowd(crowd);
-      for (const m of stripMats) m.dispose();
       ctl.dispose(); frameGeo.dispose(); cushionGeo.dispose(); pm.dispose(); r.dispose();
     },
   };

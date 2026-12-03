@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * 💇 /dev/seat-plan-3d-lab?view=hair&fig=female|male — every hair style of the seat plan's guests, each head seen from the
- * front, three-quarters and the back (the way the owner's haircut references are laid out). The SHIPPED pieces draw it:
+ * 💇 /dev/seat-plan-3d-lab?view=hair&fig=female|male — every hair style of the seat plan's guests as the ROOM draws it
+ * (the sculpt's light version), each head seen from the front, three-quarters and the back. The SHIPPED pieces draw it:
  * `loadCarminaFigs` → `buildCarminaCrowd` with the room's own materials; one renderer, stills only. Dev only; writes nothing.
  * When every still is drawn the page sets `data-hair-lab="done"` (the shot script waits for it).
  */
@@ -10,9 +10,8 @@ import { useEffect, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { SEAT_HAIRS, SEAT_HAIR_OWN_FRINGE, SEAT_SKIN_UNDERTONES, bangsOf, defaultSeatLook, type SeatLook } from '@/lib/seat-plan-look';
-import { CARMINA_COLOUR, applyCarminaEnv, carminaTheme, makeCarminaMaterials } from '@/lib/seat-plan-carmina/materials';
-import { hairStripMeshes, lookHairStrips, makeHairStripMaterial } from '@/lib/seat-plan-carmina/hair-cards';
-import { buildCarminaCrowd, disposeCarminaCrowd, loadCarminaFigs } from '@/lib/seat-plan-carmina/figs';
+import { applyCarminaEnv, carminaTheme, makeCarminaMaterials } from '@/lib/seat-plan-carmina/materials';
+import { buildCarminaCrowd, carminaHair, disposeCarminaCrowd, loadCarminaFigs, lookHair } from '@/lib/seat-plan-carmina/figs';
 
 const VIEWS = [
   ['Front', 0],
@@ -95,10 +94,9 @@ export function HairLab({ fig }: { fig: 'female' | 'male' }) {
 }
 
 /**
- * 💇 /dev/seat-plan-3d-lab?view=cards&fig=female|male — every cut as the look sheet's close-up draws it: grown as strips
- * (`lookHairStrips`) over a darker shell, the same pieces and two strip materials the look stage uses; four sides. The
- * first row is Curtain flow as the room draws it (one shell), to compare. Dev only; writes nothing. Sets
- * `data-hair-lab="done"` when every still is drawn.
+ * 💇 /dev/seat-plan-3d-lab?view=cards&fig=female|male — every cut as the look sheet's close-up draws it: sculpted in full
+ * (`hair-sculpt.ts`), the same pieces and materials the look stage uses; four sides; plus a bangs pick. Dev only; writes
+ * nothing. Sets `data-hair-lab="done"` when every still is drawn.
  */
 const CARD_VIEWS = [
   ['Front', 0],
@@ -133,7 +131,6 @@ export function HairCardsLab({ fig }: { fig: 'female' | 'male' }) {
         fill.position.set(0.4, 0.6, 1);
         cam.add(fill);
         sc.add(cam);
-        const stripMats = [makeHairStripMaterial(CARMINA_COLOUR.hairSheen, 'solid'), makeHairStripMaterial(CARMINA_COLOUR.hairSheen, 'soft')] as const;
         const role = fig === 'female' ? 'guestw' : 'guestm';
         const skin = { u: SEAT_SKIN_UNDERTONES[0]!, d: 2 };
         const shoot = (long: boolean) => {
@@ -146,33 +143,23 @@ export function HairCardsLab({ fig }: { fig: 'female' | 'male' }) {
           });
         };
         const out: Array<{ name: string; note: string; shots: string[] }> = [];
-        if (fig === 'male') {
-          const shell = buildCarminaCrowd([new THREE.Matrix4()], [{ ...defaultSeatLook('guestm'), hair: 'Curtain flow', bangs: 'None', skin }], figs, mats);
-          sc.add(shell);
-          out.push({ name: 'Curtain flow · the room (one shell)', note: 'as every table draws it', shots: shoot(false) });
-          sc.remove(shell);
-          disposeCarminaCrowd(shell);
-        }
         const looks: SeatLook[] = SEAT_HAIRS[fig === 'female' ? 'w' : 'm'].map((hair) => ({ ...defaultSeatLook(role), hair, bangs: 'None', skin }));
         looks.push({ ...defaultSeatLook(role), hair: fig === 'female' ? 'Long straight' : 'Short crop', bangs: bangsOf(role)[fig === 'female' ? 2 : 1]![0], skin });
         for (const look of looks) {
-          const ls = lookHairStrips(look, figs);
-          const t0 = performance.now();
-          const geo = ls?.grow() ?? null;
+          const h = lookHair(look), t0 = performance.now();
+          const sculpt = carminaHair(figs, h.fig, h.name, h.bang, true);
           const ms = performance.now() - t0;
-          const grp = buildCarminaCrowd([new THREE.Matrix4()], [look], figs, mats, ls && geo ? (_l, ps) => ls.pieces(ps) : undefined);
-          if (ls && geo) for (const m of hairStripMeshes(geo, stripMats, ls.colour, ls.frame)) grp.add(m);
+          const grp = buildCarminaCrowd([new THREE.Matrix4()], [look], figs, mats, { close: true });
           sc.add(grp);
           const long = /Long|Half-up|Ponytail|Pigtails/.test(look.hair);
           out.push({
             name: `${look.hair}${look.bangs !== 'None' ? ` · ${look.bangs}` : ''}`,
-            note: geo ? `${(geo.index!.count / 3).toLocaleString('en-PH')} triangles, grown in ${Math.round(ms)} ms` : 'a shell (stubble)',
+            note: sculpt ? `${sculpt.tris.toLocaleString('en-PH')} triangles, sculpted in ${Math.round(ms)} ms, ${sculpt.finish}` : 'not sculpted',
             shots: shoot(long),
           });
           sc.remove(grp);
-          for (const c of grp.children) if (c instanceof THREE.InstancedMesh) c.dispose();
+          disposeCarminaCrowd(grp);
         }
-        for (const m of stripMats) m.dispose();
         r.dispose();
         if (live) setRows(out);
       })
@@ -182,7 +169,7 @@ export function HairCardsLab({ fig }: { fig: 'female' | 'male' }) {
     };
   }, [fig]);
   if (rows === 'failed') return <main className="p-4 text-sn-14">Couldn&rsquo;t load the figures.</main>;
-  if (!rows) return <main className="p-4 text-sn-14">Growing the hair…</main>;
+  if (!rows) return <main className="p-4 text-sn-14">Sculpting the hair…</main>;
   return (
     <main className="grid gap-3 p-3" data-hair-lab="done">
       {rows.map((row) => (

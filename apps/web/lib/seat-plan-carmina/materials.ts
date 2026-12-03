@@ -8,6 +8,7 @@
  * gown maker's. Client-only (it draws on a canvas); loaded only through the lazily-imported 3D room.
  */
 import * as THREE from 'three';
+import type { HairFinish } from './hair-sculpt';
 
 const TAU = Math.PI * 2;
 
@@ -23,7 +24,6 @@ export const CARMINA_COLOUR = {
   charger: '#EED08F',
   plate: '#FBF8F3',
   shade: '#1A120C',
-  hairSheen: '#B89A7A',
   white: '#FFFFFF',
   /* the light: day studio, or the evening room */
   keyDay: '#FFFFFF',
@@ -157,6 +157,144 @@ function blobTex() {
 /** Metres per linen weave tile. */
 export const LINEN_TILE = 0.07;
 
+/* ── hair (Fable's drawing, 3 Dec: `build-sessions/seat-hair/fable/HAIR_CARMINA_DESIGN.md` §3) ─────────────────────────
+   The hair set: two maps of tall strip textures, four rows (sleek · soft · textured · taper). Map A: R the strand's own
+   value, G its height (which strands a layer keeps), B its shade. Map B: RG a fine normal across the strands, B the
+   highlight's shift. And the baby-hair map for a hairline's wisps. One near-white set; the guest's colour tints it. */
+export type CarminaHairSet = { a: THREE.Texture; b: THREE.Texture; w: THREE.Texture; size: 1024 | 2048 };
+/** Served from apps/web/public/seat-plan/hair/ (fetched with the figures, never in a bundle). */
+export const CARMINA_HAIR_SET_URL = (size: 1024 | 2048) => ({ a: `/seat-plan/hair/hair_set_a_${size}.webp`, b: `/seat-plan/hair/hair_set_b_${size}.webp`, w: '/seat-plan/hair/hair_wisp_512.webp' });
+const hairSets: Partial<Record<1024 | 2048, Promise<CarminaHairSet>>> = {};
+/** Fetch a hair set once per page. A failed fetch rejects (and is retried next time): the room says so, never bald guests. */
+export function loadCarminaHairSet(size: 1024 | 2048): Promise<CarminaHairSet> {
+  let p = hairSets[size];
+  if (!p) {
+    const url = CARMINA_HAIR_SET_URL(size);
+    const img = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.decoding = 'async'; i.onload = () => ok(i); i.onerror = () => no(new Error(`hair set: ${src}`)); i.src = src; });
+    const tex = (i: HTMLImageElement) => {
+      const t = new THREE.Texture(i);
+      t.flipY = false; t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.colorSpace = THREE.NoColorSpace;
+      t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true;
+      return t;
+    };
+    p = Promise.all([img(url.a), img(url.b), img(url.w)]).then(([a, b, w]) => ({ a: tex(a), b: tex(b), w: tex(w), size }));
+    p.catch(() => { hairSets[size] = undefined; });
+    hairSets[size] = p;
+  }
+  return p;
+}
+
+/** The four finishes. s1/e1: the sharp white highlight · s2/e2: the wide one in the hair's own colour · nk: the strands'
+    fine normal · sv: the highlight's shift · refl: the studio softbox's reflection. */
+export const HAIR_FINISH: Readonly<Record<HairFinish, { rough: number; s1: number; e1: number; s2: number; e2: number; nk: number; sv: number; env: number; refl: number }>> = {
+  glass: { rough: 0.38, s1: 0.2, e1: 64, s2: 0.14, e2: 12, nk: 0.1, sv: 0.05, env: 0.2, refl: 0.016 },
+  soft: { rough: 0.48, s1: 0.11, e1: 40, s2: 0.13, e2: 10, nk: 0.16, sv: 0.09, env: 0.16, refl: 0.009 },
+  groomed: { rough: 0.46, s1: 0.1, e1: 44, s2: 0.12, e2: 10, nk: 0.16, sv: 0.08, env: 0.16, refl: 0.009 },
+  matte: { rough: 0.6, s1: 0.04, e1: 30, s2: 0.09, e2: 8, nk: 0.18, sv: 0.1, env: 0.16, refl: 0.003 },
+};
+type HairUni = { tHairA: { value: THREE.Texture | null }; tHairB: { value: THREE.Texture | null }; tWisp: { value: THREE.Texture | null } };
+const HAIR_VERT = 'attribute vec2 hairUV;\nattribute vec3 hairT;\nattribute vec4 hairP;\nvarying vec2 vHuv;\nvarying vec3 vHT;\nvarying vec4 vHP;\n';
+const hairVertex = (v: string) => HAIR_VERT + v.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vHuv = hairUV; vHP = hairP;
+      vec3 ht = hairT;
+      #ifdef USE_INSTANCING
+      ht = mat3(instanceMatrix) * ht;
+      #endif
+      vHT = normalize(mat3(modelViewMatrix) * ht);`);
+/** A finish: the sheets alpha-tested by the set's strand height (no alpha-to-coverage), lit along the strand. */
+function hairMaterial(tex: HairUni, fin: (typeof HAIR_FINISH)[HairFinish]) {
+  const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: fin.rough, specularIntensity: 0, envMapIntensity: fin.env, side: THREE.DoubleSide, alphaTest: 0.5 });
+  const uni = { ...tex, uS1: { value: fin.s1 }, uE1: { value: fin.e1 }, uS2: { value: fin.s2 }, uE2: { value: fin.e2 }, uNK: { value: fin.nk }, uSV: { value: fin.sv }, uRefl: { value: fin.refl / fin.env } };
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, uni);
+    sh.vertexShader = hairVertex(sh.vertexShader);
+    sh.fragmentShader = 'uniform sampler2D tHairA;\nuniform sampler2D tHairB;\nuniform float uS1, uE1, uS2, uE2, uNK, uSV, uRefl;\nvarying vec2 vHuv;\nvarying vec3 vHT;\nvarying vec4 vHP;\nvec3 hA; vec3 hB3; vec3 hN0; float hAO; float hPale;\n' + sh.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      /* how light the guest's hair colour is: a pale tint (blonde, grey) takes softer strand shading and a quieter highlight */
+      hPale = smoothstep(0.04, 0.26, dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)));
+      hA = texture2D(tHairA, vHuv).rgb; hB3 = texture2D(tHairB, vHuv).rgb;
+      /* which strands this layer keeps: the under layer all of them, the top layer only the highest; thinner at a hairline */
+      float hL = floor(vHP.x + 0.01), hNeat = step(0.2, fract(vHP.x)), hEdge = clamp(vHP.y, 0.0, 1.0);
+      float th = (hL < 0.5 ? 0.05 : hL < 1.5 ? 0.36 : 0.66) + vHP.y * 0.62;
+      float aw = max(fwidth(hA.g) * 0.75, 0.03) + hEdge * 0.12;
+      /* the under layer is solid down the strand's body (to its last tenth on a neat cut), and thins to wisps at a hairline */
+      float cov = hA.g + (hL < 0.5 ? 0.62 * (1.0 - smoothstep(mix(0.74, 0.88, hNeat), mix(0.8, 0.95, hNeat), vHP.w)) * (1.0 - hEdge) : 0.0);
+      diffuseColor.a = smoothstep(th - aw, th + aw, cov);
+      /* the loose top layers are seen from outside only: from under a lifted sheet (a quiff, a curtain) their strands read
+         as dark strings against the under layer's back, so only the under layer shows its back */
+      if (!gl_FrontFacing && hL > 0.5) diffuseColor.a = 0.0;
+      hAO = mix(1.0, hA.b, 0.6) * vHP.z * (gl_FrontFacing ? 1.0 : 0.72);
+      hAO = mix(hAO, 0.55 + 0.45 * hAO, hPale * 0.75);
+      /* the tint: one near-white set, any colour. Roots a little deeper; each strand its own value */
+      diffuseColor.rgb *= mix(mix(0.82, 0.9, hPale), mix(1.06, 1.0, hPale), hA.r) * mix(0.8, 1.0, smoothstep(0.0, 0.3, vHP.w));`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = clamp(roughnessFactor + (hB3.b - 0.5) * 0.08, 0.08, 1.0);')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      hN0 = normal;
+      vec3 hT = normalize(vHT - normal * dot(vHT, normal));
+      vec3 hBn = cross(normal, hT);
+      vec2 hN = hB3.rg * 2.0 - 1.0;
+      normal = normalize(normal + (hBn * hN.x + hT * hN.y) * uNK);`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      vec3 hV = normalize(vViewPosition);
+      /* quieter on a pale tint; and quiet at the root, where hair leaves the skin (no bright rim on a hairline or a part) */
+      float hQuiet = mix(1.0, 0.42, hPale) * mix(0.3, 1.0, smoothstep(0.0, 0.2, vHP.w));
+      #if NUM_DIR_LIGHTS > 0
+      /* two highlights along the strand: a sharp white one shifted to the tip, a wide one in the hair's own colour shifted to the root */
+      float hSh = (hB3.b - 0.5) * uSV;
+      vec3 hT1 = normalize(hT + normal * (0.07 + hSh * 0.5)), hT2 = normalize(hT + normal * (-0.16 + hSh * 1.6));
+      vec3 hTint = sqrt(diffuseColor.rgb) * vec3(1.12, 0.98, 0.84) + vec3(0.03, 0.02, 0.01);
+      float hD1, hD2, hW; vec3 hH;
+      #pragma unroll_loop_start
+      for ( int i = 0; i < NUM_DIR_LIGHTS; i ++ ) {
+        hH = normalize(directionalLights[ i ].direction + hV);
+        hD1 = dot(hT1, hH); hD2 = dot(hT2, hH);
+        hW = clamp(dot(normal, directionalLights[ i ].direction) * 0.7 + 0.3, 0.0, 1.0);
+        reflectedLight.directSpecular += hQuiet * directionalLights[ i ].color * hW * hAO * (uS1 * pow(sqrt(max(0.0, 1.0 - hD1 * hD1)), uE1) + uS2 * hTint * pow(sqrt(max(0.0, 1.0 - hD2 * hD2)), uE2));
+      }
+      #pragma unroll_loop_end
+      #endif
+      reflectedLight.directDiffuse *= mix(0.55, 1.0, hAO);
+      reflectedLight.indirectDiffuse *= hAO;
+      reflectedLight.indirectSpecular *= hAO * 0.22;
+      #ifdef USE_ENVMAP
+      /* the softbox, seen in the hair: read off the smooth sheet (not each strand), bent round the fibre, kept soft */
+      vec3 hNf = normalize(hN0 * 0.55 + normalize(hV - hT * dot(hV, hT)) * 0.45);
+      reflectedLight.indirectSpecular += max(getIBLRadiance(hV, hNf, 0.5) / max(envMapIntensity, 0.001) - 0.5, 0.0) * envMapIntensity * uRefl * hQuiet * hAO * mix(0.75, 1.0, hA.r);
+      #endif`);
+  };
+  m.customProgramCacheKey = () => 'sn-carmina-hair-set';
+  return m;
+}
+/** The fade's finish: blended into the skin by density, with the set's fine grain; baby hairs from the wisp map. Matt. */
+function fadeMaterial(tex: HairUni) {
+  const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.82, specularIntensity: 0, envMapIntensity: 0.16, side: THREE.DoubleSide, transparent: true, depthWrite: false });
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, { tHairA: tex.tHairA, tWisp: tex.tWisp });
+    sh.vertexShader = hairVertex(sh.vertexShader);
+    sh.fragmentShader = 'uniform sampler2D tHairA;\nuniform sampler2D tWisp;\nvarying vec2 vHuv;\nvarying vec3 vHT;\nvarying vec4 vHP;\nfloat fWisp; float fGrain;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      /* hairP.x: 2 = baby hairs (the wisp map), else a fade whose grain shows this much (0 a soft fade, 1 stubble) */
+      fWisp = step(1.5, vHP.x); fGrain = clamp(vHP.x, 0.0, 1.0) * (1.0 - fWisp);
+      vec3 fA = texture2D(tHairA, vHuv).rgb;
+      float fW = texture2D(tWisp, vHuv).g;
+      /* baby hairs; at a hairline a soft shade grows under them toward the body, so no skin shows between the first strands */
+      diffuseColor.a = fWisp > 0.5 ? clamp(vHP.y * max(fW * 1.7, (1.0 - step(2.5, vHP.x)) * 0.92 * smoothstep(0.46, 0.66, vHP.w)), 0.0, 0.94) : clamp(vHP.y * mix(0.88 + 0.26 * fA.g, 0.52 + 0.95 * fA.g, fGrain), 0.0, 1.0);
+      diffuseColor.rgb *= mix(mix(0.86, 1.0, fA.r), 0.9, fWisp) * vHP.z;`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      #if NUM_DIR_LIGHTS > 0
+      /* a faint sheen along the growth of short hair (a buzz catches the light across the head, never sparkles) */
+      vec3 fV = normalize(vViewPosition), fT = normalize(vHT - normal * dot(vHT, normal)), fH; float fD;
+      #pragma unroll_loop_start
+      for ( int i = 0; i < NUM_DIR_LIGHTS; i ++ ) {
+        fH = normalize(directionalLights[ i ].direction + fV); fD = dot(fT, fH);
+        reflectedLight.directSpecular += directionalLights[ i ].color * clamp(dot(normal, directionalLights[ i ].direction) * 0.7 + 0.3, 0.0, 1.0) * mix(0.012, 0.05, fGrain) * (0.5 + 0.5 * fA.g) * pow(sqrt(max(0.0, 1.0 - fD * fD)), 14.0);
+      }
+      #pragma unroll_loop_end
+      #endif`);
+  };
+  m.customProgramCacheKey = () => 'sn-carmina-hair-fade';
+  return m;
+}
+
 export type CarminaMaterials = ReturnType<typeof makeCarminaMaterials>;
 
 /** Every material of the room, made once per renderer (the textures are drawn once). */
@@ -179,67 +317,21 @@ export function makeCarminaMaterials(opts: { maxAniso: number; phone: boolean })
   const shade = new THREE.MeshBasicMaterial({ color: C.shade, transparent: true, vertexColors: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const blob = new THREE.MeshBasicMaterial({ color: C.shade, map: blobTex(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   const tulle = new THREE.MeshPhysicalMaterial({ color: C.white, roughness: 0.6, transparent: true, opacity: 0.38, side: THREE.DoubleSide, depthWrite: false, sheen: 0.5, sheenColor: new THREE.Color(C.white), envMapIntensity: 0.8 });
-  /* hair, the Carmina finish: real hair is LOCKS of fine strands combed out from the crown, not a painted shell. In the
-     shader, from the piece's own shape (no texture to load):
-       · locks: 16 clumps of uneven width round the crown, each split into ~3 smaller locks, combed in a gentle
-         curve (not straight spokes); each is shaded as a soft rounded bundle (its normal turns across it), with a soft dark
-         gap between clumps and its own small shift in tone;
-       · strands: two fine stripe layers along each lock, a little waviness;
-       · tips: each clump ends at its own length and comes to a point (`hairTip`, baked: 0 at the roots, 1 at the edge), so
-         a hairline and a fringe break into tapered locks instead of a cut rim (soft edges with MSAA: alpha to coverage);
-       · light: the two highlight bands real hair shows ALONG the strands (Kajiya-Kay: a sharp white one, a softer tinted
-         one lower), broken lock by lock; the round plastic highlight is damped. Darker at the roots. */
-  const hair = new THREE.MeshPhysicalMaterial({ color: C.white, roughness: 0.62, sheen: 0.35, sheenRoughness: 0.5, sheenColor: new THREE.Color(C.hairSheen), envMapIntensity: 0.55, side: THREE.DoubleSide, alphaTest: 0.5, alphaToCoverage: true });
-  hair.onBeforeCompile = (sh) => {
-    sh.vertexShader = 'attribute float hairTip;\nvarying vec3 vHP;\nvarying float vTip;\nvarying vec3 vHT;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-\tvHP = position; vTip = hairTip;
-\tvec3 hd = position - vec3(0.0, 1.38, 0.0);
-\tvec3 ht = hd - objectNormal * dot(hd, objectNormal);
-\tht = dot(ht, ht) < 1e-8 ? vec3(0.0, -1.0, 0.0) : ht;
-\t#ifdef USE_INSTANCING
-\tht = mat3(instanceMatrix) * ht;
-\t#endif
-\tvHT = normalize(mat3(modelViewMatrix) * ht);`);
-    sh.fragmentShader = 'varying vec3 vHP;\nvarying float vTip;\nvarying vec3 vHT;\nfloat hairHash(float n) { return fract(sin(n * 127.1) * 43758.5453); }\n' + sh.fragmentShader
-      .replace('#include <color_fragment>', `#include <color_fragment>
-\tvec3 hp = vHP - vec3(0.0, 1.38, 0.03);
-\tfloat along = length(hp), a0 = atan(hp.x, hp.z);
-\tfloat ang = a0 + sin(along * 18.0 + a0 * 2.0) * 0.09 + sin(along * 31.0 - a0 * 5.0) * 0.04;
-\tfloat lk = ang * 16.0 / 6.2831853 + 0.3 * sin(ang * 5.0 + 1.3), lockId = floor(lk), u = fract(lk);
-\tfloat lk2 = ang * 48.0 / 6.2831853 + 0.4 * sin(ang * 11.0), u2 = fract(lk2);
-\tfloat r1 = hairHash(lockId), r2 = hairHash(lockId + 31.7), r3 = hairHash(floor(lk2) + 7.3);
-\tfloat fine = 0.5 + 0.5 * sin(ang * 600.0 + r3 * 6.0), fine2 = 0.5 + 0.5 * sin(ang * 1300.0 + along * 40.0);
-\tfloat strand = 0.55 * fine + 0.45 * fine2;
-\tfloat gap = mix(1.0, smoothstep(0.0, 0.12, u) * smoothstep(1.0, 0.88, u), 0.6) * mix(1.0, smoothstep(0.0, 0.25, u2) * smoothstep(1.0, 0.75, u2), 0.35);
-\tdiffuseColor.rgb *= mix(0.7, 1.0, gap) * mix(0.9, 1.06, strand) * mix(0.93, 1.07, r1) * mix(0.75, 1.0, smoothstep(0.02, 0.15, along));
-\tfloat keep = 0.7 + 0.25 * r2 - 0.55 * abs(u - 0.5) - 0.08 * abs(u2 - 0.5);
-\tdiffuseColor.a = clamp(0.5 + (keep - vTip) * 5.0, 0.0, 1.0);`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = mix(0.7, 0.55, strand);')
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-\tvec3 hT = normalize(vHT - normal * dot(vHT, normal));
-\tvec3 hB = normalize(cross(normal, hT));
-\tnormal = normalize(normal + hB * ((u - 0.5) * 0.55 + (u2 - 0.5) * 0.25 + (fine - 0.5) * 0.12));`)
-      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-\t#if NUM_DIR_LIGHTS > 0
-\tvec3 hV = normalize(vViewPosition);
-\tfloat hShift = (r1 - 0.5) * 0.25 + (r3 - 0.5) * 0.12 + (fine - 0.5) * 0.08;
-\tvec3 hT1 = normalize(hT + normal * (hShift + 0.1)), hT2 = normalize(hT + normal * (hShift - 0.15));
-\tvec3 hTint = diffuseColor.rgb * vec3(3.4, 2.9, 2.4) + vec3(0.06, 0.04, 0.02);
-\tfloat hD1, hD2, hWrap;
-\tvec3 hH;
-\t#pragma unroll_loop_start
-\tfor ( int i = 0; i < NUM_DIR_LIGHTS; i ++ ) {
-\t\thH = normalize(directionalLights[ i ].direction + hV);
-\t\thD1 = dot(hT1, hH); hD2 = dot(hT2, hH);
-\t\thWrap = clamp(dot(normal, directionalLights[ i ].direction) * 0.6 + 0.4, 0.0, 1.0);
-\t\treflectedLight.directSpecular += directionalLights[ i ].color * hWrap * gap * (0.6 + 0.4 * strand) * (0.28 * pow(sqrt(max(0.0, 1.0 - hD1 * hD1)), 90.0) + 0.22 * hTint * pow(sqrt(max(0.0, 1.0 - hD2 * hD2)), 22.0));
-\t}
-\t#pragma unroll_loop_end
-\t#endif`);
-  };
-  /* a fade's stubble: hair too short to have locks, a matte tone over the skin */
+  /* a fade's stubble, kept as a fallback: a matte tone over the skin */
   const stubble = new THREE.MeshPhysicalMaterial({ color: C.white, roughness: 0.85, envMapIntensity: 0.4 });
-  hair.customProgramCacheKey = () => 'sn-carmina-hair-locks';
+  /* the sculpted hair (Fable's drawing, 3 Dec): one material per finish, one blended for fades and baby hairs; the hair
+     set's textures arrive with the figures (`bindHair`) */
+  const hairUni = { tHairA: { value: null as THREE.Texture | null }, tHairB: { value: null as THREE.Texture | null }, tWisp: { value: null as THREE.Texture | null } };
+  const hairFinish = Object.fromEntries((Object.keys(HAIR_FINISH) as HairFinish[]).map((k) => [k, hairMaterial(hairUni, HAIR_FINISH[k])])) as Record<HairFinish, THREE.MeshPhysicalMaterial>;
+  const hairFade = fadeMaterial(hairUni);
+  let hairBound: CarminaHairSet | null = null;
+  /** Point every hair material at a hair set; a larger set, once it lands, replaces a smaller one (never the reverse). */
+  const bindHair = (set: CarminaHairSet) => {
+    if (hairBound && (hairBound === set || hairBound.size > set.size)) return;
+    hairBound = set;
+    for (const t of [set.a, set.b, set.w]) if (t.anisotropy !== A) { t.anisotropy = A; t.needsUpdate = true; }
+    hairUni.tHairA.value = set.a; hairUni.tHairB.value = set.b; hairUni.tWisp.value = set.w;
+  };
   const outfits = new Map<string, THREE.MeshPhysicalMaterial>();
   /** One material per baked outfit (its own roughness, fixed colours), one shader for all: each vertex's zone picks its tint. */
   const outfit = (key: string, src: { rough: number; emb?: boolean; f1: string; shoe: string }) => {
@@ -259,20 +351,8 @@ export function makeCarminaMaterials(opts: { maxAniso: number; phone: boolean })
     outfits.set(key, m);
     return m;
   };
-  /* under the close-up's hair strips: the hair's own colour and polish as one smooth surface, so where the strips part
-     the head reads as more combed hair (no darker patches, no grey streaks of the shell's own locks) */
-  const hairBase = new THREE.MeshPhysicalMaterial({ color: C.white, roughness: 0.4, specularIntensity: 0.55, envMapIntensity: 0.18, alphaTest: 0.5, alphaToCoverage: true });
-  /* its edge thins into the skin over the cap's baked tip (`hairTip`: 0 at the roots, 1 at the edge), finely broken, as a
-     barber's taper does: never a hard rim */
-  hairBase.onBeforeCompile = (sh) => {
-    sh.vertexShader = 'attribute float hairTip;\nvarying float vTip;\nvarying vec3 vBP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvTip = hairTip; vBP = position;');
-    sh.fragmentShader = 'varying float vTip;\nvarying vec3 vBP;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-\tfloat grain = fract(sin(dot(floor(vBP * 900.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
-\tdiffuseColor.a = 1.0 - smoothstep(0.45, 1.0, vTip + (grain - 0.5) * 0.25);`);
-  };
-  hairBase.customProgramCacheKey = () => 'sn-carmina-hair-base';
-  const all = [cloth, satin, gold, wood, cushion, charger, plate, glass, floor, tulle, hair, stubble, hairBase];
-  return { cloth, satin, gold, wood, cushion, charger, plate, glass, floor, shade, blob, tulle, hair, stubble, hairBase, outfit, outfits, all, linen: LINEN };
+  const all = [cloth, satin, gold, wood, cushion, charger, plate, glass, floor, tulle, stubble, ...Object.values(hairFinish), hairFade];
+  return { cloth, satin, gold, wood, cushion, charger, plate, glass, floor, shade, blob, tulle, stubble, hairFinish, hairFade, bindHair, outfit, outfits, all, linen: LINEN };
 }
 
 /** The white shirt zone of the bake (lib/seat-plan-look `SEAT_SHIRT`). */

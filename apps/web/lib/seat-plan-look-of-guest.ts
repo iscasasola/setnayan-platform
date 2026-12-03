@@ -14,6 +14,7 @@
  */
 import { guestOutfitOf, seatPlanOutfitOf, type GuestOutfit, type GuestOutfitPerson } from './guest-outfit';
 import type { GuestAttire, GuestRole } from './guests';
+import { logQueryError } from './supabase/error-detect';
 import type { RolePalette } from './mood-board';
 import type { RoleNames } from './role-names';
 import { defaultSeatLook, sanitizeSeatLook, seatLookRoleOf, type SeatDressCode, type SeatLook, type SeatLookRole } from './seat-plan-look';
@@ -87,13 +88,17 @@ export async function fetchSeatLooks(
   try {
     const q = (client as SeatLookReader).from('guests').select('guest_id, seat_look').eq('event_id', eventId);
     const { data, error } = await (guestId ? q.eq('guest_id', guestId) : q);
-    if (error || !Array.isArray(data)) return { measured: false, byGuest: new Map() };
+    if (error || !Array.isArray(data)) {
+      logQueryError('fetchSeatLooks', error, { event_id: eventId });
+      return { measured: false, byGuest: new Map() };
+    }
     const byGuest = new Map<string, unknown>();
     for (const r of data as Array<{ guest_id?: unknown; seat_look?: unknown }>) {
       if (typeof r.guest_id === 'string' && r.seat_look != null) byGuest.set(r.guest_id, r.seat_look);
     }
     return { measured: true, byGuest };
-  } catch {
+  } catch (err) {
+    logQueryError('fetchSeatLooks', err, { event_id: eventId });
     return { measured: false, byGuest: new Map() };
   }
 }

@@ -114,7 +114,7 @@ export function LabScheduleChapters({
         notes={{}}
         announce={null}
         panels={{
-          'event-day': <ScheduleLabClient bare frame="line" toolsSlot={SCHEDULE_TOOLS_SLOT} noRequests={defaults} />,
+          'event-day': <ScheduleLabClient bare frame="line" toolsSlot={SCHEDULE_TOOLS_SLOT} noRequests={defaults || empty} />,
           preparation: (
             <>
               <PlanningChapters />

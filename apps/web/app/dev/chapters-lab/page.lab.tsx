@@ -55,6 +55,8 @@ export default async function ChaptersLabPage({
         />
       </section>
 
+      {/* An event with no chapters has no moments, so the run-of-show sample is not drawn (frame 8: no sample rows). */}
+      {q.empty === '1' ? null : (
       <section data-lab="moment-tasks" className="flex flex-col gap-2 border-t border-ink/10 pt-6">
         <h2 className="text-[17px] font-semibold">One moment, tasks at once</h2>
         <p className="text-[13px] text-ink/60">
@@ -72,7 +74,7 @@ export default async function ChaptersLabPage({
           ))}
         </ul>
         <p data-task-places="" className="text-[13px] text-ink/60">
-          {new Set(tasks.map((t) => taskPlace(t, LAB_MOMENT, chapter))).size} places at once.
+          {tasks.length} tasks across {new Set(tasks.map((t) => taskPlace(t, LAB_MOMENT, chapter))).size} places.
         </p>
         {clashes.length > 0 ? (
           <p role="alert" data-task-clash="" className="text-[13px] font-semibold text-danger-700">
@@ -84,6 +86,7 @@ export default async function ChaptersLabPage({
           </p>
         )}
       </section>
+      )}
     </main>
   );
 }

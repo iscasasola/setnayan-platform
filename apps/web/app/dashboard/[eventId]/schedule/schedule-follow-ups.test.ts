@@ -9,7 +9,9 @@
  *   4 · a Planning Stage step opens beside the list on a desktop: the next one by itself, no amount carried;
  *   5 · Planning Stage's Everything · To do is in the ONE dropdown: the same choices, the same result, `filter=todo` kept;
  *   6 · on a desktop View as is the labelled pill "Everyone ▾" — the same control, a dropdown that opens its list;
- *   7 · an event with no chapters says so with one main action — no hint text, no "Needs you" with nowhere to go.
+ *   7 · an event with no chapters says so with one main action — no hint text, no "Needs you" with nowhere to go;
+ *   8 · with no chapters there are no moments, so no overlap block ("N places", "two places at once") is drawn — the
+ *       lab's `?empty=1` draws none and Needs you there waits on nothing; the real page never draws a sample one.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -179,4 +181,18 @@ test('7 · an event with no chapters: the fact, one main action, no hint', () =>
   // A phone's day keeps its own "+ Add a chapter": the next chapter the desktop opens by itself never puts its thumb row there.
   assert.match(host, /phoneHidden=\{!picked\}/);
   assert.match(host, /picked=\{Boolean\(pickedId\)\}/);
+});
+
+test('8 · with no chapters, the overlap block is absent and nothing is waiting', () => {
+  // The lab page reaches `server-only` through the host, so it cannot render here; the claim lives in its wiring.
+  const lab = code('../../../dev/chapters-lab/page.lab.tsx');
+  const at = lab.indexOf('<section data-lab="moment-tasks"');
+  assert.ok(at > 0, 'the lab lost its run-of-show sample — this guard no longer tests anything');
+  assert.match(lab.slice(0, at), /\{q\.empty === '1' \? null : \(\s*$/, 'an event with no chapters (`?empty=1`) still draws the overlap block');
+  assert.match(lab, /\{tasks\.length\} tasks across \{new Set\(/, 'the sample’s place count no longer reads "N tasks across N places"');
+  assert.doesNotMatch(lab, /\} places at once\./, '"N places at once." beside "No one is in two places at once." contradicts itself');
+  assert.match(code('../../../dev/chapters-lab/lab-schedule-chapters.tsx'), /noRequests=\{defaults \|\| empty\}/, 'the empty event still carries the sample supplier requests ("5 need you")');
+  for (const f of ['day-rail.tsx', 'schedule-one-line.tsx', 'chapters-host.tsx', 'schedule-people.tsx']) {
+    assert.doesNotMatch(code(`_components/${f}`), /data-task-places|\} places at once\./, `${f} draws a sample overlap block`);
+  }
 });

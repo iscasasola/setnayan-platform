@@ -131,3 +131,30 @@ export function capHeightPx(font: OtFont, fontSize: number): number {
   if (typeof cap === 'number' && cap > 0) return (cap / upm) * fontSize;
   return 0.7 * fontSize;
 }
+
+/**
+ * A glyph's commands → SVG path data, written here rather than with
+ * opentype's `toPathData(2)`. The ONE safe writer: the print engine and the photo mark's server painter both use it.
+ *
+ * 🪤 MEASURED 2026-09-25: `toPathData(2)` emits "NaN" for some glyphs at some
+ * positions (Cardo "m" at x = 27.75, 6.4 pt — the commands themselves are all
+ * finite). pdf-lib then throws on the whole path, and an SVG renderer silently
+ * drops the letter: "Ceremony" printed as "Cere ony". A non-finite coordinate
+ * here drops the glyph rather than the card.
+ */
+type Cmd = { type: string; x?: number; y?: number; x1?: number; y1?: number; x2?: number; y2?: number };
+export function pathData(commands: readonly Cmd[]): string {
+  const r = (v: number | undefined) => (typeof v === 'number' && Number.isFinite(v) ? String(Math.round(v * 100) / 100) : null);
+  const out: string[] = [];
+  for (const c of commands) {
+    let seg: Array<string | null>;
+    if (c.type === 'M' || c.type === 'L') seg = [r(c.x), r(c.y)];
+    else if (c.type === 'Q') seg = [r(c.x1), r(c.y1), r(c.x), r(c.y)];
+    else if (c.type === 'C') seg = [r(c.x1), r(c.y1), r(c.x2), r(c.y2), r(c.x), r(c.y)];
+    else if (c.type === 'Z') seg = [];
+    else continue;
+    if (seg.some((v) => v === null)) return '';
+    out.push(c.type + seg.join(' '));
+  }
+  return out.join('');
+}

@@ -22,7 +22,8 @@
 import path from 'node:path';
 import { readFileSync } from 'node:fs';
 import sharp from 'sharp';
-import { parse as parseFont, type Font as OtFont } from 'opentype.js';
+import { parse as parseFont, type Font as OtFont, type Path as OtPath } from 'opentype.js';
+import { pathData } from './glyph-path';
 import {
   MARK_COIN_FACE,
   MARK_FACE,
@@ -35,7 +36,10 @@ import {
   QR_INK,
   QR_QUIET,
   QR_TILE,
-  ROW_LOGO_GOLD,
+  GHOST_OPACITY,
+  GHOST_SHADOW,
+  GLOW_INK,
+  ROW_INK,
   ROW_SHADOW,
   SY_BOX_UNITS,
   SY_PATH,
@@ -146,14 +150,19 @@ function coinSvg(id: string, cx: number, cy: number, d: number, logoPng: Buffer 
   ].join('');
 }
 
+// 🪤 Path data via `pathData` (lib/glyph-path.ts), never opentype's `toPathData`: it writes "NaN" for some finite
+// coordinates (Jost at 22 px: about 1 x-position in 150) and librsvg stops drawing the path there — the mark's address
+// came out as "setnayan.c".
+const outline = (p: OtPath): string => pathData(p.commands);
+
 function linePath(line: { text: string; font: MarkFont; px: number; x: number; y: number; tracking: number }): string {
   const face = faceFor(line.font);
   const baseline = line.y + (face.ascender / face.unitsPerEm) * line.px;
-  if (!line.tracking) return face.getPath(line.text, line.x, baseline, line.px).toPathData(2);
+  if (!line.tracking) return outline(face.getPath(line.text, line.x, baseline, line.px));
   const parts: string[] = [];
   let x = line.x;
   for (const ch of line.text) {
-    parts.push(face.getPath(ch, x, baseline, line.px).toPathData(2));
+    parts.push(outline(face.getPath(ch, x, baseline, line.px)));
     x += face.getAdvanceWidth(ch, line.px) + line.tracking;
   }
   return parts.join(' ');
@@ -172,30 +181,38 @@ function shadowFilter(id: string, blur: number, dy: number, rgba: string): strin
 }
 
 /**
- * 🔏 THE SUPPLIER ROW as an SVG overlay (owner-approved 2026-11-15) — the same drawing as `paintRow` in
- * `photo-mark-canvas.ts`: the fade, the flat gold logo, SETNAYAN over the address (opentype outlines), the shop's logo
- * in a plain circle, the QR on its light tile (shadow on the tile only; the modules are one crisp path).
+ * 🔏 THE SUPPLIER MARK as an SVG overlay — the ghost and the credit (owner 2026-12-03), the same drawing as `paintRow`
+ * in `photo-mark-canvas.ts`: the shop's logo centred and see-through, the glow, the white logo + SETNAYAN over the
+ * address (opentype outlines), the QR on its light tile (shadow on the tile only; the modules are one crisp path).
  */
 function rowOverlaySvg(W: number, H: number, l: RowLayout, logoPng: Buffer | null): string {
   const S = l.safe.size;
   const f = l.fade;
-  const fadeStops =
-    l.fadeKind === 'row'
-      ? `${rgbaStop(0, 'rgba(0,0,0,0)')}${rgbaStop(0.45, 'rgba(0,0,0,.32)')}${rgbaStop(1, 'rgba(0,0,0,.62)')}`
-      : `${rgbaStop(0, 'rgba(0,0,0,0)')}${rgbaStop(1, 'rgba(0,0,0,.6)')}`;
   const defs: string[] = [
-    `<linearGradient id="fd" gradientUnits="userSpaceOnUse" x1="0" y1="${n(f.top)}" x2="0" y2="${n(f.top + f.height)}">${fadeStops}</linearGradient>`,
+    l.fadeKind === 'glow'
+      ? `<radialGradient id="fd" cx="0.5" cy="0.5" r="0.5">${rgbaStop(0, GLOW_INK)}${rgbaStop(1, 'rgba(0,0,0,0)')}</radialGradient>`
+      : `<linearGradient id="fd" gradientUnits="userSpaceOnUse" x1="0" y1="${n(f.top)}" x2="0" y2="${n(f.top + f.height)}">${rgbaStop(0, 'rgba(0,0,0,0)')}${rgbaStop(1, 'rgba(0,0,0,.6)')}</linearGradient>`,
     shadowFilter('sh', l.shadow.blur, l.shadow.offsetY, ROW_SHADOW),
-    shadowFilter('sc', Math.max(2, 0.008 * S), 0, 'rgba(0,0,0,.4)'),
+    shadowFilter('sg', Math.max(2, 0.006 * S), 0, GHOST_SHADOW),
     shadowFilter('sq', Math.max(2, 0.008 * S), 0, 'rgba(0,0,0,.35)'),
   ];
-  const body: string[] = [`<rect x="${n(f.left)}" y="${n(f.top)}" width="${n(f.width)}" height="${n(f.height)}" fill="url(#fd)"/>`];
+  const body: string[] = [];
+  // 1 · the shop's logo, centred, see-through: the shadow is inside the group, so it fades with the logo.
+  if (l.ghost && logoPng) {
+    const { cx, cy, size } = l.ghost;
+    body.push(
+      `<g opacity="${GHOST_OPACITY}"><image filter="url(#sg)" x="${n(cx - size / 2)}" y="${n(cy - size / 2)}" width="${n(size)}" height="${n(size)}" href="data:image/png;base64,${logoPng.toString('base64')}"/></g>`,
+    );
+  }
+  // 2 · the backdrop.
+  body.push(`<rect x="${n(f.left)}" y="${n(f.top)}" width="${n(f.width)}" height="${n(f.height)}" fill="url(#fd)"/>`);
+  // 3 · the credit.
   const ink: string[] = [];
   if (l.logo) {
     const box = l.logo.size;
     const k = box / SY_BOX_UNITS;
     ink.push(
-      `<path d="${SY_PATH}" fill="${ROW_LOGO_GOLD}" transform="translate(${n(l.logo.cx - box / 2)} ${n(l.logo.cy - box / 2)}) scale(${k}) translate(0 ${SY_BOX_UNITS}) scale(1.3333333 -1.3333333)"/>`,
+      `<path d="${SY_PATH}" fill="${ROW_INK}" transform="translate(${n(l.logo.cx - box / 2)} ${n(l.logo.cy - box / 2)}) scale(${k}) translate(0 ${SY_BOX_UNITS}) scale(1.3333333 -1.3333333)"/>`,
     );
   }
   for (const line of [l.word, l.address]) {
@@ -204,19 +221,7 @@ function rowOverlaySvg(W: number, H: number, l: RowLayout, logoPng: Buffer | nul
     ink.push(`<path d="${linePath(line)}" ${m ? fillAttr(line.color) : `fill="${line.color}"`}/>`);
   }
   body.push(`<g filter="url(#sh)">${ink.join('')}</g>`);
-  if (l.coin) {
-    const { cx, cy, d } = l.coin;
-    const r = d / 2;
-    const ir = r - Math.max(1, 0.04 * d);
-    const s2 = d * 0.96;
-    defs.push(`<clipPath id="cc"><circle cx="${n(cx)}" cy="${n(cy)}" r="${n(ir)}"/></clipPath>`);
-    body.push(`<circle cx="${n(cx)}" cy="${n(cy)}" r="${n(r)}" fill="${QR_TILE}" filter="url(#sc)"/>`);
-    if (logoPng) {
-      body.push(
-        `<image clip-path="url(#cc)" x="${n(cx - s2 / 2)}" y="${n(cy - s2 / 2)}" width="${n(s2)}" height="${n(s2)}" href="data:image/png;base64,${logoPng.toString('base64')}"/>`,
-      );
-    }
-  }
+  // 4 · the QR.
   if (l.qr) {
     const { x0, y0, unit, side, modules } = l.qr;
     body.push(`<rect x="${x0}" y="${y0}" width="${side}" height="${side}" rx="${n(Math.max(2, unit * 1.5))}" fill="${QR_TILE}" filter="url(#sq)"/>`);
@@ -290,11 +295,52 @@ export async function markPhotoBytes(
   return { bytes, width: W, height: H, layout };
 }
 
-/** The shop's logo as a 256×256 PNG for the coin (contain on transparent), or null when it cannot be read. */
-export async function logoCoinPng(bytes: Uint8Array | Buffer, logoRef?: string | null): Promise<Buffer | null> {
+/**
+ * The shop's logo as the GHOST (owner 2026-12-03): a white silhouette on transparent, so it lies see-through on any
+ * photo the way the owner's reference does. A logo with its own transparency keeps that shape; a logo on a plain
+ * background (most JPGs) has the background keyed out — the colour sampled round its edge — and keeps its ink.
+ * Pure, on raw RGBA, exported for the guard.
+ */
+export function ghostSilhouette(rgba: Uint8Array, w: number, h: number): Uint8Array {
+  const at = (x: number, y: number) => (y * w + x) * 4;
+  const edge: number[] = [];
+  for (let x = 0; x < w; x += 1) edge.push(at(x, 0), at(x, h - 1));
+  for (let y = 1; y < h - 1; y += 1) edge.push(at(0, y), at(w - 1, y));
+  const clear = edge.filter((i) => rgba[i + 3]! < 200).length;
+  const useAlpha = clear * 2 > edge.length;
+  const bg = [0, 0, 0];
+  let seen = 0;
+  if (!useAlpha) {
+    for (const i of edge) {
+      if (rgba[i + 3]! < 200) continue;
+      bg[0] += rgba[i]!;
+      bg[1] += rgba[i + 1]!;
+      bg[2] += rgba[i + 2]!;
+      seen += 1;
+    }
+    for (let k = 0; k < 3; k += 1) bg[k] = seen ? bg[k]! / seen : 255;
+  }
+  const out = new Uint8Array(w * h * 4);
+  for (let i = 0; i < rgba.length; i += 4) {
+    const a = rgba[i + 3]! / 255;
+    let keep = a;
+    if (!useAlpha) {
+      const dist = Math.hypot(rgba[i]! - bg[0]!, rgba[i + 1]! - bg[1]!, rgba[i + 2]! - bg[2]!) / 441.7;
+      const t = Math.min(1, Math.max(0, (dist - 0.06) / 0.28));
+      keep = t * t * (3 - 2 * t) * a;
+    }
+    out[i] = 255;
+    out[i + 1] = 255;
+    out[i + 2] = 255;
+    out[i + 3] = Math.round(keep * 255);
+  }
+  return out;
+}
+
+/** The shop's logo as a 256×256 white see-through ghost PNG (contain on transparent), or null when it cannot be read. */
+export async function shopLogoMarkPng(bytes: Uint8Array | Buffer, logoRef?: string | null): Promise<Buffer | null> {
   try {
-    // A logo framed in the Frame step (its circle) is the coin: crop to that
-    // framing first (Photo Frame Template: "the coin is this framing").
+    // A logo framed in the Frame step (its circle) is cropped to that framing first (Photo Frame Template).
     const { framingFromRef, frameRect } = await import('./photo-frame');
     const f = framingFromRef(logoRef);
     let img = sharp(bytes).rotate();
@@ -310,7 +356,14 @@ export async function logoCoinPng(bytes: Uint8Array | Buffer, logoRef?: string |
         img = sharp(await img.toBuffer()).extract({ left, top, width: side, height: side });
       }
     }
-    return await img
+    // Key at a working size (the ghost is drawn at most ~40 % of a photo's short side), then contain in 256.
+    const { data, info } = await img
+      .resize(512, 512, { fit: 'inside', withoutEnlargement: true })
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    const ghost = ghostSilhouette(new Uint8Array(data.buffer, data.byteOffset, data.byteLength), info.width, info.height);
+    return await sharp(Buffer.from(ghost), { raw: { width: info.width, height: info.height, channels: 4 } })
       .resize(256, 256, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
       .png()
       .toBuffer();

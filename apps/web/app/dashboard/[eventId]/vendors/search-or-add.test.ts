@@ -52,8 +52,11 @@ test('every search ends with the Add — "Add “…” yourself", into the ship
 });
 
 test('the empty line points at the Add row, not the marketplace', () => {
-  assert.match(GRID, /Nobody called “\$\{query\}” yet\./);
-  assert.doesNotMatch(GRID, /try the whole marketplace|See all results|From the whole marketplace/);
+  // The words live in the one copy source (`findGridEmptyWords`); the grid draws them and nothing else.
+  assert.match(GRID, /\{findGridEmptyWords\(query\)\}/);
+  const words = stripComments(readFileSync(join(HERE, '../../../../lib/supplier-find-empty.ts'), 'utf8'));
+  assert.match(words, /Nobody called “\$\{q\}” yet\./);
+  for (const src of [GRID, words]) assert.doesNotMatch(src, /try the whole marketplace|See all results|From the whole marketplace/);
 });
 
 test('the row draws its words and adds the typed name', async () => {

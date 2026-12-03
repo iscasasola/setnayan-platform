@@ -30,7 +30,7 @@ import { SetnayanGiftLine } from '@/app/_components/setnayan-gift-line';
 import { saveVendorToPicks } from '@/app/(shell)/explore/actions';
 import { mallPrice } from '@/lib/mall-card';
 import { PRICE_ON_REQUEST } from '@/lib/bench-service-card';
-import { LIST_ADDED_EVENT, addYourselfWords, findCountWords, type FindGridItem, type FindGridRead, type FindScopeTile } from '@/lib/find-grid';
+import { LIST_ADDED_EVENT, addYourselfWords, findCountWords, findSearchPlaceholder, type FindGridItem, type FindGridRead, type FindScopeTile } from '@/lib/find-grid';
 import { goToBuildTab } from '@/lib/budget-build';
 import { SUPPLIERS_MODE_TAB } from '@/lib/suppliers-shell';
 import { findGridEmptyWords } from '@/lib/supplier-find-empty';
@@ -121,7 +121,7 @@ export function FindGrid({
   return (
     <div data-find-grid="" className="space-y-3">
       <SearchBox
-        placeholder={tileLabel ? `Search ${tileLabel.toLowerCase()} or a name` : 'Search suppliers or a name'}
+        placeholder={findSearchPlaceholder(tileLabel)}
         defaultValue={query}
         keep={keepWithout('q')}
         data="find-grid"
@@ -218,8 +218,8 @@ export function FindGrid({
         <button
           type="button"
           className="sn-frame sn-row flex w-full items-center gap-3 px-4 py-3 text-left"
-          data-find-add-yourself=""
           data-tour="suppliers-add-own"
+          data-find-add-yourself=""
           onClick={() => setWalk(true)}
         >
           <UserPlus className="h-5 w-5 shrink-0 text-ink/70" strokeWidth={1.75} aria-hidden />

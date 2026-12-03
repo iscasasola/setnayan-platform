@@ -101,3 +101,16 @@ export function addYourselfWords(query: string): string {
   const q = query.trim();
   return q ? `Add “${q}” yourself` : 'Add a supplier yourself';
 }
+
+/** The room a search placeholder has on a 320 px phone (`the-search-words-fit-a-phone`: 235 px ÷ 7.39 px). */
+export const FIND_SEARCH_ROOM = 31;
+
+/** Find's search words: the category's own when they fit a 320 px phone, else the short line — never cut. */
+export function findSearchPlaceholder(tileLabel: string | null): string {
+  const all = 'Search suppliers or a name';
+  if (!tileLabel) return all;
+  const own = `Search ${tileLabel.toLowerCase()} or a name`;
+  if (own.length <= FIND_SEARCH_ROOM) return own;
+  const short = `Search ${tileLabel.toLowerCase()}`;
+  return short.length <= FIND_SEARCH_ROOM ? short : all;
+}

@@ -4,6 +4,8 @@ import { createContext, useContext, type ReactNode } from 'react';
 import type { Chapter, TaskRow } from '@/lib/schedule-chapters';
 import type { ChapterMoment } from './chapters-host';
 import type { ViewAsInput, ViewLens } from '@/lib/schedule-view-as';
+import type { PlanFilterCounts, PlanningFilter } from '@/lib/schedule-plan-filter';
+import type { PlanningStep } from '@/lib/planning-step';
 
 /**
  * 📖 The Schedule page's chapters, as the rail and the frame's dropdown read them (`chapters-host.tsx` provides it).
@@ -74,6 +76,18 @@ export type ChaptersApi = {
   addToChapter: (vendorId: string, chapterId: string) => void;
   /** 📱 "N need you ›" on a phone: the Needs you list in a sheet (a desktop shows it in the people column). */
   openNeeds: () => void;
+  /**
+   * ✅ PLANNING STAGE'S FILTER IN THE ONE DROPDOWN (follow-ups, owner 3 Dec 2026, drawing frame 3): Everything · To do,
+   * held here so the dropdown sets it and the agenda (`PlanningFilterFrame`) draws it. `filter=todo` stays in the address.
+   */
+  planFilter: PlanningFilter;
+  setPlanFilter: (f: PlanningFilter) => void;
+  /** The agenda's figures and steps, handed up by the agenda once it is drawn; null = no agenda on the page. */
+  planning: { counts: PlanFilterCounts; steps: readonly PlanningStep[] } | null;
+  setPlanning: (p: { counts: PlanFilterCounts; steps: readonly PlanningStep[] } | null) => void;
+  /** 🗓 A step opened in the desktop's middle pane (drawing frame 7) — tapped, else the next one by itself. */
+  stepShownId: string | null;
+  openStep: (id: string) => void;
 };
 
 /**

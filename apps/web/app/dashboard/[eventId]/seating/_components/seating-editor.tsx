@@ -193,6 +193,21 @@ import {
   seatingJoinRow,
   snapToLines,
   type SeatingFloor,
+  evenSeats,
+  joinCapRefusal,
+  growEndOfFirst,
+  orderUnitMembers,
+  parseSerpentineSides,
+  seatCapRefusal,
+  serpentineBendOf,
+  serpentineChainPoses,
+  serpentineFitProblem,
+  serpentineGrowPoses,
+  serpentinePiecesFor,
+  unitKindOf,
+  type PiecePose,
+  type SerpentineBend,
+  type SerpentineSides,
 } from '@/lib/seat-plan-engine';
 import { resolveRoleSet, type RoleSet } from '@/lib/role-sets';
 import {
@@ -330,6 +345,8 @@ const CARD_LOOK_STORE = 'seating:card-look';
 /** 🧭 How far a dropped table may slide to keep the walkway (the 2 Dec drawing's `settle(list, 1.5)`), metres. Further
  *  than that, the drop is refused with the reason instead. */
 const SLIDE_MAX_M = 1.5;
+/** 🪑 A serpentine piece is checked for room at its fullest (6 chairs, both sides), so a later seat never crowds it. */
+const SERPENTINE_FIT_CAP = 6;
 
 // The phone's Type ▾ groups the catalog by kind, in plain words.
 const TABLE_KIND_WORD: Record<TableShapeHint, string> = {
@@ -730,7 +747,16 @@ export function SeatingEditor({
   const [nameSheetFor, setNameSheetFor] = useState<string | null>(null);
   // 🪑 Each table's short name on the plan, unique across the room: its number, else its initials (lib/plan-table-badges) —
   // taken from the name the table SHOWS, so the badges stay unique on the auto names too.
-  const planBadges = useMemo(() => planTableBadges(withDisplayNames(tables, shownNames)), [tables, shownNames]);
+  // 🪑 A serpentine of many pieces wears ONE badge (on its first piece), so it reads as one table, never "9A · 9B · 9C".
+  const planBadges = useMemo(() => {
+    const serpUnits = new Map<string, EventTableRow[]>();
+    for (const t of tables) if (t.link_group_id) serpUnits.set(t.link_group_id, [...(serpUnits.get(t.link_group_id) ?? []), t]);
+    const quiet = new Set<string>();
+    for (const members of serpUnits.values()) {
+      if (members.length > 1 && unitKindOf(members) === 'serpentine') members.slice(1).forEach((m) => quiet.add(m.table_id));
+    }
+    return planTableBadges(withDisplayNames(tables.filter((t) => !quiet.has(t.table_id)), shownNames));
+  }, [tables, shownNames]);
 
   const canvasRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{
@@ -2659,6 +2685,16 @@ export function SeatingEditor({
       setNotice(`“${nameOf(a)}” and “${nameOf(b)}” don’t join end to end — link two long tables, two serpentines, or a long table and a serpentine.`);
       return;
     }
+    // 🪑 A set of joined tables seats up to 20 (owner 2 Dec 2026): said before anything moves.
+    const ua = unitOfTable(a.table_id);
+    const ub = unitOfTable(b.table_id);
+    if (ua && ub && ua.key !== ub.key) {
+      const capWords = joinCapRefusal(ua.capacity, ub.capacity);
+      if (capWords) {
+        sayRefused(capWords);
+        return;
+      }
+    }
     const wh = { width: rect.width, height: rect.height };
     const at = (t: EventTableRow) => {
       const i = tables.indexOf(t);
@@ -2707,8 +2743,16 @@ export function SeatingEditor({
     startTransition(async () => {
       try {
         await commitWeld(fw);
-        await linkTables(fl);
-        setNotice(`Linked — “${nameOf(a)}” and “${nameOf(b)}” are one table now: one name, one count, one sign.`);
+        const linked = await linkTables(fl);
+        if (linked && 'refusedWhy' in linked) {
+          sayRefused(linked.refusedWhy);
+          return;
+        }
+        const together = (ua?.capacity ?? 0) + (ub?.capacity ?? 0);
+        const members = (ua?.members.length ?? 1) + (ub?.members.length ?? 1);
+        setNotice(
+          `Linked — “${nameOf(a)}” and “${nameOf(b)}” are one table now: one name, one count, one sign. ${formatCount(together)} seats, shared evenly: ${evenSeats(together, members).map((n) => formatCount(n)).join(' · ')}.`,
+        );
       } catch (err) {
         if (!handleLockLost(err)) setNotice('Couldn’t link those tables — please try again.');
         // Re-read the saved plan so the screen shows what was really kept.
@@ -3020,6 +3064,181 @@ export function SeatingEditor({
     });
   };
 
+  /* 🪑 A JOINED SET OR A SERPENTINE IS ONE TABLE (seat plan BUILD-PLAN § 4 row 5 · DECISION_LOG 2026-12-02 rulings 4–6;
+     the rules are `lib/seat-plan-engine/sets.ts`). One seat count for the whole unit, shared evenly over its tables, up to
+     20 (a set already past 20 is kept and can't grow). A serpentine grows a curved piece every 5 seats (6 on both
+     sides) off its free end — Curve or S-curve — only where it fits; fewer seats drop its empty end piece. One write:
+     `updateTableType` with `unit_seats` (no new server action). */
+  const unitOfTable = (tableId: string): TableDisplayUnit | null => displayUnits.find((u) => u.members.some((m) => m.table_id === tableId)) ?? null;
+  /** Who sits at a tapped table and its seats — a serpentine of many pieces is one table: everyone at it, all its seats. */
+  const tipSeatsOf = (t: EventTableRow): { occ: (SeatingGuest | null)[]; cap: number } => {
+    const u = unitOfTable(t.table_id);
+    if (u && u.members.length > 1 && unitKindOf(u.members) === 'serpentine') return { occ: unitOcc(u), cap: u.capacity };
+    return { occ: occupantsFor(t), cap: effectiveCapacity(t.capacity, t.removed_seats) };
+  };
+  const countsAsUnit = (u: TableDisplayUnit | null): u is TableDisplayUnit => !!u && !isVenue && (u.members.length > 1 || unitKindOf(u.members) === 'serpentine');
+  const sidesOfUnit = (u: TableDisplayUnit): SerpentineSides => parseSerpentineSides(u.lead.serpentine_sides);
+  const pxPoseOf = (m: EventTableRow, rect: { width: number; height: number }): PiecePose => {
+    const p = positions[m.table_id] ?? defaultGrid(tables.indexOf(m), tables.length, !venueScaled);
+    return { x: (p.x / 100) * rect.width, y: (p.y / 100) * rect.height, rot: rotationOf(m), scale: scaleOf(m) };
+  };
+  /** The unit's members in the order people fill it (a serpentine end to end). */
+  const orderedUnit = (u: TableDisplayUnit, rect: { width: number; height: number }) => orderUnitMembers(u.members, (m) => pxPoseOf(m, rect));
+  /** Does this serpentine, laid as `poses` (its pieces after the change), fit the room? The plain reason, or null. */
+  const serpentineFits = (u: TableDisplayUnit, poses: PiecePose[], rect: { width: number; height: number }): string | null => {
+    const ids = new Set(u.members.map((m) => m.table_id));
+    const mine: WorldPose[] = poses.map((p, i) => ({ ...p, tableId: `piece-${i}`, linkGroupId: `unit-${u.key}`, shape: 'serpentine', capacity: SERPENTINE_FIT_CAP }));
+    const others = tables.filter((o) => !ids.has(o.table_id)).map((o) => {
+      const op = positions[o.table_id] ?? defaultGrid(tables.indexOf(o), tables.length, !venueScaled);
+      return poseAt(o, op.x, op.y, rect);
+    });
+    return serpentineFitProblem(mine, others, zonesFor(rect), gapPxNow(), venueScaled ? rect : null);
+  };
+  const resizeUnit = (u: TableDisplayUnit, total: number, opts: { newcomers?: string[]; sides?: SerpentineSides; undoable?: boolean } = {}) => {
+    if (!canEdit) return;
+    const kind = unitKindOf(u.members);
+    const current = u.capacity;
+    const why = seatCapRefusal(current, total, kind);
+    if (why) {
+      sayRefused(why);
+      return;
+    }
+    const rect = canvasRef.current?.getBoundingClientRect();
+    if (!rect || rect.width === 0) return;
+    const ordered = orderedUnit(u, rect);
+    const sidesWas = sidesOfUnit(u);
+    const sides = opts.sides ?? sidesWas;
+    let newPieces: Array<{ xPct: number; yPct: number; rotationDeg: number }> = [];
+    let piecesAfter = ordered.length;
+    if (kind === 'serpentine') {
+      piecesAfter = serpentinePiecesFor(total, sides);
+      const add = piecesAfter - ordered.length;
+      if (add > 0) {
+        const poses = ordered.map((m) => pxPoseOf(m, rect));
+        const grown = serpentineGrowPoses(poses, add, serpentineBendOf(poses) ?? 'curve');
+        const problem = serpentineFits(u, [...poses, ...grown], rect);
+        if (problem) {
+          sayRefused(problem);
+          return;
+        }
+        newPieces = grown.map((p) => ({ xPct: (p.x / rect.width) * 100, yPct: (p.y / rect.height) * 100, rotationDeg: Math.round(p.rot) }));
+      }
+    } else if (total < u.members.length) {
+      sayRefused('Every table in a set keeps at least one seat.');
+      return;
+    }
+    const anchor = ordered[0]!;
+    const fd = new FormData();
+    fd.set('event_id', eventId);
+    fd.set('lock_id', lock.lockId ?? '');
+    fd.set('table_id', anchor.table_id);
+    fd.set('table_type', anchor.table_type);
+    fd.set('unit_seats', String(total));
+    if (newPieces.length) fd.set('new_pieces', JSON.stringify(newPieces));
+    if (kind === 'serpentine') fd.set('serpentine_sides', sides);
+    if (opts.newcomers?.length) fd.set('seat_guest_ids', JSON.stringify(opts.newcomers));
+    const name = u.label;
+    startTransition(async () => {
+      const res = await runGated(() => updateTableType(fd));
+      if (!res) return;
+      if (saidLocked(res)) return;
+      if (res.refusedWhy) {
+        sayRefused(res.refusedWhy);
+        return;
+      }
+      const grew = (res.pieces ?? piecesAfter) > ordered.length;
+      const dropped = (res.pieces ?? piecesAfter) < ordered.length;
+      const spread = evenSeats(total, res.pieces ?? piecesAfter).map((n) => formatCount(n)).join(' · ');
+      const what =
+        kind === 'serpentine'
+          ? grew
+            ? ' The serpentine grew a piece.'
+            : dropped
+              ? ' Its empty end piece is gone.'
+              : ''
+          : ` Shared evenly: ${spread}.`;
+      const sideWords = opts.sides && opts.sides !== sidesWas ? (opts.sides === 'both' ? ' Chairs on both sides now.' : ' Chairs on one side now.') : '';
+      const seatedWords = opts.newcomers?.length
+        ? res.notSeated
+          ? ` ${formatCount(res.seated ?? 0)} seated; ${formatCount(res.notSeated)} didn’t fit.`
+          : ` ${formatCount(res.seated ?? 0)} seated.`
+        : '';
+      const line = `“${name}” now seats ${formatCount(total)}.${what}${sideWords}${seatedWords}`;
+      // One line: with its Undo when it can be taken back, else the plain notice (never two lines on one spot).
+      if (opts.undoable !== false && !opts.newcomers?.length) {
+        const keep = anchor.table_id;
+        pushUndo({ label: line, undo: async () => unitRef.current.resizeUnitOf(keep, current, sidesWas) });
+      } else setNotice(line);
+    });
+  };
+  /** The unit holding `tableId`, read fresh (for an Undo pressed after the plan has moved on). */
+  const resizeUnitOf = (tableId: string, total: number, sides: SerpentineSides) => {
+    const u = unitOfTable(tableId);
+    if (u) resizeUnit(u, total, { sides, undoable: false });
+  };
+  /** Curve or S-curve: every piece after the first is laid again off it, where it fits (one write for all of them). */
+  const reshapeSerpentine = (u: TableDisplayUnit, bend: SerpentineBend, undoable = true) => {
+    if (!canEdit) return;
+    const rect = canvasRef.current?.getBoundingClientRect();
+    if (!rect || rect.width === 0) return;
+    const ordered = orderedUnit(u, rect);
+    const poses = ordered.map((m) => pxPoseOf(m, rect));
+    const was = serpentineBendOf(poses);
+    if (!was || was === bend) return;
+    const next = serpentineChainPoses(poses[0]!, poses.length, bend, growEndOfFirst(poses));
+    const problem = serpentineFits(u, next, rect);
+    if (problem) {
+      sayRefused(problem);
+      return;
+    }
+    const batch = ordered.slice(1).map((m, i) => ({
+      tableId: m.table_id,
+      xPct: (next[i + 1]!.x / rect.width) * 100,
+      yPct: (next[i + 1]!.y / rect.height) * 100,
+      rotationDeg: Math.round(next[i + 1]!.rot),
+    }));
+    setPositions((p) => ({ ...p, ...Object.fromEntries(batch.map((b) => [b.tableId, { x: b.xPct, y: b.yPct }])) }));
+    setRotById((m) => ({ ...m, ...Object.fromEntries(batch.map((b) => [b.tableId, ((b.rotationDeg % 360) + 360) % 360])) }));
+    const fw = new FormData();
+    fw.set('event_id', eventId);
+    fw.set('lock_id', lock.lockId ?? '');
+    fw.set('poses', JSON.stringify(batch));
+    startTransition(async () => {
+      if ((await runGated(() => commitWeld(fw))) === null) return;
+      const words = bend === 's' ? 'an S-curve' : 'a curve';
+      if (!undoable) setNotice(`“${u.label}” is ${words} now.`);
+      else {
+        const keep = ordered[0]!.table_id;
+        pushUndo({ label: `“${u.label}” is ${words} now`, undo: async () => {
+          const fresh = unitOfTable(keep);
+          if (fresh) unitRef.current.reshapeSerpentine(fresh, was, false);
+        } });
+      }
+    });
+  };
+  const unitRef = useRef({ resizeUnitOf, reshapeSerpentine });
+  unitRef.current = { resizeUnitOf, reshapeSerpentine };
+  /** The seat count of a whole unit — one Counter, the same one a single table wears. */
+  const unitSeatsStepper = (u: TableDisplayUnit) => {
+    const seated = unitOcc(u).filter((g) => g !== null).length;
+    const kind = unitKindOf(u.members);
+    const floor = kind === 'serpentine' ? 1 : u.members.length;
+    const full = seated >= u.capacity;
+    return (
+      <Counter
+        label="Seats at this table"
+        data="seats"
+        value={u.capacity}
+        onLess={() => resizeUnit(u, u.capacity - 1)}
+        onMore={() => resizeUnit(u, u.capacity + 1)}
+        lessDisabled={!canEdit || full || u.capacity <= floor}
+        moreDisabled={!canEdit}
+        lessLabel={full ? 'Every chair is taken' : u.capacity <= floor ? 'Every table in a set keeps a seat' : 'One seat less'}
+        moreLabel="One seat more"
+      />
+    );
+  };
+
   // Commit an EXACT orientation (the dock's click-to-type degrees · verdict §2).
   // Unlike the ±15° buttons this bypasses the 15° snap; group-aware.
   const commitRotationExact = (t: EventTableRow, deg: number) => {
@@ -3090,7 +3309,9 @@ export function SeatingEditor({
     startTransition(async () => {
       /* The number ticks AT the press (owner: a press answers at once); a refused save puts it back and says so. */
       applyTableOpt({ type: 'chair', id: tableId, seat: seatNumber, removed });
-      await runGated(() => setTableSeat(fd));
+      const res = await runGated(() => setTableSeat(fd));
+      // 🪑 A chair brought back past a set's 20 is refused with the reason (the optimistic chair goes back with the read).
+      if (res && 'refusedWhy' in res) sayRefused(res.refusedWhy);
     });
   };
 
@@ -6563,6 +6784,9 @@ export function SeatingEditor({
   // ── Verb-row pieces (desktop dock density) ──────────────────────────────────
   /* 🔢 THE SEAT COUNTER — the shared Counter (kind 17), on the phone's sheet and the desktop dock alike. */
   const dockSeatsStepper = (t: EventTableRow) => {
+    // 🪑 A joined set or a serpentine: one count for the whole table, shared evenly (`unitSeatsStepper`).
+    const unit = unitOfTable(t.table_id);
+    if (countsAsUnit(unit)) return unitSeatsStepper(unit);
     // ⬛ A square chooses its count (4–12): −/+ change the table's capacity and the chairs re-spread on four sides.
     if (t.table_type === 'square') {
       const q = squareCounter(sanitizeCapacity(t.capacity), occupantsFor(t).filter((g) => g !== null).length);
@@ -7459,13 +7683,16 @@ export function SeatingEditor({
   // tapping a table row, exactly as tapping the table on the plan does.
   const placeRows = details
     ? seatPlanPlaceRows({
-        tables: tables.map((t) => ({
-          id: t.table_id,
-          label: nameOf(t),
-          shape: TABLE_SHAPE_WORD[t.table_type],
-          seated: seatedAt(t.table_id),
-          seats: effectiveCapacity(t.capacity, t.removed_seats),
-        })),
+        // 🪑 A serpentine of many pieces is ONE row: its name, everyone at it and all its seats (its first piece picks it).
+        tables: tables.flatMap((t) => {
+          const serp = shapeHintFor(t.table_type) === 'serpentine' && t.link_group_id ? unitOfTable(t.table_id) : null;
+          if (serp && serp.members.length > 1) {
+            if (serp.lead.table_id !== t.table_id) return [];
+            const seated = serp.members.reduce((n, m) => n + seatedAt(m.table_id), 0);
+            return [{ id: t.table_id, label: nameOf(t), shape: TABLE_SHAPE_WORD[t.table_type], seated, seats: serp.capacity }];
+          }
+          return [{ id: t.table_id, label: nameOf(t), shape: TABLE_SHAPE_WORD[t.table_type], seated: seatedAt(t.table_id), seats: effectiveCapacity(t.capacity, t.removed_seats) }];
+        }),
         dance: dance.enabled,
         entrance: { enabled: entrance.enabled, walkThrough: entrance.kind === 'tunnel' },
         service: serviceDoor.enabled,
@@ -8296,6 +8523,18 @@ export function SeatingEditor({
     const removed = removedSeatSet(t.removed_seats, t.capacity);
     return occupantsFor(t).flatMap((x, i) => (x === null && !removed.has(i) ? [i] : []));
   };
+  /** 🪑 Seat a guest (and the +1s who move with them) at a FULL serpentine by growing it. False when `t` is no serpentine. */
+  const growSerpentineFor = (t: EventTableRow, guestId: string): boolean => {
+    const u = unitOfTable(t.table_id);
+    if (!u || unitKindOf(u.members) !== 'serpentine' || isVenue) return false;
+    const party = unitOf(guestId);
+    const comers = [party.leadId, ...party.party].filter((id) => !u.members.some((m) => m.table_id === guestsById.get(id)?.seated_table_id));
+    if (comers.length === 0) return false;
+    const free = unitOcc(u).filter((g) => g === null).length;
+    setPickedId(null);
+    resizeUnit(u, u.capacity + Math.max(0, comers.length - free), { newcomers: comers });
+    return true;
+  };
   const dropSeat = (draggedId: string, target: SeatDropTarget) => {
     if (!canEdit) return;
     if (!guestsById.get(draggedId)) return;
@@ -8320,6 +8559,8 @@ export function SeatingEditor({
         : {},
     );
     if (plan.kind === 'refused') {
+      // 🪑 No chair left for the +1s at a serpentine: it grows a piece for them (ruling 5), or says why not.
+      if (plan.reason === 'no-room' && t && growSerpentineFor(t, guestId)) return;
       setNotice(seatDropRefusalWords(plan.reason, Math.max(unit.party.length, occupantUnit?.party.length ?? 0) + 1));
       return;
     }
@@ -8404,6 +8645,8 @@ export function SeatingEditor({
     const removed = removedSeatSet(t.removed_seats, t.capacity);
     const seat = at.seat !== null && at.seat < occ.length && !removed.has(at.seat) ? at.seat : occ.findIndex((g, i) => g === null && !removed.has(i));
     if (seat < 0) {
+      // 🪑 Seating more people at a full serpentine grows it (ruling 5) — up to 20, where it fits, said if not.
+      if (growSerpentineFor(t, item.id)) return;
       setNotice(`${label} is full — drop on someone’s chair to swap, or pick another table.`);
       return;
     }
@@ -8648,7 +8891,7 @@ export function SeatingEditor({
           compact
           className="shrink-0 border border-ink/15"
         />
-        {dockSeatsStepper(m)}
+        {!countsAsUnit(u) || m === u.members[0] ? dockSeatsStepper(m) : null}
         {kindPick(m, 'data-seat-list-kind')}
       </span>
     ));
@@ -9124,6 +9367,54 @@ export function SeatingEditor({
   /* 🗺 2D IS THE ROOM — a picked table's ONE slim bar in the thumb row: Rotate · Shape ▾ · Seats − N + · ⋯ (Name… ·
      Swap with another table… · Link… / Unlink · Delete). Every verb is the shipped one (`rotateTable` · `changeStyle` ·
      the Counter · `renameTable` · `armSwap` · the link gesture · `doUnlink` · `requestRemoveTable`); nothing new writes. */
+  /* 🪑 THE SERPENTINE'S OWN ROW (2 Dec 2026 drawing, Tables step · style sheet "Shape of the serpentine"): its shape,
+     Curve or S-curve (once it has two pieces, there is a bend to choose), and its chairs, one side or both. Each is a
+     dropdown that opens its two choices; each choice is a real write (the pieces re-laid, or the seats re-spread). */
+  const serpentineRow = (t: EventTableRow) => {
+    const u = unitOfTable(t.table_id);
+    if (!u || isVenue || unitKindOf(u.members) !== 'serpentine') return null;
+    const rect = canvasRef.current?.getBoundingClientRect();
+    const poses = rect && rect.width > 0 ? orderedUnit(u, rect).map((m) => pxPoseOf(m, rect)) : [];
+    const bend = serpentineBendOf(poses);
+    const sides = sidesOfUnit(u);
+    return (
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5 px-1" data-seat-serpentine={u.key}>
+        <span className="text-sn-12 text-ink/70">
+          {formatCount(u.members.length)} {u.members.length === 1 ? 'piece' : 'pieces'} · grows every {formatCount(sides === 'both' ? 6 : 5)} seats
+        </span>
+        {bend ? (
+          <PickMenu
+            label="Shape of the serpentine"
+            value={bend}
+            options={[
+              { key: 'curve', label: 'Curve' },
+              { key: 's', label: 'S-curve' },
+            ]}
+            onPick={(k) => reshapeSerpentine(u, k as SerpentineBend)}
+            buttonText={bend === 's' ? 'S-curve' : 'Curve'}
+            dataAttr="data-seat-serpentine-bend"
+            compact
+            className="shrink-0 border border-ink/15"
+          />
+        ) : null}
+        <PickMenu
+          label="Chairs"
+          value={sides}
+          options={[
+            { key: 'one', label: 'One side', hint: 'Five a piece, facing the room' },
+            { key: 'both', label: 'Both sides', hint: 'Face to face: five outside, one inside a piece' },
+          ]}
+          onPick={(k) => {
+            if (k !== sides) resizeUnit(u, u.capacity, { sides: k as SerpentineSides });
+          }}
+          buttonText={sides === 'both' ? 'Both sides' : 'One side'}
+          dataAttr="data-seat-serpentine-sides"
+          compact
+          className="shrink-0 border border-ink/15"
+        />
+      </div>
+    );
+  };
   const barTable = roomOnly && selTable ? selTable : null;
   const tableBar = barTable
     ? (() => {
@@ -9210,6 +9501,7 @@ export function SeatingEditor({
                 className="sn-press ml-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-ink/15 text-ink/70"
               />
             </div>
+            {serpentineRow(st)}
             {armed && notice ? (
               <StatusLine tone="info" data="seat-table-armed">
                 {notice}
@@ -10580,10 +10872,15 @@ export function SeatingEditor({
             const showInvalidRing = dragging && dragInvalid;
             // Linked tables render under the UNIT's name; two tables that would read alike take a part mark ("9A", "9B"),
             // and a table named in words wears its initials, never "·" (27 Nov 2026).
-            const num = planBadges.get(t.table_id) ?? '';
+            // 🪑 A serpentine of many pieces is ONE table to people: one name and one count, on its first piece only.
+            const serpUnit = shape === 'serpentine' && t.link_group_id ? unitOfTable(t.table_id) : null;
+            const quietPiece = !!serpUnit && serpUnit.members.length > 1 && serpUnit.lead.table_id !== t.table_id;
+            const num = quietPiece ? '' : planBadges.get(t.table_id) ?? '';
             const rot = rotationOf(t); // table orientation (deg)
             const removed = removedSeatSet(t.removed_seats, t.capacity);
             const effCap = effectiveCapacity(t.capacity, t.removed_seats);
+            const shownFilled = serpUnit && serpUnit.members.length > 1 ? unitOcc(serpUnit).filter(Boolean).length : filled;
+            const shownCap = serpUnit && serpUnit.members.length > 1 ? serpUnit.capacity : effCap;
             // Serpentine (and any future curved shape) carries a closed polygon
             // we draw as an SVG ribbon instead of a circle/rect hub. Seat-space
             // is y-down, matching SVG; rotate the points by the table orientation.
@@ -10593,7 +10890,9 @@ export function SeatingEditor({
                   .map((p, k) => `${k === 0 ? 'M' : 'L'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
                   .join(' ') + 'Z'
               : null;
-            const showRibbon = ribbonPath !== null && detail;
+            // 🪑 A serpentine of many pieces keeps its curved band zoomed out too: one curved table with one number,
+            // never a stack of cards (seat plan BUILD-PLAN § 4 row 5).
+            const showRibbon = ribbonPath !== null && (detail || (!!serpUnit && serpUnit.members.length > 1));
             /** 🔍 Zoomed out in Guests: the table is its number and a ring that fills (drawing § 5). */
             const farLook = inGuests && !detail;
             // To-scale factor: render the table at its true footprint relative
@@ -10860,13 +11159,28 @@ export function SeatingEditor({
                     serpentine ribbon the SVG above is the body + drag handle, so
                     we show only a centred number/count badge here instead. */}
                 {showRibbon ? (
-                  <div className="pointer-events-none absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center text-center">
+                  quietPiece ? null : (
+                  <div className="pointer-events-none absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center text-center" data-serpentine-count={serpUnit ? '' : undefined}>
                     <KindMark kind={kindOf(t)} />
-                    <span className="font-mono text-sm font-semibold text-ink">{num || '·'}</span>
-                    <span className="font-mono text-[8px] font-medium uppercase tracking-wide text-ink/70">
-                      {formatCount(filled)}/{formatCount(effCap)}
-                    </span>
+                    {farLook ? (
+                      <>
+                        <span className="font-bold leading-none text-ink" style={{ fontSize: Math.round(geo.hub.h * 0.4) }} data-plan-table-num="">
+                          {num || '·'}
+                        </span>
+                        <span className="mt-[3%] whitespace-nowrap leading-none text-ink/70" style={{ fontSize: Math.max(8, Math.round(geo.hub.h * 0.15)) }}>
+                          {formatCount(shownFilled)} of {formatCount(shownCap)}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="font-mono text-sm font-semibold text-ink">{num || '·'}</span>
+                        <span className="font-mono text-[8px] font-medium uppercase tracking-wide text-ink/70">
+                          {formatCount(shownFilled)}/{formatCount(shownCap)}
+                        </span>
+                      </>
+                    )}
                   </div>
+                  )
                 ) : (
                   <button
                     type="button"
@@ -10895,7 +11209,7 @@ export function SeatingEditor({
                       />
                     )}
                     <div
-                      className="flex flex-col items-center"
+                      className={`flex flex-col items-center ${quietPiece ? 'invisible' : ''}`}
                       style={rot ? { transform: `rotate(${-rot}deg)` } : undefined}
                     >
                       <KindMark kind={kindOf(t)} />
@@ -10906,19 +11220,19 @@ export function SeatingEditor({
                             {num || '·'}
                           </span>
                           <span className="mt-[3%] leading-none text-ink/70" style={{ fontSize: Math.max(8, Math.round(geo.hub.h * 0.15)) }}>
-                            {formatCount(filled)} of {formatCount(effCap)}
+                            {formatCount(shownFilled)} of {formatCount(shownCap)}
                           </span>
                         </>
                       ) : (
                         <>
                           <span className="font-mono text-sm font-semibold text-ink">{num || '·'}</span>
                           <span className="font-mono text-[8px] font-medium uppercase tracking-wide text-ink/70">
-                            {formatCount(filled)}/{formatCount(effCap)}
+                            {formatCount(shownFilled)}/{formatCount(shownCap)}
                           </span>
                         </>
                       )}
                     </div>
-                    {farLook ? <TableFillRing round={geo.hub.shape === 'round'} w={geo.hub.w} h={geo.hub.h} radius={geo.hub.radius} filled={filled} of={effCap} /> : null}
+                    {farLook ? <TableFillRing round={geo.hub.shape === 'round'} w={geo.hub.w} h={geo.hub.h} radius={geo.hub.radius} filled={shownFilled} of={shownCap} /> : null}
                   </button>
                 )}
               </div>
@@ -10978,9 +11292,8 @@ export function SeatingEditor({
             const cy = (pos.y / 100) * rect.height * z + panRef.current.y;
             const geo = rowGeometry(st);
             const half = metricPpm ? ((rowFootprintM(st) * metricPpm) / geo.box.w) * (geo.box.h / 2) * z : 20;
-            const occ = occupantsFor(st);
+            const { occ, cap } = tipSeatsOf(st);
             const who = occ.flatMap((g) => (g ? [g.name.trim().split(/\s+/)[0] ?? g.name] : []));
-            const cap = effectiveCapacity(st.capacity, st.removed_seats);
             const unit = displayUnits.find((u) => u.members.some((m) => m.table_id === st.table_id));
             return (
               <button

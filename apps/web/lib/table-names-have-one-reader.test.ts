@@ -93,7 +93,7 @@ test('the server half goes through tableDisplayNames, and the editor feeds the b
   assert.match(server, /tableDisplayNames\(/);
   const editor = read('app/dashboard/[eventId]/seating/_components/seating-editor.tsx');
   assert.match(editor, /tableDisplayNames\(/);
-  assert.match(editor, /planTableBadges\(withDisplayNames\(tables, shownNames\)\)/, 'the 2D badges are made from the shown names');
+  assert.match(editor, /planTableBadges\(withDisplayNames\(tables(?:\.filter\(\(t\) => !quiet\.has\(t\.table_id\)\))?, shownNames\)\)/, 'the 2D badges are made from the shown names');
   assert.doesNotMatch(editor, /planTableBadges\(tables\)/);
 });
 

@@ -105,8 +105,9 @@ test('4 · only the lab stands in for the floor’s writes', () => {
   };
   walk(root);
   // The app never provides the stand-ins: only developer labs (app/dev, never shipped) do — the empty floor's lab, and
-  // since seat plan D the dry-run lab, whose preview needs the plan editable to be walked.
-  assert.deepEqual(providers.sort(), ['dev/guests-lab/lab-dry-run.tsx', 'dev/guests-lab/lab-seat-floor.tsx']);
+  // since seat plan D the dry-run lab, whose preview needs the plan editable to be walked, and since seat plan PR 5 the
+  // joined-tables lab (`&joins=1`), whose sets and serpentine are written locally by the engine's own plan.
+  assert.deepEqual(providers.sort(), ['dev/guests-lab/lab-dry-run.tsx', 'dev/guests-lab/lab-seat-floor.tsx', 'dev/guests-lab/lab-seat-joins.tsx']);
   const ed = code('seating-editor.tsx');
   for (const w of ['createTable', 'buildSeatingDraft', 'deleteTable', 'updateTablePosition']) {
     assert.match(ed, new RegExp(`floorWrites\\?\\.${w} \\?\\? ${w}\\)`), `${w}: the shipped action is not the default`);

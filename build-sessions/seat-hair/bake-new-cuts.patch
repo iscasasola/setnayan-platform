@@ -20,7 +20,7 @@
  fs.writeFileSync('figs.json', JSON.stringify(res));
 --- a/prototypes/carmina_seat_plan_3d_2026-12-02/bake/outfits.mjs
 +++ b/prototypes/carmina_seat_plan_3d_2026-12-02/bake/outfits.mjs
-@@ -207,40 +207,90 @@
+@@ -207,40 +207,96 @@
    let top = -1e9, zMin = 1e9, zMax = -1e9;
    for (let i = 0; i < n; i++) if (reg[i] === 'head') { top = Math.max(top, Pr[i].y); zMin = Math.min(zMin, Pr[i].z); zMax = Math.max(zMax, Pr[i].z); }
    const zc = (zMin + zMax) / 2, half = (zMax - zMin) / 2;
@@ -51,6 +51,10 @@
 +  for (let i = 0; i < n; i++) if (reg[i] === 'head') spread = Math.max(spread, Math.hypot(P[i].x - Pr[i].x - dx, P[i].y - Pr[i].y - dy, P[i].z - Pr[i].z - dz));
 +  ctx.prop = { top: +(top + dy).toFixed(4), chin: +(chin + dy).toFixed(4), U: +U.toFixed(4), W: +W.toFixed(4), zc: +(zc + dz).toFixed(4), spread: +spread.toFixed(4) };
 +  const L = { hairline: 0.5, brow: 1.5, eye: 1.75, nose: 2.5, chin: 3.5 };
++  /* the cap's front hairline: a faceless mannequin has no brows or eyes to break the forehead, so the full canon third
++     reads too tall (owner, 3 Dec: "forehead is still too big"). The forehead shown is the third's golden part: from
++     the hairline to the brow is U/φ (0.618 U), i.e. the hairline 0.882 U below the crown. */
++  const HL = L.brow - G2;
 +  /* each cut: s = where it stops over the ear, b = at the nape (U below the crown); S = side thickness (m); flare as it
 +     falls; jag = a ragged edge; gold: false for hair worn flat (sleek, a fade's stubble). Bangs: where the fringe ends
 +     across the brow, in U, by |x| (m) — their own piece over the forehead. */
@@ -100,7 +104,7 @@
 +     the temple, then turning DOWN into the sideburn in front of the ear (never a bald notch at the temple) */
 +  const sstep = (x) => { const c = clamp(x); return c * c * (3 - 2 * c); };
 +  const drop = (p) => { const t = clamp((zc + half * 0.55 - p.z) / (half * 1.55)), az = Math.atan2(Math.abs(p.x), p.z - zc);
-+    const front = U * (L.hairline - 0.16 * clamp(1 - az / 0.35) + 0.5 * sstep((az - 0.35) / 0.5));
++    const front = U * (HL - 0.16 * clamp(1 - az / 0.35) + 0.5 * sstep((az - 0.35) / 0.5));
 +    const ear = sstep((az - 0.8) / 0.35) * clamp((1 - t) / 0.65);
 +    return front + (SH.b * U - front) * t * t * (1 - ear) + (SH.s * U - front) * ear + SH.jag * (0.5 + 0.5 * Math.sin(ang(p) * 13)); };
    /* f > 0 is hair; the hairline is cut exactly where f = 0, through the triangles, so it runs smooth. Bangs: the front of
@@ -128,13 +132,15 @@
 +     none). The shader cuts each lock's end against it, so the edge breaks into tapered locks, not a cut rim. */
 +  const tipW = SH.tipw ?? (SH.bangs ? 0.02 : 0.012 + 0.012 * clamp((SH.s + SH.b) * U / 0.4) + SH.flare * 0.4 + SH.jag);
 +  const verts = [], tips = [], map = new Map(), tris = [];
-+  const put = (p, nn, yRest, fv, tv) => { const q = p.clone().addScaledVector(nn, lift(yRest, fv, nn)); verts.push(q.x, q.y, q.z); tips.push(Math.round(255 * (1 - clamp(tv / tipW)))); return verts.length / 3 - 1; };
++  /* the hairline round the face wears only short soft wisps; the long tapered locks are for the hanging ends below */
++  const tipAt = (yRest) => SH.bangs ? tipW : 0.006 + (tipW - 0.006) * clamp((top - yRest - 1.25 * U) / (0.5 * U));
++  const put = (p, nn, yRest, fv, tv) => { const q = p.clone().addScaledVector(nn, lift(yRest, fv, nn)); verts.push(q.x, q.y, q.z); tips.push(Math.round(255 * (1 - clamp(tv / tipAt(yRest))))); return verts.length / 3 - 1; };
 +  const v = (i) => { if (!map.has(i)) map.set(i, put(P[i], N[i], Pr[i].y, F[i], FT[i])); return map.get(i); };
 +  const cut = (a, b) => { const k = a < b ? a + ',' + b : b + ',' + a; if (!map.has(k)) { const t = F[a] / (F[a] - F[b]); map.set(k, put(P[a].clone().lerp(P[b], t), N[a].clone().lerp(N[b], t).normalize(), Pr[a].y + (Pr[b].y - Pr[a].y) * t, 0, FT[a] + (FT[b] - FT[a]) * t)); } return map.get(k); };
    for (let t = 0; t < I.length; t += 3) {
      const tri = [I[t], I[t + 1], I[t + 2]], ins = tri.map((i) => F[i] > 0), c = ins.filter(Boolean).length;
      if (c === 3) tris.push(v(tri[0]), v(tri[1]), v(tri[2]));
-@@ -253,9 +303,9 @@
+@@ -253,9 +309,9 @@
      }
    }
    const pos = Float32Array.from(verts), [si] = MeshoptSimplifier.simplify(Uint32Array.from(tris), pos, 3, Math.min(tris.length, 700 * 3), 0.01, ['LockBorder']);

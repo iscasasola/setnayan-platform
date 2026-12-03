@@ -58,7 +58,9 @@ test('every baked cap carries its tips, so its edge breaks into locks (and a fad
 });
 
 /* The proportion rules, measured on the SHIPPED caps against the head's own landmarks (`prop`, measured by the bake):
-   THIRDS — crown → hairline is half a unit (U = crown-to-chin / 3.5); a fringe ends on its thirds line.
+   THIRDS — U = crown-to-chin / 3.5; the forehead shown (hairline → brow at 1.5 U) is the third's golden part, U/φ, so
+   the hairline sits 0.882 U below the crown (a faceless head reads the full canon third as too tall); a fringe ends on
+   its thirds line.
    GOLDEN RATIO — hair top to chin over the width at the temples (above the eye line) is φ for every cut worn down
    (not the sleek cut, worn flat, nor the tops worn over a fade, whose outline is the fade's). */
 const PHI = (1 + Math.sqrt(5)) / 2;
@@ -83,11 +85,13 @@ test('golden ratio: every cut worn down makes a φ silhouette (hair top to chin 
     }
 });
 
-test('thirds: the front hairline sits half a unit below the crown; a fringe ends on its line', () => {
+test('thirds: the forehead shown is U/φ (hairline 0.882 U below the crown); a fringe ends on its line', () => {
   for (const fig of ['female', 'male'] as const) {
     for (const cap of WORN_DOWN[fig]) {
       const { frontU } = measure(fig, cap);
-      assert.ok(frontU > 0.35 && frontU < 0.8, `${fig} · ${cap}: hairline ${frontU.toFixed(2)} U below the crown (½ U, the thirds canon)`);
+      /* a ragged cut (wolf cut, layers, textured crop) hangs its edge a little lower at random */
+      const tol = ['shag', 'layers', 'crop'].includes(cap) ? 0.3 : 0.12;
+      assert.ok(Math.abs(frontU - (1.5 - 1 / PHI)) < tol, `${fig} · ${cap}: hairline ${frontU.toFixed(2)} U below the crown (0.882 U: the forehead is U/φ)`);
     }
     /* a blunt fringe to the brow line (1.5 U), a parted curtain at the forehead's golden point (0.5 + 0.618 U) */
     const blunt = measure(fig, 'blunt').frontU, curtain = measure(fig, 'curtain').frontU;

@@ -48,3 +48,9 @@ test('4 · a held table delete is written before the lock is given back (Done an
   assert.match(give, /beforeReleaseRef\.current\?\.\(\)[\s\S]*\.then\(\(\) => createClient\(\)\.rpc\('release_seating_editor_lock'/);
   assert.equal((LOCK.match(/rpc\('release_seating_editor_lock'/g) ?? []).length, 1, 'one release call, inside giveBack');
 });
+
+test('5 · − on a table whose top chair is taken moves that guest down first, then takes the chair (owner 4 Dec)', () => {
+  const dec = ED.slice(ED.indexOf('const decSeat = '), ED.indexOf('const incSeat = '));
+  assert.match(dec, /seatGuestHere\(t, mover\.guest_id, c\.moveDown\.to, \[\], \(landed\) => \{\s*if \(!landed\) return;\s*toggleSeat\(t\.table_id, seat, true\)/);
+  assert.match(ED, /locked: occ\.map\(\(g\) => g\?\.seat_locked === true\)/);
+});

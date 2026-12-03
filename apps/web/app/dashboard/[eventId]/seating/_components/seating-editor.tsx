@@ -3038,12 +3038,30 @@ export function SeatingEditor({
   //    the status line with Undo — ONE step back. ─────────────────────────────────────────────────────────────────────
   const counterFor = (t: EventTableRow) => {
     const cap = sanitizeCapacity(t.capacity);
-    return seatCounter({ capacity: cap, removed: removedSeatSet(t.removed_seats, cap), occupied: occupantsFor(t).map((g) => g !== null) });
+    const occ = occupantsFor(t);
+    return seatCounter({
+      capacity: cap,
+      removed: removedSeatSet(t.removed_seats, cap),
+      occupied: occ.map((g) => g !== null),
+      locked: occ.map((g) => g?.seat_locked === true),
+    });
   };
   const decSeat = (t: EventTableRow) => {
     if (!canEdit) return;
-    const seat = counterFor(t).less;
+    const c = counterFor(t);
+    const seat = c.less;
     if (seat === null) return; // every remaining chair is occupied
+    /* ⬇ MOVE THEM DOWN (owner 4 Dec 2026): the guest in the top chair moves into the highest empty one FIRST, and the
+       chair goes only once that move is saved — a refused move leaves the table as it was, never a guest on a gone chair. */
+    const mover = c.moveDown ? occupantsFor(t)[c.moveDown.from] : null;
+    if (c.moveDown && mover) {
+      seatGuestHere(t, mover.guest_id, c.moveDown.to, [], (landed) => {
+        if (!landed) return;
+        toggleSeat(t.table_id, seat, true);
+        setSeatNotice({ tableId: t.table_id, seat, removed: true });
+      });
+      return;
+    }
     toggleSeat(t.table_id, seat, true);
     setSeatNotice({ tableId: t.table_id, seat, removed: true });
   };

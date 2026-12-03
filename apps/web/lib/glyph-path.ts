@@ -143,8 +143,8 @@ export function capHeightPx(font: OtFont, fontSize: number): number {
  * drops the letter: "Ceremony" printed as "Cere ony". A non-finite coordinate
  * here drops the glyph rather than the card.
  */
-type Cmd = { type: string; x?: number; y?: number; x1?: number; y1?: number; x2?: number; y2?: number };
-export function pathData(commands: readonly Cmd[], decimals = 2): string {
+export type PathCmd = { type: string; x?: number; y?: number; x1?: number; y1?: number; x2?: number; y2?: number };
+export function pathData(commands: readonly PathCmd[], decimals = 2): string {
   const k = 10 ** decimals;
   const r = (v: number | undefined) => (typeof v === 'number' && Number.isFinite(v) ? String(Math.round(v * k) / k) : null);
   const out: string[] = [];

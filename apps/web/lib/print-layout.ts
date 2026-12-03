@@ -19,7 +19,7 @@
  * do, so the tests measure real layouts instead of flags.
  */
 import { fitName } from '@/lib/print-name-fit';
-import { loadOtFont, pathData, type OtFont } from '@/lib/glyph-path';
+import { loadOtFont, pathData, type OtFont, type PathCmd } from '@/lib/glyph-path';
 import { LOGO_FONT_OUTLINE, pinLogoFaceWeight, type OtFace } from '@/lib/logo-fonts';
 import type { HubFontKey } from '@/lib/hub-fonts';
 import { flattenSvgMark, type FlatMark } from '@/lib/print-mark';
@@ -335,7 +335,7 @@ function text(ops: PrintOp[], raw: string, x: number, y: number, o: TextOpts): n
   let y1 = -Infinity;
   for (const r of runsFor(s, o.font, size, tr)) {
     if (r.ch !== ' ') {
-      const commands = r.font.getPath(r.ch, cx, y, size).commands as readonly Cmd[];
+      const commands = r.font.getPath(r.ch, cx, y, size).commands as readonly PathCmd[];
       const d = pathData(commands);
       if (d) {
         parts.push(d);

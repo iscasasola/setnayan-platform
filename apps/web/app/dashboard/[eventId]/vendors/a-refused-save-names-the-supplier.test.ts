@@ -26,8 +26,10 @@ import { inlineMoreSaveFailed } from '@/lib/explore-info-copy';
  * batch3-followups/) presses it in a browser.
  */
 
+// owner 3 Dec: retire the old bench — "More to compare" went with shortlist-categories.tsx. The rule holds for Find's
+// "Add to list", the save on the page now: a refusal names the shop, says it in the toast, and Try again is the add again.
 const HERE = dirname(fileURLToPath(import.meta.url));
-const BENCH = stripComments(readFileSync(join(HERE, '_components/shortlist-categories.tsx'), 'utf8'));
+const GRID = stripComments(readFileSync(join(HERE, '_components/find-grid.tsx'), 'utf8'));
 
 function slice(code: string, from: string, to: string): string {
   const i = code.indexOf(from);
@@ -36,30 +38,15 @@ function slice(code: string, from: string, to: string): string {
   assert.ok(j > -1, `end anchor moved: ${to}`);
   return code.slice(i, j);
 }
-const SAVE = slice(BENCH, 'const saveFromMore = async (', 'const undoFromMore = async (');
+const ADD = slice(GRID, 'const add = (item: FindGridItem) => {', 'const categoryOptions = ');
 
 test('the words name who was not saved', () => {
   assert.equal(inlineMoreSaveFailed('Kusina ni Lola'), 'Kusina ni Lola could not be saved. Nothing was added.');
-  assert.doesNotMatch(SAVE, /INLINE_MORE_SAVE_FAILED/, 'the nameless sentence is back');
-  const named = SAVE.match(/inlineMoreSaveFailed\(v\.name\)/g) ?? [];
-  assert.equal(named.length, 2, 'both refusals (an answer that is not ok, and a throw) must name the supplier');
+  const named = ADD.match(/setToast\(\{ tone: 'bad', words: `Couldn't add \$\{item\.shop\.name\}\.`, retry: \(\) => add\(item\) \}\)/g) ?? [];
+  assert.equal(named.length, 2, 'both refusals (an answer that is not ok, and a throw) must name the shop, with Try again');
 });
 
-test('one refuse(): the section line AND the page’s top toast, with Try again that saves again', () => {
-  const refuse = slice(SAVE, 'const refuse = (', '};');
-  assert.match(refuse, /retry \? \(\) => void saveFromMore\(v, true\) : undefined/, 'Try again must be this same save, pressed again');
-  assert.match(refuse, /setMoreRefused\(\{ text, retry: again \}\)/, 'the section line must carry the words and the Try again');
-  assert.match(refuse, /benchLocal\?\.say\('bad', text, again\)/, 'the page’s one top toast must say it, with the same Try again');
-  assert.doesNotMatch(SAVE, /setMoreError\(\s*(?!null)/, 'a refused save must never be written into the list’s error (that hides the "· N")');
-  assert.equal((SAVE.match(/refuse\(inlineMoreSaveFailed\(v\.name\), true\)/g) ?? []).length, 2, 'both database refusals (not ok, and a throw) offer Try again');
-  assert.match(SAVE, /refuse\(INLINE_MORE_SIGNED_OUT, false\)/, 'signed out: trying again cannot help');
-});
-
-test('the line draws its Try again, and the "· N" does not hear a refused save', () => {
-  const line = slice(BENCH, '{moreRefused ? (', ') : null}');
-  assert.match(line, /role="alert"/);
-  assert.match(line, /label="Try again" onClick=\{moreRefused\.retry\}/);
-  const counted = slice(BENCH, 'const counted = ', ';');
-  assert.doesNotMatch(counted, /moreRefused/, 'the count must stay while a save is refused');
-  assert.match(counted, /!moreError/, 'the count still hides while the list itself could not be read');
+test('Try again is the same add, and the press is released either way', () => {
+  assert.match(ADD, /\} finally \{\s*setBusy\(null\);/, 'a refused add leaves the button busy');
+  assert.doesNotMatch(ADD, /router\.refresh\(\)/, 'a refused add refreshes the page instead of saying so');
 });

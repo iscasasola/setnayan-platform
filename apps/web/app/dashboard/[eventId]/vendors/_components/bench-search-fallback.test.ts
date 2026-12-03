@@ -11,7 +11,6 @@ import { categoryHitsFor, shopHitTile, CATEGORY_HITS_MAX } from './bench-search-
 import { stripComments } from '@/lib/strip-comments';
 
 const HERE = import.meta.dirname;
-const BENCH = stripComments(readFileSync(join(HERE, 'shortlist-categories.tsx'), 'utf8'));
 const THUMB = stripComments(readFileSync(join(HERE, 'find-thumb-row.tsx'), 'utf8'));
 
 test('a category name matches every typed word, in order, capped', () => {
@@ -29,17 +28,8 @@ test('a shop hit opens its service already on the event, else one the page draws
   assert.equal(shopHitTile(null, new Set(), new Set()), null);
 });
 
-test('the bench offers categories and marketplace shops under the no-match line, and both stay on the page', () => {
-  assert.match(BENCH, /const shortlistMissed = searching && !drawnHit;/, 'a hit that is not drawn counted as a hit');
-  assert.match(BENCH, /categoryHitsFor\(q, poolRows\.map/);
-  assert.match(BENCH, /void searchMarketplaceForBench\(eventId, q\)/);
-  assert.match(BENCH, /onClick=\{\(\) => openCategoryHit\(h\.tile\)\}/);
-  assert.match(BENCH, /onClick=\{\(\) => openShopHit\(tile, r\.name\)\}/);
-  // A category hit is the "Add a category" picker's own add; a shop hit opens its row and searches it by name.
-  assert.match(BENCH, /const openCategoryHit = [\s\S]*?addTileToPlan\(pool\.t\.tile, pool\.f\.folder, pool\.f\.slug\)/);
-  assert.match(BENCH, /const openShopHit = [\s\S]*?goToCategory\(tile\);[\s\S]*?setBoxText\(name\);/);
-  assert.match(BENCH, /preset=\{thumbPreset\}/);
-});
+// owner 3 Dec: retire the old bench — its shortlist search and no-match offers went with shortlist-categories.tsx.
+// Find searches the marketplace by address (`?q=`); this file's pure helpers stay tested until PR 3 removes them.
 
 test('the ✕ empties the list at once, so the no-match line goes with the words', () => {
   assert.match(THUMB, /onClear: \(\) => \{\s*said\.current = '';\s*setText\(''\);\s*onSearch\(''\);/);

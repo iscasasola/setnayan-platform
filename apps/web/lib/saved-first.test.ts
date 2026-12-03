@@ -43,18 +43,12 @@ test('★ Chosen (locked) stays first, then saved, then the rest — saved-first
   assert.deepEqual(both.map((r) => r.id), ['c', 'x']);
 });
 
-test('Find (bench rail) and the category search both use the one rule, fed by the shipped reach + date reads', () => {
-  const find = src('app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx');
-  assert.match(find, /savedFirst\(\s*sortWithReasons\(/, 'the Find rail no longer puts saved suppliers first');
-  assert.match(
-    find,
-    /\(\{ v \}\) => benchSavedGoesFirst\(v\),[\s\S]{0,120}\(\{ v \}\) => isBookedView\(v\),/,
-    'saved-first no longer keeps the ★ Chosen card ahead',
-  );
-  // No venue pin: "More to compare" must not print a distance measured from the region centroid.
-  assert.match(find, /distance=\{mallEvent\.askVenue \? null : aboutKmLine\(v\.distanceKm\)\}/, 'More to compare shows a distance with no venue');
-  assert.doesNotMatch(find, /distance=\{aboutKmLine\(v\.distanceKm\)\}/, 'an ungated distance line came back');
-  assert.match(find, /function benchSavedGoesFirst[\s\S]{0,700}resolveReachBadge\([\s\S]{0,400}dateFit === 'free'/);
+test('Find (the grid) and the category search both use the one rule, fed by the shipped reach + date reads', () => {
+  // Owner 3 Dec: retire the old bench. The owner's 20 Nov rule ("saved makes them show first when they find
+  // supplier") still governs Find, which is now the grid: its read must put a saved shop that is in reach and free on
+  // the date ahead, through the one rule — never a second copy.
+  const find = src('lib/find-grid.server.ts');
+  assert.match(find, /savedGoesFirst\(/, 'the Find grid no longer puts saved suppliers first');
 
   const search = src('app/dashboard/[eventId]/vendors/_actions/category-search.ts');
   assert.match(search, /s\._depth === 1 &&\s*savedGoesFirst\(/, 'the search no longer gates saved suppliers on reach + date');

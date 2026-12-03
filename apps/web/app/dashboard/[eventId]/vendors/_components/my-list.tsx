@@ -29,7 +29,7 @@ import { cardUnread, unreadBadgeAria, unreadBadgeLabel, type BenchUnread } from 
 import { EmptyState } from '@/app/_components/states/empty-state';
 import { PeekToast } from '@/app/_components/toast/peek-toast';
 import { formatPhp } from '@/lib/php';
-import { formatCount } from '@/lib/format-number';
+import { countNoun, formatCount } from '@/lib/format-number';
 import { goToBuildTab } from '@/lib/budget-build';
 import { SUPPLIERS_MODE_TAB } from '@/lib/suppliers-shell';
 import {
@@ -179,7 +179,7 @@ export function MyList({
         {view.hasSet ? (
           <>
             <p className="mt-1 text-sn-sm text-ink/70">
-              {formatCount(strip.filled)} of {formatCount(strip.total)} categories · {formatCount(strip.booked)} booked
+              {formatCount(strip.filled)} of {countNoun(strip.total, 'category', 'categories')} · {formatCount(strip.booked)} booked
             </p>
             <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sn-base text-ink" data-set-total="">
               <span>

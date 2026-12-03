@@ -1976,8 +1976,9 @@ export default async function VendorsPage({ params, searchParams }: Props) {
     return want && findScope.some((t) => t.tile === want) ? want : null;
   })();
   const findQuery = typeof sp.q === 'string' ? sp.q.slice(0, 80) : '';
-  const findGridRead = isExploreReplanEnabled()
-    ? readFindGrid({
+  // Find is the page's face with the flag on or off (owner 3 Dec: the old list is retired), so it always reads —
+  // a flag-off page must never say "Couldn't read suppliers" when nothing was asked.
+  const findGridRead = readFindGrid({
         admin: createAdminClient(),
         eventId,
         scope: findScope,
@@ -1991,8 +1992,7 @@ export default async function VendorsPage({ params, searchParams }: Props) {
         inList: new Set(
           shortlistFolders.flatMap((f) => f.tiles.flatMap((t) => t.vendors.map((v) => v.marketplaceVendorId).filter((id): id is string => Boolean(id)))),
         ),
-      })
-    : Promise.resolve(null);
+      });
 
   // ── Owner 2026-09-11 · which build picks cannot be locked right now ────────
   // Read off the CARD's own resolver — the same call the bench makes — so the

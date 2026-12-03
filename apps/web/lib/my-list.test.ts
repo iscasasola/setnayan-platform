@@ -8,7 +8,8 @@ import { stripComments } from './strip-comments';
 import { join } from 'node:path';
 import type { ShortlistFolder, ShortlistVendor } from './shortlist-taxonomy';
 import type { SupplierStanding } from './supplier-standing';
-import { askWords, bookedRowWords, buildMyList, listWaitsWords, LIST_WORDS } from './my-list';
+import { askAwareLineOf, askWords, bookedRowWords, buildMyList, listLineOf, listWaitsWords, LIST_WORDS } from './my-list';
+import { askLine, coupleAskEndedLine } from './booking-ask-words';
 
 const v = (id: string, extra: Partial<ShortlistVendor> = {}): ShortlistVendor =>
   ({
@@ -183,4 +184,17 @@ test('no price is typed in the rules: money only through php.ts', () => {
   const src = readFileSync(join(process.cwd(), 'lib/my-list.ts'), 'utf8');
   assert.doesNotMatch(stripComments(src), /₱\s*\d/);
   assert.match(src, /from '\.\/php'/);
+});
+
+test('an ask that ended says so in the same words as Build (owner 2026-10-10)', () => {
+  // A declined, lapsed or withdrawn booking ask never reads "Asked · waiting" or a stale quote.
+  assert.equal(askAwareLineOf('asked', 'declined', null), coupleAskEndedLine('declined'));
+  assert.equal(askAwareLineOf('quote_in', 'expired', 12000), coupleAskEndedLine('expired'));
+  assert.equal(askAwareLineOf('not_asked', 'cancelled', null), coupleAskEndedLine('cancelled'));
+  assert.equal(askAwareLineOf('asked', 'requested', null), askLine('requested', 'couple'));
+  // A booking and a fee due outrank the ask; no ask leaves the plain line.
+  assert.equal(askAwareLineOf('booked', 'declined', null), listLineOf('booked', null));
+  assert.equal(askAwareLineOf('to_pay', 'requested', null), listLineOf('to_pay', null));
+  assert.equal(askAwareLineOf('asked', null, null), listLineOf('asked', null));
+  assert.match(stripComments(readFileSync(join(process.cwd(), 'lib/my-list.ts'), 'utf8')), /line: askAwareLineOf\(state, v\.lockRequestState,/);
 });

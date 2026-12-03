@@ -96,12 +96,13 @@ test('🔑 an offer that has ended is not advertised; a running one is', () => {
 // ── the wiring ────────────────────────────────────────────────────────────
 const WEB = join(import.meta.dirname, '..');
 const read = (p: string) => stripComments(readFileSync(join(WEB, p), 'utf8'));
-const BENCH = read('app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx');
+// Owner 3 Dec 2026: retire the old bench — the service card a couple meets is Find's grid now (`find-grid.tsx`).
+const FIND = read('app/dashboard/[eventId]/vendors/_components/find-grid.tsx');
 const PAGE = read('app/dashboard/[eventId]/vendors/page.tsx');
 const READER = read('lib/bench-service-cards.ts');
 
 test('the scans read real files', () => {
-  assert.ok(BENCH.length > 20000 && PAGE.length > 20000 && READER.length > 1500);
+  assert.ok(FIND.length > 5000 && PAGE.length > 20000 && READER.length > 1500);
 });
 
 test('🔑 the reader returns only switched-on cards, and null — never {} — when a read fails', () => {
@@ -132,61 +133,31 @@ test('🔑 the page reads cards only for the couple’s OWN picks, in the pass t
   assert.equal((PAGE.match(/fetchBenchServiceCards\(/g) ?? []).length, 1, 'a second read of the same cards');
 });
 
-test('🔑 the bench card wears the service card only on the one-screen page, and adds — never replaces', () => {
-  assert.match(BENCH, /\(\) => \(\{ face: replan, cards: serviceCardByVendorId \}\)/);
-  assert.match(BENCH, /const svc = look\.face \? \(look\.cards\?\.\[v\.vendorId\] \?\? null\) : null;/);
-  // 🃏 Card 14 (owner 20 Nov, "card 14 approved"): on the one-screen page the bench card is the MALL face —
-  // `MallFaceBody`, the body Discover's card draws. The card's name leads, the supplier's own name is the shop line,
-  // the price goes through `mallPrice`, and the couple's own record still takes the price slot.
-  const mall = BENCH.slice(BENCH.indexOf('<MallFaceBody'), BENCH.indexOf('<span className="meta">'));
-  assert.ok(mall.length > 200, 'the one-screen bench card no longer draws MallFaceBody');
-  assert.match(mall, /name=\{svc\?\.name \?\? tileLabel\}/);
-  assert.match(mall, /shop=\{\{ name: v\.name,/);
-  assert.match(mall, /discount=\{hasRecordedPrice \? null : \(svc\?\.discountBadge \?\? null\)\}/);
-  assert.match(mall, /mallPrice\(\{ perGuest: svc\.perGuest \?\? null, guests: mallEvent\.guests, price: svc\.priceText/);
-  assert.match(mall, /priceSlot=\{recordedPrice\}/);
-  // Includes, Not included and the gift live in the OPENED card on the mall face (`service-face.tsx` docblock).
-  // The pre-replan bench keeps its shipped meta block, supplier name first.
-  const meta = BENCH.slice(BENCH.indexOf('<span className="meta">'), BENCH.indexOf('</InspectorTrigger>'));
-  assert.match(meta, /^<span className="meta">\s*<span className="vn">\{v\.name\}<\/span>/);
-  // On this page every card has verbs, so it never takes the bare branch.
-  assert.match(BENCH, /!actions \|\|\s*\(!look\.face &&\s*!actions\.build &&/);
+test('🔑 Find’s card is the ONE service card face — the mall face, never a card of its own', () => {
+  // 🃏 Card 14 (owner 20 Nov): the mall face — the card's name leads, the shop is the shop line, the price goes through
+  // `mallPrice`. Re-pointed from the bench (owner 3 Dec 2026).
+  const face = FIND.slice(FIND.indexOf('<ServiceFace'), FIND.indexOf('footer='));
+  assert.ok(face.length > 200, 'Find no longer draws the shipped ServiceFace');
+  assert.match(face, /layout="mall"/);
+  assert.match(face, /name=\{c\.name \|\| item\.tileLabel\}/);
+  assert.match(face, /shop=\{\{ name: item\.shop\.name,/);
+  assert.match(face, /mallPrice=\{c\.priceText \? mallPrice\(\{ perGuest: c\.perGuest \?\? null, guests, price: c\.priceText/);
+  assert.equal((FIND.match(/<ServiceFace\b/g) ?? []).length, 1, 'a second card shape in Find');
 });
 
-test('🔑 "Price on request" is said only when the cards were READ, and never over a recorded price', () => {
-  assert.match(
-    BENCH,
-    /look\.face && !hasRecordedPrice && !v\.includedWith && !svc\?\.priceText\s*\?\s*selfAdded\s*\?\s*'No price recorded'\s*:\s*look\.cards\s*\?\s*PRICE_ON_REQUEST\s*:\s*null/,
-  );
-  assert.match(BENCH, /priceMissing=\{cardPriceMissing\}/);
-  // The marketplace card in "More to compare" obeys the same rule: the one face says `priceMissing` only when it has
-  // no price — so the words still never sit over a recorded price.
-  assert.match(BENCH, /price=\{svc\?\.priceText \?\? null\}\s*priceMissing=\{cardsRead \? PRICE_ON_REQUEST : null\}/);
-  assert.match(BENCH, /cardsRead=\{!cardsUnread && \(moreAll \? true : moreCards !== null\)\}/);
-  // Find v4 (2026-10-29): a shop's other card in the category ("also …") — the third shape, said only over a card READ.
-  assert.match(BENCH, /: c\.card \? <span className="sc-price none">\{PRICE_ON_REQUEST\}<\/span> : null/);
-  assert.equal(
-    (BENCH.match(/look\.cards\s*\?\s*PRICE_ON_REQUEST|PRICE_ON_REQUEST\}|cardsRead \? PRICE_ON_REQUEST : null/g) ?? []).length,
-    3,
-    'one per card shape — no fourth, unguarded one',
-  );
-  assert.ok(!/Price on request/.test(BENCH), 'the words are typed in the bench — read them from the lib');
+test('🔑 "Price on request" is said only over cards that were READ', () => {
+  // A failed read is "Couldn't read suppliers" (`read === null`) — the cards, and their words, draw only after it.
+  const readFail = FIND.indexOf('read === null ? (');
+  const words = FIND.indexOf('priceMissing={PRICE_ON_REQUEST}');
+  assert.ok(readFail > 0 && words > readFail, 'the price words can draw over a read that failed');
+  assert.equal((FIND.match(/PRICE_ON_REQUEST/g) ?? []).length, 2, 'one import, one use — no second, unguarded one');
+  assert.ok(!/Price on request/.test(FIND), 'the words are typed in Find — read them from the lib');
 });
 
 test('the gift is the one shared sentence, gated on the yes', () => {
-  // Card 14: the couple's own card draws the mall face, which carries no gift line (it is in the opened card);
-  // the marketplace card hands it to the one face, which draws it in its row layout.
-  const mounts = BENCH.match(/\{svc\?\.givesSetnayanGift \? <SetnayanGiftLine className="sc-gift" \/> : null\}/g) ?? [];
-  assert.equal(mounts.length, 1, 'the marketplace card lost its gift line, or a second ungated one appeared');
-  assert.equal((BENCH.match(/<SetnayanGiftLine\b/g) ?? []).length, 1, 'a gift line that is not gated on the yes');
+  const mounts = FIND.match(/gift=\{c\.givesSetnayanGift \? <SetnayanGiftLine className="sc-gift" \/> : null\}/g) ?? [];
+  assert.equal(mounts.length, 1, 'Find’s card lost its gift line');
+  assert.equal((FIND.match(/<SetnayanGiftLine\b/g) ?? []).length, 1, 'a gift line that is not gated on the yes');
 });
 
-test('in a stacked list "earlier" is up — the arrange arrows and their hint say so', () => {
-  // The arrows are the ONE action-button source now (2026-10-12 look sweep), drawn as icons.
-  assert.match(BENCH, /icon=\{look\.face \? ArrowUp : ArrowLeft\}/);
-  assert.match(BENCH, /icon=\{look\.face \? ArrowDown : ArrowRight\}/);
-  assert.match(BENCH, /\? replan\s*\? 'Drag a card, or use ↑ ↓ to move it\. Long-press any card to start\.'\s*: 'Drag a card, or use ← → to move it\./);
-  // The names a screen reader hears were always direction-free.
-  // (ActionButton's `name` is its aria-label.)
-  assert.match(BENCH, /name=\{`Move \$\{v\.name\} earlier`\}/);
-});
+// Owner 3 Dec 2026: retire the old bench — its arrange arrows (↑ ↓ / ← →) left with its hand-arranged rail.

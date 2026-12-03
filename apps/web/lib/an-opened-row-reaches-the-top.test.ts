@@ -12,14 +12,9 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { stripComments } from '@/lib/strip-comments';
 import { PIN_ROOM_VAR, pinRoomPx } from '@/lib/pin-room';
 
-const BENCH = stripComments(
-  readFileSync(join(__dirname, '..', 'app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx'), 'utf8'),
-);
+// Owner 3 Dec 2026: retire the old bench — its landing (rows 2 and 3) left with it; row 1 holds the shared arithmetic.
 
 test('1 · the room is exactly what the page is short of — and 0 when it is long enough', () => {
   // The walked case: an 800-px screen, the last row's top at 1420 in the document, its scroll-margin line 124 px down,
@@ -32,21 +27,3 @@ test('1 · the room is exactly what the page is short of — and 0 when it is lo
   assert.equal(PIN_ROOM_VAR, '--pin-room');
 });
 
-test('2 · every landing scroll makes room first — after the open AND once the unfold has finished', () => {
-  const land = BENCH.slice(BENCH.indexOf('const [landing, setLanding]'), BENCH.indexOf('}, [landing]);'));
-  assert.ok(land.length > 0, 'the landing effect is gone');
-  const fn = /const land = \(\) => \{([\s\S]*?)\};/.exec(land)?.[1] ?? '';
-  assert.ok(fn, 'the landing has no single scroll step that makes room');
-  const room = fn.indexOf('makeRoomToPin(row, benchRef.current)');
-  const scroll = fn.indexOf('scrollBenchAnchor(id)');
-  assert.ok(room >= 0, 'the landing scrolls without making room — a low row stops where the page ends (the 2026-10-25 bug)');
-  assert.ok(scroll > room, 'the room is made after the scroll — the scroll was already clamped');
-  assert.match(land, /requestAnimationFrame\(land\)/, 'the first landing (a frame after the open) skips the room');
-  assert.match(land, /removeEventListener\('transitionend', settle\);\s*land\(\);/, 'the landing after the unfold skips the room');
-  assert.doesNotMatch(land, /requestAnimationFrame\(\(\) => scrollBenchAnchor\(id\)\)/, 'a bare scroll came back beside the room');
-});
-
-test('3 · the room is the bench’s padding, and nothing open drops it', () => {
-  assert.match(BENCH, /\.slcat\{padding-bottom:var\(--pin-room,0px\)\}/, 'the room is measured but never drawn');
-  assert.match(BENCH, /if \(!openTile && !openAll\) dropPinRoom\(benchRef\.current\);/, 'the room outlives the open row — blank page under a folded list');
-});

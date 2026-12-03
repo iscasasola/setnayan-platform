@@ -339,11 +339,17 @@ test('the asked keep a "Taken on <date>" badge — the prototype\'s words, from 
   assert.equal(takenOnWords('2026-12-12'), 'Taken on Dec 12');
   assert.equal(takenOnWords(null), null);
   assert.equal(takenOnWords('2026-12'), null);
-  const bench = read('app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx');
-  assert.match(bench, /text: takenOn \?\? 'Booked that day',/);
-  // 3 Dec 2026: the couple's list is My list (drawing S7) — its rows say it, from the same words on the same day.
+  // Owner 3 Dec 2026: retire the old bench — the couple's list is My list (drawing S7); its rows say it, from the
+  // same words on the same day, and the bench's fallback words live in LIST_WORDS.
+  assert.match(read('lib/my-list.ts'), /takenThatDay: 'Booked that day',/);
   const page = read('app/dashboard/[eventId]/vendors/page.tsx');
   assert.match(page, /takenOnLabel: planPrecision === 'day' \? takenOnWords\(planDate\) : null,/);
   const list = read('lib/my-list.ts');
-  assert.match(list, /takenOn: state !== 'booked' && v\.dateFit === 'booked' \? \(args\.takenOnLabel \?\? LIST_WORDS\.takenThatDay\) : null,/);
+  assert.match(list, /takenOn: state !== 'booked' && isUnavailableOnDate\(true, v\) \? \(args\.takenOnLabel \?\? LIST_WORDS\.takenThatDay\) : null,/);
+});
+
+test('Find’s grid keeps only the cards the lock would take on the date (owner 3 Dec 2026: the bench’s rule, in Find)', () => {
+  const src = read('lib/find-grid.server.ts');
+  assert.match(src, /const kept = keepFreeCards\(cards, refused, /, 'Find shows a card the lock would refuse');
+  assert.match(src, /readCardRefusals/, 'Find no longer reads the lock’s own refusals');
 });

@@ -52,7 +52,6 @@ const code = (rel: string) =>
     .filter((l) => !/^\s*(\/\/|\*)/.test(l))
     .join('\n');
 
-const BENCH = 'app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx';
 const DOORWAY = 'app/dashboard/[eventId]/vendors/_components/team-controls.tsx';
 const PAGE = 'app/dashboard/[eventId]/vendors/page.tsx';
 
@@ -82,57 +81,8 @@ test('anchor ids — the owner-reported categories all resolve', () => {
    2 · THE LEAF ANCHOR — the whole fix. Remove it and the exact cell is gone.
    ═══════════════════════════════════════════════════════════════════════════ */
 
-test('the bench renders the LEAF anchor on every category row', () => {
-  const src = code(BENCH);
-  // The id must come from the shared derivation, applied to the row's own tile.
-  assert.match(
-    src,
-    /id=\{\s*replan\s*\?\s*benchTileAnchorId\(t\.tile\)\s*:\s*undefined\s*\}/,
-    'the leaf category row must carry id={replan ? benchTileAnchorId(t.tile) : undefined} — ' +
-      'without it the "Still needs your decision" doorway has nothing to aim at and lands on ' +
-      'the folder head again (owner, 2026-07-29).',
-  );
-  // …and it must sit on the row element itself, next to the `.cat` class that
-  // makes it that row — not on some ancestor further up.
-  assert.match(src, /benchTileAnchorId\(t\.tile\)[\s\S]{0,400}className=\{`cat\$\{/);
-});
-
-test('the bench still renders the FOLDER anchor (the tile-less fallback)', () => {
-  // Three plan groups have no catalogTile (attire · music_entertainment ·
-  // logistics). Their doorway can only land on the folder, so this anchor is
-  // load-bearing too.
-  assert.match(code(BENCH), /id=\{benchFolderAnchorId\(folder\.slug\)\}/);
-});
-
-test('both anchors carry a scroll offset so the row is not tucked under sticky chrome', () => {
-  const src = read(BENCH);
-  assert.match(src, /\[id\^="slfold-"\][\s\S]{0,80}scroll-margin-top/);
-  assert.match(src, /\[id\^="sltile-"\][\s\S]{0,80}scroll-margin-top/);
-  // Desktop clearance for the `sticky top-0` .shell-topbar, which REVEALS on the
-  // upward scroll a doorway performs.
-  assert.match(src, /@media \(min-width:1024px\)\{\.slcat \[id\^="slfold-"\][^}]*96px/);
-});
-
-/* ═══════════════════════════════════════════════════════════════════════════
-   3 · WHO OWNS THE SCROLL — the bench, because only it observes its remount
-   ═══════════════════════════════════════════════════════════════════════════ */
-
-test('the bench scrolls the deep-linked tile into view on mount', () => {
-  const src = code(BENCH);
-  assert.match(
-    src,
-    /useLayoutEffect\(/,
-    'the landing scroll must run in a layout effect on the bench — the caller cannot ' +
-      'observe the remount `page.tsx` performs when ?open= changes.',
-  );
-  assert.match(
-    src,
-    /requestAnimationFrame\([\s\S]{0,300}scrollBenchAnchor\(benchTileAnchorId\(initialOpenTile\)\)/,
-    'the mount scroll must aim at the LEAF anchor for `initialOpenTile`.',
-  );
-  // No magic millisecond on the landing path — that is the bug being fixed.
-  assert.doesNotMatch(src, /setTimeout\([\s\S]{0,200}benchTileAnchorId/);
-});
+// Owner 3 Dec 2026: retire the old bench — the leaf and folder anchors it drew, their scroll offsets and its mount
+// scroll left with it. The deep link's job ("land on that category") is now Find's own pick, held just below.
 
 test('?open=<tile> still lands on that category — now Find’s own pick, read from the URL (owner 3 Dec 2026)', () => {
   // The bench (and the remount it rode) retired with the 3 Dec drawing. ?open= now names Find's category, and Find

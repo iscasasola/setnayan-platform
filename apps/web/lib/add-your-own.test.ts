@@ -32,8 +32,9 @@ const code = (rel: string) => stripComments(read(rel));
 const WALK = 'app/dashboard/[eventId]/_components/add-your-own-walk.tsx';
 const PANEL = 'app/dashboard/[eventId]/_components/supplier-connect-panel.tsx';
 const MODAL = 'app/dashboard/[eventId]/_components/new-manual-vendor-modal.tsx';
-const BENCH = 'app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx';
-const THUMB = 'app/dashboard/[eventId]/vendors/_components/find-thumb-row.tsx';
+// Owner 3 Dec 2026: retire the old bench — the first add now lives in Find, a record opens from the booked row.
+const FIND = 'app/dashboard/[eventId]/vendors/_components/find-grid.tsx';
+const BOOKED_ROW = 'app/dashboard/[eventId]/vendors/_components/booked-row.tsx';
 const ACTIONS = 'app/dashboard/[eventId]/vendors/actions.ts';
 
 // ── the words and the rules ────────────────────────────────────────────────
@@ -135,10 +136,11 @@ test('the walk saves with ONE contact; the eight-field sheet still asks for both
 });
 
 test('the first add opens the walk in the one-screen shape; editing stays the one form', () => {
-  const bench = code(BENCH);
-  assert.match(bench, /\{manual && replan \? \(\s*<AddYourOwnWalk/, 'the bench no longer opens the walk for a first add');
-  assert.match(bench, /\) : manual \? \(\s*<NewManualVendorModal/, 'the pre-replan bench lost the shipped sheet');
-  assert.match(bench, /edit=\{details\}/, 'the card’s record no longer opens the form in edit mode');
+  // Owner 3 Dec 2026: retire the old bench — Find's last row opens the walk; the record opens in edit mode.
+  const find = code(FIND);
+  assert.match(find, /\{walk \? \(\s*<AddYourOwnWalk/, 'Find no longer opens the walk for a first add');
+  assert.ok(!find.includes('<NewManualVendorModal'), 'a first add must not open the eight-field sheet');
+  assert.match(code(BOOKED_ROW), /<NewManualVendorModal[\s\S]{0,200}edit=\{record\}/, 'the record no longer opens the form in edit mode');
   // The record carries the pill and their claim link.
   const modal = code(MODAL);
   assert.ok(modal.includes('{OWN_RECORD_PILL}'));
@@ -148,13 +150,11 @@ test('the first add opens the walk in the one-screen shape; editing stays the on
   assert.match(modal, /makeLink = createManualVendorInvite,[\s\S]*makeLink\(\{ eventId, vendorId \}\)/, 'opening the record no longer gets their link ready');
 });
 
-test('a name typed in the thumb row rides into the walk', () => {
-  const thumb = code(THUMB);
-  assert.match(thumb, /onAdd: \(typed: string\) => void/);
-  // …and the press hands the typed name to the walk — since 18–19 Nov 2026 the field's own 🔍 → ＋ (or Enter), not a ＋ round.
-  assert.match(thumb, /const addTyped = \(typed: string\) => \{[\s\S]{0,160}onAdd\(typed\);/);
-  assert.match(thumb, /onAdd: addTyped,\s*query: text,/);
-  assert.match(code(BENCH), /function addYourOwn\(typed = ''\)/);
+test('a name typed in the search rides into the walk', () => {
+  // Owner 3 Dec 2026: retire the old bench — Find's search is the field; its last row says the name and hands it on.
+  const find = code(FIND);
+  assert.ok(find.includes('{addYourselfWords(query)}'), 'the last row no longer names what was typed');
+  assert.match(find, /<AddYourOwnWalk[\s\S]{0,800}initialName=\{query\}/, 'the typed name no longer rides into the walk');
 });
 
 test('their link: the prototype’s words, Download and Copy link — and no NFC strip', () => {

@@ -20,6 +20,8 @@ import type { ShortlistFolder, ShortlistVendor } from './shortlist-taxonomy';
 import type { SupplierStanding } from './supplier-standing';
 import { isBookedView } from './booked-status';
 import { isUnavailableOnDate } from './bench-card-actions';
+import { askEndedOf, askLine, coupleAskEndedLine } from './booking-ask-words';
+import type { LockRequestState } from './lock-request-state';
 import { routes } from './routes';
 import { formatPhp } from './php';
 import { formatCount } from './format-number';
@@ -137,6 +139,19 @@ export function listLineOf(state: ListState, quotePhp: number | null): string {
   }
 }
 
+/**
+ * The row's line, saying how a booking ask stands in the words Build and the supplier's card use (owner 2026-10-10:
+ * "ask, agree, decline, lapse, withdraw all show on both pages in the same words"). A booking or a fee due outranks
+ * the ask; an ask that ended outranks a quote, because the quote is no longer what is next.
+ */
+export function askAwareLineOf(state: ListState, lockState: LockRequestState | null | undefined, quotePhp: number | null): string {
+  if (state === 'booked' || state === 'to_pay') return listLineOf(state, quotePhp);
+  const ended = askEndedOf(lockState);
+  if (ended) return coupleAskEndedLine(ended);
+  if (lockState === 'requested') return askLine('requested', 'couple');
+  return listLineOf(state, quotePhp);
+}
+
 /** One press per row: what is next for this supplier. */
 export function listHrefOf(args: {
   eventId: string;
@@ -190,7 +205,7 @@ export function buildMyList(args: {
           tile: t.tile,
           planGroupId: v.planGroupId,
           state,
-          line: listLineOf(state, quoteOf(standing)),
+          line: askAwareLineOf(state, v.lockRequestState, quoteOf(standing)),
           starred: locked || args.starredVendorIds.has(v.vendorId),
           starLocked: locked,
           href: listHrefOf({ eventId: args.eventId, state, v, cardHref: args.cardHrefByVendorId?.[v.vendorId] ?? null, payHref }),

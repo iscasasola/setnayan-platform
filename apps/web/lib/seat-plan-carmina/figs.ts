@@ -36,7 +36,10 @@ type FigSrc = {
   lm: Record<string, unknown>;
   outfits: Record<string, { p: B64; z: B64; i: B64; rough: number; emb: boolean; f1: string; shoe: string }>;
   hairCap: Record<string, { p: B64; i: B64; t?: B64 }>;
+  /** The head's measured proportion, seated (bake: crown, chin, one thirds unit U, temple width W, skull centre depth). */
+  prop?: CarminaHeadProp;
 };
+export type CarminaHeadProp = { top: number; chin: number; U: number; W: number; zc: number };
 export type CarminaFigsJson = { female: FigSrc; male: FigSrc };
 
 const V3 = (a: readonly number[]) => new THREE.Vector3(a[0], a[1], a[2]);
@@ -68,12 +71,15 @@ export type CarminaFigs = {
   outfitSrc: Map<string, { rough: number; emb: boolean; f1: string; shoe: string }>;
   /** Triangles in each outfit mesh (for the speed report). */
   tris: Map<string, number>;
+  /** Each figure's measured head (null in a file baked before it was measured). */
+  prop: Record<'female' | 'male', CarminaHeadProp | null>;
 };
 
 /** Decode the baked file into geometries (once per page). */
 export function decodeCarminaFigs(json: CarminaFigsJson): CarminaFigs {
   const geo = new Map<string, THREE.BufferGeometry>(), outfitSrc = new Map<string, { rough: number; emb: boolean; f1: string; shoe: string }>(), tris = new Map<string, number>();
   const marks = {} as Record<'female' | 'male', FigMarks>;
+  const prop = { female: json.female.prop ?? null, male: json.male.prop ?? null };
   for (const f of ['female', 'male'] as const) {
     const src = json[f];
     const hd = src.lm.head as { max: number[]; min: number[] };
@@ -114,7 +120,7 @@ export function decodeCarminaFigs(json: CarminaFigsJson): CarminaFigs {
   pony.translate(0, 1.23, -0.19);
   geo.set('pony', pony);
   geo.set('veil', new THREE.LatheGeometry(([[0.05, 0], [0.15, -0.04], [0.22, -0.14], [0.24, -0.28], [0.25, -0.38]] as Array<[number, number]>).map(([x, y]) => new THREE.Vector2(x, y)), 14, Math.PI / 2, Math.PI));
-  return { geo, marks, outfitSrc, tris };
+  return { geo, marks, outfitSrc, tris, prop };
 }
 
 let loading: Promise<CarminaFigs> | null = null;

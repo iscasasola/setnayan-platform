@@ -104,7 +104,7 @@ test('3 · the plan rows are the Pay sheet’s own rows; a refused read is said'
   // No plan: the ledger's paid figure and dated dues, the first one next.
   const money: SupplierRow = {
     vendorId: 'v', name: 'V', initials: 'V', service: 'x', agreedPhp: 100, paidPhp: 40, owedPhp: 60,
-    dues: [{ label: 'Balance', dueDate: '2026-12-01', amountPhp: 60 }], status: 'owing',
+    dues: [{ label: 'Balance', dueDate: '2026-12-01', amountPhp: 60, daysUntilDue: null, overdue: false }], status: 'owing',
   };
   const l = planFor(null, true, money, true, true, now);
   assert.ok(l && l.kind === 'ledger');

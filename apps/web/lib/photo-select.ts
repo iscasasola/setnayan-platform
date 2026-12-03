@@ -107,7 +107,10 @@ export function whyLine<T>(
     save !== null && others.length > 0 && skipped.every((it) => save.ids.has(idOf(it)) && others.every((s) => !s.ids.has(idOf(it))));
   const list = reasonList(tallyReasons(skipped, reasonOf));
   const n = skipped.length;
-  // One button only (the Library wall's Save): the reasons themselves are the line.
+  // One button only (the Library wall's Save): the reasons themselves are the line. So too when no button saves and
+  // every button leaves the SAME photos alone (the Portfolio's Move to group · Delete): "1 is in the Santos – Dela Cruz
+  // wedding’s files." — the owner's one plain line.
   if (sets.length === 1) return `${list}.`;
+  if (save === null && skipped.every((it) => sets.every((s) => !s.ids.has(idOf(it))))) return `${list}.`;
   return onlySave ? `${formatCount(n)} can only be saved: ${list}.` : `${formatCount(n)} ${n === 1 ? 'is' : 'are'} left alone by some buttons: ${list}.`;
 }

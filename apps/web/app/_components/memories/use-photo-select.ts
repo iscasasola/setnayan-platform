@@ -92,7 +92,8 @@ export function usePhotoSelect(order: readonly string[], { enabled = true }: { e
     anchor.current = null;
   }, []);
   // ← The back gesture leaves select mode, like a sheet (one history entry of our own).
-  const closeViaBack = useBackCloses(on, leave);
+  // `over`: select mode inside a risen screen (the Portfolio's albums) stacks its own entry, so leaving it keeps the screen.
+  const closeViaBack = useBackCloses(on, leave, { over: true });
 
   const clearHold = useCallback(() => {
     if (timer.current !== null) window.clearTimeout(timer.current);

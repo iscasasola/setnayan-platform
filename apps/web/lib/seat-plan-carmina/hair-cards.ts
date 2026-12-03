@@ -43,6 +43,8 @@ export type HairStripGuide = {
   /** waves: how far a strand swings (m) and how many times root to tip (0 = straight) */
   wave: number;
   waves: number;
+  /** a barber's taper: over this band above the cut's edge (U) the strips grow shorter and finer, down to the skin (0: none) */
+  taper: number;
   /** a cut worn long hangs past its shell's edge; a groomed short cut ends clean at it, lying close (its fringe still falls) */
   hangs: boolean;
   /** gathered into a bun or tie: the strands rooted above this line (U below the crown) run to it (null: none) */
@@ -54,7 +56,7 @@ export type HairStripGuide = {
 };
 
 /* a short cut is many short, narrow strips; a long one fewer, longer ones (the triangles stay ~9–14k either way) */
-const GUIDE: HairStripGuide = { comb: 'down', fringe: null, part: 0, hang: 0, maxLen: 0.5, volume: 0.004, frontLift: 0, wave: 0, waves: 0, hangs: false, gather: null, strands: 400, clumps: 52, segs: 10 };
+const GUIDE: HairStripGuide = { comb: 'down', fringe: null, part: 0, hang: 0, maxLen: 0.5, volume: 0.004, frontLift: 0, wave: 0, waves: 0, taper: 0, hangs: false, gather: null, strands: 400, clumps: 52, segs: 10 };
 const guide = (g: Partial<HairStripGuide>): HairStripGuide => ({ ...GUIDE, ...g });
 
 /**
@@ -88,23 +90,23 @@ export const HAIR_STRIP_GUIDES: Readonly<Record<string, { g: HairStripGuide; dro
   'Wolf cut': { g: guide({ hangs: true, hang: 0.25, wave: 0.0025, waves: 1.5, volume: 0.01, strands: 400, clumps: 52, segs: 12 }) },
   Bob: { g: guide({ hangs: true, hang: 0.05, strands: 400, clumps: 52, segs: 12 }) },
   'Braided crown': { g: guide({ comb: 'back', maxLen: 0.12 }) },
-  Pixie: { g: guide({ maxLen: 0.06, part: -0.06, fringe: { centre: 1.25, temple: 1.6, lift: 0.3, sweep: 0.9 }, volume: 0.008 }), drop: true },
+  Pixie: { g: guide({ maxLen: 0.06, taper: 0.5, part: -0.06, fringe: { centre: 1.25, temple: 1.6, lift: 0.3, sweep: 0.9 }, volume: 0.008 }), drop: true },
   'Half-up': { g: guide({ hangs: true, gather: 0.9, strands: 380, clumps: 48, segs: 14 }) },
   Pigtails: { g: guide({ gather: 9 }) },
-  'Short crop': { g: guide({ maxLen: 0.045 }) },
-  'Textured crop': { g: guide({ maxLen: 0.05, fringe: { centre: 1.25, temple: 1.5, lift: 0.35, sweep: 0.15 }, wave: 0.0015, waves: 1.5, volume: 0.008 }) },
+  'Short crop': { g: guide({ maxLen: 0.045, taper: 0.8 }) },
+  'Textured crop': { g: guide({ maxLen: 0.05, taper: 0.7, fringe: { centre: 1.25, temple: 1.5, lift: 0.35, sweep: 0.15 }, wave: 0.0015, waves: 1.5, volume: 0.008 }) },
   /* the part at the golden section of the half-width, as the shell's */
-  'Side part': { g: guide({ part: -0.058, maxLen: 0.08, volume: 0.01 }), drop: true },
+  'Side part': { g: guide({ part: -0.058, maxLen: 0.08, volume: 0.01, taper: 0.8 }), drop: true },
   'Undercut fade': { g: guide({ comb: 'back', maxLen: 0.09, volume: 0.01 }) },
-  'Slick back': { g: guide({ comb: 'back', maxLen: 0.11, volume: 0.006 }), drop: true },
+  'Slick back': { g: guide({ comb: 'back', maxLen: 0.11, volume: 0.006, taper: 0.7 }), drop: true },
   Buzz: null,
-  'Curly top': { g: guide({ maxLen: 0.045, wave: 0.004, waves: 2, volume: 0.014, strands: 400, segs: 11 }), drop: true },
-  Waves: { g: guide({ maxLen: 0.05, wave: 0.003, waves: 2, volume: 0.006, strands: 400, segs: 11 }), drop: true },
+  'Curly top': { g: guide({ maxLen: 0.045, taper: 0.7, wave: 0.004, waves: 2, volume: 0.014, strands: 400, segs: 11 }), drop: true },
+  Waves: { g: guide({ maxLen: 0.05, taper: 0.7, wave: 0.003, waves: 2, volume: 0.006, strands: 400, segs: 11 }), drop: true },
   'Man bun': { g: guide({ comb: 'back', gather: 9 }) },
   'Curtain flow': { g: CURTAIN_FLOW_STRIPS },
   'Layered curtains': { g: guide({ hangs: true, fringe: { centre: 1.25, temple: 2.3, lift: 0.5, sweep: 0.55 }, hang: 0.15, volume: 0.014, strands: 360, clumps: 48, segs: 12 }) },
-  'French crop': { g: guide({ maxLen: 0.045, fringe: { centre: 0.95, temple: 1.05, lift: 0.25, sweep: 0.05 }, volume: 0.006 }) },
-  'Soft lifted fringe': { g: guide({ comb: 'back', maxLen: 0.08, volume: 0.01, frontLift: 0.008 }) },
+  'French crop': { g: guide({ maxLen: 0.045, taper: 0.6, fringe: { centre: 0.95, temple: 1.05, lift: 0.25, sweep: 0.05 }, volume: 0.006 }) },
+  'Soft lifted fringe': { g: guide({ comb: 'back', maxLen: 0.08, taper: 0.8, volume: 0.01, frontLift: 0.008 }) },
 };
 
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -243,6 +245,8 @@ export function growHairStrips(shell: THREE.BufferGeometry, prop: CarminaHeadPro
   /* the curtain line: in front of the face nothing hangs below it (the fringe's ends; with no fringe, the hairline) */
   const curtainEnd = (x: number) => (fr ? top - U * (fr.centre + (fr.temple - fr.centre) * clamp(Math.abs(x - g.part) / 0.05)) : sf.hairline);
   const overFace = (p: THREE.Vector3) => p.z > zc + half * 0.3 && Math.abs(p.x) < 0.058;
+  /* below the line where a strip's inner edge would be (a strip is up to 16 mm wide, and the line climbs toward the part) */
+  const pastCurtain = (p: THREE.Vector3) => overFace(p) && p.y < curtainEnd(p.x - Math.sign(p.x - g.part) * Math.min(0.009, Math.abs(p.x - g.part)));
   /* what a root becomes: part of the fringe, gathered into a bun or tie, or combed */
   const kindOf = (root: THREE.Vector3): 'fringe' | 'gather' | 'comb' => {
     if (fr && root.z > zc + half * 0.2 && root.y > top - 1.2 * U) return 'fringe';
@@ -308,7 +312,7 @@ export function growHairStrips(shell: THREE.BufferGeometry, prop: CarminaHeadPro
         const now = locate(sf, p);
         if (now.height < off && now.dist < 0.03) p.addScaledVector(now.n, off - now.height);
         if (p.y < sf.hairline && Math.abs(p.x) < 0.05 && p.z > zc && p.z < sf.faceZ + off) p.z = sf.faceZ + off;
-        if (overFace(p) && p.y < curtainEnd(p.x)) break;
+        if (pastCurtain(p)) break;
       }
       len += STEP;
       pts.push(p.clone());
@@ -318,24 +322,30 @@ export function growHairStrips(shell: THREE.BufferGeometry, prop: CarminaHeadPro
     return resample(pts.length > 1 ? pts : [root, root.clone().add(new THREE.Vector3(0, -0.01, 0))], SEGS + 1);
   };
 
+  /* the taper: how far up the band a root is (1 above it); the strand is that much shorter and finer */
+  const taperOf = (r: THREE.Vector3) => (g.taper > 0 && kindOf(r) === 'comb' ? clamp((r.y - ends[bin(r)]!) / (g.taper * U), 0.12, 1) : 1);
   /* locks: guide strands first, every other strand gathers toward its nearest guide of its own kind at the tip */
   /* LAYERED as real hair falls: a strand rooted higher lies further out, so the hair from the crown covers the roots
      below it (never shingles of roots on tips) */
   const layer = (r: THREE.Vector3) => 0.0012 + 0.0045 * clamp((r.y - (top - 2.8 * U)) / (2.8 * U));
-  const guides = roots.slice(0, g.clumps).map((r) => ({ root: r, kind: kindOf(r), path: grow(r, layer(r) + rnd() * 0.0006, 1) }));
+  const guides = roots.slice(0, g.clumps).map((r) => ({ root: r, kind: kindOf(r), path: grow(r, layer(r) + rnd() * 0.0006, taperOf(r)) }));
   const strands: THREE.Vector3[][] = guides.map((x) => x.path);
   for (const r of roots.slice(g.clumps)) {
     const kind = kindOf(r), side = Math.sign(r.x - g.part);
     let best: (typeof guides)[number] | null = null, bd = 1e9;
     for (const gd of guides) { const dd = gd.root.distanceToSquared(r); if (gd.kind === kind && Math.sign(gd.root.x - g.part) === side && dd < bd) { bd = dd; best = gd; } }
     /* GROOMED (owner, 3 Dec: "classy and elite", not a just-out-of-the-bath mess): an even layer, even lengths */
-    const own = grow(r, layer(r) + rnd() * 0.0008, 0.97 + rnd() * 0.06);
+    const own = grow(r, layer(r) + rnd() * 0.0008, (0.97 + rnd() * 0.06) * taperOf(r));
     if (!best) { strands.push(own); continue; }
     const shift = r.clone().sub(best.root), path = best.path;
+    /* follow the guide only as far as this strand reaches (a short strand in the taper stays short) */
+    const lenOf = (pts: THREE.Vector3[]) => pts.reduce((a, q, i) => (i ? a + q.distanceTo(pts[i - 1]!) : 0), 0);
+    const reach = Math.min(1, lenOf(own) / Math.max(lenOf(path), 1e-6));
+    const along = (u: number) => { const k = u * SEGS, i0 = Math.floor(k), i1 = Math.min(SEGS, i0 + 1); return path[i0]!.clone().lerp(path[i1]!, k - i0); };
     strands.push(own.map((p, i) => {
       const t = i / SEGS;
       /* combed: it runs beside its lock's guide the whole way (parallel, never crossing), closing in a little at the end */
-      const q = p.clone().lerp(path[i]!.clone().addScaledVector(shift, 1 - 0.35 * t), 0.6 + 0.3 * t);
+      const q = p.clone().lerp(along(t * reach).addScaledVector(shift, 1 - 0.35 * t), 0.6 + 0.3 * t);
       /* combing never makes it longer than the cut */
       if (kind !== 'gather') q.y = Math.max(q.y, ends[bin(q)]!);
       return q;
@@ -358,7 +368,7 @@ export function growHairStrips(shell: THREE.BufferGeometry, prop: CarminaHeadPro
   }
   /* a strand gathered into its lock can be drawn past the curtain line: trim it there (the face stays clear) */
   for (let s = 0; s < strands.length; s++) {
-    const pts = strands[s]!, cut = pts.findIndex((p, i) => i > 0 && overFace(p) && p.y < curtainEnd(p.x));
+    const pts = strands[s]!, cut = pts.findIndex((p, i) => i > 0 && pastCurtain(p));
     if (cut > 0) strands[s] = resample(pts.slice(0, Math.max(cut, 2)), SEGS + 1);
   }
 
@@ -411,7 +421,7 @@ export function growHairStrips(shell: THREE.BufferGeometry, prop: CarminaHeadPro
     /* a strip is about a fifth as wide as it is long (a short cut's strips are narrow, never shingles) */
     let len = 0;
     for (let i = 1; i < pts.length; i++) len += pts[i]!.distanceTo(pts[i - 1]!);
-    const w0 = clamp(len * 0.28, 0.005, 0.016) * (0.85 + rnd() * 0.3), sv = rnd();
+    const w0 = clamp(len * 0.28, 0.003, 0.016) * (0.85 + rnd() * 0.3), sv = rnd();
     for (let i = 0; i <= SEGS; i++) {
       const p = pts[i]!, t = i / SEGS, Nn = locate(sf, p).n;
       T.subVectors(pts[Math.min(i + 1, SEGS)]!, pts[Math.max(i - 1, 0)]!).normalize();

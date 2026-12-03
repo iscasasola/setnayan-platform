@@ -153,15 +153,17 @@ const HAIR_STYLES: Readonly<Record<string, readonly HairPiece[]>> = {
   'Long waves': [LONG, ['drape', at(0, 1.11, -0.065, [1.25, 1.04, 0.4])]],
   Bob: [BOB],
   'Braided crown': [CAP, ['torus', at(0, 1.4, -0.02, [1, 1, 1], Math.PI / 2 - 0.35)]],
-  Pixie: [CAP, ['ball', at(-0.05, 1.45, 0.06, [0.08, 0.035, 0.07])]],
+  /* luxury lines (owner, 3 Dec): the baked cap carries each short cut's own lift now; no shapes stuck on top */
+  Pixie: [['HCAP', 'crop']],
   Pigtails: [CAP, ['ball', ball(-0.17, 1.25, -0.06, 0.055)], ['ball', ball(0.17, 1.25, -0.06, 0.055)]],
   'Short crop': [CAP],
-  /* the part at the golden section of the half-width (0.382 of it from the centre) */
-  'Side part': [CAP, ['ball', at(-0.058, 1.455, 0.045, [0.1, 0.04, 0.1], 0, 0.25)]],
-  'Slick back': [CAP, ['ball', ball(0, 1.4, -0.08, 1, [0.12, 0.06, 0.12])]],
-  Buzz: [CAP],
-  'Curly top': [CAP, ...[0, 1, 2, 3, 4, 5].map((i) => ['ball', ball(Math.cos(i * 1.05) * 0.075, 1.45, -0.02 + Math.sin(i * 1.05) * 0.07, 0.045)] as const)],
-  Waves: [CAP, ['ball', ball(0, 1.44, 0.01, 1, [0.15, 0.055, 0.15])]],
+  /* the gentleman's cuts: the tapered cap with its lift at the front (the side part's line and the slick-back comb are
+     drawn by the close-up's strips); a buzz is stubble all over */
+  'Side part': [CAP],
+  'Slick back': [['HCAP', 'top'], ['HCAP', 'fade']],
+  Buzz: [['HCAP', 'fade']],
+  'Curly top': [['HCAP', 'crop']],
+  Waves: [CAP],
   'Man bun': [CAP, ['ball', ball(0, 1.44, -0.12, 0.05)]],
   /* modern cuts, each baked from the skull */
   'Sleek low bun': [['HCAP', 'sleek'], ['ball', ball(0, 1.215, -0.16, 1, [0.06, 0.05, 0.05])]],

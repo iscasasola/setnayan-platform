@@ -19,5 +19,17 @@
   - **Under the strips:** the shell is now smooth polished hair (`hairBase`, new in `makeCarminaMaterials`). Before, it showed the shell's own streaks or dark patches through the gaps.
   - **Shades:** baked shadows are softer. Strips fade in at the root, and combing never makes a strand longer than the cut.
   - **Guard:** updated for these. The face zone is the face less a strip's half width (a lock beside the cheek may reach 8 mm in).
+- Luxury lines, every cap reshaped (owner, 3 Dec: "reshape all female and male. check the luxury hairstyles"). Research: 2026 bridal and formal hair is sleek and polished (glass hair, a polished chignon, sculpted Hollywood waves, a bob that curves under). A gentleman's cut is tapered short at the sides and nape, with its length and lift at the front.
+  - **The bake** (`bakeHairCap`), three new shape controls:
+    - `taper`: sides and nape thin into the skin over a band. The cap's `hairTip` now spans that band, so the room's locks and the close-up both thin there.
+    - `front`: the top's volume moves forward (a lifted front, a quiff).
+    - `under`: the ends' flare turns back under (a glass bob, a blowout), never a bell.
+  - **Tidier edges:** jag is smaller everywhere.
+  - **φ, solved:** the golden-ratio silhouette is now solved numerically on the lifted hair itself (every worn-down cut measures 1.618), not guessed from an even dome.
+  - **Caps reshaped:** female short, bob, long, shag, layers and crop; male short, bob, long, crop, top, flow, lcurt, frcrop and lifted. The fade, sleek, fringe caps and every outfit are byte-identical.
+  - **Room shapes:** the crude extra shapes are gone. The side part's ball, the slick back's ball, the waves' disc, the curly top's six balls and the pixie's ball are replaced by the reshaped caps. Slick back is now the swept-back top over a taper (the fade). Buzz is stubble all over (it drew a full cap).
+  - **Close-up:** the strips get a taper band, so near the edge they grow shorter and finer. The base under them thins into the skin at its edge (grain, alpha to coverage). The fringe trim allows for a strip's width where the line climbs.
+  - **Bake patch:** `build-sessions/seat-hair/bake-new-cuts.patch` regenerated; it applies with `git apply --check`.
+  - **Shots:** `hair_{male,female}.jpg` (the room), `strips_every_cut_{male,female}.jpg` (the close-up).
 
 SPEC IMPACT: Sets the hair proportion rule (thirds + golden ratio, measured) for the 3D figures. Adds to the hair list of the approved Carmina seat plan drawing (v8) and sets role defaults. Needs a DECISION_LOG row and the bake patch applied to the corpus prototype `carmina_seat_plan_3d_2026-12-02/bake/`.

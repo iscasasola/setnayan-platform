@@ -1,26 +1,6 @@
---- a/prototypes/carmina_seat_plan_3d_2026-12-02/bake/bake.mjs
-+++ b/prototypes/carmina_seat_plan_3d_2026-12-02/bake/bake.mjs
-@@ -113,7 +113,7 @@
-   const Iw = Array.from(geo.index.array, (v) => wi[v]);
-   const octx = { P: keep.map((i) => P[i]), Pr: keep.map((i) => P0[i]), reg: keep.map((i) => reg[i]), side: keep.map((i) => (P0[i].x > 0 ? 'L' : 'R')), I: Iw, Jr: J, Jp: Pj.map((v) => v.clone().add(T)), id };
-   const outfits = await bakeOutfits(which, octx), hairCap = {};
--  const CUTS = which === 'female' ? ['short', 'bob', 'long', 'sleek', 'shag', 'layers', 'crop', 'blunt', 'curtain', 'fringe'] : ['short', 'bob', 'long', 'crop', 'top', 'fade', 'fringe', 'curtain', 'blunt'];
-+  const CUTS = which === 'female' ? ['short', 'bob', 'long', 'sleek', 'shag', 'layers', 'crop', 'blunt', 'curtain', 'fringe'] : ['short', 'bob', 'long', 'crop', 'top', 'fade', 'fringe', 'curtain', 'blunt', 'flow', 'lcurt', 'frcrop', 'lifted', 'liftfr', 'curt2', 'frfr'];
-   for (const c of CUTS) hairCap[c] = await bakeHairCap(which, octx, c);
- 
-   if (process.env.DBG) for (const r of ['hand', 'forearm', 'upperarm']) for (const sd of [-1, 1]) { const bb = new THREE.Box3(); P.forEach((v, i) => reg[i] === r && Math.sign(v.x) === sd && bb.expandByPoint(v)); console.error('posed', which, r, sd, r3b(bb.min), r3b(bb.max)); }
-@@ -161,7 +161,7 @@
-   const tris = li.length / 3;
-   console.error(which, 'slope', slope.toFixed(2), 'legK', k.toFixed(3), 'scale', s.toFixed(4), 'orig', n, 'merged', before, '→ verts', lp.count, 'tris', tris, Object.fromEntries(REGIONS.map((r) => [r, byRegion[r].length / 3])));
-   console.error(which, 'landmarks', JSON.stringify(LM));
--  return { ...out, lm: LM, outfits, hairCap };
-+  return { ...out, lm: LM, outfits, hairCap, prop: octx.prop };
- }
- const res = { female: await bake('female'), male: await bake('male') };
- fs.writeFileSync('figs.json', JSON.stringify(res));
 --- a/prototypes/carmina_seat_plan_3d_2026-12-02/bake/outfits.mjs
 +++ b/prototypes/carmina_seat_plan_3d_2026-12-02/bake/outfits.mjs
-@@ -207,40 +207,96 @@
+@@ -207,40 +207,131 @@
    let top = -1e9, zMin = 1e9, zMax = -1e9;
    for (let i = 0; i < n; i++) if (reg[i] === 'head') { top = Math.max(top, Pr[i].y); zMin = Math.min(zMin, Pr[i].z); zMax = Math.max(zMax, Pr[i].z); }
    const zc = (zMin + zMax) / 2, half = (zMax - zMin) / 2;
@@ -59,6 +39,13 @@
 +     falls; jag = a ragged edge; gold: false for hair worn flat (sleek, a fade's stubble). Bangs: where the fringe ends
 +     across the brow, in U, by |x| (m) — their own piece over the forehead. */
 +  const fem = which === 'female';
++  /* LUXURY LINES (owner, 3 Dec: "reshape all female and male. check the luxury hairstyles"; research: 2026 bridal and
++     formal hair is sleek and polished — glass hair, a polished chignon, sculpted Hollywood waves, a bob that curves
++     under; a gentleman's cut is tapered short at the sides and nape with its length and lift at the FRONT):
++       taper — the sides and nape thin to the skin over this height above the hairline (m): a barber's taper, never a bowl;
++       front — how far the top's volume moves to the front (a lifted front, a quiff, a pompadour; 0: an even dome);
++       under — how much of the ends' flare turns back under over the last few cm (a blowout's bend, a glass bob's curve);
++       jag — kept small: a polished cut's edge is soft, not ragged. */
    const SHAPES = {
 -    short: { side: 0.035, back: 0.095 }, bob: { side: 0.11, back: 0.135, flare: 0.022 }, long: { side: 0.13, back: 0.2, flare: 0.03 },
 -    sleek: { side: 0.035, back: 0.095, lift: 0.5 }, shag: { side: 0.12, back: 0.165, flare: 0.034, lift: 1.25, jag: 0.016 },
@@ -67,24 +54,24 @@
 -    blunt: { bangs: (ax) => 0.105 - 0.04 * clamp((ax - 0.045) / 0.025) },
 -    curtain: { bangs: (ax) => 0.076 + 0.05 * clamp(ax / 0.055) - 0.025 * clamp((ax - 0.058) / 0.02) },
 -    fringe: { bangs: (ax, a) => 0.094 + 0.007 * Math.sin(a * 26) - 0.035 * clamp((ax - 0.05) / 0.025) },
-+    short: fem ? { s: L.brow + G2, b: L.nose + G1, S: 0.0035 } : { s: L.brow + G1, b: L.nose, S: 0.0035 },
-+    bob: fem ? { s: L.chin, b: L.chin, S: 0.0045, flare: 0.022 } : { s: L.nose + G2, b: L.chin, S: 0.0045, flare: 0.022 },
-+    long: { s: L.chin, b: L.chin + 1, S: 0.0045, flare: 0.03 },
++    short: fem ? { s: L.brow + G2, b: L.nose + G1, S: 0.003, front: 0.3 } : { s: L.brow + G1, b: L.nose, S: 0.0035, taper: 0.05, front: 0.6 },
++    bob: fem ? { s: L.chin, b: L.chin, S: 0.004, flare: 0.016, under: 0.85 } : { s: L.nose + G2, b: L.chin, S: 0.0045, flare: 0.016, under: 0.8 },
++    long: { s: L.chin, b: L.chin + 1, S: 0.004, flare: 0.022, under: 0.7 },
 +    sleek: { s: L.brow + G2, b: L.nose + G1, S: 0.002, gold: false },
-+    shag: { s: L.nose + G2, b: L.chin + G1, S: 0.0065, flare: 0.034, jag: 0.016 },
-+    layers: { s: L.chin, b: L.chin + 1, S: 0.005, flare: 0.036, jag: 0.01 },
-+    crop: { s: L.brow + G1, b: L.nose - G1, S: 0.0045, jag: 0.007 },
-+    top: { s: L.hairline + G2, b: L.brow + G1, S: 0.004, jag: 0.004 },
++    shag: { s: L.nose + G2, b: L.chin + G1, S: 0.006, flare: 0.028, jag: 0.008, under: 0.4 },
++    layers: { s: L.chin, b: L.chin + 1, S: 0.0045, flare: 0.028, jag: 0.004, under: 0.55 },
++    crop: fem ? { s: L.brow + G1, b: L.nose - G1, S: 0.004, jag: 0.004, taper: 0.03, front: 0.5 } : { s: L.brow + G1, b: L.nose - G1, S: 0.0045, jag: 0.004, taper: 0.045, front: 0.5 },
++    top: { s: L.hairline + G2, b: L.brow + G1, S: 0.004, jag: 0.002, front: 0.7 },
 +    fade: { s: L.brow + G2, b: L.nose, S: 0.0006, gold: false, tipw: 0.004 },
 +    blunt: { bangs: (ax) => L.brow - G2 * clamp((ax - 0.045) / 0.025) },
 +    curtain: { bangs: (ax) => L.hairline + G2 + (L.eye - L.hairline - G2) * clamp(ax / 0.055) - G1 * clamp((ax - 0.058) / 0.02) },
 +    fringe: { bangs: (ax, a) => L.brow + 0.08 * Math.sin(a * 26) - G2 * clamp((ax - 0.05) / 0.025) },
 +    /* men's modern cuts (owner's references, 3 Dec): a textured curtain flow with no fade, layered curtains swept past
 +       the ears, a French crop over a high taper, a soft lifted fringe; and their own fringes */
-+    flow: { s: L.nose, b: L.nose + G1, S: 0.0065, flare: 0.012, jag: 0.003 },
-+    lcurt: { s: L.nose + G1, b: L.nose + G2, S: 0.006, flare: 0.018, jag: 0.002 },
-+    frcrop: { s: L.hairline + G2, b: L.brow + G1, S: 0.0045, jag: 0.004 },
-+    lifted: { s: L.brow + G1, b: L.nose, S: 0.006, jag: 0.002 },
++    flow: { s: L.nose, b: L.nose + G1, S: 0.0055, flare: 0.006, jag: 0.002, under: 0.6 },
++    lcurt: { s: L.nose + G1, b: L.nose + G2, S: 0.0055, flare: 0.01, jag: 0.002, under: 0.5 },
++    frcrop: { s: L.hairline + G2, b: L.brow + G1, S: 0.0045, jag: 0.003, taper: 0.05 },
++    lifted: { s: L.brow + G1, b: L.nose, S: 0.005, jag: 0.002, taper: 0.045, front: 0.9 },
 +    /* the lifted fringe stops at the forehead's first golden point; the soft curtain parts there and reaches the brow at
 +       the temples; the French crop's fringe sits at the forehead's second golden point */
 +    liftfr: { bangs: (ax, a) => L.hairline + G1 + 0.04 * Math.sin(a * 18) - 0.2 * clamp((ax - 0.05) / 0.025), blift: 3 },
@@ -92,8 +79,9 @@
 +    frfr: { bangs: (ax, a) => L.hairline + G2 + 0.04 * Math.sin(a * 20) - 0.4 * clamp((ax - 0.05) / 0.025), blift: 1.6 },
    };
 -  const SH = { side: 0, back: 0, flare: 0, lift: 1, jag: 0, ...SHAPES[shape] };
-+  const SH = { s: 0, b: 0, S: 0.004, flare: 0, jag: 0, gold: true, ...SHAPES[shape] };
-+  const T = SH.gold ? Math.max(SH.S * PHI, PHI * (W + 2 * SH.S) - H) : SH.S * PHI;
++  const SH = { s: 0, b: 0, S: 0.004, flare: 0, jag: 0, gold: true, taper: 0.018, front: 0, under: 0, ...SHAPES[shape] };
++  /* the first guess (an even dome); the φ silhouette is solved on the real lifted hair below, once the volume is placed */
++  let T = SH.gold ? Math.max(SH.S * PHI, PHI * (W + 2 * SH.S) - H) : SH.S * PHI;
 +  console.error(which, shape, 'U', U.toFixed(4), 'H', H.toFixed(4), 'W', W.toFixed(4), SH.bangs ? 'bangs' : `S ${SH.S} T ${T.toFixed(4)} → (H+T)/(W+2S) ${((H + T) / (W + 2 * SH.S)).toFixed(3)}`);
    const ang = (p) => Math.atan2(p.x, p.z - zc);
 -  const drop = (p) => { const t = clamp((zc + half * 0.55 - p.z) / (half * 1.55)), ax = Math.abs(p.x), side = clamp(ax / 0.07);
@@ -126,21 +114,48 @@
 -  const v = (i) => { if (!map.has(i)) map.set(i, put(P[i], N[i], Pr[i].y, F[i])); return map.get(i); };
 -  const cut = (a, b) => { const k = a < b ? a + ',' + b : b + ',' + a; if (!map.has(k)) { const t = F[a] / (F[a] - F[b]); map.set(k, put(P[a].clone().lerp(P[b], t), N[a].clone().lerp(N[b], t).normalize(), Pr[a].y + (Pr[b].y - Pr[a].y) * t, 0)); } return map.get(k); };
 +  /* volume rises only where the head faces up (the crown): the sides keep their slim S, so the silhouette is φ */
++  /* where the top's volume sits: on the crown (an even dome), or moved to the front (front > 0: the lift of a quiff) */
++  const volAt = (nn, pz) => { const up = clamp(nn.y), fw = clamp((pz - zc) / half + 0.35); return up * up * (1 - SH.front + SH.front * Math.min(1.3, 0.25 + 1.2 * fw)); };
 +  const lift = SH.bangs ? (y, fv) => 0.0075 * (SH.blift ?? 1) * (0.45 + 0.55 * clamp(fv / 0.012))
-+    : (y, fv, nn) => { const d = top - y, up = clamp(nn.y); return (SH.S + (T - SH.S) * up * up) * (0.18 + 0.82 * clamp(fv / 0.018)) + SH.flare * clamp((d - 0.1) / 0.12); };
++    : (y, fv, nn, pz) => {
++      const d = top - y, thin = clamp(fv / SH.taper), taper = SH.taper > 0.02 ? thin * Math.sqrt(thin) : thin;
++      /* the ends' flare turns back under over the last 2.5 cm above the edge (a polished bend, never a bell) */
++      const bend = 1 - SH.under * (1 - sstep(fv / 0.025));
++      return (SH.S + (T - SH.S) * volAt(nn, pz)) * (0.18 + 0.82 * taper) + SH.flare * clamp((d - 0.1) / 0.12) * bend;
++    };
 +  /* the tip: 0 at the roots, 1 at the hair's edge, over the last few cm (how far a lock may taper: long hair most, a fade
 +     none). The shader cuts each lock's end against it, so the edge breaks into tapered locks, not a cut rim. */
-+  const tipW = SH.tipw ?? (SH.bangs ? 0.02 : 0.012 + 0.012 * clamp((SH.s + SH.b) * U / 0.4) + SH.flare * 0.4 + SH.jag);
++  /* a tapered cut thins over its whole taper band (the room's locks and the close-up's base both read the tip) */
++  const tipW = SH.tipw ?? (SH.taper > 0.02 ? SH.taper : SH.bangs ? 0.02 : 0.012 + 0.012 * clamp((SH.s + SH.b) * U / 0.4) + SH.flare * 0.4 + SH.jag);
 +  const verts = [], tips = [], map = new Map(), tris = [];
 +  /* the hairline round the face wears only short soft wisps; the long tapered locks are for the hanging ends below */
 +  const tipAt = (yRest) => SH.bangs ? tipW : 0.006 + (tipW - 0.006) * clamp((top - yRest - 1.25 * U) / (0.5 * U));
-+  const put = (p, nn, yRest, fv, tv) => { const q = p.clone().addScaledVector(nn, lift(yRest, fv, nn)); verts.push(q.x, q.y, q.z); tips.push(Math.round(255 * (1 - clamp(tv / tipAt(yRest))))); return verts.length / 3 - 1; };
-+  const v = (i) => { if (!map.has(i)) map.set(i, put(P[i], N[i], Pr[i].y, F[i], FT[i])); return map.get(i); };
-+  const cut = (a, b) => { const k = a < b ? a + ',' + b : b + ',' + a; if (!map.has(k)) { const t = F[a] / (F[a] - F[b]); map.set(k, put(P[a].clone().lerp(P[b], t), N[a].clone().lerp(N[b], t).normalize(), Pr[a].y + (Pr[b].y - Pr[a].y) * t, 0, FT[a] + (FT[b] - FT[a]) * t)); } return map.get(k); };
++  /* GOLDEN RATIO, solved on the hair itself: with the volume placed (an even dome or a lifted front), find the top
++     volume T whose lifted hair makes the silhouette — hair top to chin over the width at the temples — exactly φ */
++  if (SH.gold && !SH.bangs) {
++    const rate = (t) => {
++      T = t;
++      let hy = -1e9, hw = 0;
++      for (let i = 0; i < n; i++) {
++        if (!(isHead(i) && F[i] > 0)) continue;
++        const q = P[i].clone().addScaledVector(N[i], lift(Pr[i].y, F[i], N[i], Pr[i].z));
++        hy = Math.max(hy, q.y);
++        if (Pr[i].y > top - 1.75 * U) hw = Math.max(hw, 2 * Math.abs(q.x));
++      }
++      return (hy - (chin + dy)) / hw;
++    };
++    let lo = SH.S, hi = 0.12;
++    for (let k = 0; k < 30; k++) { const mid = (lo + hi) / 2; if (rate(mid) < PHI) lo = mid; else hi = mid; }
++    T = (lo + hi) / 2;
++    console.error(which, shape, 'solved T', T.toFixed(4), '→', rate(T).toFixed(3));
++  }
++  const put = (p, nn, yRest, fv, tv, pz) => { const q = p.clone().addScaledVector(nn, lift(yRest, fv, nn, pz)); verts.push(q.x, q.y, q.z); tips.push(Math.round(255 * (1 - clamp(tv / tipAt(yRest))))); return verts.length / 3 - 1; };
++  const v = (i) => { if (!map.has(i)) map.set(i, put(P[i], N[i], Pr[i].y, F[i], FT[i], Pr[i].z)); return map.get(i); };
++  const cut = (a, b) => { const k = a < b ? a + ',' + b : b + ',' + a; if (!map.has(k)) { const t = F[a] / (F[a] - F[b]); map.set(k, put(P[a].clone().lerp(P[b], t), N[a].clone().lerp(N[b], t).normalize(), Pr[a].y + (Pr[b].y - Pr[a].y) * t, 0, FT[a] + (FT[b] - FT[a]) * t, Pr[a].z + (Pr[b].z - Pr[a].z) * t)); } return map.get(k); };
    for (let t = 0; t < I.length; t += 3) {
      const tri = [I[t], I[t + 1], I[t + 2]], ins = tri.map((i) => F[i] > 0), c = ins.filter(Boolean).length;
      if (c === 3) tris.push(v(tri[0]), v(tri[1]), v(tri[2]));
-@@ -253,9 +309,9 @@
+@@ -253,9 +344,9 @@
      }
    }
    const pos = Float32Array.from(verts), [si] = MeshoptSimplifier.simplify(Uint32Array.from(tris), pos, 3, Math.min(tris.length, 700 * 3), 0.01, ['LockBorder']);
@@ -153,3 +168,23 @@
 -  return { p: b64(Int16Array.from(P2, (x) => Math.round(x * 10000))), i: b64(Uint16Array.from(li)) };
 +  return { p: b64(Int16Array.from(P2, (x) => Math.round(x * 10000))), i: b64(Uint16Array.from(li)), t: b64(Uint8Array.from(T2)) };
  }
+--- a/prototypes/carmina_seat_plan_3d_2026-12-02/bake/bake.mjs
++++ b/prototypes/carmina_seat_plan_3d_2026-12-02/bake/bake.mjs
+@@ -113,7 +113,7 @@
+   const Iw = Array.from(geo.index.array, (v) => wi[v]);
+   const octx = { P: keep.map((i) => P[i]), Pr: keep.map((i) => P0[i]), reg: keep.map((i) => reg[i]), side: keep.map((i) => (P0[i].x > 0 ? 'L' : 'R')), I: Iw, Jr: J, Jp: Pj.map((v) => v.clone().add(T)), id };
+   const outfits = await bakeOutfits(which, octx), hairCap = {};
+-  const CUTS = which === 'female' ? ['short', 'bob', 'long', 'sleek', 'shag', 'layers', 'crop', 'blunt', 'curtain', 'fringe'] : ['short', 'bob', 'long', 'crop', 'top', 'fade', 'fringe', 'curtain', 'blunt'];
++  const CUTS = which === 'female' ? ['short', 'bob', 'long', 'sleek', 'shag', 'layers', 'crop', 'blunt', 'curtain', 'fringe'] : ['short', 'bob', 'long', 'crop', 'top', 'fade', 'fringe', 'curtain', 'blunt', 'flow', 'lcurt', 'frcrop', 'lifted', 'liftfr', 'curt2', 'frfr'];
+   for (const c of CUTS) hairCap[c] = await bakeHairCap(which, octx, c);
+ 
+   if (process.env.DBG) for (const r of ['hand', 'forearm', 'upperarm']) for (const sd of [-1, 1]) { const bb = new THREE.Box3(); P.forEach((v, i) => reg[i] === r && Math.sign(v.x) === sd && bb.expandByPoint(v)); console.error('posed', which, r, sd, r3b(bb.min), r3b(bb.max)); }
+@@ -161,7 +161,7 @@
+   const tris = li.length / 3;
+   console.error(which, 'slope', slope.toFixed(2), 'legK', k.toFixed(3), 'scale', s.toFixed(4), 'orig', n, 'merged', before, '→ verts', lp.count, 'tris', tris, Object.fromEntries(REGIONS.map((r) => [r, byRegion[r].length / 3])));
+   console.error(which, 'landmarks', JSON.stringify(LM));
+-  return { ...out, lm: LM, outfits, hairCap };
++  return { ...out, lm: LM, outfits, hairCap, prop: octx.prop };
+ }
+ const res = { female: await bake('female'), male: await bake('male') };
+ fs.writeFileSync('figs.json', JSON.stringify(res));

@@ -261,7 +261,16 @@ export function makeCarminaMaterials(opts: { maxAniso: number; phone: boolean })
   };
   /* under the close-up's hair strips: the hair's own colour and polish as one smooth surface, so where the strips part
      the head reads as more combed hair (no darker patches, no grey streaks of the shell's own locks) */
-  const hairBase = new THREE.MeshPhysicalMaterial({ color: C.white, roughness: 0.4, specularIntensity: 0.55, envMapIntensity: 0.18 });
+  const hairBase = new THREE.MeshPhysicalMaterial({ color: C.white, roughness: 0.4, specularIntensity: 0.55, envMapIntensity: 0.18, alphaTest: 0.5, alphaToCoverage: true });
+  /* its edge thins into the skin over the cap's baked tip (`hairTip`: 0 at the roots, 1 at the edge), finely broken, as a
+     barber's taper does: never a hard rim */
+  hairBase.onBeforeCompile = (sh) => {
+    sh.vertexShader = 'attribute float hairTip;\nvarying float vTip;\nvarying vec3 vBP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvTip = hairTip; vBP = position;');
+    sh.fragmentShader = 'varying float vTip;\nvarying vec3 vBP;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+\tfloat grain = fract(sin(dot(floor(vBP * 900.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+\tdiffuseColor.a = 1.0 - smoothstep(0.45, 1.0, vTip + (grain - 0.5) * 0.25);`);
+  };
+  hairBase.customProgramCacheKey = () => 'sn-carmina-hair-base';
   const all = [cloth, satin, gold, wood, cushion, charger, plate, glass, floor, tulle, hair, stubble, hairBase];
   return { cloth, satin, gold, wood, cushion, charger, plate, glass, floor, shade, blob, tulle, hair, stubble, hairBase, outfit, outfits, all, linen: LINEN };
 }

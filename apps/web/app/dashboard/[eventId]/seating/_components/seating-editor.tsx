@@ -256,6 +256,7 @@ import {
   seatPlanHeadline,
   seatPlanPieceKey,
   seatPlanPlaceRows,
+  seatPlanPlaceUnits,
   seatPlanRoomName,
   SEAT_NAME_PX,
   SEAT_PLAN_MAP_PIECE,
@@ -3075,6 +3076,18 @@ export function SeatingEditor({
     const u = unitOfTable(t.table_id);
     if (u && u.members.length > 1 && unitKindOf(u.members) === 'serpentine') return { occ: unitOcc(u), cap: u.capacity };
     return { occ: occupantsFor(t), cap: effectiveCapacity(t.capacity, t.removed_seats) };
+  };
+  /** 🪑 Seat a guest at a table's whole unit (the place list's row, "Seat at… ▾"): a joined set's first free chair on any
+   *  piece; a full serpentine grows a piece for them; else the table itself (which says why it can't). */
+  const seatGuestAtUnit = (t: EventTableRow, guestId: string) => {
+    const u = unitOfTable(t.table_id);
+    if (u && u.members.length > 1) {
+      const spot = firstFreeSeat(u);
+      const at = spot ? u.members.find((m) => m.table_id === spot.tableId) : undefined;
+      if (at && spot) return seatGuestHere(at, guestId, spot.seat);
+      if (growSerpentineFor(t, guestId)) return;
+    }
+    seatGuestHere(t, guestId);
   };
   const countsAsUnit = (u: TableDisplayUnit | null): u is TableDisplayUnit => !!u && !isVenue && (u.members.length > 1 || unitKindOf(u.members) === 'serpentine');
   const sidesOfUnit = (u: TableDisplayUnit): SerpentineSides => parseSerpentineSides(u.lead.serpentine_sides);
@@ -7683,16 +7696,14 @@ export function SeatingEditor({
   // tapping a table row, exactly as tapping the table on the plan does.
   const placeRows = details
     ? seatPlanPlaceRows({
-        // 🪑 A serpentine of many pieces is ONE row: its name, everyone at it and all its seats (its first piece picks it).
-        tables: tables.flatMap((t) => {
-          const serp = shapeHintFor(t.table_type) === 'serpentine' && t.link_group_id ? unitOfTable(t.table_id) : null;
-          if (serp && serp.members.length > 1) {
-            if (serp.lead.table_id !== t.table_id) return [];
-            const seated = serp.members.reduce((n, m) => n + seatedAt(m.table_id), 0);
-            return [{ id: t.table_id, label: nameOf(t), shape: TABLE_SHAPE_WORD[t.table_type], seated, seats: serp.capacity }];
-          }
-          return [{ id: t.table_id, label: nameOf(t), shape: TABLE_SHAPE_WORD[t.table_type], seated: seatedAt(t.table_id), seats: effectiveCapacity(t.capacity, t.removed_seats) }];
-        }),
+        // 🪑 A joined set or a serpentine of many pieces is ONE row: its name, everyone at it and all its seats (its
+        // first piece picks it, and the plan lights the whole set) — so "Tables · N" is the header's own count.
+        tables: seatPlanPlaceUnits(
+          displayUnits.map((u) => ({
+            serpentine: unitKindOf(u.members) === 'serpentine',
+            pieces: u.members.map((t) => ({ id: t.table_id, label: nameOf(t), shape: TABLE_SHAPE_WORD[t.table_type], seated: seatedAt(t.table_id), seats: effectiveCapacity(t.capacity, t.removed_seats) })),
+          })),
+        ),
         dance: dance.enabled,
         entrance: { enabled: entrance.enabled, walkThrough: entrance.kind === 'tunnel' },
         service: serviceDoor.enabled,
@@ -7716,7 +7727,7 @@ export function SeatingEditor({
     if (sel.table) {
       const t = tables.find((x) => x.table_id === sel.table);
       if (t && pickedId) {
-        seatGuestHere(t, pickedId);
+        seatGuestAtUnit(t, pickedId);
         setPickedId(null);
         return;
       }
@@ -7772,7 +7783,8 @@ export function SeatingEditor({
     return occupantsFor(t).filter((g, i) => g === null && !removed.has(i)).length;
   };
   const seatAtOptions = details
-    ? seatAtChoices(tables.map((t) => ({ id: t.table_id, label: nameOf(t), free: freeSeatsAt(t) }))).map((o) => ({
+    ? // 🪑 A joined set is ONE choice (its name, the free chairs over all its pieces); a pick seats into its first free one.
+      seatAtChoices(displayUnits.map((u) => ({ id: u.lead.table_id, label: nameOf(u.lead), free: u.members.reduce((n, m) => n + freeSeatsAt(m), 0) }))).map((o) => ({
         key: o.id,
         label: o.label,
       }))
@@ -7794,7 +7806,7 @@ export function SeatingEditor({
         options={seatAtOptions}
         onPick={(id) => {
           const t = tables.find((x) => x.table_id === id);
-          if (t) seatGuestHere(t, g.guest_id);
+          if (t) seatGuestAtUnit(t, g.guest_id);
         }}
         dataAttr="data-seat-at"
         className="shrink-0 px-2.5 text-xs"

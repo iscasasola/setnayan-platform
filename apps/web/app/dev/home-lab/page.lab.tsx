@@ -809,7 +809,7 @@ export default async function HomeLab({
           ...(labForWho ? { forWho: labForWho } : {}),
         }}
         logo={q.logo === '1' ? { src: null, initials: 'AM' } : null}
-        ground={q.photo === '1' ? { kind: 'image', src: '/event-types/wedding.webp', ink: '#FBFAF7', scrim: 'rgba(20,14,10,.62)' } : null}
+        ground={q.photo === '1' ? { kind: 'image', src: '/event-types/wedding.webp', ink: 'rgb(251 250 247)', scrim: 'rgba(20,14,10,.62)' } : null}
         next={next}
         control={labControl}
         /* ⭐ The plan fact (3 Dec 2026): `&held=free|plus|pro|ultra|unread` — the held plan as the one reader names it

@@ -80,6 +80,7 @@ export function MyList({
   setsSlot = null,
   compareFacts = {},
   compareDateLabel = null,
+  compareAtFirst = null,
   unread = null,
 }: {
   eventId: string;
@@ -97,6 +98,8 @@ export function MyList({
   compareFacts?: Readonly<Record<string, CompareFacts>>;
   /** "Jun 12" — Compare's date row; null when there is no committed day. */
   compareDateLabel?: string | null;
+  /** `?compare=<category>` — the service card's "Compare with N others" door (S6) lands with that comparison open. */
+  compareAtFirst?: string | null;
   /** Unread messages per chat (`benchUnreadFrom` — pairs, rebuilt here). Unmeasured → no count at all, never a 0. */
   unread?: { pairs: readonly (readonly [string, number])[]; measured: boolean } | null;
 }) {
@@ -109,7 +112,9 @@ export function MyList({
   const [toast, setToast] = useState<{ tone: 'ok' | 'bad'; words: string; undo?: () => void; retry?: () => void } | null>(null);
   const [, startTransition] = useTransition();
   // S8: the category open in Compare, by its tile.
-  const [comparing, setComparing] = useState<string | null>(null);
+  const [comparing, setComparing] = useState<string | null>(() =>
+    compareAtFirst && categoryCanCompare(view.groups.find((g) => g.tile === compareAtFirst)?.rows ?? []) ? compareAtFirst : null,
+  );
   const total = setStripTotalOf({ knownPhp: strip.knownPhp, unpriced: strip.unpriced, budgetPhp: strip.budgetPhp, hasCandidates: strip.estimate });
   // The clock the reply-time rule is asked with — taken once, when Compare first opens.
   const [nowMs, setNowMs] = useState(0);

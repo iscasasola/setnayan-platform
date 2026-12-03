@@ -17,6 +17,8 @@
  * ＋ Add to list is the shipped `saveVendorToPicks` (the card's own service, under the card's own category); it
  * answers at once — "In your list" and a toast with View list — with no reload.
  */
+// S6 · the card opens on THIS event's list (`?event=` is checked by the shop page against the viewer's own events).
+import { withQuery } from '@/lib/papic-home-href';
 import { useState, useTransition, type ReactNode } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Check, Plus, RotateCw, UserPlus } from 'lucide-react';
@@ -180,7 +182,7 @@ export function FindGrid({
                   includes={c.includesLine}
                   notIncluded={c.notIncluded}
                   gift={c.givesSetnayanGift ? <SetnayanGiftLine className="sc-gift" /> : null}
-                  door={c.detailsHref ? { href: c.detailsHref, label: `View ${c.name || item.shop.name}` } : undefined}
+                  door={c.detailsHref ? { href: withQuery(c.detailsHref, `event=${encodeURIComponent(eventId)}`), label: `View ${c.name || item.shop.name}` } : undefined}
                   footer={
                     <div className="px-2 pb-2">
                       {inList ? (

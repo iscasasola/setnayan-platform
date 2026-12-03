@@ -235,6 +235,8 @@ type Props = {
     c?: string;
     /** 🛍 Find's search words (drawing S3) — a name, a city or a word. */
     q?: string;
+    /** ⫿ My list with this category's Compare open (S8) — the service card's "Compare with N others" door (S6). */
+    compare?: string;
   }>;
 };
 
@@ -2781,6 +2783,7 @@ export default async function VendorsPage({ params, searchParams }: Props) {
             <MyList
               eventId={eventId}
               view={listView}
+              compareAtFirst={sp.compare ?? null}
               strip={{
                 filled: shellTally.filled,
                 total: shellTally.total,

@@ -12,6 +12,8 @@
  * than one coverage group — a single-group vendor has nothing to filter.
  */
 
+import { CardListBox, CardListMain } from './card-in-list';
+import type { CardInList } from '@/lib/card-in-list';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { couplePhotoShare } from '@/app/_actions/couple-photo-share-actions';
 import { recordVendorProfileView } from '@/lib/record-vendor-view';
@@ -73,6 +75,7 @@ export function ServicesGallery({
   viewerSignedIn = false,
   shopName = null,
   countOpensFor = null,
+  inList = null,
   ownerCheckFor = null,
   quote = null,
   notVerified = false,
@@ -121,6 +124,11 @@ export function ServicesGallery({
    * refuses the shop's own people and admins and dedupes per viewer per card per day (`record_service_card_view`).
    */
   countOpensFor?: string | null;
+  /**
+   * S6 · where this shop stands on the couple's list, for a couple whose event the page checked as their own
+   * (`readCardInList`). Null → not a couple with an event here: the card keeps "Choose this service".
+   */
+  inList?: { view: CardInList | 'unread'; eventId: string; vendorProfileId: string } | null;
 }) {
   const [active, setActive] = useState<string>(ALL);
   // 🃏 The tapped card's box — the Service card grown rises from it and falls back into it (Build 5 Lane C).
@@ -366,6 +374,20 @@ export function ServicesGallery({
           cardBadgeRow={
             cardBadges?.kind === 'ok' && (cardBadges.byCard[openCard.id]?.length ?? 0) > 0 ? (
               <CardBadgeRow badges={cardBadges.byCard[openCard.id]!} cardName={openCard.label} shopName={shopName} now={badgesNow} />
+            ) : null
+          }
+          listBox={inList ? <CardListBox view={inList.view} eventId={inList.eventId} /> : null}
+          listMain={
+            inList ? (
+              <CardListMain
+                view={inList.view}
+                eventId={inList.eventId}
+                vendorProfileId={inList.vendorProfileId}
+                serviceId={openCard.id}
+                shopName={shopName ?? 'This supplier'}
+                canAsk={inquireMode === 'anchor'}
+                onAsk={() => setOpenCardId(null)}
+              />
             ) : null
           }
           onClose={() => setOpenCardId(null)}

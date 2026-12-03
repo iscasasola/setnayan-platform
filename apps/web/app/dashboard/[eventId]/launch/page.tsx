@@ -212,6 +212,8 @@ type Props = {
      *  (`lib/maker-details-items.ts`). */
     tool?: string | string[];
     item?: string | string[];
+    /** ⬆ `?tool=logo&add=image` — the logo sheet's "Upload your own": the Logo editor opens on Add a layer with Image marked. */
+    add?: string | string[];
     /** 🪜 `?guide=1` opens Details on its guided "What's left" — "Which stage do you
      *  want ready?" (PR-2); `?guide=walk-rsvp` walks the Invitation, `?guide=ready-event`
      *  is The Day's Ready screen (`lib/details-guided-flow.ts` `parseGuideParam`). */
@@ -2184,6 +2186,7 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
             pin: one(search.pin),
             scene: one(search.scene),
             chain: one(search.chain),
+            add: one(search.add),
           })}
         />
       ) : (

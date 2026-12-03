@@ -399,11 +399,14 @@ export async function MakerLogoPanel({
   eventId,
   storeShell = false,
   proShell = storeShell,
+  add = null,
 }: {
   eventId: string;
   storeShell?: boolean;
   /** 🍎 The store shell FOR PRO TRYING only — see `MakerHeroPanel`. Defaults to `storeShell`. */
   proShell?: boolean;
+  /** ⬆ `?add=image` — the logo sheet's "Upload your own": the editor opens on Add a layer with Image marked. */
+  add?: 'image' | null;
 }) {
   const m = await loadMadeOnce(eventId);
   if (!m.ok) return <CouldNotLoad what="logo" />;
@@ -426,6 +429,7 @@ export async function MakerLogoPanel({
       opening={opening}
       motionMark={makerProMark({ owns: ownsMotion, storeShell: proShell })}
       mainColours={mainColours}
+      add={add}
     />
   );
 }

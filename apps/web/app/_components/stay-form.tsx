@@ -86,9 +86,10 @@ export function StayConfirmForm({
   action: (fd: FormData) => unknown;
 } & Omit<ComponentProps<typeof ConfirmForm>, 'onConfirmedSubmit' | 'formProps' | 'action'>) {
   const stay = useStaySubmit(door, onSaved);
+  const formAction = action as ComponentProps<typeof ConfirmForm>['action'];
   return (
     <>
-      <ConfirmForm {...rest} action={action as (fd: FormData) => void} onConfirmedSubmit={stay.onSubmit} formProps={{ 'data-stay': door, 'aria-busy': stay.pending || undefined }} />
+      <ConfirmForm {...rest} action={formAction} onConfirmedSubmit={stay.onSubmit} formProps={{ 'data-stay': door, 'aria-busy': stay.pending || undefined }} />
       {stay.refusal}
     </>
   );

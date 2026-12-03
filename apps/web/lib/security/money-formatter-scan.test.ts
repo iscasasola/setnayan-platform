@@ -296,7 +296,7 @@ test('T10 · the scan is not silently empty', () => {
   const php = r.helpers.filter((h) => h.file === 'lib/php.ts').map((h) => h.name).sort();
   assert.deepEqual(
     php,
-    ['formatCentavosPhp', 'formatPhp', 'formatPhpRounded'],
+    ['formatCentavosPhp', 'formatPhp', 'formatPhpCompact', 'formatPhpRounded'],
     'lib/php.ts is the one place these are defined; if the scan stops seeing a\n' +
       'name here, a SECOND definition of it could be added and R1 would never fire.\n' +
       '(That is not hypothetical: formatCentavosPhp delegates to formatPhp and\n' +

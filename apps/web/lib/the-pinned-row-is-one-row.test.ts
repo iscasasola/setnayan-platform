@@ -147,25 +147,27 @@ test('Suppliers — ONE row pins, the same at rest: ‹ Suppliers or Find suppli
   assert.equal(count(tail.slice('{gear}'.length), /<(?!\/)[A-Za-z]|\{[A-Za-z]/g), 0, 'something is drawn after the ⚙');
 });
 
-test('Home — the cover pins as one line: names · date · ⚙, the ⚙ its one control, drawn at rest too', async () => {
+test('Home — the cover pins as one line: names · the numbers · ⚙, the ⚙ drawn at rest too', async () => {
   const band = read('_components', 'home-cover-band.tsx');
   assert.match(band, /\bsticky top-\[calc\(var\(--home-bar\)-var\(--home-band-h\)\+52px\)\]/, 'the cover band does not pin with a negative top');
+  // 🔢 Since 3 Dec 2026 ("TODAY, PLANNED SIMPLY") the line carries the numbers (handed in by the band) and the date left
+  // it — the band's eyebrow already says it. The facts' own doors are held by lib/today-glance.test.ts (6).
   // 🪪 …plus the couple's logo tile at its left end (owner 3 Dec 2026, "Your logo" drawing v2 — "the same tile rides the
   // pinned line at 28 px"): the ONE other control, passed in, never drawn by the pin itself.
-  assert.match(band, /<HomeCoverPin name=\{cover\.name\} date=\{cover\.shortDate\} gear=\{gear\} logo=\{logo \? <LogoTile eventId=\{logo\.eventId\} face=\{logo\.face\} pinned \/> : null\} \/>/);
+  assert.match(band, /<HomeCoverPin name=\{cover\.name\} gear=\{gear\} logo=\{logo \? <LogoTile eventId=\{logo\.eventId\} face=\{logo\.face\} pinned \/> : null\}\s+facts=\{card \? <HomeGlancePinFacts /);
   assert.match(read('_components', 'home-first-screen.tsx'), /<HomeCoverBand [^>]*settingsFor=\{eventSettings \|\| helperSettings \? eventId : undefined\}/, 'the Home does not hand its band the ⚙');
   const pin = read('_components', 'home-cover-pin.tsx');
-  assert.doesNotMatch(pin, /<button\b|<Link\b|<select\b|<nav\b|<a\b|ActionButton|MenuSettingsButton/, 'the Home pin grew a control — its ⚙ is the band’s one mount');
+  assert.doesNotMatch(pin, /<button\b|<Link\b|<select\b|<nav\b|<a\b|ActionButton|MenuSettingsButton/, 'the Home pin grew a control of its own — its ⚙ is the band’s one mount, its doors are handed in');
   const { renderToStaticMarkup } = await import('react-dom/server');
   const { HomeCoverBand } = await import('@/app/dashboard/[eventId]/_components/home-cover-band');
   const html = renderToStaticMarkup(
     React.createElement(HomeCoverBand, { cover: { name: 'Cale & Ice', eyebrow: 'Wedding · 5 Dec 2026', shortDate: 'Dec 5' }, settingsFor: 'e1' }),
   );
   assert.match(html, /<span data-home-cover-pin=""[^>]*\bh-\[52px\]/, 'the pinned line is not one 52-px line');
-  // <names> · <date>, then room for the ⚙ — the line itself holds no control.
+  // <names>, then room for the ⚙ — with no numbers handed in (the loading screen, this bare band) it holds no control.
   const line = /<span data-home-cover-pin="[^"]*"[^>]*>(.*?)<\/span><\/span>/.exec(html);
   assert.ok(line, 'no pinned line drawn');
-  assert.match(line![1]!, /Cale &amp; Ice<\/span><span[^>]*>Dec 5$/, 'the pinned line is not <names> · <date>');
+  assert.match(line![1]!, /Cale &amp; Ice$/, 'the pinned line is not <names>');
   assert.match(line![0], /^<span data-home-cover-pin=""[^>]*\bpr-\[54px\]/, 'the pinned line runs under the ⚙ — it leaves it no room');
   // ⚙ ONE control in the band, the LAST thing drawn (its right end), and NEVER hidden at rest (owner 2026-10-29).
   assert.equal(count(html, /<(a|button)\b/g), 1, 'the band holds another control besides its ⚙');

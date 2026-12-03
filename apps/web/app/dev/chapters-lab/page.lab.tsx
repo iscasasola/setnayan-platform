@@ -2,6 +2,8 @@ import { notFound } from 'next/navigation';
 import { clockWords, findTaskClashes, taskPlace, taskWho, type TaskRow } from '@/lib/schedule-chapters';
 import { LAB_CHAPTERS, LAB_CLASH_TASK, LAB_MOMENT, LAB_SUPPLIERS, LAB_TASKS } from './lab-chapters';
 import { LabScheduleChapters } from './lab-schedule-chapters';
+import { PreparationAgendaView } from '@/app/dashboard/[eventId]/schedule/_components/preparation-agenda';
+import { LAB_PLAN_DATE, labPlanningList } from '../schedule-lab/lab-planning';
 
 /**
  * /dev/chapters-lab — 📖 Step 2 "Chapters" on fake data, no sign-in and no database (owner 2026-11-01, corpus
@@ -22,6 +24,9 @@ import { LabScheduleChapters } from './lab-schedule-chapters';
  *      taking changes. Send them a request instead." and Send them a request opens the Ask with them picked.
  *      👁 View as ▾ (Step 3c) on fake tasks: a guest, a role, a supplier or crew, Suppliers by time; `?free=1` a Free event;
  *      👤📋 slice 6: a named guest (`?released=1` after Release), the coordinator, and each view’s PDF.
+ *      🗓 `?stage=planning` opens on Planning Stage: the REAL agenda (`lab-planning.ts`) under the one dropdown — its
+ *      Everything · To do in the dropdown, the next step open beside the list on a desktop (Simplest Schedule frame 7);
+ *      `&filter=todo` opens on To do. Its tick and date answer "saved" in the pane; the list's own reach the real action.
  *   2. THE RUN-OF-SHOW SHAPE (§3c): one moment holding three parallel tasks in two places, each place resolved by the
  *      real `taskPlace` (a task with no place follows its moment's room). `?clash=1` adds the planner's Coord A in a
  *      second place at the same time, and the real `findTaskClashes` flags it — flagged, never blocked.
@@ -29,7 +34,7 @@ import { LabScheduleChapters } from './lab-schedule-chapters';
 export default async function ChaptersLabPage({
   searchParams,
 }: {
-  searchParams: Promise<{ empty?: string; fail?: string; clash?: string; view?: string; tasksfail?: string; marchfail?: string; moment?: string; free?: string; asks?: string; defaults?: string; held?: string; lock?: string; released?: string; times?: string }>;
+  searchParams: Promise<{ stage?: string; filter?: string; empty?: string; fail?: string; clash?: string; view?: string; tasksfail?: string; marchfail?: string; moment?: string; free?: string; asks?: string; defaults?: string; held?: string; lock?: string; released?: string; times?: string }>;
 }) {
   if (process.env.NODE_ENV === 'production') notFound();
   const q = await searchParams;
@@ -39,7 +44,15 @@ export default async function ChaptersLabPage({
   return (
     <main data-shell-main="" className="mx-auto flex min-h-screen max-w-xl flex-col gap-8 bg-cream px-4 pt-6 text-ink dark:bg-ink-950 md:max-w-[64rem] lg:max-w-none">
       <section data-lab="chapters" className="flex flex-col gap-3">
-        <LabScheduleChapters empty={q.empty === '1'} fail={q.fail === '1'} viewOnly={q.view === '1'} clash={q.clash === '1'} tasksFail={q.tasksfail === '1'} marchFail={q.marchfail === '1'} openMoment={q.moment === '1'} free={q.free === '1'} released={q.released === '1'} asks={q.asks === 'fail' ? 'fail' : q.asks === '1'} defaults={q.defaults === '1'} held={q.held === '1'} lock={q.lock === '1'} times={q.times === '1'} />
+        <LabScheduleChapters empty={q.empty === '1'} fail={q.fail === '1'} viewOnly={q.view === '1'} clash={q.clash === '1'} tasksFail={q.tasksfail === '1'} marchFail={q.marchfail === '1'} openMoment={q.moment === '1'} free={q.free === '1'} released={q.released === '1'} asks={q.asks === 'fail' ? 'fail' : q.asks === '1'} defaults={q.defaults === '1'} held={q.held === '1'} lock={q.lock === '1'} times={q.times === '1'}
+          stage={q.stage === 'planning' ? 'preparation' : 'event-day'}
+          planFilter={q.filter === 'todo' ? 'todo' : 'all'}
+          planning={
+            q.empty === '1' ? null : (
+              <PreparationAgendaView eventId="lab" agenda={labPlanningList()} hasEventDate line eventDateIso={LAB_PLAN_DATE} initialFilter={q.filter === 'todo' ? 'todo' : 'all'} />
+            )
+          }
+        />
       </section>
 
       <section data-lab="moment-tasks" className="flex flex-col gap-2 border-t border-ink/10 pt-6">

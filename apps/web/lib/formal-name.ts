@@ -213,3 +213,28 @@ export function atTag(slug: string | null | undefined): string | null {
   const s = (slug ?? '').trim();
   return s ? `@${s}` : null;
 }
+
+/**
+ * 🪪 THE SAME OVERLAY FOR A LIST WHOSE ROWS MAY CARRY NO ID (an entourage row, a march row, a seat row) — each row
+ * that IS linked wears its profile's five parts; every other row, and every other field, is returned untouched. One
+ * rule with `withProfileName` above (owner 2026-09-30 + 2026-12-03: the profile is the real name, the couple's
+ * typing is a nickname at most), so a guest page and the host's guest list can never disagree about a name.
+ */
+export function wearProfileNames<T extends { guest_id?: string | null }>(
+  rows: readonly T[],
+  names: Record<string, { name: FormalName }>,
+): T[] {
+  if (Object.keys(names).length === 0) return [...rows];
+  return rows.map((row) => {
+    const n = row.guest_id ? names[row.guest_id]?.name : undefined;
+    if (!n) return row;
+    return {
+      ...row,
+      name_prefix: n.name_prefix,
+      first_name: n.first_name,
+      middle_name: n.middle_name,
+      last_name: n.last_name,
+      name_suffix: n.name_suffix,
+    };
+  });
+}

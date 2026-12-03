@@ -28,6 +28,8 @@ import { plusOneSeats } from '@/lib/guests';
 import { isPlaceholderSeat } from '@/lib/extra-seats';
 import { linkedSeatIds } from './plus-one-seats.server';
 import { cache } from 'react';
+import { linkedProfileNamesForEvent } from '@/lib/linked-profile-names';
+import { wearProfileNames } from '@/lib/formal-name';
 import { resolveAlbumDoor } from './album-door.server';
 import { HOST_MEMBER_TYPES } from './host-scope';
 import { after } from 'next/server';
@@ -1470,6 +1472,13 @@ const GUEST_OWN_PROXY_COLUMNS = ['represented_by_guest_id', 'proxy_named_by_gues
  * null, and the context loader sends those two reads itself, with their own
  * fallbacks. Any OTHER failure is the row's own failure, returned as it is.
  */
+/**
+ * 🪪 Which of this event's guest rows are LINKED to an account with a profile name (owner 2026-12-03 — the profile is
+ * the real name; the couple's typing is a nickname at most). ONE read per render, shared by the viewer's own row,
+ * their +1 seats, the entourage and the march (`wearProfileNames`). A failed read is `{}` — every row as typed.
+ */
+export const linkedNamesOnce = cache((admin: AdminClient, eventId: string) => linkedProfileNamesForEvent(admin, eventId));
+
 export const loadGuestOwnRow = cache(async (admin: AdminClient, guestId: string) => {
   const read = <S extends string>(columns: S) =>
     admin.from('guests').select(columns).eq('guest_id', guestId).is('deleted_at', null).maybeSingle();
@@ -1531,7 +1540,7 @@ export const loadGuestContext = cache(
 
     // The guest's own row (and the two answers that ride in with it).
     const ownRead = loadGuestOwnRow(admin, session.guest_id);
-    const { data: guest, error: guestError } = await ownRead;
+    const { data: guestAsTyped, error: guestError } = await ownRead;
     const ownAnswers = (await ownRead).answers;
 
     // Same distinction as loadEventShell: `not_found` renders "we couldn't find
@@ -1545,9 +1554,12 @@ export const loadGuestContext = cache(
         `loadGuestContext: could not read guest ${session.guest_id}: ${guestError.message}`,
       );
     }
-    if (!guest) {
+    if (!guestAsTyped) {
       return { kind: 'not_found' };
     }
+    // 🪪 A seat its own person has linked wears their profile's name ("Not Indalecio?", never "Not Fred?") — asked
+    // only once the row is known to be theirs, like every other read about the guest (owner 2026-12-03).
+    const guest = wearProfileNames([guestAsTyped], await linkedNamesOnce(admin, event.event_id))[0]!;
 
     // TBA +1 still hasn't confirmed their name — re-route them to onboarding.
     const isUnconfirmedTba =
@@ -2140,7 +2152,7 @@ export const loadGuestContext = cache(
         logQueryError('loadGuestContext.seats', seatErr, { event_id: event.event_id }, 'graceful_degrade');
       } else {
         const linked = await linkedSeatIds(admin, event.event_id, (seatRows ?? []).map((r) => r.guest_id as string));
-        plusOneSeatRows = (seatRows ?? []).map((r) => {
+        plusOneSeatRows = wearProfileNames(seatRows ?? [], await linkedNamesOnce(admin, event.event_id)).map((r) => {
           const placeholder = isPlaceholderSeat({
             guest_id: r.guest_id as string,
             first_name: (r.first_name as string | null) ?? null,
@@ -2340,6 +2352,8 @@ export const loadEntourage = cache(
       logQueryError('loadEntourage', error, { event_id: eventId }, 'graceful_degrade');
       return [];
     }
+    // 🪪 Linked rows print their person's profile name (owner 2026-12-03), on every look and the march below.
+    const printed = wearProfileNames((data ?? []) as EntourageGuestRow[], await linkedNamesOnce(admin, eventId));
     const tray = await trayRead;
     if (tray.error) logQueryError('loadEntourage tray', tray.error, { event_id: eventId }, 'graceful_degrade');
     const out = new Set(((tray.data ?? []) as Array<{ guest_id: string }>).map((r) => r.guest_id));
@@ -2348,7 +2362,7 @@ export const loadEntourage = cache(
        rows (`printedRowsAsDrafted`) and printed by the same builder. */
     if (marchSteps?.length) {
       const savedOrder = await sectionOrderAhead;
-      const marked = ((data ?? []) as EntourageGuestRow[]).map((r) => (r.guest_id && out.has(r.guest_id) ? { ...r, not_walking: true } : r));
+      const marked = printed.map((r) => (r.guest_id && out.has(r.guest_id) ? { ...r, not_walking: true } : r));
       const drafted = await draftedMarchPrint(admin, eventId, marked, savedOrder, marchSteps, nameStyle);
       if (drafted) return drafted;
     }
@@ -2360,7 +2374,7 @@ export const loadEntourage = cache(
     );
     return entourageWithProxies(
       buildEntourage(
-        ((data ?? []) as EntourageGuestRow[]).map((r) => (r.guest_id && out.has(r.guest_id) ? { ...r, not_walking: true } : r)),
+        printed.map((r) => (r.guest_id && out.has(r.guest_id) ? { ...r, not_walking: true } : r)),
         await sectionOrderAhead,
         await (roleNamesAhead ?? loadEventRoleNames(admin, eventId)),
         nameStyle ?? (await (nameStyleAhead ?? loadEventNameStyle(admin, eventId))),
@@ -2413,7 +2427,7 @@ export const loadMarch = cache(
     }
     if (trayRes.error) logQueryError('loadMarch tray', trayRes.error, { event_id: eventId }, 'graceful_degrade');
     const outIds = trayRes.error ? null : new Set(((trayRes.data ?? []) as Array<{ guest_id: string }>).map((r) => r.guest_id));
-    const rows = (guestRes.data ?? []) as EntourageGuestRow[];
+    const rows = wearProfileNames((guestRes.data ?? []) as EntourageGuestRow[], await linkedNamesOnce(admin, eventId));
     const [order, names, style] = await Promise.all([
       loadEntourageSectionOrder(admin, eventId),
       loadEventRoleNames(admin, eventId),

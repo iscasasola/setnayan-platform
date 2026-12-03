@@ -78,3 +78,58 @@ export async function accountNamesByGuest(
   }
   return out;
 }
+
+/**
+ * 🪪 THE SAME ANSWER FOR THE PAGES A GUEST SEES (owner 2026-12-03, on his own seat at another couple's wedding:
+ * *"it shouldn't be read as Fred anymore … Fred can be a nickname only, but the real name is still the profile."*).
+ *
+ * `accountNamesByGuest` asks the membership question AS THE CALLER, which is right for the host's guest list and is
+ * empty for a guest on the Event Hub (a guest reads no `event_members`). So the Event Hub, the seat pages and Papic
+ * showed the name the couple typed for a seat its own person had already linked — "Not Fred? Switch account" to the
+ * account that IS that seat. This asks with the service role, scoped to ONE event the page has already resolved.
+ *
+ * 🔒 WHAT IT DISCLOSES: nothing a guest page did not already print. Every caller draws a NAME for a guest row it
+ * already reads; the answer only swaps the couple's typing for the person's own five parts — the 2026-09-30 rule
+ * that a linked row wears its profile's name. No email, no photo, no id leaves this function (the userId is kept
+ * server-side for the "is this you?" test and never rendered).
+ *
+ * Same fall-back as its twin: a failed read degrades to the row's own name, exactly what every screen showed before.
+ */
+export async function linkedProfileNamesForEvent(
+  admin: SupabaseClient,
+  eventId: string,
+): Promise<Record<string, LinkedProfileName>> {
+  const { data: members, error: memberErr } = await admin
+    .from('event_members')
+    .select('guest_id, user_id')
+    .eq('event_id', eventId)
+    .not('guest_id', 'is', null)
+    .not('user_id', 'is', null);
+  if (memberErr) {
+    logQueryError('linked-profile-names: event_members (event)', memberErr, { eventId }, 'graceful_degrade');
+    return {};
+  }
+  const rows = (members ?? []) as Array<{ guest_id: string; user_id: string }>;
+  if (rows.length === 0) return {};
+  const { data: users, error: userErr } = await admin
+    .from('users')
+    .select(`user_id, ${FORMAL_NAME_FIELDS.join(', ')}`)
+    .in('user_id', [...new Set(rows.map((r) => r.user_id))])
+    .not('first_name', 'is', null)
+    .not('last_name', 'is', null);
+  if (userErr) {
+    logQueryError('linked-profile-names: users (event)', userErr, { eventId }, 'graceful_degrade');
+    return {};
+  }
+  const byUser = new Map<string, FormalName>();
+  for (const u of (users ?? []) as unknown as Array<FormalName & { user_id: string }>) {
+    const name = profileFormalName(u);
+    if (name) byUser.set(u.user_id, name);
+  }
+  const out: Record<string, LinkedProfileName> = {};
+  for (const row of rows) {
+    const name = byUser.get(row.user_id);
+    if (name && !out[row.guest_id]) out[row.guest_id] = { name, userId: row.user_id };
+  }
+  return out;
+}

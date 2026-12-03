@@ -109,6 +109,7 @@ import { FindGrid } from '@/app/dashboard/[eventId]/vendors/_components/find-gri
 import { MyList } from '@/app/dashboard/[eventId]/vendors/_components/my-list';
 import { findGridItems, type FindGridRead } from '@/lib/find-grid';
 import { buildMyList, listWaitsWords } from '@/lib/my-list';
+import type { CompareFacts } from '@/lib/category-compare';
 import { BookedBody } from '@/app/dashboard/[eventId]/vendors/_components/booked-body';
 import { labServiceCounts } from '@/app/dev/count-fixtures';
 import { LabBookedStandIns } from './lab-booked';
@@ -348,6 +349,24 @@ export default async function SuppliersLabPage({
       'v-asukal': { key: 'expired', line: 'Your link ran out with no answer', tone: 'danger' },
     },
   });
+  // ⫿ S8 · Compare in a category over fixtures — `&compare=fail` is a refused quote/reply read ("Couldn't read").
+  const compareFail = one('compare') === 'fail';
+  const labCompareFacts: Record<string, CompareFacts> = Object.fromEntries(
+    listView.groups.flatMap((g) =>
+      g.rows.map((r, i) => [
+        r.vendorId,
+        {
+          validUntil: compareFail ? 'unread' : r.quotePhp != null ? `2026-12-${String(10 + i * 4).padStart(2, '0')}` : null,
+          included: compareFail ? 'unread' : [i % 2 ? '2 shooters · 8 hours' : '2 shooters · 10 hours', 'A printed album'],
+          fromPhp: 60_000 + i * 15_000,
+          rating: r.marketplaceVendorId ? 4.9 - i * 0.2 : null,
+          reviewCount: r.marketplaceVendorId ? 38 - i * 13 : 0,
+          replies: compareFail ? 'unread' : { avgResponseMinutes: 90 + i * 400, repliedThreadCount: 12, lastActiveAt: '2026-12-02T08:00:00Z' },
+          dateFit: i === 2 ? 'booked' : 'free',
+        } satisfies CompareFacts,
+      ]),
+    ),
+  );
   const listFilled = new Set(listView.groups.filter((g) => g.rows.some((r) => r.starred)).map((g) => g.tile)).size + (booked > 0 ? 1 : 0);
 
   const body = (
@@ -402,6 +421,8 @@ export default async function SuppliersLabPage({
             <MyList
               eventId={LAB_EVENT}
               view={listView}
+              compareFacts={labCompareFacts}
+              compareDateLabel="Dec 12"
               strip={{
                 filled: listFilled,
                 total: listView.groups.length + (booked > 0 ? 1 : 0),

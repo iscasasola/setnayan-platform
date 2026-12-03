@@ -37,6 +37,7 @@ export const COMPARE_WORDS = {
   none: '—',
   unread: 'Couldn’t read',
   seeQuote: 'See quote',
+  openChat: 'Open chat',
   ask: 'Ask for a quote',
   help: 'Help me choose',
   setDate: 'Set the date',
@@ -70,8 +71,11 @@ export type CompareColumn = {
   starred: boolean;
   starLocked: boolean;
   planGroupId: string | null;
-  /** 'quote' → See quote (the chat, at the quotation card); 'ask' → Ask for a quote; null → nothing to press. */
-  action: { kind: 'quote' | 'ask'; href: string } | null;
+  /**
+   * 'quote' → See quote (the chat, at the quotation card); 'chat' → Open chat (asked, no quote yet — never "See quote"
+   * for a quote that does not exist); 'ask' → Ask for a quote; null → nothing to press.
+   */
+  action: { kind: 'quote' | 'chat' | 'ask'; href: string } | null;
 };
 
 const MONTH_DAY: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', timeZone: 'UTC' };
@@ -117,7 +121,7 @@ export function compareColumnOf(row: ListRow, quotePhp: number | null, facts: Co
       : row.marketplaceVendorId && row.state === 'not_asked'
         ? { kind: 'ask', href: row.href }
         : row.threadId
-          ? { kind: 'quote', href: row.href }
+          ? { kind: 'chat', href: row.href }
           : null;
   return {
     vendorId: row.vendorId,

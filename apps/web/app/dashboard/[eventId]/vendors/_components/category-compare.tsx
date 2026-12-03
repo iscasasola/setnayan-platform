@@ -15,6 +15,7 @@ import { openSuppliersFactSheet } from '@/lib/suppliers-fact-sheets';
 import { compareColumnOf, compareCountLine, COMPARE_WORDS, type CompareFacts } from '@/lib/category-compare';
 import type { ListRow } from '@/lib/my-list';
 
+const ACTION_WORDS = { quote: COMPARE_WORDS.seeQuote, chat: COMPARE_WORDS.openChat, ask: COMPARE_WORDS.ask } as const;
 const DATE_TONE = { ok: 'text-cat-booked', bad: 'text-cat-asked', quiet: 'text-ink/70' } as const;
 
 export function CategoryCompare({
@@ -121,9 +122,9 @@ export function CategoryCompare({
                 {col.action ? (
                   <ActionButton
                     tone="neutral"
-                    icon={col.action.kind === 'quote' ? MessageSquare : Send}
-                    label={col.action.kind === 'quote' ? COMPARE_WORDS.seeQuote : COMPARE_WORDS.ask}
-                    name={`${col.action.kind === 'quote' ? COMPARE_WORDS.seeQuote : COMPARE_WORDS.ask} — ${col.name}`}
+                    icon={col.action.kind === 'ask' ? Send : MessageSquare}
+                    label={ACTION_WORDS[col.action.kind]}
+                    name={`${ACTION_WORDS[col.action.kind]} — ${col.name}`}
                     href={col.action.href}
                     data-compare-action={col.action.kind}
                   />

@@ -1,47 +1,108 @@
 /**
- * 💇 HAIR STRIPS (prototype, owner 3 Dec: "why does it not look like the photos… prototype the curtain flow").
+ * 💇 HAIR STRIPS: the look sheet's close-up hair (owner 3 Dec: "why does it not look like the photos…", then "wire it
+ * into the look sheet and grow the other cuts").
  *
  * The seat plan's hair is one shell per cut (cheap enough for a 100-guest room on a phone). A close-up needs what real
  * hair has: LOCKS that leave the head, cross, part and fall. So for a close-up a cut is grown as strips (hair cards, as
- * games draw hair): a few hundred thin ribbons rooted in the scalp, combed along the cut's own direction, each painted
- * with fine strands that split apart toward its tip. Under them a darker shell stands for the hair's depth, so no scalp
- * shows through.
+ * games draw hair): a few hundred thin ribbons rooted in the scalp, combed the cut's way, each painted with fine strands
+ * that split apart toward its tip. Under them the shell, darker, stands for the hair's depth, so no scalp shows through.
  *
- * Grown here, in the browser, from what the figures file already has (the scalp cap and the head's measured
+ * Grown here, in the browser, from what the figures file already has (each cut's shell and the head's measured
  * proportion, `prop`): nothing new to download. Deterministic (seeded), so every guest with a cut wears the same strips.
- * Lengths follow the same proportion rules as the shells (thirds units U below the crown).
+ * Where a strand ends comes from the cut's own shell (its thirds lengths); a guide (`HAIR_STRIP_GUIDES`) says only how
+ * the hair lies: combed down or back, the fringe, the part, waves, gathered into a bun.
  *
- * Only the lab draws it today (`/dev/seat-plan-3d-lab?view=cards`). Not wired into any product screen.
+ * Worn by the guest's look sheet (`carmina-look-stage`, live view only); the room and the outfit tiles keep the shells.
+ * Lab: `/dev/seat-plan-3d-lab?view=cards&fig=female|male`.
  */
 import * as THREE from 'three';
-import type { CarminaHeadProp } from './figs';
+import { SEAT_HAIRS, SEAT_ROLES, hairSetOf, type SeatLook } from '@/lib/seat-plan-look';
+import { carminaLookFrame, lookPieces, type CarminaFigs, type CarminaHeadProp, type CarminaPiece } from './figs';
 
-/** How a cut is combed. Lengths are thirds units below the crown (the shells' rule). */
+/** A fringe that falls over the forehead: where it ends at the part and at the temple (U below the crown), how far it lifts off the forehead, how far it sweeps out. */
+export type HairStripFringe = { centre: number; temple: number; lift: number; sweep: number };
+
+/**
+ * How a cut is combed. Where each strand ENDS comes from the cut's own shell (its lowest point in that direction, so
+ * the strips keep the shell's thirds lengths), never typed here; a guide says only how the hair lies.
+ */
 export type HairStripGuide = {
-  /** where it ends over the ear (s) and at the nape (b) */
-  s: number;
-  b: number;
-  /** the parted fringe: where it ends at the part and at the temple (U), how far it lifts off the forehead, how far it sweeps out */
-  fringe: { centre: number; temple: number; lift: number; sweep: number };
-  /** ribbons, and the locks they gather into */
+  /** 'down': combed away from the part and crown, falling (a cut worn down); 'back': swept up and back off the face. */
+  comb: 'down' | 'back';
+  /** the fringe over the forehead (null: the front is combed away from the face) */
+  fringe: HairStripFringe | null;
+  /** where the part is, across the head (m; 0 = centre) */
+  part: number;
+  /** how far past the shell's edge the ends fall (U): a layered or shaggy cut spills a little */
+  hang: number;
+  /** the longest strand (m): a crop is short wherever its shell reaches */
+  maxLen: number;
+  /** extra height on the crown (m) and at the front (a lifted fringe) */
+  volume: number;
+  frontLift: number;
+  /** waves: how far a strand swings (m) and how many times root to tip (0 = straight) */
+  wave: number;
+  waves: number;
+  /** gathered into a bun or tie: the strands rooted above this line (U below the crown) run to it (null: none) */
+  gather: number | null;
+  /** ribbons, the locks they gather into, and the points along each */
   strands: number;
   clumps: number;
-  /** extra height on the crown (m): the cut's volume */
-  volume: number;
+  segs: number;
 };
+
+/* a short cut is many short, narrow strips; a long one fewer, longer ones (the triangles stay ~9–14k either way) */
+const GUIDE: HairStripGuide = { comb: 'down', fringe: null, part: 0, hang: 0, maxLen: 0.5, volume: 0.004, frontLift: 0, wave: 0, waves: 0, gather: null, strands: 480, clumps: 60, segs: 9 };
+const guide = (g: Partial<HairStripGuide>): HairStripGuide => ({ ...GUIDE, ...g });
 
 /**
  * Curtain flow (the owner's reference): a centre part; the front lifts and falls forward, parting to show the forehead's
- * golden point, sweeping out to the cheekbone at the temples; top and sides combed down to the nose line, the back to
- * just below it. No fade.
+ * golden point, sweeping out to the cheekbone at the temples; top and sides combed down. No fade.
  */
-export const CURTAIN_FLOW_STRIPS: HairStripGuide = {
-  s: 2.5,
-  b: 2.88,
-  fringe: { centre: 1.12, temple: 2.1, lift: 0.55, sweep: 0.5 },
-  strands: 360,
-  clumps: 48,
-  volume: 0.016,
+export const CURTAIN_FLOW_STRIPS: HairStripGuide = guide({ fringe: { centre: 1.12, temple: 2.1, lift: 0.55, sweep: 0.5 }, volume: 0.016, strands: 360, clumps: 48, segs: 12 });
+
+/** The bangs picks, as strips (the shells' `curtain` · `blunt` · `fringe` caps). */
+const BANG_FRINGE: Readonly<Record<string, HairStripFringe>> = {
+  curtain: { centre: 1.2, temple: 2.0, lift: 0.4, sweep: 0.5 },
+  blunt: { centre: 1.5, temple: 1.6, lift: 0.15, sweep: 0 },
+  fringe: { centre: 1.3, temple: 1.55, lift: 0.3, sweep: 0.15 },
+};
+/** The shells that are a fringe (a pick's, or a cut's own): the strips' fringe stands for them. */
+const FRINGE_CAPS = ['curtain', 'blunt', 'fringe', 'curt2', 'frfr', 'liftfr'];
+
+/**
+ * Every hair style grown as strips, by its name (`SEAT_HAIRS`). `drop`: its extra shapes (balls) are the strips' own
+ * volume now, so they go; otherwise a bun, a tie, a braid or the long drape stays a shape and the strips run to it or
+ * over it. Buzz has none: it is stubble, the shell is the truth.
+ */
+export const HAIR_STRIP_GUIDES: Readonly<Record<string, { g: HairStripGuide; drop?: boolean } | null>> = {
+  'Low bun': { g: guide({ comb: 'back', gather: 9 }) },
+  'Sleek low bun': { g: guide({ comb: 'back', gather: 9, volume: 0.002 }) },
+  'High bun': { g: guide({ comb: 'back', gather: 9 }) },
+  Ponytail: { g: guide({ comb: 'back', gather: 9 }) },
+  'Long straight': { g: guide({ strands: 380, clumps: 48, segs: 14 }) },
+  'Long layers': { g: guide({ hang: 0.2, strands: 380, clumps: 48, segs: 14 }) },
+  'Long waves': { g: guide({ wave: 0.006, waves: 2.5, strands: 380, clumps: 48, segs: 18 }) },
+  'Wolf cut': { g: guide({ hang: 0.25, wave: 0.0025, waves: 1.5, volume: 0.01, strands: 400, clumps: 52, segs: 12 }) },
+  Bob: { g: guide({ hang: 0.05, strands: 400, clumps: 52, segs: 12 }) },
+  'Braided crown': { g: guide({ comb: 'back', maxLen: 0.12 }) },
+  Pixie: { g: guide({ maxLen: 0.06, part: -0.06, fringe: { centre: 1.25, temple: 1.6, lift: 0.3, sweep: 0.9 }, volume: 0.008 }), drop: true },
+  'Half-up': { g: guide({ gather: 0.9, strands: 380, clumps: 48, segs: 14 }) },
+  Pigtails: { g: guide({ gather: 9 }) },
+  'Short crop': { g: guide({ maxLen: 0.045 }) },
+  'Textured crop': { g: guide({ maxLen: 0.05, fringe: { centre: 1.25, temple: 1.5, lift: 0.35, sweep: 0.15 }, wave: 0.0015, waves: 1.5, volume: 0.008 }) },
+  /* the part at the golden section of the half-width, as the shell's */
+  'Side part': { g: guide({ part: -0.058, maxLen: 0.08, volume: 0.01 }), drop: true },
+  'Undercut fade': { g: guide({ comb: 'back', maxLen: 0.09, volume: 0.01 }) },
+  'Slick back': { g: guide({ comb: 'back', maxLen: 0.11, volume: 0.006 }), drop: true },
+  Buzz: null,
+  'Curly top': { g: guide({ maxLen: 0.045, wave: 0.004, waves: 2, volume: 0.014, strands: 400, segs: 11 }), drop: true },
+  Waves: { g: guide({ maxLen: 0.05, wave: 0.003, waves: 2, volume: 0.006, strands: 400, segs: 11 }), drop: true },
+  'Man bun': { g: guide({ comb: 'back', gather: 9 }) },
+  'Curtain flow': { g: CURTAIN_FLOW_STRIPS },
+  'Layered curtains': { g: guide({ fringe: { centre: 1.25, temple: 2.3, lift: 0.5, sweep: 0.55 }, hang: 0.15, volume: 0.014, strands: 360, clumps: 48, segs: 12 }) },
+  'French crop': { g: guide({ maxLen: 0.045, fringe: { centre: 0.95, temple: 1.05, lift: 0.25, sweep: 0.05 }, volume: 0.006 }) },
+  'Soft lifted fringe': { g: guide({ comb: 'back', maxLen: 0.08, volume: 0.01, frontLift: 0.008 }) },
 };
 
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -59,8 +120,9 @@ function seeded(seed: number) {
 
 /**
  * The head the strips comb over: the cut's own shell (so the strips keep its proportion: the φ silhouette, the thirds
- * lengths). A point's place on it is its nearest shell point and that point's normal; past the shell's tapered edge
- * a strand is off the head and hangs. Below the hairline the forehead is a plane the fringe falls in front of.
+ * lengths), plus any shape the hair falls down (the long drape, kept outside it). A point's place on it is its nearest point and that
+ * point's normal; past the shell's tapered edge a strand is off the head and hangs. Below the hairline the forehead is
+ * a plane the fringe falls in front of.
  */
 type Surface = { V: Float32Array; N: Float32Array; tip: ArrayLike<number> | null; faceZ: number; hairline: number };
 function nearest(sf: Surface, p: THREE.Vector3): number {
@@ -72,7 +134,7 @@ function nearest(sf: Surface, p: THREE.Vector3): number {
   return best;
 }
 const _n = new THREE.Vector3(), _v = new THREE.Vector3();
-/** Where p is on the shell: its normal, how far it stands off it, and whether that part of the shell is hair (not its edge). */
+/** Where p is on the surface: its normal, how far it stands off it, and whether that part of it is hair (not the shell's edge). */
 function locate(sf: Surface, p: THREE.Vector3) {
   const i = nearest(sf, p);
   _v.fromArray(sf.V, i * 3);
@@ -95,26 +157,60 @@ function resample(pts: THREE.Vector3[], n: number): THREE.Vector3[] {
   return out;
 }
 
-const SEGS = 12;
 const STEP = 0.008;
+const BINS = 32;
+
+/** A bun or tie the gathered strands run to: its centre and radius (the figure's frame). */
+export type HairGather = { c: THREE.Vector3; r: number };
+export type HairStripOpts = {
+  /** the stage's key light (toward the light, the figure's frame): the baked key shadow */
+  key?: THREE.Vector3;
+  seed?: number;
+  /** shapes the hair falls down past the shell (the long drape), in the figure's frame: kept outside them */
+  extra?: readonly THREE.BufferGeometry[];
+  gather?: readonly HairGather[];
+};
 
 /**
  * Grow one cut's strips over its shell (positions as the figures file stores them, seated) → a geometry with
  * position · normal · hairUV (across, root→tip) · hairT (along the strand) · hairSeed · hairOcc (shadows, below).
- * `keyDir` is the stage's key light (toward the light, the figure's frame). Null without the head's proportion.
+ * Null without the head's proportion.
  */
-export function growHairStrips(shell: THREE.BufferGeometry, prop: CarminaHeadProp | null, g: HairStripGuide, keyDir: THREE.Vector3 = new THREE.Vector3(-4, 9, 6), seed = 7): THREE.BufferGeometry | null {
+export function growHairStrips(shell: THREE.BufferGeometry, prop: CarminaHeadProp | null, g: HairStripGuide, opts: HairStripOpts = {}): THREE.BufferGeometry | null {
   if (!prop || !shell.index || !shell.getAttribute('normal')) return null;
-  const rnd = seeded(seed), U = prop.U, top = prop.top;
-  const V = shell.getAttribute('position').array as Float32Array, N = shell.getAttribute('normal').array as Float32Array, I = shell.index.array;
+  const rnd = seeded(opts.seed ?? 7), U = prop.U, top = prop.top, SEGS = g.segs;
+  const keyDir = opts.key ?? new THREE.Vector3(-4, 9, 6), gathers = opts.gather ?? [];
+  const SV = shell.getAttribute('position').array as Float32Array, I = shell.index.array;
+  /* the surface: the shell, then any shape the hair lies on (all hair, no tapered edge) */
+  const parts = [shell, ...(opts.extra ?? [])];
+  const nVerts = parts.reduce((a, p) => a + p.getAttribute('position').count, 0);
+  const V = new Float32Array(nVerts * 3), N = new Float32Array(nVerts * 3);
+  let off0 = 0;
+  for (const p of parts) {
+    V.set(p.getAttribute('position').array as Float32Array, off0);
+    N.set(p.getAttribute('normal').array as Float32Array, off0);
+    off0 += p.getAttribute('position').count * 3;
+  }
   const ta = shell.getAttribute('hairTip');
-  const tip = ta ? Array.from({ length: ta.count }, (_, i) => ta.getX(i)) : null;
+  /* a shape past the shell is not combed over: the hair falls down it, kept outside it (its points count as edge) */
+  const tip = ta ? Array.from({ length: nVerts }, (_, i) => (i < ta.count ? ta.getX(i) : 1)) : null;
   let faceZ = -1e9;
-  for (let i = 0; i < V.length; i += 3) if (Math.abs(V[i]!) < 0.02 && V[i + 1]! < top - 0.6 * U) faceZ = Math.max(faceZ, V[i + 2]!);
+  for (let i = 0; i < SV.length; i += 3) if (Math.abs(SV[i]!) < 0.02 && SV[i + 1]! < top - 0.6 * U) faceZ = Math.max(faceZ, SV[i + 2]!);
   const sf: Surface = { V, N, tip, faceZ: faceZ - 0.004, hairline: top - 0.882 * U };
   let zMin = 1e9, zMax = -1e9;
-  for (let i = 2; i < V.length; i += 3) { zMin = Math.min(zMin, V[i]!); zMax = Math.max(zMax, V[i]!); }
+  for (let i = 2; i < SV.length; i += 3) { zMin = Math.min(zMin, SV[i]!); zMax = Math.max(zMax, SV[i]!); }
   const zc = (zMin + zMax) / 2, half = (zMax - zMin) / 2;
+
+  /* where the cut ends, all round: the surface's lowest point in each direction (the shells' thirds lengths) */
+  const bin = (p: THREE.Vector3) => Math.min(BINS - 1, Math.floor(((Math.atan2(p.x, p.z - zc) + Math.PI) / (2 * Math.PI)) * BINS));
+  const ends = new Array<number>(BINS).fill(top);
+  const q = new THREE.Vector3();
+  for (let i = 0; i < V.length; i += 3) {
+    q.fromArray(V, i);
+    const b = bin(q);
+    ends[b] = Math.min(ends[b]!, q.y);
+  }
+  for (let k = 0; k < BINS; k++) ends[k] = ends[k]! - g.hang * U;
 
   /* roots: area-weighted over the shell, away from its tapered edge */
   const tris: number[] = [], area: number[] = [];
@@ -123,7 +219,7 @@ export function growHairStrips(shell: THREE.BufferGeometry, prop: CarminaHeadPro
   for (let t = 0; t < I.length; t += 3) {
     const [a, b, c] = [I[t]!, I[t + 1]!, I[t + 2]!];
     if (tip && (tip[a]! > 0.3 || tip[b]! > 0.3 || tip[c]! > 0.3)) continue;
-    A.fromArray(V, a * 3); B.fromArray(V, b * 3); C.fromArray(V, c * 3);
+    A.fromArray(SV, a * 3); B.fromArray(SV, b * 3); C.fromArray(SV, c * 3);
     total += B.clone().sub(A).cross(C.clone().sub(A)).length() / 2;
     tris.push(a, b, c);
     area.push(total);
@@ -135,82 +231,123 @@ export function growHairStrips(shell: THREE.BufferGeometry, prop: CarminaHeadPro
     while (lo < hi) { const m = (lo + hi) >> 1; if (area[m]! < pick) lo = m + 1; else hi = m; }
     let u = rnd(), v = rnd();
     if (u + v > 1) { u = 1 - u; v = 1 - v; }
-    A.fromArray(V, tris[lo * 3]! * 3); B.fromArray(V, tris[lo * 3 + 1]! * 3); C.fromArray(V, tris[lo * 3 + 2]! * 3);
+    A.fromArray(SV, tris[lo * 3]! * 3); B.fromArray(SV, tris[lo * 3 + 1]! * 3); C.fromArray(SV, tris[lo * 3 + 2]! * 3);
     roots.push(A.clone().addScaledVector(B.clone().sub(A), u).addScaledVector(C.clone().sub(A), v));
   }
 
-  /* one strand: combed along the shell (gravity laid onto it), off the shell past its edge, where it hangs */
-  const crown = new THREE.Vector3(0, top, zc - half * 0.3);
+  const crown = new THREE.Vector3(g.part, top, zc - half * 0.3);
   const DOWN = new THREE.Vector3(0, -1, 0);
-  /* the curtain line: in front of the face nothing hangs below it (the part shows the forehead, the temples reach the cheekbone) */
-  const curtainEnd = (x: number) => top - U * (g.fringe.centre + (g.fringe.temple - g.fringe.centre) * clamp(Math.abs(x) / 0.05));
+  const fr = g.fringe;
+  /* the curtain line: in front of the face nothing hangs below it (the fringe's ends; with no fringe, the hairline) */
+  const curtainEnd = (x: number) => (fr ? top - U * (fr.centre + (fr.temple - fr.centre) * clamp(Math.abs(x - g.part) / 0.05)) : sf.hairline);
   const overFace = (p: THREE.Vector3) => p.z > zc + half * 0.3 && Math.abs(p.x) < 0.058;
+  /* what a root becomes: part of the fringe, gathered into a bun or tie, or combed */
+  const kindOf = (root: THREE.Vector3): 'fringe' | 'gather' | 'comb' => {
+    if (fr && root.z > zc + half * 0.2 && root.y > top - 1.2 * U) return 'fringe';
+    if (g.gather !== null && gathers.length && root.y > top - g.gather * U) return 'gather';
+    return 'comb';
+  };
   const grow = (root: THREE.Vector3, off: number, lenK: number): THREE.Vector3[] => {
-    const side = root.x >= 0 ? 1 : -1;
+    const side = root.x >= g.part ? 1 : -1, kind = kindOf(root);
     const front = root.z > zc + half * 0.2 && root.y > top - 1.2 * U;
-    const az = Math.atan2(Math.abs(root.x), root.z - zc);
-    let yEnd: number;
+    const to = kind === 'gather' ? gathers.reduce((a, b) => (a.c.distanceToSquared(root) <= b.c.distanceToSquared(root) ? a : b)) : null;
+    let fringeEnd = -1e9;
     const d = new THREE.Vector3();
-    if (front) {
-      /* the parted fringe: combed forward and out from the part, lifting a little, then falling over the forehead */
-      const ax = clamp(Math.abs(root.x) / 0.05);
-      yEnd = top - U * (g.fringe.centre + (g.fringe.temple - g.fringe.centre) * ax);
-      d.set(side * g.fringe.sweep, 0, 1).normalize();
+    if (kind === 'fringe' && fr) {
+      /* the fringe: combed forward and out from the part, lifting a little, then falling over the forehead */
+      fringeEnd = curtainEnd(root.x);
+      d.set(side * fr.sweep, 0, 1).normalize();
+    } else if (g.comb === 'back' || kind === 'gather') {
+      /* swept up and back off the face */
+      d.set(side * 0.15, 0.35, -1).normalize();
+    } else if (front) {
+      /* no fringe: the front falls away from the part, framing the face */
+      d.set(side, -0.3, -0.25).normalize();
     } else {
-      yEnd = top - U * (g.s + (g.b - g.s) * clamp((az - 1.3) / 1.2));
       d.subVectors(root, crown).setY(-0.2);
       if (d.lengthSq() < 1e-8) d.set(side, -0.2, -0.2);
       d.normalize();
     }
-    yEnd -= U * 0.6 * (lenK - 1);
-    const pts = [root.clone()], p = root.clone();
-    let lift = front ? 0 : 0, free = false, grav = 0.25;
-    for (let k = 0; k < 60 && p.y > yEnd; k++) {
+    const maxLen = g.maxLen * lenK;
+    const pts = [root.clone()], p = root.clone(), aim = new THREE.Vector3();
+    let lift = 0, free = false, grav = 0.25, len = 0;
+    for (let k = 0; k < 90; k++) {
+      if (to) {
+        if (p.distanceTo(to.c) < to.r * 1.02) break;
+        aim.subVectors(to.c, p).normalize();
+      } else if (kind === 'fringe' ? p.y < fringeEnd : p.y < ends[bin(p)]!) break;
+      if (len >= maxLen) break;
       const at = locate(sf, p);
       if (!free && (!at.onHair || at.dist > 0.025)) free = true;
       if (!free) {
-        /* on the head: comb along the surface, gravity laid onto it */
-        const gt = DOWN.clone().addScaledVector(at.n, -at.n.dot(DOWN));
-        d.addScaledVector(gt, 0.18).addScaledVector(at.n, -at.n.dot(d)).normalize();
+        /* on the head: comb along the surface, gravity laid onto it (or toward the bun) */
+        const pull = to ? aim : DOWN.clone().addScaledVector(at.n, -at.n.dot(DOWN));
+        d.addScaledVector(pull, to ? 0.45 : g.comb === 'back' && k < 4 ? 0.04 : 0.18).addScaledVector(at.n, -at.n.dot(d)).normalize();
         p.addScaledVector(d, STEP);
-        if (front) lift = Math.min(g.fringe.lift * 0.012, lift + g.fringe.lift * 0.003);
+        if (kind === 'fringe' && fr) lift = Math.min(fr.lift * 0.012, lift + fr.lift * 0.003);
+        else if (front) lift = Math.min(g.frontLift, lift + g.frontLift * 0.3);
         const now = locate(sf, p);
-        p.addScaledVector(now.n, off + lift - now.height);
+        const crownUp = g.volume * Math.max(0, now.n.y) ** 2;
+        p.addScaledVector(now.n, off + lift + crownUp - now.height);
       } else {
-        /* off the head: it falls, never back into the head or the forehead */
-        d.y -= grav;
-        grav = Math.min(grav * 1.1, 0.6);
-        if (front) d.x += side * g.fringe.sweep * 0.15;
+        /* off the head: it falls (or runs on to the bun), never back into the head or the forehead */
+        if (to) d.lerp(aim, 0.5);
+        else {
+          d.y -= grav;
+          grav = Math.min(grav * 1.1, 0.6);
+          if (kind === 'fringe' && fr) d.x += side * fr.sweep * 0.15;
+        }
         d.normalize();
         p.addScaledVector(d, STEP);
         const now = locate(sf, p);
         if (now.height < off && now.dist < 0.03) p.addScaledVector(now.n, off - now.height);
-        if (p.y < sf.hairline && Math.abs(p.x) < 0.05 && p.z < sf.faceZ + off) p.z = sf.faceZ + off;
+        if (p.y < sf.hairline && Math.abs(p.x) < 0.05 && p.z > zc && p.z < sf.faceZ + off) p.z = sf.faceZ + off;
         if (overFace(p) && p.y < curtainEnd(p.x)) break;
       }
+      len += STEP;
       pts.push(p.clone());
     }
+    /* a gathered strand ends tucked into its bun */
+    if (to && p.distanceTo(to.c) < to.r * 1.6) pts.push(to.c.clone().addScaledVector(p.clone().sub(to.c).normalize(), to.r * 0.8));
     return resample(pts.length > 1 ? pts : [root, root.clone().add(new THREE.Vector3(0, -0.01, 0))], SEGS + 1);
   };
 
-  /* locks: guide strands first, every other strand gathers toward its nearest guide at the tip */
-  const guides = roots.slice(0, g.clumps).map((r) => ({ root: r, path: grow(r, 0.0015 + rnd() * 0.002, 1) }));
+  /* locks: guide strands first, every other strand gathers toward its nearest guide of its own kind at the tip */
+  const guides = roots.slice(0, g.clumps).map((r) => ({ root: r, kind: kindOf(r), path: grow(r, 0.0015 + rnd() * 0.002, 1) }));
   const strands: THREE.Vector3[][] = guides.map((x) => x.path);
   for (const r of roots.slice(g.clumps)) {
-    let best = guides[0]!, bd = 1e9;
-    for (const gd of guides) { const dd = gd.root.distanceToSquared(r); if (dd < bd) { bd = dd; best = gd; } }
-    const own = grow(r, 0.001 + rnd() * 0.004, 0.9 + rnd() * 0.2), shift = r.clone().sub(best.root);
+    const kind = kindOf(r), side = Math.sign(r.x - g.part);
+    let best: (typeof guides)[number] | null = null, bd = 1e9;
+    for (const gd of guides) { const dd = gd.root.distanceToSquared(r); if (gd.kind === kind && Math.sign(gd.root.x - g.part) === side && dd < bd) { bd = dd; best = gd; } }
+    const own = grow(r, 0.001 + rnd() * 0.004, 0.9 + rnd() * 0.2);
+    if (!best) { strands.push(own); continue; }
+    const shift = r.clone().sub(best.root), path = best.path;
     strands.push(own.map((p, i) => {
       const t = i / SEGS;
-      return p.clone().lerp(best.path[i]!.clone().addScaledVector(shift, 1 - 0.8 * t), 0.55 * t);
+      return p.clone().lerp(path[i]!.clone().addScaledVector(shift, 1 - 0.8 * t), 0.55 * t);
     }));
   }
 
+  /* waves: each strand swings across itself, from nothing at the root (a wave is set below the scalp) */
+  if (g.wave > 0) {
+    const centre = new THREE.Vector3(0, top - 1.5 * U, zc), T0 = new THREE.Vector3(), X0 = new THREE.Vector3();
+    strands.forEach((pts, s) => {
+      const ph = (s * 2.399) % (2 * Math.PI);
+      const moved = pts.map((p, i) => {
+        T0.subVectors(pts[Math.min(i + 1, SEGS)]!, pts[Math.max(i - 1, 0)]!).normalize();
+        X0.crossVectors(T0, p.clone().sub(centre).normalize()).normalize();
+        const t = i / SEGS;
+        return p.clone().addScaledVector(X0, g.wave * Math.sqrt(t) * Math.sin(2 * Math.PI * g.waves * t + ph));
+      });
+      strands[s] = moved;
+    });
+  }
   /* a strand gathered into its lock can be drawn past the curtain line: trim it there (the face stays clear) */
   for (let s = 0; s < strands.length; s++) {
     const pts = strands[s]!, cut = pts.findIndex((p, i) => i > 0 && overFace(p) && p.y < curtainEnd(p.x));
     if (cut > 0) strands[s] = resample(pts.slice(0, Math.max(cut, 2)), SEGS + 1);
   }
+
 
   /* STRAND SHADOWS, baked per point (a real-time shadow map is far too coarse for strands):
        ao  — how much hair lies over it (strands above it along the head's normal) and how close it lies to the shell
@@ -257,7 +394,10 @@ export function growHairStrips(shell: THREE.BufferGeometry, prop: CarminaHeadPro
   const T = new THREE.Vector3(), X = new THREE.Vector3();
   let v = 0;
   strands.forEach((pts, s) => {
-    const w0 = 0.009 + rnd() * 0.005, sv = rnd();
+    /* a strip is about a fifth as wide as it is long (a short cut's strips are narrow, never shingles) */
+    let len = 0;
+    for (let i = 1; i < pts.length; i++) len += pts[i]!.distanceTo(pts[i - 1]!);
+    const w0 = clamp(len * 0.2, 0.0035, 0.012) * (0.8 + rnd() * 0.4), sv = rnd();
     for (let i = 0; i <= SEGS; i++) {
       const p = pts[i]!, t = i / SEGS, Nn = locate(sf, p).n;
       T.subVectors(pts[Math.min(i + 1, SEGS)]!, pts[Math.max(i - 1, 0)]!).normalize();
@@ -351,4 +491,86 @@ export function makeHairStripMaterial(sheenColor: string, pass: 'solid' | 'soft'
   };
   m.customProgramCacheKey = () => `sn-carmina-hair-strips-${pass}`;
   return m;
+}
+
+/* ── a look's hair as strips: the look sheet's close-up ─────────────────────── */
+
+const grown = new WeakMap<CarminaFigs, Map<string, THREE.BufferGeometry | null>>();
+const darker = (hex: string) => `#${new THREE.Color(hex).multiplyScalar(0.8).getHexString()}`;
+
+export type LookHairStrips = {
+  /** how this look's hair is combed (its cut's guide; a bangs pick's fringe over it), and the shell it grows on */
+  guide: HairStripGuide;
+  shell: string;
+  /** the look's pieces under the strips: the cut's shell darker (the hair's depth), its fringe shells and the shapes the strips replace gone */
+  pieces: (pieces: CarminaPiece[]) => CarminaPiece[];
+  /** the hair colour the strips wear, and where they sit (a child's figure is smaller) */
+  colour: string;
+  frame: THREE.Matrix4;
+  /** already grown (cached per figure file, cut and fringe: every guest with the cut wears the same strips) */
+  ready: () => boolean;
+  /** grow them (once; ~0.2–0.4 s) — null when the figures have no head proportion */
+  grow: () => THREE.BufferGeometry | null;
+};
+
+/**
+ * What a look's hair becomes as strips, or null when its cut stays a shell (Buzz: stubble) or the figures file has no
+ * head proportion. Reads the look's own pieces (`lookPieces`), so the strips grow over exactly the shell the room draws.
+ */
+export function lookHairStrips(look: SeatLook, figs: CarminaFigs): LookHairStrips | null {
+  const fig = SEAT_ROLES[look.role].fig, prop = figs.prop[fig];
+  const set: readonly string[] = SEAT_HAIRS[hairSetOf(look.role)];
+  const name = set.includes(look.hair) ? look.hair : set[0]!, entry = HAIR_STRIP_GUIDES[name];
+  if (!entry || !prop) return null;
+  const capName = (g: string) => (g.startsWith(`hcap.${fig}.`) ? g.slice(`hcap.${fig}.`.length) : null);
+  const all = lookPieces(look, figs);
+  const main = all.find(([g, mk]) => mk === 'hair' && capName(g) !== null && !FRINGE_CAPS.includes(capName(g)!));
+  if (!main || !figs.geo.has(main[0])) return null;
+  const bang = all.map(([g]) => capName(g)).find((c): c is string => c !== null && c in BANG_FRINGE) ?? null;
+  const g: HairStripGuide = bang ? { ...entry.g, fringe: BANG_FRINGE[bang]! } : entry.g;
+  const isBall = (k: string) => k === 'ball';
+  const key = `${fig}|${name}|${bang ?? ''}`;
+  let cache = grown.get(figs);
+  if (!cache) grown.set(figs, (cache = new Map()));
+  const store = cache;
+  return {
+    guide: g,
+    shell: main[0],
+    pieces: (ps) =>
+      ps.flatMap((p): CarminaPiece[] => {
+        const c = capName(p[0]);
+        if (p[0] === main[0] && p[1] === 'hair') return [[p[0], p[1], p[2], darker(p[3] as string)]];
+        if (c !== null && FRINGE_CAPS.includes(c)) return [];
+        if (entry.drop && isBall(p[0])) return [];
+        return [p];
+      }),
+    colour: main[3] as string,
+    frame: carminaLookFrame(look),
+    ready: () => store.has(key),
+    grow: () => {
+      if (store.has(key)) return store.get(key)!;
+      const extra = all.filter(([k]) => k === 'drape').map(([k, , m]) => figs.geo.get(k)!.clone().applyMatrix4(m));
+      const gather = entry.drop ? [] : all.filter(([k]) => isBall(k)).map(([, , m]) => {
+        const c = new THREE.Vector3(), s = new THREE.Vector3();
+        m.decompose(c, new THREE.Quaternion(), s);
+        return { c, r: (s.x + s.y + s.z) / 3 };
+      });
+      const geo = growHairStrips(figs.geo.get(main[0])!, prop, g, { extra, gather });
+      for (const e of extra) e.dispose();
+      store.set(key, geo);
+      return geo;
+    },
+  };
+}
+
+/** The strips as two instanced meshes over the same geometry (the solid body, then the soft tips: see the material). */
+export function hairStripMeshes(geo: THREE.BufferGeometry, mats: readonly [THREE.Material, THREE.Material], colour: string, m: THREE.Matrix4): THREE.InstancedMesh[] {
+  return mats.map((mat, i) => {
+    const im = new THREE.InstancedMesh(geo, mat, 1);
+    im.setMatrixAt(0, m);
+    im.setColorAt(0, new THREE.Color(colour));
+    im.renderOrder = 1 + i;
+    im.frustumCulled = false;
+    return im;
+  });
 }

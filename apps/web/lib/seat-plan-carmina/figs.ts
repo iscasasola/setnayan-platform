@@ -224,12 +224,22 @@ const _col = new THREE.Color();
  * local −z); a null look is an empty chair. The returned group owns its geometry clones (dispose with
  * `disposeCarminaCrowd`), never the shared decoded geometry or the materials.
  */
-export function buildCarminaCrowd(seats: readonly THREE.Matrix4[], looks: ReadonlyArray<SeatLook | null>, figs: CarminaFigs, mats: CarminaMaterials): THREE.Group {
+/** Where a look's pieces sit on its chair: a child's figure is the same, smaller. */
+export const carminaLookFrame = (look: SeatLook): THREE.Matrix4 => (SEAT_ROLES[look.role].child ? CHILD.clone() : new THREE.Matrix4());
+
+export function buildCarminaCrowd(
+  seats: readonly THREE.Matrix4[],
+  looks: ReadonlyArray<SeatLook | null>,
+  figs: CarminaFigs,
+  mats: CarminaMaterials,
+  /** a look's pieces, reshaped (the look sheet's close-up wears its hair as strips over a darker shell) */
+  reshape?: (look: SeatLook, pieces: CarminaPiece[]) => CarminaPiece[],
+): THREE.Group {
   const buckets = new Map<string, { g: string; mk: string; ms: THREE.Matrix4[]; cs: Array<string | Tints> }>();
   looks.forEach((look, i) => {
     if (!look || !seats[i]) return;
     const child = SEAT_ROLES[look.role].child;
-    for (const [g, mk, m, c] of lookPieces(look, figs)) {
+    for (const [g, mk, m, c] of reshape ? reshape(look, lookPieces(look, figs)) : lookPieces(look, figs)) {
       if (!figs.geo.has(g)) continue;
       const key = `${g}|${mk}`;
       let b = buckets.get(key);

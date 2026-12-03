@@ -140,7 +140,8 @@ type HairPiece = readonly ['HCAP', string] | readonly [string, THREE.Matrix4 | n
 const CAP = ['HCAP', 'short'] as const, BOB = ['HCAP', 'bob'] as const, LONG = ['HCAP', 'long'] as const;
 const HAIR_STYLES: Readonly<Record<string, readonly HairPiece[]>> = {
   'Low bun': [CAP, ['ball', ball(0, 1.25, -0.165, 1, [0.072, 0.062, 0.06])]],
-  'High bun': [CAP, ['ball', ball(0, 1.47, -0.07, 0.074)]],
+  /* the hairdresser's golden point: where the line from the chin through the top of the ear meets the crown */
+  'High bun': [CAP, ['ball', ball(0, 1.455, -0.084, 0.074)]],
   Ponytail: [CAP, ['ball', ball(0, 1.37, -0.165, 0.045)], ['pony', null]],
   'Long straight': [LONG, ['drape', at(0, 1.12, -0.07, [1.05, 1, 0.34])]],
   'Long waves': [LONG, ['drape', at(0, 1.11, -0.065, [1.25, 1.04, 0.4])]],
@@ -149,7 +150,8 @@ const HAIR_STYLES: Readonly<Record<string, readonly HairPiece[]>> = {
   Pixie: [CAP, ['ball', at(-0.05, 1.45, 0.06, [0.08, 0.035, 0.07])]],
   Pigtails: [CAP, ['ball', ball(-0.17, 1.25, -0.06, 0.055)], ['ball', ball(0.17, 1.25, -0.06, 0.055)]],
   'Short crop': [CAP],
-  'Side part': [CAP, ['ball', at(-0.045, 1.455, 0.045, [0.1, 0.04, 0.1], 0, 0.25)]],
+  /* the part at the golden section of the half-width (0.382 of it from the centre) */
+  'Side part': [CAP, ['ball', at(-0.058, 1.455, 0.045, [0.1, 0.04, 0.1], 0, 0.25)]],
   'Slick back': [CAP, ['ball', ball(0, 1.4, -0.08, 1, [0.12, 0.06, 0.12])]],
   Buzz: [CAP],
   'Curly top': [CAP, ...[0, 1, 2, 3, 4, 5].map((i) => ['ball', ball(Math.cos(i * 1.05) * 0.075, 1.45, -0.02 + Math.sin(i * 1.05) * 0.07, 0.045)] as const)],

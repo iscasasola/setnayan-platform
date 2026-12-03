@@ -14,7 +14,7 @@ import * as THREE from 'three';
 import { SEAT_HAIRS, SEAT_HAIR_OWN_FRINGE, SEAT_LOOK_ROLES, SEAT_ROLE_HAIR, defaultSeatLook, hairSetOf, sanitizeSeatLook } from '@/lib/seat-plan-look';
 import { CARMINA_HAIR_STYLE_NAMES, lookPieces } from './figs';
 
-const FIGS = JSON.parse(readFileSync(join(process.cwd(), 'public', 'seat-plan', 'carmina-figs.json'), 'utf8')) as Record<'female' | 'male', { hairCap: Record<string, { p: string; i: string; t?: string }> }>;
+const FIGS = JSON.parse(readFileSync(join(process.cwd(), 'public', 'seat-plan', 'carmina-figs.json'), 'utf8')) as Record<'female' | 'male', { hairCap: Record<string, { p: string; i: string; t?: string }>; prop: { top: number; chin: number; U: number; W: number; zc: number } }>;
 const marks = { female: { headXf: new THREE.Matrix4() }, male: { headXf: new THREE.Matrix4() } } as unknown as Parameters<typeof lookPieces>[1]['marks'];
 const hairCaps = (role: (typeof SEAT_LOOK_ROLES)[number], hair: string, bangs: string) =>
   lookPieces({ ...defaultSeatLook(role), hair, bangs }, { marks }).filter(([, mk, , ]) => mk === 'hair' || mk === 'stubble').map(([g]) => g);
@@ -55,4 +55,43 @@ test('every baked cap carries its tips, so its edge breaks into locks (and a fad
     }
   const fade = lookPieces({ ...defaultSeatLook('guestm'), hair: 'Undercut fade', bangs: 'None' }, { marks }).find(([g]) => g === 'hcap.male.fade');
   assert.equal(fade?.[1], 'stubble');
+});
+
+/* The proportion rules, measured on the SHIPPED caps against the head's own landmarks (`prop`, measured by the bake):
+   THIRDS — crown → hairline is half a unit (U = crown-to-chin / 3.5); a fringe ends on its thirds line.
+   GOLDEN RATIO — hair top to chin over the width at the temples (above the eye line) is φ for every cut worn down
+   (not the sleek cut, worn flat, nor the tops worn over a fade, whose outline is the fade's). */
+const PHI = (1 + Math.sqrt(5)) / 2;
+const measure = (fig: 'female' | 'male', cap: string) => {
+  const P = FIGS[fig].prop, b = Buffer.from(FIGS[fig].hairCap[cap]!.p, 'base64'), p = new Int16Array(b.buffer, b.byteOffset, b.length / 2);
+  let top = -9, w = 0, front = 9;
+  for (let i = 0; i < p.length; i += 3) {
+    const x = p[i]! / 1e4, y = p[i + 1]! / 1e4, z = p[i + 2]! / 1e4;
+    top = Math.max(top, y);
+    if (y > P.top - 1.75 * P.U) w = Math.max(w, 2 * Math.abs(x));
+    if (Math.abs(x) < 0.006 && z > P.zc + 0.05) front = Math.min(front, y);
+  }
+  return { ratio: (top - P.chin) / w, frontU: (P.top - front) / P.U };
+};
+const WORN_DOWN = { female: ['short', 'bob', 'long', 'shag', 'layers', 'crop'], male: ['short', 'bob', 'long', 'crop', 'flow', 'lcurt', 'lifted'] } as const;
+
+test('golden ratio: every cut worn down makes a φ silhouette (hair top to chin over temple width)', () => {
+  for (const fig of ['female', 'male'] as const)
+    for (const cap of WORN_DOWN[fig]) {
+      const { ratio } = measure(fig, cap);
+      assert.ok(Math.abs(ratio - PHI) / PHI < 0.03, `${fig} · ${cap}: silhouette ${ratio.toFixed(3)}, φ is ${PHI.toFixed(3)}`);
+    }
+});
+
+test('thirds: the front hairline sits half a unit below the crown; a fringe ends on its line', () => {
+  for (const fig of ['female', 'male'] as const) {
+    for (const cap of WORN_DOWN[fig]) {
+      const { frontU } = measure(fig, cap);
+      assert.ok(frontU > 0.35 && frontU < 0.8, `${fig} · ${cap}: hairline ${frontU.toFixed(2)} U below the crown (½ U, the thirds canon)`);
+    }
+    /* a blunt fringe to the brow line (1.5 U), a parted curtain at the forehead's golden point (0.5 + 0.618 U) */
+    const blunt = measure(fig, 'blunt').frontU, curtain = measure(fig, 'curtain').frontU;
+    assert.ok(Math.abs(blunt - 1.5) < 0.3, `${fig} · blunt fringe ends at ${blunt.toFixed(2)} U, the brow line is 1.5`);
+    assert.ok(Math.abs(curtain - 1.118) < 0.3, `${fig} · curtain parts at ${curtain.toFixed(2)} U, the golden point is 1.12`);
+  }
 });

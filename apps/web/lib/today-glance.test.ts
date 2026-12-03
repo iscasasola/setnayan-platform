@@ -168,5 +168,5 @@ test('6 · the pinned row carries the numbers and the ⚙ — each a door, awake
   assert.doesNotMatch(text(pin), /Dec 12/, 'the date is back on the pinned row');
   // The pin draws no control of its own: the doors are handed in by the band.
   assert.doesNotMatch(code('app/dashboard/[eventId]/_components/home-cover-pin.tsx'), /<button\b|<Link\b|<a\b/, 'the pin grew a control of its own');
-  assert.match(code('app/dashboard/[eventId]/_components/home-cover-band.tsx'), /<HomeCoverPin name=\{cover\.name\} gear=\{gear\}\s+facts=\{card \? <HomeGlancePinFacts facts=\{\[\.\.\.\(numbers \?\? \[\]\), \.\.\.\(facts \?\? \[\]\)\]\} \/> : null\} \/>/, 'the band does not hand the pinned row its facts');
+  assert.match(code('app/dashboard/[eventId]/_components/home-cover-band.tsx'), /<HomeCoverPin name=\{cover\.name\} gear=\{gear\}[^\n]*\n\s+facts=\{card \? <HomeGlancePinFacts facts=\{\[\.\.\.\(numbers \?\? \[\]\), \.\.\.\(facts \?\? \[\]\)\]\} \/> : null\} \/>/, 'the band does not hand the pinned row its facts');
 });

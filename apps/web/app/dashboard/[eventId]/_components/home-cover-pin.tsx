@@ -30,7 +30,19 @@ export const HOME_PIN_H = 52;
  * only once the band has stuck. The date left the line — the band's eyebrow already says it.
  * 🔒 lib/the-pinned-row-is-one-row.test.ts · lib/today-glance.test.ts
  */
-export function HomeCoverPin({ name, gear = false, facts = null }: { name: string; gear?: boolean; facts?: ReactNode }) {
+export function HomeCoverPin({
+  name,
+  gear = false,
+  logo = null,
+  facts = null,
+}: {
+  name: string;
+  gear?: boolean;
+  /** 🪪 The 28 px logo tile (owner 3 Dec 2026) — the one pressable thing on this line, and only once it shows. */
+  logo?: ReactNode;
+  /** 🔢 The pinned facts (owner 3 Dec 2026) — doors handed in by the band; they never shrink, only the names give way. */
+  facts?: ReactNode;
+}) {
   const line = useRef<HTMLSpanElement>(null);
   const band = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
@@ -46,6 +58,7 @@ export function HomeCoverPin({ name, gear = false, facts = null }: { name: strin
       data-home-cover-pin=""
       className={`pointer-events-none absolute inset-x-4 bottom-0 ${gear ? 'pr-[54px]' : ''} flex h-[52px] translate-y-2 items-center gap-2.5 opacity-0 transition-[opacity,transform] duration-[var(--sn-dur-control)] ease-sn group-data-[collapsed]/cover:pointer-events-auto group-data-[collapsed]/cover:translate-y-0 group-data-[collapsed]/cover:opacity-100 motion-reduce:translate-y-0 motion-reduce:transition-none sm:inset-x-6 lg:inset-x-8`}
     >
+      {logo}
       <span aria-hidden className="min-w-0 flex-1 truncate text-[17px] font-semibold">{name}</span>
       {facts}
     </span>

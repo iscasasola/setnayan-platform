@@ -15,6 +15,7 @@ import { dayPapicView, type DayPapicFace, type HomeNext, type HomeService, type 
 import type { HomeCover } from '@/lib/home-cover';
 import type { HomeCoverWords } from '@/lib/home-cover-words';
 import { HomeCoverBand, type HomeSettingsLink } from './home-cover-band';
+import type { LogoTileFace } from '@/lib/logo-tile';
 import { HomeDateFinder } from './home-date-finder';
 import type { HomeControlInput } from './home-control-faces';
 import { HomeTodayList } from './home-todo-list';
@@ -138,6 +139,8 @@ export type HomeFirstScreenProps = {
   dateFinderOpen?: boolean;
   /** 🖼 The Event Hub's main background under the name (`lib/home-cover.ts`); null = today's colour. */
   ground?: HomeCover | null;
+  /** 🪪 The logo tile's face beside the names (owner 3 Dec 2026, `lib/logo-tile.ts`); absent = no tile. */
+  logo?: LogoTileFace | null;
   /**
    * ⭐ YOUR PLAN, the panel's last fact (owner 3 Dec 2026, "TODAY, PLANNED SIMPLY"): the held plan from the ONE reader
    * (`readEventPlanHeld` — "Free Event" with none paid; null = the read failed) and the plan screen it opens (null = no
@@ -180,6 +183,7 @@ export function HomeFirstScreen({
   dateFinderOpen = false,
   ground = null,
   plan = null,
+  logo = null,
   needs = null,
   apple = null,
   papicLeft = null,
@@ -207,6 +211,7 @@ export function HomeFirstScreen({
       <HomeCoverBand cover={cover} ground={ground} settingsFor={eventSettings || helperSettings ? eventId : undefined} settingsHelper={!eventSettings && helperSettings} settingsRows={eventSettingsRows} settingsLink={eventSettingsLink}
         facts={eventTodayPlanFacts(control, plan)}
         numbers={eventTodayNumbers(control)}
+        logo={logo ? { eventId, face: logo } : null}
       />
 
       <div data-home-column className="flex w-full flex-col gap-3">

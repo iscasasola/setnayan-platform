@@ -45,6 +45,7 @@ export const ALLOWED: ReadonlyMap<string, string> = new Map([
   ['app/_components/chat-send-form.tsx', 'chip — an attachment waiting in the composer'],
   ['app/dashboard/(account)/people/_components/dependents-section.tsx', 'chip — a ninong / ninang chip’s ✕ inside a loved one’s card'],
   ['app/dashboard/[eventId]/studio/mood-board/_components/mood-board-studio.tsx', 'confirm — the “Remove this photo?” box’s own Remove'],
+  ['app/dashboard/[eventId]/budget/_components/budget-summary.tsx', 'confirm — the “Remove the target?” ask’s own Remove (owner 3 Dec 2026, answer 3: the target asks once before it is removed; one field, not a list)'],
   ['app/dashboard/[eventId]/studio/mood-board/_components/list-field.tsx', 'editor field — a Do / Don’t text input’s ✕ inside the dress-code form'],
   ['app/dashboard/[eventId]/studio/mood-board/_components/palette-section.tsx', 'editor field + chip — a custom role’s fields and its colour swatches inside the palette editor'],
   ['app/dashboard/[eventId]/studio/mood-board/_components/theme-card.tsx', 'chip — a read mood / colour / motif chip inside the theme field'],

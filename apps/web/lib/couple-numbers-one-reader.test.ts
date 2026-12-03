@@ -247,8 +247,12 @@ test('C9 · a payment 73 days past due is "overdue", never a plain "Next"', () =
   assert.equal(pickNextPayment([line({ dueState: 'overdue', daysUntilDue: -73 } as never)])!.overdue, true);
   assert.equal(pickNextPayment([line({ dueState: 'upcoming' })])!.overdue, false);
   assert.equal(pickDuePayments([line({ dueState: 'overdue' })])[0]!.overdue, true);
-  const summary = code('app/dashboard/[eventId]/budget/_components/budget-summary.tsx');
-  assert.match(summary, /overdue: next\.overdue/, 'the Budget summary hands the overdue flag to BudgetFigures');
+  // The simplest Budget (3 Dec 2026): the summary carries no Next line; Due next draws every payment, and an overdue
+  // one says so in words ("N days late") and in its own colour.
+  const view = code('lib/budget-page-view.ts');
+  assert.match(view, /overdue: l\.dueState === 'overdue'/, 'Due next rows take the resolver’s overdue flag');
+  const screen = code('app/dashboard/[eventId]/budget/_components/budget-screen.tsx');
+  assert.match(screen, /data-late=\{r\.overdue\}/, 'Due next no longer marks an overdue payment');
 });
 
 // ── C10 · A PLAN HELD WITH NO ORDER IS LISTED ────────────────────────────────

@@ -515,6 +515,10 @@ export const routes = {
   },
   receipts: {
     detail: (receiptId: string) => `/receipts/${receiptId}`,
+    /** A Setnayan purchase's slip (it forwards to the receipt once one is issued) — Budget's "receipt" door. */
+    order: (orderId: string) => `/receipts/order/${orderId}`,
+    /** The receipt of a payment to a supplier on Setnayan — Budget's "Receipt ›" in a supplier's pane. */
+    payment: (paymentId: string) => `/receipts/payment/${paymentId}`,
   },
   resetPassword: () => `/reset-password`,
   signup: () => `/signup`,

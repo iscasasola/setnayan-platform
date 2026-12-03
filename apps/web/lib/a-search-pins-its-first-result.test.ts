@@ -230,9 +230,7 @@ test('3 · one mechanism: the riding row pins on every input, ThumbRow hands it 
     ['app/dashboard/[eventId]/guests/_components/guests-screen.tsx', /<div data-search-none="">\s*<span className=\{styles\.acts\} data-fit-acts="">/],
     ['app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx', /data-search-result=\{searching \? '' : undefined\}/],
     ['components/search-add-row.tsx', /data-search-add=""/],
-    // 3 Dec 2026 (long-press select): the grid moved into the ONE shared frame — the gallery asks for the mark, the frame draws it.
-    ['app/_components/memories/event-memories-gallery.tsx', /<MemoriesGridFrame[^>]*\bsearchResults\b/],
-    ['app/_components/memories/memories-grid.tsx', /data-memories-grid=""\s*data-search-results=\{searchResults \? '' : undefined\}/],
+    ['app/_components/memories/event-memories-gallery.tsx', /data-memories-grid=""[\s\S]{0,400}?data-search-results=""/],
     ['app/dashboard/(account)/people/_components/people-roster-view.tsx', /data-people-search="" data-search-results=""/],
     ['app/_components/frontdoor/front-door.tsx', /data-discover-results="" data-search-results=""/],
     ['app/dashboard/[eventId]/budget/_components/budget-screen.tsx', /data-budget-list=""[^>]*data-search-results=""/],

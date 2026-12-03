@@ -583,7 +583,7 @@ export function EventMemoriesGallery({
           zoom (`--mem-cols`) so every group under it — moments, challenges — scales and snaps as one. */}
       {/* 📌 `data-search-results`: where a search's results draw (or "Nothing here matches") — pinned under the chrome
           (lib/search-pin.ts). */}
-      <MemoriesGridFrame zoom={zoom} tour="memories-grid" searchResults>
+      <MemoriesGridFrame zoom={zoom} data-memories-grid="" data-search-results="" data-tour="memories-grid">
         {body}
       </MemoriesGridFrame>
 

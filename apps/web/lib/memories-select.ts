@@ -15,6 +15,7 @@
  * Under each button is how many of the picked photos it will really change ("6 of 8"); ONE line above says why the
  * rest are left alone (`whyLine`).
  */
+import { formatCount } from './format-number';
 import { canModerate, type MemoriesItem } from './event-memories';
 import { canAddFrom, chapterTargets, type MemoriesChapter } from './memories-chapters';
 import { isTaggableTable, shareSourceOf, viewerButtons, wallShareSourceOf, type ShareSource } from './memories-viewer';
@@ -76,17 +77,17 @@ export function memoriesBulkTakes(key: MemoriesBulkKey, item: MemoriesItem, who:
 
 /** Why a picked photo is left alone, in the drawing's words ("1 Event Hub file", "1 from Lumière Studio"). */
 export function memoriesSkipReason(item: MemoriesItem, who: BulkWho): SkipReason {
-  if (item.memSource === 'hub') return { key: 'hub', words: (n) => `${n} Event Hub ${n === 1 ? 'file' : 'files'}` };
+  if (item.memSource === 'hub') return { key: 'hub', words: (n) => `${formatCount(n)} Event Hub ${n === 1 ? 'file' : 'files'}` };
   if (item.memSource === 'suppliers') {
     const name = who.supplierName(item.vendorProfileId ?? null);
     return name
-      ? { key: `supplier:${item.vendorProfileId}`, words: (n) => `${n} from ${name}` }
-      : { key: 'supplier', words: (n) => `${n} from a supplier` };
+      ? { key: `supplier:${item.vendorProfileId}`, words: (n) => `${formatCount(n)} from ${name}` }
+      : { key: 'supplier', words: (n) => `${formatCount(n)} from a supplier` };
   }
-  if (item.look === 'hidden') return { key: 'hidden', words: (n) => `${n} hidden` };
-  if (item.look === 'screened') return { key: 'screened', words: (n) => `${n} held by the content screen` };
-  if (!who.host && item.kind === 'photo') return { key: 'hosts', words: (n) => `${n} only the hosts can save` };
-  return { key: 'chapter', words: (n) => `${n} outside your chapters` };
+  if (item.look === 'hidden') return { key: 'hidden', words: (n) => `${formatCount(n)} hidden` };
+  if (item.look === 'screened') return { key: 'screened', words: (n) => `${formatCount(n)} held by the content screen` };
+  if (!who.host && item.kind === 'photo') return { key: 'hosts', words: (n) => `${formatCount(n)} only the hosts can save` };
+  return { key: 'chapter', words: (n) => `${formatCount(n)} outside your chapters` };
 }
 
 export type MemoriesBulkPlan = { actions: BulkAction<MemoriesBulkKey, MemoriesItem>[]; why: string | null };
@@ -110,7 +111,7 @@ export function memoriesLeftLine(picked: readonly MemoriesItem[], can: readonly 
   const taken = new Set(can.map((it) => it.id));
   const left = picked.filter((it) => !taken.has(it.id));
   if (left.length === 0) return null;
-  return `${left.length} ${head}: ${reasonList(tallyReasons(left, (it) => memoriesSkipReason(it, who)))}.`;
+  return `${formatCount(left.length)} ${head}: ${reasonList(tallyReasons(left, (it) => memoriesSkipReason(it, who)))}.`;
 }
 
 /** A tag or a chapter link names a photo by its table and id. */
@@ -130,8 +131,8 @@ export function wallBulkPlan(picked: readonly WallItem[]): WallBulkPlan {
     actions,
     why: whyLine(picked, actions, (it) => it.key, (it) =>
       it.isClip
-        ? { key: 'clip', words: (n) => `${n} ${n === 1 ? 'clip is' : 'clips are'} saved from ${n === 1 ? 'its' : 'their'} event’s Memories` }
-        : { key: 'other', words: (n) => `${n} can’t be saved from here` },
+        ? { key: 'clip', words: (n) => `${formatCount(n)} ${n === 1 ? 'clip is' : 'clips are'} saved from ${n === 1 ? 'its' : 'their'} event’s Memories` }
+        : { key: 'other', words: (n) => `${formatCount(n)} can’t be saved from here` },
     ),
   };
 }

@@ -98,13 +98,10 @@ export async function memoriesPhotoTags(eventId: string, input: PhotoTagInput): 
     if (!guestId) return { ok: false, error: 'Pick a person first.' };
     const { data: guest, error: guestErr } = await admin.from('guests').select('guest_id').eq('guest_id', guestId).eq('event_id', clean).maybeSingle();
     if (guestErr || !guest) return { ok: false, error: 'That guest isn’t on this event’s list.' };
-    const done = await writeTag(admin, clean, input.table, input.photoId, guestId, input.op);
+    const [done] = await writeTags(admin, clean, [{ table: input.table, photoId: input.photoId, guestId }], input.op);
     if (done === 'read_failed') return { ok: false, error: 'We couldn’t read this photo’s tags — nothing changed.' };
     if (done === 'not_me') return { ok: false, error: 'They said this photo isn’t them — only they can add it back.' };
-    if (done === 'failed') return { ok: false, error: input.op === 'remove' ? 'We couldn’t remove that tag — nothing changed.' : 'We couldn’t add that tag — nothing changed.' };
-    // A tag decides who sees the photo (Only tagged) and what a guest's story may show — every cached copy is stale.
-    await everyCopyIsNowStale(clean);
-    revalidatePath(`/dashboard/${clean}/memories`);
+    if (done !== 'done') return { ok: false, error: input.op === 'remove' ? 'We couldn’t remove that tag — nothing changed.' : 'We couldn’t add that tag — nothing changed.' };
   }
 
   const state = await readTagState(admin, clean, input.table, input.photoId);
@@ -113,57 +110,81 @@ export async function memoriesPhotoTags(eventId: string, input: PhotoTagInput): 
 
 type Admin = ReturnType<typeof createAdminClient>;
 
+type TagWrite = 'done' | 'not_me' | 'read_failed' | 'failed';
+
 /**
- * ONE TAG WRITE — the single photo's Add / Remove and every pair of a many-photo op go through here, so the rules stay
+ * THE TAG WRITES — the single photo's Add / Remove and every pair of a many-photo op go through here, so the rules stay
  * one: a remove is a SOFT TOMBSTONE (`removed_by = 'couple'`, never re-tagged by the face match); an add revives a
  * tombstone in place or inserts a `manual_pick`; a guest's own "Not me" is never overridden. Pinned to this event.
+ * And the consent rule stays beside the write: once anything was written, every cached copy is told it is stale (a tag
+ * decides who sees the photo — Only tagged — and what a guest's story may show). One answer per pair, in order.
  */
-async function writeTag(
+async function writeTags(
   admin: Admin,
   eventId: string,
-  table: string,
-  photoId: string,
-  guestId: string,
+  pairs: readonly { table: string; photoId: string; guestId: string }[],
   op: 'add' | 'remove',
-): Promise<'done' | 'not_me' | 'read_failed' | 'failed'> {
-  const { data: row, error: rowErr } = await admin
-    .from('photo_tags')
-    .select('tag_id, removed_at, removed_by')
-    .eq('source_table', table)
-    .eq('source_id', photoId)
-    .eq('guest_id', guestId)
-    .maybeSingle();
-  if (rowErr) {
-    logQueryError('memoriesPhotoTags.row', rowErr, { event_id: eventId });
-    return 'read_failed';
-  }
-  if (op === 'remove') {
-    if (row && !row.removed_at) {
+): Promise<TagWrite[]> {
+  const out: TagWrite[] = [];
+  for (const { table, photoId, guestId } of pairs) {
+    const { data: row, error: rowErr } = await admin
+      .from('photo_tags')
+      .select('tag_id, removed_at, removed_by')
+      .eq('source_table', table)
+      .eq('source_id', photoId)
+      .eq('guest_id', guestId)
+      .maybeSingle();
+    if (rowErr) {
+      logQueryError('memoriesPhotoTags.row', rowErr, { event_id: eventId });
+      out.push('read_failed');
+      continue;
+    }
+    if (op === 'remove') {
+      if (row && !row.removed_at) {
+        const { data: done, error } = await admin
+          .from('photo_tags')
+          .update({ removed_at: new Date().toISOString(), removed_by: 'couple' })
+          .eq('tag_id', row.tag_id as string)
+          .eq('event_id', eventId)
+          .select('tag_id');
+        // A zero-row update is not a removal.
+        if (error || !done || done.length === 0) {
+          out.push('failed');
+          continue;
+        }
+      }
+      out.push('done');
+      continue;
+    }
+    if (row && row.removed_at && row.removed_by === 'guest') {
+      out.push('not_me');
+      continue;
+    }
+    if (row && row.removed_at) {
       const { data: done, error } = await admin
         .from('photo_tags')
-        .update({ removed_at: new Date().toISOString(), removed_by: 'couple' })
+        .update({ removed_at: null, removed_by: null, source: 'manual_pick', confidence: null })
         .eq('tag_id', row.tag_id as string)
         .eq('event_id', eventId)
         .select('tag_id');
-      // A zero-row update is not a removal.
-      if (error || !done || done.length === 0) return 'failed';
+      if (error || !done || done.length === 0) {
+        out.push('failed');
+        continue;
+      }
+    } else if (!row) {
+      const { error } = await admin.from('photo_tags').insert({ event_id: eventId, source_table: table, source_id: photoId, guest_id: guestId, source: 'manual_pick' });
+      if (error) {
+        out.push('failed');
+        continue;
+      }
     }
-    return 'done';
+    out.push('done');
   }
-  if (row && row.removed_at && row.removed_by === 'guest') return 'not_me';
-  if (row && row.removed_at) {
-    const { data: done, error } = await admin
-      .from('photo_tags')
-      .update({ removed_at: null, removed_by: null, source: 'manual_pick', confidence: null })
-      .eq('tag_id', row.tag_id as string)
-      .eq('event_id', eventId)
-      .select('tag_id');
-    if (error || !done || done.length === 0) return 'failed';
-  } else if (!row) {
-    const { error } = await admin.from('photo_tags').insert({ event_id: eventId, source_table: table, source_id: photoId, guest_id: guestId, source: 'manual_pick' });
-    if (error) return 'failed';
+  if (out.includes('done')) {
+    await everyCopyIsNowStale(eventId);
+    revalidatePath(`/dashboard/${eventId}/memories`);
   }
-  return 'done';
+  return out;
 }
 
 /**
@@ -172,7 +193,7 @@ async function writeTag(
  *   chapter   the database decides every photo on the caller's own session (`papic_memories_set_chapter`).
  *   read · add · remove   the managers only (`memoriesManagerRole`); each photo is bound to THIS event (one read per
  *            table, `event_id`-pinned — an id from another event matches nothing and is counted as skipped); each guest
- *            is bound to this event's list; every pair goes through `writeTag`.
+ *            is bound to this event's list; every pair goes through `writeTags`.
  * The answer counts what was really done, what was skipped, and the "Not me"s left alone — never a blanket success.
  */
 async function manyPhotos(
@@ -247,18 +268,11 @@ async function manyPhotos(
     if (guestErr) return { ok: false, error: 'We couldn’t check your guest list just now — nothing changed.' };
     const onList = ((guests ?? []) as { guest_id: string }[]).map((g) => g.guest_id);
     if (onList.length === 0) return { ok: false, error: 'That guest isn’t on this event’s list.' };
-    for (const photo of found) {
-      for (const guestId of onList) {
-        const r = await writeTag(admin, eventId, photo.table, photo.photoId, guestId, input.op);
-        if (r === 'done') done += 1;
-        else if (r === 'not_me') notMe += 1;
-        else failed += 1;
-      }
-    }
-    if (done > 0) {
-      // A tag decides who sees the photo (Only tagged) — every cached copy is stale.
-      await everyCopyIsNowStale(eventId);
-      revalidatePath(`/dashboard/${eventId}/memories`);
+    const pairs = found.flatMap((photo) => onList.map((guestId) => ({ table: photo.table, photoId: photo.photoId, guestId })));
+    for (const r of await writeTags(admin, eventId, pairs, input.op)) {
+      if (r === 'done') done += 1;
+      else if (r === 'not_me') notMe += 1;
+      else failed += 1;
     }
   }
 

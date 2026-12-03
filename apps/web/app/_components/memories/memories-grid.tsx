@@ -112,27 +112,20 @@ export const MEMORIES_GRID_CLASS = 'grid gap-[1.5px] [grid-template-columns:repe
 export function MemoriesGridFrame({
   zoom,
   bleed = false,
-  tour,
-  searchResults = false,
-  data,
   children,
+  ...anchors
 }: {
   zoom: GridZoom;
   bleed?: boolean;
-  /** The spotlight's `data-tour` token for this grid (the Memories tour's grid stop). */
-  tour?: string;
-  /** 📌 Where a search's results draw — pinned under the chrome (`lib/search-pin.ts`). */
-  searchResults?: boolean;
-  data?: Record<string, string>;
   children: ReactNode;
-}) {
+  /** The caller's own `data-*` marks, written ON the caller's tag so the tests and the Ugat map still find them
+   *  where they always were (`data-tour="memories-grid"`, `data-search-results=""`, `data-portfolio-grid`). */
+} & { [mark: `data-${string}`]: string | undefined }) {
   return (
     <div
       ref={zoom.gridRef}
       data-memories-grid=""
-      data-search-results={searchResults ? '' : undefined}
-      data-tour={tour}
-      {...data}
+      {...anchors}
       className={`touch-pan-y ${bleed ? '' : '-mx-4 sm:-mx-6 lg:-mx-8'}`}
       style={{ ['--mem-cols' as string]: String(zoom.cols) }}
     >

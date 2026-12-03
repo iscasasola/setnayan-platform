@@ -86,7 +86,7 @@ export function PhotoGrid({ photos, data }: { photos: OpenedPhotos; data: string
   return (
     <>
       <ZoomRow zoom={zoom} />
-      <MemoriesGridFrame zoom={zoom} bleed data={{ 'data-portfolio-grid': data }}>
+      <MemoriesGridFrame zoom={zoom} bleed data-portfolio-grid={data}>
         <AlbumPhotos photos={photos} data={data} zoom={zoom} />
       </MemoriesGridFrame>
     </>
@@ -186,7 +186,7 @@ export function AlbumGrids({ albums, data }: { albums: (OpenedPhotos & { key: st
   return (
     <div data-portfolio-albums-risen={data}>
       <ZoomRow zoom={zoom} />
-      <MemoriesGridFrame zoom={zoom} bleed data={{ 'data-portfolio-grid': data }}>
+      <MemoriesGridFrame zoom={zoom} bleed data-portfolio-grid={data}>
         {albums.map((a) => (
           <section key={a.key} aria-label={a.title} data-portfolio-risen-album={a.key}>
             <MomentHead label={`${a.title} · ${formatCount(a.total)}`} top="top-0" />

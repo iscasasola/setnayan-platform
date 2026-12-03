@@ -11,6 +11,8 @@
  * 🔢 NO LIMIT (owner answer 6): there is no most-you-can-pick number, so none is written here.
  */
 
+import { formatCount } from './format-number';
+
 /** The hold — the owner's "about 0.5 s". A WAIT, not a speed: nothing animates at this length but the hold ring. */
 export const PHOTO_HOLD_MS = 500;
 /** A finger that moves this far before the hold fills is a scroll, and the hold is dropped (the drawing's "about 10 px"). */
@@ -54,7 +56,7 @@ export function pickedInOrder(order: readonly string[], picked: ReadonlySet<stri
 
 /** Under each action: how many of the picked photos it will really change — "all 8", "6 of 8". */
 export function countWords(can: number, total: number): string {
-  return can === total ? `all ${total}` : `${can} of ${total}`;
+  return can === total ? `all ${formatCount(total)}` : `${formatCount(can)} of ${formatCount(total)}`;
 }
 
 /** "1 Event Hub file, 1 from Lumière Studio" — each reason's count with its words, largest first, in one list. */
@@ -107,5 +109,5 @@ export function whyLine<T>(
   const n = skipped.length;
   // One button only (the Library wall's Save): the reasons themselves are the line.
   if (sets.length === 1) return `${list}.`;
-  return onlySave ? `${n} can only be saved: ${list}.` : `${n} ${n === 1 ? 'is' : 'are'} left alone by some buttons: ${list}.`;
+  return onlySave ? `${formatCount(n)} can only be saved: ${list}.` : `${formatCount(n)} ${n === 1 ? 'is' : 'are'} left alone by some buttons: ${list}.`;
 }

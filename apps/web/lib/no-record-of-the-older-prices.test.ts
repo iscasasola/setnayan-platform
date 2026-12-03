@@ -78,6 +78,10 @@ const ALLOWED: ReadonlyArray<[prefix: string, why: string]> = [
     'lib/llms-txt-guard-input.ts',
     'the catalogue mirror the llms.txt guards render against; its INACTIVE rows are negative fixtures that prove a retired price never surfaces',
   ],
+  [
+    'lib/store-zip.ts',
+    'the zip writer behind Save many (3 Dec 2026): 1980 is the ZIP format’s DOS date epoch (PKWARE APPNOTE 4.4.6), the floor of every entry’s date field — a year in a binary header, no copy and no price',
+  ],
   ['lib/sku-catalog.ts', 'the LEGACY v1 catalogue mirror of retired rows, kept only to resolve historical sku_codes on old orders'],
   [
     'lib/setnayan-ai-type-pricing.ts',

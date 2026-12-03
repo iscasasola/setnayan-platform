@@ -8,6 +8,8 @@
 // browsers, most desktop), we fall back to a plain download (lands in Files /
 // Downloads). Feature-detected per-file via navigator.canShare({ files }).
 
+import { storeZip, ZipTooLargeError } from './store-zip';
+
 /** True when the browser can share an actual file (→ native "Save to Photos"). */
 export function canShareFiles(): boolean {
   return (
@@ -289,7 +291,6 @@ export async function shareOrZipFiles(files: readonly File[], zipName: string): 
     }
   }
   try {
-    const { storeZip, ZipTooLargeError } = await import('./store-zip');
     let bytes: Uint8Array;
     try {
       bytes = storeZip(await Promise.all(files.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()), date: new Date(f.lastModified) }))));

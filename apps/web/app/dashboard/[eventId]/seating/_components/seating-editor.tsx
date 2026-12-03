@@ -1616,8 +1616,8 @@ export function SeatingEditor({
     return () => window.removeEventListener('popstate', onPop);
   }, []);
   const runGated = async <T,>(fn: () => Promise<T>, failed: string = SEAT_PLAN_NOT_SAVED): Promise<T | null> => {
-    writesOut.current += 1;
     try {
+      writesOut.current += 1;
       return await fn();
     } catch (err) {
       if (!handleLockLost(err)) setNotice(failed);
@@ -1629,6 +1629,7 @@ export function SeatingEditor({
       writesOut.current -= 1;
       if (writesOut.current === 0 && backDuringWrite.current) {
         backDuringWrite.current = false;
+        // one-render: keep (navigation) — a Back landed while a save was out, so Next dropped the page the action sent back; read it once.
         routerForWrites.refresh();
       }
     }

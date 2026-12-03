@@ -17,7 +17,7 @@ test('a Back while a save is out is remembered, and the page is read again once 
   assert.match(ED, /window\.addEventListener\('popstate', onPop\)/);
   assert.match(ED, /const onPop = \(\) => \{\s*if \(writesOut\.current > 0\) backDuringWrite\.current = true;/);
   const run = ED.slice(ED.indexOf('const runGated = '), ED.indexOf('const runGated = ') + 900);
-  assert.match(run, /writesOut\.current \+= 1;\s*try \{/);
+  assert.match(run, /try \{\s*writesOut\.current \+= 1;/); // inside the one try, so the gate still never rejects (a-seat-plan-is-never-arranged-from-an-unread-list 4)
   assert.match(run, /finally \{\s*writesOut\.current -= 1;\s*if \(writesOut\.current === 0 && backDuringWrite\.current\) \{\s*backDuringWrite\.current = false;\s*routerForWrites\.refresh\(\);/);
 });
 

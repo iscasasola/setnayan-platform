@@ -14,7 +14,7 @@ Live fault (owner, prod 3d14e6e, desktop ~2000 px): on Guests › Seats, "Get a 
   - Its drop starts 8 px up, so its top edge never leaves the screen.
   - The card is the notice's own wrapper, so nothing is drawn while the notice loads or after Hide.
 - **Guards:** `lib/an-alerts-question-floats.test.ts`, `lib/the-floating-card-is-one-surface.test.ts`, `lib/the-update-card-rests-under-the-bar.test.ts`; `lib/notices.test.ts`, `the-notice-never-pushes-the-page` and `the-update-notice-is-on-top` follow the new shape.
-- **Test tooling:** `lib/site-body-fixture-render.ts` reads a CSS module as a class-name map (as the thumb-row render tests do), because `<Notice>` now reaches the floating card's stylesheet from the guest page.
+- **Its own chunk:** the floating card (`floating-ask.tsx`, its stylesheet, its watchers in `floating-spot.ts`) loads only in the browser, once an ask is the first one waiting — never in a page's first load or a server render.
 - **Lab:** `/dev/guests-lab?part=screen&notice=1` shows the reply question at once.
 - No migration. No new server action. No email.
 

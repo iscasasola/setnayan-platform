@@ -46,7 +46,7 @@ test('1 · at 1280 the card rests under the bar, centred on the page area', () =
 });
 
 test('2 · the entrance never starts above the screen edge', () => {
-  const css = read('app/_components/stale-tab-notice.module.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  const css = stripComments(read('app/_components/stale-tab-notice.module.css'));
   const start = /@starting-style\s*\{\s*\.drop\s*\{\s*translate:\s*0\s+(-?\d+)px;/.exec(css);
   assert.ok(start, 'the drop’s starting place was not found');
   const up = -Number(start[1]);

@@ -76,7 +76,14 @@ test('2 · the three alerts questions register through <Notice ask> and their Ye
 test('3 · <Notice> draws an ask floating, portalled to <body>; the page slots draw only the top and the end', () => {
   const src = code('app/_components/notices/notices.tsx');
   assert.match(src, /return kind === 'todo' && ask \? <FloatingAsk id=\{id\} \/> : null;/, 'an ask is not drawn by its own floating card');
-  const fn = src.slice(src.indexOf('function FloatingAsk('), src.indexOf('// ── the one look'));
+  // The door: the card's own chunk loads only in the browser, only while this ask is the first one waiting — so no
+  // server render and no page's first load carries the card, its stylesheet or its watchers.
+  const door = src.slice(src.indexOf('function FloatingAsk('), src.indexOf('// ── the one look'));
+  assert.match(src, /const FloatingAskCard = lazy\(\(\) => import\('\.\/floating-ask'\)\);/, 'the card is not its own chunk');
+  assert.match(door, /const mine = arranged\(s\)\.float\[0\]\?\.id === id;/, 'the door opens for an ask that is not the first');
+  assert.match(door, /if \(!hydrated \|\| !mine\) return null;/, 'the card loads in a server render or for a second ask');
+  assert.doesNotMatch(src, /from '\.\/floating-spot'|floating-card\.module\.css|from '\.\/floating-ask'/, 'the card is in the first load again');
+  const fn = code('app/_components/notices/floating-ask.tsx');
   assert.match(fn, /const entry = arranged\(s\)\.float\[0\];/, 'the card does not take the FIRST ask only');
   assert.match(fn, /const mine = entry\?\.id === id;/);
   assert.match(fn, /useFloatingSpotFree\(mine && settled\)/, 'the card does not wait for the floating spot');
@@ -118,7 +125,7 @@ test('5 · Guests › Seats while editing holds the question until Done', () => 
 });
 
 test('6 · where it rests: Pop layer, above the bottom bar or a thumb row; bottom-right, 400 px, from 1024', () => {
-  const css = read('app/_components/notices/floating-card.module.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  const css = stripComments(read('app/_components/notices/floating-card.module.css'));
   const base = /\.askPlace \{([^}]*)\}/.exec(css)?.[1] ?? '';
   assert.match(base, /position: fixed;/);
   assert.match(base, /z-index: var\(--sn-z-pop\);/, 'not on the Pop layer (above the bars, under every sheet)');
@@ -133,7 +140,7 @@ test('6 · where it rests: Pop layer, above the bottom bar or a thumb row; botto
   assert.equal(floorLiftPx([{ top: 922, width: 300, height: 56 }], 1000), 94, 'the card does not clear a row at the foot');
   assert.equal(floorLiftPx([{ top: 922, width: 0, height: 0 }], 1000), 0, 'a hidden row lifted the card');
   assert.equal(floorLiftPx([{ top: 700, width: 300, height: 56 }, { top: 900, width: 300, height: 56 }], 844), 160);
-  assert.match(code('app/_components/notices/notices.tsx'), /style=\{\{ \['--sn-ask-lift' as string\]: `\$\{lift\}px` \}\}/);
+  assert.match(code('app/_components/notices/floating-ask.tsx'), /style=\{\{ \['--sn-ask-lift' as string\]: `\$\{lift\}px` \}\}/);
   const globals = read('app/globals.css');
   const z = (n: string) => Number(new RegExp(`--sn-z-${n}:\\s*(\\d+);`).exec(globals)?.[1]);
   assert.ok(z('pop') > z('nav') && z('pop') < z('modal'), 'Pop is no longer above the bars and under the sheets');

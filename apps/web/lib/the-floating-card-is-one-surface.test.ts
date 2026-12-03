@@ -25,6 +25,7 @@ const read = (rel: string) => readFileSync(join(WEB, rel), 'utf8');
 const code = (rel: string) => stripComments(read(rel));
 const NOTICES = code('app/_components/notices/notices.tsx');
 const STALE = code('app/_components/stale-tab-notice.tsx');
+const ASK = code('app/_components/notices/floating-ask.tsx');
 
 test('1 · a flat NoticeLine draws no inner panel', () => {
   assert.match(NOTICES, /flat \? '' : live \? `rounded-md border px-4 py-2\.5 \$\{TONE\[entry\.tone \?\? 'info'\]\}` : 'py-2\.5',/, 'the live panel is drawn inside a floating card');
@@ -36,7 +37,7 @@ test('2 · both floating cards wear the one card and draw their line flat', () =
   assert.match(STALE, /const FLOATING_NOTICE_CARD = `\$\{card\.card\} \$\{motion\.drop\} pointer-events-auto w-full max-w-\[640px\]`;/);
   assert.doesNotMatch(STALE, /sn-frame/, 'the update card is the old 18 px frame again');
   assert.match(STALE, /className=\{lift \? undefined : FLOATING_NOTICE_CARD\}\s+flat=\{!lift\}/, 'the floating update card draws the live panel inside it');
-  const ask = NOTICES.slice(NOTICES.indexOf('function FloatingAsk('));
+  const ask = ASK.slice(ASK.indexOf('export default function FloatingAskCard('));
   assert.match(ask, /className=\{`\$\{card\.card\} \$\{card\.rise\} \$\{BY_ITS_OWN_WIDTH\}`\}/);
   assert.match(ask, /<NoticeLine[\s\S]{0,260}?\bflat\s*\/>/, 'the question draws a panel inside its card');
 });
@@ -50,7 +51,7 @@ test('3 · never an empty card: the surface is the notice’s own wrapper; the p
 });
 
 test('4 · the card: frame colour, radius and lift; 8 · 16; a hairline only in dark; tokens only', () => {
-  const css = read('app/_components/notices/floating-card.module.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  const css = stripComments(read('app/_components/notices/floating-card.module.css'));
   const body = /\n\.card \{([^}]*)\}/.exec(css)?.[1] ?? '';
   assert.match(body, /background: rgb\(var\(--sn-frame-bg\)\);/);
   assert.match(body, /border-radius: var\(--sn-frame-radius\);/);

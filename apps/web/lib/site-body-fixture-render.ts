@@ -143,7 +143,6 @@ function installSeam(): void {
   const Mod = require('node:module') as {
     _load: (request: string, parent: unknown, ...rest: unknown[]) => unknown;
     _resolveFilename: (request: string, parent: unknown) => string;
-    _extensions: Record<string, (m: { exports: unknown }) => void>;
   };
   const ADMIN = join(WEB, 'lib/supabase/admin');
   const SESSION = join(WEB, 'lib/supabase/server');
@@ -162,13 +161,6 @@ function installSeam(): void {
   /* Only a request that could be one of ours is resolved (a bare package name never is). */
   const ours = new RegExp(`(?:supabase/(?:admin|server)|${[...islands.keys()].map((f) => f.slice(f.lastIndexOf('/') + 1)).join('|')})$`);
   const wrapped = new Map<string, unknown>();
-  /* A CSS module (the floating notice card's, reached through `<Notice>`) is a class-name map to the page: each class
-     reads as its own name, as the thumb-row render tests do. Node cannot parse CSS, and React writes only the names. */
-  if (!Mod._extensions['.css']) {
-    Mod._extensions['.css'] = (m: { exports: unknown }) => {
-      m.exports = new Proxy({}, { get: (_t, k) => (k === '__esModule' ? false : String(k)) });
-    };
-  }
   const load = Mod._load;
   Mod._load = function (this: unknown, request: string, parent: unknown, ...rest: unknown[]) {
     if (request === 'server-only' || request === 'client-only') return {};

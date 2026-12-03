@@ -25,7 +25,7 @@ export function EventPick({ events }: { events: PickableEvent[] }) {
         options={events.map((e) => ({ key: e.id, label: labelOf(e) }))}
         onPick={setPicked}
         dataAttr="data-invite-event-pick"
-        className="flex w-full min-h-14 items-center gap-3 rounded-2xl border border-ink/10 bg-raised px-4 py-2 text-left"
+        className="flex w-full min-h-14 items-center gap-3 rounded-2xl bg-[color:var(--m-paper-2)] px-4 py-2 text-left"
         trigger={<EventFace event={events.find((e) => e.id === picked) ?? null} />}
       />
       <input type="hidden" name="event_id" value={picked} />

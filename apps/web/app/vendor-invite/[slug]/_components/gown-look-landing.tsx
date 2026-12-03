@@ -31,10 +31,10 @@ export type LandingLook = { id: string; name: string; photoUrl: string | null; c
 const initialsOf = (name: string) =>
   name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || '·';
 
-/** The shop as one row: its logo (else its initials) · its name over category · city. */
+/** The shop as one plain row on the page (the template: rows, not cards): its logo (else its initials) · its name over category · city. */
 export function LandingShopHead({ shop }: { shop: LandingShop }) {
   return (
-    <div className="flex items-center gap-3 rounded-2xl border border-ink/10 bg-raised p-4" data-landing-shop="">
+    <div className="flex items-center gap-3 py-1" data-landing-shop="">
       {shop.logoUrl ? (
         <Image src={shop.logoUrl} alt={shop.name} width={48} height={48} className="h-12 w-12 shrink-0 rounded-full object-cover" />
       ) : (

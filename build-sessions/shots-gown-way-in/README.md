@@ -35,7 +35,7 @@ File names:
 | B6 | `fx=share-done` | The shipped QrCard. Share, Copy and Download are below the fold at 390. |
 | B7 | `fx=share-empty` | |
 | B8 | `fx=share-failed` | |
-| C1 | `fx=landing-out` | The drawn page, signed out. Shop header (initials · name · category · city), gown picture, "A gown design for your wedding", the line, Start my wedding plan, "No account needed…", I already have an account. Uses the same `GownLookLanding` / `InviteStartPlan` as `/vendor-invite/[slug]`. |
+| C1 | `fx=landing-out` | The drawn page, signed out. Shop header (initials · name · category · city), gown picture, "A gown design for your wedding", the line, Start my wedding plan, "No account needed…", I already have an account. Uses the same `GownLookLanding` / `InviteStartPlan` as `/vendor-invite/[slug]`. **Differs:** the shop header is a plain row, not the drawing's white card. The house guards (`no-card-guard`, `template-score-ratchet`: rows, not cards) refuse a card here, and their baselines may only go down. |
 | C2 | `fx=landing-in` | Signed in: "Add to which event?" ▾, then Add and open the chat, then Start a new event. Uses the same `InviteEventForm` as the page. |
 | C3 | `fx=landing-ghost` (the route's `loading.tsx`) | |
 | C4 | `fx=landing-unread` | "Couldn't read this code", using the page's own `InviteReadFailed`. |

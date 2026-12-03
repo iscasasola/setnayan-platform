@@ -12451,6 +12451,8 @@
         "TrayItem",
         "TypedRow",
         "UndoToastHost",
+        "UnitRefusal",
+        "UpdateTableTypeResult",
         "VipMark",
         "VipPlusOneSeating",
         "WithRiseClose"

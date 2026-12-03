@@ -63,7 +63,7 @@
   </div>
   <div id="stageWrap"><canvas id="gl"></canvas><div id="caps"></div><div id="ring"><i></i><span>Loading the hair set</span></div></div>
   <div class="facts" id="facts"></div>
-  <h2>The hair set: two maps, four rows</h2>
+  <h2>The hair set: two maps of four rows, and the baby-hair map</h2>
   <p class="note">Rows, top to bottom: sleek (bob, buns, slick back) · soft (waves, flow, crops) · textured (wolf cut, curls) · taper (the fine grain inside a barber's fade). Each row runs root (top) to tip (bottom) and tiles across; the tip gets most of the pixels. The maps are tall strips, shown here squeezed into a square. Made near-white; the guest's hair colour tints it.</p>
   <div class="maps" id="maps"></div>
 </main>
@@ -152,7 +152,30 @@ export function makeHairSet(CLASS) {
   gA.putImageData(iA, 0, 0); gN.putImageData(iN, 0, 0);
   return { a: cA, b: cN };
 }
-window.__makeHairSet = makeHairSet;
+/* The baby-hair map: fine hairs for the edge of the hair (a hairline, a fringe line, the tips). One channel, 512 x 256,
+   tiles across. Each hair starts at its own height (few low down, most near the top), is thinner than a body strand and
+   fades in from nothing: the edge it draws has no two hairs the same length or the same distance apart. */
+const WISP_TILE = 0.07; /* metres of edge across one tile */
+export function makeWispMap() {
+  const W = 512, Hh = 256, c = document.createElement('canvas'); c.width = W; c.height = Hh;
+  const g = c.getContext('2d'), rnd = seeded(733); g.fillStyle = '#000'; g.fillRect(0, 0, W, Hh); g.lineCap = 'round'; g.globalCompositeOperation = 'lighter';
+  /* loose tufts: the hairs gather a little, then leave gaps (never an even comb) */
+  const tuft = []; for (let i = 0; i < 26; i++) tuft.push([rnd() * W, 6 + 22 * rnd()]);
+  for (let n = 0; n < 420; n++) {
+    const t = tuft[Math.floor(rnd() * tuft.length)], x0 = rnd() < 0.72 ? t[0] + (rnd() + rnd() + rnd() - 1.5) * t[1] : rnd() * W;
+    /* y = 0 is the open end (skin, or air past a tip); y = Hh is the hair's own body */
+    const fly = rnd() < 0.12, start = fly ? 0.02 + 0.3 * rnd() : 0.12 + 0.62 * Math.pow(rnd(), 0.75), lean = (rnd() - 0.5) * (fly ? 70 : 26), bend = (rnd() - 0.5) * (fly ? 46 : 14);
+    const a = (fly ? 0.3 : 0.42) + 0.4 * rnd(), w = (fly ? 0.7 : 0.85) + 0.5 * rnd(), J = 14;
+    for (const dx of [0, W, -W]) for (let j = 0; j < J; j++) {
+      const k0 = j / J, k1 = (j + 1) / J, y0 = lerp(start, 1, k0) * Hh, y1 = lerp(start, 1, k1) * Hh, at = (k) => x0 + dx + lean * (1 - k) + bend * Math.sin(k * Math.PI);
+      if (at(k0) < -40 || at(k0) > W + 40) continue;
+      g.strokeStyle = `rgba(255,255,255,${(a * smooth(0, 0.35, k1)).toFixed(3)})`; g.lineWidth = w * (0.45 + 0.55 * smooth(0, 0.5, k1));
+      g.beginPath(); g.moveTo(at(k0), y0); g.lineTo(at(k1), y1); g.stroke();
+    }
+  }
+  return c;
+}
+window.__makeHairSet = makeHairSet; window.__makeWispMap = makeWispMap;
 
 /* ══ 2 · THE FIGURES FILE (as the product decodes it) ══════════════════════════════════════════════════════════════ */
 const bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
@@ -270,6 +293,7 @@ function resample(pts, n) {
   return out;
 }
 const TILE = 0.24; /* metres of hair across one tile of the set */
+const ROOT_LEN = 0.0045; /* metres over which the loose top layers thin at a hairline. The under layer starts solid on the line: the wisp layer's soft shade and baby hairs lead up to it, so there is no row of teeth and no skin between them */
 class HairBuf {
   /* k: 1 where a vertex is hair on the head (it counts toward the silhouette), 0 for a bun, a tail or a braid. fade: the blended pieces */
   constructor(root = true) { this.p = []; this.n = []; this.uv = []; this.t = []; this.q = []; this.i = []; this.k = []; this.mark = 1; this.seed = seeded(root ? 5 : 9); if (root) this.fade = new HairBuf(false); }
@@ -285,7 +309,7 @@ class HairBuf {
 /** Loft a grid of strands G[i][j] into the buffer. */
 function loft(buf0, H, G, S, lod) {
   const buf = S.fade ? buf0.fade : buf0, N = G.length - 1, M = G[0].length - 1, row = S.row ?? 0, u0 = buf.seed() * 7;
-  const us = [0], jr = Math.round(M * (S.uAt ?? 0.45)); let flips = 0, keeps = 0;
+  const us = [0], jr = Math.round(M * (S.uAt ?? 0.45)), sl = G.map((st) => { let L = 0; for (let j = 1; j <= M; j++) L += st[j].distanceTo(st[j - 1]); return Math.max(L, 1e-4); }); let flips = 0, keeps = 0;
   for (let i = 1; i <= N; i++) us.push(us[i - 1] + (G[i][jr].distanceTo(G[i - 1][jr]) / TILE) * (S.uScale ?? 1));
   const nor = G.map((st, i) => st.map((p, j) => {
     const du = G[Math.min(N, i + 1)][j].clone().sub(G[Math.max(0, i - 1)][j]), dv = st[Math.min(M, j + 1)].clone().sub(st[Math.max(0, j - 1)]);
@@ -303,9 +327,9 @@ function loft(buf0, H, G, S, lod) {
       const T = G[i][Math.min(M, j + 1)].clone().sub(G[i][Math.max(0, j - 1)]).normalize();
       buf.p.push(p.x + n.x * off, p.y + n.y * off, p.z + n.z * off); buf.n.push(n.x, n.y, n.z); buf.t.push(T.x, T.y, T.z);
       buf.uv.push(u0 + us[i] + L * 0.37, (row + 0.012 + 0.976 * VT(v)) / 4);
-      const edge = Math.max(S.e0 ? 1 - smooth(0, S.e0, u) : 0, S.e1 ? 1 - smooth(0, S.e1, 1 - u) : 0, S.eRoot ? 1 - smooth(0, S.eRoot, v) : 0, S.edge ? S.edge(u, v) : 0);
+      const edge = Math.max(S.e0 ? 1 - smooth(0, S.e0, u) : 0, S.e1 ? 1 - smooth(0, S.e1, 1 - u) : 0, S.eRoot && L > 0 ? 1 - smooth(0, Math.min(S.eRoot, ROOT_LEN / sl[i]), v) : 0, S.feather && (L > 0 || (S.featherUnder ?? S.neat === false)) ? S.feather[1] * smooth(S.feather[0], 1, v) : 0, S.edge ? S.edge(u, v) : 0);
       const ao = (lod ? 0.95 : [0.84, 0.93, 1][L]) * lerp(0.8, 1, smooth(0, 0.14, v)) * (S.ao ? S.ao(u, v) : 1);
-      if (S.fade) buf.q.push(0, S.dens(u, v), lerp(0.86, 1, v), v); else buf.q.push((lod ? 0 : L) + (S.neat ? 0.5 : 0), edge, ao, v);
+      if (S.fade) buf.q.push(S.grain ?? 0, S.dens(u, v), lerp(0.86, 1, v), v); else buf.q.push((lod ? 0 : L) + (S.neat ? 0.5 : 0), edge, ao, v);
       buf.k.push(buf0.mark);
     }
     for (let a = 0; a < cols - 1; a++) for (let j = 0; j < M; j++) { const k = base + a * (M + 1) + j; if (rev) buf.i.push(k, k + 1, k + M + 1, k + 1, k + M + 2, k + M + 1); else buf.i.push(k, k + M + 1, k + 1, k + 1, k + M + 1, k + M + 2); }
@@ -315,7 +339,7 @@ function loft(buf0, H, G, S, lod) {
     `fall(u, P0, T0)` → how it leaves the head: { to, t1, k0, k1, wave?, clear? } (a curve to a landing point). */
 function sheet(buf, H, S, lod) {
   /* a fade lies a millimetre off the scalp: its light version keeps enough strands round the head not to cut into it */
-  const Nn = !lod ? S.N : S.fade ? Math.max(20, Math.round(S.N / 2)) : Math.max(4, Math.round(S.N / 4)), M = !lod ? S.M : S.fade ? Math.max(3, Math.round(S.M / 2)) : Math.max(4, Math.round(S.M / 3)), G = [];
+  const Nn = !lod ? S.N : S.fade ? Math.max(20, Math.round(S.N / 2)) : Math.max(4, Math.round(S.N / 4)), M = !lod ? S.M : S.fade ? Math.max(3, Math.round(S.M / 2)) : Math.max(4, Math.round(S.M / 3)), G = []; let hf = 1;
   for (let i = 0; i <= Nn; i++) {
     const u = lerp(S.u0 ?? 0, S.u1 ?? 1, i / Nn), ctrl = S.ctrl(u), K = 22, pts = [];
     for (let k = 0; k <= K; k++) {
@@ -351,10 +375,61 @@ function sheet(buf, H, S, lod) {
       }
       pts.push(...free);
     }
+    if (i === 0) { let a = 0, b = 0; for (let k = 1; k < pts.length; k++) { const d = pts[k].distanceTo(pts[k - 1]); b += d; if (k <= K) a += d; } hf = a / b; }
     G.push(resample(pts, M + 1));
   }
+  G.hf = hf;
   loft(buf, H, G, S, lod);
+  if (!lod && !S.fade && S.wisp !== false) {
+    if (S.eRoot) wisps(buf, H, G, { at: 'root', ...(S.rootWisp ?? {}) });
+    if (S.tipWisp) wisps(buf, H, G, { at: 'tip', ...S.tipWisp });
+    if (S.sideWisp) for (const w of [].concat(S.sideWisp)) wisps(buf, H, G, { at: 'side', ...w });
+  }
   return G;
+}
+/** Baby hairs along an edge of a sheet: a thin blended card (in the cut's blended mesh, so no extra draw), drawn with the
+    wisp map. `root`: past the first strands onto the skin, the way hair thins at a hairline. `tip`: past the ends.
+    `side`: along the sheet's first or last strand, where a parted cut follows the hairline. Close-up only. */
+function wisps(buf0, H, G, o) {
+  const buf = buf0.fade, N = G.length - 1, M = G[0].length - 1, rnd = buf.seed, u0 = rnd() * 9, cols = [], den = [];
+  const along = (st, s) => { let acc = 0; for (let j = 1; j <= M; j++) { const d = st[j].distanceTo(st[j - 1]); if (acc + d >= s) return st[j - 1].clone().lerp(st[j], (s - acc) / Math.max(d, 1e-9)); acc += d; } return st[M].clone(); };
+  const onSkin = (p, l) => { const d = p.clone().sub(H.c).normalize(); return H.on(d, l); };
+  const outOf = (p) => (p.y > H.P.chin - 0.01 ? p.clone().sub(H.c) : new V3(p.x, 0, p.z - H.zA)).normalize();
+  if (o.at === 'root') {
+    const past = o.past ?? 0.0075, over = o.over ?? 0.0065, a0 = o.u0 ?? 0, a1 = o.u1 ?? 1;
+    for (let i = 0; i <= N; i++) {
+      const u = i / N; if (u < a0 || u > a1) continue;
+      const st = G[i], T = st[1].clone().sub(st[0]).normalize(), pk = past * (0.6 + 0.9 * rnd());
+      cols.push([onSkin(st[0].clone().addScaledVector(T, -pk), 0.0009), onSkin(st[0].clone().addScaledVector(T, -pk * 0.4), 0.001), ...[0.05, 1].map((k) => { const p = along(st, over * k); return p.addScaledVector(outOf(p), 0.0022); })]);
+      den.push((o.max ?? 1) * smooth(a0, a0 + 0.06, u) * smooth(a1, a1 - 0.06, u));
+    }
+  } else if (o.at === 'tip') {
+    const past = o.past ?? 0.008, over = o.over ?? 0.009, a0 = o.u0 ?? 0, a1 = o.u1 ?? 1;
+    for (let i = 0; i <= N; i++) {
+      const u = i / N; if (u < a0 || u > a1) continue;
+      const st = G[i], T = st[M].clone().sub(st[M - 1]).normalize(), pk = past * (0.6 + 0.8 * rnd()); let L = 0; for (let j = 1; j <= M; j++) L += st[j].distanceTo(st[j - 1]);
+      const fr = (k) => { const p = st[M].clone().addScaledVector(T, pk * k); if (o.skin) return onSkin(p, o.skin); p.y -= (o.droop ?? 0) * pk * k * k; return H.collide(p, 0.004); };
+      cols.push([fr(1), fr(0.4), ...[0.3, 1].map((k) => { const p = along(st, L - over * k); return o.skin ? onSkin(p, o.skin + 0.0016) : p.addScaledVector(outOf(p), 0.0024); })]);
+      den.push((o.max ?? 1) * smooth(a0, a0 + 0.06, u) * smooth(a1, a1 - 0.06, u));
+    }
+  } else {
+    /* along a side strand: the hairs leave the skin a little earlier along the hairline and slant into the combed hair */
+    const i0 = o.end ? N : 0, i1 = o.end ? N - 1 : 1, st = G[i0], past = o.past ?? 0.005, over = o.over ?? 0.006, slant = o.slant ?? 0.006; let L = 0; for (let j = 1; j <= M; j++) L += st[j].distanceTo(st[j - 1]);
+    const s0 = (o.from ?? 0) * L, s1 = (o.to ?? G.hf * 0.8) * L, n = Math.max(6, Math.round((s1 - s0) / 0.004));
+    for (let k = 0; k <= n; k++) {
+      const s = lerp(s0, s1, k / n), p = along(st, s), q = along(G[i1], s * (o.match ?? 1)), out = p.clone().sub(q).normalize(), pk = past * (0.7 + 0.6 * rnd()), b = along(st, Math.max(0, s - slant));
+      cols.push([onSkin(b.clone().addScaledVector(out, pk), 0.0009), onSkin(b.clone().lerp(p, 0.5).addScaledVector(out, pk * 0.4), 0.001), ...[0.3, 1].map((kk) => { const r = p.clone().addScaledVector(out, -over * kk); return r.addScaledVector(outOf(r), 0.0024); })]);
+      den.push((o.max ?? 1) * smooth(0, 0.1, k / n) * smooth(1, 0.85, k / n));
+    }
+  }
+  if (cols.length < 2) return;
+  const base = buf.p.length / 3; let ua = 0;
+  cols.forEach((c, i) => {
+    if (i) ua += c[2].distanceTo(cols[i - 1][2]) / WISP_TILE;
+    const n = outOf(c[2]);
+    c.forEach((p, k) => { const v = k / 3; buf.p.push(p.x, p.y, p.z); buf.n.push(n.x, n.y, n.z); const T = c[3].clone().sub(c[0]).normalize(); buf.t.push(T.x, T.y, T.z); buf.uv.push(u0 + ua, 0.02 + 0.96 * v); buf.q.push(o.at === 'tip' ? 3 : 2, den[i] * [1, 1, 1, 0][k], 0.9, v); buf.k.push(0); });
+  });
+  for (let i = 0; i < cols.length - 1; i++) for (let k = 0; k < 3; k++) { const a = base + i * 4 + k; buf.i.push(a, a + 4, a + 1, a + 1, a + 4, a + 5); }
 }
 /** A chignon: one rope of hair coiled on itself (a real modelled piece, as Carmina models its laces). */
 function coil(buf, H, at, axis, o, lod) {
@@ -403,6 +478,17 @@ function tube(buf, H, C0, o, lod) {
   }
   for (let k = 0; k < SEG; k++) for (let a = 0; a < RAD; a++) { const i = base + k * (RAD + 1) + a; buf.i.push(i, i + RAD + 1, i + 1, i + 1, i + RAD + 1, i + RAD + 2); }
 }
+/** A small twisted bow: the tied hair of a half-up. Two loops of twisted rope either side of a wrap, and two short ends. */
+function bowKnot(buf, H, g, lift, lod) {
+  const ex = new V3(1, 0, 0), ey = new V3().crossVectors(g, ex).normalize(), O = H.on(g, lift), out = (p) => p.clone().sub(H.c);
+  const at = (x, y, l) => { const d = O.clone().addScaledVector(ex, x).addScaledVector(ey, y).sub(H.c).normalize(); return H.on(d, l); };
+  const a = 0.036, C = [], n = lod ? 24 : 56;
+  for (let k = 0; k <= n; k++) { const t = (k / n) * 2 * Math.PI, den = 1 + Math.sin(t) ** 2; C.push(at((a * Math.cos(t)) / den, (a * 1.5 * Math.sin(t) * Math.cos(t)) / den + 0.002, lift + 0.003 + 0.005 * Math.abs(Math.cos(t)) + 0.002 * Math.sin(t))); }
+  tube(buf, H, C, { r: () => 0.0062, rad: 8, braid: 0.02, row: 1, v0: 0.3, v1: 0.6, out }, lod);
+  /* the wrap at the middle, and the two ends falling from it onto the long hair */
+  tube(buf, H, [0, 1, 2, 3, 4, 5, 6].map((k) => { const th = (k / 6) * 2 * Math.PI; return at(0, 0.002 + 0.0075 * Math.cos(th), lift + 0.006 + 0.0075 * Math.sin(th)); }), { r: () => 0.0048, rad: 6, row: 1, v0: 0.4, v1: 0.5, out: () => new V3(1, 0, 0), ao: 0.8 }, lod);
+  for (const sd of [-1, 1]) tube(buf, H, [0, 1, 2, 3, 4, 5].map((k) => at(sd * (0.003 + 0.0035 * k), 0.006 + 0.0085 * k, lift + 0.004 - 0.0004 * k)), { r: (t) => lerp(0.0056, 0.002, t * t), rad: 6, row: 1, v0: 0.55, v1: 1, out }, lod);
+}
 /** A hanging line of hair from a point: leaves along `dir0`, lands at `to` going down, never inside the head or the body. */
 function hang(H, P0, dir0, to, clear, n = 26, k0 = 0.5, k1 = 0.8) {
   const L = P0.distanceTo(to), m0 = dir0.clone().normalize().multiplyScalar(L * k0), m1 = new V3(0, -L * k1, 0), out = [P0.clone()];
@@ -431,7 +517,7 @@ function wornDown(buf, H, o, lod, LT0) {
       const root = partDir(H, lerp(aFront, aBack, u), o.px ?? 0), az = azEnd(u), leaveU = o.leaveU ? o.leaveU(u, s) : 1.9;
       const end = o.gather ? o.gather(s) : sph(az * DEG, H.polAtY(az * DEG, P.top - leaveU * U, 0.004));
       /* the front hugs the hairline out past the temple before it falls: the face stays clear */
-      const hug = 1 - smooth(0, o.hug ?? 0.3, u), tAz = s * (o.templeAz ?? 50), temple = H.hairDir(tAz, -0.06), mid = nl(nl(root, end, 0.45), temple, hug);
+      const hug = 1 - smooth(0, o.hug ?? 0.3, u), tAz = s * (o.templeAz ?? 50), temple = H.hairDir(tAz, -0.06), mid0 = nl(nl(root, end, 0.45), temple, hug), mid = o.arch && heavy ? nl(mid0, UP, o.arch * (1 - smooth(0, 0.45, u))) : mid0; /* arch: a side part's long side goes up and over, never across the forehead */
       const lr = Math.max(0.0008, (vol(root, LT, side) - (o.valley ?? 0.004)) * smooth(-0.02, 0.12, u)), lm = lerp(vol(mid, LT, side), o.fringeLift ?? 0.004, hug * (o.fringeLift ? 1 : 0.6));
       if (o.fringe && u < o.fringe.u) {
         /* the men's curtain: the front lifts up and forward off the forehead, then falls out to the cheekbone */
@@ -455,9 +541,12 @@ function wornDown(buf, H, o, lod, LT0) {
       return { to, t1, k0: 0.5, k1: o.curlK ?? 0.7, clear: 0.006 + (o.add ?? 0) };
     };
     const rip = o.ripple;
-    const lift = (u, t, d) => (o.fringe && u < o.fringe.u ? null : Math.max(0.0008, lerp(vol(d, LT, side) - (o.valley ?? 0.004) * Math.exp(-((t / 0.06) ** 2)), o.leaveLift ?? side, smooth(0.7, 1, t)) + (rip ? rip.amp * smooth(0.08, 0.3, t) * Math.sin(2 * Math.PI * rip.n * t + u * (rip.skew ?? 2)) : 0)));
-    const base = { N: o.N ?? 44, M: o.M ?? 26, row: o.row, ctrl, fall, lift, gap: o.gap, uAt: o.uAt, layers: o.layers, neat: o.neat ?? true };
-    if (o.long && heavy && o.long.split > 0) { sheet(buf, H, { ...base, front: true, u0: 0, u1: o.long.split, N: Math.round(base.N * 0.3) }, lod); sheet(buf, H, { ...base, u0: o.long.split, u1: 1, N: Math.round(base.N * 0.8) }, lod); }
+    const lift = (u, t, d) => (o.fringe && u < o.fringe.u ? null : Math.max(0.0008, lerp(vol(d, LT, side) - (o.valley ?? 0.004) * Math.exp(-((t / 0.06) ** 2)), o.leaveLift ?? side, smooth(0.7, 1, t)) + (rip ? rip.amp * smooth(0.08, 0.3, t) * (1 - 0.6 * smooth(0.75, 1, t)) * (Math.sin(2 * Math.PI * rip.n * t + u * (rip.skew ?? 2)) + (rip.break ?? 0) * Math.sin(u * 31 + t * 7)) : 0)
+      /* a quiff: the heavy side's front lifts off the forehead before it is combed across */
+      + (o.quiff && heavy ? o.quiff.h * (1 - smooth(0, o.quiff.u, u)) * Math.sin(Math.PI * clamp(t / 0.7)) ** 1.5 : 0)));
+    const sw = o.fringe || o.sideWisp === false ? null : { past: 0.005, ...(o.sideWisp ?? {}) };
+    const base = { N: o.N ?? 44, M: o.M ?? 26, row: o.row, ctrl, fall, lift, gap: o.gap, uAt: o.uAt, layers: o.layers, neat: o.neat ?? true, feather: o.feather, featherUnder: o.featherUnder, tipWisp: o.tipWisp, sideWisp: sw };
+    if (o.long && heavy && o.long.split > 0) { sheet(buf, H, { ...base, front: true, u0: 0, u1: o.long.split, N: Math.round(base.N * 0.3) }, lod); sheet(buf, H, { ...base, sideWisp: null, u0: o.long.split, u1: 1, N: Math.round(base.N * 0.8) }, lod); }
     else sheet(buf, H, base, lod);
   }
 }
@@ -465,13 +554,17 @@ function wornDown(buf, H, o, lod, LT0) {
     Blended, not cut out: there are no strands to see at this length, only how much hair covers the skin. */
 function taper(buf, H, o, lod) {
   const a0 = o.az0 ?? 56, closed = a0 === 0, azOf = (u) => { const az = a0 + u * (360 - 2 * a0); return az > 180 ? az - 360 : az; };
-  const ctrl = (u) => {
+  const ctrl = o.whorl ? (u) => {
+    /* growing out from the crown's whorl, turning as it goes (the spiral a clipper cut shows) */
+    const azS = azOf(u), e = H.hairDir(azS, o.dU ?? 0), a = nl(o.whorl, e, 0.3).applyAxisAngle(o.whorl, o.swirl), b = nl(o.whorl, e, 0.65).applyAxisAngle(o.whorl, o.swirl * 0.4);
+    return [{ d: o.whorl, l: o.liftTop }, { d: a, l: o.liftTop }, { d: b, l: lerp(o.liftTop, o.liftEdge, 0.5) }, { d: e, l: o.liftEdge }];
+  } : (u) => {
     const azS = azOf(u), top = sph(azS * DEG, (o.topPol ?? 40) * DEG);
     const e = H.hairDir(azS - Math.sign(azS) * (o.sweep ?? 0) * (Math.abs(azS) < 150 ? 1 : 0), o.dU ?? 0), mid = nl(top, e, 0.5);
     return [{ d: top, l: o.liftTop }, { d: mid, l: lerp(o.liftTop, o.liftEdge, 0.55) }, { d: e, l: o.liftEdge }];
   };
   const dens = o.dens ? (u, v) => o.dens(azOf(u), v) : (u, v) => (o.max ?? 1) * (1 - smooth(o.f0 ?? 0.3, 1, v)) ** (o.pw ?? 1.2) * (closed ? 1 : smooth(0, 0.07, u) * smooth(0, 0.07, 1 - u));
-  sheet(buf, H, { fade: true, N: o.N ?? 56, M: o.M ?? 10, ctrl, dens, uScale: 3, uAt: 0.5 }, lod);
+  sheet(buf, H, { fade: true, N: o.N ?? 56, M: o.M ?? 10, ctrl, dens, uScale: o.uScale ?? 3, uAt: o.uAt ?? 0.5, grain: o.grain ?? 0 }, lod);
 }
 /** A soft hairline: the scalp shades into hair over a few millimetres before the first strands (never a hard rim). */
 function rootShade(buf, H, o, lod) {
@@ -496,7 +589,7 @@ function swept(buf, H, o, lod, LT) {
 /** Hair combed up and back from the front hairline over the crown: the slick back, the undercut's top, the lifted fringe. */
 function backComb(buf, H, o, lod, LT) {
   const A = o.az ?? 60, fr = o.front ?? [0.006, 0.015], lean = o.lean ?? 0;
-  sheet(buf, H, { N: o.N ?? 48, M: o.M ?? 20, row: o.row ?? 0, e0: o.e ?? 0.1, e1: o.e ?? 0.1, eRoot: o.eRoot ?? 0.14, uAt: 0.3, neat: true, layers: o.layers, ctrl: (u) => {
+  sheet(buf, H, { N: o.N ?? 48, M: o.M ?? 20, row: o.row ?? 0, e0: o.e ?? 0.1, e1: o.e ?? 0.1, eRoot: o.eRoot ?? 0.14, uAt: 0.3, neat: true, layers: o.layers, feather: o.feather ?? [0.86, 0.4], featherUnder: o.featherUnder ?? true, tipWisp: { past: 0.009, over: 0.008, skin: (o.endLift ?? 0.0035) * 0.7, u0: 0.04, u1: 0.96 }, ctrl: (u) => {
     const az = lerp(-A, A, u), root = H.hairDir(az, -0.02), c = 1 - Math.abs(u - 0.5) * 2, azE = (Math.sign(az) || 1) * (180 - Math.abs(az) * (o.spread ?? 0.62)) + lean, e = sph(azE * DEG, lerp(o.endPol0 ?? 84, o.endPol1 ?? 78, c) * DEG);
     const topD = nl(nl(root, e, 0.45), new V3(Math.sin(lean * DEG) * 0.5, 1, 0).normalize(), 0.35), topL = o.phi ? LT : (o.topL ?? 0.011);
     return [{ d: root, l: 0.0012 }, { d: nl(root, topD, 0.4), l: lerp(fr[0], fr[1], c) }, { d: topD, l: lerp(Math.min(0.006, topL), topL, c) }, { d: nl(topD, e, 0.6), l: o.midLift ?? 0.0065 }, { d: e, l: o.endLift ?? 0.0035 }];
@@ -513,7 +606,7 @@ function crownComb(buf, H, o, lod, LT) {
   };
   const bump = o.bump, add = o.add ?? 0;
   if (o.roots !== false) hairlineRoots(buf, H, { az0: -60, az1: 60, row: 1, lift: 0.0045, reach: 0.5 }, lod);
-  sheet(buf, H, { N: o.N ?? 72, M: o.M ?? 14, row: o.row ?? 1, uAt: 0.6, layers: o.layers, neat: true, edge: o.edge ?? ((u, v) => (1 - endOf(-180 + 360 * u).fr) * 0.75 * smooth(0.72, 1, v)),
+  sheet(buf, H, { N: o.N ?? 72, M: o.M ?? 14, row: o.row ?? 1, uAt: 0.6, layers: o.layers, neat: true, tipWisp: o.tipWisp === false ? null : { past: 0.006, over: 0.006, ...(o.tipWisp ?? {}) }, edge: o.edge ?? ((u, v) => (1 - endOf(-180 + 360 * u).fr) * 0.75 * smooth(0.72, 1, v)),
     ctrl: (u) => { const az = -180 + 360 * u, e = endOf(az), ed = reach < 1 ? nl(w, e.d, reach) : e.d, m = nl(nl(w, ed, 0.5), UP, 0.12); return [{ d: w, l: 0.004 }, { d: nl(w, m, 0.6), l: 0.006 }, { d: m, l: 0.006 }, { d: nl(m, ed, 0.6), l: 0.006 }, { d: ed, l: e.l }]; },
     lift: (u, t, d) => { const e = endOf(-180 + 360 * u), top = o.phi ? vol(d, LT, o.side ?? 0.005) : (o.top ?? 0.008) * (0.55 + 0.45 * Math.max(0, d.y)), b = bump ? bump.amp * smooth(0.05, 0.25, t) * (0.5 + 0.5 * Math.sin(u * 2 * Math.PI * bump.n + Math.sin(t * 9) * 1.4)) * (0.5 + 0.5 * Math.sin(t * Math.PI * bump.m + u * 37)) : 0;
       return Math.max(0.001, lerp(top * (0.6 + 0.4 * smooth(0, 0.15, t)), e.l, smooth(0.62, 1, t) * (reach < 1 ? 0.3 : 1)) + (b + add) * (1 - (1 - e.fr) * smooth(0.6, 1, t) * (reach < 1 ? 0 : 1))); } }, lod);
@@ -522,8 +615,8 @@ function crownComb(buf, H, o, lod, LT) {
 function bangs(buf, H, kind, lod, LT) {
   const P = H.P, U = H.U, male = H.fig === 'male', topL = Math.max(0.006, Math.min(LT, 0.02));
   if (kind === 'blunt' || kind === 'fringe') {
-    const tex = kind === 'fringe', A = tex ? 38 : 46, endU = (u) => (tex ? 1.3 + 0.1 * Math.sin(u * 23) + 0.05 * Math.sin(u * 61) : 1.5);
-    sheet(buf, H, { N: 32, M: 12, row: tex ? 2 : 0, neat: !tex, e0: 0.05, e1: 0.05, uAt: 0.7, ctrl: (u) => {
+    const tex = kind === 'fringe', A = tex ? 38 : 46, endU = (u) => (tex ? 1.32 + 0.07 * Math.sin(u * 9 + 1) + 0.04 * Math.sin(u * 23) : 1.5);
+    sheet(buf, H, { N: 32, M: 12, row: tex ? 1 : 0, neat: true, e0: 0.05, e1: 0.05, uAt: 0.7, feather: tex ? [0.55, 0.75] : [0.86, 0.4], tipWisp: { past: tex ? 0.008 : 0.005, over: 0.007 }, ctrl: (u) => {
       const az = lerp(-A, A, u), hl = H.hairDir(az, -0.03), root = nl(H.hairDir(az * 0.8, -0.02), UP, 0.45), e = sph(az * DEG, H.polAtY(az * DEG, P.top - endU(u) * U, 0.006));
       return [{ d: root, l: topL * 0.8 }, { d: nl(root, hl, 0.6), l: topL * 0.6 + 0.006 }, { d: hl, l: tex ? 0.012 : 0.009 }, { d: nl(hl, e, 0.55), l: tex ? 0.011 : 0.007 }, { d: e, l: tex ? 0.008 : 0.005 }];
     } }, lod);
@@ -531,14 +624,16 @@ function bangs(buf, H, kind, lod, LT) {
   }
   /* curtain: parted at the centre, lifting off the forehead and falling out to the cheekbone on each side */
   const aFront = -H.polAtY(0, P.top - 0.882 * U), f = male ? { az0: 36, az1: 50, e0: 1.4, e1: 1.72, lift: 0.014, off: 0.009 } : { az0: 36, az1: 52, e0: 1.62, e1: 2.3, lift: 0.013, off: 0.009 };
-  for (const s of [-1, 1]) sheet(buf, H, { N: 14, M: 14, row: 1, neat: true, e1: 0.12, uAt: 0.7, ctrl: (u) => {
+  for (const s of [-1, 1]) sheet(buf, H, { N: 14, M: 14, row: 1, neat: true, e1: 0.12, uAt: 0.7, feather: [0.8, 0.5], tipWisp: { past: 0.007, over: 0.007 }, ctrl: (u) => {
     const root = partDir(H, aFront + 0.5 * u, s * 0.001), fAz = s * lerp(f.az0, f.az1, u), up = nl(root, sph(s * lerp(24, 44, u) * DEG, 46 * DEG), 0.55), e2 = sph(fAz * DEG, H.polAtY(fAz * DEG, P.top - lerp(f.e0, f.e1, u) * U, f.off));
     return [{ d: root, l: 0.003 + 0.006 * u + topL * 0.3 }, { d: up, l: f.lift + topL * 0.2 }, { d: nl(up, e2, 0.6), l: f.lift * 0.85 }, { d: e2, l: f.off }];
   } }, lod);
   return 1.2;
 }
 const LONG_CURL = { frac: 0.15, turn: 2.3, room: 0.02 };
-function longHair(buf, H, o, lod, LT) { wornDown(buf, H, { side: 0.0035, valley: 0.004, azFront: 66, leaveU: () => 1.8, frontU: 0.99, gap: 0.0016, ...o, long: { split: 0.2, f0: 30, f1: 46, b0: 134, curl: LONG_CURL, ...(o.long ?? {}) } }, lod, LT); }
+/** A long cut's hem, seen from behind: a soft U, the centre of the back lowest (`drop` thirds units shorter at the sides). */
+const hemU = (L, drop, from = 0) => (u) => L - drop * (1 - smooth(from, 0.92, u)) ** 1.4;
+function longHair(buf, H, o, lod, LT) { wornDown(buf, H, { side: 0.0035, valley: 0.004, azFront: 66, leaveU: () => 1.8, frontU: 0.99, gap: 0.0016, feather: [0.9, 0.4], tipWisp: { past: 0.014, over: 0.012, droop: 0.3 }, ...o, long: { split: 0.2, f0: 30, f1: 46, b0: 134, curl: LONG_CURL, ...(o.long ?? {}) } }, lod, LT); }
 function curtains(buf, H, o, lod, LT) {
   taper(buf, H, { ...BARBER, topPol: 60, az0: 70, f0: 0.45, M: 8 }, lod);
   rootShade(buf, H, { az0: -64, az1: 64 }, lod);
@@ -578,24 +673,33 @@ const CUTS = {
     tube(buf, H, [0, 1, 2, 3, 4, 5, 6, 7, 8].map((k) => { const a = (k / 8) * 2 * Math.PI, ex = new V3(1, 0, 0), ey = new V3().crossVectors(g, ex).normalize(); return P0.clone().addScaledVector(g, 0.006).addScaledVector(ex, Math.cos(a) * 0.019).addScaledVector(ey, Math.sin(a) * 0.019); }), { r: () => 0.0045, rad: 6, out: () => g, v0: 0.4, v1: 0.5, ao: 0.6 }, lod);
   } },
   'Long straight': { fig: 'female', phi: true, finish: 'glass', frame: 'long', today: [['cap', 'long'], ['drape', [0, 1.12, -0.07], [1.05, 1, 0.34]]], build(buf, H, lod, LT) {
-    longHair(buf, H, { row: 0, len: () => 6.9, frontU: 0.9, N: 44, M: 28, long: { split: 0, b0: 128, curl: { frac: 0.07, turn: 0.9, room: 0.006 } } }, lod, LT);
+    longHair(buf, H, { row: 0, len: hemU(6.9, 0.5), frontU: 0.9, N: 44, M: 28, long: { split: 0, b0: 128, curl: { frac: 0.07, turn: 0.9, room: 0.006 } } }, lod, LT);
   } },
   'Long layers': { fig: 'female', phi: true, finish: 'soft', frame: 'long', today: [['cap', 'layers'], ['drape', [0, 1.11, -0.065], [1.2, 1, 0.4]]], build(buf, H, lod, LT) {
-    longHair(buf, H, { row: 1, len: () => 6.8, frontU: 0.9, N: 38, M: 28, long: { split: 0, b0: 130 }, wave: { amp: 0.004, len: 0.11, ramp: 0.12 } }, lod, LT);
-    /* the layers: a shorter sheet over the long one, its ends turning under at the collarbone */
-    longHair(buf, H, { row: 1, add: 0.004, len: (u) => lerp(4.2, 4.9, u), frontU: 0.9, N: 34, M: 18, layers: [0, 1], wave: { amp: 0.004, len: 0.11, ramp: 0.12 }, long: { split: 0, b0: 118, curl: { frac: 0.2, turn: 1.7, room: 0.01 } } }, lod, LT);
+    const wave = { amp: 0.004, len: 0.11, ramp: 0.12 };
+    longHair(buf, H, { row: 1, len: hemU(6.8, 0.55), frontU: 0.9, N: 36, M: 26, long: { split: 0, b0: 130 }, wave }, lod, LT);
+    /* the layers: two shorter sheets over the long one. Each is shortest by the face and longest at the back, and each
+       thins out over its last third instead of ending on a line, so one length melts into the next */
+    const hem = (L, drop, ph) => (u) => hemU(L, drop)(u) + 0.14 * Math.sin(u * 11 + ph) + 0.08 * Math.sin(u * 27 + ph * 3);
+    longHair(buf, H, { row: 1, add: 0.0015, len: hem(6.0, 1.0, 0), frontU: 0.9, N: 28, M: 14, layers: [0, 1], neat: false, featherUnder: true, feather: [0.42, 0.62], sideWisp: false, tipWisp: { past: 0.018, over: 0.016, droop: 0.3 }, wave, long: { split: 0, b0: 133, curl: { frac: 0.12, turn: 0.9, room: 0.008 } } }, lod, LT);
+    longHair(buf, H, { row: 1, add: 0.003, len: hem(5.1, 1.25, 2), frontU: 0.9, N: 26, M: 12, layers: [0, 1], neat: false, featherUnder: true, feather: [0.4, 0.62], sideWisp: false, tipWisp: { past: 0.018, over: 0.016, droop: 0.3 }, wave, long: { split: 0, b0: 136, curl: { frac: 0.12, turn: 0.9, room: 0.009 } } }, lod, LT);
   } },
   'Long waves': { fig: 'female', phi: true, finish: 'soft', frame: 'long', today: [['cap', 'long'], ['drape', [0, 1.11, -0.065], [1.25, 1.04, 0.4]]], build(buf, H, lod, LT) {
-    longHair(buf, H, { row: 1, px: -0.03, len: () => 7, N: 42, M: 30, wave: { amp: 0.011, len: 0.068, ramp: 0.07 } }, lod, LT);
+    longHair(buf, H, { row: 1, px: -0.03, len: hemU(7, 0.35, 0.25), N: 42, M: 30, wave: { amp: 0.011, len: 0.068, ramp: 0.07 } }, lod, LT);
   } },
   'Wolf cut': { fig: 'female', phi: true, finish: 'soft', frame: 'mid', today: [['cap', 'shag']], build(buf, H, lod, LT) {
-    /* three tiers, each shorter and fuller than the one under it, every end flicking out */
-    wornDown(buf, H, { row: 1, side: 0.003, valley: 0.004, azFront: 80, len: () => 4.15, curl: -0.3, flare: 0.008, leaveU: () => 2.0, leaveLift: 0.004, N: 34, M: 24, neat: false }, lod, LT);
-    wornDown(buf, H, { row: 1, add: 0.004, side: 0.003, valley: 0.004, azFront: 66, len: () => 3.2, curl: -0.3, flare: 0.009, leaveU: () => 1.9, leaveLift: 0.0045, N: 32, M: 16, layers: [0, 1], neat: false }, lod, LT);
-    wornDown(buf, H, { row: 2, add: 0.008, side: 0.003, valley: 0.004, azFront: 60, len: () => 2.35, curl: -0.5, flare: 0.01, leaveU: () => 1.6, leaveLift: 0.005, N: 32, M: 10, layers: [0, 1], neat: false }, lod, LT);
+    /* a shag: four lengths, each shorter and fuller than the one under it. No length ends on a line: every tier's hem
+       wanders, thins out over its last third and flicks out, so the layers read as one shaggy mass */
+    const hem = (L, k, ph) => (u) => L + k * (Math.sin(u * 13 + ph) * 0.6 + Math.sin(u * 29 + ph * 2) * 0.4) - 0.3 * (1 - smooth(0, 0.5, u));
+    const tier = (o) => wornDown(buf, H, { side: 0.003, valley: 0.005, curl: -0.2, neat: !o.add, featherUnder: !!o.add, sideWisp: o.add ? false : undefined, tipWisp: { past: 0.012, over: 0.01 }, ...o }, lod, LT);
+    /* the longest length is solid and reaches furthest forward, so every shorter tier always has hair behind it */
+    tier({ row: 1, azFront: 62, len: hem(4.15, 0.07, 0), flare: 0.006, leaveU: () => 2.0, leaveLift: 0.004, N: 32, M: 22, feather: [0.8, 0.5] });
+    tier({ row: 1, add: 0.002, azFront: 68, len: hem(3.45, 0.13, 2), flare: 0.007, leaveU: () => 1.95, leaveLift: 0.0045, N: 28, M: 14, layers: [0, 1], feather: [0.45, 0.6] });
+    tier({ row: 1, add: 0.004, azFront: 74, len: hem(2.8, 0.13, 4), flare: 0.0075, leaveU: () => 1.8, leaveLift: 0.005, N: 28, M: 12, layers: [0, 1], feather: [0.42, 0.62] });
+    tier({ row: 2, add: 0.006, azFront: 80, len: hem(2.2, 0.12, 1), curl: -0.3, flare: 0.008, leaveU: () => 1.6, leaveLift: 0.005, N: 26, M: 9, layers: [0, 1], feather: [0.4, 0.62] });
   } },
   Bob: { fig: 'female', phi: true, finish: 'glass', today: [['cap', 'bob']], build(buf, H, lod, LT) {
-    wornDown(buf, H, { row: 0, side: 0.0035, valley: 0.004, azFront: 64, len: () => 3.3, curl: 0.9, flare: 0.006, leaveU: () => 1.85, leaveLift: 0.0045, N: 46, M: 26 }, lod, LT);
+    wornDown(buf, H, { row: 0, side: 0.0035, valley: 0.004, azFront: 64, len: hemU(3.3, 0.16, 0.25), curl: 0.9, flare: 0.006, leaveU: () => 1.85, leaveLift: 0.0045, N: 46, M: 26, feather: [0.9, 0.4], tipWisp: { past: 0.006, over: 0.008 } }, lod, LT);
   } },
   'Braided crown': { fig: 'female', phi: true, finish: 'soft', today: [['cap', 'short'], ['torus', [0, 1.4, -0.02], Math.PI / 2 - 0.35]], build(buf, H, lod, LT) {
     const g = backOf(H, 2.15);
@@ -611,12 +715,12 @@ const CUTS = {
   } },
   'Half-up': { fig: 'female', phi: true, finish: 'soft', frame: 'long', today: [['cap', 'long'], ['drape', [0, 1.12, -0.07], [1.05, 1, 0.34]], ['ball', [0, 1.4, -0.135], [0.05, 0.042, 0.04]]], build(buf, H, lod, LT) {
     const g = sph(Math.PI, 48 * DEG);
-    longHair(buf, H, { row: 1, len: () => 6.8, frontU: 0.9, N: 40, M: 26, long: { split: 0, b0: 130 }, wave: { amp: 0.005, len: 0.1, ramp: 0.1 } }, lod, LT);
-    /* the top half: drawn back off the face to a small knot on the crown */
+    longHair(buf, H, { row: 1, len: hemU(6.8, 0.5), frontU: 0.9, N: 40, M: 26, long: { split: 0, b0: 130 }, wave: { amp: 0.005, len: 0.1, ramp: 0.1 } }, lod, LT);
+    /* the top half: drawn back off the face and tied in a small twisted bow at the back of the crown */
     rootShade(buf, H, { az0: -66, az1: 66, max: 0.5 }, lod);
     sheet(buf, H, { N: 40, M: 12, row: 1, eRoot: 0.16, e0: 0.1, e1: 0.1, uAt: 0.35, layers: [0, 1], neat: true, ctrl: (u) => { const az = lerp(-72, 72, u), root = H.hairDir(az, -0.02), over = root.clone().add(g).addScaledVector(UP, 0.7).normalize(); return [{ d: root, l: 0.0016 }, { d: nl(root, over, 0.5), l: 0.005 }, { d: over, l: 0.006 }, { d: g, l: 0.01 }]; },
       lift: (u, t, d) => Math.max(0.0016, lerp(lerp(0.0016, vol(d, LT + 0.003, 0.0065), smooth(0, 0.3, t)), LT * 0.5 + 0.008, smooth(0.8, 1, t))) }, lod);
-    coil(buf, H, H.on(g, LT * 0.5 + 0.008), g, { r: 0.024, tube: 0.012, h: 0.014, turns: 1.8, row: 1 }, lod);
+    bowKnot(buf, H, g, LT * 0.5 + 0.009, lod);
   } },
   Pigtails: { fig: 'female', phi: true, finish: 'soft', frame: 'mid', today: [['cap', 'short'], ['ball', [-0.17, 1.25, -0.06], 0.055], ['ball', [0.17, 1.25, -0.06], 0.055]], build(buf, H, lod, LT) {
     const P = H.P, U = H.U, gs = (s) => sph(s * 104 * DEG, H.polAtY(s * 104 * DEG, P.top - 2.2 * U));
@@ -630,11 +734,11 @@ const CUTS = {
   } },
   /* ── men ── */
   'Short crop': { fig: 'male', phi: true, finish: 'groomed', today: [['cap', 'short']], build(buf, H, lod, LT) {
-    taper(buf, H, { ...BARBER, topPol: 44, f0: 0.4 }, lod);
+    /* short all over and close: a high fade, the top brushed up and forward with no part, the front barely off the forehead */
+    taper(buf, H, { ...BARBER, topPol: 36, f0: 0.2, pw: 1.35 }, lod);
     rootShade(buf, H, { az0: -62, az1: 62 }, lod);
-    /* short, brushed up off the forehead and a little to one side; the sides and back grow out from the crown */
-    backComb(buf, H, { az: 62, row: 1, phi: true, lean: 18, spread: 0.55, endPol0: 76, endPol1: 62, front: [0.0045, 0.01], midLift: 0.006, endLift: 0.0045, eRoot: 0.16, N: 48, M: 14 }, lod, LT);
-    crownComb(buf, H, { phi: true, row: 1, N: 60, M: 10, layers: [0, 1], roots: false, fz0: 20, fz1: 50, frontDU: -0.6, frontLift: 0.004, sidePol: 76, backPol: 82, edgeLift: 0.0045, edge: (u, v) => Math.max(2 * (1 - smooth(0.12, 0.2, Math.abs(u - 0.5))), 0.75 * smooth(0.72, 1, v)) }, lod, LT);
+    hairlineRoots(buf, H, { az0: -56, az1: 56, row: 1, lift: 0.004, reach: 0.4 }, lod);
+    crownComb(buf, H, { phi: true, row: 1, N: 72, M: 14, roots: false, side: 0.003, skew: 6, frontDU: -0.03, frontLift: 0.0055, sidePol: 62, backPol: 70, fz0: 44, fz1: 70, edgeLift: 0.004, bump: { amp: 0.0012, n: 13, m: 4 } }, lod, LT);
   } },
   'Textured crop': { fig: 'male', phi: true, finish: 'matte', today: [['cap', 'crop']], build(buf, H, lod, LT) {
     taper(buf, H, { ...BARBER, topPol: 48, f0: 0.25 }, lod);
@@ -645,27 +749,18 @@ const CUTS = {
     crownComb(buf, H, { phi: true, row: 2, N: 60, M: 9, layers: [1, 2], roots: false, skew: -14, reach: 0.62, add: 0.003, frontDU: 0.08, frontLift: 0.011, sidePol: 72, backPol: 80, bump: b }, lod, LT);
   } },
   'Side part': { fig: 'male', phi: true, finish: 'groomed', today: [['cap', 'short']], build(buf, H, lod, LT) {
-    const P = H.P, U = H.U, px = -0.036, aFront = -H.polAtY(0, P.top - 0.95 * U);
-    taper(buf, H, { ...BARBER, topPol: 38, f0: 0.42 }, lod);
-    rootShade(buf, H, { az0: -62, az1: 62 }, lod);
-    hairlineRoots(buf, H, { az0: -58, az1: 58, row: 1, lift: 0.0026, lean: 0.5, reach: 0.3 }, lod);
-    /* the long side: from the part, across and back, lifted at the front (the gentleman's cut) */
-    sheet(buf, H, { N: 40, M: 16, row: 1, uAt: 0.4, neat: true, ctrl: (u) => {
-      const root = partDir(H, lerp(aFront, 48 * DEG, u), px), az = lerp(44, 176, u), e = nl(H.hairDir(az, 0.12), sph(az * DEG, 60 * DEG), smooth(0, 0.3, u)), q = (1 - u) ** 1.6;
-      const mid = nl(nl(root, e, 0.5), UP, 0.1), f = smooth(0, 0.22, u);
-      return [{ d: root, l: Math.max(0.0012, (LT - 0.004) * smooth(0, 0.14, u)) }, { d: nl(root, mid, 0.5), l: lerp(0.004, LT + 0.004 * q, f) }, { d: mid, l: lerp(0.005, LT * 0.9 + 0.003 * q, f) }, { d: e, l: lerp(0.0035, 0.006, u) }];
-    } }, lod);
-    /* the short side: from the part, straight down to the fade */
-    sheet(buf, H, { N: 30, M: 8, row: 1, uAt: 0.4, layers: [0, 1], neat: true, ctrl: (u) => {
-      const root = partDir(H, lerp(aFront, 48 * DEG, u), px), az = -lerp(27, 176, u), e = nl(H.hairDir(az, -0.05), sph(az * DEG, 56 * DEG), smooth(0, 0.25, u));
-      return [{ d: root, l: Math.max(0.0025, (LT - 0.008) * smooth(-0.03, 0.1, u)) }, { d: nl(root, e, 0.5), l: Math.max(0.0045, LT * 0.4) }, { d: e, l: 0.005 }];
-    } }, lod);
+    /* the gentleman's cut: a clean part, the long side combed across and back with a low quiff, the short side straight
+       down; a low, soft taper. Both sides run on round the back of the head and meet there: one combed mass from behind */
+    taper(buf, H, { ...BARBER, topPol: 56, az0: 64, f0: 0.5, M: 8 }, lod);
+    rootShade(buf, H, { az0: -64, az1: 64 }, lod);
+    hairlineRoots(buf, H, { az0: -60, az1: 60, row: 1, lift: 0.004, lean: 0.6, reach: 0.5 }, lod);
+    wornDown(buf, H, { row: 1, px: -0.036, side: 0.0045, valley: 0.0065, azFront: 58, fan: 0.9, frontU: 0.86, leaveU: (u, s) => lerp(s > 0 ? 1.62 : 1.5, 1.95, smooth(0.25, 1, u)), crownBack: 46, N: 46, M: 18, hug: 0.02, arch: 0.4, quiff: { h: 0.007, u: 0.5 }, feather: [0.84, 0.45], tipWisp: { past: 0.006, over: 0.006, skin: 0.0035 } }, lod, LT);
   } },
   'Undercut fade': { fig: 'male', phi: false, finish: 'groomed', today: [['cap', 'top'], ['stubble', 'fade']], build(buf, H, lod) {
     /* a high skin fade, and a long top lying back over it with a clean step at its edge */
     taper(buf, H, { ...BARBER, topPol: 44, az0: 48, max: 0.85, f0: 0.02, pw: 1.7 }, lod);
     rootShade(buf, H, { az0: -50, az1: 50 }, lod);
-    backComb(buf, H, { az: 52, row: 1, e: 0.03, spread: 0.62, endPol0: 70, endPol1: 62, front: [0.008, 0.019], topL: 0.015, midLift: 0.011, endLift: 0.008, N: 48, M: 20 }, lod, 0);
+    backComb(buf, H, { az: 52, row: 1, featherUnder: false, e: 0.03, spread: 0.62, endPol0: 70, endPol1: 62, front: [0.008, 0.019], topL: 0.015, midLift: 0.011, endLift: 0.008, N: 48, M: 20 }, lod, 0);
   } },
   'Slick back': { fig: 'male', phi: false, finish: 'glass', today: [['cap', 'top'], ['stubble', 'fade']], build(buf, H, lod) {
     taper(buf, H, { ...BARBER, topPol: 40, sweep: 14, f0: 0.4 }, lod);
@@ -673,8 +768,9 @@ const CUTS = {
     backComb(buf, H, { az: 62 }, lod, 0);
   } },
   Buzz: { fig: 'male', phi: false, finish: 'matte', today: [['stubble', 'fade']], build(buf, H, lod) {
-    /* stubble: one even grain over the whole scalp, thinning into the skin at the hairline and down the sides */
-    taper(buf, H, { liftTop: 0.0045, liftEdge: 0.002, topPol: 3, az0: 0, N: 72, M: 16, dens: (az, v) => { const a = Math.abs(az), fr = 1 - smooth(50, 75, a); return 0.8 * (1 - smooth(lerp(0.6, 0.88, fr), 1, v)) ** 1.1; } }, lod);
+    /* stubble: short hair growing out from the crown's whorl in a spiral, a clear front hairline, thinning down the sides */
+    taper(buf, H, { liftTop: 0.0045, liftEdge: 0.002, whorl: sph(Math.PI + 0.3, 26 * DEG), swirl: 0.9, az0: 0, N: 72, M: 18, grain: 1, uScale: 3.4, uAt: 0.6, dens: (az, v) => { const a = Math.abs(az), fr = 1 - smooth(48, 72, a); return 0.86 * (1 - smooth(lerp(0.62, 0.93, fr), lerp(1, 0.992, fr), v)) ** 1.1; } }, lod);
+    rootShade(buf, H, { az0: -56, az1: 56, max: 0.35, reach: 0.2 }, lod);
   } },
   'Curly top': { fig: 'male', phi: true, finish: 'matte', today: [['cap', 'crop']], build(buf, H, lod, LT) {
     taper(buf, H, { ...BARBER, topPol: 50, f0: 0.2 }, lod);
@@ -685,8 +781,8 @@ const CUTS = {
     taper(buf, H, { ...BARBER, topPol: 62, az0: 72, f0: 0.5, M: 8 }, lod);
     rootShade(buf, H, { az0: -64, az1: 64 }, lod);
     hairlineRoots(buf, H, { az0: -60, az1: 60, row: 1, lift: 0.005 }, lod);
-    /* medium hair set in soft waves that run level across the head, brushed back off the forehead */
-    wornDown(buf, H, { row: 1, px: -0.022, side: 0.006, valley: 0.005, azFront: 56, fan: 0.9, frontU: 0.93, leaveU: (u) => lerp(1.75, 2.15, smooth(0.2, 1, u)), crownBack: 50, N: 44, M: 20, hug: 0.12, ripple: { amp: 0.0032, n: 3.2, skew: 1.5 } }, lod, LT);
+    /* medium hair off a low side part, set in loose waves that break up toward the ends; the part shows as a clean line */
+    wornDown(buf, H, { row: 1, px: -0.024, side: 0.006, valley: 0.008, azFront: 56, fan: 0.9, frontU: 0.93, leaveU: (u) => lerp(1.7, 2.12, smooth(0.2, 1, u)) + 0.07 * Math.sin(u * 19), crownBack: 50, N: 46, M: 22, hug: 0.12, neat: false, ripple: { amp: 0.0036, n: 2.6, skew: 2.4, break: 0.35 }, quiff: { h: 0.004, u: 0.4 }, feather: [0.66, 0.7], tipWisp: { past: 0.008, over: 0.008, skin: 0.004 } }, lod, LT);
   } },
   'Man bun': { fig: 'male', phi: true, finish: 'groomed', today: [['cap', 'short'], ['ball', [0, 1.44, -0.12], 0.05]], build(buf, H, lod, LT) {
     const g = sph(Math.PI, 44 * DEG);
@@ -694,12 +790,13 @@ const CUTS = {
     coil(buf, H, H.on(g, 0.012), g, { r: 0.027, tube: 0.015, h: 0.02, turns: 1.8, row: 1 }, lod);
   } },
   'Curtain flow': { fig: 'male', phi: true, finish: 'soft', fringeU: 1.2, today: [['cap', 'flow'], ['cap', 'curt2']], build(buf, H, lod, LT) {
-    curtains(buf, H, { leaveU: (u) => lerp(1.95, 2.3, smooth(0.3, 1, u)), fringe: { u: 0.26, az0: 38, az1: 52, endU0: 1.95, endU1: 1.95, lift: 0.017, off: 0.011 } }, lod, LT);
+    curtains(buf, H, { leaveU: (u) => lerp(1.95, 2.3, smooth(0.3, 1, u)), feather: [0.78, 0.55], tipWisp: { past: 0.008, over: 0.008, skin: 0.004 }, fringe: { u: 0.26, az0: 38, az1: 52, endU0: 1.95, endU1: 1.95, lift: 0.017, off: 0.011 } }, lod, LT);
   } },
   'Layered curtains': { fig: 'male', phi: true, finish: 'soft', fringeU: 1.2, today: [['cap', 'lcurt'], ['cap', 'curt2']], build(buf, H, lod, LT) {
-    curtains(buf, H, { leaveU: (u) => lerp(1.7, 2.1, smooth(0.3, 1, u)), M: 14, fringe: { u: 0.26, az0: 36, az1: 50, endU0: 1.6, endU1: 1.7, lift: 0.015, off: 0.01 } }, lod, LT);
-    /* the layers: a shorter, lifted sheet over the sides and back, its ends standing off the one under it */
-    wornDown(buf, H, { row: 2, add: 0.004, side: 0.0055, valley: 0.006, azFront: 60, fan: 0.9, crownBack: 50, leaveU: (u) => lerp(1.25, 1.55, smooth(0.3, 1, u)), N: 36, M: 9, layers: [1, 2], hug: 0.02, neat: false }, lod, LT);
+    curtains(buf, H, { valley: 0.009, leaveU: (u) => lerp(1.7, 2.1, smooth(0.3, 1, u)) + 0.06 * Math.sin(u * 17), M: 14, neat: false, feather: [0.62, 0.7], tipWisp: { past: 0.008, over: 0.008, skin: 0.004 }, ripple: { amp: 0.0022, n: 2.2, skew: 2, break: 0.5 }, fringe: { u: 0.26, az0: 36, az1: 50, endU0: 1.6, endU1: 1.7, lift: 0.015, off: 0.01 } }, lod, LT);
+    /* the layers: two shorter, lifted sheets over the sides and back. Each hem wanders and thins out, so the lengths
+       break softly into each other and the part stays open down the middle */
+    for (const [add, l0, l1, ph] of [[0.0035, 1.4, 1.75, 0], [0.0065, 1.1, 1.4, 2]]) wornDown(buf, H, { row: add > 0.005 ? 2 : 1, add, side: 0.0055, valley: 0.009, azFront: 60, fan: 0.9, crownBack: 50, leaveU: (u) => lerp(l0, l1, smooth(0.3, 1, u)) + 0.08 * Math.sin(u * 23 + ph), N: 32, M: 8, layers: [0, 1], hug: 0.02, neat: false, sideWisp: false, feather: [0.5, 0.8], tipWisp: { past: 0.007, over: 0.006, skin: 0.005 + add }, ripple: { amp: 0.002, n: 2, skew: 3, break: 0.6 } }, lod, LT);
   } },
   'French crop': { fig: 'male', phi: false, finish: 'groomed', fringeU: 1.2, today: [['cap', 'frcrop'], ['stubble', 'fade'], ['cap', 'frfr']], build(buf, H, lod) {
     taper(buf, H, { ...BARBER, topPol: 46, az0: 50, f0: 0.12, pw: 1.4 }, lod);
@@ -707,23 +804,28 @@ const CUTS = {
     crownComb(buf, H, { row: 0, N: 72, M: 16, roots: false, top: 0.009, frontLine: 1.08, frontLift: 0.0055, fz0: 40, fz1: 62, sidePol: 62, backPol: 72, edgeLift: 0.006, neat: true }, lod, 0);
   } },
   'Soft lifted fringe': { fig: 'male', phi: true, finish: 'soft', fringeU: 1.2, today: [['cap', 'lifted'], ['cap', 'liftfr']], build(buf, H, lod, LT) {
-    taper(buf, H, { ...BARBER, topPol: 54, az0: 60, f0: 0.55, M: 8 }, lod);
+    /* longer and fuller than the crops: no skin fade (a soft taper low at the nape), the sides cover the top of the ear,
+       and the front stands tall off the forehead and falls to one side */
+    taper(buf, H, { ...BARBER, topPol: 66, az0: 70, f0: 0.6, M: 8 }, lod);
     rootShade(buf, H, { az0: -64, az1: 64 }, lod);
-    /* the front lifts up off the forehead and falls to one side, soft and full */
-    backComb(buf, H, { az: 62, row: 1, phi: true, lean: 34, spread: 0.5, endPol0: 78, endPol1: 70, front: [0.008, 0.022], midLift: 0.008, endLift: 0.005, eRoot: 0.18, N: 48, M: 18 }, lod, LT);
-    crownComb(buf, H, { phi: true, row: 1, N: 60, M: 10, layers: [0, 1], roots: false, fz0: 20, fz1: 50, frontDU: -0.6, frontLift: 0.004, sidePol: 82, backPol: 86, edgeLift: 0.005, neat: true, edge: (u, v) => Math.max(2 * (1 - smooth(0.12, 0.2, Math.abs(u - 0.5))), 0.75 * smooth(0.72, 1, v)) }, lod, LT);
+    backComb(buf, H, { az: 62, row: 1, phi: true, lean: 36, spread: 0.5, endPol0: 78, endPol1: 70, front: [0.01, 0.027], midLift: 0.009, endLift: 0.005, eRoot: 0.18, N: 48, M: 18 }, lod, LT);
+    crownComb(buf, H, { phi: true, row: 1, N: 60, M: 12, layers: [0, 1], roots: false, side: 0.0085, fz0: 20, fz1: 50, frontDU: -0.6, frontLift: 0.004, sidePol: 92, backPol: 94, edgeLift: 0.0065, edge: (u, v) => Math.max(2 * (1 - smooth(0.12, 0.2, Math.abs(u - 0.5))), 0.75 * smooth(0.72, 1, v)) }, lod, LT);
   } },
 };
 const OWN_FRINGE = new Set(['Curtain flow', 'Layered curtains', 'French crop', 'Soft lifted fringe']);
 
 /** Build a cut (close-up or the room's light version); a φ cut is lifted until hair top to chin over temple width is φ. */
 function buildCut(name, H, lod, bang) {
-  const cut = CUTS[name], P = H.P; let LT = 0.02, buf, m;
-  for (let it = 0; it < (cut.phi ? 7 : 1); it++) {
+  const cut = CUTS[name], P = H.P; let LT = 0.02, buf, m, pL = null, pE = 0;
+  for (let it = 0; it < (cut.phi ? 9 : 1); it++) {
     buf = new HairBuf(); cut.build(buf, H, lod, LT);
     const fr = bang && bang !== 'none' && !OWN_FRINGE.has(name) ? bangs(buf, H, bang, lod, cut.phi ? LT : 0.01) : (cut.fringeU ?? 1.2);
     m = measure(buf, P, fr);
-    if (cut.phi) LT += PHI * m.w - (m.top - P.chin);
+    if (!cut.phi) break;
+    /* the crown's lift is solved (a secant step once two tries are known) until hair top to chin over temple width is φ */
+    const err = PHI * m.w - (m.top - P.chin); if (Math.abs(err) < 0.0005) break;
+    let step = err; if (pL !== null && Math.abs(LT - pL) > 1e-6) { const k = (err - pE) / (LT - pL); if (k < -0.15 && k > -4) step = -err / k; }
+    pL = LT; pE = err; LT = clamp(LT + step, 0.001, 0.07);
   }
   return { geo: buf.geometry(), fade: buf.fade.tris ? buf.fade.geometry() : null, tris: buf.tris + buf.fade.tris, m };
 }
@@ -789,7 +891,8 @@ function hairMaterial(set, fin) {
       normal = normalize(normal + (hBn * hN.x + hT * hN.y) * uNK);`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       vec3 hV = normalize(vViewPosition);
-      float hQuiet = mix(1.0, 0.42, hPale);
+      /* quieter on a pale tint; and quiet at the root, where hair leaves the skin (no bright rim on a hairline or a part) */
+      float hQuiet = mix(1.0, 0.42, hPale) * mix(0.3, 1.0, smoothstep(0.0, 0.2, vHP.w));
       #if NUM_DIR_LIGHTS > 0
       /* two highlights along the strand: a sharp white one shifted to the tip, a wide one in the hair's own colour shifted to the root */
       float hSh = (hB3.b - 0.5) * uSV;
@@ -820,14 +923,29 @@ function hairMaterial(set, fin) {
 /** The fade's finish: blended into the skin by density, with the set's fine grain. No highlight: stubble is matt. */
 function fadeMaterial(set) {
   const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.82, specularIntensity: 0, envMapIntensity: 0.16, side: THREE.DoubleSide, transparent: true, depthWrite: false });
-  const uni = { tHairA: { value: set.a } };
+  const uni = { tHairA: { value: set.a }, tWisp: { value: set.w } };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uni);
     sh.vertexShader = hairVertex(sh.vertexShader);
-    sh.fragmentShader = 'uniform sampler2D tHairA;\nvarying vec2 vHuv;\nvarying vec3 vHT;\nvarying vec4 vHP;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    sh.fragmentShader = 'uniform sampler2D tHairA;\nuniform sampler2D tWisp;\nvarying vec2 vHuv;\nvarying vec3 vHT;\nvarying vec4 vHP;\nfloat fWisp; float fGrain;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      /* hairP.x: 2 = baby hairs (the wisp map), else a fade whose grain shows this much (0 a soft fade, 1 stubble) */
+      fWisp = step(1.5, vHP.x); fGrain = clamp(vHP.x, 0.0, 1.0) * (1.0 - fWisp);
       vec3 fA = texture2D(tHairA, vHuv).rgb;
-      diffuseColor.a = clamp(vHP.y * (0.88 + 0.26 * fA.g), 0.0, 1.0);
-      diffuseColor.rgb *= mix(0.86, 1.0, fA.r) * vHP.z;`);
+      float fW = texture2D(tWisp, vHuv).g;
+      /* baby hairs; at a hairline a soft shade grows under them toward the body, so no skin shows between the body's first strands */
+      diffuseColor.a = fWisp > 0.5 ? clamp(vHP.y * max(fW * 1.7, (1.0 - step(2.5, vHP.x)) * 0.92 * smoothstep(0.46, 0.66, vHP.w)), 0.0, 0.94) : clamp(vHP.y * mix(0.88 + 0.26 * fA.g, 0.52 + 0.95 * fA.g, fGrain), 0.0, 1.0);
+      diffuseColor.rgb *= mix(mix(0.86, 1.0, fA.r), 0.9, fWisp) * vHP.z;`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      #if NUM_DIR_LIGHTS > 0
+      /* a faint sheen along the growth of short hair (a buzz catches the light across the head, never sparkles) */
+      vec3 fV = normalize(vViewPosition), fT = normalize(vHT - normal * dot(vHT, normal)), fH; float fD;
+      #pragma unroll_loop_start
+      for ( int i = 0; i < NUM_DIR_LIGHTS; i ++ ) {
+        fH = normalize(directionalLights[ i ].direction + fV); fD = dot(fT, fH);
+        reflectedLight.directSpecular += directionalLights[ i ].color * clamp(dot(normal, directionalLights[ i ].direction) * 0.7 + 0.3, 0.0, 1.0) * mix(0.012, 0.05, fGrain) * (0.5 + 0.5 * fA.g) * pow(sqrt(max(0.0, 1.0 - fD * fD)), 14.0);
+      }
+      #pragma unroll_loop_end
+      #endif`);
   };
   m.customProgramCacheKey = () => 'sn-carmina-hair-fade';
   return m;
@@ -949,11 +1067,11 @@ let setSource = 'files';
 async function loadHairSet() {
   /* the set is fetched only now, when hair is first shown (in the product: when the look sheet opens) */
   if (!Q.get('gen')) {
-    try { setRing(10); const a = await loadImg(`./textures/hair_set_a_${SIZE}.webp`); setRing(55); const b = await loadImg(`./textures/hair_set_b_${SIZE}.webp`); setRing(90); return { a: asTex(a), b: asTex(b), ia: a, ib: b }; } catch { /* not exported yet: draw it here */ }
+    try { setRing(10); const a = await loadImg(`./textures/hair_set_a_${SIZE}.webp`); setRing(55); const b = await loadImg(`./textures/hair_set_b_${SIZE}.webp`); setRing(80); const w = await loadImg('./textures/hair_wisp_512.webp'); setRing(90); return { a: asTex(a), b: asTex(b), w: asTex(w), ia: a, ib: b, iw: w }; } catch { /* not exported yet: draw it here */ }
   }
   setSource = 'drawn here'; setRing(30, 'Drawing the hair set');
   await new Promise((r) => setTimeout(r, 30));
-  const s = makeHairSet(SIZE); return { a: asTex(s.a), b: asTex(s.b), ia: s.a, ib: s.b };
+  const s = makeHairSet(SIZE), w = makeWispMap(); return { a: asTex(s.a), b: asTex(s.b), w: asTex(w), ia: s.a, ib: s.b, iw: w };
 }
 
 const figsJson = await (await fetch(Q.get('figs') ?? '../../../apps/web/public/seat-plan/carmina-figs.json')).json();
@@ -1006,7 +1124,7 @@ function subject(cut, o = {}) {
   g.visible = false; stage.add(g);
   const s = { g, gNew, gOld, cut, bang, child: !!o.child, P: HEAD[fig].P, frame: CUTS[cut].frame ?? 'head' }; subjects.set(k, s); return s;
 }
-let room = null, menRoom = [null, null];
+let room = null, menRoom = new Map();
 /** The room: 96 guests, each cut one instanced mesh of its light version (plus one for its fade). */
 function roomScene() {
   if (room) return room;
@@ -1028,9 +1146,9 @@ function roomScene() {
   return room;
 }
 /** The men's cuts side by side at the room's distance, in their light versions: one row facing, one row turned away. */
-function menRoomScene(turned) {
-  const k = turned ? 1 : 0; if (menRoom[k]) return menRoom[k];
-  const g = new THREE.Group(), gNew = new THREE.Group(), gOld = new THREE.Group(), names = SETS.m.cuts, col = COLOURS[state.colour][1], all = [], spots = [];
+function menRoomScene(turned, from = 0, to = SETS.m.cuts.length) {
+  const k = `${turned ? 1 : 0}|${from}|${to}`; if (menRoom.has(k)) return menRoom.get(k);
+  const g = new THREE.Group(), gNew = new THREE.Group(), gOld = new THREE.Group(), names = SETS.m.cuts.slice(from, to), col = COLOURS[state.colour][1], all = [], spots = [];
   names.forEach((name, i) => {
     const x = (i - (names.length - 1) / 2) * 0.62, ms = [new THREE.Matrix4().compose(new V3(x, 0, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, turned ? Math.PI - 0.35 : 0.35, 0)), new V3(1, 1, 1))];
     all.push(...ms); spots.push([name, new V3(x, 1.5, 0)]);
@@ -1038,7 +1156,7 @@ function menRoomScene(turned) {
     for (const [geo, mat, mx, c] of todayPieces(name, col)) gOld.add(inst(geo, mat, ms.map((s) => new THREE.Matrix4().multiplyMatrices(s, mx)), [c]));
   });
   g.add(inst(FIG.male.body, bodyMat, all), gNew, gOld); g.visible = false; stage.add(g);
-  return (menRoom[k] = { g, gNew, gOld, spots, turned });
+  const sc = { g, gNew, gOld, spots, turned, count: names.length }; menRoom.set(k, sc); return sc;
 }
 
 const VIEWS = [['Front', 0], ['Three-quarters', 38], ['Back', 180]];
@@ -1047,7 +1165,12 @@ const SHEET_COLOURS = ['Long waves', 'Sleek low bun', 'Side part', 'Short crop']
 const bangName = (cut, b) => (b === 'none' ? 'no bangs' : BANGS[CUTS[cut].fig].find(([, v]) => v === b)[0]);
 function cells() {
   const W = wrap.clientWidth, ph = phone(), cmp = state.show === 'compare', out = [], whichs = cmp ? ['today', 'carmina'] : [state.show];
-  if (state.sheet === 'menroom') { const h = Math.round(W * (ph ? 0.3 : 0.2)); let r = 0; for (const which of whichs) for (const t of [false, true]) out.push({ x: 0, y: r++ * h, w: W, h, scene: menRoomScene(t), kind: 'menroom', which }); return { W, H: h * r, out }; }
+  if (state.sheet === 'menroom') {
+    /* a phone shows the line-up a few men at a time, so each head stays large enough to read */
+    const n = SETS.m.cuts.length, groups = ph ? [[0, 5], [5, 9], [9, n]] : [[0, n]], h = Math.round(W * (ph ? 0.36 : 0.2)); let r = 0;
+    for (const which of whichs) for (const [a, b] of groups) for (const t of [false, true]) out.push({ x: 0, y: r++ * h, w: W, h, scene: menRoomScene(t, a, b), kind: 'menroom', which });
+    return { W, H: h * r, out };
+  }
   if (state.sheet) {
     /* a contact sheet: every cut of a set, each from the front, three-quarters and the back */
     let subs, views = VIEWS;
@@ -1055,7 +1178,7 @@ function cells() {
     else if (state.sheet === 'colours') { subs = []; views = [VIEWS[1]]; for (const c of SHEET_COLOURS) for (const [n, hex] of COLOURS) subs.push([subject(c, { colour: hex }), `${c} · ${n}`]); }
     else { const sets = state.sheet === 'women' ? ['w'] : state.sheet === 'men' ? ['m'] : ['g', 'b']; subs = sets.flatMap((k) => SETS[k].cuts.map((c) => [subject(c, { child: SETS[k].child }), SETS[k].child ? `${c} · ${SETS[k].label.toLowerCase()}` : c])); }
     const cols = ph ? views.length * (views.length === 1 ? 2 : 1) : 6, w = W / cols, h = Math.round(w * 1.14), list = subs.flatMap(([s, label]) => views.flatMap((v) => whichs.map((which) => ({ s, label, v, which }))));
-    list.forEach((c, i) => out.push({ x: (i % cols) * w, y: Math.floor(i / cols) * h, w, h, sub: c.s, v: c.v, which: c.which, label: c.label }));
+    list.forEach((c, i) => out.push({ x: (i % cols) * w, y: Math.floor(i / cols) * h, w, h, sub: c.s, v: c.v, which: c.which, label: c.label, first: i === 0 || list[i - 1].label !== c.label || i % cols === 0 }));
     return { W, H: h * Math.ceil(list.length / cols), out };
   }
   if (state.dist === 'room') { const h = Math.round(W * (ph ? 1.05 : 0.5)), R = roomScene(); if (cmp) { out.push({ x: 0, y: 0, w: ph ? W : W / 2, h: ph ? h / 2 : h, scene: R, kind: 'room', which: 'today' }, { x: ph ? 0 : W / 2, y: ph ? h / 2 : 0, w: ph ? W : W / 2, h: ph ? h / 2 : h, scene: R, kind: 'room', which: 'carmina' }); } else out.push({ x: 0, y: 0, w: W, h, scene: R, kind: 'room', which: state.show }); return { W, H: h, out }; }
@@ -1076,7 +1199,7 @@ function draw() {
   const bg = new THREE.Color(dark ? '#16130F' : '#EFE9E2');
   renderer.setScissorTest(true);
   const caps = document.getElementById('caps'); caps.innerHTML = '';
-  const cap = (x, y, html, centre) => { const el = document.createElement('div'); el.style.left = `${x}px`; el.style.top = `${y}px`; if (centre) { el.style.transform = 'translateX(-50%)'; el.style.textAlign = 'center'; el.style.padding = '0'; el.style.fontSize = '10px'; el.style.lineHeight = '1.15'; el.style.width = '64px'; } el.innerHTML = html; caps.appendChild(el); };
+  const cap = (x, y, html, centre, w) => { const el = document.createElement('div'); el.style.left = `${x}px`; el.style.top = `${y}px`; if (w) { el.style.width = `${w}px`; el.style.overflow = 'hidden'; if (w < 200) { el.style.fontSize = '10px'; el.style.lineHeight = '1.2'; el.style.padding = '4px 4px 0 6px'; } } if (centre) { el.style.transform = 'translateX(-50%)'; el.style.textAlign = 'center'; el.style.padding = '0'; el.style.fontSize = '10px'; el.style.lineHeight = '1.15'; el.style.width = '64px'; } el.innerHTML = html; caps.appendChild(el); };
   for (const c of out) {
     renderer.setViewport(c.x, H - c.y - c.h, c.w, c.h); renderer.setScissor(c.x, H - c.y - c.h, c.w, c.h); renderer.setClearColor(bg); renderer.clear();
     const S = c.sub ?? c.scene; for (const g of stage.children) g.visible = g === S.g;
@@ -1087,10 +1210,10 @@ function draw() {
       /* a child is the same figure at 0.68: framed a little wider, so it reads as smaller */
       if (S.child) { t.applyMatrix4(CHILD); d *= 0.8; }
       cam.fov = 24; cam.position.set(t.x + Math.sin(a) * d, t.y + 0.05 * (S.child ? 0.7 : 1), t.z + Math.cos(a) * d); cam.lookAt(t);
-    } else if (c.kind === 'menroom') { cam.fov = 12; const d = 4.35 / (Math.tan(6 * DEG) * cam.aspect); cam.position.set(0, 2.3, d); cam.lookAt(0, 1.12, 0); }
+    } else if (c.kind === 'menroom') { cam.fov = 12; const d = Math.max(S.count * 0.31 + 0.32, 1.5 * cam.aspect) / (Math.tan(6 * DEG) * cam.aspect); cam.position.set(0, 2.3, d); cam.lookAt(0, 1.12, 0); }
     else { cam.fov = 30; const a = state.yaw * DEG, d = 9.2 / Math.min(1.6, Math.max(0.8, cam.aspect)) * 1.25; cam.position.set(Math.sin(a) * d, 5.2, Math.cos(a) * d); cam.lookAt(0, 0.35, 0); }
     cam.updateProjectionMatrix(); renderer.render(scene, cam);
-    cap(c.x, c.y, c.label ? `<b>${c.label}</b>${state.show === 'compare' ? ` · ${tag}` : ''} · ${c.v[0]}` : `<b>${tag}</b>${c.v ? ` · ${c.v[0]}` : c.kind === 'menroom' ? ` · the men’s cuts at the room’s distance, light versions, ${S.turned ? 'turned away' : 'facing'}` : ' · the room, 96 guests'}`);
+    cap(c.x, c.y, c.label ? (c.w < 200 ? (c.first ? `<b>${c.label}</b><br>` : '') + (state.show === 'compare' ? `${tag}, ` : '') + c.v[0].toLowerCase() : `<b>${c.label}</b>${state.show === 'compare' ? ` · ${tag}` : ''} · ${c.v[0]}`) : `<b>${tag}</b>${c.v ? ` · ${c.v[0]}` : c.kind === 'menroom' ? (c.w < 500 ? ` · room distance, ${S.turned ? 'turned away' : 'facing'}` : ` · the men’s cuts at the room’s distance, light versions, ${S.turned ? 'turned away' : 'facing'}`) : ' · the room, 96 guests'}`, false, c.w);
     if (c.kind === 'menroom') { cam.updateMatrixWorld(); for (const [name, p] of S.spots) { const q = p.clone().project(cam); cap(c.x + (q.x * 0.5 + 0.5) * c.w, c.y + (0.5 - q.y * 0.5) * c.h - 30, name.replace(' ', '<br>'), true); } }
   }
   renderer.setScissorTest(false);
@@ -1129,7 +1252,7 @@ function bangPills() {
 }
 function sync() { sel.value = `${state.set}|${state.cut}`; for (const g of document.querySelectorAll('.grp')) for (const b of g.querySelectorAll('button')) b.setAttribute('aria-pressed', String(String(g._get()) === b.dataset.val)); document.documentElement.dataset.stage = state.stage; if (state.sheet) document.documentElement.dataset.sheet = state.sheet; else delete document.documentElement.dataset.sheet; }
 bangPills();
-pills('gCol', COLOURS.map(([n, hex], i) => [n, i, hex]), () => state.colour, (v) => { state.colour = Number(v); menRoom = [null, null]; });
+pills('gCol', COLOURS.map(([n, hex], i) => [n, i, hex]), () => state.colour, (v) => { state.colour = Number(v); for (const m of menRoom.values()) stage.remove(m.g); menRoom.clear(); });
 pills('gShow', [['Carmina', 'carmina'], ['Today', 'today'], ['Side by side', 'compare']], () => state.show, (v) => (state.show = v));
 pills('gDist', [['Close-up', 'close'], ['The room', 'room']], () => (state.sheet ? '' : state.dist), (v) => { state.dist = v; state.sheet = ''; });
 pills('gSheet', SHEETS, () => state.sheet, (v) => (state.sheet = state.sheet === v ? '' : v));
@@ -1145,6 +1268,7 @@ for (const [img, title] of [[SET.ia, 'Map A · red: strand colour (near-white) �
   const f = document.createElement('figure'), c = document.createElement('canvas'); c.width = 512; c.height = 512; c.getContext('2d').drawImage(img, 0, 0, 512, 512);
   f.appendChild(c); const cap = document.createElement('figcaption'); cap.textContent = title; f.appendChild(cap); maps.appendChild(f);
 }
+{ const f = document.createElement('figure'), c = document.createElement('canvas'); c.width = 512; c.height = 256; c.getContext('2d').drawImage(SET.iw, 0, 0, 512, 256); f.appendChild(c); const cap = document.createElement('figcaption'); cap.textContent = 'The baby-hair map (one channel): fine hairs for a hairline, a fringe line and the tips. The open end is at the top'; f.appendChild(cap); maps.appendChild(f); }
 { /* tinted proof: map A's colour value under each tint */
   const f = document.createElement('figure'), c = document.createElement('canvas'); c.width = 512; c.height = 512; const g = c.getContext('2d'), t = document.createElement('canvas'); t.width = t.height = 256; const tg = t.getContext('2d');
   tg.drawImage(SET.ia, 0, 0, 256, 256); const d = tg.getImageData(0, 0, 256, 256);

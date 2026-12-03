@@ -1,13 +1,37 @@
 # Guest hair at Carmina level: the design
 
-Fable, 3 Dec 2026, round 2 (the owner approved the direction: "fix the weak spots and draw the other cuts").
-For the Opus builder. Design only: nothing under `apps/web/` was changed. What changed in round 2 is in §0.
+Fable, 3 Dec 2026, round 3 (a third polish round before any build; round 2 drew every cut).
+For the Opus builder. Design only: nothing under `apps/web/` was changed. What changed in rounds 2 and 3 is in §0.
 
 **Approved-drawing candidate:** `build-sessions/seat-hair/fable/hair_carmina_prototype.html`
 (serve the repo root, e.g. `python3 -m http.server 8765`, then open
 `/build-sessions/seat-hair/fable/hair_carmina_prototype.html`). It is a candidate until the owner says OK.
 
-## 0 · What changed in round 2
+## 0 · What changed in round 3
+
+| Asked | What was done | Where |
+|---|---|---|
+| Hairline "comb teeth" on every cut | The row of teeth came from the alpha-tested body thinning at its root. Now the under layer starts **solid** on the hairline, and a new **wisp layer** leads up to it: a thin blended card with a soft shade and fine baby hairs drawn from a new one-channel map. No two hairs share a length or a gap; they are thinner than a body strand and fade in from nothing. The highlight is also quiet at the root, so a hairline or a part has no bright rim | `wisps`, `makeWispMap`, `fadeMaterial`, `ROOT_LEN`, the `hQuiet` line in `hairMaterial` |
+| The same for tips and the short cuts' back edge | Tip wisps past the ends of long cuts, bangs, fringes and crops; side wisps where a parted cut follows the hairline; the tops of Slick back, Short crop and Soft lifted fringe thin out over their last 14 % before the wisps | `tipWisp`, `sideWisp`, `feather` |
+| Long ends cut square | The hem is a soft U, lowest at the centre of the back (Long straight 0.5 U, Long layers 0.55 U, Half-up 0.5 U, Long waves 0.35 U, Bob 0.16 U shorter at the sides). The loose top layers thin over the last tenth; the sleek cuts' under layer still finishes together | `hemU` |
+| Long layers: a hard V step | Two layer sheets whose hems wander, are shortest by the face, and thin out over their last 60 %, always with the long sheet behind them | `'Long layers'` in `CUTS` |
+| Wolf cut: stacked steps; the room version outside 3 % | Four lengths; the longest is solid and reaches furthest forward so every shorter tier has hair behind it; each tier's hem wanders and thins out. The crown lift is now solved with a secant step (9 passes at most): room version **1.611** | `'Wolf cut'`, `buildCut` |
+| Half-up: the knot read as an eye | A small twisted bow: two loops of twisted rope either side of a wrap, and two short ends | `bowKnot` |
+| Side part: skin notch, a flap from the back | Redrawn as hair worn from a part 36 mm off centre: both sides run on round the back of the head and meet there. The long side arches up and over with a low quiff, never across the forehead; hairline roots lean under the part | `'Side part'`, `arch`, `quiff` in `wornDown` |
+| Men's cuts alike in the room | Short crop: a high fade, the top short and brushed forward, no part. Side part: a low taper, covered sides, a part and a quiff. Soft lifted fringe: no skin fade, sides over the top of the ear, a front 27 mm off the forehead leaning to one side. Waves and Layered curtains: a deeper part, looser broken ripples, hems that wander and thin out | `CUTS` |
+| Buzz: no direction, no sheen | Grown from the crown's whorl in a spiral, the grain shown strongly (stubble, not a flat shade), a clear front hairline, and a faint sheen along the growth | `taper` (`whorl`, `swirl`, `grain`), the sheen block in `fadeMaterial` |
+| Children | **Not done.** The child is the product's adult figure at 0.68 (`figs.ts`). A rounder head means a new figure, and finer hair means a second sculpt per cut (it would no longer share the adult's mesh). Neither is cheap, so the children's sheet is still the adult sculpt at child size | — |
+| Phone contact sheets: captions overlap | Each caption is held to its cell; the cut's name shows once per row with the view under it. The men's room line-up shows 5, 4 and 4 men a row on a phone | `draw`, `cells` |
+
+**Why a blended wisp layer, on a real phone GPU.** Alpha test alone gives one hard step per strand: teeth.
+Alpha-to-coverage needs MSAA, gives only as many alpha steps as there are samples (four on most phones), is off whenever
+the room renders to a target without MSAA, and it is what showed background through stacked layers in round 2. Blending
+is exact at any sample count. Its usual costs are kept small here: the wisp cards are a few hundred triangles of thin
+edge (a few thousand pixels of overdraw in a close-up), they write no depth and draw after all solid hair, they sit in
+the cut's existing blended mesh (**no extra draw**), and they exist **only in the close-up** (one guest, so nothing to
+sort against). The room's light versions have none; at that distance the root shade does the softening.
+
+## 0b · What changed in round 2
 
 | Weak spot in round 1 | What was done | Where |
 |---|---|---|
@@ -68,6 +92,9 @@ purpose: a square atlas gave too few pixels along the strand, and the tips broke
 
 - **Tip weighting.** Along a row, `VT(v) = v < 0.75 ? 0.6 v : 0.45 + 2.2 (v − 0.75)`. The last quarter of a strand gets
   55 % of the pixels, because that is where the detail is.
+- **The baby-hair map** (`hair_wisp_512.webp`, 512 × 256, one channel, 41 KB): 420 fine hairs in 26 loose tufts, each
+  starting at its own height and fading in; the open end is at the top. It tiles across 0.07 m of edge (`WISP_TILE`).
+  Loaded with the set. Drawn by `makeWispMap`.
 - **Scale.** One tile is 0.24 m of hair across (`TILE`). Fade sheets on row 3 use a third of that.
 - **Sampler.** Repeat across, clamp along, mipmaps, anisotropy up to 8, no colour space (data), `flipY` off.
 
@@ -118,14 +145,22 @@ Two materials. **Hair**: one `MeshPhysicalMaterial` per finish, patched in `onBe
   In the product the room already has an environment; use the room's own if it holds a bright soft source, else this one.
 - **Cover.** `threshold = (under 0.05 · middle 0.36 · top 0.66) + edge × 0.62`; `alpha = smoothstep(threshold ∓ w, cover)`.
   `cover = A.g`, plus on the under layer `0.62 × (1 − smoothstep(0.88, 0.95, v)) × (1 − edge)`:
-  solid down the strand's body, real tips in the last tenth, and **wisps at a hairline** (`edge` = 1 at the root of a
-  sheet that starts on the hairline, falling to 0 over `eRoot`).
+  solid down the strand's body and real tips in the last tenth. Round 3: at a hairline the under layer is solid from
+  its first millimetre; only the two loose layers thin there, over 4.5 mm (`ROOT_LEN`). A `feather: [from, amount]` on
+  a sheet raises the threshold toward the tip, so a layer's end thins out instead of stopping on a line.
 - **Edges: plain `alphaTest 0.5`, no alpha-to-coverage.** With alpha-to-coverage on, the background showed through as
   pale dashes wherever the three layers stacked (seen in the software renderer; not checked on a real GPU). The under
   layer alone is already the polished surface; the two upper layers only add loose strands.
 - **The fade** (`fadeMaterial`): `transparent`, `depthWrite` off, `roughness 0.82`, no highlight, drawn after the hair.
   `alpha = clamp(density × (0.88 + 0.26 × A.g), 0, 1)`; `colour = tint × mix(0.86, 1, A.r) × shade`. `density` is a
   vertex value the sheet sets (below).
+- **The wisp layer** (same blended material and mesh as the fade; `hairP.x` = 2 at a hairline, 3 at a tip):
+  `alpha = density × max(1.7 × wisp, shade)`, capped at 0.94, where `shade = 0.92 × smoothstep(0.46, 0.66, v)` at a
+  hairline (0 at a tip) and `v` runs from the open end to the body. Colour: tint × 0.81.
+- **Quiet roots.** Both strand highlights × `mix(0.3, 1, smoothstep(0, 0.2, v))`.
+- **Fade grain and sheen.** `hairP.x` in 0..1 on a fade is how much grain shows:
+  `alpha = density × mix(0.88 + 0.26 g, 0.52 + 0.95 g, grain)` (Buzz is 1). Sheen along the growth:
+  `mix(0.012, 0.05, grain) × (0.5 + 0.5 g) × sin(T, H)^14` per light.
 - **Stage.** ACES, sRGB, pixel ratio up to 2, the existing key light plus a rim (0.55) and a fill (0.3), as
   `carminaTheme` sets day and evening.
 
@@ -162,11 +197,13 @@ All of this is in the prototype: `makeHead`, `sheet`, `loft`, `coil`, `tube`, `h
   | `coil` | One rope coiled on itself | every bun, the Half-up knot |
   | `tube` (+ `hang`) | A rope along a hanging line that never enters the body; with `braid` it swings and swells like a plait | Ponytail and its band, Pigtails, the Braided crown's plait |
   | `bangs` | One more front sheet (two for curtain) | the bangs picks |
+  | `wisps` | Baby hairs along an edge, as a blended card of 3 quads a column: `root` (7.5 mm onto the skin, 6.5 mm over the body), `tip` (6 to 18 mm past the ends), `side` (along a parted cut's front strand, slanted into the comb). Close-up only | every sheet rooted on a hairline, every tip that shows |
+  | `bowKnot` | A lemniscate of twisted rope (72 mm wide), a wrap, two ends | Half-up |
 
 - **Waves** are sculpted in step: every strand swings on the same phase by height (amplitude 11 mm, wavelength 68 mm).
 - **The end curl** (`LONG_CURL`): the last 15 % of each long strand turns under through 2.3 rad, all strands together;
   the landing point is moved 20 mm off the body to leave it room. Long straight uses a small bevel (7 %, 0.9 rad).
-- **φ by construction.** For a cut worn down, the crown lift is solved (7 passes) until hair top to chin over temple
+- **φ by construction.** For a cut worn down, the crown lift is solved (a secant step, 9 passes at most, stopping within 0.5 mm) until hair top to chin over temple
   width is φ. Only hair on the head counts: a bun, a tail, a plait and a root shade are marked out (`HairBuf.k`).
 - **Children** are the same sculpt on the same figure at 0.68 (`CHILD`, as `figs.ts`), so every ratio holds.
 
@@ -174,39 +211,39 @@ All of this is in the prototype: `makeHead`, `sheet`, `loft`, `coil`, `tube`, `h
 
 | Cut | Close-up triangles | Room triangles | Sculpt time | Silhouette, close-up | Silhouette, room | Hairline (lowest hair at the centre front) | Lowest hair | Points over the face |
 |---|---|---|---|---|---|---|---|---|
-| Low bun | 12,080 | 724 | 41 ms | 1.616 | 1.612 | 0.85 U | 2.43 U | 0 |
-| Sleek low bun | 12,080 | 724 | 5 ms | 1.458 (worn flat, exempt) | exempt | 0.85 U | 2.43 U | 0 |
-| High bun | 12,848 | 740 | 35 ms | 1.616 | 1.614 | 0.85 U | 2.36 U | 0 |
-| Ponytail | 11,880 | 644 | 25 ms | 1.615 | 1.603 | 0.85 U | 2.36 U | 0 |
-| Long straight | 12,320 | 396 | 35 ms | 1.610 | 1.614 | 0.89 U | 6.88 U | 0 |
-| Long layers | 14,312 | 576 | 51 ms | 1.601 | 1.604 | 0.89 U | 6.46 U | 0 |
-| Long waves | 13,740 | 480 | 45 ms | 1.616 | 1.618 | 0.87 U | 6.64 U | 0 |
-| Wolf cut | 13,152 | 576 | 56 ms | 1.581 | 1.550 | 0.88 U | 4.15 U | 0 |
-| Bob | 11,960 | 432 | 56 ms | 1.613 | 1.608 | 0.88 U | 3.32 U | 0 |
-| Braided crown | 11,840 | 786 | 30 ms | 1.615 | 1.618 | 0.85 U | 2.36 U | 0 |
-| Pixie | 7,756 | 598 | 120 ms | 1.611 | 1.609 | 0.94 U | 2.37 U | 0 |
-| Half-up | 13,360 | 780 | 36 ms | 1.609 | 1.617 | 0.89 U | 6.45 U | 0 |
-| Pigtails | 11,112 | 540 | 25 ms | 1.610 | 1.616 | 0.88 U | 2.47 U | 0 |
-| Short crop | 6,520 | 640 | 62 ms | 1.618 | 1.618 | 0.86 U | 2.37 U | 0 |
-| Textured crop | 9,100 | 764 | 193 ms | 1.618 | 1.618 | 0.90 U | 2.37 U | 0 |
-| Side part | 5,820 | 628 | 20 ms | 1.618 | 1.618 | 0.87 U | 2.37 U | 0 |
-| Undercut fade | 6,160 | 568 | 3 ms | 1.681 (worn flat, exempt) | exempt | 0.86 U | 2.37 U | 0 |
-| Slick back | 6,160 | 568 | 3 ms | 1.578 (worn flat, exempt) | exempt | 0.86 U | 2.37 U | 0 |
-| Buzz | 2,304 | 576 | 1 ms | 1.601 (worn flat, exempt) | exempt | 0.88 U | 2.37 U | 0 |
-| Curly top | 11,140 | 758 | 176 ms | 1.618 | 1.618 | 0.88 U | 2.37 U | 0 |
-| Waves | 10,476 | 716 | 28 ms | 1.616 | 1.618 | 0.87 U | 2.37 U | 0 |
-| Man bun | 11,584 | 696 | 26 ms | 1.618 | 1.618 | 0.86 U | 2.36 U | 0 |
-| Curtain flow | 9,596 | 672 | 30 ms | 1.618 | 1.618 | 0.87 U | 2.37 U | 0 |
-| Layered curtains | 10,428 | 772 | 35 ms | 1.618 | 1.616 | 0.87 U | 2.37 U | 0 |
-| French crop | 6,880 | 460 | 17 ms | 1.588 (worn flat, exempt) | exempt | 1.08 U | 2.37 U | 0 |
-| Soft lifted fringe | 7,256 | 608 | 51 ms | 1.618 | 1.618 | 0.86 U | 2.37 U | 0 |
-| Long straight + Curtain bangs | 14,280 | 476 | 31 ms | 1.610 | 1.614 | 0.89 U | 6.88 U | 0 |
-| Bob + Blunt bangs | 13,880 | 496 | 33 ms | 1.613 | 1.608 | 1.50 U | 3.32 U | 0 |
-| Short crop + Textured fringe | 8,440 | 704 | 56 ms | 1.618 | 1.618 | 1.31 U | 2.37 U | 0 |
-| Short crop + Curtain fringe | 8,480 | 720 | 55 ms | 1.618 | 1.618 | 0.86 U | 2.37 U | 0 |
+| Low bun | 12,800 | 724 | 80 ms | 1.618 | 1.618 | 0.85 U | 2.43 U | 0 |
+| Sleek low bun | 12,800 | 724 | 6 ms | 1.458 (worn flat, exempt) | exempt | 0.85 U | 2.43 U | 0 |
+| High bun | 13,568 | 740 | 21 ms | 1.617 | 1.615 | 0.85 U | 2.36 U | 0 |
+| Ponytail | 12,600 | 644 | 22 ms | 1.617 | 1.606 | 0.85 U | 2.36 U | 0 |
+| Long straight | 13,160 | 396 | 34 ms | 1.617 | 1.618 | 0.89 U | 6.88 U | 0 |
+| Long layers | 14,964 | 576 | 89 ms | 1.604 | 1.619 | 0.89 U | 6.46 U | 0 |
+| Long waves | 14,574 | 480 | 38 ms | 1.618 | 1.615 | 0.87 U | 6.64 U | 0 |
+| Wolf cut | 14,504 | 588 | 98 ms | 1.593 | 1.611 | 0.88 U | 4.19 U | 0 |
+| Bob | 12,824 | 432 | 36 ms | 1.617 | 1.621 | 0.88 U | 3.32 U | 0 |
+| Braided crown | 12,512 | 786 | 25 ms | 1.618 | 1.619 | 0.85 U | 2.36 U | 0 |
+| Pixie | 8,392 | 598 | 95 ms | 1.616 | 1.616 | 0.94 U | 2.37 U | 0 |
+| Half-up | 14,188 | 780 | 34 ms | 1.617 | 1.618 | 0.89 U | 6.45 U | 0 |
+| Pigtails | 11,688 | 540 | 22 ms | 1.616 | 1.617 | 0.88 U | 2.47 U | 0 |
+| Short crop | 7,552 | 644 | 47 ms | 1.619 | 1.618 | 0.87 U | 2.37 U | 0 |
+| Textured crop | 10,072 | 764 | 79 ms | 1.618 | 1.619 | 0.90 U | 2.37 U | 0 |
+| Side part | 11,042 | 696 | 12 ms | 1.616 | 1.617 | 0.87 U | 2.37 U | 0 |
+| Undercut fade | 6,712 | 568 | 7 ms | 1.681 (worn flat, exempt) | exempt | 0.86 U | 2.37 U | 0 |
+| Slick back | 6,712 | 568 | 4 ms | 1.578 (worn flat, exempt) | exempt | 0.86 U | 2.37 U | 0 |
+| Buzz | 2,832 | 768 | 4 ms | 1.590 (worn flat, exempt) | exempt | 0.88 U | 2.37 U | 0 |
+| Curly top | 11,824 | 758 | 60 ms | 1.618 | 1.618 | 0.88 U | 2.37 U | 0 |
+| Waves | 12,864 | 744 | 18 ms | 1.618 | 1.618 | 0.87 U | 2.37 U | 0 |
+| Man bun | 12,256 | 696 | 16 ms | 1.618 | 1.619 | 0.86 U | 2.36 U | 0 |
+| Curtain flow | 10,304 | 672 | 21 ms | 1.618 | 1.617 | 0.87 U | 2.37 U | 0 |
+| Layered curtains | 12,384 | 884 | 16 ms | 1.615 | 1.618 | 0.88 U | 2.37 U | 0 |
+| French crop | 7,312 | 460 | 23 ms | 1.588 (worn flat, exempt) | exempt | 1.08 U | 2.37 U | 0 |
+| Soft lifted fringe | 8,528 | 608 | 21 ms | 1.618 | 1.616 | 0.87 U | 2.37 U | 0 |
+| Long straight + Curtain bangs | 15,288 | 476 | 38 ms | 1.617 | 1.618 | 0.89 U | 6.88 U | 0 |
+| Bob + Blunt bangs | 14,936 | 496 | 43 ms | 1.617 | 1.621 | 1.50 U | 3.32 U | 0 |
+| Short crop + Textured fringe | 9,664 | 708 | 44 ms | 1.619 | 1.618 | 1.27 U | 2.37 U | 0 |
+| Short crop + Curtain fringe | 9,680 | 724 | 33 ms | 1.619 | 1.618 | 0.87 U | 2.37 U | 0 |
 
-- Close-up limit stays **under 16,000** triangles a cut: the largest is Long layers at 14,312; with bangs, Long straight at 14,280.
-- **The room, 96 guests, all 25 adult cuts: 61,174 hair triangles, 637 a guest on average, 45 draws** (one per cut, plus
+- Re-measured in round 3 (the wisp cards are counted). Close-up stays **under 16,000** triangles a cut: the largest is Long layers at 14,964; with bangs, Long straight at 15,288.
+- **The room, 96 guests, all 25 adult cuts: 62,842 hair triangles, 655 a guest on average, 45 draws** (one per cut, plus
   one per cut that has a fade). Today's shells are about 700 to 1,400 a guest.
 - Times are from headless Chromium on a software renderer's host CPU. Not measured on a phone.
 - "Hairline" is the lowest hair at the centre front. For a swept or back-combed cut it reads 0.85 to 0.87 U because the
@@ -235,38 +272,39 @@ Lengths are in U below the crown. "φ" = the crown lift is solved; "flat" = worn
 | Sleek low bun | `swept` + `coil` | Flat to the head from the whole hairline; a tight polished coil at 2.3 U, 2.2 turns | 0 · glass | flat |
 | High bun | `swept` + `coil` | Everything drawn up to the crown (15° behind the top); a tall coil, 46 mm | 0 · glass | φ |
 | Ponytail | `swept` + `tube` + band | Swept to 60° behind the top; one rope falling to 5.3 U, tapering; a thin band at the tie | 0 · glass | φ |
-| Long straight | `wornDown` | Centre part, glass fall behind the shoulders to 6.9 U, ends bevelled under | 0 · glass | φ |
-| Long layers | `wornDown` × 2 | Centre part, to 6.8 U; a second sheet over it ending 4.2 to 4.9 U with a full curl under | 1 · soft | φ |
+| Long straight | `wornDown` | Centre part, glass fall behind the shoulders to 6.9 U at the centre of the back, the hem a soft U (6.4 U at the sides), fine tips, ends bevelled under | 0 · glass | φ |
+| Long layers | `wornDown` × 3 | Centre part, to 6.8 U (a soft U); two layers over it to about 6.0 and 5.1 U at the back, shorter by the face, their hems wandering and thinning out | 1 · soft | φ |
 | Long waves | `wornDown` | Deep side part (30 mm), waves in step, the heavy side forward over the shoulder, to 7 U, ends rolled under | 1 · soft | φ |
-| Wolf cut | `wornDown` × 3 | Three tiers, each shorter and fuller: 4.15 U, 3.2 U, 2.35 U; ends flick out | 1, 1, 2 · soft | φ |
-| Bob | `wornDown` | Centre part, glass fall to 3.3 U, a small bell, ends turned under | 0 · glass | φ |
+| Wolf cut | `wornDown` × 4 | A shag: 4.15 U (solid), then 3.45, 2.8 and 2.2 U, each hem wandering and thinning out, ends flicking out a little | 1, 1, 1, 2 · soft | φ |
+| Bob | `wornDown` | Centre part, glass fall to 3.3 U at the back (3.14 U at the sides), a small bell, ends turned under | 0 · glass | φ |
 | Braided crown | `swept` + `tube` (braid) | Soft sweep tucked low at the back; one plait round the head like a band, 40° at the front to 58° at the back | 1 · soft | φ |
 | Pixie | `crownComb` + `taper` | Grown from the crown, the front swept 34° to one side, sides to the ear, a soft nape fade | 1 · soft | φ |
-| Half-up | `wornDown` + sweep + `coil` | Long fall to 6.8 U; the top drawn back off the face to a small knot 48° behind the top | 1 · soft | φ |
+| Half-up | `wornDown` + sweep + `bowKnot` | Long fall to 6.8 U (a soft U); the top drawn back off the face and tied in a small twisted bow 48° behind the top | 1 · soft | φ |
 | Pigtails (girls) | `wornDown` to two ties + `tube` × 2 | Centre part from forehead to nape; each side combed to a tie behind the ear at 2.2 U; two tails to 4.7 U | 1 · soft | φ |
 
 ### Men (`SEAT_HAIRS.m`, and the boys' list `mc`)
 
 | Name | Pieces | The look | Row · finish | Silhouette |
 |---|---|---|---|---|
-| Short crop | `backComb` + `crownComb` + `taper` | Short, brushed up off the forehead and 18° to one side; a mid fade | 1 · groomed | φ |
+| Short crop | `crownComb` + `hairlineRoots` + `taper` | Short all over, brushed forward from the crown with no part, the front 5.5 mm off the forehead; a high fade | 1 · groomed | φ |
 | Textured crop | `crownComb` × 2 + `taper` | Forward and piecey, a second lifted tier, small bumps (3 mm); a higher fade; matt | 2 · matte | φ |
-| Side part | two sheets from a part + `taper` | Part 36 mm off centre; the long side across and back, lifted at the front; the short side straight down | 1 · groomed | φ |
+| Side part | `wornDown` from a side part + `hairlineRoots` + `taper` | Part 36 mm off centre; the long side arches up and over with a 7 mm quiff; the short side straight down; both meet round the back; a low taper | 1 · groomed | φ |
 | Undercut fade | `backComb` + `taper` | A skin fade that is nearly gone by half way down; a long top lying back with a clean step at its edge | 1 · groomed | flat |
 | Slick back | `backComb` + `taper` | From the front hairline up and back, 15 mm of lift at the front, polished | 0 · glass | flat |
-| Buzz | `taper` only | Stubble: one even grain over the whole scalp at 80 % density, thinning at the hairline and down the sides | 3 · fade | flat |
+| Buzz | `taper` (whorl) | Stubble grown from the crown's whorl in a spiral, 86 % density, a clear front hairline, thinning down the sides, a faint sheen | 3 · fade | flat |
 | Curly top | `crownComb` + `taper` | A full top with curl bumps (7.5 mm), a high fade; matt | 2 · matte | φ |
-| Waves | `wornDown` + `taper` | Medium hair off a low side part, set in level ripples (3.2 mm), sides to 1.75 to 2.15 U | 1 · soft | φ |
+| Waves | `wornDown` + `taper` | Medium hair off a low side part (24 mm) with an 8 mm part valley, loose broken ripples (3.6 mm), a wandering hem at 1.7 to 2.1 U that thins out | 1 · soft | φ |
 | Man bun | `swept` + `coil` | Soft sweep to a small knot 44° behind the top | 1 · groomed | φ |
 | Curtain flow | `wornDown` + fringe + `taper` | Centre part; the front lifts 17 mm and falls to the cheekbone; sides to 1.95 to 2.3 U | 1 · soft | φ |
-| Layered curtains | as Curtain flow + a top tier | Shorter curtains (fringe to 1.6 U, sides to 2.1 U) under a second lifted tier | 1, 2 · soft | φ |
+| Layered curtains | as Curtain flow + two tiers | Shorter curtains (fringe to 1.6 U, sides to 2.1 U), a 9 mm part valley, two shorter tiers whose hems wander and thin out | 1, 1, 2 · soft | φ |
 | French crop | `crownComb` + `taper` | Everything forward to one blunt line at 1.08 U; a hard fade | 0 · groomed | flat |
-| Soft lifted fringe | `backComb` + `crownComb` + `taper` | The front lifts 22 mm and falls 34° to one side; fuller sides, a low fade | 1 · soft | φ |
+| Soft lifted fringe | `backComb` + `crownComb` + `taper` | The front lifts 27 mm and falls 36° to one side; sides over the top of the ear, no skin fade | 1 · soft | φ |
 
 **How the men's cuts differ at the room's distance** (`shot_room_distance_mens_cuts_…jpg`): bare sides (Undercut, Buzz,
 French crop) against covered ears (Waves, the curtains); a knot (Man bun); a straight fringe line (French crop) against
 an open forehead (Slick back, Short crop, Side part); matt and bumpy (Textured crop, Curly top) against polished
-(Slick back). Short crop, Side part and Soft lifted fringe are the closest three: they differ by part and lift only.
+(Slick back). Round 3 pulled the closest three apart: Short crop is the lowest and shows the most skin at the sides;
+Side part has covered sides, a part and a taller, darker top; Soft lifted fringe is the fullest, with the tall front.
 
 **Bangs picks** (`SEAT_BANGS`, `bangs()`), shown on Long straight, Bob and Short crop:
 
@@ -274,7 +312,7 @@ an open forehead (Slick back, Short crop, Side part); matt and bumpy (Textured c
 |---|---|---|
 | Curtain bangs (women) | Two sheets from the centre part, lifting 13 mm, falling out to the cheekbone | 1.62 U near the centre to 2.3 U at the temple |
 | Blunt bangs (women) | One sheet from 0.5 U behind the hairline, ±46°, lying 5 mm off the forehead | 1.5 U |
-| Textured fringe (men) | As blunt, ±38°, textured row, uneven | 1.3 U ± 0.15 |
+| Textured fringe (men) | As blunt, ±38°, soft row, its end thinning out piece by piece | 1.3 U ± 0.1 |
 | Curtain fringe (men) | As curtain bangs, shorter | 1.4 U to 1.72 U |
 
 A cut in `SEAT_HAIR_OWN_FRINGE` never takes a second fringe (the prototype's bangs control says so and offers none).
@@ -283,7 +321,7 @@ A cut in `SEAT_HAIR_OWN_FRINGE` never takes a second fringe (the prototype's ban
 
 1. **φ silhouette.** Hair top to chin over temple width is φ within 3 % for every cut worn down. The sleek cuts worn
    flat and the tops over a fade stay exempt, as in `hair.test.ts`. Measured: every φ cut is within 3 % close-up; in
-   the room's light version **Wolf cut is 1.550 (4.2 % under)**, all others within 3 %.
+   the room's light version too (round 3: Wolf cut 1.593 close-up, 1.611 in the room).
 2. **Hairline 0.882 U** below the crown at the centre for women; men 0.90 U at the peak, within today's tolerances.
 3. **Lengths on thirds lines.** Bob 3.3 U, long 6.8 to 7 U, fringes on their lines.
 4. **Face clear.** Nothing over the face inside the temples below the fringe line (or 1.2 U with no fringe).
@@ -300,7 +338,7 @@ A cut in `SEAT_HAIR_OWN_FRINGE` never takes a second fringe (the prototype's ban
 | File | Extend | Retire |
 |---|---|---|
 | `lib/seat-plan-carmina/hair-cards.ts` | Keep `lookHairStrips` (name, cache per figure + cut + fringe, `ready`/`grow`, `frame`, `colour`) and `hairStripMeshes`. Replace what `grow` returns: the sculpted sheets (attributes `position · normal · hairUV · hairT · hairP`, where `hairP` = layer (+0.5 on a neat sheet), edge, shade, v; on a fade `hairP.y` is the density). A cut returns two meshes: hair, and its fade when it has one. `HAIR_STRIP_GUIDES` becomes the recipe table (§6): part offset, lengths in U, lifts, row, finish. Plain alpha test, no alpha-to-coverage (§3). | `growHairStrips` (random roots, per-strip ribbons, the grid-counted `hairOcc`), the per-strip strand drawing in `makeHairStripMaterial`, `hairSeed`, `hairOcc`. |
-| `lib/seat-plan-carmina/materials.ts` | Add the hair set loader, one material per finish and the one blended fade material (§3). The fade draws after the hair (`renderOrder`). `stubble` can stay for a fallback. | `hair` (the 16-lock procedural shader) and `hairBase` once the room draws the light sheets. `CARMINA_COLOUR.hairSheen` goes with them. |
+| `lib/seat-plan-carmina/materials.ts` | Add the hair set loader (the two maps and the baby-hair map), one material per finish and the one blended material for fade, root shade and wisps (§3). The fade draws after the hair (`renderOrder`). `stubble` can stay for a fallback. | `hair` (the 16-lock procedural shader) and `hairBase` once the room draws the light sheets. `CARMINA_COLOUR.hairSheen` goes with them. |
 | `lib/seat-plan-carmina/figs.ts` | `HAIR_STYLES` maps each name to its recipe's room mesh. `buildCarminaCrowd` picks the finish material by cut. | The `ball`, `drape`, `torus`, `pony` shapes for hair, and the `HCAP` fringe caps, once every cut is sculpted. |
 | Bake (`specs prototypes/carmina_seat_plan_3d_2026-12-02/bake/outfits.mjs`) | Bake the room meshes from the same recipes into `hairCap` (add `uv`, `hairT`, `hairP`), and store the scalp map (72 × 37 radii, about 2.7 KB a figure) in `prop` so the browser does not re-measure. | `bakeHairCap` and its `t` tips once nothing reads them. |
 | `hair.test.ts`, `hair-cards.test.ts` | Same rules, measured on the new meshes: φ, hairline, thirds, face clear, one fringe, budgets (close-up under 16,000; room under 700), finite values, same every time. Add: the under layer covers the scalp; every `SEAT_HAIRS` name has a recipe. | The strip-shadow test (rule 4) and "strands end at the bun" in their current form. |
@@ -314,45 +352,40 @@ shell and strips. No new migration, no new table, no new page.
 | File | What |
 |---|---|
 | `hair_carmina_prototype.html` | The drawing candidate: all 26 cuts (women, men, girls, boys), the bangs picks, 6 colours, Carmina / Today / side by side, close-up / the room, day / evening, and six contact sheets (`?sheet=women`, `men`, `children`, `bangs`, `colours`, `menroom`) |
-| `make_hair_textures.cjs` | Writes the hair set |
-| `textures/` | The hair set (see §2), regenerated in round 2 (the soft row changed) |
-| `vendor/` | three.js 0.184.0 (the product's version). `RoomEnvironment.js` is no longer used |
-| `sheet_women_every_cut_front_three_quarters_back.jpg` | 12 women's cuts × 3 views |
-| `sheet_men_every_cut_front_three_quarters_back.jpg` | 13 men's cuts × 3 views |
-| `sheet_children_every_cut_front_three_quarters_back.jpg` | 7 girls' and 5 boys' cuts × 3 views, at child size |
+| `make_hair_textures.cjs` | Writes the hair set and the baby-hair map |
+| `textures/` | The hair set (§2, unchanged in round 3) and `hair_wisp_512.webp` (new) |
+| `vendor/` | three.js 0.184.0 (the product's version). `RoomEnvironment.js` is not used |
+| `sheet_women_…`, `sheet_men_…`, `sheet_children_every_cut_front_three_quarters_back.jpg` | Every cut × 3 views |
 | `sheet_bangs_picks.jpg` | No bangs and each pick, women and men, front and three-quarters |
 | `shot_colours_one_set_six_tints.jpg` | One set, six colours, four cuts |
 | `shot_room_distance_mens_cuts_side_by_side_today_vs_carmina.jpg` | The 13 men's cuts in their light versions at the room's distance, facing and turned away, today and Carmina |
 | `shot_desktop_day_room_today_vs_carmina.jpg`, `shot_desktop_evening_room_carmina.jpg` | The room, 96 guests, 25 cuts |
-| `before_after_taper_fade.jpg`, `before_after_mens_hairline.jpg`, `before_after_wave_ends.jpg` | Round 1 beside round 2 for the three fixed weak spots (round 1 re-rendered from the committed file) |
-| `before_after_women_every_cut_today_vs_carmina.jpg`, `before_after_men_every_cut_today_vs_carmina.jpg` | Today's shipped room shell beside the new hair, every cut, drawn live in the same stage |
+| `before_after_hairline_teeth.jpg`, `before_after_long_ends.jpg`, `before_after_wolf_cut.jpg`, `before_after_side_part.jpg` | Round 2 beside round 3 (round 2 re-rendered from the committed file) |
+| `before_after_women_every_cut_today_vs_carmina.jpg`, `before_after_men_every_cut_today_vs_carmina.jpg` | Today's shipped room shell beside the new hair, every cut |
 | `shot_desktop_day_long_waves.jpg`, `shot_desktop_evening_sleek_low_bun.jpg`, `shot_desktop_day_side_by_side_side_part.jpg` | Desktop page, day and evening |
-| `shot_phone375_*.jpg` | 375 px wide: day, evening, side by side, the room, a sheet |
+| `shot_phone375_*.jpg` | 375 px wide: day and evening close-ups, side by side, the room, the women's and men's sheets, the men's room line-up |
 
 ## 10 · Not verified, and known weak points
 
 - **Not seen on a real phone or a real GPU.** Every shot is headless Chromium on a software renderer. Frame rate,
-  memory, blending order of the fade against other transparent things in the room, and how plain alpha-tested edges
-  look without alpha-to-coverage on a phone are unknown. The alpha-to-coverage fault was seen only in this renderer.
-- **Side part** is the weakest men's cut close up: a small notch shows where the part meets the forehead, and from the
-  back its top reads a little like a separate piece over the fade.
-- **Hairline wisps are alpha-tested**, so close up they are crisp teeth, not soft hairs. The root shade softens them;
-  a second soft pass would do more.
-- **Wolf cut** is the weakest women's cut: three tiers read as steps from the back, and its room version misses φ by 4.2 %.
-- **Textured fringe** (men's bangs) is ragged rather than piecey. **Pixie** and **French crop** read a little like a
-  cap from the front.
-- **Buzz** is an even dark grain: it shows no direction of growth and no highlight.
-- **The fade has no light of its own beyond diffuse**, so on black hair it is darker than the hair above it.
-- **In the room's light version** a few thin light slivers still show where a top sheet's edge meets the fade
-  (Side part, seen at 3× zoom). The bright patch on the back of Slick back at distance is its highlight, not a gap.
-- **Slick back, Undercut fade, Short crop** end their top in an uneven line at the back of the head.
-- **Long hair has no strands over the shoulder** except Long waves' heavy side; Long straight, Long layers and Half-up
-  all fall behind the shoulders.
-- **Children** are the adult sculpt at 0.68. No child-specific proportion was drawn.
-- **"Today" in the prototype is the room shell only** (the shipped caps and shapes with a copy of the shipped `hair`
-  shader). Today's close-up strips are not re-rendered live.
-- **The phone contact sheets' captions overlap** at 375 px (three cells across). The sheets are made for desktop.
+  memory, and how the blended fade and wisps order against other transparent things in the room are unknown.
+- **The baby hairs are subtle.** At the sheet's size the hairline reads as a soft edge; the single hairs show only in a
+  close-up. They are one length class (about 7 mm); there are no longer loose strands at the temples.
+- **Wolf cut** is still the weakest women's cut: the back reads as streaky layers rather than cut steps, but it is not
+  yet a convincing shag, and the neck hem is ragged.
+- **Side part** has no skin notch by the measure (face clear, hairline 0.87 U), but from the front the hairline roots
+  under the quiff show as a darker, rougher patch beside the long side, and the part is a groove, not a clean line.
+- **Long layers** blend, but the layer ends look stringy close up (alpha-tested strands thinning out).
+- **Bob**: a few light flecks at the hem's front corners, where the loose layers thin over the neck.
+- **Waves (men)** has more movement but its front is lumpy; **Layered curtains** is ragged at the nape.
+- **Men in the room**: Short crop, Side part and Soft lifted fringe now differ in side skin, height and fullness, but
+  at the room's distance a part line itself is not visible on Side part.
+- **Buzz**'s lighter streaks run the full length from whorl to hairline; real stubble is shorter-grained.
+- **Children are still the adult sculpt at 0.68** (§0). No child head, hairline or finer hair was drawn.
+- **Textured fringe** is piecey now but thin. **Pixie** and **French crop** still read a little like a cap.
+- **The fade has no light of its own beyond diffuse and the faint sheen**, so on black hair it is darker than the hair above.
+- **Long hair has no strands over the shoulder** except Long waves' heavy side.
+- **"Today" in the prototype is the room shell only.** Today's close-up strips are not re-rendered live.
 - **The room in the prototype has no chairs or tables**, and all women and all men wear one outfit each.
-- **The drawn texture set is a stand-in** for a photographed or Substance set (§2). The studio is code-made, not a
-  photographed softbox.
+- **The drawn texture set is a stand-in** for a photographed or Substance set (§2). The studio is code-made.
 - The guards in §7 were measured by the prototype's own `measure()`, not by the repo's tests. No repo test was run.

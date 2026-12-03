@@ -1,5 +1,5 @@
 /**
- * Writes the hair set (the two maps, both sizes) into ./textures/ as PNG (lossless master) and WebP (what the page loads).
+ * Writes the hair set (the two maps, both sizes, and the baby-hair map) into ./textures/ as PNG (lossless master) and WebP (what the page loads).
  * The maps are DRAWN, strand by strand, by `makeHairSet` in hair_carmina_prototype.html: nothing is downloaded, and no
  * reference photo is used. Deterministic (seeded): running it again writes the same files.
  *
@@ -27,5 +27,8 @@ const path = require('node:path');
       console.log(path.basename(file), `${set.w}x${set.h}`, `${Math.round(fs.statSync(file).size / 1024)} KB`);
     }
   }
+  /* the baby-hair map: one channel, one size (512 x 256) */
+  const wisp = await p.evaluate(() => { const c = window.__makeWispMap(); return { png: c.toDataURL('image/png'), webp: c.toDataURL('image/webp', 0.92), w: c.width, h: c.height }; });
+  for (const ext of ['png', 'webp']) { const file = path.join(out, `hair_wisp_512.${ext}`); fs.writeFileSync(file, Buffer.from(wisp[ext].split(',')[1], 'base64')); console.log(path.basename(file), `${wisp.w}x${wisp.h}`, `${Math.round(fs.statSync(file).size / 1024)} KB`); }
   await b.close();
 })();

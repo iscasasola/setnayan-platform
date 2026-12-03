@@ -134,7 +134,8 @@ export function capHeightPx(font: OtFont, fontSize: number): number {
 
 /**
  * A glyph's commands → SVG path data, written here rather than with
- * opentype's `toPathData(2)`. The ONE safe writer: the print engine and the photo mark's server painter both use it.
+ * opentype's `toPathData(2)`. The ONE safe writer: the print engine, the supplier prints and the photo mark's server
+ * painter all use it. `decimals` is 2 by default; a drawing set at tiny units (the supplier prints) asks for 3.
  *
  * 🪤 MEASURED 2026-09-25: `toPathData(2)` emits "NaN" for some glyphs at some
  * positions (Cardo "m" at x = 27.75, 6.4 pt — the commands themselves are all
@@ -143,8 +144,9 @@ export function capHeightPx(font: OtFont, fontSize: number): number {
  * here drops the glyph rather than the card.
  */
 type Cmd = { type: string; x?: number; y?: number; x1?: number; y1?: number; x2?: number; y2?: number };
-export function pathData(commands: readonly Cmd[]): string {
-  const r = (v: number | undefined) => (typeof v === 'number' && Number.isFinite(v) ? String(Math.round(v * 100) / 100) : null);
+export function pathData(commands: readonly Cmd[], decimals = 2): string {
+  const k = 10 ** decimals;
+  const r = (v: number | undefined) => (typeof v === 'number' && Number.isFinite(v) ? String(Math.round(v * k) / k) : null);
   const out: string[] = [];
   for (const c of commands) {
     let seg: Array<string | null>;

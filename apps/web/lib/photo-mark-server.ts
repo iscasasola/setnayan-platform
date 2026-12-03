@@ -308,24 +308,26 @@ export function ghostSilhouette(rgba: Uint8Array, w: number, h: number): Uint8Ar
   for (let y = 1; y < h - 1; y += 1) edge.push(at(0, y), at(w - 1, y));
   const clear = edge.filter((i) => rgba[i + 3]! < 200).length;
   const useAlpha = clear * 2 > edge.length;
-  const bg = [0, 0, 0];
+  let r = 0;
+  let g = 0;
+  let b = 0;
   let seen = 0;
   if (!useAlpha) {
     for (const i of edge) {
       if (rgba[i + 3]! < 200) continue;
-      bg[0] += rgba[i]!;
-      bg[1] += rgba[i + 1]!;
-      bg[2] += rgba[i + 2]!;
+      r += rgba[i]!;
+      g += rgba[i + 1]!;
+      b += rgba[i + 2]!;
       seen += 1;
     }
-    for (let k = 0; k < 3; k += 1) bg[k] = seen ? bg[k]! / seen : 255;
   }
+  const bg = seen ? [r / seen, g / seen, b / seen] as const : ([255, 255, 255] as const);
   const out = new Uint8Array(w * h * 4);
   for (let i = 0; i < rgba.length; i += 4) {
     const a = rgba[i + 3]! / 255;
     let keep = a;
     if (!useAlpha) {
-      const dist = Math.hypot(rgba[i]! - bg[0]!, rgba[i + 1]! - bg[1]!, rgba[i + 2]! - bg[2]!) / 441.7;
+      const dist = Math.hypot(rgba[i]! - bg[0], rgba[i + 1]! - bg[1], rgba[i + 2]! - bg[2]) / 441.7;
       const t = Math.min(1, Math.max(0, (dist - 0.06) / 0.28));
       keep = t * t * (3 - 2 * t) * a;
     }

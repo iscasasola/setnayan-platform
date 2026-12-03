@@ -156,14 +156,20 @@ test('(6) chat_group_leave admits a guest only once THEIR OWN guest membership o
 });
 
 
-test('(4) a fresh reply that is not a no un-hides the membership bound to that seat', () => {
+test('(4) a fresh reply that is not a no un-hides the membership bound to that seat, and its group chats', () => {
   const src = read('app/[slug]/actions.ts');
   const at = src.indexOf('BACK THROUGH THE INVITATION LINK');
   assert.ok(at > 0);
-  const block = src.slice(at, at + 1000);
+  const block = src.slice(at, src.indexOf('Smart seat-plan Phase 5', at));
   assert.match(block, /if \(!replyLocked && status !== 'declined'\)/);
   assert.match(block, /\.update\(\{ hidden_at: null \}\)/);
   assert.match(block, /\.eq\('guest_id', guestId\)/);
+  // …and their role and made group chats come back: only the accounts of the membership just un-hidden, only this
+  // event's role/made groups, only rows the leave stamped.
+  assert.match(block, /\.not\('hidden_at', 'is', null\)\s*\.select\('user_id'\)/);
+  assert.match(block, /\.eq\('event_id', eventId\)\s*\.eq\('kind', 'group'\)\s*\.in\('group_kind', \['role', 'made'\]\)/);
+  assert.match(block, /\.update\(\{ left_at: null, left_note: null, joined_at:/);
+  assert.match(block, /\.in\('thread_id', threadIds\)\s*\.in\('user_id', returning\)\s*\.not\('left_at', 'is', null\)/);
 });
 
 test('(5) the drawn words', () => {

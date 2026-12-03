@@ -714,14 +714,39 @@ export async function submitRsvp(
   // 🚪 BACK THROUGH THE INVITATION LINK (owner 3 Dec 2026, "Leave this event": *"Your invitation link brings you
   // back"*). A guest who left hid this event from their Home (`event_members.hidden_at`, `leaveEvent`); a fresh answer
   // that is not a no brings it back. Only the membership bound to THIS seat, and only a hidden one.
+  // It brings back their ROLE and MADE group chats too (owner 4 Dec, "Yes, add it"): the leave stamped `left_at` on
+  // their own `chat_thread_members` rows, and a guest has no other way to leave a group (`chat_group_leave` admits a
+  // guest only once their membership is hidden), so clearing those stamps undoes exactly that leave. General needs
+  // nothing: it follows the attending reply.
   if (!replyLocked && status !== 'declined') {
-    const { error: unhideErr } = await admin
+    const { data: back, error: unhideErr } = await admin
       .from('event_members')
       .update({ hidden_at: null })
       .eq('event_id', eventId)
       .eq('guest_id', guestId)
-      .not('hidden_at', 'is', null);
+      .not('hidden_at', 'is', null)
+      .select('user_id');
     if (unhideErr) logQueryError('submitRsvp (un-hide on a fresh reply)', unhideErr, { event_id: eventId }, 'graceful_degrade');
+    const returning = ((back ?? []) as { user_id: string | null }[]).map((r) => r.user_id).filter((u): u is string => Boolean(u));
+    if (returning.length > 0) {
+      const { data: groups, error: groupsErr } = await admin
+        .from('chat_threads')
+        .select('thread_id')
+        .eq('event_id', eventId)
+        .eq('kind', 'group')
+        .in('group_kind', ['role', 'made']);
+      if (groupsErr) logQueryError('submitRsvp (groups to rejoin)', groupsErr, { event_id: eventId }, 'graceful_degrade');
+      const threadIds = ((groups ?? []) as { thread_id: string }[]).map((g) => g.thread_id);
+      if (threadIds.length > 0) {
+        const { error: rejoinErr } = await admin
+          .from('chat_thread_members')
+          .update({ left_at: null, left_note: null, joined_at: new Date().toISOString() })
+          .in('thread_id', threadIds)
+          .in('user_id', returning)
+          .not('left_at', 'is', null);
+        if (rejoinErr) logQueryError('submitRsvp (rejoin group chats)', rejoinErr, { event_id: eventId }, 'graceful_degrade');
+      }
+    }
   }
 
   // Smart seat-plan Phase 5 (gap G2): a guest confirming from their own invite

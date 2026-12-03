@@ -17,6 +17,6 @@ The owner approved the drawing "as is" on 3 Dec (specs `prototypes/event_hub_exi
 - **Guard:** `lib/leave-event.test.ts`, which also holds the note's no-policy, no-grant table and its one pinned reader and the `chat_group_leave` arm.
 - **Debt down:** the auto-surface leave now reads its write error. One line was removed from `lib/supabase-unread-error.baseline.txt`.
 - **No new notice type, no email.**
-- **Not done:** coming back through the invitation link does not re-enter the role or made groups the guest left; a host adds them back.
+  - Coming back through the invitation link also puts them back in the role and made groups they left (`submitRsvp` clears their own `left_at` stamps on that event's role and made groups). No "joined" line is posted.
 
 SPEC IMPACT: None. It builds the APPROVED drawing, including the two drawn answers the owner cleared for schema on 4 Dec.

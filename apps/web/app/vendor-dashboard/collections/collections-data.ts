@@ -287,7 +287,8 @@ export async function loadCollectionsData(
     logQueryError('VendorCollections.papicFlag', err, { vendorId }, 'graceful_degrade');
     return false;
   });
-  // The event albums' photos, signed on the media bucket (the album page's own signer), at most one panel's worth each.
+  // The event albums' photos, signed on the media bucket (the album page's own signer) — every one since 3 Dec 2026
+  // (`ALBUM_OPEN_MAX` no longer caps): the opened album draws them all on the Memories grid, loading as they scroll in.
   const albumUrlsRead = albumsRead.then(async (a) => {
     if (!a) return null;
     const perEvent = new Map<string, number>();

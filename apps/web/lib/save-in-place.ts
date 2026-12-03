@@ -18,7 +18,30 @@
  */
 
 /** `note` — a landed save that still has something to say ("2 not coming were left as they were"). */
-export type StayResult = { ok: true; note?: string } | { ok: false; error: string };
+export type StayResult = { ok: true; note?: string; picked?: PickedAnswer } | { ok: false; error: string };
+
+/**
+ * ✋ A MANY-PHOTO PRESS'S ANSWER (long-press select, owner 3 Dec 2026): an action that takes `back=select` answers
+ * instead of redirecting — the ids it really changed, the ones not found on this event, the ones that failed — and the
+ * door hands that through so the bar's one toast says what happened ("6 deleted · 2 kept"), never a guess.
+ */
+export type PickedAnswer = { done: string[]; missing: number; failed: number };
+
+/** What a door's action RETURNED, read as a select answer — or null when it is anything else. */
+export function pickedAnswerOf(out: unknown): StayResult | null {
+  if (!out || typeof out !== 'object' || !('ok' in out)) return null;
+  const o = out as { ok: unknown; done?: unknown; missing?: unknown; failed?: unknown; error?: unknown };
+  if (o.ok === false) return { ok: false, error: typeof o.error === 'string' && o.error ? o.error : COULD_NOT_SAVE };
+  if (o.ok !== true || !Array.isArray(o.done)) return null;
+  return {
+    ok: true,
+    picked: {
+      done: o.done.filter((x): x is string => typeof x === 'string'),
+      missing: typeof o.missing === 'number' ? o.missing : 0,
+      failed: typeof o.failed === 'number' ? o.failed : 0,
+    },
+  };
+}
 
 /** How one area reads its own redirect: its refusal words, and the screens a press may stay on. */
 export type StayWords = {

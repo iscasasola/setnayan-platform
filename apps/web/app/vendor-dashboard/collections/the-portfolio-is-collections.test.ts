@@ -81,10 +81,12 @@ test('3 · sections: › opens, ˅ folds on the house motion; rails sit on equal
   assert.match(LIST, /<Fold anchor="gallery-media"/, 'Add photos (the shipped gallery editors) is gone');
 });
 
-test('4 · an opened collection: the one panel, a two-line name, a FULL-BLEED 3-column grid; a photo opens the viewer on it', () => {
+test('4 · an opened collection: the one panel, a two-line name, the FULL-BLEED Memories grid; a photo opens the viewer on it', () => {
   assert.match(GROUPS, /<BodyPanel\b[^>]*titleLines=\{2\} bleed>/, 'the opened collection is not the full-bleed panel with a two-line name');
-  assert.match(GROUPS, /className="grid grid-cols-3 gap-\[2px\]" data-collection-grid="" data-bleed=""/, 'the grid is not 3 columns, 2-px gaps, full-bleed');
-  assert.match(GROUPS, /<button type="button" onClick=\{\(\) => setShowAt\(i\)\}/, 'a tapped photo does not open on that photo');
+  // 3 Dec 2026 (long-press select): the grid IS the Memories grid (`memories-grid.tsx`), full-bleed in the panel.
+  assert.match(GROUPS, /<MemoriesGridFrame zoom=\{zoom\} bleed\b/, 'the grid is not the shared Memories grid, full-bleed');
+  assert.match(GROUPS, /className=\{MEMORIES_GRID_CLASS\} data-collection-grid="" data-bleed=""/, 'the album is not drawn on the Memories grid');
+  assert.match(GROUPS, /<GridTile[\s\S]{0,200}?onOpen=\{\(\) => setShowAt\(i\)\}/, 'a tapped photo does not open on that photo');
   assert.match(GROUPS, /<PhotoViewer\s+photo=\{\{ src: photos\.urls\[at\]!, kind: 'photo' \}\}\s+at=\{at\}/, 'a tapped photo does not open the shared viewer on that photo');
   assert.match(PANEL, /titleLines === 2 \? 'line-clamp-2' : 'truncate'/, 'the panel cannot wrap a long name to two lines');
   assert.match(PANEL, /\$\{bleed \? '' : 'px-4 pt-3'\}/, 'the panel cannot run its body edge to edge');

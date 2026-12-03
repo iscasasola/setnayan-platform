@@ -5,7 +5,7 @@ import { lockRequestStateOf } from '@/lib/lock-request-state';
 import type { ThreadLockHandshake } from '@/lib/lock-freeze-copy';
 import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/vendor-funnel';
 import { categoriesForTile, homeTileForRow } from '@/lib/shortlist-taxonomy';
-import { WEDDING_TILE_LABEL } from '@/lib/taxonomy';
+import { getTaxonomy } from '@/lib/taxonomy-db';
 import { formatDayKeyLabel } from '@/lib/build-date-window';
 import type { CategoryBooked } from '@/lib/book-both';
 
@@ -114,7 +114,7 @@ async function readCategoryBooked(
   if (!tile) return null;
   const categories = categoriesForTile(tile);
   if (categories.length === 0) return null;
-  const [others, event] = await Promise.all([
+  const [others, event, taxonomy] = await Promise.all([
     client
       .from('event_vendors')
       .select('vendor_id, vendor_name, category, category_key')
@@ -125,6 +125,8 @@ async function readCategoryBooked(
       .is('archived_at', null)
       .neq('vendor_id', row.vendor_id as string),
     client.from('events').select('event_date, event_date_precision').eq('event_id', eventId).maybeSingle(),
+    // The category's name as My list prints it — the live taxonomy, never a hand-kept copy.
+    getTaxonomy(),
   ]);
   if (others.error) {
     console.error('[thread-lock-handshake] category read failed', others.error);
@@ -139,5 +141,5 @@ async function readCategoryBooked(
   // A day only when one is committed — a month-only plan has no "Jun 12" to name (the vendors page's own rule).
   const ev = event.error ? null : (event.data as { event_date: string | null; event_date_precision: string | null } | null);
   const day = ev?.event_date && (ev.event_date_precision ?? 'day') === 'day' ? formatDayKeyLabel(ev.event_date.slice(0, 10)) : null;
-  return { categoryLabel: WEDDING_TILE_LABEL[tile] ?? tile, bookedNames: names, dateLabel: day };
+  return { categoryLabel: taxonomy.tileLabel[tile] ?? tile, bookedNames: names, dateLabel: day };
 }

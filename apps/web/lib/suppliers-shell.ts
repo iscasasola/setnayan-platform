@@ -3,7 +3,7 @@
  * page (owner 2026-10-07; corpus `SUPPLIERS_HANDOFF_2026-10-07_fable.md` PR1;
  * prototype `prototypes/suppliers_page_2026-10-07_fable.html`).
  *
- * The screen has the Maker's shape: one switch — Find · My list (3 Dec 2026; Builds from ⚙) —
+ * The screen has the Maker's shape: one switch — Find · My list (3 Dec 2026; Builds retired into My list's Sets) —
  * over ONE body that swaps. Everything here can be decided without a
  * DOM, so it is unit-tested (`suppliers-shell.test.ts`) and the shell
  * (`services-takeover.tsx`), the page and the tests cannot disagree.
@@ -44,7 +44,7 @@ export const SUPPLIERS_MODE_LABEL: Record<SuppliersMode, string> = {
 /**
  * Each mode's own bus key — what a press on its segment dispatches over `goToBuildTab`, and what `?tab=` mirrors.
  * The KEYS stay the shipped ones so every old address keeps landing: `shortlist` is Find, `budget` (the booked
- * suppliers and their payments) is My list, where the Booked row now lives; `build` and `compare` open Builds.
+ * suppliers and their payments) is My list, where the Booked row now lives; `build` and `compare` open My list too.
  */
 export const SUPPLIERS_MODE_TAB: Record<SuppliersMode, BudgetBuildTab> = {
   find: 'shortlist',

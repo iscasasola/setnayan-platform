@@ -44,7 +44,7 @@ test('the compare screens\' money uses equal-width figures', () => {
 
 test('a missing price is stated, never an empty space', () => {
   const lib = stripComments(readFileSync(join(WEB, 'lib/sets.ts'), 'utf8'));
-  assert.match(lib, /const price = r\.costPhp == null \? 'No price yet' : formatPhp\(r\.costPhp\);/);
+  assert.match(lib, /const price = r\.costPhp == null \? 'No price yet' : `\$\{from \? 'from ' : ''\}\$\{formatPhp\(r\.costPhp\)\}`;/);
   const cmp = stripComments(readFileSync(join(WEB, 'lib/category-compare.ts'), 'utf8'));
   assert.match(cmp, /: \{ words: COMPARE_WORDS\.noPrice, from: true \}/);
 });

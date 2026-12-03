@@ -12,6 +12,7 @@
  */
 
 import { formatPhp } from './php';
+import { formatCount } from './format-number';
 import { lowestTotalIds, twinOf, type BuildCard, type BuildView } from './suppliers-build';
 
 export const SETS_WORDS = {
@@ -52,7 +53,7 @@ export function setMoneyWords(card: Pick<BuildCard, 'totalPhp' | 'unpriced' | 'r
 /** "5 of 5 categories · ₱180,000" — the S11 row's second line. */
 export function setLineOf(card: Pick<BuildCard, 'rows' | 'totalPhp' | 'unpriced'>): string {
   const { filled, total } = setFilledOf(card);
-  return `${filled} of ${total} categories · ${setMoneyWords(card)}`;
+  return `${formatCount(filled)} of ${formatCount(total)} categories · ${setMoneyWords(card)}`;
 }
 
 export type SetRow = {

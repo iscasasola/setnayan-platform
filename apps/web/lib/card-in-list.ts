@@ -20,6 +20,7 @@ import { depositNeedsAction, depositStepHref, type DepositStep } from './deposit
 import type { LockRequestState } from './lock-request-state';
 import { askAwareLineOf, listStateOf, quoteOf, type ListState } from './my-list';
 import { routes } from './routes';
+import { formatCount } from './format-number';
 import type { SupplierStanding } from './supplier-standing';
 
 export const CARD_LIST_WORDS = {
@@ -79,7 +80,7 @@ export type CardInList =
     };
 
 export function compareWords(others: number, label: string): string {
-  return `Compare with ${others} other${others === 1 ? '' : 's'} in ${label}`;
+  return `Compare with ${formatCount(others)} other${others === 1 ? '' : 's'} in ${label}`;
 }
 
 export function cardInListOf(f: CardInListFacts): CardInList {

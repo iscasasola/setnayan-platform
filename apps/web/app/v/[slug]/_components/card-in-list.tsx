@@ -27,7 +27,7 @@ export const CARD_LIST_UNREAD = 'Couldn’t read your list';
 
 type Toast = { tone: 'ok' | 'bad'; words: string; retry?: () => void };
 
-function useCardWrites(shopName: string) {
+function useCardWrites() {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [toast, setToast] = useState<Toast | null>(null);
@@ -41,6 +41,7 @@ function useCardWrites(shopName: string) {
       }
       if (done) {
         setToast({ tone: 'ok', words: ok });
+        // one-render: keep (no-revalidate) — the writes revalidate the couple's Suppliers page, never this shop page; this redraws the card's box.
         router.refresh();
       } else setToast({ tone: 'bad', words: bad, retry: () => run(write, ok, bad) });
     });
@@ -49,11 +50,11 @@ function useCardWrites(shopName: string) {
       {toast.words}
     </PeekToast>
   ) : null;
-  return { pending, run, toastNode, shopName };
+  return { pending, run, toastNode };
 }
 
 export function CardListBox({ view, eventId }: { view: CardInList | 'unread'; eventId: string }) {
-  const { pending, run, toastNode } = useCardWrites('');
+  const { pending, run, toastNode } = useCardWrites();
   if (view === 'unread') {
     return (
       <p className="mx-4 my-3 rounded-[var(--m-r-14)] bg-frame px-3 py-2 text-sn-sm text-ink/70" data-card-in-list="unread">
@@ -151,7 +152,7 @@ export function CardListMain({
   /** Close the card, so the page's Inquire pop-up opens over the page (the shipped "Choose this service" press). */
   onAsk: () => void;
 }) {
-  const { pending, run, toastNode } = useCardWrites(shopName);
+  const { pending, run, toastNode } = useCardWrites();
   const ask = (main: boolean) =>
     canAsk ? (
       <a

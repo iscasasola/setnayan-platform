@@ -56,21 +56,21 @@ export function LockDealButton({
         id="book-both-h"
         title="Book both?"
         data="book-both"
-        foot={
-          // Book both posts the SAME lock form; Not now only closes — nothing is written, the quote stays in the chat.
-          <form action={lockDeal}>
-            {fields}
-            <SheetFoot>
-              <ActionButton tone="neutral" quiet label={BOOK_BOTH_WORDS.notNow} icon={X} onClick={() => setAsking(false)} />
-              <ActionButton tone="brand" main type="submit" icon={Lock} label={ask.confirm} />
-            </SheetFoot>
-          </form>
-        }
+        foot={null}
       >
         <p className="text-sn-base font-semibold text-ink" data-book-both-title="">
           {ask.title}
         </p>
         <p className="text-sn-base text-ink/70">{ask.line}</p>
+        {/* Book both posts the SAME lock form; Not now only closes — nothing is written, the quote stays in the chat.
+            In the body, as Sets' answers are: the sheet pins a body's foot to its edges. */}
+        <form action={lockDeal}>
+          {fields}
+          <SheetFoot>
+            <ActionButton tone="neutral" quiet label={BOOK_BOTH_WORDS.notNow} icon={X} onClick={() => setAsking(false)} />
+            <ActionButton tone="brand" main type="submit" icon={Lock} label={ask.confirm} />
+          </SheetFoot>
+        </form>
       </ScheduleSheet>
     </>
   );

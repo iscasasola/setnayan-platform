@@ -177,7 +177,7 @@ test('2 · money is never kept — a peso figure or a data-money part never reac
     ['app/dashboard/[eventId]/_components/event-dashboard.tsx', /key="budget"[\s\S]{0,200}?data-money=""/],
     ['app/dashboard/[eventId]/_components/event-dashboard.tsx', /data-money=\{group\.id === 'pay'/],
     ['app/dashboard/[eventId]/details/page.tsx', /data-money=\{k === 'budget' \|\| k === 'purchases'/],
-    ['app/dashboard/[eventId]/vendors/_components/services-takeover.tsx', /data-money=\{tab === 'budget' \|\| tab === 'compare'/],
+    ['app/dashboard/[eventId]/vendors/_components/services-takeover.tsx', /aria-label="My list" data-money=""/],
     ['app/dashboard/[eventId]/schedule/_components/preparation-agenda.tsx', /data-money=\{displaySourceFor\(item\) === 'payment'/],
   ];
   for (const [file, re] of marked) assert.match(read(file), re, `${file} marks its money part`);

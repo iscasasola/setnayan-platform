@@ -19,6 +19,7 @@
  * failed says "Couldn't read", never a blank that looks like "none".
  */
 import { formatPhp } from './php';
+import { formatCount } from './format-number';
 import { replyTimeBadgeLabel } from './vendor-reply-time';
 import type { DateFit } from './calendar-truth';
 import type { ListRow } from './my-list';
@@ -108,7 +109,7 @@ export function compareColumnOf(row: ListRow, quotePhp: number | null, facts: Co
           ? { words: COMPARE_WORDS.notSet, tone: 'quiet' as const }
           : { words: COMPARE_WORDS.none, tone: 'quiet' as const };
   const rating =
-    f.rating != null && (f.reviewCount ?? 0) > 0 ? `★${f.rating.toFixed(1)} · ${f.reviewCount}` : f.reviewCount === 0 ? COMPARE_WORDS.noReviews : COMPARE_WORDS.none;
+    f.rating != null && (f.reviewCount ?? 0) > 0 ? `★${f.rating.toFixed(1)} · ${formatCount(f.reviewCount ?? 0)}` : f.reviewCount === 0 ? COMPARE_WORDS.noReviews : COMPARE_WORDS.none;
   const replies =
     f.replies === 'unread'
       ? COMPARE_WORDS.unread
@@ -142,7 +143,7 @@ export function compareColumnOf(row: ListRow, quotePhp: number | null, facts: Co
 
 /** "2 of 4 · swipe for more" — how many sit side by side of how many there are. */
 export function compareCountLine(shown: number, total: number): string {
-  return total > shown ? `${shown} of ${total} · swipe for more` : `${total} side by side`;
+  return total > shown ? `${formatCount(shown)} of ${formatCount(total)} · swipe for more` : `${formatCount(total)} side by side`;
 }
 
 /** Compare needs two to compare. */

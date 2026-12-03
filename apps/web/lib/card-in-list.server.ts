@@ -7,7 +7,7 @@ import { isBookedStatus } from '@/lib/booked-status';
 import { lockRequestStateOf } from '@/lib/lock-request-state';
 import { isLockHandshakeEnabled } from '@/lib/lock-handshake-flag';
 import { categoriesForTile, homeTileForRow } from '@/lib/shortlist-taxonomy';
-import { WEDDING_TILE_LABEL } from '@/lib/taxonomy';
+import { getTaxonomy } from '@/lib/taxonomy-db';
 import { planGroupForCategory } from '@/lib/wedding-plan-groups';
 import type { VendorCategory } from '@/lib/vendors';
 import type { CardInListFacts } from '@/lib/card-in-list';
@@ -68,7 +68,7 @@ export async function readCardInList(
   const planGroupId = planGroupForCategory(raw.category as VendorCategory);
   const categories = tile ? categoriesForTile(tile) : [];
 
-  const [standings, starRes, othersRes] = await Promise.all([
+  const [standings, starRes, othersRes, taxonomy] = await Promise.all([
     thread
       ? buildBenchStandings({
           supabase,
@@ -90,6 +90,8 @@ export async function readCardInList(
           .is('archived_at', null)
           .neq('vendor_id', raw.vendor_id)
       : Promise.resolve(null),
+    // The category's name as My list prints it — the live taxonomy, never a hand-kept copy.
+    getTaxonomy(),
   ]);
   const others =
     othersRes && !othersRes.error
@@ -110,7 +112,7 @@ export async function readCardInList(
     },
     standing: standings?.get(raw.vendor_id) ?? null,
     depositStep,
-    category: tile ? { tile, label: WEDDING_TILE_LABEL[tile as keyof typeof WEDDING_TILE_LABEL] ?? tile, others } : null,
+    category: tile ? { tile, label: taxonomy.tileLabel[tile] ?? tile, others } : null,
     starOn: starRes != null && !starRes.error && (starRes.data ?? []).length > 0,
   };
 }

@@ -169,6 +169,7 @@ import {
   chairBackDeg,
   TABLE_TYPE_CATALOG,
   TABLE_TYPE_LABEL,
+  TABLE_SHAPE_WORD,
   shapeHintFor,
   tableGeometry,
   rowGeometry,
@@ -1197,7 +1198,15 @@ export function SeatingEditor({
   // declared here, fed into the hook, then refreshed by the effect after the
   // presence peer list resolves below — breaking the lock↔presence data cycle.
   const [liveHolderHeartbeatAt, setLiveHolderHeartbeatAt] = useState<string | null>(null);
-  const lock = useSeatingLock(eventId, me.name, liveHolderHeartbeatAt);
+  /* 🗑 Table deletes waiting out their Undo window still need the lock: written before it is given back (Done, leaving). */
+  const heldDeleteFlushes = useRef<Set<() => Promise<void>>>(new Set());
+  const lock = useSeatingLock(eventId, me.name, liveHolderHeartbeatAt, {
+    beforeRelease: () => {
+      const waiting = [...heldDeleteFlushes.current];
+      heldDeleteFlushes.current.clear();
+      return Promise.all(waiting.map((flush) => flush()));
+    },
+  });
   /* 🧪 The lab's stand-ins for the floor's four writes (null in the app — `seat-floor-writes.ts`). With them the lab
      edits its fixture floor in memory, so it holds Edit without a lock. */
   const floorWrites = useSeatFloorWrites();
@@ -1741,7 +1750,7 @@ export function SeatingEditor({
         }
         return next;
       });
-    deleteWithUndo({
+    const { flush } = deleteWithUndo({
       label: `${label} deleted`,
       hide: () => hold(true),
       restore: () => hold(false),
@@ -1760,6 +1769,8 @@ export function SeatingEditor({
       },
       failed: `Couldn’t delete ${label}. It’s back — try again.`,
     });
+    // A flush after the write (or an Undo) is a no-op — `deleteWithUndo` runs each once.
+    heldDeleteFlushes.current.add(flush);
   };
   const removeTable = (tableId: string) =>
     removeTables([tableId], shownNames.get(tableId) ?? 'The table');
@@ -5989,7 +6000,7 @@ export function SeatingEditor({
                             {formatCount(filled)}/{formatCount(cap)} {cap === 1 ? 'seat' : 'seats'} ·{' '}
                             {u.members.length > 1
                               ? `${u.members.length} tables joined`
-                              : TABLE_TYPE_LABEL[u.lead.table_type]}
+                              : TABLE_SHAPE_WORD[u.lead.table_type]}
                           </>
                         )}
                       </span>
@@ -7427,7 +7438,7 @@ export function SeatingEditor({
         tables: tables.map((t) => ({
           id: t.table_id,
           label: nameOf(t),
-          shape: TABLE_TYPE_LABEL[t.table_type],
+          shape: TABLE_SHAPE_WORD[t.table_type],
           seated: seatedAt(t.table_id),
           seats: effectiveCapacity(t.capacity, t.removed_seats),
         })),
@@ -8239,7 +8250,9 @@ export function SeatingEditor({
           const removed = removedSeatSet(m.removed_seats, m.capacity);
           return occupantsFor(m).flatMap((g, i) => (removed.has(i) ? [] : [{ tableId: m.table_id, seat: i, guest: g ? faceOf(g) : null }]));
         });
-        return { key: u.key, label: u.label, seated: seats.filter((x) => x.guest).length, capacity: seats.length, seats, vip: u.members.some((m) => m.is_vip === true), kindLine: tableKindCardLine(u.lead) };
+        // The name the table SHOWS (`nameOf`, its auto name) — the side list and 2D say "Barkada", so its card and sheet do
+        // too, not the stored "Table 2" (walkthrough PR #8695, 3 Dec). A joined set keeps its set's name.
+        return { key: u.key, label: u.members.length > 1 ? u.label : nameOf(u.lead), seated: seats.filter((x) => x.guest).length, capacity: seats.length, seats, vip: u.members.some((m) => m.is_vip === true), kindLine: tableKindCardLine(u.lead) };
       })
     : [];
   /* ✋ A guest let go on a seat row, or "To seat" (`planSeatDrop`, the ONE answer the drag and "tap · move" share): the
@@ -8606,7 +8619,7 @@ export function SeatingEditor({
           onPick={(k) => {
             if (canEdit) changeStyle(m, k as TableType);
           }}
-          buttonText={TABLE_TYPE_LABEL[m.table_type]}
+          buttonText={TABLE_SHAPE_WORD[m.table_type]}
           dataAttr="data-seat-list-type"
           compact
           className="shrink-0 border border-ink/15"
@@ -11184,7 +11197,7 @@ export function SeatingEditor({
                             <span className="block text-xs text-ink/70">
                               {u.members.length > 1
                                 ? `${u.members.length} tables joined`
-                                : TABLE_TYPE_LABEL[u.lead.table_type]}
+                                : TABLE_SHAPE_WORD[u.lead.table_type]}
                             </span>
                           </span>
                           <Badge tone={full ? 'ok' : 'quiet'}>

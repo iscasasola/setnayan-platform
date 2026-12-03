@@ -253,8 +253,10 @@ export function planSeatAll(units: readonly (readonly string[])[], bins: readonl
   return { byTable: room.filter((b) => b.units.length > 0).map(({ tableId, units: us }) => ({ tableId, units: us })), seated, need, left };
 }
 
-/** The button's words: "Seat all 6 here", or — when not everyone fits — "Seat 4 of 6 here". */
-export function seatAllButtonWords(seated: number, need: number, fmt: (n: number) => string = String): string {
+/** The button's words: "Seat all 6 here", or — when not everyone fits — "Seat 4 of 6 here". When nobody fits it says
+ *  why ("This table is full" · "Not enough seats here"), never "Seat 0 of 1 here" (walkthrough PR #8695, 3 Dec). */
+export function seatAllButtonWords(seated: number, need: number, fmt: (n: number) => string = String, free?: number): string {
+  if (seated === 0 && need > 0) return free === 0 ? 'This table is full' : 'Not enough seats here';
   return seated >= need ? `Seat all ${fmt(need)} here` : `Seat ${fmt(seated)} of ${fmt(need)} here`;
 }
 

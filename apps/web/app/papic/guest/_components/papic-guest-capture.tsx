@@ -1390,7 +1390,7 @@ export function PapicGuestCapture({
         }
       } else {
         try {
-          const res = await fetch('/api/papic/guest-tag', {
+          const res = await fetch(`/api/papic/guest-tag?event=${encodeURIComponent(eventId)}`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ captureId: lastCaptureId, scanned: raw }),
@@ -1442,7 +1442,7 @@ export function PapicGuestCapture({
         setTagNotice(r.already ? `${names[0] ?? 'They’re'} already tagged.` : null);
       }
     },
-    [lastCaptureId, seat],
+    [lastCaptureId, seat, eventId],
   );
 
   // Decode loop — runs only while the tag sheet is open, on the EXISTING rear
@@ -1511,7 +1511,7 @@ export function PapicGuestCapture({
     setKwentoPhase('story_sending');
     setKwentoError(null);
     try {
-      const res = await fetch('/api/papic/kwento', {
+      const res = await fetch(`/api/papic/kwento?event=${encodeURIComponent(eventId)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

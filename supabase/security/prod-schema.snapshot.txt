@@ -7,10 +7,10 @@
 # migrations in [ledger] below and asserts the result matches [columns]
 # AND that the same columns are NOT NULL on both sides ([notnull]).
 #
-# ledger: 2059
+# ledger: 2061
 # tables: 562
-# columns: 6779
-# notnull: 4077
+# columns: 6780
+# notnull: 4078
 [ledger]
 20260512000000
 20260513000000
@@ -2071,6 +2071,8 @@
 20271374645024
 20271375469234
 20271376087425
+20271376322130
+20271376533578
 [columns]
 account_deletion_requests.admin_note
 account_deletion_requests.created_at
@@ -3810,6 +3812,7 @@ event_tables.qr_published_at
 event_tables.qr_token
 event_tables.removed_seats
 event_tables.rotation_deg
+event_tables.serpentine_sides
 event_tables.sort_order
 event_tables.table_id
 event_tables.table_kind
@@ -9925,6 +9928,7 @@ event_tables.public_id
 event_tables.qr_token
 event_tables.removed_seats
 event_tables.rotation_deg
+event_tables.serpentine_sides
 event_tables.sort_order
 event_tables.table_id
 event_tables.table_kind

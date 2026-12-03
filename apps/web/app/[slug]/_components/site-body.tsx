@@ -2920,12 +2920,7 @@ export async function SiteBody({
             role: guest.role ?? null,
             dressCodeConfig: event.dress_code_config ?? null,
             palette: resolveDisplayPalette(sanitizeRolePalette(event.role_palette)),
-            person: {
-              name_prefix: (guest as { name_prefix?: string | null }).name_prefix ?? null,
-              display_name: (guest as { display_name?: string | null }).display_name ?? null,
-              gender: (guest as { gender?: string | null }).gender ?? null,
-              attire: (guest as { attire?: unknown }).attire,
-            },
+            person: { ...guestNamePartsOf(guest), attire: guestAttireOf(guest) },
           })
         : null;
     const lookDoor = seatLookPlace ? (

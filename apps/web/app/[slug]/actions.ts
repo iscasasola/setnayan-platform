@@ -57,6 +57,7 @@ import { resolveDisplayPalette } from '@/lib/room-palette';
 import { sanitizeSeatLook, seatLookToStored, type SeatLook } from '@/lib/seat-plan-look';
 import { seatLookPlaceOfGuest } from '@/lib/seat-plan-look-of-guest';
 import { ENTOURAGE_COLUMNS } from '@/lib/entourage';
+import { guestNamePartsOf } from '@/lib/attire-rows';
 import { holdsARole } from '@/lib/guest-proxy';
 import { resolveRsvpAsk } from '@/lib/rsvp-ask';
 import { REPLY_WINDOW_EVENT_COLUMNS } from '@/lib/reply-window';
@@ -2006,7 +2007,7 @@ export async function saveMySeatLook(eventId: string, picked: unknown): Promise<
       .maybeSingle(),
     admin.from('events').select('dress_code_config, role_palette').eq('event_id', eventId).maybeSingle(),
   ]);
-  const g = guestRes.data as { role?: GuestRole | null; name_prefix?: string | null; display_name?: string | null; gender?: string | null; attire?: unknown } | null;
+  const g = guestRes.data as ({ role?: GuestRole | null; attire?: unknown } & Parameters<typeof guestNamePartsOf>[0]) | null;
   const ev = eventRes.data as { dress_code_config?: unknown; role_palette?: unknown } | null;
   if (guestRes.error || eventRes.error || !g || !ev) {
     return { ok: false, message: 'We couldn’t reach your invitation just now. Please try again.' };
@@ -2015,7 +2016,7 @@ export async function saveMySeatLook(eventId: string, picked: unknown): Promise<
     role: g.role ?? null,
     dressCodeConfig: ev.dress_code_config ?? null,
     palette: resolveDisplayPalette(sanitizeRolePalette(ev.role_palette)),
-    person: { name_prefix: g.name_prefix ?? null, display_name: g.display_name ?? null, gender: g.gender ?? null, attire: g.attire },
+    person: { ...guestNamePartsOf(g), attire: g.attire },
   });
   const look = { ...sanitizeSeatLook(picked, place.role, place.code), picked: true };
   const { error } = await admin

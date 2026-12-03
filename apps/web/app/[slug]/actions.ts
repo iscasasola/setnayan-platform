@@ -58,7 +58,8 @@ import { sanitizeSeatLook, seatLookToStored, type SeatLook } from '@/lib/seat-pl
 import { seatLookPlaceOfGuest } from '@/lib/seat-plan-look-of-guest';
 import { ENTOURAGE_COLUMNS } from '@/lib/entourage';
 import { guestNamePartsOf } from '@/lib/attire-rows';
-import { holdsARole } from '@/lib/guest-proxy';
+import { effectiveRoleOf, holdsARole } from '@/lib/guest-proxy';
+import { readGuestStandIn } from '@/lib/guest-proxy.server';
 import { resolveRsvpAsk } from '@/lib/rsvp-ask';
 import { REPLY_WINDOW_EVENT_COLUMNS } from '@/lib/reply-window';
 import { replyWindowOfRow } from '@/lib/reply-window.server';
@@ -1998,7 +1999,7 @@ export async function saveMySeatLook(eventId: string, picked: unknown): Promise<
     return { ok: false, message: 'Open this from your own invitation link to choose your look.' };
   }
   const admin = createAdminClient();
-  const [guestRes, eventRes] = await Promise.all([
+  const [guestRes, eventRes, standIn] = await Promise.all([
     admin
       .from('guests')
       .select(`${ENTOURAGE_COLUMNS}, gender, attire`)
@@ -2006,6 +2007,9 @@ export async function saveMySeatLook(eventId: string, picked: unknown): Promise<
       .eq('event_id', eventId)
       .maybeSingle(),
     admin.from('events').select('dress_code_config, role_palette').eq('event_id', eventId).maybeSingle(),
+    // 🧍 A guest standing in for a role holder picks within THAT role's dress code (the hub offers it so): the same
+    // reading as their invitation. A refused read is null — they pick as themselves.
+    readGuestStandIn(admin, eventId, { guest_id: session.guest_id }),
   ]);
   const g = guestRes.data as ({ role?: GuestRole | null; attire?: unknown } & Parameters<typeof guestNamePartsOf>[0]) | null;
   const ev = eventRes.data as { dress_code_config?: unknown; role_palette?: unknown } | null;
@@ -2013,7 +2017,7 @@ export async function saveMySeatLook(eventId: string, picked: unknown): Promise<
     return { ok: false, message: 'We couldn’t reach your invitation just now. Please try again.' };
   }
   const place = seatLookPlaceOfGuest({
-    role: g.role ?? null,
+    role: effectiveRoleOf({ role: g.role ?? 'guest', extra_roles: [] }, standIn.standingInFor),
     dressCodeConfig: ev.dress_code_config ?? null,
     palette: resolveDisplayPalette(sanitizeRolePalette(ev.role_palette)),
     person: { ...guestNamePartsOf(g), attire: g.attire },

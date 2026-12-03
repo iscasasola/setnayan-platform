@@ -792,11 +792,11 @@ export async function SiteBody({
   // Crew"). Read once per request (cached loader), graceful: an unreadable
   // value is the usual words. Handed to every widget that names a reader's role.
   // 🪑👗 …and, for a guest, their own saved seat look (`guests.seat_look`) for Me's "Choose your look" — read beside the
-  // role names (one round trip). Its own query (`fetchSeatLooks`): a refusal only means their role's default look.
-  const [roleNames, savedSeatLooks] = await Promise.all([
-    loadEventRoleNames(createAdminClient(), event.event_id),
-    SEAT_MANNEQUIN_READY && identity.kind === 'guest' ? fetchSeatLooks(createAdminClient(), event.event_id, identity.guest.guest_id) : Promise.resolve(null),
-  ]);
+  // role names (started first, so the two run together). Its own query (`fetchSeatLooks`): a refusal only means their role's default look.
+  const seatLooksRead =
+    SEAT_MANNEQUIN_READY && identity.kind === 'guest' ? fetchSeatLooks(createAdminClient(), event.event_id, identity.guest.guest_id) : null;
+  const roleNames = await loadEventRoleNames(createAdminClient(), event.event_id);
+  const savedSeatLooks = seatLooksRead ? await seatLooksRead : null;
   // 🔤 THE EVENT'S NAME STYLE (owner 2026-09-30) — the Place card prints the
   // guest's name in it. Read only where a guest's own page is drawn (the one
   // tree with a Place card); graceful: unreadable is Full.
@@ -2910,14 +2910,15 @@ export async function SiteBody({
     /* 🪑👗 CHOOSE YOUR LOOK (seat plan step E, approved drawing v8) — this guest's look in the 3D seat plan, on Me
        under What to wear, by the same gate as the four parts (a guest on the list, List only · Guests reply; never the
        Maker's canvas). Its role and dress code come from the one place the room and the save read
-       (`seatLookPlaceOfGuest`), from this guest's own row, so what they pick here is what the room draws. */
+       (`seatLookPlaceOfGuest`), from this guest's own row, so what they pick here is what the room draws. A stand-in
+       picks within the role they stand in for (`dressRole`), as the save does. */
     // ⏸ Not drawn while the mannequin is not ready (`SEAT_MANNEQUIN_READY`, owner 2026-12-03): the sheet previews it.
     const seatLookPlace =
       SEAT_MANNEQUIN_READY && pageStage === 'rsvp' && tabsOn && !isMakerCanvas &&
       readGuestsGetIn(event.rsvp_ask_config) === 'list' &&
       readerIsListed({ kind: 'guest', entrySource: (guest as { entry_source?: string | null }).entry_source ?? null })
         ? seatLookPlaceOfGuest({
-            role: guest.role ?? null,
+            role: dressRole,
             dressCodeConfig: event.dress_code_config ?? null,
             palette: resolveDisplayPalette(sanitizeRolePalette(event.role_palette)),
             person: { ...guestNamePartsOf(guest), attire: guestAttireOf(guest) },

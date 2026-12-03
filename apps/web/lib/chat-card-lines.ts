@@ -281,6 +281,22 @@ export function isGownDesign(body: string | null | undefined): boolean {
   return (body ?? '').startsWith(GOWN_DESIGN_HEAD_WORDS);
 }
 
+/** The shop's "Ask for a gown design" invite — the SAME words as `GOWN_INVITE_BODY` (lib/gown-maker.ts, pinned). */
+export const GOWN_INVITE_WORDS = '👗 Design your gown with us';
+
+/** Is this message the shop's Gown Maker invite? (Its card: "Design your gown with us" · Design your gown.) */
+export function isGownInvite(body: string | null | undefined): boolean {
+  return (body ?? '').startsWith(GOWN_INVITE_WORDS);
+}
+
+/** The head of a look the shop shared by QR — the SAME words as `GOWN_LOOK_HEAD` (lib/gown-maker.ts, pinned). */
+export const GOWN_LOOK_HEAD_WORDS = '👗 Gown design for you · ';
+
+/** Is this message a look the shop shared (the card's "From the shop" face)? */
+export function isGownLook(body: string | null | undefined): boolean {
+  return (body ?? '').startsWith(GOWN_LOOK_HEAD_WORDS);
+}
+
 /**
  * Where a message's cake design block starts (the index of its head line), or -1 when the message carries none. The
  * words before it are the couple's own lead-in, which stays a bubble; the block itself is drawn as the design card.

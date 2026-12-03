@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { ErrorState } from '@/app/_components/states/error-state';
 import { GOWN_SCENES, GOWN_STAGE_VIGNETTE, type GownSceneId } from '@/lib/gown/scenes';
-import { gownStillColour, gownStillLayers } from '@/lib/gown/still';
+import { GownSketch } from './gown-sketch';
 import type { GownConfig } from '@/lib/gown-config';
 import type { GownFigureProps } from './gown-figure-3d';
 import css from './gown-view.module.css';
@@ -84,15 +84,10 @@ export function GownStill({ design, alt, ...figure }: Omit<GownViewProps, 'desig
     io.observe(el);
     return () => io.disconnect();
   }, []);
-  const colour = gownStillColour(design);
   return (
     <div ref={box} className={css.still} data-gown-still={three && drawn ? '3d' : '2d'} role="img" aria-label={alt}>
       {three && drawn ? null : (
-        <svg viewBox="0 0 40 56" className={css.stillSvg} aria-hidden="true">
-          {gownStillLayers(design).map((l, i) => (
-            <path key={i} d={l.d} fill={colour} fillOpacity={l.sheer ? 0.45 : 1} stroke="currentColor" strokeOpacity={0.35} strokeWidth={0.6} />
-          ))}
-        </svg>
+        <GownSketch design={design} className={css.stillSvg} />
       )}
       {three ? (
         <div className={css.stillStage}>

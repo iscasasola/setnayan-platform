@@ -371,7 +371,15 @@ export type BuildCard = {
   /** One per category on the event, in the lines' order. `supplier` is the
    *  first word (the old side-by-side cards); `full` is the whole name the
    *  Compare table prints (frame 13); `booked` marks a booked category. */
-  rows: Array<{ label: string; supplier: string | null; full: string | null; booked: boolean; inclusions: string[] }>;
+  rows: Array<{
+    label: string;
+    supplier: string | null;
+    full: string | null;
+    booked: boolean;
+    inclusions: string[];
+    /** The pick's own recorded price (the snapshot's `costPhp`); null = none recorded or nobody here. */
+    costPhp?: number | null;
+  }>;
   free: BuildCardFree;
   /** Budget − total; null while a price is missing or there is no budget. */
   bufferPhp: number | null;
@@ -435,6 +443,7 @@ export function buildCardOf(args: {
           full: p.vendorName.trim(),
           booked: p.locked || args.lockedGroupIds.has(p.groupId),
           inclusions: [...(p.inclusions ?? [])],
+          costPhp: p.costPhp ?? null,
         };
       }
       const via = c.covered ? byGroup.get(c.covered.groupId) : undefined;

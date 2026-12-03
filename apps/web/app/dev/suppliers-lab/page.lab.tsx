@@ -26,16 +26,16 @@
  *   &shoes=written      the same, with the owner's own ⓘ text (Admin › Categories › Name › ⓘ text)
  *   &covers=1           Seda's row also covers Cake and Catering ("Also covers") — the venue's name
  *                       then shows, locked, under those two rows as well (the owner's 2026-10-21 report),
- *                       "· with Reception" — on Find's rows and on Build's lines (?tab=build&covers=1)
+ *                       "· with Reception" — on Find's rows
  *   &insp=1|empty|unread 💡 the inspiration box (reorg R5): row A on top of Find and each opened category's strip B
  *                       (`inspiration-fixtures.ts`) — a full board · none yet · the read refused
  *   ?find=page          🖼 the Find PAGE's list (`vendors/categories`) in the real shell — its photo group headers that
  *                       pin (owner 2026-11-09). Photos = what the migrations write (`seed-photos.ts`, measured by replay)
  *   &nophotos=1         …no category has a photo: every header is the plain text row
  *   &type=wake          …a wake's list ("The service" has no photo in the seed → its text row)
- *   ?tab=build          open on Build — the REAL Build body on fixtures
- *   &build=garden       …with "Garden build" in use · &build=none (nothing yet)
- *                       · &build=unread (the saved builds could not be read)
+ *   ?tab=budget         open on My list — Sets ▾ is the REAL `SetsControl` on fixtures (`lab-sets.tsx`)
+ *   &build=garden       …with "Garden build" open · &build=none (nothing yet)
+ *                       · &build=unread (the saved sets could not be read)
  *
  * THE BOOKED BODY (`booked-fixtures.ts` — the real rows on fixture facts):
  *   ?mode=booked        open on Booked
@@ -102,7 +102,8 @@ import {
   labDunkinRow,
   labOwnRow,
 } from './fixtures';
-import { LabSuppliersShell } from './lab-build';
+import { ServicesTakeover } from '@/app/dashboard/[eventId]/vendors/_components/services-takeover';
+import { LabSets } from './lab-sets';
 import VendorsLoading from '@/app/dashboard/[eventId]/vendors/loading';
 import { FindGrid } from '@/app/dashboard/[eventId]/vendors/_components/find-grid';
 import { MyList } from '@/app/dashboard/[eventId]/vendors/_components/my-list';
@@ -351,15 +352,13 @@ export default async function SuppliersLabPage({
 
   const body = (
       <section className="sn-col max-w-none" data-lab-suppliers="">
-        <LabSuppliersShell
+        <ServicesTakeover
           // ⚙ Suppliers ⚙ (2026-10-27) — the REAL sheet over a fixture; `&settings=1` opens it.
-          settingsSlot={<SuppliersSettingsRows eventId={LAB_EVENT} view={LAB_SUPPLIERS_SETTINGS} buildLine={one('face') === '0' ? null : `This build · ${formatPhp(1_056_000)}`} />}
+          settingsSlot={<SuppliersSettingsRows eventId={LAB_EVENT} view={LAB_SUPPLIERS_SETTINGS} />}
           settingsOpenAtFirst={one('settings') === '1'}
-          start={one('build')}
-          answer={one('answer')}
-          covers={covers}
           eventId={LAB_EVENT}
-          initialTab={one('mode') === 'booked' ? 'budget' : one('tab') === 'build' ? 'build' : one('tab') === 'budget' ? 'budget' : 'shortlist'}
+          initialTab={one('mode') === 'booked' || one('tab') === 'budget' || one('tab') === 'build' || one('tab') === 'compare' ? 'budget' : 'shortlist'}
+          tally={{ filled: listFilled, total: listView.groups.length + (booked > 0 ? 1 : 0), knownPhp: 0, unpriced: 0 }}
           factsSlot={
             (
             <LabFactSheets
@@ -383,9 +382,8 @@ export default async function SuppliersLabPage({
             </LabFactSheets>
             )
           }
-          // Batch 5 join: on Find the shell counts Build N/M live from the Find fixtures (b3fix, main); on the Build tab
-          // the lab shell's own Build-body view is the count (`lab-build.tsx`), so the live base is not handed over there.
-          liveTally={one('tab') === 'build' ? null : liveTally}
+          // Batch 5 join: the shell counts Build N/M live from the Find fixtures (b3fix, main).
+          liveTally={liveTally}
           findSlot={
             <FindGrid
               eventId={LAB_EVENT}
@@ -413,6 +411,7 @@ export default async function SuppliersLabPage({
                 budgetPhp: 1_500_000,
                 estimate: true,
               }}
+              setsSlot={<LabSets eventId={LAB_EVENT} start={one('build')} />}
               bookedSlot={
             <LabBookedStandIns payFail={one('payfail') === '1'} paySlow={one('payslow') === '1'} whereFail={one('wherefail') === '1'} money={bookedOpts.money} today={priceToday(labBookedNow(bookedOpts))}>
               <BookedBody

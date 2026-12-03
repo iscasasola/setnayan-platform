@@ -26,10 +26,10 @@ import { ringBuildCount } from './explore-in-plan';
  * the couple sees Find first (browse = the shop) and My list (the cart). One switch, two words. It retires the
  * 1 Dec face (Book was the face) — the booked suppliers are the Booked row at the end of My list.
  *
- * `build` is NOT on the switch: it stays reachable from ⚙ "Plan and compare builds" until the Sets PR moves its parts
- * into My list (the drawing's S11 · S12). It is drawn with the ‹ Suppliers way back, as it shipped.
+ * There is no third body: the Build tab left with the Sets PR (drawing S11 · S12). Its saved builds are My list's
+ * sets (Sets ▾ on the set strip), and every old Build address lands on My list.
  */
-export const SUPPLIERS_MODES = ['find', 'list', 'build'] as const;
+export const SUPPLIERS_MODES = ['find', 'list'] as const;
 export type SuppliersMode = (typeof SUPPLIERS_MODES)[number];
 
 /** The two views on the switch, in order (drawing S1: `Find | My list`). */
@@ -39,7 +39,6 @@ export const SUPPLIERS_SWITCH: readonly SuppliersMode[] = ['find', 'list'];
 export const SUPPLIERS_MODE_LABEL: Record<SuppliersMode, string> = {
   find: 'Find',
   list: 'My list',
-  build: 'Builds',
 };
 
 /**
@@ -50,14 +49,19 @@ export const SUPPLIERS_MODE_LABEL: Record<SuppliersMode, string> = {
 export const SUPPLIERS_MODE_TAB: Record<SuppliersMode, BudgetBuildTab> = {
   find: 'shortlist',
   list: 'budget',
-  build: 'build',
 };
 
 /** Which body holds a section — every bus key and every `?tab=` resolves here. */
 export function suppliersModeOfTab(tab: BudgetBuildTab): SuppliersMode {
-  if (tab === 'build' || tab === 'compare') return 'build';
-  if (tab === 'budget') return 'list';
+  // The Build tab is gone (drawing S11/S12, 3 Dec 2026): its saved builds are My list's sets, so its old
+  // addresses land there — `?tab=compare` also opens Compare sets (`setsOpenOfTab`).
+  if (tab === 'budget' || tab === 'build' || tab === 'compare') return 'list';
   return 'find';
+}
+
+/** What Sets ▾ opens on arrival: `?tab=compare` (the old "Compare builds" door) opens Compare sets. */
+export function setsOpenOfTab(tab: string | null | undefined): 'compare' | null {
+  return tab === 'compare' ? 'compare' : null;
 }
 
 /** A tab that IS its mode opens the body at its top; any other is scrolled to. */

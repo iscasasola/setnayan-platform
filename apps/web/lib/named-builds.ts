@@ -45,12 +45,23 @@ export function normalizeBuildTitle(raw: unknown): string | null {
 
 /**
  * The auto title for a build that has no stored title. Legacy A/B/C rows show
- * "Plan A/B/C" (unchanged); a NAMED row with no title shows "Build {n}" using
- * its 1-based position so an untitled save is never a blank column header.
+ * "Set A/B/C"; a NAMED row with no title shows "Set {letter}" from its
+ * position (owner-approved drawing, 3 Dec 2026: builds are now "sets").
  */
 export function autoBuildTitle(row: NamedBuildRow, indexZeroBased: number): string {
-  if (row.label) return `Plan ${row.label}`;
-  return `Build ${indexZeroBased + 1}`;
+  if (row.label) return `Set ${row.label}`;
+  return `Set ${setLetterOf(indexZeroBased)}`;
+}
+
+/** A · B … Z, then AA · AB … — the drawing names sets by letter (S11 "Set A", "Set B"). Total for any index ≥ 0. */
+export function setLetterOf(indexZeroBased: number): string {
+  let n = Math.max(0, Math.floor(indexZeroBased));
+  let out = '';
+  do {
+    out = String.fromCharCode(65 + (n % 26)) + out;
+    n = Math.floor(n / 26) - 1;
+  } while (n >= 0);
+  return out;
 }
 
 /**

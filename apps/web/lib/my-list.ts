@@ -67,6 +67,8 @@ export type ListRow = {
   link: { key: string; line: string; tone: 'warn' | 'danger' | 'ok' } | 'unread' | null;
   /** A self-added supplier: what the couple typed is their record, not a booking (owner 2026-10-10). */
   ownRecord: string | null;
+  /** Their quote, when one is in (`quoteOf`) — the figure S8 and the set strip read; null = no quote yet. */
+  quotePhp: number | null;
 };
 
 export type ListGroup = { tile: string; label: string; rows: ListRow[] };
@@ -217,6 +219,7 @@ export function buildMyList(args: {
           takenOn: state !== 'booked' && isUnavailableOnDate(true, v) ? (args.takenOnLabel ?? LIST_WORDS.takenThatDay) : null,
           link: linkOf(v, args.inviteStatusByVendorId, args.ownCardVendorIds?.has(v.vendorId) === true),
           ownRecord: v.marketplaceVendorId == null ? ownRecordLine(state === 'booked') : null,
+          quotePhp: quoteOf(standing),
         };
         if (state === 'booked') booked.push(row);
         else rows.push(row);

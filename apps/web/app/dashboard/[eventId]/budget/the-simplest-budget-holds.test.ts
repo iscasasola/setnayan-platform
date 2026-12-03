@@ -15,14 +15,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { stripComments } from '@/lib/strip-comments';
 
 const DIR = path.join(process.cwd(), 'app/dashboard/[eventId]/budget');
 const read = (rel: string) => fs.readFileSync(path.join(DIR, rel), 'utf8');
-/** Source with comments stripped, so a rule quoted in a comment is not mistaken for code. */
-const code = (rel: string) =>
-  read(rel)
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
+/** Source with comments stripped (the ONE stripper), so a rule quoted in a comment is not mistaken for code. */
+const code = (rel: string) => stripComments(read(rel));
 
 const summary = code('_components/budget-summary.tsx');
 const figures = code('_components/budget-figures.tsx');

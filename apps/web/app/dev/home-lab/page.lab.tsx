@@ -883,7 +883,7 @@ export default async function HomeLab({
 
 /* 🪪 The couple's logo on the lab event — a ring and a diamond, drawn as plain shapes so it can be made into a file. */
 const LAB_EVENT_MARK =
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path fill-rule="evenodd" d="M50 6a44 44 0 1 0 0.01 0ZM50 13a37 37 0 1 1-0.01 0Z" fill="#8C6932"/><path d="M50 26 74 50 50 74 26 50Z" fill="#2C2A29"/></svg>';
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path fill-rule="evenodd" d="M50 6a44 44 0 1 0 0.01 0ZM50 13a37 37 0 1 1-0.01 0Z" fill="rgb(140 105 50)"/><path d="M50 26 74 50 50 74 26 50Z" fill="rgb(44 42 41)"/></svg>';
 
 function labLogoRead(withLogo: boolean, names: string): LogoSheetRead {
   return {
@@ -894,7 +894,7 @@ function labLogoRead(withLogo: boolean, names: string): LogoSheetRead {
     mark: withLogo ? LAB_EVENT_MARK : null,
     fileable: withLogo,
     eventColour: null,
-    fallbackInk: '#2C2A29',
+    fallbackInk: 'rgb(44 42 41)',
     draftDiffers: false,
     chats: {
       status: 'ok',

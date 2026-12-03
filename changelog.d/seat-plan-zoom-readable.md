@@ -2,7 +2,7 @@
 
 Seat plan BUILD-PLAN § 4 row 7 (DECISION_LOG 2026-12-02 "THE SEAT PLAN IS ONE ROOM IN THREE STEPS", ruling (8)), plus the owner's 3 Dec report: *"the tables and chairs do not show. i just see circles and squares on the seat 2d"*.
 
-- **Opens on the room, stage end first.** Every way the plan opens goes through one opener (`openView` → `openRoom` in `lib/seat-plan-engine/rows.ts`, next to `fitRoom`): each step, a phone, an iPad, a desktop, a shop's Spaces.
+- **Opens on the room, stage end first.** Every way the plan opens goes through one opener (`openView` → `openRoom` in `lib/seat-plan-engine/open-room.ts`, beside `fitRoom`; its own module, imported only by the lazy editor, so the Maker's first-load JavaScript does not carry it): each step, a phone, an iPad, a desktop, a shop's Spaces.
   - It fits the room's width to the floor, with the stage's wall at the top (or the foot, for a stage at the far wall), and never cuts off a table: when the tables run deeper than the floor, their depth sets the scale. With no stage (a hall's Spaces) it frames the tables.
   - Only a very wide room (its tables under a 44 px tap at its width) opens closer: at the 44 px tap (`readablePpm`), never past twice its width fit. It never opens so close that a 20 m room shows one table.
   - A room that already fits, or has no tables, opens fitted, exactly as Fit draws it. It lands at once, with no animation.

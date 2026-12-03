@@ -27,21 +27,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from '@/lib/strip-comments';
-import {
-  CHAIR_M,
-  CHAIR_BOX_M,
-  CHAIR_MIN_PX,
-  CHAIR_PX,
-  READABLE_PX,
-  TABLE_COUNT_M,
-  TABLE_FOOTPRINT_M,
-  TABLE_NUMBER_M,
-  chairsShowAt,
-  fitRoom,
-  openRoom,
-  readablePpm,
-  tableGeometry,
-} from '@/lib/seat-plan-engine';
+import { CHAIR_M, CHAIR_BOX_M, CHAIR_PX, TABLE_FOOTPRINT_M, fitRoom, tableGeometry } from '@/lib/seat-plan-engine';
+import { CHAIR_MIN_PX, READABLE_PX, TABLE_COUNT_M, TABLE_NUMBER_M, chairsShowAt, openRoom, readablePpm } from '@/lib/seat-plan-engine/open-room';
 
 // ── The Guests › Seats floor at 375 × 812, Tables step, as measured on the lab (4 Dec, after Ship's review) ──────────
 // The floor cell is 375 × 505; nothing pinned over its top (the steps strip stands above it); the legend line and the

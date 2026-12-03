@@ -189,10 +189,6 @@ import {
   type TableType,
   nearestWall,
   fitRoom,
-  openRoom,
-  chairsShowAt,
-  TABLE_NUMBER_M,
-  TABLE_COUNT_M,
   planRoomWords,
   seatingBoxPct,
   seatingJoinRow,
@@ -214,6 +210,7 @@ import {
   type SerpentineBend,
   type SerpentineSides,
 } from '@/lib/seat-plan-engine';
+import { chairsShowAt, openRoom, TABLE_COUNT_M, TABLE_NUMBER_M } from '@/lib/seat-plan-engine/open-room';
 import { resolveRoleSet, type RoleSet } from '@/lib/role-sets';
 import {
   roleSeatingChoice,

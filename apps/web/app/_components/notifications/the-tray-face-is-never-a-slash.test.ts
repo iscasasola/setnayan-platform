@@ -69,6 +69,6 @@ test('3 · the bell lays its notices out by its own width, buttons balanced unde
 
 test('4 · the alerts ask wears the bar’s Bell, not the to-do ring', () => {
   const reg = read('app', 'vendor-dashboard', '_components', 'push-notification-registrar.tsx');
-  assert.match(reg, /import \{ Bell \} from 'lucide-react'/);
+  assert.match(reg, /import \{[^}]*\bBell\b[^}]*\} from 'lucide-react'/);
   assert.match(reg, /mark=\{<Bell\b/);
 });

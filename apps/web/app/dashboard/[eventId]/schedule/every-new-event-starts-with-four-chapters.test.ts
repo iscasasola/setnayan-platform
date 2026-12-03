@@ -107,8 +107,10 @@ test('3 · swipe left only asks; the delete has an Undo; the one removal waits f
   const list = web('app/dashboard/[eventId]/schedule/_components/day-list.tsx');
   assert.match(list, /<SwipeToDelete label=\{\`Delete \$\{r\.chapter\.label\}\`\} onDelete=\{\(close\) => \{ close\(\); onDelete\(r\.id\); \}\}/, 'a day chapter does not swipe with the shared gesture');
   // The Time TBA row uses the ONE shared row (main's `SwipeToDelete`): off for anyone who may not edit, and it asks.
-  assert.match(rail, /<SwipeToDelete label=\{`Delete \$\{m\.label\}`\} disabled=\{!\(Boolean\(ch\) && canEdit\)\}/, 'a Time TBA chapter does not swipe');
-  assert.match(rail, /onDelete=\{\(close\) => \{ close\(\); ch\?\.askDelete\(m\.block_id\); \}\}/, 'a swipe on a Time TBA chapter does not ask');
+  // 🧭 Simplest Schedule (3 Dec 2026): the no-time rows live in the day list — they swipe only for an editor, and ask.
+  assert.match(list, /\{canEdit \? \(\s*<SwipeToDelete label=\{`Delete \$\{u\.label\}`\} onDelete=\{\(close\) => \{ close\(\); onDelete\(u\.id\); \}\}/, 'a Time TBA chapter does not swipe');
+  // …and it asks through the same `onDelete` the day's rows use (`ch.askDelete`, asserted above) — every DayList gets it.
+  assert.equal((rail.match(/<DayList\b/g) ?? []).length, (rail.match(/onDelete=\{\(id\) => ch\.askDelete\(id\)\}/g) ?? []).length, 'a swipe on a Time TBA chapter does not ask');
   assert.doesNotMatch(rail, /deleteScheduleBlock|doors\.remove/, 'the rail deletes by itself');
 
   const host = code('_components/chapters-host.tsx');

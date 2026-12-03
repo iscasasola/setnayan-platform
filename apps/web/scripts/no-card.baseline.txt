@@ -56,7 +56,6 @@
 1 apps/web/app/_components/push-toggle.tsx
 1 apps/web/app/_components/qr-card.tsx
 1 apps/web/app/_components/report-page-button.tsx
-1 apps/web/app/_components/requirements-modal.tsx
 4 apps/web/app/_components/run-of-show-header.tsx
 1 apps/web/app/_components/schedule-suggest-chip.tsx
 1 apps/web/app/_components/service-card-view.tsx

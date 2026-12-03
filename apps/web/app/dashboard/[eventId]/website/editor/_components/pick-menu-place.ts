@@ -200,3 +200,14 @@ export function pickTrailClass(tone: 'ok' | 'left' | 'muted', onFill: boolean): 
     onFill ? 'opacity-80' : tone === 'ok' ? 'text-success-700' : tone === 'left' ? 'text-terracotta-700' : 'text-ink/50'
   }`;
 }
+
+/**
+ * Does a press close the open list? Only outside both its button and its list — and never on the opt-in dim
+ * (`[data-pick-scrim]`, `pick-menu-scrim.tsx`), which closes on its own click so the press never lands on what is
+ * behind it (Simplest Schedule, fault 14).
+ */
+export function pickPressOutside(target: EventTarget | null, btn: Element | null, list: Element | null): boolean {
+  const t = target as Element | null;
+  if (t?.closest?.('[data-pick-scrim]')) return false;
+  return !btn?.contains(t) && !list?.contains(t);
+}

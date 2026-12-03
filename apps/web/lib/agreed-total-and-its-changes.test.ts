@@ -918,8 +918,6 @@ const NOT_A_PRICE_SHOWN: Record<string, string> = {
     'WRITES the typed total (One price’s Price, or Per guest / Per hour’s Total agreed) into the shipped `total_cost_php` field of the add sheet / record card (moved here with "How the price works ▾", 2026-11-13, v2); the "works out to" in its ⓘ is that typed total ÷ the typed count, and no table is queried here',
   'app/dashboard/[eventId]/_components/record-card-folds.tsx':
     'WRITES the HEADLINE price of a supplier the couple added (the record card, 2026-10-29) — its field starts from `loadSelfAddedSupplier`’s headline on purpose (pre-filling the agreed total would fold change lines into the headline on save), and the closed fold only echoes what is typed in that field; no table is queried here',
-  'app/dashboard/[eventId]/vendors/_components/self-added-price.tsx':
-    'WRITES the price the couple agreed with a supplier they added themselves (there is nobody to quote it) — the input starts EMPTY and the control unmounts once a price exists, so it never shows a total back',
   'app/dashboard/[eventId]/vendors/[vendorId]/workspace/_components/quote-bridge.tsx':
     'WRITES a chat quote into the Service price field — the headline the couple edits',
   'app/dashboard/[eventId]/budget/actions.ts':

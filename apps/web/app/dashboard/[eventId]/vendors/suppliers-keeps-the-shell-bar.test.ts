@@ -60,12 +60,8 @@ test('the takeover does not pull itself up under the bar or pad for the notch', 
   assert.doesNotMatch(open, /safe-area-inset-top/, 'The section reserves the notch itself; the shared bar owns it.');
 });
 
-test('a bench doorway lands its row BELOW the bar on a phone, by reading the bar\'s height', () => {
-  const src = code('_components', 'shortlist-categories.tsx');
-  const phone = /\.slcat \[id\^="slfold-"\],\.slcat \[id\^="sltile-"\]\{scroll-margin-top:([^}]*)\}/.exec(src);
-  assert.ok(phone, 'the bench anchors lost their landing offset');
-  assert.match(phone[1]!, /var\(--fd-bar/, 'the phone anchor offset no longer clears the shared top bar');
-});
+// Owner 3 Dec: retire the old bench — its category anchors (`slfold-` / `sltile-`) are gone; the approved Find takes a
+// category by its address (`?c=`) and has no in-page anchor to land under the bar, so that test is retired.
 
 test('the pinned block sits UNDER the bar — at its measured height — and rows land below both', () => {
   const src = code('_components', 'services-takeover.tsx');

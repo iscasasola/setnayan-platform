@@ -251,3 +251,24 @@ export function whereTheNoticeLifts(layers: readonly DrawnLayer[]): LiftPlace | 
   const heads = covering.map((l) => l.headBottom).filter((b): b is number => typeof b === 'number' && b > 0);
   return { host: 'body', top: heads.length > 0 ? Math.max(...heads) + UNDER_THE_HEAD_GAP : null };
 }
+
+/** The gap between the top bar's bottom and the floating update card, in px. Its entrance travels no further. */
+export const UNDER_THE_BAR_GAP = 8;
+
+/** Where the floating update card rests: `top` null = no bar shows (the card's own class keeps the safe area). */
+export type UpdateCardPlace = { top: number | null; left: number; width: number };
+
+/**
+ * 🪟 THE UPDATE CARD RESTS UNDER THE TOP BAR, CENTRED ON THE PAGE AREA (owner approved 3 Dec 2026, corpus
+ * `prototypes/floating_notice_card_2026-12-03/` § 5). It was fixed 8 px from the window's top edge — over the bar and the
+ * event's name — and centred on the whole window, so beside the rail it sat off-centre over the page. Now: 8 px under the
+ * bar's measured bottom, across the page area (`<main>`, clamped to the window; the whole window when there is none).
+ * 🔒 lib/the-update-card-rests-under-the-bar.test.ts
+ */
+export function updateCardPlace(m: { barBottom: number | null; pageLeft: number; pageWidth: number; viewport: number }): UpdateCardPlace {
+  const top = m.barBottom !== null && m.barBottom > 0 ? Math.round(m.barBottom + UNDER_THE_BAR_GAP) : null;
+  const left = Math.max(0, Math.min(m.pageLeft, m.viewport));
+  const right = Math.min(m.viewport, m.pageLeft + m.pageWidth);
+  if (!(m.pageWidth > 0) || right - left <= 0) return { top, left: 0, width: Math.max(0, Math.round(m.viewport)) };
+  return { top, left: Math.round(left), width: Math.round(right - left) };
+}

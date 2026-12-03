@@ -85,6 +85,8 @@ import { sel, primaryOnlyNotice, type ReceptionDesign } from '@/lib/reception-sc
 import type { BookedZoneCandidate } from '@/lib/reception-suggestion-chips';
 import { coldSparkFrame, coldSparkObstacles } from '@/app/_components/plan3d/kit/entrance-tunnel';
 import { SERPENTINE_TOP_GEO } from '@/app/_components/plan3d/kit/serpentine-top';
+import { CarminaRoom, type CarminaTable } from '@/app/_components/plan3d/kit/carmina-room';
+import { SEAT_MANNEQUIN_READY, seatLookFromAttire, type SeatLook } from '@/lib/seat-plan-look';
 import { SEAT_PLAN_SHOW_VIEW_EVENT } from '@/lib/seat-plan-views';
 import { RoomViewTools } from './room-view-tools';
 import { AccentsSheet } from './accents-sheet';
@@ -248,6 +250,12 @@ type Props = {
   signs: Lab3DSign[];
   ghostBooths: GhostBooth3D[];
   ghostBoothsEnabled: boolean;
+  /**
+   * 🪑👗 Seat plan step E (Carmina, drawing v8): each guest's look in the room — their role's default outfit until they
+   * pick one (`seat-room.tsx` resolves it from the dress code). A guest with no entry sits as the plain guest of their
+   * class (`seatLookFromAttire`). Read only: the room never writes a look.
+   */
+  seatLooks?: Readonly<Record<string, SeatLook>>;
 };
 
 type LiveTable = Lab3DTable;
@@ -435,7 +443,7 @@ function RoomReady({ onReady }: { onReady: () => void }) {
   return null;
 }
 
-export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, tables: initialTables, floor: floorProp, guests, rolePalette, receptionDesign, inspirationByPart, finalizedByPart, bookedSuggestions, dismissedSuggestions, themeName, venueSetting, monogram, animatedMonogram, me, floorExtras, sceneObjects, booths, signs, ghostBooths, ghostBoothsEnabled }: Props) {
+export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, tables: initialTables, floor: floorProp, guests, rolePalette, receptionDesign, inspirationByPart, finalizedByPart, bookedSuggestions, dismissedSuggestions, themeName, venueSetting, monogram, animatedMonogram, me, floorExtras, sceneObjects, booths, signs, ghostBooths, ghostBoothsEnabled, seatLooks }: Props) {
   const router = useRouter();
   // 👁 The floor is the server's (the 2D plan edits it); the room only draws it.
   const floor = floorProp;
@@ -767,6 +775,29 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
     }
     return out;
   }, [seats, guestById, tablesById, movingGuests, dancingGuests, crowd, walker, tokenByGuest]);
+
+  // 🪑👗 SEAT PLAN STEP E — THE CARMINA ROOM (drawing v8). Every seated guest is the gown maker's mannequin in their look,
+  // drawn once for the whole room (`CarminaRoom`); the tables wear linen and the chairs are chiavari. It reads the SAME
+  // seated map the figures read (walkers, dancers and movers are already out of it), so a guest is never drawn twice.
+  // The "+1 reserved" ghost (spec null) is not a person: it keeps its translucent token in TableMesh.
+  const carminaTables = useMemo<CarminaTable[]>(
+    () =>
+      tables.map((t) => {
+        const home = pctToWorld(t.xPct, t.yPct, room);
+        const looks = new Map<number, SeatLook>();
+        for (const [seat, tok] of seatedByTable.get(t.id) ?? []) {
+          if (!tok.spec) continue;
+          const g = guestById.get(tok.spec.id);
+          if (!g) continue;
+          looks.set(seat, seatLooks?.[g.id] ?? seatLookFromAttire(g.attire, g.outfit));
+        }
+        return { id: t.id, x: home.x, z: home.z, yaw: (-t.rotationDeg * Math.PI) / 180, shape: t.shape, capacity: t.capacity, linked: t.linkGroupId != null, removedSeats: t.removedSeats, looks };
+      }),
+    [tables, room, seatedByTable, guestById, seatLooks],
+  );
+  // Until the baked figures arrive (one fetch) the room's own tables and figures stand in, so it never opens blank;
+  // a failed fetch keeps them (the room says nothing false: it simply draws the older figures).
+  const [carminaOn, setCarminaOn] = useState(false);
 
   // Emote-bubble emitters (Fable §3.6) — REAL data, Play mode only (Build stays
   // clean for editing; the memo is empty there so the pool renders nothing).
@@ -1256,6 +1287,7 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
           </Suspense>
         ) : null}
 
+        <CarminaRoom tables={carminaTables} figures={SEAT_MANNEQUIN_READY} onReady={() => setCarminaOn(true)} onFailed={() => setCarminaOn(false)} />
         {tables.map((t) => (
           <TableMesh
             key={t.id}
@@ -1267,6 +1299,8 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
             seated={seatedByTable.get(t.id)}
             reduced={reduced}
             crowdLow={crowdLow}
+            carmina={carminaOn}
+            carminaFigures={carminaOn && SEAT_MANNEQUIN_READY}
           />
         ))}
 
@@ -1927,6 +1961,8 @@ function TableMesh({
   seated,
   reduced,
   crowdLow,
+  carmina = false,
+  carminaFigures = false,
 }: {
   table: LiveTable;
   room: { w: number; d: number };
@@ -1937,6 +1973,12 @@ function TableMesh({
   reduced: boolean;
   /** Event-wide seated-figure budget flag (guests > 60) — see the parent. */
   crowdLow: boolean;
+  /** 🪑 The Carmina room has drawn this table's cloth, chairs and seated guests (seat plan step E): this table then
+   *  draws only what the Carmina room does not — the centrepiece, the VIP mark, removed-seat ghosts, +1 ghosts. */
+  carmina?: boolean;
+  /** …and drawn its seated guests as the mannequin. Off while the mannequin is not ready (`SEAT_MANNEQUIN_READY`,
+   *  owner 2026-12-03): the old avatars stay, seated on the Carmina chairs (seat 0.45 m + cushion; theirs 0.46 m). */
+  carminaFigures?: boolean;
 }) {
   const ref = useRef<THREE.Group>(null);
   const { camera } = useThree();
@@ -1981,7 +2023,7 @@ function TableMesh({
   // seamless: CrowdField's 'done' end-state is already transform-identical to
   // <SeatedAvatar>, and this batch reproduces <SeatedAvatar>, so the settle
   // handoff (Crowd unmounts → steady seated) lands on the identical transform.
-  const instanceSeated = crowdLow || far || reduced;
+  const instanceSeated = !carminaFigures && (crowdLow || far || reduced);
   const { seatedInstances, instancedSeatIdx } = useMemo(() => {
     const out: SeatedInstance[] = [];
     const idx = new Set<number>();
@@ -2075,7 +2117,7 @@ function TableMesh({
     <group ref={ref} position={[home.x, 0, home.z]}>
       {/* Table: a draped tablecloth (skirt to the floor + top) when cloth is on,
           else a bare top + pedestal. Serpentine renders its curved ribbon. */}
-      {serpGeo ? (
+      {carmina ? null : serpGeo ? (
         <mesh geometry={serpGeo} castShadow>
           <meshStandardMaterial
             color={clothColor}
@@ -2142,6 +2184,7 @@ function TableMesh({
           works; removed seats keep individual GHOST meshes for the restore tap.
           `tableId` opts into the detach-one-chair registry so the walk-in sit
           clips (Walker / Crowd → SitController) can pull THIS table's chairs. */}
+      {carmina ? null : (
       <InstancedChairs
         tableId={table.id}
         chairs={chairs}
@@ -2152,6 +2195,7 @@ function TableMesh({
         color={palette.chairs ?? palette.wall}
         accent={palette.accent}
       />
+      )}
       {/* Removed-seat ghosts + seated guests. Confirmed static
           figures are drawn by the <InstancedSeatedCrowd> batch below instead of
           an individual <SeatedAvatar> (their seat index is in instancedSeatIdx). */}
@@ -2161,6 +2205,7 @@ function TableMesh({
         const isRemoved = table.removedSeats.includes(i);
         if (!isRemoved && !tok) return null;
         if (tok && !isRemoved && instancedSeatIdx.has(i)) return null; // body is in the batch
+        if (carminaFigures && tok?.spec && !isRemoved) return null; // a real guest: the Carmina room draws them
         return (
           <group key={i} position={[c.x, 0, c.z]} rotation={[0, ang, 0]}>
             {isRemoved ? (

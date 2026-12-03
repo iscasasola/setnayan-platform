@@ -3,7 +3,6 @@ import { routes } from '@/lib/routes';
 import { guestsViewHref } from '@/lib/guests-views';
 import type { EventStudioRow } from '@/lib/customer-menu';
 import { RAIL_SUB_MAX, type RailSubRow } from '@/lib/rail-sub-rows';
-import { SUPPLIERS_MODE_LABEL, SUPPLIERS_MODE_TAB } from '@/lib/suppliers-shell';
 
 // ── An event ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -37,16 +36,10 @@ export function eventRailSubRows(eventId: string, ctx: EventSubCtx = {}): Record
       { key: 'budget', label: 'Budget', href: d.budget(eventId), icon: 'Wallet' },
     ],
     guests: guests.slice(0, RAIL_SUB_MAX),
-    // 🛒 Suppliers = the Suppliers page's own steps (owner 2 Dec 2026: *"it should the be the find build and book"*):
-    // Find · Build (where picks are compared) · Book — its `?tab=` modes (`SUPPLIERS_MODE_TAB`, words from
-    // `SUPPLIERS_MODE_LABEL`) — then Chats with each supplier. Build is not a row after the day: the tab opens it.
-    // The Budget and the Schedule stay Today's (owner: *"budget planner and scheduler is already safely separated"*).
-    explore: [
-      { key: 'find', label: SUPPLIERS_MODE_LABEL.find, href: `${d.vendors.index(eventId)}?tab=${SUPPLIERS_MODE_TAB.find}`, icon: 'Search' },
-      ...(ctx.phase === 'after' ? [] : [{ key: 'build', label: SUPPLIERS_MODE_LABEL.build, href: `${d.vendors.index(eventId)}?tab=${SUPPLIERS_MODE_TAB.build}`, icon: 'ShoppingCart' } satisfies RailSubRow]),
-      { key: 'book', label: SUPPLIERS_MODE_LABEL.booked, href: `${d.vendors.index(eventId)}?tab=${SUPPLIERS_MODE_TAB.booked}`, icon: 'CircleCheck' },
-      { key: 'chats', label: 'Chats', href: d.messages.index(eventId), icon: 'MessageSquare' },
-    ],
+    // 🛒 NO ROWS UNDER SUPPLIERS (owner 3 Dec 2026, drawing `suppliers_simplest_2026-12-02` D1: "The rail shows no rows
+    // under Suppliers" — it replaces 2 Dec's Find · Build · Book · Chats). The page is Find and My list side by side on a
+    // computer; Chats is the top bar's own door. The Budget and the Schedule stay Today's.
+    explore: [],
     launch: hub,
     // Memories' albums are one page; its own picker chooses.
     memories: [],

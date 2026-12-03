@@ -129,7 +129,8 @@ test('it plays only on screen, never under reduced motion, and loads only the fi
 test('every surface hands the face its photos', () => {
   assert.match(src('app/_components/service-card-view.tsx'), /photos=\{c\.photos\}/);
   assert.match(src('app/vendor-dashboard/services/_components/service-card-face.tsx'), /photos=\{photos\}/);
-  assert.match(src('app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx'), /photos=\{svc\?\.photos \?\? null\}/);
+  // Owner 3 Dec: retire the old bench — Find's card is the grid's card now.
+  assert.match(src('app/dashboard/[eventId]/vendors/_components/find-grid.tsx'), /photos=\{c\.photos \?\? null\}/);
   assert.match(src('app/vendor-dashboard/shop/_components/shop-bundle-card.tsx'), /photos=\{bundle\.photos \?\? null\}/);
   // Find's cards read the showcase in the SAME read as the cover — no request per card.
   const bench = src('lib/bench-service-cards.ts');

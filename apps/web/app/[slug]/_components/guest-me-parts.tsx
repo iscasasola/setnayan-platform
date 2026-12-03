@@ -37,7 +37,13 @@ export function GuestMeParts({
   wearMark = null,
   note = null,
   fullGuideAnchor = null,
+  lookDoor = null,
 }: {
+  /**
+   * 🪑👗 "Choose your look" (`ChooseYourLook`) — this guest's look in the seat plan, drawn right after What to wear
+   * (or last, when What to wear is not drawn). Settled elsewhere, like the parts; null: nothing.
+   */
+  lookDoor?: ReactNode;
   /** 👗 What to wear's "See the full dress code ›" — the Details guide's anchor (owner 2026-10-24, the Me redraw). */
   fullGuideAnchor?: string | null;
   /**
@@ -69,7 +75,7 @@ export function GuestMeParts({
   };
   comingWith: readonly string[];
 }) {
-  if (parts.length === 0 && !note) return null;
+  if (parts.length === 0 && !note && !lookDoor) return null;
   const noteBlock = note ? (
     <section key="note" className="space-y-2" data-me-note="">
       <p className="pahina-eyebrow">
@@ -104,8 +110,10 @@ export function GuestMeParts({
         ) : (
           <MePart key={p} p={p} words={words} look={look} mark={p === 'wear' ? wearMark : null} guide={p === 'wear' ? fullGuideAnchor : null} />
         );
+        if (p === 'wear' && lookDoor) return [drawn, <div key="look">{lookDoor}</div>];
         return p === 'role' && noteAfterRole && noteBlock ? [drawn, noteBlock] : [drawn];
       })}
+      {lookDoor && !parts.includes('wear') ? <div key="look">{lookDoor}</div> : null}
     </div>
   );
 }

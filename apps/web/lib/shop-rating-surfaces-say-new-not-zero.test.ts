@@ -47,15 +47,10 @@ const read = (rel: string) => stripComments(readFileSync(join(process.cwd(), rel
 /** Every surface a couple sees a shop's star + average + count on, fixed to
  * show NEW_TO_SETNAYAN_LABEL for a 0-review shop. */
 const FIXED_SURFACES = [
-  // The bench "more" row + bench inline marketplace-search results, and the
-  // main shortlisted-vendor bench card.
-  'app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx',
   // The category search overlay ("Find" from a bench category).
   'app/dashboard/[eventId]/vendors/_components/category-search-overlay.tsx',
   // The Plan & Budget accordion's vendor cards + its compare sheet.
   'app/dashboard/[eventId]/vendors/_components/plan-budget-accordion.tsx',
-  // The desktop quick-view inspector opened from a bench card.
-  'app/dashboard/[eventId]/vendors/_components/vendor-quickview-inspector.tsx',
   // The marketplace/explore card (used by /explore's main grid + search).
   'app/(shell)/explore/_components/vendor-card.tsx',
   // The /explore comparison table.
@@ -82,6 +77,14 @@ for (const rel of FIXED_SURFACES) {
     );
   });
 }
+
+// Owner 3 Dec: retire the old bench (its card and quick-view are gone). Find is now the grid, which wears the mall
+// face — that face draws no rating at all — and its shops come from the one market-shop read, which must never hand
+// a 0-review shop's 0 on as a real rating.
+test('the Find grid\u2019s shop read nulls a 0 rating at its source', () => {
+  const src = read('lib/market-shop-names.server.ts');
+  assert.match(src, /rating:\s*rating != null && rating > 0 \? rating : null/, 'a 0 rating is handed on as real');
+});
 
 test('category-search.ts nulls a 0 rating at the shared source (root fix)', () => {
   const src = read('app/dashboard/[eventId]/vendors/_actions/category-search.ts');

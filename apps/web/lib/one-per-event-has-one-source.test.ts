@@ -83,7 +83,9 @@ test('every place that decides "one per event" reads the switch', () => {
   const page = stripComments(read('app/dashboard/[eventId]/vendors/page.tsx'));
   assert.match(page, /readOnePerEventGroups\(supabase\)/, 'the Suppliers page must read the switch');
   assert.match(page, /onePerEventGroups,/, 'the plan model must be handed the switch');
-  assert.match(page, /onePerEventGroups=\{\[\.\.\.onePerEventGroups\]\}/, 'the shortlist must be handed the switch');
+  // (Owner 3 Dec 2026: the bench that drew it retired; My list's ★ is one per category for every group, and the lock
+  // itself is still decided by finalizeVendor above. No screen may decide it from anything but this read.)
+  assert.doesNotMatch(page, /onePerEventGroups=\{(?!\[\.\.\.onePerEventGroups\]\})/, 'a screen is handed a second copy of the switch');
   const model = stripComments(read('lib/vendors-plan-budget.ts'));
   assert.match(model, /isOnePerEventGroup\(group\.id, onePerEventGroups/, 'the plan model must decide from the switch');
 });

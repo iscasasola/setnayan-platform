@@ -228,7 +228,8 @@ test('3 · one mechanism: the riding row pins on every input, ThumbRow hands it 
     // with no hit, the box holding the Add AND the other ways is what pins above the band.
     ['app/dashboard/[eventId]/guests/_components/guests-screen.tsx', /data-typed-add="" data-search-result=""/],
     ['app/dashboard/[eventId]/guests/_components/guests-screen.tsx', /<div data-search-none="">\s*<span className=\{styles\.acts\} data-fit-acts="">/],
-    ['app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx', /data-search-result=\{searching \? '' : undefined\}/],
+    // Owner 3 Dec: retire the old bench — Suppliers' bottom search went with it; the approved Find searches with the
+    // top SearchBox (a page address, `?q=`), which is not a bottom search band, so its line is retired.
     ['components/search-add-row.tsx', /data-search-add=""/],
     ['app/_components/memories/event-memories-gallery.tsx', /data-memories-grid=""[\s\S]{0,400}?data-search-results=""/],
     ['app/dashboard/(account)/people/_components/people-roster-view.tsx', /data-people-search="" data-search-results=""/],

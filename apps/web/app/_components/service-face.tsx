@@ -8,6 +8,7 @@ import { ServiceFaceDoorButton } from '@/app/_components/service-face-door';
 import { formatCount } from '@/lib/format-number';
 import { coverPhotoList, type CoverPhoto } from '@/lib/service-cover-show';
 import { SET_YOUR_VENUE_LINE, type MallPrice } from '@/lib/mall-card';
+import { shopInitials } from '@/lib/shop-initials';
 
 /**
  * service-face.tsx — THE ONE SERVICE CARD FACE. Every service card in the app is drawn here.
@@ -69,15 +70,10 @@ export function notIncludedWord(line: string): string {
   return word.charAt(0).toLowerCase() + word.slice(1);
 }
 
+/** The shop's mark when it has no logo — the one shared reading (`shopInitials`: letters and digits only, so
+ *  "Saysay Live Band (FIXTURE)" is "SL", never "S("). */
 function initialsOf(name: string): string {
-  return (
-    name
-      .split(/\s+/)
-      .filter(Boolean)
-      .map((p) => p.charAt(0).toUpperCase())
-      .slice(0, 2)
-      .join('') || '?'
-  );
+  return shopInitials(name, 2, '?');
 }
 
 export function ServiceFace({

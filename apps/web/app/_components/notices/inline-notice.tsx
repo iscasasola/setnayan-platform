@@ -15,8 +15,9 @@ import { getServerSnapshot, getSnapshot, subscribe, type NoticeEntry } from './n
  * not queue for the top. It is drawn on the server like the
  * line it replaced; a notice the memory says is closed leaves on the first client paint.
  */
-export function InlineNotice(props: NoticeProps & { className?: string }) {
-  const { className, ...n } = props;
+export function InlineNotice(props: NoticeProps & { className?: string; flat?: boolean }) {
+  // `flat`: the wrapper (`className`) is the surface — the update card's one floating card draws no panel inside it.
+  const { className, flat, ...n } = props;
   const s = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const [loaded, setLoaded] = useState<{ key: string; rec: CloseRecord | null } | null>(null);
   useEffect(() => {
@@ -42,7 +43,7 @@ export function InlineNotice(props: NoticeProps & { className?: string }) {
   const entry: NoticeEntry = { ...n, id: n.noticeKey, key: n.noticeKey };
   return (
     <div className={className} data-inline-notice="">
-      <NoticeLine entry={entry} />
+      <NoticeLine entry={entry} flat={flat} />
     </div>
   );
 }

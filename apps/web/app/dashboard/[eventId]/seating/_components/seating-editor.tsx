@@ -1566,22 +1566,7 @@ export function SeatingEditor({
      screen. Any failure is now the same answer a lost lock is: `null`, with the reason SAID in the plan's own notice
      strip. The optimistic move the press drew ends with its transition, so the plan shows what is saved. `failed`
      is a caller's own words for it. */
-  /* 🔙 A BACK WHILE A SAVE IS OUT (walkthrough of PR #8695, 3 Dec; reproduced 4 Dec): the table sheet closes through
-     `history.back()` (`useBackCloses`). Next drops the refreshed page a server action sends back when a Back lands while
-     it is out, so the List fell back to the seating from BEFORE the save — saved on the server, stale on screen. A Back
-     during a save asks for the page again once every save has answered. */
-  const writesOut = useRef(0);
-  const backDuringWrite = useRef(false);
-  const routerForWrites = useRouter();
-  useEffect(() => {
-    const onPop = () => {
-      if (writesOut.current > 0) backDuringWrite.current = true;
-    };
-    window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
-  }, []);
   const runGated = async <T,>(fn: () => Promise<T>, failed: string = SEAT_PLAN_NOT_SAVED): Promise<T | null> => {
-    writesOut.current += 1;
     try {
       return await fn();
     } catch (err) {
@@ -1590,12 +1575,6 @@ export function SeatingEditor({
          save that fails takes it back, so a failure never reads as done. */
       setMoveNote(null);
       return null;
-    } finally {
-      writesOut.current -= 1;
-      if (writesOut.current === 0 && backDuringWrite.current) {
-        backDuringWrite.current = false;
-        routerForWrites.refresh();
-      }
     }
   };
 

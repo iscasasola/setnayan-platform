@@ -30,6 +30,7 @@ import {
   sanitizeSeatLook,
   seatLookRoleOf,
   seatLookWords,
+  type SeatDressCode,
 } from './seat-plan-look';
 
 const HERE = dirname(fileURLToPath(import.meta.url));

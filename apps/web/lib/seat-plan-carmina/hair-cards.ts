@@ -99,10 +99,11 @@ const SEGS = 12;
 const STEP = 0.008;
 
 /**
- * Grow one cut's strips over a scalp cap (positions as the figures file stores them, seated) → a geometry with
- * position · normal · hairUV (across, root→tip) · hairT (along the strand) · hairSeed. Null without the head's proportion.
+ * Grow one cut's strips over its shell (positions as the figures file stores them, seated) → a geometry with
+ * position · normal · hairUV (across, root→tip) · hairT (along the strand) · hairSeed · hairOcc (shadows, below).
+ * `keyDir` is the stage's key light (toward the light, the figure's frame). Null without the head's proportion.
  */
-export function growHairStrips(shell: THREE.BufferGeometry, prop: CarminaHeadProp | null, g: HairStripGuide, seed = 7): THREE.BufferGeometry | null {
+export function growHairStrips(shell: THREE.BufferGeometry, prop: CarminaHeadProp | null, g: HairStripGuide, keyDir: THREE.Vector3 = new THREE.Vector3(-4, 9, 6), seed = 7): THREE.BufferGeometry | null {
   if (!prop || !shell.index || !shell.getAttribute('normal')) return null;
   const rnd = seeded(seed), U = prop.U, top = prop.top;
   const V = shell.getAttribute('position').array as Float32Array, N = shell.getAttribute('normal').array as Float32Array, I = shell.index.array;
@@ -211,9 +212,47 @@ export function growHairStrips(shell: THREE.BufferGeometry, prop: CarminaHeadPro
     if (cut > 0) strands[s] = resample(pts.slice(0, Math.max(cut, 2)), SEGS + 1);
   }
 
+  /* STRAND SHADOWS, baked per point (a real-time shadow map is far too coarse for strands):
+       ao  — how much hair lies over it (strands above it along the head's normal) and how close it lies to the shell
+             under it: the lower layers and the roots go dark, the gaps between locks read deep;
+       key — how much hair lies between it and the key light: the side away from the light, and the strands under a
+             lock, fall into shadow.
+     Counted on a 6 mm grid over every strand point, walking only the cells along the way. */
+  const L = keyDir.clone().normalize(), CELL = 0.006, grid = new Map<number, THREE.Vector3[]>();
+  const key3 = (x: number, y: number, z: number) => ((x + 512) * 1024 + (y + 512)) * 1024 + (z + 512);
+  for (const pts of strands) for (const p of pts) {
+    const k = key3(Math.floor(p.x / CELL), Math.floor(p.y / CELL), Math.floor(p.z / CELL)), c = grid.get(k);
+    if (c) c.push(p); else grid.set(k, [p]);
+  }
+  /* how many strand points lie above p along dir, within a thin column (cells along the way only) */
+  const over = (p: THREE.Vector3, dir: THREE.Vector3, reach: number, width: number) => {
+    let n = 0;
+    const seen = new Set<number>();
+    for (let s = 0; s <= reach + CELL; s += CELL * 0.5) {
+      const cx = Math.floor((p.x + dir.x * s) / CELL), cy = Math.floor((p.y + dir.y * s) / CELL), cz = Math.floor((p.z + dir.z * s) / CELL);
+      for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) {
+        const k = key3(cx + x, cy + y, cz + z);
+        if (seen.has(k)) continue;
+        seen.add(k);
+        for (const q of grid.get(k) ?? []) {
+          const dx = q.x - p.x, dy = q.y - p.y, dz = q.z - p.z, along = dx * dir.x + dy * dir.y + dz * dir.z;
+          if (along < 0.0015 || along > reach) continue;
+          if (dx * dx + dy * dy + dz * dz - along * along < width * width) n++;
+        }
+      }
+    }
+    return n;
+  };
+  const occ = strands.map((pts) => pts.map((p) => {
+    const at = locate(sf, p);
+    const ao = Math.exp(-0.16 * over(p, at.n, 0.02, 0.005)) * (0.55 + 0.45 * clamp(at.height / 0.006));
+    const key = Math.exp(-0.2 * over(p, L, 0.03, 0.004));
+    return [Math.max(0.35, ao), Math.max(0.3, key)] as const;
+  }));
+
   /* ribbons: lying on the head (across = along the surface, square to the strand), narrowing to the tip */
   const nv = strands.length * (SEGS + 1) * 2;
-  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), tan = new Float32Array(nv * 3), sd = new Float32Array(nv);
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), tan = new Float32Array(nv * 3), sd = new Float32Array(nv), oc = new Float32Array(nv * 2);
   const idx: number[] = [];
   const T = new THREE.Vector3(), X = new THREE.Vector3();
   let v = 0;
@@ -230,6 +269,7 @@ export function growHairStrips(shell: THREE.BufferGeometry, prop: CarminaHeadPro
         tan.set([T.x, T.y, T.z], v * 3);
         uv.set([sgn < 0 ? 0 : 1, t], v * 2);
         sd[v] = sv;
+        oc.set(occ[s]![i]!, v * 2);
         v++;
       }
       if (i < SEGS) {
@@ -244,6 +284,7 @@ export function growHairStrips(shell: THREE.BufferGeometry, prop: CarminaHeadPro
   geo.setAttribute('hairUV', new THREE.BufferAttribute(uv, 2));
   geo.setAttribute('hairT', new THREE.BufferAttribute(tan, 3));
   geo.setAttribute('hairSeed', new THREE.BufferAttribute(sd, 1));
+  geo.setAttribute('hairOcc', new THREE.BufferAttribute(oc, 2));
   geo.setIndex(idx);
   return geo;
 }
@@ -251,26 +292,35 @@ export function growHairStrips(shell: THREE.BufferGeometry, prop: CarminaHeadPro
 /**
  * The strips' finish: each ribbon is solid near the root and splits into fine strands toward the tip, every strand
  * ending at its own length; darker at the roots; turned a little across the ribbon so it reads round; the two highlight
- * bands real hair shows along the strands (Kajiya-Kay). Tinted per instance.
+ * bands real hair shows along the strands (Kajiya-Kay); the baked strand shadows (`hairOcc`: ambient, key light).
+ * Tinted per instance.
+ *
+ * SMOOTH EDGES WITHOUT MSAA — the classic two passes, one material each, drawn in this order over the same strips:
+ *   'solid': the opaque body (alpha ≥ ½) writes depth;
+ *   'soft':  the thin wisps and tips (alpha < ½) blend over it, depth-tested but not written, and only where the solid
+ *            pass did not already draw (a strictly-nearer test), so the tips fade out instead of stair-stepping.
  */
-export function makeHairStripMaterial(sheenColor: string): THREE.MeshPhysicalMaterial {
-  const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.62, sheen: 0.15, sheenRoughness: 0.6, sheenColor: new THREE.Color(sheenColor), envMapIntensity: 0.35, side: THREE.DoubleSide, alphaTest: 0.5 });
+export function makeHairStripMaterial(sheenColor: string, pass: 'solid' | 'soft' = 'solid'): THREE.MeshPhysicalMaterial {
+  const soft = pass === 'soft';
+  const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.62, sheen: 0.15, sheenRoughness: 0.6, sheenColor: new THREE.Color(sheenColor), envMapIntensity: 0.35, side: THREE.DoubleSide, alphaTest: soft ? 0.02 : 0.5, transparent: soft, depthWrite: !soft, depthFunc: soft ? THREE.LessDepth : THREE.LessEqualDepth });
   m.onBeforeCompile = (sh) => {
-    sh.vertexShader = 'attribute vec2 hairUV;\nattribute vec3 hairT;\nattribute float hairSeed;\nvarying vec2 vUV;\nvarying vec3 vHT;\nvarying float vSeed;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-\tvUV = hairUV; vSeed = hairSeed;
+    sh.vertexShader = 'attribute vec2 hairUV;\nattribute vec3 hairT;\nattribute float hairSeed;\nattribute vec2 hairOcc;\nvarying vec2 vUV;\nvarying vec3 vHT;\nvarying float vSeed;\nvarying vec2 vOcc;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+\tvUV = hairUV; vSeed = hairSeed; vOcc = hairOcc;
 \tvec3 ht = hairT;
 \t#ifdef USE_INSTANCING
 \tht = mat3(instanceMatrix) * ht;
 \t#endif
 \tvHT = normalize(mat3(modelViewMatrix) * ht);`);
-    sh.fragmentShader = 'varying vec2 vUV;\nvarying vec3 vHT;\nvarying float vSeed;\nfloat stripHash(float n) { return fract(sin(n * 127.1) * 43758.5453); }\n' + sh.fragmentShader
+    sh.fragmentShader = 'varying vec2 vUV;\nvarying vec3 vHT;\nvarying float vSeed;\nvarying vec2 vOcc;\nfloat stripHash(float n) { return fract(sin(n * 127.1) * 43758.5453); }\n' + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
 \tfloat lane = vUV.x * 7.0, lf = fract(lane), r = stripHash(floor(lane) * 7.13 + vSeed * 91.7);
-\tfloat thin = 1.0 - smoothstep(0.16, 0.44, abs(lf - 0.5));
-\tfloat alive = 1.0 - smoothstep(0.94 - r * 0.42, 1.0 - r * 0.42, vUV.y);
+\t/* strands thinner than a pixel fade into their average cover (no speckle); a tip ends over at least a pixel */
+\tfloat fw = fwidth(lane), fv = max(0.06, fwidth(vUV.y) * 1.5);
+\tfloat thin = mix(1.0 - smoothstep(0.16, 0.44, abs(lf - 0.5)), 0.55, smoothstep(0.3, 0.9, fw));
+\tfloat alive = 1.0 - smoothstep(1.0 - r * 0.42 - fv, 1.0 - r * 0.42, vUV.y);
 \tfloat edge = 1.0 - smoothstep(0.7, 1.0, abs(vUV.x - 0.5) * 2.0);
 \tfloat body = (1.0 - smoothstep(0.3, 0.75, vUV.y)) * edge;
-\tdiffuseColor.a = max(body, thin * alive * edge);
+\tdiffuseColor.a = max(body, thin * alive * edge);${soft ? '\n\tif (diffuseColor.a >= 0.5) discard;\n\tdiffuseColor.a *= 1.6;' : ''}
 \tdiffuseColor.rgb *= mix(0.5, 1.0, smoothstep(0.0, 0.3, vUV.y)) * mix(0.85, 1.1, r) * mix(0.82, 1.0, thin) * mix(0.9, 1.06, vSeed);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 \tvec3 hT = normalize(vHT - normal * dot(vHT, normal));
@@ -292,8 +342,13 @@ export function makeHairStripMaterial(sheenColor: string): THREE.MeshPhysicalMat
 \t\treflectedLight.directSpecular += directionalLights[ i ].color * hWrap * (0.6 + 0.4 * thin) * (0.16 * pow(sqrt(max(0.0, 1.0 - hD1 * hD1)), 90.0) + 0.12 * hTint * pow(sqrt(max(0.0, 1.0 - hD2 * hD2)), 22.0));
 \t}
 \t#pragma unroll_loop_end
-\t#endif`);
+\t#endif
+\t/* the baked strand shadows: the key light's, and the ambient under the hair */
+\treflectedLight.directDiffuse *= vOcc.y;
+\treflectedLight.directSpecular *= vOcc.y;
+\treflectedLight.indirectDiffuse *= vOcc.x;
+\treflectedLight.indirectSpecular *= vOcc.x;`);
   };
-  m.customProgramCacheKey = () => 'sn-carmina-hair-strips';
+  m.customProgramCacheKey = () => `sn-carmina-hair-strips-${pass}`;
   return m;
 }

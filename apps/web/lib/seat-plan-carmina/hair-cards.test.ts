@@ -4,7 +4,9 @@
  *   2. a close-up budget: ~360 strips, under 10k triangles, every value finite;
  *   3. the cut's shape holds: nothing hangs over the face below the curtain line (the part shows the forehead), and
  *      no strand ends below the nape line (the thirds lengths of the shell it grows on);
- *   4. honest without the head's proportion: no strips (null), never a guess.
+ *   4. the strand shadows are baked: every point carries an ambient and a key-light shade in (0, 1], and the roots
+ *      (under the rest of the hair) sit darker than the tips;
+ *   5. honest without the head's proportion: no strips (null), never a guess.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -23,7 +25,7 @@ test('the strips are the same every time, within a close-up budget', () => {
   assert.deepEqual(Array.from(a.getAttribute('position').array), Array.from(b.getAttribute('position').array));
   const tris = a.index!.count / 3;
   assert.ok(tris > 0 && tris < 10000, `${tris} triangles`);
-  for (const k of ['position', 'normal', 'hairUV', 'hairT', 'hairSeed']) {
+  for (const k of ['position', 'normal', 'hairUV', 'hairT', 'hairSeed', 'hairOcc']) {
     for (const v of a.getAttribute(k).array as Float32Array) assert.ok(Number.isFinite(v), `${k} has a non-finite value`);
   }
 });
@@ -43,6 +45,19 @@ test("the cut's shape holds: the face stays clear below the curtain line, nothin
     assert.ok(y > prop.top - prop.U * (g.b + 0.6), `a strand hangs to ${y.toFixed(3)}, below the nape line`);
   }
   assert.equal(overFace, 0, `${overFace} points hang over the face below the curtain line`);
+});
+
+test('the strand shadows are baked: shades in (0, 1], the roots darker than the tips', () => {
+  const geo = growHairStrips(shell, prop, g)!;
+  const occ = geo.getAttribute('hairOcc').array as Float32Array, uv = geo.getAttribute('hairUV').array as Float32Array;
+  let roots = 0, nr = 0, tips = 0, nt = 0;
+  for (let v = 0; v < occ.length / 2; v++) {
+    const ao = occ[v * 2]!, key = occ[v * 2 + 1]!;
+    assert.ok(ao > 0 && ao <= 1 && key > 0 && key <= 1, `shade out of range: ${ao}, ${key}`);
+    if (uv[v * 2 + 1] === 0) { roots += ao; nr++; }
+    if (uv[v * 2 + 1] === 1) { tips += ao; nt++; }
+  }
+  assert.ok(roots / nr < tips / nt, `roots ${(roots / nr).toFixed(2)} should sit darker than tips ${(tips / nt).toFixed(2)}`);
 });
 
 test('without the head proportion there are no strips (never a guess)', () => {

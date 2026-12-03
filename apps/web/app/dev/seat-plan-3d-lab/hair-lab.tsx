@@ -154,14 +154,19 @@ export function HairCardsLab() {
         const body = buildCarminaCrowd([new THREE.Matrix4()], [look], figs, mats);
         for (const c of body.children) if (c instanceof THREE.InstancedMesh && (c.material === mats.hair || c.material === mats.stubble)) c.visible = false;
         const capGeo = figs.geo.get('hcap.male.flow')!;
-        const strips = growHairStrips(capGeo, figs.prop.male, CURTAIN_FLOW_STRIPS);
+        const strips = growHairStrips(capGeo, figs.prop.male, CURTAIN_FLOW_STRIPS, key.position);
         if (!strips) throw new Error('figures have no head proportion');
         const base = new THREE.InstancedMesh(capGeo, mats.hair, 1);
-        base.setColorAt(0, new THREE.Color(SEAT_HAIR_DARK).multiplyScalar(0.55));
-        const stripMat = makeHairStripMaterial(CARMINA_COLOUR.hairSheen);
-        const cards = new THREE.InstancedMesh(strips, stripMat, 1);
-        cards.setColorAt(0, new THREE.Color(SEAT_HAIR_DARK));
-        for (const m of [base, cards]) {
+        base.setColorAt(0, new THREE.Color(SEAT_HAIR_DARK).multiplyScalar(0.8));
+        /* two passes over the same strips: the solid body, then the soft tips blended over it */
+        const stripMats = [makeHairStripMaterial(CARMINA_COLOUR.hairSheen, 'solid'), makeHairStripMaterial(CARMINA_COLOUR.hairSheen, 'soft')];
+        const cards = stripMats.map((mat, i) => {
+          const m = new THREE.InstancedMesh(strips, mat, 1);
+          m.setColorAt(0, new THREE.Color(SEAT_HAIR_DARK));
+          m.renderOrder = 1 + i;
+          return m;
+        });
+        for (const m of [base, ...cards]) {
           m.setMatrixAt(0, new THREE.Matrix4());
           m.frustumCulled = false;
           body.add(m);
@@ -171,7 +176,7 @@ export function HairCardsLab() {
         sc.remove(body);
         disposeCarminaCrowd(body);
         strips.dispose();
-        stripMat.dispose();
+        for (const m of stripMats) m.dispose();
         r.dispose();
         if (live) setRows(out);
       })

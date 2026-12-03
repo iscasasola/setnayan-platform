@@ -16,10 +16,14 @@
  *     choice, drawn default — "booked only" would be one filter in `readChats`.)
  *   · Suppliers the couple added by hand have no Setnayan chat: Share… hands the file to the phone's own share sheet.
  *     (Owner's open choice, drawn default ON.)
+ *   · ⬆ UPLOAD YOUR OWN (owner 3 Dec 2026, drawing `logo_upload_door_2026-12-03`, DECISION_LOG "UPLOAD YOUR OWN DOOR IN
+ *     THE LOGO SHEET"): beside Change your logo, and under Make your logo when there is none, a second quiet door to the
+ *     SAME Logo editor with `add=image` — it lands on Add a layer with Image marked (`maker-logo.tsx`). No new storage:
+ *     the editor traces the picture into a layer and the shipped Apply publishes it.
  */
 
-import { useCallback, useEffect, useId, useMemo, useState } from 'react';
-import { Check, PenLine, Send, Share, Store } from 'lucide-react';
+import { createContext, useCallback, useContext, useEffect, useId, useMemo, useState, type ReactNode } from 'react';
+import { Check, PenLine, Send, Share, Store, Upload } from 'lucide-react';
 import { saveFileToDevice } from '@/lib/save-to-device';
 import { Sheet } from '@/app/_components/sheet';
 import { ActionButton } from '@/components/action-button';
@@ -37,6 +41,7 @@ import {
   logoFileMark,
   logoFileName,
   logoFileSvg,
+  logoUploadHref,
   type LogoFileInk,
   type LogoFileKind,
 } from '@/lib/logo-files';
@@ -59,6 +64,15 @@ const CHECKER =
   'conic-gradient(var(--color-wash) 25%, var(--color-paper) 0 50%, var(--color-wash) 0 75%, var(--color-paper) 0) 0 0 / 16px 16px';
 
 type RowState = { kind: 'sending' } | { kind: 'sent' } | { kind: 'failed'; reason: string };
+
+/**
+ * 🧪 The sheet's read, handed in by a dev lab (`/dev/home-lab?logo=…`) so the sheet can be drawn with no database. Nothing in
+ * the app provides it, so production always asks the one action (`the-logo-is-on-the-dashboard.test.ts`).
+ */
+const LabLogoSheetRead = createContext<LogoSheetRead | null>(null);
+export function LabLogoSheetReadProvider({ read, children }: { read: LogoSheetRead; children: ReactNode }) {
+  return <LabLogoSheetRead.Provider value={read}>{children}</LabLogoSheetRead.Provider>;
+}
 
 /** The file's text and name for one pick — null when the mark cannot be a still file. */
 function buildFile(sheet: LogoSheet, kind: LogoFileKind, ink: LogoFileInk): { svg: string; name: string } | null {
@@ -124,6 +138,8 @@ export function LogoSheet({
   makerHref?: string | null;
 }) {
   const maker = makerHref === undefined ? detailsItemHref(eventId, 'logo') : makerHref;
+  const upload = maker ? logoUploadHref(maker) : null;
+  const labRead = useContext(LabLogoSheetRead);
   const titleId = useId();
   const toast = useToast();
   const [read, setRead] = useState<LogoSheetRead | null>(null);
@@ -137,7 +153,7 @@ export function LogoSheet({
 
   const load = useCallback(() => {
     setRead(null);
-    logoShare(eventId, { kind: 'read' })
+    (labRead ? Promise.resolve(labRead) : logoShare(eventId, { kind: 'read' }))
       .then((r) => {
         const sheet = r as LogoSheetRead;
         setRead(sheet);
@@ -146,7 +162,7 @@ export function LogoSheet({
         }
       })
       .catch(() => setRead({ status: 'unreadable' }));
-  }, [eventId]);
+  }, [eventId, labRead]);
 
   useEffect(() => {
     if (open) {
@@ -272,9 +288,16 @@ export function LogoSheet({
             <p className="text-sn-13 text-ink/70">
               {read.mark
                 ? 'It uses a part a file cannot draw. Change it in the Maker and Apply it, then download it here.'
-                : 'Your guests see no logo yet. Make one in the Maker and Apply it. Then you can download it and send it to your suppliers.'}
+                : 'Your guests see no logo yet. Make one in the Maker, or upload the one your designer made. Apply it, then you can download it and send it to your suppliers.'}
             </p>
-            {maker ? <ActionButton tone="brand" main icon={PenLine} label="Make your logo" href={maker} /> : null}
+            {maker && upload && !read.mark ? (
+              <div className="mt-1 grid w-full gap-2" data-logo-doors="none">
+                <ActionButton tone="brand" main icon={PenLine} label="Make your logo" href={maker} className="w-full" />
+                <ActionButton tone="neutral" icon={Upload} label="Upload your own" href={upload} className="w-full" />
+              </div>
+            ) : maker ? (
+              <ActionButton tone="brand" main icon={PenLine} label="Make your logo" href={maker} />
+            ) : null}
           </div>
         ) : (
           <>
@@ -289,9 +312,14 @@ export function LogoSheet({
                 {read.names ? <p className="truncate text-sn-15 font-semibold text-ink">{read.names}</p> : null}
                 {read.dateLabel ? <p className="text-sn-12 text-ink/60">{read.dateLabel}</p> : null}
                 <p className="text-sn-12 text-ink/60">The logo your guests see</p>
-                {maker ? <ActionButton tone="neutral" icon={PenLine} label="Change your logo" href={maker} className="mt-2" /> : null}
               </div>
             </div>
+            {maker && upload ? (
+              <div className="mt-3 grid grid-cols-2 gap-2" data-logo-doors="logo">
+                <ActionButton tone="neutral" icon={PenLine} label="Change your logo" href={maker} className="w-full" />
+                <ActionButton tone="neutral" icon={Upload} label="Upload your own" href={upload} className="w-full" />
+              </div>
+            ) : null}
             {read.draftDiffers ? (
               <p className="mt-3 text-sn-13 text-ink/70" data-logo-draft-line="">
                 Your unapplied changes are not in these files. Apply them to share the new logo.

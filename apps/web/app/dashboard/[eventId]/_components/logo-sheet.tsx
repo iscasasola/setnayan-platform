@@ -19,7 +19,8 @@
  */
 
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
-import { Check, Download, PenLine, Send, Share, Store } from 'lucide-react';
+import { Check, PenLine, Send, Share, Store } from 'lucide-react';
+import { saveFileToDevice } from '@/lib/save-to-device';
 import { Sheet } from '@/app/_components/sheet';
 import { ActionButton } from '@/components/action-button';
 import { ChosenRow, FormRows, TypedRow } from '@/app/_components/form-row';
@@ -96,17 +97,6 @@ async function fileFor(sheet: LogoSheet, kind: LogoFileKind, ink: LogoFileInk): 
   if (!built) return null;
   const blob = kind === 'svg' ? new Blob([built.svg], { type: 'image/svg+xml' }) : await svgToPng(built.svg);
   return new File([blob], built.name, { type: blob.type });
-}
-
-function saveFile(file: File) {
-  const url = URL.createObjectURL(file);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = file.name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
 function Swatch({ colour }: { colour: string }) {
@@ -187,8 +177,10 @@ export function LogoSheet({
     try {
       const file = await fileFor(sheet, kind, ink);
       if (!file) throw new Error('not fileable');
-      saveFile(file);
-      toast.success(`Saved ${file.name}`);
+      const saved = await saveFileToDevice(file);
+      if (saved === 'failed') throw new Error('save failed');
+      if (saved === 'expired') toast.info('Tap Download once more to save it.');
+      else if (saved !== 'dismissed') toast.success(`Saved ${file.name}`);
     } catch {
       toast.error('Your logo could not be made into a file just now. Try again.');
     } finally {
@@ -205,8 +197,9 @@ export function LogoSheet({
       if (nav.share && nav.canShare?.({ files: [file] })) {
         await nav.share({ files: [file], title: sheet.names ?? undefined });
       } else {
-        saveFile(file);
-        toast.info(`Saved ${file.name} — send it from your phone or computer.`);
+        const saved = await saveFileToDevice(file);
+        if (saved === 'failed') throw new Error('save failed');
+        if (saved === 'downloaded') toast.info(`Saved ${file.name} — send it from your phone or computer.`);
       }
     } catch (e) {
       if (e instanceof DOMException && e.name === 'AbortError') return;
@@ -245,6 +238,13 @@ export function LogoSheet({
 
   const chats = sheet?.chats.status === 'ok' ? sheet.chats.rows : [];
   const failedIds = Object.entries(rows).filter(([, s]) => s.kind === 'failed').map(([t]) => t);
+  const failedLine = failedIds
+    .map((t) => {
+      const c = chats.find((x) => x.threadId === t);
+      const s = rows[t];
+      return `Not sent to ${c?.name ?? 'a supplier'}. ${s?.kind === 'failed' ? s.reason : ''}`;
+    })
+    .join(' ');
   const pickedOpen = [...picked].filter((t) => rows[t]?.kind !== 'sent');
   const anySent = Object.values(rows).some((s) => s.kind === 'sent');
   const allDone = anySent && failedIds.length === 0 && pickedOpen.length === 0;
@@ -294,7 +294,7 @@ export function LogoSheet({
             </div>
             {read.draftDiffers ? (
               <p className="mt-3 text-sn-13 text-ink/70" data-logo-draft-line="">
-                You have changes you have not applied. These files use the logo guests see now. Apply to share the new one.
+                Your unapplied changes are not in these files. Apply them to share the new logo.
               </p>
             ) : null}
 
@@ -328,7 +328,7 @@ export function LogoSheet({
               <span className="min-w-0 flex-1 break-all text-sn-12 text-ink/60">{fileName}</span>
               <ActionButton
                 tone="neutral"
-                icon={Download}
+                icon={Share}
                 label="Download"
                 onClick={download}
                 waiting={whiteOnWhite}
@@ -405,13 +405,7 @@ export function LogoSheet({
                 </ul>
                 {failedIds.length > 0 ? (
                   <p role="alert" className="mt-2 text-sn-13 text-danger">
-                    {failedIds
-                      .map((t) => {
-                        const c = chats.find((x) => x.threadId === t);
-                        const s = rows[t];
-                        return `Not sent to ${c?.name ?? 'a supplier'}. ${s?.kind === 'failed' ? s.reason : ''}`;
-                      })
-                      .join(' ')}
+                    {failedLine}
                   </p>
                 ) : null}
                 <div className="mt-3">

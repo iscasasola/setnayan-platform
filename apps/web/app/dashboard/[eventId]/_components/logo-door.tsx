@@ -101,7 +101,7 @@ export function LogoDetailsRow({
         type="button"
         onClick={show}
         data-logo-row=""
-        className="sn-press -mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center justify-between gap-4 rounded-lg px-2 py-2.5 text-left hover:bg-ink/[0.03]"
+        className="sn-press -mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center justify-between gap-4 rounded-lg px-2 py-2.5 text-left hover:bg-cream"
       >
         <span className="text-sm text-ink/60">{label}</span>
         <span className="flex min-w-0 flex-1 justify-end text-sm font-medium text-ink/85">

@@ -15,7 +15,11 @@ export function BackDuringASave() {
     let off: (() => void) | null = null;
     let gone = false;
     void import('@/lib/back-during-a-save').then(({ watchBackDuringASave }) => {
-      if (!gone) off = watchBackDuringASave(window, () => router.refresh());
+      if (gone) return;
+      off = watchBackDuringASave(window, () => {
+        // one-render: keep (navigation) — a Back landed while a save was out and Next dropped that save's render; this reads the page once, after every save has answered.
+        router.refresh();
+      });
     });
     return () => {
       gone = true;

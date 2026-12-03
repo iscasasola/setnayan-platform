@@ -89,15 +89,12 @@
    *   Light  → Warm Alabaster surface (#FBFBFA) + Deep Obsidian text
    *            (#1E2229) + Royal Champagne Gold accent (#C5A059) + Rich
    *            Atelier gold CTAs (#A9834B). The default (see LIGHT-LOCKED below).
-   *   Dark   → Was DISABLED 2026-06-04; the person's choice again since 2026-10-13, and live only on the routes
-   *            listed in `DARK_READY` (lib/appearance.ts). The `html.dark` overrides below paint there.
+   *   Dark   → live only on `DARK_READY` routes (lib/appearance.ts).
    *
    * LIGHT-LOCKED 2026-06-04 (owner: "just always keep it light theme"): the
    * Light/Dark/Auto switch + the OS `prefers-color-scheme` auto-follow were
-   * removed. (History: the switch is back, Appearance, in account Preferences.) The `.dark` class is added only by the
-   * ThemeProvider / FOUC script for a signed-in person on a `DARK_READY` route, and with `darkMode: 'class'`
-   * (tailwind.config.ts) and NO `@media (prefers-color-scheme: dark)` rule in this file, every other surface
-   * renders light regardless of the device setting.
+   * removed. `.dark` is set only on a `DARK_READY` route; with `darkMode: 'class'` and NO
+   * `prefers-color-scheme` rule here, every other surface renders light.
    *
    * LEGACY CLASS NAMES PRESERVED: Hundreds of components use `bg-cream`,
    * `text-ink`, `text-terracotta`. The slot names stay; the VALUES remap to
@@ -404,10 +401,8 @@
     /*
      * Dark mode — LIVE ONLY ON `DARK_READY` ROUTES (lib/appearance.ts); inert everywhere else.
      *
-     * ⚠ The app was LIGHT-LOCKED (owner 2026-06-04, "just always keep it light
-     * theme"): ThemeProvider forced `resolvedTheme: 'light'`, `setMode` was a
-     * no-op, and the bootstrap in layout.tsx stripped `.dark` before first paint.
-     * Since 2026-10-13 `.dark` is set for a signed-in person who chose Dark, on a ready-listed route only.
+     * ⚠ Light-locked 2026-06-04; since 2026-10-13 `.dark` is set only for a
+     * signed-in person who chose Dark, on a `DARK_READY` route.
      * With `darkMode: 'class'` and no `prefers-color-scheme` rule in this file,
      * nothing here is reachable on any other screen.
      *
@@ -1835,8 +1830,7 @@ html [data-shell-main]:has([data-guests-row-surface]) > * {
    *    obsidian island of the 2026-07-09 "Energy" reskin) ─────────────────
    * "Energy, not skin" reskin (2026-07-09 prototypes · setnayan-{overview,
    * vendor,admin}-energy.html): the DESKTOP sidebar is a permanently-dark
-   * obsidian island — dark in BOTH app themes (the app is light by default,
-   * and dark only on `DARK_READY` routes, but these live at :root so the panel stays dark regardless of any future
+   * obsidian island — dark in BOTH app themes (these live at :root so the panel stays dark regardless of any future
    * theme flip; the content area still follows the app theme). Values reuse the
    * prototype's obsidian panel scale; every doorway shares the Atelier gold
    * active accent (the wine/violet/blue doorway forks were retired — Glass PR-1,

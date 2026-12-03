@@ -93,16 +93,24 @@ const LOCKED = new Set<string>(LOCKED_VENDOR_STATUSES);
 const isLocked = (p: { raw_status?: string | null }) => Boolean(p.raw_status && LOCKED.has(p.raw_status));
 
 /**
- * "Build 2/5" and the build's total, from the SAME plan model `BuildLocked`
- * draws its rows from — booked = a pick in a locked status; in the build = a
- * `buildPickVendorIds` entry that is not booked yet (the two lists
- * `build-locked.tsx` calls `lockedRows` and `toLockRows`).
+ * The set strip's "N of M categories" and the set's total, from the plan model —
+ * booked = a pick in a locked status; in the set = a `buildPickVendorIds` (★)
+ * entry that is not booked yet.
  *
  * 🔑 ONE SUM. The money goes through `teamMoney` — the function behind the
  * Build body's own tiles — so the peek and the tiles cannot disagree, and a
  * supplier with no recorded price is COUNTED (`unpriced`), never added as ₱0.
  */
-export function buildTally(children: ReadonlyArray<TallyChild>, lockedCentavos: number): BuildTally {
+export function buildTally(
+  children: ReadonlyArray<TallyChild>,
+  lockedCentavos: number,
+  /**
+   * 🛒 THE SET STRIP'S PRICE (drawing `suppliers_simplest_2026-12-02` S7): a ★ not booked yet counts at their QUOTE if
+   * one is in, else their card's "from" price — the page's own reads (`quoteOf` · `starting_price_php`). A supplier in
+   * neither keeps the price on their row (`rolled_cost_php`, e.g. one the couple typed). Absent → the rolled cost.
+   */
+  candidatePhpOf?: Readonly<Record<string, number>>,
+): BuildTally {
   let filled = 0;
   let total = 0;
   let lockedUnpriced = 0;
@@ -115,7 +123,7 @@ export function buildTally(children: ReadonlyArray<TallyChild>, lockedCentavos: 
     const toBook = c.buildPickVendorIds
       .map((vid) => c.picks.find((p) => p.vendor_id === vid))
       .filter((p): p is TallyChild['picks'][number] => p != null && !isLocked(p));
-    for (const p of toBook) candidateCostsPhp.push(p.rolled_cost_php);
+    for (const p of toBook) candidateCostsPhp.push(candidatePhpOf?.[p.vendor_id] ?? p.rolled_cost_php);
     if (locked.length > 0 || toBook.length > 0) filled += 1;
   }
   const money = teamMoney({ lockedCentavos, lockedUnpricedCount: lockedUnpriced, candidateCostsPhp, budgetPhp: null });
@@ -143,6 +151,8 @@ export type LiveTallyBase = {
   drawnIn: readonly string[];
   /** 🛒 The picks already asked to book and not answered — they left the cart for Book (`cartCount`). */
   askedVendorIds?: readonly string[];
+  /** The set strip's price for a ★ not booked yet — quote, else "from" (`buildTally`'s third argument). */
+  candidatePhpOf?: Readonly<Record<string, number>>;
 };
 
 export function liveBuildTally(base: LiveTallyBase, builtNow: (vendorId: string, groupId: string, drawn: boolean) => boolean): BuildTally {
@@ -152,7 +162,7 @@ export function liveBuildTally(base: LiveTallyBase, builtNow: (vendorId: string,
     for (const p of c.picks) groupOf.set(p.vendor_id, c.groupId);
     return { ...c, buildPickVendorIds: c.picks.map((p) => p.vendor_id).filter((v) => builtNow(v, c.groupId, drawn.has(v))) };
   });
-  const money = buildTally(children, base.lockedCentavos);
+  const money = buildTally(children, base.lockedCentavos, base.candidatePhpOf);
   if (!base.ring) return money;
   const drawnIn = new Set(base.drawnIn);
   const isIn = (v: string) => {

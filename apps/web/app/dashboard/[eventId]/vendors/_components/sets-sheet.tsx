@@ -55,13 +55,15 @@ type Naming = { kind: 'new' } | { kind: 'rename'; card: BuildCard } | { kind: 't
 
 const snapOf = (c: BuildCard): BuildSnapshot => ({ budgetPhp: c.savedBudgetPhp, totalPhp: c.totalPhp, picks: c.picks });
 
-export function SetsControl({ eventId, view, budgetPhp, dateLine }: {
+export function SetsControl({ eventId, view, budgetPhp, dateLine, fromVendorIds = [] }: {
   eventId: string;
   view: BuildView;
   /** The event's ONE budget target (`events_host.estimated_budget_centavos`), read by the page; null = none set. */
-  budgetPhp: number | null;
+  budgetPhp: number | null | 'unread';
   /** "Jun 12 · Tagaytay" — S12's line, the page's own date · place words. */
   dateLine: string | null;
+  /** The ★ priced at their card's "from" (no quote yet) — S12 says "from ₱…" for them. */
+  fromVendorIds?: readonly string[];
 }) {
   const writes = useContext(SetWritesStandInCtx) ?? SHIPPED_WRITES;
   const [pending, startTransition] = useTransition();
@@ -178,7 +180,8 @@ export function SetsControl({ eventId, view, budgetPhp, dateLine }: {
   const other = compareOtherOf(list, otherId);
   const aRow = openRow;
   const bRow = list.rows.find((r) => r.id === other) ?? null;
-  const cmp = aRow && bRow ? compareSetsOf(aRow.card, bRow.card, budgetPhp) : null;
+  const fromIds = useMemo(() => new Set(fromVendorIds), [fromVendorIds]);
+  const cmp = aRow && bRow ? compareSetsOf(aRow.card, bRow.card, budgetPhp, fromIds) : null;
   const canCompare = canCompareNow;
 
   return (

@@ -28,7 +28,6 @@ import { INVITE_STATUS_UNREAD_LINE } from '@/lib/supplier-invite-status';
 import { cardUnread, unreadBadgeAria, unreadBadgeLabel, type BenchUnread } from '@/lib/bench-unread';
 import { EmptyState } from '@/app/_components/states/empty-state';
 import { PeekToast } from '@/app/_components/toast/peek-toast';
-import { formatPhp } from '@/lib/php';
 import { countNoun, formatCount } from '@/lib/format-number';
 import { goToBuildTab } from '@/lib/budget-build';
 import { SUPPLIERS_MODE_TAB } from '@/lib/suppliers-shell';
@@ -42,6 +41,7 @@ import {
   notAskedWords,
   type ListRow,
   type MyListView,
+  setStripTotalOf,
 } from '@/lib/my-list';
 import { removeBuildPick, setBuildPick } from '../build-pick-actions';
 import { contactShortlistVendor } from '../_actions/contact-shortlist-vendor';
@@ -64,9 +64,9 @@ export type SetStrip = {
   booked: number;
   knownPhp: number;
   unpriced: number;
-  /** `events_host.estimated_budget_centavos` in pesos; null = none set. */
-  budgetPhp: number | null;
-  /** The total includes a pick that is not a quote yet → "estimate". */
+  /** `events_host.estimated_budget_centavos` in pesos; null = none set; 'unread' = the read failed ("Couldn't read"). */
+  budgetPhp: number | null | 'unread';
+  /** The total includes a ★ not booked yet (at its quote or "from") → "estimate". */
   estimate: boolean;
 };
 
@@ -110,6 +110,7 @@ export function MyList({
   const [, startTransition] = useTransition();
   // S8: the category open in Compare, by its tile.
   const [comparing, setComparing] = useState<string | null>(null);
+  const total = setStripTotalOf({ knownPhp: strip.knownPhp, unpriced: strip.unpriced, budgetPhp: strip.budgetPhp, hasCandidates: strip.estimate });
   // The clock the reply-time rule is asked with — taken once, when Compare first opens.
   const [nowMs, setNowMs] = useState(0);
   useEffect(() => {
@@ -200,14 +201,12 @@ export function MyList({
               {formatCount(strip.filled)} of {countNoun(strip.total, 'category', 'categories')} · {formatCount(strip.booked)} booked
             </p>
             <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sn-base text-ink" data-set-total="">
-              <span>
-                {/* Nothing priced yet is said, never ₱0 (`tallyHasMoney`). */}
-                {strip.knownPhp > 0
-                  ? `${formatPhp(strip.knownPhp)}${strip.budgetPhp != null ? ` of your ${formatPhp(strip.budgetPhp)} budget` : ' · no budget set'}`
-                  : `${LIST_WORDS.noPrices}${strip.budgetPhp != null ? ` · your budget ${formatPhp(strip.budgetPhp)}` : ''}`}
-              </span>
-              {strip.estimate || strip.unpriced > 0 ? (
-                <span className="rounded-full bg-ink/[0.06] px-2 text-sn-xs text-ink/70">estimate</span>
+              {/* `setStripTotalOf`: nothing priced is said, never ₱0; a failed budget read says "Couldn't read". */}
+              <span className="tabular-nums">{total.words}</span>
+              {total.estimate ? (
+                <span className="rounded-full bg-ink/[0.06] px-2 text-sn-xs text-ink/70" data-set-estimate="">
+                  {LIST_WORDS.estimate}
+                </span>
               ) : null}
             </p>
           </>

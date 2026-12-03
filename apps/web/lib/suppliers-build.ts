@@ -373,6 +373,8 @@ export type BuildCard = {
     inclusions: string[];
     /** The pick's own recorded price (the snapshot's `costPhp`); null = none recorded or nobody here. */
     costPhp?: number | null;
+    /** Who is here (the pick's `vendorId`) — Compare sets asks whether their price is a quote or a "from". */
+    vendorId?: string;
   }>;
   free: BuildCardFree;
   /** Budget − total; null while a price is missing or there is no budget. */
@@ -438,6 +440,7 @@ export function buildCardOf(args: {
           booked: p.locked || args.lockedGroupIds.has(p.groupId),
           inclusions: [...(p.inclusions ?? [])],
           costPhp: p.costPhp ?? null,
+          vendorId: p.vendorId,
         };
       }
       const via = c.covered ? byGroup.get(c.covered.groupId) : undefined;

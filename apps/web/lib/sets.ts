@@ -31,6 +31,7 @@ export const SETS_WORDS = {
   sameBooked: 'The same',
   noneBooked: 'None yet',
   noBudget: 'No budget set',
+  unread: 'Couldn’t read',
   unreadBuilds: 'Couldn’t read your saved sets',
   keep: 'Keep',
   use: 'Use',
@@ -117,7 +118,8 @@ export type CompareBudget =
   | { kind: 'left'; words: string }
   | { kind: 'over'; words: string }
   | { kind: 'unpriced'; words: string }
-  | { kind: 'none'; words: string };
+  | { kind: 'none'; words: string }
+  | { kind: 'unread'; words: string };
 
 export type SetsCompare = {
   /** Booked suppliers, each side; `same` = both sets hold the same ones. */
@@ -127,9 +129,11 @@ export type SetsCompare = {
   budget: { a: CompareBudget; b: CompareBudget };
 };
 
-function cellOf(r: BuildCard['rows'][number] | undefined): CompareCell {
+function cellOf(r: BuildCard['rows'][number] | undefined, fromIds?: ReadonlySet<string>): CompareCell {
   if (!r || r.full == null) return { who: null, money: null, booked: false };
-  const price = r.costPhp == null ? 'No price yet' : formatPhp(r.costPhp);
+  // A ★ with no quote yet is priced at their card's "from" (the page's set rule) — said so, as drawn (S12).
+  const from = !r.booked && r.vendorId != null && fromIds?.has(r.vendorId) === true;
+  const price = r.costPhp == null ? 'No price yet' : `${from ? 'from ' : ''}${formatPhp(r.costPhp)}`;
   return { who: r.full, money: r.booked ? `Booked · ${price}` : price, booked: r.booked };
 }
 
@@ -142,7 +146,11 @@ function isEstimate(card: BuildCard): boolean {
   return card.unpriced > 0 || card.rows.some((r) => r.full != null && !r.booked);
 }
 
-export function compareBudgetOf(card: Pick<BuildCard, 'totalPhp' | 'unpriced' | 'rows'>, budgetPhp: number | null): CompareBudget {
+export function compareBudgetOf(
+  card: Pick<BuildCard, 'totalPhp' | 'unpriced' | 'rows'>,
+  budgetPhp: number | null | 'unread',
+): CompareBudget {
+  if (budgetPhp === 'unread') return { kind: 'unread', words: SETS_WORDS.unread };
   if (budgetPhp == null) return { kind: 'none', words: SETS_WORDS.noBudget };
   const priced = card.rows.some((r) => r.costPhp != null);
   if (!priced) return { kind: 'unpriced', words: SETS_WORDS.noPrices };
@@ -153,7 +161,13 @@ export function compareBudgetOf(card: Pick<BuildCard, 'totalPhp' | 'unpriced' | 
 }
 
 /** Two sets, side by side, as S12 draws them. `budgetPhp` is the event's ONE target (read, never typed). */
-export function compareSetsOf(a: BuildCard, b: BuildCard, budgetPhp: number | null): SetsCompare {
+export function compareSetsOf(
+  a: BuildCard,
+  b: BuildCard,
+  budgetPhp: number | null | 'unread',
+  /** The suppliers priced at their card's "from" (no quote yet) — the page's `setFromIds`. */
+  fromIds?: ReadonlySet<string>,
+): SetsCompare {
   const an = bookedNames(a);
   const bn = bookedNames(b);
   const same = an.length > 0 && an.join('|') === bn.join('|');
@@ -164,8 +178,8 @@ export function compareSetsOf(a: BuildCard, b: BuildCard, budgetPhp: number | nu
     const rb = b.rows[i];
     // A category booked in both is in the Booked row already.
     if (ra?.booked && rb?.booked && ra.full === rb.full) continue;
-    const ca = cellOf(ra);
-    const cb = cellOf(rb);
+    const ca = cellOf(ra, fromIds);
+    const cb = cellOf(rb, fromIds);
     // Two blanks are not "the same supplier" — nobody was chosen in either.
     rows.push({ label: ra?.label ?? rb?.label ?? '', a: ca, b: cb, same: ca.who != null && ca.who === cb.who });
   }

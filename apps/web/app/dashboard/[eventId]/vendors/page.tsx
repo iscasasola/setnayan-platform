@@ -60,7 +60,7 @@ import { plannedTileIdSet } from '@/lib/leaf-suggestions';
 import { addedCategoriesOf, resolveBenchRing, ringBuildCount } from '@/lib/explore-in-plan';
 import { starterTilesFor } from '@/lib/supplier-find';
 import { readFindGrid } from '@/lib/find-grid.server';
-import { buildMyList, listWaitsWords } from '@/lib/my-list';
+import { buildMyList, listWaitsWords, quoteOf } from '@/lib/my-list';
 import { addOwnCategoriesFromRows } from '@/lib/add-your-own';
 import { FindGrid } from './_components/find-grid';
 import { SetsControl } from './_components/sets-sheet';
@@ -147,6 +147,7 @@ import { isBookedStatus, isBookedView } from '@/lib/booked-status';
 import {
   buildShortlistFolders,
   COVER_TILE_PREFIX,
+  LOCKED_VENDOR_STATUSES,
   planGroupForCover,
   type ShortlistVendor,
 } from '@/lib/shortlist-taxonomy';
@@ -2323,8 +2324,24 @@ export default async function VendorsPage({ params, searchParams }: Props) {
     // sums); "cannot be booked" is the card's own verdict
     // (`lockBlockedByVendorId`) plus a calendar that shows the day taken.
     const onePage = isExploreReplanEnabled();
+    // 🛒 The set's price rule (drawing S7 / S12): a ★ not booked yet counts at their quote if one is in, else their
+    // card's "from" — the same two figures My list's line and Compare show (`quoteOf`, `starting_price_php`) — and is
+    // marked "estimate". `setFromIds`: the ones counted at "from" (Compare sets says "from ₱…").
+    const setPhpOf: Record<string, number> = {};
+    const setFromIds = new Set<string>();
+    for (const v of vendors) {
+      const quote = quoteOf(standingsByVendorId[v.vendor_id]);
+      const from = enrichmentByVendorId.get(v.vendor_id)?.starting_price_php ?? null;
+      if (quote != null) setPhpOf[v.vendor_id] = quote;
+      else if (from != null) {
+        setPhpOf[v.vendor_id] = from;
+        setFromIds.add(v.vendor_id);
+      }
+    }
     const buildBudgetPhp =
       ev?.estimated_budget_centavos != null ? Math.round(ev.estimated_budget_centavos / 100) : null;
+    // The set strip and Compare sets say "Couldn't read" when the event row failed — never "no budget set".
+    const setBudgetPhp: number | null | 'unread' = eventCtx.error ? 'unread' : buildBudgetPhp;
     // 📋 ONE RING FOR BUILD'S LINES AND BUILD N/M (walkthrough 29 Nov, item 4). The lines called `resolveBenchRing`
     // WITHOUT `listedOnly` while Build N/M (below) called it WITH it, so the lines grew the starter and planned
     // categories the couple never added, folded as "Nobody yet · N", beside a Home that said every category was
@@ -2357,7 +2374,9 @@ export default async function VendorsPage({ params, searchParams }: Props) {
       const inclusionsByVendorId = new Map<string, string[]>();
       for (const c of model.folders.flatMap((f) => f.children)) {
         for (const p of c.picks) {
-          priceByVendorId.set(p.vendor_id, p.rolled_cost_php);
+          // Booked: what was agreed (the plan model's own). A ★ not booked yet: the set's price rule above.
+          const agreed = p.raw_status != null && (LOCKED_VENDOR_STATUSES as readonly string[]).includes(p.raw_status);
+          priceByVendorId.set(p.vendor_id, agreed ? p.rolled_cost_php : (setPhpOf[p.vendor_id] ?? p.rolled_cost_php));
           inclusionsByVendorId.set(p.vendor_id, [
             ...(p.linked_services?.map((l) => l.label) ?? []),
             ...(p.host_inclusions ?? []),
@@ -2572,9 +2591,10 @@ export default async function VendorsPage({ params, searchParams }: Props) {
       drawnIn: [...new Set([...buildPicksByGroup.values()].flat())],
       // 🛒 Asked and not answered — they left the cart for Book (the team rows' own 'asked' group, flag-aware).
       askedVendorIds: teamRowList.filter((r) => r.group === 'asked').map((r) => r.vendorId),
+      candidatePhpOf: setPhpOf,
     };
     const shellTally = (() => {
-      const money = buildTally(buildChildren, model.chosenCentavos);
+      const money = buildTally(buildChildren, model.chosenCentavos, setPhpOf);
       if (!isExploreReplanEnabled()) return money;
       // 📋 Build N/M counts the SAME rows Find lists and Build's lines draw — the one ring above (item 4).
       const ringTiles = buildRingTiles;
@@ -2767,7 +2787,7 @@ export default async function VendorsPage({ params, searchParams }: Props) {
                 booked: teamCountsLine(teamRowList).booked,
                 knownPhp: shellTally.knownPhp,
                 unpriced: shellTally.unpriced,
-                budgetPhp: buildBudgetPhp,
+                budgetPhp: setBudgetPhp,
                 estimate: listView.groups.some((g) => g.rows.some((r) => r.starred && r.state !== 'to_pay')),
               }}
               bookedSlot={teamSlotWith(null)}
@@ -2804,7 +2824,8 @@ export default async function VendorsPage({ params, searchParams }: Props) {
                   <SetsControl
                     eventId={eventId}
                     view={buildView}
-                    budgetPhp={buildBudgetPhp}
+                    budgetPhp={setBudgetPhp}
+                    fromVendorIds={[...setFromIds]}
                     dateLine={shellFacts && !shellFacts.date.open ? [shellFacts.date.text, shellFacts.place.open ? null : shellFacts.place.text].filter(Boolean).join(' · ') : null}
                   />
                 ) : null

@@ -57,10 +57,26 @@ function OnBody({ children }: { children: ReactNode }) {
 }
 
 /**
- * The bar, in the thumb row's seat. `away` slides it out while a sheet owns the thumb zone. `dock` = the page has a
- * bottom nav under it (the Library frame has none, so the bar sits at the foot).
+ * The bar, in the thumb row's seat. `away` slides it out while a sheet owns the thumb zone. `over` = the grid lives on
+ * the pop layer (the Portfolio's opened album and risen groups, `--sn-z-pop`), so the bar rides one step above it, still
+ * under every Sheet (`--sn-z-modal`); `foot` = that layer covers the bottom nav (a full-screen rise), so the bar sits at
+ * the screen's foot instead of over the nav.
  */
-export function SelectBar({ actions, why, away = false, data = 'memories' }: { actions: BarAction[]; why: string | null; away?: boolean; data?: string }) {
+export function SelectBar({
+  actions,
+  why,
+  away = false,
+  data = 'memories',
+  over = false,
+  foot = false,
+}: {
+  actions: BarAction[];
+  why: string | null;
+  away?: boolean;
+  data?: string;
+  over?: boolean;
+  foot?: boolean;
+}) {
   const [up, setUp] = useState(false);
   useEffect(() => {
     let inner = 0;
@@ -79,7 +95,8 @@ export function SelectBar({ actions, why, away = false, data = 'memories' }: { a
         data-select-bar={data}
         data-on={shown ? 'true' : 'false'}
         inert={!shown}
-        className={`sn-pick-bar pointer-events-none fixed inset-x-0 bottom-[var(--sn-ride-h,var(--sn-bottomdock-h,64px))] z-sn-thumb pl-[max(0.75rem,var(--sn-safe-l))] pr-[max(0.75rem,var(--sn-safe-r))] py-2 tab:bottom-7 tab:left-auto tab:right-[max(1.75rem,var(--sn-safe-r))] tab:w-[min(470px,calc(100vw-128px))] tab:px-0 ${
+        style={over ? { zIndex: 'calc(var(--sn-z-pop) + 1)' } : undefined}
+        className={`sn-pick-bar pointer-events-none fixed inset-x-0 ${foot ? 'bottom-[env(safe-area-inset-bottom,0px)]' : 'bottom-[var(--sn-ride-h,var(--sn-bottomdock-h,64px))]'} z-sn-thumb pl-[max(0.75rem,var(--sn-safe-l))] pr-[max(0.75rem,var(--sn-safe-r))] py-2 tab:bottom-7 tab:left-auto tab:right-[max(1.75rem,var(--sn-safe-r))] tab:w-[min(470px,calc(100vw-128px))] tab:px-0 ${
           shown ? 'translate-y-0' : 'translate-y-[calc(100%_+_32px)]'
         }`}
       >

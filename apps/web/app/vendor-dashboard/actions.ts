@@ -58,6 +58,7 @@ import { fairPresentationRefusal } from '@/lib/fair-presentation.server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { ensureBusinessAlaga } from '@/lib/business-alaga-ensure';
 import { revalidateShopPage } from '@/lib/shop-page-cache';
+import { runPortfolioSelect, type PortfolioPickedAnswer } from '@/lib/portfolio-select.server';
 import { cleanPortfolioOrder } from '@/lib/portfolio-section-order';
 
 function nullIfBlank(raw: FormDataEntryValue | null): string | null {
@@ -342,7 +343,12 @@ function parseServices(
 /** What a portfolio save added. No charge since 2026-11-23 (owner: the portfolio cap is dropped — storage only). */
 export type PortfolioSaved = { added: number };
 export type FieldSaveResult =
-  | { ok: true; portfolio?: PortfolioSaved }
+  | {
+      ok: true;
+      portfolio?: PortfolioSaved;
+      /** ✋ A Portfolio select press (`portfolio_select`): what really changed, counted (`lib/portfolio-select.server.ts`). */
+      picked?: PortfolioPickedAnswer;
+    }
   | {
       ok: false;
       error: string;
@@ -377,6 +383,9 @@ const INLINE_PROFILE_FIELDS = new Set([
   // 🖼 PORTFOLIO › REORDER (ruling 5940): the supplier's section order, `portfolio_section_order` (migration
   // 20271347719658). Not identity — like the gallery fields it stays editable on a verified shop (`NOT_IDENTITY`).
   'portfolio_order',
+  // ✋ PORTFOLIO › LONG-PRESS SELECT (owner 3 Dec 2026): Move to group · Delete on many photos, folded in here — no new
+  // server action. Every photo re-checked by `runPortfolioSelect` under this shop's own id.
+  'portfolio_select',
 ]);
 
 /**
@@ -385,7 +394,7 @@ const INLINE_PROFILE_FIELDS = new Set([
  * among the 8 locked identity fields, so a verified vendor can still curate
  * their gallery — the verified-lock guard skips them.
  */
-const GALLERY_MEDIA_FIELDS = new Set(['portfolio', 'gallery_videos']);
+const GALLERY_MEDIA_FIELDS = new Set(['portfolio', 'gallery_videos', 'portfolio_select']);
 
 /** Fields that are not identity at all — the verified-lock never applies (the Portfolio's own section order). */
 const NOT_IDENTITY_FIELDS = new Set(['portfolio_order']);
@@ -434,6 +443,8 @@ export async function updateVendorProfileField(
   let runYearExperienceReset = false;
   // The portfolio save's own answer (the free room, then the wallet) — handed back so the uploader can say it.
   let portfolioSaved: PortfolioSaved | null = null;
+  // ✋ A select press's own answer (`portfolio_select`).
+  let pickedAnswer: PortfolioPickedAnswer | null = null;
 
   switch (field) {
     case 'logo': {
@@ -679,6 +690,18 @@ export async function updateVendorProfileField(
       }
       break;
     }
+    case 'portfolio_select': {
+      // ✋ MOVE TO GROUP · DELETE ON MANY PORTFOLIO PHOTOS (owner 3 Dec 2026; DECISION_LOG "OWNER — PORTFOLIO DELETE /
+      // MOVE RULE"). Owner-only like the gallery save above (the active-shop gate ran first). The picked list is a wish:
+      // `runPortfolioSelect` reads what THIS shop holds, keeps every photo filed into a client's event files, and
+      // writes through the gallery's and the card maker's own paths.
+      const r = await runPortfolioSelect(supabase, shopId, formData);
+      if (!r.ok) return { ok: false, error: r.error };
+      pickedAnswer = r.picked;
+      // The writes are done; the shared update below only stamps `updated_at`.
+      patch = {};
+      break;
+    }
     case 'gallery_videos': {
       // Featured videos (relocated · 2026-07-05). External URLs validated +
       // deduped + capped at 10 to match the DB cardinality CHECK — identical to
@@ -778,7 +801,9 @@ export async function updateVendorProfileField(
   revalidatePath('/vendor-dashboard/profile');
   // 📂 Today's hero has an Upload door that saves Portfolio through here (Build 3 · integration): its hero re-reads
   // with this one render, never a second `router.refresh()` from the door.
-  if (field === 'portfolio') revalidatePath('/vendor-dashboard');
+  if (field === 'portfolio' || field === 'portfolio_select') revalidatePath('/vendor-dashboard');
+  // A card's photos changed too: its maker and the shop's cards re-read with this render.
+  if (field === 'portfolio_select') revalidatePath('/vendor-dashboard/services');
   // Gallery & media edits (portfolio / featured videos) also change the PUBLIC
   // microsite, so revalidate /v/[slug] + its bare-root alias — mirrors what the
   // full-form saveVendorProfile relied on via its /vendor-dashboard revalidate.
@@ -794,6 +819,7 @@ export async function updateVendorProfileField(
       revalidatePath(`/${slug}`);
     }
   }
+  if (pickedAnswer) return { ok: true, picked: pickedAnswer };
   return portfolioSaved ? { ok: true, portfolio: portfolioSaved } : { ok: true };
 }
 

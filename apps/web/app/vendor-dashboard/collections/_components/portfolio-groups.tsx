@@ -18,6 +18,8 @@ import { VIDEO_TITLE_MAX, videoRowName, videoTitlesFor } from '@/lib/video-link-
 import { PhotoViewer } from '@/app/_components/gallery/photo-viewer';
 import { PhotoChatContext, SendPhotoToChat, PHOTO_CHAT_WORDS } from './send-photo-to-chat';
 import { GridTile, GridZoomButtons, MEMORIES_GRID_CLASS, MemoriesGridFrame, MomentHead, useGridZoom, type GridZoom } from '@/app/_components/memories/memories-grid';
+import { SelectRow } from '@/app/_components/memories/photo-select-bar';
+import { PortfolioSelectLayer, usePortfolioGridSelect, type PortfolioGridSelect } from './portfolio-select';
 
 /**
  * 🖼 THE OPENED COLLECTION (approved Portfolio, owner 9 Nov — "And this is how it expands if we open an album", with
@@ -31,6 +33,9 @@ import { GridTile, GridZoomButtons, MEMORIES_GRID_CLASS, MemoriesGridFrame, Mome
  *     `memories-grid.tsx` — edge to edge, square tiles, 1.5 px gaps, the columns following the pinch (phone) or − / +
  *     (desktop), sticky album heads. Every photo the album holds is drawn and each picture loads as it scrolls in, like
  *     Memories (answer 8) — no "+N" tile; the album's own screen stays one row under it.
+ *   · ✋ HOLD a photo half a second (or Select on a desktop, or ⚙ › Select photos) and the Memories select machine
+ *     runs here too — the same hook, row, bar, marks and sheets (`portfolio-select.tsx`), with the Portfolio's own two
+ *     actions: Move to group · Delete (owner 3 Dec 2026; a photo filed into a client's event files stays).
  *   · One tap on a photo opens it in THE shared photo viewer (`PhotoViewer`, ruling 5951), on that photo: it SLIDES to
  *     its neighbours, and its one action is Send to a chat (`send-photo-to-chat.tsx`). The hand-over Show stays on
  *     the Show button.
@@ -49,6 +54,11 @@ export type OpenedPhotos = {
   href: string | null;
   /** 💸 Greyed while its event's booking-fee top-up is overdue — where to settle it (`PortfolioAlbum.unlisted`). */
   unlisted?: { href: string } | null;
+  /**
+   * ✋ The group these photos are drawn from, for long-press select (`lib/portfolio-select.ts`): 'page' · `card:<id>` ·
+   * 'events' · 'inspiration' · 'instagram'. Only the page's and the cards' photos can be moved or deleted.
+   */
+  group?: string | null;
 };
 
 export function OpenedCollection({
@@ -83,28 +93,39 @@ export function OpenedCollection({
  */
 export function PhotoGrid({ photos, data }: { photos: OpenedPhotos; data: string }) {
   const zoom = useGridZoom();
+  const g = usePortfolioGridSelect([photos]);
   return (
     <>
-      <ZoomRow zoom={zoom} />
+      <ZoomRow zoom={zoom} g={g} />
       <MemoriesGridFrame zoom={zoom} bleed data-portfolio-grid={data}>
-        <AlbumPhotos photos={photos} data={data} zoom={zoom} />
+        <AlbumPhotos photos={photos} data={data} zoom={zoom} g={g} ids={g.ids[0] ?? []} />
       </MemoriesGridFrame>
+      <PortfolioSelectLayer g={g} />
     </>
   );
 }
 
-/** − / + on a desktop, at the top right of the grid (the phone pinches). */
-function ZoomRow({ zoom }: { zoom: GridZoom }) {
+/**
+ * The grid's top row: − / + and Select on a desktop (the phone pinches and holds), swapped in place for
+ * "N selected · Cancel" while select mode is on — the Memories top row's own swap (`SelectRow`).
+ */
+function ZoomRow({ zoom, g }: { zoom: GridZoom; g: PortfolioGridSelect }) {
+  if (g.select.on)
+    return (
+      <div className="px-4" data-portfolio-select-row="">
+        <SelectRow count={g.select.picked.length} onCancel={g.select.cancel} data="portfolio" />
+      </div>
+    );
   if (zoom.scale === 'phone') return null;
   return (
     <div className="flex justify-end px-4 pb-2">
-      <GridZoomButtons zoom={zoom} />
+      <GridZoomButtons zoom={zoom} onSelect={g.facts ? g.select.start : null} />
     </div>
   );
 }
 
 /** One album's tiles on the shared grid, and its viewer. */
-function AlbumPhotos({ photos, data, zoom }: { photos: OpenedPhotos; data: string; zoom: GridZoom }) {
+function AlbumPhotos({ photos, data, zoom, g, ids }: { photos: OpenedPhotos; data: string; zoom: GridZoom; g: PortfolioGridSelect; ids: string[] }) {
   const [showAt, setShowAt] = useState<number | null>(null);
   const [sending, setSending] = useState(false);
   // 💬 The Portfolio page hands its client chats down; anywhere else there is no Send to a chat button.
@@ -139,15 +160,23 @@ function AlbumPhotos({ photos, data, zoom }: { photos: OpenedPhotos; data: strin
         // 💸 Greyed while its top-up is overdue — the grid itself is the shared one, unchanged.
         <div className={photos.unlisted ? 'opacity-[.45] grayscale' : undefined}>
           <div className={MEMORIES_GRID_CLASS} data-collection-grid="" data-bleed="">
-            {photos.urls.map((u, i) => (
-              <GridTile
-                key={`${i}-${u}`}
-                src={u}
-                label={`Photo ${formatCount(i + 1)} of ${formatCount(photos.total)}`}
-                onOpen={() => setShowAt(i)}
-                dense={zoom.dense}
-              />
-            ))}
+            {photos.urls.map((u, i) => {
+              const id = ids[i];
+              // A photo a finished Delete took leaves the grid at once (the page's refresh redraws it without it).
+              if (id && g.gone.has(id)) return null;
+              return (
+                <GridTile
+                  key={`${i}-${u}`}
+                  src={u}
+                  label={`Photo ${formatCount(i + 1)} of ${formatCount(photos.total)}`}
+                  onOpen={() => setShowAt(i)}
+                  sel={id && g.facts ? g.select.tile(id, () => setShowAt(i)) : undefined}
+                  picked={Boolean(id && g.select.on && g.select.has(id))}
+                  holding={Boolean(id && g.select.holding === id)}
+                  dense={zoom.dense}
+                />
+              );
+            })}
           </div>
         </div>
       )}
@@ -183,11 +212,13 @@ function AlbumPhotos({ photos, data, zoom }: { photos: OpenedPhotos; data: strin
  */
 export function AlbumGrids({ albums, data }: { albums: (OpenedPhotos & { key: string })[]; data: string }) {
   const zoom = useGridZoom();
+  // ✋ ONE select over every album here — a run can cross from one album into the next, like Memories' moments.
+  const g = usePortfolioGridSelect(albums);
   return (
     <div data-portfolio-albums-risen={data}>
-      <ZoomRow zoom={zoom} />
+      <ZoomRow zoom={zoom} g={g} />
       <MemoriesGridFrame zoom={zoom} bleed data-portfolio-grid={data}>
-        {albums.map((a) => (
+        {albums.map((a, ai) => (
           <section key={a.key} aria-label={a.title} data-portfolio-risen-album={a.key}>
             <MomentHead label={`${a.title} · ${formatCount(a.total)}`} top="top-0" />
             {a.sub.replace(/\s*·?\s*[\d,]+ photos?$/, '') ? (
@@ -199,10 +230,11 @@ export function AlbumGrids({ albums, data }: { albums: (OpenedPhotos & { key: st
               </small>
             ) : null}
             <div className="h-1.5" aria-hidden />
-            <AlbumPhotos photos={a} data={data} zoom={zoom} />
+            <AlbumPhotos photos={a} data={data} zoom={zoom} g={g} ids={g.ids[ai] ?? []} />
           </section>
         ))}
       </MemoriesGridFrame>
+      <PortfolioSelectLayer g={g} />
     </div>
   );
 }

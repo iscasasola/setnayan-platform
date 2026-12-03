@@ -19,7 +19,6 @@ import {
   PHOTO_WHO,
   PHOTO_WHO_WORDS,
   TIME_TBA,
-  VENUE_TBA,
   callLeadWords,
   clockWords,
   capChapterDay,
@@ -41,6 +40,8 @@ import {
   type Chapter,
 } from '@/lib/schedule-chapters';
 import { createScheduleBlock, deleteScheduleBlock, updateScheduleBlock } from '../actions';
+import { lengthWords } from '@/lib/day-list';
+import { USUAL_CHAPTER_NAMES } from '@/lib/schedule';
 import { chapterCountLine, joinChapterNames, type ChapterCount } from '@/lib/invitation-chapters';
 
 /**
@@ -74,7 +75,8 @@ import { chapterCountLine, joinChapterNames, type ChapterCount } from '@/lib/inv
  */
 
 export type ChapterDoors = {
-  create: (blockId: string, label: string, startLocal: string, tba: boolean) => Promise<boolean>;
+  /** `extra` — Add chapter's end (local, may be the next day) and venue; absent = none. */
+  create: (blockId: string, label: string, startLocal: string, tba: boolean, extra?: { endLocal?: string | null; location?: string | null }) => Promise<boolean>;
   save: (blockId: string, fields: Record<string, string>) => Promise<boolean>;
   remove: (blockId: string) => Promise<boolean>;
 };
@@ -93,10 +95,18 @@ function form(eventId: string, fields: Record<string, string>): FormData {
 export function realChapterDoors(eventId: string): ChapterDoors {
   const ok = (p: Promise<unknown>) => p.then(() => true, () => false);
   return {
-    create: (blockId, label, startLocal, tba) =>
+    create: (blockId, label, startLocal, tba, extra) =>
       ok(
         createScheduleBlock(
-          form(eventId, { block_id: blockId, label, block_type: 'custom', start_at: startLocal, ...(tba ? { time_tba: '1' } : {}) }),
+          form(eventId, {
+            block_id: blockId,
+            label,
+            block_type: 'custom',
+            start_at: startLocal,
+            ...(tba ? { time_tba: '1' } : {}),
+            ...(!tba && extra?.endLocal ? { end_at: extra.endLocal } : {}),
+            ...(extra?.location ? { location: extra.location } : {}),
+          }),
         ),
       ),
     save: (blockId, fields) => ok(updateScheduleBlock(form(eventId, { block_id: blockId, ...fields }))),
@@ -138,25 +148,40 @@ export function newChapter(blockId: string, label: string, startIso: string, tba
   };
 }
 
-/* ── a new chapter: name and time ────────────────────────────────────────────────────────────────────────────── */
+/* ── a new chapter: one sheet ───────────────────────────────────────────────────────────────────────────────── */
 
+/**
+ * ➕ ADD A CHAPTER — ONE SHEET (Simplest Schedule, owner 3 Dec 2026: *"adding a chapter does not allow me to pick a time
+ * as well"*; drawing frame 6): What (typed, or one of the usual chapters) · Date (stops at the event day) · Starts · Ends
+ * (an end time, shown with its length) · Venue (the event's booked venues first). Starts and Ends are the house time
+ * rows — a visible time box on a desktop, the phone's wheel on a phone — and either may be cleared to "Not set".
+ * Add chapter closes the sheet, places the chapter in time order and opens it.
+ */
 export function NewChapterSheet({
   lastDay,
+  venues = [],
   onClose,
   onCreate,
 }: {
   lastDay: string | null;
+  /** 🏛 The event's booked venues, offered first. */
+  venues?: readonly string[];
   onClose: () => void;
-  /** `hhmm` blank = Time TBA. */
-  onCreate: (label: string, day: string, hhmm: string) => Promise<boolean>;
+  /** `start` blank = no time yet; `end` blank = no end; `venue` blank = not set. */
+  onCreate: (c: { label: string; day: string; start: string; end: string; venue: string }) => Promise<boolean>;
 }) {
   const headingId = useId();
   const [label, setLabel] = useState('');
+  const [typing, setTyping] = useState(0);
   const [day, setDay] = useState<string>(lastDay ?? todayDay());
   const [time, setTime] = useState('');
+  const [end, setEnd] = useState('');
+  const [venue, setVenue] = useState('');
   const [state, setState] = useState<'idle' | 'saving' | 'failed'>('idle');
-  // A name is enough: a blank Starts is Time TBA (owner 2026-11-01).
+  // A name is enough: a blank Starts is no time yet (owner 2026-11-01).
   const ready = label.trim().length > 0 && (time === '' || /^\d{2}:\d{2}$/.test(time));
+  const endLength = time && end ? lengthWords(clockMinutesAcross(time, end)) : null;
+  const venueNames = [...new Set(venues.map((v) => v.trim()).filter(Boolean))];
   return (
     <Sheet open onClose={onClose} labelledById={headingId} title="New chapter">
       <div data-new-chapter="" className="flex flex-col gap-3 px-4 pb-[calc(20px+env(safe-area-inset-bottom))] pt-2">
@@ -164,18 +189,36 @@ export function NewChapterSheet({
           New chapter
         </h3>
         <FormRows width="short">
-          <TypedRow
-            name="What"
-            value={label}
-            empty="Preparation · Bride"
-            maxLength={120}
-            required
-            onKeep={(t) => {
-              setLabel(t.trim());
-              return { ok: true };
-            }}
-            data="chapter-name"
-          />
+          {typing > 0 ? (
+            <TypedRow
+              name="What"
+              value={label}
+              empty="Not set"
+              maxLength={120}
+              required
+              openAsk={typing}
+              onKeep={(t) => {
+                setLabel(t.trim());
+                return { ok: true };
+              }}
+              data="chapter-name"
+            />
+          ) : (
+            <ChosenRow
+              name="What"
+              value={label}
+              buttonText={label || 'Not set'}
+              options={[
+                ...USUAL_CHAPTER_NAMES.map((n) => ({ key: n, label: n, group: 'Usual chapters' })),
+                { key: TYPE_A_NAME, label: 'Another name…' },
+              ]}
+              onPick={(k) => {
+                if (k === TYPE_A_NAME) return setTyping((n) => n + 1);
+                setLabel(k);
+              }}
+              data="chapter-name"
+            />
+          )}
           <DateRow
             name="Date"
             value={day}
@@ -189,14 +232,36 @@ export function NewChapterSheet({
           <TimeRow
             name="Starts"
             value={time}
-            empty={TIME_TBA}
+            empty="Not set"
             clearable
-            line={time ? undefined : 'Leave it blank while the time is not known.'}
             onKeep={(t) => {
               setTime(t);
+              if (!t) setEnd('');
               return { ok: true };
             }}
             data="chapter-start"
+          />
+          {time ? (
+            <TimeRow
+              name="Ends"
+              value={end}
+              empty="Not set"
+              clearable
+              after={endLength}
+              onKeep={(t) => {
+                setEnd(t);
+                return { ok: true };
+              }}
+              data="chapter-end"
+            />
+          ) : null}
+          <ChosenRow
+            name="Venue"
+            value={venue}
+            buttonText={venue || 'Not set'}
+            options={[{ key: '', label: 'Not set' }, ...venueNames.map((v) => ({ key: v, label: v, group: 'Booked venues' }))]}
+            onPick={setVenue}
+            data="chapter-venue"
           />
         </FormRows>
         {state === 'failed' ? (
@@ -204,24 +269,33 @@ export function NewChapterSheet({
             The chapter didn’t save. Nothing was added — try again.
           </p>
         ) : null}
-        <div className="flex justify-end">
-          <ActionButton
-            tone="brand"
-            main
-            icon={CalendarPlus}
-            label={state === 'saving' ? 'Creating…' : 'Create'}
-            disabled={!ready || state === 'saving'}
-            data-testid="chapter-create"
-            onClick={async () => {
-              setState('saving');
-              const ok = await onCreate(label.trim(), day, time);
-              if (!ok) setState('failed');
-            }}
-          />
-        </div>
+        <ActionButton
+          tone="brand"
+          main
+          icon={CalendarPlus}
+          label={state === 'saving' ? 'Adding…' : 'Add chapter'}
+          disabled={!ready || state === 'saving'}
+          data-testid="chapter-create"
+          className="w-full justify-center"
+          onClick={async () => {
+            setState('saving');
+            const ok = await onCreate({ label: label.trim(), day, start: time, end: time ? end : '', venue });
+            if (!ok) setState('failed');
+          }}
+        />
       </div>
     </Sheet>
   );
+}
+
+const TYPE_A_NAME = '__type__';
+
+/** "23:00" → "01:00" = 120 (an end before its start runs past midnight). */
+/** Minutes from one wall-clock "HH:MM" to the next, across midnight (an end at or before the start is the next day). */
+function clockMinutesAcross(from: string, to: string): number {
+  const m = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  const d = (m(to) - m(from) + 1440) % 1440;
+  return d === 0 ? 1440 : d;
 }
 
 /* ── ⚠ the "done" warning — ONE box for Chapter details and the board's drag ─────────────────────────────────────── */
@@ -476,7 +550,7 @@ export function ChapterSheet({
   const venueOptions = useMemo(() => {
     const names = [...new Set([...venues, ...used].map((v) => v.trim()).filter(Boolean))];
     if (c.location && !names.includes(c.location)) names.push(c.location);
-    return [{ key: '', label: VENUE_TBA }, ...names.map((n) => ({ key: n, label: n })), { key: OTHER_PLACE, label: 'Somewhere else…' }];
+    return [{ key: '', label: 'Not set' }, ...names.map((n) => ({ key: n, label: n })), { key: OTHER_PLACE, label: 'Somewhere else…' }];
   }, [venues, used, c.location]);
 
   const ingress = ingressAt(c);

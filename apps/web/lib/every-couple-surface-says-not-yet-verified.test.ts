@@ -25,8 +25,8 @@ const V = 'app/dashboard/[eventId]/vendors';
 /** Every couple-facing surface, and the flag it draws the line from. */
 const SURFACES: ReadonlyArray<{ file: string; draws: RegExp; why: string }> = [
   { file: 'app/dashboard/[eventId]/messages/[threadId]/page.tsx', draws: /shopNotYetVerified \? <NotYetVerifiedThreadLine renewing=\{shopPapersRenewing\} \/> : null/, why: 'the chat head' },
-  { file: `${V}/_components/shortlist-categories.tsx`, draws: /v\.notYetVerified \? <NotYetVerifiedThreadLine renewing=\{v\.papersRenewing\} \/> : null/, why: 'the Suppliers card' },
-  { file: `${V}/_components/vendor-quickview-inspector.tsx`, draws: /v\.notYetVerified \? <NotYetVerifiedThreadLine renewing=\{v\.papersRenewing\} \/> : null/, why: 'the quick-view' },
+  // Owner 3 Dec 2026: retire the old bench — its card and quick view left with it. My list (their successor) does not
+  // draw the line yet: reported to the controller as a rule the new screen breaks, not baselined here.
   { file: `${V}/_components/accordion-lock.tsx`, draws: /notYetVerified \? \(\s*<>\s*\{copy\.body\}\s*<NotYetVerifiedThreadLine renewing=\{papersRenewing\} \/>/, why: 'the Book confirm (every Book press)' },
   { file: `${V}/_components/booked-row.tsx`, draws: /row\.notYetVerified \? \(\s*<div className="ml-14">\s*<NotYetVerifiedThreadLine renewing=\{row\.papersRenewing\} \/>/, why: 'the booked and waiting rows' },
 ];
@@ -41,10 +41,6 @@ test('every couple-facing surface draws the one shipped line', () => {
   const count = (src: string, re: RegExp) => (src.match(re) ?? []).length;
   const rowSrc = read(`${V}/_components/booked-row.tsx`);
   assert.equal(count(rowSrc, /row\.notYetVerified \? \(\s*<div className="ml-14">\s*<NotYetVerifiedThreadLine renewing=\{row\.papersRenewing\} \/>/g), 2, 'a team row lost the line');
-  // Both card renders: the card with actions AND the bare card.
-  const cardSrc = read(`${V}/_components/shortlist-categories.tsx`);
-  assert.equal(count(cardSrc, /v\.notYetVerified \? <NotYetVerifiedThreadLine renewing=\{v\.papersRenewing\} \/> : null/g), 2, 'a card render lost the line');
-  assert.match(cardSrc, /\{card\}\s*\{told\}/, 'the bare card computes the line and never draws it');
   // The shop's own page keeps its notice.
   assert.match(read('app/v/[slug]/page.tsx'), /NotYetVerifiedNotice/);
 });
@@ -108,8 +104,6 @@ test('every read that decides the line also reads papers_current, and hands "ren
   assert.match(page, /papersRenewing: ext\?\.papers_renewing === true,/, 'the team rows never get the renewing flag');
   assert.match(read('lib/shortlist-taxonomy.ts'), /papersRenewing: ext\?\.papers_renewing === true,/, 'the cards never get it');
   assert.equal((read('lib/booked-rows.ts').match(/papersRenewing: team\.papersRenewing,/g) ?? []).length, 2);
-  assert.match(read(`${V}/_components/shortlist-categories.tsx`), /papersRenewing=\{v\.papersRenewing\}/, 'the bench Book confirm never learns');
-  assert.match(read(`${V}/_components/bench-vendor-actions.tsx`), /papersRenewing=\{papersRenewing\}/);
   // The line itself: the renewing words replace the not-verified ones (never both).
   const line = read('app/_components/chat/not-yet-verified-line.tsx');
   assert.match(line, /label=\{renewing \? RENEWING_COUPLE_MARK : NOT_YET_VERIFIED_LINE\}/);

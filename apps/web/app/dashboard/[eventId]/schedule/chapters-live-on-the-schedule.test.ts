@@ -75,7 +75,7 @@ test('1 · chapters are editable only on the Schedule page', () => {
   }
   // The page mounts the host around its views, and a tap on a rail chapter opens the chapter's page.
   const page = code('page.tsx');
-  assert.match(page, /<ChaptersHost eventId=\{eventId\} input=\{input\} dateLine=\{dateLine\}>/, 'the Schedule page does not mount the chapters');
+  assert.match(page, /<ChaptersHost eventId=\{eventId\} input=\{input\} dateLine=\{dateLine\} initialView=\{initialView\}>/, 'the Schedule page does not mount the chapters');
   assert.match(page, /<ChaptersFrame eventId=\{eventId\} input=\{chaptersInput\}/, 'the Schedule page does not hand its views to the chapters');
   const rail = code('_components/day-rail.tsx');
   assert.match(body(rail, 'onMomentClick'), /if \(ch\) return ch\.open\(m\.block_id\);/, 'a tapped chapter on the rail does not open its page');
@@ -117,7 +117,10 @@ test('3 · a chapter’s time can be TBA — posted, written, read and said "Tim
   // Drawn: never on the rail at a guessed hour — listed under it as "Time TBA".
   const rail = code('_components/day-rail.tsx');
   assert.match(rail, /topLevel\.filter\(\(m\) => !m\.time_tba && chapterStage\(m, ch\.eventDay\) === 'day'\)/, 'a TBA chapter is drawn on the rail');
-  assert.match(rail, /data-chapter-tba=\{m\.block_id\}[\s\S]{0,400}?\{TIME_TBA\}/, 'a TBA chapter is not listed as "Time TBA"');
+  // 🧭 Simplest Schedule (3 Dec 2026): listed INSIDE the day's list, under "Time not set · N", each with Set time.
+  const list = code('_components/day-list.tsx');
+  assert.match(list, /data-chapters-tba=""[\s\S]{0,300}?\{unsetWords\(unset\.length\)\}/, 'a TBA chapter is not listed as "Time not set"');
+  assert.match(list, /data-chapter-tba=\{u\.id\}/);
 });
 
 test('4 · Delete chapter warns before it deletes', () => {

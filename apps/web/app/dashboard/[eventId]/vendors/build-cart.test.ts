@@ -39,8 +39,9 @@ const BUS = stripComments(readFileSync(join(WEB, 'lib', 'budget-build.ts'), 'utf
 
 /* ── T1 · only a saved pick peeks ────────────────────────────────────────── */
 
-test('T1 · both Add-to-build buttons announce AFTER the save answered ok', () => {
-  for (const file of ['accordion-build.tsx', 'bench-vendor-actions.tsx']) {
+test('T1 · the Add-to-build button announces AFTER the save answered ok', () => {
+  // owner 3 Dec: retire the old bench — bench-vendor-actions.tsx is gone; the accordion's button is the one left.
+  for (const file of ['accordion-build.tsx']) {
     const src = code('_components', file);
     const pin = src.slice(src.indexOf('const pin = ('), src.indexOf('const unpin = ('));
     assert.ok(pin.length > 0, `${file}: the pin handler moved — re-anchor`);

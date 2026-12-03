@@ -42,7 +42,7 @@ const FOLDERS = [
 
 /** Files whose colours live in a CSS string with `html.dark` overrides beside them (see the header). */
 const CSS_STRING_FILES = new Set([
-  'app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx',
+  // owner 3 Dec: retire the old bench — shortlist-categories.tsx and its CSS string are gone.
   'app/dashboard/[eventId]/vendors/_components/plan-budget-accordion.tsx',
 ]);
 
@@ -56,8 +56,6 @@ const ALLOWED: Record<string, string[]> = {
   'app/dashboard/[eventId]/vendors/_components/own-pay-ways.tsx': ['overflow-hidden rounded-lg bg-white ring-1', 'rounded-xl bg-white object-contain'],
   // white count on the filled red badge
   'app/dashboard/[eventId]/vendors/_components/services-takeover.tsx': ['bg-[rgb(var(--color-danger))] px-[5px]'],
-  // words over a photo, on its own scrim
-  'app/dashboard/[eventId]/vendors/_components/supplier-sheet.tsx': ['bg-black/35'],
 };
 
 const PALETTE = /\b(?:bg|text|border|ring|from|to|fill|stroke|divide|outline|via|placeholder)-(?:gray|stone|neutral|zinc|slate|red|green|amber|yellow|blue|emerald|orange|rose|sky|indigo|purple|pink|lime|teal|cyan|violet|fuchsia|black)-\d{2,3}\b/;
@@ -111,11 +109,8 @@ test('2 · the files those screens draw type no light-only colour', () => {
   for (const rel of Object.keys(ALLOWED)) assert.ok(files.includes(rel), `ALLOWED names a file the sweep no longer reads: ${rel}`);
 });
 
-test('3 · Find keeps its two dark fixes on tokens', () => {
-  const src = readFileSync(join(WEB, 'app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx'), 'utf8');
-  assert.match(src, /className="cat-plan" style=\{\{ color: 'rgb\(var\(--color-ok\)\)' \}\}/, '"✓ Covered" lost the ok token');
-  assert.match(src, /\.vact-inline-price-err\{[^}]*color:rgb\(var\(--color-danger\)\)\}/, 'the inline price error lost the danger token');
-});
+// owner 3 Dec: retire the old bench — test 3 held two fixes inside its CSS string ("✓ Covered", the inline price
+// error); neither exists on Find or My list, which colour by token classes swept by test 2.
 
 test('4 · SABOTAGE — each check can fail', () => {
   assert.throws(() => assertTabsAreDarkReady(DARK_READY.filter((e) => e !== '/dashboard/*/messages$')), /left the dark ready-list/);
@@ -125,7 +120,7 @@ test('4 · SABOTAGE — each check can fail', () => {
   assert.equal(unexplained('x.tsx', `<p className="text-amber-800" />`).length, 1);
   assert.equal(unexplained('x.tsx', `<p className="text-amber-800 dark:text-[rgb(var(--color-warn))]" />`).length, 0);
   assert.equal(
-    unexplained('app/dashboard/[eventId]/vendors/_components/supplier-sheet.tsx', `<span className="bg-black/35 text-white">`).length,
+    unexplained('app/dashboard/[eventId]/vendors/_components/own-pay-ways.tsx', `<img className="rounded-xl bg-white object-contain" />`).length,
     0,
   );
 });

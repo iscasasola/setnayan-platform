@@ -155,10 +155,11 @@ test('3 · the params Home leans on still answer for every caller', () => {
   assert.ok(rosterSearchMatches('coming', row('attending'), facts) && !rosterSearchMatches('coming', row('declined'), facts), '?q=coming');
   assert.ok(rosterSearchMatches('no reply', row('pending'), facts) && !rosterSearchMatches('no reply', row('attending'), facts), '?q=no reply');
   assert.ok(rosterSearchMatches('declined', row('declined'), facts) && !rosterSearchMatches('declined', row('attending'), facts), '?q=declined');
-  // ?inspect=v: and ?open= — Suppliers resolves both, as it always has.
+  // ?open= — Suppliers resolves it. (?inspect=v: was the bench's desktop inspector; the bench was its only writer and it
+  // left the page with the 3 Dec 2026 Find | My list — a stale ?inspect= now simply opens Find.)
   const vendors = src('vendors/page.tsx');
-  assert.match(vendors, /sp\.inspect\.startsWith\('v:'\)/, 'Suppliers no longer reads ?inspect=v:');
-  assert.match(vendors, /initialOpenTile=\{sp\.open \?\? null\}/, 'Suppliers no longer reads ?open=');
+  // 3 Dec 2026: `?open=<tile>` opens Find with that category set (drawing S2) — the same tile, a new body.
+  assert.match(vendors, /\(typeof sp\.open === 'string' && sp\.open\)/, 'Suppliers no longer reads ?open=');
   // ?pay= — the Budget page opens that payment's sheet; an old `?part=budget` Suppliers link forwards there.
   assert.equal(YOUR_TEAM_BUDGET_PART, 'budget');
   assert.match(vendors, /if \(sp\.part === YOUR_TEAM_BUDGET_PART\) redirect\(budgetPageHref\(eventId, \{ pay: sp\.pay \}\)\);/, 'an old ?part=budget link no longer reaches the Budget page');

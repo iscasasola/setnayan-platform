@@ -47,11 +47,12 @@ test('RW-87 · before the event day the run of show says when it starts, never "
   );
 });
 
-test('RW-89 · a booked row offers no "Your request"; the category name keeps its width', () => {
-  const s = code('app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx');
-  assert.match(s, /\{savedCanonical && rowState\?\.kind !== 'booked' \? \(/);
-  assert.match(s, /\.slcat \.fold\.flat \.cat-nm\{[^}]*overflow-wrap:break-word;flex:1 1 auto;min-width:6ch\}/);
-  assert.doesNotMatch(s, /\.slcat \.fold\.flat \.cat-nm\{[^}]*overflow-wrap:anywhere/, 'anywhere lets the name shrink to one letter');
+test('RW-89 · a booked row offers no "Your request"', () => {
+  // Owner 3 Dec: retire the old bench (its category-name width rule went with its stylesheet). My list's rows — booked
+  // or not — carry no "Your request" at all; a booked supplier opens its Workspace.
+  const s = code('app/dashboard/[eventId]/vendors/_components/my-list.tsx');
+  assert.ok(s.length > 2000, 'My list read empty — this faces nothing');
+  assert.doesNotMatch(s, /Your request/, 'a My list row offers "Your request"');
 });
 
 test('RW-84 · Today\'s Booked stat says it counts events dated this month', () => {

@@ -3,8 +3,8 @@
  * (owner 2026-10-07; corpus `SUPPLIERS_HANDOFF_2026-10-07_fable.md` PR1),
  * EXECUTED against `lib/suppliers-shell.ts`:
  *
- *   T1  every key the shipped bus carries opens one of the three bodies — and
- *       each body's own key opens it at its top, `compare` inside Build;
+ *   T1  every key the shipped bus carries opens one of the three bodies (Find ·
+ *       My list · Builds) — and each body's own key opens it at its top, `compare` inside Builds;
  *   T2  "Build N/M" counts a category that holds a booked supplier or a build
  *       pick, out of the categories that hold anybody — covered ≠ filled;
  *   T3  the build's money is the prices that EXIST; a pick with no recorded
@@ -59,7 +59,7 @@ test('T1 · every bus key opens exactly one body, and each body owns one key', (
     [
       ['shortlist', 'find'],
       ['build', 'build'],
-      ['budget', 'booked'],
+      ['budget', 'list'],
       ['compare', 'build'],
     ],
   );
@@ -73,11 +73,12 @@ test('T1 · every bus key opens exactly one body, and each body owns one key', (
   assert.equal(isModeTab('compare'), false);
 });
 
-test('T1 · the words are Find · Build · Book (owner 2026-11-17, "the find build book") — never Picks, never vendor', () => {
-  assert.deepEqual(
-    SUPPLIERS_MODES.map((m) => SUPPLIERS_MODE_LABEL[m]),
-    ['Find', 'Build', 'Book'],
-  );
+test('T1 · the switch is Find | My list (owner 3 Dec 2026, DECISION_LOG 2026-12-03 "OWNER APPROVED") — never Picks, Shortlist, cart or vendor', async () => {
+  const { SUPPLIERS_SWITCH } = await import('./suppliers-shell');
+  assert.deepEqual(SUPPLIERS_SWITCH.map((m) => SUPPLIERS_MODE_LABEL[m]), ['Find', 'My list']);
+  // Builds is not on the switch: it is reached from ⚙ until the Sets PR moves its parts into My list.
+  assert.deepEqual(SUPPLIERS_MODES.map((m) => SUPPLIERS_MODE_LABEL[m]), ['Find', 'My list', 'Builds']);
+  for (const w of Object.values(SUPPLIERS_MODE_LABEL)) assert.doesNotMatch(w, /Picks|Shortlist|cart|vendor|Shop/i);
 });
 
 /* ── 🛒 · 📦 the cart and orders badges are READ, never typed (owner 2026-11-17, Q10/Q13) ────────────────────── */

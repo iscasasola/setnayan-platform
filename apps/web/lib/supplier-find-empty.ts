@@ -1,6 +1,6 @@
 /**
- * supplier-find-empty.ts — what a supplier list says when it is empty. Read by SERVER pages only (Find's category
- * page, Discover's supplier view): it writes dates the way the Suppliers page's date line does
+ * supplier-find-empty.ts — what a supplier list says when it is empty. Read by server pages (Find's category
+ * page, Discover's supplier view) and by Find's grid: it writes dates the way the Suppliers page's date line does
  * (`suppliersDateFact`).
  *
  * Carried over from the unmerged `rd/suppliers-find-fits-the-event` (2026-10-11), cut to the two date shapes this
@@ -96,6 +96,13 @@ export function findEmptyWords(state: FindEmptyState, scope?: UnbookableScope | 
   if (state === 'nobody_free') return findNobodyFreeWords(scope);
   if (state === 'no_filter_match') return FIND_NO_FILTER_MATCH;
   return label ? findNoneListedWords(label) : FIND_NONE_LISTED;
+}
+
+/** Find's grid with no card (drawing E1, `prototypes/suppliers_simplest_2026-12-02/`): a search that matched nobody,
+ *  or nobody free on the date in this category. One line, no button. */
+export function findGridEmptyWords(query: string): string {
+  const q = query.trim();
+  return q ? `Nobody called “${q}” yet.` : 'Nobody free on your date here yet.';
 }
 
 /* ─── WHEN THE DATE COULD NOT BE CHECKED ─────────────────────────────────────

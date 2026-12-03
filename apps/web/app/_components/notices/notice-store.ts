@@ -134,7 +134,7 @@ export function closeNotice(e: NoticeEntry) {
 let memo: { from: Snapshot | null; at: number; out: Arranged<NoticeEntry> } = {
   from: null,
   at: 0,
-  out: { top: [], end: [], more: [] },
+  out: { top: [], end: [], more: [], float: [] },
 };
 
 /** Recomputed only when the snapshot changes (stable for `useSyncExternalStore` consumers). */

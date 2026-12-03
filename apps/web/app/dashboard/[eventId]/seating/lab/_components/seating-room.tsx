@@ -56,6 +56,8 @@ import {
 } from '@/lib/mood-board';
 import { resolveDisplayPalette } from '@/lib/room-palette';
 import { guestOutfitOf, seatPlanOutfitOf } from '@/lib/guest-outfit';
+import type { SeatLook } from '@/lib/seat-plan-look';
+import { fetchSeatLooks, seatLookOf, seatLookPlaceOf } from '@/lib/seat-plan-look-of-guest';
 import {
   finalizedPartsNow,
   type PartFinalizationRecord,
@@ -99,7 +101,7 @@ export default async function SeatingLabPage({ params, searchParams }: Props) {
   const supabase = await createClient();
 
   const shownNamesRead = readShownTableNames(supabase, eventId).catch(() => null);
-  const [tablesRaw, assignments, guestsRead, floorPlan, constraints, sceneObjectsRaw, boothsRaw, signsRaw, groupsRaw, memberships, eventRow, roleSet, finalizationRes, vendorNameRes, bookedSupplierRes] = await Promise.all([
+  const [tablesRaw, assignments, guestsRead, floorPlan, constraints, sceneObjectsRaw, boothsRaw, signsRaw, groupsRaw, memberships, eventRow, roleSet, finalizationRes, vendorNameRes, bookedSupplierRes, savedLooks] = await Promise.all([
     fetchTables(supabase, eventId),
     fetchAssignments(supabase, eventId),
     fetchGuestsByEventMeasured(supabase, eventId),
@@ -153,6 +155,8 @@ export default async function SeatingLabPage({ params, searchParams }: Props) {
       .select('vendor_id, vendor_name, shop:vendor_profiles!event_vendors_marketplace_vendor_id_fkey ( services )')
       .eq('event_id', eventId)
       .in('status', CONFIRMED_VENDOR_STATUSES as unknown as string[]),
+    // 🪑👗 each guest's own saved look (`guests.seat_look`) — its own query, so a refusal only means role defaults
+    fetchSeatLooks(supabase, eventId),
   ]);
   // 🪑 The name each table SHOWS (the ONE reader, `tableDisplayNames` — lib/table-auto-name.ts); unread → the stored label (a view, no write).
   const shownNames = await shownNamesRead;
@@ -340,6 +344,10 @@ export default async function SeatingLabPage({ params, searchParams }: Props) {
     ? styleFamilyRaw
     : null;
 
+  // 🪑👗 Seat plan step E: each guest's look in the Carmina room — their own saved pick (`guests.seat_look`, picked on
+  // their Event Hub link), narrowed to their role's dress code, else their role's default outfit. Role and dress code
+  // come from the ONE place the guest's own look sheet asks (`seatLookPlaceOf`), so what they picked is what is drawn.
+  const seatLooks: Record<string, SeatLook> = {};
   const guests: Lab3DGuest[] = guestsRaw.map((g) => {
     const seat = seatByGuest.get(g.guest_id);
     const rsvp = (['attending', 'pending', 'maybe', 'declined'] as const).includes(
@@ -348,14 +356,17 @@ export default async function SeatingLabPage({ params, searchParams }: Props) {
       ? (g.rsvp_status as 'attending' | 'pending' | 'maybe' | 'declined')
       : 'pending';
     /* 👗 WHAT THEY WEAR IS THEIR ROLE'S DRESS CODE (owner 2026-10-20: "the attire depends on the dress code of their
-       role") — the ONE reading Me › What to wear makes (`guestOutfitOf`), their own column by the "Atty. (Woman)" pick;
-       `guests.attire` only as `womanOrManOf`'s last-resort woman-or-man. `outfit` is the kit garment its Wear names. */
+       role") — the ONE reading Me › What to wear makes (`guestOutfitOf`), their own column by
+       the "Atty. (Woman)" pick; `guests.attire` only as `womanOrManOf`'s last-resort woman-or-man. */
     const person = { name_prefix: g.name_prefix ?? null, display_name: g.display_name ?? null, gender: g.gender ?? null, attire: g.attire };
     const seatOutfit = seatPlanOutfitOf(
       guestOutfitOf({ role: g.role, dressCodeConfig, palette: displayPalette, person }),
       g.role,
       person,
     );
+    // the look asks the same reader (pure) again for its Wear, and places the guest within it
+    const outfit = guestOutfitOf({ role: g.role, dressCodeConfig, palette: displayPalette, person });
+    seatLooks[g.guest_id] = seatLookOf(seatLookPlaceOf(outfit, seatOutfit), savedLooks.byGuest.get(g.guest_id));
     const attire = seatOutfit.attire;
     return {
       id: g.guest_id,
@@ -594,6 +605,7 @@ export default async function SeatingLabPage({ params, searchParams }: Props) {
         sceneObjects={sceneObjects}
         booths={booths}
         signs={signs}
+        seatLooks={seatLooks}
       />
     </section>
   );

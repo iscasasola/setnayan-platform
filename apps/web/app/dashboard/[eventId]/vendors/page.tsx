@@ -1978,7 +1978,12 @@ export default async function VendorsPage({ params, searchParams }: Props) {
   const findQuery = typeof sp.q === 'string' ? sp.q.slice(0, 80) : '';
   // Find is the page's face with the flag on or off (owner 3 Dec: the old list is retired), so it always reads —
   // a flag-off page must never say "Couldn't read suppliers" when nothing was asked.
-  const findGridRead = readFindGrid({
+  const findGridRead = nearAnchorsRead
+    // An unread place only means nobody is moved first — never a failed Find.
+    .catch(() => null)
+    .then((anchors) => readFindGrid({
+        // Saved first needs the place (the category search's anchor: the reception).
+        venue: anchors?.reception ?? null,
         admin: createAdminClient(),
         eventId,
         scope: findScope,
@@ -1992,7 +1997,7 @@ export default async function VendorsPage({ params, searchParams }: Props) {
         inList: new Set(
           shortlistFolders.flatMap((f) => f.tiles.flatMap((t) => t.vendors.map((v) => v.marketplaceVendorId).filter((id): id is string => Boolean(id)))),
         ),
-      });
+      }));
 
   // ── Owner 2026-09-11 · which build picks cannot be locked right now ────────
   // Read off the CARD's own resolver — the same call the bench makes — so the
@@ -2836,10 +2841,13 @@ export default async function VendorsPage({ params, searchParams }: Props) {
       eventId,
       folders: shortlistFolders,
       standings: standingsByVendorId,
-      // A row's Pay is the Booked row's Pay — one derivation (`teamRows`).
-      payHrefByVendorId: Object.fromEntries(
-        teamRowList.flatMap((r) => (r.action?.kind === 'pay' ? [[r.vendorId, r.action.href] as const] : [])),
-      ),
+      // A row's Pay is the Booked row's Pay — one derivation (`teamRows`). Only a host pays: a coordinator's My list
+      // carries no pay link at all.
+      payHrefByVendorId: viewer.isCouple
+        ? Object.fromEntries(
+            teamRowList.flatMap((r) => (r.action?.kind === 'pay' ? [[r.vendorId, r.action.href] as const] : [])),
+          )
+        : {},
       starredVendorIds: new Set([...buildPicksByGroup.values()].flat()),
       // Owner 13 Nov 2026 — a supplier taken on the committed day reads "Taken on Dec 12" (the prototype's words).
       takenOnLabel: planPrecision === 'day' ? takenOnWords(planDate) : null,

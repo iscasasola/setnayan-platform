@@ -15,7 +15,10 @@ import 'server-only';
  *                          the shipped review order;
  *   · the cards          — `fetchMarketCategoryCards` (every active, unlinked card under the services in scope);
  *   · the date           — `readCardRefusals` + `keepFreeCards`: a card not free on the event's date is never shown;
- *                          a refused read SAYS so (`unread`), never a silent "everyone" or "no one".
+ *                          a refused read SAYS so (`unread`), never a silent "everyone" or "no one";
+ *   · saved first        — `savedGoesFirst` (owner 20 Nov): a shop already on My list leads only when the venue is
+ *                          known inside its reach (`reachAdmits`, the category search's own rule) and the date was
+ *                          checked free. Unknown is not true: such a shop keeps its normal place.
  * Which categories are in scope is the bench's own (`readFindList` — event type, faith, hidden), handed in.
  *
  * `null` = the shops or the cards could not be read: Find says "Couldn't read suppliers", never an empty grid.
@@ -33,6 +36,9 @@ import { getCanonicalBuckets, servicesInTile } from '@/lib/vendor-counts';
 import { keepFreeCards } from '@/lib/find-service-cards';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { MARKET_SHOP_FIELDS, namedMarketShops, type MarketStatsRow } from '@/lib/market-shop-names.server';
+import { haversineKm } from '@/lib/geo';
+import { effectiveOuterRadiusKm, isVerifiedForReach, reachAdmits } from '@/lib/vendor-service-radius';
+import { savedFirst, savedGoesFirst } from '@/lib/saved-first';
 import { findGridItems, findQueryTokens, FIND_GRID_SHOPS, type FindGridRead, type FindScopeTile } from '@/lib/find-grid';
 
 export async function readFindGrid(args: {
@@ -46,8 +52,10 @@ export async function readFindGrid(args: {
   query: string;
   /** The event's dates (`resolveProbeWindow` dayKeys); null = they could not be read. */
   days: readonly string[] | null;
-  /** Marketplace shops already on My list — their cards say "In your list". */
+  /** Marketplace shops already on My list — their cards say "In your list", and they may go first. */
   inList: ReadonlySet<string>;
+  /** Where the event is held (the reception, else the region) — null when no place is known. */
+  venue: { latitude: number; longitude: number } | null;
 }): Promise<FindGridRead | null> {
   const { admin } = args;
   const scope = args.tile ? args.scope.filter((t) => t.tile === args.tile) : args.scope;
@@ -111,8 +119,16 @@ export async function readFindGrid(args: {
             days,
           });
     const kept = keepFreeCards(cards, refused, args.days === null ? ['?'] : days);
+    const items = findGridItems({ shops, cards: kept.cards, tileOfService, inList: args.inList });
+    const inReach = await readSavedReach(
+      admin,
+      args.venue,
+      [...new Set(items.filter((i) => i.inList).map((i) => i.profileId))],
+    );
+    // Every card left was checked free on the date only when the calendar read answered for a real date.
+    const freeOnDate = kept.availability === 'checked' ? true : null;
     return {
-      items: findGridItems({ shops, cards: kept.cards, tileOfService, inList: args.inList }),
+      items: savedFirst(items, (i) => savedGoesFirst({ saved: i.inList, inReach: inReach.get(i.profileId) ?? null, freeOnDate })),
       availability: args.days === null ? 'unread' : kept.availability,
       days: [...days],
       more,
@@ -121,4 +137,40 @@ export async function readFindGrid(args: {
     console.error('[find-grid] read threw', err);
     return null;
   }
+}
+
+/**
+ * Is the venue inside each saved shop's reach? The category search's own rule: straight-line distance from the shop's
+ * pin (`hq_latitude/longitude`) against its effective outer ring (`effectiveOuterRadiusKm` + `reachAdmits`). A shop
+ * with no pin, no venue, or a failed read is UNKNOWN (absent from the map), never "in reach".
+ */
+async function readSavedReach(
+  admin: SupabaseClient,
+  venue: { latitude: number; longitude: number } | null,
+  profileIds: readonly string[],
+): Promise<Map<string, boolean>> {
+  const out = new Map<string, boolean>();
+  if (!venue || profileIds.length === 0) return out;
+  const [pins, profs] = await Promise.all([
+    admin.from('vendor_market_stats').select('vendor_profile_id, hq_latitude, hq_longitude').in('vendor_profile_id', profileIds),
+    admin.from('vendor_profiles').select('vendor_profile_id, verification_state, outer_radius_km').in('vendor_profile_id', profileIds),
+  ]);
+  if (pins.error || profs.error) {
+    logQueryError('readFindGrid: saved reach', pins.error ?? profs.error, { count: profileIds.length });
+    return out;
+  }
+  const profById = new Map(
+    ((profs.data ?? []) as { vendor_profile_id: string; verification_state: string | null; outer_radius_km: number | null }[]).map((p) => [
+      p.vendor_profile_id,
+      p,
+    ]),
+  );
+  for (const r of (pins.data ?? []) as { vendor_profile_id: string; hq_latitude: number | null; hq_longitude: number | null }[]) {
+    if (r.hq_latitude == null || r.hq_longitude == null) continue;
+    const prof = profById.get(r.vendor_profile_id);
+    if (!prof) continue;
+    const km = Math.round(haversineKm(venue.latitude, venue.longitude, r.hq_latitude, r.hq_longitude) * 10) / 10;
+    out.set(r.vendor_profile_id, reachAdmits(km, effectiveOuterRadiusKm(prof.outer_radius_km, isVerifiedForReach(prof.verification_state))));
+  }
+  return out;
 }

@@ -19,6 +19,7 @@
 import type { ShortlistFolder, ShortlistVendor } from './shortlist-taxonomy';
 import type { SupplierStanding } from './supplier-standing';
 import { isBookedView } from './booked-status';
+import { THREAD_STAGE_LABEL } from './vendor-thread-stage';
 import { isUnavailableOnDate } from './bench-card-actions';
 import { askEndedOf, askLine, coupleAskEndedLine } from './booking-ask-words';
 import type { LockRequestState } from './lock-request-state';
@@ -89,7 +90,7 @@ export const LIST_WORDS = {
   asked: 'Asked · waiting',
   quoteIn: 'Quote in',
   toPay: 'Pay the reservation fee',
-  booked: 'Booked',
+  booked: THREAD_STAGE_LABEL.booked,
   askSet: 'Ask your set for a quote',
   askAll: 'Ask both for a quote',
   noSet: 'Star one per category to build your set.',

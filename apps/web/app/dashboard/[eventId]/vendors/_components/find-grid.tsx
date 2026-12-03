@@ -125,16 +125,19 @@ export function FindGrid({
         defaultValue={query}
         keep={keepWithout('q')}
         data="find-grid"
+        tour="suppliers-find"
       />
       <div className="flex items-center gap-3">
-        <PickMenu
-          label="Category"
-          value={tile ?? ALL}
-          options={categoryOptions}
-          onPick={pickCategory}
-          dataAttr="find-category"
-          compact
-        />
+        <div data-tour="suppliers-category">
+          <PickMenu
+            label="Category"
+            value={tile ?? ALL}
+            options={categoryOptions}
+            onPick={pickCategory}
+            dataAttr="find-category"
+            compact
+          />
+        </div>
         {read ? (
           <p className="ml-auto text-right text-sn-sm text-ink/70" data-find-count="">
             {findCountWords(read)}
@@ -216,6 +219,7 @@ export function FindGrid({
           type="button"
           className="sn-frame sn-row flex w-full items-center gap-3 px-4 py-3 text-left"
           data-find-add-yourself=""
+          data-tour="suppliers-add-own"
           onClick={() => setWalk(true)}
         >
           <UserPlus className="h-5 w-5 shrink-0 text-ink/70" strokeWidth={1.75} aria-hidden />

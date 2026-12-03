@@ -139,61 +139,17 @@ test('T3 · the words are the prototype’s, and one colour per meaning', () => 
 /* ── T4 · the card draws the table through the shipped buttons ───────────── */
 
 const V = join(process.cwd(), 'app', 'dashboard', '[eventId]', 'vendors');
-const CARD = stripComments(readFileSync(join(V, '_components', 'bench-vendor-actions.tsx'), 'utf8'));
+// Owner 3 Dec: retire the old bench. Its card (`bench-vendor-actions.tsx`) drew these verbs as buttons; My list draws
+// none (the drawing: "no Book or Pay buttons, no chat icons"), so the card-drawing checks retired with it. The table's
+// own rules (T1–T3) and the Nudge's door (T5) still hold; the Nudge's answer is drawn by the Booked row now.
 const ACTION = stripComments(readFileSync(join(V, '_actions', 'contact-shortlist-vendor.ts'), 'utf8'));
-const BENCH = stripComments(readFileSync(join(V, '_components', 'shortlist-categories.tsx'), 'utf8'));
+const BOOKED_ROW = stripComments(readFileSync(join(V, '_components', 'booked-row.tsx'), 'utf8'));
 const PAGE = stripComments(readFileSync(join(V, 'page.tsx'), 'utf8'));
 
-test('T4 · the card’s verbs come from the table — one row, every word kept', () => {
-  assert.match(CARD, /const verbs = cardVerbs\(\{ actions: shown, booked, hasPrice, quoteIn, payDue: Boolean\(payHref\) \}\)(?:;|\.filter\(\s*\(v\) => viewerBooks \|\| !HOST_ONLY_VERBS\.has\(v\.key\),?\s*\);)/);
-  // Buttons keep their words (owner 2026-10-12, look call 2 — supersedes the 10-07 fit pass): ONE row, no fit
-  // pass, and it wraps rather than dropping a word.
-  assert.doesNotMatch(CARD, /useFitRow\(/, 'a fit pass would drop the words again');
-  // 🃏 Card 14 ("14 + buttons"): every verb is drawn from the table once (`drawn`); the row shows the first two, then
-  // "More" with the rest wrapped (phone, four or more) or the rest as they are — never a word dropped.
-  assert.match(CARD, /const drawn = verbs\.map\(draw\)\.filter\(\(n\) => n !== null\);/);
-  assert.match(CARD, /<div\s+className="verbs"\s+data-card-verbs=\{verbs\.map\(\(v\) => v\.key\)\.join\(' '\)\}/);
-  assert.match(CARD, /\{drawn\.slice\(0, 2\)\}/, 'the first two verbs are no longer drawn');
-  assert.match(
-    CARD,
-    /\{seatMore\s*\?\s*drawn\.slice\(2\)\.map\([\s\S]{0,200}?\{node\}[\s\S]{0,80}?:\s*drawn\.slice\(2\)\}/,
-    'the rest of the verbs are no longer drawn — a word was dropped',
-  );
-  // Every control is the shipped button — nothing hand-made, no › in a control.
-  assert.doesNotMatch(CARD, /<button\b|<a\b|›/);
-  // The one lock path, the one inquiry path, the one withdraw path — wearing the pill.
-  assert.equal((CARD.match(/<AccordionLockButton\b/g) ?? []).length, 1);
-  assert.equal((CARD.match(/<ContactShortlistVendorButton\b/g) ?? []).length, 1);
-  assert.equal((CARD.match(/<WithdrawAskButton\b/g) ?? []).length, 1);
-  assert.match(CARD, /const pill = \(v: CardVerb\) => actionButtonClass\(v\.tone, \{ main: v\.main, quiet: v\.quiet \}\);/);
-  assert.equal((CARD.match(/className=\{pill\(v\)\}/g) ?? []).length, 3);
-  // …and each of those three carries its word in the label span the fit pass hides.
-  for (const f of ['accordion-lock.tsx', 'contact-shortlist-vendor-button.tsx', 'withdraw-ask-button.tsx']) {
-    assert.match(stripComments(readFileSync(join(V, '_components', f), 'utf8')), /<span className="lbl">/, `${f}: the word is not in .lbl`);
-  }
-});
-
-test('T4 · the facts are the card’s own; Pay is the Booked row’s Pay', () => {
-  assert.match(BENCH, /booked=\{isBookedView\(v\)\}\s*hasPrice=\{v\.totalCostPhp != null\}\s*quoteIn=\{standing\?\.needsYou === true\}\s*payHref=\{payHrefs\[v\.vendorId\] \?\? null\}\s*workspaceHref=\{v\.href\}\s*onRecord=\{selfAdded \? loadDetails : undefined\}/);
+test('T4 · Pay is the Booked row’s Pay — My list takes the same one derivation', () => {
   // Owner 3 Dec 2026: My list's rows take the same one derivation (`buildMyList({ payHrefByVendorId })`).
-  assert.match(PAGE, /payHrefByVendorId: Object\.fromEntries\(\s*teamRowList\.flatMap\(\(r\) => \(r\.action\?\.kind === 'pay' \? \[\[r\.vendorId, r\.action\.href\] as const\] : \[\]\)\),\s*\)/);
-  assert.match(CARD, /case 'pay':\s*return payHref \? /);
-});
-
-test('T4 · Remove asks first, and a refusal is said — never a silent no-op', () => {
-  const remove = CARD.slice(CARD.indexOf('const remove = async () => {'), CARD.indexOf('const pin = (planGroupId: string) => {'));
-  assert.match(remove, /const ok = await confirm\(\{/);
-  assert.match(remove, /if \(!ok\) return;/);
-  // On the bench the card leaves at once and the write answers in place (owner
-  // 2026-10-12); only a card outside the bench still refreshes the page.
-  assert.match(remove, /const putBack = local\?\.removeInPlace\(vendorId\) \?\? null;/);
-  // No refresh after the write (2026-10-20): outside the bench it posts without the in-place field, so `deleteVendor`
-  // revalidates and its own answer redraws the page (`lib/a-save-renders-once.test.ts`).
-  assert.match(remove, /await removeWrite\(fd\);\s*\} catch/);
-  assert.match(remove, /if \(isRedirect\(e\)\) throw e;/, 'a signed-out redirect is swallowed as a failure');
-  assert.match(remove, /const refused = `\$\{vendorName\} could not be removed\. Nothing changed\.`;/);
-  assert.match(remove, /if \(putBack\) \{\s*putBack\(refused\);\s*local\?\.say\('bad', refused\);\s*\} else setSaid\(\{ tone: 'error', text: refused \}\);/);
-  assert.match(CARD, /\{said \? \(\s*<p className=\{said\.tone === 'error' \? 'verb-err' : 'verb-ok'\} role="status">/);
+  // Only a host pays: a coordinator's list gets no pay links at all (the-booked-coordinator-has-the-hosts-dashboard).
+  assert.match(PAGE, /payHrefByVendorId: viewer\.isCouple\s*\?\s*Object\.fromEntries\(\s*teamRowList\.flatMap\(\(r\) => \(r\.action\?\.kind === 'pay' \? \[\[r\.vendorId, r\.action\.href\] as const\] : \[\]\)\),\s*\)/);
 });
 
 /* ── T5 · Nudge ──────────────────────────────────────────────────────────── */
@@ -217,8 +173,9 @@ test('T5 · Nudge posts one line in the existing conversation — through the ty
   );
 });
 
-test('T5 · the card says what the nudge came back with', () => {
-  const nudge = CARD.slice(CARD.indexOf('const nudge = () => {'), CARD.indexOf('const pill = '));
+test('T5 · the Booked row says what the nudge came back with', () => {
+  const nudge = BOOKED_ROW.slice(BOOKED_ROW.indexOf('const nudge = () => {'), BOOKED_ROW.indexOf('const draw = '));
+  assert.ok(nudge.length > 0, 'the nudge moved — re-anchor');
   assert.match(nudge, /const res = await contactShortlistVendor\(\{ eventId, vendorId, nudgeThreadId: threadId \}\);/);
   assert.match(nudge, /if \(res\.status === 'nudged'\) setSaid\(\{ tone: 'ok', text: `Nudged \$\{vendorName\}\.` \}\);/);
   assert.match(nudge, /else setSaid\(\{ tone: 'error', text: res\.status === 'error' \? res\.message : 'That did not send\. Nothing changed\.' \}\);/);

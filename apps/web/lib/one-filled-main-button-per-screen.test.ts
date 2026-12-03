@@ -84,7 +84,7 @@ test('2c · Memories: the Papic block\'s "Add photos" is the one fill; no Add ce
   assert.match(gallery, /action=\{addPhotos && rowAdds \?/, 'the thumb row\'s floating ＋ shows beside the Papic block');
 });
 
-test('2d · Suppliers: "Add a category" is the one fill; the face’s one fill is Find suppliers; Unlock is a text link; a title', () => {
+test('2d · Suppliers: Find draws no fill, My list’s one fill is Ask; the face’s one fill is Find suppliers; Unlock is a text link; a title', () => {
   const takeover = read('app/dashboard/[eventId]/vendors/_components/services-takeover.tsx');
   assert.match(takeover, /<PageMasthead title="Suppliers" shown \/>/, 'the page has no drawn title');
   // 🧭 The face (owner 1 Dec 2026, drawing S1): no view switch any more — its ONE main button is "Find suppliers"; the
@@ -97,9 +97,14 @@ test('2d · Suppliers: "Add a category" is the one fill; the face’s one fill i
   assert.doesNotMatch(faceList, /tone="brand"|\bmain\b/, 'the face list draws a fill of its own beside Find suppliers');
   assert.match(face, /<FindSuppliersButton \/>/, 'the face’s thumb row lost Find suppliers');
   assert.match(read('app/dashboard/[eventId]/vendors/_components/find-suppliers-button.tsx'), /tone="brand"\s+main\s+icon=\{Store\}\s+label="Find suppliers"/, 'Find suppliers is not the face’s main button');
-  const bench = read('app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx');
-  assert.equal(count(bench, /main: true/), 1, 'Find draws more than the one main button');
-  assert.match(bench, /dataAttr="data-add-category"[\s\S]{0,700}?actionButtonClass\('brand', \{ main: true/, 'Add a category is not the main button');
+  // Owner 3 Dec: retire the old bench. Find is the grid — its cards' Add to list is quiet, so Find draws no fill of its
+  // own; My list's one fill is Ask (its empty state, a separate screen, has Go to Find).
+  const grid = read('app/dashboard/[eventId]/vendors/_components/find-grid.tsx');
+  assert.equal(count(grid, /\bmain\b|main: true/), 0, 'Find draws a main button of its own');
+  const myList = read('app/dashboard/[eventId]/vendors/_components/my-list.tsx');
+  const listBody = myList.slice(myList.indexOf('data-my-list=""'));
+  assert.equal(count(listBody, /\bmain\b/), 1, 'My list draws more than the one main button');
+  assert.match(listBody, /tone="brand"\s+main\s+icon=\{Send\}/, 'Ask is not My list’s main button');
   const page = read('app/dashboard/[eventId]/vendors/page.tsx');
   const offer = page.slice(page.indexOf('const aiOfferBanner = saiOffered ? ('), page.indexOf(') : null;', page.indexOf('const aiOfferBanner')));
   assert.match(offer, /data-sai-unlock=""/);

@@ -137,15 +137,12 @@ test('3 · it reaches the render — row A, strip B, ＋ Add a part last, nothin
   assert.ok(unread.includes(W.unread.replace(/’/g, '’')));
 });
 
-test('4 · it is wired — Find draws A and B, the page reads once, ?board=1 opens the shipped board, the ✎ sheet nests looks', () => {
-  const sc = code('app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx');
-  const roll = sc.indexOf('<BenchRollUp folders={folders} standings={standings} />');
-  const rowA = sc.indexOf('<FindInspirationRow board={inspiration} href={findBoardHref(eventId)} />');
-  assert.ok(roll > 0 && rowA > roll, 'row A is not drawn right after the roll-up');
-  const body = sc.indexOf('<div className="cat-body">');
-  const strip = sc.indexOf('<FindInspirationStrip board={inspiration} tile={t.tile} href={findBoardHref(eventId)} />');
-  assert.ok(body > 0 && strip > body && strip < sc.indexOf('<div className="rail">', body), 'strip B is not first in the opened category, above its suppliers');
-  assert.match(sc, /inspiration=\{inspiration\}/, 'the ✎ sheet is not handed the board');
+test('4 · it is wired — Find draws B, the page reads once, ?board=1 opens the shipped board', () => {
+  // Owner 3 Dec: retire the old bench. Row A no longer rides a bench roll-up (it stays on the Workspace); Find's grid
+  // draws strip B above the chosen category's cards, and only with a category.
+  const grid = code('app/dashboard/[eventId]/vendors/_components/find-grid.tsx');
+  const stripAt = grid.indexOf('{tile && inspiration ? <div data-find-inspiration="">{inspiration}</div> : null}');
+  assert.ok(stripAt > 0 && stripAt < grid.indexOf('data-find-cards'), 'strip B is not drawn above the cards in Find');
 
   const page = code('app/dashboard/[eventId]/vendors/page.tsx');
   assert.match(page, /const findInspirationRead = readFindInspiration\(supabase, eventId, new Set\(marketplaceIds\)\)\.catch\(/);
@@ -157,8 +154,5 @@ test('4 · it is wired — Find draws A and B, the page reads once, ?board=1 ope
   const fn = editor.slice(editor.indexOf('export async function InspirationBoardBody'));
   assert.match(fn.slice(0, 700), /<InspirationBoard\s+eventId=\{eventId\}\s+initial=\{board\.studio\.inspirations\}/, 'the board was redrawn, not moved');
 
-  const sheet = code('app/dashboard/[eventId]/vendors/_components/find-services-sheet.tsx');
-  assert.match(sheet, /const looks = looksForService\(inspiration, service\.key\);/);
-  assert.match(sheet, /data-find-looks=\{service\.key\}/);
-  assert.match(sheet, /draft\.has\(service\.key\) \? 'opacity-40' : ''/, 'a look is not greyed while its service is unticked');
+  // Owner 3 Dec: retire the old bench — the ✎ services sheet (and its looks) went with it.
 });

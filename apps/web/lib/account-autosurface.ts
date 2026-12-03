@@ -22,7 +22,7 @@ const AUTOSURFACE_NOTICE = {
  * account gets the event surfaced into that account's picker WITHOUT waiting for
  * them to accept (owner: "sent whether they accept or not"). The guest opts out
  * by saying NO — declining (DB trigger `hide_autosurfaced_on_decline`) or leaving
- * (`leaveAutoSurfacedEvent`), both of which set `event_members.hidden_at`, which
+ * (`leaveEvent`), both of which set `event_members.hidden_at`, which
  * the picker filters.
  *
  * Best-effort — never blocks the guest add. No-op while the flag is off, so no

@@ -94,6 +94,11 @@ test('3 · a failed read says "Couldn’t read" in its fact — never ₱0, "—
   const facts = eventTodayNumbers(fixtureControlUnread('e1')).concat(eventTodayPlanFacts(fixtureControlUnread('e1', { schedule: 'unread' }), { held: null, href: null }));
   for (const x of facts.filter((y) => y.key !== 'days')) assert.equal(x.value, 'Couldn’t read', `${x.key} reads "${x.value}"`);
   for (const x of facts) assert.ok(x.value.trim().length > 0 && x.short.trim().length > 0, `${x.key} is empty`);
+  // 📱 Said in full on a phone (4 Dec 2026, live fault "Couldn’t re…" in the plan fact at 375 px): an unread fact's
+  // value wraps instead of ending in an ellipsis, and every surface keeps the one wording.
+  const css = code('app/dashboard/[eventId]/_components/today-website.css');
+  assert.match(css, /\.hc-glance \[data-home-card-unread\] \.hc-gf-t \{\s*white-space: normal;/, 'a failed read is cut to an ellipsis on a phone again');
+  assert.equal(new Set(facts.filter((x) => x.unread).map((x) => x.short)).size, 1, 'the pinned row words a failed read differently');
 });
 
 test('4 · the plan fact says "Free Event" with no paid plan — the one reader, and the same word on the plan screen and /pricing', () => {

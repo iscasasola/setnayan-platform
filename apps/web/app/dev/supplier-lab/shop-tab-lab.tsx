@@ -220,7 +220,7 @@ function portfolioLab(fail: boolean, none: boolean) {
       };
   return (
     <div className="min-h-screen bg-cream pb-40 text-ink" data-portfolio-tab-lab="">
-      <div className="mx-auto w-full max-w-3xl">
+      <div className="mx-auto w-full max-w-3xl tab:max-w-none">
         <LabPortfolioChats unread={fail}>
         <PortfolioView
           vendorId="lab"

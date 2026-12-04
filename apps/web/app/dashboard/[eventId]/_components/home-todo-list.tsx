@@ -42,7 +42,9 @@ export function HomeTodayList({
   const head = eventTodayHead(today);
   return (
     <div role="group" aria-label="Needs you today" data-home-todo={planUnread ? 'unread' : ''} data-event-today="" className="flex flex-col">
-      <p className="hc-k2 et-pin min-h-11" data-home-todo-head="" data-event-today-head="">
+      {/* 🧭 `home-today`: the host journey's Today stop (lib/tours.ts) rings the list's head — the list took over the Now
+          strip and the tiles; the head, not the whole list, so the ring and its card fit on a phone however long it runs. */}
+      <p className="hc-k2 et-pin min-h-11" data-home-todo-head="" data-event-today-head="" data-tour="home-today">
         {/* No ⓘ: the drawing's heading is the label and its count, nothing else (v3, part A). */}
         <span className="hc-k2-name" data-event-today-all-done={today.allDone ? '' : undefined}>{head.words}</span>
         {/* Only a real count: nothing waiting draws no "0" (the line under it says so). */}

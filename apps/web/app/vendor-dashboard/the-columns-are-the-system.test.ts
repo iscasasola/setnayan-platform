@@ -201,3 +201,12 @@ test('Customers — Events and Dates are the wide stage, Money reads, and the fo
   assert.match(acc, /wide: 'mx-auto w-full max-w-6xl tab:max-w-5xl /);
   assert.match(acc, /<div className=\{MEASURE\[measure\]\}>/);
 });
+
+test('Portfolio fills the frame from 701, as Clients and the Hub do — never the phone column on a desk', () => {
+  // 4 Dec 2026, live fault: at 1280 the albums sat in the 48-rem strip with the row of albums cut at its edge.
+  const cols = columns(read('collections/page.tsx'));
+  assert.equal(cols.length, 1, 'the Portfolio page has one outermost column');
+  assert.match(cols[0]!, /^mx-auto w-full max-w-3xl\b/, 'the phone lost its column');
+  assert.match(cols[0]!, /\btab:max-w-none\b/, 'Portfolio keeps the phone column on a desk');
+  assert.doesNotMatch(cols[0]!, /(^|\s)(lg|xl|2xl):max-w-/, 'a second cap fights the system measure');
+});

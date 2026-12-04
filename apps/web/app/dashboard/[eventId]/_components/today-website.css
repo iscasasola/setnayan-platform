@@ -719,6 +719,11 @@ html:not(.dark) [data-home-first-screen] [data-home-cover='image'] :is(.hc-glanc
   font-size: 13px;
   color: rgb(var(--color-warn));
 }
+/* A failed read is said in full: "Couldn’t read" wraps onto two lines in a narrow fact (the plan's, at 320–390 px),
+   never an ellipsis that hides what the fact is saying ("Couldn’t re…"). A number still keeps to one line. */
+[data-home-first-screen] .hc-glance [data-home-card-unread] .hc-gf-t {
+  white-space: normal;
+}
 @media (min-width: 1024px) {
   [data-home-first-screen] .hc-glance {
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);

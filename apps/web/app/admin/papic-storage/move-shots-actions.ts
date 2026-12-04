@@ -69,25 +69,22 @@ async function labelSeats(ids: string[]): Promise<Map<string, SeatLabel> | null>
   return out;
 }
 
-export async function previewMoveShotsAction(form: FormData): Promise<MovePreviewView> {
+/** ONE server action for the two presses (a route each would cost two): `check` is the dry run and writes nothing; `move` is the write. */
+export async function moveShots(form: FormData, op: 'check' | 'move'): Promise<MovePreviewView | MoveRun> {
   const { userId } = await requireAdminAction();
   const args = readArgs(form, userId);
   if (typeof args === 'string') return { ok: false, error: args };
-  const preview = await previewGuestCaptureMove(createAdminClient(), args);
-  if (!preview.ok) return preview;
-  const labels = await labelSeats([args.fromGuestId, args.toGuestId]);
-  const unread: SeatLabel = { seat: 'Couldn’t read', event: 'Couldn’t read' };
-  return {
-    ...preview,
-    from: labels?.get(args.fromGuestId) ?? unread,
-    to: labels?.get(args.toGuestId) ?? unread,
-  };
-}
-
-export async function moveShotsAction(form: FormData): Promise<MoveRun> {
-  const { userId } = await requireAdminAction();
-  const args = readArgs(form, userId);
-  if (typeof args === 'string') return { ok: false, error: args };
+  if (op === 'check') {
+    const preview = await previewGuestCaptureMove(createAdminClient(), args);
+    if (!preview.ok) return preview;
+    const labels = await labelSeats([args.fromGuestId, args.toGuestId]);
+    const unread: SeatLabel = { seat: 'Couldn’t read', event: 'Couldn’t read' };
+    return {
+      ...preview,
+      from: labels?.get(args.fromGuestId) ?? unread,
+      to: labels?.get(args.toGuestId) ?? unread,
+    };
+  }
   try {
     const run = await moveGuestCaptures(createAdminClient(), args);
     if (run.ok) revalidatePath('/admin/papic-storage');

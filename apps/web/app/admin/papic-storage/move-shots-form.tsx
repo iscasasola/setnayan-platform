@@ -8,7 +8,7 @@ import { useConfirm } from '@/app/_components/confirm-dialog';
 import { FormRow, FormRows } from '@/app/_components/form-row';
 import { PostedFieldRow } from '@/app/admin/_components/posted-field-row';
 import { formatCount } from '@/lib/format-number';
-import { moveShotsAction, previewMoveShotsAction, type MovePreviewView } from './move-shots-actions';
+import { moveShots, type MovePreviewView } from './move-shots-actions';
 import type { MoveRun } from '@/lib/papic-move-guest-captures.server';
 
 /**
@@ -33,7 +33,7 @@ export function MoveShotsForm() {
 
   function check() {
     setRun(null);
-    startTransition(async () => setPreview(await previewMoveShotsAction(fields())));
+    startTransition(async () => setPreview((await moveShots(fields(), 'check')) as MovePreviewView));
   }
 
   async function move() {
@@ -46,7 +46,7 @@ export function MoveShotsForm() {
     });
     if (!ok) return;
     startTransition(async () => {
-      const r = await moveShotsAction(fields());
+      const r = (await moveShots(fields(), 'move')) as MoveRun;
       setRun(r);
       if (r.ok) setPreview(null);
     });
@@ -107,11 +107,13 @@ export function MoveShotsForm() {
 
       {run && !run.ok ? <Problem>{run.error}</Problem> : null}
       {run?.ok ? (
-        <p className="mt-2 text-sn-13 text-ink/70" role="status" data-move-shots-done="">
-          Moved {formatCount(run.summary.shots)} shot{run.summary.shots === 1 ? '' : 's'} · {formatCount(run.copied)} files copied
-          {run.alreadyMissing > 0 ? ` · ${formatCount(run.alreadyMissing)} were already gone from storage and were re-pointed` : ''}
-          {run.oldLeftBehind > 0 ? ` · ${formatCount(run.oldLeftBehind)} old files would not delete (stray copies, nothing lost)` : ''}.
-        </p>
+        <div className="mt-2 space-y-1 text-sn-13 text-ink/70" role="status" data-move-shots-done="">
+          <p>
+            Moved {formatCount(run.summary.shots)} shot{run.summary.shots === 1 ? '' : 's'} · {formatCount(run.copied)} files copied.
+          </p>
+          {run.alreadyMissing > 0 ? <p>{formatCount(run.alreadyMissing)} were already gone from storage and were re-pointed.</p> : null}
+          {run.oldLeftBehind > 0 ? <p>{formatCount(run.oldLeftBehind)} old files would not delete (stray copies, nothing lost).</p> : null}
+        </div>
       ) : null}
     </form>
   );

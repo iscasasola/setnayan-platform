@@ -239,8 +239,9 @@ CREATE TABLE IF NOT EXISTS public.vendor_offline_holds (
   released_at       TIMESTAMPTZ,
   release_reason    TEXT
                       CONSTRAINT vendor_offline_holds_release_allowed
-                      -- one way to end a hold early: someone lets it go (a reconnect never does — review #2 item 14)
-                      CHECK (release_reason IS NULL OR release_reason IN ('released')),
+                      -- two ways to end a hold early: someone lets it go, or its member leaves the team (a reconnect
+                      -- never does — review #2 item 14)
+                      CHECK (release_reason IS NULL OR release_reason IN ('released', 'left_team')),
   released_by       UUID,
   CONSTRAINT vendor_offline_holds_range
     CHECK (end_date >= start_date AND end_date - start_date <= 31),
@@ -444,7 +445,7 @@ CREATE TRIGGER event_vendors_respect_offline_holds
   BEFORE INSERT OR UPDATE OF status ON public.event_vendors
   FOR EACH ROW EXECUTE FUNCTION public.event_vendors_respect_offline_holds();
 
--- ── 4b · a member who leaves the team: their phones stop signing QR codes ──
+-- ── 4b · a member who leaves the team: their phones stop signing QR codes, and every date they hold is let go ──
 CREATE OR REPLACE FUNCTION public.vendor_offline_devices_stop_on_leave()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -456,6 +457,11 @@ BEGIN
     UPDATE public.vendor_offline_devices
        SET status = 'stopped', stopped_at = NOW(), stop_reason = 'left_team'
      WHERE vendor_profile_id = OLD.vendor_profile_id AND member_user_id = OLD.user_id AND status = 'active';
+    -- Removed OR deactivated, their expo holds end now (review of #8284): a deleted row leaves no
+    -- deactivated_at for supplier_offline_hold_in_the_way to see, so the hold itself is released.
+    UPDATE public.vendor_offline_holds
+       SET released_at = NOW(), release_reason = 'left_team', released_by = NULL
+     WHERE vendor_profile_id = OLD.vendor_profile_id AND member_user_id = OLD.user_id AND released_at IS NULL;
   END IF;
   RETURN COALESCE(NEW, OLD);
 END;
@@ -929,6 +935,13 @@ BEGIN
     SELECT tm.duty, tm.branch_id INTO v_duty, v_branch
       FROM public.vendor_team_members tm
      WHERE tm.vendor_profile_id = v_shop AND tm.user_id = v_member AND tm.deactivated_at IS NULL;
+    -- Only the shop's owner or a member still on the team holds dates: a claim a removed member's phone
+    -- sends later is refused here too, not only at the server door (review of #8284).
+    IF NOT FOUND AND NOT EXISTS (
+      SELECT 1 FROM public.vendor_profiles vp WHERE vp.vendor_profile_id = v_shop AND vp.user_id = v_member
+    ) THEN
+      RETURN jsonb_build_object('status', 'invalid', 'reason', 'not_on_team');
+    END IF;
     IF v_duty IN ('branch_manager', 'account_manager') AND (
          v_pool IS NULL
          OR NOT EXISTS (SELECT 1 FROM public.vendor_schedule_calendar_services cs WHERE cs.pool_id = v_pool)

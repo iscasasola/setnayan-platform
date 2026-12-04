@@ -19,6 +19,9 @@
  *       books; moving a booked row along, another schedule, another day, a month-only date and a let-go hold pass.
  *   8 · A BRANCH OR ACCOUNT MANAGER HOLDS ONLY THEIR OWN BRANCH'S DATES — never the whole shop, never a schedule with a
  *       card at another branch; a Shop Manager holds anything.
+ *   9 · A MEMBER WHO LEAVES LETS EVERY HOLD GO (review of #8284, bug 3) — removed (the row deleted) or deactivated, their
+ *       live holds are released at once ('left_team') and no longer refuse a teammate; a claim their phone sends later
+ *       is refused (`not_on_team`). Only the owner or a member on the team holds dates.
  *  10 · ONE INVITE PER OFFLINE ADD-A-CLIENT (review of #8284, bug 2) — a second invite for the same queued item of the
  *       same shop is refused by the database (`vendor_client_invites_offline_item_unique`), so never a second gift.
  *
@@ -103,6 +106,11 @@ async function day(days: number): Promise<string> {
 
 const uuid = () => crypto.randomUUID();
 
+/** `user` on `onShop`'s team (a Shop Manager unless said): only the owner or a member holds dates. */
+async function onTeam(onShop: string, user: string, duty = 'shop_manager'): Promise<void> {
+  await db.query(`INSERT INTO public.vendor_team_members (vendor_profile_id, user_id, role, duty) VALUES ($1, $2, 'agent', $3)`, [onShop, user, duty]);
+}
+
 let owner: string;
 let ana: string;
 let ben: string;
@@ -120,6 +128,8 @@ before(async () => {
   stranger = await newUser('offline-stranger@example.com', 'vendor');
   shop = await shopOf(owner, 'Offline Studio');
   otherShop = await shopOf(stranger, 'Elsewhere');
+  await onTeam(shop, ana);
+  await onTeam(shop, ben);
 });
 
 after(async () => {
@@ -440,6 +450,7 @@ async function bookAs(who: string | null, row: string, status = 'contracted'): P
 
 test('7 · every booking write respects a hold: only the holder books a held day', async () => {
   const s = await bookableShop('expo-book-shop');
+  await onTeam(s.vpid, ana);
   const poolA = await poolOf(s.vpid, 5);
   const poolB = await poolOf(s.vpid, 5);
   const cardA = await cardOn(s.vpid, poolA);
@@ -523,6 +534,50 @@ test('8 · a Branch or Account Manager holds only their own branch’s dates', a
   assert.equal((await claim(lim, cebuPool)).reason, 'branch_only', 'a main-location Account Manager held Cebu’s schedule');
   assert.equal((await claim(lim, mainPool)).status, 'applied', 'an Account Manager could not hold their own branch’s schedule');
   assert.equal((await claim(sy, emptyPool)).status, 'applied', 'a Shop Manager could not hold a schedule');
+});
+
+test('9 · a member who leaves lets every hold go: removed or deactivated, at once and when their phone syncs later', async () => {
+  const pool = await poolOf(shop, 5);
+  const d = await day(80);
+  const dee = await newUser('offline-dee@example.com', 'vendor');
+  const eli = await newUser('offline-eli@example.com', 'vendor');
+  await onTeam(shop, dee);
+  await onTeam(shop, eli);
+  const deeHold = await hold({ op: 'claim', vendor_profile_id: shop, member_user_id: dee, pool_id: pool, start_date: d, end_date: d });
+  assert.equal(deeHold.status, 'applied');
+  const eliHold = await hold({ op: 'claim', vendor_profile_id: shop, member_user_id: eli, pool_id: pool, start_date: await day(81), end_date: await day(81) });
+  assert.equal(eliHold.status, 'applied');
+
+  // removed: the row is deleted, so no deactivated_at is left behind for the holds to read
+  await db.query(`DELETE FROM public.vendor_team_members WHERE vendor_profile_id = $1 AND user_id = $2`, [shop, dee]);
+  const gone = await db.query<{ released_at: string | null; release_reason: string | null }>(
+    `SELECT released_at, release_reason FROM public.vendor_offline_holds WHERE hold_id = $1`,
+    [deeHold.hold_id],
+  );
+  assert.ok(gone.rows[0]?.released_at, 'a removed member still holds their dates');
+  assert.equal(gone.rows[0]?.release_reason, 'left_team');
+  const benIn = await write({ op: 'add_client', vendor_profile_id: shop, member_user_id: ben, item_id: uuid(), pool_id: pool, start_date: d, client_name: 'Ben’s' });
+  assert.equal(benIn.status, 'applied', 'a removed member’s hold still refuses a teammate');
+
+  // deactivated: the same
+  await db.query(`UPDATE public.vendor_team_members SET deactivated_at = NOW() WHERE vendor_profile_id = $1 AND user_id = $2`, [shop, eli]);
+  assert.ok(
+    await one<string | null>(`SELECT released_at::text AS v FROM public.vendor_offline_holds WHERE hold_id = $1`, [eliHold.hold_id]),
+    'a deactivated member still holds their dates',
+  );
+
+  // their phone syncs a hold later: refused, and nothing is held
+  for (const left of [dee, eli]) {
+    const later = await hold({ op: 'claim', vendor_profile_id: shop, member_user_id: left, pool_id: pool, start_date: await day(82), end_date: await day(82) });
+    assert.equal(later.status, 'invalid', 'a member who left held dates when their phone synced');
+    assert.equal(later.reason, 'not_on_team');
+  }
+  assert.equal(
+    Number(await one<string>(`SELECT COUNT(*)::text AS v FROM public.vendor_offline_holds WHERE vendor_profile_id = $1 AND member_user_id IN ($2, $3) AND released_at IS NULL`, [shop, dee, eli])),
+    0,
+  );
+  // the owner, with no team row, still holds
+  assert.equal((await hold({ op: 'claim', vendor_profile_id: shop, member_user_id: owner, pool_id: pool, start_date: await day(83), end_date: await day(83) })).status, 'applied');
 });
 
 test('10 · one invite per offline Add a client: the same queued item cannot make a second invite', async () => {

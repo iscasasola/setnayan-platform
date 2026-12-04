@@ -7,10 +7,10 @@
 # migrations in [ledger] below and asserts the result matches [columns]
 # AND that the same columns are NOT NULL on both sides ([notnull]).
 #
-# ledger: 2063
+# ledger: 2065
 # tables: 563
-# columns: 6785
-# notnull: 4082
+# columns: 6786
+# notnull: 4083
 [ledger]
 20260512000000
 20260513000000
@@ -2069,9 +2069,11 @@
 20271374141552
 20271374582595
 20271374645024
+20271374749851
 20271375469234
 20271376087425
 20271376109018
+20271376112502
 20271376322130
 20271376533578
 20271376771995
@@ -6705,6 +6707,7 @@ signup_sources.user_id
 signup_sources.utm_campaign
 signup_sources.utm_medium
 signup_sources.utm_source
+site_visit_days.ad
 site_visit_days.country
 site_visit_days.day
 site_visit_days.device
@@ -11606,6 +11609,7 @@ signup_attributions.vendor_profile_id
 signup_sources.created_at
 signup_sources.fbclid_present
 signup_sources.user_id
+site_visit_days.ad
 site_visit_days.country
 site_visit_days.day
 site_visit_days.device

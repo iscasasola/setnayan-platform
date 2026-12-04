@@ -39,7 +39,8 @@ export async function readOneLink(supabase: SupabaseClient, eventId: string): Pr
       .maybeSingle(),
     admin.from('events').select(QR_LOOK_COLUMNS).eq('event_id', eventId).maybeSingle(),
     // 💎 The QR's look is the Logo & QR part's (owner 2026-10-22, gate 29).
-    eventHubPartActive(await eventEntitlementClient(eventId), eventId, 'logo_qr').catch(() => false),
+    // The client is asked INSIDE the catch (an `await` here threw before `.catch` was attached — live fault 4 Dec).
+    eventEntitlementClient(eventId).then((ent) => eventHubPartActive(ent, eventId, 'logo_qr')).catch(() => false),
   ]);
   if (tokenRes.error) logQueryError('GuestSetup.oneLink (event_join_tokens)', tokenRes.error, { event_id: eventId }, 'graceful_degrade');
   if (eventRes.error) logQueryError('GuestSetup.oneLink (events)', eventRes.error, { event_id: eventId }, 'graceful_degrade');

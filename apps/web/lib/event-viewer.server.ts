@@ -6,6 +6,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { eventMemberTypeOnce } from '@/lib/event-membership-once';
 import { eventRowOnce } from '@/lib/event-row-once';
+import { isHostMemberType } from '@/app/[slug]/_lib/host-scope';
 import type { EventViewer } from './event-viewer';
 import type { ModeratorPermissions } from './delegate-areas';
 import { permissionsWithinWindow } from './delegate-access-window';
@@ -77,6 +78,10 @@ export async function fetchEventViewer(
 
   return {
     isCouple,
+    // The entitlement client's own host rule (`viewerHostsEvent`) over these same two rows — a refused read is a "no".
+    hostsEvent:
+      (!memberRes.error && isHostMemberType((memberRes.data as { member_type?: string } | null)?.member_type)) ||
+      (!delegateRes.error && Boolean(delegateRes.data)),
     // ⚠ A REFUSED DATE READ LEAVES THE WINDOW OPEN, and that is the opposite of
     // this file's other degrade — deliberately. The rest of this function makes
     // a refused read a STRANGER because showing less than they have is

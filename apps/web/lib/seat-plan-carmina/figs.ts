@@ -4,11 +4,14 @@
  * drawing's own `FIGS` (bake: specs `prototypes/carmina_seat_plan_3d_2026-12-02/bake/`, from the gown maker's
  * mannequin `prototypes/gown_maker_2026-11-27/mannequin/{female,male}.json`): the body at the gown maker's default
  * proportions, posed seated on the chiavari, cut to ~2,300 triangles; each outfit one mesh of ~2,600 triangles whose
- * every vertex carries a colour ZONE (skin · main · accent · shirt · fixed · shoes); hair caps baked from each head's
- * own skull. Fetched once, when the 3D room first opens — never in a shared bundle.
+ * every vertex carries a colour ZONE (skin · main · accent · shirt · fixed · shoes); each head's measured proportion.
+ * Fetched once, when the 3D room first opens — never in a shared bundle — with the hair set (`loadCarminaHairSet`).
+ *
+ * HAIR is sculpted on the figure's own head (`hair-sculpt.ts`, Fable's drawing, 3 Dec): each cut once per page, in the
+ * room's light version or the look sheet's close-up, the same for every guest who wears it.
  *
  * `buildCarminaCrowd` turns every seat's look into ONE instanced mesh per (piece, material): one per outfit worn, one
- * per hair piece. So 100 guests stay a few dozen draws, whatever they picked.
+ * per cut (and its fade). So 100 guests stay a few dozen draws, whatever they picked.
  */
 import * as THREE from 'three';
 import {
@@ -16,6 +19,7 @@ import {
   SEAT_HAIR_DARK,
   SEAT_HAIR_MANNEQUIN,
   SEAT_HAIRS,
+  SEAT_HAIR_OWN_FRINGE,
   SEAT_ROLES,
   SEAT_VEIL,
   bangsOf,
@@ -23,7 +27,8 @@ import {
   seatSkinHex,
   type SeatLook,
 } from '@/lib/seat-plan-look';
-import type { CarminaMaterials } from './materials';
+import { loadCarminaHairSet, type CarminaHairSet, type CarminaMaterials } from './materials';
+import { HAIR_SCULPT_CUTS, makeHairHead, sculptHair, type HairBangs, type HairHead, type SculptedHair } from './hair-sculpt';
 
 /** Served from apps/web/public/seat-plan/ (one fetch, cached by the browser). */
 export const CARMINA_FIGS_URL = '/seat-plan/carmina-figs.json';
@@ -34,14 +39,17 @@ type FigSrc = {
   r: Record<string, B64>;
   lm: Record<string, unknown>;
   outfits: Record<string, { p: B64; z: B64; i: B64; rough: number; emb: boolean; f1: string; shoe: string }>;
-  hairCap: Record<string, { p: B64; i: B64 }>;
+  /** The old baked hair caps (retired 3 Dec: the hair is sculpted); still in the file, never read. */
+  hairCap?: Record<string, { p: B64; i: B64; t?: B64 }>;
+  /** The head's measured proportion, seated (bake: crown, chin, one thirds unit U, temple width W, skull centre depth). */
+  prop?: CarminaHeadProp;
 };
+export type CarminaHeadProp = { top: number; chin: number; U: number; W: number; zc: number };
 export type CarminaFigsJson = { female: FigSrc; male: FigSrc };
 
 const V3 = (a: readonly number[]) => new THREE.Vector3(a[0], a[1], a[2]);
 const at = (x: number, y: number, z: number, s: readonly number[] = [1, 1, 1], rx = 0, rz = 0) =>
   new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, 0, rz)), V3(s));
-const ball = (x: number, y: number, z: number, r: number, s: readonly number[] = [1, 1, 1]) => at(x, y, z, [r * s[0]!, r * s[1]!, r * s[2]!]);
 
 function bytes(s: string): Uint8Array {
   if (typeof atob === 'function') {
@@ -67,12 +75,17 @@ export type CarminaFigs = {
   outfitSrc: Map<string, { rough: number; emb: boolean; f1: string; shoe: string }>;
   /** Triangles in each outfit mesh (for the speed report). */
   tris: Map<string, number>;
+  /** Each figure's measured head (null in a file baked before it was measured). */
+  prop: Record<'female' | 'male', CarminaHeadProp | null>;
+  /** The hair set (loaded with the figures in the browser; null where nothing draws, as in a test). */
+  hairSet: CarminaHairSet | null;
 };
 
 /** Decode the baked file into geometries (once per page). */
 export function decodeCarminaFigs(json: CarminaFigsJson): CarminaFigs {
   const geo = new Map<string, THREE.BufferGeometry>(), outfitSrc = new Map<string, { rough: number; emb: boolean; f1: string; shoe: string }>(), tris = new Map<string, number>();
   const marks = {} as Record<'female' | 'male', FigMarks>;
+  const prop = { female: json.female.prop ?? null, male: json.male.prop ?? null };
   for (const f of ['female', 'male'] as const) {
     const src = json[f];
     const hd = src.lm.head as { max: number[]; min: number[] };
@@ -94,36 +107,25 @@ export function decodeCarminaFigs(json: CarminaFigsJson): CarminaFigs {
       outfitSrc.set(id, { rough: o.rough, emb: o.emb, f1: o.f1, shoe: o.shoe });
       tris.set(id, g.index!.count / 3);
     }
-    for (const [shape, hcap] of Object.entries(src.hairCap)) {
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(positions(hcap.p), 3));
-      g.setIndex(new THREE.BufferAttribute(b64(hcap.i, Uint16Array), 1));
-      g.computeVertexNormals();
-      geo.set(`hcap.${f}.${shape}`, g);
-    }
   }
-  /* the hair shapes worn over a cap, and the bride's short veil (drawing `GEO`) */
-  geo.set('ball', new THREE.SphereGeometry(1, 12, 8));
-  geo.set('drape', new THREE.CapsuleGeometry(0.15, 0.18, 4, 12));
-  geo.set('torus', new THREE.TorusGeometry(0.15, 0.024, 6, 20));
-  const pony = new THREE.CapsuleGeometry(0.042, 0.26, 4, 10);
-  pony.rotateX(-0.1);
-  pony.translate(0, 1.23, -0.19);
-  geo.set('pony', pony);
+  /* the bride's short veil (drawing `GEO`) */
   geo.set('veil', new THREE.LatheGeometry(([[0.05, 0], [0.15, -0.04], [0.22, -0.14], [0.24, -0.28], [0.25, -0.38]] as Array<[number, number]>).map(([x, y]) => new THREE.Vector2(x, y)), 14, Math.PI / 2, Math.PI));
-  return { geo, marks, outfitSrc, tris };
+  return { geo, marks, outfitSrc, tris, prop, hairSet: null };
 }
 
 let loading: Promise<CarminaFigs> | null = null;
-/** Fetch and decode the baked figures once per page. A failed fetch rejects (the room says so; it never draws blank people). */
+/** Fetch and decode the baked figures, with the hair set, once per page. A failed fetch rejects (the room says so; it
+    never draws blank or bald people). */
 export function loadCarminaFigs(): Promise<CarminaFigs> {
   if (!loading) {
-    loading = fetch(CARMINA_FIGS_URL)
-      .then((r) => {
+    loading = Promise.all([
+      fetch(CARMINA_FIGS_URL).then((r) => {
         if (!r.ok) throw new Error(`figures: ${r.status}`);
         return r.json() as Promise<CarminaFigsJson>;
-      })
-      .then(decodeCarminaFigs)
+      }),
+      loadCarminaHairSet(1024),
+    ])
+      .then(([json, hairSet]) => ({ ...decodeCarminaFigs(json), hairSet }))
       .catch((e: unknown) => {
         loading = null;
         throw e instanceof Error ? e : new Error(String(e));
@@ -132,35 +134,49 @@ export function loadCarminaFigs(): Promise<CarminaFigs> {
   return loading;
 }
 
-/* ── hair: shapes on a cap baked from the skull (drawing `HAIR_STYLES`) ── */
-type HairPiece = readonly ['HCAP', string] | readonly [string, THREE.Matrix4 | null];
-const CAP = ['HCAP', 'short'] as const, BOB = ['HCAP', 'bob'] as const, LONG = ['HCAP', 'long'] as const;
-const HAIR_STYLES: Readonly<Record<string, readonly HairPiece[]>> = {
-  'Low bun': [CAP, ['ball', ball(0, 1.25, -0.165, 1, [0.072, 0.062, 0.06])]],
-  'High bun': [CAP, ['ball', ball(0, 1.47, -0.07, 0.074)]],
-  Ponytail: [CAP, ['ball', ball(0, 1.37, -0.165, 0.045)], ['pony', null]],
-  'Long straight': [LONG, ['drape', at(0, 1.12, -0.07, [1.05, 1, 0.34])]],
-  'Long waves': [LONG, ['drape', at(0, 1.11, -0.065, [1.25, 1.04, 0.4])]],
-  Bob: [BOB],
-  'Braided crown': [CAP, ['torus', at(0, 1.4, -0.02, [1, 1, 1], Math.PI / 2 - 0.35)]],
-  Pixie: [CAP, ['ball', at(-0.05, 1.45, 0.06, [0.08, 0.035, 0.07])]],
-  Pigtails: [CAP, ['ball', ball(-0.17, 1.25, -0.06, 0.055)], ['ball', ball(0.17, 1.25, -0.06, 0.055)]],
-  'Short crop': [CAP],
-  'Side part': [CAP, ['ball', at(-0.045, 1.455, 0.045, [0.1, 0.04, 0.1], 0, 0.25)]],
-  'Slick back': [CAP, ['ball', ball(0, 1.4, -0.08, 1, [0.12, 0.06, 0.12])]],
-  Buzz: [CAP],
-  'Curly top': [CAP, ...[0, 1, 2, 3, 4, 5].map((i) => ['ball', ball(Math.cos(i * 1.05) * 0.075, 1.45, -0.02 + Math.sin(i * 1.05) * 0.07, 0.045)] as const)],
-  Waves: [CAP, ['ball', ball(0, 1.44, 0.01, 1, [0.15, 0.055, 0.15])]],
-  'Man bun': [CAP, ['ball', ball(0, 1.44, -0.12, 0.05)]],
-  /* modern cuts, each baked from the skull */
-  'Sleek low bun': [['HCAP', 'sleek'], ['ball', ball(0, 1.215, -0.16, 1, [0.06, 0.05, 0.05])]],
-  'Wolf cut': [['HCAP', 'shag']],
-  'Long layers': [['HCAP', 'layers'], ['drape', at(0, 1.11, -0.065, [1.2, 1.0, 0.4])]],
-  'Textured crop': [['HCAP', 'crop']],
-  'Undercut fade': [['HCAP', 'top'], ['HCAP', 'fade']],
-};
-/** Every hair style a role can pick has a shape here (held by the test). */
-export const CARMINA_HAIR_STYLE_NAMES = Object.keys(HAIR_STYLES);
+/* ── hair: sculpted on the figure's own head (hair-sculpt.ts), once per cut per page ── */
+/** Every hair style a role can pick has a sculpt (held by the test). */
+export const CARMINA_HAIR_STYLE_NAMES = Object.keys(HAIR_SCULPT_CUTS);
+
+type HairCache = { heads: Partial<Record<'female' | 'male', HairHead | null>>; cuts: Map<string, SculptedHair | null> };
+const hairCache = new WeakMap<object, HairCache>();
+const BODY_OF = { female: 'o.female.sheath_gown', male: 'o.male.suit' } as const;
+const hairKey = (fig: 'female' | 'male', name: string, bang: HairBangs, close: boolean) => `${fig}|${name}|${bang}|${close ? 'close' : 'room'}`;
+function cacheOf(figs: Pick<CarminaFigs, 'geo' | 'prop'>): HairCache {
+  let c = hairCache.get(figs);
+  if (!c) hairCache.set(figs, (c = { heads: {}, cuts: new Map() }));
+  return c;
+}
+/** The head a figure's hair is sculpted on: its own skin, measured once. Null without the measured proportion. */
+function hairHeadOf(figs: Pick<CarminaFigs, 'geo' | 'prop'>, fig: 'female' | 'male'): HairHead | null {
+  const c = cacheOf(figs);
+  if (c.heads[fig] === undefined) {
+    const g = figs.geo.get(BODY_OF[fig]), P = figs.prop[fig];
+    c.heads[fig] = g && P && g.index ? makeHairHead({ position: g.getAttribute('position').array, index: g.index.array, zone: g.getAttribute('zone').array }, P, fig) : null;
+  }
+  return c.heads[fig]!;
+}
+/** A cut sculpted on a figure: the look sheet's close-up, or the room's light version. Same every time (cached). */
+export function carminaHair(figs: Pick<CarminaFigs, 'geo' | 'prop'>, fig: 'female' | 'male', name: string, bang: HairBangs, close: boolean): SculptedHair | null {
+  const c = cacheOf(figs), k = hairKey(fig, name, bang, close);
+  if (!c.cuts.has(k)) {
+    const H = hairHeadOf(figs, fig);
+    c.cuts.set(k, H ? sculptHair(H, name, bang, !close) : null);
+  }
+  return c.cuts.get(k)!;
+}
+/** The cut and fringe a look wears: a cut with its own fringe never takes a second one from the bangs pick. */
+export function lookHair(look: SeatLook): { fig: 'female' | 'male'; name: string; bang: HairBangs } {
+  const set: readonly string[] = SEAT_HAIRS[hairSetOf(look.role)];
+  const name = set.includes(look.hair) ? look.hair : set[0]!;
+  const picked = (bangsOf(look.role).find(([n]) => n === look.bangs)?.[1] ?? 'none') as HairBangs;
+  return { fig: SEAT_ROLES[look.role].fig, name, bang: SEAT_HAIR_OWN_FRINGE.includes(name) ? 'none' : picked };
+}
+/** Whether a look's hair is sculpted already (the look sheet sculpts the close-up after the first frame, never before it). */
+export function carminaHairReady(figs: Pick<CarminaFigs, 'geo' | 'prop'>, look: SeatLook, close: boolean): boolean {
+  const h = lookHair(look);
+  return cacheOf(figs).cuts.has(hairKey(h.fig, h.name, h.bang, close));
+}
 
 const VEIL_M = at(0, 1.47, -0.02);
 /** Children sit on the same chair, smaller: scaled about where they meet the cushion (their feet hang, as a child's do). */
@@ -178,23 +194,18 @@ type Tints = { s: string; a: string; t: string };
 /** [geometry key, material key, local matrix, colour (one hex, or the outfit's three zone tints)]. */
 export type CarminaPiece = [string, string, THREE.Matrix4, string | Tints];
 
-/** One look → its pieces: the outfit (one mesh, three colours), the bride's veil, the bangs, the hair. */
-export function lookPieces(look: SeatLook, figs: Pick<CarminaFigs, 'marks'>): CarminaPiece[] {
+/** One look → its pieces: the outfit (one mesh, three colours), the bride's veil, the hair (its sheets in the cut's
+    finish, and its blended fade). A hair piece's key is `hair|…` / `hairfade|…`; the crowd sculpts it when first worn. */
+export function lookPieces(look: SeatLook, figs: Pick<CarminaFigs, 'marks'>, close = false): CarminaPiece[] {
   const R = SEAT_ROLES[look.role], o = R.outfits.find((x) => x.key === look.outfit) ?? R.outfits[0]!;
   const skin = seatSkinHex(look.skin), f = R.fig, m = figs.marks[f], out: CarminaPiece[] = [], id = `o.${f}.${o.key}`;
   out.push([id, id, I4, o.guestTie ? { s: skin, a: SEAT_GUEST_SUIT_BLACK, t: look.colour } : { s: skin, a: look.colour, t: deeper(look.colour) }]);
   if (o.veil) out.push(['veil', 'tulle', new THREE.Matrix4().multiplyMatrices(m.headXf, VEIL_M), SEAT_VEIL]);
   const hairCol = look.skin ? SEAT_HAIR_DARK : SEAT_HAIR_MANNEQUIN;
-  const bang = bangsOf(look.role).find(([n]) => n === look.bangs)?.[1] ?? null;
-  if (bang) out.push([`hcap.${f}.${bang}`, 'hair', I4, hairCol]);
-  const set: readonly string[] = SEAT_HAIRS[hairSetOf(look.role)];
-  const style = HAIR_STYLES[set.includes(look.hair) ? look.hair : set[0]!]!;
-  for (const [g, hm] of style) {
-    if (g === 'HCAP') {
-      const cap = hm as string;
-      /* a fade: the skin shows through the stubble */
-      out.push([`hcap.${f}.${cap}`, 'hair', I4, cap === 'fade' ? `#${new THREE.Color(hairCol).lerp(new THREE.Color(skin), 0.55).getHexString()}` : hairCol]);
-    } else out.push([g, 'hair', new THREE.Matrix4().multiplyMatrices(m.headXf, (hm as THREE.Matrix4 | null) ?? I4), hairCol]);
+  const h = lookHair(look), k = hairKey(h.fig, h.name, h.bang, close), cut = HAIR_SCULPT_CUTS[h.name];
+  if (cut) {
+    out.push([`hair|${k}`, `hair:${cut.finish}`, I4, hairCol]);
+    out.push([`hairfade|${k}`, 'hairFade', I4, hairCol]);
   }
   return out;
 }
@@ -205,13 +216,33 @@ const _col = new THREE.Color();
  * local −z); a null look is an empty chair. The returned group owns its geometry clones (dispose with
  * `disposeCarminaCrowd`), never the shared decoded geometry or the materials.
  */
-export function buildCarminaCrowd(seats: readonly THREE.Matrix4[], looks: ReadonlyArray<SeatLook | null>, figs: CarminaFigs, mats: CarminaMaterials): THREE.Group {
+/** Where a look's pieces sit on its chair: a child's figure is the same, smaller. */
+export const carminaLookFrame = (look: SeatLook): THREE.Matrix4 => (SEAT_ROLES[look.role].child ? CHILD.clone() : new THREE.Matrix4());
+
+export function buildCarminaCrowd(
+  seats: readonly THREE.Matrix4[],
+  looks: ReadonlyArray<SeatLook | null>,
+  figs: CarminaFigs,
+  mats: CarminaMaterials,
+  /** the look sheet's close-up (its hair sculpted in full); the room draws the light version */
+  opts: { close?: boolean } = {},
+): THREE.Group {
+  const close = Boolean(opts.close);
+  /* a piece's shape: an outfit or the veil from the file; hair sculpted when first worn (and only with the hair set) */
+  const geoOf = (g: string): THREE.BufferGeometry | null => {
+    const hair = g.startsWith('hair|') ? 'geo' : g.startsWith('hairfade|') ? 'fade' : null;
+    if (!hair) return figs.geo.get(g) ?? null;
+    if (!figs.hairSet) return null;
+    const [fig, name, bang] = g.slice(g.indexOf('|') + 1).split('|') as ['female' | 'male', string, HairBangs];
+    return carminaHair(figs, fig, name, bang, close)?.[hair] ?? null;
+  };
+  if (figs.hairSet) mats.bindHair(figs.hairSet);
   const buckets = new Map<string, { g: string; mk: string; ms: THREE.Matrix4[]; cs: Array<string | Tints> }>();
   looks.forEach((look, i) => {
     if (!look || !seats[i]) return;
     const child = SEAT_ROLES[look.role].child;
-    for (const [g, mk, m, c] of lookPieces(look, figs)) {
-      if (!figs.geo.has(g)) continue;
+    for (const [g, mk, m, c] of lookPieces(look, figs, close)) {
+      if (!geoOf(g)) continue;
       const key = `${g}|${mk}`;
       let b = buckets.get(key);
       if (!b) buckets.set(key, (b = { g, mk, ms: [], cs: [] }));
@@ -223,7 +254,7 @@ export function buildCarminaCrowd(seats: readonly THREE.Matrix4[], looks: Readon
   const grp = new THREE.Group();
   grp.name = 'carmina-crowd';
   for (const b of buckets.values()) {
-    const src = figs.geo.get(b.g)!;
+    const src = geoOf(b.g)!;
     const tinted = typeof b.cs[0] === 'object';
     const geo = new THREE.BufferGeometry();
     geo.setIndex(src.index);
@@ -236,8 +267,11 @@ export function buildCarminaCrowd(seats: readonly THREE.Matrix4[], looks: Readon
         geo.setAttribute(k, new THREE.InstancedBufferAttribute(arr, 3));
       }
     }
-    const mat = b.mk === 'hair' ? mats.hair : b.mk === 'tulle' ? mats.tulle : mats.outfit(b.mk, figs.outfitSrc.get(b.mk)!);
+    const fin = b.mk.startsWith('hair:') ? (b.mk.slice(5) as keyof CarminaMaterials['hairFinish']) : null;
+    const mat = fin ? mats.hairFinish[fin] : b.mk === 'hairFade' ? mats.hairFade : b.mk === 'tulle' ? mats.tulle : mats.outfit(b.mk, figs.outfitSrc.get(b.mk)!);
     const im = new THREE.InstancedMesh(geo, mat, b.ms.length);
+    /* a fade and its baby hairs blend over the skin and the hair: drawn after them */
+    if (b.mk === 'hairFade') im.renderOrder = 2;
     b.ms.forEach((m, j) => {
       im.setMatrixAt(j, m);
       if (!tinted) im.setColorAt(j, _col.set(b.cs[j] as string));

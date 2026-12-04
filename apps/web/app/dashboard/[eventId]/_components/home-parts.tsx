@@ -184,7 +184,7 @@ export function HomeToday({
       )
     ) : null;
   return (
-    <div className={`hc-now${calm ? ' hc-calm' : ''}`} data-home-today={target} data-home-now-level={level?.level} data-tour="home-today" role="group" aria-label={`${level?.word ?? 'Now'}: ${words}${shownTail ? ` · ${shownTail}` : ''}`}>
+    <div className={`hc-now${calm ? ' hc-calm' : ''}`} data-home-today={target} data-home-now-level={level?.level} role="group" aria-label={`${level?.word ?? 'Now'}: ${words}${shownTail ? ` · ${shownTail}` : ''}`}>
       <span className={`hc-now-k${level ? ` hc-now-lv hc-now-${level.level}` : ''}`}>{level?.word ?? 'Now'}</span>
       <span className="hc-now-t">
         <span className="hc-now-m">{refused ? <span role="alert">{refused}</span> : words}</span>

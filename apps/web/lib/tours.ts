@@ -1455,18 +1455,19 @@ export const TOURS: Record<TourKey, TourDefinition> = {
           go: true,
         },
         {
-          // 👋 The once-only welcome — rings the same control row the step after it explains (P4 → P5). The Next card
-          // it rang is gone (owner-approved 2026-10-24); the Today line is the Home page tour's own first stop, so the
-          // journey rings the widgets (a page tour never repeats a journey stop — `the-host-page-tours-land.test.ts`).
-          anchor: 'home-tiles',
+          // 👋 The once-only welcome — rings the same list the step after it explains (P4 → P5). The control row of
+          // tiles it rang left Today on 1 Dec 2026 (simpler event dashboard): "Needs you today" took over its job — each
+          // row opens its page at the exact thing, the first row is the one to start with. A page tour never repeats a
+          // journey stop (`the-host-page-tours-land.test.ts`), so Today's own tour no longer rings the list.
+          anchor: 'home-today',
           title: 'Welcome, {name}',
-          body: 'Your first event is made. Every part of it has a tile here.',
+          body: 'Your first event is made. What it needs from you is listed here.',
           welcome: true,
         },
         {
-          anchor: 'home-tiles',
+          anchor: 'home-today',
           title: 'Start here, every time',
-          body: 'Each tile opens its page at the exact thing to do. Today, on top, names the one to start with.',
+          body: 'Each row opens its page at the exact thing to do. The first row is the one to start with.',
         },
         {
           // The Event Hub door left Home with the three pills (owner 2026-10-23); the bar's Event Hub tab is the way in.
@@ -1734,7 +1735,8 @@ export const TOURS: Record<TourKey, TourDefinition> = {
     spotlight: {
       steps: [
         {
-          anchor: 'papic-band',
+          // The Papic band left with the Papic page (2026-10-26): the one Papic card on Today holds the cameras' state.
+          anchor: 'home-papic-card',
           hint: 'Press Next',
           title: 'Your guests become the photographers',
           body: 'Every guest’s phone can be a camera — no app to install. This band says when the cameras are on and how many shots are left.',
@@ -1779,24 +1781,9 @@ export const TOURS: Record<TourKey, TourDefinition> = {
           title: 'Your event at a glance',
           body: 'Tap any part to open it.',
         },
-        {
-          anchor: 'home-today',
-          hint: 'Press Next',
-          title: 'Now',
-          body: 'The one thing to do now. Tap it and Today jumps to that tile.',
-        },
-        {
-          anchor: 'home-faces',
-          title: 'More on every tile',
-          body: 'Swipe a tile to see its other counts — they turn by themselves too. Tap one to open that exact item.',
-        },
-        {
-          // 🖨 (R8, owner 2026-10-27 "PRINTS LEAVES STUDIO") Prints' own page opens from this line — Home holds the door.
-          // Only where the line is drawn (the couple, with an Event Hub) — dropped elsewhere (`lib/spotlight-drops.ts`).
-          anchor: 'home-prints',
-          title: 'Prints',
-          body: 'Your invitation set and the prints for the day. Tap to open them: swipe through, then download or share.',
-        },
+        // (4 Dec 2026) Three stops left with the parts they rang: the Now strip (its item is the list's first row since
+        // 1 Dec — the journey's own stop now), the tiles' turning faces (the tiles left Today), and the Prints line (it
+        // moved to Hub › Tools). `lib/spotlight-anchors-exist.test.ts` fails a stop no real page draws.
         {
           anchor: 'home-services',
           title: 'Your services',

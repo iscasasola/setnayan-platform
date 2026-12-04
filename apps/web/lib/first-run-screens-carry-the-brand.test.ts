@@ -110,8 +110,9 @@ test('3 · the welcome shows once, and is not one of the steps', () => {
   const steps = TOURS.host_spotlight_v1.spotlight!.steps;
   const welcome = steps.filter((s) => s.welcome);
   assert.equal(welcome.length, 1, 'the host tour has no (or two) welcome steps');
-  // The Next card is gone (owner-approved 2026-10-24); the welcome rings Home's control row, the widgets it opens.
-  assert.equal(welcome[0]!.anchor, 'home-tiles', 'the welcome does not ring Home\'s widgets');
+  // The Next card is gone (owner-approved 2026-10-24) and the control row left Today (1 Dec 2026): the welcome rings
+  // "Needs you today", the list that took over the tiles' job.
+  assert.equal(welcome[0]!.anchor, 'home-today', 'the welcome does not ring Today\'s list');
   assert.match(welcome[0]!.title, /\{name\}/);
   const i = steps.indexOf(welcome[0]!);
   assert.equal(steps[i + 1]!.title, 'Start here, every time', 'the shipped step does not follow the welcome');

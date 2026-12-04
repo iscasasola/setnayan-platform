@@ -155,7 +155,6 @@ test('the spotlight never draws the old centred card', () => {
 const ANCHOR_HOME: Record<string, string | string[]> = {
   // (16 Nov 2026, W1-B14) the seven supplier page tours were retired; their stops left this map with them.
   'create-event': 'app/dashboard/(launcher)/_components/unihome.tsx',
-  'home-tiles': 'app/dashboard/[eventId]/_components/home-control-row.tsx',
   'guests-add': 'app/dashboard/[eventId]/guests/_components/guests-screen.tsx',
   'guests-setup': 'app/dashboard/[eventId]/guests/_components/guests-screen.tsx',
   // Owner 3 Dec: retire the old bench — the search field is Find's own box now.
@@ -182,7 +181,7 @@ const ANCHOR_HOME: Record<string, string | string[]> = {
   'budget-summary': 'app/dashboard/[eventId]/budget/_components/budget-summary.tsx',
   'budget-list': 'app/dashboard/[eventId]/budget/_components/budget-screen.tsx',
   'budget-thumb': 'app/dashboard/[eventId]/budget/_components/budget-screen.tsx',
-  'papic-band': 'app/dashboard/[eventId]/studio/papic/_components/papic-top-band.tsx',
+  'home-papic-card': 'app/dashboard/[eventId]/_components/papic-home-card.tsx',
   'papic-coverage': 'app/dashboard/[eventId]/studio/papic/_components/papic-camera-settings.tsx',
   'papic-settings': 'app/dashboard/[eventId]/studio/papic/_components/papic-camera-settings.tsx',
   'seat-plan-auto': 'app/dashboard/[eventId]/seating/_components/seat-plan-phone.tsx',
@@ -193,11 +192,9 @@ const ANCHOR_HOME: Record<string, string | string[]> = {
   'mood-board-share': 'app/dashboard/[eventId]/studio/mood-board/_components/mood-board-editor.tsx',
   /* 🧊 3 Dec 2026 ("TODAY, PLANNED SIMPLY"): the band's five-fact panel. */
   'home-glance': 'app/dashboard/[eventId]/_components/home-cover-band.tsx',
-  'home-today': 'app/dashboard/[eventId]/_components/home-parts.tsx',
-  'home-faces': 'app/dashboard/[eventId]/_components/home-control-row.tsx',
+  /* ☀ "Needs you today" — the one list took over the Now strip and the tiles (1 Dec 2026); the host journey's Home stop. */
+  'home-today': 'app/dashboard/[eventId]/_components/home-todo-list.tsx',
   'home-services': 'app/dashboard/[eventId]/_components/home-first-screen.tsx',
-  /* 🖨 R8 (2026-10-27): Home's Prints line — the Prints page's door. */
-  'home-prints': 'app/dashboard/[eventId]/_components/home-prints-line.tsx',
   'home-switch-on': 'app/dashboard/[eventId]/_components/home-first-screen.tsx',
   'memories-albums': 'app/_components/memories/event-memories-gallery.tsx',
   'memories-settings': 'app/_components/memories/event-memories-gallery.tsx',
@@ -264,4 +261,89 @@ test('every spotlight stop names its home component, and that component draws it
     }
   }
   assert.deepEqual(notDrawn, [], 'a spotlight stop’s home component no longer draws its data-tour token — the step would point at nothing');
+});
+
+/**
+ * 🧭 EACH STOP'S HOME IS ON A REAL PAGE (4 Dec 2026, live fault: Today's tour still rang the retired Now strip, tiles and
+ * Prints line). "The home component draws the token" (above) passes while that component survives only in a lab or a
+ * test harness, or while the part that draws it is a dead export nothing renders. So, from every route entry under
+ * `app/` (`page` · `layout` · `template` · `loading` · `error` · `not-found` · `default`, never `app/dev/**` or a
+ * `*.lab.tsx`), the static and lazy imports are walked: each home must be reached, and the component in it that draws
+ * the token must be rendered by a reached file (or by its own file). A step whose target is gone fails here.
+ */
+const ROUTE_ENTRY = /^(?:page|layout|template|loading|error|not-found|default)\.tsx?$/;
+const isLab = (f: string) => f.startsWith(join('app', 'dev') + '/') || /\.lab\.tsx?$/.test(f) || /\.harness\.tsx?$/.test(f);
+const BY_FILE = new Map(SOURCES.map((x) => [x.f, x.src]));
+const STRIPPED = new Map<string, string>();
+const stripped = (f: string): string => {
+  let s = STRIPPED.get(f);
+  if (s === undefined) STRIPPED.set(f, (s = stripComments(BY_FILE.get(f) ?? '')));
+  return s;
+};
+
+function resolveImport(from: string, spec: string): string | null {
+  let base: string;
+  if (spec.startsWith('@/')) base = spec.slice(2);
+  else if (spec.startsWith('.')) base = join(from, '..', spec);
+  else return null;
+  for (const c of [base, `${base}.ts`, `${base}.tsx`, join(base, 'index.ts'), join(base, 'index.tsx')]) if (BY_FILE.has(c)) return c;
+  return null;
+}
+
+const IMPORTS = new Map<string, string[]>();
+function importsOf(f: string): string[] {
+  let out = IMPORTS.get(f);
+  if (out === undefined) {
+    out = [...stripped(f).matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|^\s*import\s+)['"]([^'"]+)['"]/gm)]
+      .map((m) => resolveImport(f, m[1]!))
+      .filter((x): x is string => x !== null);
+    IMPORTS.set(f, out);
+  }
+  return out;
+}
+
+const REACHED: Set<string> = (() => {
+  const seen = new Set<string>();
+  const todo = SOURCES.map(({ f }) => f).filter((f) => f.startsWith('app/') && ROUTE_ENTRY.test(f.split('/').pop()!) && !isLab(f));
+  while (todo.length > 0) {
+    const f = todo.pop()!;
+    if (seen.has(f) || isLab(f)) continue;
+    seen.add(f);
+    todo.push(...importsOf(f));
+  }
+  return seen;
+})();
+
+/** The top-level component (function or const) whose body draws the token, or null when it is the file's route entry. */
+function drawerOf(src: string, token: string): string | null {
+  const t = token.replace(/[-]/g, '\\-');
+  const at = src.search(new RegExp(`(?:data-tour|\\btour|addTour|titleTour)(?:=|: )[^\\n]{0,80}?['"\`]${t}['"\`]`));
+  if (at < 0) return null;
+  const heads = [...src.slice(0, at).matchAll(/^(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:function\s+(\w+)|const\s+(\w+)\s*[:=])/gm)];
+  const last = heads.at(-1);
+  if (!last || /^export\s+default\b/.test(last[0])) return null;
+  return last[1] ?? last[2] ?? null;
+}
+
+test('every spotlight stop’s home is reached from a real page, and the part that draws it is rendered', () => {
+  assert.ok(REACHED.size > 500, `the walk reached only ${REACHED.size} files — the route scan reads nothing`);
+  const gone: string[] = [];
+  for (const [anchor, home] of Object.entries(ANCHOR_HOME)) {
+    for (const f of Array.isArray(home) ? home : [home]) {
+      if (!REACHED.has(f)) {
+        gone.push(`${anchor} → ${f} (no real page imports it — only a lab, a harness or nothing)`);
+        continue;
+      }
+      const src = stripped(f);
+      const name = drawerOf(src, anchor);
+      if (name === null) continue;
+      const use = new RegExp(`<${name}\\b|\\b${name}\\s*\\(|\\b${name}\\s*[,}]`);
+      const ownUse = new RegExp(`<${name}\\b|[^\\w.]${name}\\s*\\(`);
+      const definedAt = src.search(new RegExp(`(?:function|const)\\s+${name}\\b`));
+      const usedHere = ownUse.test(src.slice(0, definedAt)) || ownUse.test(src.slice(definedAt + name.length + 10));
+      const usedElsewhere = [...REACHED].some((g) => g !== f && importsOf(g).includes(f) && use.test(stripped(g)));
+      if (!usedHere && !usedElsewhere) gone.push(`${anchor} → ${f} › ${name} (nothing on a real page renders it)`);
+    }
+  }
+  assert.deepEqual(gone, [], 'a spotlight step points at a part no real page draws any more — drop the step, or retarget it to the part that took over its job');
 });

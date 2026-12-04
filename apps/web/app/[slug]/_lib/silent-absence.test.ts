@@ -252,7 +252,7 @@ test('the seat pass never blames the guest for a read that failed', () => {
   // third read got found.
   assert.match(
     SEAT,
-    /const \{ data: guestRow, error: guestErr \}/,
+    /const \{ data: guestRowAsTyped, error: guestErr \}/,
     'the seat pass guest read discards its error — a blip tells the ticket holder to go and get a ticket',
   );
   assert.match(SEAT, /if \(guestErr\) return/, 'the error is bound but never acted on');

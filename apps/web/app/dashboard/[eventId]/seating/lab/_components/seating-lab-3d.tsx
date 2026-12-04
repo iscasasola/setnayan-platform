@@ -1701,7 +1701,7 @@ function RoomGlide({
   const wrapper = useCallback(() => gl.domElement.closest('[data-seat-plan-3d]') as HTMLElement | null, [gl]);
   const cream = useCallback(() => {
     const w = wrapper();
-    const c = new THREE.Color('#f7f2e9');
+    const c = new THREE.Color(1, 1, 1); // only until the 3D layer's own cream (bg-cream) is read below
     if (w) {
       const [r, gr, b] = (getComputedStyle(w).backgroundColor.match(/\d+(\.\d+)?/g) ?? []).map(Number);
       if (r !== undefined && gr !== undefined && b !== undefined) c.setRGB(r / 255, gr / 255, b / 255, THREE.SRGBColorSpace);

@@ -117,8 +117,18 @@ export function planCreditsFrom(
  *     grandfathers more orders. The floor below fails CI for any value before this file's own commit.
  *
  * A date, not a price.
+ *
+ * 🚢 SET 4 Dec 2026 to the SERVED moment of the deploy that carried the re-cut's words, rounded up to the minute:
+ *   · the last public words selling Setnayan AI with Event Plus were the front door's Event Plus row, "Setnayan AI and
+ *     Papic credits for your event." — removed by 34c8cce2c3 (L9 words), merged to main with #8449 at 2026-11-28 14:52Z;
+ *   · deploy-prod run 46156885432 triggered the build; Vercel's Production deployment 8131237097 (main @ 3a2fc99101,
+ *     which contains #8449) turned `success` at 2026-11-28T15:04:15Z = 23:04:15 Manila. The deployment before it
+ *     (d9dae8a38f, 14:30Z) still drew the old line;
+ *   · at 3a2fc99101 every public line pairing Plus with the AI already said "Setnayan AI comes inside Event Pro and
+ *     Event Ultra" (grep of app/ and lib/, 4 Dec 2026).
+ * So no Event Plus order from 23:05 Manila on was sold the AI. Every order before it keeps the AI (`placedBeforeRecut`).
  */
-export const EVENT_PLANS_RECUT_AT: string | null = null;
+export const EVENT_PLANS_RECUT_AT: string | null = '2026-11-28T23:05:00+08:00';
 
 /** No ship moment can come before this — the moment this change was committed (2026-11-19 17:00 UTC). A guard, not a cut. */
 export const EVENT_PLANS_RECUT_FLOOR = '2026-11-19T17:00:00Z';

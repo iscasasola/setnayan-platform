@@ -12,7 +12,9 @@
  * every ordinary session, and `reviewedAliasesByLiveTrade` re-checks the
  * same fact even when read with elevated privileges. APPROVING is the only
  * thing that turns a machine's guess into something a supplier can find
- * their trade by. There is no bulk-approve: each phrase is one press.
+ * their trade by. One press approves one phrase here; "Approve all" above
+ * Words waiting (owner 3 Dec 2026) approves exactly the waiting words that list
+ * shows, through `mapWriteForm('word-approve-all')`.
  */
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';

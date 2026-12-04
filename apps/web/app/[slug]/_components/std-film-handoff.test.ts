@@ -111,8 +111,9 @@ test('handoff · EVERY save-the-date event mounts the wrapper — no flag gates 
     SITE,
     // Props may follow `film` (the Maker canvas adds its marker and slide mode,
     // 2026-09-26) — what must hold is that the wrapper takes the film and wraps
-    // the event's own body, with nothing deciding whether it mounts.
-    /<StdFilmHandoff\s+film=\{stdFilmView\(\)\}[^>]*>\s*\{normalBody\(\)\}\s*<\/StdFilmHandoff>/,
+    // the event's own body, with nothing deciding whether it mounts. (`sceneCountdownDrawn`, 1 Dec 2026: the guest's
+    // page already draws its Countdown scene, so the stand-in drops its own — the wrapper still always mounts.)
+    /<StdFilmHandoff\s+film=\{stdFilmView\((?:sceneCountdownDrawn)?\)\}[^>]*>\s*\{normalBody\(\)\}\s*<\/StdFilmHandoff>/,
     'the save-the-date body no longer mounts the handoff — a guest is walled in again',
   );
   assert.ok(

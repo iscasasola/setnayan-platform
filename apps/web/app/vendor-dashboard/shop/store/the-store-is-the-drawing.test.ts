@@ -57,10 +57,14 @@ test('1 · the v19 shelves in the drawing’s order, each with See all, from the
 });
 
 test('2 · every Shop [+] lands on its shelf', () => {
-  assert.match(SHOP, /addHref: routes\.vendorDashboard\.shop\.store\.shelf\('graphs'\)/);
-  assert.match(SHOP, /addHref=\{routes\.vendorDashboard\.shop\.store\.shelf\('badges'\)\}/);
-  assert.match(SHOP, /addToolHref=\{routes\.vendorDashboard\.shop\.store\.shelf\('tools'\)\}/);
-  assert.match(SHOP, /seeAllHref=\{routes\.vendorDashboard\.shop\.badges\(\)\}/);
+  // RE-AIMED (five tabs, 1 Dec 2026): the three rows left the face. Analytics' [+] rides the carousel on Shop › Business;
+  // the badges and the tools are reached from the face's own tiles (Badges · Toolkit), the Toolkit tile being the Store.
+  const business = read('app/vendor-dashboard/shop/business/page.tsx');
+  assert.match(business, /addHref: routes\.vendorDashboard\.shop\.store\.shelf\('graphs'\)/);
+  const face = read('app/vendor-dashboard/shop/_components/shop-cover.tsx');
+  assert.match(face, /<ToolTile href=\{SHOP_TOOL_HREF\.toolkit\} icon=\{Puzzle\} word="Toolkit"/);
+  assert.match(face, /<ToolTile href=\{SHOP_TOOL_HREF\.badges\} icon=\{Award\} word="Badges"/);
+  assert.doesNotMatch(SHOP, /addHref=|addToolHref=|seeAllHref=/, 'a Store row is back on the face');
   // Each row's Edit — the one shared sheet, three rows.
   const carousel = read('app/vendor-dashboard/performance/_components/analytics-carousel.tsx');
   const badgeRow = read('app/vendor-dashboard/shop/_components/shop-badge-row.tsx');

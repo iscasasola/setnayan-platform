@@ -63,7 +63,7 @@ async function render(o: { deskIncomplete: boolean; owedPhp: number | null }): P
     since: () => new Date(NOW),
   });
   return renderToStaticMarkup(
-    React.createElement(SupplierTodayScreen, { view, outcome: null, shopName: 'Lumina Studio', todayIso: '2026-10-02', now: NOW }),
+    React.createElement(SupplierTodayScreen, { view, outcome: null, todayIso: '2026-10-02' }),
   );
 }
 
@@ -75,14 +75,17 @@ test('nothing waiting, read in full: the list says it — once', async () => {
   assert.match(html, /data-today-note="waiting-empty"/, 'anti-vacuity: the empty Needs-you row is drawn');
   assert.match(t, /Nothing waiting on you New asks land here first/);
   assert.equal((t.match(SAID) ?? []).length, 1, `the empty state is said more than once: ${t.slice(0, 500)}`);
-  assert.match(t, /Nothing today/, 'the cover’s chip does not say the count');
+  // Five tabs (owner 1 Dec 2026): the cover and its chip are gone from Today; the one title says "Today" until a
+  // list is assembled, and an empty list says "Nothing waiting on you" once.
+  assert.doesNotMatch(t, /Nothing today/, 'the retired cover chip is back on Today');
 });
 
-test('control: money still to come in does not hide the empty list (it is a stat now, not a card)', async () => {
+test('control: money still to come in does not hide the empty list, and Today draws no money stat', async () => {
   const html = await render({ deskIncomplete: false, owedPhp: 48_000 });
   assert.match(html, /data-today-note="waiting-empty"/, 'the empty-list row vanished');
   assert.equal((text(html).match(SAID) ?? []).length, 1);
-  assert.match(text(html), /₱48K Money to come in/);
+  // Five tabs (owner 1 Dec 2026): the five stats moved to Shop › Business; Today no longer draws "Money to come in".
+  assert.doesNotMatch(text(html), /Money to come in/);
 });
 
 test('control: an unread desk is never "nothing waiting" — it says it could not load', async () => {

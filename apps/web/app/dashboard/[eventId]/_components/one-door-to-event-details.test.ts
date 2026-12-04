@@ -21,6 +21,8 @@
  * `details/` and is out of this guard's reach on purpose. So does the Event Settings SHEET's title (owner 2026-10-29,
  * Home's ⚙): it comes from `lib/menu-settings.ts`, and it names the sheet of the event's facts — not Event Details.
  */
+import { customerBarItems } from './customer-nav-config';
+import { eventRailSubRows } from '@/lib/rail-sub-rows-event';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
@@ -60,17 +62,12 @@ test('1 · the rail draws no door to Event Details, and no row it could light fo
   // The name is drawn as plain text — the element, not a link around it.
   assert.match(rail, /<div className="fd-rctx">\{eventName\}<\/div>/, 'the event name in the rail is no longer plain text');
 
-  // The rail drops the `event` group, and what it draws then holds no /details row —
-  // so the lit-row resolver's `personalization` answer on /details lights nothing.
-  assert.ok(rail.includes("groupsWithHub.filter((g) => g.key !== 'event')"), 'the rail draws the `event` group again');
-  const all = buildCustomerNavGroups('EVT123', { websiteEnabled: true });
-  assert.ok(all.some((g) => g.key === 'event'), 'the `event` group left the tree — re-read what the rail filters');
-  const drawn = all.filter((g) => g.key !== 'event').flatMap((g) => g.items);
-  // The floor is the ruled bar itself (owner 22 Oct 2026, "Yes remove more" — Home · Guests · Suppliers · Hub): the
-  // rail draws exactly the bar's rows, so a rail that lost one — or this check over nothing — goes red.
-  const bar = buildCustomerMenuTree('EVT123', { websiteEnabled: true }).map((m) => m.key);
+  // 🔁 2 Dec 2026: the rail draws the phone bar's own items (`customerBarItems`) plus one level under the lit tab
+  // (`eventRailSubRows`) — neither holds a /details row, so the lit-row resolver's `personalization` answer lights nothing.
+  assert.match(rail, /customerBarItems\(eventId,/, 'the rail no longer draws the bar’s own items');
+  const bar = customerBarItems('EVT123', { websiteEnabled: true, studioRows: [] });
   assert.ok(bar.length >= 4, 'the bar lost a ruled tab — this check would pass vacuously');
-  assert.deepEqual(drawn.map((i) => i.key), bar, 'the rail draws other rows than the bar — this check would not see them');
+  const drawn = [...bar, ...Object.values(eventRailSubRows('EVT123', {})).flat()];
   const drawnDetails = drawn.filter((i) => i.key === 'personalization' || DETAILS_HREF.test(i.href));
   assert.deepEqual(drawnDetails.map((i) => i.key), [], 'a drawn rail row opens Event Details');
 });
@@ -103,16 +100,20 @@ test('2 · Home draws NO door to the Event Details page — at either width the 
   // every width, and its one door is still the Date Finder (a helper's: `countdown.door`, Event Details' sheet).
   assert.equal(tiles.find((t) => t.key === 'count'), undefined, 'the Countdown is a widget again — it is the card’s figure');
   assert.equal(countdownDoor('EVT123'), '/dashboard/EVT123?date=find');
-  const first = code('home-first-screen.tsx');
-  assert.match(first, /href: c\.door \?\? countdownDoor\(eventId\)/, 'the card’s countdown does not open the Date Finder');
+  // 🔢 RE-AIMED 1 Dec 2026 (simpler event dashboard, drawing T1): the card's countdown is the number line's "days" — the
+  // one reader (`eventTodayNumbers`) gives it the same door: a helper's `countdown.door`, else the Date Finder.
+  const lib = readFileSync(join(__dirname, '..', '..', '..', '..', 'lib', 'event-today.ts'), 'utf8');
+  assert.match(lib, /const daysHref = c\.door \?\? countdownDoor\(e\);/, 'the days number does not open the Date Finder');
+  assert.match(code('home-first-screen.tsx'), /numbers=\{eventTodayNumbers\(control\)\}/, 'the card does not draw the number line');
   const card = renderToStaticMarkup(
     React.createElement(HomeCoverBand, {
       cover: { name: 'Cale & Ice', eyebrow: 'Wedding · 14 Feb 2027' },
-      countdown: { value: '51', days: 51, label: 'days to go', line: null, href: countdownDoor('EVT123') },
+      numbers: [{ key: 'days', figure: '51', words: 'days', value: '51', label: 'days to go', short: '51 d', href: countdownDoor('EVT123'), count: { value: 51, format: 'int' } }],
     }),
   );
   const doors = [...card.matchAll(/<a\b[^>]*href="([^"]*)"/g)].map((m) => m[1]);
-  assert.deepEqual(doors, ['/dashboard/EVT123?date=find'], 'the card’s countdown is not the Date Finder’s one door');
+  // (3 Dec 2026: the pinned row carries the same days door once the band has pinned — the same one door, twice drawn.)
+  assert.deepEqual([...new Set(doors)], ['/dashboard/EVT123?date=find'], 'the days number is not the Date Finder’s one door');
   // 🖥 THE DESKTOP (the detail cards, `md:` up) — never a /details literal.
   const row = code('home-control-row.tsx');
   assert.doesNotMatch(row, /\/details[`'"]/, 'the desktop Home cards link to the Event Details page again');

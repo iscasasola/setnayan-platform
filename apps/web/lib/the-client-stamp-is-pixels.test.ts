@@ -52,7 +52,7 @@ const FONT = path.join(process.cwd(), 'lib', 'social', 'fonts', 'Poppins-Bold.tt
 
 /** The wordmark as real glyphs, trimmed to its own ink — the server's method. */
 async function rasterizeInk(text: string, fontSizePx: number): Promise<Raster> {
-  const { default: satori } = await import('satori');
+  const { default: satori } = await import('@/lib/satori');
   const fontData = fs.readFileSync(FONT);
   const tree = {
     type: 'div',

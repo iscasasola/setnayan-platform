@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { CopyButton } from '@/app/_components/copy-button';
 import Image from 'next/image';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
@@ -596,8 +597,9 @@ async function ApplicationsSurface({
   // Optional: a "demoted" tab also surfaces vendor rows that aren't tied to a
   // pending application — vendors who got auto-demoted via the dispute cron.
   let demotedFallback: ApplicationRow['vendor'][] = [];
+  let demotedReadFailed = false;
   if (statusParam === 'demoted') {
-    const { data: demotedVendors } = await admin
+    const { data: demotedVendors, error: demotedErr } = await admin
       .from('vendor_profiles')
       .select(
         'vendor_profile_id,user_id,business_name,business_slug,contact_email,contact_phone,location_city,hq_address,verification_state,demotion_count',
@@ -605,6 +607,10 @@ async function ApplicationsSurface({
       .eq('verification_state', 'demoted')
       .order('last_demoted_at', { ascending: false })
       .limit(100);
+    if (demotedErr) {
+      demotedReadFailed = true;
+      logQueryError('AdminVerifyPage (vendor_profiles demoted)', demotedErr);
+    }
     demotedFallback = (demotedVendors ?? []).map((v) => ({
       vendor_profile_id: v.vendor_profile_id,
       business_name: v.business_name ?? '',
@@ -755,6 +761,7 @@ async function ApplicationsSurface({
     'post_demotion',
   );
 
+  const listUnread = demotedReadFailed || (autoReadFailed && statusParam === 'auto');
   return (
     <>
       <ApplicationsTabs current={statusParam ?? 'pending_review'} />
@@ -788,10 +795,20 @@ async function ApplicationsSurface({
         </FormFlash>
       ) : null}
 
+      {/* A8·E-10: a failed read (the automatic checks on the Auto tab, or the demoted list) shows only its "couldn't
+          load" line — never the empty hint under it (`listUnread`). */}
+      {demotedReadFailed ? (
+        <FormFlash tone="error">
+          The demoted suppliers couldn&apos;t load. Refresh to try again.
+        </FormFlash>
+      ) : null}
+
       {appErr ? null : shownRows.length === 0 && demotedFallback.length === 0 ? (
-        <p className="rounded-card border border-dashed border-ink/15 bg-white/50 p-10 text-center text-sm text-[color:var(--sn-ink-400)]">
-          {tabFilter.emptyHint}
-        </p>
+        listUnread ? null : (
+          <p className="rounded-card border border-dashed border-ink/15 bg-white/50 p-10 text-center text-sm text-[color:var(--sn-ink-400)]">
+            {tabFilter.emptyHint}
+          </p>
+        )
       ) : (
         <>
           <ul className="grid gap-3">
@@ -1045,10 +1062,16 @@ function ApplicationCard({
       <div className="grid gap-3 text-xs text-ink/65 sm:grid-cols-2">
         <div className="space-y-0.5">
           {application.vendor.contact_email ? (
-            <p>{application.vendor.contact_email}</p>
+            <p className="flex flex-wrap items-center gap-2">
+              {application.vendor.contact_email}
+              <CopyButton value={application.vendor.contact_email} label="Copy" />
+            </p>
           ) : null}
           {application.vendor.contact_phone ? (
-            <p>{application.vendor.contact_phone}</p>
+            <p className="flex flex-wrap items-center gap-2">
+              {application.vendor.contact_phone}
+              <CopyButton value={application.vendor.contact_phone} label="Copy" />
+            </p>
           ) : null}
           {application.vendor.contact_phone ? (
             <SharedPhoneNote shops={application.vendor.sharedPhoneShops} />
@@ -2050,7 +2073,6 @@ function ActionRow({
               required
               minLength={5}
               rows={3}
-              placeholder="e.g. DTI certificate image is unreadable; please re-upload"
               className="block w-full rounded-md border border-ink/20 bg-cream px-2 py-1 text-xs text-ink"
             />
             <SubmitButton
@@ -2094,7 +2116,6 @@ function ActionRow({
               required
               minLength={5}
               rows={3}
-              placeholder="e.g. 3+ disputes in 30 days; revoking verified-tier perks"
               className="block w-full rounded-md border border-ink/20 bg-cream px-2 py-1 text-xs text-ink"
             />
             <SubmitButton
@@ -2231,7 +2252,8 @@ async function VisibilitySurface({
 
       {error ? null : null}
 
-      {vendors.length === 0 ? (
+      {/* A8·E-10: under a failed read only the "couldn't load" line shows — never "Queue is empty". */}
+      {queryError ? null : vendors.length === 0 ? (
         <p className="rounded-card border border-dashed border-ink/15 bg-white/50 p-10 text-center text-sm text-[color:var(--sn-ink-400)]">
           Queue is empty for this filter. Try widening the status.
         </p>

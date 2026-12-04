@@ -30,11 +30,15 @@ test('0 · 2D in Guests is the room', () => {
   assert.match(ED, /const roomOnly = inGuests && !in3d && view === 'plan';/);
 });
 
-test('1 · a picked table: no dock, no sheet — one slim bar of Rotate · Shape ▾ · Seats · ⋯ in the thumb row', () => {
+test('1 · a picked table: no dock, no sheet — one slim bar of Style ▾ · Turn · Seats · ⋯ in the thumb row', () => {
   assert.match(ED, /if \(roomOnly && dockPrimary === 'table'\) return null;/, 'the table dock is drawn over the 2D map again');
   const bar = ED.slice(ED.indexOf('const tableBar = barTable'), ED.indexOf('const boothCardRow'));
   assert.ok(bar.length > 100, 'the slim table bar is gone');
-  for (const piece of [/label="Rotate"/, /label="Shape"/, /dockSeatsStepper\(st\)/, /label="More for this table"/]) assert.match(bar, piece);
+  /* 🖼 SUPERSEDED IN PART, 2 Dec 2026 (the approved drawing `prototypes/seat_plan_simple_2026-12-02`): the bar reads
+     "Style · N ▾" (the style as pictures, in a sheet) · Turn (45°; the dot above the table turns in 15° steps) — in place
+     of Rotate · Shape ▾. One slim bar, its Seats and ⋯ are unchanged. */
+  for (const piece of [/data-seat-table-style=""/, /onClick=\{\(\) => setStyleSheetFor\(st\.table_id\)\}/, /label="Turn"[^\n]*rotateTable\(st, 45\)/, /dockSeatsStepper\(st\)/, /label="More for this table"/]) assert.match(bar, piece);
+  assert.match(ED, /<Sheet open onClose=\{\(\) => setStyleSheetFor\(null\)\}[\s\S]{0,600}<ShapePicker/, 'Style does not open the pictures');
   for (const k of ["key: 'name'", "key: 'swap'", "key: 'link'", "key: 'unlink'", "key: 'delete'"]) assert.ok(bar.includes(k), `⋯ lacks ${k}`);
   /* 2026-11-16: with nothing picked the people still to seat (the tray) take the same place. */
   /* 2026-11-20: the Add box and the empty floor's first step take that place too (`overThumb`). */
@@ -64,8 +68,8 @@ test('5 · the picked table drags, on a phone too', () => {
 });
 
 test('4 · a supplier’s booth opens THE supplier card, with public identity only', () => {
-  assert.match(ED, /roomOnly && d\.kind === 'booth' && booths\.some\(\(b\) => b\.booth_id === d\.id && boothHasSupplier\(b\)\)/, 'a dragged-mode booth tap does not open the card');
-  assert.match(ED, /if \(roomOnly && tap\.kind === 'booth' && booths\.some\(\(b\) => b\.booth_id === tap\.id && boothHasSupplier\(b\)\)\) \{/, 'a phone booth tap does not open the card');
+  assert.match(ED, /roomOnly && !roomPartsEditing && d\.kind === 'booth' && booths\.some\(\(b\) => b\.booth_id === d\.id && boothHasSupplier\(b\)\)/, 'a dragged-mode booth tap does not open the card');
+  assert.match(ED, /if \(roomOnly && !roomPartsEditing && tap\.kind === 'booth' && booths\.some\(\(b\) => b\.booth_id === tap\.id && boothHasSupplier\(b\)\)\) \{/, 'a phone booth tap does not open the card');
   assert.match(ED, /<BoothVendorCard booth=\{boothCardRow \? boothCardFromRow\(boothCardRow\) : null\}/);
   const card = boothCardFromRow({
     booth_id: 'b1', event_id: 'e', booth_type: 'live_cooking', label: 'Lechon', x_pos: 10, y_pos: 20, sort_order: 0, zone: 'reception',

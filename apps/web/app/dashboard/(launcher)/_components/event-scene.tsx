@@ -102,7 +102,7 @@ export function EventScene({
 
   if (cover?.kind === 'quiet') {
     return (
-      <span aria-hidden data-scene-cover="quiet" className="absolute inset-0 block overflow-hidden bg-ink">
+      <span aria-hidden data-scene-cover="quiet" className="absolute inset-0 block overflow-hidden bg-ink dark:bg-black">
         {/* The quiet masthead's hairline, in the dark: still, and no colour. */}
         <span
           className="absolute inset-0 block"
@@ -111,7 +111,7 @@ export function EventScene({
               'repeating-linear-gradient(45deg, color-mix(in srgb, white 3.5%, transparent) 0 1px, transparent 1px 7px)',
           }}
         />
-        <span className="absolute inset-0 bg-gradient-to-t from-ink/90 via-ink/45 to-ink/10" />
+        <span className="absolute inset-0 bg-gradient-to-t from-ink/90 via-ink/45 to-ink/10 dark:from-black/90 dark:via-black/45 dark:to-black/10" />
       </span>
     );
   }
@@ -152,7 +152,7 @@ export function EventScene({
           }}
         />
         {/* ⚠ ALWAYS LAST, as below: the card's white title sits on this. */}
-        <span className="absolute inset-0 bg-gradient-to-t from-ink/90 via-ink/45 to-ink/10" />
+        <span className="absolute inset-0 bg-gradient-to-t from-ink/90 via-ink/45 to-ink/10 dark:from-black/90 dark:via-black/45 dark:to-black/10" />
       </span>
     );
   }
@@ -216,11 +216,13 @@ export function EventScene({
       {showOwn ? null : (
         <span className="absolute inset-0 block" style={{ background: art.wash }} />
       )}
+      {/* 🌗 In dark `ink` is the LIGHT word colour, so every scrim here pairs `dark:…black` (not a themed token, so nothing flips back) and stays
+          dark under the white words (My Home goes dark, 2 Dec 2026, brief F2; walked at 375 and 1440). */}
       {/* Legibility scrim — dark at the bottom where the name sits, clearer at
           the top so the photo still reads as a photo. ⚠ ALWAYS LAST: every
           contrast guarantee in lib/event-card-art.ts assumes the wash is
           beneath this, not above it. */}
-      <span className="absolute inset-0 bg-gradient-to-t from-ink/90 via-ink/45 to-ink/10" />
+      <span className="absolute inset-0 bg-gradient-to-t from-ink/90 via-ink/45 to-ink/10 dark:from-black/90 dark:via-black/45 dark:to-black/10" />
     </span>
   );
 }

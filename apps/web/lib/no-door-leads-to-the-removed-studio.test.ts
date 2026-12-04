@@ -160,7 +160,10 @@ test('(5) Prints is a row of the Hub’s ⚙ — it opens the shipped Prints pag
      before History. */
   assert.ok(hub.indexOf('data="hub-prints"') > hub.indexOf('{doors.hub ??'));
   assert.ok(hub.indexOf('data="hub-prints"') < hub.indexOf('data-hub-settings-group="history"'));
-  assert.match(SHELL, /prints: \{ href: printsPageHref\(eventId\) \},/, 'the ⚙ is not handed the Prints page');
+  /* 🔁 RE-AIMED 1 Dec 2026 (DECISION_LOG "OWNER — SIMPLER EVENT DASHBOARD DRAWING APPROVED", drawing H1: "Hub ⚙ loses
+     … Prints → Tools"): on the Hub the Prints door is a Tools tile; the ⚙ row stays only where the shell draws no Tools. */
+  assert.match(SHELL, /prints: hubFace \? null : \{ href: printsPageHref\(eventId\) \},/, 'the ⚙ is not handed the Prints page where there are no Tools');
+  assert.match(SHELL, /printsHref: hubFace\.printsHref,/, 'Hub › Tools is not handed the Prints page');
 });
 
 test('(6) nothing is drawn over an editor’s page, and ↺ · ✓ stay after the pill', () => {
@@ -168,4 +171,26 @@ test('(6) nothing is drawn over an editor’s page, and ↺ · ✓ stay after th
   assert.match(SHELL, /<div className="absolute inset-0 z-30 flex bg-cream" data-maker-details-layer="">/, 'the page layer is pushed down');
   const top = SHELL.slice(SHELL.indexOf('data-maker-toolbar=""'), SHELL.indexOf('</header>'));
   assert.ok(top.indexOf('{applySlot}') > top.indexOf('<StageSwitch'), 'anti-vacuity: the draft controls were not found after the pill');
+});
+
+/* ⏳ Mood Board door (1 Dec 2026): the tiles arrive behind the Maker, and a door decided on `[]` fell to the stage —
+   Hub ⚙ › "Mood Board and dress colours" opened the Invitation stage on setnayan.com. A door naming an editor waits. */
+test('(6) a door that names an editor waits for the tiles instead of falling to the stage', async () => {
+  const { makerDoorNeedsTiles } = await import('./maker-resume');
+  assert.equal(makerDoorNeedsTiles(null, studioTileOfItem('mood-board')), true, 'the Mood Board link does not wait for its tile');
+  assert.equal(makerDoorNeedsTiles(null, null), false, 'a door naming nothing waits — it should land on the stage at once');
+  assert.equal(makerDoorNeedsTiles({ side: 'studio', at: 'mood' }, null), true, 'a reload inside an editor does not wait for its tile');
+  assert.equal(makerDoorNeedsTiles({ side: 'stages', at: 'home' }, 'mood'), false, 'a reload on the stage waits');
+  const at = SHELL.indexOf("if (side !== 'stages' || selection?.kind !== 'tool' || selection.key !== 'details') return;");
+  const body = SHELL.slice(at, SHELL.indexOf('}, [side, selection, select, studio, latePending]);', at));
+  assert.ok(at > 0 && body.length > 0, 'the door effect moved, or `latePending` left its deps — re-anchor this guard');
+  const wait = body.indexOf('if (latePending && makerDoorNeedsTiles(back, ');
+  assert.ok(wait > 0, 'the door no longer waits for the tiles');
+  assert.ok(wait < body.indexOf('cameBack.current = null;'), 'the door consumes the reload note before it waits — the reload is lost');
+  assert.ok(wait < body.indexOf('const land = makerDoorLanding('), 'the door lands before it waits');
+  /* …and from INSIDE the Hub (its ⚙ › Event info): a link only changed the address under the mounted Maker. The row opens
+     the board in place, the same door the E-Gifts row is (`openStudio`). */
+  assert.match(SHELL, /mood: studio\?\.tiles\.some\(\(t\) => t\.key === 'mood'\) \? \(\) => openStudio\('mood'\) : null,/, 'the ⚙ gets no Mood Board door');
+  const GEAR = stripComments(read(`${L}/hub-settings.tsx`));
+  assert.match(GEAR, /row\.key === 'mood' && doors\.mood \? \(\s*<ActionButton[^>]*onClick=\{go\(doors\.mood\)\}/, 'the ⚙’s Mood Board row is still only a link under a mounted Maker');
 });

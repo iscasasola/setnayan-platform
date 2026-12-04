@@ -36,7 +36,8 @@ const code = (p: string) =>
 const SCHEDULE_PAGE = 'app/dashboard/[eventId]/schedule/page.tsx';
 const SEED = 'lib/schedule-seed.server.ts';
 const PLANNING_VIEW = 'app/dashboard/[eventId]/schedule/_components/preparation-agenda.tsx';
-const TEAM = 'app/dashboard/[eventId]/vendors/_components/build-locked.tsx';
+const TEAM_ROWS = 'lib/your-team-rows.ts';
+const BOOKED_ROWS = 'lib/booked-rows.ts';
 const VENDORS_PAGE = 'app/dashboard/[eventId]/vendors/page.tsx';
 const SUMMARY = 'app/dashboard/[eventId]/_components/after/finished-event-summary.tsx';
 
@@ -162,44 +163,36 @@ test('the finished-event summary card lands there too, unless there is nobody', 
 
 test('the team list actually offers the review it invites — on the LIVE path', () => {
   // The chip used to exist ONLY on plan-budget-accordion.tsx, which renders
-  // solely with BUDGET_BUILD_ENABLED=false. It had never been seen.
-  const team = code(TEAM);
-  assert.match(team, /reviewStatusByVendorId\?\.get\(r\.vendorId\) === 'open'/);
-  assert.match(team, /vendors\/\$\{r\.vendorId\}\/review/);
-  assert.match(team, /reviewStatusByVendorId\?\.get\(r\.vendorId\) === 'submitted'/);
+  // solely with BUDGET_BUILD_ENABLED=false. It had never been seen. 3 Dec 2026
+  // (the Build tab left with the simplest-Suppliers drawing): the live path is
+  // My list's Booked row → the shipped booked rows (`BookedSlot` → `bookedView`),
+  // which read the review window off `teamRowOf` — the page's ONE review map.
+  const team = code(TEAM_ROWS);
+  assert.match(team, /if \(f\.reviewStatus === 'open'\)/);
+  assert.match(team, /vendors\/\$\{f\.vendorId\}\/review/);
+  const booked = code(BOOKED_ROWS);
+  assert.match(booked, /team\.action\?\.kind === 'review'\) return withVerbs\(said\(team\.next, true\), verb\('review', \{ main: true \}\)\)/);
   /*
-    🪤 SCOPED TO THE <BuildLocked> ELEMENT, AND THAT IS NOT FUSSINESS.
-    The first cut matched this prop anywhere in the file and stayed GREEN
-    through a mutation that deleted it from BuildLocked — because the page ALSO
-    passes it to the fallback accordion, and 2 → 1 is still a match. The count
-    was the only thing that showed it. A file-level count cannot say which
-    component still receives a thing.
+    🪤 SCOPED TO THE ROWS THE PAGE ACTUALLY HANDS MY LIST — a file-level match
+    on `reviewStatus` would stay green while the page fed the booked rows a
+    list built without it. The page's team rows carry the map, and those rows
+    are the ones the Booked row opens.
   */
   const page = code(VENDORS_PAGE);
-  const el = page.slice(page.indexOf('<BuildLocked'));
-  assert.match(
-    el.slice(0, el.indexOf('/>')),
-    /reviewStatusByVendorId=\{reviewStatusByVendorId\}/,
-    'a prop nothing passes is a chip nobody sees',
-  );
+  assert.match(page, /reviewStatus: reviewStatusByVendorId\.get\(row\.vendor_id\) \?\? null/, 'a map nothing passes is a chip nobody sees');
+  const slot = page.slice(page.indexOf('const teamSlotWith'));
+  assert.match(slot.slice(0, slot.indexOf('/>')), /rows=\{teamRowList\}/);
+  assert.match(page, /bookedSlot=\{teamSlotWith\(null\)\}/, 'My list no longer opens the booked rows');
 });
 
 test('the chip never uses the gold slot for text', () => {
   // `text-terracotta` is the atelier GOLD in this repo — 3.37:1 on the page,
   // below the 4.5:1 floor. The action colour lives in the `mulberry` slot.
-  const team = code(TEAM);
-  const chip = team.slice(team.indexOf("=== 'open'"), team.indexOf("=== 'submitted'"));
-  assert.ok(!/text-terracotta/.test(chip), 'gold is not a text colour');
-  // The measured pairing: mulberry fill + cream label = 4.76:1 light,
-  // 6.20:1 dark. NOT `bg-mulberry/10` + `text-mulberry`, which measures 4.16:1
-  // and which both shipped contrast guards pass — an alpha fill is invisible to
-  // one and out of scope for the other.
-  // 2026-10-12 look sweep: the chip is the ActionButton's FILLED main verb now
-  // (`main` → `.ab-main`, a solid tone fill with `--sn-on-accent` words) — the
-  // same protection, read from the one button source instead of hand classes.
-  assert.match(chip, /<ActionButton[\s\S]*?\bmain\b[\s\S]*?\/>/, 'a solid fill, not a tint');
-  assert.doesNotMatch(chip, /\bquiet\b/, 'a quiet (unfilled) chip is the tint that failed AA');
-  assert.ok(!/bg-mulberry\//.test(chip), 'an alpha mulberry fill cannot carry mulberry text');
+  // The review verb is the 'brand' tone (`--color-mulberry`), never the gold.
+  const booked = code(BOOKED_ROWS);
+  const own = booked.slice(booked.indexOf('const OWN_WORDS'), booked.indexOf('};', booked.indexOf('const OWN_WORDS')));
+  assert.match(own, /review: \{ label: 'Review', tone: 'brand' \}/, 'the review verb left the action colour');
+  assert.ok(!/text-terracotta/.test(own), 'gold is not a text colour');
 });
 
 // 4 · the journey rail's After stage left with the rail itself (owner 2026-10-03: the

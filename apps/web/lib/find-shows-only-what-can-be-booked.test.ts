@@ -123,6 +123,9 @@ test('🔑 nobody lists the category · nobody is free on the date — two cases
   const day = describeUnbookableScope('2026-12-12', 'day');
   assert.equal(findEmptyState({ found: 0, shown: 0, hiddenForDate: 0, filtering: false }), 'none_listed');
   assert.equal(findEmptyWords('none_listed', day), FIND_NONE_LISTED);
+  // With the category's name: the one line every Find surface says — never "Check back soon" (owner R3, 27 Nov).
+  assert.equal(findEmptyWords('none_listed', day, 'Lights & Sounds'), 'No Lights & Sounds supplier on Setnayan yet.');
+  assert.doesNotMatch(FIND_NONE_LISTED, /check back/i);
   assert.equal(findEmptyState({ found: 0, shown: 0, hiddenForDate: 5, filtering: false }), 'nobody_free');
   assert.equal(findEmptyWords('nobody_free', day), 'Nobody is free on Sat, Dec 12, 2026.');
   // "Nobody is free" wins over the Filter — the Filter is not why it is empty…
@@ -165,7 +168,7 @@ test('🔑 the count and the date are the hide\'s own, and they reach Find\'s pa
     page,
     /const empty = findEmptyState\(\{\s*found: res\.results\.length,\s*shown: rows\.length,\s*hiddenForDate: res\.hiddenForDate \?\? 0,\s*filtering: picked\.length > 0,\s*\}\);/,
   );
-  assert.match(page, /\{findEmptyWords\(empty, res\.hiddenForDateScope\)\}/);
+  assert.match(page, /\{findEmptyWords\(empty, res\.hiddenForDateScope, openTile\.label\)\}/);
   assert.doesNotMatch(page, /No supplier lists this yet|No supplier matches this filter|Nobody is free/);
   assert.match(page, /\{empty === 'nobody_free' \? null : \(/, '"0 suppliers" drawn over "Nobody is free on …"');
   // The search sheet says the server's sentence before its "here yet" line.
@@ -336,8 +339,17 @@ test('the asked keep a "Taken on <date>" badge — the prototype\'s words, from 
   assert.equal(takenOnWords('2026-12-12'), 'Taken on Dec 12');
   assert.equal(takenOnWords(null), null);
   assert.equal(takenOnWords('2026-12'), null);
-  const bench = read('app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx');
-  assert.match(bench, /text: takenOn \?\? 'Booked that day',/);
+  // Owner 3 Dec 2026: retire the old bench — the couple's list is My list (drawing S7); its rows say it, from the
+  // same words on the same day, and the bench's fallback words live in LIST_WORDS.
+  assert.match(read('lib/my-list.ts'), /takenThatDay: 'Booked that day',/);
   const page = read('app/dashboard/[eventId]/vendors/page.tsx');
-  assert.match(page, /takenOnLabel=\{planPrecision === 'day' \? takenOnWords\(planDate\) : null\}/);
+  assert.match(page, /takenOnLabel: planPrecision === 'day' \? takenOnWords\(planDate\) : null,/);
+  const list = read('lib/my-list.ts');
+  assert.match(list, /takenOn: state !== 'booked' && isUnavailableOnDate\(true, v\) \? \(args\.takenOnLabel \?\? LIST_WORDS\.takenThatDay\) : null,/);
+});
+
+test('Find’s grid keeps only the cards the lock would take on the date (owner 3 Dec 2026: the bench’s rule, in Find)', () => {
+  const src = read('lib/find-grid.server.ts');
+  assert.match(src, /const kept = keepFreeCards\(cards, refused, /, 'Find shows a card the lock would refuse');
+  assert.match(src, /readCardRefusals/, 'Find no longer reads the lock’s own refusals');
 });

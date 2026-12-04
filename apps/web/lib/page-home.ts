@@ -31,7 +31,8 @@
  *            Memories are Home's sections, `/dashboard?seg=…`; the old `/dashboard/library|people` forward there)
  *            (`app/dashboard/(launcher)/_components/account-bottom-nav.tsx`)
  *   event    Home · Guests · Suppliers · Hub · Memories (`lib/customer-menu.ts` `buildEventMenuSections`)
- *   supplier Today · Clients · Shop · Portfolio (`app/vendor-dashboard/_components/vendor-nav-destinations.ts`, THE ONE BUILD 8 Nov)
+ *   supplier Today · Clients · Service cards · Shop · Portfolio (`app/vendor-dashboard/_components/vendor-nav-destinations.ts`,
+ *            five tabs, owner 1 Dec 2026)
  *   admin    Work · Money · People · Catalogue · Insights (`lib/admin/admin-tabs.ts`, drawn by `admin-bottom-nav.tsx`)
  *
  * Pure and dependency-free: a server page, a client component and the guard all ask the same function.
@@ -68,6 +69,7 @@ export const BAR_ROOTS = {
   supplier: [
     '/vendor-dashboard',
     '/vendor-dashboard/customers',
+    '/vendor-dashboard/services',
     '/vendor-dashboard/shop',
     '/vendor-dashboard/collections',
   ],
@@ -119,6 +121,8 @@ const LABELS: Record<string, string> = {
   '/vendor-dashboard/on-the-day': 'Hub',
   // 🔳 My QRs (owner 23 Nov 2026): one opened code's ‹ is the list.
   '/vendor-dashboard/shop/qrs': 'My QRs',
+  // 📊 Business (five tabs, owner 1 Dec 2026): Track record's ‹ is the screen it sits inside.
+  '/vendor-dashboard/shop/business': 'Business',
   '/admin': 'Work',
   '/admin/payments': 'Money',
   '/admin/accounts': 'People',
@@ -167,8 +171,8 @@ export const HOMES: Readonly<Record<string, Entry>> = {
   // "DISCOVER WITH SUPPLIERS — PROTOTYPE APPROVED"): its old parent `/explore` now only redirects.
   '/explore/compare': { home: '/?browse=1', label: 'Suppliers' },
   /* ── account ─────────────────────────────────────────────────────────────────────────────────────── */
-  // Settings is where API keys are opened (audit ✅ "looked odd but fine").
-  '/dashboard/api-keys': { home: '/dashboard/profile' },
+  // L6 (R8): API keys retired at launch — the address forwards to the dashboard, so its home is the dashboard.
+  '/dashboard/api-keys': { home: '/dashboard' },
   // Groups live in People since the People & Groups merge — `/dashboard/samahan` is the retired index.
   '/dashboard/samahan': { home: '/dashboard?seg=people&view=samahan' },
   '/dashboard/samahan/**': { home: '/dashboard?seg=people&view=samahan' },
@@ -255,8 +259,8 @@ export const HOMES: Readonly<Record<string, Entry>> = {
   '/[slug]': { none: 'computed', by: 'lib/discover-way-back.ts' },
   '/suppliers/[event]/[category]': { home: '/suppliers' },
   '/tl/*': { home: '/' },
-  // The API reference is read by whoever holds a key, made in Settings › API keys.
-  '/api/v1': { home: '/dashboard/api-keys', label: 'API keys' },
+  // L6 (R8): the API reference retired with API keys — the address forwards to the dashboard.
+  '/api/v1': { home: '/dashboard' },
   // Each works out its back per visit — who sent you (`lib/pay-back-link.ts`, `lib/proposal-back.ts`).
   '/pay/[reference]': { none: 'computed', by: 'lib/pay-back-link.ts' },
   '/proposals/[publicId]': { none: 'computed', by: 'lib/proposal-back.ts' },
@@ -297,8 +301,13 @@ export const HOMES: Readonly<Record<string, Entry>> = {
   '/vendor-dashboard/messages/[threadId]': { home: '/vendor-dashboard/messages', label: 'Chats' },
   '/vendor-dashboard/contracts/*': { home: CUSTOMERS_CONTRACTS, label: 'Contracts' },
   '/vendor-dashboard/calendar/[date]': { home: '/vendor-dashboard/customers?seg=dates', label: 'Dates' },
-  // `/services` is a redirect into the Shop (audit ⚠, kept).
-  '/vendor-dashboard/services/*': { home: '/vendor-dashboard/shop' },
+  // 🏷 A card's maker and editor go back to the Service cards tab (five tabs, owner 1 Dec 2026 — `/services` is a page
+  // again, no longer a redirect into the Shop).
+  '/vendor-dashboard/services/*': { home: '/vendor-dashboard/services', label: 'Service cards' },
+  // …and a new card of a kind named in the address (`/services/new/[category]`), two steps down (screenshot fixes, 2 Dec 2026).
+  '/vendor-dashboard/services/new/[category]': { home: '/vendor-dashboard/services', label: 'Service cards' },
+  // A request's ‹ is the list it sits in (final check B18 — the pinned row kept the old "‹ Your requests" link's place).
+  '/vendor-dashboard/services/requests/[requestId]': { home: '/vendor-dashboard/services/requests', label: 'Your requests' },
   '/vendor-dashboard/on-the-day/live/[eventId]': { home: '/vendor-dashboard/on-the-day' },
   // THE ONE BUILD (8 Nov 2026): the Event Hub room left the bar — it lives under a picked client, so ‹ goes to Clients;
   // the inspiration library is Portfolio's (spec A1 F-registry: it lights Portfolio, so ‹ goes there too).
@@ -315,12 +324,18 @@ export const HOMES: Readonly<Record<string, Entry>> = {
   '/vendor-dashboard/creators': { home: '/vendor-dashboard/shop' },
   '/vendor-dashboard/theft-watch': { home: '/vendor-dashboard/shop' },
   '/vendor-dashboard/disputes': { home: '/vendor-dashboard/shop' },
-  '/vendor-dashboard/track-record': { home: '/vendor-dashboard/shop' },
+  '/vendor-dashboard/track-record': { home: '/vendor-dashboard/shop/business' },
+  // 🔳 My QRs is Promote's first part now (five tabs, 1 Dec 2026); `/shop/qrs` itself only forwards there.
+  '/vendor-dashboard/shop/qrs/[code]': { home: '/vendor-dashboard/shop/promote' },
   '/vendor-dashboard/activities': { home: '/vendor-dashboard/shop' },
   '/vendor-dashboard/manpower': { home: '/vendor-dashboard/shop' },
   '/vendor-dashboard/lines': { home: '/vendor-dashboard/customers' },
   // 🛏 Rooms & seating opens from Shop › Makers › Specialized tools (owner 2026-11-18), so ‹ goes back to the Shop.
   '/vendor-dashboard/spaces': { home: '/vendor-dashboard/shop' },
+  // Partnerships opens from Shop ⚙'s Working with others shelf: ‹ goes to the Shop (final check B18 — the pinned row
+  // it gained). 🏷 Bundles (Packages) open from the Service cards ⚙ (five tabs, 1 Dec 2026): ‹ goes to Service cards.
+  '/vendor-dashboard/partnerships': { home: '/vendor-dashboard/shop' },
+  '/vendor-dashboard/packages': { home: '/vendor-dashboard/services', label: 'Service cards' },
 
   /* ── admin ───────────────────────────────────────────────────────────────────────────────────────── */
   // Both sit in the Root map menu (`admin-nav-groups.tsx` key `ugat`, hub `/admin/ugat`) (audit ❌ ×2).

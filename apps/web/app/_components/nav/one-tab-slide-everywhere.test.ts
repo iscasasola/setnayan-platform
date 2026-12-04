@@ -66,14 +66,18 @@ test('1 · a shop page lit through activeMatch slides — the bar names its own 
 });
 
 test('1 · the account bar slides by its order, one slide however far the press', () => {
-  // Premise: the order the bar draws is the ruled one (owner 11 Nov 2026, Home · Discover), so the indices mean it.
-  assert.deepEqual(ACCOUNT, ['/dashboard', '/']);
+  // Premise: the order the bar draws is the ruled one (owner 2 Dec 2026, "MY HOME SIMPLER": Home · People · Memories ·
+  // Discover), so the indices mean it. People and Memories share Home's path — `?seg=` names them — so a press between
+  // the three is a move on the same page (the controller lets a same-path tap go by), and Discover slides from each.
+  assert.deepEqual(ACCOUNT, ['/dashboard', '/dashboard', '/dashboard', '/']);
   const lit = bar(ACCOUNT, 0); // Home
-  assert.equal(tabSlideDir(1, activeTabIndex(lit, '/dashboard')), 'fwd', 'Home → Discover');
-  assert.equal(tabSlideDir(0, activeTabIndex(bar(ACCOUNT, 1), '/')), 'back', 'Discover → Home');
+  assert.equal(tabSlideDir(3, activeTabIndex(lit, '/dashboard')), 'fwd', 'Home → Discover');
+  assert.equal(tabSlideDir(3, activeTabIndex(bar(ACCOUNT, 1), '/dashboard')), 'fwd', 'People → Discover');
+  assert.equal(tabSlideDir(0, activeTabIndex(bar(ACCOUNT, 3), '/')), 'back', 'Discover → Home');
+  assert.equal(tabSlideDir(1, activeTabIndex(bar(ACCOUNT, 3), '/')), 'back', 'Discover → People');
   assert.equal(tabSlideDir(0, 0), null, 'the lit tab itself is not a slide');
   // The address fallback still works for a bar that lights nothing: Discover is `/`, exact; Home is `/dashboard`.
-  assert.equal(activeTabIndex(bar(ACCOUNT, -1), '/'), 1);
+  assert.equal(activeTabIndex(bar(ACCOUNT, -1), '/'), 3);
   assert.equal(activeTabIndex(bar(ACCOUNT, -1), '/dashboard'), 0);
   // A dashboard's home is exact, never a prefix of its own pages.
   assert.equal(activeTabIndex(bar(SHOP, -1), '/vendor-dashboard/shop'), 2);

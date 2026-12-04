@@ -39,7 +39,11 @@ export function PaymentsDue({ eventId, rows }: { eventId: string; rows: DueRow[]
   );
 }
 
-function DueLine({ eventId, row }: { eventId: string; row: DueRow }) {
+/**
+ * 🔔 "Remind the hosts" — the booked coordinator's one verb on a payment that is due (owner 2026-11-21). Its own
+ * component so Budget's Due next (3 Dec) and this list press the same RPC and say the same words.
+ */
+export function RemindTheHosts({ eventId, vendorId }: { eventId: string; vendorId: string }) {
   const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle');
   const [said, setSaid] = useState<string | null>(null);
   const remind = async () => {
@@ -50,7 +54,7 @@ function DueLine({ eventId, row }: { eventId: string; row: DueRow }) {
       const { createClient } = await import('@/lib/supabase/client');
       const { data, error } = await createClient().rpc('remind_the_hosts_of_a_payment', {
         p_event_id: eventId,
-        p_vendor_id: row.vendorId,
+        p_vendor_id: vendorId,
       });
       if (error) {
         console.error('[supabase-error] remind_the_hosts_of_a_payment', error);
@@ -72,18 +76,7 @@ function DueLine({ eventId, row }: { eventId: string; row: DueRow }) {
     }
   };
   return (
-    <li className="flex min-h-11 flex-wrap items-center justify-between gap-2 border-t border-ink/10 py-2 first:border-t-0" data-due-row={row.vendorId}>
-      <span className="min-w-0">
-        <span className="block truncate text-[15px] text-ink">
-          {row.name} · <span className="tabular-nums">{formatPhp(row.amountPhp)}</span>
-        </span>
-        <span className="block text-[13px] text-ink/60">{dueWord(row.dueDate)}</span>
-        {said ? (
-          <span role="status" className="block text-[12px] text-terracotta-700">
-            {said}
-          </span>
-        ) : null}
-      </span>
+    <span className="inline-flex flex-col items-end gap-1">
       <ActionButton
         tone="warn"
         icon={BellRing}
@@ -92,6 +85,25 @@ function DueLine({ eventId, row }: { eventId: string; row: DueRow }) {
         onClick={remind}
         data-remind-the-hosts=""
       />
+      {said ? (
+        <span role="status" className="text-sn-sm text-terracotta-700">
+          {said}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+function DueLine({ eventId, row }: { eventId: string; row: DueRow }) {
+  return (
+    <li className="flex min-h-11 flex-wrap items-center justify-between gap-2 border-t border-ink/10 py-2 first:border-t-0" data-due-row={row.vendorId}>
+      <span className="min-w-0">
+        <span className="block truncate text-sn-lg text-ink">
+          {row.name} · <span className="tabular-nums">{formatPhp(row.amountPhp)}</span>
+        </span>
+        <span className="block text-sn-md text-ink/60">{dueWord(row.dueDate)}</span>
+      </span>
+      <RemindTheHosts eventId={eventId} vendorId={row.vendorId} />
     </li>
   );
 }

@@ -45,6 +45,8 @@
  * this desk exists to close.
  */
 
+import { isBookedStatus } from './booked-status';
+
 /** A review reaches the desk when nobody has answered it — at any rating. */
 export function reviewNeedsReply(review: {
   rating_overall: number | null;
@@ -203,12 +205,10 @@ export type CompletionCandidate = {
   serviceMarkedCompleteAt: string | null;
 };
 
-/**
- * Really booked, not merely being considered. Deliberately the same four the
- * deletion gate calls `BOOKED_VENDOR_STATUSES` — a shop that was only ever
- * `considering` did not work the day and must never be asked whether they did.
+/*
+ * Really booked, not merely being considered: `isBookedStatus` (lib/booked-status.ts, C2) — a shop that was only
+ * ever `considering` did not work the day and must never be asked whether they did.
  */
-const BOOKED_FOR_COMPLETION = new Set(['contracted', 'deposit_paid', 'delivered', 'complete']);
 
 /**
  * Ask the day AFTER the celebration, never on it.
@@ -235,7 +235,7 @@ export function needsCompletionMark(
   now: Date = new Date(),
 ): boolean {
   if (c.serviceMarkedCompleteAt) return false;
-  if (!c.status || !BOOKED_FOR_COMPLETION.has(c.status)) return false;
+  if (!isBookedStatus(c.status)) return false;
   if (!c.eventDate) return false;
 
   // Parse as a PH civil day at midnight. A bare `new Date('YYYY-MM-DD')` is UTC

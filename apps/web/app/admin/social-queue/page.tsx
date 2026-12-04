@@ -46,6 +46,10 @@ export default async function AdminSocialQueueRedirect({ searchParams }: Props) 
     'body_saved',
     'announcement_created',
     'evergreen_saved',
+    'moved',
+    'photo_added',
+    'left_on_fb',
+    'at',
     'error',
   ]) {
     const val = first(search[key]);

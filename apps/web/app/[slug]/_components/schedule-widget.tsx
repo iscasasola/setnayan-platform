@@ -6,7 +6,8 @@ import { eventDateToEpoch } from '@/lib/day-of-mode';
 import { MapPin } from 'lucide-react';
 import {
   formatBlockTimeRange,
-  formatViewerTimeRange,
+  viewerTimeLine,
+  zoneName,
   wallClockToInstant,
   type ScheduleBlockRow,
   scheduleKickerFor,
@@ -240,9 +241,13 @@ export function ScheduleWidget({
     if (b.time_tba === true) return TIME_TBA;
     // The viewer's own clock only when it differs from the venue's (`inViewerClock`,
     // below) — the same rule the rail follows.
-    const viewer = inViewerClock ? formatViewerTimeRange(b.start_at, b.end_at, eventTz) : null;
-    return viewer ?? formatBlockTimeRange(b.start_at, b.end_at);
+    // 🌏 The VENUE's time is the time, always (owner 2026-12-03); a guest whose phone is on another clock gets their own
+    // time as the small second line (`yourTimeOf`), never in its place.
+    return formatBlockTimeRange(b.start_at, b.end_at);
   };
+  /** "10:30 PM your time · the day before" — only when the viewer's clock differs from the venue's. */
+  const yourTimeOf = (b: ScheduleBlockRow): string | null =>
+    inViewerClock && b.time_tba !== true ? viewerTimeLine(b.start_at, b.end_at, eventTz) : null;
   const styled = sceneStyle === 'one-per-screen' || sceneStyle === 'clock-face';
   const moments: ScheduleMomentView[] = styled
     ? ordered.map((b) => {
@@ -250,6 +255,7 @@ export function ScheduleWidget({
         return {
           id: b.block_id,
           timeLabel: timeLabelOf(b),
+          yourTimeLabel: yourTimeOf(b),
           kindLabel: b.chapter_heading ? null : kindOf(b),
           label: b.label,
           location: b.chapter_heading ? (b.where_line ?? null) : (b.location ?? null),
@@ -297,7 +303,7 @@ export function ScheduleWidget({
             /* Plain small text, not the protected 0.66rem eyebrow — it is a
                note about the times, not a section name. */
             <p className="text-xs text-ink/70" data-your-time="">
-              Times shown in your time
+              Times in {zoneName(eventTz, nowMs)} · your phone is on {zoneName(null, nowMs)}
             </p>
           ) : null}
         </div>
@@ -365,6 +371,11 @@ export function ScheduleWidget({
                       no hydration flip. A Time-TBA chapter says so, never a guessed midnight. */}
                   {timeLabelOf(b)}
                 </p>
+                {yourTimeOf(b) ? (
+                  <p data-your-time-line="" className="mt-1 text-xs leading-snug text-ink/70">
+                    {yourTimeOf(b)}
+                  </p>
+                ) : null}
                 {isNow ? (
                   <span className="mt-1.5 inline-flex items-center gap-1.5 font-mono text-[0.6rem] uppercase tracking-[0.18em] text-terracotta">
                     <span className="sn-live-dot inline-block h-1 w-1 rounded-full bg-terracotta" />

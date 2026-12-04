@@ -591,7 +591,7 @@ function ChapterPanel({
     setConfirm(null);
     start(async () => {
       const r = await memoriesPhotoTags(eventId, { op: 'chapter', table, photoId, blockId, on });
-      if (r.ok && r.state === null) {
+      if (r.ok && 'chapters' in r) {
         onSaved(r.chapters);
         setSaid(on ? `Added to ${label(blockId)}` : `Taken out of ${label(blockId)}`);
       } else if (!r.ok) setError(r.error);

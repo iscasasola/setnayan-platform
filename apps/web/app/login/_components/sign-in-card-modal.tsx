@@ -32,18 +32,25 @@ import { useRouter } from 'next/navigation';
 import { X } from 'lucide-react';
 import { useModalA11y } from '@/lib/use-modal-a11y';
 import { SignInCard, type SignInCardProps } from './sign-in-card';
+import { OtherAccountRow, type OtherAccount } from '@/app/_components/account-switcher/other-account-row';
 import '@/app/_components/home/home-reskin.css';
 
 export function SignInCardModal({
   dismissHref,
+  parked = [],
   ...card
-}: SignInCardProps & { dismissHref?: string | null }) {
+}: SignInCardProps & { dismissHref?: string | null; parked?: readonly OtherAccount[] }) {
   const router = useRouter();
   const ref = useRef<HTMLDivElement>(null);
   const dismissible = dismissHref !== null;
+  /*
+    🚪 A DISMISS WITH SOMEWHERE TO GO IS A REAL NAVIGATION (final check A1-172). On a /login opened directly the ✕ ran a
+    client `router.push`, and the card stayed — same address, same card. Escape and the backdrop now load the page
+    outright, and the ✕ is a real link, so it lands even before (or without) the page's script.
+  */
   const dismiss = () => {
     if (dismissHref === null) return;
-    if (dismissHref) router.push(dismissHref);
+    if (dismissHref) window.location.assign(dismissHref);
     else router.back();
   };
   // open is constant true — the modal IS the route. onClose dismisses per above.
@@ -77,12 +84,34 @@ export function SignInCardModal({
         two links on the sign-in page were the last thing still painted in it.
       */}
       <div className="hr-ov-card sn-signin-terra" style={{ maxWidth: 460 }}>
-        {dismissible ? (
+        {dismissible && dismissHref ? (
+          <a href={dismissHref} className="hr-ov-x" aria-label="Close">
+            <X aria-hidden size={18} strokeWidth={1.8} />
+          </a>
+        ) : dismissible ? (
           <button type="button" className="hr-ov-x" onClick={dismiss} aria-label="Close">
             <X aria-hidden size={18} strokeWidth={1.8} />
           </button>
         ) : null}
         <SignInCard {...card} />
+        {/* 🔁 THE ACCOUNTS PARKED ON THIS PHONE (Batch 0 · L5, walk 27 Nov 12a). "Add another account" parks the
+            session and opens this page; without these rows the parked account was unreachable until someone signed
+            in. One tap switches back, no password: the avatar sheet's own row (`OtherAccountRow`), same switch route. */}
+        {parked.length > 0 ? (
+          <section aria-label="Switch to" data-login-parked="" className="mt-6">
+            <span className="sn-sheet-k pb-1.5">Switch to</span>
+            <div className="divide-y divide-[var(--m-line)] overflow-hidden rounded-lg bg-[var(--m-paper)]">
+              {parked.map((acct) => (
+                <OtherAccountRow
+                  key={acct.uid}
+                  acct={acct}
+                  next={card.next}
+                  className="flex min-h-[62px] w-full items-center gap-3 py-2 pl-3 pr-3.5 text-left transition-colors hover:bg-[var(--m-paper-2)]"
+                />
+              ))}
+            </div>
+          </section>
+        ) : null}
       </div>
     </div>
   );

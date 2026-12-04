@@ -30,7 +30,8 @@ import {
   type ReplyFilter,
   type RosterView,
 } from '@/lib/guest-roster-view';
-import { RSVP_ROW_WORDS } from '@/lib/guests';
+import { INVITED_TO_BLOCKS, INVITED_TO_LABELS, RSVP_ROW_WORDS, type InvitedToBlock } from '@/lib/guests';
+import { isInvitedToBlock } from '@/lib/guest-invited-to';
 import type { GuestsView } from '@/lib/guests-views';
 
 export type GuestsSort = 'importance' | 'name' | 'table';
@@ -41,9 +42,11 @@ export type GuestsFilter = {
   /** Null = each view's shipped default (List: Role; Map: Side where the event has sides, else Role). */
   group: RosterView | null;
   sort: GuestsSort;
+  /** 🎉 Only guests invited to this part of the celebration. Null = every part (`lib/guest-invited-to.ts`). */
+  invited?: string | null;
 };
 
-export const NO_GUESTS_FILTER: GuestsFilter = { show: null, group: null, sort: 'importance' };
+export const NO_GUESTS_FILTER: GuestsFilter = { show: null, group: null, sort: 'importance', invited: null };
 
 /** Show, in the carousel's words and order (the four count doors, then everyone first). */
 export const GUESTS_SHOW: readonly { key: ReplyFilter | 'all'; label: string }[] = [
@@ -72,7 +75,7 @@ function isGuestsSort(v: string | null | undefined): v is GuestsSort {
 }
 
 /** The address's words — `g`-prefixed, never the page's own `?group=` (a group id) or `?sort=`. */
-export const FILTER_PARAMS = { show: 'gshow', group: 'ggroup', sort: 'gsort' } as const;
+export const FILTER_PARAMS = { show: 'gshow', group: 'ggroup', sort: 'gsort', invited: 'ginvited' } as const;
 
 type Params = Record<string, string | string[] | undefined> | URLSearchParams;
 const one = (sp: Params, k: string): string | null => {
@@ -86,10 +89,12 @@ export function parseGuestsFilter(sp: Params): GuestsFilter {
   const show = one(sp, FILTER_PARAMS.show);
   const group = one(sp, FILTER_PARAMS.group);
   const sort = one(sp, FILTER_PARAMS.sort);
+  const invited = one(sp, FILTER_PARAMS.invited);
   return {
     show: isReplyFilter(show) ? show : null,
     group: isRosterView(group) ? group : null,
     sort: isGuestsSort(sort) ? sort : 'importance',
+    invited: isInvitedPart(invited) ? invited : null,
   };
 }
 
@@ -102,6 +107,8 @@ export function writeGuestsFilter(params: URLSearchParams, f: GuestsFilter): URL
   else out.delete(FILTER_PARAMS.group);
   if (f.sort !== 'importance') out.set(FILTER_PARAMS.sort, f.sort);
   else out.delete(FILTER_PARAMS.sort);
+  if (f.invited) out.set(FILTER_PARAMS.invited, f.invited);
+  else out.delete(FILTER_PARAMS.invited);
   return out;
 }
 
@@ -126,13 +133,22 @@ export function mapGroupOf(f: GuestsFilter, hasSides: boolean): MapArrange {
 /** Anything narrowed or re-ordered away from the plain list — the ⇅'s dot. */
 export function guestsFilterIsOn(f: GuestsFilter, view: GuestsView): boolean {
   if (f.show) return true;
-  if (view === 'list') return f.group !== null || f.sort !== 'importance';
+  if (view === 'list') return f.group !== null || f.sort !== 'importance' || Boolean(f.invited);
   if (view === 'map') return f.group !== null;
   return false;
 }
 
 /** One ⇅ option — `group` is the menu's section heading; the current choice of each section wears a ✓. */
 export type GuestsFilterOption = { key: string; label: string; group: 'Show' | 'Group by' | 'Sort'; on: boolean };
+
+/** A part the address may name: one of the five words, or a chapter id (the event decides which, `resolveInvitedKey`). */
+const CHAPTER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function isInvitedPart(v: unknown): v is string {
+  return typeof v === 'string' && (isInvitedToBlock(v) || CHAPTER_ID.test(v));
+}
+
+/** The "Invited to" dropdown's parts, in the guest card's order and words (`INVITED_TO_LABELS`). */
+export const INVITED_TO_FILTER_PARTS: readonly { key: InvitedToBlock; label: string }[] = INVITED_TO_BLOCKS.map((key) => ({ key, label: INVITED_TO_LABELS[key] }));
 
 /**
  * The ⇅ menu for one view, in the prototype's order: Show, then Group by (List · Map), then Sort (List). The keys are
@@ -169,6 +185,7 @@ export function applyGuestsFilterPick(f: GuestsFilter, key: string): GuestsFilte
   if (kind === 'show') return { ...f, show: value === 'all' ? null : isReplyFilter(value) ? value : f.show };
   if (kind === 'group') return isRosterView(value) ? { ...f, group: value } : f;
   if (kind === 'sort') return isGuestsSort(value) ? { ...f, sort: value } : f;
+  if (kind === 'invited') return { ...f, invited: isInvitedPart(value) ? value : null };
   return null;
 }
 
@@ -207,6 +224,7 @@ export function guestsFilterApplied(f: GuestsFilter, own: { plus: boolean; askin
   return (
     (f.show || own.asking ? 1 : 0) +
     (own.plus ? 1 : 0) +
+    (f.invited ? 1 : 0) +
     (listGroupOf(f) !== listGroupOf(NO_GUESTS_FILTER) ? 1 : 0) +
     (f.sort !== NO_GUESTS_FILTER.sort ? 1 : 0)
   );

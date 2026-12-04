@@ -36,6 +36,7 @@ import {
 import { CHANGE_LINES_EMBED } from './agreed-total-and-its-changes';
 import { logQueryError } from './supabase/error-detect';
 import { mergeBookingMoney, readBookingMoney } from './event-vendor-money';
+import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 
 // ─── Public types ─────────────────────────────────────────────────────────────
 
@@ -97,7 +98,7 @@ export type ChecklistBudgetHealth = {
 // ─── Statuses that lock in a vendor cost ─────────────────────────────────────
 
 /** vendor_status values that mean the couple has committed to this vendor */
-const COMMITTED_STATUSES = ['contracted', 'deposit_paid', 'delivered', 'complete'] as const;
+const COMMITTED_STATUSES = BOOKED_EVENT_VENDOR_STATUSES;
 
 // ─── Internal helpers ─────────────────────────────────────────────────────────
 

@@ -39,16 +39,18 @@ const code = (rel: string) => stripComments(readFileSync(join(WEB, rel), 'utf8')
 
 /* ─── 1 · EST, ASKED ONCE ON STEP 2 ─────────────────────────────────────── */
 
-// 🔁 RETARGETED 2026-11-06 — owner, "SUPPLIER SIGN-UP REDESIGN — FOUR CALLS ANSWERED": "In business since" LEAVES the
-// sign-up door (Your details on Today asks it, with the same dropdown). The door must not ask it again; the choices
-// and the parser it uses everywhere are still pinned, and the action still never moves a year a shop already has.
-test('1 · "In business since" is off the sign-up door; its choices are "Just starting" first, never a year twice', () => {
+// 🔁 RETARGETED AGAIN 1 Dec 2026 — owner, "Ask it in signup" (DECISION_LOG 48fb86cf). On 2026-11-06 the year LEFT the
+// sign-up door, but the basic-setup hold still counted it, so every new shop was locked out of its own Shop page. It
+// is back, ONCE, as a required row of Check your shop with Your details' own box; the parser and the "written once"
+// rule below are unchanged.
+test('1 · "In business since" is asked ONCE on the sign-up door (Check your shop), with Your details’ own box', () => {
   const wizard = code('app/open-shop/_components/open-shop-wizard.tsx');
-  // 🚪 19 Nov: what you do is on the first screen ("Open your shop") — the services panel, read by its own hook.
-  const at = wizard.indexOf('data-onboarding-fact="categories"');
-  const step2 = wizard.slice(at, wizard.indexOf('data-onboarding-fact="events"'));
-  assert.ok(at > 0 && step2.length > 500, 'anti-vacuity: the What you do panel not found in the wizard');
-  assert.doesNotMatch(wizard, /in_business_since_year|sinceChoices|In business since/, 'the year is back on the sign-up door');
+  // 🔁 2026-12-01 (two steps): the year is a box on step 1, "Your shop" — no longer a Check-your-shop sheet.
+  const at = wizard.indexOf('id="open-shop-in_business_since_year"');
+  assert.ok(at > 0, 'the year is off the sign-up door again — every new shop opens held');
+  assert.ok(at > wizard.indexOf('data-open-shop-page="shop"') && at < wizard.indexOf('data-open-shop-page="account"'), 'the year left step 1');
+  assert.equal((wizard.match(/<InBusinessSinceInput\b/g) ?? []).length, 1, 'the door asks the year more than once');
+  assert.doesNotMatch(wizard, /sinceChoices/, 'a second, hand-made year control on the door');
 
   const choices = inBusinessSinceChoices(2026);
   assert.deepEqual(choices[0], { key: '2026', label: 'Just starting' });
@@ -114,29 +116,30 @@ test('2 · the logo is the second first step, out of "fields left" — and, sinc
     assert.match(code(rel), /verificationSubmitMissing\(\{/, `${rel} stopped calling the one submit gate`);
     assert.doesNotMatch(code(rel), /verificationSubmitMissing\(\{[^}]*(?:profileComplete|onlyLogoMissing)/, `${rel} feeds the business profile into the submit gate again`);
   }
-  for (const rel of ['app/vendor-dashboard/shop/page.tsx', 'app/vendor-dashboard/profile/details-data.ts']) {
+  for (const rel of ['app/vendor-dashboard/profile/details-data.ts']) {
     assert.match(code(rel), /fieldsLeft: profileGaps\(/, `${rel} counts "fields left" its own way`);
   }
+  // Five tabs (1 Dec 2026): the Shop face counts nothing — each gap is a dashed slot of its own, and the logo's gap is
+  // the dashed logo circle itself, so no "fields left" number is drawn there.
+  assert.doesNotMatch(code('app/vendor-dashboard/shop/page.tsx') + code('app/vendor-dashboard/shop/_components/shop-cover.tsx'), /fieldsLeft/, 'the Shop face counts "fields left" its own way');
 });
 
 /* ─── 3 · ONE DOCUMENT COUNT ────────────────────────────────────────────── */
 
-test('3 · every document count is "n of 3 required"; optional items carry none', () => {
-  // Owner 2026-11-14 (DECISION_LOG f69ec167): "just the 3. DTI/SEC, BIR, Mayor's/Business Permit".
-  assert.equal(REQUIRED_DOC_COUNT, 3);
+test('3 · every document count is "n of 4 required"; optional items carry none', () => {
+  // Owner 2026-11-14 (DECISION_LOG f69ec167): "just the 3. DTI/SEC, BIR, Mayor's/Business Permit" — and 2 Dec 2026,
+  // "it is now 4 documents": the owner's ID is the fourth.
+  assert.equal(REQUIRED_DOC_COUNT, 4);
   const req = DOC_SLOTS.filter((s) => REQUIRED_DOC_SLOT_KEYS.has(s.key)).map((s) => requiredDocPosition(s.key));
-  assert.deepEqual(req, [1, 2, 3]);
+  assert.deepEqual(req, [1, 2, 3, 4]);
   for (const s of DOC_SLOTS.filter((x) => !REQUIRED_DOC_SLOT_KEYS.has(x.key))) assert.equal(requiredDocPosition(s.key), null, s.key);
   assert.equal(countCompleteRequiredSlots({ dti_certificate: { r2_key: 'a' }, portfolio_samples: [{ r2_key: 'b' }] } as never), 1, 'an optional upload counts toward the three');
 
   const rail = buildFirstStepsRail(NEW_SHOP);
-  assert.equal(rail.steps.find((s) => s.key === 'documents')?.meter, '0 of 3 required');
+  assert.equal(rail.steps.find((s) => s.key === 'documents')?.meter, '0 of 4 required');
   const verify = code('app/vendor-dashboard/shop/_components/verify-section.tsx');
   assert.match(verify, /of \{formatCount\(REQUIRED_DOC_COUNT\)\} required<\/StepPill>/, 'the stepper is not "n of 3 required"');
   assert.doesNotMatch(verify, /vendorTotal\)\}/, 'the stepper counts every upload again ("of 7")');
-  const card = code('app/_components/verification/doc-slot-card.tsx');
-  assert.match(card, /`Required · \$\{formatCount\(requiredDocPosition\(slot\.key\)!\)\} of \$\{formatCount\(REQUIRED_DOC_COUNT\)\}`/);
-  assert.doesNotMatch(card, /DOC_SLOTS\.length/, 'a card says "Item n of 8" again');
   // The documents fold MOVED from Shop › Details to the Shop ⚙ › Verification and documents (owner 2026-10-31, "Yes
   // follow your recommendation" — DECISION_LOG "SHOP ⚙ — WHAT A SUPPLIER SETS ONCE"); its count is held where it draws,
   // fed the same Details read.

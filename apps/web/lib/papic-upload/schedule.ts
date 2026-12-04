@@ -340,7 +340,18 @@ export type ChipState =
   | { kind: 'credits'; waiting: number }
   | { kind: 'kept'; waiting: number; reason: string | null }
   | { kind: 'memory'; waiting: number }
-  | { kind: 'refused'; count: number; reason: string };
+  | { kind: 'refused'; count: number; reason: string }
+  /**
+   * 🚫 NOT SENDING, AND SAYING SO (live fault 1 Dec 2026 — the owner's camera said "Sending 1 of 1" for good while
+   * nothing left the phone). A shot that has waited past `STUCK_AFTER_MS` with nothing in flight, or whose sends keep
+   * failing, is no longer "Sending": the chip names the reason and offers Try again.
+   */
+  | { kind: 'stuck'; waiting: number; reason: string };
+
+/** A saved shot that has waited this long with nothing on its way is not "Sending" any more. */
+export const STUCK_AFTER_MS = 20_000;
+/** Failed sends in a row (signal fine, the answer a fault) before the chip names the reason. */
+export const STUCK_AFTER_ATTEMPTS = 2;
 
 /**
  * What the chip says. A failure must never read like success or like nothing
@@ -357,6 +368,12 @@ export function chipState(input: {
   refused: { count: number; reason: string } | null;
   /** May THIS page send this shot? (its event + person have a camera open here) */
   canSend?: (shot: QueuedShot) => boolean;
+  /** Now — for "has this waited too long with nothing happening?". Absent: never judged stuck. */
+  nowMs?: number;
+  /** False when another tab on this phone holds the send (Web Locks). */
+  sender?: boolean;
+  /** Is a piece of this shot on its way right now? */
+  inFlight?: (shot: QueuedShot) => boolean;
 }): ChipState {
   const { shots, online, doneThisVisit, refused } = input;
   const canSend = input.canSend ?? (() => true);
@@ -374,8 +391,65 @@ export function chipState(input: {
     return { kind: 'kept', waiting, reason: kept?.keptReason ?? null };
   }
   if (!online) return { kind: 'offline', waiting };
+  const stuck = stuckReason(active, input);
+  if (stuck) return { kind: 'stuck', waiting, reason: stuck };
   const of = doneThisVisit + waiting;
   return { kind: 'sending', n: Math.min(of, doneThisVisit + 1), of };
+}
+
+/**
+ * Why the shots that may send are not sending — or null while something is genuinely on its way. Never a guess at
+ * "working": the measurement (nothing in flight, the last answer a fault) is what the chip shows.
+ */
+export function stuckReason(
+  active: readonly QueuedShot[],
+  input: { nowMs?: number; sender?: boolean; inFlight?: (shot: QueuedShot) => boolean },
+): string | null {
+  if (active.length === 0) return null;
+  // Sends that keep failing name their own reason, at once — no clock needed.
+  const failing = active.find((s) => s.attempts >= STUCK_AFTER_ATTEMPTS && !!s.lastError);
+  if (failing) return failing.lastError!;
+  if (input.nowMs === undefined) return null;
+  const nowMs = input.nowMs;
+  const inFlight = input.inFlight ?? (() => false);
+  const waitedTooLong = (s: QueuedShot) => nowMs - s.queuedAtMs > STUCK_AFTER_MS;
+  // Another tab holds the send and this phone's shots are not moving: say so.
+  if (input.sender === false && active.some(waitedTooLong)) return 'other_tab';
+  // Nothing on its way, nothing waiting out a back-off, and it has sat here too long.
+  const silent = active.find((s) => waitedTooLong(s) && !inFlight(s) && s.nextAttemptAtMs <= nowMs);
+  if (silent) return silent.prepared ? 'not_started' : 'preparing';
+  return null;
+}
+
+/**
+ * The plain words for why a shot is not sending (the chip's ⓘ). Every code a sender can leave — the routes' own
+ * refusals that mean "try again", this phone's watchdogs, a missing sign-in — reads as a reason a person can act on.
+ */
+export function stuckWords(reason: string): string {
+  switch (reason) {
+    case 'unauthenticated':
+      return 'You’re signed out on this phone. Sign in again, then tap Try again.';
+    case 'other_tab':
+      return 'Another Setnayan tab on this phone was holding the send. Tap Try again to send from this one.';
+    case 'preparing':
+      return 'This phone is still getting the shot ready and it’s taking too long. Tap Try again.';
+    case 'not_started':
+      return 'The send didn’t start. Tap Try again.';
+    case 'timeout':
+    case 'put_timeout':
+      return 'The connection stalled while sending. Tap Try again, or move to a stronger signal.';
+    case 'too_fast':
+      return 'Too many shots at once. Wait a moment, then tap Try again.';
+    case 'no_url':
+    case 'sign_failed':
+    case 'uploads_unavailable':
+      return 'Setnayan couldn’t open the upload just now. Your shot is kept on this phone. Tap Try again.';
+    default:
+      if (reason.startsWith('put_')) {
+        return 'The photo store refused the upload. Your shot is kept on this phone. Tap Try again.';
+      }
+      return 'Setnayan couldn’t take the shot just now. It’s kept on this phone. Tap Try again.';
+  }
 }
 
 export function chipLabel(state: ChipState): string | null {
@@ -397,5 +471,7 @@ export function chipLabel(state: ChipState): string | null {
     case 'refused':
       // A failure says so in words ("couldn't"), never in a shape that reads as done.
       return `Couldn’t save ${formatCount(state.count)}`;
+    case 'stuck':
+      return `Not sent · ${formatCount(state.waiting)} on this phone`;
   }
 }

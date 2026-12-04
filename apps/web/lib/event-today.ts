@@ -20,12 +20,16 @@
  * 🔒 lib/event-today.test.ts · app/dashboard/[eventId]/event-today-is-focus-shaped.test.ts
  */
 import { formatCount } from '@/lib/format-number';
-import { formatPhpRounded } from '@/lib/php';
+import { formatPhpCompact, formatPhpRounded } from '@/lib/php';
 import { planningTodoHref } from '@/lib/checklist-anchor';
 import { budgetPageHref, schedulePageHref } from '@/lib/pillar-parts';
+import { guestsViewHref } from '@/lib/guests-views';
+import { glanceLineText, type HomeService } from '@/lib/home-first-screen';
+import { liveStudioControlPath } from '@/lib/live-studio-control';
 import { orderByUrgency, type TodayUrgency } from '@/lib/supplier-today-v2';
 import { EVENT_PUT_OFF_KEY, activePutOffs, canPutOff, type PutOffRecord } from '@/lib/today-put-off';
 import {
+  countdownDoor,
   dueWords,
   homeNowAction,
   homeToday,
@@ -45,7 +49,21 @@ export const EVENT_TODAY_TASK_ROWS = 3;
 /** A plan task is "this week" inside this many days — the shipped rule behind "All N this week" (`lib/preparation.ts`). */
 export const EVENT_TODAY_WEEK_DAYS = 7;
 
-export type EventTodayIcon = 'pay' | 'person' | 'mail' | 'cal' | 'list' | 'image' | 'shop' | 'hub' | 'phone' | 'warn';
+export type EventTodayIcon = 'pay' | 'person' | 'mail' | 'cal' | 'list' | 'image' | 'shop' | 'hub' | 'phone' | 'warn' | 'seat' | 'live' | 'video';
+
+/**
+ * 🪑 A seat-plan to-do reaches Today in the event's last 30 days (owner 1 Dec 2026, "Approve it" on the simpler event
+ * dashboard drawing — `prototypes/event_dashboard_simpler_2026-12-01/` Guests, "Seat-plan to-dos reach Today in the
+ * last 30 days"). A window of days, not money.
+ */
+export const EVENT_TODAY_SEAT_DAYS = 30;
+
+/**
+ * ✓ A ROW FINISHED TODAY (owner 1 Dec 2026, answer 7: *"done rows stay greyed until midnight"* — the supplier rule
+ * "Just gray it out. Don't hide it." applied to rows). Read off the columns that already stamp each answer
+ * (`lib/event-today-done.server.ts`); never a count of its own.
+ */
+export type EventTodayDone = { key: string; title: string; line: string };
 
 export type EventTodayRow = {
   /** The row's own key — what "Do it tomorrow" records (`pay:<line item>` · `task:<id>` · `ask:<what>`). */
@@ -115,8 +133,12 @@ export type EventToday = {
   nowUrgency: TodayUrgency | null;
   /** The payments Today holds as RED rows or in the strip — the Budget card leaves these out. */
   paysHeld: string[];
-  /** 👻 The plan was READ and holds nothing at all — the list may show its Example (never on a refused read). */
-  planEmpty: boolean;
+  /** ✓ What was finished today — greyed at the end of the list until midnight (answer 7, 1 Dec 2026). */
+  done: EventTodayDone[];
+  /** What was finished today could not be read — said, never drawn as "nothing done". */
+  doneUnread: boolean;
+  /** Every row is done: the head reads "You're done for today" (drawing T3). Never when a read failed. */
+  allDone: boolean;
 };
 
 const n = (v: number) => formatCount(v);
@@ -174,6 +196,10 @@ export function buildEventToday(i: {
   todayIso: string;
   /** The guests not yet sent their invitation, by name (`toInviteNames` — the rows `toInvite` counts). */
   inviteNames?: readonly string[];
+  /** 📅 On the event day only: Go live and Open the video booth (`eventDayRows`). */
+  day?: readonly EventTodayAsk[];
+  /** ✓ What this event finished today (`readEventDoneToday`); null = it could not be read; absent = not asked. */
+  done?: readonly EventTodayDone[] | null;
 }): EventToday {
   const { control, today } = i;
   const e = control.eventId;
@@ -334,6 +360,70 @@ export function buildEventToday(i: {
     }
   }
 
+  /* ── What the board under the list used to say, as rows (owner 1 Dec 2026, simpler event dashboard: the board
+        leaves Today; its to-dos stay here) — each from the widget's own read, each gone once done. ── */
+  const g = control.guests && control.guests !== 'unread' ? control.guests : null;
+  if (g && g.toInvite > 0 && !rows.some((r) => r.key === 'setup:invite')) {
+    const href = `/dashboard/${e}/guests/send`;
+    rows.push({
+      key: 'setup:send-invites',
+      kind: 'setup',
+      title: `Send ${n(g.toInvite)} ${g.toInvite === 1 ? 'invite' : 'invites'}`,
+      line: 'Guests · To invite',
+      urgency: null,
+      icon: 'mail',
+      href,
+      page: 'Guests',
+      putOff: true,
+      door: { label: 'Send the invitations', href },
+      ...(i.inviteNames && i.inviteNames.length > 0 ? { names: [...i.inviteNames] } : {}),
+    });
+  }
+  const daysLeft = control.countdown.days;
+  if (g && typeof g.unseated === 'number' && g.unseated > 0 && daysLeft !== null && daysLeft >= 0 && daysLeft <= EVENT_TODAY_SEAT_DAYS) {
+    rows.push({
+      key: 'setup:seat',
+      kind: 'setup',
+      title: `Seat ${n(g.unseated)} ${g.unseated === 1 ? 'guest' : 'guests'} without a table`,
+      line: 'Guests · Seats',
+      urgency: null,
+      icon: 'seat',
+      href: guestsViewHref(e, 'seats'),
+      page: 'Seats',
+      putOff: true,
+    });
+  }
+  if (sched && sched !== 'unread' && sched.oweTimes > 0) {
+    rows.push({
+      key: 'setup:times',
+      kind: 'setup',
+      title: `Give ${n(sched.oweTimes)} ${sched.oweTimes === 1 ? 'supplier' : 'suppliers'} a time`,
+      line: 'Schedule',
+      urgency: null,
+      icon: 'cal',
+      // The Schedule card's own door for it (Booked › Team — each row says its call time).
+      href: `/dashboard/${e}/vendors?tab=budget`,
+      page: 'Suppliers',
+      putOff: true,
+    });
+  }
+  if (sched && sched !== 'unread' && sched.needYou > 0) {
+    rows.push({
+      key: 'ask:clashes',
+      kind: 'ask',
+      title: `${n(sched.needYou)} ${sched.needYou === 1 ? 'clash needs' : 'clashes need'} you`,
+      line: 'Schedule · the same person in two places',
+      urgency: null,
+      icon: 'cal',
+      href: schedulePageHref(e),
+      page: 'Schedule',
+      putOff: true,
+    });
+  }
+  for (const d of i.day ?? []) {
+    rows.push({ key: d.key, kind: 'ask', title: d.title, line: d.line, urgency: d.urgency ?? null, icon: d.icon, href: d.href, page: d.page ?? 'page', putOff: false, ...(d.door ? { door: d.door } : {}) });
+  }
+
   /* ── One list by urgency; then this person's put-offs leave it ── */
   const held = activePutOffs(i.putOffs, i.todayIso, EVENT_PUT_OFF_KEY);
   const list: EventTodayRow[] = [];
@@ -348,6 +438,8 @@ export function buildEventToday(i: {
 
   const counted = (r: EventTodayRow) => r.kind !== 'unread' && !r.offer;
   const listCount = list.filter(counted).length;
+  const done = i.done ? [...i.done] : [];
+  const doneUnread = i.done === null;
   // The strip counts when it holds a real thing to do — not when it is calm, and not when it only says "couldn't load".
   const nowAction = homeNowAction(today, control);
   const nowCounts = !today.calm && nowAction !== null && (nowAction.href !== null || Boolean(nowAction.point) || Boolean(nowAction.tick));
@@ -363,8 +455,45 @@ export function buildEventToday(i: {
     unread,
     nowUrgency,
     paysHeld: paysHeldByToday(pays, today.holds?.pay),
-    planEmpty: checklist !== null && checklist.total === 0 && checklist.next.length === 0,
+    done,
+    doneUnread,
+    allDone: listCount + (nowCounts ? 1 : 0) === 0 && !unread && !doneUnread && done.length > 0,
   };
+}
+
+/**
+ * ☀ THE STRIP'S ITEM IS ROW ONE (owner 1 Dec 2026, simpler event dashboard: "the Now strip's item becomes the list's
+ * first row"). The card no longer holds a strip, so nothing is held out of the list: every payment, task and ask is a
+ * row, ordered by urgency. Hand this to `buildEventToday` as `today`.
+ */
+export const NOTHING_HELD: HomeToday = { target: 'plan', words: '', tail: '', calm: true };
+
+/**
+ * 📅 GO LIVE AND OPEN THE VIDEO BOOTH, ON THE DAY ITSELF (owner 1 Dec 2026, answer 5: *"Your services leaves Today for
+ * the Hub's Tools; Go live and Open booth come back as Today rows on the event day"*). From the very service entries
+ * the Hub's Tools draw (`homeServices`) — the state line is theirs ("On", "Payment sent …"); nothing is read again.
+ * Live stream only once it is the couple's (owned); the video booth when owned or open (it records free).
+ */
+export function eventDayRows(i: { eventId: string; services: readonly HomeService[]; isDay: boolean; liveController: boolean }): EventTodayAsk[] {
+  if (!i.isDay) return [];
+  const rows: EventTodayAsk[] = [];
+  const live = i.services.find((s) => s.key === 'live')?.paid;
+  if (live && live.state === 'owned') {
+    const href = i.liveController ? liveStudioControlPath(i.eventId) : live.href;
+    rows.push({ key: 'day:live', title: 'Go live', line: `Live stream · ${glanceLineText(live.line)}`, icon: 'live', href, page: 'Live stream', door: { label: 'Go live', href } });
+  }
+  const booth = i.services.find((s) => s.key === 'booth')?.paid;
+  if (booth && (booth.state === 'owned' || booth.state === 'open')) {
+    const words = glanceLineText(booth.line);
+    rows.push({ key: 'day:booth', title: 'Open the video booth', line: words ? `Video booth · ${words}` : 'Video booth', icon: 'video', href: booth.href, page: 'Video booth', door: { label: 'Open', href: booth.href } });
+  }
+  return rows;
+}
+
+/** The list's head: "Needs you today" with its count, or "You're done for today" once every row is done (drawing T3). */
+export function eventTodayHead(t: Pick<EventToday, 'allDone' | 'listCount'>): { words: string; count: number | null } {
+  if (t.allDone) return { words: 'You’re done for today', count: null };
+  return { words: 'Needs you today', count: t.listCount > 0 ? t.listCount : null };
 }
 
 /** The card's count line: "8 things need you" · "1 thing needs you" · calm · or said when a read failed. */
@@ -372,4 +501,138 @@ export function eventTodayNeedWords(t: Pick<EventToday, 'count' | 'unread'>): { 
   if (t.count > 0) return { figure: `${n(t.count)} ${t.count === 1 ? 'thing' : 'things'}`, words: t.count === 1 ? 'needs you' : 'need you' };
   if (t.unread) return { figure: null, words: 'Part of Today couldn’t load' };
   return { figure: null, words: 'Nothing needs you today' };
+}
+
+/**
+ * 🔢 MY HOME'S "N NEED YOU" (owner-approved 2 Dec 2026, `prototypes/my_home_simpler_2026-12-02/` Q4: *the SAME number
+ * as that event's own Today list*) — the card's own figure (`count`), worded by `eventTodayNeedWords` on the event page.
+ * A Today that holds nothing to do but could not read part of itself is 'unread' ("Couldn't read Today"), never 0.
+ */
+export function eventTodayNeedYou(t: Pick<EventToday, 'count' | 'unread'>): number | 'unread' {
+  if (t.count > 0) return t.count;
+  return t.unread ? 'unread' : 0;
+}
+
+/**
+ * 🔢 THE MAST'S THREE NUMBERS (owner 1 Dec 2026, answers 1 · 2: *"the event card shrinks to a name strip + one line of
+ * numbers"* — days left · guests coming · amount to pay). Since 3 Dec 2026 (DECISION_LOG "OWNER — TODAY, PLANNED
+ * SIMPLY", drawing `prototypes/today_planners_2026-12-03/` v7) they are the TOP ROW of the band's one frosted panel of
+ * five facts, and the three the pinned row carries on a phone. Each is a door — days → the Date Finder (the countdown's
+ * own door; a helper's Event Details) · coming → Guests, filtered · to pay → Budget — and each is read from the reader
+ * Home already ran, never computed here:
+ *
+ *   · days   — `control.countdown` (`homeFacts`), the countdown's own figure and words;
+ *   · coming — `control.guests.coming` (`rosterStats().yes`, the Guests summary's own "attending");
+ *   · to pay — `control.budget.owingPhp` (`resolveEventMoney` via the page's one money read), pesos by `lib/php.ts`.
+ *
+ * A number the viewer may not see (no guest list, a budget not shared) is ABSENT; a read that FAILED says "Couldn't
+ * read", never 0 and never ₱0.
+ *
+ * Every fact carries its words three ways, all from the one read: `value` over `label` in the panel ("14" / "days to
+ * go"), `short` on the phone's pinned row ("14 d"), and `figure` + `words` as one line on the desktop's pinned row
+ * ("14 days").
+ */
+export type EventTodayNumber = {
+  key: 'days' | 'coming' | 'pay' | 'next' | 'plan';
+  figure: string | null;
+  words: string;
+  /** The panel's big line ("14" · "₱1,533,500" · "Hair & makeup · 6:00 AM" · "Couldn’t read"). */
+  value: string;
+  /** The panel's small line under it ("days to go" · "next on the schedule" · "your plan"). */
+  label: string;
+  /** The phone's pinned row ("14 d" · "211" · "₱1.53M"). */
+  short: string;
+  /** The fact's page. null = no door here (the iPhone app where Apple does not sell: the plan has no screen to open). */
+  href: string | null;
+  unread?: boolean;
+  /** The figure as a number, so it COUNTS to its value through the one engine (owner 2026-10-07, H2 — `Count`). */
+  count?: { value: number; format: 'int' | 'peso' };
+  /** 🕯 The event whose days are counting down — Day turns plays for it (the countdown's own, motion standard § 9 ⑤). */
+  turnFor?: string;
+  /** The glyph in front of the panel's value — the schedule's calendar, the plan's star. */
+  icon?: 'cal' | 'plan';
+};
+
+const UNREAD_VALUE = 'Couldn’t read';
+
+export function eventTodayNumbers(control: HomeControlInput): EventTodayNumber[] {
+  const e = control.eventId;
+  const c = control.countdown;
+  const out: EventTodayNumber[] = [];
+  const daysHref = c.door ?? countdownDoor(e);
+  if (!c.hasDate) {
+    // A helper's door is Event Details (they never pick the date); the couple's is the Date Finder.
+    out.push({ key: 'days', figure: null, words: 'No date yet', value: 'No date yet', label: c.door ? 'event details' : 'find a date', short: 'No date', href: daysHref });
+  } else if (c.days !== null && c.days < 0) {
+    // ✓ After the day: "Done", and the day it was — never a negative count.
+    out.push({ key: 'days', figure: 'Done', words: c.short ?? '', value: 'Done', label: c.short ?? 'the day has passed', short: 'Done', href: daysHref });
+  } else if (c.days !== null && /^\d/.test(c.value)) {
+    out.push({
+      key: 'days',
+      figure: n(c.days),
+      words: c.days === 1 ? 'day' : 'days',
+      value: n(c.days),
+      label: c.label,
+      short: `${n(c.days)} d`,
+      href: daysHref,
+      count: { value: c.days, format: 'int' },
+      ...(/to go$/.test(c.label) ? { turnFor: e } : {}),
+    });
+  } else out.push({ key: 'days', figure: c.value, words: /to go$/.test(c.label) ? '' : c.label, value: c.value, label: c.label, short: c.value, href: daysHref });
+  const g = control.guests;
+  if (g === 'unread') out.push({ key: 'coming', figure: null, words: 'Couldn’t read guests', value: UNREAD_VALUE, label: 'guests', short: UNREAD_VALUE, href: `/dashboard/${e}/guests`, unread: true });
+  else if (g) out.push({ key: 'coming', figure: n(g.coming), words: 'coming', value: n(g.coming), label: 'coming', short: n(g.coming), href: `/dashboard/${e}/guests?q=coming`, count: { value: g.coming, format: 'int' } });
+  const b = control.budget;
+  if (b === 'unread') out.push({ key: 'pay', figure: null, words: 'Couldn’t read the budget', value: UNREAD_VALUE, label: 'the budget', short: UNREAD_VALUE, href: budgetPageHref(e), unread: true });
+  else if (b) out.push({ key: 'pay', figure: formatPhpRounded(b.owingPhp), words: 'to pay', value: formatPhpRounded(b.owingPhp), label: 'to pay', short: formatPhpCompact(b.owingPhp), href: budgetPageHref(e), count: { value: b.owingPhp, format: 'peso' } });
+  return out;
+}
+
+/** The event's held plan as the ONE reader gives it (`readEventPlanHeld`: "Free Event" · "Event Plus" · …; null = the
+ *  read failed), and the plan screen it opens (null = none here — the iPhone app where Apple does not sell). */
+export type EventTodayPlan = { held: { key: string; name: string } | null; href: string | null };
+
+/**
+ * 📅⭐ THE PANEL'S SECOND ROW (owner 3 Dec 2026, "TODAY, PLANNED SIMPLY"): what is next on the schedule, and your plan.
+ *
+ *   · next — from the chapters Home's schedule read already holds (`readHomeSchedule` → `homeScheduleFrom`, the venue's
+ *     time zone), always true:
+ *       no chapters             → "Start your schedule";
+ *       none keeps a clock yet  → "N chapters need a time";
+ *       one is running now      → "<label> · until <end>" (on the day), labelled "on now";
+ *       one is coming           → "<label> · <time>", labelled "next on the schedule";
+ *       every one has passed    → "How the day ran".
+ *     A viewer the schedule is not read for has no fact; a failed read says "Couldn't read".
+ *   · plan — the held plan's name, "Free Event" with none paid (`FREE_EVENT_NAME`, via the one reader); never a price.
+ *
+ * Both open their planner: the Schedule Planner, the plan screen (Event services).
+ * 🔒 lib/today-glance.test.ts
+ */
+export function eventTodayPlanFacts(control: HomeControlInput, plan?: EventTodayPlan | null): EventTodayNumber[] {
+  const e = control.eventId;
+  const out: EventTodayNumber[] = [];
+  const s = control.schedule;
+  const schedHref = schedulePageHref(e);
+  const sched = (value: string, label: string, figure: string | null, words: string): EventTodayNumber => ({ key: 'next', figure, words, value, label, short: value, href: schedHref, icon: 'cal' });
+  if (s === 'unread') out.push({ ...sched(UNREAD_VALUE, 'the schedule', null, 'Couldn’t read the schedule'), unread: true });
+  else if (s) {
+    const now = s.now[0];
+    const next = s.next[0];
+    if (s.chapters === 0) out.push(sched('Start your schedule', 'schedule', null, 'Start your schedule'));
+    else if ((s.untimed ?? 0) >= s.chapters) {
+      const words = `${n(s.chapters)} ${s.chapters === 1 ? 'chapter needs' : 'chapters need'} a time`;
+      out.push(sched(words, 'schedule', null, words));
+    } else if (now) out.push(sched(now.until ? `${now.k} · until ${now.until}` : now.k, 'on now', 'Now', now.k));
+    else if (next) out.push(sched(next.clock ? `${next.k} · ${next.clock}` : next.k, 'next on the schedule', next.clock ?? null, next.k));
+    else out.push(sched('How the day ran', 'schedule', null, 'How the day ran'));
+  }
+  if (plan) {
+    const name = plan.held?.name ?? null;
+    out.push(
+      name === null
+        ? { key: 'plan', figure: null, words: 'Couldn’t read your plan', value: UNREAD_VALUE, label: 'your plan', short: UNREAD_VALUE, href: plan.href, unread: true, icon: 'plan' }
+        : { key: 'plan', figure: null, words: name, value: name, label: 'your plan', short: name, href: plan.href, icon: 'plan' },
+    );
+  }
+  return out;
 }

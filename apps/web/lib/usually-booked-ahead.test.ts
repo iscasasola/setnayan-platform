@@ -36,7 +36,6 @@ test('the clock still calls it overdue (ordering), only the words are kind', () 
 
 test('no Suppliers surface prints a day count of overdue', () => {
   for (const rel of [
-    'app/dashboard/[eventId]/vendors/_components/build-locked.tsx',
     'app/dashboard/[eventId]/vendors/_components/plan-budget-accordion.tsx',
   ]) {
     const code = src(rel);

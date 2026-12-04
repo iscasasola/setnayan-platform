@@ -2,13 +2,15 @@ import { RenewalsList } from './renewals-list';
 import Link from 'next/link';
 import { displayAccountEmail } from '@/lib/erasure/display-email';
 import { VendorCardTitle } from './vendor-card-title';
+import { CopyButton } from '@/app/_components/copy-button';
 import Image from 'next/image';
 import { Pencil, Trash2, BadgeCheck, Users, LayoutGrid } from 'lucide-react';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { displayUrlForStoredAsset } from '@/lib/uploads';
 import { displayServiceLabel, VENDOR_CATEGORIES } from '@/lib/vendors';
-import { readPersonalInvitePlanPrices } from '@/lib/personal-invite-prices.server';
+import { readPersonalInvitePlanPricesRead } from '@/lib/personal-invite-prices.server';
+import { ReadFailed } from '@/app/admin/_components/read-failed';
 import {
   VENDOR_PUBLIC_VISIBILITY_LABEL,
   isShopLive,
@@ -21,6 +23,8 @@ import { InviteVendorForm } from '@/app/admin/vendors/_components/invite-vendor-
 import { revokeAdminVendorInvite } from '@/app/admin/vendors/actions';
 import { ConsoleTable } from '@/app/admin/_components/console-table';
 import { PageMasthead } from '@/app/_components/page-masthead';
+import { PhotoMarksButton } from './photo-marks-button';
+import { countPendingRemarks, type RemarkCount } from '@/lib/supplier-photo-remark-run.server';
 
 /**
  * The three read ceilings on this surface, named once each and disclosed where
@@ -290,8 +294,11 @@ export async function VendorsSurface({
     process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.setnayan.com'
   ).replace(/\/$/, '');
   // 🎁 The personal invite's plan dropdown reads the catalogue's prices (owner 2026-10-23) — never a typed number.
-  const invitePrices = await readPersonalInvitePlanPrices();
+  // A8·D-6: a refused read is said above the form, so a plan listed with no price is not read as "no price".
+  const { prices: invitePrices, ok: invitePricesRead } = await readPersonalInvitePlanPricesRead();
   const inviteCategories = VENDOR_CATEGORIES.map((key) => ({ key, label: displayServiceLabel(key) }));
+  // 🔏 The photo-mark dry run (owner 2026-12-04) — read-only: how many supplier photos still wear an old mark.
+  const photoMarks = await countPendingRemarks().catch((e: unknown): RemarkCount => ({ ok: false, error: e instanceof Error ? e.message : String(e) }));
 
   return (
     <div>
@@ -299,7 +306,10 @@ export async function VendorsSurface({
         title="Suppliers"
       />
 
+      {invitePricesRead ? null : <ReadFailed what="the plan prices for the invite" />}
       <InviteVendorForm prices={invitePrices} categories={inviteCategories} />
+
+      {photoMarks.ok ? <PhotoMarksButton pending={photoMarks.pending} /> : <ReadFailed what="which supplier photos still wear an old mark" />}
 
       {/* New vendor requests — couples' manual-adds awaiting a vendor claim
           (owner 2026-06-09). Each is a couple-source pending invite minted by
@@ -622,7 +632,12 @@ export async function VendorsSurface({
               ) : null}
 
               <div className="space-y-0.5 text-xs text-ink/65">
-                {v.contact_email ? <p>📧 Shop contact · {v.contact_email}</p> : null}
+                {v.contact_email ? (
+                  <p className="flex flex-wrap items-center gap-2">
+                    📧 Shop contact · {v.contact_email}
+                    <CopyButton value={v.contact_email} label="Copy" />
+                  </p>
+                ) : null}
                 {v.user_id ? (
                   <p>
                     👤 Owner account ·{' '}

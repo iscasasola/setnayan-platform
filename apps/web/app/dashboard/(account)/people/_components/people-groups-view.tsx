@@ -55,6 +55,7 @@ export function PeopleGroupsView({
       <HomePinPortal>
       <div className={gs.stick} data-people-head="">
         <PeoplePinnedRow
+          who={pin.who}
           face="groups"
           view="samahan"
           options={pin.options}

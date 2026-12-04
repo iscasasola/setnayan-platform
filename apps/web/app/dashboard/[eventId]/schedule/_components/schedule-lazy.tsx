@@ -28,6 +28,8 @@ export const AddPreparationItem = dynamic(() => import(/* webpackChunkName: "mak
 export const PlanningTick = dynamic(() => import(/* webpackChunkName: "maker-schedule" */ './planning-todo-controls').then((m) => m.PlanningTick), { loading: SlotButton });
 export const TaskDateButton = dynamic(() => import(/* webpackChunkName: "maker-schedule" */ './planning-todo-controls').then((m) => m.TaskDateButton), { loading: SlotButton });
 export const PlanningFilterFrame = dynamic(() => import(/* webpackChunkName: "maker-schedule" */ './planning-todo-controls').then((m) => m.PlanningFilterFrame), { loading: SlotFill });
+// 🗓 A step's words — pressed on a desktop, the step opens beside the list (Simplest Schedule frame 7).
+export const PlanningStepDoor = dynamic(() => import(/* webpackChunkName: "maker-schedule" */ './planning-todo-controls').then((m) => m.PlanningStepDoor), { loading: SlotRows });
 // 👈 A hand-added step's row, wrapped in its swipe-left Delete (owner 2026-11-03). Its slot while loading is a row's.
 export const PrepItemSwipe = dynamic(() => import(/* webpackChunkName: "maker-schedule" */ './prep-item-controls').then((m) => m.PrepItemSwipe), { loading: SlotRows });
 // 👈 The block list's card, wrapped in its swipe-left Delete (owner 2026-11-03). Lazy like the step's row above: the

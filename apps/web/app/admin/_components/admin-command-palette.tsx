@@ -415,7 +415,7 @@ export function AdminCommandPalette({
    * short, noun-shaped queries ("papic pricing", "taxonomy", "pending"), so this
    * array IS `hits` and every index, key and Enter target is what it was.
    */
-  const askRowSelectable = showAskEscapeHatch && !(asked !== null && !asked.ok);
+  const askRowSelectable = showAskEscapeHatch && !(asked !== null && !asked.answer);
 
   const navRows = useMemo(
     () => buildNavRows(askRowSelectable, pageHits, records, rec !== null),
@@ -506,7 +506,7 @@ export function AdminCommandPalette({
   /** What pressing Enter on the ask row does, which depends on how far the
    *  assistant has got: ask it, or open what it already answered. */
   const activateAskRow = useCallback(() => {
-    if (asked?.ok) {
+    if (asked?.answer) {
       openAnswer(asked.answer);
       return;
     }
@@ -853,7 +853,7 @@ export function AdminCommandPalette({
           */}
           {showAskEscapeHatch ? (
             <div className="mx-1.5 mb-1 mt-1">
-              {asked?.ok ? (
+              {asked?.answer ? (
                 <button
                   type="button"
                   onMouseMove={() => setSel(askIndex)}
@@ -874,7 +874,7 @@ export function AdminCommandPalette({
                     </span>
                   </span>
                 </button>
-              ) : asked && !asked.ok ? (
+              ) : asked && !asked.answer ? (
                 <p className="px-2.5 py-1.5 text-[11.5px]" style={{ color: 'var(--sn-ink-500)' }}>
                   {asked.reason === 'unavailable'
                     ? 'The assistant is not switched on here.'
@@ -1007,7 +1007,7 @@ export function AdminCommandPalette({
                 Nothing matches “{q}”. Everything is also browsable under{' '}
                 <span className="whitespace-nowrap">All surfaces</span>.
               </p>
-              {asked?.ok ? (
+              {asked?.answer ? (
                 <button
                   type="button"
                   onClick={() => openAnswer(asked.answer)}
@@ -1028,7 +1028,7 @@ export function AdminCommandPalette({
                     </span>
                   )}
                 </button>
-              ) : asked && !asked.ok ? (
+              ) : asked && !asked.answer ? (
                 <p className="mt-3 text-[12px]">
                   {asked.reason === 'unavailable'
                     ? 'The assistant is not switched on here.'

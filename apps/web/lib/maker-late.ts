@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { DetailsItemKey } from '@/lib/maker-details-items';
 import type { StudioTileModel } from '@/lib/studio-tiles';
+import type { HubToolServiceTile } from '@/lib/event-hub-tools';
 import type { MakerVenuePictures } from '@/app/dashboard/[eventId]/launch/_components/maker-context';
 
 /**
@@ -20,8 +21,12 @@ export type MakerLate = {
   studio: { tiles: readonly StudioTileModel[] } | null;
   /** ⚙ "Your Event Hub" for the Hub's ⚙ Event Hub settings (`hubSettingsEditor`, open) — null: it could not be built. */
   hubSettings: ReactNode;
+  /** 📷 The event's Papic credits left, for the camera drawing's chip (`readEventPoolStatus`) — null: not read. */
+  papicCreditsLeft: number | null;
   /** An unfinished event with no place in the address opens on What's left — decided from the panels' own facts. */
   opensOnGuide: boolean;
+  /** 🧰 Hub › Tools' services (1 Dec 2026) — each tile with Today's own card; 'unread': the read failed (said); null: not offered here. */
+  hubToolServices: readonly HubToolServiceTile[] | 'unread' | null;
 };
 
 /** The panels could not be built: every one of them then SAYS so ("could not be loaded"), never a blank Maker. */
@@ -32,5 +37,7 @@ export const MAKER_LATE_UNREAD: MakerLate = {
   venuePictures: null,
   studio: null,
   hubSettings: null,
+  papicCreditsLeft: null,
   opensOnGuide: false,
+  hubToolServices: 'unread',
 };

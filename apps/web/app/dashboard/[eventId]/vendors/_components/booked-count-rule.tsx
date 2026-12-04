@@ -34,13 +34,16 @@ import {
   ruleLabels,
   ruleOfKeys,
   ruleWords,
+  servesWords,
   sheetWords,
+  type CountChapter,
   type CountGroup,
   type CountMode,
   type CountedService,
   type RosterEntry,
 } from '@/lib/supplier-count';
 import type { RoleNames } from '@/lib/role-names';
+import { formatCount } from '@/lib/format-number';
 import { saveCountRule } from '../_actions/count-rule';
 import { BookedStandInCtx } from './booked-stand-ins';
 
@@ -50,6 +53,7 @@ export function BookedCountRule({
   groups,
   roster,
   names = null,
+  chapters = [],
 }: {
   eventId: string;
   service: CountedService;
@@ -57,11 +61,14 @@ export function BookedCountRule({
   roster: readonly RosterEntry[];
   /** The couple's words for roles — "Only Bride's Crew" when they renamed her. */
   names?: RoleNames | null;
+  /** 🎉 The parts guests are asked about — a service can serve some of them (owner 30 Nov). */
+  chapters?: readonly CountChapter[];
 }) {
   const [saved, setSaved] = useState(service.rule);
   const [open, setOpen] = useState(false);
   const shown = useMemo(() => countFor(roster, saved, service.id), [roster, saved, service.id]);
-  const words = ruleWords(saved.mode, ruleLabels(saved, groups, names));
+  const served = chapters.filter((c) => (saved.chapterIds ?? []).includes(c.id)).map((c) => c.label);
+  const words = [ruleWords(saved.mode, ruleLabels(saved, groups, names)), served.length > 0 ? `serves ${servesWords(served)}` : ''].filter(Boolean).join(' · ');
   return (
     <>
       <button
@@ -93,6 +100,7 @@ export function BookedCountRule({
           groups={groups}
           roster={roster}
           names={names}
+          chapters={chapters}
           start={saved}
           onClose={() => setOpen(false)}
           onSaved={(next) => {
@@ -111,6 +119,7 @@ function CountRuleSheet({
   groups,
   roster,
   names,
+  chapters,
   start,
   onClose,
   onSaved,
@@ -120,6 +129,7 @@ function CountRuleSheet({
   groups: readonly CountGroup[];
   roster: readonly RosterEntry[];
   names: RoleNames | null;
+  chapters: readonly CountChapter[];
   start: CountedService['rule'];
   onClose: () => void;
   onSaved: (rule: CountedService['rule']) => void;
@@ -138,7 +148,7 @@ function CountRuleSheet({
   const done = () =>
     run(async () => {
       setError(null);
-      const args = { eventId, serviceId: service.id, mode, keys: mode === 'all' ? [] : keys };
+      const args = { eventId, serviceId: service.id, mode, keys: mode === 'all' ? keys.filter((k) => k.startsWith('p:')) : keys };
       const res = standIn.saveRule ? await standIn.saveRule(args) : await saveCountRule(args);
       if (res.ok) onSaved(rule);
       else setError(res.error);
@@ -158,7 +168,8 @@ function CountRuleSheet({
             onPick={(k) => {
               const m = k as CountMode;
               setMode(m);
-              if (m === 'all') setKeys([]);
+              // "Everyone attending" drops the role and group picks; the parts the service serves stay.
+              if (m === 'all') setKeys((cur) => cur.filter((k) => k.startsWith('p:')));
             }}
             dataAttr="count-rule-mode"
           />
@@ -196,6 +207,42 @@ function CountRuleSheet({
             })}
           </ul>
         )}
+        {chapters.length > 0 ? (
+          <div data-count-rule-parts="">
+            <p className="pt-3 text-[13.5px] text-ink/70">Only guests going to the parts this supplier serves. Leave all unticked for every part.</p>
+            <ul>
+              {chapters.map((p) => {
+                const key = `p:${p.id}`;
+                const on = keys.includes(key);
+                const n = roster.filter((g) => (g.c ?? []).includes(p.id)).length;
+                return (
+                  <li key={p.id}>
+                    <button
+                      type="button"
+                      className="flex w-full items-center gap-3 border-b border-ink/10 py-3 text-left"
+                      aria-pressed={on}
+                      onClick={() => flip(key)}
+                      data-count-rule-part={p.id}
+                    >
+                      <span
+                        aria-hidden
+                        className={`grid h-[22px] w-[22px] shrink-0 place-items-center rounded-md border-[1.5px] ${
+                          on ? 'border-sn-accent bg-sn-accent text-cream' : 'border-ink/25'
+                        }`}
+                      >
+                        {on ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : null}
+                      </span>
+                      <span className="min-w-0 flex-1 text-[15px] text-ink">
+                        {p.label}
+                        <small className="block text-[12.5px] text-ink/70">Part · {formatCount(n)} attending</small>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ) : null}
         <p className="mt-3 rounded-xl bg-success-50 px-4 py-3 text-[13.5px] leading-snug" role="status" data-count-rule-count={c.counted}>
           <b className="block font-medium text-ink">
             {shop} counts {c.counted}

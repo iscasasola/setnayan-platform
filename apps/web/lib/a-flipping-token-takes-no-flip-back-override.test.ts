@@ -48,6 +48,13 @@ const THIS = relative(WEB, fileURLToPath(import.meta.url));
  * cream #17160F.
  */
 const ALLOW: Record<string, { count: number; why: string }> = {
+  'app/_components/event-monogram.tsx|dark:bg-paper-deep': {
+    count: 1,
+    why:
+      'The couple\'s logo plate. The uploaded mark carries its own baked ink (usually near-black, e.g. #2C2A29). ' +
+      'Deleted, bg-cream is the dark page #121110 → that ink reads ~1.3:1 (the logo vanished in the phone ☰). With ' +
+      'dark:bg-paper-deep (the plate paper #F1F1F0, which never darkens with the page) → 12.64:1.',
+  },
   'app/dashboard/[eventId]/schedule/_components/moment-inspector.tsx|dark:text-cream': {
     count: 1,
     why:

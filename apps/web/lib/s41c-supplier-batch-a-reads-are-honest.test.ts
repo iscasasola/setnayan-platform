@@ -117,12 +117,15 @@ test('frontdoor/data.ts: both vendor_profiles reads are logged on error (searchL
   assert.ok(loadAt < loadLogAt && loadLogAt < loadReturnAt);
 });
 
-test('use-live-scene.ts: a refused public_venue_scene call is logged before the "not news" early return', () => {
+test('use-live-scene.ts: a refused scene read is logged before the "not news" early return', () => {
+  // A7-01 (final check 25 Nov): the hook asks /api/venue-scene (the page's own joins) instead of the raw RPC; a non-2xx
+  // answer and a thrown fetch are both logged before the "not news" return.
   const s = src('app/[slug]/venue/_components/use-live-scene.ts');
-  const rpcAt = indexAfter(s, "supabase.rpc('public_venue_scene'");
-  const logAt = indexAfter(s, 'logQueryError(', rpcAt);
-  const returnAt = indexAfter(s, 'if (cancelled || error || !data) return;', logAt);
-  assert.ok(rpcAt < logAt && logAt < returnAt);
+  const askAt = indexAfter(s, 'await fetch(url');
+  const logAt = indexAfter(s, 'logQueryError(', askAt);
+  const thrownLogAt = indexAfter(s, 'logQueryError(', logAt + 1);
+  const returnAt = indexAfter(s, 'if (cancelled || !data) return;', thrownLogAt);
+  assert.ok(askAt < logAt && logAt < thrownLogAt && thrownLogAt < returnAt);
 });
 
 test('admin actions.ts sites (corrections, event-types, verify): the dropped error is now logged', () => {
@@ -147,11 +150,14 @@ test('admin actions.ts sites (corrections, event-types, verify): the dropped err
 });
 
 test('dashboard launcher + story desk-actions + vendors page: kept-reason logs sit at each drop point', () => {
+  // (2 Dec 2026, simpler My Home) The launcher's `creator_chapters` count was read only by the full Events board, which
+  // is retired; Home reads no chapters now, so its drop point has nothing left to log. It must not come back unlogged.
   const launcher = src('app/(hub)/dashboard/page.tsx');
-  const chapAt = indexAfter(launcher, "from('creator_chapters')");
-  const chapLogAt = indexAfter(launcher, 'logQueryError(', chapAt);
-  const chapCatchAt = indexAfter(launcher, 'chapterCount = 0;', chapLogAt);
-  assert.ok(chapAt < chapLogAt && chapLogAt < chapCatchAt);
+  if (launcher.includes("from('creator_chapters')")) {
+    const chapAt = indexAfter(launcher, "from('creator_chapters')");
+    const chapLogAt = indexAfter(launcher, 'logQueryError(', chapAt);
+    assert.ok(chapAt < chapLogAt, 'Home reads creator_chapters again without logging the drop');
+  }
 
   const desk = src('app/dashboard/[eventId]/story/desk-actions.ts');
   const deskQueryAt = indexAfter(desk, "from('editorial_vendor_media')");

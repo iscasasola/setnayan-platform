@@ -215,8 +215,12 @@ test('6 · nothing split or dropped silently: everyone is seated or named, and t
   const act = read('app/dashboard/[eventId]/seating/actions.ts');
   assert.match(act, /changedTableIds: [^\n]*\n\s*cannotFit,\n/, 'auto arrange does not return what could not fit');
   const ed = read('app/dashboard/[eventId]/seating/_components/seating-editor.tsx');
-  assert.match(ed, /cannotFitWords\(res\.cannotFit/, 'the editor does not show what could not fit');
-  assert.match(ed, /\+ overflowNote \+ cannotFitNote/, 'the note never reaches the toast');
+  // Seat plan D (§ 4.6): a run is previewed before anything is saved, so what could not fit is SHOWN there — the
+  // preview's Not met list and its repairs (the engine's `notMet` / `cannotFit`) — never silently after the fact.
+  const preview = read('app/dashboard/[eventId]/seating/_components/seat-arrange-preview.tsx');
+  assert.match(preview, /view\.notMet\.map\(/, 'the preview does not show what could not fit');
+  assert.match(preview, /view\.cannotFit\.repairs\.map\(/, 'the preview does not say why no plan fits');
+  assert.match(ed, /autoArrangeSummary\(\{ tablesAdded: res\.tablesAdded, seated: res\.seated, unseated: res\.unseated \}\) \+ cur\.ask\.note/, 'the note never reaches the toast');
 });
 
 test('7 · wired: the VIP column + the +1 pick are read, marked in List / 2D / 3D, and set in one place each', () => {
@@ -225,7 +229,7 @@ test('7 · wired: the VIP column + the +1 pick are read, marked in List / 2D / 3
   assert.match(mig, /ADD COLUMN IF NOT EXISTS vip_plus_ones TEXT NOT NULL DEFAULT 'beside'/);
   assert.doesNotMatch(mig, /\bUPDATE\b/i, 'no backfill UPDATE (the column default is the value)');
   const seating = read('lib/seating.ts');
-  assert.match(seating, /link_group_label,is_vip'/, 'fetchTables does not read is_vip');
+  assert.match(seating, /link_group_label,is_vip,label_is_auto,table_kind,locked(?:,serpentine_sides)?'/, 'fetchTables does not read is_vip (and its table_kind)');
   assert.match(seating, /role_seating,vip_plus_ones,/, 'the floor plan does not read vip_plus_ones');
   const act = read('app/dashboard/[eventId]/seating/actions.ts');
   for (const call of act.match(/computeAutoSeat\([\s\S]*?\);/g) ?? []) {
@@ -233,14 +237,16 @@ test('7 · wired: the VIP column + the +1 pick are read, marked in List / 2D / 3
     assert.match(call, /vipPlusOnes: floorPlan\.vip_plus_ones/, `a seater ignores the host's +1 pick: ${call.slice(0, 80)}`);
   }
   const ed = read('app/dashboard/[eventId]/seating/_components/seating-editor.tsx');
-  assert.equal((ed.match(/<VipMark \/>/g) ?? []).length, 2, 'the 2D plan draws the VIP mark on both hub kinds');
-  assert.match(ed, /setTableVip\(st, k === 'vip-on'\)/, 'the 2D table ⋯ cannot mark VIP');
-  assert.match(ed, /\{vipPick\(m, 'data-seat-list-vip'\)\}/, 'the List table tools cannot mark VIP');
+  // 🪑 Seat plan § 4.7 · E: "Make it a VIP table" folded into the table's Kind (Regular · VIP · Elders · Spare).
+  assert.equal((ed.match(/<KindMark kind=\{kindOf\(t\)\} \/>/g) ?? []).length, 2, 'the 2D plan draws the kind (VIP) mark on both hub kinds');
+  assert.match(read('app/dashboard/[eventId]/seating/_components/vip-mark.tsx'), /if \(kind === 'vip'\) return <VipMark \/>;/, 'a VIP table lost its mark');
+  assert.match(ed, /else if \(kindFromRowKey\(k\)\) setTableKind\(st, kindFromRowKey\(k\)!\);/, 'the 2D table ⋯ cannot mark VIP');
+  assert.match(ed, /\{kindPick\(m, 'data-seat-list-kind'\)\}/, 'the List table tools cannot mark VIP');
   assert.equal((ed.match(/options=\{VIP_PLUS_ONE_OPTIONS\}/g) ?? []).length, 1, 'the +1 pick is not ONE dropdown');
   // 👥 Guests redesign pick 5 (20 Nov): a table is a CARD — its VIP mark sits beside its name, on the card and on the risen table.
   const seatList = read('app/dashboard/[eventId]/seating/_components/seat-list.tsx');
   assert.match(seatList, /\{u\.vip \? \(\s*<span[^>]*>\s*<VipMark \/>/, 'the List’s table card does not mark VIP');
   assert.match(seatList, /\$\{unit\.vip \? 'VIP table · ' : ''\}/, 'the risen table does not say it is a VIP table');
-  assert.match(read('app/dashboard/[eventId]/seating/lab/page.tsx'), /vip: t\.is_vip === true/, 'the 3D room is not told which tables are VIP');
+  assert.match(read('app/dashboard/[eventId]/seating/lab/_components/seating-room.tsx'), /vip: t\.is_vip === true/, 'the 3D room is not told which tables are VIP');
   assert.match(read('app/dashboard/[eventId]/seating/lab/_components/seating-lab-3d.tsx'), /\{table\.vip \? <VipTableMark \/> : null\}/, 'the 3D room does not mark VIP');
 });

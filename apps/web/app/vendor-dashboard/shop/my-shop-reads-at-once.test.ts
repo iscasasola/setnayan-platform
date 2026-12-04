@@ -87,7 +87,7 @@ test('the reads that moved with door 1 stay off My Shop', () => {
     'fetchVendorMicrosite',
     'fetchVendorIgConnection',
     'fetchReviewsForVendorWithCouple',
-    'fetchCorrectionRequests',
+    // 'fetchCorrectionRequests' came back on purpose (five tabs, 1 Dec): the face draws the /profile editor in a Sheet, and the open asks are that editor's own input.
     'fetchPendingSignupCoverageSuggestion',
     'fetchVendorServicePickerVocab',
     'readContactStamps',

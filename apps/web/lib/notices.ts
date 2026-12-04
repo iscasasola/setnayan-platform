@@ -16,9 +16,15 @@
  *   offer    Not now      after 30 days                              end of the page, one per page
  *
  * At most TWO at the top (1 live + 1 line, or 2 lines); a guest page holds ONE. Priority:
- * live → blocking to-do → news (newest first) → other to-do → asks. An ask never takes the top while anything else is
- * waiting. Whatever does not fit goes behind "N more" (the bell's "Waiting on this page" group, or a guest's
- * "For you" sheet). Nothing here pops up by itself.
+ * live → blocking to-do → news (newest first) → other to-do. Whatever does not fit goes behind "N more" (the bell's
+ * "Waiting on this page" group, or a guest's "For you" sheet).
+ *
+ * 🪟 AN ALERTS ASK FLOATS, NEVER IN THE PAGE (owner approved 3 Dec 2026, corpus
+ * `prototypes/floating_notice_card_2026-12-03/`): a registered ask (`ask: true` — "Get a notice on this phone when guests
+ * reply?", "Get an alert for every new inquiry", "Get seat & schedule alerts") leaves the top slot and the tray and takes
+ * the ONE floating spot (`float`), bottom-right on a desk, above the bottom bar on a phone. The row it was in the page
+ * pushed the list (and hid under Seats' pinned row). One card at a time: the update card, then a toast, then a question
+ * (`floatingSpotHolder`). Asks drawn in place (`InlineNotice`, #41 the Papic app) stay in place.
  */
 
 export type NoticeKind = 'news' | 'todo' | 'live' | 'offer';
@@ -104,7 +110,14 @@ export type Arranged<T extends NoticeFacts> = {
   end: T[];
   /** Behind "N more". */
   more: T[];
+  /** The alerts asks, in the order they registered: only the FIRST floats, and only while the spot is free. */
+  float: T[];
 };
+
+/** Is this an alerts ask (it floats, never in the page)? */
+export function isAsk(n: Pick<NoticeFacts, 'kind' | 'ask'>): boolean {
+  return n.kind === 'todo' && n.ask === true;
+}
 
 /**
  * Arrange the OPEN notices of one page. `hasTop` / `hasEnd` say whether the page put a slot there; a page with no
@@ -114,8 +127,9 @@ export function arrange<T extends NoticeFacts>(
   open: readonly T[],
   opts: { hasTop: boolean; hasEnd: boolean; guest?: boolean },
 ): Arranged<T> {
+  const float = open.filter(isAsk);
   const lines = open
-    .filter((n) => n.kind !== 'offer')
+    .filter((n) => n.kind !== 'offer' && !isAsk(n))
     .slice()
     .sort((a, b) => rank(a) - rank(b) || (rank(a) === 2 ? (b.at ?? 0) - (a.at ?? 0) : 0));
   const offers = open.filter((n) => n.kind === 'offer');
@@ -123,15 +137,9 @@ export function arrange<T extends NoticeFacts>(
   const max = opts.guest ? GUEST_TOP_MAX : TOP_MAX;
   const top: T[] = [];
   const more: T[] = [];
-  const othersWaiting = lines.some((n) => !(n.kind === 'todo' && n.ask));
   let liveTaken = false;
   for (const n of lines) {
-    const isAsk = n.kind === 'todo' && n.ask;
-    const fits =
-      opts.hasTop &&
-      top.length < max &&
-      !(isAsk && othersWaiting) &&
-      !(n.kind === 'live' && liveTaken);
+    const fits = opts.hasTop && top.length < max && !(n.kind === 'live' && liveTaken);
     if (fits) {
       top.push(n);
       if (n.kind === 'live') liveTaken = true;
@@ -143,7 +151,35 @@ export function arrange<T extends NoticeFacts>(
     if (opts.hasEnd && end.length === 0) end.push(o);
     else more.push(o);
   }
-  return { top, end, more };
+  return { top, end, more, float };
+}
+
+/** What is on screen (or waiting) for the ONE floating spot. */
+export type FloatingSpot = {
+  /** "Setnayan was updated" is up (in its place or lifted over a sheet). */
+  updateCard: boolean;
+  /** A toast is up. */
+  toast: boolean;
+  /** An alerts ask waits to float. */
+  question: boolean;
+  /** A sheet, a popup, the full-screen chat or a Maker covers the page — the card never rides over it. */
+  covered: boolean;
+  /** The page asked the question to wait (Seats while editing waits until Done). */
+  held: boolean;
+  /** A text box has focus — the keyboard may be up, the card never covers the composer. */
+  typing: boolean;
+};
+
+/**
+ * Who holds the ONE floating spot (owner approved 3 Dec 2026): the update card first, then a toast (it is brief; the
+ * question waits), then a question — never two at once, never a stack. A question also waits while a layer covers the
+ * page, while the page holds it, and while a text box has focus.
+ */
+export function floatingSpotHolder(s: FloatingSpot): 'update' | 'toast' | 'question' | null {
+  if (s.updateCard) return 'update';
+  if (s.toast) return 'toast';
+  if (s.question && !s.covered && !s.held && !s.typing) return 'question';
+  return null;
 }
 
 /** A key the table will take: trimmed to the column's 200 characters. */

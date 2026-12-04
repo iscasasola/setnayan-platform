@@ -102,7 +102,9 @@ for (const { side, path } of PAGES) {
 
   test(`${side} thread: each write waits for what preceded it`, () => {
     for (const call of ['markThreadRead(', 'resolveLivePax(']) {
-      const calls = [...src.matchAll(new RegExp(call.replace('(', '\\('), 'g'))];
+      /* The couple page reads the same write with its source (`resolveLivePaxWithSource`, walkthrough 3). */
+      const pattern = call === 'resolveLivePax(' ? 'resolveLivePax(?:WithSource)?\\(' : call.replace('(', '\\(');
+      const calls = [...src.matchAll(new RegExp(pattern, 'g'))];
       assert.equal(calls.length, 1, `expected exactly one ${call}…) call on the ${side} page`);
       const before = enclosingStartedBlock(src, calls[0]!.index!);
       assert.match(

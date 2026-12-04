@@ -7,7 +7,7 @@ import { formatCount } from '@/lib/format-number';
 import { missingGroups, nextKept, spotlightCount } from '@/lib/spotlight-drops';
 import { Wordmark } from './brand-marks';
 import { Celebrate } from './celebrate';
-import { freeBandFrom, ringFor, tipFor, type Bar, type Box, type Rect } from '@/lib/spotlight-geometry';
+import { freeBandFrom, ringFor, ringWhileUnlit, skipEnds, tipFor, type Bar, type Box, type Rect } from '@/lib/spotlight-geometry';
 import { markSpotlightLaterThisVisit } from '@/lib/spotlight-later';
 
 /**
@@ -320,6 +320,21 @@ export function SpotlightTour({
     }
   }, [completeAction, record, untilTicked, tourKey]);
 
+  /* ✕ SKIP CLOSES (walkthrough 4, 1 Dec 2026): skipping the Memories tour showed "You’re set 🎉 · Done" — a
+     congratulation for a tour the person just declined. Skip is recorded exactly as finishing is, and the tour simply
+     closes. The one exception is the tick-box card (owner 12 Nov, "shows until ticked"): it is the only place the tour
+     can be ticked away, so Skip still leads there (`skipEnds`, lib/spotlight-geometry.ts). */
+  const skip = useCallback(() => {
+    if (skipEnds(untilTicked) === 'card') {
+      finish();
+      return;
+    }
+    setBox(null);
+    writeProgress(tourKey, null);
+    if (record) completeAction(tourKey).catch(() => {});
+    onClose();
+  }, [completeAction, finish, onClose, record, tourKey, untilTicked]);
+
   /** The last card's button (and Escape on it): a ticked box records the tour; an unticked one waits for next visit. */
   const closeDone = useCallback(() => {
     if (untilTicked) {
@@ -442,8 +457,10 @@ export function SpotlightTour({
       const now = Date.now();
       if (missingSince.current == null) missingSince.current = now;
       /* Within the grace the ring HOLDS where it was (the next page is still arriving), so it glides on
-         from there when the element appears — across pages, as the sample's did. After it, the dim lifts. */
-      if (now - missingSince.current > GRACE_MS) setBox(null);
+         from there when the element appears — across pages, as the sample's did. After it, the dim lifts.
+         🔦 A target that IS on this page but cannot be lit (it moved, is mid-glide, sits under a sheet) never keeps
+         the old ring: that ring marks a spot the target has left (`ringWhileUnlit`, walkthrough 3 · 30 Nov). */
+      if (ringWhileUnlit(drawn(step.anchor) !== null, now - missingSince.current, GRACE_MS) === 'clear') setBox(null);
       if (now - missingSince.current > GRACE_MS) {
         // Skip ahead to a later step whose element IS on this screen.
         for (let j = iRef.current + 1; j < steps.length; j++) {
@@ -472,11 +489,29 @@ export function SpotlightTour({
   useEffect(() => {
     place();
     const t = window.setInterval(place, TICK_MS);
-    const onResize = () => place();
-    window.addEventListener('resize', onResize);
+    /* 🔦 The ring follows a page that MOVES, not only a tick later (walkthrough 3, 30 Nov: the Guests row jumped into its
+       pinned bar and the ring stayed a beat on the spot it left). A scroll, a finished glide or a changed page asks
+       again — at most once a frame. */
+    let frame = 0;
+    const soon = () => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        place();
+      });
+    };
+    window.addEventListener('resize', soon);
+    document.addEventListener('scroll', soon, { capture: true, passive: true });
+    document.addEventListener('transitionend', soon, true);
+    const moved = typeof MutationObserver === 'undefined' ? null : new MutationObserver(soon);
+    moved?.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'data-pinned'] });
     return () => {
       window.clearInterval(t);
-      window.removeEventListener('resize', onResize);
+      if (frame) window.cancelAnimationFrame(frame);
+      window.removeEventListener('resize', soon);
+      document.removeEventListener('scroll', soon, { capture: true });
+      document.removeEventListener('transitionend', soon, true);
+      moved?.disconnect();
     };
   }, [place]);
 
@@ -525,7 +560,7 @@ export function SpotlightTour({
   // Escape skips, as the old card did.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') (done ? closeDone : finish)();
+      if (e.key === 'Escape') (done ? closeDone : skip)();
     };
     const onDown = (e: KeyboardEvent) => {
       if (e.key === 'Tab' || e.key === 'Enter' || e.key === ' ') keyboardRef.current = true;
@@ -541,7 +576,7 @@ export function SpotlightTour({
       window.removeEventListener('keydown', onDown, true);
       window.removeEventListener('pointerdown', onPointer, true);
     };
-  }, [done, finish, closeDone]);
+  }, [done, skip, closeDone]);
 
   const onNext = () => {
     if (busy) return;
@@ -645,7 +680,7 @@ export function SpotlightTour({
         <p>{step.body}</p>
         {step.welcome ? null : <div className="sn-spot-hint">{step.hint ?? 'Tap it yourself — or press Next'}</div>}
         <div className="sn-spot-row">
-          <button type="button" className="sn-spot-skip" onClick={finish}>
+          <button type="button" className="sn-spot-skip" onClick={skip}>
             Skip
           </button>
           <div className="sn-spot-prog" aria-hidden>

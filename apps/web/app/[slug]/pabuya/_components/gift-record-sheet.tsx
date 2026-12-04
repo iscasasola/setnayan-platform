@@ -214,6 +214,7 @@ export default function GiftRecordSheet({
                 </span>
                 <input
                   ref={file}
+                  tabIndex={-1}
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
                   className="sr-only"

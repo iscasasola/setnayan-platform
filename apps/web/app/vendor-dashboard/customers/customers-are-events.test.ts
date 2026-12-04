@@ -13,7 +13,7 @@
  *   2. the old `?seg=people` address forwards to Events, every other param kept, BEFORE anything is drawn;
  *   3. a row is titled with the EVENT ("Indalecio & Claire · Wedding · Dec 18"); the same hosts with two events are two
  *      rows with two titles; the row's line says what the event wants, never a person's name again;
- *   4. the list is headed EVENTS, and its found line counts events;
+ *   4. the list is headed by date (five tabs, 1 Dec 2026), one row per event, and its found line counts events;
  *   5. a booked row's money is price · paid · next (owner: "the supplier's own money stays in the row's top line").
  *
  * 🪤 `globalThis.React` before the DYNAMIC import — tsconfig sets `"jsx": "preserve"`.
@@ -28,7 +28,6 @@ import { stripComments } from '@/lib/strip-comments';
 import { computeEventMoneyPositions } from '@/lib/vendor-customers';
 import type { RosterRow } from './_components/customers-roster';
 import { CUSTOMER_SEGMENTS, CUSTOMER_SEGMENT_LABEL, customersSegmentOf, oldPeopleAddressForward } from './segments';
-import { supplierPageMenuOf } from '../_components/supplier-page-menu';
 
 (globalThis as unknown as { React: unknown }).React = React;
 
@@ -37,13 +36,13 @@ const code = (...rel: string[]) => stripComments(readFileSync(join(HERE, ...rel)
 const PAGE = code('page.tsx');
 const NOW = Date.UTC(2026, 9, 29, 2);
 
-test('1 · the first section is "Events" — on the phone picker and on the bar’s page menu; no "People" left', () => {
+// ✂ The bar's page menu ▾ left (five tabs, owner 1 Dec 2026 — "Page ▾ menu: removed entirely"); the page's own picker
+// is the one place the sections are named, and it is held here.
+test('1 · the first section is "Events" — on the page’s own picker; no "People" left', () => {
   assert.equal(CUSTOMER_SEGMENTS[0], 'events');
   assert.equal(CUSTOMER_SEGMENT_LABEL[CUSTOMER_SEGMENTS[0]], 'Events');
   assert.ok(!Object.values(CUSTOMER_SEGMENT_LABEL).includes('People'), 'a Customers section is called People again');
-  const menu = supplierPageMenuOf('/vendor-dashboard/customers', null);
-  assert.deepEqual(menu?.sections?.map((s) => s.label), ['Events', 'Dates', 'Money']);
-  assert.equal(menu?.section, 'Events');
+  assert.deepEqual(CUSTOMER_SEGMENTS.map((s) => CUSTOMER_SEGMENT_LABEL[s]), ['Events', 'Dates', 'Money']);
 });
 
 test('2 · the old ?seg=people lands on Events, every other param kept — and the page forwards it before drawing', () => {
@@ -152,13 +151,16 @@ test('3 · a row is the EVENT: its whole name · kind · day; two events of the 
   }
 });
 
-test('4 · the list is headed EVENTS, and a search counts events', async () => {
+test('4 · the list is headed by DATE (five tabs), its rows are events, and a search counts events', async () => {
   const { renderToStaticMarkup } = await import('react-dom/server');
   const { EventsHeading } = await import('./_components/customers-roster');
   const head = renderToStaticMarkup(React.createElement(EventsHeading));
   assert.match(head, /data-customers-heading="events"/);
   assert.match(head, />Events</, 'the list heading does not say Events');
-  assert.match(PAGE, /between=\{\s*<>\s*<EventsHeading \/>/, 'the Events list lost its heading');
+  // 📇 FIVE TABS (owner 1 Dec 2026): the face is ONE list grouped by date (This week · <Month> · Earlier), so the one
+  // "Events" heading left it — the rows are still one per event. The heading stays for the lab only.
+  assert.doesNotMatch(PAGE, /<EventsHeading \/>/, 'a second heading sits over the date groups');
+  assert.match(PAGE, /framed=\{choice\.group === 'month'\}/, 'the face is not grouped by date');
   const found = await render([row({})], { query: 'indalecio', counts: { waiting: 0, holding: 0, talking: 0, booked: 3, finished: 0 } });
   assert.match(found, /1 of 3 events/, 'the found line counts customers, not events');
   // v113 `thumb()` (Build 2 #43d): the one Clients screen searches CLIENTS — the rows are still one per event.

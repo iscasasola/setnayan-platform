@@ -24,7 +24,7 @@ import { LabPageSpotlight } from '@/app/dev/_components/lab-page-spotlight';
 import { TOURS } from '@/lib/tours';
 import { notFound } from 'next/navigation';
 import { LabStoryMoments } from './lab-story-moments';
-import { AccountBottomNav } from '@/app/dashboard/(launcher)/_components/account-bottom-nav';
+import { LabAccountBar } from '../bar-lab/lab-bar';
 import { MemoriesChapters } from '@/app/dashboard/(account)/library/_components/memories-chapters';
 import { MemoriesThumb } from '@/app/dashboard/(account)/library/_components/memories-thumb';
 import type { Album } from '@/app/dashboard/(account)/library/_data/photos-albums';
@@ -103,6 +103,21 @@ export default async function MemoriesLabPage({
       <main className="pb-[calc(var(--sn-bottomdock-h,calc(env(safe-area-inset-bottom)+64px))+1.5rem)] lg:pb-0">
         <div className="sn-page-enter">
           <div className="mx-auto w-full max-w-7xl px-4 pb-24 pt-2 sm:px-6 lg:px-8">
+            <MemoriesThumb
+              events={[
+                { key: 'all', label: 'All events', href: href('recent', null) },
+                ...list.map((a) => ({ key: a.event.event_id, label: a.event.display_name, group: a.role === 'couple' ? 'Hosting' : 'Attended', trail: { text: formatCount(a.count), tone: 'muted' as const }, href: href('recent', a.event.event_id) })),
+              ]}
+              eventValue={picked?.event.event_id ?? 'all'}
+              show={[
+                ...LENSES.map(({ key, label }) => ({ key, label, group: 'Memories', href: href(key, null) })),
+                ...KEPT.map(({ key, label }) => ({ key, label, group: 'Also kept', href: href(key, null) })),
+              ]}
+              showValue="recent"
+              download={picked && picked.count > 0 ? '#gallery-zip' : null}
+              who="Ice Casasola"
+              count={`${formatCount(list.length)} events`}
+            />
             <div className="mx-auto w-full max-w-3xl">
               <MemoriesChapters
                 lens="recent"
@@ -118,23 +133,11 @@ export default async function MemoriesLabPage({
                 ]}
               />
             </div>
-            <MemoriesThumb
-              events={[
-                { key: 'all', label: 'All events', href: href('recent', null) },
-                ...list.map((a) => ({ key: a.event.event_id, label: a.event.display_name, group: a.role === 'couple' ? 'Hosting' : 'Attended', trail: { text: formatCount(a.count), tone: 'muted' as const }, href: href('recent', a.event.event_id) })),
-              ]}
-              eventValue={picked?.event.event_id ?? 'all'}
-              show={[
-                ...LENSES.map(({ key, label }) => ({ key, label, group: 'Memories', href: href(key, null) })),
-                ...KEPT.map(({ key, label }) => ({ key, label, group: 'Also kept', href: href(key, null) })),
-              ]}
-              showValue="recent"
-              download={picked && picked.count > 0 ? '#gallery-zip' : null}
-            />
+
           </div>
         </div>
       </main>
-      <AccountBottomNav tabs={['home', 'discover']} />
+      <LabAccountBar seg="memories" at="/dev/memories-lab" />
       {/* &spot=1 — this tab's first-visit spotlight (customer_library_v1), first run, nothing recorded. */}
       {sp.spot === '1' ? <LabPageSpotlight tourKey="customer_library_v1" script={TOURS.customer_library_v1.spotlight!} /> : null}
     </div>

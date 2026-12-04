@@ -113,16 +113,16 @@ export function defaultDeps(): PublishDeps {
       await r2Upload({ bucket: MEDIA, key, body: bytes, contentType: 'image/jpeg' });
     },
     specFor: async (vendorProfileId) => {
-      const [{ createAdminClient }, { shopMarkFacts, shopLogoBytes }, { logoCoinPng }] = await Promise.all([
+      const [{ createAdminClient }, { shopMarkFacts, shopLogoBytes }, { shopLogoMarkPng }] = await Promise.all([
         import('./supabase/admin'),
         import('./supplier-mark-spec.server'),
         import('./photo-mark-server'),
       ]);
       const facts = await shopMarkFacts(createAdminClient(), vendorProfileId);
       const logo = facts.spec.hasLogo ? await shopLogoBytes(facts.logoRef) : null;
-      const coin = logo ? await logoCoinPng(logo, facts.logoRef) : null;
-      // A verified shop whose logo cannot be read is still marked verified — with no coin, never someone else's.
-      return { spec: { ...facts.spec, hasLogo: coin !== null }, logoPng: coin };
+      const ghost = logo ? await shopLogoMarkPng(logo, facts.logoRef) : null;
+      // A verified shop whose logo cannot be read is still marked verified — with no centred logo, never someone else's.
+      return { spec: { ...facts.spec, hasLogo: ghost !== null }, logoPng: ghost };
     },
     mark: async (bytes, spec, logoPng) => {
       const { markPhotoBytes } = await import('./photo-mark-server');

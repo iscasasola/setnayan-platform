@@ -4,7 +4,7 @@
  * Owner rules (17 Nov, via the controller — "nothing hard-coded", "no per-component overrides"; audit #7901 items 3–5):
  *   1. `supplier-look.css` holds token declarations ONLY — every declaration in every rule is a `--custom-property`.
  *   2. Every literal colour sits on a token line.
- *   3. The tiles, washes and pills are the drawing's #DCE6F2.
+ *   3. The tiles, washes and pills are Luminous Blue Hour's 3rd colour #D9E6FF (2027; was the drawing's #DCE6F2).
  *   4. ADMIN › COLOURS CANNOT LEAK IN. A saved set (`appColoursToCss`) writes its tokens at `html:not(.dark)` (0,1,1);
  *      the supplier scope is (0,2,1) and declares EVERY key that set writes — read from `appColourTokens` itself, so a
  *      new admin token fails here until the supplier scope holds it. Keys the blue look does not recolour sit at the code
@@ -57,12 +57,13 @@ test('every literal colour is a token definition', () => {
   assert.deepEqual(typed, [], 'a colour is typed outside a token');
 });
 
-test('the tiles, washes and pills are the drawing\'s #DCE6F2', () => {
-  assert.equal(valueOf('--accent-soft'), '#dce6f2');
-  assert.equal(valueOf('--surface-soft'), '#dce6f2');
+test('the tiles, washes and pills are the 3rd colour #D9E6FF', () => {
+  // 2027 (owner 2 Dec 2026): the frame accents are Luminous Blue Hour's 3rd colour #D9E6FF (was #DCE6F2)
+  assert.equal(valueOf('--accent-soft'), '#d9e6ff');
+  assert.equal(valueOf('--surface-soft'), '#d9e6ff');
   const fd = blocks(CSS).find((b) => b.sel === 'html:not(.dark):has([data-supplier-look]) .fd')?.body ?? '';
-  assert.match(fd, /--fd-wash:\s*#dce6f2/);
-  assert.match(fd, /--fd-chip:\s*#dce6f2/);
+  assert.match(fd, /--fd-wash:\s*#d9e6ff/);
+  assert.match(fd, /--fd-chip:\s*#d9e6ff/);
 });
 
 test('a saved Admin › Colours set cannot show through on a supplier page', () => {
@@ -91,14 +92,14 @@ test('a saved Admin › Colours set cannot show through on a supplier page', () 
     if (BLUE.has(k)) continue;
     assert.equal(valueOf(k), UNSET.has(k) ? 'initial' : def[k], `${k} drifted from its default`);
   }
-  assert.equal(valueOf('--sn-accent'), '34 114 230', 'the toggle is not the blue');
+  assert.equal(valueOf('--sn-accent'), '31 95 214', 'the toggle is not the blue');
   assert.equal(valueOf('--sn-on-band'), '255 255 255', 'the blue band’s words are not white (ink on the blue is ~3.2:1)');
 });
 
 test('the clean warm look’s new tokens (#7888) are re-pointed to the drawing — the supplier side never goes warm', () => {
   // The secondary button is the drawing's blue ghost with ink words, no outline (`.btn`: --ghost #E8F0FA).
   assert.equal(valueOf('--sn-btn-secondary-bg'), 'var(--m-paper-2)');
-  assert.equal(valueOf('--m-paper-2'), '#e8f0fa');
+  assert.equal(valueOf('--m-paper-2'), '#d9e6ff'); // 2027: the ghost is the 3rd colour too (was #E8F0FA)
   assert.equal(valueOf('--sn-btn-secondary-bg-hover'), 'var(--surface-soft)');
   assert.equal(valueOf('--sn-btn-secondary-border'), 'transparent');
   assert.equal(valueOf('--sn-btn-secondary-fg'), 'var(--color-ink)');

@@ -140,7 +140,7 @@ test('6 · away is Move on the Spring, back is Quick on Settle — the bar, the 
     ['app/dashboard/[eventId]/_components/home-cover-band.tsx', `top_${PAIR.replace(' ', '_')}`],
     ['app/dashboard/[eventId]/guests/_components/guests-screen.module.css', `transition: top ${PAIR};`],
     ['app/dashboard/[eventId]/vendors/_components/services-takeover.tsx', `transition:top ${PAIR},`],
-    ['app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx', `transition:top ${PAIR}}`],
+    // owner 3 Dec: retire the old bench — its pinned category heads went with it; My list pins no top head.
   ] as const) {
     assert.ok(readFileSync(join(WEB, file), 'utf8').includes(has), `${file}: a pinned head no longer moves at the bar's speed — it will lag or lead the bar`);
   }

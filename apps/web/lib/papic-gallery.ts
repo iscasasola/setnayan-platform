@@ -167,7 +167,10 @@ export async function fetchPapicGallery(
   const compressedOnly = opts.compressedOnly === true;
   const includeHeld = compressedOnly && opts.includeHeld === true;
 
-  const [seatRes, guestRes, vendorRes] = await Promise.all([
+  /* ⚡ ONE ROUND TRIP, NOT THREE (Memories speed pass, 2 Dec 2026): the hidden-suppliers read and the tags read ask
+     nothing of the capture rows, so they ride in the same Promise.all instead of waiting their turn after it. Same
+     queries, same error handling below — only the order of waiting changed. */
+  const [seatRes, guestRes, vendorRes, hiddenVendorRes, tagsRes] = await Promise.all([
     supabase
       .from('papic_photos')
       .select(
@@ -200,6 +203,20 @@ export async function fetchPapicGallery(
       .eq('event_id', eventId)
       .order('captured_at', { ascending: false })
       .limit(GALLERY_LIMIT),
+    supabase
+      .from('event_vendors')
+      .select('linked_vendor_profile_id')
+      .eq('event_id', eventId)
+      .eq('papic_captures_hidden', true)
+      .not('linked_vendor_profile_id', 'is', null),
+    // Tags — best-effort (read in the block below): a refusal or a throw leaves every photo untagged.
+    Promise.resolve(
+      supabase
+        .from('photo_tags')
+        .select('source_table, source_id, source')
+        .eq('event_id', eventId)
+        .is('removed_at', null), // a guest's "not me" tombstone stops colouring the dot
+    ).catch(() => ({ data: null })),
   ]);
 
   // Which suppliers has the couple taken out of their own gallery? One read,
@@ -210,12 +227,7 @@ export async function fetchPapicGallery(
   // query stumbled. This flag only ever REMOVES, so failing to apply it shows
   // too much rather than too little, and the couple can see that and retry.
   // A privacy flag that could EXPOSE something would need the other direction.
-  const { data: hiddenVendorRows, error: hiddenVendorError } = await supabase
-    .from('event_vendors')
-    .select('linked_vendor_profile_id')
-    .eq('event_id', eventId)
-    .eq('papic_captures_hidden', true)
-    .not('linked_vendor_profile_id', 'is', null);
+  const { data: hiddenVendorRows, error: hiddenVendorError } = hiddenVendorRes;
   const hiddenVendorIds = new Set(
     (hiddenVendorRows ?? [])
       .map((r) => (r as { linked_vendor_profile_id: string | null }).linked_vendor_profile_id)
@@ -271,11 +283,7 @@ export async function fetchPapicGallery(
   // simply shows as untagged (still delivered).
   const tagSourceByKey = new Map<string, string>();
   try {
-    const { data: tags } = await supabase
-      .from('photo_tags')
-      .select('source_table, source_id, source')
-      .eq('event_id', eventId)
-      .is('removed_at', null); // a guest's "not me" tombstone stops colouring the dot
+    const tags = tagsRes.data as { source_table: unknown; source_id: unknown; source: unknown }[] | null;
     for (const t of tags ?? []) {
       const key = `${t.source_table as string}:${t.source_id as string}`;
       const existing = tagSourceByKey.get(key);
@@ -311,6 +319,21 @@ export async function fetchPapicGallery(
   //
   // Resolved ONCE for the whole page, from the ids on rows this RLS-bound read
   // has already been allowed to see — never per tile, and never widening.
+  //
+  // ⚡ The shop names (below) need only the supplier rows, so they are asked NOW, beside the seat → name chain, and
+  // awaited where they are used (Memories speed pass, 2 Dec 2026). `Promise.resolve` starts the query — a Supabase
+  // builder does nothing until it is awaited.
+  const vendorIdsForCredit = ids(
+    visibleVendor.map((r) => (r as { vendor_profile_id?: string }).vendor_profile_id ?? null),
+  );
+  const vendorNamesRead = vendorIdsForCredit.length
+    ? Promise.resolve(
+        supabase
+          .from('vendor_profiles')
+          .select('vendor_profile_id, business_name')
+          .in('vendor_profile_id', vendorIdsForCredit),
+      )
+    : Promise.resolve({ data: [] as { vendor_profile_id: string; business_name: string | null }[] });
   const seatIds = ids(visibleSeat.map((r) => r.paparazzi_seat_id as string | null));
   const { data: seatRowsForCredit } = seatIds.length
     ? await supabase
@@ -341,15 +364,7 @@ export async function fetchPapicGallery(
   // A supplier's captures are credited to the SHOP, not to a person: the couple
   // hired the business, and the individual behind the camera is the vendor's
   // staff, not somebody in the samahan.
-  const vendorIdsForCredit = ids(
-    visibleVendor.map((r) => (r as { vendor_profile_id?: string }).vendor_profile_id ?? null),
-  );
-  const { data: vendorNameRows } = vendorIdsForCredit.length
-    ? await supabase
-        .from('vendor_profiles')
-        .select('vendor_profile_id, business_name')
-        .in('vendor_profile_id', vendorIdsForCredit)
-    : { data: [] as { vendor_profile_id: string; business_name: string | null }[] };
+  const { data: vendorNameRows } = await vendorNamesRead;
   const vendorNameById = new Map(
     (vendorNameRows ?? [])
       .filter((r) => typeof r.business_name === 'string' && (r.business_name as string).trim())

@@ -3,6 +3,7 @@
 // legacy route is now a redirect (or, for pricing/settings, the studio shell).
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { TemplateFail, TemplateSection } from '@/app/_components/template-rows';
+import { ReadFailed } from '@/app/admin/_components/read-failed';
 import { actionButtonClass } from '@/components/action-button-class';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
@@ -128,17 +129,17 @@ const VENDOR_OFFERING_LABEL: Record<VendorOfferingType, string> = {
   subscription_monthly: 'Subscription · monthly',
   subscription_annual: 'Subscription · annual',
   token_pack: 'Token pack',
-  branch: 'Add-on · +1 branch (Supplier Ultra)',
-  seat: 'Add-on · +1 team seat (Supplier Ultra)',
+  branch: 'Add-on · +1 branch (Ultra)',
+  seat: 'Add-on · +1 team seat (Ultra)',
   custom_addon: 'Custom plan part',
   vendor_addon_recurring: 'Add-on · every 4 weeks',
   vendor_addon_per_event: 'Add-on · per event',
   vendor_addon_metered: 'Add-on · per use',
   // Ultra add-ons, owner 2026-11-06 ("ULTRA ADD-ON PRICES").
-  category: 'Add-on · +1 category (Supplier Ultra)',
-  service_card: 'Add-on · +1 service card (Supplier Ultra)',
-  waitlist: 'Add-on · +1 wait list (Supplier Ultra)',
-  booking_per_date: 'Add-on · +1 booking per date (Supplier Ultra)',
+  category: 'Add-on · +1 category (Ultra)',
+  service_card: 'Add-on · +1 service card (Ultra)',
+  waitlist: 'Add-on · +1 wait list (Ultra)',
+  booking_per_date: 'Add-on · +1 booking per date (Ultra)',
 };
 
 export async function PricingSurface(_props: Props) {
@@ -146,7 +147,7 @@ export async function PricingSurface(_props: Props) {
 
   const admin = createAdminClient();
 
-  const [retailRes, bundleRes, vendorRes, settingsRes, poolRes, formulaRes] = await Promise.all([
+  const [retailRes, bundleRes, vendorRes, settingsRes, formulaRes] = await Promise.all([
     admin
       .from('platform_retail_catalog_v2')
       .select(
@@ -175,18 +176,6 @@ export async function PricingSurface(_props: Props) {
       )
       .eq('id', 1)
       .maybeSingle(),
-    /*
-      WHAT EVERY CELEBRATION IS GIVEN BEFORE ANYBODY BUYS ANYTHING.
-      Owner 2026-08-29 asked for a cell showing it. It is a real, live figure —
-      50 in production, and five events carry a grant of exactly that — and until
-      now NOTHING under `app/` read this column, so no screen could show it and
-      only a migration could move it.
-    */
-    admin
-      .from('papic_event_pool_config')
-      .select('free_grant_points')
-      .eq('config_key', 'default')
-      .maybeSingle(),
     // 🧮 The 2026-11-21 price formula — its OWN read, so a failure here hides only the formula
     // suggestions and never the sign-up discount or booking-fee figures above.
     // 🔒 Admin-only numbers (our markup): the one row of `pricing_formula_settings`, a service-role-only
@@ -199,9 +188,6 @@ export async function PricingSurface(_props: Props) {
   ]);
 
   if (retailRes.error) logQueryError('AdminPricingPage (retail)', retailRes.error);
-  // ⚠ Supabase RESOLVES with `{ error }`. Unchecked, a refused read would render
-  // as a confident number that is not what the product actually gives away.
-  if (poolRes.error) logQueryError('AdminPricingPage (papic pool config)', poolRes.error);
   if (bundleRes.error) logQueryError('AdminPricingPage (bundle)', bundleRes.error);
   if (vendorRes.error) logQueryError('AdminPricingPage (vendor)', vendorRes.error);
   if (settingsRes.error) logQueryError('AdminPricingPage (settings)', settingsRes.error);
@@ -369,15 +355,6 @@ export async function PricingSurface(_props: Props) {
     .filter((r) => r.is_active)
     .map((r) => [r.service_code, r.title]);
 
-  // Null on a read error OR a nonsense value — the cell then says it could not
-  // be read rather than printing a figure nobody can stand behind.
-  const rawFreeCredits = poolRes.error
-    ? null
-    : (poolRes.data as { free_grant_points?: number | string | null } | null)?.free_grant_points;
-  const freeCreditsPerEvent =
-    rawFreeCredits != null && Number.isFinite(Number(rawFreeCredits))
-      ? Number(rawFreeCredits)
-      : null;
 
   return (
     <div>
@@ -405,12 +382,17 @@ export async function PricingSurface(_props: Props) {
         />
       )}
 
-      <PriceCatalogBrowser
-        rows={rows}
-        retailTitlesForReplacement={retailTitlesForReplacement}
-        freeCreditsPerEvent={freeCreditsPerEvent}
-        formula={formula}
-      />
+      {/* A8·B-8: under a failed catalogue read the browser is not mounted — its empty lines ("Nothing is switched
+          off.", "No price on sale has a cost yet.") and its counts would describe rows that failed to load. */}
+      {retailRes.error || bundleRes.error || vendorRes.error ? null : (
+        <PriceCatalogBrowser
+          rows={rows}
+          retailTitlesForReplacement={retailTitlesForReplacement}
+          // 🎁 The free first-event Papic grant is gone (owner 16 Nov 2026); nothing is read or shown for it.
+          freeCreditsPerEvent={null}
+          formula={formula}
+        />
+      )}
 
       {/*
         ⚖ 2026-10-02 (owner d18): the SET-UP DISCOUNT IS BACK as the ONE
@@ -460,6 +442,11 @@ export async function PricingSurface(_props: Props) {
         tip="What a supplier pays Setnayan for an introduction that turns into a booking. Owner-set: the rate below the threshold, the threshold itself, and the rate above it. The minimum is fixed; the lock, the every-Nth free booking fee and the new-client free window are shown under the form. Charged to the supplier when Setnayan introduces them to a couple — never to the couple, and never a commission. The couple pays the supplier directly."
         data="booking-fee"
       >
+        {/* A8·B-4: an unread settings row is "Couldn't read", with no Save — the code schedule is never shown as the
+            live one, and a save could write it over the real numbers. */}
+        {settingsRes.error ? (
+          <ReadFailed what="the booking fee settings, so they can’t be changed until they load" />
+        ) : (
         <BookingFeeForm
           action={saveBookingFeeSchedule}
           ratePct={bookingFee.ratePct}
@@ -472,6 +459,7 @@ export async function PricingSurface(_props: Props) {
           isFromDb={bookingFee.isFromDb}
           enabled={isBookingFeeEnabled()}
         />
+        )}
       </TemplateSection>
 
       <TemplateSection

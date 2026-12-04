@@ -19,6 +19,7 @@ import {
 } from '@/lib/vendor-photo-challenge';
 
 import { requireAdmin } from '@/lib/admin/require-admin';
+import { vendorProfileKey } from '@/lib/vendor-profile-key';
 import { PLAN_PERIOD, oneCalendarMonthOnMs } from '@/lib/vendor-plan-change-words';
 import { logQueryError } from '@/lib/supabase/error-detect';
 export const metadata = {
@@ -54,7 +55,10 @@ export default async function AdminVendorPlanPage({
   searchParams,
 }: Props) {
   await requireAdmin();
-  const { vendorProfileId } = await params;
+  const { vendorProfileId: rawId } = await params;
+  // A public id or a slug reaches the right shop; any other text is "not found" — never a refused uuid query.
+  const key = vendorProfileKey(rawId);
+  if (!key) notFound();
   const search = await searchParams;
 
   // Admin-only gate — bounce non-admins before any DB read.
@@ -77,9 +81,11 @@ export default async function AdminVendorPlanPage({
     .select(
       'vendor_profile_id, public_id, user_id, business_name, location_city, is_published, tier_state, tier_expires_at, papic_challenge_expires_at',
     )
-    .eq('vendor_profile_id', vendorProfileId)
+    .eq(key.column, key.value)
     .maybeSingle();
   if (!vendor) notFound();
+  if (key.column !== 'vendor_profile_id') redirect(`/admin/vendors/${vendor.vendor_profile_id}/plan`);
+  const vendorProfileId = key.value;
   const currentTier = asVendorTier(
     (vendor as { tier_state?: string | null }).tier_state,
   );
@@ -235,7 +241,6 @@ export default async function AdminVendorPlanPage({
               type="text"
               id="reason"
               name="reason"
-              placeholder="e.g. Confirmed GCash payment off-platform, receipt on file"
               className="w-full max-w-md rounded-md border border-ink/15 bg-paper px-3 py-2 text-sm"
             />
           </div>
@@ -343,7 +348,6 @@ export default async function AdminVendorPlanPage({
               type="text"
               id="sku_reason"
               name="reason"
-              placeholder="e.g. Founding cohort perk — verified before Oct 15"
               className="w-full max-w-md rounded-md border border-ink/15 bg-paper px-3 py-2 text-sm"
             />
           </div>

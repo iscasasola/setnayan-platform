@@ -5,14 +5,14 @@
  *   · ONE list (`REVEAL_LOOK_OPTIONS`): the classic's seven flap shapes, the gatefold's lilies + six panels, the satin +
  *     six fabrics, the gift box's six linings, nine floors and eight arrangements. The first of each is the reveal as it
  *     already plays, stored as nothing.
- *   · Both choosers read that list (the Maker's Reveal step and the Save the Date's Step 5), and the guest page and the
- *     previews hand the picks to the scene.
+ *   · The one chooser (the Maker's designs row) reads that list, and the guest page and the previews hand the picks to
+ *     the scene. Save the Date has no second reveal picker (`lib/save-the-date-has-no-second-reveal-picker.test.ts`).
  *   · Every choice is drawn by its scene: none falls through to another's picture.
  *   · The classic's flap is 1.34× the screen wide, so no shape ever shows an upright side.
  *   · A couple without Event Pro cannot change a design (`REVEAL_ONLY_EFFECT_KEYS`).
  *
- * Sabotage check (run once by hand): drop 'deckle' from the envelope's outline → red; read `REVEAL_LOOK_OPTIONS` in the
- * Maker but not in Step 5 → red; set FLAP_BL to 1 → red.
+ * Sabotage check (run once by hand): drop 'deckle' from the envelope's outline → red; stop reading `revealLookKnobsFor` in the
+ * Maker's designs row → red; set FLAP_BL to 1 → red.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -52,14 +52,12 @@ test('💾 a pick is stored sparse: the default as nothing, junk dropped, a real
   assert.match(read('lib/reveal-access.ts'), /REVEAL_ONLY_EFFECT_KEYS = \[[^\]]*'looks'/, 'a couple without Event Pro can change a design');
 });
 
-test('🧭 both choosers read the one list, and every surface hands the picks to the scene', () => {
+test('🧭 the one chooser reads the one list, and every surface hands the picks to the scene', () => {
   assert.match(read('app/dashboard/[eventId]/launch/_components/maker-reveal.tsx'), /<RevealDesignsRow picked=\{picked\} effects=\{effects\} onEffects=\{setEffects\} \/>/, 'the Maker does not offer the designs');
   const row = read('app/dashboard/[eventId]/launch/_components/stage-panel/reveal-designs-row.tsx');
   assert.match(row, /const knobs = revealLookKnobsFor\(picked\);/, 'the Maker\'s designs row does not read the one list');
+  assert.match(row, /revealLooksFull\(effects\.looks\)/, 'the Maker\'s designs row does not show the current pick');
   assert.match(row, /onPick=\{\(v\) => onEffects\(withRevealLook\(effects, k\.key, v\)\)\}/, 'a Maker pick is not kept');
-  const std = read('app/dashboard/[eventId]/_components/reveal-preview-card.tsx');
-  assert.match(std, /revealLookKnobsFor\(previewing\)/, 'Step 5 does not offer the designs');
-  assert.match(read('app/dashboard/[eventId]/studio/save-the-date/_components/StdBuilderClient.tsx'), /withRevealLook\(e, key, value\)/, 'a Step 5 pick is not kept');
   assert.match(read(`${R}/reveal-overlay.tsx`), /looks=\{eventEffects\?\.looks\}/, 'the guest page does not pass the designs');
   assert.match(read('app/dashboard/[eventId]/_components/reveal-preview.tsx'), /looks=\{effects\?\.looks\}/, 'the preview does not pass the designs');
   assert.match(read(`${R}/scene-reveal.tsx`), /looks: revealLooksFull\(cb\.current\.looks\)/, 'the stage does not hand the designs to the scene');

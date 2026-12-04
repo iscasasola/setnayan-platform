@@ -196,6 +196,8 @@ export const GUEST_CARD_ERROR_COPY: Record<string, string> = {
   unlink_failed: 'The account could not be unlinked just now — nothing was changed. Please try again.',
   // The card's Table dropdown (updateGuest › syncCardTable).
   seat_failed: 'The table could not be changed just now — the rest was saved. Please try again.',
+  // 🔒 #17: the seat is locked in the seat plan (the words are `SEAT_LOCKED_WORDS`, lib/seat-list-drop.ts).
+  seat_locked: 'Locked · Unlock to move',
   // ⋯ › New QR (releaseGuestClaim › newGuestQr).
   new_qr_failed: 'A new QR could not be made just now — the old one still works. Please try again.',
   new_qr_rate_limited: 'This QR was already replaced 3 times in the last 24 hours — try again later.',
@@ -751,7 +753,6 @@ export function GuestCardBody({
                   id="display_name"
                   label="Shown as (optional)"
                   defaultValue={typedName.display_name}
-                  placeholder="e.g. Tito Boy & Tita Cora"
                 />
               </>
             )}
@@ -1156,7 +1157,6 @@ export function GuestCardBody({
               maxLength={HOST_NOTE_MAX}
               label="Note for them · they see it"
               defaultValue={guest.host_note_for_guest ?? ''}
-              placeholder="e.g. We saved you a seat beside Lola — she can’t wait to see you."
               about={`${callName} sees this on their invitation, under their role. No other guest does.`}
             />
             <K.Field
@@ -1164,7 +1164,6 @@ export function GuestCardBody({
               long
               label="Private note · only you"
               defaultValue={guest.notes ?? ''}
-              placeholder="e.g. Tito’s driver drops him at the side gate"
               about={`Only you and your co-hosts see this. ${callName} never sees it.`}
             />
             {/* Said out loud (behind the row's ⓘ), because until 2026-08-06 it was the opposite of true. */}
@@ -1234,14 +1233,12 @@ export function GuestCardBody({
             § 3, "Yes, build it" 20 Nov 2026: *"Rare and heavy things sit under More: Not counted for, Passed away, Reset or
             delete"* — each with its ⓘ). Moved, not re-made: every control below is the shipped one, and the two that post
             with the card still do, by `form=` (a closed fold is out of reach, never out of the form). 🕯 It opens by itself
-            for a guest who passed away — the switch that brings them back is the first thing there. ══ */}
+            for a guest who passed away — the switch that brings them back is the first thing there.
+            🤫 NOTHING on its right (owner, 29 Nov 2026, C12a): no "Not counted · Passed away · Delete", no "Can't be removed".
+            The row is a door, not a list of what is behind it. Held by `the-guest-card-is-the-20-nov-card.test.ts` (test 4). ══ */}
         <K.Fold
           summary="More"
-          value={
-            isCouple
-              ? 'Can’t be removed'
-              : [guest.passed_away ? null : 'Not counted', 'Passed away', DeleteControl ? (seatWithNoName ? 'Release seat' : 'Delete') : null].filter(Boolean).join(' · ')
-          }
+          value=""
           open={away}
           last
         >

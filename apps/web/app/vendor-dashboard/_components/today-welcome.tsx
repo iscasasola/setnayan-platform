@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { routes } from '@/lib/routes';
 import { BadgeCheck, Check, ChevronRight, ImagePlus, Info, PenLine, Users } from 'lucide-react';
 
 import { SubmitButton } from '@/app/_components/submit-button';
@@ -84,7 +85,7 @@ export function TodayWelcome({
           <Info aria-hidden className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} />
           <span>
             {FIRST_CARD_EDIT_UNREAD_LINE}{' '}
-            <Link href="/vendor-dashboard/services" className="font-medium text-mulberry underline-offset-2 hover:underline">
+            <Link href={routes.vendorDashboard.services()} className="font-medium text-mulberry underline-offset-2 hover:underline">
               Open your cards
             </Link>
           </span>
@@ -118,7 +119,7 @@ export function TodayWelcome({
                 card.id
                   ? `/vendor-dashboard/services/${card.id}`
                   : card.why === 'made-unread'
-                    ? '/vendor-dashboard/services'
+                    ? routes.vendorDashboard.services()
                     : `/vendor-dashboard/services/new/${encodeURIComponent(card.category)}`
               }
               className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-ink hover:bg-ink/5"
@@ -145,7 +146,7 @@ export function TodayWelcome({
             {FIRST_CARD_CARRY_LINE[cardState]}
             {firstCardWhySentence(cardNote?.why) ? ` ${firstCardWhySentence(cardNote?.why)}` : null}{' '}
             <Link
-              href={cardNote?.id ? `/vendor-dashboard/services/${cardNote.id}` : '/vendor-dashboard/services'}
+              href={cardNote?.id ? `/vendor-dashboard/services/${cardNote.id}` : routes.vendorDashboard.services()}
               className="font-medium text-mulberry underline-offset-2 hover:underline"
               data-today-welcome-card-open=""
             >
@@ -159,7 +160,7 @@ export function TodayWelcome({
           <Info aria-hidden className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} />
           <span>
             {FIRST_CARD_DRAFTS_LINE}{' '}
-            <Link href="/vendor-dashboard/services" className="font-medium text-mulberry underline-offset-2 hover:underline">
+            <Link href={routes.vendorDashboard.services()} className="font-medium text-mulberry underline-offset-2 hover:underline">
               Open your cards
             </Link>
           </span>

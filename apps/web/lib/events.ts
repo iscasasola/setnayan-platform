@@ -5,6 +5,7 @@ import {
   logQueryError,
 } from '@/lib/supabase/error-detect';
 import { anInvitationStillOnTheList } from '@/lib/event-board';
+import { BOOKED_EVENT_VENDOR_STATUSES, isBookedStatus } from '@/lib/booked-status';
 import { isTransientReadError, schemaBlipError, withSchemaRetry } from '@/lib/read-retry';
 
 export type EventRow = {
@@ -233,6 +234,25 @@ const readPersonalShelves = cache(async (
   if (error) return { events: [], error, status: status ?? null };
   return { events: shapeUserEvents(data), error: null, status: status ?? null };
 });
+
+/**
+ * 🏠 THE EVENTS ON YOUR HOME — every event My Home's Yours list holds: the ones you host (`couple`), help with
+ * (`coordinator`) or are invited to (`guest`). The SAME cached read the Yours list is built from (`readPersonalShelves`,
+ * via `fetchUserEventsOrReconnect` for each of the three), so it costs nothing extra on a render that already read it,
+ * and two pages can never disagree about which events are yours.
+ *
+ * Discover reads it to leave those events out (owner 2 Dec 2026, DECISION_LOG "DISCOVER IS 'EVERYTHING ELSE'"):
+ * Discover never repeats what Home shows. A refused read is `{ ok: false }` — never an empty set, which would let
+ * your own events back onto Discover. 🔒 `lib/discover-is-everything-else.test.ts`.
+ */
+export async function readYoursEventIds(
+  supabase: SupabaseClient,
+  userId: string,
+): Promise<{ ok: true; ids: ReadonlySet<string> } | { ok: false }> {
+  const { events, error } = await readPersonalShelves(supabase, userId);
+  if (error) return { ok: false };
+  return { ok: true, ids: new Set(events.map((e) => e.event_id)) };
+}
 
 function buildUserEventsQuery(
   supabase: SupabaseClient,
@@ -730,12 +750,7 @@ export function eventDateRefusal(
  * actual booking commitment that would be disrupted by a unilateral
  * change, so the edit flips to support-mediated negotiation per § 10.1.
  */
-export const CONFIRMED_VENDOR_STATUSES = [
-  'contracted',
-  'deposit_paid',
-  'delivered',
-  'complete',
-] as const;
+export const CONFIRMED_VENDOR_STATUSES = BOOKED_EVENT_VENDOR_STATUSES; // C2: the one set, `lib/booked-status.ts`
 
 export type ConfirmedVendorStatus = (typeof CONFIRMED_VENDOR_STATUSES)[number];
 
@@ -818,15 +833,14 @@ export async function resolveReceptionAnchor(
       updated_at: string | null;
     };
     const rows = picks as Pick[];
-    const confirmed = new Set<string>(CONFIRMED_VENDOR_STATUSES as unknown as string[]);
 
     // Ordered candidates: locked first (most-recent lock), then considering
     // (oldest first — stable anchor while the couple is still exploring).
     const locked = rows
-      .filter((r) => r.status != null && confirmed.has(r.status))
+      .filter((r) => isBookedStatus(r.status))
       .sort((a, b) => (b.updated_at ?? '').localeCompare(a.updated_at ?? ''));
     const considering = rows
-      .filter((r) => !(r.status != null && confirmed.has(r.status)))
+      .filter((r) => !(isBookedStatus(r.status)))
       .sort((a, b) => (a.created_at ?? '').localeCompare(b.created_at ?? ''));
     const ordered: Array<{ pick: Pick; source: 'locked' | 'considering' }> = [
       ...locked.map((pick) => ({ pick, source: 'locked' as const })),

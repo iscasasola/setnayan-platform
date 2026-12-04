@@ -382,12 +382,17 @@ test('3 · GATE ON — Buy more on the Papic page is Apple\'s sheet; GATE OFF �
 
 test('4 · in the app the controller opens only for an owned Live Watch, reads no web price, and exits Home', () => {
   const src = code(CONTROLLER);
-  assert.match(src, /const appleIap = \(await getIapGate\(\)\)\.iap;/);
+  // The turn-away is decided by the controller's gate — awaited by its layout BEFORE streaming, and by the page before
+  // anything is drawn — so a not-owned event never reaches the unlock surfaces in the app.
+  const gate = code(CONTROLLER.replace(/page\.tsx$/, 'gate.tsx'));
+  assert.match(gate, /const appleIap = \(await getIapGate\(\)\)\.iap;/);
+  const window = gate.indexOf('const broadcastWindow = appleIap ? await resolveBroadcastWindow(');
+  const turnAway = gate.indexOf('if (appleIap && !broadcastWindow?.multiCam) redirect(`/dashboard/${eventId}`);');
+  assert.ok(window > 0 && turnAway > window, 'the app does not turn a not-owned event away before it is drawn');
+  const asked = src.indexOf('await gateControlRoom(eventId)');
+  assert.ok(asked > 0 && asked < src.indexOf('const lock = liveStudioControlLock('), 'the page draws before asking its gate');
+  assert.match(src, /const \{ supabase, user, event, appleIap \} = gate;/);
   assert.match(src, /const sku = appleIap \? null : await formatV2Sku\(LIVE_STUDIO_SKU\)/, 'the app reads the web price');
-  const owned = src.indexOf('const owned = broadcastWindow.multiCam;');
-  const turnAway = src.indexOf('if (appleIap && !owned) redirect(`/dashboard/${eventId}`);');
-  const lock = src.indexOf('const lock = liveStudioControlLock(');
-  assert.ok(owned > 0 && turnAway > owned && lock > turnAway, 'a not-owned event reaches the unlock surfaces in the app');
   assert.match(src, /const exitHref = appleIap \? `\/dashboard\/\$\{eventId\}` : detailHref;/);
   assert.match(src, /href=\{exitHref\}/, 'Exit still goes to the web buy page');
   assert.match(src, /poolOnlyConnectNotice\(ownsHostedChannel, appleIap\)/);
@@ -460,20 +465,7 @@ test('5 · Our Story: the ◆ mark shows where Pro is tried in the app; gate off
 const STUDIO = 'app/dashboard/[eventId]/studio';
 const MEMORIES = 'app/dashboard/[eventId]/memories';
 const DOORS: Array<[file: string, gate: RegExp[]]> = [
-  [
-    `${STUDIO}/setnayan-ai/page.tsx`,
-    [
-      /const appleIap = \(await getIapGate\(\)\)\.iap;/,
-      /const appleTier = appleIap && paywallOn \? await setnayanAiTierInApp\(createAdminClient\(\), eventId\) : null;/,
-      /const appleSells = appleProduct !== null;/,
-      // A paid Sai — bought, owned or for sale — is shown in the app only where Apple sells this event's tier.
-      /if \(appleIap && paywallOn && !appleSells\) redirect\(`\/dashboard\/\$\{eventId\}`\);/,
-      /price=\{pricePhp != null && !appleIap \? priceLabel : undefined\}/,
-      /appleProduct && showBuy \? \(\s*<IapUnlockSheet\b/,
-      // 🛒 2026-11-23: the web's Unlock is a door to Event services (Setnayan AI ticked), past Apple's branch above.
-      /\) : pricePhp != null \? \(\s*<ActionButton\b[\s\S]{0,200}?routes\.dashboard\.eventServices\(eventId, 'ai'\)/,
-    ],
-  ],
+  // Setnayan AI's buy page retired at launch (L6, R2: it forwards to Event services), and its Apple door with it.
   [`${STUDIO}/pakanta/page.tsx`, [/const appleIap = \(await getIapGate\(\)\)\.iap;/, /const skuRecord = appleIap \? null :/]],
   [
     `${STUDIO}/pakanta/_components/pakanta-music-form.tsx`,
@@ -509,7 +501,6 @@ test('6 · the doors (the Mood Board pack retired 2026-10-26): each page reads t
     `${MEMORIES}/thank-you/_components/thank-you-maker.tsx`,
     `${STUDIO}/pakanta/_components/pakanta-music-form.tsx`,
     `${STUDIO}/patiktok/page.tsx`,
-    `${STUDIO}/setnayan-ai/page.tsx`,
   ]);
   // GATE OFF: with `apple` false each component takes the web branch it always took.
   assert.match(code(`${STUDIO}/pakanta/_components/pakanta-music-form.tsx`), /\) : readyToPay && pricePhp != null \? \(\s*<InlineCheckoutDrawer\b/);

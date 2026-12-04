@@ -75,6 +75,8 @@ type Props = {
   releaseStartedFlash: boolean;
   alreadyComplete: boolean;
   disconnectedFlash: boolean;
+  /** P-03 · the Disconnect write was refused (`?disconnect_error=1`): say so, never "Drive disconnected". */
+  disconnectFailed?: boolean;
   job: JobRollup | null;
   // 2026-05-20 graceful-fallback: when the Google Drive OAuth env isn't
   // set (the #19g verified-app review hasn't cleared yet), the Connect
@@ -109,6 +111,7 @@ export function PhotoDeliveryPanel({
   releaseStartedFlash,
   alreadyComplete,
   disconnectedFlash,
+  disconnectFailed = false,
   job,
   oauthReady,
   needsReauth,
@@ -116,19 +119,32 @@ export function PhotoDeliveryPanel({
   storeShell = false,
 }: Props) {
   const folderNamePreview = buildFolderNamePreview(eventName, eventDate);
+  const disconnectFailedLine = disconnectFailed ? (
+    <p
+      role="alert"
+      className="rounded-md border border-terracotta/30 bg-terracotta/10 px-3 py-2 text-xs text-terracotta-700"
+    >
+      Couldn&rsquo;t disconnect your Google Drive. It may still be connected — try again.
+    </p>
+  ) : null;
 
   if (status === 'idle') {
     return (
+      <>
+      {disconnectFailedLine}
       <IdleState
         eventId={eventId}
         disconnectedFlash={disconnectedFlash}
         oauthReady={oauthReady}
         storeShell={storeShell}
       />
+      </>
     );
   }
 
   return (
+    <>
+    {disconnectFailedLine}
     <ConnectedState
       eventId={eventId}
       syncMode={syncMode}
@@ -146,6 +162,7 @@ export function PhotoDeliveryPanel({
       needsReauth={needsReauth}
       loginEmail={loginEmail}
     />
+    </>
   );
 }
 
@@ -230,7 +247,7 @@ function IdleState({
                photo_delivery_artifacts, so it covers these vendor-delivered
                albums too, not only Papic captures. The Drive folder is what
                lasts; our copy is not. */
-            body: 'Photos arrive in your Drive and stay there — that folder is yours. Setnayan holds the full-resolution originals until 3 months after your event’s last day, then keeps the 720p copy in your Memories, free, for life.',
+            body: 'Photos arrive in your Drive and stay there — that folder is yours. Setnayan holds the full-resolution originals until 3 months after your event’s last day, then keeps the 720p copy in your Memories for life.',
           },
         ].map((step) => (
           <li
@@ -437,7 +454,7 @@ function ConnectedState({
               that folder is yours.
               Setnayan holds the full-resolution originals until 3 months after
               your event&rsquo;s last day, then keeps the 720p copy in your
-              Memories, free, for life.
+              Memories for life.
             </InfoTip>
           </header>
           <div className="flex flex-wrap gap-2">

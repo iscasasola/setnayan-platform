@@ -30,11 +30,12 @@ test('1 · the shipped collections, no search', () => {
   assert.match(VIEW, /<CollectionsList\b/);
 });
 
-test('2 · an album opens into the body with its "+N"; the pick for Show is its own control (the ⚙ dropdown)', () => {
+test('2 · an album opens into the body, every photo on the Memories grid; the pick for Show is its own control (the ⚙ dropdown)', () => {
   assert.match(DATA, /export const ALBUM_PREVIEW = 9;/);
-  assert.match(GROUPS, /grid grid-cols-3/);
-  assert.match(GROUPS, /const more = photos\.total - photos\.urls\.length;/); // the one PhotoGrid (Build 6 item 6)
-  assert.match(GROUPS, /\+\{formatCount\(more\)\}/);
+  // 3 Dec 2026 (long-press select answer 8): no "+N" tile — every photo on the Memories grid, loading as it scrolls in.
+  assert.match(GROUPS, /MEMORIES_GRID_CLASS/);
+  assert.doesNotMatch(GROUPS, /data-album-more|\+\{formatCount\(more\)\}/, 'the "+N" tile came back');
+  assert.match(read('../../../app/_components/memories/memories-grid.tsx'), /loading="lazy"/, 'the shared tile no longer loads as it scrolls in');
   assert.match(SETTINGS, /dataAttr="data-portfolio-show-pick"/, 'the pick for Show is not its own control');
 });
 

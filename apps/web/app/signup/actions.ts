@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { isRedirectError } from 'next/dist/client/components/redirect-error';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { recordSignupSource } from '@/lib/signup-source.server';
 import { sendEmail } from '@/lib/email';
 import { isEmailBlacklisted } from '@/lib/blacklist';
 import { safeNext } from '@/lib/auth';
@@ -225,6 +226,7 @@ export async function signUp(formData: FormData) {
       if (referralCode) {
         await applyReferralAtSignup(referralCode, userId);
       }
+      await recordSignupSource(userId);
 
       // Honor the "stay signed in" checkbox before sending them to re-login as
       // their now-permanent self (a fresh login issues a token with
@@ -280,6 +282,8 @@ export async function signUp(formData: FormData) {
   let autoConfirmed = false;
   if (data.user?.id) {
     const userId = data.user.id;
+    // 🎯 Which ad brought this account (first-touch cookie → signup_sources). Best-effort, never blocks.
+    await recordSignupSource(userId);
     try {
       const admin = createAdminClient();
 

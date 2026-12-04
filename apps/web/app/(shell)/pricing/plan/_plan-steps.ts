@@ -11,16 +11,17 @@
  * whose price could not be read is NOT ASKED — the result can never show a product without its figure. The old-way
  * figures (`lib/old-way-costs.ts`) are about printing and time, never about another company.
  */
+import { formatPhp } from '@/lib/php';
 import { OLD_WAY, oldWayMoney, type OldWayMoney } from '@/lib/old-way-costs';
 import { coupleMediaCapBytes, formatMakerMediaMB } from '@/lib/maker-media-limits';
 import type { AiBand, TwoPrices } from '../_pricing-reads';
+import { PAPIC_BOOKING_GIFT_LINE } from '@/lib/setnayan-gift';
 
 export type PlanPrices = {
   pro: TwoPrices | null;
   partsFrom: number | null;
   papicFrom: number | null;
   liveWatch: number | null;
-  patiktok: { php: number; perDay: boolean } | null;
   ai: Partial<Record<AiBand, TwoPrices>>;
   /** Event Plus — EVENT_PLUS. (Carried Setnayan AI 4 → 18 Nov 2026; since the 18 Nov re-cut the AI is Event Pro's.) */
   plus?: number | null;
@@ -46,7 +47,6 @@ export type QuestionKey =
   | 'plus'
   | 'pro'
   | 'ai'
-  | 'patiktok'
   | 'together';
 
 export type PlanState = {
@@ -74,7 +74,7 @@ export type Question = {
 
 /** The questions for this state — paid ones only when their price was read. */
 export function questionsFor(s: PlanState, p: PlanPrices, fmt: (n: number) => string): Question[] {
-  const peso = (n: number) => `₱${fmt(n)}`;
+  const peso = (n: number) => formatPhp(n);
   const at = (two: TwoPrices) => (s.setup && two.signup != null ? two.signup : two.regular);
   const ai = p.ai[s.type] ?? null;
   const type = EVENT_TYPES.find((t) => t.band === s.type) ?? EVENT_TYPES[0]!;
@@ -124,7 +124,7 @@ export function questionsFor(s: PlanState, p: PlanPrices, fmt: (n: number) => st
       q: 'Do you want an easier way to collect everyone’s photos?',
       line: 'Every guest’s phone becomes a camera.',
       item: 'Papic',
-      tip: `Guests shoot from their own phones, no app to install; every photo lands in one place. Your first event’s credits are included${p.papicFrom != null ? `; top-ups from ${peso(p.papicFrom)}` : ''}.`,
+      tip: `Guests shoot from their own phones, no app to install; every photo lands in one place. ${PAPIC_BOOKING_GIFT_LINE}${p.papicFrom != null ? ` Credits from ${peso(p.papicFrom)}.` : ''}`,
       tool: true,
     },
     {
@@ -197,17 +197,6 @@ export function questionsFor(s: PlanState, p: PlanPrices, fmt: (n: number) => st
         // so the Pro question above already carries it (its tip says so). A separate "help choosing suppliers?" step
         // priced at Event Pro would bill Pro twice when both are picked.
         null,
-    p.patiktok
-      ? {
-          k: 'patiktok',
-          q: 'Do you want short videos of the day to share?',
-          line: 'Your guests’ moments, cut into reels.',
-          item: 'Patiktok',
-          tip: `Pick the moments, the length and a song; the reel renders in your browser. ${peso(p.patiktok.php)}${p.patiktok.perDay ? ' per day of your event' : ' for your event'}.`,
-          tool: true,
-          php: p.patiktok.php,
-        }
-      : null,
     {
       k: 'together',
       q: 'Will you plan this with other people?',
@@ -269,10 +258,10 @@ export function resultFor(s: PlanState, qs: readonly Question[], p: PlanPrices):
 /** The ⓘ under "Money kept": each counted piece, in words, at the shop price. */
 export function moneyWords(m: OldWayMoney, fmt: (n: number) => string): string {
   const words: Record<keyof typeof OLD_WAY, (n: number) => string> = {
-    printedInvitation: (n) => `${fmt(n)} printed invitations at ₱${fmt(OLD_WAY.printedInvitation.value)}`,
-    placeCard: (n) => `${fmt(n)} place cards at ₱${fmt(OLD_WAY.placeCard.value)}`,
-    tableNumber: (n) => `${fmt(n)} table numbers at ₱${fmt(OLD_WAY.tableNumber.value)}`,
-    welcomeSign: () => `a welcome sign ₱${fmt(OLD_WAY.welcomeSign.value)}`,
+    printedInvitation: (n) => `${fmt(n)} printed invitations at ${formatPhp(OLD_WAY.printedInvitation.value)}`,
+    placeCard: (n) => `${fmt(n)} place cards at ${formatPhp(OLD_WAY.placeCard.value)}`,
+    tableNumber: (n) => `${fmt(n)} table numbers at ${formatPhp(OLD_WAY.tableNumber.value)}`,
+    welcomeSign: () => `a welcome sign ${formatPhp(OLD_WAY.welcomeSign.value)}`,
     guestListHours: (n) => `${fmt(n)} hours`,
   };
   return m.parts.map((part) => words[part.figure](part.count)).join(' · ');

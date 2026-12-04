@@ -83,9 +83,10 @@ test('Suppliers draws neither the Budget nor the Schedule — it forwards their 
     /if \(sp\.part === YOUR_TEAM_BUDGET_PART\) redirect\(budgetPageHref\(eventId, \{ pay: sp\.pay \}\)\);/,
     'the old Budget part address no longer forwards to the Budget page with its ?pay=',
   );
-  assert.match(page, /bookedSlot=\{teamSlot\}/, 'the Suppliers screen lost its Booked body');
-  const takeover = read('vendors', '_components', 'services-takeover.tsx');
-  assert.match(takeover, /data-suppliers-body="booked"[\s\S]*?\{bookedSlot\}/, 'the Booked body is no longer mounted');
+  // Owner 3 Dec 2026: the booked team is My list's Booked row (drawing S7), not a body of its own.
+  assert.match(page, /bookedSlot=\{teamSlotWith\(null\)\}/, 'the Suppliers screen lost its Booked body');
+  const list = read('vendors', '_components', 'my-list.tsx');
+  assert.match(list, /\{bookedSeen \? bookedSlot : null\}/, 'the Booked body is no longer mounted');
   // The Budget block under the team (a lab's) still links the one Budget page.
   const section = read('vendors', '_components', 'booked-budget.tsx');
   assert.match(section, /const budgetHref = budgetPageHref\(eventId\);/, 'the Budget block builds the Budget page\'s address by hand');

@@ -278,7 +278,7 @@ test('10 · zoomed all the way in, a seat name reads at body size (owner 2026-10
   // 358 / 390 px phone and an 820 px tablet canvas of the free board, must reach ≥ 13 px at the closest zoom.
   const caps: Record<keyof typeof TABLE_FOOTPRINT_M, number> = {
     round_8: 8, round_10: 10, round_12: 12, long_banquet_6: 6, long_banquet_8: 8, long_banquet_10: 10,
-    family_head_12: 12, family_head_14: 14, family_head_16: 16, sweetheart_2: 2, serpentine: 10,
+    family_head_12: 12, family_head_14: 14, family_head_16: 16, sweetheart_2: 2, serpentine: 10, square: 12,
   };
   const scaleOf = (type: keyof typeof TABLE_FOOTPRINT_M, canvasW: number) =>
     (TABLE_FOOTPRINT_M[type] * (canvasW / DEFAULT_ROOM_M.w)) / tableGeometry(shapeHintFor(type), caps[type]).box.w;
@@ -305,7 +305,9 @@ test('10 · zoomed all the way in, a seat name reads at body size (owner 2026-10
   const ed = editor();
   assert.doesNotMatch(ed, /const ZOOM_MAX = /, 'a fixed 2D zoom cap is back');
   assert.match(ed, /const clampZoom = \(z: number\) => Math\.max\(ZOOM_MIN, Math\.min\(zoomMaxRef\.current, z\)\);/);
-  assert.match(ed, /zoomMaxRef\.current = planMaxZoom\(\s*metricPpm\s*\?\s*tables\.map\(/, 'the cap is not computed from this canvas + tables');
+  // 🪑 the same per-table scales also say from where the chairs show (`chairsShowAt`, seat plan BUILD-PLAN § 4 row 7)
+  assert.match(ed, /const tableScalesAt1 = metricPpm\s*\?\s*tables\.map\(/, 'the cap is not computed from this canvas + tables');
+  assert.match(ed, /zoomMaxRef\.current = planMaxZoom\(tableScalesAt1\);/, 'the cap is not computed from this canvas + tables');
   // 📐 Since 2026-11-20 Fit frames the ROOM, through the shared core (`fitRoom`, 🔒 the-floor-fits-the-room.test.ts). What
   // is pinned HERE is unchanged: it is capped at the old 2.6, so Fit never opens closer than it always did.
   assert.match(ed, /maxZoom: Math\.min\(PLAN_ZOOM_MAX_FLOOR, zoomMaxRef\.current\),/, 'Fit no longer opens at the old frame');

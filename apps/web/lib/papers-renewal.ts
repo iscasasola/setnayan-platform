@@ -24,7 +24,7 @@
 import { dayMonth } from '@/lib/format-date';
 import { formatCount } from '@/lib/format-number';
 import { BADGE_REMINDER_STAGES, badgeDeadlineMs, manilaDateKey } from '@/lib/verified-badge';
-import { MAX_TRIES } from '@/lib/paper-intake-shared';
+import { MAX_TRIES } from '@/lib/paper-limits';
 import { isTierAtLeast } from '@/lib/vendor-tier-caps';
 import type { NoticeKind, NoticeTone } from '@/lib/notices';
 
@@ -437,7 +437,7 @@ export function paperStanding(slot: RenewalSlotKey, raw: unknown, renewing: bool
  */
 export function renewalReadyToSend(slots: ReadonlyArray<unknown>): boolean {
   return (
-    slots.length === 3 &&
+    slots.length >= 3 &&
     slots.every((raw) => {
       const s = raw as SlotLike | null;
       return Boolean(s?.r2_key && s.evidence?.model && !s.manual);

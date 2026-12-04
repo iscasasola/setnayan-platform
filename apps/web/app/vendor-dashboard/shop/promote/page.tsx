@@ -8,6 +8,8 @@ import { promoteFigures } from '@/lib/shop-section-figures';
 import { loadShopGiftsSection } from './_components/shop-gifts-data';
 import { PromoteBody } from './_components/promote-body';
 import { myQrCodeOf, myQrHref } from '@/lib/supplier-qr-codes';
+import { routes } from '@/lib/routes';
+import { ToolFail } from '../../_components/tool-page';
 
 export const metadata = { title: 'Promote · Shop · Supplier' };
 export const dynamic = 'force-dynamic';
@@ -55,8 +57,16 @@ export default async function ShopPromotePage({
   const user = await getCurrentUser();
   if (!user) redirect('/login');
 
-  const profile = await fetchOwnVendorProfile(supabase, user.id);
+  // 🔳 My QRs lives here now (five tabs, 1 Dec 2026): a refused shop read is said with Try again — never an empty list.
+  const profile = await fetchOwnVendorProfile(supabase, user.id).catch(() => 'unread' as const);
   if (!profile) redirect('/vendor-dashboard');
+  if (profile === 'unread') {
+    return (
+      <section className="mx-auto w-full max-w-3xl space-y-4 px-4 pb-32 pt-4 sm:px-6" data-supplier-promote="">
+        <ToolFail title="Couldn’t read your shop just now" line="Nothing was changed." retryHref={routes.vendorDashboard.shop.promote()} data="promote" />
+      </section>
+    );
+  }
 
   // 🎁 The gift stock: the pinned row's ONE figure AND the gifts section — one read, handed to the body.
   const giftsPromise = loadShopGiftsSection(supabase, profile.vendor_profile_id);

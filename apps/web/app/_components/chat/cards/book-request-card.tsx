@@ -10,14 +10,15 @@
  */
 import { KindCard } from './card-bits';
 import type { BookRequestState } from '@/lib/chat-cards';
+import { BOOK_REQUEST_TITLE as T } from '@/lib/chat-card-lines';
 
 const WORDS: Record<BookRequestState, { title: string; line: (who: string) => string; tone: string }> = {
-  asked: { title: 'Booking ask', line: (who) => (who === 'you' ? 'Waiting for your answer' : `Waiting for ${who}'s answer`), tone: 'text-warn-800' },
-  booked: { title: 'Booked ✓', line: () => 'The booking is confirmed.', tone: 'text-success-700' },
-  not_available: { title: 'Not available', line: () => 'The supplier turned the ask down.', tone: 'text-ink/70' },
-  withdrawn: { title: 'Booking ask withdrawn', line: () => 'The hosts took the ask back.', tone: 'text-ink/60' },
-  closed: { title: 'Booking ask closed', line: () => 'Nothing more to answer.', tone: 'text-ink/60' },
-  expired: { title: 'Booking ask expired', line: () => 'It ran out without an answer.', tone: 'text-ink/60' },
+  asked: { title: T.asked, line: (who) => (who === 'you' ? 'Waiting for your answer' : `Waiting for ${who}'s answer`), tone: 'text-warn-800' },
+  booked: { title: T.booked, line: () => 'The booking is confirmed.', tone: 'text-success-700' },
+  not_available: { title: T.not_available, line: () => 'The supplier turned the ask down.', tone: 'text-ink/70' },
+  withdrawn: { title: T.withdrawn, line: () => 'The hosts took the ask back.', tone: 'text-ink/60' },
+  closed: { title: T.closed, line: () => 'Nothing more to answer.', tone: 'text-ink/60' },
+  expired: { title: T.expired, line: () => 'It ran out without an answer.', tone: 'text-ink/60' },
 };
 
 /** An ask a later line answered (`answeredBookAsks`) says how it was answered — never "Waiting" again. */

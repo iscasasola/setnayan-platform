@@ -1,4 +1,5 @@
-import { notFound } from 'next/navigation';
+import { routes } from '@/lib/routes';
+import { notFound, redirect } from 'next/navigation';
 import { ToolPage } from '@/app/vendor-dashboard/_components/tool-page';
 import { SHELF_TITLE, isStoreShelf } from '@/lib/supplier-store';
 import { loadStore } from '../_components/store-data';
@@ -24,6 +25,9 @@ export async function generateMetadata({ params }: { params: Promise<{ shelf: st
 export default async function StoreShelfPage({ params }: { params: Promise<{ shelf: string }> }) {
   const { shelf } = await params;
   if (!isStoreShelf(shelf)) notFound();
+  // 🏅 Five tabs (owner 1 Dec 2026, brief § 11.1): badges have ONE home, the Shop's Badges tile — the Toolkit's badges
+  // shelf forwards there (a link already sent still lands).
+  if (shelf === 'badges') redirect(routes.vendorDashboard.shop.badges());
   const d = await loadStore();
   return (
     <ToolPage name={`store-${shelf}`}>

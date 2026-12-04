@@ -8,19 +8,29 @@ import { VENDOR_CATEGORY_LABEL } from '@/lib/vendors';
 import { DAILY_CAPACITY_MAX } from '@/lib/vendor-tier-caps';
 import { isLockHandshakeEnabled } from '@/lib/lock-handshake-flag';
 import { manilaTodayIso } from '@/lib/vendor-cashflow';
-import PaymentOptionsSurface from '../../payment-options/surface';
 import { createCalendar, editCalendar, reassignCategoryPool, updatePoolCapacity } from '../../calendar/actions';
 import { DaysSettings } from './dates-folds';
 import { vendorAutoReplyEnabled } from '@/lib/vendor-autoreply-flag';
 import { AutoReplySection } from '../../shop/_components/autoreply-section';
 import type { CustomersSegment } from '../segments';
 import { logQueryError } from '@/lib/supabase/error-detect';
-import { formatCount } from '@/lib/format-number';
 import { DatesRow } from './dates-row';
+import { routes } from '@/lib/routes';
 import { bookingWindowOf } from '@/lib/booking-window';
 
-/** 🎟 The Booked QRs list — the QR codes page with its ledger open (Waiting · Used · Deleted). */
-export const BOOKED_QRS_HREF = '/vendor-dashboard/invite?mode=locked&ledger=1';
+/**
+ * 🗂 CLIENTS ⚙ (five tabs, owner 1 Dec 2026 — drawing clients-gear): three rows on top, each the SHIPPED place, linked,
+ * never re-coded —
+ *   Money           the shipped Money view (Received · To come in · the booking-fee bills), `?seg=money`;
+ *   Chat forms      the shipped chat-form maker (the Forms Maker), `/vendor-dashboard/shop?maker=forms`;
+ *   Phone calendar  the shop's bookings as one `.ics` feed.
+ * LEFT the ⚙: Getting paid (→ Shop › Settings › Getting paid) and Booked QRs (→ Shop › Promote › My QRs).
+ */
+export const CLIENTS_GEAR_ROWS = [
+  { key: 'money', title: 'Money', line: 'Received, to come in, booking fees', href: routes.vendorDashboard.customers({ seg: 'money' }) },
+  { key: 'chat-forms', title: 'Chat forms', line: 'Forms you send to couples in the chat', href: `${routes.vendorDashboard.shop.index()}?maker=forms` },
+  { key: 'phone-calendar', title: 'Phone calendar', line: 'Your bookings in your phone’s calendar', href: '/vendor-dashboard/customers/calendar.ics' },
+] as const;
 
 /**
  * ⚙ CUSTOMERS SETTINGS — the sheet's rows (owner 2026-10-28, DECISION_LOG "SUPPLIER DASHBOARD APPROVED — EVERYTHING IN
@@ -93,24 +103,16 @@ export async function CustomersSettingsBody({
   const thisMonth = manilaTodayIso().slice(0, 7);
   const month = /^\d{4}-\d{2}$/.test(search.m ?? '') ? (search.m as string) : thisMonth;
   const namedCalendars = process.env.NEXT_PUBLIC_NAMED_CALENDARS_ENABLED !== 'false';
-  const [pools, services, pickerServices, waitingRead, windowRead] = await Promise.all([
+  const [pools, services, pickerServices, windowRead] = await Promise.all([
     fetchVendorPools(supabase, vendorProfileId),
     fetchVendorServices(supabase, vendorProfileId),
     namedCalendars ? fetchVendorServicesForPicker(supabase, vendorProfileId) : Promise.resolve([]),
-    supabase
-      .from('vendor_locked_qr_tokens')
-      .select('id', { count: 'exact', head: true })
-      .eq('vendor_profile_id', vendorProfileId)
-      .eq('status', 'pending'),
     // 📅 How far away the shop takes bookings (owner 2026-11-19) — its own row, read through its own session.
     supabase.from('vendor_profiles').select('booking_min_days, booking_max_months').eq('vendor_profile_id', vendorProfileId).maybeSingle(),
   ]);
   // ⚠ A refused read is not "Same day · 3 years" — the row then says it could not load.
   if (windowRead.error) logQueryError('CustomersSettingsBody.bookingWindow', windowRead.error, { vendorProfileId }, 'graceful_degrade');
   const bookingWindow = windowRead.error ? null : bookingWindowOf(windowRead.data as { booking_min_days: number | null; booking_max_months: number | null } | null);
-  // ⚠ A refused count is not "0 waiting" — the row then carries no number at all.
-  if (waitingRead.error) logQueryError('CustomersSettingsBody.bookedQrsWaiting', waitingRead.error, { vendorProfileId }, 'graceful_degrade');
-  const waiting = waitingRead.error ? null : (waitingRead.count ?? null);
   const venue = pools.some((p) => p.isHall) || services.some((s) => VENUE_KINDS.has(String(s.category ?? '')));
   const notice = search.gnotice ? GEAR_NOTICES[search.gnotice] : undefined;
 
@@ -127,14 +129,18 @@ export async function CustomersSettingsBody({
         </p>
       ) : null}
 
-      <p className="home-k2 pt-2" data-customers-settings-section="paid">
-        Getting paid
-      </p>
-      <PaymentOptionsSurface
-        searchParams={Promise.resolve({ msg: search.gmsg, error: search.gerror })}
-        embedded
-        returnTo={{ to: 'customers', seg }}
-      />
+      <div data-customers-settings-section="clients">
+        {CLIENTS_GEAR_ROWS.map((r) => (
+          <DatesRow
+            key={r.key}
+            data={`customers-gear-${r.key}`}
+            title={r.title}
+            line={r.line}
+            href={r.href}
+            download={r.key === 'phone-calendar' ? 'setnayan-bookings.ics' : undefined}
+          />
+        ))}
+      </div>
 
       <p className="home-k2 pt-4" data-customers-settings-section="days">
         Teams and days
@@ -158,24 +164,14 @@ export async function CustomersSettingsBody({
         namedCalendars={namedCalendars}
         services={pickerServices.map((s) => ({ serviceId: s.serviceId, label: s.label, poolId: s.poolId }))}
         slotsHref="/vendor-dashboard/shop"
-        icsHref="/vendor-dashboard/customers/calendar.ics"
+        // The Phone calendar is the ⚙'s own top row now (`CLIENTS_GEAR_ROWS`) — one door.
+        icsHref={null}
         approveFirst={isLockHandshakeEnabled()}
         venue={venue}
         bookingWindow={bookingWindow}
         actions={{ updatePoolCapacity, createCalendar, editCalendar, reassignCategoryPool }}
       />
       {daysTools}
-
-      <p className="home-k2 pt-4" data-customers-settings-section="booked-qrs">
-        Booked QRs
-      </p>
-      <DatesRow
-        data="customers-gear-booked-qrs"
-        title="Booked QRs"
-        line="One-time codes · waiting · used · deleted"
-        badge={waiting ? { tone: 'wait', word: `${formatCount(waiting)} waiting` } : null}
-        href={BOOKED_QRS_HREF}
-      />
 
       {vendorAutoReplyEnabled() ? (
         <>

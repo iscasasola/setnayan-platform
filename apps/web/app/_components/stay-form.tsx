@@ -76,12 +76,20 @@ export function StayForm({
 export function StayConfirmForm({
   door,
   onSaved,
+  action,
   ...rest
-}: { door: StayDoor; onSaved?: () => void } & Omit<ComponentProps<typeof ConfirmForm>, 'onConfirmedSubmit' | 'formProps'>) {
+}: {
+  door: StayDoor;
+  onSaved?: () => void;
+  /** Any shipped action — as on `StayForm`: an action may ANSWER (a select batch's counts) yet still serve as the
+   *  no-JavaScript form action, whose answer the browser ignores. */
+  action: (fd: FormData) => unknown;
+} & Omit<ComponentProps<typeof ConfirmForm>, 'onConfirmedSubmit' | 'formProps' | 'action'>) {
   const stay = useStaySubmit(door, onSaved);
+  const formAction = action as ComponentProps<typeof ConfirmForm>['action'];
   return (
     <>
-      <ConfirmForm {...rest} onConfirmedSubmit={stay.onSubmit} formProps={{ 'data-stay': door, 'aria-busy': stay.pending || undefined }} />
+      <ConfirmForm {...rest} action={formAction} onConfirmedSubmit={stay.onSubmit} formProps={{ 'data-stay': door, 'aria-busy': stay.pending || undefined }} />
       {stay.refusal}
     </>
   );

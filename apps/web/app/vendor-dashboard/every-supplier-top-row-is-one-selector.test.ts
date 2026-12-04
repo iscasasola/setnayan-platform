@@ -57,8 +57,8 @@ const rel = (p: string) => relative(WEB, p).split('\\').join('/');
 const src = (p: string) => stripComments(readFileSync(p, 'utf8'));
 
 /** Top-row components that carry no `data-first-row` mark of their own (the row is drawn around them). */
+// ✂ `_components/supplier-page-menu.tsx` (the shell bar's left from 701) left with the Page ▾ menu (five tabs, 1 Dec 2026).
 const KNOWN_TOP_ROWS = [
-  'app/vendor-dashboard/_components/supplier-page-menu.tsx', // the shell bar's left from 701
   'app/vendor-dashboard/on-the-day/_components/hub-event-menu.tsx', // Hub: the one row — the views + the events (2026-10-31)
 ];
 

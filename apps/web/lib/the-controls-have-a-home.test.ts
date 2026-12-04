@@ -53,12 +53,24 @@ test('Your year and Your Story are retired as MENUS, not as places', () => {
   // not the removals — a test that only checked the old rows were gone would
   // pass just as happily if the destinations had been orphaned.
 
-  // ── YOUR YEAR — its contents are the board's "Worth planning" shelf ────────
+  // ── YOUR YEAR — its contents are "Worth planning", in the Yours list's Show & sort ──
+  // 🔁 Re-aimed 2 Dec 2026 (simpler My Home, drawing frame 3): the board's shelf is gone; Home reads the same days
+  // (`readWorthPlanning`) and hands them to the Yours list, whose Show & sort sheet draws them under "Worth planning".
   const page = read('app/(hub)/dashboard/page.tsx');
   assert.ok(
-    /<YearMomentsStrip /.test(page),
-    'the "Worth planning" shelf is no longer mounted on the board — the year has ' +
+    /readWorthPlanning\(userId\)/.test(page) && /worth: worthRows/.test(page),
+    'Home no longer reads the days worth planning — the year has ' +
       'no home at all now that its own page redirects here.',
+  );
+  const sheet = read('app/dashboard/(launcher)/_components/yours-show-sort.tsx');
+  assert.ok(
+    /<ShowSortTopic name="Worth planning" \/>/.test(sheet) && /data-yours-worth=""/.test(sheet),
+    'the Show & sort sheet no longer draws "Worth planning" — the year has no home at all.',
+  );
+  // The year's redirect (`?seg=events#worth-planning`) must still open that sheet once it lands on Yours.
+  assert.ok(
+    /h === 'worth-planning'\) return \{ openSheet: true \}/.test(read('lib/unihome.ts')),
+    '`#worth-planning` no longer opens Show & sort — /dashboard/year lands on a list with the year hidden.',
   );
 
   // ⚠ THE HOLIDAYS HAD TO MOVE FIRST. They were the ONE thing /dashboard/year

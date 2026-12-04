@@ -11,6 +11,7 @@ import {
   formatVenueClock,
   manilaTodayIso,
 } from '@/lib/supplier-night-before-email-core';
+import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 
 /**
  * The night-before supplier email (S5 — cron-free, ships OFF).
@@ -52,7 +53,7 @@ const APP_URL = (process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.setnayan.com').
 
 /** `event_vendors.status` values that mean "this is a real booking", not a
  * couple still shopping around. Mirrors `lib/ghosting.ts`'s own booked set. */
-const BOOKED_STATUSES = ['contracted', 'deposit_paid', 'delivered', 'complete'] as const;
+const BOOKED_STATUSES = BOOKED_EVENT_VENDOR_STATUSES;
 
 const NIGHT_BEFORE_MAX_BATCH = 500;
 

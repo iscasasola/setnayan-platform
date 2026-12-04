@@ -1,5 +1,5 @@
 import 'server-only';
-import { ROSTER_UNNAMED } from '@/lib/no-name';
+import { ROSTER_UNNAMED, realNameOrNull } from '@/lib/no-name';
 
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -271,7 +271,9 @@ export async function getPeopleRoster(userId: string): Promise<PeopleRoster> {
         logQueryError('getPeopleRoster.names', error, {}, 'graceful_degrade');
       }
       for (const r of (data ?? []) as Array<{ person_id: string; display_name: string | null }>) {
-        const label = (r.display_name ?? '').trim();
+        // 🪪 Walkthrough 3 (30 Nov): a STORED stand-in ("Someone —", a person node saved with no name) is no name — it
+        // reached People as "Someone —" and the Hub People card as "S— Someone". `realNameOrNull` is the one rule.
+        const label = realNameOrNull(r.display_name);
         if (label) names.set(r.person_id, label);
       }
     };
@@ -504,7 +506,7 @@ export async function getPeopleRoster(userId: string): Promise<PeopleRoster> {
       // name I typed. ⚠ NEVER `declared_name` on a row somebody else made: that
       // is the name THEY typed for ME, and printing it as theirs would show me
       // my own name on their request.
-      name: names.get(otherId) ?? (iDeclared ? r.declared_name?.trim() : null) ?? ROSTER_UNNAMED,
+      name: names.get(otherId) ?? (iDeclared ? realNameOrNull(r.declared_name) : null) ?? ROSTER_UNNAMED,
       relation: relationForViewer(stored, iDeclared),
       storedRelation: stored,
       ask,

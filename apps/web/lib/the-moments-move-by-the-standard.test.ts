@@ -184,7 +184,7 @@ test('2 · Long press — ONE hold (350 ms), read by every hold; the lift is Lif
   assert.equal(SCENE_HOLD_MS, HOLD_MS, 'the Maker’s scene drag holds for a time of its own');
   assert.match(read('app/dashboard/[eventId]/guests/_components/guest-role-drag.tsx'), /export const ROLE_HOLD_MS = LIFT_HOLD_MS;/);
   assert.match(read('app/dashboard/[eventId]/launch/_components/rsvp-canvas-drag.ts'), /export const RSVP_HOLD_MS = HOLD_MS;/);
-  assert.match(read('app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx'), /const LONG_PRESS_MS = HOLD_MS;/);
+  // (Owner 3 Dec: retire the old bench — its card's long press went with it; Find and My list hold nothing.)
   // The hold-menu part (`long-press.tsx`) was removed on 19 Nov: no screen mounted it (ugat both-ends). Until a screen
   // opens a menu on a hold, the long press IS the one hold above plus Lift — and no stray menu rules ship.
   // (If a menu part comes back, ugat-both-ends holds it to a real mount; this only keeps its rules from shipping alone.)

@@ -17,8 +17,8 @@ Owner 23 Nov (specs DECISION_LOG "Approve both" · "ten reveals approved"), buil
   shadow, a post pass (slight depth of field, film curve, grain). Six linings, nine floors (three cotton floors the box
   sinks into), eight arrangements. Reduced motion: still.
 - **One list of designs** (`REVEAL_LOOK_OPTIONS`, stored sparse in `events.std_reveal_effects.looks`, Event Pro like the
-  rest of the reveal) read by the Maker's Reveal step AND the Save the Date's Step 5; the guest page and the previews pass
-  the picks to the stage.
+  rest of the reveal) read by the Maker's Reveal designs row, the one reveal chooser (Save the Date's Step 5 links to it);
+  the guest page and the previews pass the picks to the stage.
 - Guards: `every-reveal-design-is-offered.test.ts`; the "gift box is held" guards now hold the tenth reveal.
 
 SPEC IMPACT: None. DECISION_LOG 23 Nov already records "Approve both" and "ten reveals approved"; this builds them.

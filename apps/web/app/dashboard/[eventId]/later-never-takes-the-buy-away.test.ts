@@ -10,6 +10,11 @@
  *   · the page marks nothing `whileNext` and the CSS rule that hid a marked part is gone;
  *   · at every Papic moment (stopped at zero, low on the day) the Papic row draws its Buy more and its words;
  *   · "Later" folds the Today line only — it never touches the Papic row.
+ *
+ * RE-AIMED 1 Dec 2026 (owner, answer 5 on the simpler event dashboard — the services leave Today for the Hub's Tools;
+ * drawing `prototypes/event_dashboard_simpler_2026-12-01/`): there is no Today line on the card any more, and the
+ * Papic row is drawn where the services are mounted (`drawBoard`). The property is the same: at every Papic moment the
+ * picker names, the row draws its own Buy more and its words — nothing is marked to stand down.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,12 +23,11 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import React from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { homeServices, pickHomeNext, type HomeNextInput } from '@/lib/home-first-screen';
 import { papicGlance } from '@/lib/papic-glance';
 import { fixtureControl, fixturePays } from '@/lib/home-control-fixture';
 import { manilaCaptureCloseIso } from '@/lib/papic-window';
-import type { HomeFirstScreenProps } from './_components/home-first-screen';
+import { drawBoard, loadHome } from './home-render.harness';
 
 (globalThis as unknown as { React: unknown }).React = React;
 type CjsModuleCtor = {
@@ -47,10 +51,7 @@ const STUB = join(process.cwd(), '__server_only_stub_later_buy__.js');
     return original.call(this, request, ...rest);
   };
 }
-let Screen: typeof import('./_components/home-first-screen').HomeFirstScreen | null = null;
-test.before(async () => {
-  Screen = (await import('./_components/home-first-screen')).HomeFirstScreen;
-});
+test.before(loadHome);
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CSS = readFileSync(join(HERE, '..', '..', 'globals.css'), 'utf8');
@@ -67,18 +68,15 @@ function home(tile: { shotsLeft: number; shotsTotal: number; photosGathered: num
     nowMs: NOW,
   });
   const next = pickHomeNext({ ...BASE, papic: g.moment && g.count !== null && g.total !== null ? { moment: g.moment, left: g.count, total: g.total } : null });
-  const props: HomeFirstScreenProps = {
-    eventId: 'e1',
-    cover: { eyebrow: 'Wedding', name: 'Maria & Jose' },
-    next,
+  assert.equal(next.kind, 'papic', 'Papic is not the picker’s moment here — the fixture is stale');
+  return drawBoard({
     // Nothing else waits (no late payment, no quote to answer): what waits outranks a setup step since the Home redraw
     // (2026-11-02, round 3), and this check is about Papic being Now.
     control: fixtureControl('e1', { next, budget: { paidPhp: 1, owingPhp: 1, pays: fixturePays().filter((p) => p.state !== 'overdue') }, suppliers: { booked: 2, of: 6, toDecide: [], replied: 0 } }),
     papicLeft: g.count,
     // The page's own shape: `next: 'plan'` and no `whileNext` (page.tsx `homeServicesInput`).
     services: homeServices({ next: 'plan', storeShell: false, papic: g.status, papicDoors: { glance: g, line: g.line, buy: g.buy }, ai: 'Try it' }),
-  };
-  return renderToStaticMarkup(React.createElement(Screen!, props));
+  });
 }
 const rowOf = (html: string) => html.slice(html.indexOf('data-home-service="papic"'));
 
@@ -86,9 +84,8 @@ for (const [name, tile, day] of [
   ['stopped at zero', { shotsLeft: 0, shotsTotal: 2000, photosGathered: 2000 }, '2026-12-19'],
   ['running low on the day', { shotsLeft: 140, shotsTotal: 2000, photosGathered: 1860 }, '2026-10-14'],
 ] as const) {
-  test(`${name}: Today points at Papic, and the Papic row draws its own Buy more — nothing marked to stand down`, () => {
+  test(`${name}: the picker names Papic, and the Papic row draws its own Buy more — nothing marked to stand down`, () => {
     const html = home(tile, day);
-    assert.match(html, /data-home-today="papic"/, 'Papic is not Today here — the fixture is stale');
     const row = rowOf(html);
     assert.match(row, /aria-label="Buy more"/, `${name}: the row drew no Buy more — Home would have no way to buy`);
     assert.doesNotMatch(row, /data-while-next/, `${name}: a part of the row is marked to stand down`);

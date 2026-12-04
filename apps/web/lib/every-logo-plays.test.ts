@@ -387,7 +387,7 @@ test('6 · the door seals, the event chip and the hero render the PLAYING logo w
 
 test('6 · every page-level screen hands its "animation on" answer down', () => {
   const HANDS = {
-    'app/(hub)/dashboard/page.tsx': /markPlays=\{markPlays\}[\s\S]*plays=\{markPlays\}/,
+    // (2 Dec 2026, simpler My Home: Home's board cards drew the couple's logo; the Yours rows draw none, so Home left.)
     'app/dashboard/[eventId]/launch/_components/maker-made-once.tsx': /markPlays=\{markPlays\}/,
     'app/dashboard/[eventId]/layout.tsx': /eventMonogramPlays=\{railMarkPlays\}/,
     'app/dashboard/[eventId]/_components/event-rail-context.tsx': /plays=\{eventMonogramPlays \?\? eventMonogram\.plays\}/,
@@ -433,7 +433,7 @@ const STILL: Record<string, string> = {
   'app/panood/control/[eventId]/page.tsx': 'the broadcast corner mark — composited into the stream (the encoder canvas), an export',
   'app/panood/program/[eventId]/program-surface.tsx': 'the OBS program window — whatever it shows is broadcast, an export',
   'app/_components/qr-card.tsx': 'a QR code (kind 24), not the couple’s logo',
-  'app/monogram/public-monogram-studio.tsx': 'the public monogram tool’s download (an export), not a couple’s saved logo',
+  'app/dashboard/[eventId]/event-qr/page.tsx': 'the crew pairing QR code, drawn inline and saved as a file by its Save QR button (owner 27 Nov 2026, R1) — a QR, not the couple’s logo',
   'app/dev/hero-lab/page.lab.tsx': 'a dev-only lab',
   'app/dev/their-event-lab/page.lab.tsx': 'a dev-only lab: its `data:image/svg+xml` is the stand-in href of the Logo DOWNLOAD row — no logo is drawn on the screen',
   'app/dev/desktop-split-lab/page.lab.tsx': 'a dev-only lab: its `data:image/svg+xml` is the stand-in href of the Logo DOWNLOAD row in the right column — no logo is drawn on the screen',
@@ -448,6 +448,7 @@ const STILL: Record<string, string> = {
   'app/dev/open-shop-lab/page.lab.tsx': 'a dev-only lab: its `data:image/svg+xml` is a drawn stand-in payment QR (renderUrlQrSvg of an example.test URL) on the sample claim door’s pay way — a QR code, not the couple’s saved logo',
   'app/dev/supplier-plan-lab/page.lab.tsx': 'a dev-only lab: its `data:image/svg+xml` URI is the v84 Setnayan Verified (lib/verified-v84-art.ts) a fixture shop\u2019s Prints sheet lists as a print badge — a shop badge, not the couple\u2019s saved logo',
   'app/dev/supplier-lab/page-lab.tsx': 'a dev-only lab: its `data:image/svg+xml` URIs are the badges’ PRINT FILE (lib/shop-badge-print.ts) handed to Save to print so the lab saves with no session — a shop’s badge pill, not the couple’s saved logo',
+  'app/dashboard/[eventId]/_components/logo-sheet.tsx': 'the “Your logo” sheet’s preview of the FILE about to be downloaded, in the ink picked for it — an export, not the logo shown as itself',
   'app/papic/decorate/_components/kwento-decorator.tsx': 'a flat colour swatch beside each caption-colour option in a dropdown — not a logo',
 };
 

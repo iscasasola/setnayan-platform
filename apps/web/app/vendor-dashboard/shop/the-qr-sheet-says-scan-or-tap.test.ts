@@ -17,11 +17,12 @@ import { stripComments } from '@/lib/strip-comments';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const BODY = stripComments(readFileSync(join(HERE, 'promote/_components/promote-body.tsx'), 'utf8'));
 const TAP = stripComments(readFileSync(join(HERE, '../../_components/nfc-tap-test.tsx'), 'utf8'));
-const PAGE = stripComments(readFileSync(join(HERE, 'page.tsx'), 'utf8'));
+// RE-AIMED (five tabs, 1 Dec 2026): the QR sheet left the Shop face; My QRs is the first part of Shop › Promote.
+const PAGE = stripComments(readFileSync(join(HERE, 'promote/page.tsx'), 'utf8'));
 const OPENED = stripComments(readFileSync(join(HERE, 'qrs/_components/my-qr-code.tsx'), 'utf8'));
 
 test('1 · the QR sheet is the one body — the My QRs list — and the Tap test sits on Your page’s own page, on its link', () => {
-  assert.match(PAGE, /<PromoteBody search=\{qrSearch\} part="qr" \/>/);
+  assert.match(PAGE, /<PromoteBody search=\{search\} part="all"/, 'Promote no longer draws the one body with its QRs');
   assert.match(BODY, /withQr \? <MyQrsList\b/, 'the QR sheet no longer draws the My QRs list');
   assert.match(OPENED, /d\.code === 'page' \?[\s\S]{0,200}label="Scan or tap"[\s\S]{0,400}<NfcTapTest url=\{d\.url\} \/>/, 'the Tap test left Your page, or tests another link');
 });

@@ -29,14 +29,18 @@ export function clearBand(own: Element, skip?: Element | null): { top: number; b
   const vh = window.innerHeight;
   const layer = layerOf(own);
   const boxes: ChromeBox[] = [];
-  for (const el of document.querySelectorAll<HTMLElement>('[class*="fixed"], [class*="sticky"], [data-bottom-dock]')) {
+  for (const el of document.querySelectorAll<HTMLElement>('[class*="fixed"], [class*="sticky"], [data-bottom-dock], [data-bottom-bar]')) {
     if (el === layer || el.contains(own) || own.contains(el) || skip?.contains(el)) continue;
     const cs = getComputedStyle(el);
     if (cs.position !== 'fixed' && cs.position !== 'sticky') continue;
     if (cs.visibility === 'hidden' || cs.display === 'none') continue;
     // Under the layer we show in (the dock under the card's sheet): it covers nothing of ours.
     if (layer && !layer.contains(el) && zOf(el) < zOf(layer)) continue;
-    boxes.push(el.getBoundingClientRect());
+    const r = el.getBoundingClientRect();
+    // 🧰 A row that FLOATS above the foot (`data-bottom-bar`: the supplier thumb row — Cancel · Save card — sits over the
+    // tab bar's slot, CSS-module classes so the `fixed` scan missed it) is a bottom bar all the way down: nothing opens
+    // under it (screenshot fixes, 2 Dec 2026 — the price basis list's last rows hid under the Save bar).
+    boxes.push(el.hasAttribute('data-bottom-bar') && r.top > vh * 0.5 ? { top: r.top, bottom: vh, width: r.width, height: vh - r.top } : r);
   }
   const screenBottom = visibleBottom();
   return { top: topChromeDrop(boxes, vh), bottom: Math.min(screenBottom, vh - bottomChromeLift(boxes, vh)) };

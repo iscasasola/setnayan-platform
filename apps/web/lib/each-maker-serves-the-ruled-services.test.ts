@@ -1,0 +1,139 @@
+/**
+ * 🧵 WHICH SUPPLIER SERVICES EACH MAKER IS FOR — owner 2026-12-01, specs DECISION_LOG (approved: "yes apply them
+ * accordingly"). Cake and Gown are live, so their lists are their gates; Shoe, Bag, Stylist, Bouquet and Jewellery are
+ * recorded for when each is built.
+ *
+ * What this holds, per live kind, end to end:
+ *   · the Toolkit suggests the maker to a shop that offers the service, and a card of that service serves it;
+ *   · CAKE: a card of that service is one of the shop's cake cards, so a design is priced from it and Make a quote opens
+ *     with its one price as the first line, then the priced picks (`cakeQuoteLines`);
+ *   · GOWN: the Make a quote pre-fill (`gownQuotePrefill`) is built from the design alone, never the card's service, so
+ *     every gown kind the gate lets in gets the same pre-fill. Held here by reading the quote path for a kind gate.
+ * And: no rental is on the gown list; the planned makers' services are real taxonomy keys (or the new bag service);
+ * no unbuilt maker shows in Admin › Studio › Makers.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { CAKE_KINDS, cakeDesignOf, cakeOfferOf, cakeQuoteLines, cakeShopTemplate, isCakeKind, shopCakeCardsOf, type CakeShopOptions } from './cake-maker';
+import { GOWN_KINDS, isGownKind } from './gown-maker';
+import { MAKERS, PLANNED_MAKER_SERVICES } from './makers';
+import { SPECIALIZED_TOOLS, suggestedFor } from './specialized-tools';
+import { toolServedByCards } from './supplier-store';
+import { TAXONOMY_MAP } from './taxonomy';
+import { startingCakeConfig } from './cake-config';
+
+const WEB = process.cwd();
+const read = (p: string) => readFileSync(join(WEB, p), 'utf8');
+
+const RULED_CAKE = ['wedding_cake', 'dessert_table'];
+const RULED_GOWN = [
+  'bridal_gown_custom',
+  'debutante_gown',
+  'mother_of_bride_gown',
+  'bridesmaid_dress',
+  'ninang_attire',
+  'flower_girl_dress',
+  'filipiniana_terno',
+  'filipiniana_maria_clara',
+  'filipiniana_balintawak',
+];
+
+const tool = (key: string) => {
+  const t = SPECIALIZED_TOOLS.find((x) => x.key === key);
+  assert.ok(t, `${key} is not a specialized tool`);
+  return t!;
+};
+
+test('the live lists are the ruling, nothing more (cake keeps its category key, not a service)', () => {
+  assert.deepEqual([...CAKE_KINDS].filter((k) => k !== 'cake').sort(), [...RULED_CAKE].sort());
+  assert.deepEqual([...GOWN_KINDS].sort(), [...RULED_GOWN].sort());
+  // `cake` is the category (tile) the cake services sit in, matched by the Toolkit's tile and hub-row checks.
+  assert.equal(TAXONOMY_MAP.wedding_cake?.tile, 'cake');
+  assert.equal(TAXONOMY_MAP.dessert_table?.tile, 'cake');
+  assert.equal((TAXONOMY_MAP as Record<string, unknown>).cake, undefined, 'cake became a service key');
+  for (const k of [...RULED_CAKE, ...RULED_GOWN]) assert.ok(TAXONOMY_MAP[k], `${k} is not a taxonomy service`);
+  // "No rentals": no rental service is on the list. `debutante_gown` carries the taxonomy's rental flag (a debut gown is
+  // often rented OR made), but the owner named it in the ruling, so it is the one flagged key kept on purpose.
+  for (const k of GOWN_KINDS) assert.ok(!/rental/.test(k), `${k} is a rental service — rentals are not designed`);
+  assert.deepEqual([...GOWN_KINDS].filter((k) => TAXONOMY_MAP[k]?.rental), ['debutante_gown']);
+});
+
+test('🎂 every cake service: suggested, served, and Make a quote opens with its card price', () => {
+  const cake = tool('cake_tool');
+  for (const kind of RULED_CAKE) {
+    assert.ok(isCakeKind(kind), kind);
+    assert.ok(suggestedFor(cake, [], [kind]), `${kind}: the Cake Maker is not suggested`);
+    assert.ok(toolServedByCards(cake, [], [kind]), `${kind}: a card of this service does not serve the Cake Maker`);
+    const ONE = 12_000 * 100; // SAMPLE card price
+    const cards = shopCakeCardsOf([
+      { vendor_service_id: 'svc-1', title: 'Our cakes', category: kind, starting_price_php: ONE / 100, usual_prep_days: 7 },
+      { vendor_service_id: 'svc-2', title: 'Catering', category: 'catering', starting_price_php: 1, usual_prep_days: null },
+    ]);
+    assert.deepEqual(cards.map((c) => c.id), ['svc-1'], `${kind}: not read as a cake card`);
+    const one = cards[0]!.oneCentavos;
+    assert.equal(one, ONE, `${kind}: the card's one price was not read`);
+    const shopOptions = cakeShop();
+    const d = cakeDesignOf(shopOptions, startingCakeConfig(cakeOfferOf(shopOptions), shopOptions.standardSize), { name: cards[0]!.name, oneCentavos: one! });
+    const lines = cakeQuoteLines(d);
+    assert.deepEqual(lines[0], { label: 'Our cakes · one price', centavos: ONE }, `${kind}: Make a quote does not open with the card price`);
+    assert.equal(lines.reduce((a, l) => a + l.centavos, 0), d.estimateCentavos, `${kind}: the pre-filled lines do not add up`);
+  }
+});
+
+test('👗 every gown service: suggested and served; the quote pre-fill reads no service', () => {
+  const attire = tool('attire_tool');
+  for (const kind of RULED_GOWN) {
+    assert.ok(isGownKind(kind), kind);
+    assert.ok(suggestedFor(attire, [], [kind]), `${kind}: the Attire Maker is not suggested`);
+    assert.ok(toolServedByCards(attire, [], [kind]), `${kind}: a card of this service does not serve the Attire Maker`);
+  }
+  assert.ok(!suggestedFor(attire, [], ['gown_rental']) && !toolServedByCards(attire, [], ['gown_rental']));
+  // The pre-fill: design in, quote out. A kind gate on this path would shut out some of the kinds above.
+  const lib = read('lib/gown-maker.ts');
+  const prefill = lib.slice(lib.indexOf('export function gownQuotePrefill'), lib.indexOf('export function gownDesignRefOf'));
+  assert.ok(prefill.length > 100, 'gownQuotePrefill moved — re-point this check');
+  assert.doesNotMatch(prefill, /isGownKind|GOWN_KINDS|category/);
+  assert.doesNotMatch(read('app/_components/gown-maker/gown-actions.ts'), /isGownKind|GOWN_KINDS/);
+  assert.match(read('app/_components/gown-maker/gown-actions.ts'), /quote: isShop \? gownQuotePrefill\(/);
+});
+
+test('the planned makers carry the ruled services, and none of them shows in Admin › Studio › Makers', () => {
+  assert.deepEqual(PLANNED_MAKER_SERVICES.shoe, ['custom_made_shoes']);
+  assert.deepEqual(PLANNED_MAKER_SERVICES.bag, ['bridal_bags_clutches']);
+  // + headpiece and tiara: owner 2026-12-01, "include headpiece and tiara too" (via the controller).
+  assert.deepEqual(PLANNED_MAKER_SERVICES.jewellery, ['engagement_ring', 'wedding_ring', 'bridal_jewellery', 'bridal_headpiece', 'flower_girl_tiara']);
+  assert.equal(PLANNED_MAKER_SERVICES.stylist.length, 10);
+  assert.equal(PLANNED_MAKER_SERVICES.bouquet.length, 4);
+  for (const no of ['wedding_veil', 'wedding_garter', 'sponsor_corsage']) {
+    assert.ok(!PLANNED_MAKER_SERVICES.jewellery.includes(no), `${no} is not on the Jewellery Maker`);
+  }
+  // Every key is a taxonomy service: the code fallback, or (custom_made_shoes) a seeded database row.
+  const sql = readdirSync(join(WEB, '../../supabase/migrations')).map((f) => readFileSync(join(WEB, '../../supabase/migrations', f), 'utf8')).join('\n');
+  for (const k of Object.values(PLANNED_MAKER_SERVICES).flat()) {
+    assert.ok(TAXONOMY_MAP[k] || sql.includes(`'${k}'`), `${k} is not a service anywhere`);
+  }
+  // Admin › Studio › Makers draws one row per MAKERS entry: no row for a maker that is not built.
+  for (const k of ['bag', 'stylist', 'bouquet', 'jewellery']) {
+    assert.ok(!MAKERS.some((m) => (m.key as string) === k), `${k} has a row in MAKERS and would show in Admin › Studio`);
+  }
+});
+
+test('🛍 the new bag service is a real Jewellers & Accessories service, in the seed and the code fallback', () => {
+  assert.deepEqual(TAXONOMY_MAP.bridal_bags_clutches, { folder: 'look', tile: 'jewelleries_accessories', phase: 'V1.2' });
+  const f = readdirSync(join(WEB, '../../supabase/migrations')).find((x) => x.endsWith('_bridal_bags_and_clutches_service.sql'));
+  assert.ok(f, 'the bag service migration is missing');
+  const mig = readFileSync(join(WEB, '../../supabase/migrations', f!), 'utf8');
+  assert.match(mig, /\('bridal_bags_clutches', 'look', 'jewelleries_accessories', 'V1\.2', NULL, FALSE, FALSE, FALSE, NULL, FALSE, FALSE, '\{\}'::TEXT\[\], 0\)/);
+  assert.match(mig, /\('bridal_bags_clutches', 'Bridal bags & clutches'\)/);
+  const code = mig.split('\n').filter((l) => !l.trim().startsWith('--')).join('\n');
+  assert.doesNotMatch(code, /₱|price|centavos/i, 'a price was written into the taxonomy');
+});
+
+/** The fresh Cake Maker with one priced pick, so the quote has a line after the one price. */
+function cakeShop(): CakeShopOptions {
+  const o = cakeShopTemplate();
+  o.display = { extraCentavos: 1_000 * 100 }; // SAMPLE extra
+  return o;
+}

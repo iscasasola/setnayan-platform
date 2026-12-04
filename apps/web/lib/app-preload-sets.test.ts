@@ -34,9 +34,11 @@ test('an event with no Maker preloads no Maker', () => {
   assert.ok(!plan.routes.includes(makerRouteOf(E)));
 });
 
-test('a shop gets the supplier app — Today · Customers · Shop · Hub, then Settings', () => {
+// 🔁 Five tabs (owner 1 Dec 2026): Today · Clients · Service cards · Shop · Portfolio, then Settings.
+test('a shop gets the supplier app — the bar’s tabs, then Settings', () => {
   const plan = appPreloadPlan({ hostEventId: null, hasShop: true });
-  assert.deepEqual(plan.routes.slice(0, 4), [...SUPPLIER_BAR_ROUTES]);
+  assert.equal(SUPPLIER_BAR_ROUTES.length, 5, 'the supplier bar is five tabs');
+  assert.deepEqual(plan.routes.slice(0, SUPPLIER_BAR_ROUTES.length), [...SUPPLIER_BAR_ROUTES]);
   assert.deepEqual(plan.routes, supplierAppRoutes());
   assert.ok(plan.routes.every((r) => r.startsWith('/vendor-dashboard')));
 });

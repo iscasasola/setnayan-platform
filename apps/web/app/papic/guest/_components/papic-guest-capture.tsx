@@ -15,8 +15,8 @@ import {
 import {
   BookOpen,
   Camera,
-  Loader2,
   Check,
+  Send,
   CircleAlert,
   ImageIcon,
   ShieldCheck,
@@ -41,6 +41,7 @@ import { AddFromPhoneSheet } from './add-from-phone-sheet';
 import { focusPointFromTap, PAPIC_GRID_STORAGE_KEY, zoomSteps } from '@/lib/papic-camera-steps';
 import { InfoTip } from '@/app/_components/info-tip';
 import { ChallengeFollowUp, ChallengePill, useGuestChallenges, type ArmedChallenge } from './papic-challenge-panel';
+import type { GuestMissionRow } from '@/lib/papic-missions';
 import { newClientCaptureId } from '@/lib/papic-client-capture-id';
 import { papicUploader, saveShot } from '@/lib/papic-upload/browser';
 import type { QueuedShot } from '@/lib/papic-upload/schedule';
@@ -52,6 +53,7 @@ import { markSavedOnPhone, markShutter, markShutterReady } from '@/lib/papic-upl
 import { developCanvas } from '@/lib/papic-upload/develop';
 import { papicCaptureCost } from '@/lib/papic-cameras-pure';
 import { PapicUploadChip } from '@/app/papic/_components/upload-chip';
+import { ArrowLeft as BackIcon, RotateCw as ReloadIcon } from 'lucide-react';
 import {
   getPapicQualityTier,
   photoJpegQuality,
@@ -63,6 +65,22 @@ import { cameraExitHref, type HubTabKey } from '@/app/[slug]/_lib/hub-tabs';
 import { CAMERA_PLAIN_TINT } from '@/lib/camera-dress';
 import { SETNAYAN_PHOTO_MARK, type PapicMark } from '@/lib/papic-photo-mark';
 import { FocusCorners } from './camera-focus-corners';
+import { ActionButton } from '@/components/action-button';
+import { Sheet } from '@/app/_components/sheet';
+import { PeekToast } from '@/app/_components/toast/peek-toast';
+import {
+  KWENTO_INVITE_LIFE_MS,
+  KWENTO_INVITE_START,
+  kwentoCelebrant,
+  kwentoInviteDismissed,
+  kwentoInviteIgnored,
+  kwentoInviteOnShot,
+  kwentoInviteOpened,
+  kwentoStorySent,
+  kwentoWords,
+  type KwentoInviteMemory,
+} from '@/lib/kwento-invite';
+import { Ghost } from '@/components/skeletons';
 
 // NO PER-PHOTO TAG LIMIT (owner 2026-08-06: "no tag limit. we can tag as many").
 // This file used to hardcode TAG_CAP = 10 and show a counter — while the DATABASE
@@ -185,6 +203,8 @@ type Props = {
    *  never record as another pass on a shared phone. */
   uploadOwner: string | null;
   initialRemaining: number;
+  /** 🔌 A4-66: the spent count could not be read — say so until the server's own figure arrives. */
+  remainingUnread?: boolean;
   total: number;
   /** Has this guest already accepted the one-time UGC terms of use? */
   termsAccepted: boolean;
@@ -284,6 +304,10 @@ type Props = {
    *  newest first) — the rest of "My shots" after this visit's (owner
    *  2026-10-24: this phone's shots, as a sheet over the camera). */
   myShots?: ReadonlyArray<{ id: string; url: string }> | null;
+  /** 🔌 A4-61: the earlier-shots read FAILED — the sheet says so instead of "Your shots land here". */
+  myShotsUnread?: boolean;
+  /** 🔌 A4-65: the live soft-stop line (`papic_event_pool_config.soft_stop_pct`); null = unread → last-resort default. */
+  softStopPct?: number | null;
   /**
    * 📷 ONE CAMERA, AND ITS PRO DRESS (owner 2026-10-24, final: *"Free: plain
    * camera with a small Setnayan mark on saved photos. Pro: their logo on the
@@ -314,6 +338,11 @@ type Props = {
    * "Add from your phone" — are not drawn for a seat (the seat page passes them off).
    */
   seat?: { token: string; geoEnabled: boolean; isAnon?: boolean } | null;
+  /**
+   * 🏆 A seat camera's challenges (live fault 1 Dec 2026), read by the seat page through `fetchSeatChallenges`: drawn
+   * as the same pill, as prompts for the next shot. Null on a seat = the board could not be read (no pill, no guess).
+   */
+  seatChallenges?: { missions: GuestMissionRow[]; paused: boolean } | null;
 };
 
 /**
@@ -378,6 +407,7 @@ export function PapicGuestCapture({
   eventId,
   uploadOwner,
   initialRemaining,
+  remainingUnread = false,
   total,
   termsAccepted,
   needsFaceEnroll = false,
@@ -394,9 +424,12 @@ export function PapicGuestCapture({
   exitTo = null,
   lastShotUrl = null,
   myShots = null,
+  myShotsUnread = false,
+  softStopPct = null,
   dress = null,
   photoMark = null,
   seat = null,
+  seatChallenges = null,
 }: Props) {
   // 📷 Which lane this camera sends on, and the tag its shots carry: a guest's server-signed owner tag, or the
   // seat's claim token (the seat route resolves the seat from it under the claimer's own session).
@@ -465,6 +498,7 @@ export function PapicGuestCapture({
 
   const [busy, setBusy] = useState(false);
   const [remaining, setRemaining] = useState(initialRemaining);
+  const [countUnread, setCountUnread] = useState(remainingUnread);
   // The pot's soft-stop STATE (never its figure — PRIV-1): set at open, and raised by a recorded shot's answer (a seat's
   // record step reports `poolLow` when the event's pool crosses its own line, as the old seat screen warned).
   const [poolLow, setPoolLow] = useState(poolLowAtOpen);
@@ -482,25 +516,24 @@ export function PapicGuestCapture({
   const [justSaved, setJustSaved] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [blocked, setBlocked] = useState(false);
-  // Kwento (0012): after a shot, the guest can tell the couple the story behind
-  // it — the warmest moment to ask. Anchored on the capture just made.
-  //
-  // Two-step voice-depth flow:
-  //   flash  — bottom one-liner (≤50 chars), 5-second auto-dismiss, no consent
-  //             checkbox (covered by the Papic session consent).
-  //   story  — the existing full textarea (≤280 chars) with consent checkbox,
-  //             offered after Flash sends OR after it times out/is dismissed.
+  // 💌 Kwento (0012) · variant A (owner, 1 Dec 2026, `lib/kwento-invite.ts`): after a photo, a SMALL invite in the
+  // controls stack — never over the viewfinder, never a keyboard the guest did not ask for. A tap opens the composer
+  // in a half sheet. The invite comes back by the approved rule, not after every shot.
+  //   invite        — the small pill ("Tell Ana & Miguel the story?"), leaves by itself after 8 s;
+  //   story         — the composer sheet (≤280 chars + the consent tick, RA 10173);
+  //   sent / held   — the toast in the invite's slot, with Undo.
   const [kwentoCaptureId, setKwentoCaptureId] = useState<string | null>(null);
-  const [kwentoFlashText, setKwentoFlashText] = useState('');
+  // The phone's own id of that shot, so the sheet can show its thumbnail.
+  const [kwentoShotId, setKwentoShotId] = useState<string | null>(null);
   const [kwentoStoryText, setKwentoStoryText] = useState('');
   const [kwentoConsent, setKwentoConsent] = useState(false);
-  const [kwentoPhase, setKwentoPhase] = useState<
-    'idle' | 'flash' | 'flash_sending' | 'story' | 'story_sending' | 'sent' | 'held'
-  >('idle');
+  const [kwentoPhase, setKwentoPhase] = useState<'idle' | 'invite' | 'story' | 'story_sending' | 'sent' | 'held'>(
+    'idle',
+  );
   const [kwentoError, setKwentoError] = useState<string | null>(null);
-  const [flashCountdown, setFlashCountdown] = useState(5);
-  const flashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const flashIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const kwentoPhaseRef = useRef(kwentoPhase);
+  kwentoPhaseRef.current = kwentoPhase;
+  const kwentoMemoryRef = useRef<KwentoInviteMemory>(KWENTO_INVITE_START);
   // The just-sent message, so the guest can change their mind and delete it.
   // The 24h window + ownership are enforced server-side by the delete RPC.
   const [sentMessageId, setSentMessageId] = useState<string | null>(null);
@@ -535,7 +568,13 @@ export function PapicGuestCapture({
   // counts for. The panel owns the mechanic; this is display-only state.
   const [armedChallenge, setArmedChallenge] = useState<ArmedChallenge | null>(null);
   // 🏆 The challenges (one hook): the pill left of Photo ⇄ Snippet, the follow-up line under the shutter.
-  const challenges = useGuestChallenges({ lastCaptureId, lastCaptureKind, onArmedChange: setArmedChallenge, off: !!seat });
+  // 🏆 A seat shows its event's board as prompts (its page read it); the guest camera fetches its own.
+  const challenges = useGuestChallenges({
+    lastCaptureId,
+    lastCaptureKind,
+    onArmedChange: setArmedChallenge,
+    seatBoard: seat ? (seatChallenges ?? { missions: [], paused: false }) : null,
+  });
   const [tagging, setTagging] = useState(false);
   const [tagCount, setTagCount] = useState(0);
   // Each scan that tagged somebody, in order: the hint line lists them, and the
@@ -681,7 +720,7 @@ export function PapicGuestCapture({
     capApplies &&
     !exhausted &&
     total > 0 &&
-    remaining <= Math.floor((total * (100 - DEFAULT_EVENT_POOL_CONFIG.softStopPct)) / 100);
+    remaining <= Math.floor((total * (100 - (softStopPct ?? DEFAULT_EVENT_POOL_CONFIG.softStopPct))) / 100);
 
   // ⚠ EVERY SHOT SPENDS LATER. A shot is saved on this phone at the shutter
   // and recorded by the uploader (lib/papic-upload/) when there is signal —
@@ -802,29 +841,48 @@ export function PapicGuestCapture({
   // 📲 Add from your phone (guest upload v2, approved 2026-11-13) — opened from My shots' head; the files join THIS
   // camera's queue (same owner tag, same mark), priced at the upload price by the route.
   const [phoneOpen, setPhoneOpen] = useState(false);
-  const openPhone = useCallback(() => setPhoneOpen(true), []);
+  // 🔌 A4-63: never a popup on top of a popup — "Add from your phone" takes the place of My shots.
+  const openPhone = useCallback(() => {
+    setShotsOpen(false);
+    setPhoneOpen(true);
+  }, []);
   const closePhone = useCallback(() => setPhoneOpen(false), []);
 
   // ---- clip recording (Option A) --------------------------------------------
 
+  // What may hold the Kwento invite back on a shot, read when the shot lands (not a dependency of the handler).
+  const kwentoBlockRef = useRef({ tagging: false, outOfCredits: false });
+  kwentoBlockRef.current = { tagging, outOfCredits: capReached || poolEmpty || (capApplies && remaining <= 0) };
+
   // After a capture saves (photo OR clip), wire up the Kwento + scan-to-tag
   // affordances anchored on the new capture id. Shared so both paths behave the
-  // same. Photos open the Flash prompt; clips skip it (the moment is recorded).
-  const onSavedCapture = useCallback((captureId: string, openFlash: boolean) => {
-    setKwentoCaptureId(captureId);
-    setKwentoFlashText('');
-    setKwentoStoryText('');
-    setKwentoConsent(false);
-    // Only open the Flash prompt when Kwento is on for the event (free for
-    // every event since 2026-08-21; resolved server-side, never assumed here).
-    setKwentoPhase(canKwento && openFlash ? 'flash' : 'idle');
-    setFlashCountdown(5);
-    setKwentoError(null);
-    setSentMessageId(null);
-    setDeletePhase('idle');
+  // same. A photo MAY carry the small Kwento invite (the rule in lib/kwento-invite.ts decides); a clip never does.
+  const onSavedCapture = useCallback((captureId: string, isPhoto: boolean, shotId: string) => {
+    // A story being written stays on its own photo — a new shot never wipes it.
+    const writing = kwentoPhaseRef.current === 'story' || kwentoPhaseRef.current === 'story_sending';
+    if (canKwento && isPhoto && !writing) {
+      const b = kwentoBlockRef.current;
+      const asked = kwentoInviteOnShot(kwentoMemoryRef.current, Date.now(), {
+        recording: recordingRef.current,
+        tagging: b.tagging,
+        outOfCredits: b.outOfCredits,
+      });
+      kwentoMemoryRef.current = asked.memory;
+      // An invite still showing for the last photo moves to this one; otherwise the rule decides.
+      const showing = kwentoPhaseRef.current === 'invite';
+      if (asked.show || showing) {
+        setKwentoCaptureId(captureId);
+        setKwentoShotId(shotId);
+        setKwentoStoryText('');
+        setKwentoConsent(false);
+        setKwentoError(null);
+        setSentMessageId(null);
+        setDeletePhase('idle');
+        setKwentoPhase('invite');
+      }
+    }
     setLastCaptureId(captureId);
-    // openFlash is true for a photo, false for a held clip (see the call site).
-    setLastCaptureKind(openFlash ? 'photo' : 'clip');
+    setLastCaptureKind(isPhoto ? 'photo' : 'clip');
     setTagging(false);
     setTagCount(0);
     setTagLog([]);
@@ -1005,10 +1063,11 @@ export function PapicGuestCapture({
             .shots.filter((s) => s.lane === lane && s.eventId === eventId && !s.settled.record && s.id !== e.shot.id)
             .reduce((n, s) => n + papicCaptureCost(s.media, s.durationMs ?? null), 0);
           setRemaining(Math.max(0, b.remaining - unsent));
+          setCountUnread(false);
         }
         // Kwento + scan-to-tag anchor on the LATEST shot only.
         if (b.captureId && e.shot.id === latestShotRef.current) {
-          onSavedCapture(b.captureId, e.shot.media === 'photo');
+          onSavedCapture(b.captureId, e.shot.media === 'photo', e.shot.id);
         }
         return;
       }
@@ -1021,6 +1080,7 @@ export function PapicGuestCapture({
         */
         if (e.code === 'quota_exhausted') {
           setRemaining(0);
+          setCountUnread(false);
           setCapReached(true);
           setCapReason(typeof e.body?.reason === 'string' ? e.body.reason : null);
         } else {
@@ -1330,7 +1390,7 @@ export function PapicGuestCapture({
         }
       } else {
         try {
-          const res = await fetch('/api/papic/guest-tag', {
+          const res = await fetch(`/api/papic/guest-tag?event=${encodeURIComponent(eventId)}`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ captureId: lastCaptureId, scanned: raw }),
@@ -1382,7 +1442,7 @@ export function PapicGuestCapture({
         setTagNotice(r.already ? `${names[0] ?? 'They’re'} already tagged.` : null);
       }
     },
-    [lastCaptureId, seat],
+    [lastCaptureId, seat, eventId],
   );
 
   // Decode loop — runs only while the tag sheet is open, on the EXISTING rear
@@ -1419,87 +1479,30 @@ export function PapicGuestCapture({
     };
   }, [tagging, handleScan, videoRef]);
 
-  // ---- Kwento Flash countdown timer ----------------------------------------
+  // ---- Kwento invite · it leaves by itself ----------------------------------
 
-  // Starts when Flash phase opens; clears on send, dismiss, or unmount.
+  // Left alone, the invite leaves after KWENTO_INVITE_LIFE_MS with no countdown shown; three ignored in a row are one
+  // dismiss. A new invite (another photo) restarts its life.
   useEffect(() => {
-    if (kwentoPhase !== 'flash') {
-      if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
-      if (flashIntervalRef.current) clearInterval(flashIntervalRef.current);
-      return;
-    }
-    setFlashCountdown(5);
-    flashIntervalRef.current = setInterval(
-      () => setFlashCountdown((c) => Math.max(0, c - 1)),
-      1000,
-    );
-    // Auto-dismiss to Story after 5 seconds.
-    flashTimerRef.current = setTimeout(() => {
-      setKwentoPhase((p) => (p === 'flash' ? 'story' : p));
-    }, 5000);
-    return () => {
-      if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
-      if (flashIntervalRef.current) clearInterval(flashIntervalRef.current);
-    };
-  }, [kwentoPhase]);
+    if (kwentoPhase !== 'invite') return;
+    const t = setTimeout(() => {
+      kwentoMemoryRef.current = kwentoInviteIgnored(kwentoMemoryRef.current, Date.now());
+      setKwentoPhase((p) => (p === 'invite' ? 'idle' : p));
+    }, KWENTO_INVITE_LIFE_MS);
+    return () => clearTimeout(t);
+  }, [kwentoPhase, kwentoCaptureId]);
 
-  // ---- send helpers ---------------------------------------------------------
-
-  const dismissFlash = useCallback(() => {
-    if (kwentoPhase !== 'flash') return;
-    if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
-    if (flashIntervalRef.current) clearInterval(flashIntervalRef.current);
+  const openKwento = useCallback(() => {
+    kwentoMemoryRef.current = kwentoInviteOpened(kwentoMemoryRef.current);
     setKwentoPhase('story');
-  }, [kwentoPhase]);
+  }, []);
 
-  const sendFlash = async () => {
-    if (!kwentoCaptureId || kwentoPhase === 'flash_sending') return;
-    const text = kwentoFlashText.trim();
-    if (text.length < 1) return;
-    if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
-    if (flashIntervalRef.current) clearInterval(flashIntervalRef.current);
-    setKwentoPhase('flash_sending');
+  // ✕ on the invite, or closing the sheet without sending: the invite waits (lib/kwento-invite.ts).
+  const dismissKwento = useCallback(() => {
+    kwentoMemoryRef.current = kwentoInviteDismissed(kwentoMemoryRef.current, Date.now());
+    setKwentoPhase('idle');
     setKwentoError(null);
-    try {
-      const res = await fetch('/api/papic/kwento', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          captureId: kwentoCaptureId,
-          body: text,
-          voiceDepth: 'flash',
-          // Flash consent is covered by the Papic session claim.
-          consent: true,
-        }),
-      });
-      const json = (await res.json().catch(() => ({}))) as {
-        ok?: boolean;
-        state?: string;
-        error?: string;
-        messageId?: string;
-      };
-      if (res.ok && json.ok) {
-        setSentMessageId(json.messageId ?? null);
-        setDeletePhase('idle');
-        // Flash sent → immediately offer Story ("Tell them more?").
-        setKwentoPhase('story');
-        return;
-      }
-      setKwentoPhase('flash');
-      setKwentoError(
-        json.error === 'keep_it_sweet'
-          ? "Let's keep it sweet 💛 — try rephrasing."
-          : json.error === 'limit_reached'
-            ? "You've shared all the photo notes this event allows — salamat!"
-            : json.error === 'too_fast'
-              ? 'One photo note at a time — give it a few seconds.'
-              : "That didn't send — try again.",
-      );
-    } catch {
-      setKwentoPhase('flash');
-      setKwentoError('No signal — try again in a moment.');
-    }
-  };
+  }, []);
 
   const sendStory = async () => {
     if (!kwentoCaptureId || kwentoPhase === 'story_sending') return;
@@ -1508,7 +1511,7 @@ export function PapicGuestCapture({
     setKwentoPhase('story_sending');
     setKwentoError(null);
     try {
-      const res = await fetch('/api/papic/kwento', {
+      const res = await fetch(`/api/papic/kwento?event=${encodeURIComponent(eventId)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1525,6 +1528,7 @@ export function PapicGuestCapture({
         messageId?: string;
       };
       if (res.ok && json.ok) {
+        kwentoMemoryRef.current = kwentoStorySent(kwentoMemoryRef.current);
         setKwentoPhase(json.state === 'flagged' ? 'held' : 'sent');
         setSentMessageId(json.messageId ?? null);
         setDeletePhase('idle');
@@ -1564,7 +1568,7 @@ export function PapicGuestCapture({
   if (blocked) {
     return (
       <CardFrame embedded={embedded} pad="py-12">
-        <div className="mx-auto w-full max-w-md rounded-2xl border border-ink/10 bg-surface p-7 text-center text-ink shadow-sm">
+        <div data-papic-camera-stopped="" className="mx-auto w-full max-w-md rounded-2xl border border-ink/10 bg-surface p-7 text-center text-ink shadow-sm">
           <CircleAlert aria-hidden className="mx-auto h-7 w-7 text-terracotta" strokeWidth={1.75} />
           <h1 className="mt-3 text-xl font-semibold tracking-tight">Camera unavailable</h1>
           <p className="mt-2 text-sm text-ink/65">
@@ -1627,19 +1631,16 @@ export function PapicGuestCapture({
             </p>
           )}
 
-          <button
-            type="button"
+          <ActionButton
+            tone="brand"
+            main
+            icon={Camera}
+            label="Agree & open my camera"
+            busy={acceptBusy ? 'Opening my camera…' : null}
+            disabled={!agreeChecked}
             onClick={acceptTerms}
-            disabled={!agreeChecked || acceptBusy}
-            className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-md bg-mulberry px-4 py-2.5 text-sm font-medium text-cream hover:bg-mulberry-600 disabled:opacity-40"
-          >
-            {acceptBusy ? (
-              <Loader2 aria-hidden className="h-4 w-4 animate-spin" strokeWidth={2} />
-            ) : (
-              <Camera aria-hidden className="h-4 w-4" strokeWidth={2} />
-            )}
-            Agree &amp; open my camera
-          </button>
+            className="mt-5 w-full"
+          />
         </div>
       </CardFrame>
     );
@@ -1648,20 +1649,31 @@ export function PapicGuestCapture({
   if (camError) {
     return (
       <CardFrame embedded={embedded} pad="py-12">
-        <div className="mx-auto w-full max-w-md rounded-2xl border border-ink/10 bg-surface p-7 text-center text-ink shadow-sm">
+        <div data-papic-camera-stopped="" className="mx-auto w-full max-w-md rounded-2xl border border-ink/10 bg-surface p-7 text-center text-ink shadow-sm">
           <CircleAlert aria-hidden className="mx-auto h-7 w-7 text-terracotta" strokeWidth={1.75} />
           <h1 className="mt-3 text-xl font-semibold tracking-tight">We need your camera</h1>
           <p className="mt-2 text-sm text-ink/65">
             Allow camera access for Setnayan in your browser, then reload this
             page to start shooting.
           </p>
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            className="mt-5 inline-flex items-center justify-center rounded-md bg-mulberry px-4 py-2 text-sm font-medium text-cream hover:bg-mulberry-600"
-          >
-            Reload &amp; try again
-          </button>
+          {/* 📷 HOW, ON THE PHONE IN THE HAND (Walkthrough 5 G1, 1 Dec 2026): the card said "allow it" and stopped. */}
+          <ul className="mt-4 space-y-2 text-left text-sm text-ink/70" data-papic-camera-steps="">
+            <li>
+              <b className="font-semibold text-ink">iPhone:</b> tap <b className="font-semibold">aA</b> in the address bar ›
+              Website Settings › Camera › Allow.
+            </li>
+            {/* 🍎 Hidden inside the iPhone app (App Review: no other platform named there) — the iPhone line is its answer. */}
+            <li data-web-only="">
+              <b className="font-semibold text-ink">Android:</b> tap the icon left of the address › Permissions › Camera ›
+              Allow.
+            </li>
+          </ul>
+          <ActionButton tone="brand" main icon={ReloadIcon} label="Reload & try again" onClick={() => window.location.reload()} className="mt-5 w-full" />
+          {/* ↩ NEVER A DEAD END (Walkthrough 5 G1): the guest came from the Event Hub (`?from=…&back=…`) — the way back is
+              the camera's own ✕ door, here as a word. */}
+          {exitTo ? (
+            <ActionButton tone="neutral" icon={BackIcon} label="Back to the event" href={cameraExitHref(exitTo.slug, exitTo.tab, added)} className="mt-2 w-full" />
+          ) : null}
         </div>
       </CardFrame>
     );
@@ -1693,10 +1705,10 @@ export function PapicGuestCapture({
     );
   }
 
-  // Hoist before JSX to avoid TS2367: kwentoPhase === 'flash' narrows the type
-  // inside the flash JSX block, making === 'flash_sending' always-false there.
-  const isFlashSending = kwentoPhase === 'flash_sending';
+  // Hoisted before JSX so the sheet's `open` and its busy flag read the same phase.
   const isStorySending = kwentoPhase === 'story_sending';
+  const kwentoSay = kwentoWords(kwentoCelebrant(eventName));
+  const kwentoThumb = kwentoShotId ? (sessionShots.find((s) => s.id === kwentoShotId)?.url ?? null) : null;
 
   /* 🖼 My shots: this visit's (a shot still on the phone marked "waiting"), then
      the earlier ones already in this event's Memories (the sheet marks waiting). */
@@ -1778,7 +1790,7 @@ export function PapicGuestCapture({
         {capApplies && !poolEmpty ? (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-cream/10 px-3 py-1 text-xs font-medium text-cream" data-tour="camera-credits">
             <ImageIcon aria-hidden className="h-3.5 w-3.5" strokeWidth={2} />
-            {low ? `Running low — ${formatCount(remaining)} ${remaining === 1 ? 'credit' : 'credits'} left` : `${formatCount(remaining)} ${remaining === 1 ? 'credit' : 'credits'} left`}
+            {countUnread ? 'Credits: couldn’t read' : low ? `Running low — ${formatCount(remaining)} ${remaining === 1 ? 'credit' : 'credits'} left` : `${formatCount(remaining)} ${remaining === 1 ? 'credit' : 'credits'} left`}
             {sponsorShare ? <span className="text-cream/60">· a sponsor’s share</span> : null}
           </span>
         ) : poolEmpty ? null /* run out: the camera says so itself — "running low" would be false */ : poolLow ? (
@@ -1901,8 +1913,14 @@ export function PapicGuestCapture({
         {/* Inset as the prototype draws them — clear of the grid button and the Selfie · Main pill above. */}
         {!tagging && !exhausted ? <FocusCorners tint={tint} inset="inset-x-8 top-[60px] bottom-16" /> : null}
         {((!ready && !exhausted) || switching) && (
-          <div className="absolute inset-0 flex items-center justify-center bg-ink/80">
-            <Loader2 aria-hidden className="h-6 w-6 animate-spin text-cream/70" strokeWidth={2} />
+          /* 🌫 The one scrim, its camera depth (`--sn-scrim-solid`, themes audit § 2.5), and the step in words — no
+             spinner (Ghost: known words show at once). */
+          <div
+            role="status"
+            aria-label={switching ? 'Switching camera…' : 'Opening the camera…'}
+            className="absolute inset-0 flex items-center justify-center bg-[var(--sn-scrim-solid)] backdrop-blur-[var(--sn-scrim-blur)]"
+          >
+            <Ghost known={switching ? 'Switching camera…' : 'Opening the camera…'} textClassName="text-sm text-cream/70" />
           </div>
         )}
         {/* Flip + lens controls (each gated to what the device exposes; hidden
@@ -2029,7 +2047,7 @@ export function PapicGuestCapture({
             choose Snippet on purpose. Hold-to-record still works in Photo. */}
         <div className="order-4 flex items-center justify-between gap-2">
           {/* 🏆 "Challenge · … ▾" — the event's running challenges as one dropdown (owner prototype 2026-10-24). */}
-          {!exhausted && !seat ? <span className="inline-flex" data-tour="camera-challenge"><ChallengePill c={challenges} /></span> : null}
+          {!exhausted ? <span className="inline-flex" data-tour="camera-challenge"><ChallengePill c={challenges} /></span> : null}
           <div role="group" aria-label="Photo or snippet" data-tour="camera-mode" className="ml-auto flex shrink-0 gap-0.5 rounded-full bg-cream/10 p-[3px]">
             {(['photo', 'snippet'] as const).map((m) => (
               <button
@@ -2097,13 +2115,13 @@ export function PapicGuestCapture({
                   viewBox="0 0 72 72"
                   className="pointer-events-none absolute inset-0 -rotate-90"
                 >
-                  <circle cx="36" cy="36" r="32" fill="none" stroke="rgba(245,240,232,0.18)" strokeWidth="4" />
+                  <circle cx="36" cy="36" r="32" fill="none" stroke="rgb(var(--color-cream) / 0.18)" strokeWidth="4" />
                   <circle
                     cx="36"
                     cy="36"
                     r="32"
                     fill="none"
-                    stroke="var(--m-terracotta, #c4674f)"
+                    stroke="rgb(var(--color-terracotta))"
                     strokeWidth="4"
                     strokeLinecap="round"
                     strokeDasharray={2 * Math.PI * 32}
@@ -2128,6 +2146,8 @@ export function PapicGuestCapture({
                       ? 'Tap to start a snippet, tap again to stop'
                       : 'Tap to take a photo, or press and hold to record a snippet'
                 }
+                /* Working: the shutter stays held (`[aria-busy='true']`, the house pending look) — no spinner. */
+                aria-busy={busy || undefined}
                 data-shutter={shutterLogo ? 'pro' : 'free'}
                 data-tour="camera-shutter"
                 className={
@@ -2150,9 +2170,7 @@ export function PapicGuestCapture({
                       recording ? 'bg-terracotta' : 'bg-white'
                     }`}
                   >
-                    {busy ? (
-                      <Loader2 aria-hidden className="h-7 w-7 animate-spin text-ink" strokeWidth={2} />
-                    ) : recording ? (
+                    {recording ? (
                       <Square aria-hidden className="h-6 w-6 text-cream" strokeWidth={2.5} />
                     ) : (
                       <span data-shutter-logo="" className="flex items-center justify-center">
@@ -2160,8 +2178,6 @@ export function PapicGuestCapture({
                       </span>
                     )}
                   </span>
-                ) : busy ? (
-                  <Loader2 aria-hidden className="h-7 w-7 animate-spin text-cream" strokeWidth={2} />
                 ) : recording ? (
                   <Square aria-hidden className="h-6 w-6 text-cream" strokeWidth={2.5} />
                 ) : (
@@ -2280,149 +2296,118 @@ export function PapicGuestCapture({
         ) : null}
 
         <div className={fullScreen ? 'order-1 max-h-[38dvh] space-y-3 overflow-y-auto overscroll-contain empty:hidden' : 'contents'}>
-        {/* ── Flash prompt — bottom one-liner, auto-dismisses in 5 s ──────── */}
-        {/* canKwento gates the whole Kwento UI: the event must own the paid SKU. */}
-        {canKwento && kwentoCaptureId && kwentoPhase === 'flash' ? (
-          <div className="rounded-xl border border-cream/20 bg-cream/8 p-3">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-sm font-medium text-cream/90">
-                <span className="mr-1">⚡</span> One line. What just happened?
-              </p>
-              <span className="shrink-0 rounded-full bg-cream/15 px-2 py-0.5 font-mono text-[11px] text-cream/60">
-                {flashCountdown}s
-              </span>
-            </div>
-            <div className="mt-2 flex gap-2">
-              <input
-                type="text"
-                value={kwentoFlashText}
-                onChange={(e) => setKwentoFlashText(e.target.value.slice(0, 50))}
-                placeholder="Hindi mapigil ang tawa…"
-                className="flex-1 rounded-md border border-cream/15 bg-ink/40 px-3 py-2 text-sm text-cream placeholder:text-cream/30 focus:border-cream/40 focus:outline-none"
-                autoFocus
-              />
-              <button
-                type="button"
-                onClick={() => void sendFlash()}
-                disabled={isFlashSending || kwentoFlashText.trim().length === 0}
-                aria-label="Send"
-                className="shrink-0 rounded-md bg-mulberry px-3 py-2 text-sm font-medium text-cream disabled:opacity-40"
-              >
-                {isFlashSending ? (
-                  <Loader2 aria-hidden className="h-4 w-4 animate-spin" strokeWidth={2} />
-                ) : (
-                  '↑'
-                )}
-              </button>
-            </div>
-            <div className="mt-1 flex items-center justify-between">
-              <span className="text-[10px] text-cream/35">{kwentoFlashText.length}/50</span>
-              <button
-                type="button"
-                onClick={dismissFlash}
-                className="text-[11px] text-cream/40 underline underline-offset-2 hover:text-cream/70"
-              >
-                Skip
-              </button>
-            </div>
-            {kwentoError ? (
-              <p className="mt-1 text-xs text-terracotta">{kwentoError}</p>
-            ) : null}
-          </div>
-        ) : null}
-
-        {/* ── Story offer — appears after Flash sends or is dismissed ──────── */}
-        {canKwento && kwentoCaptureId && kwentoPhase === 'story' ? (
-          <div className="rounded-xl border border-cream/15 bg-cream/5 p-3">
-            <p className="text-sm font-medium text-cream/90">
-              ✍️ Tell them more? {sentMessageId ? '(Optional — Flash already sent 💛)' : 'Ano\'ng nangyari dito?'}
-            </p>
-            <textarea
-              value={kwentoStoryText}
-              onChange={(e) => setKwentoStoryText(e.target.value.slice(0, 280))}
-              rows={2}
-              placeholder="Right after the first dance — hindi mapigil ang tawa…"
-              className="mt-2 w-full resize-none rounded-md border border-cream/15 bg-ink/40 px-3 py-2 text-sm text-cream placeholder:text-cream/30 focus:border-cream/40 focus:outline-none"
-            />
-            <div className="mt-1 text-right text-[11px] text-cream/40">{kwentoStoryText.length}/280</div>
-            <label className="mt-1 flex items-start gap-2 text-xs text-cream/70">
-              <input
-                type="checkbox"
-                checked={kwentoConsent}
-                onChange={(e) => setKwentoConsent(e.target.checked)}
-                className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-mulberry"
-              />
-              <span>
-                I&rsquo;m okay for the host &amp; guests to see my name + message, and to
-                use it in their event video. 💛
-              </span>
-            </label>
-            <div className="mt-2 flex gap-2">
-              <button
-                type="button"
-                onClick={() => void sendStory()}
-                disabled={isStorySending || kwentoStoryText.trim().length === 0 || !kwentoConsent}
-                className="flex-1 inline-flex items-center justify-center gap-2 rounded-md bg-mulberry px-4 py-2 text-sm font-medium text-cream hover:bg-mulberry-600 disabled:opacity-50"
-              >
-                {isStorySending ? (
-                  <Loader2 aria-hidden className="h-4 w-4 animate-spin" strokeWidth={2} />
-                ) : null}
-                Send to the host 💌
-              </button>
-              {sentMessageId ? (
-                <button
-                  type="button"
-                  onClick={() => setKwentoPhase('sent')}
-                  className="rounded-md border border-cream/15 px-3 py-2 text-sm text-cream/60 hover:text-cream"
-                >
-                  Done
-                </button>
+        {/* 💌 THE KWENTO INVITE (variant A, owner 1 Dec 2026): one small line in the controls stack — the viewfinder
+            stays clear and the shutter never moves. A tap opens the composer; ✕ lets it wait (lib/kwento-invite.ts). */}
+        {canKwento && kwentoCaptureId && kwentoPhase === 'invite' ? (
+          <div data-kwento-invite="" className="sn-m-pop flex items-center gap-2 rounded-full bg-ink/70 py-1 pl-1 pr-1 text-cream backdrop-blur">
+            <button
+              type="button"
+              onClick={openKwento}
+              className="sn-press flex min-h-[44px] min-w-0 flex-1 items-center gap-2 rounded-full pr-2 text-left"
+            >
+              {kwentoThumb ? (
+                // eslint-disable-next-line @next/next/no-img-element -- a blob: URL of the shot on this phone
+                <img src={kwentoThumb} alt="" className="h-9 w-9 flex-none rounded-full object-cover" />
               ) : (
-                <button
-                  type="button"
-                  onClick={() => setKwentoPhase('idle')}
-                  className="rounded-md border border-cream/15 px-3 py-2 text-sm text-cream/60 hover:text-cream"
-                >
-                  Skip
-                </button>
+                <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-cream/15">
+                  <BookOpen aria-hidden className="h-4 w-4" strokeWidth={2} />
+                </span>
               )}
-            </div>
-            {kwentoError ? (
-              <p className="mt-2 text-xs text-terracotta">{kwentoError}</p>
-            ) : null}
-          </div>
-        ) : null}
-
-        {/* ── Confirmation / delete ─────────────────────────────────────────── */}
-        {canKwento && (kwentoPhase === 'sent' || kwentoPhase === 'held') ? (
-          <div className="space-y-1 text-center">
-            <p className="text-xs text-cream/80">
-              {kwentoPhase === 'sent'
-                ? 'Naipadala na! 💛 Salamat — your story is on its way to the host.'
-                : 'Sent — held for the host to review first. 💛'}
-            </p>
-            {sentMessageId && deletePhase !== 'deleted' ? (
-              <button
-                type="button"
-                onClick={() => void deleteKwento()}
-                disabled={deletePhase === 'deleting'}
-                className="text-[11px] text-cream/50 underline underline-offset-2 hover:text-cream/80 disabled:opacity-50"
-              >
-                {deletePhase === 'deleting' ? 'Removing…' : 'Changed your mind? Delete this story'}
-              </button>
-            ) : null}
-            {deletePhase === 'deleted' ? (
-              <p className="text-[11px] text-cream/50">Deleted — it won&rsquo;t be shared.</p>
-            ) : null}
+              <span className="min-w-0">
+                <span className="block truncate text-sn-14 font-semibold">{kwentoSay.invite}</span>
+                <span className="block truncate text-sn-12 text-cream/70">{kwentoSay.inviteSub}</span>
+              </span>
+            </button>
+            <ActionButton tone="neutral" quiet iconOnly icon={X} label="Close" onClick={dismissKwento} className="flex-none" />
           </div>
         ) : null}
         </div>
       </div>
 
+      {/* 💌 THE KWENTO COMPOSER — the shared Sheet, at half; Send is the one main button, inside the box. */}
+      {canKwento ? (
+        <Sheet
+          open={kwentoPhase === 'story' || kwentoPhase === 'story_sending'}
+          onClose={dismissKwento}
+          labelledById="kwento-sheet-title"
+          title={kwentoSay.sheetTitle}
+        >
+          <div data-kwento-sheet="" className="space-y-3 px-5 pb-5 pt-1">
+            <div className="flex items-center gap-3">
+              {kwentoThumb ? (
+                // eslint-disable-next-line @next/next/no-img-element -- a blob: URL of the shot on this phone
+                <img src={kwentoThumb} alt="" className="h-12 w-12 flex-none rounded-lg object-cover" />
+              ) : null}
+              <div className="min-w-0">
+                <h2 id="kwento-sheet-title" className="text-sn-17 font-semibold text-ink">
+                  {kwentoSay.sheetTitle}
+                </h2>
+                <p className="text-sn-13 text-ink/65">{kwentoSay.sheetSub}</p>
+              </div>
+            </div>
+            <div className="relative">
+              <textarea
+                value={kwentoStoryText}
+                onChange={(e) => setKwentoStoryText(e.target.value.slice(0, 280))}
+                rows={3}
+                aria-label={kwentoSay.sheetTitle}
+                placeholder={kwentoSay.placeholder}
+                className="input-field w-full resize-none pb-12 pr-14"
+              />
+              <ActionButton
+                tone="brand"
+                main
+                iconOnly
+                icon={Send}
+                label="Send"
+                busy={isStorySending ? 'Sending…' : null}
+                disabled={kwentoStoryText.trim().length === 0 || !kwentoConsent}
+                onClick={() => void sendStory()}
+                className="absolute bottom-2 right-2"
+              />
+              <span className="pointer-events-none absolute bottom-3 left-3 text-sn-11 text-ink/45">
+                {formatCount(kwentoStoryText.length)}/280
+              </span>
+            </div>
+            <p className="text-sn-13 text-ink/70">{kwentoSay.readFirst}</p>
+            <label className="flex min-h-[44px] items-center gap-2 text-sn-13 text-ink/80">
+              <input
+                type="checkbox"
+                checked={kwentoConsent}
+                onChange={(e) => setKwentoConsent(e.target.checked)}
+                className="h-4 w-4 flex-none accent-mulberry"
+              />
+              <span>{kwentoSay.consent}</span>
+            </label>
+            {kwentoError ? (
+              <p role="alert" className="text-sn-13 text-danger">
+                {kwentoError}
+              </p>
+            ) : null}
+          </div>
+        </Sheet>
+      ) : null}
+
+      {/* The answer, in the invite's place: the house toast, with Undo while the story can still be taken back. */}
+      {canKwento && (kwentoPhase === 'sent' || kwentoPhase === 'held') ? (
+        <PeekToast
+          key={`${kwentoCaptureId}-${deletePhase}`}
+          tone={deletePhase === 'deleted' ? 'note' : 'ok'}
+          data="kwento"
+          onGone={() => setKwentoPhase((p) => (p === 'sent' || p === 'held' ? 'idle' : p))}
+          action={
+            sentMessageId && deletePhase === 'idle' ? { label: 'Undo', onPress: () => void deleteKwento() } : undefined
+          }
+        >
+          {deletePhase === 'deleted' ? kwentoSay.undone : kwentoPhase === 'held' ? kwentoSay.held : kwentoSay.sent}
+        </PeekToast>
+      ) : null}
+
       <MyShotsSheet
         open={shotsOpen}
         onClose={closeShots}
         shots={myShotsList}
+        earlierUnread={myShotsUnread}
         eventId={eventId}
         onAddFromPhone={uploadOwner && !seat ? openPhone : null}
       />

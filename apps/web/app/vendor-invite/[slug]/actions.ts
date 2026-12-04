@@ -20,6 +20,9 @@ import { isShopLive } from '@/lib/vendor-visibility';
 import { CLIENT_INVITE_PARAM, clientInviteTokenOf, importIsOwnClient, shopIsVerified } from '@/lib/own-clients';
 import { fetchClientInvite, giveOwnClientGift, markOwnClientRow } from '@/lib/own-clients.server';
 import { isShopPaused } from '@/lib/shop-status';
+import { GOWN_LOOK_PARAM, gownLookIdOf } from '@/lib/gown-maker';
+import { postGownLookCard } from '@/lib/gown-maker.server';
+import { routes } from '@/lib/routes';
 
 function backToInvite(slug: string, status: string, scope = ''): never {
   const sep = scope ? `&${scope}` : '';
@@ -32,6 +35,8 @@ export async function claimVendorInviteToEvent(formData: FormData): Promise<void
   const cat = String(formData.get('cat') ?? '').trim();
   const et = String(formData.get('et') ?? '').trim();
   const ci = clientInviteTokenOf(String(formData.get(CLIENT_INVITE_PARAM) ?? '').trim());
+  // 👗 A look the shop shared (drawing gown_maker_way_in_2026-12-03, C): shape only — it is posted only as THIS shop's own.
+  const look = gownLookIdOf(formData.get(GOWN_LOOK_PARAM));
   if (!slug) redirect('/');
 
   // Preserve the QR's event/service scope across any bounce-back redirect.
@@ -39,6 +44,7 @@ export async function claimVendorInviteToEvent(formData: FormData): Promise<void
   if (et) scopeParams.set('et', et);
   if (cat) scopeParams.set('cat', cat);
   if (ci) scopeParams.set(CLIENT_INVITE_PARAM, ci);
+  if (look) scopeParams.set(GOWN_LOOK_PARAM, look);
   const scope = scopeParams.toString();
 
   if (!eventId) backToInvite(slug, 'pick_event', scope);
@@ -123,6 +129,12 @@ export async function claimVendorInviteToEvent(formData: FormData): Promise<void
   // Success (new or already-saved) → land the couple on that event's vendor
   // shortlist so they immediately see the vendor they just added.
   revalidatePath(`/dashboard/${eventId}/vendors`);
+  // 👗 C6: the shop's shared look lands in this couple's chat with the shop ("From the shop"), and they land there to see
+  // it. Once per chat; a look that is hidden, not this shop's, or does not post never undoes the shortlist.
+  if (look) {
+    const threadId = await postGownLookCard(admin, { vendorProfileId: vendor!.vendor_profile_id, lookId: look, eventId, openedBy: user!.id });
+    if (threadId) redirect(routes.dashboard.messages.detail(eventId, threadId));
+  }
   redirect(
     `/dashboard/${eventId}/vendors?invited=${result.status === 'already_saved' ? 'already' : '1'}`,
   );

@@ -49,7 +49,11 @@ import { THREAD_STAGE_LABEL, type ThreadStage } from '@/lib/vendor-thread-stage'
 const WEB = join(import.meta.dirname, '..');
 const MODULE = 'lib/supplier-standing.ts';
 const READER = 'lib/conversation-list.ts';
-const BENCH = 'app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx';
+// Owner 3 Dec: retire the old bench. Its card (and the CardStanding line) is gone; My list's rows read the same one
+// standing (`lib/my-list.ts` takes `SupplierStanding`) and draw the drawing's short line from its rung.
+const LIST_RULES = 'lib/my-list.ts';
+const LIST_VIEW = 'app/dashboard/[eventId]/vendors/_components/my-list.tsx';
+const FIND_VIEW = 'app/dashboard/[eventId]/vendors/_components/find-grid.tsx';
 const PAGE = 'app/dashboard/[eventId]/vendors/page.tsx';
 /** The conversation's Decisions view — renders the same sentence (2026-09-09). */
 const DECISIONS_VIEW = 'app/_components/chat-thread-views.tsx';
@@ -79,7 +83,7 @@ const say = (over: Partial<SupplierStandingFacts> = {}) => {
 };
 
 test('the scan read real files (an empty read is a green lie)', () => {
-  for (const rel of [MODULE, READER, BENCH, PAGE]) {
+  for (const rel of [MODULE, READER, LIST_RULES, LIST_VIEW, PAGE]) {
     assert.ok(read(rel).length > 500, `${rel} came back empty — the scan is not reading it`);
   }
 });
@@ -386,7 +390,7 @@ test('🔑 13 · the sentence is derived in ONE module and nowhere else', () => 
   // And no surface hand-types the sentence's own words instead of rendering it.
   // DECISIONS is on this list from the day it shipped: it is the newest place
   // the sentence appears and therefore the likeliest to grow a hand-typed copy.
-  for (const rel of [BENCH, PAGE, DECISIONS_VIEW, THREAD_PAGE, SUPPLIER_THREAD_PAGE]) {
+  for (const rel of [LIST_RULES, LIST_VIEW, PAGE, DECISIONS_VIEW, THREAD_PAGE, SUPPLIER_THREAD_PAGE]) {
     const src = read(rel);
     for (const phrase of ['waiting on you', 'No reply ·', 'Replied yesterday', 'suppliers replied']) {
       assert.ok(
@@ -399,19 +403,19 @@ test('🔑 13 · the sentence is derived in ONE module and nowhere else', () => 
 
 test('🔑 14 · a card cannot render a stage word outside the ladder’s five', () => {
   const moduleSrc = read(MODULE);
-  const bench = read(BENCH);
 
   // The module hands out a rung, never a word: the ONLY place a stage becomes
   // English is `THREAD_STAGE_LABEL`, in the module's own formatter and in the
   // component. So a sixth word cannot reach a card without editing the ladder.
   assert.ok(moduleSrc.includes('THREAD_STAGE_LABEL['), 'the sentence stopped naming the rung from the ladder');
-  assert.ok(bench.includes('THREAD_STAGE_LABEL['), 'the card stopped naming the rung from the ladder');
 
   // ⚠ AND THE HUMAN WORDS THEMSELVES ARE ABSENT FROM BOTH. A hand-typed
   // "Quoted" beside a `THREAD_STAGE_LABEL` lookup is exactly the drift this
   // pins — it renders correctly on the day it ships and survives a rename of
   // the ladder that it should not have survived.
-  for (const [rel, src] of [[MODULE, moduleSrc], [BENCH, bench]] as const) {
+  // My list's rows say the drawing's own words ("Asked · waiting", "Quote in") — but a ladder word among them must
+  // still come from the ladder, never be hand-typed beside it.
+  for (const [rel, src] of [[MODULE, moduleSrc], [LIST_RULES, read(LIST_RULES)], [LIST_VIEW, read(LIST_VIEW)]] as const) {
     for (const label of Object.values(THREAD_STAGE_LABEL)) {
       assert.ok(
         !new RegExp(`['"\`]${label}['"\`]`).test(src),
@@ -453,48 +457,10 @@ test('🔑 15 · the module stays pure — no React, no fetching, no clock', () 
   assert.ok(read(PAGE).includes('nowMs: Date.now()'), 'the page stopped reading one clock for the bench');
 });
 
-test('🔑 16 · the card shows the sentence, labelled, to a screen reader too', () => {
-  const bench = read(BENCH);
-  assert.ok(bench.includes('<CardStanding standing='), 'the card stopped rendering the standing');
-  assert.ok(bench.includes('<BenchRollUp folders='), 'the page-top roll-up is gone');
-  // The segments are told apart by colour and weight; a screen reader gets none
-  // of that, so it gets the whole sentence.
-  assert.ok(
-    /aria-label=\{`\$\{STANDING_LABEL\}: \$\{standingSentence\(standing\)\}`\}/.test(bench),
-    'the standing lost its aria-label — the sentence is then colour-only',
-  );
-  assert.ok(STANDING_LABEL.length > 0);
-  // ⛔ NOT ON THE ROW-2 MARKETPLACE CARD. Those are strangers the couple has
-  // never spoken to; a standing line there could only ever say nothing, and a
-  // label over nothing reads as a sentence that failed to load.
-  const more = bench.slice(bench.indexOf('function InlineMoreCard'), bench.indexOf('export function ShortlistCategories'));
-  assert.ok(more.length > 200, 'the row-2 card moved — this window faces nothing');
-  assert.ok(!more.includes('CardStanding'), 'the standing leaked onto the row-2 marketplace card');
-});
-
-test('🔑 17 · the card can put NO word of its own into the sentence', () => {
-  // ⚠ TEST 14 CATCHES THE FIVE LADDER WORDS BEING HAND-TYPED. It cannot catch a
-  // SIXTH word being invented — `<b>Awaiting reply</b>` is not on any list, and
-  // a stage-shaped word nobody derived is exactly the thing the ladder exists
-  // to prevent. Mutation-tested: adding that literal passed test 14 and failed
-  // only here.
-  //
-  // So the claim is structural and total: every string inside `CardStanding`
-  // is either a class name, the separator, or the label's own glue. Copy comes
-  // from `standing.segments` (already derived) or `THREAD_STAGE_LABEL` (the
-  // ladder). There is no third source, and there is nowhere to add one.
-  const bench = read(BENCH);
-  const start = bench.indexOf('function CardStanding(');
-  const end = bench.indexOf('function BenchRollUp(');
-  assert.ok(start > 0 && end > start, 'CardStanding moved — this window faces nothing');
-  const body = bench.slice(start, end);
-
-  const ALLOWED = new Set(['stand', 'lab', 'line', 'sep', 'need', 'said', 'stage', ' · ', '']);
-  const literals = [...body.matchAll(/'([^']*)'|"([^"]*)"/g)].map((m) => m[1] ?? m[2] ?? '');
-  const invented = literals.filter((l) => !ALLOWED.has(l));
-  assert.deepEqual(
-    invented,
-    [],
-    'the card grew copy of its own inside the standing line. The sentence is derived in lib/supplier-standing.ts — put it there, where one derivation feeds every surface that shows it.',
-  );
+test('🔑 16 · a Find card carries no standing — strangers the couple has never spoken to', () => {
+  // Owner 3 Dec: retire the old bench. The bench card's labelled standing line (CardStanding, BenchRollUp) retired
+  // with it; what still holds is that the marketplace card never carries one.
+  const find = read(FIND_VIEW);
+  assert.ok(find.length > 2000, 'Find read empty — this faces nothing');
+  assert.ok(!/standingSentence|CardStanding|SupplierStanding/.test(find), 'a standing leaked onto the Find card');
 });

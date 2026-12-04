@@ -731,7 +731,8 @@ export const HUB_DRAFT_EVENT_READ_COLUMNS = [
 /** Every key the draft's `events` may hold: the columns, and 🕒 the ceremony time (owner 2026-10-04). */
 /* ⏳ Reply by is drafted (owner 2026-10-08) but NOT in the session-client live read above: its only
    readers and its writer use the admin client, and one refused column would fail the whole read.
-   Apply writes it through the admin client (`hub-draft-actions.ts`). */
+   `readHubLiveState` reads it on its own through the admin client (N3, 29 Nov), and Apply writes it
+   through the admin client (`hub-draft-actions.ts`). */
 export const HUB_DRAFT_EVENT_COLUMNS = [...HUB_DRAFT_EVENT_READ_COLUMNS, HUB_DRAFT_CEREMONY_TIME, HUB_DRAFT_MAIN_COLOURS, 'guest_list_edit_deadline'] as const;
 
 /** The largest logo a draft accepts — `saveStudioAction`'s own cap. */
@@ -1920,10 +1921,16 @@ export function eventColumnChange(column: HubDraftEventColumn, live: unknown, ne
       return theme(live) === theme(next) ? refChange('same', 'same') : refChange(theme(live), theme(next));
     }
     default: {
-      // The face, the magic move and every words column: compared as written,
-      // with '' read as unset (an empty text column renders nothing).
+      // The face, the magic move, the names, the venues and every words column: compared AS THE DRAFT HOLDS THEM —
+      // the live value through the SAME sanitizer a drafted one went through (trimmed words, a love story's moments
+      // read whole, a name cleaned) and every object key-order free, with '' read as unset (an empty text column
+      // renders nothing). Compared raw, live "Ana " against drafted "Ana", or a love story jsonb handed back in its
+      // own key order, read as a change nobody made: Event Settings opened on "Apply 9 changes" with nothing edited
+      // (walkthrough 29 Nov, N3).
       const norm = (v: unknown) => {
-        const t = asText(v);
+        const held = v === null || v === undefined ? null : sanitizeHubDraftEventValue(column, v);
+        const as = held === undefined ? v : held;
+        const t = as === null || as === undefined ? null : typeof as === 'string' ? as : canonicalJson(as);
         return t === '' ? null : t;
       };
       return refChange(norm(live), norm(next));
@@ -3277,7 +3284,14 @@ export function hubDraftCountedChanges(plan: HubDraftApplyPlan): Array<{ item: H
       }
       continue;
     }
-    const fact = i.kind === 'event' ? hubDraftFactOf(i.column) : i.kind === 'widget' && i.field === 'venue' ? 'venues' : null;
+    /* 🔤 …and the logo is ONE change: the Logo Maker writes its drawing (`monogram_custom_svg`) and the design it was made
+       from (`monogram_studio_config`) together, so one logo read as "Apply 2 changes" (Walkthrough 5 C1, 1 Dec 2026). */
+    const fact =
+      i.kind === 'event'
+        ? (hubDraftFactOf(i.column) ?? (i.column === 'monogram_custom_svg' || i.column === 'monogram_studio_config' ? 'logo' : null))
+        : i.kind === 'widget' && i.field === 'venue'
+          ? 'venues'
+          : null;
     if (fact && facts.has(fact)) continue;
     if (fact) facts.add(fact);
     out.push(c);

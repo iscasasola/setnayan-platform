@@ -9,11 +9,6 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { resolve, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-import { stripComments } from '@/lib/strip-comments';
 import { VENDOR_CATEGORIES } from '@/lib/vendors';
 import { tileForCategory } from '@/lib/shortlist-taxonomy';
 import { WEDDING_FOLDER_ORDER, WEDDING_TILE_ORDER } from '@/lib/taxonomy';
@@ -98,47 +93,8 @@ test('the house bans clichés — none crept in with 36 new lines', () => {
 
 // ── the source half ─────────────────────────────────────────────────────────
 
-const HERE = dirname(fileURLToPath(import.meta.url));
-const BENCH = stripComments(
-  readFileSync(
-    resolve(HERE, '../app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx'),
-    'utf8',
-  ),
-);
-
-test('source · the folder ⓘ renders, and its panel with it', () => {
-  assert.match(BENCH, /folderHintButtonLabel\(folder\.label\)/, 'the folder ⓘ lost its label');
-  // Its text is the folder's own resolved ⓘ (`folderInfoText`, owner 2026-10-31) — never a lookup that can miss.
-  assert.match(BENCH, /\{folder\.hint\}/, 'the folder hint panel is gone');
-  // The panel is the ONE ⓘ template now (Explain, 2026-10-12): it holds its own open state.
-  assert.match(BENCH, /<Explain title=\{folder\.label\} label=\{folderHintButtonLabel\(folder\.label\)\}/, 'the folder ⓘ is not the ⓘ template');
-});
-
-test('source · the folder ⓘ is a SIBLING of the head button, never nested inside it', () => {
-  const head = BENCH.indexOf('className="fold-head"');
-  const close = BENCH.indexOf('</button>', head);
-  const info = BENCH.indexOf('folderHintButtonLabel', head);
-  assert.ok(head > -1 && close > -1 && info > -1, 'the folder head changed shape');
-  assert.ok(
-    info > close,
-    'the ⓘ sits INSIDE the fold-head button — nested buttons are invalid HTML ' +
-      'and the inner one is unreachable by keyboard',
-  );
-  assert.match(BENCH, /className="fold-head-row"/, 'the flex wrapper is gone');
-});
-
-test('source · pressing the folder ⓘ does not also toggle the folder', () => {
-  // Anchor on the CALL SITE, not the bare symbol: the first occurrence of
-  // `folderHintButtonLabel` is the import at the top of the file, and a window
-  // sliced from there faces 2,000 lines of the wrong component.
-  const i = BENCH.indexOf('folderHintButtonLabel(folder.label)');
-  assert.ok(i > -1, 'the folder ⓘ no longer renders its label');
-  // The ⓘ is the Explain template, a SIBLING of the head button (asserted above), so its press
-  // never reaches the head's toggle (2026-10-12): it must not sit inside the head button.
-  const head = BENCH.lastIndexOf('className="fold-head"', i);
-  const close = BENCH.indexOf('</button>', head);
-  assert.ok(head > -1 && close > -1 && close < i, 'the folder ⓘ sits inside the head button');
-});
+// Owner 3 Dec 2026: retire the old bench — its folder heads and their ⓘ (render, sibling-of-the-head, no toggle) left
+// with it; Find lists categories in one dropdown with no folder heads. The hint copy itself stays guarded above/below.
 
 /* ── THE RE-VOICE GUARD (2026-09-06) ────────────────────────────────────────
    All 70 lines were rewritten warmer in one pass. The register was the point;

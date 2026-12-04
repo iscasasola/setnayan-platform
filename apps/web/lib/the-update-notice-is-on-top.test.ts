@@ -68,7 +68,8 @@ test('1c · one live region: NoticeLine is the role="status", the wrappers are n
 
 test('1d · flow OR top layer, never both: the lifted branch returns before the flow one', () => {
   const lifted = NOTICE.search(/if \(lift\) \{[\s\S]*?return \([\s\S]*?<StaleTabNoticeLift host=\{lift\.host\} top=\{lift\.top\}>\s*\{notice\}\s*<\/StaleTabNoticeLift>/);
-  const flow = NOTICE.search(/return \(\s*<div data-app-chrome="" data-stale-tab-notice=""[^>]*>\s*\{notice\}/);
+  // Since 3 Dec 2026 the card is the notice's own wrapper (never drawn empty): the place holds `{notice}` directly.
+  const flow = NOTICE.search(/return \(\s*<div\s+data-app-chrome=""\s+data-stale-tab-notice=""[^>]*?className=\{FLOATING_NOTICE_PLACE\}[\s\S]*?>\s*\{notice\}\s*<\/div>/);
   assert.ok(lifted > 0, 'no lifted branch — the notice stays in the flow under a sheet');
   assert.ok(flow > lifted, 'the flow copy is not the fallthrough after the lifted return');
   assert.equal((NOTICE.match(/\{notice\}/g) ?? []).length, 2, 'the notice is placed somewhere else as well');
@@ -136,7 +137,8 @@ test('3a · what covers the page', () => {
 });
 
 test('3b · the selector matches the marks the real layers carry', () => {
-  assert.equal(LAYER_OVER_THE_PAGE, '[aria-modal="true"], [data-chat-takeover], [data-send-run]');
+  assert.equal(LAYER_OVER_THE_PAGE, '[aria-modal="true"], [data-chat-takeover], [data-send-run], [data-maker-shell]');
+  assert.match(code('app/dashboard/[eventId]/launch/_components/maker-shell.tsx'), /className="fixed z-\[40\][^"]*"\s*data-maker-shell=""/, 'the Maker lost its fixed shell or its mark — the notice would sit cut under the top bar again');
   assert.match(NOTICE, /sendRun: el\.matches\(SEND_RUN_LAYER\)/, 'the send-run test drifted from the selector');
   assert.match(NOTICE, /headBottom: el\.querySelector\(THREAD_HEAD\)\?\.getBoundingClientRect\(\)\.bottom \?\? null/, 'the thread head is not measured');
   assert.match(code('app/dashboard/[eventId]/guests/send/_components/send-run.tsx'), /fixed inset-0 z-\[110\][^"]*"[\s\S]{0,80}data-send-run=""/, 'the send-run screen lost its mark or its z — re-check ruling 10');

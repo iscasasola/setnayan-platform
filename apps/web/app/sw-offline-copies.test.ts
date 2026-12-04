@@ -43,6 +43,7 @@ import {
 } from '@/lib/offline-copies';
 import { DB_MIRRORED_RESERVED_SLUGS, RESERVED_SLUGS } from '@/lib/reserved-slugs';
 import { DOOR_LABELS } from '@/lib/door-map';
+import { cameraExitHref } from './[slug]/_lib/hub-tabs';
 import {
   HUB_PAGE_WORDS,
   guestHubAddress,
@@ -959,6 +960,58 @@ test('R18 · the address move: /{username}/{event} and /{event} are ONE copy —
   assert.equal((await w.registry()).events[SLUG].pages[`${BASE}?tab=me`], w.clock.now, 'opening the nested address did not refresh the copy');
   await w.nav(`/${NEST}${BASE}/sign-out`, { method: 'POST' });
   assert.deepEqual(w.kept().filter((k) => !k.startsWith('/__setnayan-sw')), []);
+});
+
+test('A4-70 · the camera’s ✕ comes back to the saved Hub with no signal — opened from the copy, never written to it', async () => {
+  const w = guestWorker();
+  await w.dispatch('install');
+  const r = await hubSave(w);
+  assert.equal(r?.ok, true, `the hub save failed: ${JSON.stringify(r)}`);
+  assert.ok(w.kept().includes(`${BASE}?tab=live`), 'the Live page was not saved — the test no longer exercises A4-70');
+  const before = w.kept();
+  const savedAt = (await w.registry()).events[SLUG].pages[`${BASE}?tab=live`];
+  // The camera's own way back (`cameraExitHref`) — both address forms; a tab that is not kept opens the arrival page.
+  const back = cameraExitHref(SLUG, 'live', 3);
+  assert.equal(back, `${BASE}?tab=live&added=3`, 'the camera’s way back changed shape — re-read A4-70');
+  w.server.down = true;
+  for (const [p, opens] of [
+    [back, `>${BASE}?tab=live<`],
+    [`/${NEST}${back}`, `>${BASE}?tab=live<`],
+    [`${BASE}?tab=gallery&added=2`, `>${BASE}<`],
+  ] as const) {
+    const off = await w.nav(p);
+    assert.equal(off.responded, true, `${p}: not answered with no signal`);
+    assert.ok(off.copy, `${p}: with no signal it did not open the saved Hub (A4-70) — ${off.body}`);
+    assert.ok(off.body?.includes(opens), `${p}: opened the wrong saved page — ${off.body}`);
+  }
+  // A cold worker on a phone that says it is offline opens it too.
+  w.restart();
+  w.navigator.onLine = false;
+  assert.ok((await w.nav(back)).copy, 'a cold worker did not open the saved Hub for the camera’s way back');
+  // With signal: the network answers, and nothing new is kept (the reduced address never writes a copy).
+  w.navigator.onLine = true;
+  w.server.down = false;
+  w.clock.now += HOUR;
+  const on = await w.nav(back);
+  assert.equal(on.copy, null, 'with signal the camera’s way back was answered from the copy');
+  assert.ok(on.body?.includes(`>${back}<`), `with signal the network did not answer: ${on.body}`);
+  assert.deepEqual(w.kept(), before, 'with signal the camera’s way back wrote a copy');
+  assert.equal((await w.registry()).events[SLUG].pages[`${BASE}?tab=live`], savedAt, 'the reduced address refreshed the Live copy');
+  // No copy for this viewer: still /offline.html (or the browser's own page), never another viewer's Hub.
+  for (const ua of [CHROME_UA, SAFARI_UA]) {
+    const stranger = boot({ ua });
+    stranger.server.viewer = GUEST;
+    await stranger.dispatch('install');
+    stranger.server.down = true;
+    const none = await stranger.nav(back);
+    assert.equal(none.copy, null, `${ua.slice(0, 20)}: a phone that saved nothing opened a copy`);
+    assert.ok(!none.responded || none.body?.startsWith('shell /offline.html'), `${ua.slice(0, 20)}: no copy opened ${none.body}`);
+  }
+  // Signed out: the copy is gone, and the camera's way back does not bring it back.
+  await w.nav(`${BASE}/sign-out`, { method: 'POST' });
+  w.server.down = true;
+  const gone = await w.nav(back);
+  assert.equal(gone.copy, null, 'after sign-out the camera’s way back opened the erased copy');
 });
 
 test('R18 · the latest announcement: the network’s answer with signal, the kept answer with none', async () => {

@@ -54,6 +54,7 @@ The owner ruled the release order on 24 Nov: "start with event hub. then supplie
 - **Real Chromium, the real worker** (stand-in pages, a non-development host):
   - the save, opening offline, the announcement, a real deploy, a rotated QR, the switch on, and sign-out all behave as above;
   - the greys go aria-disabled offline, show the toast on a tap, and clear when back online.
-- Waits for the owner's OK on drawing frame Q (the greys' look); labelled `do-not-auto-merge`.
+- Drawing frame Q (the greys' look) is APPROVED (DECISION_LOG, 24 Nov); labelled `do-not-auto-merge`.
+- **4 Dec: `main` merged.** The help copy (A1-166) is kept; the camera's ✕ (A4-70, `/<event>?tab=…&added=N`) still opens the saved Hub with no signal, now from the guest's own saved copy (`offlineReducedKey`, open side only: nothing new is saved).
 
 SPEC IMPACT: None. This builds R18 and the Event Hub part of R15 exactly as written in DECISION_LOG 24 Nov ("Offline goes live in pieces: the Event Hub first", the coverage audit) and OFFLINE_MODE_PLAN_2026-11-24.md (R18). Nothing was re-decided.

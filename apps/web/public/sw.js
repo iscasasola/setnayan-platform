@@ -815,6 +815,28 @@ function isGuestHubPage(g) {
   return Boolean(g) && (g.suffix === '' || g.suffix.charAt(0) === '?');
 }
 
+// 🔌 A4-70 — THE CAMERA'S WAY BACK, OFFLINE (final check 25 Nov; kept inside R18's copy 4 Dec 2026). The camera's ✕
+// returns to `/<event>?tab=<tab>&added=N` (`cameraExitHref`, app/[slug]/_lib/hub-tabs.ts) — an address never kept, so
+// with no signal the guest landed on offline.html although the Hub WAS saved. OPEN SIDE ONLY: a guest hub address
+// with any other query reads as ONE reduced address — the same path, `tab` kept only when it is a kept tab
+// (`GUEST_HUB_TABS`), every other parameter dropped; a tab that is not kept opens the bare arrival page. What is SAVED
+// is unchanged (`offlineCopyKey` stays strict), and a reduced address never writes a copy. Returns the copy key, or null.
+function offlineReducedKey(address) {
+  const q = address.indexOf('?');
+  if (q === -1) return null;
+  const pathname = address.slice(0, q);
+  let tab = null;
+  try {
+    tab = new URL(address, self.location.origin).searchParams.get('tab');
+  } catch {
+    return null;
+  }
+  const reduced = tab && GUEST_HUB_TABS.includes(tab) ? `${pathname}?tab=${tab}` : pathname;
+  if (reduced === address) return null;
+  const g = guestHubAddress(reduced);
+  return g && isGuestHubPage(g) ? g.key : null;
+}
+
 // An event key: an event id the address names, or a guest page's event word (3–32, lib/slugs.ts).
 const OFFLINE_EVENT_ID = /^[A-Za-z0-9-]{3,64}$/;
 // 🧾 THE COPY'S VERSION (lib/offline-copies.ts `copyVersionOf`): a "Your schedule" page renders
@@ -1313,7 +1335,10 @@ async function offlineCopyResponse(path) {
 async function offlineCopyNavigation(request, url, after) {
   // 📶 Either address form of a guest page opens the ONE copy kept under its bare form (`offlineCopyKey`).
   const address = url.pathname + url.search;
-  const path = offlineCopyKey(address) || address;
+  const exact = offlineCopyKey(address);
+  // 🔌 A4-70: an address with extra parameters opens its reduced address's copy, and never writes one.
+  const reduced = exact === null ? offlineReducedKey(address) : null;
+  const path = exact || reduced || address;
   const guest = guestHubAddress(address);
   if (browserSaysOffline()) {
     const copy = await offlineCopyResponse(path);
@@ -1329,7 +1354,7 @@ async function offlineCopyNavigation(request, url, after) {
     if (shell) return shell;
     throw err;
   }
-  if (isKeepablePage(response)) {
+  if (exact !== null && isKeepablePage(response)) {
     const copy = response.clone();
     after.push(
       withOfflineLock(async () => {
@@ -1427,9 +1452,11 @@ function maybeServeOfflineAnswer(event, request, url) {
 // The fetch handler's synchronous decision for a navigation (see 🍎 SAFARI above). Returns true when it answered.
 function maybeServeOfflineCopy(event, request, url) {
   // The address is the path plus its query: a query is only ever part of a shape where the shape spells it out
-  // (`?tab=schedule`, a guest page's `?tab=me`); any other query is never answered from a copy.
+  // (`?tab=schedule`, a guest page's `?tab=me`); any other query is never answered from a copy — except a guest hub
+  // address's reduced form (A4-70, `offlineReducedKey`), which opens and never writes.
   const address = url.pathname + url.search;
-  const key = offlineCopyKey(address);
+  // 🔌 A4-70: a guest hub address with extra parameters (the camera's ✕) is answered by its reduced address's copy.
+  const key = offlineCopyKey(address) ?? offlineReducedKey(address);
   if (key === null) return false;
   if (request.destination && request.destination !== 'document') return false;
   // 🔑 THE MAKER ASKS ONCE — a GUEST page the host's app opens (from /dashboard/ or /site-editor/) is the browser's

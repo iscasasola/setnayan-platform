@@ -16,7 +16,9 @@
  */
 import { createContext, useContext, useEffect, useRef, useState, useTransition, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Plus } from 'lucide-react';
+import { CheckCheck, Plus } from 'lucide-react';
+import { formatCount } from '@/lib/format-number';
+import { ActionButton } from '@/components/action-button';
 import { PeekToast } from '@/app/_components/toast/peek-toast';
 import { SWITCH_BUTTON, SwitchTrack } from '@/app/_components/switch-track';
 import { PickMenu, type PickOption } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
@@ -120,7 +122,7 @@ const formOf = (fields: Record<string, string>) => {
 };
 
 /** Post one shipped form through the in-place door. */
-export function postForm(kind: ShippedFormKind | 'rename-part' | 'info-text', fields: Record<string, string>): Promise<WriteResult> {
+export function postForm(kind: ShippedFormKind | 'rename-part' | 'info-text' | 'word-approve-all', fields: Record<string, string>): Promise<WriteResult> {
   return mapWriteForm(kind, formOf(fields)) as Promise<WriteResult>;
 }
 
@@ -405,6 +407,29 @@ export function ChipPress({
     >
       {label}
     </button>
+  );
+}
+
+/**
+ * APPROVE ALL (owner 3 Dec 2026, "add the approve all button"). One press approves every waiting word the list
+ * SHOWS — a search above narrows it — and only words still waiting. It sits above Words waiting, never inside a row.
+ * Not confirmed first: it is not irreversible, since any word can still be removed on its service's panel.
+ */
+export function ApproveAllWords({ ids }: { ids: readonly number[] }) {
+  const { pending, run, local } = useInPlace();
+  if (ids.length === 0) return null;
+  const n = ids.length;
+  return (
+    <div className="px-1 pb-2" data-approve-all="">
+      <ActionButton
+        tone="ok"
+        icon={CheckCheck}
+        label={n === 1 ? 'Approve 1 word' : `Approve all ${formatCount(n)}`}
+        waiting={pending}
+        onClick={() => run(() => postForm('word-approve-all', { ids: ids.join(',') }), { what: 'words', said: (m) => m })}
+      />
+      <SaidLine said={local} />
+    </div>
   );
 }
 

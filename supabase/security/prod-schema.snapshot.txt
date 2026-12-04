@@ -7,10 +7,10 @@
 # migrations in [ledger] below and asserts the result matches [columns]
 # AND that the same columns are NOT NULL on both sides ([notnull]).
 #
-# ledger: 2061
-# tables: 562
-# columns: 6780
-# notnull: 4078
+# ledger: 2062
+# tables: 563
+# columns: 6785
+# notnull: 4082
 [ledger]
 20260512000000
 20260513000000
@@ -2071,6 +2071,7 @@
 20271374645024
 20271375469234
 20271376087425
+20271376109018
 20271376322130
 20271376533578
 [columns]
@@ -3444,6 +3445,11 @@ event_journey_steps.completed_at
 event_journey_steps.completed_by
 event_journey_steps.event_id
 event_journey_steps.step_key
+event_leave_notes.event_id
+event_leave_notes.left_at
+event_leave_notes.left_thread_ids
+event_leave_notes.note
+event_leave_notes.user_id
 event_manual_vendors.address
 event_manual_vendors.address_latitude
 event_manual_vendors.address_longitude
@@ -9705,6 +9711,10 @@ event_join_tokens.token
 event_journey_steps.completed_at
 event_journey_steps.event_id
 event_journey_steps.step_key
+event_leave_notes.event_id
+event_leave_notes.left_at
+event_leave_notes.left_thread_ids
+event_leave_notes.user_id
 event_manual_vendors.business_name
 event_manual_vendors.created_at
 event_manual_vendors.event_id

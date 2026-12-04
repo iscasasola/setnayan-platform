@@ -1222,7 +1222,7 @@ export default function GuestVenue3D({
   const stageD = Math.max(1, (floor.stage.hPct / 100) * room.d);
 
   return (
-    <div className={`relative w-full overflow-hidden bg-[#0c0e14] ${embedded ? 'h-full' : 'h-[82vh] rounded-2xl'}`}>
+    <div className={`relative w-full overflow-hidden ${embedded ? 'h-full' : 'h-[82vh] rounded-2xl'}`} style={{ background: bgColor }}>
       {webgl.lost ? <ContextLostNotice onRetry={webgl.retry} /> : null}
       {!webgl.lost ? (
       <Canvas

@@ -240,11 +240,12 @@ test('"Show guests their seats early" opens with publishSeating and closes with 
 test('3D is drawn IN the middle part and never leaves Details; it takes no lock of its own', () => {
   const ed = code('seating', '_components', 'seating-editor.tsx');
   /* 🗂 R4: in Guests the room is mounted when first opened and kept (hidden while 2D or List shows). */
-  assert.match(ed, /\{details\?\.lab && \(!inGuests \|\| seen3d\) \? \([\s\S]{0,300}?<div data-seat-plan-3d="" hidden=\{!in3d\}/);
+  // 🎞 …and, on the way back to 2D, kept up while the glide lands (`leaving3d`, lib/seat-plan-glide.ts).
+  assert.match(ed, /\{details\?\.lab && \(!inGuests \|\| seen3d\) \? \([\s\S]{0,400}?<div\s+ref=\{room3dRef\}\s+data-seat-plan-3d=""\s+hidden=\{!in3d && !leaving3d\}/);
   const view = ed.slice(ed.indexOf('const onSelectView = '), ed.indexOf('const onSelectView = ') + 900);
   /* 🗂 R4: in Guests the 3D room is a client switch over the room streamed with the page (`go3d`), no new request. */
   assert.match(view, /if \(details\) go3d\(\);/);
-  assert.match(ed, /const go3d = \(\) => \{\s*if \(inGuests\) \{\s*setShow3d\(true\);\s*setSeen3d\(true\);\s*window\.history\.replaceState/);
+  assert.match(ed, /const go3d = \(\) => \{\s*if \(inGuests\) \{[\s\S]{0,1400}?setShow3d\(true\);\s*setSeen3d\(true\);\s*window\.history\.replaceState/);
   const lab = stripComments(readFileSync(join(APP, 'seating', 'lab', '_components', 'seating-lab-3d.tsx'), 'utf8'));
   /* 👁 The room is VIEW-ONLY since 2026-10-30 (owner: "let's make 3d become view only because all are plottend on the
      2d"): it takes no seat-plan lock, so it can never drop or steal the 2D editor's. */

@@ -37,13 +37,29 @@
  * a fit-frame transform (like the 2D editor's) is the documented follow-up.
  */
 
-import { lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { OrbitControls, Grid } from '@react-three/drei';
 import * as THREE from 'three';
 import { usePrefersReducedMotion } from '@/lib/use-responsive';
 import { guestsViewHref } from '@/lib/guests-views';
+import {
+  GLIDE_FLAT,
+  GLIDE_IN,
+  GLIDE_IN_TOTAL_MS,
+  GLIDE_OUT,
+  SEAT_GLIDE_EVENT,
+  SEAT_GLIDE_LANDED_EVENT,
+  glideEase,
+  layerTiming,
+  outCameraMs,
+  seatGlide,
+  shortestTurn,
+  takeSeatGlide,
+  topViewDistance,
+  type GlideLayer,
+} from '@/lib/seat-plan-glide';
 import {
   Figure,
   SitController,
@@ -569,6 +585,8 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
     if (webgl.lost) onRoomReady?.();
   }, [webgl.lost, onRoomReady]);
   const [camBusy, setCamBusy] = useState(false);
+  // 🎞 True while the 2D ↔ 3D glide drives the camera (`RoomGlide`); the rig and the orbit wait for it.
+  const glidingRef = useRef(false);
   // Game-pad "walk the room" mode (Play only). The on-screen sticks write into
   // walkInput each frame; WalkController reads it to drive the camera.
   const [walking, setWalking] = useState(false);
@@ -1224,6 +1242,7 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
           grade={mode === 'play' ? 'play' : 'standard'}
         />
 
+        <Rise layer={0}>
         <RoomShell
           room={room}
           floor={floor}
@@ -1249,6 +1268,7 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
           quality={sceneQuality}
           archetype={archetype}
         />
+        </Rise>
 
         {/* Cinematic Tier A (Fable §3.5) — Play mode only, Build stays the
             neutral editing studio. String lights are static instances (fine
@@ -1287,7 +1307,10 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
           </Suspense>
         ) : null}
 
+        {/* 🎞 The Carmina kit draws its tables and their figures as one piece: it rises with the tables. */}
+        <Rise layer={1}>
         <CarminaRoom tables={carminaTables} figures={SEAT_MANNEQUIN_READY} onReady={() => setCarminaOn(true)} onFailed={() => setCarminaOn(false)} />
+        </Rise>
         {tables.map((t) => (
           <TableMesh
             key={t.id}
@@ -1306,6 +1329,7 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
 
         {/* Placed venue fixtures — read-only in 3D (edits stay in the 2D editor
             + this lab's own table tooling). Recolours with the palette. */}
+        <Rise layer={0}>
         <VenueFixtures
           room={room}
           palette={palette}
@@ -1314,6 +1338,7 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
           signs={signs}
           cocktail={cocktail}
         />
+        </Rise>
 
         {/* 3D Booth Ads Part A (flag-gated, couple-lab only): dashed ghost
             booths for unbooked vendor categories → tap opens the marketplace
@@ -1402,8 +1427,9 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
             obstacles={walkObstacles}
           />
         ) : (
-          <CameraRig mode={mode} room={room} onBusy={setCamBusy} reduced={reduced} />
+          <CameraRig mode={mode} room={room} onBusy={setCamBusy} reduced={reduced} glidingRef={glidingRef} />
         )}
+        <RoomGlide mode={mode} room={room} reduced={reduced} glidingRef={glidingRef} />
         <OrbitControls
           makeDefault
           enabled={!camBusy && !walking}
@@ -1600,6 +1626,211 @@ function LabBoothHitTarget({
   );
 }
 
+/* ------------------------- 2D ↔ 3D glide (owner 4 Dec) ------------------------- */
+
+/** Every rising group, by layer. `RoomGlide` sets their height each frame while it runs — no per-group frame loop. */
+const RISE_GROUPS: [Set<THREE.Group>, Set<THREE.Group>, Set<THREE.Group>, Set<THREE.Group>] = [new Set(), new Set(), new Set(), new Set()];
+function applyRise(layer: GlideLayer, g: THREE.Group) {
+  const h = seatGlide.heights[layer];
+  g.scale.y = h >= 1 ? 1 : Math.max(GLIDE_FLAT, h);
+}
+/** One layer of the room that rises on the way into 3D and sinks on the way out (`lib/seat-plan-glide.ts`). */
+function Rise({ layer, children }: { layer: GlideLayer; children: ReactNode }) {
+  const ref = useRef<THREE.Group>(null);
+  useLayoutEffect(() => {
+    const g = ref.current;
+    if (!g) return;
+    applyRise(layer, g); // a part that mounts mid-glide starts at the height its layer has reached
+    const set = RISE_GROUPS[layer];
+    set.add(g);
+    return () => {
+      set.delete(g);
+    };
+  }, [layer]);
+  return <group ref={ref}>{children}</group>;
+}
+
+/** Where the camera rests in each mode (the rig eases here; the glide lands here). It looks at (0, 0.5, 0). */
+function restCameraPosition(mode: 'build' | 'play', room: { w: number; d: number }): THREE.Vector3 {
+  return mode === 'build'
+    ? new THREE.Vector3(0, room.d * 1.9, room.d * 0.3)
+    : new THREE.Vector3(0, room.d * 1.05 + 6, room.d * 0.95 + 6);
+}
+
+type GlidePose = { az: number; pol: number; dist: number; target: THREE.Vector3 };
+function poseOf(position: THREE.Vector3, target: THREE.Vector3): GlidePose {
+  const rel = position.clone().sub(target);
+  const dist = Math.max(1e-3, rel.length());
+  return { az: Math.atan2(rel.x, rel.z), pol: Math.acos(Math.min(1, Math.max(-1, rel.y / dist))), dist, target: target.clone() };
+}
+
+/**
+ * RoomGlide — drives the seat plan's 2D ↔ 3D switch as one glide through the shared top view (owner-approved drawing,
+ * 4 Dec 2026; timings in `lib/seat-plan-glide.ts`). It moves the camera, the four rise layers, the 3D layer's opacity
+ * over the 2D plan, and the backdrop (the page's cream at the top view, the room's dark at rest). The editor asks with
+ * `requestSeatGlide`; a glide back to 2D tells it when it has landed. A new ask mid-glide starts from where it is.
+ */
+function RoomGlide({
+  mode,
+  room,
+  reduced,
+  glidingRef,
+}: {
+  mode: 'build' | 'play';
+  room: { w: number; d: number };
+  reduced: boolean;
+  glidingRef: { current: boolean };
+}) {
+  const { camera, size, scene, gl, invalidate } = useThree();
+  const controls = useThree((st) => st.controls) as unknown as { target: THREE.Vector3; enabled: boolean } | null;
+  const run = useRef<{
+    dir: 'in' | 'out';
+    t0: number;
+    from: GlidePose;
+    to: GlidePose;
+    turn: number;
+    heights: number[];
+    fadeFrom: number;
+    bgFrom: THREE.Color;
+    camMs: number;
+  } | null>(null);
+  const dark = useRef<THREE.Color | null>(null);
+  const live = useRef({ mode, room, reduced, size, controls });
+  live.current = { mode, room, reduced, size, controls };
+
+  const wrapper = useCallback(() => gl.domElement.closest('[data-seat-plan-3d]') as HTMLElement | null, [gl]);
+  const cream = useCallback(() => {
+    const w = wrapper();
+    const c = new THREE.Color('#f7f2e9');
+    if (w) {
+      const [r, gr, b] = (getComputedStyle(w).backgroundColor.match(/\d+(\.\d+)?/g) ?? []).map(Number);
+      if (r !== undefined && gr !== undefined && b !== undefined) c.setRGB(r / 255, gr / 255, b / 255, THREE.SRGBColorSpace);
+    }
+    return c;
+  }, [wrapper]);
+  const backdrop = useCallback(() => (scene.background instanceof THREE.Color ? scene.background : null), [scene]);
+
+  const start = useCallback(
+    (ask: { dir: 'in' | 'out'; fresh: boolean }) => {
+      const { mode: m, room: r, reduced: red, size: sz, controls: ctl } = live.current;
+      const w = wrapper();
+      const bg = backdrop();
+      if (bg && !run.current) dark.current = bg.clone(); // the room's own backdrop (Build or Play), read at rest
+      const persp = camera as THREE.PerspectiveCamera;
+      const top: GlidePose = { az: 0, pol: 0, dist: topViewDistance(r, sz.width, sz.height, persp.fov ?? 42), target: new THREE.Vector3(0, 0, 0) };
+      const rest = poseOf(restCameraPosition(m, r), new THREE.Vector3(0, 0.5, 0));
+      if (red) {
+        // Reduced motion: a cut, both ways.
+        run.current = null;
+        glidingRef.current = false;
+        seatGlide.heights = [1, 1, 1, 1];
+        RISE_GROUPS.forEach((set, i) => set.forEach((g) => applyRise(i as GlideLayer, g)));
+        if (w) w.style.opacity = '';
+        if (ask.dir === 'out') window.dispatchEvent(new CustomEvent(SEAT_GLIDE_LANDED_EVENT));
+        return;
+      }
+      const fresh = ask.dir === 'in' && ask.fresh;
+      if (fresh) seatGlide.heights = [GLIDE_FLAT, GLIDE_FLAT, GLIDE_FLAT, GLIDE_FLAT];
+      const from = fresh ? top : poseOf(camera.position, ctl?.target ?? new THREE.Vector3(0, 0.5, 0));
+      const to = ask.dir === 'in' ? rest : top;
+      const turn = shortestTurn(to.az - from.az);
+      const fadeFrom = w ? (w.style.opacity === '' ? 1 : Number(w.style.opacity)) : 1;
+      if (ctl) ctl.enabled = false;
+      run.current = {
+        dir: ask.dir,
+        t0: performance.now(),
+        from,
+        to,
+        turn,
+        heights: [...seatGlide.heights],
+        fadeFrom: Number.isFinite(fadeFrom) ? fadeFrom : 1,
+        bgFrom: fresh ? cream() : (bg?.clone() ?? cream()),
+        camMs: ask.dir === 'in' ? GLIDE_IN.cameraMs : outCameraMs(Math.abs(from.az) > 0.02),
+      };
+      glidingRef.current = true;
+      invalidate();
+    },
+    [camera, wrapper, backdrop, cream, glidingRef, invalidate],
+  );
+
+  useLayoutEffect(() => {
+    const first = takeSeatGlide();
+    if (first) start(first);
+    const onAsk = () => {
+      const ask = takeSeatGlide();
+      if (ask) start(ask);
+    };
+    window.addEventListener(SEAT_GLIDE_EVENT, onAsk);
+    return () => {
+      window.removeEventListener(SEAT_GLIDE_EVENT, onAsk);
+      glidingRef.current = false;
+      seatGlide.heights = [1, 1, 1, 1];
+    };
+  }, [start, glidingRef]);
+
+  useFrame(() => {
+    const g = run.current;
+    if (!g) return;
+    const t = performance.now() - g.t0;
+    const p = glideEase(Math.min(1, t / g.camMs));
+    // Camera: one spherical path around a moving target; the turn takes the shortest way round.
+    const az = g.from.az + g.turn * p;
+    const pol = g.from.pol + (g.to.pol - g.from.pol) * p;
+    const dist = g.from.dist + (g.to.dist - g.from.dist) * p;
+    const tgt = g.from.target.clone().lerp(g.to.target, p);
+    const sp = Math.sin(pol);
+    camera.position.set(tgt.x + dist * sp * Math.sin(az), tgt.y + dist * Math.cos(pol), tgt.z + dist * sp * Math.cos(az));
+    camera.up.set(-Math.sin(az), 0, -Math.cos(az)); // north stays up, even looking straight down
+    camera.lookAt(tgt);
+    // Layers.
+    for (let i = 0; i < 4; i++) {
+      const { delayMs, durMs } = layerTiming(g.dir, i as GlideLayer);
+      const k = glideEase((t - delayMs) / durMs);
+      const goal = g.dir === 'in' ? 1 : GLIDE_FLAT;
+      const h0 = g.heights[i] ?? 1;
+      seatGlide.heights[i] = h0 + (goal - h0) * k;
+    }
+    RISE_GROUPS.forEach((set, i) => set.forEach((grp) => applyRise(i as GlideLayer, grp)));
+    // The 3D layer over the 2D plan, and the backdrop.
+    const w = wrapper();
+    const bg = backdrop();
+    if (g.dir === 'in') {
+      const f = glideEase(t / GLIDE_IN.fadeMs);
+      if (w) w.style.opacity = String(g.fadeFrom + (1 - g.fadeFrom) * f);
+      if (bg && dark.current) bg.copy(g.bgFrom).lerp(dark.current, p);
+    } else {
+      const f = glideEase((t - (g.camMs - GLIDE_OUT.fadeLeadMs)) / GLIDE_OUT.fadeMs);
+      if (w) w.style.opacity = String(g.fadeFrom * (1 - f));
+      if (bg) bg.copy(g.bgFrom).lerp(cream(), p);
+    }
+    if (scene.fog && bg) scene.fog.color.copy(bg);
+    invalidate();
+
+    if (g.dir === 'in' && t >= GLIDE_IN_TOTAL_MS) {
+      run.current = null;
+      glidingRef.current = false;
+      seatGlide.heights = [1, 1, 1, 1];
+      RISE_GROUPS.forEach((set, i) => set.forEach((grp) => applyRise(i as GlideLayer, grp)));
+      if (w) w.style.opacity = '';
+      if (bg && dark.current) bg.copy(dark.current);
+      if (scene.fog && dark.current) scene.fog.color.copy(dark.current);
+      camera.up.set(0, 1, 0);
+      camera.lookAt(g.to.target);
+      const ctl = live.current.controls;
+      if (ctl) {
+        ctl.target.copy(g.to.target);
+        ctl.enabled = true; // drei's OrbitControls picks the new target up on its next frame
+      }
+    } else if (g.dir === 'out' && t >= g.camMs + GLIDE_OUT.doneAfterMs) {
+      run.current = null;
+      glidingRef.current = false;
+      if (w) w.style.opacity = '0';
+      window.dispatchEvent(new CustomEvent(SEAT_GLIDE_LANDED_EVENT));
+    }
+  });
+  return null;
+}
+
 /* --------------------------- Sims build camera --------------------------- */
 
 // Build mode eases the camera to a near-top-down angle (precise placement,
@@ -1611,11 +1842,13 @@ function CameraRig({
   room,
   onBusy,
   reduced,
+  glidingRef,
 }: {
   mode: 'build' | 'play';
   room: { w: number; d: number };
   onBusy: (b: boolean) => void;
   reduced: boolean;
+  glidingRef: { current: boolean };
 }) {
   const { camera } = useThree();
   const target = useRef(new THREE.Vector3());
@@ -1627,8 +1860,7 @@ function CameraRig({
     reducedRef.current = reduced;
   }, [reduced]);
   useEffect(() => {
-    if (mode === 'build') target.current.set(0, room.d * 1.9, room.d * 0.3);
-    else target.current.set(0, room.d * 1.05 + 6, room.d * 0.95 + 6);
+    target.current.copy(restCameraPosition(mode, room));
     if (reducedRef.current) {
       // Reduced motion: SNAP to the final composition (no fly-through), but
       // still complete the flow — settle the camera and release OrbitControls.
@@ -1642,7 +1874,7 @@ function CameraRig({
     onBusy(true);
   }, [mode, room, onBusy, camera]);
   useFrame((_, dt) => {
-    if (!easing.current) return;
+    if (!easing.current || glidingRef.current) return;
     if (reducedRef.current) {
       // Flag flipped mid-ease → snap to target and finish.
       camera.position.copy(target.current);
@@ -2115,6 +2347,8 @@ function TableMesh({
   /* 👁 VIEW-ONLY (owner 2026-10-30): a table takes no pointer — no drag, no select, no chair toggle. The 2D plan edits. */
   return (
     <group ref={ref} position={[home.x, 0, home.z]}>
+      {/* 🎞 Each part rises in its turn on the 2D → 3D glide: the table, then its chairs, then who sits there. */}
+      <Rise layer={1}>
       {/* Table: a draped tablecloth (skirt to the floor + top) when cloth is on,
           else a bare top + pedestal. Serpentine renders its curved ribbon. */}
       {carmina ? null : serpGeo ? (
@@ -2177,6 +2411,8 @@ function TableMesh({
           </mesh>
         </group>
       ) : null}
+      {table.vip ? <VipTableMark /> : null}
+      </Rise>
 
       {/* Chairs — 2 instanced draw calls per table (Wave 2a collapse), occupied
           seats tinted via instanceColor, removed seats zero-scaled out. Taps
@@ -2184,6 +2420,7 @@ function TableMesh({
           works; removed seats keep individual GHOST meshes for the restore tap.
           `tableId` opts into the detach-one-chair registry so the walk-in sit
           clips (Walker / Crowd → SitController) can pull THIS table's chairs. */}
+      <Rise layer={2}>
       {carmina ? null : (
       <InstancedChairs
         tableId={table.id}
@@ -2196,6 +2433,7 @@ function TableMesh({
         accent={palette.accent}
       />
       )}
+      </Rise>
       {/* Removed-seat ghosts + seated guests. Confirmed static
           figures are drawn by the <InstancedSeatedCrowd> batch below instead of
           an individual <SeatedAvatar> (their seat index is in instancedSeatIdx). */}
@@ -2209,13 +2447,15 @@ function TableMesh({
         return (
           <group key={i} position={[c.x, 0, c.z]} rotation={[0, ang, 0]}>
             {isRemoved ? (
-              <>
+              <Rise layer={2}>
                 <mesh geometry={GHOST_SEAT_GEO} position={[0, 0.46, 0]} material={ghostMat} />
                 <mesh geometry={GHOST_BACK_GEO} position={[0, 0.69, 0.19]} material={ghostMat} />
-              </>
+              </Rise>
             ) : null}
             {tok && !isRemoved ? (
-              <SeatedAvatar tok={tok} bodyMat={tokenMat(tok.color, tok.opacity)} quality={crowdLow || far ? 'low' : 'high'} />
+              <Rise layer={3}>
+                <SeatedAvatar tok={tok} bodyMat={tokenMat(tok.color, tok.opacity)} quality={crowdLow || far ? 'low' : 'high'} />
+              </Rise>
             ) : null}
           </group>
         );
@@ -2229,11 +2469,11 @@ function TableMesh({
           reduced-motion figure at quality 'high' still casts, so the batch does
           too). */}
       {seatedInstances.length > 0 ? (
-        <InstancedSeatedCrowd seats={seatedInstances} quality={crowdLow || far ? 'low' : 'high'} />
+        <Rise layer={3}>
+          <InstancedSeatedCrowd seats={seatedInstances} quality={crowdLow || far ? 'low' : 'high'} />
+        </Rise>
       ) : null}
-
-      {/* 🪑 A VIP table carries the small VIP mark (owner 2026-11-02 — List, 2D and 3D). */}
-      {table.vip ? <VipTableMark /> : null}
+      {/* 🪑 A VIP table carries the small VIP mark (owner 2026-11-02 — List, 2D and 3D) — it rises with the table, above. */}
     </group>
   );
 }

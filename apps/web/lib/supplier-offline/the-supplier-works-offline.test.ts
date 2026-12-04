@@ -105,7 +105,7 @@ test('1 · one engine: the supplier queue is the shipped daemon, sent only by it
 
   const h = await import('@/lib/offline/service-handlers/supplier-handler');
   const rows = new Map<string, { id: string } & Record<string, unknown>>();
-  h.useOutcomeStoreForTest({
+  h.setOutcomeStoreForTest({
     all: async () => [...rows.values()],
     put: async (r) => void rows.set(r.id, r),
     remove: async (id) => void rows.delete(id),
@@ -125,7 +125,7 @@ test('1 · one engine: the supplier queue is the shipped daemon, sent only by it
     await h.dismissSupplierOutcome(ANA, notes[0]!.item.itemId);
     assert.deepEqual(await h.readSupplierOutcomes(ANA, SHOP), []);
   } finally {
-    h.useOutcomeStoreForTest(null);
+    h.setOutcomeStoreForTest(null);
   }
   const handlerSrc = read('lib/offline/service-handlers/supplier-handler.ts');
   assert.doesNotMatch(handlerSrc, /localStorage/, 'answers are kept in localStorage — they belong in IndexedDB, wiped together (review #2 item 18)');

@@ -24,8 +24,8 @@ import {
   readSupplierOutcomes,
   setSupplierMember,
   syncOne,
-  useFileDepsForTest,
-  useOutcomeStoreForTest,
+  setFileDepsForTest,
+  setOutcomeStoreForTest,
   type FileSent,
 } from './service-handlers/supplier-handler';
 import { bytesBack, keepBytes } from './stored-bytes';
@@ -69,7 +69,7 @@ type Rig = { sends: { threadId: string; member: string; file: File }[]; saved: O
 
 function rig(answer: FileSent): Rig {
   const r: Rig = { sends: [], saved: [], posts: [], notes: [] };
-  useFileDepsForTest({
+  setFileDepsForTest({
     async send(a) {
       r.sends.push(a);
       return answer;
@@ -78,7 +78,7 @@ function rig(answer: FileSent): Rig {
       r.saved.push(item);
     },
   });
-  useOutcomeStoreForTest({
+  setOutcomeStoreForTest({
     all: async () => r.notes as ({ id: string } & Record<string, unknown>)[],
     put: async (row) => void r.notes.push(row),
     remove: async () => undefined,
@@ -96,8 +96,8 @@ function rig(answer: FileSent): Rig {
 const realFetch = globalThis.fetch;
 const done = () => {
   globalThis.fetch = realFetch;
-  useFileDepsForTest(null);
-  useOutcomeStoreForTest(null);
+  setFileDepsForTest(null);
+  setOutcomeStoreForTest(null);
   setSupplierMember(null);
 };
 

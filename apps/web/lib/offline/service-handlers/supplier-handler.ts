@@ -38,7 +38,7 @@ async function outcomes(): Promise<OutcomeStore> {
   return store;
 }
 /** The guard runs where IndexedDB does not: it hands a stand-in. */
-export function useOutcomeStoreForTest(s: OutcomeStore | null): void {
+export function setOutcomeStoreForTest(s: OutcomeStore | null): void {
   store = s;
 }
 
@@ -142,7 +142,7 @@ const shippedFileDeps: FileDeps = {
 };
 let fileDeps: FileDeps = shippedFileDeps;
 /** The guard runs where no browser compresses or uploads: it hands stand-ins. */
-export function useFileDepsForTest(d: FileDeps | null): void {
+export function setFileDepsForTest(d: FileDeps | null): void {
   fileDeps = d ?? shippedFileDeps;
 }
 

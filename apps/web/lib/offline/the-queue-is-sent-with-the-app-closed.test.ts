@@ -27,7 +27,7 @@ import vm from 'node:vm';
 import { SUPPLIER_OFFLINE_ROUTE, SUPPLIER_OFFLINE_WIRE } from '@/lib/supplier-offline/replies';
 import { SYNC_STATUSES } from '@/lib/supplier-offline/kinds';
 import { supplierWire } from './supplier-wire';
-import { readSupplierOutcomes, useOutcomeStoreForTest, ANSWER_NOT_SHOWN } from './service-handlers/supplier-handler';
+import { readSupplierOutcomes, setOutcomeStoreForTest, ANSWER_NOT_SHOWN } from './service-handlers/supplier-handler';
 
 const WEB = path.join(import.meta.dirname, '..', '..');
 const SW_FILE = process.env.SW_SEND_FROM || path.join(WEB, 'public', 'sw.js');
@@ -273,14 +273,14 @@ test('applied leaves the queue; a clash leaves it as an answer the page then sho
   assert.equal(s.supplier_queue!.size, 0);
   assert.deepEqual([...s.supplier_outcomes!.keys()], ['B'], 'an applied change needs no answer; the clash does');
   // …and the page reads it as the clash it is (not "can't show it").
-  useOutcomeStoreForTest({ all: async () => [...s.supplier_outcomes!.values()] as ({ id: string } & Row)[], put: async () => undefined, remove: async () => undefined });
+  setOutcomeStoreForTest({ all: async () => [...s.supplier_outcomes!.values()] as ({ id: string } & Row)[], put: async () => undefined, remove: async () => undefined });
   try {
     const notes = await readSupplierOutcomes('member-1', 'shop-1');
     assert.equal(notes.length, 1);
     assert.equal(notes[0]!.reply.status, 'clash');
     assert.equal(notes[0]!.item.itemId, 'B');
   } finally {
-    useOutcomeStoreForTest(null);
+    setOutcomeStoreForTest(null);
   }
 });
 
@@ -351,14 +351,14 @@ test('nothing is created: a phone with no saved work gets no database — from t
 
 test('a malformed answer the worker filed is shown as one it can’t show — never dropped, never drawn as something else', async () => {
   const bad = { id: 'X', member: 'member-1', shop: 'shop-1', item: queued('X', '2026-11-24T06:00:00.000Z').payload, reply: { status: 'clash', itemId: 'X' }, answeredAt: '2026-11-24T07:00:00.000Z' };
-  useOutcomeStoreForTest({ all: async () => [bad] as unknown as ({ id: string } & Row)[], put: async () => undefined, remove: async () => undefined });
+  setOutcomeStoreForTest({ all: async () => [bad] as unknown as ({ id: string } & Row)[], put: async () => undefined, remove: async () => undefined });
   try {
     const notes = await readSupplierOutcomes('member-1', 'shop-1');
     assert.equal(notes.length, 1);
     assert.equal(notes[0]!.reply.status, 'refused');
     assert.equal((notes[0]!.reply as { why: string }).why, ANSWER_NOT_SHOWN);
   } finally {
-    useOutcomeStoreForTest(null);
+    setOutcomeStoreForTest(null);
   }
 });
 

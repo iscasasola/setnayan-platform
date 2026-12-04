@@ -23,6 +23,7 @@
  */
 import { deviceOs } from '@/lib/apple-device';
 import { isStoreShellSignals } from '@/lib/store-shell';
+import { decodeFirstTouch, firstTouchFromSearch } from '@/lib/signup-source';
 
 export type VisitDevice = 'phone' | 'tablet' | 'desktop';
 
@@ -100,6 +101,17 @@ export function referrerDomain(referer: string | null | undefined, requestHost: 
   if (!host || isOwnHost(host, requestHost)) return '';
   host = host.replace(/^(www|m|l|lm|mobile|amp)\./, '');
   return /^[a-z0-9.-]{1,80}$/.test(host) ? host : '';
+}
+
+/**
+ * Which of our ads this visit came from: the utm_campaign of its FIRST TOUCH — the landing URL's own word, else the
+ * 7-day `sn_first_touch` cookie the middleware set on that landing (lib/signup-source.ts). So a visitor who arrives
+ * from an ad and then walks to /open-shop or /signup is still counted under that ad (owner 2026-12-02: "collect the
+ * data for analysis"). Our ad links carry utm_campaign = the ad's code. '' when the visit came from no tagged link.
+ * The same cleaning as the cookie ([a-z0-9_-], 64) — it names an ad, never a person.
+ */
+export function adOfVisit(search: URLSearchParams, firstTouchCookie: string | null | undefined): string {
+  return firstTouchFromSearch(search)?.utmCampaign ?? decodeFirstTouch(firstTouchCookie)?.utmCampaign ?? '';
 }
 
 /** utm_source as one lowercase word, or ''. */

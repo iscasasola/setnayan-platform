@@ -1,6 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { GuestSeatMap } from '@/app/_components/guest-seat-map';
 import type { EventTableRow } from '@/lib/seating';
@@ -33,6 +34,7 @@ export function YourSeatRoom({
   booths,
   room,
   sceneUrl,
+  avatarHref,
 }: {
   tables: EventTableRow[];
   entrance: EntrancePos;
@@ -41,6 +43,8 @@ export function YourSeatRoom({
   /** The room's real shape — the map draws it, so the top view lands on it. Null: the plain map, a fitted top view. */
   room: YourSeatRoomShape | null;
   sceneUrl: string;
+  /** 🪪 The avatar maker, for a guest signed in to this event (owner, 4 Dec 2026) — null hides the door. */
+  avatarHref: string | null;
 }) {
   const [in3d, setIn3d] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -214,6 +218,16 @@ export function YourSeatRoom({
           ) : null}
         </div>
       </div>
+      {/* 🪪 Their figure walks in this room: signed in, they choose how it looks; everyone else keeps the default. */}
+      {avatarHref ? (
+        <Link
+          href={avatarHref}
+          data-your-seat-avatar=""
+          className="mt-1 inline-flex min-h-11 items-center text-[0.84rem] text-terracotta-700 underline underline-offset-[3px]"
+        >
+          Make your avatar
+        </Link>
+      ) : null}
     </div>
   );
 }

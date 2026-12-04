@@ -61,6 +61,8 @@ export type YourSeatProps = {
   roomShape?: YourSeatRoomShape | null;
   /** 🧊 Where the page asks for the 3D room (`venueSceneUrl`) — present exactly when the event has one. */
   sceneUrl?: string | null;
+  /** 🪪 The avatar maker — present for a signed-in guest when guest avatars are on (`guestAvatarsEnabled`). */
+  avatarHref?: string | null;
 };
 
 export function YourSeat(props: YourSeatProps) {
@@ -119,6 +121,7 @@ function SeatPicture(p: Seated) {
         booths={p.booths ?? []}
         room={p.roomShape ?? null}
         sceneUrl={p.sceneUrl}
+        avatarHref={p.avatarHref ?? null}
       />
     );
   }

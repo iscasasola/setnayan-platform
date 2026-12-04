@@ -50,6 +50,7 @@ import { companionNames, type CompanionSeatRow } from '@/lib/extra-seats';
 import { linkedProfileNamesForEvent } from '@/lib/linked-profile-names';
 import { wearProfileNames } from '@/lib/formal-name';
 import { roomShapeOf, venueSceneUrl, type YourSeatRoomShape } from '@/lib/your-seat-room';
+import { guestAvatarsEnabled } from '@/lib/venue-avatars';
 
 export const metadata = { title: 'Find your seat' };
 
@@ -381,6 +382,7 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
           booths={booths}
           roomShape={roomShape}
           sceneUrl={sceneUrl}
+          avatarHref={guestAvatarsEnabled() ? `/${slug}/avatar` : null}
         />
       ) : (
         <NotPostedYet slug={slug} backHref={backHref} eventDate={event.event_date as string | null} />

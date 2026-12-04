@@ -12,3 +12,9 @@ Owner, 4 Dec, on the drawing "Your seat, 2D and 3D": "The seat plan is where am 
 Held by `lib/your-seat-grows-into-the-room.test.ts` (sabotage: the old link restored, the room box removed, a hidden room drawing — each red). `the-room-glides-between-2d-and-3d.test.ts` now reads the shared glide.
 
 SPEC IMPACT: None in the spec files. The approved drawing is the claude.ai artifact "Guest Seat 3D" (4 Dec).
+
+### Same PR · signed-in guests customize their avatar (owner, 4 Dec: "signed in guests get to customize their avatar. Not signed in just gets their default avatar")
+
+- **A door on the seat page.** "Make your avatar" sits under the room for a guest signed in to the event, while guest avatars are on. The switch had replaced "Walk the room in 3D", which was the seat page's only way to the maker. A visitor who is not signed in never sees it and keeps the default figure.
+- **Signed in means either way in.** The avatar maker and its save and reset now ask `readGuestSessionForEvent`, the resolver the reply's save uses: this event's pass, or an account bound to a seat here. Before, only the pass cookie counted, so a guest signed in with their account was sent away. A pass kept in the pass book for another event was also missed.
+- Held by test 5 in `lib/your-seat-grows-into-the-room.test.ts` (sabotage: the save back on the cookie alone turns it red).

@@ -1,7 +1,7 @@
 import { notFound, redirect } from 'next/navigation';
 import Link from 'next/link';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { readGuestSession } from '@/lib/guest-session';
+import { readGuestSessionForEvent } from '@/lib/guest-one-path.server';
 import { guestRead } from '@/lib/guest-read';
 import { resolveProfile, surfaceEnabled } from '@/lib/event-type-profile';
 import { guestAvatarsEnabled } from '@/lib/venue-avatars';
@@ -17,8 +17,8 @@ import { AvatarMakerLoader } from './_components/avatar-maker-loader';
  * Per-request (the guest session cookie decides everything), so `force-dynamic`
  * — the same posture as `/{slug}/venue`, which this page links back to.
  *
- * 🔒 SIGNED-IN GUESTS ONLY, and only their own row. The session cookie is the
- * same one `submitRsvp` / `withdrawFaceConsent` trust; a visitor without one is
+ * 🔒 SIGNED-IN GUESTS ONLY, and only their own row: their pass, or their
+ * account bound to a seat here (`readGuestSessionForEvent`, as the reply's save); a visitor without one is
  * sent to the event page, which is where the lock screen explains how to get in
  * — exactly what `/venue` does for an unredeemed guest, rather than a dead end.
  *
@@ -73,8 +73,10 @@ export default async function AvatarMakerPage({
   if (!surfaceEnabled(await resolveProfile(eventType), 'seating')) notFound();
 
   const eventId = (event as { event_id: string }).event_id;
-  const session = await readGuestSession();
-  if (!session || session.event_id !== eventId) {
+  // 🪪 Signed in to this event — their pass, or their account bound to a seat here (owner, 4 Dec 2026). The same
+  // resolver the save asks (`avatar-actions.ts`), so the maker never opens for someone whose save would be refused.
+  const session = await readGuestSessionForEvent(eventId);
+  if (!session) {
     redirect(`/${slug}`);
   }
 

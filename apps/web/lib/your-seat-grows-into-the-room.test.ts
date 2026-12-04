@@ -83,3 +83,18 @@ test('4 · a refused room is said; Back to my seat glides back', () => {
   assert.match(room, /const backToSeat = \(\) => \{\s*setLooked\(false\);\s*if \(glideAllowed\(\)\) requestSeatGlide\('in'\);/);
   assert.match(room, />\s*Back to my seat\s*</);
 });
+
+test('5 · signed-in guests customize their avatar; everyone else keeps the default', () => {
+  // Owner, 4 Dec 2026: "signed in guests get to customize their avatar. Not signed in just gets their default avatar."
+  const actions = read('app/[slug]/avatar-actions.ts');
+  assert.equal((actions.match(/const session = await readGuestSessionForEvent\(eventId\);\s*if \(!session\) return \{ ok: false, reason: 'signed_out' \};/g) ?? []).length, 2, 'save and reset no longer ask who is signed in to this event');
+  assert.doesNotMatch(actions, /readGuestSession\(\)/, 'the pass cookie alone decides again — an account-signed-in guest is refused');
+  const maker = read('app/[slug]/avatar/page.tsx');
+  assert.match(maker, /const session = await readGuestSessionForEvent\(eventId\);\s*if \(!session\) \{\s*redirect\(`\/\$\{slug\}`\);/, 'the maker opens for someone its save would refuse');
+  const room = read('app/[slug]/find-seat/_components/your-seat-room.tsx');
+  assert.match(room, /\{avatarHref \? \(\s*<Link\s+href=\{avatarHref\}\s+data-your-seat-avatar=""[\s\S]{0,200}?>\s*Make your avatar\s*<\/Link>/, 'the seat page lost its door to the avatar maker');
+  const page = read('app/[slug]/find-seat/page.tsx');
+  assert.match(page, /avatarHref=\{guestAvatarsEnabled\(\) \? `\/\$\{slug\}\/avatar` : null\}/);
+  const anon = page.indexOf("if (viewer.kind === 'anonymous') {");
+  assert.ok(anon > 0 && anon < page.indexOf('avatarHref={'), 'a visitor who is not signed in is offered the avatar maker');
+});

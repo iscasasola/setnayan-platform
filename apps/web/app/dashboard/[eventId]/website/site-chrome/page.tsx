@@ -1,5 +1,5 @@
-import { eventEntitlementClient } from '@/lib/event-entitlement-client.server';
-import { redirect } from 'next/navigation';
+import { eventEntitlementClient, viewerHostsThisEvent } from '@/lib/event-entitlement-client.server';
+import { notFound, redirect } from 'next/navigation';
 import { CheckCircle2, Music, Video } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { getCurrentUser } from '@/lib/auth';
@@ -36,6 +36,8 @@ export default async function SiteChromeEditorPage({
   const search = await searchParams;
   const user = await getCurrentUser();
   if (!user) redirect('/login');
+  // 🚪 A non-host gets the layout's own answer, never a crash (`viewerHostsThisEvent`, lib/event-entitlement-client.server.ts).
+  if (!(await viewerHostsThisEvent(eventId))) notFound();
 
   const supabase = await createClient();
   const { data: event, error: eventReadError } = await supabase

@@ -6,7 +6,7 @@ import { seatPlacedBy } from '@/lib/seat-why';
 import { seatDayHasCome } from '@/lib/guests-may-see-seats';
 import { theDayInstantsOf, EVENT_CLOCK_COLUMNS } from '@/lib/event-clock';
 import { eventClockNow } from '@/lib/event-clock.server';
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { fetchBookedVenueRoomSize, shouldSuggestVenueSize } from '@/lib/venue-room-size';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -104,6 +104,8 @@ export default async function SeatingPage({ params, searchParams }: Props) {
   // the page would tell a coordinator the couple has invited nobody. Say what
   // is true instead. The couple never reach this branch.
   const viewer = await fetchEventViewer(supabase, eventId, user.id);
+  // 🚪 A non-host gets the layout's own answer, never a crash — the Seats room asks the host-only entitlement client.
+  if (!viewer.hostsEvent) notFound();
   if (isDelegateWithoutArea(viewer, 'guest_list')) {
     return <NotSharedWithYou title="Seating chart" thing="guest list" />;
   }

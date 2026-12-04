@@ -138,18 +138,24 @@ const summary = (v: View) => `${v.calls} requests, ${v.depth} deep\n  ${v.steps.
   depth. Remembered with the rest of the layer, so only a view that misses the cache pays it:
     first view 23 → 24 · the canvas 10 → 11 · after a write 11 → 12 · with orders 27 → 28 — every other view unchanged.
 */
+// 🪪 2026-12-03: +1 request on every view that prints a name (linked profile names, `linkedProfileNamesForEvent`). WHY IT CANNOT RIDE AN
+// EXISTING READ: the profile name lives in `public.users`, and `event_members.user_id` references `auth.users`, not `public.users` — so
+// PostgREST has no foreign key to embed the name through from any guest/event_members read (only a new view, RPC or migration would give one;
+// the brief forbids all three). The guest-page reads' own `event_members` reads are the CALLER's rows under RLS (a guest sees none).
+// Kept to ONE read per event per render (`cache()`d by event, started beside the guest read), so no view got deeper. A failed read
+// falls back to the typed name and logs `linked-profile-names: … graceful_degrade`.
 const PINNED: Record<(typeof VIEWS)[number], { calls: number; depth: number }> = {
-  coldInvitedOnTheDay: { calls: 24, depth: 6 },
-  strangerBeforeTheDay: { calls: 3, depth: 3 },
-  strangerOnTheDay: { calls: 4, depth: 3 },
-  invitedBeforeTheDay: { calls: 7, depth: 4 },
-  invitedOnTheDay: { calls: 11, depth: 4 },
-  hostCanvas: { calls: 11, depth: 3 },
-  freshAfterAWrite: { calls: 12, depth: 4 },
-  warmAgainAfterTheWrite: { calls: 3, depth: 3 },
-  coldWithOrders: { calls: 28, depth: 7 },
-  strangerWithOrders: { calls: 7, depth: 6 },
-  invitedWithOrders: { calls: 19, depth: 6 },
+  coldInvitedOnTheDay: { calls: 25, depth: 6 },
+  strangerBeforeTheDay: { calls: 4, depth: 3 },
+  strangerOnTheDay: { calls: 5, depth: 3 },
+  invitedBeforeTheDay: { calls: 8, depth: 4 },
+  invitedOnTheDay: { calls: 12, depth: 4 },
+  hostCanvas: { calls: 12, depth: 3 },
+  freshAfterAWrite: { calls: 13, depth: 4 },
+  warmAgainAfterTheWrite: { calls: 4, depth: 3 },
+  coldWithOrders: { calls: 29, depth: 7 },
+  strangerWithOrders: { calls: 8, depth: 6 },
+  invitedWithOrders: { calls: 20, depth: 6 },
 };
 
 const views = () => VIEWS.map((name) => [name, REPORT[name]] as const);

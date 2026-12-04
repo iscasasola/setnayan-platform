@@ -137,6 +137,8 @@ test('only these reads are started ahead — each one every path below awaits, n
       // ✉ The invitation's chapters (Step 5, 2026-11-02) — a read beside the schedule, awaited right after it, every path.
       'readInvitationChapters',
       'loadEntourageSectionOrder', 'loadEventRoleNames', 'loadEventNameStyle',
+      // 🪪 The event's linked profile names (2026-12-03) — one read per event (an event fact, no guest in it), beside the entourage's guest read.
+      'linkedNamesOnce',
       // The invited guest's own facts — started only INSIDE `loadGuestContext`, after their row is
       // known to be theirs (the two early returns above them still cost one read).
       'resolveEventQrLook', 'eventPapicGuestActive', 'resolveGuestCamera', 'getGuestLiveGallery', 'getGuestOwnShots',

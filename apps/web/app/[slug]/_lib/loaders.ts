@@ -1539,6 +1539,8 @@ export const loadGuestContext = cache(
     }
 
     // The guest's own row (and the two answers that ride in with it).
+    // 🪪 The event's linked profile names ride BESIDE the row read (same event, nothing about this guest) — never a serial round-trip.
+    const linkedAhead = linkedNamesOnce(admin, event.event_id); // a `cache()`d read: it starts here, and never rejects (a failed read is `{}`)
     const ownRead = loadGuestOwnRow(admin, session.guest_id);
     const { data: guestAsTyped, error: guestError } = await ownRead;
     const ownAnswers = (await ownRead).answers;
@@ -1559,7 +1561,7 @@ export const loadGuestContext = cache(
     }
     // 🪪 A seat its own person has linked wears their profile's name ("Not Indalecio?", never "Not Fred?") — asked
     // only once the row is known to be theirs, like every other read about the guest (owner 2026-12-03).
-    const guest = wearProfileNames([guestAsTyped], await linkedNamesOnce(admin, event.event_id))[0]!;
+    const guest = wearProfileNames([guestAsTyped], await linkedAhead)[0]!;
 
     // TBA +1 still hasn't confirmed their name — re-route them to onboarding.
     const isUnconfirmedTba =
@@ -2152,7 +2154,7 @@ export const loadGuestContext = cache(
         logQueryError('loadGuestContext.seats', seatErr, { event_id: event.event_id }, 'graceful_degrade');
       } else {
         const linked = await linkedSeatIds(admin, event.event_id, (seatRows ?? []).map((r) => r.guest_id as string));
-        plusOneSeatRows = wearProfileNames(seatRows ?? [], await linkedNamesOnce(admin, event.event_id)).map((r) => {
+        plusOneSeatRows = wearProfileNames(seatRows ?? [], await linkedAhead).map((r) => {
           const placeholder = isPlaceholderSeat({
             guest_id: r.guest_id as string,
             first_name: (r.first_name as string | null) ?? null,
@@ -2308,6 +2310,7 @@ export const loadEntourage = cache(
        were. (On the host's canvas with a drafted march the last two are asked
        only if that draft cannot be printed — left exactly as it was.) */
     const sectionOrderAhead = startAhead(loadEntourageSectionOrder(admin, eventId));
+    const linkedAhead = startAhead(linkedNamesOnce(admin, eventId)); // 🪪 beside the guest read, not behind it
     const printsLiveMarch = !marchSteps?.length;
     const roleNamesAhead = printsLiveMarch ? startAhead(loadEventRoleNames(admin, eventId)) : null;
     const nameStyleAhead = printsLiveMarch && !nameStyle ? startAhead(loadEventNameStyle(admin, eventId)) : null;
@@ -2353,7 +2356,7 @@ export const loadEntourage = cache(
       return [];
     }
     // 🪪 Linked rows print their person's profile name (owner 2026-12-03), on every look and the march below.
-    const printed = wearProfileNames((data ?? []) as EntourageGuestRow[], await linkedNamesOnce(admin, eventId));
+    const printed = wearProfileNames((data ?? []) as EntourageGuestRow[], await linkedAhead);
     const tray = await trayRead;
     if (tray.error) logQueryError('loadEntourage tray', tray.error, { event_id: eventId }, 'graceful_degrade');
     const out = new Set(((tray.data ?? []) as Array<{ guest_id: string }>).map((r) => r.guest_id));
@@ -2402,7 +2405,7 @@ export const loadMarch = cache(
     eventId: string,
   ): Promise<{ walking: EntourageGroup[]; out: EntourageGroup[] | null; unread?: true }> => {
     const roles = MARCH_ROLES;
-    const [guestRes, trayRes, ownRes] = await Promise.all([
+    const [guestRes, trayRes, ownRes, linked] = await Promise.all([
       admin
         .from('guests')
         // + the parent fields (gender, attire): a parent told by them reads "Mother of the Groom" on the march too, as on every print.
@@ -2415,6 +2418,7 @@ export const loadMarch = cache(
       /* 🏷 The couple's own march groups (owner 2026-10-29). Unread is never "none": a march drawn without them would put
          their walkers back in their role sections — a different march — so it is said like an unread march. */
       admin.from('march_groups').select('group_key, label').eq('event_id', eventId),
+      linkedNamesOnce(admin, eventId), // 🪪 beside the guest read
     ]);
     if (ownRes.error) {
       logQueryError('loadMarch own groups', ownRes.error, { event_id: eventId }, 'graceful_degrade');
@@ -2427,7 +2431,7 @@ export const loadMarch = cache(
     }
     if (trayRes.error) logQueryError('loadMarch tray', trayRes.error, { event_id: eventId }, 'graceful_degrade');
     const outIds = trayRes.error ? null : new Set(((trayRes.data ?? []) as Array<{ guest_id: string }>).map((r) => r.guest_id));
-    const rows = wearProfileNames((guestRes.data ?? []) as EntourageGuestRow[], await linkedNamesOnce(admin, eventId));
+    const rows = wearProfileNames((guestRes.data ?? []) as EntourageGuestRow[], linked);
     const [order, names, style] = await Promise.all([
       loadEntourageSectionOrder(admin, eventId),
       loadEventRoleNames(admin, eventId),

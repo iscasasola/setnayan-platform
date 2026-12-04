@@ -14,6 +14,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { wearProfileNames } from './formal-name';
+import { stripComments } from './strip-comments';
 
 const PROFILE = {
   name_prefix: 'Mr.',
@@ -50,7 +51,6 @@ const READERS: ReadonlyArray<{ file: string; why: string }> = [
   { file: 'app/[slug]/seat/page.tsx', why: 'the seat pass and who sits at the table' },
 ];
 
-const stripComments = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
 
 for (const { file, why } of READERS) {
   test(`${file} asks the event’s linked profile names (${why})`, () => {

@@ -172,7 +172,7 @@ test('the march reads ONE order: the invitation’s, The Entourage card’s, the
   // (Since 2026-10-27 the built groups pass through `entourageWithProxies` — "(represented by …)"; the order is untouched.)
   // (Since 2026-12-03 the rows are `printed` — the same rows, linked seats wearing their person's profile name.)
   assert.match(loaders, /(?:return buildEntourage|return entourageWithProxies\(\s*buildEntourage)\(\s*printed\.map\([^\n]*not_walking: true[^\n]*\),\s*await sectionOrderAhead,/);
-  assert.match(loaders, /const printed = wearProfileNames\(\(data \?\? \[\]\) as EntourageGuestRow\[\], await linkedNamesOnce\(admin, eventId\)\);/);
+  assert.match(loaders, /const printed = wearProfileNames\(\(data \?\? \[\]\) as EntourageGuestRow\[\], await linkedAhead\);/);
   // …and that order is still the ONE saved order: started beside the guest read (2026-10-12), awaited here.
   assert.match(loaders, /const sectionOrderAhead = startAhead\(loadEntourageSectionOrder\(admin, eventId\)\);/);
   // (+ the couple's role words since 2026-09-30 — words only, the ORDER argument is unchanged.)

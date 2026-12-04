@@ -177,6 +177,20 @@ export function judgeLanding(input: {
   return null;
 }
 
+/**
+ * ✍ WHERE A HARD LOAD CAME FROM — or null when it is not a page a person went to (live, Dec 2026: `DEAD_END ·
+ * missing_section /[slug]#your-details ← /dashboard/[id]/launch`). The Event Hub Maker draws the guest page in a
+ * FRAME (`makerPageCanvasSrc`, the RSVP "replied" canvas asks for `#your-details`); a frame's referrer is the Maker,
+ * so its load was judged as if the couple had tapped a link there — and with the RSVP card off, the sheet is not
+ * drawn and the frame was filed as a dead end. A framed page is a picture inside another page, not a destination:
+ * only a top-level load is judged here. Taps INSIDE a frame are still judged as taps.
+ */
+export function hardArrivalFrom(input: { referrer: string; origin: string; framed: boolean }): string | null {
+  if (input.framed || !input.referrer) return null;
+  const ref = new URL(input.referrer);
+  return ref.origin === input.origin ? ref.pathname : null;
+}
+
 /** Build the wire body the ingest accepts. Paths/labels normalised here (and again server-side). */
 export function wire(
   kind: string,
@@ -476,13 +490,13 @@ export function installFaultObserver(win: Win = window as Win): void {
 
   // ── a page reached from one of OUR pages (hard navigation) ──
   try {
-    const ref = doc.referrer ? new URL(doc.referrer) : null;
-    if (ref && ref.origin === loc.origin) {
-      pending = { path: loc.pathname, hash: loc.hash, from: ref.pathname, at: Date.now() };
+    const from = hardArrivalFrom({ referrer: doc.referrer, origin: loc.origin, framed: win.self !== win.top });
+    if (from) {
+      pending = { path: loc.pathname, hash: loc.hash, from, at: Date.now() };
       afterNav();
     }
   } catch {
-    /* no referrer */
+    /* no referrer, or a frame whose parent cannot be compared */
   }
 
   // ── flows ──

@@ -503,6 +503,7 @@ function GuestAvatar({
   avatar = null,
   look = null,
   bodyHidden = false,
+  holdRef,
 }: {
   entrance: Vec2;
   target: Vec2;
@@ -546,6 +547,10 @@ function GuestAvatar({
    *  instead of teleporting to the entrance) but draws nothing — there must
    *  only ever be one of you in the room. */
   bodyHidden?: boolean;
+  /** 🚶 Embedded: true while the room is still growing out of the map — the walk waits at the door, so the guest SEES
+   *  their figure cross the room once the camera has landed (owner, 4 Dec 2026: "the 3d version will show their avatar
+   *  walking to their table"). */
+  holdRef?: React.MutableRefObject<boolean>;
 }) {
   const ref = useRef<THREE.Group>(null);
   const path = useRef<Vec2[]>([]);
@@ -622,6 +627,7 @@ function GuestAvatar({
     if (!g) return;
     const p = path.current;
     if (idx.current < p.length - 1) {
+      if (holdRef?.current) return; // still gliding in: wait at the door
       // REDUCED MOTION — complete without animating, the contract every other
       // surface already keeps (the demo teleports, the lab skips the walk, the
       // kit holds STAND_BASE). This surface was the exception: the hook only
@@ -806,6 +812,7 @@ export default function GuestVenue3D({
   embedded = false,
   paused = false,
   onLook,
+  walkFrom = 0,
 }: {
   scene: VenueScene;
   /** Event UUID → the shared-room channel scope (slice 8). Absent → single-player. */
@@ -822,6 +829,9 @@ export default function GuestVenue3D({
   paused?: boolean;
   /** Embedded: the guest started turning the room — the page offers the way back to their seat. */
   onLook?: () => void;
+  /** 🚶 Embedded: bumped on every fresh way into 3D — the guest's figure starts again at the entrance and walks to their
+   *  table (owner, 4 Dec 2026: "the 3d version will show their avatar walking to their table"). */
+  walkFrom?: number;
 }) {
   const reduced = usePrefersReducedMotion();
   const glidingRef = useRef(false);
@@ -1191,6 +1201,15 @@ export default function GuestVenue3D({
     setSeatReached(false);
     setDanceTarget(false);
   }, [seatTarget]);
+  // 🚶 A fresh way into 3D from the seat page: back to the door, and the walk to their table again.
+  useEffect(() => {
+    if (!walkFrom) return;
+    setTarget(seatTarget);
+    setSeatReached(false);
+    setDanceTarget(false);
+    setSit(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new way in restarts the walk
+  }, [walkFrom]);
   // ANY new destination ends the sit and gives the body back to the walker —
   // a roam tap, a booth, the dance floor. Without this the guest would stand
   // up in two places at once, which is the defect this whole change removes.
@@ -1222,7 +1241,7 @@ export default function GuestVenue3D({
   const stageD = Math.max(1, (floor.stage.hPct / 100) * room.d);
 
   return (
-    <div className={`relative w-full overflow-hidden bg-[#0c0e14] ${embedded ? 'h-full' : 'h-[82vh] rounded-2xl'}`}>
+    <div className={`relative w-full overflow-hidden ${embedded ? 'h-full' : 'h-[82vh] rounded-2xl'}`} style={{ background: bgColor }}>
       {webgl.lost ? <ContextLostNotice onRetry={webgl.retry} /> : null}
       {!webgl.lost ? (
       <Canvas
@@ -1507,6 +1526,8 @@ export default function GuestVenue3D({
 
         {target ? (
           <GuestAvatar
+            key={walkFrom}
+            holdRef={embedded ? glidingRef : undefined}
             entrance={entrance}
             target={target}
             seat={youSeat}

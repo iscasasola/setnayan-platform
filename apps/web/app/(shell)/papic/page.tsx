@@ -162,13 +162,13 @@ const APP_LD = {
  * price, signal, opting out, retention or the shooting window.
  *
  * ⚠ Answer 5 must LEAD with "kept for life", and the shooting-window answer
- * must never be phrased as an expiry: nothing about Papic expires, and being
- * the one without an expiry is the strongest thing we can say.
+ * must never be phrased as an expiry: what you keep is kept for life. Credits
+ * are another matter: they are per event (owner, 4 Dec 2026), never "never expire".
  */
 const FAQ = [
   {
     q: 'What is a credit?',
-    a: `A credit is one photograph — that is the whole meter. A video costs by its length instead: the longer it runs the more it takes, up to ${formatCount(PAPIC_POINTS_PER_SNIPPET)} credits for a Snippet, our ten-second video and the longest there is. Nothing else costs anything. The cameras are free and unlimited, Memory lane is free, Memories are free, and keeping it all is free. Credits never expire and they are not a subscription.`,
+    a: `A credit is one photograph — that is the whole meter. A video costs by its length instead: the longer it runs the more it takes, up to ${formatCount(PAPIC_POINTS_PER_SNIPPET)} credits for a Snippet, our ten-second video and the longest there is. Nothing else costs anything. The cameras are free and unlimited, Memory lane is free, Memories are free, and keeping it all is free. Credits are per event, and they are not a subscription.`,
   },
   {
     q: 'Do guests need an app?',
@@ -651,8 +651,8 @@ export default async function PapicLandingPage() {
                 </li>
               </ul>
               <p className="mt-3 text-[0.82rem] text-[var(--m-slate-2)]">
-                Credits never expire, and they are not a subscription. You buy them once and what you
-                don’t spend simply stays.
+                Credits are per event, and they are not a subscription. You buy them once, and what
+                you don’t spend stays with that event.
               </p>
             </div>
 
@@ -664,7 +664,7 @@ export default async function PapicLandingPage() {
             </div>
 
             <p className="mt-4 text-sm text-[var(--m-slate-2)]">
-              Every amount is repeatable, and nothing here renews or expires.{' '}
+              Every amount is repeatable, and nothing here renews.{' '}
               <Link href="/pricing" className="font-medium text-[var(--m-mulberry)] hover:opacity-80">
                 See every amount →
               </Link>

@@ -123,7 +123,7 @@ const TYPE_COPY: Record<
       // guest's own invite QR, plus the claim links the host hands out.
       'One shared pot for the whole event — every camera draws from it, from ' +
       'each guest’s own QR to the links you hand out. Add credits any time; ' +
-      'they never expire before your day.',
+      'they belong to this event.',
     Icon: Users,
   },
   // ⚠ A DEAD KEY, KEPT ONLY TO SATISFY THE TYPE. `papicView` stopped emitting a

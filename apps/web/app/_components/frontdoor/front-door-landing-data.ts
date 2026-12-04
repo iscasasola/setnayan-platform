@@ -412,7 +412,7 @@ export const ADD_ONS: readonly { photo: string; title: string; line: string; hre
   {
     photo: 'addon-papic',
     title: 'Papic credits',
-    line: 'More photos and clips from your guests’ phones — one credit a photo, never expire.',
+    line: 'More photos and clips from your guests’ phones — one credit a photo, per event.',
     href: '/features/papic',
   },
   {

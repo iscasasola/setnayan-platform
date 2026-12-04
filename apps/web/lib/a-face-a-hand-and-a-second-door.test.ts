@@ -55,6 +55,6 @@ test('the seat pass carries the second door, gated on the same flag as the first
   assert.match(seat, /avatarHref=\{guestAvatarsEnabled\(\) \? `\/\$\{slug\}\/avatar` : null\}/);
   const shell = seat; // SeatPassShell is private to the seat page
   assert.match(shell, /avatarHref\?: string \| null;/);
-  assert.match(shell, /Make your avatar for the 3D room/);
+  assert.match(shell, />\s*Make your avatar\s*</, 'one wording for the avatar door on every page (Fable check, 4 Dec)');
   assert.match(shell, /\{avatarHref \? \(/, 'no door when null');
 });

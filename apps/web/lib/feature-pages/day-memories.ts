@@ -53,8 +53,8 @@ export const DAY_MEMORIES_FEATURES: readonly FeaturePageEntry[] = [
       tl: ['Sasali ang bisita gamit ang code at kukuha ng litrato, o sampung segundong Snippets, gamit ang sarili nilang telepono.', 'Hawakan sa frame ang place card ng bisita, o table sign para sa buong table, at mapupunta ang mga litrato sa Memories nila.', 'Uuwi ang lahat na may kopya nila, at makukuha mo ang buong set — kasama ang keepsake magazine na ipi-print, libre.'],
     },
     different: {
-      en: ['No app and no account for guests.', 'You always receive all the photos, tagged or not.', 'Shooting still works with no signal and sends when it returns.', 'A guest who never adds a selfie is never face-matched, and anyone can ask to be blurred.', 'Credits never expire and there is no subscription. Photo challenges, video greetings and the keepsake magazine come with them.'],
-      tl: ['Walang app at account ang bisita.', 'Lagi mong matatanggap ang lahat ng litrato, naka-tag man o hindi.', 'Gumagana pa rin ang pagkuha kahit walang signal at ipinapadala kapag bumalik ito.', 'Ang bisitang hindi nagdagdag ng selfie ay hindi kailanman ife-face-match, at kahit sino ay puwedeng humiling na i-blur.', 'Hindi nag-e-expire ang credits at walang subscription. Kasama nito ang photo challenges, video greetings at keepsake magazine.'],
+      en: ['No app and no account for guests.', 'You always receive all the photos, tagged or not.', 'Shooting still works with no signal and sends when it returns.', 'A guest who never adds a selfie is never face-matched, and anyone can ask to be blurred.', 'Credits are per event and there is no subscription. Photo challenges, video greetings and the keepsake magazine come with them.'],
+      tl: ['Walang app at account ang bisita.', 'Lagi mong matatanggap ang lahat ng litrato, naka-tag man o hindi.', 'Gumagana pa rin ang pagkuha kahit walang signal at ipinapadala kapag bumalik ito.', 'Ang bisitang hindi nagdagdag ng selfie ay hindi kailanman ife-face-match, at kahit sino ay puwedeng humiling na i-blur.', 'Para sa isang event ang credits at walang subscription. Kasama nito ang photo challenges, video greetings at keepsake magazine.'],
     },
     worksWith: [
       { slug: 'guest-list', how: { en: 'Guests and tables from your list sort the photos.', tl: 'Ang bisita at table mula sa listahan mo ang nag-aayos ng mga litrato.' } },
@@ -65,14 +65,14 @@ export const DAY_MEMORIES_FEATURES: readonly FeaturePageEntry[] = [
       en: [
         { q: 'Do guests need an app?', a: 'No app and no account. A code and a browser is the whole thing.' },
         { q: 'Will we get all the photos?', a: 'Always, tagged or not, and whether or not the person in it asked to be blurred.' },
-        { q: 'What do we pay for?', a: 'Only credits — one per photo, a little more for a video. Cameras, Memories and keeping your photos are free, credits never expire, and today’s price is on our Pricing page.' },
+        { q: 'What do we pay for?', a: 'Only credits — one per photo, a little more for a video. Cameras, Memories and keeping your photos are free, credits are per event, and today’s price is on our Pricing page.' },
         { q: 'What if the venue has no signal?', a: 'Shooting still works. Photos are held on the phone and send themselves when the signal returns.' },
         { q: 'Will this upset our photographer?', a: 'It should not. Your photographer composes the shots that matter and Papic covers the rest of the room. Nobody is replaced.' },
       ],
       tl: [
         { q: 'Kailangan ba ng app ng mga bisita?', a: 'Walang app at walang account. Code at browser lang ang kailangan.' },
         { q: 'Makukuha ba namin ang lahat ng litrato?', a: 'Lagi, naka-tag man o hindi, at humiling man o hindi ang nasa litrato na i-blur.' },
-        { q: 'Ano ang babayaran namin?', a: 'Credits lang — isa bawat litrato, medyo higit para sa video. Libre ang cameras, Memories at pagtatago ng litrato, hindi nag-e-expire ang credits, at nasa Pricing page namin ang presyo ngayon.' },
+        { q: 'Ano ang babayaran namin?', a: 'Credits lang — isa bawat litrato, medyo higit para sa video. Libre ang cameras, Memories at pagtatago ng litrato, para sa isang event ang credits, at nasa Pricing page namin ang presyo ngayon.' },
         { q: 'Paano kung walang signal sa venue?', a: 'Gumagana pa rin ang pagkuha. Hawak ng telepono ang mga litrato at kusang ipapadala kapag bumalik ang signal.' },
         { q: 'Magagalit ba ang photographer namin?', a: 'Hindi dapat. Binubuo ng photographer ang mahahalagang kuha at sinasaklaw ng Papic ang natitirang bahagi ng kuwarto. Walang pinapalitan.' },
       ],

@@ -611,8 +611,8 @@ in one album.
   connected through the Event Hub (suppliers excluded). There are no dedicated per-camera shots;
   the old per-camera hand-out is **retired**.
 - **Where credits come from:** plans (Event Plus, Pro, Ultra include credits), top-ups (buy more),
-  and **Setnayan gifts** from booked suppliers (Papic packs). Credits never expire; top-ups add
-  to the event. Amounts and prices come from the catalog.
+  and **Setnayan gifts** from booked suppliers (Papic packs). Credits are per event (owner, 4 Dec
+  2026); top-ups add to the event. Amounts and prices come from the catalog.
 - **The switch:** one dropdown in Memories: **Off · On — event day · On — everyone, now.** It
   takes effect the moment it is picked (no Apply).
 - **Rates:** a live shot (guest or host, through the camera) costs the camera's normal rate. A

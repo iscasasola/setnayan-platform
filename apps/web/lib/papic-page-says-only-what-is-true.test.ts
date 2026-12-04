@@ -172,8 +172,8 @@ const FORBIDDEN: readonly Prohibition[] = [
     sample: 'the live service closes after six months',
     stillSayable: [
       'Cameras can open months before the day',
-      'Nothing here expires',
-      'Credits never expire, and they are not a subscription.',
+      'Every photo kept for life',
+      'Credits are per event, and they are not a subscription.',
     ],
   },
   {

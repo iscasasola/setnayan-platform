@@ -775,7 +775,7 @@ function SeatPassShell({
       {avatarHref ? (
         <p className="px-4 pb-4 text-center text-sm">
           <Link href={avatarHref} className="text-ink/70 underline-offset-2 hover:text-ink hover:underline">
-            Make your avatar for the 3D room →
+            Make your avatar
           </Link>
         </p>
       ) : null}

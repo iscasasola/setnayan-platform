@@ -879,6 +879,23 @@ export default withSentryConfig(nextConfig, {
   widenClientFileUpload: true,
   // Skip the Sentry logger to shrink the client bundle.
   disableLogger: true,
+  // ⚡ Sentry 10 is heavier on the Maker's first load (scripts/check-maker-js-budget.mjs), so the SDK sheds what we
+  // never use. Tracing STAYS (tracesSampleRate in deferred-observability.tsx and sentry.server/edge.config.ts), so no
+  // `excludeTracing`. Replay stays too, masked and on signed-in screens only: it records no iframe and no shadow DOM,
+  // and without the bundled compression worker it sends its events uncompressed (Sentry falls back to a plain buffer
+  // when no worker URL exists: `createEventBuffer` in @sentry/replay).
+  bundleSizeOptimizations: {
+    excludeDebugStatements: true,
+    excludeReplayIframe: true,
+    excludeReplayShadowDom: true,
+    excludeReplayWorker: true,
+  },
+  // 🗺 No route manifest in the client. Sentry 10 writes EVERY app route (with its regex) into the root chunk every
+  // page loads (`globalThis._sentryRouteManifest`): measured ~38 KB raw, ~5 KB gzipped, almost all of the upgrade's
+  // cost to the Maker's first load. Sentry 8 never sent it, so this keeps today's behaviour; it also stops publishing
+  // the full route list (admin paths included) in a public bundle. The cost: a sampled browser trace is named by its
+  // URL, not its route pattern.
+  routeManifestInjection: false,
   // Vercel cron monitors are off — we'll opt in per-cron later if needed.
   automaticVercelMonitors: false,
   // Don't generate full source maps until a SENTRY_AUTH_TOKEN exists to upload

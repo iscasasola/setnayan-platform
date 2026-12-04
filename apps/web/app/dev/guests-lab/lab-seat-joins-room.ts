@@ -9,8 +9,19 @@ import { evenSeats, serpentineChainPoses, serpentinePiecesFor, setMemberChairs, 
  * Plain data (the server page builds it); lab data only.
  */
 export const LAB_JOINS_ROOM = { w: 24, d: 18 } as const;
+export type LabRoom = { w: number; d: number };
 
-const pct = (x: number, z: number) => worldToPctM(x, z, LAB_JOINS_ROOM);
+/** 🔍 `&room=20x30` — the room another size (seat plan BUILD-PLAN § 4 row 7: how the plan opens on a normal hall, a
+ *  big one and a small one). Absent or unreadable = the lab's 24 × 18. */
+export function labRoomOf(v: unknown): LabRoom {
+  const m = typeof v === 'string' ? /^(\d{1,3})x(\d{1,3})$/.exec(v) : null;
+  const w = m ? Number(m[1]) : 0;
+  const d = m ? Number(m[2]) : 0;
+  return w >= 4 && d >= 4 && w <= 200 && d <= 200 ? { w, d } : { ...LAB_JOINS_ROOM };
+}
+
+let ROOM: LabRoom = LAB_JOINS_ROOM;
+const pct = (x: number, z: number) => worldToPctM(x, z, ROOM);
 
 function joinedSet(): EventTableRow[] {
   const shares = evenSeats(20, 3);
@@ -71,20 +82,45 @@ function serpentine(seats: number, bend: SerpentineBend, sides: SerpentineSides)
 
 const FIRST = ['Ana', 'Ben', 'Cora', 'Dan', 'Ela', 'Fel', 'Gina', 'Hugo', 'Ivy', 'Jon', 'Kai', 'Lea', 'Mio', 'Noel', 'Oli', 'Pia', 'Quin', 'Rae', 'Sol', 'Tess', 'Uri', 'Vic', 'Wen', 'Xia', 'Yul', 'Zed', 'Ama', 'Bea', 'Cal', 'Dee'];
 
-export function labJoinsRoom(opts: { serpSeats: number; bend: SerpentineBend; sides: SerpentineSides }): { tables: EventTableRow[]; guests: SeatingGuest[] } {
-  const set = joinedSet();
-  const serp = serpentine(Math.max(1, Math.min(20, opts.serpSeats)), opts.bend, opts.sides);
-  const round = pct(6.5, -1);
-  const tables: EventTableRow[] = [
+/** 🔍 `&more=N` — N more round tables of 10 on a grid round the three (a normal hall at `&room=20x30&more=9`, a big one
+ *  at `&room=30x40&more=35`), each kept clear of the others and of the walls. */
+function moreRounds(n: number, taken: ReadonlyArray<{ x: number; y: number }>): EventTableRow[] {
+  const out: EventTableRow[] = [];
+  const gap = 3.8;
+  const spots: Array<{ x: number; y: number }> = [];
+  for (let y = -ROOM.d / 2 + 4.5; y <= ROOM.d / 2 - 2; y += gap) for (let x = -ROOM.w / 2 + 2.2; x <= ROOM.w / 2 - 2.2; x += gap) spots.push({ x, y });
+  const used = [...taken];
+  for (const sp of spots) {
+    if (out.length >= n) break;
+    if (used.some((u) => Math.hypot(u.x - sp.x, u.y - sp.y) < 3.9)) continue;
+    used.push(sp);
+    const at = pct(sp.x, sp.y);
+    const k = out.length;
+    out.push({ table_id: `lab-m-${k}`, public_id: `S89T-LABMORE${String(k).padStart(2, '0')}`, event_id: 'lab', table_label: `Table ${4 + k}`, table_type: 'round_10', capacity: 10, removed_seats: [], sort_order: 10 + k, x_pos: at.xPct, y_pos: at.yPct, rotation_deg: 0 });
+  }
+  return out;
+}
+
+export function labJoinsRoom(opts: { serpSeats: number; bend: SerpentineBend; sides: SerpentineSides; room?: LabRoom; more?: number; few?: boolean }): { tables: EventTableRow[]; guests: SeatingGuest[]; room: LabRoom } {
+  ROOM = opts.room ?? LAB_JOINS_ROOM;
+  // 🔍 `&few=1` — the round table alone, in the middle (a small room that opens fitted).
+  const set = opts.few ? [] : joinedSet();
+  const serp = opts.few ? [] : serpentine(Math.max(1, Math.min(20, opts.serpSeats)), opts.bend, opts.sides);
+  const round = opts.few ? pct(0, 0) : pct(6.5, -1);
+  const three: EventTableRow[] = [
     ...set,
     ...serp,
     { table_id: 'lab-r-0', public_id: 'S89T-LABROUND0', event_id: 'lab', table_label: 'Table 3', table_type: 'round_10', capacity: 10, removed_seats: [], sort_order: 9, x_pos: round.xPct, y_pos: round.yPct, rotation_deg: 0 },
   ];
+  const takenM = opts.few ? [{ x: 0, y: 0 }] : [{ x: -5.5, y: -4.2 }, { x: -2.9, y: -4.2 }, { x: -0.3, y: -4.2 }, { x: -6.5, y: 3.2 }, { x: -3.5, y: 4.5 }, { x: 6.5, y: -1 }];
+  const tables: EventTableRow[] = [...three, ...moreRounds(Math.max(0, Math.min(60, opts.more ?? 0)), takenM)];
   // Who sits where: 14 at the joined set (its first chairs), the serpentine full, 6 at the round table, the rest to seat.
   const spots: Array<{ table_id: string; seat: number } | null> = [];
   for (const t of set) for (let s = 0; s < t.capacity - (t.removed_seats?.length ?? 0) && spots.length < 14; s++) spots.push({ table_id: t.table_id, seat: s });
   for (const t of serp) for (let s = 0; s < t.capacity; s++) spots.push({ table_id: t.table_id, seat: s });
   for (let s = 0; s < 6; s++) spots.push({ table_id: 'lab-r-0', seat: s });
+  // The extra tables: each its first few chairs taken, so the plan shows full, part-full and empty chairs.
+  for (const t of tables.filter((x) => x.table_id.startsWith('lab-m-'))) for (let s = 0; s < Number(t.table_id.slice(6)) % 11; s++) spots.push({ table_id: t.table_id, seat: s });
   for (let k = 0; k < 4; k++) spots.push(null);
   const guests: SeatingGuest[] = spots.map((at, i) => {
     const first = FIRST[i % FIRST.length]!;
@@ -108,6 +144,6 @@ export function labJoinsRoom(opts: { serpSeats: number; bend: SerpentineBend; si
       seating_priority: null,
     };
   });
-  return { tables, guests };
+  return { tables, guests, room: ROOM };
 }
 

@@ -213,6 +213,8 @@ export type TableGeometry = {
  * style pictures and the 3D room (whose chair box is the same 0.42 m, `lib/seating-3d.ts`) read one chair.
  */
 export const CHAIR_M = { seatW: 0.42, seatD: 0.38, seatR: 0.09, backD: 0.1, backR: 0.05 } as const;
+/** The chair's drawn box, in metres: the seat and its back fit inside it, centred on the chair's spot (`CHAIR_PX`). */
+export const CHAIR_BOX_M = 0.56;
 
 /**
  * 🪑 Which way a chair's back points, in plan degrees (0 = +x, clockwise in the y-down plan), in the table's own

@@ -366,6 +366,24 @@ export function unfiledServices(services: readonly Service[], q: string): Servic
   return services.filter((s) => !s.tileId && matches(q, s.en, s.tl, s.canonical));
 }
 
+/** At most this many words in one "Approve all" press — the waiting list a person can actually read on one screen. */
+export const APPROVE_ALL_MAX = 500;
+
+/**
+ * PURE. The ids one "Approve all" press may approve: exactly the waiting words the list SHOWS (so a search narrows
+ * it), positive whole numbers, each once, never more than `APPROVE_ALL_MAX`. Anything else is dropped, never guessed.
+ */
+export function approveAllIds(raw: string): number[] {
+  const out = new Set<number>();
+  for (const part of raw.split(',')) {
+    const t = part.trim();
+    if (!/^[1-9][0-9]{0,15}$/.test(t)) continue;
+    out.add(Number(t));
+    if (out.size >= APPROVE_ALL_MAX) break;
+  }
+  return [...out];
+}
+
 /** "Words waiting": every search word still waiting for a person, across services. */
 export function wordsWaiting(services: readonly Service[], q: string): Array<{ service: Service; word: SearchWord }> {
   const out: Array<{ service: Service; word: SearchWord }> = [];

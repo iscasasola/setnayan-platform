@@ -11,6 +11,7 @@ import { AddEventType, AddReligion } from './_components/add-rows';
 import { AskPrefill } from './_components/ask-prefill';
 import { categoriesHref, coerceShow, readMapParams, readState, type CategoriesList, type SearchParamsRecord } from './_components/back';
 import { DownloadPick } from './_components/download-pick';
+import { ApproveAllWords } from './_components/drawer-kit';
 import { FourLevelMap } from './_components/four-level-map';
 import { cardById, partByKey, type MapData } from './_components/four-level-model';
 import { loadMapData } from './_components/load-map';
@@ -193,7 +194,12 @@ export default async function CategoriesPage({ searchParams }: { searchParams: P
 
   let list: ReactNode = null;
   if (state.list === 'categories' && cats) {
+    const waitingRows = wordsWaiting(cats.services, state.q);
+    const waitingFailed = cats.failed.includes('search words') || cats.failed.includes('services');
     list = (
+      <>
+      {/* Approve all (owner 3 Dec 2026): above Words waiting, exactly the words that list shows. Not on a failed read. */}
+      {state.show === 'words' && !waitingFailed ? <ApproveAllWords ids={waitingRows.map(({ word }) => word.id)} /> : null}
       <CategoriesListPane
         state={state}
         groups={categoryListRows({
@@ -205,13 +211,14 @@ export default async function CategoriesPage({ searchParams }: { searchParams: P
           show: state.show,
         })}
         unfiled={unfiledServices(cats.services, state.q)}
-        waiting={wordsWaiting(cats.services, state.q)}
+        waiting={waitingRows}
         requests={cats.requests}
         eventLabel={eventLabel}
         failed={cats.failed.includes('the category tree')}
-        waitingFailed={cats.failed.includes('search words') || cats.failed.includes('services')}
+        waitingFailed={waitingFailed}
         requestsFailed={cats.failed.includes('supplier requests')}
       />
+      </>
     );
   } else if (state.list === 'event-types') {
     list = (

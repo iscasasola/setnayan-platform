@@ -1,14 +1,15 @@
 -- ============================================================================
--- 📰 THE DECEMBER 2026 FEATURE ARTICLES — 14 posts, supplier features first
+-- 📰 THE DECEMBER 2026 FEATURE ARTICLES — 13 posts, supplier features first
 -- ============================================================================
 -- ⛔ GENERATED — do not hand-edit. Source: apps/web/lib/articles-december-2026.ts. Regenerate:
 -- (cd apps/web && npx tsx scripts/gen-december-articles.ts --write). lib/articles-december-2026.test.ts fails when
 -- this file and the source differ.
 --
 -- Owner 2026-11-24: "supplier posts to december appoved" (Batch 1) and "our first goal is to have posts that
--- promotes to suppliers on facebook". Each post is a Journal article (is_journal, the internal account, text and
+-- promotes to suppliers on facebook". Rewritten 4 Dec 2026 to the 27/28 Nov and 2–3 Dec rulings; first post
+-- Tue 8 Dec (owner answer). Each post is a Journal article (is_journal, the internal account, text and
 -- links only), published with a FUTURE date: onlyPublicArticles and RLS keep it hidden until 08:00 Manila on its
--- day (2026-12-01 → 2026-12-31). The Articles → Facebook sweep teases each one once.
+-- day (2026-12-08 → 2027-01-05). The Articles → Facebook sweep teases each one once.
 -- If there is no internal account (a fresh replay), NOTHING is inserted.
 -- Re-runnable: ON CONFLICT (slug) DO NOTHING — a second apply, or a slug already taken, changes nothing.
 -- ============================================================================
@@ -84,65 +85,9 @@ While you wait for verification, set up your service cards and bring your own cl
 
 Open your shop and try the chat
 setnayan.com/for-suppliers$d2$,
-     '2026-12-01 08:00:00+08'::timestamptz, ARRAY['suppliers', 'chat', 'business']::text[]),
-    ($d3$you-pay-only-for-the-clients-we-bring$d3$, $d4$You pay only for the clients we bring you$d4$,
-     $d5$You built your client list one referral at a time. A tita's recommendation. A couple who saw your work at a cousin's wedding. A follower who finally messaged.
-
-Those clients are yours. Hindi mo sila utang kanino man.
-
-So when a platform asks for a cut of every booking, even the ones you brought in yourself, it stings. Setnayan was built so that never happens.
-
-The clients you bring stay yours
-
-Open your shop, then bring your clients in. Share your shop link, your QR code, or invite a couple straight to their own event.
-
-When a couple you brought books you, there is no booking fee. Not a reduced one. None.
-
-Two things make that work. Your shop is Verified, and your link carries a Setnayan gift for the couple. The gift is something you hand them, like photo credits for their guests.
-
-Not verified yet? You can still open today and bring clients in. Get verified to qualify for free bookings from your QR.
-
-You pay only when we bring the couple
-
-For a Verified shop, the booking fee applies only when Setnayan brings you the couple. They found you in Find, saw your service card, and booked you without you ever posting a single ad.
-
-That is the one moment we charge, because that is the one moment we added something you did not already have.
-
-• Clients you bring: no fee, once you're Verified and your link carries a gift.
-• Clients Setnayan brings: a percentage of the booking, and the rate drops on bigger bookings.
-• There is a ceiling. The fee never goes above it, however big the booking.
-
-The current rates, with worked examples, are on the For Suppliers page. We keep them there so you always read the real number.
-
-Your couple never sees it
-
-The fee is between you and Setnayan. It is never added to your couple's bill and never shown on their side.
-
-Your price is your price. The couple pays you directly, to your own GCash, Maya or bank. Setnayan does not hold the money between you.
-
-Who counts as "first"
-
-Sometimes two suppliers know the same couple. The rule is simple: the supplier who brings the couple in first is the one whose booking is free.
-
-If a couple is new to Setnayan because of you, they book you with no fee. If they were already planning here when they found you, the fee applies.
-
-Why we built it this way
-
-A Facebook page is a great storefront. Most suppliers already have one. What it can't do is hold the quote, the payment plan, the schedule and the review in one place.
-
-That is what your Setnayan shop is for. We charge for what we add, never for what you already had.
-
-Try it with no risk
-
-Opening a shop is free. No card needed. You can leave anytime from your Profile.
-
-Bring three of your current clients in this week. Send them quotes in chat. See how it feels when the paperwork lives in one place.
-
-Read the rates and open your shop
-setnayan.com/for-suppliers$d5$,
-     '2026-12-03 08:00:00+08'::timestamptz, ARRAY['suppliers', 'business', 'pricing']::text[]),
-    ($d6$one-service-card-that-answers-for-you$d6$, $d7$One service card that answers before you do$d7$,
-     $d8$"Available pa po ba kayo on the 19th? Magkano for 120 pax? Malayo ba kayo sa Makati?"
+     '2026-12-08 08:00:00+08'::timestamptz, ARRAY['suppliers', 'chat', 'business']::text[]),
+    ($d3$one-service-card-that-answers-for-you$d3$, $d4$One service card that answers before you do$d4$,
+     $d5$"Available pa po ba kayo on the 19th? Magkano for 120 pax? Malayo ba kayo sa Makati?"
 
 You answer those three questions every day. Sometimes at 11 at night, between two events. And half the time the date is already taken.
 
@@ -191,10 +136,10 @@ Fewer "hm po?" messages. Fewer chats about dates you can't do. More chats with c
 You still talk to every couple yourself. The card just does the first three answers for you.
 
 See a card adapt to a couple's date, guests and venue
-setnayan.com/for-suppliers$d8$,
-     '2026-12-05 08:00:00+08'::timestamptz, ARRAY['suppliers', 'service cards', 'business']::text[]),
-    ($d9$badges-you-earn-never-buy$d9$, $d10$Badges you earn, never buy$d10$,
-     $d11$You've done 200 weddings. Your couples cried at your same-day edit. Their titas still message you for referrals.
+setnayan.com/for-suppliers$d5$,
+     '2026-12-10 08:00:00+08'::timestamptz, ARRAY['suppliers', 'service cards', 'business']::text[]),
+    ($d6$badges-you-earn-never-buy$d6$, $d7$Badges you earn, never buy$d7$,
+     $d8$You've done 200 weddings. Your couples cried at your same-day edit. Their titas still message you for referrals.
 
 And yet a new page with 10,000 bought likes looks bigger than you online.
 
@@ -246,43 +191,53 @@ How to start earning
 
 Open your shop. Get Verified. Bring your current clients in and book them through Setnayan, so their completed events and reviews count toward your badges.
 
-Your first badge comes from your first completed booking.
+Each completed event adds up. Keep doing the work, and your badges climb with you.
 
 Open your shop and start earning
-setnayan.com/for-suppliers$d11$,
-     '2026-12-08 08:00:00+08'::timestamptz, ARRAY['suppliers', 'badges', 'reviews']::text[]),
-    ($d12$find-build-and-compare-your-supplier-team$d12$, $d13$Find, build and compare your supplier team$d13$,
-     $d14$Twelve tabs open. Three Facebook pages, two price lists in PDF, one cousin's recommendation in a Viber thread. And still you don't know: are they even free on your date?
+setnayan.com/for-suppliers$d8$,
+     '2026-12-12 08:00:00+08'::timestamptz, ARRAY['suppliers', 'badges', 'reviews']::text[]),
+    ($d9$find-list-and-book-your-supplier-team$d9$, $d10$Find your suppliers, keep a list, book in chat$d10$,
+     $d11$Twelve tabs open. Three Facebook pages, two price lists in PDF, one cousin's recommendation in a Viber thread. And still you don't know: are they even free on your date?
 
-Choosing suppliers feels like a second job. Setnayan turns it into one calm screen.
+Choosing suppliers feels like a second job. On Setnayan it works like the shopping apps you already know. Find, add to your list, then book.
 
-Find: only the ones who fit
+Find: search everyone
 
-Your event already knows your date, your venue and your guest count. So when you open Find, it shows suppliers who fit.
+Open Suppliers in your event and you land on Find. It searches every supplier who can serve your date and your place.
 
-Suppliers who are full on your date don't show. Cards for per-guest services show the price for your guest count. When your venue is pinned, each card shows roughly how far that supplier is.
+Type a name, or a service. A supplier who is already booked on your date doesn't show.
 
-At the top of Find sits your inspiration board, with the mood board you made for your event. Keep it open while you browse, so you remember the look you're going for.
+A category is just a filter. Tap All categories and pick one, or tap a Still need chip for something you haven't booked yet. When you pick a category, your inspiration for it sits on top, so you remember the look you're going for.
 
-Build: put a whole team together
+Cards for per-guest services show the price for your guest count. Tap a card to see the whole service: photos, inclusions, reviews.
 
-Build is where Find turns into a plan. Pick a venue, a caterer, a photographer, a host, and Build puts them together into a plan that fits your budget, date and guest count.
+Already have a supplier in mind who isn't on Setnayan yet? Add them yourself from the end of the results.
 
-You see the total as you go. Swap the photographer, and the total moves. Try a smaller venue, and see what it frees up.
+Add to list: your cart
 
-Each pick has its own "Ask to book", so you talk to each supplier when you're ready, not all at once.
+Like what you see? Tap Add to list. The card goes to My list, under its own category.
+
+Add more than you need. Three caterers, two photographers. Narrow down later.
+
+My list: one row per supplier
+
+My list groups your picks by category. Each supplier shows where things stand: not asked yet, asked and waiting, quote in, or pay the reservation fee.
+
+Star one supplier per category to make your set. The set shows how many categories you've covered and the total against your budget, so you see what's kaya before you commit.
+
+Ready to talk? Ask your set for a quote in one press. Each supplier gets their own chat, never a duplicate.
 
 Compare: side by side
 
-Torn between two caterers? Save both, then open Compare and see them side by side.
+Torn between two caterers? When a category has two or more on your list, open Compare. You see each quote, what's included, how long the quote is good for, whether they're free on your date, their reviews and how they usually reply.
 
-You can also save two whole builds, a garden plan and a ballroom plan, and compare them. Kita mo agad kung alin ang kaya.
+Kita mo agad kung alin ang swak.
 
-Talk and book in one place
+Book: right in the chat
 
-When you're ready, ask to book. The supplier answers in one chat on Setnayan, with the quote, the payment plan and the dates inside it.
+Each supplier answers in one chat on Setnayan, with the quote, the payment plan and the dates inside it.
 
-You pay suppliers directly. Hosts pay 0% commission.
+When you're happy with a quote, lock the deal from the chat. The supplier agrees, and it becomes the booking. You pay suppliers directly, and your booked suppliers stay at the end of My list with their payments.
 
 Badges that mean something
 
@@ -292,20 +247,20 @@ A verified shop has sent its business papers, and a person checked them.
 
 Tips for a calmer search
 
-• Set your date, venue and guest count first. Find works best when it knows them.
-• Save more than you need. Three caterers, two photographers. Narrow down later.
+• Set your date, place and guest count first. Find works best when it knows them.
 • Read reviews for the details, not just the stars. Did they arrive on time? Was the food warm?
-• Ask to book only when you're ready to talk money. One chat per supplier keeps it clean.
+• Ask for a quote when you're ready to talk money. One chat per supplier keeps it clean.
+• Need an emcee? Search for one in Find, like any other supplier.
 
-Planning is free
+Part of free planning
 
-Find, Build and Compare are part of free planning on Setnayan. Start your event, set your date, venue and guests, and the suppliers who fit come to you.
+Find, My list and Compare are part of free planning on Setnayan. Start your event, set your date, place and guests, and the suppliers who fit are a search away.
 
 See how Find works
-setnayan.com/features/suppliers$d14$,
-     '2026-12-10 08:00:00+08'::timestamptz, ARRAY['planning', 'suppliers', 'budget']::text[]),
-    ($d15$bring-your-favorite-suppliers-with-you$d15$, $d16$Bring the suppliers you always recommend$d16$,
-     $d17$Every supplier has a barkada at work. The coordinator who always calls you first. The lights and sound team that never lets you down. The make-up artist you send every bride to.
+setnayan.com/features/suppliers$d11$,
+     '2026-12-15 08:00:00+08'::timestamptz, ARRAY['planning', 'suppliers', 'budget']::text[]),
+    ($d12$bring-your-favorite-suppliers-with-you$d12$, $d13$Bring the suppliers you always recommend$d13$,
+     $d14$Every supplier has a barkada at work. The coordinator who always calls you first. The lights and sound team that never lets you down. The make-up artist you send every bride to.
 
 You already refer each other. Couples already trust your word.
 
@@ -356,10 +311,10 @@ Think of the three suppliers you refer most. Open Shop › Partnerships, add eac
 Haven't opened your own shop yet? Start there. It's free.
 
 Open your shop and invite your partners
-setnayan.com/for-suppliers$d17$,
-     '2026-12-12 08:00:00+08'::timestamptz, ARRAY['suppliers', 'partners', 'referrals']::text[]),
-    ($d18$a-gift-you-hand-your-couple$d18$, $d19$A gift you hand your couple, in your shop's name$d19$,
-     $d20$The best suppliers remember the small things. The extra tray of lumpia. The bouquet toss photo you edited first because you knew Lola would ask.
+setnayan.com/for-suppliers$d14$,
+     '2026-12-17 08:00:00+08'::timestamptz, ARRAY['suppliers', 'partners', 'referrals']::text[]),
+    ($d15$a-gift-you-hand-your-couple$d15$, $d16$A gift you hand your couple, in your shop's name$d16$,
+     $d17$The best suppliers remember the small things. The extra tray of lumpia. The bouquet toss photo you edited first because you knew Lola would ask.
 
 Couples remember those moments longer than the package price.
 
@@ -409,10 +364,10 @@ Pick your first gift
 Open your shop, verify your papers, and pick the gift you want to hand your couples. Start small. You can change it anytime.
 
 See the gifts and their prices
-setnayan.com/for-suppliers$d20$,
-     '2026-12-15 08:00:00+08'::timestamptz, ARRAY['suppliers', 'gifts', 'business']::text[]),
-    ($d21$your-qr-on-every-table-tarp-and-calling-card$d21$, $d22$Your QR on every tarp, standee and calling card$d22$,
-     $d23$Bridal fair, Sunday afternoon. A couple stops at your booth, smiles at your sample album, takes your calling card, and walks on.
+setnayan.com/for-suppliers$d17$,
+     '2026-12-19 08:00:00+08'::timestamptz, ARRAY['suppliers', 'gifts', 'business']::text[]),
+    ($d18$your-qr-on-every-table-tarp-and-calling-card$d18$, $d19$Your QR on every tarp, standee and calling card$d19$,
+     $d20$Bridal fair, Sunday afternoon. A couple stops at your booth, smiles at your sample album, takes your calling card, and walks on.
 
 Will they remember you by Wednesday? Maybe. Will they find the card? Probably not.
 
@@ -463,10 +418,10 @@ Start with your card
 Open your shop, then go to Shop › Promote. Your calling card is the easiest first print. Bring a stack to your next event.
 
 Open your shop and get your QR
-setnayan.com/for-suppliers$d23$,
-     '2026-12-17 08:00:00+08'::timestamptz, ARRAY['suppliers', 'prints', 'marketing']::text[]),
-    ($d24$a-shop-page-that-works-while-you-work$d24$, $d25$A shop page that works while you're at an event$d25$,
-     $d26$Saturday, 3 pm. You're mid-setup at a reception in Tagaytay, hands full of flowers. Your phone buzzes four times. "Available po kayo sa March 6?" "Magkano po?" "Saan po kayo located?" "Hello po??"
+setnayan.com/for-suppliers$d20$,
+     '2026-12-22 08:00:00+08'::timestamptz, ARRAY['suppliers', 'prints', 'marketing']::text[]),
+    ($d21$a-shop-page-that-works-while-you-work$d21$, $d22$A shop page that works while you're at an event$d22$,
+     $d23$Saturday, 3 pm. You're mid-setup at a reception in Tagaytay, hands full of flowers. Your phone buzzes four times. "Available po kayo sa March 6?" "Magkano po?" "Saan po kayo located?" "Hello po??"
 
 By the time you answer at midnight, two of them have booked someone else.
 
@@ -524,10 +479,10 @@ Opening a shop takes three answers: your shop name, your page address and your m
 Add your first service card, then share your link with the next couple who asks "magkano po?"
 
 Open your shop
-setnayan.com/open-shop$d26$,
-     '2026-12-19 08:00:00+08'::timestamptz, ARRAY['suppliers', 'shop', 'business']::text[]),
-    ($d27$every-guest-phone-becomes-your-camera$d27$, $d28$Every guest's phone becomes your camera$d28$,
-     $d29$Your photographer caught the vows, the first dance and the grand entrance. Beautiful.
+setnayan.com/open-shop$d23$,
+     '2026-12-24 08:00:00+08'::timestamptz, ARRAY['suppliers', 'shop', 'business']::text[]),
+    ($d24$every-guest-phone-becomes-your-camera$d24$, $d25$Every guest's phone becomes your camera$d25$,
+     $d26$Your photographer caught the vows, the first dance and the grand entrance. Beautiful.
 
 But who caught Lolo dancing the cha-cha with your bestfriend? Your pamangkin asleep on two chairs? The titas singing "Dancing Queen" at table 6?
 
@@ -567,7 +522,7 @@ Every photo lands in your Memories. Full-size originals are kept 3 months after 
 
 How credits work
 
-Each photo uses a Papic credit. Your first event comes with free credits to get you started. More come in Papic packs, and every paid event plan includes credits too.
+Each photo uses a Papic credit. Credits come in Papic packs, and every paid event plan includes credits too.
 
 Your suppliers can also hand you Papic credits as their gift with your booking.
 
@@ -575,13 +530,13 @@ Prices are on the pricing page, read from our live price table.
 
 Set it up in two minutes
 
-Open your event, turn on Papic, and print the codes on your table signs or place cards. On the day, guests do the rest.
+Open your event, turn on Papic, and print the codes on your table signs or place cards. Put a code where every guest sits, so every table can join in. On the day, guests do the rest.
 
 See how Papic works
-setnayan.com/features/papic$d29$,
-     '2026-12-22 08:00:00+08'::timestamptz, ARRAY['papic', 'photos', 'the day']::text[]),
-    ($d30$walk-your-reception-before-the-day$d30$, $d31$Walk your reception in 3D before the day$d31$,
-     $d32$Ilang gabi na kayong nakaupo sa sahig, may papel at ballpen, nililipat-lipat ang pangalan ni Tita Baby. Table 4? Table 7? Basta malayo kay Tito Ramon.
+setnayan.com/features/papic$d26$,
+     '2026-12-26 08:00:00+08'::timestamptz, ARRAY['papic', 'photos', 'the day']::text[]),
+    ($d27$walk-your-reception-before-the-day$d27$, $d28$Walk your reception in 3D before the day$d28$,
+     $d29$Ilang gabi na kayong nakaupo sa sahig, may papel at ballpen, nililipat-lipat ang pangalan ni Tita Baby. Table 4? Table 7? Basta malayo kay Tito Ramon.
 
 Then one RSVP changes and the whole plan moves again.
 
@@ -632,10 +587,10 @@ The paper plan you redraw five times. The group chat asking "san ako uupo?" The 
 Planning on Setnayan is free, and the guest list, seat plan and 3D walk-through are part of it.
 
 See how the seat plan works
-setnayan.com/features/seat-plan$d32$,
-     '2026-12-24 08:00:00+08'::timestamptz, ARRAY['planning', 'seating', 'guests']::text[]),
-    ($d33$family-abroad-can-watch-from-your-event-hub$d33$, $d34$Family abroad can watch, right from your Event Hub$d34$,
-     $d35$Your Tita in Dubai has a 2 am shift. Your Kuya in Toronto can't get leave. Lola in California watched you grow up through a laptop screen.
+setnayan.com/features/seat-plan$d29$,
+     '2026-12-29 08:00:00+08'::timestamptz, ARRAY['planning', 'seating', 'guests']::text[]),
+    ($d30$family-abroad-can-watch-from-your-event-hub$d30$, $d31$Family abroad can watch, right from your Event Hub$d31$,
+     $d32$Your Tita in Dubai has a 2 am shift. Your Kuya in Toronto can't get leave. Lola in California watched you grow up through a laptop screen.
 
 They should see you walk down the aisle, or dance your 18 roses, as it happens.
 
@@ -681,10 +636,10 @@ Bring everyone in
 Some of the people you love most won't be in the room. With one link, they can still be part of it, from the first song to the last dance.
 
 See how Live Watch works
-setnayan.com/features/live-watch$d35$,
-     '2026-12-26 08:00:00+08'::timestamptz, ARRAY['live watch', 'family abroad', 'the day']::text[]),
-    ($d36$one-theme-for-your-event-hub-and-every-print$d36$, $d37$One theme for your Event Hub and every print$d37$,
-     $d38$You picked dusty rose and gold. Your invitation is dusty rose and gold. Then the seating chart comes out in a different font, the menu card in a different pink, and the welcome sign looks like it came from another event.
+setnayan.com/features/live-watch$d32$,
+     '2026-12-31 08:00:00+08'::timestamptz, ARRAY['live watch', 'family abroad', 'the day']::text[]),
+    ($d33$one-theme-for-your-event-hub-and-every-print$d33$, $d34$One theme for your Event Hub and every print$d34$,
+     $d35$You picked dusty rose and gold. Your invitation is dusty rose and gold. Then the seating chart comes out in a different font, the menu card in a different pink, and the welcome sign looks like it came from another event.
 
 Matching everything by hand takes weeks. Or a designer you didn't budget for.
 
@@ -741,10 +696,10 @@ Print anywhere
 Save the files and bring them to your usual printer, or print at home. Ang ganda na, consistent pa.
 
 See what you can print
-setnayan.com/features/prints$d38$,
-     '2026-12-29 08:00:00+08'::timestamptz, ARRAY['design', 'prints', 'event hub']::text[]),
-    ($d39$a-planner-that-watches-your-plan$d39$, $d40$Setnayan AI: a planner that watches your plan$d40$,
-     $d41$Three weeks before the event, at 11 pm, it hits you. Did we pay the second tranche to the caterer? Is the photographer's call time before or after the bride's make-up? Are we already over budget?
+setnayan.com/features/prints$d35$,
+     '2027-01-02 08:00:00+08'::timestamptz, ARRAY['design', 'prints', 'event hub']::text[]),
+    ($d36$a-planner-that-watches-your-plan$d36$, $d37$Setnayan AI: a planner that watches your plan$d37$,
+     $d38$Three weeks before the event, at 11 pm, it hits you. Did we pay the second tranche to the caterer? Is the photographer's call time before or after the bride's make-up? Are we already over budget?
 
 You don't need another app asking you questions. You need someone who reminds you before it's a problem.
 
@@ -780,23 +735,23 @@ Wednesday, you add twenty guests. It notices the caterer's quote was for fewer a
 
 Two weeks out, it sees the make-up artist's call time overlaps with the church's. You fix it in a minute, not on the morning itself.
 
-What stays free
+Part of free planning
 
-Every supplier card in Find shows a match score for your event, and that stays free for everyone. Planning on Setnayan stays free too: your guest list, seat plan, budget, schedule and Event Hub.
+Every supplier card in Find shows a match score for your event, free for everyone. Your guest list, seat plan, budget, schedule and Event Hub are part of free planning too.
 
 Setnayan AI adds the watching.
 
 How to get it
 
-Setnayan AI comes with Event Pro and Event Ultra. You can also add it on its own for one event. Prices are on the pricing page, read from our live price table.
+Setnayan AI comes with Event Pro and Event Ultra. Already on one of them? Then Setnayan AI is already part of your event. Prices are on the pricing page, read from our live price table.
 
 Who it's for
 
 Busy hosts who would rather be told than check. Families planning from two cities. A debutante's parents who are also running a business. Anyone who wants a team picked by fit and a quiet voice that says, "This one's due Friday."
 
 See what Setnayan AI does
-setnayan.com/features/setnayan-ai$d41$,
-     '2026-12-31 08:00:00+08'::timestamptz, ARRAY['planning', 'setnayan ai', 'suppliers']::text[])
+setnayan.com/features/setnayan-ai$d38$,
+     '2027-01-05 08:00:00+08'::timestamptz, ARRAY['planning', 'setnayan ai', 'suppliers']::text[])
     ) AS r(slug, title, body, published_at, tags)
   ON CONFLICT (slug) WHERE slug IS NOT NULL DO NOTHING;
 END

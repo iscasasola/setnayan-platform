@@ -1,9 +1,16 @@
 /**
- * 📰 THE DECEMBER 2026 FEATURE ARTICLES — 14 posts on the signature features, supplier ones first.
+ * 📰 THE DECEMBER 2026 FEATURE ARTICLES — 13 posts on the signature features, supplier ones first.
  *
- * Owner 2026-11-24, verbatim: "supplier posts to december appoved" (Batch 1: the 14 feature drafts and the
- * 25 Nov–31 Dec calendar). Owner's priority the same day: "our first goal is to have posts that promotes to
- * suppliers on facebook" — so the eight supplier articles come first, then the six for hosts.
+ * Owner 2026-11-24, verbatim: "supplier posts to december appoved" (Batch 1: the feature drafts and the calendar).
+ * Owner's priority the same day: "our first goal is to have posts that promotes to suppliers on facebook" — so the
+ * supplier articles come first, then the ones for hosts.
+ *
+ * REWRITTEN 4 Dec 2026 to the owner's later rulings (DECISION_LOG): the booking-fee article is dropped (27/28 Nov:
+ * the fee is explained only on supplier pages and /terms; owner answer, 4 Dec: drop it from this PR); Find is
+ * described as it ships (2–3 Dec: Find + My list; the Build tab is gone); no "Hosts pay 0% commission." and an
+ * emcee is never "a host" (28 Nov); no free Papic credits (28 Nov); no "stays free" (28 Nov); Setnayan AI comes
+ * with Event Pro and Event Ultra and is not sold on its own (28 Nov; `AI_PLAN_SKUS`, `lib/event-plans.ts`).
+ * The first post is Tue 8 Dec 2026 (owner answer, 4 Dec); then one post per Tue · Thu · Sat slot, into January.
  *
  * WHERE THEY LIVE — `creator_chapters` rows with `is_journal = TRUE`, exactly like the 91 imported Journal posts
  * (`lib/journal-import-sql.ts`): owned by the platform's internal account, text and links only (no cover, Q7),
@@ -16,8 +23,9 @@
  *
  * Rules held by `lib/articles-december-2026.test.ts`: the committed migration is exactly `decemberArticlesSql()`;
  * titles ≤ 60; 400–700 words; every link is setnayan.com and never /signup; tags stored the way the database
- * checks them; no typed peso figure, no "vendor", no "website", no "down payment", no Pabuya; the dates are the
- * approved calendar's Tue · Thu · Sat in December, in this order.
+ * checks them; no typed peso figure, no "vendor", "website", "down payment", Pabuya, "celebration", "Journal",
+ * commission line or forever-free line; the dates are consecutive Tue · Thu · Sat slots from `FIRST_PUBLISH_DAY`,
+ * in this order.
  *
  * ⚠ The migration is applied ONCE by the pipeline. After it reaches production, a change to one of these posts is a
  * NEW migration (an UPDATE) — never a rewrite of the applied file.
@@ -30,21 +38,24 @@ export type ScheduledArticle = {
   title: string;
   /** Who it is written for. Suppliers lead the month (owner, 24 Nov). */
   audience: 'suppliers' | 'hosts';
-  /** The approved calendar day (YYYY-MM-DD); public from 08:00 Manila that day. */
+  /** The calendar day (YYYY-MM-DD); public from 08:00 Manila that day. */
   publishedAt: string;
   tags: readonly string[];
   blocks: readonly JournalBlock[];
 };
 
+/** The first post's day (owner answer, 4 Dec 2026): a Tuesday. The rest follow on every Tue · Thu · Sat slot. */
+export const FIRST_PUBLISH_DAY = '2026-12-08';
+
 /** The migration file that carries these posts into production. */
-export const DECEMBER_ARTICLES_MIGRATION = '20271362032919_the_december_feature_articles.sql';
+export const DECEMBER_ARTICLES_MIGRATION = '20271376986436_the_december_feature_articles.sql';
 
 export const DECEMBER_2026_ARTICLES: readonly ScheduledArticle[] = [
   {
     slug: "quotes-payment-plans-and-dates-in-one-chat",
     title: "Quotes, payment plans and dates, all in one chat",
     audience: 'suppliers',
-    publishedAt: '2026-12-01',
+    publishedAt: '2026-12-08',
     tags: ["suppliers", "chat", "business"],
     blocks: [
       { type: 'p', text: "Scroll up in your Messenger. Somewhere in there is the quote you sent in March. And the revised one in April. The screenshot of the GCash receipt. The voice note that said \"sige po, 150 pax na lang.\"" },
@@ -73,45 +84,10 @@ export const DECEMBER_2026_ARTICLES: readonly ScheduledArticle[] = [
     ],
   },
   {
-    slug: "you-pay-only-for-the-clients-we-bring",
-    title: "You pay only for the clients we bring you",
-    audience: 'suppliers',
-    publishedAt: '2026-12-03',
-    tags: ["suppliers", "business", "pricing"],
-    blocks: [
-      { type: 'p', text: "You built your client list one referral at a time. A tita's recommendation. A couple who saw your work at a cousin's wedding. A follower who finally messaged." },
-      { type: 'p', text: "Those clients are yours. Hindi mo sila utang kanino man." },
-      { type: 'p', text: "So when a platform asks for a cut of every booking, even the ones you brought in yourself, it stings. Setnayan was built so that never happens." },
-      { type: 'h2', text: "The clients you bring stay yours" },
-      { type: 'p', text: "Open your shop, then bring your clients in. Share your shop link, your QR code, or invite a couple straight to their own event." },
-      { type: 'p', text: "When a couple you brought books you, there is no booking fee. Not a reduced one. None." },
-      { type: 'p', text: "Two things make that work. Your shop is Verified, and your link carries a Setnayan gift for the couple. The gift is something you hand them, like photo credits for their guests." },
-      { type: 'p', text: "Not verified yet? You can still open today and bring clients in. Get verified to qualify for free bookings from your QR." },
-      { type: 'h2', text: "You pay only when we bring the couple" },
-      { type: 'p', text: "For a Verified shop, the booking fee applies only when Setnayan brings you the couple. They found you in Find, saw your service card, and booked you without you ever posting a single ad." },
-      { type: 'p', text: "That is the one moment we charge, because that is the one moment we added something you did not already have." },
-      { type: 'ul', items: ["Clients you bring: no fee, once you're Verified and your link carries a gift.", "Clients Setnayan brings: a percentage of the booking, and the rate drops on bigger bookings.", "There is a ceiling. The fee never goes above it, however big the booking."] },
-      { type: 'p', text: "The current rates, with worked examples, are on the For Suppliers page. We keep them there so you always read the real number." },
-      { type: 'h2', text: "Your couple never sees it" },
-      { type: 'p', text: "The fee is between you and Setnayan. It is never added to your couple's bill and never shown on their side." },
-      { type: 'p', text: "Your price is your price. The couple pays you directly, to your own GCash, Maya or bank. Setnayan does not hold the money between you." },
-      { type: 'h2', text: "Who counts as \"first\"" },
-      { type: 'p', text: "Sometimes two suppliers know the same couple. The rule is simple: the supplier who brings the couple in first is the one whose booking is free." },
-      { type: 'p', text: "If a couple is new to Setnayan because of you, they book you with no fee. If they were already planning here when they found you, the fee applies." },
-      { type: 'h2', text: "Why we built it this way" },
-      { type: 'p', text: "A Facebook page is a great storefront. Most suppliers already have one. What it can't do is hold the quote, the payment plan, the schedule and the review in one place." },
-      { type: 'p', text: "That is what your Setnayan shop is for. We charge for what we add, never for what you already had." },
-      { type: 'h2', text: "Try it with no risk" },
-      { type: 'p', text: "Opening a shop is free. No card needed. You can leave anytime from your Profile." },
-      { type: 'p', text: "Bring three of your current clients in this week. Send them quotes in chat. See how it feels when the paperwork lives in one place." },
-      { type: 'cta', text: "Read the rates and open your shop", href: "/for-suppliers", label: "Read the rates and open your shop" },
-    ],
-  },
-  {
     slug: "one-service-card-that-answers-for-you",
     title: "One service card that answers before you do",
     audience: 'suppliers',
-    publishedAt: '2026-12-05',
+    publishedAt: '2026-12-10',
     tags: ["suppliers", "service cards", "business"],
     blocks: [
       { type: 'p', text: "\"Available pa po ba kayo on the 19th? Magkano for 120 pax? Malayo ba kayo sa Makati?\"" },
@@ -144,7 +120,7 @@ export const DECEMBER_2026_ARTICLES: readonly ScheduledArticle[] = [
     slug: "badges-you-earn-never-buy",
     title: "Badges you earn, never buy",
     audience: 'suppliers',
-    publishedAt: '2026-12-08',
+    publishedAt: '2026-12-12',
     tags: ["suppliers", "badges", "reviews"],
     blocks: [
       { type: 'p', text: "You've done 200 weddings. Your couples cried at your same-day edit. Their titas still message you for referrals." },
@@ -170,40 +146,45 @@ export const DECEMBER_2026_ARTICLES: readonly ScheduledArticle[] = [
       { type: 'p', text: "Earned badges level that. A small shop that finishes every event well, gets real five-star reviews and keeps its repeat clients will show that on every card. Walang shortcut, pero walang pader din." },
       { type: 'h2', text: "How to start earning" },
       { type: 'p', text: "Open your shop. Get Verified. Bring your current clients in and book them through Setnayan, so their completed events and reviews count toward your badges." },
-      { type: 'p', text: "Your first badge comes from your first completed booking." },
+      { type: 'p', text: "Each completed event adds up. Keep doing the work, and your badges climb with you." },
       { type: 'cta', text: "Open your shop and start earning", href: "/for-suppliers", label: "Open your shop and start earning" },
     ],
   },
   {
-    slug: "find-build-and-compare-your-supplier-team",
-    title: "Find, build and compare your supplier team",
+    slug: "find-list-and-book-your-supplier-team",
+    title: "Find your suppliers, keep a list, book in chat",
     audience: 'hosts',
-    publishedAt: '2026-12-10',
+    publishedAt: '2026-12-15',
     tags: ["planning", "suppliers", "budget"],
     blocks: [
       { type: 'p', text: "Twelve tabs open. Three Facebook pages, two price lists in PDF, one cousin's recommendation in a Viber thread. And still you don't know: are they even free on your date?" },
-      { type: 'p', text: "Choosing suppliers feels like a second job. Setnayan turns it into one calm screen." },
-      { type: 'h2', text: "Find: only the ones who fit" },
-      { type: 'p', text: "Your event already knows your date, your venue and your guest count. So when you open Find, it shows suppliers who fit." },
-      { type: 'p', text: "Suppliers who are full on your date don't show. Cards for per-guest services show the price for your guest count. When your venue is pinned, each card shows roughly how far that supplier is." },
-      { type: 'p', text: "At the top of Find sits your inspiration board, with the mood board you made for your event. Keep it open while you browse, so you remember the look you're going for." },
-      { type: 'h2', text: "Build: put a whole team together" },
-      { type: 'p', text: "Build is where Find turns into a plan. Pick a venue, a caterer, a photographer, a host, and Build puts them together into a plan that fits your budget, date and guest count." },
-      { type: 'p', text: "You see the total as you go. Swap the photographer, and the total moves. Try a smaller venue, and see what it frees up." },
-      { type: 'p', text: "Each pick has its own \"Ask to book\", so you talk to each supplier when you're ready, not all at once." },
+      { type: 'p', text: "Choosing suppliers feels like a second job. On Setnayan it works like the shopping apps you already know. Find, add to your list, then book." },
+      { type: 'h2', text: "Find: search everyone" },
+      { type: 'p', text: "Open Suppliers in your event and you land on Find. It searches every supplier who can serve your date and your place." },
+      { type: 'p', text: "Type a name, or a service. A supplier who is already booked on your date doesn't show." },
+      { type: 'p', text: "A category is just a filter. Tap All categories and pick one, or tap a Still need chip for something you haven't booked yet. When you pick a category, your inspiration for it sits on top, so you remember the look you're going for." },
+      { type: 'p', text: "Cards for per-guest services show the price for your guest count. Tap a card to see the whole service: photos, inclusions, reviews." },
+      { type: 'p', text: "Already have a supplier in mind who isn't on Setnayan yet? Add them yourself from the end of the results." },
+      { type: 'h2', text: "Add to list: your cart" },
+      { type: 'p', text: "Like what you see? Tap Add to list. The card goes to My list, under its own category." },
+      { type: 'p', text: "Add more than you need. Three caterers, two photographers. Narrow down later." },
+      { type: 'h2', text: "My list: one row per supplier" },
+      { type: 'p', text: "My list groups your picks by category. Each supplier shows where things stand: not asked yet, asked and waiting, quote in, or pay the reservation fee." },
+      { type: 'p', text: "Star one supplier per category to make your set. The set shows how many categories you've covered and the total against your budget, so you see what's kaya before you commit." },
+      { type: 'p', text: "Ready to talk? Ask your set for a quote in one press. Each supplier gets their own chat, never a duplicate." },
       { type: 'h2', text: "Compare: side by side" },
-      { type: 'p', text: "Torn between two caterers? Save both, then open Compare and see them side by side." },
-      { type: 'p', text: "You can also save two whole builds, a garden plan and a ballroom plan, and compare them. Kita mo agad kung alin ang kaya." },
-      { type: 'h2', text: "Talk and book in one place" },
-      { type: 'p', text: "When you're ready, ask to book. The supplier answers in one chat on Setnayan, with the quote, the payment plan and the dates inside it." },
-      { type: 'p', text: "You pay suppliers directly. Hosts pay 0% commission." },
+      { type: 'p', text: "Torn between two caterers? When a category has two or more on your list, open Compare. You see each quote, what's included, how long the quote is good for, whether they're free on your date, their reviews and how they usually reply." },
+      { type: 'p', text: "Kita mo agad kung alin ang swak." },
+      { type: 'h2', text: "Book: right in the chat" },
+      { type: 'p', text: "Each supplier answers in one chat on Setnayan, with the quote, the payment plan and the dates inside it." },
+      { type: 'p', text: "When you're happy with a quote, lock the deal from the chat. The supplier agrees, and it becomes the booking. You pay suppliers directly, and your booked suppliers stay at the end of My list with their payments." },
       { type: 'h2', text: "Badges that mean something" },
       { type: 'p', text: "Every supplier card carries badges the shop earned: completed bookings, five-star reviews, repeat clients. Reviews come only from completed bookings." },
       { type: 'p', text: "A verified shop has sent its business papers, and a person checked them." },
       { type: 'h2', text: "Tips for a calmer search" },
-      { type: 'ul', items: ["Set your date, venue and guest count first. Find works best when it knows them.", "Save more than you need. Three caterers, two photographers. Narrow down later.", "Read reviews for the details, not just the stars. Did they arrive on time? Was the food warm?", "Ask to book only when you're ready to talk money. One chat per supplier keeps it clean."] },
-      { type: 'h2', text: "Planning is free" },
-      { type: 'p', text: "Find, Build and Compare are part of free planning on Setnayan. Start your event, set your date, venue and guests, and the suppliers who fit come to you." },
+      { type: 'ul', items: ["Set your date, place and guest count first. Find works best when it knows them.", "Read reviews for the details, not just the stars. Did they arrive on time? Was the food warm?", "Ask for a quote when you're ready to talk money. One chat per supplier keeps it clean.", "Need an emcee? Search for one in Find, like any other supplier."] },
+      { type: 'h2', text: "Part of free planning" },
+      { type: 'p', text: "Find, My list and Compare are part of free planning on Setnayan. Start your event, set your date, place and guests, and the suppliers who fit are a search away." },
       { type: 'cta', text: "See how Find works", href: "/features/suppliers", label: "See how Find works" },
     ],
   },
@@ -211,7 +192,7 @@ export const DECEMBER_2026_ARTICLES: readonly ScheduledArticle[] = [
     slug: "bring-your-favorite-suppliers-with-you",
     title: "Bring the suppliers you always recommend",
     audience: 'suppliers',
-    publishedAt: '2026-12-12',
+    publishedAt: '2026-12-17',
     tags: ["suppliers", "partners", "referrals"],
     blocks: [
       { type: 'p', text: "Every supplier has a barkada at work. The coordinator who always calls you first. The lights and sound team that never lets you down. The make-up artist you send every bride to." },
@@ -246,7 +227,7 @@ export const DECEMBER_2026_ARTICLES: readonly ScheduledArticle[] = [
     slug: "a-gift-you-hand-your-couple",
     title: "A gift you hand your couple, in your shop's name",
     audience: 'suppliers',
-    publishedAt: '2026-12-15',
+    publishedAt: '2026-12-19',
     tags: ["suppliers", "gifts", "business"],
     blocks: [
       { type: 'p', text: "The best suppliers remember the small things. The extra tray of lumpia. The bouquet toss photo you edited first because you knew Lola would ask." },
@@ -279,7 +260,7 @@ export const DECEMBER_2026_ARTICLES: readonly ScheduledArticle[] = [
     slug: "your-qr-on-every-table-tarp-and-calling-card",
     title: "Your QR on every tarp, standee and calling card",
     audience: 'suppliers',
-    publishedAt: '2026-12-17',
+    publishedAt: '2026-12-22',
     tags: ["suppliers", "prints", "marketing"],
     blocks: [
       { type: 'p', text: "Bridal fair, Sunday afternoon. A couple stops at your booth, smiles at your sample album, takes your calling card, and walks on." },
@@ -308,7 +289,7 @@ export const DECEMBER_2026_ARTICLES: readonly ScheduledArticle[] = [
     slug: "a-shop-page-that-works-while-you-work",
     title: "A shop page that works while you're at an event",
     audience: 'suppliers',
-    publishedAt: '2026-12-19',
+    publishedAt: '2026-12-24',
     tags: ["suppliers", "shop", "business"],
     blocks: [
       { type: 'p', text: "Saturday, 3 pm. You're mid-setup at a reception in Tagaytay, hands full of flowers. Your phone buzzes four times. \"Available po kayo sa March 6?\" \"Magkano po?\" \"Saan po kayo located?\" \"Hello po??\"" },
@@ -342,7 +323,7 @@ export const DECEMBER_2026_ARTICLES: readonly ScheduledArticle[] = [
     slug: "every-guest-phone-becomes-your-camera",
     title: "Every guest's phone becomes your camera",
     audience: 'hosts',
-    publishedAt: '2026-12-22',
+    publishedAt: '2026-12-26',
     tags: ["papic", "photos", "the day"],
     blocks: [
       { type: 'p', text: "Your photographer caught the vows, the first dance and the grand entrance. Beautiful." },
@@ -365,11 +346,11 @@ export const DECEMBER_2026_ARTICLES: readonly ScheduledArticle[] = [
       { type: 'h2', text: "Kept for life" },
       { type: 'p', text: "Every photo lands in your Memories. Full-size originals are kept 3 months after the event, longer on Event Pro and Event Ultra. After that, a 720p copy is kept for life. Your debut, your wedding, your son's christening, one page." },
       { type: 'h2', text: "How credits work" },
-      { type: 'p', text: "Each photo uses a Papic credit. Your first event comes with free credits to get you started. More come in Papic packs, and every paid event plan includes credits too." },
+      { type: 'p', text: "Each photo uses a Papic credit. Credits come in Papic packs, and every paid event plan includes credits too." },
       { type: 'p', text: "Your suppliers can also hand you Papic credits as their gift with your booking." },
       { type: 'p', text: "Prices are on the pricing page, read from our live price table." },
       { type: 'h2', text: "Set it up in two minutes" },
-      { type: 'p', text: "Open your event, turn on Papic, and print the codes on your table signs or place cards. On the day, guests do the rest." },
+      { type: 'p', text: "Open your event, turn on Papic, and print the codes on your table signs or place cards. Put a code where every guest sits, so every table can join in. On the day, guests do the rest." },
       { type: 'cta', text: "See how Papic works", href: "/features/papic", label: "See how Papic works" },
     ],
   },
@@ -377,7 +358,7 @@ export const DECEMBER_2026_ARTICLES: readonly ScheduledArticle[] = [
     slug: "walk-your-reception-before-the-day",
     title: "Walk your reception in 3D before the day",
     audience: 'hosts',
-    publishedAt: '2026-12-24',
+    publishedAt: '2026-12-29',
     tags: ["planning", "seating", "guests"],
     blocks: [
       { type: 'p', text: "Ilang gabi na kayong nakaupo sa sahig, may papel at ballpen, nililipat-lipat ang pangalan ni Tita Baby. Table 4? Table 7? Basta malayo kay Tito Ramon." },
@@ -412,7 +393,7 @@ export const DECEMBER_2026_ARTICLES: readonly ScheduledArticle[] = [
     slug: "family-abroad-can-watch-from-your-event-hub",
     title: "Family abroad can watch, right from your Event Hub",
     audience: 'hosts',
-    publishedAt: '2026-12-26',
+    publishedAt: '2026-12-31',
     tags: ["live watch", "family abroad", "the day"],
     blocks: [
       { type: 'p', text: "Your Tita in Dubai has a 2 am shift. Your Kuya in Toronto can't get leave. Lola in California watched you grow up through a laptop screen." },
@@ -443,7 +424,7 @@ export const DECEMBER_2026_ARTICLES: readonly ScheduledArticle[] = [
     slug: "one-theme-for-your-event-hub-and-every-print",
     title: "One theme for your Event Hub and every print",
     audience: 'hosts',
-    publishedAt: '2026-12-29',
+    publishedAt: '2027-01-02',
     tags: ["design", "prints", "event hub"],
     blocks: [
       { type: 'p', text: "You picked dusty rose and gold. Your invitation is dusty rose and gold. Then the seating chart comes out in a different font, the menu card in a different pink, and the welcome sign looks like it came from another event." },
@@ -478,7 +459,7 @@ export const DECEMBER_2026_ARTICLES: readonly ScheduledArticle[] = [
     slug: "a-planner-that-watches-your-plan",
     title: "Setnayan AI: a planner that watches your plan",
     audience: 'hosts',
-    publishedAt: '2026-12-31',
+    publishedAt: '2027-01-05',
     tags: ["planning", "setnayan ai", "suppliers"],
     blocks: [
       { type: 'p', text: "Three weeks before the event, at 11 pm, it hits you. Did we pay the second tranche to the caterer? Is the photographer's call time before or after the bride's make-up? Are we already over budget?" },
@@ -498,11 +479,11 @@ export const DECEMBER_2026_ARTICLES: readonly ScheduledArticle[] = [
       { type: 'p', text: "Monday morning, you open your event. Setnayan AI has one line for you: the photographer's next payment is due Friday." },
       { type: 'p', text: "Wednesday, you add twenty guests. It notices the caterer's quote was for fewer and tells you before the final headcount is due." },
       { type: 'p', text: "Two weeks out, it sees the make-up artist's call time overlaps with the church's. You fix it in a minute, not on the morning itself." },
-      { type: 'h2', text: "What stays free" },
-      { type: 'p', text: "Every supplier card in Find shows a match score for your event, and that stays free for everyone. Planning on Setnayan stays free too: your guest list, seat plan, budget, schedule and Event Hub." },
+      { type: 'h2', text: "Part of free planning" },
+      { type: 'p', text: "Every supplier card in Find shows a match score for your event, free for everyone. Your guest list, seat plan, budget, schedule and Event Hub are part of free planning too." },
       { type: 'p', text: "Setnayan AI adds the watching." },
       { type: 'h2', text: "How to get it" },
-      { type: 'p', text: "Setnayan AI comes with Event Pro and Event Ultra. You can also add it on its own for one event. Prices are on the pricing page, read from our live price table." },
+      { type: 'p', text: "Setnayan AI comes with Event Pro and Event Ultra. Already on one of them? Then Setnayan AI is already part of your event. Prices are on the pricing page, read from our live price table." },
       { type: 'h2', text: "Who it's for" },
       { type: 'p', text: "Busy hosts who would rather be told than check. Families planning from two cities. A debutante's parents who are also running a business. Anyone who wants a team picked by fit and a quiet voice that says, \"This one's due Friday.\"" },
       { type: 'cta', text: "See what Setnayan AI does", href: "/features/setnayan-ai", label: "See what Setnayan AI does" },
@@ -543,7 +524,8 @@ export function decemberArticlesSql(articles: readonly ScheduledArticle[] = DECE
 -- this file and the source differ.
 --
 -- Owner 2026-11-24: "supplier posts to december appoved" (Batch 1) and "our first goal is to have posts that
--- promotes to suppliers on facebook". Each post is a Journal article (is_journal, the internal account, text and
+-- promotes to suppliers on facebook". Rewritten 4 Dec 2026 to the 27/28 Nov and 2–3 Dec rulings; first post
+-- Tue 8 Dec (owner answer). Each post is a Journal article (is_journal, the internal account, text and
 -- links only), published with a FUTURE date: onlyPublicArticles and RLS keep it hidden until 08:00 Manila on its
 -- day (${first} → ${last}). The Articles → Facebook sweep teases each one once.
 -- If there is no internal account (a fresh replay), NOTHING is inserted.

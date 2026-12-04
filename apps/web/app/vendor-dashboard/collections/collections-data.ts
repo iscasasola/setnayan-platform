@@ -302,14 +302,15 @@ export async function loadCollectionsData(
       a.shown.map(async (p) => {
         const n = perEvent.get(p.eventId) ?? 0;
         perEvent.set(p.eventId, n + 1);
-        if (n >= ALBUM_OPEN_MAX) return { eventId: p.eventId, url: null, createdAt: p.importedAt ?? '' };
+        if (n >= ALBUM_OPEN_MAX) return { eventId: p.eventId, url: null, createdAt: p.importedAt ?? '', ref: p.r2Key };
         const { key } = parseR2Ref(p.r2Key);
         // An unsigned photo still counts toward the album; an album with none to show says so (`AlbumGrid`).
         const url = await r2SignedGet({ bucket: R2_BUCKETS.media, key, expiresIn: 3600 }).catch((err) => {
           logQueryError('VendorCollections.albumSign', err, { vendorId, eventId: p.eventId }, 'graceful_degrade');
           return null;
         });
-        return { eventId: p.eventId, url, createdAt: p.importedAt ?? '' };
+        // ✋ The stored ref beside the URL: an album photo can be picked for Delete (owner 3 Dec 2026, "Delete for good").
+        return { eventId: p.eventId, url, createdAt: p.importedAt ?? '', ref: p.r2Key };
       }),
     );
     return signed;
@@ -555,6 +556,7 @@ export async function loadCollectionsData(
       refByUrl: Object.fromEntries([
         ...Object.entries(portfolioDisplayMap).map(([key, url]) => [url, key] as const),
         ...(cardAlbums ?? []).flatMap((c) => c.pairs.map(([key, url]) => [url, key] as const)),
+        ...(albumUrls ?? []).flatMap((a) => (a.url ? [[a.url, a.ref] as const] : [])),
       ]),
       filed,
       // Every card is a group a photo can move to — one with no photo yet too (it is not an album, but it is a card).

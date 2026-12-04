@@ -6,6 +6,7 @@ import {
   type EntrancePos,
   wayfindingPath,
   wayfindingPosition,
+  wayfindingNamedIds,
   wayfindingShapeFor,
 } from '@/lib/indoor-blueprint';
 
@@ -76,6 +77,8 @@ export function WayfindingMap({ tables, entrance, targetTableId, look = 'plain',
   );
 
   const target = positioned.find((p) => p.table.table_id === targetTableId) ?? null;
+  // 🪑 A joined set's pieces all show its name: it is drawn once (on the guest's own piece when it is one of them).
+  const named = useMemo(() => wayfindingNamedIds(tables, targetTableId), [tables, targetTableId]);
 
   // Path points (0–100 grid) → an SVG polyline string. Only drawn when there's
   // a target to walk to.
@@ -190,7 +193,7 @@ export function WayfindingMap({ tables, entrance, targetTableId, look = 'plain',
             className={`absolute -translate-x-1/2 -translate-y-1/2 ${isTarget ? 'z-20' : 'z-0'}`}
             style={{ left: `${q.x}%`, top: `${q.y}%` }}
           >
-            <TableMarker label={table.table_label} shape={shape} isTarget={isTarget} themed={themed} faint={faint} />
+            <TableMarker label={named.has(table.table_id) ? table.table_label : ''} shape={shape} isTarget={isTarget} themed={themed} faint={faint} />
           </div>
         );
       })}

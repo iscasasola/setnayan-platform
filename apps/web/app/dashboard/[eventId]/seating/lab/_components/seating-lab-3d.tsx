@@ -791,7 +791,7 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
           if (!g) continue;
           looks.set(seat, seatLooks?.[g.id] ?? seatLookFromAttire(g.attire, g.outfit));
         }
-        return { id: t.id, x: home.x, z: home.z, yaw: (-t.rotationDeg * Math.PI) / 180, shape: t.shape, capacity: t.capacity, linked: t.linkGroupId != null, removedSeats: t.removedSeats, looks };
+        return { id: t.id, x: home.x, z: home.z, yaw: (-t.rotationDeg * Math.PI) / 180, shape: t.shape, capacity: t.capacity, linked: t.linkGroupId != null, sides: t.serpentineSides ?? 'one', removedSeats: t.removedSeats, looks };
       }),
     [tables, room, seatedByTable, guestById, seatLooks],
   );
@@ -1998,7 +1998,7 @@ function TableMesh({
   // Linked serpentines get uniform (even) chair spacing so a chain reads as one
   // banquet with no seam pile-up (2026-07-10). Every other shape ignores it.
   const chairs = useMemo(
-    () => chairPlacements(table.shape, table.capacity, table.linkGroupId != null),
+    () => chairPlacements(table.shape, table.capacity, table.linkGroupId != null, table.serpentineSides ?? 'one'),
     [table.shape, table.capacity, table.linkGroupId],
   );
   // Occupied seat indices — drives the instanced chairs' per-instance tint.

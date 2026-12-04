@@ -1,6 +1,7 @@
 'use client';
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Armchair, ArrowLeftRight, ArrowRight, Check, ChevronDown, ChevronRight, Link2, MoreHorizontal, RotateCw, Settings2, Share, Sparkles, Trash2, Ungroup } from 'lucide-react';
 import { formatCount } from '@/lib/format-number';
 import { PickMenu } from '../../website/editor/_components/pick-menu';
@@ -40,11 +41,15 @@ import { useCloseOutside } from './close-outside';
  * forgets the line). Its Dismiss ✕ is the toast's own leaving.
  */
 export function SeatToast({ toast }: { toast: { text: string; onUndo: (() => void) | null; actionLabel?: string; bad?: boolean; onDismiss: () => void } }) {
-  return (
+  /* 🔝 On <body>, not in the thumb row's slot: a table's full-screen sheet (`RiseScreen`, on <body> at `--sn-z-pop`) covered
+     the slot, so "Move here"'s line and its Undo were drawn behind the sheet (walkthrough PR #8695, 3 Dec). On <body> the
+     toast's own layer (z 100) is over the sheet and over the plan alike. */
+  const pill = (
     <PeekToast key={toast.text} data="seat-plan" tone={toast.bad ? 'bad' : 'ok'} onGone={toast.onDismiss} action={toast.onUndo ? { label: toast.actionLabel ?? 'Undo', onPress: toast.onUndo } : undefined}>
       {toast.text}
     </PeekToast>
   );
+  return typeof document === 'undefined' ? pill : createPortal(pill, document.body);
 }
 
 /** Auto arrange — the screen's forward step: THE ONE ActionButton (a waiting button while it arranges), with the editor's own handler. */

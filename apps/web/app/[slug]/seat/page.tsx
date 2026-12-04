@@ -33,6 +33,8 @@ import { GuestPushPrompt } from './_components/guest-push-prompt';
 import { TABLE_CHANGE_ALERTS_SEND } from '@/lib/table-change-alerts';
 import { SeatsShowOnTheDay } from '../_components/seats-show-on-the-day';
 import { seatNumberWords } from '@/lib/table-words';
+import { linkedProfileNamesForEvent } from '@/lib/linked-profile-names';
+import { wearProfileNames } from '@/lib/formal-name';
 
 export const metadata = { title: 'Your seat pass' };
 
@@ -273,7 +275,8 @@ export default async function SeatPassPage({ params, searchParams }: Props) {
     );
   }
 
-  const { data: guestRow, error: guestErr } = await admin
+  const linkedAhead = linkedProfileNamesForEvent(admin, event.event_id);
+  const { data: guestRowAsTyped, error: guestErr } = await admin
     .from('guests')
     .select('guest_id, first_name, last_name, event_id')
     .eq('event_id', event.event_id)
@@ -281,6 +284,9 @@ export default async function SeatPassPage({ params, searchParams }: Props) {
     .is('deleted_at', null)
     .maybeSingle();
   if (guestErr) console.error('[supabase-error] app/[slug]/seat/page.tsx · from:guests.select', guestErr);
+  // 🪪 A linked seat wears its person's profile name (owner 2026-12-03).
+  const linked = await linkedAhead;
+  const guestRow = guestRowAsTyped ? wearProfileNames([guestRowAsTyped], linked)[0]! : guestRowAsTyped;
 
   // 🔴 THE SHARPEST ONE. A discarded error made a failed read look like "you
   // are not a guest here", so the page told somebody who had just scanned their
@@ -604,7 +610,7 @@ async function PublicTableView({
       return <SeatCouldNotLoad event={event} slug={slug} roomLinks={roomLinks} />;
     }
     const byId = new Map(
-      (guests ?? []).map((g) => [g.guest_id as string, g as { first_name: string | null; last_name: string | null }]),
+      wearProfileNames(guests ?? [], await linkedProfileNamesForEvent(admin, event.event_id)).map((g) => [g.guest_id as string, g as { first_name: string | null; last_name: string | null }]),
     );
     occupants = guestIds
       .map((id) => byId.get(id))

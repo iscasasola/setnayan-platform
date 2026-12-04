@@ -122,6 +122,8 @@ const AREA_RULES: ReadonlyArray<readonly [string, DelegateArea | null]> = [
   ['schedule/', 'schedule'],
   ['studio/playlist/', 'schedule'],
   ['_actions/day-of-broadcast.ts', 'schedule'],
+  // Sending the logo posts into the couple's supplier chats; reading the sheet changes nothing.
+  ['_actions/logo-share.ts', 'vendors'],
   ['vendors/', 'vendors'],
   ['manpower/', 'vendors'],
   ['messages/', 'vendors'],

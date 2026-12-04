@@ -1,4 +1,5 @@
 import type { createAdminClient } from '@/lib/supabase/admin';
+import { linkedProfileNamesForEvent } from '@/lib/linked-profile-names';
 
 /**
  * 🪪 The first name the held-pass line says ("This browser also holds Milagros's invitation."). The pass's own row,
@@ -20,6 +21,9 @@ export async function heldPassFirstNameFor(
     console.error('[supabase-error] app/[slug]/_lib/held-pass-name.ts · from:guests.select', error);
     return null;
   }
+  // 🪪 A pass for a LINKED seat names its person's profile, not what the couple typed (owner 2026-12-03).
+  const linked = data ? (await linkedProfileNamesForEvent(admin, eventId))[guestId]?.name.first_name : null;
+  if (linked) return linked;
   const first = (data?.first_name as string | null | undefined)?.trim();
   return first || (data?.display_name as string | null | undefined)?.trim() || null;
 }

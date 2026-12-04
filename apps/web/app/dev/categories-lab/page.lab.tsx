@@ -20,6 +20,8 @@
  *                         "(lab) Fixture service" under the first category — its ⓘ text "(lab fixture) …" when
  *                         `written`, unwritten when `empty` — to draw the service drawer's "ⓘ text" field and the
  *                         ⓘ suppliers see. Open it with &open=s:lab_fixture_service. Never a real definition.
+ *   &words=fixture        LAB FIXTURE: Show ▾ › Words waiting with three "(lab)" words and the REAL "Approve all" above
+ *                         it (owner 3 Dec 2026). Pressing it posts the real door, which refuses here (no admin).
  */
 import { notFound } from 'next/navigation';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -35,6 +37,8 @@ import { GROUP_DEFAULT_ICON } from '@/app/admin/categories/_components/group-ico
 import { loadCategories, loadRefinementCards, loadVocab, paperworkTileId } from '@/app/admin/categories/_components/load';
 import { loadMapData } from '@/app/admin/categories/_components/load-map';
 import { CardPanel, PartPanel } from '@/app/admin/categories/_components/map-panels';
+import { ApproveAllWords } from '@/app/admin/categories/_components/drawer-kit';
+import { CategoriesList as CategoriesListPane } from '@/app/admin/categories/_components/list-pane';
 
 export const dynamic = 'force-dynamic';
 
@@ -58,6 +62,16 @@ function fixtureCards(d: MapData): MapCard[] {
     { id: 'lab-3', title: '(lab) Garden hall, 150 pax', price: 85000, active: true, service: 'function_hall', shopId: 'lab2', shopName: 'Lab fixture shop 2', shopPublic: false, photoUrl: null },
   ];
 }
+
+/** LAB FIXTURE: three waiting words, labelled "(lab)" — never a real row. */
+const LAB_WORDS = [
+  { phrase: '(lab) bulaklak', en: 'Florist', canonical: 'florals', id: 900001 },
+  { phrase: '(lab) kanta', en: 'Live Band', canonical: 'live_band', id: 900002 },
+  { phrase: '(lab) litrato', en: 'Photography', canonical: 'photography', id: 900003 },
+].map((w) => ({
+  service: { canonical: w.canonical, en: w.en } as never,
+  word: { id: w.id, phrase: w.phrase, live: false, source: 'proposed' },
+}));
 
 export default async function CategoriesLabPage({ searchParams }: { searchParams: Promise<SearchParamsRecord> }) {
   if (process.env.NODE_ENV === 'production') notFound();
@@ -148,6 +162,12 @@ export default async function CategoriesLabPage({ searchParams }: { searchParams
         {first(sp.one) ? ` · One per event drawn ${first(sp.one)} (lab fixture)` : ''}
         {svcFixture ? ` · one “(lab)” fixture service, ⓘ text ${svcFixture}` : ''}
       </p>
+      {first(sp.words) === 'fixture' ? (
+        <section className="mb-6 max-w-md" data-lab-words="">
+          <ApproveAllWords ids={LAB_WORDS.map(({ word }) => word.id)} />
+          <CategoriesListPane state={{ ...state, show: 'words' }} groups={[]} unfiled={[]} waiting={LAB_WORDS} requests={[]} eventLabel={{}} failed={false} />
+        </section>
+      ) : null}
       <FourLevelMap
         data={data}
         start={{ in: at.in, at: at.at, open: state.open }}

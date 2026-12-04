@@ -1438,7 +1438,7 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
           minDistance={6}
           maxDistance={Math.max(room.d * 3, bounds.span * 1.4)}
           minPolarAngle={mode === 'build' ? 0.05 : 0.18}
-          maxPolarAngle={mode === 'build' ? 0.62 : Math.PI / 2 - 0.04}
+          maxPolarAngle={mode === 'build' ? ROOM_VIEW_TILT + 0.2 : Math.PI / 2 - 0.04}
           target={[0, 0.5, 0]}
         />
       </Canvas>
@@ -1650,11 +1650,21 @@ function Rise({ layer, children }: { layer: GlideLayer; children: ReactNode }) {
   return <group ref={ref}>{children}</group>;
 }
 
-/** Where the camera rests in each mode (the rig eases here; the glide lands here). It looks at (0, 0.5, 0). */
-function restCameraPosition(mode: 'build' | 'play', room: { w: number; d: number }): THREE.Vector3 {
-  return mode === 'build'
-    ? new THREE.Vector3(0, room.d * 1.9, room.d * 0.3)
-    : new THREE.Vector3(0, room.d * 1.05 + 6, room.d * 0.95 + 6);
+/** 📐 The room view's tilt from straight down (owner, 4 Dec: "Yes, steeper angle"), the approved drawing's overview
+ *  (~41°). It was ~9°, so the room rising out of the floor on the 2D → 3D glide barely showed. 3D is for looking — the
+ *  2D plan places things — so the old near-top-down "precise placement" angle no longer earns its place. */
+const ROOM_VIEW_TILT = 0.72;
+
+/** Where the camera rests in each mode (the rig eases here; the glide lands here). It looks at (0, 0.5, 0). The room
+ *  view is pulled back until the near wall fits the screen's width (`aspect` = width / height). */
+function restCameraPosition(mode: 'build' | 'play', room: { w: number; d: number }, aspect = 0.55): THREE.Vector3 {
+  if (mode === 'play') return new THREE.Vector3(0, room.d * 1.05 + 6, room.d * 0.95 + 6);
+  const halfW = Math.atan(Math.tan((42 * Math.PI) / 360) * Math.max(0.2, aspect));
+  const dist = Math.max(
+    Math.hypot(room.d * 0.95 + 6, room.d * 1.05 + 5.5),
+    (room.w / 2 + 0.6) / Math.tan(halfW) + (room.d / 2) * Math.sin(ROOM_VIEW_TILT),
+  );
+  return new THREE.Vector3(0, 0.5 + dist * Math.cos(ROOM_VIEW_TILT), dist * Math.sin(ROOM_VIEW_TILT));
 }
 
 type GlidePose = { az: number; pol: number; dist: number; target: THREE.Vector3 };
@@ -1709,16 +1719,37 @@ function RoomGlide({
     return c;
   }, [wrapper]);
   const backdrop = useCallback(() => (scene.background instanceof THREE.Color ? scene.background : null), [scene]);
+  /* 📐 The top view lands ON the 2D plan's room box, measured on screen (owner walk, 4 Dec: a fitted guess drew the room
+     ~25 % bigger than the plan, so the cross-fade jumped). Its width gives the scale, its centre the offset — so the
+     2D plan's own zoom and pan are matched too. With no box on screen, the room is fitted to the canvas. */
+  const topPose = useCallback((): GlidePose => {
+    const { room: r, size: sz } = live.current;
+    const fov = (camera as THREE.PerspectiveCamera).fov ?? 42;
+    const tanHalf = Math.tan((fov * Math.PI) / 360);
+    const w = wrapper();
+    const box = (w?.parentElement ?? document).querySelector('[data-seat-room-wall]');
+    const c = gl.domElement.getBoundingClientRect();
+    if (box && c.height > 0) {
+      const b = box.getBoundingClientRect();
+      const px = b.width / r.w;
+      if (px > 0.5 && b.height > 0) {
+        const dx = b.left + b.width / 2 - (c.left + c.width / 2);
+        const dy = b.top + b.height / 2 - (c.top + c.height / 2);
+        return { az: 0, pol: 0, dist: c.height / 2 / px / tanHalf, target: new THREE.Vector3(-dx / px, 0, -dy / px) };
+      }
+    }
+    return { az: 0, pol: 0, dist: topViewDistance(r, sz.width, sz.height, fov), target: new THREE.Vector3(0, 0, 0) };
+  }, [camera, gl, wrapper]);
 
   const start = useCallback(
     (ask: { dir: 'in' | 'out'; fresh: boolean }) => {
-      const { mode: m, room: r, reduced: red, size: sz, controls: ctl } = live.current;
+      const { mode: m, room: r, reduced: red, controls: ctl } = live.current;
       const w = wrapper();
       const bg = backdrop();
       if (bg && !run.current) dark.current = bg.clone(); // the room's own backdrop (Build or Play), read at rest
-      const persp = camera as THREE.PerspectiveCamera;
-      const top: GlidePose = { az: 0, pol: 0, dist: topViewDistance(r, sz.width, sz.height, persp.fov ?? 42), target: new THREE.Vector3(0, 0, 0) };
-      const rest = poseOf(restCameraPosition(m, r), new THREE.Vector3(0, 0.5, 0));
+      const top = topPose();
+      const sz = live.current.size;
+      const rest = poseOf(restCameraPosition(m, r, sz.width / Math.max(1, sz.height)), new THREE.Vector3(0, 0.5, 0));
       if (red) {
         // Reduced motion: a cut, both ways.
         run.current = null;
@@ -1750,7 +1781,7 @@ function RoomGlide({
       glidingRef.current = true;
       invalidate();
     },
-    [camera, wrapper, backdrop, cream, glidingRef, invalidate],
+    [camera, wrapper, backdrop, cream, topPose, glidingRef, invalidate],
   );
 
   useLayoutEffect(() => {
@@ -1772,6 +1803,8 @@ function RoomGlide({
     const g = run.current;
     if (!g) return;
     const t = performance.now() - g.t0;
+    // On the way back the 2D plan re-reads and may settle a frame later: keep aiming at where its room box is now.
+    if (g.dir === 'out') g.to = topPose();
     const p = glideEase(Math.min(1, t / g.camMs));
     // Camera: one spherical path around a moving target; the turn takes the shortest way round.
     const az = g.from.az + g.turn * p;
@@ -1833,7 +1866,7 @@ function RoomGlide({
 
 /* --------------------------- Sims build camera --------------------------- */
 
-// Build mode eases the camera to a near-top-down angle (precise placement,
+// Build mode eases the camera to the room view (ROOM_VIEW_TILT — was near-top-down for precise placement,
 // Sims-style); Play mode eases to a lower cinematic orbit. While easing,
 // `onBusy(true)` parks OrbitControls so the user input and the tween don't
 // fight; the per-mode polar clamps on OrbitControls keep the user within range.
@@ -1850,7 +1883,8 @@ function CameraRig({
   reduced: boolean;
   glidingRef: { current: boolean };
 }) {
-  const { camera } = useThree();
+  const { camera, size } = useThree();
+  const aspect = size.width / Math.max(1, size.height);
   const target = useRef(new THREE.Vector3());
   const easing = useRef(false);
   // Mirror the reduced flag into a ref so the useFrame loop reads it live
@@ -1860,7 +1894,7 @@ function CameraRig({
     reducedRef.current = reduced;
   }, [reduced]);
   useEffect(() => {
-    target.current.copy(restCameraPosition(mode, room));
+    target.current.copy(restCameraPosition(mode, room, aspect));
     if (reducedRef.current) {
       // Reduced motion: SNAP to the final composition (no fly-through), but
       // still complete the flow — settle the camera and release OrbitControls.
@@ -1872,7 +1906,7 @@ function CameraRig({
     }
     easing.current = true;
     onBusy(true);
-  }, [mode, room, onBusy, camera]);
+  }, [mode, room, onBusy, camera, aspect]);
   useFrame((_, dt) => {
     if (!easing.current || glidingRef.current) return;
     if (reducedRef.current) {

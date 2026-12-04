@@ -12,6 +12,7 @@ import {
 import { BackfillTilesButton } from './backfill-tiles-button';
 import { TILES_PER_PRESS } from '@/lib/papic-tile-backfill';
 import { OldPhotosButton } from './old-photos-button';
+import { MoveShotsForm } from './move-shots-form';
 import { listOldPhotos, type OldPhotoList } from '@/lib/old-photo-copies.server';
 import { OVERSIZED_BYTES, WEB_LONG_EDGE, formatBytes } from '@/lib/old-photo-copies';
 import { listStrandedDriveCopies } from '@/lib/papic-drive-copy-retry';
@@ -345,6 +346,14 @@ export default async function PapicStoragePage() {
           },
         ]}
       />
+
+      <section data-papic-move-shots="">
+        <Sec
+          title="Move shots to the right event"
+          about="For a guest’s Papic shots that were filed to the wrong event (the camera bug of 3 Dec 2026, fixed in PR #8709). Check first: it names both seats and both events and counts everything that moves. Moving copies and checks every file before anything changes, moves the shots in one step, then removes the old files. Both seats should belong to the same account. Every move is logged with its reason."
+        />
+        <MoveShotsForm />
+      </section>
 
       <section data-papic-stranded="">
         <Sec

@@ -111,6 +111,7 @@ const NOT_A_SUPPLIER_PHOTO: Record<string, string> = {
   'app/admin/studio/_surfaces/moodboard-library-surface.tsx': 'the admin template library surface',
   'app/api/samahan/story/route.ts': 'a community story, not a shop',
   'app/api/vendor/papic-portfolio-import/route.ts': 'the PRIVATE album lane (papic/vendor-…); it reaches the page only through the 7-day publish, which is the door',
+  'lib/papic-move-guest-captures.server.ts': 'moves a guest\'s Papic shot between two guest folders of the SAME private media bucket (papic/…); copies and deletes, never writes a supplier\'s public vendors/… key',
   'app/papic/buy/actions.ts': 'a couple\'s Papic purchase',
   'app/vendor-dashboard/contracts/actions.ts': 'a private contract PDF (vendor-contracts bucket)',
   'app/vendor-dashboard/moodboard-library/actions.ts': 'Inspiration: marked on the server with the Seal and plate (watermarkImageBytes + shopMarkFacts)',

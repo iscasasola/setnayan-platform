@@ -150,7 +150,7 @@ const TOUR_MOUNTS: { key: TourKey; file: string; tag: 'MiniTour' | 'GuestGuidedT
   // guest_papic_me_v2 · customer_guest_list_v2, owner "the spotlight tour is missing so many parts") — held by
   // `lib/every-page-tour-points-at-its-page.test.ts` and `lib/the-host-page-tours-land.test.ts`.
   { key: 'customer_galleries_v1', file: 'app/dashboard/[eventId]/galleries/page.tsx', tag: 'MiniTour' },
-  // Budget and Papic are SPOTLIGHTS since 2026-10-22 (customer_budget_v2 · customer_papic_v2, owner "yes to all" on
+  // Budget is a SPOTLIGHT since 2026-10-22 (customer_budget_v2, owner "yes to all" on
   // journey_fixes_later Host 4) — their mounts, order and words are held by `lib/the-host-page-tours-land.test.ts`.
 ];
 

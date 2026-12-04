@@ -190,13 +190,12 @@ export type TourKey =
   | 'host_day_spotlight_v1'
   | 'supplier_spotlight_v1'
   // 🔦 The host's page tours (owner "yes to all" 2026-10-22, prototype
-  // `journey_fixes_later_2026-10-22.html` § Host 4): the Maker, Budget, Papic,
+  // `journey_fixes_later_2026-10-22.html` § Host 4): the Maker, Budget,
   // Seat plan and Mood Board, each a first-visit spotlight AFTER the journey
   // (`lib/host-page-tours.ts`), none repeating its stops. NEW keys, so a host
   // who once dismissed the old carousel still meets the spotlight once.
   | 'customer_event_hub_maker_v2'
   | 'customer_budget_v2'
-  | 'customer_papic_v2'
   | 'customer_seat_plan_v2'
   | 'customer_mood_board_v1'
   | 'customer_memories_v1'
@@ -262,7 +261,6 @@ export const TOUR_KEYS: ReadonlyArray<TourKey> = [
   'supplier_spotlight_v1',
   'customer_event_hub_maker_v2',
   'customer_budget_v2',
-  'customer_papic_v2',
   'customer_seat_plan_v2',
   'customer_mood_board_v1',
   'customer_memories_v1',
@@ -1723,41 +1721,6 @@ export const TOURS: Record<TourKey, TourDefinition> = {
       finale: {
         title: 'You’re set 🎉',
         body: 'When a payment is due, Today says so.',
-        button: 'Done',
-      },
-    },
-  },
-  customer_papic_v2: {
-    key: 'customer_papic_v2',
-    label: 'Papic — first visit',
-    blurb: 'The band, the days and the camera’s settings — no price in any step.',
-    slides: [],
-    spotlight: {
-      steps: [
-        {
-          // The Papic band left with the Papic page (2026-10-26): the one Papic card on Today holds the cameras' state.
-          anchor: 'home-papic-card',
-          hint: 'Press Next',
-          title: 'Your guests become the photographers',
-          body: 'Every guest’s phone can be a camera — no app to install. This band says when the cameras are on and how many shots are left.',
-        },
-        {
-          anchor: 'papic-coverage',
-          title: 'Pick the days first',
-          body: 'Choose when the cameras can shoot. They can start before the day itself, so they catch the preparations too.',
-        },
-        {
-          // (The one shared code moved to Home › Settings › How guests get in, and the library to Memories —
-          //  owner 2026-10-23, Papic is the camera. This page's last stop is the camera's own settings.)
-          anchor: 'papic-settings',
-          title: 'Your camera, your rules',
-          // 📲 Guest upload v2 (2026-11-13): the "Photos from guests' phones" row sits in these settings.
-          body: 'Pick the filter, set challenges, choose face tagging, and whether photos from guests’ phones show right away or after you check. The photos land in Memories, and each guest’s camera is on their guest card.',
-        },
-      ],
-      finale: {
-        title: 'You’re set 🎉',
-        body: 'Your camera is ready. When you need credits, Buy more is the one button.',
         button: 'Done',
       },
     },

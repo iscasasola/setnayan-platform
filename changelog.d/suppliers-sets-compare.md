@@ -8,6 +8,7 @@ PR 2 of 3 for the approved drawing `prototypes/suppliers_simplest_2026-12-02/` (
 - **The card in your list (S6).** A shop's service card, opened from your event, carries a box: the state line, "Compare with N others in <category>", "★ Put in my set" and "Take off my list". Its main button follows the state: Add to list → Ask for a quote → Open chat → See the quote in chat → Pay the reservation fee → Open chat. Once a supplier is booked, the compare, star and take-off lines leave.
 - **"Book both?" (S10).** Pressing Lock in chat asks first, but only when that category already holds a booking ("Photo & Video already has a booking · Alon Films is booked for Jun 12"). Not now changes nothing.
 - **Retired:** the Build tab. Find | My list are the only two views.
+- **The Maker's first load stays under its ceiling.** Deleting the Build tab regrouped 53 nav icons into the event layout's chunks (+1.0 KB gz, nothing new shipped). Two pieces left the first load instead: the day poster's full-quality clock (`lib/day-poster-full-quality.ts`), which had pulled the photo-retention modules in through `lib/day-poster.ts`, and the Apply sheet (`apply-pro-sheet-lazy.tsx`, warmed by `MAKER_TOOLS` so the press never waits). Measured locally: 509.1 → 505.8 KB against 508.5 KB. The three unused "Your team" leaves in `team-controls.tsx` are gone.
 - Labs: `/dev/book-both-lab`, `/dev/shop-preview-lab?view=card&list=…`, and the suppliers lab with `&compare=fail`.
 
 SPEC IMPACT: None. This builds the approved drawing and the 2026-12-03 ruling as drawn.

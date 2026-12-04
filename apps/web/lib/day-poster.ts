@@ -26,9 +26,6 @@
 /* Type-only: `lib/print-pieces.ts` reads this module (the record lives in its `print_details`), so nothing is imported back at run time. */
 import type { PosterPhoto } from '@/lib/print-pieces';
 
-import { eventLastDay } from '@/lib/face-data-retention-core';
-import { addDays, fullSizeKeptUntil, originalsKeptUntil } from '@/lib/papic-originals-reminder-core';
-
 import { formatCount } from '@/lib/format-number';
 
 const PT_PER_MM = 72 / 25.4;
@@ -443,26 +440,4 @@ export const DAY_POSTER_ROUTE = `/api/hub-print/${DAY_POSTER_KEY}`;
  */
 export function dayPosterHref(eventId: string, mode: 'screen' | 'print', look: DayPosterLook, extra = '', base: string = DAY_POSTER_ROUTE): string {
   return `${base}?event=${eventId}&mode=${mode}&look=${look}${extra}`;
-}
-
-// ─── The full-quality date ──────────────────────────────────────────────────
-
-/**
- * 📅 "PRINT IN FULL QUALITY UNTIL <date>" (DECISION_LOG 2026-11-13 "CRISP PRINTS ONLY UNTIL THE PHOTOS ARE COMPRESSED").
- * The SAME clock the "Keep your photos" screen reads (`fullSizeKeptUntil`, lib/papic-originals-reminder-core.ts):
- * `FULL_RES_POST_EVENT_GRACE_DAYS` after the event's last day (`eventLastDay`: the end date, else the date). `until` is
- * the last day the originals are kept, as the couple reads it; `ended` once that day has passed. No date → no clock.
- */
-export function dayPosterFullQuality(
-  eventDate: string | null | undefined,
-  eventEndDate: string | null | undefined,
-  nowMs: number,
-): { until: string | null; ended: boolean } {
-  const last = eventLastDay(eventDate, eventEndDate);
-  if (!last) return { until: null, ended: false };
-  const open = fullSizeKeptUntil(eventDate, eventEndDate, nowMs);
-  if (open) return { until: open.label, ended: false };
-  const day = addDays(originalsKeptUntil(last), -1);
-  const label = new Intl.DateTimeFormat('en-PH', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(`${day}T00:00:00Z`));
-  return { until: label, ended: true };
 }

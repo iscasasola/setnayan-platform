@@ -5266,6 +5266,7 @@
         "AddReligion",
         "AddRow",
         "AddServicePrefill",
+        "ApproveAllWords",
         "AskPrefill",
         "AskRow",
         "BackFields",
@@ -13894,7 +13895,6 @@
         "PlanRows",
         "PriceSummary",
         "QuoteFillRow",
-        "RenamePlanRequest",
         "ReservationTermsModal",
         "ReuseActionResult",
         "ReuseBookingsPanel",
@@ -13951,7 +13951,6 @@
         "ToastState",
         "Total",
         "TypedRow",
-        "UndoToastHost",
         "UnlockCategoryResult",
         "UpdateSelfAddedSupplierResult",
         "UpdatedLine",
@@ -14250,6 +14249,7 @@
     },
     "/dashboard/[eventId]/website": {
       "files": [
+        "dashboard/[eventId]/website/_components/apply-pro-sheet-lazy.tsx",
         "dashboard/[eventId]/website/_components/apply-pro-sheet.tsx",
         "dashboard/[eventId]/website/_components/hub-draft-bar.tsx",
         "dashboard/[eventId]/website/_components/hub-draft-button.tsx",

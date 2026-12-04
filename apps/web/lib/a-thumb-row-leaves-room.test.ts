@@ -70,14 +70,11 @@ test('1 · a fixed row covers its host’s bottom offset plus itself and the hos
   assert.equal(THUMB_ROOM_VAR, '--sn-thumb-room');
 });
 
-test('2 · the one ThumbRow publishes its room itself, and so does Build’s bar (it is not a ThumbRow)', () => {
+test('2 · the one ThumbRow publishes its room itself (Build’s bar, the one non-ThumbRow, left with the Build tab, 3 Dec 2026)', () => {
   const row = stripComments(read('components/thumb-row.tsx'));
   assert.match(row, /import \{ useThumbRoom \} from '@\/lib\/thumb-room';/);
   assert.match(row, /useThumbRoom\(rowRef\);/, 'ThumbRow no longer publishes its room — every floating row is back to a per-page number');
   assert.match(row, /<div ref=\{rowRef\}[^>]*data-thumb-row=\{name\}/, 'the measured element is not the row');
-  const build = stripComments(read('app/dashboard/[eventId]/vendors/_components/build-body.tsx'));
-  const bar = build.slice(build.indexOf('function BarButtons('));
-  assert.match(bar, /useThumbRoom\(rowRef\);/, 'Build’s bar covers the page’s foot without leaving room for itself');
   const lib = stripComments(read('lib/thumb-room.ts'));
   assert.match(lib, /setProperty\(THUMB_ROOM_VAR,/, 'the room is never published');
   assert.match(lib, /removeProperty\(THUMB_ROOM_VAR\)/, 'a page with no row keeps the last page’s room');

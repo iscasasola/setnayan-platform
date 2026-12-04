@@ -29,10 +29,12 @@ const PAGE = read('page.tsx');
 // 1 · SUPERSEDED 2026-11-17 (owner: "the find build book" — search · cart · orders, drawing v15): the pinned row's
 // Find ▾ with meanings, its fraction and the ▶ next page are gone; the row is three plain steps with read badges.
 // That rule is held in ONE place, `lib/suppliers-one-dropdown.test.ts` (tests 1–2), so it is not re-asserted here.
-test('1 · the pinned row is held by its one guard (no steps since 1 Dec 2026: ‹ Suppliers · Find suppliers · ⚙)', () => {
+test('1 · the pinned row is the switch alone (no steps since 1 Dec 2026; no way back since Builds left, 3 Dec 2026)', () => {
   const at = SHELL.indexOf('data-suppliers-stick=""');
-  const row = SHELL.slice(SHELL.lastIndexOf('<div', at), SHELL.indexOf('<MenuSettingsButton', at));
-  assert.match(row, /data-sup-back=""/, 'Find lost its way back to the face');
+  const row = SHELL.slice(SHELL.lastIndexOf('<div', at), SHELL.indexOf('{/* ── ONE BODY', at));
+  assert.ok(row.length > 0, 'the pinned row moved — re-anchor');
+  assert.match(row, /<PillSelector\b/, 'the Find | My list switch left the pinned row');
+  assert.doesNotMatch(row, /data-sup-back=""/, 'a way back is on the row again — there is no third body to come back from');
   assert.doesNotMatch(row, /data-sup-steps=""/, 'the retired Find · Build · Book steps are back');
 });
 

@@ -24,7 +24,8 @@ test('a computer table press in a non-Tables step remembers the tap, so the canv
   assert.match(early, /tapRef\.current = \{ kind: 'table', id: t\.table_id, sx: e\.clientX, sy: e\.clientY \}/);
   // …and the canvas lift turns a still press into runTap, which opens the table in People.
   assert.match(ED, /if \(tap && e && Math\.hypot\(e\.clientX - tap\.sx, e\.clientY - tap\.sy\) <= 8\) runTap\(tap\)/);
-  assert.match(ED, /if \(stepsOn && seatStep === 'people' && tap\.kind === 'table'\) return openTablePeople\(tap\.id\)/);
+  // 4 Dec 2026: the tap also asks for the lock when the plan is not editable yet — and still opens the sheet.
+  assert.match(ED, /if \(stepsOn && seatStep === 'people' && tap\.kind === 'table'\) \{\s*if \(!canEdit\) touchTakes\(\);\s*return openTablePeople\(tap\.id\);\s*\}/);
 });
 
 test('openTablePeople rings the doorbell after the List is drawn — one key, on a later frame', () => {

@@ -44,7 +44,7 @@ test('the bench card address is the shop page `?service=` door, and only when th
 test("Find's card door is the grown card's address — and never for a withheld name", () => {
   // owner 3 Dec: retire the old bench — the bench's sheet door is gone; Find's card draws the address as its door.
   const grid = read('app/dashboard/[eventId]/vendors/_components/find-grid.tsx');
-  assert.match(grid, /door=\{c\.detailsHref \? \{ href: c\.detailsHref, label: `View \$\{c\.name \|\| item\.shop\.name\}` \} : undefined\}/);
+  assert.match(grid, /door=\{c\.detailsHref \? \{ href: withQuery\(c\.detailsHref, `event=\$\{encodeURIComponent\(eventId\)\}`\), label: `View \$\{c\.name \|\| item\.shop\.name\}` \} : undefined\}/);
   const lib = read('lib/find-grid.ts');
   assert.match(lib, /shop\.nameAnonymized \? \{ \.\.\.c\.card, name: '', detailsHref: null, photos: \[\] \} : c\.card/, 'a withheld shop keeps its address');
 });

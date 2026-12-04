@@ -50,6 +50,21 @@ export const SEAT_3D_LOOK_ONLY = '3D is for looking. Switch to 2D to move things
 /** Editing started on the first touch (ruling (3)): the one line that says so. */
 export const SEAT_EDITING_STARTED = 'Editing. Others see the plan read-only until you tap Done.';
 
+/** This account may look at the plan but not change it (the lock answered `not_authorized`). */
+export const SEAT_PLAN_VIEW_ONLY_DENIED = 'You can view this seat plan. Changing it needs edit access from the couple.';
+
+/**
+ * 🔎 WHY THE PLAN IS NOT EDITABLE, on the steps' status line (walkthrough 4 Dec 2026, setnayan.com: it opened view-only
+ * and nothing on screen said so). `held` names who has it; `failed` says a touch tries again (the editor's
+ * `touchTakes` asks for the lock again in that case); `denied` says view only. Nothing while editing, idle or opening.
+ */
+export function seatLockWords(why: 'held' | 'failed' | 'denied' | null, holder: string | null): string {
+  if (why === 'held') return ` · ${holder ?? 'Someone else'} is editing`;
+  if (why === 'failed') return ' · couldn’t open for editing — tap the plan to try again';
+  if (why === 'denied') return ' · view only';
+  return '';
+}
+
 /**
  * The step the plan opens on: Room while the room has no size yet, then Tables while there are none, else Tables
  * (where the plan is most often changed). People is a press away.

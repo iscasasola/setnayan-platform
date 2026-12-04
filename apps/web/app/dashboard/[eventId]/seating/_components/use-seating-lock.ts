@@ -71,7 +71,16 @@ export type SeatingLock = {
    * it"). Gives the lock back now and returns to `idle`, so the next touch takes it again. No-op when not editing.
    */
   release: () => void;
+  /**
+   * 🔎 WHY IT IS NOT EDITABLE, when the lock said view-only (walkthrough 4 Dec 2026, setnayan.com: the plan opened
+   * view-only with no word on screen and no way back but a reload). `held` — a peer holds it (their name is
+   * `holderLabel`); `failed` — the lock could not be reached (a touch asks again); `denied` — this account may only
+   * view. null while editing, idle or opening.
+   */
+  why: SeatingViewOnlyWhy;
 };
+
+export type SeatingViewOnlyWhy = 'held' | 'failed' | 'denied' | null;
 
 /**
  * Is this surface DECIDED view-only — a peer holds the lock (or held it and went quiet)?
@@ -133,6 +142,7 @@ export function useSeatingLock(
   const [lockId, setLockId] = useState<string | null>(null);
   const [holderLabel, setHolderLabel] = useState<string | null>(null);
   const [holderHeartbeatAt, setHolderHeartbeatAt] = useState<string | null>(null);
+  const [why, setWhy] = useState<SeatingViewOnlyWhy>(null);
 
   // Mirror lockId in a ref so the heartbeat interval + unmount cleanup read the
   // live value without re-subscribing.
@@ -144,9 +154,9 @@ export function useSeatingLock(
   const acquiringRef = useRef(false);
   // One-shot auto-retry guard: a transient acquire() failure (network blip on
   // mount) would otherwise strand a SOLO user in view-only with no peer banner
-  // to surface the "Take over" button. We auto-retry exactly once; a manual
-  // "Retry editing" affordance (rendered by the editor whenever !canEdit) is the
-  // backstop after that.
+  // to surface the "Take over" button. We auto-retry exactly once; after that
+  // the status reads `why: 'failed'`, the editor says so on its status line, and
+  // a touch on the plan asks again (there is no separate Retry button).
   const autoRetriedRef = useRef(false);
 
   const acquire = useCallback(() => {
@@ -165,6 +175,7 @@ export function useSeatingLock(
           // on the first transient failure so a network blip on mount doesn't
           // strand a solo editor; after that the manual retry control takes over.
           setStatus((s) => (s === 'editing' ? s : 'view_only'));
+          setWhy((w) => (w === null && lockIdRef.current ? w : 'failed'));
           if (!autoRetriedRef.current) {
             autoRetriedRef.current = true;
             setTimeout(() => acquireRef.current(), 1_500);
@@ -181,17 +192,20 @@ export function useSeatingLock(
             setLockId(env.lock_id ?? null);
             setHolderLabel(env.holder_label ?? labelRef.current);
             setHolderHeartbeatAt(env.last_heartbeat_at ?? null);
+            setWhy(null);
             setStatus('editing');
             break;
           case 'held_by_other':
             setLockId(null);
             setHolderLabel(env.holder_label ?? 'Someone');
             setHolderHeartbeatAt(env.last_heartbeat_at ?? null);
+            setWhy('held');
             setStatus('view_only');
             break;
           default:
             // not_authorized or anything unexpected → view-only.
             setLockId(null);
+            setWhy(env.status === 'not_authorized' ? 'denied' : 'failed');
             setStatus('view_only');
         }
       });
@@ -217,6 +231,7 @@ export function useSeatingLock(
             setLockId(null);
             setHolderHeartbeatAt(null);
             // A peer holds it now; offer takeover after the next stale window.
+            setWhy('held');
             setStatus('view_only');
           } else if (env?.last_heartbeat_at) {
             setHolderHeartbeatAt(env.last_heartbeat_at);
@@ -295,6 +310,7 @@ export function useSeatingLock(
   // above then governs when a takeover becomes available again.
   const notifyLost = useCallback(() => {
     setStatus((s) => (s === 'editing' || s === 'acquiring' ? 'view_only' : s));
+    setWhy('held');
     setLockId(null);
     lockIdRef.current = null;
   }, []);
@@ -305,10 +321,11 @@ export function useSeatingLock(
     lockIdRef.current = null;
     setLockId(null);
     setHolderHeartbeatAt(null);
+    setWhy(null);
     setStatus('idle');
     giveBack(lid);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- giveBack reads refs only
   }, []);
 
-  return { status, lockId, holderLabel, holderHeartbeatAt, acquire, notifyLost, release };
+  return { status, lockId, holderLabel, holderHeartbeatAt, acquire, notifyLost, release, why };
 }

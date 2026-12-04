@@ -62,8 +62,8 @@ function shellBody(): string {
   const src = code(TAKEOVER);
   const start = src.indexOf('export function ServicesTakeover(');
   assert.notEqual(start, -1, 'ServicesTakeover must exist to be asserted about');
-  const end = src.indexOf('\nfunction ServiceSection(', start);
-  assert.notEqual(end, -1, 'ServiceSection moved — re-anchor the end of the shell');
+  const end = src.indexOf('\nfunction SectionStub(', start);
+  assert.notEqual(end, -1, 'SectionStub moved — re-anchor the end of the shell');
   const body = src.slice(start, end);
   assert.ok(body.includes('return ('), 'the slice lost the render — it would prove nothing');
   return body;
@@ -111,7 +111,8 @@ test('every way between the bodies calls the SHIPPED bus — it does not build a
   // Owner 3 Dec 2026: ‹ Suppliers (and the waits line) now lead to My list — the cart — through the same bus.
   assert.match(shell, /onClick=\{\(\) => goToBuildTab\(SUPPLIERS_MODE_TAB\.list\)\}/, '‹ Suppliers must dispatch the existing bus');
   assert.match(code(FACE), /onClick=\{\(\) => goToBuildTab\('shortlist'\)\}/, 'Find suppliers must dispatch the existing bus');
-  assert.match(code(SETTINGS_ROWS), /onClick=\{\(\) => goToBuildTab\('build'\)\}/, '⚙ Builds must dispatch the existing bus');
+  // ⚙ "Plan and compare builds" left with the Build body (PR 2): Sets ▾ sits on My list itself, so ⚙ goes nowhere.
+  assert.doesNotMatch(code(SETTINGS_ROWS), /goToBuildTab\('build'\)|Plan and compare builds/, '⚙ points at a Build body that is gone');
   assert.doesNotMatch(shell, /onClick=\{\(\) => setMode\(/, 'a press sets the mode behind the bus’s back');
   assert.equal((code(TAKEOVER).match(/new CustomEvent\(/g) ?? []).length, 0, 'the takeover dispatches an event of its own');
 });
@@ -121,10 +122,10 @@ test('the face has no segments — no Find · Build · Book steps on the pinned 
   assert.doesNotMatch(shell, /SUPPLIERS_MODES\.map/, 'the retired steps are drawn again');
   assert.doesNotMatch(shell, /data-sup-step=/, 'the retired steps are drawn again');
   // Owner 3 Dec 2026: the one switch is Find | My list (`SUPPLIERS_SWITCH`), never the three steps — and every old
-  // address still lands: ?tab=shortlist → Find, ?tab=budget → My list, ?tab=build → Builds.
-  assert.match(code(SHELL_RULES), /SUPPLIERS_MODES = \['find', 'list', 'build'\] as const/);
+  // address still lands: ?tab=shortlist → Find, ?tab=budget → My list, and (PR 2) ?tab=build|compare → My list too.
+  assert.match(code(SHELL_RULES), /SUPPLIERS_MODES = \['find', 'list'\] as const/);
   assert.match(code(SHELL_RULES), /SUPPLIERS_SWITCH: readonly SuppliersMode\[\] = \['find', 'list'\];/);
-  assert.match(code(SHELL_RULES), /find: 'shortlist',\s*list: 'budget',\s*build: 'build',/);
+  assert.match(code(SHELL_RULES), /find: 'shortlist',\s*list: 'budget',\s*\};/);
 });
 
 test('ONE pinned block, and nothing in the takeover is fixed', () => {
@@ -183,25 +184,25 @@ test('the crest no longer tells every couple they are on a premium tier', () => 
    column and the saved builds sit under the picks, full width.)
    ═══════════════════════════════════════════════════════════════════════════ */
 
-test('Plans is mounted in the Build body, with no rail beside it', () => {
+test('Plans (the saved builds — Sets now) live on My list, with no rail beside it', () => {
+  // 3 Dec 2026 (PR 2, drawing suppliers_simplest_2026-12-02 S11/S12): the Build body left; the saved builds are Sets,
+  // opened from the set strip's Sets ▾ and compared full screen (a RiseScreen) — still never in a 380px rail.
   const src = code(TAKEOVER);
-  const at = src.indexOf('data-suppliers-body="build"');
-  assert.notEqual(at, -1, 'the Build body must exist');
-  const body = src.slice(at, src.indexOf('data-suppliers-body="booked"'));
-  assert.match(body, /<ServiceSection tab="compare"/, 'the Build body must hold Plans');
+  assert.equal(src.indexOf('data-suppliers-body="build"'), -1, 'a Build body is back');
   assert.doesNotMatch(src, /380px|lg:col-span-2|lg:sticky/, 'the fixed rail is back — a table cannot live in it');
+  const sets = code('app/dashboard/[eventId]/vendors/_components/sets-sheet.tsx');
+  assert.match(sets, /<RiseScreen\b[\s\S]*?data="sets-compare"/, 'Compare sets is not the full-screen view');
 });
 
-test('Plans is MOVED, not duplicated — no display-toggled second mount', () => {
+test('each body is mounted ONCE — no display-toggled second mount', () => {
   // The mistake this catches was nearly shipped: `lg:hidden` + `hidden lg:block`
   // reads like a move but is `display`, so BOTH copies stay in the DOM —
-  // duplicate `#svc-compare` ids and two mounts of the panel's client state.
+  // duplicate ids and two mounts of the panel's client state.
   // (Owner 3 Dec 2026, D1: from 1024 px Find and My list sit side by side; below it the inactive one is
   // `max-lg:hidden`. That is ONE mount per body, shown or not by width — so the rule is "each body once".)
   const src = code(TAKEOVER);
   assert.doesNotMatch(src, /(?<!max-)lg:hidden/);
-  assert.equal((src.match(/<ServiceSection tab="compare"/g) ?? []).length, 1);
-  for (const body of ['find', 'list', 'build']) {
+  for (const body of ['find', 'list']) {
     assert.equal((src.match(new RegExp(`data-suppliers-body="${body}"`, 'g')) ?? []).length, 1, `the ${body} body is mounted twice`);
   }
 });
@@ -214,10 +215,12 @@ test('the keys that resolve by id are untouched', () => {
   assert.match(src, /BB_TAB_EVENT/);
   assert.match(src, /searchParams\.set\('tab', next\)/, "?tab= is still mirrored");
   // Find and My list carry `#svc-shortlist` / `#svc-budget` on their own <section> (owner 3 Dec 2026).
-  for (const tab of ['shortlist', 'build', 'compare', 'budget']) {
-    const n =
-      (src.match(new RegExp(`<ServiceSection tab="${tab}"`, 'g')) ?? []).length +
-      (src.match(new RegExp(`id=\\{sectionId\\('${tab}'\\)\\}`, 'g')) ?? []).length;
+  for (const tab of ['shortlist', 'budget']) {
+    const n = (src.match(new RegExp(`id=\\{sectionId\\('${tab}'\\)\\}`, 'g')) ?? []).length;
     assert.equal(n, 1, `#svc-${tab} is gone or doubled`);
   }
+  // The old `?tab=build` / `?tab=compare` doors still land: on My list, and `compare` opens Compare sets (PR 2).
+  const shell = code('lib/suppliers-shell.ts');
+  assert.match(shell, /export function setsOpenOfTab\(/);
+  assert.match(code('app/dashboard/[eventId]/vendors/_components/sets-sheet.tsx'), /setsOpenOfTab\(/);
 });

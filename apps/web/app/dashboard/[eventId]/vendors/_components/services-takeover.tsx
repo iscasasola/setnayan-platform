@@ -10,22 +10,20 @@
  *   one body                                           Find (`find-grid.tsx`) or My list (`my-list.tsx`)
  *
  * From 1024 the drawing's D1 lays Find on the left and My list on the right, so there is no switch to press there.
- * Builds (the shipped Build body) stays reachable from ⚙ "Plan and compare builds", with ‹ Suppliers as its way back,
- * until the Sets PR moves its parts into My list.
+ * The Build tab is gone (the Sets PR, drawing S11 · S12): its saved builds are My list's sets, behind Sets ▾.
  *
  * ── THE BUS STAYS ──────────────────────────────────────────────────────────
  * `BB_TAB_EVENT` / `goToBuildTab` (`lib/budget-build.ts`) and `?tab=` are UNCHANGED for every caller. The switch
  * drives the bus (a press dispatches its view's own tab key) and the bus drives the switch: any tab key resolves to the
- * body that holds it (`suppliersModeOfTab`) — `shortlist` is Find, `budget` is My list, `build` / `compare` are Builds.
+ * body that holds it (`suppliersModeOfTab`) — `shortlist` is Find; `budget`, `build` and `compare` are My list.
  * The top bar's Messages icon is the only inbox door.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { ChevronLeft, List, Search } from 'lucide-react';
+import { List, Search } from 'lucide-react';
 import { PillSelector } from '@/app/_components/pill-selector';
 import { formatCount } from '@/lib/format-number';
-import { ActionButton } from '@/components/action-button';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { MenuSettingsButton } from '@/app/_components/menu-settings-button';
 import {
@@ -48,11 +46,8 @@ import {
   type LiveTallyBase,
   type SuppliersMode,
 } from '@/lib/suppliers-shell';
-import { isExploreReplanEnabled } from '@/lib/explore-replan-flag';
-import { COVERAGE_STRIP_HEADING } from '@/lib/explore-info-copy';
 import { BuildCart } from './build-cart';
 import { BENCH_BUILT_EVENT, benchLocalStore, builtNowIn } from './bench-local';
-import { CoverRingProvider } from './cover-ring';
 import { SuppliersModeContext, THUMB_SLIDE_MS } from './suppliers-mode';
 import { LIST_ADDED_EVENT } from '@/lib/find-grid';
 
@@ -73,19 +68,6 @@ export { BB_TAB_EVENT, goToBuildTab };
  *  dispatches, so `goToBuildTab('compare')` resolves to `#svc-compare`. */
 const sectionId = (tab: BudgetBuildTab) => `svc-${tab}`;
 
-/** Per-section intro copy. Behind the Explore-Replan flag
- *  (`Explore_Integration_BUILD_SPEC_2026-07-29.md` §2 — one word, one concept):
- *  `compare` is "Your plans" and `budget` is "Payments". The section KEYS /
- *  anchors / bus events stay `compare` and `budget`. (PR2–PR4 redraw each
- *  body with its own heading; these are the shipped sections' own.) */
-const SECTION_HEADING: Record<BudgetBuildTab, string> = {
-  // The Find body's own heading is the ring's (owner 2026-10-07) — "Saved"
-  // named a bench; the rows under it are the categories on the event.
-  shortlist: isExploreReplanEnabled() ? COVERAGE_STRIP_HEADING : 'Saved',
-  build: isExploreReplanEnabled() ? 'Picks' : 'Build your suppliers',
-  budget: isExploreReplanEnabled() ? 'Payments' : 'Your budget',
-  compare: isExploreReplanEnabled() ? 'Your plans' : 'Compare saved builds',
-};
 
 /** The bench's own anchors (`slfold-…` / `sltile-…`) and every `#svc-*` section
  *  land BELOW the pinned block: `--stick-h` is the top bar plus the block,
@@ -139,9 +121,6 @@ export function ServicesTakeover({
   listSlot,
   listCount = 0,
   waitsLine = null,
-  buildSlot,
-  buildBody,
-  compareSlot,
   settingsSlot,
   settingsOpenAtFirst = false,
 }: {
@@ -178,15 +157,6 @@ export function ServicesTakeover({
   listCount?: number;
   /** "2 quotes in · 1 to pay" after the date · place line (`listWaitsWords`) — null when nothing waits. */
   waitsLine?: string | null;
-  buildSlot?: ReactNode;
-  /**
-   * THE BUILD BODY, WHOLE (Suppliers PR3 — `build-body.tsx`): "This build" and
-   * "All builds" under their own headings, carrying the `#svc-build` and
-   * `#svc-compare` anchors themselves. Given → it is the Build body, and
-   * `buildSlot` / `compareSlot` are not drawn.
-   */
-  buildBody?: ReactNode;
-  compareSlot?: ReactNode;
 }) {
   // 🧮 COUNTED AGAIN AT EACH PRESS (batch-3 walk, 2026-10-13): the bench answers Add to build in place and says so
   // (`BENCH_BUILT_EVENT`); Build N/M and the cart peek re-count from the page's own inputs with each pick as it
@@ -215,8 +185,6 @@ export function ServicesTakeover({
   );
   const firstMode = suppliersModeOfTab(initialTab);
   const [mode, setMode] = useState<SuppliersMode>(firstMode);
-  // Drawn when first shown, then kept: a body's own state survives a switch.
-  const [seen, setSeen] = useState<ReadonlySet<SuppliersMode>>(() => new Set([firstMode]));
   const modeRef = useRef<SuppliersMode>(firstMode);
   const rootRef = useRef<HTMLElement>(null);
   const stickRef = useRef<HTMLDivElement>(null);
@@ -249,11 +217,12 @@ export function ServicesTakeover({
     const land = () => {
       // The body swaps with NO scroll jump: a mode opens at its top (as the
       // prototype does); only a section INSIDE a mode (`compare`) is scrolled to.
-      if (isModeTab(next)) {
+      const section = isModeTab(next) ? null : document.getElementById(sectionId(next));
+      if (!section) {
         window.scrollTo({ top: 0 });
         return;
       }
-      document.getElementById(sectionId(next))?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
+      section.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
     };
     const swap = () => {
       leaveTimer.current = null;
@@ -263,7 +232,6 @@ export function ServicesTakeover({
       // doorway → the bench) must find that body on screen.
       flushSync(() => {
         setMode(nextMode);
-        setSeen((s) => (s.has(nextMode) ? s : new Set(s).add(nextMode)));
         // The wait is over — and a second press on the body being left ends it
         // too, so its row comes back up.
         setLeaving(false);
@@ -385,9 +353,7 @@ export function ServicesTakeover({
     };
   }, []);
 
-  const drawn = (m: SuppliersMode) => m === mode || seen.has(m);
   const modeState = useMemo(() => ({ mode, leaving, thumbUp }), [mode, leaving]);
-  const onSwitch = mode !== 'build';
   const switchOptions = SUPPLIERS_SWITCH.map((m) => {
     const Icon = m === 'find' ? Search : List;
     return {
@@ -406,8 +372,7 @@ export function ServicesTakeover({
     };
   });
 
-  // ⚙ ONE mount (`every-menu-has-one-settings-button.test.ts`): on the title row beside "Suppliers", or — inside Builds —
-  // at the end of the way-back row. Only one of the two rows is ever drawn.
+  // ⚙ ONE mount (`every-menu-has-one-settings-button.test.ts`): on the title row beside "Suppliers".
   const gear = settingsSlot ? (
     <MenuSettingsButton menu="suppliers" open={settingsOpen} onOpenChange={setSettingsOpen}>
       {settingsSlot}
@@ -420,29 +385,23 @@ export function ServicesTakeover({
        it was a full-screen "focus mode" takeover. It is a tab like Guests —
        the pinned block below sits UNDER the bar, never instead of it.
        `suppliers-keeps-the-shell-bar.test.ts` stops the hide coming back. */
-    <CoverRingProvider>
     <section ref={rootRef} data-budget-build-takeover="" data-suppliers-mode={mode} className="mx-auto w-full max-w-5xl lg:max-w-none">
       <style>{LANDING_CSS}</style>
 
       {/* 🛒 FIND · MY LIST (owner 3 Dec 2026, drawing `suppliers_simplest_2026-12-02` S1): "Suppliers ⚙" is the title
           row, the date · place line under it (with what waits on them — a press opens My list), then the ONE switch,
-          `Find | My list`, which pins. Inside Builds (⚙ "Plan and compare builds", until the Sets PR) the pinned row
-          is the way back. One h1 — `<PageMasthead shown>`, the shipped component. */}
-      {onSwitch ? (
-        <div className="flex min-h-[44px] items-center gap-2" data-sup-title="">
-          <div className="min-w-0 flex-1">
-            <PageMasthead title="Suppliers" shown />
-          </div>
-          {gear}
+          `Find | My list`, which pins. One h1 — `<PageMasthead shown>`, the shipped component. */}
+      <div className="flex min-h-[44px] items-center gap-2" data-sup-title="">
+        <div className="min-w-0 flex-1">
+          <PageMasthead title="Suppliers" shown />
         </div>
-      ) : (
-        <PageMasthead title="Suppliers" shown />
-      )}
+        {gear}
+      </div>
 
-      {factsSlot || (onSwitch && waitsLine) ? (
+      {factsSlot || waitsLine ? (
         <div className="flex flex-wrap items-baseline gap-x-1.5 pt-1" data-suppliers-facts="">
           {factsSlot}
-          {onSwitch && waitsLine ? (
+          {waitsLine ? (
             <button
               type="button"
               className="text-sn-sm text-ink/80 underline decoration-dotted underline-offset-4"
@@ -455,42 +414,23 @@ export function ServicesTakeover({
         </div>
       ) : null}
 
-      {/* 📌 PINNED: the switch (Find · My list), or — inside Builds — ‹ Suppliers · ⚙. */}
+      {/* 📌 PINNED: the switch (Find · My list). */}
       <div
         ref={stickRef}
         data-suppliers-stick=""
         className="sn-ambient sticky top-[var(--sup-top,0px)] z-[15] -mx-4 mt-2 flex min-h-[52px] items-center gap-2 px-4 py-1.5 data-[stuck]:shadow-[0_1px_0_rgb(var(--color-ink)/0.1)] sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0 lg:data-[sup-switch]:hidden"
         // From 1024 Find and My list sit side by side (D1), so the switch has nothing to switch.
-        data-sup-switch={onSwitch ? '' : undefined}
+        data-sup-switch=""
         data-tour="suppliers-segments"
         data-first-row=""
       >
-        {onSwitch ? (
-          <PillSelector
-            label="Suppliers"
-            value={mode}
-            options={switchOptions}
-            onPick={(m) => goToSection(SUPPLIERS_MODE_TAB[m])}
-            data="suppliers-switch"
-          />
-        ) : (
-          <>
-            <nav aria-label="Suppliers" className="flex min-w-0 items-center gap-2" data-sup-back="">
-              <ActionButton
-                tone="neutral"
-                icon={ChevronLeft}
-                label="Suppliers"
-                name="Back to your suppliers"
-                onClick={() => goToBuildTab(SUPPLIERS_MODE_TAB.list)}
-              />
-              <span className="truncate text-sn-lg font-semibold text-ink" aria-current="page" data-sup-where={mode}>
-                {SUPPLIERS_MODE_LABEL[mode]}
-              </span>
-            </nav>
-            <span className="min-w-0 flex-1" aria-hidden />
-            {gear}
-          </>
-        )}
+        <PillSelector
+          label="Suppliers"
+          value={mode}
+          options={switchOptions}
+          onPick={(m) => goToSection(SUPPLIERS_MODE_TAB[m])}
+          data="suppliers-switch"
+        />
       </div>
 
       {/* ── ONE BODY ────────────────────────────────────────────────────────
@@ -498,88 +438,24 @@ export function ServicesTakeover({
           D1 puts the Find on the left and My list on the right, like a cart beside the store, so both are drawn and
           there is no switch to press there (`lg:` below). */}
       <SuppliersModeContext.Provider value={modeState}>
-      <div className={`min-w-0 pt-4 ${onSwitch ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:gap-6' : ''}`}>
-        {drawn('find') || onSwitch ? (
-          <div data-suppliers-body="find" hidden={mode !== 'find' && !onSwitch} className={mode === 'find' ? '' : 'max-lg:hidden'}>
-            <section id={sectionId('shortlist')} aria-label="Find">
-              {findSlot ?? <SectionStub tab="shortlist" />}
-            </section>
-          </div>
-        ) : null}
+      <div className="min-w-0 pt-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:gap-6">
+        <div data-suppliers-body="find" className={mode === 'find' ? '' : 'max-lg:hidden'}>
+          <section id={sectionId('shortlist')} aria-label="Find">
+            {findSlot ?? <SectionStub tab="shortlist" />}
+          </section>
+        </div>
 
-        {drawn('list') || onSwitch ? (
-          <div data-suppliers-body="list" hidden={mode !== 'list' && !onSwitch} className={mode === 'list' ? '' : 'max-lg:hidden'}>
-            <section id={sectionId('budget')} aria-label="My list" data-money="">
-              <h2 className="mb-3 hidden text-sn-lg font-semibold text-ink lg:block">{SUPPLIERS_MODE_LABEL.list}</h2>
-              {/* Its own box: a server-drawn slot beside the heading would sit in a children array. */}
-              <div>{listSlot ?? <SectionStub tab="budget" />}</div>
-            </section>
-          </div>
-        ) : null}
-
-        {drawn('build') ? (
-          <div data-suppliers-body="build" hidden={mode !== 'build'}>
-            {buildBody ? (
-              buildBody
-            ) : (
-            <div className="space-y-8">
-              <ServiceSection tab="build" heading={SECTION_HEADING.build}>
-                {buildSlot ?? <SectionStub tab="build" />}
-              </ServiceSection>
-              {/* The saved builds, side by side — its own key on the bus
-                  (`compare`), so "Your plans" doorways still land on it. */}
-              <ServiceSection tab="compare" heading={SECTION_HEADING.compare}>
-                {compareSlot ?? <SectionStub tab="compare" />}
-              </ServiceSection>
-            </div>
-            )}
-          </div>
-        ) : null}
+        <div data-suppliers-body="list" className={mode === 'list' ? '' : 'max-lg:hidden'}>
+          <section id={sectionId('budget')} aria-label="My list" data-money="">
+            <h2 className="mb-3 hidden text-sn-lg font-semibold text-ink lg:block">{SUPPLIERS_MODE_LABEL.list}</h2>
+            {/* Its own box: a server-drawn slot beside the heading would sit in a children array. */}
+            <div>{listSlot ?? <SectionStub tab="budget" />}</div>
+          </section>
+        </div>
       </div>
       </SuppliersModeContext.Provider>
 
       <BuildCart tally={tally} />
-    </section>
-    </CoverRingProvider>
-  );
-}
-
-/**
- * One section of a body: an anchored `<section>` with a serif heading — the
- * shipped section, drawn whole. (The "Show" / "Hide" disclosure that used to
- * fold Payments and Your plans is gone with the one tall scroll that needed
- * it: a body shows one thing, so nothing of it is folded away.)
- */
-function ServiceSection({
-  tab,
-  heading,
-  children,
-}: {
-  tab: BudgetBuildTab;
-  heading: string;
-  children: ReactNode;
-}) {
-  const blurb = tabBlurb(tab);
-  // 📋 FIND'S HEADER FOLDED INTO THE PINNED ROW (owner 2026-11-12, the organized-Find prototype — it overturns the
-  // 2026-10-26 "Cover your event ⓘ · N of M covered" block): the count sits beside Find ▾ and its bar along the row's
-  // foot — and since 2026-11-17 it is one quiet line atop Build (`CoveredLine`). The heading stays for a screen reader.
-  const folded = tab === 'shortlist' && isExploreReplanEnabled();
-  return (
-    // Lands below the pinned block when scrolled to (`LANDING_CSS`).
-    <section
-      id={sectionId(tab)}
-      aria-labelledby={`${sectionId(tab)}-h`}
-      // 💾 The budget and the plans' totals are money — never kept as
-      // last-seen data (lib/last-seen).
-      data-money={tab === 'budget' || tab === 'compare' ? '' : undefined}
-    >
-      <header className={folded ? 'sr-only' : 'mb-4'}>
-        <h2 id={`${sectionId(tab)}-h`} className={folded ? undefined : 'text-[17px] font-semibold leading-tight text-ink'}>
-          {heading}
-        </h2>
-        {folded ? null : <p className="mt-0.5 text-sm text-ink/70">{blurb}</p>}
-      </header>
-      <div id={`${sectionId(tab)}-body`}>{children}</div>
     </section>
   );
 }

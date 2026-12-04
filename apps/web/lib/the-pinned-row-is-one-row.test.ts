@@ -114,37 +114,32 @@ test('Guests — ONE row on every view, pinned from the start: the one menu · �
   assert.doesNotMatch(screen, /getBoundingClientRect\(\)\.bottom <= bar/, 'the row waits for the carousel to leave again — it would wear two faces');
 });
 
-test('Suppliers — ONE row pins, the same at rest: ‹ Suppliers or Find suppliers · ⚙; the date · place line scrolls away above it', () => {
+test('Suppliers — ONE row pins, the same at rest: the switch Find | My list; Suppliers ⚙ and the date · place line scroll away above it', () => {
   // Owner 2026-10-30 "all yes" (DECISION_LOG "ONE SELECTOR FOR EVERY PAGE") made it one dropdown; owner 2026-11-17 three
-  // plain steps; owner 1 Dec 2026 ("Approve it", drawing `event_dashboard_simpler_2026-12-01` S1) — no steps: the face is
-  // booked + still needed, so the row holds ‹ Suppliers inside Find or Build, Find suppliers on the face (desktop), and ⚙.
+  // plain steps; owner 1 Dec 2026 no steps; owner 3 Dec 2026 (drawing `suppliers_simplest_2026-12-02` S1) the ONE switch
+  // `Find | My list` pins, under "Suppliers ⚙". The Build tab and its ‹ Suppliers way back are gone (S11/S12), so the
+  // pinned row holds the switch and nothing else.
   const src = read('vendors', '_components', 'services-takeover.tsx');
   const at = src.indexOf('data-suppliers-stick=""');
   assert.ok(at > -1, 'the pinned row is gone');
   const open = src.lastIndexOf('<div', at);
-  // Owner 3 Dec 2026: the ⚙ is built once (`const gear`, the one MenuSettingsButton mount) and drawn in the title row on
-  // Find | My list, and in the pinned row inside Builds — so the pinned row still ends with it.
-  assert.match(src, /const gear = settingsSlot \? \(\s*<MenuSettingsButton menu="suppliers"/, 'the ⚙ is no longer the one shared mount');
-  const close = src.indexOf('{gear}', at);
-  assert.ok(close > at, 'the pinned row lost its ⚙');
+  const close = src.indexOf('\n      </div>', at);
   const stick = src.slice(open, close);
   assert.match(stick, /className="[^"]*\bsticky\b/, 'the selector row is not sticky');
+  assert.match(src.slice(open, src.indexOf('\n      >', at)), /data-first-row=""/, 'the pinned row is not marked as the menu’s first row');
+  assert.equal(count(stick, /<PillSelector\b/g), 1, 'the pinned row lost its one switch');
   assert.equal(count(stick, /<PickMenu\b/g), 0, 'a dropdown is back on the Suppliers row');
-  assert.equal(count(stick, /data-sup-steps=""/g), 0, 'the retired step row is back on the pinned row');
-  assert.equal(count(stick, /<nav\b[^>]*data-sup-back=""/g), 1, 'the pinned row lost its one way back');
+  assert.equal(count(stick, /data-sup-steps=""|data-sup-back=""/g), 0, 'a retired row (steps, or Builds’ way back) is back on the pinned row');
   assert.equal(count(src, /<ISegmented\b|<ISeg\b|data-sup-face/g), 0, 'a segmented row (or the face laid over it) is back');
   assert.equal(count(stick, '{factsSlot}'), 0, 'the date · place line is pinned again — two rows');
   const facts = src.indexOf('{factsSlot}');
   assert.ok(facts > -1 && facts < open, 'the date · place line must sit above the pinned row, as plain content');
-
-  // ⚙ The row ENDS with Suppliers ⚙ (owner 2026-10-27, "SUPPLIERS GETS ITS ⚙" + "EVERY MENU'S ⚙ RIDES ITS PINNED ROW
-  // TOO"): the row is the menu's first row, and after the ⚙ nothing else before </div>.
-  const rowEnd = src.indexOf('\n      </div>', close);
-  const tail = src.slice(close, rowEnd);
-  // (The opening tag is read to its end: the 3 Dec row carries the D1 switch rule, so it runs longer than 400 chars.)
-  assert.match(src.slice(open, src.indexOf('\n      >', at)), /data-first-row=""/, 'the pinned row is not marked as the menu’s first row');
-  assert.ok(tail.startsWith('{gear}'), 'the pinned row does not end with Suppliers ⚙');
-  assert.equal(count(tail.slice('{gear}'.length), /<(?!\/)[A-Za-z]|\{[A-Za-z]/g), 0, 'something is drawn after the ⚙');
+  // ⚙ ONE mount, in the title row beside "Suppliers" — never a second row of controls.
+  assert.match(src, /const gear = settingsSlot \? \(\s*<MenuSettingsButton menu="suppliers"/, 'the ⚙ is no longer the one shared mount');
+  assert.equal(count(src, '{gear}'), 1, 'the ⚙ is drawn twice');
+  const title = src.slice(src.indexOf('data-sup-title=""'), open);
+  assert.ok(title.includes('{gear}'), 'Suppliers ⚙ left the title row');
+  assert.equal(count(stick, '{gear}'), 0, 'the ⚙ is on the pinned row as well');
 });
 
 test('Home — the cover pins as one line: names · the numbers · ⚙, the ⚙ drawn at rest too', async () => {

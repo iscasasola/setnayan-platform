@@ -183,12 +183,6 @@ export function buildLinesOf(args: {
   });
 }
 
-/** A line's React key and DOM handle: its category, plus the supplier on a further booked line in that category. */
-export function buildLineKey(l: BuildLine, at: number, lines: readonly BuildLine[]): string {
-  const first = lines.findIndex((x) => x.tile === l.tile) === at;
-  return first ? l.tile : `${l.tile}:${l.booked?.vendorId ?? at}`;
-}
-
 /** One line per category — a further booked line in the same category is not a category of its own. */
 function firstLinePerTile(lines: readonly BuildLine[]): BuildLine[] {
   const seen = new Set<string>();
@@ -371,7 +365,17 @@ export type BuildCard = {
   /** One per category on the event, in the lines' order. `supplier` is the
    *  first word (the old side-by-side cards); `full` is the whole name the
    *  Compare table prints (frame 13); `booked` marks a booked category. */
-  rows: Array<{ label: string; supplier: string | null; full: string | null; booked: boolean; inclusions: string[] }>;
+  rows: Array<{
+    label: string;
+    supplier: string | null;
+    full: string | null;
+    booked: boolean;
+    inclusions: string[];
+    /** The pick's own recorded price (the snapshot's `costPhp`); null = none recorded or nobody here. */
+    costPhp?: number | null;
+    /** Who is here (the pick's `vendorId`) — Compare sets asks whether their price is a quote or a "from". */
+    vendorId?: string;
+  }>;
   free: BuildCardFree;
   /** Budget − total; null while a price is missing or there is no budget. */
   bufferPhp: number | null;
@@ -435,6 +439,8 @@ export function buildCardOf(args: {
           full: p.vendorName.trim(),
           booked: p.locked || args.lockedGroupIds.has(p.groupId),
           inclusions: [...(p.inclusions ?? [])],
+          costPhp: p.costPhp ?? null,
+          vendorId: p.vendorId,
         };
       }
       const via = c.covered ? byGroup.get(c.covered.groupId) : undefined;

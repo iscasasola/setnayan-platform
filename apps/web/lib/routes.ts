@@ -419,6 +419,8 @@ export const routes = {
       /** Find with ONE category open — where its thumb-row ＋ adds a supplier of your own (owner 2026-10-13). */
       findCategory: (eventId: string, tile: string) =>
         `/dashboard/${eventId}/vendors?tab=shortlist&open=${encodeURIComponent(tile)}`,
+      /** My list with one category's Compare open (S8) — the service card's "Compare with N others" door (S6). */
+      compareInList: (eventId: string, tile: string) => `/dashboard/${eventId}/vendors?tab=budget&compare=${encodeURIComponent(tile)}`,
       categories: (eventId: string) => `/dashboard/${eventId}/vendors/categories`,
       packages: {
         detail: (eventId: string, bookingId: string) => `/dashboard/${eventId}/vendors/packages/${bookingId}`,

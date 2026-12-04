@@ -23,7 +23,6 @@ import {
   DAY_POSTER_SIZES,
   DEFAULT_DAY_POSTER,
   dayPosterFileIsFlat,
-  dayPosterFullQuality,
   dayPosterLock,
   dayPosterNotReady,
   dayPosterRefusal,
@@ -31,6 +30,7 @@ import {
   type DayPoster,
   type DayPosterLook,
 } from '@/lib/day-poster';
+import { dayPosterFullQuality } from '@/lib/day-poster-full-quality';
 import type { PosterPhoto } from '@/lib/print-pieces';
 
 /**

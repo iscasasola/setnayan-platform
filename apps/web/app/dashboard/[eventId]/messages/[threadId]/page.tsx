@@ -203,6 +203,8 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
   const lockHandshakeRead = fetchThreadLockHandshake(supabase, {
     eventId: thread.event_id,
     vendorProfileId: thread.vendor_profile_id,
+    // S10 · "Book both?" — this side only: is this supplier's category already booked?
+    withCategoryBooked: true,
   });
 
   /**

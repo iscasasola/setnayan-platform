@@ -3,7 +3,7 @@
 # GENERATED — never hand-edit, never hand-merge (on a conflict take either side, then):
 #   node apps/web/scripts/lint-field-template.mjs --update-baseline
 # A RATCHET BOTH WAYS: a count may not rise, and a fall must be written here in the same PR.
-# 291 files · 681 boxes
+# 288 files · 678 boxes
 2 apps/web/app/_components/amendment-builder.tsx
 3 apps/web/app/_components/appointments-section.tsx
 1 apps/web/app/_components/chat-send-form.tsx
@@ -199,9 +199,6 @@
 3 apps/web/app/dashboard/[eventId]/studio/playlist/_components/playlist-slot-section.tsx
 4 apps/web/app/dashboard/[eventId]/studio/save-the-date/_components/StdBuilderClient.tsx
 1 apps/web/app/dashboard/[eventId]/vendors/_components/accordion-lock.tsx
-1 apps/web/app/dashboard/[eventId]/vendors/_components/build-body.tsx
-1 apps/web/app/dashboard/[eventId]/vendors/_components/build-compare.tsx
-1 apps/web/app/dashboard/[eventId]/vendors/_components/team-controls.tsx
 2 apps/web/app/dashboard/[eventId]/vendors/[vendorId]/review/_components/recommend-vendor-card.tsx
 3 apps/web/app/dashboard/[eventId]/vendors/[vendorId]/review/page.tsx
 2 apps/web/app/dashboard/[eventId]/vendors/[vendorId]/workspace/_components/change-order-trail.tsx

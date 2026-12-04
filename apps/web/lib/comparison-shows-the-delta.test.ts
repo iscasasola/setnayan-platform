@@ -6,79 +6,58 @@
  *   > tier list that repeats every feature for every tier is unreadable. This
  *   > archetype shows the delta, never the repetition."
  *
- * ✅ HALF OF IT ALREADY SHIPPED and was NOT rebuilt: a LOCKED category already
- * collapses to a single full-width line reading "locked, the same in every
- * plan" (PR-F). RULE 0 — the repetition problem was already solved for the half
- * where the answer cannot vary.
- *
- * This covers the CANDIDATE half: a category where every plan happens to pick
- * the same supplier is repetition too, and now says so.
- *
- * ⚖ IT LABELS, IT DOES NOT HIDE. Collapsing a candidate row would take away the
- * per-column control the couple uses to CHANGE that pick — the whole point of
- * this half of the grid. The archetype asks that the delta be findable, not
- * that data be removed.
+ * 3 Dec 2026 (PR 2, drawing `suppliers_simplest_2026-12-02` S12): the Build tab's
+ * compare table (`build-compare.tsx`) left with the tab; Compare sets is its
+ * successor, and holds the same rule in `lib/sets.ts` (pure, so held on its output):
+ *   · booked suppliers are the same in every set — said ONCE, as "The same";
+ *   · a category booked alike in both is not repeated as a row of its own;
+ *   · a category where both sets chose the same supplier is marked `same`;
+ *   · two blanks are never "the same" — nobody was chosen in either.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { buildCardOf, type BuildSnapshotPick } from './suppliers-build';
+import { compareSetsOf, SETS_WORDS } from './sets';
 
-/**
- * 🪤 COMMENTS ARE STRIPPED BEFORE MATCHING, AND THIS GUARD PROVED WHY ON ITS OWN
- * FIRST RUN. Deleting the locked row's rendered wording left the test GREEN —
- * because the phrase also appears in the explanatory comment I had just written
- * two dozen lines below it. The guard was reading my note about the rule instead
- * of the rule. Same shape as the doors guard, which strips comments for exactly
- * this reason.
- */
-const RAW = readFileSync(
-  join(import.meta.dirname, '..', 'app/dashboard/[eventId]/vendors/_components/build-compare.tsx'),
-  'utf8',
-);
-const SRC = RAW.replace(/\{\/\*[\s\S]*?\*\/\}/g, '')
-  .replace(/\/\*[\s\S]*?\*\//g, '')
-  .replace(/^\s*\/\/.*$/gm, '');
+const categories = [
+  { label: 'Venue', groupId: 'g-venue' },
+  { label: 'Photo & Video', groupId: 'g-photo' },
+  { label: 'Florist', groupId: 'g-flor' },
+  { label: 'Cake', groupId: 'g-cake' },
+];
+const pick = (groupId: string, vendorId: string, name: string, locked = false): BuildSnapshotPick => ({
+  groupId,
+  label: groupId,
+  vendorName: name,
+  costPhp: 10000,
+  locked,
+  vendorId,
+});
+const card = (id: string, picks: BuildSnapshotPick[]) =>
+  buildCardOf({ id, name: id, picks, categories, budgetPhp: null, free: null, lockedGroupIds: new Set(['g-venue']) });
 
-test('a candidate row identical across every plan is marked as repetition', () => {
-  assert.match(SRC, /sameEverywhere/, 'the delta marker is gone');
-  assert.match(
-    SRC,
-    /— same in every plan/,
-    'the marker lost its wording — it should echo the locked row\'s "the same in every plan"',
-  );
+const venue = pick('g-venue', 'v-casa', 'Casa Verde', true);
+const A = card('a', [venue, pick('g-photo', 'v-alon', 'Alon Films'), pick('g-flor', 'v-hardin', 'Hardin Florals')]);
+const B = card('b', [venue, pick('g-photo', 'v-alon', 'Alon Films'), pick('g-flor', 'v-samp', 'Sampaguita Studio')]);
+
+test('the booked suppliers are said once — the other side reads "The same"', () => {
+  const cmp = compareSetsOf(A, B, null);
+  assert.equal(cmp.booked.a, 'Casa Verde');
+  assert.equal(cmp.booked.b, SETS_WORDS.sameBooked);
+  assert.ok(!cmp.rows.some((r) => r.label === 'Venue'), 'a category booked alike in both is repeated as its own row');
 });
 
-test('the marker needs TWO OR MORE columns — one plan cannot be "the same as" anything', () => {
-  // 🔑 A ONE-COLUMN GRID HAS NOTHING TO COMPARE. Without this, a couple with a
-  // single saved plan would see "same in every plan" against every row — true
-  // by vacuity and meaningless to read.
-  assert.match(
-    SRC,
-    /columns\.length > 1 &&/,
-    'the marker must require at least two columns before claiming sameness',
-  );
+test('a category where both sets chose the same supplier is marked as repetition', () => {
+  const cmp = compareSetsOf(A, B, null);
+  assert.equal(cmp.rows.find((r) => r.label === 'Photo & Video')!.same, true);
+  assert.equal(cmp.rows.find((r) => r.label === 'Florist')!.same, false);
 });
 
 test('an EMPTY pick is never called "the same"', () => {
   // Two columns that both picked NOTHING are not "the same supplier" — they are
   // two blanks. Claiming sameness there would tell the couple a decision was
-  // made in both plans when none was made in either.
-  assert.match(
-    SRC,
-    /ids\.every\(\(v\) => v !== null && v === ids\[0\]\)/,
-    'the sameness test must exclude null picks',
-  );
-});
-
-test('the LOCKED collapse still ships and was not rebuilt', () => {
-  // RULE 0: the half that already honoured the archetype must survive this
-  // change untouched. If this line goes, the locked rows have started repeating
-  // across columns again and the port made the grid worse.
-  assert.match(
-    SRC,
-    /booked, the same in every plan/,
-    'the locked-row collapse is gone — that half of the archetype already shipped',
-  );
-  assert.match(SRC, /colSpan=\{columns\.length\}/, 'the locked row no longer spans the columns');
+  // made in both sets when none was made in either.
+  const cake = compareSetsOf(A, B, null).rows.find((r) => r.label === 'Cake')!;
+  assert.equal(cake.a.who, null);
+  assert.equal(cake.same, false);
 });

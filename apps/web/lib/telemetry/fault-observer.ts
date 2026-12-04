@@ -246,6 +246,21 @@ export type RequestEnv = {
 };
 
 /**
+ * ✍ THE VERSION CHECK IS A CONNECTION PROBE, NOT A PRESS (live, Dec 2026: Admin › Problems' top row, 22 times in 60
+ * days — `BUTTON_TIMEOUT · route:/api/health` on `/[slug]/invite/enter`, "no answer after 15s").
+ * `/api/health` answers from memory (no database, no storage: `app/api/health/route.ts`), so it is never slow on our
+ * side. The root layout's stale-tab check (`app/_components/stale-tab-notice.tsx`) calls it when a tab is shown again —
+ * a guest coming back to the invitation from Messenger on a phone that is still waking its network. When it does not
+ * answer, that is the guest's connection, and the notice itself already says nothing. So no timeout is filed for it.
+ * Only this exact path, only the timeout: a 5xx from it is still recorded.
+ */
+export const CONNECTION_PROBE_PATHS: readonly string[] = ['/api/health'];
+
+export function isConnectionProbe(apiPath: string | null): boolean {
+  return apiPath !== null && CONNECTION_PROBE_PATHS.includes(apiPath);
+}
+
+/**
  * Watch ONE request a person's press started — a Server Action (`actionId`)
  * or a same-origin /api call (`apiPath`). Exported so the tests drive the real
  * branch with a fake clock and a fake response.
@@ -259,7 +274,7 @@ export function watchRequest(
   const action = apiPath ? `route:${normalizePath(apiPath)}` : null;
   let answered = false;
   const timer = env.setTimeout(() => {
-    if (answered) return;
+    if (answered || isConnectionProbe(apiPath)) return;
     env.send(wire('BUTTON_TIMEOUT', { action, actionId, element, page, message: `no answer after ${ACTION_TIMEOUT_MS / 1000}s` }));
   }, ACTION_TIMEOUT_MS);
 

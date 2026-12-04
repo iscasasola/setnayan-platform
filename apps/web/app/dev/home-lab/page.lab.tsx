@@ -396,7 +396,7 @@ const LAB_HUB_PICK: HomeHubPickRead = { ok: true, pinned: null, byDate: 'rsvp' }
 export default async function HomeLab({
   searchParams,
 }: {
-  searchParams: Promise<{ stage?: string; photos?: string; bought?: string; v11?: string; proto?: string; next?: string; unread?: string; fail?: string; hidden?: string; store?: string; papic?: string; view?: string; early?: string; shots?: string; needs?: string; apple?: string; live?: string; screen?: string; shell?: string; paid?: string; order?: string; spot?: string; face?: string; before?: string; type?: string; phase?: string; for?: string; one?: string; coord?: string; level?: string; shop?: string; card?: string; cardphase?: string; head?: string; save?: string; challenges?: string; open?: string; need?: string; state?: string; browser?: string; desk?: string; prints?: string; settings?: string; row?: string; date?: string; nodate?: string; picked?: string; as?: string; asked?: string; person?: string; whos?: string; chapter?: string; sched?: string; plan?: string; times?: string; schedule?: string; moved?: string; page?: string; empty?: string; tomorrow?: string; es?: string; done?: string; isday?: string; board?: string; hubvis?: string; pays?: string; held?: string; photo?: string; logo?: string }>;
+  searchParams: Promise<{ stage?: string; photos?: string; bought?: string; v11?: string; proto?: string; next?: string; unread?: string; fail?: string; hidden?: string; store?: string; papic?: string; view?: string; early?: string; shots?: string; needs?: string; apple?: string; live?: string; screen?: string; shell?: string; paid?: string; order?: string; spot?: string; face?: string; before?: string; type?: string; phase?: string; for?: string; one?: string; coord?: string; level?: string; shop?: string; card?: string; cardphase?: string; head?: string; save?: string; challenges?: string; open?: string; need?: string; state?: string; browser?: string; desk?: string; prints?: string; settings?: string; row?: string; date?: string; nodate?: string; picked?: string; as?: string; asked?: string; person?: string; whos?: string; chapter?: string; sched?: string; plan?: string; times?: string; schedule?: string; moved?: string; page?: string; empty?: string; tomorrow?: string; es?: string; done?: string; isday?: string; board?: string; hubvis?: string; pays?: string; held?: string; photo?: string; logo?: string; ground?: string }>;
 }) {
   if (process.env.NODE_ENV === 'production') notFound();
   const q = await searchParams;
@@ -815,7 +815,8 @@ export default async function HomeLab({
           name: F.name,
           ...(labForWho ? { forWho: labForWho } : {}),
         }}
-        ground={q.photo === '1' ? { kind: 'image', src: '/event-types/wedding.webp', ink: 'rgb(251 250 247)', scrim: 'rgba(20,14,10,.62)' } : null}
+        /* 🖼 `&ground=image|paper` — the Event Hub's main background under the name (`lib/home-cover.ts`); `&photo=1` — main's photo cover; absent = colour. */
+        ground={q.ground === 'image' ? { kind: 'image', src: '/event-types/wedding.webp', ink: 'rgb(var(--color-ink))', scrim: 'rgb(var(--color-page) / 0.6)' } : q.ground === 'paper' ? { kind: 'paper', background: 'rgb(var(--color-raised))', ink: 'rgb(var(--color-ink))' } : q.photo === '1' ? { kind: 'image', src: '/event-types/wedding.webp', ink: 'rgb(251 250 247)', scrim: 'rgba(20,14,10,.62)' } : null}
         next={next}
         control={labControl}
         /* ⭐ The plan fact (3 Dec 2026): `&held=free|plus|pro|ultra|unread` — the held plan as the one reader names it

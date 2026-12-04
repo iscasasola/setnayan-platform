@@ -5959,7 +5959,7 @@ export function SeatingEditor({
       setLeaving3d(false);
       setShow3d(true);
       setSeen3d(true);
-      window.history.replaceState(window.history.state, '', seatViewHref('3d'));
+      window.history.replaceState(null, '', seatViewHref('3d'));
     } else router.push(seatViewHref('3d'), { scroll: false });
   };
   /* ✨ Accents… (the ⋯'s 3D room row): the room, with its Accents sheet open over it — you see each accent while you
@@ -5967,7 +5967,7 @@ export function SeatingEditor({
   const openAccents = () => {
     setShow3d(true);
     setSeen3d(true);
-    window.history.replaceState(window.history.state, '', `${seatViewHref('3d')}&accents=1`);
+    window.history.replaceState(null, '', `${seatViewHref('3d')}&accents=1`);
   };
   const leave3d = (seat: 'list' | null) => {
     if (inGuests) {
@@ -5979,7 +5979,7 @@ export function SeatingEditor({
         glideTimer.current = setTimeout(() => setLeaving3d(false), GLIDE_OUT_TOTAL_MS + 1200);
       }
       setShow3d(false);
-      window.history.replaceState(window.history.state, '', seatViewHref(seat));
+      window.history.replaceState(null, '', seatViewHref(seat));
       // one-render: keep (other-frame) — the 3D room saved its moves through its own lock; the 2D plan re-reads them once.
       router.refresh();
     } else router.push(seatViewHref(seat), { scroll: false });
@@ -6019,7 +6019,7 @@ export function SeatingEditor({
     }
     setView(target === 'list' ? 'list' : 'plan');
     if (in3d) leave3d(target === 'list' ? 'list' : null);
-    else if (inGuests) window.history.replaceState(window.history.state, '', seatViewHref(target === 'list' ? 'list' : null));
+    else if (inGuests) window.history.replaceState(null, '', seatViewHref(target === 'list' ? 'list' : null));
   };
 
   /* 🪜 People: a table press on 2D opens that table's card in List — its people, the search and the fill (ruling (9)). */

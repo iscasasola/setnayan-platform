@@ -8,6 +8,7 @@ Clears GHSA-8988-4f7v-96qf (`@opentelemetry/core` 1.30.1) and GHSA-qqmp-wf37-98f
   - The client's lazy `init` options still exist in v10.
   - The `withSentryConfig` options `disableLogger`, `automaticVercelMonitors` and `unstable_sentryWebpackPluginOptions` are deprecated in v10. v10 copies each one into its new `webpack.*` home (`withSentryConfig/deprecatedWebpackOptions.js`), so `next.config.ts` and its guard, `lib/the-build-has-headroom-ci-cannot-prove.test.ts`, stay as they are. Moving them is a follow-up.
 - **Checked:** tsc on every file that imports Sentry is clean; the 56 Sentry/telemetry test files pass (436 tests); a production build was run.
+- **The Maker's first load stays under its ceiling.** Sentry 10 alone measured 513.3 KB against 508.5 KB. `withSentryConfig` now sets `bundleSizeOptimizations` (`excludeDebugStatements`, `excludeReplayIframe`, `excludeReplayShadowDom`, `excludeReplayWorker`) and `routeManifestInjection: false`, which stops v10 from writing every route and its pattern into the root chunk. Measured locally after merging main: 505.5 KB (3.0 KB under), shared bundle 105.1 KB of 202.3 KB. Tracing stays on (`tracesSampleRate: 0.1`), so `excludeTracing` is not set. The costs: Replay uploads are no longer compressed in a worker, and traces are named by URL rather than by route pattern.
 - **Docs:** `pnpm.comments["opentelemetry-core-1x-left-alone"]` is marked resolved.
 
 SPEC IMPACT: None. A dependency major with no product, UI or schema change.

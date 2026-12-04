@@ -171,7 +171,7 @@ test('3 · every kind has a rule and a role; a named door is real; nothing that 
   const sync = engine.slice(engine.indexOf('async function syncOne'), engine.indexOf('/* ── the phone'));
   const stale = sync.indexOf('await rowStillAsSeen(ctx, item)');
   const money = sync.indexOf('moneyAction(ctx, item)');
-  const door = sync.indexOf('replayDoor(door, item)');
+  const door = sync.indexOf('replayDoor(ctx, door, item)');
   assert.ok(stale > -1 && money > stale && door > stale, 'a write that names a row runs before the row is compared');
   assert.ok(parseQueuedItem(item()));
 });

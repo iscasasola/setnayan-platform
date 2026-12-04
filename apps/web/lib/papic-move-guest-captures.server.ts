@@ -1,7 +1,9 @@
 import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { R2_BUCKETS, r2Copy, r2Delete, r2Head, r2HeadOutcome, isR2Configured } from '@/lib/r2';
+import { R2_BUCKETS, r2Copy, r2Head, r2HeadOutcome, isR2Configured } from '@/lib/r2';
+import { cleanupDelete } from '@/lib/cleanup-delete';
+import { papicGuestCaptureScope } from '@/lib/cleanup-delete-scope';
 import { planKeyMoves, readMoveSummary, moveRefusalWords, type MoveSummary } from '@/lib/papic-move-guest-captures';
 
 /**
@@ -77,7 +79,10 @@ export async function moveGuestCaptures(admin: SupabaseClient, args: MoveArgs): 
   const undo = async () => {
     for (const key of made) {
       try {
-        await r2Delete({ bucket: BUCKET, key });
+        // 🔒 Through the one delete choke point: only an object inside the TARGET seat's own folder may go.
+        if ((await cleanupDelete(key, papicGuestCaptureScope(args.toGuestId))) === 'refused') {
+          console.error('[papic-move] refused to remove a copy outside the target seat folder', key);
+        }
       } catch (err) {
         console.error('[papic-move] could not remove a copy after a refused move', key, err);
       }
@@ -117,7 +122,11 @@ export async function moveGuestCaptures(admin: SupabaseClient, args: MoveArgs): 
   let oldLeftBehind = 0;
   for (const oldKey of Object.keys(plan.map)) {
     try {
-      await r2Delete({ bucket: BUCKET, key: oldKey });
+      // 🔒 Only an object inside the OLD seat's own folder may go; anything else is left, counted, never deleted.
+      if ((await cleanupDelete(oldKey, papicGuestCaptureScope(args.fromGuestId))) === 'refused') {
+        oldLeftBehind += 1;
+        console.error('[papic-move] the old file is outside the old seat folder, so it was left alone', oldKey);
+      }
     } catch (err) {
       oldLeftBehind += 1;
       console.error('[papic-move] moved, but the old file would not delete (a stray copy, not a lost photo)', oldKey, err);

@@ -243,6 +243,7 @@ const STYLE_AT: Record<string, number> = {
  */
 const NOT_FORMAL: ReadonlyArray<{ file: RegExp; callee: string; why: string }> = [
   { file: /guests-screen\.tsx$/, callee: 'guestNameAsGiven', why: 'Guests › List (Maker PR 4f) — the same working rows and the delete warning’s names, the couple’s editing list, not a printed one' },
+  { file: /admin\/papic-storage\/move-shots-actions\.ts$/, callee: 'guestFullName', why: 'Admin › Papic storage › move shots — names the two seats so the admin can confirm WHO before anything moves; an internal label, never printed for a guest or a couple' },
   { file: /editorial\/data\.ts$/, callee: 'guestFullName', why: 'a byline under a guest’s own words on the story page — not one of the owner’s formal surfaces' },
 ];
 

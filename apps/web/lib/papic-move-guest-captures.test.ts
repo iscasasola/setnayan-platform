@@ -47,7 +47,7 @@ test('the runner copies and proves BEFORE it moves, and removes old files only A
   const copy = body.indexOf('r2Copy(');
   const prove = body.indexOf('r2Head({ bucket: BUCKET, key: newKey })');
   const apply = body.indexOf('apply: true');
-  const removeOld = body.indexOf('r2Delete({ bucket: BUCKET, key: oldKey })');
+  const removeOld = body.indexOf('cleanupDelete(oldKey, papicGuestCaptureScope(args.fromGuestId))');
   assert.ok(copy > 0 && prove > copy && apply > prove && removeOld > apply, 'the copy → prove → move → remove order is broken');
   assert.ok(body.indexOf('await undo();', apply) > apply, 'a refused move does not remove the copies it made');
 });

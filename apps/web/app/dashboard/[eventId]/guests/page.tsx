@@ -9,7 +9,7 @@ import { Suspense } from 'react';
 import { after } from 'next/server';
 import { markReplyNoticesSeen } from '@/lib/rsvp-push.server';
 import { guestsSettingsHref, isSettingsRowKey } from '@/lib/event-settings-record';
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { eventRowOnce, openDashboardEventRow } from '@/lib/event-row-once';
 import { fetchEventViewer, isDelegateWithoutArea, viewerAreaLevel, type EventViewer } from '@/lib/event-viewer.server';
@@ -600,6 +600,19 @@ export default async function GuestsPage({ params, searchParams }: Props) {
     readInvitedModel(supabase, eventId),
   ]);
   if (!user) redirect('/login');
+  /*
+    🚪 A NON-HOST GETS THE LAYOUT'S ANSWER, NEVER A CRASH (live fault 4 Dec, SERVER_THROWN ×5 on 76b9e93: "Not a host of
+    event … an entitlement read is refused"). Next renders the event layout and this page SIDE BY SIDE, so the layout's
+    gate (`notFound()` for a stranger, the Event Hub for an invited guest) does not stop this function: a signed-in
+    person on an old link drew the whole page, and the Seats room (`seating-room.tsx`) and the invite panels then asked
+    the host-only entitlement client and THREW. The page now asks the SAME host question that client asks
+    (`viewer.hostsEvent` = `viewerHostsEvent`'s rule: a couple or coordinator member, or an accepted seat — a co-host or
+    helper IS a host there, so every co-planner keeps the list) from the viewer's own membership and seat reads — no
+    new trip — and answers a non-host with `notFound()`, the layout's own answer; the layout's Event Hub redirect still
+    wins for an invited guest.
+    Guard: `the-guests-page-asks-once.test.ts` (a stranger).
+  */
+  if (!viewer.hostsEvent) notFound();
   if (isDelegateWithoutArea(viewer, 'guest_list')) {
     redirect(`/dashboard/${eventId}/hosts`);
   }

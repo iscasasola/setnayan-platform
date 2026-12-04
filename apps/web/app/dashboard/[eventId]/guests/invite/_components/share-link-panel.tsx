@@ -84,7 +84,9 @@ export async function ShareLinkPanel({
     // + the QR look's columns (lib/qr-look.server.ts): the join-link code below
     // wears the event's look, and Pro is already measured on this same read.
     lookAdmin.from('events').select(`invite_theme, event_type, ${QR_LOOK_COLUMNS}`).eq('event_id', eventId).maybeSingle(),
-    eventHubOwnership(await eventEntitlementClient(eventId), eventId).catch(() => null),
+    // The client is asked INSIDE the catch: `await` in an argument threw before `.catch` was attached, and also held the
+    // whole batch back by one trip (live fault 4 Dec, NotAnEventHostError on the guest list).
+    eventEntitlementClient(eventId).then((ent) => eventHubOwnership(ent, eventId)).catch(() => null),
   ]);
   /* 💎 Part by part (owner 2026-10-22): a Pro theme is gate 13 (the Style part's, and 🎟 Event Plus's since 2026-11-18 —
      `ownsHubGate`), the QR's look Logo & QR's (29). */

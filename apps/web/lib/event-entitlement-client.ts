@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { eventMemberTypeOnce } from '@/lib/event-membership-once';
+import { eventDelegateGrantOnce } from '@/lib/event-delegate-once';
 
 import { isHostMemberType } from '@/app/[slug]/_lib/host-scope';
 
@@ -83,14 +84,9 @@ export async function viewerHostsEvent(
     return true;
   }
 
-  const { data: moderator, error: moderatorError } = await userClient
-    .from('event_moderators')
-    .select('moderator_id')
-    .eq('event_id', eventId)
-    .eq('user_id', userId)
-    .not('accepted_at', 'is', null)
-    .is('removed_at', null)
-    .maybeSingle();
+  // The render's one delegate-seat read (lib/event-delegate-once.ts) — the same accepted, non-removed row, so a page
+  // that already asked "what may this delegate open?" (`fetchEventViewer`) is not asked it a second time here.
+  const { data: moderator, error: moderatorError } = await eventDelegateGrantOnce(userClient, eventId, userId);
   if (moderatorError) {
     console.error('[supabase-error] lib/event-entitlement-client.ts · from:event_moderators.select', moderatorError, {
       event_id: eventId,

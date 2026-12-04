@@ -17,9 +17,9 @@ import { fitRoom } from './rows';
  *
  * A table's number and its "6 of 10" are drawn in metres, as the drawing draws them (`TABLE_NUMBER_M` ·
  * `TABLE_COUNT_M`), so they grow with the table. READABLE is the 44 px tap target on the smallest table's short side,
- * chairs in (`readablePpm`) — measured on the screen, never a zoom number. It only decides how close a room too WIDE to
- * read at its width opens (a 40 m hall on a phone): closer, up to twice its width fit, never so close that a 20 m room
- * shows one table.
+ * chairs in (`readablePpm`) — measured on the screen, never a zoom number. It only decides whether a room already reads
+ * whole at Fit (then it opens fitted). It never zooms past the room's width: the opening always shows the whole width
+ * and every table (Ship, 4 Dec).
  */
 export const TABLE_NUMBER_M = 0.62;
 export const TABLE_COUNT_M = 0.42;
@@ -60,9 +60,8 @@ export function chairsShowAt(tableScales: readonly number[]): number {
  * A room whose every table is already a 44 px tap at Fit, or that holds no table, opens FITTED (`fitted`), exactly as Fit
  * draws it. Otherwise it opens with the room's WIDTH across the free floor, its STAGE END against the top (or the
  * bottom, when the stage stands at the far wall; the tables' middle with no stage) — but zoomed out as far as it takes
- * for every table to stay in view (the drawing opens on all twelve). A room too wide for its tables to
- * be tapped at its width opens closer — at the readable scale, never past twice its width fit — centred across on the
- * stage (or the tables). Never farther than Fit; never more than a 16 px margin of floor past a wall.
+ * for every table to stay in view (the drawing opens on all twelve). Never closer than the room's width, never farther
+ * than Fit; never more than a 16 px margin of floor past a wall.
  */
 export function openRoom(
   input: Parameters<typeof fitRoom>[0] & {
@@ -107,10 +106,9 @@ export function openRoom(
   // tables' own span) stays in the free height.
   const spanY = !stage ? tMaxY - tMinY : stageTop ? tMaxY - minY : maxY - tMinY;
   const tablesZoom = (freeH / Math.max(1, spanY)) * (1 - pad);
+  // Never closer than that, however small its tables (Ship, 4 Dec: a 24 × 18 room at 375 cropped a table at each side).
+  // The 44 px tap is the drawn table, its chairs and its label together; closer than the room is the person's pinch / +.
   let zoom = Math.min(widthZoom, tablesZoom);
-  // A room too WIDE for its tables to be tapped at its width (a 40 m hall on a phone) opens closer: readable, at most
-  // twice its width fit.
-  if (zoom < tapZoom && widthZoom < tapZoom && widthZoom <= tablesZoom) zoom = Math.min(tapZoom, 2 * widthZoom);
   if (input.maxZoom !== undefined) zoom = Math.min(input.maxZoom, zoom);
   if (zoom <= fit.zoom) return { ...fit, fitted: true };
   const margin = 16 / zoom;
@@ -126,4 +124,41 @@ export function openRoom(
   const midX = it.left + freeW / 2 - room.left;
   const midY = it.top + freeH / 2 - room.top;
   return { zoom, x: midX - zoom * cx, y: midY - zoom * cy, fitted: false };
+}
+
+/**
+ * 🏷 WHERE A TABLE'S NUMBER AND "7 of 7" GO — never on a chair (Ship, 4 Dec: on the long joined tables the count was
+ * drawn across the chairs, and a serpentine's "11 of 11" was clipped by its own curve). In the table's own pixels, its
+ * centre at 0,0; `seats` are the drawn chairs' centres (turned with the table), each drawn within a `chairPx` circle
+ * (the glyph turns with its seat, so its square's corners sweep no further than that).
+ *   · `stack` — the number over the count, inside the table top, when that box touches no chair (a round of 10);
+ *   · `line`  — the number and the count on one line inside, when that fits and the stack does not;
+ *   · `below` — one line just under the lowest chair (a serpentine: under its whole curve), `y` its top edge, when
+ *     neither fits (a long banquet's 0.75 m top under a 0.62 m number). For a ribbon, `boxHalfH` is the lowest point of
+ *     the whole curve (all its pieces and chairs), so the line clears it.
+ * Widths come from the type's average advance: a bold digit ≈ 0.6 em; the count ≈ 0.5 em a character (measured on the iPad shot: "6 of 10" ≈ 0.49 em).
+ */
+export type TableLabelPlace = { mode: 'stack' | 'line' | 'below'; y: number; w: number; h: number };
+export function tableLabelPlace(o: {
+  numPx: number;
+  cntPx: number;
+  numChars: number;
+  cntChars: number;
+  seats: ReadonlyArray<{ x: number; y: number }>;
+  chairPx: number;
+  ribbon: boolean;
+  boxHalfH: number;
+}): TableLabelPlace {
+  const numW = Math.max(1, o.numChars) * 0.6 * o.numPx;
+  const cntW = o.cntChars * 0.5 * o.cntPx;
+  const half = o.chairPx / 2;
+  // a chair's circle against the label's box, centred on the table
+  const clear = (w: number, h: number) =>
+    o.seats.every((s) => Math.hypot(Math.max(0, Math.abs(s.x) - w / 2), Math.max(0, Math.abs(s.y) - h / 2)) >= half);
+  const stack = { w: Math.max(numW, cntW), h: o.numPx + o.cntPx * 1.15 };
+  const line = { w: numW + 0.4 * o.cntPx + cntW, h: o.numPx };
+  if (!o.ribbon && clear(stack.w, stack.h)) return { mode: 'stack', y: -stack.h / 2, ...stack };
+  if (!o.ribbon && clear(line.w, line.h)) return { mode: 'line', y: -line.h / 2, ...line };
+  const low = o.ribbon ? o.boxHalfH : Math.max(0, ...o.seats.map((s) => s.y + half));
+  return { mode: 'below', y: low + 0.15 * o.cntPx, ...line };
 }

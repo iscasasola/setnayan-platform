@@ -28,7 +28,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from '@/lib/strip-comments';
 import { CHAIR_M, CHAIR_BOX_M, CHAIR_PX, TABLE_FOOTPRINT_M, fitRoom, tableGeometry } from '@/lib/seat-plan-engine';
-import { CHAIR_MIN_PX, READABLE_PX, TABLE_COUNT_M, TABLE_NUMBER_M, chairsShowAt, openRoom, readablePpm } from '@/lib/seat-plan-engine/open-room';
+import { CHAIR_MIN_PX, READABLE_PX, TABLE_COUNT_M, TABLE_NUMBER_M, chairsShowAt, openRoom, readablePpm, tableLabelPlace } from '@/lib/seat-plan-engine/open-room';
 
 // ── The Guests › Seats floor at 375 × 812, Tables step, as measured on the lab (4 Dec, after Ship's review) ──────────
 // The floor cell is 375 × 505; nothing pinned over its top (the steps strip stands above it); the legend line and the
@@ -54,6 +54,20 @@ const SAMPLE = {
     { type: 'round_10', x: 10, y: 22.1 },
     { type: 'round_10', x: 14.3, y: 22.1 },
     { type: 'serpentine', x: 3, y: 26 },
+  ] as T[],
+};
+
+/** The joins lab's room (`app/dev/guests-lab/lab-seat-joins-room.ts`, `LAB_JOINS_ROOM`), in metres from its corner:
+ *  three long tables joined at the stage end, a serpentine at the left, a round at the right. */
+const JOINS = {
+  room: { w: 24, d: 18 },
+  stageM: { x: 12, y: 1.8 },
+  tables: [
+    { type: 'long_banquet_8', x: 6.5, y: 4.8 },
+    { type: 'long_banquet_8', x: 9.1, y: 4.8 },
+    { type: 'long_banquet_8', x: 11.7, y: 4.8 },
+    { type: 'serpentine', x: 5.5, y: 12.2 },
+    { type: 'round_10', x: 18.5, y: 8 },
   ] as T[],
 };
 
@@ -104,7 +118,7 @@ const at = (f: ReturnType<typeof open>, px: { x: number; y: number }) => ({
 });
 const VIEW = { top: PHONE.stickTop, bottom: PHONE.cellH - PHONE.thumbBottom, left: 0, right: PHONE.cellW };
 
-test('1 · the opening scale: the room’s width, never smaller than Fit; only a very wide room opens closer, at a 44 px tap', () => {
+test('1 · the opening scale: the room’s width, never smaller than Fit, never closer than the width', () => {
   const f = open(SAMPLE.room, SAMPLE.tables, SAMPLE.stageM);
   const fit = fitRoom(f.fit);
   const ppmOnScreen = f.ppm * f.v.zoom;
@@ -116,13 +130,9 @@ test('1 · the opening scale: the room’s width, never smaller than Fit; only a
   const w = f.fit.room.width * f.v.zoom;
   assert.ok(w >= PHONE.cellW * 0.7, `the room opens ${w.toFixed(0)} px wide on a ${PHONE.cellW} px floor`);
   assert.ok(ppmOnScreen > 13 && ppmOnScreen < 19, `the plan opens at ${ppmOnScreen.toFixed(1)} px a metre (the drawing: 16)`);
-  // a 40 m hall is too wide for its tables at its width: it opens closer, readable, never past twice its width
+  // a 40 m hall on a phone: still its whole width, however small its tables draw (closer is the person's pinch / +)
   const wide = open({ w: 40, d: 20 }, [{ type: 'round_10', x: 6, y: 6 }, { type: 'round_10', x: 34, y: 14 }], { x: 20, y: 2 });
-  const widePpm = wide.ppm * wide.v.zoom;
-  assert.equal(wide.v.fitted, false);
-  assert.ok(widePpm * 2.8 >= READABLE_PX.table - 1e-6, 'a wide room’s tables open under the 44 px tap');
-  const widthFitPpm = (PHONE.cellW * 0.94) / 40;
-  assert.ok(widePpm <= widthFitPpm * 2 + 1e-6, 'a wide room opens past twice its width fit');
+  assert.ok(wide.fit.room.width * wide.v.zoom <= PHONE.cellW + 1e-6, 'a wide room opens closer than its width');
   assert.equal(readablePpm([2.8]), 44 / 2.8);
 });
 
@@ -136,12 +146,6 @@ test('2 · the stage end at the top (or the bottom); with no stage, the tables i
   const g = open(SAMPLE.room, SAMPLE.tables.map((t) => ({ ...t, y: 30 - t.y })), { x: 10, y: 27.3 });
   const far = at(g, { x: 0, y: g.fit.room.height });
   assert.ok(far.y <= VIEW.bottom + 1e-6 && far.y >= VIEW.bottom - 16 - 1e-6, 'a stage at the far wall does not open at the foot');
-  // a very wide hall opens closer than its tables' depth: its stage wall still opens at the top, the stage across the middle
-  const wide = open({ w: 40, d: 30 }, [{ type: 'round_10', x: 6, y: 8 }, { type: 'round_10', x: 34, y: 26 }], { x: 20, y: 2 });
-  assert.equal(wide.v.fitted, false);
-  const wideWall = at(wide, { x: 0, y: 0 });
-  assert.ok(wideWall.y >= VIEW.top - 1e-6 && wideWall.y <= VIEW.top + 16 + 1e-6, `a wide hall’s stage wall opens at ${wideWall.y.toFixed(1)} px`);
-  assert.ok(Math.abs(at(wide, { x: 20 * wide.ppm, y: 0 }).x - PHONE.cellW / 2) < 2, 'a wide hall’s stage is not across the middle');
   // no stage: a cluster in the lower right is in view
   const cluster: T[] = [
     { type: 'round_10', x: 15, y: 22 },
@@ -207,6 +211,17 @@ test('7 · on 375 the opening view shows every table of the drawing’s room, an
     const br = at(f, { x: b.box.maxX, y: b.box.maxY });
     assert.ok(tl.x >= VIEW.left - 1e-6 && br.x <= VIEW.right + 1e-6 && tl.y >= VIEW.top - 1e-6 && br.y <= VIEW.bottom + 1e-6, `table ${i + 1} is out of the opening view`);
   }
+  // a room wider than it is tall — the joins lab's 24 × 18 m (a joined set of three, a serpentine, a round): every table
+  // whole in the opening view, and the room's whole width (Ship, 4 Dec: its shot cropped table 3 and serpentine 2)
+  const joins = open(JOINS.room, JOINS.tables, JOINS.stageM);
+  for (const [i, b] of joins.boxes.entries()) {
+    const tl = at(joins, { x: b.box.minX, y: b.box.minY });
+    const br = at(joins, { x: b.box.maxX, y: b.box.maxY });
+    assert.ok(tl.x >= VIEW.left - 1e-6 && br.x <= VIEW.right + 1e-6 && tl.y >= VIEW.top - 1e-6 && br.y <= VIEW.bottom + 1e-6, `24 × 18: table ${i + 1} is cropped in the opening view`);
+  }
+  const w0 = at(joins, { x: 0, y: 0 }).x;
+  const w1 = at(joins, { x: joins.fit.room.width, y: 0 }).x;
+  assert.ok(w0 >= VIEW.left - 16 - 1e-6 && w1 <= VIEW.right + 16 + 1e-6, '24 × 18: the room’s width is cut off');
   const ed = stripComments(readFileSync(join(process.cwd(), 'app', 'dashboard', '[eventId]', 'seating', '_components', 'seating-editor.tsx'), 'utf8'));
   assert.match(ed, /const trayHere = !stepsOn \|\| seatStep === 'people';\s*const seatTray =\s*roomOnly && isPhone && trayHere && comingUnseated\.length > 0 \? \(/, 'the To-seat dock shows on the Room or Tables step');
   // the steps strip stands under the pinned row, so the floor reads no pinned row over its top
@@ -214,6 +229,10 @@ test('7 · on 375 the opening view shows every table of the drawing’s room, an
   // one line under the plan: the rings' key only while the tables are rings
   assert.match(ed, /\{chairsOn \? null : \(\s*<>\s*<span className="inline-flex items-center gap-1"><i aria-hidden className="h-2\.5 w-2\.5 rounded-full border-2 border-success-600" \/>Full<\/span>/);
   assert.match(ed, /data-seat-legend="" className="pointer-events-none flex flex-nowrap/, 'the legend wraps to a second row again');
+  // the plan's own view follows the floor while it settles (a 24 × 18 room at 375 opened at Fit or at its width by
+  // timing), and never moves a view the person made
+  assert.match(ed, /const kept = viewMemoRef\.current\[viewKeyRef\.current\];\s*if \(!kept \|\| kept\.auto\) openViewRef\.current\(\);/, 'the opening view does not follow the floor as it settles');
+  assert.match(ed, /for \(const el of \[canvasRef\.current, regionRef\.current\]\) if \(el\) ro\.observe\(el\);/);
 });
 
 test('6 · the one editor opens through the core on every path, keeps each step’s view, and draws chairs by the rule', () => {
@@ -240,6 +259,41 @@ test('6 · the one editor opens through the core on every path, keeps each step�
   assert.doesNotMatch(ed, /\{detail\s*\?\s*geo\.seats\.map[\s\S]{0,40}\/\* chairs — only at detail zoom/, 'chairs only at the names zoom again');
   assert.match(ed, /\{chairsOn && !detail \? \(\s*<svg\s*aria-hidden\s*data-plan-chairs=\{t\.table_id\}/, 'the far chairs are not one picture per table');
   assert.match(ed, /width: chairsOn \? geo\.box\.w : geo\.hub\.w \+ 12,/, 'a table with chairs is not drawn at its real footprint');
-  assert.match(ed, /fontSize: chairsOn \? Math\.round\(TABLE_NUMBER_M \* pxPerM\)/, 'the number is not the drawing’s size on a drawn table');
-  assert.match(ed, /fontSize: chairsOn \? Math\.round\(TABLE_COUNT_M \* pxPerM\)/, 'the count is not the drawing’s size on a drawn table');
+  assert.match(ed, /const numFont = Math\.round\(TABLE_NUMBER_M \* pxPerM\);\s*const cntFont = Math\.round\(TABLE_COUNT_M \* pxPerM\);/, 'the number and count are not the drawing’s size');
+  assert.equal((ed.match(/fontSize: chairsOn \? numFont :/g) ?? []).length, 2, 'a drawn table’s number is not the drawing’s size');
+  assert.equal((ed.match(/fontSize: chairsOn \? cntFont :/g) ?? []).length, 2, 'a drawn table’s count is not the drawing’s size');
+});
+
+test('8 · a table’s number and count never sit on a chair: inside the top when it fits, else just under the chairs', () => {
+  const place = (kind: 'round' | 'long_banquet' | 'serpentine', seats: number, fp: keyof typeof TABLE_FOOTPRINT_M, num: string, count: string) => {
+    const g = tableGeometry(kind, seats);
+    const pxPerM = g.box.w / TABLE_FOOTPRINT_M[fp];
+    const numPx = Math.round(TABLE_NUMBER_M * pxPerM);
+    const cntPx = Math.round(TABLE_COUNT_M * pxPerM);
+    const p = tableLabelPlace({ numPx, cntPx, numChars: num.length, cntChars: count.length, seats: g.seats, chairPx: CHAIR_PX, ribbon: kind === 'serpentine', boxHalfH: g.box.h / 2 });
+    // the label's box (centred across; `y` its top) against every chair's square
+    const onChair = g.seats.some((s) => Math.hypot(Math.max(0, Math.abs(s.x) - p.w / 2), Math.max(0, p.y - s.y, s.y - (p.y + p.h))) < CHAIR_PX / 2);
+    return { p, onChair, g };
+  };
+  const round = place('round', 10, 'round_10', '12', '6 of 10');
+  assert.equal(round.p.mode, 'stack', 'a round of 10 no longer holds its number and count');
+  assert.equal(round.onChair, false, 'a round’s label sits on a chair');
+  for (const [n, c] of [['1A', '7 of 7'], ['1C', '0 of 6']] as const) {
+    const long = place('long_banquet', 8, 'long_banquet_8', n, c);
+    assert.notEqual(long.p.mode, 'stack', `a long table’s ${c} is stacked across its chairs`);
+    assert.equal(long.onChair, false, `a long table’s ${c} sits on a chair`);
+  }
+  const serp = place('serpentine', 11, 'serpentine', '2', '11 of 11');
+  assert.equal(serp.p.mode, 'below', 'a serpentine’s count sits on its own curve');
+  assert.ok(serp.p.y >= serp.g.box.h / 2, 'a serpentine’s count is not past its curve');
+  assert.equal(serp.onChair, false);
+  // the editor reads it, with the drawn chairs turned with the table, and draws the count once — inside, or under
+  const ed = stripComments(readFileSync(join(process.cwd(), 'app', 'dashboard', '[eventId]', 'seating', '_components', 'seating-editor.tsx'), 'utf8'));
+  assert.match(ed, /farLook && chairsOn && !quietPiece\s*\? tableLabelPlace\(\{[^}]*seats: geo\.seats\.flatMap\(\(s0, i\) => \(removed\.has\(i\) \? \[\] : \[rot \? rotatePoint\(s0, rot\) : s0\]\)\),\s*chairPx: CHAIR_PX,\s*ribbon: showRibbon,/);
+  assert.match(ed, /\{labelBelow \? null : farLook \? \(/, 'the table top draws the count as well as the line under the chairs');
+  assert.match(ed, /quietPiece \|\| labelBelow \? null : \(/, 'the serpentine draws its count on its curve as well as under it');
+  // a serpentine of many pieces: under the WHOLE curve — every piece's band and chairs — not under its lead piece alone
+  assert.match(ed, /const members = serpUnit && serpUnit\.members\.length > 1 \? serpUnit\.members : \[t\];/);
+  assert.match(ed, /for \(const p0 of \[\.\.\.\(mg\.outline \?\? \[\]\), \.\.\.mg\.seats\.map\(\(q\) => \(\{ x: q\.x, y: q\.y \+ CHAIR_PX \/ 2 \}\)\)\]\)/);
+  assert.match(ed, /boxHalfH: curveUnder \? curveUnder\.y : geo\.box\.h \/ 2,/, 'the serpentine’s line goes under its lead piece only');
 });

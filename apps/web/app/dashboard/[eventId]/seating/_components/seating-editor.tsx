@@ -210,7 +210,7 @@ import {
   type SerpentineBend,
   type SerpentineSides,
 } from '@/lib/seat-plan-engine';
-import { chairsShowAt, openRoom, TABLE_COUNT_M, TABLE_NUMBER_M } from '@/lib/seat-plan-engine/open-room';
+import { chairsShowAt, openRoom, TABLE_COUNT_M, TABLE_NUMBER_M, tableLabelPlace } from '@/lib/seat-plan-engine/open-room';
 import { resolveRoleSet, type RoleSet } from '@/lib/role-sets';
 import {
   roleSeatingChoice,
@@ -5736,6 +5736,30 @@ export function SeatingEditor({
     return () => cancelAnimationFrame(f);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the step, never every render
   }, [viewKey]);
+  /* 🔍 While the view is still the plan's own (no pinch, pan, −/+ or Fit yet), it follows the floor as the floor settles:
+     the room's box, the floor's box, and the rows over its foot (measured a beat after the first paint) can each move
+     after the first open, and an opening worked out from a box mid-change left a 24 × 18 room at 375 sometimes at Fit,
+     sometimes at its width. A view the person made is never moved. */
+  useEffect(() => {
+    if (view !== 'plan') return;
+    let f = 0;
+    const again = () => {
+      cancelAnimationFrame(f);
+      f = requestAnimationFrame(() => {
+        const kept = viewMemoRef.current[viewKeyRef.current];
+        if (!kept || kept.auto) openViewRef.current();
+      });
+    };
+    const ro = new ResizeObserver(again);
+    for (const el of [canvasRef.current, regionRef.current]) if (el) ro.observe(el);
+    const settle = window.setTimeout(again, 400);
+    return () => {
+      cancelAnimationFrame(f);
+      window.clearTimeout(settle);
+      ro.disconnect();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the plan and the step, never every render
+  }, [view, viewKey]);
   // To-scale letterbox box: the largest room-aspect rectangle that fits the
   // measured cell. GUN B (Sync verdict 2026-07-16 · § 2): the FREE board now
   // letterboxes to the DEFAULT 20×30 aspect exactly like a sized room — so the
@@ -10992,6 +11016,65 @@ export function SeatingEditor({
             const farLook = inGuests && !detail;
             /** 🪑 The drawing's number and count, in metres (`TABLE_NUMBER_M` · `TABLE_COUNT_M`), in this table's pixels. */
             const pxPerM = geo.box.w / rowFootprintM(t);
+            const numFont = Math.round(TABLE_NUMBER_M * pxPerM);
+            const cntFont = Math.round(TABLE_COUNT_M * pxPerM);
+            const countWords = `${formatCount(shownFilled)} of ${formatCount(shownCap)}`;
+            /** 🏷 Where the number and the count sit at this scale — inside the top, or just under the chairs, never on a
+             *  chair (`tableLabelPlace`). Only while the drawn table shows its chairs and no names. */
+            /** 🐍 A serpentine of many pieces is one curved table: its line goes under the WHOLE curve (every piece's band
+             *  and chairs, turned), centred across it — in this lead piece's pixels (pieces placed in metres). */
+            const curveUnder = (() => {
+              if (!(farLook && chairsOn && showRibbon && !quietPiece)) return null;
+              const members = serpUnit && serpUnit.members.length > 1 ? serpUnit.members : [t];
+              let lo = -Infinity;
+              let xMin = Infinity;
+              let xMax = -Infinity;
+              for (const m of members) {
+                const mp = m.table_id === t.table_id ? pos : positions[m.table_id];
+                if (!mp) continue;
+                const mg = m.table_id === t.table_id ? geo : rowGeometry(m, true);
+                const mr = rotationOf(m);
+                const k = pxPerM / (mg.box.w / rowFootprintM(m));
+                const ox = ((mp.x - pos.x) / 100) * roomM.w * pxPerM;
+                const oy = ((mp.y - pos.y) / 100) * roomM.d * pxPerM;
+                for (const p0 of [...(mg.outline ?? []), ...mg.seats.map((q) => ({ x: q.x, y: q.y + CHAIR_PX / 2 }))]) {
+                  const q = mr ? rotatePoint(p0, mr) : p0;
+                  lo = Math.max(lo, oy + q.y * k);
+                  xMin = Math.min(xMin, ox + q.x * k);
+                  xMax = Math.max(xMax, ox + q.x * k);
+                }
+              }
+              return Number.isFinite(lo) ? { y: lo, x: (xMin + xMax) / 2 } : null;
+            })();
+            const labelAt =
+              farLook && chairsOn && !quietPiece
+                ? tableLabelPlace({
+                    numPx: numFont,
+                    cntPx: cntFont,
+                    numChars: (num || '·').length,
+                    cntChars: countWords.length,
+                    seats: geo.seats.flatMap((s0, i) => (removed.has(i) ? [] : [rot ? rotatePoint(s0, rot) : s0])),
+                    chairPx: CHAIR_PX,
+                    ribbon: showRibbon,
+                    boxHalfH: curveUnder ? curveUnder.y : geo.box.h / 2,
+                  })
+                : null;
+            const labelBelow =
+              labelAt?.mode === 'below' ? (
+                <div
+                  aria-hidden
+                  data-plan-label-below=""
+                  className="pointer-events-none absolute flex -translate-x-1/2 items-baseline gap-[0.4em] whitespace-nowrap leading-none"
+                  style={{ top: geo.box.h / 2 + labelAt.y, left: geo.box.w / 2 + (curveUnder?.x ?? 0) }}
+                >
+                  <span className="font-bold text-ink" style={{ fontSize: numFont }} data-plan-table-num="">
+                    {num || '·'}
+                  </span>
+                  <span className="text-ink/70" style={{ fontSize: cntFont }} data-plan-table-count="">
+                    {countWords}
+                  </span>
+                </div>
+              ) : null;
             // To-scale factor: render the table at its true footprint relative
             // to the room. GUN B (Sync verdict 2026-07-16): metric on BOTH boards
             // — the free board now scales against the 20×30 box exactly like a
@@ -11281,16 +11364,17 @@ export function SeatingEditor({
                 {/* hub (drag handle + place-at-next-free target) — for the
                     serpentine ribbon the SVG above is the body + drag handle, so
                     we show only a centred number/count badge here instead. */}
+                {labelBelow}
                 {showRibbon ? (
-                  quietPiece ? null : (
+                  quietPiece || labelBelow ? null : (
                   <div className="pointer-events-none absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center text-center" data-serpentine-count={serpUnit ? '' : undefined}>
                     <KindMark kind={kindOf(t)} />
                     {farLook ? (
                       <>
-                        <span className="font-bold leading-none text-ink" style={{ fontSize: chairsOn ? Math.round(TABLE_NUMBER_M * pxPerM) : Math.round(geo.hub.h * 0.4) }} data-plan-table-num="">
+                        <span className="font-bold leading-none text-ink" style={{ fontSize: chairsOn ? numFont : Math.round(geo.hub.h * 0.4) }} data-plan-table-num="">
                           {num || '·'}
                         </span>
-                        <span className="mt-[3%] whitespace-nowrap leading-none text-ink/70" style={{ fontSize: chairsOn ? Math.round(TABLE_COUNT_M * pxPerM) : Math.max(8, Math.round(geo.hub.h * 0.15)) }} data-plan-table-count="">
+                        <span className="mt-[3%] whitespace-nowrap leading-none text-ink/70" style={{ fontSize: chairsOn ? cntFont : Math.max(8, Math.round(geo.hub.h * 0.15)) }} data-plan-table-count="">
                           {formatCount(shownFilled)} of {formatCount(shownCap)}
                         </span>
                       </>
@@ -11332,18 +11416,18 @@ export function SeatingEditor({
                       />
                     )}
                     <div
-                      className={`flex flex-col items-center ${quietPiece ? 'invisible' : ''}`}
+                      className={`flex items-center ${labelAt?.mode === 'line' ? 'flex-row items-baseline gap-[0.4em]' : 'flex-col'} ${quietPiece ? 'invisible' : ''}`}
                       style={rot ? { transform: `rotate(${-rot}deg)` } : undefined}
                     >
                       <KindMark kind={kindOf(t)} />
-                      {farLook ? (
+                      {labelBelow ? null : farLook ? (
                         <>
                           {/* Zoomed out, the number is what is read — sized to the table, not to the zoom. */}
-                          <span className="font-bold leading-none text-ink" style={{ fontSize: chairsOn ? Math.round(TABLE_NUMBER_M * pxPerM) : Math.round(geo.hub.h * 0.4) }} data-plan-table-num="">
+                          <span className="font-bold leading-none text-ink" style={{ fontSize: chairsOn ? numFont : Math.round(geo.hub.h * 0.4) }} data-plan-table-num="">
                             {num || '·'}
                           </span>
-                          <span className="mt-[3%] whitespace-nowrap leading-none text-ink/70" style={{ fontSize: chairsOn ? Math.round(TABLE_COUNT_M * pxPerM) : Math.max(8, Math.round(geo.hub.h * 0.15)) }} data-plan-table-count="">
-                            {formatCount(shownFilled)} of {formatCount(shownCap)}
+                          <span className={`${labelAt?.mode === 'line' ? '' : 'mt-[3%]'} whitespace-nowrap leading-none text-ink/70`} style={{ fontSize: chairsOn ? cntFont : Math.max(8, Math.round(geo.hub.h * 0.15)) }} data-plan-table-count="">
+                            {countWords}
                           </span>
                         </>
                       ) : (

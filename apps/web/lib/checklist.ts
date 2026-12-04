@@ -865,6 +865,31 @@ export async function readChecklistItems(
   return (data ?? []) as unknown as ChecklistItemRow[];
 }
 
+/**
+ * ✓ THE PLAN'S TASKS TICKED SINCE A MOMENT — Today's greyed "done" rows (owner 1 Dec 2026, answer 7 on the simpler
+ * event dashboard: *"done rows stay greyed until midnight"*). Read here, beside the one reader, so the table keeps ONE
+ * place it is read from (`the-plan-is-one-list.test.ts`). `completed_at` is stamped by the tick's trigger. `null` =
+ * the read failed (said by the caller), `[]` = nothing was ticked.
+ */
+export async function readChecklistDoneSince(
+  supabase: SupabaseClient,
+  eventId: string,
+  sinceIso: string,
+): Promise<Array<{ item_id: string; title: string | null }> | null> {
+  const { data, error } = await supabase
+    .from('event_checklist_items')
+    .select('item_id, title')
+    .eq('event_id', eventId)
+    .eq('status', 'done')
+    .gte('completed_at', sinceIso)
+    .order('completed_at', { ascending: true });
+  if (error) {
+    logQueryError('readChecklistDoneSince', error, { event_id: eventId }, 'graceful_degrade');
+    return null;
+  }
+  return (data ?? []) as Array<{ item_id: string; title: string | null }>;
+}
+
 export type ChecklistSeedRow = Pick<
   ChecklistItemRow,
   'event_id' | 'template_key' | 'title' | 'category' | 'due_offset_days' | 'status' | 'sort_order'

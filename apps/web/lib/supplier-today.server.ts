@@ -369,3 +369,35 @@ export async function readHasLiveCard(supabase: SupabaseClient, vendorProfileId:
     return false;
   }
 }
+
+/**
+ * 📸 How many photos couples tagged this shop in are WAITING for Approve — Today's "Approve photos a couple tagged you
+ * in" row (five tabs, owner 1 Dec 2026). The same RPC the Shop's Approve screen reads (`vendor_couple_photo_shares`),
+ * counted, never drawn. `null` = the read was refused (the row is then not drawn, and nothing claims "none").
+ */
+export async function readCouplePhotosWaiting(supabase: SupabaseClient): Promise<number | null> {
+  const { data, error } = await supabase.rpc('vendor_couple_photo_shares');
+  if (error) {
+    logQueryError('readCouplePhotosWaiting', error, {}, 'graceful_degrade');
+    return null;
+  }
+  return ((data ?? []) as Array<{ state: string }>).filter((r) => r.state === 'waiting').length;
+}
+
+/**
+ * 🔔 Does this person get an alert for a new inquiry on ANY device — an active `vendor_push_tokens` row (the table the
+ * shop's alerts are sent through; `PushToggle` writes it). `null` = not read: Today's setup row then stays open.
+ */
+export async function readAlertsOn(supabase: SupabaseClient, vendorProfileId: string, userId: string): Promise<boolean | null> {
+  const { count, error } = await supabase
+    .from('vendor_push_tokens')
+    .select('token', { count: 'exact', head: true })
+    .eq('vendor_profile_id', vendorProfileId)
+    .eq('user_id', userId)
+    .eq('is_active', true);
+  if (error) {
+    logQueryError('readAlertsOn', error, { vendor_profile_id: vendorProfileId }, 'graceful_degrade');
+    return null;
+  }
+  return (count ?? 0) > 0;
+}

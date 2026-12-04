@@ -278,8 +278,15 @@ export function FrontDoorFeed({
   afterShops,
   storeShell = false,
   shopTools = null,
+  ownsShop = false,
 }: {
   data: FrontDoorData;
+  /**
+   * The viewer already runs a shop (`ownsAShop`, the account switcher's own answer). Their shop is on their Home, so
+   * Discover neither lists it (`data.shops` arrives without it) nor asks them "Are you a supplier? Open your shop"
+   * (owner 2 Dec 2026, "Discover is everything else", pick 3).
+   */
+  ownsShop?: boolean;
   /** Inside the App Store / Play Store shell — `isStoreShellRequest()`. */
   storeShell?: boolean;
   /**
@@ -346,6 +353,15 @@ export function FrontDoorFeed({
               ))}
             </div>
           ) : null}
+          {ownsShop ? (
+            /* A shop owner is not asked to open a shop. With no other shop to show, the shelf still says so — or that it
+               could not load (`liveShopCount` null), never "none" for a failed read. */
+            shops.length > 0 ? null : (
+              <EmptyShelf
+                line={liveShopCount === null ? 'Shops couldn’t load just now — try again in a moment.' : 'No other supplier has opened a shop yet.'}
+              />
+            )
+          ) : (
           <EmptyShelf
             line={
               shops.length > 0
@@ -393,6 +409,7 @@ export function FrontDoorFeed({
             href="/open-shop"
             go="Open your shop"
           />
+          )}
         </>
       )}
 

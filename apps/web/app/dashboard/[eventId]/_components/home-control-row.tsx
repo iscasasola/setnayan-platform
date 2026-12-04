@@ -457,7 +457,7 @@ function DetailCard({
           door={budgetPageHref(e)}
          
           // 🔢 The WHOLE list's count (`budgetPaysHeadline`, N4 29 Nov) — the rows below skip only what Today shows.
-          brand={budgetPaysHeadline(b.pays)}
+          brand={budgetPaysHeadline(b.pays, b.owingPhp)}
           today={today}
         >
           {listed.length > 0 ? (

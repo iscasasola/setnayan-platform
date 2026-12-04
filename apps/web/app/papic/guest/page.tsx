@@ -1,7 +1,7 @@
 import { papicOwnerTag } from '@/lib/papic-upload/owner-tag.server';
 import { readPoolSoftStopPct } from '@/lib/papic-event-pool';
 import { guestReusesAccountFace } from '@/lib/account-face-profile';
-import { formatPapicDayInWords } from '@/lib/papic-window';
+import { guestGateWords } from '@/lib/papic-guest-gate-words';
 import { Camera, Images, MailOpen } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { DoorShell } from '@/app/_components/door/door-shell';
@@ -21,7 +21,7 @@ import { resolveFaceMode } from '@/lib/papic-face-mode';
 import { dayOfFaceCatchShows } from '@/lib/face-tagging-wish';
 import { isDataPrivacyControlActive } from '@/lib/data-privacy-controls';
 import { PapicGuestCapture } from './_components/papic-guest-capture';
-import { getGuestOwnShots } from '@/lib/guest-live-gallery';
+import { getGuestOwnShots, OWN_SHOTS_SHOWN } from '@/lib/guest-live-gallery';
 import { cameraBackTab } from '@/app/[slug]/_lib/hub-tabs';
 import { PapicGuestBuyPanel } from '@/app/papic/_components/papic-guest-buy-panel';
 import { isStoreShellRequest } from '@/lib/request-platform';
@@ -68,7 +68,6 @@ export default async function PapicGuestPage({
   const sp = await searchParams;
   const buyError = sp?.papic_buy_error ?? null;
   const storeShell = await isStoreShellRequest();
-  const released = sp?.papic_release ?? null;
   /**
    * The event this camera was opened FROM, so a refusal can hand the visitor
    * back their invitation instead of ejecting them to the marketing homepage.
@@ -84,7 +83,24 @@ export default async function PapicGuestPage({
   /** 📸 The Event Hub tab the camera was opened from — its × returns there
    *  (Live when it was opened directly). Re-checked against the tab keys. */
   const backTab = backSlug ? cameraBackTab(sp?.back) : null;
-  const session = await readGuestSession();
+  /** The event behind `?from=` (null when none, or when the slug names no event). */
+  let fromEventIdUpFront: string | null = null;
+  if (backSlug) {
+    const { data: fromEv, error: fromEvErr } = await createAdminClient()
+      .from('events')
+      .select('event_id')
+      .eq('slug', backSlug)
+      .maybeSingle();
+    if (fromEvErr) throw new Error(`papic/guest: could not read the event: ${fromEvErr.message}`);
+    fromEventIdUpFront = (fromEv?.event_id as string | undefined) ?? null;
+  }
+  // 🐛 (owner bug 2026-12-03): the camera opened from Kale & Ice's hub asked the Kwento for "Ana & Miguel" — the
+  // ACTIVE pass in this browser named another event, and the page took it without asking which event it was opened
+  // from (so the shot was also filed to that other event). Ask for the pass OF the event it was opened from; a pass
+  // for any other event is no pass here (the doors below then decide: host camera, seat adopt, or "open your invite").
+  const heldSession = await readGuestSession(fromEventIdUpFront ? { eventId: fromEventIdUpFront } : undefined);
+  const session =
+    fromEventIdUpFront && heldSession && heldSession.event_id !== fromEventIdUpFront ? null : heldSession;
 
   if (!session) {
     // 📷 A HOST GETS THEIR OWN CAMERA (owner 2026-11-22, live fix — `lib/papic-host-door.ts`): the Hub's bar sends the
@@ -278,6 +294,7 @@ export default async function PapicGuestPage({
   // capture route asks at the shutter. Null = the whole event; the event-day gate above then decides, unchanged.
   const chapter = await papicCameraChapter(admin, { eventId: session.event_id, guestId: session.guest_id });
   if (gate.state !== 'open' && !chapter) {
+    const gateWords = guestGateWords(gate.state === 'closed' ? 'closed' : 'not_open_yet', gate.eventDay, eventName);
     return (
       <DoorShell
         tone="dead_end"
@@ -287,28 +304,10 @@ export default async function PapicGuestPage({
             Guest camera
           </>
         }
-        title={
-          gate.state === 'not_open_yet'
-            ? 'Guest cameras open on the day'
-            : 'Guest cameras have closed'
-        }
-        sub={
-          gate.state === 'not_open_yet' ? (
-            <>
-              {/* 📸 The day IN WORDS, on the venue's clock (owner 2026-10-13):
-                  "switches on Saturday, 12 December" — never "on on 2026-12-12". */}
-              Your camera for {eventName} switches on{' '}
-              {formatPapicDayInWords(gate.eventDay) ?? 'the day of the event'}.
-              Your host can open it earlier if they&rsquo;d like shots of the
-              preparations.
-            </>
-          ) : (
-            <>
-              Thanks for shooting at {eventName} — the cameras are closed now.
-              Your photos are still in your Memories.
-            </>
-          )
-        }
+        title={gateWords.title}
+        /* 📸 The day IN WORDS, on the venue's clock (owner 2026-10-13): "switches on Saturday, 12 December" — never
+           "on on 2026-12-12". ONE wording with the personal-QR page (`lib/papic-guest-gate-words.ts`). */
+        sub={gateWords.sub}
       >
         {/* ⚠ THESE TWO SCREENS USED TO END AT THE SENTENCE. "Your photos are
             still in your gallery" named a place and gave no way to reach it,
@@ -381,7 +380,7 @@ export default async function PapicGuestPage({
     guestReusesAccountFace(admin, session.event_id, session.guest_id),
     // 📸 The guest's OWN shots: the newest is the thumbnail beside the shutter,
     // and the rest fill "My shots", the sheet over the camera (owner 2026-10-24).
-    getGuestOwnShots(session.event_id, session.guest_id, 30),
+    getGuestOwnShots(session.event_id, session.guest_id, OWN_SHOTS_SHOWN),
     // 🔌 A4-65: the owner's live soft-stop line for the "running low" pill (not the last-resort default).
     readPoolSoftStopPct(admin),
   ]);
@@ -549,7 +548,7 @@ export default async function PapicGuestPage({
       eventId={session.event_id}
       canReloadOwnCamera
       ownSeatId={ownCamera?.seatId ?? null}
-      released={released}
+      guestId={session.guest_id}
     />
     )}
     </>

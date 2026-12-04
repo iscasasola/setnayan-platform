@@ -146,16 +146,19 @@ test('(4) 2D edge to edge in Guests: the floor fills the cell around the untouch
 
 const count = (html: string, re: RegExp) => (html.match(re) ?? []).length;
 
-test('(5) every view wears the SAME one row — one ▾ naming the view, no segmented Guests | Seats | March, ✓ ✕ ? on Guests', async () => {
+test('(5) every view wears the SAME one row — Guests · Seats naming the place, no View ▾, ✓ ✕ ? on the Map', async () => {
   const { renderGuestsScreen, guestRow } = await import('../app/dashboard/[eventId]/guests/_components/render-guests-screen');
   const guests = [guestRow(), guestRow({ rsvp_status: 'attending' } as never), guestRow({ rsvp_status: 'declined' } as never)];
-  const views: { name: string; gview: 'list' | 'map' | 'seats' | 'march'; seat: '3d' | 'list' | null; words: string; replies: boolean }[] = [
-    { name: 'Guests › List', gview: 'list', seat: null, words: 'Guests · List', replies: false }, // 👥 20 Nov: the List says its counts in words under the row (Guests redesign §1)
-    { name: 'Guests › Map', gview: 'map', seat: null, words: 'Guests · Map', replies: true },
-    { name: 'Seats › List', gview: 'seats', seat: 'list', words: 'Seats · List', replies: false },
-    { name: 'Seats › 2D', gview: 'seats', seat: null, words: 'Seats · 2D', replies: false },
-    { name: 'Seats › 3D', gview: 'seats', seat: '3d', words: 'Seats · 3D', replies: false },
-    { name: 'March', gview: 'march', seat: null, words: 'March', replies: false },
+  // ⚠ AMENDED 1 Dec 2026 (simpler event dashboard, owner "Approve it", frames G1–G4): the `View ▾` part of the 30 Oct row
+  // is RETIRED — the row names its PLACE as two words, `Guests · Seats` (Seats only where the event seats anyone; March is
+  // named only while it is open, from ⚙). The looks are Show & sort's (Guests: List · Map) or the thumb row's (Seats).
+  const views: { name: string; gview: 'list' | 'map' | 'seats' | 'march'; seat: '3d' | 'list' | null; place: 'guests' | 'seats' | 'march'; replies: boolean }[] = [
+    { name: 'Guests › List', gview: 'list', seat: null, place: 'guests', replies: false }, // 👥 20 Nov: the List says its counts in words under the row (Guests redesign §1)
+    { name: 'Guests › Map', gview: 'map', seat: null, place: 'guests', replies: true },
+    { name: 'Seats › List', gview: 'seats', seat: 'list', place: 'seats', replies: false },
+    { name: 'Seats › 2D', gview: 'seats', seat: null, place: 'seats', replies: false },
+    { name: 'Seats › 3D', gview: 'seats', seat: '3d', place: 'seats', replies: false },
+    { name: 'March', gview: 'march', seat: null, place: 'march', replies: false },
   ];
   for (const v of views) {
     const html = await renderGuestsScreen({ guests, views: GUESTS_VIEWS, gview: v.gview, seat: v.seat, bodies: { seats: null, march: null }, setup: 'rows' });
@@ -163,21 +166,23 @@ test('(5) every view wears the SAME one row — one ▾ naming the view, no segm
     assert.doesNotMatch(html, /data-guests-segmented|data-guests-seg=|aria-label="Guest list views"/, `${v.name}: the old segmented Guests | Seats | March row is drawn`);
     const at = html.indexOf('data-first-row=""');
     const row = html.slice(at, html.indexOf('data-guests-view-rounds', at));
-    assert.equal(count(row, /data-guests-pin-menu=""/g), 1, `${v.name}: the row has no ▾ (or two)`);
-    assert.match(row, new RegExp(`>${v.words.replace('·', '·')}</span>`), `${v.name}: the ▾ does not say "${v.words}"`);
-    assert.equal(pinnedMenuWords(v.gview, seatModeOf(v.seat)), v.words);
+    assert.equal(count(row, /data-guests-pin-menu=""/g), 0, `${v.name}: the retired View ▾ is back`);
+    assert.equal(count(row, /data-pill-selector="guests-places"/g), 1, `${v.name}: the row has no Guests · Seats (or two)`);
+    assert.match(row, new RegExp(`aria-pressed="true"[^>]*data-seg="${v.place}"`), `${v.name}: the row does not say it is on ${v.place}`);
+    assert.match(row, v.place === 'march' ? /data-seg="guests"[^]*data-seg="march"/ : /data-seg="guests"[^]*data-seg="seats"/, `${v.name}: the row's two words are wrong`);
+    assert.equal(/data-seg="march"/.test(row), v.place === 'march', `${v.name}: March is ${v.place === 'march' ? 'not named while open' : 'on the row'}`);
     assert.match(row, /data-guests-view-counts=""/, `${v.name}: the row has no seat for its counts`);
     const replies = count(row, /data-reply-filter="(attending|declined|none)"/g);
     assert.equal(replies, v.replies ? 3 : 0, `${v.name}: ✓ ✕ ? ${v.replies ? 'missing from' : 'drawn in'} the row`);
     const after = html.slice(html.indexOf('data-guests-view-rounds', at));
     assert.ok(after.indexOf('data-menu-settings') > -1, `${v.name}: the ⚙ does not end the row`);
   }
-  // ⚠ AMENDED 20 Nov 2026 (Guests redesign § 8, owner "Yes, your picks"): the ▾ lists the three PLACES — Guests · Seats ·
-  // March — and each opens on its last look; the looks (List · Map, List · 2D · 3D) are the thumb row's look round
-  // (guests/the-view-menu-is-places-and-looks.test.ts). Every view is still reachable in two taps from any view.
+  // An event that seats nobody (frame G4): one word, "Guests", no pill.
+  const sideless = await renderGuestsScreen({ guests, views: ['list', 'map', 'march'], gview: 'list', seat: null, bodies: { seats: null, march: null }, setup: 'rows' });
+  assert.doesNotMatch(sideless, /data-pill-selector="guests-places"/, 'an event with no seats still wears Guests · Seats');
+  assert.match(sideless, /data-guests-place-word="">Guests</, 'an event with no seats does not say Guests');
   const screen = read('app/dashboard/[eventId]/guests/_components/guests-screen.tsx');
-  assert.match(screen, /const pinMenuOptions: PickOption\[\] = \[\s*\{ key: 'guests'[^]*?key: 'seats'[^]*?key: 'march'/, 'the ▾ does not list every place');
-  assert.match(screen, /if \(k === 'march'\) pickView\('march'\);\s*else if \(k === 'seats'\) chooseSeat\(seatMode\);\s*else pickView\(/, 'a ▾ pick does not switch view');
+  assert.match(screen, /if \(k === 'march'\) pickView\('march'\);\s*else if \(k === 'seats'\) chooseSeat\(seatMode\);\s*else openGuests\(\);/, 'a pick does not switch place');
   assert.deepEqual([...SEAT_MODES], ['list', '2d', '3d']);
 });
 

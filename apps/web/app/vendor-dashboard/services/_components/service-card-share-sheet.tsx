@@ -220,7 +220,7 @@ export function ShareTargetList({
                 <span className="min-w-0 flex-1">
                   <span className={`block truncate text-[15px] font-semibold leading-tight ${ink ? 'text-white' : 'text-ink'}`}>{t.name}</span>
                   {t.dateLabel ? (
-                    <span className={`mt-0.5 block font-mono text-[10.5px] uppercase tracking-[0.12em] ${ink ? 'text-white/55' : 'text-ink/50'}`}>{t.dateLabel}</span>
+                    <span className={`mt-0.5 block text-[12px] ${ink ? 'text-white/55' : 'text-ink/50'}`}>{t.dateLabel}</span>
                   ) : null}
                 </span>
                 {pending === t.threadId ? (

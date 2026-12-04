@@ -17,6 +17,11 @@
  * RE-AIMED 23 Nov 2026 (owner, v5 drawing in the website look): the phone's tiles (1) and the md copy (2) are retired —
  * the board's two columns are the ONE copy at every width, stacked under the list below 1280 in the page's own order:
  * Guests · Budget · Schedule, then Suppliers · Event Hub (the drawing's order). Tests 1 and 2 now hold that.
+ *
+ * RE-AIMED 1 Dec 2026 (owner, *"Approve it"* on the simpler event dashboard — drawing
+ * `prototypes/event_dashboard_simpler_2026-12-01/`, desktop: "Today is one 720 px column: the mast and the list"):
+ * Today reads mast → list, one column at every width; the board's columns LEFT it and keep their own order where they
+ * are mounted (`drawBoard`). 2b's three-column board is retired with "HOME IS THE EVENT'S CONTROL CENTER".
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -24,7 +29,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripComments } from '@/lib/strip-comments';
-import { drawHome, loadHome, slice } from './home-render.harness';
+import { drawBoard, drawHome, loadHome, slice } from './home-render.harness';
 
 test.before(loadHome);
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -34,44 +39,25 @@ const CSS = read('app/globals.css');
 const order = (html: string, marker: string) => [...html.matchAll(new RegExp(`${marker}="([a-z]+)"`, 'g'))].map((m) => m[1]);
 
 // 🎴 Home redraw 2026-11-02 (round 3): the Countdown rides the event card and To do is the list under it.
-test('1 · below 1280 the widgets read in the order drawn — Guests · Budget · Schedule · Suppliers · Event Hub', () => {
-  const html = drawHome();
+test('1 · where the board is mounted, its widgets read in the order drawn — Guests · Budget · Schedule · Suppliers · Event Hub', () => {
+  const html = drawBoard();
   assert.equal(html.split('data-home-control="compact"').length - 1, 0, 'the retired phone tiles are back');
   const board = slice(html, 'data-home-board="middle"', ['data-home-services']);
   assert.deepEqual(order(board, 'data-home-card-key'), ['guests', 'budget', 'sup', 'hub']);
 });
 
-test('2 · the list comes first, the widgets after it, the services after them — no second copy', () => {
+test('2 · Today reads the mast, then the list — and no board under it', () => {
   const html = drawHome();
-  assert.equal(html.split('data-home-control="detail"').length - 1, 0, 'the retired md copy is back');
-  assert.ok(html.indexOf('data-home-today=') < html.indexOf('data-event-today=""'), 'Today is not first');
-  assert.ok(html.indexOf('data-event-today=""') < html.indexOf('data-home-board="middle"'), 'the widgets come before the list');
-  assert.ok(html.indexOf('data-home-board="right"') < html.indexOf('data-home-services'), 'Your services come before the control row');
-  // Each board column is a stack at every width — never hidden below 1280.
-  for (const side of ['middle', 'right']) assert.doesNotMatch(html, new RegExp(`class="[^"]*\\bhidden\\b[^"]*" data-home-control="board" data-home-board="${side}"`), `the ${side} column hides below 1280`);
+  assert.ok(html.indexOf('data-home-cover') < html.indexOf('data-event-today=""'), 'the mast is not first');
+  assert.ok(html.indexOf('data-home-card-numbers') < html.indexOf('data-event-today=""'), 'the number line is not above the list');
+  for (const gone of ['data-home-board', 'data-home-services', 'data-home-control=']) assert.equal(html.split(gone).length - 1, 0, `${gone} is back under the list`);
 });
 
-// 🖥 THE 1280 BOARD (owner-approved 16 Nov 2026, event dashboard drawing v13): three column wrappers, each its own stack,
-// so the page order IS the column order — the event card, Next and To do | Guests · Budget · Schedule | Suppliers ·
-// Event Hub, then Prints · Your services · Memories. Below 1280 each wrapper is `display: contents`, so the order above
-// (tests 1 and 2) is the order the phone and the tablet read. Sabotage: swap 'budget' and 'guests' in HOME_BOARD_COLUMNS.
-test('2b · from 1280, three columns read column by column, as seen', () => {
+test('2b · from 1280 Today is still ONE column — no three-column board', () => {
   const html = drawHome();
-  const at = (m: string) => html.indexOf(m);
-  assert.ok(at('data-home-board-col="left"') < at('data-home-cover'), 'the event card is not in the first column');
-  assert.ok(at('data-home-cover') < at('data-home-board="middle"') && at('data-home-board="middle"') < at('data-home-board-col="right"'), 'the middle column is out of order');
-  const middle = slice(html, 'data-home-board="middle"', ['data-home-board-col="right"']);
-  assert.deepEqual(order(middle, 'data-home-card-key'), ['guests', 'budget'], 'the middle column (the Schedule tile follows them)');
-  if (html.includes('data-home-tile="sched"')) assert.ok(middle.includes('data-home-tile="sched"'), 'the middle column ends with the Schedule');
-  const right = slice(html, 'data-home-board="right"', ['data-home-services']);
-  assert.deepEqual(order(right, 'data-home-card-key'), ['sup', 'hub'], 'the right column opens with Suppliers · Event Hub');
-  assert.ok(at('data-home-board="right"') < at('data-home-services'), 'Your services are not under the right column');
-  // Each wrapper is a column only from 1280 — below it, it adds nothing to the page.
-  for (const side of ['left', 'right']) {
-    assert.match(html, new RegExp(`class="contents xl:flex[^"]*" data-home-board-col="${side}"`), `the ${side} wrapper is not display: contents below 1280`);
-  }
-  // The two-column cards are retired (23 Nov 2026) — the board is the one copy, so nothing must hide where it shows.
-  assert.doesNotMatch(html, /data-home-control="detail"/, 'the retired two-column cards are back');
+  assert.equal(html.split('data-home-board-col=').length - 1, 0, 'the 1280 board’s column wrappers are back on Today');
+  assert.match(html, /<section data-home-first-screen="true"[^>]*class="[^"]*\bmax-w-3xl\b/, 'Today is not the one reading column (48 rem, the drawing’s 720 px column)');
+  assert.doesNotMatch(html, /xl:grid-cols-3/, 'a three-column grid is back');
 });
 
 test('3 · no Home piece is placed out of the page order, at any width', () => {

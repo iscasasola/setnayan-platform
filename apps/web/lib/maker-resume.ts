@@ -143,6 +143,18 @@ export function makerDoorLanding(
   return { side: 'stages', at: 'home', keep: false };
 }
 
+/**
+ * ⏳ DOES THIS DOOR NEED THE TILES TO LAND? (Mood Board door, 1 Dec 2026). `makerDoorLanding` opens an editor only when
+ * this event's tiles have it, and the tiles arrive BEHIND the Maker (`late`). Decided before they land, every door that
+ * names a page saw `[]` and fell to the stage — measured on setnayan.com: Hub ⚙ › "Mood Board and dress colours"
+ * (`/studio/mood-board` → `?tool=details&item=mood-board`) opened the Invitation stage, never the board. A door that
+ * names an editor (a cold link's item, or a reload that had one open) waits for the tiles; any other lands at once.
+ */
+export function makerDoorNeedsTiles(back: Pick<MakerResume, 'side' | 'at'> | null, opened: string | null): boolean {
+  if (back) return back.side !== 'stages' && back.at !== 'home';
+  return opened !== null;
+}
+
 /** How this document was loaded — read from the browser. */
 export function makerLoadNow(): MakerLoad {
   let type: string | null = null;

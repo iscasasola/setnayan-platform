@@ -73,6 +73,7 @@ test('B18 · a request’s ‹ still goes to Your requests (the map, not a typed
     href: '/vendor-dashboard/services/requests',
     label: 'Your requests',
   });
-  assert.equal(pageBackLink('/vendor-dashboard/services/their-work')?.href, '/vendor-dashboard/shop', 'Their work’s ‹ moved');
+  // 🏷 A card's pages go back to the Service cards tab (five tabs, 1 Dec 2026) — Their work opens from a card's editor.
+  assert.equal(pageBackLink('/vendor-dashboard/services/their-work')?.href, '/vendor-dashboard/services', 'Their work’s ‹ moved');
   assert.equal(pageBackLink('/vendor-dashboard/collections/albums')?.href, '/vendor-dashboard/collections', 'Albums’ ‹ moved');
 });

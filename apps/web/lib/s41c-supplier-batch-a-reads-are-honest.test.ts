@@ -150,11 +150,14 @@ test('admin actions.ts sites (corrections, event-types, verify): the dropped err
 });
 
 test('dashboard launcher + story desk-actions + vendors page: kept-reason logs sit at each drop point', () => {
+  // (2 Dec 2026, simpler My Home) The launcher's `creator_chapters` count was read only by the full Events board, which
+  // is retired; Home reads no chapters now, so its drop point has nothing left to log. It must not come back unlogged.
   const launcher = src('app/(hub)/dashboard/page.tsx');
-  const chapAt = indexAfter(launcher, "from('creator_chapters')");
-  const chapLogAt = indexAfter(launcher, 'logQueryError(', chapAt);
-  const chapCatchAt = indexAfter(launcher, 'chapterCount = 0;', chapLogAt);
-  assert.ok(chapAt < chapLogAt && chapLogAt < chapCatchAt);
+  if (launcher.includes("from('creator_chapters')")) {
+    const chapAt = indexAfter(launcher, "from('creator_chapters')");
+    const chapLogAt = indexAfter(launcher, 'logQueryError(', chapAt);
+    assert.ok(chapAt < chapLogAt, 'Home reads creator_chapters again without logging the drop');
+  }
 
   const desk = src('app/dashboard/[eventId]/story/desk-actions.ts');
   const deskQueryAt = indexAfter(desk, "from('editorial_vendor_media')");

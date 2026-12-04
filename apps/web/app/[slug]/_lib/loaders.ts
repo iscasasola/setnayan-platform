@@ -104,7 +104,7 @@ import { parseRsvpBackdropConfig, type RsvpBackdropConfig } from '@/lib/spatial-
 import { readHubDraftForHostPreview } from '@/lib/hub-draft-store';
 import type { HubDraft } from '@/lib/hub-draft';
 import { getWallSnapshot, guestWallMirrorActive } from '@/lib/live-wall';
-import { getGuestLiveGallery, getGuestOwnShots } from '@/lib/guest-live-gallery';
+import { getGuestLiveGallery, getGuestOwnShots, OWN_SHOTS_SHOWN } from '@/lib/guest-live-gallery';
 import { papicPoolGalleryActive } from '@/lib/papic-pool-gate';
 import { fetchEventVendorCredits } from '@/lib/event-vendor-credits';
 import { youTubeEmbedUrl } from '@/lib/panood-watch';
@@ -1700,7 +1700,7 @@ export const loadGuestContext = cache(
         }).state === 'open';
     }
     const [guestOwnShots, poolGalleryOpen] = earlyOwnShots
-      ? [await getGuestOwnShots(event.event_id, guest.guest_id), false]
+      ? [await getGuestOwnShots(event.event_id, guest.guest_id, OWN_SHOTS_SHOWN), false]
       : galleryWindow
       ? await Promise.all([
           ownShotsAhead ?? getGuestOwnShots(event.event_id, guest.guest_id),

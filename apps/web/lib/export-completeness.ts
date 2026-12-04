@@ -130,6 +130,7 @@ export const EXPORT_DECISIONS: ReadonlyArray<ExportDecision> = [
   { table: 'order_ledger', decision: 'exported', as: 'order_history' },
   { table: 'account_deletion_requests', decision: 'exported', as: 'account_deletion_requests' },
   { table: 'chat_thread_reads', decision: 'exported', as: 'chat_read_markers' },
+  { table: 'event_leave_notes', decision: 'exported', as: 'event_leave_notes' },
   { table: 'comp_grants', decision: 'exported', as: 'comps_given_to_you' },
   { table: 'couple_event_type_notify_signups', decision: 'exported', as: 'notify_me_signups' },
   { table: 'couple_wedding_type_notify_signups', decision: 'exported', as: 'notify_me_signups' },
@@ -169,6 +170,7 @@ export const EXPORT_DECISIONS: ReadonlyArray<ExportDecision> = [
   { table: 'chat_message_reminders', decision: 'excluded', why: 'The subject\'s own "Remind me" timer on one chat message: which message, and when. No content of its own — the message is exported to its SENDER as chat_messages_authored — and a delivered reminder already reached them as a notification (notifications_received). Goes with the account (user_id NOT NULL ON DELETE CASCADE).' },
   { table: 'chat_polls', decision: 'excluded', why: 'The conversation\'s shared poll (a question and its choices), voted on by both sides — not the asker\'s record. asked_by / closed_by only stamp who pressed, the same call as chat_decision_topics. The subject\'s OWN act on a poll is their vote, exported as chat_poll_votes. The erasure clears both stamps.' },
   { table: 'signup_attributions', decision: 'exported', as: 'signup_attribution' },
+  { table: 'signup_sources', decision: 'exported', as: 'signup_source' },
 
   // ── Excluded, with the reason ───────────────────────────────────────────
   {

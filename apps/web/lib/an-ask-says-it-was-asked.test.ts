@@ -16,10 +16,13 @@ test('the words', () => {
   assert.equal(inlineMoreSavedNote('Mobile Bar'), 'Saved to Mobile Bar.', 'a plain Save still says where it went');
 });
 
-test('the card says the ask once Ask for a quote is pressed, and hides Undo; a refused ask puts the save back', () => {
-  const src = stripComments(readFileSync(join(import.meta.dirname, '..', 'app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx'), 'utf8'));
-  assert.match(src, /\{saved\.asked \? inlineMoreAskedNote\(v\.name\) : inlineMoreSavedNote\(label\)\}/);
-  assert.match(src, /\{saved\.undoable && !saved\.asked \? \(/);
-  const ask = src.slice(src.indexOf('const inquireFromMore = async'), src.indexOf('const inquireFromMore = async') + 1600);
-  assert.match(ask, /markAsked\(true\);[\s\S]*contactShortlistVendor[\s\S]*markAsked\(false\);/);
+test('My list says the ask once Ask for a quote is pressed, with no Undo; a refused ask is said, with Try again', () => {
+  // Owner 3 Dec 2026: retire the old bench — the inline "More to compare" card left with it; the ask is My list's
+  // checkout now, and the same rule holds there: it names the ask and never offers an Undo over it.
+  const src = stripComments(readFileSync(join(import.meta.dirname, '..', 'app/dashboard/[eventId]/vendors/_components/my-list.tsx'), 'utf8'));
+  const ask = src.slice(src.indexOf('const ask = () =>'), src.indexOf('if (view.count === 0)'));
+  assert.ok(ask.length > 0, 'the ask handler moved');
+  assert.match(ask, /setToast\(\{ tone: 'ok', words: `Asked \$\{formatCount\(sent\)\} for a quote` \}\)/, 'the ask no longer says it was asked');
+  assert.ok(!/undo/.test(ask), 'an Undo over an ask would remove the pick, not the ask');
+  assert.match(ask, /setToast\(\{ tone: 'bad', words: `Couldn't ask \$\{failed\.join\(', '\)\}\.`, retry: ask \}\)/, 'a refused ask must be said');
 });

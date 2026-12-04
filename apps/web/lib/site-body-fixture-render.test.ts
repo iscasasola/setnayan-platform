@@ -469,6 +469,8 @@ test('(5) it is tooling: no file of the app imports the fixture, the helper or t
     'lib/what-guests-see.test.ts',
     /* 🔁 AND 2026-10-11: the same page drawn for an event with NO date, to read its lines for a hole. A test. */
     'lib/a-dateless-event-prints-no-hole.test.ts',
+    /* …and (1 Dec 2026) the guest's Save the Date read off the real page: cover → countdown → one row of shots. A test. */
+    'lib/the-guests-save-the-date-opens-on-the-cover.test.ts',
     /* …and the page's ONE sign-out, read off the real page for its size, its contrast and its one control. A test. */
     'app/[slug]/_components/the-sign-out-asks-first.test.ts',
     /* …and the same page for "one reply form": no sheet on a guest's page, the sheet on the Maker's canvas. A test. */

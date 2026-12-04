@@ -37,8 +37,8 @@ test('one shownAddress: the Shop hero and My QRs read the same helper (B5-07)', 
 
 test('"Name your shop first" lands on the name, never back on the Shop tab (A5-G4-06)', () => {
   assert.equal(SHOP_NAME_SETUP_HREF, '/vendor-dashboard/profile#name');
+  // `shop/qrs/page.tsx` only forwards to Promote › My QRs now (five tabs, 1 Dec 2026), whose body is checked below.
   for (const f of [
-    'app/vendor-dashboard/shop/qrs/page.tsx',
     'app/vendor-dashboard/shop/promote/_components/promote-body.tsx',
     'app/vendor-dashboard/invite/page.tsx',
   ]) {

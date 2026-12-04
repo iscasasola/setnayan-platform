@@ -27,10 +27,13 @@ export type TableType =
   | 'family_head_14'
   | 'family_head_16'
   | 'sweetheart_2'
-  | 'serpentine';
+  | 'serpentine'
+  // 🟦 Owner 2 Dec 2026 ("Yes, both"), migration 20271374645024: chairs on four sides, 4–12 seats.
+  | 'square';
 
 export type TableShapeHint =
   | 'round'
+  | 'square'
   | 'long_banquet'
   | 'family_head'
   | 'sweetheart'
@@ -45,6 +48,7 @@ export const TABLE_TYPE_CATALOG: ReadonlyArray<{
   { type: 'round_8', label: 'Round (8 seats)', defaultCapacity: 8, shapeHint: 'round' },
   { type: 'round_10', label: 'Round (10 seats)', defaultCapacity: 10, shapeHint: 'round' },
   { type: 'round_12', label: 'Round (12 seats)', defaultCapacity: 12, shapeHint: 'round' },
+  { type: 'square', label: 'Square (8 seats)', defaultCapacity: 8, shapeHint: 'square' },
   { type: 'long_banquet_6', label: 'Long banquet (6 seats)', defaultCapacity: 6, shapeHint: 'long_banquet' },
   { type: 'long_banquet_8', label: 'Long banquet (8 seats)', defaultCapacity: 8, shapeHint: 'long_banquet' },
   { type: 'long_banquet_10', label: 'Long banquet (10 seats)', defaultCapacity: 10, shapeHint: 'long_banquet' },
@@ -54,11 +58,18 @@ export const TABLE_TYPE_CATALOG: ReadonlyArray<{
   { type: 'sweetheart_2', label: 'Sweetheart (2 seats)', defaultCapacity: 2, shapeHint: 'sweetheart' },
   // One quarter-donut wedge, up to 5 seats (≤3 outer · ≤2 inner). Chain + rotate
   // several to build an S / circle / oval (2026-05-09 lock, single-wedge model).
-  { type: 'serpentine', label: 'Serpentine (up to 5 · curved)', defaultCapacity: 5, shapeHint: 'serpentine' },
+  { type: 'serpentine', label: 'Serpentine (curved · grows as you add seats)', defaultCapacity: 5, shapeHint: 'serpentine' },
 ];
 
 export const TABLE_TYPE_LABEL: Record<TableType, string> = Object.fromEntries(
   TABLE_TYPE_CATALOG.map((t) => [t.type, t.label]),
+) as Record<TableType, string>;
+
+/** The shape alone — "Round", "Long banquet" — for a table that is already placed: its own seat count is beside it
+ *  (the stepper, "3/3 seats"), so the type's default "(10 seats)" on a 4-seat table was a second, wrong number
+ *  (walkthrough PR #8695, 3 Dec). The picker's options keep the full label: there it names what a new pick gives. */
+export const TABLE_SHAPE_WORD: Record<TableType, string> = Object.fromEntries(
+  TABLE_TYPE_CATALOG.map((t) => [t.type, t.label.replace(/\s*\(.*\)$/, '')]),
 ) as Record<TableType, string>;
 
 // Real-world footprint WIDTH (metres) of each table type including its ring of
@@ -78,7 +89,27 @@ export const TABLE_FOOTPRINT_M: Record<TableType, number> = {
   family_head_16: 5.8,
   sweetheart_2: 1.6,
   serpentine: 2.4,
+  square: 2.6,
 };
+
+/** 🟦 A square table seats 4 to 12 (the catalogue rule, migration 20271374645024). */
+export const SQUARE_SEATS = { min: 4, max: 12 } as const;
+
+/**
+ * 🟦 How a square table's chairs split over its four sides — evenly, the extras on the top and bottom first, then the
+ * right and left (6 → 2·1·2·1). Returned in ring order, clockwise from the top: [top, right, bottom, left]. ONE rule,
+ * read by the 2D plan (`tableGeometry`) and the 3D room (`chairLocalPositions`), so both draw the same table.
+ */
+export function squareSideCounts(capacity: number): [number, number, number, number] {
+  const n = Math.max(1, Math.round(capacity));
+  const base = Math.floor(n / 4);
+  const extra = n % 4;
+  // extras go to: top, bottom, right, left
+  const top = base + (extra >= 1 ? 1 : 0);
+  const bottom = base + (extra >= 2 ? 1 : 0);
+  const right = base + (extra >= 3 ? 1 : 0);
+  return [top, right, bottom, base];
+}
 
 // Default placement for a table that hasn't been positioned yet — shared by
 // the editor, the PDF export and the day-of map so an un-arranged layout looks
@@ -171,7 +202,42 @@ export type TableGeometry = {
   // express — the serpentine ribbon. Renderers fill + stroke this instead of the
   // hub box when present. Omitted for the simple shapes.
   outline?: SeatSlot[];
+  /** 🪑 The serpentine's centre of curvature (centre-origin px): its outer chairs face away from it, its inner chairs
+   *  towards it. Omitted for the simple shapes. Read by `chairBackDeg`. */
+  curveCentre?: SeatSlot;
 };
+
+/**
+ * 🪑 ONE CHAIR, SEEN FROM ABOVE (the 2 Dec 2026 drawing, `prototypes/seat_plan_simple_2026-12-02`): a 0.42 × 0.38 m
+ * seat with 0.09 m corners, and a 0.42 × 0.1 m back on the side AWAY from the table. In metres, so the 2D plan, the
+ * style pictures and the 3D room (whose chair box is the same 0.42 m, `lib/seating-3d.ts`) read one chair.
+ */
+export const CHAIR_M = { seatW: 0.42, seatD: 0.38, seatR: 0.09, backD: 0.1, backR: 0.05 } as const;
+/** The chair's drawn box, in metres: the seat and its back fit inside it, centred on the chair's spot (`CHAIR_PX`). */
+export const CHAIR_BOX_M = 0.56;
+
+/**
+ * 🪑 Which way a chair's back points, in plan degrees (0 = +x, clockwise in the y-down plan), in the table's own
+ * unrotated frame — add the table's rotation to place it. Round: straight out from the centre. Serpentine: away from
+ * the curve's centre on the outside, towards it on the inside. Every straight-edged table: square to the edge the
+ * chair stands at.
+ */
+export function chairBackDeg(geo: TableGeometry, seat: SeatSlot): number {
+  const deg = (r: number) => (r * 180) / Math.PI;
+  if (geo.hub.shape === 'round') return deg(Math.atan2(seat.y, seat.x));
+  if (geo.curveCentre) {
+    const c = geo.curveCentre;
+    const out = deg(Math.atan2(seat.y - c.y, seat.x - c.x));
+    const r = Math.hypot(seat.x - c.x, seat.y - c.y);
+    // the band's middle radius: a chair inside it sits on the concave side and turns its back to the centre
+    return r < SERP_MID_R ? out + 180 : out;
+  }
+  if (Math.abs(seat.x) > geo.hub.w / 2) return seat.x > 0 ? 0 : 180;
+  return seat.y > 0 ? 90 : -90;
+}
+
+/** The serpentine band's middle radius (between its inner 80 and outer 120), px. */
+const SERP_MID_R = 100;
 
 // Rotate a center-origin point by `deg` (seat-space is y-down, so +deg reads as
 // clockwise on screen). Used by the editor + PDF to orient a table — the key to
@@ -198,6 +264,34 @@ export function effectiveCapacity(capacity: number, removedSeats: number[] | nul
 }
 
 
+/** 🪑 Which side a serpentine's chairs sit on (`event_tables.serpentine_sides`, owner GO 3 Dec 2026): one side, facing
+ *  the room (the default), or both sides, face to face. */
+export type SerpentineSides = 'one' | 'both';
+
+/** A stored side, read safely: anything but 'both' is one side (the column's default). */
+export function parseSerpentineSides(v: unknown): SerpentineSides {
+  return v === 'both' ? 'both' : 'one';
+}
+
+/** One serpentine piece seats up to 5 on one side (the shipped wedge; the drawing's "5 a piece"). */
+export const SERPENTINE_PIECE_SEATS = 5;
+
+/** Seats one serpentine piece holds: 5 on one side, 6 on both (5 outside + 1 inside; the inside curve is short). */
+export function serpentineSeatsPerPiece(sides: SerpentineSides = 'one'): number {
+  return SERPENTINE_PIECE_SEATS + (sides === 'both' ? 1 : 0);
+}
+
+/**
+ * 🪑 HOW ONE SERPENTINE PIECE'S CHAIRS SPLIT, [outer arc, inner arc] (2 Dec 2026 drawing, DECISION_LOG ruling 5). One
+ * side: all on the outer arc, facing the room, up to 5. Both sides (face to face): one chair on the inside of the curve
+ * once the piece has two, the rest outside, up to 5 + 1. ONE rule for the 2D plan, the print and the 3D room.
+ */
+export function serpentineChairSplit(capacity: number, sides: SerpentineSides = 'one'): [number, number] {
+  const cap = Math.max(1, Math.min(serpentineSeatsPerPiece(sides), Math.round(capacity) || 1));
+  const inner = sides === 'both' && cap >= 2 ? 1 : 0;
+  return [cap - inner, inner];
+}
+
 export function tableGeometry(
   shape: TableShapeHint,
   capacity: number,
@@ -206,6 +300,8 @@ export function tableGeometry(
   // junction (mirrors the 3D lab's serpentineChairs even mode). Standalone
   // tables keep the endpoint+inset spread. No effect on non-serpentine shapes.
   even = false,
+  // 🪑 A serpentine's side(s) (`serpentine_sides`); every other shape ignores it.
+  sides: SerpentineSides = 'one',
 ): TableGeometry {
   const n = Math.max(1, capacity);
 
@@ -247,20 +343,11 @@ export function tableGeometry(
     };
   }
 
-  // Serpentine → ONE quarter-donut wedge (2026-05-09 lock). A curved band with
-  // up to 3 chairs on the convex OUTER arc + up to 2 on the concave INNER arc.
-  // Couples chain + rotate several wedges to build an S / circle / oval. Default
-  // fill is outer-first: 1→1+0 · 2→2+0 · 3→2+1 · 4→3+1 · 5→3+2.
+  // Serpentine → ONE 104° curved piece (2026-05-09 lock), up to 5 chairs. 🪑 2 Dec 2026 drawing, ruling (5): the chairs
+  // sit on ONE side, the convex OUTER arc, facing the room (`serpentineChairSplit`). A serpentine of many pieces is one
+  // table that grows a piece every 5 seats (`lib/seat-plan-engine/sets.ts`).
   if (shape === 'serpentine') {
-    const cap = Math.max(1, Math.min(5, n));
-    const FILL: Record<number, [number, number]> = {
-      1: [1, 0],
-      2: [2, 0],
-      3: [2, 1],
-      4: [3, 1],
-      5: [3, 2],
-    };
-    const [outerN, innerN] = FILL[cap]!;
+    const [outerN, innerN] = serpentineChairSplit(n, sides);
 
     const Ri = 80; // inner (concave) radius
     const Ro = 120; // outer (convex) radius
@@ -335,6 +422,27 @@ export function tableGeometry(
       hub: { w: Ro - Ri + 18, h: maxY - minY, radius: 16, shape: 'ribbon' },
       seats: seatsC,
       outline: outlineC,
+      curveCentre: shift({ x: 0, y: 0 }),
+    };
+  }
+
+  // 🟦 Square → chairs on all four sides, spread evenly (`squareSideCounts`), numbered clockwise from the top-left.
+  if (shape === 'square') {
+    const gap = 40;
+    const sides = squareSideCounts(n);
+    const hub = Math.max(56, Math.max(...sides) * gap + 16);
+    const off = hub / 2 + 26;
+    const along = (count: number, i: number) => (count <= 1 ? 0 : -(hub - gap) / 2 + ((hub - gap) / (count - 1)) * i);
+    const seats: SeatSlot[] = [];
+    for (let i = 0; i < sides[0]; i++) seats.push({ x: along(sides[0], i), y: -off });
+    for (let i = 0; i < sides[1]; i++) seats.push({ x: off, y: along(sides[1], i) });
+    for (let i = 0; i < sides[2]; i++) seats.push({ x: -along(sides[2], i), y: off });
+    for (let i = 0; i < sides[3]; i++) seats.push({ x: -off, y: -along(sides[3], i) });
+    const reach = off + CHAIR_PX / 2 + 6;
+    return {
+      box: { w: reach * 2, h: reach * 2 },
+      hub: { w: hub, h: hub, radius: 10, shape: 'rect' },
+      seats,
     };
   }
 

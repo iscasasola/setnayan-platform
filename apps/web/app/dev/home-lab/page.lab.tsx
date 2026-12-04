@@ -8,6 +8,7 @@
  *   ?next=guide|date|guests|invite|papic|ai|plan   which Next card (default: guide)
  *   ?unread=1 (or ?fail=1)           every read failed — said so, with ⟳ Reload (H3)
  *   ?hidden=1                        the budget is not shared with this viewer
+ *   ?pays=none                       💸 money still owed but no payment dated (Walkthrough 5 C5: never "Nothing to settle")
  *   ?proto=1                         the prototype's own figures (Cale & Ice, 72 days, 7 coming…)
  *   ?store=1                         the App Store / Play shell (no Your services row)
  *   ?view=papic                      🎨 the Papic page's TOP BAND instead of Home, in the same
@@ -82,6 +83,10 @@
  *     [&before=1]                    the console as `main` drew it before 22 Oct (no Papic; with &shell=1,
  *                                    main's bar rule too — `/dev/bar-lab`'s `was=1`)
  *     [&shell=1&type=…&needs=…]      the REAL event bar for that type (`/dev/bar-lab`'s gates), phase dayof
+ *   ?sched=untimed|after             📅 Today's schedule fact (3 Dec 2026): no chapter keeps a clock · every one has passed
+ *   ?held=free|plus|pro|ultra|unread ⭐ Today's plan fact (3 Dec 2026): the held plan ("Free Event" with none paid)
+ *   ?photo=1                         🖼 the band on the Event Hub's photo ground (the drawing's frames; the frosted panel over a picture)
+ *   ?logo=1                          🪪 #8696's logo tile beside the names (the couple's initials, dashed — no R2 in a lab)
  *   ?sched=before|week|day|none|unread|off  📅 the Schedule widget (owner 2026-11-01, approved
  *                                    `home_frames_where_you_act_2026-11-01/`): 40 days out (default) · one week out
  *                                    (Release, Countdown at 7) · the day · no chapters yet · its read failed · absent;
@@ -129,6 +134,11 @@ import { cookies } from 'next/headers';
 import type { HomeHubPickRead } from '@/app/dashboard/[eventId]/_components/home-cards/hub-pick-types';
 import { NEED_PRESETS, needsColumns, needsForPreset, readEventNeeds, switchOnRows, type NeedPreset } from '@/lib/event-needs';
 import { DayPapicRow, HomeFirstScreen, PapicCard, YourServices } from '@/app/dashboard/[eventId]/_components/home-first-screen';
+import { LabLogoSheetReadProvider } from '@/app/dashboard/[eventId]/_components/logo-sheet';
+import { logoTileFace } from '@/lib/logo-tile';
+import type { LogoSheetRead } from '@/lib/logo-share-types';
+import { HomeControlBoardColumn } from '@/app/dashboard/[eventId]/_components/home-control-row';
+import { HomePrintsLine } from '@/app/dashboard/[eventId]/_components/home-prints-line';
 import { fixtureControl, fixtureControlEmpty, fixtureControlUnread, fixturePays, fixtureSchedule } from '@/lib/home-control-fixture';
 import { planningProgress } from '@/lib/preparation';
 import { labPlanningList } from '../schedule-lab/lab-planning';
@@ -174,6 +184,9 @@ import { EventTeamPresenceLab } from '@/app/dashboard/[eventId]/_components/even
 import { labOpenMarchCard } from '@/app/dev/details-lab/lab-march-cards';
 import type { HubViewers } from '@/lib/whos-here';
 import { LabGuestsSee } from './lab-guests-see';
+import { routes } from '@/lib/routes';
+import { FREE_EVENT_NAME } from '@/lib/event-plans';
+import { PLAN_NAME } from '@/lib/plan-buy-doors';
 
 /**
  * 👀 `?whos=live|alone|joining|failed|unread|nonames|off|busy` — Home › Who's here (owner 2026-10-29) on fixtures: the
@@ -383,7 +396,7 @@ const LAB_HUB_PICK: HomeHubPickRead = { ok: true, pinned: null, byDate: 'rsvp' }
 export default async function HomeLab({
   searchParams,
 }: {
-  searchParams: Promise<{ stage?: string; photos?: string; bought?: string; v11?: string; proto?: string; next?: string; unread?: string; fail?: string; hidden?: string; store?: string; papic?: string; view?: string; early?: string; shots?: string; needs?: string; apple?: string; live?: string; screen?: string; shell?: string; paid?: string; order?: string; spot?: string; face?: string; before?: string; type?: string; phase?: string; for?: string; one?: string; coord?: string; level?: string; shop?: string; card?: string; cardphase?: string; head?: string; save?: string; challenges?: string; open?: string; need?: string; state?: string; browser?: string; desk?: string; prints?: string; settings?: string; row?: string; date?: string; nodate?: string; picked?: string; as?: string; asked?: string; person?: string; whos?: string; chapter?: string; sched?: string; plan?: string; times?: string; schedule?: string; moved?: string; page?: string; empty?: string; tomorrow?: string; es?: string; hubvis?: string }>;
+  searchParams: Promise<{ stage?: string; photos?: string; bought?: string; v11?: string; proto?: string; next?: string; unread?: string; fail?: string; hidden?: string; store?: string; papic?: string; view?: string; early?: string; shots?: string; needs?: string; apple?: string; live?: string; screen?: string; shell?: string; paid?: string; order?: string; spot?: string; face?: string; before?: string; type?: string; phase?: string; for?: string; one?: string; coord?: string; level?: string; shop?: string; card?: string; cardphase?: string; head?: string; save?: string; challenges?: string; open?: string; need?: string; state?: string; browser?: string; desk?: string; prints?: string; settings?: string; row?: string; date?: string; nodate?: string; picked?: string; as?: string; asked?: string; person?: string; whos?: string; chapter?: string; sched?: string; plan?: string; times?: string; schedule?: string; moved?: string; page?: string; empty?: string; tomorrow?: string; es?: string; done?: string; isday?: string; board?: string; hubvis?: string; pays?: string; held?: string; photo?: string; logo?: string }>;
 }) {
   if (process.env.NODE_ENV === 'production') notFound();
   const q = await searchParams;
@@ -422,7 +435,7 @@ export default async function HomeLab({
   const dayOf = (v: string | undefined) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
   const pickedDay = dayOf(q.picked) ?? (q.nodate === '1' ? dayOf((await cookies()).get('lab_home_date')?.value) : null);
   const labDated = pickedDay
-    ? homeFacts({ eventDate: pickedDay, precision: 'day', timezone: null, guests: { stats: LAB_NO_GUEST_STATS, measured: false }, money: 'hidden' })
+    ? homeFacts({ eventDate: pickedDay, precision: 'day', timezone: null, guests: { stats: LAB_NO_GUEST_STATS, measured: false, noReply: 0, coming: 0 }, money: 'hidden' })
     : null;
   const labDate: { cover: Partial<typeof F>; countdown: { value: string; label: string; days: number | null; hasDate: boolean; long: string; placeLine: string } } | null = pickedDay && labDated
     ? {
@@ -489,6 +502,11 @@ export default async function HomeLab({
     eventDate: papicEventDate,
     papicOn: true,
   });
+  /** ✓ What the lab's event finished today (`&done=1`) — the page reads these off the stamped columns. */
+  const LAB_DONE = [
+    { key: 'done:pay:lab-1', title: 'Pay DJ Indak', line: 'Paid · Done' },
+    { key: 'done:task:lab-2', title: 'Send the save-the-date', line: 'Done' },
+  ];
   /* The prototype's ladder seed — for the lab's sheet only; the app reads the catalog. */
   const LAB_SIZES = [
     { serviceCode: 'LAB_100', points: 100, pricePhp: 70, discountPercent: 30 },
@@ -681,11 +699,32 @@ export default async function HomeLab({
         ? ('unread' as const)
         : q.sched === 'none'
           ? { chapters: 0, now: [], next: [], then: [], toApprove: 0, needYou: 0, oweTimes: 0, pro: false }
+          : /* 📅 Today's schedule fact (3 Dec 2026): `untimed` — no chapter keeps a clock yet · `after` — every chapter has passed. */
+            q.sched === 'untimed'
+            ? { chapters: 2, untimed: 2, now: [], next: [], then: [], toApprove: 0, needYou: 0, oweTimes: 0, pro: false }
+            : q.sched === 'after'
+              ? { chapters: 7, untimed: 0, now: [], next: [], then: [], toApprove: 0, needYou: 0, oweTimes: 0, pro: false }
           : q.times === '1'
             ? // 🕕 `&times=1`: a supplier set their own times (owner 16 Nov) — the line in this card.
               { ...fixtureSchedule(schedPhase, q.plan === 'pro'), timesSet: { shop: 'Lumière Studio', words: 'Crew call 11:00 AM · arrives 12:00 PM · done 10:00 PM' } }
             : fixtureSchedule(schedPhase, q.plan === 'pro');
   const weekOut = schedPhase === 'week' && labSchedule !== null && labSchedule !== 'unread';
+  /* 🍎 The iPhone app's Apple rows (`?store=1&apple=1[&live=on]`): Today draws them, and so does the board below. */
+  const labApple =
+              q.store === '1' && q.apple === '1'
+                ? {
+                    papic: { status: papicNow.status, buy: true, open: null },
+                    liveWatch:
+                      q.live === 'on'
+                        ? {
+                            status: liveWatchHomeStatus({ active: true, owned: true, where: q.bought === 'web' ? 'web' : q.bought === 'app' ? 'app' : null }),
+                            owned: true,
+                            askReady: false,
+                            goLive: q.v11 === '1' ? `/panood/control/${E}` : null,
+                          }
+                        : { status: 'Not on yet · one camera included', owned: false, askReady: true },
+                  }
+                : null;
   /* 👻 `?empty=1` — THE EMPTY LOOK (Build 5 Lane H): a new event, every read answered and empty — each widget's honest
      face with its greyed Example under it (`fixtureControlEmpty`, the same fixture the guard renders). */
   const labControl = q.empty === '1' ? fixtureControlEmpty(E) : (unread ? fixtureControlUnread : fixtureControl)(E, {
@@ -697,7 +736,7 @@ export default async function HomeLab({
       ? { value: '7', label: 'days to go', days: 7, hasDate: true, long: 'Saturday, December 12, 2026', short: 'Sat 12 Dec', placeLine: 'Tagaytay' }
       : { value: days.value, label: days.label, days: F.days ?? null, hasDate: days.value !== '—', long: 'Saturday, December 12, 2026', short: days.value !== '—' ? 'Sat 12 Dec' : null, placeLine: 'Tagaytay' },
     ...(labNeeds?.guestList === false ? { guests: null } : unread ? {} : { guests: { coming: F.coming, noReply: F.noReply, toInvite: 35, declined: 4, total: 131 } }),
-    ...(q.hidden === '1' ? { budget: null } : unread ? {} : { budget: { paidPhp: F.paid, owingPhp: F.owing, pays: fixturePays() } }),
+    ...(q.hidden === '1' ? { budget: null } : unread ? {} : { budget: { paidPhp: F.paid, owingPhp: F.owing, pays: q.pays === 'none' ? [] : fixturePays() } }),
     /* ✅ To do (owner 2026-11-01, "Checklist merges into Planning Stage"): the SAME fixture list `/dev/schedule-lab?view=
        preparation` draws, counted by the SAME rule (`planningProgress`) — so the tile here and the list there agree. */
     ...(unread ? {} : { checklist: labTodoFacts() }),
@@ -716,6 +755,9 @@ export default async function HomeLab({
       labControl.suppliers = { ...labControl.suppliers, inspiration: refused ? 'unread' : { photos: 24, parts: 6 } };
     }
   }
+  /* 🪪 `&logo=1|none` — the cover band's logo tile and its "Your logo" sheet (owner 3 Dec 2026), the sheet read from
+     the lab's fixture (`LabLogoSheetReadProvider`), so Change your logo · Upload your own can be looked at with no database. */
+  const labLogo = q.logo === '1' || q.logo === 'none' ? q.logo : null;
   const home = (
     /* The EVENT LAYOUT's own gutter (`app/dashboard/[eventId]/layout.tsx` — px-4 · sm:px-6 · lg:px-8, pt-3 ·
        sm:pt-6): the cover band cancels exactly that gutter to run edge to edge, so a lab that pads by less draws
@@ -730,8 +772,7 @@ export default async function HomeLab({
     <div className="mx-auto min-h-screen w-full bg-page px-4 pb-6 pt-3 sm:px-6 sm:pt-6 lg:px-8">
       <HomeFirstScreen
         eventId={E}
-        /* ✨ The Memories line (Home redraw 2026-11-02) — the lab's words; the page words it from its own reads. */
-        memories={q.sched === 'day' ? '12 photos so far · filling now' : 'Fills on the day · photos, reels and your Thank-you video'}
+        logo={labLogo ? logoTileFace({ display_name: F.name, monogram_custom_svg: labLogo === '1' ? LAB_EVENT_MARK : null, logo_wanted: true }) : null}
         /* ☀ The asks are rows of the ONE list under the card (owner 20 Nov 2026, Event Today, Focus shape):
            (`&level=` retired 2026-11-21 with Limited · Full) · `&tomorrow=1` — a row put off to tomorrow. */
         todayList={{
@@ -745,7 +786,14 @@ export default async function HomeLab({
           }),
           putOffs: q.tomorrow === '1' ? [{ task_key: 'ask:coordinator:lab-seat', until_day: '2999-01-01' }] : [],
           todayIso: manilaToday(),
+          /* ✓ `&done=1` — two rows finished today, greyed at the end (answer 7, 1 Dec 2026); `&done=unread` — the read
+             failed and the list says so. */
+          done: q.done === 'unread' ? null : q.done === '1' ? LAB_DONE : [],
         }}
+        /* 📅 `&isday=1` — the event day itself: Go live and Open the video booth are rows (answer 5, 1 Dec 2026). */
+        isDay={q.isday === '1'}
+        /* 🍎 `?store=1&apple=1[&live=on]` — the iPhone app's Apple rows on Today, as the page draws them (owner's phone, 2 Dec 2026). */
+        apple={labApple ?? undefined}
         /* ⚙ Event Settings on the cover — its rows drawn on the lab's fixture (`lab-event-settings.tsx`), no database. */
         /* `&as=helper|coordinator` — 🪪 a helper's ⚙ (owner 2026-10-31): the same sheet, "Your access" alone, read-only. */
         eventSettings={labAs === null}
@@ -767,40 +815,16 @@ export default async function HomeLab({
           name: F.name,
           ...(labForWho ? { forWho: labForWho } : {}),
         }}
+        ground={q.photo === '1' ? { kind: 'image', src: '/event-types/wedding.webp', ink: 'rgb(251 250 247)', scrim: 'rgba(20,14,10,.62)' } : null}
         next={next}
         control={labControl}
+        /* ⭐ The plan fact (3 Dec 2026): `&held=free|plus|pro|ultra|unread` — the held plan as the one reader names it
+           (default Event Pro); `?store=1` without `&apple=1` — the app where Apple does not sell: said, no door. */
+        plan={{
+          held: q.held === 'unread' || unread ? null : labHeldPlan(q.held),
+          href: q.store === '1' && !labApple ? null : routes.dashboard.eventServices(E),
+        }}
         needs={labNeeds ? { ...labNeeds, switchOn: switchOnRows(labNeeds, { marketplace: true }) } : null}
-        papicLeft={papicNow.count}
-        /* 🛒 The door on Today (Event services, v4 frame 12) — the lab's words; the page reads the plan (`readEventPlanHeld`). */
-        eventServices={q.es === 'pro' ? 'Event Pro · 860 photos left' : 'Free plan · 150 photos left'}
-        papicSizes={LAB_SIZES}
-        hubPick={unread ? { ok: false, reason: 'unread' } : LAB_HUB_PICK}
-        /* 🖨 The Prints line (R8) — the couple's, where the event needs its Event Hub details; `&prints=0` drops it. */
-        prints={q.prints !== '0' && (labNeeds ? labNeeds.hubDetails : true)}
-        /* 📷 `?card=1` — the couple's Papic card is in Memories since 2026-11-08: Today draws no Papic row, and the lab
-           draws the card under the screen, as Memories' keepsake row hands it on (`PapicCard`). */
-        papicInMemories={q.card === '1'}
-        whosHere={q.whos ? labWhosHere(E, q.whos) : null}
-        apple={
-          q.store === '1' && q.apple === '1'
-            ? {
-                papic: { status: papicNow.status, buy: true, open: null },
-                liveWatch:
-                  q.live === 'on'
-                    ? {
-                        status: liveWatchHomeStatus({
-                          active: true,
-                          owned: true,
-                          where: q.bought === 'web' ? 'web' : q.bought === 'app' ? 'app' : null,
-                        }),
-                        owned: true,
-                        askReady: false,
-                        goLive: q.v11 === '1' ? `/panood/control/${E}` : null,
-                      }
-                    : { status: 'Not on yet · one camera included', owned: false, askReady: true },
-              }
-            : null
-        }
         services={homeServices({
           next: next.kind,
           storeShell: q.store === '1',
@@ -816,6 +840,34 @@ export default async function HomeLab({
           paid: q.store === '1' ? null : labPaid(q.paid, E),
         })}
       />
+      {/* 🚚 `&board=1` — WHAT LEFT TODAY (owner 1 Dec 2026, simpler event dashboard): the board's parts, drawn under
+          the screen on the same fixtures so they can still be looked at — the Hub's Tools mount the services, Prints and
+          Event services; Guests · Budget · Schedule · Suppliers · Event Hub live on their own tabs. Lab only. */}
+      {q.board === '1' ? (
+        <section aria-label="Moved off Today" className="mt-6 flex flex-col gap-3" data-lab-moved-off-today="">
+          <p className="hc-k2"><span className="hc-k2-name">Moved off Today</span><em>Hub › Tools and the tabs</em></p>
+          <HomeControlBoardColumn input={labControl} side="middle" hubPick={unread ? { ok: false, reason: 'unread' } : LAB_HUB_PICK} />
+          <HomeControlBoardColumn input={labControl} side="right" hubPick={unread ? { ok: false, reason: 'unread' } : LAB_HUB_PICK} />
+          {q.whos ? labWhosHere(E, q.whos) : null}
+          {q.prints !== '0' ? <HomePrintsLine eventId={E} /> : null}
+          <YourServices
+            eventId={E}
+            services={homeServices({
+              next: next.kind,
+              storeShell: q.store === '1',
+              papic: papicNow.status,
+              papicDoors: { glance: papicNow, line: papicNow.line, buy: papicNow.buy },
+              ai: aiStatus(unread ? null : false),
+              eventId: E,
+              paid: q.store === '1' ? null : labPaid(q.paid, E),
+            }).filter((x) => x.key !== 'hub' && !(q.card === '1' && x.key === 'papic'))}
+            papicLeft={papicNow.count}
+            papicSizes={LAB_SIZES}
+            eventServices={q.es === 'pro' ? 'Event Pro · 860 photos left' : 'Free plan · 150 photos left'}
+            apple={labApple}
+          />
+        </section>
+      ) : null}
       {/* 📷 MEMORIES' SEAT — the card Memories draws under its keepsake row (2026-11-08), drawn here on fixtures. */}
       {q.card === '1' ? (
         <section aria-label="Memories" className="mt-6 grid gap-3" data-lab-memories-papic="">
@@ -828,13 +880,14 @@ export default async function HomeLab({
     </>
   );
   /* `&spot=1` — 👋 the host spotlight's first run over this Home: the once-only welcome, then the shipped steps. */
+  const homeLogo = labLogo ? <LabLogoSheetReadProvider read={labLogoRead(labLogo === '1', F.name)}>{home}</LabLogoSheetReadProvider> : home;
   const lit = q.spot === '1' ? (
     <>
-      {home}
+      {homeLogo}
       {TOURS.host_spotlight_v1.spotlight ? <LabSpotlight name="Isabel" script={TOURS.host_spotlight_v1.spotlight} /> : null}
     </>
   ) : (
-    home
+    homeLogo
   );
   /* `&shell=1` — the REAL One Shell (rail + bar, `boundary="tab"`); the Home draws the layout's gutter itself. */
   /* The REAL event bar (`labEventBar` — five tabs since 23 Oct 2026, Memories after Hub), Home lit. */
@@ -845,6 +898,32 @@ export default async function HomeLab({
   ) : (
     lit
   );
+}
+
+/* 🪪 The couple's logo on the lab event — a ring and a diamond, drawn as plain shapes so it can be made into a file. */
+const LAB_EVENT_MARK =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path fill-rule="evenodd" d="M50 6a44 44 0 1 0 0.01 0ZM50 13a37 37 0 1 1-0.01 0Z" fill="rgb(140 105 50)"/><path d="M50 26 74 50 50 74 26 50Z" fill="rgb(44 42 41)"/></svg>';
+
+function labLogoRead(withLogo: boolean, names: string): LogoSheetRead {
+  return {
+    status: 'ok',
+    slug: 'lab-event',
+    names,
+    dateLabel: 'Dec 18, 2026',
+    mark: withLogo ? LAB_EVENT_MARK : null,
+    fileable: withLogo,
+    eventColour: null,
+    fallbackInk: 'rgb(44 42 41)',
+    draftDiffers: false,
+    chats: {
+      status: 'ok',
+      rows: [
+        { threadId: 'lab-t1', name: 'Bloom & Vine Florals', initials: 'BV', category: 'Florist', booked: true },
+        { threadId: 'lab-t2', name: 'Casa Lumen Photo', initials: 'CL', category: 'Photographer', booked: false },
+      ],
+    },
+    manual: { status: 'ok', rows: [] },
+  };
 }
 
 /* 🏷 "For <name>" fixtures (prototype for_tag_on_event_cards_2026-10-22.html): the shop's round
@@ -912,4 +991,11 @@ function LabBoard({ tagged, one }: { tagged: boolean; one: boolean }) {
       </CollectionGrid>
     </div>
   );
+}
+
+/** ⭐ The plan the lab's event holds (`?held=`), named as `readEventPlanHeld` names it — "Free Event" with none paid. */
+function labHeldPlan(held: string | undefined): { key: string; name: string } {
+  if (held === 'free') return { key: 'free', name: FREE_EVENT_NAME };
+  if (held === 'plus' || held === 'ultra') return { key: held, name: PLAN_NAME[held] };
+  return { key: 'pro', name: PLAN_NAME.pro };
 }

@@ -79,8 +79,11 @@ import { ShellBoundaryProvider, type ShellBoundary } from '@/app/_components/she
 import { useOneOpen } from '@/lib/one-open';
 import { POLICY_LINKS } from '@/lib/policy-links';
 import type { Door } from '@/lib/doors';
-import { HOME_HREF } from '@/lib/home-segments';
-import { unihomeHref } from '@/lib/unihome';
+import dynamic from 'next/dynamic';
+import type { AccountSubRows, AccountTabLabels } from './account-rail-tabs';
+/* ⚡ Only My Home draws the account tabs; loaded on its own so the event and shop layouts' first load does not carry
+   them (the Maker's ceiling, `scripts/check-maker-js-budget.mjs`, 2 Dec 2026). Server-rendered, so no flash. */
+const AccountRailTabsLive = dynamic(() => import('./account-rail-tabs').then((m) => m.AccountRailTabsLive));
 import { RailHomeCreate } from './rail-home-create';
 import type { EventMenuIconName } from '@/lib/customer-menu';
 /*
@@ -113,7 +116,6 @@ import {
   ArrowLeft,
   Blocks,
   ClipboardCheck,
-  House,
   LayoutGrid,
   Search,
   Store,
@@ -358,7 +360,9 @@ export type RailNavLabels = Record<string, { label: string }>;
  * The mobile navs already read these slots; the rail now reads the same ones.
  */
 const RAIL_SLOT = {
-  events: 'customer.account.events',
+  // 2 Dec 2026: the slots of the account bar's own tabs (`ACCOUNT_TAB_SLOTS`, lib/account-bar-items.ts) — the rail's
+  // People and Memories rows read the same words the bar does. `events` left with the Home row's old name.
+  people: 'customer.account.people',
   alaala: 'customer.account.library',
   // `year` is GONE with its rail row and its registry slot (owner 2026-08-21).
   // Leaving the key would point at a slot that no longer exists, so `slotLabel`
@@ -525,6 +529,13 @@ type Props = {
    */
   homePath?: string;
   /**
+   * 🙋 People waiting on you — the People row's mark, the SAME number the account bar's People tab carries
+   * (`asking`, read once by the account layouts). null/absent = not read here: no mark, as on the bar.
+   */
+  accountAsking?: number | null;
+  /** 🧭 The account tabs' one level more (`lib/rail-sub-rows.ts`), read by the account layout — under the open tab only. */
+  accountSubRows?: AccountSubRows;
+  /**
    * The search control. Left out: SIGNED IN draws no box (2026-10-22, "One
    * thumb row"); signed out draws the front door's marketplace GET form — the
    * one rule in `topBarSearch` (`shell-page-search.ts`), so a mount that
@@ -605,16 +616,6 @@ type Props = {
   door?: { door: Door; signInHref: string } | null;
 };
 
-/** A count that failed to load says so. It NEVER says 0, and it never invents
- *  a failure for a number nobody asked for. */
-function Count({ value }: { value?: number | null }) {
-  if (value === undefined) return null;
-  if (value === null) {
-    return <span className="fd-ct fd-unknown">couldn&rsquo;t load</span>;
-  }
-  return <span className="fd-ct fd-mono">{value}</span>;
-}
-
 /**
  * The rail's icon slot — ONE component, so a row cannot pick its own size.
  *
@@ -680,6 +681,8 @@ export function FrontDoorShell({
   pinnedBar,
   door = null,
   homePath = '/dashboard',
+  accountAsking = null,
+  accountSubRows,
 }: Props) {
   const [railOpen, setRailOpen] = useState(false);
   /*
@@ -961,6 +964,8 @@ export function FrontDoorShell({
    */
   const slotLabel = (slot: string, fallback: string) =>
     (inApp && navLabels?.[slot]?.label) || fallback;
+  /** The account tabs' words, renamed in the registry or not — the bar reads the same two slots (`ACCOUNT_TAB_SLOTS`). */
+  const accountTabWords: AccountTabLabels = { people: slotLabel(RAIL_SLOT.people, 'People'), memories: slotLabel(RAIL_SLOT.alaala, 'Memories') };
 
   /*
     SIGNING IN DOES NOT LEAVE THIS PAGE (Redesign Session 6, "the seam").
@@ -1454,38 +1459,22 @@ export function FrontDoorShell({
               rail draws no Discover row of its own; signed out, the Discover row below is the front door, unchanged.
               Shop is a door for everyone: an owner's quick view, everyone else's "Create your own shop". The doors light
               nothing on their own (the rail reads the PATH only — see the fixed-id note above); Home is the lit row.
+              ↪ AMENDED 2 Dec 2026 (MY HOME SIMPLER, below): Events and Shop left; Discover is its own door again.
               ➕ On Home the rail's top carries "Create an event" (the phone's floating button, on a computer). */}
           {account.signedIn ? (
             <>
               {pathname === homePath ? <RailHomeCreate /> : null}
-              <Link href={HOME_HREF} {...rowProps('events')} data-home-row="">
-                <RailIcon as={House} />
-                <span className="fd-label-text">Home</span>
-                <span className="fd-icon-caption">Home</span>
-              </Link>
-              <div data-home-doors="">
-                <Link href={unihomeHref('events')} className="fd-row fd-hsub" data-home-door="events">
-                  <span className="fd-label-text">{slotLabel(RAIL_SLOT.events, 'Events')}</span>
-                  <Count value={account.eventCount} />
-                </Link>
-                <Link href={unihomeHref('shop')} className="fd-row fd-hsub" data-home-door="shop">
-                  <span className="fd-label-text">Shop</span>
-                </Link>
-                <Link href={unihomeHref('people')} className="fd-row fd-hsub" data-home-door="people">
-                  <span className="fd-label-text">People</span>
-                </Link>
-                <Link href={unihomeHref('memories')} className="fd-row fd-hsub" data-home-door="memories">
-                  <span className="fd-label-text">{slotLabel(RAIL_SLOT.alaala, 'Memories')}</span>
-                  <Count value={account.alaalaCount} />
-                </Link>
-                <Link href={unihomeHref('discover')} className="fd-row fd-hsub" data-home-door="discover">
-                  <span className="fd-label-text">Discover</span>
-                </Link>
-              </div>
+              {/* 🧭 THE RAIL IS THE BAR (owner 2 Dec 2026: *"when I went to tablet mode or desktop view, the sidebars did
+                  not update like how we updated the bottom navigation bars"*). The four rows ARE the account bar's four —
+                  the same list (`accountBarItems`, lib/account-bar-items.ts), so the same order, words, icons, People's
+                  "asking you" mark and lit row. They replace the 2 Dec "Home + three small doors" (MY HOME SIMPLER
+                  frame 9), which carried no icon, no mark and never lit People or Memories. Where `/` does not open,
+                  the bar has no Discover tab and neither does this (`accountBarTabs`). 🔒 lib/every-rail-is-its-bar.test.ts */}
+              <AccountRailTabsLive asking={accountAsking} pathname={pathname} labels={accountTabWords} subRows={accountSubRows} />
             </>
           ) : (
           /* 🧭 Signed out, the Discover row is Discover's own door, `DISCOVER_HREF` (23 Nov 2026). Signed in there is no
-             row: Discover is Home's last section, `unihomeHref('discover')` above (UNIHOME v5, owner-approved 23 Nov). */
+             row: Discover is the last small door under Home above (MY HOME SIMPLER, 2 Dec 2026). */
           <Link href={DISCOVER_HREF} {...rowProps('home')}>
             <RailIcon as={Telescope} />
             <span className="fd-label-text">Discover</span>

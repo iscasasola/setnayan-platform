@@ -24,6 +24,9 @@
  * 🔒 app/_components/nav/every-tab-keeps-its-last-view.test.ts
  */
 
+import { bottomNavItemMatches } from './match-path';
+import type { BottomNavItem } from './types';
+
 export type TabStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 export type TabView = { href: string; y: number };
 
@@ -36,9 +39,47 @@ export const TWIN_TAP_MS = 300;
 /** Only this app's own paths are ever followed — never `//host` or a full URL. */
 const ownPath = (href: unknown): href is string => typeof href === 'string' && href.startsWith('/') && !href.startsWith('//');
 
-/** Keep where you are in the tab you are on (`tab` = the tab's own address). */
-export function saveTabView(store: TabStore, tab: string, view: TabView): void {
+/**
+ * 🧭 A tab keeps and opens ONLY its own pages (2 Dec 2026, live fault: inside an event, Suppliers opened the supplier
+ * dashboard). The kept view is written from `window.location`, which can already hold the NEXT page while the old bar
+ * is still mounted (a scroll fired mid-navigation), so a tab could keep another area's address and reopen it on the
+ * next tap. A view the tab does not light by the bar's own rule (`bottomNavItemMatches`) is never kept or followed.
+ * 🔒 app/_components/nav/a-tab-keeps-only-its-own-pages.test.ts
+ */
+export function tabOwnsView(
+  href: string,
+  item: Pick<BottomNavItem, 'href' | 'activeMatch' | 'activeMatchExact' | 'activeMatchAlsoExact'> | null | undefined,
+): boolean {
+  if (!item || !ownPath(href)) return false;
+  const path = href.split(/[?#]/)[0]!;
+  // The tab's own address and what sits under it are its own too — My Home's tabs share `/dashboard` and light by
+  // `?seg=`, which the path rule alone cannot see from another tab.
+  const door = item.href.split(/[?#]/)[0]!;
+  return bottomNavItemMatches(path, item) || path === door || path.startsWith(`${door}/`);
+}
+
+/** Whether `href` sits under one of a tab's `forgets` prefixes (pure; a prefix matches itself or `prefix/…`). */
+export function tabForgets(href: string, forgets: readonly string[] | undefined): boolean {
+  if (!forgets || forgets.length === 0) return false;
+  const path = href.split(/[?#]/)[0]!;
+  const query = href.split('#')[0]!.split('?')[1] ?? '';
+  return forgets.some((p) =>
+    // 🔁 An entry ending in `?` forgets that ONE page only while it carries a query — the Hub keeps `/launch` (and
+    // its scroll) but never a Maker tool address like `/launch?tool=details&item=background` (F2, 1 Dec 2026).
+    p.endsWith('?') ? path === p.slice(0, -1) && query !== '' : path === p || path.startsWith(`${p}/`),
+  );
+}
+
+/**
+ * Keep where you are in the tab you are on (`tab` = the tab's own address). A page the tab `forgets` (Walkthrough 5 C2:
+ * the event Today's service pages) is never kept — and drops what was kept, so the tab opens its own first screen.
+ */
+export function saveTabView(store: TabStore, tab: string, view: TabView, forgets?: readonly string[]): void {
   if (!ownPath(view.href)) return;
+  if (tabForgets(view.href, forgets)) {
+    store.removeItem(viewKey(tab));
+    return;
+  }
   store.setItem(viewKey(tab), JSON.stringify({ href: view.href, y: Math.max(0, Math.round(view.y)) }));
 }
 

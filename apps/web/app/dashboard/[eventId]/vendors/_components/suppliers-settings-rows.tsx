@@ -23,6 +23,7 @@ import { updatePaxSettings } from '../../actions';
 import { setVendorCapturesHiddenHere } from '../../studio/papic/vendor-visibility-actions';
 import { SUPPLIERS_SETTINGS_CLUSTERS, type SuppliersSettingsView } from '@/lib/suppliers-settings';
 import { budgetPageHref } from '@/lib/pillar-parts';
+import { goToBuildTab } from '@/lib/budget-build';
 
 const COULD_NOT_READ = 'We couldn’t read it just now.';
 
@@ -31,14 +32,36 @@ const COSTS_OPTIONS = [
   { key: 'final_only', label: 'Final only', hint: 'Hold at the base; see the adjustment once at finalization.' },
 ] as const;
 
-export function SuppliersSettingsRows({ eventId, view }: { eventId: string; view: SuppliersSettingsView }) {
+export function SuppliersSettingsRows({
+  eventId,
+  view,
+  buildLine = null,
+}: {
+  eventId: string;
+  view: SuppliersSettingsView;
+  /**
+   * 🧱 BUILD MOVES INTO ⚙ (owner 1 Dec 2026, drawing `event_dashboard_simpler_2026-12-01` S2): "Plan and compare builds"
+   * opens the shipped Build (This build · New build · Help me choose · Save · Compare builds), unchanged. Its line is the
+   * build's own tally, worded by the page. Null → the row is not drawn (a lab, the flag-off bench, which has no Build).
+   */
+  buildLine?: string | null;
+}) {
   return (
     <div className="px-4 pb-6" data-suppliers-settings="">
       <FormRows data="suppliers-settings">
-        <ClusterHead name={SUPPLIERS_SETTINGS_CLUSTERS[0]} first />
+        {buildLine !== null ? (
+          <>
+            <ClusterHead name={SUPPLIERS_SETTINGS_CLUSTERS[0]} first />
+            <FormRow data="builds" name="Plan and compare builds" line={buildLine} attrs={{ 'data-builds-row': '' }}>
+              {/* The shell hears the bus, swaps to Build and closes this sheet (`services-takeover.tsx`). */}
+              <ActionButton tone="neutral" icon={ChevronRight} label="Open" name="Open your builds" onClick={() => goToBuildTab('build')} />
+            </FormRow>
+          </>
+        ) : null}
+        <ClusterHead name={SUPPLIERS_SETTINGS_CLUSTERS[1]} first={buildLine === null} />
         <CostsRow eventId={eventId} costs={view.costs} />
 
-        <ClusterHead name={SUPPLIERS_SETTINGS_CLUSTERS[1]} />
+        <ClusterHead name={SUPPLIERS_SETTINGS_CLUSTERS[2]} />
         {view.payments === null ? (
           <FormRow data="supplier-payments" name="Supplier payments" attrs={{ 'data-setup-row': 'supplier-payments' }} problem={COULD_NOT_READ} />
         ) : (
@@ -63,7 +86,7 @@ export function SuppliersSettingsRows({ eventId, view }: { eventId: string; view
 
         {view.photos === null && view.photosRead ? null : (
           <>
-            <ClusterHead name={SUPPLIERS_SETTINGS_CLUSTERS[2]} />
+            <ClusterHead name={SUPPLIERS_SETTINGS_CLUSTERS[3]} />
             {view.photos === null ? (
               <FormRow data="supplier-photos" name="Their photos in your Memories" attrs={{ 'data-setup-row': 'supplier-photos' }} problem={COULD_NOT_READ} />
             ) : view.photos.length === 0 ? (

@@ -23,10 +23,11 @@ test('events: one album per event, newest first, titled by its booking', () => {
   assert.equal(out[1]!.href, '/x/a');
 });
 
-test('events: an opened album draws at most ALBUM_OPEN_MAX; the rest is "+N"', () => {
+test('events: an opened album draws every photo it holds — no cap, no "+N" (long-press select answer 8)', () => {
+  assert.equal(ALBUM_OPEN_MAX, Number.POSITIVE_INFINITY);
   const rows = Array.from({ length: 30 }, (_, i) => ({ eventId: 'a', url: `u${i}`, createdAt: `2026-01-01T00:00:${String(i).padStart(2, '0')}Z` }));
   const [a] = eventAlbums(rows, [], { thisYear: 2026, albumHref: null });
-  assert.equal(a!.urls.length, ALBUM_OPEN_MAX);
+  assert.equal(a!.urls.length, 30);
   assert.equal(a!.total, 30);
   assert.equal(a!.href, null);
 });

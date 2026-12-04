@@ -8,7 +8,7 @@ import type { BookingGroupRead } from '@/lib/their-event.server';
  * GUESTS (the booking's ONE group, from `supplier_booking_group`). A refused read (`group === null`) is said, never an
  * empty group. Drawn by `their-event/[part]/page.tsx` and the lab.
  */
-type Pax = { invited: number; attending: number; maybe: number; pending: number; declined: number };
+type Pax = { invited: number; attending: number; maybe: number; pending: number; declined: number; to_invite?: number };
 
 export function NumbersPart({ pax, group }: { pax: Pax; group: BookingGroupRead }) {
   // A6-57: the group's number is the reader's `counted` (the one guest rule, without the declined), never the row count.
@@ -22,7 +22,12 @@ export function NumbersPart({ pax, group }: { pax: Pax; group: BookingGroupRead 
           <div><dt className="text-ink/60">Coming</dt><dd className="text-[17px] text-ink">{formatCount(pax.attending)}</dd></div>
           <div><dt className="text-ink/60">Maybe</dt><dd className="text-[17px] text-ink">{formatCount(pax.maybe)}</dd></div>
           <div><dt className="text-ink/60">No reply</dt><dd className="text-[17px] text-ink">{formatCount(pax.pending)}</dd></div>
-          {/* A6-B19: the sheet adds up — Coming + Maybe + No reply + Can't come = Invited. */}
+          {/* "No reply" is invited guests only (owner 2026-12-02); the guests still to invite are their own row, so the
+              sheet still adds up — Coming + Maybe + No reply + To invite + Can't come = Invited. */}
+          {pax.to_invite ? (
+            <div data-pax-to-invite=""><dt className="text-ink/60">To invite</dt><dd className="text-[17px] text-ink">{formatCount(pax.to_invite)}</dd></div>
+          ) : null}
+          {/* A6-B19: the sheet adds up. */}
           <div data-pax-declined=""><dt className="text-ink/60">Can’t come</dt><dd className="text-[17px] text-ink">{formatCount(pax.declined)}</dd></div>
         </dl>
         {group === null ? (

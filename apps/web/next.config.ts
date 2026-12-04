@@ -239,7 +239,11 @@ const CSP_REPORT_ONLY = [
   // the r2.dev host. A future custom domain would still be an ADD, not a swap,
   // because the dev URL is currently the ONLY public path to the bucket —
   // disabling it before a custom domain is Active blacks out 1.11 GB of media.
-  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://*.r2.cloudflarestorage.com https://media.setnayan.com https://pub-37d64fe618584c2981a88610a55dd439.r2.dev https://*.vercel-insights.com https://cdn.jsdelivr.net https://storage.googleapis.com ipc: http://ipc.localhost",
+  // 💳 2026-12-01 (owner, DECISION_LOG 723109bc): Maya Vault tokenises a supplier's card IN THE BROWSER, straight at
+  // Maya (its rule: "Card tokenization… MUST be client-side"), so the number never reaches our server. Both of Maya's
+  // payment hosts (sandbox and live) — `MAYA_VAULT_BROWSER_HOSTS` in lib/maya-vault.ts, held equal by
+  // lib/the-card-goes-straight-to-maya.test.ts.
+  "connect-src 'self' https://pg-sandbox.paymaya.com https://pg.paymaya.com https://*.supabase.co wss://*.supabase.co https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://*.r2.cloudflarestorage.com https://media.setnayan.com https://pub-37d64fe618584c2981a88610a55dd439.r2.dev https://*.vercel-insights.com https://cdn.jsdelivr.net https://storage.googleapis.com ipc: http://ipc.localhost",
   // 🔴 ADDED 2026-08-11. This directive was MISSING ENTIRELY, and its absence was
   // a live outage scheduled for whenever someone enforces this draft: with no
   // `frame-src`, frames fall back to `default-src 'self'`, so EVERY embed on the

@@ -6,6 +6,18 @@ import { ToolChip, ToolEmpty, ToolFail, ToolPin, ToolRow, ToolSection } from '@/
 import { TemplateRows } from '@/app/_components/template-rows';
 import { ActionButton } from '@/components/action-button';
 import { routes } from '@/lib/routes';
+import { payPath } from '@/lib/pay-path';
+import { dayMonth } from '@/lib/format-date';
+import {
+  RENEWAL_OFF_LINE,
+  RENEWAL_POLICY_WORDS,
+  TURN_OFF_RENEWAL_WORDS,
+  TURN_ON_RENEWAL_WORDS,
+  manilaDayWords,
+  renewalPrice,
+  type MakerSubscription,
+} from '@/lib/maker-subscription';
+import { MAKER_GRACE_DAYS, nextTryWords, triedDaysWords } from '@/lib/maker-renewals';
 import {
   GRAPH_GROUPS,
   SHELF_LINE,
@@ -39,6 +51,8 @@ import {
   isGraphKey,
   isPaidStoreTool,
   storeToolOf,
+  type MakerReceipt,
+  type MakerStoreTool,
   storeToolRows,
   toolRowFor,
   noCardWords,
@@ -48,6 +62,27 @@ import {
   INSTALLED_WORD,
   INSTALL_WORD,
   buyWords,
+  buyPressWords,
+  isMakerBuy,
+  isMakerStoreTool,
+  makerCatalogPriceWords,
+  makerPriceWords,
+  makerRunsToWords,
+  MAKER_PAY_WORDS,
+  MAKER_RENEW_WORDS,
+  MAKER_PERIODS,
+  MAKER_TERM_WORDS,
+  MAKER_TRIAL_DAYS,
+  MAKER_TRIAL_NOTHING_ASKED_WORDS,
+  MAKER_TRIAL_NOTHING_CHARGED_WORDS,
+  MAKER_TRIAL_START_WORDS,
+  trialDayWords,
+  trialDaysLeft,
+  trialSpanWords,
+  trialStartWords,
+  needsPlanWords,
+  perPeriodWords,
+  resubscribeWords,
   toolAct,
   toolFootWords,
   toolIsInstalled,
@@ -68,10 +103,10 @@ import { MY_QR_WORDS, PROMOTE_QR_MODES, supplierQrHref, type PromoteQrMode } fro
 import { BadgeArt } from '@/app/vendor-dashboard/shop/_components/shop-badge-row';
 import type { StoreData } from './store-data';
 import { GraphArt, GraphShelfRow, HeroPill, OnPage, QrArt, StoreBadgeTile, StoreGraphTile, StoreHeroCard, StoreQrTile, StoreShelfRow, StoreToolTile, TagChips, ToolArt, ToolShelfRow, ToolVideo, php, toolOpenHref, toolShowTags } from './store-views';
-import { StoreChips, StoreInstalledSwitch, StoreOp, StoreThumb } from './store-client';
+import { MakerCardChange, MakerKeepIt, StoreChips, StoreInstalledSwitch, StoreOp, StoreThumb } from './store-client';
 import { WidgetGuideSteps } from './widget-guide';
 import { WIDGET_GUIDES } from '@/lib/supplier-store-guides';
-import { PAID_WIDGET_NEEDS_PLAN_WORDS, PAID_WIDGET_RESUBSCRIBE_WORDS } from '@/lib/special-tools';
+import { PAID_WIDGET_NEEDS_PLAN_WORDS } from '@/lib/special-tools';
 import { toolVideoSrc } from '@/lib/toolkit-videos.server';
 import { formatCount } from '@/lib/format-number';
 import {
@@ -243,7 +278,7 @@ function StoreHeroes({ d, tools }: { d: StoreData; tools: readonly StoreToolRow[
             line={widget.tool.line}
             href={routes.vendorDashboard.shop.store.item('tools', widget.tool.key)}
             art={<ToolArt toolKey={widget.tool.key} />}
-            pill={<HeroPill>{widget.act.kind === 'buy' ? buyWords(widget.act.price, php) : INSTALL_WORD}</HeroPill>}
+            pill={<HeroPill>{widget.act.kind === 'buy' ? buyPressWords(widget.act, php) : INSTALL_WORD}</HeroPill>}
             show={toolShowTags(widget)}
             data={`tool:${widget.tool.key}`}
             wide={graph !== null}
@@ -509,7 +544,7 @@ function YourWidgets({ d }: { d: StoreData }) {
                     <span className="block text-sn-md leading-snug text-[color:var(--m-slate-2)]">{r.tool.line}</span>
                     <span className="mt-1 block text-sn-sm font-semibold text-[color:var(--m-slate-2)]" data-store-yours-places="">
                       {r.tool.shelves.map((p) => WIDGET_SHELF_WORD[p]).join(' · ')}
-                      {r.act.kind === 'resubscribe' ? ` · ${PAID_WIDGET_RESUBSCRIBE_WORDS}` : r.act.kind === 'no_card' ? ` · ${noCardWords(r.act.category)}` : ''}
+                      {r.act.kind === 'resubscribe' ? ` · ${resubscribeWords(r.act)}` : r.act.kind === 'no_card' ? ` · ${noCardWords(r.act.category)}` : ''}
                     </span>
                   </span>
                 </span>
@@ -701,8 +736,95 @@ function ToolItem({ d, toolKey }: { d: StoreData; toolKey: string }) {
   const paid = isPaidStoreTool(tool.key);
   const keys = yourToolKeys(d);
   const tags = row ? row.tags : toolTags(tool, d.tools.hubOverrides);
+  // 🛠 A maker (owner 2026-12-01, e3d4af51): paid by the calendar month or the year, open only on Pro or Ultra.
+  const maker = isMakerStoreTool(tool.key);
+  const ownedWords = s.kind === 'owned' && s.until ? makerRunsToWords(s.until) : 'Owned · paid once';
+  // 🆓 The maker's free week (owner 2026-12-01, 723109bc; drawing maker_free_trial_card_on_file_2026-12-01 frames 1, 2, 4).
+  const trialOpen = s.kind === 'buy' && isMakerBuy(s) && !s.needsPlan && s.trial?.kind === 'available';
+  const trialEnded = s.kind === 'buy' && isMakerBuy(s) && !s.needsPlan && s.trial?.kind === 'ended' ? s.trial.on : null;
+  const trialRuns = s.kind === 'owned' && s.trial ? s.trial.ends : null;
+  // 💳 Kept by card (owner 2026-12-01, 723109bc · f22db349; drawing frames 7, 8, 11): renews by itself, or renewal off.
+  const rail = d.tools.cardRail ?? { open: false as const };
+  const sub: MakerSubscription | null = maker && s.kind === 'owned' && !s.trial && s.until ? (d.tools.makerSubs?.[tool.key as MakerStoreTool] ?? null) : null;
+  const runsTo = s.kind === 'owned' && s.until ? (dayMonth(s.until) ?? s.until) : '';
+  const subPrice = sub && s.kind === 'owned' && s.until ? nextChargeWords(sub, tool.key as MakerStoreTool, d, s.until) : null;
+  // 🔁 A declined renewal (owner f22db349; frames 9, 10): in its 3 days' grace (open), or paused after it.
+  const cardSub: MakerSubscription | null = maker ? (d.tools.makerSubs?.[tool.key as MakerStoreTool] ?? null) : null;
+  const grace = s.kind === 'owned' && s.grace ? s.grace.until : null;
+  const tries = cardSub?.tries ?? [];
+  const pausedCard = !grace && s.kind === 'buy' && isMakerBuy(s) && !s.needsPlan && cardSub !== null && tries.length > 0;
+  const declined = grace !== null || pausedCard;
+  const lastTry = tries.length ? manilaDayWords(tries[tries.length - 1]!.attemptedAt) : '';
+  const nextTry = grace && cardSub?.renewingFrom ? nextTryWords(Date.parse(cardSub.renewingFrom), tries.map((t) => ({ ...t }))) : '';
   const head =
-    s.kind === 'buy' ? (
+    declined && cardSub ? (
+      <>
+        <ToolChip tone="wait">{grace ? 'Payment needed' : 'Paused'}</ToolChip>
+        <b className="mt-2 block text-sn-xl font-semibold leading-tight text-ink" data-store-renewal-declined={grace ? 'grace' : 'paused'}>
+          {grace ? 'Your card was declined' : 'We couldn’t charge your card'}
+        </b>
+        <span className="mt-1 block text-sn-base text-[color:var(--m-slate-2)]">
+          {grace ? `We tried ${cardSub.card} on ${lastTry}. Your bank said no.` : `We tried on ${triedDaysWords(tries.map((t) => ({ ...t })))}.`}
+        </span>
+        <span className="mt-1 block text-sn-base font-semibold text-ink">
+          {grace ? `Open to ${manilaDayWords(grace)}.${nextTry ? ` We try again on ${nextTry}.` : ''}` : 'Pay to open it again. Your designs are kept.'}
+        </span>
+      </>
+    ) : trialOpen && s.kind === 'buy' ? (
+      <>
+        <b className="block text-sn-3xl font-bold leading-tight text-ink" data-store-trial="available">
+          {MAKER_TRIAL_DAYS} days free
+        </b>
+        <span className="mt-1 block text-sn-base text-[color:var(--m-slate-2)]" data-store-price="">
+          Then {perPeriodWords(s.price, 'month', php)}
+          {s.yearPrice != null ? `, or ${perPeriodWords(s.yearPrice, 'year', php)}` : ''}.
+        </span>
+        <span className="mt-1 block text-sn-base font-semibold text-ink">{MAKER_TRIAL_NOTHING_ASKED_WORDS}</span>
+        <span className="mt-1 block text-sn-base text-[color:var(--m-slate-2)]">Works while your shop is on Pro or Ultra.</span>
+      </>
+    ) : trialRuns ? (
+      <TrialRunning ends={trialRuns} />
+    ) : sub ? (
+      <>
+        <b className="block text-sn-3xl font-bold leading-tight text-ink" data-store-renews={sub.autoRenew ? 'on' : 'off'}>
+          {sub.autoRenew ? `Runs to ${runsTo}` : `Open to ${runsTo}`}
+        </b>
+        <span className="mt-1 block text-sn-base text-[color:var(--m-slate-2)]">
+          {sub.autoRenew ? (subPrice ? `Renews on ${runsTo} for ${subPrice}.` : `Renews on ${runsTo}.`) : RENEWAL_OFF_LINE}
+        </span>
+        {sub.autoRenew && sub.notice ? (
+          <span className="mt-1 block text-sn-base font-semibold text-ink" data-store-price-notice="">
+            From {manilaDayWords(sub.notice.effectiveAt)} the price is {perPeriodWords(sub.notice.newPrice, sub.period, php)}. Renewals from then are charged the new price.
+          </span>
+        ) : null}
+      </>
+    ) : trialEnded && s.kind === 'buy' ? (
+      <>
+        <ToolChip tone="wait">Paused</ToolChip>
+        <b className="mt-2 block text-sn-xl font-semibold leading-tight text-ink" data-store-trial="ended">
+          Your free trial ended on {trialDayWords(trialEnded)}
+        </b>
+        <span className="mt-1 block text-sn-base text-[color:var(--m-slate-2)]">Your designs are kept. Pay to open it again.</span>
+        <span className="mt-1 block text-sn-base font-semibold text-ink" data-store-price="">
+          {makerPriceWords(s, php)}
+        </span>
+      </>
+    ) : s.kind === 'buy' && isMakerBuy(s) ? (
+      <>
+        <b className="block text-sn-3xl font-bold leading-tight text-ink" data-store-price="">
+          {php(s.price)} <span className="text-sn-lg font-semibold text-[color:var(--m-slate-2)]">/month</span>
+        </b>
+        {s.yearPrice !== null ? (
+          <span className="mt-1 block text-sn-base font-semibold text-ink" data-store-year-price="">
+            or {perPeriodWords(s.yearPrice, 'year', php)}
+          </span>
+        ) : null}
+        <span className="mt-1 block text-sn-base text-[color:var(--m-slate-2)]">{MAKER_TERM_WORDS}</span>
+        <span className="mt-1 block text-sn-base font-semibold text-ink" data-store-needs-plan="">
+          {needsPlanWords(s)}.
+        </span>
+      </>
+    ) : s.kind === 'buy' ? (
       <>
         <b className="block text-sn-3xl font-bold leading-tight text-ink" data-store-price="">
           {php(s.price)} <span className="text-sn-lg font-semibold text-[color:var(--m-slate-2)]">one-time</span>
@@ -715,7 +837,7 @@ function ToolItem({ d, toolKey }: { d: StoreData; toolKey: string }) {
       </>
     ) : (
       <b className={`block text-sn-xl font-semibold ${s.kind === 'unread' ? 'text-[rgb(var(--color-warn))]' : 'text-ink'}`} data-store-state={a.kind}>
-        {a.kind === 'installed' ? (a.builtIn ? 'Built in · always on your shop' : paid ? 'Owned · paid once' : 'Free') : a.kind === 'install' ? (a.owned ? 'Owned · paid once' : 'Free') : toolFootWords(s, php)}
+        {a.kind === 'installed' ? (a.builtIn ? 'Built in · always on your shop' : paid ? ownedWords : 'Free') : a.kind === 'install' ? (a.owned ? ownedWords : 'Free') : toolFootWords(s, php)}
       </b>
     );
   // 🧩 Toolkit v19: one word for the act — Install · Buy ₱… · ✓ Installed (with Remove, never on a built-in).
@@ -770,6 +892,24 @@ function ToolItem({ d, toolKey }: { d: StoreData; toolKey: string }) {
       <span className="contents" data-web-only="">
         <ActionButton tone="brand" main icon={<Sparkles aria-hidden strokeWidth={1.8} />} label="See plans" href={routes.vendorDashboard.subscription()} className="w-full" />
       </span>
+    ) : a.kind === 'buy' && isMakerBuy(a) && trialOpen ? (
+      // 🆓 One tap, nothing asked (723109bc). No payment, so not a buy — but kept web-only beside every Toolkit price.
+      <span className="contents" data-web-only="">
+        <StoreOp op="trial" fields={{ tool: tool.key }} tone="brand" main icon={<Sparkles aria-hidden strokeWidth={1.8} />} label={MAKER_TRIAL_START_WORDS} data="maker-trial-start" />
+      </span>
+    ) : a.kind === 'buy' && isMakerBuy(a) && trialEnded ? (
+      // 🆓 After the free week: "Keep it" → Monthly or Yearly → the one pay page (frame 6). 🍎 Web-only.
+      <span className="contents" data-web-only="">
+        <MakerKeepIt tool={tool.key} title={tool.title} month={perPeriodWords(a.price, 'month', php)} year={a.yearPrice !== null ? perPeriodWords(a.yearPrice, 'year', php) : null} rail={rail} />
+      </span>
+    ) : a.kind === 'buy' && isMakerBuy(a) ? (
+      // 🛠 A maker: one press per period (the month is the main one). 🍎 Web-only, like every Toolkit buy.
+      <span className="flex flex-wrap items-center gap-3" data-web-only="" data-store-periods="">
+        <StoreOp op="buy" fields={{ tool: tool.key, period: 'month' }} tone="brand" main icon={<ShoppingBag aria-hidden strokeWidth={1.8} />} label={MAKER_PAY_WORDS.month} />
+        {a.yearPrice !== null ? (
+          <StoreOp op="buy" fields={{ tool: tool.key, period: 'year' }} tone="neutral" icon={<ShoppingBag aria-hidden strokeWidth={1.8} />} label={MAKER_PAY_WORDS.year} />
+        ) : null}
+      </span>
     ) : a.kind === 'buy' ? (
       // 🍎 Buying is web-only: the iPhone app's shell hides the press (Apple's rules — `lib/store-shell.ts`).
       <span className="contents" data-web-only="">
@@ -797,10 +937,63 @@ function ToolItem({ d, toolKey }: { d: StoreData; toolKey: string }) {
           <div className="min-w-0">{head}</div>
         </div>
       </Card>
+      {sub ? (
+        // 💳 The card row (frames 7, 8): which card, what happens next, and Change (renewing) or Remove (renewal off).
+        <div className="sn-frame mt-3 flex items-center gap-3 px-4 py-3" data-store-card="">
+          <span className="min-w-0 flex-1">
+            <b className="block text-sn-lg font-semibold leading-tight text-ink">{sub.card}</b>
+            <span className="block text-sn-md text-[color:var(--m-slate-2)]">{sub.autoRenew ? `Next charge ${runsTo}` : 'Not charged again'}</span>
+          </span>
+          {sub.autoRenew ? (
+            <MakerCardChange tool={tool.key} rail={rail} label="Change" />
+          ) : (
+            <StoreOp op="card" fields={{ act: 'remove', tool: tool.key }} tone="neutral" quiet icon={<MinusCircle aria-hidden strokeWidth={1.8} />} label="Remove" data="maker-card-remove" />
+          )}
+        </div>
+      ) : null}
       <div className="mt-4 flex [&>*]:w-full" data-store-buy="">
-        {button}
+        {declined && cardSub ? (
+          // 🔁 Three ways, at any point in grace or pause (frames 9, 10). 🍎 Web-only like every Toolkit price.
+          <span className="flex flex-wrap items-center gap-3" data-web-only="" data-store-declined-ways="">
+            <StoreOp op="card" fields={{ act: 'retry', tool: tool.key }} tone="brand" main icon={<ReceiptText aria-hidden strokeWidth={1.8} />} label="Try again" data="maker-renewal-retry" />
+            <MakerCardChange tool={tool.key} rail={rail} label="Use another card" />
+            <MakerKeepIt
+              tool={tool.key}
+              title={tool.title}
+              month={makerCatalogPriceWords(tool.key as MakerStoreTool, d.tools, php, false)}
+              year={typeof d.tools.yearPrices?.[tool.key as MakerStoreTool] === 'number' ? perPeriodWords(d.tools.yearPrices![tool.key as MakerStoreTool] as number, 'year', php) : null}
+              label="Pay another way"
+              quiet
+            />
+          </span>
+        ) : sub ? (
+          // One tap, no confirm (scope §4: reversible until the period end, so the house rule asks for none).
+          <span className="contents" data-web-only="">
+            {sub.autoRenew ? (
+              <StoreOp op="card" fields={{ act: 'off', tool: tool.key }} tone="neutral" quiet icon={<MinusCircle aria-hidden strokeWidth={1.8} />} label={TURN_OFF_RENEWAL_WORDS} data="maker-renewal-off" />
+            ) : (
+              <StoreOp op="card" fields={{ act: 'on', tool: tool.key }} tone="brand" main icon={<ReceiptText aria-hidden strokeWidth={1.8} />} label={TURN_ON_RENEWAL_WORDS} data="maker-renewal-on" />
+            )}
+          </span>
+        ) : (
+          button
+        )}
       </div>
-      <ItemStrip cells={[{ k: 'Price', v: priceWord(s) }, { k: 'Works in', v: tool.shelves.map((p) => WIDGET_SHELF_WORD[p]).join(' · ') }, { k: 'For', v: forWord(tags) }]} />
+      {/* 🛠 A maker in a paid term: pay the next month or year here (it starts when this one ends). No auto-renew. */}
+      {maker && s.kind === 'owned' && !s.trial && !sub && !declined ? (
+        <div className="mt-3" data-store-renew="">
+          {s.renewing ? (
+            <ToolChip tone="wait">Next period in review</ToolChip>
+          ) : (
+            <span className="flex flex-wrap items-center gap-3" data-web-only="">
+              {MAKER_PERIODS.map((period) => (
+                <StoreOp key={period} op="buy" fields={{ tool: tool.key, period }} tone="neutral" icon={<ReceiptText aria-hidden strokeWidth={1.8} />} label={MAKER_RENEW_WORDS[period]} />
+              ))}
+            </span>
+          )}
+        </div>
+      ) : null}
+      <ItemStrip cells={[{ k: 'Price', v: isMakerStoreTool(tool.key) ? makerCatalogPriceWords(tool.key, d.tools, php, false) : priceWord(s) }, { k: 'Works in', v: tool.shelves.map((p) => WIDGET_SHELF_WORD[p]).join(' · ') }, { k: 'For', v: forWord(tags) }]} />
       <ToolSection label="What it adds to your shop" data="store-adds">
         <ul className="sn-frame px-4 py-1">
           {addsOf(tool.key, tool.line).map((x) => (
@@ -837,13 +1030,119 @@ function ToolItem({ d, toolKey }: { d: StoreData; toolKey: string }) {
       <ToolSection label="Information" data="store-info">
         <InfoTable
           rows={[
-            { k: 'Price', v: s.kind === 'buy' ? `${php(s.price)} one-time` : priceWord(s) },
-            { k: 'Renewal', v: paid ? 'None — paid once' : 'None — free' },
+            { k: 'Price', v: isMakerStoreTool(tool.key) ? withTrialWords(trialOpen && !declined, makerCatalogPriceWords(tool.key, d.tools, php, true)) : s.kind === 'buy' ? `${php(s.price)} one-time` : priceWord(s) },
+            ...(trialRuns ? [{ k: 'Status', v: `Free trial to ${trialDayWords(trialRuns)}` }] : []),
+            ...(declined && cardSub
+              ? [
+                  { k: 'Status', v: grace ? `Open to ${manilaDayWords(grace)}, payment needed` : cardSub.renewingFrom ? `Paused since ${manilaDayWords(new Date(Date.parse(cardSub.renewingFrom) + MAKER_GRACE_DAYS * 86_400_000).toISOString())}` : 'Paused' },
+                  { k: 'Renewal', v: tries.length > 1 ? `${cardSub.card}, declined ${tries.length} times` : `${cardSub.card}, declined ${lastTry}` },
+                ]
+              : []),
+            ...(sub
+              ? [
+                  { k: 'Status', v: sub.autoRenew ? `Paid to ${runsTo}` : `Paid to ${runsTo}, renewal off` },
+                  {
+                    k: 'Renewal',
+                    v: sub.autoRenew
+                      ? `${sub.card}, ${sub.period === 'year' ? 'yearly' : 'monthly'}. ${RENEWAL_POLICY_WORDS}`
+                      : sub.renewalOffAt
+                        ? `Off since ${manilaDayWords(sub.renewalOffAt)}`
+                        : 'Off',
+                  },
+                ]
+              : []),
+            ...(trialEnded && !declined ? [{ k: 'Status', v: `Paused since ${trialDayWords(trialEnded)}` }, { k: 'Free trial', v: `Used ${trialSpanWords(trialEnded)}` }] : []),
+            ...(sub || declined
+              ? []
+              : [
+                  {
+                    k: trialOpen || trialRuns ? 'After' : 'Renewal',
+                    v:
+                      trialOpen || trialRuns
+                        ? rail.open
+                          ? 'Pay by card (renews by itself) or by GCash or BDO (you pay each time)'
+                          : 'Pay monthly or yearly to keep it, by GCash or BDO'
+                        : maker
+                          ? 'You pay each month or year; nothing renews by itself'
+                          : paid
+                            ? 'None — paid once'
+                            : 'None — free',
+                  },
+                ]),
             { k: 'Suggested for', v: tags.length ? tags.map((t) => t.label).join(', ') : forWord(tags) },
-            ...(statusWord(a) ? [{ k: 'Status', v: statusWord(a)! }] : []),
+            ...(statusWord(a) && !trialRuns && !sub && !declined ? [{ k: 'Status', v: statusWord(a)! }] : []),
           ]}
         />
       </ToolSection>
+      {maker ? <MakerReceipts receipts={d.tools.receipts?.[tool.key as MakerStoreTool] ?? []} /> : null}
+    </>
+  );
+}
+
+/** 💳 "₱…" — what the next renewal charges (scope §4 step 2): the agreed price, a rise only once its notice is in force. */
+function nextChargeWords(sub: MakerSubscription, key: MakerStoreTool, d: StoreData, until: string): string | null {
+  const catalog = sub.period === 'year' ? d.tools.yearPrices?.[key] : d.tools.prices?.[key];
+  const price = renewalPrice({ agreed: sub.agreedPrice, catalog: typeof catalog === 'number' ? catalog : null, notices: sub.notice ? [sub.notice] : [], nowMs: Date.parse(`${until}T00:00:00+08:00`) });
+  return price === null ? null : php(price);
+}
+
+/** 🧾 A receipt for every charge (owner f22db349; frame 7): each paid period, its day and amount, opening its receipt. */
+function MakerReceipts({ receipts }: { receipts: readonly MakerReceipt[] }) {
+  if (receipts.length === 0) return null;
+  return (
+    <ToolSection label="Receipts" data="store-receipts">
+      <ul className="sn-frame px-4 py-1">
+        {receipts.slice(0, 6).map((r) => (
+          <li key={r.reference} className="flex items-center gap-3 py-2.5" data-store-receipt={r.reference}>
+            <span className="min-w-0 flex-1">
+              <b className="block text-sn-lg font-semibold leading-tight text-ink">
+                {r.on ? manilaDayWords(r.on) : 'Paid'} · {Number.isFinite(r.amount) ? php(r.amount) : 'Couldn’t read'}
+              </b>
+              <span className="block text-sn-md leading-snug text-[color:var(--m-slate-2)]">Paid. Receipt sent to your email.</span>
+            </span>
+            <Link href={payPath(r.reference)} className="sn-press inline-flex min-h-11 flex-none items-center gap-0.5 text-sn-base font-semibold text-[rgb(var(--color-link))]">
+              Receipt
+              <ChevronRight aria-hidden className="h-4 w-4" strokeWidth={2} />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </ToolSection>
+  );
+}
+
+/**
+ * 🆓 A maker's free week, running (drawing frame 2): the days left, the day it ends, and the plain promise that nothing
+ * is charged by itself. Counted by Manila days at render time; the page is dynamic, so it is fresh on every visit.
+ */
+function TrialRunning({ ends }: { ends: string }) {
+  const left = trialDaysLeft(ends, Date.now());
+  const done = Math.min(MAKER_TRIAL_DAYS, Math.max(0, MAKER_TRIAL_DAYS - left));
+  const day = trialDayWords(ends);
+  return (
+    <>
+      <ToolChip tone="quiet">Free trial</ToolChip>
+      <b className="mt-2 block text-sn-3xl font-bold leading-tight text-ink" data-store-trial="running">
+        {left === 1 ? 'Last day' : `${left} days left`}
+      </b>
+      <span className="mt-1 block text-sn-base font-semibold text-ink">Free to {day}.</span>
+      <span className="mt-1 block text-sn-base text-[color:var(--m-slate-2)]">
+        On {day} it pauses until you pay. {MAKER_TRIAL_NOTHING_CHARGED_WORDS}
+      </span>
+      <span
+        className="mt-3 block h-2 overflow-hidden rounded-full bg-[color:var(--sn-hair)]"
+        role="meter"
+        aria-label="Free trial used"
+        aria-valuemin={0}
+        aria-valuemax={MAKER_TRIAL_DAYS}
+        aria-valuenow={done}
+      >
+        <span className="block h-full rounded-full bg-sn-accent" style={{ width: `${(done / MAKER_TRIAL_DAYS) * 100}%` }} />
+      </span>
+      <span className="mt-1 flex justify-between text-sn-sm text-[color:var(--m-slate-2)]">
+        <span>{trialStartWords(ends)}</span>
+        <span>{day}</span>
+      </span>
     </>
   );
 }
@@ -876,10 +1175,17 @@ function InfoTable({ rows }: { rows: readonly { k: string; v: string }[] }) {
   );
 }
 
+/** 🆓 The Information row's price before a maker's free week: "Free for 7 days, then <the catalog price>". */
+function withTrialWords(trialOpen: boolean, catalog: string): string {
+  return trialOpen ? `Free for ${MAKER_TRIAL_DAYS} days, then ${catalog}` : catalog;
+}
+
 /** The price in one or two words — the catalog's (never typed), or the state; a failed read says so, never ₱0. */
 function priceWord(s: ReturnType<typeof toolStatus>): string {
   if (s.kind === 'no_card') return priceWord(s.prior);
-  if (s.kind === 'buy') return php(s.price);
+  if (s.kind === 'buy' && isMakerBuy(s) && !s.needsPlan && s.trial?.kind === 'available') return `Free ${MAKER_TRIAL_DAYS} days`;
+  if (s.kind === 'buy') return isMakerBuy(s) ? perPeriodWords(s.price, 'month', php) : php(s.price);
+  if (s.kind === 'owned' && s.trial) return `Free to ${trialDayWords(s.trial.ends)}`;
   if (s.kind === 'owned' || s.kind === 'resubscribe') return 'Owned';
   if (s.kind === 'free' || s.kind === 'verify') return 'Free';
   if (s.kind === 'pending') return 'In review';
@@ -898,7 +1204,7 @@ function forWord(tags: readonly { label: string }[]): string {
 function statusWord(a: ReturnType<typeof toolAct>): string | null {
   if (a.kind === 'installed') return a.builtIn ? 'Built in · always installed' : INSTALLED_WORD;
   if (a.kind === 'install' && a.owned) return 'Owned · taken off your page. Install again is free.';
-  if (a.kind === 'resubscribe') return PAID_WIDGET_RESUBSCRIBE_WORDS;
+  if (a.kind === 'resubscribe') return resubscribeWords(a);
   if (a.kind === 'no_card') return noCardWords(a.category);
   return null;
 }

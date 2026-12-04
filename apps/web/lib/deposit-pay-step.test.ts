@@ -255,7 +255,9 @@ test('the supplier is asked at the moment it matters — on the ask, and on a bo
   // Set up" — whenever an ask or a booking is on screen, so the ask's own answer no longer repeats it. The page reads
   // the readiness then, and the one assembly turns it into that row.
   const overview = read(OVERVIEW);
-  assert.match(overview, /hasLockAsk \|\| hasBooking\s*\?\s*readSupplierPayoutReadiness\(/, 'the overview no longer asks while an ask is on screen');
+  // Five tabs (1 Dec 2026): the payout door row left Today (Settings › Getting paid is its one home), so Today asks only
+  // while a booking ask is on screen — the ask's Agree still says where couples pay.
+  assert.match(overview, /hasLockAsk\s*\?\s*readSupplierPayoutReadiness\(/, 'the overview no longer asks while an ask is on screen');
   assert.match(overview, /\n\s*payoutReadiness,\n/, 'the overview never passes it');
   assert.match(read('./supplier-today-view.ts'), /payout: payoutRule\s*\?\s*\{ title: PAYOUT_DOOR_WORDS\.title/, 'the readiness never becomes Today’s row');
 });

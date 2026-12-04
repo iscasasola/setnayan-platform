@@ -249,7 +249,7 @@ const INVENTORY: Record<string, string> = {
   '#27 Event Pro (sheets)': 'app/dashboard/[eventId]/launch/_components/pro-quiet-line.tsx',
   '#28 Event Pro (Our Story)': 'app/dashboard/[eventId]/website/our-story/_components/love-story-pro-line.tsx',
   '#29 free venue shortlist': 'app/dashboard/[eventId]/progress/_components/free-venue-shortlist-offer.tsx',
-  '#32 no shared free day': 'app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx',
+  // #32 no shared free day — retired with the old bench (owner 3 Dec): Find now shows only suppliers free on the date.
   '#33 guest seat alerts ask': 'app/[slug]/seat/_components/guest-push-prompt.tsx',
   '#34 booth review': 'app/[slug]/_components/scan-review-ask.tsx',
   '#35 use on profile': 'app/[slug]/_components/use-on-profile.tsx',

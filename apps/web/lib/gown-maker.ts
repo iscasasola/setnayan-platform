@@ -52,15 +52,28 @@ import {
   type GownSilhouette,
 } from './gown-config';
 import { GOWN_ADD_ONS, type GownAddOnKey } from './gown-add-ons';
-import { formatCentavosPhp } from './php';
 import { formatCount } from './format-number';
 import { GOWN_SEAM_ALLOW_DEFAULT, gownSeamAllowClean, type GownSeamAllow } from './gown-pattern/allowance';
 import type { GownPaper } from './gown-pattern/words';
 import { parseClientRef } from './r2-client-ref';
 import { gownColourName } from './gown-swatch/scan';
 
-/** The suppliers the Attire Maker is suggested for (owner Q3, 2026-11-27: custom gown makers only for now). */
-export const GOWN_KINDS: ReadonlySet<string> = new Set(['bridal_gown_custom']);
+/**
+ * The suppliers the Attire Maker is suggested for. Owner 2026-12-01, specs DECISION_LOG "WHICH SUPPLIER SERVICES EACH
+ * MAKER IS FOR" (widens the 2026-11-27 "custom gown makers only"): the made-to-order gown and dress services. Rentals
+ * are NOT on it: a rented gown is not designed.
+ */
+export const GOWN_KINDS: ReadonlySet<string> = new Set([
+  'bridal_gown_custom',
+  'debutante_gown',
+  'mother_of_bride_gown',
+  'bridesmaid_dress',
+  'ninang_attire',
+  'flower_girl_dress',
+  'filipiniana_terno',
+  'filipiniana_maria_clara',
+  'filipiniana_balintawak',
+]);
 export function isGownKind(kind: string | null | undefined): boolean {
   return typeof kind === 'string' && GOWN_KINDS.has(kind);
 }
@@ -299,6 +312,9 @@ export type GownShopOptions = {
   seamAllow?: GownSeamAllow;
   /** B12 (v205 `patPaper`; owner D28): the paper her patterns print on. Absent = A4. */
   patPaper?: GownPaper;
+  /** Carmina branding (specs PR #21): the logo printed on the stage floor (hers, or the Setnayan mark without one).
+   *  Absent = on (the prototype's default); false = off. The corner mark stays either way. */
+  floorLogo?: boolean;
 };
 
 /** The shop's allowances, or the usual ones when she has not set her own. */
@@ -380,7 +396,9 @@ export function sanitizeGownShopOptions(input: unknown): { ok: true; options: Go
   const seamAllow = input.seamAllow !== undefined && input.seamAllow !== null ? gownSeamAllowClean(input.seamAllow) : undefined;
   if (input.patPaper !== undefined && input.patPaper !== 'a4' && input.patPaper !== 'letter') return no('Paper for printing patterns: choose A4 or US Letter.');
   const patPaper = input.patPaper as GownPaper | undefined;
-  return { ok: true, options: { v: GOWN_OPTIONS_VERSION, mode: input.mode, prices, inBase, hours, markupPct: input.markupPct, addOns, ...(seamAllow ? { seamAllow } : {}), ...(patPaper ? { patPaper } : {}) } };
+  if (input.floorLogo !== undefined && typeof input.floorLogo !== 'boolean') return no('Logo on the floor: choose on or off.');
+  const floorOff = input.floorLogo === false;
+  return { ok: true, options: { v: GOWN_OPTIONS_VERSION, mode: input.mode, prices, inBase, hours, markupPct: input.markupPct, addOns, ...(seamAllow ? { seamAllow } : {}), ...(patPaper ? { patPaper } : {}), ...(floorOff ? { floorLogo: false } : {}) } };
 }
 
 /** The add-ons a bride is offered, in list order. Not offered ones are hidden from her. */
@@ -788,13 +806,55 @@ export function gownDesignWords(design: Pick<GownConfig, 'sil' | 'fabric'>): str
   return `${SIL_LABEL[design.sil] ?? 'Gown'} in ${fabricLabel(design.fabric).toLowerCase()}`;
 }
 
-/** The one message a sent design posts. Only the estimate (or "Ask for a quote") — never a cost. */
-export function formatGownDesignBlock(design: Pick<GownConfig, 'sil' | 'fabric'>, forBride: GownDesignForBride, designId: string): string {
-  return [
-    `${GOWN_DESIGN_HEAD}${gownDesignWords(design)}`,
-    forBride.estimateCentavos != null ? `Estimate: ${formatCentavosPhp(forBride.estimateCentavos)}. The quote decides.` : 'Ask for a quote: the designer prices this design.',
-    `${GOWN_DESIGN_REF}${designId}`,
-  ].join('\n');
+/** The line every sent design carries in place of a price (owner, 3 Dec 2026: no estimate on the gown card; the shop
+ *  prices the design in the chat with Make a quote). */
+export const GOWN_DESIGN_PRICED_IN_CHAT = 'The shop prices this design in the chat.';
+
+/**
+ * The one message a sent design posts. Never a price (owner, 3 Dec 2026, "Approve all four" · question 1): the estimate
+ * stays on the stored row for the shop's Make a quote only; the message and both faces of the card carry none.
+ */
+export function formatGownDesignBlock(design: Pick<GownConfig, 'sil' | 'fabric'>, _forBride: GownDesignForBride, designId: string): string {
+  return [`${GOWN_DESIGN_HEAD}${gownDesignWords(design)}`, GOWN_DESIGN_PRICED_IN_CHAT, `${GOWN_DESIGN_REF}${designId}`].join('\n');
+}
+
+// ── The gown share QR (drawing gown_maker_way_in_2026-12-03, frames B and C) ──────────────────────────────────────
+// A shop shares one of its saved Looks as a QR. The code rides the shop's shipped Shortlist QR (`/{shop}/invite`) or
+// Booked QR (`/vendor/lock/<token>`) with `?look=<look id>`; the scan posts ONE "from the shop" card in that couple's
+// chat. No new table: the look is the shop's own `vendor_gown_looks` row, re-checked as the shop's on every read.
+
+/** The query parameter a gown share rides on (the Shortlist landing, the Booked landing, the Booked form). */
+export const GOWN_LOOK_PARAM = 'look';
+/** The head of the shop's "Gown design for you" message (its card's third face, "From the shop"). */
+export const GOWN_LOOK_HEAD = '👗 Gown design for you · ';
+export const GOWN_LOOK_REF = 'Look ref: ';
+
+const UUID_ONLY = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** A `?look=` value: a look id's shape only (whose look it is, the server decides). Anything else is none. */
+export function gownLookIdOf(raw: unknown): string | null {
+  const v = typeof raw === 'string' ? raw.trim() : '';
+  return UUID_ONLY.test(v) ? v.toLowerCase() : null;
+}
+
+/** The one message a shared look posts in the couple's chat (as the shop). Words only; the card reads the look. */
+export function formatGownLookBlock(lookName: string, lookId: string): string {
+  return [`${GOWN_LOOK_HEAD}${lookName.trim() || 'Gown'}`, 'Make it yours in the Gown Maker. What you send comes back here as your design.', `${GOWN_LOOK_REF}${lookId}`].join('\n');
+}
+
+/** The look a "Gown design for you" message names, or null when the message is not one. */
+export function gownLookRefOf(body: string | null | undefined): string | null {
+  const text = body ?? '';
+  if (!text.startsWith(GOWN_LOOK_HEAD)) return null;
+  const at = text.lastIndexOf(GOWN_LOOK_REF);
+  return at < 0 ? null : gownLookIdOf(text.slice(at + GOWN_LOOK_REF.length));
+}
+
+/** Add `?look=<id>` to a shipped QR address (Shortlist or Booked). */
+export function withGownLook(url: string, lookId: string): string {
+  const u = new URL(url);
+  u.searchParams.set(GOWN_LOOK_PARAM, lookId);
+  return u.toString();
 }
 
 // ── B8 · the design card and the quote it pre-fills ────────────────────────────────────────────────────────────
@@ -853,14 +913,17 @@ export const GOWN_CARD_WORDS = {
   replaced: 'Replaced',
   brideReplaced: 'You sent a newer design below. This one is kept for the record.',
   shopReplaced: 'They sent a newer design below. Quote from that one.',
-  estimate: 'Estimate',
-  ask: 'Ask for a quote',
-  brideEstimate: 'From the shop’s starting price and what you picked. Their quote decides.',
-  shopEstimate: 'From your price list and what she picked. Your quote decides.',
-  brideAsk: 'The shop prices this design in the chat.',
-  shopAsk: 'Your price list doesn’t price this design yet, so you quote it.',
+  // Owner, 3 Dec 2026: no estimate on either face; the shop prices the design in the chat with Make a quote.
+  brideAsk: GOWN_DESIGN_PRICED_IN_CHAT,
+  shopAsk: 'Quote from her design. Her measurements are on the order.',
+  open: 'Open in Gown Maker',
   unread: 'Couldn’t load this gown design',
   unreadWhy: 'The design is saved; only this read failed. It is never shown as empty.',
+  // The third face, "from the shop" (frame C6): a look the shop shared by QR.
+  lookTitle: 'Gown design for you',
+  fromShop: 'From the shop',
+  lookLine: 'Make it yours. What you send comes back here as your design.',
+  lookShopLine: 'Shared by QR. What she sends comes back here as her design.',
 } as const;
 
 /** The quote the shop's Make a quote opens with: what she saw as the offer, and her priced add-ons as its lines. */
@@ -926,8 +989,32 @@ export type GownShopFabricInput = {
   thumbKey: string | null;
   /** Patterned cloth only. A plain fabric has none, so picking it makes no tile request. */
   tileKey: string | null;
+  /** The true length (cm) the square tile's side covers on the cloth. Null on a plain cloth, and on an old row saved
+   *  before the size was kept: then the tile is not printed on the mannequin (never a guessed size). */
+  tileCm: number | null;
   active: boolean;
 };
+
+/** What a tile's size may be: from the smallest swatch the scan reports to the largest custom size the upload takes. */
+export const GOWN_TILE_CM = { min: 0.5, max: 300, customMin: 5 } as const;
+/** The upload's size choice (prototype `fabSize`): a foot, a yard, or the shop's own width. Lengths, not prices. */
+export const GOWN_TILE_SIZES = [
+  { key: 'ft', label: '1 foot', cm: 30.48 },
+  { key: 'yard', label: '1 yard', cm: 91.44 },
+  { key: 'custom', label: 'Custom', cm: null },
+] as const;
+export type GownTileSizeKey = (typeof GOWN_TILE_SIZES)[number]['key'];
+/** Which choice a kept size reads as (null = none chosen yet). */
+export function gownTileSizeKey(cm: number | null): GownTileSizeKey | null {
+  if (cm == null) return null;
+  return GOWN_TILE_SIZES.find((s) => s.cm === cm)?.key ?? 'custom';
+}
+/** A tile size, checked and kept to 2 decimals; null when it is not a size. */
+export function gownTileCm(v: unknown): number | null {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return null;
+  const cm = Math.round(v * 100) / 100;
+  return cm >= GOWN_TILE_CM.min && cm <= GOWN_TILE_CM.max ? cm : null;
+}
 
 export type GownShopLookInput = { id: string | null; name: string; photoKey: string | null; config: unknown; active: boolean };
 /** A row of the shop's stock list (server → the shop's own panel only; never in a bride's read). */
@@ -963,6 +1050,8 @@ const text = (v: unknown, max: number): string | null => {
   const t = v.replace(/\s+/g, ' ').trim();
   return t && t.length <= max ? t : null;
 };
+
+export const GOWN_TILE_SIZE_PROBLEM = `Say how big the photo of the pattern is (${GOWN_TILE_CM.min} to ${GOWN_TILE_CM.max} cm).`;
 
 /** One fabric or lace row from the designer's device, checked. Refused (never thinned) when anything is off. */
 export function sanitizeGownShopFabric(
@@ -1003,9 +1092,12 @@ export function sanitizeGownShopFabric(
   const thumbKey = shopRef(r.thumbKey, ctx.vendorProfileId);
   const tileKey = shopRef(r.tileKey, ctx.vendorProfileId);
   if (thumbKey === false || tileKey === false) return no('That photo could not be used. Upload it again.');
+  // A repeat tile is saved with its true size; a plain cloth keeps none.
+  const tileCm = tileKey ? gownTileCm(r.tileCm) : null;
+  if (tileKey && tileCm === null) return no(GOWN_TILE_SIZE_PROBLEM);
   return {
     ok: true,
-    fabric: { id, kind: r.kind, name, code, typeId: r.typeId, colours, pricePerMetreCentavos: (price as number | null) ?? null, tune, thumbKey, tileKey, active: r.active !== false },
+    fabric: { id, kind: r.kind, name, code, typeId: r.typeId, colours, pricePerMetreCentavos: (price as number | null) ?? null, tune, thumbKey, tileKey, tileCm, active: r.active !== false },
   };
 }
 

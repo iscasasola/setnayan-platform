@@ -25,7 +25,8 @@ import { lockAgreeNotice } from '@/lib/lock-answer-notice';
 import { SupplierTodayScreen, type TodayActions } from '@/app/vendor-dashboard/_components/supplier-today-screen';
 import { assembleNextEvents, nextEventDay, type NextEventFacts } from '@/lib/supplier-today-next-events';
 import { TodayNextEvents } from '@/app/vendor-dashboard/_components/today-next-events';
-import { TodayThumbRow } from '@/app/vendor-dashboard/_components/today-thumb-row';
+import { TodayCover } from '@/app/vendor-dashboard/_components/today-cover';
+import { TodayStats } from '@/app/vendor-dashboard/_components/today-stats';
 import { formatPhp } from '@/lib/php';
 import { PaymentPage } from '@/app/vendor-dashboard/clients/[eventId]/_pages/payment';
 import { FilesPage } from '@/app/vendor-dashboard/clients/[eventId]/_pages/files';
@@ -33,7 +34,8 @@ import { ClientDayAnswersBody } from '@/app/vendor-dashboard/_components/client-
 import type { TodayOutcome } from '@/app/vendor-dashboard/_components/supplier-today-first-screen';
 import { SupplierSetupScreen } from '@/app/vendor-dashboard/_components/supplier-setup-screen';
 import { TodaySettings } from '@/app/vendor-dashboard/_components/today-settings';
-import { offerProgress } from '@/lib/supplier-setup';
+import { offerProgress, todaySetupRows } from '@/lib/supplier-setup';
+import { businessProfileChecklist } from '@/lib/vendor-profile';
 import { VENDOR_CATEGORIES } from '@/lib/vendors';
 import { myPageUrl } from '@/lib/supplier-qr-codes';
 import type { SpotlightScript } from '@/lib/tours';
@@ -415,7 +417,7 @@ function ClientPagesLab({ page }: { page: 'payment' | 'files' }) {
   );
 }
 
-export function TodayEasyLab({ sup: supKey, moment, v2: drawV2 = false, cards = null, library = false, rail = null, tomorrow = false, wrap = false, logoNext = false, gift: giftMode = null, eventsYouRun = [], docs = 'none', gbb = 2, coarse = false, qrSvg = null, tourScript = null, heroPhoto = false }: { /** ✓ `&wrap=1` — v3 part 3: each finished event has photos and reviews, so its row is the wrap-up card. */ wrap?: boolean; /** ⏭ `&tomorrow=1` — v3 part 2: the first task that is not red was put off with "Do it tomorrow". */ tomorrow?: boolean; /** 📋 `&v2=1` — Today v2, "one task" (owner 18 Nov 2026): the SAME `buildTodayV2` the Today page runs, on lab reads. */ v2?: boolean; /** ▦ `&cards=1-2` — the cards row's fixture: live and hidden cards on a plan of 3. */ cards?: { live: number; hidden: number } | null; /** 🖼 `&hero=1` — the hero wears a most-viewed photo (Lane E item 11); else the placeholder. */ heroPhoto?: boolean; /** 📥 step 6's code, drawn by the lab page (`renderUrlQrSvg`) — the shop's own page. */ qrSvg?: string | null; /** 🔦 the tour after step 6 (read by the lab page — `lib/tours.ts` stays on the server). */ tourScript?: SpotlightScript | null; /** 🔢 `&coarse=1` on setup — an /open-shop shop's [coarse, leaf] services (owner 2026-10-29). */ coarse?: boolean; /** 🧰 setup: how the papers stand (`&docs=some|checking|fix|unread`) and how many Buffet cards are made (`&gbb=0..3`). */ docs?: LabDocs; gbb?: number; sup: EasySupplier; moment: EasyMoment; /** Not drawn any more — Today answers nothing in place (THE ONE BUILD); the lab page still hands it. */ actions?: TodayActions; library?: boolean; /** 🗂 `?s=coord-today` — the events this supplier runs as a coordinator (owner 2026-10-28). */ eventsYouRun?: readonly EventYouRun[]; /** `setup` only — how far along the first steps are: `service` (details done) · `docs` (a service too) — prototype first_run S4 / S5. */ rail?: 'service' | 'docs' | null; /** `&logo=1` on setup: details done, no logo — the logo step is next (2026-10-22). */ logoNext?: boolean; /** 🎁 `&gift=running|soon` — a plan Setnayan gave (personal invite B6 · C2): Pro until 31 Jan 2027, or a week left. */ gift?: 'running' | 'soon' | null }) {
+export function TodayEasyLab({ sup: supKey, moment, v2: drawV2 = false, cards = null, library = false, rail = null, tomorrow = false, wrap = false, logoNext = false, gift: giftMode = null, eventsYouRun = [], docs = 'none', gbb = 2, coarse = false, qrSvg = null, tourScript = null, heroPhoto = false, oldSetup = false }: { /** 🗄 `&old=1` on setup — the retired setup screen (before five tabs, 1 Dec 2026), for comparison only; Today draws setup rows now. */ oldSetup?: boolean; /** ✓ `&wrap=1` — v3 part 3: each finished event has photos and reviews, so its row is the wrap-up card. */ wrap?: boolean; /** ⏭ `&tomorrow=1` — v3 part 2: the first task that is not red was put off with "Do it tomorrow". */ tomorrow?: boolean; /** 📋 `&v2=1` — Today v2, "one task" (owner 18 Nov 2026): the SAME `buildTodayV2` the Today page runs, on lab reads. */ v2?: boolean; /** ▦ `&cards=1-2` — the cards row's fixture: live and hidden cards on a plan of 3. */ cards?: { live: number; hidden: number } | null; /** 🖼 `&hero=1` — the hero wears a most-viewed photo (Lane E item 11); else the placeholder. */ heroPhoto?: boolean; /** 📥 step 6's code, drawn by the lab page (`renderUrlQrSvg`) — the shop's own page. */ qrSvg?: string | null; /** 🔦 the tour after step 6 (read by the lab page — `lib/tours.ts` stays on the server). */ tourScript?: SpotlightScript | null; /** 🔢 `&coarse=1` on setup — an /open-shop shop's [coarse, leaf] services (owner 2026-10-29). */ coarse?: boolean; /** 🧰 setup: how the papers stand (`&docs=some|checking|fix|unread`) and how many Buffet cards are made (`&gbb=0..3`). */ docs?: LabDocs; gbb?: number; sup: EasySupplier; moment: EasyMoment; /** Not drawn any more — Today answers nothing in place (THE ONE BUILD); the lab page still hands it. */ actions?: TodayActions; library?: boolean; /** 🗂 `?s=coord-today` — the events this supplier runs as a coordinator (owner 2026-10-28). */ eventsYouRun?: readonly EventYouRun[]; /** `setup` only — how far along the first steps are: `service` (details done) · `docs` (a service too) — prototype first_run S4 / S5. */ rail?: 'service' | 'docs' | null; /** `&logo=1` on setup: details done, no logo — the logo step is next (2026-10-22). */ logoNext?: boolean; /** 🎁 `&gift=running|soon` — a plan Setnayan gave (personal invite B6 · C2): Pro until 31 Jan 2027, or a week left. */ gift?: 'running' | 'soon' | null }) {
   if (moment === 'answers') {
     // 🗓 A8 — the date change and the delete request, as the client's Details draws them (the shipped bodies + Undo).
     const cards = SUPS.studio.desk.filter((c): c is Extract<WhatsNewCard, { kind: 'date_change' | 'delete_request' }> => c.kind === 'date_change' || c.kind === 'delete_request');
@@ -560,7 +562,7 @@ export function TodayEasyLab({ sup: supKey, moment, v2: drawV2 = false, cards = 
 
   // 📋 `&v2=1` — Today v2 through the page's own builder; the reads are the lab's (two replies done, a Trending card,
   // Bronze 2 to go, grow lines set at 20 / 2). Fees are `bookingFeeForecast` on the default schedule, as above.
-  const built = drawV2 && !setup
+  const built = drawV2 || setup
     ? buildTodayV2({
         view,
         needsAnswer,
@@ -616,15 +618,16 @@ export function TodayEasyLab({ sup: supKey, moment, v2: drawV2 = false, cards = 
           ),
         ) as Record<string, FeeDisclosure | null>,
         payoutReadiness: sup.payout,
-        setupDrawn: false,
-        verified: moment !== 'findlock',
-        findable: moment !== 'findlock',
-        findableHref: null,
-        views: sup.views,
-        inquiries28: sup.asked,
-        bookedThisMonth: 6,
         todayIso: TODAY,
-        library,
+        // 🩺 + 🧰 Five tabs (1 Dec 2026): the shop's health (none in the lab) and, on `setup`, its setup rows.
+        health: [],
+        setup: firstSteps
+          ? todaySetupRows({
+              rail: firstSteps,
+              checklist: businessProfileChecklist(null).items.map((it) => ({ ...it, ok: it.key === 'logo' ? !logoNext && Boolean(rail) : Boolean(rail || logoNext) })),
+              alertsOn: false,
+            })
+          : null,
       })
     : null;
 
@@ -638,29 +641,33 @@ export function TodayEasyLab({ sup: supKey, moment, v2: drawV2 = false, cards = 
         view={built?.view ?? view}
         v2={built?.v2 ?? null}
         outcome={outcome}
-        shopName={sup.name}
         todayIso={TODAY}
-        now={NOW}
-        nextEvents={<TodayNextEvents next={nextEvents} />}
-        thumb={<TodayThumbRow />}
-        eventsYouRun={eventsYouRun}
-        library={!built && library && !firstSteps?.steps.some((st) => st.key === 'inspiration' && st.state !== 'done')}
-        setup={
-          firstSteps ? (
-            <SupplierSetupScreen
-              d={labSetupDetails(docs, rail || logoNext ? 'details' : 'fresh')}
-              rail={firstSteps}
-              maker={<p className="py-6 text-center text-[13.5px] text-ink/65" data-lab-maker="">The service maker opens here, over Today — the shipped maker on the real page.</p>}
-              qr={{ svg: qrSvg, url: LAB_SHOP_QR_URL }}
-              tour={tourScript ? { script: tourScript, seen: false, lab: true } : null}
-              paperPayload={labPaperPayload(docs)}
-              today={TODAY}
-              lab
-              gear={<TodaySettings />}
-            />
-          ) : null
-        }
       />
+      {/* 🗄 Five tabs (owner 1 Dec 2026): Today is one list. The parts it retired (the cover, the five stats, Next
+          events, the six-fold setup screen) are kept here, behind `&old=1`, only to compare against while their new
+          homes (Shop › Business, Clients, the setup rows) land. */}
+      {oldSetup ? (
+        <div className="mx-auto mt-10 max-w-xl space-y-4" data-lab-old-today="">
+          <TodayCover shopName={sup.name} tasks={(built?.view ?? view).needsCount} todayIso={TODAY} now={NOW} gear={<TodaySettings />} />
+          <TodayStats stats={(built?.view ?? view).stats} />
+          <TodayNextEvents next={nextEvents} />
+        </div>
+      ) : null}
+      {oldSetup && firstSteps ? (
+        <div className="mx-auto mt-10 max-w-xl" data-lab-old-setup="">
+          <SupplierSetupScreen
+            d={labSetupDetails(docs, rail || logoNext ? 'details' : 'fresh')}
+            rail={firstSteps}
+            maker={<p className="py-6 text-center text-sn-13 text-ink/65" data-lab-maker="">The service maker opens here on the old screen.</p>}
+            qr={{ svg: qrSvg, url: LAB_SHOP_QR_URL }}
+            tour={tourScript ? { script: tourScript, seen: false, lab: true } : null}
+            paperPayload={labPaperPayload(docs)}
+            today={TODAY}
+            lab
+            gear={<TodaySettings />}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -4,8 +4,9 @@ import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, type K
 import { createPortal } from 'react-dom';
 import { ChevronDown } from 'lucide-react';
 import { PickDoneRow } from './pick-done-row';
+import { PickScrim } from './pick-menu-scrim';
 import { useOneOpen } from '@/lib/one-open';
-import { PickOffRow, PickSheetContext, fontRowClass, groupHeadClass, pickArrowClass, pickButtonClass, pickInHub, pickOpensAsSheet, pickOptionClass, pickRuns, pickTickClass, pickTrailClass, pickViewport, placePickList, type PickListPlacement } from './pick-menu-place';
+import { PickOffRow, PickSheetContext, pickPressOutside, fontRowClass, groupHeadClass, pickArrowClass, pickButtonClass, pickInHub, pickOpensAsSheet, pickOptionClass, pickRuns, pickTickClass, pickTrailClass, pickViewport, placePickList, type PickListPlacement } from './pick-menu-place';
 import type { PickMenuProps, PickOption } from './pick-menu-types';
 
 export type { PickOption, PickMenuProps } from './pick-menu-types';
@@ -28,6 +29,7 @@ export function PickMenu({
   trigger,
   menuMinWidth,
   opensUp,
+  dim = false,
 }: PickMenuProps) {
   const [open, setOpen] = useState(false);
   const oo = useOneOpen(open, setOpen);
@@ -45,7 +47,7 @@ export function PickMenu({
     if (!b) return;
     const next = placePickList({
       button: b.getBoundingClientRect(), minWidth: menuMinWidth, prefer: opensUp ? 'above' : undefined,
-      listHeight: listRef.current?.scrollHeight ?? 0,
+      listHeight: listRef.current?.scrollHeight ?? 0, listWidth: listRef.current?.offsetWidth ?? 0,
       viewport: pickViewport(b, listRef.current),
     });
     setAt((prev) =>
@@ -53,6 +55,7 @@ export function PickMenu({
       prev.top === next.top &&
       prev.left === next.left &&
       prev.minWidth === next.minWidth &&
+      prev.maxWidth === next.maxWidth &&
       prev.maxHeight === next.maxHeight
         ? prev
         : next,
@@ -79,7 +82,7 @@ export function PickMenu({
   useEffect(() => {
     if (!open) return;
     const onDown = (e: PointerEvent) => {
-      if (!btnRef.current?.contains(e.target as Node) && !listRef.current?.contains(e.target as Node)) setOpen(false);
+      if (pickPressOutside(e.target, btnRef.current, listRef.current)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -171,6 +174,7 @@ export function PickMenu({
           </>
         )}
       </button>
+      {open && dim && !asSheet ? <PickScrim onClose={() => setOpen(false)} /> : null}
       {open && at && !asSheet
         ? createPortal(
             <ul
@@ -180,7 +184,7 @@ export function PickMenu({
               aria-label={label}
               aria-multiselectable={picked ? true : undefined}
               onKeyDown={onKeys}
-              style={{ position: 'fixed', top: at.top, left: at.left, minWidth: at.minWidth, maxHeight: at.maxHeight }}
+              style={{ position: 'fixed', top: at.top, left: at.left, minWidth: at.minWidth, maxWidth: at.maxWidth, maxHeight: at.maxHeight }}
               data-pick-side={at.side}
               data-pick-grid={grid || undefined}
               className="sn-m-pop bg-surface z-[95] overflow-y-auto overscroll-contain rounded-2xl p-1.5 shadow-[0_18px_40px_-18px_rgba(30,26,18,.45)]"

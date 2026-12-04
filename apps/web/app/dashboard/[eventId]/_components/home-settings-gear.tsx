@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { MenuSettingsButton } from '@/app/_components/menu-settings-button';
+import { FoldRowsSkeleton } from '@/components/skeletons';
 import { MAKER_REFRESH_EVENT } from '@/lib/maker-refresh';
 import { HOME_HELPER_SHEET } from '@/lib/menu-settings';
 import type { EventSettingsResult } from './open-event-settings';
@@ -41,6 +42,41 @@ export type HomeSettingsLanded = { host_removed?: string; invite_error?: string 
 /** The words a link opens the sheet with — dropped from the address once it is closed. */
 const LINK_WORDS = ['settings', 'row', 'person', 'part', 'host_removed', 'invite_error'] as const;
 
+/**
+ * ✕ MEANS CLOSED (Walkthrough 5 C1, 1 Dec 2026): the page's `?settings=1` prop outlives the close — a later server render
+ * (`renderKey`) or a remount (a resize that swaps the layout) still carries it, and re-opened the sheet the person had
+ * just shut. The ADDRESS is the truth: closing drops the words from it, so the link opens the sheet only while the
+ * address still asks for it. A fresh tap on a `?settings=1` link puts the words back, and opens it again.
+ */
+function addressAsksForSettings(): boolean {
+  if (typeof window === 'undefined') return true;
+  try {
+    return new URL(window.location.href).searchParams.has('settings');
+  } catch {
+    return true;
+  }
+}
+
+/** How long after a close the step-back's landing is still "this close's" landing — later Backs are the person's own. */
+const LANDING_WINDOW_MS = 3000;
+
+/** Drop the link's words from the entry the address stands on now (no new entry, the history stays the same length). */
+function dropLinkWords(): void {
+  try {
+    const url = new URL(window.location.href);
+    if (!LINK_WORDS.some((k) => url.searchParams.has(k))) return;
+    for (const k of LINK_WORDS) url.searchParams.delete(k);
+    /* NEXT'S ROUTER MUST LEARN IT (live trace, 1 Dec 2026): Next only syncs its own router to a `replaceState` whose state
+       is NOT its own — `__NA` marks a call as Next's, so passing `history.state` straight through left the router on
+       `?settings=1`, and its next commit (every ~1.3 s on Home) wrote the words back and the sheet re-opened. Keep every
+       other key (a Sheet's `snLayer` mark); drop Next's two, and Next re-adds them with the new address. */
+    const { __NA: _na, __PRIVATE_NEXTJS_INTERNALS_TREE: _tree, ...ours } = (window.history.state ?? {}) as Record<string, unknown>;
+    window.history.replaceState(ours, '', `${url.pathname}${url.search}${url.hash}`);
+  } catch {
+    /* the address keeps its words; the sheet is closed either way */
+  }
+}
+
 export function HomeSettingsGear({
   eventId,
   rows,
@@ -70,7 +106,7 @@ export function HomeSettingsGear({
   /** 🎴 The event card's seat — by the name at rest, the pinned line once stuck (Home redraw 2026-11-02). */
   top?: boolean;
 }) {
-  const [open, setOpenState] = useState(openAtFirst);
+  const [open, setOpenState] = useState(() => openAtFirst && addressAsksForSettings());
   const [land, setLand] = useState<string | null>(openAtFirst ? landRow : null);
   const [person, setPerson] = useState<string | null>(openAtFirst ? landPerson : null);
   const [flashFrom, setFlashFrom] = useState<HomeSettingsLanded | null>(openAtFirst ? landed : null);
@@ -81,7 +117,7 @@ export function HomeSettingsGear({
   openNow.current = open;
   useEffect(() => {
     // Already up: a save's fresh render must not yank the sheet back to the link's section.
-    if (!openAtFirst || openNow.current) return;
+    if (!openAtFirst || openNow.current || !addressAsksForSettings()) return;
     setOpenState(true);
     setLand(landRow);
     setPerson(landPerson);
@@ -95,14 +131,12 @@ export function HomeSettingsGear({
     setLand(null);
     setPerson(null);
     setFlashFrom(null);
-    try {
-      const url = new URL(window.location.href);
-      if (!LINK_WORDS.some((k) => url.searchParams.has(k))) return;
-      for (const k of LINK_WORDS) url.searchParams.delete(k);
-      window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
-    } catch {
-      /* the address keeps its words; the sheet is closed either way */
-    }
+    dropLinkWords();
+    /* ✕ STAYS CLOSED ON A LINK (Walkthrough 5 C1 follow-up, 1 Dec 2026): the Sheet's own history step lifts off with
+       `history.back()`, which lands on the entry the link ARRIVED on — still `?settings=1` — and the next render opened
+       the sheet again. So the entry the step-back lands on loses the words too, before that render reads them. */
+    window.addEventListener('popstate', dropLinkWords, { once: true });
+    window.setTimeout(() => window.removeEventListener('popstate', dropLinkWords), LANDING_WINDOW_MS);
   }, []);
   const [got, setGot] = useState<{ body: ReactNode } | { reason: string } | null>(null);
   const [reads, setReads] = useState(0);
@@ -176,9 +210,10 @@ export function HomeSettingsGear({
     >
       <MenuSettingsButton menu="home" open={open} onOpenChange={setOpen} cover line={helper ? HOME_HELPER_SHEET : undefined}>
         {got === null ? (
-          <p className="px-4 py-6 text-sm text-ink/75" role="status" data-event-settings-opening="">
-            {helper ? 'Opening your access…' : 'Opening your event’s details…'}
-          </p>
+          /* 👻 The sheet's own rows, not yet read (Walkthrough 5 C1): a Ghost of the form, never a "Loading" line. */
+          <div className="px-4 py-3" data-event-settings-opening="">
+            <FoldRowsSkeleton rows={helper ? 2 : 6} label={helper ? 'Opening your access…' : 'Opening your event’s details…'} />
+          </div>
         ) : 'reason' in got ? (
           <p role="alert" className="px-4 py-6 text-sm text-terracotta-700" data-event-settings-failed="">
             {got.reason}

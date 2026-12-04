@@ -58,6 +58,9 @@ export function seePhotosWord(n: number): string {
 /** How long the cameras keep going after the day — the gate's own number. */
 export const PAPIC_UNTIL_WORDS = `until ${PAPIC_CAPTURE_GRACE_HOURS} hours after your day`;
 
+/** Whose cameras the seat window is (walkthrough 4, 1 Dec 2026) — never the guests', whose open on the event day. */
+export const SEAT_CAMERAS_WHO = 'Your and your suppliers’ cameras';
+
 export type PapicGlanceTile = {
   shotsLeft: number;
   shotsTotal: number;

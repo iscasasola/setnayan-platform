@@ -48,13 +48,10 @@ const SURFACES: Surface[] = [
     to: 'function TemplateCard(',
   },
   {
-    name: 'Your Team — Sort by',
-    file: 'app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx',
-    // The ONE dropdown is built once (`sortMenu`) and drawn by the pre-replan
-    // bar and by each "More to compare" head — re-anchored 2026-10-08 when it
-    // moved out of the bar's own JSX.
-    from: 'const sortMenu = (',
-    to: '<UnreadCtx.Provider value={benchUnread}>',
+    // Owner 3 Dec 2026: retire the old bench — its Sort by left with it. Find's category is the one choice now, and
+    // the drawing (S1) draws it as "All categories ▾", one dropdown, never pills.
+    name: 'Suppliers Find — category',
+    file: 'app/dashboard/[eventId]/vendors/_components/find-grid.tsx',
   },
   {
     name: 'Budget tour — Save / Standard / Splurge',
@@ -67,14 +64,15 @@ const SURFACES: Surface[] = [
     // prototype draws it as ONE "All ▾" dropdown, "never pills".
     name: 'Budget — All · Owing · Paid',
     file: 'app/dashboard/[eventId]/budget/_components/budget-screen.tsx',
+    // The simplest Budget (3 Dec 2026): the thumb row is the file's last component, so its window runs to the end.
     from: 'function ThumbRow(',
-    to: 'function GroupUnread(',
   },
   {
+    // 📐 PR B2: the room's presets moved into the Room size sheet.
     name: 'Seat plan — room size',
-    file: 'app/dashboard/[eventId]/seating/_components/seating-editor.tsx',
-    from: 'change it if your room is different.',
-    to: 'Stage + dance-floor dimensions',
+    file: 'app/dashboard/[eventId]/seating/_components/room-size-sheet.tsx',
+    from: 'Pick a room</p>',
+    to: 'Or type its size</p>',
   },
   { name: 'Memories lenses', file: 'app/dashboard/(account)/library/_components/memories-thumb.tsx' },
   {
@@ -89,7 +87,8 @@ const SURFACES: Surface[] = [
 const CHOICE_STATE = /aria-pressed=\{[^}]*===|aria-current=\{|\sactive=\{[^}]*===/g;
 // `<PinnedRow` counts: its `picker` IS the shared PickMenu ("<Name> ▾", pinned-row.tsx) — Memories' lenses moved into
 // Home's pinned row on 11 Nov 2026 ("HOME IS THE PROFILE").
-const DROPDOWN = /<PickMenu\b|<LinkPickMenu\b|<SelectFilter\b|<select\b|<PinnedRow\b/;
+// `ListSliders` is the shared PickMenu behind a page top's sliders (`account-list-top.tsx`, 2 Dec 2026).
+const DROPDOWN = /<PickMenu\b|<LinkPickMenu\b|<SelectFilter\b|<select\b|<PinnedRow\b|<ListSliders\b/;
 
 export function pillRowsIn(src: string): string[] {
   const hits = [...src.matchAll(CHOICE_STATE)];

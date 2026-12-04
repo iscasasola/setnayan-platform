@@ -1,4 +1,5 @@
 import { getCurrentUser } from '@/lib/auth';
+import { BackButton } from '@/app/_components/back-button';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
@@ -68,10 +69,7 @@ export default async function NewServiceCardPage({
             Quote
           </Link>
         ) : (
-          <Link href="/vendor-dashboard/shop" className="sn-press inline-flex min-h-11 items-center gap-1 text-[15px] font-medium text-sn-accent">
-            <ChevronLeft aria-hidden className="h-5 w-5" strokeWidth={2} />
-            Shop
-          </Link>
+          <BackButton /* 🏷 ‹ Service cards — the cards' home (five tabs, owner 1 Dec 2026; `lib/page-home.ts`) */ route="/vendor-dashboard/services/new" variant="tool" inPlace />
         )}
         {/* Rule 1 — the way out is the back arrow; the page's name stays for a screen reader only. */}
         <h1 className="sr-only">New service</h1>

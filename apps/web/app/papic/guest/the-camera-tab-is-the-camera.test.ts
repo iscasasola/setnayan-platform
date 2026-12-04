@@ -119,7 +119,7 @@ test('4 · the Challenge pill sits LEFT of Photo ⇄ Snippet and opens the runni
   assert.match(panel, /fetch\('\/api\/papic\/guest-missions'/);
   assert.match(panel, /fetch\('\/api\/papic\/guest-complete-mission'/);
   assert.match(panel, /fetch\('\/api\/papic\/guest-mission-consent'/);
-  assert.match(panel, /buttonText=\{c\.armed \? `Challenge · \$\{c\.armed\.prompt\}`/, 'the pill does not show the active challenge');
+  assert.match(panel, /buttonText=\{\s*c\.armed\s*\? `Challenge · \$\{c\.armed\.prompt\}`/, 'the pill does not show the active challenge');
   // Nothing the panel did is lost: retake, cancel, the per-photo ask, its §16 withdrawal, the reward.
   assert.match(panel, /c\.arm\(m, m\.completed\)/);
   assert.match(panel, /label: 'Cancel the challenge'/);

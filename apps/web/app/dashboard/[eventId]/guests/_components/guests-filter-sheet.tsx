@@ -14,7 +14,7 @@ import { SortFace, sortLabel } from '@/components/sort-face';
  * One sheet from the bottom, in thumb reach: "Show & sort · N applied", then two topics —
  *   Who you see          Show ▾ · +1s ▾ (only when the list has +1s)
  *   Who each service counts   one ▾ per per-head service (owner 2026-11-12) — only when the event has one
- *   How it is laid out   Group by ▾ · Sort ▾
+ *   How it is laid out   Look: List · Map (1 Dec 2026) · Group by ▾ · Sort ▾
  * — each set of choices ONE dropdown (the shipped `ChosenRow`: a PickMenu in a Form row, title + one line, the rest in
  * ⓘ), and at the foot "Clear all" + "Show N guests". The options and their rules are the shipped ones, unchanged
  * (`lib/guests-filter.ts`; "Asking to join" sits inside Show; a new Group by clears the +1 narrowing — the screen's
@@ -54,6 +54,9 @@ export type GuestsFilterSheetProps = {
   onClearAll: () => void;
   /** ⇕ The sheet's last line: fold every heading, or open them all (Guests redesign, 20 Nov). Null → not drawn. */
   fold?: { allOpen: boolean; onToggle: () => void } | null;
+  /** 🗺 "Look: List · Map" — the list's look, moved here from the thumb row (owner 1 Dec 2026, simpler event dashboard,
+   *  frame G2). Absent where the event has no Map. */
+  look?: { value: 'list' | 'map'; onPick: (next: 'list' | 'map') => void } | null;
 };
 
 export function GuestsFilterSheet({

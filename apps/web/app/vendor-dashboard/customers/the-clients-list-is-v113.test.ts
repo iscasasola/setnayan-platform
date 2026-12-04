@@ -74,20 +74,17 @@ test('2 · the day bar — Accept bookings + Book a client, which is the shipped
   assert.match(BAR, /if \(day < today\) return null;/, 'a past day draws a bar');
 });
 
-test('3 · the tiles are Booked · Asked · To collect (then Overdue · Unread), each a list in place', () => {
-  const doors = PAGE.slice(PAGE.indexOf('const doors: CustomersDoor[] = ['), PAGE.indexOf('const overdue = overdueRead'));
-  const keys = [...doors.matchAll(/key: '([a-z]+)'/g)].map((m) => m[1]);
-  // Clients, cleaner (owner "Yes, all three", 19 Nov, Q3): the meetings tile left the row — its list stays (Show › Schedules).
-  assert.deepEqual(keys, ['booked', 'asking', 'collect'], 'the tiles are not Booked · Asked · To collect, in order');
-  // Booked may read "booked this month" when Today's stat narrowed it (EB-219, `?within=month`) — that one ternary, nothing else.
-  assert.deepEqual([...doors.matchAll(/word: (?:monthIds \? 'booked this month' : )?'([a-z ]+)'/g)].map((m) => m[1]), ['booked', 'asked', 'to collect']);
-  // The meetings list is still drawn and still reachable — Show & sort › Show › Schedules opens it in place.
-  assert.match(code('clients-show-sort.ts'), /\{ key: 'schedules', label: 'Schedules' \}/, 'the Schedules list has no door left');
-  for (const k of ['schedules', 'collect', 'overdue', 'unread']) {
-    assert.match(PAGE, new RegExp(`\\n\\s+${k}: \\(?\\s*<`), `the ${k} list is not drawn`);
+test('3 · the tiles LEFT the face (five tabs) — every list they opened is a Show and sort › Show choice, drawn in place', () => {
+  // 📇 FIVE TABS (owner 1 Dec 2026, brief §4.2): the face is one list by date; Booked · Asked · To collect · Overdue ·
+  // Unread are Show choices now, each still a list the page draws and the pinned row shows in place.
+  assert.doesNotMatch(PAGE, /const doors: CustomersDoor\[\] = \[/, 'the tiles are back on the Clients face');
+  const show = [...code('clients-show-sort.ts').slice(code('clients-show-sort.ts').indexOf('export const CLIENTS_SHOW')).split('];')[0]!.matchAll(/key: '([a-z]+)'/g)].map((m) => m[1]);
+  assert.deepEqual(show, ['all', 'asking', 'booked', 'done', 'collect', 'overdue', 'unread', 'archived', 'notes', 'coordinating', 'schedules']);
+  for (const k of ['schedules', 'collect', 'overdue', 'unread', 'archived', 'notes', 'coordinating']) {
+    assert.match(PAGE, new RegExp(`\\n\\s+${k}:\\s*(?:!|\\(|<|threadsRead)`), `the ${k} list is not drawn`);
   }
-  assert.match(PAGE, /const panels: Record<string, ReactNode> = \{ \.\.\.rosterPanels, \.\.\.tilePanels \};/);
-  // Done left the row but is still a list (spec §10: "Done survives as a Show filter value").
+  assert.match(PAGE, /const panels: Record<string, ReactNode> = \{ \.\.\.rosterPanels, \.\.\.showPanels \};/);
+  // Done is still a list (spec §10: "Done survives as a Show filter value").
   assert.match(PAGE, /CUSTOMERS_LISTS\.map\(\(k\) =>/, 'the roster lists (Done among them) are gone');
   // To collect and Overdue are Money's own picture — never re-added here.
   assert.match(PAGE, /const picture = moneyPicture\(paydayIncomplete \? null : paydayRows, 'all', todayIso\);/);
@@ -166,9 +163,10 @@ test('5 · honest words — a refused count is null, a short one N+, a short pay
     t.unreadEvents(rows, new Map([['t1', 2], ['t3', 0]])).map((r) => r.eventId),
     ['a'],
   );
-  // The unread button never says 0 over a refused read.
-  assert.match(PAGE, /zero: !unreadFailed && unreadRows\.length === 0/);
-  assert.match(PAGE, /zero: overdue\?\.n === 0/);
+  // 📇 Five tabs: the Unread list never says "every chat is read" over a refused read, and Overdue / To collect never
+  // say "nothing" over a payday read that fell short.
+  assert.match(PAGE, /unread: !clientsUnread\.measured \? \(/);
+  assert.match(PAGE, /failed=\{picture\.totals === null\}/);
 });
 
 test('6 · Show & sort narrows by Service · Status · Client · Handled by — an agent sees only theirs', async () => {
@@ -198,8 +196,11 @@ test('6 · Show & sort narrows by Service · Status · Client · Handled by — 
   const key = s.groupKeyOf('day', ctx, (x: string) => x)!;
   const ordered = s.orderClients(rows, { ...s.clientsChoiceOf({ group: 'day' }) }, ctx, key).map((r: { eventId: string }) => r.eventId);
   assert.deepEqual(ordered, ['c', 'a', 'b']);
-  // The plain list keeps the derivation's order (waiting first) — nothing re-sorted.
-  assert.deepEqual(s.orderClients(rows, s.clientsChoiceOf({}), ctx, null).map((r: { eventId: string }) => r.eventId), ['a', 'b', 'c']);
+  // Sort "Waiting first" keeps the derivation's order (waiting first) — nothing re-sorted.
+  assert.deepEqual(s.orderClients(rows, s.clientsChoiceOf({ sort: 'waiting' }), ctx, null).map((r: { eventId: string }) => r.eventId), ['a', 'b', 'c']);
+  // 📇 Five tabs: the plain list is soonest first — coming dates in order, then no date (`?from=` narrows to a day on).
+  assert.deepEqual(s.orderClients(rows, s.clientsChoiceOf({}), { ...ctx, today: '2026-11-01' }, null).map((r: { eventId: string }) => r.eventId), ['c', 'a', 'b']);
+  assert.deepEqual(ids({ from: '2026-11-25' }), ['a'], '?from= keeps a client before the day, or one with no date');
   // The page applies it before counting and paging, and draws the headings sticky.
   assert.match(PAGE, /order: \(rows\) => orderClients\(rows, choice, clientsCtx, groupKey\)/);
   const ROSTER = code('_components', 'customers-roster.tsx');

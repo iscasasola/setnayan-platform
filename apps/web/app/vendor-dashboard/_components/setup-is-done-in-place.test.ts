@@ -29,6 +29,7 @@ import React from 'react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from '@/lib/strip-comments';
+import type { LabDocs } from '@/app/dev/supplier-lab/page-lab';
 
 (globalThis as unknown as { React: unknown }).React = React;
 {
@@ -142,33 +143,72 @@ test('3 · a save that ticks the open step opens the next one — any other ✓ 
   assert.doesNotMatch(client, /router\.(push|replace|refresh)|window\.location/, 'a setup save moves the page');
 });
 
-async function drawLab(q: { docs?: 'none' | 'checking' | 'fix'; gbb?: number } = {}): Promise<string> {
+/**
+ * Five tabs (owner 1 Dec 2026): Today no longer mounts `SupplierSetupScreen` (a new shop's setup is ROWS on Today, each a
+ * door to its one home). The six folds still exist as a component — the dev lab mounts it — so the same fixtures the lab
+ * hands it are drawn here directly, and the folds keep every assertion they had.
+ */
+async function drawSetup(q: { docs?: LabDocs; gbb?: number } = {}): Promise<string> {
   const { renderToStaticMarkup } = await import('react-dom/server');
-  const { TodayEasyLab } = await import('@/app/dev/supplier-lab/today-easy-lab');
-  const noop = async () => {};
-  const actions = {
-    acceptInquiry: noop, declineInquiry: noop, confirmLock: noop, rejectLock: noop, agreeLock: noop, declineLock: noop,
-    agreeDeletion: noop, declineDeletion: noop, answerDateChange: noop, postReviewReply: noop, respondMeeting: noop, markServiceComplete: noop,
-  };
+  const { SupplierSetupScreen } = await import('./supplier-setup-screen');
+  const { buildFirstStepsRail } = await import('@/lib/vendor-first-steps');
+  const { offerProgress } = await import('@/lib/supplier-setup');
+  const { labPaperPayload, labSetupDetails } = await import('@/app/dev/supplier-lab/page-lab');
+  const { REQUIRED_DOC_COUNT } = await import('@/lib/vendor-verification');
   const { ToastProvider } = await import('@/app/_components/toast/toast-provider');
+  const docs = q.docs ?? 'none';
+  const labCards = [
+    { id: 'c1', service: 'catering', title: 'Classic buffet', pricePhp: 450 },
+    { id: 'c2', service: 'catering', title: 'Premium buffet', pricePhp: 650 },
+    { id: 'c3', service: 'catering', title: 'Signature feast', pricePhp: 950 },
+  ].slice(0, Math.max(0, Math.min(3, q.gbb ?? 2)));
+  const firstSteps = buildFirstStepsRail({
+    verified: false,
+    profileDone: 4,
+    profileTotal: 6,
+    hasLogo: false,
+    serviceCount: labCards.length,
+    docsStatus: docs === 'checking' ? 'pending_review' : docs === 'fix' ? 'rejected' : docs === 'some' ? 'draft' : 'none',
+    docsIn: 0,
+    docsTotal: REQUIRED_DOC_COUNT,
+    submitMissing: ['Finish your business profile'],
+    customerCount: 0,
+    inspiration: null,
+    offer: offerProgress(['catering', 'grazing_table'], labCards, COARSE),
+  });
   return renderToStaticMarkup(
-    React.createElement(ToastProvider, null, React.createElement(TodayEasyLab, { sup: 'caterer', moment: 'setup', actions, docs: q.docs ?? 'none', gbb: q.gbb ?? 2 })),
+    React.createElement(
+      ToastProvider,
+      null,
+      React.createElement(SupplierSetupScreen, {
+        d: labSetupDetails(docs, 'fresh'),
+        rail: firstSteps,
+        maker: React.createElement('p', null, 'The service maker opens here'),
+        qr: { svg: null, url: 'https://www.setnayan.com/titanena' },
+        paperPayload: labPaperPayload(docs),
+        today: '2026-10-14',
+        lab: true,
+        gear: React.createElement('span', { 'data-menu-settings': 'today' }),
+      }),
+    ),
   );
 }
 
-test('4 · drawn: N of 6 · the bar · the first open · ⚙ in the first row · shipped editors · the maker as a sheet · the papers · the QR', async () => {
-  const html = await drawLab({ gbb: 2 });
-  const setup = html.slice(html.indexOf('data-today-setup'));
-  assert.ok(setup.length > 0, 'the setup block is not drawn on a new shop');
+test('4 · drawn: N of 6 · the bar · the first open · shipped editors · the maker as a sheet · the papers · the QR', async () => {
+  // Five tabs (owner 1 Dec 2026): the folds are no longer on Today — not mounted by the page, the screen or the lab's
+  // Today. What Today draws for a new shop is setup ROWS (today-is-one-list.test.ts); the folds' own drawing is held here.
+  const PAGE = code('app/vendor-dashboard/page.tsx');
+  const SCREEN = code('app/vendor-dashboard/_components/supplier-today-screen.tsx');
+  assert.doesNotMatch(PAGE, /<SupplierSetupScreen\b/);
+  assert.doesNotMatch(SCREEN, /<SupplierSetupScreen\b/);
+  const html = await drawSetup({ gbb: 2 });
+  const setup = html;
   assert.equal((setup.match(/data-fold="setup-(name|details|logo|offer|docs|qr)"/g) ?? []).length, 6, 'not six steps');
   const headline = setup.match(/data-setup-headline=""[^>]*>([^<]+)</)?.[1];
   const n = Number(headline?.match(/^(\d) of 6 done$/)?.[1]);
   assert.ok(Number.isInteger(n), `the headline is not "N of 6 done": ${headline}`);
   assert.match(setup, new RegExp(`role="meter"[^>]*aria-valuenow="${n}"`), 'the bar is not at N');
   assert.equal((setup.match(/data-fold-open=""/g) ?? []).length, 1, 'not exactly one step open');
-  // ⚙ ends the first row.
-  const first = setup.slice(setup.indexOf('data-first-row'), setup.indexOf('data-setup-headline'));
-  assert.match(first, /data-menu-settings="today"/, 'Today’s ⚙ is not in the first row of a new shop');
   // The Next card does not repeat the step.
   assert.doesNotMatch(html, /data-today-next="setup"/, 'the setup Next card is drawn over the six steps');
   // Good · Better · Best: two made, the third slot opens the maker as a sheet.
@@ -199,9 +239,11 @@ test('4 · drawn: N of 6 · the bar · the first open · ⚙ in the first row ·
 });
 
 test('4b · the papers: Checking while Setnayan looks; Needs a fix — and the admin’s reason — when they came back', async () => {
-  const checking = await drawLab({ docs: 'checking' });
+  // Five tabs (owner 1 Dec 2026): the papers step is drawn by the component directly; on Today it is the "Send your
+  // papers" setup row (Settings › Papers is its home).
+  const checking = await drawSetup({ docs: 'checking' });
   assert.match(checking, /data-badge-for="setup-docs"[^>]*>Checking</);
-  const fix = await drawLab({ docs: 'fix' });
+  const fix = await drawSetup({ docs: 'fix' });
   assert.match(fix, /data-badge-for="setup-docs"[^>]*>Needs a fix</);
   const docs = fix.slice(fix.indexOf('data-setup-body="docs"'), fix.indexOf('data-setup-body="qr"'));
   assert.match(text(docs), /The BIR 2303 photo is cut off at the bottom/, 'the admin’s reason is not said on the step');

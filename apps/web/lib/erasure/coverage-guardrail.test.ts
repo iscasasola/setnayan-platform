@@ -197,6 +197,9 @@ const PURGED_WITHOUT_SUBJECT_COLUMN: ReadonlySet<string> = new Set([
  * "not looked at yet".
  */
 const DELIBERATE_EXCLUSIONS: Record<string, string> = {
+  // ── added 2026-12-01 with the table (maker card on file, migration 20271374141552) ──
+  vendor_payment_cards:
+    'A SHOP’s card saved through Maya Vault for maker auto-renew: Maya’s customer id and card token, the last four and the type — never a card number. The row belongs to the vendor_profile (ON DELETE CASCADE with the shop); added_by is an actor stamp, ON DELETE SET NULL, so deleting the person strips it on its own. Remove card (the shop’s own press) asks Maya to forget it.',
   // ── added 2026-11-13 with the tables (admin areas × levels, migration 20271350705084) ──
   admin_scopes:
     'Which admin areas a staff member may act in. user_id is NOT NULL ON DELETE CASCADE, so the rows go with the account on their own; granted_by is an actor stamp, ON DELETE SET NULL. Console configuration, nothing a customer typed.',

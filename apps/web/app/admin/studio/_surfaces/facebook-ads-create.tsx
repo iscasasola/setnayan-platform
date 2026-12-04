@@ -2,7 +2,8 @@
 
 /**
  * CREATE AD — the five steps of the approved drawing: Post · Goal · Who sees it ·
- * Budget · Preview. Every step stays mounted (only hidden), so one form posts it
+ * Budget · Preview. Every step stays mounted (only hidden — by class too, since a `grid`
+ * class beats the bare hidden attribute), so one form posts it
  * all to createAdAction, which re-checks every number and the cap on the server.
  * The cap preview here is a courtesy; the server's check is the one that counts.
  */
@@ -128,7 +129,7 @@ export function CreateAdSheet({
       <input type="hidden" name="b_message" value={wantsTest ? bMessage : ''} />
 
       {/* 1 · Post */}
-      <section hidden={step !== 0} className="grid gap-3">
+      <section hidden={step !== 0} className={step !== 0 ? 'hidden' : 'grid gap-3'}>
         <h2 className="text-base font-semibold">Which post?</h2>
         <div className="flex gap-2">
           <button type="button" className={!isNew ? `${btn} button-primary` : quiet} onClick={() => setIsNew(false)}>
@@ -172,7 +173,7 @@ export function CreateAdSheet({
       </section>
 
       {/* 2 · Goal */}
-      <section hidden={step !== 1} className="grid gap-3">
+      <section hidden={step !== 1} className={step !== 1 ? 'hidden' : 'grid gap-3'}>
         <h2 className="text-base font-semibold">What should it do?</h2>
         <ul className="grid gap-2">
           {AD_GOALS.map((g) => (
@@ -199,7 +200,7 @@ export function CreateAdSheet({
       </section>
 
       {/* 3 · Who sees it */}
-      <section hidden={step !== 2} className="grid gap-3">
+      <section hidden={step !== 2} className={step !== 2 ? 'hidden' : 'grid gap-3'}>
         <h2 className="text-base font-semibold">Who sees it?</h2>
         <div className="flex flex-wrap gap-2">
           {presets.supplier ? (
@@ -217,7 +218,7 @@ export function CreateAdSheet({
       </section>
 
       {/* 4 · Budget */}
-      <section hidden={step !== 3} className="grid gap-4">
+      <section hidden={step !== 3} className={step !== 3 ? 'hidden' : 'grid gap-4'}>
         <h2 className="text-base font-semibold">How much, how long?</h2>
         <div className="flex gap-2">
           <button
@@ -273,7 +274,7 @@ export function CreateAdSheet({
       </section>
 
       {/* 5 · Preview */}
-      <section hidden={step !== 4} className="grid gap-3">
+      <section hidden={step !== 4} className={step !== 4 ? 'hidden' : 'grid gap-3'}>
         <h2 className="text-base font-semibold">Check it</h2>
         <dl className={`${ADMIN_FRAME} grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 p-4 text-sm`}>
           <dt className="text-ink/70">Post</dt>

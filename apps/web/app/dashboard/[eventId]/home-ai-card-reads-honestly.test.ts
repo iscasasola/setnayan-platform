@@ -11,6 +11,11 @@
  *
  * SABOTAGE (seen red): `readSaiOnWatch` returning [] on an error (1 red) · the event filter dropped (1 red) · the card
  * drawing the quiet line over 'unread' (2 red) · the AI slim line carrying the catalogue price again (4 red).
+ *
+ * RE-AIMED 1 Dec 2026 (owner, *"Approve it"* on the simpler event dashboard — drawing
+ * `prototypes/event_dashboard_simpler_2026-12-01/` T2 "Removes (the whole board below the list)"): the part this guard
+ * holds LEFT Today; it is not deleted (the Hub's Tools and the tabs mount the parts), so the guard draws it where it is
+ * mounted — `drawBoard` — with the same assertions. Today draws none of it (`home-upper-opens-lower-grows.test.ts` 0).
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -21,7 +26,7 @@ import { stripComments } from '@/lib/strip-comments';
 import { HOME_PAID_SKU, homeServices, paidSlimWords } from '@/lib/home-first-screen';
 import { homePaidFacts } from '@/lib/home-paid-services';
 import { ADD_ONS } from '@/lib/add-ons-catalog';
-import { drawHome, loadHome } from './home-render.harness';
+import { drawBoard, loadHome } from './home-render.harness';
 
 // `server-only` is shimmed by the harness (imported above), so the read can be loaded here.
 test.before(loadHome);
@@ -98,7 +103,7 @@ test('4 · not added: "Try it", with no price — slim line and phone tile', () 
   const services = homeServices({ next: 'plan', storeShell: false, papic: 'x', ai: 'y', eventId: E, paid });
   const ai = services.find((s) => s.key === 'ai');
   assert.equal(ai?.paid?.state, 'add', 'premise: Setnayan AI is not added');
-  const html = drawHome({ services: [ai!], serviceCards: true });
+  const html = drawBoard({ services: [ai!], serviceCards: true });
   const at = html.indexOf('data-home-service-tile="ai"');
   assert.ok(at > 0, 'no phone tile for Setnayan AI not added');
   assert.doesNotMatch(html.slice(html.indexOf('data-home-services')), /₱/, 'a price on Home for Setnayan AI');

@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { computeBones, jointP } from '../body/bones';
 import { BODY_K } from '../body/constants';
 import { clamp, type GownRig } from '../body/rig';
+import { gownHandQ } from '../body/carmina';
 import { heelDraw, skin } from '../body/skin';
 import { reach, type GownEnvelope } from '../dress/table';
 
@@ -21,7 +22,8 @@ export type GownPoseTurns = Readonly<Record<string, GownJointTurn>>;
 /** v206 `POSES`: the named poses. `dyn` is the walk or jump at this moment (set by the motion step). */
 export const GOWN_POSES = {
   a: {},
-  down: { 'upperarm01.L': [4, 0, -30], 'upperarm01.R': [4, 0, 30], 'lowerarm01.L': [-6, 0, 0], 'lowerarm01.R': [-6, 0, 0] },
+  // Carmina (controller, 1 Dec): her arms hang close to her sides, hands at the skirt's hip line (about 7° out).
+  down: { 'upperarm01.L': [4, 0, -40], 'upperarm01.R': [4, 0, 40], 'lowerarm01.L': [-6, 0, 0], 'lowerarm01.R': [-6, 0, 0] },
   // Her left arm is placed by the hand-on-hip reach.
   hip: { 'upperarm01.R': [4, 0, 30], 'lowerarm01.R': [-6, 0, 0] },
   // Measuring a sleeve: the arm bent at the elbow, hand to the front of the waist.
@@ -120,6 +122,9 @@ export function gownTargetPose(B: GownRig, S: GownPoseState, heelCm: number): (T
     for (const sd of ['L', 'R']) { const i = boneOf(B, `foot.${sd}`); out[i] = out[i] ? qf.clone().multiply(out[i]!) : qf.clone(); }
     S.heelT = a;
   } else S.heelT = 0;
+  // Carmina (specs PR #20): the closed hand, in every pose but the fitting stance (the hand on her hip too).
+  const HQ = B.carmina && S.pose !== 'a' ? gownHandQ(B) : null;
+  if (HQ) for (let i = 0; i < B.nb; i++) if (HQ[i] && !out[i]) out[i] = HQ[i]!.clone();
   return out;
 }
 
@@ -172,6 +177,13 @@ export function gownPoseBody(B: GownRig, S: GownPoseState, heelCm: number): void
 }
 
 /**
+ * Arms down (Carmina): her arms rest against her sides, so only the forearm and hand are kept out of the cloth (resting on it, no air
+ * kept), and only where they meet the skirt (below her waist, out to the skirt's hip width). An arm grazing her ribs above the waist is how a relaxed arm
+ * hangs; the v206 check counted it and pushed her arms 20° out.
+ */
+export const GOWN_DOWN_CLEAR = { stepDeg: 1, steps: 12, gap: 0 } as const;
+
+/**
  * The second half of v206 `present`, on the gown just built: the hand-on-hip reach, then each arm eased out (2.5° a step,
  * up to 16 steps) until no more than two of its vertices are inside her body or the cloth (within 4 mm). Returns whether
  * an arm moved: then the stage wraps the bodice once more (a moved arm shifts the underarm a touch).
@@ -179,12 +191,17 @@ export function gownPoseBody(B: GownRig, S: GownPoseState, heelCm: number): void
 export function gownClearArms(B: GownRig, S: GownPoseState, T: GownEnvelope, heelCm: number): boolean {
   let ikOff = 0;
   if (S.pose === 'hip') { S.ik = gownHandOnHip(B, T, 0); poseOnce(B, S, heelCm, B.armV.L); }
-  for (const sd of ['L', 'R'] as const) for (let it = 0; it < 16; it++) {
+  const down = S.pose === 'down', steps = down ? GOWN_DOWN_CLEAR.steps : 16;
+  for (const sd of ['L', 'R'] as const) for (let it = 0; it < steps; it++) {
     let hit = 0;
-    for (const i of B.armV[sd]) { const e = reach(T, B.V[i * 3]!, B.V[i * 3 + 1]!, B.V[i * 3 + 2]!); if (e.r < e.env + 0.004) { hit++; if (hit > 2) break; } }
+    for (const i of B.armV[sd]) {
+      if (down && B.V[i * 3 + 1]! >= BODY_K.yWaist) continue;
+      const e = reach(T, B.V[i * 3]!, B.V[i * 3 + 1]!, B.V[i * 3 + 2]!);
+      if (e.r < e.env + (down ? GOWN_DOWN_CLEAR.gap : 0.004)) { hit++; if (hit > 2) break; }
+    }
     if (hit <= 2) break;
     if (sd === 'L' && S.ik) S.ik = gownHandOnHip(B, T, (ikOff += 0.006));
-    else S.extra[sd] += 2.5;
+    else S.extra[sd] += down ? GOWN_DOWN_CLEAR.stepDeg : 2.5;
     poseOnce(B, S, heelCm, B.armV[sd]);
   }
   skin(B);

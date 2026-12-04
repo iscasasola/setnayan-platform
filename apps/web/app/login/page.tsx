@@ -23,6 +23,7 @@ import { redirect } from 'next/navigation';
 import { getCurrentUser } from '@/lib/auth';
 import { doorFrontHref, doorLandingHref } from '@/lib/doors';
 import { siteOrigin } from '@/lib/site-origin';
+import { DISCOVER_FROM_SIGN_IN_HREF } from '@/lib/app-login-first';
 import { cookies } from 'next/headers';
 import { ACCOUNTS_LIST_COOKIE, decodeParkedList } from '@/lib/account-jars';
 
@@ -57,7 +58,10 @@ export default async function LoginPage({
   // pointing home did nothing (Apple check 2026-10-19, row #3) and the app drew
   // no ✕ at all. Since the owner's 2026-11-02 ruling ("let everything go live")
   // the apps open "/" like the website, so the ✕ is a real way out everywhere.
-  // Held by the-app-login-has-no-dead-close.test.ts, which reads middleware.
+  // 📲 Since 2 Dec 2026 (Q10, login-first) a signed-out app open of "/" starts
+  // here again, so the ✕ opens Discover at DISCOVER_FROM_SIGN_IN_HREF — the same
+  // page, carrying the one mark that rule never sends back (lib/app-login-first.ts).
+  // Held by the-app-login-has-no-dead-close.test.ts, which runs that rule.
   //
   // 🚪 A GUEST'S ✕ GOES BACK TO THEIR EVENT (2026-11-05). "Lost QR? Login" on an
   // Event Hub opens this card with `next` = that event; closing it sent the
@@ -75,7 +79,7 @@ export default async function LoginPage({
       <LastSeenSignedOutWipe />
       <SignInCardModal
         // 🚪 From a business door the ✕ goes back to that door, never to Discover (drawing v7).
-        dismissHref={view.door ? doorFrontHref(view.door, siteOrigin()) : view.forGuest ? view.next : '/'}
+        dismissHref={view.door ? doorFrontHref(view.door, siteOrigin()) : view.forGuest ? view.next : DISCOVER_FROM_SIGN_IN_HREF}
         door={view.door}
         next={view.next}
         signupHref={view.signupHref}

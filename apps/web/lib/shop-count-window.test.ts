@@ -27,7 +27,10 @@ test('1 · the window is Analytics’ first window ("Last 30 days"), and the wor
 
 test('2 · Today and Your page count the one window', () => {
   const today = read('app/vendor-dashboard/page.tsx');
-  assert.match(today, /readTodayViews\(supabase, vendorProfileId, shopCountSinceIso\(Date\.now\(\)\)\)/, 'Today’s views left the window');
+  // Five tabs (owner 1 Dec 2026): Today no longer reads the views (the five stats moved to Shop › Business); the reader still takes
+  // the window handed to it, and nothing on Today types its own.
+  assert.doesNotMatch(today, /readTodayViews\(/, 'Today reads the views again');
+  assert.match(read('lib/supplier-today.server.ts'), /readTodayViews\(supabase: SupabaseClient, vendorProfileId: string, sinceIso: string\)/, 'the views reader lost the one window');
   assert.doesNotMatch(today, /\b28 \* 86_400_000/, 'Today counts its own 28 days again');
   assert.match(read('lib/vendor-overview.ts'), /const since28 = shopCountSinceMs\(Date\.now\(\)\)/, 'Today’s inquiries left the window');
   const page = read('app/vendor-dashboard/website/page-data.ts');

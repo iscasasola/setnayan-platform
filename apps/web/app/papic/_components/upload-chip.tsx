@@ -10,10 +10,10 @@
 // refused, say so — with a number.
 
 import { useEffect, useState } from 'react';
-import { Check, Circle, CircleAlert, CloudUpload, Send, WifiOff } from 'lucide-react';
+import { Check, Circle, CircleAlert, CloudUpload, RotateCcw, Send, WifiOff } from 'lucide-react';
 import { InfoTip } from '@/app/_components/info-tip';
 import { EVENT_PUT_AWAY_CAPTURE_COPY } from '@/lib/event-accepts-captures-rule';
-import { chipLabel, type ChipState } from '@/lib/papic-upload/schedule';
+import { chipLabel, stuckWords, type ChipState } from '@/lib/papic-upload/schedule';
 import { papicUploader } from '@/lib/papic-upload/browser';
 import type { UploaderSnapshot } from '@/lib/papic-upload/replayer';
 
@@ -21,8 +21,19 @@ import type { UploaderSnapshot } from '@/lib/papic-upload/replayer';
 export function usePapicUploads(): UploaderSnapshot | null {
   const [snap, setSnap] = useState<UploaderSnapshot | null>(null);
   useEffect(() => papicUploader().subscribe(setSnap), []);
+  // ⏱ "Sending" is a claim about NOW (live fault 1 Dec 2026): while shots wait, the chip is re-read on a beat, so a
+  // send that stopped moving turns into "Not sent" with its reason even when no event fires to say so.
+  const waiting = (snap?.shots.length ?? 0) > 0;
+  useEffect(() => {
+    if (!waiting) return;
+    const t = window.setInterval(() => setSnap(papicUploader().snapshot()), STUCK_RECHECK_MS);
+    return () => window.clearInterval(t);
+  }, [waiting]);
   return snap;
 }
+
+/** How often a waiting chip re-reads the uploader. */
+const STUCK_RECHECK_MS = 4000;
 
 function refusedDetail(reason: string): string {
   switch (reason) {
@@ -76,6 +87,8 @@ function detail(state: ChipState): string {
       return 'This browser won’t keep photos on the phone (a private window). Keep this page open until it says All saved, or these shots are lost.';
     case 'refused':
       return refusedDetail(state.reason);
+    case 'stuck':
+      return stuckWords(state.reason);
     case 'idle':
       return '';
   }
@@ -142,6 +155,17 @@ export function PapicUploadChip({
         >
           <Send aria-hidden className="h-3 w-3" strokeWidth={2} />
           Send as me
+        </button>
+      ) : null}
+      {snap.chip.kind === 'stuck' ? (
+        <button
+          type="button"
+          data-papic-upload-retry=""
+          onClick={() => papicUploader().retryNow()}
+          className="ml-1 inline-flex items-center gap-1 rounded-full border border-cream/50 px-2 py-0.5 text-xs font-medium"
+        >
+          <RotateCcw aria-hidden className="h-3 w-3" strokeWidth={2} />
+          Try again
         </button>
       ) : null}
     </span>

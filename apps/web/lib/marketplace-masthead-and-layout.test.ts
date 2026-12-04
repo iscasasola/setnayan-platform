@@ -50,6 +50,8 @@ const COMPONENTS = 'app/dashboard/[eventId]/vendors/_components';
 // the ONE segmented control of the one-screen shell (owner 2026-10-07; corpus
 // `SUPPLIERS_HANDOFF_2026-10-07_fable.md` PR1) — same bus, in the takeover itself.
 const SHELL_RULES = 'lib/suppliers-shell.ts';
+const FACE = 'app/dashboard/[eventId]/vendors/_components/find-suppliers-button.tsx';
+const SETTINGS_ROWS = 'app/dashboard/[eventId]/vendors/_components/suppliers-settings-rows.tsx';
 
 /** The shell's own function — props, hooks and render — up to the next
  *  top-level function, so an assertion about the control cannot accidentally
@@ -100,34 +102,29 @@ test('the masthead is the shared component, never a hand-roll', () => {
    protected is unchanged: no second channel, no re-typed labels.)
    ═══════════════════════════════════════════════════════════════════════════ */
 
-test('a press on a step calls the SHIPPED bus — it does not build a second channel', () => {
-  // The paid-twice mistake this surface already made once. A step goes through
-  // `goToBuildTab`, which dispatches the existing event the takeover's own
-  // listener consumes — no new key, no new event, no handler of its own.
-  // (2026-10-31 the row became ONE dropdown; 2026-11-17 — owner, "the find build book" — three plain steps. The bus is
-  // the same through both.)
+test('every way between the bodies calls the SHIPPED bus — it does not build a second channel', () => {
+  // The paid-twice mistake this surface already made once. ‹ Suppliers, Find suppliers and ⚙ "Plan and compare
+  // builds" each go through `goToBuildTab`, which dispatches the existing event the takeover's own listener consumes —
+  // no new key, no new event, no handler of its own. (2026-10-31 one dropdown; 2026-11-17 three steps; owner 1 Dec 2026
+  // "Approve it" — the face is booked + still needed, Find a button, Build in ⚙. The bus is the same through all.)
   const shell = shellBody();
-  assert.match(shell, /if \(!on\) goToBuildTab\(SUPPLIERS_MODE_TAB\[m\]\);/, 'a step must dispatch the existing bus');
-  assert.doesNotMatch(shell, /onClick=\{\(\) => setMode\(/, 'a step sets the mode behind the bus’s back');
+  // Owner 3 Dec 2026: ‹ Suppliers (and the waits line) now lead to My list — the cart — through the same bus.
+  assert.match(shell, /onClick=\{\(\) => goToBuildTab\(SUPPLIERS_MODE_TAB\.list\)\}/, '‹ Suppliers must dispatch the existing bus');
+  assert.match(code(FACE), /onClick=\{\(\) => goToBuildTab\('shortlist'\)\}/, 'Find suppliers must dispatch the existing bus');
+  assert.match(code(SETTINGS_ROWS), /onClick=\{\(\) => goToBuildTab\('build'\)\}/, '⚙ Builds must dispatch the existing bus');
+  assert.doesNotMatch(shell, /onClick=\{\(\) => setMode\(/, 'a press sets the mode behind the bus’s back');
   assert.equal((code(TAKEOVER).match(/new CustomEvent\(/g) ?? []).length, 0, 'the takeover dispatches an event of its own');
 });
 
-test('the steps’ words come from the one module, never authored in the takeover', () => {
+test('the face has no segments — no Find · Build · Book steps on the pinned row (owner 1 Dec 2026)', () => {
   const shell = shellBody();
-  assert.match(shell, /<span>\{SUPPLIERS_MODE_LABEL\[m\]\}<\/span>/, 'a step no longer reads its word from the module');
-  assert.doesNotMatch(shell, />\s*(Find|Build|Booked|Book)\s*</, 'a mode’s word is typed in the takeover');
-  assert.doesNotMatch(shell, /label: '(Find|Build|Booked|Book)/, 'a mode’s word is typed in the takeover');
-  // …and that module says Find · Build · Book (owner 2026-11-17).
-  assert.match(code(SHELL_RULES), /find: 'Find',\s*build: 'Build',\s*booked: 'Book',/);
-});
-
-test('the row offers every mode, and every mode key is a shipped tab', () => {
-  // `suppliers-shell.test.ts` executes that every bus key opens a body and each
-  // body owns one key; here, that the row offers each body, in order.
-  const shell = shellBody();
-  assert.match(shell, /\{SUPPLIERS_MODES\.map\(\(m\) => \{/, 'the row no longer draws one step per mode');
-  assert.match(code(SHELL_RULES), /SUPPLIERS_MODES = \['find', 'build', 'booked'\] as const/);
-  assert.match(code(SHELL_RULES), /find: 'shortlist',\s*build: 'build',\s*booked: 'budget',/);
+  assert.doesNotMatch(shell, /SUPPLIERS_MODES\.map/, 'the retired steps are drawn again');
+  assert.doesNotMatch(shell, /data-sup-step=/, 'the retired steps are drawn again');
+  // Owner 3 Dec 2026: the one switch is Find | My list (`SUPPLIERS_SWITCH`), never the three steps — and every old
+  // address still lands: ?tab=shortlist → Find, ?tab=budget → My list, ?tab=build → Builds.
+  assert.match(code(SHELL_RULES), /SUPPLIERS_MODES = \['find', 'list', 'build'\] as const/);
+  assert.match(code(SHELL_RULES), /SUPPLIERS_SWITCH: readonly SuppliersMode\[\] = \['find', 'list'\];/);
+  assert.match(code(SHELL_RULES), /find: 'shortlist',\s*list: 'budget',\s*build: 'build',/);
 });
 
 test('ONE pinned block, and nothing in the takeover is fixed', () => {
@@ -175,7 +172,8 @@ test('the crest no longer tells every couple they are on a premium tier', () => 
   // what was false was "premium tier".
   const src = code(TAKEOVER);
   assert.doesNotMatch(src, /premium tier/i);
-  assert.match(src, /free while we are in launch/);
+  // Owner 3 Dec 2026: the approved drawing has no Setnayan AI line over Find. If it comes back, it says the honest thing.
+  if (/data-sai-line/.test(src)) assert.match(src, /free while we are in launch/);
 });
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -198,9 +196,14 @@ test('Plans is MOVED, not duplicated — no display-toggled second mount', () =>
   // The mistake this catches was nearly shipped: `lg:hidden` + `hidden lg:block`
   // reads like a move but is `display`, so BOTH copies stay in the DOM —
   // duplicate `#svc-compare` ids and two mounts of the panel's client state.
+  // (Owner 3 Dec 2026, D1: from 1024 px Find and My list sit side by side; below it the inactive one is
+  // `max-lg:hidden`. That is ONE mount per body, shown or not by width — so the rule is "each body once".)
   const src = code(TAKEOVER);
-  assert.doesNotMatch(src, /lg:hidden/);
+  assert.doesNotMatch(src, /(?<!max-)lg:hidden/);
   assert.equal((src.match(/<ServiceSection tab="compare"/g) ?? []).length, 1);
+  for (const body of ['find', 'list', 'build']) {
+    assert.equal((src.match(new RegExp(`data-suppliers-body="${body}"`, 'g')) ?? []).length, 1, `the ${body} body is mounted twice`);
+  }
 });
 
 test('the keys that resolve by id are untouched', () => {
@@ -210,7 +213,11 @@ test('the keys that resolve by id are untouched', () => {
   assert.match(src, /`svc-\$\{tab\}`/, 'the #svc-<tab> anchor id builder');
   assert.match(src, /BB_TAB_EVENT/);
   assert.match(src, /searchParams\.set\('tab', next\)/, "?tab= is still mirrored");
+  // Find and My list carry `#svc-shortlist` / `#svc-budget` on their own <section> (owner 3 Dec 2026).
   for (const tab of ['shortlist', 'build', 'compare', 'budget']) {
-    assert.equal((src.match(new RegExp(`<ServiceSection tab="${tab}"`, 'g')) ?? []).length, 1, `#svc-${tab} is gone or doubled`);
+    const n =
+      (src.match(new RegExp(`<ServiceSection tab="${tab}"`, 'g')) ?? []).length +
+      (src.match(new RegExp(`id=\\{sectionId\\('${tab}'\\)\\}`, 'g')) ?? []).length;
+    assert.equal(n, 1, `#svc-${tab} is gone or doubled`);
   }
 });

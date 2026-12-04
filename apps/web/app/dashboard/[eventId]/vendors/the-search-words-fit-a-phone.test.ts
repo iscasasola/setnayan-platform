@@ -26,6 +26,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { stripComments } from '@/lib/strip-comments';
+import { FIND_SEARCH_ROOM, findSearchPlaceholder } from '@/lib/find-grid';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DIR = join(HERE, '_components');
@@ -48,11 +49,24 @@ test('every literal search placeholder on the Suppliers page fits at 320 px (F5)
     }
   }
   console.log(`[search-fit] ${found.length} literal search placeholder(s): ${found.map((f) => `“${f.words}”`).join(', ')}`);
-  assert.ok(found.length >= 1, 'no literal search placeholder found — has the bench search moved? re-point this guard');
+  // Owner 3 Dec: the bench's literal search is retired. Find's search is templated, so it is held by the test below
+  // (which fails if Find stops reading `findSearchPlaceholder`); any literal one added here is still measured.
   const long = found.filter((f) => f.words.length > ROOM_AT_320);
   assert.deepEqual(
     long.map((f) => `${f.file}: “${f.words}” (${f.words.length} > ${ROOM_AT_320})`),
     [],
     'A search placeholder is cut on a 320 px phone — shorten it and keep the full words in aria-label',
   );
+});
+
+test("Find's search words fit at 320 px for any category name (owner 3 Dec: the old bench search is retired)", () => {
+  // Find's placeholder is built from the category's name, so no literal sits in the tag — the guard reads the one helper.
+  assert.equal(FIND_SEARCH_ROOM, ROOM_AT_320);
+  const grid = stripComments(readFileSync(join(DIR, 'find-grid.tsx'), 'utf8'));
+  assert.match(grid, /placeholder=\{findSearchPlaceholder\(tileLabel\)\}/);
+  for (const label of [null, 'Photo', 'Hair and makeup', 'Lights, sound and stage effects', 'X'.repeat(80)]) {
+    const words = findSearchPlaceholder(label);
+    assert.ok(words.length <= ROOM_AT_320, `“${words}” is cut on a 320 px phone`);
+  }
+  assert.equal(findSearchPlaceholder('Photo'), 'Search photo or a name');
 });

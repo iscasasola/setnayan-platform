@@ -35,7 +35,7 @@ import { resolveBudgetVisibility } from '@/lib/budget-visibility';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import type { GuestStats } from '@/lib/guests';
 import type { EventMoney } from '@/lib/budget-truth';
-import { rsvpSegments, rsvpSummary } from '@/lib/rsvp-segments';
+import { rsvpSegments, rsvpSummary, type RsvpReplySplit } from '@/lib/rsvp-segments';
 import { fetchEventUnreadCounts } from '@/lib/event-decisions';
 import { resolveProfileByEvent } from '@/lib/event-type-profile';
 import {
@@ -244,6 +244,7 @@ export async function EventDashboard({
   daysOut,
   daysToGo = null,
   guestStats,
+  guestReplies,
   guardMoney = null,
 }: {
   eventId: string;
@@ -306,6 +307,12 @@ export async function EventDashboard({
    *  rule): `daysOut` decides the sentences, this is the number printed. */
   daysToGo?: DaysToGo | null;
   guestStats: GuestStats;
+  /**
+   * 🔑 "No reply" — the Guests list's ONE count (`rosterStats().none` = `awaitsReply`, invited guests who have not
+   * replied; owner 2026-12-02) and its "to invite" (`.toInvite`), handed down from the page's own `rosterStats` call.
+   * `guestStats.pending` counts every unanswered guest, invited or not, so it is never said as "no reply" here.
+   */
+  guestReplies: RsvpReplySplit;
   /**
    * The couple's resolved money, read once by the page (lib/budget-live-read.ts)
    * and only for a viewer the budget is shared with — what the Sai watch rail's
@@ -1620,7 +1627,7 @@ export async function EventDashboard({
   // single `attending / total` percentage the old ring drew: that one number
   // could not distinguish a settled "no" from a silence, which are the two the
   // host acts on differently.
-  const guestSegments = rsvpSegments(stats);
+  const guestSegments = rsvpSegments(stats, guestReplies);
   /** Have ANY replies come back yet? The honesty gate for the unanswered-RSVP row:
    *  before the first reply, a roster nobody has invited must not be nagged. */
   const rsvpRepliesStarted = stats.attending + stats.declined + stats.maybe > 0;
@@ -1943,7 +1950,7 @@ export async function EventDashboard({
           <CountUp value={stats.attending} delayMs={600} />
         </span>
         <span className="mt-0.5 block text-[11.5px] text-ink/55">
-          {rsvpSummary(stats)}
+          {rsvpSummary(stats, guestReplies)}
         </span>
         {/* Phase 4 — the shape carries the composition (council verdict
          *  "shape-honest widgets"). A single ring could only ever say
@@ -2596,7 +2603,7 @@ export async function EventDashboard({
                  *  to a party that is over is the purest version of the owner's complaint. */}
                 {shouldChaseRsvps({
                   eventHasHappened,
-                  pending: stats.pending,
+                  pending: guestReplies.noReply,
                   repliesStarted: rsvpRepliesStarted,
                 }) ? (
                   <Link
@@ -2611,8 +2618,8 @@ export async function EventDashboard({
                       style={{ background: 'var(--sn-gold-500)' }}
                     />
                     <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-ink">
-                      <span className="font-mono font-bold">{formatCount(stats.pending)}</span>{' '}
-                      {stats.pending === 1 ? 'guest hasn' : 'guests haven'}&rsquo;t replied yet
+                      <span className="font-mono font-bold">{formatCount(guestReplies.noReply)}</span>{' '}
+                      {guestReplies.noReply === 1 ? 'guest hasn' : 'guests haven'}&rsquo;t replied yet
                     </span>
                     <span className="flex-none text-[13.5px] text-ink/45">&rarr;</span>
                   </Link>

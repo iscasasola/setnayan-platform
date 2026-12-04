@@ -35,6 +35,7 @@ import { readEventServiceCounts } from '@/lib/supplier-count.server';
 import { ROOM_SIZE_GROUPS, bookedView, type BookedFacts } from '@/lib/booked-rows';
 import type { TeamRow } from '@/lib/your-team-rows';
 import { BookedBody } from './booked-body';
+import type { StillNeededRow } from '@/lib/suppliers-face';
 
 export async function BookedSlot({
   eventId,
@@ -42,7 +43,10 @@ export async function BookedSlot({
   facts,
   scheduleShared = true,
   firstOpen = null,
+  face = null,
 }: {
+  /** 🧭 The Suppliers face's own facts (owner 1 Dec 2026) — handed to `BookedBody`; absent → the shipped list. */
+  face?: { stillNeeded: readonly StillNeededRow[] | null; categoriesTotal: number } | null;
   eventId: string;
   /** `teamRows(...)` — every group; the body draws the asked and the booked. */
   rows: readonly TeamRow[];
@@ -113,5 +117,5 @@ export async function BookedSlot({
   }
   // The Budget is its own page (Team · Budget · Schedule, owner 2026-10-29; Home's page since 2026-11-01), a door in
   // the body's "Team ▾" — so the small block that sat under the rows is not drawn here.
-  return <BookedBody eventId={eventId} state={{ kind: 'view', view }} dateChangeUnread={!dateChange.ok} firstOpen={firstOpen} counts={counts} />;
+  return <BookedBody eventId={eventId} state={{ kind: 'view', view }} dateChangeUnread={!dateChange.ok} firstOpen={firstOpen} counts={counts} face={face} />;
 }

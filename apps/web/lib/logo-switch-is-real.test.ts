@@ -148,7 +148,7 @@ const READERS: Record<string, readonly [kind: 'carries' | 'via' | 'host' | 'edit
   'app/api/social/card/[postId]/route.ts': ['carries', 'the shareable social card'],
   'app/dashboard/(account)/library/_components/memories-chapters.tsx': ['host', "the host's own library — each event chapter's empty tile"],
   'app/dashboard/(account)/library/_components/photos-tab.tsx': ['host', "the host's own library"],
-  'app/(hub)/dashboard/page.tsx': ['host', "the host's launcher"],
+  // (2 Dec 2026: Home's board cards drew the logo; the simpler My Home's Yours rows draw none, so Home is no reader.)
   'app/dashboard/[eventId]/_components/event-rail-context.tsx': ['host', "the host's rail"],
   'app/dashboard/[eventId]/launch/_components/maker-made-once.tsx': ['host', "the Maker's poster (reads the drafted switch when the draft carries it)"],
   'app/dashboard/[eventId]/layout.tsx': ['host', "the host's rail (select *: it follows the switch too)"],
@@ -166,6 +166,8 @@ const READERS: Record<string, readonly [kind: 'carries' | 'via' | 'host' | 'edit
   'lib/event-cover-given.ts': ['via', 'discovery covers draw CoverRow (lib/home-public-reads-core.ts COVER_COLUMNS)'],
   'lib/hero-monogram-data.ts': ['resolver', 'heroMarkSvg · resolveEventMonogram'],
   'lib/home-public-reads-core.ts': ['carries', 'the public home shelves (COVER_COLUMNS)'],
+  'lib/logo-share.server.ts': ['carries', 'the couple’s “Your logo” sheet — the file downloaded and sent to suppliers is the logo guests see (LOGO_SHEET_READS)'],
+  'lib/logo-tile.ts': ['carries', 'the logo tile on the couple’s Today cover and the helpers’ Event Details Logo row (LOGO_TILE_READS)'],
   'lib/maker-logo-opening.ts': ['editor', 'the Maker Logo editor'],
   'lib/monogram-svg-safe.ts': ['resolver', 'resolveEventMonogramSvg — the gate itself'],
   'lib/papic-photo-mark-of-event.ts': ['resolver', "the Papic photo mark on a Pro event, through resolveEventMonogramSvg (both callers' rows carry logo_wanted)"],

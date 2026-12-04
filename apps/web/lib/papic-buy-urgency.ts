@@ -58,7 +58,7 @@ export function buyWaitCopy(sameDay: boolean): BuyWait {
   return {
     sameDay,
     copy: sameDay
-      ? 'Your event is today, so this goes to the top of the queue — we confirm these first. Keep shooting on the shared pool while you wait.'
-      : 'Someone checks payments by hand, so this can take up to 24 hours to go live. Keep shooting on the shared pool while you wait.',
+      ? 'Your event is today, so we check yours first.'
+      : 'Checked by hand, up to 24 hours.',
   };
 }

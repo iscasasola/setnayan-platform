@@ -18,7 +18,10 @@ import { gownClothFeel, gownFabricType } from '../fabric/types';
 import { buildDress, emptyDress } from '../dress/build';
 import { restingCloth, writeDress } from '../dress/cloth';
 import { buildEnvelope, emptyEnvelope } from '../dress/table';
-import { GOWN_POSES, GOWN_POSE_TOUR, GOWN_STANDING_POSES, emptyGownPose, gownBlendPose, gownClearArms, gownPoseBody, gownTargetPose, type GownPoseName } from './poses';
+import * as THREE from 'three';
+import { jointP } from '../body/bones';
+import { BODY_K } from '../body/constants';
+import { GOWN_DOWN_CLEAR, GOWN_POSES, GOWN_POSE_TOUR, GOWN_STANDING_POSES, emptyGownPose, gownBlendPose, gownClearArms, gownPoseBody, gownTargetPose, type GownPoseName } from './poses';
 import { GOWN_MOTION_HZ, GOWN_WALKS, gownMotionPose, gownStepMotion, stillGownMotion, type GownMotionKind } from './walks';
 
 type Pt = [number, number, number, number];
@@ -32,11 +35,11 @@ const body = () => {
   if (!rig) { const b = readFileSync(GLB); rig = parseGownBody(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer); }
   return rig;
 };
-const design = (heel: number): GownConfig => ({ ...gownApplyLook(startingGownConfig(), { slits: [], cuts: [], veil: 'none', sleeve: 'none', cape: 'none', sil: 'aline' } as Partial<GownLook>), hem: 'floor', hemCm: 0, heel } as GownConfig);
+const design = (heel: number, sil = 'aline'): GownConfig => ({ ...gownApplyLook(startingGownConfig(), { slits: [], cuts: [], veil: 'none', sleeve: 'none', cape: 'none', sil } as Partial<GownLook>), hem: 'floor', hemCm: 0, heel } as GownConfig);
 
 /** The stage's order (v206 `present`): pose her, her envelope, the gown, clear her arms, and wrap the bodice again if an arm moved. */
-function present(B: GownRig, pose: GownPoseName, heel: number) {
-  const g = design(heel), S = emptyGownPose(B), T = emptyEnvelope(), D = emptyDress(), C = restingCloth(), feel = gownClothFeel(gownFabricType(g.fabric), g.skirtLayers);
+function present(B: GownRig, pose: GownPoseName, heel: number, sil?: string) {
+  const g = design(heel, sil), S = emptyGownPose(B), T = emptyEnvelope(), D = emptyDress(), C = restingCloth(), feel = gownClothFeel(gownFabricType(g.fabric), g.skirtLayers);
   D.hold = feel.hold; D.foldK = feel.foldK;
   solveGownBody(B);
   const dress = () => { buildEnvelope(B, T); buildDress(B, T, D, g, S.floorY, S.floorStand ?? S.floorY, { standing: GOWN_STANDING_POSES.includes(S.pose) }); writeDress(D, T, C, { pleat: g.pleat, n: g.pleatN, amp: g.pleatCm / 100 / B.P.S }); };
@@ -62,7 +65,8 @@ const worstCm = (B: GownRig, P: ArrayLike<number>, sample: Pt[]) => {
 
 test('every pose as v206 poses her: joint turns, the arm lifts that keep her hands out of the skirt, the hand on her hip, where she stands, her body and the skirt', async () => {
   const B = await body();
-  for (const r of REF.rows.filter((x) => x.body)) {
+  // Arms down left v206 on purpose (Carmina, 1 Dec): its own test below.
+  for (const r of REF.rows.filter((x) => x.body && x.pose !== 'down')) {
     const name = `${r.pose} on ${r.heel} cm`, { S, D } = present(B, r.pose as GownPoseName, r.heel!);
     assert.deepEqual(S.extra, r.extra, `${name}: arm lifts`);
     assert.deepEqual(S.ik ? Object.keys(S.ik).map(Number) : null, r.ik, `${name}: the hand-on-hip reach`);
@@ -74,6 +78,22 @@ test('every pose as v206 poses her: joint turns, the arm lifts that keep her han
     assert.ok(worstCm(B, B.V, r.body!) < 0.05, `${name}: her body within 0.5 mm (worst ${worstCm(B, B.V, r.body!).toFixed(3)} cm)`);
     const P = D.geo!.attributes.position!.array as Float32Array;
     assert.ok(worstCm(B, P, r.dress!) < 0.1, `${name}: the skirt within 1 mm (worst ${worstCm(B, P, r.dress!).toFixed(3)} cm)`);
+  }
+});
+
+test('arms down: her arms hang close to her sides (5–8.5° out; a ball skirt\'s wider hip up to 15°), hands at the skirt\'s hip line and never inside it', async () => {
+  const B = await body();
+  for (const sil of ['aline', 'ball', 'mermaid']) for (const heel of [0, 7]) {
+    const name = `${sil} on ${heel} cm`, { S } = present(B, 'down', heel, sil);
+    for (const sd of ['L', 'R'] as const) {
+      const sh = jointP(B, `upperarm01.${sd}`, new THREE.Vector3()), wr = jointP(B, `wrist.${sd}`, new THREE.Vector3());
+      const out = (Math.atan2(Math.abs(wr.x - sh.x), sh.y - wr.y) * 180) / Math.PI;
+      // A wider skirt at the hip moves the hand out with it; never back to v206's 35°.
+      const [lo, hi] = sil === 'ball' ? [5, 15] : [5, 8.5];
+      assert.ok(out >= lo && out <= hi, `${name}: ${sd} arm ${out.toFixed(1)}° from her side`);
+      assert.ok(wr.y < BODY_K.yWaist && wr.y > BODY_K.yHip, `${name}: ${sd} hand between waist and hip line (${wr.y.toFixed(3)})`);
+      assert.ok(S.extra[sd] <= GOWN_DOWN_CLEAR.stepDeg * (sil === 'ball' ? 8 : 3), `${name}: ${sd} eased out only ${S.extra[sd]}°`);
+    }
   }
 });
 

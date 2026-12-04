@@ -309,9 +309,14 @@ export function ServiceWizard({
         <details className="bg-[rgb(var(--sn-frame-bg))] rounded-[var(--sn-frame-radius)] shadow-sn-frame p-3">
           <summary className="flex min-h-11 cursor-pointer items-center text-[15px] font-semibold text-ink">Pricing rules (advanced) — optional</summary>
           <div className="mt-3 space-y-3">
-            <p className="text-[13px] text-[color:var(--m-slate-2)]">
-              Starting points the platform uses — the real numbers are set in each couple&rsquo;s inquiry. Skip these and you can still publish.
-            </p>
+            <InfoTip
+              label="Skip these and you can still publish."
+              labelAs="p"
+              labelClassName="text-[13px] text-[color:var(--m-slate-2)]"
+              align="start"
+            >
+              Starting points the platform uses — the real numbers are set in each couple&rsquo;s inquiry.
+            </InfoTip>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <Field label="Recommended lead (months)" htmlFor="recommended_lead_time_months">
                 <input id="recommended_lead_time_months" name="recommended_lead_time_months" type="number" min={0} step="0.5" className="input-field" />
@@ -342,7 +347,16 @@ export function ServiceWizard({
           labelClassName="text-[15px] font-semibold text-ink"
           align="start"
         >
-          Free Papic photos for every couple who books this card, in your name — worked out from your booking fee.
+          <span className="block">
+            Free Papic photos for every couple who books this card, in your name — worked out from your booking fee.
+          </span>
+          <span className="mt-1 block">
+            Say yes and every couple who books this card gets{' '}
+            <span className="font-medium">free Papic photos</span> for their event,
+            given in your name. How many is worked out from your booking fee and shown on the quote —
+            there is nothing here for you to set. It is added to your lock bill, capped at {giftLimitPctOrDefault(giftLimitPct)}% of
+            that fee.
+          </span>
         </InfoTip>
         <div className="grid grid-cols-2 gap-2 [&_.ab]:w-full" role="group" aria-label="Include a Setnayan gift">
           {[
@@ -359,23 +373,16 @@ export function ServiceWizard({
             />
           ))}
         </div>
-        <p className="text-[13px] text-[color:var(--m-slate-2)]">
-          Say yes and every couple who books this card gets{' '}
-          <span className="font-medium text-ink">free Papic photos</span> for their event,
-          given in your name. How many is worked out from your booking fee and shown on the quote —
-          there is nothing here for you to set. It is added to your lock bill, capped at {giftLimitPctOrDefault(giftLimitPct)}% of
-          that fee. Optional: your card publishes either way.
-        </p>
+        <p className="text-[13px] text-[color:var(--m-slate-2)]">Optional: your card publishes either way.</p>
       </section>
 
       {/* 4 · Value & media — inclusions, discounts, showcase media (wizard
           parity 2026-07-03: same editors as the inline My Shop form; all
           optional, replace-all on save). */}
       <section {...show('extras')} className="space-y-3">
-        <p className="text-sm font-medium text-ink">Make the card sell itself</p>
-        <p className="text-[13px] text-[color:var(--m-slate-2)]">
+        <InfoTip label="Make the card sell itself" labelAs="p" labelClassName="text-sm font-medium text-ink" align="start">
           All optional — free items bundled into your price, discounts couples can qualify for, and real photos or a short clip of your work.
-        </p>
+        </InfoTip>
         <InclusionsEditor initial={[]} />
         <DiscountsEditor initial={[]} />
         <ShowcaseMediaFields
@@ -428,9 +435,14 @@ export function ServiceWizard({
           <Recap k="Setnayan gift" v={giftOn ? 'Included' : '— not included'} />
           {linkCount > 0 ? <Recap k="Comes with" v={`${formatCount(linkCount)} service${linkCount === 1 ? '' : 's'}`} /> : null}
         </dl>
-        <p className="text-[13px] text-[color:var(--m-slate-2)]">
-          Availability is set on your <span className="font-medium text-ink">Calendar</span>, and payment terms are agreed in each couple&rsquo;s inquiry — so this listing stays simple.
-        </p>
+        <InfoTip
+          label="Availability is set on your Calendar."
+          labelAs="p"
+          labelClassName="text-[13px] text-[color:var(--m-slate-2)]"
+          align="start"
+        >
+          Payment terms are agreed in each couple&rsquo;s inquiry — so this listing stays simple.
+        </InfoTip>
         {/* The refusal NAMES EVERY missing thing, one line each. The old copy
             enumerated combinations of two by hand and could only ever mention
             two; with the price in the gate that shape would silently hide the

@@ -89,8 +89,11 @@ function wizardPrimaries(): string[] {
 test('every primary button in the open-shop wizard is the shape of /signup’s Create', () => {
   const want = createPx();
   const primaries = wizardPrimaries();
-  // Continue is the house ActionButton since Lane P slice 5 (asserted below); Open my shop stays the SubmitButton.
-  assert.ok(primaries.length >= 1, `found ${primaries.length} primary buttons — Open my shop is expected`);
+  // Continue is the house ActionButton since Lane P slice 5 (asserted below). 🌗 2 Dec 2026: Open my shop left the
+  // legacy `.button-primary` for the same house pill (its `text-cream` words went navy on the blue in dark) — so NONE
+  // is expected now, and the pill is asserted directly.
+  assert.equal(primaries.length, 0, `the legacy .button-primary is back on the door:\n  ${primaries.join('\n  ')}`);
+  assert.match(WIZARD, /<SubmitButton className=\{actionButtonClass\('brand', \{ main: true, extra: 'ml-auto shrink-0' \}\)\} pendingLabel="Opening your shop…">/, 'Open my shop is not the house pill');
   for (const cls of primaries) {
     const key = cls.match(/(?:^|\s)rounded-(none|sm|md|lg|xl|2xl|3xl|full)(?=\s|$)/)?.[1];
     const px = key ? roundedPx(key) : buttonPrimaryPx();

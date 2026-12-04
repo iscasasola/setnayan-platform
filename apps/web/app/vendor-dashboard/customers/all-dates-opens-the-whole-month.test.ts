@@ -32,9 +32,13 @@ test('1 · "All dates" goes through the builder, which lands on the calendar ask
   assert.equal(url.searchParams.get(CLIENTS_WHOLE_MONTH_PARAM), CLIENTS_WHOLE_MONTH_VALUE);
   assert.equal(url.hash, CALENDAR_ANCHOR, 'the door must land on the month itself (`id="calendar"` in customers-pin.tsx)');
 
-  const today = read('../_components/supplier-today-first-screen.tsx');
-  assert.match(today, /label: 'All dates', href: routes\.vendorDashboard\.customersWholeMonth\(\)/);
-  assert.doesNotMatch(today, /'\/vendor-dashboard\/customers\?seg=dates'/, 'the typed "All dates" string is back');
+  // Five tabs (owner 1 Dec 2026): the "All dates" door left Today with Coming up (it lives on Clients now); Today draws no
+  // such door, and no typed string for it is back on Today either. The builder above is still the one way to ask.
+  for (const rel of ['../_components/supplier-today-first-screen.tsx', '../_components/supplier-today-screen.tsx', '../_components/today-v2.tsx', '../page.tsx']) {
+    const today = read(rel);
+    assert.doesNotMatch(today, /label: 'All dates'/, `${rel} draws an "All dates" door on Today`);
+    assert.doesNotMatch(today, /'\/vendor-dashboard\/customers\?seg=dates'/, `the typed "All dates" string is back in ${rel}`);
+  }
 });
 
 test('2 · the page passes the ask to the shipped calendar; no other door asks for it', () => {

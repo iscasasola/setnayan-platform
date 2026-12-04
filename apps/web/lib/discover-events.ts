@@ -18,6 +18,7 @@ import {
 } from '@/lib/home-public-reads';
 import { ReadRefused, asRead, stableIds } from '@/lib/remembered-read-core';
 import { peopleConnectionsEnabled } from '@/lib/people-connections';
+import { readYoursEventIds } from '@/lib/events';
 import { confirmedConnectionUserIds } from '@/lib/your-people';
 import { filterPubliclyVisibleEvents, filterPubliclyVisibleEventsGiven } from '@/lib/public-profile';
 import { manilaTodayISO } from '@/lib/event-board';
@@ -156,7 +157,7 @@ type ViewerGraph =
 
 /** The viewer's own rows, read under their own session and scoped to them. */
 async function readViewerGraph(supabase: Session, me: string): Promise<ViewerGraph> {
-  const [follows, unfollows, members, connected] = await Promise.all([
+  const [follows, unfollows, members, connected, yours] = await Promise.all([
     supabase
       .from('user_follows')
       .select('followed_user_id')
@@ -175,6 +176,8 @@ async function readViewerGraph(supabase: Session, me: string): Promise<ViewerGra
     peopleConnectionsEnabled()
       ? confirmedConnectionUserIds(supabase, me)
       : Promise.resolve([] as string[]),
+    // 🏠 The events on the viewer's Home — the Yours list's own cached read (`readYoursEventIds`), never a copy.
+    readYoursEventIds(supabase, me).catch(() => ({ ok: false }) as const),
   ]);
 
   if (follows.error) {
@@ -188,6 +191,11 @@ async function readViewerGraph(supabase: Session, me: string): Promise<ViewerGra
     return { ok: false };
   }
   if (connected === null) return { ok: false };
+  if (!yours.ok) {
+    // Without it Discover could repeat what Home shows — it says it could not load rather than guess.
+    logQueryError('discover-events.yours', new Error('the Yours read was refused'), {}, 'graceful_degrade');
+    return { ok: false };
+  }
   // The tombstones only QUIET the People-to-follow shelf; losing them costs a
   // suggestion the viewer once unfollowed, never a wrong claim.
   if (unfollows.error) {
@@ -216,7 +224,8 @@ async function readViewerGraph(supabase: Session, me: string): Promise<ViewerGra
     people,
     followed,
     unfollowed,
-    memberEventIds: new Set(memberships.map((m) => m.event_id)),
+    // Every event the viewer is in: the Yours list's (host · helper · invited) and every other membership row.
+    memberEventIds: new Set([...yours.ids, ...memberships.map((m) => m.event_id)]),
     memberships,
   };
 }
@@ -254,7 +263,7 @@ async function readViewerRegion(
  * The two row reads are remembered (`rememberedHostRows`); the rule that a name
  * travels only with a public profile is applied HERE, on every view.
  */
-async function readHosts(eventIds: string[], me: string | null = null): Promise<Map<string, DiscoverHost[]> | null> {
+async function readHosts(eventIds: string[]): Promise<Map<string, DiscoverHost[]> | null> {
   const out = new Map<string, DiscoverHost[]>();
   if (eventIds.length === 0) return out;
   let rows: HostRows;
@@ -279,7 +288,7 @@ async function readHosts(eventIds: string[], me: string | null = null): Promise<
       name: isPublic ? u.display_name : null,
       slug: isPublic ? u.slug : null,
       // 📷 …and so does a photo — except the viewer's own (their own event wears their face; owner 10 Nov).
-      photoRef: (isPublic || (me !== null && u.user_id === me)) && !u.deleted_at ? (u.profile_photo_url ?? null) : null,
+      photoRef: isPublic && !u.deleted_at ? (u.profile_photo_url ?? null) : null,
     });
   }
   for (const m of members) {
@@ -402,11 +411,10 @@ async function dressCards(cards: DiscoverEventCard[]): Promise<void> {
 async function dressHostPhotos(
   cards: DiscoverEventCard[],
   hosts: ReadonlyMap<string, readonly DiscoverHost[]>,
-  me: string | null,
 ): Promise<void> {
   await Promise.all(
     cards.map(async (c) => {
-      const ref = hostPhotoRef(c, hosts.get(c.key) ?? [], me);
+      const ref = hostPhotoRef(c, hosts.get(c.key) ?? []);
       c.hostPhotoUrl = ref ? renderableImageSrc(await displayUrlForStoredAsset(ref).catch(() => null)) : null;
     }),
   );
@@ -559,11 +567,9 @@ async function readEventShelves(
   me: string | null = null,
 ): Promise<EventShelves> {
   const region = search ? null : regionBySlug(viewerRegion);
-  // The viewer's OWN hosted events join the people shelf too (owner 2026-10-08)
-  // — still through the same public gate below, so only what is public lists.
-  const peopleIds = graph
-    ? [...(me ? [me] : []), ...graph.people.keys()].slice(0, MAX_PEOPLE_IDS)
-    : [];
+  // Only the people the viewer follows or is connected to — never the viewer: their own events are on their Home,
+  // and Discover never repeats it (owner 2 Dec 2026, "DISCOVER IS 'EVERYTHING ELSE'"; retires 2026-10-08).
+  const peopleIds = graph ? [...graph.people.keys()].slice(0, MAX_PEOPLE_IDS) : [];
   const pattern = search ? discoverSearchPattern(search.query) : null;
 
   const [world, inRegion, hostedByPeople] = await Promise.all([
@@ -640,7 +646,7 @@ async function readEventShelves(
   );
 
   const [hosts, typeLabels] = await Promise.all([
-    readHosts([...new Set(gated.map((e) => e.event_id))], me),
+    readHosts([...new Set(gated.map((e) => e.event_id))]),
     readTypeLabels(),
   ]);
   // Without the hosts no event can be placed in its layer honestly.
@@ -668,7 +674,7 @@ async function readEventShelves(
     dressCards([...shelves.people, ...shelves.world]).catch((caught) =>
       logQueryError('discover-events.covers', caught, {}, 'graceful_degrade'),
     ),
-    dressHostPhotos([...shelves.people, ...shelves.world], hosts, me),
+    dressHostPhotos([...shelves.people, ...shelves.world], hosts),
   ]);
   return { ok: true, ...shelves };
 }

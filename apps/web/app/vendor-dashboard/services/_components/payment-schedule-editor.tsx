@@ -26,7 +26,7 @@ import Link from 'next/link';
 import { ActionButton } from '@/components/action-button';
 import { routes } from '@/lib/routes';
 import { InfoTip } from '@/app/_components/info-tip';
-import { ChosenRow, TypedRow } from '@/app/_components/form-row';
+import { ChosenRow, SwitchRow, TypedRow } from '@/app/_components/form-row';
 import { PillButton, PillTrack } from '@/app/_components/pill-track';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 // Aliased, not relative: the field-parity scan (`canvas-field-parity.test.ts`) walks relative imports, and this shared
@@ -462,27 +462,20 @@ export function PaymentScheduleEditor({
                       </InfoTip>
                     </div>
 
-                    <label className="flex min-h-11 items-center gap-2 text-sm text-ink">
-                      <input
-                        type="checkbox"
-                        checked={r.downpayment_non_refundable}
-                        onChange={(e) =>
-                          update(i, { downpayment_non_refundable: e.target.checked })
-                        }
-                        className="h-4 w-4 rounded border-[color:var(--m-line)] text-terracotta focus:ring-terracotta"
-                      />
-                      <span>First payment is non-refundable</span>
-                    </label>
-
-                    <label className="flex min-h-11 items-center gap-2 text-sm text-ink">
-                      <input
-                        type="checkbox"
-                        checked={r.no_show_forfeit}
-                        onChange={(e) => update(i, { no_show_forfeit: e.target.checked })}
-                        className="h-4 w-4 rounded border-[color:var(--m-line)] text-terracotta focus:ring-terracotta"
-                      />
-                      <span>A no-show forfeits the first payment</span>
-                    </label>
+                    {/* 🔘 The house yes/no switch (form-row `SwitchRow`), not a browser checkbox (screenshot fixes, 2 Dec
+                        2026). It posts nothing itself: the hidden `item_*` fields above carry the answer. */}
+                    <SwitchRow
+                      name="First payment is non-refundable"
+                      on={r.downpayment_non_refundable}
+                      onChange={(on) => update(i, { downpayment_non_refundable: on })}
+                      data="pay-non-refundable"
+                    />
+                    <SwitchRow
+                      name="A no-show forfeits the first payment"
+                      on={r.no_show_forfeit}
+                      onChange={(on) => update(i, { no_show_forfeit: on })}
+                      data="pay-no-show"
+                    />
 
                     <label className="block space-y-1">
                       <span className={FIELD_LABEL}>
@@ -561,25 +554,20 @@ export function PaymentScheduleEditor({
           {(plan || saveName.trim()) && applyChoices.length > 0 ? (
             <fieldset className="space-y-1" data-pay-plan-apply="">
               <legend className={SECTION_LABEL}>Use on other cards</legend>
-              <label className="flex min-h-11 items-center gap-2 text-sm text-ink">
-                <input
-                  type="checkbox"
-                  checked={applyChoices.every((c) => applyTo.includes(c.id))}
-                  onChange={(e) => setApplyTo(e.target.checked ? applyChoices.map((c) => c.id) : [])}
-                  className="h-4 w-4 rounded border-[color:var(--m-line)] text-terracotta focus:ring-terracotta"
-                />
-                <span>All cards</span>
-              </label>
+              <SwitchRow
+                name="All cards"
+                on={applyChoices.every((c) => applyTo.includes(c.id))}
+                onChange={(on) => setApplyTo(on ? applyChoices.map((c) => c.id) : [])}
+                data="pay-plan-apply-all"
+              />
               {applyChoices.map((c) => (
-                <label key={c.id} className="flex min-h-11 items-center gap-2 text-sm text-ink">
-                  <input
-                    type="checkbox"
-                    checked={applyTo.includes(c.id)}
-                    onChange={(e) => setApplyTo((cur) => (e.target.checked ? [...cur, c.id] : cur.filter((x) => x !== c.id)))}
-                    className="h-4 w-4 rounded border-[color:var(--m-line)] text-terracotta focus:ring-terracotta"
-                  />
-                  <span>{c.title}</span>
-                </label>
+                <SwitchRow
+                  key={c.id}
+                  name={c.title}
+                  on={applyTo.includes(c.id)}
+                  onChange={(on) => setApplyTo((cur) => (on ? [...cur, c.id] : cur.filter((x) => x !== c.id)))}
+                  data="pay-plan-apply-card"
+                />
               ))}
               {applyTo.map((id) => (
                 <input key={id} type="hidden" name="pay_plan_apply_to" value={id} />

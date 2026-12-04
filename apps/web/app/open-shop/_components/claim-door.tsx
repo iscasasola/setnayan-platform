@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, ChevronRight, Heart, LogIn, Mail, MailCheck, PenLine, Plus, SkipForward, Tag, Trash2, X } from 'lucide-react';
 
-import { ActionButton, useFitRow } from '@/components/action-button';
+import { ActionButton, actionButtonClass, useFitRow } from '@/components/action-button';
 import { InfoTip } from '@/app/_components/info-tip';
 import { FirstRunBrand } from '@/app/_components/first-run-brand';
 import { SubmitButton } from '@/app/_components/submit-button';
@@ -1493,7 +1493,7 @@ export function ClaimDoor({
                     data-testid="claim-door-plan-first"
                   />
                 ) : (
-                  <SubmitButton className="button-primary ml-auto inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full px-5 text-sm" pendingLabel="Opening your shop…">
+                  <SubmitButton className={actionButtonClass('brand', { main: true, extra: 'ml-auto shrink-0' })} pendingLabel="Opening your shop…">
                     Open my shop
                   </SubmitButton>
                 )

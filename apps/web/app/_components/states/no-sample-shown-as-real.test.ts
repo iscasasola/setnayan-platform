@@ -60,7 +60,9 @@ test('2 · no screen file draws an "Example" chip or a sample label', () => {
   assert.deepEqual(bad, [], `these files show a sample as if it were real (owner R3, 27 Nov): ${bad.join(', ')}`);
   const unihome = read('app/dashboard/(launcher)/_components/unihome.tsx');
   assert.doesNotMatch(unihome, /Sample photo/, 'Unihome captions a stock photo as a sample again');
-  assert.match(unihome, /s\.sample \? \(\s*<span className=\{u\.noCover\}/, 'a shop with no photo on Unihome no longer draws the plain shop mark');
+  // 🏠 My Home, simpler (2 Dec 2026): the Discover suppliers shelf left Home, so Home draws no shop cover at all. If a
+  // shelf of shops comes back here, a shop with no photo must draw the plain shop mark (R3, 27 Nov), never a stock one.
+  assert.doesNotMatch(unihome, /coverUrl/, 'a shop cover is back on Home — a shop with no photo must draw the plain shop mark (R3)');
 });
 
 test('3 · EmptyState and QuietStart take no sample', () => {

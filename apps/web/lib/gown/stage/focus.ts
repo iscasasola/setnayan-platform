@@ -21,6 +21,8 @@ export const GOWN_FOCUS = {
   blusher: [0.86, 0.45, 0.6], bow: [0.66, 0.6, Math.PI], train: [0.3, 1.45, 2.6], veil: [0.32, 1.45, 2.6], hems: [0.2, 0.62, 0], shape: [0.62, 0.7, 0], boning: [0.72, 0.52, 0],
   fabric: [0.62, 0.66, 0], lace: [0.6, 0.66, 0], laceAt: [0.6, 0.66, 0], bead: [0.65, 0.75, 0], beadAt: [0.65, 0.75, 0], cut: [0.56, 0.62, 0], slit: [0.35, 0.7, 0],
   trim: [0.5, 1, 0], petti: [0.33, 0.9, 0], pleat: [0.4, 0.85, 0], tex: [0.62, 0.72, 0], darts: [0.66, 0.6, 0], drape: [0.65, 0.72, 0], bustle: [0.33, 0.9, Math.PI], skirtLayers: [0.33, 0.9, 0],
+  // Carmina B1: the weave close-up (a palm's width of the bodice front, she turns a little so the light rakes it).
+  weave: [0.6, 0.01, -0.35],
   cape: [0.55, 1, -2.4], capeFab: [0.55, 1, -0.8], capeLen: [0.5, 1, -2.4], capeEdge: [0.55, 1, -2.4], capeFasten: [0.7, 0.6, Math.PI], capeCol: [0.55, 1, -0.8],
 } as const satisfies Record<string, readonly [number, number, number]>;
 export type GownFocusKey = keyof typeof GOWN_FOCUS;
@@ -31,11 +33,11 @@ export const GOWN_AIM_OF: Record<GownFocusKey, GownAimName> = {
   bow: 'waistline', neck: 'neck', collar: 'collar', sleeve: 'sleeve', sleeveFab: 'sleeve', pieces: 'waistline', back: 'back', closure: 'closure', blusher: 'blusher', train: 'low', veil: 'low', hems: 'hem',
   shape: 'bodice', boning: 'bodice', cut: 'bodice', fabric: 'upper', lace: 'upper', laceAt: 'upper', bead: 'upper', beadAt: 'upper', tex: 'upper', darts: 'upper', drape: 'upper', slit: 'slit',
   trim: 'outfit', petti: 'skirt', pleat: 'skirt', skirtLayers: 'skirt', bustle: 'low',
-  cape: 'cape', capeFab: 'cape', capeLen: 'cape', capeEdge: 'cape', capeCol: 'cape', capeFasten: 'nape',
+  cape: 'cape', capeFab: 'cape', capeLen: 'cape', capeEdge: 'cape', capeCol: 'cape', capeFasten: 'nape', weave: 'weave',
 };
 export type GownAimName =
   | 'whole' | 'outfit' | 'low' | 'cape' | 'bust' | 'ub' | 'waist' | 'hips' | 'sh' | 'arm' | 'leg' | 'feet' | 'neck' | 'collar' | 'sleeve' | 'back' | 'closure'
-  | 'waistline' | 'bodice' | 'upper' | 'slit' | 'hem' | 'skirt' | 'nape' | 'blusher';
+  | 'waistline' | 'bodice' | 'upper' | 'slit' | 'hem' | 'skirt' | 'nape' | 'blusher' | 'weave';
 
 /** What the stage knows of the gown on her (model units); without a gown the body's own marks stand in. */
 export type GownDressMarks = {
@@ -46,6 +48,8 @@ export type GownDressMarks = {
   /** The gown, train, veil and cape as one box ([min, max]); a cape's own box. */
   box: [THREE.Vector3, THREE.Vector3] | null;
   capeBox: [THREE.Vector3, THREE.Vector3] | null;
+  /** The gown's vertex positions as drawn now (the weave close-up finds the bodice front on them). */
+  pos: ArrayLike<number> | null;
 };
 
 /** Her landmarks as she stands now (v204 `bodyMarks`): a few hundred vertices and the joints. */
@@ -85,7 +89,7 @@ export function gownBodyMarks(B: GownRig, lo: number, dress: Partial<GownDressMa
     handLen: B.handLen,
     top0: dress?.top0 ?? ap.y + 5 * cm, topB: dress?.topB ?? yN,
     yHem: dress?.yHem != null ? Math.max(dress.yHem, lo) : lo, hemR: dress?.hemR || 0.25, yWaistline: dress?.yWaistline ?? w.y,
-    box: dress?.box ?? null, capeBox: dress?.capeBox ?? null,
+    box: dress?.box ?? null, capeBox: dress?.capeBox ?? null, pos: dress?.pos ?? null,
   };
 }
 
@@ -116,6 +120,17 @@ export const GOWN_AIMS: Record<GownAimName, (m: GownBodyMarks) => GownAim> = {
     if (!m.box) return a;
     const y0 = Math.min(m.lo, m.box[0].y), y1 = Math.max(m.hi, m.box[1].y);
     return { ...a, c: [a.c[0], y0 + (y1 - y0) * 0.45, a.c[2]] };
+  },
+  // Carmina B1: the cloth itself, a 12 cm frame (the prototype's close-up) on the skirt front where its folds begin, a
+  // fifth of the way from the waistline to the hem, so a satin shows its bands down each fold (the fitted bodice has no
+  // folds to carry them). The gown's nearest point there; without a gown, her midriff a little in front of her.
+  weave: (m) => {
+    const gown = !!m.pos && m.yHem < m.yWaistline - 20 * m.cm;
+    const yT = gown ? m.yWaistline - 0.2 * (m.yWaistline - m.yHem) : (m.yF + m.yW) / 2, P = gown ? m.pos : null, h = 6 * m.cm;
+    let c: P3 | null = null, bz = -1e9;
+    if (P) for (let i = 0; i + 2 < P.length; i += 3) { if (Math.abs(P[i + 1]! - yT) > 1.5 * m.cm || Math.abs(P[i]!) > 6 * m.cm) continue; if (P[i + 2]! > bz) { bz = P[i + 2]!; c = [P[i]!, P[i + 1]!, P[i + 2]!]; } }
+    const o = c ?? [0, yT, m.zc(yT) + 12 * m.cm];
+    return { c: o, pts: [[o[0] + h, o[1] + h, o[2]], [o[0] - h, o[1] - h, o[2]], [o[0] - h, o[1] + h, o[2]], [o[0] + h, o[1] - h, o[2]]], R: -0.35 };
   },
   cape: (m) => {
     if (!m.capeBox) return GOWN_AIMS.outfit(m);

@@ -20,7 +20,7 @@
 import { createContext, useContext, useLayoutEffect, useState, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { ShopDoorScreen } from '@/app/vendor-dashboard/_components/shop-door-screen';
-import { INVITE_SHOPS_HEAD, OPEN_YOUR_SHOP_HEAD } from '@/lib/supplier-onboarding';
+import { INVITE_SHOPS_HEAD, LOGO_AND_COVER_TITLE, OPEN_SHOP_STEP_HEADS } from '@/lib/supplier-onboarding';
 
 export type OpenShopHead = {
   title: string;
@@ -35,9 +35,9 @@ const SetHead = createContext<((head: OpenShopHead) => void) | null>(null);
 
 /** The head the address implies, before the step names its own (the first paint). */
 export function headForPath(path: string): OpenShopHead {
-  if (path.startsWith('/open-shop/logo')) return { title: 'Add your logo' };
+  if (path.startsWith('/open-shop/logo')) return { title: LOGO_AND_COVER_TITLE };
   if (path.startsWith('/open-shop/invite')) return { title: INVITE_SHOPS_HEAD[0], line: INVITE_SHOPS_HEAD[1] };
-  return { title: OPEN_YOUR_SHOP_HEAD[0], line: OPEN_YOUR_SHOP_HEAD[1] };
+  return { title: OPEN_SHOP_STEP_HEADS.shop[0], line: OPEN_SHOP_STEP_HEADS.shop[1] };
 }
 
 /** A step names the layer's head (title · line · action · where ✕ lands). Outside the layer it does nothing. */

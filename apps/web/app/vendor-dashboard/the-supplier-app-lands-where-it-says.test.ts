@@ -101,22 +101,18 @@ test('1b · the envelope lands on Chats, its own full-screen page — never Cust
 /** Today's first screen with ONE Needs-you row aimed at `target` (THE ONE BUILD: rows jump; the Next card is retired). */
 async function renderToday(target: unknown): Promise<string> {
   const { renderToStaticMarkup } = await import('react-dom/server');
-  const { SupplierTodayFirstScreen } = await import('./_components/supplier-today-first-screen');
-  return renderToStaticMarkup(
-    React.createElement(SupplierTodayFirstScreen, {
-      needs: [{ key: 'row', kind: 'quotes', label: 'T', line: 'B', icon: 'file', target } as never],
-      needsCount: 1,
-      comingUp: [],
-      shop: { name: 'Shop', line: 'Photo & video · couples can find you', pill: 'Live' },
-    }),
-  );
+  const { SupplierTodayFirstScreen, TodayRow, nextHref } = await import('./_components/supplier-today-first-screen');
+  // Five tabs (owner 1 Dec 2026): the first screen takes { title, todayIso, rows, outcome } — the rows are the one list.
+  const rows = React.createElement(TodayRow, { href: nextHref(target as never), label: 'T', line: 'B', rowIcon: 'file', marker: 'row' });
+  return renderToStaticMarkup(React.createElement(SupplierTodayFirstScreen, { title: '1 thing to do', todayIso: '2026-12-01', rows, outcome: null }));
 }
+
 const hrefs = (html: string) => [...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1]!.replace(/&amp;/g, '&'));
 
 test('1c · a Today row’s Send quote / Send contract / Payday door lands on its fold', async () => {
   for (const [to, key] of [['proposals', 'proposals'], ['contracts', 'contracts'], ['payday', 'payday']] as const) {
     const html = await renderToday({ to });
-    const row = html.slice(html.indexOf('data-today-need="row"') - 300);
+    const row = html.slice(html.indexOf('data-today-row="row"') - 300);
     const first = hrefs(row.slice(row.indexOf('<a')))[0];
     assert.equal(first, customerLandingHref(key), `a row → ${to} lands at ${first}`);
     assert.doesNotMatch(first!, BARE_STUB);

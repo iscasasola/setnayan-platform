@@ -56,7 +56,7 @@ import { VERIFIED_PRINT_LABEL } from '@/lib/print-badges-v84';
 import { VERIFIED_V84_SIDE, verifiedV84Svg } from '@/lib/verified-v84-art';
 import { ShopBadgePill } from '@/app/_components/shop-badge-pill';
 import { MILESTONE_THRESHOLDS } from '@/lib/service-card-record';
-import { shopBadges, trackerSummary, type ShopBadgeFacts, type TrackerFacts } from '@/lib/shop-badges';
+import { shopBadges, type ShopBadgeFacts, type TrackerFacts } from '@/lib/shop-badges';
 import { ReviewReplies } from '@/app/vendor-dashboard/website/_components/review-replies';
 import type { GuestReviewsRead } from '@/lib/guest-reviews';
 import { setupPapers, type SetupPaper } from '@/lib/setup-papers';
@@ -64,6 +64,7 @@ import { DOC_SLOTS, REQUIRED_DOC_COUNT, REQUIRED_DOC_SLOT_KEYS } from '@/lib/ven
 import type { InlineDocsPayload } from '@/app/vendor-dashboard/shop/inline-docs-actions';
 import { formatCount } from '@/lib/format-number';
 import type { ReviewWithCouple } from '@/lib/reviews';
+import { ServiceCardsLab } from './service-cards-lab';
 
 /** 💬 The lab's two reviews for Page › Reviews and stories' reply-in-place list — one waiting, one answered. */
 const LAB_REVIEWS: ReviewWithCouple[] = [
@@ -81,7 +82,7 @@ const LAB_GUEST_REVIEWS: GuestReviewsRead = {
   ],
 };
 
-export const PAGE_LAB_STATES = ['details', 'page', 'collections', 'avatar', 'badge-today', 'badge-tiers', 'services', 'analytics'] as const;
+export const PAGE_LAB_STATES = ['details', 'page', 'collections', 'avatar', 'badge-today', 'badge-tiers', 'services', 'analytics', 'service-cards'] as const;
 export type PageLabState = (typeof PAGE_LAB_STATES)[number];
 type Who = 'parish' | 'caterer' | 'studio';
 
@@ -567,7 +568,6 @@ export function labBadgeFacts(who: Who): TrackerFacts {
 
 function pageFixture(who: Who): PageClientData {
   const f = FIX[who];
-  const bf = labBadgeFacts(who);
   const portfolio = SAMPLE_PHOTOS.map((url, i) => ({ key: `p${i}`, url }));
   const services = f.services.map((key) => ({ key, label: f.labels[key] ?? key }));
   return {
@@ -607,8 +607,6 @@ function pageFixture(who: Who): PageClientData {
     personalizePlan: TIER_LABEL[FIRST_PAID_SIZE],
     storeShell: false,
     plans: pagePlanLines(),
-    // Page keeps the pills only (owner 2026-11-06); the one tracker is the Shop tab's badge row, under the Analytics carousel.
-    badges: { summary: trackerSummary(bf), pills: shopBadges(bf) },
     fairWords: LAB_FAIR_WORDS,
   };
 }
@@ -665,7 +663,7 @@ function labPortfolio(who: string, port: string | undefined) {
   return { refs, picked, displayMap, walletBalance };
 }
 
-export function PageLab({ state, who: rawWho, draft, invited = false, asked = false, port, fail = false, gear = false, domains = false, shop, win, locked = false }: { state: PageLabState; /** 🔒 `&locked=1` on analytics — an unverified shop: counts only + the shared lock (Build 6 Lane I). */ locked?: boolean; /** 📈 `&shop=setnaprod|sample|new` on analytics. */ shop?: string; /** 📈 `&win=12` on analytics — the 12-month window open first. */ win?: string; who?: string; draft?: boolean; /** 🌐 `&domains=1` on page — two own addresses on the list (one live, one waiting), for the swipe-to-delete rows (2026-11-03). */ domains?: boolean; /** ⚙ `&gear=1` on details — the Shop ⚙'s sheet open (2026-10-31). */ gear?: boolean; /** A refused read — the figures say "—", never 0. */ fail?: boolean; /** 🎁 `&invited=1` on details — fresh from a personal invite (B4). */ invited?: boolean; /** 🏷 `&asked=1` with invited — a name change waiting. */ asked?: boolean; port?: string }) {
+export function PageLab({ state, who: rawWho, draft, invited = false, asked = false, port, fail = false, gear = false, domains = false, shop, win, locked = false, none = false }: { state: PageLabState; /** 🏷 `&none=1` on service-cards — a shop with no cards yet. */ none?: boolean; /** 🔒 `&locked=1` on analytics — an unverified shop: counts only + the shared lock (Build 6 Lane I). */ locked?: boolean; /** 📈 `&shop=setnaprod|sample|new` on analytics. */ shop?: string; /** 📈 `&win=12` on analytics — the 12-month window open first. */ win?: string; who?: string; draft?: boolean; /** 🌐 `&domains=1` on page — two own addresses on the list (one live, one waiting), for the swipe-to-delete rows (2026-11-03). */ domains?: boolean; /** ⚙ `&gear=1` on details — the Shop ⚙'s sheet open (2026-10-31). */ gear?: boolean; /** A refused read — the figures say "—", never 0. */ fail?: boolean; /** 🎁 `&invited=1` on details — fresh from a personal invite (B4). */ invited?: boolean; /** 🏷 `&asked=1` with invited — a name change waiting. */ asked?: boolean; port?: string }) {
   const who: Who = rawWho === 'caterer' || rawWho === 'studio' ? rawWho : 'parish';
   if (state === 'badge-tiers') {
     /* 🏅 Every step's pill (the material climbs) on a light and a dark ground, and the Verified pill on the four
@@ -706,6 +704,12 @@ export function PageLab({ state, who: rawWho, draft, invited = false, asked = fa
         <p className="text-[13px] text-ink/60">Today&rsquo;s rows continue below.</p>
       </div>
     );
+  }
+  if (state === 'service-cards') {
+    /* 🏷 THE SERVICE CARDS TAB (five tabs, owner 1 Dec 2026): the page's REAL pieces — title + ⚙, the list rows
+       (the couple's own card + its row, `ServiceCardItem`), the empty state, the thumb row's Add — over SAMPLE cards.
+       The page itself reads through `VendorServicesManager`; this draws the same parts with no database. */
+    return <ServiceCardsLab empty={none} />;
   }
   if (state === 'services') {
     const rows = fail ? null : labServiceRows(who);

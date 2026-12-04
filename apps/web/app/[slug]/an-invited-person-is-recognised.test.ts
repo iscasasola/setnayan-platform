@@ -370,10 +370,22 @@ test('the countdown and the shelf reduce "now" with the SAME clock', () => {
     0,
     'The server-clock countdown is back.',
   );
-  assert.ok(
-    count(src, /todayISO=\{todayISO\}/) >= 5,
+  // Re-aimed 2 Dec 2026 (simpler My Home, #8654): the Events board and its five
+  // JSX card compositions (`todayISO={todayISO}`) are gone. Every Yours row is
+  // now composed by `deriveEventView(…, todayISO)` in `toCard`, and the shelves
+  // split by the same day. Same rule: each composition is handed the board's day.
+  const views = count(src, /deriveEventView\(e\b/);
+  assert.ok(views >= 1, 'The Yours rows stopped being composed by deriveEventView.');
+  assert.equal(
+    count(src, /deriveEventView\(e\b[^;]*?,\s*todayISO\)/),
+    views,
     'A card composition stopped being given the board\'s day, so it will fall ' +
       'back to some other clock.',
+  );
+  assert.match(
+    src,
+    /splitEventBoard\(boardEvents, todayISO\)[\s\S]*splitPlanningShelves\(comingUp, finished, todayISO\)/,
+    'The shelves stopped splitting by the board\'s day.',
   );
 });
 

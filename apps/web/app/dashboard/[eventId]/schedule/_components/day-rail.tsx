@@ -90,7 +90,7 @@ import { useChapters } from './chapters-context';
 import { SwipeDeleteButton, SwipeToDelete, useSwipeReveal } from '@/app/_components/swipe-to-delete';
 import { lockedShopOnMoments } from '@/lib/supplier-part-lock';
 import { lockedLine } from '@/lib/supplier-schedule-marks';
-import { TIME_TBA, chapterStage, chapterSuppliers, chapterWhere, gapWords, type Chapter } from '@/lib/schedule-chapters';
+import { chapterStage, chapterSuppliers, chapterWhere, gapWords, type Chapter } from '@/lib/schedule-chapters';
 import { dayList } from '@/lib/day-list';
 import { DayList } from './day-list';
 import { EVERYONE, lensAllowed, type ViewLens } from '@/lib/schedule-view-as';
@@ -340,8 +340,12 @@ export function ScheduleDay({
     () => (ch ? topLevel.filter((m) => !m.time_tba && chapterStage(m, ch.eventDay) === 'day') : topLevel),
     [ch, topLevel],
   );
+  /* ⏰ THE FILTER READS EVERY CHAPTER (Simplest Schedule fault 4): a chapter with no time is narrowed away like any other. */
   const tbaChapters = useMemo(
-    () => (ch ? topLevel.filter((m) => m.time_tba && chapterStage(m, ch.eventDay) === 'day') : []),
+    () =>
+      ch
+        ? topLevel.filter((m) => m.time_tba && chapterStage(m, ch.eventDay) === 'day' && (!ch.dayFilter || m.block_id === ch.dayFilter))
+        : [],
     [ch, topLevel],
   );
   const rails = useMemo(() => {
@@ -726,6 +730,7 @@ export function ScheduleDay({
           type="button"
           onClick={() => setSheet({ kind: 'requests' })}
           data-people-needs={requests.length}
+          data-settings-closes=""
           className="sn-press flex min-h-12 w-full items-center justify-between border-b border-ink/10 text-left text-[14px] text-ink"
         >
           <span>Supplier requests</span>
@@ -847,19 +852,21 @@ export function ScheduleDay({
           ) : null}
           {/* ✋ THE ROW'S ONE ACTION (slice 8, "Changed 3"): the supplier requests waiting on you — the same requests
               sheet ⚙ holds. While a filter is on it shrinks to a badge so the row still fits. */}
-          {canEdit && requests.length > 0 ? (
+          {/* 📋 …and the booked suppliers on no chapter (Simplest Schedule): one count, one sheet — Needs you. A desktop
+              has the people column instead, so the row never says it twice (fault 15). */}
+          {canEdit && requests.length + ch.needsChapter.length > 0 ? (
             <button
               type="button"
-              onClick={() => setSheet({ kind: 'requests' })}
-              data-schedule-need-you={requests.length}
-              aria-label={`${formatCount(requests.length)} supplier request${requests.length === 1 ? '' : 's'} need you`}
+              onClick={() => (ch.needsChapter.length > 0 ? ch.openNeeds() : setSheet({ kind: 'requests' }))}
+              data-schedule-need-you={requests.length + ch.needsChapter.length}
+              aria-label={`${formatCount(requests.length + ch.needsChapter.length)} need you`}
               className={
                 viewingAs || ch.dayFilter
-                  ? 'sn-press grid h-7 min-w-7 flex-none place-items-center rounded-full bg-sn-accent px-1.5 text-[13px] font-bold tabular-nums text-sn-on-accent'
-                  : 'sn-press flex h-11 flex-none items-center whitespace-nowrap px-0.5 text-[13px] font-semibold text-sn-accent'
+                  ? 'sn-press grid h-7 min-w-7 flex-none place-items-center rounded-full bg-sn-accent px-1.5 text-[13px] font-bold tabular-nums text-sn-on-accent xl:hidden'
+                  : 'sn-press flex h-11 flex-none items-center whitespace-nowrap px-0.5 text-[13px] font-semibold text-sn-accent xl:hidden'
               }
             >
-              {viewingAs || ch.dayFilter ? formatCount(requests.length) : `${formatCount(requests.length)} need you ›`}
+              {viewingAs || ch.dayFilter ? formatCount(requests.length + ch.needsChapter.length) : `${formatCount(requests.length + ch.needsChapter.length)} need you ›`}
             </button>
           ) : null}
         </div>
@@ -994,10 +1001,21 @@ export function ScheduleDay({
 
       <div className={viewingAs ? 'hidden' : 'lg:flex lg:items-start lg:gap-6'}>
         <div className="min-w-0 flex-1 space-y-8">
-          {rails.length === 0 ? (
+          {rails.length === 0 && !ch ? (
             <NoDateYet canEdit={canEdit} onAdd={() => openAdd(null, 14 * 60)} />
           ) : null}
-          {rails.map(({ dateKey, rows }) => {
+          {/* 📭 AN EVENT WITH NO CHAPTERS (Simplest Schedule frame 8, follow-ups 3 Dec 2026): the fact and one main action —
+              no sample rows, no hint text. Nothing to open, so the list takes the middle too; the thumb pill steps aside
+              so the screen has ONE Add a chapter. */}
+          {ch && ch.chapters.length === 0 ? (
+            <ChaptersEmpty
+              canEdit={canEdit}
+              onAdd={() => ch.add()}
+              templates={templates}
+              onTemplate={(id) => write([], () => loadScheduleTemplate(toFormData({ event_id: eventId, template_id: id })))}
+            />
+          ) : null}
+          {(ch && ch.chapters.length === 0 ? [] : rails).map(({ dateKey, rows }) => {
             // The hour grid below is drawn only without chapters; this alias keeps its (now unused) chapter doors typed.
             const railChapters: typeof ch = ch;
             /* 📋 SLICE 8 — where chapters are drawn, the day is a LIST of content-sized chapter rows (the prototype's
@@ -1009,6 +1027,12 @@ export function ScheduleDay({
                 ...ch.suppliers.map((v) => [v.id, v.name] as [string, string]),
               ]);
               const shown = ch.dayFilter ? rows.filter((m) => m.block_id === ch.dayFilter) : rows;
+              // ⏰ The chapters with no time are the list's LAST GROUP, inside it (fault 5) — never a second list after it.
+              const unsetRows = tbaChapters.map((m) => {
+                const faces = chapterSuppliers(facts.get(m.block_id) ?? { block_id: m.block_id, vendor_ids: [] }, ch.moments, ch.tasks, ch.suppliers).filter((v) => !v.everyChapter);
+                const kids = ch.moments.filter((x) => x.parent_block_id === m.block_id).length;
+                return { id: m.block_id, label: m.label, location: facts.get(m.block_id)?.location ?? m.location, suppliers: faces.length, moments: kids };
+              });
               const nowIso =
                 isEventDay && now && now.key === dateKey
                   ? `${dateKey}T${String(Math.floor(now.min / 60)).padStart(2, '0')}:${String(now.min % 60).padStart(2, '0')}:00.000Z`
@@ -1049,6 +1073,9 @@ export function ScheduleDay({
                     onDelete={(id) => ch.askDelete(id)}
                     onMove={(id, min) => ch.moveChapter(id, min)}
                     onAdd={canEdit ? () => ch.add() : undefined}
+                    shownId={ch.shownId}
+                    unset={dateKey === rails[rails.length - 1]?.dateKey ? unsetRows : []}
+                    onSetTime={canEdit && lens.kind === 'all' ? (id, hhmm) => ch.setTime(id, hhmm) : undefined}
                   />
                 </section>
               );
@@ -1428,29 +1455,18 @@ export function ScheduleDay({
               </section>
             );
           })}
-          {/* 📖 Chapters with no time yet (owner 2026-11-01, "Time TBA"): listed under the rail — never drawn at a
-              guessed hour. A tap opens the chapter. */}
-          {tbaChapters.length > 0 ? (
-            <ul data-chapters-tba="" className="ml-[54px] border-t border-ink/10 lg:ml-16 lg:max-w-[720px]">
-              {tbaChapters.map((m) => (
-                <li key={m.block_id} className="border-b border-ink/10">
-                  <SwipeToDelete label={`Delete ${m.label}`} disabled={!(Boolean(ch) && canEdit)} hover={Boolean(ch) && canEdit} radiusClass="" onDelete={(close) => { close(); ch?.askDelete(m.block_id); }}>
-                  <button
-                    type="button"
-                    data-chapter-tba={m.block_id}
-                    onClick={() => ch?.open(m.block_id)}
-                    className="sn-press flex min-h-14 w-full items-center gap-4 py-2 text-left"
-                  >
-                    <span className="w-20 flex-none text-[13px] text-ink/60">{TIME_TBA}</span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[15px] font-semibold text-ink">{m.label}</span>
-                      <span className="block truncate text-[13px] text-ink/60">{chapterWhere({ location: m.location, spot: null })}</span>
-                    </span>
-                  </button>
-                  </SwipeToDelete>
-                </li>
-              ))}
-            </ul>
+          {/* ⏰ No day to draw yet, but chapters with no time: they are still the list's last group (never outside it). */}
+          {ch && rails.length === 0 && tbaChapters.length > 0 ? (
+            <DayList
+              rows={[]}
+              canEdit={canEdit && lens.kind === 'all'}
+              onOpen={(id) => ch.open(id)}
+              onDelete={(id) => ch.askDelete(id)}
+              onAdd={canEdit ? () => ch.add() : undefined}
+              shownId={ch.shownId}
+              unset={tbaChapters.map((m) => ({ id: m.block_id, label: m.label, location: m.location, suppliers: 0, moments: ch.moments.filter((x) => x.parent_block_id === m.block_id).length }))}
+              onSetTime={canEdit && lens.kind === 'all' ? (id, hhmm) => ch.setTime(id, hhmm) : undefined}
+            />
           ) : null}
         </div>
 
@@ -1513,7 +1529,7 @@ export function ScheduleDay({
           label={ch ? 'Add a chapter' : 'Add a moment'}
           data={ch ? 'chapter' : 'moment'}
           view="event-day"
-          hidden={selected !== null || Boolean(ch?.openId)}
+          hidden={selected !== null || Boolean(ch?.openId) || ch?.chapters.length === 0}
           inlineOnDesktop={Boolean(ch)}
           onPress={() => openAdd(lastDateKey, topLevel.length > 0 ? snapMinutes(lastEnd, 15) : 14 * 60)}
         />
@@ -1642,6 +1658,46 @@ function NoDateYet({ canEdit, onAdd }: { canEdit: boolean; onAdd: () => void }) 
         <ActionButton tone="brand" main icon={Plus} label="Add the first moment" onClick={onAdd} className="mt-3" />
       ) : null}
     </div>
+  );
+}
+
+/**
+ * 📭 No chapters yet (frame 8): it says so and gives ONE main action, Add a chapter; the shipped day templates are a
+ * dropdown beside it (a template loads into an empty schedule only). A person who cannot edit reads the fact alone.
+ */
+function ChaptersEmpty({
+  canEdit,
+  onAdd,
+  templates,
+  onTemplate,
+}: {
+  canEdit: boolean;
+  onAdd: () => void;
+  templates: DayTemplate[];
+  onTemplate: (id: string) => void;
+}) {
+  return (
+    <section data-chapters-empty="" aria-labelledby="chapters-empty-h" className="pt-6">
+      <h2 id="chapters-empty-h" className="text-sn-2xl font-semibold text-ink">
+        No chapters yet
+      </h2>
+      {canEdit ? (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <ActionButton tone="brand" main icon={Plus} label="Add a chapter" onClick={onAdd} data-chapters-empty-add="" />
+          {templates.length > 0 ? (
+            <PickMenu
+              label="Start from a template"
+              value=""
+              buttonText="Start from a template"
+              options={templates.map((t) => ({ key: t.id, label: t.label, trail: { text: `${formatCount(t.count)} moments`, tone: 'muted' as const } }))}
+              onPick={onTemplate}
+              dataAttr="data-chapters-empty-template"
+              dim
+            />
+          ) : null}
+        </div>
+      ) : null}
+    </section>
   );
 }
 

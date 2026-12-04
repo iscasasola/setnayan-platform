@@ -39,7 +39,10 @@ export const ROUND_TRIP_CASES: Array<RoundTripInput & { name: string; notSaved: 
   { name: 'Seating › Add a table', form: `${D}/seating/_components/seating-editor.tsx`, action: `${D}/seating/actions.ts#createTable`, reader: '/dashboard/[eventId]/seating', notSaved: [], notReadBack: [] },
   { name: 'Budget › Add a line item', form: `${D}/_components/vendor-itemization-card.tsx`, action: `${D}/budget/actions.ts#addLineItem`, reader: '/dashboard/[eventId]/budget', notSaved: [], notReadBack: [] },
   { name: 'Manpower › Post a gig', form: `${D}/manpower/_components/post-gig-drawer.tsx`, action: 'app/vendor-dashboard/manpower/actions.ts#postManpowerGig', reader: '/dashboard/[eventId]/manpower', notSaved: [], notReadBack: [] },
-  { name: 'My shop › Add a service', form: 'app/vendor-dashboard/services/_components/services-manager.tsx', action: 'app/vendor-dashboard/services/actions.ts#createVendorService', reader: '/vendor-dashboard/shop', notSaved: [], notReadBack: [] },
+  // Five tabs (1 Dec 2026): the card list left the Shop face for the Service cards tab (builder A, not yet mounted), so the
+  // card's own page is the reader here. ⏳ It shows every field but the crew-meal "required" switch — the Service cards
+  // tab mounts the list again; remove this exception in that PR.
+  { name: 'My shop › Add a service', form: 'app/vendor-dashboard/services/_components/services-manager.tsx', action: 'app/vendor-dashboard/services/actions.ts#createVendorService', reader: '/vendor-dashboard/services/[serviceId]', notSaved: [], notReadBack: ['vendor_services.crew_meal_required'] },
   { name: 'My shop › Add a payment method', form: 'app/vendor-dashboard/payment-options/_components/add-payment-method.tsx', action: 'app/vendor-dashboard/payment-options/actions.ts#addPaymentMethod', reader: '/vendor-dashboard/profile', notSaved: [], notReadBack: [] },
   // Root map wave 1: the panel stopped posting `amount_php` (the action stamps the ORDER's amount).
   { name: 'Pay › Send the proof', form: 'app/pay/[reference]/_components/pay-panel.tsx', action: 'app/pay/[reference]/actions.ts#submitPaymentProof', reader: '/pay/[reference]', notSaved: [], notReadBack: [] },

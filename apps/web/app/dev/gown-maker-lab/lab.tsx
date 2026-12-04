@@ -2,7 +2,7 @@
 
 /** The Gown Maker lab's body (see page.lab.tsx). Fixture numbers only: a SAMPLE body, never a person's. */
 import dynamic from 'next/dynamic';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   GOWN_BACKS,
   GOWN_BODY_RANGE,
@@ -84,9 +84,14 @@ import { gownChoose, gownHiddenChoices, type GownChoice } from '@/lib/gown/compa
 import { gownBraNote, gownLimit, gownSetNumber, gownSnapBustT } from '@/lib/gown/body-rules';
 import { GOWN_SCENES, GOWN_SCENE_IDS, type GownSceneId } from '@/lib/gown/scenes';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
-import { GownView } from '@/app/_components/plan3d/kit/gown-view';
+import { GownStill, GownView } from '@/app/_components/plan3d/kit/gown-view';
+import { gownShopTileOf } from '@/lib/gown/fabric/shop-tile';
+import type { GownShopCloth, GownShopClothsRead } from '@/lib/gown/cloths';
 import { GownStageButtons } from '@/app/_components/gown-maker/stage-buttons';
 import { GownDesigner } from '@/app/_components/gown-maker/gown-designer';
+import { WayInLab } from './way-in-lab';
+import { GOWN_ROLE_LOOK_ROLES, gownRoleDesign } from '@/lib/gown/role-looks';
+import { SEAT_ROLES } from '@/lib/seat-plan-look';
 import type { GownPoseName } from '@/lib/gown/motion/poses';
 import type { GownMotionKind } from '@/lib/gown/motion/walks';
 import type { GownTurnStyle, GownTwirlStyle } from '@/lib/gown/motion/turn';
@@ -141,7 +146,7 @@ const LAB_FABRIC_GOWNS: [string, Partial<GownConfig>][] = [
   ['Black lace on ivory', { colour: 'ivory', lace: 'chantilly', laceAt: 'bodice', laceCol: 'black' }],
 ];
 
-export default function GownMakerLab({ view, scene: sceneIn, guides, body: bodyIn }: { view: string; scene: string; guides: boolean; body: string }) {
+export default function GownMakerLab({ view, scene: sceneIn, guides, body: bodyIn, fx = null, qrSvg = null, origin = '' }: { view: string; scene: string; guides: boolean; body: string; fx?: string | null; qrSvg?: string | null; origin?: string }) {
   const scene: GownSceneId = isScene(sceneIn) ? sceneIn : 'studio';
   const [vals, setVals] = useState<GownBodyVals>(() => ({ ...startingGownBody().vals }));
   const [given, setGiven] = useState<GownBodyKey[]>([]);
@@ -171,11 +176,16 @@ export default function GownMakerLab({ view, scene: sceneIn, guides, body: bodyI
       </main>
     );
   }
+  // The way in and the gown share QR (drawing gown_maker_way_in_2026-12-03), on sample reads.
+  if (view === 'wayin') return <WayInLab fx={fx ?? 'cards'} qrSvg={qrSvg} origin={origin} />;
+  if (view === 'cloths') return <LabCloths state={bodyIn} />;
   if (view === 'designer') {
     // A9: the bride's flow end to end, on a SAMPLE seed (no network): measurements, fine-tune, the design steps.
     return (
       <main className="mx-auto max-w-[1200px] p-4" data-lab-view="designer">
-        <GownDesigner seed={{ config: startingGownConfig(), body: startingGownBody() }} fabrics={GOWN_STOCK_FABRICS.map((f) => ({ id: f.id, label: f.label }))} />
+        <GownDesigner seed={{ config: startingGownConfig(), body: startingGownBody() }} fabrics={GOWN_STOCK_FABRICS.map((f) => ({ id: f.id, label: f.label }))}
+          start={bodyIn === 'design' ? 'design' : 'meas'} shopName="Sample shop"
+          brand={{ logoUrl: guides ? '/brand/setnayan-app-icon.svg' : null, floor: scene !== 'evening' }} />
       </main>
     );
   }
@@ -194,6 +204,10 @@ export default function GownMakerLab({ view, scene: sceneIn, guides, body: bodyI
       </main>
     );
   }
+  if (view === 'surface') {
+    // Gown Maker part 3 check (Carmina fabric surfaces): &fx=effects · saver · still · others, &body=thin · default · severe.
+    return <LabSurface fx={LAB_SURFACE_FX.find((f) => f === fx) ?? 'effects'} body={bodyIn} scene={scene} />;
+  }
   if (view === 'fabrics') {
     // v207 check: the fabric feel on one body (lab sample designs; the same ones are rendered in v207 for comparison).
     const v = { ...startingGownBody().vals };
@@ -203,6 +217,22 @@ export default function GownMakerLab({ view, scene: sceneIn, guides, body: bodyI
           <figure key={name} data-lab-fabric={name}>
             <GownView vals={v} fine={fine} scene={scene} design={{ ...startingGownConfig(), ...d }} />
             <figcaption className="text-sn-12">{name}</figcaption>
+          </figure>
+        ))}
+      </main>
+    );
+  }
+  if (view === 'roles') {
+    // Role looks: every seat-plan outfit of one role as a Gown Maker design (&fx=bride · ninang · bridesmaid · flowergirl · guestw).
+    const role = GOWN_ROLE_LOOK_ROLES.find((r) => r === fx) ?? 'bride';
+    const v = { ...startingGownBody().vals };
+    return (
+      <main className="grid grid-cols-5 gap-2 p-2" data-lab-view="roles" data-lab-role={role}>
+        {SEAT_ROLES[role].outfits.map((o, i) => (
+          <figure key={o.key} data-lab-outfit={o.key}>
+            {/* Each figure in the next colour its outfit offers, so the sheet shows the role's range. */}
+            <GownView vals={v} fine={fine} scene={scene} design={gownRoleDesign(role, o.key, o.colours[i % o.colours.length])} />
+            <figcaption className="text-sn-12">{SEAT_ROLES[role].name} · {o.name}</figcaption>
           </figure>
         ))}
       </main>
@@ -473,6 +503,149 @@ export default function GownMakerLab({ view, scene: sceneIn, guides, body: bodyI
               : 'Building the mannequin…'}
         </p>
       </section>
+    </main>
+  );
+}
+
+/** Part 3 (Carmina fabric surfaces): SAMPLE designs that show each piece. Lab sample data only. */
+const LAB_SURFACE_FX = ['effects', 'saver', 'still', 'others', 'photo', 'shoptile', 'time'] as const;
+const LAB_SURFACE_LOOKS: Record<(typeof LAB_SURFACE_FX)[number], Partial<GownConfig>> = {
+  // Unlined taffeta (light, single cloth): the leg shows faintly; spaghetti straps (the strap shade); folds (the contact shade).
+  effects: { fabric: 'taffeta', colour: 'blush', lining: 'none', petti: 'none', straps: 'spaghetti' },
+  saver: { fabric: 'satin', colour: 'blush' },
+  still: { sil: 'ball', veil: 'chapel', fabric: 'mikado', colour: 'blush' },
+  // The veil, the illusion tulle, sheer chiffon sleeves, a tulle overlay and accent straps all take the surface.
+  others: { illu: 'neck', neck: 'bateau', sleeve: 'long', sleeveFab: 'chiffon', overlay: 'asym', ovFab: 'tulle', veil: 'chapel', colour: 'blush' },
+  photo: { fabric: 'satin', colour: 'ivory' },
+  // A shop's own cloth: the stage loads the tile itself from its URL (&body=close = the weave close up; &body=fail = a tile that never arrives).
+  shoptile: { fabric: 'satin', colour: 'ivory' },
+  time: {},
+};
+
+/** A SAMPLE fabric photo for the photo relief (drawn here, never a real shop's): a small jacquard of leaves on a fine rib, 8 cm square. */
+/**
+ * The Fabric step with a SAMPLE shop's own cloths (approved drawing build-sessions/gown-fabric-picker/drawing.html).
+ * &body= plain · pattern · loading · failed · none · unread. Sample shop, sample cloths; no network but the tile itself.
+ */
+function LabCloths({ state }: { state: string }) {
+  const [tileUrl, setTileUrl] = useState<string | null>(null);
+  const [reads, setReads] = useState(0);
+  useEffect(() => {
+    let url = '';
+    labSamplePhoto().toBlob((b) => { if (b) { url = URL.createObjectURL(b); setTileUrl(url); } });
+    return () => { if (url) URL.revokeObjectURL(url); };
+  }, []);
+  const type = startingGownConfig().fabric;
+  const colour = (id: string) => { const c = GOWN_COLOURS.find((x) => x.id === id && x.hex !== null)!; return { name: c.label as string, hex: c.hex as string }; };
+  const cloth = (id: string, name: string, code: string, tile: string | null, colours: string[]): GownShopCloth => ({ id, kind: 'fabric', name, code, typeId: type, thumbUrl: null, tileUrl: tile, tileCm: tile ? 8 : null, colours: colours.map(colour) });
+  // A slow tile (loading: the capture script holds this request open; by hand it reads as missing) and a missing one (failed).
+  const patternUrl = state === 'loading' ? '/dev/gown-maker-lab/slow-tile.webp' : state === 'failed' ? '/dev/gown-maker-lab/no-such-tile.webp' : tileUrl;
+  const cloths = [
+    cloth('00000000-0000-4000-8000-0000000000c1', 'Duchess Satin', 'DS-204', null, ['white', 'ivory', 'champagne']),
+    cloth('00000000-0000-4000-8000-0000000000c2', 'Sampaguita Jacquard', 'SJ-118', patternUrl, ['ivory', 'blush']),
+    cloth('00000000-0000-4000-8000-0000000000c3', 'Blush Charmeuse', 'BC-330', null, ['blush']),
+  ];
+  const picked = state === 'plain' ? cloths[0]!.id : state === 'none' || state === 'unread' ? null : cloths[1]!.id;
+  // "Couldn't read" clears on the second Try again, so the retry is seen to work.
+  const read: GownShopClothsRead = state === 'unread' && reads < 2 ? { status: 'unread' } : { status: 'ok', cloths: state === 'none' ? [] : cloths };
+  if ((state === 'pattern') && !tileUrl) return <main className="p-4" data-lab-view="cloths" />;
+  return (
+    <main className="mx-auto max-w-[1200px] p-4" data-lab-view="cloths" data-lab-cloths={state} data-lab-reads={reads}>
+      <GownDesigner seed={{ config: { ...startingGownConfig(), colour: 'ivory', fabricRef: picked }, body: startingGownBody() }} fabrics={GOWN_STOCK_FABRICS.map((f) => ({ id: f.id, label: f.label }))}
+        start="design" shopName="Tahi ni Carmina" shopCloths={{ read, onRetry: () => setReads((n) => n + 1) }} />
+    </main>
+  );
+}
+
+function labSamplePhoto(): HTMLCanvasElement {
+  const W = 512, c = document.createElement('canvas');
+  c.width = c.height = W;
+  const g = c.getContext('2d')!;
+  g.fillStyle = 'rgb(236,228,214)';
+  g.fillRect(0, 0, W, W);
+  for (let y = 0; y < W; y += 3) { g.fillStyle = y % 6 ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.06)'; g.fillRect(0, y, W, 1); }
+  g.fillStyle = 'rgba(120,100,80,0.35)';
+  for (const [x, y, r] of [[128, 128, 1], [384, 384, 1], [384, 128, -1], [128, 384, -1]] as const) {
+    for (let k = 0; k < 5; k++) { g.save(); g.translate(x, y); g.rotate((r * k * Math.PI * 2) / 5); g.beginPath(); g.ellipse(0, -46, 18, 44, 0, 0, Math.PI * 2); g.fill(); g.restore(); }
+  }
+  return c;
+}
+
+function LabSurface({ fx, body, scene }: { fx: (typeof LAB_SURFACE_FX)[number]; body: string; scene: GownSceneId }) {
+  const [photo, setPhoto] = useState<{ tile: HTMLCanvasElement; wcm: number; hcm: number } | null>(null);
+  useEffect(() => { if (fx === 'photo') setPhoto({ tile: labSamplePhoto(), wcm: 8, hcm: 8 }); }, [fx]);
+  // The shop tile's URL: the sample photo as a file the stage fetches (a lab stand-in for the shop's own upload).
+  const [tileUrl, setTileUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (fx !== 'shoptile') return;
+    let url = '';
+    labSamplePhoto().toBlob((b) => { if (b) { url = URL.createObjectURL(b); setTileUrl(url); } });
+    return () => { if (url) URL.revokeObjectURL(url); };
+  }, [fx]);
+  const fine = { athletic: false, bustT: 0, given: [] as GownBodyKey[] };
+  const design = { ...startingGownConfig(), ...LAB_SURFACE_LOOKS[fx] } as GownConfig;
+  const close = { key: 'fabric' as const, n: 1, stay: true }, weave = { key: 'weave' as const, n: 1, stay: true };
+  if (fx === 'effects') {
+    return (
+      <main className="grid grid-cols-3 gap-2 p-2" data-lab-view="surface" data-lab-fx={fx}>
+        {(['thin', 'default', 'severe'] as const).map((b) => (
+          <figure key={b} className="grid gap-1">
+            <GownView vals={{ ...startingGownBody().vals, ...LAB_BODIES[b] }} fine={fine} scene={scene} design={design} />
+            <GownView vals={{ ...startingGownBody().vals, ...LAB_BODIES[b] }} fine={fine} scene={scene} design={design} focus={close} />
+            <figcaption className="text-sn-12">{b}</figcaption>
+          </figure>
+        ))}
+      </main>
+    );
+  }
+  if (fx === 'time') {
+    // Frame cost: one stage turning on its own (every frame drawn), &body=effects · others (the look), &q=… not needed.
+    const look = body === 'others' ? LAB_SURFACE_LOOKS.others : LAB_SURFACE_LOOKS.effects;
+    return (
+      <main className="p-2" data-lab-view="surface" data-lab-fx={fx}>
+        <GownView vals={{ ...startingGownBody().vals, ...LAB_BODIES.default }} fine={fine} scene={scene} design={{ ...startingGownConfig(), ...look } as GownConfig} autoTurn={{ speed: 30, style: 'spin' }} />
+      </main>
+    );
+  }
+  const v = { ...startingGownBody().vals, ...(LAB_BODIES[body as keyof typeof LAB_BODIES] ?? LAB_BODIES.default) };
+  if (fx === 'saver') {
+    return (
+      <main className="grid grid-cols-2 gap-2 p-2" data-lab-view="surface" data-lab-fx={fx}>
+        {(['auto', 'saver'] as const).map((q) => (
+          <figure key={q} className="grid gap-1">
+            <GownView vals={v} fine={fine} scene={scene} design={design} quality={q} focus={weave} />
+            <figcaption className="text-sn-12">{q}</figcaption>
+          </figure>
+        ))}
+      </main>
+    );
+  }
+  if (fx === 'still') {
+    return (
+      <main className="grid grid-cols-2 gap-2 p-2" data-lab-view="surface" data-lab-fx={fx}>
+        <figure className="grid gap-1"><GownStill design={design} alt="Sample ball gown" vals={v} fine={fine} /><figcaption className="text-sn-12">Design card</figcaption></figure>
+        <figure className="grid gap-1"><GownView vals={v} fine={fine} scene={scene} design={design} /><figcaption className="text-sn-12">Live stage</figcaption></figure>
+      </main>
+    );
+  }
+  if (fx === 'shoptile') {
+    // Left: a plain cloth (no tile, so no request). Right: the shop's tile at its true size, loaded by the stage.
+    const tileFocus = body === 'close' ? weave : undefined;
+    const ask = body === 'fail' ? { url: '/dev/gown-maker-lab/no-such-tile.webp', cm: 8 } : gownShopTileOf({ tileUrl, tileCm: 8 });
+    return (
+      <main className="grid grid-cols-1 gap-2 p-2 sm:grid-cols-2" data-lab-view="surface" data-lab-fx={fx}>
+        <figure className="grid gap-1" data-lab-tile="plain"><GownView vals={v} fine={fine} scene={scene} design={design} focus={tileFocus} /><figcaption className="text-sn-12">Plain cloth</figcaption></figure>
+        <figure className="grid gap-1" data-lab-tile="shop"><GownView vals={v} fine={fine} scene={scene} design={design} fabricTile={ask} focus={tileFocus} /><figcaption className="text-sn-12">{body === 'fail' ? 'Tile did not arrive' : 'Shop tile'}</figcaption></figure>
+      </main>
+    );
+  }
+  // Accent straps on their own sample (an illusion neckline takes no straps).
+  const strapped = { ...startingGownConfig(), neck: 'v', straps: 'wide', strapCol: 'accent', accentHex: GOWN_COLOURS.find((c) => c.id === 'champagne')!.hex, accentFabric: 'taffeta', colour: 'blush' } as GownConfig;
+  return (
+    <main className={`grid ${fx === 'others' ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-2'} gap-2 p-2`} data-lab-view="surface" data-lab-fx={fx}>
+      {fx === 'others' ? <figure className="grid gap-1"><GownView vals={v} fine={fine} scene={scene} design={strapped} focus={close} /><figcaption className="text-sn-12">Accent straps</figcaption></figure> : null}
+      <figure className="grid gap-1"><GownView vals={v} fine={fine} scene={scene} design={design} fabricPhoto={photo} /><figcaption className="text-sn-12">Whole</figcaption></figure>
+      <figure className="grid gap-1"><GownView vals={v} fine={fine} scene={scene} design={design} fabricPhoto={photo} focus={fx === 'photo' ? weave : close} /><figcaption className="text-sn-12">Close</figcaption></figure>
     </main>
   );
 }

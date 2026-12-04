@@ -161,7 +161,9 @@ test('every Apple surface is mounted ONLY behind the three-part gate', () => {
   // The net rides Home (where the app lands), never the event layout (the Maker's first load).
   assert.match(code('app/dashboard/[eventId]/page.tsx'), /\{appleFacts \? <AppStoreTransactions \/> : null\}/);
   assert.doesNotMatch(code('app/dashboard/[eventId]/layout.tsx'), /AppStoreTransactions|lib\/iap\//);
-  assert.match(code('app/dashboard/[eventId]/page.tsx'), /getIapGate\(\)\.then\(async \(\{ iap \}\) => \{\s*if \(!iap\) return null;/);
+  // Home's Apple reads are started by the event's one Today reader (`startEventTodayReads`), the page awaits them.
+  assert.match(code('lib/event-today-read.server.ts'), /getIapGate\(\)\s*\.then\(async \(\{ iap \}\) => \{\s*if \(!iap\) return null;/);
+  assert.match(code('app/dashboard/[eventId]/page.tsx'), /const \{ storeShell, papicTile, apple: appleFacts \} = todayRaw;/);
   assert.match(code('app/dashboard/(account)/profile/page.tsx'), /\{appleIap \? <RestorePurchasesRow className=\{ACCOUNT_ROW\} \/> : null\}/);
   assert.match(code('lib/hub-draft-store.ts'), /appleIap: iap,/);
   assert.match(code('app/dashboard/[eventId]/apple-pro/page.tsx'), /const \{ iap \} = await getIapGate\(\);\s*if \(!iap\) redirect\(back\);/);

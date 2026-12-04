@@ -301,6 +301,7 @@ export async function buildPersonalDataExport(
     chatMutesRes,
     eventTypeAsksRes,
     signupAttributionRes,
+    signupSourceRes,
     vendorReuseRequestsRes,
     workingNotesRes,
     broadcastsSentRes,
@@ -616,6 +617,12 @@ export async function buildPersonalDataExport(
     supabase
       .from('signup_attributions')
       .select('vendor_profile_id, via, src, utm, created_at')
+      .eq('user_id', user.id),
+    // RA 10173 (30 Nov 2026) — which ad (utm words, click id present or not) brought the subject's sign-up (migration
+    // 20271371953179, `signup_sources`): one row, keyed to them (user_id), readable under their own RLS.
+    supabase
+      .from('signup_sources')
+      .select('utm_source, utm_medium, utm_campaign, fbclid_present, created_at')
       .eq('user_id', user.id),
     // RA 10173 (2026-08-04) — RE-BOOKING REQUESTS the subject initiated
     // (migration 20271103100614). AUTHOR-scoped on requested_by_user_id, not
@@ -948,6 +955,7 @@ export async function buildPersonalDataExport(
     compGrantsRes,
     eventTypeSignupsRes,
     weddingTypeSignupsRes,
+    eventLeaveNotesRes,
     creatorChaptersRes,
     articleRepliesRes,
     voucherEligibilityRes,
@@ -1041,6 +1049,15 @@ export async function buildPersonalDataExport(
       .select('signup_id, email, ceremony_type_interested, region, expected_wedding_date, notes, notified_at, created_at')
       .eq('user_id', user.id)
       .order('created_at', { ascending: true }),
+    // The note they kept for themselves when they left an event ("Leave this event"). No API role reaches the table
+    // (RLS on, no policy, no grant), so it is read on the privileged client, bounded by the subject's own id.
+    admin
+      ? admin
+          .from('event_leave_notes')
+          .select('event_id, note, left_at, left_thread_ids')
+          .eq('user_id', user.id)
+          .order('left_at', { ascending: true })
+      : Promise.resolve(null),
     // Creator chapters they wrote — their own words and links.
     supabase
       .from('creator_chapters')
@@ -1248,6 +1265,7 @@ export async function buildPersonalDataExport(
   const chatMutes = listOutcome('chat_thread_mutes', chatMutesRes);
   const eventTypeAsks = listOutcome('event_type_requests', eventTypeAsksRes);
   const signupAttribution = listOutcome('signup_attributions', signupAttributionRes);
+  const signupSource = listOutcome('signup_sources', signupSourceRes);
   const vendorReuseRequests = listOutcome('vendor_reuse_requests', vendorReuseRequestsRes);
   const ownSuggestions = listOutcome('event_inspiration_suggestions', ownSuggestionsRes);
   const couplePhotoShares = listOutcome('couple_photo_shares', couplePhotoSharesRes);
@@ -1292,6 +1310,7 @@ export async function buildPersonalDataExport(
   const compGrants = listOutcome('comps_given_to_you', compGrantsRes);
   const eventTypeSignups = listOutcome('notify_me_signups (event types)', eventTypeSignupsRes, adminUnavailable);
   const weddingTypeSignups = listOutcome('notify_me_signups (wedding types)', weddingTypeSignupsRes);
+  const eventLeaveNotes = listOutcome('event_leave_notes', eventLeaveNotesRes, adminUnavailable);
   const creatorChapters = listOutcome('creator_chapters', creatorChaptersRes);
   const articleReplies = listOutcome('article_replies', articleRepliesRes);
   const voucherEligibility = listOutcome('vouchers_you_were_offered', voucherEligibilityRes);
@@ -1386,6 +1405,7 @@ export async function buildPersonalDataExport(
   // lets `export_complete` below be a true assertion rather than a hope.
   const incompleteSections = collectIncomplete([
     profile,
+    eventLeaveNotes,
     events,
     ownedEvents,
     vendorProfile,
@@ -1435,6 +1455,7 @@ export async function buildPersonalDataExport(
     chatMutes,
     eventTypeAsks,
     signupAttribution,
+    signupSource,
     vendorReuseRequests,
     ownSuggestions,
     eventRemovalReasons,
@@ -1562,6 +1583,7 @@ export async function buildPersonalDataExport(
     chats_you_muted: chatMutes.rows,
     event_type_requests: eventTypeAsks.rows,
     signup_attribution: signupAttribution.rows,
+    signup_source: signupSource.rows,
     vendor_reuse_requests: vendorReuseRequests.rows,
     // 🤝🖼 Photos the subject suggested to couples' boards as a booked supplier (author-scoped).
     inspiration_suggestions_sent: ownSuggestions.rows,
@@ -1637,6 +1659,8 @@ export async function buildPersonalDataExport(
     comps_given_to_you: compGrants.rows,
     // "Tell me when you support my event" sign-ups.
     notify_me_signups: { event_types: eventTypeSignups.rows, wedding_types: weddingTypeSignups.rows },
+    // The notes you kept for yourself when you left an event.
+    event_leave_notes: eventLeaveNotes.rows,
     creator_chapters: creatorChapters.rows,
     // Replies they wrote under articles.
     article_replies: articleReplies.rows,

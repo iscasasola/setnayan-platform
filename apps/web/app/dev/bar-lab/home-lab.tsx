@@ -1,5 +1,8 @@
+import { SlidersHorizontal } from 'lucide-react';
+import { ActionButton } from '@/components/action-button';
 import { HomeProfile } from '@/app/dashboard/(launcher)/_components/home-profile';
-import { HomeFindRow, HomePinnedRow } from '@/app/dashboard/(launcher)/_components/home-pin';
+import { HomeFindRow, HomeGear, HomePinnedRow } from '@/app/dashboard/(launcher)/_components/home-pin';
+import { AccountListTop } from '@/app/dashboard/(account)/_components/account-list-top';
 import { EventsFindInput } from '@/app/_components/frontdoor/shell-thumb-rows';
 import { MemoriesThumb } from '@/app/dashboard/(account)/library/_components/memories-thumb';
 import { HOME_SEG_LABEL, homeSegments, resolveHomeSeg, type HomeSeg } from '@/lib/home-segments';
@@ -18,6 +21,21 @@ export function HomeLab({ sp }: { sp: Record<string, string | undefined> }) {
   const ownsShop = sp.shop !== '0';
   const segs = homeSegments({ ownsShop });
   const seg = resolveHomeSeg(sp.seg, { ownsShop });
+  // 📄 People and Memories are their own pages (2 Dec 2026): no profile head — the page's own top, as `(hub)/dashboard`.
+  if (seg === 'people' || seg === 'memories') {
+    return (
+      <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
+        <AccountListTop
+          data={seg}
+          who="Ana Mercado"
+          title={HOME_SEG_LABEL[seg]}
+          summary={seg === 'people' ? '6 connected' : '4 events'}
+          tools={<HomeGear />}
+        />
+        <Stand seg={seg} />
+      </div>
+    );
+  }
   return (
     <HomeProfile
       seg={seg}
@@ -27,6 +45,28 @@ export function HomeLab({ sp }: { sp: Record<string, string | undefined> }) {
       eventCount={3}
       asking={2}
       cardCount={ownsShop ? 6 : null}
+      {...(sp.yours === '1'
+        ? {
+            // ?yours=1 — My Home simpler (owner 2 Dec 2026, drawing `my_home_simpler_2026-12-02` frames 1 and 4): the
+            // name line with its counts, a stand-in Show & sort (builder A's; here it reloads the lab), the ⚙ with a
+            // shop, and no pinned-row seat. ?shopread=0 — the shops read refused (⚙ › Shops says so).
+            pinRow: false,
+            planning: 3,
+            invited: 1,
+            sortSlot: <ActionButton tone="neutral" iconOnly icon={<SlidersHorizontal aria-hidden />} label="Show & sort" href="/dev/bar-lab/dashboard?yours=1" />,
+            shops: {
+              isAnonymous: false,
+              shopsMeasured: sp.shopread !== '0',
+              context: {
+                hasVendor: ownsShop,
+                vendorName: ownsShop ? 'SetnaProd' : null,
+                isAdmin: false,
+                canOpenShop: !ownsShop,
+                shops: ownsShop && sp.shopread !== '0' ? [{ id: 'lab-shop', name: 'SetnaProd', logoUrl: null, publicHref: '/setnaprod', owned: true }] : [],
+              },
+            },
+          }
+        : {})}
     >
       <LabBody seg={seg} segs={segs} />
     </HomeProfile>
@@ -114,7 +154,8 @@ function LabBody({ seg, segs }: { seg: HomeSeg; segs: readonly HomeSeg[] }) {
           ]}
           showValue="all"
           download={null}
-          homeSegs={segs}
+          who="Ice Casasola"
+          count="4 events"
         />
         <Stand seg="memories" />
       </div>

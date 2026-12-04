@@ -200,7 +200,7 @@ test('5 · Announce is mounted for the announcement policy’s people, through t
     assert.doesNotMatch(page.slice(Math.max(0, at - 600), at).split('canAnnounce ? (').pop() ?? '', /\)\s*:/, 'Announce is mounted outside the gate');
   }
   // 📣 The round's sheet also carries Release (plan §4 "Release + announce"), handed its state — still behind the gate.
-  assert.match(page, /canAnnounce \? \(\s*<AnnounceButton eventId=\{eventId\} isEventDay=\{isEventDay\} recent=\{recentAnnouncements\} round release=\{scheduleRelease\} \/>/);
+  assert.match(page, /canAnnounce \? \(\s*<AnnounceButton eventId=\{eventId\} isEventDay=\{isEventDay\} recent=\{recentAnnouncements\} round release=\{chaptersInput\?\.measured \? null : scheduleRelease\} \/>/);
 
   const button = read('_components/announce-button.tsx');
   assert.match(button, /from '\.\.\/\.\.\/_actions\/day-of-broadcast'/, 'no second announcement channel');
@@ -271,7 +271,8 @@ test('7 · every set of choices is ONE PickMenu — the Maker’s — never a se
   // phase · for (Studio only, owner 2026-10-07) · tag a supplier (inspector) · phase · starts · runs for · from · through · by (sheets) · view as (rail)
   assert.equal(pickMenus['_components/moment-inspector.tsx'], 3);
   assert.equal(pickMenus['_components/day-sheets.tsx'], 6);
-  assert.equal(pickMenus['_components/day-rail.tsx'], 1);
+  // View as, and (Simplest Schedule frame 8) an empty event's "Start from a template".
+  assert.equal(pickMenus['_components/day-rail.tsx'], 2);
   // A quantity is a −/+ stepper: starts and ends (inspector); starts, runs for, by (sheets).
   assert.equal(count(read('_components/moment-inspector.tsx'), /<Stepper\b/g), 2);
   assert.equal(count(read('_components/day-sheets.tsx'), /<Stepper\b/g), 3);

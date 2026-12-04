@@ -228,6 +228,7 @@ function Designer({ data, threadId, start, onClose, onSent, preview = false }: {
           ) : null}
           <div className={css.stage}>
             <CakeView fill
+              shopName={data.shopName}
               spec={spec}
               monogramText={data.monogramText}
               title={`Your cake — ${design.sizeWords}`}

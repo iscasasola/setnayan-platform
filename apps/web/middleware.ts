@@ -29,6 +29,12 @@ import { legacyRedirectTarget } from '@/lib/legacy-redirects';
 import { adminMergedForward } from '@/lib/admin/admin-pages';
 import { SUPPLIER_PAGE_NOT_FOUND_REWRITE, isUnknownSupplierPage } from '@/lib/supplier-console-routes';
 import { recordSiteVisit } from '@/lib/visits/record-visit';
+import {
+  FIRST_TOUCH_COOKIE,
+  FIRST_TOUCH_MAX_AGE_SECONDS,
+  encodeFirstTouch,
+  firstTouchFromSearch,
+} from '@/lib/signup-source';
 import { bareWordIsNoEvent, bareWordIsPerson, hubViewRewritePath } from '@/lib/hub-view-route';
 import { HUB_BUST_COOKIE, HUB_BUST_EXEMPT_PATHS, isHubViewPath } from '@/lib/hub-view-key';
 import { SHOP_VIEW_SEGMENT, isShopViewPath, shopRequestShape } from '@/lib/shop-view';
@@ -44,6 +50,8 @@ import { REQUEST_PATH_HEADER, requestPathOf } from '@/lib/shop-console-path';
 import { DOOR_COOKIE, DOOR_HEADER, DOOR_LABELS, appShellDoor, doorRoute } from '@/lib/doors';
 import { siteOrigin } from '@/lib/site-origin';
 import { isAppleIapEnabled } from '@/lib/apple-iap-flag';
+import { appLoginFirstRedirect } from '@/lib/app-login-first';
+import { isLiveSessionCookie } from '@/lib/appearance';
 import {
   GUEST_PASS_BOOK_COOKIE_NAME,
   GUEST_SESSION_COOKIE_NAME,
@@ -120,6 +128,12 @@ const RESERVED_SUBDOMAINS = new Set([
 // ⚠ What still applies in the app is the STORE-SHELL paid-feature gate further
 // down (`isStoreShellWebOnlyPath` — the iPhone build only, never the desktop
 // app), which is Apple's in-app-purchase rule, not this bounce. It is unchanged.
+//
+// 📲 ONE SCREEN CAME BACK (owner 2 Dec 2026, "MY HOME SIMPLER: YES TO ALL 10",
+// Q10): a SIGNED-OUT page open of `/` in the app starts on /login
+// (lib/app-login-first.ts, near the end of the body). Only that one screen —
+// Discover stays reachable (the sign-in card's ✕, every tap inside the app),
+// and every other page above still opens in the app as on the website.
 //
 // Guards that encoded the bounce now assert it stays gone:
 // the-account-bar-is-the-ruling · every-tab-keeps-the-bar ·
@@ -263,6 +277,23 @@ export async function middleware(request: NextRequest) {
       path: '/',
       maxAge: 60 * 60 * 24 * 7,
     });
+  }
+  // 🎯 FIRST TOUCH (owner 30 Nov 2026, lib/signup-source.ts): a landing that carries utm words or a Facebook click id
+  // leaves ONE short-lived cookie, never overwritten, so the account made later (any door) can name its ad. A visit
+  // with none of them sets nothing.
+  if (request.method === 'GET' && !request.cookies.has(FIRST_TOUCH_COOKIE)) {
+    const touch = firstTouchFromSearch(request.nextUrl.searchParams);
+    if (touch) {
+      response.cookies.set({
+        name: FIRST_TOUCH_COOKIE,
+        value: encodeFirstTouch(touch),
+        httpOnly: true,
+        secure: true,
+        sameSite: 'lax',
+        path: '/',
+        maxAge: FIRST_TOUCH_MAX_AGE_SECONDS,
+      });
+    }
   }
   // VISITS (owner 2026-10-22: traffic in our own admin, no cookies) — one page
   // view counted AFTER the response is on its way; never on the critical path.
@@ -758,6 +789,27 @@ async function middlewareCore(request: NextRequest) {
     ) {
       return NextResponse.redirect(new URL(STORE_SHELL_WEB_ONLY_PATH, request.url), 307);
     }
+  }
+
+  // 📲 THE APPS OPEN ON SIGN-IN FOR ANYONE SIGNED OUT (owner 2 Dec 2026, Q10 of "MY HOME SIMPLER: YES TO ALL 10").
+  // A signed-out PAGE OPEN of `/` from the phone or desktop app → /login. The website, a signed-in person, a tap inside
+  // the app and the sign-in card's ✕ (Discover at `DISCOVER_FROM_SIGN_IN_HREF`) are untouched. The rule: lib/app-login-first.ts.
+  const loginFirst = appLoginFirstRedirect({
+    method: request.method,
+    pathname,
+    searchParams: request.nextUrl.searchParams,
+    userAgent: request.headers.get('user-agent'),
+    clientType: request.cookies.get(STORE_SHELL_CLIENT_TYPE_COOKIE)?.value,
+    // A session cookie that still holds a session counts too: a refresh the auth server could not answer must not
+    // throw a signed-in person out to the sign-in card (a refused refresh leaves the cookie EMPTY — not counted).
+    signedIn: Boolean(user) || request.cookies.getAll().some(isLiveSessionCookie),
+    door: Boolean(appDoor),
+    headers: request.headers,
+  });
+  if (loginFirst) {
+    const to = NextResponse.redirect(new URL(loginFirst, request.url), 307);
+    for (const c of response.cookies.getAll()) to.cookies.set(c);
+    return to;
   }
 
   /*

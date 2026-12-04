@@ -7,7 +7,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { fetchMyAreaGrants } from '@/lib/my-area-grants.server';
-import { isBookedCoordinator } from '@/lib/coordinator-trade';
+import { askIsBookedCoordinator } from '@/lib/coordinator-trade';
 import { readTheirEvent } from '@/lib/their-event.server';
 import { type TheirEventPart } from '@/lib/their-event';
 import { TheirEventLine } from '../../_components/their-event-line';
@@ -28,7 +28,7 @@ import { PART_BODY_PARTS, TheirEventPartBody } from '../../_components/their-eve
 type Brief = {
   stage: 'booked' | 'inquiry' | 'requested';
   event: { display_name: string | null; event_date: string | null; venue_name: string | null };
-  pax: { invited: number; attending: number; maybe: number; pending: number; declined: number };
+  pax: { invited: number; attending: number; maybe: number; pending: number; declined: number; to_invite?: number };
   monogram: { custom_svg: string | null };
   timeline: { label: string; block_type: string; start_at: string | null; end_at: string | null; location: string | null }[];
   seat_plan: { table_count: number };
@@ -45,6 +45,9 @@ export default async function TheirEventPartPage({ params }: { params: Promise<{
   const part = (PART_BODY_PARTS as readonly string[]).includes(rawPart) ? (rawPart as TheirEventPart) : null;
   if (!part) redirect(clientHref);
 
+  // 🧭 The database's own "am I the booked coordinator?" (list OR booked card, owner 30 Nov 2026), beside the brief.
+  const services = (profile as { services?: string[] | null }).services ?? null;
+  const bookedCoordinatorP = askIsBookedCoordinator(supabase, eventId, services);
   const { data, error } = await supabase.rpc('get_vendor_event_brief', { p_event_id: eventId });
   // 🧾 A6-56 (final check 25 Nov): only the brief's own refusals (42501 not booked / not a supplier, P0002 no event)
   // leave the page; any other error is a read that did not answer — said here, never a silent bounce to Clients.
@@ -59,9 +62,8 @@ export default async function TheirEventPartPage({ params }: { params: Promise<{
   if (error || !data) redirect('/vendor-dashboard/customers');
   const brief = data as Brief;
   if (brief.stage !== 'booked') redirect(clientHref);
-  const services = (profile as { services?: string[] | null }).services ?? null;
   // The booked coordinator has the hosts' own dashboard — never a list of links.
-  if (isBookedCoordinator({ booked: true, services })) redirect(`/dashboard/${eventId}`);
+  if (await bookedCoordinatorP) redirect(`/dashboard/${eventId}`);
 
   const grants = await fetchMyAreaGrants(eventId);
   const { rows, group } = await readTheirEvent(supabase, {

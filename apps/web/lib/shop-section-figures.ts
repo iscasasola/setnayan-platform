@@ -48,7 +48,7 @@ export function pageFigures(f: { views30: number | null; reviewCount: number | n
   const rated = f.reviewCount !== null && f.reviewCount > 0 && f.rating !== null;
   const had = f.reviews === null ? null : f.reviews.hosts + f.reviews.guests;
   return [
-    { key: 'opened', value: f.views30 === null ? null : n(f.views30), word: SHOP_OPENED_WORD, short: 'opened', href: '/vendor-dashboard/shop#analytics' },
+    { key: 'opened', value: f.views30 === null ? null : n(f.views30), word: SHOP_OPENED_WORD, short: 'opened', href: '/vendor-dashboard/shop/business' },
     { key: 'reviews', value: had === null ? null : n(had), word: plural(had, 'review', 'reviews'), href: '/vendor-dashboard/website#reviews' },
     // A shop with no reviews has no rating — said as "new", never a 0 ★ that reads like a bad score.
     { key: 'rating', value: f.reviewCount === null ? null : rated ? (f.rating as number).toFixed(1) : 'New', word: '★ rating', short: '★', href: '/vendor-dashboard/website#reviews' },
@@ -90,7 +90,7 @@ export function changeWord(now: number | null, before: number | null): string | 
 }
 
 export function analyticsFigures(now: FunnelCounts | null, before: FunnelCounts | null): PinFigure[] {
-  const at = '/vendor-dashboard/shop#analytics';
+  const at = '/vendor-dashboard/shop/business';
   const fig = (key: keyof FunnelCounts, word: string, short: string): PinFigure => {
     const v = now ? now[key] : null;
     const ch = changeWord(v, before ? before[key] : null);

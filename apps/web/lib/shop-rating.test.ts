@@ -45,9 +45,10 @@ test('2 · Shop, Analytics and Your page read the one rating — never the Bayes
   assert.match(page, /const shopRating = shopRatingOf\(badgeFacts\.trusted\)/, 'Your page no longer reads the trusted aggregate');
   assert.doesNotMatch(page, /avg_rating_overall/, 'Your page prints the raw average again');
 
-  const shop = read('app/vendor-dashboard/shop/page.tsx');
-  assert.match(shop, /const shopRating = shopRatingOf\(facts\?\.trusted \?\? null\)/);
-  assert.match(shop, /rating: shopRatingFigure\(shopRating\)/);
+  // RE-AIMED (five tabs, 1 Dec 2026): the Shop face shows no rating (it left with the pinned row); Analytics and Your
+  // page above are its readers. The face may not grow a second one.
+  const shop = read('app/vendor-dashboard/shop/page.tsx') + read('app/vendor-dashboard/shop/_components/shop-cover.tsx');
+  assert.doesNotMatch(shop, /review_avg_bayesian|avg_rating_overall|shopRatingFigure\(/, 'the face reads a rating of its own');
 
   const growth = read('app/vendor-dashboard/performance/_components/growth-view.ts');
   assert.doesNotMatch(growth, /cov\.avgRating/, 'the reputation card prints its own average again');

@@ -10,7 +10,7 @@
  * shop (`vendor_gown_makers`) through `gownAction({ op: 'save' })`, which runs the same `sanitizeGownShopOptions` —
  * a refusal is the sentence shown here. Brides never see this page or any amount on it: they see the estimate.
  *
- * 🔒 A PAID WIDGET: open only when bought in the Toolkit AND on Plus, Pro or Ultra. Locked, the page says so with one door
+ * 🔒 A PAID WIDGET: open only when paid for this month or year in the Toolkit AND on Pro or Ultra (owner 2026-12-01, e3d4af51). Locked, the page says so with one door
  * to the Attire Maker's Toolkit page and saves nothing — any saved list stays as it is.
  *
  * Lazy-loaded from the tile (shop-makers.tsx), so none of it is in the Shop's first load.
@@ -24,12 +24,13 @@ import { Lock, RotateCcw, RotateCw, Save } from 'lucide-react';
 import { GownSeamAllowRows } from './gown-seam-allow';
 import { GOWN_SEAM_ALLOW_DEFAULT, GOWN_SEAM_ALLOW_INTRO, GOWN_SEAM_KINDS } from '@/lib/gown-pattern/allowance';
 import { GOWN_PAPER_OPTIONS } from '@/lib/gown-pattern/words';
+import { gownFloorLogoOn } from '@/lib/gown/brand';
 import { ActionButton } from '@/components/action-button';
 import { ChosenRow, FormRows, SwitchRow, TypedRow } from '@/app/_components/form-row';
 import { PillSelector } from '@/app/_components/pill-selector';
 import { useToast } from '@/app/_components/toast/toast-provider';
 import { formatAmountInput, parseAmountInput } from '@/lib/service-customization-draft';
-import { SPECIAL_TOOLS_LOCKED_WORDS } from '@/lib/special-tools';
+import { MAKER_LOCKED_WORDS } from '@/lib/special-tools';
 import { routes } from '@/lib/routes';
 import {
   GOWN_ADD_ONS,
@@ -128,7 +129,7 @@ export function GownMakerPanel({
       <div className="sn-frame flex items-start gap-3 p-4" data-gown-maker="locked">
         <Lock aria-hidden className="mt-0.5 h-4 w-4 flex-none" />
         <span className="min-w-0 flex-1">
-          <b className="block text-sn-md text-ink">{SPECIAL_TOOLS_LOCKED_WORDS}</b>
+          <b className="block text-sn-md text-ink">{MAKER_LOCKED_WORDS}</b>
           <small className="block text-sn-base text-ink/70">
             Brides design their gown in your chat, priced from your own list. {load.saved ? 'Your saved price list is kept as it is.' : ''}
           </small>
@@ -305,6 +306,20 @@ function GownMakerEditor({ start }: { start: GownShopOptions }) {
             onPick={(k) => setO((p) => ({ ...p, patPaper: k === 'letter' ? 'letter' : 'a4' }))}
             note="Patterns print at true size, tiled across pages, with a 5 cm test square on every page."
             data="gown-paper"
+          />
+        </FormRows>
+      </section>
+
+      <section className="space-y-2" data-gown-group="branding">
+        <h3 className="text-sn-sm font-semibold uppercase tracking-wide text-ink/70">Shop branding</h3>
+        <p className="text-sn-base text-ink/70">Your logo sits in the stage&rsquo;s corner, with &ldquo;made with Setnayan&rdquo; under it.</p>
+        <FormRows>
+          <SwitchRow
+            name="Logo on the floor"
+            on={gownFloorLogoOn(o)}
+            onChange={(on) => setO((p) => ({ ...p, floorLogo: on }))}
+            note={gownFloorLogoOn(o) ? 'Printed on the floor in front of her: your logo, or the Setnayan mark if you have none.' : 'Off: the corner mark stays.'}
+            data="gown-floor-logo"
           />
         </FormRows>
       </section>

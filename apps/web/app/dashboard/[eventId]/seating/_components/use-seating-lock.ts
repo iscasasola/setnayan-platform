@@ -66,6 +66,11 @@ export type SeatingLock = {
    * No-op when we're already not editing.
    */
   notifyLost: () => void;
+  /**
+   * 🪜 Done (owner 2 Dec 2026, the three-step seat plan: "the one-editor lock is taken on first touch, Done releases
+   * it"). Gives the lock back now and returns to `idle`, so the next touch takes it again. No-op when not editing.
+   */
+  release: () => void;
 };
 
 /**
@@ -105,10 +110,25 @@ export function useSeatingLock(
    */
   liveHolderHeartbeatAt?: string | null,
   /** `releaseOnUnmount: false` — a second surface of the same person's lock (see the release effect). */
-  opts?: { releaseOnUnmount?: boolean },
+  opts?: {
+    releaseOnUnmount?: boolean;
+    /** 🗑 Writes that still need this lock (a table delete waiting out its Undo window): they are sent and answered
+     *  BEFORE the lock is given back, on Done and on leaving. Released first, the server refused the delete and the
+     *  table came back (walkthrough PR #8695, 3 Dec: deleted, left after ~3 s, not saved). */
+    beforeRelease?: () => Promise<unknown>;
+  },
 ): SeatingLock {
   const releaseOnUnmountRef = useRef(opts?.releaseOnUnmount ?? true);
   releaseOnUnmountRef.current = opts?.releaseOnUnmount ?? true;
+  const beforeReleaseRef = useRef(opts?.beforeRelease);
+  beforeReleaseRef.current = opts?.beforeRelease;
+  /** Give the lock back once the waiting writes have answered (never blocked by one that fails). */
+  const giveBack = (lid: string) => {
+    const settle = beforeReleaseRef.current?.() ?? Promise.resolve();
+    void Promise.resolve(settle)
+      .catch(() => undefined)
+      .then(() => createClient().rpc('release_seating_editor_lock', { p_lock_id: lid }));
+  };
   const [status, setStatus] = useState<SeatingLockStatus>('idle');
   const [lockId, setLockId] = useState<string | null>(null);
   const [holderLabel, setHolderLabel] = useState<string | null>(null);
@@ -220,10 +240,9 @@ export function useSeatingLock(
     const releaseNow = () => {
       const lid = lockIdRef.current;
       if (!lid) return;
-      const supabase = createClient();
       // Best-effort release; no keepalive (see note above) — the 90s server
       // stale-takeover is the real backstop if this is dropped during unload.
-      void supabase.rpc('release_seating_editor_lock', { p_lock_id: lid });
+      giveBack(lid);
       lockIdRef.current = null;
     };
     const onPageHide = () => releaseNow();
@@ -280,5 +299,16 @@ export function useSeatingLock(
     lockIdRef.current = null;
   }, []);
 
-  return { status, lockId, holderLabel, holderHeartbeatAt, acquire, notifyLost };
+  const release = useCallback(() => {
+    const lid = lockIdRef.current;
+    if (!lid) return;
+    lockIdRef.current = null;
+    setLockId(null);
+    setHolderHeartbeatAt(null);
+    setStatus('idle');
+    giveBack(lid);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- giveBack reads refs only
+  }, []);
+
+  return { status, lockId, holderLabel, holderHeartbeatAt, acquire, notifyLost, release };
 }

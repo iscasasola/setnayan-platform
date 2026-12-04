@@ -112,13 +112,13 @@ const LIGHT = `#include <lights_physical_fragment>
   { vec3 dc = diffuseColor.rgb; float mx = max(max(dc.r, dc.g), dc.b), mn = min(min(dc.r, dc.g), dc.b), sat = mx > 1e-3 ? (mx - mn) / mx : 0.0, gk = 1.0 - flSatK * sat * smoothstep(0.03, 0.3, mx);
     material.specularColor *= gk; material.specularColorBlended *= gk; material.specularF90 *= gk; material.roughness = mix(material.roughness, max(material.roughness, 0.62), sat * smoothstep(0.03, 0.3, mx)); }`;
 
-const OPAQUE = `if (flType > 6.5 && flType < 7.5) { vec3 gp = vRest * flSeq, ci = floor(gp), fp = fract(gp) - 0.5;
-    vec3 jit = vec3(flG(ci + 1.7), flG(ci + 4.3), flG(ci + 9.1)) * 2.0 - 1.0, fn = normalize(normal + jit * 0.7), V = normalize(vViewPosition); float fw = length(fwidth(gp)), far = 1.0 - 0.7 * smoothstep(0.7, 2.2, fw), dsk = 1.0 - smoothstep(0.3, 0.48, length(fp));
+const OPAQUE = `if (flType > 6.5 && flType < 7.5) { vec3 gp0 = vRest * flSeq; float fw0 = length(fwidth(gp0)), lod = max(0.0, ceil(log2(max(fw0 * 1.4, 1e-3)))); vec3 gp = gp0 / exp2(lod), ci = floor(gp) + lod * 17.0, fp = fract(gp) - 0.5;   // Carmina pass: from afar a cell holds 2, 4, 8… discs (never smaller than a pixel), so each flash stays one sharp spark
+    vec3 jit = vec3(flG(ci + 1.7), flG(ci + 4.3), flG(ci + 9.1)) * 2.0 - 1.0, fn = normalize(normal + jit * 0.7), V = normalize(vViewPosition); float far = 1.0, dsk = lod > 0.0 ? 1.0 : 1.0 - smoothstep(0.3, 0.48, length(fp));
     float g = 0.0;
     #if NUM_DIR_LIGHTS > 0
-    for (int i = 0; i < NUM_DIR_LIGHTS; i++) { vec3 Hh = normalize(directionalLights[i].direction + V); g += pow(max(dot(fn, Hh), 0.0), 90.0) * length(directionalLights[i].color) * 0.6; }
+    for (int i = 0; i < NUM_DIR_LIGHTS; i++) { vec3 Hh = normalize(directionalLights[i].direction + V); g += pow(max(dot(fn, Hh), 0.0), 90.0 / (1.0 + 0.35 * lod)) * length(directionalLights[i].color) * 0.6; }
     #endif
-    g += 0.3 * pow(max(dot(fn, V), 0.0), 80.0); g *= step(0.3, flG(ci + 3.3)); outgoingLight += mix(vec3(1.0, 0.98, 0.95), diffuseColor.rgb, 0.35) * min(g, 2.5) * dsk * far * 0.9; outgoingLight *= 0.93 + 0.12 * flG(ci); }
+    g += 0.3 * pow(max(dot(fn, V), 0.0), 80.0); g *= step(0.3, flG(ci + 3.3)); float dskF = 1.0 * dsk; float fadeK = 1.0; float lumS = smoothstep(0.45, 0.85, dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))) * fadeK; outgoingLight *= mix(1.0, 0.94, lumS); outgoingLight += mix(vec3(1.0, 0.98, 0.95), diffuseColor.rgb, 0.35 * (1.0 - lumS)) * min(g, 2.5) * dskF * far * 0.9 * (1.0 + 2.6 * lumS); outgoingLight *= 0.93 + 0.12 * flG(ci); }   // light colours (ivory, white): the cloth is near white already, so a spark only reads if it is whiter and brighter and the cloth between sits a shade deeper (Carmina pass; round 3: 6%, not 12%, so ivory sequin keeps v213's colour)
   if ((flType > 0.5 && flType < 1.5) || (flType > 2.5 && flType < 3.5)) { vec3 upV = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz), Ta = cross(upV, normal); float tl = length(Ta);
     if (tl > 0.2) { Ta /= tl; vec3 V = normalize(vViewPosition); float sp = 0.0;
       #if NUM_DIR_LIGHTS > 0

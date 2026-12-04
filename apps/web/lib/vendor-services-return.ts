@@ -9,10 +9,10 @@ import { headers } from 'next/headers';
  * can't see which surface it was submitted from except via the request Referer,
  * so we read it and return the vendor to the same surface.
  *
- * Allowlisted to known vendor paths → never an open redirect. The default is My
- * Shop: the standalone `/vendor-dashboard/services` route now redirects there,
+ * Allowlisted to known vendor paths → never an open redirect. The default is the
+ * Service cards tab (`/vendor-dashboard/services`, a page again since 1 Dec 2026),
  * so every services edit (including the guided-wizard save, whose Referer is the
- * wizard route) funnels through My Shop.
+ * wizard route) comes back to the cards' list.
  */
 export async function servicesReturnBase(): Promise<string> {
   try {
@@ -32,5 +32,7 @@ export async function servicesReturnBase(): Promise<string> {
   } catch {
     /* fall through to the default */
   }
-  return '/vendor-dashboard/shop';
+  // 🏷 The Service cards tab is the cards' home (five tabs, owner 1 Dec 2026): a save made anywhere else — the maker's
+  // own route included — comes back to the list, where the congratulations and "Services updated." are drawn.
+  return '/vendor-dashboard/services';
 }

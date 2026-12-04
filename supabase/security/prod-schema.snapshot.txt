@@ -7,10 +7,10 @@
 # migrations in [ledger] below and asserts the result matches [columns]
 # AND that the same columns are NOT NULL on both sides ([notnull]).
 #
-# ledger: 2045
-# tables: 557
-# columns: 6710
-# notnull: 4038
+# ledger: 2061
+# tables: 562
+# columns: 6780
+# notnull: 4078
 [ledger]
 20260512000000
 20260513000000
@@ -2052,11 +2052,27 @@
 20271369578376
 20271369623529
 20271369889751
+20271370082367
 20271370448938
 20271370485360
 20271370741678
 20271370853725
 20271370951016
+20271371368039
+20271371953179
+20271372611358
+20271372671238
+20271373136246
+20271373605706
+20271373791668
+20271373926385
+20271374141552
+20271374582595
+20271374645024
+20271375469234
+20271376087425
+20271376322130
+20271376533578
 [columns]
 account_deletion_requests.admin_note
 account_deletion_requests.created_at
@@ -3286,9 +3302,11 @@ event_floor_booths.event_id
 event_floor_booths.event_vendor_id
 event_floor_booths.id
 event_floor_booths.label
+event_floor_booths.length_m
 event_floor_booths.offerings
 event_floor_booths.sort_order
 event_floor_booths.updated_at
+event_floor_booths.width_m
 event_floor_booths.x_pos
 event_floor_booths.y_pos
 event_floor_booths.zone
@@ -3312,6 +3330,7 @@ event_floor_plan.dance_y
 event_floor_plan.entrance_depth_m
 event_floor_plan.entrance_enabled
 event_floor_plan.entrance_kind
+event_floor_plan.entrance_width_m
 event_floor_plan.entrance_x
 event_floor_plan.entrance_y
 event_floor_plan.event_id
@@ -3323,9 +3342,12 @@ event_floor_plan.published_at
 event_floor_plan.role_seating
 event_floor_plan.seat_suggestions
 event_floor_plan.service_entrance_enabled
+event_floor_plan.service_entrance_width_m
 event_floor_plan.service_entrance_x
 event_floor_plan.service_entrance_y
 event_floor_plan.speakers_enabled
+event_floor_plan.speakers_length_m
+event_floor_plan.speakers_width_m
 event_floor_plan.speakers_x
 event_floor_plan.speakers_y
 event_floor_plan.stage_h
@@ -3341,10 +3363,12 @@ event_floor_signs.created_at
 event_floor_signs.event_id
 event_floor_signs.id
 event_floor_signs.label
+event_floor_signs.length_m
 event_floor_signs.rotation_deg
 event_floor_signs.sign_id
 event_floor_signs.sort_order
 event_floor_signs.updated_at
+event_floor_signs.width_m
 event_floor_signs.x_pos
 event_floor_signs.y_pos
 event_form_sends.event_id
@@ -3788,6 +3812,7 @@ event_tables.qr_published_at
 event_tables.qr_token
 event_tables.removed_seats
 event_tables.rotation_deg
+event_tables.serpentine_sides
 event_tables.sort_order
 event_tables.table_id
 event_tables.table_kind
@@ -4722,6 +4747,7 @@ guests.rsvp_responded_at
 guests.rsvp_set_by
 guests.rsvp_status
 guests.scan_tracking_opt_out
+guests.seat_look
 guests.seating_priority
 guests.seniority_rank
 guests.side
@@ -5094,6 +5120,7 @@ maya_checkouts.request_reference_number
 maya_checkouts.status
 maya_checkouts.updated_at
 maya_checkouts.user_id
+maya_checkouts.vault_card_id
 maya_checkouts.verified_at
 media_hash_checks.check_id
 media_hash_checks.checked_at
@@ -5357,10 +5384,12 @@ orders.payment_method_key
 orders.platform
 orders.public_id
 orders.reference_code
+orders.renews_order_id
 orders.requested_total_php
 orders.service_key
 orders.setnayan_fee_bps
 orders.status
+orders.trial
 orders.updated_at
 orders.user_id
 orders.vendor_absorbed_fee
@@ -6043,6 +6072,8 @@ platform_integration_secrets.id
 platform_integration_secrets.last_verified_at
 platform_integration_secrets.maya_public_api_key_enc
 platform_integration_secrets.maya_secret_api_key_enc
+platform_integration_secrets.maya_vault_public_key_enc
+platform_integration_secrets.maya_vault_secret_key_enc
 platform_integration_secrets.meta_page_access_token_enc
 platform_integration_secrets.openai_api_key_enc
 platform_integration_secrets.resend_api_key_enc
@@ -6178,6 +6209,7 @@ platform_settings.max_payment_php
 platform_settings.maya_busy_noticed_at
 platform_settings.maya_checkout_enabled
 platform_settings.maya_checkout_endpoint
+platform_settings.maya_vault_enabled
 platform_settings.meta_page_id
 platform_settings.onboarding_bg_music_enabled
 platform_settings.onboarding_bg_music_r2_key
@@ -6660,6 +6692,12 @@ signup_attributions.user_id
 signup_attributions.utm
 signup_attributions.vendor_profile_id
 signup_attributions.via
+signup_sources.created_at
+signup_sources.fbclid_present
+signup_sources.user_id
+signup_sources.utm_campaign
+signup_sources.utm_medium
+signup_sources.utm_source
 site_visit_days.country
 site_visit_days.day
 site_visit_days.device
@@ -7504,6 +7542,7 @@ vendor_gown_fabrics.name
 vendor_gown_fabrics.price_per_metre_centavos
 vendor_gown_fabrics.sort
 vendor_gown_fabrics.thumb_key
+vendor_gown_fabrics.tile_cm
 vendor_gown_fabrics.tile_key
 vendor_gown_fabrics.tune
 vendor_gown_fabrics.type_id
@@ -7693,6 +7732,39 @@ vendor_locked_qr_tokens.vendor_profile_id
 vendor_locked_qr_tokens.vendor_service_id
 vendor_locked_qr_tokens.vendor_service_ids
 vendor_locked_qr_tokens.voided_at
+vendor_maker_charges.amount_php
+vendor_maker_charges.attempt_no
+vendor_maker_charges.attempted_at
+vendor_maker_charges.charge_id
+vendor_maker_charges.maya_payment_id
+vendor_maker_charges.maya_status
+vendor_maker_charges.order_id
+vendor_maker_charges.reason
+vendor_maker_charges.renews_order_id
+vendor_maker_charges.rrn
+vendor_maker_charges.started_by
+vendor_maker_charges.status
+vendor_maker_charges.sub_id
+vendor_maker_charges.updated_at
+vendor_maker_charges.vendor_profile_id
+vendor_maker_price_notices.effective_at
+vendor_maker_price_notices.emailed_at
+vendor_maker_price_notices.new_price_php
+vendor_maker_price_notices.notice_id
+vendor_maker_price_notices.noticed_at
+vendor_maker_price_notices.old_price_php
+vendor_maker_price_notices.sku_code
+vendor_maker_subscriptions.agreed_price_php
+vendor_maker_subscriptions.auto_renew
+vendor_maker_subscriptions.card_id
+vendor_maker_subscriptions.created_at
+vendor_maker_subscriptions.grace_until
+vendor_maker_subscriptions.period
+vendor_maker_subscriptions.renewal_off_at
+vendor_maker_subscriptions.sub_id
+vendor_maker_subscriptions.tool_sku
+vendor_maker_subscriptions.updated_at
+vendor_maker_subscriptions.vendor_profile_id
 vendor_member_token_wallets.purchased_tokens
 vendor_member_token_wallets.updated_at
 vendor_member_token_wallets.user_id
@@ -7862,6 +7934,20 @@ vendor_payment_asks.status
 vendor_payment_asks.updated_at
 vendor_payment_asks.vendor_profile_id
 vendor_payment_asks.withdrawn_at
+vendor_payment_cards.added_by
+vendor_payment_cards.card_id
+vendor_payment_cards.card_type
+vendor_payment_cards.created_at
+vendor_payment_cards.first_order_id
+vendor_payment_cards.link_rrn
+vendor_payment_cards.masked_pan
+vendor_payment_cards.maya_card_token
+vendor_payment_cards.maya_customer_id
+vendor_payment_cards.removed_at
+vendor_payment_cards.state
+vendor_payment_cards.updated_at
+vendor_payment_cards.vendor_profile_id
+vendor_payment_cards.verified_at
 vendor_payment_methods.account_name
 vendor_payment_methods.account_number
 vendor_payment_methods.created_at
@@ -9842,6 +9928,7 @@ event_tables.public_id
 event_tables.qr_token
 event_tables.removed_seats
 event_tables.rotation_deg
+event_tables.serpentine_sides
 event_tables.sort_order
 event_tables.table_id
 event_tables.table_kind
@@ -10741,6 +10828,7 @@ orders.reference_code
 orders.requested_total_php
 orders.setnayan_fee_bps
 orders.status
+orders.trial
 orders.updated_at
 orders.vendor_absorbed_fee
 orders.vendor_net_centavos
@@ -11184,6 +11272,7 @@ platform_settings.loader_variant
 platform_settings.loader_veil_opacity
 platform_settings.max_payment_php
 platform_settings.maya_checkout_enabled
+platform_settings.maya_vault_enabled
 platform_settings.onboarding_bg_music_enabled
 platform_settings.onboarding_bg_music_r2_keys
 platform_settings.onboarding_discount_pct
@@ -11503,6 +11592,9 @@ shop_seals.vendor_profile_id
 signup_attributions.created_at
 signup_attributions.user_id
 signup_attributions.vendor_profile_id
+signup_sources.created_at
+signup_sources.fbclid_present
+signup_sources.user_id
 site_visit_days.country
 site_visit_days.day
 site_visit_days.device
@@ -12177,6 +12269,33 @@ vendor_locked_qr_tokens.status
 vendor_locked_qr_tokens.token
 vendor_locked_qr_tokens.vendor_profile_id
 vendor_locked_qr_tokens.vendor_service_ids
+vendor_maker_charges.amount_php
+vendor_maker_charges.attempt_no
+vendor_maker_charges.attempted_at
+vendor_maker_charges.charge_id
+vendor_maker_charges.order_id
+vendor_maker_charges.renews_order_id
+vendor_maker_charges.rrn
+vendor_maker_charges.started_by
+vendor_maker_charges.status
+vendor_maker_charges.sub_id
+vendor_maker_charges.updated_at
+vendor_maker_charges.vendor_profile_id
+vendor_maker_price_notices.effective_at
+vendor_maker_price_notices.new_price_php
+vendor_maker_price_notices.notice_id
+vendor_maker_price_notices.noticed_at
+vendor_maker_price_notices.old_price_php
+vendor_maker_price_notices.sku_code
+vendor_maker_subscriptions.agreed_price_php
+vendor_maker_subscriptions.auto_renew
+vendor_maker_subscriptions.card_id
+vendor_maker_subscriptions.created_at
+vendor_maker_subscriptions.period
+vendor_maker_subscriptions.sub_id
+vendor_maker_subscriptions.tool_sku
+vendor_maker_subscriptions.updated_at
+vendor_maker_subscriptions.vendor_profile_id
 vendor_member_token_wallets.purchased_tokens
 vendor_member_token_wallets.updated_at
 vendor_member_token_wallets.user_id
@@ -12289,6 +12408,13 @@ vendor_payment_asks.event_vendor_id
 vendor_payment_asks.status
 vendor_payment_asks.updated_at
 vendor_payment_asks.vendor_profile_id
+vendor_payment_cards.card_id
+vendor_payment_cards.created_at
+vendor_payment_cards.maya_card_token
+vendor_payment_cards.maya_customer_id
+vendor_payment_cards.state
+vendor_payment_cards.updated_at
+vendor_payment_cards.vendor_profile_id
 vendor_payment_methods.created_at
 vendor_payment_methods.is_primary
 vendor_payment_methods.is_shown

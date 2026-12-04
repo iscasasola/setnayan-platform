@@ -2,7 +2,7 @@ import { PrintSaveButton } from '@/app/dashboard/[eventId]/launch/_components/pr
 import { SharePdfButton } from '@/app/_components/share-pdf-button';
 
 /**
- * Budget's files, at the top of the page (the masthead's actions): ONE 📤 Share for the budget (the shared
+ * Budget's files, behind ⋯ (owner 3 Dec 2026, answer 6; they stood above the totals until then): ONE 📤 Share for the budget (the shared
  * `SharePdfButton`, with `Paper ▾` A4 · Letter · Long bond) — a PDF handed to the
  * phone's share sheet (Print, Files, AirDrop, Messages, Viber…) or downloaded on a computer with Print beside it (owner
  * 2026-10-29, "Print Budget can be just a share button if it has the print and share there as well") — then the
@@ -16,7 +16,7 @@ import { SharePdfButton } from '@/app/_components/share-pdf-button';
  */
 export function BudgetFileActions({ eventId, fileSlug, moneyAnswered }: { eventId: string; fileSlug: string; moneyAnswered: boolean }) {
   return (
-    <div className="flex flex-wrap items-start gap-2" data-budget-files="">
+    <div className="flex flex-col items-start gap-sn-2" data-budget-files="">
       {moneyAnswered ? (
         <>
           <SharePdfButton
@@ -30,7 +30,7 @@ export function BudgetFileActions({ eventId, fileSlug, moneyAnswered }: { eventI
             quiet
             href={`/api/budget/${eventId}/export?format=csv`}
             file={`setnayan-${fileSlug}-budget.csv`}
-            label="Spreadsheet (.csv)"
+            label="Save as a spreadsheet"
           />
         </>
       ) : null}
@@ -39,7 +39,7 @@ export function BudgetFileActions({ eventId, fileSlug, moneyAnswered }: { eventI
         quiet
         href={`/api/budget/${eventId}/ics`}
         file={`setnayan-${fileSlug}-budget.ics`}
-        label="Upcoming dates (.ics)"
+        label="Add the due dates to my calendar"
       />
     </div>
   );

@@ -115,23 +115,21 @@ test('a supplier saved here this visit is counted on its row once — and not ag
 const HERE = dirname(fileURLToPath(import.meta.url));
 const src = (rel: string) => stripComments(readFileSync(join(HERE, rel), 'utf8'));
 
-test('wiring: the bench says it at every in-place pin; the shell’s cart badge and peek read the re-count', () => {
-  const bench = src('_components/shortlist-categories.tsx');
-  const setBuilt = bench.slice(bench.indexOf('setBuilt: (vendorId, groupId, on, multi) => {'), bench.indexOf('say: (tone, text, retry)'));
-  assert.match(setBuilt, /window\.dispatchEvent\(new Event\(BENCH_BUILT_EVENT\)\)/, 'an in-place pin must tell the shell');
+test('wiring: an Add on Find tells the shell at the press; the shell’s cart badge and peek read the re-count', () => {
+  // Owner 3 Dec: retire the old bench. The bench's in-place pin and its "· N yours" row figures are gone with it; the
+  // press that moves a count on the new Find is ＋ Add to list, and it says so the same way (an event, no render).
+  const grid = src('_components/find-grid.tsx');
+  assert.match(grid, /if \(res\.status === 'ok'\) window\.dispatchEvent\(new CustomEvent\(LIST_ADDED_EVENT\)\);/, 'an Add must tell the shell');
   const shell = src('_components/services-takeover.tsx');
+  assert.match(shell, /window\.addEventListener\(LIST_ADDED_EVENT, onAdded\)/, 'the switch badge does not hear an Add');
   assert.match(shell, /window\.addEventListener\(BENCH_BUILT_EVENT, onBuilt\)/);
   assert.match(shell, /liveBuildTally\(liveTally, \(v, g, drawn\) => builtNowIn\(benchLocalStore\(eventId\), v, g, drawn\)\)/);
   assert.match(shell, /tally: drawnTally,/, 'the drawn tally must not be read directly by the segment or the peek');
   assert.match(shell, /<BuildCart tally=\{tally\} \/>/);
-  // 🛒 2026-11-17: the row's fraction became the cart badge — it re-counts from the SAME store at the SAME tick.
-  assert.match(shell, /countCart\(liveTally, \(v, g, drawn\) => builtNowIn\(benchLocalStore\(eventId\), v, g, drawn\)\)/, 'the cart badge no longer moves at the press');
-  assert.match(shell, /\[liveTally, drawnCart, eventId, builtTick\]/, 'the cart badge does not hear an in-place pin');
+  // 🛒 2026-11-17 the row's fraction became the cart badge; 1 Dec 2026 (owner, drawing S1) the steps — and the badge on
+  // them — left the face. The peek is what moves at the press now, from the same store at the same tick.
+  assert.doesNotMatch(shell, /data-sup-step-badge=/, 'a cart badge is back on a step the face no longer has');
+  assert.match(shell, /\[liveTally, drawnTally, eventId, builtTick\]/, 'the peek does not hear an in-place pin');
   const page = src('page.tsx');
   assert.match(page, /liveTally=\{liveTallyBase\}/, 'the page must hand the shell its inputs');
-  assert.match(bench, /vendorCount: yours,/, 'the row’s state word must count a supplier saved here');
-  assert.match(bench, /<Count value=\{yours\} id=\{`sup-yours-\$\{t\.tile\}`\} atOnceOnLoad \/> yours/, '"· N yours" must count a supplier saved here');
-  // 🪟 Walkthrough 29 Nov, item 13: never a count-up from 0 on load here — it painted "· 0 yours" for a second on Find.
-  assert.match(bench, /<Count value=\{rowState\.n\} id=\{`sup-st-\$\{rowState\.kind\}-\$\{t\.tile\}`\} atOnceOnLoad \/>/, 'a Find row figure counts up from 0 again (the "0 to decide" flash)');
-  assert.match(bench, /savedChanged: \(\) => setBuiltTick\(\(n\) => n \+ 1\)/);
 });

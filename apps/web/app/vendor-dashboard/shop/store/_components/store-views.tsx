@@ -17,7 +17,9 @@ import {
   groupChipKey,
   INSTALLED_WORD,
   INSTALL_WORD,
-  buyWords,
+  buyPressWords,
+  isMakerBuy,
+  needsPlanWords,
   toolFootWords,
   toolIsYours,
   qrWords,
@@ -30,7 +32,7 @@ import type { CardKey } from '@/app/vendor-dashboard/performance/_components/ana
 import type { PromoteQrMode } from '@/lib/supplier-qr-codes';
 import { StoreOp } from './store-client';
 import { GraphArt } from './graph-art';
-import { PAID_WIDGET_NEEDS_PLAN_WORDS, PAID_WIDGET_PLAN_WORDS } from '@/lib/special-tools';
+import { MAKER_PLAN_WORDS, PAID_WIDGET_PLAN_WORDS } from '@/lib/special-tools';
 
 export { GraphArt };
 
@@ -168,15 +170,17 @@ export function StoreToolTile({ row }: { row: StoreToolRow }) {
     ) : a.kind === 'install' ? (
       <Pill>{INSTALL_WORD}</Pill>
     ) : a.kind === 'buy' ? (
-      <Pill>{buyWords(a.price, php)}</Pill>
+      <Pill>{buyPressWords(a, php)}</Pill>
     ) : null;
   /**
    * 📏 A paid widget's price meta sits UNDER THE TITLE, full width, at most 2 lines (re-walk 24 Nov 2026: "One-time ·
    * Plus, Pro or Ultra" was squeezed beside "Buy ₱…" into 4 short lines, at 390 and on a computer). The foot keeps the
    * button alone. 🔒 app/vendor-dashboard/shop/store/the-price-meta-sits-under-the-title.test.ts
    */
-  const meta = s.kind === 'buy' ? (s.needsPlan ? `One-time · ${PAID_WIDGET_PLAN_WORDS}` : 'One-time') : null;
-  const foot = s.kind === 'free' && s.added ? 'Free' : s.kind === 'owned' ? 'Owned' : s.kind === 'buy' ? null : toolFootWords(s, php);
+  // 🛠 A maker is paid by the month or the year and works on Pro or Ultra (owner 2026-12-01, e3d4af51).
+  const meta =
+    s.kind !== 'buy' ? null : isMakerBuy(s) ? (s.needsPlan ? `Monthly or yearly · ${MAKER_PLAN_WORDS}` : 'Monthly or yearly') : s.needsPlan ? `One-time · ${PAID_WIDGET_PLAN_WORDS}` : 'One-time';
+  const foot = s.kind === 'free' && s.added ? 'Free' : s.kind === 'buy' ? null : toolFootWords(s, php);
   return (
     <StoreTile
       href={shop.store.item('tools', row.tool.key)}
@@ -390,7 +394,7 @@ export function ToolShelfRow({ row, yours }: { row: StoreToolRow; yours: readonl
   } else if (a.kind === 'verify') {
     right = <ActionButton tone="info" icon={<BadgeCheck aria-hidden strokeWidth={1.8} />} label="Get Verified" href={routes.vendorDashboard.verify()} />;
   } else if (a.kind === 'buy') {
-    right = <ActionButton tone="brand" icon={<ShoppingBag aria-hidden strokeWidth={1.8} />} label={buyWords(a.price, php)} href={item} />;
+    right = <ActionButton tone="brand" icon={<ShoppingBag aria-hidden strokeWidth={1.8} />} label={buyPressWords(a, php)} href={item} />;
   } else if (a.kind === 'pending') {
     right = <ToolChip tone="wait">In review</ToolChip>;
   } else if (a.kind === 'no_price') {
@@ -398,7 +402,7 @@ export function ToolShelfRow({ row, yours }: { row: StoreToolRow; yours: readonl
   } else {
     right = <ToolChip tone="wait">Couldn’t load</ToolChip>;
   }
-  const foot = s.kind === 'buy' ? (s.needsPlan ? PAID_WIDGET_NEEDS_PLAN_WORDS : null) : a.kind === 'installed' && a.builtIn ? 'Built in' : toolFootWords(s, php);
+  const foot = s.kind === 'buy' ? (s.needsPlan ? needsPlanWords(s) : null) : a.kind === 'installed' && a.builtIn ? 'Built in' : toolFootWords(s, php);
   return (
       <ToolRow
         attrs={{ 'data-store-row': '', 'data-store-name': row.tool.title, 'data-store-show': toolShowTags(row), 'data-store-tool': k }}

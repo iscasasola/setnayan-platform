@@ -280,18 +280,19 @@ function retiredTreeTarget(path: string): string | null {
 }
 
 /**
- * 🏪 FOUR OLD SUPPLIER ADDRESSES (checker S10, walk 27 Nov 2026). Each was a `page.tsx` whose only job was
+ * 🏪 THREE OLD SUPPLIER ADDRESSES (checker S10, walk 27 Nov 2026). Each was a `page.tsx` whose only job was
  * `redirect(...)` — so the console's shell streamed first and the forward arrived in-stream, on the client. Answered
  * here instead, before any session work, at no route cost. The QUERY IS KEPT (these destinations read it: the Clients
  * hub's `?m=` / `?pool=` / `?notice=`, My Shop's `?saved` / `?add`), and each lands on its anchor, as the stub did:
  *   /vendor-dashboard/reviews  → Page › Reviews and stories (`/vendor-dashboard/website#reviews`)
  *   /vendor-dashboard/payday   → Clients › Money (`?tab=payday&seg=money` + the rest, `#payday`)
  *   /vendor-dashboard/calendar → Clients › Dates (`?tab=calendar` + the rest; a BARE link scrolls to `#calendar`)
- *   /vendor-dashboard/services → My Shop (`/vendor-dashboard/shop` + the query)
- * Only the index pages: `calendar/[date]`, `services/[serviceId]` and `services/new` are still pages.
+ * Only the index pages: `calendar/[date]` is still a page.
+ * 🏷 `/vendor-dashboard/services` LEFT THIS LIST (five tabs, owner 1 Dec 2026): it is the Service cards tab's own page
+ * again, and the query it was forwarded with (`?saved` · `?created` · `?add` · `?newcard`) is read there now.
  * Held by `lib/legacy-redirects.test.ts`.
  */
-const SUPPLIER_FORWARDS = ['/vendor-dashboard/reviews', '/vendor-dashboard/payday', '/vendor-dashboard/calendar', '/vendor-dashboard/services'] as const;
+const SUPPLIER_FORWARDS = ['/vendor-dashboard/reviews', '/vendor-dashboard/payday', '/vendor-dashboard/calendar'] as const;
 
 function queryOf(search: string): URLSearchParams {
   const q = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
@@ -306,10 +307,6 @@ function supplierForwardTarget(path: string, search: string): string | null {
   if (path === '/vendor-dashboard/reviews') {
     const qs = carried.toString();
     return `/vendor-dashboard/website${qs ? `?${qs}` : ''}#reviews`;
-  }
-  if (path === '/vendor-dashboard/services') {
-    const qs = carried.toString();
-    return `/vendor-dashboard/shop${qs ? `?${qs}` : ''}`;
   }
   const q = new URLSearchParams();
   if (path === '/vendor-dashboard/payday') {

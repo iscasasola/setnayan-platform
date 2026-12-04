@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Globe, ListChecks, MapPin, MessageSquareWarning, Pencil, Phone, Wallet } from 'lucide-react';
+import { routes } from '@/lib/routes';
 import { RowIcon } from '../../_components/row-icon';
 import { ToolPin } from '@/app/vendor-dashboard/_components/tool-page';
 import { Fold } from '@/app/_components/fold';
@@ -271,7 +272,7 @@ export function DetailsScreen({
             title="About"
             line={d.about ? d.about.split(/(?<=[.!?])\s/)[0] : 'Optional · one paragraph on your page'}
             badge={d.about ? { tone: 'ok', word: 'Done' } : { tone: 'quiet', word: 'Optional' }}
-            href="/vendor-dashboard/website#about"
+            href={`${routes.vendorDashboard.shop.index()}?edit=about`}
           />
 
           {/* 🔎 Deep Search, explained (owner 2026-10-29, v13 note 2) — before the papers, as drawn. Not in the App

@@ -11,8 +11,8 @@ import { StylePreview } from './style-preview';
  * holding a REAL miniature (`StylePreview` — centred and scaled to fit, never cut) over its short name — no
  * description line, no "Recommended" tag.
  *
- *   · THE PICKED CARD IS IN THE MIDDLE, the previous and the next in view on either side — on opening, after a
- *     pick, and when a card changes width. The strip is swiped sideways; nothing here scrolls up and down.
+ *   · THE ROW STARTS AT THE LEFT GUTTER (owner, 2 Dec 2026) and the picked card is brought into view — on opening,
+ *     after a pick, and when a card changes width. The strip is swiped sideways; nothing here scrolls up and down.
  *   · A LOOK OF ONE LONG LINE (the Title, the Date, the Names in a row) gets a wider card — 60 % of the toolbar's
  *     inner width — so its words are read, not squeezed (`styleCardIsWide`, from the part as the page drew it).
  *
@@ -59,22 +59,22 @@ export function StyleCards({
   const car = useRef<HTMLDivElement>(null);
   /** Which looks draw one long line (told by each miniature once it has measured its part). */
   const [wide, setWide] = useState<Readonly<Record<string, boolean>>>({});
-  /** The room before the first card and after the last, so either can rest in the middle. */
-  const [ends, setEnds] = useState<{ first: number; last: number }>({ first: 0, last: 0 });
-  /** Put the picked card in the middle of the strip. */
+  /**
+   * ⬅ THE ROW STARTS AT THE LEFT GUTTER (owner screenshot 2 Dec 2026, #76: "Stacked" began mid-screen and "One line" was
+   * cut at the right edge). The strip no longer pads its ends so the first card can rest in the middle: the cards start
+   * at the gutter, and when they are wider than the strip it is swiped. The picked card is brought into view — as near
+   * the middle as the row allows — never pushed off the left gutter.
+   */
   const centre = useCallback((smooth: boolean) => {
     const c = car.current;
-    const cards = c ? Array.from(c.querySelectorAll<HTMLElement>('[data-style-card]')) : [];
-    if (!c || cards.length === 0) return;
-    const gap = Number.parseFloat(getComputedStyle(c).columnGap) || 0;
-    const room = (card: HTMLElement) => Math.max(0, Math.round(c.clientWidth / 2 - card.offsetWidth / 2 - gap));
-    const next = { first: room(cards[0]!), last: room(cards[cards.length - 1]!) };
-    setEnds((was) => (was.first === next.first && was.last === next.last ? was : next));
-    const on = cards.find((x) => x.getAttribute('aria-checked') === 'true');
-    if (on) c.scrollTo({ left: Math.max(0, on.offsetLeft + on.offsetWidth / 2 - c.clientWidth / 2), behavior: smooth ? 'smooth' : 'auto' });
+    if (!c) return;
+    const on = c.querySelector<HTMLElement>('[data-style-card][aria-checked="true"]');
+    if (!on) return;
+    const left = Math.max(0, Math.min(c.scrollWidth - c.clientWidth, on.offsetLeft + on.offsetWidth / 2 - c.clientWidth / 2));
+    c.scrollTo({ left, behavior: smooth ? 'smooth' : 'auto' });
   }, []);
   /* On opening and whenever a card or the strip changes size (a card widened, the phone turned): at once. */
-  useLayoutEffect(() => centre(false), [centre, ends.first, ends.last, wide, options.length]);
+  useLayoutEffect(() => centre(false), [centre, wide, options.length]);
   useEffect(() => {
     const c = car.current;
     if (!c || typeof ResizeObserver === 'undefined') return;
@@ -91,7 +91,6 @@ export function StyleCards({
   }, [centre, value]);
   return (
     <div ref={car} role="radiogroup" aria-label={label} data-style-carousel={data} data-look-cards="" className={SP_STYLE_STRIP}>
-      <span aria-hidden data-look-end="first" className="shrink-0" style={{ width: ends.first }} />
       {options.map((o) => {
         const on = o.id === value;
         return (
@@ -131,7 +130,6 @@ export function StyleCards({
           </button>
         );
       })}
-      <span aria-hidden data-look-end="last" className="shrink-0" style={{ width: ends.last }} />
     </div>
   );
 }

@@ -252,18 +252,15 @@ test('7 · the fabric types: the prototype’s 15 plus v207’s 3, read by anyon
   await assert.rejects(db.query(`DELETE FROM public.gown_fabric_types WHERE type_id = 'mikado'`), /foreign key/i, 'a type a fabric uses was deleted');
 });
 
-test('8 · the Attire Maker SKU is priced as the Cake Maker is (no amount typed)', async () => {
+test('8 · the Attire Maker sells by the month and the year, on its own rows (owner 2026-12-01, e3d4af51)', async () => {
   const rows = (
-    await db.query<{ sku_code: string; price_php: string; offering_type: string; is_active: boolean }>(
-      `SELECT sku_code, price_php::text, offering_type, is_active FROM public.vendor_billing_catalog
-        WHERE sku_code IN ('vendor_tool_attire_tool', 'vendor_tool_cake_tool') ORDER BY sku_code`,
+    await db.query<{ sku_code: string; offering_type: string; is_active: boolean }>(
+      `SELECT sku_code, offering_type, is_active FROM public.vendor_billing_catalog
+        WHERE sku_code IN ('vendor_tool_attire_tool', 'vendor_tool_attire_tool_year') ORDER BY sku_code`,
     )
   ).rows;
-  assert.equal(rows.length, 2, 'the Attire Maker or the Cake Maker row is missing');
-  const [attire, cake] = rows;
-  assert.equal(attire!.price_php, cake!.price_php, 'the Attire Maker is not priced as the Cake Maker');
-  assert.equal(attire!.offering_type, cake!.offering_type);
-  assert.equal(attire!.is_active, true);
+  assert.deepEqual(rows.map((r) => r.sku_code), ['vendor_tool_attire_tool', 'vendor_tool_attire_tool_year'], 'the Attire Maker month or year row is missing');
+  for (const r of rows) assert.equal(r.is_active, true, `${r.sku_code} is not on sale`);
 });
 
 test('9 · B8: her add-ons are kept as ids (none = an empty list), read like the rest of her design, never by another shop', async () => {

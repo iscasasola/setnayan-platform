@@ -3284,7 +3284,14 @@ export function hubDraftCountedChanges(plan: HubDraftApplyPlan): Array<{ item: H
       }
       continue;
     }
-    const fact = i.kind === 'event' ? hubDraftFactOf(i.column) : i.kind === 'widget' && i.field === 'venue' ? 'venues' : null;
+    /* 🔤 …and the logo is ONE change: the Logo Maker writes its drawing (`monogram_custom_svg`) and the design it was made
+       from (`monogram_studio_config`) together, so one logo read as "Apply 2 changes" (Walkthrough 5 C1, 1 Dec 2026). */
+    const fact =
+      i.kind === 'event'
+        ? (hubDraftFactOf(i.column) ?? (i.column === 'monogram_custom_svg' || i.column === 'monogram_studio_config' ? 'logo' : null))
+        : i.kind === 'widget' && i.field === 'venue'
+          ? 'venues'
+          : null;
     if (fact && facts.has(fact)) continue;
     if (fact) facts.add(fact);
     out.push(c);

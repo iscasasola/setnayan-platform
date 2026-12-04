@@ -92,6 +92,8 @@ export type GownRig = {
   ver: number;
   /** Knee and ankle heights standing (model units), measured at the end of each solve: the hem presets read them. */
   neutral: { knee: number; ankle: number };
+  /** Carmina (specs PR #20): the mannequin's finish is on (the stage); off, the body the older fixtures were captured on. */
+  carmina?: boolean;
 };
 
 const ONE = new THREE.Vector3(1, 1, 1);

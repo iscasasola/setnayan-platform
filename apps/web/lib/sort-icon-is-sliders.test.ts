@@ -154,9 +154,12 @@ test('every allowlist line is still true and says why', () => {
 
 test('the thumb row rounds wear ONE dot, in ONE colour (owner 19 Nov: "circle + dot on the thumb row")', () => {
   const read = (rel: string) => readFileSync(join(WEB, rel), 'utf8');
-  // Today and Shop services draw the shared face (components/sort-face.tsx), and say when it is on.
+  // Today, the Toolkit list and Clients draw the shared face (components/sort-face.tsx), and say when it is on.
+  // (The Shop services thumb row was retired with the five tabs, owner 1 Dec 2026: the Service cards tab's row is its one
+  // Add, per the drawing. Its Show/Sort pair lives on in the Toolkit list's row, held here in its place.)
   assert.match(read('app/vendor-dashboard/_components/today-thumb-row.tsx'), /face: <SortFace on=\{show !== 'all'\} \/>/);
-  assert.match(read('app/vendor-dashboard/shop/_components/shop-services-thumb.tsx'), /face: <SortFace on=\{show !== 'all' \|\| sort !== 'listed'\} \/>/);
+  assert.match(read('app/vendor-dashboard/shop/store/_components/store-client.tsx'), /face: <SortFace on=\{show !== 'all' \|\| sort !== 'listed'\} \/>/);
+  assert.match(read('app/vendor-dashboard/customers/_components/clients-show-sort.tsx'), /<SortFace on=\{on\} \/>/);
   // Every sort/show face's dot is ONE colour — the shared face's (mulberry, the owner's final pick of 19 Nov).
   const DOT = /\{on \? <i className="absolute [^"]*h-2 w-2 rounded-full ([a-z-]+)"[^>]*\/> : null\}/;
   for (const rel of [

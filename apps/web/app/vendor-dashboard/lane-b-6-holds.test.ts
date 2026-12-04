@@ -25,10 +25,11 @@ test('B4 · Today: counts fit and show once; the band at the gutter; the accent 
   assert.match(stats, /<ul className="flex snap-x gap-2 tab:grid tab:grid-cols-3">/, 'the counts are a cut-off row on a computer');
   assert.match(stats, /w-\[104px\][^"]*tab:w-full/, 'a count keeps its phone width in the grid');
   assert.doesNotMatch(stats, /TodayShopMinis|MINI_WORDS/, 'the second copy of the counts is back');
+  // Five tabs (owner 1 Dec 2026): the Needs-you band and the grow stage bar left Today with the pinned heading and the
+  // grow stage (one list, no sticky row); the stats grid above is kept on its own component (Shop › Business mounts it).
   const first = src('app/vendor-dashboard/_components/supplier-today-first-screen.tsx');
-  assert.match(first, /'hc-k2 sticky top-0 z-\[5\] -mx-4 min-h-11 px-4 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0'/, 'the Needs-you band leaves the gutter on a computer');
-  assert.match(src('app/vendor-dashboard/_components/today-v2.tsx'), /n === stage\.n \? 'rgb\(var\(--color-mulberry\)\)'/, 'the current stage is not the accent');
-  assert.doesNotMatch(src('app/vendor-dashboard/_components/today-v2.tsx'), /194 78 37/);
+  assert.doesNotMatch(first, /hc-k2 sticky/, 'the pinned Needs-you band is back on Today');
+  assert.doesNotMatch(src('app/vendor-dashboard/_components/today-v2.tsx'), /stage\.n|194 78 37|TodayGrow/, 'the grow stage bar is back on Today');
 });
 
 test('B5 · Deep Search: the house chip, no icon tile', () => {

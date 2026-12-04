@@ -7,7 +7,7 @@ import { formatCount } from '@/lib/format-number';
 import { missingGroups, nextKept, spotlightCount } from '@/lib/spotlight-drops';
 import { Wordmark } from './brand-marks';
 import { Celebrate } from './celebrate';
-import { freeBandFrom, ringFor, ringWhileUnlit, tipFor, type Bar, type Box, type Rect } from '@/lib/spotlight-geometry';
+import { freeBandFrom, ringFor, ringWhileUnlit, skipEnds, tipFor, type Bar, type Box, type Rect } from '@/lib/spotlight-geometry';
 import { markSpotlightLaterThisVisit } from '@/lib/spotlight-later';
 
 /**
@@ -320,6 +320,21 @@ export function SpotlightTour({
     }
   }, [completeAction, record, untilTicked, tourKey]);
 
+  /* ✕ SKIP CLOSES (walkthrough 4, 1 Dec 2026): skipping the Memories tour showed "You’re set 🎉 · Done" — a
+     congratulation for a tour the person just declined. Skip is recorded exactly as finishing is, and the tour simply
+     closes. The one exception is the tick-box card (owner 12 Nov, "shows until ticked"): it is the only place the tour
+     can be ticked away, so Skip still leads there (`skipEnds`, lib/spotlight-geometry.ts). */
+  const skip = useCallback(() => {
+    if (skipEnds(untilTicked) === 'card') {
+      finish();
+      return;
+    }
+    setBox(null);
+    writeProgress(tourKey, null);
+    if (record) completeAction(tourKey).catch(() => {});
+    onClose();
+  }, [completeAction, finish, onClose, record, tourKey, untilTicked]);
+
   /** The last card's button (and Escape on it): a ticked box records the tour; an unticked one waits for next visit. */
   const closeDone = useCallback(() => {
     if (untilTicked) {
@@ -545,7 +560,7 @@ export function SpotlightTour({
   // Escape skips, as the old card did.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') (done ? closeDone : finish)();
+      if (e.key === 'Escape') (done ? closeDone : skip)();
     };
     const onDown = (e: KeyboardEvent) => {
       if (e.key === 'Tab' || e.key === 'Enter' || e.key === ' ') keyboardRef.current = true;
@@ -561,7 +576,7 @@ export function SpotlightTour({
       window.removeEventListener('keydown', onDown, true);
       window.removeEventListener('pointerdown', onPointer, true);
     };
-  }, [done, finish, closeDone]);
+  }, [done, skip, closeDone]);
 
   const onNext = () => {
     if (busy) return;
@@ -665,7 +680,7 @@ export function SpotlightTour({
         <p>{step.body}</p>
         {step.welcome ? null : <div className="sn-spot-hint">{step.hint ?? 'Tap it yourself — or press Next'}</div>}
         <div className="sn-spot-row">
-          <button type="button" className="sn-spot-skip" onClick={finish}>
+          <button type="button" className="sn-spot-skip" onClick={skip}>
             Skip
           </button>
           <div className="sn-spot-prog" aria-hidden>

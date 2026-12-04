@@ -187,16 +187,27 @@ test('the editor seeds from it, and the couple can still override', async () => 
     'The precedence broke. The couple\'s own number must come FIRST, the ' +
       'venue\'s second, and the historical 20×30 last.',
   );
+  // 📐 PR B2: the note lives in the Room size sheet now (`room-size-sheet.tsx`) — the editor hands it the venue's size.
+  const sheet = readFileSync(
+    join(here, '..', 'app', 'dashboard', '[eventId]', 'seating', '_components', 'room-size-sheet.tsx'),
+    'utf8',
+  );
   assert.match(
     editor,
+    /suggested=\{suggestedRoomSize\}/,
+    'The editor no longer hands the venue\'s size to the Room size sheet, so the ' +
+      'couple is never told where the number came from.',
+  );
+  assert.match(
+    sheet,
     /Sized from/,
     'The couple is not told where the number came from. A room that silently ' +
       'resizes itself is alarming.',
   );
   // The note must stop claiming the venue's authorship once they change it.
   assert.match(
-    editor,
-    /venue\.width === suggestedRoomSize\.widthM/,
+    sheet,
+    /wM === suggested\.widthM && lM === suggested\.lengthM/,
     'The provenance note is shown unconditionally, so it keeps crediting the ' +
       'venue for a size the couple has since changed.',
   );
@@ -217,10 +228,14 @@ test('the vendor has a FORM, not just an action that would accept one', async ()
     'utf8',
   );
 
-  // Every name the action reads must be posted by a real input.
+  // Every name the action reads must be posted by a real input. Since 1 Dec 2026 the four boxes are ONE shared piece
+  // (`app/_components/venue-size-fields.tsx`, also asked at the open-shop door) — Your details mounts it.
+  const fields = readFileSync(join(here, '..', 'app', '_components', 'venue-size-fields.tsx'), 'utf8');
+  assert.match(row, /<VenueSizeFields\b/, 'Your details no longer mounts the room boxes');
+  assert.match(fields, /name=\{name\}/, 'the shared room boxes post no name');
   for (const field of ['venue_width_m', 'venue_length_m', 'capacity_min', 'capacity_max']) {
     assert.ok(
-      new RegExp(`name="${field}"`).test(row),
+      new RegExp(`box\\('${field}'`).test(fields),
       `No input posts '${field}', so the action can never receive it and the ` +
         `vendor cannot state it.`,
     );

@@ -30,8 +30,12 @@ test('W1-B3 · a breached-password refusal is drawn on the account step, whateve
   // 🚪 19 Nov: the account screen is SECOND.
   for (const fromServer of [1, 2, 3, 4, 5, undefined]) assert.equal(refusalStep(field, fromServer), 2);
   // Every boxed refusal is drawn on its box's step; a sentence no box owns keeps the server's step.
-  assert.equal(refusalStep(openShopErrorField(OPEN_SHOP_ERRORS.contactName), 5), 3);
-  assert.equal(refusalStep(openShopErrorField(OPEN_SHOP_ACCOUNT_ERRORS.accountFailed), 5), 5);
+  // 🔁 2026-12-01 (two steps): the contact name is the account step's; a phone refusal is step 1's; the server's 5 (the
+  // account module's "could not create") is the last step, 2.
+  assert.equal(refusalStep(openShopErrorField(OPEN_SHOP_ERRORS.contactName), 1), 2);
+  assert.equal(refusalStep(openShopErrorField(OPEN_SHOP_ERRORS.contactPhone), 2), 1);
+  assert.equal(refusalStep(openShopErrorField(OPEN_SHOP_ACCOUNT_ERRORS.accountFailed), 5), 2);
+  assert.equal(refusalStep(openShopErrorField(OPEN_SHOP_ACCOUNT_ERRORS.accountFailed), 1), 1);
   assert.equal(refusalStep(null, undefined), 1);
 });
 
@@ -44,8 +48,8 @@ test('W1-B3 · a refusal that arrives WITHOUT a remount is still shown — the p
   assert.ok(body.length > 0, 'the effect no longer re-runs on a new refusal');
   assert.match(body, /setBanner\(error\)/, 'the sentence is not put back under its box');
   assert.match(body, /const at = refusalStep\(field, initialStep\);\s*setStep\(at\);/, 'the step that owns the box is not shown');
-  // …and on Check your shop, the sheet that holds the box is opened (19 Nov).
-  assert.match(body, /setSheet\(at === CHECK_STEP \? sheetOf\(field\) : null\)/, 'the sheet that owns the box is not opened');
+  // 🔁 2026-12-01: two steps, no sheets — the step that owns the box IS where it is drawn.
+  assert.doesNotMatch(WIZARD, /setSheet\(|CHECK_STEP/, 'a Check-your-shop sheet is back');
   // 19 Nov (PB2): the email + password boxes are never folded away, so there is nothing to open on a refusal.
   assert.doesNotMatch(WIZARD, /acctEmail/, 'the email + password boxes can be folded away again');
 });
@@ -114,10 +118,11 @@ test('W1-B21 · the plan picked on /for-suppliers rides through the door and is 
   // The web door still reads the posted plan; inside the iPhone app the server drops it (22 Nov, no paid offer outside
   // Apple's in-app purchase — pinned in the-app-supplier-door-names-no-price.test.ts).
   assert.match(actions, /const plan = \(await isStoreShellRequest\(\)\) \? null : parseSupplierPlan\(formData\.get\('plan'\)\);/);
-  // 🚪 19 Nov: the logo screen is no longer forced in between — the plan's offer comes first, Today's welcome otherwise
-  // (and Edit on the first card opens the Card Maker, the plan reachable from Today after it).
-  assert.match(actions, /redirect\(viaInvite\(planOfferPath\(plan\) \?\? firstCardLanding\(\{ choice: cardChoice, cardId, category: cardCategory \}\)\)\);/);
+  // 🔁 2026-12-01 (owner: "we want logo and cover photo"): the logo + cover screen comes first, carrying the plan's
+  // offer (or Today's welcome) as `next`; its Continue / Skip then go there.
+  assert.match(actions, /redirect\(logoAndCoverPath\(viaInvite\(planOfferPath\(plan\) \?\? firstCardLanding\(\{ choice: cardChoice, cardId, category: cardCategory \}\)\)\)\);/);
   const logo = read('app/open-shop/logo/page.tsx');
+  assert.match(logo, /const offer = isSafeNext\(next\) \? next : planOfferPath\(plan\);/);
   assert.match(logo, /doneHref=\{offer \?\? '\/vendor-dashboard'\}/);
   const card = read('app/open-shop/logo/_components/add-your-logo.tsx');
   assert.equal((card.match(/href=\{doneHref\}/g) ?? []).length, 2, 'Continue and Skip both go to the offer');

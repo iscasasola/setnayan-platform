@@ -40,6 +40,7 @@
  * serves the marketing chrome's Prices popup from the same catalog reader.
  */
 
+import { runMakerRenewalsNow } from '@/app/admin/payments/maker-renewals';
 import { after } from 'next/server';
 import { redirect } from 'next/navigation';
 import { hubDrawsTheShell } from '@/lib/hub-shell';
@@ -311,6 +312,8 @@ export default async function HomePage({
   // warning) — CRON-FREE: public traffic + a per-job daily DB claim, so they
   // run even when no admin/vendor is online (replaces the retired crons).
   after(() => runDailyEmailJobs().catch(() => {}));
+  // 🔁 Maker card renewals' backstop (owner 2026-12-01, f22db349): the hourly workflow is the clock; traffic fills a gap.
+  after(() => runMakerRenewalsNow().catch(() => {}));
   // Interconnection probes — same cron-free shape, ~4×/day. Reports on the
   // JOINTS between subsystems (does each booked vendor still reach their desk;
   // can anyone see the pending song requests) rather than on any one part, which

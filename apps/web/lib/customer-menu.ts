@@ -45,7 +45,7 @@
  */
 
 import {
-  House, BookUser, Store, AppWindow, Grip, Sparkles, Palette, Gem, Camera,
+  ListChecks, BookUser, Store, AppWindow, Grip, Sparkles, Palette, Gem, Camera,
   QrCode, Images, Newspaper, Wallet, Music, Crown, CalendarDays, Armchair, Box,
   Radio, Clapperboard, Gift, UsersRound, CirclePlay, MessageSquareText,
   MessagesSquare, Scale, FileSignature,
@@ -80,6 +80,8 @@ export type CustomerMenu = {
   activeMatchExact?: boolean;
   /** Exact-only landings beside the prefix claims (Home: its own address + the checklist). */
   activeMatchAlsoExact?: string[];
+  /** Pages the tab lights but never keeps as its last view (`BottomNavItem.forgets`) — Today's service pages; the Hub's tool addresses (`…/launch?`). */
+  forgets?: string[];
 };
 
 export type CustomerMenuCtx = EventMenuCtx & {
@@ -126,7 +128,9 @@ export type EventMenuIconName =
  * stays in the top bar only. `bottom-nav-is-one-icon-family.test.ts` holds it.
  */
 export const EVENT_MENU_ICONS: Record<EventMenuIconName, LucideIcon> = {
-  overview: House,
+  /* ☑ Today wears the checklist glyph, as on the supplier side (owner 1 Dec 2026, answer 6 on the simpler event
+     dashboard; it was the plain house since 2026-10-07). */
+  overview: ListChecks,
   papic: Camera,
   galleries: Images,
   editorial: Newspaper,
@@ -397,7 +401,9 @@ export function buildEventMenuSections(
     icon: PILLAR_TAB_ICON.explore,
     // 👷 Manpower is crew the couple's suppliers send, so its page lights Suppliers and the pinned row names it
     // (`Suppliers · Manpower`) — design template rule 1, owner-approved 14 Nov 2026.
-    alsoMatch: [`${base}/manpower`],
+    // 💬 The supplier chats and their contracts are this tab's too (2 Dec 2026, owner-approved sidebar rule): no tab lit
+    // on them before, and the rail opens them under Suppliers (`lib/rail-sub-rows.ts`).
+    alsoMatch: [`${base}/manpower`, `${base}/messages`, `${base}/contracts`],
   });
 
   // HUB — the Event Hub Maker, one row, one word, every phase (key `launch`,
@@ -555,6 +561,9 @@ export function buildCustomerMenuTree(
           // ⚠ Never `${base}` itself as a prefix — that would light Home on every event page.
           activeMatch: [...new Set(eventMenuRowClaims(r))].filter((p) => p !== base),
           activeMatchAlsoExact: [base, `${base}/checklist`],
+          // 🔁 …and the service pages it lights (`/studio/…`, More's old pages) are never Today's "last view": a visit to
+          // Event services must not turn the Today tab into a door to a store page (Walkthrough 5 C2, 1 Dec 2026).
+          forgets: [`${base}/studio`],
         },
       ];
     }
@@ -567,6 +576,9 @@ export function buildCustomerMenuTree(
         // with its review chip — the SHIPPED deep link (2026-06-12).
         href: key === 'explore' && phase === 'after' ? `${r.href}?tab=build` : r.href,
         activeMatch: [...new Set(eventMenuRowClaims(r))],
+        // 🔁 The Hub tab lands on the Hub page, never back inside the last Maker tool (F2, 1 Dec 2026): it keeps
+        // `/launch` and its scroll, but forgets any `/launch?tool=…` / `?stage=…` address (an entry ending in `?`).
+        ...(key === 'launch' ? { forgets: [`${r.href}?`] } : {}),
       },
     ];
   });

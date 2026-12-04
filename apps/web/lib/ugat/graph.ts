@@ -54,7 +54,8 @@ export type UgatEntityType =
   | 'colourgrant'
   | 'march'
   | 'inspirationpart'
-  | 'supplierscan';
+  | 'supplierscan'
+  | 'makersub';
 
 /** Which live count key drives each type node (see lib/ugat/data.ts). */
 export type UgatCountKey = UgatEntityType;
@@ -1060,8 +1061,37 @@ export const UGAT_TYPES: UgatTypeMeta[] = [
       { verb: 'happen at', to: 'TYPE-EVENTS' },
     ],
   },
+  {
+    /**
+     * 💳 MAKER SUBSCRIPTIONS — a maker kept by card renews by itself (owner 2026-12-01, DECISION_LOG 723109bc ·
+     * f22db349; migration 20271374141552; scope MAKER_FREE_TRIAL_CARD_ON_FILE_SCOPE_2026-12-01.md §2.6 "one new
+     * UGAT_TYPES node"). The shop's card saved through Maya Vault (`vendor_payment_cards`, never a card number), one row
+     * per shop per maker (`vendor_maker_subscriptions`), and the 30-day notice of a maker price rise
+     * (`vendor_maker_price_notices`). The term itself stays an order (TYPE-ORDERS); this node only says it renews.
+     */
+    id: 'TYPE-MAKER-SUBS',
+    type: 'makersub',
+    name: 'Maker subscriptions',
+    blurb: 'a maker kept by card renews by itself — the card is Maya’s token, the term is still an order',
+    countKey: 'makersub',
+    icon: 'tag',
+    color: 'var(--ug-e-makersub)',
+    colorBg: 'var(--ug-e-makersub-bg)',
+    table: 'vendor_maker_subscriptions',
+    x: 1240,
+    y: 980,
+    fields: [
+      { key: 'fk', name: 'vendor_profile_id', note: '→ vendor_profiles; UNIQUE with tool_sku — once per shop per maker (the month SKU)' },
+      { key: 'fk', name: 'card_id', note: '→ vendor_payment_cards (Maya customer id + card token, service-role only; last four and type readable)' },
+      { key: '', name: 'agreed_price_php', note: 'what it was charged last — a renewal inside a price notice’s 30 days keeps it' },
+      { key: '', name: 'auto_renew · renewal_off_at', note: 'Turn off renewal: open to the end of what was paid, nothing more charged' },
+    ],
+    edges: [
+      { verb: 'renew a maker for', to: 'TYPE-VENDORS' },
+      { verb: 'are paid as', to: 'TYPE-ORDERS' },
+    ],
+  },
 ];
-
 
 export const UGAT_TYPE_BY_ID: Record<string, UgatTypeMeta> = Object.fromEntries(
   UGAT_TYPES.map((t) => [t.id, t]),
@@ -1116,6 +1146,12 @@ export const UGAT_TYPE_VOCAB: Record<
     icon: 'tag',
     color: 'var(--ug-e-supplierscan)',
     colorBg: 'var(--ug-e-supplierscan-bg)',
+  },
+  makersub: {
+    label: 'Maker subscription',
+    icon: 'tag',
+    color: 'var(--ug-e-makersub)',
+    colorBg: 'var(--ug-e-makersub-bg)',
   },
   community: {
     label: 'Group',
@@ -4267,6 +4303,9 @@ export const UGAT_JOINTS: UgatJoint[] = [
       { kind: 'check', table: 'event_change_requests', name: 'event_change_requests_payload_ok', mentions: 'payload' },
       { kind: 'check', table: 'event_change_requests', name: 'event_change_requests_op_in_area', mentions: 'area' },
       { kind: 'column', table: 'event_access_requests', column: 'answerable_by_coordinator' },
+      // 🧭 Seat follows card (owner 30 Nov 2026): the booked card is the link `booking_is_a_coordinators` reads.
+      { kind: 'fk', table: 'event_vendors', column: 'service_id', references: 'vendor_services' },
+      { kind: 'fk', table: 'event_moderators', column: 'opened_by_event_vendor_id', references: 'event_vendors' },
     ],
     chain: 2,
     pair: ['TYPE-VENDORS', 'TYPE-EVENTS'],
@@ -4278,9 +4317,9 @@ export const UGAT_JOINTS: UgatJoint[] = [
     writtenBy:
       'askHostForAccess (the ask) · answerAccessRequest → answer_area_access_request (the answer, host or coordinator) · changeRequestAction (propose / withdraw / answer → answer_event_change_request, applied in place)',
     guardedBy:
-      'is_booked_coordinator (the ONE coordinator fact) · the stamp_access_request_answerer trigger · change_request_payload_ok CHECK · answer_* refuse the asker/proposer and a Limited seat · tests/db/a-supplier-proposes-the-coordinator-decides.db.test.ts',
+      'is_booked_coordinator (the ONE coordinator fact, per booking: booking_is_a_coordinators — the shop list OR the booked card) · tests/db/the-seat-follows-the-booked-card.db.test.ts · the stamp_access_request_answerer trigger · change_request_payload_ok CHECK · answer_* refuse the asker/proposer and a Limited seat · tests/db/a-supplier-proposes-the-coordinator-decides.db.test.ts',
     traps:
-      'A wedding_planner_external SEAT is not the coordinator — the answer door wrote that role for every supplier it let in; the trade (booked AND services_make_a_coordinator) is. A capped seat still STORES edit: read moderator_area_level, never permissions_json, or a screen will promise a write the database refuses.',
+      'A wedding_planner_external SEAT is not the coordinator — the answer door wrote that role for every supplier it let in; the booking is (booked AND booking_is_a_coordinators: the shop’s services OR the card booked, event_vendors.service_id → vendor_services.category — owner 30 Nov 2026 "seat follows card"; asking only the shop list left a lights shop’s booked coordinator card with no seat). A capped seat still STORES edit: read moderator_area_level, never permissions_json, or a screen will promise a write the database refuses.',
   },
   {
     /**
@@ -4446,7 +4485,8 @@ export const UGAT_JOINTS: UgatJoint[] = [
       'tests/db/a-tagged-files-photo-shows-in-inspiration-only-when-the-shop-does.db.test.ts (card parts · nothing before the shop shows it · one per photo × part · no public read of source_event_id/event_file_id · removed → retired) · column grants (event_file_id: service role only)',
     traps:
       'Never DELETE a tag that was ever approved — event_inspiration_assets.library_asset_id CASCADES, so a delete takes the tile off every saved board; untag RETIRES. The shop page reads on the service role, which skips the policy, so it filters by the listing view itself (lib/inspiration-tags.server.ts). The gate is LIVE: a Hide or a moved date takes the tag off at once — never copy “shown” into a column.',
-  },  {
+  },
+  {
     /**
      * 📏 THE SUPPLIER STORAGE METER COUNTS EVERYTHING THE SHOP OWNS (owner 2026-11-23, migration 20271360925434). The
      * plan is a storage size; the meter is every stored file (live) plus every row naming the shop (measured nightly),
@@ -4529,6 +4569,7 @@ export const UGAT_JOINTS: UgatJoint[] = [
       { kind: 'fk', table: 'vendor_gown_fabrics', column: 'vendor_profile_id', references: 'vendor_profiles' },
       { kind: 'fk', table: 'vendor_gown_fabrics', column: 'type_id', references: 'gown_fabric_types' },
       { kind: 'column', table: 'vendor_gown_fabrics', column: 'price_per_metre_centavos' },
+      { kind: 'column', table: 'vendor_gown_fabrics', column: 'tile_cm' },
       { kind: 'table', table: 'vendor_gown_looks' },
       { kind: 'fk', table: 'vendor_gown_looks', column: 'vendor_profile_id', references: 'vendor_profiles' },
       { kind: 'table', table: 'gown_fabric_types' },
@@ -4541,13 +4582,35 @@ export const UGAT_JOINTS: UgatJoint[] = [
     cardinality:
       'A shop has 0..1 options row and 0..n fabrics, laces and looks; every fabric points at 0..1 registry type (NULL = not said; renders as crepe)',
     implementedBy:
-      'vendor_gown_makers (options jsonb: price list in centavos, pricing mode, labour hours, seam allowances) · vendor_gown_fabrics (per-metre price NULL = unpriced) · vendor_gown_looks (a saved GownConfig + photo) · gown_fabric_types (the registry, seeded with the prototype’s 15, verified = FALSE)',
+      'vendor_gown_makers (options jsonb: price list in centavos, pricing mode, labour hours, seam allowances) · vendor_gown_fabrics (per-metre price NULL = unpriced; tile_cm = the true size of the repeat tile, NULL = not printed) · vendor_gown_looks (a saved GownConfig + photo) · gown_fabric_types (the registry, seeded with the prototype’s 15, verified = FALSE)',
     writtenBy:
       'The server only, in the gown_tool op of supplierScan (steps B3–B5: save, fabric_save, look_save); gown_fabric_types by Setnayan admin only (owner Q4) through the admin console (step B5b)',
     guardedBy:
       'tests/db/gown-maker-keeps-her-numbers-private.db.test.ts (the shop’s rows are the shop’s; a bride in its chat and another shop read none of them directly · no client writes · the registry is read by anyone signed in · a type a fabric uses cannot be deleted · the SKU is priced as the Cake Maker)',
     traps:
       'A bride sees a shop’s fabrics and looks only through the server’s open read, which drops the per-metre price — never widen these policies to the chat’s members. The SKU row copies the Cake Maker’s price at migration time; a later price change is an admin edit of BOTH rows, never a typed amount.',
+  },
+  {
+    /**
+     * 🆓 THE MAKER'S FREE WEEK (owner 2026-12-01, DECISION_LOG 4f25fbd1 · af68afbf · 723109bc; drawing specs
+     * prototypes/maker_free_trial_card_on_file_2026-12-01). One tap, nothing asked: a ₱0 order of the maker's month SKU
+     * marked `trial`, which the maker gate opens like any paid term until 00:00 Manila on day 8.
+     */
+    id: 'J76',
+    claims: [{ kind: 'column', table: 'orders', column: 'trial' }],
+    chain: 4,
+    pair: ['TYPE-VENDORS', 'TYPE-ORDERS'],
+    title: 'Shop → a maker’s free 7-day trial (an order marked trial)',
+    joint: 'orders.trial',
+    cardinality: 'A shop has 0..1 trial order per maker, ever (orders_one_trial_per_maker); it is the maker’s month SKU at ₱0',
+    implementedBy:
+      'orders.trial · trigger orders_trial_is_a_free_maker_month · orders_stamp_maker_term (the trial case: ends 00:00 Manila on day 8) · maker_trials_due_for_email (the day-4 and last-day emails) · subscriptions_due_for_renewal_reminder skips trials',
+    writtenBy:
+      'The server only: storeAction op=trial (app/vendor-dashboard/shop/store/store-actions.ts, startTrial) through compOrderRowFor on the money-writer client',
+    guardedBy:
+      'tests/db/maker-free-trial.db.test.ts (once per maker per shop · ends at 00:00 Manila on day 8 · opens the maker gate · never reminded as a renewal) · lib/maker-free-trial.test.ts (the Toolkit states)',
+    traps:
+      'A trial is status paid at ₱0, so every reader of "paid maker orders" must decide whether a trial counts: the gate opens it (by design), the renewal reminder must not. Never delete a trial order — it is what makes the trial once only.',
   },
 ];
 

@@ -31,7 +31,7 @@ import {
  *    reachable from the inbox, this desk, the admin demo console and the
  *    auto-reply, and a per-date count is racy client-side.
  *
- * Colours: light-locked app, so these are the plain palette values —
+ * Colours: the plain palette values (light-mode ratios; check any dark pair on its own) —
  * `terracotta-700` #8C6932 (5.02:1) for the gold "last slot" copy and
  * `mulberry-700` #9D3F1E (6.42:1) for the limit heading. Bare `terracotta`
  * #A9834B is 3.48:1 and is used here only as a border and a fill, never as

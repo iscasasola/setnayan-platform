@@ -1488,6 +1488,11 @@ export const OWN_ROW_DELETES: ReadonlyArray<{
     why: '🏷 Which shop and printed piece brought the subject’s sign-up (owner 2026-11-16, migration 20271350227421) — one row about this person and nobody else; CASCADE on auth.users covers a hard delete, this is the erasure half. The shop keeps nothing but the aggregate count it already lost the row for.',
   },
   {
+    table: 'signup_sources',
+    column: 'user_id',
+    why: '🎯 Which ad (utm words; a Facebook click id as present-or-not only) brought the subject’s sign-up (30 Nov 2026, migration 20271371953179) — one row about this person and nobody else; CASCADE on auth.users covers a hard delete, this is the erasure half. The admin count of sign-ups per ad simply drops by one.',
+  },
+  {
     table: 'notifications',
     column: 'user_id',
     why: 'The subject’s own notification feed — titles/bodies quote payment amounts and deep-link into their dashboard.',
@@ -1513,6 +1518,11 @@ export const OWN_ROW_DELETES: ReadonlyArray<{
     table: 'chat_thread_members',
     column: 'user_id',
     why: 'CASCADE + NOT NULL — the subject\u2019s own seat as a host in a supplier conversation, with the note they left (2026-11-09, migrations 20271330575424 · 20271330723629). Seats are the ONLY door a host reads a thread through (current_thread_ids()), so it goes with them; the thread, its messages and the other hosts\u2019 seats are untouched.',
+  },
+  {
+    table: 'event_leave_notes',
+    column: 'user_id',
+    why: 'CASCADE + PRIMARY KEY (so NOT NULL) — the note THIS person kept for themself when they left an event ("Leave this event", migration 20271376109018). Nobody else ever reads it (no API grant; the server reads it pinned to them), so it has no counterparty value and goes with them.',
   },
   {
     table: 'chat_blocker_shows',

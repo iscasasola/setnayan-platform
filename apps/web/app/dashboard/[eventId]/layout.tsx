@@ -1,5 +1,6 @@
 import { notFound, redirect } from 'next/navigation';
 import { NoticeSlot } from '@/app/_components/notices/notices';
+import { EventNoticeTop } from './_components/event-notice-top';
 import { COORDINATOR_SEAT_ROLE } from '@/lib/events-you-run';
 import { CoordinatingLine } from './_components/coordinating-line';
 import { applyDelegateAccessWindow } from '@/lib/delegate-access-window.server';
@@ -36,6 +37,7 @@ import '@/app/hub-themes.css';
 import './launch/_components/maker-theme-set.css';
 import { railToolsSignedIn } from '@/lib/studio-rail';
 import type { EventStudioRow } from '@/lib/customer-menu';
+import { eventRailSubRows } from '@/lib/rail-sub-rows-event';
 import { EventRailContext } from './_components/event-rail-context';
 import { resolveEventMonogramSvg } from '@/lib/monogram-svg-safe';
 import { logoPlaysFor } from '@/lib/logo-plays.server';
@@ -742,6 +744,9 @@ export default async function EventLayout({ children, params }: Props) {
         railContext={
           <EventRailContext
             {...eventRailInputs}
+            /* 🧭 The lit tab's one level more (owner-approved sidebar rule, 2 Dec 2026), built here so the client never
+               loads the route table for it. */
+            subRows={eventRailSubRows(eventId, { seatingEnabled, studioRows, phase })}
             /* Never blank — `plaqueName` falls back to the event type for an
                unnamed draft (council acceptance criterion 2026-07-16). */
             eventName={plaqueName}
@@ -862,7 +867,8 @@ export default async function EventLayout({ children, params }: Props) {
                   draws nothing on the Home (its cover band) and on the pages that keep their own first row
                   (`EVENT_OWN_ROW`). Built from the SAME inputs as the rail, so the two name one place. */}
               <EventPinnedRow table={eventPinTable(eventRailInputs)} />
-              <NoticeSlot place="top" className="mb-4" />
+              {/* On Guests it stands down: Guests draws its own under its pinned row (`event-notice-top.tsx`). */}
+              <EventNoticeTop />
               {/* Live "free this weekend" promo announcement (self-gates to null
                   when PROMO_FREE_WINDOWS_ENABLED is off or nothing is live). */}
               {/* "You are now a co-host…" · CONFIRM — shows until acknowledged

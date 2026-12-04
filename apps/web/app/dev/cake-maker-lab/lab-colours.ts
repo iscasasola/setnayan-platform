@@ -9,4 +9,5 @@ export const LAB_HEX = {
   hE8D9B5: '#E8D9B5',
   hC46A4A: '#C46A4A',
   hF5EFE4: '#F5EFE4',
+  hF1DFAE: '#F1DFAE', // the 3D prototype's Ivory butter
 } as const;

@@ -26,6 +26,9 @@ import { fetchVendorRoomEvents } from '@/lib/vendor-room-access';
 import { hubDayWords, hubHref } from '@/lib/hub-events';
 import { crewJoinPath } from '@/lib/crew-pass';
 import { canManageVendor, resolveVendorRole } from '@/lib/vendor-role';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { gownLookIdOf, withGownLook } from '@/lib/gown-maker';
+import { readShopGownLook } from '@/lib/gown-maker.server';
 import { CUSTOMERS_QR_MODES, crewQrEvents, myQrHref, isPromoteQrMode, pickCrewQrEvent, supplierQrModeOf, SHOP_NAME_SETUP_HREF } from '@/lib/supplier-qr-codes';
 import { LockedQrGenerator, type LockedQrInitial } from './_components/locked-qr-generator';
 import { customerCardHref } from '@/lib/upcoming-schedule-door';
@@ -135,7 +138,7 @@ const QR_HREF = '/vendor-dashboard/invite';
 export default async function VendorQrCodesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ et?: string; cat?: string; mode?: string; issued?: string; error?: string; ledger?: string; date?: string; block?: string; event?: string; open?: string; edit?: string }>;
+  searchParams: Promise<{ et?: string; cat?: string; mode?: string; issued?: string; error?: string; ledger?: string; date?: string; block?: string; event?: string; open?: string; edit?: string; look?: string }>;
 }) {
   const search = await searchParams;
   const asked = supplierQrModeOf(search.mode);
@@ -228,7 +231,10 @@ export default async function VendorQrCodesPage({
   }
 
   // ── BOOKED · ONE-USE ──────────────────────────────────────────────────────
-  const [ledgerRead, issuedRead] = await Promise.all([
+  // 👗 Share a design › Booked (drawing gown_maker_way_in_2026-12-03, B4): a look of THIS shop attached to the code. A look
+  // that is not the shop's (or is hidden) attaches nothing; a refused read says so on the form, never silently drops it.
+  const lookId = gownLookIdOf(search.look);
+  const [ledgerRead, issuedRead, lookRead] = await Promise.all([
     supabase
       .from('vendor_locked_qr_tokens')
       .select('token, public_id, category, total_php, initial_paid_php, status, created_at, claimed_at, claimed_event_id, service_description, event_date, voided_at, client_name')
@@ -242,7 +248,9 @@ export default async function VendorQrCodesPage({
           .eq('vendor_profile_id', vendorProfileId)
           .maybeSingle()
       : Promise.resolve({ data: null, error: null }),
+    lookId ? readShopGownLook(createAdminClient(), { vendorProfileId, lookId }) : Promise.resolve(null),
   ]);
+  const gownLook = lookRead?.status === 'ok' ? { id: lookRead.data.id, name: lookRead.data.name } : lookRead?.status === 'unread' ? ('unread' as const) : null;
   // ⚠ EVERY CODE THIS SHOP HAS ISSUED, each one a customer who already paid a first payment. Refused, the Issued fold
   // ⚠ says so — never "none", which reads as "issue a second one for the same booking".
   if (ledgerRead.error) logQueryError('VendorQrCodesPage.ledger', ledgerRead.error, { vendorProfileId }, 'graceful_degrade');
@@ -283,7 +291,7 @@ export default async function VendorQrCodesPage({
   const tok = issuedRead.data as { token: string; category: string; total_php: number | string | null; initial_paid_php: number | string | null; status: TokenRow['status']; claimed_at: string | null } | null;
   let issued = null as null | { url: string; svg: string | null; title: string; line: string; used: boolean; stamp?: string };
   if (tok) {
-    const url = buildVendorLockUrl(tok.token);
+    const url = gownLook && gownLook !== 'unread' ? withGownLook(buildVendorLockUrl(tok.token), gownLook.id) : buildVendorLockUrl(tok.token);
     issued = {
       url,
       svg: await renderUrlQrSvg(url, 220).catch(() => null),
@@ -353,6 +361,8 @@ export default async function VendorQrCodesPage({
         // 🔳 RW-378: a refused Generate reopens the form with what was typed (lib/locked-qr-draft.ts).
         refused={Boolean(search.error)}
         servicePrices={Object.fromEntries(live.map((s) => [s.vendor_service_id, s.starting_price_php ?? null]))}
+        gownLook={gownLook}
+        initialEventType={gownLook && /^[a-z0-9_-]{1,64}$/.test(search.et ?? '') ? (search.et as string) : ''}
       />
     );
   }

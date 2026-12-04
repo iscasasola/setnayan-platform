@@ -240,17 +240,19 @@ test('3b · the one Clients screen reads each thing ONCE (owner: "the fewest req
   assert.doesNotMatch(PAGE, /function CustomersDates\b/, 'a second Dates view is back — Clients is ONE screen');
 });
 
-test('3c · one pinned row per screen: Clients · ⚙ over the tiles and the month; Money with its own figures', () => {
+test('3c · one pinned row per screen: Clients · ⚙ over the date-grouped list (five tabs); Money with its own figures', () => {
   const people = body(PAGE, 'CustomersPipeline');
+  // 📇 FIVE TABS (owner 1 Dec 2026): the month and the tiles LEFT the Clients face — the month is one tap away in the
+  // thumb row (`ClientsMonthSheet`), the lists the tiles opened are Show and sort's Show.
   assert.match(
     people,
-    /<CustomersPin\s+seg="events"[\s\S]{0,120}title=\{\{\}\}\s+month=\{monthPart\.month\}\s+doors=\{doors\}\s+panels=\{panels\}/,
-    'the one screen does not draw its title row, month, tiles and lists',
+    /<CustomersPin\s+seg="events"[\s\S]{0,120}title=\{\{\}\}\s+panels=\{panels\}/,
+    'the one screen does not draw its title row and its lists',
   );
-  // "Clients, cleaner" (19 Nov): the row no longer repeats "N booked · ₱X to collect" — the Booked and To collect tiles
-  // under it say both ("booked this month" when Today's stat narrowed the list, EB-219 — that one ternary, nothing else).
-  assert.doesNotMatch(people, /const pinCounts\b/, 'the row repeats the tiles\u2019 figures again');
-  assert.match(people, /word: monthIds \? 'booked this month' : 'booked'/, 'the Booked tile lost "booked this month"');
+  assert.doesNotMatch(people, /<CustomersPin[^>]*\bmonth=\{/, 'the month is back on the Clients face');
+  assert.doesNotMatch(people, /<CustomersPin[^>]*\bdoors=\{/, 'the tiles are back on the Clients face');
+  assert.match(people, /<ClientsMonthSheet\b/, 'the month is not one tap away');
+  assert.doesNotMatch(people, /const pinCounts\b/, 'the row repeats a count again');
   assert.match(code('_components', 'money-segment.tsx'), /<CustomersPin\s+seg="money"\s+hrefs=\{CUSTOMER_SEGMENT_HREFS\}\s+figures=/, 'Money lost its pinned row');
   assert.doesNotMatch(body(PAGE, 'VendorCustomersHub'), /<CustomersPin\b/, 'the hub draws a second pinned row over a view’s own');
 });

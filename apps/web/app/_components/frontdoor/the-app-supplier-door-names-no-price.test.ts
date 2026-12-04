@@ -141,21 +141,21 @@ test('② /open-shop asked for by the app drops ?plan= and the plan ladder', () 
   assert.match(page, /const plan = storeShell \? undefined : askedPlan;/);
   assert.equal((page.match(/\baskedPlan\b/g) ?? []).length, 2, 'askedPlan is read somewhere other than through `plan`');
   assert.match(page, /storeShell=\{storeShell\}/);
-  assert.match(page, /planCategories=\{storeShell \? \[\] : categoryLadder\(\)\}/);
+  // 🔁 RETARGETED 2026-12-01 (owner: the sign-up is two steps, ONE main service — "we want to make it simpler"): the
+  // door names no plan ladder in ANY shell now, so the page reads none (it used to hand the app an empty one).
+  assert.doesNotMatch(page, /planCategories|categoryLadder/, 'the sign-up reads the plan ladder again');
 });
 
-test('② the wizard in the app: no plan sheet, picks held to Free, "Add more later." with no ⓘ', () => {
+// 🔁 RETARGETED 2026-12-01 — owner: "we want to make it simpler", "just search or search manually" (the two-step sign-up,
+// prototype `open_shop_two_steps_2026-12-01.html`). The door now holds ONE main service in every shell and draws no plan
+// sheet, no plan meter and no plan hint at all — so the app's "held to Free" branch has nothing left to hold: what was a
+// store-shell branch is now the rule everywhere. The guard holds the stronger rule.
+test('② the wizard (app or web): no plan sheet, no plan hint, ONE main service — nothing past Free can be picked', () => {
   const w = stripComments(read(WIZARD));
-  assert.match(w, /const overFree = !storeShell && holdsMoreThanFree\(/, 'the plan sheet can open in the app');
-  assert.equal((w.match(/<PlanOnLastScreen\b/g) ?? []).length, 1);
-  assert.match(w, /\{overFree \? <PlanOnLastScreen /, 'the plan sheet is drawn without the overFree gate');
-  assert.match(w, /freeOnly=\{storeShell\}/, 'the service cards are not held to Free in the app');
-  assert.match(w, /if \(d\.added\?\.length && !storeShell\) setAdded\(/, 'a web draft re-adds services in the app');
-  // The step-1 hint: the app branch is the plain line and nothing else.
-  const hint = w.slice(w.indexOf('data-open-shop-plan-hint'));
-  const app = /\{storeShell \? \(\s*([\s\S]*?)\s*\) : planCategories\.length > 0 \?/.exec(hint);
-  assert.ok(app, 'the step-1 hint has no store-shell branch');
-  assert.equal(app[1], "'Add more later.'");
+  assert.ok(w.includes('<ServicePicker'), 'anti-vacuity: the wizard draws no service picker');
+  assert.doesNotMatch(w, /<PlanOnLastScreen\b|<PlanAgree\b|planCategories|holdsMoreThanFree|data-open-shop-plan-hint/, 'a plan sheet / plan hint is back on the sign-up');
+  assert.doesNotMatch(w, /<ServiceCards\b|EXTRA_SERVICES_FIELD|setAdded\(/, 'more than one service can be picked at the door again');
+  assert.equal((w.match(/name="primary_service"/g) ?? []).length, 2, 'the main service is posted by the picker and by its fallback select only');
 });
 
 test('② the fee line in the app keeps its words and loses its ⓘ and its number', () => {

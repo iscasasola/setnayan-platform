@@ -99,69 +99,20 @@ import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const BENCH_RAW = readFileSync(
-  resolve(HERE, '../app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx'),
-  'utf8',
-);
-/* Comment-stripped for any assertion about what the component SAYS. The first
-   draft of the last test in this file failed on its own docblock, which
-   explains the rule it was enforcing — a guard that reads prose is measuring
-   the wrong thing. */
-const BENCH = stripComments(BENCH_RAW);
-
-test('source · the card renders the date block, on BOTH rails', () => {
-  assert.match(BENCH, /function CardDateBlock\(/, 'the date block is gone');
-  assert.match(BENCH, /<CardDateBlock/, 'the card no longer renders it');
-  // EVERY VendorCard call site passes dates — counted, not hard-coded. This
-  // read "exactly 2" until 2026-09-11, when the HARD tier's sunk rail added a
-  // third call site (fits · "Doesn't fit your build" · "Not available"); a
-  // fixed number is a claim about how many rails exist, not about whether each
-  // one carries its dates, and it would have passed a fourth site that forgot.
-  const sites = (BENCH.match(/<VendorCard\b/g) ?? []).length;
-  const wired = BENCH.match(/dates=\{dateViewFor\(v\)\}/g) ?? [];
-  assert.ok(sites >= 3, `expected the fits rail and both sunk rails; found ${sites} VendorCard sites`);
-  assert.equal(
-    wired.length,
-    sites,
-    `every VendorCard call site must pass dates. ${sites} sites, ${wired.length} with dates.`,
-  );
-});
-
-test('source · the outcome is computed against the SAME buildWindow the sink uses', () => {
-  const fn = BENCH.slice(BENCH.indexOf('const dateViewFor'), BENCH.indexOf('const [planEditing'));
-  assert.match(fn, /buildWindow\?\.dayKeys/, 'the intersection no longer reads the build window');
-  assert.match(fn, /dateAnchored:\s*buildWindow\?\.source === 'anchored'/,
-    'an anchored date must silence the outcome line');
-  // A second window here would be free to drift from the banner and the sink.
-  assert.ok(
-    !/resolveProbeWindow|buildDateWindow\(/.test(fn),
-    'the card must not derive its own window — one window, one classifier',
-  );
-});
-
-test('source · the overflow trigger stops propagation, or it opens the inspector behind it', () => {
-  const block = BENCH.slice(BENCH.indexOf('function CardDateBlock('), BENCH.indexOf('function VendorCard('));
-  assert.match(block, /className="fd-more"/, 'the overflow trigger is gone');
-  assert.match(block, /e\.preventDefault\(\)/, 'the press would follow the card link');
-  assert.match(block, /e\.stopPropagation\(\)/, 'the press would also open the quick-view');
-  assert.match(block, /aria-expanded=\{open\}/, 'the disclosure state is not announced');
-});
-
-test('source · the popup lists EVERY date, not the truncated set', () => {
-  const block = BENCH.slice(BENCH.indexOf('function CardDateBlock('), BENCH.indexOf('function VendorCard('));
-  assert.match(block, /parts\.all\.map/, 'the popup renders the truncated list, not all of them');
-  assert.ok(
-    !/parts\.shown\.map[\s\S]{0,200}fd-chip/.test(block),
-    'the popup must not re-render the inline slice',
-  );
-});
+/* Owner 3 Dec 2026: retire the old bench — its card's date block (the rails, the overflow, the popup) left with it.
+   The words rule still holds for the cards a couple meets now: Find and My list never type the sentence. */
+const SURFACES = [
+  '../app/dashboard/[eventId]/vendors/_components/find-grid.tsx',
+  '../app/dashboard/[eventId]/vendors/_components/my-list.tsx',
+  'my-list.ts',
+].map((p) => stripComments(readFileSync(resolve(HERE, p), 'utf8')));
 
 test('source · the "sets your date" sentence exists in ONE place', () => {
   const copy = readFileSync(resolve(HERE, 'explore-info-copy.ts'), 'utf8');
   assert.match(copy, /Booking this sets your date to/, 'the outcome copy is gone');
   // The component must not hand-write it — it renders dateOutcomeLine().
   assert.ok(
-    !/sets your date/i.test(BENCH),
+    SURFACES.every((src) => src.length > 2000 && !/sets your date/i.test(src)),
     'the component hardcodes the sentence — it must come from dateOutcomeLine, ' +
       'which is the only thing that enforces the one-viable-day rule',
   );

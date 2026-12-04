@@ -153,6 +153,10 @@ export function seatPlanSettingsFrom(get: Get): Partial<{
   speakers_y: number;
   auto_seat_rsvps: boolean;
   seat_suggestions: boolean;
+  speakers_width_m: number | null;
+  speakers_length_m: number | null;
+  entrance_width_m: number | null;
+  service_entrance_width_m: number | null;
 }> {
   const out: ReturnType<typeof seatPlanSettingsFrom> = {};
   const flag = (k: string) => {
@@ -171,5 +175,22 @@ export function seatPlanSettingsFrom(get: Get): Partial<{
   if (rsvps !== undefined) out.auto_seat_rsvps = rsvps;
   const sugg = flag('seat_suggestions');
   if (sugg !== undefined) out.seat_suggestions = sugg;
+  // 📐 Every part has a size (seat plan Room step, owner 2 Dec "Yes, both"; migration 20271374645024): metres, '' = the
+  // shipped default footprint (NULL). Written only when sent, like the rest of this block.
+  for (const k of ['speakers_width_m', 'speakers_length_m', 'entrance_width_m', 'service_entrance_width_m'] as const) {
+    const v = get(k);
+    if (v === undefined || v === null) continue;
+    out[k] = partSizeM(v);
+  }
   return out;
+}
+
+/** 📐 A part's size in metres, as the DB CHECK holds it: NULL (the default footprint) or 0.5–60 m, on the ½ m step. */
+export const PART_SIZE_MIN_M = 0.5;
+export const PART_SIZE_MAX_M = 60;
+export function partSizeM(v: unknown): number | null {
+  if (v === null || v === undefined || v === '') return null;
+  const n = Number(v);
+  if (!Number.isFinite(n)) return null;
+  return Math.max(PART_SIZE_MIN_M, Math.min(PART_SIZE_MAX_M, Math.round(n * 2) / 2));
 }

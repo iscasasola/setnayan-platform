@@ -44,6 +44,7 @@
 /dev/desktop-split-lab	# 2026-11-23 · internal (dev lab, 404 in production) · desktop split view + one editor per part on fixtures (#8210); reached by typing its address
 /dev/details-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/event-group-chat-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
+/dev/facebook-ad-group-lab	# 2026-12-02 · internal (dev lab, 404 in production) · ad groups (several ads in one ad set, carousel + video) on sample data; reached by typing its address
 /dev/favorites-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/fee-rulings-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/files-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
@@ -57,6 +58,7 @@
 /dev/help-lab	# 2026-11-23 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/hero-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/home-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
+/dev/hub-exit-lab	# 2026-12-04 · internal (dev lab, 404 in production) · the Event Hub way out + Leave this event on fixtures (#8724), for the shots; reached by typing its address
 /dev/iap-doors-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/inquire-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/maker-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
@@ -87,6 +89,8 @@
 /dev/rise-route-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/schedule-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/search-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
+/dev/seat-people-lab	# 2026-12-03 · internal (dev, prototypes) · seat plan People step lab (#8695), a page nobody can reach without typing its address
+/dev/seat-plan-3d-lab	# 2026-12-02 · internal (dev lab, 404 in production) · seat plan step E: the Carmina room and the look sheet on sample data (#8698), for the shots; reached by typing its address
 /dev/selfie-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/service-card-row-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
 /dev/service-requests-lab	# first run 2026-10-02 · internal (dev, prototypes) · a page nobody can reach without typing its address
@@ -134,3 +138,4 @@
 /dashboard/[eventId]/seating/lab	# 2026-11-26 · retired address (final check lane R, L6; owner Add 48) · draws nothing and forwards permanently; nothing should link to it
 /dashboard/[eventId]/studio/setnayan-ai	# 2026-11-26 · retired address (final check lane R, L6; owner Add 48) · draws nothing and forwards permanently; nothing should link to it
 /dashboard/api-keys	# 2026-11-26 · retired address (final check lane R, L6; owner Add 48) · draws nothing and forwards permanently; nothing should link to it
+/dev/guest-venue-lab	# 2026-12-04 · internal (dev lab, 404 in production) · the guests' 3D venue on sample data with a both-sides serpentine (#8733), for the shots; reached by typing its address

@@ -32,6 +32,9 @@ import { startAhead } from '@/lib/start-ahead';
 import { isStoreShellRequest } from '@/lib/request-platform';
 import { resolveShellSearchContext, type ShellSearchContext } from './shell-search-context';
 import { getCurrentUser } from '@/lib/auth';
+import { getSwitcherData } from '@/app/_components/account-switcher/get-switcher-data';
+import { ownsAShop } from '@/lib/account-bar';
+import { withoutYourShops, yourShopIds } from '@/lib/discover-not-yours';
 import { getCreatableEventTypes, getEventTypeVocab, type EventTypeRow } from '@/lib/event-types-db';
 import { FrontDoorLanding, frontPageTiles, planCreditsFrom, planPricesFrom, type PlanPrices } from './front-door-landing';
 import { experienceQuizEnabled } from '@/lib/experience-quiz';
@@ -57,6 +60,20 @@ import { resolveRailStudioEvent } from './rail-data';
 import { loadPublishedShowcasesResult } from '@/lib/showcase-db';
 import { editorialsToStories } from '@/lib/front-door-editorials';
 import { eventTypeShownWords } from '@/lib/event-type-shown-words';
+
+/**
+ * 🏠 THE SHOPS ON YOUR HOME (owner 2 Dec 2026, "Discover is everything else"): the account switcher's shops — the list
+ * My Home's shop row reads (`getSwitcherData`, cache()d and already asked by the hub layout this render) — and whether
+ * you run one. Discover leaves those shops out and stops asking "Are you a supplier?". A refused read leaves nothing
+ * out (the shelves stay as they were) rather than blanking them.
+ */
+async function readYourShops(): Promise<{ ids: ReadonlySet<string>; owns: boolean } | null> {
+  const user = await getCurrentUser().catch(() => null);
+  if (!user) return null;
+  const switcher = await getSwitcherData(user.id).catch(() => null);
+  if (!switcher) return null;
+  return { ids: yourShopIds(switcher.context.shops), owns: ownsAShop(switcher.context) };
+}
 
 export async function FrontDoor({ q, params = {} }: { q?: string; params?: MarketplaceSearchParams }) {
   /*
@@ -92,13 +109,22 @@ export async function FrontDoor({ q, params = {} }: { q?: string; params?: Marke
     line that always awaited it.
   */
   const accountRead = startAhead(resolveRailAccount());
+  // 🏠 Your shops, for a signed-in feed only — Discover leaves them out (`readYourShops`).
+  const yourShopsRead = startAhead(
+    accountRead.then((acct) => (acct.signedIn && !searchQuery && !supplierView ? readYourShops() : null)),
+  );
   const shelvesRead = startAhead(
-    accountRead.then((acct) => {
+    accountRead.then(async (acct) => {
       const feed = acct.signedIn && !searchQuery && !supplierView;
+      const notYours = (await yourShopsRead)?.ids ?? new Set<string>();
       return Promise.all([
-        feed && !ownView ? loadDiscoverServiceCards(8) : null,
+        feed && !ownView ? loadDiscoverServiceCards(8, notYours) : null,
         feed && view.kind !== 'stories'
-          ? loadDiscoverInspiration(view.kind === 'inspiration' ? 48 : 12, view.kind === 'inspiration' ? view.part : null)
+          ? loadDiscoverInspiration(
+              view.kind === 'inspiration' ? 48 : 12,
+              view.kind === 'inspiration' ? view.part : null,
+              notYours,
+            )
           : null,
         feed && view.kind !== 'stories' ? resolveRailStudioEvent() : null,
         feed && view.kind === 'stories' ? loadPublishedShowcasesResult(48).catch(() => null) : null,
@@ -158,6 +184,10 @@ export async function FrontDoor({ q, params = {} }: { q?: string; params?: Marke
   */
   // Started the moment the account was known (`shelvesRead`, above) — each part only for a signed-in feed.
   const [serviceCardShelf, inspirationShelf, studio, storyRead, storyOccasions, articleShelf] = await shelvesRead;
+  const yourShops = await yourShopsRead;
+  // The Suppliers shelf without your own shops (Discover is everything else, owner 2 Dec 2026). Search keeps them.
+  const feedData =
+    data && yourShops ? { ...data, shops: withoutYourShops(data.shops, (s) => s.vendorProfileId, yourShops.ids) } : data;
   const saveHref = studio ? moodBoardSaveHref(studio) : null;
 
   /*
@@ -212,7 +242,7 @@ export async function FrontDoor({ q, params = {} }: { q?: string; params?: Marke
     "Match my event" is not offered here: it needs the viewer's event, which the shelf does not read — the supplier
     view's own Filters offers it.
   */
-  const shelfOpen = data !== null && !searchQuery && !supplierView && data.shops.length > 0;
+  const shelfOpen = feedData !== null && !searchQuery && !supplierView && feedData.shops.length > 0;
   const shelfOccasions = shelfOpen ? await getEventTypeVocab() : [];
   const shopTools = shelfOpen ? (
     <div className="mb-3 flex flex-wrap items-center gap-2" data-discover-shelf-tools="">
@@ -358,7 +388,8 @@ export async function FrontDoor({ q, params = {} }: { q?: string; params?: Marke
             inspirationShelf ? <InspirationView shelf={inspirationShelf} part={view.part} saveHref={saveHref} /> : null
           ) : (
             <FrontDoorFeed
-              data={data}
+              data={feedData ?? data}
+              ownsShop={yourShops?.owns ?? false}
               storeShell={await isStoreShellRequest()}
               shopTools={shopTools}
               beforeShops={

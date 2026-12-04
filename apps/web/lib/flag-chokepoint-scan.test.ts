@@ -107,8 +107,9 @@ const FLAGS: FlagSpec[] = [
       'lib/budget-build.ts',
       // The takeover's section headings + the one-scroll layout.
       'app/dashboard/[eventId]/vendors/_components/services-takeover.tsx',
-      // §5.3's named example — the bench itself.
-      'app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx',
+      // §5.3's named example was the bench; owner 3 Dec 2026 retired it. Find's read and My list's link read are
+      // gated where the page starts them.
+      'app/dashboard/[eventId]/vendors/page.tsx',
       // "Your team": the merge, the money tiles, the decision doorways.
       'app/dashboard/[eventId]/vendors/_components/build-locked.tsx',
       // "Your plans" — the reframed Compare panel.

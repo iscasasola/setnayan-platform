@@ -18,7 +18,7 @@
  * Brides never see this screen, a price on it, or a hidden row.
  */
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { ImagePlus, Plus, RotateCw, Save } from 'lucide-react';
+import { ImagePlus, Plus, RotateCw, Save, Share } from 'lucide-react';
 import { ActionButton, actionButtonClass } from '@/components/action-button';
 import { ChosenRow, FormRows, SwitchRow, TypedRow } from '@/app/_components/form-row';
 import { PillSelector } from '@/app/_components/pill-selector';
@@ -26,7 +26,7 @@ import { Sheet } from '@/app/_components/sheet';
 import { useToast } from '@/app/_components/toast/toast-provider';
 import { formatAmountInput, parseAmountInput } from '@/lib/service-customization-draft';
 import { formatCentavosPhp } from '@/lib/php';
-import { GOWN_FABRIC_TUNE, gownShopMediaPrefix, type GownFabricTuneKey, type GownFabricTypeOption, type ShopGownStockFabric, type ShopGownStockLook } from '@/lib/gown-maker';
+import { GOWN_FABRIC_TUNE, GOWN_TILE_CM, GOWN_TILE_SIZES, GOWN_TILE_SIZE_PROBLEM, gownShopMediaPrefix, gownTileCm, gownTileSizeKey, type GownFabricTuneKey, type GownTileSizeKey, type GownFabricTypeOption, type ShopGownStockFabric, type ShopGownStockLook } from '@/lib/gown-maker';
 import {
   GOWN_NECKLINES,
   GOWN_SILHOUETTES,
@@ -38,6 +38,7 @@ import {
 } from '@/lib/gown-config';
 import { gownAction } from '@/app/_components/gown-maker/gown-call';
 import { GownSwatchScan, GownSwatchScanDoor } from './gown-swatch-scan';
+import { GownShareSheet } from './gown-share-sheet';
 
 type Stock = { shop: string; fabrics: ShopGownStockFabric[]; looks: ShopGownStockLook[]; types: GownFabricTypeOption[]; locked: boolean };
 /** The lab only: swatch-book pages already drawn, so the scan opens on them. */
@@ -101,6 +102,7 @@ const blankFabric = (types: GownFabricTypeOption[]): FabricDraft => ({
   tune: {},
   thumbKey: null,
   tileKey: null,
+  tileCm: null,
   thumbUrl: null,
   patterned: false,
   active: true,
@@ -199,7 +201,17 @@ function FabricSheet({ stock, start, onClose, onSaved }: { stock: Stock; start: 
     }
   };
 
+  // The size choice: a kept size reads as its choice; "Custom" stays picked while its width is still empty.
+  const [customSize, setCustomSize] = useState(() => gownTileSizeKey(start.tileCm) === 'custom');
+  const sizeKey: GownTileSizeKey | null = customSize ? 'custom' : gownTileSizeKey(d.tileCm);
+  const sizeMissing = d.patterned && d.tileKey !== null && d.tileCm === null;
+
   const save = async () => {
+    if (sizeMissing) {
+      setProblem(GOWN_TILE_SIZE_PROBLEM);
+      toast.error(GOWN_TILE_SIZE_PROBLEM);
+      return;
+    }
     setBusy('Saving…');
     setProblem(null);
     const r = await gownAction({
@@ -215,6 +227,7 @@ function FabricSheet({ stock, start, onClose, onSaved }: { stock: Stock; start: 
         tune: d.tune,
         thumbKey: d.thumbKey,
         tileKey: d.patterned ? d.tileKey : null,
+        tileCm: d.patterned && d.tileKey ? d.tileCm : null,
         active: d.active,
       },
     });
@@ -261,6 +274,33 @@ function FabricSheet({ stock, start, onClose, onSaved }: { stock: Stock; start: 
             data="gown-fabric-price"
           />
           <SwitchRow name="Patterned (keeps a repeat tile)" on={d.patterned} onChange={(on) => set({ patterned: on })} data="gown-fabric-patterned" />
+          {d.patterned ? (
+            <ChosenRow
+              name="Size of the photo"
+              value={sizeKey ?? ''}
+              options={GOWN_TILE_SIZES.map((s) => ({ key: s.key, label: s.label }))}
+              onPick={(k) => {
+                const pick = GOWN_TILE_SIZES.find((s) => s.key === k);
+                setCustomSize(k === 'custom');
+                set({ tileCm: pick?.cm ?? (k === 'custom' ? (sizeKey === 'custom' ? d.tileCm : null) : null) });
+              }}
+              note="How much cloth the photo's square covers, edge to edge. The mannequin wears the pattern at this size."
+              problem={sizeMissing ? 'Choose a size so brides see the pattern at its true scale.' : undefined}
+              dataAttr="data-gown-fabric-tile-size"
+            />
+          ) : null}
+          {d.patterned && sizeKey === 'custom' ? (
+            <TypedRow
+              name="Width in cm"
+              value={d.tileCm == null ? '' : String(d.tileCm)}
+              empty={`${GOWN_TILE_CM.customMin} to ${GOWN_TILE_CM.max}`}
+              onKeep={(v) => {
+                const n = Number(v.replace(',', '.'));
+                set({ tileCm: Number.isFinite(n) && n >= GOWN_TILE_CM.customMin ? gownTileCm(n) : null });
+              }}
+              data="gown-fabric-tile-cm"
+            />
+          ) : null}
           <SwitchRow name="Show to brides" on={d.active} onChange={(on) => set({ active: on })} data="gown-fabric-active" />
         </FormRows>
 
@@ -345,9 +385,21 @@ const LOOK_CHOICES = [
 
 function LookList({ stock, reload }: { stock: Stock; reload?: () => void }) {
   const [editing, setEditing] = useState<LookDraft | null>(null);
+  // 👗 B1 (drawing gown_maker_way_in_2026-12-03): Share a design — one of these looks as a QR (Shortlist or Booked).
+  const [sharing, setSharing] = useState(false);
   const fresh = (): LookDraft => ({ id: null, name: '', photoKey: null, photoUrl: null, config: { ...(startingGownConfig() as unknown as LookConfig) }, active: true });
   return (
     <div className="space-y-3" data-gown-stock="looks">
+      <p className="text-sn-md text-ink/75">Looks brides start from, and designs you share.</p>
+      {stock.locked ? null : <ActionButton tone="brand" main icon={Share} label="Share a design" onClick={() => setSharing(true)} className="w-full" data-gown-share-open="" />}
+      <GownShareSheet
+        open={sharing}
+        onClose={() => setSharing(false)}
+        onDesignLook={() => {
+          setSharing(false);
+          setEditing(fresh());
+        }}
+      />
       {stock.looks.length ? (
         <ul className="space-y-2">
           {stock.looks.map((l) => (

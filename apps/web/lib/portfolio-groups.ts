@@ -16,8 +16,12 @@
  */
 import { formatCount } from './format-number';
 
-/** How many photos an opened album draws before its "+N" tile (the panel is the whole body: 8 rows of 3). */
-export const ALBUM_OPEN_MAX = 24;
+/**
+ * How many photos an opened album draws — EVERY ONE since 3 Dec 2026 (owner, long-press select answer 8: the album is
+ * drawn on the Memories grid and each picture loads as it scrolls in; the "+N" tile is gone). Kept by name so every
+ * caller and map entry that reads it still does; it no longer caps anything.
+ */
+export const ALBUM_OPEN_MAX = Number.POSITIVE_INFINITY;
 
 export type PortfolioAlbum = {
   /** Stable within its group (event id · service id · part). */
@@ -25,9 +29,9 @@ export type PortfolioAlbum = {
   title: string;
   /** "Sun 8 Nov · 180 photos" · "24 photos". */
   line: string;
-  /** Display URLs, newest first, at most `ALBUM_OPEN_MAX`. */
+  /** Display URLs, newest first — every one that could be signed (`ALBUM_OPEN_MAX` no longer caps). */
   urls: string[];
-  /** How many the album holds (the "+N" tile counts the rest). */
+  /** How many the album holds (an unsigned photo still counts). */
   total: number;
   /** Where the whole album lives, when it has its own screen (an event's album page). */
   href: string | null;

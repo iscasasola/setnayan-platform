@@ -98,7 +98,8 @@ test('track record, Today, finalize and the QR landing never turn a failure into
   assert.doesNotMatch(tr, /Set up your supplier profile first/);
   assert.match(tr, /<ToolFail/);
   const today = src('app/vendor-dashboard/page.tsx');
-  assert.match(today, /<ErrorState\s+title="This page is temporarily unavailable\."/);
+  // Five tabs (owner 1 Dec 2026): the failed Today says "Couldn’t read your list" inside the one frame, with Try again.
+  assert.match(today, /<ErrorState\s+title="Couldn’t read your list"/);
   assert.match(today, /label="Try again" href="\/vendor-dashboard"/);
   assert.match(src('app/vendor/claim/[token]/finalize/page.tsx'), /if \(!countError && \(count \?\? 0\) === 0\)/);
   const invite = src('app/vendor-invite/[slug]/page.tsx');

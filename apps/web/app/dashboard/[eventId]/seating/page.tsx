@@ -1,5 +1,5 @@
 import { Suspense } from 'react';
-import { readNoSeatGuestIds } from '@/lib/guest-chapter-invites';
+import { readSeatPlanChapter } from '@/lib/guest-chapter-invites';
 import { ReadRefusedNotice } from '@/app/dashboard/[eventId]/_components/read-refused-notice';
 import { spreadForDisplay } from '@/lib/table-order';
 import { seatPlacedBy } from '@/lib/seat-why';
@@ -43,7 +43,7 @@ import { seatShortName } from '@/lib/seat-list-drop';
 import { seatPlanDryRun } from '@/lib/seat-plan-dry-run';
 import { dryRunView, stillUnseated, type DryRunView } from '@/lib/seat-plan-api';
 import { tableDisplayNames } from '@/lib/table-auto-name';
-import { PASSED_AWAY, REPRESENTED_BY, REQUEST_ENTRY_SOURCE, SIDE_ORDER, computeGuestStats, countsTowardEvent, headcountForBasis } from '@/lib/guests';
+import { PASSED_AWAY, REPRESENTED_BY, REQUEST_ENTRY_SOURCE, SIDE_ORDER, computeGuestStats, countsTowardEvent, guestRoleLabel, headcountForBasis } from '@/lib/guests';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { peopleLabels } from '@/lib/details-your-event';
 import type { SeatingDetailsShell, SeatingGuest, SeatingGroup } from './_components/seating-editor';
@@ -187,7 +187,7 @@ export default async function SeatingPage({ params, searchParams }: Props) {
   const signs = signsRead.rows;
   /* 🪑 SEATS FOLLOW THE INVITATION (owner 2026-11-02): a guest taken off every seated chapter ("after party only") is
      not offered a seat. That read refused → everyone is offered, as before (the arranging actions stop instead). */
-  const noSeat = await readNoSeatGuestIds(supabase, eventId);
+  const { noSeat, chapter: seatChapter } = await readSeatPlanChapter(supabase, eventId);
   const guests = noSeat && noSeat.size > 0 ? guestsRead.rows.filter((g) => !noSeat.has(g.guest_id)) : guestsRead.rows;
   if (avatarCount.error) logQueryError('SeatingPage.avatars', avatarCount.error, { event_id: eventId }, 'graceful_degrade');
   const eventFacts = eventRow.data as { slug?: string | null; timezone?: string | null } | null;
@@ -261,6 +261,9 @@ export default async function SeatingPage({ params, searchParams }: Props) {
       seat_placed_by: seatPlacedBy(seat?.placed_by),
       seat_placed_at: seat?.placed_at ?? null,
       role: g.role,
+      // 🪑 People step: the role in this couple's own words (`guestRoleLabel`), built here so the editor's chunk never
+      // imports the role-word modules (the bundle note in lib/role-seating-labels.ts).
+      role_label: guestRoleLabel(g.role, roleNames),
       group_category: g.group_category,
       meal_preference: g.meal_preference,
       dietary_restrictions: g.dietary_restrictions,
@@ -404,6 +407,7 @@ export default async function SeatingPage({ params, searchParams }: Props) {
       dryRun={{ first: dryRun }}
       initialView={initialView}
       details={details}
+      seatChapter={seatChapter}
       me={{
         id: user.id,
         name:

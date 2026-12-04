@@ -8,6 +8,8 @@ import type { EntrancePos } from '@/lib/indoor-blueprint';
 import { DoorPass, type DoorPassData } from './door-pass';
 import { Lace, RoomPlaceholder } from './seat-frame';
 import { SeatBackLink } from './seat-back-link';
+import { YourSeatRoom } from './your-seat-room';
+import type { YourSeatRoomShape } from '@/lib/your-seat-room';
 
 /**
  * Section A of the prototype — a guest the page already KNOWS (their account is
@@ -55,6 +57,10 @@ export type YourSeatProps = {
   seatView?: GuestSeatView;
   /** 🏪 The booked suppliers' booths on the map (`readGuestBooths`); a tap opens the supplier's card. */
   booths?: readonly Lab3DBooth[];
+  /** 🧊 The room's real shape, for the map the 3D room grows out of (`roomShapeOf`); null = the plain map. */
+  roomShape?: YourSeatRoomShape | null;
+  /** 🧊 Where the page asks for the 3D room (`venueSceneUrl`) — present exactly when the event has one. */
+  sceneUrl?: string | null;
 };
 
 export function YourSeat(props: YourSeatProps) {
@@ -95,13 +101,31 @@ function WalkMain({ href, table }: { href: string; table: string }) {
   );
 }
 
-/** The seat's picture, the couple's way (`seatViewParts`): the map (with the 3D link beside it, or not), or the walk. */
+/** 🧊 Both (the couple's default) with a 3D room: the map grows into the room in place — the 2D | 3D switch, no link. */
+function growsInPlace(p: YourSeatProps): boolean {
+  return seatViewParts(p.seatView ?? 'both', Boolean(p.venueHref)).walk === 'link' && Boolean(p.sceneUrl);
+}
+
+/** The seat's picture, the couple's way (`seatViewParts`): the map that grows into the room, the map alone, or the walk. */
 function SeatPicture(p: Seated) {
   const parts = seatViewParts(p.seatView ?? 'both', Boolean(p.venueHref));
   if (!parts.map && p.venueHref) return <WalkMain href={p.venueHref} table={p.table.table_label} />;
+  if (growsInPlace(p) && p.sceneUrl) {
+    return (
+      <YourSeatRoom
+        tables={p.tables}
+        entrance={p.entrance}
+        targetTableId={p.table.table_id}
+        booths={p.booths ?? []}
+        room={p.roomShape ?? null}
+        sceneUrl={p.sceneUrl}
+      />
+    );
+  }
   return <GuestSeatMap look="theme" tables={p.tables} entrance={p.entrance} targetTableId={p.table.table_id} booths={p.booths ?? []} />;
 }
 function walkLinkOf(p: YourSeatProps): string | null {
+  if (growsInPlace(p)) return null; // the switch over the map is the way into 3D now
   return seatViewParts(p.seatView ?? 'both', Boolean(p.venueHref)).walk === 'link' ? p.venueHref : null;
 }
 

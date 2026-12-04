@@ -37,29 +37,14 @@
  * a fit-frame transform (like the 2D editor's) is the documented follow-up.
  */
 
-import { lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { OrbitControls, Grid } from '@react-three/drei';
 import * as THREE from 'three';
 import { usePrefersReducedMotion } from '@/lib/use-responsive';
 import { guestsViewHref } from '@/lib/guests-views';
-import {
-  GLIDE_FLAT,
-  GLIDE_IN,
-  GLIDE_IN_TOTAL_MS,
-  GLIDE_OUT,
-  SEAT_GLIDE_EVENT,
-  SEAT_GLIDE_LANDED_EVENT,
-  glideEase,
-  layerTiming,
-  outCameraMs,
-  seatGlide,
-  shortestTurn,
-  takeSeatGlide,
-  topViewDistance,
-  type GlideLayer,
-} from '@/lib/seat-plan-glide';
+import { Rise, RoomGlide } from '@/app/_components/plan3d/room-glide';
 import {
   Figure,
   SitController,
@@ -1429,7 +1414,7 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
         ) : (
           <CameraRig mode={mode} room={room} onBusy={setCamBusy} reduced={reduced} glidingRef={glidingRef} />
         )}
-        <RoomGlide mode={mode} room={room} reduced={reduced} glidingRef={glidingRef} />
+        <RoomGlide room={room} reduced={reduced} glidingRef={glidingRef} rest={(aspect) => restCameraPosition(mode, room, aspect)} />
         <OrbitControls
           makeDefault
           enabled={!camBusy && !walking}
@@ -1629,27 +1614,6 @@ function LabBoothHitTarget({
 /* ------------------------- 2D ↔ 3D glide (owner 4 Dec) ------------------------- */
 
 /** Every rising group, by layer. `RoomGlide` sets their height each frame while it runs — no per-group frame loop. */
-const RISE_GROUPS: [Set<THREE.Group>, Set<THREE.Group>, Set<THREE.Group>, Set<THREE.Group>] = [new Set(), new Set(), new Set(), new Set()];
-function applyRise(layer: GlideLayer, g: THREE.Group) {
-  const h = seatGlide.heights[layer];
-  g.scale.y = h >= 1 ? 1 : Math.max(GLIDE_FLAT, h);
-}
-/** One layer of the room that rises on the way into 3D and sinks on the way out (`lib/seat-plan-glide.ts`). */
-function Rise({ layer, children }: { layer: GlideLayer; children: ReactNode }) {
-  const ref = useRef<THREE.Group>(null);
-  useLayoutEffect(() => {
-    const g = ref.current;
-    if (!g) return;
-    applyRise(layer, g); // a part that mounts mid-glide starts at the height its layer has reached
-    const set = RISE_GROUPS[layer];
-    set.add(g);
-    return () => {
-      set.delete(g);
-    };
-  }, [layer]);
-  return <group ref={ref}>{children}</group>;
-}
-
 /** 📐 The room view's tilt from straight down (owner, 4 Dec: "Yes, steeper angle"), the approved drawing's overview
  *  (~41°). It was ~9°, so the room rising out of the floor on the 2D → 3D glide barely showed. 3D is for looking — the
  *  2D plan places things — so the old near-top-down "precise placement" angle no longer earns its place. */
@@ -1665,203 +1629,6 @@ function restCameraPosition(mode: 'build' | 'play', room: { w: number; d: number
     (room.w / 2 + 0.6) / Math.tan(halfW) + (room.d / 2) * Math.sin(ROOM_VIEW_TILT),
   );
   return new THREE.Vector3(0, 0.5 + dist * Math.cos(ROOM_VIEW_TILT), dist * Math.sin(ROOM_VIEW_TILT));
-}
-
-type GlidePose = { az: number; pol: number; dist: number; target: THREE.Vector3 };
-function poseOf(position: THREE.Vector3, target: THREE.Vector3): GlidePose {
-  const rel = position.clone().sub(target);
-  const dist = Math.max(1e-3, rel.length());
-  return { az: Math.atan2(rel.x, rel.z), pol: Math.acos(Math.min(1, Math.max(-1, rel.y / dist))), dist, target: target.clone() };
-}
-
-/**
- * RoomGlide — drives the seat plan's 2D ↔ 3D switch as one glide through the shared top view (owner-approved drawing,
- * 4 Dec 2026; timings in `lib/seat-plan-glide.ts`). It moves the camera, the four rise layers, the 3D layer's opacity
- * over the 2D plan, and the backdrop (the page's cream at the top view, the room's dark at rest). The editor asks with
- * `requestSeatGlide`; a glide back to 2D tells it when it has landed. A new ask mid-glide starts from where it is.
- */
-function RoomGlide({
-  mode,
-  room,
-  reduced,
-  glidingRef,
-}: {
-  mode: 'build' | 'play';
-  room: { w: number; d: number };
-  reduced: boolean;
-  glidingRef: { current: boolean };
-}) {
-  const { camera, size, scene, gl, invalidate } = useThree();
-  const controls = useThree((st) => st.controls) as unknown as { target: THREE.Vector3; enabled: boolean } | null;
-  const run = useRef<{
-    dir: 'in' | 'out';
-    t0: number;
-    from: GlidePose;
-    to: GlidePose;
-    turn: number;
-    heights: number[];
-    fadeFrom: number;
-    bgFrom: THREE.Color;
-    camMs: number;
-  } | null>(null);
-  const dark = useRef<THREE.Color | null>(null);
-  const live = useRef({ mode, room, reduced, size, controls });
-  live.current = { mode, room, reduced, size, controls };
-
-  const wrapper = useCallback(() => gl.domElement.closest('[data-seat-plan-3d]') as HTMLElement | null, [gl]);
-  const cream = useCallback(() => {
-    const w = wrapper();
-    const c = new THREE.Color(1, 1, 1); // only until the 3D layer's own cream (bg-cream) is read below
-    if (w) {
-      const [r, gr, b] = (getComputedStyle(w).backgroundColor.match(/\d+(\.\d+)?/g) ?? []).map(Number);
-      if (r !== undefined && gr !== undefined && b !== undefined) c.setRGB(r / 255, gr / 255, b / 255, THREE.SRGBColorSpace);
-    }
-    return c;
-  }, [wrapper]);
-  const backdrop = useCallback(() => (scene.background instanceof THREE.Color ? scene.background : null), [scene]);
-  /* 📐 The top view lands ON the 2D plan's room box, measured on screen (owner walk, 4 Dec: a fitted guess drew the room
-     ~25 % bigger than the plan, so the cross-fade jumped). Its width gives the scale, its centre the offset — so the
-     2D plan's own zoom and pan are matched too. With no box on screen, the room is fitted to the canvas. */
-  const topPose = useCallback((): GlidePose => {
-    const { room: r, size: sz } = live.current;
-    const fov = (camera as THREE.PerspectiveCamera).fov ?? 42;
-    const tanHalf = Math.tan((fov * Math.PI) / 360);
-    const w = wrapper();
-    const box = (w?.parentElement ?? document).querySelector('[data-seat-room-wall]');
-    const c = gl.domElement.getBoundingClientRect();
-    if (box && c.height > 0) {
-      const b = box.getBoundingClientRect();
-      const px = b.width / r.w;
-      if (px > 0.5 && b.height > 0) {
-        const dx = b.left + b.width / 2 - (c.left + c.width / 2);
-        const dy = b.top + b.height / 2 - (c.top + c.height / 2);
-        return { az: 0, pol: 0, dist: c.height / 2 / px / tanHalf, target: new THREE.Vector3(-dx / px, 0, -dy / px) };
-      }
-    }
-    return { az: 0, pol: 0, dist: topViewDistance(r, sz.width, sz.height, fov), target: new THREE.Vector3(0, 0, 0) };
-  }, [camera, gl, wrapper]);
-
-  const start = useCallback(
-    (ask: { dir: 'in' | 'out'; fresh: boolean }) => {
-      const { mode: m, room: r, reduced: red, controls: ctl } = live.current;
-      const w = wrapper();
-      const bg = backdrop();
-      if (bg && !run.current) dark.current = bg.clone(); // the room's own backdrop (Build or Play), read at rest
-      const top = topPose();
-      const sz = live.current.size;
-      const rest = poseOf(restCameraPosition(m, r, sz.width / Math.max(1, sz.height)), new THREE.Vector3(0, 0.5, 0));
-      if (red) {
-        // Reduced motion: a cut, both ways.
-        run.current = null;
-        glidingRef.current = false;
-        seatGlide.heights = [1, 1, 1, 1];
-        RISE_GROUPS.forEach((set, i) => set.forEach((g) => applyRise(i as GlideLayer, g)));
-        if (w) w.style.opacity = '';
-        if (ask.dir === 'out') window.dispatchEvent(new CustomEvent(SEAT_GLIDE_LANDED_EVENT));
-        return;
-      }
-      const fresh = ask.dir === 'in' && ask.fresh;
-      if (fresh) seatGlide.heights = [GLIDE_FLAT, GLIDE_FLAT, GLIDE_FLAT, GLIDE_FLAT];
-      const from = fresh ? top : poseOf(camera.position, ctl?.target ?? new THREE.Vector3(0, 0.5, 0));
-      const to = ask.dir === 'in' ? rest : top;
-      const turn = shortestTurn(to.az - from.az);
-      const fadeFrom = w ? (w.style.opacity === '' ? 1 : Number(w.style.opacity)) : 1;
-      if (ctl) ctl.enabled = false;
-      run.current = {
-        dir: ask.dir,
-        t0: performance.now(),
-        from,
-        to,
-        turn,
-        heights: [...seatGlide.heights],
-        fadeFrom: Number.isFinite(fadeFrom) ? fadeFrom : 1,
-        bgFrom: fresh ? cream() : (bg?.clone() ?? cream()),
-        camMs: ask.dir === 'in' ? GLIDE_IN.cameraMs : outCameraMs(Math.abs(from.az) > 0.02),
-      };
-      glidingRef.current = true;
-      invalidate();
-    },
-    [camera, wrapper, backdrop, cream, topPose, glidingRef, invalidate],
-  );
-
-  useLayoutEffect(() => {
-    const first = takeSeatGlide();
-    if (first) start(first);
-    const onAsk = () => {
-      const ask = takeSeatGlide();
-      if (ask) start(ask);
-    };
-    window.addEventListener(SEAT_GLIDE_EVENT, onAsk);
-    return () => {
-      window.removeEventListener(SEAT_GLIDE_EVENT, onAsk);
-      glidingRef.current = false;
-      seatGlide.heights = [1, 1, 1, 1];
-    };
-  }, [start, glidingRef]);
-
-  useFrame(() => {
-    const g = run.current;
-    if (!g) return;
-    const t = performance.now() - g.t0;
-    // On the way back the 2D plan re-reads and may settle a frame later: keep aiming at where its room box is now.
-    if (g.dir === 'out') g.to = topPose();
-    const p = glideEase(Math.min(1, t / g.camMs));
-    // Camera: one spherical path around a moving target; the turn takes the shortest way round.
-    const az = g.from.az + g.turn * p;
-    const pol = g.from.pol + (g.to.pol - g.from.pol) * p;
-    const dist = g.from.dist + (g.to.dist - g.from.dist) * p;
-    const tgt = g.from.target.clone().lerp(g.to.target, p);
-    const sp = Math.sin(pol);
-    camera.position.set(tgt.x + dist * sp * Math.sin(az), tgt.y + dist * Math.cos(pol), tgt.z + dist * sp * Math.cos(az));
-    camera.up.set(-Math.sin(az), 0, -Math.cos(az)); // north stays up, even looking straight down
-    camera.lookAt(tgt);
-    // Layers.
-    for (let i = 0; i < 4; i++) {
-      const { delayMs, durMs } = layerTiming(g.dir, i as GlideLayer);
-      const k = glideEase((t - delayMs) / durMs);
-      const goal = g.dir === 'in' ? 1 : GLIDE_FLAT;
-      const h0 = g.heights[i] ?? 1;
-      seatGlide.heights[i] = h0 + (goal - h0) * k;
-    }
-    RISE_GROUPS.forEach((set, i) => set.forEach((grp) => applyRise(i as GlideLayer, grp)));
-    // The 3D layer over the 2D plan, and the backdrop.
-    const w = wrapper();
-    const bg = backdrop();
-    if (g.dir === 'in') {
-      const f = glideEase(t / GLIDE_IN.fadeMs);
-      if (w) w.style.opacity = String(g.fadeFrom + (1 - g.fadeFrom) * f);
-      if (bg && dark.current) bg.copy(g.bgFrom).lerp(dark.current, p);
-    } else {
-      const f = glideEase((t - (g.camMs - GLIDE_OUT.fadeLeadMs)) / GLIDE_OUT.fadeMs);
-      if (w) w.style.opacity = String(g.fadeFrom * (1 - f));
-      if (bg) bg.copy(g.bgFrom).lerp(cream(), p);
-    }
-    if (scene.fog && bg) scene.fog.color.copy(bg);
-    invalidate();
-
-    if (g.dir === 'in' && t >= GLIDE_IN_TOTAL_MS) {
-      run.current = null;
-      glidingRef.current = false;
-      seatGlide.heights = [1, 1, 1, 1];
-      RISE_GROUPS.forEach((set, i) => set.forEach((grp) => applyRise(i as GlideLayer, grp)));
-      if (w) w.style.opacity = '';
-      if (bg && dark.current) bg.copy(dark.current);
-      if (scene.fog && dark.current) scene.fog.color.copy(dark.current);
-      camera.up.set(0, 1, 0);
-      camera.lookAt(g.to.target);
-      const ctl = live.current.controls;
-      if (ctl) {
-        ctl.target.copy(g.to.target);
-        ctl.enabled = true; // drei's OrbitControls picks the new target up on its next frame
-      }
-    } else if (g.dir === 'out' && t >= g.camMs + GLIDE_OUT.doneAfterMs) {
-      run.current = null;
-      glidingRef.current = false;
-      if (w) w.style.opacity = '0';
-      window.dispatchEvent(new CustomEvent(SEAT_GLIDE_LANDED_EVENT));
-    }
-  });
-  return null;
 }
 
 /* --------------------------- Sims build camera --------------------------- */

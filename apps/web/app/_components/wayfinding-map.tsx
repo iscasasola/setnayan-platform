@@ -59,12 +59,18 @@ type Props = {
   booths?: readonly WayBooth[];
   /** A booth tapped — its supplier card. Absent = the booths are drawn, not pressable. */
   onBooth?: (boothId: string) => void;
+  /**
+   * 🧊 The room in its real shape (owner-approved drawing "Your seat, 2D and 3D", 4 Dec 2026): the box takes the venue's
+   * proportions and the stage sits where it really is, so the guest's 3D room — which uses the same 0–100 grid over the
+   * same metres — grows out of this exact picture. Absent = the 4:3 box with the stage pinned at the top, as before.
+   */
+  room?: { w: number; d: number; stage: { xPct: number; yPct: number; wPct: number; hPct: number } };
 };
 
 /** A booth on the map: where it stands and what it is called — nothing else reaches this component. */
 export type WayBooth = { id: string; label: string; x: number; y: number };
 
-export function WayfindingMap({ tables, entrance, targetTableId, look = 'plain', faint = false, booths = [], onBooth }: Props) {
+export function WayfindingMap({ tables, entrance, targetTableId, look = 'plain', faint = false, booths = [], onBooth, room }: Props) {
   const themed = look === 'theme';
   const positioned = useMemo(
     () =>
@@ -103,18 +109,35 @@ export function WayfindingMap({ tables, entrance, targetTableId, look = 'plain',
 
   return (
     <div
+      data-your-seat-room={room ? '' : undefined}
       className={
-        themed
-          ? 'relative aspect-[4/3] w-full overflow-hidden rounded-[var(--hub-radius,1rem)] border border-ink/25 bg-cream/60'
-          : 'relative aspect-[4/3] w-full overflow-hidden rounded-2xl border border-ink/15 bg-cream'
+        (themed
+          ? 'relative w-full overflow-hidden rounded-[var(--hub-radius,1rem)] border border-ink/25 bg-cream/60'
+          : 'relative w-full overflow-hidden rounded-2xl border border-ink/15 bg-cream') + (room ? '' : ' aspect-[4/3]')
       }
       style={{
+        ...(room ? { aspectRatio: `${room.w} / ${room.d}` } : {}),
         backgroundImage:
           'radial-gradient(circle at 1px 1px, rgba(26,26,26,0.06) 1px, transparent 0)',
         backgroundSize: '24px 24px',
       }}
     >
-      {/* Stage / head — pinned at the top, matching the editor's StageBanner. */}
+      {/* Stage / head — pinned at the top, matching the editor's StageBanner; or, in the room's real shape, where it is. */}
+      {room ? (
+        <div
+          aria-hidden
+          data-your-seat-stage=""
+          className="absolute flex items-center justify-center rounded-[var(--hub-radius,0.375rem)] border border-dashed border-ink/40 bg-ink/[0.06] text-xs uppercase tracking-[0.22em] text-ink/75"
+          style={{
+            left: `${room.stage.xPct - room.stage.wPct / 2}%`,
+            top: `${room.stage.yPct - room.stage.hPct / 2}%`,
+            width: `${room.stage.wPct}%`,
+            height: `${room.stage.hPct}%`,
+          }}
+        >
+          Stage
+        </div>
+      ) : (
       <div
         aria-hidden
         className={
@@ -125,6 +148,7 @@ export function WayfindingMap({ tables, entrance, targetTableId, look = 'plain',
       >
         {themed ? 'Stage' : 'Stage / Head'}
       </div>
+      )}
 
       {/* Path overlay — a full-canvas SVG in the 0–100 coordinate space so the
           polyline lines up exactly with the percentage-positioned table

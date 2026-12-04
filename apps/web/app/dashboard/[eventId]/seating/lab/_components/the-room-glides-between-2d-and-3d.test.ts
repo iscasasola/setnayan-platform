@@ -31,6 +31,10 @@ import {
 } from '@/lib/seat-plan-glide';
 
 const LAB = stripComments(readFileSync(join(__dirname, 'seating-lab-3d.tsx'), 'utf8'));
+// 🧩 The glide itself is shared with the guest's Your seat (`app/_components/plan3d/room-glide.tsx`, 4 Dec).
+const GLIDE = stripComments(
+  readFileSync(join(__dirname, '..', '..', '..', '..', '..', '_components', 'plan3d', 'room-glide.tsx'), 'utf8'),
+);
 const ED = stripComments(readFileSync(join(__dirname, '..', '..', '_components', 'seating-editor.tsx'), 'utf8'));
 
 test('1 · the approved ×4 pace, slow in and slow out, layers in order', () => {
@@ -55,11 +59,17 @@ test('2 · the room rises in four layers', () => {
   assert.match(LAB, /<Rise layer=\{0\}>\s*<RoomShell/, 'the room shell does not rise first');
   assert.match(LAB, /<Rise layer=\{2\}>\s*\{carmina \? null : \(\s*<InstancedChairs/, 'the chairs are not their own layer');
   assert.match(LAB, /<Rise layer=\{3\}>\s*<InstancedSeatedCrowd/, 'the seated guests are not the last layer');
-  assert.match(LAB, /<RoomGlide mode=\{mode\} room=\{room\} reduced=\{reduced\} glidingRef=\{glidingRef\} \/>/);
+  assert.match(
+    LAB,
+    /<RoomGlide room=\{room\} reduced=\{reduced\} glidingRef=\{glidingRef\} rest=\{\(aspect\) => restCameraPosition\(mode, room, aspect\)\} \/>/,
+    'the seat plan no longer glides, or no longer lands on its own room view',
+  );
+  assert.match(LAB, /import \{ Rise, RoomGlide \} from '@\/app\/_components\/plan3d\/room-glide';/, 'a second copy of the glide');
   assert.match(LAB, /if \(!easing\.current \|\| glidingRef\.current\) return;/, 'the camera rig fights the glide');
   // 📐 Owner walk, 4 Dec: the fitted guess landed ~25 % bigger than the plan. The top view is measured off the 2D room box.
-  assert.match(LAB, /querySelector\('\[data-seat-room-wall\]'\)/, 'the top view no longer lands on the 2D plan’s room box');
-  assert.match(LAB, /if \(g\.dir === 'out'\) g\.to = topPose\(\);/, 'the way back no longer re-aims at the plan as it settles');
+  assert.match(GLIDE, /roomBox = '\[data-seat-room-wall\]'/, 'the seat plan’s top view no longer lands on the 2D plan’s room box');
+  assert.match(GLIDE, /querySelector\(roomBox\)/, 'the top view is no longer measured off the 2D picture');
+  assert.match(GLIDE, /if \(g\.dir === 'out'\) g\.to = topPose\(\);/, 'the way back no longer re-aims at the plan as it settles');
   // 📐 Owner, 4 Dec: "Yes, steeper angle" — the room view rests at the drawing's ~41° overview, so the rise shows.
   assert.match(LAB, /const ROOM_VIEW_TILT = 0\.72;/, 'the room view is no longer the approved steeper angle');
   assert.match(LAB, /maxPolarAngle=\{mode === 'build' \? ROOM_VIEW_TILT \+ 0\.2 :/, 'the orbit clamps below the room view');
@@ -78,6 +88,6 @@ test('3 · the editor asks for the glide both ways and waits for it to land', ()
 
 test('4 · reduced motion is a cut', () => {
   assert.match(ED, /prefers-reduced-motion: reduce/);
-  const glide = LAB.slice(LAB.indexOf('function RoomGlide('), LAB.indexOf('function CameraRig('));
+  const glide = GLIDE.slice(GLIDE.indexOf('export function RoomGlide('));
   assert.match(glide, /if \(red\) \{[\s\S]*?seatGlide\.heights = \[1, 1, 1, 1\];[\s\S]*?SEAT_GLIDE_LANDED_EVENT/);
 });

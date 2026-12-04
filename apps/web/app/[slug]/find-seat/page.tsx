@@ -49,6 +49,7 @@ import { logQueryError } from '@/lib/supabase/error-detect';
 import { companionNames, type CompanionSeatRow } from '@/lib/extra-seats';
 import { linkedProfileNamesForEvent } from '@/lib/linked-profile-names';
 import { wearProfileNames } from '@/lib/formal-name';
+import { roomShapeOf, venueSceneUrl, type YourSeatRoomShape } from '@/lib/your-seat-room';
 
 export const metadata = { title: 'Find your seat' };
 
@@ -149,15 +150,19 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
   /* 🪑 How the couple chose guests see their seat (owner 2026-11-01) and 🏪 the booked suppliers' booths — both read only
      once the seat gate opened the room, like the tables. An unread choice is today's (Both); an unread booth list draws
      no booths — neither ever hides the seat itself. */
+  // 🧊 The room's real shape and stage — the map draws it so the 3D room grows out of the same picture (owner, 4 Dec).
+  let roomShape: YourSeatRoomShape | null = null;
+  const SEAT_VIEW_AND_ROOM = 'guest_seat_view, venue_width_m, venue_length_m, stage_x, stage_y, stage_w, stage_h';
   let seatView: GuestSeatView = 'both';
   let booths: Lab3DBooth[] = [];
   if (published) {
     const [viewRow, boothRows] = await Promise.all([
-      admin.from('event_floor_plan').select('guest_seat_view').eq('event_id', event.event_id).maybeSingle(),
+      admin.from('event_floor_plan').select(SEAT_VIEW_AND_ROOM).eq('event_id', event.event_id).maybeSingle(),
       readGuestBooths(admin, event.event_id).catch(() => [] as Lab3DBooth[]),
     ]);
     if (viewRow.error) console.error('[supabase-error] find-seat: event_floor_plan.guest_seat_view (showing Both)', viewRow.error);
     seatView = parseGuestSeatView((viewRow.data as { guest_seat_view?: unknown } | null)?.guest_seat_view);
+    roomShape = roomShapeOf(viewRow.data as Record<string, unknown> | null);
     booths = boothRows;
   }
 
@@ -236,6 +241,8 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
     pabuyaViewerAllowed: true,
   });
   const venueHref = roomLinks.find((l) => l.key === 'venue')?.href ?? null;
+  // 🧊 The same room /venue draws, asked by the page when the guest taps 3D (the endpoint /venue already polls).
+  const sceneUrl = venueHref ? venueSceneUrl(slug, guestToken) : null;
 
   const tableId = (assignment?.table_id as string | null) ?? null;
   const mode = findSeatMode({ viewer: viewerKind, published, tableId });
@@ -372,6 +379,8 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
           pass={pass}
           seatView={seatView}
           booths={booths}
+          roomShape={roomShape}
+          sceneUrl={sceneUrl}
         />
       ) : (
         <NotPostedYet slug={slug} backHref={backHref} eventDate={event.event_date as string | null} />

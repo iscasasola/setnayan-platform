@@ -191,6 +191,8 @@ const ANCHOR_HOME: Record<string, string | string[]> = {
   'mood-board-palette': ['app/dashboard/[eventId]/studio/mood-board/_components/mood-board-editor.tsx', 'app/dashboard/[eventId]/studio/mood-board/_components/mood-board-studio.tsx'],
   'mood-board-reception': ['app/dashboard/[eventId]/studio/mood-board/_components/mood-board-editor.tsx', 'app/dashboard/[eventId]/studio/mood-board/_components/mood-board-studio.tsx'],
   'mood-board-share': 'app/dashboard/[eventId]/studio/mood-board/_components/mood-board-editor.tsx',
+  /* 🧊 3 Dec 2026 ("TODAY, PLANNED SIMPLY"): the band's five-fact panel. */
+  'home-glance': 'app/dashboard/[eventId]/_components/home-cover-band.tsx',
   'home-today': 'app/dashboard/[eventId]/_components/home-parts.tsx',
   'home-faces': 'app/dashboard/[eventId]/_components/home-control-row.tsx',
   'home-services': 'app/dashboard/[eventId]/_components/home-first-screen.tsx',

@@ -37,6 +37,8 @@ import {
   stdSealedScope,
   vendorIdentityUploadScope,
   vendorLogoScope,
+  vendorPhotoCleanCopyScope,
+  vendorPortfolioPhotoScope,
   vendorVerificationRecordScope,
   type CleanupScope,
 } from './cleanup-delete-scope';
@@ -197,6 +199,39 @@ test('the remaining scopes each admit their own writer’s shape and nothing nex
       assert.equal(refBelongsToRow(attack, scope), false, `${scope.label} admitted ${attack}`);
     }
   }
+});
+
+test('🗑 Portfolio Delete for good: the shop’s page and card photos and its clean copies — never its logo, forms or papers', () => {
+  const photo = vendorPortfolioPhotoScope(VENDOR);
+  for (const own of [
+    `r2://setnayan-media/vendors/${VENDOR}/portfolio/1-a.jpg`,
+    `r2://setnayan-media/vendors/${VENDOR}/portfolio/from-album/ev-a.jpg`,
+    `r2://setnayan-media/vendors/${VENDOR}/services/showcase/1-b.jpg`,
+  ]) {
+    assert.equal(refBelongsToRow(own, photo), true, `the Portfolio scope refused its own ${own}`);
+  }
+  for (const foreign of [
+    `r2://setnayan-media/vendors/${VENDOR}/logo/l.png`,
+    `r2://setnayan-media/vendors/${VENDOR}/forms/f.jpg`,
+    `r2://setnayan-vendor-verification/vendors/${VENDOR}/verification/dti.pdf`,
+    `r2://setnayan-media/vendors/${VICTIM_VENDOR}/portfolio/1-a.jpg`,
+    `r2://setnayan-media/vendors/${VENDOR}/portfolio-x/1-a.jpg`,
+    ...ATTACKS,
+  ]) {
+    assert.equal(refBelongsToRow(foreign, photo), false, `the Portfolio scope admitted ${foreign}`);
+  }
+  const clean = vendorPhotoCleanCopyScope(VENDOR);
+  assert.equal(refBelongsToRow(`r2://setnayan-vendor-verification/vendor-originals/${VENDOR}/1-a.jpg`, clean), true);
+  for (const foreign of [
+    `r2://setnayan-vendor-verification/vendor-originals/${VICTIM_VENDOR}/1-a.jpg`,
+    `r2://setnayan-media/vendor-originals/${VENDOR}/1-a.jpg`,
+    `r2://setnayan-vendor-verification/vendors/${VENDOR}/verification/dti.pdf`,
+    ...ATTACKS,
+  ]) {
+    assert.equal(refBelongsToRow(foreign, clean), false, `the clean-copy scope admitted ${foreign}`);
+  }
+  assert.equal(vendorPortfolioPhotoScope('../x').policies.length, 0);
+  assert.equal(vendorPhotoCleanCopyScope(null).policies.length, 0);
 });
 
 test('an unusable tenant id yields a scope that admits NOTHING — never a wider one', () => {

@@ -1,16 +1,20 @@
 /**
- * 🔏 THE NEW SUPPLIER PHOTO MARK IS IN THE STORED BYTES — and its QR SCANS (owner-approved 2026-11-15, DECISION_LOG
- * "APPROVED — THE NEW SUPPLIER PHOTO MARK, APP-WIDE" + "THE PHOTO-MARK QR GOES ON EVERY SHOP'S PHOTOS, VERIFIED OR
- * NOT"; reference `prototypes/supplier_photo_mark_qr_2026-11-15`, `corners()` LAY 'b' + `paintCorners()`).
+ * 🔏 THE SUPPLIER PHOTO MARK IS IN THE STORED BYTES — and its QR SCANS. The look is "the ghost and the credit"
+ * (owner 2026-12-03: the shop's logo centred and see-through, the Setnayan logo + SETNAYAN over the address lower
+ * right, the QR lower left); the QR rules are the 15–16 Nov ones (DECISION_LOG "THE PHOTO-MARK QR GOES ON EVERY
+ * SHOP'S PHOTOS, VERIFIED OR NOT" + b95998b3).
  *
  * THE CLAIM, TESTED AS A CLAIM — not "the layout has a qr field":
  *   §1 the QR burned into a real photo by the server painter DECODES (the repo's own detector) to
  *      https://www.setnayan.com/{slug} — for a verified shop AND a not-yet-verified one, on a flat and a busy photo
- *   §2 a QR is drawn only at ≥ 3 px per module, inside a 4-module quiet zone, ~22% of the short side
- *   §3 under 180 px the mark is the address only (no logo, no SETNAYAN, no QR)
- *   §4 the shop's logo circle is VERIFIED-ONLY — derived from the shop's own row, never from a browser
+ *   §2 a QR is drawn only at ≥ 3 px per module, inside a 4-module quiet zone, QR_SHARE of the short side
+ *   §3 under 180 px the mark is the address only (no logo, no SETNAYAN, no QR, no centred logo)
+ *   §4 the shop's centred logo is VERIFIED-ONLY — derived from the shop's own row, never from a browser — and it is
+ *      see-through in the bytes: the photo shows through it
+ *   §4b the logo is a white silhouette: a plain background is keyed out, the ink kept
  *   §5 the address line reads setnayan.com/{slug} for EVERY shop (no /v/), the same address the QR carries
- *   §6 the mark is a row on a fade — no plate, no pill, no shop-name line, no SETNAYAN VERIFIED
+ *   §6 the places: QR lower left, the credit lower right on a glow, the logo centred — no plate, no pill, no
+ *      full-width fade, no shop-name line, no SETNAYAN VERIFIED
  *   §7 one mark on both paths: the browser painter draws the same layout the server draws (it cannot run under node,
  *      so its drawing of the QR is pinned to the same grid, quiet zone and unit)
  */
@@ -21,8 +25,8 @@ import { join } from 'node:path';
 import sharp from 'sharp';
 import { stripComments } from './strip-comments';
 import { decodeQrPayloadFromImage } from './qr-decode';
-import { isRowLayout, layoutMark, layoutMarkInFrame, rowQrUnit, QR_MIN_UNIT, QR_QUIET, ROW_MIN, type RowLayout } from './photo-mark-geometry';
-import { markOverlaySvgForLayout, markPhotoBytes, serverMeasure } from './photo-mark-server';
+import { isRowLayout, layoutMark, layoutMarkInFrame, rowParts, rowQrUnit, QR_MIN_UNIT, QR_QUIET, QR_SHARE, ROW_MIN, type RowLayout } from './photo-mark-geometry';
+import { ghostSilhouette, markOverlaySvgForLayout, markPhotoBytes, serverMeasure, shopLogoMarkPng } from './photo-mark-server';
 import { shopMarkFromRow } from './supplier-mark-spec.server';
 import { markQr } from './photo-mark-qr';
 import { markVerifiedAddress, markQrUrl } from './watermark-text';
@@ -87,7 +91,7 @@ test('§1 the burned QR decodes to https://www.setnayan.com/{slug} — verified 
   assert.equal(await decodeQrPayloadFromImage(new Uint8Array(whole.bytes)), URL);
 });
 
-test('§2 a QR only at ≥ 3 px per module, in a 4-module quiet zone, ~22% of the short side', () => {
+test('§2 a QR only at ≥ 3 px per module, in a 4-module quiet zone, QR_SHARE of the short side', () => {
   const n = markQr('testnayanw1lights').modules.length;
   let seenNone = false;
   let seenSome = false;
@@ -103,10 +107,10 @@ test('§2 a QR only at ≥ 3 px per module, in a 4-module quiet zone, ~22% of th
     seenSome = true;
     assert.ok(l.qr.unit >= QR_MIN_UNIT, `S=${S}: QR drawn at ${l.qr.unit} px per module`);
     assert.equal(l.qr.side, l.qr.unit * (n + 2 * QR_QUIET), `S=${S}: the quiet zone is not 4 modules`);
-    // ~22% of the short side, snapped DOWN to whole pixels per module (the prototype's `qr()`): never larger than the
-    // 22% box, and smaller by less than one module-row of the grid.
-    const box = Math.round(0.22 * S);
-    assert.ok(l.qr.side <= box && l.qr.side > box - (n + 2 * QR_QUIET), `S=${S}: QR side ${l.qr.side} is not ~22% (${box}) of ${S}`);
+    // QR_SHARE of the short side, snapped DOWN to whole pixels per module: never larger than the box, and smaller by
+    // less than one module-row of the grid.
+    const box = Math.round(QR_SHARE * S);
+    assert.ok(l.qr.side <= box && l.qr.side > box - (n + 2 * QR_QUIET), `S=${S}: QR side ${l.qr.side} is not QR_SHARE (${box}) of ${S}`);
   }
   assert.ok(seenNone && seenSome, 'both sides of the 3-px rule must be exercised');
 });
@@ -119,22 +123,61 @@ test('§3 under 180 px the mark is the address only', () => {
     assert.equal(l.qr, null);
     assert.equal(l.logo, null);
     assert.equal(l.word, null);
-    assert.equal(l.coin, null);
+    assert.equal(l.ghost, null);
     assert.match(l.address.text, /^setnayan\.com/);
   }
   assert.equal(layoutMark(180, 180, VERIFIED, serverMeasure).tier, 'row');
 });
 
-test('§4 the shop’s logo circle is verified-only — from the shop’s own row', () => {
+/** A sample shop logo as a plain JPG: dark ink (a ring and a bar) on a white background. */
+async function inkLogo(): Promise<Buffer> {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#fff"/><circle cx="128" cy="128" r="100" fill="none" stroke="#141210" stroke-width="18"/><rect x="88" y="112" width="80" height="32" fill="#141210"/></svg>`;
+  return sharp(Buffer.from(svg)).jpeg({ quality: 92 }).toBuffer();
+}
+
+test('§4 the shop’s centred logo is verified-only — from the shop’s own row — and see-through in the bytes', async () => {
   assert.equal(VERIFIED.kind === 'supplier' && VERIFIED.hasLogo, true);
-  assert.equal(UNVERIFIED.kind === 'supplier' && UNVERIFIED.hasLogo, false, 'an unverified shop with a logo must not get the circle');
+  assert.equal(UNVERIFIED.kind === 'supplier' && UNVERIFIED.hasLogo, false, 'an unverified shop with a logo must not get the logo');
   const expired = shopMarkFromRow(row({ next_renewal_due_at: '2026-01-01T00:00:00Z' }), NOW).spec;
-  assert.equal(expired.kind === 'supplier' && expired.hasLogo, false, 'a lapsed verification takes the circle away');
+  assert.equal(expired.kind === 'supplier' && expired.hasLogo, false, 'a lapsed verification takes the logo away');
   const v = layoutMark(1600, 1200, VERIFIED, serverMeasure) as RowLayout;
   const u = layoutMark(1600, 1200, UNVERIFIED, serverMeasure) as RowLayout;
-  assert.ok(v.coin, 'a verified shop with a logo draws the circle');
-  assert.equal(u.coin, null, 'an unverified shop draws no circle');
+  assert.ok(v.ghost, 'a verified shop with a logo draws its logo');
+  assert.equal(u.ghost, null, 'an unverified shop draws no logo');
   assert.ok(u.qr && v.qr, 'both get the QR');
+  // Centred in the square every crop keeps.
+  assert.equal(v.ghost!.cx, v.safe.left + v.safe.size / 2);
+  assert.equal(v.ghost!.cy, v.safe.top + v.safe.size / 2);
+  // In the bytes: on a dark photo the logo's ink is lighter than the photo, yet the photo still shows through it.
+  const logoPng = await shopLogoMarkPng(await inkLogo());
+  assert.ok(logoPng, 'the logo is read');
+  const dark = await sharp({ create: { width: 1600, height: 1200, channels: 3, background: { r: 40, g: 40, b: 40 } } }).jpeg({ quality: 95 }).toBuffer();
+  const out = await markPhotoBytes(dark, VERIFIED, { logoPng });
+  const { data, info } = await sharp(out.bytes).raw().toBuffer({ resolveWithObject: true });
+  const px = (x: number, y: number) => data[(Math.round(y) * info.width + Math.round(x)) * info.channels]!;
+  const g = (out.layout as RowLayout).ghost!;
+  const bar = px(g.cx, g.cy); // the logo's bar, at its centre
+  assert.ok(bar > 90, `the centred logo is drawn (got ${bar} over a photo of 40)`);
+  assert.ok(bar < 200, `the centred logo is see-through, not solid white (got ${bar})`);
+  assert.ok(Math.abs(px(g.cx, g.cy - g.size * 0.2) - 40) < 8, 'between the logo’s ink the photo is untouched (the background was keyed out)');
+});
+
+test('§4b the logo is a white silhouette — a plain background keyed out, the ink kept, its own transparency kept', () => {
+  const w = 8;
+  const h = 8;
+  const rgba = new Uint8Array(w * h * 4);
+  for (let i = 0; i < w * h; i += 1) rgba.set([250, 248, 240, 255], i * 4); // a cream background
+  rgba.set([20, 30, 60, 255], (4 * w + 4) * 4); // one pixel of navy ink
+  const out = ghostSilhouette(rgba, w, h);
+  assert.equal(out[3], 0, 'the background is keyed out');
+  assert.equal(out[(4 * w + 4) * 4 + 3], 255, 'the ink is kept');
+  assert.deepEqual([...out.slice((4 * w + 4) * 4, (4 * w + 4) * 4 + 3)], [255, 255, 255], 'the ink is white');
+  // A logo with its own transparency keeps that shape, whatever its colour.
+  const clear = new Uint8Array(w * h * 4);
+  clear.set([250, 250, 250, 255], (4 * w + 4) * 4); // a near-white mark on transparent
+  const kept = ghostSilhouette(clear, w, h);
+  assert.equal(kept[(4 * w + 4) * 4 + 3], 255, 'a transparent PNG keeps its ink, even a white one');
+  assert.equal(kept[3], 0);
 });
 
 test('§5 the address reads setnayan.com/{slug} for EVERY shop — no /v/ — and the QR opens that address', () => {
@@ -181,20 +224,46 @@ test('§5b the photo QR is ?via=photo and carries NO src tag — a scan from a p
   }
 });
 
-test('§6 a row on a fade — no plate, no shop-name line, no SETNAYAN VERIFIED', async () => {
+test('§6 the places — QR lower left, the credit lower right on a glow, no plate, no shop-name line, no SETNAYAN VERIFIED', async () => {
   const l = layoutMark(1600, 1200, VERIFIED, serverMeasure) as RowLayout;
   assert.equal(l.word!.text, 'SETNAYAN');
+  const mid = l.safe.left + l.safe.size / 2;
+  const qr = l.qr!;
+  assert.ok(qr.x0 + qr.side < mid && qr.y0 > l.safe.top + l.safe.size / 2, 'the QR sits lower left');
+  for (const part of [l.word!, l.address]) {
+    assert.ok(part.x > mid, `${part.text} sits on the right`);
+    assert.ok(Math.abs(part.x + part.width - (l.safe.left + l.safe.size - Math.max(8, Math.round(0.035 * l.safe.size)))) < 1, `${part.text} is right-aligned`);
+  }
+  assert.ok(l.address.y > l.word!.y, 'the address sits under SETNAYAN');
+  assert.ok(l.logo!.cx < l.word!.x, 'the Setnayan logo sits before the word');
+  // No corner part covers another (the centred logo is see-through and is left out of this check).
+  const g = l.ghost!;
+  const parts = rowParts(l).filter((p) => !(p.left === g.cx - g.size / 2 && p.top === g.cy - g.size / 2));
+  assert.equal(parts.length, 4, 'the address, SETNAYAN, the Setnayan logo and the QR');
+  for (let i = 0; i < parts.length; i += 1) {
+    for (let j = i + 1; j < parts.length; j += 1) {
+      const a = parts[i]!;
+      const b = parts[j]!;
+      const overlap = a.left < b.left + b.width && b.left < a.left + a.width && a.top < b.top + b.height && b.top < a.top + a.height;
+      assert.ok(!overlap, `parts ${i} and ${j} overlap`);
+    }
+  }
   const svg = markOverlaySvgForLayout(1600, 1200, l, null);
   assert.doesNotMatch(svg, /<text\b/, 'the server never asks the host for a font');
   assert.doesNotMatch(svg, /rx="[^"]+"[^>]*fill="rgb\(20,18,16\)"/, 'the old plate is back');
   assert.ok(!JSON.stringify(l).includes('Liwanag'), 'the shop-name line is back on the mark');
   assert.ok(!JSON.stringify(l).includes('VERIFIED'), 'SETNAYAN VERIFIED is back on the mark');
-  // The fade darkens the bottom edge and leaves the top of the photo alone.
-  const out = await markPhotoBytes(await flat(1600, 1200), VERIFIED);
+  // The glow darkens round the credit only: the top, the middle and the bottom edge between QR and credit stay clean.
+  assert.equal(l.fadeKind, 'glow');
+  const out = await markPhotoBytes(await flat(1600, 1200), UNVERIFIED);
+  const ol = out.layout as RowLayout;
   const { data, info } = await sharp(out.bytes).raw().toBuffer({ resolveWithObject: true });
-  const px = (x: number, y: number) => data[(y * info.width + x) * info.channels]!;
-  assert.ok(px(10, info.height - 3) < 70, `the bottom edge should be faded dark, got ${px(10, info.height - 3)}`);
+  const px = (x: number, y: number) => data[(Math.round(y) * info.width + Math.round(x)) * info.channels]!;
+  const glowMid = { x: ol.fade.left + ol.fade.width * 0.25, y: ol.fade.top + ol.fade.height / 2 };
+  assert.ok(px(glowMid.x, glowMid.y) < 118, `the credit's glow darkens round it, got ${px(glowMid.x, glowMid.y)}`);
   assert.ok(Math.abs(px(10, 10) - 128) < 6, 'the top of the photo is untouched');
+  assert.ok(Math.abs(px(800, 600) - 128) < 6, 'the middle is untouched when there is no logo');
+  assert.ok(Math.abs(px(800, info.height - 3) - 128) < 6, 'no full-width fade along the bottom');
 });
 
 test('§6 every row stays inside its photo and its frame, at every size', () => {
@@ -210,12 +279,34 @@ test('§6 every row stays inside its photo and its frame, at every size', () => 
     for (const shape of ['square', 'wide'] as const) {
       const frame = { left: 37, top: 13, width: 1400, height: shape === 'wide' ? 560 : 1400 };
       const l = layoutMarkInFrame(frame, shape, spec, serverMeasure) as RowLayout;
-      assert.ok(l.fade.left === frame.left && l.fade.width === frame.width, `${shape}: the fade spans the whole frame`);
+      const cx = l.fade.left + l.fade.width / 2;
+      const cy = l.fade.top + l.fade.height / 2;
+      assert.ok(cx > frame.left && cx < frame.left + frame.width && cy > frame.top && cy < frame.top + frame.height, `${shape}: the glow sits inside the frame`);
     }
+    // A circle frame: the address only, on a fade across the whole frame — plus the centred logo for a verified shop.
+    const frame = { left: 37, top: 13, width: 1400, height: 1400 };
+    const c = layoutMarkInFrame(frame, 'circle', spec, serverMeasure) as RowLayout;
+    assert.equal(c.tier, 'row-text');
+    assert.ok(c.fade.left === frame.left && c.fade.width === frame.width, 'circle: the fade spans the whole frame');
+    assert.equal(c.ghost !== null, spec === VERIFIED, 'circle: the centred logo follows verification');
   }
 });
 
 const read = (p: string) => readFileSync(join(__dirname, '..', p), 'utf8');
+
+test('§6b the server outline never carries a NaN — one NaN and librsvg drops the rest of the line ("setnayan.c")', () => {
+  // opentype's own toPathData writes NaN for some finite coordinates; at 2000×1125 it cut the address. Every size here
+  // is laid out and drawn as SVG, and no path may hold a NaN or Infinity.
+  for (const spec of [VERIFIED, UNVERIFIED]) {
+    for (let w = 900; w <= 2600; w += 11) {
+      for (const h of [Math.round(w * 0.5625), Math.round(w * 1.25)]) {
+        const svg = markOverlaySvgForLayout(w, h, layoutMark(w, h, spec, serverMeasure), null);
+        assert.doesNotMatch(svg, /NaN|Infinity/, `${w}×${h}: a non-finite number in the mark`);
+      }
+    }
+  }
+  assert.doesNotMatch(stripComments(read('lib/photo-mark-server.ts')), /toPathData\(/, 'the server painter went back to toPathData');
+});
 
 test('§7 one mark on both paths — the browser painter draws the same grid, quiet zone and unit', () => {
   const canvas = stripComments(read('lib/photo-mark-canvas.ts'));

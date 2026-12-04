@@ -1,7 +1,7 @@
 // NOTE: deliberately NOT 'server-only' — like lib/glyph-path.ts it runs anywhere Node runs, so `tsx --test` can draw a
 // REAL print, rasterise it and scan its QR back (lib/supplier-prints-decode.test.ts).
 import QRCode from 'qrcode';
-import { loadOtFont, type OtFont } from '@/lib/glyph-path';
+import { loadOtFont, pathData, type OtFont } from '@/lib/glyph-path';
 import { setnayanMarkSvg } from '@/lib/qr-style-svg';
 import { printBadgeG } from '@/lib/shop-badge-print';
 import { verifiedV84PrintG } from '@/lib/verified-v84-art';
@@ -128,18 +128,9 @@ function paint(c: string, attr: 'fill' | 'stroke' = 'fill'): string {
 type PathCmd = { type: string; x?: number; y?: number; x1?: number; y1?: number; x2?: number; y2?: number };
 type Glyphish = { index: number; advanceWidth?: number; getPath: (x: number, y: number, size: number) => { commands: PathCmd[] } };
 
-/** A glyph's outline as path data, written here — opentype.js's own `toPathData` can print a NaN for a point it
- *  rounds (measured: the S of "WEDDINGS" at 4 units in Jost 500), and one NaN makes a renderer drop the rest. */
-function pathData(cmds: PathCmd[]): string {
-  let d = '';
-  for (const c of cmds) {
-    if (c.type === 'Z') d += 'Z';
-    else if (c.type === 'M' || c.type === 'L') d += `${c.type}${n(c.x!)} ${n(c.y!)}`;
-    else if (c.type === 'Q') d += `Q${n(c.x1!)} ${n(c.y1!)} ${n(c.x!)} ${n(c.y!)}`;
-    else if (c.type === 'C') d += `C${n(c.x1!)} ${n(c.y1!)} ${n(c.x2!)} ${n(c.y2!)} ${n(c.x!)} ${n(c.y!)}`;
-  }
-  return d;
-}
+// A glyph's outline as path data via `pathData` (lib/glyph-path.ts): opentype.js's own `toPathData` can print a NaN
+// for a point it rounds (measured: the S of "WEDDINGS" at 4 units in Jost 500), and one NaN makes a renderer drop the rest.
+// Three decimals: these glyphs are set at a few units and scaled up.
 type FontLike = OtFont & {
   unitsPerEm: number;
   charToGlyph: (c: string) => Glyphish;
@@ -166,7 +157,7 @@ function run(face: PrintFace, s: string, size: number, ls: number, x = 0, y = 0,
         /* no kerning for this pair */
       }
     }
-    if (draw && g !== space) d += pathData(g.getPath(pen, y, size).commands);
+    if (draw && g !== space) d += pathData(g.getPath(pen, y, size).commands, 3);
     pen += (g.advanceWidth ?? 0) * scale + (i < chars.length - 1 ? ls * size : 0);
     prev = g;
   });

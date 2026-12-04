@@ -912,7 +912,7 @@ function AddPeople({
           tone="brand"
           main
           icon={Users}
-          label={seatAllButtonWords(plan.seated, plan.need, formatCount)}
+          label={seatAllButtonWords(plan.seated, plan.need, formatCount, freeSeats.length)}
           disabled={plan.seated === 0}
           onClick={() => onSeatAll?.(plan, unit.label, plan.left.map((u) => nameOf.get(u[0]!) ?? '').filter(Boolean))}
           className="mt-3 w-full justify-center"

@@ -65,6 +65,8 @@ import {
   guestAttireColor,
   type Lab3DFloor,
   type Lab3DTable,
+  type VenueSceneTable,
+  venueSceneTable,
   type Lab3DPalette,
   type Lab3DSceneObject,
   type Lab3DBooth,
@@ -136,7 +138,8 @@ export type VenueScene = {
     entrance: { enabled: boolean; xPct: number; yPct: number; kind?: 'door' | 'tunnel'; depthM?: number };
     dance: { enabled: boolean; xPct: number; yPct: number; wPct: number; hPct: number };
   };
-  tables: { id: string; type: string; capacity: number; xPct: number; yPct: number; rotationDeg: number; removedSeats: number[]; linkGroupId?: string | null }[];
+  /** 🪑 `serpentineSides` is joined in server-side (`withSerpentineSides`); absent on an old cached payload → one side. */
+  tables: VenueSceneTable[];
   objects: { kind: string; xPct: number; yPct: number; rotationDeg: number }[];
   /** Vendor booths (v2 payload; absent on an old cached payload → treated as []).
    *  v4 adds `offerings` + a PUBLIC booth-vendor block for the booth card (both
@@ -257,8 +260,8 @@ function GuestTable({
   // Shared placements (seat + facing) — feeds the 2-draw-call InstancedChairs
   // (Wave 2a; same silhouette as the couple lab, replacing the plain cube).
   const chairs = useMemo(
-    () => chairPlacements(table.shape, table.capacity, table.linkGroupId != null),
-    [table.shape, table.capacity, table.linkGroupId],
+    () => chairPlacements(table.shape, table.capacity, table.linkGroupId != null, table.serpentineSides ?? 'one'),
+    [table.shape, table.capacity, table.linkGroupId, table.serpentineSides],
   );
   const home = useMemo(() => pctToWorld(table.xPct, table.yPct, room), [table.xPct, table.yPct, room]);
   return (
@@ -880,18 +883,7 @@ export default function GuestVenue3D({
   const bgColor = useMemo(() => archetypeBackground(archetype), [archetype]);
   const tables: Lab3DTable[] = useMemo(
     () =>
-      scene.tables.map((t) => ({
-        id: t.id,
-        label: '',
-        type: t.type,
-        shape: shapeHintFor(t.type),
-        capacity: t.capacity,
-        removedSeats: t.removedSeats ?? [],
-        xPct: t.xPct,
-        yPct: t.yPct,
-        rotationDeg: t.rotationDeg,
-        linkGroupId: t.linkGroupId ?? null,
-      })),
+      scene.tables.map(venueSceneTable),
     [scene],
   );
   // Placed venue fixtures (v2 payload). Scene-object kinds are guarded against
@@ -1036,7 +1028,7 @@ export default function GuestVenue3D({
       if (!seatsWithAvatar || seatsWithAvatar.size === 0) continue;
       const occupied = occByTable.get(t.id);
       if (!occupied || occupied.size === 0) continue;
-      const chairs = chairPlacements(t.shape, t.capacity, t.linkGroupId != null);
+      const chairs = chairPlacements(t.shape, t.capacity, t.linkGroupId != null, t.serpentineSides ?? 'one');
       const home = pctToWorld(t.xPct, t.yPct, room);
       const tableFaceY = (-t.rotationDeg * Math.PI) / 180;
       const yourSeat = scene.you?.table === t.id ? scene.you.seatNumber : null;
@@ -1075,7 +1067,7 @@ export default function GuestVenue3D({
     for (const t of tables) {
       const occupied = occByTable.get(t.id);
       if (!occupied || occupied.size === 0) continue;
-      const chairs = chairPlacements(t.shape, t.capacity, t.linkGroupId != null);
+      const chairs = chairPlacements(t.shape, t.capacity, t.linkGroupId != null, t.serpentineSides ?? 'one');
       const home = pctToWorld(t.xPct, t.yPct, room);
       const tableFaceY = (-t.rotationDeg * Math.PI) / 180;
       const yourSeat = scene.you?.table === t.id ? scene.you.seatNumber : null;

@@ -130,6 +130,7 @@ export const EXPORT_DECISIONS: ReadonlyArray<ExportDecision> = [
   { table: 'order_ledger', decision: 'exported', as: 'order_history' },
   { table: 'account_deletion_requests', decision: 'exported', as: 'account_deletion_requests' },
   { table: 'chat_thread_reads', decision: 'exported', as: 'chat_read_markers' },
+  { table: 'event_leave_notes', decision: 'exported', as: 'event_leave_notes' },
   { table: 'comp_grants', decision: 'exported', as: 'comps_given_to_you' },
   { table: 'couple_event_type_notify_signups', decision: 'exported', as: 'notify_me_signups' },
   { table: 'couple_wedding_type_notify_signups', decision: 'exported', as: 'notify_me_signups' },

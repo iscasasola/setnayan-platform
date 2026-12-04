@@ -23,11 +23,13 @@ import {
   AddPreparationItem,
   PrepItemSwipe,
   PlanningFilterFrame,
+  PlanningStepDoor,
   PlanningTick,
   TaskDateButton,
 } from './schedule-lazy';
 import { formatCount } from '@/lib/format-number';
 import { InfoTip } from '@/app/_components/info-tip';
+import { planningStepsOf } from '@/lib/planning-step';
 
 /**
  * PreparationAgendaView — read-only render of the Preparation mode on
@@ -126,6 +128,7 @@ export function PreparationAgendaView({
         allCount={agenda.items.length}
         todoCount={progress.total}
         todoOpen={progress.open}
+        steps={planningStepsOf(agenda.items)}
       >
       {agenda.groups.map((group) => {
         const todoHere = group.items.filter(isTodoItem).length;
@@ -158,7 +161,7 @@ export function PreparationAgendaView({
                 id={rowId ? checklistTaskAnchor(rowId) : undefined}
                 data-plan-row={item.source}
                 data-plan-todo={isTodoItem(item) ? (item.done ? 'done' : 'open') : undefined}
-                className={`scroll-mt-24 has-[[data-swipe-gone]]:hidden ${isTodoItem(item) ? '' : 'group-data-[plan-filter=todo]/plan:hidden'}`}
+                className={`scroll-mt-24 rounded-xl has-[[data-swipe-gone]]:hidden lg:has-[[data-plan-step-shown]]:ring-2 lg:has-[[data-plan-step-shown]]:ring-sn-accent/50 ${isTodoItem(item) ? '' : 'group-data-[plan-filter=todo]/plan:hidden'}`}
                 // 💾 A payment due is money — never kept as last-seen data (lib/last-seen).
                 data-money={displaySourceFor(item) === 'payment' || item.amountPhp !== undefined ? '' : undefined}
               >
@@ -278,13 +281,10 @@ function PreparationRow({
           <Icon className="h-4 w-4" strokeWidth={1.75} />
         </span>
       )}
-      {item.href ? (
-        <Link href={item.href} className="flex min-h-11 min-w-0 flex-1 items-center transition hover:opacity-90">
-          {text}
-        </Link>
-      ) : (
-        <div className="flex min-h-11 min-w-0 flex-1 items-center">{text}</div>
-      )}
+      {/* 🗓 A press opens the step beside the list on a desktop (frame 7); on a phone it goes to its own page, as ever. */}
+      <PlanningStepDoor stepId={item.id} href={item.href ?? null}>
+        {text}
+      </PlanningStepDoor>
       <div className="flex shrink-0 flex-col items-end gap-1">
         {/* A task's second line already names its area — no chip repeating it, so the title keeps the width (390). */}
         {item.source === 'task' ? null : (

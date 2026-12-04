@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { ChevronRight } from 'lucide-react';
 import { ChosenRow } from '@/app/_components/form-row';
+import { DateRow } from '@/app/_components/form-row-date';
 import { ShowSortSheet, ShowSortTopic } from '@/app/_components/show-sort-sheet';
 import { SortFace, sortLabel } from '@/components/sort-face';
 import { formatCount } from '@/lib/format-number';
@@ -12,6 +14,8 @@ import {
   CLIENTS_SORT,
   CLIENTS_STATUS,
   DEFAULT_CLIENTS_GROUP,
+  DEFAULT_CLIENTS_SORT,
+  CLIENTS_MONTH_EVENT,
   CLIENTS_SHOWING_EVENT,
   CLIENTS_SHOW_EVENT,
   ALL_SCHEDULES,
@@ -52,7 +56,10 @@ export function ClientsShowSort({
   shown,
   keep,
   schedules = [],
+  today,
 }: {
+  /** PH civil today — the From date sheet's ring and its first month. */
+  today: string;
   /** The month's Schedule choices (`scheduleScopeOptions`) — the same list its chip opens. Fewer than 3 → no row. */
   schedules?: readonly { key: string; label: string }[];
   choice: ClientsChoice;
@@ -94,7 +101,7 @@ export function ClientsShowSort({
 
   const go = (next: ClientsChoice) => {
     const params = new URLSearchParams(keep);
-    for (const k of ['svc', 'st', 'client', 'who', 'group', 'sort', 'page']) params.delete(k);
+    for (const k of ['svc', 'st', 'client', 'who', 'group', 'sort', 'from', 'page']) params.delete(k);
     for (const [k, v] of clientsChoiceParams(next)) params.set(k, v);
     const qs = params.toString();
     router.push(`/vendor-dashboard/customers${qs ? `?${qs}` : ''}#customers`, { scroll: false });
@@ -132,12 +139,39 @@ export function ClientsShowSort({
           onClearAll={() => {
             pickShow('all');
             if (offerSchedules) pickSchedule(ALL_SCHEDULES);
-            go({ svc: null, st: null, client: null, who: null, group: DEFAULT_CLIENTS_GROUP, sort: 'waiting' });
+            go({ svc: null, st: null, client: null, who: null, group: DEFAULT_CLIENTS_GROUP, sort: DEFAULT_CLIENTS_SORT, from: null });
           }}
           showLabel={`Show ${formatCount(shown)} ${shown === 1 ? 'client' : 'clients'}`}
         >
           <ShowSortTopic name="Who you see" first />
           <ChosenRow data="clients-show" name="Show" line="Which list is on screen" value={show} options={CLIENTS_SHOW} onPick={pickShow} dataAttr="data-clients-show" />
+          {/* 📅 FROM DATE (five tabs, 1 Dec): the one date sheet; the list then shows from that day onward (`?from=`). */}
+          <DateRow
+            name="From date"
+            value={choice.from}
+            empty="Today"
+            today={today}
+            onKeep={(day) => {
+              go({ ...choice, from: day });
+              return { ok: true };
+            }}
+            sheet={{}}
+            data="clients-from"
+            pillAttrs={{ 'data-clients-from': choice.from ?? '' }}
+          />
+          {/* 📅 SEE THE MONTH: the SAME month sheet as the thumb row's calendar button (`clients-month-sheet.tsx`). */}
+          <button
+            type="button"
+            className="sn-press flex min-h-12 w-full items-center gap-2 border-t border-ink/10 text-left"
+            onClick={() => {
+              setOpen(false);
+              window.dispatchEvent(new Event(CLIENTS_MONTH_EVENT));
+            }}
+            data-clients-see-month=""
+          >
+            <span className="flex-1 text-sn-15 font-semibold text-ink">See the month</span>
+            <ChevronRight aria-hidden className="h-4 w-4 text-ink/60" strokeWidth={2} />
+          </button>
           {offerSchedules ? (
             <ChosenRow
               data="clients-schedule"

@@ -53,11 +53,12 @@
  *     only people with a role on the app can complete the login.
  */
 
+import { signInHrefKeepingIntent } from '@/lib/signup-intent';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { safeNext } from '@/lib/auth';
 import { parseOAuthAccountType, buildOAuthCallbackUrl } from '@/lib/oauth-signup';
-import { googleLoginHint } from '@/lib/google-address';
+import { googleLoginHint, googleQueryParams } from '@/lib/google-address';
 import { siteOrigin } from '@/lib/site-origin';
 
 type SupabaseOAuthProvider = 'google' | 'apple' | 'facebook';
@@ -82,17 +83,17 @@ async function signInWithProvider(
   // Router cookbook), so `next` + `as` round-trip intact.
   // A TYPED Google address (lib/google-address.ts, owner 2026-10-18) arrives
   // with `login_hint` so Google opens on that account. Google only; a missing
-  // or malformed hint is simply the plain button — never an error.
+  // or malformed hint is simply the plain button — never an error. With no
+  // hint, Google is asked to show its account chooser (googleQueryParams).
   const loginHint = provider === 'google' ? googleLoginHint(formData.get('login_hint')) : null;
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider,
-    options: { redirectTo, ...(loginHint ? { queryParams: { login_hint: loginHint } } : {}) },
+    options: { redirectTo, ...(provider === 'google' ? { queryParams: googleQueryParams(loginHint) } : {}) },
   });
 
   if (error) {
-    return redirect(
-      `/login?error=${encodeURIComponent(error.message)}&next=${encodeURIComponent(next)}`,
-    );
+    // The shop intent rides the error back to the card (A1-059, Add 33).
+    return redirect(signInHrefKeepingIntent(next, accountType, error.message));
   }
 
   if (data?.url) {
@@ -104,9 +105,11 @@ async function signInWithProvider(
   // hit this path it's likely a misconfigured provider in Supabase
   // Studio (provider toggled OFF or missing credentials).
   return redirect(
-    `/login?error=${encodeURIComponent(
+    signInHrefKeepingIntent(
+      next,
+      accountType,
       `${provider} sign-in is not configured. Please use email + password or contact support.`,
-    )}&next=${encodeURIComponent(next)}`,
+    ),
   );
 }
 

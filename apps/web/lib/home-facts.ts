@@ -104,17 +104,18 @@ export function homeFacts(input: {
   precision: string | null | undefined;
   timezone: string | null | undefined;
   /** `noReply` / `coming` = `rosterStats(rows).none` / `.yes` — the Guests list's own counts
-   *  (ONE source: the two tiles state what the Guests summary line states). */
-  guests: { stats: GuestStats; measured: boolean; noReply?: number; coming?: number };
+   *  (ONE source: the two tiles state what the Guests summary line states). REQUIRED since 2 Dec 2026: the old
+   *  fallback to `stats.pending` counted guests never invited as "no reply" (owner: "invited guests only everywhere"). */
+  guests: { stats: GuestStats; measured: boolean; noReply: number; coming: number };
   money: HomeMoneyRead;
   now?: Date;
 }): HomeFacts {
   const { guests, money } = input;
-  /* 🔑 "No reply" is the Guests list's ONE definition (`hasNotAnswered`, owner 2026-10-07),
-     handed in as `noReply`, so the tile's number is the rows its filter shows. */
-  const noReplyN = guests.noReply ?? guests.stats.pending;
+  /* 🔑 "No reply" is the Guests list's ONE definition (`awaitsReply` — invited guests who have not replied, owner
+     2026-12-02), handed in as `noReply`, so the tile's number is the rows its filter shows. */
+  const noReplyN = guests.noReply;
   /* …and "coming" is the list's own "N attending" (`rosterStats().yes`), from the same call. */
-  const comingN = guests.coming ?? guests.stats.attending;
+  const comingN = guests.coming;
   const daysOut =
     input.precision === 'month' || input.precision === 'year'
       ? null

@@ -22,18 +22,13 @@ const CSS = stripComments(readFileSync(join(import.meta.dirname, 'supplier-frame
 
 const at = (s: string) => TSX.indexOf(s);
 
-test('1 · the work pane holds Needs → Also → Events you run → Coming up; the Shop pane follows', () => {
-  const order = [
-    at('data-today-pane="work"'),
-    at('data-today-pane-needs=""'),
-    at('data-today-needs=""'),
-    at('data-today-also-today'),
-    at('data-today-events-you-run'),
-    at('data-today-coming-up'),
-    at('data-today-shop'),
-  ];
-  assert.ok(order.every((i) => i > 0), `a Today part is missing: ${order.join(',')}`);
-  assert.deepEqual([...order].sort((a, b) => a - b), order, 'Today’s parts are out of the shipped order');
+test('1 · Today is ONE list: no work pane, no Also today, Events you run, Coming up or Shop pane after it', () => {
+  // Five tabs (owner 1 Dec 2026): Today is the date, one title and one list in one frame — there are no panes. Also today
+  // → the event row of the list; Events you run and Coming up → Clients; the Shop block → the Shop tab.
+  for (const gone of ['data-today-pane="work"', 'data-today-pane-needs=""', 'data-today-also-today', 'data-today-events-you-run', 'data-today-coming-up', 'data-today-shop']) {
+    assert.equal(at(gone), -1, `${gone} is drawn on Today again`);
+  }
+  assert.ok(at('data-today-needs=""') > 0, 'anti-vacuity: the one list is not drawn');
 });
 
 test('2 · below 1280 the wrappers draw nothing — the phone is the shipped one column', () => {

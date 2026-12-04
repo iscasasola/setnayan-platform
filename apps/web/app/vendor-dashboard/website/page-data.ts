@@ -9,7 +9,7 @@ import { isShopLive } from '@/lib/vendor-visibility';
 import { areBookingsOpen } from '@/lib/bookings-open.server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { selfPublishedLive, shopPageGate } from '@/lib/own-shop-preview';
-import { fetchReviewStats, fetchReviewsForVendorWithCouple, type ReviewWithCouple } from '@/lib/reviews';
+import { fetchReviewsForVendorWithCouple, type ReviewWithCouple } from '@/lib/reviews';
 import { readGuestReviewsForVendor, type GuestReviewsRead } from '@/lib/guest-reviews';
 import { fetchVendorPoolBookings } from '@/lib/vendor-schedule';
 import { loadVendorFeaturedStories } from '@/lib/realstories-vendor';
@@ -21,7 +21,11 @@ import { isStoreShellRequest } from '@/lib/request-platform';
 import { pageSavedFrom, type PageSaved } from '@/lib/supplier-page-draft';
 import type { DomainRow } from './actions';
 import { readShopBadgeFacts } from '@/lib/shop-badges.server';
-import { shopBadges, trackerSummary, type ShopBadge } from '@/lib/shop-badges';
+import { countPortfolioPhotos } from '@/lib/portfolio-count-label';
+import { shopCountSinceIso } from '@/lib/shop-count-window';
+import { shopRatingOf } from '@/lib/shop-rating';
+import { readShopReviewTotals } from '@/lib/shop-review-totals.server';
+import type { ShopReviewTotals } from '@/lib/shop-review-totals';
 
 /**
  * YOUR PAGE — what the page editor needs, read once (simpler supplier dashboard step 5).
@@ -63,6 +67,8 @@ export type PageData = {
   yearsLabel: string | null;
   rating: number | null;
   reviewCount: number | null;
+  /** ⭐ Couples' and guests' reviews, the ONE read every shop screen asks (`readShopReviewTotals`). null = unread. */
+  reviewTotals: ShopReviewTotals | null;
   /** 📌 Couples who opened the page in the last 30 days (v13 Shop › Page's first figure). null = unread, never 0. */
   views30: number | null;
   saved: PageSaved;
@@ -83,10 +89,10 @@ export type PageData = {
   domainsMeasured: boolean;
   /** The plan, for the ◆ asks the page decides (`vendorPaywallApplies`, in `page.tsx`). */
   tier: string | null;
+  /** 🪪 The shop's row (and so its plan) was refused: no plan ask is drawn on a guess (final check A5-G5-03). */
+  planUnread: boolean;
   storeShell: boolean;
   plans: PagePlanLine[];
-  /** 🏅 Awards and badges (`lib/shop-badges.ts`), read on every visit — nothing about a badge is stored. */
-  badges: { summary: string; pills: ShopBadge[] };
 };
 
 type OwnRow = Record<string, unknown> & {
@@ -121,6 +127,7 @@ export function pagePlanLines(): PagePlanLine[] {
 export async function loadPageData(supabase: SupabaseClient, profile: VendorProfileRow): Promise<PageData> {
   const vendorId = profile.vendor_profile_id;
 
+  let ownRefused = false;
   const ownRead = (async (): Promise<OwnRow | null> => {
     const { data, error } = await supabase
       .from('vendor_profiles')
@@ -129,17 +136,17 @@ export async function loadPageData(supabase: SupabaseClient, profile: VendorProf
       .maybeSingle();
     // ⚠ The page as it is published. Refused, the editor starts from the auto-composed defaults — said on the
     // ⚠ screen? No: logged, because the defaults ARE what couples see when these columns are empty.
-    if (error) logQueryError('VendorPage.ownRow', error, { vendorId }, 'graceful_degrade');
+    if (error) {
+      ownRefused = true;
+      logQueryError('VendorPage.ownRow', error, { vendorId }, 'graceful_degrade');
+    }
     return (data as OwnRow | null) ?? null;
   })().catch((err) => {
+    ownRefused = true;
     logQueryError('VendorPage.ownRow', err, { vendorId });
     return null;
   });
 
-  const statsRead = fetchReviewStats(supabase, vendorId).catch((err) => {
-    logQueryError('VendorPage.reviewStats', err, { vendorId });
-    return undefined;
-  });
   // 💬 ONE read for the pin picker (its first 20, as before) AND the reply-in-place list (owner 2026-11-06: Page ›
   // Reviews and stories = read + reply to reviews in place; the retired /reviews page read 200 the same way).
   const reviewsRead = (async () => {
@@ -163,6 +170,10 @@ export async function loadPageData(supabase: SupabaseClient, profile: VendorProf
   }).catch((err): GuestReviewsRead => {
     logQueryError('VendorPage.guestReviews', err, { vendorId });
     return { state: 'refused' };
+  });
+  const reviewTotalsRead = readShopReviewTotals(supabase, createAdminClient(), vendorId).catch((err: unknown) => {
+    logQueryError('VendorPage.reviewTotals', err, { vendorId });
+    return null;
   });
   const storiesRead = (async () => {
     try {
@@ -232,12 +243,13 @@ export async function loadPageData(supabase: SupabaseClient, profile: VendorProf
   ).then((xs) => xs.filter((x): x is { key: string; url: string } => x !== null));
   const shellRead = isStoreShellRequest();
   // 🏅 The badges' facts — the shop's own id, the service-role client (the public stats views + its own row).
-  // Page keeps the pills only (owner 2026-11-06) — the tracker's extra read (couples not yet asked) is Analytics'.
+  // The pills left Your page with its Awards and badges fold (five tabs, 1 Dec 2026: badges are the Shop's Badges tile);
+  // the facts are still read here for the shop's rating (`shopRatingOf`).
   const badgesRead = readShopBadgeFacts(createAdminClient(), vendorId);
   // 📌 v13: "opened your page · 30 d" on the pinned row — one head count, the same store Analytics' funnel counts.
   const views30Read = (async (): Promise<number | null> => {
     // 👁 Distinct visitors, never rows (W1-B15) — the reader Analytics' funnel counts with.
-    const { count, error } = await readCouplesWhoOpened(supabase, vendorId, new Date(Date.now() - 30 * 86_400_000).toISOString());
+    const { count, error } = await readCouplesWhoOpened(supabase, vendorId, shopCountSinceIso(Date.now()));
     if (error) logQueryError('VendorPage.views30', error, { vendorId }, 'graceful_degrade');
     return error || count === null ? null : count;
   })().catch((err) => {
@@ -245,9 +257,8 @@ export async function loadPageData(supabase: SupabaseClient, profile: VendorProf
     return null;
   });
 
-  const [own, stats, reviews, stories, domains, vocab, portfolio, storeShell, badgeFacts, views30, guestReviews] = await Promise.all([
+  const [own, reviews, stories, domains, vocab, portfolio, storeShell, badgeFacts, views30, guestReviews, reviewTotals] = await Promise.all([
     ownRead,
-    statsRead,
     reviewsRead,
     storiesRead,
     domainsRead,
@@ -257,8 +268,10 @@ export async function loadPageData(supabase: SupabaseClient, profile: VendorProf
     badgesRead,
     views30Read,
     guestReviewsRead,
+    reviewTotalsRead,
   ]);
 
+  const shopRating = shopRatingOf(badgeFacts.trusted);
   const microsite = micrositeFromRow(own);
   const tier = own?.tier_state ?? null;
   // 🧹 RW-167: one row per service — an older spelling of the same key is not a second service.
@@ -311,13 +324,17 @@ export async function loadPageData(supabase: SupabaseClient, profile: VendorProf
     yearsLabel: profile.in_business_since_year
       ? `${Math.max(0, new Date().getFullYear() - profile.in_business_since_year)} yrs in business`
       : null,
-    rating: stats === undefined ? null : Number(stats?.avg_rating_overall ?? 0) || 0,
-    reviewCount: stats === undefined ? null : Number(stats?.total_count ?? 0) || 0,
+    // ⭐ THE SHOP'S ONE RATING (L6 · S2, `lib/shop-rating.ts`): the trusted aggregate couples are shown, read with the
+    // badges (no read of its own) — never the raw `vendor_review_stats` average, which said 4.7 ★ beside Analytics' 4.2.
+    // Unread → null ("Could not be read just now"); no trusted review → 0 ("No reviews yet").
+    rating: shopRating.state === 'unread' ? null : shopRating.state === 'rated' ? shopRating.average : 0,
+    reviewCount: shopRating.state === 'unread' ? null : shopRating.state === 'rated' ? shopRating.count : 0,
+    reviewTotals,
     views30,
     saved,
     services,
     portfolio,
-    photoCount: portfolioKeys.length,
+    photoCount: countPortfolioPhotos(portfolioKeys),
     videoCount: ((profile.gallery_video_links ?? []) as string[]).length,
     reviews: reviews?.options ?? null,
     replyRows: reviews?.rows ?? null,
@@ -327,11 +344,8 @@ export async function loadPageData(supabase: SupabaseClient, profile: VendorProf
     domains: domains.rows,
     domainsMeasured: domains.measured,
     tier,
+    planUnread: ownRefused || !own,
     storeShell,
     plans: pagePlanLines(),
-    badges: {
-      summary: trackerSummary(badgeFacts),
-      pills: shopBadges(badgeFacts),
-    },
   };
 }

@@ -19,6 +19,7 @@
 
 /** The five screens, in the approved order. The account is SECOND (owner: "Create account (second, not last)"). */
 import { TIER_LABEL, VENDOR_TIERS, type VendorTier } from './vendor-tier-caps';
+import { IN_BUSINESS_SINCE_LABEL } from './in-business-since';
 
 export const ONBOARDING_SCREENS = ['open', 'account', 'check', 'card', 'done'] as const;
 export type OnboardingScreen = (typeof ONBOARDING_SCREENS)[number];
@@ -71,6 +72,58 @@ export const OPEN_YOUR_COORDINATION_HEAD = ['Open your coordination shop', 'Two 
 /** PB1's line under the answers — what Free is, and who couples find. No lead is promised. */
 export const OPEN_YOUR_SHOP_FREE_LINE = 'Free gives you the tools. Couples find verified shops.';
 
+/* ───────────────────────── Door B in TWO steps (owner 2026-12-01) ───────────────────────── */
+
+/**
+ * 🚪 THE SELF-SERVE DOOR IS TWO STEPS (owner, 1 Dec 2026, verbatim: *"we want to make it simpler"* · *"input the shop
+ * information they need. and link it to a user account"* · *"and the role of that account"* · *"yes, pin after opening.
+ * build it"*; approved prototype `open_shop_two_steps_2026-12-01.html`). Door A (the claim) keeps its own screens.
+ *   1 · Your shop    — name · what you do (search, or one plain A–Z list) · city · mobile · the year (a venue: its room)
+ *   2 · Your account — Google / Apple / Email, or "Signed in as …"; your role in the shop; the Terms
+ * Then the shop opens and the logo + cover photo are asked (`LOGO_AND_COVER_PATH`). The exact address and its pin, the
+ * events (all ticked), extra services, specialties and the first card are done after opening, from Today.
+ */
+export const OPEN_SHOP_STEP_HEADS = {
+  shop: ['Your shop', 'Step 1 of 2 · Free'],
+  coordination: ['Your coordination shop', 'Step 1 of 2 · Free'],
+  account: ['Your account', 'Step 2 of 2 · Free'],
+} as const;
+/** The names under the two step bars. */
+export const OPEN_SHOP_STEP_NAMES = ['Your shop', 'Your account'] as const;
+
+/**
+ * 🧑‍💼 "Your role in the shop" (owner 2026-12-01: *"and the role of that account"*). Chips, Owner first and picked; Other
+ * opens a short box. Posted as the shipped `contact_position` → `business_owner_position` (the title couples see next to
+ * the owner's name). It never changes who owns the shop — the person who opens it does.
+ */
+export const SHOP_ROLES = ['Owner', 'Manager', 'Other'] as const;
+export type ShopRole = (typeof SHOP_ROLES)[number];
+export const SHOP_ROLE_HINT = 'You own the shop either way. This is the title couples see next to your name.';
+/** What a saved title reads back as: Owner / Manager as chips, anything else as Other with its words. */
+export function shopRoleOf(saved: string | null | undefined): { role: ShopRole; other: string } {
+  const t = (saved ?? '').trim();
+  if (!t) return { role: 'Owner', other: '' };
+  const chip = SHOP_ROLES.find((r) => r !== 'Other' && r.toLowerCase() === t.toLowerCase());
+  return chip ? { role: chip, other: '' } : { role: 'Other', other: t };
+}
+/** The title posted for a role: the chip's word, or Other's typed words (blank = none). */
+export function shopRoleTitle(role: ShopRole, other: string): string {
+  return role === 'Other' ? other.trim().slice(0, 64) : role;
+}
+
+/**
+ * 🖼 RIGHT AFTER "Open my shop": the logo AND the cover photo (owner 2026-12-01: *"we want logo and cover photo"*), on
+ * the shipped `/open-shop/logo` screen. Both optional; Skip / Continue go on to `next` (Today's welcome, the plan a
+ * supplier came for, or Door C's invite screen) — a skipped one stays on Today's first steps.
+ */
+export const LOGO_AND_COVER_PATH = '/open-shop/logo';
+/** That screen's title until something is in (then `LOGO_AND_COVER_DONE_TITLE`). */
+export const LOGO_AND_COVER_TITLE = 'Add your logo and cover photo';
+export const LOGO_AND_COVER_DONE_TITLE = 'Your logo and cover photo';
+export function logoAndCoverPath(next: string): string {
+  return `${LOGO_AND_COVER_PATH}?next=${encodeURIComponent(next)}`;
+}
+
 /** The main button on an invite door. Owner: the button says "Accept", never "Claim it". */
 export const ACCEPT_LABEL = 'Accept';
 /** P1's line over the button — what Accept does, and that it is free. */
@@ -109,7 +162,7 @@ export const LOOKS_RIGHT = 'Looks right';
  * Every fact a "Your shop" list can draw. Each door draws its own subset in the drawing's order: Door B/C
  * (`SELF_SERVE_FACTS`, PB3) and Door A (P3 — the couple's record, with what was booked and how they pay).
  */
-export const CHECK_FACTS = ['name', 'categories', 'events', 'where', 'contact', 'number', 'package', 'pay'] as const;
+export const CHECK_FACTS = ['name', 'categories', 'events', 'where', 'contact', 'number', 'since', 'room', 'package', 'pay'] as const;
 export type CheckFact = (typeof CHECK_FACTS)[number];
 
 /** The row labels — the drawing's short words (PB3 / P3), not the old step titles. */
@@ -120,6 +173,10 @@ export const CHECK_FACT_LABEL: Readonly<Record<CheckFact, string>> = {
   where: 'Where',
   contact: 'Contact',
   number: 'Number',
+  // 🗓 Owner 1 Dec 2026, "Ask it in signup" (DECISION_LOG 48fb86cf): the year the basic-setup hold counts.
+  since: IN_BUSINESS_SINCE_LABEL,
+  // 📏 A venue's room (controller 1 Dec 2026, the same lock-out closed for venues): the checklist's venue-only row.
+  room: 'Room size',
   package: 'Booked',
   pay: 'They pay you',
 };
@@ -129,15 +186,29 @@ export const CHECK_FACT_EMPTY: Readonly<Partial<Record<CheckFact, string>>> = {
   events: 'Add the events you serve',
   where: 'Add your address',
   number: 'Add a number',
+  since: 'Add the year you started',
+  room: 'Add your room size',
   pay: 'GCash, bank or cash',
 };
 export const checkFactEmpty = (fact: CheckFact) => CHECK_FACT_EMPTY[fact] ?? 'Add';
 
 /**
- * PB3's rows, in its order: Shop name · Services · Events · Where · Contact · Number · They pay you. "They pay you" is
- * marked Later — the self-serve door asks for no pay details (they are added in the shop), so it never holds Continue.
+ * PB3's rows, in its order: Shop name · Services · Events · Where · Contact · Number · In business since · They pay you.
+ * "They pay you" is marked Later — the self-serve door asks for no pay details (they are added in the shop), so it never
+ * holds Continue. "In business since" (owner 1 Dec 2026, "Ask it in signup" — DECISION_LOG 48fb86cf) is REQUIRED: the
+ * basic-setup hold (`lib/basic-setup-gate.ts`) counts it, and a door that never asked it locked every new shop out of
+ * its own Shop page.
  */
-export const SELF_SERVE_FACTS: readonly CheckFact[] = ['name', 'categories', 'events', 'where', 'contact', 'number', 'pay'];
+export const SELF_SERVE_FACTS: readonly CheckFact[] = ['name', 'categories', 'events', 'where', 'contact', 'number', 'since', 'room', 'pay'];
+/**
+ * 📏 Rows drawn ONLY for a venue (controller 1 Dec 2026): "Room size & capacity" is on the checklist only when the
+ * shop's services hold 'venue' (`businessProfileChecklist`), so the door asks it only then — required, because the
+ * basic-setup hold counts it. Every other shop never sees the row.
+ */
+export const VENUE_ONLY_FACTS: readonly CheckFact[] = ['room'];
+/** The self-serve rows THIS shop is asked: every row, less the venue-only ones when its main service is not a venue. */
+export const selfServeFactsFor = (isVenue: boolean): readonly CheckFact[] =>
+  isVenue ? SELF_SERVE_FACTS : SELF_SERVE_FACTS.filter((f) => !VENUE_ONLY_FACTS.includes(f));
 /** The self-serve rows that never hold Continue. */
 export const SELF_SERVE_LATER: readonly CheckFact[] = ['pay'];
 /** PB3's line under the list. */
@@ -176,6 +247,8 @@ export const FIELD_FACT: Readonly<Record<string, CheckFact>> = {
   events: 'events',
   location: 'where',
   contact_phone: 'number',
+  in_business_since_year: 'since',
+  venue_size: 'room',
 };
 
 /* ───────────────────────── ③ the first service card ───────────────────────── */

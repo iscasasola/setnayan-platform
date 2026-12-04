@@ -469,6 +469,8 @@ test('(5) it is tooling: no file of the app imports the fixture, the helper or t
     'lib/what-guests-see.test.ts',
     /* 🔁 AND 2026-10-11: the same page drawn for an event with NO date, to read its lines for a hole. A test. */
     'lib/a-dateless-event-prints-no-hole.test.ts',
+    /* …and (1 Dec 2026) the guest's Save the Date read off the real page: cover → countdown → one row of shots. A test. */
+    'lib/the-guests-save-the-date-opens-on-the-cover.test.ts',
     /* …and the page's ONE sign-out, read off the real page for its size, its contrast and its one control. A test. */
     'app/[slug]/_components/the-sign-out-asks-first.test.ts',
     /* …and the same page for "one reply form": no sheet on a guest's page, the sheet on the Maker's canvas. A test. */
@@ -492,6 +494,8 @@ test('(5) it is tooling: no file of the app imports the fixture, the helper or t
     'app/[slug]/_components/the-cover-always-has-a-way-on.test.ts',
     /* …and (2026-10-17, cale-ice) the cover's RSVP button reaches its action: the RSVP part, for a guest and the host. A test. */
     'app/[slug]/_components/the-cover-rsvp-reaches-its-action.test.ts',
+    /* 🙅 2026-11-27 (lane L2): the host with no row of their own is never asked to confirm, on the real page. A test. */
+    'app/[slug]/a-host-is-not-asked-to-confirm.test.ts',
     /* …and (2026-10-19) the desk's Reply side panel: every reply door read off the real page is one the panel takes. A test. */
     'lib/the-reply-panel-is-the-reply-page.test.ts',
     /* …and (2026-10-24, the Me redraw) Me is the one place: Me's order, the one Reply, read off the real page. A test. */

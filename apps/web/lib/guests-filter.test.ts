@@ -34,7 +34,7 @@ import { stripComments } from './strip-comments';
 const read = (rel: string) => stripComments(readFileSync(join(__dirname, '..', rel), 'utf8'));
 
 test('1 · the filter lives in the address under its own words, and a plain list stays bare', () => {
-  const f = { show: 'declined' as const, group: 'side' as const, sort: 'table' as const };
+  const f = { show: 'declined' as const, group: 'side' as const, sort: 'table' as const, invited: null };
   const qs = writeGuestsFilter(new URLSearchParams('part=screen&gview=map&group=S89G-ABC'), f);
   assert.equal(qs.get('gshow'), 'declined');
   assert.equal(qs.get('ggroup'), 'side');

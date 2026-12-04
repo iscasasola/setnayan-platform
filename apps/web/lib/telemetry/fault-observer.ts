@@ -104,6 +104,58 @@ export function isIgnorableError(message: string): boolean {
   );
 }
 
+/**
+ * IN-APP BROWSER BRIDGE NOISE (live, Dec 2026: the Facebook ad landing pages). Facebook, Instagram, Messenger,
+ * TikTok, WeChat and the Google app open our links in their own web view and inject their own scripts into it.
+ * Those scripts throw on their own (a bridge that is not ready, a Java object Android already released) and the
+ * throw reaches OUR `window.error` listener, so it was counted as a "page crash" of /start and /for-suppliers
+ * although the page never broke. Our code calls none of these bridges (`git grep` finds no use of any name below).
+ *
+ * A message is skipped ONLY when BOTH hold: it names one of these bridges, AND it came from a script that is not
+ * our bundle (no `/_next/` file and no `/_next/` frame in its stack). The same words thrown from our own bundle
+ * are still a crash. `in-app-browser-bridge-noise.test.ts` holds this list and both halves.
+ */
+export const WEBVIEW_BRIDGE_ERRORS: readonly RegExp[] = [
+  /WebViewJavascriptBridge/, // iOS in-app browsers (TikTok and others) — the bridge object is not defined yet
+  /Java object is gone/, // Android web view: the app released its injected Java object (Facebook / Instagram / Messenger)
+  /Error invoking postMessage/, // the same Android bridge's postMessage call
+  /_AutofillCallbackHandler/, // Facebook / Instagram iOS autofill script
+  /WeixinJSBridge/, // WeChat
+  /instantSearchSDKJSBridgeClearHighlight/, // Microsoft Edge on iOS
+  /Can't find variable: gmo\b/, // the Google app on iOS
+];
+
+/** True when a file or stack frame is our own Next.js bundle. */
+export function fromOurBundle(where: { file?: string | null; stack?: string | null }): boolean {
+  return /\/_next\//.test(where.file ?? '') || /\/_next\//.test(where.stack ?? '');
+}
+
+/** An in-app browser's own injected script threw. Never true for an error from our bundle. */
+export function isInAppBridgeNoise(message: string, where: { file?: string | null; stack?: string | null }): boolean {
+  if (!WEBVIEW_BRIDGE_ERRORS.some((re) => re.test(message))) return false;
+  return !fromOurBundle(where);
+}
+
+/**
+ * Chromium writes "Uncaught " in front of every ErrorEvent message. The name scrub then read "Uncaught Error" as a
+ * person's two-word name and stored "Error: [name]: …". The prefix says nothing the event type does not.
+ */
+export function crashMessage(name: string, message: string): string {
+  return `${name || 'Error'}: ${message.replace(/^Uncaught\s+(?:\w*Error:\s*)?/, '')}`;
+}
+
+/** Where a crash's script lives, without its query: our path, another site, or none (an injected script). */
+export function scriptWhere(file: string | null | undefined, origin: string): string {
+  if (!file) return 'none';
+  try {
+    const u = new URL(file, origin);
+    if (u.origin !== origin) return 'other-site';
+    return u.pathname.startsWith('/_next/') ? u.pathname.slice(0, 200) : normalizePath(u.pathname);
+  } catch {
+    return 'unreadable';
+  }
+}
+
 /** Where an in-app tap ended up, judged once the navigation settled. */
 export function judgeLanding(input: {
   tappedPath: string;
@@ -123,6 +175,20 @@ export function judgeLanding(input: {
   }
   if (input.tappedHash && input.sectionFound === false) return { reason: 'missing_section', to };
   return null;
+}
+
+/**
+ * ✍ WHERE A HARD LOAD CAME FROM — or null when it is not a page a person went to (live, Dec 2026: `DEAD_END ·
+ * missing_section /[slug]#your-details ← /dashboard/[id]/launch`). The Event Hub Maker draws the guest page in a
+ * FRAME (`makerPageCanvasSrc`, the RSVP "replied" canvas asks for `#your-details`); a frame's referrer is the Maker,
+ * so its load was judged as if the couple had tapped a link there — and with the RSVP card off, the sheet is not
+ * drawn and the frame was filed as a dead end. A framed page is a picture inside another page, not a destination:
+ * only a top-level load is judged here. Taps INSIDE a frame are still judged as taps.
+ */
+export function hardArrivalFrom(input: { referrer: string; origin: string; framed: boolean }): string | null {
+  if (input.framed || !input.referrer) return null;
+  const ref = new URL(input.referrer);
+  return ref.origin === input.origin ? ref.pathname : null;
 }
 
 /** Build the wire body the ingest accepts. Paths/labels normalised here (and again server-side). */
@@ -194,6 +260,21 @@ export type RequestEnv = {
 };
 
 /**
+ * ✍ THE VERSION CHECK IS A CONNECTION PROBE, NOT A PRESS (live, Dec 2026: Admin › Problems' top row, 22 times in 60
+ * days — `BUTTON_TIMEOUT · route:/api/health` on `/[slug]/invite/enter`, "no answer after 15s").
+ * `/api/health` answers from memory (no database, no storage: `app/api/health/route.ts`), so it is never slow on our
+ * side. The root layout's stale-tab check (`app/_components/stale-tab-notice.tsx`) calls it when a tab is shown again —
+ * a guest coming back to the invitation from Messenger on a phone that is still waking its network. When it does not
+ * answer, that is the guest's connection, and the notice itself already says nothing. So no timeout is filed for it.
+ * Only this exact path, only the timeout: a 5xx from it is still recorded.
+ */
+export const CONNECTION_PROBE_PATHS: readonly string[] = ['/api/health'];
+
+export function isConnectionProbe(apiPath: string | null): boolean {
+  return apiPath !== null && CONNECTION_PROBE_PATHS.includes(apiPath);
+}
+
+/**
  * Watch ONE request a person's press started — a Server Action (`actionId`)
  * or a same-origin /api call (`apiPath`). Exported so the tests drive the real
  * branch with a fake clock and a fake response.
@@ -207,7 +288,7 @@ export function watchRequest(
   const action = apiPath ? `route:${normalizePath(apiPath)}` : null;
   let answered = false;
   const timer = env.setTimeout(() => {
-    if (answered) return;
+    if (answered || isConnectionProbe(apiPath)) return;
     env.send(wire('BUTTON_TIMEOUT', { action, actionId, element, page, message: `no answer after ${ACTION_TIMEOUT_MS / 1000}s` }));
   }, ACTION_TIMEOUT_MS);
 
@@ -409,13 +490,13 @@ export function installFaultObserver(win: Win = window as Win): void {
 
   // ── a page reached from one of OUR pages (hard navigation) ──
   try {
-    const ref = doc.referrer ? new URL(doc.referrer) : null;
-    if (ref && ref.origin === loc.origin) {
-      pending = { path: loc.pathname, hash: loc.hash, from: ref.pathname, at: Date.now() };
+    const from = hardArrivalFrom({ referrer: doc.referrer, origin: loc.origin, framed: win.self !== win.top });
+    if (from) {
+      pending = { path: loc.pathname, hash: loc.hash, from, at: Date.now() };
       afterNav();
     }
   } catch {
-    /* no referrer */
+    /* no referrer, or a frame whose parent cannot be compared */
   }
 
   // ── flows ──
@@ -578,17 +659,32 @@ export function installFaultObserver(win: Win = window as Win): void {
   );
 
   // ── crashes nobody caught ──
-  const crash = (message: string, extra: Record<string, unknown>) => {
+  const crash = (message: string, extra: Record<string, unknown>, where: { file?: string | null; stack?: string | null }) => {
     if (!message || isIgnorableError(message)) return;
-    send(wire('PAGE_CRASH', { action: `uncaught ${normalizePath(loc.pathname)}`, page: loc.pathname, message, extra }));
+    if (isInAppBridgeNoise(message, where)) return; // an in-app browser's own script threw; our page did not
+    send(
+      wire('PAGE_CRASH', {
+        action: `uncaught ${normalizePath(loc.pathname)}`,
+        page: loc.pathname,
+        message,
+        extra: { ...extra, script: scriptWhere(where.file, loc.origin), ours: fromOurBundle(where) },
+      }),
+    );
   };
   win.addEventListener('error', (e) => {
     // Resource load errors (an <img> 404) have no `error` and are not crashes.
     if (!(e instanceof ErrorEvent) || !e.error) return;
-    crash(`${(e.error as Error).name ?? 'Error'}: ${e.message}`, { source: 'window.error' });
+    const err = e.error as Error;
+    crash(crashMessage(err.name ?? 'Error', e.message), { source: 'window.error', line: e.lineno || null }, {
+      file: e.filename,
+      stack: typeof err.stack === 'string' ? err.stack : null,
+    });
   });
   win.addEventListener('unhandledrejection', (e) => {
     const r = e.reason as unknown;
-    crash(r instanceof Error ? `${r.name}: ${r.message}` : String(r ?? ''), { source: 'unhandledrejection' });
+    crash(r instanceof Error ? `${r.name}: ${r.message}` : String(r ?? ''), { source: 'unhandledrejection' }, {
+      file: null,
+      stack: r instanceof Error && typeof r.stack === 'string' ? r.stack : null,
+    });
   });
 }

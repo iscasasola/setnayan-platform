@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { answersInPlace } from '@/lib/answer-in-place';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { isUuid } from '@/lib/is-uuid';
 import { createClient } from '@/lib/supabase/server';
 import {
   resolvePrimaryHostEvent,
@@ -165,6 +166,10 @@ export async function saveVendorToPicks(formData: FormData): Promise<SaveVendorR
   const vendorProfileId = String(formData.get('vendor_profile_id') ?? '').trim();
   if (!vendorProfileId) {
     return { status: 'error', message: 'Missing vendor_profile_id' };
+  }
+  if (!isUuid(vendorProfileId)) {
+    // A slug or "undefined" from a card is not a shop id: an honest answer, never a refused uuid query.
+    return { status: 'error', message: 'We couldn’t find that supplier. Please reload the page and try again.' };
   }
 
   const supabase = await createClient();

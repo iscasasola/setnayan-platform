@@ -1,8 +1,10 @@
 import Link from 'next/link';
+import { shownTableRows } from '@/lib/table-auto-name.server';
 import { ReadRefusedNotice } from '@/app/dashboard/[eventId]/_components/read-refused-notice';
 import { redirect } from 'next/navigation';
 import { ArrowLeft, Gift, QrCode } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { loadRoleNames } from '@/lib/role-names.server';
 import { resolveRoleSetForEvent } from '@/lib/event-type-profile';
 import { eventHasSides } from '@/lib/guest-side-question';
@@ -11,7 +13,7 @@ import { fetchEventViewer, isDelegateWithoutArea } from '@/lib/event-viewer.serv
 import { NotSharedWithYou } from '../../_components/not-shared-with-you';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { getCurrentUser } from '@/lib/auth';
-import { guestDisplayName, type GuestRole, type GuestSide } from '@/lib/guests';
+import { computeGuestStats, guestDisplayName, headcountForBasis, type GuestRole, type GuestSide } from '@/lib/guests';
 import { CheckinDesk, type DeskGuest, type DeskCheckin } from './_components/checkin-desk';
 import { LiveRefresher } from '@/app/_components/live-refresher';
 import { guestPhotoDisplayUrls } from '@/lib/uploads';
@@ -114,10 +116,8 @@ export default async function CheckinDeskPage({ params }: Props) {
       .from('event_seat_assignments')
       .select('guest_id, table_id')
       .eq('event_id', eventId),
-    supabase
-      .from('event_tables')
-      .select('table_id, table_label, link_group_label')
-      .eq('event_id', eventId),
+    // 🪑 Each table under the name it SHOWS (the ONE reader, `tableDisplayNames` — lib/table-auto-name.ts).
+    shownTableRows(supabase, eventId),
     supabase
       .from('guest_checkins')
       // 🛂 `checked_in_by_user_id` — who worked the door: the Team part reads it (no second read of this table).
@@ -146,7 +146,10 @@ export default async function CheckinDeskPage({ params }: Props) {
     // Suppliers: the time each said they arrive and are done (cut 5, the venue's wall clock).
     supabase.from('supplier_own_times').select('vendor_profile_id, arrive_clock, done_clock').eq('event_id', eventId),
     // Team + Who runs the desk: the event's live seats, named off this same roster by guest_id.
-    supabase
+    // 🔒 Service client, scoped by event, read ONLY here — after the door-crew gate and the delegate gate above, the
+    // way every host door reads seats (lib/people-with-access.server.ts). The user client is refused: `guest_id` has
+    // no grant to authenticated (migration 20271251336140), so this read failed for every host (Admin › Problems, D7e).
+    createAdminClient()
       .from('event_moderators')
       .select('user_id, guest_id, role_subtype')
       .eq('event_id', eventId)
@@ -230,7 +233,8 @@ export default async function CheckinDeskPage({ params }: Props) {
     checkedInAt: c.checked_in_at,
   }));
 
-  const expected = guests.filter((g) => g.rsvpStatus === 'attending').length;
+  // Check-in "expected" = attending only, from the ONE guest reader (CLAUDE.md §4; final check A2-D2).
+  const expected = headcountForBasis(computeGuestStats(roster as unknown as Parameters<typeof computeGuestStats>[0]), 'attending');
 
   // ── 🛂 Suppliers: the arrivals board — their own presets against their own times ──
   const nowMs = Date.now();
@@ -360,6 +364,11 @@ export default async function CheckinDeskPage({ params }: Props) {
         access={desk.access}
         doorCandidates={doorCandidates}
         guests={
+          // A2-D13: a refused guest read never draws the desk as "0 / 0 attending" (every scan would then blame the
+          // guest, and the desk would hand this phone an empty roster). The guests part says it could not read instead.
+          guestsRawError ? (
+            <ReadRefusedNotice className="mt-3" what="the guest list for this desk" />
+          ) : (
           <RoleNamesProvider names={roleNames}>
             <CheckinDesk
               eventId={eventId}
@@ -370,6 +379,7 @@ export default async function CheckinDeskPage({ params }: Props) {
               hasSides={hasSides}
             />
           </RoleNamesProvider>
+          )
         }
         suppliers={<SuppliersPart lines={board.lines} here={board.here} unread={suppliersUnread} />}
         team={<TeamPart lines={team} unread={Boolean(checkinsRawError) || Boolean(souvenirsRawError) || Boolean(seatsRawError) || Boolean(couplesRawError)} />}

@@ -11,7 +11,7 @@ import { useRevealOnOpen } from '@/app/_components/reveal-on-open';
 import { formatPhp } from '@/lib/php';
 import { routes } from '@/lib/routes';
 import { IAP_COPY, pendingLine, type IapScreen } from '@/lib/iap/iap-outcome';
-import { formatCount } from '@/lib/format-number';
+import { countNoun, formatCount } from '@/lib/format-number';
 import {
   EMPTY_PICK,
   PACK_HOLDS,
@@ -66,6 +66,11 @@ export type EventServicesBodyProps = {
   back?: { href: string; label: string } | null;
   /** 🧪 The lab's ⓘ frame: that pack's list open in place on arrival. */
   initialInfo?: PackKey | null;
+  /**
+   * 📸 Set when this person may not buy guest photos here (the iPhone app sells Papic to the couple only —
+   * `startAppStorePurchase` refuses anyone else): the photo row shows this line instead of its sizes. Null = the buy.
+   */
+  papicRefusal?: string | null;
 };
 
 /** The ONE order's post — `submitOrderAction` with the Event services intent (handed in by the page's body). */
@@ -181,6 +186,7 @@ export function EventServicesView({
   lab = false,
   initialInfo = null,
   back = null,
+  papicRefusal = null,
   Dock = PlainDock,
   submit,
   apple = null,
@@ -306,6 +312,10 @@ export function EventServicesView({
     [apple],
   );
   const appleCount = apple ? cart.lines.filter((l) => apple.products[l.code]).length : 0;
+  /** 🍎 The price a screen reader hears: Apple's own label in the app (never the `php: 0` that only makes an Apple row
+   *  tickable), the web figure on the web; none when the app has no Apple label for it. */
+  const priceSaid = (code: string, php: number | null): string | null =>
+    appleLabel ? appleLabel(code) : php !== null ? formatPhp(php) : null;
 
   return (
     <AppleCtx.Provider value={appleLabel}>
@@ -341,7 +351,7 @@ export function EventServicesView({
           <span className="es-words">
             <b className="es-name">Your plan</b>
             <span className="es-line">
-              {facts.photosLeft === null ? 'Guest photos left: couldn’t read' : `${formatCount(facts.photosLeft)} guest photos left`}
+              {facts.photosLeft === null ? 'Credits left: couldn’t read' : `${countNoun(facts.photosLeft, 'credit', 'credits')} left`}
             </span>
           </span>
           {facts.planName === null ? <span className="es-unread">Couldn’t read</span> : <b className="es-price">{facts.planName}</b>}
@@ -376,7 +386,7 @@ export function EventServicesView({
                       type="button"
                       className="es-hit sn-press"
                       aria-pressed={picked}
-                      aria-label={`${p.name}${p.php !== null && p.state === 'buy' ? `, ${formatPhp(p.php)}` : ''}`}
+                      aria-label={`${p.name}${p.state === 'buy' && priceSaid(p.code, p.php) ? `, ${priceSaid(p.code, p.php)}` : ''}`}
                       disabled={!buyable}
                       onClick={() => togglePack(p.key)}
                     />
@@ -446,9 +456,15 @@ export function EventServicesView({
                     <b className="es-name">More guest photos</b>
                     <span className="es-line">Papic · every guest’s phone is a camera.</span>
                   </span>
-                  <span className="es-end">{photoSize ? <Price php={photoSize.php} code={photoSize.code} /> : <small className="es-small">pick a size</small>}</span>
+                  {papicRefusal ? null : (
+                    <span className="es-end">{photoSize ? <Price php={photoSize.php} code={photoSize.code} /> : <small className="es-small">pick a size</small>}</span>
+                  )}
                 </div>
-                {facts.photos === null ? (
+                {papicRefusal ? (
+                  <p className="es-fine es-indent" data-event-services-photos-refused="">
+                    {papicRefusal}
+                  </p>
+                ) : facts.photos === null ? (
                   <p className="es-fine es-indent">The photo sizes couldn’t be read. Try again in a moment.</p>
                 ) : facts.photos.length > 0 ? (
                   <Chips
@@ -456,7 +472,7 @@ export function EventServicesView({
                     even={false}
                     label="Photo sizes"
                     data="event-services-photos"
-                    options={facts.photos.map((p) => ({ key: p.code, label: formatCount(p.points), ariaLabel: `${formatCount(p.points)} photos, ${formatPhp(p.php)}` }))}
+                    options={facts.photos.map((p) => ({ key: p.code, label: formatCount(p.points), ariaLabel: `${countNoun(p.points, 'credit', 'credits')}${priceSaid(p.code, p.php) ? `, ${priceSaid(p.code, p.php)}` : ''}` }))}
                     value={pick.photos ? [pick.photos] : []}
                     onToggle={pickPhotos}
                   />
@@ -464,10 +480,10 @@ export function EventServicesView({
                 <p className="es-fine es-indent">
                   {photosLine ? (
                     <>
-                      {photosLine.word} <span className="es-strong">{formatCount(photosLine.n)} photos</span>
+                      {photosLine.word} <span className="es-strong">{countNoun(photosLine.n, 'credit', 'credits')}</span>
                     </>
                   ) : (
-                    'Photos left: couldn’t read'
+                    'Credits left: couldn’t read'
                   )}
                 </p>
               </li>
@@ -497,7 +513,7 @@ export function EventServicesView({
             <b>
               {offer.name} has {offer.holds.length === 2 ? 'both' : 'all of them'}
             </b>
-            {offer.extraPhotos ? `, plus ${formatCount(offer.extraPhotos)} photos,` : ''} for {formatPhp(offer.lessPhp)} less.
+            {offer.extraPhotos ? `, plus ${countNoun(offer.extraPhotos, 'credit', 'credits')},` : ''} for {formatPhp(offer.lessPhp)} less.
           </p>
           <ActionButton tone="brand" quiet icon={ArrowRight} label="Switch" onClick={() => setPick((p) => applySwitch(p, offer))} />
         </div>

@@ -294,9 +294,9 @@ function MiniBadge({
 }) {
   const cls =
     tone === 'faith'
-      ? 'bg-violet-100 text-violet-800'
+      ? 'bg-mulberry-100 text-mulberry-800'
       : tone === 'ph'
-        ? 'bg-sky-100 text-sky-800'
+        ? 'bg-info-100 text-info-800'
         : 'bg-ink/5 text-ink/60';
   return (
     <span

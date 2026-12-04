@@ -17,13 +17,11 @@ const here = dirname(fileURLToPath(import.meta.url));
 const page = stripComments(readFileSync(join(here, 'page.tsx'), 'utf8'));
 const makers = stripComments(readFileSync(join(here, '_components', 'shop-makers.tsx'), 'utf8'));
 
-test('the forms count rides the own-row select — no new request', () => {
-  const own = page.slice(page.indexOf('const ownRead = (async'), page.indexOf('const soft = new SoftReadLog'));
-  assert.match(own, /\.from\('vendor_profiles'\)[\s\S]{0,200}vendor_forms!vendor_forms_vendor_profile_id_fkey\(form_id\)/, 'the forms embed left the own-row select');
-  assert.match(own, /\.is\('vendor_forms\.retired_at', null\)/, 'retired forms are counted as saved');
-  assert.doesNotMatch(page, /\.from\('vendor_forms'\)/, 'the Shop page reads vendor_forms on its own — a new request on every load');
-  assert.match(page, /formsSaved: own && Array\.isArray\(own\.vendor_forms\) \? own\.vendor_forms\.length : null/);
-  assert.match(page, /formsSaved=\{data\.formsSaved\}/, 'the count never reaches the tile');
+test('the Shop face reads no forms of its own (the Templates left the face, five tabs 1 Dec 2026)', () => {
+  // RE-AIMED: the Templates tile (and its Chat forms count) moved with the service list to the Services tab. The page that
+  // draws it again must ride the count on a select it already makes — never a new request (handed over to that page).
+  assert.doesNotMatch(page, /\.from\('vendor_forms'\)|vendor_forms!/, 'the Shop face reads vendor_forms again');
+  assert.doesNotMatch(page, /<ShopMakers\b|formsSaved/, 'the Templates tile is back on the Shop face');
 });
 
 test('the tile says the count honestly', () => {

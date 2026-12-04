@@ -32,7 +32,7 @@ import React from 'react';
   };
 }
 
-async function render(setup: boolean): Promise<string> {
+async function render(): Promise<string> {
   const { renderToStaticMarkup } = await import('react-dom/server');
   const { SupplierTodayScreen } = await import('./supplier-today-screen');
   const { assembleSupplierToday } = await import('@/lib/supplier-today-view');
@@ -45,52 +45,33 @@ async function render(setup: boolean): Promise<string> {
     shop: { name: 'SetnaProd', categoryWord: 'Photo & video', details: { done: 6, total: 6, complete: true }, awardWord: null, milestoneWord: null },
     views: 12, inquiries28: 1, dayFacts: null, todayIso: TODAY, now: NOW, since: () => new Date(NOW),
   });
-  return renderToStaticMarkup(
-    React.createElement(SupplierTodayScreen, {
-      view, outcome: null, shopName: 'SetnaProd', todayIso: TODAY, now: NOW,
-      setup: setup ? React.createElement('section', { 'data-probe-setup': '' }, 'six steps') : null,
-    }),
-  );
+  return renderToStaticMarkup(React.createElement(SupplierTodayScreen, { view, outcome: null, todayIso: TODAY }));
 }
 
 /** Every element whose class list says `sticky` — the open tag, whole. */
 const stickies = (html: string) => [...html.matchAll(/<[a-z]+\b[^>]*\bclass="(?:[^"]*\s)?sticky(?:\s[^"]*)?"[^>]*>/g)].map((m) => m[0]);
 
-test('1 · exactly one sticky row on Today, and it is the Needs-you-today heading, with no ⚙', async () => {
-  const html = await render(false);
-  assert.match(html, /data-today-needs=""/, 'anti-vacuity: Needs you today did not render');
-  const pins = stickies(html);
-  assert.equal(pins.length, 1, `Today draws ${pins.length} sticky rows, not one:\n${pins.join('\n')}`);
-  const pin = pins[0]!;
-  assert.match(pin, /\bhc-k2\b/, 'the sticky row is not the `.hc-k2` heading');
-  assert.match(pin, /data-today-needs-pin=""/);
-  assert.match(pin, /data-pinned-row=""/, 'the pinned row does not join the pin line');
-  // It sits INSIDE [data-today-needs] — the list header, pinned while its rows scroll under it.
-  const needsAt = html.indexOf('data-today-needs=""');
-  const pinAt = html.indexOf(pin);
-  assert.ok(needsAt >= 0 && pinAt > needsAt && pinAt < html.indexOf('data-today-needs-rows'), 'the pinned row is not the Needs-you-today heading');
-  const row = html.slice(pinAt, html.indexOf('data-today-needs-rows'));
-  assert.match(row, /Needs you today/);
-  assert.doesNotMatch(row, /data-today-needs-gear=/, 'the pinned row has a ⚙ slot again (the clean look removes it)');
-  assert.doesNotMatch(row, /aria-label="Today settings"/, 'a ⚙ sits on the pinned Needs-you row');
-  assert.equal([...html.matchAll(/aria-label="Today settings"/g)].length, 1, 'not exactly one ⚙ on Today');
+// Five tabs (owner 1 Dec 2026): Today is ONE list in one frame — the pinned "Needs you today" heading, the cover, the
+// stats and the setup screen are not mounted any more; nothing on Today locks or pins.
+test('1 · Today is one list in one frame: no sticky row, no pinned heading, no ⚙', async () => {
+  const html = await render();
+  assert.match(html, /data-today-needs=""/, 'anti-vacuity: the list did not render');
+  assert.equal(stickies(html).length, 0, `Today draws sticky rows again:\n${stickies(html).join('\n')}`);
+  assert.doesNotMatch(html, /data-today-needs-pin=|data-pinned-row=|data-today-needs-gear=/, 'a pinned Needs-you heading is back');
+  assert.doesNotMatch(html, /Needs you today/, 'the "Needs you today" heading is drawn again');
+  assert.doesNotMatch(html, /aria-label="Today settings"/, 'a ⚙ is drawn on Today (it lives in Shop › Settings)');
+  assert.doesNotMatch(html, /data-today-side=|data-today-pane=/, 'a side pane is back on Today');
 });
 
-test('2 · the greeting, the cover and the stats scroll away — nothing locks them', async () => {
-  const html = await render(false);
-  assert.match(html, /data-today-cover=""/, 'anti-vacuity: the cover did not render');
-  assert.match(html, /data-today-stats=""/, 'anti-vacuity: the stats did not render');
-  assert.doesNotMatch(html, /data-today-top=|data-today-stats-top=|\bsn-ct\b/, 'a CollapsingTop still locks the cover or the stats');
-  assert.doesNotMatch(html, /data-today-pinned-row=|data-today-stats-pinned=/, 'the greeting’s (or the stats’) pinned row is still drawn');
-  const cover = html.slice(html.indexOf('data-today-cover'), html.indexOf('</header>'));
-  const controls = [...cover.matchAll(/<(?:button|a)\b[^>]*>/g)].map((m) => m[0]);
-  assert.equal(controls.length, 1, `the cover holds ${controls.length} controls, not just Today’s ⚙:\n${controls.join('\n')}`);
-  assert.match(controls[0]!, /aria-label="Today settings"/, 'the cover’s one control is not Today’s ⚙');
+test('2 · the cover, the stats and the greeting are not on Today — nothing locks them', async () => {
+  const html = await render();
+  assert.doesNotMatch(html, /data-today-cover=|data-today-stats=/, 'the cover or the stats are mounted again');
+  assert.doesNotMatch(html, /data-today-top=|data-today-stats-top=|\bsn-ct\b/, 'a CollapsingTop is back');
+  assert.doesNotMatch(html, /data-today-pinned-row=|data-today-stats-pinned=/, 'a pinned greeting/stats row is drawn');
 });
 
-test('3 · a new shop: the six steps take the top and the Needs heading does not pin', async () => {
-  const html = await render(true);
-  assert.match(html, /data-probe-setup=""/, 'anti-vacuity: the setup did not render');
-  assert.equal(stickies(html).length, 0, 'the Needs heading pins over a new shop’s own pinned setup heading');
-  assert.doesNotMatch(html, /aria-label="Today settings"/, 'a second ⚙ beside the setup’s own');
+test('3 · a new shop: setup is rows in the list, never a screen that takes the top', async () => {
+  const html = await render();
+  assert.doesNotMatch(html, /data-setup-screen=|data-probe-setup=/, 'a setup screen sits on Today');
+  assert.equal(stickies(html).length, 0, 'something pins on Today');
 });

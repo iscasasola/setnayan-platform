@@ -36,9 +36,12 @@ test('2 · live counts the cards that are on, not the services that have one', (
   assert.deepEqual(cardsLiveBits(null), [], 'an unread list is not "0 cards"');
 });
 
-test('3 · the shop page words its pinned row through cardsLiveBits, never by counting services', () => {
+test('3 · the Shop face counts its live cards through liveCardCount, never by counting services', () => {
+  // RE-AIMED (five tabs, 1 Dec 2026): the pinned row left; the face's "Cards live" number is the ONE live-cards count,
+  // the same one `cardsLiveBits` words.
   const page = stripComments(readFileSync(join(process.cwd(), 'app/vendor-dashboard/shop/page.tsx'), 'utf8'));
-  const fn = page.slice(page.indexOf('function servicesCompact'), page.indexOf('function cardsOf'));
-  assert.match(fn, /cardsLiveBits\(d\.serviceRows\)/, 'the pinned row no longer reads cardsLiveBits');
-  assert.doesNotMatch(fn, /\.filter\(\(r\) => r\.live\)/, 'the pinned row counts live SERVICES beside a count of cards');
+  assert.match(page, /cardsLive: liveCardCount\(rows\)/, 'the face no longer reads liveCardCount');
+  assert.doesNotMatch(page, /\.filter\(\(r\) => r\.live\)/, 'the face counts live SERVICES beside a count of cards');
+  const lib = stripComments(readFileSync(join(process.cwd(), 'lib/shop-services-summary.ts'), 'utf8'));
+  assert.match(lib, /const live = liveCardCount\(rows\) \?\? 0;/, 'cardsLiveBits counts live cards its own way');
 });

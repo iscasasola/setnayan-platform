@@ -1,7 +1,8 @@
 'use client';
 
-import { ChevronsDownUp, ChevronsUpDown } from 'lucide-react';
-import { ChosenRow } from '@/app/_components/form-row';
+import { ChevronsDownUp, ChevronsUpDown, List as ListIcon, Network } from 'lucide-react';
+import { ChosenRow, FormRow } from '@/app/_components/form-row';
+import { PillSelector } from '@/app/_components/pill-selector';
 import { ShowSortSheet, ShowSortTopic } from '@/app/_components/show-sort-sheet';
 import type { PickOption } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu-types';
 import { PLUS_ONE_FILTERS, type PlusOneFilter } from '@/lib/guest-roster-view';
@@ -35,8 +36,13 @@ const PLUS_ABOUT = '“No name yet” is a seat still waiting for its guest’s 
 const GROUP_LINE = 'The headings of the list';
 const GROUP_ABOUT = 'Side is offered only when your event has sides. The Map shares this choice.';
 const SORT_LINE = 'The order inside each heading';
+const LOOK_LINE = 'List, or where they live';
+const LOOK_ABOUT = 'Map draws your guests as a tree — by family, group or side — full screen. Show and Group by stay as they are.';
 const SORT_ABOUT = 'Importance is the page’s own order — the couple first, then the entourage. A +1 always stays beside their guest.';
 
+const INVITED_LINE = 'Who is asked to each part';
+const INVITED_ABOUT = 'Beside each part: the people who said they are going to it, and the ones invited who have not replied yet. A guest who has not replied counts as invited. Pick Coming under Show to see only people who said yes.';
+const INVITED_ALL = 'invited:all';
 const PLUS_ALL = 'plus:all';
 
 export function GuestsFilterPanel({
@@ -45,10 +51,12 @@ export function GuestsFilterPanel({
   hasSides,
   plus,
   asking,
+  invited,
   pax,
   shown,
   onClearAll,
   fold = null,
+  look = null,
   onClose,
 }: GuestsFilterSheetProps & { onClose: () => void }) {
   const applied = guestsFilterApplied(filter, { plus: Boolean(plus?.value), asking: Boolean(asking?.on) }) + (pax?.value ? 1 : 0);
@@ -92,6 +100,21 @@ export function GuestsFilterPanel({
           dataAttr="data-filter-plus"
         />
       ) : null}
+      {invited ? (
+        <ChosenRow
+          data="filter-invited"
+          name="Invited to"
+          line={INVITED_LINE}
+          about={{ words: INVITED_ABOUT }}
+          value={filter.invited && invited.options.some((o) => o.key === filter.invited) ? `invited:${filter.invited}` : INVITED_ALL}
+          options={[
+            { key: INVITED_ALL, label: `All parts · ${invited.line(null)}` },
+            ...invited.options.map((p) => ({ key: `invited:${p.key}`, label: `${p.label} · ${invited.line(p.key)}` })),
+          ]}
+          onPick={pick}
+          dataAttr="data-filter-invited"
+        />
+      ) : null}
       {pax ? (
         <>
           <ShowSortTopic name={PAX_TOPIC} />
@@ -133,6 +156,26 @@ export function GuestsFilterPanel({
         </>
       ) : null}
       <ShowSortTopic name={FILTER_SHEET_TOPICS[1]} />
+      {/* 🗺 LOOK: LIST · MAP (owner 1 Dec 2026, simpler event dashboard, frame G2) — the thumb row's List / Map round moved
+          here. Map still opens full screen (30 Oct). The sheet closes on the pick, so the new look is seen at once. */}
+      {look ? (
+        <FormRow data="filter-look" name="Look" line={LOOK_LINE} about={{ words: LOOK_ABOUT }} attrs={{ 'data-filter-look': '' }}>
+          <PillSelector
+            label="Look"
+            grow={false}
+            value={look.value}
+            data="guests-look"
+            options={[
+              { key: 'list', label: <><ListIcon aria-hidden className="h-4 w-4" strokeWidth={1.9} /> List</> },
+              { key: 'map', label: <><Network aria-hidden className="h-4 w-4" strokeWidth={1.9} /> Map</> },
+            ]}
+            onPick={(k) => {
+              if (k !== look.value) look.onPick(k);
+              onClose();
+            }}
+          />
+        </FormRow>
+      ) : null}
       <ChosenRow
         data="filter-group"
         name="Group by"

@@ -95,7 +95,8 @@ test('each `tour` prop a home hands on is stamped as a real data-tour (2026-10-2
     [join('components', 'action-button.tsx'), /data-tour=\{(?:props|p)\.tour\}/],
     // 📌 the shared pinned row's doors (People's counts, 2026-10-28) — handed on by People's row.
     [join('app', '_components', 'pinned-row', 'pinned-row.tsx'), /data-tour=\{doorsTour\}/],
-    [join('app', 'dashboard', '(account)', 'people', '_components', 'people-pinned-row.tsx'), /doorsTour=\{tour\}/],
+    // 🔁 2 Dec 2026 (MY HOME SIMPLER): People's count sits in the page top now — stamped on the count itself.
+    [join('app', 'dashboard', '(account)', 'people', '_components', 'people-pinned-row.tsx'), /data-people-pin=\{face\} data-tour=\{tour\}/],
   ];
   for (const [f, re] of hops) {
     const src = SOURCES.find((x) => x.f === f)?.src;
@@ -114,11 +115,16 @@ test('bar tabs carry tab-<last path segment>, and every tab step names a real ta
   assert.match(nav.src, /data-tour=\{tabTourToken\(item\.href\)\}/, 'the bar no longer stamps its tabs');
   const tabs = steps.filter(({ s }) => s.anchor.startsWith('tab-')).map(({ s }) => s.anchor.slice(4));
   assert.ok(tabs.length >= 4, 'expected the guests / vendors / shop / customers tab steps');
-  // + the account bar (Events · People · Shop · Memories · Discover since 2026-11-11 — `customer_account_bar_v2`, owner 2026-10-22/25).
-  const menus = SOURCES.filter(({ f }) => /customer-menu\.ts$|vendor-bottom-nav\.tsx$|account-bottom-nav\.tsx$/.test(f)).map(({ src }) => src).join('\n');
+  // + the account bar (Home · People · Memories · Discover since 2 Dec 2026 — `customer_account_bar_v2`).
+  const menus = SOURCES.filter(({ f }) => /customer-menu\.ts$|vendor-bottom-nav\.tsx$|vendor-nav-destinations\.ts$|account-bottom-nav\.tsx$|account-bar-items\.ts$/.test(f)).map(({ src }) => src).join('\n');
   for (const seg of tabs) {
     // A tab's token ignores its query (`/dashboard?hub=1` → tab-dashboard), as `tabTourToken` does.
-    const href = seg === 'vendor-dashboard' ? /['"`]\/vendor-dashboard['"`]/ : new RegExp(`/${seg}(?:\\?[^'"\`]*)?['"\`]`);
+    // My Home's People and Memories tabs share `/dashboard` and are named by `?seg=` (2 Dec 2026) — their address is the
+    // `PEOPLE_HOME` / `MEMORIES_HOME` door, which `tabTourToken` reads as tab-people / tab-memories.
+    const href =
+      seg === 'vendor-dashboard'
+        ? /['"`]\/vendor-dashboard['"`]/
+        : new RegExp(`/${seg}(?:\\?[^'"\`]*)?['"\`]|\\b${seg.toUpperCase()}_HOME\\b`);
     assert.match(menus, href, `no bar tab has an address ending in /${seg} — the tab-${seg} step would never light`);
   }
 });
@@ -148,11 +154,11 @@ test('the spotlight never draws the old centred card', () => {
  */
 const ANCHOR_HOME: Record<string, string | string[]> = {
   // (16 Nov 2026, W1-B14) the seven supplier page tours were retired; their stops left this map with them.
-  'create-event': 'app/(hub)/dashboard/page.tsx',
-  'home-tiles': 'app/dashboard/[eventId]/_components/home-control-row.tsx',
+  'create-event': 'app/dashboard/(launcher)/_components/unihome.tsx',
   'guests-add': 'app/dashboard/[eventId]/guests/_components/guests-screen.tsx',
   'guests-setup': 'app/dashboard/[eventId]/guests/_components/guests-screen.tsx',
-  'suppliers-find': 'app/dashboard/[eventId]/vendors/_components/find-thumb-row.tsx',
+  // Owner 3 Dec: retire the old bench — the search field is Find's own box now.
+  'suppliers-find': 'app/dashboard/[eventId]/vendors/_components/find-grid.tsx',
   'day-live': 'app/dashboard/[eventId]/page.tsx',
   'day-planning': 'app/dashboard/[eventId]/page.tsx',
   'post-story': 'app/dashboard/[eventId]/_components/after/finished-event-summary.tsx',
@@ -163,8 +169,7 @@ const ANCHOR_HOME: Record<string, string | string[]> = {
   'shop-logo': 'app/vendor-dashboard/shop/_components/shop-cover.tsx',
   'shop-cover-photo': 'app/vendor-dashboard/shop/_components/shop-cover.tsx',
   'shop-gear': 'app/vendor-dashboard/shop/_components/shop-cover.tsx',
-  'shop-services': 'app/vendor-dashboard/shop/page.tsx',
-  'shop-your-page': 'app/vendor-dashboard/shop/_components/shop-settings-rows.tsx',
+  'shop-your-page': 'app/vendor-dashboard/settings/settings-view.tsx',
   'shop-page-list': 'app/vendor-dashboard/website/_components/page-parts.tsx',
   'customers-list': 'app/vendor-dashboard/customers/_components/customers-roster.tsx',
   'customers-event': 'app/vendor-dashboard/customers/_components/customers-roster.tsx',
@@ -176,20 +181,17 @@ const ANCHOR_HOME: Record<string, string | string[]> = {
   'budget-summary': 'app/dashboard/[eventId]/budget/_components/budget-summary.tsx',
   'budget-list': 'app/dashboard/[eventId]/budget/_components/budget-screen.tsx',
   'budget-thumb': 'app/dashboard/[eventId]/budget/_components/budget-screen.tsx',
-  'papic-band': 'app/dashboard/[eventId]/studio/papic/_components/papic-top-band.tsx',
-  'papic-coverage': 'app/dashboard/[eventId]/studio/papic/_components/papic-camera-settings.tsx',
-  'papic-settings': 'app/dashboard/[eventId]/studio/papic/_components/papic-camera-settings.tsx',
   'seat-plan-auto': 'app/dashboard/[eventId]/seating/_components/seat-plan-phone.tsx',
   'seat-plan-unseated': 'app/dashboard/[eventId]/seating/_components/seat-plan-phone.tsx',
   'seat-plan-view': 'app/dashboard/[eventId]/seating/_components/seat-plan-phone.tsx',
   'mood-board-palette': ['app/dashboard/[eventId]/studio/mood-board/_components/mood-board-editor.tsx', 'app/dashboard/[eventId]/studio/mood-board/_components/mood-board-studio.tsx'],
   'mood-board-reception': ['app/dashboard/[eventId]/studio/mood-board/_components/mood-board-editor.tsx', 'app/dashboard/[eventId]/studio/mood-board/_components/mood-board-studio.tsx'],
   'mood-board-share': 'app/dashboard/[eventId]/studio/mood-board/_components/mood-board-editor.tsx',
-  'home-today': 'app/dashboard/[eventId]/_components/home-parts.tsx',
-  'home-faces': 'app/dashboard/[eventId]/_components/home-control-row.tsx',
+  /* 🧊 3 Dec 2026 ("TODAY, PLANNED SIMPLY"): the band's five-fact panel. */
+  'home-glance': 'app/dashboard/[eventId]/_components/home-cover-band.tsx',
+  /* ☀ "Needs you today" — the one list took over the Now strip and the tiles (1 Dec 2026); the host journey's Home stop. */
+  'home-today': 'app/dashboard/[eventId]/_components/home-todo-list.tsx',
   'home-services': 'app/dashboard/[eventId]/_components/home-first-screen.tsx',
-  /* 🖨 R8 (2026-10-27): Home's Prints line — the Prints page's door. */
-  'home-prints': 'app/dashboard/[eventId]/_components/home-prints-line.tsx',
   'home-switch-on': 'app/dashboard/[eventId]/_components/home-first-screen.tsx',
   'memories-albums': 'app/_components/memories/event-memories-gallery.tsx',
   'memories-settings': 'app/_components/memories/event-memories-gallery.tsx',
@@ -201,27 +203,28 @@ const ANCHOR_HOME: Record<string, string | string[]> = {
   'people-loved-ones': 'app/dashboard/(account)/people/_components/people-roster-view.tsx',
   'people-view': 'app/dashboard/(account)/people/_components/people-roster-view.tsx',
   'people-find': 'app/dashboard/(account)/people/_components/find-or-invite.tsx',
-  'events-planning': 'app/(hub)/dashboard/page.tsx',
-  // 🏠 Home's sections (owner 11 Nov 2026, "HOME IS THE PROFILE") — the `customer_account_bar_v2` stop.
-  'home-segments': 'app/dashboard/(launcher)/_components/home-pin.tsx',
-  'events-worth': 'app/(hub)/dashboard/page.tsx',
+  // 🏠 Simpler My Home (2 Dec 2026): the board is gone; the Yours list's head is the stop, and Worth planning's own
+  // stop (`events-worth`) retired with its shelf — it lives in the Show & sort sheet now.
+  'events-planning': 'app/dashboard/(launcher)/_components/yours-list.tsx',
+  // ↪ 'home-segments' left 2 Dec 2026 (MY HOME SIMPLER): the account-bar tour walks the four tabs, not the retired "Events ▾".
   'account-avatar': 'app/_components/account-switcher/account-switcher.tsx',
   'guests-views': 'app/dashboard/[eventId]/guests/_components/guests-screen.tsx',
   'guests-counts': 'app/dashboard/[eventId]/guests/_components/guests-screen.tsx',
   'guests-row': 'app/dashboard/[eventId]/guests/_components/guests-screen.tsx',
   'guests-sort': 'app/dashboard/[eventId]/guests/_components/guests-screen.tsx',
   'suppliers-segments': 'app/dashboard/[eventId]/vendors/_components/services-takeover.tsx',
-  'suppliers-category': 'app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx',
+  // Owner 3 Dec: retire the old bench. Find is the grid: its category menu is the "one row per kind" stop, and its
+  // last row (＋ Add yourself) is where you add your own — the thumb row is no longer mounted.
+  'suppliers-category': 'app/dashboard/[eventId]/vendors/_components/find-categories.tsx',
   'suppliers-inspiration': 'app/dashboard/[eventId]/vendors/_components/find-inspiration.tsx',
-  'suppliers-add-own': 'app/dashboard/[eventId]/vendors/_components/find-thumb-row.tsx',
+  'suppliers-add-own': 'app/dashboard/[eventId]/vendors/_components/find-grid.tsx',
   'library-event': 'app/dashboard/(account)/library/_components/memories-chapters.tsx',
   'library-show': 'app/dashboard/(account)/library/_components/memories-thumb.tsx',
   'library-search': 'app/dashboard/(account)/library/_components/memories-thumb.tsx',
   'supplier-messages': 'app/vendor-dashboard/layout.tsx',
-  'today-coming-up': 'app/vendor-dashboard/_components/supplier-today-first-screen.tsx',
-  'today-shop': 'app/vendor-dashboard/_components/supplier-today-first-screen.tsx',
-  // A new shop's "Get your shop live" — the first stop of the tour after step 6 (7 Nov 2026).
-  'today-setup': 'app/vendor-dashboard/_components/supplier-setup-folds.tsx',
+  // Five tabs (owner 1 Dec 2026): Today is one list — its one frame is the stop (Coming up, the Shop row and the
+  // setup folds left Today; the setup steps are rows on this list).
+  'today-needs': 'app/vendor-dashboard/_components/supplier-today-first-screen.tsx',
   'camera-credits': 'app/papic/guest/_components/papic-guest-capture.tsx',
   'camera-challenge': 'app/papic/guest/_components/papic-guest-capture.tsx',
   'camera-mode': 'app/papic/guest/_components/papic-guest-capture.tsx',
@@ -255,4 +258,89 @@ test('every spotlight stop names its home component, and that component draws it
     }
   }
   assert.deepEqual(notDrawn, [], 'a spotlight stop’s home component no longer draws its data-tour token — the step would point at nothing');
+});
+
+/**
+ * 🧭 EACH STOP'S HOME IS ON A REAL PAGE (4 Dec 2026, live fault: Today's tour still rang the retired Now strip, tiles and
+ * Prints line). "The home component draws the token" (above) passes while that component survives only in a lab or a
+ * test harness, or while the part that draws it is a dead export nothing renders. So, from every route entry under
+ * `app/` (`page` · `layout` · `template` · `loading` · `error` · `not-found` · `default`, never `app/dev/**` or a
+ * `*.lab.tsx`), the static and lazy imports are walked: each home must be reached, and the component in it that draws
+ * the token must be rendered by a reached file (or by its own file). A step whose target is gone fails here.
+ */
+const ROUTE_ENTRY = /^(?:page|layout|template|loading|error|not-found|default)\.tsx?$/;
+const isLab = (f: string) => f.startsWith(join('app', 'dev') + '/') || /\.lab\.tsx?$/.test(f) || /\.harness\.tsx?$/.test(f);
+const BY_FILE = new Map(SOURCES.map((x) => [x.f, x.src]));
+const STRIPPED = new Map<string, string>();
+const stripped = (f: string): string => {
+  let s = STRIPPED.get(f);
+  if (s === undefined) STRIPPED.set(f, (s = stripComments(BY_FILE.get(f) ?? '')));
+  return s;
+};
+
+function resolveImport(from: string, spec: string): string | null {
+  let base: string;
+  if (spec.startsWith('@/')) base = spec.slice(2);
+  else if (spec.startsWith('.')) base = join(from, '..', spec);
+  else return null;
+  for (const c of [base, `${base}.ts`, `${base}.tsx`, join(base, 'index.ts'), join(base, 'index.tsx')]) if (BY_FILE.has(c)) return c;
+  return null;
+}
+
+const IMPORTS = new Map<string, string[]>();
+function importsOf(f: string): string[] {
+  let out = IMPORTS.get(f);
+  if (out === undefined) {
+    out = [...stripped(f).matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|^\s*import\s+)['"]([^'"]+)['"]/gm)]
+      .map((m) => resolveImport(f, m[1]!))
+      .filter((x): x is string => x !== null);
+    IMPORTS.set(f, out);
+  }
+  return out;
+}
+
+const REACHED: Set<string> = (() => {
+  const seen = new Set<string>();
+  const todo = SOURCES.map(({ f }) => f).filter((f) => f.startsWith('app/') && ROUTE_ENTRY.test(f.split('/').pop()!) && !isLab(f));
+  while (todo.length > 0) {
+    const f = todo.pop()!;
+    if (seen.has(f) || isLab(f)) continue;
+    seen.add(f);
+    todo.push(...importsOf(f));
+  }
+  return seen;
+})();
+
+/** The top-level component (function or const) whose body draws the token, or null when it is the file's route entry. */
+function drawerOf(src: string, token: string): string | null {
+  const t = token.replace(/[-]/g, '\\-');
+  const at = src.search(new RegExp(`(?:data-tour|\\btour|addTour|titleTour)(?:=|: )[^\\n]{0,80}?['"\`]${t}['"\`]`));
+  if (at < 0) return null;
+  const heads = [...src.slice(0, at).matchAll(/^(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:function\s+(\w+)|const\s+(\w+)\s*[:=])/gm)];
+  const last = heads.at(-1);
+  if (!last || /^export\s+default\b/.test(last[0])) return null;
+  return last[1] ?? last[2] ?? null;
+}
+
+test('every spotlight stop’s home is reached from a real page, and the part that draws it is rendered', () => {
+  assert.ok(REACHED.size > 500, `the walk reached only ${REACHED.size} files — the route scan reads nothing`);
+  const gone: string[] = [];
+  for (const [anchor, home] of Object.entries(ANCHOR_HOME)) {
+    for (const f of Array.isArray(home) ? home : [home]) {
+      if (!REACHED.has(f)) {
+        gone.push(`${anchor} → ${f} (no real page imports it — only a lab, a harness or nothing)`);
+        continue;
+      }
+      const src = stripped(f);
+      const name = drawerOf(src, anchor);
+      if (name === null) continue;
+      const use = new RegExp(`<${name}\\b|\\b${name}\\s*\\(|\\b${name}\\s*[,}]`);
+      const ownUse = new RegExp(`<${name}\\b|[^\\w.]${name}\\s*\\(`);
+      const definedAt = src.search(new RegExp(`(?:function|const)\\s+${name}\\b`));
+      const usedHere = ownUse.test(src.slice(0, definedAt)) || ownUse.test(src.slice(definedAt + name.length + 10));
+      const usedElsewhere = [...REACHED].some((g) => g !== f && importsOf(g).includes(f) && use.test(stripped(g)));
+      if (!usedHere && !usedElsewhere) gone.push(`${anchor} → ${f} › ${name} (nothing on a real page renders it)`);
+    }
+  }
+  assert.deepEqual(gone, [], 'a spotlight step points at a part no real page draws any more — drop the step, or retarget it to the part that took over its job');
 });

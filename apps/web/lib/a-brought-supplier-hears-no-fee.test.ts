@@ -28,7 +28,11 @@ const COUPLE_SCREENS = [
   'app/dashboard/[eventId]/_components/add-your-own-walk.tsx',
   'app/dashboard/[eventId]/_components/new-manual-vendor-modal.tsx',
   'app/dashboard/[eventId]/_components/supplier-connect-panel.tsx',
-  'app/dashboard/[eventId]/_components/connect-supplier-modal.tsx',
+  // Owner 3 Dec: retire the old bench — `connect-supplier-modal.tsx` went with it. A couple now adds their own from the
+  // Find grid's last row, and keeps them (with the link's status) on My list.
+  'app/dashboard/[eventId]/vendors/_components/find-grid.tsx',
+  'app/dashboard/[eventId]/vendors/_components/my-list.tsx',
+  'lib/my-list.ts',
   'lib/add-your-own.ts',
   'lib/supplier-invite-status.ts',
 ];
@@ -62,7 +66,9 @@ test('no couple screen of "Add your own" says anything about a fee', () => {
     for (const s of sayings(readFileSync(join(ROOT, rel), 'utf8'))) {
       // A class list or an import path is not a sentence.
       if (/^['"`][@./]|className|^['"`][a-z0-9-]+(\s[a-z0-9:/[\]().%-]+)*['"`]$/.test(s)) continue;
-      if (FEE_WORDS.test(s)) offenders.push(`${rel}: ${s.trim().slice(0, 120)}`);
+      // "reservation fee" is the house word for the couple's deposit TO the supplier (docs/brand.md § Word rules) — My
+      // list's "Pay the reservation fee" verb — never the booking fee between Setnayan and the supplier.
+      if (FEE_WORDS.test(s.replace(/reservation fee/gi, ''))) offenders.push(`${rel}: ${s.trim().slice(0, 120)}`);
     }
   }
   assert.deepEqual(offenders, [], 'a couple screen speaks of the fee (owner 2026-10-12: couples are not told)');

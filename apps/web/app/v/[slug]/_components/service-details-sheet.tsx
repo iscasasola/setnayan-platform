@@ -133,6 +133,8 @@ export function ServiceDetailsSheet({
   owner = null,
   badges = null,
   cardBadgeRow = null,
+  listBox = null,
+  listMain = null,
 }: {
   card: ServiceCard;
   inquireMode: ServiceInquireMode;
@@ -154,6 +156,13 @@ export function ServiceDetailsSheet({
    * no badge engine itself. When given it takes the names-only row's place.
    */
   cardBadgeRow?: ReactNode;
+  /**
+   * S6 · the couple's own view of where this shop stands on their list (`card-in-list.tsx`), handed in as a slot like
+   * `cardBadgeRow`, so this sheet reads no list itself. Drawn under the card's face.
+   */
+  listBox?: ReactNode;
+  /** S6 · the card's ONE main button by that state — in the thumb row, in place of "Choose this service". */
+  listMain?: ReactNode;
 }) {
   const layerRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -759,6 +768,7 @@ export function ServiceDetailsSheet({
               </p>
             ) : null}
           </div>
+          {owner ? null : listBox}
           {owner && !coupleView && !hintOff ? (
             <div className="px-4 pb-2">
               <button
@@ -863,6 +873,17 @@ export function ServiceDetailsSheet({
               <span>Choose this service</span>
               <span className="ml-1 rounded-full bg-white/25 px-2 py-0.5 text-[11px] font-medium">Preview</span>
             </button>
+          </div>
+        ) : listMain ? (
+          <div
+            className="absolute inset-x-0 bottom-0 z-[5] flex gap-2 px-4 pt-6"
+            style={{
+              paddingBottom: 'max(12px, env(safe-area-inset-bottom, 0px))',
+              background: 'linear-gradient(to top, var(--sn-canvas) 70%, transparent)',
+            }}
+            data-grown-thumb="list"
+          >
+            {listMain}
           </div>
         ) : inquireMode !== 'none' ? (
           <div

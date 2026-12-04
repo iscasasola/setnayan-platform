@@ -166,12 +166,15 @@ test('4 · the drag is THE shared one (edge scroll), "tap · move" stays beside 
 test('5 · Type ▾ is the shared dropdown over the plan’s shapes, seats − N + the plan’s Counter; Auto arrange stays in the row’s ⋯', () => {
   const tools = ED.slice(ED.indexOf('const seatListTools = '));
   assert.match(tools, /<PickMenu\s+label="Table type"[\s\S]*?options=\{TABLE_TYPE_CATALOG\.map[\s\S]*?changeStyle\(m, k as TableType\)/);
-  assert.match(tools, /\{dockSeatsStepper\(m\)\}/, 'the table lost seats − N +');
+  // 🪑 Seat plan PR 5: a joined set or a serpentine shows its ONE seats − N + once (on its first table) — still the same stepper.
+  assert.match(tools, /\{(?:!countsAsUnit\(u\) \|\| m === u\.members\[0\] \? )?dockSeatsStepper\(m\)(?: : null)?\}/, 'the table lost seats − N +');
   const pen = ED.slice(ED.indexOf('const seatListPencil = '), ED.indexOf('const seatListRename = '));
   assert.match(pen, /icon=\{Pencil\}/);
   assert.match(pen, /setRenamingTable\(\(cur\) => \(cur === u\.lead\.table_id \? null : u\.lead\.table_id\)\)/);
   assert.match(ED, /label=\{isPending \? 'Arranging…' : 'Auto arrange'\}/, 'Auto arrange left the Seats row’s ⋯');
-  assert.match(ED, /createPortal\(<SeatPlanToolRounds more=\{phoneMore\} trailing=\{phoneTrailing\} \/>, lens\.toolsSlot\)/);
+  // 🪜 2 Dec: with the steps on (Guests), Auto arrange is the People step's thumb menu; the ⋯ stays for the other surfaces.
+  assert.match(ED, /\{ key: 'auto', label: isPending \? 'Arranging…' : 'Auto arrange'/, 'Auto arrange left the People step');
+  assert.match(ED, /<SeatPlanToolRounds more=\{phoneMore\} trailing=\{phoneTrailing\} \/>/);
   // The old row of faces is gone — one list, not two.
   assert.doesNotMatch(ED, /SeatFacesList|seat-faces-list/);
 });

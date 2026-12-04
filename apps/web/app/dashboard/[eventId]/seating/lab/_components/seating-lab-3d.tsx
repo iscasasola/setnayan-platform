@@ -44,6 +44,7 @@ import { OrbitControls, Grid } from '@react-three/drei';
 import * as THREE from 'three';
 import { usePrefersReducedMotion } from '@/lib/use-responsive';
 import { guestsViewHref } from '@/lib/guests-views';
+import { Rise, RoomGlide } from '@/app/_components/plan3d/room-glide';
 import {
   Figure,
   SitController,
@@ -85,6 +86,8 @@ import { sel, primaryOnlyNotice, type ReceptionDesign } from '@/lib/reception-sc
 import type { BookedZoneCandidate } from '@/lib/reception-suggestion-chips';
 import { coldSparkFrame, coldSparkObstacles } from '@/app/_components/plan3d/kit/entrance-tunnel';
 import { SERPENTINE_TOP_GEO } from '@/app/_components/plan3d/kit/serpentine-top';
+import { CarminaRoom, type CarminaTable } from '@/app/_components/plan3d/kit/carmina-room';
+import { SEAT_MANNEQUIN_READY, seatLookFromAttire, type SeatLook } from '@/lib/seat-plan-look';
 import { SEAT_PLAN_SHOW_VIEW_EVENT } from '@/lib/seat-plan-views';
 import { RoomViewTools } from './room-view-tools';
 import { AccentsSheet } from './accents-sheet';
@@ -248,6 +251,12 @@ type Props = {
   signs: Lab3DSign[];
   ghostBooths: GhostBooth3D[];
   ghostBoothsEnabled: boolean;
+  /**
+   * 🪑👗 Seat plan step E (Carmina, drawing v8): each guest's look in the room — their role's default outfit until they
+   * pick one (`seat-room.tsx` resolves it from the dress code). A guest with no entry sits as the plain guest of their
+   * class (`seatLookFromAttire`). Read only: the room never writes a look.
+   */
+  seatLooks?: Readonly<Record<string, SeatLook>>;
 };
 
 type LiveTable = Lab3DTable;
@@ -435,7 +444,7 @@ function RoomReady({ onReady }: { onReady: () => void }) {
   return null;
 }
 
-export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, tables: initialTables, floor: floorProp, guests, rolePalette, receptionDesign, inspirationByPart, finalizedByPart, bookedSuggestions, dismissedSuggestions, themeName, venueSetting, monogram, animatedMonogram, me, floorExtras, sceneObjects, booths, signs, ghostBooths, ghostBoothsEnabled }: Props) {
+export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, tables: initialTables, floor: floorProp, guests, rolePalette, receptionDesign, inspirationByPart, finalizedByPart, bookedSuggestions, dismissedSuggestions, themeName, venueSetting, monogram, animatedMonogram, me, floorExtras, sceneObjects, booths, signs, ghostBooths, ghostBoothsEnabled, seatLooks }: Props) {
   const router = useRouter();
   // 👁 The floor is the server's (the 2D plan edits it); the room only draws it.
   const floor = floorProp;
@@ -533,7 +542,7 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
     if (typeof window !== 'undefined' && new URL(window.location.href).searchParams.has('accents')) {
       const u = new URL(window.location.href);
       u.searchParams.delete('accents');
-      window.history.replaceState(window.history.state, '', u.pathname + u.search);
+      window.history.replaceState(null, '', u.pathname + u.search);
     }
   }, []);
   // "Switch to 2D" — in Guests the 2D plan is the same page (a client switch it listens for); standalone, its address.
@@ -561,6 +570,8 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
     if (webgl.lost) onRoomReady?.();
   }, [webgl.lost, onRoomReady]);
   const [camBusy, setCamBusy] = useState(false);
+  // 🎞 True while the 2D ↔ 3D glide drives the camera (`RoomGlide`); the rig and the orbit wait for it.
+  const glidingRef = useRef(false);
   // Game-pad "walk the room" mode (Play only). The on-screen sticks write into
   // walkInput each frame; WalkController reads it to drive the camera.
   const [walking, setWalking] = useState(false);
@@ -767,6 +778,29 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
     }
     return out;
   }, [seats, guestById, tablesById, movingGuests, dancingGuests, crowd, walker, tokenByGuest]);
+
+  // 🪑👗 SEAT PLAN STEP E — THE CARMINA ROOM (drawing v8). Every seated guest is the gown maker's mannequin in their look,
+  // drawn once for the whole room (`CarminaRoom`); the tables wear linen and the chairs are chiavari. It reads the SAME
+  // seated map the figures read (walkers, dancers and movers are already out of it), so a guest is never drawn twice.
+  // The "+1 reserved" ghost (spec null) is not a person: it keeps its translucent token in TableMesh.
+  const carminaTables = useMemo<CarminaTable[]>(
+    () =>
+      tables.map((t) => {
+        const home = pctToWorld(t.xPct, t.yPct, room);
+        const looks = new Map<number, SeatLook>();
+        for (const [seat, tok] of seatedByTable.get(t.id) ?? []) {
+          if (!tok.spec) continue;
+          const g = guestById.get(tok.spec.id);
+          if (!g) continue;
+          looks.set(seat, seatLooks?.[g.id] ?? seatLookFromAttire(g.attire, g.outfit));
+        }
+        return { id: t.id, x: home.x, z: home.z, yaw: (-t.rotationDeg * Math.PI) / 180, shape: t.shape, capacity: t.capacity, linked: t.linkGroupId != null, sides: t.serpentineSides ?? 'one', removedSeats: t.removedSeats, looks };
+      }),
+    [tables, room, seatedByTable, guestById, seatLooks],
+  );
+  // Until the baked figures arrive (one fetch) the room's own tables and figures stand in, so it never opens blank;
+  // a failed fetch keeps them (the room says nothing false: it simply draws the older figures).
+  const [carminaOn, setCarminaOn] = useState(false);
 
   // Emote-bubble emitters (Fable §3.6) — REAL data, Play mode only (Build stays
   // clean for editing; the memo is empty there so the pool renders nothing).
@@ -1044,7 +1078,7 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
     if (!guideTo(gid)) return;
     guidedFromUrl.current = true;
     url.searchParams.delete('guide');
-    window.history.replaceState(window.history.state, '', url.toString());
+    window.history.replaceState(null, '', url.toString());
   }, [guideTo]);
   /* 🧊 In Guests the seat plan this room is drawn in hands down who holds ITS lock and the thumb row's search
      (`seat-room-link.ts`, drawing § 6): a name Entered on 3D walks that guest to their seat — this room's own Guide me.
@@ -1193,6 +1227,7 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
           grade={mode === 'play' ? 'play' : 'standard'}
         />
 
+        <Rise layer={0}>
         <RoomShell
           room={room}
           floor={floor}
@@ -1218,6 +1253,7 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
           quality={sceneQuality}
           archetype={archetype}
         />
+        </Rise>
 
         {/* Cinematic Tier A (Fable §3.5) — Play mode only, Build stays the
             neutral editing studio. String lights are static instances (fine
@@ -1256,6 +1292,10 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
           </Suspense>
         ) : null}
 
+        {/* 🎞 The Carmina kit draws its tables and their figures as one piece: it rises with the tables. */}
+        <Rise layer={1}>
+        <CarminaRoom tables={carminaTables} figures={SEAT_MANNEQUIN_READY} onReady={() => setCarminaOn(true)} onFailed={() => setCarminaOn(false)} />
+        </Rise>
         {tables.map((t) => (
           <TableMesh
             key={t.id}
@@ -1267,11 +1307,14 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
             seated={seatedByTable.get(t.id)}
             reduced={reduced}
             crowdLow={crowdLow}
+            carmina={carminaOn}
+            carminaFigures={carminaOn && SEAT_MANNEQUIN_READY}
           />
         ))}
 
         {/* Placed venue fixtures — read-only in 3D (edits stay in the 2D editor
             + this lab's own table tooling). Recolours with the palette. */}
+        <Rise layer={0}>
         <VenueFixtures
           room={room}
           palette={palette}
@@ -1280,6 +1323,7 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
           signs={signs}
           cocktail={cocktail}
         />
+        </Rise>
 
         {/* 3D Booth Ads Part A (flag-gated, couple-lab only): dashed ghost
             booths for unbooked vendor categories → tap opens the marketplace
@@ -1368,8 +1412,9 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
             obstacles={walkObstacles}
           />
         ) : (
-          <CameraRig mode={mode} room={room} onBusy={setCamBusy} reduced={reduced} />
+          <CameraRig mode={mode} room={room} onBusy={setCamBusy} reduced={reduced} glidingRef={glidingRef} />
         )}
+        <RoomGlide room={room} reduced={reduced} glidingRef={glidingRef} rest={(aspect) => restCameraPosition(mode, room, aspect)} />
         <OrbitControls
           makeDefault
           enabled={!camBusy && !walking}
@@ -1378,7 +1423,7 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
           minDistance={6}
           maxDistance={Math.max(room.d * 3, bounds.span * 1.4)}
           minPolarAngle={mode === 'build' ? 0.05 : 0.18}
-          maxPolarAngle={mode === 'build' ? 0.62 : Math.PI / 2 - 0.04}
+          maxPolarAngle={mode === 'build' ? ROOM_VIEW_TILT + 0.2 : Math.PI / 2 - 0.04}
           target={[0, 0.5, 0]}
         />
       </Canvas>
@@ -1566,9 +1611,29 @@ function LabBoothHitTarget({
   );
 }
 
+/* ------------------------- 2D ↔ 3D glide (owner 4 Dec) ------------------------- */
+
+/** Every rising group, by layer. `RoomGlide` sets their height each frame while it runs — no per-group frame loop. */
+/** 📐 The room view's tilt from straight down (owner, 4 Dec: "Yes, steeper angle"), the approved drawing's overview
+ *  (~41°). It was ~9°, so the room rising out of the floor on the 2D → 3D glide barely showed. 3D is for looking — the
+ *  2D plan places things — so the old near-top-down "precise placement" angle no longer earns its place. */
+const ROOM_VIEW_TILT = 0.72;
+
+/** Where the camera rests in each mode (the rig eases here; the glide lands here). It looks at (0, 0.5, 0). The room
+ *  view is pulled back until the near wall fits the screen's width (`aspect` = width / height). */
+function restCameraPosition(mode: 'build' | 'play', room: { w: number; d: number }, aspect = 0.55): THREE.Vector3 {
+  if (mode === 'play') return new THREE.Vector3(0, room.d * 1.05 + 6, room.d * 0.95 + 6);
+  const halfW = Math.atan(Math.tan((42 * Math.PI) / 360) * Math.max(0.2, aspect));
+  const dist = Math.max(
+    Math.hypot(room.d * 0.95 + 6, room.d * 1.05 + 5.5),
+    (room.w / 2 + 0.6) / Math.tan(halfW) + (room.d / 2) * Math.sin(ROOM_VIEW_TILT),
+  );
+  return new THREE.Vector3(0, 0.5 + dist * Math.cos(ROOM_VIEW_TILT), dist * Math.sin(ROOM_VIEW_TILT));
+}
+
 /* --------------------------- Sims build camera --------------------------- */
 
-// Build mode eases the camera to a near-top-down angle (precise placement,
+// Build mode eases the camera to the room view (ROOM_VIEW_TILT — was near-top-down for precise placement,
 // Sims-style); Play mode eases to a lower cinematic orbit. While easing,
 // `onBusy(true)` parks OrbitControls so the user input and the tween don't
 // fight; the per-mode polar clamps on OrbitControls keep the user within range.
@@ -1577,13 +1642,16 @@ function CameraRig({
   room,
   onBusy,
   reduced,
+  glidingRef,
 }: {
   mode: 'build' | 'play';
   room: { w: number; d: number };
   onBusy: (b: boolean) => void;
   reduced: boolean;
+  glidingRef: { current: boolean };
 }) {
-  const { camera } = useThree();
+  const { camera, size } = useThree();
+  const aspect = size.width / Math.max(1, size.height);
   const target = useRef(new THREE.Vector3());
   const easing = useRef(false);
   // Mirror the reduced flag into a ref so the useFrame loop reads it live
@@ -1593,8 +1661,7 @@ function CameraRig({
     reducedRef.current = reduced;
   }, [reduced]);
   useEffect(() => {
-    if (mode === 'build') target.current.set(0, room.d * 1.9, room.d * 0.3);
-    else target.current.set(0, room.d * 1.05 + 6, room.d * 0.95 + 6);
+    target.current.copy(restCameraPosition(mode, room, aspect));
     if (reducedRef.current) {
       // Reduced motion: SNAP to the final composition (no fly-through), but
       // still complete the flow — settle the camera and release OrbitControls.
@@ -1606,9 +1673,9 @@ function CameraRig({
     }
     easing.current = true;
     onBusy(true);
-  }, [mode, room, onBusy, camera]);
+  }, [mode, room, onBusy, camera, aspect]);
   useFrame((_, dt) => {
-    if (!easing.current) return;
+    if (!easing.current || glidingRef.current) return;
     if (reducedRef.current) {
       // Flag flipped mid-ease → snap to target and finish.
       camera.position.copy(target.current);
@@ -1927,6 +1994,8 @@ function TableMesh({
   seated,
   reduced,
   crowdLow,
+  carmina = false,
+  carminaFigures = false,
 }: {
   table: LiveTable;
   room: { w: number; d: number };
@@ -1937,6 +2006,12 @@ function TableMesh({
   reduced: boolean;
   /** Event-wide seated-figure budget flag (guests > 60) — see the parent. */
   crowdLow: boolean;
+  /** 🪑 The Carmina room has drawn this table's cloth, chairs and seated guests (seat plan step E): this table then
+   *  draws only what the Carmina room does not — the centrepiece, the VIP mark, removed-seat ghosts, +1 ghosts. */
+  carmina?: boolean;
+  /** …and drawn its seated guests as the mannequin. Off while the mannequin is not ready (`SEAT_MANNEQUIN_READY`,
+   *  owner 2026-12-03): the old avatars stay, seated on the Carmina chairs (seat 0.45 m + cushion; theirs 0.46 m). */
+  carminaFigures?: boolean;
 }) {
   const ref = useRef<THREE.Group>(null);
   const { camera } = useThree();
@@ -1956,7 +2031,7 @@ function TableMesh({
   // Linked serpentines get uniform (even) chair spacing so a chain reads as one
   // banquet with no seam pile-up (2026-07-10). Every other shape ignores it.
   const chairs = useMemo(
-    () => chairPlacements(table.shape, table.capacity, table.linkGroupId != null),
+    () => chairPlacements(table.shape, table.capacity, table.linkGroupId != null, table.serpentineSides ?? 'one'),
     [table.shape, table.capacity, table.linkGroupId],
   );
   // Occupied seat indices — drives the instanced chairs' per-instance tint.
@@ -1981,7 +2056,7 @@ function TableMesh({
   // seamless: CrowdField's 'done' end-state is already transform-identical to
   // <SeatedAvatar>, and this batch reproduces <SeatedAvatar>, so the settle
   // handoff (Crowd unmounts → steady seated) lands on the identical transform.
-  const instanceSeated = crowdLow || far || reduced;
+  const instanceSeated = !carminaFigures && (crowdLow || far || reduced);
   const { seatedInstances, instancedSeatIdx } = useMemo(() => {
     const out: SeatedInstance[] = [];
     const idx = new Set<number>();
@@ -2073,9 +2148,11 @@ function TableMesh({
   /* 👁 VIEW-ONLY (owner 2026-10-30): a table takes no pointer — no drag, no select, no chair toggle. The 2D plan edits. */
   return (
     <group ref={ref} position={[home.x, 0, home.z]}>
+      {/* 🎞 Each part rises in its turn on the 2D → 3D glide: the table, then its chairs, then who sits there. */}
+      <Rise layer={1}>
       {/* Table: a draped tablecloth (skirt to the floor + top) when cloth is on,
           else a bare top + pedestal. Serpentine renders its curved ribbon. */}
-      {serpGeo ? (
+      {carmina ? null : serpGeo ? (
         <mesh geometry={serpGeo} castShadow>
           <meshStandardMaterial
             color={clothColor}
@@ -2135,6 +2212,8 @@ function TableMesh({
           </mesh>
         </group>
       ) : null}
+      {table.vip ? <VipTableMark /> : null}
+      </Rise>
 
       {/* Chairs — 2 instanced draw calls per table (Wave 2a collapse), occupied
           seats tinted via instanceColor, removed seats zero-scaled out. Taps
@@ -2142,6 +2221,8 @@ function TableMesh({
           works; removed seats keep individual GHOST meshes for the restore tap.
           `tableId` opts into the detach-one-chair registry so the walk-in sit
           clips (Walker / Crowd → SitController) can pull THIS table's chairs. */}
+      <Rise layer={2}>
+      {carmina ? null : (
       <InstancedChairs
         tableId={table.id}
         chairs={chairs}
@@ -2152,6 +2233,8 @@ function TableMesh({
         color={palette.chairs ?? palette.wall}
         accent={palette.accent}
       />
+      )}
+      </Rise>
       {/* Removed-seat ghosts + seated guests. Confirmed static
           figures are drawn by the <InstancedSeatedCrowd> batch below instead of
           an individual <SeatedAvatar> (their seat index is in instancedSeatIdx). */}
@@ -2161,16 +2244,19 @@ function TableMesh({
         const isRemoved = table.removedSeats.includes(i);
         if (!isRemoved && !tok) return null;
         if (tok && !isRemoved && instancedSeatIdx.has(i)) return null; // body is in the batch
+        if (carminaFigures && tok?.spec && !isRemoved) return null; // a real guest: the Carmina room draws them
         return (
           <group key={i} position={[c.x, 0, c.z]} rotation={[0, ang, 0]}>
             {isRemoved ? (
-              <>
+              <Rise layer={2}>
                 <mesh geometry={GHOST_SEAT_GEO} position={[0, 0.46, 0]} material={ghostMat} />
                 <mesh geometry={GHOST_BACK_GEO} position={[0, 0.69, 0.19]} material={ghostMat} />
-              </>
+              </Rise>
             ) : null}
             {tok && !isRemoved ? (
-              <SeatedAvatar tok={tok} bodyMat={tokenMat(tok.color, tok.opacity)} quality={crowdLow || far ? 'low' : 'high'} />
+              <Rise layer={3}>
+                <SeatedAvatar tok={tok} bodyMat={tokenMat(tok.color, tok.opacity)} quality={crowdLow || far ? 'low' : 'high'} />
+              </Rise>
             ) : null}
           </group>
         );
@@ -2184,11 +2270,11 @@ function TableMesh({
           reduced-motion figure at quality 'high' still casts, so the batch does
           too). */}
       {seatedInstances.length > 0 ? (
-        <InstancedSeatedCrowd seats={seatedInstances} quality={crowdLow || far ? 'low' : 'high'} />
+        <Rise layer={3}>
+          <InstancedSeatedCrowd seats={seatedInstances} quality={crowdLow || far ? 'low' : 'high'} />
+        </Rise>
       ) : null}
-
-      {/* 🪑 A VIP table carries the small VIP mark (owner 2026-11-02 — List, 2D and 3D). */}
-      {table.vip ? <VipTableMark /> : null}
+      {/* 🪑 A VIP table carries the small VIP mark (owner 2026-11-02 — List, 2D and 3D) — it rises with the table, above. */}
     </group>
   );
 }

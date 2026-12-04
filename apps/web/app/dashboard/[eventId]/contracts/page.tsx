@@ -4,9 +4,12 @@ import { logQueryError } from '@/lib/supabase/error-detect';
 import { redirect } from 'next/navigation';
 import { ArrowRight } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
-import { fetchEventContracts } from '@/lib/contracts';
+import { readEventContracts } from '@/lib/contracts';
+import { ReadRefusedNotice } from '../_components/read-refused-notice';
 import { ContractCard, ContractsEmptyState } from '@/app/_components/contracts/contract-card';
 import { PageMasthead } from '@/app/_components/page-masthead';
+import { routes } from '@/lib/routes';
+import { BackButton } from '@/app/_components/back-button';
 
 export const metadata = { title: 'Supplier contracts' };
 
@@ -20,7 +23,9 @@ export default async function EventContractsPage({ params }: Props) {
 
   // RLS filters draft contracts out automatically (couples only see sent
   // and later); this returns sent_for_signature / fully_signed / cancelled.
-  const contracts = await fetchEventContracts(supabase, eventId);
+  // A2-G14: `null` = refused. The page says so; it never claims "No contracts yet" for a read that never happened.
+  const contractsRead = await readEventContracts(supabase, eventId);
+  const contracts = contractsRead ?? [];
 
   // Pull joined vendor business names for each contract.
   const vendorProfileIds = Array.from(new Set(contracts.map((c) => c.vendor_profile_id)));
@@ -44,8 +49,11 @@ export default async function EventContractsPage({ params }: Props) {
 
   return (
     <div className="sn-col space-y-6">
+      {/* ↩ Not a bar tab, so it draws the back (DECISION_LOG 2026-11-16 back rule; walkthrough 27 Nov W2-14). */}
+      <BackButton route="/dashboard/[eventId]/contracts" params={{ eventId }} className="!mb-0" />
       <PageMasthead
         title="Supplier contracts"
+        shown
         actions={
           /* YOUR PLAN consolidation 2026-05-22 — vendor contracts also
            *  appear in the consolidated /documents view alongside
@@ -59,10 +67,10 @@ export default async function EventContractsPage({ params }: Props) {
         }
       />
 
-      {contracts.length === 0 ? (
-        <ContractsEmptyState
-          message="No contracts yet. Suppliers will upload PDFs here once you agree on terms in chat."
-        />
+      {contractsRead === null ? (
+        <ReadRefusedNotice what="your contracts" />
+      ) : contracts.length === 0 ? (
+        <ContractsEmptyState message="No contracts yet." action={{ href: routes.dashboard.messages.index(eventId), label: 'Open chats' }} />
       ) : (
         <ul className="space-y-3">
           {contracts.map((c) => {

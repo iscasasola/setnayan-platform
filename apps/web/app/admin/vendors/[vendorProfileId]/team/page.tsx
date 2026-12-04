@@ -15,6 +15,7 @@ import {
 } from '@/lib/vendor-team';
 
 import { requireAdmin } from '@/lib/admin/require-admin';
+import { vendorProfileKey } from '@/lib/vendor-profile-key';
 import { formatCount } from '@/lib/format-number';
 export const metadata = {
   title: 'Supplier team · Admin',
@@ -35,7 +36,10 @@ type Props = {
  */
 export default async function AdminVendorTeamPage({ params }: Props) {
   await requireAdmin();
-  const { vendorProfileId } = await params;
+  const { vendorProfileId: rawId } = await params;
+  // A public id or a slug reaches the right shop; any other text is "not found" — never a refused uuid query.
+  const key = vendorProfileKey(rawId);
+  if (!key) notFound();
 
   const supabase = await createClient();
   const user = await getCurrentUser();
@@ -53,9 +57,11 @@ export default async function AdminVendorTeamPage({ params }: Props) {
   const { data: vendor } = await admin
     .from('vendor_profiles')
     .select('vendor_profile_id, public_id, user_id, business_name, location_city')
-    .eq('vendor_profile_id', vendorProfileId)
+    .eq(key.column, key.value)
     .maybeSingle();
   if (!vendor) notFound();
+  if (key.column !== 'vendor_profile_id') redirect(`/admin/vendors/${vendor.vendor_profile_id}/team`);
+  const vendorProfileId = key.value;
 
   const rows = await fetchVendorTeam(admin, vendorProfileId);
   const members = await enrichTeamWithUsers(admin, rows);

@@ -59,10 +59,10 @@ test('Free: your plan, then every pack with the price, photos and saving the rea
   const html = draw(facts());
   assert.match(html, /data-event-services-plan="free"/);
   assert.match(html, /Your plan/);
-  assert.match(html, /151 guest photos left/);
+  assert.match(html, /151 credits left/);
   for (const k of ['plus', 'pro', 'ultra']) assert.match(html, new RegExp(`data-event-services-pack="${k}"`));
   assert.match(html, /₱1,234/, 'the Plus price read from the row');
-  assert.match(html, /4,321 photos/, 'the Plus photos read from the row');
+  assert.match(html, /4,321 credits/, 'the Plus credits read from the row');
   assert.match(html, /Save ₱77/, 'the saving handed in');
   assert.match(html, /Fits: 11 suppliers booked\./);
   assert.match(html, /Pick a pack/);
@@ -72,7 +72,7 @@ test('Free: your plan, then every pack with the price, photos and saving the rea
 test('an unread row says “Couldn’t read” — never a remembered price, never ₱0', () => {
   const html = draw(facts({ packs: [pack('plus', null, null), pack('pro', 2345, 8765), pack('ultra', 5678, 3456)], photosLeft: null, planName: null, plan: null }));
   assert.match(html, /Couldn’t read/);
-  assert.match(html, /Guest photos left: couldn’t read/);
+  assert.match(html, /Credits left: couldn’t read/);
   assert.doesNotMatch(html, /₱0(?![\d,])/);
 });
 
@@ -88,7 +88,7 @@ test('on Event Pro only the next pack shows, the add-ons are open, and what the 
   assert.doesNotMatch(html, /data-event-services-pack="plus"/, 'Pro holds everything in Plus — Plus is not sold');
   assert.match(html, /data-event-services-pack="ultra"/);
   assert.match(html, /pay the difference/);
-  assert.match(html, /Adds Live Watch · 3,000 more photos/);
+  assert.match(html, /Adds Live Watch · 3,000 more credits/);
   assert.match(html, /data-event-services-singles="open"/);
   assert.equal((html.match(/In your plan/g) ?? []).length, 2, 'Event Hub and Setnayan AI read “In your plan”');
 });
@@ -96,7 +96,7 @@ test('on Event Pro only the next pack shows, the add-ons are open, and what the 
 test('a picked pack and add-ons: one cart bar label, one Pay — never a second checkout', () => {
   const html = draw(facts(), { pack: 'pro', singles: ['live'], photos: 'PAPIC_GUEST_1K' }, true);
   assert.match(html, /data-event-services-pack="pro" data-picked=""/);
-  assert.match(html, /After this: <span[^>]*>9,916 photos/, '151 + 8,765 + 1,000');
+  assert.match(html, /After this: <span[^>]*>9,916 credits/, '151 + 8,765 + 1,000');
   assert.doesNotMatch(html, /InlineCheckoutDrawer|data-buy-/);
 });
 
@@ -161,4 +161,32 @@ test('🍎 one plan per event in the app: an event on a plan is offered no pack 
     assert.doesNotMatch(app, /data-event-services-pack=/, `the app offers a pack to an event on ${plan} — its Pay can only fail`);
     assert.match(app, new RegExp(`data-event-services-plan="${plan}"`), 'the plan card still says the plan');
   }
+});
+
+/* ── 🍎 Add 36 (owner, 25 Nov): Setnayan AI alone is sold on the WEB ONLY ────────────────────────────────────── */
+
+test('🍎 Add 36 · arriving with ?add=ai inside the app shows no AI-alone buy, no price, and no link to the web checkout', async () => {
+  // Every Setnayan AI door now lands here with `?add=ai` (L6, R2: the AI buy page forwards to the same place).
+  const { routes } = await import('@/lib/routes');
+  assert.equal(routes.dashboard.eventServices('EVENT', 'ai'), '/dashboard/EVENT/studio/website-pro?add=ai');
+  // In the app the page strips every web figure first (`withoutWebFigures`), then hands in the arrival's pick: AI alone.
+  const stripped = facts({
+    packs: [pack('plus', null, 4321), pack('pro', null, 8765), pack('ultra', null, 3456)],
+    singles: [
+      { key: 'hub', code: 'EVENT_HUB', php: null, state: 'buy' },
+      { key: 'ai', code: 'SETNAYAN_AI', php: null, state: 'buy' },
+      { key: 'live', code: 'LIVE_STUDIO', php: null, state: 'buy' },
+    ],
+  });
+  const html = drawApple(stripped, { pack: null, singles: ['ai'], photos: null });
+  assert.doesNotMatch(html, /data-event-services-single="ai"/, 'AI alone is offered in the app');
+  assert.doesNotMatch(html, /₱/, 'a web price reached the app');
+  assert.doesNotMatch(html, /href="[^"]*(\/pay\/|\/checkout|setnayan\.com)/, 'a link out to the web checkout in the app');
+  assert.doesNotMatch(html, /on the web|in your browser|setnayan\.com/i, 'a steer to buy on the web (Apple anti-steering)');
+  // AI still reaches an app couple through the event plans Apple sells.
+  for (const k of ['plus', 'pro', 'ultra']) assert.match(html, new RegExp(`data-event-services-pack="${k}"`));
+  // The page passes the app's stripped facts, never the web read, and Setnayan AI has no Apple product.
+  const page = stripComments(readFileSync(join(HERE, 'page.tsx'), 'utf8'));
+  assert.match(page, /const facts = appleProducts \? withoutWebFigures\(read\) : read;/);
+  assert.doesNotMatch(page, /SINGLE_CODES\.ai/, 'an Apple product for Setnayan AI alone appeared');
 });

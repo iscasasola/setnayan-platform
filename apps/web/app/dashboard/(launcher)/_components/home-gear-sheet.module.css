@@ -1,0 +1,84 @@
+/*
+ * home-gear-sheet.module.css — ⚙ My Home's rows (drawing `prototypes/my_home_simpler_2026-12-02/` frame 4). Tokens only:
+ * a hairline between rows, no box; the round mark is the wash fill; light and dark come from the one colour set.
+ */
+
+/* One row = one tap: the mark, the two lines, the sign at the right. 56 px tall (the press is the whole row). */
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 0;
+  border-top: 1px solid var(--sn-hair);
+  color: rgb(var(--color-ink));
+}
+.row:first-of-type {
+  border-top: 0;
+}
+.row:focus-visible {
+  outline: 2px solid rgb(var(--color-mulberry));
+  outline-offset: 2px;
+  border-radius: var(--m-r-sm);
+}
+
+.words {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.title {
+  font-size: var(--sn-fs-lg);
+  font-weight: 600;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.line {
+  font-size: var(--sn-fs-base);
+  color: rgb(var(--color-ink-3));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.end {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  color: rgb(var(--color-ink-3));
+}
+
+/* The round mark: a photo or logo, or an icon on the wash. 44 px. */
+.photo,
+.mark {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: var(--m-r-full);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: rgb(var(--color-wash));
+  color: rgb(var(--color-ink-2));
+  font-size: var(--sn-fs-md);
+  font-weight: 600;
+}
+.photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.mark svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* A section whose read failed says so — never an empty section that reads as "you have none". */
+.unread {
+  padding: 12px 0;
+  font-size: var(--sn-fs-base);
+  color: rgb(var(--color-ink-3));
+}

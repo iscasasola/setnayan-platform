@@ -75,6 +75,9 @@ import {
   moveLayerTo,
   newLayerId,
   retimeLayers,
+  keepOnlyLayer,
+  uploadAskOthers,
+  uploadAsksWhole,
   reversedWrite,
   snapInFrame,
   snapSliderToCentre,
@@ -92,7 +95,7 @@ import { logoParts, partCovers } from '@/lib/logo-parts-dom';
 import { PaidMark } from '@/app/_components/paid-mark';
 import { LayeredLogoPlayer } from '@/app/_components/layered-logo-player';
 import { useLogoActions } from './logo-actions-context';
-import { LogoAddLayer, LogoLayerCards, cardName, type LayerCardAction, type LogoAddKind } from './logo-layer-cards';
+import { LogoAddLayer, LogoLayerCards, LogoUploadAsk, cardName, type LayerCardAction, type LogoAddKind } from './logo-layer-cards';
 import { StyleCards } from './stage-panel/style-carousel';
 
 /**
@@ -279,6 +282,7 @@ export function MakerLogoDoor({
   opening,
   motionMark,
   mainColours = null,
+  add = null,
 }: {
   eventId: string;
   opening: MakerLogoOpening;
@@ -286,6 +290,8 @@ export function MakerLogoDoor({
   motionMark: PaidMarkState | null;
   /** 🎨 The five main colours (Dominant … Accent 2) — Colour offers them in the new Maker. */
   mainColours?: readonly string[] | null;
+  /** ⬆ `?add=image` — "Upload your own" (the dashboard's logo sheet): open on Add a layer with Image marked. */
+  add?: 'image' | null;
 }) {
   const router = useRouter();
   const { hubDraftAction } = useLogoActions();
@@ -300,7 +306,12 @@ export function MakerLogoDoor({
   /* 🧰 UNFOLDED (L1): the panel is this page's own, under the carousel — never a Maker tool (`useMakerTool`) and
      never tiles in the lower third's navigator (`ltNav`), which folds away whenever a tool is open: that fold was the
      one-layer trap. It shows the picked layer's tools, or the Add list (L2). */
-  const [sheet, setSheet] = useState<'tools' | 'add'>('tools');
+  const [sheet, setSheet] = useState<'tools' | 'add'>(() => (add === 'image' ? 'add' : 'tools'));
+  /* ⬆ UPLOAD YOUR OWN (owner 3 Dec 2026): the Add row the address asked for, marked until a layer is added or picked —
+     only marked, never clicked (a browser opens the photo picker on the couple's own tap). */
+  const [marked, setMarked] = useState<LogoAddKind | null>(() => (add === 'image' ? 'image' : null));
+  /* The uploaded image layer whose "Use it as your whole logo?" is open — asked once, only over other layers. */
+  const [askWhole, setAskWhole] = useState<string | null>(null);
   const [tool, setTool] = useState<LogoTool>(() => toolFor(layers[layers.length - 1]));
   const [phase, setPhase] = useState<LogoPhase>('in');
   const [playKey, setPlayKey] = useState(0);
@@ -483,6 +494,8 @@ export function MakerLogoDoor({
 
   /** Pick a layer: its tools open (Character only for a text layer — never a tool the layer does not have). */
   const pick = (id: string) => {
+    setMarked(null);
+    setAskWhole(null);
     setSelectedId(id);
     setSheet('tools');
     const l = layersRef.current.find((x) => x.id === id);
@@ -490,6 +503,7 @@ export function MakerLogoDoor({
   };
 
   const addLayer = (layer: LogoLayer) => {
+    setMarked(null);
     setLayers((cur) => (cur.length >= LOGO_MAX_LAYERS ? cur : retimeLayers([...cur, layer])));
     setSelectedId(layer.id);
     setSheet('tools');
@@ -571,8 +585,9 @@ export function MakerLogoDoor({
       return;
     }
     const i = layersRef.current.length;
+    const id = newLayerId();
     addLayer({
-      id: newLayerId(),
+      id,
       kind: 'image',
       name: file.name.replace(/\.[a-z0-9]+$/i, '').slice(0, 40) || 'Image',
       x: LOGO_FRAME / 2,
@@ -583,7 +598,21 @@ export function MakerLogoDoor({
       autoDelay: true,
       ...shape,
     });
+    // ⬆ Over a logo that already has layers, ask once whether the image IS the logo (none before it → nothing to ask).
+    if (uploadAsksWhole(i)) setAskWhole(id);
   };
+
+  /** "Use it as my logo" — every other layer comes off the DRAFT (the same filter Delete uses); Apply still decides. */
+  const takeWhole = (id: string) => {
+    setLayers((cur) => keepOnlyLayer(cur, id));
+    setSelectedId(id);
+    setSheet('tools');
+    setAskWhole(null);
+  };
+  /** "Add it to this logo" — and ✕, Escape, Back: every layer stays. */
+  const keepAll = useCallback(() => setAskWhole(null), []);
+  const askOthers = uploadAskOthers(layers, askWhole);
+  const asking = askWhole !== null && askOthers > 0;
 
   const onAdd = (kind: LogoAddKind) => {
     if (kind === 'text') addText();
@@ -983,8 +1012,8 @@ export function MakerLogoDoor({
         data-phone-chrome="panel"
         className={`flex sn-glass-bare flex-col ${LOGO_PANEL_PHONE} lg:static lg:z-auto lg:flex lg:max-h-none lg:w-80 lg:shrink-0 lg:rounded-none lg:border-l lg:border-ink/10`}
       >
-        <SheetHead title={sheet === 'add' || !selected ? 'Add a layer' : cardName(selected)} />
-        {sheet === 'tools' && selected ? (
+        <SheetHead title={asking || sheet === 'add' || !selected ? 'Add a layer' : cardName(selected)} />
+        {sheet === 'tools' && selected && !asking ? (
           <div data-logo-tools-row="" className="flex h-[52px] shrink-0 items-center gap-1.5 px-3">
             <span className="min-w-0 flex-1">
               <PillSelector<LogoTool>
@@ -1014,8 +1043,10 @@ export function MakerLogoDoor({
           </div>
         ) : null}
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-3 pb-6 pt-1">
-          {sheet === 'add' || !selected ? (
-            <LogoAddLayer disabled={layers.length >= LOGO_MAX_LAYERS || Boolean(busy)} onAdd={onAdd}>
+          {asking && askWhole ? (
+            <LogoUploadAsk others={askOthers} onWhole={() => takeWhole(askWhole)} onKeep={keepAll} />
+          ) : sheet === 'add' || !selected ? (
+            <LogoAddLayer disabled={layers.length >= LOGO_MAX_LAYERS || Boolean(busy)} onAdd={onAdd} marked={marked}>
               {busy ? <p className="px-2 text-[12px] text-ink/60">{busy}</p> : null}
               {problem ? (
                 <p role="alert" className="px-2 text-[12px] font-semibold text-danger-700">
@@ -1050,6 +1081,7 @@ export function MakerLogoDoor({
           )}
           <input
             ref={fileRef}
+            tabIndex={-1}
             type="file"
             accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg"
             className="sr-only"

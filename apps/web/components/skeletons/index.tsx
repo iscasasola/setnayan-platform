@@ -274,6 +274,25 @@ export function RowSkeleton({ name }: { name?: string | null } = {}) {
   );
 }
 
+/**
+ * 🪪 A CARD'S FOLD ROWS, NOT YET READ — the guest card while its one read is out (walkthrough 27 Nov, C11b: the card
+ * said "Opening their card…" in words for 3–4 s). It draws only what the card draws: rows of a title on the left and a
+ * value on the right, at the fold row's height. The words stay for assistive tech only (`label`, sr-only).
+ */
+export function FoldRowsSkeleton({ rows = 6, label }: { rows?: number; label: string }) {
+  return (
+    <div role="status" aria-busy="true" data-fold-rows-skeleton="" className="divide-y divide-ink/10">
+      <span className="sr-only">{label}</span>
+      {Array.from({ length: rows }).map((_, i) => (
+        <div key={i} className="flex min-h-12 items-center gap-3 py-0.5">
+          <Sk className="h-3.5 w-28 rounded" />
+          <Sk className="ml-auto h-3 w-20 rounded" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /* ------------------------------------------------------------------ *
  * Page templates — each is self-contained (wraps itself in <Screen>) so a
  * route's loading.tsx can be a one-line default re-export:

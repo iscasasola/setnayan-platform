@@ -106,7 +106,7 @@ test('(2) the surface: from under the top nav to the bottom nav, in the flow, ho
 test('(3) the row floats over the plan right under the top nav — above the 3D room, below the plan’s dialogs', () => {
   const row = rule(CSS, '.screen[data-guests-full] .stick.pinned[data-pinned]');
   const z = Number(row.match(/z-index: (\d+);/)?.[1]);
-  const room = Number(EDITOR.match(/data-seat-plan-3d="" hidden=\{!in3d\} className="absolute inset-0 z-\[(\d+)\]/)?.[1]);
+  const room = Number(EDITOR.match(/data-seat-plan-3d=""\s+hidden=\{!in3d && !leaving3d\}\s+className=\{`absolute inset-0 z-\[(\d+)\]/)?.[1]);
   assert.ok(room > 0, 'the 3D layer’s z moved — re-aim');
   assert.ok(z > room, `the row (z ${z}) sinks under the 3D room (z ${room})`);
   assert.ok(z < 60, `the row (z ${z}) rises over the plan’s dialogs (z 60)`);

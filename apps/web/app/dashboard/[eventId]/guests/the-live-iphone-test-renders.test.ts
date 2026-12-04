@@ -266,7 +266,10 @@ test('⑧ Home’s "coming / no reply" and the Guests list count the SAME rows �
   assert.deepEqual(await counts(undefined), { coming: 5, noReply: 0 });
   assert.deepEqual(await counts({ includeRequests: true, includePassedAway: true, includeRepresented: true }), { coming: 5, noReply: 0 });
   // …and both pages really run this chain.
-  const homePage = stripComments(readFileSync(join(HERE, '..', 'page.tsx'), 'utf8'));
+  // Home = the page + the event's one Today reader (`lib/event-today-read.server.ts`), whose reads it awaits.
+  const homePage =
+    stripComments(readFileSync(join(HERE, '..', 'page.tsx'), 'utf8')) +
+    stripComments(readFileSync(join(HERE, '..', '..', '..', '..', 'lib', 'event-today-read.server.ts'), 'utf8'));
   // Since root-map waves 2+3 both pages take the counts the read worked out ONCE
   // (`MeasuredGuests.stats` = computeGuestStats(rows), lib/guests.ts) — never a second count.
   assert.match(homePage, /fetchGuestsByEventMeasured\(supabase, eventId\)/);

@@ -6,7 +6,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
-import { hostsInOrder, UNNAMED_HOST } from '@/lib/supplier-event-lines';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { hostNameOf, hostsInOrder, UNNAMED_HOST } from '@/lib/supplier-event-lines';
+import { stripComments } from '@/lib/strip-comments';
 
 (globalThis as unknown as { React: unknown }).React = React;
 
@@ -51,4 +54,35 @@ test('"Hosted by" draws the unnamed host, not "No host has joined"', async () =>
   assert.doesNotMatch(html, /No host has joined/);
   assert.match(html, /Asked you/);
   assert.match(html, /May 22, 2027 · option/);
+});
+
+// ── S4b (29 Nov re-measure): a stand-in is never a name ─────────────────────
+
+test('S4b · "Someone —" and a lone dash are not names: the host is "Host", never "S— / Someone —"', async () => {
+  for (const stand of ['Someone —', 'Someone', '—', ' - ', '', null]) {
+    assert.equal(hostNameOf({ display_name: stand, first_name: null }), null, `${JSON.stringify(stand)} read as a name`);
+  }
+  // A stand-in display name falls to a real first name; a real display name is kept as typed.
+  assert.equal(hostNameOf({ display_name: 'Someone —', first_name: 'Claire' }), 'Claire');
+  assert.equal(hostNameOf({ display_name: 'Ana & Marco', first_name: 'Ana' }), 'Ana & Marco');
+
+  // The server's name map is built through it, so the unnamed host reaches "Hosted by" as UNNAMED_HOST.
+  const server = stripComments(readFileSync(join(import.meta.dirname, 'supplier-event-lines.server.ts'), 'utf8'));
+  assert.match(server, /const n = hostNameOf\(u\);\s*if \(n\) nameOf\.set\(u\.user_id, n\);/);
+  const nameOf = new Map<string, string>();
+  for (const u of [{ user_id: 'u1', display_name: 'Someone —', first_name: '' }]) {
+    const n = hostNameOf(u);
+    if (n) nameOf.set(u.user_id, n);
+  }
+  const hosts = hostsInOrder(['u1'], 'u1', nameOf);
+  assert.deepEqual(hosts, [{ name: UNNAMED_HOST, askedYou: true }]);
+
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { EventLinesBody } = await import('@/app/vendor-dashboard/_components/event-lines');
+  const html = renderToStaticMarkup(
+    React.createElement(EventLinesBody, {
+      lines: { eventId: 'e1', threadId: 't1', stage: 'asking', read: true, type: 'Birthday', celebrant: null, location: null, date: null, pax: null, hosts, requested: [], alsoOffer: [], alsoBooked: [], forYou: [], firstEvent: null },
+    }),
+  );
+  assert.doesNotMatch(html, /Someone|S—/, 'a stand-in name reached "Hosted by"');
 });

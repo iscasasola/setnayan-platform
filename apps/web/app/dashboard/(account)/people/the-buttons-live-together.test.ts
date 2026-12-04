@@ -88,7 +88,8 @@ test('🔴 the Groups view makes a group from its pinned row only — ＋ New, n
   assert.match(VIEW, /action=\{\{ kind: 'new-group' \}\}/, 'the Groups pinned row lost ＋ New');
   assert.ok(!VIEW.includes('/dashboard/samahan/new'), 'the Groups view draws a second "New group" link');
   const ROW = stripComments(readFileSync(join(__dirname, '_components', 'people-pinned-row.tsx'), 'utf8'));
-  assert.equal(count(ROW, "href: '/dashboard/samahan/new'"), 1, '＋ New does not open the page that creates a group');
+  // 🔁 2 Dec 2026 (MY HOME SIMPLER): ＋ New is the ⚙'s "New group" now — still ONE door from the row to the page.
+  assert.equal(count(ROW, 'href="/dashboard/samahan/new"'), 1, '＋ New does not open the page that creates a group');
 });
 
 test('each door exists ONCE on the page — never also in the header', () => {

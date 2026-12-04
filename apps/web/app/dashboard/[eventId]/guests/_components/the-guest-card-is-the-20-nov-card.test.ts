@@ -171,7 +171,16 @@ test('4 · rare and heavy things sit under More — Not counted for · Passed aw
   // Inside More's own body (the fold's), not merely after it.
   const body = more.slice(more.indexOf('data-fold-body=""'));
   assert.ok(body.indexOf('data-card-passed-away=""') > 0 && body.indexOf('data-guest-delete-control=""') > body.indexOf('data-card-passed-away=""'));
-  assert.match(more.slice(0, 900), />Not counted · Passed away · Delete</, 'More does not say what is inside');
+  // 🤫 C12a (owner, 29 Nov 2026): NOTHING on the right of More — not the list of what is inside, not "Can't be removed".
+  const moreHead = (h: string) => {
+    const i = h.indexOf('data-fold="card-more"');
+    return h.slice(i, h.indexOf('</button>', i));
+  };
+  assert.match(moreHead(html), /data-fold-sub=""><\/span>/, 'More says something on its right (C12a: nothing there)');
+  assert.doesNotMatch(moreHead(html), /Not counted|Passed away|Delete|—/, 'More lists what is inside again');
+  const couple = await paint({ role: 'bride' }, { isCouple: true });
+  assert.match(moreHead(couple), /data-fold-sub=""><\/span>/, 'the couple’s More says something on its right');
+  assert.doesNotMatch(moreHead(couple), /Can.t be removed/, 'the couple’s More says “Can’t be removed” again');
   assert.doesNotMatch(more.slice(0, 600), /data-fold-open=""/, 'More opens by itself for a living guest');
   // Each with its ⓘ: the rows' own (Passed away's note, Reset or delete's explanation).
   assert.ok(more.includes('aria-label="About Passed away"') && more.includes('aria-label="About Reset or delete"'), 'a row of More lost its ⓘ');

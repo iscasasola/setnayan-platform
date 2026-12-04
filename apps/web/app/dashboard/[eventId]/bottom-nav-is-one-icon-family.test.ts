@@ -15,7 +15,9 @@
  * green the whole time; this one renders the bar the way the layout feeds it.
  *
  * WHAT THIS HOLDS:
- *   1 · The tree's four tabs are House · BookUser · Store · AppWindow (Grip left with More, 22 Oct 2026).
+ *   1 · The tree's tabs are ListChecks · BookUser · Store · Sparkles · AppWindow (Grip left with More, 22 Oct 2026;
+ *       RE-AIMED 1 Dec 2026: Today wears the checklist glyph, as on the supplier side — owner's answer 6 on the
+ *       simpler event dashboard, DECISION_LOG "OWNER — SIMPLER EVENT DASHBOARD DRAWING APPROVED". Still one family.)
  *   2 · The registry defaults for the five (bar AND rail) name those same five.
  *   3 · The RENDERED bar — fed the registry defaults, as production is — draws
  *       those five lucide line icons at one stroke, and no mark, no image.
@@ -27,7 +29,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { House, BookUser, Store, AppWindow, Heart, Sparkles, type LucideIcon } from 'lucide-react';
+import { ListChecks, BookUser, Store, AppWindow, Heart, Sparkles, type LucideIcon } from 'lucide-react';
 
 import { buildCustomerMenuTree, EVENT_MENU_ICONS, type CustomerMenuKey } from '@/lib/customer-menu';
 import { NAV_SLOT_DEFAULTS } from '@/lib/nav-registry-defaults';
@@ -35,8 +37,7 @@ import { getLucideIcon } from '@/lib/nav-icons';
 import { navLineIcon } from '@/lib/nav-line-icon';
 import type { NavIconDescriptor, NavSlotLite } from '@/lib/nav-registry-types';
 import { CustomerBottomNav } from './_components/customer-bottom-nav';
-import { buildCustomerNavGroups } from './_components/customer-nav-config';
-import { applyRegistry } from './_components/customer-sidebar';
+import { customerBarItems } from './_components/customer-nav-config';
 
 /* tsconfig's `"jsx": "preserve"` → classic runtime; set React before render
    (precedent: `the-phone-bar-is-anchored.test.ts`). */
@@ -46,7 +47,7 @@ const EVENT_ID = 'S89E-ONEFAMILY1';
 
 /** THE OWNER'S PICK, in tab order. */
 const FAMILY: ReadonlyArray<[CustomerMenuKey, LucideIcon, string]> = [
-  ['home', House, 'lucide-house'],
+  ['home', ListChecks, 'lucide-list-checks'],
   ['guests', BookUser, 'lucide-book-user'],
   ['explore', Store, 'lucide-store'],
   // `studio` (More, Grip) left the bar and the rail 22 Oct 2026 — owner, verbatim "Yes remove more".
@@ -150,12 +151,12 @@ test('4 · an override may relabel and re-pick a line icon — never a mark, an 
 
 test('5 · the desktop rail’s five rows draw the same five icons', () => {
   for (const slots of [undefined, defaultSlots()]) {
-    const groups = buildCustomerNavGroups(EVENT_ID, { websiteEnabled: true });
-    const rows = (slots ? applyRegistry(groups, slots) : groups).flatMap((g) => g.items);
+    // The rail draws the bar's own items since 2 Dec 2026 (`customerBarItems`) — the same slots, the same icons.
+    const rows = customerBarItems(EVENT_ID, { websiteEnabled: true, navSlots: slots });
     for (const [key, icon] of FAMILY) {
       assert.equal(rows.find((r) => r.key === key)?.icon, icon, `the rail’s ${key} row is not ${icon.displayName}`);
     }
   }
   // And the family is the menu's own map, not a second list.
-  assert.equal(EVENT_MENU_ICONS.overview, House);
+  assert.equal(EVENT_MENU_ICONS.overview, ListChecks);
 });

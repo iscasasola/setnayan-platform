@@ -155,7 +155,6 @@ export function AnnounceButton({
             maxLength={BROADCAST_MAX_LENGTH}
             rows={3}
             aria-label="Your announcement"
-            placeholder="e.g. Dinner is moving up 15 minutes — please find your seats."
             className="w-full resize-none border-0 border-b border-[color:var(--m-line)] bg-transparent px-0 py-1.5 text-base leading-normal text-ink outline-none focus:border-ink"
           />
           <div className="flex items-center justify-between gap-3">
@@ -229,7 +228,7 @@ export type ReleaseState =
  * 💎 On Free the row wears ◆ Pro and its button opens the upgrade: Release never works on Free (the action refuses
  * too). Free's guests keep the before view for good — nothing breaks.
  */
-function ReleaseRow({ eventId, release }: { eventId: string; release: ReleaseState }) {
+export function ReleaseRow({ eventId, release }: { eventId: string; release: ReleaseState }) {
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [releasedAt, setReleasedAt] = useState<string | null>(release.kind === 'ok' ? release.releasedAt : null);

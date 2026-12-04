@@ -6,7 +6,7 @@ import type { GuestRow } from '../_lib/types';
 import { guestRoleLabel, isAPlusOne, plusOneSeats } from '@/lib/guests';
 import { holdsARole, roleOfRecord, standingInWords, standsInForYouWords } from '@/lib/guest-proxy';
 import { RsvpPlusOnes } from './rsvp-plus-ones';
-import { RsvpCantPick, RsvpChapterList } from './rsvp-chapters';
+import { RsvpCantPick, RsvpChapterList, RsvpGoingPick } from './rsvp-chapters';
 import { chapterAnswers, type InvitationChapter, type StoredChapterReply } from '@/lib/invitation-chapters';
 import { rsvpAsks, type RsvpAskConfig, type RsvpAskField, type RsvpWords } from '@/lib/rsvp-ask';
 import { rsvpFormWord, type RsvpFormWordKey } from '@/lib/rsvp-form-words';
@@ -319,6 +319,17 @@ export function RsvpWidget({
         chapters={inviteChapters}
         answers={answersByChapter}
         className={revealAll ? '' : 'declined-reveal '}
+        questionClassName={questionClass(oneAtATime)}
+      />
+    );
+
+  // ✅ "Which parts will you be at?" — the YES arm's list (two or more chapters; not on a closed list).
+  const goingPick =
+    replyLocked || inviteChapters.length < 2 ? null : (
+      <RsvpGoingPick
+        chapters={inviteChapters}
+        answers={answersByChapter}
+        className={revealAll ? '' : 'attending-reveal '}
         questionClassName={questionClass(oneAtATime)}
       />
     );
@@ -760,8 +771,9 @@ export function RsvpWidget({
           stranger who can rename a seat-holder is the harm that rule closed. Shown, never posted. */}
       {/* ✉ "I CAN'T MAKE IT" ASKS WHICH (owner 2026-11-01) — the decline arm's FIRST step, right after the answer (two or
           more chapters only), riding the Seats slot so a card without chapters keeps every byte and id it had. */}
-      {cantPick ? (
+      {cantPick || goingPick ? (
         <>
+          {goingPick}
           {cantPick}
           {yesSteps ? (
         <div data-rsvp-step data-rsvp-seats={seatsHeld} className={`${yesReveal}space-y-4`}>

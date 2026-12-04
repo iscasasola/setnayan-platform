@@ -53,6 +53,8 @@ export type PaymentRow = {
   created_at: string;
   /** Set when the supplier says this payment never reached them (20271222394035). */
   payment_refused_at?: string | null;
+  /** Set when the supplier confirms it arrived (20270202160006). Until then the hosts may remove it (3 Dec 2026). */
+  vendor_confirmed_at?: string | null;
 };
 
 /**
@@ -737,7 +739,7 @@ export async function fetchBudgetSnapshot(
     supabase
       .from('event_vendor_payments')
       .select(
-        'payment_id,event_id,vendor_id,line_item_id,amount_php,paid_at,method,reference,notes,created_at,payment_refused_at',
+        'payment_id,event_id,vendor_id,line_item_id,amount_php,paid_at,method,reference,notes,created_at,payment_refused_at,vendor_confirmed_at',
       )
       .eq('event_id', eventId)
       .order('paid_at', { ascending: false }),

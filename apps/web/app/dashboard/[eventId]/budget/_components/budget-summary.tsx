@@ -1,53 +1,45 @@
 'use client';
 
 /**
- * <BudgetSummary> — the top of the Budget page: Target · Agreed · Paid · Owed,
- * two by two, as ROWS (no tile, no box), one meter, one "Next" line.
+ * <BudgetSummary> — the top of the Budget page: Target · Agreed · Paid · Owed (one row of four on a computer, two by two
+ * on a phone), one meter, and the words beside it ("₱714,404 left of target").
  *
- * Built from `prototypes/budget_page_2026-10-08_fable.html` (owner 2026-10-08:
- * "budget looks good!"; plan row B1 of `BUDGET_PAGE_2026-10-08_fable.md`). It
- * replaces three things that used to stack here: the "What's your total …
- * budget?" setter form, the boxed four-stat tile, and the live card with its
- * pinned bar.
+ * Built from `prototypes/budget_simplest_2026-12-03/` (owner 3 Dec 2026: "Approve all"; DECISION_LOG "THE SIMPLEST
+ * BUDGET"). The single "Next" line it used to carry is gone: Due next lists every dated payment (`DueNext`).
  *
- * ── Target edits in place ─────────────────────────────────────────────────
- * Tap the number, type, and it saves — debounced through the SAME action the
- * old form posted to (`setEventBudget`). There is no Save button. A refused
- * save says "not saved" where "saved" would have flashed: a failure must never
- * look like success.
+ * ── The target keeps on Enter or on pressing away (answer 3) ─────────────────
+ * Never while typing: a half-typed number is not a target (the 3 Dec fault: `onType` saved 500 ms after any keystroke,
+ * and clearing the field saved "no target" with no Undo). Esc puts the old number back. Emptying the field asks once
+ * before the target is removed. Still no Save button. Held by `the-target-never-saves-while-typing.test.ts`.
  *
- * ── A figure nobody measured is not a number ──────────────────────────────
- * `agreedPhp` / `paidPhp` / `owedPhp` are `null` when a source the figure
- * depends on was refused (`EventMoney.reads`, B0). They then draw "—", and the
- * meter draws no bar. Never ₱0.
+ * ── A figure nobody measured is not a number ──────────────────────────────────
+ * `agreedPhp` / `paidPhp` / `owedPhp` are `null` when a source the figure depends on was refused (`EventMoney.reads`).
+ * They then say "Couldn't read" with Try again, and the meter draws no bar. Never ₱0, never "—".
  *
- * ── It is current when looked at ──────────────────────────────────────────
- * A payment or a line item recorded from another device is on screen when the
- * tab is looked at again: coming back refreshes the page's server render
- * (`router.refresh()`), so the summary and everything under it re-read the ONE
- * resolver together. (Until 2026-10-21 a Realtime channel did this — a socket
- * held open all day for a page where nothing is live.) The old card refetched its own figures
- * through a second server action — two writers of one number.
+ * ── Overpaid is said ──────────────────────────────────────────────────────────
+ * Owed is floored at ₱0 per supplier; money paid past what was agreed is `EventMoney.overpaid`. When it is above zero it
+ * is said under Paid, so the three figures still add up on screen (Agreed + overpaid = Paid + Owed).
+ *
+ * ── It is current when looked at ──────────────────────────────────────────────
+ * Coming back to the tab refreshes the server render (`router.refresh()`), so every figure re-reads the ONE resolver.
  */
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
+import { Pencil, Trash2, Undo2 } from 'lucide-react';
 import { InfoTip } from '@/app/_components/info-tip';
+import { ActionButton } from '@/components/action-button';
 import { onTabReturn } from '@/lib/tab-return';
 import { keepPesoTyping } from '@/lib/peso-as-you-type';
-import { budgetMeter, type NextPayment } from '@/lib/budget-page-view';
+import { budgetMeter } from '@/lib/budget-page-view';
 import { setEventBudget } from '../actions';
 import styles from './budget-page.module.css';
-import { BUDGET_NEXT_GO_CLASS, BudgetFigures, BudgetLegendRight, BudgetNextLink, Peso } from './budget-figures';
+import { BudgetFigures, BudgetLegendRight, COULD_NOT_READ, Peso } from './budget-figures';
 
-/* ✂ THE FIGURES ARE `BudgetFigures` (THE ONE BUILD, 8 Nov 2026 — B2 §2.3): the grid, the meter, the legend and the Next
-   line moved, unchanged, into `budget-figures.tsx` so the supplier's Payment page draws them the same way. This file
-   keeps what is the COUPLE'S: the Target edited in place, its save, and coming back current. `Peso` lives there too and
-   is re-exported here for the files that import it from here. */
+/* `Peso` lives in `budget-figures.tsx` and is re-exported here for the files that import it from here. */
 export { Peso };
 
-const SAVE_DEBOUNCE_MS = 500;
-const SAVED_FLASH_MS = 1400;
+const SAVED_FLASH_MS_VAR = 1400;
 /** Coming back to the budget re-reads it — unless it was read this recently (a quick alt-tab is not a new look). */
 const BUDGET_RETURN_GAP_MS = 30_000;
 
@@ -57,7 +49,7 @@ function targetText(php: number | null): string {
 }
 
 /** What was typed, as whole pesos. Empty → `null` (no target), garbage → `undefined`. */
-function parseTarget(raw: string): number | null | undefined {
+export function parseTarget(raw: string): number | null | undefined {
   const digits = raw.replace(/[^\d]/g, '');
   if (digits.length === 0) return raw.trim().length === 0 ? null : undefined;
   const n = Number.parseInt(digits, 10);
@@ -71,53 +63,40 @@ export function BudgetSummary({
   agreedPhp,
   paidPhp,
   owedPhp,
-  owedAtLeast = false,
+  overpaidPhp = 0,
   partial = false,
   targetUnread = false,
-  next,
-  payHref,
-  onPay,
   targetNote,
 }: {
   eventId: string;
-  /** Setting the target is the couple's alone (locked D1); a delegate reads it. */
+  /** Setting the target is the hosts' alone (locked D1); a delegate reads it. */
   canEdit: boolean;
   targetPhp: number | null;
   agreedPhp: number | null;
   paidPhp: number | null;
   owedPhp: number | null;
-  /**
-   * A source was refused, so `owedPhp` is a FLOOR — drawn "₱994,400+" (the
-   * prototype's failed frame; `bookedBudgetBlock`, the Suppliers block's own
-   * rule, decides it, so the two surfaces cannot disagree).
-   */
-  owedAtLeast?: boolean;
-  /**
-   * A source was refused: the legend says "part of this couldn't load" where
-   * "₱X left of target" would be, and the Next line says it could not check
-   * (an empty line would read "nothing due").
-   */
+  /** `EventMoney.overpaid` — paid past what was agreed. Said under Paid when above zero. */
+  overpaidPhp?: number;
+  /** A source was refused: the totals are not shown, and the line beside the meter says so with Try again. */
   partial?: boolean;
-  /** 🔌 The target could not be READ — said, never "—" (no target) and never an empty field to type over (audit #44). */
+  /** 🔌 The target could not be READ — said, never "Set a target" and never an empty field (audit #44). */
   targetUnread?: boolean;
-  next: NextPayment | null;
-  /** Where "Pay ›" goes when there is no `onPay`. */
-  payHref: string;
-  onPay?: (next: NextPayment) => void;
   /** More words inside the Target's ⓘ — the Mahr / Chinese tradition notes, for the event types that have one. */
   targetNote?: ReactNode;
 }) {
   const router = useRouter();
   const [targetPhp, setTargetPhp] = useState<number | null>(initialTargetPhp);
   const [text, setText] = useState(() => targetText(initialTargetPhp));
+  const [editing, setEditing] = useState(false);
+  const [asking, setAsking] = useState(false);
   const [flash, setFlash] = useState<'saved' | 'bad' | null>(null);
   const focused = useRef(false);
-  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const saveSeq = useRef(0);
+  const [retrying, startRetry] = useTransition();
 
-  // A fresh server render (another device, a refresh) wins — unless the couple
-  // is mid-type, when rewriting the field under the caret would eat a keystroke.
+  // A fresh server render (another device, a refresh) wins — unless the hosts are mid-type.
   useEffect(() => {
     if (focused.current) return;
     setTargetPhp(initialTargetPhp);
@@ -126,17 +105,16 @@ export function BudgetSummary({
 
   useEffect(
     () => () => {
-      if (saveTimer.current) clearTimeout(saveTimer.current);
       if (flashTimer.current) clearTimeout(flashTimer.current);
     },
     [],
   );
 
-  // Current when looked at: a payment or a line item recorded somewhere else (the
-  // couple's phone, the supplier's console) is on screen the moment this tab is
-  // looked at again. 🔌 No socket (2026-10-21): this page used to hold a Realtime
-  // channel on two tables all day — nothing on it is live, and a budget left open
-  // in a background tab is not being read.
+  useEffect(() => {
+    if (editing) inputRef.current?.focus();
+  }, [editing]);
+
+  // Current when looked at — no socket; nothing on this page is live.
   useEffect(
     () =>
       onTabReturn(() => {
@@ -149,78 +127,163 @@ export function BudgetSummary({
   function showFlash(kind: 'saved' | 'bad') {
     setFlash(kind);
     if (flashTimer.current) clearTimeout(flashTimer.current);
-    // "not saved" stays until the next keystroke; "saved" fades on its own.
-    if (kind === 'saved') flashTimer.current = setTimeout(() => setFlash(null), SAVED_FLASH_MS);
+    // "not saved" stays until the next change; "saved" fades on its own.
+    if (kind === 'saved') flashTimer.current = setTimeout(() => setFlash(null), SAVED_FLASH_MS_VAR);
   }
 
-  function onType(raw: string) {
-    setText(raw);
-    const parsed = parseTarget(raw);
-    if (parsed === undefined) return;
-    if (saveTimer.current) clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(async () => {
-      const seq = ++saveSeq.current;
-      setTargetPhp(parsed);
-      const fd = new FormData();
-      fd.set('event_id', eventId);
-      fd.set('budget_php', parsed === null ? '' : String(parsed));
-      let ok = false;
-      try {
-        ok = (await setEventBudget(fd)).ok;
-      } catch {
-        ok = false;
+  /** Send one target to `setEventBudget` (the one writer of `events_host.estimated_budget_centavos`). */
+  async function save(next: number | null) {
+    const seq = ++saveSeq.current;
+    const before = targetPhp;
+    setTargetPhp(next);
+    const fd = new FormData();
+    fd.set('event_id', eventId);
+    fd.set('budget_php', next === null ? '' : String(next));
+    let ok = false;
+    try {
+      ok = (await setEventBudget(fd)).ok;
+    } catch {
+      ok = false;
+    }
+    // A slower, older save must not overwrite the verdict of a newer one.
+    if (seq !== saveSeq.current) return;
+    if (!ok) {
+      setTargetPhp(before);
+      setText(targetText(before));
+    }
+    showFlash(ok ? 'saved' : 'bad');
+  }
+
+  /** Enter or pressing away: keep what was typed. Never called while typing. */
+  function commit() {
+    const parsed = parseTarget(text);
+    if (parsed === undefined) {
+      setText(targetText(targetPhp));
+      setEditing(false);
+      return;
+    }
+    if (parsed === targetPhp) {
+      setText(targetText(targetPhp));
+      setEditing(false);
+      return;
+    }
+    if (parsed === null) {
+      // ✋ Emptying the field asks once before the target is removed.
+      if (targetPhp !== null) {
+        setAsking(true);
+        return;
       }
-      // A slower, older save must not overwrite the verdict of a newer one.
-      if (seq !== saveSeq.current) return;
-      showFlash(ok ? 'saved' : 'bad');
-    }, SAVE_DEBOUNCE_MS);
+      setEditing(false);
+      return;
+    }
+    setEditing(false);
+    setText(targetText(parsed));
+    void save(parsed);
+  }
+
+  function revert() {
+    setText(targetText(targetPhp));
+    setAsking(false);
+    setEditing(false);
+    inputRef.current?.blur();
   }
 
   const meter = budgetMeter({ targetPhp, agreedPhp, paidPhp });
   const left = targetPhp !== null && agreedPhp !== null ? targetPhp - agreedPhp : null;
+  // one-render: keep (retry) — the person's Try again on a budget that could not be read; no write came before it.
+  const retry = () => startRetry(() => router.refresh());
 
-  const targetCell = (
+  const targetCell = targetUnread ? (
+    <div className={`${styles.v} ${styles.vUnread}`} role="alert" data-budget-target-unread="">
+      {COULD_NOT_READ}{' '}
+      <button type="button" className={styles.go} onClick={retry} disabled={retrying} data-budget-retry="">
+        Try again
+      </button>
+    </div>
+  ) : !canEdit ? (
+    <div className={`${styles.v} ${styles.num}`}>
+      {targetPhp === null ? <span className={styles.vUnread}>Not set yet</span> : <Peso value={targetPhp} id="budget-target" />}
+    </div>
+  ) : targetPhp === null && !editing ? (
+    <div className={styles.v}>
+      <button type="button" className={styles.setTarget} onClick={() => setEditing(true)} data-budget-set-target="">
+        Set a target <Pencil className="h-4 w-4" aria-hidden />
+      </button>
+    </div>
+  ) : (
     <>
-      {targetUnread ? (
-        <div role="alert" className={`${styles.v} ${styles.vMuted}`} data-budget-target-unread="">
-          <a href={`/dashboard/${eventId}/budget`} className="text-[13px] font-semibold">Couldn’t load the target · Reload</a>
-        </div>
-      ) : canEdit ? (
-        <div className={`${styles.v} ${styles.target}`}>
-          <span className={styles.pencil} aria-hidden="true">
-            ₱
-          </span>
-          <input
-            className={styles.num}
-            inputMode="numeric"
-            autoComplete="off"
-            aria-label="Target"
-            /* 💱 Whole pesos only, commas as typed — the one money keeper (`keepPesoTyping`). A letter never stands
-               in the Target ("2,250,000abc", walk 2026-11-01). */
-            onInput={(e) => void keepPesoTyping(e.currentTarget, 0)}
-            value={text}
-            onFocus={() => {
-              focused.current = true;
+      <div className={`${styles.v} ${styles.target}`}>
+        <span className={styles.pencil} aria-hidden="true">
+          ₱
+        </span>
+        <input
+          ref={inputRef}
+          className={styles.num}
+          inputMode="numeric"
+          enterKeyHint="done"
+          autoComplete="off"
+          aria-label="Target"
+          /* 💱 Whole pesos only, commas as typed — the one money keeper (`keepPesoTyping`). */
+          onInput={(e) => void keepPesoTyping(e.currentTarget, 0)}
+          value={text}
+          onFocus={() => {
+            focused.current = true;
+            setEditing(true);
+          }}
+          onBlur={() => {
+            focused.current = false;
+            if (!asking) commit();
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              commit();
+            } else if (e.key === 'Escape') {
+              e.preventDefault();
+              revert();
+            }
+          }}
+          // Typing only changes the field. It never saves (answer 3).
+          onChange={(e) => {
+            setText(e.target.value);
+            setFlash(null);
+          }}
+          data-budget-target-input=""
+        />
+      </div>
+      {asking ? (
+        <div className={styles.ask} role="alertdialog" aria-label="Remove the target?" data-budget-target-ask="">
+          <span>Remove the target?</span>
+          <ActionButton
+            tone="danger"
+            icon={Trash2}
+            label="Remove"
+            onClick={() => {
+              setAsking(false);
+              setEditing(false);
+              void save(null);
             }}
-            onBlur={() => {
-              focused.current = false;
-              setText(targetText(targetPhp));
-            }}
-            onChange={(e) => onType(e.target.value)}
           />
+          <ActionButton tone="neutral" icon={Undo2} label="Keep it" onClick={revert} />
         </div>
-      ) : (
-        <div className={`${styles.v} ${styles.num}${targetPhp === null ? ` ${styles.vMuted}` : ''}`}>
-          {targetPhp === null ? '—' : <Peso value={targetPhp} id="budget-target" />}
-        </div>
-      )}
+      ) : null}
     </>
+  );
+
+  const unreadLine = (
+    <BudgetLegendRight wine partial>
+      Part of your budget couldn&rsquo;t be read, so the totals are not shown.{' '}
+      <button type="button" className={styles.go} onClick={retry} disabled={retrying} data-budget-retry="">
+        Try again
+      </button>
+    </BudgetLegendRight>
   );
 
   return (
     <BudgetFigures
       label="Budget summary"
       tour="budget-summary"
+      columns={4}
       marks={{ 'data-budget-summary': '' }}
       cells={[
         {
@@ -228,7 +291,8 @@ export function BudgetSummary({
           label: (
             <>
               <InfoTip label="Target" align="start">
-                What you plan to spend in all.{canEdit ? ' Tap the number to change it; it saves as you type.' : ''}
+                What you plan to spend in all. It is the same number your Suppliers page measures against.
+                {canEdit ? ' Press the number to change it; Enter or pressing away keeps it, Esc puts it back.' : ''}
                 {targetNote}
               </InfoTip>
               <span
@@ -238,8 +302,7 @@ export function BudgetSummary({
                 role="status"
                 aria-live="polite"
               >
-                {/* Empty until there is something to say: a live region that always
-                    held the word would have a screen reader announce "saved" on load. */}
+                {/* Empty until there is something to say: a live region holding the word would announce it on load. */}
                 {flash === 'bad' ? 'not saved' : flash === 'saved' ? 'saved' : ''}
               </span>
             </>
@@ -249,23 +312,38 @@ export function BudgetSummary({
         {
           key: 'agreed',
           label: (
-            <InfoTip label="Agreed" align="end">
+            <InfoTip label="Agreed" align="start">
               Everything booked, bought or added below, at the price agreed.
             </InfoTip>
           ),
           value: agreedPhp,
           id: 'budget-agreed',
         },
-        { key: 'paid', label: 'Paid', value: paidPhp, id: 'budget-paid', tone: 'ok' },
-        { key: 'owed', label: 'Owed', value: owedPhp, id: 'budget-owed', tone: 'wine', atLeast: owedAtLeast },
+        {
+          key: 'paid',
+          label: (
+            <InfoTip label="Paid" align="end">
+              What you have paid your suppliers, what you bought on Setnayan, and what you paid toward your own expenses.
+              A payment a supplier says never arrived is not counted.
+            </InfoTip>
+          ),
+          value: paidPhp,
+          id: 'budget-paid',
+          tone: 'ok',
+          note:
+            paidPhp !== null && overpaidPhp > 0 ? (
+              <span data-budget-overpaid="">
+                <Peso value={overpaidPhp} id="budget-overpaid" /> paid past what was agreed
+              </span>
+            ) : null,
+        },
+        { key: 'owed', label: 'Owed', value: owedPhp, id: 'budget-owed', tone: 'wine' },
       ]}
       meter={meter}
       swatches={['paid', 'agreed', 'target']}
       right={
         partial ? (
-          <BudgetLegendRight wine partial>
-            part of this couldn&rsquo;t load
-          </BudgetLegendRight>
+          unreadLine
         ) : left === null ? null : left >= 0 ? (
           <BudgetLegendRight>
             <Peso value={left} id="budget-left" /> left of target
@@ -276,25 +354,6 @@ export function BudgetSummary({
           </BudgetLegendRight>
         )
       }
-      next={
-        next
-          ? {
-              amountPhp: next.amountPhp,
-              name: next.name,
-              dueDate: next.dueDate,
-              action: onPay ? (
-                <button type="button" className={BUDGET_NEXT_GO_CLASS} onClick={() => onPay(next)}>
-                  Pay ›
-                </button>
-              ) : (
-                <BudgetNextLink href={payHref}>Pay ›</BudgetNextLink>
-              ),
-            }
-          : partial
-            ? 'unread'
-            : null
-      }
     />
   );
 }
-

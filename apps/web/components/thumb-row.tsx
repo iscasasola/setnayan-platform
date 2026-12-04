@@ -12,7 +12,8 @@
  *
  * · NO BAND. Every control is its own frosted glass (`.sn-glass-row`); nothing
  *   is drawn under the row, so the page scrolls through the gaps.
- * · 44 px rounds, icon only — the word is the accessible name (`label`).
+ * · 44 px rounds, icon only — the word is the accessible name (`label`). ONE named exception: the worded action
+ *   seat (`ThumbWordedNode`, Money's "Log a payment", owner 29 Nov 2026) shows its word beside the icon, 44 px tall.
  * · The placeholder NAMES THE PLACE (ruling 2026-09-23) and is at most three
  *   words, so it reads whole at 320 (`every-thumb-row-is-the-one-row.test.ts`).
  * · A screen shows only the seats it has, in this order, and never two main
@@ -103,6 +104,14 @@ export type ThumbMenu = {
  */
 export type ThumbNode = { node: ReactNode };
 
+/**
+ * 🔤 THE WORDED ACTION SEAT — the ONE named exception to "44 px rounds, icon only" (checker S9, owner ruling 29 Nov 2026:
+ * Money's "Log a payment" shows its word beside its ✓). The main verb's seat keeps its shipped control and draws its
+ * word next to its icon, a 44 px tall pill instead of the 44 round. Only the action seat takes it, and only where the
+ * guard (`lib/every-thumb-row-is-the-one-row.test.ts`, `WORDED_SEATS`) names the screen — every other seat stays a round.
+ */
+export type ThumbWordedNode = ThumbNode & { worded: true };
+
 export type ThumbField = {
   /** Names the place — "Search guests". ≤ 3 words. */
   placeholder: string;
@@ -118,6 +127,12 @@ export type ThumbField = {
    * whole the moment the words are gone (owner 2026-10-31).
    */
   onClear?: () => void;
+  /**
+   * 🔢 Where a search stands among what it found — "1 of 4" (Seats' Find, seat plan C, drawing
+   * `prototypes/seating_later_2026-11-27/`): drawn small at the field's right end, before its ✕, and read out politely.
+   * Absent / null → nothing is drawn.
+   */
+  count?: string | null;
   tour?: string;
   /**
    * 💡 Example lines the empty box cycles through after its name (owner 2026-11-01: every search and add box shows
@@ -211,7 +226,7 @@ export function ThumbRow({
    *  (Guests' "Show & sort", `guests-filter-sheet.tsx`). */
   right?: readonly (ThumbRound | ThumbMenu | ThumbNode)[];
   /** THE one main verb — terracotta, last. A `ThumbMenu` is a ＋ that opens its choices (Seats' Add ▾ Table · Entrance…). */
-  action?: ThumbRound | ThumbNode | ThumbMenu | null;
+  action?: ThumbRound | ThumbNode | ThumbWordedNode | ThumbMenu | null;
   /** A mode row's own buttons, in place of the seats. */
   children?: ReactNode;
   className?: string;
@@ -358,7 +373,10 @@ export function ThumbRow({
         <>
           {left.slice(0, 2).map((r, i) => ('node' in r ? <NodeRound key={`n${i}`} node={r.node} /> : <Round key={r.label} r={r} />))}
           {field && 'node' in field ? (
+            /* A pointer convenience: a press on the seat's padding focuses the control inside it. The keyboard reaches
+               that control directly, so the seat itself is presentation, not a second tab stop. */
             <span
+              role="presentation"
               data-glass-row="thumb-row-field-node"
               className={`sn-glass-row ${styles.field} ${styles.fieldNode}`}
               data-thumb-seat="field"
@@ -371,7 +389,7 @@ export function ThumbRow({
               {field.node}
             </span>
           ) : field ? (
-            <label htmlFor={inputId} data-glass-row="thumb-row-field" className={`sn-glass-row ${styles.field}`} data-thumb-seat="field" data-search-mode={adds ? searchAdd.mode : undefined} data-drag-add={dragAdd ? '' : undefined} data-tour={field.tour} data-rides={rides ? '' : undefined} onFocus={onFieldFocus} onBlur={onFieldBlur} onClick={onFieldClick} onInput={onFieldInput} {...dragProps}>
+            <label htmlFor={inputId} data-glass-row="thumb-row-field" className={`sn-glass-row ${styles.field} ${field.count ? styles.counted : ''}`} data-thumb-seat="field" data-search-mode={adds ? searchAdd.mode : undefined} data-drag-add={dragAdd ? '' : undefined} data-tour={field.tour} data-rides={rides ? '' : undefined} onFocus={onFieldFocus} onBlur={onFieldBlur} onClick={onFieldClick} onInput={onFieldInput} {...dragProps}>
 
               {adds ? (
                 <SearchAddIcon mode={searchAdd.mode} onPress={() => searchAdd.press(ownInput.current)} place={field.placeholder.replace(/^Search\s+/i, '')} tour={field.addTour} />
@@ -400,6 +418,11 @@ export function ThumbRow({
               {dragAdd?.kind && searchAdd.mode === 'add' ? (
                 <span className={styles.kind} data-search-add-kind="" onPointerDown={(e) => e.stopPropagation()}>
                   {dragAdd.kind}
+                </span>
+              ) : null}
+              {field.count ? (
+                <span className={`${styles.count} shrink-0 whitespace-nowrap pr-1 text-sn-sm tabular-nums text-ink/70`} data-thumb-count="" aria-live="polite">
+                  {field.count}
                 </span>
               ) : null}
               {field.kind === 'date' ? null : (
@@ -456,7 +479,11 @@ export function ThumbRow({
               />
             </span>
           ) : action && 'node' in action ? (
-            <span className={`${styles.round} ${styles.actionNode}`} data-thumb-seat="action">
+            <span
+              className={`${styles.round} ${'worded' in action && action.worded ? styles.actionWorded : styles.actionNode}`}
+              data-thumb-seat="action"
+              data-thumb-worded={'worded' in action && action.worded ? '' : undefined}
+            >
               {action.node}
             </span>
           ) : action ? (

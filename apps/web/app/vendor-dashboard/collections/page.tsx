@@ -78,7 +78,9 @@ export default async function YourCollectionsPage({
   };
 
   return (
-    <div className="mx-auto w-full max-w-3xl pb-32" data-portfolio-tab="">
+    /* 🖥 The phone's column below 701; from 701 it takes the whole frame (`tab:max-w-none`), as Customers › Clients and
+       the Hub do (owner v13, "always maximize the screen use") — the albums' row shows more albums, never a 48 rem strip. */
+    <div className="mx-auto w-full max-w-3xl pb-32 tab:max-w-none" data-portfolio-tab="">
       <h1 className="sr-only">Portfolio</h1>
       <PortfolioView
         vendorId={d.vendorId}
@@ -100,6 +102,8 @@ export default async function YourCollectionsPage({
         // device's picker in place (owner 11 Nov "c. yes"), priced exactly as the uploader below would.
         albumStats={d.albumStats}
         placesUnread={d.placesUnread}
+        // ✋ Long-press select: each photo's stored ref, the photos filed into a client's files, the groups to move to.
+        select={d.select}
         chats={{ targets: chatsAnswer.status === 'ok' ? chatsAnswer.targets : null, share: offerServiceInterest }}
         uploadFacts={{ vendorProfileId: d.vendorId, storedRefs: d.portfolioRefs }}
         gallery={

@@ -73,7 +73,6 @@ async function drawGallery(host = true): Promise<string> {
       items: [],
       host,
       totals: { all: 0, papic: 0 },
-      footLine: null,
       cappedLine: null,
       emptyLine: 'Your photos land here as your guests and suppliers shoot.',
       unreadable: false,

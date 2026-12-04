@@ -103,7 +103,7 @@ const COPY: Record<
         label: 'Supplier',
         who: 'You sell to hosts. Your shop is free, and Verified is free too — it is what puts you in search, as far as you choose to travel. Plus, Pro and Ultra add a team and branches.',
         where: [
-          'Today · Clients · Shop · Portfolio — the next thing to answer, your people, dates and event days, your services and page, your photos and videos',
+          'Today · Clients · Service cards · Shop · Portfolio — the next thing to answer, your people, dates and event days, your services, your page, your photos and videos',
           'One chat per client — hosts who find you, and the clients you bring or import yourself — with quotes, payments and files',
           'Verification badge, reviews from completed events',
         ],
@@ -207,7 +207,7 @@ const COPY: Record<
         label: 'Supplier',
         who: 'Nagbebenta ka sa mga host. Libre ang shop mo, at libre rin ang Verified. Dagdag na reach, team at branches sa Plus, Pro at Ultra.',
         where: [
-          'Today · Clients · Shop · Portfolio — ang susunod na sasagutin, ang mga tao, petsa at event day mo, ang services at page mo, ang mga larawan at video mo',
+          'Today · Clients · Service cards · Shop · Portfolio — ang susunod na sasagutin, ang mga tao, petsa at event day mo, ang services mo, ang page mo, ang mga larawan at video mo',
           'Isang chat bawat client — ang mga host na nakahanap sa iyo, at ang mga client na dala o in-import mo — may quotes, bayad at files',
           'Verification badge, reviews from completed events',
         ],

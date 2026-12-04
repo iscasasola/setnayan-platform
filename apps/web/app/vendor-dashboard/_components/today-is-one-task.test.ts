@@ -23,10 +23,14 @@ const V2 = code('app/vendor-dashboard/_components/today-v2.tsx');
 test('1 · the page mounts v2 and the screen draws it', () => {
   const page = code('app/vendor-dashboard/page.tsx');
   assert.match(page, /const \{ view: viewV2, v2 \} = buildTodayV2\(/);
-  assert.match(page, /view=\{viewV2\}\s+v2=\{v2\}/);
+  assert.match(page, /<SupplierTodayScreen view=\{viewV2\} v2=\{v2\}/);
   assert.match(code('app/vendor-dashboard/_components/today-v2-assemble.tsx'), /<TodayV2Needs\b/);
+  // Five tabs (owner 1 Dec 2026): the first screen draws ONE `rows` slot — the screen hands it v2's list, or (with no list
+  // assembled, a lab) the jumping fallback rows; the two never draw side by side.
+  const screen = code('app/vendor-dashboard/_components/supplier-today-screen.tsx');
+  assert.match(screen, /rows=\{v2\?\.needsRows \?\? fallbackRows\}/, 'the screen does not draw v2 in place of the jumping rows');
   const first = code('app/vendor-dashboard/_components/supplier-today-first-screen.tsx');
-  assert.match(first, /\{needsRows\}\s+\{needsRows \? null : needs\.map/, 'the jumping rows still draw beside the v2 rows');
+  assert.equal((first.match(/\{rows\}/g) ?? []).length, 1, 'the first screen draws the rows more than once');
 });
 
 test('2 · each quick kind mounts its shipped form and action', () => {

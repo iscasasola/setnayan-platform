@@ -66,7 +66,7 @@ test('loadGuestContext tells a failed read apart from a guest who is not there',
   const src = loaderSource('loadGuestContext');
   assert.match(
     src,
-    /const \{ data: guest, error: guestError \} = await/,
+    /const \{ data: guestAsTyped, error: guestError \} = await/,
     'The guest read discards its error again.',
   );
   const handled = src.indexOf('if (guestError)');

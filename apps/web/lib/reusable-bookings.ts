@@ -15,6 +15,8 @@
  * finalizeVendor → collectBookingFeeAtLock path.
  */
 
+import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
+
 /**
  * Feature flag — default OFF. When off, the couple "book again" entry points and
  * the vendor reuse inbox render nothing and every server action is an inert
@@ -181,12 +183,7 @@ export function reuseTargetsDistinctEvent(
  * marketplace_vendor_id) carry no vendor_profiles template and no fee concept,
  * so they are not reusable through this path.
  */
-const LOCKED_STATUSES: ReadonlySet<string> = new Set([
-  'contracted',
-  'deposit_paid',
-  'delivered',
-  'complete',
-]);
+const LOCKED_STATUSES: ReadonlySet<string> = new Set<string>(BOOKED_EVENT_VENDOR_STATUSES);
 
 export function isReusableSourceBooking(args: {
   status: string | null | undefined;

@@ -2,11 +2,18 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { after } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { nextAvailableSlot } from '@/lib/social/governor';
+import { OWNER_POST_SLOT, nextFreeSlot, postNowSlot } from '@/lib/social/governor';
+import { editPost, movePost, pullPost, setPostPhoto, withdrawAllWithin } from '@/lib/social/fb-queue';
+import { facebookOps } from '@/lib/social/facebook';
 import { runSocialFlush } from '@/lib/social/flush';
 import { revalidateShopPage } from '@/lib/shop-page-cache';
+import { R2_BUCKETS } from '@/lib/r2';
+import { publicUrlForStoredAsset } from '@/lib/uploads';
+import { isPostableImageUrl } from '@/lib/social/facebook-request';
+import { SOCIAL_PHOTO_ROOT } from '@/lib/upload-prefix-tenancy';
 
 /**
  * Server actions backing the admin Social Queue (Social Sharing & Featuring
@@ -25,9 +32,11 @@ import { revalidateShopPage } from '@/lib/shop-page-cache';
  * AUTO-PUBLISH controls (Phase A — § 8 / § 8.3b, lib/social/flush.ts):
  *   • updatePublishSettings — master switch + per-platform toggles
  *   • pullSocialPost        — pull a scheduled/failed post from the queue
- *   • postSocialPostNow     — clear the hold, schedule now, flush
+ *   • postSocialPostNow     — clear the hold, schedule now, flush;
+ *                             op=move / op=swap: the queue's "Move…" (owner 29 Nov 2026) — one export, no new route
  *   • retrySocialPost       — failed → scheduled, due immediately
- *   • updateSocialPostBody  — edit title/body while still scheduled
+ *   • updateSocialPostBody  — edit title/body while still scheduled;
+ *                             op=photo: the queue's "Add photo" (owner 29 Nov 2026) — one export, no new route
  *   • createAnnouncement    — hand-written post at the next governor slot
  *   • saveEvergreenItem     — curate the evergreen content pool
  *
@@ -166,9 +175,22 @@ function failRedirect(message: string): never {
   redirect(`/admin/studio?tab=social-queue&error=${encodeURIComponent(message)}`);
 }
 
-function okRedirect(flag: string): never {
+/**
+ * 🤝 HAND IT OVER IN THE SAME STEP (owner 30 Nov 2026). Whatever puts a post on a slot (Move, Add photo, Retry, a new
+ * announcement) leaves it waiting in our queue; only the flush hands it to Facebook. On 29 Nov a moved post sat until
+ * the next visit and missed its hour. So the step that moved it clears the 10-minute throttle and runs the flush right
+ * after the response: the hand-over never waits for a visitor. Never throws (runSocialFlush swallows its own errors).
+ */
+async function handOverNow(admin: ReturnType<typeof createAdminClient>): Promise<void> {
+  const { error } = await admin.from('social_publish_settings').update({ last_flush_at: null }).eq('id', true);
+  if (error) console.error('[social] clearing the flush throttle after a move failed', error);
+  after(() => runSocialFlush().catch(() => {}));
+}
+
+function okRedirect(flag: string, extra: Record<string, string> = {}): never {
   revalidatePath('/admin/social-queue');
-  redirect(`/admin/studio?tab=social-queue&${flag}=1`);
+  const more = Object.entries(extra).map(([k, v]) => `&${k}=${encodeURIComponent(v)}`).join('');
+  redirect(`/admin/studio?tab=social-queue&${flag}=1${more}`);
 }
 
 /**
@@ -179,63 +201,97 @@ function okRedirect(flag: string): never {
 export async function updatePublishSettings(formData: FormData) {
   await requireAdmin();
   const admin = createAdminClient();
+  const autopublish = formData.get('autopublish_enabled') === 'on';
+  const facebook = formData.get('facebook_enabled') === 'on';
   const { error } = await admin
     .from('social_publish_settings')
     .update({
-      autopublish_enabled: formData.get('autopublish_enabled') === 'on',
-      facebook_enabled: formData.get('facebook_enabled') === 'on',
+      autopublish_enabled: autopublish,
+      facebook_enabled: facebook,
       instagram_enabled: formData.get('instagram_enabled') === 'on',
       tiktok_enabled: formData.get('tiktok_enabled') === 'on',
       updated_at: new Date().toISOString(),
+      // Flush right away (owner 2026-11-28): turning autopublish or Facebook OFF must take back the posts already
+      // waiting on Facebook's schedule now, not after the 10-minute throttle; turning it ON hands the week over.
+      last_flush_at: null,
     })
     .eq('id', true);
   if (error) failRedirect(error.message);
-  okRedirect('settings_saved');
+
+  // 🛑 THE SWITCH NEVER ENDS ON THE ERROR PAGE (owner 29 Nov 2026: Autopublish OFF saved, then the page fell to
+  // "Something on our end didn't work"). The save above is the switch; what follows is follow-up work on Facebook,
+  // and it may be slow (each Graph call can take 15 s) or refused (a post already deleted by hand in Meta). So:
+  //   • turning OFF takes the posts back HERE, inside a time budget, and never throws — any post it could not take
+  //     back is named on the page (the queue shows it "Held by Facebook" with Autopublish off);
+  //   • the rest of the flush (and, turning ON, the week's hand-over) runs AFTER the response, where a slow Facebook
+  //     can no longer turn a saved switch into an error screen.
+  let left = 0;
+  if (!autopublish || !facebook) {
+    try {
+      left = (await withdrawAllWithin(admin, new Date(), facebookOps, { budgetMs: WITHDRAW_BUDGET_MS })).left.length;
+    } catch (err) {
+      console.error('[social] taking posts back from Facebook after the switch failed', err);
+      left = -1;
+    }
+  }
+  after(() => runSocialFlush().catch(() => {}));
+  okRedirect('settings_saved', left === 0 ? {} : { left_on_fb: left < 0 ? 'some' : String(left) });
 }
 
+/** How long the switch itself spends taking posts back from Facebook before it answers; the flush does the rest. */
+const WITHDRAW_BUDGET_MS = 20_000;
+
 /**
- * Pull a post from the queue — only scheduled/failed rows can be pulled
- * (published posts go through the manual take-down lane instead; pulled is
- * terminal and the sweep won't recompose it).
+ * Pull a post from the queue — scheduled, failed, or already on Facebook's schedule, where it is deleted on Facebook
+ * FIRST (owner 2026-11-28); if Facebook refuses, nothing changes and the reason is shown. Published posts go through
+ * the manual take-down lane instead; pulled is terminal and the sweep won't recompose it.
  */
 export async function pullSocialPost(formData: FormData) {
   await requireAdmin();
   const postId = readFormString(formData, 'post_id');
   if (!postId) failRedirect('Missing post');
 
-  const admin = createAdminClient();
-  const { data, error } = await admin
-    .from('social_posts')
-    .update({ status: 'pulled', updated_at: new Date().toISOString() })
-    .eq('post_id', postId)
-    .in('status', ['scheduled', 'failed'])
-    .select('post_id');
-  if (error) failRedirect(error.message);
-  if (!data || data.length === 0) {
-    failRedirect('Post is no longer pullable (already publishing or published).');
-  }
+  const res = await pullPost(createAdminClient(), postId, facebookOps);
+  if (!res.ok) failRedirect(res.error);
   okRedirect('pulled');
 }
 
 /**
- * Post now — clears the 48h pull window and the governor slot, then runs a
- * flush so the dispatch happens in THIS request. The publish_after content
- * gate (event_date + 7d) deliberately stays: even "post now" never jumps a
- * couple's event. The flush throttle is reset first so the immediate flush
- * isn't a no-op.
+ * Post now — clears the 48h pull window and puts the post on the slot open
+ * right now (08:00 · 14:00 · 20:00 Manila, for its hour) if no post holds it,
+ * else the next free 14:00: nothing posts outside a slot (owner 2026-11-28,
+ * lib/social/governor.ts). Then runs a flush so an open slot dispatches in
+ * THIS request. The publish_after content gate (event_date + 7d) deliberately
+ * stays: even "post now" never jumps a couple's event. The flush throttle is
+ * reset first so the immediate flush isn't a no-op.
  */
 export async function postSocialPostNow(formData: FormData) {
   await requireAdmin();
   const postId = readFormString(formData, 'post_id');
   if (!postId) failRedirect('Missing post');
+  const op = readFormString(formData, 'op');
+  if (op === 'move' || op === 'swap') return moveSocialPost(postId, op, formData);
 
   const admin = createAdminClient();
+  const now = new Date();
+  const { data: takenData, error: takenErr } = await admin
+    .from('social_posts')
+    .select('scheduled_for')
+    .in('status', ['scheduled', 'scheduled_on_fb', 'publishing', 'published'])
+    .neq('post_id', postId)
+    .gte('scheduled_for', new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString());
+  if (takenErr) failRedirect(takenErr.message);
+  const target = postNowSlot(
+    ((takenData ?? []) as Array<{ scheduled_for: string | null }>).map((r) => r.scheduled_for),
+    now,
+  );
   const { data, error } = await admin
     .from('social_posts')
     .update({
       hold_until: null,
-      scheduled_for: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
+      scheduled_for: target.at.toISOString(),
+      slot: target.slot,
+      updated_at: now.toISOString(),
     })
     .eq('post_id', postId)
     .eq('status', 'scheduled')
@@ -243,7 +299,8 @@ export async function postSocialPostNow(formData: FormData) {
   if (error) failRedirect(error.message);
   if (!data || data.length === 0) failRedirect('Post is not in a schedulable state.');
 
-  // Reset the flush throttle so the explicit flush below claims immediately.
+  // Reset the flush throttle so the explicit flush below claims immediately; it hands the post to Facebook (or posts
+  // it, when its slot is open) in THIS request. runSocialFlush never throws.
   await admin
     .from('social_publish_settings')
     .update({ last_flush_at: null })
@@ -252,7 +309,7 @@ export async function postSocialPostNow(formData: FormData) {
   okRedirect('posted_now');
 }
 
-/** Failed → scheduled, due immediately (the next flush re-dispatches it). */
+/** Failed → scheduled with no slot: the next flush hands it the next free 14:00 (owner 2026-11-28). */
 export async function retrySocialPost(formData: FormData) {
   await requireAdmin();
   const postId = readFormString(formData, 'post_id');
@@ -263,7 +320,7 @@ export async function retrySocialPost(formData: FormData) {
     .from('social_posts')
     .update({
       status: 'scheduled',
-      scheduled_for: new Date().toISOString(),
+      scheduled_for: null,
       updated_at: new Date().toISOString(),
     })
     .eq('post_id', postId)
@@ -271,33 +328,72 @@ export async function retrySocialPost(formData: FormData) {
     .select('post_id');
   if (error) failRedirect(error.message);
   if (!data || data.length === 0) failRedirect('Only failed posts can be retried.');
+  await handOverNow(admin);
   okRedirect('retried');
 }
 
-/** Edit title/body while the post is still scheduled (pre-dispatch only). */
+/**
+ * Edit title/body before the post goes out. A post already on Facebook's schedule is edited on Facebook FIRST
+ * (owner 2026-11-28); if Facebook refuses, nothing changes and the reason is shown.
+ */
 export async function updateSocialPostBody(formData: FormData) {
   await requireAdmin();
   const postId = readFormString(formData, 'post_id');
-  const body = readFormString(formData, 'body');
   if (!postId) failRedirect('Missing post');
+  if (readFormString(formData, 'op') === 'photo') return addSocialPostPhoto(postId, formData);
+  const body = readFormString(formData, 'body');
   if (!body) failRedirect('The post body cannot be empty.');
 
-  const admin = createAdminClient();
-  const { data, error } = await admin
-    .from('social_posts')
-    .update({
-      title: readFormString(formData, 'title'),
-      body,
-      updated_at: new Date().toISOString(),
-    })
-    .eq('post_id', postId)
-    .eq('status', 'scheduled')
-    .select('post_id');
-  if (error) failRedirect(error.message);
-  if (!data || data.length === 0) {
-    failRedirect('Post is no longer editable (already publishing or published).');
-  }
+  const res = await editPost(createAdminClient(), postId, { title: readFormString(formData, 'title'), body }, facebookOps);
+  if (!res.ok) failRedirect(res.error);
   okRedirect('body_saved');
+}
+
+/**
+ * 🔀 "Move…" on the Social queue (owner 29 Nov 2026) — reached through `postSocialPostNow` with `op`, NOT a new export:
+ * server actions sit at their route budget (scripts/lint-server-action-budget.mjs). `op=move` + `to` (an ISO slot
+ * instant) puts the post on a free slot; `op=swap` + `with` (a post id) trades slots. The rules are the governor's
+ * (lib/social/governor.ts `moveTargetRefusal` / `swapRefusal`), the Facebook side is `movePost` (lib/social/fb-queue.ts):
+ * a post Facebook holds is taken back first and handed over again by the normal flush.
+ */
+async function moveSocialPost(postId: string, op: 'move' | 'swap', formData: FormData): Promise<never> {
+  let res: Awaited<ReturnType<typeof movePost>>;
+  if (op === 'move') {
+    const at = new Date(readFormString(formData, 'to'));
+    if (Number.isNaN(at.getTime())) failRedirect('Pick a slot to move it to.');
+    res = await movePost(createAdminClient(), postId, { kind: 'slot', at }, facebookOps);
+  } else {
+    const withPostId = readFormString(formData, 'with');
+    if (!withPostId) failRedirect('Pick a post to swap with.');
+    res = await movePost(createAdminClient(), postId, { kind: 'swap', withPostId }, facebookOps);
+  }
+  if (!res.ok) failRedirect(res.error);
+  await handOverNow(createAdminClient());
+  okRedirect('moved', { at: postId });
+}
+
+/**
+ * 🖼 "Add photo" on the Social queue (owner 29 Nov 2026) — reached through `updateSocialPostBody` with `op=photo`, NOT
+ * a new export (route budget). The file itself went straight to R2 through the shared presign route (`/api/upload`,
+ * media bucket, the admin-only `social-posts/` folder); this receives only its key, checks it is that post's folder,
+ * and stores the public URL Facebook fetches. `setPostPhoto` takes a post Facebook holds back first.
+ */
+async function addSocialPostPhoto(postId: string, formData: FormData): Promise<never> {
+  const key = readFormString(formData, 'media_key');
+  if (!key.startsWith(`${SOCIAL_PHOTO_ROOT}/${postId}/`) || key.includes('..')) failRedirect('That photo upload is not for this post.');
+  let url: string | null = null;
+  try {
+    url = publicUrlForStoredAsset(`r2://${R2_BUCKETS.media}/${key}`);
+  } catch {
+    url = null;
+  }
+  if (!url) failRedirect('Photo storage is not set up, so the photo cannot be shown to Facebook.');
+  if (!isPostableImageUrl(url)) failRedirect('Facebook takes JPG, PNG, GIF or WebP photos.');
+  const admin = createAdminClient();
+  const res = await setPostPhoto(admin, postId, url, facebookOps);
+  if (!res.ok) failRedirect(res.error);
+  await handOverNow(admin);
+  okRedirect('photo_added', { at: postId });
 }
 
 /**
@@ -320,7 +416,7 @@ export async function createAnnouncement(formData: FormData) {
   const { data: takenData, error: takenErr } = await admin
     .from('social_posts')
     .select('scheduled_for')
-    .in('status', ['scheduled', 'publishing', 'published'])
+    .in('status', ['scheduled', 'scheduled_on_fb', 'publishing', 'published'])
     .gte('scheduled_for', takenCutoff);
   if (takenErr) failRedirect(takenErr.message);
   const takenSlots = ((takenData ?? []) as Array<{ scheduled_for: string | null }>)
@@ -334,10 +430,13 @@ export async function createAnnouncement(formData: FormData) {
     body,
     media_url: readHttpUrl(formData, 'media_url'),
     link_url: readHttpUrl(formData, 'link_url'),
-    scheduled_for: nextAvailableSlot('facebook', takenSlots, now).toISOString(),
+    // The owner's own post takes the 18:00 boost slot (owner 2026-11-30: "a slot for … boost").
+    scheduled_for: nextFreeSlot(OWNER_POST_SLOT, takenSlots, now).toISOString(),
+    slot: OWNER_POST_SLOT,
     created_by: user_id,
   });
   if (error) failRedirect(error.message);
+  await handOverNow(admin);
   okRedirect('announcement_created');
 }
 

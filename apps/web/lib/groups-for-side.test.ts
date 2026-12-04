@@ -43,12 +43,15 @@ test('the create-a-group action uses the side rule', () => {
   assert.match(action, /const teamSide = rawSide === 'bride' \|\| rawSide === 'groom' \? rawSide : 'both';/, 'the create ignores the side, or trusts any value');
 });
 
-test('the update notice sits in the page flow, so the last guest row is never under it', () => {
+test('the update notice never covers the bottom of the page, so the last guest row is never under it', () => {
   // Owner 2026-09-21: "i cannot see the bottom of the guest list." The bar was fixed over the bottom and reserved its
-  // height; since the one notice system (owner approved 14 Nov 2026: "No bar fixed to the screen") it is a live notice
-  // at the very top, in flow — there is nothing to reserve and nothing can sit under it.
+  // height. Since the one notice system (owner approved 14 Nov 2026: "No bar fixed to the screen") it is a live notice;
+  // since 2 Dec 2026 ("reload must be a popup? it misaligns the design") it floats at the TOP as a card, not in the flow.
+  // The rule stands: nothing of it is fixed to the bottom, so there is nothing to reserve and nothing can sit under it.
   const bar = read('app', '_components', 'stale-tab-notice.tsx');
-  assert.doesNotMatch(bar, /\bfixed\b/, 'the update notice is fixed over the page again');
+  const place = /const FLOATING_NOTICE_PLACE =\s*'([^']+)'/.exec(bar)?.[1] ?? '';
+  assert.match(place, /(?:^|\s)top-/, 'the floating notice is not anchored to the top');
+  assert.doesNotMatch(place, /\bbottom-|inset-y|inset-0/, 'the update notice reaches the bottom of the screen again');
   assert.match(bar, /<LazyInlineNotice\b/, 'the update notice no longer renders through the one notice system');
 });
 

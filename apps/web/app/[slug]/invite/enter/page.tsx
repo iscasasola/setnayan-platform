@@ -1,4 +1,5 @@
 import { Suspense, cache } from 'react';
+import { SITE_URL } from '@/lib/feature-pages/seo';
 import { appleWalletLink } from '@/lib/wallet-pass';
 import { appleWalletOffered } from '@/lib/wallet-pass-config.server';
 import { AppleWalletButton } from '../../_components/apple-wallet-button';
@@ -23,7 +24,7 @@ import { QR_LOOK_COLUMNS_AFTER_INVITE_MARK, resolveEventQrLook, type QrLookRow }
 import { resolveEventOwnerSlug } from '@/lib/public-event-url';
 import { guestAccountState, guestAnswersRead, moreAnswersOf, moreAnswersWords, rsvpGate } from '@/lib/guest-one-path';
 import { isCoupleSeat, seatDisplayName } from '@/lib/seat-binding';
-import { readGuestSessionForEvent, readSeatHolder } from '@/lib/guest-one-path.server';
+import { readGuestSessionForEvent, readReplyIdentityForEvent, readSeatHolder } from '@/lib/guest-one-path.server';
 import { RSVP_TERMS_COOKIE, rsvpTermsCarried } from '@/lib/terms-agreement';
 import { eventWordsFor } from '../../_lib/event-words';
 import { plusOneSeatsFor } from '../../_lib/plus-one-seats.server';
@@ -99,6 +100,7 @@ import { PlusOneSeatList } from '../../_components/plus-one-seat-list';
 import { TicketPicture } from '../../_components/ticket-picture';
 import { TicketPopup } from '../../_components/ticket-popup';
 import { InAppBar } from '../../_components/in-app-bar';
+import { SafariHop } from '../../_components/safari-hop';
 import { LandingPreReply, LandingSaveTheDate } from '../_components/landing-pre-reply';
 import { withGuestReadLimit, withGuestReadLimitQuiet } from '@/lib/read-limit';
 import { startAhead } from '@/lib/start-ahead';
@@ -318,9 +320,14 @@ async function inviteEnterPage({ params, searchParams }: Props) {
   const rsvpPictures = await signRsvpPictures(event.rsvp_ask_config);
   const home = event.slug as string;
 
-  // The guest's KEY for THIS event — their pass, or the seat their signed-in
-  // account holds (`readGuestSessionForEvent` never answers for another event).
-  const session = canvas ? null : await readGuestSessionForEvent(event.event_id as string);
+  // The guest's KEY for THIS event — their pass, the seat their signed-in account holds, or that account's OWN row:
+  // 🗳 the SAME identity the reply was saved as (`readReplyIdentityForEvent`, owner bug 2026-10-24), because the save
+  // (`submitRsvp`) sends every reply HERE. Asked with the narrower `readGuestSessionForEvent`, a signed-in host who
+  // replied as themself — no pass in the browser, their own row on the list — was bounced to the Event Hub and logged
+  // as "a personal-link visit did not land on the invitation" on every reply (walkthrough 29 Nov, B3). Never answers
+  // for another event.
+  const replyAs = canvas ? null : await readReplyIdentityForEvent(event.event_id as string);
+  const session = replyAs && replyAs.kind !== 'none' ? replyAs.session : null;
   const carriedCode = isUrlSecretShaped(search.k);
   // 🔁 No pass in THIS browser, but the address carries the landing's
   // re-entry code (a chat app's "Open in Safari" opens the address bar):
@@ -476,7 +483,7 @@ async function inviteEnterPage({ params, searchParams }: Props) {
      THIS event above. The panel receives a rendered image and a url — never an
      id it could be asked to look something up with. Same renderer, same url
      as the Event Hub's own card (`buildInvitationUrl` is the only speller). */
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'https://setnayan-platform-web.vercel.app';
+  const appUrl = SITE_URL;
   const ownerSlug = await ownerSlugAhead;
   const qrParams = {
     appUrl,
@@ -927,9 +934,9 @@ async function inviteEnterPage({ params, searchParams }: Props) {
                 the section's rhythm where the button did, and HAS a box (the frame is drawn on it). */}
             <div data-rsvp-line="save">
             {safariSave ? (
-              <a href={safariSave} className="button-primary w-full" data-landing-save="safari">
+              <SafariHop href={safariSave} className="button-primary w-full" data-landing-save="safari">
                 {LANDING_WORDS.saveInSafari}
-              </a>
+              </SafariHop>
             ) : (
               <SavePassCardButton
                 hrefs={[PASS_CARD_ROUTE, ...plusOneCardHrefs]}

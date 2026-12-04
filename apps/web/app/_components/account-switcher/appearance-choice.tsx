@@ -29,8 +29,8 @@
  * the latch, picking Dark, closing the menu and opening it again would put the old Light straight back.
  * `undefined` = the column was not read (the read failed): nothing is reconciled, the cookie stands.
  *
- * ⚠ Dark only reaches screens on the ready-list (`DARK_READY`, lib/appearance.ts) — the rest stay Light until
- * their area is swept (call 3), so on a dark phone Automatic shows a mix until the rollout ends.
+ * ⚠ Dark only reaches screens on the ready-list (`DARK_READY`, lib/appearance.ts — long now, but not the whole app):
+ * the rest stay Light until their area is swept (call 3), so on a dark phone Automatic shows a mix until the rollout ends.
  */
 
 import { useEffect, useState, useTransition } from 'react';

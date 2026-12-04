@@ -95,7 +95,12 @@ test('Social queue: every section answers "what if the read failed?"', () => {
   // Required on the type, so a new section cannot skip it.
   assert.match(s, /loadFailed: boolean;\s*children: React\.ReactNode;/);
   const sections = [...s.matchAll(/<QueueSection\b[\s\S]*?>/g)].map((m) => m[0]);
-  assert.ok(sections.length >= 8, `expected the 8 queue sections, found ${sections.length}`);
+  // 29 Nov 2026: Scheduled + Failed became the one-post queue (social-queue-one-post.tsx), so 6 QueueSections remain —
+  // and the queue answers the same question through its own `loadFailed`, wired to BOTH of its reads.
+  assert.ok(sections.length >= 6, `expected the 6 queue sections, found ${sections.length}`);
+  assert.match(s, /<SocialQueueOnePost[\s\S]*?loadFailed=\{Boolean\(scheduledErr\) \|\| Boolean\(failedErr\)\}/);
+  const one = src('app/admin/studio/_surfaces/social-queue-one-post.tsx');
+  assert.match(one, /\{loadFailed \? \(\s*<p role="alert"[\s\S]{0,160}?Couldn&rsquo;t load this/);
   for (const tag of sections) assert.match(tag, /loadFailed=\{/, `a QueueSection has no loadFailed: ${tag.slice(0, 80)}`);
   // THE RENDER: the notice comes before the empty state, and the count is "—".
   assert.match(s, /\{title\} · \{loadFailed \? '—' : formatCount\(count\)\}/);

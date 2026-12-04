@@ -1,12 +1,13 @@
 /**
- * supplier-find-empty.ts — what a supplier list says when it is empty. Read by SERVER pages only (Find's category
- * page, Discover's supplier view): it writes dates the way the Suppliers page's date line does
+ * supplier-find-empty.ts — what a supplier list says when it is empty. Read by server pages (Find's category
+ * page, Discover's supplier view) and by Find's grid: it writes dates the way the Suppliers page's date line does
  * (`suppliersDateFact`).
  *
  * Carried over from the unmerged `rd/suppliers-find-fits-the-event` (2026-10-11), cut to the two date shapes this
  * tree's hide knows (`fitDateScope`: a day, a span, the candidate dates, a window, or a whole month).
  */
 import { suppliersDateFact } from '@/lib/suppliers-shell';
+import { findNoneListedWords } from '@/lib/explore-info-copy';
 import type { UnbookableScope } from '@/lib/bench-bookable-days';
 
 /* ─── WHY A LIST IS EMPTY ───────────────────────────────────────────────────
@@ -20,7 +21,9 @@ import type { UnbookableScope } from '@/lib/bench-bookable-days';
  * and `hiddenForDateScope`, the date(s) it judged them on. Nothing found AND somebody hidden is the "nobody is free"
  * case; nothing found and nobody hidden is the empty category.
  */
-export const FIND_NONE_LISTED = 'No supplier lists this yet. Check back soon.';
+/** With no category name in hand. Never "Check back soon" (owner R3, 27 Nov: no guidance copy); with a name, the one
+ *  line every Find surface says (`findNoneListedWords`). */
+export const FIND_NONE_LISTED = 'No supplier on Setnayan lists this yet.';
 export const FIND_NO_FILTER_MATCH = 'No supplier matches this filter. Try fewer.';
 
 export type FindEmptyState = 'nobody_free' | 'no_filter_match' | 'none_listed';
@@ -88,10 +91,18 @@ function whenWords(scope: UnbookableScope, first: string): string {
  *  function; if it ever does, the page still must not say "nobody lists this". The prototype's three words. */
 const FIND_NOBODY_FREE_BARE = 'Nobody is free.';
 
-/** The sentence for an empty list. */
-export function findEmptyWords(state: FindEmptyState, scope?: UnbookableScope | null): string {
+/** The sentence for an empty list. `label` = the category's name, for the one none-listed line. */
+export function findEmptyWords(state: FindEmptyState, scope?: UnbookableScope | null, label?: string): string {
   if (state === 'nobody_free') return findNobodyFreeWords(scope);
-  return state === 'no_filter_match' ? FIND_NO_FILTER_MATCH : FIND_NONE_LISTED;
+  if (state === 'no_filter_match') return FIND_NO_FILTER_MATCH;
+  return label ? findNoneListedWords(label) : FIND_NONE_LISTED;
+}
+
+/** Find's grid with no card (drawing E1, `prototypes/suppliers_simplest_2026-12-02/`): a search that matched nobody,
+ *  or nobody free on the date in this category. One line, no button. */
+export function findGridEmptyWords(query: string): string {
+  const q = query.trim();
+  return q ? `Nobody called “${q}” yet.` : 'Nobody free on your date here yet.';
 }
 
 /* ─── WHEN THE DATE COULD NOT BE CHECKED ─────────────────────────────────────

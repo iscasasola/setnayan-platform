@@ -102,6 +102,23 @@ export type ProposalStatus =
   | 'expired'
   | 'superseded';
 
+/**
+ * ⏳ A QUOTE'S STATUS, NOW — expiry wins everywhere (walkthrough 29 Nov, N9: the supplier's Quotes panel said "Sent"
+ * while the chat said "Quotation expired"). The row only turns `expired` when somebody opens the chat (the
+ * `expire_lapsed_quotes` RPC in `lib/chat-pin-facts.server.ts`), so every screen asks THIS instead of trusting the
+ * stored word: a live quote (sent · viewed) past its `valid_until` (Manila day) is expired, unless it is a legacy row
+ * whose date was never shown to the couple. Every other status is what it says.
+ */
+export type QuoteExpiryFacts = { status: string; valid_until: string | null; valid_until_legacy?: boolean | null };
+
+export function isQuoteLapsed(q: QuoteExpiryFacts, todayPh: string): boolean {
+  return (q.status === 'sent' || q.status === 'viewed') && !!q.valid_until && q.valid_until_legacy !== true && q.valid_until < todayPh;
+}
+
+export function quoteStatusNow<S extends string>(q: QuoteExpiryFacts & { status: S }, todayPh: string): S | 'expired' {
+  return isQuoteLapsed(q, todayPh) ? 'expired' : q.status;
+}
+
 export const PROPOSAL_STATUS_LABEL: Record<ProposalStatus, string> = {
   draft: 'Draft',
   sent: 'Sent',

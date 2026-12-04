@@ -116,8 +116,14 @@ test('2 · supplier spots: numbered chips on the floor, their name on a tap, "Su
   assert.match(ed, /if \(roomOnly && tap\.kind === 'booth'\) nameSpot\(tap\.id\);/, 'a tap on a chip does not name it (phone)');
   assert.match(ed, /if \(d && !d\.moved && roomOnly && d\.kind === 'booth'\) nameSpot\(d\.id\);/, 'a press on a chip does not name it (computer)');
   const legendSrc = ed.slice(ed.indexOf('const seatLegend ='), ed.indexOf('const overThumb ='));
-  assert.match(legendSrc, /\{floorSpots\.length > 0 \? <SupplierSpotsLegend spots=\{floorSpots\} onPick=\{setSpotNamed\} \/> : null\}/);
+  assert.match(legendSrc, /\{floorSpots\.length > 0 \? <span className=\"pointer-events-auto ml-auto shrink-0\"><SupplierSpotsLegend spots=\{floorSpots\} onPick=\{setSpotNamed\} \/><\/span> : null\}/);
   assert.match(ed, /const floorSpots = supplierSpots\(booths\);/);
+});
+
+test('2b · a custom booth the host named (the Room menu\'s Buffet) is called by its name', () => {
+  const [buffet] = supplierSpots([{ booth_id: 'b4', booth_type: 'custom', label: 'Buffet', event_vendor_id: null }]);
+  assert.equal(buffet?.name, 'Buffet');
+  assert.equal(buffet?.hint, 'No supplier here yet');
 });
 
 test('3 · "Table ▾" at the Add box’s right end is the ＋ menu’s own list and handler', () => {

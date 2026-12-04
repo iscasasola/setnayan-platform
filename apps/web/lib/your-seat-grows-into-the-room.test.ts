@@ -1,0 +1,100 @@
+/**
+ * your-seat-grows-into-the-room.test.ts — on the guest's "Your seat", the map grows into the 3D room, in place.
+ *
+ * ── Why ─────────────────────────────────────────────────────────────────────
+ * Owner, 4 Dec 2026, on the drawing "Your seat, 2D and 3D": "The seat plan is where am i seated and they can browse
+ * on the 3d room" — then "Ok build it". Before this, the guest's map had a quiet "Walk the room in 3D" link that left
+ * the page. Now (the couple's setting Both) a 2D | 3D switch sits over the map; 3D lays the guest's own room
+ * (`GuestVenue3D`, the /venue walk, embedded) over the map and the couple's seat-plan glide (`RoomGlide`, shared)
+ * grows it out of the map; turning the room offers "Back to my seat"; 2D folds it back down.
+ *
+ * ── What holds it ───────────────────────────────────────────────────────────
+ *  1. The map is the room's true picture when it grows: real proportions, the stage where it stands (`roomShapeOf`).
+ *  2. Both with a 3D room → the switch, and no link off the page; 2D map and 3D walk keep their own pictures.
+ *  3. The room is the guest's own (/venue's endpoint, their key), embedded with the SHARED glide — not a second copy.
+ *  4. A refused room is said, never drawn empty; "Back to my seat" glides back; a hidden room stops drawing.
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import React from 'react';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { stripComments } from '@/lib/strip-comments';
+import { roomShapeOf, venueSceneUrl } from '@/lib/your-seat-room';
+
+// The components under test are compiled with the classic JSX runtime here, as in a-guest-sees-their-seat-the-hosts-way.
+(globalThis as unknown as { React: unknown }).React = React;
+
+const WEB = join(__dirname, '..');
+const read = (p: string) => stripComments(readFileSync(join(WEB, p), 'utf8'));
+
+test('1 · the room’s true picture: its proportions and its stage', async () => {
+  const shape = roomShapeOf({ venue_width_m: 18, venue_length_m: 27, stage_x: 50, stage_y: 8, stage_w: 30, stage_h: 8 });
+  assert.deepEqual(shape, { w: 18, d: 27, stage: { xPct: 50, yPct: 8, wPct: 30, hPct: 8 } });
+  assert.deepEqual(roomShapeOf({ stage_x: 50, stage_y: 8, stage_w: 30, stage_h: 8 })?.w, 20, 'no venue size → the default board, as the 3D room');
+  assert.equal(roomShapeOf(null), null);
+  assert.equal(roomShapeOf({ stage_x: null, stage_y: 8, stage_w: 30, stage_h: 8 }), null, 'a stage with no place is not invented');
+  assert.equal(venueSceneUrl('ana-ben', 'k 1'), '/api/venue-scene/ana-ben?t=k%201');
+  assert.equal(venueSceneUrl('ana-ben', null), '/api/venue-scene/ana-ben');
+
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { WayfindingMap } = await import('../app/_components/wayfinding-map');
+  const base = { tables: [] as never, entrance: { x: 50, y: 96 }, targetTableId: null };
+  const shaped = renderToStaticMarkup(React.createElement(WayfindingMap, { ...base, room: shape! }));
+  assert.match(shaped, /data-your-seat-room=""/, 'the glide cannot find the map’s room box');
+  assert.match(shaped, /aspect-ratio:18 \/ 27/, 'the map is not the room’s shape');
+  assert.match(shaped, /data-your-seat-stage=""[^>]*style="left:35%;top:4%;width:30%;height:8%"/, 'the stage is not where it stands');
+  const plain = renderToStaticMarkup(React.createElement(WayfindingMap, base));
+  assert.match(plain, /aspect-\[4\/3\]/, 'every other map lost its 4:3 picture');
+  assert.doesNotMatch(plain, /data-your-seat-room/);
+});
+
+test('2 · Both with a 3D room: the switch over the map, and no link off the page', () => {
+  const seat = read('app/[slug]/find-seat/_components/your-seat.tsx');
+  assert.match(seat, /seatViewParts\(p\.seatView \?\? 'both', Boolean\(p\.venueHref\)\)\.walk === 'link' && Boolean\(p\.sceneUrl\)/);
+  assert.match(seat, /if \(growsInPlace\(p\) && p\.sceneUrl\) \{\s*return \(\s*<YourSeatRoom/, 'Both no longer grows the map into the room');
+  assert.match(seat, /if \(growsInPlace\(p\)\) return null;/, 'the old link off the page is back beside the switch');
+  assert.match(seat, /if \(!parts\.map && p\.venueHref\) return <WalkMain/, '3D walk lost its big door');
+  const page = read('app/[slug]/find-seat/page.tsx');
+  assert.match(page, /roomShape = roomShapeOf\(/);
+  assert.match(page, /const sceneUrl = venueHref \? venueSceneUrl\(slug, guestToken\) : null;/, 'the room is offered where the event has none');
+});
+
+test('3 · the guest’s own room, embedded, with the shared glide', () => {
+  const room = read('app/[slug]/find-seat/_components/your-seat-room.tsx');
+  assert.match(room, /dynamic\(\(\) => import\('@\/app\/\[slug\]\/venue\/_components\/guest-venue-3d'\), \{ ssr: false \}\)/);
+  assert.match(room, /<GuestVenue3D scene=\{scene\} embedded paused=\{!shown\} onLook=\{\(\) => setLooked\(true\)\} \/>/);
+  assert.match(room, /data-your-seat-3d=""/);
+  assert.match(room, /requestSeatGlide\('in', true\);/, 'into 3D does not start on the map');
+  assert.match(room, /requestSeatGlide\('out'\);\s*setLeaving\(true\);/, 'back to 2D does not fold down');
+  assert.match(room, /addEventListener\(SEAT_GLIDE_LANDED_EVENT, landed\)/);
+  const venue = read('app/[slug]/venue/_components/guest-venue-3d.tsx');
+  assert.match(venue, /import \{ Rise, RoomGlide \} from '@\/app\/_components\/plan3d\/room-glide';/, 'a second copy of the glide');
+  assert.match(venue, /layerAttr="data-your-seat-3d"\s*roomBox="\[data-your-seat-room\]"/, 'the top view does not land on the map');
+  for (const l of [0, 1, 3]) assert.match(venue, new RegExp(`<Rise layer=\\{${l}\\}>`), `nothing rises as layer ${l}`);
+  assert.match(venue, /frameloop=\{paused \? 'never' : 'always'\}/, 'a folded-away room keeps drawing');
+  assert.match(venue, /\{embedded \? null : \(\s*<div className="pointer-events-none absolute inset-x-0 bottom-4/, 'the walk’s caption covers the map’s room');
+});
+
+test('4 · a refused room is said; Back to my seat glides back', () => {
+  const room = read('app/[slug]/find-seat/_components/your-seat-room.tsx');
+  assert.match(room, /if \(!data \|\| data\.published === false \|\| !data\.floor\) \{\s*setFailed\(true\);/, 'a refused room is drawn as an empty one');
+  assert.match(room, /We couldn’t open the 3D room just now\./);
+  assert.match(room, /const backToSeat = \(\) => \{\s*setLooked\(false\);\s*if \(glideAllowed\(\)\) requestSeatGlide\('in'\);/);
+  assert.match(room, />\s*Back to my seat\s*</);
+});
+
+test('5 · signed-in guests customize their avatar; everyone else keeps the default', () => {
+  // Owner, 4 Dec 2026: "signed in guests get to customize their avatar. Not signed in just gets their default avatar."
+  const actions = read('app/[slug]/avatar-actions.ts');
+  assert.equal((actions.match(/const session = await readGuestSessionForEvent\(eventId\);\s*if \(!session\) return \{ ok: false, reason: 'signed_out' \};/g) ?? []).length, 2, 'save and reset no longer ask who is signed in to this event');
+  assert.doesNotMatch(actions, /readGuestSession\(\)/, 'the pass cookie alone decides again — an account-signed-in guest is refused');
+  const maker = read('app/[slug]/avatar/page.tsx');
+  assert.match(maker, /const session = await readGuestSessionForEvent\(eventId\);\s*if \(!session\) \{\s*redirect\(`\/\$\{slug\}`\);/, 'the maker opens for someone its save would refuse');
+  const room = read('app/[slug]/find-seat/_components/your-seat-room.tsx');
+  assert.match(room, /\{avatarHref \? \(\s*<Link\s+href=\{avatarHref\}\s+data-your-seat-avatar=""[\s\S]{0,200}?>\s*Make your avatar\s*<\/Link>/, 'the seat page lost its door to the avatar maker');
+  const page = read('app/[slug]/find-seat/page.tsx');
+  assert.match(page, /avatarHref=\{guestAvatarsEnabled\(\) \? `\/\$\{slug\}\/avatar` : null\}/);
+  const anon = page.indexOf("if (viewer.kind === 'anonymous') {");
+  assert.ok(anon > 0 && anon < page.indexOf('avatarHref={'), 'a visitor who is not signed in is offered the avatar maker');
+});

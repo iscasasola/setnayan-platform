@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { checklistProgress, type ChecklistItem, type ChecklistKey } from '@/lib/guest-checklist';
+import { checklistProgress, savingTicks, type ChecklistItem, type ChecklistKey } from '@/lib/guest-checklist';
 import { formatCount } from '@/lib/format-number';
 import { SaveFileLink } from '@/app/_components/save-file-link';
 
@@ -40,8 +40,9 @@ export function GuestChecklist({
   const [, startTransition] = useTransition();
   const { ready, total, allSet } = checklistProgress(items, ticks);
 
-  function toggle(key: ChecklistKey) {
-    const done = !ticks.includes(key);
+  function toggle(key: ChecklistKey, to?: boolean) {
+    const done = to ?? !ticks.includes(key);
+    if (done === ticks.includes(key)) return;
     const before = ticks;
     setTicks(done ? [...ticks, key] : ticks.filter((k) => k !== key));
     setFailed(false);
@@ -116,17 +117,6 @@ export function GuestChecklist({
               </button>
               <span className="min-w-0 flex-1">
                 <span className="block font-serif text-lg leading-snug text-ink">{item.title}</span>
-                {item.swatches && item.swatches.length > 0 ? (
-                  <span className="mt-1.5 flex gap-2" aria-label="Motif colors">
-                    {item.swatches.map((hex) => (
-                      <span
-                        key={hex}
-                        className="h-5 w-5 rounded-full border border-ink/15"
-                        style={{ backgroundColor: hex }}
-                      />
-                    ))}
-                  </span>
-                ) : null}
                 {item.sub || item.link ? (
                   <span className="mt-0.5 block text-sm text-ink/70">
                     {item.sub}
@@ -136,6 +126,8 @@ export function GuestChecklist({
                         href={item.link.href}
                         filename="setnayan-guest-pass.png"
                         className="font-medium text-ink underline underline-offset-4"
+                        /* ☑ The save that landed ticks its row (B9): one state, said once — by the tick. */
+                        onSaved={savingTicks(item) ? () => toggle(item.key, true) : undefined}
                       >
                         {item.link.label}
                       </SaveFileLink>

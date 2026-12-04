@@ -1,54 +1,59 @@
 'use client';
 
 /**
- * The Budget page's four sheets — loaded on the first tap, never on first paint
- * (`budget-screen.tsx` imports this file dynamically).
+ * What a Budget row opens — in the right pane on a computer, in the one `Sheet` on a phone (the same content either way;
+ * `budget-screen.tsx` imports this file dynamically, so none of it is in the page's first load).
  *
- *   a supplier's payments ... every payment (Paid · date · how / Due · date),
- *                             Chat, and Record a payment
- *   Record a payment ........ Amount (pre-filled with the next due) · Date · How
- *   an expense .............. Amount and Paid so far, saved as you type; Remove
- *   Add expense ............. Name · Amount · Paid so far · Category (optional)
+ *   a supplier ....... Agreed · Paid · Owed, Still to pay, Paid so far (each payment's standing and its receipt; a swipe
+ *                      removes one until the supplier confirms it), Chat, Record a payment
+ *   an expense ....... Amount and Paid so far, saved as you type; Remove
+ *   ＋ Record ......... ONE sheet (answer 1): "For ▾" lists the booked suppliers, then "Something else". A supplier records
+ *                      a payment; "Something else" adds an expense, with an optional due date (answer 9).
  *
- * From `prototypes/budget_page_2026-10-08_fable.html` (owner 2026-10-08:
- * "budget looks good!"), on the shipped `Sheet`, `PickMenu` and `ActionButton`.
+ * From `prototypes/budget_simplest_2026-12-03/` (D3–D6, P3), on the shipped `Sheet`, `PickMenu`, `ActionButton` and
+ * `.input-field`. Fields start empty or hold the real next amount — never example text (owner 27 Nov).
  *
- * ── Creation is the only button ───────────────────────────────────────────
- * "＋ Add" and "✓ Record" make something new, so they are buttons. Editing an
- * expense afterwards has no Save: the two fields keep as you type.
+ * ── A refusal is said where the answer would have been ───────────────────────
+ * Every write returns a result and this file reads it. A refused write prints its reason and stays open.
  *
- * ── A refusal is said where the answer would have been ────────────────────
- * Every write returns a result and this file reads it. A refused payment or a
- * refused edit prints its reason in the sheet and leaves the sheet open — a
- * sheet that closes on failure is a failure rendering as success.
- *
- * ── No second writer of a payment ─────────────────────────────────────────
- * Recording goes through `logScheduledPayment`, which runs `logPayment` and
- * every rule it enforces. A supplier on Setnayan is paid under "Amount to pay"
- * (`SupplierExtras.door`), so their button goes there instead of opening a
- * second form — the rule the old per-supplier card already followed.
+ * ── No second writer of a payment ─────────────────────────────────────────────
+ * Recording goes through `logScheduledPayment` (every rule `logPayment` enforces). A supplier on Setnayan is paid
+ * through Suppliers' Pay sheet (`onPay`) — one door (20 Sep, #5717).
  */
 
-import { useEffect, useId, useRef, useState } from 'react';
-import { Check, MessageCircle, Plus, Trash2 } from 'lucide-react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ArrowLeft, Check, ExternalLink, MessageCircle, Plus, Trash2 } from 'lucide-react';
 import { ActionButton, actionButtonClass } from '@/components/action-button';
 import { InfoTip } from '@/app/_components/info-tip';
 import { Sheet } from '@/app/_components/sheet';
 import { useToast } from '@/app/_components/toast/toast-provider';
+import { SwipeToDelete } from '@/app/_components/swipe-to-delete';
+import { deleteWithUndo } from '@/app/_components/undo/delete-with-undo';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { ContactShortlistVendorButton } from '@/app/dashboard/[eventId]/vendors/_components/contact-shortlist-vendor-button';
 import { OTHER_BUCKET } from '@/lib/budget-truth';
 import { keepPesoTyping } from '@/lib/peso-as-you-type';
-import { shortDate, suggestedPayment, type BudgetList, type ExpenseRow, type SupplierRow } from '@/lib/budget-page-view';
+import {
+  dueDayWords,
+  paymentRemovable,
+  shortDate,
+  standingWords,
+  suggestedPayment,
+  type BudgetList,
+  type ExpenseRow,
+  type SupplierRow,
+} from '@/lib/budget-page-view';
 import type { CostCategoryOption } from '@/lib/event-costs';
-import { logScheduledPayment } from '../actions';
+import { deletePayment, logScheduledPayment } from '../actions';
 import { deleteEventCost, recordEventCost } from '../cost-actions';
 import { Peso } from './budget-summary';
-import type { BudgetSheetState, SupplierExtras } from './budget-screen';
+import type { BudgetOpen, SupplierExtras } from './budget-screen';
 import styles from './budget-page.module.css';
 
-/** The "How" dropdown — the four ways the prototype names. Stored as written. */
+/** The "How" dropdown — the four ways the drawing names. Stored as written. */
 const HOW = ['GCash', 'Bank transfer', 'Cash', 'Card'] as const;
+/** "For ▾"'s last choice — an expense with nobody on the other side. */
+const ELSE = 'else';
 
 const EDIT_DEBOUNCE_MS = 600;
 
@@ -63,176 +68,392 @@ function parsePesos(raw: string): number | null | undefined {
 function pesoText(n: number): string {
   return n.toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 }
-/** Today on the couple's own calendar (`YYYY-MM-DD`) — not UTC's. */
+/** Today on the hosts' own calendar (`YYYY-MM-DD`) — not UTC's. */
 function todayLocal(): string {
   return new Intl.DateTimeFormat('en-CA').format(new Date());
 }
 
+type Mode = 'pane' | 'sheet';
+
 export function BudgetSheets({
+  mode,
   eventId,
   canEdit,
-  sheet,
+  open,
   onChange,
+  onPay,
   list,
   supplierExtras,
   categories,
 }: {
+  mode: Mode;
   eventId: string;
   canEdit: boolean;
-  sheet: BudgetSheetState;
-  onChange: (next: BudgetSheetState) => void;
+  open: BudgetOpen;
+  onChange: (next: BudgetOpen) => void;
+  /** Open Suppliers' Pay sheet for a supplier on Setnayan (the one door for their payments). */
+  onPay: (vendorId: string) => void;
   list: BudgetList;
   supplierExtras: Record<string, SupplierExtras>;
   categories: CostCategoryOption[];
 }) {
   const close = () => onChange(null);
-  const supplier =
-    sheet && (sheet.kind === 'pay' || sheet.kind === 'record')
-      ? ((list.suppliers ?? []).find((s) => s.vendorId === sheet.vendorId) ?? null)
-      : null;
-  const expense =
-    sheet && sheet.kind === 'expense'
-      ? ((list.expenses ?? []).find((e) => e.costId === sheet.costId) ?? null)
-      : null;
-
+  if (!open) return null;
+  if (open.kind === 'supplier') {
+    const supplier = (list.suppliers ?? []).find((s) => s.vendorId === open.vendorId) ?? null;
+    if (!supplier) return null;
+    return (
+      <SupplierView
+        key={supplier.vendorId}
+        mode={mode}
+        eventId={eventId}
+        canEdit={canEdit}
+        supplier={supplier}
+        extras={supplierExtras[supplier.vendorId] ?? null}
+        onClose={close}
+        onRecord={() => onChange({ kind: 'record', forKey: supplier.vendorId })}
+        onPay={() => onPay(supplier.vendorId)}
+      />
+    );
+  }
+  if (open.kind === 'expense') {
+    const expense = (list.expenses ?? []).find((e) => e.costId === open.costId) ?? null;
+    if (!expense || !canEdit) return null;
+    // Keyed on the expense, so opening another one starts from ITS figures.
+    return <ExpenseView key={expense.costId} mode={mode} eventId={eventId} expense={expense} onClose={close} />;
+  }
+  if (!canEdit) return null;
   return (
-    <>
-      {sheet?.kind === 'pay' && supplier ? (
-        <SupplierSheet
-          eventId={eventId}
-          canEdit={canEdit}
-          supplier={supplier}
-          extras={supplierExtras[supplier.vendorId] ?? null}
-          onClose={close}
-          onRecord={() => onChange({ kind: 'record', vendorId: supplier.vendorId })}
-        />
-      ) : null}
-      {sheet?.kind === 'record' && supplier ? (
-        <RecordSheet eventId={eventId} supplier={supplier} onClose={close} />
-      ) : null}
-      {sheet?.kind === 'expense' && expense ? (
-        // Keyed on the expense, so opening another one starts from ITS figures.
-        <ExpenseSheet key={expense.costId} eventId={eventId} expense={expense} onClose={close} />
-      ) : null}
-      {sheet?.kind === 'add' ? <AddExpenseSheet eventId={eventId} categories={categories} onClose={close} /> : null}
-    </>
+    <RecordView
+      key={open.forKey ?? 'first'}
+      mode={mode}
+      eventId={eventId}
+      list={list}
+      supplierExtras={supplierExtras}
+      categories={categories}
+      initialFor={open.forKey}
+      onClose={close}
+      onPay={onPay}
+    />
   );
 }
 
-// ── a supplier's payments ───────────────────────────────────────────────────
+/**
+ * The frame: the pane's own head on a computer ("‹ Due next" goes back to what the pane rests on), the `Sheet` on a
+ * phone. Same children either way.
+ */
+function Frame({
+  mode,
+  kind,
+  title,
+  lead,
+  onClose,
+  onCloseFlush,
+  children,
+}: {
+  mode: Mode;
+  kind: string;
+  title: ReactNode;
+  lead?: ReactNode;
+  onClose: () => void;
+  /** Called instead of `onClose` when given — a sheet with an edit in flight sends it first. */
+  onCloseFlush?: () => void;
+  children: ReactNode;
+}) {
+  const titleId = useId();
+  const shut = onCloseFlush ?? onClose;
+  const head = (
+    <div className={styles.ph}>
+      {lead}
+      <h3 id={titleId}>{title}</h3>
+    </div>
+  );
+  if (mode === 'pane') {
+    return (
+      <div className={styles.pane} data-budget-sheet={kind}>
+        <button type="button" className={styles.back} onClick={shut} data-budget-back="">
+          <ArrowLeft className="h-4 w-4" aria-hidden /> Due next
+        </button>
+        {head}
+        {children}
+      </div>
+    );
+  }
+  return (
+    <Sheet open onClose={shut} labelledById={titleId} rise>
+      <div className={`${styles.page} ${styles.sheet}`} data-budget-sheet={kind}>
+        {head}
+        {children}
+      </div>
+    </Sheet>
+  );
+}
 
-function SupplierSheet({
+// ── a supplier ──────────────────────────────────────────────────────────────
+
+function SupplierView({
+  mode,
   eventId,
   canEdit,
   supplier,
   extras,
   onClose,
   onRecord,
+  onPay,
 }: {
+  mode: Mode;
   eventId: string;
   canEdit: boolean;
   supplier: SupplierRow;
   extras: SupplierExtras | null;
   onClose: () => void;
   onRecord: () => void;
+  onPay: () => void;
 }) {
-  const titleId = useId();
-  const payments = [...(extras?.payments ?? [])].sort((a, b) => a.paidAt.localeCompare(b.paidAt));
-  // The payment log could not be listed (or this is a legacy single-figure
-  // record) while the ledger says money HAS been handed over: say the figure,
-  // undated — never "no payments yet" beside "₱105,600 paid".
-  const paidWithNoLog = payments.length === 0 && supplier.paidPhp > 0;
+  const [gone, setGone] = useState<ReadonlySet<string>>(() => new Set());
+  const hold = (id: string, on: boolean) =>
+    setGone((g) => {
+      const next = new Set(g);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  const payments = [...(extras?.payments ?? [])]
+    .filter((p) => !gone.has(p.paymentId))
+    .sort((a, b) => a.paidAt.localeCompare(b.paidAt));
+  // The log could not be listed (or a legacy single-figure record) while the ledger says money HAS been handed over:
+  // say the figure, undated — never "no payments yet" beside "₱105,600 paid".
+  const paidWithNoLog = (extras?.payments ?? []).length === 0 && supplier.paidPhp > 0;
   const door = extras?.door ?? 'unknown';
 
   return (
-    <Sheet open onClose={onClose} labelledById={titleId} rise>
-      <div className={`${styles.page} ${styles.sheet}`} data-budget-sheet="supplier">
-        <h3 id={titleId}>{supplier.name}</h3>
-        <div className={`${styles.sheetSub} ${styles.num}`}>
-          {supplier.service} · <Peso value={supplier.agreedPhp} /> agreed · <Peso value={supplier.paidPhp} /> paid
+    <Frame
+      mode={mode}
+      kind="supplier"
+      onClose={onClose}
+      lead={
+        <span className={styles.logo} aria-hidden="true">
+          {supplier.initials}
+        </span>
+      }
+      title={supplier.name}
+    >
+      <p className={styles.psub}>{supplier.service} · booked</p>
+      <div className={styles.mini}>
+        <div>
+          <div className={styles.k}>Agreed</div>
+          <div className={`${styles.v} ${styles.num}`}>
+            <Peso value={supplier.agreedPhp} />
+          </div>
         </div>
+        <div>
+          <div className={styles.k}>Paid</div>
+          <div className={`${styles.v} ${styles.vOk} ${styles.num}`}>
+            <Peso value={supplier.paidPhp} />
+          </div>
+        </div>
+        <div>
+          <div className={styles.k}>Owed</div>
+          <div className={`${styles.v} ${styles.vWine} ${styles.num}`}>
+            <Peso value={supplier.owedPhp} />
+          </div>
+        </div>
+      </div>
 
-        <div className={styles.sheetBody}>
-          {payments.map((p) => (
-            <div key={p.paymentId} className={styles.pay}>
-              <span>
-                Paid{' '}
-                <span className={styles.payD}>
-                  · {shortDate(p.paidAt)}
-                  {p.method ? ` · ${p.method}` : ''}
-                </span>
-              </span>
-              <span className={`${styles.payA} ${styles.payOk} ${styles.num}`}>
-                <Peso value={p.amountPhp} />
-              </span>
-            </div>
-          ))}
-          {paidWithNoLog ? (
-            <div className={styles.pay}>
-              <span>Paid</span>
-              <span className={`${styles.payA} ${styles.payOk} ${styles.num}`}>
-                <Peso value={supplier.paidPhp} />
-              </span>
-            </div>
-          ) : null}
+      {supplier.dues.length > 0 ? (
+        <>
+          <div className={styles.sect}>Still to pay</div>
           {supplier.dues.map((d) => (
-            <div key={`${d.dueDate}-${d.label}`} className={styles.pay}>
+            <div key={`${d.dueDate}-${d.label}`} className={styles.pl} data-budget-still="">
               <span>
-                Due <span className={styles.payD}>· {shortDate(d.dueDate)}</span>
+                <span className={d.overdue ? styles.bad : undefined}>
+                  {d.overdue ? `Overdue · since ${shortDate(d.dueDate)}` : `Due ${shortDate(d.dueDate)}`}
+                </span>
+                <small>{[d.label, d.overdue ? null : dueDayWords(d.daysUntilDue)].filter(Boolean).join(' · ')}</small>
               </span>
-              <span className={`${styles.payA} ${styles.payDue} ${styles.num}`}>
+              <span className={`${styles.plA} ${styles.num}`}>
                 <Peso value={d.amountPhp} />
               </span>
             </div>
           ))}
-        </div>
+        </>
+      ) : null}
 
-        {door === 'unknown' && canEdit ? (
-          <p className={styles.said} role="status">
-            We couldn&rsquo;t check whether your payment to {supplier.name} is recorded, so recording a
-            payment is paused. Refresh to try again.
-          </p>
+      <div className={styles.sect}>Paid so far</div>
+      {payments.length === 0 && !paidWithNoLog ? (
+        <div className={styles.empty}>No payments recorded yet.</div>
+      ) : null}
+      {paidWithNoLog ? (
+        <div className={styles.pl}>
+          <span>Paid</span>
+          <span className={`${styles.plA} ${styles.ok} ${styles.num}`}>
+            <Peso value={supplier.paidPhp} />
+          </span>
+        </div>
+      ) : null}
+      {payments.map((p) => {
+        const words = standingWords(p.standing, supplier.name);
+        const row = (
+          <div className={styles.pl} data-budget-payment={p.standing}>
+            <span>
+              {shortDate(p.paidAt)}
+              {p.method ? ` · ${p.method}` : ''}
+              {words ? <small className={p.standing === 'refused' ? styles.bad : undefined}>{words}</small> : null}
+            </span>
+            <span className={`${styles.plA} ${styles.num}`} data-refused={p.standing === 'refused'}>
+              <Peso value={p.amountPhp} />
+              {p.receiptHref && p.standing !== 'refused' ? (
+                <a className={styles.go} href={p.receiptHref} data-budget-receipt="">
+                  Receipt ›
+                </a>
+              ) : null}
+            </span>
+          </div>
+        );
+        /* 👈 A mistaken payment is removed by its swipe, with Undo, only until the supplier confirms it (answer 8). The
+           server re-checks (`deletePayment`). */
+        return canEdit && paymentRemovable(p.standing) ? (
+          <SwipeToDelete
+            key={p.paymentId}
+            label={`Remove the payment of ${shortDate(p.paidAt)}`}
+            radiusClass=""
+            onDelete={() =>
+              deleteWithUndo({
+                label: 'Payment removed',
+                hide: () => hold(p.paymentId, true),
+                restore: () => hold(p.paymentId, false),
+                commit: () => {
+                  const fd = new FormData();
+                  fd.set('event_id', eventId);
+                  fd.set('payment_id', p.paymentId);
+                  return deletePayment(fd);
+                },
+                failed: 'Couldn’t remove that payment. It’s back. Try again.',
+              })
+            }
+          >
+            {row}
+          </SwipeToDelete>
+        ) : (
+          <div key={p.paymentId}>{row}</div>
+        );
+      })}
+
+      {door === 'unknown' && canEdit ? (
+        <p className={styles.said} role="status">
+          We couldn&rsquo;t check how a payment to {supplier.name} is recorded, so recording one is paused. Refresh to
+          try again.
+        </p>
+      ) : null}
+
+      <div className={styles.acts}>
+        {extras?.chat.kind === 'thread' ? (
+          <ContactShortlistVendorButton
+            eventId={eventId}
+            vendorId={supplier.vendorId}
+            label="Chat"
+            pendingLabel="Opening…"
+            className={actionButtonClass('info')}
+            wrapperClassName=""
+            errorClassName={`${styles.said} ${styles.saidBad}`}
+          />
+        ) : extras ? (
+          <ActionButton tone="info" icon={MessageCircle} label="Chat" href={extras.chat.href} />
         ) : null}
-
-        <div className={styles.acts}>
-          {extras?.chat.kind === 'thread' ? (
-            <ContactShortlistVendorButton
-              eventId={eventId}
-              vendorId={supplier.vendorId}
-              label="Chat"
-              pendingLabel="Opening…"
-              className={actionButtonClass('info')}
-              wrapperClassName=""
-              errorClassName={`${styles.said} ${styles.saidBad}`}
-            />
-          ) : extras ? (
-            <ActionButton tone="info" icon={MessageCircle} label="Chat" href={extras.chat.href} />
-          ) : null}
-          {!canEdit || !extras || door === 'unknown' ? null : door === 'amount_to_pay' ? (
-            <ActionButton tone="brand" main icon={Check} label="Record a payment" href={extras.amountToPayHref} />
-          ) : (
-            <ActionButton tone="brand" main icon={Check} label="Record a payment" onClick={onRecord} />
-          )}
-        </div>
+        {!canEdit || !extras || door === 'unknown' ? null : door === 'amount_to_pay' ? (
+          <ActionButton tone="brand" main icon={Check} label="Record a payment" onClick={onPay} data-budget-record-supplier="" />
+        ) : (
+          <ActionButton tone="brand" main icon={Check} label="Record a payment" onClick={onRecord} data-budget-record-supplier="" />
+        )}
       </div>
-    </Sheet>
+    </Frame>
   );
 }
 
-// ── record a payment ────────────────────────────────────────────────────────
+// ── ＋ Record: a payment or an expense, one sheet ──────────────────────────
 
-function RecordSheet({
+/** "What is due first": the booked supplier whose earliest dated payment still owed is soonest; else the first. */
+function firstDue(suppliers: readonly SupplierRow[]): string | null {
+  let best: SupplierRow | null = null;
+  for (const s of suppliers) {
+    const d = s.dues[0];
+    if (!d) continue;
+    if (!best || d.dueDate < best.dues[0]!.dueDate) best = s;
+  }
+  return best?.vendorId ?? suppliers[0]?.vendorId ?? null;
+}
+
+function RecordView({
+  mode,
+  eventId,
+  list,
+  supplierExtras,
+  categories,
+  initialFor,
+  onClose,
+  onPay,
+}: {
+  mode: Mode;
+  eventId: string;
+  list: BudgetList;
+  supplierExtras: Record<string, SupplierExtras>;
+  categories: CostCategoryOption[];
+  initialFor: string | null;
+  onClose: () => void;
+  onPay: (vendorId: string) => void;
+}) {
+  const suppliers = useMemo(() => list.suppliers ?? [], [list.suppliers]);
+  const [forKey, setForKey] = useState<string>(() => initialFor ?? firstDue(suppliers) ?? ELSE);
+  const supplier = forKey === ELSE ? null : (suppliers.find((s) => s.vendorId === forKey) ?? null);
+  const options = [
+    ...suppliers.map((s) => ({ key: s.vendorId, label: s.name })),
+    { key: ELSE, label: 'Something else' },
+  ];
+  const forRow = (
+    <div className={styles.frow}>
+      <span className={styles.fieldLabel}>For</span>
+      <PickMenu label="For" value={forKey} options={options} onPick={setForKey} className={styles.pick} dataAttr="data-budget-for" />
+    </div>
+  );
+  return (
+    <Frame mode={mode} kind={supplier ? 'record' : 'add'} onClose={onClose} title={supplier ? 'Record a payment' : 'Add an expense'}>
+      {supplier ? (
+        <PaymentForm
+          key={supplier.vendorId}
+          eventId={eventId}
+          supplier={supplier}
+          extras={supplierExtras[supplier.vendorId] ?? null}
+          forRow={forRow}
+          onDone={onClose}
+          onPay={() => onPay(supplier.vendorId)}
+        />
+      ) : (
+        <ExpenseForm eventId={eventId} categories={categories} forRow={forRow} onDone={onClose} />
+      )}
+    </Frame>
+  );
+}
+
+function PaymentForm({
   eventId,
   supplier,
-  onClose,
+  extras,
+  forRow,
+  onDone,
+  onPay,
 }: {
   eventId: string;
   supplier: SupplierRow;
-  onClose: () => void;
+  extras: SupplierExtras | null;
+  forRow: ReactNode;
+  onDone: () => void;
+  onPay: () => void;
 }) {
-  const titleId = useId();
+  const ids = useId();
   const toast = useToast();
+  const door = extras?.door ?? 'unknown';
   const suggested = suggestedPayment(supplier);
+  const first = supplier.dues[0] ?? null;
   const [amount, setAmount] = useState(suggested ? pesoText(suggested.amountPhp) : '');
   const [date, setDate] = useState(todayLocal);
   const [how, setHow] = useState<string>(HOW[0]);
@@ -242,7 +463,7 @@ function RecordSheet({
   async function record() {
     const php = parsePesos(amount);
     if (!php || php <= 0) {
-      toast.info('Amount, please');
+      setRefused('Type the amount you paid.');
       return;
     }
     setBusy(true);
@@ -258,7 +479,7 @@ function RecordSheet({
       const res = await logScheduledPayment(fd);
       if (res.status !== 'ok') message = res.message;
     } catch {
-      message = 'Could not record that payment — please try again.';
+      message = 'Could not record that payment. Try again.';
     }
     setBusy(false);
     if (message) {
@@ -267,77 +488,240 @@ function RecordSheet({
       return;
     }
     toast.success('Recorded · owed updated');
-    onClose();
+    onDone();
     // ⚡ No refresh: the action revalidates the budget, so its answer already carries the redrawn page.
   }
 
-  return (
-    <Sheet open onClose={onClose} labelledById={titleId} rise>
-      <div className={`${styles.page} ${styles.sheet}`} data-budget-sheet="record">
-        <h3 id={titleId}>Record a payment</h3>
-        <div className={`${styles.sheetSub} ${styles.num}`}>
-          {supplier.name}
-          {suggested?.dueDate ? (
-            <>
-              {' '}
-              · next due <Peso value={suggested.amountPhp} /> by {shortDate(suggested.dueDate)}
-            </>
-          ) : null}
-        </div>
-        <div className={styles.sheetBody}>
-          <div className={styles.field}>
-            <label htmlFor={`${titleId}-amt`}>Amount</label>
-            <input
-              id={`${titleId}-amt`}
-              className={styles.num}
-              inputMode="decimal"
-              onInput={(e) => void keepPesoTyping(e.currentTarget)}
-              autoComplete="off"
-              placeholder="₱"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-            />
-          </div>
-          <div className={styles.field}>
-            <label htmlFor={`${titleId}-date`}>Date</label>
-            <input id={`${titleId}-date`} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-          </div>
-          <div className={styles.field}>
-            <span className={styles.fieldLabel}>How</span>
-            <PickMenu
-              label="How it was paid"
-              value={how}
-              options={HOW.map((h) => ({ key: h, label: h }))}
-              onPick={setHow}
-              className={styles.pick}
-            />
-          </div>
-        </div>
-        {refused ? (
-          <p className={`${styles.said} ${styles.saidBad}`} role="alert">
-            {refused}
-          </p>
-        ) : null}
+  if (door === 'unknown') {
+    return (
+      <div className={styles.sheetBody}>
+        {forRow}
+        <p className={styles.said} role="status">
+          We couldn&rsquo;t check how a payment to {supplier.name} is recorded, so recording one is paused. Refresh to try
+          again.
+        </p>
+      </div>
+    );
+  }
+  if (door === 'amount_to_pay') {
+    // One door for a payment to a supplier on Setnayan (20 Sep, #5717): their payment card, where they are asked to confirm.
+    return (
+      <div className={styles.sheetBody}>
+        {forRow}
+        <p className={styles.hint}>
+          Payments to {supplier.name} go through their payment card, where {supplier.name} is asked to confirm it.
+        </p>
         <div className={styles.acts}>
-          <ActionButton tone="brand" main icon={Check} label="Record" onClick={record} disabled={busy} />
+          <ActionButton tone="brand" main icon={ExternalLink} label="Open the payment card" onClick={onPay} data-budget-open-pay="" />
         </div>
       </div>
-    </Sheet>
+    );
+  }
+  return (
+    <div className={styles.sheetBody}>
+      {forRow}
+      <div className={styles.frow}>
+        <label htmlFor={`${ids}-amt`}>Amount</label>
+        <input
+          id={`${ids}-amt`}
+          className={`input-field ${styles.num}`}
+          inputMode="decimal"
+          onInput={(e) => void keepPesoTyping(e.currentTarget)}
+          autoComplete="off"
+          value={amount}
+          onChange={(e) => setAmount(e.target.value)}
+          data-budget-amount=""
+        />
+      </div>
+      <div className={styles.frow}>
+        <label htmlFor={`${ids}-date`}>Date</label>
+        <input id={`${ids}-date`} className="input-field" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+      </div>
+      <div className={styles.frow}>
+        <span className={styles.fieldLabel}>How</span>
+        <PickMenu
+          label="How it was paid"
+          value={how}
+          options={HOW.map((h) => ({ key: h, label: h }))}
+          onPick={setHow}
+          className={styles.pick}
+        />
+      </div>
+      {first && suggested ? (
+        <p className={styles.hint}>
+          Filled in with what is due first: {first.label.toLowerCase()},{' '}
+          {first.overdue ? `overdue since ${shortDate(first.dueDate)}` : `due ${shortDate(first.dueDate)}`}.
+        </p>
+      ) : null}
+      {refused ? (
+        <p className={`${styles.said} ${styles.saidBad}`} role="alert">
+          {refused}
+        </p>
+      ) : null}
+      <div className={styles.acts}>
+        <ActionButton tone="brand" main icon={Check} label="Record" onClick={record} disabled={busy} data-budget-record-save="" />
+      </div>
+    </div>
+  );
+}
+
+function ExpenseForm({
+  eventId,
+  categories,
+  forRow,
+  onDone,
+}: {
+  eventId: string;
+  categories: CostCategoryOption[];
+  forRow: ReactNode;
+  onDone: () => void;
+}) {
+  const ids = useId();
+  const toast = useToast();
+  const nameRef = useRef<HTMLInputElement>(null);
+  const [name, setName] = useState('');
+  const [amount, setAmount] = useState('');
+  const [paid, setPaid] = useState('');
+  const [category, setCategory] = useState<string | null>(null);
+  const [due, setDue] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [refused, setRefused] = useState<string | null>(null);
+
+  useEffect(() => {
+    nameRef.current?.focus();
+  }, []);
+
+  async function add() {
+    const amountPhp = parsePesos(amount);
+    const paidPhp = parsePesos(paid);
+    if (name.trim().length === 0 || !amountPhp || amountPhp <= 0) {
+      setRefused('Type a name and what it costs.');
+      return;
+    }
+    if (paidPhp === undefined) {
+      setRefused('Paid so far needs a number, or leave it empty.');
+      return;
+    }
+    setBusy(true);
+    setRefused(null);
+    const fd = new FormData();
+    fd.set('event_id', eventId);
+    fd.set('label', name.trim());
+    fd.set('amount_php', String(amountPhp));
+    fd.set('paid_php', paidPhp === null ? '' : String(paidPhp));
+    // Category is optional on the sheet; the column is not. "Other" is the shipped answer for a cost filed nowhere.
+    fd.set('plan_group_id', category ?? OTHER_BUCKET);
+    // 📅 An optional due date (answer 9): an unpaid expense with one shows in Due next. `recordEventCost` already took it.
+    fd.set('due_date', due);
+    let error: string | null = null;
+    try {
+      const res = await recordEventCost(fd);
+      if (!res.ok) error = res.error;
+    } catch {
+      error = 'Could not add that. Try again.';
+    }
+    setBusy(false);
+    if (error) {
+      setRefused(error);
+      return;
+    }
+    toast.success('Added · totals updated');
+    onDone();
+  }
+
+  return (
+    <div className={styles.sheetBody}>
+      {forRow}
+      <div className={styles.frow}>
+        <label htmlFor={`${ids}-name`}>Name</label>
+        <input
+          ref={nameRef}
+          id={`${ids}-name`}
+          className="input-field"
+          autoComplete="off"
+          maxLength={64}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          data-budget-expense-name=""
+        />
+      </div>
+      <div className={styles.frow}>
+        <label htmlFor={`${ids}-amt`}>Amount</label>
+        <input
+          id={`${ids}-amt`}
+          className={`input-field ${styles.num}`}
+          inputMode="decimal"
+          onInput={(e) => void keepPesoTyping(e.currentTarget)}
+          autoComplete="off"
+          value={amount}
+          onChange={(e) => setAmount(e.target.value)}
+          data-budget-expense-amount=""
+        />
+      </div>
+      <div className={styles.frow}>
+        <InfoTip label="Paid so far" labelClassName={styles.fieldLabel} align="start">
+          What you have already handed over. Leave it empty if nothing yet.
+        </InfoTip>
+        <input
+          className={`input-field ${styles.num}`}
+          inputMode="decimal"
+          onInput={(e) => void keepPesoTyping(e.currentTarget)}
+          autoComplete="off"
+          aria-label="Paid so far"
+          value={paid}
+          onChange={(e) => setPaid(e.target.value)}
+        />
+      </div>
+      <div className={styles.frow}>
+        <span className={styles.fieldLabel}>Category</span>
+        <PickMenu
+          label="Category"
+          value={category}
+          buttonText={category ? undefined : 'Not decided yet'}
+          options={categories.map((c) => ({ key: c.id, label: c.label }))}
+          onPick={setCategory}
+          className={styles.pick}
+        />
+      </div>
+      <div className={styles.frow}>
+        <InfoTip label="Due" labelClassName={styles.fieldLabel} align="start">
+          Optional. With a date, what is still owed shows in Due next.
+        </InfoTip>
+        <input
+          className="input-field"
+          type="date"
+          aria-label="Due"
+          value={due}
+          onChange={(e) => setDue(e.target.value)}
+          data-budget-expense-due=""
+        />
+      </div>
+      {refused ? (
+        <p className={`${styles.said} ${styles.saidBad}`} role="alert">
+          {refused}
+        </p>
+      ) : null}
+      <div className={styles.acts}>
+        <ActionButton tone="brand" main icon={Plus} label="Add" onClick={add} disabled={busy} data-budget-expense-add="" />
+      </div>
+    </div>
   );
 }
 
 // ── an expense: edits save as you type ──────────────────────────────────────
 
-function ExpenseSheet({
+function ExpenseView({
+  mode,
   eventId,
   expense,
   onClose,
 }: {
+  mode: Mode;
   eventId: string;
   expense: ExpenseRow;
   onClose: () => void;
 }) {
-  const titleId = useId();
+  const ids = useId();
   const toast = useToast();
   const [amount, setAmount] = useState(pesoText(expense.amountPhp));
   const [paid, setPaid] = useState(pesoText(expense.paidPhp));
@@ -350,8 +734,8 @@ function ExpenseSheet({
 
   const mounted = useRef(true);
   /**
-   * 💾 A typed edit still waiting on its debounce is SENT, never dropped, when the sheet closes (audit 2026-11-02 #7:
-   * closing within 600 ms used to clear the timer and lose the last edit). Held by `the-last-edit-survives-close.test.ts`.
+   * 💾 A typed edit still waiting on its debounce is SENT, never dropped, when the sheet closes (audit 2026-11-02 #7).
+   * Held by `the-last-edit-survives-close.test.ts`.
    */
   const flush = () => {
     if (!timer.current) return;
@@ -377,7 +761,7 @@ function ExpenseSheet({
     const paidPhp = parsePesos(draft.current.paid);
     // Half-typed or empty: nothing is sent, and nothing is called saved.
     if (amountPhp === undefined || paidPhp === undefined || amountPhp === null || amountPhp <= 0) {
-      setSaid({ tone: 'bad', text: 'Not saved — the amount needs a number above zero.' });
+      setSaid({ tone: 'bad', text: 'Not saved. The amount needs a number above zero.' });
       return;
     }
     const mine = ++seq.current;
@@ -391,16 +775,16 @@ function ExpenseSheet({
       const res = await recordEventCost(fd);
       if (!res.ok) error = res.error;
     } catch {
-      error = 'Could not save that — please try again.';
+      error = 'Could not save that. Try again.';
     }
     if (mine !== seq.current) return; // a newer save owns the verdict
     // Closed while it saved: the sheet's line is gone, so a refusal is said where it can still be seen.
     if (!mounted.current) {
-      if (error) toast.error(`${expense.name} not saved — ${error}`);
+      if (error) toast.error(`${expense.name} not saved. ${error}`);
       return;
     }
     if (error) {
-      setSaid({ tone: 'bad', text: `Not saved — ${error}` });
+      setSaid({ tone: 'bad', text: `Not saved. ${error}` });
       return;
     }
     setSaid({ tone: 'ok', text: 'Saved.' });
@@ -430,11 +814,11 @@ function ExpenseSheet({
       const res = await deleteEventCost(fd);
       if (!res.ok) error = res.error;
     } catch {
-      error = 'Could not remove that — please try again.';
+      error = 'Could not remove that. Try again.';
     }
     setBusy(false);
     if (error) {
-      setSaid({ tone: 'bad', text: `Not removed — ${error}` });
+      setSaid({ tone: 'bad', text: `Not removed. ${error}` });
       return;
     }
     toast.success('Removed');
@@ -442,184 +826,45 @@ function ExpenseSheet({
   }
 
   return (
-    <Sheet open onClose={close} labelledById={titleId} rise>
-      <div className={`${styles.page} ${styles.sheet}`} data-budget-sheet="expense">
-        <h3 id={titleId}>{expense.name}</h3>
-        <div className={styles.sheetSub}>Edits save as you type.</div>
-        <div className={styles.sheetBody}>
-          <div className={styles.field}>
-            <label htmlFor={`${titleId}-amt`}>Amount</label>
-            <input
-              id={`${titleId}-amt`}
-              className={styles.num}
-              inputMode="decimal"
-              onInput={(e) => void keepPesoTyping(e.currentTarget)}
-              autoComplete="off"
-              value={amount}
-              onChange={(e) => onType('amount', e.target.value)}
-            />
-          </div>
-          <div className={styles.field}>
-            <label htmlFor={`${titleId}-paid`}>Paid so far</label>
-            <input
-              id={`${titleId}-paid`}
-              className={styles.num}
-              inputMode="decimal"
-              onInput={(e) => void keepPesoTyping(e.currentTarget)}
-              autoComplete="off"
-              value={paid}
-              onChange={(e) => onType('paid', e.target.value)}
-            />
-          </div>
+    <Frame mode={mode} kind="expense" onClose={onClose} onCloseFlush={close} title={expense.name}>
+      <p className={styles.psub}>{expense.category ?? 'Your expense'} · edits keep as you type</p>
+      <div className={styles.sheetBody}>
+        <div className={styles.frow}>
+          <label htmlFor={`${ids}-amt`}>Amount</label>
+          <input
+            id={`${ids}-amt`}
+            className={`input-field ${styles.num}`}
+            inputMode="decimal"
+            onInput={(e) => void keepPesoTyping(e.currentTarget)}
+            autoComplete="off"
+            value={amount}
+            onChange={(e) => onType('amount', e.target.value)}
+          />
         </div>
-        {said ? (
-          <p
-            className={`${styles.said}${said.tone === 'bad' ? ` ${styles.saidBad}` : ''}`}
-            role={said.tone === 'bad' ? 'alert' : 'status'}
-          >
-            {said.text}
-          </p>
-        ) : null}
-        <div className={styles.acts}>
-          <ActionButton tone="danger" icon={Trash2} label="Remove" onClick={remove} disabled={busy} />
+        <div className={styles.frow}>
+          <label htmlFor={`${ids}-paid`}>Paid so far</label>
+          <input
+            id={`${ids}-paid`}
+            className={`input-field ${styles.num}`}
+            inputMode="decimal"
+            onInput={(e) => void keepPesoTyping(e.currentTarget)}
+            autoComplete="off"
+            value={paid}
+            onChange={(e) => onType('paid', e.target.value)}
+          />
         </div>
       </div>
-    </Sheet>
-  );
-}
-
-// ── add expense ─────────────────────────────────────────────────────────────
-
-function AddExpenseSheet({
-  eventId,
-  categories,
-  onClose,
-}: {
-  eventId: string;
-  categories: CostCategoryOption[];
-  onClose: () => void;
-}) {
-  const titleId = useId();
-  const toast = useToast();
-  const nameRef = useRef<HTMLInputElement>(null);
-  const [name, setName] = useState('');
-  const [amount, setAmount] = useState('');
-  const [paid, setPaid] = useState('');
-  const [category, setCategory] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [refused, setRefused] = useState<string | null>(null);
-
-  useEffect(() => {
-    nameRef.current?.focus();
-  }, []);
-
-  async function add() {
-    const amountPhp = parsePesos(amount);
-    const paidPhp = parsePesos(paid);
-    if (name.trim().length === 0 || !amountPhp || amountPhp <= 0) {
-      toast.info('Name and amount, please');
-      return;
-    }
-    if (paidPhp === undefined) {
-      toast.info('Paid so far needs a number, or leave it empty');
-      return;
-    }
-    setBusy(true);
-    setRefused(null);
-    const fd = new FormData();
-    fd.set('event_id', eventId);
-    fd.set('label', name.trim());
-    fd.set('amount_php', String(amountPhp));
-    fd.set('paid_php', paidPhp === null ? '' : String(paidPhp));
-    // Category is optional on the sheet; the column is not. "Other" is the
-    // shipped answer for a cost nobody filed anywhere.
-    fd.set('plan_group_id', category ?? OTHER_BUCKET);
-    let error: string | null = null;
-    try {
-      const res = await recordEventCost(fd);
-      if (!res.ok) error = res.error;
-    } catch {
-      error = 'Could not add that — please try again.';
-    }
-    setBusy(false);
-    if (error) {
-      setRefused(error);
-      return;
-    }
-    toast.success('Added · totals updated');
-    onClose();
-  }
-
-  return (
-    <Sheet open onClose={onClose} labelledById={titleId} rise>
-      <div className={`${styles.page} ${styles.sheet}`} data-budget-sheet="add">
-        <h3 id={titleId}>Add expense</h3>
-        <div className={styles.sheetSub}>Anything not booked through Setnayan.</div>
-        <div className={styles.sheetBody}>
-          <div className={styles.field}>
-            <label htmlFor={`${titleId}-name`}>Name</label>
-            <input
-              ref={nameRef}
-              id={`${titleId}-name`}
-              className={styles.wide}
-              autoComplete="off"
-              placeholder="Church offering"
-              maxLength={64}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </div>
-          <div className={styles.field}>
-            <label htmlFor={`${titleId}-amt`}>Amount</label>
-            <input
-              id={`${titleId}-amt`}
-              className={styles.num}
-              inputMode="decimal"
-              onInput={(e) => void keepPesoTyping(e.currentTarget)}
-              autoComplete="off"
-              placeholder="₱"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-            />
-          </div>
-          <div className={styles.field}>
-            <InfoTip label="Paid so far" labelClassName={styles.fieldLabel} align="start">
-              What you have already handed over. Leave empty if nothing yet.
-            </InfoTip>
-            <input
-              className={styles.num}
-              inputMode="decimal"
-              onInput={(e) => void keepPesoTyping(e.currentTarget)}
-              autoComplete="off"
-              aria-label="Paid so far"
-              placeholder="₱ 0"
-              value={paid}
-              onChange={(e) => setPaid(e.target.value)}
-            />
-          </div>
-          <div className={styles.field}>
-            <span className={styles.fieldLabel}>
-              Category <span className={styles.optional}>optional</span>
-            </span>
-            <PickMenu
-              label="Category"
-              value={category}
-              buttonText={category ? undefined : 'Pick'}
-              options={categories.map((c) => ({ key: c.id, label: c.label }))}
-              onPick={setCategory}
-              className={styles.pick}
-            />
-          </div>
-        </div>
-        {refused ? (
-          <p className={`${styles.said} ${styles.saidBad}`} role="alert">
-            {refused}
-          </p>
-        ) : null}
-        <div className={styles.acts}>
-          <ActionButton tone="brand" main icon={Plus} label="Add" onClick={add} disabled={busy} />
-        </div>
+      {said ? (
+        <p
+          className={`${styles.said}${said.tone === 'bad' ? ` ${styles.saidBad}` : ''}`}
+          role={said.tone === 'bad' ? 'alert' : 'status'}
+        >
+          {said.text}
+        </p>
+      ) : null}
+      <div className={styles.acts}>
+        <ActionButton tone="danger" icon={Trash2} label="Remove" onClick={remove} disabled={busy} />
       </div>
-    </Sheet>
+    </Frame>
   );
 }

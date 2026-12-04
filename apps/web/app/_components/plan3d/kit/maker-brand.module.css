@@ -1,0 +1,22 @@
+/* 🏷 The ONE maker branding (maker-brand.tsx): the corner mark, bottom-left of any maker's preview pane (the shop's
+   logo, "made with Setnayan"); never takes a tap. Moved as-is from the Gown Maker (gown-view + gown-designer CSS). */
+.brandMark {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  max-width: min(40%, 150px);
+  padding: 4px 8px;
+  border-radius: var(--m-r-sm);
+  background: rgb(var(--sn-frame-bg) / 0.72);
+  pointer-events: none;
+}
+.brandLogo {
+  display: block;
+  max-height: 30px;
+  max-width: 100%;
+  object-fit: contain;
+}

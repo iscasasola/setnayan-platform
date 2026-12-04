@@ -15,7 +15,9 @@
  * never to the device, and are private to them.
  */
 
-export const CHECKLIST_KEYS = ['wear', 'motif', 'arrive', 'table', 'pass'] as const;
+/* 🎨 No 'motif' (owner 2026-11-26, "remove motif colors. just keep what to wear"): the motif is the event's palette,
+   not what a guest wears. An old stored 'motif' tick is dropped by `sanitizeTicks` on read — no migration. */
+export const CHECKLIST_KEYS = ['wear', 'arrive', 'table', 'pass'] as const;
 export type ChecklistKey = (typeof CHECKLIST_KEYS)[number];
 
 export function isChecklistKey(v: unknown): v is ChecklistKey {
@@ -68,20 +70,22 @@ export type ChecklistItem = {
   title: string;
   /** One quiet line under the title. */
   sub: string | null;
-  /** Swatches for the motif item. */
-  swatches?: string[];
   /** One link on the line (Open in Maps · Save to Photos). */
   link?: { label: string; href: string; download?: boolean } | null;
 };
 
-const HEX = /^#[0-9a-fA-F]{6}$/;
+/** The pass row's words: what to do. Done or not is the tick (`checklistProgress`), never these words. */
+export const CHECKLIST_PASS_TITLE = 'Save your QR pass';
+
+/** Does saving this row's file mean the row is done? The pass row: the save IS the readiness. */
+export function savingTicks(item: Pick<ChecklistItem, 'key' | 'link'>): boolean {
+  return item.key === 'pass' && Boolean(item.link?.download);
+}
 
 export function buildChecklist(input: {
   /** "Filipiniana formal" — the reader's own role's style, else the general dress code title. */
   wear: string | null;
   wearNote: string | null;
-  /** Motif colours — the Mood Board palette (swatches only for now). */
-  motif: readonly string[];
   /** "2:30 PM" — the first block of the run of show. */
   arriveBy: string | null;
   venueName: string | null;
@@ -96,8 +100,6 @@ export function buildChecklist(input: {
   if (input.wear || input.wearNote) {
     items.push({ key: 'wear', title: 'What to wear', sub: [input.wear, input.wearNote].filter(Boolean).join(' · ') || null });
   }
-  const swatches = input.motif.filter((h) => HEX.test(h)).slice(0, 6);
-  if (swatches.length > 0) items.push({ key: 'motif', title: 'Motif colors', sub: null, swatches });
   if (input.arriveBy || input.venueName) {
     items.push({
       key: 'arrive',
@@ -110,7 +112,10 @@ export function buildChecklist(input: {
   if (input.passHref) {
     items.push({
       key: 'pass',
-      title: 'Your QR pass saved',
+      // ☑ A TO-DO, NOT A STATUS (owner walk 2026-11-27, MASTER-PLAN B9): it read "Your QR pass saved" while the count
+      // beside it said "0 of 1 ready" — two claims about one fact. Whether it is done is the tick's alone
+      // (`checklistProgress`, the one reader), and "Save to Photos" ticks it when the save lands (guest-checklist.tsx).
+      title: CHECKLIST_PASS_TITLE,
       sub: null,
       link: { label: 'Save to Photos', href: input.passHref, download: true },
     });

@@ -129,7 +129,8 @@ test('it plays only on screen, never under reduced motion, and loads only the fi
 test('every surface hands the face its photos', () => {
   assert.match(src('app/_components/service-card-view.tsx'), /photos=\{c\.photos\}/);
   assert.match(src('app/vendor-dashboard/services/_components/service-card-face.tsx'), /photos=\{photos\}/);
-  assert.match(src('app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx'), /photos=\{svc\?\.photos \?\? null\}/);
+  // Owner 3 Dec: retire the old bench — Find's card is the grid's card now.
+  assert.match(src('app/dashboard/[eventId]/vendors/_components/find-grid.tsx'), /photos=\{c\.photos \?\? null\}/);
   assert.match(src('app/vendor-dashboard/shop/_components/shop-bundle-card.tsx'), /photos=\{bundle\.photos \?\? null\}/);
   // Find's cards read the showcase in the SAME read as the cover — no request per card.
   const bench = src('lib/bench-service-cards.ts');
@@ -137,8 +138,9 @@ test('every surface hands the face its photos', () => {
   // 🔒 through the Free-files rule (lib/free-shop-files.ts, spec § ★ J), the public resolver for a verified shop
   assert.match(bench, /shopFileUrls\(\(row\.showcase_photo_r2_keys \?\? \[\]\)\.slice\(0, 5\), serves, publicUrlForStoredAsset\)/);
   assert.match(bench, /\n\s+photos,\n/);
-  // A bundle: its services' photos, one from each in turn.
-  const shop = src('app/vendor-dashboard/shop/page.tsx');
+  // A bundle: its services' photos, one from each in turn — read by the ONE bundles read (moved off the Shop face with
+  // the bundles, five tabs 1 Dec 2026).
+  const shop = src('app/vendor-dashboard/shop/_components/shop-bundles-read.server.ts');
   assert.match(shop, /vendor_services\(title, starting_price_php, primary_photo_r2_key, showcase_photo_r2_keys,/);
   assert.match(shop, /photos: interleaveServicePhotos\(photosOf\[i\] \?\? \[\]\)/);
 });

@@ -39,7 +39,7 @@ test('each fixed control wears its halo', () => {
     // RW-322
     ['app/admin/layout.tsx', /className="fd-urgency sn-hit relative inline-flex /, 'admin "1 queue is past SLA" pill (24 tall)'],
     ['app/admin/studio/_surfaces/website-surface.tsx', /className="sn-hit inline-block text-xs font-medium text-mulberry[^"]*"\s*>\s*View live →/, 'Admin › Studio "View live →" (16 tall)'],
-    ['app/vendor-dashboard/shop/_components/shop-cover.tsx', /className="sn-hit-2d grid h-10 w-10 [^"]*"\s*data-shop-cover-gear=""/, 'the Shop settings gear (40 wide)'],
+    // ✂ the Shop cover ⚙ (40 wide) left with five tabs (1 Dec 2026): Settings is a full tile now.
   ];
   for (const [rel, re, what] of cases) assert.match(read(rel), re, what);
   const row = read('app/dashboard/[eventId]/_components/home-control-row.tsx');

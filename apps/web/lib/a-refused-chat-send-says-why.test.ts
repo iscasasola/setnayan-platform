@@ -16,6 +16,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from '@/lib/strip-comments';
+import { isChatRuleRefusal } from '@/lib/chat-send-refusals';
 
 const WEB = join(__dirname, '..');
 const read = (rel: string) => stripComments(readFileSync(join(WEB, rel), 'utf8'));
@@ -25,10 +26,13 @@ test('1 · the action hands a refusal back on the JS path, and the bubble says i
   const send = action.slice(action.indexOf('export async function sendChatMessage'), action.indexOf('export async function notifyOtherParty'));
   assert.ok(send.length > 0, 'sendChatMessage moved — re-point this guard');
   assert.match(send, /Promise<void \| ChatSendRefusal>/, 'the action no longer says it can answer with a refusal');
+  // The rule refusals are ONE list (D7d); each is said back in words, and so is a broken upload.
   for (const code of ['plus_unverified', 'contact_blocked', 'fee_words_only', 'followup_used', 'attachment_invalid']) {
-    assert.match(send, new RegExp(`result\\.code === '${code}'`), `a ${code} refusal is not said back in words`);
+    assert.ok(isChatRuleRefusal(code), `a ${code} refusal is no longer in CHAT_RULE_REFUSALS`);
   }
-  assert.match(send, /return \{ ok: false, reason: result\.message \};/, 'a refused send returns nothing — the bubble reads it as sent');
+  assert.match(send, /const rule = isChatRuleRefusal\(result\.code\) \? result\.code : null;/, 'the action no longer reads the one rule list');
+  assert.match(send, /if \(rule \|\| result\.code === 'attachment_failed'\) \{/, 'a rule refusal or a broken upload is not said back in words');
+  assert.match(send, /return rule \? \{ ok: false, reason: result\.message, rule \} : \{ ok: false, reason: result\.message \};/, 'a refused send returns nothing — the bubble reads it as sent');
 
   const form = read('app/_components/chat-send-form.tsx');
   assert.match(form, /sendAction: \(formData: FormData\) => Promise<void \| \{ ok: false; reason: string \}>/);

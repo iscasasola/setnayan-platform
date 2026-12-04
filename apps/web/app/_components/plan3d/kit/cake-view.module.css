@@ -44,3 +44,52 @@
   opacity: 0;
   pointer-events: none;
 }
+
+/* ---------- the 3D studio (cake-figure-3d.tsx): the canvas fills the stage; the loading ring and the failure sit on it */
+.cake3d {
+  position: relative;
+  /* the stage's padding is for the 2D figure; the studio's own backdrop runs edge to edge */
+  margin: -12px -16px -8px;
+  width: calc(100% + 32px) !important;
+  height: calc(100% + 20px) !important;
+}
+.canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  border-radius: var(--m-r-md);
+}
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 16px;
+}
+.ring {
+  width: 48px;
+  height: 48px;
+  transform: rotate(-90deg);
+}
+.ringTrack,
+.ringFill {
+  fill: none;
+  stroke-width: 3;
+}
+.ringTrack {
+  stroke: rgb(var(--color-ink) / 0.12);
+}
+.ringFill {
+  stroke: rgb(var(--color-terracotta));
+  stroke-linecap: round;
+  stroke-dasharray: 125.66;
+  transition: stroke-dashoffset var(--sn-dur-control) var(--sn-ease-out);
+}
+.canvasBox {
+  position: absolute;
+  inset: 0;
+}

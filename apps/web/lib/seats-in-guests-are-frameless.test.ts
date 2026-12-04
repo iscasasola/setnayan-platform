@@ -37,15 +37,24 @@ test('the room\u2019s outline: in Guests it is the Spaces wall — ink, SQUARE �
   assert.match(src, /\) : venueScaled \? \(/, 'the Studio lost its blueprint wall');
 });
 
-test('every 2D chair is ROUND, in the guest’s colour; a blank one a dashed circle (owner 2026-10-29: "each seat square")', () => {
+/* 🪑 SUPERSEDED, 2 Dec 2026 (the approved drawing `prototypes/seat_plan_simple_2026-12-02` in the specs corpus, and
+   the owner: "dont forget our 2d designs for the tables and chairs that adapts well to 3d"). This test held the
+   29 Oct round slot ("each seat square" was the complaint). The drawing draws every chair as a chair: a 0.42 × 0.38 m
+   seat and its back on the side away from the table, filled when taken. What it still holds: a chair never goes back
+   to a square tinted tile, and a blank chair stays told apart from a taken one. */
+test('every 2D chair is the drawing’s chair — seat and back, facing away, filled in the guest’s colour when taken', () => {
   const src = stripComments(readFileSync(join(process.cwd(), 'app/dashboard/[eventId]/seating/_components/seating-editor.tsx'), 'utf8'));
   for (const kind of ['taken', 'blank']) {
     const at = src.indexOf(`data-seat-chair="${kind}"`);
     assert.ok(at > -1, `the ${kind} chair moved — this guard is blind`);
-    const tag = src.slice(src.lastIndexOf('<span', at), src.indexOf('>', at));
-    assert.match(tag, /\brounded-full\b/, `a ${kind} chair is not round`);
-    assert.doesNotMatch(tag, /\brounded-(?:sm|md|lg|none)\b/, `a ${kind} chair is square-cornered`);
+    const body = src.slice(at, src.indexOf('</span>', at));
+    assert.match(body, /<ChairMark backDeg=\{chairBackDeg\(geo, s0\) \+ rot\}/, `a ${kind} chair is not the drawn chair facing away from its table`);
+    assert.doesNotMatch(body, /\brounded-(?:sm|md|lg|none)\b/, `a ${kind} chair is a square tile`);
   }
-  const blank = src.slice(src.indexOf('data-seat-chair="blank"') - 20, src.indexOf('data-seat-chair="blank"') + 160);
-  assert.match(blank, /border-dashed/, 'an empty chair is not the dashed circle');
+  const taken = src.slice(src.indexOf('data-seat-chair="taken"'), src.indexOf('</span>', src.indexOf('data-seat-chair="taken"')));
+  assert.match(taken, /taken=\{colorFor\(occupant\)\}/, 'a taken chair is not filled in its guest’s colour');
+  const blank = src.slice(src.indexOf('data-seat-chair="blank"'), src.indexOf('</span>', src.indexOf('data-seat-chair="blank"')));
+  assert.doesNotMatch(blank, /taken=/, 'an empty chair is drawn filled');
+  const dock = readFileSync(join(process.cwd(), 'app/dashboard/[eventId]/seating/_components/seating-context-dock.tsx'), 'utf8');
+  assert.match(dock, /export function ChairGlyph[\s\S]*?CHAIR_M[\s\S]*?seatW[\s\S]*?backD/, 'the chair is no longer drawn from the engine’s CHAIR_M');
 });

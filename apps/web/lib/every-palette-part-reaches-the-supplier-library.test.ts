@@ -173,59 +173,16 @@ test('4 · the way in: Today and Portfolio draw “Add to the inspiration librar
   assert.equal(INSPIRATION_LIBRARY_HREF, '/vendor-dashboard/moodboard-library');
   assert.equal(INSPIRATION_LIBRARY_ROW.label, 'Add to the inspiration library');
 
-  /* Today — drawn: the row is IN the Shop group, after How is business, and only when `library` is true. */
-  const { renderToStaticMarkup } = await import('react-dom/server');
-  const { SupplierTodayScreen } = await import('../app/vendor-dashboard/_components/supplier-today-screen');
-  const { assembleSupplierToday } = await import('./supplier-today-view');
-  const NOW = Date.parse('2026-10-19T02:00:00Z');
-  const view = assembleSupplierToday({
-    needsAnswer: [],
-    closed: [],
-    deskIncomplete: false,
-    upcoming: [],
-    schedules: { pools: [{ id: 'main', name: 'Main team' }], outside: [], complete: true },
-    firstSteps: null,
-    verified: true,
-    findable: true,
-    findability: null,
-    feeBills: [],
-    feeEnforced: true,
-    earnings: { confirmedPhp: 0, expectedPhp: 0, paydayMeasured: true },
-    credit: null,
-    payoutReadiness: 'ready',
-    payoutHref: '/vendor-dashboard/shop',
-    shop: { name: 'Bloom & Vine', categoryWord: 'Florist', details: { done: 6, total: 6, complete: true }, awardWord: null, milestoneWord: null },
-    views: 12,
-    inquiries28: 3,
-    dayFacts: null,
-    todayIso: '2026-10-19',
-    now: NOW,
-    since: () => new Date(NOW),
-  } as unknown as Parameters<typeof assembleSupplierToday>[0]);
-  // THE ONE BUILD (8 Nov): Today answers nothing in place, so the screen takes no actions — the cover greets the shop.
-  const draw = (library: boolean) =>
-    renderToStaticMarkup(
-      React.createElement(SupplierTodayScreen, { view, outcome: null, shopName: 'Bloom & Vine', todayIso: '2026-10-19', now: NOW, library }),
-    );
-  const on = draw(true);
-  const shop = on.slice(on.indexOf('data-today-shop'));
-  const row = shop.indexOf(`href="${INSPIRATION_LIBRARY_HREF}"`);
-  assert.ok(row > 0, 'Today does not draw the library row in the Shop group');
-  assert.ok(row > shop.indexOf('/vendor-dashboard/performance'), 'the library row is not under How is business');
-  const words = shop.slice(row).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-  assert.match(words, /Add to the inspiration library Your photos help couples find you/);
-  assert.equal(draw(false).includes(INSPIRATION_LIBRARY_HREF), false, 'Today draws the row for a shop the library would refuse');
+  /* Today — NOT drawn. */
+  // Five tabs (owner 1 Dec 2026): Today is one list; the Inspiration library row left it for Portfolio (brief § 11), which draws it below.
   const page = code('app/vendor-dashboard/page.tsx');
-  // The shared predicate first; since 2026-10-23 also "not while it is a first step still to do" (personal invite B6).
-  /* ③0-b: the predicate is asked of the LIVE parts (`getInspirationParts()`), the snapshot the real upload gate reads. */
-  assert.match(page, /const inspirationPartsRead = getInspirationParts\(\);/, 'the Today page does not read the live parts');
-  assert.match(page, /const libraryOpen = moodboardLibraryAccessForProfile\(profile, await inspirationPartsRead\)\.allowed;/, 'the Today page does not ask the shared predicate of the live parts');
-  /* 🔁 UPDATED ON PURPOSE 2026-11-18 (Today v2, owner: "we want tasks on inspiration library"): the flag goes to the
-     v2 builder, which draws the library as a task row — the Shop group's door is no longer drawn twice. */
-  assert.match(page, /library: libraryOpen\b/, 'the Today page does not pass the shared predicate');
-  assert.match(code('app/vendor-dashboard/_components/today-v2-assemble.tsx'), /library: \{ open: i\.library,/, 'the v2 builder drops the flag');
-  const screen = code('app/vendor-dashboard/_components/supplier-today-screen.tsx');
-  assert.match(screen, /library=\{library\}/, 'the Today screen drops the flag');
+  for (const gone of ['getInspirationParts', 'moodboardLibraryAccessForProfile', 'INSPIRATION_LIBRARY_HREF', 'libraryOpen']) {
+    assert.ok(!page.includes(gone), `the Today page still reads ${gone}`);
+  }
+  for (const rel of ['app/vendor-dashboard/_components/supplier-today-screen.tsx', 'app/vendor-dashboard/_components/supplier-today-first-screen.tsx', 'app/vendor-dashboard/_components/today-v2.tsx']) {
+    const src = code(rel);
+    assert.ok(!src.includes('INSPIRATION_LIBRARY_HREF') && !src.includes('library='), `${rel} draws the library row on Today`);
+  }
 
   /* Portfolio — under "Inspiration you curated", behind the same predicate (one row, counted).
      🔁 UPDATED ON PURPOSE 2026-11-08 (Build 2 §10 #31 + #35): the row was one of Shop's loose door rows, which the owner

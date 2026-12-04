@@ -1,4 +1,6 @@
+import { Suspense } from 'react';
 import { getCurrentUser } from '@/lib/auth';
+import { FormPageSkeleton } from '@/components/skeletons';
 import { readSentTo } from '@/lib/open-shop-sent-to';
 import { parseSupplierPlan, planOfferPath } from '@/lib/supplier-plan-offer';
 import { redirect } from 'next/navigation';
@@ -8,14 +10,15 @@ import { createClient } from '@/lib/supabase/server';
 import { shopConsolePath } from '@/lib/shop-console-path';
 import { fetchVendorServicePickerVocab } from '@/lib/vendor-service-vocab';
 import { getVendorServableEventTypes } from '@/lib/event-types-db';
-import { displayUrlForStoredAsset } from '@/lib/uploads';
 import { OpenShopWizard } from './_components/open-shop-wizard';
+import { refusalStep } from '@/lib/open-shop-error-field';
+import { venueServiceKeys } from '@/lib/venue-size';
+import { getTaxonomy } from '@/lib/taxonomy-db';
 import { getServicePickerSpecialties, getServicePickerTree } from '@/lib/service-picker-tree.server';
 import { readBookingFeeJoinSchedule } from '@/lib/booking-fee-disclosure.server';
 import { bookingFeeJoinDisclosure } from '@/lib/booking-fee-disclosure';
 import { getOAuthGate, isStoreShellRequest } from '@/lib/request-platform';
 import { OAUTH_FLAGS } from '@/app/_components/oauth-button-row';
-import { categoryLadder } from '@/lib/vendor-tier-caps';
 import { readClaimDoor } from '@/lib/claim-door.server';
 import { claimDoorHref } from '@/lib/claim-door';
 import { declineVendorInviteByToken } from '@/lib/vendor-invite-actions';
@@ -68,9 +71,6 @@ export default async function OpenShopPage({
   // needs an account is guarded on `user`; the vocab reads are anon-readable, and
   // the tree falls back to the flat select if a read is refused.
   const guest = !user;
-  // OAuth visibility by shell — the same gate /login applies (see login-data.ts):
-  // web + desktop show the buttons; the phone app only its native variant.
-  const gate = await getOAuthGate(OAUTH_FLAGS);
   // 🍎 THE APP'S DOOR (controller 22 Nov, drawing `app_supplier_door_2026-11-22`): asked for by the App Store / Play
   // Store shell, the setup sells no plan and shows no price — `?plan=` is dropped (no plan offer, no hidden field), the
   // plan ladder is not read, and the wizard holds the picks to Free. Held by `the-app-supplier-door-names-no-price.test.ts`.
@@ -96,7 +96,31 @@ export default async function OpenShopPage({
   if (ownedError) {
     throw new Error(`open-shop: could not read your shop (${ownedError.message})`);
   }
-  const row = owned as {
+  const row = owned as OpenShopRow | null;
+  // 🔗 THE CLAIM DOOR (`?claim=<token>`, controller A6 7 Nov): a couple-made claim link opens the door pre-filled.
+  // The token is checked by the shipped read (`readClaimDoor` → `fetchClaimLandingByToken`); a link that is not a
+  // pending couple-made invite goes back to `/vendor/claim/<token>`, whose dead ends already say why. A supplier who
+  // ALREADY has a shop connects through the shipped finalize — no door to walk, no second shop.
+  const claimDoor = claimToken ? await readClaimDoor(claimToken) : null;
+  if (claimToken && !claimDoor?.open) redirect(`/vendor/claim/${encodeURIComponent(claimToken)}`);
+  if (claimToken && row?.business_name?.trim()) redirect(`/vendor/claim/${encodeURIComponent(claimToken)}/finalize`);
+  // W1-B21: a supplier who already has a shop and came for a plan is offered it straight away.
+  if (row?.business_name?.trim()) redirect(planOfferPath(plan) ?? landing);
+
+  // 🔑 EVERY ANSWER THAT IS NOT THE WIZARD IS DECIDED ABOVE THIS LINE: sign-in state, the shop row and the claim
+  // door are all a redirect needs. The reads that only DRAW (vocab, tree, specialties, fee schedule, inviter…) run in
+  // `OpenShopStreamed` behind the boundary below, so the screen paints as soon as the decision is made — and a redirect
+  // above still leaves as a 307, never a 200 + skeleton + client hop. 🔒 app/_components/a-route-decides-before-it-streams.test.ts
+  return (
+    <Suspense fallback={<FormPageSkeleton title fields={4} />}>
+      <OpenShopStreamed
+        ctx={{ supabase, user, guest, storeShell, plan, row, claimToken, claimDoor, landing, error, step, taken, checkInbox, after, arrivedAs, way }}
+      />
+    </Suspense>
+  );
+}
+
+type OpenShopRow = {
     vendor_profile_id?: string | null;
     business_name?: string | null;
     business_slug?: string | null;
@@ -110,16 +134,38 @@ export default async function OpenShopPage({
     in_business_since_year?: number | null;
     contact_phone?: string | null;
     contact_email?: string | null;
-  } | null;
-  // 🔗 THE CLAIM DOOR (`?claim=<token>`, controller A6 7 Nov): a couple-made claim link opens the door pre-filled.
-  // The token is checked by the shipped read (`readClaimDoor` → `fetchClaimLandingByToken`); a link that is not a
-  // pending couple-made invite goes back to `/vendor/claim/<token>`, whose dead ends already say why. A supplier who
-  // ALREADY has a shop connects through the shipped finalize — no door to walk, no second shop.
-  const claimDoor = claimToken ? await readClaimDoor(claimToken) : null;
-  if (claimToken && !claimDoor?.open) redirect(`/vendor/claim/${encodeURIComponent(claimToken)}`);
-  if (claimToken && row?.business_name?.trim()) redirect(`/vendor/claim/${encodeURIComponent(claimToken)}/finalize`);
-  // W1-B21: a supplier who already has a shop and came for a plan is offered it straight away.
-  if (row?.business_name?.trim()) redirect(planOfferPath(plan) ?? landing);
+  };
+
+/**
+ * The wizard (or the claim door), drawn after every redirect is decided. Streams inside the page's `<Suspense>`, so
+ * it never answers with a redirect or a 404 — those stay above, in `OpenShopPage`.
+ */
+async function OpenShopStreamed({
+  ctx,
+}: {
+  ctx: {
+    supabase: Awaited<ReturnType<typeof createClient>>;
+    user: Awaited<ReturnType<typeof getCurrentUser>>;
+    guest: boolean;
+    storeShell: boolean;
+    plan: string | undefined;
+    row: OpenShopRow | null;
+    claimToken: string | null;
+    claimDoor: Awaited<ReturnType<typeof readClaimDoor>> | null;
+    landing: string;
+    error: string | undefined;
+    step: string | undefined;
+    taken: string | undefined;
+    checkInbox: string | undefined;
+    after: string | undefined;
+    arrivedAs: string | undefined;
+    way: string | undefined;
+  };
+}) {
+  const { supabase, user, guest, storeShell, plan, row, claimToken, claimDoor, landing, error, step, taken, checkInbox, after, arrivedAs, way } = ctx;
+  // OAuth visibility by shell — the same gate /login applies (see login-data.ts):
+  // web + desktop show the buttons; the phone app only its native variant.
+  const gate = await getOAuthGate(OAUTH_FLAGS);
 
   // Taxonomy-driven labels for the primary-service picker (degrades to the
   // in-code names on a hiccup).
@@ -145,35 +191,19 @@ export default async function OpenShopPage({
   const chosenEvents =
     ownEvents.length > 0 && !(ownEvents.length === 1 && ownEvents[0] === 'wedding') ? ownEvents : allEventKeys;
 
-  // Pre-resolve a display URL for an already-uploaded logo so the <FileUpload>
-  // thumbnail paints on first load (a fresh signup won't have one yet).
-  // 🚨 THE TRY/CATCH IS LOAD-BEARING, NOT DEFENSIVE DECORATION (2026-08-08).
-  // `displayUrlForStoredAsset` → `presignDisplayUrl` → `requireR2Client()`,
-  // which THROWS when the R2 env is unset. This is a top-level await in the
-  // page body, so an unhandled throw here does not degrade to "no thumbnail" —
-  // it 500s the whole route, and only for a vendor who ALREADY uploaded a logo.
-  // A returning vendor could not open their own onboarding wizard at all, while
-  // a brand-new one sails through, which is the hardest possible shape to
-  // reproduce. A logo thumbnail is decoration; the wizard is the product.
-  const logoDisplayMap: Record<string, string> = {};
-  if (row?.logo_url) {
-    let displayUrl: string | null = null;
-    try {
-      displayUrl = await displayUrlForStoredAsset(row.logo_url);
-    } catch {
-      displayUrl = null;
-    }
-    if (displayUrl) logoDisplayMap[row.logo_url] = displayUrl;
-  }
-
   // The parent -> branch -> leaf tree the picker drills (owner 2026-08-09), with each service's reviewed aliases and
   // each category's photo + ⓘ — read through THE ONE loader every door into the Add-a-service picker shares (ruling
   // 5820: the dashboard's "Add a service" draws the same picker). First-party Setnayan SKUs are stripped inside —
   // picking one would make the shop invisible on /explore. Fail-soft: [] makes the wizard fall back to its flat select.
   const serviceTree = await getServicePickerTree();
   // ③ Each service's specialties — the CHIP-shaped refinements of its own schema, through the ONE read every door into
-  // the Add-a-service picker shares (`getServicePickerSpecialties`, ruling 5820). Fail-soft: no schema = no chips.
-  const specialties = await getServicePickerSpecialties(supabase, serviceTree);
+  // the Add-a-service picker shares (`getServicePickerSpecialties`, ruling 5820). Fail-soft: no schema = no chips. Only
+  // the claim door asks them now — the two-step door (owner 2026-12-01) moved specialties to after opening.
+  const specialties = claimToken && claimDoor?.open ? await getServicePickerSpecialties(supabase, serviceTree) : {};
+  // 📏 The main services that make the shop a VENUE — the server's own derivation (`vendorCategoryForLeaf`), so the door
+  // asks a room of exactly the shops the basic-setup hold counts one for (controller 1 Dec 2026). The taxonomy read is
+  // the one the picker tree already made (cached); a failed read falls back to the code map, never to "no venues".
+  const venueServices = venueServiceKeys(serviceTree, (await getTaxonomy().catch(() => null)) ?? { tileCoarseCategory: {} });
   // The signed-in account's own name — shown read-only on step 4 rather than
   // asked (owner 2026-08-10). Fail-soft: null keeps the field editable, which is
   // the right behaviour for an account that has no display name yet.
@@ -248,17 +278,18 @@ export default async function OpenShopPage({
       feeNotice={feeNotice}
       serviceLabels={serviceLabels}
       serviceTree={serviceTree}
+      venueServices={venueServices}
       accountName={accountName}
       // 🔁 F-W1-13: who this page was drawn for, and whether the company email below is the ACCOUNT's (no shop email
       // on record) — so an account change redraws the account's boxes, and the server re-reads an untouched prefill.
       accountKey={user?.id ?? 'guest'}
+      accountEmail={user?.email ?? null}
       prefilledAccountEmail={row?.contact_email ? null : (user?.email ?? null)}
       invitedBy={invitedBy}
       existingSlug={row?.business_slug ?? null}
       savedServiceLabel={savedServiceLabel}
       eventTypeOptions={eventTypeOptions}
       vendorProfileId={row?.vendor_profile_id ?? null}
-      logoDisplayMap={logoDisplayMap}
       fairWords={fairWords}
       defaults={{
         shopName: row?.business_name ?? '',
@@ -272,6 +303,8 @@ export default async function OpenShopPage({
         contactPosition: row?.business_owner_position ?? '',
         contactPhone: row?.contact_phone ?? '',
         contactEmail: row?.contact_email ?? user?.email ?? '',
+        // 🗓 Owner 1 Dec 2026, "Ask it in signup": a re-run shows the year the shop already has.
+        inBusinessSince: row?.in_business_since_year ? String(row.in_business_since_year) : '',
       }}
       guest={guest}
       // 🧭 `?as=coordinator` (the For Coordinators page's button): step 2 opens on the coordination services, read
@@ -288,15 +321,14 @@ export default async function OpenShopPage({
       refusalStamp={error ? Date.now() : 0}
       plan={parseSupplierPlan(plan)}
       storeShell={storeShell}
-      planCategories={storeShell ? [] : categoryLadder()}
-      specialties={specialties}
       // A8: the submit was refused because the email has an account → step 4 signs in, right there.
       emailTaken={taken === '1'}
       // A1: the shop is open (`?check_inbox=`, never `?sent=` — that word is a global "Sent." toast) and the account waits for its link (verification on). Only ever the signed-out page.
       sentTo={guest ? sentTo : null}
       // Where "sign in" on that screen lands — the same welcome the email link opens (safe, same-origin only).
       sentToNext={guest && sentTo ? safeNext(after, '/vendor-dashboard') : null}
-      initialStep={(['1', '2', '3', '4', '5'].includes(step ?? '') ? Number(step) : 1) as 1 | 2 | 3 | 4 | 5}
+      // 🚪 Two steps (owner 2026-12-01): `?step=1` · `?step=2`; an older page's 3 · 4 · 5 is the last step.
+      initialStep={refusalStep(null, Number(step) || undefined)}
     />
   );
 }

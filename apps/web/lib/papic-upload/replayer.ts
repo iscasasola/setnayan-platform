@@ -45,7 +45,7 @@ import {
 import type { CaptureLane, CapturePhase, CaptureTier } from './tiers';
 import type { LocalPiece } from './store';
 import type { LaneAnswer } from './lanes';
-import type { PapicTransport } from './transport';
+import { putTimeoutMs, type PapicTransport } from './transport';
 
 /** How long a saved shot may wait before the phone gives up on it (= the old queue's TTL). */
 export const SHOT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -58,6 +58,55 @@ export const PARALLEL_PUTS = 2;
 export const PREPARE_QUIET_MS = 800;
 /** …but never deferred longer than this, so a guest who never stops shooting still uploads. */
 export const PREPARE_MAX_DEFER_MS = 3000;
+
+/*
+ * ⏱ EVERY WAIT ON THE WAY UP HAS AN END (live fault 1 Dec 2026). The owner's seat camera on a mode_a event said
+ * "Sending 1 of 1" and never moved: nothing reached the server. Three waits between the shutter and the record had
+ * no end — the on-device face pass (a ~12 MB model download, then the read, on the phone), the PUT to R2
+ * (`putTimeoutMs` was written and never passed), and the small JSON call to the lane. Any one of them hanging left
+ * the shot "in progress" for ever, and "in progress" drew "Sending". Each now has a budget; past it the step is
+ * given up the way its own failure always was (a face pass that does not finish = no face tag; a PUT or a call =
+ * a network failure, tried again), and the chip's own watchdog (`stuckReason`) says so if it still does not move.
+ */
+/** The face pass is a nicety (a tag): it may never hold a shot back longer than this. */
+export const FACE_PASS_BUDGET_MS = 12_000;
+/** Making a photo's small copies or a clip's poster. The server makes them when the phone cannot. */
+export const PIECES_BUDGET_MS = 20_000;
+/** A clip's web copy (ffmpeg on the phone): the clip then sends its raw. */
+export const CLIP_WEB_BUDGET_MS = 180_000;
+/** One sign / record / attach call. Its answer is idempotent, so giving up and asking again is safe. */
+export const LANE_CALL_BUDGET_MS = 30_000;
+
+/** Wait for `p`, but no longer than `ms` — then settle with `fallback` (the late answer is dropped). */
+export function withinMs<T>(
+  p: Promise<T>,
+  ms: number,
+  fallback: T,
+  timers: { setTimer: (fn: () => void, ms: number) => unknown; clearTimer: (t: unknown) => void },
+): Promise<T> {
+  return new Promise<T>((resolve) => {
+    let done = false;
+    const t = timers.setTimer(() => {
+      if (done) return;
+      done = true;
+      resolve(fallback);
+    }, ms);
+    p.then(
+      (v) => {
+        if (done) return;
+        done = true;
+        timers.clearTimer(t);
+        resolve(v);
+      },
+      () => {
+        if (done) return;
+        done = true;
+        timers.clearTimer(t);
+        resolve(fallback);
+      },
+    );
+  });
+}
 
 export interface UploaderStore {
   saveShot(shot: QueuedShot): Promise<void>;
@@ -93,7 +142,20 @@ export interface UploaderDeps {
   online: () => boolean;
   setTimer: (fn: () => void, ms: number) => unknown;
   clearTimer: (t: unknown) => void;
+  /**
+   * 📝 How a shot ended, left where every tab of this phone can read it (localStorage in the browser). A tab that
+   * did not send a shot sees it leave the queue — and only this note says whether it landed or was refused.
+   */
+  outcomes?: {
+    note: (shotId: string, outcome: ShotOutcome) => void;
+    read: (shotId: string) => ShotOutcome | null;
+  };
+  /** "Try again" on a page that is not the elected sender: take the send over from the tab holding it. */
+  takeOver?: () => void;
 }
+
+/** How a shot left the queue. */
+export type ShotOutcome = { kind: 'done' } | { kind: 'refused'; code: string };
 
 export type UploaderEvent =
   | { type: 'recorded'; shot: QueuedShot; body: Record<string, unknown> }
@@ -230,6 +292,7 @@ export class PapicUploader {
   async reload(): Promise<void> {
     try {
       const stored = await this.deps.store.loadShots();
+      this.settleGone(new Set(stored.map((s) => s.id)));
       if (this.sender) {
         for (const s of stored) if (!this.shots.has(s.id)) this.shots.set(s.id, s);
       } else {
@@ -242,6 +305,26 @@ export class PapicUploader {
     }
     this.notify();
     this.kick();
+  }
+
+  /**
+   * 📤 SHOTS ANOTHER TAB FINISHED (walkthrough 4, 1 Dec 2026). The owner's phone: three shots, every tier on the
+   * server, Memories said "3 photos" — and the camera's chip said "Sending 1 of 3" until the page was closed. The page
+   * was not the elected sender; the tab that was sent them, and this page's copies stayed in its memory (a sender's
+   * reload only ADDS, and a non-sender heard of the change only through a broadcast that may never arrive). A stored
+   * shot that is gone from the phone's queue has ended: it leaves this page's list too, counted by the note the
+   * sender left — saved, or refused (never guessed: an unnoted end is neither). Shots only in memory, or in flight
+   * here, are this page's own and are never touched.
+   */
+  private settleGone(storedIds: ReadonlySet<string>): void {
+    for (const s of [...this.shots.values()]) {
+      if (s.memoryOnly || storedIds.has(s.id)) continue;
+      if ([...this.inFlight].some((k) => k.includes(`:${s.id}:`))) continue;
+      this.shots.delete(s.id);
+      const outcome = this.deps.outcomes?.read(s.id) ?? null;
+      if (outcome?.kind === 'done') this.doneThisVisit += 1;
+      else if (outcome?.kind === 'refused') this.refused = { count: (this.refused?.count ?? 0) + 1, reason: outcome.code };
+    }
   }
 
   /**
@@ -296,6 +379,9 @@ export class PapicUploader {
         doneThisVisit: this.doneThisVisit,
         refused: this.refused,
         canSend: (s) => this.canSend(s),
+        nowMs: this.deps.now(),
+        sender: this.sender,
+        inFlight: (s) => [...this.inFlight].some((k) => k.includes(`:${s.id}:`) || k.endsWith(`:${s.id}`)),
       }),
     };
   }
@@ -430,6 +516,16 @@ export class PapicUploader {
     this.kick();
   }
 
+  /**
+   * "Try again" on the chip (live fault 1 Dec 2026): this page takes the send over if another tab held it, and every
+   * waiting shot is asked again now.
+   */
+  retryNow(): void {
+    if (!this.sender) this.deps.takeOver?.();
+    for (const s of this.shots.values()) s.attempts = 0;
+    this.wake();
+  }
+
   kick(): void {
     if (!this.sender) return;
     void this.prepareNext();
@@ -475,6 +571,7 @@ export class PapicUploader {
 
   private async prepareShot(shot: QueuedShot): Promise<void> {
     const { prepare } = this.deps;
+    const within = <T,>(p: Promise<T>, ms: number, fallback: T) => withinMs(p, ms, fallback, this.deps);
     try {
       if (shot.media === 'photo') {
         const original = await this.getBlob(shot.id, 'original');
@@ -482,7 +579,7 @@ export class PapicUploader {
         // 🏷 The mark goes on the COPIES only; `original` is stored and sent as taken.
         // 📷 A SEAT sends its original alone: `recordSeatCapture` records one object and the server makes the
         // copies, exactly as the seat camera always has — so the original IS its first (record) step.
-        const pieces = shot.lane === 'seat' ? null : await prepare.photoPieces(original, shot.mark ?? null);
+        const pieces = shot.lane === 'seat' ? null : await within(prepare.photoPieces(original, shot.mark ?? null), PIECES_BUDGET_MS, null);
         shot.copiesMarked = !!pieces && !!shot.mark;
         if (pieces) {
           for (const tier of ['thumb', 'tile', 'display'] as const) {
@@ -493,7 +590,7 @@ export class PapicUploader {
       } else {
         const source = await this.getBlob(shot.id, 'source');
         if (source) {
-          const made = await prepare.poster(source, shot.mark ?? null);
+          const made = await within(prepare.poster(source, shot.mark ?? null), PIECES_BUDGET_MS, null);
           // An unmade poster is the raw frame — unmarked; the server then marks its copies.
           shot.copiesMarked = !!made && !!shot.mark;
           const poster = made ?? source;
@@ -503,7 +600,7 @@ export class PapicUploader {
         }
         if (shot.lane === 'guest') {
           const raw = await this.getBlob(shot.id, 'clip_raw');
-          const web = raw ? await prepare.clipWeb(raw) : null;
+          const web = raw ? await within(prepare.clipWeb(raw), CLIP_WEB_BUDGET_MS, null) : null;
           if (web) {
             await this.putBlob(shot, 'clip_web', web);
             shot.tiers.clip_web = { contentType: 'video/mp4', size: web.size, uploaded: false };
@@ -513,7 +610,8 @@ export class PapicUploader {
       if (shot.wantsFaceVectors) {
         const clean = await this.getBlob(shot.id, 'face');
         if (clean) {
-          const fe = await prepare.faceVectors(clean);
+          // ⏱ A face pass that does not finish in time is a missed tag — never a shot held back (see FACE_PASS_BUDGET_MS).
+          const fe = await within(prepare.faceVectors(clean), FACE_PASS_BUDGET_MS, { vectors: [], subjectCenter: null });
           shot.faceVectors = fe.vectors;
           shot.subjectCenter = fe.subjectCenter;
         }
@@ -612,17 +710,30 @@ export class PapicUploader {
       await this.persist(shot);
       return;
     }
-    const answer = await this.deps.call(shot.lane, this.deps.bodies.sign(shot, tier));
-    if (answer.httpStatus === 0) return this.netFail(shot, 'network');
+    const answer = await this.callLane(shot.lane, this.deps.bodies.sign(shot, tier));
+    if (answer.httpStatus === 0) return this.netFail(shot, answer.body?.error === 'timeout' ? 'timeout' : 'network');
     const verdict = classifyAnswer(answer.httpStatus, answer.body);
     if (verdict.verdict === 'ok') {
       if (answer.body?.already === true) return this.markUploaded(shot, tier);
       const url = typeof answer.body?.uploadUrl === 'string' ? answer.body.uploadUrl : null;
       if (!url) return this.retry(shot, 'no_url');
       const t = shot.tiers[tier]!;
-      const put = await this.deps.transport().put({ url, contentType: t.contentType.split(';')[0]!, body: blob });
+      // ⏱ The PUT ends: sized to its bytes (`putTimeoutMs`), aborted past it, and given up as a network failure.
+      const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+      let timedOut = false;
+      const timer = this.deps.setTimer(() => {
+        timedOut = true;
+        ctl?.abort();
+      }, putTimeoutMs(blob.size));
+      const put = await withinMs(
+        this.deps.transport().put({ url, contentType: t.contentType.split(';')[0]!, body: blob, signal: ctl?.signal }),
+        putTimeoutMs(blob.size) + 1000,
+        { ok: false as const, status: null },
+        this.deps,
+      );
+      this.deps.clearTimer(timer);
       if (put.ok) return this.markUploaded(shot, tier);
-      if (put.status === null) return this.netFail(shot, 'put_network');
+      if (put.status === null) return this.netFail(shot, timedOut ? 'put_timeout' : 'put_network');
       return this.retry(shot, `put_${put.status}`);
     }
     return this.applyVerdict(shot, verdict, answer);
@@ -632,8 +743,8 @@ export class PapicUploader {
     const tiers = tiersInPhase(shot, phase);
     const body =
       phase === 'record' ? this.deps.bodies.record(shot) : this.deps.bodies.attach(shot, tiers);
-    const answer = await this.deps.call(shot.lane, body);
-    if (answer.httpStatus === 0) return this.netFail(shot, 'network');
+    const answer = await this.callLane(shot.lane, body);
+    if (answer.httpStatus === 0) return this.netFail(shot, answer.body?.error === 'timeout' ? 'timeout' : 'network');
     const verdict = classifyAnswer(answer.httpStatus, answer.body);
     if (verdict.verdict !== 'ok') return this.applyVerdict(shot, verdict, answer);
 
@@ -657,6 +768,11 @@ export class PapicUploader {
     }
     if (shotFinished(shot)) return this.finish(shot);
     await this.persist(shot);
+  }
+
+  /** One lane call, never longer than LANE_CALL_BUDGET_MS (a stalled call reads as a network failure, 'timeout'). */
+  private callLane(lane: CaptureLane, body: Record<string, unknown>): Promise<LaneAnswer> {
+    return withinMs(this.deps.call(lane, body), LANE_CALL_BUDGET_MS, { httpStatus: 0, body: { error: 'timeout' } }, this.deps);
   }
 
   private async applyVerdict(
@@ -734,6 +850,8 @@ export class PapicUploader {
   private async finish(shot: QueuedShot): Promise<void> {
     this.shots.delete(shot.id);
     this.doneThisVisit += 1;
+    // Noted BEFORE the stored copy goes, so a tab that sees it leave knows it landed.
+    this.deps.outcomes?.note(shot.id, { kind: 'done' });
     for (const p of ALL_PIECES) this.memBlobs.delete(`${shot.id}:${p}`);
     await this.deps.store.deleteShot(shot, ALL_PIECES).catch(() => {});
     this.emit({ type: 'done', shot });
@@ -744,6 +862,7 @@ export class PapicUploader {
     if (!this.shots.has(shot.id)) return;
     this.shots.delete(shot.id);
     this.refused = { count: (this.refused?.count ?? 0) + 1, reason: code };
+    this.deps.outcomes?.note(shot.id, { kind: 'refused', code });
     for (const p of ALL_PIECES) this.memBlobs.delete(`${shot.id}:${p}`);
     await this.deps.store.deleteShot(shot, ALL_PIECES).catch(() => {});
     this.emit({ type: 'refused', shot, code, body });

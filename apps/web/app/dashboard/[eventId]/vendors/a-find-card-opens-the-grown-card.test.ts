@@ -41,17 +41,16 @@ test('the bench card address is the shop page `?service=` door, and only when th
   assert.match(src, /serviceDetailsEnabled\(\)\s*\?\s*fetchShopSlugs\(/);
 });
 
-test("Find's door follows the address before it opens the Find sheet — and never for a withheld name", () => {
-  const src = read('app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx');
-  const at = src.indexOf('open: (target) => {');
-  assert.ok(at > 0, 'the sheet door decides per card');
-  const body = src.slice(at, at + 300);
-  assert.match(body, /target\.nameWithheld \? null : \(target\.card\?\.detailsHref \?\? null\)/);
-  assert.ok(body.indexOf('router.push(href)') < body.indexOf('setSheetTarget(target)'), 'the grown card wins');
+test("Find's card door is the grown card's address — and never for a withheld name", () => {
+  // owner 3 Dec: retire the old bench — the bench's sheet door is gone; Find's card draws the address as its door.
+  const grid = read('app/dashboard/[eventId]/vendors/_components/find-grid.tsx');
+  assert.match(grid, /door=\{c\.detailsHref \? \{ href: withQuery\(c\.detailsHref, `event=\$\{encodeURIComponent\(eventId\)\}`\), label: `View \$\{c\.name \|\| item\.shop\.name\}` \} : undefined\}/);
+  const lib = read('lib/find-grid.ts');
+  assert.match(lib, /shop\.nameAnonymized \? \{ \.\.\.c\.card, name: '', detailsHref: null, photos: \[\] \} : c\.card/, 'a withheld shop keeps its address');
 });
 
-test('Find draws no card view of its own — the supplier sheet stays the bottom sheet it shipped as', () => {
-  const src = read('app/dashboard/[eventId]/vendors/_components/supplier-sheet.tsx');
-  assert.doesNotMatch(src, /<Sheet[^>]*\bfull\b/);
-  assert.doesNotMatch(src, /data-sheet-walk/);
+test('Find draws no card view of its own — no full-screen sheet beside the grown card', () => {
+  // owner 3 Dec: retire the old bench — supplier-sheet.tsx went with it; Find mounts no Sheet of its own.
+  const grid = read('app/dashboard/[eventId]/vendors/_components/find-grid.tsx');
+  assert.doesNotMatch(grid, /<Sheet\b|data-sheet-walk/);
 });

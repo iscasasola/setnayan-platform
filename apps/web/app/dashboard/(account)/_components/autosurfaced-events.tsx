@@ -5,7 +5,7 @@ import { formatCount } from '@/lib/format-number';
 import { createClient } from '@/lib/supabase/server';
 import { fetchUserEvents } from '@/lib/events';
 import { eventBoardHref } from '@/lib/event-board';
-import { leaveAutoSurfacedEvent } from '@/lib/account-autosurface-actions';
+import { leaveEvent } from '@/lib/account-autosurface-actions';
 
 /**
  * "You were added" — events auto-surfaced (#7b) into this account. Renders
@@ -62,7 +62,7 @@ export async function AutoSurfacedEvents({ userId }: { userId: string }) {
             ) : (
               <div className="min-w-0 flex-1">{body}</div>
             )}
-            <form action={leaveAutoSurfacedEvent}>
+            <form action={leaveEvent}>
               <input type="hidden" name="event_id" value={event.event_id} />
               <ActionButton type="submit" tone="danger" icon={<LogOut aria-hidden />} label="Leave" name={`Leave ${event.display_name}`} />
             </form>

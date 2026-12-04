@@ -83,7 +83,7 @@ import { RSVP_TERMS_COOKIE, rsvpTermsCarried } from '@/lib/terms-agreement';
 import { yourGuestsFor } from './_lib/plus-one-seats.server';
 import { GuestMe } from './_components/guest-me';
 import { passCardEligibilityFor, plusOnePassCardIds } from '@/lib/pass-card.server';
-import { PASS_CARD_ROUTE, type PassCardEligibility } from '@/lib/pass-card';
+import { GUEST_QR_ROUTE, PASS_CARD_ROUTE, passRouteForEvent, type PassCardEligibility } from '@/lib/pass-card';
 import { appleWalletLink, appleWalletLinkFor } from '@/lib/wallet-pass';
 import { hubUaFacts } from '@/lib/hub-view-key';
 import { cachedHubViewer, onTheCachedHub } from '@/lib/hub-request';
@@ -111,7 +111,9 @@ import {
 } from '@/lib/launch-save-the-date';
 import { publicTicketUrl } from '@/lib/ticket-url';
 import { formatEventDate } from '@/lib/events';
-import { getDayOfPhase, morningAfterInstantMs, type DayOfPhase } from '@/lib/day-of-mode';
+import { getDayOfPhase, morningAfterInstantMs, theDayWindow, type DayOfPhase } from '@/lib/day-of-mode';
+import { eventCalled, leaveIsOffered, replyGoesTo } from '@/lib/leave-event';
+import { LeaveThisEvent } from './_components/leave-this-event';
 import { eventTimezoneFromCoords } from '@/lib/event-timezone.server';
 import { GuestHubBar, GuestMeSection } from './_components/guest-hub-bar';
 import { CAMERA_ADDED_PARAM, addedShots, hubTabsOn } from './_lib/hub-tabs';
@@ -190,6 +192,7 @@ import { PrivateLanding } from './_components/private-landing';
 import { SiteBody } from './_components/site-body';
 import { STORY_LATER } from './_lib/story-later';
 import { DiscoverArrivalBack } from './_components/discover-arrival-back';
+import { HubWayOutGate } from './_components/hub-way-out-gate';
 import { envFlagEnabled } from '@/lib/env-flag';
 import { startAhead } from '@/lib/start-ahead';
 import { guestHubDesktopEnabled } from '@/lib/guest-hub-desktop-flag';
@@ -736,6 +739,12 @@ async function publicInvitationPage({ params, searchParams }: Props) {
           an invited guest never sees it (2026-11-12, DECISION_LOG "DISCOVER WITH SUPPLIERS — PROTOTYPE APPROVED",
           answer 3). The server draws nothing here, so the cached Event Hub is unchanged. */}
       <DiscoverArrivalBack />
+      {/* ‹ SETNAYAN — the way out to the person's own Home, top-left on every page of the event, the cover included
+          (owner 3 Dec 2026, DECISION_LOG "A WAY OUT OF THE EVENT HUB"). Only a signed-in member of this event gets it
+          (`HubWayOutGate`); its own boundary, so the page never waits on it. Never on the cached hub. */}
+      <Suspense fallback={null}>
+        <HubWayOutGate eventId={event.event_id} canvas={asksForEditorBridge(search)} />
+      </Suspense>
     <Suspense
       fallback={
         <InvitationSkeleton
@@ -2480,8 +2489,11 @@ async function invitationBody({
   const passCardHrefs =
     passCard === 'pass'
       ? {
-          own: PASS_CARD_ROUTE,
-          plusOnes: Object.fromEntries([...plusOnePassIds].map((id) => [id, `${PASS_CARD_ROUTE}?guest=${id}`])),
+          // 🔑 A4-B11: each route names this event, so a signed-in seat holder with no invite-link cookie gets its own card.
+          own: passRouteForEvent(PASS_CARD_ROUTE, event.event_id),
+          plusOnes: Object.fromEntries(
+            [...plusOnePassIds].map((id) => [id, passRouteForEvent(`${PASS_CARD_ROUTE}?guest=${id}`, event.event_id)]),
+          ),
         }
       : null;
   // "The celebrants" (owner 2026-09-28) — Follow or Add the people this event
@@ -2613,6 +2625,8 @@ async function invitationBody({
           state={passCard}
           name={guest.display_name?.trim() || `${guest.first_name ?? ''} ${guest.last_name ?? ''}`.trim() || 'You'}
           invitationUrl={invitationUrl}
+          src={passRouteForEvent(PASS_CARD_ROUTE, event.event_id)}
+          qrSrc={passRouteForEvent(GUEST_QR_ROUTE, event.event_id)}
           replyHref={me.inMe ? null : replyHref}
           appleWallet={meAppleWallet}
           keep={keepOnTicket ? keepNode : null}
@@ -2757,6 +2771,26 @@ async function invitationBody({
             ? (guest.first_name ?? '').trim().split(/\s+/)[0] ?? ''
             : null
         }
+        /* 🚪 "LEAVE THIS EVENT" ON ME (owner 3 Dec 2026, DECISION_LOG "A WAY OUT OF THE EVENT HUB, AND "LEAVE THIS EVENT"
+           ON ME"): only the signed-in account's OWN seat, never a host, before the day only (`leaveIsOffered`). The action
+           re-checks all of it (`leaveEvent`, scope=event). */
+        leaveSlot={
+          leaveIsOffered({
+            signedIn: Boolean(viewerAccount?.id),
+            ownSeat: viewerSeat?.guestId === guest.guest_id,
+            isHost: Boolean(ownerCapability),
+            canvas: isEditorCanvas,
+            dayOpensMs: event.event_date ? theDayWindow(event.event_date, venueTz, event.event_end_date ?? null).opensMs : Number.NaN,
+            nowMs: Date.now(),
+          }) ? (
+            <LeaveThisEvent
+              eventId={event.event_id}
+              called={eventCalled(event.display_name, event.event_type)}
+              replyTo={replyGoesTo(event.display_name, event.event_type)}
+              tableLabel={guestHubData.tableLabel ?? null}
+            />
+          ) : null
+        }
         chapterReplies={chapterReplies}
         removedChapterLabels={removedChapterLabels}
         event={venueOpen ? venuedEvent : withheldVenue(venuedEvent)}
@@ -2810,7 +2844,7 @@ async function invitationBody({
         }
       />
       {/* Guest event-page hub bar (owner 2026-06-26) — fixed bottom control bar
-          (My QR · Camera · Photos) + top-right account affordance. Replaces the
+          (My QR · Camera · Photos) + the top-right corner (no Account button: 1 Dec 2026). Replaces the
           two lone floating Papic CTAs that used to sit here; everything it needs
           is already computed above (no new DB reads). The #claim-account anchor
           only exists when the claim section renders (no account + not STD). */}
@@ -2822,7 +2856,6 @@ async function invitationBody({
         qrSvg={qrSvg}
         cameraReady={guestRollCameraReady && !partsOffHere.has('camera')}
         papicGuestActive={papicGuestActive && !partsOffHere.has('camera')}
-        hasAccount={Boolean(viewerAccount)}
         galleryCount={galleryCountHere}
         // 🧭 No "Live hub" chip (20 Nov 2026, one bar per stage): `/hub` sends a guest to this page's Live.
         selfRotateEnabled={envFlagEnabled(process.env.GUEST_QR_SELF_ROTATE)}

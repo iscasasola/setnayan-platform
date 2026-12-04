@@ -86,11 +86,10 @@ test('the guest is told the confirmation is by hand and can take a day', () => {
   const { copy } = buyWaitCopy(false);
   assert.match(copy, /24 hours/, 'the ordinary wait must name the 24 hours');
   assert.match(copy, /by hand/i, 'and say a person does it — that is why it is slow');
-  assert.match(
-    copy,
-    /shared pool/i,
-    'and say what they can do meanwhile, or the wait reads as "you are stuck"',
-  );
+  // ONE line (owner-approved drawing, 1 Dec 2026: "the manual-payment wait as
+  // one short line"). What a guest does meanwhile is the camera behind the
+  // sheet — it keeps shooting — so the line no longer spends words on it.
+  assert.ok(copy.length <= 48, `the wait is one short line, got ${copy.length} chars`);
 });
 
 test('a same-day guest is told they jump the queue, not that they must wait', () => {
@@ -109,17 +108,16 @@ test('the panel renders the wait, and takes it from the shared resolver', () => 
   assert.match(shell, /\{wait\.copy\}/, 'the shell must actually print it');
 });
 
-test('the "this camera only" copy admits the fallback to the shared pool', () => {
-  // papic_reserve_capture_split spends a dedicated balance first and the pool
-  // only for the remainder, so the camera then rejoins the pool. A
-  // guest who is not told that will read "nobody else can spend them" as a
-  // promise that their camera is private forever.
+test('the own-credits line admits they are spent FIRST, not forever', () => {
+  // papic_reserve_capture_split spends a guest's own credits first and the
+  // shared pool only for the remainder, so the camera then rejoins the pool.
+  // "Nobody else can" alone would read as "your camera is private forever";
+  // "first" is the word that keeps it true (owner-approved sheet, 1 Dec 2026).
   const shell = read('app/papic/_components/papic-buy-shell.tsx');
   assert.match(
     shell,
-    /back to the\s*\n?\s*shared pool/,
-    'the One rungs must say the camera returns to the shared pool when the ' +
-      'bought shots run out',
+    /Your camera spends these first\. Nobody else can\./,
+    'the balance line must say the own credits are spent first',
   );
 });
 
@@ -169,6 +167,9 @@ test('🪤 the queue read fails OPEN on the ordering, never on the page', () => 
   // down the payments console — during the event it was meant to rescue.
   const src = (read('app/admin/payments/page.tsx') + '\n' + read('app/admin/payments/_components/desk.tsx'));
   const fn = src.slice(src.indexOf('async function fetchSameDayOrderIds'));
-  assert.match(fn, /catch\s*\{\s*\n?\s*return out;/, 'must swallow and return empty');
-  assert.match(fn, /if \(error \|\| !Array\.isArray\(data\)\) return out;/);
+  // A8·A-20 (final check, 25 Nov 2026): a failed read is now `null`, never an empty set, so the "Event today" tile
+  // says "couldn't read" instead of 0. It still never THROWS, and the page still orders the queue without the jump.
+  assert.match(fn, /catch\s*\{\s*\n?\s*return null;/, 'must swallow (never throw) and say it could not read');
+  assert.match(src, /const sameDayOrderIds = sameDayRead \?\? new Set<string>\(\);/, 'the queue still orders without the jump');
+  assert.match(fn, /if \(error \|\| !Array\.isArray\(data\)\) return null;/);
 });

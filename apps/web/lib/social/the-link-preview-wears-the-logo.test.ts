@@ -23,7 +23,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import satori from 'satori';
+import satori from '@/lib/satori';
 import sharp from 'sharp';
 
 import { cardLogoImage, cardLogoNode, type CardLogo } from '@/lib/social/card-logo';

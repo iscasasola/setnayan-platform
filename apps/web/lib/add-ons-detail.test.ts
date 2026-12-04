@@ -84,9 +84,15 @@ test('every buyable service declares free-or-paid (serviceKey or tier:"free")', 
   // across five active SKUs (Pool 3k/6k/10k + One 50/100) with no single
   // representative row, so naming one in `serviceKey` would advertise one rung as
   // "the" Papic price — the exact class of claim the two-type lock retired.
+  //
+  // `variablePricing` counts too (29 Nov, C18m): it declares "no single SKU, the
+  // card's own surface owns the buy", and the card then reads "See the price"
+  // (lib/our-services.ts `unpriced`), never a bare "Get". Papic's freeTrial chip
+  // ("Free to start") was the only thing standing in for it, and that chip sold a
+  // free pool the owner retired on 16 Nov — see the Papic test in add-ons-catalog.test.ts.
   const offenders = ADD_ONS.filter(
     (a) =>
-      a.status !== 'coming_soon' && !a.serviceKey && a.tier !== 'free' && !a.freeTrial,
+      a.status !== 'coming_soon' && !a.serviceKey && a.tier !== 'free' && !a.freeTrial && !a.variablePricing,
   ).map((a) => a.key);
   assert.deepEqual(
     offenders,

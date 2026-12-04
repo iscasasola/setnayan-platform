@@ -33,8 +33,8 @@
  * PURE — no I/O. `the-claim-books-asks-and-schedules.test.ts` holds the wiring.
  */
 
-/** The statuses that mean "a real booking". Mirrors `CONFIRMED_VENDOR_STATUSES` (lib/events.ts). */
-const BOOKED = new Set(['contracted', 'deposit_paid', 'delivered', 'complete']);
+import { isBookedStatus } from './booked-status';
+
 /** The status a hand-added, paid supplier reads as — the first booked rung. */
 export const BOOKED_BY_PAYMENT_STATUS = 'contracted' as const;
 
@@ -64,13 +64,13 @@ export function paidSupplierIds(payments: ReadonlyArray<PaymentFact>): Set<strin
 
 /** Is this supplier booked — by its status, or (hand-added) by a recorded payment? */
 export function isBookedSupplier(row: BookedByPaymentRow, paid: ReadonlySet<string>): boolean {
-  if (row.status && BOOKED.has(row.status)) return true;
+  if (isBookedStatus(row.status)) return true;
   return isHandAdded(row) && paid.has(row.vendor_id);
 }
 
 /** True only when the PAYMENT is what makes it booked (the stored status is not a booking). */
 export function bookedByPaymentOnly(row: BookedByPaymentRow, paid: ReadonlySet<string>): boolean {
-  return !(row.status && BOOKED.has(row.status)) && isBookedSupplier(row, paid);
+  return !isBookedStatus(row.status) && isBookedSupplier(row, paid);
 }
 
 /**

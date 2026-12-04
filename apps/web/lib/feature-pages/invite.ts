@@ -28,7 +28,7 @@ export const INVITE_FEATURES: readonly FeaturePageEntry[] = [
     line: { en: 'One link that changes with your event — from save-the-date to after.', tl: 'Isang link na sumasabay sa event mo — mula save-the-date hanggang pagkatapos.' },
     title: { en: 'Event Hub: One Link for Your Event', tl: 'Event Hub: Isang Link para sa Event Mo' },
     description: {
-      en: 'One address for your save-the-date, RSVP, invitation, the day itself and after. Guests reply in a tap. Free to start, with an optional Pro.',
+      en: 'One address for your save-the-date, RSVP, invitation, the day itself and after. Guests reply in a tap. Planning is free; Pro is optional.',
       tl: 'Isang address para sa save-the-date, RSVP, imbitasyon, mismong araw at pagkatapos. Isang tap ang sagot ng bisita. Libreng simulan, may optional na Pro.',
     },
     answer: {
@@ -450,7 +450,7 @@ export const INVITE_FEATURES: readonly FeaturePageEntry[] = [
     icon: 'logo',
     name: { en: 'Logo Maker', tl: 'Logo Maker' },
     line: { en: 'Your own event logo, in layers you can move and animate.', tl: 'Sariling logo ng event, sa mga layer na puwedeng igalaw at i-animate.' },
-    title: { en: 'Wedding Monogram and Logo Maker', tl: 'Monogram at Logo Maker sa Kasal' },
+    title: { en: 'Logo Maker for your wedding', tl: 'Logo Maker para sa kasal' },
     description: {
       en: 'Build your event logo from text, image and frame layers, then let each layer draw on, rise or fade. The animated logo is an upgrade.',
       tl: 'Buuin ang logo ng event mula sa text, image at frame layers, tapos hayaang mag-draw on, umangat o mag-fade ang bawat layer. Upgrade ang animated na logo.',
@@ -488,8 +488,8 @@ export const INVITE_FEATURES: readonly FeaturePageEntry[] = [
       ],
     },
     keywords: {
-      en: ['wedding monogram maker', 'animated wedding logo', 'wedding logo Philippines'],
-      tl: ['monogram ng kasal', 'animated na logo ng kasal'],
+      en: ['wedding logo maker', 'animated wedding logo', 'wedding logo Philippines'],
+      tl: ['logo ng kasal', 'animated na logo ng kasal'],
     },
     shots: [
       {

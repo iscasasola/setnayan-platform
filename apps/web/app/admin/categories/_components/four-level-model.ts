@@ -183,7 +183,7 @@ export function partLinkSummary(d: MapData, p: MapPart): { text: string; gap: bo
   const inHome = servicesOf(d, p.home);
   const own = p.services.filter((k) => serviceByKey(d, k)?.tileId === p.home).length;
   const otherCats = new Set(p.services.map((k) => serviceByKey(d, k)?.tileId).filter((t): t is string => !!t && t !== p.home));
-  if (inHome.length > 0 && own === inHome.length && otherCats.size === 0) return { text: `all ${p.services.length} services`, gap: false };
+  if (inHome.length > 0 && own === inHome.length && otherCats.size === 0) return { text: p.services.length === 1 ? 'its one service' : `all ${plural(p.services.length, 'service')}`, gap: false };
   return {
     text: `${formatCount(own)} of ${formatCount(inHome.length)} here${otherCats.size ? ` · + ${plural(otherCats.size, 'other category', 'other categories')}` : ''}`,
     gap: false,

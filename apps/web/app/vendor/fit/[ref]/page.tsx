@@ -1,5 +1,4 @@
 import { getCurrentUser } from '@/lib/auth';
-import { notFound } from 'next/navigation';
 import { EVENT_CLOCK_COLUMNS } from '@/lib/event-clock';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -15,7 +14,6 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
-import { createAdminClient } from '@/lib/supabase/admin';
 import { hydrateVendorCards } from '@/lib/vendor-cards';
 import { listHostEvents } from '@/lib/vendor-couple-invite';
 import { getVendorAvailableDays, formatDayKey } from '@/lib/vendor-availability';
@@ -37,60 +35,21 @@ import {
   TemplateSection,
 } from '@/app/_components/template-rows';
 import { SubmitButton } from '@/app/_components/submit-button';
+import { LinkPickMenu } from '@/app/_components/link-pick-menu';
 import { addVendorFromFit } from './actions';
+import { gateVendorFit } from './gate';
 
 type Props = {
   params: Promise<{ ref: string }>;
   searchParams: Promise<{ event?: string; err?: string }>;
 };
 
-type MarketRow = {
-  vendor_profile_id: string;
-  business_name: string | null;
-  business_slug: string | null;
-  logo_url: string | null;
-  location_city: string | null;
-  hq_latitude: number | null;
-  hq_longitude: number | null;
-  avg_rating_overall: number | string | null;
-  review_count: number | null;
-  services: string[] | null;
-};
-
 export default async function VendorFitPage({ params, searchParams }: Props) {
   const { ref } = await params;
   const { event: selectedEventId, err } = await searchParams;
 
-  const admin = createAdminClient();
-  const cols =
-    'vendor_profile_id, business_name, business_slug, logo_url, location_city, hq_latitude, hq_longitude, avg_rating_overall, review_count, services';
-
-  // Resolve the public ref → a market vendor: business slug first, else public_id.
-  let market: MarketRow | null = null;
-  {
-    const bySlug = await admin
-      .from('vendor_market_stats')
-      .select(cols)
-      .eq('business_slug', ref)
-      .maybeSingle();
-    market = (bySlug.data as MarketRow | null) ?? null;
-    if (!market) {
-      const { data: prof } = await admin
-        .from('vendor_profiles')
-        .select('vendor_profile_id')
-        .eq('public_id', ref)
-        .maybeSingle();
-      if (prof?.vendor_profile_id) {
-        const byId = await admin
-          .from('vendor_market_stats')
-          .select(cols)
-          .eq('vendor_profile_id', prof.vendor_profile_id)
-          .maybeSingle();
-        market = (byId.data as MarketRow | null) ?? null;
-      }
-    }
-  }
-  if (!market) notFound();
+  // "No such shop" was decided by ./layout.tsx before streaming (same request, same answer — see ./gate.ts).
+  const { admin, market } = await gateVendorFit(ref);
 
   const vendorId = market.vendor_profile_id;
 
@@ -150,7 +109,8 @@ export default async function VendorFitPage({ params, searchParams }: Props) {
       const d = new Date(`${eventDate}T00:00:00`);
       vendorAvailableOnDate = await getVendorAvailableDays(admin, vendorId, d, d)
         .then((days) => days.has(formatDayKey(d)))
-        .catch(() => true);
+        // 🪪 A refused calendar read is unknown — never "free on your date" (final check A5-G1-14).
+        .catch(() => null);
     }
 
     const evLat = (ev?.venue_latitude as number | null) ?? null;
@@ -271,23 +231,19 @@ export default async function VendorFitPage({ params, searchParams }: Props) {
           </div>
         ) : (
           <TemplateSection label="Check against your event" first data="fit-event">
-            <div className="flex flex-wrap gap-2">
-              {hostEvents.map((e) => {
-                const on = activeEvent?.event_id === e.event_id;
-                return (
-                  <Link
-                    key={e.event_id}
-                    href={`${nextPath}?event=${encodeURIComponent(e.event_id)}`}
-                    aria-current={on ? 'true' : undefined}
-                    className={`inline-flex min-h-11 items-center rounded-full border px-4 text-[14px] font-medium ${
-                      on ? 'border-transparent bg-ink text-cream' : 'border-[color:var(--m-line)] text-ink hover:bg-[color:var(--m-paper-2)]'
-                    }`}
-                  >
-                    {e.display_name ?? 'Your event'}
-                  </Link>
-                );
-              })}
-            </div>
+            {/* One dropdown showing the picked event, whatever the count (final check B17 · A5-G1-15): a sheet on a
+                phone, a list on a computer. Each choice is an address, so the page stays server-rendered. */}
+            <LinkPickMenu
+              label="Your event"
+              value={activeEvent?.event_id ?? null}
+              dataAttr="data-fit-event-pick"
+              className="w-full tab:w-auto"
+              options={hostEvents.map((e) => ({
+                key: e.event_id,
+                label: e.display_name ?? 'Your event',
+                href: `${nextPath}?event=${encodeURIComponent(e.event_id)}`,
+              }))}
+            />
 
             {verdictChecks ? (
               <div className="mt-4">

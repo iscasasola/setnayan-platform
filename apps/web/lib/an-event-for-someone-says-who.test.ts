@@ -10,7 +10,8 @@
  *      (the stance chip stays); a refused shop read keeps the RECORD's name and drops only the logo.
  *   3. ONLY AN ORGANISER'S CARD SAYS "FOR": a helper's or a guest's card keeps its stance chip.
  *   4. THE CARD STAYS AT TWO CHIPS: the tag is drawn INSIDE the stance slot (StanceChip), never as
- *      a third kicker entry; and only on a POSTER card on the Planning page.
+ *      a third kicker entry. (It was drawn only on the board's Planning POSTER card; that card was
+ *      retired with the board on 2 Dec 2026, so Home draws no tag today.)
  *   5. HOME: one line under the name, only when there is a subject; the eyebrow is untouched.
  */
 import { test } from 'node:test';
@@ -145,14 +146,15 @@ test('4 · the board card stays at two chips — the tag lives in the stance slo
   assert.doesNotMatch(chip('helper', tag), /SetnaProd/, "a helper's card was named");
   assert.doesNotMatch(chip('invited', tag), /SetnaProd/, "a guest's card was named");
 
+  // ⚖ RE-AIMED 2 Dec 2026 (simpler My Home, drawing `prototypes/my_home_simpler_2026-12-02/` map card: "The big photo
+  // cards (all but the soonest become rows)"). The tag lived ONLY on the board's Planning POSTER card, and that card is
+  // retired with the board, so Home draws no For tag today. What still holds on Home: the mark is never a third chip.
   const page = stripComments(readFileSync('app/(hub)/dashboard/page.tsx', 'utf8'));
   assert.equal(page.match(/<ForTagMark\b/g)?.length ?? 0, 0, 'the For mark is drawn outside the stance slot — a third chip');
-  const kickers = page.match(/kicker=\{[^\n]*/g) ?? [];
-  assert.equal(kickers.length, 1);
-  assert.match(kickers[0]!, /^kicker=\{stance \? \[badge, <StanceChip stance=\{stance\} forTag=\{tagged\} key="stance" \/>\] : \[badge\]\}/);
-  assert.match(page, /const tagged = poster && forTag && cardShowsForTag\(stance, forTag\) \? forTag : null;/, 'the tag is no longer limited to an organiser poster card');
-  assert.equal(page.match(/forTag=\{forTagById\.get\(event\.event_id\) \?\? null\}/g)?.length ?? 0, 1, 'the tag reaches a shelf other than Planning');
-  assert.match(page, /upcomingOnPage\.filter\(\(e\) => e\.member_type === 'couple'\)\.map\(\(e\) => e\.event_id\)/);
+  for (const f of ['yours-list.tsx', 'unihome.tsx']) {
+    const view = stripComments(readFileSync(`app/dashboard/(launcher)/_components/${f}`, 'utf8'));
+    assert.equal(view.match(/<ForTagMark\b/g)?.length ?? 0, 0, `${f} draws the For mark outside the stance slot — a third chip`);
+  }
 });
 
 test('5 · Home: one line under the name, only with a subject; the eyebrow untouched', () => {

@@ -83,6 +83,8 @@ const FONT_CACHE = `setnayan-fonts-${VERSION}`;
 // opened, one copy per address for whoever opened it last — and every deploy (it carried VERSION) erased a guest's
 // saved hub. A guest's Event Hub pages are now in the viewer's OWN saved copy (OFFLINE_PAGES_CACHE, below), which a
 // deploy never erases; an older phone's day-of cache is deleted by `activate` (it is not in KNOWN_CACHES).
+// 📖 Help answers kept for a person with no signal (final check A1-166): network-first, the last copy offline.
+const HELP_CACHE = `setnayan-help-${VERSION}`;
 // Content-hashed build files. NOT suffixed by VERSION — survives deploys (see
 // "KEEP THE CODE ON THE PHONE" in the header). Never derive this from VERSION.
 const IMMUTABLE_CACHE = 'setnayan-static-immutable-v1';
@@ -97,6 +99,7 @@ const KNOWN_CACHES = [
   IMAGE_CACHE,
   STATIC_CACHE,
   FONT_CACHE,
+  HELP_CACHE,
   IMMUTABLE_CACHE,
   OFFLINE_PAGES_CACHE,
 ];
@@ -283,7 +286,6 @@ const RESERVED = new Set([
   'llms.txt',
   'login',
   'marketplace',
-  'monogram',
   'mood-board',
   'onboarding',
   'open-shop',
@@ -333,6 +335,18 @@ const RESERVED = new Set([
   'web-only',
 ]);
 
+// 📖 HELP, READ-ONLY OFFLINE (final check A1-166, 25 Nov 2026). The help answers are fixed text a guest or supplier
+// needs most where the signal is worst ("what if the venue has no signal"). With no signal they used to get the
+// browser's blank error. `/help` and the pages under it are fetched network-first and the last copy is kept; offline,
+// the copy (or Setnayan's own offline page) answers. Only GET navigations; a `?error=` / `?submitted=` answer page is
+// never kept.
+function isHelpNavigation(url) {
+  if (url.origin !== self.location.origin) return false;
+  if (url.pathname !== '/help' && !url.pathname.startsWith('/help/')) return false;
+  if (url.searchParams.has('error') || url.searchParams.has('submitted')) return false;
+  return true;
+}
+
 // LRU + max-age caps per asset class. Soft splits per spec § 2 — whichever
 // layer fills first triggers eviction inside that layer, no cross-layer
 // borrowing.
@@ -349,6 +363,10 @@ const EXPIRATION = {
     maxEntries: 20,
     maxAgeMs: 365 * 24 * 60 * 60 * 1000, // 1 year
   },
+  [HELP_CACHE]: {
+    maxEntries: 40, // the help answers this phone has opened
+    maxAgeMs: 30 * 24 * 60 * 60 * 1000, // 30 days — fixed text that changes rarely
+  },
 };
 
 // LRU metadata lives in an in-memory map per-cache; the SW process is shared
@@ -360,6 +378,7 @@ const lru = {
   [IMAGE_CACHE]: new Map(),
   [STATIC_CACHE]: new Map(),
   [FONT_CACHE]: new Map(),
+  [HELP_CACHE]: new Map(),
 };
 
 function recordAccess(cacheName, url) {
@@ -1686,6 +1705,28 @@ self.addEventListener('fetch', (event) => {
   // 🔑 So is a page the host's app asks for (the Maker's canvas, a stage
   // preview, a miniature): one request, the browser's, and no copy kept.
   if (isNavigation && isHostAppNavigation(request, url)) return;
+
+  if (isNavigation && request.method === 'GET' && isHelpNavigation(url)) {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response && response.ok) {
+            const clone = response.clone();
+            caches
+              .open(HELP_CACHE)
+              .then((cache) => cache.put(request, clone))
+              .then(() => {
+                recordAccess(HELP_CACHE, request.url);
+                return enforceLimits(HELP_CACHE);
+              })
+              .catch(() => undefined);
+          }
+          return response;
+        })
+        .catch(() => caches.match(request).then((c) => c ?? caches.match('/offline.html'))),
+    );
+    return;
+  }
 
   // Every OTHER navigation (dashboard · login · auth · marketing — all but the
   // saved-copy shapes above) is left to the browser: we deliberately do NOT call event.respondWith for it, so the

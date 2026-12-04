@@ -1,0 +1,86 @@
+/**
+ * 🛠 THE MAKERS — ONE REGISTRY, ONE RULE FOR WHO MAY OPEN ONE.
+ *
+ * Owner, 30 Nov 2026: *"allow admin account to access these makers anytime. Cake maker, Gown maker, shoe maker"* ·
+ * *"setnayan Admin accounts. not supplier admin accounts. suppliers need to purchase these"* · *"and all future makers"*.
+ *
+ *   · Every maker is a row in `MAKERS`. A new maker is added HERE, and from that moment it is open to a Setnayan admin
+ *     (Admin › Studio › Makers draws one row per entry) with no other change — `canOpenMaker` lets an admin in to any
+ *     maker built in the app.
+ *   · A shop opens a maker only when it holds it: bought in the Toolkit (DECISION_LOG 2026-11-28 "Suppliers buy the
+ *     makers from the Toolkit"), read through `readShopMakerOpen` (`lib/makers.server.ts`), which asks this same rule.
+ *     A supplier's own shop admin is NOT a Setnayan admin: it is the shop, and it buys.
+ *   · A maker that is only a prototype (`built: 'prototype'`) opens for nobody in the app — there is nothing to open.
+ *
+ * 🔒 app/admin/studio/makers-open-for-admins-only.test.ts — also fails if a maker's tool gate is read anywhere except
+ *    through `readShopMakerOpen`.
+ */
+import type { PaidStoreTool } from '@/lib/supplier-store';
+
+export type MakerKey = 'cake' | 'gown' | 'shoe';
+
+export type Maker = {
+  key: MakerKey;
+  /** The name Setnayan staff know it by. */
+  title: string;
+  /** The name suppliers see in the Toolkit, when it differs. */
+  toolkitTitle?: string;
+  /** In the app, or still a prototype in the specs repo only. */
+  built: 'app' | 'prototype';
+  /** The Toolkit tool a shop buys to open it; null while there is nothing to buy. */
+  tool: PaidStoreTool | null;
+};
+
+export const MAKERS: readonly Maker[] = [
+  { key: 'cake', title: 'Cake Maker', built: 'app', tool: 'cake_tool' },
+  { key: 'gown', title: 'Gown Maker', toolkitTitle: 'Attire Maker', built: 'app', tool: 'attire_tool' },
+  // 👟 Owner: "a plan, prototype only, not to build yet" (specs prototypes/shoe_maker_2026-11-28/).
+  { key: 'shoe', title: 'Shoe Maker', built: 'prototype', tool: null },
+];
+
+/**
+ * 🧵 THE SERVICES EACH MAKER NOT YET BUILT IS FOR — owner 2026-12-01, specs DECISION_LOG "WHICH SUPPLIER SERVICES EACH
+ * MAKER IS FOR" (taxonomy service keys). RECORDED, NOT WIRED: nothing reads this until a maker is built, and that build
+ * turns its list into the maker's own gate (as `CAKE_KINDS` in lib/cake-maker.ts and `GOWN_KINDS` in lib/gown-maker.ts
+ * are for the two live makers; those are the one source for Cake and Gown, so they are not copied here).
+ *   · Bag, Stylist, Bouquet and Jewellery have no row in `MAKERS` on purpose: Admin › Studio › Makers draws one row per
+ *     entry, so a row would show a maker that does not exist yet. Each gets its row when it is built.
+ *   · Jewellery: the headpiece and tiara were offered as "maybe"; the owner added them the same day ("include headpiece
+ *     and tiara too"). Veil, garter and corsage are out.
+ *   · Bag: `bridal_bags_clutches` is the new service the same ruling adds (`loot_bags` are giveaways, not bags).
+ */
+export type PlannedMakerKey = 'shoe' | 'bag' | 'stylist' | 'bouquet' | 'jewellery';
+export const PLANNED_MAKER_SERVICES: Readonly<Record<PlannedMakerKey, readonly string[]>> = {
+  shoe: ['custom_made_shoes'],
+  bag: ['bridal_bags_clutches'],
+  stylist: [
+    'stylist_decorator',
+    'proposal_setup',
+    'balloon_decor',
+    'capiz_native_decor',
+    'hacienda_heritage_decor',
+    'mandap_decor',
+    'maranao_okir_decor',
+    'double_happiness_decor',
+    'chuppah_rental',
+    'tea_set_styling',
+  ],
+  bouquet: ['bridal_bouquet_specialty', 'florals', 'garden_wedding_florist', 'beach_wedding_florist'],
+  jewellery: ['engagement_ring', 'wedding_ring', 'bridal_jewellery', 'bridal_headpiece', 'flower_girl_tiara'],
+};
+
+export function makerOf(key: MakerKey): Maker {
+  const m = MAKERS.find((x) => x.key === key);
+  if (!m) throw new Error(`Unknown maker: ${key}`);
+  return m;
+}
+
+/** Who is asking: a Setnayan staff admin (`requireAdmin` / `public.is_admin`), and whether the shop holds the maker. */
+export type MakerViewer = { setnayanAdmin: boolean; shopHolds?: boolean };
+
+/** THE rule. A Setnayan admin opens every maker built in the app, always; anyone else only when the shop holds it. */
+export function canOpenMaker(viewer: MakerViewer, maker: Maker): boolean {
+  if (maker.built !== 'app') return false;
+  if (viewer.setnayanAdmin) return true;
+  return viewer.shopHolds === true;
+}

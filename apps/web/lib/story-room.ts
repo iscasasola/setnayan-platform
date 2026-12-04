@@ -57,7 +57,7 @@ export type RoomTable = {
   xPct: number;
   yPct: number;
   /** The shape hint from the shipped catalogue — round, long, sweetheart… */
-  shape: 'round' | 'long_banquet' | 'family_head' | 'sweetheart' | 'serpentine';
+  shape: 'round' | 'square' | 'long_banquet' | 'family_head' | 'sweetheart' | 'serpentine';
 };
 
 /**
@@ -420,6 +420,7 @@ export type RoomSnapshot = {
 
 const TABLE_SHAPES: ReadonlySet<string> = new Set([
   'round',
+  'square',
   'long_banquet',
   'family_head',
   'sweetheart',

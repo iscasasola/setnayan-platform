@@ -23,6 +23,12 @@
  *     invalid HTML and activates both, so the menu would navigate into the
  *     event under it. It is a sibling inside a `relative` wrapper.
  *
+ * ⚖ RE-AIMED 2 Dec 2026 (simpler My Home, drawing `prototypes/my_home_simpler_2026-12-02/`). The board's card is
+ * retired; its count now rides the Yours list's two compositions — the photo (the soonest event you run) and the
+ * quiet row. The map card retires the NAMED counter ("43 TASKS OVERDUE · 21%" → one number, "N need you"), so the two
+ * checks that held the label's wording ("the NAMED counter", "never says the same number twice") are retired with it;
+ * the three holdings above are kept, each on the Yours list, and none can pass by comparing 0 to 0.
+ *
  * Every assertion runs over `stripComments` output and is anchored to the ACT
  * (a rendered element, a passed prop) rather than a bare identifier — this file
  * argues about mechanisms in its own comments, and a guard that a comment can
@@ -39,6 +45,8 @@ import { stripComments } from '@/lib/strip-comments';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const LAUNCHER = resolve(HERE, '..', '..', '(hub)', 'dashboard', 'page.tsx');
+/** The Yours list's photo and rows (simpler My Home). */
+const VIEW = resolve(HERE, '_components/unihome.tsx');
 const MENU = resolve(HERE, '_components/event-card-menu.tsx');
 const DELETE_ACTIONS = resolve(
   HERE,
@@ -50,88 +58,39 @@ const DELETE_ACTIONS = resolve(
 const COLLECTION_CARD = resolve(HERE, '../../_components/collection-card.tsx');
 const read = (p: string) => readFileSync(p, 'utf8');
 
-/**
- * Every place the board mounts a card. Counted from the SOURCE rather than
- * written down as a number: the board grew a shelf on 2026-08-20 (Finished
- * split into Unpublished + Published) and a hardcoded 5 turned that into a
- * failure of a guard that was not actually broken. **A count of what exists is
- * a fact; a count typed into a test is a claim with an expiry date.**
- */
-function cardMounts(src: string): number {
-  return (src.match(/<GlassEventCard\s/g) ?? []).length;
-}
-
 test('EVERY card composition receives its own event’s summary', () => {
-  const src = stripComments(read(LAUNCHER));
-  const mounts = cardMounts(src);
-  const passes = (src.match(/summary=\{decisionByEvent\.get\(/g) ?? []).length;
-  assert.ok(mounts >= 5, `Only ${mounts} card mounts found — the board lost a composition.`);
-  assert.equal(
-    passes,
-    mounts,
-    `${mounts} board cards are mounted but only ${passes} are handed a per-event ` +
-      'summary. A card that stops receiving one shows no count and looks ' +
-      'perfectly fine.',
-  );
-});
-
-test('the one card renders the NAMED counter, at every width', () => {
-  const src = stripComments(read(LAUNCHER));
-  const mounts = src.match(/attention=\{eventAttention\(summary, stance\)\}/g) ?? [];
-  assert.equal(
-    mounts.length,
-    1,
-    `eventAttention fills the card ${mounts.length} time(s). There is one card ` +
-      'composition; more than one mount means a second card came back without ' +
-      'this guard noticing, and none means the count is gone from the board.',
-  );
-  /*
-    ⚠ THE PHONE GAINED SOMETHING HERE, IT DID NOT LOSE IT. The two-up chip that
-    used to serve phones could not fit a named label, so it printed a bare
-    total ("3 need you"). The card that replaced it renders the same
-    `EventAttention` the wide layout always had — the count AND what it is
-    about. The retired assertion on the chip's bare total is not restated
-    anywhere, because there is no longer anything that renders one.
-  */
+  const page = stripComments(read(LAUNCHER));
+  const view = stripComments(read(VIEW));
+  // ONE mapping builds every row's figure, from that row's own event — and every row goes through it.
+  assert.equal((page.match(/\bneedYou: /g) ?? []).length, 1, 'the "need you" figure is set in more than one place — two copies drift');
+  assert.match(page, /rows: ordered\.map\(toCard\),/, 'a Yours row is built outside the one mapping');
+  // Both compositions print it: the photo and the quiet row.
+  assert.match(view, /<span className=\{u\.hu\} data-yours-hero-num="need">\s*<b>\{formatCount\(card\.needYou\)\}<\/b>need you/, 'the photo lost its count');
+  assert.match(view, /\{scored \? <NeedWords n=\{card\.needYou\} \/> : null\}/, 'the quiet row lost its count');
 });
 
 test('the counter never renders for an invited card', () => {
-  const src = stripComments(read(LAUNCHER));
-  // An invited person has no payments to settle and no quotes to approve —
-  // those are the host's decisions. Same rule that keeps "% planned" off an
-  // invited card.
-  assert.match(
-    src,
-    /if \(stance === 'invited'\) return undefined;/,
-    'EventAttention lost its invited-card refusal — it would quote somebody ' +
-      'else’s decisions at a guest who cannot act on them.',
-  );
-  /*
-    The chip's own parallel refusal (`summary.total > 0 && stance !== 'invited'`)
-    went with the chip. One component now decides this, which is why the refusal
-    above is the whole rule rather than one of two copies that could drift.
-  */
+  const page = stripComments(read(LAUNCHER));
+  const view = stripComments(read(VIEW));
+  // An invited person has no payments to settle and no quotes to approve — those are the host's decisions.
+  assert.match(view, /const scored = !invited && phase !== 'celebrated';/, 'an invited row is scored');
+  // The photo is only ever an event you run or help with, so it never quotes a host's count at a guest.
+  assert.match(page, /\(o\.phase === 'today' \|\| o\.phase === 'ahead'\) && eventStance\(o\.e\.member_type\) !== 'invited'/, 'the photo can be an invited event');
 });
 
 test('an absent summary renders nothing — never a zero', () => {
-  const src = stripComments(read(LAUNCHER));
+  const view = stripComments(read(VIEW));
   assert.match(
-    src,
-    /if \(!summary \|\| summary\.total <= 0 \|\| !summary\.top\) return undefined;/,
-    'eventAttention must return nothing when there is no summary. An absence ' +
-      'is not a zero: a degraded read rendered as "0 need you" is a calm lie.',
+    view,
+    /if \(typeof n !== 'number' \|\| n <= 0\) return null;/,
+    'an unmeasured or zero count must print nothing on a row. An absence is not a zero.',
   );
-  // …and the card, handed nothing, prints nothing (an absent prop is not the
-  // `count: null` couldn't-load state and not a zero).
-  assert.match(
-    stripComments(read(COLLECTION_CARD)),
-    /if \(!attention\) return null;/,
-    'The collection card renders an attention row when it was handed none.',
-  );
+  assert.match(view, /if \(n === 'unread'\) return <span data-yours-need="unread">Couldn’t read Today<\/span>;/, 'a refused read must be said, not dropped');
+  assert.match(view, /typeof card\.needYou === 'number' && card\.needYou > 0 \? \(/, 'the photo prints a zero or an unmeasured count');
 });
 
 test('the one-event nudge banner is gone', () => {
-  const src = stripComments(read(LAUNCHER));
+  const src = stripComments(read(LAUNCHER)) + stripComments(read(VIEW));
   assert.doesNotMatch(
     src,
     /watchRows\[0\]/,
@@ -141,44 +100,32 @@ test('the one-event nudge banner is gone', () => {
 });
 
 test('the card menu is a sibling of the card, never inside the link', () => {
-  const src = stripComments(read(LAUNCHER));
-  // The wrapper owns the positioning context; the menu follows {children}.
+  const src = stripComments(read(MENU));
+  // The row's tap is a <Link>; the ⋯ is a <button> AFTER it, inside the same wrapper.
   assert.match(
     src,
-    /<div className="relative h-full">\s*\{children\}\s*<EventCardMenu/,
-    'EventCardMenu must render as a sibling AFTER the card inside a relative ' +
-      'wrapper. Nested inside the card’s <Link> it is invalid HTML and every ' +
+    /<Link href=\{card\.dashboardHref\} className=\{ecm\.hit\}[^>]*>\s*\{card\.body\}\s*<\/Link>\s*<button/,
+    'the ⋯ must render as a sibling AFTER the row’s link. Nested inside the <Link> it is invalid HTML and every ' +
       'press on it also navigates to the event underneath.',
-  );
-  assert.doesNotMatch(
-    src,
-    /<CardShell[\s\S]{0,4000}?<EventCardMenu/,
-    'EventCardMenu appears inside a CardShell — that is the nested-button bug.',
   );
 });
 
 test('only a couple member is offered the menu, matching the server gate', () => {
-  const src = stripComments(read(LAUNCHER));
-  assert.match(
-    src,
-    /if \(event\.member_type !== 'couple'\) return <>\{children\}<\/>;/,
-    'The menu must be withheld from anyone who is not a couple member. ' +
-      'deleteOwnEvent admits couple members only, so offering it more widely ' +
-      'is a door to a refusal.',
-  );
+  const page = stripComments(read(LAUNCHER));
+  const fn = page.slice(page.indexOf('const cardMenu = '), page.indexOf('const toCard = '));
+  // An invited row has no menu; a helper's has only doors (Hub · Chat · Memories). Put away and Delete — the two
+  // controls deleteOwnEvent / setEventArchived gate on the couple seat — are the organiser's alone.
+  assert.match(page, /menu: stance === 'invited' \? null : cardMenu\(e, stance\),/, 'an invited row is offered a menu');
+  assert.match(fn, /const organiser = stance === 'organiser';/);
+  assert.match(fn, /canPutAway: organiser,\s*canDelete: organiser,/, 'put away / delete offered beyond the couple seat');
 });
 
 test('every card that shows a menu also reserves room for it', () => {
-  const src = stripComments(read(LAUNCHER));
-  // The `upcoming[0]` variant went with the phone hero — the board no longer
-  // singles out a first event, so every reservation is written the same way.
-  const reserved = src.match(/hasMenu=\{event\.member_type === 'couple'\}/g) ?? [];
-  assert.equal(
-    reserved.length,
-    cardMounts(src),
-    'Every board card must tell its card whether a menu will be laid over it. ' +
-      'Without the reservation the button sits on top of a line of truncating ' +
-      'text.',
+  const view = stripComments(read(VIEW));
+  assert.match(
+    view,
+    /\{card\.menu && card\.dashboardHref \? <span className=\{u\.dotsRoom\} aria-hidden \/> :/,
+    'a row with a ⋯ no longer reserves its corner — the button sits on top of a truncating line of text',
   );
 });
 
@@ -217,28 +164,12 @@ test('a blocked event states the refusal before anything is typed', () => {
 });
 
 test('the card menu is actually MOUNTED on every card, not merely defined', () => {
-  const src = stripComments(read(LAUNCHER));
-  // 🚨 THE GAP AN ADVERSARIAL PASS FOUND IN THIS FILE'S FIRST CUT. Every other
-  // assertion here proved the wrapper was DEFINED and that cards were told a
-  // menu would be laid over them (`hasMenu`) — neither of which renders it.
-  // Deleting every <BoardCardWithMenu> wrapper left the whole launcher suite
-  // green while the menu vanished from the product: the classic
-  // imported-but-not-mounted decoration, in a guard file written to prevent
-  // exactly that.
-  //
-  // DERIVED from cardMounts for the reason this file's own header gives — a
-  // count typed into a test is a claim with an expiry date. It expired inside
-  // one branch: the PUBLISHED shelf arrived with two more card call sites and
-  // a hardcoded 5 would have failed for a reason that had nothing to do with
-  // whether those new cards were wired.
-  const wrapped = (src.match(/<BoardCardWithMenu\b/g) ?? []).length;
-  assert.equal(
-    wrapped,
-    cardMounts(src),
-    `${cardMounts(src)} board cards are mounted but ${wrapped} are wrapped in ` +
-      'the menu. A card rendered outside the wrapper cannot be put away or ' +
-      'removed, and looks completely normal.',
-  );
+  const view = stripComments(read(VIEW));
+  // Both compositions go through Pressable, and Pressable renders the menu whenever the row has one.
+  assert.match(view, /return <Pressable card=\{card\} body=\{body\} place="hero" \/>;/, 'the photo is not wrapped in the menu');
+  assert.match(view, /if \(card\.menu && card\.dashboardHref\) return <Pressable card=\{card\} body=\{face\} place="row" \/>;/, 'a row is not wrapped in the menu');
+  const pressable = view.slice(view.indexOf('function Pressable('), view.indexOf('function ShopRow('));
+  assert.match(pressable, /<EventCardMenu\s+trigger="card"/, 'Pressable defines the menu but never mounts it');
 });
 
 /*
@@ -298,32 +229,9 @@ test('the removal dialog counts only guests the couple can actually see', () => 
   );
 });
 
-test('the pill never says the same number twice', () => {
-  const src = stripComments(read(LAUNCHER));
-  // 🔴 THE OWNER SAW "9 need you · 9 tasks overdue" ON HIS OWN HOME SCREEN.
-  // summarizeEventDecisions always returns a COUNT-LED label, so when the total
-  // equals the top action's count — everything waiting is one kind — printing
-  // the total as well states the same number twice.
-  //
-  // The total is passed ONLY when other kinds are also waiting, i.e. when it is
-  // strictly larger than the top count and therefore says something the label
-  // cannot.
-  //
-  // Since 2026-09-24 the two halves live apart: the board hands the card the
-  // total AND how many the label already names; the card's attention row prints
-  // the total only when it is strictly larger. Both halves are pinned, because
-  // either one drifting alone brings the repetition back.
-  assert.match(
-    src,
-    /count: summary\.total,\s*label: summary\.top\.label,\s*labelCount: summary\.top\.count,/,
-    'The board stopped telling the card how many the label already names — ' +
-      'the card can no longer tell whether the total adds anything.',
-  );
-  const card = stripComments(read(COLLECTION_CARD));
-  assert.match(
-    card,
-    /attention\.labelCount != null && attention\.count > attention\.labelCount\s*\?\s*attention\.count\s*:\s*undefined/,
-    'The total is printed unconditionally again — a card with one kind of ' +
-      'thing waiting will read "9 need you · 9 tasks overdue".',
-  );
-});
+/*
+  ⛔ RETIRED 2026-12-02 — "the pill never says the same number twice" (and "the one card renders the NAMED counter").
+  Both held the board card's NAMED attention row ("9 need you · 9 tasks overdue"). The simpler My Home drawing's map
+  card replaces it with one number, "N need you", with no label beside it — so there is no second number to repeat.
+  The collection card's own pill rule is still held above ("the pill never prints its total…").
+*/

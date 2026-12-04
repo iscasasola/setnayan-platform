@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { VendorAddonSku } from './vendor-addon-tier-pricing';
+import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 
 /**
  * ⚖ 21 NOV — OWNER: *"Make it 0"* (DECISION_LOG 21 Nov, answering "Is the add-on's free window 0?"). There is NO free
@@ -56,12 +57,7 @@ const FREE_BOOKING_LIMIT = 0;
  * set is what makes "inside the first 5" here mean the same thing as "fee waived"
  * there. A drift test pins it against the sibling booked-status constant.
  */
-export const COMMITTED_BOOKING_STATUSES = [
-  'contracted',
-  'deposit_paid',
-  'delivered',
-  'complete',
-] as const;
+export const COMMITTED_BOOKING_STATUSES = BOOKED_EVENT_VENDOR_STATUSES;
 
 /**
  * The add-ons the owner made free during the first-5 window (2026-07-25). Kept as

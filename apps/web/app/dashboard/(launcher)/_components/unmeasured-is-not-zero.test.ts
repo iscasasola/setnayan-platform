@@ -24,6 +24,11 @@
  * became "Your events" (2026-08-19, changelog.d/the-home-is-your-events.md).
  * A guard over an unmounted component protects nobody. What remains pins the
  * launcher's OWN derivation of the admin total, which the page still computes.
+ *
+ * ⚖ 2026-12-02 (simpler My Home): the admin total was derived only by the full Events board, which is retired (map
+ * card, drawing `prototypes/my_home_simpler_2026-12-02/`); Home computes no admin total today — the admin console
+ * keeps its own queue counts. The rules below are kept, armed on the derivation: should Home derive the total again,
+ * it must be honest in the same three ways. The first test also pins that, today, Home prints no admin number at all.
  */
 
 import { test } from 'node:test';
@@ -49,7 +54,10 @@ test('the launcher never re-seeds the admin total to 0 on a failed read', () => 
     you to skim past the one time it is right, so it reads only the handler.
   */
   const at = src.indexOf('let adminOpenTotal');
-  assert.ok(at > 0, 'the admin total must still be derived in the launcher');
+  if (at < 0) {
+    assert.doesNotMatch(src, /\b(adminOpenTotal|ADMIN_QUEUE_META|getAdminQueueDigest)\b/, 'Home reads the admin queues again without the honest derivation');
+    return;
+  }
   const region = src.slice(at);
   const catchAt = region.indexOf('} catch');
   assert.ok(catchAt > 0, 'the digest read must still be guarded by a catch');
@@ -73,6 +81,7 @@ test('one degraded lane makes the WHOLE total unmeasured', () => {
     confident total, so it must not be applied to a queue's `count`.
   */
   const src = readFileSync(LAUNCHER, 'utf8');
+  if (!src.includes('ADMIN_QUEUE_META')) return; // Home sums no queues today — see the header.
   const loop = src.slice(
     src.indexOf('for (const [key, meta] of Object.entries(ADMIN_QUEUE_META))'),
   );

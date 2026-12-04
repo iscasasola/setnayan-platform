@@ -416,6 +416,13 @@ export interface TierCaps {
    */
   specialTools: boolean;
   /**
+   * 🛠 THE MAKERS (Cake · Gown "Attire Maker" · Shoe) — the plans a PAID maker term works on (owner 2026-12-01, specs
+   * DECISION_LOG e3d4af51: *"it needs to be under Pro and Ultra"*). Plus does not open a maker, though it still opens the
+   * other paid widgets (`specialTools`). The SQL twin is `vendor_maker_plan_open`; the whole answer is
+   * `vendor_store_tool_open`. A Setnayan admin opens every maker free (Admin › Studio › Makers), never through this.
+   */
+  makers: boolean;
+  /**
    * STORAGE — the stored files a shop may keep, in bytes (owner 2026-11-22 "FINAL LADDER": the plans ARE storage sizes; sizes fixed by owner 2026-11-23
    * "SUPPLIER SIZES FIXED": "free should only be 50 clients compressed photos" · "Pro is 256Gb · Ultra is 1TB"; no chat &
    * documents room, "Yes, drop it"): Free 50 MB · Verified 1 GB · Plus 50 GB · Pro 256 GB · Ultra 1 TB. Every plan has one now; `null` stays in the type only for an unreadable
@@ -468,6 +475,7 @@ export const TIER_CAPS: Record<VendorTier, TierCaps> = {
     cardMakerDetailed: false, // owner 2026-11-18 "SUPPLIER PLANS REBUILT" (ruling 33): Free = Basic maker only; Verified and up = Detailed + all 7 Availability styles
     floorPlanUnits: false, // owner 2026-11-22 "FINAL LADDER": Floor plan view on every paid size; Grid for all
     specialTools: false, // a paid widget works only on a paid plan, and only once bought (owner a02673ac, 23 Nov)
+    makers: false, // a maker opens only on Pro or Ultra (owner 2026-12-01, DECISION_LOG e3d4af51)
     formVideoLinks: false, // owner 2026-11-22 "FINAL LADDER": every tool on every paid size
     editorialTagged: true, // always free (Simplicity Canon rule 2 · 2026-07-16)
     editorialFeatures: false, // proactive editorial featuring — Pro+ (§ 1 GROW)
@@ -519,6 +527,7 @@ export const TIER_CAPS: Record<VendorTier, TierCaps> = {
     cardMakerDetailed: true, // owner 2026-11-18 "SUPPLIER PLANS REBUILT" (ruling 33): Free = Basic maker only; Verified and up = Detailed + all 7 Availability styles
     floorPlanUnits: false, // owner 2026-11-22 "FINAL LADDER": Floor plan view on every paid size; Grid for all
     specialTools: false, // a paid widget works only on a paid plan, and only once bought (owner a02673ac, 23 Nov)
+    makers: false, // a maker opens only on Pro or Ultra (owner 2026-12-01, DECISION_LOG e3d4af51)
     formVideoLinks: false, // owner 2026-11-22 "FINAL LADDER": every tool on every paid size
     slotsPerDay: Infinity, // no plan limit (2026-10-23; was 1)
     slotsTimeBounded: false,
@@ -556,6 +565,7 @@ export const TIER_CAPS: Record<VendorTier, TierCaps> = {
     cardMakerDetailed: true, // owner 2026-11-18 "SUPPLIER PLANS REBUILT" (ruling 33): Free = Basic maker only; Verified and up = Detailed + all 7 Availability styles
     floorPlanUnits: true, // owner 2026-11-22 "FINAL LADDER" + "STARTER BUSINESS": every tool on every paid size
     specialTools: true, // a paid widget bought in the Toolkit works on this plan (owner a02673ac, 23 Nov; was "included")
+    makers: false, // a maker opens only on Pro or Ultra (owner 2026-12-01, DECISION_LOG e3d4af51)
     formVideoLinks: true, // owner 2026-11-22 "FINAL LADDER" + "STARTER BUSINESS": every tool on every paid size
     chat: 'chat',
     parentCategories: Infinity, // owner 2026-11-22 "FINAL LADDER" + "STARTER BUSINESS": no category cap on a paid size
@@ -601,6 +611,7 @@ export const TIER_CAPS: Record<VendorTier, TierCaps> = {
     cardMakerDetailed: true, // owner 2026-11-18 "SUPPLIER PLANS REBUILT" (ruling 33): Free = Basic maker only; Verified and up = Detailed + all 7 Availability styles
     floorPlanUnits: true, // owner 2026-11-22 "FINAL LADDER" + "STARTER BUSINESS": every tool on every paid size
     specialTools: true, // a paid widget bought in the Toolkit works on this plan (owner a02673ac, 23 Nov; was "included")
+    makers: true, // a maker opens only on Pro or Ultra (owner 2026-12-01, DECISION_LOG e3d4af51)
     formVideoLinks: true, // owner 2026-11-22 "FINAL LADDER" + "STARTER BUSINESS": every tool on every paid size
     serviceCardsTotal: Infinity, // owner 2026-11-22 "FINAL LADDER" + "STARTER BUSINESS": live cards 1 · 3 · 15 · no limit · no limit
     chat: 'chat',
@@ -648,6 +659,7 @@ export const TIER_CAPS: Record<VendorTier, TierCaps> = {
     cardMakerDetailed: true, // owner 2026-11-18 "SUPPLIER PLANS REBUILT" (ruling 33): Free = Basic maker only; Verified and up = Detailed + all 7 Availability styles
     floorPlanUnits: true, // owner 2026-11-22 "FINAL LADDER" + "STARTER BUSINESS": every tool on every paid size
     specialTools: true, // a paid widget bought in the Toolkit works on this plan (owner a02673ac, 23 Nov; was "included")
+    makers: true, // a maker opens only on Pro or Ultra (owner 2026-12-01, DECISION_LOG e3d4af51)
     formVideoLinks: true, // owner 2026-11-22 "FINAL LADDER" + "STARTER BUSINESS": every tool on every paid size
     serviceCardsTotal: Infinity, // owner 2026-11-22 "FINAL LADDER" + "STARTER BUSINESS": live cards 1 · 3 · 15 · no limit · no limit
     chat: 'chat',

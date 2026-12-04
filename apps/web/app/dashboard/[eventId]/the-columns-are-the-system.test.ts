@@ -26,10 +26,13 @@ const read = (rel: string) => stripComments(readFileSync(join(HERE, rel), 'utf8'
 const READING = { tw: 'max-w-3xl', css: '48rem' };
 const WIDE = { tw: 'max-w-5xl', css: '64rem' };
 
-test('Home — its phone column, and no cap from md (owner 2026-10-23; moved down to md 2026-10-24)', () => {
-  // The control center's detail version starts at 768 (`md`) — "the builder moves that split down to md so the tablet
-  // gets the detail in two columns" (home_control_center_2026-10-24_fable.html).
-  assert.match(read('_components/home-first-screen.tsx'), /data-home-column className="[^"]*\bmax-w-xl\b[^"]*\bmd:max-w-none\b/);
+test('Today — ONE reading column at every width (owner 1 Dec 2026, simpler event dashboard)', () => {
+  // RE-AIMED 1 Dec 2026: the control center's two-column detail (md) and 1280 board are retired with "HOME IS THE
+  // EVENT'S CONTROL CENTER". The approved drawing (`prototypes/event_dashboard_simpler_2026-12-01/`, desktop): "Today
+  // is one 720 px column: the mast and the list" — the section is that column, and nothing inside it widens.
+  const src = read('_components/home-first-screen.tsx');
+  assert.match(src, /<section data-home-first-screen aria-label="Today" className="[^"]*\bmx-auto\b[^"]*\bmax-w-3xl\b/, 'Today is not the one reading column (48 rem, the drawing’s 720 px column)');
+  assert.doesNotMatch(src.slice(src.indexOf('export function HomeFirstScreen'), src.indexOf('export function YourServices')), /md:max-w-none|xl:grid-cols-3/, 'Today widens past its one column');
 });
 
 test('Guests List and Setup read; the Map is the wide stage', () => {
@@ -48,11 +51,17 @@ test('Guests List and Setup read; the Map is the wide stage', () => {
   assert.match(map, new RegExp(`max-width:\\s*${WIDE.css};`), 'the Map is not the 64-rem wide stage');
 });
 
-test('Budget reads', () => {
+// 🖥 SUPERSEDED FOR BUDGET (owner-approved 3 Dec 2026, `prototypes/budget_simplest_2026-12-03/`, DECISION_LOG "THE
+// SIMPLEST BUDGET"): the 768 px column was a named fault — Budget fills the body like Home, Guests List and Suppliers,
+// with the list and the right pane (and from 1600 px By category) side by side. Each sn-col section is uncapped.
+test('Budget fills the body', () => {
   const page = read('budget/page.tsx');
   const sections = [...page.matchAll(/<section className="sn-col([^"]*)"/g)];
   assert.ok(sections.length >= 1, 'the budget page lost its sn-col section');
-  for (const m of sections) assert.match(m[1]!, new RegExp(`\\b${READING.tw}\\b`), `a budget column is not the reading column: "sn-col${m[1]}"`);
+  for (const m of sections) {
+    assert.match(m[1]!, /\bmax-w-none\b/, `a budget column is capped again: "sn-col${m[1]}"`);
+    assert.doesNotMatch(m[1]!, new RegExp(`\\b${READING.tw}\\b`), 'the budget is back in the 768 px reading column');
+  }
 });
 
 // (The Studio product that read as a column here was the Papic page — removed 2026-10-26; its card lives on Home ›

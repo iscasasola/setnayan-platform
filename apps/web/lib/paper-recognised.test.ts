@@ -47,6 +47,13 @@ const GENUINE = {
     city: 'Pasig', barangay: 'San Antonio', expiration_date: '2026-12-31',
     issuer: 'Office of the City Mayor, Business Permits and Licensing Office, Pasig City', markings: [],
   }),
+  // 🪪 The owner's ID (owner 2 Dec 2026) — read through the same parser, so id_type / id_number are proved to land.
+  id: withConfidence({
+    registry: 'id', id_type: 'drivers_license', id_number: 'D04-15-372918', owner_name: 'SANTOS, MARIA REYES',
+    account_name: null, registration_number: null, tin: null, rdo: null, address: null, city: null, barangay: null,
+    expiration_date: '2029-08-14', issuer: 'Land Transportation Office', markings: [], mrz: [],
+    read_as: 'Read as a Philippine Driver’s License for SANTOS, MARIA REYES.',
+  }),
 };
 
 const parsed = (text: string): ModelPaperRead => {
@@ -72,7 +79,9 @@ const FAKES: Array<{ name: string; slot: ReadableSlotKey; text: string; why: Reg
   { name: 'a DTI certificate with no owner and no validity', slot: 'dti_certificate', text: swap(GENUINE.dti, { owner_name: null, expiration_date: null }), why: /missing the owner's name, the valid-until date/ },
   { name: 'a BIR 2303 with no RDO code and no address', slot: 'bir_2303', text: swap(GENUINE.bir, { rdo: null, address: null }), why: /missing the business address, the RDO code/ },
   { name: 'a BIR 2303 whose "TIN" is not a TIN', slot: 'bir_2303', text: swap(GENUINE.bir, { registration_number: 'OR-88812' }), why: /missing the TIN/ },
-  { name: "a Mayor's Permit with no permit number and no validity", slot: 'mayors_permit', text: swap(GENUINE.lgu, { registration_number: null, expiration_date: null }), why: /missing the permit number, the valid-until date/ },
+  // Retargeted 2 Dec 2026 (owner: "each city has a different mayors permit"): the permit NUMBER is printed on some
+  // layouts and not others, so it is no longer required — the permit is held only for a missing year / validity.
+  { name: "a Mayor's Permit with no permit number and no validity", slot: 'mayors_permit', text: swap(GENUINE.lgu, { registration_number: null, expiration_date: null }), why: /missing the year or the valid-until date/ },
   // An issuer that is not the government body for that type.
   { name: 'a "DTI certificate" issued by a printing shop', slot: 'dti_certificate', text: swap(GENUINE.dti, { issuer: 'Quickprint Document Services' }), why: /not issued by the DTI/ },
   { name: 'a "BIR 2303" issued by a review school', slot: 'bir_2303', text: swap(GENUINE.bir, { issuer: 'Tax Review Academy Inc.' }), why: /not issued by the BIR/ },
@@ -81,7 +90,7 @@ const FAKES: Array<{ name: string; slot: ReadableSlotKey; text: string; why: Reg
   { name: 'a paper with no issuing office printed', slot: 'mayors_permit', text: swap(GENUINE.lgu, { issuer: null }), why: /no issuing office/ },
 ];
 
-const SLOT_OF: Record<string, ReadableSlotKey> = { dti: 'dti_certificate', sec: 'dti_certificate', bir: 'bir_2303', lgu: 'mayors_permit' };
+const SLOT_OF: Record<string, ReadableSlotKey> = { dti: 'dti_certificate', sec: 'dti_certificate', bir: 'bir_2303', lgu: 'mayors_permit', id: 'government_id' };
 
 function fileOne(text: string, r2Key = 'r2://vendor-verification/x/p.jpg') {
   const page: PageRead = { r2Key, page: null, fileProblem: null, model: parseModelPaperJson(text), qrTexts: [] };
@@ -140,6 +149,7 @@ function genuineInput(): AutoVerifyInput {
       { slotKey: 'dti_certificate', fileProblem: null, qrTexts: [`https://bnrs.dti.gov.ph/verify?bn=${dti.registrationNumber}`], model: dti },
       { slotKey: 'bir_2303', fileProblem: null, qrTexts: [], model: parsed(GENUINE.bir) },
       { slotKey: 'mayors_permit', fileProblem: null, qrTexts: [], model: parsed(GENUINE.lgu) },
+      { slotKey: 'government_id', fileProblem: null, qrTexts: [], model: parsed(GENUINE.id) },
     ],
   };
 }

@@ -160,7 +160,9 @@ test('every Create-a-service link in the product opens the maker', () => {
   // first-run checklist step "Put up your first service" renders ONLY while the
   // supplier has zero cards.
   const sites = [
-    'app/vendor-dashboard/layout.tsx',
+    // 🏷 The Service cards tab's "Add a service card" (five tabs, owner 1 Dec 2026) — it replaced the bar's
+    // "+ Create service card" in `app/vendor-dashboard/layout.tsx`, which makes nothing now.
+    'app/vendor-dashboard/services/page.tsx',
     'lib/vendor-first-steps.ts',
     // The tool pages redraw (v3, 21 Nov 2026): the not-a-music-shop door moved into the screen file.
     'app/vendor-dashboard/repertoire/_components/repertoire-view.tsx',
@@ -264,8 +266,10 @@ test('My Shop’s own "Add a service" controls open the maker', () => {
   assert.equal(toMaker, 1, `expected the S3 return link, found ${toMaker}`);
   assert.match(mgr, /<ServicesEmptyCard \/>/, 'the empty list lost its New service door');
   assert.match(read('app/vendor-dashboard/shop/_components/services-empty-card.tsx'), /href=\{SERVICE_MAKER_HREF\}/, 'the empty state’s New service does not open the maker');
-  const head = read('app/vendor-dashboard/shop/page.tsx');
-  assert.match(head, /serviceHref=\{SERVICE_MAKER_HREF\}/, 'the services head’s ＋ › New service no longer opens the maker');
+  // RE-AIMED (five tabs, 1 Dec 2026): the services head left the Shop face with the list (Service cards tab). Its ＋
+  // menu is the shared add choices, whose New service is the maker.
+  const choices = read('lib/shop-add-choices.ts');
+  assert.match(choices, /label: 'New service'/, 'the ＋ menu lost New service');
   assert.ok(
     !/href=\{SERVICE_PICKER_HASH\}/.test(mgr),
     'a shop create link went back to the in-page drawer',

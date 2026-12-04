@@ -35,7 +35,9 @@ import { TOURS, type TourKey } from './tours';
 const WEB = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel: string) => readFileSync(resolve(WEB, rel), 'utf8');
 
-type Surface = { name: string; file: string; from?: string; to?: string };
+/** `holds`: the one control this surface must still draw, when an owner-approved drawing names one other than a
+ *  PickMenu (never wider than that one surface). */
+type Surface = { name: string; file: string; from?: string; to?: string; holds?: RegExp };
 
 const SURFACES: Surface[] = [
   { name: 'Papic Decorate — filter + caption colour', file: 'app/papic/decorate/_components/kwento-decorator.tsx' },
@@ -48,13 +50,19 @@ const SURFACES: Surface[] = [
     to: 'function TemplateCard(',
   },
   {
-    name: 'Your Team — Sort by',
-    file: 'app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx',
-    // The ONE dropdown is built once (`sortMenu`) and drawn by the pre-replan
-    // bar and by each "More to compare" head — re-anchored 2026-10-08 when it
-    // moved out of the bar's own JSX.
-    from: 'const sortMenu = (',
-    to: '<UnreadCtx.Provider value={benchUnread}>',
+    // Owner 3 Dec 2026: retire the old bench — its Sort by left with it. Find's category is the one choice now. The
+    // approved drawing (`prototypes/suppliers_simplest_2026-12-02/` S13 · S14, "Merge to 8") draws "All categories ▾"
+    // as ONE control opening a sheet of 8 folders — a long dropdown of every category is what the owner asked to
+    // retire. So Find must still mount that control, and the sheet must still be the house sheet; neither may be pills.
+    name: 'Suppliers Find — category',
+    file: 'app/dashboard/[eventId]/vendors/_components/find-grid.tsx',
+    holds: /<CategoriesButton\b/,
+  },
+  {
+    name: 'Suppliers Find — the category sheet',
+    file: 'app/dashboard/[eventId]/vendors/_components/find-categories.tsx',
+    from: 'export function CategoriesButton(',
+    holds: /<ScheduleSheet\b/,
   },
   {
     name: 'Budget tour — Save / Standard / Splurge',
@@ -67,14 +75,15 @@ const SURFACES: Surface[] = [
     // prototype draws it as ONE "All ▾" dropdown, "never pills".
     name: 'Budget — All · Owing · Paid',
     file: 'app/dashboard/[eventId]/budget/_components/budget-screen.tsx',
+    // The simplest Budget (3 Dec 2026): the thumb row is the file's last component, so its window runs to the end.
     from: 'function ThumbRow(',
-    to: 'function GroupUnread(',
   },
   {
+    // 📐 PR B2: the room's presets moved into the Room size sheet.
     name: 'Seat plan — room size',
-    file: 'app/dashboard/[eventId]/seating/_components/seating-editor.tsx',
-    from: 'change it if your room is different.',
-    to: 'Stage + dance-floor dimensions',
+    file: 'app/dashboard/[eventId]/seating/_components/room-size-sheet.tsx',
+    from: 'Pick a room</p>',
+    to: 'Or type its size</p>',
   },
   { name: 'Memories lenses', file: 'app/dashboard/(account)/library/_components/memories-thumb.tsx' },
   {
@@ -89,7 +98,8 @@ const SURFACES: Surface[] = [
 const CHOICE_STATE = /aria-pressed=\{[^}]*===|aria-current=\{|\sactive=\{[^}]*===/g;
 // `<PinnedRow` counts: its `picker` IS the shared PickMenu ("<Name> ▾", pinned-row.tsx) — Memories' lenses moved into
 // Home's pinned row on 11 Nov 2026 ("HOME IS THE PROFILE").
-const DROPDOWN = /<PickMenu\b|<LinkPickMenu\b|<SelectFilter\b|<select\b|<PinnedRow\b/;
+// `ListSliders` is the shared PickMenu behind a page top's sliders (`account-list-top.tsx`, 2 Dec 2026).
+const DROPDOWN = /<PickMenu\b|<LinkPickMenu\b|<SelectFilter\b|<select\b|<PinnedRow\b|<ListSliders\b/;
 
 export function pillRowsIn(src: string): string[] {
   const hits = [...src.matchAll(CHOICE_STATE)];
@@ -129,7 +139,7 @@ for (const s of SURFACES) {
       [],
       `${s.name} (${s.file}) has a single-choice pill row again. A choice of several options is ONE dropdown — the shared PickMenu (owner rule 2026-09-28).`,
     );
-    assert.match(w, DROPDOWN, `${s.name} (${s.file}) no longer holds a dropdown at all — the choice was deleted, not converted.`);
+    assert.match(w, s.holds ?? DROPDOWN, `${s.name} (${s.file}) no longer holds a dropdown at all — the choice was deleted, not converted.`);
   });
 }
 
@@ -140,7 +150,7 @@ const TOUR_MOUNTS: { key: TourKey; file: string; tag: 'MiniTour' | 'GuestGuidedT
   // guest_papic_me_v2 · customer_guest_list_v2, owner "the spotlight tour is missing so many parts") — held by
   // `lib/every-page-tour-points-at-its-page.test.ts` and `lib/the-host-page-tours-land.test.ts`.
   { key: 'customer_galleries_v1', file: 'app/dashboard/[eventId]/galleries/page.tsx', tag: 'MiniTour' },
-  // Budget and Papic are SPOTLIGHTS since 2026-10-22 (customer_budget_v2 · customer_papic_v2, owner "yes to all" on
+  // Budget is a SPOTLIGHT since 2026-10-22 (customer_budget_v2, owner "yes to all" on
   // journey_fixes_later Host 4) — their mounts, order and words are held by `lib/the-host-page-tours-land.test.ts`.
 ];
 

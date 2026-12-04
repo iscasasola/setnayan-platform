@@ -111,9 +111,9 @@ import { HOST_PAGE_TOURS, HOST_PAGE_TOURS_AFTER } from '@/lib/host-page-tours';
 import { loadGuestHelperCard } from '@/lib/guest-helper-card.server';
 import { quickAddTips } from '@/lib/quick-add-tips';
 import { tableWords } from '@/lib/table-words';
-import { readInviteTagsByGuest } from '@/lib/guest-chapter-invites';
+import { readInviteTagsByGuest, readInvitedModel } from '@/lib/guest-chapter-invites';
 import { AddGuestSheet, OpenAddGuestTextButton } from './_components/add-guest-sheet';
-import { GuestsExample } from './_components/guests-example';
+import { tableDisplayNames, withDisplayNames } from '@/lib/table-auto-name';
 
 /** The guest list's event columns: its own, and every one of the ONE clock's (`EVENT_CLOCK_COLUMNS`, lib/event-clock.ts)
  *  for "has this happened". Typed out so the held-row guard can read it; `lib/the-event-has-one-clock.test.ts` holds
@@ -579,6 +579,7 @@ export default async function GuestsPage({ params, searchParams }: Props) {
     eventPapic,
     storeShell,
     inviteTagsByGuest,
+    invitedModel,
   ] = await Promise.all([
     userRead,
     roleSetKeyRead,
@@ -595,6 +596,8 @@ export default async function GuestsPage({ params, searchParams }: Props) {
     storeShellRead,
     // 🏷 "After party only" — the rows of guests taken off part of the day (owner 2026-11-02, "Invited to").
     readInviteTagsByGuest(supabase, eventId),
+    // 🎉 The "Invited to" filter's model — the event's chapters or the five words, as the guest card draws them.
+    readInvitedModel(supabase, eventId),
   ]);
   if (!user) redirect('/login');
   if (isDelegateWithoutArea(viewer, 'guest_list')) {
@@ -630,7 +633,17 @@ export default async function GuestsPage({ params, searchParams }: Props) {
   const groups = groupsRead.groups;
   const membershipsMap = membershipsRead.memberships;
   const assignments = assignmentsRead.value;
-  const tables = tablesRead.value;
+  // 🪑 Each table under the name it SHOWS (the ONE reader, `tableDisplayNames` — lib/table-auto-name.ts), worked out from
+  // what this page already read — its groups, memberships, seats and guests — so nothing is asked twice: the seat
+  // column, the Seat sort, roster search and the table picker all say the name the table wears.
+  const tables = withDisplayNames(
+    tablesRead.value,
+    tableDisplayNames(tablesRead.value, assignmentsRead.value, {
+      labels: groupsRead.groups.map((g) => ({ group_id: g.group_id, label: g.label })),
+      members: [...membershipsRead.memberships].flatMap(([guest_id, ids]) => ids.map((group_id) => ({ guest_id, group_id }))),
+      broughtBy: guestsRead.rows.map((g) => ({ guest_id: g.guest_id, plus_one_of_guest_id: g.plus_one_of_guest_id ?? null })),
+    }),
+  );
   const floorPlan = floorPlanRead.measured ? floorPlanRead.plan : null;
   const sideReads = {
     groups: groupsRead.measured && membershipsRead.measured,
@@ -1143,6 +1156,7 @@ export default async function GuestsPage({ params, searchParams }: Props) {
       tablesMeasured={tablesRead.measured}
       tableByGuest={tableByGuest}
       inviteTagByGuest={inviteTagsByGuest ?? {}}
+      invitedModel={invitedModel}
       notCountedByGuest={notCountedByGuest}
       paxServices={paxServices}
       paxRefused={!notCountedList}
@@ -1811,9 +1825,6 @@ function EmptyState({
       <div className="mt-4 flex justify-center">
         <OpenAddGuestTextButton label={finished ? 'Add someone who came' : 'Add a guest'} />
       </div>
-      {/* 👻 THE EMPTY LOOK (Build 5 Lane H): the roster on sample rows, greyed under "Example" — only here, after the read
-          was MEASURED and came back with nobody; not for a day that is over (nobody plans a list for it any more). */}
-      {finished ? null : <GuestsExample />}
     </div>
   );
 }

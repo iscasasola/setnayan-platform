@@ -39,7 +39,9 @@ test('the tiles are drawn only when the shop has it on — through the existing 
   assert.match(PLUS, /if \(!r\) return;/, 'a failed read must draw no tile');
   assert.doesNotMatch(PLUS, /['"]use server['"]/, 'the tiles add no server action');
   assert.match(SHEET, /if \(cakeOn && threadId && cake === 'couple'\)/);
-  assert.match(SHEET, /if \(cakeOn && threadId && cake === 'vendor'\)/);
+  // For your service is shared with the Gown Maker (drawing gown_maker_way_in_2026-12-03, A3); the cake ask keeps its own switch.
+  assert.match(SHEET, /if \(\(cakeOn \|\| gownOn\) && threadId && cake === 'vendor'\)/);
+  assert.match(SHEET, /\{cakeOn \? \(\s*<li data-thread-tool-row="cake-ask"/, 'a shop with the Cake Maker off is offered the cake ask');
 });
 
 test('the couple’s "Design a cake" is full width at the end of Ask and opens the designer for this chat', () => {

@@ -1,5 +1,5 @@
 import { Suspense } from 'react';
-import { readNoSeatGuestIds } from '@/lib/guest-chapter-invites';
+import { readSeatPlanChapter } from '@/lib/guest-chapter-invites';
 import { ReadRefusedNotice } from '@/app/dashboard/[eventId]/_components/read-refused-notice';
 import { spreadForDisplay } from '@/lib/table-order';
 import { seatPlacedBy } from '@/lib/seat-why';
@@ -25,10 +25,12 @@ import {
   effectiveCapacity,
   fetchAssignments,
   fetchBooths,
-  fetchFloorPlan,
+  fetchFloorPlanMeasured,
   fetchSeatingConstraints,
-  fetchSigns,
+  fetchSignsMeasured,
   fetchTables,
+  countStillToSeat,
+  guestsStillToSeat,
   groupColorFor,
 } from '@/lib/seating';
 import { fetchBookedVendorsForBooths } from '@/lib/vendors';
@@ -37,7 +39,11 @@ import { isChineseWedding } from '@/lib/chinese-wedding';
 import { Spotlight } from '@/app/_components/spotlight';
 import { HOST_PAGE_TOURS, HOST_PAGE_TOURS_AFTER, MAKER_INNER_TOURS_AFTER } from '@/lib/host-page-tours';
 import { guestsViewHref, parseSeatView } from '@/lib/guests-views';
-import { PASSED_AWAY, REPRESENTED_BY, REQUEST_ENTRY_SOURCE, SIDE_ORDER } from '@/lib/guests';
+import { seatShortName } from '@/lib/seat-list-drop';
+import { seatPlanDryRun } from '@/lib/seat-plan-dry-run';
+import { dryRunView, stillUnseated, type DryRunView } from '@/lib/seat-plan-api';
+import { tableDisplayNames } from '@/lib/table-auto-name';
+import { PASSED_AWAY, REPRESENTED_BY, REQUEST_ENTRY_SOURCE, SIDE_ORDER, computeGuestStats, countsTowardEvent, guestRoleLabel, headcountForBasis } from '@/lib/guests';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { peopleLabels } from '@/lib/details-your-event';
 import type { SeatingDetailsShell, SeatingGuest, SeatingGroup } from './_components/seating-editor';
@@ -47,7 +53,7 @@ import { loadRoleNames } from '@/lib/role-names.server';
 import { roleSeatingLabels } from '@/lib/role-seating-labels';
 import { setSeatingAutoplace, setSeatingGroupAdjacency } from './actions';
 import { PLAN3D_BOOTH_ADS_ENABLED } from '@/lib/ghost-booths';
-import SeatingLabPage from './lab/page';
+import SeatingLabPage from './lab/_components/seating-room';
 import { SeatPlanInGuests } from './_components/seat-plan-in-guests';
 
 export const metadata = { title: 'Seating chart' };
@@ -108,16 +114,24 @@ export default async function SeatingPage({ params, searchParams }: Props) {
     return <NotSharedWithYou title="Seating chart" thing="seat plan" />;
   }
 
-  const [tables, assignments, guestsRead, groupsRaw, memberships, floorPlan, booths, signs, eventRow, constraints, roleSet, bookedVendors, venueRoomSize, roleNames, avatarCount] =
+  const [tables, assignments, guestsRead, groupsRaw, memberships, floorPlanRead, booths, signsRead, eventRow, constraints, roleSet, bookedVendors, venueRoomSize, roleNames, avatarCount] =
     await Promise.all([
-      fetchTables(supabase, eventId),
-      fetchAssignments(supabase, eventId),
+      // A2-D1: these two THROW on a refused read, and inside Guests › Seats no error boundary sits between them and the
+      // whole Guests page. Caught here: a refusal is said in the Seats view, the List stays.
+      fetchTables(supabase, eventId).catch((e: unknown) => {
+        logQueryError('SeatingPage.tables', e, { event_id: eventId }, 'graceful_degrade');
+        return null;
+      }),
+      fetchAssignments(supabase, eventId).catch((e: unknown) => {
+        logQueryError('SeatingPage.assignments', e, { event_id: eventId }, 'graceful_degrade');
+        return null;
+      }),
       fetchGuestsByEventMeasured(supabase, eventId),
       fetchGuestGroupsByEvent(supabase, eventId),
       fetchGroupMembershipsByEvent(supabase, eventId),
-      fetchFloorPlan(supabase, eventId),
+      fetchFloorPlanMeasured(supabase, eventId),
       fetchBooths(supabase, eventId, { brandedReader: createAdminClient() }),
-      fetchSigns(supabase, eventId),
+      fetchSignsMeasured(supabase, eventId),
       supabase
         .from('events')
         .select(`event_date_precision, ceremony_type, secondary_ceremony_type, gender_separation, seating_autoplace_enabled, seating_group_adjacency, slug, timezone, ${EVENT_CLOCK_COLUMNS}`)
@@ -145,6 +159,13 @@ export default async function SeatingPage({ params, searchParams }: Props) {
         .is(REPRESENTED_BY, null)
         .not('avatar_config', 'is', null),
     ]);
+  if (tables === null || assignments === null) {
+    return (
+      <section className="mx-auto w-full max-w-3xl px-4 py-6">
+        <ReadRefusedNotice what="your seat plan" />
+      </section>
+    );
+  }
   // 🔌 A refused guest read is never an empty room to seat (reads-are-honest, 2026-11-02 audit #14).
   if (!guestsRead.measured) {
     return (
@@ -153,9 +174,20 @@ export default async function SeatingPage({ params, searchParams }: Props) {
       </section>
     );
   }
+  // 🔌 A7-10 (final check 25 Nov): a refused floor-plan or signs read is not the couple's room — never the default
+  // room drawn as theirs, never the "Show guests their seats early" switch drawn Off because the read was refused.
+  if (!floorPlanRead.measured || !signsRead.measured) {
+    return (
+      <section className="mx-auto w-full max-w-3xl px-4 py-6">
+        <ReadRefusedNotice what="your floor plan" />
+      </section>
+    );
+  }
+  const floorPlan = floorPlanRead.plan;
+  const signs = signsRead.rows;
   /* 🪑 SEATS FOLLOW THE INVITATION (owner 2026-11-02): a guest taken off every seated chapter ("after party only") is
      not offered a seat. That read refused → everyone is offered, as before (the arranging actions stop instead). */
-  const noSeat = await readNoSeatGuestIds(supabase, eventId);
+  const { noSeat, chapter: seatChapter } = await readSeatPlanChapter(supabase, eventId);
   const guests = noSeat && noSeat.size > 0 ? guestsRead.rows.filter((g) => !noSeat.has(g.guest_id)) : guestsRead.rows;
   if (avatarCount.error) logQueryError('SeatingPage.avatars', avatarCount.error, { event_id: eventId }, 'graceful_degrade');
   const eventFacts = eventRow.data as { slug?: string | null; timezone?: string | null } | null;
@@ -213,11 +245,14 @@ export default async function SeatingPage({ params, searchParams }: Props) {
     return {
       guest_id: g.guest_id,
       name: guestDisplayName(g),
+      // 🪪 The Names chip's short name (Seats › List · On the cards › Names).
+      short_name: seatShortName(g),
       plus_one_of: g.plus_one_of_guest_id,
       initials: guestInitials(g),
       photo_url: g.photo_url ? photoDisplayUrls[g.photo_url] ?? null : null,
       side: g.side,
       group_id: groupIds[0] ?? null,
+      group_ids: groupIds,
       rsvp_status: g.rsvp_status,
       seated_table_id: seat?.table_id ?? null,
       seat_number: seat?.seat_number ?? null,
@@ -226,6 +261,9 @@ export default async function SeatingPage({ params, searchParams }: Props) {
       seat_placed_by: seatPlacedBy(seat?.placed_by),
       seat_placed_at: seat?.placed_at ?? null,
       role: g.role,
+      // 🪑 People step: the role in this couple's own words (`guestRoleLabel`), built here so the editor's chunk never
+      // imports the role-word modules (the bundle note in lib/role-seating-labels.ts).
+      role_label: guestRoleLabel(g.role, roleNames),
       group_category: g.group_category,
       meal_preference: g.meal_preference,
       dietary_restrictions: g.dietary_restrictions,
@@ -236,10 +274,13 @@ export default async function SeatingPage({ params, searchParams }: Props) {
   // Seat-reservation summary (RSVP "holds a place" → couple seats them).
   // Reserved = guests who confirmed attendance; seated = those already in a
   // chair; the rest still need a seat. Plus-ones are their own guest rows.
-  const reservedGuests = seatingGuests.filter((g) => g.rsvp_status === 'attending');
-  const reservedCount = reservedGuests.length;
-  const seatedCount = reservedGuests.filter((g) => g.seated_table_id !== null).length;
-  const toSeatCount = reservedCount - seatedCount;
+  // Reserved and still-to-seat come from the ONE readers (A2-D2 / A2-E4): the guest count from `computeGuestStats` ·
+  // `headcountForBasis`, the seats still to fill from `countStillToSeat` — never a filter of this page's own.
+  const countedGuestIds = new Set(guests.filter(countsTowardEvent).map((g) => g.guest_id));
+  const countedSeatingGuests = seatingGuests.filter((g) => countedGuestIds.has(g.guest_id));
+  const guestStats = computeGuestStats(guests);
+  const reservedCount = headcountForBasis(guestStats, 'attending');
+  const toSeatCount = countStillToSeat(countedSeatingGuests);
 
   // Smart Seat-Plan Phase 5: live auto-seating on/off + a capacity check.
   // Reconcile can only seat as many guests as there are chairs, so surface when
@@ -260,12 +301,62 @@ export default async function SeatingPage({ params, searchParams }: Props) {
     if (gb.error) logQueryError('SeatingPage.ghostBooths', gb.error, { event_id: eventId }, 'graceful_degrade');
     else ghostBoothsEnabled = (gb.data?.ghost_booths_enabled as boolean | null | undefined) ?? true;
   }
-  const nonDeclinedCount = seatingGuests.filter((g) => g.rsvp_status !== 'declined').length;
+  const nonDeclinedCount = headcountForBasis(guestStats, 'invited');
   const totalSeats = tables.reduce(
     (sum, t) => sum + effectiveCapacity(t.capacity, t.removed_seats),
     0,
   );
   const seatShortfall = Math.max(0, nonDeclinedCount - totalSeats);
+
+  // ✦ THE SMART LAYER'S DRY RUN (seat plan § 4.4): the same seater auto arrange runs, fill-only, on the rows this page
+  // already read — NO new read, NO new client fetch, nothing written. Suggestions honour the host's switch
+  // (`seat_suggestions`); a run that throws is `status: 'failed'` and the screen says so.
+  const dryRun = ((): DryRunView => {
+    // The naming and the shaping can throw too: the whole of it fails to "Couldn't check seats", never the page.
+    try {
+    const groupLabels = new Map(groupsRaw.map((g) => [g.group_id, g.label] as const));
+    const run = seatPlanDryRun({
+      tables,
+      guests: guests.map((g) => ({
+        guest_id: g.guest_id,
+        role: g.role,
+        group_category: g.group_category,
+        rsvp_status: g.rsvp_status,
+        plus_one_of_guest_id: g.plus_one_of_guest_id,
+        last_name: g.last_name,
+        first_name: g.first_name,
+        group_id: memberships.get(g.guest_id)?.[0] ?? null,
+        seating_priority: g.seating_priority ?? null,
+        side: g.side,
+      })),
+      assignments,
+      groupLabels,
+      floor: floorPlan,
+      roleSet,
+      groupAdjacency: adjacencyEnabled,
+    });
+    const shown = tableDisplayNames(tables, assignments, {
+      labels: groupsRaw.map((g) => ({ group_id: g.group_id, label: g.label })),
+      members: [...memberships].flatMap(([guest_id, ids]) => ids.map((group_id) => ({ guest_id, group_id }))),
+      broughtBy: guests.map((g) => ({ guest_id: g.guest_id, plus_one_of_guest_id: g.plus_one_of_guest_id ?? null })),
+    });
+    const byId = new Map(guests.map((g) => [g.guest_id, g] as const));
+    const seatable = guestsStillToSeat(guests, new Set(), roleSet);
+    return dryRunView(run, {
+      tables,
+      assignments,
+      unseatedNow: stillUnseated(seatable.length, assignments, new Set(seatable.map((g) => g.guest_id))),
+      nameOf: (id) => {
+        const g = byId.get(id);
+        return g ? guestDisplayName(g) : '';
+      },
+      tableName: (id) => shown.get(id) ?? '',
+    });
+    } catch (err) {
+      logQueryError('SeatingPage.dryRun', { message: err instanceof Error ? err.message : String(err) }, { event_id: eventId }, 'graceful_degrade');
+      return { status: 'failed', line: 'Couldn’t check seats · Try again' };
+    }
+  })();
 
   // ONE editor element — the props are never listed twice.
   const editorFor = (initialView: 'plan' | 'list', details: SeatingDetailsShell) => (
@@ -312,8 +403,11 @@ export default async function SeatingPage({ params, searchParams }: Props) {
       setSeatingAutoplace={setSeatingAutoplace}
       setSeatingGroupAdjacency={setSeatingGroupAdjacency}
       ghostBoothsEnabled={ghostBoothsEnabled}
+      /* 🔌 The page's own read seeds the first paint; after a change the editor asks `dryRun(eventId)` again. */
+      dryRun={{ first: dryRun }}
       initialView={initialView}
       details={details}
+      seatChapter={seatChapter}
       me={{
         id: user.id,
         name:

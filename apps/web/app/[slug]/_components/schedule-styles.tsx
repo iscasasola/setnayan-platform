@@ -21,8 +21,10 @@ import { formatCount } from '@/lib/format-number';
 
 export type ScheduleMomentView = {
   id: string;
-  /** The widget's own time label (viewer-local after mount, event-local before). */
+  /** The widget's own time label — always the VENUE's time (owner 2026-12-03). */
   timeLabel: string;
+  /** "10:30 PM your time · the day before" when the viewer's clock differs from the venue's; else null. */
+  yourTimeLabel: string | null;
   /** "Ceremony", "Reception" — the block's kind, in the event type's words;
    *  null when it would only repeat the moment's own title (`scheduleKickerFor`). */
   kindLabel: string | null;
@@ -83,6 +85,7 @@ export function ScheduleOneChapter({ moments, currentIndex, upNextIndex }: BodyP
                 {isNow ? 'Happening now' : isNext ? 'Up next' : `${formatCount(i + 1)} of ${formatCount(moments.length)}`}
               </p>
               <p className="mt-3 font-mono text-base tabular-nums text-gild">{m.timeLabel}</p>
+              {m.yourTimeLabel ? <p className="mt-1 text-xs text-ink/70">{m.yourTimeLabel}</p> : null}
               <p className="mt-2 font-sans text-xs uppercase tracking-[0.2em] text-ink/70">
                 {[m.kindLabel, isNow || isNext ? `${formatCount(i + 1)} of ${formatCount(moments.length)}` : null]
                   .filter(Boolean)
@@ -234,6 +237,7 @@ export function ScheduleClockFace({
       {open ? (
         <div className="border-t border-ink/12 pt-3 text-center" aria-live="polite">
           <p className="font-mono text-sm tabular-nums text-gild">{open.timeLabel}</p>
+          {open.yourTimeLabel ? <p className="text-xs text-ink/70">{open.yourTimeLabel}</p> : null}
           <p className="mt-1 font-pahina text-2xl font-light leading-snug text-ink">{open.label}</p>
           {open.location ? (
             <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-ink/65">

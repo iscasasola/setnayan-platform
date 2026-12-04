@@ -37,7 +37,7 @@ test('the Hub room lights Clients on the bar and on the rail — and nothing els
     const lit = VENDOR_BOTTOM_NAV_ITEMS.filter((i) => bottomNavItemMatches(path, i)).map((i) => i.key);
     assert.deepEqual(lit, ['customers'], `${path} lights ${JSON.stringify(lit)} on the phone bar — the Hub lives in Clients`);
     for (const role of ['owner', 'agent'] as const) {
-      assert.equal(activeRailKey(vendorRailCandidates(resolveVendorDestinations({ role }), null), path), 'customers', `${path} (${role}) lights no Clients on the rail`);
+      assert.equal(activeRailKey(vendorRailCandidates(resolveVendorDestinations({ role })), path), 'customers', `${path} (${role}) lights no Clients on the rail`);
     }
   }
 });

@@ -145,13 +145,12 @@ test('the guard is measured against the tree it was written for', () => {
   const src = readFileSync(join(WEB, WATCHED[0]), 'utf8');
   const n = WATCHED.reduce((a, rel) => a + probeSites(readFileSync(join(WEB, rel), 'utf8')).length, 0);
   assert.ok(n >= 10, 'try/catch matching has stopped working');
+  // RE-AIMED (five tabs, 1 Dec 2026): the Shop face reads no counts — its numbers come from the carousel's own funnel
+  // reader, which reads `error`. So the family SoftReadLog closes cannot hide on My Shop; if a count probe comes back
+  // there, it must come back through `SoftReadLog`.
   assert.ok(
-    // \b on BOTH sides: a bare /SoftReadLog/ also matches `SoftReadLogX`, so a
-    // sabotage that renamed the import sailed through this very assertion.
-    /\bSoftReadLog\b/.test(src),
-    'My Shop no longer uses SoftReadLog — the supabase-count family it closes is ' +
-      'invisible to this rule, so dropping it would remove the only thing checking ' +
-      'that family while this guard still reported green',
+    /\bSoftReadLog\b/.test(src) || !/\.count\s*\?\?\s*0|count:\s*'exact'/.test(src),
+    'My Shop counts again without SoftReadLog — the supabase-count family is invisible to this rule',
   );
 });
 

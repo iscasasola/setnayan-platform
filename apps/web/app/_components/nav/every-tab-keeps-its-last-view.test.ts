@@ -28,11 +28,13 @@ import {
   reselectInPlace,
   saveTabView,
   tabDoor,
+  tabForgets,
   takeTabRestore,
 } from './tab-memory';
 import { accountBarItems } from '@/app/dashboard/(launcher)/_components/account-bottom-nav';
 import { vendorBarItems } from '@/app/vendor-dashboard/_components/vendor-bottom-nav';
 import { HOME_HREF } from '@/lib/home-segments';
+import { buildCustomerMenuTree } from '@/lib/customer-menu';
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const src = (rel: string) => stripComments(readFileSync(join(WEB, rel), 'utf8'));
@@ -135,4 +137,48 @@ test('4 · the one double tap: Home ⇄ your shop, only on the tab you are on, o
   assert.match(hook, /to = tabDoor\(s, it\.twin\);\s*markTabRestore\(s, it\.twin\);[\s\S]*?router\.push\(to\)/, 'the twin does not open at its last view');
   assert.match(hook, /go: \(it: BottomNavItem\) => \{\s*lastRetap\.current = null;/, 'a tap on another tab can become half of a double tap');
   // Accessible: the tab stays a real link (`href={door}`) whose single tap is the whole behaviour; the double tap is a shortcut.
+});
+
+/* 🔁 WALKTHROUGH 5 C2 (1 Dec 2026): after a visit to Event services the event bar's Today opened `/studio/website-pro`
+   from every tab. Today LIGHTS the service pages it holds since More left, but never keeps one as its last view. */
+test('5 · Today never keeps a service page as its last view', () => {
+  const s = memStore();
+  const base = '/dashboard/E';
+  const forgets = [`${base}/studio`];
+  saveTabView(s, base, { href: `${base}?seg=money`, y: 300 }, forgets);
+  assert.equal(tabDoor(s, base), `${base}?seg=money`, 'Today no longer keeps its own section');
+  saveTabView(s, base, { href: `${base}/studio/website-pro`, y: 120 }, forgets);
+  assert.equal(tabDoor(s, base), base, 'a service page became the Today tab’s door');
+  assert.equal(tabForgets(`${base}/studio`, forgets), true);
+  assert.equal(tabForgets(`${base}/studioX`, forgets), false, 'a look-alike path is forgotten');
+  assert.equal(tabForgets(`${base}/budget`, forgets), false, 'the Budget (Today’s own page) is forgotten');
+  // The event bar's Today carries the rule; no other tab forgets anything.
+  const menu = buildCustomerMenuTree('E', { websiteEnabled: true });
+  const today = menu.find((m) => m.key === 'home');
+  assert.deepEqual(today?.forgets, [`${base}/studio`], 'Today no longer forgets the service pages');
+  assert.ok(menu.filter((m) => m.key !== 'home' && m.key !== 'launch').every((m) => !m.forgets), 'another tab forgets pages');
+  const nav = src('app/_components/nav/bottom-nav.tsx');
+  // 2 Dec 2026: the door also refuses a view the tab does not light (a-tab-keeps-only-its-own-pages.test.ts).
+  assert.match(nav, /next\[it\.key\] = tabForgets\(door, it\.forgets\) \|\| !tabOwnsView\(door, it\) \? it\.href : door;/, 'a stale kept service page still opens from Today');
+  // The bar's (and rail's) one item list carries the tree's forgets through (`customerBarItems`, 2 Dec 2026).
+  assert.match(src('app/dashboard/[eventId]/_components/customer-nav-config.ts'), /\.\.\.\(m\.forgets \? \{ forgets: m\.forgets \} : \{\}\)/);
+});
+
+/* 🔁 F2 (1 Dec 2026): tapping Hub reopened `/launch?tool=details&item=background` — the Look › Background picker — because
+   the tab kept the Maker's tool address as its last view. The Hub keeps its page and scroll, never a tool address. */
+test('6 · the Hub tab never reopens inside the last Maker tool', () => {
+  const s = memStore();
+  const base = '/dashboard/E';
+  const hub = `${base}/launch`;
+  const menu = buildCustomerMenuTree('E', { websiteEnabled: true });
+  const forgets = menu.find((m) => m.key === 'launch')?.forgets;
+  assert.deepEqual(forgets, [`${hub}?`], 'the Hub tab no longer forgets its tool addresses');
+  saveTabView(s, hub, { href: hub, y: 240 }, forgets);
+  assert.equal(tabDoor(s, hub), hub, 'the Hub page itself is no longer kept');
+  saveTabView(s, hub, { href: `${hub}?tool=details&item=background`, y: 0 }, forgets);
+  assert.equal(tabDoor(s, hub), hub, 'a Maker tool address became the Hub tab’s door');
+  assert.equal(tabForgets(`${hub}?stage=look`, forgets), true, 'a stage address is kept');
+  assert.equal(tabForgets(hub, forgets), false, 'the plain Hub page is forgotten');
+  assert.equal(tabForgets(`${hub}/preview?x=1`, forgets), false, 'a page under the Hub is forgotten by a `?` entry');
+  assert.equal(tabForgets(`${base}/launchX?tool=a`, forgets), false, 'a look-alike path is forgotten');
 });

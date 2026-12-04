@@ -26,6 +26,8 @@ import {
 } from './store-shell';
 import { EVERY_ADD_ON } from './add-ons-catalog';
 import { stripComments as stripCode } from './strip-comments';
+import { routes as appRoutes } from '@/lib/routes';
+import { inlineBuilderCalls, routeExists } from '../scripts/lib/route-builders.mjs';
 
 const CAPACITOR_UA =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 SetnayanApp';
@@ -371,7 +373,11 @@ function before(file: string, gate: RegExp, priced: string): void {
 }
 
 test('wiring: /pay refuses a paid SKU before it paints a QR', () => {
-  before('app/pay/[reference]/page.tsx', /storeShellRefusesPayable\(payable, await isStoreShellRequest\(\)\)/, 'mintedQrImage(');
+  // The refusal lives in the pay page's gate (awaited by its layout BEFORE streaming); the page asks that gate before
+  // it mints anything.
+  const gate = src('app/pay/[reference]/gate.ts');
+  assert.match(gate, /if \(storeShellRefusesPayable\(payable, await isStoreShellRequest\(\)\)\) \{\s*redirect\(STORE_SHELL_WEB_ONLY_PATH\);/, 'app/pay/[reference]/gate.ts: the store-shell gate is gone');
+  before('app/pay/[reference]/page.tsx', /await gatePayPage\(reference\)/, 'mintedQrImage(');
 });
 
 test('wiring: the orders ledger drops its buy button and its links to the refused detail page', () => {
@@ -550,7 +556,9 @@ test('wiring: the vendor side shows no plan upsell, add-on price or pack in the 
     src('app/vendor-dashboard/on-the-day/live/[eventId]/papic/page.tsx'),
     /offerPack=\{portfolioCredits\.offerPack && !\(await isStoreShellRequest\(\)\)\}/,
   );
-  assert.match(src('app/vendor-dashboard/layout.tsx'), /planHref=\{storeShell \? null : '\/vendor-dashboard\/subscription'\}/);
+  // 🔁 The rail's Plan row left (five tabs, owner 1 Dec 2026): no rail and no avatar row opens the plan hub at all now,
+  // so nothing in the layout can show it in the store shell.
+  assert.doesNotMatch(src('app/vendor-dashboard/layout.tsx'), /planHref=|\/vendor-dashboard\/subscription/, 'the layout opens the plan hub again');
 });
 
 test('wiring: couple-side upsells and web-bought features stay out of the store shell', () => {
@@ -655,9 +663,12 @@ test('C14 — the upsell lines whose links the guard hid say nothing in the stor
     /if \(!advancedActive && \(await isStoreShellRequest\(\)\)\) return null;/,
   );
   // (The chat's call launcher, which carried a store-shell return here, is gone — owner 2026-10-28, no calls in the chat.)
-  const otd = src('app/vendor-dashboard/on-the-day/page.tsx');
+  // 🧭 Add 47 (26 Nov 2026 — the route builders win): the plan link is read through the REAL lib/routes.ts builder,
+  // never as literal text, and the address it builds must be a screen in lib/ugat/screens.generated.json.
+  const otd = inlineBuilderCalls(src('app/vendor-dashboard/on-the-day/page.tsx'), appRoutes);
   assert.match(otd, /\{storeShell\s*\?\s*'Your booking and shop listing are unaffected\.'/);
-  assert.match(otd, /\{storeShell \? null : \(\s*<Link\s*href="\/vendor-dashboard\/subscription"/);
+  assert.match(otd, /\{storeShell \? null : \(\s*<Link\s*href=(?:"|\{`)\/vendor-dashboard\/subscription[`"]/);
+  assert.ok(routeExists('/vendor-dashboard/subscription'), 'the plan screen is not in lib/ugat/screens.generated.json');
   // The Suppliers search overlay's last-minute "Unlock with Setnayan AI" (sweep
   // 2026-10-19 leftover): its button points at a refused Studio page, so the link
   // guard would leave the pitch with no button. In the app the plain empty line shows.

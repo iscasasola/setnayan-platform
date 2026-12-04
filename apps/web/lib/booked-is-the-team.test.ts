@@ -104,7 +104,7 @@ test('3 · the plan rows are the Pay sheet’s own rows; a refused read is said'
   // No plan: the ledger's paid figure and dated dues, the first one next.
   const money: SupplierRow = {
     vendorId: 'v', name: 'V', initials: 'V', service: 'x', agreedPhp: 100, paidPhp: 40, owedPhp: 60,
-    dues: [{ label: 'Balance', dueDate: '2026-12-01', amountPhp: 60 }], status: 'owing',
+    dues: [{ label: 'Balance', dueDate: '2026-12-01', amountPhp: 60, daysUntilDue: null, overdue: false }], status: 'owing',
   };
   const l = planFor(null, true, money, true, true, now);
   assert.ok(l && l.kind === 'ledger');
@@ -144,14 +144,15 @@ test('4 · ONE row open at a time; the opened row’s verbs are ONE row of equal
   assert.match(row, /label: tiles && v\.tile \? v\.tile : v\.label,\s*name: v\.label,/, 'a tile lost its full accessible name');
 });
 
-test('5 · the Budget page’s supplier row opens the SAME Pay sheet the Team row opens', () => {
-  const budget = read('budget', 'page.tsx');
-  // Wherever the event has suppliers (a Booked › Team to open it from), the one plan, one door.
-  assert.match(budget, /supplierOpens=\{profile\.marketplaceEnabled === true \? 'plan' : 'ledger'\}/);
+test('5 · the Budget page pays a Setnayan supplier through the SAME Pay sheet the Team row opens', () => {
+  // The simplest Budget (owner-approved 3 Dec 2026): a supplier row opens its own view in the right pane (a sheet on a
+  // phone); paying a supplier ON SETNAYAN from there is still the one Booked Pay sheet — never a second form.
   const screen = read('budget', '_components', 'budget-screen.tsx');
   assert.match(screen, /import\('\.\.\/\.\.\/vendors\/_components\/pay-sheet'\)\.then\(\(m\) => m\.PaySheet\)/, 'not the Booked Pay sheet');
-  assert.match(screen, /const paying = planDoor && sheet\?\.kind === 'pay' \? sheet\.vendorId : null;/);
-  assert.match(screen, /sheet=\{paying \? null : sheet\}/, 'both sheets can open at once');
+  assert.match(screen, /onPay=\{setPaying\}/, 'the supplier view cannot reach the Pay sheet');
+  assert.match(screen, /\{paying \? \(\s*<PaySheet\s+eventId=\{eventId\}\s+vendorId=\{paying\}/, 'the Pay sheet is not the one opened');
+  const sheets = read('budget', '_components', 'budget-sheets.tsx');
+  assert.match(sheets, /door === 'amount_to_pay' \? \(\s*<ActionButton[^>]*onClick=\{onPay\}/, 'a Setnayan supplier is offered a second form');
 });
 
 test('6 · only the hosts and the coordinator show a moment to guests', () => {
@@ -179,7 +180,12 @@ test('7 · K1 no "Booked" heading · K2 a pill only when it says more · K3 "Use
   const { pillSaysMore } = await import('./booked-rows');
   assert.equal(pillSaysMore({ text: 'Booked', tone: 'ok' }), false);
   assert.equal(pillSaysMore({ text: 'Payment not received', tone: 'warn' }), true);
-  assert.equal((row.match(/pillSaysMore\(/g) ?? []).length, 2, 'K2: a row draws its pill without the rule');
+  // 2 → 1 on 2026-11-27: the greyed sample rows (`BookedRowsExample`) left with the Example look (owner R3).
+  // 🔁 2 Dec 2026 (owner's phone, "Waiting for your first payment" twice): the row draws its pill through
+  // `bookedPillShows`, which runs `pillSaysMore` first and then stands the first-payment pill down beside its Next line.
+  assert.equal((row.match(/bookedPillShows\(row\.pill, n\)/g) ?? []).length, 1, 'K2: a row draws its pill without the rule');
+  const src = stripComments(readFileSync(join(process.cwd(), 'lib', 'booked-rows.ts'), 'utf8'));
+  assert.match(src, /export function bookedPillShows\([^]*?\n  if \(!pillSaysMore\(pill\)\) return false;/, 'K2: the one-saying rule skips pillSaysMore');
   assert.match(row, /className=\{`\$\{PILL\} bg-sn-accent\/10 text-sn-accent`\}>\{WAITING_PILL\}/, 'K2: the waiting pill is gone');
   // K3 — one line, no chips.
   const feeds = row.slice(row.indexOf('data-booked-feeds=""'), row.indexOf('data-booked-feeds=""') + 200);

@@ -13,7 +13,7 @@ import { MOODBOARD_STYLE_FAMILIES, type MoodboardStyleFamily } from '@/lib/moodb
 import { PILOT_DECOR_ZONES, type DecorLayerCatalog } from '@/lib/reception-decor-layers';
 import { updateJsonColumn, type JsonColumnClient } from '@/lib/update-json-column';
 import { changedFields, mergeFromBase, MERGE_BASE_FIELD, TWO_SCREENS_NOTE } from '@/lib/merge-from-base';
-import { floorPlanRowFrom } from '@/lib/floor-plan-row';
+import { floorPlanRowFrom, partSizeM, seatPlanSettingsFrom } from '@/lib/floor-plan-row';
 import { floorItemsThisScreenChanged } from '@/lib/floor-items-merge';
 import { SeatingLockError } from './seating-lock-error';
 import { floorPlanOrStop, guestsOrStop, keepApartOrStop, membershipsOrStop } from '@/lib/seating-inputs';
@@ -34,6 +34,7 @@ import {
   recommendTableSet,
   roleTier,
   solveSeatPlan,
+  seatRoomPoints,
   tablesToAddForAutoSeat,
   validateChainJointM,
   type AutoSeatCannotFit,
@@ -41,6 +42,8 @@ import {
   type VipPlusOneSeating,
   type BoothType,
   type PriorityOrder,
+  type TableKind,
+  guestsStillToSeat,
 } from '@/lib/seating';
 // 🪑⚙ Tables, chairs, the room box and the wall rule come from the ONE seat-plan engine the supplier's Spaces uses too
 // (DECISION_LOG 2026-11-20, "ONE SEAT-PLAN ENGINE FOR THE COUPLE AND THE SUPPLIER").
@@ -54,11 +57,29 @@ import {
   type TableType,
   seatingFloorOf,
   seatingGridLayout,
+  joinCapRefusal,
+  orderUnitMembers,
+  planUnitResize,
+  seatCapRefusal,
+  unitKindOf,
+  unitSeats,
+  type SerpentineSides,
 } from '@/lib/seat-plan-engine';
-import { parseRestoreSeats, parseSeatScope, restorableSeats, seatsThatStay, seatsToClear, type RestoreSeat } from '@/lib/seat-plan-scope';
+import { arrangeKeeps, parseRestoreSeats, parseSeatScope, restorableSeats, seatsThatStay, seatsToClear, type RestoreSeat } from '@/lib/seat-plan-scope';
 import { refuseLimitedHelper } from '@/lib/host-gate';
+import { clampSeatsOfType, maxSeatsOfType, minSeatsOfType, planSquareResize } from '@/lib/seat-plan-square';
+import { checkAutoSeatPlan } from '@/lib/seat-plan-validator';
+import { buildArrangePreview, parseArrangePlan, type ArrangePreview } from '@/lib/seat-plan-preview';
+import { seatPlanDryRun } from '@/lib/seat-plan-dry-run';
+import { guestDisplayName } from '@/lib/guests';
+import { arrangeView, decodePlanId, dryRunView, stillUnseated, type ArrangeView, type DryRunView } from '@/lib/seat-plan-api';
+import { autoDefaultLabel, hostNameClash, isDefaultTableLabel, renameWrites } from '@/lib/table-auto-name';
+import { readTableDisplayNames } from '@/lib/table-auto-name.server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { placedByAuto, placedByCouple } from '@/lib/seat-why';
+import { SEAT_WRITE_MAX } from '@/lib/seat-check';
+import { planSeatAll } from '@/lib/seat-list-drop';
+import { SEAT_LOCKED_REFUSAL, lockedSeatGuests, tablesHoldLockedSeats, tablesWithLockedSeats, type SeatLockedRefusal } from '@/lib/seat-lock.server';
 
 function clampPct(v: unknown): number | null {
   if (typeof v !== 'string' || v.length === 0) return null;
@@ -149,19 +170,22 @@ export async function createTable(formData: FormData) {
   const label = formData.get('table_label');
   const type = formData.get('table_type');
   const capacityRaw = formData.get('capacity');
+  // 🪑 Kind ▾ in the Add box (seat plan § 4.7 · E): optional; absent = Regular. `is_vip` moves in step with the kind.
+  const kindRaw = formData.get('table_kind');
+  const kind: TableKind | null =
+    kindRaw === null ? null : kindRaw === 'regular' || kindRaw === 'vip' || kindRaw === 'elders' || kindRaw === 'spare' ? kindRaw : null;
 
-  if (typeof eventId !== 'string' || typeof label !== 'string' || !isValidTableType(type)) {
+  if (typeof eventId !== 'string' || typeof label !== 'string' || !isValidTableType(type) || (kindRaw !== null && kind === null)) {
     throw new Error('Invalid input');
   }
   const trimmed = label.trim();
   if (trimmed.length === 0 || trimmed.length > 64) {
     throw new Error('Label must be 1–64 chars');
   }
-  // A table's capacity can't exceed its TYPE's seat count (a Sweetheart seats 2,
-  // not 10). Cap at the type's defaultCapacity, not a global 32. (owner 2026-06-09)
-  const typeSeats = TABLE_TYPE_CATALOG.find((t) => t.type === type)?.defaultCapacity ?? 8;
+  // A table's seats are capped by its TYPE (a Sweetheart seats 2; a square 4–12). (owner 2026-06-09)
+  const typeSeats = maxSeatsOfType(type);
   const capacity = Math.max(
-    1,
+    minSeatsOfType(type),
     Math.min(typeSeats, typeof capacityRaw === 'string' ? Number(capacityRaw) || typeSeats : typeSeats),
   );
 
@@ -191,6 +215,20 @@ export async function createTable(formData: FormData) {
   // 🪑 A new table takes the next sort_order (owner 2026-11-01, lib/table-order.ts): left to the column's default it
   // was 0 for every table made here, so Tables 1, 2 and 3 tied. Readers order by label first; this keeps the stored
   // order unique too. A refused read is not "no tables" — it stops here.
+  // 🔒 #17: "+ New table" moving a locked guest is refused BEFORE the table is made (no empty table left behind).
+  const seatAsked = (() => {
+    try {
+      const v = JSON.parse(String(formData.get('seat_guest_ids') ?? '[]')) as unknown;
+      return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+    } catch {
+      return [];
+    }
+  })();
+  if ((await lockedSeatGuests(supabase, eventId, seatAsked)).length > 0) {
+    revalidatePath(`/dashboard/${eventId}/seating`);
+    return { tableId: null, ...SEAT_LOCKED_REFUSAL };
+  }
+
   const { data: last, error: lastErr } = await supabase
     .from('event_tables')
     .select('sort_order')
@@ -206,9 +244,12 @@ export async function createTable(formData: FormData) {
     .insert({
       event_id: eventId,
       table_label: trimmed,
+      // 🪑 A name the host typed is kept as typed; the default "Table N" names itself (lib/table-auto-name.ts).
+      label_is_auto: isDefaultTableLabel(trimmed),
       table_type: type,
       capacity,
       sort_order: nextSort,
+      ...(kind ? { table_kind: kind, is_vip: kind === 'vip' } : {}),
       ...(xPos != null && yPos != null ? { x_pos: xPos, y_pos: yPos } : {}),
     })
     .select('table_id')
@@ -247,7 +288,7 @@ export async function createTable(formData: FormData) {
   return { tableId: (created?.table_id as string | undefined) ?? null };
 }
 
-export async function deleteTable(formData: FormData) {
+export async function deleteTable(formData: FormData): Promise<SeatLockedRefusal | void> {
   await refuseLimitedHelper(formData.get('event_id'), 'seat_plan');
   const eventId = formData.get('event_id');
   const tableId = formData.get('table_id');
@@ -268,12 +309,28 @@ export async function deleteTable(formData: FormData) {
   // carrying the group's combined name + shared-QR flag). Cleaned identically for
   // BOTH projections since 2D and 3D delete through this one action (owner
   // 2026-07-16 · authoring parity — DELETE cleans link groups consistently).
-  const { data: doomed } = await supabase
+  const { data: doomed, error: doomedErr } = await supabase
     .from('event_tables')
     .select('link_group_id')
     .eq('table_id', tableId)
     .eq('event_id', eventId)
     .maybeSingle();
+  if (doomedErr) throw new Error(`Could not read the table to remove: ${doomedErr.message}`);
+  // 🔁 ALREADY GONE IS DONE (live, Dec 2026: `DB ZERO ROW · DELETE event_tables`). A second tap on Remove, or a table
+  // a join or a shrink already took away, reached this DELETE with no row left, and the zero-row match was filed as a
+  // failed delete. The table is absent either way, so there is nothing to remove and nothing to report. A table this
+  // login CAN see but cannot delete (RLS) still goes through the DELETE below and is still recorded.
+  if (!doomed) {
+    await refreshSeatingLock(supabase, lockIdFrom(formData));
+    revalidatePath(`/dashboard/${eventId}/seating`);
+    return undefined;
+  }
+
+  // 🔒 #17: deleting a table takes its seats with it (ON DELETE CASCADE) — a table holding a locked seat stays.
+  if (await tablesHoldLockedSeats(supabase, eventId, [tableId])) {
+    revalidatePath(`/dashboard/${eventId}/seating`);
+    return SEAT_LOCKED_REFUSAL;
+  }
 
   const { error } = await supabase
     .from('event_tables')
@@ -299,6 +356,7 @@ export async function deleteTable(formData: FormData) {
 
   await refreshSeatingLock(supabase, lockIdFrom(formData));
   revalidatePath(`/dashboard/${eventId}/seating`);
+  return undefined;
 }
 
 export async function assignGuest(formData: FormData) {
@@ -332,21 +390,47 @@ export async function assignGuest(formData: FormData) {
 
   await assertSeatingLockHeld(supabase, eventId, lockIdFrom(formData));
 
+  /* 🧑‍🤝‍🧑 A UNIT IN ONE WRITE (seat plan R3): `along` = the +1s who move with this guest, each to their own chair at the
+     same table — one upsert, so a failure never leaves the pair split. A list past the cap (`SEAT_WRITE_MAX`, one guest
+     + the rest along) is REFUSED, never truncated: a cut list would drop a guest the client counts as seated. */
+  const along: Array<{ guest_id: string; seat_number: number }> = [];
+  try {
+    const raw = JSON.parse(String(formData.get('along') ?? '[]')) as unknown;
+    if (Array.isArray(raw) && raw.length > SEAT_WRITE_MAX - 1) throw new Error('Too many guests in one write');
+    for (const x of Array.isArray(raw) ? raw : []) {
+      const g = (x as { guest_id?: unknown }).guest_id;
+      const n = (x as { seat_number?: unknown }).seat_number;
+      if (typeof g === 'string' && UUID_RE.test(g) && g !== guestId && Number.isInteger(n) && (n as number) >= 0 && (n as number) < 64)
+        along.push({ guest_id: g, seat_number: n as number });
+    }
+  } catch {
+    throw new Error('Invalid input');
+  }
+  // 🔒 #17: a locked seat is never moved by a hand — a stale tab, the 3D room or a direct call alike.
+  if ((await lockedSeatGuests(supabase, eventId, [guestId, ...along.map((x) => x.guest_id)])).length > 0) {
+    revalidatePath(`/dashboard/${eventId}/seating`);
+    return SEAT_LOCKED_REFUSAL;
+  }
+
   const { error } = await supabase.from('event_seat_assignments').upsert(
-    {
-      event_id: eventId,
-      table_id: tableId,
-      guest_id: guestId,
-      seat_number: seatNumber,
-      // 🪑 Placed by hand (lib/seat-why.ts).
-      ...placedByCouple(),
-    },
+    [
+      {
+        event_id: eventId,
+        table_id: tableId,
+        guest_id: guestId,
+        seat_number: seatNumber,
+        // 🪑 Placed by hand (lib/seat-why.ts).
+        ...placedByCouple(),
+      },
+      ...along.map((x) => ({ event_id: eventId, table_id: tableId, guest_id: x.guest_id, seat_number: x.seat_number, ...placedByCouple() })),
+    ],
     { onConflict: 'event_id,guest_id' },
   );
   if (error) throw new Error(error.message);
 
   await refreshSeatingLock(supabase, lockIdFrom(formData));
   revalidatePath(`/dashboard/${eventId}/seating`);
+  return undefined;
 }
 
 // Atomically SWAP two seated guests (3D lab · tap guest A then guest B). Both
@@ -381,18 +465,42 @@ export async function swapSeats(formData: FormData) {
 
   await assertSeatingLockHeld(supabase, eventId, lockIdFrom(formData));
 
-  const { error } = await supabase.rpc('swap_seat_assignments', {
-    p_event_id: eventId,
-    p_guest_a: guestA,
-    p_guest_b: guestB,
-  });
-  if (error) throw new Error(error.message);
+  /* 🧑‍🤝‍🧑 Two units of the same size trade (seat plan § 4.1): `pairs` = their +1s, swapped one for one after the leads. */
+  const pairs: Array<[string, string]> = [];
+  for (const raw of String(formData.get('pairs') ?? '').split(',').filter(Boolean).slice(0, 8)) {
+    const [a, b] = raw.split(':');
+    if (!a || !b || !UUID_RE.test(a) || !UUID_RE.test(b) || a === b) throw new Error('Invalid input');
+    pairs.push([a, b]);
+  }
+  const everyone = [guestA, guestB, ...pairs.flat()];
+  // 🔒 #17: a locked seat is never moved by a hand.
+  if ((await lockedSeatGuests(supabase, eventId, everyone)).length > 0) {
+    revalidatePath(`/dashboard/${eventId}/seating`);
+    return SEAT_LOCKED_REFUSAL;
+  }
+
+  // 🧑‍🤝‍🧑 ONE transaction for the whole trade (seat plan L11): a unit with +1s goes through `swap_seat_unit_assignments`
+  // (both sides as arrays, lead first, pair i with pair i — all or nothing); a plain one-to-one swap keeps its shipped RPC.
+  const { error } =
+    pairs.length > 0
+      ? await supabase.rpc('swap_seat_unit_assignments', {
+          p_event_id: eventId,
+          p_guests_a: [guestA, ...pairs.map(([a]) => a)],
+          p_guests_b: [guestB, ...pairs.map(([, b]) => b)],
+        })
+      : await supabase.rpc('swap_seat_assignments', { p_event_id: eventId, p_guest_a: guestA, p_guest_b: guestB });
+  if (error) {
+    // Nothing moved: the RPC is one transaction (it also refuses a locked seat itself).
+    revalidatePath(`/dashboard/${eventId}/seating`);
+    throw new Error(error.message);
+  }
   // 🪑 Both seats were just placed by hand. A failed stamp leaves the swap done and the seats saying nothing (not a
   // stale "Auto arrange") — so it is cleared rather than kept when the stamp itself cannot land.
-  await stampPlacedByCouple(supabase, eventId, { guestIds: [guestA, guestB] });
+  await stampPlacedByCouple(supabase, eventId, { guestIds: everyone });
 
   await refreshSeatingLock(supabase, lockIdFrom(formData));
   revalidatePath(`/dashboard/${eventId}/seating`);
+  return undefined;
 }
 
 // Atomically SWAP every occupant between two tables (3D lab · arm table A, tap
@@ -425,6 +533,12 @@ export async function swapTableOccupants(formData: FormData) {
 
   await assertSeatingLockHeld(supabase, eventId, lockIdFrom(formData));
 
+  // 🔒 #17: two tables never trade while either holds a locked seat.
+  if (await tablesHoldLockedSeats(supabase, eventId, [tableA, tableB])) {
+    revalidatePath(`/dashboard/${eventId}/seating`);
+    return SEAT_LOCKED_REFUSAL;
+  }
+
   const { error } = await supabase.rpc('swap_table_assignments', {
     p_event_id: eventId,
     p_table_a: tableA,
@@ -436,6 +550,7 @@ export async function swapTableOccupants(formData: FormData) {
 
   await refreshSeatingLock(supabase, lockIdFrom(formData));
   revalidatePath(`/dashboard/${eventId}/seating`);
+  return undefined;
 }
 
 // Seat a whole custom group at one table in a single tap. Seats every member
@@ -446,7 +561,7 @@ export async function swapTableOccupants(formData: FormData) {
 // chair; members seated elsewhere are moved in (no other occupant is evicted).
 export async function assignGroup(
   formData: FormData,
-): Promise<{ seated: number; requested: number; overflow: number }> {
+): Promise<{ seated: number; requested: number; overflow: number; locked?: number }> {
   await refuseLimitedHelper(formData.get('event_id'), 'seat_plan');
   const eventId = formData.get('event_id');
   const tableId = formData.get('table_id');
@@ -463,6 +578,24 @@ export async function assignGroup(
       : [];
   } catch {
     throw new Error('Invalid guest list');
+  }
+  /* 🧑‍🤝‍🧑 People step · Seat all here (seat plan PR D): `units` — each guest with the +1s who come along — seats WHOLE
+     units only (`planSeatAll`, the sheet's own planner), so a +1 is never split from their guest at the last chair. */
+  let units: string[][] | null = null;
+  const unitsRaw = formData.get('units');
+  if (typeof unitsRaw === 'string') {
+    try {
+      const parsed = JSON.parse(unitsRaw);
+      units = Array.isArray(parsed)
+        ? parsed
+            .filter((u): u is unknown[] => Array.isArray(u))
+            .map((u) => u.filter((x): x is string => typeof x === 'string' && x.length > 0))
+            .filter((u) => u.length > 0)
+        : [];
+    } catch {
+      throw new Error('Invalid guest list');
+    }
+    guestIds = [...new Set(units.flat())];
   }
   if (guestIds.length === 0) return { seated: 0, requested: 0, overflow: 0 };
 
@@ -492,11 +625,21 @@ export async function assignGroup(
     if (a.seat_number !== null && a.seat_number >= 0) occupiedSeats.add(a.seat_number);
   }
 
+  // 🔒 #17: a member whose seat is locked elsewhere stays where they are — counted, and said by the editor.
+  const pinned = new Set(await lockedSeatGuests(supabase, eventId, guestIds.filter((id) => !alreadyHere.has(id))));
   // Members still needing a chair here (already-seated members keep theirs).
   // Free seats = effective (occupiable) capacity minus who's already here.
-  const incoming = guestIds.filter((id) => !alreadyHere.has(id));
+  const incoming = guestIds.filter((id) => !alreadyHere.has(id) && !pinned.has(id));
   const free = Math.max(0, effectiveCapacity(table.capacity, table.removed_seats) - alreadyHere.size);
-  const toSeat = incoming.slice(0, free);
+  // Units: a unit holding a locked member stays whole where it is (counted in `locked`); members already here keep
+  // their chair; the rest sit only as whole units that fit.
+  const unitPlan = units
+    ? planSeatAll(
+        units.filter((u) => !u.some((id) => pinned.has(id))).map((u) => u.filter((id) => !alreadyHere.has(id))),
+        [{ tableId, free }],
+      )
+    : null;
+  const toSeat = unitPlan ? unitPlan.byTable.flatMap((b) => b.units.flat()) : incoming.slice(0, free);
 
   let seat = 0;
   const rows = toSeat.map((guestId) => {
@@ -512,12 +655,16 @@ export async function assignGroup(
     if (error) throw new Error(error.message);
     await refreshSeatingLock(supabase, lockIdFrom(formData));
     revalidatePath(`/dashboard/${eventId}/seating`);
+  } else if (pinned.size > 0) {
+    // The editor drew the locked members moved; the plan re-reads what is saved.
+    revalidatePath(`/dashboard/${eventId}/seating`);
   }
 
   return {
-    seated: rows.length + (guestIds.length - incoming.length),
+    seated: rows.length + guestIds.filter((id) => alreadyHere.has(id)).length,
     requested: guestIds.length,
-    overflow: incoming.length - toSeat.length,
+    overflow: unitPlan ? unitPlan.left.flat().length : incoming.length - toSeat.length,
+    ...(pinned.size ? { locked: pinned.size } : {}),
   };
 }
 
@@ -577,8 +724,16 @@ export async function autoSeatGuests(formData: FormData) {
     roleSet,
     groupAdjacency,
     floorPlan.role_seating,
-    { vipPlusOnes: floorPlan.vip_plus_ones },
+    { vipPlusOnes: floorPlan.vip_plus_ones, room: seatRoomPoints(floorPlan) },
   );
+  // 🛡 The independent check before writing (lib/seat-plan-validator.ts).
+  if (
+    checkAutoSeatPlan({ tables, guests: autoSeatGuestList, existing: assignments, added: rows, nearestVipPlusOnes: floorPlan.vip_plus_ones === 'nearest' })
+      .length > 0
+  ) {
+    logQueryError('autoSeatGuests.validator', { message: 'plan refused' }, { event_id: eventId }, 'will_throw');
+    throw new Error("Couldn't make a plan. Nothing changed.");
+  }
   if (rows.length > 0) {
     const { error } = await supabase.from('event_seat_assignments').insert(
       rows.map((r) => ({
@@ -825,6 +980,17 @@ export async function saveFloorPlan(formData: FormData) {
       { onConflict: 'event_id' },
     );
     if (error) throw new Error(error.message);
+  }
+  // 🔊 The Speakers element and the two ⋯ switches (seat plan § 4.4 / § 4.7): only what this screen sent.
+  const settings = seatPlanSettingsFrom((k) => formData.get(k));
+  if (Object.keys(settings).length > 0) {
+    const { data, error } = await supabase
+      .from('event_floor_plan')
+      .update({ ...settings, updated_at: updatedAt })
+      .eq('event_id', eventId)
+      .select('event_id');
+    if (error) throw new Error(error.message);
+    if (!data || data.length === 0) throw new Error('The seat plan settings were not saved. Try again.');
   }
 
   await refreshSeatingLock(supabase, lockIdFrom(formData));
@@ -1110,14 +1276,13 @@ export async function lockAndFill(
     keepApartOrStop(supabase, eventId),
   ]);
 
-  // Keep locked seats; clear everyone else so the solver re-seats around them.
-  const lockedAssignments = assignments.filter((a) => a.locked);
-  const { error: delErr } = await supabase
-    .from('event_seat_assignments')
-    .delete()
-    .eq('event_id', eventId)
-    .eq('locked', false);
-  if (delErr) throw new Error(delErr.message);
+  // Keep locked seats — and EVERY seat at a locked table (seat plan § 5: a locked table is kept exactly as it is);
+  // clear everyone else so the solver re-seats around them. The shared rule, `seatsToClear` / `seatsThatStay`.
+  // 💍 The sweetheart table and the couple are kept the same way (`arrangeKeeps`; walkthrough 29 Nov, N2).
+  const roleSet = await resolveRoleSetForEvent(eventId);
+  const keeps = arrangeKeeps(tables, guests, roleSet.coupleRoles);
+  const cleared = seatsToClear(assignments, true, keeps.tables, keeps.guests);
+  const lockedAssignments = seatsThatStay(assignments, true, keeps.tables, keeps.guests);
 
   const autoSeatGuestList: AutoSeatGuest[] = guests.map((g) => ({
     guest_id: g.guest_id,
@@ -1140,11 +1305,33 @@ export async function lockAndFill(
     constraints,
     groupMembers: memberships,
     // Iteration 0053 P4 Unit 6: tier by the event's role set (wedding → identical).
-    roleSet: await resolveRoleSetForEvent(eventId),
+    roleSet,
     groupAdjacency: await fetchGroupAdjacency(supabase, eventId),
     roleSeating: floorPlan.role_seating,
-    autoSeat: { vipPlusOnes: floorPlan.vip_plus_ones },
+    autoSeat: { vipPlusOnes: floorPlan.vip_plus_ones, room: seatRoomPoints(floorPlan) },
   });
+  // 🛡 The independent check (lib/seat-plan-validator.ts) BEFORE anything is taken off: a refused plan changes nothing.
+  if (
+    checkAutoSeatPlan({
+      tables,
+      guests: autoSeatGuestList,
+      existing: lockedAssignments,
+      added: solved.assignments,
+      nearestVipPlusOnes: floorPlan.vip_plus_ones === 'nearest',
+    }).length > 0
+  ) {
+    logQueryError('lockAndFill.validator', { message: 'plan refused' }, { event_id: eventId }, 'will_throw');
+    throw new Error("Couldn't make a plan. Nothing changed.");
+  }
+  if (cleared.length > 0) {
+    const { error: delErr } = await supabase
+      .from('event_seat_assignments')
+      .delete()
+      .eq('event_id', eventId)
+      .eq('locked', false)
+      .in('guest_id', cleared.map((r) => r.guest_id));
+    if (delErr) throw new Error(delErr.message);
+  }
   if (solved.assignments.length > 0) {
     const { error } = await supabase.from('event_seat_assignments').insert(
       solved.assignments.map((r) => ({
@@ -1229,15 +1416,28 @@ export async function unassignGuest(formData: FormData) {
 
   await assertSeatingLockHeld(supabase, eventId, lockIdFrom(formData));
 
+  /* 🧑‍🤝‍🧑 `also` = the +1s who leave the seat with this guest (seat plan R3) — one delete, so the pair never splits. A list
+     past the cap (`SEAT_WRITE_MAX`, one guest + the rest also) is REFUSED, never truncated. */
+  const also = String(formData.get('also') ?? '').split(',').filter(Boolean);
+  if (also.length > SEAT_WRITE_MAX - 1) throw new Error('Too many guests in one write');
+  if (also.some((id) => !UUID_RE.test(id))) throw new Error('Invalid input');
+  const everyone = [guestId, ...also];
+  // 🔒 #17: a locked seat is never taken off by a hand (Clear all keeps its own `keep_locked` rule).
+  if ((await lockedSeatGuests(supabase, eventId, everyone)).length > 0) {
+    revalidatePath(`/dashboard/${eventId}/seating`);
+    return SEAT_LOCKED_REFUSAL;
+  }
+
   const { error } = await supabase
     .from('event_seat_assignments')
     .delete()
     .eq('event_id', eventId)
-    .eq('guest_id', guestId);
+    .in('guest_id', everyone);
   if (error) throw new Error(error.message);
 
   await refreshSeatingLock(supabase, lockIdFrom(formData));
   revalidatePath(`/dashboard/${eventId}/seating`);
+  return undefined;
 }
 
 // Set a table's orientation (0–359°). Lets couples rotate a table so wedges /
@@ -1332,15 +1532,165 @@ export async function commitWeld(formData: FormData) {
   revalidatePath(`/dashboard/${eventId}/seating`);
 }
 
+// ---------------------------------------------------------------------------
+// 🪑 A JOINED SET OR A SERPENTINE IS ONE TABLE (seat plan BUILD-PLAN § 4 row 5 · DECISION_LOG 2026-12-02 rulings 4–5).
+// Its seats are shared EVENLY over its tables (the extra seats on the first ones), it seats up to 20 (a set already
+// over 20 is kept, never trimmed, and can't grow), and a serpentine grows a curved piece every 5 seats and drops its
+// empty end piece. The rules are `lib/seat-plan-engine/sets.ts`; this writes them. Folded into the existing actions
+// (`updateTableType`, `linkTables`): no new server action.
+// ---------------------------------------------------------------------------
+type UnitRefusal = { refusedWhy: string };
+type UnitDone = { unseated: number; seated: number; notSeated: number; pieces: number; addedTableIds: string[] };
+
+/** A new serpentine piece's spot, computed by the editor (it holds the room's measures and the overlap oracle). */
+type NewPiece = { xPct: number; yPct: number; rotationDeg: number };
+
+function parseNewPieces(raw: FormDataEntryValue | null): NewPiece[] | null {
+  if (typeof raw !== 'string' || raw.length === 0) return [];
+  try {
+    const v = JSON.parse(raw) as unknown;
+    if (!Array.isArray(v) || v.length > 4) return null;
+    const out: NewPiece[] = [];
+    for (const x of v) {
+      const xPct = Number((x as NewPiece).xPct);
+      const yPct = Number((x as NewPiece).yPct);
+      const rotationDeg = Number((x as NewPiece).rotationDeg);
+      if (![xPct, yPct, rotationDeg].every(Number.isFinite)) return null;
+      out.push({ xPct: Math.max(-300, Math.min(900, xPct)), yPct: Math.max(-300, Math.min(900, yPct)), rotationDeg: ((Math.round(rotationDeg) % 360) + 360) % 360 });
+    }
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Set a unit's seats to `total`, shared evenly, and seat `newcomers` in the chairs after everyone already there.
+ * `room` orders the members along the plan. Returns a plain refusal, a locked-seat refusal, or what was done.
+ */
+async function writeUnitSeats(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  eventId: string,
+  read: { tables: Awaited<ReturnType<typeof fetchTables>>; assignments: Awaited<ReturnType<typeof fetchAssignments>>; room: { w: number; d: number } },
+  tableId: string,
+  total: number,
+  opts: { newPieces?: NewPiece[]; newcomers?: string[]; current?: number; sides?: SerpentineSides },
+): Promise<UnitRefusal | SeatLockedRefusal | UnitDone> {
+  const t = read.tables.find((x) => x.table_id === tableId);
+  if (!t) throw new Error('Table not found');
+  const unit = t.link_group_id ? read.tables.filter((x) => x.link_group_id === t.link_group_id) : [t];
+  const ordered = orderUnitMembers(unit, (m) =>
+    m.x_pos == null || m.y_pos == null ? null : metricPoseM(m, Number(m.x_pos), Number(m.y_pos), read.room),
+  );
+  const ids = new Set(ordered.map((m) => m.table_id));
+  const seatedHere = read.assignments.filter((a) => ids.has(a.table_id));
+  const newPieces = opts.newPieces ?? [];
+  // The rules (the cap, the even split, the pieces, who sits where) are the engine's ONE plan (lib/seat-plan-engine/sets.ts).
+  const resize = planUnitResize(ordered, seatedHere, total, {
+    current: opts.current,
+    sides: opts.sides,
+    newPieces: newPieces.length,
+    newcomers: opts.newcomers ?? [],
+  });
+  if ('refusedWhy' in resize) return { refusedWhy: resize.refusedWhy };
+  if ('refusedLocked' in resize) return SEAT_LOCKED_REFUSAL;
+  const { slots, drop, plan, sides, keepLinked } = resize;
+
+  // 1 · new serpentine pieces, joined to the serpentine (it becomes one table: one name, one count).
+  const now = new Date().toISOString();
+  const lead = ordered[0]!;
+  const groupId = t.link_group_id ?? (slots.length - drop.length > 1 ? crypto.randomUUID() : null);
+  const groupLabel = t.link_group_label ?? (groupId ? lead.table_label : null);
+  const addedTableIds: string[] = [];
+  if (newPieces.length > 0) {
+    const sortBase = Math.max(...read.tables.map((x) => x.sort_order ?? 0)) + 1;
+    const { data: made, error: addErr } = await supabase
+      .from('event_tables')
+      .insert(
+        newPieces.map((p, j) => ({
+          event_id: eventId,
+          table_label: lead.table_label,
+          label_is_auto: lead.label_is_auto === true,
+          table_type: 'serpentine' as TableType,
+          capacity: slots.find((s) => s.tableId === `new-${j}`)!.chairs,
+          sort_order: sortBase + j,
+          x_pos: p.xPct,
+          y_pos: p.yPct,
+          rotation_deg: p.rotationDeg,
+          serpentine_sides: sides,
+          link_group_id: groupId,
+          link_group_label: groupLabel,
+        })),
+      )
+      .select('table_id,sort_order');
+    if (addErr) throw new Error(addErr.message);
+    const bySort = [...(made ?? [])].sort((a, b) => (a.sort_order as number) - (b.sort_order as number));
+    bySort.forEach((r) => addedTableIds.push(r.table_id as string));
+  }
+  const realId = (id: string) => (id.startsWith('new-') ? addedTableIds[Number(id.slice(4))]! : id);
+
+  // 2 · each kept member's chairs, and the link that makes them one table (or none, when one piece is left).
+  for (const s of slots) {
+    if (!s.write) continue;
+    const { error } = await supabase
+      .from('event_tables')
+      .update({
+        capacity: s.write.capacity,
+        removed_seats: s.write.removed_seats,
+        ...(s.write.serpentine_sides ? { serpentine_sides: s.write.serpentine_sides } : {}),
+        ...(keepLinked ? { link_group_id: groupId, link_group_label: groupLabel } : { link_group_id: null, link_group_label: null }),
+        updated_at: now,
+      })
+      .eq('event_id', eventId)
+      .eq('table_id', s.tableId);
+    if (error) throw new Error(error.message);
+  }
+
+  // 3 · who moves to another chair of the same table (never a chair someone keeps), then who is newly seated.
+  for (const m of plan.moves) {
+    const { error } = await supabase
+      .from('event_seat_assignments')
+      .update({ table_id: realId(m.table_id), seat_number: m.seat })
+      .eq('event_id', eventId)
+      .eq('guest_id', m.guest_id);
+    if (error) throw new Error(error.message);
+  }
+  if (plan.seats.length > 0) {
+    const { error } = await supabase.from('event_seat_assignments').upsert(
+      plan.seats.map((x) => ({ event_id: eventId, table_id: realId(x.table_id), guest_id: x.guest_id, seat_number: x.seat, ...placedByCouple() })),
+      { onConflict: 'event_id,guest_id' },
+    );
+    if (error) throw new Error(error.message);
+  }
+
+  // 4 · the serpentine's empty end pieces go (everyone in them has moved up).
+  if (drop.length > 0) {
+    const { error } = await supabase.from('event_tables').delete().eq('event_id', eventId).in('table_id', drop);
+    if (error) throw new Error(error.message);
+  }
+  return { unseated: 0, seated: plan.seats.length, notSeated: plan.notSeated.length, pieces: slots.length - drop.length, addedTableIds };
+}
+
 // Change a table's STYLE/type (owner-directed 2026-06-13: "they picked long
 // table, then decided to make them round tables — give them the right to do
 // so"). Capacity resets to the new type's seat count and the geometry changes,
 // so deleted-chair state (removed_seats) is cleared and any guest sitting in a
 // chair that no longer exists is returned to the unseated pool. Position +
 // label are kept. Returns how many guests were unseated so the editor can say.
+export type UpdateTableTypeResult = {
+  unseated: number;
+  /** 🪑 A plain line saying why the change was refused (the 20-seat cap, a seat someone sits in). Nothing was saved. */
+  refusedWhy?: string;
+  /** A unit's seats: people newly seated, people who found no chair, the serpentine's pieces, the pieces it grew. */
+  seated?: number;
+  notSeated?: number;
+  pieces?: number;
+  addedTableIds?: string[];
+};
+
 export async function updateTableType(
   formData: FormData,
-): Promise<{ unseated: number }> {
+): Promise<UpdateTableTypeResult | (UpdateTableTypeResult & SeatLockedRefusal)> {
   await refuseLimitedHelper(formData.get('event_id'), 'seat_plan');
   const eventId = formData.get('event_id');
   const tableId = formData.get('table_id');
@@ -1348,7 +1698,56 @@ export async function updateTableType(
   if (typeof eventId !== 'string' || typeof tableId !== 'string' || !isValidTableType(newType)) {
     throw new Error('Invalid input');
   }
-  const newCapacity = TABLE_TYPE_CATALOG.find((t) => t.type === newType)?.defaultCapacity ?? 8;
+
+  /* 🪑 A UNIT'S SEATS (seat plan BUILD-PLAN § 4 row 5): `unit_seats` = the seats a joined set or a serpentine should
+     have, shared evenly over its tables; a serpentine grows or drops pieces (`new_pieces` = where the editor placed the
+     new ones). `seat_guest_ids` = people seated at it in the same write (seating more people grows a serpentine). */
+  const unitRaw = formData.get('unit_seats');
+  if (typeof unitRaw === 'string' && unitRaw.length > 0) {
+    const want = Number(unitRaw);
+    if (!Number.isInteger(want) || want < 1 || want > 64) throw new Error('Invalid input');
+    const newPieces = parseNewPieces(formData.get('new_pieces'));
+    if (newPieces === null) throw new Error('Invalid input');
+    let newcomers: string[] = [];
+    try {
+      const v = JSON.parse(String(formData.get('seat_guest_ids') ?? '[]')) as unknown;
+      newcomers = Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && UUID_RE.test(x)).slice(0, SEAT_WRITE_MAX) : [];
+    } catch {
+      throw new Error('Invalid input');
+    }
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) redirect('/login');
+    await assertSeatingLockHeld(supabase, eventId, lockIdFrom(formData));
+    if ((await lockedSeatGuests(supabase, eventId, newcomers)).length > 0) {
+      revalidatePath(`/dashboard/${eventId}/seating`);
+      return { unseated: 0, ...SEAT_LOCKED_REFUSAL };
+    }
+    const [tables, assignments, floorPlan] = await Promise.all([
+      fetchTables(supabase, eventId),
+      fetchAssignments(supabase, eventId),
+      fetchFloorPlan(supabase, eventId),
+    ]);
+    // 🪑 `serpentine_sides` = one side or both (a serpentine only); the same write re-spreads its seats and pieces.
+    const sidesRaw = formData.get('serpentine_sides');
+    if (sidesRaw !== null && sidesRaw !== 'one' && sidesRaw !== 'both') throw new Error('Invalid input');
+    const sides = sidesRaw === 'one' || sidesRaw === 'both' ? sidesRaw : undefined;
+    const res = await writeUnitSeats(supabase, eventId, { tables, assignments, room: roomBoxM(floorPlan) }, tableId, want, { newPieces, newcomers, sides });
+    if ('refusedWhy' in res) return { unseated: 0, refusedWhy: res.refusedWhy };
+    if ('refused' in res) return { unseated: 0, ...SEAT_LOCKED_REFUSAL };
+    await refreshSeatingLock(supabase, lockIdFrom(formData));
+    revalidatePath(`/dashboard/${eventId}/seating`);
+    return res;
+  }
+  // ⬛ A square chooses its count (4–12): a `capacity` sent with a square sets it, and the chairs re-spread.
+  // Every other style resets to its catalog count, as before.
+  const capacityRaw = formData.get('capacity');
+  const newCapacity =
+    newType === 'square' && typeof capacityRaw === 'string' && capacityRaw.length > 0
+      ? clampSeatsOfType('square', Number(capacityRaw))
+      : TABLE_TYPE_CATALOG.find((t) => t.type === newType)?.defaultCapacity ?? 8;
 
   const supabase = await createClient();
   const {
@@ -1358,11 +1757,71 @@ export async function updateTableType(
 
   await assertSeatingLockHeld(supabase, eventId, lockIdFrom(formData));
 
+  /* 🪑 A table in a joined set: the set seats up to 20, and after the change its seats are shared evenly again. */
+  const [allTables, floorForSet] = await Promise.all([fetchTables(supabase, eventId), fetchFloorPlan(supabase, eventId)]);
+  const me = allTables.find((x) => x.table_id === tableId);
+  const set = me?.link_group_id ? allTables.filter((x) => x.link_group_id === me.link_group_id) : [];
+  let setTotal: number | null = null;
+  if (me && set.length > 1) {
+    const current = unitSeats(set);
+    const next = current - effectiveCapacity(me.capacity, me.removed_seats) + newCapacity;
+    const after = set.map((m) => (m.table_id === tableId ? { ...m, table_type: newType } : m));
+    const why = seatCapRefusal(current, next, unitKindOf(after));
+    if (why) return { unseated: 0, refusedWhy: why };
+    setTotal = next;
+  }
+  const spreadSet = async () => {
+    if (setTotal === null) return;
+    const [tablesNow, assignmentsNow] = await Promise.all([fetchTables(supabase, eventId), fetchAssignments(supabase, eventId)]);
+    const spread = await writeUnitSeats(supabase, eventId, { tables: tablesNow, assignments: assignmentsNow, room: roomBoxM(floorForSet) }, tableId, setTotal, { current: setTotal });
+    if ('refusedWhy' in spread || 'refused' in spread) {
+      logQueryError('seating.updateTableType.spread', { message: 'refusedWhy' in spread ? spread.refusedWhy : 'locked seat' }, { event_id: eventId }, 'graceful_degrade');
+    }
+  };
+
   // Guests sitting in a chair index that the new (smaller) shape no longer has
   // are unseated. Chairs 0..newCapacity-1 keep their occupant; null-seat rows
   // (dropped on the table without a specific chair) beyond capacity also clear.
   const assignments = await fetchAssignments(supabase, eventId);
   const here = assignments.filter((a) => a.table_id === tableId);
+  // ⬛ Into a square: guests whose chair goes away MOVE to a chair that stays (never dropped silently);
+  // only a true surplus is unseated. A locked guest is never moved.
+  if (newType === 'square') {
+    const plan = planSquareResize(here, newCapacity);
+    const touched = new Set([...plan.unseat, ...plan.moves.map((m) => m.guest_id)]);
+    if (here.filter((a) => touched.has(a.guest_id)).some((a) => a.locked)) {
+      revalidatePath(`/dashboard/${eventId}/seating`);
+      return { unseated: 0, ...SEAT_LOCKED_REFUSAL };
+    }
+    if (plan.unseat.length > 0) {
+      const { error: delErr } = await supabase
+        .from('event_seat_assignments')
+        .delete()
+        .eq('event_id', eventId)
+        .eq('table_id', tableId)
+        .in('guest_id', plan.unseat);
+      if (delErr) throw new Error(delErr.message);
+    }
+    for (const m of plan.moves) {
+      const { error: mvErr } = await supabase
+        .from('event_seat_assignments')
+        .update({ seat_number: m.seat })
+        .eq('event_id', eventId)
+        .eq('table_id', tableId)
+        .eq('guest_id', m.guest_id);
+      if (mvErr) throw new Error(mvErr.message);
+    }
+    const { error: sqErr } = await supabase
+      .from('event_tables')
+      .update({ table_type: newType, capacity: newCapacity, removed_seats: [], updated_at: new Date().toISOString() })
+      .eq('table_id', tableId)
+      .eq('event_id', eventId);
+    if (sqErr) throw new Error(sqErr.message);
+    await spreadSet();
+    await refreshSeatingLock(supabase, lockIdFrom(formData));
+    revalidatePath(`/dashboard/${eventId}/seating`);
+    return { unseated: plan.unseat.length };
+  }
   const toUnseat = here.filter(
     (a) => a.seat_number === null || a.seat_number < 0 || a.seat_number >= newCapacity,
   );
@@ -1374,6 +1833,11 @@ export async function updateTableType(
     .sort((a, b) => (b.seat_number ?? 0) - (a.seat_number ?? 0))
     .slice(0, Math.max(0, keep.length - newCapacity));
   const unseatIds = [...toUnseat, ...surplus].map((a) => a.guest_id);
+  // 🔒 #17: a shape that would take a locked guest's chair is refused — the table keeps its shape.
+  if ([...toUnseat, ...surplus].some((a) => a.locked)) {
+    revalidatePath(`/dashboard/${eventId}/seating`);
+    return { unseated: 0, ...SEAT_LOCKED_REFUSAL };
+  }
 
   if (unseatIds.length > 0) {
     const { error: delErr } = await supabase
@@ -1397,6 +1861,7 @@ export async function updateTableType(
     .eq('event_id', eventId);
   if (error) throw new Error(error.message);
 
+  await spreadSet();
   await refreshSeatingLock(supabase, lockIdFrom(formData));
   revalidatePath(`/dashboard/${eventId}/seating`);
   return { unseated: unseatIds.length };
@@ -1405,7 +1870,7 @@ export async function updateTableType(
 // Delete or restore a single chair at a table (toggles membership of
 // removed_seats). Clears the edge where two tables connect. Refuses to delete a
 // seat that's currently occupied — unseat the guest first.
-export async function setTableSeat(formData: FormData) {
+export async function setTableSeat(formData: FormData): Promise<{ refusedWhy: string } | void> {
   await refuseLimitedHelper(formData.get('event_id'), 'seat_plan');
   const eventId = formData.get('event_id');
   const tableId = formData.get('table_id');
@@ -1436,6 +1901,14 @@ export async function setTableSeat(formData: FormData) {
   if (removed) {
     const occupied = assignments.some((a) => a.table_id === tableId && a.seat_number === seat);
     if (occupied) throw new Error('Unseat the guest before removing this chair');
+  }
+
+  // 🪑 A chair brought back at a joined set counts toward the set's 20 (owner 2 Dec 2026); a set past it is kept, never grown.
+  if (!removed && table.link_group_id && removedSeatSet(table.removed_seats, table.capacity).has(seat)) {
+    const unit = tables.filter((x) => x.link_group_id === table.link_group_id);
+    const cur = unitSeats(unit);
+    const why = seatCapRefusal(cur, cur + 1, unitKindOf(unit));
+    if (why) return { refusedWhy: why };
   }
 
   const next = new Set(removedSeatSet(table.removed_seats, table.capacity));
@@ -1579,6 +2052,11 @@ export async function unpublishSeating(formData: FormData): Promise<{ wasPublish
 async function updateTableVip(formData: FormData) {
   const eventId = formData.get('event_id');
   const tableId = formData.get('table_id');
+  // 🪑 The table's other two settings share this route (seat plan § 4.7 / § 6): Kind ▾ (`table_kind`) and the table
+  // lock (`table_locked`, the preview's 🔒 and This table ▾).
+  if (typeof eventId === 'string' && typeof tableId === 'string' && (formData.has('table_kind') || formData.has('table_locked'))) {
+    return updateTableKindOrLock(formData, eventId, tableId);
+  }
   const vipRaw = formData.get('is_vip');
   if (typeof eventId !== 'string' || typeof tableId !== 'string' || (vipRaw !== 'true' && vipRaw !== 'false')) {
     throw new Error('Invalid input');
@@ -1592,9 +2070,22 @@ async function updateTableVip(formData: FormData) {
 
   await assertSeatingLockHeld(supabase, eventId, lockIdFrom(formData));
 
+  // 🪑 The table's kind is the VIP read now (seat plan § 6); `is_vip` is written in step until a cleanup drops it.
+  // Turning VIP off returns only a VIP table to Regular — an Elders or Spare table keeps its kind.
+  const vip = vipRaw === 'true';
+  const { data: was, error: wasErr } = await supabase
+    .from('event_tables')
+    .select('table_kind')
+    .eq('table_id', tableId)
+    .eq('event_id', eventId)
+    .maybeSingle();
+  if (wasErr) throw new Error(wasErr.message);
+  if (!was) throw new Error('That table was not saved — it may have been removed.');
+  const wasKind = (was as { table_kind?: string | null }).table_kind ?? 'regular';
+  const kind = vip ? 'vip' : wasKind === 'vip' ? 'regular' : wasKind;
   const { data, error } = await supabase
     .from('event_tables')
-    .update({ is_vip: vipRaw === 'true', updated_at: new Date().toISOString() })
+    .update({ is_vip: vip, table_kind: kind, updated_at: new Date().toISOString() })
     .eq('table_id', tableId)
     .eq('event_id', eventId)
     .select('table_id');
@@ -1605,14 +2096,52 @@ async function updateTableVip(formData: FormData) {
   revalidatePath(`/dashboard/${eventId}/seating`);
 }
 
-// Rename a table (the per-table popup's inline rename). Mirrors
-// updateTableRotation: a single guarded UPDATE under the couple's RLS.
-// `table_label` already exists — no schema change. Trim + 1–64 chars, matching
-// createTable's validation.
+/**
+ * 🪑 Kind ▾ and the table lock (seat plan § 4.7 / § 6). One guarded UPDATE under the couple's RLS; a refused or
+ * zero-row write throws so the control goes back. `is_vip` is written in step with the kind until a cleanup drops it.
+ */
+async function updateTableKindOrLock(formData: FormData, eventId: string, tableId: string) {
+  const patch: { table_kind?: TableKind; is_vip?: boolean; locked?: boolean } = {};
+  if (formData.has('table_kind')) {
+    const raw = formData.get('table_kind');
+    if (raw !== 'regular' && raw !== 'vip' && raw !== 'elders' && raw !== 'spare') throw new Error('Invalid input');
+    patch.table_kind = raw;
+    patch.is_vip = raw === 'vip';
+  }
+  if (formData.has('table_locked')) {
+    const raw = formData.get('table_locked');
+    if (raw !== 'true' && raw !== 'false') throw new Error('Invalid input');
+    patch.locked = raw === 'true';
+  }
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect('/login');
+  await assertSeatingLockHeld(supabase, eventId, lockIdFrom(formData));
+  const { data, error } = await supabase
+    .from('event_tables')
+    .update({ ...patch, updated_at: new Date().toISOString() })
+    .eq('table_id', tableId)
+    .eq('event_id', eventId)
+    .select('table_id');
+  if (error) throw new Error(error.message);
+  if (!data || data.length === 0) throw new Error('That table was not saved — it may have been removed.');
+  await refreshSeatingLock(supabase, lockIdFrom(formData));
+  revalidatePath(`/dashboard/${eventId}/seating`);
+}
+
+// Rename a table (the per-table popup's inline rename, the Name row). Mirrors
+// updateTableRotation: a single guarded UPDATE under the couple's RLS. Trim + up to 64 chars, matching createTable.
+// 🪑 Table names (seat plan § 4.3, owner R6): a typed name is the host's (`label_is_auto = false`) and never changes
+// when guests move; an EMPTY name returns the table to its auto name (`label_is_auto = true`, its default label back
+// to "Table N"); a name another table already shows is refused (`hostNameClash`, lib/table-auto-name.ts).
 export async function updateTableLabel(formData: FormData) {
   await refuseLimitedHelper(formData.get('event_id'), 'seat_plan');
   // 🪑 The table's other own setting — VIP or not — shares this route (see updateTableVip).
-  if (formData.has('is_vip') && !formData.has('table_label')) return updateTableVip(formData);
+  if ((formData.has('is_vip') || formData.has('table_kind') || formData.has('table_locked')) && !formData.has('table_label')) {
+    return updateTableVip(formData);
+  }
   const eventId = formData.get('event_id');
   const tableId = formData.get('table_id');
   const labelRaw = formData.get('table_label');
@@ -1622,8 +2151,8 @@ export async function updateTableLabel(formData: FormData) {
   // Strip control characters (NULL/newline/tab/…) — they'd survive into the
   // printed sign sheets and break the HTML layout. esc() covers entities only.
   // eslint-disable-next-line no-control-regex
-  const label = labelRaw.replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim();
-  if (label.length === 0 || label.length > 64) throw new Error('Label must be 1–64 chars');
+  const typed = labelRaw.replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (typed.length > 64) throw new Error('Label must be 1–64 chars');
 
   const supabase = await createClient();
   const {
@@ -1633,9 +2162,20 @@ export async function updateTableLabel(formData: FormData) {
 
   await assertSeatingLockHeld(supabase, eventId, lockIdFrom(formData));
 
+  // The plan as it stands, for the clash check and the auto name's default label. A refused read stops here.
+  const [tables, seats] = await Promise.all([fetchTables(supabase, eventId), fetchAssignments(supabase, eventId)]);
+  const names = await readTableDisplayNames(supabase, eventId, tables, seats);
+  // Unchanged is no rename (`renameWrites`): the stored label or the name the table already shows writes nothing,
+  // so an auto table never turns into a host-named one by a field that was only focused.
+  const own = tables.find((t) => t.table_id === tableId);
+  if (!own || renameWrites(own, typed, names.get(tableId)) === 'none') return;
+  const clash = hostNameClash(tableId, typed, names);
+  if (clash) throw new Error(clash);
+  const label = typed.length > 0 ? typed : autoDefaultLabel(tableId, tables);
+
   const { error } = await supabase
     .from('event_tables')
-    .update({ table_label: label, updated_at: new Date().toISOString() })
+    .update({ table_label: label, label_is_auto: typed.length === 0, updated_at: new Date().toISOString() })
     .eq('table_id', tableId)
     .eq('event_id', eventId);
   if (error) throw new Error(error.message);
@@ -1651,7 +2191,8 @@ export async function updateTableLabel(formData: FormData) {
   if (row?.link_group_id) {
     const { error: syncErr } = await supabase
       .from('event_tables')
-      .update({ link_group_label: label, updated_at: new Date().toISOString() })
+      // 🪑 …and who named it: a linked run is one table with one name (lib/table-auto-name.ts reads its lead).
+      .update({ link_group_label: label, label_is_auto: typed.length === 0, updated_at: new Date().toISOString() })
       .eq('event_id', eventId)
       .eq('link_group_id', row.link_group_id);
     if (syncErr) throw new Error(syncErr.message);
@@ -1668,7 +2209,7 @@ export async function updateTableLabel(formData: FormData) {
 // existing grouped data and the `unlinkTable` break-apart path keep working, and
 // it now enforces the connectable-set gate (round / sweetheart reject) should
 // any future caller use it. It is NOT reachable from a drag.
-export async function linkTables(formData: FormData) {
+export async function linkTables(formData: FormData): Promise<{ refusedWhy: string } | SeatLockedRefusal | void> {
   await refuseLimitedHelper(formData.get('event_id'), 'seat_plan');
   const eventId = formData.get('event_id');
   const tableA = formData.get('table_id_a');
@@ -1690,13 +2231,21 @@ export async function linkTables(formData: FormData) {
 
   await assertSeatingLockHeld(supabase, eventId, lockIdFrom(formData));
 
-  const [tables, floorPlan] = await Promise.all([
+  const [tables, floorPlan, assignments] = await Promise.all([
     fetchTables(supabase, eventId),
     fetchFloorPlan(supabase, eventId),
+    fetchAssignments(supabase, eventId),
   ]);
   const a = tables.find((t) => t.table_id === tableA);
   const b = tables.find((t) => t.table_id === tableB);
   if (!a || !b) throw new Error('Table not found');
+  // 🪑 A set of joined tables seats up to 20 (owner 2 Dec 2026): a join past it is refused with the reason, before
+  // anything is written. Units already joined are one table, so re-linking them is never refused.
+  const unitOf = (t: typeof a) => (t.link_group_id ? tables.filter((x) => x.link_group_id === t.link_group_id) : [t]);
+  const sameUnit = a.link_group_id != null && a.link_group_id === b.link_group_id;
+  const joined = sameUnit ? unitSeats(unitOf(a)) : unitSeats(unitOf(a)) + unitSeats(unitOf(b));
+  const capWords = sameUnit ? null : joinCapRefusal(unitSeats(unitOf(a)), unitSeats(unitOf(b)));
+  if (capWords) return { refusedWhy: capWords };
 
   // Council verdict 2026-07-16 (§ 1 root cause 5 · § 2): the weld model — a link
   // may only be created between same-family tables sitting at a legal joint pose.
@@ -1760,6 +2309,16 @@ export async function linkTables(formData: FormData) {
     .eq('event_id', eventId)
     .in('table_id', [...memberIds]);
   if (error) throw new Error(error.message);
+
+  // 🪑 The set's seats are shared EVENLY over its tables (owner: "make sure seat distribution is equal to all tables"):
+  // the same seats in all, the extras on the first tables, everyone keeping a chair at the set.
+  if (!sameUnit) {
+    const linked = tables.map((t) => (memberIds.has(t.table_id) ? { ...t, link_group_id: groupId, link_group_label: label } : t));
+    const spread = await writeUnitSeats(supabase, eventId, { tables: linked, assignments, room: roomBoxM(floorPlan) }, tableA, joined, { current: joined });
+    if ('refusedWhy' in spread || 'refused' in spread) {
+      logQueryError('seating.linkTables.spread', { message: 'refusedWhy' in spread ? spread.refusedWhy : 'locked seat' }, { event_id: eventId }, 'graceful_degrade');
+    }
+  }
 
   await refreshSeatingLock(supabase, lockIdFrom(formData));
   revalidatePath(`/dashboard/${eventId}/seating`);
@@ -1912,7 +2471,19 @@ type BoothPayload = {
   event_vendor_id: string | null;
   // Guest-facing "what this booth serves / offers" copy (<=280, or null).
   offerings: string | null;
+  // 📐 Its size (metres, null = the default footprint) — present only when the screen sent it, so an older page never
+  // wipes a size it did not draw.
+  width_m?: number | null;
+  length_m?: number | null;
 };
+
+/** 📐 The size keys a part's payload carries, only when sent (`partSizeM` clamps to the DB CHECK). */
+function sizeFieldsOf(o: Record<string, unknown>): { width_m?: number | null; length_m?: number | null } {
+  return {
+    ...('width_m' in o ? { width_m: partSizeM(o.width_m) } : {}),
+    ...('length_m' in o ? { length_m: partSizeM(o.length_m) } : {}),
+  };
+}
 
 // Parse + clamp the booths JSON. Throws on anything malformed — the editor
 // always sends well-formed data, so a failure here is a tampered request.
@@ -1963,6 +2534,7 @@ function parseBoothsPayload(raw: unknown): BoothPayload[] {
       zone: zone as 'reception' | 'cocktail',
       event_vendor_id: vendorId,
       offerings,
+      ...sizeFieldsOf(o),
     };
   });
 }
@@ -2015,6 +2587,8 @@ async function persistBooths(
       zone: b.zone,
       event_vendor_id: b.event_vendor_id,
       offerings: b.offerings,
+      ...(b.width_m !== undefined ? { width_m: b.width_m } : {}),
+      ...(b.length_m !== undefined ? { length_m: b.length_m } : {}),
     };
     const { error } = b.booth_id
       ? await supabase.from('event_floor_booths').update(row).eq('booth_id', b.booth_id).eq('event_id', eventId)
@@ -2088,6 +2662,8 @@ type SignPayload = {
   y_pos: number;
   rotation_deg: number;
   sort_order: number;
+  width_m?: number | null;
+  length_m?: number | null;
 };
 
 function parseSignsPayload(raw: unknown): SignPayload[] {
@@ -2113,6 +2689,7 @@ function parseSignsPayload(raw: unknown): SignPayload[] {
       y_pos: Math.max(0, Math.min(100, y)),
       rotation_deg: Number.isFinite(rot) ? ((rot % 360) + 360) % 360 : 0,
       sort_order: i,
+      ...sizeFieldsOf(o),
     };
   });
 }
@@ -2155,6 +2732,8 @@ async function persistSigns(
       y_pos: s.y_pos,
       rotation_deg: s.rotation_deg,
       sort_order: s.sort_order,
+      ...(s.width_m !== undefined ? { width_m: s.width_m } : {}),
+      ...(s.length_m !== undefined ? { length_m: s.length_m } : {}),
     };
     const { error } = s.sign_id
       ? await supabase.from('event_floor_signs').update(row).eq('sign_id', s.sign_id).eq('event_id', eventId)
@@ -2241,6 +2820,12 @@ export type AutoArrangeResult = {
   cannotFit?: AutoSeatCannotFit[];
   /** 🪑 The seats this run took OFF ("Seat everyone again" · "Clear all seats") — Undo puts exactly these back. */
   restoreSeats?: RestoreSeat[];
+  /** 🪑 intent=preview (seat plan § 4.6): the plan, NOTHING written; `{ ok: false }` = no plan passed the check. */
+  preview?: ArrangePreview | { ok: false };
+  /** 🪑 intent=preview, in the screens' shape (`lib/seat-plan-api.ts` › `arrangeView`). */
+  arrange?: ArrangeView;
+  /** ✦ intent=dry-run (seat plan § 4.4): card suggestions + the Seat check, NOTHING written (`dryRunView`). */
+  dryRun?: DryRunView;
 };
 
 /**
@@ -2268,16 +2853,21 @@ async function undoAutoArrange(eventId: string, formData: FormData): Promise<Aut
   const lockId = lockIdFrom(formData);
   await assertSeatingLockHeld(supabase, eventId, lockId);
 
-  if (seatedGuestIds.length > 0) {
+  // 🔒 #17: a seat locked since the run stays — the Undo neither takes it off nor deletes the table it sits at.
+  const pinnedGuests = new Set(await lockedSeatGuests(supabase, eventId, seatedGuestIds));
+  const pinnedTables = await tablesWithLockedSeats(supabase, eventId, addedTableIds);
+  const unseatIds = seatedGuestIds.filter((id) => !pinnedGuests.has(id));
+  const dropTableIds = addedTableIds.filter((id) => !pinnedTables.has(id));
+  if (unseatIds.length > 0) {
     const { error } = await supabase
       .from('event_seat_assignments')
       .delete()
       .eq('event_id', eventId)
-      .in('guest_id', seatedGuestIds);
+      .in('guest_id', unseatIds);
     if (error) throw new Error(error.message);
   }
-  if (addedTableIds.length > 0) {
-    const { error } = await supabase.from('event_tables').delete().eq('event_id', eventId).in('table_id', addedTableIds);
+  if (dropTableIds.length > 0) {
+    const { error } = await supabase.from('event_tables').delete().eq('event_id', eventId).in('table_id', dropTableIds);
     if (error) throw new Error(error.message);
   }
   // 🪑 The seats the run took off go back exactly — table, chair, lock, who placed it — except where a guest or a
@@ -2327,6 +2917,17 @@ export async function autoArrange(formData: FormData): Promise<AutoArrangeResult
   }
   if (typeof eventId === 'string' && eventId.length > 0 && formData.get('intent') === 'clear') {
     return clearAllSeats(eventId, formData);
+  }
+  // 🪑 The preview (seat plan § 4.6): both "who moves?" buttons open it; Accept writes it in one transaction.
+  if (typeof eventId === 'string' && eventId.length > 0 && formData.get('intent') === 'preview') {
+    return previewAutoArrange(eventId, formData);
+  }
+  if (typeof eventId === 'string' && eventId.length > 0 && formData.get('intent') === 'accept') {
+    return acceptAutoArrange(eventId, formData);
+  }
+  // ✦ The smart layer's dry run (seat plan § 4.4): suggestions + Seat check, nothing written.
+  if (typeof eventId === 'string' && eventId.length > 0 && formData.get('intent') === 'dry-run') {
+    return dryRunSeatPlan(eventId);
   }
   // 🪑 "Only the unseated" (default) or "Seat everyone again" (owner 2026-11-02) — see lib/seat-plan-scope.ts.
   const scope = parseSeatScope(formData.get('scope'));
@@ -2383,7 +2984,10 @@ export async function autoArrange(formData: FormData): Promise<AutoArrangeResult
     ]);
 
   // 🪑 "Seat everyone again": every unlocked seat comes off first (kept for Undo); a locked seat never moves.
-  const restoreSeats = scope === 'all' ? seatsToClear(assignmentsRead, true) : [];
+  // 🔒 …and a LOCKED TABLE keeps everyone at it (seat plan § 5: a locked table is kept exactly as it is).
+  // 💍 …and the SWEETHEART table and the couple never move either (`arrangeKeeps`; walkthrough 29 Nov, N2).
+  const keeps = arrangeKeeps(existingTables, guests, roleSet.coupleRoles);
+  const restoreSeats = scope === 'all' ? seatsToClear(assignmentsRead, true, keeps.tables, keeps.guests) : [];
   if (restoreSeats.length > 0) {
     const { error } = await supabase
       .from('event_seat_assignments')
@@ -2393,7 +2997,7 @@ export async function autoArrange(formData: FormData): Promise<AutoArrangeResult
       .in('guest_id', restoreSeats.map((r) => r.guest_id));
     if (error) throw new Error(error.message);
   }
-  const assignments = scope === 'all' ? seatsThatStay(assignmentsRead, true) : assignmentsRead;
+  const assignments = scope === 'all' ? seatsThatStay(assignmentsRead, true, keeps.tables, keeps.guests) : assignmentsRead;
 
   // Room first: when the guests who haven't declined outnumber the open chairs,
   // add the room's default table until they fit — decided HERE from fresh data
@@ -2417,6 +3021,7 @@ export async function autoArrange(formData: FormData): Promise<AutoArrangeResult
         return {
           event_id: eventId,
           table_label: t.label,
+          label_is_auto: isDefaultTableLabel(t.label),
           table_type: t.type,
           capacity: t.capacity,
           sort_order: maxSort + 1 + i,
@@ -2440,26 +3045,8 @@ export async function autoArrange(formData: FormData): Promise<AutoArrangeResult
     if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
     cleanPos[id] = { x: Math.max(0, Math.min(100, x)), y: Math.max(0, Math.min(100, y)) };
   }
-  for (const [id, p] of Object.entries(cleanPos)) {
-    const { error } = await supabase
-      .from('event_tables')
-      .update({ x_pos: p.x, y_pos: p.y })
-      .eq('table_id', id)
-      .eq('event_id', eventId);
-    if (error) throw new Error(error.message);
-  }
-  // Null the coordinates of tables the solver overflowed → the Unplaced tray.
-  const unplacedClean = unplacedIds.filter((id) => tableIds.has(id) && !cleanPos[id]);
-  if (unplacedClean.length > 0) {
-    const { error } = await supabase
-      .from('event_tables')
-      .update({ x_pos: null, y_pos: null })
-      .in('table_id', unplacedClean)
-      .eq('event_id', eventId);
-    if (error) throw new Error(error.message);
-  }
-
-  await persistBooths(supabase, eventId, booths);
+  // ⬇ The layout (positions, unplaced, booths) is written only AFTER the plan passes the independent check below,
+  // so a refused plan really changes nothing.
 
   // Auto-seat against the freshly arranged positions.
   const arrangedTables = tables.map((t) =>
@@ -2497,15 +3084,63 @@ export async function autoArrange(formData: FormData): Promise<AutoArrangeResult
           roleSet,
           groupAdjacency,
           roleSeating: floorPlan.role_seating,
-          autoSeat: { vipPlusOnes: floorPlan.vip_plus_ones, cannotFit },
+          autoSeat: { vipPlusOnes: floorPlan.vip_plus_ones, room: seatRoomPoints(floorPlan), cannotFit },
         })
       : null;
   const rows =
     solved?.assignments ??
     computeAutoSeat(arrangedTables, autoSeatGuestList, assignments, stage, floorPlan.priority_order, roleSet, groupAdjacency, floorPlan.role_seating, {
       vipPlusOnes: floorPlan.vip_plus_ones,
+      room: seatRoomPoints(floorPlan),
       cannotFit,
     });
+  // 🛡 The independent check (seat plan § 5 step 7, lib/seat-plan-validator.ts — it shares no code with the solver): a
+  // plan that breaks a hard rule is never written. The seats "Seat everyone again" took off go back first, so a
+  // refusal leaves the plan exactly as it was.
+  const planBreaks = checkAutoSeatPlan({
+    tables: arrangedTables,
+    guests: autoSeatGuestList,
+    existing: assignments,
+    added: rows,
+    nearestVipPlusOnes: floorPlan.vip_plus_ones === 'nearest',
+  });
+  if (planBreaks.length > 0) {
+    if (restoreSeats.length > 0) {
+      const { error: backErr } = await supabase
+        .from('event_seat_assignments')
+        .insert(restoreSeats.map((r) => ({ event_id: eventId, ...r })));
+      if (backErr) throw new Error(backErr.message);
+    }
+    // …and the tables this run added for the room come off again.
+    const before = new Set(existingTables.map((t) => t.table_id));
+    const added = tables.filter((t) => !before.has(t.table_id)).map((t) => t.table_id);
+    if (added.length > 0) {
+      const { error: dropErr } = await supabase.from('event_tables').delete().eq('event_id', eventId).in('table_id', added);
+      if (dropErr) throw new Error(dropErr.message);
+    }
+    logQueryError('autoArrange.validator', { message: `plan refused: ${planBreaks.map((b) => b.rule).join(',')}` }, { event_id: eventId }, 'will_throw');
+    throw new Error("Couldn't make a plan. Nothing changed.");
+  }
+  for (const [id, p] of Object.entries(cleanPos)) {
+    const { error } = await supabase
+      .from('event_tables')
+      .update({ x_pos: p.x, y_pos: p.y })
+      .eq('table_id', id)
+      .eq('event_id', eventId);
+    if (error) throw new Error(error.message);
+  }
+  // Null the coordinates of tables the solver overflowed → the Unplaced tray.
+  const unplacedClean = unplacedIds.filter((id) => tableIds.has(id) && !cleanPos[id]);
+  if (unplacedClean.length > 0) {
+    const { error } = await supabase
+      .from('event_tables')
+      .update({ x_pos: null, y_pos: null })
+      .in('table_id', unplacedClean)
+      .eq('event_id', eventId);
+    if (error) throw new Error(error.message);
+  }
+
+  await persistBooths(supabase, eventId, booths);
   if (rows.length > 0) {
     const { error } = await supabase.from('event_seat_assignments').insert(
       rows.map((r) => ({
@@ -2542,6 +3177,235 @@ export async function autoArrange(formData: FormData): Promise<AutoArrangeResult
   };
 }
 
+const NOTHING_SEATED: Omit<AutoArrangeResult, 'preview'> = {
+  seated: 0,
+  tablesAdded: 0,
+  unseated: 0,
+  totalRules: 0,
+  satisfiedRules: 0,
+  unsatisfiedRules: 0,
+  addedTableIds: [],
+  seatedGuestIds: [],
+  changedTableIds: [],
+};
+
+/**
+ * 🪑 THE AUTO-ARRANGE PREVIEW (seat plan § 4.6, preview D). An intent of `autoArrange`, not a new action (the server
+ * action ceiling). Reads what auto arrange reads and builds the plan with `buildArrangePreview`, WRITING NOTHING: no
+ * table added, no table moved, no seat. `keep` = the tables the host 🔒 in the preview (kept exactly as they are; the
+ * preview re-runs). A refused read stops it (`lib/seating-inputs.ts`) — a preview built on a missing read would show
+ * a plan that is not the plan.
+ */
+async function previewAutoArrange(eventId: string, formData: FormData): Promise<AutoArrangeResult> {
+  const scope = parseSeatScope(formData.get('scope'));
+  let positions: Record<string, { x: number; y: number }> = {};
+  let keep: string[] = [];
+  try {
+    const p = JSON.parse(String(formData.get('positions') ?? '{}'));
+    if (p && typeof p === 'object') {
+      for (const [id, v] of Object.entries(p as Record<string, { x?: unknown; y?: unknown }>)) {
+        const x = Number(v?.x);
+        const y = Number(v?.y);
+        if (Number.isFinite(x) && Number.isFinite(y)) positions[id] = { x: Math.max(0, Math.min(100, x)), y: Math.max(0, Math.min(100, y)) };
+      }
+    }
+    const k = JSON.parse(String(formData.get('keep') ?? '[]'));
+    if (Array.isArray(k)) keep = k.filter((x): x is string => typeof x === 'string');
+  } catch {
+    throw new Error('Invalid input');
+  }
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect('/login');
+
+  const [tables, assignments, guests, floorPlan, memberships, constraints, roleSet, eventRow, groupsRes, groupAdjacency] = await Promise.all([
+    fetchTables(supabase, eventId),
+    fetchAssignments(supabase, eventId),
+    guestsOrStop(supabase, eventId),
+    floorPlanOrStop(supabase, eventId),
+    membershipsOrStop(supabase, eventId),
+    keepApartOrStop(supabase, eventId),
+    resolveRoleSetForEvent(eventId),
+    supabase.from('events').select('ceremony_type, secondary_ceremony_type').eq('event_id', eventId).maybeSingle(),
+    supabase.from('guest_groups').select('group_id,label').eq('event_id', eventId),
+    fetchGroupAdjacency(supabase, eventId),
+  ]);
+  if (groupsRes.error) {
+    logQueryError('previewAutoArrange.groups', groupsRes.error, { event_id: eventId }, 'will_throw');
+    throw new Error("Couldn't make a plan. Nothing changed.");
+  }
+  const keepSet = new Set(keep.filter((id) => tables.some((t) => t.table_id === id)));
+  const keeps = arrangeKeeps(tables, guests, roleSet.coupleRoles);
+  const closed = new Set([...keeps.tables, ...keepSet]);
+  const stay = scope === 'all' ? seatsThatStay(assignments, true, closed, keeps.guests) : assignments;
+  const toAdd = tablesToAddForAutoSeat(
+    autoSeatRoom(tables.map((t) => (keepSet.has(t.table_id) ? { ...t, locked: true } : t)), guests, stay, roleSet).shortfall,
+    tables.map((t) => t.table_label),
+    { skipFour: isChineseWedding(eventRow.data ?? null) },
+  );
+  const preview = buildArrangePreview({
+    tables,
+    newTables: toAdd.map((t) => {
+      const p = positions[autoArrangeNewTableKey(t.label)];
+      return p ? { ...t, x: p.x, y: p.y } : t;
+    }),
+    positions,
+    guests: guests.map((g) => ({
+      guest_id: g.guest_id,
+      role: g.role,
+      group_category: g.group_category,
+      rsvp_status: g.rsvp_status,
+      plus_one_of_guest_id: g.plus_one_of_guest_id,
+      last_name: g.last_name,
+      first_name: g.first_name,
+      group_id: memberships.get(g.guest_id)?.[0] ?? null,
+      seating_priority: g.seating_priority ?? null,
+      side: g.side ?? null,
+    })),
+    assignments,
+    scope,
+    keep: keepSet,
+    constraints,
+    memberships,
+    groupLabels: new Map(((groupsRes.data ?? []) as Array<{ group_id: string; label: string }>).map((g) => [g.group_id, g.label])),
+    floor: floorPlan,
+    roleSet,
+    groupAdjacency,
+  });
+  if (!preview.ok) throw new Error("Couldn't make a plan. Nothing changed.");
+  const shown = await readTableDisplayNames(supabase, eventId, tables, assignments);
+  const nameOf = nameReader(guests);
+  return { ...NOTHING_SEATED, preview, arrange: arrangeView(preview, { nameOf, tableName: (id) => shown.get(id) ?? '' }) };
+}
+
+/** A guest's name for the seat words (the compact name a chip shows). */
+function nameReader(guests: ReadonlyArray<Parameters<typeof guestDisplayName>[0] & { guest_id: string }>): (id: string) => string {
+  const byId = new Map(guests.map((g) => [g.guest_id, g] as const));
+  return (id) => {
+    const g = byId.get(id);
+    return g ? guestDisplayName(g) : '';
+  };
+}
+
+/**
+ * ✦ THE SMART LAYER'S DRY RUN (seat plan § 4.4). An intent of `autoArrange`, not a new action. Reads what auto arrange
+ * reads and runs `seatPlanDryRun` — the same seater, fill-only, WRITING NOTHING — then shapes it for the screens
+ * (`dryRunView`): every suggestion, fix and Fix all carries a planId that Accept writes in one transaction. A refused
+ * read stops it, and a failed run comes back `{ ok: false }` ("Couldn't check seats · Try again"), never "All good".
+ */
+async function dryRunSeatPlan(eventId: string): Promise<AutoArrangeResult> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect('/login');
+  try {
+    const [tables, assignments, guests, floorPlan, memberships, roleSet, groupsRes, groupAdjacency] = await Promise.all([
+      fetchTables(supabase, eventId),
+      fetchAssignments(supabase, eventId),
+      guestsOrStop(supabase, eventId),
+      floorPlanOrStop(supabase, eventId),
+      membershipsOrStop(supabase, eventId),
+      resolveRoleSetForEvent(eventId),
+      supabase.from('guest_groups').select('group_id,label').eq('event_id', eventId),
+      fetchGroupAdjacency(supabase, eventId),
+    ]);
+    if (groupsRes.error) throw new Error(groupsRes.error.message);
+    const run = seatPlanDryRun({
+      tables,
+      guests: guests.map((g) => ({
+        guest_id: g.guest_id,
+        role: g.role,
+        group_category: g.group_category,
+        rsvp_status: g.rsvp_status,
+        plus_one_of_guest_id: g.plus_one_of_guest_id,
+        last_name: g.last_name,
+        first_name: g.first_name,
+        group_id: memberships.get(g.guest_id)?.[0] ?? null,
+        seating_priority: g.seating_priority ?? null,
+        side: g.side ?? null,
+      })),
+      assignments,
+      groupLabels: new Map(((groupsRes.data ?? []) as Array<{ group_id: string; label: string }>).map((g) => [g.group_id, g.label])),
+      floor: floorPlan,
+      roleSet,
+      groupAdjacency,
+    });
+    const shown = await readTableDisplayNames(supabase, eventId, tables, assignments);
+    const seatable = guestsStillToSeat(guests, new Set(), roleSet);
+    return {
+      ...NOTHING_SEATED,
+      dryRun: dryRunView(run, {
+        tables,
+        assignments,
+        unseatedNow: stillUnseated(seatable.length, assignments, new Set(seatable.map((g) => g.guest_id))),
+        nameOf: nameReader(guests),
+        tableName: (id) => shown.get(id) ?? '',
+      }),
+    };
+  } catch (err) {
+    logQueryError('dryRunSeatPlan', { message: err instanceof Error ? err.message : String(err) }, { event_id: eventId }, 'graceful_degrade');
+    return { ...NOTHING_SEATED, dryRun: { status: 'failed', line: 'Couldn’t check seats · Try again' } };
+  }
+}
+
+/**
+ * 🪑 ACCEPT THE PREVIEW (seat plan § 4.6): the plan the preview handed the editor, written by `apply_seat_plan` in ONE
+ * transaction that refuses a stale preview and re-checks every hard rule. Returns exactly what the shipped Undo
+ * (`intent=undo`) needs — the guests it seated, the tables it added, the seats it took off — so there is one Undo.
+ * `unseated` is the preview's own count (`coming − seated`), which the stale check guarantees is still true.
+ */
+async function acceptAutoArrange(eventId: string, formData: FormData): Promise<AutoArrangeResult> {
+  // A planId (the screens' shape, `lib/seat-plan-api.ts`) carries the plan AND its own "still without a chair" count;
+  // the older form sends them as `plan` + `unseated`. Without that count the toast could not say it honestly.
+  const fromId = formData.has('plan_id') ? decodePlanId(formData.get('plan_id')) : null;
+  const plan = fromId ?? parseArrangePlan(formData.get('plan'));
+  const unseatedRaw = formData.get('unseated');
+  const unseated = fromId ? fromId.unseated : typeof unseatedRaw === 'string' && /^\d+$/.test(unseatedRaw) ? Number(unseatedRaw) : NaN;
+  if (!plan || !Number.isInteger(unseated)) throw new Error('Invalid input');
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect('/login');
+  const lockId = lockIdFrom(formData);
+  await assertSeatingLockHeld(supabase, eventId, lockId);
+
+  const { data, error } = await supabase.rpc('apply_seat_plan', {
+    p_event_id: eventId,
+    p_base: plan.base,
+    p_clear: plan.clear,
+    p_new_tables: plan.newTables,
+    p_positions: plan.positions,
+    p_rows: plan.rows,
+  });
+  if (error) {
+    logQueryError('acceptAutoArrange.apply_seat_plan', error, { event_id: eventId }, 'will_throw');
+    if (/stale_preview/.test(error.message)) throw new Error('The seat plan changed since this preview. Look again.');
+    throw new Error("Couldn't make a plan. Nothing changed.");
+  }
+  const out = (data ?? {}) as { added_table_ids?: unknown; new_table_ids?: unknown; cleared?: unknown };
+  const addedTableIds = Array.isArray(out.added_table_ids) ? out.added_table_ids.filter((x): x is string => typeof x === 'string') : [];
+  const newIds = (out.new_table_ids && typeof out.new_table_ids === 'object' ? out.new_table_ids : {}) as Record<string, unknown>;
+  const restoreSeats = parseRestoreSeats(out.cleared);
+  const tableOf = (ref: string) => (ref.startsWith('new:') ? String(newIds[ref.slice(4)] ?? '') : ref);
+
+  await refreshSeatingLock(supabase, lockId);
+  revalidatePath(`/dashboard/${eventId}/seating`);
+  return {
+    ...NOTHING_SEATED,
+    seated: plan.rows.length,
+    tablesAdded: addedTableIds.length,
+    unseated,
+    addedTableIds,
+    seatedGuestIds: plan.rows.map((r) => r.guest_id),
+    changedTableIds: [...new Set([...plan.rows.map((r) => tableOf(r.table)), ...addedTableIds, ...restoreSeats.map((r) => r.table_id)])].filter(Boolean),
+    restoreSeats,
+  };
+}
+
 /**
  * 🪑 CLEAR ALL SEATS (owner 2026-11-02, *"We want to be able to remove all seated"*). An intent of `autoArrange`, not a
  * new action (the server-action ceiling). Locked seats stay unless the host chose `keep_locked=false`; every seat that
@@ -2557,7 +3421,9 @@ async function clearAllSeats(eventId: string, formData: FormData): Promise<AutoA
   await assertSeatingLockHeld(supabase, eventId, lockId);
 
   const keepLocked = formData.get('keep_locked') !== 'false';
-  const restoreSeats = seatsToClear(await fetchAssignments(supabase, eventId), keepLocked);
+  const [seatsNow, tablesNow] = await Promise.all([fetchAssignments(supabase, eventId), fetchTables(supabase, eventId)]);
+  const lockedTables = new Set(tablesNow.filter((t) => t.locked === true).map((t) => t.table_id));
+  const restoreSeats = seatsToClear(seatsNow, keepLocked, lockedTables);
   if (restoreSeats.length > 0) {
     let del = supabase.from('event_seat_assignments').delete().eq('event_id', eventId).in('guest_id', restoreSeats.map((r) => r.guest_id));
     if (keepLocked) del = del.eq('locked', false);
@@ -2689,6 +3555,7 @@ export async function buildSeatingDraft(
     recommended.map((t, i) => ({
       event_id: eventId,
       table_label: t.label,
+      label_is_auto: isDefaultTableLabel(t.label),
       table_type: t.type,
       capacity: t.capacity,
       sort_order: i,

@@ -511,6 +511,11 @@ export const AUTHOR_UUID_NULLS: ReadonlyArray<{
     why: 'Who opened a call on a shared thread. The call log is the counterparty’s record as much as the subject’s.',
   },
   {
+    table: 'meta_ads',
+    column: 'created_by',
+    why: 'The admin who pressed Create on one of Setnayan\'s own Facebook ads. The ad is the company\'s marketing record and survives; the stamp does not (the FK is also ON DELETE SET NULL).',
+  },
+  {
     table: 'social_posts',
     column: 'created_by',
     why: 'The staff author of an announcement. The announcement is platform content and survives; the stamp does not.',
@@ -1068,11 +1073,6 @@ export const SUBJECT_ROW_DELETES: ReadonlyArray<{
     column: 'steward_user_id',
     why: 'CASCADE + NOT NULL — the row records that THIS person stewards someone. The ward’s own record lives on people.claimed_by_user_id and is untouched; the transfer audit survives via ON DELETE SET NULL.',
   },
-  {
-    table: 'event_clusters',
-    column: 'owner_user_id',
-    why: 'CASCADE + NOT NULL — the schema’s own verdict that the row dies with the account. A cluster (item 7 “the year”, migration 20271189765490) is a PERSONAL ORGANISING DEVICE: a name the subject gave to a group of their own celebrations, readable by nobody else. ⚠ THE CELEBRATIONS THEMSELVES ARE NOT TOUCHED — deleting the year deletes the grouping, and each event keeps its own erasure treatment; event_cluster_members rows go with the cluster by CASCADE, so a co-host’s wedding survives losing the label somebody else filed it under. ⚠ Only this column: event_cluster_members.linked_by is an actor stamp and is ON DELETE SET NULL, so who did the filing is forgotten while the grouping stands.',
-  },
 
   // ── batch 3 · every one of these is CASCADE + NOT NULL, or has no FK at all ──
   {
@@ -1488,6 +1488,11 @@ export const OWN_ROW_DELETES: ReadonlyArray<{
     why: '🏷 Which shop and printed piece brought the subject’s sign-up (owner 2026-11-16, migration 20271350227421) — one row about this person and nobody else; CASCADE on auth.users covers a hard delete, this is the erasure half. The shop keeps nothing but the aggregate count it already lost the row for.',
   },
   {
+    table: 'signup_sources',
+    column: 'user_id',
+    why: '🎯 Which ad (utm words; a Facebook click id as present-or-not only) brought the subject’s sign-up (30 Nov 2026, migration 20271371953179) — one row about this person and nobody else; CASCADE on auth.users covers a hard delete, this is the erasure half. The admin count of sign-ups per ad simply drops by one.',
+  },
+  {
     table: 'notifications',
     column: 'user_id',
     why: 'The subject’s own notification feed — titles/bodies quote payment amounts and deep-link into their dashboard.',
@@ -1513,6 +1518,11 @@ export const OWN_ROW_DELETES: ReadonlyArray<{
     table: 'chat_thread_members',
     column: 'user_id',
     why: 'CASCADE + NOT NULL — the subject\u2019s own seat as a host in a supplier conversation, with the note they left (2026-11-09, migrations 20271330575424 · 20271330723629). Seats are the ONLY door a host reads a thread through (current_thread_ids()), so it goes with them; the thread, its messages and the other hosts\u2019 seats are untouched.',
+  },
+  {
+    table: 'event_leave_notes',
+    column: 'user_id',
+    why: 'CASCADE + PRIMARY KEY (so NOT NULL) — the note THIS person kept for themself when they left an event ("Leave this event", migration 20271376109018). Nobody else ever reads it (no API grant; the server reads it pinned to them), so it has no counterparty value and goes with them.',
   },
   {
     table: 'chat_blocker_shows',

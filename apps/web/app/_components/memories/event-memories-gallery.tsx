@@ -26,21 +26,25 @@
  *     20 Nov the top row led and Papic sat under the keepsakes. 🔒 `memories-papic-is-on-top.test.ts`.
  *   · ＋ THE PAPIC BLOCK'S "Add photos" opens the phone's picker in the same tap (`memories-add-photos.tsx`): the files
  *     it picks are handed to the ONE uploader in the ONE Add photos sheet — never a second uploader.
- *   · THE THUMB ROW: the shared `ThumbRow` — "Search memories" (who took it, the challenge, the Hub's place) and
- *     + Add photos. ＋ THE ADD CELL (owner 2026-10-31; hosts only) is the grid's first tile in All and Your uploads —
- *     a SECOND DOOR TO THE SAME UPLOADER: both call `openAdding`, and both open the ONE Add photos sheet below.
+ *   · THE THUMB ROW: the shared `ThumbRow` — "Search memories" (who took it, the challenge, the Hub's place). ONE WAY TO
+ *     ADD (walkthrough 5 § 2c, owner 1 Dec 2026): the grid's Add cell is gone and the row's ＋ shows only where the page
+ *     draws no Papic block (`rowAdds`); either press calls `openAdding` and opens the ONE Add photos sheet below.
+ *   · ✋ LONG-PRESS SELECT (owner 3 Dec 2026, "Approve all" on `prototypes/long_press_select_2026-12-03/`): hold a photo
+ *     about half a second, or press Select (desktop) / ⚙ Select photos, and the top row becomes "N selected · Cancel",
+ *     the thumb row becomes the bar: Save · Tag · Chapter · Hide · Delete, each only for whom it is already theirs on
+ *     one photo, each counting the photos it really changes. The grid is the ONE shared grid (`memories-grid.tsx`) and
+ *     the machine the ONE hook (`use-photo-select.ts`) the Library wall and the supplier Portfolio use too.
  *
  * The page's own tokens throughout (light and the app's dark). A refused read says so, never an empty gallery.
  */
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Minus, Play, Plus } from 'lucide-react';
+import { CheckSquare, EyeOff, FolderPlus, Play, Plus, Share, Tag, Trash2, type LucideIcon } from 'lucide-react';
 import { ThumbRow } from '@/components/thumb-row';
 import { ActionButton } from '@/components/action-button';
 import { Sheet } from '@/app/_components/sheet';
 import { MenuSettingsButton } from '@/app/_components/menu-settings-button';
-import { InfoTip } from '@/app/_components/info-tip';
 import { SwitchTrack } from '@/app/_components/switch-track';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { MemoriesPhotoViewer } from './memories-photo-viewer';
@@ -58,75 +62,20 @@ import {
   type MemoriesItem,
 } from '@/lib/event-memories';
 import { formatCount } from '@/lib/format-number';
-import {
-  DESK_FROM_PX,
-  WIDE_FROM_PX,
-  ZOOM_KEY_DESK,
-  ZOOM_KEY_PHONE,
-  defaultFor,
-  isDense,
-  readColumns,
-  stepColumns,
-  stepsFor,
-  type ZoomScale,
-} from '@/lib/gallery-zoom';
-import { useGridPinch } from './use-grid-pinch';
+import { GridTile, GridZoomButtons, MEMORIES_GRID_CLASS, MemoriesGridFrame, MomentHead, readLocal, useGridZoom, writeLocal } from './memories-grid';
+import { usePhotoSelect, type SelectTileProps } from './use-photo-select';
+import { SelectBar, SelectRow, SelectToastHost, saveManyOriginals, saveManyWords, type BarAction, type SelectToast } from './photo-select-bar';
+import { BulkChapterSheet, BulkDeleteSheet, BulkTagSheet } from './memories-select-sheets';
+import { bulkSaveSource, memoriesBulkPlan, memoriesLeftLine, photoRefsOf, type BulkWho, type MemoriesBulkKey } from '@/lib/memories-select';
+import { saveInPlace } from '@/app/_actions/save-in-place';
+import type { StayResult } from '@/lib/save-in-place';
 import { MemoriesAddPhotosContext, type MemoriesAddPhotos } from './memories-add-photos';
-import { ExamplePreview } from '@/app/_components/states/empty-state';
-import { SAMPLE_MEMORIES } from '@/lib/empty-look-samples';
 
 /** "Follow the moments in order" — a way of LOOKING, remembered on this device like the zoom (no shared state). */
 const MOMENTS_KEY = 'sn-memories-moments';
 const ALBUM_KEY = 'sn-memories-album';
 /** The picked chapter — per event (a chapter id means nothing on another event), remembered on this device. */
 const CHAPTER_KEY = 'sn-memories-chapter:';
-
-function useScale(): ZoomScale {
-  const [scale, setScale] = useState<ZoomScale>('phone');
-  useEffect(() => {
-    const mq = window.matchMedia(`(min-width: ${DESK_FROM_PX}px)`);
-    const wide = window.matchMedia(`(min-width: ${WIDE_FROM_PX}px)`);
-    const on = () => setScale(wide.matches ? 'wide' : mq.matches ? 'desk' : 'phone');
-    on();
-    mq.addEventListener('change', on);
-    wide.addEventListener('change', on);
-    return () => {
-      mq.removeEventListener('change', on);
-      wide.removeEventListener('change', on);
-    };
-  }, []);
-  return scale;
-}
-
-function readLocal(key: string): string | null {
-  try {
-    return window.localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-function writeLocal(key: string, v: string) {
-  try {
-    window.localStorage.setItem(key, v);
-  } catch {
-    /* per-viewer convenience only */
-  }
-}
-
-/** The remembered column count for this scale — localStorage may be refused (a private window); then the default. */
-function useColumns(scale: ZoomScale): [number, (next: number) => void] {
-  const key = scale === 'phone' ? ZOOM_KEY_PHONE : ZOOM_KEY_DESK;
-  const [cols, setCols] = useState<number>(() => defaultFor(scale));
-  useEffect(() => setCols(readColumns(readLocal(key), scale)), [key, scale]);
-  const setTo = useCallback(
-    (next: number) => {
-      setCols(next);
-      writeLocal(key, String(next));
-    },
-    [key],
-  );
-  return [cols, setTo];
-}
 
 export type MemoriesChapter = { key: string; label: string; time: string | null; photoIds: string[] };
 export type MemoriesSupplier = { vendorProfileId: string; vendorRowId: string; name: string; hidden: boolean };
@@ -139,7 +88,6 @@ export function EventMemoriesGallery({
   chapters = null,
   chapterList = [],
   totals,
-  footLine,
   cappedLine,
   emptyLine,
   unreadable,
@@ -147,8 +95,8 @@ export function EventMemoriesGallery({
   timeZone,
   settings = null,
   addPhotos = null,
-  addCell = null,
   addPicksAtOnce = false,
+  rowAdds = false,
   keepsakes = null,
   papic = null,
   blockedGuests = [],
@@ -168,7 +116,6 @@ export function EventMemoriesGallery({
   chapterList?: ChapterOption[];
   /** Measured counts beyond what the page holds (`All`, `Papic`) — null when not measured. */
   totals: { all: number | null; papic: number | null };
-  footLine: string | null;
   cappedLine: string | null;
   emptyLine: string;
   /** The photo read was refused — say so, never "nothing yet". */
@@ -181,11 +128,15 @@ export function EventMemoriesGallery({
   settings?: ReactNode;
   /** + Add photos — the shipped uploader (or its "Turn this on"), drawn by the server. Null = no door. */
   addPhotos?: ReactNode;
-  /** ＋ The Add cell's words (`addCellWords`) — the grid's first tile opens the SAME sheet as the thumb row. Null = no cell. */
-  addCell?: { line: string; tip: string } | null;
   /** ＋ The Papic block's "Add photos" opens the phone's picker in the same tap — true where `addPhotos` is the uploader
    *  (adding by hand is open); false where it is the turn-on choice, which the press then opens in the one sheet. */
   addPicksAtOnce?: boolean;
+  /**
+   * ＋ ONE WAY TO ADD (walkthrough 5 § 2c, owner 1 Dec 2026 "Build all"): the Papic block's "Add photos" is the page's
+   * one add door — the grid's Add cell and the thumb row's floating ＋ are gone. The thumb row keeps its ＋ only where the
+   * page draws NO Papic block (the store app without Apple's shop), so a host is never left with no way to add.
+   */
+  rowAdds?: boolean;
   /** The keepsake row (Magazine · Recap · Flash · Thank You), drawn by the server — the host's. */
   keepsakes?: ReactNode;
   /** 📷 The ONE Papic card (THE ONE BUILD, owner 8 Nov 2026: Papic moved into Memories), drawn by the server — the
@@ -198,9 +149,8 @@ export function EventMemoriesGallery({
   /** /dev lab only — the Tag list on fixture names. */
   tagFixture?: PhotoTagState | null;
 }) {
-  const scale = useScale();
-  const [cols, setCols] = useColumns(scale);
-  const dense = isDense(cols);
+  const zoom = useGridZoom();
+  const { scale, cols, dense } = zoom;
   /** The open photo, by id — so a hide or a delete that lands while it is open keeps the viewer on its place. */
   const [viewingId, setViewingId] = useState<string | null>(null);
   const [q, setQ] = useState('');
@@ -209,8 +159,8 @@ export function EventMemoriesGallery({
   const [needsLook, setNeedsLook] = useState(false);
   const [moments, setMomentsState] = useState(false);
   const [gearOpen, setGearOpen] = useState(false);
-  /* ＋ THE ONE ADD-PHOTOS HANDLER — the thumb row's ＋ and the grid's Add cell both call it, and both open the one sheet
-     (`the-keepsakes-are-a-row.test.ts`). */
+  /* ＋ THE ONE ADD-PHOTOS HANDLER — the Papic block's turn-on press and (with no Papic block) the thumb row's ＋ call it,
+     and both open the one sheet (`the-keepsakes-are-a-row.test.ts`). */
   const [adding, setAdding] = useState(false);
   const openAdding = useCallback(() => setAdding(true), []);
   /* ＋ THE PAPIC BLOCK'S PRESS — the picker in the same tap; what it picks waits here for the one uploader to take. */
@@ -279,13 +229,6 @@ export function EventMemoriesGallery({
     });
   }, [inThisAlbum, needsLook, q, challengeById]);
 
-  // ── PINCH (phone) and ⌃ + WHEEL (desktop): ONE step per gesture, the grid scaling live in between ──────────
-  const gridRef = useRef<HTMLDivElement>(null);
-  const stepFrom = useCallback((c: number, dir: 1 | -1) => stepColumns(c, dir, scale), [scale]);
-  const { snap } = useGridPinch({ gridRef, cols, stepFrom, setCols });
-
-  const steps = stepsFor(scale);
-
   // The count is the album's: measured where it can be (All · Papic), what the page holds otherwise.
   const albumRefused = refusedParts.includes(album);
   const countN =
@@ -298,6 +241,152 @@ export function EventMemoriesGallery({
           : inThisAlbum.length;
   const countLine = unreadable || albumRefused ? null : albumCountWords(countN, album, formatCount);
 
+  // ── WHAT THE GRID DRAWS, in its order — worked out first, so the select machine runs over the same order ──────
+  const refused = unreadable || albumRefused;
+  const challengeList = !refused && shown.length > 0 && album === 'challenges' ? challengeGroups(shown, challenges) : null;
+  const momentList = (() => {
+    if (refused || shown.length === 0 || challengeList) return null;
+    if (!(moments && chapters && chapters.length > 1 && !needsLook && (album === 'all' || album === 'papic'))) return null;
+    const byId = new Map(shown.map((it) => [it.id, it]));
+    const used = new Set<string>();
+    const groups = chapters.flatMap((c) => {
+      const list = c.photoIds.map((id) => byId.get(id)).filter((x): x is MemoriesItem => Boolean(x));
+      list.forEach((x) => used.add(x.id));
+      return list.length ? [{ c, list }] : [];
+    });
+    return { groups, rest: shown.filter((it) => !used.has(it.id)) };
+  })();
+  const viewOrder: MemoriesItem[] = challengeList
+    ? challengeList.flatMap((g) => g.items)
+    : momentList
+      ? [...momentList.groups.flatMap((g) => g.list), ...momentList.rest]
+      : refused
+        ? []
+        : shown;
+
+  // ✋ SELECT — one machine over the order the grid draws; a photo still processing has nothing to pick.
+  const pickable = viewOrder.filter((it) => Boolean(it.url ?? it.largeUrl));
+  const orderKey = pickable.map((it) => it.id).join('|');
+  const selectOrder = useMemo(() => (orderKey ? orderKey.split('|') : []), [orderKey]);
+  const select = usePhotoSelect(selectOrder);
+  const byIdAll = useMemo(() => new Map(items.map((it) => [it.id, it])), [items]);
+  const pickedItems = select.picked.map((id) => byIdAll.get(id)).filter((x): x is MemoriesItem => Boolean(x));
+  const supplierById = useMemo(() => new Map(suppliers.map((s) => [s.vendorProfileId, s.name])), [suppliers]);
+  const who: BulkWho = { host, canTag, chapterList, supplierName: (id) => (id ? supplierById.get(id) ?? null : null) };
+  const plan = select.on ? memoriesBulkPlan(pickedItems, who) : null;
+  const [sheet, setSheet] = useState<MemoriesBulkKey | null>(null);
+  const [busy, setBusy] = useState<MemoriesBulkKey | null>(null);
+  /** 🔁 The delete in flight, read at the press itself: `busy` disables Continue only after the next render, so three
+   *  quick taps sent three deletes (live, 2 Dec 2026: RAGE_TAP "Continue" on Memories, then `DB ZERO ROW · DELETE
+   *  papic_photos` two seconds later). */
+  const deleting = useRef(false);
+  const [toast, setToast] = useState<SelectToast | null>(null);
+  const say = (t: Omit<SelectToast, 'id'>) => setToast({ ...t, id: Date.now() });
+  const canOf = (key: MemoriesBulkKey) => plan?.actions.find((a) => a.key === key)?.can ?? [];
+
+  /** 💾 SAVE (answer 1): the ORIGINALS — one share sheet on a phone, one zip on a computer. */
+  const saveFiles = async (had: File[] | null = null) => {
+    const list = canOf('save');
+    const sources = list.map((it) => bulkSaveSource(it, who)).filter((x): x is NonNullable<typeof x> => Boolean(x));
+    setBusy('save');
+    const r = await saveManyOriginals(sources, `setnayan-memories-${formatCount(sources.length)}.zip`, had);
+    setBusy(null);
+    const w = saveManyWords(r.result, r.files.length, r.missed);
+    say({ ...w, ...(r.result === 'expired' ? { action: { label: 'Save', onPress: () => void saveFiles(r.files) } } : {}), ...(w.tone === 'bad' ? { retry: () => void saveFiles() } : {}) });
+    if (r.result === 'shared' || r.result === 'zipped') select.done();
+  };
+
+  /** 🙈 HIDE (answer 4): at once, with Undo — each table's own action, every photo bound to THIS event on the server. */
+  const hideMany = async (list: MemoriesItem[], hide: boolean): Promise<{ done: number; asked: number; error: string | null }> => {
+    const seat = list.filter((it) => it.table === 'papic_photos').map((it) => it.id);
+    const caps = list.filter((it) => it.table === 'papic_guest_captures').map((it) => it.id);
+    // Through the ONE stay door (`saveInPlace`): the limited-helper gate, then the shipped action, its answer handed back.
+    const run = (ids: string[], key: string, door: 'memories.setSeatPhotoHidden' | 'memories.setCaptureHidden'): Promise<StayResult> | null => {
+      if (ids.length === 0) return null;
+      const fd = new FormData();
+      fd.set('event_id', eventId);
+      fd.set('back', 'select');
+      fd.set('hide', hide ? '1' : '0');
+      ids.forEach((id) => fd.append(key, id));
+      return saveInPlace(door, fd).catch(() => ({ ok: false as const, error: 'We couldn’t reach Setnayan — nothing changed.' }));
+    };
+    const answers = (await Promise.all([run(seat, 'photo_id', 'memories.setSeatPhotoHidden'), run(caps, 'capture_id', 'memories.setCaptureHidden')])).filter(
+      (x): x is StayResult => x !== null,
+    );
+    const done = answers.reduce((n, a) => n + (a.ok ? (a.picked?.done.length ?? 0) : 0), 0);
+    const error = answers.find((a): a is { ok: false; error: string } => !a.ok)?.error ?? null;
+    return { done, asked: list.length, error };
+  };
+  const hidePicked = async () => {
+    const list = canOf('hide');
+    const left = pickedItems.length - list.length;
+    setBusy('hide');
+    const r = await hideMany(list, true);
+    setBusy(null);
+    if (r.done === 0) {
+      say({ text: r.error ?? 'We couldn’t hide those photos — nothing changed.', tone: 'bad', retry: () => void hidePicked() });
+      return;
+    }
+    select.done();
+    const parts = [`${formatCount(r.done)} hidden`];
+    if (left) parts.push(`${formatCount(left)} left alone`);
+    if (r.done < r.asked) parts.push(`${formatCount(r.asked - r.done)} couldn’t be hidden`);
+    say({
+      text: parts.join(' · '),
+      tone: r.done < r.asked ? 'note' : 'ok',
+      action: {
+        label: 'Undo',
+        onPress: async () => {
+          const u = await hideMany(list, false);
+          say(u.done === u.asked ? { text: `${formatCount(u.done)} shown again`, tone: 'ok' } : { text: u.error ?? `${formatCount(u.asked - u.done)} couldn’t be shown again`, tone: 'bad' });
+        },
+      },
+    });
+  };
+
+  /** 🗑 DELETE (answer 4): asked once, with the count; every copy goes, each photo checked against THIS event. */
+  const deletePicked = async () => {
+    if (deleting.current) return;
+    deleting.current = true;
+    const list = canOf('delete');
+    const left = pickedItems.length - list.length;
+    setBusy('delete');
+    const fd = new FormData();
+    fd.set('event_id', eventId);
+    fd.set('back', 'select');
+    list.forEach((it) => fd.append('pick', `${it.table}:${it.id}`));
+    const r: StayResult = await saveInPlace('memories.deletePhotoForever', fd).catch(() => ({ ok: false as const, error: 'We couldn’t reach Setnayan — nothing was deleted.' }));
+    deleting.current = false;
+    setBusy(null);
+    setSheet(null);
+    const gone = r.ok ? r.picked?.done.length ?? 0 : 0;
+    if (!r.ok || gone === 0) {
+      say({ text: r.ok ? 'We couldn’t delete those photos — nothing was deleted.' : r.error, tone: 'bad', retry: () => setSheet('delete') });
+      return;
+    }
+    select.done();
+    const kept = left + (list.length - gone);
+    const parts = [`${formatCount(gone)} deleted`];
+    if (kept) parts.push(`${formatCount(kept)} kept`);
+    say({ text: parts.join(' · '), tone: r.picked?.failed ? 'note' : 'ok' });
+  };
+
+  const BAR_ICON: Record<MemoriesBulkKey, LucideIcon> = { save: Share, tag: Tag, chapter: FolderPlus, hide: EyeOff, delete: Trash2 };
+  const barActions: BarAction[] = (plan?.actions ?? []).map((a) => ({
+    key: a.key,
+    label: a.label,
+    icon: BAR_ICON[a.key],
+    can: a.can.length,
+    total: a.total,
+    busy: busy === a.key,
+    onPress: () => {
+      if (busy) return;
+      if (a.key === 'save') void saveFiles();
+      else if (a.key === 'hide') void hidePicked();
+      else setSheet(a.key);
+    },
+  }));
+
   const tile = (it: MemoriesItem, tagged: boolean) => (
     <Tile
       key={it.id}
@@ -307,19 +396,15 @@ export function EventMemoriesGallery({
       roomy={cols <= 3}
       challengeTag={tagged && it.challengeId ? challengeOf(it)?.title ?? null : null}
       onOpen={() => setViewingId(it.id)}
+      sel={select.tile(it.id, () => setViewingId(it.id))}
+      picked={select.on && select.has(it.id)}
+      holding={select.holding === it.id}
     />
   );
-  const gridClass = 'grid gap-[1.5px] [grid-template-columns:repeat(var(--mem-cols),minmax(0,1fr))]';
-  /* ＋ THE ADD CELL — the host's, where an added photo lands (All · Your uploads), and not while a search or the
-     Needs-a-look filter narrows the grid (the cell is not a result). */
-  const addTile =
-    host && addPhotos && addCell && !q.trim() && !needsLook && (album === 'all' || album === 'uploads') ? (
-      <AddCell key="add-cell" words={addCell} dense={dense} roomy={cols <= 3} onAdd={openAdding} />
-    ) : null;
+  const gridClass = MEMORIES_GRID_CLASS;
 
   let body: ReactNode;
-  let viewOrder: MemoriesItem[] = shown;
-  if (unreadable || albumRefused) {
+  if (refused) {
     body = (
       <p role="status" className="px-4 py-10 text-center text-[14px] text-ink/65" data-memories-unreadable="">
         We couldn’t load your photos just now. Nothing has changed — refresh to see them.
@@ -328,7 +413,6 @@ export function EventMemoriesGallery({
   } else if (shown.length === 0) {
     body = (
       <>
-        {addTile ? <div className={gridClass}>{addTile}</div> : null}
         <p className="px-4 py-10 text-center text-[14px] text-ink/60" data-memories-empty="">
           {q.trim()
             ? `Nothing here matches “${q.trim()}”.`
@@ -340,17 +424,10 @@ export function EventMemoriesGallery({
                   ? emptyLine
                   : 'Nothing in this album yet.'}
         </p>
-        {/* 👻 THE EMPTY LOOK (Build 5 Lane H): the READ answered with no photo at all, in All, nothing narrowing it →
-            the grid itself, faded, under "Example". A refused read returned above; a search or filter never gets one. */}
-        {host && items.length === 0 && album === 'all' && !q.trim() && !needsLook && chapter === ALL_CHAPTERS ? (
-          <MemoriesExample gridClass={gridClass} />
-        ) : null}
       </>
     );
-  } else if (album === 'challenges') {
-    const groups = challengeGroups(shown, challenges);
-    viewOrder = groups.flatMap((g) => g.items);
-    body = groups.map(({ challenge, items: list }) => (
+  } else if (challengeList) {
+    body = challengeList.map(({ challenge, items: list }) => (
       <section key={challenge.id} data-memories-challenge={challenge.id}>
         <MomentHead
           label={`${challenge.title} · ${formatCount(list.length)}`}
@@ -359,23 +436,14 @@ export function EventMemoriesGallery({
         <div className={gridClass}>{list.map((it) => tile(it, false))}</div>
       </section>
     ));
-  } else if (moments && chapters && chapters.length > 1 && !needsLook && (album === 'all' || album === 'papic')) {
-    const byId = new Map(shown.map((it) => [it.id, it]));
-    const used = new Set<string>();
-    const groups = chapters.flatMap((c) => {
-      const list = c.photoIds.map((id) => byId.get(id)).filter((x): x is MemoriesItem => Boolean(x));
-      list.forEach((x) => used.add(x.id));
-      return list.length ? [{ c, list }] : [];
-    });
-    const rest = shown.filter((it) => !used.has(it.id));
-    viewOrder = [...groups.flatMap((g) => g.list), ...rest];
+  } else if (momentList) {
+    const { groups, rest } = momentList;
     body = (
       <>
-        {groups.map(({ c, list }, gi) => (
+        {groups.map(({ c, list }) => (
           <section key={c.key} data-memories-moment={c.key}>
             <MomentHead label={c.label} time={c.time} />
             <div className={gridClass}>
-              {gi === 0 ? addTile : null}
               {list.map((it) => tile(it, album === 'all'))}
             </div>
           </section>
@@ -391,7 +459,6 @@ export function EventMemoriesGallery({
   } else {
     body = (
       <div className={gridClass}>
-        {addTile}
         {shown.map((it) => tile(it, album === 'all'))}
       </div>
     );
@@ -435,7 +502,11 @@ export function EventMemoriesGallery({
         />
       ) : null}
 
-      {/* TOP ROW — Albums ▾ · the count · Needs a look · (− / + on a desktop) · ⚙. */}
+      {/* TOP ROW — Albums ▾ · the count · Needs a look · (Select · − / + on a desktop) · ⚙. In select mode it is
+          swapped in place for "N selected · Cancel". */}
+      {select.on ? (
+        <SelectRow count={select.picked.length} onCancel={select.cancel} />
+      ) : (
       <div className="flex min-h-[48px] items-center gap-2 pb-2.5" data-memories-top="" data-first-row="">
         <span data-memories-albums="" data-tour="memories-albums" className="shrink-0">
           <PickMenu label="Albums" value={album} options={albumOptions} onPick={(k) => isMemoriesAlbum(k) && setAlbum(k)} compact />
@@ -462,12 +533,7 @@ export function EventMemoriesGallery({
             </>
           ) : null}
         </p>
-        {scale !== 'phone' ? (
-          <span className="inline-flex gap-1.5" data-memories-zoom="">
-            <ActionButton tone="neutral" iconOnly icon={Minus} label="Fewer columns" disabled={cols === steps[0]} onClick={() => snap(-1)} />
-            <ActionButton tone="neutral" iconOnly icon={Plus} label="More columns" disabled={cols === steps[steps.length - 1]} onClick={() => snap(1)} />
-          </span>
-        ) : null}
+        <GridZoomButtons zoom={zoom} onSelect={selectOrder.length ? select.start : null} />
         {host || settings ? (
           // ⚙ THE MENU'S SETTINGS — the shared door (`menu-settings-button.tsx`); Memories was its template. A host's
           // always; the event's coordinator's too when the server drew them the Memories rules (owner 2026-10-30).
@@ -495,36 +561,44 @@ export function EventMemoriesGallery({
                 </span>
                 <SwitchTrack on={moments} />
               </button>
+              {/* ✋ SELECT PHOTOS — the phone's other door into select mode (answer 5), besides the hold. */}
+              {selectOrder.length ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGearOpen(false);
+                    select.start();
+                  }}
+                  className="flex min-h-[56px] w-full items-center gap-3 py-2 text-left"
+                  data-memories-select-start=""
+                >
+                  <CheckSquare aria-hidden className="h-5 w-5 flex-none text-ink/60" strokeWidth={1.9} />
+                  <span className="block text-sn-lg font-medium text-ink">Select photos</span>
+                </button>
+              ) : null}
               {settings}
             </div>
           </MenuSettingsButton>
         ) : null}
       </div>
+      )}
       {needsLook ? (
         <p className="pb-1.5 text-[13px] text-ink/60">Only photos to review — screened or reported. Tap one to approve, hide, report or stop that guest shooting.</p>
       ) : null}
 
       {/* EDGE TO EDGE: the grid cancels the event layout's gutter (px-4 · sm:px-6 · lg:px-8). One wrapper carries the
           zoom (`--mem-cols`) so every group under it — moments, challenges — scales and snaps as one. */}
-      <div
-        ref={gridRef}
-        data-memories-grid=""
-        data-tour="memories-grid"
-        className="-mx-4 touch-pan-y sm:-mx-6 lg:-mx-8"
-        style={{ ['--mem-cols' as string]: String(cols) }}
-        // 📌 Where a search's results draw (or "Nothing here matches") — pinned under the chrome (lib/search-pin.ts).
-        data-search-results=""
-      >
+      {/* 📌 `data-search-results`: where a search's results draw (or "Nothing here matches") — pinned under the chrome
+          (lib/search-pin.ts). */}
+      <MemoriesGridFrame zoom={zoom} data-memories-grid="" data-search-results="" data-tour="memories-grid">
         {body}
-      </div>
+      </MemoriesGridFrame>
 
       {/* 🧹 F-W2-34 (walk 14 Nov): no gesture manual and no "remembered on this device" under the grid — the
-          pinch and the +/− just work. Only the line that says something about THESE photos stays. */}
-      {footLine ? (
-        <p className="pt-2.5 text-[12px] text-ink/55" data-memories-foot="">
-          {footLine}
-        </p>
-      ) : null}
+          pinch and the +/− just work. Only the line that says something about THESE photos stays.
+          📷 N5 (walkthrough 29 Nov): and no camera line here — it was a second reader of the window ("cameras open
+          now") under the Papic block's own gate line ("cameras open Sat 12 Dec"), and it sat under the search row.
+          Where the cameras are is said ONCE, by the Papic block (`papicGuestCamerasLines`). */}
       {cappedLine ? (
         <p className="pt-1 text-[12px] text-ink/55" data-memories-capped="">
           {cappedLine}
@@ -536,11 +610,59 @@ export function EventMemoriesGallery({
         q={q}
         onSearch={setQ}
         addPhotos={host ? addPhotos : null}
+        rowAdds={rowAdds}
         adding={adding}
         onAdd={openAdding}
         onAddClose={() => setAdding(false)}
-        away={Boolean(viewingId || gearOpen)}
+        away={Boolean(viewingId || gearOpen || select.on)}
       />
+
+      {/* ✋ THE BAR takes the thumb row's seat while select mode is on; a sheet it opens owns the thumb zone. */}
+      {select.on && plan ? <SelectBar actions={barActions} why={plan.why} away={sheet !== null} /> : null}
+      {select.on && sheet === 'tag' ? (
+        <BulkTagSheet
+          eventId={eventId}
+          photos={photoRefsOf(canOf('tag'))}
+          skipped={memoriesLeftLine(pickedItems, canOf('tag'), who, 'skipped')}
+          onClose={() => setSheet(null)}
+          onSaid={(text, bad) => say({ text, tone: bad ? 'bad' : 'ok' })}
+          fixture={
+            tagFixture
+              ? {
+                  photos: canOf('tag').length,
+                  // /dev lab only: the fixture's people spread over the picked photos, so "on 1 of 2" can be seen.
+                  people: tagFixture.tagged.map((p, i) => ({ ...p, on: i === 0 ? canOf('tag').length : 1 })),
+                  guests: tagFixture.guests,
+                  saidNotMe: Object.fromEntries(tagFixture.saidNotMe.map((id) => [id, 1])),
+                  complete: tagFixture.complete,
+                }
+              : null
+          }
+        />
+      ) : null}
+      {select.on && sheet === 'chapter' ? (
+        <BulkChapterSheet
+          eventId={eventId}
+          photos={photoRefsOf(canOf('chapter'))}
+          chapters={chapterList}
+          skipped={memoriesLeftLine(pickedItems, canOf('chapter'), who, 'skipped')}
+          onClose={() => setSheet(null)}
+          onSaid={(text, bad) => {
+            say({ text, tone: bad ? 'bad' : 'ok' });
+            if (!bad) select.done();
+          }}
+        />
+      ) : null}
+      {select.on && sheet === 'delete' ? (
+        <BulkDeleteSheet
+          count={canOf('delete').length}
+          stays={memoriesLeftLine(pickedItems, canOf('delete'), who, 'stay')}
+          pending={busy === 'delete'}
+          onContinue={() => void deletePicked()}
+          onKeep={() => setSheet(null)}
+        />
+      ) : null}
+      <SelectToastHost toast={toast} onGone={() => setToast(null)} />
 
       {viewingAt >= 0 ? (
         <MemoriesPhotoViewer
@@ -566,22 +688,6 @@ export function EventMemoriesGallery({
   );
 }
 
-/** A sticky moment / challenge heading over the full-width grid. */
-function MomentHead({ label, time = null, tip = null }: { label: string; time?: string | null; tip?: string | null }) {
-  return (
-    <div className="sticky top-14 z-[3] flex items-baseline justify-between gap-3 bg-paper/90 px-4 pb-1.5 pt-2.5 backdrop-blur sm:px-6 lg:px-8" data-memories-head="">
-      {tip ? (
-        <InfoTip label={label} labelClassName="text-[15px] font-semibold text-ink" align="start">
-          {tip}
-        </InfoTip>
-      ) : (
-        <span className="min-w-0 truncate text-[15px] font-semibold text-ink">{label}</span>
-      )}
-      {time ? <span className="shrink-0 font-mono text-[10.5px] tracking-[0.1em] text-ink/55">{time}</span> : null}
-    </div>
-  );
-}
-
 function Tile({
   item,
   dense,
@@ -589,6 +695,9 @@ function Tile({
   roomy,
   challengeTag,
   onOpen,
+  sel,
+  picked,
+  holding,
 }: {
   item: MemoriesItem;
   dense: boolean;
@@ -596,6 +705,10 @@ function Tile({
   roomy: boolean;
   challengeTag: string | null;
   onOpen: () => void;
+  /** The select machine's props for this tile (`use-photo-select.ts`) — only a tile with a picture takes them. */
+  sel: SelectTileProps;
+  picked: boolean;
+  holding: boolean;
 }) {
   const who = item.memSource === 'hub' ? item.hubUse : item.capturedBy ?? null;
   const src = large ? (item.largeUrl ?? item.url) : item.url;
@@ -617,27 +730,20 @@ function Tile({
       ? `${item.hubUse ?? 'A file'} — used on your Event Hub`
       : `${item.kind === 'clip' ? 'Clip' : 'Photo'}${who ? ` from ${who}` : ''}${challengeTag ? ` — challenge: ${challengeTag}` : ''}`;
   return (
-    <button
-      type="button"
-      onClick={src ? onOpen : undefined}
-      disabled={!src}
-      aria-label={src ? label : `${label} · processing`}
-      data-memories-tile=""
-      data-memories-look={item.look}
-      className={`relative block aspect-square w-full overflow-hidden bg-ink/[0.06] p-0 ${item.look === 'hidden' ? 'opacity-40 grayscale' : ''}`}
+    <GridTile
+      src={src}
+      label={src ? label : `${label} · processing`}
+      onOpen={src ? onOpen : null}
+      sel={src ? sel : undefined}
+      picked={picked}
+      holding={holding}
+      dense={dense}
+      dim={item.look === 'hidden'}
+      blur={screened}
+      data={{ 'data-memories-tile': '', 'data-memories-look': item.look }}
     >
       {/* 🗜 The small copy — the tile copy only one-across, where 320 px falls apart. Never an original. */}
-      {src ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={src}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          draggable={false}
-          className={`absolute inset-0 h-full w-full object-cover ${screened ? 'blur-[10px]' : ''}`}
-        />
-      ) : (
+      {src ? null : (
         // No compressed copy yet — the original is never shown in its place, and a blank square reads as broken.
         <span
           data-tile-processing=""
@@ -676,55 +782,7 @@ function Tile({
           {who}
         </span>
       ) : null}
-    </button>
-  );
-}
-
-/**
- * ＋ THE ADD CELL — the grid's first tile, the size of a photo (owner 2026-10-31, "Build both"). "+", "Add photo" and
- * one short line (`addCellWords` — priced by the presign gate's own function); the rest in its ⓘ, which sits beside
- * the press, never inside it (a button inside a button is not a button). A press is `onAdd` — the thumb row's handler.
- * At the densest zoom the cell is a "+" alone, like the photos lose their words there.
- */
-function AddCell({
-  words,
-  dense,
-  roomy,
-  onAdd,
-}: {
-  words: { line: string; tip: string };
-  dense: boolean;
-  roomy: boolean;
-  onAdd: () => void;
-}) {
-  return (
-    <div className="relative aspect-square w-full" data-memories-add-cell="">
-      <button
-        type="button"
-        onClick={onAdd}
-        aria-haspopup="dialog"
-        aria-label={`Add photo — ${words.line}`}
-        data-testid="memories-add-cell"
-        className="sn-press inline-flex h-full min-h-11 w-full min-w-11 flex-col items-center justify-center gap-1 bg-ink/[0.05] p-1 text-center text-ink hover:bg-ink/[0.08]"
-      >
-        <Plus aria-hidden className={dense ? 'h-4 w-4' : 'h-6 w-6 text-terracotta'} strokeWidth={2} />
-        {dense ? null : (
-          <>
-            <span className={`font-medium leading-tight ${roomy ? 'text-[13px]' : 'text-[11px]'}`}>Add photo</span>
-            <span className={`leading-tight text-ink/60 ${roomy ? 'text-[11.5px]' : 'text-[9.5px]'}`} data-memories-add-cell-line="">
-              {words.line}
-            </span>
-          </>
-        )}
-      </button>
-      {dense ? null : (
-        <span className="absolute right-1 top-1">
-          <InfoTip label="" ariaLabel="About adding a photo" align="end">
-            {words.tip}
-          </InfoTip>
-        </span>
-      )}
-    </div>
+    </GridTile>
   );
 }
 
@@ -751,6 +809,7 @@ function MemoriesThumbRow({
   q,
   onSearch,
   addPhotos,
+  rowAdds,
   adding,
   onAdd,
   onAddClose,
@@ -759,9 +818,11 @@ function MemoriesThumbRow({
   q: string;
   onSearch: (v: string) => void;
   addPhotos: ReactNode;
-  /** The ONE Add photos sheet is open — the gallery's state, so the Add cell opens the same sheet. */
+  /** The row draws its ＋ only where the page has no Papic block (see the gallery's `rowAdds`). */
+  rowAdds: boolean;
+  /** The ONE Add photos sheet is open — the gallery's state, so the Papic block's press opens the same sheet. */
   adding: boolean;
-  /** The ONE handler (`openAdding`) — the ＋ here and the grid's Add cell both call it. */
+  /** The ONE handler (`openAdding`) — the ＋ here (when drawn) and the Papic block's press both reach it. */
   onAdd: () => void;
   onAddClose: () => void;
   /** A sheet is up: slide out of the thumb zone. */
@@ -801,7 +862,7 @@ function MemoriesThumbRow({
               tour: 'memories-search',
               input: { value: q, onChange: (e) => onSearch(e.target.value), 'data-memories-search': '' },
             }}
-            action={addPhotos ? { icon: Plus, label: 'Add photos', onClick: onAdd, testId: 'memories-add-photos', tour: 'memories-add' } : null}
+            action={addPhotos && rowAdds ? { icon: Plus, label: 'Add photos', onClick: onAdd, testId: 'memories-add-photos', tour: 'memories-add' } : null}
           />
         </div>,
         host,
@@ -821,21 +882,5 @@ function MemoriesThumbRow({
         </OnBody>
       ) : null}
     </>
-  );
-}
-
-/** 👻 Memories' Example — the grid's own square tiles on eight sample photos (`lib/empty-look-samples.ts`). */
-export function MemoriesExample({ gridClass }: { gridClass: string }) {
-  return (
-    <ExamplePreview flush>
-      <div className={gridClass}>
-        {SAMPLE_MEMORIES.map((src) => (
-          <span key={src} className="relative block aspect-square w-full overflow-hidden bg-ink/[0.06]">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={src} alt="" loading="lazy" decoding="async" draggable={false} className="absolute inset-0 h-full w-full object-cover" />
-          </span>
-        ))}
-      </div>
-    </ExamplePreview>
   );
 }

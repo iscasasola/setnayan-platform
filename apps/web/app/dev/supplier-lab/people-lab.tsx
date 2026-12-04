@@ -42,13 +42,19 @@ import { SupplierThumbRow } from '@/app/vendor-dashboard/_components/supplier-th
 import { SupplierToast } from '@/app/vendor-dashboard/_components/supplier-toast';
 import { SearchBox } from '@/app/_components/search-box';
 import { importExternalClient, removeBlock } from '@/app/vendor-dashboard/calendar/actions';
-import { eventDayWords, forYourServicePages, stageOfLane, type EventLines } from '@/lib/supplier-event-lines';
+import { eventDayWords, forYourServicePages, hostNameOf, hostsInOrder, stageOfLane, type EventLines } from '@/lib/supplier-event-lines';
+import { askLine } from '@/lib/booking-ask-words';
 
 /**
  * 📋 Each lab event's FIXED LINES (supplier dashboard v13) — what the page's `readSupplierEventLines` returns, on the
  * prototype's own people. The lab shop is a photo & video studio with a same-day edit it can offer.
  */
 const LAB_SERVICES = ['photo_video'];
+/** Mara's event's two accounts as `users` holds them — the second has only a stand-in for a name. */
+const LAB_ACCOUNTS = [
+  { user_id: 'u-mara', display_name: 'Mara Villanueva', first_name: 'Mara' },
+  { user_id: 'u-cohost', display_name: 'Someone —', first_name: '' },
+];
 function labLines(f: Fix): EventLines {
   const stage = stageOfLane(f.lane);
   const hosts: Record<string, Array<[string, boolean, string?]>> = {
@@ -75,7 +81,12 @@ function labLines(f: Fix): EventLines {
     location: f.place,
     date: eventDayWords(f.eventDate),
     pax: v13 ? v13.pax : f.eventId === 'ana' ? 150 : f.eventId === 'cruz' ? 180 : null,
-    hosts: (hosts[f.eventId] ?? [[f.title, true]]).map(([name, askedYou, role]) => (role ? { name, askedYou, role } : { name, askedYou })),
+    hosts:
+      f.eventId === 'mara'
+        ? // 🪪 S4b: Mara's co-host's account carries only a stand-in name ("Someone —") — read through the page's own
+          // `hostNameOf`, it is listed as "Host", never "S— / Someone —".
+          hostsInOrder(['u-mara', 'u-cohost'], 'u-mara', new Map(LAB_ACCOUNTS.flatMap((u) => { const n = hostNameOf(u); return n ? [[u.user_id, n] as const] : []; })))
+        : (hosts[f.eventId] ?? [[f.title, true]]).map(([name, askedYou, role]) => (role ? { name, askedYou, role } : { name, askedYou })),
     requested: v13 ? v13.requested.map((name) => ({ name })) : [{ name: 'Photo & video · Full day' }],
     alsoOffer: stage === 'asking' && f.eventId === 'ana' ? [{ serviceId: 'sde', name: 'Same-day edit', from: null }] : [],
     alsoBooked: f.eventId === 'cruz' ? [{ name: 'Casa Alegria Events', service: 'Reception venue' }] : [],
@@ -115,7 +126,8 @@ const person = (over: Partial<Fix> & Pick<Fix, 'eventId' | 'lane' | 'title' | 'k
 const PEOPLE: Fix[] = [
   person({ eventId: 'ana', lane: 'waiting', waitingKind: 'inquiry', waitingSince: ago(2), title: 'Ana & Miguel', kind: 'Wedding', eventDate: '2027-03-13', place: 'Tagaytay' }),
   person({ eventId: 'rolando', lane: 'waiting', waitingKind: 'booking_ask', waitingSince: ago(20), expiresAt: new Date(NOW + 28 * 3_600_000).toISOString(), title: 'Rolando & Carmen', kind: 'Wedding', eventDate: '2026-11-21', place: 'Makati' }),
-  person({ eventId: 'mara', lane: 'holding', quietDays: 9, title: 'Mara Villanueva', kind: 'Birthday', eventDate: '2026-12-05', place: 'Pasig' }),
+  // 📌 C5: Mara asked to book and the 24-hour ask lapsed — the row says so, as her chat does (`askEnded`).
+  person({ eventId: 'mara', lane: 'holding', quietDays: 9, title: 'Mara Villanueva', kind: 'Birthday', eventDate: '2026-12-05', place: 'Pasig', askEnded: { state: 'expired', line: askLine('expired', 'supplier') } }),
   person({ eventId: 'katrina', lane: 'talking', title: 'Katrina Ocampo', kind: 'Debut', eventDate: '2026-10-03', place: 'Tagaytay', quoted: true }),
   person({ eventId: 'cruz', lane: 'booked', title: 'Jun & Liza Cruz', kind: 'Wedding', eventDate: '2026-10-04', place: 'Makati', money: { text: `Balance ${formatPhp(42_000)}`, tone: 'quiet' } }),
   person({ eventId: 'bautista', lane: 'booked', title: 'Lourdes Bautista', kind: 'Christening', eventDate: '2026-10-10', place: 'Quezon City', returning: true, money: { text: 'paid in full', tone: 'ok' } }),

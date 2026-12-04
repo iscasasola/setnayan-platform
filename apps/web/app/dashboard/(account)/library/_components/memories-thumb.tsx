@@ -4,11 +4,8 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Share, SlidersHorizontal } from 'lucide-react';
 import type { LinkPickOption } from '@/app/_components/link-pick-menu';
-import { PinnedRow } from '@/app/_components/pinned-row/pinned-row';
-import { HomeFindRow, HomeGear, homeSegOptions } from '@/app/dashboard/(launcher)/_components/home-pin';
-import hp from '@/app/dashboard/(launcher)/_components/home-profile.module.css';
-import { HomePinPortal, useHomeSegCounts } from '@/app/dashboard/(launcher)/_components/home-segment-bar';
-import type { HomeSeg } from '@/lib/home-segments';
+import { HomeFindRow, HomeGear } from '@/app/dashboard/(launcher)/_components/home-pin';
+import { AccountListTop, ListSliders } from '../../_components/account-list-top';
 
 /**
  * memories-thumb.tsx — Memories' bottom row, drawn as THE ONE THUMB ROW (owner 2026-10-22: the Find row on every
@@ -35,15 +32,18 @@ export function MemoriesThumb({
   show,
   showValue,
   download,
-  homeSegs = [],
+  who,
+  count,
 }: {
   events: readonly LinkPickOption[] | null;
   eventValue: string;
   show: readonly LinkPickOption[];
   showValue: string;
   download: string | null;
-  /** Home's sections — the picker's "Home" group. */
-  homeSegs?: readonly HomeSeg[];
+  /** The person's name — the top's small line. null = not read: no line. */
+  who: string | null;
+  /** The top's one count ("4 events"), or its "couldn’t count". */
+  count: string | null;
 }) {
   const router = useRouter();
   const [q, setQ] = useState('');
@@ -74,31 +74,34 @@ export function MemoriesThumb({
     ...(download ? [{ key: 'download', label: 'Download all', group: 'This event', href: download, icon: <Share className="h-5 w-5" strokeWidth={1.9} /> }] : []),
   ].map((o) => ({ ...o, icon: o.icon ?? <SlidersHorizontal className="h-5 w-5" strokeWidth={1.9} /> }));
 
-  const home = homeSegOptions(homeSegs, useHomeSegCounts());
-  const all = [...home, ...options];
+  // ↪ 2 Dec 2026 (MY HOME SIMPLER, answer 8): the old "Memories ▾" with Home's sections is gone — the bar moves between
+  // Home's pages now. The same list (Event · Show · Also kept · Download) opens from the top's sliders.
   return (
     <>
-      <HomePinPortal>
-      <div className={hp.pin} data-home-pin="memories" data-memories-thumb="" data-tour="library-show">
-        <PinnedRow
-          data={{ 'data-home-pinned': 'memories' }}
-          picker={{
-            label: 'Memories — sections, event, what to show',
-            value: events ? `event:${eventValue}` : `show:${showValue}`,
-            buttonText: 'Memories',
-            options: all,
-            onPick: (k) => {
-              const o = all.find((x) => x.key === k);
-              if (!o) return;
-              router.push(o.href, { scroll: false });
-            },
-          }}
-          doors={[]}
-          action={null}
-          gear={<HomeGear />}
+      <div data-home-pin="memories" data-memories-thumb="" data-tour="library-show">
+        <AccountListTop
+          data="memories"
+          who={who}
+          title="Memories"
+          summary={count}
+          tools={
+            <>
+              <ListSliders
+                label="Memories — event, what to show"
+                value={events ? `event:${eventValue}` : `show:${showValue}`}
+                options={options}
+                onPick={(k) => {
+                  const o = options.find((x) => x.key === k);
+                  if (!o) return;
+                  router.push(o.href, { scroll: false });
+                }}
+                dataAttr="data-pinned-picker"
+              />
+              <HomeGear />
+            </>
+          }
         />
       </div>
-      </HomePinPortal>
       <HomeFindRow words="Search memories" tour="library-search">
         <input
           type="search"

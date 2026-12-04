@@ -164,7 +164,6 @@ export const JUDGEMENT_QUEUES: Record<string, string> = {
     'Someone reported content about a real person. Read it before deciding.',
   'integrity-watch':
     'Review-fraud and ghost listings need the surrounding evidence.',
-  'concierge-abuse': 'Abuse flags need their history before a verdict.',
   'account-deletions':
     'An erasure request is a legal duty with a clock. Opens the case file.',
   /* Added 2026-08-28. Approving one DESTROYS an event and voids paid
@@ -1142,7 +1141,9 @@ async function paymentOptionCard(
   const facts = [{ label: 'Account name', value: row.account_name?.trim() || 'Not given' }];
   if (row.label?.trim()) facts.push({ label: 'They call it', value: row.label.trim() });
   return {
-    title: `${name} added a new ${kind} to be paid on`,
+    // L7 · D3 (walk 27 Nov 2026): "… added a new payment link to be paid on" read as a row that lost its date. The
+    // sentence ends where it should; the row's age is its sub line (`agoWords`).
+    title: `${name} added a ${kind}`,
     chip: 'Payment option',
     initials: initialsOf(name),
     at: row.created_at,

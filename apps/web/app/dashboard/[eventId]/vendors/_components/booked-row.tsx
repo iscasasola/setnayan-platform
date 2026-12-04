@@ -62,7 +62,7 @@ import { shortDate } from '@/lib/budget-page-view';
 import {
   NEXT_SET_PRICE,
   WAITING_PILL,
-  pillSaysMore,
+  bookedPillShows,
   WAITING_UNTIL,
   type BookedPlan,
   type BookedRow,
@@ -87,7 +87,6 @@ import { BookedStandInCtx } from './booked-stand-ins';
 import { BookedWhere, BookedWhereLine } from './booked-where';
 import { BookedCountRule } from './booked-count-rule';
 import type { ServiceCounts } from '@/lib/supplier-count';
-import { SAMPLE_BOOKED } from '@/lib/empty-look-samples';
 import { useViewerBooks } from './viewer-books';
 
 export { BookedStandInCtx, type BookedStandIns } from './booked-stand-ins';
@@ -127,38 +126,6 @@ function Logo({ url, initials }: { url: string | null; initials: string }) {
         initials
       )}
     </span>
-  );
-}
-
-/**
- * 👻 BOOKED'S EXAMPLE (Build 5 Lane H; owner 2026-11-09, DECISION_LOG 🧱👻 ×2; prototype frame "Event · Suppliers"):
- * the row's own head — `Logo`, name, service line, the `Next:` line and the status pill — on the sample team
- * (`lib/empty-look-samples.ts`), no button and no fold. `BookedBody` mounts it under `ExamplePreview` only when the team
- * read ANSWERED with nobody booked.
- */
-export function BookedRowsExample() {
-  return (
-    <ul className="bk-rows mt-2">
-      {SAMPLE_BOOKED.map((r) => (
-        <li key={r.name} className="bk-row">
-          <div className="grid min-w-0 w-full grid-cols-[44px_minmax(0,1fr)_20px] items-center gap-x-3 gap-y-1 text-left">
-            <Logo url={null} initials={r.initials} />
-            <span className="min-w-0">
-              <span className="block truncate text-[15px] font-medium text-ink">{r.name}</span>
-              <span className="block truncate text-[13px] text-ink/70">{r.service}</span>
-            </span>
-            <ChevronDown aria-hidden strokeWidth={2} className="h-5 w-5 text-sn-accent" />
-            <span className="col-span-2 col-start-2 flex flex-wrap items-baseline gap-x-2 text-[14px]">
-              <span className="text-ink/70">Next:</span>
-              <span className="text-ink/80">{r.line}</span>
-            </span>
-            {pillSaysMore({ text: r.pill, tone: 'ok' }) ? (
-              <span className={`col-start-2 justify-self-start ${PILL} ${PILL_TONE.ok}`}>{r.pill}</span>
-            ) : null}
-          </div>
-        </li>
-      ))}
-    </ul>
   );
 }
 
@@ -637,7 +604,8 @@ export function BookedRowItem({
       >
         <Logo url={row.logoUrl} initials={row.initials} />
         <span className="min-w-0">
-          <span className="block truncate text-[15px] font-medium text-ink">{row.name}</span>
+          {/* Two lines before it cuts (owner's phone, 2 Dec 2026: "Santuario de San Vicente de Paul Parish & S…"). */}
+          <span className="line-clamp-2 text-[15px] font-medium leading-snug text-ink [overflow-wrap:anywhere]">{row.name}</span>
           <span className="block truncate text-[13px] text-ink/70">
             {[row.service, row.own ? 'added by you' : null, row.updated ? CORRECTIONS_SHORT : null].filter(Boolean).join(' · ')}
           </span>
@@ -680,8 +648,8 @@ export function BookedRowItem({
             </>
           )}
         </span>
-        {/* K2: a pill only when it says more than "Booked" — the pinned row already says it. */}
-        {pillSaysMore(row.pill) ? (
+        {/* K2: a pill only when it says more than "Booked" — and never the first payment twice (2 Dec 2026). */}
+        {bookedPillShows(row.pill, n) ? (
           <span className={`col-start-2 justify-self-start ${PILL} ${PILL_TONE[row.pill.tone]}`}>{row.pill.text}</span>
         ) : null}
       </button>
@@ -745,7 +713,7 @@ function BookedFold({ eventId, row, counts = null }: { eventId: string; row: Boo
         </p>
       ) : null}
       {row.room ? <BookedRoomLine line={row.room} threadId={row.threadId} /> : null}
-      {counted && counts ? <BookedCountRule eventId={eventId} service={counted} groups={counts.groups} roster={counts.roster} names={counts.names} /> : null}
+      {counted && counts ? <BookedCountRule eventId={eventId} service={counted} groups={counts.groups} roster={counts.roster} names={counts.names} chapters={counts.chapters ?? []} /> : null}
       {/* K3 (owner 2026-11-12): where this booking feeds the event, as ONE line — no chips. */}
       <p className="text-[12.5px] leading-snug text-ink/70" data-booked-feeds="">
         Used in: <span className="text-ink/70">{row.feeds.join(' · ')}</span>

@@ -28,6 +28,7 @@ import { teamMoney, type TeamMoney } from './your-team';
 import type { TallyChild } from './suppliers-shell';
 import type { DateFit } from './calendar-truth';
 import { coveredRowName } from './covered-row-name';
+import { isBookedStatus, isBookedView } from './booked-status';
 
 /* ── THE SNAPSHOT A BUILD IS SAVED AS ─────────────────────────────────────
  * The shape `savePlanBuildNamed` has always posted (`PlanBuildSnapshot` in
@@ -145,11 +146,26 @@ export function buildLinesOf(args: {
     includedWith: v.includedWith ?? null,
     shownName: coveredRowName(v.name, v.includedWith),
   });
-  return args.tiles.map((t) => {
-    const bookedRow = t.vendors.find((v) => v.status === 'locked') ?? null;
-    const open = t.vendors.filter((v) => v.status !== 'locked');
+  return args.tiles.flatMap((t) => {
+    // 📌 EVERY BOOKED SUPPLIER IS A LINE (L5 · C1). Photo and video booked separately sit in ONE category, and the
+    // line used to keep only the first — so Alon Films vanished from the list while the header (`buildMoneyOf`,
+    // every locked row) still added its ₱95,000: the header said ₱810,000 over rows summing ₱715,000. The first
+    // booking keeps the category's own line; each further one follows it as a settled line of its own.
+    const bookedRows = t.vendors.filter((v) => isBookedView(v));
+    const bookedRow = bookedRows[0] ?? null;
+    const alsoBooked: BuildLine[] = bookedRows.slice(1).map((v) => ({
+      tile: t.tile,
+      label: t.label,
+      booked: supplier(v),
+      pick: null,
+      pickNote: null,
+      pickAsked: false,
+      pickAnswer: null,
+      candidates: [],
+    }));
+    const open = t.vendors.filter((v) => !isBookedView(v));
     const pickRow = open.find((v) => args.inBuild.has(v.vendorId)) ?? null;
-    return {
+    const own: BuildLine = {
       tile: t.tile,
       label: t.label,
       booked: bookedRow ? supplier(bookedRow) : null,
@@ -163,7 +179,14 @@ export function buildLinesOf(args: {
         .filter((v) => v.planGroupId != null && args.priceOf(v.vendorId) != null && !args.blocked.has(v.vendorId))
         .map(supplier),
     };
+    return [own, ...alsoBooked];
   });
+}
+
+/** One line per category — a further booked line in the same category is not a category of its own. */
+function firstLinePerTile(lines: readonly BuildLine[]): BuildLine[] {
+  const seen = new Set<string>();
+  return lines.filter((l) => (seen.has(l.tile) ? false : (seen.add(l.tile), true)));
 }
 
 /** The supplier a line holds — booked first, else the pick. */
@@ -171,9 +194,11 @@ export const lineSupplier = (l: BuildLine): BuildSupplier | null => l.booked ?? 
 
 /** "N of M categories". */
 export function buildCounts(lines: readonly BuildLine[]): { filled: number; total: number; toBook: number } {
+  // Counted per CATEGORY: a second booking in a category fills nothing new.
+  const categories = firstLinePerTile(lines);
   return {
-    filled: lines.filter((l) => lineSupplier(l) != null).length,
-    total: lines.length,
+    filled: categories.filter((l) => lineSupplier(l) != null).length,
+    total: categories.length,
     // A pick that is already asked is waiting on the supplier, not on the couple.
     toBook: lines.filter((l) => l.booked == null && l.pick != null && !l.pickAsked).length,
   };
@@ -269,13 +294,12 @@ export function saveSheetOf(s: { twinId: string | null; openId: string | null })
  * ONE SUM: `teamMoney`, the function behind the segment's own total
  * (`buildTally`) — so "Build 3/5 · ₱1,227,000" above and the figures here
  * cannot disagree, and a missing price is COUNTED, never added as ₱0. */
-const LOCKED = new Set(['contracted', 'deposit_paid', 'delivered', 'complete']);
 
 export function buildMoneyOf(children: ReadonlyArray<TallyChild>, lockedCentavos: number, budgetPhp: number | null): TeamMoney {
   let lockedUnpriced = 0;
   const candidateCostsPhp: Array<number | null> = [];
   for (const c of children) {
-    const isLocked = (p: TallyChild['picks'][number]) => Boolean(p.raw_status && LOCKED.has(p.raw_status));
+    const isLocked = (p: TallyChild['picks'][number]) => isBookedStatus(p.raw_status);
     lockedUnpriced += c.picks.filter((p) => isLocked(p) && p.rolled_cost_php == null).length;
     for (const vid of c.buildPickVendorIds) {
       const p = c.picks.find((x) => x.vendor_id === vid);
@@ -341,7 +365,17 @@ export type BuildCard = {
   /** One per category on the event, in the lines' order. `supplier` is the
    *  first word (the old side-by-side cards); `full` is the whole name the
    *  Compare table prints (frame 13); `booked` marks a booked category. */
-  rows: Array<{ label: string; supplier: string | null; full: string | null; booked: boolean; inclusions: string[] }>;
+  rows: Array<{
+    label: string;
+    supplier: string | null;
+    full: string | null;
+    booked: boolean;
+    inclusions: string[];
+    /** The pick's own recorded price (the snapshot's `costPhp`); null = none recorded or nobody here. */
+    costPhp?: number | null;
+    /** Who is here (the pick's `vendorId`) — Compare sets asks whether their price is a quote or a "from". */
+    vendorId?: string;
+  }>;
   free: BuildCardFree;
   /** Budget − total; null while a price is missing or there is no budget. */
   bufferPhp: number | null;
@@ -405,6 +439,8 @@ export function buildCardOf(args: {
           full: p.vendorName.trim(),
           booked: p.locked || args.lockedGroupIds.has(p.groupId),
           inclusions: [...(p.inclusions ?? [])],
+          costPhp: p.costPhp ?? null,
+          vendorId: p.vendorId,
         };
       }
       const via = c.covered ? byGroup.get(c.covered.groupId) : undefined;
@@ -469,7 +505,7 @@ export function buildViewOf(args: {
   // A line's own plan group: its supplier's, else its first candidate's.
   // A line held through "Also covers" keeps its OWN plan group for a build's
   // own pick there; the covering supplier is the fallback, named "· with …".
-  const categories = lines.map((l) => {
+  const categories = firstLinePerTile(lines).map((l) => {
     const s = lineSupplier(l);
     const covered = s?.includedWith && s.groupId ? { vendorId: s.vendorId, groupId: s.groupId, from: s.includedWith } : null;
     return {

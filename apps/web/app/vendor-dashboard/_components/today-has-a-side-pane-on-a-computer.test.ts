@@ -28,29 +28,21 @@ const HOST = stripComments(readFileSync(join(import.meta.dirname, 'supplier-toda
 const CSS = stripComments(readFileSync(join(import.meta.dirname, 'supplier-frame.css'), 'utf8'));
 
 const at = (s: string) => TSX.indexOf(s);
-const SIDE = TSX.slice(at('<aside data-today-side=""'), at('</aside>'));
 
-test('1 · the side pane: Next events → numbers → Shop (small cards after How is business) → Verified, after the work pane', () => {
-  const order = [
-    at('data-today-coming-up'),
-    at('<aside data-today-side=""'),
-    at('data-today-side-only=""'),
-    at('data-today-shop'),
-    at('label="How is business"'),
-    at('data-today-side-minis=""'),
-    at('data-today-side-verified=""'),
-    at('</aside>'),
-  ];
-  assert.ok(order.every((i) => i > 0), `a side pane part is missing: ${order.join(',')}`);
-  assert.deepEqual([...order].sort((a, b) => a - b), order, 'the side pane is out of the drawing’s order');
+// Five tabs (owner 1 Dec 2026): Today is ONE list — it has no side pane, no Next events, no numbers, no Shop block and no
+// Verified row (Next events → Clients · numbers and How is business → Shop › Business · Verified → Settings › Papers).
+// What each test held is now held as "not drawn on Today"; the CSS rules (test 3) are left standing and still hold.
+
+test('1 · there is no side pane on Today — no aside, no Next events, no numbers, no Shop block, no Verified row', () => {
+  for (const gone of ['<aside data-today-side=""', 'data-today-side-only=""', 'data-today-coming-up', 'data-today-shop', 'label="How is business"', 'data-today-side-verified=""', 'data-today-top-only']) {
+    assert.equal(at(gone), -1, `${gone} is drawn on Today again`);
+  }
+  assert.ok(at('data-today-needs=""') > 0, 'anti-vacuity: the one list is not drawn');
 });
 
-test('2 · the side copies are the same props the top draws — no second read', () => {
-  const top = TSX.slice(at('<div data-today-top-only=""'), at('<div data-today-top-only=""') + 200);
-  const side = SIDE.slice(SIDE.indexOf('data-today-side-only'), SIDE.indexOf('data-today-side-only') + 200);
-  for (const part of [top, side]) {
-    assert.match(part, /\{nextEvents\}\s*\{stats\}/, 'each copy must draw the very `nextEvents` and `stats` props');
-  }
+test('2 · the first screen takes no Next events and no numbers — nothing to copy into a side pane', () => {
+  assert.doesNotMatch(TSX, /\bnextEvents\b|\bstats\b/, 'the first screen takes the Next events or the stats again');
+  assert.doesNotMatch(HOST, /\bnextEvents\b|<TodayStats\b|<TodayNextEvents\b/, 'the host hands the screen Next events or the stats again');
 });
 
 test('3 · below 1280 the pane is contents and its own parts hidden; from 1280 it is column 2, sticky', () => {
@@ -59,7 +51,7 @@ test('3 · below 1280 the pane is contents and its own parts hidden; from 1280 i
     return (before.match(/\{/g) ?? []).length - (before.match(/\}/g) ?? []).length;
   };
   const contents = CSS.search(/\[data-today-top-only\],\s*\[data-today-side\]\s*\{\s*display:\s*contents;/);
-  const hidden = CSS.search(/\[data-today-side-only\],\s*\[data-today-side-minis\],\s*\[data-today-side-verified\]\s*\{\s*display:\s*none;/);
+  const hidden = CSS.search(/\[data-today-side-only\],\s*\[data-today-side-verified\]\s*\{\s*display:\s*none;/);
   assert.ok(contents > 0 && depth(contents) === 0, 'the pane must be `display: contents` outside any media query');
   assert.ok(hidden > 0 && depth(hidden) === 0, 'the pane’s computer-only parts must be hidden outside any media query');
   const wide = CSS.slice(CSS.indexOf('@media (min-width: 1280px)'));
@@ -73,17 +65,16 @@ test('3 · below 1280 the pane is contents and its own parts hidden; from 1280 i
   assert.match(wide, /\[data-today-first-screen\] \[data-today-top-only\]\s*\{\s*display:\s*none;/, 'the top copy must step aside from 1280');
 });
 
-test('4 · Verified only once checked, and it opens the one paper place', () => {
-  const v = SIDE.slice(SIDE.indexOf('shop.pill'), SIDE.indexOf('</aside>'));
-  assert.match(v, /shop\.pill === 'Checking' \|\| shop\.pill === 'Not sent' \? null :/, 'Verified must never show before the papers are checked (sent or not)');
-  // The papers door is the renewal's one href since papers renewal (#7875) retired PERMIT_PAPERS_HREF — same address.
-  assert.match(v, /href=\{RENEW_PAPERS_HREF\}/);
+test('4 · Verified is not drawn on Today — its one home is Settings › Papers', () => {
+  assert.doesNotMatch(TSX, /Setnayan Verified|RENEW_PAPERS_HREF|shop\.pill/, 'a Verified row (or the Shop pill it hangs on) is back on Today');
+  assert.doesNotMatch(HOST, /Setnayan Verified|RENEW_PAPERS_HREF/);
 });
 
-test('5 · the small cards are the stats already read, never a typed figure', () => {
-  assert.match(HOST, /minis=\{<TodayShopMinis stats=\{view\.stats\} \/>\}/, 'the host must hand the stats it already read');
-  const fn = STATS.slice(STATS.indexOf('export function TodayShopMinis'));
-  assert.match(fn, /todayStatsOf\(stats\)/);
-  assert.match(fn, /\{s\.figure \?\? '—'\}/, 'an unread figure shows a dash, never 0');
-  assert.doesNotMatch(fn, />\s*\d[\d,]*\s*</, 'no figure is typed into a small card');
+test('5 · the counts are shown once, and not on Today: no second Opened · Asked · Booked, no How is business row (final check B4)', () => {
+  assert.doesNotMatch(HOST, /TodayShopMinis|minis=/, 'the host still hands a second copy of the counts');
+  assert.doesNotMatch(TSX, /data-today-side-minis|\bminis\b/, 'the side pane still draws the small cards');
+  assert.doesNotMatch(STATS, /TodayShopMinis/);
+  assert.doesNotMatch(CSS, /data-today-side-minis/);
+  // How is business moved to Shop › Business — Today no longer opens it.
+  assert.doesNotMatch(TSX, /How is business|shop#analytics/);
 });

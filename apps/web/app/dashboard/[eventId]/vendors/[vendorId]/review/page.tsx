@@ -41,6 +41,7 @@ import { favoriteDay, favoriteEventPhrase } from '@/lib/favorites';
 import { resolveProfile } from '@/lib/event-type-profile';
 import { StayForm } from '@/app/_components/stay-form';
 import { formatRecordedAt } from '@/lib/recorded-at';
+import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 
 function parseBlockedSignal(raw: string | undefined): SelfReviewSignal | null {
   if (!raw) return null;
@@ -279,7 +280,7 @@ export default async function CoupleReviewVendorPage({ params, searchParams }: P
     .select('service_id')
     .eq('event_id', eventId)
     .eq('marketplace_vendor_id', vendorProfile.vendor_profile_id)
-    .in('status', ['contracted', 'deposit_paid', 'delivered', 'complete']);
+    .in('status', [...BOOKED_EVENT_VENDOR_STATUSES]);
   if (shopRowsError) {
     logQueryError('VendorReviewPage.cards', shopRowsError, { event_id: eventId }, 'graceful_degrade');
   }

@@ -46,7 +46,7 @@ function uploadBlocks(src: string): string[] {
  * Anything else under `vendors/` must pass `mark="supplier"`.
  */
 const EXEMPT: ReadonlyArray<[RegExp, string]> = [
-  [/\/logo`/, 'the shop logo carries no mark — it IS the coin inside the mark (approved matrix: NONE)'],
+  [/\/logo`/, 'the shop logo carries no mark — it IS the see-through logo inside the mark (approved matrix: NONE)'],
   [/\/verification\//, 'verification documents must stay whole (approved matrix: excluded)'],
   [/\/poster`/, 'a booth poster is printed for one event, not a marketplace photo'],
   // ⚠ OWNER CALL, flagged 2026-11-08 (R2 re-port): form files (C3, built after the matrix was approved) are sent
@@ -143,7 +143,7 @@ test('the mark is decided on the SERVER — FileUpload takes no verified/name/sl
   assert.match(action, /resolveActiveShopId\(/);
 });
 
-test('the spec: verified only while the badge is on; the coin only with a logo', () => {
+test('the spec: verified only while the badge is on; the centred logo only with a logo', () => {
   const base = { business_name: 'Bloom & Vine', business_slug: 'Bloom-Vine', logo_url: 'r2://setnayan-media/vendors/x/logo/a.png' };
   const on = shopMarkFromRow({ ...base, verification_state: 'verified', next_renewal_due_at: null });
   assert.equal(on.spec.verified, true);
@@ -167,16 +167,24 @@ test('the re-mark job is idempotent and writes the bytes before the record', asy
     setMarkKind: async (id, k) => void log.push(`set ${id} ${k}`),
   };
   assert.equal(await remarkOne(row, spec, deps), 'remarked');
-  assert.deepEqual(log, [`get ${row.original_ref}`, 'mark', `put ${row.public_ref}`, 'set 1 row-verified']);
+  assert.deepEqual(log, [`get ${row.original_ref}`, 'mark', `put ${row.public_ref}`, 'set 1 ghost-verified']);
   log.length = 0;
-  assert.equal(await remarkOne({ ...row, mark_kind: 'row-verified' }, spec, deps), 'unchanged');
+  assert.equal(await remarkOne({ ...row, mark_kind: 'ghost-verified' }, spec, deps), 'unchanged');
   assert.deepEqual(log, []);
-  const pending = pendingRemarks([row, { ...row, id: 2, mark_kind: 'row-verified' }], new Map([['v1', 'row-verified']]));
+  const pending = pendingRemarks([row, { ...row, id: 2, mark_kind: 'ghost-verified' }], new Map([['v1', 'ghost-verified']]));
   assert.deepEqual(pending.map((r) => r.id), [1]);
-  // 🔏 2026-11-15: a photo still carrying the Seal and plate is pending even when its shop's state agrees — that is
-  // how the owner's "existing photos are re-marked" happens, through this same job.
-  const oldLook = pendingRemarks([{ ...row, id: 3, mark_kind: 'verified' }, { ...row, id: 4, mark_kind: 'setnayan' }], new Map([['v1', 'row-verified']]));
-  assert.deepEqual(oldLook.map((r) => r.id), [3, 4]);
+  // 🔏 2026-12-03: a photo still carrying an older look (the Seal and plate, or the 15 Nov bottom row) is pending even
+  // when its shop's state agrees — that is how the owner's "every supplier photo" happens, through this same job.
+  const oldLook = pendingRemarks(
+    [
+      { ...row, id: 3, mark_kind: 'verified' },
+      { ...row, id: 4, mark_kind: 'setnayan' },
+      { ...row, id: 5, mark_kind: 'row-verified' },
+      { ...row, id: 6, mark_kind: 'row' },
+    ],
+    new Map([['v1', 'ghost-verified']]),
+  );
+  assert.deepEqual(oldLook.map((r) => r.id), [3, 4, 5, 6]);
 });
 
 test('SABOTAGE-PROVEN: the mark job — --dry-run writes nothing, --apply needs the project named, anything else is refused', () => {

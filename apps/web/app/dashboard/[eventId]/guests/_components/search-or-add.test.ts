@@ -118,13 +118,15 @@ test('the same ways — ONE list, the imported openers — at the List’s empty
   // 18–19 Nov 2026 (owner: "so we also do no need an add button because. our text box is search / add feature"): the
   // List's ＋ Add ▾ is gone. Type a name = the field (🔍 → ＋, `field.onAdd`); the other ways stand above the EMPTY field
   // while it has the cursor (`data-empty-ways`, the same `TypedWays` → `AddDoors`) and in the typed results.
-  // 🎚 20 Nov (Guests redesign § 8): the look round may sit BEFORE Show & sort — nothing ever after it.
-  assert.match(SCREEN, /right=\{lookMenu \? \[lookMenu, \{ node: filterSheet \}\] : \[\{ node: filterSheet \}\]\}\s*\/>/, 'the List’s thumb row seats something after Show & sort');
+  // 🎚 20 Nov (Guests redesign § 8): nothing ever after Show & sort. Since 1 Dec 2026 (simpler event dashboard, G2) the
+  // look round left the List's row for Show & sort's "Look", so Show & sort is the row's one round.
+  assert.match(SCREEN, /name="guests"\s+field=\{field\}\s+right=\{\[\{ node: filterSheet \}\]\}\s*\/>/, 'the List’s thumb row seats something after Show & sort');
   assert.match(SCREEN, /onAdd: writesOff \|\| gview !== 'list' \? undefined : addTypedOrSheet,/, 'the field is not the add');
   assert.match(SCREEN, /\{fieldOn && !q && gview === 'list' && !selectMode && !writesOff \? \(\s*<div className=\{styles\.emptyWays\} data-empty-ways="" onPointerDown=\{holdFocus\} onMouseDown=\{holdFocus\}>\s*<TypedWays eventId=\{eventId\}/, 'the empty field does not offer the other ways');
   assert.match(SCREEN, /<AddDoors eventId=\{eventId\} rows \/>/, 'the ways are not the shipped doors');
-  assert.match(map, /extras: addWays,/, 'Arrange ≡ does not list the ways to add');
-  assert.match(map, /onExtra: \(k\) => void pickedAddWay\(k\),/, 'Arrange ≡ does not open a picked way');
+  // (1 Dec 2026, G2: after the Map's "Look" group, its way back to the List.)
+  assert.match(map, /extras: \[\.\.\.guestModes\.map\([^\n]*\), \.\.\.addWays\],/, 'Arrange ≡ does not list the ways to add');
+  assert.match(map, /onExtra: \(k\) => \(k\.startsWith\('look:'\) \? pickView\(k\.slice\(5\) as GuestsView\) : void pickedAddWay\(k\)\),/, 'Arrange ≡ does not open a picked way');
   assert.match(SCREEN, /openAddWay\(k\.slice\(4\) as AddWayKey, eventId,/, 'a picked way is not opened by the shared opener');
   // The opener imports each sheet's own opener — never an event name typed by hand (capture-bar.tsx says why).
   const opener = SHEET.slice(SHEET.indexOf('export function openAddWay('));

@@ -66,3 +66,18 @@ test('4 · select adds no new server action file', () => {
     assert.doesNotMatch(readFileSync(join(dir, f), 'utf8'), /^['"]use server['"]/m, `${f} is a new server action file`);
   }
 });
+
+/**
+ * Live (2 Dec 2026): RAGE_TAP "Continue" on /dashboard/[id]/memories, then `DB ZERO ROW · DELETE papic_photos` two
+ * seconds later. `busy` disables Continue only on the next render, so quick taps each sent a delete. The press itself
+ * now holds a ref and a second press while one is in flight does nothing.
+ */
+test('the bulk delete sends once per press, however fast the taps', () => {
+  const src = stripComments(readFileSync(join(process.cwd(), 'app/_components/memories/event-memories-gallery.tsx'), 'utf8'));
+  const body = src.slice(src.indexOf('const deletePicked = async'), src.indexOf('const BAR_ICON'));
+  const guard = body.indexOf('if (deleting.current) return;');
+  const set = body.indexOf('deleting.current = true;');
+  const send = body.indexOf("saveInPlace('memories.deletePhotoForever'");
+  const clear = body.indexOf('deleting.current = false;');
+  assert.ok(guard >= 0 && set > guard && send > set && clear > send, 'guard → claim → send → release');
+});

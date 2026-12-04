@@ -276,6 +276,10 @@ export function EventMemoriesGallery({
   const plan = select.on ? memoriesBulkPlan(pickedItems, who) : null;
   const [sheet, setSheet] = useState<MemoriesBulkKey | null>(null);
   const [busy, setBusy] = useState<MemoriesBulkKey | null>(null);
+  /** 🔁 The delete in flight, read at the press itself: `busy` disables Continue only after the next render, so three
+   *  quick taps sent three deletes (live, 2 Dec 2026: RAGE_TAP "Continue" on Memories, then `DB ZERO ROW · DELETE
+   *  papic_photos` two seconds later). */
+  const deleting = useRef(false);
   const [toast, setToast] = useState<SelectToast | null>(null);
   const say = (t: Omit<SelectToast, 'id'>) => setToast({ ...t, id: Date.now() });
   const canOf = (key: MemoriesBulkKey) => plan?.actions.find((a) => a.key === key)?.can ?? [];
@@ -342,6 +346,8 @@ export function EventMemoriesGallery({
 
   /** 🗑 DELETE (answer 4): asked once, with the count; every copy goes, each photo checked against THIS event. */
   const deletePicked = async () => {
+    if (deleting.current) return;
+    deleting.current = true;
     const list = canOf('delete');
     const left = pickedItems.length - list.length;
     setBusy('delete');
@@ -350,6 +356,7 @@ export function EventMemoriesGallery({
     fd.set('back', 'select');
     list.forEach((it) => fd.append('pick', `${it.table}:${it.id}`));
     const r: StayResult = await saveInPlace('memories.deletePhotoForever', fd).catch(() => ({ ok: false as const, error: 'We couldn’t reach Setnayan — nothing was deleted.' }));
+    deleting.current = false;
     setBusy(null);
     setSheet(null);
     const gone = r.ok ? r.picked?.done.length ?? 0 : 0;

@@ -44,7 +44,8 @@ test('a row on sale gives its price; a missing, empty or zero row gives none —
 test('the front page reads the catalogue and types no plan price', () => {
   const door = stripComments(readFileSync(path.join(HERE, 'front-door.tsx'), 'utf8'));
   // Lane J: one catalogue read now feeds the prices AND the included credits (`planCreditsFrom`).
-  assert.match(door, /fetchV2CustomerCatalog\(\)/, 'front-door.tsx no longer reads the catalogue');
+  // `fetchV2CustomerCatalogRead` is the same read with its failure kept (final check A1-100).
+  assert.match(door, /fetchV2CustomerCatalog(?:Read)?\(\)/, 'front-door.tsx no longer reads the catalogue');
   assert.match(door, /planPricesFrom\(catalog\)/, 'front-door.tsx no longer reads the plan prices from the catalogue');
   assert.match(door, /planCreditsFrom\(catalog\)/, 'front-door.tsx no longer reads the plan credits from the catalogue');
   const landing = stripComments(readFileSync(path.join(HERE, 'front-door-landing.tsx'), 'utf8'));
@@ -71,11 +72,11 @@ test('a plan whose price could not be read is not drawn — never a figureless p
     );
   const failed = html(null, null);
   const rows = (h: string) => [...h.matchAll(/<span class="fl-pn">([^<]+)/g)].map((m) => m[1]);
-  assert.deepEqual(rows(failed), ['Free'], 'a plan with no price read is still drawn');
+  assert.deepEqual(rows(failed), ['Free Event'], 'a plan with no price read is still drawn');
   assert.doesNotMatch(failed, /class="fl-pp">per event</, 'a figureless "per event" price line is drawn');
-  assert.match(failed, /See the Free plan/, 'the plan count does not match the rows drawn');
+  assert.match(failed, /See the Free Event plan/, 'the plan count does not match the rows drawn');
   const live = html(null, 5690);
-  assert.deepEqual(rows(live), ['Free', 'Event Pro']);
+  assert.deepEqual(rows(live), ['Free Event', 'Event Pro']);
   assert.match(live, /See the two plans/);
   assert.match(live, /₱5,690/);
 });

@@ -11,6 +11,20 @@ export type AskSubject = 'quote' | 'plan' | 'form';
 
 export type BookRequestState = 'asked' | 'booked' | 'not_available' | 'withdrawn' | 'closed' | 'expired';
 
+/**
+ * The card's title for each state — the ONE copy. The chat's book-request card draws it, and the supplier's Clients
+ * pill for an ask that ended reads it (`askEndedBadgeWord`, walkthrough 3 · 30 Nov: the chat said "expired" while the
+ * pill said "Holding").
+ */
+export const BOOK_REQUEST_TITLE: Record<BookRequestState, string> = {
+  asked: 'Booking ask',
+  booked: 'Booked ✓',
+  not_available: 'Not available',
+  withdrawn: 'Booking ask withdrawn',
+  closed: 'Booking ask closed',
+  expired: 'Booking ask expired',
+};
+
 /** A booking-ask system line → its card, or null when the line is something else. Exact words, never guessed. */
 export function bookRequestFromLine(body: string | null | undefined): { state: BookRequestState; reason: string | null } | null {
   const b = (body ?? '').trim();
@@ -255,6 +269,32 @@ export const CAKE_INVITE_WORDS = '🎂 Design your cake for us';
 /** Is this message the shop's Cake Maker invite? (Its card: "Design your cake for us" · Design your cake.) */
 export function isCakeInvite(body: string | null | undefined): boolean {
   return (body ?? '').startsWith(CAKE_INVITE_WORDS);
+}
+
+// ── 👗 The Attire Maker's design (plan step B8) ───────────────────────────────────────────────────────────────────
+
+/** The head line of a bride's "Gown design" message — the SAME words as `GOWN_DESIGN_HEAD` (lib/gown-maker.ts, pinned). */
+export const GOWN_DESIGN_HEAD_WORDS = '👗 Gown design · ';
+
+/** Is this message a design the bride sent from the Attire Maker? (Its card: "Your gown design" · the rows · the estimate.) */
+export function isGownDesign(body: string | null | undefined): boolean {
+  return (body ?? '').startsWith(GOWN_DESIGN_HEAD_WORDS);
+}
+
+/** The shop's "Ask for a gown design" invite — the SAME words as `GOWN_INVITE_BODY` (lib/gown-maker.ts, pinned). */
+export const GOWN_INVITE_WORDS = '👗 Design your gown with us';
+
+/** Is this message the shop's Gown Maker invite? (Its card: "Design your gown with us" · Design your gown.) */
+export function isGownInvite(body: string | null | undefined): boolean {
+  return (body ?? '').startsWith(GOWN_INVITE_WORDS);
+}
+
+/** The head of a look the shop shared by QR — the SAME words as `GOWN_LOOK_HEAD` (lib/gown-maker.ts, pinned). */
+export const GOWN_LOOK_HEAD_WORDS = '👗 Gown design for you · ';
+
+/** Is this message a look the shop shared (the card's "From the shop" face)? */
+export function isGownLook(body: string | null | undefined): boolean {
+  return (body ?? '').startsWith(GOWN_LOOK_HEAD_WORDS);
 }
 
 /**

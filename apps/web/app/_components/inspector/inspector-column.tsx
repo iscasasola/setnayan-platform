@@ -8,6 +8,7 @@ import { MOTION_TABLE, MOVE_MS } from '@/lib/motion-table';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { X, ArrowUpRight } from 'lucide-react';
 import { StatusLine } from '@/app/_components/status-line';
+import { FoldRowsSkeleton } from '@/components/skeletons';
 import {
   createContext,
   useCallback,
@@ -240,9 +241,9 @@ export function InspectorLayout({
             {heldNow.reason}
           </StatusLine>
         ) : (
-          <p role="status" className="py-2 text-[13.5px] text-ink/65" data-inspector-opening="">
-            Opening their card…
-          </p>
+          <div data-inspector-opening="">
+            <FoldRowsSkeleton label="Opening their card…" />
+          </div>
         ),
       ))
     : serverBody;

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { InspectorColumn, InspectorSheetAlone } from '@/app/_components/inspector/inspector-column';
 import { StatusLine } from '@/app/_components/status-line';
+import { FoldRowsSkeleton } from '@/components/skeletons';
 import { requestMakerRefresh } from '@/lib/maker-refresh';
 import { UndoToastHost } from './undo-toast';
 import type { GuestCardResult } from './guest-card';
@@ -106,9 +107,10 @@ export function GuestCardSheet({
           ) : (
             <InspectorColumn eyebrow="Guest" title={person.name} swapKey={person.id} ariaLabel={`${person.name} details`}>
               {got === null ? (
-                <p role="status" data-guest-card-loading="" className="py-2 text-[13.5px] text-ink/65">
-                  Opening their card…
-                </p>
+                /* 🦴 The card's rows in grey while its one read is out — never a sentence in their place (C11b). */
+                <div data-guest-card-loading="">
+                  <FoldRowsSkeleton label="Opening their card…" />
+                </div>
               ) : (
                 <StatusLine tone="bad" data="guest-card-sheet" action={{ label: 'Try again', onClick: () => setTries((n) => n + 1) }}>
                   {got.reason}

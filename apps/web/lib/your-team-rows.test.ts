@@ -188,8 +188,9 @@ test('BOOKED suppliers come first, then asked, deciding, waiting — stable with
     rows.map((r) => r.vendorId),
     ['b1', 'b2', 'a', 'd', 'w'],
   );
-  // b1 said yes but its first payment is due — not "Booked ✓" yet (Q10), so ONE is counted booked.
-  assert.deepEqual(teamCountsLine(rows), { booked: 1, needYou: 2 });
+  // b1 said yes and its first payment is due: its pill is not "Booked ✓" yet (Q10), but it IS booked — the one set
+  // Home and Build count (walkthrough 29 Nov, item 4). Both are counted.
+  assert.deepEqual(teamCountsLine(rows), { booked: 2, needYou: 2 });
 });
 
 test('📦 Book’s three statuses (owner 2026-11-17, Q10): asked → their answer · yes → your first payment · paid → Booked ✓', () => {

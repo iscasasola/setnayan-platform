@@ -35,7 +35,7 @@ import { resolveBudgetVisibility } from '@/lib/budget-visibility';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import type { GuestStats } from '@/lib/guests';
 import type { EventMoney } from '@/lib/budget-truth';
-import { rsvpSegments, rsvpSummary } from '@/lib/rsvp-segments';
+import { rsvpSegments, rsvpSummary, type RsvpReplySplit } from '@/lib/rsvp-segments';
 import { fetchEventUnreadCounts } from '@/lib/event-decisions';
 import { resolveProfileByEvent } from '@/lib/event-type-profile';
 import {
@@ -134,6 +134,8 @@ import {
   budgetTileCommitted,
   COMMITTED_HIDDEN_LINE,
 } from '@/lib/budget-tile-committed';
+import { querySponsorGuests } from '@/lib/sponsor-guests';
+import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 
 /**
  * <EventDashboard> — the couple's event dashboard, extracted verbatim from the
@@ -162,12 +164,7 @@ import {
  * overlays there so they land in the right visual place.
  */
 
-const CONFIRMED_VENDOR_SET = new Set([
-  'contracted',
-  'deposit_paid',
-  'delivered',
-  'complete',
-]);
+const CONFIRMED_VENDOR_SET = new Set<string>(BOOKED_EVENT_VENDOR_STATUSES);
 
 /** service_key → couple-facing label via the add-ons catalog, else prettified. */
 function serviceLabel(key: string | null): string {
@@ -247,6 +244,7 @@ export async function EventDashboard({
   daysOut,
   daysToGo = null,
   guestStats,
+  guestReplies,
   guardMoney = null,
 }: {
   eventId: string;
@@ -309,6 +307,12 @@ export async function EventDashboard({
    *  rule): `daysOut` decides the sentences, this is the number printed. */
   daysToGo?: DaysToGo | null;
   guestStats: GuestStats;
+  /**
+   * 🔑 "No reply" — the Guests list's ONE count (`rosterStats().none` = `awaitsReply`, invited guests who have not
+   * replied; owner 2026-12-02) and its "to invite" (`.toInvite`), handed down from the page's own `rosterStats` call.
+   * `guestStats.pending` counts every unanswered guest, invited or not, so it is never said as "no reply" here.
+   */
+  guestReplies: RsvpReplySplit;
   /**
    * The couple's resolved money, read once by the page (lib/budget-live-read.ts)
    * and only for a viewer the budget is shared with — what the Sai watch rail's
@@ -479,13 +483,11 @@ export async function EventDashboard({
     // Sponsors — the fill-a-role decision group via the cockpit model.
     (async () => {
       try {
-        return await supabase
-          .from('event_sponsors')
-          .select('sponsor_tier, invitation_status')
-          .eq('event_id', eventId);
+        // 👥 Sponsors are guests with a sponsor role (owner, brief Add 41) — the guest list's rows.
+        return await querySponsorGuests(supabase, [eventId]);
       } catch (caught) {
         logQueryError(
-          'EventDashboard (event_sponsors SELECT threw)',
+          'EventDashboard (sponsor guests SELECT threw)',
           caught instanceof Error ? caught : new Error(String(caught)),
           { event_id: eventId, user_id: user.id },
           'graceful_degrade',
@@ -1625,7 +1627,7 @@ export async function EventDashboard({
   // single `attending / total` percentage the old ring drew: that one number
   // could not distinguish a settled "no" from a silence, which are the two the
   // host acts on differently.
-  const guestSegments = rsvpSegments(stats);
+  const guestSegments = rsvpSegments(stats, guestReplies);
   /** Have ANY replies come back yet? The honesty gate for the unanswered-RSVP row:
    *  before the first reply, a roster nobody has invited must not be nagged. */
   const rsvpRepliesStarted = stats.attending + stats.declined + stats.maybe > 0;
@@ -1948,7 +1950,7 @@ export async function EventDashboard({
           <CountUp value={stats.attending} delayMs={600} />
         </span>
         <span className="mt-0.5 block text-[11.5px] text-ink/55">
-          {rsvpSummary(stats)}
+          {rsvpSummary(stats, guestReplies)}
         </span>
         {/* Phase 4 — the shape carries the composition (council verdict
          *  "shape-honest widgets"). A single ring could only ever say
@@ -2161,7 +2163,7 @@ export async function EventDashboard({
           : papicHome.photosGathered === null
             ? 'couldn’t count photos just now'
             : papicHome.shotsLeft > 0
-              ? `photos gathered · ${papicHome.shotsLeft.toLocaleString('en-PH')} credits left`
+              ? `photos gathered · ${countNoun(papicHome.shotsLeft, 'credit', 'credits')} left`
               : 'photos gathered'}
       </span>
       {miniFoot('Open Papic')}
@@ -2601,7 +2603,7 @@ export async function EventDashboard({
                  *  to a party that is over is the purest version of the owner's complaint. */}
                 {shouldChaseRsvps({
                   eventHasHappened,
-                  pending: stats.pending,
+                  pending: guestReplies.noReply,
                   repliesStarted: rsvpRepliesStarted,
                 }) ? (
                   <Link
@@ -2616,8 +2618,8 @@ export async function EventDashboard({
                       style={{ background: 'var(--sn-gold-500)' }}
                     />
                     <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-ink">
-                      <span className="font-mono font-bold">{formatCount(stats.pending)}</span>{' '}
-                      {stats.pending === 1 ? 'guest hasn' : 'guests haven'}&rsquo;t replied yet
+                      <span className="font-mono font-bold">{formatCount(guestReplies.noReply)}</span>{' '}
+                      {guestReplies.noReply === 1 ? 'guest hasn' : 'guests haven'}&rsquo;t replied yet
                     </span>
                     <span className="flex-none text-[13.5px] text-ink/45">&rarr;</span>
                   </Link>
@@ -2998,8 +3000,8 @@ export async function EventDashboard({
                   {!vendorsMeasured
                     ? 'not loaded'
                     : eventType === 'wedding'
-                      ? `${formatCount(lockedVendorCount)} of ${formatCount(totalLockableCategories)} booked`
-                      : `${teamVendors.length} ${teamVendors.length === 1 ? 'vendor' : 'vendors'} booked`}
+                      ? `${formatCount(lockedVendorCount)} of ${formatCount(totalLockableCategories)} categories booked`
+                      : `${formatCount(teamVendors.length)} ${teamVendors.length === 1 ? 'supplier' : 'suppliers'} booked`}
                 </span>
               }
               fullHref={`${base}/vendors`}

@@ -18,11 +18,17 @@ test('opening a shop ends on Today', () => {
   // 🚪 Supplier onboarding (owner 19 Nov): Today is reached through `firstCardLanding` — Today's WELCOME
   // (`/vendor-dashboard?opened=1`), or the shipped Card Maker when the first card's way was Edit.
   const redirects = [...actions.matchAll(/redirect\((?:planOfferPath\(plan\) \?\? )?'([^']+)'\)/g)].map((m) => m[1]);
+  // 🔁 RETARGETED 2026-12-01 (owner: "we want logo and cover photo" — the two-step sign-up): the shop now opens on "Add
+  // your logo and cover photo" FIRST, and that screen's Skip / Continue go on to exactly where this redirect always went —
+  // Today's welcome (or the plan, or Door C's invite). The welcome is still the end; the logo screen is the stop on the way.
   assert.match(
     actions,
-    /redirect\(viaInvite\(planOfferPath\(plan\) \?\? firstCardLanding\(\{ choice: cardChoice, cardId, category: cardCategory \}\)\)\);\s*\}/, // Door C wraps it in its invite (19 Nov)
-    'the last redirect of the open-shop action must be Today (its welcome)',
+    /redirect\(logoAndCoverPath\(viaInvite\(planOfferPath\(plan\) \?\? firstCardLanding\(\{ choice: cardChoice, cardId, category: cardCategory \}\)\)\)\);\s*\}/, // Door C wraps it in its invite (19 Nov)
+    'the last redirect of the open-shop action must be the logo-and-cover screen, then Today (its welcome)',
   );
+  const logo = strip(read('app/open-shop/logo/page.tsx'));
+  assert.match(logo, /const offer = isSafeNext\(next\) \? next : planOfferPath\(plan\);/, 'the logo screen drops where the door was going');
+  assert.match(logo, /doneHref=\{offer \?\? '\/vendor-dashboard'\}/, 'the logo screen no longer ends on Today');
   const onboarding = strip(read('lib/supplier-onboarding.ts'));
   assert.match(onboarding, /WELCOME_OPENED_PATH = '\/vendor-dashboard\?opened=1'/);
   assert.ok(!redirects.includes('/vendor-dashboard/shop'), 'no open-shop success path lands on My Shop');

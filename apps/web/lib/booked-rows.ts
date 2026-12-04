@@ -42,7 +42,7 @@ import { lockRequestFuseLabel } from './lock-request-state';
 import { cardVerbWords, type CardVerbKey } from './supplier-card-verbs';
 import { initialsOf, type SupplierRow } from './budget-page-view';
 import type { PlanProgress } from './vendor-service-payment-schedules';
-import { BOOK_PAYMENT_REFUSED, type TeamRow, type TeamRowTone } from './your-team-rows';
+import { BOOK_PAYMENT_REFUSED, BOOK_STATUS_PAY, type TeamRow, type TeamRowTone } from './your-team-rows';
 import { canInviteSupplier } from './supplier-invite-eligibility';
 import { dateChangeAnswerLine, dateChangeWhen, type DateChangeView } from './date-change';
 import { VENUE_GROUPS, needWhereCount, supplierWhere, type CoveredGroup, type SupplierWhere, type WhereChapter } from './supplier-where';
@@ -309,8 +309,23 @@ export function pillSaysMore(pill: { text: string; tone: TeamRowTone }): boolean
   // retired plain "Booked" word stays hidden, should an old row still carry it.
   return !(pill.tone === 'ok' && pill.text === 'Booked');
 }
+/**
+ * 🧾 ONE SAYING PER FACT (owner's phone, 2 Dec 2026: every row said "Waiting for your first payment" twice — the Next
+ * line named the payment, the pill said it again; drawing S1 draws one line). The first-payment pill stands down while
+ * the row's Next line already speaks of that payment (a dated instalment, the price to set, or the same words); every
+ * other pill — refused, under review, paid — still shows.
+ */
+export function bookedPillShows(pill: { text: string; tone: TeamRowTone }, next: BookedNext): boolean {
+  if (!pillSaysMore(pill)) return false;
+  if (pill.text !== BOOK_STATUS_PAY) return true;
+  if (next.kind === 'due' || next.kind === 'set_price') return false;
+  return !(next.kind === 'said' && next.text === pill.text);
+}
 export const BOOKED_EMPTY = 'Nothing booked yet — book from Find or from your build.';
-export const NEXT_SET_PRICE = 'set the price so your buffer can count';
+/** 🔁 Plain words (owner's phone, 2 Dec 2026: "set the price so your buffer can count" was unclear) — what to do, and why,
+ *  in words a host uses: the row has no agreed price yet, so the budget cannot count it. The open card's button is
+ *  "Set price" (`cardVerbWords`). */
+export const NEXT_SET_PRICE = 'add their price so your budget counts it';
 /** The supplier group of the ledger did not answer. Never "nothing due". */
 export const NEXT_MONEY_UNREAD = 'we couldn’t check your payments';
 

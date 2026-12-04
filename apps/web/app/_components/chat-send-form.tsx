@@ -385,8 +385,8 @@ export function ChatSendForm({ threadId, sendAction, lead, attachInputId, userId
   editingRef.current = editing;
   const [savingEdit, setSavingEdit] = useState(false);
   /* ⌨ THE COMPOSER RIDES WITH NO BAND (owner 2026-10-24, on the band's "Typing · …" + ✓ Done: *"can this be gone? just
-     tap away and keyboard should disappear"*). The row stays whole (＋ · message · Send): Send is its verb and the
-     phone's Enter is a new line; a tap or a drag on the thread — or Escape — leaves the box (`useTapAway`), so the
+     tap away and keyboard should disappear"*). The row stays whole (＋ · message · Send): Send is its verb, and Enter
+     sends on every device (`shouldSendOnEnter`), so the phone's key is labelled "Send" (`enterKeyHint`, A2-H4); a tap or a drag on the thread — or Escape — leaves the box (`useTapAway`), so the
      keyboard closes. Supersedes the composer's "Typing · Message" band of #6860. */
   const [typing, setTyping] = useState(false);
   const formRef = useRef<HTMLFormElement | null>(null);
@@ -1142,6 +1142,9 @@ export function ChatSendForm({ threadId, sendAction, lead, attachInputId, userId
           <input
             ref={fileInputRef}
             id={attachInputId}
+            /* One Tab stop (G16b): with `attachInputId` the ＋ sheet's "Share a file" row opens the picker, so the
+               clipped input steps aside; with the paperclip drawn, the input is the keyboard's way in. */
+            tabIndex={attachInputId ? -1 : undefined}
             type="file"
             name="attachment"
             accept={CHAT_ATTACHMENT_ACCEPT}
@@ -1158,12 +1161,12 @@ export function ChatSendForm({ threadId, sendAction, lead, attachInputId, userId
             <label className={lead ? 'sr-only' : SHORTCUT} title="Camera" data-chat-camera="">
               <span className="sr-only">Camera</span>
               <Camera aria-hidden className="h-[22px] w-[22px]" strokeWidth={1.9} />
-              <input ref={cameraRef} id={CHAT_CAMERA_INPUT_ID} type="file" accept={MEDIA_ACCEPT} capture="environment" className="sr-only" onChange={(e) => takeShortcut(e.currentTarget)} />
+              <input ref={cameraRef} id={CHAT_CAMERA_INPUT_ID} tabIndex={lead ? -1 : undefined} type="file" accept={MEDIA_ACCEPT} capture="environment" className="sr-only" onChange={(e) => takeShortcut(e.currentTarget)} />
             </label>
             <label className={lead ? 'sr-only' : SHORTCUT} title="Photo" data-chat-photo="">
               <span className="sr-only">Photo</span>
               <ImageIcon aria-hidden className="h-[22px] w-[22px]" strokeWidth={1.9} />
-              <input ref={photoRef} id={CHAT_PHOTO_INPUT_ID} type="file" accept={MEDIA_ACCEPT} className="sr-only" onChange={(e) => takeShortcut(e.currentTarget)} />
+              <input ref={photoRef} id={CHAT_PHOTO_INPUT_ID} tabIndex={lead ? -1 : undefined} type="file" accept={MEDIA_ACCEPT} className="sr-only" onChange={(e) => takeShortcut(e.currentTarget)} />
             </label>
           </>
         </div>
@@ -1218,6 +1221,8 @@ export function ChatSendForm({ threadId, sendAction, lead, attachInputId, userId
           name="body"
           rows={1}
           maxLength={4000}
+          // A2-H4: Enter sends on every device (`shouldSendOnEnter`), so the phone's key says Send, not return.
+          enterKeyHint="send"
           // 💬 While the suggested step shows it is the box's invitation: at 390 px "Message" cannot sit beside it with
           // ＋ · 🔒 · sliders · Send, and wrapped under it — the name stays for a screen reader (`aria-label`).
           placeholder={suggestOn ? '' : privateTo ? privateBoxPlaceholder(privateNames) : whisperOn ? WHISPER_PLACEHOLDER : MESSAGE_PLACEHOLDER}
@@ -1349,8 +1354,12 @@ export function ChatSendForm({ threadId, sendAction, lead, attachInputId, userId
             {filtering && !chipsShown ? <span aria-hidden className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-sn-accent" data-chat-kind-dot="" /> : null}
           </button>
         ) : null}
+        {/* 💬 NO VEIL ON A CHAT SEND (owner, 26 Nov: "this kind of refresh doesn't happen on messenger … the status
+            says what is happening, the one with deliver status"). The bubble already shows at once and its delivery
+            line says Sending… / Sent / Not sent — the app-wide "Saving your changes" cover read as the page reloading. */}
         <SubmitButton
           aria-label={editing ? 'Save your edit' : 'Send'}
+          overlay={false}
           pending={savingEdit ? true : undefined}
           pendingLabel=""
           className={`sn-whisper-send h-11 w-11 shrink-0 items-center justify-center rounded-full ${toolInBox || micShown ? 'hidden' : 'inline-flex'} ${wordsMode ? PRIVATE_MARK : 'text-ink'} hover:bg-ink/[0.05] disabled:opacity-60`}

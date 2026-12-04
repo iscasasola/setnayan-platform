@@ -78,7 +78,8 @@ export type CheckKey =
   | 'qr_official'
   | 'not_on_another_shop'
   | 'reader_confident'
-  | 'bir_matches_permit';
+  | 'bir_matches_permit'
+  | 'owner_id';
 
 export type AutoCheck = {
   key: CheckKey;
@@ -96,27 +97,31 @@ export type AutoVerifyDecision = {
 };
 
 export const CHECK_LABELS: Record<CheckKey, string> = {
-  papers_read: 'All three papers read',
+  papers_read: 'All three business papers read',
   name_agrees: 'The name agrees across them',
   nothing_expired: 'Nothing expired',
   qr_official: 'The DTI/SEC QR is official and carries the same number',
   not_on_another_shop: 'The number and TIN are on no other shop',
   reader_confident: 'The reader was confident',
   bir_matches_permit: 'The BIR 2303 and the permit match',
+  owner_id: 'The owner’s ID is the owner on the papers',
 };
 
 const PAPER_NAME: Record<ReadableSlotKey, string> = {
   dti_certificate: 'DTI or SEC certificate',
   bir_2303: 'BIR 2303',
   mayors_permit: "Mayor's Permit",
+  government_id: 'owner’s ID',
 };
 
 const FITS: Record<ReadableSlotKey, ReadonlySet<string>> = {
   dti_certificate: new Set(['dti', 'sec']),
   bir_2303: new Set(['bir']),
   mayors_permit: new Set(['lgu']),
+  government_id: new Set(['id']),
 };
 
+/** The three BUSINESS papers checks 1–7 read. The owner's ID has its own check (8). */
 const SLOTS: readonly ReadableSlotKey[] = ['dti_certificate', 'bir_2303', 'mayors_permit'];
 
 // ---------------------------------------------------------------------------
@@ -153,6 +158,47 @@ export function foldBusinessName(name: string): string {
     .filter(Boolean);
   while (words.length > 1 && LEGAL_SUFFIXES.has(words[words.length - 1]!)) words.pop();
   return words.join(' ');
+}
+
+/** Name-suffix words that never make two people different (generation marks). */
+const PERSON_SUFFIXES: ReadonlySet<string> = new Set(['jr', 'sr', 'ii', 'iii', 'iv', 'v']);
+
+/**
+ * 🧑 ONE PERSON, TWO PRINTINGS (owner walk 2 Dec 2026: a real DTI + BIR 2303 pair read as "a different shop name").
+ * A BIR 2303 prints an individual taxpayer SURNAME FIRST ("CASASOLA, INDALECIO S. II"); a DTI certificate prints the
+ * owner first-name first ("INDALECIO SACDALAN CASASOLA II"). Compared letter by letter they are strangers. This says
+ * whether two printed PERSONAL names are the same person: the order of the words does not matter, a generation mark
+ * (Jr, II…) does not matter, and a one-letter initial matches a full word starting with it ("S" = "SACDALAN") — but
+ * every FULL word of the shorter name must appear in the longer, and at least two full words must agree (a shared
+ * first name alone is never a match). For PERSONAL names only — a business name still needs the exact fold.
+ */
+export function samePerson(a: string, b: string): boolean {
+  const words = (n: string) => foldBusinessName(n).split(' ').filter((w) => w && !PERSON_SUFFIXES.has(w));
+  const [x, y] = [words(a), words(b)];
+  if (x.length === 0 || y.length === 0) return false;
+  // Either name may hold the initial the other spells out ("JUAN P." / "JUAN PEDRO"): try both ways round.
+  return fitsInto(x, y) || fitsInto(y, x);
+}
+
+/** Every word of `short` is in `long` — a full word exactly, an initial as a first letter — with ≥ 2 full words agreeing. */
+function fitsInto(short: readonly string[], long: readonly string[]): boolean {
+  if (short.length > long.length) return false;
+  const longFull = long.filter((w) => w.length > 1);
+  const used = new Set<number>();
+  let fullAgree = 0;
+  for (const w of short) {
+    if (w.length > 1) {
+      const at = long.findIndex((l, i) => !used.has(i) && l === w);
+      if (at < 0) return false;
+      used.add(at);
+      fullAgree++;
+    } else {
+      const at = long.findIndex((l, i) => !used.has(i) && l.startsWith(w));
+      if (at < 0) return false;
+      used.add(at);
+    }
+  }
+  return fullAgree >= 2 && longFull.length >= 2;
 }
 
 /** 0..1 similarity (Levenshtein), for SHOWING the admin how close — never for passing. */
@@ -272,10 +318,22 @@ export function officialQrLink(qrTexts: readonly string[], registry: string): UR
     } catch {
       continue;
     }
-    if (u.protocol !== 'https:' || u.username || u.password) continue;
+    // 🧾 http OR https: DTI prints its BNRS QR as plain http (owner's real certificate, 2 Dec 2026). The proof is the
+    // HOST (whole-label match) and the NUMBER in the link, not the scheme; the live read upgrades to https.
+    if ((u.protocol !== 'https:' && u.protocol !== 'http:') || u.username || u.password) continue;
     if (hostIsUnder(u.hostname, off.host)) return u;
   }
   return null;
+}
+
+/**
+ * A registry status that means the registration stands ("REGISTERED" on the DTI's search page). Anything else read off
+ * the page — cancelled, expired, not registered — goes to a person; no status read is "unknown", never a fail. Kept here
+ * (not in `qr-live-check.ts`) because this file reaches a browser bundle and that one does not need to.
+ */
+export function statusIsGood(status: string | null): boolean | null {
+  if (!status) return null;
+  return /^(registered|active)$/i.test(status.trim());
 }
 
 // ---------------------------------------------------------------------------
@@ -328,9 +386,28 @@ export function decideAutoVerify(input: AutoVerifyInput): AutoVerifyDecision {
         if (folded.every((s) => s.has(cand))) { common = cand; break; }
       }
     }
+    // 🧑 A sole proprietor's papers agree on the PERSON when they do not all print the business name: the BIR 2303
+    // names the taxpayer (surname first), the DTI certificate the owner (first name first). Every paper must name the
+    // same owner (`samePerson`), and every paper that prints a business name must print the DTI/SEC one exactly.
+    const dtiOwner = dti?.ownerName ?? null;
+    const dtiBusiness = dti?.accountName ? foldBusinessName(dti.accountName) : null;
+    const sameOwnerEverywhere =
+      !common &&
+      dtiOwner !== null &&
+      dtiBusiness !== null &&
+      [bir, permit].every(
+        (m) =>
+          m !== null &&
+          [m.ownerName, m.accountName].some((n) => n !== null && samePerson(dtiOwner, n)) &&
+          (m.accountName === null ||
+            foldBusinessName(m.accountName) === dtiBusiness ||
+            samePerson(dtiOwner, m.accountName)),
+      );
     if (common) {
       const shown = sets[0]!.find((n) => foldBusinessName(n) === common) ?? common;
       push('name_agrees', true, `"${shown}" on all three`);
+    } else if (sameOwnerEverywhere) {
+      push('name_agrees', true, `"${dti!.accountName}", owned by ${dtiOwner} — the same owner on all three`);
     } else {
       // Show the admin the two closest names that are NOT the same.
       const a = sets[0]![0] ?? null;
@@ -395,12 +472,15 @@ export function decideAutoVerify(input: AutoVerifyInput): AutoVerifyDecision {
         false,
         `The ${label} page the QR opens does not show ${live.numberOnPage === false ? `number ${number}` : 'the same name'} — a person checks.`,
       );
+    } else if (live && live.outcome === 'reached' && !live.scriptOnly && statusIsGood(live.status) === false) {
+      // 🏷 The registry's own page says the name is not (or no longer) registered — cancelled, expired… (2 Dec 2026).
+      push('qr_official', false, `The ${label} page the QR opens says the registration is "${live.status}" — a person checks.`);
     } else if (!urlCarriesNumber(link.href, number)) {
       push('qr_official', false, `The official ${label} QR carries a different number from the one printed (${number}) — it may be copied from another paper.`);
     } else {
       const stronger =
         live && live.outcome === 'reached' && live.numberOnPage === true && live.nameOnPage === true
-          ? ' · the registry page shows the same name and number'
+          ? ` · the registry page shows the same name and number${live.status ? ` (${live.status})` : ''}`
           : '';
       push('qr_official', true, `${link.hostname} · number ${number}, same as printed on the paper${stronger}`);
     }
@@ -472,6 +552,31 @@ export function decideAutoVerify(input: AutoVerifyInput): AutoVerifyDecision {
       if (!sameBrgy || !sameCity) why.push(`the addresses differ — BIR 2303: "${where(bir)}" · permit: "${where(permit)}"`);
       push('bir_matches_permit', false, `The BIR 2303 and the permit don't match: ${why.join('; ')}.`);
     }
+  }
+
+  // ── 8 · The owner's ID is the owner on the papers ─────────────────────────
+  // Owner 2 Dec 2026: the owner's ID is required — a National ID, a Driver's License or a Passport, no selfie. A
+  // manager may upload it; the ID must still be the OWNER's. An SEC company prints no owner, so a person checks the
+  // holder is one of its officers.
+  {
+    const p = bySlot.get('government_id');
+    const m = p?.model ?? null;
+    const owners = [dti?.ownerName, bir?.ownerName].filter((n): n is string => Boolean(n));
+    let fail: string | null = null;
+    if (!p) fail = 'No owner’s ID was sent.';
+    else if (p.manual) fail = 'The owner’s ID was typed in after three unreadable tries — a person checks it.';
+    else if (p.fileProblem) fail = `The owner’s ID: ${p.fileProblem}.`;
+    else if (!m || m.registry !== 'id') fail = 'The owner’s ID could not be read as an ID.';
+    else {
+      const held = notRecognisedBecause(m);
+      if (held) fail = `The owner’s ID is not recognised: ${held}.`;
+      else if (m.expirationDate && m.expirationDate < input.todayManila) fail = `The owner’s ID ran out on ${m.expirationDate}.`;
+      else if (m.couldNotRead.length > 0 || m.unsure.length > 0) fail = `A line on the owner’s ID was not read clearly (${[...m.couldNotRead, ...m.unsure].join(', ')}).`;
+      else if (owners.length === 0) fail = `${dti?.registry === 'sec' ? 'An SEC company prints no owner' : 'No owner was read on the business papers'} — a person checks the ID holder (${m.ownerName}) runs the business.`;
+      else if (!owners.some((o) => samePerson(o, m.ownerName!))) fail = `The ID is for ${m.ownerName}, but the papers name ${owners[0]} as the owner.`;
+    }
+    const word = m?.idType === 'philsys' ? 'National ID' : m?.idType === 'drivers_license' ? 'Driver’s License' : m?.idType === 'passport' ? 'Passport' : 'ID';
+    push('owner_id', fail === null, fail ?? `${word} for ${m?.ownerName} — the same owner as on the papers`);
   }
 
   const failed = checks.find((c) => !c.pass);

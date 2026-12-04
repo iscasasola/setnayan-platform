@@ -7,12 +7,12 @@ import Image from 'next/image';
 import { CalendarDays, CalendarPlus, LogIn, Plus, Store, UserPlus } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { actionButtonClass } from '@/components/action-button-class';
-import { Badge } from '@/app/_components/badge';
 import { InfoTip } from '@/app/_components/info-tip';
-import { TEMPLATE_SUBLINE, TemplateSection } from '@/app/_components/template-rows';
+import { TEMPLATE_SUBLINE } from '@/app/_components/template-rows';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { listHostEvents, coerceVendorCategory } from '@/lib/vendor-couple-invite';
+import { readHostEvents, coerceVendorCategory } from '@/lib/vendor-couple-invite';
+import { ErrorState } from '@/app/_components/states/error-state';
 import {
   VENDOR_CATEGORIES,
   VENDOR_CATEGORY_LABEL,
@@ -24,7 +24,12 @@ import { displayUrlForStoredAsset } from '@/lib/uploads';
 import { isShopLive } from '@/lib/vendor-visibility';
 import { isShopPaused, SHOP_PAUSED_DETAIL, SHOP_PAUSED_LINE } from '@/lib/shop-status';
 import { SubmitButton } from '@/app/_components/submit-button';
-import { claimVendorInviteToEvent } from './actions';
+import { EventPick } from './_components/event-pick';
+import { GOWN_LOOK_PARAM, gownLookIdOf } from '@/lib/gown-maker';
+import { mediaUrlOf, readShopGownLook } from '@/lib/gown-maker.server';
+import { GownLookLanding, InviteEventForm, InviteReadFailed, InviteStartPlan } from './_components/gown-look-landing';
+import { GownShareLanding } from '@/app/_components/gown-maker/gown-share-landing';
+import { anonOnboardingEnabled } from '@/lib/anon-onboarding';
 
 export const metadata = {
   title: 'Add a supplier to your plan',
@@ -34,7 +39,7 @@ export const metadata = {
 
 type Props = {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ status?: string; et?: string; cat?: string; ci?: string }>;
+  searchParams: Promise<{ status?: string; et?: string; cat?: string; ci?: string; look?: string }>;
 };
 
 const STATUS_COPY: Record<string, string> = {
@@ -64,15 +69,22 @@ async function resolveDisplayUrl(value: string | null | undefined): Promise<stri
   }
 }
 
+/** `next` on an onboarding address that may already carry its own query. */
+function withNextParam(href: string, next: string): string {
+  return `${href}${href.includes('?') ? '&' : '?'}next=${encodeURIComponent(next)}`;
+}
+
 export default async function VendorInvitePage({ params, searchParams }: Props) {
   const { slug } = await params;
-  const { status, et, cat, ci: rawCi } = await searchParams;
+  const { status, et, cat, ci: rawCi, look: rawLook } = await searchParams;
+  // 👗 A look the shop shared as this code (drawing gown_maker_way_in_2026-12-03, frames C1–C6). Shape only here.
+  const lookId = gownLookIdOf(rawLook);
   // 🎁 An Add-a-client invite (Own clients v4): the client's token rides every round-trip, shape-checked only — the
   // claim action decides whether it is this shop's own waiting invite.
   const ci = clientInviteTokenOf(rawCi);
 
   const admin = createAdminClient();
-  const { data: vendor } = await admin
+  const { data: vendor, error: vendorError } = await admin
     .from('vendor_profiles')
     // The two liveness columns are spelled out rather than interpolated from
     // SHOP_LIVE_COLUMNS: a template literal costs PostgREST's literal-type
@@ -94,6 +106,10 @@ export default async function VendorInvitePage({ params, searchParams }: Props) 
   // exactly as it does on its public shop page, because this screen publishes
   // the business name, logo, tagline and services to anyone holding the slug.
   // What changed is only WHICH definition of "approved" is asked.
+  // 🪪 A refused read is not "this supplier is gone" (final check A5-G1-09): said, with Try again.
+  if (vendorError) {
+    return <InviteReadFailed lookShared={Boolean(lookId)} retryHref={lookId ? `${shopInvitePath(slug)}?${GOWN_LOOK_PARAM}=${lookId}` : shopInvitePath(slug)} />;
+  }
   if (!vendor || !isShopLive(vendor)) notFound();
 
   // Resolved ONCE for this render — see resolveDisplayUrl: the stored value is
@@ -120,19 +136,136 @@ export default async function VendorInvitePage({ params, searchParams }: Props) 
   const supabase = await createClient();
   const user = await getCurrentUser();
 
-  const hostEvents = user ? await listHostEvents(admin, user.id) : [];
+  // An account-less plan (a Supabase anonymous session) is still the host's: its events are listed like any account's.
+  const [hostEvents, lookRead] = await Promise.all([
+    user ? readHostEvents(admin, user.id) : Promise.resolve([]),
+    lookId ? readShopGownLook(admin, { vendorProfileId: vendor.vendor_profile_id, lookId }) : Promise.resolve(null),
+  ]);
   // Preserve the QR's event/service scope across the sign-up + create-event
   // round-trips so the couple returns to the same scoped invite.
   const scopeQs = new URLSearchParams();
   if (et) scopeQs.set('et', et);
   if (cat) scopeQs.set('cat', cat);
   if (ci) scopeQs.set(CLIENT_INVITE_PARAM, ci);
+  if (lookId) scopeQs.set(GOWN_LOOK_PARAM, lookId);
   const scopeSuffix = scopeQs.toString() ? `?${scopeQs.toString()}` : '';
   const nextPath = `${shopInvitePath(slug)}${scopeSuffix}`;
   // ⏸ Owner 2026-11-16 (answer 4 to PR #7890): a paused shop's Shortlist QR adds nothing — the page says so in place
   // of the add-to-plan form, and the action + its writer refuse it as well.
   const paused = isShopPaused(vendor);
   const statusMessage = paused ? null : status ? STATUS_COPY[status] ?? null : null;
+  // 👗 C1 (owner "Approve all four", question 3): a scan of a shared look starts her plan with NO account — the shipped
+  // account-less start (`anonOnboardingEnabled`), back here to finish; her email is asked when she saves (A8). While
+  // that start is off, the landing keeps its Sign up, never a door that cannot open.
+  const lookShared = lookRead?.status === 'ok';
+  const startPlanHref = lookShared && anonOnboardingEnabled()
+    ? withNextParam(eventTypes.find((t) => t.key === et)?.onboardingHref ?? '/onboarding/wedding', nextPath)
+    : null;
+
+  const actionZone = (
+    <>
+        {statusMessage ? (
+          <p role="alert" className="mt-4 py-2 text-[14px] font-semibold" style={{ color: 'rgb(var(--color-warn))' }}>
+            {statusMessage}
+          </p>
+        ) : null}
+
+        {/* Action zone — depends on auth + event state. Rule 2: no card; the one next step is the main button. */}
+        <div className="mt-4">
+          {paused ? (
+            <div data-shop-paused role="status" className="px-1 py-2 text-center">
+              <p className="text-sm font-medium text-ink">{SHOP_PAUSED_LINE}</p>
+              <p className="mt-1 text-sm text-ink/70">{SHOP_PAUSED_DETAIL}</p>
+            </div>
+          ) : !user && startPlanHref ? (
+            // 👗 C1: signed out with a shared look → start the plan here, no account.
+            <InviteStartPlan href={startPlanHref} eventLabel={eventTypeLabel} loginHref={`/login?next=${encodeURIComponent(nextPath)}`} />
+          ) : !user ? (
+            // Signed out → sign up / sign in, returning to this page.
+            <div className="space-y-3 text-center">
+              <div className="flex justify-center text-[15px] font-semibold text-ink">
+                <InfoTip label={`Save ${vendor.business_name} to your event`}>
+                  Create your free Setnayan plan — and manage your whole wedding in one place.
+                </InfoTip>
+              </div>
+              <Link
+                href={`/signup?as=couple&next=${encodeURIComponent(nextPath)}`}
+                className={`${actionButtonClass('brand', { main: true })} w-full`}
+                data-tone="brand"
+                data-main=""
+              >
+                <UserPlus aria-hidden strokeWidth={1.9} />
+                <span>Sign up free & add this supplier</span>
+              </Link>
+              <ActionButton
+                tone="neutral"
+                quiet
+                icon={<LogIn aria-hidden />}
+                label="I already have an account"
+                href={`/login?next=${encodeURIComponent(nextPath)}`}
+              />
+            </div>
+          ) : hostEvents === null ? (
+            // 🪪 Unread events are not "no event yet" (final check A5-G1-09).
+            <ErrorState
+              title="Couldn’t read your events just now"
+              broke="We couldn’t load the events you host."
+              survived={`${vendor.business_name} is still here; nothing was added.`}
+              todo="Try again in a moment."
+              actions={<ActionButton tone="brand" main icon={<CalendarDays aria-hidden />} label="Try again" href={nextPath} />}
+            />
+          ) : hostEvents.length === 0 ? (
+            // Signed in, no event yet → create one, returning here to finish.
+            <div className="space-y-3 text-center">
+              <p className={TEMPLATE_SUBLINE}>
+                Create your {eventTypeLabel ? `${eventTypeLabel.toLowerCase()} ` : ''}
+                event first, then we’ll add {vendor.business_name} to its shortlist.
+              </p>
+              <Link
+                href={`/dashboard/create-event?next=${encodeURIComponent(nextPath)}`}
+                className={`${actionButtonClass('brand', { main: true })} w-full`}
+                data-tone="brand"
+                data-main=""
+              >
+                <CalendarPlus aria-hidden strokeWidth={1.9} />
+                <span>Create your {eventTypeLabel ? `${eventTypeLabel.toLowerCase()} ` : ''}event</span>
+              </Link>
+            </div>
+          ) : (
+            // Signed in with events → pick which one to add the vendor to (C2: one dropdown).
+            <InviteEventForm
+              slug={slug}
+              pickedCategory={pickedCategory}
+              et={et ?? null}
+              ci={ci ?? null}
+              lookId={lookShared ? lookId : null}
+              events={hostEvents.map((ev) => ({
+                id: ev.event_id,
+                name: ev.display_name ?? 'Untitled event',
+                primary: Boolean(ev.is_primary),
+                date: ev.event_date ? formatEventDate(ev.event_date, 'en-PH') : 'Date TBD',
+              }))}
+              submitLabel={lookShared ? 'Add and open the chat' : `Add ${vendor.business_name} to my plan`}
+              createHref={`/dashboard/create-event?next=${encodeURIComponent(nextPath)}`}
+            />
+          )}
+        </div>
+    </>
+  );
+
+  // 👗 C1 · C2 (drawing gown_maker_way_in_2026-12-03): a shared look is the drawn page — the shop's head, the gown's
+  // picture, "A gown design for your <event>", then the same action zone.
+  if (lookRead?.status === 'ok') {
+    return (
+      <GownLookLanding
+        shop={{ name: vendor.business_name, logoUrl: logoDisplayUrl, categoryLabel, city: vendor.location_city ?? null }}
+        look={{ id: lookRead.data.id, name: lookRead.data.name, photoUrl: mediaUrlOf(lookRead.data.photoKey), config: lookRead.data.config }}
+        eventLabel={eventTypeLabel}
+      >
+        {actionZone}
+      </GownLookLanding>
+    );
+  }
 
   return (
     <div className="mx-auto w-full max-w-lg px-4 py-8 sm:px-6">
@@ -165,117 +298,10 @@ export default async function VendorInvitePage({ params, searchParams }: Props) 
         ) : null}
       </div>
 
-      {statusMessage ? (
-        <p role="alert" className="mt-4 py-2 text-[14px] font-semibold" style={{ color: 'rgb(var(--color-warn))' }}>
-          {statusMessage}
-        </p>
-      ) : null}
+      {/* A look that could not be read, or is no longer shared, is said under the shop (never a silent drop). */}
+      <GownShareLanding read={lookRead} shopName={vendor.business_name} eventLabel={eventTypeLabel} />
 
-      {/* Action zone — depends on auth + event state. Rule 2: no card; the one next step is the main button. */}
-      <div className="mt-4">
-        {paused ? (
-          <div data-shop-paused role="status" className="px-1 py-2 text-center">
-            <p className="text-sm font-medium text-ink">{SHOP_PAUSED_LINE}</p>
-            <p className="mt-1 text-sm text-ink/70">{SHOP_PAUSED_DETAIL}</p>
-          </div>
-        ) : !user ? (
-          // Signed out → sign up / sign in, returning to this page.
-          <div className="space-y-3 text-center">
-            <div className="flex justify-center text-[15px] font-semibold text-ink">
-              <InfoTip label={`Save ${vendor.business_name} to your event`}>
-                Create your free Setnayan plan — and manage your whole wedding in one place.
-              </InfoTip>
-            </div>
-            <Link
-              href={`/signup?as=couple&next=${encodeURIComponent(nextPath)}`}
-              className={`${actionButtonClass('brand', { main: true })} w-full`}
-              data-tone="brand"
-              data-main=""
-            >
-              <UserPlus aria-hidden strokeWidth={1.9} />
-              <span>Sign up free & add this supplier</span>
-            </Link>
-            <ActionButton
-              tone="neutral"
-              quiet
-              icon={<LogIn aria-hidden />}
-              label="I already have an account"
-              href={`/login?next=${encodeURIComponent(nextPath)}`}
-            />
-          </div>
-        ) : hostEvents.length === 0 ? (
-          // Signed in, no event yet → create one, returning here to finish.
-          <div className="space-y-3 text-center">
-            <p className={TEMPLATE_SUBLINE}>
-              Create your {eventTypeLabel ? `${eventTypeLabel.toLowerCase()} ` : ''}
-              event first, then we’ll add {vendor.business_name} to its shortlist.
-            </p>
-            <Link
-              href={`/dashboard/create-event?next=${encodeURIComponent(nextPath)}`}
-              className={`${actionButtonClass('brand', { main: true })} w-full`}
-              data-tone="brand"
-              data-main=""
-            >
-              <CalendarPlus aria-hidden strokeWidth={1.9} />
-              <span>Create your {eventTypeLabel ? `${eventTypeLabel.toLowerCase()} ` : ''}event</span>
-            </Link>
-          </div>
-        ) : (
-          // Signed in with events → pick which one to add the vendor to.
-          <form action={claimVendorInviteToEvent} className="space-y-3">
-            <input type="hidden" name="slug" value={slug} />
-            {pickedCategory ? (
-              <input type="hidden" name="cat" value={pickedCategory} />
-            ) : null}
-            {et ? <input type="hidden" name="et" value={et} /> : null}
-            {ci ? <input type="hidden" name={CLIENT_INVITE_PARAM} value={ci} /> : null}
-            <TemplateSection label="Add to which event?" first>
-              <fieldset className="[&>label+label]:border-t [&>label+label]:border-[color:var(--m-line)]">
-                <legend className="sr-only">Add to which event?</legend>
-                {hostEvents.map((ev, i) => (
-                  <label
-                    key={ev.event_id}
-                    className="flex min-h-14 cursor-pointer items-center gap-3 py-2"
-                  >
-                    <input
-                      type="radio"
-                      name="event_id"
-                      value={ev.event_id}
-                      defaultChecked={i === 0}
-                      className="h-5 w-5 accent-mulberry"
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-center gap-2 truncate text-[15px] font-semibold text-ink">
-                        <span className="truncate">{ev.display_name ?? 'Untitled event'}</span>
-                        {ev.is_primary ? <Badge tone="quiet">Primary</Badge> : null}
-                      </span>
-                      <span className={`mt-0.5 flex items-center gap-1 ${TEMPLATE_SUBLINE}`}>
-                        <CalendarDays aria-hidden className="h-3.5 w-3.5" strokeWidth={1.75} />
-                        {ev.event_date ? formatEventDate(ev.event_date, 'en-PH') : 'Date TBD'}
-                      </span>
-                    </span>
-                  </label>
-                ))}
-              </fieldset>
-            </TemplateSection>
-            <SubmitButton
-              pendingLabel="Adding…"
-              className={`${actionButtonClass('brand', { main: true })} w-full`}
-            >
-              Add {vendor.business_name} to my plan
-            </SubmitButton>
-            <div className="text-center">
-              <ActionButton
-                tone="neutral"
-                quiet
-                icon={<Plus aria-hidden />}
-                label="or create a new event"
-                href={`/dashboard/create-event?next=${encodeURIComponent(nextPath)}`}
-              />
-            </div>
-          </form>
-        )}
-      </div>
+      {actionZone}
 
       <p className={`mt-6 text-center ${TEMPLATE_SUBLINE}`}>
         Adding a supplier to your plan is free. You can remove them any time.

@@ -198,6 +198,13 @@ export type BottomNavItem = {
    * Today. The first tap is still the top, at once; the single tap stays the accessible behaviour. Flat bar only.
    */
   twin?: string;
+  /**
+   * 🔁 Pages this tab LIGHTS but never keeps as its last view (path prefixes). Walkthrough 5 C2 (1 Dec 2026): the event's
+   * Today lights the service pages (`/studio/…`) it holds since More left, so a visit to Event services became Today's
+   * "last view" and the Today tab then opened a store page from every other tab. A page under one of these prefixes is
+   * never remembered: Today opens Today (or its own kept section) again.
+   */
+  forgets?: string[];
 };
 
 /**

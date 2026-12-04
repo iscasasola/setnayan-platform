@@ -40,7 +40,7 @@
  * present" (acceptable first-paint / SSR state — resolves on hydration).
  */
 
-import type { NavItem } from './types';
+import type { BottomNavItem, NavItem } from './types';
 
 /** Minimal read-only surface of URLSearchParams / ReadonlyURLSearchParams. */
 export type ParamGetter = { get(key: string): string | null };
@@ -113,4 +113,24 @@ export function matchesPath(
     pathname === matchPrefix || pathname.startsWith(matchPrefix + '/');
 
   return hrefMatch || prefixMatch;
+}
+
+/**
+ * Which bar tab a URL lights — the phone bar's rule (`bottom-nav.tsx` re-exports it). It lives HERE since 2 Dec 2026 so
+ * the rail can light its bar-mirrored rows with the bar's OWN rule (My Home's four, `AccountRailTabs`) without a second
+ * copy and without a new module in the shared first load: the rail already imports this file through `rail-active.ts`.
+ *
+ * Exact-only extras first (`activeMatchAlsoExact`) — lets a merged hub tab combine an exact landing (`/admin`) with
+ * prefix umbrellas without flipping every match to exact via `activeMatchExact`. A prefix matches itself or itself +
+ * '/', so `/budgets` never mis-matches `/budget`.
+ */
+export function bottomNavItemMatches(
+  pathname: string,
+  item: Pick<BottomNavItem, 'activeMatch' | 'activeMatchExact' | 'activeMatchAlsoExact'>,
+): boolean {
+  if (item.activeMatchAlsoExact?.some((p) => pathname === p)) return true;
+  const matches = Array.isArray(item.activeMatch) ? item.activeMatch : [item.activeMatch];
+  return item.activeMatchExact
+    ? matches.some((prefix) => pathname === prefix)
+    : matches.some((prefix) => pathname === prefix || pathname.startsWith(prefix + '/'));
 }

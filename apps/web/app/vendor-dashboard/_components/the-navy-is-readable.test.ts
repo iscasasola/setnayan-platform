@@ -1,7 +1,7 @@
 /**
  * the-navy-is-readable.test.ts — 🌙 THE SUPPLIER DASHBOARD'S DARK IS THE APPROVED NAVY, TOKENS ONLY, AND IT READS.
  *
- * Owner: 16 Nov 2026 "SUPPLIER DASHBOARD = THE OWNER'S BLUE LOOK, LIGHT AND DARK" (page #0D1626 · cards #172338 · tiles
+ * Owner: 16 Nov 2026 "SUPPLIER DASHBOARD = THE OWNER'S BLUE LOOK, LIGHT AND DARK" (2027 values, owner 2 Dec 2026: page #0B1F4D · cards #152854 · gold button #F2B86B; before: page #0D1626 · cards #172338 · tiles
  * #1F2F4A · titles #EEF2F8 · links #7DB1FF · the main button #2272E6 with white labels · amber as the small accent);
  * 18 Nov 2026 "all picks" (pick 1: supplier navy kept) and "do supplier navy dark next".
  *
@@ -65,22 +65,26 @@ const over = (fg: string, bg: string, a: number) =>
 
 test('1 · the dark scope holds the approved navy', () => {
   assert.ok(Object.keys(NAVY).length >= 40, `anti-vacuity: only ${Object.keys(NAVY).length} declarations were read from the navy scope`);
+  // 2027 — Luminous Blue Hour (owner 2 Dec 2026): page = the 1st colour, the button = the 4th with the 1st as its
+  // words, the glow = the 2nd; the card and tile are the page + 4 / 8 % white (derived).
   const RULED: Record<string, string> = {
-    '--color-page': '#0d1626',
-    '--color-raised': '#172338',
-    '--color-raised-2': '#1f2f4a',
+    '--color-page': '#0b1f4d',
+    '--color-raised': '#152854',
+    '--color-raised-2': '#1f315b',
     '--color-ink': '#eef2f8',
     '--color-link': '#7db1ff',
-    '--color-mulberry': '#2272e6',
-    '--color-on-accent': '#ffffff',
-    '--color-terracotta': '#f2a93b',
+    '--color-mulberry': '#f2b86b',
+    '--color-on-accent': '#0b1f4d',
+    '--color-terracotta': '#f2b86b',
+    '--color-glow': '#1f5fd6',
+    '--color-glow-2': '#f2b86b',
   };
   for (const [token, want] of Object.entries(RULED)) assert.equal(hex(token), want, `${token} is not the ruled navy value`);
   // …and the families that POINT at the one colour set follow it without being named in the scope.
-  assert.equal(hex('--m-paper'), '#172338', '--m-paper did not follow the navy card');
-  assert.equal(hex('--sn-page-bg'), '#0d1626', '--sn-page-bg did not follow the navy page');
+  assert.equal(hex('--m-paper'), '#152854', '--m-paper did not follow the navy card');
+  assert.equal(hex('--sn-page-bg'), '#0b1f4d', '--sn-page-bg did not follow the navy page');
   assert.equal(hex('--m-ink'), '#eef2f8', '--m-ink did not follow the navy ink');
-  assert.equal(hex('--sn-accent'), '#2272e6', 'the toggle is not the decision blue (pick 4)');
+  assert.equal(hex('--sn-accent'), '#f2b86b', 'the toggle is not the decision gold (pick 4)');
   assert.equal(hex('--sn-dock-pill'), hex('--color-wash'), 'the active tab is not the grey-blue wash pill (pick 3)');
 });
 
@@ -114,18 +118,20 @@ test('2 · every text and surface pair reads at AA on the navy', () => {
     assert.ok(ratio(c, card) >= 4.5, `${t} as a word on the navy card reads ${ratio(c, card).toFixed(2)}:1`);
     assert.ok(ratio(c, over(c, card, 0.16)) >= 4.5, `${t} on its own tint reads ${ratio(c, over(c, card, 0.16)).toFixed(2)}:1`);
   }
-  // the hero's brightest glow: the decision blue at 40 % over the band's base
-  const glow = over(hex('--color-mulberry'), hex('--color-band-from'), 0.4);
+  // the hero's brightest glow: the glow blue at 40 % over the band's base
+  const glow = over(hex('--color-glow'), hex('--color-band-from'), 0.4);
   assert.ok(ratio(hex('--color-ink'), glow) >= 4.5 && ratio(hex('--color-ink-2'), glow) >= 4.5, `the hero's words do not read on its brightest glow (${glow})`);
-  // the shell's action: the page's navy as the label on the light blue
+  // the shell's action: the page's navy as the label on the gold
   const FD = block('html.dark:has([data-supplier-look]) .fd');
   assert.ok(ratio(toHex(FD['--fd-gold'] ?? '') ?? '#000000', hex('--color-page')) >= 4.5, 'the shell’s action label does not read on its fill');
 });
 
-test('3 · the accent as a WORD is its own token here — and nowhere else', () => {
-  assert.ok(ratio(hex('--color-mulberry'), hex('--color-raised')) < 4.5, 'the deep blue now reads as a word on the card — the word tokens may go');
-  assert.equal(hex('--color-mulberry-word'), hex('--color-link'));
-  assert.equal(hex('--sn-accent-word'), hex('--color-link'));
+test('3 · the accent reads as a WORD on its own here, so its word token is the gold itself', () => {
+  // 2 Dec 2026: the dark button is the gold #F2B86B, which reads as a word on the navy card by itself (the old deep
+  // blue read 3.46 and needed `--color-mulberry-word`). If a later accent fails as a word, pin the word tokens again.
+  assert.ok(ratio(hex('--color-mulberry'), hex('--color-raised')) >= 4.5, 'the accent no longer reads as a word on the card — point the word tokens at a readable word again');
+  assert.equal(hex('--color-mulberry-word'), hex('--color-mulberry'), 'the accent as a word is not the gold itself');
+  assert.equal(hex('--sn-accent-word'), hex('--color-mulberry'));
   const tw = readFileSync(join(process.cwd(), 'tailwind.config.ts'), 'utf8');
   assert.match(tw, /mulberry: \{ DEFAULT: 'rgb\(var\(--color-mulberry-word, var\(--color-mulberry\)\) \/ <alpha-value>\)' \}/, 'text-mulberry does not read the word token with the accent as its fallback');
   assert.match(tw, /sn: \{ accent: 'rgb\(var\(--sn-accent-word, var\(--sn-accent\)\) \/ <alpha-value>\)' \}/, 'text-sn-accent does not read the word token with the accent as its fallback');
@@ -150,6 +156,6 @@ test('4 · the supplier area is on the ready-list, and in Light the supplier ink
   const table: TokenMap = { ...rawTokens('light'), ...LIGHT };
   const paints = (t: string) => toHex(substitute(table[t] ?? '', table) ?? '');
   assert.equal(paints('--m-ink'), '#101b30', 'Light: --m-ink is not the blue look’s navy ink');
-  assert.equal(paints('--m-mulberry'), '#2272e6', 'Light: --m-mulberry is not the blue look’s button blue');
-  assert.equal(paints('--m-mulberry-2'), '#1b66d2');
+  assert.equal(paints('--m-mulberry'), '#1f5fd6', 'Light: --m-mulberry is not the blue look’s button blue');
+  assert.equal(paints('--m-mulberry-2'), '#1c56c1');
 });

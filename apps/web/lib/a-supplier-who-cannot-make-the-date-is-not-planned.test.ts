@@ -221,37 +221,29 @@ test('🔑 the sink, the card and the Picks column read ONE predicate', () => {
 const WEB = join(import.meta.dirname, '..');
 const read = (rel: string) => stripComments(readFileSync(join(WEB, rel), 'utf8'));
 
-test('🔑 the card\'s build slot is keyed on buildGroupId, never on the lock id', () => {
-  const src = read('app/dashboard/[eventId]/vendors/_components/bench-vendor-actions.tsx');
-  assert.match(src, /\{actions\.build && buildGroupId \?/, 'the build slot lost its own group id');
-  assert.doesNotMatch(
-    src,
-    /\{actions\.build && groupId \?/,
-    'the build slot is gated on the LOCK id again — the clash and not-available notes can never render',
-  );
-  // Both notes, and the reason line, are drawn.
-  for (const k of ["'not_available'", "'schedule_clash'", 'actions.lockWithheld']) {
-    assert.ok(src.includes(k), `the card no longer handles ${k}`);
+// Owner 3 Dec: retire the old bench — the bench card (`bench-vendor-actions.tsx`) and its build slot are gone; My list
+// draws no build slot (Build is its own screen), so that wiring test is retired.
+
+test('🔑 no Suppliers list offers "Lock to confirm" at all — so never for a blocked pick', () => {
+  // The Picks column (`build-locked.tsx`) left with the Build tab, 3 Dec 2026 (PR 2). The rule it held — a supplier
+  // taken on the date is never offered a Lock — now holds by absence: My list, Sets and Compare draw no Lock door
+  // (booking is the chat's), and My list says "taken" instead (below).
+  for (const rel of ['my-list.tsx', 'sets-sheet.tsx', 'category-compare.tsx']) {
+    const src = read(`app/dashboard/[eventId]/vendors/_components/${rel}`);
+    assert.doesNotMatch(src, /AccordionLockButton|Lock to confirm/, `${rel} offers a Lock`);
   }
 });
 
-test('🔑 the Picks column never offers "Lock to confirm" for a blocked pick', () => {
-  const src = read('app/dashboard/[eventId]/vendors/_components/build-locked.tsx');
-  const blocked = src.slice(src.indexOf('blockedRows.map('));
-  const blockedBody = blocked.slice(0, blocked.indexOf('))}') + 3);
-  assert.ok(blockedBody.length > 50, 'the blocked list is gone');
-  assert.doesNotMatch(blockedBody, /AccordionLockButton/, 'a blocked pick got a Lock button');
-  assert.match(src, /readyRows\.map\(/, 'the ready list no longer excludes blocked picks');
-});
-
-test('🔑 the rail sinks with the SAME predicate the card resolves with', () => {
+test('🔑 My list says taken with the SAME predicate the card resolves with', () => {
   // A sink written as its own `v.dateFit === 'booked'` would pass every test
   // above while forgetting that a couple's OWN booked supplier is not "taken".
-  const src = read('app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx');
+  // Owner 3 Dec: retire the old bench — its rail is gone; My list's "taken that day" line is where the date verdict is
+  // said now, and it must be the same predicate.
+  const src = read('lib/my-list.ts');
   assert.match(
     src,
-    /sinkUnavailable\(arrangedRail, \(\{ v \}\) =>\s*isUnavailableOnDate\(replan, v\),?\s*\)/,
-    'the rail sinks by its own rule, not isUnavailableOnDate',
+    /takenOn:[^\n]*isUnavailableOnDate\(/,
+    'My list says "taken that day" by its own rule, not isUnavailableOnDate',
   );
   // …and the Picks column's verdicts come from the card's own resolver.
   const page = read('app/dashboard/[eventId]/vendors/page.tsx');

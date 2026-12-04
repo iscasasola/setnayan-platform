@@ -7,7 +7,7 @@
  * (`TAXONOMY_MAP`) — the same shape `getOpenShopServiceTree` hands the page. Never press "Open my shop" or "Save logo"
  * here: both call the real server actions.
  *
- *   ?step=1..5     which step is shown first
+ *   ?step=1..2     which step is shown first (two steps since the owner's 2026-12-01 ruling)
  *   ?guest=0       signed in (the account half of step 5 hidden); default signed out
  *   ?taken=1       step 5 after a "this email already has an account" refusal (A8)
  *   ?as=coordinator  the For Coordinators door (step 2 opens on the coordination services)
@@ -32,6 +32,7 @@ import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 
 import { OpenShopWizard } from '@/app/open-shop/_components/open-shop-wizard';
+import { OpenShopLayer } from '@/app/open-shop/_components/open-shop-layer';
 import { ClaimDoor } from '@/app/open-shop/_components/claim-door';
 import { renderUrlQrSvg } from '@/lib/qr';
 import type { ClaimDoorRecord } from '@/lib/claim-door';
@@ -48,7 +49,6 @@ import {
   type WeddingFolder,
   type WeddingTile,
 } from '@/lib/taxonomy';
-import { categoryLadder } from '@/lib/vendor-tier-caps';
 import { DEFAULT_LOGO_FRAME } from '@/lib/open-shop-logo';
 import { siteOrigin } from '@/lib/site-origin';
 import { SupplierInviteDoor } from '@/app/vendor/claim/[token]/_components/claim-parts';
@@ -262,6 +262,7 @@ export default async function OpenShopLabPage({
   }
   if (q.screen === 'logo') {
     return (
+      <OpenShopLayer>
       <AddYourLogo
         vendorProfileId="lab-shop"
         shopName="Banawe Florals"
@@ -270,6 +271,7 @@ export default async function OpenShopLabPage({
         frame={q.framed === '1' ? { x: 70, y: 35, zoom: 140 } : DEFAULT_LOGO_FRAME}
         saveAction={labSaveLogo}
       />
+      </OpenShopLayer>
     );
   }
   if (q.screen === 'invite') {
@@ -305,6 +307,7 @@ export default async function OpenShopLabPage({
         }
       : LAB_CLAIM_RECORD;
     return (
+      <OpenShopLayer>
       <ClaimDoor
         key={basis ?? 'shipped'}
         record={q.from === 'setnayan' ? LAB_TEAM_RECORD : record}
@@ -319,11 +322,15 @@ export default async function OpenShopLabPage({
         taken={q.taken === '1'}
         sentTo={q.check_inbox ?? null}
       />
+      </OpenShopLayer>
     );
   }
-  const step = (['1', '2', '3', '4', '5'].includes(q.step ?? '') ? Number(q.step) : 1) as 1 | 2 | 3 | 4 | 5;
+  // 🚪 Two steps (owner 2026-12-01): ?step=1 · ?step=2.
+  const step = q.step === '2' ? 2 : 1;
   const guest = q.guest !== '0';
+  // ⤴ The real open-shop layer (final check B1): the lab draws what /open-shop draws.
   return (
+    <OpenShopLayer>
     <OpenShopWizard
       mode="create"
       // No rate is typed in a lab: the disclosure's own "could not load the rate" wording.
@@ -349,12 +356,11 @@ export default async function OpenShopLabPage({
       oauth={{ show: true, desktop: false, native: false }}
       // 🍎 `?app=1` draws the wizard as the iPhone app asks for it (the store shell: no plan, no price — 22 Nov).
       storeShell={q.app === '1'}
-      planCategories={q.app === '1' ? [] : categoryLadder()}
-      specialties={LAB_SPECIALTIES}
       emailTaken={q.taken === '1'}
       error={q.taken === '1' ? OPEN_SHOP_ACCOUNT_ERRORS.emailTaken : (q.error ?? undefined)}
       sentTo={q.check_inbox ?? null}
       initialStep={step}
     />
+    </OpenShopLayer>
   );
 }

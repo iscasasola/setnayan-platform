@@ -161,7 +161,9 @@ test('what a price comes with is saved with the build and shown on its card', ()
   const snap = buildSnapshotOf(ls, null);
   assert.deepEqual(snap.picks.find((p) => p.vendorId === 'luntian')!.inclusions, ['Dessert bar', 'Crew meals']);
   const card = buildCardOf({ id: 'g', name: 'G', picks: snap.picks, categories: [{ label: 'Catering', groupId: 'catering' }], budgetPhp: null, free: null, lockedGroupIds: new Set() });
-  assert.deepEqual(card.rows, [{ label: 'Catering', supplier: 'Luntian', full: 'Luntian Buffet', booked: false, inclusions: ['Dessert bar', 'Crew meals'] }]);
+  assert.deepEqual(card.rows, [
+    { label: 'Catering', supplier: 'Luntian', full: 'Luntian Buffet', booked: false, inclusions: ['Dessert bar', 'Crew meals'], costPhp: 270_000, vendorId: 'luntian' },
+  ]);
 });
 
 test('twins: the same supplier in every category, whatever the order, the prices or the names', () => {
@@ -280,7 +282,12 @@ test('a build card: total of the prices that exist, one row per category, the bu
   assert.equal(card.totalPhp, 1_326_000);
   assert.equal(card.unpriced, 1);
   assert.equal(card.bufferPhp, null);
-  assert.deepEqual(card.rows, [
+  // Each row also carries who is here and their recorded price — Compare sets reads them (quote or "from").
+  assert.deepEqual(
+    card.rows.map((r) => [r.vendorId ?? null, r.costPhp ?? null]),
+    [['seda', 1_056_000], ['santuario', null], [null, null], ['luntian', 270_000]],
+  );
+  assert.deepEqual(card.rows.map(({ costPhp: _c, vendorId: _v, ...r }) => r), [
     { label: 'Reception', supplier: 'Seda', full: 'Seda Vertis North', booked: true, inclusions: [] },
     { label: 'Ceremony', supplier: 'Santuario', full: 'Santuario de San Vicente de Paul', booked: true, inclusions: [] },
     { label: 'Cake', supplier: null, full: null, booked: false, inclusions: [] },

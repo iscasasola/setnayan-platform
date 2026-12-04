@@ -1,73 +1,65 @@
 'use client';
 
 /**
- * <BudgetScreen> — the Budget page a couple sees: the summary rows, then ONE
- * list in three groups, then the sheets a row opens.
+ * <BudgetScreen> — the simplest Budget (owner-approved 3 Dec 2026, `prototypes/budget_simplest_2026-12-03/`; DECISION_LOG
+ * "THE SIMPLEST BUDGET"). One page, four jobs, one home each:
  *
- * Built from `prototypes/budget_page_2026-10-08_fable.html` (owner 2026-10-08:
- * "opening budget will show all your booked vendors, and expenses and they can
- * add more manually" · "including purchased in setnayan" · "budget looks
- * good!"). Plan rows B1 (the summary) + B2 (the list and its sheets) of
- * `BUDGET_PAGE_2026-10-08_fable.md`.
+ *   Set the target ............ press the Target in the totals (`BudgetSummary`)
+ *   See where the money goes .. By category — from 1600 px it sits beside the list, no switch to press
+ *   Record money .............. the ONE ＋ Record, one sheet: "For ▾" lists the booked suppliers, then "Something else"
+ *   See what is due next ...... Due next — rests in the right pane on a computer, leads the list on a phone
+ *   Share and files ........... all behind ⋯
  *
- *   Booked suppliers ..... agreed · paid · owed per supplier; tap → payments
- *   Bought on Setnayan ... read-only: name · date · receipt · amount · paid ✓
- *   Your expenses ........ what you added yourself; tap → amount · paid so far
+ * ── One source ────────────────────────────────────────────────────────────────
+ * Every row is a reading of `EventMoney.lines` (`buildBudgetList`, `pickDueNext`), By category is `buildBudgetLedger`'s
+ * rows (`categoryBars`), and the totals are the resolver's own sums. Nothing here adds money up from a second read.
  *
- * ── One source ────────────────────────────────────────────────────────────
- * Every row is a reading of `EventMoney.lines` (`buildBudgetList`), and the
- * summary is the resolver's own sum of those lines. Nothing here adds money up
- * and nothing here runs a query.
+ * ── A group nobody could read is not an empty group ───────────────────────────
+ * `null` means the read was refused: it says "Couldn't read …" with Try again. Never ₱0, never "nothing yet".
  *
- * ── A group nobody could read is not an empty group ───────────────────────
- * `list.suppliers | orders | expenses` is `null` when that read was refused.
- * A `null` group draws a sentence. It never draws "Nothing added yet", and it
- * never draws a count.
+ * ── One pane, one sheet ───────────────────────────────────────────────────────
+ * A row opens in the right pane on a computer and in the one `Sheet` on a phone — the SAME content (`BudgetSheets`).
+ * The pane is never empty: with nothing open it rests on Due next. A supplier on Setnayan is paid through Suppliers'
+ * Pay sheet (20 Sep, #5717: one door for a payment to a supplier on Setnayan), opened from the pane's Record a payment.
  *
- * ── The sheets load when a row is first opened ────────────────────────────
- * `budget-sheets.tsx` is a dynamic import: none of its code is in the page's
- * first load.
- *
- * ── The frosted thumb row (plan row B3) ───────────────────────────────────
- * ＋ Add expense (brand, full colour) · All ▾ (All · Owing · Paid — ONE
- * `PickMenu`, never a pill row) · search. The row has no background of its
- * own; the dropdown and the search are frosted (`.sn-glass-row`). The filter
- * and the search narrow all three groups (`filterBudgetList`); the summary
- * does NOT move — it is the whole ledger, and a filter is a way of looking at
- * the list, not a different budget. An emptied group says why (`whyEmpty`).
- * A delegate who may only read gets the row too, without Add.
- *
- * ── A refused group can be asked again ────────────────────────────────────
- * "Couldn't load your purchases." carries Retry — a fresh server render
- * (`router.refresh()`), which re-runs the ONE resolver for every group.
+ * ── Coordinators stay view-only (21 Nov) ──────────────────────────────────────
+ * No ＋ Record, no Target pencil, no Pay. Due next carries "Remind the hosts" when the seat opens Payments.
  */
 
 import { useEffect, useId, useMemo, useRef, useState, useTransition, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
-import { Plus, Search, X } from 'lucide-react';
+import { ChevronRight, MoreHorizontal, Plus, Search, X } from 'lucide-react';
 import { ActionButton, useFitRow } from '@/components/action-button';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
+import { PillSelector } from '@/app/_components/pill-selector';
+import { Sheet } from '@/app/_components/sheet';
 import type { PaymentDoor } from '@/lib/accepted-quote-terms';
 import {
   LIST_FILTERS,
+  dueDayWords,
   filterBudgetList,
   filterLine,
+  groupTotals,
   isListFilter,
   shortDate,
   whyEmpty,
   type BudgetList,
+  type CategoryBar,
+  type DueNextRow,
   type ExpenseRow,
   type ListFilter,
-  type NextPayment,
   type OrderRow,
+  type PaymentStanding,
   type SupplierRow,
 } from '@/lib/budget-page-view';
 import type { CostCategoryOption } from '@/lib/event-costs';
 import { formatCount } from '@/lib/format-number';
+import { routes } from '@/lib/routes';
+import { useIsDesktop } from '@/lib/use-responsive';
 import { BudgetSummary, Peso } from './budget-summary';
-import { BudgetExample } from './budget-example';
+import { RemindTheHosts } from './payments-due';
 import styles from './budget-page.module.css';
 import { useRidingRow } from '@/app/_components/typing-band';
 import { SwipeToDelete } from '@/app/_components/swipe-to-delete';
@@ -75,7 +67,7 @@ import { deleteWithUndo } from '@/app/_components/undo/delete-with-undo';
 import { UndoToastHost } from '../../guests/_components/undo-toast';
 import { deleteEventCost } from '../cost-actions';
 
-/** One payment already made to a supplier — a "Paid" row in their sheet. */
+/** One payment already logged to a supplier — a row under "Paid so far" in their pane. */
 export type SupplierPayment = {
   paymentId: string;
   /** ISO date, `YYYY-MM-DD`. */
@@ -83,116 +75,169 @@ export type SupplierPayment = {
   amountPhp: number;
   /** How it was paid, as recorded. */
   method: string | null;
+  /** Confirmed · waiting · refused · own (`paymentStanding`). A refused one does not count as Paid. */
+  standing: PaymentStanding;
+  /** The receipt document (`routes.receipts.payment`) — a supplier on Setnayan only; null elsewhere. */
+  receiptHref: string | null;
 };
 
-/** What a supplier's sheet needs that the money lines do not carry. */
+/** What a supplier's pane needs that the money lines do not carry. */
 export type SupplierExtras = {
   payments: SupplierPayment[];
   /**
-   * Which door a payment to this supplier goes through (`paymentDoor`).
-   * `'log'` records it here; `'amount_to_pay'` is a supplier on Setnayan, whose
-   * payments are recorded under Amount to pay (one door — a second writer here
-   * counted a first payment as Paid and held no date); `'unknown'` could not be
-   * checked, and never becomes a blind log.
+   * Which door a payment to this supplier goes through (`paymentDoor`). `'log'` records it here; `'amount_to_pay'` is a
+   * supplier on Setnayan, paid through Suppliers' Pay sheet (one door); `'unknown'` could not be checked, and never
+   * becomes a blind log.
    */
   door: PaymentDoor;
+  /** Kept for the Pay sheet's own deep link; Budget opens the sheet in place. */
   amountToPayHref: string;
   /** A supplier on Setnayan opens their conversation; anyone else, Messages. */
   chat: { kind: 'thread' } | { kind: 'link'; href: string };
 };
 
-export type BudgetSheetState =
-  | { kind: 'pay'; vendorId: string }
-  | { kind: 'record'; vendorId: string }
+/** What the pane (a computer) or the sheet (a phone) holds. `null` = the pane rests on Due next. */
+export type BudgetOpen =
+  | { kind: 'supplier'; vendorId: string }
   | { kind: 'expense'; costId: string }
-  | { kind: 'add' }
+  /** ＋ Record — `forKey` a booked supplier's `vendorId`, `'else'` for an expense, or null for "what is due first". */
+  | { kind: 'record'; forKey: string | null }
   | null;
+
+/** Due next as the page read it. `null` = the ledger could not be read (said, never "nothing is due"). */
+export type DueNextView = {
+  rows: DueNextRow[];
+  /** `EventMoney.due.overduePhp`. */
+  overduePhp: number;
+  /** `EventMoney.due.dueSoonPhp` — inside `TRIGGER_THRESHOLDS.paymentDueWindowDays`. */
+  dueSoonPhp: number;
+  windowDays: number;
+} | null;
 
 const BudgetSheets = dynamic(() => import('./budget-sheets').then((m) => m.BudgetSheets), { ssr: false });
 /**
  * Suppliers › Booked's Pay sheet — the supplier's own payment plan and the payment card (`vendors/_components/
- * pay-sheet.tsx`). Loaded on the first press, never with the page.
+ * pay-sheet.tsx`). The one door for a payment to a supplier on Setnayan. Loaded on the first press, never with the page.
  */
 const PaySheet = dynamic(() => import('../../vendors/_components/pay-sheet').then((m) => m.PaySheet), { ssr: false });
 
 /** The shipped Guests / Find search waits the same 250 ms after the last keystroke. */
 const SEARCH_DEBOUNCE_MS = 250;
+/** On a phone Due next shows its first three rows, then "Show all" (P1). */
+const PHONE_DUE_ROWS = 3;
+
+const VIEWS = [
+  { key: 'list', label: 'List' },
+  { key: 'category', label: 'By category' },
+] as const;
+type BudgetView = (typeof VIEWS)[number]['key'];
 
 export function BudgetScreen({
   eventId,
   canEdit,
+  remind = false,
   summary,
+  due,
+  bars,
   list,
   supplierExtras,
   categories,
   targetNote,
+  more,
   initialPayVendorId = null,
-  supplierOpens = 'ledger',
 }: {
   eventId: string;
-  /** Writing money is the couple's alone; a delegate who may read sees the same rows without the verbs. */
+  /** Writing money is the hosts' alone; a delegate who may read sees the same rows without the verbs. */
   canEdit: boolean;
+  /** The booked coordinator whose seat opens Payments: Due next carries "Remind the hosts" (21 Nov). */
+  remind?: boolean;
   summary: {
     targetPhp: number | null;
     agreedPhp: number | null;
     paidPhp: number | null;
     owedPhp: number | null;
-    /** `owedPhp` is a floor — a source was refused ("₱994,400+"). */
-    owedAtLeast?: boolean;
-    /** A source was refused — the summary says part of it couldn't load. */
+    /** `EventMoney.overpaid` — said under Paid when above zero. */
+    overpaidPhp?: number;
+    /** A source was refused — the totals say they couldn't be read. */
     partial?: boolean;
     /** 🔌 The target read was refused (audit #44). */
     targetUnread?: boolean;
-    next: NextPayment | null;
   };
+  due: DueNextView;
+  /** By category (`categoryBars`); `null` when the ledger could not be read. */
+  bars: { booked: CategoryBar[]; others: CategoryBar[] } | null;
   list: BudgetList;
   supplierExtras: Record<string, SupplierExtras>;
   categories: CostCategoryOption[];
   /** More words in the Target's ⓘ — the tradition notes, for the event types that have one. */
   targetNote?: ReactNode;
-  /** 🔗 `?pay=<line_item_id>` resolved to its supplier (`payTargetVendor`): that Pay sheet opens on arrival. */
+  /** ⋯ — share and files (Share as PDF with Paper, the spreadsheet, the calendar file, the price-range switch). */
+  more?: ReactNode;
+  /** 🔗 `?pay=<line_item_id>` resolved to its supplier (`payTargetVendor`): that supplier opens on arrival. */
   initialPayVendorId?: string | null;
-  /**
-   * WHAT A SUPPLIER'S ROW (and the Next line's "Pay ›") OPENS.
-   *   ledger  this page's own sheet — the payments the ledger holds (the Budget page on its own)
-   *   plan    Suppliers › Booked's Pay sheet — the supplier's own payment plan, the SAME rows their Team row opens
-   *           on and the same door its "Pay" opens (owner 2026-10-30: *"i still do not see schedule and budget
-   *           properly connected to each other here"*). The Budget drawn under Booked is connected this way.
-   */
-  supplierOpens?: 'ledger' | 'plan';
 }) {
-  const [sheet, setSheet] = useState<BudgetSheetState>(initialPayVendorId ? { kind: 'pay', vendorId: initialPayVendorId } : null);
-  // Under Booked, a supplier's payments ARE the Pay sheet their Team row opens (`supplierOpens: 'plan'`).
-  const planDoor = supplierOpens === 'plan';
-  const paying = planDoor && sheet?.kind === 'pay' ? sheet.vendorId : null;
-  const nameOf = (vendorId: string) => list.suppliers?.find((s) => s.vendorId === vendorId)?.name ?? 'your supplier';
+  const desktop = useIsDesktop('lg');
+  const [open, setOpen] = useState<BudgetOpen>(initialPayVendorId ? { kind: 'supplier', vendorId: initialPayVendorId } : null);
+  const [paying, setPaying] = useState<string | null>(null);
+  const [view, setView] = useState<BudgetView>('list');
   const [filter, setFilter] = useState<ListFilter>('all');
   const [query, setQuery] = useState('');
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreTitleId = useId();
   const shown = useMemo(() => filterBudgetList(list, filter, query), [list, filter, query]);
+  const totals = useMemo(() => groupTotals(list), [list]);
   const router = useRouter();
   const [retrying, startRetry] = useTransition();
   // one-render: keep (retry) — the person's Try again on a budget that could not be read; no write came before it.
   const retry = () => startRetry(() => router.refresh());
   const line = filterLine(filter);
-  // Once a sheet has been opened its code stays mounted, so the next open is instant.
+  // Once a row has been opened its code stays mounted, so the next open is instant.
   const [sheetsWanted, setSheetsWanted] = useState(Boolean(initialPayVendorId));
+  const nameOf = (vendorId: string) => list.suppliers?.find((s) => s.vendorId === vendorId)?.name ?? 'your supplier';
 
-  const open = (next: BudgetSheetState) => {
+  const openRow = (next: BudgetOpen) => {
     setSheetsWanted(true);
-    setSheet(next);
+    setOpen(next);
   };
+  const record = () => openRow({ kind: 'record', forKey: null });
+  const onPay = (r: DueNextRow) => {
+    if (r.vendorId) openRow({ kind: 'supplier', vendorId: r.vendorId });
+    else if (r.costId && canEdit) openRow({ kind: 'expense', costId: r.costId });
+  };
+  const openKey = open?.kind === 'supplier' ? open.vendorId : open?.kind === 'expense' ? open.costId : null;
 
-  // "Pay ›" opens the sheet of whatever the Next line names.
-  const onPay = (next: NextPayment) => {
-    if (next.vendorId) open({ kind: 'pay', vendorId: next.vendorId });
-    else if (next.costId && canEdit) open({ kind: 'expense', costId: next.costId });
-  };
-  const nextIsOpenable =
-    summary.next !== null && (summary.next.vendorId !== null || (summary.next.costId !== null && canEdit));
+  const dueNext = (compact: boolean) => (
+    <DueNext
+      eventId={eventId}
+      due={due}
+      canEdit={canEdit}
+      remind={remind}
+      onPay={onPay}
+      onRetry={retry}
+      retrying={retrying}
+      limit={compact ? PHONE_DUE_ROWS : null}
+    />
+  );
+  const categoryView = <Categories bars={bars} onRetry={retry} retrying={retrying} />;
+
+  const opened =
+    sheetsWanted && open ? (
+      <BudgetSheets
+        mode={desktop ? 'pane' : 'sheet'}
+        eventId={eventId}
+        canEdit={canEdit}
+        open={open}
+        onChange={setOpen}
+        onPay={setPaying}
+        list={list}
+        supplierExtras={supplierExtras}
+        categories={categories}
+      />
+    ) : null;
 
   return (
     <div className={styles.page} data-budget-screen="">
-      {/* ↩ The Undo a swiped-away expense leaves (owner 2026-11-03). */}
+      {/* ↩ The Undo a swiped-away expense or payment leaves (owner 2026-11-03). */}
       <UndoToastHost />
       <BudgetSummary
         eventId={eventId}
@@ -201,65 +246,135 @@ export function BudgetScreen({
         agreedPhp={summary.agreedPhp}
         paidPhp={summary.paidPhp}
         owedPhp={summary.owedPhp}
-        owedAtLeast={summary.owedAtLeast}
+        overpaidPhp={summary.overpaidPhp}
         partial={summary.partial}
         targetUnread={summary.targetUnread}
-        next={summary.next}
-        payHref="#budget-payments"
-        onPay={nextIsOpenable ? onPay : undefined}
         targetNote={targetNote}
       />
 
-      {line ? (
-        <div className={styles.filterline} data-budget-filterline={filter}>
-          {line}
-        </div>
-      ) : null}
+      <div className={styles.cols}>
+        <section className={styles.main} data-view={view} aria-label="Your budget">
+          {/* 📱 On a phone Due next leads the list (P1); on a computer it rests in the pane instead. */}
+          <div className={styles.phoneDue} data-budget-due-phone="">
+            {dueNext(true)}
+          </div>
 
-      <div className={`${styles.list} ${styles.listRoom}`} id="budget-payments" data-budget-list="" data-tour="budget-list" data-search-results="">
-        <SupplierGroup
-          rows={list.suppliers}
-          shown={shown.suppliers}
-          why={whyEmpty('suppliers', filter, query)}
-          onOpen={(vendorId) => open({ kind: 'pay', vendorId })}
-          onRetry={retry}
-          retrying={retrying}
-        />
-        <OrderGroup
-          rows={list.orders}
-          shown={shown.orders}
-          why={whyEmpty('orders', filter, query)}
-          onRetry={retry}
-          retrying={retrying}
-        />
-        <ExpenseGroup
-          eventId={eventId}
-          rows={list.expenses}
-          shown={shown.expenses}
-          why={whyEmpty('expenses', filter, query)}
-          canEdit={canEdit}
-          onOpen={(costId) => open({ kind: 'expense', costId })}
-          onRetry={retry}
-          retrying={retrying}
-        />
+          <div className={styles.lhead} data-budget-tools="">
+            <span className={styles.viewSwitch}>
+              <PillSelector
+                label="Budget view"
+                value={view}
+                options={VIEWS}
+                onPick={(k) => setView(k)}
+                grow={false}
+                data="budget-view"
+              />
+            </span>
+            {/* On a computer Show ▾ and search sit in the page, not floating (3 Dec fault: the row hung off the window). */}
+            <span className={styles.deskOnly}>
+              <PickMenu
+                label="Show"
+                value={filter}
+                options={LIST_FILTERS}
+                onPick={(k) => {
+                  if (isListFilter(k)) setFilter(k);
+                }}
+                dataAttr="data-budget-filter"
+              />
+            </span>
+            <span className={styles.deskOnly}>
+              <SearchToggle onSearch={setQuery} />
+            </span>
+            <span className={styles.grow} aria-hidden="true" />
+            {more ? (
+              <ActionButton
+                tone="neutral"
+                iconOnly
+                icon={MoreHorizontal}
+                label="More: share and files"
+                onClick={() => setMoreOpen(true)}
+                data-budget-more=""
+              />
+            ) : null}
+            {canEdit ? (
+              <span className={styles.deskOnly}>
+                <ActionButton tone="brand" main icon={Plus} label="Record" onClick={record} data-budget-record="" />
+              </span>
+            ) : null}
+          </div>
+
+          {line ? (
+            <div className={styles.filterline} data-budget-filterline={filter}>
+              {line}
+            </div>
+          ) : null}
+
+          <div className={styles.catInMain} data-budget-categories="main">
+            {categoryView}
+          </div>
+          <div
+            className={`${styles.list} ${styles.listRoom} ${styles.listWrap}`}
+            id="budget-payments"
+            data-budget-list=""
+            data-tour="budget-list"
+            data-search-results=""
+          >
+            <SupplierGroup
+              eventId={eventId}
+              rows={list.suppliers}
+              shown={shown.suppliers}
+              owedPhp={totals.suppliersOwedPhp}
+              why={whyEmpty('suppliers', filter, query)}
+              openKey={openKey}
+              onOpen={(vendorId) => openRow({ kind: 'supplier', vendorId })}
+              onRetry={retry}
+              retrying={retrying}
+            />
+            <OrderGroup
+              rows={list.orders}
+              shown={shown.orders}
+              paidPhp={totals.ordersPaidPhp}
+              why={whyEmpty('orders', filter, query)}
+              onRetry={retry}
+              retrying={retrying}
+            />
+            <ExpenseGroup
+              eventId={eventId}
+              rows={list.expenses}
+              shown={shown.expenses}
+              owedPhp={totals.expensesOwedPhp}
+              why={whyEmpty('expenses', filter, query)}
+              canEdit={canEdit}
+              openKey={openKey}
+              onOpen={(costId) => openRow({ kind: 'expense', costId })}
+              onRetry={retry}
+              retrying={retrying}
+            />
+          </div>
+        </section>
+
+        {/* 🖥 From 1600 px By category sits beside the list (answer 5, D2). */}
+        <section className={styles.side} aria-label="Where the money goes" data-budget-categories="side">
+          <div className={styles.colt}>Where the money goes</div>
+          {categoryView}
+        </section>
+
+        {/* 🖥 The right pane: the opened row, or — never empty — Due next. */}
+        <aside className={styles.paneCol} aria-label={open ? 'Opened' : 'Due next'} data-budget-pane-col="">
+          <div className="sn-frame" data-budget-pane={desktop && opened ? open?.kind ?? 'due' : 'due'}>
+            {desktop && opened ? opened : <div className={styles.pane}>{dueNext(false)}</div>}
+          </div>
+        </aside>
       </div>
 
-      {/* 👻 THE EMPTY LOOK (Build 5 Lane H): all three groups READ and empty → the books filled, faded, under "Example".
-          A refused group is `null` and never reaches this. */}
-      {list.suppliers?.length === 0 && list.orders?.length === 0 && list.expenses?.length === 0 ? <BudgetExample /> : null}
-
-      {/* The thumb row: fixed over the list, in the lower third. Portalled to
-          <body> — inside the dashboard a transformed ancestor would capture a
-          `position: fixed` child and it would scroll away with the page. */}
+      {/* 📱 The phone's thumb row: ＋ Record · Show ▾ · search. Portalled to <body> — inside the dashboard a transformed
+          ancestor would capture a `position: fixed` child and it would scroll away with the page. */}
       <BodyPortal>
-        <ThumbRow
-          canEdit={canEdit}
-          filter={filter}
-          onFilter={setFilter}
-          onSearch={setQuery}
-          onAdd={() => open({ kind: 'add' })}
-        />
+        <ThumbRow canEdit={canEdit} filter={filter} onFilter={setFilter} onSearch={setQuery} onAdd={record} />
       </BodyPortal>
+
+      {/* 📱 A phone opens the same content in the one Sheet. */}
+      {!desktop ? opened : null}
 
       {paying ? (
         <PaySheet
@@ -267,21 +382,19 @@ export function BudgetScreen({
           vendorId={paying}
           vendorName={nameOf(paying)}
           version={JSON.stringify(list.suppliers?.find((s) => s.vendorId === paying) ?? null)}
-          onClose={() => setSheet(null)}
+          onClose={() => setPaying(null)}
         />
       ) : null}
 
-      {sheetsWanted ? (
-        <BudgetSheets
-          eventId={eventId}
-          canEdit={canEdit}
-          // The Pay sheet stands in for this page's own supplier sheet under Booked — never both.
-          sheet={paying ? null : sheet}
-          onChange={setSheet}
-          list={list}
-          supplierExtras={supplierExtras}
-          categories={categories}
-        />
+      {more && moreOpen ? (
+        <Sheet open onClose={() => setMoreOpen(false)} labelledById={moreTitleId} rise>
+          <div className={`${styles.page} ${styles.sheet}`} data-budget-more-sheet="">
+            <div className={styles.ph}>
+              <h2 id={moreTitleId}>Share and files</h2>
+            </div>
+            {more}
+          </div>
+        </Sheet>
       ) : null}
     </div>
   );
@@ -289,12 +402,8 @@ export function BudgetScreen({
 
 /**
  * Portals its children to `<body>` once the page is in the browser (a server render has no `document`).
- *
- * 🔂 RENDERED ONCE ON OPEN (2026-10-22). The "am I mounted yet?" flag lives HERE, in its own small component — when it
- * lived in `BudgetScreen` (`const [mounted, setMounted] = useState(false)` + `useEffect(() => setMounted(true), [])`),
- * flipping it re-rendered the WHOLE screen (the summary, every supplier, order and expense row) right after the first
- * paint, only to draw the thumb row. Now only this host renders a second time; the screen above it renders once.
- * Guard: `apps/web/lib/budget-and-seating-render-once.test.ts`.
+ * 🔂 The "am I mounted yet?" flag lives HERE, so only this host renders twice, never the whole screen
+ * (`lib/budget-and-seating-render-once.test.ts`).
  */
 function BodyPortal({ children }: { children: ReactNode }) {
   const [host, setHost] = useState<HTMLElement | null>(null);
@@ -302,45 +411,555 @@ function BodyPortal({ children }: { children: ReactNode }) {
   return host ? createPortal(children, host) : null;
 }
 
-/** A group's heading — its name, and how many rows it holds. No count when the read was refused. */
-function GroupHead({ title, count }: { title: string; count: number | null }) {
+// ── Due next ────────────────────────────────────────────────────────────────
+
+function DueNext({
+  eventId,
+  due,
+  canEdit,
+  remind,
+  onPay,
+  onRetry,
+  retrying,
+  limit,
+}: {
+  eventId: string;
+  due: DueNextView;
+  canEdit: boolean;
+  remind: boolean;
+  onPay: (r: DueNextRow) => void;
+  onRetry: () => void;
+  retrying: boolean;
+  /** Show this many, then "Show all" (a phone). `null` = every row (the pane). */
+  limit: number | null;
+}) {
+  const [all, setAll] = useState(false);
+  const rows = due?.rows ?? [];
+  const cut = limit !== null && !all && rows.length > limit ? rows.slice(0, limit) : rows;
+  const rest = rows.length - cut.length;
+  const words =
+    due === null
+      ? null
+      : [
+          due.overduePhp > 0 ? (
+            <span key="o" className={styles.bad}>
+              <Peso value={due.overduePhp} /> overdue
+            </span>
+          ) : null,
+          due.dueSoonPhp > 0 ? (
+            <span key="s">
+              <Peso value={due.dueSoonPhp} /> in the next {formatCount(due.windowDays)} days
+            </span>
+          ) : null,
+        ].filter(Boolean);
+
   return (
-    <div className={styles.grp}>
-      <h2>{title}</h2>
-      {count === null ? null : <span className={`${styles.cnt} ${styles.num}`}>{formatCount(count)}</span>}
+    <div data-budget-due="">
+      <div className={styles.ph}>
+        <h2>Due next</h2>
+        {due === null ? null : <span className={`${styles.cnt} ${styles.num}`}>{formatCount(rows.length)}</span>}
+      </div>
+      {due === null ? (
+        <div className={styles.fail} role="status" data-budget-unread="due">
+          <span className={styles.dot} aria-hidden="true" />
+          Couldn&rsquo;t read what is due.
+          <TryAgain onRetry={onRetry} retrying={retrying} />
+        </div>
+      ) : rows.length === 0 ? (
+        <div className={styles.empty} data-budget-due-none="">
+          Nothing is due.
+        </div>
+      ) : (
+        <>
+          {words && words.length > 0 ? (
+            <p className={`${styles.psub} ${styles.num}`}>
+              {words.map((w, i) => (
+                <span key={i}>
+                  {i > 0 ? ' · ' : ''}
+                  {w}
+                </span>
+              ))}
+            </p>
+          ) : null}
+          {cut.map((r) => (
+            <div key={r.key} className={styles.due} data-due-row={r.vendorId ?? r.costId ?? r.key}>
+              <span className={styles.dueD} data-late={r.overdue}>
+                {shortDate(r.dueDate)}
+                <small>{dueDayWords(r.daysUntilDue)}</small>
+              </span>
+              <span className={styles.mid}>
+                <span className={styles.name}>{r.name}</span>
+                <span className={styles.svc}>{[r.label, r.service].filter(Boolean).join(' · ')}</span>
+              </span>
+              <span className={styles.dueEnd}>
+                <b className={styles.num}>
+                  <Peso value={r.amountPhp} />
+                </b>
+                {canEdit && (r.vendorId || r.costId) ? (
+                  <button type="button" className={styles.go} onClick={() => onPay(r)} data-budget-pay="">
+                    Pay ›
+                  </button>
+                ) : remind && !canEdit && r.vendorId ? (
+                  <RemindTheHosts eventId={eventId} vendorId={r.vendorId} />
+                ) : null}
+              </span>
+            </div>
+          ))}
+          {rest > 0 ? (
+            <div className={styles.more}>
+              <span>
+                {formatCount(rest)} more, to {shortDate(rows[rows.length - 1]!.dueDate)}
+              </span>
+              <button type="button" className={styles.go} onClick={() => setAll(true)} data-budget-due-all="">
+                Show all {formatCount(rows.length)} ›
+              </button>
+            </div>
+          ) : null}
+        </>
+      )}
     </div>
   );
 }
 
-/**
- * The thumb row's controls — their OWN component, mounted WITH the row, so
- * `useFitRow` has a row to measure on its first pass (the Find thumb row's
- * lesson: called from the parent it ran before the portal existed, and never
- * ran again).
- *
- * Search opens a frosted field in the row; it keeps its own text and the list
- * hears it 250 ms after the last keystroke. ✕ empties it and closes it. While
- * the field is open the buttons give way by width (rule 3b: the field keeps at
- * least 60 % of the row).
- */
-function ThumbRow({
-  canEdit,
-  filter,
-  onFilter,
-  onSearch,
-  onAdd,
+// ── By category ─────────────────────────────────────────────────────────────
+
+function Categories({
+  bars,
+  onRetry,
+  retrying,
 }: {
-  canEdit: boolean;
-  filter: ListFilter;
-  onFilter: (f: ListFilter) => void;
-  onSearch: (q: string) => void;
-  onAdd: () => void;
+  bars: { booked: CategoryBar[]; others: CategoryBar[] } | null;
+  onRetry: () => void;
+  retrying: boolean;
 }) {
-  const rowRef = useRef<HTMLDivElement>(null);
-  useFitRow(rowRef);
-  /* ⌨ It rides the keyboard (owner 2026-10-24, "Applies all textbox like that"): the ONE riding row — the band
-     ("Typing · Search" + Done) stands on it; ＋ and Show fold while the field is typed into. */
-  const ride = useRidingRow(rowRef);
+  const [others, setOthers] = useState(false);
+  if (bars === null) {
+    return (
+      <div className={styles.fail} role="status" data-budget-unread="categories">
+        <span className={styles.dot} aria-hidden="true" />
+        Couldn&rsquo;t read your categories.
+        <TryAgain onRetry={onRetry} retrying={retrying} />
+      </div>
+    );
+  }
+  return (
+    <div data-budget-bycategory="">
+      {bars.booked.length === 0 ? <div className={styles.empty}>Nothing agreed yet.</div> : null}
+      {bars.booked.map((b) => (
+        <CategoryRow key={b.bucketId} bar={b} />
+      ))}
+      {bars.others.length > 0 ? (
+        others ? (
+          bars.others.map((b) => <CategoryRow key={b.bucketId} bar={b} />)
+        ) : (
+          <div className={styles.empty}>
+            Nothing booked yet in the other categories.
+            <button type="button" className={styles.go} onClick={() => setOthers(true)} data-budget-cat-others="">
+              Show them
+            </button>
+          </div>
+        )
+      ) : null}
+    </div>
+  );
+}
+
+/** One category: agreed against its suggested share (answer 4), paid inside it, and the words under it. */
+function CategoryRow({ bar }: { bar: CategoryBar }) {
+  const share = bar.sharePhp;
+  const agreedW = share === null ? 0 : Math.min(100, (bar.agreedPhp / share) * 100);
+  const paidW = share === null ? 0 : Math.min(100, (bar.paidPhp / share) * 100);
+  const over = share !== null && bar.agreedPhp > share;
+  const counted =
+    bar.count > 0 ? `${formatCount(bar.count)} ${bar.countWord}${bar.count === 1 ? '' : 's'}` : null;
+  return (
+    <div className={styles.cat} data-budget-cat={bar.bucketId}>
+      <span>
+        <span className={styles.catName}>{bar.label}</span>
+        <span className={`${styles.pc} ${over ? styles.bad : ''}`}>
+          {bar.ofSharePct === null ? 'no share set' : `${formatCount(bar.ofSharePct)}% of its share`}
+        </span>
+      </span>
+      <b className={styles.num}>
+        <Peso value={bar.agreedPhp} />
+      </b>
+      {share !== null ? (
+        <span className={styles.cb} aria-hidden="true">
+          <i className={over ? styles.cbOver : undefined} style={{ width: `${agreedW}%` }} />
+          <i className={styles.cbPaid} style={{ width: `${paidW}%` }} />
+        </span>
+      ) : null}
+      <span className={`${styles.cs} ${styles.num}`}>
+        {counted ? `${counted} · ` : ''}
+        {bar.agreedPhp > 0 && bar.owedPhp === 0 ? (
+          'paid in full'
+        ) : (
+          <>
+            <Peso value={bar.paidPhp} /> paid · <Peso value={bar.owedPhp} /> owed
+          </>
+        )}
+        {share !== null ? (
+          <>
+            {' · '}suggested share <Peso value={share} />
+          </>
+        ) : null}
+      </span>
+    </div>
+  );
+}
+
+// ── the list ────────────────────────────────────────────────────────────────
+
+/** A group's heading — its name, how many rows it holds, and its own total. No count when the read was refused. */
+function GroupHead({ title, count, sum }: { title: string; count: number | null; sum?: ReactNode }) {
+  return (
+    <div className={styles.grp}>
+      <h2>{title}</h2>
+      {count === null ? null : <span className={`${styles.cnt} ${styles.num}`}>{formatCount(count)}</span>}
+      {count !== null && count > 0 && sum ? <span className={`${styles.grpSum} ${styles.num}`}>{sum}</span> : null}
+    </div>
+  );
+}
+
+function TryAgain({ onRetry, retrying }: { onRetry: () => void; retrying: boolean }) {
+  return (
+    <button
+      type="button"
+      className={styles.retry}
+      onClick={onRetry}
+      disabled={retrying}
+      aria-busy={retrying || undefined}
+      data-budget-retry=""
+    >
+      Try again
+    </button>
+  );
+}
+
+/** A group whose read was refused. Words — never a zero, never an empty state — and Try again. */
+function GroupUnread({ what, onRetry, retrying }: { what: string; onRetry: () => void; retrying: boolean }) {
+  return (
+    <div className={styles.fail} role="status" data-budget-unread="">
+      <span className={styles.dot} aria-hidden="true" />
+      Couldn&rsquo;t read {what}.
+      <TryAgain onRetry={onRetry} retrying={retrying} />
+    </div>
+  );
+}
+
+/** Why a group the filter or the search emptied has no rows. */
+function GroupWhy({ text }: { text: string }) {
+  return (
+    <div className={styles.empty} data-budget-why="">
+      {text}
+    </div>
+  );
+}
+
+/** The second line under an amount: what is still owed, or "paid ✓". */
+function OwedLine({ owedPhp }: { owedPhp: number }) {
+  if (owedPhp > 0) {
+    return (
+      <small className={`${styles.wine} ${styles.num}`}>
+        <Peso value={owedPhp} /> owed
+      </small>
+    );
+  }
+  return <small className={styles.ok}>paid ✓</small>;
+}
+
+type GroupProps<R> = {
+  /** Every row the read returned — `null` when it was refused. The count is of these. */
+  rows: R[] | null;
+  /** The rows the filter and the search leave. `null` exactly when `rows` is. */
+  shown: R[] | null;
+  /** What to say when `shown` is empty (`whyEmpty`); `null` = say nothing. */
+  why: string | null;
+  onRetry: () => void;
+  retrying: boolean;
+};
+
+/** "next Dec 10" · "overdue since Nov 28" — a supplier's earliest dated payment still owed. */
+function nextWords(s: SupplierRow): string | null {
+  const d = s.dues[0];
+  if (!d) return null;
+  return d.overdue ? `overdue since ${shortDate(d.dueDate)}` : `next ${shortDate(d.dueDate)}`;
+}
+
+function SupplierGroup({
+  eventId,
+  rows,
+  shown,
+  owedPhp,
+  why,
+  openKey,
+  onOpen,
+  onRetry,
+  retrying,
+}: GroupProps<SupplierRow> & {
+  eventId: string;
+  owedPhp: number | null;
+  openKey: string | null;
+  onOpen: (vendorId: string) => void;
+}) {
+  return (
+    <>
+      <GroupHead
+        title="Booked suppliers"
+        count={rows === null ? null : rows.length}
+        sum={owedPhp !== null && owedPhp > 0 ? <><Peso value={owedPhp} /> owed</> : null}
+      />
+      {rows === null ? (
+        <GroupUnread what="your suppliers" onRetry={onRetry} retrying={retrying} />
+      ) : rows.length === 0 ? (
+        <div className={styles.empty} data-budget-empty="suppliers">
+          Nobody is booked yet.
+          <a className={styles.go} href={routes.dashboard.vendors.index(eventId)} data-budget-find="">
+            Find suppliers ›
+          </a>
+        </div>
+      ) : (shown ?? []).length === 0 && why ? (
+        <GroupWhy text={why} />
+      ) : (
+        (shown ?? []).map((s) => {
+          const next = nextWords(s);
+          return (
+            <button
+              key={s.vendorId}
+              type="button"
+              className={styles.row}
+              onClick={() => onOpen(s.vendorId)}
+              data-budget-row="supplier"
+              data-open={openKey === s.vendorId}
+              aria-pressed={openKey === s.vendorId}
+            >
+              <span className={styles.logo} aria-hidden="true">
+                {s.initials}
+              </span>
+              <span className={styles.mid}>
+                <span className={styles.name}>{s.name}</span>
+                <span className={`${styles.svc} ${styles.num}`}>
+                  {s.service} ·{' '}
+                  {s.owedPhp > 0 ? (
+                    <>
+                      <Peso value={s.paidPhp} /> paid
+                    </>
+                  ) : (
+                    'paid in full'
+                  )}
+                  {next ? <span className={s.dues[0]?.overdue ? styles.bad : undefined}> · {next}</span> : null}
+                </span>
+              </span>
+              <span className={styles.end}>
+                <span className={styles.amt}>
+                  <b className={styles.num}>
+                    <Peso value={s.agreedPhp} />
+                  </b>
+                  <OwedLine owedPhp={s.owedPhp} />
+                </span>
+                <ChevronRight className={`${styles.chev} h-4 w-4`} aria-hidden />
+              </span>
+            </button>
+          );
+        })
+      )}
+    </>
+  );
+}
+
+function OrderGroup({
+  rows,
+  shown,
+  paidPhp,
+  why,
+  onRetry,
+  retrying,
+}: GroupProps<OrderRow> & { paidPhp: number | null }) {
+  return (
+    <>
+      <GroupHead
+        title="Bought on Setnayan"
+        count={rows === null ? null : rows.length}
+        sum={paidPhp !== null ? <><Peso value={paidPhp} /> paid</> : null}
+      />
+      {rows === null ? (
+        <GroupUnread what="your purchases" onRetry={onRetry} retrying={retrying} />
+      ) : rows.length === 0 ? (
+        <div className={styles.empty} data-budget-empty="orders">
+          Nothing bought yet.
+        </div>
+      ) : (shown ?? []).length === 0 && why ? (
+        <GroupWhy text={why} />
+      ) : (
+        (shown ?? []).map((o) => {
+          const paid = o.owedPhp <= 0;
+          const inner = (
+            <>
+              <span className={`${styles.logo} ${styles.logoS}`} aria-hidden="true">
+                S
+              </span>
+              <span className={styles.mid}>
+                <span className={styles.name}>{o.name}</span>
+                <span className={styles.svc}>
+                  {o.bookedOn ? shortDate(o.bookedOn) : null}
+                  {o.bookedOn && paid ? ' · ' : null}
+                  {paid ? <span className={styles.receipt}>receipt</span> : null}
+                </span>
+              </span>
+              <span className={styles.end}>
+                <span className={styles.amt}>
+                  <b className={styles.num}>
+                    <Peso value={o.amountPhp} />
+                  </b>
+                  <OwedLine owedPhp={o.owedPhp} />
+                </span>
+                {paid ? <ChevronRight className={`${styles.chev} h-4 w-4`} aria-hidden /> : null}
+              </span>
+            </>
+          );
+          /* 🧾 "receipt" is a door now (3 Dec fault: a word inside a plain div). A paid order opens its slip, which
+             forwards to the issued receipt. */
+          return paid ? (
+            <a key={o.orderId} className={styles.row} href={routes.receipts.order(o.orderId)} data-budget-row="order">
+              {inner}
+            </a>
+          ) : (
+            <div key={o.orderId} className={styles.row} data-budget-row="order">
+              {inner}
+            </div>
+          );
+        })
+      )}
+    </>
+  );
+}
+
+function ExpenseGroup({
+  eventId,
+  rows,
+  shown,
+  owedPhp,
+  why,
+  canEdit,
+  openKey,
+  onOpen,
+  onRetry,
+  retrying,
+}: GroupProps<ExpenseRow> & {
+  eventId: string;
+  owedPhp: number | null;
+  canEdit: boolean;
+  openKey: string | null;
+  onOpen: (costId: string) => void;
+}) {
+  /* ↩ Expenses deleted by their swipe, waiting out the Undo window (owner 2026-11-03). */
+  const [gone, setGone] = useState<ReadonlySet<string>>(() => new Set());
+  const hold = (costId: string, on: boolean) =>
+    setGone((g) => {
+      const next = new Set(g);
+      if (on) next.add(costId);
+      else next.delete(costId);
+      return next;
+    });
+  return (
+    <>
+      <GroupHead
+        title="Your expenses"
+        count={rows === null ? null : rows.length}
+        sum={owedPhp !== null && owedPhp > 0 ? <><Peso value={owedPhp} /> owed</> : null}
+      />
+      {rows === null ? (
+        <GroupUnread what="your expenses" onRetry={onRetry} retrying={retrying} />
+      ) : rows.length === 0 ? (
+        <div className={styles.empty} data-budget-empty="expenses">
+          No expenses yet.
+        </div>
+      ) : (shown ?? []).length === 0 && why ? (
+        <GroupWhy text={why} />
+      ) : (
+        (shown ?? []).filter((e) => !gone.has(e.costId)).map((e) => {
+          const inner = (
+            <>
+              <span className={styles.logo} aria-hidden="true">
+                {e.initials}
+              </span>
+              <span className={styles.mid}>
+                <span className={styles.name}>{e.name}</span>
+                <span className={`${styles.svc} ${styles.num}`}>
+                  {e.category ? `${e.category} · ` : ''}
+                  {e.owedPhp > 0 ? (
+                    <>
+                      <Peso value={e.paidPhp} /> paid
+                    </>
+                  ) : (
+                    'paid in full'
+                  )}
+                </span>
+              </span>
+              <span className={styles.end}>
+                <span className={styles.amt}>
+                  <b className={styles.num}>
+                    <Peso value={e.amountPhp} />
+                  </b>
+                  <OwedLine owedPhp={e.owedPhp} />
+                </span>
+                {canEdit ? <ChevronRight className={`${styles.chev} h-4 w-4`} aria-hidden /> : null}
+              </span>
+            </>
+          );
+          /* 👈 SWIPE LEFT TO DELETE (owner 2026-11-03): the same `deleteEventCost`, after the Undo window. */
+          return canEdit ? (
+            <SwipeToDelete
+              key={e.costId}
+              label={`Delete ${e.name}`}
+              radiusClass=""
+              /* The row sits on the page, not a card; and its opened view carries Remove, so no hover ✕ shifts it on a computer. */
+              surfaceClass="bg-page"
+              hover={false}
+              onDelete={() =>
+                deleteWithUndo({
+                  label: `${e.name} deleted`,
+                  hide: () => hold(e.costId, true),
+                  restore: () => hold(e.costId, false),
+                  commit: () => {
+                    const fd = new FormData();
+                    fd.set('event_id', eventId);
+                    fd.set('cost_id', e.costId);
+                    return deleteEventCost(fd);
+                  },
+                  failed: `Couldn’t delete ${e.name}. It’s back. Try again.`,
+                })
+              }
+            >
+              <button
+                type="button"
+                className={styles.row}
+                onClick={() => onOpen(e.costId)}
+                data-budget-row="expense"
+                data-open={openKey === e.costId}
+                aria-pressed={openKey === e.costId}
+              >
+                {inner}
+              </button>
+            </SwipeToDelete>
+          ) : (
+            <div key={e.costId} className={styles.row} data-budget-row="expense">
+              {inner}
+            </div>
+          );
+        })
+      )}
+    </>
+  );
+}
+
+// ── search ──────────────────────────────────────────────────────────────────
+
+/**
+ * Search is an icon until pressed (house rule). The field keeps its own text; the list hears it 250 ms after the last
+ * keystroke. ✕ empties it and closes it.
+ */
+function SearchToggle({ onSearch, glass = false }: { onSearch: (q: string) => void; glass?: boolean }) {
   const [searching, setSearching] = useState(false);
   const [text, setText] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
@@ -361,22 +980,95 @@ function ThumbRow({
     setSearching(false);
   };
 
+  if (!searching) {
+    return glass ? (
+      <span
+        className="sn-glass-row inline-flex shrink-0 rounded-full"
+        data-press-reach=""
+        onClick={(e) => {
+          if (!(e.target as Element).closest('button')) e.currentTarget.querySelector('button')?.click();
+        }}
+      >
+        <ActionButton
+          tone="neutral"
+          iconOnly
+          icon={Search}
+          label="Search"
+          onClick={() => setSearching(true)}
+          className="!min-h-11 !border-transparent"
+        />
+      </span>
+    ) : (
+      <ActionButton tone="neutral" iconOnly icon={Search} label="Search" onClick={() => setSearching(true)} />
+    );
+  }
+  return (
+    <label
+      htmlFor={fieldId}
+      data-glass-row="budget-search"
+      data-fit-field=""
+      className={`sn-glass-row ${glass ? 'min-w-0 flex-1' : 'w-64'} flex h-11 items-center gap-sn-2 rounded-full pl-sn-3 pr-sn-1 text-ink`}
+    >
+      <Search className="h-4 w-4 shrink-0 text-ink/70" strokeWidth={1.9} aria-hidden />
+      <input
+        ref={inputRef}
+        id={fieldId}
+        // `text`, not `search`: a search input draws the browser's own ✕ beside ours.
+        type="text"
+        inputMode="search"
+        enterKeyHint="search"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') close();
+        }}
+        aria-label="Search the budget"
+        autoComplete="off"
+        className="h-full min-w-0 flex-1 bg-transparent text-sn-base text-ink outline-none"
+      />
+      <button
+        type="button"
+        onClick={close}
+        aria-label="Close search"
+        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink/70"
+      >
+        <X className="h-4 w-4" strokeWidth={1.9} aria-hidden />
+      </button>
+    </label>
+  );
+}
+
+/**
+ * The phone's thumb row — its OWN component, mounted WITH the row, so `useFitRow` has a row to measure on its first
+ * pass. ＋ Record (the one main verb) · Show ▾ · search. Hidden from 701 px, where the row above the list holds them.
+ */
+function ThumbRow({
+  canEdit,
+  filter,
+  onFilter,
+  onSearch,
+  onAdd,
+}: {
+  canEdit: boolean;
+  filter: ListFilter;
+  onFilter: (f: ListFilter) => void;
+  onSearch: (q: string) => void;
+  onAdd: () => void;
+}) {
+  const rowRef = useRef<HTMLDivElement>(null);
+  useFitRow(rowRef);
+  /* ⌨ It rides the keyboard (owner 2026-10-24): the ONE riding row — ＋ and Show fold while the field is typed into. */
+  const ride = useRidingRow(rowRef);
+
   return (
     <div ref={rowRef} className={`${styles.page} ${styles.lower}`} data-budget-thumb="" data-tour="budget-thumb" {...ride.rowProps}>
       {ride.band}
-      {canEdit ? (
-        // Full colour at every width — on glass it is the one solid thing. `filled`
-        // rather than `main`, so on a phone with the search open it may drop its
-        // word with the rest of the row (the Find thumb row's ＋ Add your own).
-        <ActionButton tone="brand" filled icon={Plus} label="Add expense" onClick={onAdd} />
-      ) : null}
+      {canEdit ? <ActionButton tone="brand" filled icon={Plus} label="Record" onClick={onAdd} /> : null}
       <span
         className="sn-glass-row inline-flex shrink-0 rounded-full"
         data-glass-row="budget-filter"
         data-press-reach=""
-        // 👆 The glass's 1px edge is part of the 44px pill, but a press on it hit the glass, not the control
-        // (measured 42px, fits-every-phone 2026-10-21) — so a press anywhere on the pill is the control's press,
-        // the Find thumb row's own forwarder (`find-thumb-row.tsx`, `data-press-reach`).
+        // 👆 A press anywhere on the pill is the control's press (the Find thumb row's own forwarder).
         onClick={(e) => {
           if (!(e.target as Element).closest('button')) e.currentTarget.querySelector('button')?.click();
         }}
@@ -389,325 +1081,11 @@ function ThumbRow({
             if (isListFilter(k)) onFilter(k);
           }}
           dataAttr="data-budget-filter"
-          // 42px inside the glass's 1px edge = the row's 44px (the prototype's `.sel`).
           className="!min-h-11 !border-transparent !bg-transparent"
         />
       </span>
-      {searching ? (
-        <label
-          htmlFor={fieldId}
-          data-glass-row="budget-search"
-          data-fit-field=""
-          className="sn-glass-row flex h-11 min-w-[60%] flex-1 items-center gap-2 rounded-full pl-3.5 pr-1 text-ink"
-        >
-          <Search className="h-4 w-4 shrink-0 text-ink/70" strokeWidth={1.9} aria-hidden />
-          <input
-            ref={inputRef}
-            id={fieldId}
-            // `text`, not `search`: a search input draws the browser's own ✕ beside ours.
-            type="text"
-            inputMode="search"
-            enterKeyHint="search"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') close();
-            }}
-            placeholder="Search"
-            aria-label="Search the budget"
-            autoComplete="off"
-            className="h-full min-w-0 flex-1 bg-transparent text-[14px] text-ink outline-none placeholder:text-ink/55"
-          />
-          <button
-            type="button"
-            onClick={close}
-            aria-label="Close search"
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink/70"
-          >
-            <X className="h-4 w-4" strokeWidth={1.9} aria-hidden />
-          </button>
-        </label>
-      ) : (
-        <>
-          <span className={styles.grow} aria-hidden="true" />
-          <span
-            className="sn-glass-row inline-flex shrink-0 rounded-full"
-            data-press-reach=""
-            onClick={(e) => {
-              if (!(e.target as Element).closest('button')) e.currentTarget.querySelector('button')?.click();
-            }}
-          >
-            <ActionButton
-              tone="neutral"
-              iconOnly
-              icon={Search}
-              label="Search"
-              onClick={() => setSearching(true)}
-              className="!h-[42px] !min-h-11 !w-[42px] !min-w-[42px] !border-transparent"
-            />
-          </span>
-        </>
-      )}
+      <span className={styles.grow} aria-hidden="true" />
+      <SearchToggle onSearch={onSearch} glass />
     </div>
-  );
-}
-
-/**
- * A group whose read was refused. Words — never a zero, never an empty state —
- * and Retry, which re-reads the whole page.
- */
-function GroupUnread({ what, onRetry, retrying }: { what: string; onRetry: () => void; retrying: boolean }) {
-  return (
-    <div className={styles.fail} role="status" data-budget-unread="">
-      <span className={styles.dot} aria-hidden="true" />
-      Couldn&rsquo;t load {what}.
-      <button
-        type="button"
-        className={styles.retry}
-        onClick={onRetry}
-        disabled={retrying}
-        aria-busy={retrying || undefined}
-        data-budget-retry=""
-      >
-        Retry
-      </button>
-    </div>
-  );
-}
-
-/** Why a group the filter or the search emptied has no rows. */
-function GroupWhy({ text }: { text: string }) {
-  return (
-    <div className={styles.empty} data-budget-why="">
-      {text}
-    </div>
-  );
-}
-
-/** The second line under an amount: what is still owed (and by when), or "paid ✓". */
-function OwedLine({ owedPhp, dueDate, id }: { owedPhp: number; dueDate: string | null; id: string }) {
-  if (owedPhp > 0) {
-    return (
-      <small className={`${styles.wine} ${styles.num}`}>
-        <Peso value={owedPhp} id={`${id}-owed`} /> owed{dueDate ? ` · ${shortDate(dueDate)}` : ''}
-      </small>
-    );
-  }
-  return <small className={styles.ok}>paid ✓</small>;
-}
-
-type GroupProps<R> = {
-  /** Every row the read returned — `null` when it was refused. The count is of these. */
-  rows: R[] | null;
-  /** The rows the filter and the search leave. `null` exactly when `rows` is. */
-  shown: R[] | null;
-  /** What to say when `shown` is empty (`whyEmpty`); `null` = say nothing. */
-  why: string | null;
-  onRetry: () => void;
-  retrying: boolean;
-};
-
-function SupplierGroup({
-  rows,
-  shown,
-  why,
-  onOpen,
-  onRetry,
-  retrying,
-}: GroupProps<SupplierRow> & {
-  onOpen: (vendorId: string) => void;
-}) {
-  return (
-    <>
-      <GroupHead title="Booked suppliers" count={rows === null ? null : rows.length} />
-      {rows === null ? (
-        <GroupUnread what="your suppliers" onRetry={onRetry} retrying={retrying} />
-      ) : (shown ?? []).length === 0 && why ? (
-        <GroupWhy text={why} />
-      ) : (
-        (shown ?? []).map((s) => (
-          <button
-            key={s.vendorId}
-            type="button"
-            className={styles.row}
-            onClick={() => onOpen(s.vendorId)}
-            data-budget-row="supplier"
-          >
-            <span className={styles.logo} aria-hidden="true">
-              {s.initials}
-            </span>
-            <span className={styles.mid}>
-              <span className={styles.name}>{s.name}</span>
-              <span className={`${styles.svc} ${styles.num}`}>
-                {s.service} ·{' '}
-                {s.owedPhp > 0 ? (
-                  <>
-                    <Peso value={s.paidPhp} id={`bs-${s.vendorId}-paid`} /> paid
-                  </>
-                ) : (
-                  'paid in full'
-                )}
-              </span>
-            </span>
-            <span className={styles.end}>
-              <span className={styles.amt}>
-                <b className={styles.num}>
-                  <Peso value={s.agreedPhp} id={`bs-${s.vendorId}`} />
-                </b>
-                <OwedLine owedPhp={s.owedPhp} dueDate={s.dues[0]?.dueDate ?? null} id={`bs-${s.vendorId}`} />
-              </span>
-              <span className={styles.chev} aria-hidden="true">
-                ›
-              </span>
-            </span>
-          </button>
-        ))
-      )}
-    </>
-  );
-}
-
-function OrderGroup({ rows, shown, why, onRetry, retrying }: GroupProps<OrderRow>) {
-  return (
-    <>
-      <GroupHead title="Bought on Setnayan" count={rows === null ? null : rows.length} />
-      {rows === null ? (
-        <GroupUnread what="your purchases" onRetry={onRetry} retrying={retrying} />
-      ) : (shown ?? []).length === 0 && why ? (
-        <GroupWhy text={why} />
-      ) : (
-        (shown ?? []).map((o) => (
-          <div key={o.orderId} className={styles.row} data-budget-row="order">
-            <span className={`${styles.logo} ${styles.logoS}`} aria-hidden="true">
-              S
-            </span>
-            <span className={styles.mid}>
-              <span className={styles.name}>{o.name}</span>
-              <span className={styles.svc}>
-                {/* A paid order has a receipt; one still awaiting payment has only its date. */}
-                {[o.bookedOn ? shortDate(o.bookedOn) : null, o.owedPhp > 0 ? null : 'receipt']
-                  .filter(Boolean)
-                  .join(' · ')}
-              </span>
-            </span>
-            <span className={styles.end}>
-              <span className={styles.amt}>
-                <b className={styles.num}>
-                  <Peso value={o.amountPhp} id={`bo-${o.orderId}`} />
-                </b>
-                <OwedLine owedPhp={o.owedPhp} dueDate={null} id={`bo-${o.orderId}`} />
-              </span>
-            </span>
-          </div>
-        ))
-      )}
-    </>
-  );
-}
-
-function ExpenseGroup({
-  eventId,
-  rows,
-  shown,
-  why,
-  canEdit,
-  onOpen,
-  onRetry,
-  retrying,
-}: GroupProps<ExpenseRow> & {
-  eventId: string;
-  canEdit: boolean;
-  onOpen: (costId: string) => void;
-}) {
-  /* ↩ Expenses deleted by their swipe, waiting out the Undo window (owner 2026-11-03). */
-  const [gone, setGone] = useState<ReadonlySet<string>>(() => new Set());
-  const hold = (costId: string, on: boolean) =>
-    setGone((g) => {
-      const next = new Set(g);
-      if (on) next.add(costId);
-      else next.delete(costId);
-      return next;
-    });
-  return (
-    <>
-      <GroupHead title="Your expenses" count={rows === null ? null : rows.length} />
-      {rows === null ? (
-        <GroupUnread what="your expenses" onRetry={onRetry} retrying={retrying} />
-      ) : rows.length === 0 ? (
-        <div className={styles.empty}>
-          Nothing added yet. Use ＋ Add expense for anything paid outside Setnayan.
-        </div>
-      ) : (shown ?? []).length === 0 && why ? (
-        <GroupWhy text={why} />
-      ) : (
-        (shown ?? []).filter((e) => !gone.has(e.costId)).map((e) => {
-          const inner = (
-            <>
-              <span className={styles.logo} aria-hidden="true">
-                {e.initials}
-              </span>
-              <span className={styles.mid}>
-                <span className={styles.name}>{e.name}</span>
-                <span className={`${styles.svc} ${styles.num}`}>
-                  {e.category ? `${e.category} · ` : ''}
-                  {e.owedPhp > 0 ? (
-                    <>
-                      <Peso value={e.paidPhp} id={`be-${e.costId}-paid`} /> paid
-                    </>
-                  ) : (
-                    'paid in full'
-                  )}
-                </span>
-              </span>
-              <span className={styles.end}>
-                <span className={styles.amt}>
-                  <b className={styles.num}>
-                    <Peso value={e.amountPhp} id={`be-${e.costId}`} />
-                  </b>
-                  <OwedLine owedPhp={e.owedPhp} dueDate={null} id={`be-${e.costId}`} />
-                </span>
-                {canEdit ? (
-                  <span className={styles.chev} aria-hidden="true">
-                    ›
-                  </span>
-                ) : null}
-              </span>
-            </>
-          );
-          /* 👈 SWIPE LEFT TO DELETE (owner 2026-11-03, DECISION_LOG "SWIPE LEFT TO DELETE ON EVERY LIST ROW"): an
-             expense's Remove was only inside its sheet; the row gains the one swipe — the same `deleteEventCost`, after
-             the Undo window (`deleteWithUndo`). The sheet keeps its own Remove. */
-          return canEdit ? (
-            <SwipeToDelete
-              key={e.costId}
-              label={`Delete ${e.name}`}
-              radiusClass=""
-              onDelete={() =>
-                deleteWithUndo({
-                  label: `${e.name} deleted`,
-                  hide: () => hold(e.costId, true),
-                  restore: () => hold(e.costId, false),
-                  commit: () => {
-                    const fd = new FormData();
-                    fd.set('event_id', eventId);
-                    fd.set('cost_id', e.costId);
-                    return deleteEventCost(fd);
-                  },
-                  failed: `Couldn’t delete ${e.name}. It’s back — try again.`,
-                })
-              }
-            >
-              <button type="button" className={styles.row} onClick={() => onOpen(e.costId)} data-budget-row="expense">
-                {inner}
-              </button>
-            </SwipeToDelete>
-          ) : (
-            <div key={e.costId} className={styles.row} data-budget-row="expense">
-              {inner}
-            </div>
-          );
-        })
-      )}
-    </>
   );
 }

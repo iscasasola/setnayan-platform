@@ -8,6 +8,7 @@
  * we could not read (`vendor-dashboard/reads-are-honest.test.ts`).
  */
 import { formatCount } from '@/lib/format-number';
+import { BADGE_WORDS } from '@/app/vendor-dashboard/shop/_components/badges/badge-page-model';
 import { formatPhpRounded } from '@/lib/php';
 import {
   COULDNT_LOAD,
@@ -106,7 +107,7 @@ export type GrowthView = {
   demand: { show: boolean; unread: boolean; rows: Row[] | null; months: Row[] | null };
   /** `unread` — the stats row was refused: the stars say so instead of "Your first review fills these". */
   rep: { line: string; unread: boolean; rating: number | null; count: number; rows: Row[] | null; dist: number[] | null; monthly: number[] | null };
-  badgeRing: { have: number; goal: number; goalWord: string } | null;
+  badgeRing: { have: number; goal: number; goalWord: string; title: string } | null;
   health: {
     unread: boolean;
     composite: number | null;
@@ -120,6 +121,8 @@ export type GrowthView = {
     unread: boolean;
     when: string;
     positioned: { own: string; low: string; med: string; high: string; at: number | null; word: string } | null;
+    /** Why `positioned` is empty (final check B5-20): only `no_own_price` may ask for a starting price. */
+    emptyWhy: 'no_own_price' | 'no_data' | null;
   };
   compare: { line: string };
   /**
@@ -190,7 +193,8 @@ export type GrowthInputs = {
   ratingAvg: number | null;
   ratingCount: number;
   reputation: ReputationAnalytics | null;
-  badges: { verified: boolean; completedEvents: number | null; earned: number | null; earnedName: string | null; next: number | null; nextName: string | null } | null;
+  /** 🏅 The Completed bookings badge's own goal (`badgeGoal`, lib/shop-badge-shelf.ts) — the same words the Shop shelf says. */
+  badges: { verified: boolean; completedEvents: number | null; earnedWord: string | null; next: number | null; nextWord: string | null } | null;
   health: VendorHealthComposite;
   healthUnread: boolean;
   bench: FunnelBenchmark | null;
@@ -338,13 +342,19 @@ export function buildGrowthView(inp: GrowthInputs): GrowthView {
   const repRows: Row[] | null =
     cov && cov.totalReviews > 0
       ? [
-          { title: 'Overall rating', line: `Across ${formatCount(cov.totalReviews)} ${plural(cov.totalReviews, 'review', 'reviews')}`, strong: cov.avgRating === null ? '—' : `${cov.avgRating.toFixed(1)}★` },
+          // ⭐ The shop's one rating (`lib/shop-rating.ts`, L6 · S2): the trusted figure couples are shown, never this
+          // card's own average of every review (a second rating beside the card's own "4.7 ★").
+          {
+            title: 'Overall rating',
+            line: inp.rating === COULDNT_LOAD ? COULDNT_LOAD : inp.ratingAvg !== null && inp.ratingCount > 0 ? `Across ${formatCount(inp.ratingCount)} ${plural(inp.ratingCount, 'review', 'reviews')} booked through Setnayan` : 'No reviews booked through Setnayan yet',
+            strong: inp.ratingAvg !== null && inp.ratingCount > 0 ? `${inp.ratingAvg.toFixed(1)}★` : '—',
+          },
           { title: 'Reply to reviews', line: `${formatCount(cov.repliedCount)}/${formatCount(cov.totalReviews)} reviews answered`, strong: cov.coveragePct === null ? '—' : `${Math.round(cov.coveragePct)}%` },
           { title: 'Time to reply', line: 'From review posted to your reply', strong: cov.avgReplyHours === null ? '—' : `${(cov.avgReplyHours / 24).toFixed(1)}d` },
         ]
       : null;
   const b = inp.badges;
-  const milestoneWord = b && b.earned ? `${formatCount(b.earned)} events${b.earnedName ? ` ${b.earnedName}` : ''}` : null;
+  const milestoneWord = b ? b.earnedWord : null;
 
   // §6 compare
   const h = inp.health;
@@ -393,7 +403,7 @@ export function buildGrowthView(inp: GrowthInputs): GrowthView {
       dist: cov && cov.totalReviews > 0 ? [cov.distribution.five, cov.distribution.four, cov.distribution.three, cov.distribution.two, cov.distribution.one] : null,
       monthly: rep && cov && cov.totalReviews > 0 ? rep.monthly.map((x) => x.count) : null,
     },
-    badgeRing: b && b.completedEvents !== null && b.next !== null ? { have: b.completedEvents, goal: b.next, goalWord: `${formatCount(b.next)} events${b.nextName ? ` · ${b.nextName}` : ''}` } : null,
+    badgeRing: b && b.completedEvents !== null && b.next !== null && b.nextWord ? { have: b.completedEvents, goal: b.next, goalWord: b.nextWord, title: `${formatCount(b.completedEvents)} of ${formatCount(b.next)} ${BADGE_WORDS.completed_bookings.unit(b.next)}` } : null,
     health: {
       unread: inp.healthUnread,
       composite: h.composite,
@@ -407,6 +417,7 @@ export function buildGrowthView(inp: GrowthInputs): GrowthView {
       unread: Boolean(p && p.status === 'unreadable'),
       when: `${inp.category ?? 'your category'} · ${inp.regionLabel ?? 'your region'}`,
       positioned,
+      emptyWhy: p && p.status === 'no_own_price' ? 'no_own_price' : p && p.status === 'no_data' ? 'no_data' : null,
     },
     compare: {
       line: compareLine(

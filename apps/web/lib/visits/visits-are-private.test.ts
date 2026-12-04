@@ -158,7 +158,8 @@ test('the one write carries no IP, no user-agent, no cookie, no URL and no slug 
   assert.equal(bodies.length, 1, 'positive control: exactly one write was made');
   assert.match(urls[0]!, /\/rest\/v1\/rpc\/record_site_visit$/);
   const body = JSON.parse(bodies[0]!) as Record<string, unknown>;
-  assert.deepEqual(Object.keys(body).sort(), ['p_country', 'p_device', 'p_key', 'p_path', 'p_signed_in', 'p_source', 'p_utm_source']);
+  assert.deepEqual(Object.keys(body).sort(), ['p_ad', 'p_country', 'p_device', 'p_key', 'p_path', 'p_signed_in', 'p_source', 'p_utm_source']);
+  assert.equal(body.p_ad, '', 'no utm_campaign and no first-touch cookie → no ad (the ad word is our own campaign code, never a person)');
   assert.equal(body.p_path, '/v/[slug]', 'the shop’s name must become its template');
   assert.equal(body.p_source, 'facebook.com', 'a referrer is stored as its domain only');
   assert.equal(body.p_utm_source, 'fb');

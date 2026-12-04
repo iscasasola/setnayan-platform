@@ -154,16 +154,15 @@ test("3 · a row's own booking is listed before a covered one", () => {
 
 const read = (rel: string) => stripComments(readFileSync(join(WEB, rel), 'utf8'));
 
-test('the Find row derives its names through lockedNamesOf', () => {
-  const src = read('app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx');
-  assert.match(src, /const lockedNames = lockedNamesOf\(t\.vendors\);/);
-  assert.doesNotMatch(src, /status === 'locked'\)\.map\(\(v\) => v\.name\)/, 'a locked-name list built by hand');
-});
+// Owner 3 Dec: retire the old bench — the Find category row that drew `lockedNamesOf` is gone (the approved Find is a
+// card grid and My list draws no covered row), so that wiring test is retired. Build still names covered rows through
+// `coveredRowName` (above).
 
-test('the Build line prints shownName, and the page hands includedWith to buildLinesOf', () => {
-  const body = read('app/dashboard/[eventId]/vendors/_components/build-body.tsx');
-  assert.match(body, /\{line\.booked\.shownName\}/);
-  assert.doesNotMatch(body, /line\.(booked|pick)\.name\b/, 'a Build line prints the bare name');
+test('a set row names a covered category through coveredRowName, and the page hands includedWith to buildLinesOf', () => {
+  // 3 Dec 2026 (PR 2): the Build line left with the Build tab; a set's rows (Sets ▾, Compare sets) are `buildCardOf`'s.
+  const build = read('lib/suppliers-build.ts');
+  assert.match(build, /shownName: coveredRowName\(v\.name, v\.includedWith\)/);
+  assert.match(build, /full: coveredRowName\(via\.vendorName\.trim\(\), c\.covered\.from\)/, 'a covered set row prints the bare name');
   const page = read('app/dashboard/[eventId]/vendors/page.tsx');
   const call = page.slice(page.indexOf('return buildLinesOf({'));
   assert.ok(call.length > 0, 'buildLinesOf is not called on the page any more — re-aim this guard');

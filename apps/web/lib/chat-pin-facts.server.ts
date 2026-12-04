@@ -18,6 +18,7 @@ import { resolveBudgetVisibility } from './budget-visibility';
 import { buildPinFacts, type PinFactInputs } from './chat-pin-facts';
 import type { PinFact } from './chat-pins';
 import { manilaTodayIsoFor } from './quote-valid-until';
+import { isQuoteLapsed } from './vendor-proposals';
 import { callTimeIsSet } from './supplier-own-times';
 import { logQueryError } from './supabase/error-detect';
 import { scheduleChangePinned } from './schedule-hand-in-hand';
@@ -81,9 +82,8 @@ export async function readChatPinFacts(
       updated_at: string | null;
     } | null;
     if (!row) return null;
-    const lapsed =
-      (row.status === 'sent' || row.status === 'viewed') && row.valid_until && !row.valid_until_legacy && row.valid_until < todayPh;
-    if (lapsed) {
+    // ⏳ The one lapse rule (`isQuoteLapsed`, N9) — the Quotes panel asks the same.
+    if (isQuoteLapsed(row, todayPh)) {
       const { error } = await supabase.rpc('expire_lapsed_quotes', {
         p_event_id: args.eventId,
         p_vendor_profile_id: args.vendorProfileId,

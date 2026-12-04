@@ -54,7 +54,7 @@ export function OffSeasonBadge() {
   return (
     <span
       title="This supplier is running a live off-peak discount on one of their services right now."
-      className="inline-flex items-center gap-1 rounded-full border border-sky-300/60 bg-sky-50 px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.15em] text-sky-800"
+      className="inline-flex items-center gap-1 rounded-full border border-info-300/60 bg-info-50 px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.15em] text-info-800"
     >
       <Snowflake className="h-3 w-3" strokeWidth={2} aria-hidden />
       Off-season savings

@@ -21,6 +21,7 @@
  * 🔒 lib/paper-recognised.test.ts
  */
 import type { ModelPaperRead } from '@/lib/verification-paper-read';
+import { judgeOwnerId } from '@/lib/owner-id';
 
 /** Words that mark a paper as a test, sample or cancelled copy. Whole words only ("Contest" is not "test"). */
 const TEST_MARKER = new RegExp(
@@ -73,13 +74,26 @@ export function testMarkerOn(model: ModelPaperRead): string | null {
     model.address,
     model.readAs,
     model.tin,
+    model.idNumber ?? null,
   ];
   for (const t of texts) {
     if (!t) continue;
     const hit = TEST_MARKER.exec(t.replace(STANDARD_NOTICES, ' '));
     if (hit) return hit[0];
   }
-  for (const n of [model.registrationNumber, model.tin]) if (placeholderNumber(n)) return n!;
+  for (const n of [model.registrationNumber, model.tin, model.idNumber ?? null]) if (placeholderNumber(n)) return n!;
+  return null;
+}
+
+/**
+ * The permit's year when the reader saw one in its title ("Business Permit 2026", "valid for the year 2026") — from
+ * the reader's own `read_as` sentence only. Never from the permit NUMBER: "2026-0042" is a serial, not a validity.
+ */
+export function permitYear(m: ModelPaperRead): string | null {
+  for (const t of [m.readAs]) {
+    const hit = /\b(20\d{2})\b/.exec(t ?? '');
+    if (hit) return hit[1]!;
+  }
   return null;
 }
 
@@ -107,8 +121,12 @@ export const REQUIRED_LINES: Record<'dti' | 'sec' | 'bir' | 'lgu', readonly Line
     address,
     { label: 'the RDO code', has: (m) => Boolean(m.rdo) },
   ],
-  // Mayor's / Business Permit: grantee, permit number, the city, the address, valid-until.
-  lgu: [name, num('the permit number'), { label: 'the city or municipality', has: (m) => Boolean(m.city) }, address, validUntil],
+  // Mayor's / Business Permit — 🏙 FORMAT-AGNOSTIC (owner 2 Dec 2026: "each city has a different mayors permit").
+  // Only what EVERY city's and municipality's permit prints is required: the business name and the year (or a
+  // valid-until date). The owner's name, the permit number, the address and the barangay are printed on some layouts
+  // and not others, so they are read when present and NEVER a reason to hold the permit. The issuer rule below still
+  // asks that a city or municipality (or its office) issued it.
+  lgu: [name, { label: 'the year or the valid-until date', has: (m) => Boolean(m.expirationDate) || permitYear(m) !== null }],
 };
 
 /** The lines this paper type always prints that were NOT read. */
@@ -123,7 +141,11 @@ const ISSUER: Record<'dti' | 'sec' | 'bir' | 'lgu', RegExp> = {
   dti: /\bdepartment of trade and industry\b|\bdti\b/,
   sec: /\bsecurities and exchange commission\b|\bsec\b/,
   bir: /\bbureau of internal revenue\b|\bbir\b/,
-  lgu: /\b(?:mayor|mayors|city government|municipal government|government of the (?:city|municipality)|city of [a-z]+|municipality of [a-z]+|business permits? and licens\w*|bplo|bpld|bplod|local government unit|lgu)\b/,
+  // 🏙 Any city or municipality, or its office, however it is worded (owner 2 Dec 2026: "each city has a different
+  // mayors permit"): Office of the City / Municipal Mayor, the BPLO / BPLD / Business Permits and Licensing Office,
+  // "City of X", "Municipality of X", "Republic of the Philippines · Province of …", or the Filipino "Pamahalaang
+  // Lungsod / Bayan ng …".
+  lgu: /\b(?:mayor|mayors|city government|municipal(?:ity)?|government of the (?:city|municipality)|city of [a-z]+|municipality of [a-z]+|province of [a-z]+|business permits? (?:and|&)? ?licens\w*|business permits? (?:office|division|department|section)|bureau of permits|bplo|bpld|bplod|bplo?s|local government unit|lgu|pamahalaang (?:lungsod|bayan|panlungsod)|lungsod ng [a-z]+|bayan ng [a-z]+)\b/,
 };
 
 /** Words that make an issuer a private body, whatever else it says ("DTI Printing Services Inc."). */
@@ -147,7 +169,10 @@ export function issuerIsGovernmentFor(model: ModelPaperRead): boolean {
   if (r !== 'dti' && r !== 'sec' && r !== 'bir' && r !== 'lgu') return false;
   if (!model.issuer) return false;
   const f = foldIssuer(model.issuer);
-  if (PRIVATE_BODY.test(f)) return false;
+  // A city's own licensing office can call itself a "…Licensing Services" or "…Business Permits Division" — those
+  // words are the government office's own name, never a private body's, so they are set aside before the test.
+  const g = r === 'lgu' ? f.replace(/\bbusiness permits? (?:and )?licens\w*(?: (?:office|services?|division|department|section|unit))?\b/g, ' ') : f;
+  if (PRIVATE_BODY.test(g)) return false;
   return ISSUER[r].test(f);
 }
 
@@ -159,6 +184,20 @@ const ISSUER_NAME: Record<'dti' | 'sec' | 'bir' | 'lgu', string> = {
 };
 
 /**
+ * 🏘 A BARANGAY CLEARANCE IS NOT A MAYOR'S PERMIT (owner 2 Dec 2026, "Business permit cannot be detected"). Suppliers
+ * often photograph the Barangay Business Clearance — issued first, by the barangay — for the permit. The reader is
+ * told to class it `other` (`PAPER_READ_PROMPT`); the intake refuses it with that message (`mergeIntake`); this spots it from the reader's own words so the supplier is told
+ * which paper to send instead, rather than a bare "not one of the three papers". A paper that ALSO calls itself a
+ * Mayor's / Business Permit is not caught here.
+ */
+export function isBarangayClearance(model: ModelPaperRead | null): boolean {
+  if (!model) return false;
+  const said = [model.readAs, model.issuer, ...(model.markings ?? [])].filter(Boolean).join(' · ');
+  if (!/\bbarangay\b[^.·]{0,40}\b(?:clearance|certification|certificate)\b/i.test(said)) return false;
+  return !/\b(?:mayor'?s|mayor’s|business)\s+permit\b|\bpermit to operate\b/i.test(said);
+}
+
+/**
  * null = RECOGNISED. Otherwise one plain sentence saying why a person checks this paper instead.
  * Order: a test marker first (it outranks everything), then the paper type, the issuer, the missing lines.
  */
@@ -166,7 +205,9 @@ export function notRecognisedBecause(model: ModelPaperRead): string | null {
   const marker = testMarkerOn(model);
   if (marker) return `it is marked as a test or sample ("${marker.slice(0, 40)}")`;
   const r = model.registry;
-  if (r !== 'dti' && r !== 'sec' && r !== 'bir' && r !== 'lgu') return 'it is not one of the three papers';
+  if (r === 'id') return idNotRecognisedBecause(model);
+  if (r !== 'dti' && r !== 'sec' && r !== 'bir' && r !== 'lgu') return 'it is not one of the papers we need';
+  if (r === 'lgu' && isBarangayClearance(model)) return 'it is a barangay clearance, not the Mayor’s / Business Permit';
   if (!issuerIsGovernmentFor(model)) {
     return model.issuer
       ? `it was not issued by ${ISSUER_NAME[r]} ("${model.issuer.slice(0, 80)}")`
@@ -174,6 +215,37 @@ export function notRecognisedBecause(model: ModelPaperRead): string | null {
   }
   const missing = missingRequiredLines(model);
   if (missing.length > 0) return `it is missing ${missing.join(', ')}`;
+  return null;
+}
+
+/**
+ * 🪪 THE OWNER'S ID (owner 2 Dec 2026: "the national ID, Driver's license and passport has a specific look so you can
+ * identify if it is not that ID"). Recognised only when it is one of the three, its number has that ID's shape (a
+ * passport's machine lines add up), its holder's name was read, and — for the two Philippine cards — the issuer is
+ * the office that issues that card. Expiry is judged by the intake (it needs today); `lib/owner-id.ts` holds the rules.
+ */
+const ID_ISSUER: Record<'philsys' | 'drivers_license', RegExp> = {
+  philsys: /\bphilippine statistics authority\b|\bpsa\b|\bphilsys\b|\bphilippine identification\b/,
+  drivers_license: /\bland transportation office\b|\blto\b/,
+};
+
+function idNotRecognisedBecause(model: ModelPaperRead): string | null {
+  const v = judgeOwnerId(
+    { idType: model.idType ?? null, idNumber: model.idNumber ?? null, ownerName: model.ownerName, expirationDate: model.expirationDate, mrz: model.mrz ?? [] },
+    '0000-01-01',
+  );
+  if (v.kind === 'not_allowed') return 'it is not a National ID, Driver’s License or Passport';
+  if (v.kind === 'person') return v.why;
+  if (v.kind === 'expired') return null; // the intake refuses an ended ID before this is asked
+  if (!model.ownerName) return 'the holder’s name was not read on it';
+  if (v.idKind !== 'passport') {
+    const said = foldIssuer([model.issuer, model.readAs].filter(Boolean).join(' '));
+    if (!ID_ISSUER[v.idKind].test(said)) {
+      return v.idKind === 'philsys'
+        ? 'it does not show the Philippine Statistics Authority as its issuer'
+        : 'it does not show the Land Transportation Office as its issuer';
+    }
+  }
   return null;
 }
 

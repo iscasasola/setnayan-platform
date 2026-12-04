@@ -914,6 +914,10 @@ export function usePartEdits({ stage, picked, frame, line = null, name, lineAdd 
   const vw = typeof window === 'undefined' ? 375 : window.innerWidth;
   const at = (x: number, y: number) => ({ left: Math.max(0, Math.min(vw - 44, x - 22)), top: y - 22 });
   const tapAt = (x: number, y: number, h: number) => ({ ...at(x, y), top: y - h / 2, height: h, minHeight: 0 });
+  /* ＋ AT THE EDGE'S RIGHT END, NOT ITS MIDDLE (owner screenshot 2 Dec 2026, #76: "the + handles on the Event title box
+     overlap the text"): a part's words are centred, and a tight gap puts the frame's edge on them — so ＋ stands near
+     the right corner, clear of centred words and of the name tag on the left. */
+  const addX = box ? box.left + box.width - 34 : 0;
   const node = createPortal(
     <>
       {framed && box ? (
@@ -961,12 +965,12 @@ export function usePartEdits({ stage, picked, frame, line = null, name, lineAdd 
               /* The same ＋, on a LINE of a reply page: it adds a line (the stage's own sheet), never a scene. */
               <>
                 {lineAdd.above ? (
-                  <button type="button" aria-label={`Add above ${line?.name ?? name ?? label}`} data-part-add="above" onClick={() => lineAdd.onAdd('above')} className={EDGE_BTN} style={{ ...tapAt(box.left + box.width / 2, fr!.top, fe!.tapAbove), visibility: onEdge(fr!.top) ? undefined : 'hidden' }}>
+                  <button type="button" aria-label={`Add above ${line?.name ?? name ?? label}`} data-part-add="above" onClick={() => lineAdd.onAdd('above')} className={EDGE_BTN} style={{ ...tapAt(addX, fr!.top, fe!.tapAbove), visibility: onEdge(fr!.top) ? undefined : 'hidden' }}>
                     <span className={ADD_FACE}>+</span>
                   </button>
                 ) : null}
                 {lineAdd.below && onEdge(fr!.top + fr!.height) ? (
-                  <button type="button" aria-label={`Add below ${line?.name ?? name ?? label}`} data-part-add="below" onClick={() => lineAdd.onAdd('below')} className={EDGE_BTN} style={tapAt(box.left + box.width / 2, fr!.top + fr!.height, fe!.tapBelow)}>
+                  <button type="button" aria-label={`Add below ${line?.name ?? name ?? label}`} data-part-add="below" onClick={() => lineAdd.onAdd('below')} className={EDGE_BTN} style={tapAt(addX, fr!.top + fr!.height, fe!.tapBelow)}>
                     <span className={ADD_FACE}>+</span>
                   </button>
                 ) : null}
@@ -975,12 +979,12 @@ export function usePartEdits({ stage, picked, frame, line = null, name, lineAdd 
           ) : (
             <>
               {edgesOf.addAbove ? (
-                <button type="button" aria-label={`Add above ${label}`} data-part-add="above" aria-busy={working === 'add' || undefined} onClick={() => askAdd('above')} className={EDGE_BTN} style={{ ...tapAt(box.left + box.width / 2, fr!.top, fe!.tapAbove), visibility: onEdge(fr!.top) ? undefined : 'hidden' }}>
+                <button type="button" aria-label={`Add above ${label}`} data-part-add="above" aria-busy={working === 'add' || undefined} onClick={() => askAdd('above')} className={EDGE_BTN} style={{ ...tapAt(addX, fr!.top, fe!.tapAbove), visibility: onEdge(fr!.top) ? undefined : 'hidden' }}>
                   <span className={ADD_FACE}>+</span>
                 </button>
               ) : null}
               {edgesOf.addBelow && onEdge(fr!.top + fr!.height) ? (
-                <button type="button" aria-label={`Add below ${label}`} data-part-add="below" aria-busy={working === 'add' || undefined} onClick={() => askAdd('below')} className={EDGE_BTN} style={tapAt(box.left + box.width / 2, fr!.top + fr!.height, fe!.tapBelow)}>
+                <button type="button" aria-label={`Add below ${label}`} data-part-add="below" aria-busy={working === 'add' || undefined} onClick={() => askAdd('below')} className={EDGE_BTN} style={tapAt(addX, fr!.top + fr!.height, fe!.tapBelow)}>
                   <span className={ADD_FACE}>+</span>
                 </button>
               ) : null}

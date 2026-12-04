@@ -20,6 +20,11 @@
  * SABOTAGE (seen red, 2026-11-01): keep only `now[0]` in `homeScheduleFrom` (1 red) · drop the `oweTimes` door (2 red) ·
  * read `pickTriggerNowNext` in place of the chapters / unhook `readHomeSchedule` from the page (3 red) · draw the
  * Schedule after the glance row (4 red).
+ *
+ * RE-AIMED 1 Dec 2026 (owner, *"Approve it"* on the simpler event dashboard — drawing
+ * `prototypes/event_dashboard_simpler_2026-12-01/` T2 "Removes (the whole board below the list)"): the part this guard
+ * holds LEFT Today; it is not deleted (the Hub's Tools and the tabs mount the parts), so the guard draws it where it is
+ * mounted — `drawBoard` — with the same assertions. Today draws none of it (`home-upper-opens-lower-grows.test.ts` 0).
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -32,7 +37,7 @@ import type { TaskRow } from '@/lib/schedule-chapters';
 import { plannedInstant } from '@/lib/run-of-show';
 import { fixtureControl } from '@/lib/home-control-fixture';
 import { homeControlTiles } from './_components/home-control-faces';
-import { drawHome, loadHome, slice } from './home-render.harness';
+import { drawBoard, loadHome, slice } from './home-render.harness';
 
 test.before(loadHome);
 
@@ -126,7 +131,9 @@ test('3 · Home reads the widget through the chapters, in its one round, and han
   assert.match(server, /return homeScheduleFrom\(/, 'the read does not build through homeScheduleFrom');
   assert.match(read('lib/home-schedule.ts'), /const chapters = chaptersFromBlocks\(i\.blocks\);/, 'the facts are not built from the chapters');
   assert.doesNotMatch(read('lib/home-schedule.ts'), /pickTriggerNowNext/, 'the widget reads ONE current block');
-  const page = read('app/dashboard/[eventId]/page.tsx');
+  // Read and composed by the event's one Today reader (`lib/event-today-read.server.ts`); the page awaits it in its one wait (`todayReads.all`).
+  const page = read('lib/event-today-read.server.ts');
+  assert.match(read('app/dashboard/[eventId]/page.tsx'), /todayReads\.all,/, 'the Today reads are not in the page’s one wait');
   assert.match(page, /const homeScheduleRead = startAhead\(/, 'the schedule read is not started with the rest');
   assert.match(page, /homeScheduleRead,\s*\]\);/, 'the schedule read is not in the one wait');
   assert.match(page, /schedule:\s*homeSchedule && homeSchedule !== 'unread'/, 'the page does not hand the read to the control row');
@@ -134,7 +141,7 @@ test('3 · Home reads the widget through the chapters, in its one round, and han
 
 test('4 · rendered: the Schedule closes the middle column, its faces from the chapters, its doors under them', () => {
   const f = homeScheduleFrom({ blocks: DAY, tasks: [], openRequests: 2, bookedVendorIds: ['v-silent'], nowMs: at('2026-12-12T09:45'), tz: TZ, today: '2026-12-12' });
-  const html = drawHome({ control: fixtureControl('e1', { schedule: { ...f, pro: false } }) });
+  const html = drawBoard({ control: fixtureControl('e1', { schedule: { ...f, pro: false } }) });
   // 🌐 23 Nov 2026 (owner, v5 drawing in the website look): the phone's tiles are retired; the board's middle column is
   // the one copy at every width — Guests · Budget · Schedule (the drawing's order), and the Schedule is its ONE tile.
   const middle = slice(html, 'data-home-board="middle"', ['data-home-board="right"']);

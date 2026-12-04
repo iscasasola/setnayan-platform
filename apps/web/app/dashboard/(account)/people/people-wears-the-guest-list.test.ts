@@ -157,7 +157,8 @@ const CAPABILITIES: Array<[string, string, RegExp]> = [
   ['Your connection tree as the last section', PAGE, /key: 'tree' as const, label: 'Your connection tree'[\s\S]{0,120}<ConnectionTreeSection userId=\{user\.id\} bare \/>/],
   ['Your story', PAGE, /<YourStorySection \/>/],
   // 📌 Since 2026-10-28 the Groups view makes a group from its pinned row (＋ New) — a MOVE, not a loss.
-  ['Groups · New group', code('_components/people-pinned-row.tsx'), /href: '\/dashboard\/samahan\/new'/],
+  // 🔁 2 Dec 2026 (MY HOME SIMPLER, drawing frame 7): New group moved into the top's ⚙ with Invite and Loved ones — a MOVE.
+  ['Groups · New group', code('_components/people-pinned-row.tsx'), /label="New group" href="\/dashboard\/samahan\/new"/],
   ['Following / Followers lists', PAGE, /<FollowListView[\s\S]{0,200}picker=\{picker\}/],
   // The spotlight replaced the switched-off carousel (2026-10-22, help-sync) — still a first-visit tour on the page.
   ['The first-visit tour', PAGE, /<Spotlight tourKey="customer_people_v3"/],

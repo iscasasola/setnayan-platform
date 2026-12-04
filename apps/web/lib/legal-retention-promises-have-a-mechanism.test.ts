@@ -206,6 +206,8 @@ const PROMISES: readonly Promise_[] = [
   // ── /privacy · Deep Search ──
   { page: 'privacy', quote: 'delete it on a rolling 180-day basis', m: { kind: 'job', job: 'vendor-dossier-retention', where: { file: 'lib/vendor-dossier-retention.ts', has: /runClaimedJob\(\s*'vendor-dossier-retention'/ } } },
   { page: 'privacy', quote: 'the same rolling 180-day deletion described above', m: { kind: 'job', job: 'vendor-dossier-retention', where: { file: 'lib/vendor-dossier-retention.ts', has: /DOSSIER_RETENTION_DAYS/ } } },
+  // ── /privacy · the supplier owner's ID (owner 2 Dec 2026) ──
+  { page: 'privacy', quote: 'its file is deleted 90 days after we decide', m: { kind: 'job', job: 'vendor-identity-retention', where: { file: 'lib/vendor-identity-retention-core.ts', has: /'government_id',/ } } },
   // ── /privacy · anti-fraud, public summary ──
   { page: 'privacy', quote: 'no data is deleted, and one review by our team reverses it', m: { kind: 'kept', why: 'An auto-hide is reversible and deletes nothing.' } },
   { page: 'privacy', quote: 'Permanent action (removing a supplier’s reviews', m: { kind: 'human', where: { file: 'app/admin/fraud/actions.ts', has: /pending a second admin/ } } },
@@ -213,7 +215,7 @@ const PROMISES: readonly Promise_[] = [
   { page: 'privacy', quote: 'removes the page from the index immediately', m: { kind: 'code', where: { file: 'app/dashboard/[eventId]/website/privacy/actions.ts', has: /export async function updateLandingPageVisibility\b/ } } },
   // ── /privacy · THE RETENTION SCHEDULE (every line is a promise) ──
   { page: 'privacy', quote: 'the full-resolution originals are kept until 3 months after the event’s last day', m: { kind: 'job', job: 'papic-fullres-drop', where: { file: 'lib/papic-fullres-drop.ts', has: /runClaimedJob\(\s*'papic-fullres-drop'/ } } },
-  { page: 'privacy', quote: 'That compressed copy of your Memories stays online, free, for life', m: { kind: 'kept', why: 'No job deletes the compressed copy (retention-copy-is-true.test.ts).' } },
+  { page: 'privacy', quote: 'That compressed copy of your Memories stays online for life', m: { kind: 'kept', why: 'No job deletes the compressed copy (retention-copy-is-true.test.ts).' } },
   { page: 'privacy', quote: 'If you connect Google Drive, every original is also saved', m: { kind: 'kept', why: 'The Drive copy is the couple’s; we never delete it.' } },
   { page: 'privacy', quote: 'Face-recognition data — for the one event only', m: { kind: 'kept', why: 'Heading of the face line; its clocks are the next rows.' } },
   { page: 'privacy', quote: 'You can end it sooner at any time', m: { kind: 'code', where: { file: 'app/[slug]/actions.ts', has: /eraseGuestFaceData/ } } },
@@ -232,7 +234,7 @@ const PROMISES: readonly Promise_[] = [
   { page: 'privacy', quote: 'We run no deletion of our own for them', m: { kind: 'kept', why: 'True by absence; see the Sentry row.' } },
   { page: 'privacy', quote: 'The fraud-prevention device identifier — kept, and not deleted', m: { kind: 'kept', why: 'See the device rows above.' } },
   { page: 'privacy', quote: 'Nothing deletes it on a timer yet.', m: { kind: 'kept', why: 'See the device rows above.' } },
-  { page: 'privacy', quote: 'Gift records (Pabuya) — until the event is deleted', m: { kind: 'code', where: GIFTS_CASCADE } },
+  { page: 'privacy', quote: 'Gift records (E-Gifts) — until the event is deleted', m: { kind: 'code', where: GIFTS_CASCADE } },
   { page: 'privacy', quote: 'Daily visit codes — deleted the next day', m: { kind: 'code', where: VISITS_SQL } },
   { page: 'privacy', quote: 'our database provider keeps a daily backup for N days', m: { kind: 'vendor', who: 'Supabase daily physical backups, 7-day retention (owner screenshot 2026-10-23, Breach Policy § 3.1).' } },
   { page: 'privacy', quote: 'Something deleted from Setnayan can stay in a backup until that backup ages out', m: { kind: 'vendor', who: 'Supabase backup retention, as above.' } },
@@ -244,10 +246,8 @@ const PROMISES: readonly Promise_[] = [
   // ── /privacy · your rights ──
   { page: 'privacy', quote: 'your personal details are blanked out straight away — except records', m: { kind: 'code', where: ERASURE } },
   { page: 'privacy', quote: 'One thing is not yet automatic: the copy of your Google or Apple sign-in details', m: { kind: 'human', where: { file: 'lib/erasure/coverage-guardrail.test.ts', has: /'auth\.identities':/ } } },
-  // ── /privacy · TikTok, YouTube, Drive ──
-  { page: 'privacy', quote: 'Grants are kept until you revoke them — from your Setnayan profile or from TikTok', m: { kind: 'code', where: { file: 'app/dashboard/[eventId]/studio/patiktok/actions.ts', has: /revoked_at/ } } },
+  // ── /privacy · YouTube, Drive ── (the TikTok rows left 2026-11-27: L9 P7 retired the Patiktok section to one past-tense paragraph)
   { page: 'privacy', quote: 'We do not delete connections on a timer', m: { kind: 'kept', why: 'True by absence — no job deletes OAuth grants; disconnect erases the keys (rows above and below).' } },
-  { page: 'privacy', quote: 'Setnayan cannot delete posts on your behalf', m: { kind: 'kept', why: 'Restraint — we hold no delete scope on TikTok.' } },
   { page: 'privacy', quote: 'Until you disconnect it, until you delete your Setnayan account', m: { kind: 'code', where: { file: 'app/api/oauth/youtube/disconnect/route.ts', has: /revoked_at/ } } },
   { page: 'privacy', quote: 'We keep the connection alive in the background', m: { kind: 'kept', why: 'Refresh only (oauth-refresh); no deletion.' } },
   { page: 'privacy', quote: 'We do not currently delete the connection on an automatic timer', m: { kind: 'kept', why: 'True by absence — no job deletes OAuth grants.' } },

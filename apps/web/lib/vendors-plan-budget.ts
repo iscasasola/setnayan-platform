@@ -60,6 +60,7 @@ import {
   type DependencyState,
   type DependencyNodeId,
 } from '@/lib/dependency-graph';
+import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 
 // ── Category timeline · START window + LOCK-BY floor ─────────────────────
 // Two numbers per plan group, both in days-before-the-wedding, from the
@@ -171,12 +172,7 @@ export function usuallyBookedAheadLine(groupId: PlanGroupId): string {
 }
 
 // Locked statuses = a pick the couple has committed to (drives "Chosen").
-const LOCKED_STATUSES = new Set([
-  'contracted',
-  'deposit_paid',
-  'delivered',
-  'complete',
-]);
+const LOCKED_STATUSES = new Set<string>(BOOKED_EVENT_VENDOR_STATUSES);
 
 /**
  * PR-H adds `'awaiting'` — the couple has ASKED and nobody has answered.

@@ -121,10 +121,10 @@ function barMounts(entry: string[]): Count {
 // from the real rule.
 const TABS = accountBarItems(accountBarTabs({ discoverOpen: true }));
 
-test('the sweep reads the real bar: two tabs, two addresses', () => {
+test('the sweep reads the real bar: four tabs (MY HOME SIMPLER, 2 Dec 2026)', () => {
   assert.deepEqual(
     TABS.map((t) => t.key),
-    ['home', 'discover'],
+    ['home', 'people', 'memories', 'discover'],
   );
 });
 

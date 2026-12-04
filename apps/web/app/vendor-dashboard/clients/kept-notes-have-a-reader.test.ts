@@ -54,17 +54,18 @@ test('it renders them, and from a LIVE branch', () => {
     below went red. A guard that matches markup it cannot prove is reachable is
     the "file-level count" trap this repo keeps paying for.
   */
+  /*
+    🔁 RE-AIMED (five tabs, owner 1 Dec 2026; brief "the Kept notes fold (Show › Notes kept)"): the fold left the foot
+    of Customers for the Show and sort panel `notes`. The branch is now one chain — refused → says so; measured and
+    non-empty → the fold; measured and empty → "No notes kept". Anchored the same way, from the condition to the map,
+    in one match, and the panel must be one the page actually offers.
+  */
   assert.match(
     SURFACE,
-    /keptNotesMeasured && keptNotes\.length > 0 \?[\s\S]{0,900}keptNotes\.map\(/,
+    /notes: !keptNotesMeasured \?[\s\S]{0,400}\) : keptNotes\.length > 0 \?\s*\(\s*<KeptNotesFold notes=\{keptNotes\.map\(/,
     'the list must be rendered FROM the measured-and-non-empty branch, not merely present',
   );
-  // …and the branch hands them to the fold that draws them — not to anything else…
-  assert.match(
-    SURFACE,
-    /keptNotesMeasured && keptNotes\.length > 0 \?\s*\(\s*<KeptNotesFold notes=\{keptNotes\.map\(/,
-    'the measured, non-empty branch no longer hands the notes to the Kept notes fold',
-  );
+  assert.match(SURFACE, /const panels: Record<string, ReactNode> = \{ \.\.\.rosterPanels, \.\.\.showPanels \};/, 'the Notes kept panel is no longer one the page offers');
   // …and what that branch hands over is DRAWN: the fold maps every note it is given.
   assert.match(SURFACE, /export function KeptNotesFold[\s\S]{0,1200}notes\.map\(/, 'the fold does not draw the notes it is handed');
   assert.match(SURFACE, /Kept notes/, 'and the section must be named for a person reading it');
@@ -75,9 +76,10 @@ test('a REFUSED read is not rendered as "you wrote none"', () => {
   // degrades to an empty array and the section would silently claim the supplier
   // has no history. The section is hidden on failure instead.
   assert.match(SURFACE, /keptNotesError/, 'the error must be checked');
+  assert.match(SURFACE, /const keptNotesMeasured = !keptNotesError;/, 'measured must mean the read was not refused');
   assert.match(
     SURFACE,
-    /keptNotesMeasured && keptNotes\.length > 0/,
-    'and the section must require a MEASURED read, not just a non-empty array',
+    /notes: !keptNotesMeasured \? \(\s*<p role="status"[^>]*>\s*Couldn&rsquo;t read your kept notes/,
+    'and the section must require a MEASURED read — a refusal says so, never "No notes kept"',
   );
 });

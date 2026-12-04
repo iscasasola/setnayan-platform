@@ -8,6 +8,8 @@
  * a network round trip in the test.
  */
 
+import { BOOKED_EVENT_VENDOR_STATUSES } from './booked-status';
+
 /**
  * Order states that mean money has actually moved. A refund still moved money.
  *
@@ -89,13 +91,8 @@ export const CANCELLABLE_ORDER_STATUSES = [
   'awaiting_payment',
 ] as const;
 
-/** Supplier states that mean really booked, not merely being considered. */
-export const BOOKED_VENDOR_STATUSES = [
-  'contracted',
-  'deposit_paid',
-  'delivered',
-  'complete',
-] as const;
+/** Supplier states that mean really booked, not merely being considered — the one set (`lib/booked-status.ts`, C2). */
+export const BOOKED_VENDOR_STATUSES = BOOKED_EVENT_VENDOR_STATUSES;
 
 /**
  * May this event be self-deleted, given every trace of money against it?

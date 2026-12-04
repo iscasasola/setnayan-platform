@@ -37,6 +37,7 @@ const SUBMITTED: DocUploadMap = {
   dti_certificate: { r2_key: ref('dti'), uploaded_at: '2026-11-01T00:00:00Z' },
   bir_2303: { r2_key: ref('bir'), uploaded_at: '2026-11-01T00:00:00Z' },
   mayors_permit: { r2_key: ref('permit'), uploaded_at: '2026-11-01T00:00:00Z' },
+  government_id: { r2_key: ref('id'), uploaded_at: '2026-11-01T00:00:00Z' },
   portfolio_samples: [{ r2_key: 'r2://setnayan-media/vendors/v1/p1.jpg' }],
 } as DocUploadMap;
 const REASON = 'The BIR 2303 photo is cut off at the bottom — upload the whole page.';
@@ -78,6 +79,7 @@ test('the supplier sees the reason on that paper only — the others keep their 
       ['dti_certificate', 'uploaded', null],
       ['bir_2303', 'new_copy', REASON],
       ['mayors_permit', 'uploaded', null],
+      ['government_id', 'uploaded', null],
     ],
   );
   // …and in the next draft, seeded from it.
@@ -89,6 +91,7 @@ test('the supplier sees the reason on that paper only — the others keep their 
       ['dti_certificate', 'uploaded', null],
       ['bir_2303', 'new_copy', REASON],
       ['mayors_permit', 'uploaded', null],
+      ['government_id', 'uploaded', null],
     ],
   );
 });
@@ -102,7 +105,7 @@ test('the next draft keeps the papers that were not named — they are not re-up
   // The named paper carries its marker and NO file, so it is not complete and Submit waits for it alone.
   assert.equal((seed.bir_2303 as { r2_key?: string }).r2_key, undefined);
   assert.equal(requiredDocsComplete(seed), false);
-  assert.deepEqual(verificationSubmitMissing({ uploads: seed }), ['Upload your DTI/SEC, BIR 2303, and Business Permit']);
+  assert.deepEqual(verificationSubmitMissing({ uploads: seed }), ['Upload your DTI/SEC, BIR 2303, Business Permit and the owner’s ID']);
   // A new copy replaces the slot value (the shipped `buildSlotValue` writes a fresh object) — marker and reason go.
   const replaced = { ...seed, bir_2303: { r2_key: ref('bir-v2'), uploaded_at: AT } } as DocUploadMap;
   assert.equal(requiredDocsComplete(replaced), true);

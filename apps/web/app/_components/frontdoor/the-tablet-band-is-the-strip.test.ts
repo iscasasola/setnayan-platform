@@ -126,7 +126,7 @@ test('1 · only the designed trees opt into the 701 line', () => {
     );
   }
   // …and the account bar passes what it is told straight to the dock.
-  assert.match(read('app/dashboard/(launcher)/_components/account-bar-slot.tsx'), /<AccountBottomNav tabs=\{tabs\} boundary=\{boundary\} hasShop=\{hasShop\} \/>/);
+  assert.match(read('app/dashboard/(launcher)/_components/account-bar-slot.tsx'), /<AccountBottomNav tabs=\{tabs\} boundary=\{boundary\} hasShop=\{hasShop\} asking=\{asking\} labels=\{labels\} \/>/);
   assert.match(read('app/dashboard/(launcher)/_components/account-bottom-nav.tsx'), /<BottomDock boundary=\{boundary\}>/);
 });
 
@@ -191,7 +191,6 @@ test('5 · the five pages\' thumb docks take their desktop place from the same l
   }
   for (const rel of [
     'app/dashboard/[eventId]/vendors/_components/find-thumb-row.tsx',
-    'app/dashboard/[eventId]/vendors/_components/build-body.tsx',
     'app/dashboard/[eventId]/vendors/_components/build-cart.tsx',
     // The account tree took the line too (plan D5, 2026-11-13): People's / Memories' row and a group's chat row.
     'app/dashboard/(account)/_components/account-thumb-row.tsx',

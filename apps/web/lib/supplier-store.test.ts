@@ -99,6 +99,7 @@ const facts = (over: Partial<ToolFacts> = {}): ToolFacts => ({
   pending: new Set(),
   subscribed: true,
   prices: { cake_tool: 123, song_bank: 123, papic_challenge: 123, plan_3d: 123 },
+  makerPlan: true,
   picked: null,
   toolsOff: [],
   categoryLabels: [],
@@ -124,21 +125,28 @@ test('1b · free widgets open from Verified up — the day-of gate’s own rule 
   assert.match(gate, /!freeWidgetsOpen\(subscription, input\.verified\)/);
 });
 
-test('1 · four paid tools, one catalog SKU each, seeded by the migration; no price typed in code', () => {
-  assert.deepEqual([...PAID_STORE_TOOLS], ['cake_tool', 'song_bank', 'papic_challenge', 'plan_3d']);
+test('1 · five paid tools (the Attire Maker joined 27 Nov), one catalog SKU each, seeded by a migration; no price typed in code', () => {
+  assert.deepEqual([...PAID_STORE_TOOLS], ['cake_tool', 'attire_tool', 'song_bank', 'papic_challenge', 'plan_3d']);
   for (const k of PAID_STORE_TOOLS) assert.equal(toolOfSku(storeToolSku(k)), k);
   assert.equal(toolOfSku('vendor_tool_nope'), null);
   const mig = readdirSync(join(WEB, '../../supabase/migrations')).find((f) => f.endsWith('_supplier_store_tools_graphs_badges.sql'));
   assert.ok(mig, 'the Store migration is missing');
   const sql = readFileSync(join(WEB, '../../supabase/migrations', mig!), 'utf8');
-  for (const sku of STORE_TOOL_SKUS) assert.match(sql, new RegExp(`'${sku}'`), `${sku} is not seeded`);
+  // The Attire Maker's row is seeded by the gown maker's own migration, priced by copying the Cake Maker's row.
+  const gownMig = readdirSync(join(WEB, '../../supabase/migrations')).find((f) => f.endsWith('_gown_maker_shop_designs_and_fittings.sql'));
+  assert.ok(gownMig, 'the gown maker migration is missing');
+  // The makers' YEAR rows are seeded by the maker-subscriptions migration (owner 2026-12-01, e3d4af51).
+  const makerMig = readdirSync(join(WEB, '../../supabase/migrations')).find((f) => f.endsWith('_makers_are_monthly_or_yearly_on_pro_or_ultra.sql'));
+  assert.ok(makerMig, 'the maker subscriptions migration is missing');
+  const seeded = sql + readFileSync(join(WEB, '../../supabase/migrations', gownMig!), 'utf8') + readFileSync(join(WEB, '../../supabase/migrations', makerMig!), 'utf8');
+  for (const sku of STORE_TOOL_SKUS) assert.match(seeded, new RegExp(`'${sku}'`), `${sku} is not seeded`);
   for (const f of ['lib/supplier-store.ts', 'lib/supplier-store.server.ts', 'app/vendor-dashboard/shop/store/store-actions.ts']) {
     assert.doesNotMatch(stripComments(readFileSync(join(WEB, f), 'utf8')), /₱\s*\d|price(?:_?[pP]hp)?\s*[:=]\s*\d{2,}/, `${f} types a price`);
   }
   // No price → said so; a price → the one-time words; never ₱0.
   assert.deepEqual(toolStatus('cake_tool', facts({ prices: {} })), { kind: 'no_price' });
   assert.deepEqual(toolStatus('cake_tool', facts({ prices: { cake_tool: 0 } })), { kind: 'no_price' });
-  assert.deepEqual(toolStatus('cake_tool', facts()), { kind: 'buy', price: 123, needsPlan: false });
+  assert.deepEqual(toolStatus('cake_tool', facts()), { kind: 'buy', price: 123, needsPlan: false, yearPrice: null });
   assert.equal(toolFootWords({ kind: 'no_price' }, String), 'Price not set yet');
   // A read that failed on the way to "open" never sells.
   assert.deepEqual(toolStatus('cake_tool', facts({ owned: null })), { kind: 'unread' });
@@ -163,8 +171,8 @@ test('2 · bought AND subscribed (owner a02673ac): owned → resubscribe → pen
   assert.match(toolFootWords(free, String), new RegExp(`^123 · ${PAID_WIDGET_NEEDS_PLAN_WORDS}$`));
   assert.equal(PAID_WIDGET_NEEDS_PLAN_WORDS, 'Works only while your shop is on Plus, Pro or Ultra', 'the plan names are read from the table');
   // A subscription read that failed never opens and never sells.
-  assert.deepEqual(toolStatus('cake_tool', facts({ owned: new Set(['cake_tool']), subscribed: null })), { kind: 'unread' });
-  assert.deepEqual(toolStatus('cake_tool', facts({ subscribed: null })), { kind: 'unread' });
+  assert.deepEqual(toolStatus('song_bank', facts({ owned: new Set(['song_bank']), subscribed: null })), { kind: 'unread' });
+  assert.deepEqual(toolStatus('song_bank', facts({ subscribed: null })), { kind: 'unread' });
   assert.deepEqual(toolStatus('plan_3d', facts({ pending: new Set(['plan_3d']) })), { kind: 'pending' });
   // The lock a page outside the Toolkit draws, from the same status.
   assert.deepEqual(widgetLock(off), { owned: true, subscribed: false, price: null });
@@ -177,9 +185,15 @@ test('2 · bought AND subscribed (owner a02673ac): owned → resubscribe → pen
   const screens = readFileSync(join(WEB, 'app/vendor-dashboard/shop/store/_components/store-screens.tsx'), 'utf8');
   assert.match(screens, /a\.kind === 'resubscribe' \|\| \(a\.kind === 'buy' && a\.needsPlan\) \?/);
   assert.match(screens, /\{PAID_WIDGET_NEEDS_PLAN_WORDS\}\./, 'the Buy block says the plan rule before payment');
-  // The trial is gone end to end (owner 23 Nov, "guides only").
+  // The old widget trial is gone end to end (owner 23 Nov, "guides only"). A MAKER's free week came back on 1 Dec
+  // (DECISION_LOG 4f25fbd1 · 723109bc) as an order marked `trial` — lib/maker-free-trial.test.ts holds it; no other paid
+  // widget carries one.
   const code = ['lib/supplier-store.ts', 'lib/supplier-store.server.ts', 'app/vendor-dashboard/shop/store/store-actions.ts', 'app/vendor-dashboard/shop/_components/shop-makers.tsx', 'app/vendor-dashboard/shop/store/_components/store-views.tsx', 'app/vendor-dashboard/shop/store/_components/store-screens.tsx'];
-  for (const f of code) assert.doesNotMatch(stripComments(readFileSync(join(WEB, f), 'utf8')), /Free trial|trialDays|trialEndsAt|kind: 'trial'|store_trial/, `${f} still carries the trial`);
+  for (const f of code) assert.doesNotMatch(stripComments(readFileSync(join(WEB, f), 'utf8')), /trialEndsAt|kind: 'trial'|store_trial/, `${f} still carries the old widget trial`);
+  for (const k of ['song_bank', 'papic_challenge', 'plan_3d'] as const) {
+    const st = toolStatus(k, facts({ trials: {} }));
+    assert.equal(st.kind === 'buy' && 'trial' in st, false, `${k}: only a maker has a free week`);
+  }
   const mig = readdirSync(join(WEB, '../../supabase/migrations')).find((f) => f.endsWith('_supplier_store_tools_graphs_badges.sql'))!;
   const sql = readFileSync(join(WEB, '../../supabase/migrations', mig), 'utf8').replace(/--[^\n]*/g, '');
   assert.doesNotMatch(sql, /store_trial_ends_at|store_trial_on_verify|INTERVAL '30 days'/, 'the migration still stamps a trial');
@@ -272,7 +286,8 @@ test('6 · storage: an unread store is unread, never 0 of the plan', () => {
   assert.deepEqual(storageMeter('pro', null), { kind: 'unread' });
   const m = storageMeter('pro', { status: 'ok', bytes: 0 });
   assert.ok(m.kind === 'meter' || m.kind === 'no_limit');
-  if (m.kind === 'meter') assert.equal(m.used, '0 MB');
+  // A read zero is the meter's own words (L6 · S3: the cover says what the Plans meter says — `meterWords`).
+  if (m.kind === 'meter') assert.equal(m.used, '0 KB');
 });
 
 test('7 · one layout: one column, one action op, every row add/remove/reorder through it', () => {
@@ -443,11 +458,10 @@ test('v19 PR 2 · QR designs: Your page built in; removing one only takes it off
   assert.ok(installedQrs({ qrs: [] }).includes('page'), 'My page was removed');
   assert.ok(isBuiltInQr('page') && !isBuiltInQr('dates'));
   const promote = readFileSync(join(WEB, 'app/vendor-dashboard/shop/promote/_components/promote-body.tsx'), 'utf8');
-  assert.match(promote, /readStoreLayout\(supabase, profile\.vendor_profile_id\)\.then\(hiddenQrs\)/);
+  // Five tabs (1 Dec 2026): `/shop/qrs` forwards to Promote › My QRs, so Promote carries the refused-read rule too.
+  assert.match(promote, /readStoreLayout\(supabase, profile\.vendor_profile_id\)\s*\.then\(hiddenQrs\)\s*\.catch\(/);
+  assert.match(promote, /return \[\];\s*\}\)/, 'a refused layout read hides a code');
   assert.match(promote, /<MyQrsList [^>]*hide=\{hide\}/);
-  const page = readFileSync(join(WEB, 'app/vendor-dashboard/shop/qrs/page.tsx'), 'utf8');
-  assert.match(page, /\.then\(hiddenQrs\)\.catch\(\(\) => \[\]\)/);
-  assert.match(page, /<MyQrsList [^>]*hide=\{hide\}/);
   const list = readFileSync(join(WEB, 'app/vendor-dashboard/shop/qrs/_components/my-qrs-list.tsx'), 'utf8');
   assert.match(list, /if \(code !== 'page' && hide\.includes\(code\)\) return null;/);
 });
@@ -486,7 +500,7 @@ test('5920bbf4 · Toolkit v19: one word for the act — Install · Buy ₱… ·
   assert.equal(toolIsInstalled('song_bank', sSong, held), false);
   assert.deepEqual(toolAct('song_bank', sSong, false), { kind: 'install', owned: true });
   // Not bought → Buy with the catalog price; owned off-plan → resubscribe (no "Included" state anywhere).
-  assert.deepEqual(toolAct('cake_tool', toolStatus('cake_tool', facts()), false), { kind: 'buy', price: 123, needsPlan: false });
+  assert.deepEqual(toolAct('cake_tool', toolStatus('cake_tool', facts()), false), { kind: 'buy', price: 123, needsPlan: false, yearPrice: null });
   assert.deepEqual(toolAct('song_bank', toolStatus('song_bank', facts({ owned: new Set(['song_bank']), subscribed: false })), true), { kind: 'resubscribe' });
   assert.equal(buyWords(800, (n) => `₱${n}`), 'Buy ₱800');
   assert.deepEqual([INSTALL_WORD, INSTALLED_WORD], ['Install', 'Installed']);

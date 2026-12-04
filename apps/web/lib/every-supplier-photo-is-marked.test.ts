@@ -50,7 +50,7 @@ test('the door: clean copy first, then the mark, then ONLY the marked bytes go p
   const key = `vendors/${SHOP}/portfolio/from-album/a.jpg`;
   const out = await publishMarkedSupplierPhoto({ vendorProfileId: SHOP, publicKey: key, bytes: new Uint8Array([1]) }, deps);
   const orig = cleanCopyKeyFor(key);
-  assert.deepEqual(log, [`getOriginal ${orig}`, 'normalise', `putOriginal ${orig} 5`, 'specFor', 'mark 5', `putPublic ${key} 9`, `pair r2://setnayan-media/${key} row`]);
+  assert.deepEqual(log, [`getOriginal ${orig}`, 'normalise', `putOriginal ${orig} 5`, 'specFor', 'mark 5', `putPublic ${key} 9`, `pair r2://setnayan-media/${key} ghost`]);
   assert.equal(out.publicRef, `r2://setnayan-media/${key}`);
   assert.equal(out.originalRef, `r2://setnayan-vendor-verification/vendor-originals/${SHOP}/server/portfolio/from-album/a.jpg`);
 });
@@ -83,11 +83,11 @@ test('the door refuses a key outside the shop\'s own folder, before anything is 
   }
 });
 
-test('a verified shop\'s photo is paired as row-verified (the re-mark job reads mark_kind)', async () => {
+test('a verified shop\'s photo is paired as ghost-verified (the re-mark job reads mark_kind)', async () => {
   const { deps, log } = fakeDeps({ specFor: async () => ({ spec: { ...SPEC, verified: true }, logoPng: null }) });
   await publishMarkedSupplierPhoto({ vendorProfileId: SHOP, publicKey: `vendors/${SHOP}/ig/x.jpg`, bytes: new Uint8Array([1]) }, deps);
-  // 🔏 2026-11-15: new uploads record the new mark — 'row-verified' (the logo circle) for a verified shop.
-  assert.ok(log.at(-1)?.endsWith(' row-verified'));
+  // 🔏 2026-12-03: new uploads record the new mark — 'ghost-verified' (the centred see-through logo) for a verified shop.
+  assert.ok(log.at(-1)?.endsWith(' ghost-verified'));
 });
 
 test('the door itself never catches — a caught failure is an unmarked photo', () => {
@@ -111,6 +111,7 @@ const NOT_A_SUPPLIER_PHOTO: Record<string, string> = {
   'app/admin/studio/_surfaces/moodboard-library-surface.tsx': 'the admin template library surface',
   'app/api/samahan/story/route.ts': 'a community story, not a shop',
   'app/api/vendor/papic-portfolio-import/route.ts': 'the PRIVATE album lane (papic/vendor-…); it reaches the page only through the 7-day publish, which is the door',
+  'lib/papic-move-guest-captures.server.ts': 'moves a guest\'s Papic shot between two guest folders of the SAME private media bucket (papic/…); copies and deletes, never writes a supplier\'s public vendors/… key',
   'app/papic/buy/actions.ts': 'a couple\'s Papic purchase',
   'app/vendor-dashboard/contracts/actions.ts': 'a private contract PDF (vendor-contracts bucket)',
   'app/vendor-dashboard/moodboard-library/actions.ts': 'Inspiration: marked on the server with the Seal and plate (watermarkImageBytes + shopMarkFacts)',

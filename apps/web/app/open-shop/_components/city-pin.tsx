@@ -3,13 +3,15 @@
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, Crosshair, Info, Loader2, MapPin } from 'lucide-react';
+import { Check, Crosshair, Info, MapPin } from 'lucide-react';
 
 import { addressFromPin } from '@/lib/pin-address';
+import { actionButtonClass } from '@/components/action-button-class';
 import { pinConfirmCopy } from '@/lib/pin-confirm-copy';
 
 import { detectShopCity, locateShopAddress } from '../city-actions';
 import { askLocationOnce } from '@/lib/location-ask';
+import { mapControlsLeaveTabOrder } from '@/lib/map-controls-leave-tab-order';
 
 type LeafletModule = typeof import('leaflet');
 type LeafletMap = import('leaflet').Map;
@@ -379,6 +381,8 @@ export function CityPin({
         maxZoom: 19,
         attribution: '&copy; OpenStreetMap',
       }).addTo(map);
+      // ⌨ One Tab stop: the map (arrows pan, + / − zoom); its corner links leave the Tab order (MASTER-PLAN A2).
+      mapControlsLeaveTabOrder(map.getContainer());
       map.on('click', (e: { latlng: { lat: number; lng: number } }) => {
         placePin(e.latlng.lat, e.latlng.lng);
       });
@@ -501,7 +505,7 @@ export function CityPin({
       <button
         type="button"
         onClick={() => setConfirmed(true)}
-        className="button-primary inline-flex h-12 w-full items-center justify-center gap-2 rounded-full text-sm"
+        className={actionButtonClass('brand', { main: true, extra: 'w-full' })}
         data-open-shop-yes=""
       >
         <Check className="h-4 w-4" strokeWidth={2.25} aria-hidden />
@@ -539,7 +543,6 @@ export function CityPin({
 
       {locating ? (
         <span className="flex items-center gap-1.5 text-xs" style={{ color: 'var(--m-slate-3)' }} aria-live="polite">
-          <Loader2 aria-hidden className="h-3 w-3 shrink-0 animate-spin" strokeWidth={2} />
           Finding it on the map…
         </span>
       ) : noMatch ? (
@@ -575,7 +578,6 @@ export function CityPin({
             aria-live="polite"
             data-open-shop-map-busy=""
           >
-            <Loader2 aria-hidden className="h-5 w-5 animate-spin" strokeWidth={2} />
             {busy}
           </div>
         ) : !pin ? (

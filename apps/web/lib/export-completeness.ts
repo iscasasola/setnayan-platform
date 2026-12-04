@@ -66,6 +66,12 @@ export const EXPORT_DECISIONS: ReadonlyArray<ExportDecision> = [
   { table: 'chat_poll_votes', decision: 'exported', as: 'chat_poll_votes' },
   // 🎂 The couple's own cake design, sent from the chat (Cake Maker v6) — their picks, their words, its estimate.
   { table: 'cake_designs', decision: 'exported', as: 'cake_designs_sent' },
+  // 👗 The bride's own gown design, sent from the chat (Attire Maker, gown maker port B1) — her design, the body
+  // numbers she typed and its estimate. No cost line is stored on the row.
+  { table: 'gown_designs', decision: 'exported', as: 'gown_designs_sent' },
+  // 📏 The designer's tape on her gown design: her body, measured by the shop — personal data about HER (coordinator
+  // ruling 2026-11-27). Exported read-only, scoped to the designs she sent; in the app it stays shop-only.
+  { table: 'gown_fittings', decision: 'exported', as: 'gown_fittings_of_her_designs' },
   { table: 'admin_focus_put_offs', decision: 'exported', as: 'admin_focus_put_offs' },
   // ⏭ This subject's own "Do it tomorrow" on an event's Today (2026-11-20) — read on `user_id`.
   { table: 'event_today_put_offs', decision: 'exported', as: 'event_today_put_offs' },
@@ -112,7 +118,6 @@ export const EXPORT_DECISIONS: ReadonlyArray<ExportDecision> = [
   // already carried.
   { table: 'event_vendor_working_notes', decision: 'exported', as: 'vendor_working_notes_authored' },
   { table: 'event_day_requests', decision: 'exported', as: 'day_requests_authored' },
-  { table: 'event_clusters', decision: 'exported', as: 'years_you_grouped' },
   { table: 'event_colour_grants_coordinator', decision: 'exported', as: 'own_colour_access_held' },
   { table: 'event_colour_changes', decision: 'exported', as: 'own_colour_changes_made' },
   // Read by the SHOP (vendor_profile_id), not by `created_by`: the photos are the
@@ -125,6 +130,7 @@ export const EXPORT_DECISIONS: ReadonlyArray<ExportDecision> = [
   { table: 'order_ledger', decision: 'exported', as: 'order_history' },
   { table: 'account_deletion_requests', decision: 'exported', as: 'account_deletion_requests' },
   { table: 'chat_thread_reads', decision: 'exported', as: 'chat_read_markers' },
+  { table: 'event_leave_notes', decision: 'exported', as: 'event_leave_notes' },
   { table: 'comp_grants', decision: 'exported', as: 'comps_given_to_you' },
   { table: 'couple_event_type_notify_signups', decision: 'exported', as: 'notify_me_signups' },
   { table: 'couple_wedding_type_notify_signups', decision: 'exported', as: 'notify_me_signups' },
@@ -153,6 +159,8 @@ export const EXPORT_DECISIONS: ReadonlyArray<ExportDecision> = [
   { table: 'chat_blocker_shows', decision: 'exported', as: 'chat_blocker_shows' },
   // Round 2 (migration 20271332497337): a decision topic is the conversation's shared record (either side closes it,
   // anyone reopens) — the call made for communities / event_wish_items: who started it only stamps the row.
+  // 📣 2026-11-30 (migration 20271369578376): Setnayan's own Facebook ads.
+  { table: 'meta_ads', decision: 'excluded', why: 'Setnayan\'s own Facebook ad, bought with Setnayan\'s money for Setnayan\'s page — the company\'s marketing record, not the admin\'s. `created_by` only stamps which admin pressed Create (it is SET NULL when that account goes). Holds no data about anyone else.' },
   { table: 'chat_decision_topics', decision: 'excluded', why: 'The conversation\'s shared topic (a title, open or closed), not the opener\'s record: every member of the chat reads, closes and reopens it, and opened_by / closed_by only stamp who pressed. The same call as communities.created_by. The erasure clears both stamps (lib/erasure/coverage.ts).' },
   // 🗳 2026-11-11 (migration 20271338412990): a message filed under a decision, and a chat poll — the same call.
   { table: 'chat_decision_messages', decision: 'excluded', why: 'Which shared message sits under which decision topic: the conversation\'s filing, read, moved and removed by either side. added_by_user_id only stamps who filed it; the message itself is exported to its sender as chat_messages_authored. The erasure clears the stamp (lib/erasure/coverage.ts).' },
@@ -162,6 +170,7 @@ export const EXPORT_DECISIONS: ReadonlyArray<ExportDecision> = [
   { table: 'chat_message_reminders', decision: 'excluded', why: 'The subject\'s own "Remind me" timer on one chat message: which message, and when. No content of its own — the message is exported to its SENDER as chat_messages_authored — and a delivered reminder already reached them as a notification (notifications_received). Goes with the account (user_id NOT NULL ON DELETE CASCADE).' },
   { table: 'chat_polls', decision: 'excluded', why: 'The conversation\'s shared poll (a question and its choices), voted on by both sides — not the asker\'s record. asked_by / closed_by only stamp who pressed, the same call as chat_decision_topics. The subject\'s OWN act on a poll is their vote, exported as chat_poll_votes. The erasure clears both stamps.' },
   { table: 'signup_attributions', decision: 'exported', as: 'signup_attribution' },
+  { table: 'signup_sources', decision: 'exported', as: 'signup_source' },
 
   // ── Excluded, with the reason ───────────────────────────────────────────
   {

@@ -216,7 +216,7 @@ test('SABOTAGE-PROVEN: the Frame step owns the gestures the contract lists, and 
 
 test('the display sites draw the saved framing', () => {
   assert.match(code('app/vendor-dashboard/services/_components/service-card-face.tsx'), /<FramedImg src=\{coverUrl\} aspect=\{80 \/ 112\} \/>/);
-  assert.match(code('app/dashboard/[eventId]/vendors/_components/supplier-sheet.tsx'), /<FramedImg src=\{src\} aspect=\{1\}/);
+  // (Owner 3 Dec: retire the old bench — the supplier sheet, a display site, went with it.)
   assert.match(code('app/_components/marked-photo.tsx'), /const framed = framedImageStyle\(src, frame, displayAspect\);/);
   // The avatar keeps the logo's OWN frame (PictureFrameControl's columns), never a Frame-step framing.
   assert.match(code('app/_components/vendor-avatar.tsx'), /style=\{logoFrameStyle\(frame\)\}/);

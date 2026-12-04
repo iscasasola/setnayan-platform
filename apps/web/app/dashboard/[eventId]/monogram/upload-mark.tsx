@@ -168,6 +168,9 @@ export function UploadMark({
       <input
         ref={fileRef}
         id="upload-mark-file"
+        /* One Tab stop (G16b): with a logo on screen the Upload icon opens the picker, so the input steps aside; while
+           the dropzone (a <label>) is the only way in, the input stays the keyboard's way in. */
+        tabIndex={!decoded && !(hasUpload && savedSvg) ? undefined : -1}
         type="file"
         accept=".svg,.png,.webp,.jpg,.jpeg,image/svg+xml,image/png,image/webp,image/jpeg"
         className="sr-only"

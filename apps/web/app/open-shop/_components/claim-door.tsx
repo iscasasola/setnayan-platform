@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, ChevronRight, Heart, LogIn, Mail, MailCheck, PenLine, Plus, SkipForward, Tag, Trash2, X } from 'lucide-react';
 
-import { ActionButton, useFitRow } from '@/components/action-button';
+import { ActionButton, actionButtonClass, useFitRow } from '@/components/action-button';
 import { InfoTip } from '@/app/_components/info-tip';
 import { FirstRunBrand } from '@/app/_components/first-run-brand';
 import { SubmitButton } from '@/app/_components/submit-button';
@@ -43,9 +43,10 @@ import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/p
 import { ServicePicker, type PickerParentView } from '@/app/_components/service-picker';
 import { PLAN_AGREE_ERROR, PlanAgree, PlanOnLastScreen } from './plan-sheet';
 import { Sheet } from '@/app/_components/sheet';
-import { ACCEPT_LABEL, ACCEPT_LINE, CHECK_FACT_LABEL, FIRST_CARD_PRICED_LINE, CLAIM_CARDS_MADE_AS, CLAIM_CHECK_HEAD, CLAIM_CHECK_LABEL, CLAIM_CHECK_NOTES, DONE_FREE_LINE, LOOKS_RIGHT, claimCheckLine, type ClaimCheckRow, DONE_FREE_ROW, NOT_MY_BUSINESS, ONBOARDING_STEP_NAMES, ONBOARDING_HEADS, ONBOARDING_SCREENS, type CheckFact, type FirstCardChoice } from '@/lib/supplier-onboarding';
+import { ACCEPT_LABEL, ACCEPT_LINE, CHECK_FACT_LABEL, FIRST_CARD_PRICED_LINE, CLAIM_CARDS_MADE_AS, CLAIM_CHECK_HEAD, CLAIM_CHECK_LABEL, CLAIM_CHECK_NOTES, DONE_FREE_LINE, LOOKS_RIGHT, claimCheckLine, type ClaimCheckRow, DONE_FREE_ROW, NOT_MY_BUSINESS, ONBOARDING_STEP_NAMES, ONBOARDING_HEADS, ONBOARDING_SCREENS, OPEN_YOUR_SHOP_HEAD, type CheckFact, type FirstCardChoice } from '@/lib/supplier-onboarding';
 // 🔵 The supplier blue look (owner 19 Nov) — the dashboard's own token scope, re-used.
 import '@/app/vendor-dashboard/_components/supplier-look.css';
+import { useOpenShopHead } from './open-shop-layer';
 import type { SpecialtyField } from './service-cards';
 import { finishClaimDoor } from '../claim-actions';
 
@@ -435,7 +436,6 @@ export function ClaimDoor({
     <Box
       value={d.role}
       maxLength={64}
-      placeholder="e.g. Owner"
       autoComplete="organization-title"
       onChange={(e) => set({ role: e.target.value, roleFromClaim: false })}
     />,
@@ -739,7 +739,7 @@ export function ClaimDoor({
           <span className="text-sm font-medium" style={{ color: 'var(--m-ink)' }}>
             What’s included
           </span>
-          {linesEditor(d.inclusions, (v) => set({ inclusions: v }), 'e.g. Two photographers', 'Inclusion')}
+          {linesEditor(d.inclusions, (v) => set({ inclusions: v }), 'Inclusion', 'Inclusion')}
           {fromHint()}
         </div>
       );
@@ -868,7 +868,7 @@ export function ClaimDoor({
           <span className="text-sm" style={{ color: 'var(--m-slate)' }}>
             ₱
           </span>
-          <Box value={c.price ? formatCount(Number(digits(c.price))) : ''} inputMode="numeric" placeholder="e.g. 45,000" onChange={(e) => setCard({ price: digits(e.target.value) })} />
+          <Box value={c.price ? formatCount(Number(digits(c.price))) : ''} inputMode="numeric" onChange={(e) => setCard({ price: digits(e.target.value) })} />
         </span>,
         undefined,
         drafted ? undefined : 'shown as “from”',
@@ -987,7 +987,7 @@ export function ClaimDoor({
               <span className="text-sm font-medium" style={{ color: 'var(--m-ink)' }}>
                 What’s included
               </span>
-              {linesEditor(c.inclusions, (v) => setCard({ inclusions: v }), 'e.g. Same-day highlight reel', 'Inclusion')}
+              {linesEditor(c.inclusions, (v) => setCard({ inclusions: v }), 'Inclusion', 'Inclusion')}
             </div>
           </>
         )}
@@ -1084,10 +1084,10 @@ export function ClaimDoor({
                       dataAttr="data-claim-door-pay-provider"
                     />
                   </div>
-                  {field('Account name', <Box value={w.accountName} maxLength={96} placeholder="e.g. Rosa Dizon" onChange={(e) => setWay(j, { accountName: e.target.value })} />)}
+                  {field('Account name', <Box value={w.accountName} maxLength={96} onChange={(e) => setWay(j, { accountName: e.target.value })} />)}
                   {field(
                     'Account number / mobile',
-                    <Box value={w.accountNumber} maxLength={64} inputMode="numeric" placeholder="e.g. 0917 000 0000" onChange={(e) => setWay(j, { accountNumber: e.target.value })} />,
+                    <Box value={w.accountNumber} maxLength={64} inputMode="numeric" onChange={(e) => setWay(j, { accountNumber: e.target.value })} />,
                   )}
                   {rec.details && !rec.accountNumber ? (
                     <p className="text-xs" style={{ color: 'var(--m-slate-3)' }}>
@@ -1157,7 +1157,7 @@ export function ClaimDoor({
           <span className="text-sm font-medium" style={{ color: 'var(--m-ink)' }}>
             Also included for {record.inviterName}
           </span>
-          {linesEditor(d.extras, (v) => set({ extras: v }), 'e.g. Waiters and buffet set-up', 'Extra', 'Add an extra')}
+          {linesEditor(d.extras, (v) => set({ extras: v }), 'Extra', 'Extra', 'Add an extra')}
         </div>
       </div>
     );
@@ -1385,6 +1385,9 @@ export function ClaimDoor({
 
   const main = slide(d.screen);
   const { title, line, body, primary } = main;
+  // ⤴ The open-shop layer's head names the layer (final check B1). The screen's own label + title stay in the body,
+  // the label over the title (controller P1, 21 Nov) — so the head never repeats them.
+  useOpenShopHead({ title: OPEN_YOUR_SHOP_HEAD[0], line: null });
   const sheetView = sheet ? slide(sheet) : null;
   /**
    * The email way's boxes (email · password · Terms), signed out. Typed on the account screen (SECOND) and kept
@@ -1397,14 +1400,13 @@ export function ClaimDoor({
   const canSubmit = last && (!!signedInAs || emailMounted);
   const total = ONBOARDING_SCREENS.length;
   return (
-    <main className="flex min-h-[100dvh] flex-col overflow-x-clip md:block md:min-h-[70vh]" data-claim-door="" data-claim-door-screen={d.screen} data-supplier-look="">
-      <div className="hidden h-[60px] items-center gap-4 border-b px-7 md:flex lg:px-8" style={{ borderColor: 'var(--m-line)' }}>
-        <FirstRunBrand color="var(--m-ink)" size={13} />
-      </div>
-      <div className="grid flex-1 gap-7 px-4 pt-6 md:grid-cols-[minmax(0,1fr)_280px] md:px-7 md:pb-9 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-14 lg:px-12 lg:pb-12 lg:pt-9">
+    // ⤴ Inside the one open-shop layer (final check B1): the layer's body is the scroller; no page shell of its own.
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-clip overscroll-contain" data-claim-door="" data-claim-door-screen={d.screen} data-supplier-look="">
+      <div className="grid flex-1 gap-7 px-4 pt-6 md:grid-cols-[minmax(0,1fr)_280px] md:px-7 md:pb-9">
         <div className="flex min-w-0 flex-col gap-[18px] md:grid md:content-start">
           <div className="grid gap-3 md:block">
-            <FirstRunBrand className="md:hidden" color="var(--m-ink)" size={13} />
+            {/* The SETNAYAN line above the bars, at every width (owner 25 Nov). */}
+            <FirstRunBrand color="var(--m-ink)" size={13} />
             <div className="flex gap-1.5 md:sr-only" role="progressbar" aria-valuemin={1} aria-valuemax={total} aria-valuenow={step} aria-label={`Step ${step} of ${total}`}>
               {Array.from({ length: total }, (_, n) => (
                 <div key={n} className="h-1 flex-1 rounded-full" style={{ background: n < step ? 'rgb(var(--color-mulberry))' : 'var(--m-line)' }} />
@@ -1491,7 +1493,7 @@ export function ClaimDoor({
                     data-testid="claim-door-plan-first"
                   />
                 ) : (
-                  <SubmitButton className="button-primary ml-auto inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full px-5 text-sm" pendingLabel="Opening your shop…">
+                  <SubmitButton className={actionButtonClass('brand', { main: true, extra: 'ml-auto shrink-0' })} pendingLabel="Opening your shop…">
                     Open my shop
                   </SubmitButton>
                 )
@@ -1552,7 +1554,7 @@ export function ClaimDoor({
           </div>
         </aside>
       </div>
-    </main>
+    </div>
   );
 }
 
@@ -1627,14 +1629,14 @@ function CardPricing({
           {pfield(
             'From, per guest (PHP)',
             `Your per-head rate. Pre-filled with ${inviter}’s total ÷ the guests they agreed; change it if it’s wrong.`,
-            amountBox(c.perPax, (v) => onChange({ perPax: v, rounds: false }), 'e.g. 650', 'From, per guest (PHP)'),
+            amountBox(c.perPax, (v) => onChange({ perPax: v, rounds: false }), '', 'From, per guest (PHP)'),
             c.rounds && total && agreedCount ? `Rounded to whole pesos from ${peso(total)} ÷ ${formatCount(agreedCount)}` : undefined,
             'per_pax',
           )}
           {pfield(
             'Minimum guests',
             `The floor — your card shows rate × minimum. Pre-filled with the guests ${inviter} agreed.`,
-            <Box value={num(c.minPax)} inputMode="numeric" placeholder="e.g. 50" aria-label="Minimum guests" onChange={(e) => onChange({ minPax: digits(e.target.value) })} />,
+            <Box value={num(c.minPax)} inputMode="numeric" aria-label="Minimum guests" onChange={(e) => onChange({ minPax: digits(e.target.value) })} />,
             undefined,
             'min_pax',
           )}
@@ -1647,7 +1649,6 @@ function CardPricing({
             <Box
               value={c.minHours ?? ''}
               inputMode="decimal"
-              placeholder="e.g. 5"
               aria-label="Minimum hours"
               onChange={(e) => onChange({ minHours: e.target.value.replace(/[^\d.]/g, '') })}
             />,
@@ -1657,14 +1658,14 @@ function CardPricing({
           {pfield(
             'From (PHP)',
             `Covers your minimum hours. Pre-filled with ${inviter}’s total.`,
-            amountBox(c.hourBase, (v) => onChange({ hourBase: v }), 'e.g. 8,000', 'From (PHP)'),
+            amountBox(c.hourBase, (v) => onChange({ hourBase: v }), '', 'From (PHP)'),
             undefined,
             'hour_base',
           )}
           {pfield(
             'Each extra hour (PHP)',
             `Charged for each hour beyond the minimum. ${inviter} did not agree this — it is yours to set.`,
-            amountBox(c.extraHour, (v) => onChange({ extraHour: v }), 'e.g. 1,500', 'Each extra hour (PHP)', !!error),
+            amountBox(c.extraHour, (v) => onChange({ extraHour: v }), '', 'Each extra hour (PHP)', !!error),
             error ? (
               <span role="alert" style={{ color: 'var(--m-mulberry-deep)' }} data-claim-door-price-error="">
                 {error}
@@ -1680,7 +1681,7 @@ function CardPricing({
           {pfield(
             'From (PHP)',
             `Whole pesos — couples see it as “from”. Pre-filled with the one price ${inviter} recorded.`,
-            amountBox(c.price, (v) => onChange({ price: v }), 'e.g. 25,000', 'From (PHP)'),
+            amountBox(c.price, (v) => onChange({ price: v }), '', 'From (PHP)'),
             undefined,
             'from',
           )}
@@ -1694,7 +1695,6 @@ function CardPricing({
                 <Box
                   value={x.name}
                   maxLength={80}
-                  placeholder="e.g. Extra hour of coverage"
                   aria-label={`Extra ${j + 1}`}
                   onChange={(e) => onChange({ extras: extras.map((y, k) => (k === j ? { ...y, name: e.target.value } : y)) })}
                 />

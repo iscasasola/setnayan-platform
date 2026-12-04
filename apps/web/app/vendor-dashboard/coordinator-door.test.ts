@@ -61,18 +61,19 @@ const DEFAULT_SLOTS: Record<string, NavSlotLite> = Object.fromEntries(
  * longer reads seats for the bar (−1 read per supplier page). Same strictness on what must never come back: no fifth
  * tab, no Events tab or slot, and the old Events address still forwards to the room.
  */
-test('1 · no tab is added for running an event — the four for an owner, Today · Clients for a helper, every day', () => {
+// 🔁 Five tabs since 1 Dec 2026 (owner, "yes to all"): Service cards joined — still no tab for running an event.
+test('1 · no tab is added for running an event — the five for an owner, Today · Clients for a helper, every day', () => {
   const roles: (VendorTeamRole | null)[] = ['owner', 'admin', 'agent', 'viewer', null];
   for (const role of roles) {
     for (const navSlots of [undefined, DEFAULT_SLOTS]) {
       for (const shell of [false, true]) {
         const items = barItemsForShell(vendorBarItems({ role, navSlots }), shell);
         assert.ok(!items.some((i) => i.key === 'events' || i.key === 'onday'), `${role}: an Events or Hub tab came back`);
-        assert.ok(items.length <= 4, `${role}: more than four tabs`);
+        assert.ok(items.length <= 5, `${role}: more than five tabs`);
       }
     }
   }
-  assert.equal(VENDOR_BOTTOM_NAV_ITEMS.length, 4);
+  assert.equal(VENDOR_BOTTOM_NAV_ITEMS.length, 5);
   const clients = VENDOR_BOTTOM_NAV_ITEMS.find((i) => i.key === 'customers');
   assert.ok([clients?.activeMatch].flat().includes(EVENTS_YOU_RUN_HREF), '"Events you run" (the Hub room) does not light Clients');
   assert.ok([clients?.activeMatch].flat().includes('/vendor-dashboard/events'), 'the old Events address does not light Clients');
@@ -102,17 +103,13 @@ test('1 · the layout no longer reads seats for the bar — the bar and the rail
 
 /* ══ 2 · Today — "Events you run" only from that read ═════════════════════════ */
 
-test('2 · Today draws "Events you run" only when the live read has a row', () => {
+// Five tabs (owner 1 Dec 2026): "Events you run" is not on Today any more (it moves to Clients); Today neither reads nor draws it.
+test('2 · Today does not draw "Events you run" — the page reads no coordinator seats', () => {
   const page = src('app/vendor-dashboard/page.tsx');
-  assert.match(page, /readEventsYouRunWithNeeds\(supabase, user\.id\)\.catch\(\(\) => \(\{ events: \[\], measured: false \}\)\)/);
-  assert.match(page, /eventsYouRun=\{eventsYouRun\}/, 'Today is not handed the rows');
-  const screen = src('app/vendor-dashboard/_components/supplier-today-first-screen.tsx');
-  assert.match(screen, /eventsYouRun = \[\]/, 'an absent list must default to none');
-  assert.match(
-    screen,
-    /\{eventsYouRun\.length > 0 \? \(\s*<div data-today-events-you-run>/,
-    'the section is drawn without a live row',
-  );
+  assert.doesNotMatch(page, /readEventsYouRunWithNeeds|eventsYouRun=\{/, 'Today reads or is handed the coordinator rows again');
+  for (const rel of ['app/vendor-dashboard/_components/supplier-today-first-screen.tsx', 'app/vendor-dashboard/_components/supplier-today-screen.tsx', 'app/vendor-dashboard/_components/today-v2.tsx']) {
+    assert.doesNotMatch(src(rel), /data-today-events-you-run|<EventsYouRunRows\b/, `${rel} draws "Events you run" on Today`);
+  }
 });
 
 /* ══ 3 · the customer card ══════════════════════════════════════════════════ */
@@ -243,8 +240,9 @@ test('6 · the rows print WHAT NEEDS THEM from the board’s own attention read;
     /if \(counts === null \|\| unread === null \|\| items === null \|\| items === undefined\) \{\s*summaries\.set\(e\.eventId, null\)/,
     'a refused read must reach the row as null ("Couldn’t load"), never as zeros',
   );
-  // The surfaces that PRINT it read the needs; the tab and the door only ask whether (no attention reads).
-  assert.match(src('app/vendor-dashboard/page.tsx'), /readEventsYouRunWithNeeds\(supabase, user\.id\)/);
+  // The tab and the door only ask whether (no attention reads). Five tabs (owner 1 Dec 2026): Today no longer prints the
+  // needs either — the read stays in its server file for the Clients surface.
+  assert.doesNotMatch(src('app/vendor-dashboard/page.tsx'), /readEventsYouRunWithNeeds/);
   assert.doesNotMatch(src('app/vendor-dashboard/layout.tsx'), /readEventsYouRunWithNeeds/);
 });
 

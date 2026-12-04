@@ -193,7 +193,9 @@ test('6 · Home: "Date change: n of N suppliers answered", the 3-day choices onl
   // and after screens) and to the Today list's row, whose open card is this same body (`DateChangeBody`).
   const page = code('app/dashboard/[eventId]/page.tsx');
   assert.match(page, /<DateChangeDoorway eventId=\{eventId\} read=\{dateChange\} \/>/);
-  assert.match(page, /readDateChange\(eventId\)\.catch\(\(\): DateChangeRead => \(\{ ok: false \}\)\)/, 'a read that throws reads as no date change');
+  // The read is the event's one Today reader's (`startEventTodayEarly`); the page takes it from the reader's answer.
+  assert.match(page, /const \{ mood: moodAsks, dateChange, putOffs: todayPutOffs, done: todayDone, todayIso \} = todayRaw;/);
+  assert.match(code('lib/event-today-read.server.ts'), /readDateChange\(eventId\)\.catch\(\(\): DateChangeRead => \(\{ ok: false \}\)\)/, 'a read that throws reads as no date change');
   const asks = code('app/dashboard/[eventId]/_components/event-today-asks.tsx');
   assert.match(asks, /bodies\['ask:date-change'\] = <DateChangeBody eventId=\{e\} view=\{view\} \/>;/, 'the list row does not hold the shipped date-change body');
   assert.match(door, /export function DateChangeBody\(/);

@@ -8,6 +8,8 @@
 //
 // The benefit is PER-REQUEST dedup + orchestrator shrinkage, NOT cross-route
 // sharing — do NOT import these loaders from other routes (`cache()` scopes to
+import { shownTableRows } from '@/lib/table-auto-name.server';
+import { SITE_URL } from '@/lib/feature-pages/seo';
 // a single server request; the loaders assume this route's gating has already
 // run).
 //
@@ -26,6 +28,8 @@ import { plusOneSeats } from '@/lib/guests';
 import { isPlaceholderSeat } from '@/lib/extra-seats';
 import { linkedSeatIds } from './plus-one-seats.server';
 import { cache } from 'react';
+import { linkedProfileNamesForEvent } from '@/lib/linked-profile-names';
+import { wearProfileNames } from '@/lib/formal-name';
 import { resolveAlbumDoor } from './album-door.server';
 import { HOST_MEMBER_TYPES } from './host-scope';
 import { after } from 'next/server';
@@ -102,7 +106,7 @@ import { parseRsvpBackdropConfig, type RsvpBackdropConfig } from '@/lib/spatial-
 import { readHubDraftForHostPreview } from '@/lib/hub-draft-store';
 import type { HubDraft } from '@/lib/hub-draft';
 import { getWallSnapshot, guestWallMirrorActive } from '@/lib/live-wall';
-import { getGuestLiveGallery, getGuestOwnShots } from '@/lib/guest-live-gallery';
+import { getGuestLiveGallery, getGuestOwnShots, OWN_SHOTS_SHOWN } from '@/lib/guest-live-gallery';
 import { papicPoolGalleryActive } from '@/lib/papic-pool-gate';
 import { fetchEventVendorCredits } from '@/lib/event-vendor-credits';
 import { youTubeEmbedUrl } from '@/lib/panood-watch';
@@ -1468,6 +1472,13 @@ const GUEST_OWN_PROXY_COLUMNS = ['represented_by_guest_id', 'proxy_named_by_gues
  * null, and the context loader sends those two reads itself, with their own
  * fallbacks. Any OTHER failure is the row's own failure, returned as it is.
  */
+/**
+ * 🪪 Which of this event's guest rows are LINKED to an account with a profile name (owner 2026-12-03 — the profile is
+ * the real name; the couple's typing is a nickname at most). ONE read per render, shared by the viewer's own row,
+ * their +1 seats, the entourage and the march (`wearProfileNames`). A failed read is `{}` — every row as typed.
+ */
+export const linkedNamesOnce = cache((admin: AdminClient, eventId: string) => linkedProfileNamesForEvent(admin, eventId));
+
 export const loadGuestOwnRow = cache(async (admin: AdminClient, guestId: string) => {
   const read = <S extends string>(columns: S) =>
     admin.from('guests').select(columns).eq('guest_id', guestId).is('deleted_at', null).maybeSingle();
@@ -1528,8 +1539,10 @@ export const loadGuestContext = cache(
     }
 
     // The guest's own row (and the two answers that ride in with it).
+    // 🪪 The event's linked profile names ride BESIDE the row read (same event, nothing about this guest) — never a serial round-trip.
+    const linkedAhead = linkedNamesOnce(admin, event.event_id); // a `cache()`d read: it starts here, and never rejects (a failed read is `{}`)
     const ownRead = loadGuestOwnRow(admin, session.guest_id);
-    const { data: guest, error: guestError } = await ownRead;
+    const { data: guestAsTyped, error: guestError } = await ownRead;
     const ownAnswers = (await ownRead).answers;
 
     // Same distinction as loadEventShell: `not_found` renders "we couldn't find
@@ -1543,9 +1556,12 @@ export const loadGuestContext = cache(
         `loadGuestContext: could not read guest ${session.guest_id}: ${guestError.message}`,
       );
     }
-    if (!guest) {
+    if (!guestAsTyped) {
       return { kind: 'not_found' };
     }
+    // 🪪 A seat its own person has linked wears their profile's name ("Not Indalecio?", never "Not Fred?") — asked
+    // only once the row is known to be theirs, like every other read about the guest (owner 2026-12-03).
+    const guest = wearProfileNames([guestAsTyped], await linkedAhead)[0]!;
 
     // TBA +1 still hasn't confirmed their name — re-route them to onboarding.
     const isUnconfirmedTba =
@@ -1556,8 +1572,7 @@ export const loadGuestContext = cache(
       return { kind: 'unconfirmed_tba' };
     }
 
-    const appUrl =
-      process.env.NEXT_PUBLIC_APP_URL ?? 'https://setnayan-platform-web.vercel.app';
+    const appUrl = SITE_URL;
     // Encode the guest's QR + shareable link at the canonical form — nested /u/
     // under the cutover flag, bare root otherwise (owner resolve self-noops OFF).
     /* ⏩ SIDE BY SIDE (2026-10-12). From here this loader asked more than a
@@ -1699,7 +1714,7 @@ export const loadGuestContext = cache(
         }).state === 'open';
     }
     const [guestOwnShots, poolGalleryOpen] = earlyOwnShots
-      ? [await getGuestOwnShots(event.event_id, guest.guest_id), false]
+      ? [await getGuestOwnShots(event.event_id, guest.guest_id, OWN_SHOTS_SHOWN), false]
       : galleryWindow
       ? await Promise.all([
           ownShotsAhead ?? getGuestOwnShots(event.event_id, guest.guest_id),
@@ -1883,6 +1898,7 @@ export const loadGuestContext = cache(
           })()),
           uploadOwner: papicOwnerTag('guest', guest.guest_id, event.event_id),
           initialRemaining: quota.remaining,
+          remainingUnread: quota.countUnread === true,
           total: quota.total,
           termsAccepted: Boolean(
             (ugcRow as { ugc_terms_accepted_at?: string | null } | null)
@@ -1946,23 +1962,14 @@ export const loadGuestContext = cache(
       }
       if (assignmentRow?.table_id) {
         guestTableId = assignmentRow.table_id as string;
-        const { data: tableRow, error: seatTableErr } = await admin
-          .from('event_tables')
-          .select('table_label, link_group_label')
-          .eq('table_id', assignmentRow.table_id)
-          .maybeSingle();
+        // 🪑 The name the table SHOWS — a linked unit's shared name included (the ONE reader, `tableDisplayNames`,
+        // lib/table-auto-name.ts). A refused read is "unreadable", never a guessed name.
+        const { data: shownRows, error: seatTableErr } = await shownTableRows(admin, event.event_id);
         if (seatTableErr) {
           guestSeatUnreadable = true;
           logQueryError('loadGuestContext.seatTable', seatTableErr, { event_id: event.event_id }, 'graceful_degrade');
         }
-        if (tableRow) {
-          // Prefer the linked group label (e.g. "VIP Section") over the
-          // individual table label when the table is part of a linked unit.
-          guestTableLabel =
-            (tableRow as { table_label: string; link_group_label?: string | null })
-              .link_group_label ??
-            (tableRow as { table_label: string }).table_label;
-        }
+        guestTableLabel = (shownRows ?? []).find((t) => t.table_id === assignmentRow.table_id)?.table_label ?? null;
       }
     } catch {
       // Graceful degrade — seating tables may not exist yet on all installs.
@@ -2147,7 +2154,7 @@ export const loadGuestContext = cache(
         logQueryError('loadGuestContext.seats', seatErr, { event_id: event.event_id }, 'graceful_degrade');
       } else {
         const linked = await linkedSeatIds(admin, event.event_id, (seatRows ?? []).map((r) => r.guest_id as string));
-        plusOneSeatRows = (seatRows ?? []).map((r) => {
+        plusOneSeatRows = wearProfileNames(seatRows ?? [], await linkedAhead).map((r) => {
           const placeholder = isPlaceholderSeat({
             guest_id: r.guest_id as string,
             first_name: (r.first_name as string | null) ?? null,
@@ -2303,6 +2310,7 @@ export const loadEntourage = cache(
        were. (On the host's canvas with a drafted march the last two are asked
        only if that draft cannot be printed — left exactly as it was.) */
     const sectionOrderAhead = startAhead(loadEntourageSectionOrder(admin, eventId));
+    const linkedAhead = startAhead(linkedNamesOnce(admin, eventId)); // 🪪 beside the guest read, not behind it
     const printsLiveMarch = !marchSteps?.length;
     const roleNamesAhead = printsLiveMarch ? startAhead(loadEventRoleNames(admin, eventId)) : null;
     const nameStyleAhead = printsLiveMarch && !nameStyle ? startAhead(loadEventNameStyle(admin, eventId)) : null;
@@ -2347,6 +2355,8 @@ export const loadEntourage = cache(
       logQueryError('loadEntourage', error, { event_id: eventId }, 'graceful_degrade');
       return [];
     }
+    // 🪪 Linked rows print their person's profile name (owner 2026-12-03), on every look and the march below.
+    const printed = wearProfileNames((data ?? []) as EntourageGuestRow[], await linkedAhead);
     const tray = await trayRead;
     if (tray.error) logQueryError('loadEntourage tray', tray.error, { event_id: eventId }, 'graceful_degrade');
     const out = new Set(((tray.data ?? []) as Array<{ guest_id: string }>).map((r) => r.guest_id));
@@ -2355,7 +2365,7 @@ export const loadEntourage = cache(
        rows (`printedRowsAsDrafted`) and printed by the same builder. */
     if (marchSteps?.length) {
       const savedOrder = await sectionOrderAhead;
-      const marked = ((data ?? []) as EntourageGuestRow[]).map((r) => (r.guest_id && out.has(r.guest_id) ? { ...r, not_walking: true } : r));
+      const marked = printed.map((r) => (r.guest_id && out.has(r.guest_id) ? { ...r, not_walking: true } : r));
       const drafted = await draftedMarchPrint(admin, eventId, marked, savedOrder, marchSteps, nameStyle);
       if (drafted) return drafted;
     }
@@ -2367,7 +2377,7 @@ export const loadEntourage = cache(
     );
     return entourageWithProxies(
       buildEntourage(
-        ((data ?? []) as EntourageGuestRow[]).map((r) => (r.guest_id && out.has(r.guest_id) ? { ...r, not_walking: true } : r)),
+        printed.map((r) => (r.guest_id && out.has(r.guest_id) ? { ...r, not_walking: true } : r)),
         await sectionOrderAhead,
         await (roleNamesAhead ?? loadEventRoleNames(admin, eventId)),
         nameStyle ?? (await (nameStyleAhead ?? loadEventNameStyle(admin, eventId))),
@@ -2395,7 +2405,7 @@ export const loadMarch = cache(
     eventId: string,
   ): Promise<{ walking: EntourageGroup[]; out: EntourageGroup[] | null; unread?: true }> => {
     const roles = MARCH_ROLES;
-    const [guestRes, trayRes, ownRes] = await Promise.all([
+    const [guestRes, trayRes, ownRes, linked] = await Promise.all([
       admin
         .from('guests')
         // + the parent fields (gender, attire): a parent told by them reads "Mother of the Groom" on the march too, as on every print.
@@ -2408,6 +2418,7 @@ export const loadMarch = cache(
       /* 🏷 The couple's own march groups (owner 2026-10-29). Unread is never "none": a march drawn without them would put
          their walkers back in their role sections — a different march — so it is said like an unread march. */
       admin.from('march_groups').select('group_key, label').eq('event_id', eventId),
+      linkedNamesOnce(admin, eventId), // 🪪 beside the guest read
     ]);
     if (ownRes.error) {
       logQueryError('loadMarch own groups', ownRes.error, { event_id: eventId }, 'graceful_degrade');
@@ -2420,7 +2431,7 @@ export const loadMarch = cache(
     }
     if (trayRes.error) logQueryError('loadMarch tray', trayRes.error, { event_id: eventId }, 'graceful_degrade');
     const outIds = trayRes.error ? null : new Set(((trayRes.data ?? []) as Array<{ guest_id: string }>).map((r) => r.guest_id));
-    const rows = (guestRes.data ?? []) as EntourageGuestRow[];
+    const rows = wearProfileNames((guestRes.data ?? []) as EntourageGuestRow[], linked);
     const [order, names, style] = await Promise.all([
       loadEntourageSectionOrder(admin, eventId),
       loadEventRoleNames(admin, eventId),

@@ -19,14 +19,10 @@
  * `lib/couple-booked-and-settled.server.ts`.
  */
 import { FEE_SETTLED_STATUSES, FEE_VOID_STATUSES } from '@/lib/event-access-stage';
+import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 
 /** `event_vendors.status` values that mean a booking was confirmed. */
-export const CONFIRMED_BOOKING_STATUSES: ReadonlySet<string> = new Set([
-  'contracted',
-  'deposit_paid',
-  'delivered',
-  'complete',
-]);
+export const CONFIRMED_BOOKING_STATUSES: ReadonlySet<string> = new Set<string>(BOOKED_EVENT_VENDOR_STATUSES);
 
 /** What the fee read found for ONE booking. */
 export type CoupleFeeFact =

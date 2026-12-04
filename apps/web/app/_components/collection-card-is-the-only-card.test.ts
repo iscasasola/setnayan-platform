@@ -58,7 +58,13 @@ const SIGNATURES: ReadonlyArray<{ what: string; needle: string }> = [
  * Every collection that has adopted the standard. Adding one here is how a new
  * adopter is enrolled; each must import the component and mount it.
  */
-const ADOPTERS: ReadonlyArray<string> = ['(hub)/dashboard/page.tsx'];
+// 2 Dec 2026 (simpler My Home): the account home's Events board — the standard's first and only full adopter
+// (`<CollectionCard>` in a `<CollectionGrid>`) — is retired; the Yours list is rows, not cards. What still adopts the
+// standard is its "+ New" tile, on two supplier screens. Each entry names the pieces it must mount.
+const ADOPTERS: ReadonlyArray<{ rel: string; mounts: ReadonlyArray<RegExp> }> = [
+  { rel: 'vendor-dashboard/performance/_components/analytics-carousel.tsx', mounts: [/<NewThingTile\b/] },
+  { rel: 'vendor-dashboard/shop/_components/shop-makers.tsx', mounts: [/<NewThingTile\b/] },
+];
 
 function sourceFiles(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
@@ -102,20 +108,21 @@ test('the card lives in ONE file — no collection carries a forked copy', () =>
 });
 
 test('every adopter renders through the component', () => {
-  for (const rel of ADOPTERS) {
+  assert.ok(ADOPTERS.length > 0, 'no adopter left — re-aim this guard or retire the standard');
+  for (const { rel, mounts } of ADOPTERS) {
     const src = stripComments(readFileSync(join(APP, rel), 'utf8'));
     assert.match(
       src,
       /from '@\/app\/_components\/collection-card'/,
       `${rel} no longer imports the collection card`,
     );
-    const cards = (src.match(/<CollectionCard\b/g) ?? []).length;
-    const grids = (src.match(/<CollectionGrid>/g) ?? []).length;
-    assert.ok(cards >= 1, `${rel} mounts no <CollectionCard>`);
-    assert.ok(grids >= 1, `${rel} lays its cards out in no <CollectionGrid>`);
+    for (const re of mounts) assert.match(src, re, `${rel} no longer mounts ${re.source}`);
     // The inline shell it was extracted from must not come back beside it.
     assert.doesNotMatch(src, /function CardShell\b/, `${rel} grew its own CardShell again`);
   }
+  // Home must not grow a private card again now that it left the standard.
+  const home = stripComments(readFileSync(join(APP, '(hub)/dashboard/page.tsx'), 'utf8'));
+  assert.doesNotMatch(home, /function CardShell\b|function GlassEventCard\b/, 'Home grew its own event card again');
 });
 
 async function render(el: React.ReactElement): Promise<string> {

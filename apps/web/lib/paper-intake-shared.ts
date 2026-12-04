@@ -7,8 +7,8 @@ import { formatCount } from '@/lib/format-number';
 import { isRecognisedRead } from '@/lib/paper-recognised';
 import type { ModelPaperRead } from '@/lib/verification-paper-read';
 
-/** Tries per paper (owner 2026-11-14: "3 tries per paper"). */
-export const MAX_TRIES = 3;
+import { MAX_TRIES } from '@/lib/paper-limits';
+export { MAX_TRIES, PAPER_PAGES_PER_DAY, MAX_FILES_PER_INTAKE } from '@/lib/paper-limits';
 
 /**
  * 🧾 ONE PAPER, ONE STATE (walk W1-B12, 16 Nov 2026). The upload place drew a paper twice from two sources: the list
@@ -67,6 +67,8 @@ const REFUSALS: ReadonlySet<IntakeOutcome> = new Set<IntakeOutcome>([
   'other',
   'file_refused',
   'reader_unavailable',
+  'daily_limit',
+  'same_file',
 ]);
 
 type StoredSlot = { r2_key?: unknown; manual?: unknown; attempts?: unknown; evidence?: { model?: unknown } | null } | null;
@@ -140,4 +142,20 @@ export function latestReportBySlot<R extends Pick<IntakeReport, 'slot'>>(reports
 /** The reports that name NO paper — the only ones the list draws on its own (they are nobody's state). */
 export function unplacedReports<R extends Pick<IntakeReport, 'slot'>>(reports: readonly R[]): R[] {
   return reports.filter((r) => !r.slot);
+}
+
+/**
+ * 🔎 "We read this as …" — the reader's own sentence about a page we could not place or read cleanly, said back to
+ * the supplier so they can tell a bad photo from the wrong paper (owner 2 Dec 2026: "Business permit cannot be
+ * detected"). The reader writes "Read as a …" (`PAPER_READ_PROMPT`'s `read_as`); the screen says it in our voice.
+ * null when the reader said nothing.
+ */
+export function sawLine(saw: string | null | undefined): string | null {
+  const t = (saw ?? '').replace(/\s+/g, ' ').trim();
+  if (!t) return null;
+  const rest = t.replace(/^(?:we\s+)?read\s+(?:this\s+)?as\s+/i, '').replace(/[.。]+$/, '');
+  if (!rest) return null;
+  // "A DTI certificate…" → "a DTI certificate…"; a name ("ICASA ENTERPRISE") keeps its capitals.
+  const said = /^(?:A|An|The)\b/.test(rest) ? `${rest.charAt(0).toLowerCase()}${rest.slice(1)}` : rest;
+  return `We read this as ${said}.`;
 }

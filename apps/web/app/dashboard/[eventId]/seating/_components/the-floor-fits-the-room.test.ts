@@ -27,12 +27,15 @@ const ed = stripComments(readFileSync(join(SEATING, '_components', 'seating-edit
 const actions = stripComments(readFileSync(join(SEATING, 'actions.ts'), 'utf8'));
 
 test('1 · Fit is the room — the core’s answer, clear of the pinned row and the thumb row', () => {
-  const fit = ed.slice(ed.indexOf('const fitView = () => {'), ed.indexOf('useEffect(', ed.indexOf('const fitView = () => {')));
-  assert.match(fit, /const v = fitRoom\(\{/, 'Fit is not the shared core’s');
+  // 🔍 The room Fit reads is `roomFrame` (the opening view reads the same one, seat plan BUILD-PLAN § 4 row 7).
+  const fit = ed.slice(ed.indexOf('const roomFrame = () => {'), ed.indexOf('const overviewView = () => {'));
+  assert.match(fit, /const fitView = \(\) => \{\s*const frame = roomFrame\(\);\s*if \(!frame\) return;\s*const v = fitRoom\(frame\.fit\);/, 'Fit is not the shared core’s');
   assert.match(fit, /room: \{ left: cell \? rect\.left - cell\.left : 0, top: cell \? rect\.top - cell\.top : 0, width: rect\.width, height: rect\.height \},/, 'the ROOM is not what is framed');
   assert.match(fit, /inset: cell \? \{ top: px\('--gs-stick-h'\), bottom: Math\.max\(0, px\('--sn-thumb-room'\) - px\('--sn-bottomdock-h'\)\) \} : undefined,/, 'the room is fitted under the chrome');
   assert.doesNotMatch(fit, /if \(!Number\.isFinite\(minX\)\)|fitW \/ bw/, 'Fit frames the tables again');
-  assert.match(ed, /if \(inGuests\) return fitViewRef\.current\(\);/, 'a sized room opens on the old overview in Guests');
+  // A sized room opens through the one opener; in Guests its fitted answer is Fit's own (never the old overview).
+  assert.match(ed, /const frame = requestAnimationFrame\(\(\) => openViewRef\.current\(\)\);/, 'a sized room does not open through the one opener');
+  assert.match(ed, /else if \(venueScaled && !inGuests\) overviewView\(\);/, 'a sized room opens on the old overview in Guests');
   assert.match(ed, /fitViewRef\.current\(\);\s*studioFitRef\.current = \{ z: zoomRef\.current, x: panRef\.current\.x, y: panRef\.current\.y \};\s*\}, 80\);[\s\S]{0,200}\}, \[tables\.length, addingTable\]\);/, 'the plan does not refit after an add or a draft');
 });
 
@@ -44,7 +47,7 @@ test('2 · the draft says one line with Undo, in the thumb row’s toast — not
   assert.match(ed, /: floorNote\s*\? \{ text: floorNote\.text, onUndo: floorNote\.undo, onDismiss: \(\) => setFloorNote\(null\) \}/, 'the floor’s line is not the toast');
   assert.match(ed, /if \(floorNote\) setMoveNote\(null\);/, 'an older seat-move line hides the floor’s newer one');
   assert.match(ed, /: !inGuests && \(notice \|\| \(autoRun && !isPhone\)\) \? 'notice'/, 'a notice strip can cover the zoom in Guests again');
-  assert.match(ed, /: inGuests && notice\s*\? \{ text: notice, onUndo: null, onDismiss: \(\) => setNotice\(null\) \}/, 'a plain notice is lost in Guests');
+  assert.match(ed, /: inGuests && notice\s*\? \{ text: notice, onUndo: null, bad: notice === refusedNotice, onDismiss: \(\) => setNotice\(null\) \}/, 'a plain notice is lost in Guests, or a refusal is drawn as a ✓');
 });
 
 test('3 · the draft uses the grid, and its Undo takes back exactly its own tables', () => {
@@ -71,7 +74,8 @@ test('4 · names come on a tap until they can be read', async () => {
   assert.match(ed, /const NAME_READABLE_PX = 7;/);
   assert.match(ed, /details\?\.host === 'guests'\s*\? Math\.max\(0\.72, Math\.min\(zoomMaxRef\.current \* 0\.85, NAME_READABLE_PX \/ \(SEAT_NAME_PX \* roundScale\)\)\)\s*: 0\.72;/, 'names print from a fixed zoom again');
   assert.match(ed, /const farLook = inGuests && !detail;/);
-  assert.match(ed, /\{farLook \? <TableFillRing /);
+  // 🪑 The ring is the puck's; while chairs show, the table is drawn with them (owner 3 Dec).
+  assert.match(ed, /\{farLook && !chairsOn \? <TableFillRing /);
   const ring = ed.slice(ed.indexOf('function TableFillRing('), ed.indexOf('function dominantColor('));
   assert.match(ring, /const tone = full \? 'text-success-600' : 'text-gold';/, 'green is not full / gold is not "has room"');
   assert.match(ring, /strokeDasharray=\{`\$\{c \* share\} \$\{c\}`\}/, 'the ring does not fill with the chairs');
@@ -97,7 +101,8 @@ test('6 · a moved table lines up through the core — on both plans — and say
   const drag = ed.slice(ed.indexOf('const snap = snapToLines({'), ed.indexOf('linedWithRef.current = lined;'));
   assert.ok(drag.length > 0, 'the couple’s drag no longer snaps through the core');
   assert.match(drag, /stage: \{ x: stage\.x, y: stage\.y \},/, 'the stage line is not a line');
-  assert.match(ed, /Lined up with \{tables\.find\(\(t\) => t\.table_id === linedWithRef\.current\)!\.table_label\}/);
+  // 🪑 …naming the table as it SHOWS (lib/table-auto-name.ts, 27 Nov), not its stored label.
+  assert.match(ed, /Lined up with \{shownNames\.get\(linedWithRef\.current!\) \?\? ''\}/);
   // a shop's hall IS this editor in venue mode (PlanMaker retired): the one snap is not skipped for a venue
   const guard = ed.slice(ed.lastIndexOf('if (', ed.indexOf('const snap = snapToLines({')), ed.indexOf('const snap = snapToLines({'));
   assert.doesNotMatch(guard, /isVenue|venueMode|source\.kind/, 'a shop’s Spaces does not line up through the same rule');

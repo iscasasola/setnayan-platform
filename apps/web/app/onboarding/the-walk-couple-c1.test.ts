@@ -40,7 +40,8 @@ test('F-W2-03 · the step bar takes one press per step', () => {
 });
 
 test('F-W2-01 · Home’s schedule says no invented day for an event with no date', () => {
-  assert.match(code('app/dashboard/[eventId]/page.tsx'), /undated: !\(event as \{ event_date\?: string \| null \}\)\.event_date/);
+  // The read moved into the event's one Today reader (My Home's "N need you" runs it too).
+  assert.match(code('lib/event-today-read.server.ts'), /undated: !str\('event_date'\)/);
   assert.match(code('lib/home-schedule.server.ts'), /undated: opts\.undated/);
 });
 

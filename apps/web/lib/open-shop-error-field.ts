@@ -13,6 +13,7 @@
 import { OPEN_SHOP_ERRORS, OPEN_SHOP_PHONE_BOX_ERROR } from '@/lib/open-shop-validation';
 import { OPEN_SHOP_ACCOUNT_ERRORS } from '@/lib/open-shop-account';
 import { TERMS_REQUIRED_MESSAGE } from '@/lib/terms-agreement';
+import { VENUE_SIZE_ERRORS } from '@/lib/venue-size';
 
 export type OpenShopField =
   | 'shop_name'
@@ -22,6 +23,8 @@ export type OpenShopField =
   | 'location'
   | 'contact_name'
   | 'contact_phone'
+  | 'in_business_since_year'
+  | 'venue_size'
   | 'contact_email'
   | 'password'
   | 'terms'
@@ -43,6 +46,9 @@ const OWNER: ReadonlyArray<readonly [string, OpenShopField]> = [
   [OPEN_SHOP_ERRORS.contactPhone, 'contact_phone'],
   [OPEN_SHOP_ERRORS.contactPhoneNotPh, 'contact_phone'],
   [OPEN_SHOP_PHONE_BOX_ERROR, 'contact_phone'],
+  [OPEN_SHOP_ERRORS.inBusinessSince, 'in_business_since_year'],
+  [OPEN_SHOP_ERRORS.venueSize, 'venue_size'],
+  ...Object.values(VENUE_SIZE_ERRORS).map((e) => [e, 'venue_size'] as const),
   [OPEN_SHOP_ERRORS.contactEmail, 'contact_email'],
   [OPEN_SHOP_ACCOUNT_ERRORS.blacklisted, 'contact_email'],
   [OPEN_SHOP_ACCOUNT_ERRORS.emailTaken, 'contact_email'],
@@ -67,19 +73,29 @@ export function openShopErrorWords(error: string): string {
   return error === OPEN_SHOP_ERRORS.contactPhoneNotPh ? OPEN_SHOP_PHONE_BOX_ERROR : error;
 }
 
-/** The step that owns a box — the redirect's `?step=` must agree with it (`four-steps.test.ts`). */
-export const OPEN_SHOP_FIELD_STEP: Readonly<Record<Exclude<OpenShopField, 'submit'>, 1 | 2 | 3 | 4 | 5>> = {
-  // 🚪 The supplier onboarding's five screens (owner 19 Nov, `lib/supplier-onboarding.ts` ONBOARDING_STEP):
-  // 1 · Open your shop — the name and the main service on one screen
+/**
+ * The step that owns a box — the redirect's `?step=` must agree with it (`two-steps.test.ts`).
+ *
+ * 🚪 TWO STEPS (owner 2026-12-01: *"we want to make it simpler … input the shop information they need. and link it to a
+ * user account … and the role of that account"*; prototype `open_shop_two_steps_2026-12-01.html`):
+ *   1 · Your shop    — the name, what you do, the city, the mobile number, the year (a venue: its room)
+ *   2 · Your account — Google / Apple / Email (your name · email · password), your role, the Terms
+ * The events (all ticked) are posted by step 1 itself, and the extra services, the pin and the first card left the door.
+ */
+export type OpenShopStep = 1 | 2;
+export const OPEN_SHOP_STEP_COUNT = 2;
+export const OPEN_SHOP_FIELD_STEP: Readonly<Record<Exclude<OpenShopField, 'submit'>, OpenShopStep>> = {
+  // 1 · Your shop
   shop_name: 1,
   service: 1,
-  // 3 · Check your shop — each of these is a sheet over the list (`FIELD_FACT` names which)
-  events: 3,
-  extras: 3,
-  location: 3,
-  contact_name: 3,
-  contact_phone: 3,
-  // 2 · Create your account — SECOND, never last
+  events: 1,
+  extras: 1,
+  location: 1,
+  contact_phone: 1,
+  in_business_since_year: 1,
+  venue_size: 1,
+  // 2 · Your account — the name is the account's (Google / Apple / signed in), or the Email way's "Your name"
+  contact_name: 2,
   contact_email: 2,
   password: 2,
   terms: 2,
@@ -89,9 +105,11 @@ export const OPEN_SHOP_FIELD_STEP: Readonly<Record<Exclude<OpenShopField, 'submi
 /**
  * W1-B3 (walk 16 Nov 2026) — the step a refusal is DRAWN on: the step that owns its box, so the sentence is never about
  * a screen the supplier cannot see; the server's `?step=` only for a sentence no box owns (`submit`), and step 1 when
- * neither says.
+ * neither says. A `?step=` past the last step (an older page's 3 · 4 · 5, the account module's 5) is the account step —
+ * the last one, where the submit lives.
  */
-export function refusalStep(field: OpenShopField | null, fromServer: number | undefined): 1 | 2 | 3 | 4 | 5 {
+export function refusalStep(field: OpenShopField | null, fromServer: number | undefined): OpenShopStep {
   if (field && field !== 'submit') return OPEN_SHOP_FIELD_STEP[field];
-  return fromServer && fromServer >= 1 && fromServer <= 5 ? (fromServer as 1 | 2 | 3 | 4 | 5) : 1;
+  if (!fromServer || !Number.isFinite(fromServer) || fromServer < 1) return 1;
+  return fromServer >= OPEN_SHOP_STEP_COUNT ? 2 : 1;
 }

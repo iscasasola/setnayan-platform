@@ -533,3 +533,51 @@ export async function resolveMayaConfig(): Promise<MayaConfig> {
   }
   return resolved;
 }
+
+// ── Maya Vault (saved cards) credentials ─────────────────────────────────────
+//
+// 💳 Owner 2026-12-01 (DECISION_LOG 723109bc): a maker kept by card is saved and charged through Maya Vault — its own
+// key pair (Maya Manager 1.0), on the SAME host as Checkout, so the endpoint is Checkout's (`resolveMayaConfig`).
+// DB-first / env-fallback like every key, and the same staging lock. Shaped as a `MayaConfig` so the shipped payment
+// reads (`fetchMayaPayment`, the settle path) take it unchanged. The PUBLIC key is the one Maya means for the browser
+// (it tokenises the card there); the SECRET key never leaves the server.
+export async function resolveMayaVaultConfig(): Promise<MayaConfig> {
+  const checkout = await resolveMayaConfig();
+  let publicKey = '';
+  let secretKey = '';
+  try {
+    const { data } = await createAdminClient()
+      .from('platform_integration_secrets')
+      .select('maya_vault_public_key_enc, maya_vault_secret_key_enc')
+      .eq('id', 1)
+      .maybeSingle();
+    const sec = data as Record<string, unknown> | null;
+    const pubEnc = sec?.maya_vault_public_key_enc as string | null | undefined;
+    const secEnc = sec?.maya_vault_secret_key_enc as string | null | undefined;
+    if (pubEnc) {
+      try {
+        publicKey = decryptToken(pubEnc);
+      } catch {
+        /* bad ciphertext → env fallback */
+      }
+    }
+    if (secEnc) {
+      try {
+        secretKey = decryptToken(secEnc);
+      } catch {
+        /* bad ciphertext → env fallback */
+      }
+    }
+  } catch {
+    // DB unreachable / columns absent → env fallback below.
+  }
+  const resolved: MayaConfig = {
+    publicKey: publicKey || process.env.MAYA_VAULT_PUBLIC_KEY || '',
+    secretKey: secretKey || process.env.MAYA_VAULT_SECRET_KEY || '',
+    checkoutEndpoint: checkout.checkoutEndpoint,
+  };
+  if (stagingRefusesMoney(mayaEnvironment(resolved.checkoutEndpoint), process.env)) {
+    return { publicKey: '', secretKey: '', checkoutEndpoint: resolved.checkoutEndpoint };
+  }
+  return resolved;
+}

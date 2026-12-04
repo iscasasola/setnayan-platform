@@ -7,12 +7,14 @@ import {
   foldBusinessName,
   maskTin,
   nameSimilarity,
+  samePerson,
   tinDigits,
   urlCarriesNumber,
   type AutoVerifyInput,
   type PaperEvidence,
 } from './auto-verify';
 import type { ModelPaperRead } from './verification-paper-read';
+import { expandQrText } from './qr-number-decode';
 import type { LivePageResult } from './qr-live-check';
 
 /**
@@ -31,6 +33,7 @@ const ISSUED_BY = {
   sec: 'Securities and Exchange Commission',
   bir: 'Bureau of Internal Revenue',
   lgu: 'Office of the City Mayor, Pasig City',
+  id: 'Land Transportation Office',
 } as Record<string, string>;
 const model = (over: Partial<ModelPaperRead>): ModelPaperRead => ({
   issuer: ISSUED_BY[over.registry ?? 'dti'] ?? null,
@@ -74,8 +77,33 @@ const clean = (): AutoVerifyInput => ({
       qrTexts: [],
       model: model({ registry: 'lgu', registrationNumber: '2026-0042', city: 'Pasig', expirationDate: '2026-12-31', accountName: 'Liwanag Blooms Event Styling Enterprises' }),
     },
+    {
+      // 🪪 The owner's ID (owner 2 Dec 2026) — a Driver's License in the OWNER's name, surname first as LTO prints it.
+      slotKey: 'government_id',
+      fileProblem: null,
+      qrTexts: [],
+      model: idModel(),
+    },
   ],
 });
+
+function idModel(over: Partial<ModelPaperRead> = {}): ModelPaperRead {
+  return model({
+    registry: 'id',
+    idType: 'drivers_license',
+    idNumber: 'N01-12-123456',
+    mrz: [],
+    ownerName: 'DELA CRUZ, JUAN',
+    accountName: null,
+    registrationNumber: null,
+    rdo: null,
+    address: null,
+    city: null,
+    barangay: null,
+    expirationDate: '2030-05-05',
+    ...over,
+  });
+}
 
 function paper(i: AutoVerifyInput, slot: PaperEvidence['slotKey']): PaperEvidence {
   return i.papers.find((p) => p.slotKey === slot)!;
@@ -90,21 +118,22 @@ function onlyFails(i: AutoVerifyInput, key: string) {
   return d;
 }
 
-test('clean papers → verify, seven of seven', () => {
+test('clean papers → verify, eight of eight', () => {
   const d = decideAutoVerify(clean());
   assert.equal(d.decision, 'verify', d.reason);
-  assert.equal(d.checks.length, 7);
+  assert.equal(d.checks.length, 8);
   assert.ok(d.checks.every((c) => c.pass));
   assert.deepEqual(
     d.checks.map((c) => c.label),
     [
-      'All three papers read',
+      'All three business papers read',
       'The name agrees across them',
       'Nothing expired',
       'The DTI/SEC QR is official and carries the same number',
       'The number and TIN are on no other shop',
       'The reader was confident',
       'The BIR 2303 and the permit match',
+      'The owner’s ID is the owner on the papers',
     ],
   );
 });
@@ -233,7 +262,9 @@ test('4 fails alone — a COPIED official QR whose number differs from the paper
   assert.match(d.reason, /different number/);
 });
 test('4 fails alone — a look-alike host', () => {
-  for (const evil of ['https://bnrs.dti.gov.ph.evil.com/verify?bn=5512034', 'https://evil-dti.gov.ph/?bn=5512034', 'https://dti.gov.ph@evil.com/?bn=5512034', 'http://bnrs.dti.gov.ph/verify?bn=5512034']) {
+  // 🧾 2 Dec 2026: plain `http://bnrs.dti.gov.ph/…` left this list — it is what DTI really prints (the owner's own
+  // certificate). The scheme proves nothing a forger could not print; the HOST and the NUMBER do (see the real-QR test).
+  for (const evil of ['https://bnrs.dti.gov.ph.evil.com/verify?bn=5512034', 'https://evil-dti.gov.ph/?bn=5512034', 'https://dti.gov.ph@evil.com/?bn=5512034', 'http://bnrs.dti.gov.ph.evil.com/verify?bn=5512034']) {
     const i = clean();
     paper(i, 'dti_certificate').qrTexts = [evil];
     onlyFails(i, 'qr_official');
@@ -268,6 +299,18 @@ test('4 — a live page that disagrees fails; one that agrees is recorded as str
     k.livePage = live({ outcome, numberOnPage: null, nameOnPage: null });
     assert.equal(decideAutoVerify(k).decision, 'verify', `a ${outcome} page falls back to the number-in-link rule`);
   }
+  // 🏷 The page's own status (2 Dec 2026): REGISTERED is recorded; CANCELLED / EXPIRED go to a person; none read is unknown.
+  const reg = clean();
+  reg.livePage = live({ status: 'REGISTERED' });
+  assert.match(decideAutoVerify(reg).checks.find((c) => c.key === 'qr_official')!.detail, /\(REGISTERED\)/);
+  for (const bad of ['CANCELLED', 'EXPIRED', 'not registered']) {
+    const c = clean();
+    c.livePage = live({ status: bad });
+    assert.match(onlyFails(c, 'qr_official').reason, new RegExp(bad));
+  }
+  const unread = clean();
+  unread.livePage = live({ status: null });
+  assert.equal(decideAutoVerify(unread).decision, 'verify');
   // …and never passes on its own: a page that agrees cannot rescue a copied QR.
   const m = clean();
   paper(m, 'dti_certificate').qrTexts = ['https://bnrs.dti.gov.ph/verify?bn=9900001'];
@@ -371,3 +414,146 @@ test('verification_state is written by the engine alone in the automatic path', 
     assert.ok(!/verification_state|public_visibility|\.from\('vendor_profiles'\)\s*\.update/.test(s), `${f} writes the badge itself`);
   }
 });
+
+/* 🧾 THE REAL DTI QR (owner's own certificate, 2 Dec 2026): plain http, the number base64-encoded in keyword2 */
+test('4 passes — a real BNRS QR: http, and the number base64 in the link ("ODI5NzUwOA" = 8297508)', () => {
+  // The server expands the base64 value first (`expandQrText`, server-only so the phone never downloads it).
+  const real = expandQrText('http://bnrs.dti.gov.ph/search/search_this?keyword=&keyword2=ODI5NzUwOA');
+  assert.match(real, /#decoded=8297508$/);
+  assert.equal(urlCarriesNumber(real, '8297508'), true);
+  assert.equal(urlCarriesNumber(real, '8297509'), false, 'a different number never matches the encoded one');
+  assert.equal(urlCarriesNumber(expandQrText('http://bnrs.dti.gov.ph/search?keyword2=ODI5NzUwODk'), '8297508'), false, 'a longer number is not a match');
+  assert.equal(expandQrText('not a url'), 'not a url');
+  assert.equal(urlCarriesNumber('http://bnrs.dti.gov.ph/search?keyword2=ODI5NzUwOA', '8297508'), false, 'unexpanded, the pure check sees no number');
+  const i = clean();
+  paper(i, 'dti_certificate').qrTexts = [real];
+  paper(i, 'dti_certificate').model = { ...paper(i, 'dti_certificate').model!, registrationNumber: '8297508' };
+  const c = decideAutoVerify(i).checks.find((x) => x.key === 'qr_official')!;
+  assert.ok(c.pass, c.detail);
+});
+
+test('4 still fails — http on a look-alike host, and a credentials-bearing link', () => {
+  const i = clean();
+  paper(i, 'dti_certificate').qrTexts = ['http://bnrs.dti.gov.ph.evil.com/search?keyword2=NTUxMjAzNA'];
+  assert.equal(decideAutoVerify(i).checks.find((x) => x.key === 'qr_official')!.pass, false);
+  paper(i, 'dti_certificate').qrTexts = ['ftp://bnrs.dti.gov.ph/5512034'];
+  assert.equal(decideAutoVerify(i).checks.find((x) => x.key === 'qr_official')!.pass, false, 'only http/https');
+});
+
+test('the server expands every QR before the decision, and the pure file never ships the decoder', () => {
+  const { readFileSync } = require('node:fs') as typeof import('node:fs');
+  const { join } = require('node:path') as typeof import('node:path');
+  const server = readFileSync(join(__dirname, 'auto-verify.server.ts'), 'utf8');
+  assert.match(server, /qrTexts: \(s\?\.evidence\?\.qrTexts \?\? \[\]\)\.map\(expandQrText\)/, 'the real DTI QR (base64 number) would fail check 4 again');
+  const pure = readFileSync(join(__dirname, 'auto-verify.ts'), 'utf8');
+  assert.doesNotMatch(pure, /qr-number-decode|base64Text|atob\(/, 'the decoder moved into a file the phone downloads (Maker budget)');
+});
+
+/* 🧑 ONE PERSON, TWO PRINTINGS (owner walk 2 Dec 2026: his real DTI + BIR 2303 read as "a different shop name") */
+test('samePerson — surname first, a middle initial and a generation mark are the same person; a shared word alone is not', () => {
+  assert.equal(samePerson('CASASOLA, INDALECIO S. II', 'INDALECIO SACDALAN CASASOLA II'), true);
+  assert.equal(samePerson('DELA CRUZ, JUAN P.', 'JUAN PEDRO DELA CRUZ'), true);
+  assert.equal(samePerson('JUAN', 'JUAN DELA CRUZ'), false, 'one shared first name is never a match');
+  assert.equal(samePerson('CASASOLA, MARIA S.', 'INDALECIO SACDALAN CASASOLA'), false, 'a relative is not the owner');
+  assert.equal(samePerson('JUAN DELA CRUZ', 'JUAN SANTOS'), false);
+  assert.equal(samePerson('SETNAYAN SOFTWARE DEVELOPMENT SERVICE', 'INDALECIO SACDALAN CASASOLA II'), false);
+});
+
+test('2 passes — a sole proprietor whose BIR 2303 names the taxpayer surname first and prints no trade name', () => {
+  const i = clean();
+  paper(i, 'dti_certificate').model = { ...paper(i, 'dti_certificate').model!, ownerName: 'JUAN PEDRO DELA CRUZ' };
+  paper(i, 'bir_2303').model = { ...paper(i, 'bir_2303').model!, accountName: null, ownerName: 'DELA CRUZ, JUAN P.' };
+  paper(i, 'mayors_permit').model = { ...paper(i, 'mayors_permit').model!, ownerName: 'JUAN P. DELA CRUZ' };
+  const d = decideAutoVerify(i);
+  assert.ok(d.checks.find((c) => c.key === 'name_agrees')!.pass, d.reason);
+});
+
+test('2 still fails — the same owner on a paper that prints ANOTHER business name', () => {
+  const i = clean();
+  paper(i, 'dti_certificate').model = { ...paper(i, 'dti_certificate').model!, ownerName: 'JUAN PEDRO DELA CRUZ' };
+  paper(i, 'bir_2303').model = { ...paper(i, 'bir_2303').model!, accountName: 'KUSINA ROSARIO CATERING', ownerName: 'DELA CRUZ, JUAN P.' };
+  paper(i, 'mayors_permit').model = { ...paper(i, 'mayors_permit').model!, ownerName: 'JUAN P. DELA CRUZ' };
+  assert.equal(decideAutoVerify(i).checks.find((c) => c.key === 'name_agrees')!.pass, false);
+});
+
+
+// ---------------------------------------------------------------------------
+// 🪪 8 · The owner's ID (owner 2 Dec 2026: "National ID, Driver's License and Passport" · no selfie)
+// ---------------------------------------------------------------------------
+
+function withId(m: ModelPaperRead | null, extra: Partial<PaperEvidence> = {}): AutoVerifyInput {
+  const i = clean();
+  const p = paper(i, 'government_id');
+  p.model = m;
+  Object.assign(p, extra);
+  return i;
+}
+
+test('8 fails alone — no owner’s ID was sent', () => {
+  const i = clean();
+  i.papers = i.papers.filter((p) => p.slotKey !== 'government_id');
+  onlyFails(i, 'owner_id');
+});
+
+test('8 fails alone — the ID is somebody else’s (a manager’s own ID is not the owner’s)', () => {
+  const d = onlyFails(withId(idModel({ ownerName: 'SANTOS, MARIA' })), 'owner_id');
+  assert.match(d.reason, /SANTOS, MARIA/);
+});
+
+test('8 fails alone — an ID we do not take (a UMID)', () => {
+  onlyFails(withId(idModel({ idType: 'other_id' })), 'owner_id');
+});
+
+test('8 fails alone — an expired license', () => {
+  const d = onlyFails(withId(idModel({ expirationDate: '2026-01-01' })), 'owner_id');
+  assert.match(d.reason, /ran out/);
+});
+
+test('8 fails alone — a license number that is not an LTO number', () => {
+  onlyFails(withId(idModel({ idNumber: '12345' })), 'owner_id');
+});
+
+test('8 fails alone — a license that does not show the LTO as its issuer', () => {
+  onlyFails(withId(idModel({ issuer: 'Acme Printing Services', readAs: 'Read as a company ID.' })), 'owner_id');
+});
+
+test('8 fails alone — typed after three tries', () => {
+  onlyFails(withId(idModel(), { manual: true }), 'owner_id');
+});
+
+test('8 passes — a National ID (16 digits, no end date) and a Passport whose machine lines add up', () => {
+  const philsys = idModel({ idType: 'philsys', idNumber: '4815-2963-7401-2286', expirationDate: null, issuer: 'Philippine Statistics Authority' });
+  assert.equal(decideAutoVerify(withId(philsys)).decision, 'verify');
+  // ICAO 9303 specimen-style line, check digits computed: number P4821937B? → 9 chars "P4821937B".
+  const line2 = mrzLine('P4821937B', '900101', '300505');
+  const passport = idModel({ idType: 'passport', idNumber: 'P4821937B', issuer: 'Department of Foreign Affairs', mrz: ['P<PHLDELA<CRUZ<<JUAN<<<<<<<<<<<<<<<<<<<<<<<<<', line2] });
+  assert.equal(decideAutoVerify(withId(passport)).decision, 'verify', decideAutoVerify(withId(passport)).reason);
+  // One wrong check digit → a person.
+  const broken = line2.slice(0, 9) + String((Number(line2[9]) + 1) % 10) + line2.slice(10);
+  onlyFails(withId(idModel({ idType: 'passport', idNumber: 'P4821937B', issuer: 'Department of Foreign Affairs', mrz: ['P<PHLX', broken] })), 'owner_id');
+});
+
+test('8 — an SEC company prints no owner, so a person checks the ID holder', () => {
+  const i = clean();
+  paper(i, 'dti_certificate').model = { ...paper(i, 'dti_certificate').model!, ownerName: null };
+  paper(i, 'bir_2303').model = { ...paper(i, 'bir_2303').model!, ownerName: null };
+  const d = decideAutoVerify(i);
+  assert.equal(d.decision, 'to_admin');
+  assert.ok(d.checks.find((c) => c.key === 'owner_id' && !c.pass));
+});
+
+function mrzLine(num: string, dob: string, exp: string): string {
+  const cd = (f: string) => {
+    const w = [7, 3, 1];
+    let sum = 0;
+    for (let k = 0; k < f.length; k++) {
+      const ch = f[k]!;
+      const v = ch >= '0' && ch <= '9' ? ch.charCodeAt(0) - 48 : ch >= 'A' && ch <= 'Z' ? ch.charCodeAt(0) - 55 : 0;
+      sum += v * w[k % 3]!;
+    }
+    return String(sum % 10);
+  };
+  const n = num.padEnd(9, '<');
+  const line = `${n}${cd(n)}PHL${dob}${cd(dob)}M${exp}${cd(exp)}`;
+  return line.padEnd(44, '<');
+}

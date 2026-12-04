@@ -30,6 +30,7 @@ import { MomentVoicesFields, addedByShows } from './moment-voices-fields';
 import { Sheet } from '@/app/_components/sheet';
 import { PickMenu } from '../../editor/_components/pick-menu';
 import { SafeForm } from '@/app/dashboard/[eventId]/_components/safe-form';
+import { actionButtonClass } from '@/components/action-button-class';
 
 /**
  * 🧭 STUDIO › LOVE STORY'S ADD / EDIT SHEET (owner 2026-10-08, studio round 3) — the shipped
@@ -106,6 +107,7 @@ export function MomentSheetStudio({
   storeShell,
   proHref,
   proPrice,
+  planUnread = false,
   eventId,
   mediaUrls = {},
   trigger,
@@ -123,6 +125,7 @@ export function MomentSheetStudio({
   storeShell: boolean;
   proHref: string;
   proPrice: string | null;
+  planUnread?: boolean;
   eventId: string;
   mediaUrls?: Readonly<Record<string, string>>;
   trigger: React.ReactNode;
@@ -314,7 +317,7 @@ export function MomentSheetStudio({
                 ) : (
                   <div className="py-1">
                     <p className={eye}>Photos</p>
-                    <LoveStoryProLine storeShell={storeShell} href={proHref} price={proPrice} />
+                    <LoveStoryProLine storeShell={storeShell} href={proHref} price={proPrice} planUnread={planUnread} />
                   </div>
                 )}
               </div>
@@ -584,7 +587,7 @@ export function MomentSheetStudio({
                 >
                   Not now
                 </button>
-                <SubmitButton pendingLabel="Keeping…" className="button-primary">
+                <SubmitButton pendingLabel="Keeping…" className={actionButtonClass('brand', { main: true })}>
                   Keep this moment
                 </SubmitButton>
               </div>

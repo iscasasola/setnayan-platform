@@ -24,9 +24,6 @@ import { bookingCostWrite } from '@/lib/booking-cost-write';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ACTIONS = stripComments(readFileSync(path.join(HERE, 'actions.ts'), 'utf8'));
-const BENCH_PRICE = stripComments(
-  readFileSync(path.join(HERE, '_components', 'self-added-price.tsx'), 'utf8'),
-);
 
 describe('price-only leaves the rest of the costing alone', () => {
   // The payload is decided by lib/booking-cost-write.ts (#5936); updateVendorCosts hands it the switch.
@@ -55,15 +52,9 @@ describe('price-only leaves the rest of the costing alone', () => {
   });
 
   it('every price-only caller says so', () => {
-    assert.match(BENCH_PRICE, /fd\.set\('price_only', '1'\)/, 'the bench price control');
+    // Owner 3 Dec: retire the old bench — its inline price control is deleted; the two sheets remain the callers.
     // addManualSupplier + updateSelfAddedSupplier both build a costFd.
     const n = (ACTIONS.match(/costFd\.set\('price_only', '1'\)/g) ?? []).length;
     assert.equal(n, 2, `expected the add AND details sheets to post price_only, found ${n}`);
-  });
-
-  it('the bench control no longer echoes columns it does not own', () => {
-    for (const col of ['transport_php', 'food_allowance_php', 'crew_size', 'crew_meal_covered']) {
-      assert.ok(!BENCH_PRICE.includes(`'${col}'`), `the bench price control posts ${col} again`);
-    }
   });
 });

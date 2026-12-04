@@ -37,7 +37,7 @@ const headerTags = (html: string) => html.match(/<div[^>]*data-photo-group-heade
 const isSticky = (tag: string) => /class="[^"]*\bsticky\b/.test(tag);
 
 const head = (photoUrl: string | null) =>
-  renderToStaticMarkup(React.createElement(PhotoGroupHeader, { title: 'Venue & food', count: '6 categories · 2 booked', photoUrl }));
+  renderToStaticMarkup(React.createElement(PhotoGroupHeader, { title: 'Venue & church', count: '6 categories · 2 booked', photoUrl }));
 
 test('1 · with a taxonomy photo: the photo band (lazy, sized), the count on it, the title row sticky', () => {
   const html = head('/taxonomy/tiles/led_wall.webp');
@@ -53,7 +53,7 @@ test('1 · with a taxonomy photo: the photo band (lazy, sized), the count on it,
   assert.equal(tags.length, 1);
   assert.ok(isSticky(tags[0]!), 'the title row does not pin');
   assert.match(tags[0]!, /data-photo="photo"/);
-  assert.match(html, /<h3[^>]*>Venue &amp; food<\/h3>/, 'the title is not the heading');
+  assert.match(html, /<h3[^>]*>Venue &amp; church<\/h3>/, 'the title is not the heading');
 });
 
 test('2 · without a photo: the plain title row — no band, no <img>, no empty box — the count as its small line', () => {
@@ -69,7 +69,7 @@ test('2 · without a photo: the plain title row — no band, no <img>, no empty 
   assert.match(html, />6 categories · 2 booked</, 'the count is gone from the text row');
 });
 
-/** A wedding's list on the bench's code scope, with a photo on Venue & food's categories only. */
+/** A wedding's list on the bench's code scope, with a photo on Venue & church's categories only. */
 function weddingList(): FindList {
   const list = buildFindList({
     folders: [
@@ -103,15 +103,15 @@ test('3 · Find: EVERY group header is the shared one and pins, each in its own 
   const sections = html.split(/<section\b/).slice(1);
   assert.equal(sections.length, expected);
   for (const s of sections) assert.equal(headerTags(s).length, 1, 'a section holds no header, or two');
-  // Popular wears a photo of its own categories, Venue & food the other one (never the same picture twice while another is left);
+  // Popular wears a photo of its own categories, Venue & church the other one (never the same picture twice while another is left);
   // Photos & video and Music have none in the taxonomy → their plain rows.
-  const venueUrl = list.groups.find((g) => g.id === 'venue_food')?.photoUrl;
-  assert.ok(list.popularPhotoUrl && venueUrl && venueUrl !== list.popularPhotoUrl, 'Popular and Venue & food open on the same photo');
-  const venue = sections.find((s) => s.includes('data-find-group="venue_food"'))!;
-  assert.ok(venue.includes(`src="${venueUrl}"`), 'Venue & food does not wear its own photo');
+  const venueUrl = list.groups.find((g) => g.id === 'venue_church')?.photoUrl;
+  assert.ok(list.popularPhotoUrl && venueUrl && venueUrl !== list.popularPhotoUrl, 'Popular and Venue & church open on the same photo');
+  const venue = sections.find((s) => s.includes('data-find-group="venue_church"'))!;
+  assert.ok(venue.includes(`src="${venueUrl}"`), 'Venue & church does not wear its own photo');
   const popular = sections.find((s) => s.includes('data-find-popular'))!;
   assert.ok(popular.includes(`src="${list.popularPhotoUrl}"`), 'Popular does not wear its photo');
-  for (const id of ['look_style', 'photos_video', 'music_program']) {
+  for (const id of ['styling_flowers', 'photos_video', 'program_people']) {
     const s = sections.find((x) => x.includes(`data-find-group="${id}"`));
     if (!s) continue;
     assert.doesNotMatch(s, /<img/, `${id} has no photo in the taxonomy but drew one`);
@@ -123,15 +123,15 @@ test('4 · the photo is the ONE taxonomy source: picked from categoryPhotos, fol
   const list = weddingList();
   // a photo is the group's OWN category's; none → null
   const refs = pickFindHeaderPhotos(list, { florist: 'r2://samples/x.webp' });
-  assert.equal(refs.groups.look_style, 'r2://samples/x.webp');
-  assert.equal(refs.groups.venue_food, undefined);
+  assert.equal(refs.groups.styling_flowers, 'r2://samples/x.webp');
+  assert.equal(refs.groups.venue_church, undefined);
   assert.equal(refs.popular, null, 'Popular (reception · catering · photo & video · …) has no photo here');
   // when every photo is taken, a group still shows one rather than a text row
   const shared = pickFindHeaderPhotos(list, { reception: '/only.webp' });
   assert.equal(shared.popular, '/only.webp');
-  assert.equal(shared.groups.venue_food, '/only.webp');
+  assert.equal(shared.groups.venue_church, '/only.webp');
   // empty strings are "no photo"
-  assert.equal(pickFindHeaderPhotos(list, { reception: '  ', catering: '' }).groups.venue_food, undefined);
+  assert.equal(pickFindHeaderPhotos(list, { reception: '  ', catering: '' }).groups.venue_church, undefined);
 
   const read = src('lib/supplier-find-read.ts');
   assert.match(read, /pickFindHeaderPhotos\(list, taxonomy\.categoryPhotos\)/, 'the read does not take the photos from the taxonomy it was handed');

@@ -109,12 +109,19 @@ export function EventMonogram({
   // SEC-3: gated on read — events.monogram_* are host-writable via PostgREST.
   // (This site already renders via an inert data-URI <img>; the gate is the
   // second layer, and it also stops a poisoned mark reaching the data URI.)
+  //
+  // 🌓 THE PLATE STAYS LIGHT IN DARK MODE (1 Dec 2026). The mark carries its
+  // own baked ink (usually near-black), but `bg-cream` turns into the page
+  // (#121110) under `html.dark` — so in the phone ☰ the couple's logo drew
+  // dark on dark and the slot read as an empty band. `dark:bg-paper-deep` is
+  // the plate paper that never darkens with the page; the guest Event Hub is
+  // never dark, so it is untouched. `the-monogram-plate-stays-light.test.ts`.
   const customSvg = resolveEventMonogramSvg(event);
   if (customSvg) {
     return (
       <span
         aria-hidden
-        className={`inline-flex shrink-0 items-center justify-center overflow-hidden bg-cream ${shapeClass} ${box} ${
+        className={`inline-flex shrink-0 items-center justify-center overflow-hidden bg-cream dark:bg-paper-deep ${shapeClass} ${box} ${
           className ?? ''
         }`
           .replace(/\s+/g, ' ')

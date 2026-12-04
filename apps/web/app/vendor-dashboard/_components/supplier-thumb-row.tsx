@@ -149,7 +149,7 @@ export function SupplierThumbRow({
   }
   if (row) {
     const band = (
-      <div ref={rowRef} className={styles.lower} data-supplier-thumb={name} data-tuck-row="" data-on={on ? 'true' : 'false'}>
+      <div ref={rowRef} className={styles.lower} data-supplier-thumb={name} data-bottom-bar="" data-tuck-row="" data-on={on ? 'true' : 'false'}>
         {row}
       </div>
     );
@@ -164,6 +164,7 @@ export function SupplierThumbRow({
       className={`${styles.lower} sn-glass-row`}
       data-glass-row="supplier-thumb"
       data-supplier-thumb={name}
+      data-bottom-bar=""
       data-tuck-row=""
       data-on={on ? 'true' : 'false'}
       role="toolbar"

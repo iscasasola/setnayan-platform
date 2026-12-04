@@ -1,8 +1,9 @@
 'use client';
 
+import { VERIFY_WINDOW_WORDS, queueLine, ticketLine, type QueuePlace } from '@/lib/verify-queue';
 import { VERIFY_DOCS_ANCHOR } from '../../_components/get-verified-line';
 import { useActionState, useEffect, useRef, useState } from 'react';
-import { BadgeCheck, Check, ChevronDown, Clock, Loader2 } from 'lucide-react';
+import { BadgeCheck, Check, ChevronDown, Clock } from 'lucide-react';
 
 import { useToast } from '@/app/_components/toast/toast-provider';
 import { SubmitButton } from '@/app/_components/submit-button';
@@ -18,6 +19,7 @@ import { RenewalStateCard } from './renewal-state-card';
 import { renewalPageCard, type RenewalPageFacts } from '@/lib/papers-renewal';
 import { formatCount } from '@/lib/format-number';
 import { REQUIRED_DOC_COUNT, countCompleteRequiredSlots } from '@/lib/vendor-verification';
+import { Sk } from '@/components/skeletons';
 
 /**
  * "Get verified" — the always-visible verification stage (owner-approved
@@ -57,6 +59,8 @@ export type VerifySummary = {
   submitMissing: string[];
   /** 📄 The renewal facts (`readRenewalView`) — absent/null = not read, and the page is drawn as it always was. */
   renewal?: RenewalPageFacts | null;
+  /** 🎫 The ticket and place in line while waiting (owner 2 Dec 2026, `lib/verify-queue.ts`). Absent = not waiting. */
+  queue?: QueuePlace | null;
 };
 
 export function VerifySection({
@@ -148,7 +152,7 @@ export function VerifySection({
             <p className="text-xs" style={{ color: 'var(--m-slate)' }}>
               {isVerified
                 ? 'Setnayan keeps the papers behind every badge. Send yours when they’re handy — your badge stays either way.'
-                : 'Couples trust and message verified shops first. Add your three papers and press Submit — Setnayan checks them and confirms.'}
+                : 'Couples trust and message verified shops first. Add your four documents and press Submit — Setnayan checks them and confirms.'}
             </p>
           </div>
         </div>
@@ -159,7 +163,14 @@ export function VerifySection({
             style={{ borderColor: 'var(--m-line)', color: 'var(--m-slate)' }}
           >
             <Clock aria-hidden className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-            <span>Waiting for Setnayan — your papers are being checked, within 5 business days.</span>
+            <span data-verify-queue="">
+              {verify.queue ? queueLine(verify.queue) : `Waiting for Setnayan — your papers are being checked. Checks take ${VERIFY_WINDOW_WORDS}.`}
+              {verify.queue ? (
+                <span className="mt-0.5 block font-mono text-sn-11" data-verify-ticket="">
+                  {ticketLine(verify.queue)}
+                </span>
+              ) : null}
+            </span>
           </div>
         ) : null}
         {verify.status === 'rejected' && verify.decisionReason ? (
@@ -355,7 +366,7 @@ function DocsStep({
     <StepShell
       n={n}
       title="Your documents"
-      sub="DTI/SEC, BIR 2303, Business Permit — plus optional extras"
+      sub="DTI/SEC, BIR 2303, Business Permit, owner’s ID — plus your social links"
       pill={<StepPill tone={done ? 'done' : 'action'}>{formatCount(shown)} of {formatCount(REQUIRED_DOC_COUNT)} required</StepPill>}
       done={done}
       open={open}
@@ -386,11 +397,11 @@ function DocsStep({
         </p>
       ) : (
         // No payload + no failure = still loading (or the open-triggered fetch is
-        // about to fire). Show the spinner, never the error.
-        <p className="inline-flex items-center gap-2 text-sm" style={{ color: 'var(--m-slate)' }}>
-          <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2} aria-hidden />
-          Loading your documents…
-        </p>
+        // about to fire). Show the grey shape of the list (final check B19), never the error.
+        <div role="status" aria-busy="true">
+          <span className="sr-only">Loading your documents…</span>
+          <Sk className="h-11 w-full rounded-xl" />
+        </div>
       )}
     </StepShell>
   );

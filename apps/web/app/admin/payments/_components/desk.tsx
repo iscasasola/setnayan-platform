@@ -11,6 +11,7 @@ import { receiptMatchLines } from '@/lib/admin/receipt-match-lines';
 import Link from 'next/link';
 import { NOTHING_SENT_WORDS, paymentWasLogged } from '@/lib/payment-logged';
 import { ProofImage } from '@/app/_components/proof-image';
+import { CopyButton } from '@/app/_components/copy-button';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { ConfirmForm } from '@/app/_components/confirm-form';
 import { InboxMatcher, type MatcherPayment } from './inbox-matcher';
@@ -364,6 +365,11 @@ export function OrdersNeedingQuote({
               </span>
             </div>
             <p className={`whitespace-pre-wrap ${TEMPLATE_SUBLINE}`}>{o.description}</p>
+            {/* 📋 Text is not selectable, /admin included (owner 27 Nov 2026, R1 + R5): the order's IDs are copied with buttons. */}
+            <div className="flex flex-wrap gap-2 py-1">
+              <CopyButton value={o.public_id} label="Copy order ID" />
+              {o.reference_code ? <CopyButton value={o.reference_code} label="Copy ref" /> : null}
+            </div>
             <Fold title="Confirm total" line="Moves it to awaiting payment" data="payments-quote-confirm">
               <form action={confirmOrderTotal} className="space-y-2">
                 <input type="hidden" name="order_id" value={o.order_id} />
@@ -549,14 +555,25 @@ export function PaymentsList({
    * ⛔ RENDERED, NEVER CONSULTED. `decisive` is computed without it and a guard
    * pins that: `lib/an-ai-may-not-approve-money.test.ts`.
    */
-  receiptReads: Record<string, ReceiptReadRow>;
+  /** null = the reads were refused (A8·A-20). */
+  receiptReads: Record<string, ReceiptReadRow> | null;
 }) {
+  // A8·A-11: no pending payments is not "nothing to reconcile" while money sits in the BDO pile (or its read
+  // failed). With an empty queue the pile, its failure line and its drop tile stay on screen above the empty line.
+  const pileWhenEmpty = received ? (
+    <ReceivedPile read={received} lastDrop={receivedLastDrop} query={query} held={receivedHeld} waiting={[]} />
+  ) : null;
   if (readFailed) return <ReadFailedNotice which={readFailed} retryHref={deskHref(here)} />;
   if (payments.length === 0) {
     return (
-      <TemplateSection label="To confirm" right="0">
-        <TemplateEmpty data="payments">{query ? `No payment matches “${query}”.` : 'Nothing to reconcile.'}</TemplateEmpty>
-      </TemplateSection>
+      <>
+        {pileWhenEmpty}
+        <TemplateSection label="To confirm" right="0">
+          <TemplateEmpty data="payments">
+            {query ? `No payment matches “${query}”.` : 'Nothing to reconcile.'}
+          </TemplateEmpty>
+        </TemplateSection>
+      </>
     );
   }
   // Lightweight rows for the paste-and-match helper. Keep only the fields the
@@ -659,7 +676,7 @@ export function PaymentsList({
                   what={whatTheyBought(d.p, deskBills)}
                   channel={isMayaPayment(d.p.channel) ? MAYA_TAG : channelLabel(channelSettings, d.p.channel)}
                   verdict={rowVerdict(d.p, deskBills)}
-                  read={receiptReads[d.p.payment_id]}
+                  read={receiptReads?.[d.p.payment_id]}
                   age={ageShort(d.p.created_at, nowMs)}
                 />
               ))}
@@ -812,7 +829,8 @@ export function OpenedPayment({
   screenshotUrlMap: Record<string, string>;
   sameDayOrderIds: Set<string>;
   /** ⛔ RENDERED, NEVER CONSULTED (`lib/an-ai-may-not-approve-money.test.ts`). */
-  receiptReads: Record<string, ReceiptReadRow>;
+  /** null = the reads were refused (A8·A-20). */
+  receiptReads: Record<string, ReceiptReadRow> | null;
   eventInfo: OrderEventInfoResult;
   deskBills: Map<string, DeskBill>;
   dupExposure: DuplicateExposureResult;
@@ -878,6 +896,14 @@ export function OpenedPayment({
         <p className={TEMPLATE_SUBLINE}>
           Order {p.order?.public_id ?? '—'} · ref {p.order?.reference_code ?? '—'}
         </p>
+        {/* 📋 Copied with buttons, never selected (owner 27 Nov 2026, R1 + R5). */}
+        {p.order?.public_id || p.order?.reference_code || p.reference_number ? (
+          <div className="mt-1 flex flex-wrap gap-2">
+            {p.order?.public_id ? <CopyButton value={p.order.public_id} label="Copy order ID" /> : null}
+            {p.order?.reference_code ? <CopyButton value={p.order.reference_code} label="Copy ref" /> : null}
+            {p.reference_number ? <CopyButton value={p.reference_number} label="Copy payment ref" /> : null}
+          </div>
+        ) : null}
         <h2 className="mt-0.5 text-[22px] font-bold leading-tight text-ink">
           {buyerLabel(p.user?.email, p.user_id)} · <span className={TEMPLATE_MONEY}>{formatPhp(p.amount_php)}</span>
         </h2>
@@ -910,7 +936,7 @@ export function OpenedPayment({
       ) : null}
 
       <ReceiptReadCard
-        read={receiptReads[p.payment_id]}
+        read={receiptReads ? receiptReads[p.payment_id] : 'unread'}
         paymentId={p.payment_id}
         hasScreenshot={Boolean(p.screenshot_url)}
         imageUrl={screenshotUrlMap[p.payment_id] ?? null}
@@ -1104,7 +1130,7 @@ export function PendingDecision({
             <input type="hidden" name="q" value={query} />
             <input
               name="admin_notes"
-              placeholder="Optional note (e.g. bank confirmed at 14:32)"
+              placeholder="Optional note"
               aria-label="Note (admin only)"
               className="sn-input min-h-11 w-full"
             />
@@ -1166,7 +1192,7 @@ export function PendingDecision({
           <input type="hidden" name="payment_id" value={p.payment_id} />
           <textarea
             name="admin_resubmit_notice"
-            placeholder="What does the couple need to fix? (e.g. screenshot is blurry, reference code missing from notes)"
+            placeholder="What does the couple need to fix?"
             aria-label="What does the couple need to fix?"
             required
             minLength={10}
@@ -1190,7 +1216,7 @@ export function PendingDecision({
           <input type="hidden" name="payment_id" value={p.payment_id} />
           <input
             name="admin_notes"
-            placeholder="Why is this rejected? (e.g. amount mismatch)"
+            placeholder="Why is this rejected?"
             aria-label="Why is this rejected?"
             className="sn-input min-h-11 w-full"
           />
@@ -1689,12 +1715,13 @@ export type DuplicateExposureResult = {
  * a colour edit on somebody else's badge belongs in its own change.
  */
 export function ReceiptReadCard({
-  read,
+  read: given,
   paymentId,
   hasScreenshot,
   imageUrl,
 }: {
-  read: ReceiptReadRow | undefined;
+  /** 'unread' = the reads were refused: said as such, never "Nobody has read this picture yet" (A8·A-20). */
+  read: ReceiptReadRow | undefined | 'unread';
   paymentId: string;
   hasScreenshot: boolean;
   /** The signed link this screen already shows — the admin's phone reads it (no outside AI). */
@@ -1704,6 +1731,8 @@ export function ReceiptReadCard({
   // number alone (the form allows it), and an empty "we could not read it" card
   // on that row would look like a fault where there is none.
   if (!hasScreenshot) return null;
+  const unread = given === 'unread';
+  const read = unread ? undefined : given;
 
   const tone: 'agrees' | 'disagrees' | 'unknown' =
     read?.status !== 'ok'
@@ -1741,9 +1770,11 @@ export function ReceiptReadCard({
         data-read-tone={tone}
         style={toneVar ? { color: `rgb(var(--color-${toneVar}))` } : undefined}
       >
-        {read
-          ? (read.summary ?? read.error ?? 'Nothing came back.')
-          : 'Nobody has read this picture yet.'}
+        {unread
+          ? 'Couldn’t read what the reader saw. Refresh to try again.'
+          : read
+            ? (read.summary ?? read.error ?? 'Nothing came back.')
+            : 'Nobody has read this picture yet.'}
       </p>
 
       {/* ➕ ADMIN REORG v7 (owner 17 Nov 2026): one line per field read off the photo — "Matches ✓" or
@@ -1852,7 +1883,7 @@ export function RecordPaymentCard({ record, query }: { record: RecordTarget; que
         </label>
         <label className={`${field} sm:col-span-2`}>
           Note
-          <input name="admin_notes" maxLength={500} placeholder="e.g. seen in the BDO app at 14:32" className="sn-input min-h-11 w-full" />
+          <input name="admin_notes" maxLength={500} className="sn-input min-h-11 w-full" />
         </label>
         <div className="sm:col-span-2">
           <SubmitButton className="ab ab-ok ab-main w-full" pendingLabel="Recording…">

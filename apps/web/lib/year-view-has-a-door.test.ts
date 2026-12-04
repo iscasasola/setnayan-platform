@@ -73,14 +73,23 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { stripComments } from './strip-comments';
+import { routes } from './routes';
+
+const routesProfile = () => routes.dashboard.profile.index();
 
 const WEB = join(import.meta.dirname, '..');
 
 const PALETTE = join(WEB, 'app/_components/frontdoor/command-data.ts');
-const STRIP = join(WEB, 'app/dashboard/(launcher)/_components/year-moments-strip.tsx');
+/**
+ * 🔁 REAIMED AGAIN 2026-12-02 (simpler My Home, drawing frame 3): the strip and its list are retired; Worth planning is
+ * a part of the Yours list's Show & sort sheet, and Home turns a failed read into 'unread' for it. The three strip
+ * checks below now bind that sheet and Home — same duties: a door that fills an empty part, never a part that
+ * vanishes, and never "nothing" off a failed read.
+ */
+const SHEET = join(WEB, 'app/dashboard/(launcher)/_components/yours-show-sort.tsx');
+const HOME = join(WEB, 'app/(hub)/dashboard/page.tsx');
 /** 🔁 Unihome v5 (23 Nov 2026): the shelf's reads live in the ONE reader it shares with Home's "Worth planning" row. */
 const READER = join(WEB, 'lib/worth-planning.server.ts');
-const LIST = join(WEB, 'app/dashboard/(launcher)/_components/year-moments-list.tsx');
 const YEAR_PAGE = join(WEB, 'app/dashboard/(account)/year/page.tsx');
 
 /** Source with comments blanked — never the raw text. */
@@ -103,51 +112,25 @@ function count(src: string, re: RegExp): number {
 }
 
 test('the empty strip also offers the one thing that fills it', () => {
-  assert.equal(
-    doorCount(code(STRIP), '/dashboard/profile'),
-    1,
-    'the empty "This year" tile must link to the profile, where the birthday is typed',
-  );
+  const src = code(SHEET);
+  const empty = src.slice(src.indexOf('data-yours-worth="none"'));
+  assert.match(empty.slice(0, 800), /href=\{routes\.dashboard\.profile\.index\(\)\}/, 'the empty Worth planning part must link to the profile, where the birthday is typed');
+  assert.equal(routesProfile(), '/dashboard/profile');
 });
 
 test('the strip never returns nothing — the empty case RENDERS the invitation', () => {
-  const src = code(STRIP);
-  // The act, not a spelling. Any `return null` in this component seals the door
-  // again, however the emptiness test is written.
-  assert.equal(
-    count(src, /\breturn\s+null\b/g),
-    0,
-    'year-moments-strip.tsx must not return null — that removes the only strip-side door to /dashboard/year',
-  );
-  assert.ok(
-    count(src, /<EmptyYear\b/g) >= 1,
-    'the empty branch must render <EmptyYear /> (the tile that holds the two links)',
-  );
+  const src = code(SHEET);
+  // The part is drawn in all three states — unread, empty, rows — never skipped.
+  assert.match(src, /<ShowSortTopic name="Worth planning" \/>\s*\{worth === 'unread' \? \(/, 'the Worth planning part can be skipped');
+  assert.match(src, /\) : worth\.length === 0 \? \(\s*<div data-yours-worth="none">/, 'the empty case renders nothing');
 });
 
 test('the empty tile does not state a fact it has not established', () => {
-  const src = code(STRIP);
-  // A refused read reaches the same branch as a genuinely empty year, and the
-  // component used to assert "Nothing comes back around yet" for both. The
-  // `unsure` prop is what keeps the claim honest — if it goes, so does the fix.
-  // 🪤 `\b` IS LOAD-BEARING. The first cut tested /unsure/, which a rename to
-  // `unsureX` still satisfies — the same prefix trap as `f.event_dateX`, and the
-  // mutation run caught it (7 → 7 occurrences, guard stayed GREEN). Counted, not
-  // just tested, so a single leftover mention in one branch cannot stand in for
-  // the prop being threaded through both.
-  assert.ok(
-    count(src, /\bunsure\b/g) >= 3,
-    'EmptyYear must keep an `unsure` path (prop, call site, and branch) so a failed read is not reported as "nothing"',
-  );
-  assert.ok(
-    /\breadFailed\b/.test(src),
-    'the failed-read flag must still be derived from the query errors, not assumed false',
-  );
-  assert.equal(
-    count(src, /Nothing comes back around/g),
-    0,
-    'that sentence claims more than the 366-day window can support — a wedding 2 years out reaches it',
-  );
+  // A refused read must not reach the empty branch. Home turns a failed read with nothing to show into 'unread'.
+  const home = code(HOME);
+  assert.match(home, /worth === null \|\| \(worth\.readFailed && worth\.moments\.length === 0\)\s*\? 'unread'/, 'a failed read is reported as "nothing"');
+  assert.ok(/\breadFailed\b/.test(code(READER)), 'the failed-read flag must still be derived from the query errors, not assumed false');
+  assert.equal(count(code(SHEET), /Nothing comes back around/g), 0, 'that sentence claims more than the 366-day window can support');
 });
 
 test('both surfaces actually READ the account’s own birthday', () => {

@@ -122,7 +122,8 @@ test('4 · risen, the group is a full-screen grid of EVERY photo; albums under t
   const { PhotoGrid, AlbumGrids } = await import('./_components/portfolio-groups');
   const { renderToStaticMarkup } = await import('react-dom/server');
   const grid = renderToStaticMarkup(React.createElement(PhotoGrid, { photos: { title: 'On my page', sub: '14 photos', urls: PHOTOS, total: 14, href: null }, data: 'page' }));
-  assert.match(grid, /class="grid grid-cols-3 gap-\[2px\]" data-collection-grid="" data-bleed=""/, 'the risen grid is not the full-bleed 3-column grid');
+  // 3 Dec 2026 (long-press select): the risen grid IS the Memories grid — square tiles, 1.5 px gaps, the zoom's columns.
+  assert.match(grid, /class="grid gap-\[1\.5px\] \[grid-template-columns:repeat\(var\(--mem-cols\),minmax\(0,1fr\)\)\]" data-collection-grid="" data-bleed=""/, 'the risen grid is not the full-bleed Memories grid');
   assert.equal((grid.match(/<img /g) ?? []).length, 14, 'the risen grid does not hold every photo');
   const albums = renderToStaticMarkup(
     React.createElement(AlbumGrids, { data: 'albums', albums: [{ key: 'e1', title: 'Santos wedding', sub: '12 photos', urls: ['/a.jpg'], total: 12, href: null }, { key: 'e2', title: 'Cruz debut', sub: '3 photos', urls: ['/b.jpg'], total: 3, href: null }] }),

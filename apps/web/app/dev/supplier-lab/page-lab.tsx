@@ -47,7 +47,7 @@ import { AccountSwitcher } from '@/app/_components/account-switcher/account-swit
 import { supplierAvatarRows } from '@/app/vendor-dashboard/_components/supplier-avatar-rows';
 import { LabSeedDraft } from './lab-seed-draft';
 import { AnalyticsLab } from './analytics-lab';
-import { firstPlanWith, tierCaps, TIER_LABEL } from '@/lib/vendor-tier-caps';
+import { firstPlanWith, FIRST_PAID_SIZE, tierCaps, TIER_LABEL } from '@/lib/vendor-tier-caps';
 import type { DeepSearchOffer, LastDeepSearch } from '@/lib/vendor-deep-search-offer';
 import { shopBadgeTier, tierName } from '@/lib/badge-tiers';
 import { BadgeEarnedLine } from '@/app/vendor-dashboard/_components/badge-earned-line';
@@ -56,7 +56,7 @@ import { VERIFIED_PRINT_LABEL } from '@/lib/print-badges-v84';
 import { VERIFIED_V84_SIDE, verifiedV84Svg } from '@/lib/verified-v84-art';
 import { ShopBadgePill } from '@/app/_components/shop-badge-pill';
 import { MILESTONE_THRESHOLDS } from '@/lib/service-card-record';
-import { shopBadges, trackerSummary, type ShopBadgeFacts, type TrackerFacts } from '@/lib/shop-badges';
+import { shopBadges, type ShopBadgeFacts, type TrackerFacts } from '@/lib/shop-badges';
 import { ReviewReplies } from '@/app/vendor-dashboard/website/_components/review-replies';
 import type { GuestReviewsRead } from '@/lib/guest-reviews';
 import { setupPapers, type SetupPaper } from '@/lib/setup-papers';
@@ -64,6 +64,7 @@ import { DOC_SLOTS, REQUIRED_DOC_COUNT, REQUIRED_DOC_SLOT_KEYS } from '@/lib/ven
 import type { InlineDocsPayload } from '@/app/vendor-dashboard/shop/inline-docs-actions';
 import { formatCount } from '@/lib/format-number';
 import type { ReviewWithCouple } from '@/lib/reviews';
+import { ServiceCardsLab } from './service-cards-lab';
 
 /** 💬 The lab's two reviews for Page › Reviews and stories' reply-in-place list — one waiting, one answered. */
 const LAB_REVIEWS: ReviewWithCouple[] = [
@@ -81,7 +82,7 @@ const LAB_GUEST_REVIEWS: GuestReviewsRead = {
   ],
 };
 
-export const PAGE_LAB_STATES = ['details', 'page', 'collections', 'avatar', 'badge-today', 'badge-tiers', 'services', 'analytics'] as const;
+export const PAGE_LAB_STATES = ['details', 'page', 'collections', 'avatar', 'badge-today', 'badge-tiers', 'services', 'analytics', 'service-cards'] as const;
 export type PageLabState = (typeof PAGE_LAB_STATES)[number];
 type Who = 'parish' | 'caterer' | 'studio';
 
@@ -322,6 +323,7 @@ function detailsFixture(who: Who): DetailsData {
     website: null,
     about: f.about,
     sameDayAvailable: false,
+    visibilityMeasured: true,
     socialFeatureOptOut: false,
     socialAlreadyFeatured: false,
     openCorrections: [],
@@ -566,7 +568,6 @@ export function labBadgeFacts(who: Who): TrackerFacts {
 
 function pageFixture(who: Who): PageClientData {
   const f = FIX[who];
-  const bf = labBadgeFacts(who);
   const portfolio = SAMPLE_PHOTOS.map((url, i) => ({ key: `p${i}`, url }));
   const services = f.services.map((key) => ({ key, label: f.labels[key] ?? key }));
   return {
@@ -582,6 +583,7 @@ function pageFixture(who: Who): PageClientData {
     yearsLabel: `${2026 - f.since} yrs in business`,
     rating: f.rating,
     reviewCount: f.reviews,
+    reviewTotals: { hosts: f.reviews, guests: 0 },
     saved: pageSavedFrom(
       { ...DEFAULT_MICROSITE, about: f.about, featuredServiceIds: f.services.slice(0, 1) },
       f.services,
@@ -601,10 +603,10 @@ function pageFixture(who: Who): PageClientData {
     proAsks: vendorPaywallApplies(f.tier === 'pro'),
     addressAsks: vendorPaywallApplies(tierCaps(f.tier).customWebsiteName),
     addressPlan: TIER_LABEL[firstPlanWith((c) => c.customWebsiteName) ?? 'pro'],
+    proPartsPlan: TIER_LABEL[firstPlanWith((c) => c.premiumPage) ?? 'pro'],
+    personalizePlan: TIER_LABEL[FIRST_PAID_SIZE],
     storeShell: false,
     plans: pagePlanLines(),
-    // Page keeps the pills only (owner 2026-11-06); the one tracker is the Shop tab's badge row, under the Analytics carousel.
-    badges: { summary: trackerSummary(bf), pills: shopBadges(bf) },
     fairWords: LAB_FAIR_WORDS,
   };
 }
@@ -661,7 +663,7 @@ function labPortfolio(who: string, port: string | undefined) {
   return { refs, picked, displayMap, walletBalance };
 }
 
-export function PageLab({ state, who: rawWho, draft, invited = false, asked = false, port, fail = false, gear = false, domains = false, shop, win, locked = false }: { state: PageLabState; /** 🔒 `&locked=1` on analytics — an unverified shop: counts only + the shared lock (Build 6 Lane I). */ locked?: boolean; /** 📈 `&shop=setnaprod|sample|new` on analytics. */ shop?: string; /** 📈 `&win=12` on analytics — the 12-month window open first. */ win?: string; who?: string; draft?: boolean; /** 🌐 `&domains=1` on page — two own addresses on the list (one live, one waiting), for the swipe-to-delete rows (2026-11-03). */ domains?: boolean; /** ⚙ `&gear=1` on details — the Shop ⚙'s sheet open (2026-10-31). */ gear?: boolean; /** A refused read — the figures say "—", never 0. */ fail?: boolean; /** 🎁 `&invited=1` on details — fresh from a personal invite (B4). */ invited?: boolean; /** 🏷 `&asked=1` with invited — a name change waiting. */ asked?: boolean; port?: string }) {
+export function PageLab({ state, who: rawWho, draft, invited = false, asked = false, port, fail = false, gear = false, domains = false, shop, win, locked = false, none = false }: { state: PageLabState; /** 🏷 `&none=1` on service-cards — a shop with no cards yet. */ none?: boolean; /** 🔒 `&locked=1` on analytics — an unverified shop: counts only + the shared lock (Build 6 Lane I). */ locked?: boolean; /** 📈 `&shop=setnaprod|sample|new` on analytics. */ shop?: string; /** 📈 `&win=12` on analytics — the 12-month window open first. */ win?: string; who?: string; draft?: boolean; /** 🌐 `&domains=1` on page — two own addresses on the list (one live, one waiting), for the swipe-to-delete rows (2026-11-03). */ domains?: boolean; /** ⚙ `&gear=1` on details — the Shop ⚙'s sheet open (2026-10-31). */ gear?: boolean; /** A refused read — the figures say "—", never 0. */ fail?: boolean; /** 🎁 `&invited=1` on details — fresh from a personal invite (B4). */ invited?: boolean; /** 🏷 `&asked=1` with invited — a name change waiting. */ asked?: boolean; port?: string }) {
   const who: Who = rawWho === 'caterer' || rawWho === 'studio' ? rawWho : 'parish';
   if (state === 'badge-tiers') {
     /* 🏅 Every step's pill (the material climbs) on a light and a dark ground, and the Verified pill on the four
@@ -702,6 +704,12 @@ export function PageLab({ state, who: rawWho, draft, invited = false, asked = fa
         <p className="text-[13px] text-ink/60">Today&rsquo;s rows continue below.</p>
       </div>
     );
+  }
+  if (state === 'service-cards') {
+    /* 🏷 THE SERVICE CARDS TAB (five tabs, owner 1 Dec 2026): the page's REAL pieces — title + ⚙, the list rows
+       (the couple's own card + its row, `ServiceCardItem`), the empty state, the thumb row's Add — over SAMPLE cards.
+       The page itself reads through `VendorServicesManager`; this draws the same parts with no database. */
+    return <ServiceCardsLab empty={none} />;
   }
   if (state === 'services') {
     const rows = fail ? null : labServiceRows(who);
@@ -794,7 +802,7 @@ export function PageLab({ state, who: rawWho, draft, invited = false, asked = fa
     const d = pageFixture(who);
     return (
       <section className="mx-auto w-full max-w-3xl space-y-4 px-4 pb-32 pt-4 sm:px-6" data-supplier-page="" data-lab-draft={draft ? '' : undefined}>
-        <ShopSegments on="page" figures={pageFigures({ views30: fail ? null : 86, reviewCount: fail ? null : d.reviewCount, rating: d.rating })} />
+        <ShopSegments on="page" figures={pageFigures({ views30: fail ? null : 86, reviewCount: fail ? null : d.reviewCount, rating: d.rating, reviews: fail ? null : { hosts: d.reviewCount ?? 0, guests: 0 } })} />
         <h1 className="sr-only">Your page</h1>
         {draft ? <LabSeedDraft vendorId={d.vendorId} /> : null}
         <PageParts

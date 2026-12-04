@@ -19,6 +19,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { emitNotification } from '@/lib/notification-emit';
+import { isUuid } from '@/lib/is-uuid';
 
 const PANEL_PATH = '/dashboard/creator';
 
@@ -71,12 +72,16 @@ async function respond(formData: FormData, response: 'accepted' | 'declined') {
     vendor_id?: string;
     tokens_settled?: number;
   } | null;
-  if (result?.ok && result.status === response) {
+  if (result?.ok && result.status === response && !isUuid(result.vendor_id)) {
+    // The answer is saved; only the supplier's notice has no shop to go to. Said, never a refused uuid query.
+    console.warn('[creator offer] answered, but the reply named no shop id — supplier not notified');
+  }
+  if (result?.ok && result.status === response && isUuid(result.vendor_id)) {
     // The vendor's recipient is the shop founder — notify by their user_id.
     const { data: vendor } = await supabase
       .from('vendor_profiles')
       .select('user_id')
-      .eq('vendor_profile_id', result.vendor_id ?? '')
+      .eq('vendor_profile_id', result.vendor_id)
       .maybeSingle();
     const founderUserId = (vendor as { user_id?: string } | null)?.user_id;
     if (founderUserId) {

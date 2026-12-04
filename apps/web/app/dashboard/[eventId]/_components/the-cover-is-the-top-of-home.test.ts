@@ -18,6 +18,11 @@
  *   4 · The coordinator's line names the SHOP that joined — never the bare word "coordinator" — and the name is
  *       sought from every couple-readable source, the shop's own access request included (the live seat has no label).
  *
+ * RE-AIMED 1 Dec 2026 (owner, *"Approve it"* on the simpler event dashboard — drawing
+ * `prototypes/event_dashboard_simpler_2026-12-01/` T1 · T4): the card holds no Now strip (its item is the list's first
+ * row), and the event day leads with the same mast and list — so on the day the asks are ROWS of that list too, and
+ * `todayAsks` is drawn as lines only after the day (no list repeats them there). Nothing renders above the cover still.
+ *
  * Sabotage (each run once, each went RED): moving `<CoordinatorLevelCard … />` back above the phase branch (2) ·
  * rendering `{asks}` before `<HomeCoverBand` (1) · the line's words set to a bare "Your coordinator joined" (4).
  */
@@ -42,7 +47,7 @@ const NO_BOX_OR_NO_COVER: Readonly<Record<string, string>> = {
   AutoPreloadOnEventDay: 'renders null (a background pre-load)',
 };
 
-test('1 · the first screen opens on the cover; Now rides it; the asks sit under it', () => {
+test('1 · the first screen opens on the cover; the asks sit under it, as rows of the one list', () => {
   const s = src(`${DIR}/home-first-screen.tsx`);
   const body = s.slice(s.indexOf('export function HomeFirstScreen('));
   const open = body.indexOf('<section data-home-first-screen');
@@ -58,12 +63,10 @@ test('1 · the first screen opens on the cover; Now rides it; the asks sit under
   const asks = body.indexOf('<HomeTodayList ');
   assert.ok(asks > -1, 'the first screen lost the list that holds the asks');
   assert.match(body, /<HomeTodayList [^>]*bodies=\{todayList\?\.bodies\}/, 'the list is not handed the asks’ answers');
-  const today = body.indexOf('<HomeToday ');
   assert.ok(asks > cover, 'the asks render above the cover');
-  // 🎴 Now rides the event card (owner-approved Home redraw 2026-11-02, round 3): the asks come after the card that
-  // carries it, never above it.
-  const coverEnd = body.indexOf('/>', body.indexOf('now={', cover));
-  assert.ok(today > cover && today < coverEnd, 'Now left the event card');
+  // 1 Dec 2026: no Now rides the card any more — its item is the list's first row (drawing T1).
+  assert.equal(body.indexOf('<HomeToday '), -1, 'a Now strip is back on the card');
+  const coverEnd = body.indexOf('/>', cover);
   assert.ok(asks > coverEnd, 'the asks render inside or above the event card');
 });
 
@@ -76,7 +79,8 @@ test('2 · Home draws nothing above the cover; the prompts live only in todayAsk
   assert.ok(branch > 0, 'the phase branch moved — re-aim this guard at it');
   const before = ret.slice(0, branch);
   const dayOf = ret.slice(branch, ret.indexOf(') : afterActive && afterSummary ? (', branch));
-  const after = ret.slice(ret.indexOf(') : afterActive && afterSummary ? (', branch), ret.indexOf('{homeFirstScreen}', branch));
+  const afterAt = ret.indexOf(') : afterActive && afterSummary ? (', branch);
+  const after = ret.slice(afterAt, ret.indexOf('{homeFirstScreen}', afterAt));
   for (const m of before.matchAll(/<([A-Z]\w*)/g)) {
     const tag = m[1]!;
     if (tag === 'LastSeenCapture') continue;
@@ -96,18 +100,22 @@ test('2 · Home draws nothing above the cover; the prompts live only in todayAsk
   // RE-AIMED 20 Nov 2026: before the day the SAME asks are rows of the first screen's one list — worded from the very
   // reads the doorways above take (`eventTodayAsks`), handed in as `todayList`; the lines themselves are drawn only
   // where there is no cover.
-  assert.match(page, /todayList=\{\{ asks: todayRows\.asks, bodies: todayRows\.bodies, putOffs: todayPutOffs, todayIso, inviteNames: toInviteNames\(guests\) \}\}/, 'the asks are not handed to the first screen as rows');
-  assert.match(page, /eventTodayAsks\(\{\s*eventId,\s*access: accessAsks,\s*mood: moodAsks,\s*dateChange,/, 'the list’s asks are not the doorways’ own reads');
+  assert.match(page, /todayList=\{\{ asks: todayRows\.asks, bodies: todayRows\.bodies, putOffs: todayPutOffs, todayIso, inviteNames: toInviteNames\(guests\), done: todayDone \}\}/, 'the asks are not handed to the first screen as rows');
+  // Worded by the event's one Today reader (`lib/event-today-read.server.ts`); the page hands its doorways the same reads (`todayRaw`).
+  assert.match(page, /const accessAsks = todayRaw\.access;/);
+  assert.match(src('lib/event-today-read.server.ts'), /eventTodayAsks\(\{\s*eventId,\s*access: accessAsks,\s*mood: moodAsks,\s*dateChange,/, 'the list’s asks are not the doorways’ own reads');
   for (const [door, read] of [['AccessRequestsDoorway', 'accessAsks'], ['MoodBoardAsksDoorway', 'moodAsks'], ['DateChangeDoorway', 'dateChange']] as const) {
     assert.match(block, new RegExp(`<${door} [^>]*read=\\{${read}\\}`), `<${door}> reads again instead of taking the page's one read`);
   }
   // Drawn where there is no cover: the day-of console, the after summary, and (as before lane 4) an After phase whose
   // summary could not be read — never ahead of the phase branch.
   assert.doesNotMatch(before, /todayAsks/, 'the Today asks render above the phase branch');
-  assert.match(dayOf, /<div data-home-day-now="" [^>]*>\s*\{todayAsks\}/, 'the day-of console no longer leads with the Today asks');
+  // 1 Dec 2026 (drawing T4): the day leads with the first screen — the asks are rows of its list, never lines again.
+  assert.match(dayOf, /<div data-home-day-now="" [^>]*>\s*(?:\{\s*\}\s*)*\{homeFirstScreen\}/, 'the day-of console does not lead with Today');
+  assert.doesNotMatch(dayOf, /\{todayAsks\}/, 'the day draws the asks twice — as lines and as rows');
   assert.match(after, /<div data-home-day-now="" [^>]*>\s*\{todayAsks\}/, 'the after summary no longer leads with the Today asks');
   assert.match(ret, /\{afterActive \? todayAsks : null\}\s*<AutoPreloadOnEventDay[^>]*\/>\s*\{homeFirstScreen\}/, 'the unread-summary After lost its asks');
-  assert.equal(page.split('todayAsks').length - 1, 4, 'todayAsks is drawn somewhere else');
+  assert.equal(page.split('todayAsks').length - 1, 3, 'todayAsks is drawn somewhere else');
 });
 
 test('3 · each prompt IS a Today line, never a tile of its own', () => {

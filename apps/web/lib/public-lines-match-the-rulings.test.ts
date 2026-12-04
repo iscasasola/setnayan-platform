@@ -17,7 +17,7 @@
  *       NEXT_PUBLIC_APPLE_IAP_ENABLED); /llms.txt adds the Apple sentence when the switch is on.
  *   f · THE JOURNAL MOVED INTO ARTICLES (DECISION_LOG 2026-11-17): a reader never sees "Setnayan Journal".
  *
- * KEPT on purpose (owner-ruled, not touched): "No. 1 Supplier of the Year"; "Always free" for FaceBlock; "kept for
+ * KEPT on purpose (owner-ruled, not touched): "No. 1 Supplier of the Year"; "kept for
  * life" for Memories; the Patiktok / Music Maker stubs; /blog → /articles; sample peso figures in demo cards.
  *
  * 🛡 SABOTAGE (seen RED, then restored — 2026-11-24): "all 192 categories" typed back into front-door-results (red: c)
@@ -125,11 +125,12 @@ test('e · "Nothing renews by itself" comes from ONE source and follows the Appl
   const screen = code('app/vendor-dashboard/subscription/_components/plan-screen.tsx');
   assert.match(screen, /const iapGate = await getIapGate\(\);/);
   assert.match(screen, /appleSells=\{appleSells\}[\s\S]*appleSells=\{appleSells\}/, 'the plan sheet or the plan rows do not get the Apple gate');
-  // /llms.txt: the web line as before; the Apple sentence only while the switch is on.
+  // /llms.txt: the web line as before. ⚖ L9 P8 (27 Nov): no Apple sentence and no "iPhone app" until Apple approves the
+  // app (brand.md claims 8 · 9) — the route no longer reads the Apple switch.
   assert.match(renderLlmsTxt(INPUT_FOR_GUARDS), /Nothing renews by itself: a reminder comes by email/);
-  assert.doesNotMatch(renderLlmsTxt(INPUT_FOR_GUARDS), /Apple subscription/);
-  assert.ok(renderLlmsTxt({ ...INPUT_FOR_GUARDS, appleIapOn: true }).includes(APPLE_PLANS_RENEW_SENTENCE));
-  assert.match(code('app/llms.txt/route.ts'), /appleIapOn: isAppleIapEnabled\(\)/);
+  assert.doesNotMatch(renderLlmsTxt(INPUT_FOR_GUARDS), /Apple subscription|iPhone app/);
+  assert.ok(!renderLlmsTxt(INPUT_FOR_GUARDS).includes(APPLE_PLANS_RENEW_SENTENCE));
+  assert.doesNotMatch(code('app/llms.txt/route.ts'), /appleIapOn|isAppleIapEnabled/);
 });
 
 test('f · readers never see "Setnayan Journal" — the Journal moved into Articles', () => {

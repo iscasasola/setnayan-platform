@@ -1,0 +1,3 @@
+A per-head supplier can now count only the guests going to the parts it serves. In Suppliers › a booked service › Who they count, tick the parts (for example Reception only): the service then counts guests invited to one of them who haven't said no to all of them, and a guest who hasn't replied to a part counts as invited. The same number reaches the supplier's tile (which names the parts, never a guest), the readers' pax and the quote, which follows it as before; a guest answering a part also moves the quote. With no part ticked nothing changes. Migration `20271370951016` adds one column to `event_vendor_count_rules`; no price field is touched.
+
+SPEC IMPACT: None — owner-approved 30 Nov ("Yes, follow parts"; drawing v4 frame 4).

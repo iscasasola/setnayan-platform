@@ -481,8 +481,8 @@ export async function VendorCard({
           the band stays a calm "off-season deal" cue; the exact terms live in
           the vendor's own conditions on their profile. */}
       {vendor.off_peak_offer ? (
-        <div className="flex items-center gap-2 rounded-lg border border-sky-300/50 bg-sky-50 px-2.5 py-1.5 text-xs text-sky-900">
-          <Snowflake className="h-3.5 w-3.5 shrink-0 text-sky-600" strokeWidth={1.75} aria-hidden />
+        <div className="flex items-center gap-2 rounded-lg border border-info-300/50 bg-info-50 px-2.5 py-1.5 text-xs text-info-900">
+          <Snowflake className="h-3.5 w-3.5 shrink-0 text-info-600" strokeWidth={1.75} aria-hidden />
           <span>
             <span className="font-medium">Off-season deal</span> — book a quieter
             month and save.
@@ -631,13 +631,13 @@ function PartnershipBadge({
 
   if (type === 'included_in_package') {
     chipCopy = `Included with ${source} · No extra fee`;
-    chipClasses = 'border-teal-300/60 bg-teal-50 text-teal-900';
+    chipClasses = 'border-success-300/60 bg-success-50 text-success-900';
   } else if (type === 'discounted_together') {
     chipCopy = `Preferred partner of ${source}${disc ? ` · ${disc}% off` : ''}`;
-    chipClasses = 'border-teal-300/60 bg-teal-50 text-teal-900';
+    chipClasses = 'border-success-300/60 bg-success-50 text-success-900';
   } else if (type === 'accredited') {
     chipCopy = `Accredited by ${source}`;
-    chipClasses = 'border-indigo-300/60 bg-indigo-50 text-indigo-900';
+    chipClasses = 'border-info-300/60 bg-info-50 text-info-900';
   } else {
     // general
     chipCopy = `Recommended by ${source}`;
@@ -736,7 +736,7 @@ function ActivityBadges({
       ) : null}
       {experienceLabel ? (
         <li
-          className="inline-flex items-center gap-1 rounded-full border border-violet-300/50 bg-violet-50 px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.12em] text-violet-900"
+          className="inline-flex items-center gap-1 rounded-full border border-mulberry-300/50 bg-mulberry-50 px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.12em] text-mulberry-900"
           title={`${formatCount(finalizedBookingCount)} finalized events through Setnayan.`}
         >
           {experienceLabel}

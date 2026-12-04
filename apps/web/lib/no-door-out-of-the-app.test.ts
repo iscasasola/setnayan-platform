@@ -198,7 +198,8 @@ const CONTACT_TEXT_BILL: ReadonlyMap<string, { count: number; why: string; gate:
       // off-platform split feed the print — so the bill proves both. Without
       // the isOffPlatformSupplier split, a marketplace-linked coordinator's
       // own account email would print here again (the original N2 defect).
-      gate: /const BOOKED = new Set\(\['contracted', 'deposit_paid', 'delivered', 'complete'\]\);[\s\S]*const canPromote =\s*!promotePartlyRefused && BOOKED\.has\(vendor\.status\)[\s\S]*const offPlatform = isOffPlatformSupplier\(vendor\);[\s\S]*\{canPromote && offPlatform \? \(/,
+      // The booked set is the one leaf (`lib/booked-status.ts`, C2 29 Nov).
+      gate: /const BOOKED = new Set<string>\(BOOKED_EVENT_VENDOR_STATUSES\);[\s\S]*const canPromote =\s*!promotePartlyRefused && BOOKED\.has\(vendor\.status\)[\s\S]*const offPlatform = isOffPlatformSupplier\(vendor\);[\s\S]*\{canPromote && offPlatform \? \(/,
     },
   ],
   [

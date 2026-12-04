@@ -78,8 +78,10 @@ test('RW-19 · an own arrival keeps its tag on the way to the shop: dates → sh
 });
 
 test('every code or link the SUPPLIER hands out is tagged as theirs', () => {
-  assert.match(code('app/vendor-dashboard/page.tsx'), /const qrUrl = details\.slug \? ownPageUrl\(/);
-  assert.match(code('app/vendor-dashboard/shop/page.tsx'), /const shareUrl = data\.slug \? ownPageUrl\(/);
+  // Five tabs (owner 1 Dec 2026): the setup QR left Today; the supplier's on-screen codes are built on My QRs, still tagged theirs.
+  assert.doesNotMatch(code('app/vendor-dashboard/page.tsx'), /ownPageUrl\(|printQrUrl\(/, 'Today builds a code again — it lives on My QRs');
+  assert.match(code('app/vendor-dashboard/shop/qrs/_components/my-qrs-data.ts'), /printQrUrl\(code, origin, shop\.slug, 'link'\)/);
+  assert.match(code('app/vendor-dashboard/shop/page.tsx'), /shareUrl: slug \? ownPageUrl\(/);
   assert.match(code('app/api/vendor/door-sticker/route.ts'), /ownPageUrl\(siteOrigin\(\), slug, 'sticker'\)/);
   assert.match(code('lib/supplier-prints-shop.ts'), /if \(mode === 'page'\) return ownPageUrl\(origin, slug, via\);/);
   assert.match(code('lib/supplier-prints-shop.ts'), /if \(mode === 'reviews'\) return ownReviewsUrl\(origin, slug, via\);/);

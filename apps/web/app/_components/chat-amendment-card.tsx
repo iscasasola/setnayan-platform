@@ -12,8 +12,10 @@ import {
   respondAmendmentFromChat,
   counterAmendmentFromChat,
   markAmendmentItemDelivered,
-  lockDeal,
 } from './negotiation-actions';
+import { LockDealButton } from './lock-deal-button';
+import { bookBothAskOf } from '@/lib/book-both';
+import { formatPhp } from '@/lib/php';
 import { AmendmentBuilder, type AmendmentBuilderRow } from './amendment-builder';
 import { lockFreezeLine, type ThreadLockHandshake } from '@/lib/lock-freeze-copy';
 import { dealLockReadiness, dealNotLockableLine } from '@/lib/deal-lock-readiness';
@@ -269,14 +271,13 @@ export function ChatAmendmentCard({
               {dealNotLockableLine(readiness.reason, viewerRole, counterpartyLabel)}
             </p>
           ) : viewerRole === 'couple' ? (
-            <form action={lockDeal}>
-              <input type="hidden" name="thread_id" value={threadId} />
-              <input type="hidden" name="amendment_id" value={data.amendment_id} />
-              <input type="hidden" name="return_to" value={returnPath} />
-              <button className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-mulberry px-3.5 text-sm font-medium text-cream hover:bg-mulberry-600">
-                Book this deal — ₱{readiness.totalPhp.toLocaleString('en-PH')}
-              </button>
-            </form>
+            <LockDealButton
+              threadId={threadId}
+              amendmentId={data.amendment_id}
+              returnPath={returnPath}
+              label={`Book this deal — ${formatPhp(readiness.totalPhp)}`}
+              ask={bookBothAskOf(lockHandshake?.categoryBooked, counterpartyLabel)}
+            />
           ) : (
             <p className="text-xs text-ink/55">Waiting for the couple to lock the deal.</p>
           )}

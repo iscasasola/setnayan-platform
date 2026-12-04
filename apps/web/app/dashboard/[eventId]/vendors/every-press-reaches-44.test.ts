@@ -27,7 +27,8 @@ import { MORE_TO_COMPARE_SAVE, MORE_TO_COMPARE_SAVING } from '@/lib/explore-info
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const src = (rel: string) => stripComments(readFileSync(join(HERE, rel), 'utf8'));
-const BENCH = src('_components/shortlist-categories.tsx');
+// owner 3 Dec: retire the old bench — its Sort, ＋ Add a category and "More to compare" Save went with it.
+const GRID = src('_components/find-grid.tsx');
 const THUMB = src('_components/find-thumb-row.tsx');
 
 test('the reach: 3 px past a bordered face, on the short side, drawing nothing', () => {
@@ -40,16 +41,10 @@ test('the reach: 3 px past a bordered face, on the short side, drawing nothing',
   }
 });
 
-test('Sort and "＋ Add a category" reach 44 tall', () => {
-  const sort = BENCH.slice(BENCH.indexOf('const sortMenu = ('), BENCH.indexOf('/>', BENCH.indexOf('const sortMenu = (')));
-  assert.match(sort, /className=\{`border border-ink\/15 \$\{SUP_REACH_Y\}`\}/);
-  /* "Add a category" is the list's last row now (owner 2026-10-26): the PickMenu wears `addcat`, and that rule's own
-     min-height is the reach — read the number, so a shrink below 44 fails here. */
-  const add = BENCH.slice(BENCH.indexOf('dataAttr="data-add-category"'), BENCH.indexOf('trigger={', BENCH.indexOf('dataAttr="data-add-category"')));
-  assert.match(add, /className=.addcat\b/, 'the Add a category row lost its addcat class');
-  const rule = BENCH.match(/\.slcat \.addcat\{[^}]*min-height:(\d+)px/);
-  assert.ok(rule, 'the .addcat rule lost its min-height');
-  assert.ok(Number(rule[1]) >= 44, `the Add a category row is ${rule?.[1]}px tall, under 44`);
+test("Find's Add to list is the shared button, which presses at 44", () => {
+  // owner 3 Dec: retire the old bench — the Sort and Add-a-category menus are gone; Find's card press is the shared one.
+  const add = GRID.slice(GRID.indexOf('label="Add to list"') - 200, GRID.indexOf('data-find-add=""'));
+  assert.match(add, /<ActionButton\b/, 'Add to list is not the shared button');
 });
 
 test('Expand all and ＋ Add your own are 44 wide on their own face — the shared row draws them (2026-10-22)', () => {
@@ -67,13 +62,12 @@ test('Expand all and ＋ Add your own are 44 wide on their own face — the shar
   assert.match(css, /\.round:global\(\.sn-glass-row\) \{ border-width: 0; box-shadow: inset 0 0 0 1px var\(--sn-glass-line\); \}/, 'the glass edge adds width outside the 44');
 });
 
-test('Save says "Saving…" while its own write waits', () => {
+test('Add to list says "Adding…" while its own write waits, and only on that card', () => {
+  // owner 3 Dec: retire the old bench — "More to compare" Save is Find's Add to list now; the rule is the same.
   assert.equal(MORE_TO_COMPARE_SAVING, 'Saving…');
-  assert.match(BENCH, /label=\{saving \? MORE_TO_COMPARE_SAVING : MORE_TO_COMPARE_SAVE\}/);
-  assert.match(BENCH, /saving=\{moreSaving === row\.vendorProfileId\}/);
-  assert.match(BENCH, /onSave=\{\(\) => void saveFromMore\(row, true, c\.serviceId\)\}/, 'the Save press is the one that says Saving…');
-  const save = BENCH.slice(BENCH.indexOf('const saveFromMore = async ('), BENCH.indexOf('const undoFromMore = async ('));
-  assert.match(save, /if \(pressed\) setMoreSaving\(v\.vendorProfileId\);/);
-  assert.match(save, /finally \{[^}]*if \(pressed\) setMoreSaving\(null\);/, 'Saving… must end however the write ends');
   assert.notEqual(MORE_TO_COMPARE_SAVE, MORE_TO_COMPARE_SAVING);
+  assert.match(GRID, /busy=\{busy === item\.key \? 'Adding…' : null\}/, 'the press does not say it is adding, or says it on every card');
+  const add = GRID.slice(GRID.indexOf('const add = (item: FindGridItem) => {'), GRID.indexOf('const categoryOptions = '));
+  assert.match(add, /setBusy\(item\.key\);/);
+  assert.match(add, /finally \{\s*setBusy\(null\);/, 'Adding… must end however the write ends');
 });

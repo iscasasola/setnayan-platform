@@ -1,13 +1,13 @@
-import { notFound } from 'next/navigation';
 import { openAccounts, receivingAccounts } from '@/lib/payment-channels';
+import { Receipt } from 'lucide-react';
 import { CopyButton } from '@/app/_components/copy-button';
-import { createAdminClient } from '@/lib/supabase/admin';
+import { ActionButton } from '@/components/action-button';
 import { fetchPlatformSettings } from '@/lib/platform-settings';
 import { mintedQrImage } from '@/lib/qr-image.server';
 import { PayRailsBlock, type PayRail } from '@/app/_components/payment/pay-rails-block';
-import { papicGuestBuyEnabled } from '@/lib/papic-guest-buy-flag';
 import { formatPhp } from '@/lib/orders';
 import { submitPapicGuestPayment } from '../../buy/actions';
+import { PapicOrderUnreadable, gatePapicOrder } from './gate';
 
 export const dynamic = 'force-dynamic';
 
@@ -64,52 +64,19 @@ export default async function PapicGuestOrderPage({
   params: Promise<{ token: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  if (!papicGuestBuyEnabled()) notFound();
-
   const { token } = await params;
   const search = await searchParams;
   const payError = typeof search.pay_error === 'string' ? search.pay_error : '';
   const justLogged = search.logged === '1';
 
-  const admin = createAdminClient();
-  // Same distinction as the shared-quote page: no row + no error is a genuine
-  // "no such order" (correct 404); an ERROR answered with 404 tells a guest
-  // holding a valid link that their order does not exist.
-  const { data: row, error: orderError } = await admin
-    .from('papic_guest_orders')
-    .select(
-      'order_id, purchase_kind, points, payer_name, ' +
-        'order:orders(public_id, reference_code, description, requested_total_php, status)',
-    )
-    .eq('access_token', token)
-    .maybeSingle();
-  if (orderError) {
-    console.error('[papic/order] order read refused', orderError);
-    return (
-      <main className="mx-auto max-w-2xl px-4 py-16 text-center">
-        <h1 className="text-xl font-semibold text-ink">We couldn&rsquo;t open this order</h1>
-        <p className="mt-3 text-sm text-ink/70">
-          Something went wrong reading it — your order has <strong>not</strong> been
-          cancelled and your link is still good. Please reload in a moment.
-        </p>
-      </main>
-    );
-  }
-  if (!row) notFound();
-
-  const order = (row as {
-    order?: {
-      public_id?: string | null;
-      reference_code?: string | null;
-      description?: string | null;
-      requested_total_php?: number | null;
-      status?: string | null;
-    } | null;
-  }).order;
-  if (!order) notFound();
+  // The switch, the token and the order row were decided by ./layout.tsx before streaming (same request, same answer —
+  // see ./gate.tsx). A refused read draws the same "couldn't open" screen it always did.
+  const gate = await gatePapicOrder(token);
+  if (gate.refused) return <PapicOrderUnreadable />;
+  const { admin, row, order } = gate;
 
   const orderId = String((row as unknown as { order_id: string }).order_id);
-  const [{ data: payments }, settings] = await Promise.all([
+  const [{ data: payments, error: paymentsErr }, settings] = await Promise.all([
     admin
       .from('payments')
       .select('payment_id, amount_php, status, created_at')
@@ -118,6 +85,10 @@ export default async function PapicGuestOrderPage({
     fetchPlatformSettings(admin),
   ]);
 
+  // 🔌 A4-78: a failed read of what this guest already logged is not "nothing logged" — the list says it could not be
+  // read and the log form waits, so the same transfer is never logged twice.
+  if (paymentsErr) console.error('[supabase-error] app/papic/order/[token]/page.tsx · from:payments.select', paymentsErr);
+  const paymentsUnread = Boolean(paymentsErr);
   const status = order.status ?? '';
   const paid = status === 'paid' || status === 'fulfilled';
   const cancelled = status === 'cancelled';
@@ -242,14 +213,20 @@ export default async function PapicGuestOrderPage({
             read is session-scoped, so the style is what moves here — not the
             route. The mint happens on the server above, exactly as /pay does
             it, so this screen gains the amount-carrying code it never had. */}
-        {rails.length > 0 ? (
+        {/* 💱 A4-77 (final check, SW-PHP): the payment details need the real amount. With none, they are not drawn —
+            never "₱0.00" with a Copy button offering "0.00". */}
+        {rails.length > 0 && amount !== null ? (
           <div className="border-t border-ink/10 pt-4">
             <PayRailsBlock
               rails={rails}
-              amountPhp={amount ?? 0}
+              amountPhp={amount}
               referenceCode={referenceCode}
             />
           </div>
+        ) : rails.length > 0 ? (
+          <p className="border-t border-ink/10 pt-4 text-sm text-ink/60">
+            We couldn&rsquo;t read this order&rsquo;s amount. Reload this page before you send anything.
+          </p>
         ) : (
           <p className="border-t border-ink/10 pt-4 text-sm text-ink/60">
             Payment details are being set up. Please check back shortly.
@@ -257,21 +234,27 @@ export default async function PapicGuestOrderPage({
         )}
       </section>
 
-      {(payments ?? []).length > 0 ? (
+      {paymentsUnread || (payments ?? []).length > 0 ? (
         <section className="mt-6 space-y-2 rounded-2xl border border-ink/10 bg-surface p-5">
           <p className="sn-eye">What you&rsquo;ve logged</p>
-          <ul className="space-y-1 text-sm text-ink/70">
-            {(payments ?? []).map((p) => (
-              <li key={(p as { payment_id: string }).payment_id}>
-                {formatPhp(Number((p as { amount_php: number }).amount_php))}{' '}
-                — {(p as { status: string }).status === 'matched' ? 'confirmed' : 'waiting for review'}
-              </li>
-            ))}
-          </ul>
+          {paymentsUnread ? (
+            <p role="status" className="text-sm text-ink/70">
+              Couldn&rsquo;t read your logged payments. Reload before logging a transfer.
+            </p>
+          ) : (
+            <ul className="space-y-1 text-sm text-ink/70">
+              {(payments ?? []).map((p) => (
+                <li key={(p as { payment_id: string }).payment_id}>
+                  {formatPhp(Number((p as { amount_php: number }).amount_php))}{' '}
+                  — {(p as { status: string }).status === 'matched' ? 'confirmed' : 'waiting for review'}
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       ) : null}
 
-      {canLog ? (
+      {canLog && !paymentsUnread ? (
         <section className="mt-6 space-y-4 rounded-2xl border border-ink/10 bg-surface p-5">
           <div className="space-y-1">
             <p className="sn-eye">Already sent it?</p>
@@ -334,12 +317,7 @@ export default async function PapicGuestOrderPage({
                 className="input-field"
               />
             </label>
-            <button
-              type="submit"
-              className="inline-flex items-center justify-center rounded-xl bg-terracotta-700 px-4 py-2 text-sm font-medium text-cream hover:bg-terracotta-800"
-            >
-              Log my payment
-            </button>
+            <ActionButton type="submit" tone="ok" main icon={<Receipt aria-hidden strokeWidth={1.9} />} label="Log my payment" />
           </form>
         </section>
       ) : null}

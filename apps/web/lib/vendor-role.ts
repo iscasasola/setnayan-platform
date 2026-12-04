@@ -188,7 +188,8 @@ export const VENDOR_DUTY_NAV_KEYS: Record<VendorDuty, ReadonlySet<string> | 'all
   shop_manager: 'all',
   branch_manager: new Set(['overview', 'customers']),
   account_manager: new Set(['overview', 'customers']),
-  marketing: new Set(['overview', 'shop', 'portfolio']),
+  // 🏷 Service cards goes where Shop goes (five tabs, owner 1 Dec 2026 — brief § 5 "Roles").
+  marketing: new Set(['overview', 'services', 'shop', 'portfolio']),
   event_crew: new Set(['overview']),
   helper: new Set(['overview', 'customers']),
 };

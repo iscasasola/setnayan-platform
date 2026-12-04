@@ -132,3 +132,29 @@ export function formatPhpRounded(amount: number | null | undefined): string {
     maximumFractionDigits: 0,
   })}`;
 }
+
+/**
+ * `1533500` → `"₱1.53M"` · `698500` → `"₱698.5K"` · `850` → `"₱850"` · absent → `"—"`.
+ *
+ * @rounds-to-the-peso A SHORTHAND FOR A 52 PX PINNED ROW — never the figure itself.
+ *
+ * ⚖ THE REASON (owner 3 Dec 2026, "TODAY, PLANNED SIMPLY": the pinned row reads `names · 14 d · 211 · ₱1.53M · ⚙`):
+ * once Today's band has stuck, its one line has room for a glance, not a sum. The exact amount (`formatPhpRounded`
+ * of the same `owingPhp`) is in the panel above it and on the Budget page it opens — one tap away. Never use this
+ * where a person reads what to send, pay or receive.
+ */
+export function formatPhpCompact(amount: number | null | undefined): string {
+  if (amount === null || amount === undefined) return '—';
+  const n = Number(amount);
+  if (!Number.isFinite(n)) return '—';
+  const abs = Math.abs(n);
+  const sign = n < 0 ? '-' : '';
+  const trim = (v: number, digits: number) => v.toFixed(digits).replace(/\.?0+$/, '');
+  if (abs >= 1_000_000) return `${sign}₱${trim(abs / 1_000_000, 2)}M`;
+  if (abs >= 1_000) return `${sign}₱${trim(abs / 1_000, 1)}K`;
+  return formatPhpRounded(n);
+}
+
+/** The words a price slot shows when its catalogue read failed — one sentence for every page (CLAUDE.md §1:
+ *  a failed read shows "Couldn't read", never ₱0, "Free" or empty). */
+export const PRICE_UNREAD = 'Couldn’t read the price';

@@ -24,10 +24,11 @@ import { ROUTE_RESERVED_SLUGS } from '@/lib/reserved-slugs';
  *       means Automatic, so a phone set to dark gets the dark card;
  *     · the first path segment is one of the APP's routes (a couple's guest pages at `/[slug]` keep
  *       the couple's design — call 5);
- *     · the path is under a READY-LIST prefix (`DARK_READY`) — EMPTY today, so nobody sees dark yet
- *       (call 3). An area PR adds its prefix once its screens are swept.
+ *     · the path is under a READY-LIST prefix (`DARK_READY`) — only the areas swept so far (the account spokes,
+ *       My Home, the event's main tabs, the supplier's main tabs, Discover, the sign-in pages …), so a screen
+ *       not yet listed still paints light (call 3). An area PR adds its prefix once its screens are swept.
  *
- * Otherwise it does exactly what the light-locked script did: removes any stale `.dark`.
+ * Otherwise it does exactly what the old always-light script did: removes any stale `.dark`.
  *
  * WHY A COOKIE AND NOT THE SERVER. Reading `cookies()` in the root layout would make ~20
  * static / ISR routes dynamic (see the `(shell)` layout's note). The cookie is readable here, costs

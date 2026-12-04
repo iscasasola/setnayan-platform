@@ -32,13 +32,14 @@ import {
   WAITING_INFO,
   type BookedView,
 } from '@/lib/booked-rows';
-import { BookedRowList, BookedRowsExample, WaitingRowItem } from './booked-row';
-import { BOOK_STATUS_BOOKED, BOOK_STATUS_PAY } from '@/lib/your-team-rows';
+import { BookedRowList, WaitingRowItem } from './booked-row';
+import { BOOK_STATUS_PAY } from '@/lib/your-team-rows';
 import { BookedTie } from './booked-tie';
-import { ExamplePreview } from '@/app/_components/states/empty-state';
 import type { ServiceCounts } from '@/lib/supplier-count';
 import { WhereAsk } from './booked-where';
 import { GoToFind } from './go-to-find';
+import { SuppliersFace } from './suppliers-face';
+import type { StillNeededRow } from '@/lib/suppliers-face';
 
 /** Hairline rows, no boxes; a row's details fold open in place. */
 const BOOKED_CSS =
@@ -86,8 +87,14 @@ export function BookedBody({
   dateChangeUnread = false,
   firstOpen = null,
   counts = null,
+  face = null,
   children,
 }: {
+  /**
+   * 🧭 The Suppliers face (owner 1 Dec 2026): given → booked and still needed, one list by date (`SuppliersFace`).
+   * Absent (a lab, the flag-off bench) → the shipped Booked list, unchanged.
+   */
+  face?: { stillNeeded: readonly StillNeededRow[] | null; categoriesTotal: number } | null;
   /** 🧮 Each per-head service's "Who they count" (`readEventServiceCounts`); null = no rows drawn. */
   counts?: ServiceCounts | null;
   eventId: string;
@@ -116,6 +123,26 @@ export function BookedBody({
   }
 
   const { waiting, booked, unpriced, needWhere = 0 } = state.view;
+  // The two words the count line adds beside "N booked" — ONE copy each, said by the face and by the full list alike.
+  const owed = booked.filter((r) => r.pill.text === BOOK_STATUS_PAY).length;
+  const owedWord =
+    owed > 0 ? (
+      <>
+        {' · '}
+        <span className="font-medium text-[rgb(var(--color-warn))]" data-booked-owed="">
+          {formatCount(owed)} waiting for your first payment
+        </span>
+      </>
+    ) : null;
+  const needWhereWord =
+    needWhere > 0 ? (
+      <>
+        {' · '}
+        <span className="font-medium text-[rgb(var(--color-warn))]" data-booked-need-where="">
+          {formatCount(needWhere)} {needWhere === 1 ? 'needs' : 'need'} a chapter
+        </span>
+      </>
+    ) : null;
   return (
     <div data-booked-body="view">
       <style>{BOOKED_CSS}</style>
@@ -135,36 +162,54 @@ export function BookedBody({
         </section>
       ) : null}
 
-      {/* K1 (owner 2026-11-12, "Yes, build it"): no "Booked" heading — the pinned row already says Booked and its
-          count, so the sub-line is the first line under it. Waiting for their yes keeps its heading: another state. */}
+      {/* 🧭 THE FACE (owner 1 Dec 2026, drawing `event_dashboard_simpler_2026-12-01` S1): booked and still needed, one
+          list by date. The count line stays first; the rows are the shipped rows, ordered and filtered by the face. */}
+      {face ? (
+        <section data-booked-section="booked" aria-label="Your suppliers">
+          {booked.length > 0 ? (
+            <p className={SUB}>
+              {formatCount(booked.length)} booked
+              {owedWord}
+              {needWhereWord}
+            </p>
+          ) : null}
+          {dateChangeUnread ? (
+            <p className="mt-1 text-sn-md text-ink/70" role="status" data-booked-date-unread="">
+              We couldn’t check whether a date change is waiting.
+            </p>
+          ) : null}
+          <BookedTie eventId={eventId} bookings={booked.map((r) => ({ id: r.vendorId, name: r.name, sub: r.service }))} />
+          <div className="mt-5">
+            <SuppliersFace
+              eventId={eventId}
+              booked={booked}
+              stillNeeded={face.stillNeeded}
+              categoriesTotal={face.categoriesTotal}
+              firstOpen={firstOpen}
+              counts={counts}
+            />
+          </div>
+          {/* 📖 "Which chapters will they serve?" — unchanged (brief: the sheet stays as it is; it remembers "Not now"). */}
+          <WhereAsk eventId={eventId} rows={booked} />
+        </section>
+      ) : (
+      /* K1 (owner 2026-11-12, "Yes, build it"): no "Booked" heading — the pinned row already says Booked and its
+          count, so the sub-line is the first line under it. Waiting for their yes keeps its heading: another state. */
       <section data-booked-section="booked" aria-label="Booked">
         {booked.length === 0 ? (
           <div data-booked-empty="">
             <p className={SUB}>{BOOKED_EMPTY}</p>
             {/* The empty state gives the first action (2026-10-12 look sweep). */}
             <GoToFind className="mt-3" />
-            {/* 👻 THE EMPTY LOOK (Build 5 Lane H): the team on sample rows, greyed under "Example" — only on this branch,
-                where the read answered (`kind: 'view'`) and nobody is booked or waiting for a yes. */}
-            {waiting.length === 0 ? (
-              <ExamplePreview className="mt-4">
-                <BookedRowsExample />
-              </ExamplePreview>
-            ) : null}
           </div>
         ) : (
           <>
             <p className={SUB}>
-              {/* 📦 "Booked ✓" only after the first payment (owner 2026-11-17, Q10) — a yes still owed its first
-                  payment is counted as what it is. */}
-              {formatCount(booked.filter((r) => r.pill.text === BOOK_STATUS_BOOKED).length)} booked
-              {booked.some((r) => r.pill.text === BOOK_STATUS_PAY) ? (
-                <>
-                  {' · '}
-                  <span className="font-medium text-[rgb(var(--color-warn))]" data-booked-owed="">
-                    {formatCount(booked.filter((r) => r.pill.text === BOOK_STATUS_PAY).length)} waiting for your first payment
-                  </span>
-                </>
-              ) : null}
+              {/* 📌 BOOKED IS ONE SET (walkthrough 29 Nov, item 4): every booked row counts — Home and Build count the
+                  same `isBookedStatus` set, and "3 booked · 9 waiting" read as 3 when Home said 12. A yes still owed its
+                  first payment keeps its own pill (owner 2026-11-17, Q10) and is said beside the count, not left out. */}
+              {formatCount(booked.length)} booked
+              {owedWord}
               {unpriced > 0 ? (
                 <>
                   {' · '}
@@ -173,14 +218,7 @@ export function BookedBody({
               ) : (
                 ' · every price set'
               )}
-              {needWhere > 0 ? (
-                <>
-                  {' · '}
-                  <span className="font-medium text-[rgb(var(--color-warn))]" data-booked-need-where="">
-                    {formatCount(needWhere)} {needWhere === 1 ? 'needs' : 'need'} a chapter
-                  </span>
-                </>
-              ) : null}
+              {needWhereWord}
             </p>
             {dateChangeUnread ? (
               <p className="mt-1 text-[12.5px] text-ink/70" role="status" data-booked-date-unread="">
@@ -195,6 +233,7 @@ export function BookedBody({
           </>
         )}
       </section>
+      )}
 
       {children}
       </div>

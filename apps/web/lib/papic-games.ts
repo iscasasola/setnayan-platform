@@ -6,6 +6,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { papicGamesEnabled } from './papic-games-flag';
+import { displayChallengePrompt } from './papic-missions';
 import type {
   GuestMissionRow,
   VendorChallengeRow,
@@ -209,4 +210,63 @@ export async function fetchVendorChallengePhotos(
   }
   if (!data) return [];
   return data as unknown as VendorChallengePhotoRow[];
+}
+
+/**
+ * 🏆 THE CHALLENGES A SEAT CAMERA SHOWS (live fault 1 Dec 2026 — the owner's own camera showed no challenge while his
+ * event had a full board). A seat is not a guest session, so `papic_guest_missions` cannot be asked for one unless the
+ * seat was handed to a guest — then it IS asked, exactly as that guest's own camera asks it. A seat with no guest (the
+ * host's own camera, a camera handed to a friend by link) reads the event's live board instead: the same rows the
+ * guest reader returns for a guest with no side and no role (live · approved · not aimed at one guest or one role ·
+ * on the board once a board exists), in board order, with the event's own words for the tokens.
+ *
+ * A seat's shots are not guest captures, so a seat never COMPLETES a challenge: on the camera these are prompts for
+ * the next shot (`completed` is always false here). `measured: false` = the read failed — the camera draws no pill
+ * rather than a board it could not read.
+ */
+export async function fetchSeatChallenges(
+  supabase: SupabaseClient,
+  input: { eventId: string; guestId: string | null; words?: { organizer?: string | null; eventWord?: string | null } },
+): Promise<{ measured: boolean; missions: GuestMissionRow[] }> {
+  if (!papicGamesEnabled()) return { measured: true, missions: [] };
+  if (input.guestId) {
+    const { data, error } = await supabase.rpc('papic_guest_missions' as never, { p_guest_id: input.guestId } as never);
+    if (error) {
+      console.error('[supabase-error] lib/papic-games.ts · rpc:papic_guest_missions (seat)', error);
+      return { measured: false, missions: [] };
+    }
+    return {
+      measured: true,
+      missions: ((data as unknown as GuestMissionRow[] | null) ?? []).map((m) => ({ ...m, completed: false, consent_shared: false })),
+    };
+  }
+  const { data, error } = await supabase
+    .from('papic_missions')
+    .select('mission_id, mission_type, prompt, vendor_id, target_guest_id, target_role, source, capture_kind, library_id, board_slot, created_at')
+    .eq('event_id', input.eventId)
+    .eq('is_active', true)
+    .eq('approved', true)
+    .is('target_guest_id', null)
+    .is('target_role', null)
+    .order('board_slot', { ascending: true, nullsFirst: false })
+    .order('created_at', { ascending: true });
+  if (error) {
+    console.error('[supabase-error] lib/papic-games.ts · from:papic_missions.select (seat)', error);
+    return { measured: false, missions: [] };
+  }
+  const rows = (data ?? []) as Array<Omit<GuestMissionRow, 'vendor_name' | 'completed' | 'consent_shared'>>;
+  // Fail-soft exactly as the guest reader does: no board yet → every live challenge; a board → the board only.
+  const hasBoard = rows.some((r) => r.board_slot !== null);
+  return {
+    measured: true,
+    missions: rows
+      .filter((r) => !hasBoard || r.board_slot !== null)
+      .map((r) => ({
+        ...r,
+        prompt: displayChallengePrompt(r.prompt, input.words),
+        vendor_name: null,
+        completed: false,
+        consent_shared: false,
+      })),
+  };
 }

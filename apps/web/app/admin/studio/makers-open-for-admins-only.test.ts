@@ -1,0 +1,137 @@
+/**
+ * 🛡 THE MAKERS OPEN FOR A SETNAYAN ADMIN AT ANY TIME, AND FOR NOBODY ELSE THROUGH THIS DOOR.
+ *
+ * Owner, 30 Nov 2026: *"allow admin account to access these makers anytime. Cake maker, Gown maker, shoe maker"* ·
+ * *"setnayan Admin accounts. not supplier admin accounts. suppliers need to purchase these"* · *"and all future makers"*.
+ *
+ *   1. Admin › Studio › Makers is a wired Studio tab, and the Studio page asks `requireAdmin()` before it reads a thing.
+ *   2. The gate itself: a staff admin profile passes; a supplier's shop admin (an ordinary account) does not, and is
+ *      sent Home.
+ *   3. The tab grants nothing to any shop: it calls no maker action, and the Cake Maker opens in `preview` (Send is
+ *      off, and the send never leaves even if pressed), the Gown Maker without `send`.
+ *   4. Suppliers still buy the makers: the Toolkit gate (`readShopSpecialToolOpen`) and `PAID_STORE_TOOLS` carry no
+ *      admin bypass.
+ *   5. The sample shop invents no price (no cake card) and the Shoe Maker row says it is a prototype, with no door.
+ *   6. ONE RULE FOR EVERY MAKER, NOW AND LATER: `canOpenMaker` (lib/makers.ts) lets a Setnayan admin into every maker
+ *      built in the app — including one that is only just registered — and a shop only when it holds it.
+ *   7. ONE DOOR: a maker's Toolkit gate is read nowhere except `readShopMakerOpen` (lib/makers.server.ts), and the
+ *      admin tab draws its rows from `MAKERS` through `canOpenMaker` — no maker is hard-coded around the rule.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { stripComments } from '@/lib/strip-comments';
+import { isAdminProfile } from '@/lib/admin/admin-predicate';
+import { PAID_STORE_TOOLS } from '@/lib/supplier-store';
+import { MAKERS, canOpenMaker, type Maker } from '@/lib/makers';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const web = join(here, '..', '..', '..');
+const read = (rel: string) => stripComments(readFileSync(join(web, rel), 'utf8'));
+
+const page = read('app/admin/studio/page.tsx');
+const surface = read('app/admin/studio/_surfaces/makers-surface.tsx');
+const designer = read('app/_components/cake-maker/cake-designer.tsx');
+
+test('1 · Makers is a wired Studio tab behind requireAdmin', () => {
+  assert.match(page, /'makers',/, 'makers is one of the Studio TABS');
+  assert.match(page, /key: 'makers'[^}]*wired: true/, 'the rail draws the Makers tab, wired');
+  assert.match(page, /tab === 'makers' \? \(\s*<MakersSurface viewer=\{\{ setnayanAdmin: true \}\} \/>/, 'the tab renders the Makers surface, as an admin');
+  const gate = page.indexOf('await requireAdmin()');
+  assert.ok(gate > 0, 'the Studio page asks requireAdmin');
+  assert.ok(gate < page.indexOf('await searchParams'), 'requireAdmin runs before the page reads anything');
+});
+
+test('2 · a staff admin passes; a supplier shop admin does not and goes Home', () => {
+  assert.equal(isAdminProfile({ account_type: 'admin' }), true);
+  assert.equal(isAdminProfile({ is_internal: true }), true);
+  assert.equal(isAdminProfile({ is_team_member: true }), true);
+  // A supplier who is the "admin" of their own shop is an ordinary account to Setnayan.
+  assert.equal(isAdminProfile({ account_type: 'vendor', is_internal: false, is_team_member: false }), false);
+  assert.equal(isAdminProfile({ account_type: 'couple' }), false);
+  assert.equal(isAdminProfile(null), false);
+  const gate = read('lib/admin/require-admin.ts');
+  assert.match(gate, /if \(!gate\.isAdmin\) redirect\(NOT_ADMIN_LANDING\)/, 'requireAdmin sends a non-admin away');
+});
+
+test('3 · the tab sends and saves nothing', () => {
+  assert.doesNotMatch(surface, /cakeAction|gownAction|cake-call|gown-call/, 'no maker action from the admin tab');
+  assert.match(surface, /<CakeDesigner[^>]*\bseed=\{cakeSeed\}[^>]*\bpreview\b/, 'the Cake Maker opens seeded, in preview');
+  assert.doesNotMatch(surface, /<GownDesigner[^>]*\bsend=/, 'the Gown Maker opens without send');
+  assert.match(designer, /if \(preview \|\| overCap/, 'a preview press never sends');
+  assert.match(designer, /\{preview \? \(\s*<ActionButton[^>]*label="Preview: sending is off"[^>]*disabled/, 'preview shows no Send');
+});
+
+test('4 · suppliers still buy the makers (no admin bypass in their gate)', () => {
+  assert.ok((PAID_STORE_TOOLS as readonly string[]).includes('cake_tool'));
+  assert.ok((PAID_STORE_TOOLS as readonly string[]).includes('attire_tool'));
+  const gate = read('lib/paid-widget-open.server.ts');
+  assert.doesNotMatch(gate, /is_admin|isAdmin|requireAdmin/, 'the Toolkit gate stays a purchase gate');
+});
+
+test('5 · the sample shop invents no price; the Shoe Maker is a prototype with no door', async () => {
+  const { cakePreviewRead, MAKER_PROTOTYPE_LINE } = await import('./_surfaces/makers-surface');
+  const r = cakePreviewRead();
+  assert.deepEqual(r.cards, [], 'no cake card, so no price');
+  assert.deepEqual(r.photos, []);
+  assert.equal(r.guests, null);
+  assert.match(MAKER_PROTOTYPE_LINE, /Prototype only/);
+  const shoe = MAKERS.find((m) => m.key === 'shoe');
+  assert.equal(shoe?.built, 'prototype', 'the Shoe Maker is not built in the app (owner: not to build yet)');
+  assert.equal(canOpenMaker({ setnayanAdmin: true }, shoe!), false, 'a prototype has no door, even for an admin');
+  assert.match(surface, /m\.built === 'prototype' \? MAKER_PROTOTYPE_LINE/);
+});
+
+test('6 · one rule: an admin opens every in-app maker, and any maker registered later', () => {
+  assert.ok(MAKERS.length >= 3);
+  for (const m of MAKERS) {
+    const inApp = m.built === 'app';
+    assert.equal(canOpenMaker({ setnayanAdmin: true }, m), inApp, `${m.title}: an admin opens it iff it is in the app`);
+    assert.equal(canOpenMaker({ setnayanAdmin: false }, m), false, `${m.title}: nobody else without the shop holding it`);
+    assert.equal(canOpenMaker({ setnayanAdmin: false, shopHolds: false }, m), false, `${m.title}: a shop that has not bought it`);
+    assert.equal(canOpenMaker({ setnayanAdmin: false, shopHolds: true }, m), inApp, `${m.title}: a shop that bought it`);
+  }
+  // A maker nobody has built yet: registering it is all it takes for an admin to get in.
+  const future = { key: 'cake', title: 'Some future maker', built: 'app', tool: null } as unknown as Maker;
+  assert.equal(canOpenMaker({ setnayanAdmin: true }, future), true);
+  assert.equal(canOpenMaker({ setnayanAdmin: false }, future), false);
+});
+
+function sources(dir: string, out: string[] = []): string[] {
+  for (const name of readdirSync(join(web, dir))) {
+    const rel = `${dir}/${name}`;
+    if (name === 'node_modules' || name === '.next' || rel === 'app/dev') continue;
+    if (statSync(join(web, rel)).isDirectory()) sources(rel, out);
+    else if (/\.(ts|tsx)$/.test(name) && !/\.test\.tsx?$/.test(name)) out.push(rel);
+  }
+  return out;
+}
+
+test('7 · one door: no maker gate is read around the shared rule', () => {
+  const makerTools = MAKERS.map((m) => m.tool).filter((t): t is NonNullable<typeof t> => t != null);
+  const offenders: string[] = [];
+  for (const rel of [...sources('app'), ...sources('lib')]) {
+    if (rel === 'lib/makers.server.ts' || rel === 'lib/paid-widget-open.server.ts') continue;
+    const src = read(rel);
+    for (const call of src.matchAll(/readShopSpecialToolOpen\(([^)]*)\)/g)) {
+      const args = call[1]!;
+      // A literal tool that is not a maker is some other paid widget (the Song bank) — not ours to route.
+      const literal = args.match(/'([a-z_0-9]+)'/g)?.map((x) => x.slice(1, -1)) ?? [];
+      if (literal.some((t) => (makerTools as string[]).includes(t)) || !literal.some((t) => (PAID_STORE_TOOLS as readonly string[]).includes(t))) {
+        offenders.push(`${rel}: readShopSpecialToolOpen(${args.trim()})`);
+      }
+    }
+    for (const t of makerTools) if (new RegExp(`vendor_store_tool_open[\\s\\S]{0,200}'${t}'`).test(src)) offenders.push(`${rel}: vendor_store_tool_open with '${t}'`);
+  }
+  assert.deepEqual(offenders, [], 'read a maker\'s gate through readShopMakerOpen (lib/makers.server.ts), never around it');
+
+  assert.match(read('lib/makers.server.ts'), /canOpenMaker\(/, 'the shop door asks the one rule');
+  assert.match(read('lib/cake-maker.server.ts'), /readShopCakeToolOpen[\s\S]{0,200}readShopMakerOpen\(admin, vendorProfileId, 'cake'/);
+  assert.match(read('lib/gown-maker.server.ts'), /readShopGownToolOpen[\s\S]{0,200}readShopMakerOpen\(admin, vendorProfileId, 'gown'/);
+  assert.match(surface, /MAKERS\.map\(/, 'the admin tab draws every registered maker');
+  assert.match(surface, /const can = canOpenMaker\(viewer, m\)/, 'and opens each through the one rule');
+  assert.doesNotMatch(surface, /title="(Cake|Gown|Shoe) Maker"/, 'no maker hard-coded beside the registry');
+});

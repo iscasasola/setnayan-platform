@@ -28,7 +28,7 @@ import { cardsLeftOffRefusal } from '@/lib/service-open-bookings';
  * Only the shop's OWNER picks — a plan decision is a money decision.
  */
 
-const BACK = '/vendor-dashboard/shop';
+const BACK = '/vendor-dashboard/services'; // 🏷 the stay-on pick lives on the Service cards tab (five tabs, 1 Dec 2026)
 
 function back(error: string | null): never {
   redirect(error ? `${BACK}?error=${encodeURIComponent(error)}#stay-on` : `${BACK}#stay-on`);

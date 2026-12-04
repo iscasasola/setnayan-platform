@@ -68,11 +68,14 @@ test('🚨 the switch actually GOVERNS the picker', () => {
   // Since 2026-10-23 the uploader's one door is Memories' + Add photos: OFF, its sheet offers the switch; ON, the
   // shipped uploader (which claims the uploads camera on the first pick — 2026-10-26, one press). The branch is on the
   // switch's own value.
+  // 🔁 UPDATED ON PURPOSE 2026-12-02 (Memories speed pass): ON streams the same shipped uploader in
+  // (`HostAddToLibrary` → `<AddToLibrary`), so the grid never waits for the camera. Same branch, NOT WEAKENED.
   assert.match(
     PAGE,
-    /addPhotos = !uploadsOpen \? \(\s*<UploadsOpenChoice[\s\S]{0,200}?\) : \(\s*<AddToLibrary/,
+    /addPhotos = !uploadsOpen \? \(\s*<UploadsOpenChoice[\s\S]{0,200}?\) : \(\s*<Suspense\b[\s\S]{0,120}?<HostAddToLibrary\b/,
     'the + Add photos door no longer branches on the switch — turning it off would save a value and change nothing a person can see',
   );
+  assert.match(PAGE, /async function HostAddToLibrary\([\s\S]*?return <AddToLibrary\b/, 'the streamed door no longer draws the shipped uploader');
 });
 
 test('⚠ an absent column means OPEN, never closed', () => {

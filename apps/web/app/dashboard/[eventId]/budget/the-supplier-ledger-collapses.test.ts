@@ -30,6 +30,13 @@
  * ⚠ EVIDENCE GRADE: source-derived, plus the `/dev/budget-lab` screenshots in
  * the PR. The signed-in page was not driven in a browser.
  *
+ * ── POINTED AT THE SIMPLEST BUDGET (3 Dec 2026, owner-approved drawing
+ * `prototypes/budget_simplest_2026-12-03/`) ─────────────────────────────
+ * The supplier's sheet is `SupplierView`, drawn in the right pane on a computer
+ * and in a `Sheet` on a phone; the record form is `PaymentForm` inside the one
+ * ＋ Record view; a supplier on Setnayan is paid through Suppliers' shipped Pay
+ * sheet (`onPay`), never a link away. The four promises are unchanged.
+ *
  * 🛡 Each rule was sabotaged and seen red.
  */
 import test from 'node:test';
@@ -83,15 +90,16 @@ test('the page draws no payment history until a row is opened', () => {
   assert.doesNotMatch(src, /<details\b/, 'a disclosure crept back onto the row — the history opens in the sheet');
 
   // The history lives in the supplier sheet…
-  const sheet = fn(sheets(), 'SupplierSheet');
+  const sheet = fn(sheets(), 'SupplierView');
   assert.match(sheet, /payments\.map\(/, 'the supplier sheet no longer lists the payments made');
   assert.match(sheet, /supplier\.dues\.map\(/, 'the supplier sheet no longer lists the payments due');
 
   // …and that sheet is rendered ONLY for an opened supplier.
   const host = fn(sheets(), 'BudgetSheets');
+  assert.match(host, /if \(!open\) return null;/, 'the sheets draw something with nothing opened');
   assert.match(
     host,
-    /\{sheet\?\.kind === 'pay' && supplier \? \(\s*<SupplierSheet/,
+    /if \(open\.kind === 'supplier'\) \{[\s\S]{0,200}if \(!supplier\) return null;[\s\S]{0,40}<SupplierView/,
     'the supplier sheet is rendered without a supplier having been opened',
   );
 });
@@ -108,10 +116,10 @@ test('the sheets are not in the first load — they arrive on the first tap', ()
     /import\s+\{[^}]*\}\s+from '\.\/budget-sheets'/,
     'a static value import of ./budget-sheets defeats the dynamic one',
   );
-  assert.match(src, /\{sheetsWanted \? \(\s*<BudgetSheets/, 'the sheets mount before anything has been opened');
+  assert.match(src, /sheetsWanted && open \? \(\s*<BudgetSheets/, 'the sheets mount before anything has been opened');
   // Every sheet shut — unless the address itself names one payment (`?pay=<line_item_id>`, Home's Budget widget,
   // owner-approved 2026-10-24: "it opens the exact payment"); then that supplier's Pay sheet, and only it.
-  assert.match(src, /const \[sheet, setSheet\] = useState<BudgetSheetState>\(initialPayVendorId \? \{ kind: 'pay', vendorId: initialPayVendorId \} : null\)/, 'the page must open with every sheet shut');
+  assert.match(src, /const \[open, setOpen\] = useState<BudgetOpen>\(initialPayVendorId \? \{ kind: 'supplier', vendorId: initialPayVendorId \} : null\)/, 'the page must open with every sheet shut');
   assert.match(src, /initialPayVendorId = null,/, 'with no payment named, the page does not open shut');
 });
 
@@ -126,14 +134,14 @@ test('a supplier row is a button that opens its own sheet', () => {
   );
   assert.match(
     screen(),
-    /<SupplierGroup\s+rows=\{list\.suppliers\}\s+shown=\{shown\.suppliers\}[^>]*?onOpen=\{\(vendorId\) => open\(\{ kind: 'pay', vendorId \}\)\}/,
+    /<SupplierGroup\s+eventId=\{eventId\}\s+rows=\{list\.suppliers\}\s+shown=\{shown\.suppliers\}[^>]*?onOpen=\{\(vendorId\) => openRow\(\{ kind: 'supplier', vendorId \}\)\}/,
     'opening a supplier row must open the PAYMENTS sheet for that supplier',
   );
 });
 
-test('"Pay ›" on the Next line opens the same sheet', () => {
+test('"Pay ›" on a Due next row opens the same sheet', () => {
   const src = screen();
-  assert.match(src, /if \(next\.vendorId\) open\(\{ kind: 'pay', vendorId: next\.vendorId \}\)/);
+  assert.match(src, /if \(r\.vendorId\) openRow\(\{ kind: 'supplier', vendorId: r\.vendorId \}\)/);
 });
 
 // ── 4 · one writer, and a refusal is said ──────────────────────────────────
@@ -144,11 +152,11 @@ test('recording a payment has ONE writer — the shipped action, and only for a 
   assert.doesNotMatch(src, /\blogPayment\(/, 'logPayment is called directly — its thrown refusal would crash the sheet');
   assert.doesNotMatch(src, /from\('event_vendor_payments'\)/, 'the sheet writes the payments table itself: a second writer');
 
-  // A supplier ON SETNAYAN is paid under "Amount to pay"; the button goes there.
-  const sheet = fn(src, 'SupplierSheet');
+  // A supplier ON SETNAYAN is paid through their payment card (Suppliers' shipped Pay sheet); the button opens it.
+  const sheet = fn(src, 'SupplierView');
   assert.match(
     sheet,
-    /door === 'amount_to_pay' \? \(\s*<ActionButton[^>]*href=\{extras\.amountToPayHref\}/,
+    /door === 'amount_to_pay' \? \(\s*<ActionButton[^>]*onClick=\{onPay\}/,
     'a supplier on Setnayan is offered a second payment form instead of the Amount to pay door',
   );
   assert.match(
@@ -159,9 +167,9 @@ test('recording a payment has ONE writer — the shipped action, and only for a 
 });
 
 test('a refused payment is said in the sheet — the sheet does not close on it', () => {
-  const record = fn(sheets(), 'RecordSheet');
+  const record = fn(sheets(), 'PaymentForm');
   const refusedAt = record.indexOf('setRefused(message);');
-  const closeAt = record.indexOf('onClose();');
+  const closeAt = record.indexOf('onDone();');
   assert.ok(refusedAt > 0, 'the refusal is no longer shown');
   assert.ok(closeAt > 0, 'the sheet no longer closes on success');
   assert.ok(

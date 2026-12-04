@@ -755,6 +755,32 @@ async function grantPapicPassPoints(ctx: ActivationContext): Promise<void> {
   if (!ctx.eventId) return;
   const eventId = ctx.eventId;
   try {
+    // 🙋 A GUEST'S OWN CREDITS (owner, 1 Dec 2026: *"what they buy is only for
+    // their own credits"*). A guest buys from this SAME PAPIC_GUEST ladder, and
+    // the service_key alone cannot say whose credits they are — the guest's
+    // choice lives on `papic_guest_orders.purchase_kind`. A "Just me" order
+    // (`one_reload`) carries a `papic_one_orders` row aimed at the guest's own
+    // camera, so it is granted to THAT camera by the camera engine, never into
+    // the shared pool. Reversal needs no twin: `reversePapicPassPoints` deletes
+    // every grant of the order whatever its source.
+    //
+    // ⚠ FAILS CLOSED. If this read errors we grant NOTHING and report it — an
+    // admin can re-run a paid order with no points, but a guest's own money
+    // granted into the room cannot be taken back out of other people's shots.
+    const { data: guestOrder, error: guestOrderErr } = await ctx.admin
+      .from('papic_guest_orders')
+      .select('purchase_kind')
+      .eq('order_id', ctx.orderId)
+      .maybeSingle();
+    if (guestOrderErr) {
+      reportActivationFault('activate:papic_guest_order_read', ctx, guestOrderErr);
+      return;
+    }
+    if ((guestOrder as { purchase_kind?: string | null } | null)?.purchase_kind === 'one_reload') {
+      await grantPapicCameraPoints(ctx);
+      return;
+    }
+
     // A rung retired after this order was paid still grants what it sold (papicPointsBoughtBySku).
     const points = await papicPointsBoughtBySku(ctx.admin, ctx.serviceKey);
     if (points === null || points <= 0) return;

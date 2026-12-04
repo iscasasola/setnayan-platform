@@ -1,8 +1,10 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
-import { Check, Clock, Loader2, Minus, UserRound } from 'lucide-react';
+import { Check, Clock, Minus, UserRound } from 'lucide-react';
 import { FileUpload } from '@/app/_components/file-upload';
+import { SwipeToDelete } from '@/app/_components/swipe-to-delete';
+import { useConfirm } from '@/app/_components/confirm-dialog';
 import { TypedRow } from '@/app/_components/form-row';
 import { useToast } from '@/app/_components/toast/toast-provider';
 import { CityPin } from '@/app/open-shop/_components/city-pin';
@@ -22,7 +24,8 @@ import {
   renewalReadyToSend,
   type RenewalSlotKey,
 } from '@/lib/papers-renewal';
-import { latestReportBySlot, paperState, unplacedReports } from '@/lib/paper-intake-shared';
+import { MAX_FILES_PER_INTAKE, PAPER_PAGES_PER_DAY, latestReportBySlot, paperState, sawLine, unplacedReports } from '@/lib/paper-intake-shared';
+import { OWNER_ID_WORD, maskIdNumber } from '@/lib/owner-id';
 import { sentBackOf, type DocUpload } from '@/lib/vendor-verification';
 import type { IntakeReport, IntakeSlot } from '@/lib/paper-intake';
 import type { ModelPaperRead, ReadableSlotKey } from '@/lib/verification-paper-read';
@@ -50,6 +53,8 @@ const ROWS: ReadonlyArray<{ slot: ReadableSlotKey; title: string; hint: string }
   { slot: 'dti_certificate', title: 'DTI or SEC registration', hint: 'Your DTI certificate or SEC registration — either one' },
   { slot: 'bir_2303', title: 'BIR 2303', hint: 'BIR Certificate of Registration, Form 2303' },
   { slot: 'mayors_permit', title: 'Business Permit', hint: 'This year’s Mayor’s / Business Permit' },
+  // 🪪 Owner 2 Dec 2026: the owner's ID — only these three, no selfie. A manager may upload it.
+  { slot: 'government_id', title: 'Owner’s ID', hint: 'The owner’s National ID, Driver’s License or Passport' },
 ];
 
 /** The typed form after three tries — one date for a BIR 2303, which has no end date. */
@@ -68,6 +73,11 @@ const TYPED_FIELDS: Record<ReadableSlotKey, ReadonlyArray<{ key: string; label: 
   // The approved papers demo (DECISION_LOG 7e4de291): "Type what's on your permit instead" — two fields.
   mayors_permit: [
     { key: 'permit_number', label: 'Permit number' },
+    { key: 'valid_until', label: 'Good until' },
+  ],
+  government_id: [
+    { key: 'owner_name', label: 'Name on the ID' },
+    { key: 'id_number', label: 'ID number' },
     { key: 'valid_until', label: 'Good until' },
   ],
 };
@@ -109,6 +119,13 @@ function readLines(slot: ReadableSlotKey, m: ModelPaperRead): Array<[string, str
     if (name) out.push(['Name', name]);
     if (m.registrationNumber) out.push(['TIN', m.registrationNumber]);
     if (addr) out.push(['Address', addr]);
+  } else if (slot === 'government_id') {
+    // 🪪 The ID's number is shown with all but its last four hidden — even to its own owner, on a shared screen.
+    if (m.ownerName) out.push(['Name', m.ownerName]);
+    if (m.idType === 'philsys' || m.idType === 'drivers_license' || m.idType === 'passport') out.push(['ID', OWNER_ID_WORD[m.idType]]);
+    const masked = maskIdNumber(m.idNumber);
+    if (masked) out.push(['Number', masked]);
+    if (until) out.push(['Good until', until]);
   } else {
     if (m.registrationNumber) out.push(['Number', m.registrationNumber]);
     if (addr) out.push(['Address', addr]);
@@ -177,7 +194,8 @@ export function PaperUploadPlace({
     const raw = payload.docMap[r.slot] as { renewal?: unknown } | undefined;
     return Boolean(raw && typeof raw === 'object' && raw.renewal);
   });
-  const standings = ROWS.map((r) => paperStanding(r.slot, payload.docMap[r.slot], renewing));
+  // 🪪 The owner's ID is not part of a renewal's "still good / ended" story — it is simply asked for when absent.
+  const standings = ROWS.map((r) => (r.slot === 'government_id' ? null : paperStanding(r.slot, payload.docMap[r.slot], renewing)));
   const endedSlots = ROWS.filter((_, i) => standings[i]?.kind === 'ended').map((r) => r.slot as RenewalSlotKey);
   const renewLabel = renewing ? renewalButtonLabel(endedSlots) : null;
   // One tap: once every paper of the renewal is in and read clean, the page presses the SAME Submit itself, so clean
@@ -233,10 +251,43 @@ export function PaperUploadPlace({
     });
   };
 
+  // 🗑 TAKE A FILED PAPER BACK (owner 2 Dec 2026: "if they submitted a different document, how can they delete the
+  // uploaded file?"). Only while the papers are the supplier's own draft — never once sent (`locked`). It asks first:
+  // the file is deleted for good, and that paper starts over at try 1.
+  const { confirm, dialog } = useConfirm();
+  const [removing, startRemove] = useTransition();
+  const removePaper = async (slot: ReadableSlotKey, title: string, close: () => void) => {
+    const yes = await confirm({
+      title: `Remove your ${title}?`,
+      body: 'The file is deleted for good. Upload the right paper again whenever you are ready.',
+      confirmLabel: 'Remove',
+      destructive: true,
+    });
+    if (!yes) {
+      close();
+      return;
+    }
+    startRemove(async () => {
+      const fd = new FormData();
+      fd.set('intent', 'remove_paper');
+      fd.set('slot_key', slot);
+      const res = await updateDocUploadInline(null, fd);
+      close();
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      setReports((rs) => rs.filter((r) => r.slot !== slot));
+      toast.success(`${title} removed.`);
+      onSaved();
+    });
+  };
+
   return (
     <div className="space-y-4">
+      {dialog}
       <p className="text-base font-semibold" style={{ color: 'var(--m-ink)' }}>
-        Please upload your 3 documents here.
+        Please upload your 4 documents here.
       </p>
 
       {locked ? null : (
@@ -247,8 +298,8 @@ export function PaperUploadPlace({
             pathPrefix={`vendors/${vendorProfileId}/verification/papers`}
             name="r2_refs"
             multiple
-            maxFiles={3}
-            limitMessage="Pick up to three papers at a time."
+            maxFiles={MAX_FILES_PER_INTAKE}
+            limitMessage="Pick up to four files at a time."
             unsavedHint={null}
             currentValue={[]}
             maxSizeMB={15}
@@ -257,21 +308,19 @@ export function PaperUploadPlace({
             label={renewLabel ?? 'Upload your papers'}
             help={
               renewLabel
-                ? 'The other two are still good. PDF / JPG / PNG up to 15 MB each.'
-                : 'You can pick all three photos at once. A clear phone photo is fine. PDF / JPG / PNG up to 15 MB each.'
+                ? 'The other papers are still good. PDF / JPG / PNG up to 15 MB each.'
+                : `You can pick all four photos at once. A clear phone photo is fine. PDF / JPG / PNG up to 15 MB each. We read up to ${PAPER_PAGES_PER_DAY} pages a day.`
             }
             disabled={pending || sending}
             onChange={(val) => save(Array.isArray(val) ? val : val ? [val] : [])}
           />
           {sending ? (
             <p className="inline-flex items-center gap-1.5 text-sm" role="status" style={{ color: 'var(--m-ink)' }}>
-              <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2} aria-hidden />
               Checking your papers…
             </p>
           ) : null}
           {pending && checking > 0 ? (
             <p className="inline-flex items-center gap-1.5 text-sm" role="status" style={{ color: 'var(--m-ink)' }}>
-              <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2} aria-hidden />
               Checking {checking} {checking === 1 ? 'paper' : 'papers'}…
               <span className="text-xs" style={{ color: MUTE }}>
                 {renewing ? 'A few seconds. Your file is already saved.' : 'Each one ticks as soon as we know what it is.'}
@@ -293,6 +342,11 @@ export function PaperUploadPlace({
               }}
             >
               <span className="font-medium">{r.message}</span>
+              {sawLine(r.saw) ? (
+                <span className="block" data-paper-saw="">
+                  {sawLine(r.saw)}
+                </span>
+              ) : null}
               <span className="block" style={{ color: MUTE }}>
                 {fileName(r.r2Key)}
                 {r.page !== null ? ` · page ${r.page + 1}` : ''} · {reportTail(r)} · not filed under any paper
@@ -319,10 +373,10 @@ export function PaperUploadPlace({
 
       <div className="flex items-baseline justify-between">
         <h4 className="text-sm font-semibold" style={{ color: 'var(--m-ink)' }}>
-          Your three papers
+          Your four documents
         </h4>
         <span className="text-xs tabular-nums" style={{ color: MUTE }} data-renewal-count={renewing ? '' : undefined}>
-          {renewing ? renewalCountLine(standings) : `${formatCount(inCount)} of 3`}
+          {renewing ? renewalCountLine(standings) : `${formatCount(inCount)} of ${formatCount(ROWS.length)}`}
         </span>
       </div>
 
@@ -343,6 +397,10 @@ export function PaperUploadPlace({
           if (standing && standing.kind !== 'ended' && st.kind === 'in') status = { icon: 'ok', text: standing.line };
           else if (standing?.kind === 'ended' && st.kind === 'reading') status = { icon: 'wait', text: 'Checking…' };
           else if (standing?.kind === 'ended' && st.kind === 'waiting') status = { icon: 'wait', text: standing.line };
+          // 🗑 A filed paper can be taken back while the papers are still the supplier's draft (owner 2 Dec 2026).
+          const removable = !locked && st.isIn && Boolean(s?.r2_key);
+          // 🔎 What the reader thought this copy was, when it was refused (owner 2 Dec 2026).
+          const saw = st.kind === 'refused' ? sawLine(lastSaid[row.slot]?.saw) : null;
           const tip =
             st.kind === 'refused' && lastSaid[row.slot]?.outcome === 'unreadable'
               ? st.attempts === 1
@@ -352,14 +410,8 @@ export function PaperUploadPlace({
                   : null
               : null;
 
-          return (
-            <li
-              key={row.slot}
-              ref={row.slot === firstMissing ? firstMissingRef : undefined}
-              data-first-missing={row.slot === firstMissing ? '' : undefined}
-              className={`bg-[color:var(--m-paper)] p-3${row.slot === firstMissing ? ' scroll-mt-24 ring-2 ring-[color:var(--m-orange)]' : ''}`}
-              style={{ borderColor: 'var(--m-line)' }}
-            >
+          const body = (
+            <div className="bg-[color:var(--m-paper)] p-3">
               {row.slot === firstMissing ? (
                 <p className="mb-1.5 text-xs font-medium" style={{ color: 'var(--m-orange-deep)' }}>
                   Start here
@@ -385,6 +437,11 @@ export function PaperUploadPlace({
                   {st.note ? (
                     <span className="block text-xs" style={{ color: MUTE }} data-paper-note="">
                       {st.note}
+                    </span>
+                  ) : null}
+                  {saw ? (
+                    <span className="block text-xs" style={{ color: MUTE }} data-paper-saw="">
+                      {saw}
                     </span>
                   ) : null}
                   {tip ? (
@@ -414,7 +471,7 @@ export function PaperUploadPlace({
                   </dl>
                   {locked ? null : (
                     <p className="text-xs" style={{ color: MUTE }}>
-                      Something wrong? Upload a clearer copy
+                      Something wrong? Upload a clearer copy, or slide this paper left to remove it.
                     </p>
                   )}
                 </div>
@@ -423,6 +480,37 @@ export function PaperUploadPlace({
               {st.kind === 'person' && s?.r2_key && s.manual ? (
                 <TypedForm slot={row.slot} typed={s.typed ?? null} locked={locked} fileRef={s.r2_key} onSaved={onSaved} />
               ) : null}
+              {st.kind === 'person' && removable ? (
+                <p className="mt-1 pl-9 text-xs" style={{ color: MUTE }}>
+                  Wrong paper? Slide it left to remove it.
+                </p>
+              ) : null}
+            </div>
+          );
+
+          return (
+            <li
+              key={row.slot}
+              ref={row.slot === firstMissing ? firstMissingRef : undefined}
+              data-first-missing={row.slot === firstMissing ? '' : undefined}
+              data-paper-removable={removable ? '' : undefined}
+              className={row.slot === firstMissing ? 'scroll-mt-24 ring-2 ring-[color:var(--m-orange)]' : undefined}
+              style={{ borderColor: 'var(--m-line)' }}
+            >
+              {removable ? (
+                <SwipeToDelete
+                  label={`Remove your ${row.title}`}
+                  word="Remove"
+                  busy={removing}
+                  radiusClass=""
+                  surfaceClass="bg-[color:var(--m-paper)]"
+                  onDelete={(close) => void removePaper(row.slot, row.title, close)}
+                >
+                  {body}
+                </SwipeToDelete>
+              ) : (
+                body
+              )}
             </li>
           );
         })}

@@ -104,6 +104,58 @@ export function isIgnorableError(message: string): boolean {
   );
 }
 
+/**
+ * IN-APP BROWSER BRIDGE NOISE (live, Dec 2026: the Facebook ad landing pages). Facebook, Instagram, Messenger,
+ * TikTok, WeChat and the Google app open our links in their own web view and inject their own scripts into it.
+ * Those scripts throw on their own (a bridge that is not ready, a Java object Android already released) and the
+ * throw reaches OUR `window.error` listener, so it was counted as a "page crash" of /start and /for-suppliers
+ * although the page never broke. Our code calls none of these bridges (`git grep` finds no use of any name below).
+ *
+ * A message is skipped ONLY when BOTH hold: it names one of these bridges, AND it came from a script that is not
+ * our bundle (no `/_next/` file and no `/_next/` frame in its stack). The same words thrown from our own bundle
+ * are still a crash. `in-app-browser-bridge-noise.test.ts` holds this list and both halves.
+ */
+export const WEBVIEW_BRIDGE_ERRORS: readonly RegExp[] = [
+  /WebViewJavascriptBridge/, // iOS in-app browsers (TikTok and others) — the bridge object is not defined yet
+  /Java object is gone/, // Android web view: the app released its injected Java object (Facebook / Instagram / Messenger)
+  /Error invoking postMessage/, // the same Android bridge's postMessage call
+  /_AutofillCallbackHandler/, // Facebook / Instagram iOS autofill script
+  /WeixinJSBridge/, // WeChat
+  /instantSearchSDKJSBridgeClearHighlight/, // Microsoft Edge on iOS
+  /Can't find variable: gmo\b/, // the Google app on iOS
+];
+
+/** True when a file or stack frame is our own Next.js bundle. */
+export function fromOurBundle(where: { file?: string | null; stack?: string | null }): boolean {
+  return /\/_next\//.test(where.file ?? '') || /\/_next\//.test(where.stack ?? '');
+}
+
+/** An in-app browser's own injected script threw. Never true for an error from our bundle. */
+export function isInAppBridgeNoise(message: string, where: { file?: string | null; stack?: string | null }): boolean {
+  if (!WEBVIEW_BRIDGE_ERRORS.some((re) => re.test(message))) return false;
+  return !fromOurBundle(where);
+}
+
+/**
+ * Chromium writes "Uncaught " in front of every ErrorEvent message. The name scrub then read "Uncaught Error" as a
+ * person's two-word name and stored "Error: [name]: …". The prefix says nothing the event type does not.
+ */
+export function crashMessage(name: string, message: string): string {
+  return `${name || 'Error'}: ${message.replace(/^Uncaught\s+(?:\w*Error:\s*)?/, '')}`;
+}
+
+/** Where a crash's script lives, without its query: our path, another site, or none (an injected script). */
+export function scriptWhere(file: string | null | undefined, origin: string): string {
+  if (!file) return 'none';
+  try {
+    const u = new URL(file, origin);
+    if (u.origin !== origin) return 'other-site';
+    return u.pathname.startsWith('/_next/') ? u.pathname.slice(0, 200) : normalizePath(u.pathname);
+  } catch {
+    return 'unreadable';
+  }
+}
+
 /** Where an in-app tap ended up, judged once the navigation settled. */
 export function judgeLanding(input: {
   tappedPath: string;
@@ -578,17 +630,32 @@ export function installFaultObserver(win: Win = window as Win): void {
   );
 
   // ── crashes nobody caught ──
-  const crash = (message: string, extra: Record<string, unknown>) => {
+  const crash = (message: string, extra: Record<string, unknown>, where: { file?: string | null; stack?: string | null }) => {
     if (!message || isIgnorableError(message)) return;
-    send(wire('PAGE_CRASH', { action: `uncaught ${normalizePath(loc.pathname)}`, page: loc.pathname, message, extra }));
+    if (isInAppBridgeNoise(message, where)) return; // an in-app browser's own script threw; our page did not
+    send(
+      wire('PAGE_CRASH', {
+        action: `uncaught ${normalizePath(loc.pathname)}`,
+        page: loc.pathname,
+        message,
+        extra: { ...extra, script: scriptWhere(where.file, loc.origin), ours: fromOurBundle(where) },
+      }),
+    );
   };
   win.addEventListener('error', (e) => {
     // Resource load errors (an <img> 404) have no `error` and are not crashes.
     if (!(e instanceof ErrorEvent) || !e.error) return;
-    crash(`${(e.error as Error).name ?? 'Error'}: ${e.message}`, { source: 'window.error' });
+    const err = e.error as Error;
+    crash(crashMessage(err.name ?? 'Error', e.message), { source: 'window.error', line: e.lineno || null }, {
+      file: e.filename,
+      stack: typeof err.stack === 'string' ? err.stack : null,
+    });
   });
   win.addEventListener('unhandledrejection', (e) => {
     const r = e.reason as unknown;
-    crash(r instanceof Error ? `${r.name}: ${r.message}` : String(r ?? ''), { source: 'unhandledrejection' });
+    crash(r instanceof Error ? `${r.name}: ${r.message}` : String(r ?? ''), { source: 'unhandledrejection' }, {
+      file: null,
+      stack: r instanceof Error && typeof r.stack === 'string' ? r.stack : null,
+    });
   });
 }

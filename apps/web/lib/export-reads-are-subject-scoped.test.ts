@@ -47,6 +47,7 @@ const ANCHORS: Record<string, RegExp> = {
   vendor_profiles: eqUid('user_id'),
   // the person's own sign-up attribution row (which shop/piece brought them) — one row, keyed on the person
   signup_attributions: eqUid('user_id'),
+  signup_sources: eqUid('user_id'),
   // two reads: the lines the subject WROTE, and (RA 10173 access right, Build 3 lane B round 3) the private
   // lines sent TO them — recipient_user_id is the person a private line is about, as much as its sender.
   // 💬 2026-11-12 (20271340374819): a private line may go to SEVERAL people, so the received read is
@@ -86,6 +87,10 @@ const ANCHORS: Record<string, RegExp> = {
   chat_message_hearts: eqUid('user_id'),
   chat_poll_votes: eqUid('voter_user_id'),
   cake_designs: eqUid('created_by'),
+  // 👗 the bride's own gown designs (gown maker B1) — author-scoped, same grain as cake_designs
+  gown_designs: eqUid('created_by'),
+  // 📏 the designer's tape on HER designs — scoped through the inner join to the designs she sent (service-role read)
+  gown_fittings: /gown_designs!inner\(created_by\)[\s\S]*\.eq\(\s*'gown_designs\.created_by'\s*,\s*user\.id\s*\)/,
   admin_focus_put_offs: eqUid('user_id'),
   event_today_put_offs: eqUid('user_id'),
   event_vendor_working_notes: eqUid('author_user_id'),
@@ -94,7 +99,6 @@ const ANCHORS: Record<string, RegExp> = {
   event_access_requests: eqUid('requester_user_id'),
   event_change_requests: eqUid('proposer_user_id'),
   event_deletion_requests: eqUid('user_id'),
-  event_clusters: eqUid('owner_user_id'),
   event_costs: eqUid('created_by_user_id'),
   event_colour_grants_coordinator: eqUid('user_id'),
   event_colour_changes: eqUid('actor_user_id'),
@@ -117,6 +121,7 @@ const ANCHORS: Record<string, RegExp> = {
   receipts: eqUid('user_id'),
   account_deletion_requests: eqUid('user_id'),
   chat_thread_reads: eqUid('user_id'),
+  event_leave_notes: eqUid('user_id'),
   comp_grants: eqUid('user_id'), // the comp's recipient — never `granted_by`, the admin
   couple_event_type_notify_signups: eqUid('user_id'),
   couple_wedding_type_notify_signups: eqUid('user_id'),

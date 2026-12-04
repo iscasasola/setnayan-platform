@@ -47,9 +47,11 @@ test('one line, in the section; the Shop opens the prints through Promote › Po
   assert.equal(PRINTS_LINE, 'Marketing materials, printed out');
   assert.match(SECTION, /\{PRINTS_LINE\}/);
   assert.doesNotMatch(COVER, /Marketing materials, printed out/, 'the cover types its own copy of the line');
-  assert.match(COVER, /label: 'Posters & prints'/, 'the prints lost their door on the Shop');
-  // An old `?sheet=prints` link still lands on that tab (`the-cover-is-the-store-drawing.test.ts`).
-  assert.match(COVER, /const promoteOpen = sheet === 'promote' \|\| sheet === 'prints'/);
+  // RE-AIMED (five tabs, 1 Dec 2026): the face's Promote tile opens Shop › Promote, where the prints are drawn; an old
+  // `?sheet=prints` link lands there too.
+  assert.match(COVER, /<ToolTile href=\{SHOP_TOOL_HREF\.promote\} icon=\{Megaphone\} word="Promote"/, 'the prints lost their door on the Shop');
+  const sections = stripComments(readFileSync(join(process.cwd(), 'app/vendor-dashboard/shop/_components/shop-sections.ts'), 'utf8'));
+  assert.match(sections, /if \(sheet === 'promote' \|\| sheet === 'prints'\) return SHOP_TOOL_HREF\.promote;/, 'an old ?sheet=prints link lands nowhere');
 });
 
 test('the icon is a calling card, not a printer', () => {

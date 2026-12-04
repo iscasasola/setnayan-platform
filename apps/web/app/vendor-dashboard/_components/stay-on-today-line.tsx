@@ -42,7 +42,7 @@ export function StayOnTodayLineView({ text }: { text: string }) {
       kind="todo"
       noticeKey="pick-service-on"
       title={text}
-      actions={<ActionButton tone="brand" main icon={<ArrowRight aria-hidden strokeWidth={1.9} />} label="Pick which stay on" href="/vendor-dashboard/shop#stay-on" className="!h-11 !min-h-11" />}
+      actions={<ActionButton tone="brand" main icon={<ArrowRight aria-hidden strokeWidth={1.9} />} label="Pick which stay on" href="/vendor-dashboard/services#stay-on" className="!h-11 !min-h-11" />}
     />
   );
 }

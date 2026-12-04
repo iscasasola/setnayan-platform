@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from '@/lib/strip-comments';
 import { BOOKINGS_ANCHOR, CALENDAR_ANCHOR } from './anchors';
+import { legacyRedirectTarget } from '@/lib/legacy-redirects';
 
 /**
  * S43 · 3 — a link that names Bookings or the calendar lands on it.
@@ -51,8 +52,7 @@ test('the bookings stub always lands on the Bookings list', () => {
 });
 
 test('a bare calendar link lands on the grid; a link with params keeps landing on the tools', () => {
-  const src = read('calendar/page.tsx');
-  assert.match(src, /import \{ CALENDAR_ANCHOR \} from '\.\.\/customers\/anchors'/);
-  assert.match(src, /const bare = qs\.toString\(\) === 'tab=calendar';/);
-  assert.match(src, /\$\{bare \? CALENDAR_ANCHOR : ''\}/);
+  // 🔁 S10 (27 Nov walk): `/calendar` is a middleware forward now (`lib/legacy-redirects.ts`), not a page.
+  assert.equal(legacyRedirectTarget('/vendor-dashboard/calendar'), `/vendor-dashboard/customers?tab=calendar${CALENDAR_ANCHOR}`);
+  assert.equal(legacyRedirectTarget('/vendor-dashboard/calendar', '?m=2026-12'), '/vendor-dashboard/customers?tab=calendar&m=2026-12');
 });

@@ -46,9 +46,10 @@ const read = (rel: string) => stripComments(readFileSync(join(process.cwd(), rel
 /** Every file that rendered a shop/vendor monogram via a hand-rolled
  * first+last-CHARACTER split, fixed to delegate to lib/shop-initials.ts. */
 const FIXED_FILES = [
-  'app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx',
+  // Owner 3 Dec: retire the old bench. Its card and quick-view are gone; Find's card is now drawn by the one service
+  // face, which draws the monogram when a shop has no logo — so the face is the file this rule now holds.
+  'app/_components/service-face.tsx',
   'app/dashboard/[eventId]/vendors/_components/plan-budget-accordion.tsx',
-  'app/dashboard/[eventId]/vendors/_components/vendor-quickview-inspector.tsx',
   'app/tour/vendors/_components/tour-shortlist.tsx',
   'app/_components/plan3d/booth-vendor-card.tsx',
   'app/_components/frontdoor/front-door-feed.tsx',

@@ -13,6 +13,7 @@ import { verifyTurnstileToken } from '@/lib/turnstile-verify';
 import { captchaOptions, captchaTokenFromForm } from '@/lib/turnstile';
 import { CREDENTIALS_REFUSAL, explainFailedSignIn, type KnownProvider } from '@/lib/sign-in-door';
 import { lookupSignInDoor } from '@/lib/sign-in-door.server';
+import { FORM_INVALID_RULE, isWrongCredentials } from '@/lib/form-refusal';
 
 /**
  * "Stay signed in" cookie downgrade.
@@ -76,7 +77,14 @@ function downgradeSupabaseCookiesToSessionOnly(
  */
 async function exchangeCredentials(formData: FormData): Promise<
   | { ok: true; destination: string }
-  | { ok: false; error: string; provider: KnownProvider | null; fallbackNext: string }
+  | {
+      ok: false;
+      error: string;
+      provider: KnownProvider | null;
+      fallbackNext: string;
+      /** The person's own input was refused (empty boxes, wrong email or password): `lib/form-refusal.ts`. */
+      typed: boolean;
+    }
 > {
   const email = String(formData.get('email') ?? '').trim();
   const password = String(formData.get('password') ?? '');
@@ -93,7 +101,7 @@ async function exchangeCredentials(formData: FormData): Promise<
   const fallbackNext = rawNext;
 
   if (!email || !password) {
-    return { ok: false, error: 'missing', provider: null, fallbackNext };
+    return { ok: false, error: 'missing', provider: null, fallbackNext, typed: true };
   }
 
   const supabase = await createClient();
@@ -115,7 +123,13 @@ async function exchangeCredentials(formData: FormData): Promise<
     // gets the ordinary sentence — see lib/sign-in-door.ts.
     const door = CREDENTIALS_REFUSAL.test(error.message) ? await lookupSignInDoor(email) : null;
     const explained = explainFailedSignIn({ authMessage: error.message, door });
-    return { ok: false, error: explained.message, provider: explained.provider, fallbackNext };
+    return {
+      ok: false,
+      error: explained.message,
+      provider: explained.provider,
+      fallbackNext,
+      typed: isWrongCredentials(error.message, explained.message),
+    };
   }
 
   if (!remember) {
@@ -195,6 +209,8 @@ export type SignInInPlaceState = {
   ok: boolean;
   /** Set only on a success whose `next` was `/` (nowhere of its own): the profile page to open (landingForAccount). */
   landing?: string | null;
+  /** Set only when the refusal was the person's own input (`lib/form-refusal.ts`): the fault observer skips it. */
+  rule?: typeof FORM_INVALID_RULE;
   /** True only when the "email me a link to set a password" send was accepted (intent=reset). */
   resetSent: boolean;
   /** Bumped on every completed submit so a repeated identical failure still
@@ -321,6 +337,9 @@ export async function signInInPlace(
       ok: false,
       resetSent: false,
       attempt,
+      // ✍ A wrong email or password is the person's to fix, not a fault (`lib/form-refusal.ts`); every other
+      // refusal (network, server, a lookup that could not run) carries no rule and is still filed.
+      ...(result.typed ? { rule: FORM_INVALID_RULE } : {}),
     };
   }
   /*

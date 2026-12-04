@@ -9,6 +9,8 @@
  * that broke is never marked with it. Pure module: the observer runs in the browser and a 'use server' file can
  * export only async actions.
  */
+import { CREDENTIALS_REFUSAL, SIGN_IN_DOOR_MESSAGES } from '@/lib/sign-in-door';
+
 export const FORM_INVALID_RULE = 'form_invalid' as const;
 
 export type FormRefusal = { ok: false; error: string; rule: typeof FORM_INVALID_RULE };
@@ -19,4 +21,16 @@ export function formRefusal(error: string): FormRefusal {
 
 export function isFormRefusal(rule: unknown): boolean {
   return rule === FORM_INVALID_RULE;
+}
+
+/**
+ * ✍ A WRONG EMAIL OR PASSWORD IS THE SAME KIND OF REFUSAL (live, Dec 2026: `ACTION RETURNED ERROR ·
+ * app/login/actions.ts#signInInPlace` on `/` — "Invalid login credentials", 6 times). The person typed it, the card
+ * told them, and only they can fix it. Exactly GoTrue's credentials refusal (`CREDENTIALS_REFUSAL`,
+ * `lib/sign-in-door.ts`) and nothing else: when our own door lookup could not run (`couldNotTell`), or auth answered
+ * anything else (network, server, rate limit, captcha, a held account), it is NOT a refusal and is still filed.
+ * `shown` is the sentence the card shows (`explainFailedSignIn(...).message`).
+ */
+export function isWrongCredentials(authMessage: string, shown: string): boolean {
+  return CREDENTIALS_REFUSAL.test(authMessage) && shown !== SIGN_IN_DOOR_MESSAGES.couldNotTell;
 }

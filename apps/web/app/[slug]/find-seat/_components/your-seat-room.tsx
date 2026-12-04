@@ -212,7 +212,7 @@ export function YourSeatRoom({
       </div>
       {failed ? (
         // 🔴 A refused room is its own line with a way back in — never the caption's quiet grey.
-        <div role="alert" data-your-seat-3d-failed="" className="mb-2 flex flex-wrap items-center justify-between gap-x-3 rounded-xl border border-ink/25 px-3 py-1">
+        <div role="alert" data-your-seat-3d-failed="" className="mb-2 flex flex-wrap items-center justify-between gap-x-3 py-1">
           <p className="m-0 text-[0.84rem] leading-snug text-ink">Your map is still here. We couldn’t open the 3D room.</p>
           <button type="button" onClick={go3d} className="min-h-11 text-[0.84rem] font-semibold text-ink underline underline-offset-[3px]">
             Try again

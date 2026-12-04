@@ -59,7 +59,7 @@ The quote is the deal
 
 Only you can edit your quote. The couple can't change your numbers.
 
-When they're ready, they lock the deal from the chat. You agree, and it becomes the booking. The payment plan always adds up to the whole amount, so nothing goes missing between "reservation" and "full payment."
+When they're ready, they book you from the chat. You agree, and it becomes the booking. The payment plan always adds up to the whole amount, so nothing goes missing between "reservation" and "full payment."
 
 After booking, the chat keeps working. Ask for a payment when it's due. Send a form for the final details. Share the handover when the work is delivered.
 
@@ -237,7 +237,7 @@ Book: right in the chat
 
 Each supplier answers in one chat on Setnayan, with the quote, the payment plan and the dates inside it.
 
-When you're happy with a quote, lock the deal from the chat. The supplier agrees, and it becomes the booking. You pay suppliers directly, and your booked suppliers stay at the end of My list with their payments.
+When you're happy with a quote, book it from the chat. The supplier agrees, and it becomes the booking. You pay suppliers directly, and your booked suppliers stay at the end of My list with their payments.
 
 Badges that mean something
 
@@ -260,7 +260,7 @@ See how Find works
 setnayan.com/features/suppliers$d11$,
      '2026-12-15 08:00:00+08'::timestamptz, ARRAY['planning', 'suppliers', 'budget']::text[]),
     ($d12$bring-your-favorite-suppliers-with-you$d12$, $d13$Bring the suppliers you always recommend$d13$,
-     $d14$Every supplier has a barkada at work. The coordinator who always calls you first. The lights and sound team that never lets you down. The make-up artist you send every bride to.
+     $d14$Every supplier has a barkada at work. The coordinator who always calls you first. The lights and sounds team that never lets you down. The make-up artist you send every bride to.
 
 You already refer each other. Couples already trust your word.
 

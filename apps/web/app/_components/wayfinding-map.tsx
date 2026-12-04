@@ -116,7 +116,10 @@ export function WayfindingMap({ tables, entrance, targetTableId, look = 'plain',
           : 'relative w-full overflow-hidden rounded-2xl border border-ink/15 bg-cream') + (room ? '' : ' aspect-[4/3]')
       }
       style={{
-        ...(room ? { aspectRatio: `${room.w} / ${room.d}` } : {}),
+        ...(room
+          ? // 📐 A long hall never runs past the fold: the box narrows (keeping its shape) to at most 70% of the screen's height.
+            { aspectRatio: `${room.w} / ${room.d}`, width: `min(100%, calc(70vh * ${room.w} / ${room.d}))`, marginInline: 'auto' }
+          : {}),
         backgroundImage:
           'radial-gradient(circle at 1px 1px, rgba(26,26,26,0.06) 1px, transparent 0)',
         backgroundSize: '24px 24px',

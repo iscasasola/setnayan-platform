@@ -13,6 +13,9 @@ import type { YourSeatRoomShape } from '@/lib/your-seat-room';
 import type { VenueScene } from '@/app/[slug]/venue/_components/guest-venue-3d';
 
 /* Three.js needs WebGL and `window`: the room is loaded on the first 3D tap, never during the page's first paint. */
+/** The reduced-motion fade, both ways — `--sn-dur-rise-reduced` (120 ms, MOTION_STANDARD § 3 rule 8) plus a frame to spare. */
+const REDUCED_FADE_MS = 150;
+
 const GuestVenue3D = dynamic(() => import('@/app/[slug]/venue/_components/guest-venue-3d'), { ssr: false });
 
 /**
@@ -52,6 +55,8 @@ export function YourSeatRoom({
   const [asking, setAsking] = useState(false);
   const [failed, setFailed] = useState(false);
   const [looked, setLooked] = useState(false);
+  /** 🚶 Each fresh way into 3D: their figure walks from the door to their table again. */
+  const [walks, setWalks] = useState(0);
   const layer = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** A glide into 3D waiting for the room to arrive (the first tap fetches it). */
@@ -66,7 +71,15 @@ export function YourSeatRoom({
   /** Into 3D from the map: the room starts flat under a straight-down camera and fades in over the map. */
   const glideIn = () => {
     clear();
-    if (!glideAllowed()) return;
+    if (!glideAllowed()) {
+      // 🎚 Reduced motion: no travel, one 120 ms fade (MOTION_STANDARD § 3 rule 8) — never a hard cut.
+      const el = layer.current;
+      if (el) {
+        el.style.opacity = '0';
+        requestAnimationFrame(() => requestAnimationFrame(() => (el.style.opacity = '')));
+      }
+      return;
+    }
     if (layer.current) layer.current.style.opacity = '0';
     requestSeatGlide('in', true);
     timer.current = setTimeout(() => {
@@ -88,6 +101,7 @@ export function YourSeatRoom({
       return;
     }
     setIn3d(true);
+    setWalks((n) => n + 1);
     if (scene) {
       glideIn();
       return;
@@ -137,6 +151,11 @@ export function YourSeatRoom({
       setLeaving(true);
       // A room that never says it landed still gets out of the way.
       timer.current = setTimeout(() => setLeaving(false), GLIDE_OUT_TOTAL_MS + 1200);
+    } else if (scene && layer.current) {
+      // 🎚 Reduced motion: the room fades off the map, no travel.
+      layer.current.style.opacity = '0';
+      setLeaving(true);
+      timer.current = setTimeout(() => setLeaving(false), REDUCED_FADE_MS);
     }
     setIn3d(false);
   };
@@ -164,54 +183,61 @@ export function YourSeatRoom({
   }, [in3d, leaving]);
 
   const shown = in3d || leaving;
-  const pressed = 'bg-terracotta-700 text-cream';
-  const idle = 'text-ink/75';
 
   return (
     <div data-your-seat-switch="">
       <div className="mb-2 flex items-center justify-between gap-3">
         <p className="m-0 text-[0.84rem] leading-snug text-ink/75" aria-live="polite">
-          {failed
-            ? 'We couldn’t open the 3D room just now. Try again in a moment.'
-            : in3d
-              ? asking
-                ? 'Opening the room…'
-                : 'Drag to look around'
-              : 'From the entrance to your table'}
+          {in3d ? (asking ? 'Opening the room…' : 'Drag to look around') : 'From the entrance to your table'}
         </p>
-        <div role="group" aria-label="How you see your seat" className="flex shrink-0 gap-1 rounded-full bg-ink/[0.06] p-1">
-          <button
-            type="button"
-            aria-pressed={!in3d}
-            onClick={() => (in3d ? go2d() : undefined)}
-            className={`min-h-11 min-w-14 rounded-full px-4 text-sm font-semibold ${!in3d ? pressed : idle}`}
-          >
-            2D
-          </button>
-          <button
-            type="button"
-            aria-pressed={in3d}
-            onClick={() => (in3d ? undefined : go3d())}
-            className={`min-h-11 min-w-14 rounded-full px-4 text-sm font-semibold ${in3d ? pressed : idle}`}
-          >
-            3D
-          </button>
+        {/* The house pill's SHAPE (44 px track, 3 px in, 38 px choices, grey when off) in the hub's own themed tone —
+            the guest's hub never wears the app's accent or its shared selector (`the-accent-is-one-token` (4)). */}
+        <div role="group" aria-label="How you see your seat" className="flex min-h-11 shrink-0 items-center rounded-full bg-ink/[0.06] p-[3px]">
+          {(['2d', '3d'] as const).map((k) => {
+            const on = (k === '3d') === in3d;
+            return (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={on}
+                data-seg={k}
+                onClick={() => (on ? undefined : k === '3d' ? go3d() : go2d())}
+                className={`sn-press min-h-[38px] min-w-12 rounded-full px-3 text-[12.5px] font-semibold transition-colors duration-sn-pill ease-sn motion-reduce:transition-none ${on ? 'bg-terracotta-700 text-cream shadow-sm' : 'text-ink/55 hover:text-ink'}`}
+              >
+                {k.toUpperCase()}
+              </button>
+            );
+          })}
         </div>
       </div>
-      <div className="relative">
-        <GuestSeatMap look="theme" tables={tables} entrance={entrance} targetTableId={targetTableId} booths={booths} room={room ?? undefined} />
+      {failed ? (
+        // 🔴 A refused room is its own line with a way back in — never the caption's quiet grey.
+        <div role="alert" data-your-seat-3d-failed="" className="mb-2 flex flex-wrap items-center justify-between gap-x-3 py-1">
+          <p className="m-0 text-[0.84rem] leading-snug text-ink">Your map is still here. We couldn’t open the 3D room.</p>
+          <button type="button" onClick={go3d} className="min-h-11 text-[0.84rem] font-semibold text-ink underline underline-offset-[3px]">
+            Try again
+          </button>
+        </div>
+      ) : null}
+      {/* 📐 The frame never shrinks below a phone's thumb-room: a wide hall sits letterboxed in it. */}
+      <div className="relative flex min-h-[240px] flex-col justify-center">
+        {/* `isolate`: the map's own raised marks (the pin, their table, the door) stay INSIDE the map — the 3D room laid over
+            it covers them all, never shows them floating on top of the room. */}
+        <div className="isolate">
+          <GuestSeatMap look="theme" tables={tables} entrance={entrance} targetTableId={targetTableId} booths={booths} room={room ?? undefined} />
+        </div>
         <div
           ref={layer}
           data-your-seat-3d=""
           hidden={!shown || !scene}
-          className={`absolute inset-0 overflow-hidden rounded-[var(--hub-radius,1rem)] bg-cream${leaving ? ' pointer-events-none' : ''}`}
+          className={`absolute inset-0 overflow-hidden rounded-[var(--hub-radius,1rem)] motion-reduce:[transition:opacity_var(--sn-dur-rise-reduced)_var(--sn-ease)]${leaving ? ' pointer-events-none' : ''}`}
         >
-          {scene ? <GuestVenue3D scene={scene} embedded paused={!shown} onLook={() => setLooked(true)} /> : null}
+          {scene ? <GuestVenue3D scene={scene} embedded paused={!shown} onLook={() => setLooked(true)} walkFrom={walks} /> : null}
           {in3d && looked ? (
             <button
               type="button"
               onClick={backToSeat}
-              className="absolute bottom-3 left-1/2 min-h-11 -translate-x-1/2 rounded-full bg-cream px-5 text-sm font-semibold text-ink shadow-lg"
+              className="absolute bottom-3 left-1/2 min-h-11 -translate-x-1/2 rounded-full border border-ink/25 bg-cream px-5 text-sm font-semibold text-ink shadow-lg"
             >
               Back to my seat
             </button>

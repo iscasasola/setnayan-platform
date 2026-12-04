@@ -63,7 +63,7 @@ test('2 · Both with a 3D room: the switch over the map, and no link off the pag
 test('3 · the guest’s own room, embedded, with the shared glide', () => {
   const room = read('app/[slug]/find-seat/_components/your-seat-room.tsx');
   assert.match(room, /dynamic\(\(\) => import\('@\/app\/\[slug\]\/venue\/_components\/guest-venue-3d'\), \{ ssr: false \}\)/);
-  assert.match(room, /<GuestVenue3D scene=\{scene\} embedded paused=\{!shown\} onLook=\{\(\) => setLooked\(true\)\} \/>/);
+  assert.match(room, /<GuestVenue3D scene=\{scene\} embedded paused=\{!shown\} onLook=\{\(\) => setLooked\(true\)\} walkFrom=\{walks\} \/>/);
   assert.match(room, /data-your-seat-3d=""/);
   assert.match(room, /requestSeatGlide\('in', true\);/, 'into 3D does not start on the map');
   assert.match(room, /requestSeatGlide\('out'\);\s*setLeaving\(true\);/, 'back to 2D does not fold down');
@@ -79,7 +79,9 @@ test('3 · the guest’s own room, embedded, with the shared glide', () => {
 test('4 · a refused room is said; Back to my seat glides back', () => {
   const room = read('app/[slug]/find-seat/_components/your-seat-room.tsx');
   assert.match(room, /if \(!data \|\| data\.published === false \|\| !data\.floor\) \{\s*setFailed\(true\);/, 'a refused room is drawn as an empty one');
-  assert.match(room, /We couldn’t open the 3D room just now\./);
+  assert.match(room, /role="alert" data-your-seat-3d-failed=""/, 'a refused room is the caption’s quiet grey again');
+  assert.match(room, /Your map is still here\. We couldn’t open the 3D room\./);
+  assert.match(room, /<button type="button" onClick=\{go3d\} className="min-h-11[^"]*">\s*Try again\s*</, 'a refused room offers no way back in');
   assert.match(room, /const backToSeat = \(\) => \{\s*setLooked\(false\);\s*if \(glideAllowed\(\)\) requestSeatGlide\('in'\);/);
   assert.match(room, />\s*Back to my seat\s*</);
 });
@@ -97,4 +99,32 @@ test('5 · signed-in guests customize their avatar; everyone else keeps the defa
   assert.match(page, /avatarHref=\{guestAvatarsEnabled\(\) \? `\/\$\{slug\}\/avatar` : null\}/);
   const anon = page.indexOf("if (viewer.kind === 'anonymous') {");
   assert.ok(anon > 0 && anon < page.indexOf('avatarHref={'), 'a visitor who is not signed in is offered the avatar maker');
+});
+
+test('6 · Fable’s house-design check (4 Dec): the house switch’s shape, a pill that shows in dark, no raw ground, no hard cut', () => {
+  const room = read('app/[slug]/find-seat/_components/your-seat-room.tsx');
+  // The hub may not wear the app's accent or its shared selector (the-accent-is-one-token (4)) — so: the house SHAPE.
+  assert.match(room, /aria-label="How you see your seat" className="flex min-h-11 shrink-0 items-center rounded-full bg-ink\/\[0\.06\] p-\[3px\]"/, 'the switch is not the house pill’s 44 px track');
+  assert.match(room, /min-h-\[38px\][^`]*text-\[12\.5px\][^`]*'text-ink\/55 hover:text-ink'/, 'the switch’s choices are not the house pill’s');
+  assert.match(room, /border border-ink\/25 bg-cream px-5[^"]*"\s*>\s*Back to my seat/, '"Back to my seat" lost its edge — it vanishes on the dark room');
+  assert.doesNotMatch(room, /data-your-seat-3d=""[^>]*bg-cream/, 'a cream ground under the room flashes before it paints');
+  assert.match(room, /motion-reduce:\[transition:opacity_var\(--sn-dur-rise-reduced\)_var\(--sn-ease\)\]/, 'reduced motion is a hard cut again');
+  assert.match(room, /if \(!glideAllowed\(\)\) \{[\s\S]{0,400}?requestAnimationFrame/, 'reduced motion no longer fades the room in');
+  assert.match(room, /relative flex min-h-\[240px\] flex-col justify-center/, 'a wide hall’s room is a sliver on a phone');
+  assert.match(room, /<div className="isolate">\s*<GuestSeatMap/, 'the map’s pin and table float on top of the 3D room');
+  const map = read('app/_components/wayfinding-map.tsx');
+  assert.match(map, /width: `min\(100%, calc\(70vh \* \$\{room\.w\} \/ \$\{room\.d\}\)\)`/, 'a long hall runs past the fold');
+  const venue = read('app/[slug]/venue/_components/guest-venue-3d.tsx');
+  assert.doesNotMatch(venue, /bg-\[#0c0e14\]/, 'a raw near-black that is not the room’s own colour');
+  assert.match(venue, /style=\{\{ background: bgColor \}\}/);
+});
+
+test('7 · the 3D room shows their figure walking to their table — after the glide lands, every time', () => {
+  // Owner, 4 Dec 2026: "the 3d version will show their avatar walking to their table".
+  const venue = read('app/[slug]/venue/_components/guest-venue-3d.tsx');
+  assert.match(venue, /if \(idx\.current < p\.length - 1\) \{\s*if \(holdRef\?\.current\) return;/, 'the walk runs while the room is still growing — it is half over when the camera lands');
+  assert.match(venue, /<GuestAvatar\s+key=\{walkFrom\}\s+holdRef=\{embedded \? glidingRef : undefined\}/, 'the figure does not wait for the glide, or does not start again at the door');
+  assert.match(venue, /if \(!walkFrom\) return;\s*setTarget\(seatTarget\);\s*setSeatReached\(false\);\s*setDanceTarget\(false\);\s*setSit\(null\);/, 'a new way in keeps them sitting instead of walking');
+  const room = read('app/[slug]/find-seat/_components/your-seat-room.tsx');
+  assert.match(room, /setIn3d\(true\);\s*setWalks\(\(n\) => n \+ 1\);/, 'opening 3D again does not replay the walk');
 });

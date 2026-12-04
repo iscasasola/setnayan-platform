@@ -146,7 +146,8 @@ export const AI_PLAN_SKUS_BEFORE_RECUT: readonly string[] = Object.freeze([PLAN_
 
 /**
  * Does an order of `serviceKey`, placed at `createdAt`, carry Setnayan AI? Event Pro and Ultra always; Event Plus only when
- * placed before the re-cut; anything else never (the AI is not sold on its own since 4 Nov).
+ * placed before the re-cut; anything else never here. (The Setnayan AI single, sold again since 23 Nov, is its own SKU —
+ * `SINGLE_CODES.ai`, lib/event-services.ts — and is not a plan order.)
  */
 export function planOrderCarriesSetnayanAi(
   serviceKey: string | null | undefined,

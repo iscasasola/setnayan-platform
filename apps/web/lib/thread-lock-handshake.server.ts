@@ -3,6 +3,11 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { isLockHandshakeEnabled } from '@/lib/lock-handshake-flag';
 import { lockRequestStateOf } from '@/lib/lock-request-state';
 import type { ThreadLockHandshake } from '@/lib/lock-freeze-copy';
+import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/vendor-funnel';
+import { categoriesForTile, homeTileForRow } from '@/lib/shortlist-taxonomy';
+import { getTaxonomy } from '@/lib/taxonomy-db';
+import { formatDayKeyLabel } from '@/lib/build-date-window';
+import type { CategoryBooked } from '@/lib/book-both';
 
 /**
  * IS THE BOOKING BEHIND THIS CHAT THREAD ACTUALLY BOOKED, OR MERELY ASKED?
@@ -32,14 +37,23 @@ export type { ThreadLockHandshake };
 
 export async function fetchThreadLockHandshake(
   client: SupabaseClient,
-  args: { eventId: string; vendorProfileId: string | null },
+  args: {
+    eventId: string;
+    vendorProfileId: string | null;
+    /**
+     * S10 · "Book both?" — the couple's page ONLY. Also asks whether this supplier's category already holds a booking
+     * (`categoryBooked`). Never set on the supplier's side: it names the couple's OTHER suppliers, which are not theirs
+     * to read, and the question is the host's alone (only a host books).
+     */
+    withCategoryBooked?: boolean;
+  },
 ): Promise<ThreadLockHandshake | null> {
   const { eventId, vendorProfileId } = args;
   if (!eventId || !vendorProfileId) return null;
 
   const { data, error } = await client
     .from('event_vendors')
-    .select('vendor_id, status, lock_request_state, lock_request_expires_at, lock_requested_at')
+    .select('vendor_id, status, lock_request_state, lock_request_expires_at, lock_requested_at, category, category_key')
     .eq('event_id', eventId)
     .eq('marketplace_vendor_id', vendorProfileId)
     // A covered cascade line carries no request of its own — only the anchor is
@@ -65,9 +79,13 @@ export async function fetchThreadLockHandshake(
         status: string | null;
         lock_request_state: string | null;
         lock_request_expires_at: string | null;
+        category: string | null;
+        category_key: string | null;
       }
     | undefined;
   if (!row) return null;
+
+  const categoryBooked = args.withCategoryBooked && row.vendor_id ? await readCategoryBooked(client, eventId, row) : null;
 
   return {
     state: lockRequestStateOf(
@@ -76,5 +94,52 @@ export async function fetchThreadLockHandshake(
     ),
     expiresAt: row.lock_request_expires_at ?? null,
     eventVendorId: row.vendor_id ?? null,
+    ...(categoryBooked ? { categoryBooked } : {}),
   };
+}
+
+/**
+ * S10 · the OTHER suppliers already booked in this supplier's category (the row My list draws it under — Photo & Video
+ * is one category, as shipped). Booked is `BOOKED_EVENT_VENDOR_STATUSES`, the one definition. A failed or refused
+ * read returns null — "could not prove a booking" — so Lock asks nothing and behaves exactly as it shipped; asking a
+ * question built on a guess is worse than not asking.
+ */
+async function readCategoryBooked(
+  client: SupabaseClient,
+  eventId: string,
+  row: { vendor_id: string | null; category: string | null; category_key: string | null },
+): Promise<CategoryBooked | null> {
+  if (!row.category) return null;
+  const tile = homeTileForRow({ category: row.category, category_key: row.category_key });
+  if (!tile) return null;
+  const categories = categoriesForTile(tile);
+  if (categories.length === 0) return null;
+  const [others, event, taxonomy] = await Promise.all([
+    client
+      .from('event_vendors')
+      .select('vendor_id, vendor_name, category, category_key')
+      .eq('event_id', eventId)
+      .in('category', categories)
+      .in('status', [...BOOKED_EVENT_VENDOR_STATUSES])
+      .or('package_role.is.null,package_role.eq.anchor')
+      .is('archived_at', null)
+      .neq('vendor_id', row.vendor_id as string),
+    client.from('events').select('event_date, event_date_precision').eq('event_id', eventId).maybeSingle(),
+    // The category's name as My list prints it — the live taxonomy, never a hand-kept copy.
+    getTaxonomy(),
+  ]);
+  if (others.error) {
+    console.error('[thread-lock-handshake] category read failed', others.error);
+    return null;
+  }
+  // The same row My list draws them under — a key that refines the enum to another row is another category.
+  const names = ((others.data ?? []) as Array<{ vendor_name: string | null; category: string; category_key: string | null }>)
+    .filter((o) => homeTileForRow(o) === tile)
+    .map((o) => (o.vendor_name ?? '').trim())
+    .filter((n) => n.length > 0);
+  if (names.length === 0) return null;
+  // A day only when one is committed — a month-only plan has no "Jun 12" to name (the vendors page's own rule).
+  const ev = event.error ? null : (event.data as { event_date: string | null; event_date_precision: string | null } | null);
+  const day = ev?.event_date && (ev.event_date_precision ?? 'day') === 'day' ? formatDayKeyLabel(ev.event_date.slice(0, 10)) : null;
+  return { categoryLabel: taxonomy.tileLabel[tile] ?? tile, bookedNames: names, dateLabel: day };
 }

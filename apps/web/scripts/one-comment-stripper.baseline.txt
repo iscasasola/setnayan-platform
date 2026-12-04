@@ -133,7 +133,6 @@ apps/web/lib/canvas-field-parity.test.ts
 apps/web/lib/canvas-maker-epilogue.test.ts
 apps/web/lib/captcha-is-wired.test.ts
 apps/web/lib/chapter-event-link.test.ts
-apps/web/lib/comparison-shows-the-delta.test.ts
 apps/web/lib/correction-queue-has-an-intake.test.ts
 apps/web/lib/couple-face-choice.test.ts
 apps/web/lib/couple-screens-keep-the-shell.test.ts

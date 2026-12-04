@@ -123,5 +123,5 @@ test('a logo-less vendor CAN submit for verification once the papers are in (202
 test('the papers are the ONLY thing between a vendor and submitting', () => {
   assert.equal(businessProfileChecklist(profileWithLogo()).complete, true, 'a complete profile changes nothing either way');
   assert.deepEqual(verificationSubmitMissing({ uploads: allRequiredDocs() }), [], 'docs in → the gate is clear');
-  assert.deepEqual(verificationSubmitMissing({ uploads: {} }), ['Upload your DTI/SEC, BIR 2303, and Business Permit']);
+  assert.deepEqual(verificationSubmitMissing({ uploads: {} }), ['Upload your DTI/SEC, BIR 2303, Business Permit and the owner’s ID']);
 });

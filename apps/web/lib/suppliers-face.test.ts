@@ -10,8 +10,8 @@
  *   2 · STILL NEEDED IS BUILD'S OWN LINES WITH NOBODY BOOKED — the same ring Find lists, never a second count.
  *   3 · BOOKED, BY DATE — the next date each supplier is owed something, soonest (overdue) first; then the asks with no
  *       date; then the settled. Amount owed: unknown is last, never read as 0.
- *   4 · WIRED — the page reads the tasks through the ONE list (`fetchPreparationAgenda`), maps a Find row to its plan
- *       group (`planGroupForTile`), hands the face to the Booked body; no `?tab=` opens the face; Build is in ⚙.
+ *   4 · WIRED — the reader asks the ONE list (`fetchPreparationAgenda`). Since 3 Dec 2026 the page draws no face: Find
+ *       opens first and the booked rows are My list's Booked row (`teamSlotWith(null)`).
  *
  * Sabotage (1 Dec 2026, each reverted, each red): `stillNeededOf` returning `{ kind: 'none' }` for a refused read (1) ·
  * `.filter((l) => l.booked == null)` dropped (2) · the date band compared descending (3) · the page's `groupOfTile`
@@ -116,24 +116,20 @@ test('3 · booked is sorted by the next date each is owed something — overdue 
   assert.equal(found.stillNeeded?.length, 1);
 });
 
-test('4 · wired: the one list’s tasks, the plan group of a Find row, the face handed down; no ?tab= opens it; Build in ⚙', () => {
+test('4 · wired (re-pointed 3 Dec 2026): the face is retired from the page — Find opens first, the booked rows are My list’s Booked row; the reader still asks the one list', () => {
+  // Owner 3 Dec 2026 (DECISION_LOG 2026-12-03 "OWNER APPROVED", drawing `suppliers_simplest_2026-12-02` S1 · S7): the
+  // tab opens on Find, and the booked suppliers are the Booked row at the end of My list — the shipped rows, no face.
+  // The still-needed rules above stay held: the Sets PR's "Still need" chips are their next reader.
   const page = read('app', 'dashboard', '[eventId]', 'vendors', 'page.tsx');
-  // The read lives in its own reader (batch 1 Dec 2026): a READ of the event's date fields, so the page that also
-  // writes is not mistaken for an event-date writer (lib/event-date-floor.test.ts). The page hands it the event row.
   const reader = read('lib', 'suppliers-face.server.ts');
-  assert.match(page, /const planTasksRead = startRead\(\s*readStillNeededTaskDates\(supabase, eventId, \{\s*event: ev,\s*profile,/, 'the page no longer reads the book-by dates through the one reader');
   assert.match(reader, /fetchPreparationAgenda\(\{[\s\S]{0,600}?only: 'todo',/, 'the book-by dates no longer come from the one list');
   assert.match(reader, /if \(agenda\.unread\.includes\('task'\)\) return null;/, 'a refused task read is no longer said');
   assert.match(reader, /catch \{\s*return null;\s*\}/, 'a thrown task read is no longer said as refused');
-  assert.match(page, /stillNeededOf\(\{ lines: buildLines, tasks: await planTasksRead, groupOfTile: planGroupForTile \}\)/);
   assert.doesNotMatch(page, /readChecklistItems|event_checklist_items/, 'the page reads the plan’s tasks around the one list');
-  assert.match(page, /bookedSlot=\{teamSlotWith\(faceFacts\)\}/);
-  assert.match(page, /: findOnly\s*\? 'shortlist'\s*: SUPPLIERS_MODE_TAB\.booked;/, 'no ?tab= no longer opens the face');
+  assert.doesNotMatch(page, /readStillNeededTaskDates|stillNeededOf/, 'the page reads the retired face’s dates — a trip nothing draws');
+  assert.match(page, /bookedSlot=\{teamSlotWith\(null\)\}/, 'My list’s Booked row no longer draws the shipped booked rows');
+  assert.match(page, /: SUPPLIERS_MODE_TAB\.find;/, 'no ?tab= no longer opens Find');
   const body = read('app', 'dashboard', '[eventId]', 'vendors', '_components', 'booked-body.tsx');
-  assert.match(body, /<SuppliersFace\b/, 'the Booked body no longer draws the face');
   // The chapters sheet stays as it is (brief: it already remembers "Not now").
   assert.match(body, /<WhereAsk eventId=\{eventId\} rows=\{booked\} \/>/);
-  const face = read('app', 'dashboard', '[eventId]', 'vendors', '_components', 'suppliers-face.tsx');
-  assert.match(face, /routes\.dashboard\.vendors\.findCategory\(eventId, tile\)/, 'a still-needed Find no longer opens its category');
-  assert.match(face, /<BookedRowList eventId=\{eventId\} rows=\{view\.booked\}/, 'the face re-draws a booked row of its own');
 });

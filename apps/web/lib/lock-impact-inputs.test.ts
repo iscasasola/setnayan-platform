@@ -98,7 +98,7 @@ test('a plan is named with the words on the couple’s own screen', () => {
     buildRow({ build_id: 'b2', title: null, created_at: '2026-01-02' }),
   ]);
   assert.equal(plans[0]!.title, 'Garden Classic');
-  assert.match(plans[1]!.title, /^Build \d+$/);
+  assert.match(plans[1]!.title, /^Set [A-Z]+$/);
 });
 
 test('legacy A/B/C rows lead, named rows follow oldest-first — Compare order', () => {
@@ -109,7 +109,7 @@ test('legacy A/B/C rows lead, named rows follow oldest-first — Compare order',
   ]);
   assert.deepEqual(
     plans.map((p) => p.title),
-    ['Plan A', 'Older', 'Newer'],
+    ['Set A', 'Older', 'Newer'],
   );
 });
 

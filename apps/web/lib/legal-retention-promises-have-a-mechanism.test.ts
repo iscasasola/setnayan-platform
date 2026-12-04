@@ -206,6 +206,8 @@ const PROMISES: readonly Promise_[] = [
   // ── /privacy · Deep Search ──
   { page: 'privacy', quote: 'delete it on a rolling 180-day basis', m: { kind: 'job', job: 'vendor-dossier-retention', where: { file: 'lib/vendor-dossier-retention.ts', has: /runClaimedJob\(\s*'vendor-dossier-retention'/ } } },
   { page: 'privacy', quote: 'the same rolling 180-day deletion described above', m: { kind: 'job', job: 'vendor-dossier-retention', where: { file: 'lib/vendor-dossier-retention.ts', has: /DOSSIER_RETENTION_DAYS/ } } },
+  // ── /privacy · the supplier owner's ID (owner 2 Dec 2026) ──
+  { page: 'privacy', quote: 'its file is deleted 90 days after we decide', m: { kind: 'job', job: 'vendor-identity-retention', where: { file: 'lib/vendor-identity-retention-core.ts', has: /'government_id',/ } } },
   // ── /privacy · anti-fraud, public summary ──
   { page: 'privacy', quote: 'no data is deleted, and one review by our team reverses it', m: { kind: 'kept', why: 'An auto-hide is reversible and deletes nothing.' } },
   { page: 'privacy', quote: 'Permanent action (removing a supplier’s reviews', m: { kind: 'human', where: { file: 'app/admin/fraud/actions.ts', has: /pending a second admin/ } } },

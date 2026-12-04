@@ -21,6 +21,7 @@
  * 🔒 lib/paper-recognised.test.ts
  */
 import type { ModelPaperRead } from '@/lib/verification-paper-read';
+import { judgeOwnerId } from '@/lib/owner-id';
 
 /** Words that mark a paper as a test, sample or cancelled copy. Whole words only ("Contest" is not "test"). */
 const TEST_MARKER = new RegExp(
@@ -73,13 +74,14 @@ export function testMarkerOn(model: ModelPaperRead): string | null {
     model.address,
     model.readAs,
     model.tin,
+    model.idNumber ?? null,
   ];
   for (const t of texts) {
     if (!t) continue;
     const hit = TEST_MARKER.exec(t.replace(STANDARD_NOTICES, ' '));
     if (hit) return hit[0];
   }
-  for (const n of [model.registrationNumber, model.tin]) if (placeholderNumber(n)) return n!;
+  for (const n of [model.registrationNumber, model.tin, model.idNumber ?? null]) if (placeholderNumber(n)) return n!;
   return null;
 }
 
@@ -203,7 +205,8 @@ export function notRecognisedBecause(model: ModelPaperRead): string | null {
   const marker = testMarkerOn(model);
   if (marker) return `it is marked as a test or sample ("${marker.slice(0, 40)}")`;
   const r = model.registry;
-  if (r !== 'dti' && r !== 'sec' && r !== 'bir' && r !== 'lgu') return 'it is not one of the three papers';
+  if (r === 'id') return idNotRecognisedBecause(model);
+  if (r !== 'dti' && r !== 'sec' && r !== 'bir' && r !== 'lgu') return 'it is not one of the papers we need';
   if (r === 'lgu' && isBarangayClearance(model)) return 'it is a barangay clearance, not the Mayor’s / Business Permit';
   if (!issuerIsGovernmentFor(model)) {
     return model.issuer
@@ -212,6 +215,37 @@ export function notRecognisedBecause(model: ModelPaperRead): string | null {
   }
   const missing = missingRequiredLines(model);
   if (missing.length > 0) return `it is missing ${missing.join(', ')}`;
+  return null;
+}
+
+/**
+ * 🪪 THE OWNER'S ID (owner 2 Dec 2026: "the national ID, Driver's license and passport has a specific look so you can
+ * identify if it is not that ID"). Recognised only when it is one of the three, its number has that ID's shape (a
+ * passport's machine lines add up), its holder's name was read, and — for the two Philippine cards — the issuer is
+ * the office that issues that card. Expiry is judged by the intake (it needs today); `lib/owner-id.ts` holds the rules.
+ */
+const ID_ISSUER: Record<'philsys' | 'drivers_license', RegExp> = {
+  philsys: /\bphilippine statistics authority\b|\bpsa\b|\bphilsys\b|\bphilippine identification\b/,
+  drivers_license: /\bland transportation office\b|\blto\b/,
+};
+
+function idNotRecognisedBecause(model: ModelPaperRead): string | null {
+  const v = judgeOwnerId(
+    { idType: model.idType ?? null, idNumber: model.idNumber ?? null, ownerName: model.ownerName, expirationDate: model.expirationDate, mrz: model.mrz ?? [] },
+    '0000-01-01',
+  );
+  if (v.kind === 'not_allowed') return 'it is not a National ID, Driver’s License or Passport';
+  if (v.kind === 'person') return v.why;
+  if (v.kind === 'expired') return null; // the intake refuses an ended ID before this is asked
+  if (!model.ownerName) return 'the holder’s name was not read on it';
+  if (v.idKind !== 'passport') {
+    const said = foldIssuer([model.issuer, model.readAs].filter(Boolean).join(' '));
+    if (!ID_ISSUER[v.idKind].test(said)) {
+      return v.idKind === 'philsys'
+        ? 'it does not show the Philippine Statistics Authority as its issuer'
+        : 'it does not show the Land Transportation Office as its issuer';
+    }
+  }
   return null;
 }
 

@@ -89,8 +89,8 @@ export function PaySheet({
 
   // Drawn into <body>: inside the dashboard a transformed ancestor captures
   // `position: fixed`, and the app's top bar then sat over the sheet's title on
-  // a computer (seen in the 2026-10-13 walk at 1280). The house fix —
-  // `book-this-build.tsx` portals its Sheet the same way.
+  // a computer (seen in the 2026-10-13 walk at 1280). The house fix — drawn
+  // into <body>, as every Suppliers pop-up is.
   return createPortal(
     <Sheet open onClose={onClose} labelledById={titleId} rise>
       <div className="space-y-4 px-5 pb-6 pt-5" data-pay-sheet={vendorId} data-pay-state={state.kind}>

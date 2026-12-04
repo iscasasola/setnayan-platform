@@ -9,12 +9,16 @@
  *   · the guest page (site-body.tsx): Me's four parts (`guestMeFacts`), the look (`guestRole`, twice), the checklist
  *     (`guestChecklistItems`), the greeting's role line (`roleCode`) — `dressRole`, never `guest.role`;
  *   · the host's card (guest-card-data.ts): the attire line (`guestOutfitOf`) and the call time (`guestArriveBy`);
+ *   · the 3D seat plan (seating-room.tsx): each figure's garment, its saved look and its attire colour (`dressRole`,
+ *     paired by `proxyPairs` from the rows it read), and the guest's look save (`saveMySeatLook`) narrows by the same;
  *   · the ticket (pass-card.server.ts): one card (`readPassCardGuest`) and the couple's zip (`eligiblePassCardGuests`)
  *     wear the stand-in role before `passCardPass` reads Arrive; the reminder email's checklist does the same.
  *
  * Sabotage (2026-10-27): `role: guest.role ?? null` put back into `guestMeFacts` → test 1 red; `role: guest.role` into
  * the card's `guestOutfitOf` → test 2 red; the `wearTheirStandInRoles` call dropped from `readPassCardGuest` → test 3 red;
  * the `holdsARole` check dropped from `setGuestProxy` → test 4 red.
+ * Sabotage (2026-12-03): the room's figure garment put back on `role: g.role` → test 5 red; the room's `dressRole` keyed
+ * on nothing (`effectiveRoleOf(g, null)`) → test 5 red; the look save's `standIn.standingInFor` dropped → test 5 red.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -71,4 +75,18 @@ test('4 · a proxy is offered — and accepted — ONLY for a guest who holds a 
   const save = read('app/[slug]/actions.ts');
   assert.match(save, /holdsARole\(\{ role: before!\.role as GuestRole/);
   assert.match(save, /status === 'declined' && mayNameAStandIn/);
+});
+
+test('5 · the 3D seat plan dresses a stand-in as the role, and the look save narrows by it', () => {
+  const room = read('app/dashboard/[eventId]/seating/lab/_components/seating-room.tsx');
+  assert.match(room, /const \{ holderOf: standInFor \} = proxyPairs\(guestsRaw\);/, 'the room does not pair stand-ins from the rows it read');
+  assert.match(room, /const dressRole = effectiveRoleOf\(g, standInFor\.get\(g\.guest_id\)\);/);
+  assert.equal((room.match(/guestOutfitOf\(\{ role: dressRole,/g) ?? []).length, 2, 'a figure or its look still reads the stored role');
+  assert.match(room, /seatPlanOutfitOf\(\s*guestOutfitOf\(\{ role: dressRole[^)]*\}\),\s*dressRole,/, 'the figure garment reads the stored role');
+  assert.match(room, /resolveAttirePaletteColor\(dressRole,/, 'the attire colour reads the stored role');
+  assert.doesNotMatch(room, /guestOutfitOf\(\{ role: g\.role/, 'a dress reader in the room reads guest.role');
+  const save = read('app/[slug]/actions.ts');
+  const look = save.slice(save.indexOf('export async function saveMySeatLook'));
+  assert.match(look, /readGuestStandIn\(admin, eventId, \{ guest_id: session\.guest_id \}\)/, 'the look save does not ask who the guest stands in for');
+  assert.match(look, /role: effectiveRoleOf\(\{ role: g\.role \?\? 'guest', extra_roles: \[\] \}, standIn\.standingInFor\)/);
 });

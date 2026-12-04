@@ -34,8 +34,8 @@ import type { ShortlistFolder, ShortlistVendor } from '@/lib/shortlist-taxonomy'
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const src = (rel: string) => stripComments(readFileSync(join(HERE, rel), 'utf8'));
-const BENCH = src('_components/shortlist-categories.tsx');
-const CARD = src('_components/bench-vendor-actions.tsx');
+// owner 3 Dec: retire the old bench — the bench and its card are gone; My list's ★ is the card press on the list now.
+const LIST = src('_components/my-list.tsx');
 const ACTIONS = src('actions.ts');
 const SAVE = src('../../../(shell)/explore/actions.ts');
 
@@ -54,35 +54,9 @@ test('the field is one name, read one way', () => {
   assert.equal(answersInPlace(fd), true);
 });
 
-test('Remove on a card: the card leaves first, the write answers in place, no page refresh', () => {
-  const remove = slice(CARD, 'const remove = async () => {', 'const pin = (planGroupId: string) => {');
-  // The confirm is asked OUTSIDE the transition, and the card is taken off outside it too — inside an async
-  // transition React 19 holds both updates until the action settles (the box never opened; measured 2026-10-12).
-  const ask = remove.indexOf('await confirm(');
-  const begin = remove.indexOf('start(async');
-  assert.ok(ask > -1 && begin > -1 && ask < begin, 'the confirm is asked inside the transition again');
-  assert.ok(remove.indexOf('local?.removeInPlace(vendorId)') < begin, 'the card is taken off inside the transition again');
-  const off = remove.indexOf('local?.removeInPlace(vendorId)');
-  const write = remove.indexOf('await removeWrite(fd)');
-  assert.ok(off > -1 && write > -1 && off < write, 'the card must leave BEFORE the write is awaited');
-  assert.match(remove, /if \(putBack\) fd\.set\(ANSWER_IN_PLACE_FIELD, '1'\);/);
-  // No refresh at all (2026-10-20, `lib/a-save-renders-once.test.ts`): in the bench the write answers in place; outside it
-  // the write is posted WITHOUT the in-place field, so `deleteVendor` revalidates and its own answer redraws the page.
-  assert.equal((remove.match(/router\.refresh\(\)/g) ?? []).length, 0);
-  // The write is the real action everywhere but the lab.
-  assert.match(CARD, /const removeWrite = writes\?\.remove \?\? deleteVendor;/);
-});
+// owner 3 Dec: retire the old bench — the card's Remove went with bench-vendor-actions.tsx; My list removes nothing.
 
-test('Save and Undo in "More to compare": answered by the card, no page refresh', () => {
-  const save = slice(BENCH, 'const saveFromMore = async', 'const undoFromMore = async');
-  const undo = slice(BENCH, 'const undoFromMore = async', 'const inquireFromMore = async');
-  for (const [name, fn] of [['Save', save], ['Undo', undo]] as const) {
-    assert.match(fn, /fd\.set\(ANSWER_IN_PLACE_FIELD, '1'\);/, `${name} must ask the action to answer in place`);
-    assert.ok(!/router\.refresh\(\)/.test(fn), `${name} must not refresh the page`);
-  }
-  assert.match(save, /if \(res\.status === 'ok'\) markBenchDirty\(eventId\);/);
-  assert.match(undo, /benchLocal\.removeInPlace\(saved\.eventVendorId\)/);
-});
+// owner 3 Dec: retire the old bench — "More to compare" was the bench's own row; Find saves through the grown card.
 
 test('the actions skip their revalidate ONLY when asked', () => {
   const del = slice(ACTIONS, 'export async function deleteVendor(', 'export async function ');
@@ -113,8 +87,7 @@ test('the debt is paid once, when the couple leaves Find, and on a return visit'
   markBenchDirty(eventId);
   assert.equal(payBenchDebt(eventId), true, 'two presses → ONE refresh');
   assert.equal(payBenchDebt(eventId), false);
-  assert.match(BENCH, /if \(suppliersMode !== 'find' && payBenchDebt\(eventId\)\) router\.refresh\(\);/);
-  assert.match(BENCH, /useEffect\(\(\) => \{\s*if \(payBenchDebt\(eventId\)\) router\.refresh\(\);/);
+  // owner 3 Dec: retire the old bench — the bench paid the debt on leaving Find; its two anchors went with it.
   // Kept per event, for the visit.
   assert.equal(benchLocalStore(eventId), benchLocalStore(eventId));
 });
@@ -142,25 +115,18 @@ test('a removed supplier leaves its list, and the counts move with it', () => {
   assert.deepEqual(out[0]!.tiles[0]!.vendors.map((v) => v.vendorId), ['a']);
   assert.equal(out[0]!.tiles[1], f[0]!.tiles[1], 'an untouched category is the same object');
   assert.equal(out[0]!.pickCount, 2);
-  // And the bench reads `folders` only through this filter.
-  assert.match(BENCH, /folders: foldersFromServer,/);
-  assert.match(BENCH, /const folders = useMemo\(\(\) => withoutRemoved\(foldersFromServer, gone\), \[foldersFromServer, gone\]\);/);
-  assert.equal((BENCH.match(/foldersFromServer/g) ?? []).length, 3, 'foldersFromServer read outside the filter');
+  // owner 3 Dec: retire the old bench — the bench's read through this filter went with it.
 });
 
-test('Add to build: a refusal flips the card back and SAYS so (it used to read "Saved ✓")', () => {
-  const pin = slice(CARD, 'const pin = (planGroupId: string) => {', 'const unpin = (planGroupId: string) => {');
-  const unpin = slice(CARD, 'const unpin = (planGroupId: string) => {', 'const nudge = () => {');
-  for (const [name, fn] of [['pin', pin], ['unpin', unpin]] as const) {
-    assert.match(fn, /answerInPlace: Boolean\(local\)/, `${name} must answer in place on the bench`);
-    assert.ok(!/save\.run\(/.test(fn), `${name} must not cover the screen with the save veil`);
-    assert.match(fn, /setSaid\(\{ tone: 'error', text, retry: \(\) => (un)?pin\(planGroupId\) \}\);/, `${name}: the refusal is not said, with Try again`);
-    assert.match(fn, /local\?\.say\('bad', text, \(\) => (un)?pin\(planGroupId\)\);/, `${name}: no toast`);
-    // The flip happens BEFORE the write is awaited, and is undone on a refusal.
-    assert.ok(fn.indexOf('local?.setBuilt(') < fn.indexOf('await '), `${name}: the card waits for the server`);
-  }
-  assert.match(pin, /local\?\.setBuilt\(vendorId, planGroupId, wasIn, true\);/, 'a refused pin is not taken back');
-  assert.match(unpin, /local\?\.setBuilt\(vendorId, planGroupId, true, true\);/, 'a refused unpin is not taken back');
+test('My list ★: answers at once, a refusal flips it back and SAYS so with Try again — no page refresh', () => {
+  // owner 3 Dec: retire the old bench — the card's "Add to build" is My list's ★ now; the rule is the same.
+  const press = slice(LIST, 'const pressStar = (row: ListRow', 'const ask = () => {');
+  assert.equal((press.match(/router\.refresh\(\)/g) ?? []).length, 0, 'the ★ refreshes the page');
+  const flip = press.indexOf('setStars((s) => ({ ...s, [row.vendorId]: on');
+  const write = press.indexOf('await setBuildPick(');
+  assert.ok(flip > -1 && write > -1 && flip < write, 'the ★ waits for the server');
+  assert.match(press, /if \(!res\.ok\) \{\s*setStars\(\(s\) => \(\{ \.\.\.s, \[row\.vendorId\]: !on/, 'a refused ★ is not taken back');
+  assert.match(press, /setToast\(\{ tone: 'bad', words: `Couldn't change your set\. \$\{res\.error\}`, retry: \(\) => pressStar\(row, groupRows\) \}\);/, 'the refusal is not said, with Try again');
 });
 
 test('the build state a press leaves: one place in a single-pick category, several in a multi-pick one', () => {

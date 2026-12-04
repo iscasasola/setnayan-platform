@@ -179,36 +179,21 @@ test('🔑 what the one request returns has no field a couple’s or a guest’s
 });
 
 // ── the wiring ────────────────────────────────────────────────────────────
+// Owner 3 Dec: retire the old bench. The sheet (`supplier-sheet.tsx`), the desktop quick-view and the bench that
+// opened them are gone — a press on a Find card opens the shipped grown card (the shop page's `?service=` door), and
+// the drawing gives My list no sheet. The sheet's drawing checks (loading line, Ask, Follow, lazy load, its three
+// doors, "More to compare") retired with it. The rules above still hold for `lib/supplier-sheet.ts`, and the reader
+// the sheet rode (`lib/supplier-sheet-read.ts`, kept until PR 3 removes it) still reads honestly.
 const WEB = join(import.meta.dirname, '..');
 const read = (p: string) => stripComments(readFileSync(join(WEB, p), 'utf8'));
 const PAGE = read('app/dashboard/[eventId]/vendors/page.tsx');
-const VIEW = read('app/dashboard/[eventId]/vendors/_components/vendor-quickview-inspector.tsx');
-const BENCH = read('app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx');
-const SHEET = read('app/dashboard/[eventId]/vendors/_components/supplier-sheet.tsx');
 const ACTION = read('app/dashboard/[eventId]/vendors/_actions/inline-more-row.ts');
 const READER = read('lib/supplier-sheet-read.ts');
 const count = (src: string, re: RegExp) => (src.match(re) ?? []).length;
 
-test('🔑 opening a supplier never re-renders the Suppliers page on the server', () => {
-  // The page reads nothing for the sheet and hands the inspector no sheet.
+test('🔑 the Suppliers page never reads for a supplier sheet on the server', () => {
   assert.doesNotMatch(PAGE, /readSupplierSheet|supplier-sheet-read/, 'the page reads for the sheet again — every open is a full page render');
   assert.doesNotMatch(PAGE, /mobileSheet=/, 'a card opens the server-rendered panel again');
-  assert.doesNotMatch(VIEW, /\bsheet\b\s*[?:=]/, 'the desktop quick-view grew the sheet back');
-  // The sheet itself navigates nowhere to open, and never refreshes the route.
-  assert.doesNotMatch(SHEET, /router\.refresh\(|revalidatePath|inspect=/);
-  assert.doesNotMatch(BENCH, /sheetDoor\.open\([\s\S]{0,40}router\./);
-});
-
-test('🔑 the sheet is drawn from the pressed card, then asks ONE thing — once per supplier per visit', () => {
-  // One caller of the loader, behind the in-flight and the visit caches.
-  assert.equal(count(SHEET, /\bload\(/g), 1, 'the sheet asks more than one thing');
-  assert.match(SHEET, /askOnce\(seenKey\(target\), \(\) => load\(profileId, target\.tile\)\)/);
-  assert.match(SHEET, /SEEN\.set\(seenKey\(target\), res\);/, 'the answer is not kept for the visit');
-  assert.match(SHEET, /if \(!onSetnayan \|\| SEEN\.has\(seenKey\(target\)\)\) return;/, 'a second look at the same supplier asks again');
-  // A supplier the couple added themselves is not on Setnayan: no request at all.
-  assert.match(SHEET, /const onSetnayan = target\.vendorProfileId != null;/);
-  // The bench hands in the loader: the existing action, with `sheetFor`.
-  assert.match(BENCH, /\(sheetStandIn\.current \?\? fetchInlineMoreRow\)\(\{ eventId, groupId: '', tile, sheetFor: vendorProfileId \}\)/);
 });
 
 test('🔑 that one request is five reads, one per table, together — and it is not a new server action', () => {
@@ -219,56 +204,19 @@ test('🔑 that one request is five reads, one per table, together — and it is
   for (const reader of ['fetchReviewsForVendor(', 'fetchVendorCompletedEvents(', 'isFollowingVendor(']) {
     assert.equal(READER.split(reader).length - 1, 1, `${reader} runs more than once`);
   }
-  // It rides `fetchInlineMoreRow` — and answers BEFORE anything is searched.
   assert.equal(count(ACTION, /^export async function /gm), 1, 'the sheet got its own server action (the ceiling is 1,225)');
   assert.ok(ACTION.indexOf('if (sheetFor) {') > 0 && ACTION.indexOf('if (sheetFor) {') < ACTION.indexOf('await searchCategoryVendors('));
   assert.match(ACTION, /if \(!user\) return \{ \.\.\.EMPTY, sheet: null \};/, 'a signed-out caller is answered');
 });
 
-// 🏷 Was "a shop whose name is still withheld is not named by its photos or its address". Owner ruling 2026-11-16 (15)
-// shows every shop's real name, and (18) opens its page to anyone with the link, so the photos and the address show
-// for every shop. What still holds: no profile row read → no photos and no Share (never an invented page).
 test('🔑 every shop shows its photos and its address (ruling 2026-11-16 (15)/(18)); no profile read → neither', () => {
   assert.doesNotMatch(READER, /isVendorNameRevealed\(/, 'the sheet still hides a shop behind the old reveal rule');
   assert.match(READER, /photos:\s*profile\s*\?/);
   assert.match(READER, /sharePath: profile && profile\.business_slug \? `\$\{shopPath\(profile\.business_slug\)\}` : null,/);
-  // …and the sheet offers Share only when there is a page to share.
-  assert.match(SHEET, /\{data\?\.sharePath \? <ActionButton tone="neutral" icon=\{Share\} label="Share"/);
 });
 
-test('🔑 while the request is out one line says so; a refusal says so with Try again — never an empty section', () => {
+test('🔑 a refused reviews read is null, never "no reviews"', () => {
   assert.equal(SHEET_LOADING, 'Loading their reviews and photos…');
   assert.equal(SHEET_FAILED, 'Couldn’t load their reviews and photos.');
-  // 2026-10-12 look sweep: the loading line is a shimmer (§ 9 kind 16) that still carries the words for a
-  // screen reader, and the button says "Try again" (the gallery's word for every problem).
-  assert.match(SHEET, /\{state === 'loading' \? \([\s\S]{0,200}\{SHEET_LOADING\}[\s\S]{0,160}className="skeleton/);
-  assert.match(SHEET, /\{state === 'failed' \? \([\s\S]{0,260}\{SHEET_FAILED\}[\s\S]{0,120}label="Try again" onClick=\{\(\) => ask\(\)\}/);
-  assert.match(SHEET, /if \(!res\) return setState\('failed'\);/, 'a refused read is drawn as an empty sheet');
-  assert.match(SHEET, /data && data\.reviews === null \?/, 'reviews that could not be read read as "none"');
   assert.match(READER, /console\.error\('\[supplier-sheet\] reviews read failed', err\);\s*return null;/);
-});
-
-test('🔑 Ask goes through the ONE inquiry path; Follow flips here and takes itself back when refused', () => {
-  assert.match(SHEET, /const res = await contactShortlistVendor\(\{ eventId, vendorId: id \}\);/);
-  assert.match(SHEET, /const saved = await saveVendorToPicks\(fd\);/, 'a supplier the couple never saved cannot be asked');
-  assert.match(SHEET, /fd\.set\('tile', tile\);/, '"Ask about Cake" files them under the wrong category');
-  assert.match(SHEET, /setFollowing\(next\);[^\n]*\n\s*setSaid\(null\);/);
-  assert.match(SHEET, /if \(!res\.ok\) \{\s*setFollowing\(!next\);/, 'a refused follow still reads as followed');
-  assert.match(SHEET, /next \? await followVendor\(target\.vendorProfileId!\) : await unfollowVendor\(target\.vendorProfileId!\)/);
-});
-
-test('the sheet is lazy — not part of the page’s first JavaScript — and both kinds of card open it', () => {
-  assert.match(BENCH, /const SupplierSheet = dynamic\(\(\) => import\('\.\/supplier-sheet'\), \{ ssr: false \}\);/);
-  assert.doesNotMatch(BENCH, /^import (?!type)[^\n]*from '\.\/supplier-sheet';/m, 'a static import puts the sheet in the first bundle');
-  // Three doors since 2026-11-12: your card · a More-to-compare card · a liked photo's "From <shop> · <card> ›".
-  assert.equal(count(BENCH, /sheetDoor\.open\(\{/g), 3, 'one of the three doors (yours · More to compare · a liked photo) no longer opens the sheet');
-  assert.match(BENCH, /<SheetDoorCtx\.Provider value=\{replan \? sheetDoor : null\}>/, 'the sheet opens off the one-screen page');
-  assert.match(BENCH, /nameWithheld: row\.nameAnonymized,/);
-});
-
-test('🔑 "More to compare" asks the marketplace ONCE per category per visit', () => {
-  assert.match(BENCH, /const kept = MORE_SEEN\.get\(seenKey\);\s*if \(kept\) \{/);
-  assert.match(BENCH, /MORE_SEEN\.set\(seenKey, res\);/);
-  const failed = BENCH.slice(BENCH.indexOf('setMoreError(INLINE_MORE_FAILED)') - 400, BENCH.indexOf('setMoreError(INLINE_MORE_FAILED)'));
-  assert.doesNotMatch(failed, /MORE_SEEN\.set/, 'a failed read is remembered as the answer');
 });

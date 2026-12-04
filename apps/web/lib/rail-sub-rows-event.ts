@@ -11,6 +11,8 @@ export type EventSubCtx = {
   seatingEnabled?: boolean;
   /** The event's products — Mood Board and Logo Maker are Hub rows only when the event has them. */
   studioRows?: ReadonlyArray<EventStudioRow>;
+  /** After the day the Suppliers tab itself opens Build (`customer-menu.ts`), so Build is not a row under it. */
+  phase?: string | null;
 };
 
 export function eventRailSubRows(eventId: string, ctx: EventSubCtx = {}): Record<string, RailSubRow[]> {
@@ -34,11 +36,10 @@ export function eventRailSubRows(eventId: string, ctx: EventSubCtx = {}): Record
       { key: 'budget', label: 'Budget', href: d.budget(eventId), icon: 'Wallet' },
     ],
     guests: guests.slice(0, RAIL_SUB_MAX),
-    explore: [
-      { key: 'find', label: 'Find suppliers', href: d.vendors.categories(eventId), icon: 'Search' },
-      { key: 'chats', label: 'Chats', href: d.messages.index(eventId), icon: 'MessageSquare' },
-      { key: 'contracts', label: 'Contracts', href: d.contracts.index(eventId), icon: 'FileSignature' },
-    ],
+    // 🛒 NO ROWS UNDER SUPPLIERS (owner 3 Dec 2026, drawing `suppliers_simplest_2026-12-02` D1: "The rail shows no rows
+    // under Suppliers" — it replaces 2 Dec's Find · Build · Book · Chats). The page is Find and My list side by side on a
+    // computer; Chats is the top bar's own door. The Budget and the Schedule stay Today's.
+    explore: [],
     launch: hub,
     // Memories' albums are one page; its own picker chooses.
     memories: [],

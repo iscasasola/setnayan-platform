@@ -15,6 +15,9 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { openTheCoordinatorsSeatForBooking } from '@/lib/coordinator-grant';
 import { mintBookingFeeForBooking } from '@/lib/booking-fee-mint.server';
 import { areBookingsOpen } from '@/lib/bookings-open.server';
+import { gownLookIdOf } from '@/lib/gown-maker';
+import { postGownLookCard } from '@/lib/gown-maker.server';
+import { routes } from '@/lib/routes';
 
 function backToLock(token: string, status: string): never {
   redirect(`/vendor/lock/${encodeURIComponent(token)}?status=${status}`);
@@ -119,6 +122,17 @@ export async function claimLockedQr(formData: FormData): Promise<void> {
     // is safe too; a no-op unless the row is BOOKED and a coordinator's).
     await openTheCoordinatorsSeatForBooking(createAdminClient(), { eventVendorId: result?.event_vendor_id, actorUserId: user.id });
     revalidatePath(`/dashboard/${eventId}/vendors`);
+    // 👗 A Booked code made from Share a design (drawing gown_maker_way_in_2026-12-03, C6): the shop's look lands in this
+    // couple's chat with the shop ("From the shop"), and they land there. Once per chat, so a re-scan is safe. A look
+    // that is not this code's shop's, is hidden, or does not post never undoes the booking: Suppliers, as before.
+    const lookId = gownLookIdOf(formData.get('gown_look'));
+    if (lookId) {
+      const admin = createAdminClient();
+      const { data: owner } = await admin.from('vendor_locked_qr_tokens').select('vendor_profile_id').eq('token', token).maybeSingle();
+      const shop = (owner as { vendor_profile_id?: string } | null)?.vendor_profile_id;
+      const threadId = shop ? await postGownLookCard(admin, { vendorProfileId: shop, lookId, eventId, openedBy: user.id }) : null;
+      if (threadId) redirect(routes.dashboard.messages.detail(eventId, threadId));
+    }
     redirect(`/dashboard/${eventId}/vendors?locked=1`);
   }
   // taken | void | invalid | not_your_event | unauthenticated | date_full (A6-71: the first registered claim won the date)

@@ -44,7 +44,7 @@ const desktopAnchors = (cls: string) => [...cls.matchAll(/\b(?:tab|lg):(left|rig
 
 const ROWS: Array<{ name: string; file: string; marker: string; spans: boolean }> = [
   { name: 'Suppliers · Find thumb row', file: 'find-thumb-row.tsx', marker: 'data-find-thumb=""', spans: true },
-  { name: 'Suppliers · Build bar', file: 'build-body.tsx', marker: 'data-build-bar=""', spans: false },
+  // The Build bar left with the Build tab (owner-approved drawing suppliers_simplest_2026-12-02, PR 2).
 ];
 
 const TABLET = { left: 'auto', right: 'max(1.75rem,var(--sn-safe-r))', w: 'min(720px,calc(100vw-128px))' };

@@ -394,29 +394,5 @@ test('the server still stamps all four rungs, and returns the stamp it made', as
   );
 });
 
-test('the bench actually renders the ordered rows, and actually prints the sentence', async () => {
-  const { readFileSync } = await import('node:fs');
-  const { join } = await import('node:path');
-  const { stripComments } = await import('@/lib/strip-comments');
-
-  const WEB = join(import.meta.dirname, '..');
-  const BENCH = 'app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx';
-  const src = stripComments(readFileSync(join(WEB, BENCH), 'utf8'));
-  assert.ok(src.length > 60_000, `the bench read as ${src.length} chars — the scan is not reading it`);
-
-  // Computing the order and then handing the classifier the RAW rows is the
-  // silent version of the original defect: everything type-checks, every test
-  // above passes, and the couple's sort quietly stops reaching this row again.
-  assert.match(
-    src,
-    /orderInlineMoreRow\(\s*excludeBenchVendors\(/,
-    'row 2 is no longer ordered by the couple’s sort',
-  );
-  assert.match(
-    src,
-    /classifyInlineMoreRow\(\{\s*rows:\s*moreVisible,/,
-    'the classifier is being fed rows that were never ordered',
-  );
-  // …and the sentence reaches the screen rather than a variable.
-  assert.match(src, /\{moreOrderNote\}/, 'the "what this is ordered by" line is no longer rendered');
-});
+// Owner 3 Dec 2026: retire the old bench — its "More to compare" row (the ordered rows and their sentence) left
+// with it; Find's grid is ordered by its read (trust, then reviews), not by this row's sort.

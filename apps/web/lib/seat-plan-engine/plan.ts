@@ -25,6 +25,7 @@ import {
   SLOT_GAP_PCT,
   defaultTablePosition,
   effectiveCapacity,
+  parseSerpentineSides,
   shapeHintFor,
   tableGeometry,
   type SeatSlot,
@@ -246,7 +247,10 @@ export function planFootprintM(t: PlanTable): number {
 }
 
 /** The fields of an editor row (`EventTableRow`) that decide how its table is drawn. */
-export type PlanRowShape = Pick<EventTableRow, 'table_type' | 'capacity' | 'plan_shape' | 'chairs_at_ends'>;
+export type PlanRowShape = Pick<EventTableRow, 'table_type' | 'capacity' | 'plan_shape' | 'chairs_at_ends'> & {
+  /** 🪑 A serpentine's side(s); absent reads one side. */
+  serpentine_sides?: EventTableRow['serpentine_sides'];
+};
 
 /**
  * 🪑 ONE READER for how the one editor draws a row. A couple's row (no `plan_shape`) goes straight through
@@ -255,7 +259,7 @@ export type PlanRowShape = Pick<EventTableRow, 'table_type' | 'capacity' | 'plan
  * ends · half-moon through `planTableGeometry`, the shapes PlanMaker drew.
  */
 export function rowGeometry(t: PlanRowShape, linked = false): TableGeometry {
-  if (!t.plan_shape) return tableGeometry(shapeHintFor(t.table_type), t.capacity, linked);
+  if (!t.plan_shape) return tableGeometry(shapeHintFor(t.table_type), t.capacity, linked, parseSerpentineSides(t.serpentine_sides));
   return planTableGeometry({ id: '', label: '', kind: t.plan_shape, chairs: t.capacity, chairsAtEnds: t.chairs_at_ends === true, x: null, y: null });
 }
 

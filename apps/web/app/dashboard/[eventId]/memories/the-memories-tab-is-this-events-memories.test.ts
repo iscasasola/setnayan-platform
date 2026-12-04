@@ -30,6 +30,7 @@ const read = (f: string) => readFileSync(join(process.cwd(), f), 'utf8');
 const code = (f: string) => stripComments(read(f));
 
 const PAGE = 'app/dashboard/[eventId]/memories/page.tsx';
+const GRID = 'app/_components/memories/memories-grid.tsx';
 const GALLERY = 'app/_components/memories/event-memories-gallery.tsx';
 const PINCH = 'app/_components/memories/use-grid-pinch.ts';
 const COVER = 'app/dashboard/[eventId]/_components/home-cover-band.tsx';
@@ -68,10 +69,16 @@ test('2 · the page is the shared, frameless, zoomable grid — and a refused re
   assert.match(page, /memoriesUnreadable\(/, 'the page decides "empty" without the count beside it');
   assert.match(page, /readEventMemories\(/, 'the page does not read this event’s photos (every album, one read)');
 
-  const g = code(GALLERY);
+  // 3 Dec 2026 (long-press select): the gallery's grid wrapper, tile and zoom moved — not renamed — into the ONE shared
+  // grid Portfolio also draws (`memories-grid.tsx`). Every check below reads the gallery AND that file, and the gallery
+  // must still draw it, handing it its own zoom.
+  const own = code(GALLERY);
+  assert.match(own, /from '\.\/memories-grid'/, 'the gallery no longer draws the shared Memories grid');
+  assert.match(own, /<MemoriesGridFrame zoom=\{zoom\}/, 'the shared grid is not handed the gallery’s zoom');
+  const g = `${own}\n${code(GRID)}`;
   // Columns from the zoom state — never a fixed number.
   // One wrapper carries the zoom as \`--mem-cols\`; every grid under it (moments, challenges) reads it.
-  assert.match(g, /'--mem-cols' as string\]:\s*String\(cols\)/, 'the grid’s columns no longer follow the zoom');
+  assert.match(g, /'--mem-cols' as string\]:\s*String\((?:zoom\.)?cols\)/, 'the grid’s columns no longer follow the zoom');
   assert.match(g, /repeat\(var\(--mem-cols\),minmax\(0,1fr\)\)/, 'a grid does not read the zoom');
   assert.doesNotMatch(g, /grid-cols-\d/, 'a fixed column count crept in');
   // Edge to edge: the grid cancels the layout gutter, and nothing frames it.
@@ -96,10 +103,14 @@ test('3 · Home’s header carries no button — the Countdown is the couple’s
   // carries exactly ONE door — the countdown, to the Date Finder it is handed (`countdown.href`) — and never a button.
   assert.equal(cover.match(/<ActionButton\b|<a\b/g)?.length ?? 0, 0, 'the cover carries a button or a raw link — a second door');
   const links = cover.match(/<Link\b[^>]*>/g) ?? [];
-  assert.equal(links.length, 1, 'the cover carries a door besides its countdown');
   // 🔢 RE-AIMED 1 Dec 2026 (simpler event dashboard, drawing T1): the card's one kind of door is the number line's —
-  // days (the countdown: `data-home-card-countdown`) · coming · to pay, each to its own page.
-  assert.match(links[0]!, /href=\{x\.href\}[^>]*data-home-card-number=\{x\.key\}/, 'the cover’s one door is not the number line’s');
+  // days (the countdown: `data-home-card-countdown`) · coming · to pay, each to its own page. 3 Dec 2026 ("TODAY,
+  // PLANNED SIMPLY"): the line is the five-fact panel, and the pinned row carries the SAME doors once the band pins —
+  // two mounts of one kind of door (each fact's own `href`), never a door of another kind.
+  assert.equal(links.length, 2, 'the cover carries a door besides its facts');
+  assert.match(links[0]!, /href=\{x\.href\} className="hc-ecard-num" \{\.\.\.marks\}/, 'the cover’s door is not the panel fact’s');
+  assert.match(cover, /'data-home-card-number': x\.key,/, 'the panel fact lost its marker');
+  assert.match(links[1]!, /href=\{x\.href\}[^>]*data-home-pin-fact=\{x\.key\}/, 'the pinned row’s door is not the same fact’s');
   assert.match(cover, /x\.key === 'days' \? \{ 'data-home-card-countdown': '' \}/, 'the days number is not the countdown door');
   // RE-AIMED 2026-10-30 (owner: *"date finder. because we want them to find the date for their event"*; Event Details is
   // combined into Home's ⚙ Event Settings): the Countdown's door is the Date Finder for the couple (`countdownDoor`).

@@ -10,7 +10,7 @@ import { manilaToday } from '@/lib/std-views';
 import type { VendorProfileRow } from '@/lib/vendor-profile';
 import { MICROSITE_COLUMNS, micrositeFromRow } from '@/lib/vendor-microsite';
 import { pageSavedFrom, type PageSaved } from '@/lib/supplier-page-draft';
-import type { CollectionsInput } from '@/lib/supplier-collections';
+import { COLLECTION_SECTION_NAME, type CollectionsInput } from '@/lib/supplier-collections';
 import { displayUrlForStoredAsset } from '@/lib/uploads';
 import { isInstagramConnectConfigured } from '@/lib/vendor-instagram';
 import {
@@ -42,6 +42,7 @@ import {
 import { readTagEventLinesOrUnread } from '@/lib/inspiration-tags.server';
 import type { AlbumStats } from '@/lib/portfolio-albums';
 import { cardPhotoKeys, portfolioPhotoKeys } from '@/lib/portfolio-count-label';
+import { moveTargets, type PortfolioSelectFacts } from '@/lib/portfolio-select';
 
 /**
  * YOUR COLLECTIONS — one count per store, read where each already lives (simpler supplier dashboard step 5;
@@ -90,6 +91,11 @@ export type CollectionsData = {
    * already exists (`vendor_portfolio_photo_views`). `null` = the count could not be read — said, never "Nothing yet".
    */
   best: BestWorkPhoto[] | null;
+  /**
+   * ✋ LONG-PRESS SELECT (owner 3 Dec 2026): each drawn photo's stored ref by its display URL, the photos filed into a
+   * client's event files (they stay), and the groups a photo moves to (`lib/portfolio-select.ts`).
+   */
+  select: PortfolioSelectFacts;
   /** 🖼 The supplier's stored section order (`portfolio_section_order`); `null` = unread → the shipped order. */
   sectionOrder: string[] | null;
   /**
@@ -287,7 +293,8 @@ export async function loadCollectionsData(
     logQueryError('VendorCollections.papicFlag', err, { vendorId }, 'graceful_degrade');
     return false;
   });
-  // The event albums' photos, signed on the media bucket (the album page's own signer), at most one panel's worth each.
+  // The event albums' photos, signed on the media bucket (the album page's own signer) — every one since 3 Dec 2026
+  // (`ALBUM_OPEN_MAX` no longer caps): the opened album draws them all on the Memories grid, loading as they scroll in.
   const albumUrlsRead = albumsRead.then(async (a) => {
     if (!a) return null;
     const perEvent = new Map<string, number>();
@@ -295,38 +302,65 @@ export async function loadCollectionsData(
       a.shown.map(async (p) => {
         const n = perEvent.get(p.eventId) ?? 0;
         perEvent.set(p.eventId, n + 1);
-        if (n >= ALBUM_OPEN_MAX) return { eventId: p.eventId, url: null, createdAt: p.importedAt ?? '' };
+        if (n >= ALBUM_OPEN_MAX) return { eventId: p.eventId, url: null, createdAt: p.importedAt ?? '', ref: p.r2Key };
         const { key } = parseR2Ref(p.r2Key);
         // An unsigned photo still counts toward the album; an album with none to show says so (`AlbumGrid`).
         const url = await r2SignedGet({ bucket: R2_BUCKETS.media, key, expiresIn: 3600 }).catch((err) => {
           logQueryError('VendorCollections.albumSign', err, { vendorId, eventId: p.eventId }, 'graceful_degrade');
           return null;
         });
-        return { eventId: p.eventId, url, createdAt: p.importedAt ?? '' };
+        // ✋ The stored ref beside the URL: an album photo can be picked for Delete (owner 3 Dec 2026, "Delete for good").
+        return { eventId: p.eventId, url, createdAt: p.importedAt ?? '', ref: p.r2Key };
       }),
     );
     return signed;
   });
-  // Each card's own photos, signed the way the page gallery is.
+  // Each card's own photos, signed the way the page gallery is — each URL kept beside its stored ref, so a picked
+  // photo names the ref the server re-checks (long-press select).
   const cardAlbumsRead = cardsRead.then(async (c) => {
     if (!c) return null;
     return Promise.all(
-      c.perCard.map(async (card) => ({
-        id: card.id,
-        title: card.title,
-        total: card.total,
-        urls: (
+      c.perCard.map(async (card) => {
+        const pairs = (
           await Promise.all(
-            card.keys.map((key) =>
-              displayUrlForStoredAsset(key).catch((err) => {
+            card.keys.map(async (key) => {
+              const url = await displayUrlForStoredAsset(key).catch((err) => {
                 logQueryError('VendorCollections.cardAlbum', err, { vendorId, key });
                 return null;
-              }),
-            ),
+              });
+              return url ? ([key, url] as const) : null;
+            }),
           )
-        ).filter((u): u is string => Boolean(u)),
-      })),
+        ).filter((x): x is readonly [string, string] => x !== null);
+        return { id: card.id, title: card.title, total: card.total, urls: pairs.map(([, u]) => u), pairs };
+      }),
     );
+  });
+  // ✋ THE PHOTOS FILED INTO A CLIENT'S EVENT FILES (owner 3 Dec 2026, Portfolio select: such a photo stays) — the
+  // shop's own mapping rows (`event_supplier_files`, grp 'linked', `portfolio_ref` = the photo's stored ref, read under
+  // its RLS), named by their event (`events.display_name`, the same service-role read the bookings' names use). Refused
+  // → null: the bar then counts no photo as filed, and the server — which checks again — says what stayed.
+  const filedRead: Promise<Record<string, { eventId: string; name: string }> | null> = (async () => {
+    const { data, error } = await supabase.from('event_supplier_files').select('portfolio_ref, event_id').eq('vendor_profile_id', vendorId).eq('grp', 'linked');
+    if (error) {
+      logQueryError('VendorCollections.filed', error, { vendorId }, 'graceful_degrade');
+      return null;
+    }
+    const rows = ((data ?? []) as { portfolio_ref: string | null; event_id: string }[]).filter((r): r is { portfolio_ref: string; event_id: string } => Boolean(r.portfolio_ref));
+    if (rows.length === 0) return {};
+    const ids = [...new Set(rows.map((r) => r.event_id))];
+    const ev = await createAdminClient().from('events').select('event_id, display_name').in('event_id', ids);
+    if (ev.error) {
+      logQueryError('VendorCollections.filedNames', ev.error, { vendorId }, 'graceful_degrade');
+      return null;
+    }
+    const nameOf = new Map(((ev.data ?? []) as { event_id: string; display_name: string | null }[]).map((e) => [e.event_id, (e.display_name ?? '').trim()] as const));
+    const out: Record<string, { eventId: string; name: string }> = {};
+    for (const r of rows) if (!out[r.portfolio_ref]) out[r.portfolio_ref] = { eventId: r.event_id, name: nameOf.get(r.event_id) || 'a client’s event' };
+    return out;
+  })().catch((err) => {
+    logQueryError('VendorCollections.filed', err, { vendorId }, 'graceful_degrade');
+    return null;
   });
 
   const thumbsRead = Promise.all(
@@ -479,7 +513,7 @@ export async function loadCollectionsData(
 
   const saved = pageSavedFrom(micrositeFromRow(own), (profile.services ?? []) as string[], portfolioRefs);
   // 🔓 No portfolio count since 2026-11-23 (owner: storage is the only limit) — so no allowance, cap or wallet read here.
-  const [views, cardOpens, albumOpens, eventFacts, lookLines] = await Promise.all([viewsRead, cardOpensRead, albumOpensRead, eventFactsRead, lookLinesRead]);
+  const [views, cardOpens, albumOpens, eventFacts, lookLines, filed] = await Promise.all([viewsRead, cardOpensRead, albumOpensRead, eventFactsRead, lookLinesRead, filedRead]);
 
   return {
     vendorId,
@@ -517,6 +551,16 @@ export async function loadCollectionsData(
       // Only the photos on the page right now count toward its album (a removed photo's views are not this album's).
       pageViews: views === null ? null : portfolioRefs.reduce((sum, k) => sum + (views.get(k) ?? 0), 0),
       opened: albumOpens,
+    },
+    select: {
+      refByUrl: Object.fromEntries([
+        ...Object.entries(portfolioDisplayMap).map(([key, url]) => [url, key] as const),
+        ...(cardAlbums ?? []).flatMap((c) => c.pairs.map(([key, url]) => [url, key] as const)),
+        ...(albumUrls ?? []).flatMap((a) => (a.url ? [[a.url, a.ref] as const] : [])),
+      ]),
+      filed,
+      // Every card is a group a photo can move to — one with no photo yet too (it is not an album, but it is a card).
+      targets: moveTargets(COLLECTION_SECTION_NAME.page, cards ? cards.perCard.map((c) => ({ id: c.id, title: c.title })) : []),
     },
     sectionOrder: own && Array.isArray(own.portfolio_section_order) ? (own.portfolio_section_order as string[]) : null,
     groups: {

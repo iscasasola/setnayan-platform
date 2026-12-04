@@ -163,7 +163,11 @@ test('🚨 it takes the event\'s real capture window, never null', () => {
   const mem = readFileSync(join(WEB, 'app/dashboard/[eventId]/memories/page.tsx'), 'utf8');
   assert.match(mem, /const host = membershipRes\.data\?\.member_type === 'couple';/, 'the card (and its self-heal) is no longer the couple\'s alone');
   const hostBranch = /\n  if \(host\) \{[\s\S]*?\n  \}\n/.exec(mem)?.[0] ?? '';
-  const cardBranch = /const card: PapicCardInput = \{[\s\S]*?papicCard = <PapicCard/.exec(hostBranch)?.[0] ?? '';
+  // 🔁 UPDATED ON PURPOSE 2026-12-02 (Memories speed pass): the card is streamed — built in `PapicCardRead`, which is
+  // drawn ONCE, and only from inside the couple's `if (host)` branch. The same check, NOT WEAKENED.
+  assert.match(hostBranch, /papicCard = \(\s*<Suspense\b[\s\S]{0,200}?<PapicCardRead\b/, 'the card is drawn outside the couple\'s branch');
+  assert.equal((mem.match(/<PapicCardRead\b/g) ?? []).length, 1, 'the Papic card is drawn somewhere else on Memories');
+  const cardBranch = /async function PapicCardRead\([\s\S]*?const card: PapicCardInput = \{[\s\S]*?return <PapicCard/.exec(mem)?.[0] ?? '';
   assert.ok(cardBranch, 'the card is built outside the couple\'s branch');
   assert.match(cardBranch, /<PapicSelfHeal eventId=\{eventId\} \/>/, 'the self-heal left the couple\'s card');
   assert.equal((mem.match(/<PapicSelfHeal\b/g) ?? []).length, 1, 'the self-heal is drawn somewhere else on Memories');

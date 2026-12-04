@@ -51,7 +51,15 @@ import { moderateKwentoText } from '@/lib/kwento-moderation';
 import { SONG_ARTIST_MAX, SONG_TITLE_MAX } from '@/lib/guest-song-request-rule';
 import { cookies, headers } from 'next/headers';
 import type { GuestRole, MealPreference, RsvpStatus } from '@/lib/guests';
-import { holdsARole } from '@/lib/guest-proxy';
+import { routes } from '@/lib/routes';
+import { sanitizeRolePalette } from '@/lib/mood-board';
+import { resolveDisplayPalette } from '@/lib/room-palette';
+import { sanitizeSeatLook, seatLookToStored, type SeatLook } from '@/lib/seat-plan-look';
+import { seatLookPlaceOfGuest } from '@/lib/seat-plan-look-of-guest';
+import { ENTOURAGE_COLUMNS } from '@/lib/entourage';
+import { guestNamePartsOf } from '@/lib/attire-rows';
+import { effectiveRoleOf, holdsARole } from '@/lib/guest-proxy';
+import { readGuestStandIn } from '@/lib/guest-proxy.server';
 import { resolveRsvpAsk } from '@/lib/rsvp-ask';
 import { REPLY_WINDOW_EVENT_COLUMNS } from '@/lib/reply-window';
 import { replyWindowOfRow } from '@/lib/reply-window.server';
@@ -700,6 +708,54 @@ export async function submitRsvp(
     if (!(await writeChapterReplies(admin, guestId, chapterReply.replies))) {
       if (toInvite) redirect(`${inviteReplyPath(replySlug)}?rsvp=error`);
       redirect(`/${replySlug}?rsvp=error`);
+    }
+  }
+
+  // 🚪 BACK THROUGH THE INVITATION LINK (owner 3 Dec 2026, "Leave this event": *"Your invitation link brings you
+  // back"*). A guest who left hid this event from their Home (`event_members.hidden_at`, `leaveEvent`); a fresh answer
+  // that is not a no brings it back. Only the membership bound to THIS seat, and only a hidden one.
+  // It brings back their ROLE and MADE group chats too (owner 4 Dec): EXACTLY the ones that leave took them out of,
+  // as it recorded them (`event_leave_notes.left_thread_ids`) — never a group they left some other way. The list is
+  // then emptied, so it is undone once. General needs nothing: it follows the attending reply.
+  if (!replyLocked && status !== 'declined') {
+    const { data: back, error: unhideErr } = await admin
+      .from('event_members')
+      .update({ hidden_at: null })
+      .eq('event_id', eventId)
+      .eq('guest_id', guestId)
+      .not('hidden_at', 'is', null)
+      .select('user_id');
+    if (unhideErr) logQueryError('submitRsvp (un-hide on a fresh reply)', unhideErr, { event_id: eventId }, 'graceful_degrade');
+    const returning = ((back ?? []) as { user_id: string | null }[]).map((r) => r.user_id).filter((u): u is string => Boolean(u));
+    for (const userId of returning) {
+      const { data: leave, error: leaveErr } = await admin
+        .from('event_leave_notes')
+        .select('left_thread_ids')
+        .eq('event_id', eventId)
+        .eq('user_id', userId)
+        .maybeSingle();
+      if (leaveErr) {
+        logQueryError('submitRsvp (groups the leave left)', leaveErr, { event_id: eventId }, 'graceful_degrade');
+        continue;
+      }
+      const threadIds = ((leave as { left_thread_ids: string[] | null } | null)?.left_thread_ids ?? []).filter(Boolean);
+      if (threadIds.length === 0) continue;
+      const { error: rejoinErr } = await admin
+        .from('chat_thread_members')
+        .update({ left_at: null, left_note: null, joined_at: new Date().toISOString() })
+        .in('thread_id', threadIds)
+        .eq('user_id', userId)
+        .not('left_at', 'is', null);
+      if (rejoinErr) {
+        logQueryError('submitRsvp (rejoin group chats)', rejoinErr, { event_id: eventId }, 'graceful_degrade');
+        continue;
+      }
+      const { error: emptyErr } = await admin
+        .from('event_leave_notes')
+        .update({ left_thread_ids: [] })
+        .eq('event_id', eventId)
+        .eq('user_id', userId);
+      if (emptyErr) logQueryError('submitRsvp (groups undone)', emptyErr, { event_id: eventId }, 'graceful_degrade');
     }
   }
 
@@ -1968,4 +2024,61 @@ export async function askToBeUnnamed(eventId: string): Promise<UnnameResult> {
 
   await revalidateEventSlug(eventId);
   return { ok: true, changed };
+}
+
+export type SeatLookSaveResult = { ok: true; look: SeatLook } | { ok: false; message: string };
+
+/**
+ * 🪑👗 A GUEST SAVES THEIR OWN SEAT LOOK — from their Event Hub link, no login (seat plan step E, approved drawing v8;
+ * storage `guests.seat_look`, owner GO 2026-12-03). The look is what they wear in their chair in the 3D seat plan.
+ *
+ * 🔒 THE GUEST COMES FROM THEIR SESSION, NEVER FROM THE ARGUMENTS — the invite-link cookie, or the seat a signed-in
+ * account holds at this event (`readGuestSessionForEvent`, the RSVP's own gate). Nobody can dress somebody else.
+ *
+ * 🔒 THE PICK IS NEVER TRUSTED. It is narrowed to what their role's dress code allows (`sanitizeSeatLook`), part by
+ * part, from the SAME place the room reads it (`seatLookPlaceOfGuest`) — so a hand-made request can store only a look
+ * the couple's dress code permits, and the room draws exactly what was saved.
+ *
+ * Its failure says so in words and changes nothing (no partial write: one UPDATE of one column on one row).
+ */
+export async function saveMySeatLook(eventId: string, picked: unknown): Promise<SeatLookSaveResult> {
+  const session = await readGuestSessionForEvent(eventId);
+  if (!session || session.event_id !== eventId) {
+    return { ok: false, message: 'Open this from your own invitation link to choose your look.' };
+  }
+  const admin = createAdminClient();
+  const [guestRes, eventRes, standIn] = await Promise.all([
+    admin
+      .from('guests')
+      .select(`${ENTOURAGE_COLUMNS}, gender, attire`)
+      .eq('guest_id', session.guest_id)
+      .eq('event_id', eventId)
+      .maybeSingle(),
+    admin.from('events').select('dress_code_config, role_palette').eq('event_id', eventId).maybeSingle(),
+    // 🧍 A guest standing in for a role holder picks within THAT role's dress code (the hub offers it so): the same
+    // reading as their invitation. A refused read is null — they pick as themselves.
+    readGuestStandIn(admin, eventId, { guest_id: session.guest_id }),
+  ]);
+  const g = guestRes.data as ({ role?: GuestRole | null; attire?: unknown } & Parameters<typeof guestNamePartsOf>[0]) | null;
+  const ev = eventRes.data as { dress_code_config?: unknown; role_palette?: unknown } | null;
+  if (guestRes.error || eventRes.error || !g || !ev) {
+    return { ok: false, message: 'We couldn’t reach your invitation just now. Please try again.' };
+  }
+  const place = seatLookPlaceOfGuest({
+    role: effectiveRoleOf({ role: g.role ?? 'guest', extra_roles: [] }, standIn.standingInFor),
+    dressCodeConfig: ev.dress_code_config ?? null,
+    palette: resolveDisplayPalette(sanitizeRolePalette(ev.role_palette)),
+    person: { ...guestNamePartsOf(g), attire: g.attire },
+  });
+  const look = { ...sanitizeSeatLook(picked, place.role, place.code), picked: true };
+  const { error } = await admin
+    .from('guests')
+    .update({ seat_look: seatLookToStored(look) })
+    .eq('guest_id', session.guest_id)
+    .eq('event_id', eventId);
+  if (error) return { ok: false, message: 'We couldn’t save your look just now. Please try again.' };
+  await everyCopyIsNowStale(eventId);
+  revalidatePath(routes.dashboard.seating.index(eventId));
+  revalidatePath(routes.dashboard.guests.index(eventId));
+  return { ok: true, look };
 }

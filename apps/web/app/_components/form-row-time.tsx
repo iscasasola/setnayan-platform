@@ -11,9 +11,16 @@ import { FORM_PILL_CLASS, FORM_ROW_TICK_MS, FormRow, usePillWidth, type FormRowA
  * (picker)"*, corpus SCHEDULE_CHAPTERS_BUILD_PLAN §6). The answer is the SAME white pill as every other row of its
  * list, with a small accent CLOCK mark; it reads the time in words ("2:00 PM").
  *
- *   · a tap opens the phone's own time wheel (iPhone Safari) or the browser's picker: a real `<input type="time">` lies
- *     over the pill, unseen, so the press lands on it — no second picker is drawn;
- *   · the time is KEPT when the picker is left (blur), and told ONCE (`onKeep`) only when it changed;
+ *   · a tap opens the phone's own time wheel (iPhone Safari): a real `<input type="time">` lies over the pill, unseen,
+ *     so the press lands on it — no second picker is drawn;
+ *   · 🖥 A DESKTOP (a fine pointer — a mouse or a trackpad) sees that same box IN the pill, with its value: the hour and
+ *     the minutes are typed or stepped with the arrows, and the browser's own clock opens from it. A desktop browser may
+ *     open no wheel at all, and typed digits in an unseen box could not be seen (owner 3 Dec 2026: *"adding a chapter
+ *     does not allow me to pick a time"*) — so on a desktop the box is seen once a time exists, and while it is typed in;
+ *   · 🫥 AN EMPTY TIME READS AS AN EMPTY FIELD, on every screen ("Not set", "Set time" — the row's own `empty` words),
+ *     never the browser's raw "--:-- --" (Schedule follow-ups, owner 3 Dec 2026, drawing frames 1 · 6): with no time and
+ *     no focus the box lies unseen over the pill, as on a phone; a press focuses it and it shows itself to be typed in;
+ *   · the time is KEPT when the picker is left (blur) or on Enter, and told ONCE (`onKeep`) only when it changed;
  *   · `clearable` — an optional time ("Ingress from": blank means none) carries a ✕ inside the pill that keeps "none";
  *   · after a save lands the mark shows a tick for a moment; a save that did not land says so under the row with Try
  *     again, and the pill is back on what it held.
@@ -32,7 +39,10 @@ export function TimeRow({
   below,
   data,
   attrs,
+  after,
 }: {
+  /** Words after the time inside the pill ("2 h" — an end time's length); shown only while a time is set. */
+  after?: string | null;
   name: string;
   about?: FormRowAbout | null;
   /** The time as it stands ("14:00"; '' = none). */
@@ -53,6 +63,8 @@ export function TimeRow({
   const id = useId();
   const box = useRef<HTMLInputElement>(null);
   const [shown, setShown] = useState(value);
+  /** The box has the focus — typed in on a desktop, so it is seen even while it holds no time yet. */
+  const [typing, setTyping] = useState(false);
   useEffect(() => setShown(value), [value]);
   const kept = useRef(value);
   useEffect(() => {
@@ -94,6 +106,9 @@ export function TimeRow({
 
   const words = clockWordsOf(shown);
   const failed = state.kind === 'failed';
+  /* 🖥 On a desktop the box is IN the pill only once there is a time to show or a person is typing one; until then the
+     row's empty words are the pill, exactly as on a phone (`deskBox`, guarded by `schedule/schedule-follow-ups.test.ts`). */
+  const deskBox = Boolean(shown) || typing;
   return (
     <FormRow
       name={name}
@@ -119,8 +134,9 @@ export function TimeRow({
         aria-busy={state.kind === 'saving' || undefined}
         className={`${FORM_PILL_CLASS} ${width} relative ${failed ? 'border-danger-700' : 'border-ink/15 focus-within:border-sn-accent'}`}
       >
-        <span data-form-row-words="" className={`pointer-events-none min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap ${words ? '' : 'font-normal text-ink/45'}`}>
+        <span data-form-row-words="" className={`pointer-events-none min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap${deskBox ? ' [@media(pointer:fine)]:hidden' : ''} ${words ? '' : 'font-normal text-ink/45'}`}>
           {words || empty}
+          {words && after ? ` · ${after}` : ''}
         </span>
         {clearable && shown ? (
           <ClearButton
@@ -134,7 +150,10 @@ export function TimeRow({
         ) : (
           <Clock aria-hidden data-form-row-mark="clock" className={`pointer-events-none h-4 w-4 flex-none ${failed ? 'text-danger-700' : 'text-sn-accent'}`} strokeWidth={2} />
         )}
-        {/* The real time box, over the pill and unseen: the press lands on it and opens the phone's own wheel. */}
+        {/* The real time box. On a phone it lies over the pill, unseen: the press lands on it and opens the phone's own
+            wheel. On a desktop (a fine pointer) it is IN the pill and shows its value — typed, stepped, or picked — raised over the
+            pill's own `.sn-hit` halo, which otherwise takes the press (measured live, 3 Dec), and FIRST, so the pill reads
+            value · length · the one clock mark, never two clocks (the browser's own picker icon is hidden; a press still opens it). */}
         <input
           ref={box}
           id={id}
@@ -144,7 +163,17 @@ export function TimeRow({
           data-form-row-time=""
           value={shown}
           onChange={(e) => setShown(e.target.value)}
-          onBlur={(e) => send(e.target.value)}
+          onFocus={() => setTyping(true)}
+          onBlur={(e) => {
+            setTyping(false);
+            send(e.target.value);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              e.currentTarget.blur();
+            }
+          }}
           onClick={() => {
             try {
               box.current?.showPicker?.();
@@ -152,12 +181,21 @@ export function TimeRow({
               /* a browser without showPicker opens its own way */
             }
           }}
-          className={`absolute inset-0 h-full cursor-pointer opacity-0 ${clearable && shown ? 'w-[calc(100%-36px)]' : 'w-full'}`}
+          className={`absolute inset-0 h-full cursor-pointer opacity-0 ${clearable && shown ? 'w-[calc(100%-36px)]' : 'w-full'} [&::-webkit-calendar-picker-indicator]:hidden [color-scheme:light] dark:[color-scheme:dark]${deskBox ? ` ${DESK_BOX}` : ''}`}
         />
+        {after && shown ? (
+          <span aria-hidden className="hidden flex-none whitespace-nowrap text-ink/70 [@media(pointer:fine)]:inline" data-form-row-after="">
+            · {after}
+          </span>
+        ) : null}
       </span>
     </FormRow>
   );
 }
+
+/** 🖥 The time box seen IN the pill on a desktop (a fine pointer) — only while it holds a time or is typed in. */
+const DESK_BOX =
+  '[@media(pointer:fine)]:relative [@media(pointer:fine)]:z-[1] [@media(pointer:fine)]:order-first [@media(pointer:fine)]:h-auto [@media(pointer:fine)]:w-auto [@media(pointer:fine)]:min-w-0 [@media(pointer:fine)]:flex-1 [@media(pointer:fine)]:cursor-text [@media(pointer:fine)]:border-0 [@media(pointer:fine)]:bg-transparent [@media(pointer:fine)]:p-0 [@media(pointer:fine)]:text-sn-base [@media(pointer:fine)]:font-medium [@media(pointer:fine)]:text-ink [@media(pointer:fine)]:opacity-100 [@media(pointer:fine)]:outline-none';
 
 /** "14:00" → "2:00 PM" ('' stays ''). */
 export function clockWordsOf(hhmm: string): string {

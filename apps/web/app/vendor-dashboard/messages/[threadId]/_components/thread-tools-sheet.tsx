@@ -18,6 +18,7 @@ import {
   Lock,
   Plus,
   Shapes,
+  Shirt,
   Star,
   Store,
   type LucideIcon,
@@ -50,6 +51,7 @@ import { PLUS_CARD_TOPIC, RISING_DRAFTS } from '@/lib/chat-plus';
 import { useIsDesktop } from '@/lib/use-responsive';
 import { pickedPageLabel } from '@/app/vendor-dashboard/clients/[eventId]/_components/picked-client-menu';
 import { CAKE_TILE_LINES, CAKE_TILE_WORDS, CakeDesignerFromPlus, askForCakeDesign, useCakeTile } from '@/app/_components/cake-maker/cake-plus';
+import { GOWN_TILE_LINES, GOWN_TILE_WORDS, GownMakerFromChat, askForGownDesign, useGownTile } from '@/app/_components/gown-maker/gown-plus';
 
 /**
  * THE ＋ BESIDE THE MESSAGE FIELD — and the ONE sheet of every tool the conversation has (simpler supplier dashboard,
@@ -234,6 +236,10 @@ export function ToolsSheetButton({
   const [open, setOpen] = useState(false);
   const cakeOn = useCakeTile(cake ? threadId : undefined, cake ?? 'couple');
   const [cakeOpen, setCakeOpen] = useState(false);
+  // 👗 The Gown Maker's pair (drawing gown_maker_way_in_2026-12-03, A2 · A3): the same side, its own shop switch.
+  const gownOn = useGownTile(cake ? threadId : undefined, cake ?? 'couple');
+  const [gownOpen, setGownOpen] = useState(false);
+  const [gownAsk, setGownAsk] = useState<{ s: 'idle' | 'sending' } | { s: 'failed'; message: string }>({ s: 'idle' });
   // The supplier's second level (For your service) and the invite's own state.
   const [level, setLevel] = useState<'top' | 'service' | 'tools'>('top');
   const [ask, setAsk] = useState<{ s: 'idle' | 'sending' } | { s: 'failed'; message: string }>({ s: 'idle' });
@@ -432,9 +438,16 @@ export function ToolsSheetButton({
       <CakeSlice className="h-[17px] w-[17px]" strokeWidth={1.75} />
     </span>
   );
+  // The end of Ask: right before the "Share" word when the tray draws it (else the tile would sit under Share), else
+  // before the first Share (files) tile, else last. The Cake and Gown tiles both go here (drawing gown_maker_way_in, A2).
+  const endOfAsk = () => {
+    const prop = (it: unknown, k: string) => (it as { props?: Record<string, unknown> })?.props?.[k];
+    const share = items.findIndex((it) => prop(it, 'data-plus-tray') === 'share');
+    return share >= 0 ? share : items.findIndex((it) => prop(it, 'data-plus-group') === 'files');
+  };
   if (cakeOn && threadId && cake === 'couple') {
-    // Full width, at the end of Ask: right before the first Share (files) tile, else last.
-    const at = items.findIndex((it) => (it as { props?: { 'data-plus-group'?: string } })?.props?.['data-plus-group'] === 'files');
+    // Full width, at the end of Ask.
+    const at = endOfAsk();
     const tile = (
       <li key="cake-design" data-thread-tool-row="cake-design" data-cake-plus="couple" className="col-span-2">
         <button
@@ -459,12 +472,44 @@ export function ToolsSheetButton({
     if (at < 0) items.push(tile);
     else items.splice(at, 0, tile);
   }
-  if (cakeOn && threadId && cake === 'vendor') {
+  const gownLead = (
+    <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[color:var(--m-paper)] text-sn-accent">
+      <Shirt className="h-[17px] w-[17px]" strokeWidth={1.75} />
+    </span>
+  );
+  if (gownOn && threadId && cake === 'couple') {
+    // 👗 A2: full width, at the end of Ask (the Cake tile's place).
+    const at = endOfAsk();
+    const tile = (
+      <li key="gown-design" data-thread-tool-row="gown-design" data-gown-plus="couple" className="col-span-2">
+        <button
+          type="button"
+          title={GOWN_TILE_LINES.couple}
+          className={`sn-press ${tileClass}`}
+          onClick={() => {
+            const holds = open && Boolean(layerHolder(window.history.state));
+            close();
+            // After the sheet's own history step has gone (CHAT-20), so the maker's layer stays open.
+            afterSheetStepsBack(() => setGownOpen(true), holds);
+          }}
+        >
+          {gownLead}
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sn-base font-bold leading-tight text-ink">{GOWN_TILE_WORDS.couple}</span>
+            <span className="mt-0.5 block truncate text-sn-md leading-tight text-[color:var(--m-slate-2)]">{GOWN_TILE_LINES.couple}</span>
+          </span>
+        </button>
+      </li>
+    );
+    if (at < 0) items.push(tile);
+    else items.splice(at, 0, tile);
+  }
+  if ((cakeOn || gownOn) && threadId && cake === 'vendor') {
     items.push(
       <li key="for-your-service" data-thread-tool-row="for-your-service" data-cake-plus="service">
         <button type="button" title="Asks only your shop can make" className={`sn-press ${tileClass}`} onClick={() => setLevel('service')}>
-          {cakeLead}
-          <span className="min-w-0 flex-1 text-[14px] font-bold leading-tight text-ink">For your service</span>
+          {cakeOn ? cakeLead : gownLead}
+          <span className="min-w-0 flex-1 text-sn-base font-bold leading-tight text-ink">For your service</span>
           <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-[color:var(--m-slate-2)]" strokeWidth={1.9} />
         </button>
       </li>,
@@ -472,13 +517,14 @@ export function ToolsSheetButton({
   }
   // 🎂 For your service — the supplier's second level: Ask for a cake design posts the invite card.
   const serviceLevel =
-    cakeOn && threadId && cake === 'vendor' ? (
+    (cakeOn || gownOn) && threadId && cake === 'vendor' ? (
       <div data-plus-level="service">
         <button type="button" onClick={() => setLevel('top')} className="sn-press -ml-1 mb-2 inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-[14px] font-semibold text-ink">
           <ArrowLeft aria-hidden className="h-4 w-4" strokeWidth={2} />
           For your service
         </button>
         <ul className="grid grid-cols-2 gap-2">
+          {cakeOn ? (
           <li data-thread-tool-row="cake-ask" data-cake-plus="vendor" className="col-span-2">
             <button
               type="button"
@@ -508,9 +554,47 @@ export function ToolsSheetButton({
               </span>
             </button>
           </li>
+          ) : null}
+          {gownOn ? (
+            // 👗 A3: posts the invite card (A1) through the shipped op:'invite'; a refusal says why, the tile kept to try again.
+            <li data-thread-tool-row="gown-ask" data-gown-plus="vendor" className="col-span-2">
+              <button
+                type="button"
+                aria-busy={gownAsk.s === 'sending' || undefined}
+                title={GOWN_TILE_LINES.vendor}
+                className={`sn-press ${tileClass}`}
+                onClick={async () => {
+                  if (gownAsk.s === 'sending') return;
+                  setGownAsk({ s: 'sending' });
+                  const failed = await askForGownDesign(threadId);
+                  if (failed) {
+                    setGownAsk({ s: 'failed', message: failed });
+                    return;
+                  }
+                  setGownAsk({ s: 'idle' });
+                  close();
+                  // one-render: keep (no-revalidate) — the gown op revalidates nothing; the posted invite card must appear.
+                  router.refresh();
+                }}
+              >
+                {gownLead}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sn-base font-bold leading-tight text-ink">{GOWN_TILE_WORDS.vendor}</span>
+                  <span className="mt-0.5 block truncate text-sn-md leading-tight text-[color:var(--m-slate-2)]">
+                    {gownAsk.s === 'sending' ? 'Sending…' : GOWN_TILE_LINES.vendor}
+                  </span>
+                </span>
+              </button>
+            </li>
+          ) : null}
         </ul>
+        {gownAsk.s === 'failed' ? (
+          <p role="alert" className="mt-2 text-sn-md text-danger-700" data-gown-ask-failed="">
+            {gownAsk.message}
+          </p>
+        ) : null}
         {ask.s === 'failed' ? (
-          <p role="alert" className="mt-2 text-[13px] text-danger-700" data-cake-ask-failed="">
+          <p role="alert" className="mt-2 text-sn-md text-danger-700" data-cake-ask-failed="">
             {ask.message}
           </p>
         ) : null}
@@ -660,6 +744,7 @@ export function ToolsSheetButton({
       {/* 🖥 The tiles in the third column — drawn where the composer says (`tilesSlot`), by the (+) that owns the rows. */}
       {mounted && pickerOpen && plus.tilesSlot ? createPortal(tiles, plus.tilesSlot) : null}
       {cakeOpen && threadId ? <CakeDesignerFromPlus threadId={threadId} onClose={() => setCakeOpen(false)} /> : null}
+      {gownOpen && threadId ? <GownMakerFromChat threadId={threadId} onClose={() => setGownOpen(false)} /> : null}
     </>
   );
 }

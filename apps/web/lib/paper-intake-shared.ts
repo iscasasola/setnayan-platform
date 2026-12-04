@@ -7,8 +7,8 @@ import { formatCount } from '@/lib/format-number';
 import { isRecognisedRead } from '@/lib/paper-recognised';
 import type { ModelPaperRead } from '@/lib/verification-paper-read';
 
-/** Tries per paper (owner 2026-11-14: "3 tries per paper"). */
-export const MAX_TRIES = 3;
+import { MAX_TRIES } from '@/lib/paper-limits';
+export { MAX_TRIES, PAPER_PAGES_PER_DAY, MAX_FILES_PER_INTAKE } from '@/lib/paper-limits';
 
 /**
  * 🧾 ONE PAPER, ONE STATE (walk W1-B12, 16 Nov 2026). The upload place drew a paper twice from two sources: the list
@@ -67,6 +67,8 @@ const REFUSALS: ReadonlySet<IntakeOutcome> = new Set<IntakeOutcome>([
   'other',
   'file_refused',
   'reader_unavailable',
+  'daily_limit',
+  'same_file',
 ]);
 
 type StoredSlot = { r2_key?: unknown; manual?: unknown; attempts?: unknown; evidence?: { model?: unknown } | null } | null;

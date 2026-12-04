@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
-import { Armchair, ArrowLeftRight, ArrowRight, Check, ChevronDown, ChevronRight, Link2, MoreHorizontal, RotateCw, Sparkles, Trash2, Ungroup } from 'lucide-react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { Armchair, ArrowLeftRight, ArrowRight, Check, ChevronDown, ChevronRight, Link2, MoreHorizontal, RotateCw, Settings2, Share, Sparkles, Trash2, Ungroup } from 'lucide-react';
 import { formatCount } from '@/lib/format-number';
 import { PickMenu } from '../../website/editor/_components/pick-menu';
 import type { PickOption } from '../../website/editor/_components/pick-menu-types';
@@ -40,11 +41,15 @@ import { useCloseOutside } from './close-outside';
  * forgets the line). Its Dismiss ✕ is the toast's own leaving.
  */
 export function SeatToast({ toast }: { toast: { text: string; onUndo: (() => void) | null; actionLabel?: string; bad?: boolean; onDismiss: () => void } }) {
-  return (
+  /* 🔝 On <body>, not in the thumb row's slot: a table's full-screen sheet (`RiseScreen`, on <body> at `--sn-z-pop`) covered
+     the slot, so "Move here"'s line and its Undo were drawn behind the sheet (walkthrough PR #8695, 3 Dec). On <body> the
+     toast's own layer (z 100) is over the sheet and over the plan alike. */
+  const pill = (
     <PeekToast key={toast.text} data="seat-plan" tone={toast.bad ? 'bad' : 'ok'} onGone={toast.onDismiss} action={toast.onUndo ? { label: toast.actionLabel ?? 'Undo', onPress: toast.onUndo } : undefined}>
       {toast.text}
     </PeekToast>
   );
+  return typeof document === 'undefined' ? pill : createPortal(pill, document.body);
 }
 
 /** Auto arrange — the screen's forward step: THE ONE ActionButton (a waiting button while it arranges), with the editor's own handler. */
@@ -80,6 +85,18 @@ function Pop({
   const oneOpenId = useOneOpen(open, setOpen); // one open at a time — lib/one-open.ts; what opens inside is its child
   // 📐 DESIGN TEMPLATE (14 Nov 2026, rule 9): a press outside (or Esc) closes it — no invisible full-page catcher.
   const holdRef = useCloseOutside<HTMLDivElement>(open, () => setOpen(false));
+  /* 🪜 A round in the MIDDLE of the top row (⚙ · Share, 2 Dec) would open its menu past the screen's edge: once open,
+     the menu measures itself and slides back inside the 16-px gutter (never off-screen at 390). */
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [nudge, setNudge] = useState(0);
+  useLayoutEffect(() => {
+    if (!open) return setNudge(0);
+    const el = menuRef.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const vw = document.documentElement.clientWidth;
+    setNudge(r.left < 16 ? 16 - r.left : r.right > vw - 16 ? vw - 16 - r.right : 0);
+  }, [open]);
   return (
     <OneOpenScope id={oneOpenId}>
       <div ref={holdRef} className="relative shrink-0">
@@ -97,7 +114,9 @@ function Pop({
         {open ? (
           <>
             <div
+              ref={menuRef}
               role="menu"
+              style={nudge ? { transform: `translateX(${nudge}px)` } : undefined}
               onClick={(e) => {
                 if ((e.target as HTMLElement).closest('[data-close]')) setOpen(false);
               }}
@@ -427,13 +446,37 @@ export function StudioSeatPlanTools({
  * the doors, the 3D Plan facts, add, share & print, the room) — rides the top row, left of the ⚙: the SAME nodes the
  * head drew, never a copy. The ⋯ is a 40-px round there (the row's rounds are action rounds — 📤 ⚙ — owner v14).
  */
-export function SeatPlanToolRounds({ more, trailing }: { more: ReactNode; trailing?: ReactNode }) {
+export function SeatPlanToolRounds({
+  more,
+  trailing,
+  settings,
+  share,
+}: {
+  more?: ReactNode;
+  trailing?: ReactNode;
+  /** 🪜 Three steps (owner 2 Dec 2026): ⚙ holds who sits together and what guests see… */
+  settings?: ReactNode;
+  /** …and Share holds the prints. Together they replace the ⋯ (drawing `prototypes/seat_plan_simple_2026-12-02`). */
+  share?: ReactNode;
+}) {
   return (
     <span className="flex shrink-0 items-center gap-1.5" data-seat-plan-rounds="">
       {trailing}
-      <Pop label="More seat-plan tools" align="right" data="data-seat-plan-more" round button={<MoreHorizontal aria-hidden className="h-5 w-5" strokeWidth={1.75} />}>
-        {more}
-      </Pop>
+      {share ? (
+        <Pop label="Share and print" align="right" data="data-seat-plan-share" round button={<Share aria-hidden className="h-5 w-5" strokeWidth={1.75} />}>
+          {share}
+        </Pop>
+      ) : null}
+      {settings ? (
+        <Pop label="Seat plan settings" align="right" data="data-seat-plan-settings" round button={<Settings2 aria-hidden className="h-5 w-5" strokeWidth={1.75} />}>
+          {settings}
+        </Pop>
+      ) : null}
+      {more ? (
+        <Pop label="More seat-plan tools" align="right" data="data-seat-plan-more" round button={<MoreHorizontal aria-hidden className="h-5 w-5" strokeWidth={1.75} />}>
+          {more}
+        </Pop>
+      ) : null}
     </span>
   );
 }

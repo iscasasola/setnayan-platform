@@ -23,7 +23,7 @@ import {
  *
  * WHAT IT HOLDS. `mode` = what the person chose (from the `sn-theme` cookie). `resolvedTheme` =
  * what THIS screen paints, which is `dark` only where `lib/appearance.ts` `darkApplies` says so —
- * with the ready-list empty, that is nowhere, so the app is still light everywhere.
+ * a screen not on the ready-list (`DARK_READY`, grown area by area) is still light.
  *
  * ONE RULE, TWO TIMES. The inline <head> script (`theme-bootstrap-script.ts`) paints the class
  * before the first frame and leaves its rule on `window.__snTheme`. This provider asks that SAME

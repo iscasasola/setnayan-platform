@@ -60,13 +60,13 @@ test('1 · rows sized by content, the line between them, dashed faces and "Happe
   assert.equal(rec?.kind === 'chapter' && rec.nowWords, 'Happening now · 6:40 PM');
   assert.ok(rec?.kind === 'chapter' && rec.moments.find((m) => m.id === 'm2')?.now, 'the running moment is not marked');
   assert.ok(rows.filter((r) => r.kind === 'chapter' && r.now).length === 1, 'more than one chapter is "now"');
-  assert.equal(facesWords([]), 'no suppliers yet');
+  assert.equal(facesWords([]), 'No supplier yet');
   assert.equal(lengthWords(90), '1h 30m');
 });
 
 test('2 · with chapters the rail draws the list — no hour grid, no 👁, no monospace', () => {
   const rail = code('_components/day-rail.tsx');
-  assert.match(rail, /if \(ch\) \{[\s\S]{0,2600}<DayList\s+rows=\{list\}/, 'the chapters day is still the hour grid');
+  assert.match(rail, /if \(ch\) \{[\s\S]{0,3400}<DayList\s+rows=\{list\}/, 'the chapters day is still the hour grid');
   const list = code('_components/day-list.tsx');
   assert.doesNotMatch(list, /\bEye\b|EyeOff|font-mono/, 'the list shows an eye or a monospace time');
   assert.match(list, /tabular-nums/);
@@ -75,13 +75,14 @@ test('2 · with chapters the rail draws the list — no hour grid, no 👁, no m
 
 test('3 · the pinned row, its tighter face, the chapter door and the line under the date', () => {
   const line = code('_components/schedule-one-line.tsx');
-  assert.match(line, /sticky top-0 z-20/, 'the row is not pinned');
+  assert.match(line, /sticky top-\[var\(--gs-top,0px\)\] z-20/, 'the row is not pinned (under the app bar)');
   assert.match(line, /setTight\(window\.scrollY > 24\)/, 'the row does not tighten on scroll');
-  assert.match(line, /dataAttr="data-schedule-chapter-door"/, '"N chapters" is not a door');
-  assert.match(line, /onPick=\{\(k\) => chapters\.setDayFilter\(k === 'all' \? null : k\)\}/);
+  // 🧭 Simplest Schedule (3 Dec 2026): ONE dropdown — the views, then Show; picking a chapter narrows the day to it.
+  assert.match(line, /if \(chapters && key === SHOW_ALL\) return chapters\.setDayFilter\(null\);/);
+  assert.match(line, /return chapters\.setDayFilter\(key\.slice\(SHOW_ONE\.length\)\);/, 'Show narrows nothing');
   assert.match(line, /aria-label="Show every chapter"/, 'a narrowed day has no ✕');
   assert.match(line, /Seeing the day as <b[^>]*>\{lensOn\}<\/b>/, 'a view on is not said under the date');
-  assert.match(line, /Showing <b[^>]*>\{narrowed\.label\}<\/b> only/, 'a narrowed day is not said under the date');
+  assert.match(line, /Showing <b[^>]*>\{narrowed\.label\}<\/b> only\s*<\/>/, 'a narrowed day is not said under the date (and says only that)');
   const rail = code('_components/day-rail.tsx');
   assert.match(rail, /const shown = ch\.dayFilter \? rows\.filter\(\(m\) => m\.block_id === ch\.dayFilter\) : rows;/, 'the door narrows nothing');
 });
@@ -93,10 +94,10 @@ test('4 · View as shows its state as a chip with ✕', () => {
   assert.match(v, /onClick=\{\(\) => onLens\(\{ kind: 'everyone' \}\)\}/);
 });
 
-test('5 · the row’s one action opens the requests sheet', () => {
+test('5 · the row’s one action opens what needs you', () => {
   const rail = code('_components/day-rail.tsx');
-  assert.match(rail, /data-schedule-need-you=\{requests\.length\}/);
-  assert.match(rail, /onClick=\{\(\) => setSheet\(\{ kind: 'requests' \}\)\}\s*data-schedule-need-you/, 'need-you opens something else');
+  assert.match(rail, /data-schedule-need-you=\{requests\.length \+ ch\.needsChapter\.length\}/);
+  assert.match(rail, /onClick=\{\(\) => \(ch\.needsChapter\.length > 0 \? ch\.openNeeds\(\) : setSheet\(\{ kind: 'requests' \}\)\)\}\s*data-schedule-need-you/, 'need-you opens something else');
 });
 
 test('6 · who sees a chapter is in its ⓘ', () => {

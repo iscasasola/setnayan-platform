@@ -289,7 +289,7 @@ function list(items: readonly string[]): string {
   return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]!}`;
 }
 
-/** The three documents verification cannot proceed without (owner 2026-11-14, DECISION_LOG f69ec167), in slot order. */
+/** The four documents verification cannot proceed without (owner 2026-11-14, DECISION_LOG f69ec167; the owner’s ID added 2 Dec 2026), in slot order. */
 const REQUIRED_KEYS_IN_ORDER: readonly string[] = DOC_SLOTS.filter((s) =>
   REQUIRED_DOC_SLOT_KEYS.has(s.key),
 ).map((s) => s.key);
@@ -300,7 +300,7 @@ const REQUIRED_KEYS_IN_ORDER: readonly string[] = DOC_SLOTS.filter((s) =>
 
 function checkRequiredDocuments(f: CheckFacts): CheckResult {
   const key = 'required_documents';
-  const label = 'The three required documents are on file';
+  const label = 'The four required documents are on file';
   if (f.docUploadsUnreadable) {
     return manual(
       key,
@@ -323,7 +323,7 @@ function checkRequiredDocuments(f: CheckFacts): CheckResult {
     {
       label: 'What verification requires',
       value: list(REQUIRED_KEYS_IN_ORDER.map(slotLabel)),
-      source: 'The verification checklist (the three documents a shop cannot be verified without)',
+      source: 'The verification checklist (the four documents a shop cannot be verified without)',
     },
     {
       label: 'What this shop filed',

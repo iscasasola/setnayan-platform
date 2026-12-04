@@ -21,6 +21,7 @@
  *   ?groupsfail=1   the group list refused · ?activityfail=1 the one activity read refused (rows keep their line)
  *   ?unreadfail=1   the unread counts refused — the Groups door says "Couldn't load", no badge anywhere
  *   ?long=1         30 extra people, so the page scrolls under the pinned row
+ *   ?needs=1        "Needs you" full (owner 2 Dec 2026, drawing people_list_needs_you frame 2): 4 asking you · 2 waiting
  *   a group row opens /dev/group-lab?g=<id> — its ‹ comes back here in place (owner 2026-10-29); the group's deep-link ‹
  *                   lands on this lab's ?view=samahan, the lab's People › Groups
  */
@@ -100,8 +101,17 @@ const FOLLOWS = [
   { publicId: 'S89U-LABHOS0001', slug: null, name: 'Mika Santos', photoUrl: null, publicProfile: true, connected: false, mutual: false, since: '2026-10-01T00:00:00Z' },
 ];
 
-function roster(kind: 'full' | 'empty' | 'fail', long = false): PeopleRoster {
-  const people = kind === 'full' ? (long ? [...PEOPLE, ...MANY] : PEOPLE) : [];
+/** ?needs=1 — three more asking you and one more waiting, so each head shows its first three then "See all". */
+const NEEDS: RosterPerson[] = [
+  ...['Carla Dizon', 'Jun Villanueva', 'Rhea Bautista'].map((name, i) =>
+    person({ key: `ny${i}`, name, state: 'waiting_you', canLabel: false, fromEvent: { name: 'Maria & Jose', type: 'wedding' } }),
+  ),
+  person({ key: 'nw0', name: 'Lito Ramos', state: 'waiting_them' }),
+];
+
+function roster(kind: 'full' | 'empty' | 'fail', long = false, needs = false): PeopleRoster {
+  const base = needs ? [...PEOPLE, ...NEEDS] : PEOPLE;
+  const people = kind === 'full' ? (long ? [...base, ...MANY] : base) : [];
   return {
     people,
     mySamahan: kind === 'full' ? GROUPS.map((g) => ({ id: g.communityId, name: g.name })) : [],
@@ -152,7 +162,7 @@ export default async function PeopleLabPage({
   if (process.env.NODE_ENV === 'production') notFound();
   const sp = await searchParams;
   const kind = sp.fail === '1' ? 'fail' : sp.empty === '1' ? 'empty' : 'full';
-  const r = roster(kind, sp.long === '1');
+  const r = roster(kind, sp.long === '1', sp.needs === '1');
   const view = (typeof sp.view === 'string' ? sp.view : 'connected') as PeopleView;
   const gates = { showConnections: true, showDependents: true };
   const options = peopleViewOptions(gates, {

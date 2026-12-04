@@ -241,8 +241,9 @@ test('c · an unread number prints "—" or "couldn’t read", never 0', () => {
   // The mast's number line (1 Dec 2026): a failed read is SAID on the number it would have been.
   const html = draw({ control: fixtureControlUnread('e1') });
   const nums = html.slice(html.indexOf('data-home-card-numbers'), html.indexOf('</div>', html.indexOf('data-home-card-numbers')));
-  assert.match(nums, /Couldn’t read guests/, 'an unread guest list must say so on its number');
-  assert.match(nums, /Couldn’t read the budget/, 'an unread money read must say so on "to pay"');
+  // (3 Dec 2026, the five-fact panel: each failed fact says "Couldn’t read" over what it could not read.)
+  assert.match(nums.replace(/<[^>]+>/g, ' '), /Couldn’t read\s+guests/, 'an unread guest list must say so on its number');
+  assert.match(nums.replace(/<[^>]+>/g, ' '), /Couldn’t read\s+the budget/, 'an unread money read must say so on "to pay"');
   assert.doesNotMatch(html, /₱0/, 'an unread sum rendered as ₱0');
   assert.doesNotMatch(nums, />0</, 'an unread count rendered as 0');
 });
@@ -314,8 +315,10 @@ test('e · Today states each fact exactly once — days · coming · to pay — 
   assert.equal(count(html, 'data-home-control='), 0, 'a widget is back on Today');
   const nums = html.slice(html.indexOf('data-home-card-numbers'), html.indexOf('</div>', html.indexOf('data-home-card-numbers')));
   for (const k of ['days', 'coming', 'pay']) assert.equal(count(html, `data-home-card-number="${k}"`), 1, `the "${k}" number is not stated exactly once`);
-  assert.match(nums.replace(/<[^>]+>/g, ''), /\d+ days ?· ?[\d,]+ coming ?· ?₱[\d,]+ to pay/, 'the line does not read "N days · N coming · ₱N to pay"');
-  assert.equal(count(html, 'days to go'), 0, 'the big countdown is back beside the number line');
+  // 3 Dec 2026 ("TODAY, PLANNED SIMPLY"): the line is the panel's top row — each figure over its words, once; the pinned
+  // row's copies are the same doors, compact, woken only once the band pins (`data-home-pin-fact`, not a second fact).
+  assert.match(nums.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '), /\d+ days to go [\d,]+ coming ₱[\d,]+ to pay/, 'the top row does not read "N days to go · N coming · ₱N to pay"');
+  assert.equal(count(html, 'days to go'), 1 + count(html, 'aria-label="51 days to go"'), 'the big countdown is back beside the panel');
   assert.equal(count(html, '>Paid <') + count(html, ' · still owing <'), 0, 'Paid / still owing are Budget’s, not Today’s');
 });
 
@@ -379,7 +382,7 @@ test('e · each removed tile\'s content is reachable at its home', () => {
     ['Papic · N shots / photos → the Papic card, then its photos (Memories)', 'memories', null, null],
     ['Schedule · next → the Schedule page', 'schedule', null, null],
     ['Messages · unread → the chat icon\'s page', 'messages', null, null],
-    ['Needs you this week → the list, and the suppliers\' own book / pick steps', 'vendors', 'vendors/_components/build-locked.tsx', />Booked</],
+    ['Needs you this week → the list, and the suppliers\' own book / pick steps', 'vendors', 'vendors/_components/my-list.tsx', /title=\{LIST_WORDS\.booked\}/],
     ['Hosts card · who holds access + what a helper did → the guest list\'s Access column and the helper\'s guest card', 'guests', 'guests/_components/guest-helper-access.tsx', /./],
     ['Meanwhile · a supplier delivered something → a notification (existing) opening the supplier\'s workspace', 'vendors/[vendorId]/workspace', null, null],
     ['Decisions list + Coming up → the list on Today', 'checklist', null, null],

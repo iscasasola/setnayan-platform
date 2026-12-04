@@ -7,10 +7,10 @@
 # migrations in [ledger] below and asserts the result matches [columns]
 # AND that the same columns are NOT NULL on both sides ([notnull]).
 #
-# ledger: 2056
-# tables: 562
-# columns: 6770
-# notnull: 4077
+# ledger: 2063
+# tables: 563
+# columns: 6785
+# notnull: 4082
 [ledger]
 20260512000000
 20260513000000
@@ -2068,6 +2068,13 @@
 20271373926385
 20271374141552
 20271374582595
+20271374645024
+20271375469234
+20271376087425
+20271376109018
+20271376322130
+20271376533578
+20271376771995
 [columns]
 account_deletion_requests.admin_note
 account_deletion_requests.created_at
@@ -3297,9 +3304,11 @@ event_floor_booths.event_id
 event_floor_booths.event_vendor_id
 event_floor_booths.id
 event_floor_booths.label
+event_floor_booths.length_m
 event_floor_booths.offerings
 event_floor_booths.sort_order
 event_floor_booths.updated_at
+event_floor_booths.width_m
 event_floor_booths.x_pos
 event_floor_booths.y_pos
 event_floor_booths.zone
@@ -3323,6 +3332,7 @@ event_floor_plan.dance_y
 event_floor_plan.entrance_depth_m
 event_floor_plan.entrance_enabled
 event_floor_plan.entrance_kind
+event_floor_plan.entrance_width_m
 event_floor_plan.entrance_x
 event_floor_plan.entrance_y
 event_floor_plan.event_id
@@ -3334,9 +3344,12 @@ event_floor_plan.published_at
 event_floor_plan.role_seating
 event_floor_plan.seat_suggestions
 event_floor_plan.service_entrance_enabled
+event_floor_plan.service_entrance_width_m
 event_floor_plan.service_entrance_x
 event_floor_plan.service_entrance_y
 event_floor_plan.speakers_enabled
+event_floor_plan.speakers_length_m
+event_floor_plan.speakers_width_m
 event_floor_plan.speakers_x
 event_floor_plan.speakers_y
 event_floor_plan.stage_h
@@ -3352,10 +3365,12 @@ event_floor_signs.created_at
 event_floor_signs.event_id
 event_floor_signs.id
 event_floor_signs.label
+event_floor_signs.length_m
 event_floor_signs.rotation_deg
 event_floor_signs.sign_id
 event_floor_signs.sort_order
 event_floor_signs.updated_at
+event_floor_signs.width_m
 event_floor_signs.x_pos
 event_floor_signs.y_pos
 event_form_sends.event_id
@@ -3431,6 +3446,11 @@ event_journey_steps.completed_at
 event_journey_steps.completed_by
 event_journey_steps.event_id
 event_journey_steps.step_key
+event_leave_notes.event_id
+event_leave_notes.left_at
+event_leave_notes.left_thread_ids
+event_leave_notes.note
+event_leave_notes.user_id
 event_manual_vendors.address
 event_manual_vendors.address_latitude
 event_manual_vendors.address_longitude
@@ -3799,6 +3819,7 @@ event_tables.qr_published_at
 event_tables.qr_token
 event_tables.removed_seats
 event_tables.rotation_deg
+event_tables.serpentine_sides
 event_tables.sort_order
 event_tables.table_id
 event_tables.table_kind
@@ -4733,6 +4754,7 @@ guests.rsvp_responded_at
 guests.rsvp_set_by
 guests.rsvp_status
 guests.scan_tracking_opt_out
+guests.seat_look
 guests.seating_priority
 guests.seniority_rank
 guests.side
@@ -9690,6 +9712,10 @@ event_join_tokens.token
 event_journey_steps.completed_at
 event_journey_steps.event_id
 event_journey_steps.step_key
+event_leave_notes.event_id
+event_leave_notes.left_at
+event_leave_notes.left_thread_ids
+event_leave_notes.user_id
 event_manual_vendors.business_name
 event_manual_vendors.created_at
 event_manual_vendors.event_id
@@ -9913,6 +9939,7 @@ event_tables.public_id
 event_tables.qr_token
 event_tables.removed_seats
 event_tables.rotation_deg
+event_tables.serpentine_sides
 event_tables.sort_order
 event_tables.table_id
 event_tables.table_kind

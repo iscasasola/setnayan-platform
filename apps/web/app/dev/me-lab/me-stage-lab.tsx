@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { setGuestScanTracking, withdrawFaceConsent } from '@/app/[slug]/actions';
 import { GuestMe } from '@/app/[slug]/_components/guest-me';
 import { GuestMeSection } from '@/app/[slug]/_components/guest-hub-bar';
@@ -24,12 +25,15 @@ export function MeStageLab({
   two,
   schedule = null,
   seat = null,
+  foot = null,
 }: {
   dark: boolean;
   two: boolean;
   schedule?: YourScheduleRead | null;
   /** `null` = no line · `'none'` = not seated · `'unreadable'` = the seat read failed · anything else = that table. */
   seat?: string | null;
+  /** Me's foot under the record note, as the page draws it (`data-me-foot`) — the hub-exit lab hands it in. */
+  foot?: ReactNode;
 }) {
   const typed = two ? ['pamela labriaga', 'jose de los santos'] : ['pamela labriaga'];
   const guests = typed.map((name, i) => ({ guestId: `p${i + 1}`, name, inviteUrl: `https://setnayan.com/me-lab?invite=lab-${i + 1}` }));
@@ -84,6 +88,7 @@ export function MeStageLab({
             toggle={setGuestScanTracking.bind(null, 'e-lab', 'g-pam', true)}
             sentence="We keep a record of when you open your invitation or scan your code at this wedding — it is how this page knows to welcome you when you first arrive."
           />
+          {foot ? <div data-me-foot="" className="flex flex-wrap items-center justify-center rounded-full bg-cream/90 py-1">{foot}</div> : null}
         </div>
       </div>
     </main>

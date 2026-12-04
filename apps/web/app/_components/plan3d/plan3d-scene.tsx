@@ -219,7 +219,7 @@ function TableMesh({
   // Table-local chair placements — 2 instanced draw calls per table (Wave 2a).
   const chairs = useMemo(
     // Linked serpentines get even chair spacing (uniform across the chain).
-    () => chairPlacements(table.shape, table.capacity, table.linkGroupId != null),
+    () => chairPlacements(table.shape, table.capacity, table.linkGroupId != null, table.serpentineSides ?? 'one'),
     [table.shape, table.capacity, table.linkGroupId],
   );
   return (

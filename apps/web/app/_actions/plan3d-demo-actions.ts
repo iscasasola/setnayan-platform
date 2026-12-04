@@ -265,6 +265,7 @@ export async function loadPlan3DDemoScene(): Promise<Plan3DScene> {
       yPct: pos.y,
       rotationDeg: t.rotation_deg ?? 0,
       linkGroupId: t.link_group_id ?? null,
+      serpentineSides: t.serpentine_sides ?? 'one',
     };
   });
 

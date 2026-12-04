@@ -105,14 +105,11 @@ const FLAGS: FlagSpec[] = [
       // docked row itself — so there is nothing left for the flag to restore.
       // Section labels: "Plans" / "Payments" vs today's strings.
       'lib/budget-build.ts',
-      // The takeover's section headings + the one-scroll layout.
-      'app/dashboard/[eventId]/vendors/_components/services-takeover.tsx',
-      // §5.3's named example — the bench itself.
-      'app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx',
-      // "Your team": the merge, the money tiles, the decision doorways.
-      'app/dashboard/[eventId]/vendors/_components/build-locked.tsx',
-      // "Your plans" — the reframed Compare panel.
-      'app/dashboard/[eventId]/vendors/_components/build-compare.tsx',
+      // (The takeover left this list 3 Dec 2026, PR 2: its section headings and the Build body went with the Build
+      // tab, so it draws the same two bodies at every flag value — the page decides what feeds them.)
+      // §5.3's named example was the bench; owner 3 Dec 2026 retired it. Find's read and My list's link read are
+      // gated where the page starts them.
+      'app/dashboard/[eventId]/vendors/page.tsx',
     ],
     pureCores: [
       // These take the flag as a PARAMETER (`enabled`) and must never read it

@@ -121,4 +121,7 @@ export const MAKER_TOOLS: readonly MakerTool[] = [
      draws (`part-edit-bar-lazy.tsx`) — their own chunk, out of the Maker's first load (it embeds Schedule); warmed here
      so the bar never waits for a download when someone else takes the part. */
   { key: 'maker:part-edit-bar', label: 'Who is editing', load: () => import('@/app/_components/part-edit/part-edit-bar-lazy').then(warmDynamicExports) },
+  /* ✅ The Apply sheet (`apply-pro-sheet-lazy.tsx`, #8712): only an Apply press opens it, so it left the Maker's first
+     load; warmed here so the press never waits for it. */
+  { key: 'maker:apply-sheet', label: 'Apply sheet', load: () => import('../../website/_components/apply-pro-sheet-lazy').then(warmDynamicExports) },
 ];

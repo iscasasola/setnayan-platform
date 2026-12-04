@@ -3,12 +3,14 @@ import { withDisplayNames } from '@/lib/table-auto-name';
 import { readShownTableNames } from '@/lib/table-auto-name.server';
 import { papicCardHref } from '@/lib/papic-home-href';
 import { startAhead } from '@/lib/start-ahead';
+import { logoTileFace, type LogoTileRow } from '@/lib/logo-tile';
 import { readHubViewers } from '@/lib/whos-here.server';
 import { hubViewsEnabled } from '@/lib/whos-here';
 import { HomeWhosHereCard } from './_components/home-cards/home-whos-here-card';
 import { eventEntitlementClient } from '@/lib/event-entitlement-client.server';
 import { readEventPlanHeld } from '@/lib/event-services.server';
 import { eventServicesTodayLine } from '@/lib/event-services';
+import { routes } from '@/lib/routes';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AccessRequestsDoorway } from './_components/access-requests-doorway';
@@ -488,6 +490,15 @@ export default async function EventHomePage({
   // 👀 WHO'S HERE (owner 2026-10-29) — the guests viewing the Event Hub, ONE call (`event_hub_viewers`), started with
   // the rest. The team half needs no read: it is the layout's presence channel.
   const whosHereRead = startAhead(readHubViewers(supabase, eventId));
+  // 🪪 THE LOGO TILE beside the names (owner 3 Dec 2026, "Your logo") — its columns are the render's ONE event row
+  // (`DASHBOARD_ROW_CARRIES`), so it costs no request; a refused read draws no tile, never a wrong logo.
+  const logoTileRead = startAhead(
+    eventRowOnce(supabase, eventId, 'display_name, monogram_custom_svg, monogram_uploaded_svg, role_palette, logo_wanted', () =>
+      supabase.from('events').select('display_name, monogram_custom_svg, monogram_uploaded_svg, role_palette, logo_wanted').eq('event_id', eventId).maybeSingle(),
+    )
+      .then(({ data, error }) => (error || !data ? null : logoTileFace(data as LogoTileRow)))
+      .catch(() => null),
+  );
   // "FOR <NAME>" under the name (owner 22 Oct 2026) — only when this event is for a subject the
   // VIEWER holds (their shop, a loved one; `readForTags` re-reads it under owner = viewer, on the
   // viewer's own client). A refusal is null: no line, never a guessed name.
@@ -576,6 +587,7 @@ export default async function EventHomePage({
   /* 🖼 The header wears the Event Hub's main background (owner 2026-10-07); a
      refused read keeps today's colour, never a broken Home. */
   const homeCover = await homeCoverRead;
+  const logoTile = await logoTileRead;
   const whosHere = await whosHereRead;
   const whosHereCard = <HomeWhosHereCard eventId={eventId} initial={whosHere} hubEnabled={hubViewsEnabled()} />;
   // 🔑 What access asks wait — ONE read (the Today reader's), shared by the Today rows and the doorway below.
@@ -626,9 +638,16 @@ export default async function EventHomePage({
     <HomeFirstScreen
       eventId={eventId}
       cover={homeCover0}
+      /* 🪪 The logo tile — the couple's and their helpers' Home; it opens "Your logo" (download · send to suppliers). */
+      logo={viewerMemberType === 'couple' || viewerMemberType === 'coordinator' ? logoTile : null}
       todayList={{ asks: todayRows.asks, bodies: todayRows.bodies, putOffs: todayPutOffs, todayIso, inviteNames: toInviteNames(guests), done: todayDone }}
       /* ☀ The one Today list — composed by the Today reader, the figure My Home's "N need you" shows. */
       today={eventToday}
+      /* ⭐ YOUR PLAN, the band panel's last fact (owner 3 Dec 2026, "TODAY, PLANNED SIMPLY"): the plan held, from the very
+         read the Event services door already takes (`readEventPlanHeld`, in the one wait) — "Free Event" with none
+         paid. It opens the plan screen (Event services); in the iPhone app that same screen sells through Apple, and
+         where Apple does not sell the plan is said with no door (the screen would only send them back here). */
+      plan={{ held: eventPlanHeld, href: storeShell && !appleFacts ? null : routes.dashboard.eventServices(eventId) }}
       /* ⚙ Event Settings on the name strip — the couple's, who change the event's own facts (owner 2026-10-29). */
       eventSettings={viewerMemberType === 'couple'}
       /* 🪪 …and a helper's (a coordinator or limited helper — every non-host seat is a `coordinator` member): the same ⚙,

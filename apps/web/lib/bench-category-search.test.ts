@@ -39,7 +39,9 @@ const code = (rel: string) =>
     .filter((l) => !/^\s*(\/\/|\*)/.test(l))
     .join('\n');
 
-const BENCH = 'app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx';
+// Owner 3 Dec 2026: retire the old bench — finding more is Find's own grid now (`find-grid.tsx`), read by the page.
+const FIND = 'app/dashboard/[eventId]/vendors/_components/find-grid.tsx';
+const PAGE = 'app/dashboard/[eventId]/vendors/page.tsx';
 const OVERLAY = 'app/dashboard/[eventId]/vendors/_components/category-search-overlay.tsx';
 const ACTION = 'app/dashboard/[eventId]/vendors/_actions/category-search.ts';
 
@@ -140,92 +142,36 @@ test('the group scope really is narrower than the row for the categories named a
    3 · THE WIRING — the bench opens the sheet instead of leaving the page
    ═══════════════════════════════════════════════════════════════════════════ */
 
-test('the rail-end card answers IN PLACE, it does NOT navigate away', () => {
-  const src = code(BENCH);
-  // BOTH rail-end labels ("Find more" / "＋ Add another X") and the empty-state
-  // card go through the same doorway → two call sites.
-  //
-  // ── WHAT CHANGED, AND WHAT DID NOT (owner 2026-09-06) ─────────────────────
-  // The doorway used to be `openSearch` — the full-page sheet. The owner then
-  // ruled: *"we do not want to leave the page."* The sheet never navigated, but
-  // it is `position:fixed; inset:0` and COVERS the bench, which is the same
-  // feeling. So the doorway is now `openMore`, the inline row underneath the
-  // considered carousel, and the sheet moved behind "See all →".
-  //
-  // 🔑 **The invariant this test defends is unchanged and is the STRONGER one:**
-  // neither Find affordance may leave the page. What is asserted below is that
-  // both go through ONE in-place doorway and that the sheet is still reachable —
-  // opt-in, never deleted, because it owns filters and facets the row does not.
-  //
-  // ── AND AGAIN (owner 2026-10-07 · Suppliers PR2) ──────────────────────────
-  // "More to compare" is ALWAYS under the couple's cards in an open category.
-  // There is no doorway left to tap, so there is none to revert to a <Link>:
-  // the list is mounted by the row itself, for every open row that holds no
-  // booking, and the two pre-replan doorways are not drawn on this page at all.
-  // The invariant is the same one, at its strongest: finding more never leaves.
-  assert.equal((src.match(/<MoreToCompare\b/g) ?? []).length, 1, 'the list must be mounted by the row, once');
-  assert.match(
-    src,
-    /\{replan && tileOpen && !rowBooked && !coveredGroup \? \(\s*<MoreToCompare/,
-    'the marketplace list must sit under every OPEN category with no booking — without a tap. ' +
-      'Putting it back behind a button, or a <Link href={t.exploreHref}>, is the owner-reported bug (2026-07-29).',
-  );
-  assert.ok(!/openMore\(/.test(src), 'a tap-to-open doorway is back — the list is always on');
-  // The sheet is opt-in, not gone: exactly one "See all" doorway still opens it.
-  const seeAll = src.match(/openSearch\(t\.tile, t\.label\)/g) ?? [];
-  assert.equal(
-    seeAll.length,
-    1,
-    'the full sheet must stay reachable from "See all" — it carries the filters ' +
-      'and facets the inline row deliberately does not (owner 2026-09-06).',
-  );
-  assert.match(src, /<CategorySearchOverlay/, 'the bench must mount the shipped overlay');
-  assert.match(src, /setSearch\(\{ \.\.\.benchSearchScopeForTile\(tile\), label \}\)/);
-  // The row scopes itself the same way the sheet does — one resolver, two callers.
-  assert.match(src, /const \{ groupId: moreGroupId \} = benchSearchScopeForTile\(tile\);/);
-  assert.match(src, /fetchInlineMoreRow\(\{ eventId, groupId: moreGroupId, tile: moreTile, query: moreQ \}\)/);
+test('finding more answers IN PLACE, it does NOT navigate away', () => {
+  // Owner 2026-07-29 / 2026-09-06: "we do not want to leave the page." Owner 3 Dec 2026 retired the bench; the same
+  // invariant holds for Find: a category and a search are this page's own address, never a jump to /explore.
+  const src = code(FIND);
+  assert.match(src, /router\.replace\(`\$\{pathname\}\?\$\{sp\.toString\(\)\}`, \{ scroll: false \}\)/, 'picking a category must stay on this page');
+  assert.match(src, /sp\.set\('tab', SUPPLIERS_MODE_TAB\.find\)/, 'a picked category must land back on Find');
+  assert.match(src, /<SearchBox[\s\S]{0,200}keep=\{keepWithout\('q'\)\}/, 'the search must keep this page’s address');
+  assert.ok(!/['"`]\/explore|exploreHref|<Link\b/.test(src.replace(/^import .*$/gm, '')), 'Find must not link away to find more — the owner-reported bug (2026-07-29)');
 });
 
-test('the inline row inherits the shared-date sink, it does not invent one', () => {
-  // Constraint 2 of the 2026-09-06 ruling: a row that offers vendors the row
-  // above just ruled out is worse than no row. The classifier is the pure,
-  // unit-tested one, and the window is the SAME instance row 1 was drawn from —
-  // passed down from vendors/page.tsx, never re-resolved in the row's action.
-  const src = code(BENCH);
-  assert.match(src, /classifyInlineMoreRow\(\{/, 'row 2 must classify through lib/inline-more-row');
-  assert.match(src, /window: buildWindow,/, 'row 2 must use the window the page passed down');
-  assert.match(src, /members: teamCalendarMembers,/);
-  assert.doesNotMatch(
-    code('app/dashboard/[eventId]/vendors/_actions/inline-more-row.ts'),
-    /resolveBuildDateWindow/,
-    "the row's action must NOT resolve a second build window — one window, one " +
-      'classifier, two rows (a second copy is free to drift from row 1).',
-  );
-});
-
-test('flag OFF keeps the shipped /explore navigation, byte for byte', () => {
-  const src = code(BENCH);
-  // Two `replan ? null : <Link href={t.exploreHref}…>` forks — on the
-  // one-screen page neither doorway is drawn (the list is always open).
-  const links = src.match(/<Link href=\{t\.exploreHref\}/g) ?? [];
-  assert.equal(links.length, 2, 'both doorways must keep their pre-replan <Link> fallback');
-  // …and each one is the ELSE arm of a `replan` fork, never the only arm.
-  const forks = src.match(/replan \? null : \([\s\S]{0,900}?<Link href=\{t\.exploreHref\}/g) ?? [];
-  assert.equal(forks.length, 2, 'each <Link> must sit behind `replan ? null : <Link…>` — never drawn on the one-screen page');
+test('Find inherits the event’s date window, it does not invent one', () => {
+  // Constraint 2 of the 2026-09-06 ruling, re-pointed (owner 3 Dec 2026): one window, resolved once by the page and
+  // handed to Find's read — a second copy in the read is free to drift from the rest of the page.
+  assert.match(code(PAGE), /readFindGrid\(\{[\s\S]{0,600}resolveProbeWindow\(\{ eventDate, precision: matchPrecision/, 'Find must get its days from the page');
+  const read = code('lib/find-grid.server.ts');
+  assert.doesNotMatch(read, /resolveBuildDateWindow|resolveProbeWindow/, 'Find’s read must NOT resolve a second date window');
 });
 
 test('exploreHref stays on the tile type (other callers / the flag-OFF path)', () => {
   assert.match(code('lib/shortlist-taxonomy.ts'), /exploreHref: string;/);
 });
 
-test('add-and-stay reports back, and the rail repaints from the add itself', () => {
-  // saveVendorToPicks revalidates (`/dashboard/[eventId]` among others). ANY revalidation inside a server action makes
-  // its answer carry a fresh render of the page it was pressed on (Next 15 `pathWasRevalidated`, measured 2026-10-20
-  // in /dev/guests-lab) — this nested route included — so the rail repaints with the add, and the bench no longer
-  // refreshes again when the search closes (that drew the page twice; `lib/a-save-renders-once.test.ts`).
+test('add-and-stay reports back, and the list repaints from the add itself', () => {
+  // saveVendorToPicks revalidates, so its answer carries a fresh render — Find must not refresh a second time
+  // (`lib/a-save-renders-once.test.ts`). Re-pointed from the bench (owner 3 Dec 2026).
   assert.match(code(OVERLAY), /onAdded\?\.\(vendorProfileId\)/);
-  assert.doesNotMatch(code(BENCH), /if \(searchAdded\) router\.refresh\(\);/);
-  assert.match(code(BENCH), /const closeSearch = \(\) => setSearch\(null\);/);
+  const src = code(FIND);
+  const add = src.slice(src.indexOf('const add = (item: FindGridItem) =>'), src.indexOf('const tileLabel = '));
+  assert.ok(add.includes('await saveVendorToPicks(fd)'), 'Find’s add moved');
+  assert.doesNotMatch(add, /router\.refresh\(\)/, 'Find refreshes again after an add — the page draws twice');
 });
 
 test('the empty state does not tell a couple to widen filters they never set', () => {

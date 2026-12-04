@@ -498,7 +498,7 @@ async function paperIntakeIntent(
       refs = [];
     }
     if (refs.length === 0) return { ok: false, error: 'Choose a paper to upload.' };
-    if (refs.length > MAX_FILES_PER_INTAKE) return { ok: false, error: 'Upload up to three papers at a time.' };
+    if (refs.length > MAX_FILES_PER_INTAKE) return { ok: false, error: 'Upload up to four papers at a time.' };
     const res = await intakePapers({
       admin,
       applicationId: draft.applicationId,
@@ -654,6 +654,12 @@ export async function updateDocUploadInline(
   if (!DOC_SLOT_KEYS.has(slotKey)) return { ok: false, error: 'Unknown document.' };
   if (!VENDOR_SLOT_KEYS.has(slotKey)) {
     return { ok: false, error: 'Setnayan verifies this document — no upload needed.' };
+  }
+  // 📄 The papers and the owner's ID go through the ONE upload place (`intent: 'intake'`), never this per-slot path:
+  // only there are they sealed, counted against the ten pages a day and fingerprinted (owner 2 Dec 2026). No screen
+  // posts a paper here any more; a crafted post is refused rather than read for free.
+  if (isReadableSlotKey(slotKey) && String(formData.get('r2_ref') ?? '').trim()) {
+    return { ok: false, error: 'Upload your papers in the one upload place above.' };
   }
 
   const draft = await resolveEditableDraft(auth.supabase, auth.vendorProfileId);

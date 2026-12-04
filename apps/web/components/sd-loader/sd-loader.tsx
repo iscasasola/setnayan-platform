@@ -51,7 +51,7 @@ export type SDLoaderProps = {
   doneLabel?: string;
   /** Small uppercase sublabel under the status line. */
   hint?: string;
-  /** App is light-locked; `dark` exists for couple landing surfaces only. */
+  /** Light by default; `dark` exists for couple landing surfaces only. */
   theme?: 'light' | 'dark';
   /** Transparent cut-out mark. Defaults to the official Setnayan SVG mark. */
   logoSrc?: string;

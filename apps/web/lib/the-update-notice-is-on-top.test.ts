@@ -68,7 +68,8 @@ test('1c · one live region: NoticeLine is the role="status", the wrappers are n
 
 test('1d · flow OR top layer, never both: the lifted branch returns before the flow one', () => {
   const lifted = NOTICE.search(/if \(lift\) \{[\s\S]*?return \([\s\S]*?<StaleTabNoticeLift host=\{lift\.host\} top=\{lift\.top\}>\s*\{notice\}\s*<\/StaleTabNoticeLift>/);
-  const flow = NOTICE.search(/return \(\s*<div data-app-chrome="" data-stale-tab-notice=""[^>]*>\s*\{notice\}/);
+  // Since 3 Dec 2026 the card is the notice's own wrapper (never drawn empty): the place holds `{notice}` directly.
+  const flow = NOTICE.search(/return \(\s*<div\s+data-app-chrome=""\s+data-stale-tab-notice=""[^>]*?className=\{FLOATING_NOTICE_PLACE\}[\s\S]*?>\s*\{notice\}\s*<\/div>/);
   assert.ok(lifted > 0, 'no lifted branch — the notice stays in the flow under a sheet');
   assert.ok(flow > lifted, 'the flow copy is not the fallthrough after the lifted return');
   assert.equal((NOTICE.match(/\{notice\}/g) ?? []).length, 2, 'the notice is placed somewhere else as well');

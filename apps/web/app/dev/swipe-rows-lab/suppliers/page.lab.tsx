@@ -2,10 +2,6 @@
  * /dev/swipe-rows-lab/suppliers — the supplier rows that delete by their swipe (owner 2026-11-03, "SWIPE LEFT TO
  * DELETE ON EVERY LIST ROW"), on fixtures, for the screenshots. Dev only — 404s in production (first statement).
  *
- *   ?part=team     the REAL `BuildLocked` ("Your team") on a model built by the REAL `buildPlanBudgetModel` from two
- *                  fixture candidates in the build (`./fixtures`, unpriced) — each "ready to lock" row is
- *                  `TeamCandidateSwipe`. Needs
- *                  NEXT_PUBLIC_EXPLORE_REPLAN_ENABLED=1 (the flag the page itself reads).
  *   ?part=package  a booked package's Included lines in the REAL `PackageItemSwipe`; the line body mirrors the
  *                  package page's markup (that page draws it inline and reads the database).
  *   ?part=notes    the working folder's own notes in the REAL `WorkingNoteSwipe`; the note body mirrors
@@ -15,11 +11,8 @@
  */
 import { notFound } from 'next/navigation';
 import { BookmarkCheck } from 'lucide-react';
-import { buildPlanBudgetModel } from '@/lib/vendors-plan-budget';
-import { BuildLocked } from '@/app/dashboard/[eventId]/vendors/_components/build-locked';
 import { PackageItemSwipe } from '@/app/dashboard/[eventId]/vendors/packages/[bookingId]/_components/package-item-swipe';
 import { WorkingNoteSwipe } from '@/app/dashboard/[eventId]/vendors/[vendorId]/workspace/_components/working-note-swipe';
-import { LAB_TEAM_ROWS } from './fixtures';
 
 const EVENT = 'S89E-LABSUPPLIER';
 
@@ -40,22 +33,9 @@ const NOTES = [
 
 export default async function SwipeRowsSuppliersLab({ searchParams }: { searchParams: Promise<{ part?: string }> }) {
   if (process.env.NODE_ENV === 'production') notFound();
-  const { part = 'team' } = await searchParams;
+  const { part = 'package' } = await searchParams;
   let body: React.ReactNode = null;
-  if (part === 'team') {
-    const model = buildPlanBudgetModel({
-      vendorRows: LAB_TEAM_ROWS as never,
-      estimatedBudgetCentavos: null,
-      daysUntilWedding: 120,
-      ceremonyType: null,
-      venueSetting: null,
-      buildPicksByGroup: new Map([
-        ['catering', ['v-cater']],
-        ['photography', ['v-photo']],
-      ]),
-    });
-    body = <BuildLocked model={model} eventId={EVENT} />;
-  } else if (part === 'package') {
+  if (part === 'package') {
     body = (
       <section>
         <h2 className="font-mono text-[11px] uppercase tracking-[0.15em] text-ink/55">Included in this booking ({ITEMS.length})</h2>

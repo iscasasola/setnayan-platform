@@ -35,7 +35,6 @@ const DEPOSIT_CARD =
   '../app/dashboard/[eventId]/vendors/[vendorId]/workspace/_components/deposit-reservation.tsx';
 const WORKSPACE = '../app/dashboard/[eventId]/vendors/[vendorId]/workspace/page.tsx';
 const VENDORS_PAGE = '../app/dashboard/[eventId]/vendors/page.tsx';
-const BUILD_LOCKED = '../app/dashboard/[eventId]/vendors/_components/build-locked.tsx';
 const SERVER_READS = './vendor-payment-methods.server.ts';
 const CLIENT_PAGE = '../app/vendor-dashboard/clients/[eventId]/page.tsx';
 const CLIENT_ASK_PANEL = '../app/vendor-dashboard/clients/[eventId]/_components/booking-ask-panel.tsx';
@@ -203,27 +202,21 @@ test('every failed read in the couple’s fetch is "unreadable", never an empty 
 });
 
 test('after Lock, the couple has a next step on the Vendors page', () => {
-  const locked = read(BUILD_LOCKED);
-  assert.match(
-    locked,
-    /<DepositLine\s+step=\{depositStepByVendorId\?\.get\(r\.vendorId\)\}\s+href=\{depositStepHref\(eventId, r\.vendorId\)\}/,
-    'the locked row no longer carries the deposit step',
-  );
-  assert.match(locked, /'Make your first payment'/);
+  // 3 Dec 2026 (PR 2): the locked row's DepositLine left with the Build tab. My list's row says "Pay the reservation
+  // fee" and opens the Pay page, from the SAME pay action the Booked row carries (`teamRows`, one derivation).
+  const team = read('./your-team-rows.ts');
+  assert.match(team, /next: 'make your first payment', action: \{ kind: 'pay', label: 'Pay', href \}/);
+  const list = read('./my-list.ts');
+  assert.match(list, /toPay: 'Pay the reservation fee'/);
+  assert.match(list, /if \(state === 'to_pay' && args\.payHref\) return args\.payHref;/);
   const page = read(VENDORS_PAGE);
-  assert.match(page, /depositStepByVendorId=\{depositStepByVendorId\}/, 'the page never passes it');
+  assert.match(page, /teamRowList\.flatMap\(\(r\) => \(r\.action\?\.kind === 'pay' \? \[\[r\.vendorId, r\.action\.href\]/, 'My list’s Pay is its own derivation');
+  assert.match(page, /depositStep: depositStepByVendorId\.get\(row\.vendor_id\) \?\? null/, 'the page never passes the deposit step');
   assert.match(page, /filter\(\(v\) => v\.status === 'contracted'\)/, 'the deposit ask widened past contracted');
 });
 
-test('the tile says what it measures — build picks NOT yet locked', () => {
-  const locked = read(BUILD_LOCKED);
-  // ⚠ Whitespace-tolerant DELIBERATELY: the tile gained a `note` prop (2026-09-22,
-  // the unpriced count) and prettier split it over four lines, which broke this
-  // assertion while the property it guards was still true. The property is the
-  // LABEL and the FIGURE, not their line breaks.
-  assert.match(locked, /k="Still to book"\s+v=\{pesoFromPhp\(money\.inBuildPhp\)/);
-  assert.doesNotMatch(locked, /k="In build"/, '"In build ₱0" beside a locked supplier is back');
-});
+// The "Still to book" money tile left with the Build tab (3 Dec 2026): My list's set strip states the set's total
+// against the budget instead (`lib/sets.ts` / `my-list.tsx`, held by `lib/sets.test.ts`).
 
 // (The mobile team chip that repeated the tile's "to lock" count was retired
 // 2026-10-01 — nothing floats at the bottom of the phone; see

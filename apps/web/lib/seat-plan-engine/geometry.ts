@@ -58,11 +58,18 @@ export const TABLE_TYPE_CATALOG: ReadonlyArray<{
   { type: 'sweetheart_2', label: 'Sweetheart (2 seats)', defaultCapacity: 2, shapeHint: 'sweetheart' },
   // One quarter-donut wedge, up to 5 seats (≤3 outer · ≤2 inner). Chain + rotate
   // several to build an S / circle / oval (2026-05-09 lock, single-wedge model).
-  { type: 'serpentine', label: 'Serpentine (up to 5 · curved)', defaultCapacity: 5, shapeHint: 'serpentine' },
+  { type: 'serpentine', label: 'Serpentine (curved · grows as you add seats)', defaultCapacity: 5, shapeHint: 'serpentine' },
 ];
 
 export const TABLE_TYPE_LABEL: Record<TableType, string> = Object.fromEntries(
   TABLE_TYPE_CATALOG.map((t) => [t.type, t.label]),
+) as Record<TableType, string>;
+
+/** The shape alone — "Round", "Long banquet" — for a table that is already placed: its own seat count is beside it
+ *  (the stepper, "3/3 seats"), so the type's default "(10 seats)" on a 4-seat table was a second, wrong number
+ *  (walkthrough PR #8695, 3 Dec). The picker's options keep the full label: there it names what a new pick gives. */
+export const TABLE_SHAPE_WORD: Record<TableType, string> = Object.fromEntries(
+  TABLE_TYPE_CATALOG.map((t) => [t.type, t.label.replace(/\s*\(.*\)$/, '')]),
 ) as Record<TableType, string>;
 
 // Real-world footprint WIDTH (metres) of each table type including its ring of
@@ -206,6 +213,8 @@ export type TableGeometry = {
  * style pictures and the 3D room (whose chair box is the same 0.42 m, `lib/seating-3d.ts`) read one chair.
  */
 export const CHAIR_M = { seatW: 0.42, seatD: 0.38, seatR: 0.09, backD: 0.1, backR: 0.05 } as const;
+/** The chair's drawn box, in metres: the seat and its back fit inside it, centred on the chair's spot (`CHAIR_PX`). */
+export const CHAIR_BOX_M = 0.56;
 
 /**
  * 🪑 Which way a chair's back points, in plan degrees (0 = +x, clockwise in the y-down plan), in the table's own
@@ -255,6 +264,34 @@ export function effectiveCapacity(capacity: number, removedSeats: number[] | nul
 }
 
 
+/** 🪑 Which side a serpentine's chairs sit on (`event_tables.serpentine_sides`, owner GO 3 Dec 2026): one side, facing
+ *  the room (the default), or both sides, face to face. */
+export type SerpentineSides = 'one' | 'both';
+
+/** A stored side, read safely: anything but 'both' is one side (the column's default). */
+export function parseSerpentineSides(v: unknown): SerpentineSides {
+  return v === 'both' ? 'both' : 'one';
+}
+
+/** One serpentine piece seats up to 5 on one side (the shipped wedge; the drawing's "5 a piece"). */
+export const SERPENTINE_PIECE_SEATS = 5;
+
+/** Seats one serpentine piece holds: 5 on one side, 6 on both (5 outside + 1 inside; the inside curve is short). */
+export function serpentineSeatsPerPiece(sides: SerpentineSides = 'one'): number {
+  return SERPENTINE_PIECE_SEATS + (sides === 'both' ? 1 : 0);
+}
+
+/**
+ * 🪑 HOW ONE SERPENTINE PIECE'S CHAIRS SPLIT, [outer arc, inner arc] (2 Dec 2026 drawing, DECISION_LOG ruling 5). One
+ * side: all on the outer arc, facing the room, up to 5. Both sides (face to face): one chair on the inside of the curve
+ * once the piece has two, the rest outside, up to 5 + 1. ONE rule for the 2D plan, the print and the 3D room.
+ */
+export function serpentineChairSplit(capacity: number, sides: SerpentineSides = 'one'): [number, number] {
+  const cap = Math.max(1, Math.min(serpentineSeatsPerPiece(sides), Math.round(capacity) || 1));
+  const inner = sides === 'both' && cap >= 2 ? 1 : 0;
+  return [cap - inner, inner];
+}
+
 export function tableGeometry(
   shape: TableShapeHint,
   capacity: number,
@@ -263,6 +300,8 @@ export function tableGeometry(
   // junction (mirrors the 3D lab's serpentineChairs even mode). Standalone
   // tables keep the endpoint+inset spread. No effect on non-serpentine shapes.
   even = false,
+  // 🪑 A serpentine's side(s) (`serpentine_sides`); every other shape ignores it.
+  sides: SerpentineSides = 'one',
 ): TableGeometry {
   const n = Math.max(1, capacity);
 
@@ -304,20 +343,11 @@ export function tableGeometry(
     };
   }
 
-  // Serpentine → ONE quarter-donut wedge (2026-05-09 lock). A curved band with
-  // up to 3 chairs on the convex OUTER arc + up to 2 on the concave INNER arc.
-  // Couples chain + rotate several wedges to build an S / circle / oval. Default
-  // fill is outer-first: 1→1+0 · 2→2+0 · 3→2+1 · 4→3+1 · 5→3+2.
+  // Serpentine → ONE 104° curved piece (2026-05-09 lock), up to 5 chairs. 🪑 2 Dec 2026 drawing, ruling (5): the chairs
+  // sit on ONE side, the convex OUTER arc, facing the room (`serpentineChairSplit`). A serpentine of many pieces is one
+  // table that grows a piece every 5 seats (`lib/seat-plan-engine/sets.ts`).
   if (shape === 'serpentine') {
-    const cap = Math.max(1, Math.min(5, n));
-    const FILL: Record<number, [number, number]> = {
-      1: [1, 0],
-      2: [2, 0],
-      3: [2, 1],
-      4: [3, 1],
-      5: [3, 2],
-    };
-    const [outerN, innerN] = FILL[cap]!;
+    const [outerN, innerN] = serpentineChairSplit(n, sides);
 
     const Ri = 80; // inner (concave) radius
     const Ro = 120; // outer (convex) radius

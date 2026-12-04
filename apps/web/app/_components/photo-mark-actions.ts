@@ -57,12 +57,12 @@ async function getPhotoMark(kind: 'supplier' | 'setnayan', pathPrefix: string): 
     if (facts.spec.hasLogo) {
       const bytes = await shopLogoBytes(facts.logoRef);
       if (bytes) {
-        const { logoCoinPng } = await import('@/lib/photo-mark-server');
-        const png = await logoCoinPng(bytes, facts.logoRef);
+        const { shopLogoMarkPng } = await import('@/lib/photo-mark-server');
+        const png = await shopLogoMarkPng(bytes, facts.logoRef);
         if (png) logoDataUrl = `data:image/png;base64,${png.toString('base64')}`;
       }
     }
-    // A verified shop whose logo cannot be read is still marked verified — with no coin
+    // A verified shop whose logo cannot be read is still marked verified — with no centred logo
     // (the approved page's "Verified, no logo yet" case), never with someone else's.
     const spec: MarkSpec = { ...facts.spec, hasLogo: logoDataUrl !== null };
     return { ok: true, spec, logoDataUrl };

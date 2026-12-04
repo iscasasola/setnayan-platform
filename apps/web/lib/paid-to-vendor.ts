@@ -40,7 +40,18 @@ export type LoggedPayment = {
    * Read it; never re-derive it from the notes string.
    */
   is_deposit_record?: boolean | null;
+  /**
+   * 🚫 THE SUPPLIER SAID IT NEVER ARRIVED (owner 3 Dec 2026, SIMPLEST BUDGET answer 2). A refused row stays in the log
+   * (it is still the hosts' record, and it still means "the log has rows", so the legacy field does not stand in) but
+   * it is not money handed over: it counts ₱0 toward Paid. A row still WAITING for the supplier counts.
+   */
+  payment_refused_at?: string | null;
 };
+
+/** A row the supplier refused is not money handed over. */
+export function paymentCounts(p: Pick<LoggedPayment, 'payment_refused_at'>): boolean {
+  return !p.payment_refused_at;
+}
 
 const centavosOf = (v: number | string | null | undefined): number => {
   if (v === null || v === undefined) return 0;
@@ -58,7 +69,7 @@ export function paidToVendorCentavos(
   legacyDepositPhp: number | string | null | undefined,
 ): number {
   if (payments.length > 0) {
-    return payments.reduce((acc, p) => acc + centavosOf(p.amount_php), 0);
+    return payments.reduce((acc, p) => acc + (paymentCounts(p) ? centavosOf(p.amount_php) : 0), 0);
   }
   return Math.max(0, centavosOf(legacyDepositPhp));
 }

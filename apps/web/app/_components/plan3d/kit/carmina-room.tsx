@@ -49,6 +49,8 @@ export type CarminaTable = {
   shape: ShapeHint;
   capacity: number;
   linked: boolean;
+  /** 🪑 A serpentine's side(s): 'both' adds one chair inside each piece (the 2D plan's rule). */
+  sides?: 'one' | 'both';
   removedSeats: readonly number[];
   /** Seat index → the look of the guest in it (no entry: an empty chair). */
   looks: ReadonlyMap<number, SeatLook>;
@@ -78,7 +80,7 @@ function buildRoom(tables: readonly CarminaTable[], chair: 'gold' | 'wood', figs
   const tg = new THREE.Matrix4(), q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
   tables.forEach((t, ti) => {
     tg.compose(new THREE.Vector3(t.x, 0, t.z), q.setFromAxisAngle(UP, t.yaw), one);
-    const chairs = chairPlacements(t.shape, t.capacity, t.linked);
+    const chairs = chairPlacements(t.shape, t.capacity, t.linked, t.sides ?? 'one');
     const dents: ClothDent[] = [];
     chairs.forEach((c, si) => {
       if (t.removedSeats.includes(si)) return;

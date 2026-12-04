@@ -7,10 +7,10 @@
 # migrations in [ledger] below and asserts the result matches [columns]
 # AND that the same columns are NOT NULL on both sides ([notnull]).
 #
-# ledger: 2058
-# tables: 562
-# columns: 6779
-# notnull: 4077
+# ledger: 2062
+# tables: 563
+# columns: 6785
+# notnull: 4082
 [ledger]
 20260512000000
 20260513000000
@@ -2070,6 +2070,10 @@
 20271374582595
 20271374645024
 20271375469234
+20271376087425
+20271376109018
+20271376322130
+20271376533578
 [columns]
 account_deletion_requests.admin_note
 account_deletion_requests.created_at
@@ -3441,6 +3445,11 @@ event_journey_steps.completed_at
 event_journey_steps.completed_by
 event_journey_steps.event_id
 event_journey_steps.step_key
+event_leave_notes.event_id
+event_leave_notes.left_at
+event_leave_notes.left_thread_ids
+event_leave_notes.note
+event_leave_notes.user_id
 event_manual_vendors.address
 event_manual_vendors.address_latitude
 event_manual_vendors.address_longitude
@@ -3809,6 +3818,7 @@ event_tables.qr_published_at
 event_tables.qr_token
 event_tables.removed_seats
 event_tables.rotation_deg
+event_tables.serpentine_sides
 event_tables.sort_order
 event_tables.table_id
 event_tables.table_kind
@@ -9701,6 +9711,10 @@ event_join_tokens.token
 event_journey_steps.completed_at
 event_journey_steps.event_id
 event_journey_steps.step_key
+event_leave_notes.event_id
+event_leave_notes.left_at
+event_leave_notes.left_thread_ids
+event_leave_notes.user_id
 event_manual_vendors.business_name
 event_manual_vendors.created_at
 event_manual_vendors.event_id
@@ -9924,6 +9938,7 @@ event_tables.public_id
 event_tables.qr_token
 event_tables.removed_seats
 event_tables.rotation_deg
+event_tables.serpentine_sides
 event_tables.sort_order
 event_tables.table_id
 event_tables.table_kind

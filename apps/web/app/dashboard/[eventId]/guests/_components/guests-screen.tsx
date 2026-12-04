@@ -488,7 +488,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
     setSeenViews((s) => (s.has(v) ? s : new Set([...s, v])));
     // ⇅ The shared Show · Group by · Sort rides along — a switch keeps what is shown (lib/guests-filter.ts).
     const at = guestsViewHref(eventId, v, { seat: v === 'seats' ? seatOfMode(seat ?? seatMode) : null });
-    window.history.replaceState(window.history.state, '', hrefWithGuestsFilter(at, filterRef.current));
+    window.history.replaceState(null, '', hrefWithGuestsFilter(at, filterRef.current));
   };
   /** Seats › a mode: the plan's own switch when it is on screen; otherwise open Seats and hand the plan the mode. */
   const chooseSeat = (m: SeatMode) => {
@@ -525,7 +525,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
       if (!url.searchParams.has('settings') && !url.searchParams.has('row')) return;
       url.searchParams.delete('settings');
       url.searchParams.delete('row');
-      window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+      window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
     } catch {
       /* the address keeps its words; the sheet is closed either way */
     }
@@ -661,7 +661,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
       const url = new URL(window.location.href);
       const next = writeGuestsFilter(url.searchParams, filter).toString();
       if (next === url.searchParams.toString()) return;
-      window.history.replaceState(window.history.state, '', `${url.pathname}${next ? `?${next}` : ''}${url.hash}`);
+      window.history.replaceState(null, '', `${url.pathname}${next ? `?${next}` : ''}${url.hash}`);
     } catch {
       /* the address keeps its old words; the screen shows the new filter either way */
     }

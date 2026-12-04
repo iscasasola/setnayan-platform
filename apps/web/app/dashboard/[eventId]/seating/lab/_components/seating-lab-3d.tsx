@@ -557,7 +557,7 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
     if (typeof window !== 'undefined' && new URL(window.location.href).searchParams.has('accents')) {
       const u = new URL(window.location.href);
       u.searchParams.delete('accents');
-      window.history.replaceState(window.history.state, '', u.pathname + u.search);
+      window.history.replaceState(null, '', u.pathname + u.search);
     }
   }, []);
   // "Switch to 2D" — in Guests the 2D plan is the same page (a client switch it listens for); standalone, its address.
@@ -1093,7 +1093,7 @@ export default function SeatingLab3D({ onRoomReady, eventId, inMaker = false, ta
     if (!guideTo(gid)) return;
     guidedFromUrl.current = true;
     url.searchParams.delete('guide');
-    window.history.replaceState(window.history.state, '', url.toString());
+    window.history.replaceState(null, '', url.toString());
   }, [guideTo]);
   /* 🧊 In Guests the seat plan this room is drawn in hands down who holds ITS lock and the thumb row's search
      (`seat-room-link.ts`, drawing § 6): a name Entered on 3D walks that guest to their seat — this room's own Guide me.

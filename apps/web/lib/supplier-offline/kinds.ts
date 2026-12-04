@@ -390,6 +390,23 @@ export function isFinalOutcome(o: Pick<SyncOutcome, 'status'>): boolean {
   return o.status !== 'retry';
 }
 
+/** Said when an item may have been written but its answer was lost: never run twice, so never guessed at. */
+export const COULD_NOT_TELL = 'We couldn’t tell whether this saved. Check it, then make it again if it is missing.';
+
+/**
+ * 🔑 WHAT HAPPENS TO AN ITEM'S CLAIM (`vendor_offline_writes`) once its replay answers (review of #8284, bug 1).
+ *
+ * The claim is the idempotency key: while it stands, a retry of the same item id (a lost reply, a re-sync) gets the
+ * answer kept on it and never runs the shipped action again. So it is freed ONLY for a failed attempt that never
+ * reached the shipped action (`reachedAction` false: a read before it was unreadable) — nothing was written, and the
+ * next pass may run it. Once the shipped action has been reached, the claim stays for good: a real answer is kept as
+ * it is, and a `retry` (it threw, or its answer could not be read) is kept as "couldn't tell" — it may have saved.
+ */
+export function settlementOf(out: SyncOutcome, reachedAction: boolean): { free: true } | { free: false; keep: SyncOutcome } {
+  if (out.status !== 'retry') return { free: false, keep: out };
+  return reachedAction ? { free: false, keep: { status: 'refused', why: COULD_NOT_TELL } } : { free: true };
+}
+
 /** The phone reads the server's answer through this — anything it does not recognise stays queued, never dropped. */
 export function parseSyncReply(raw: unknown): SyncReply | null {
   if (!raw || typeof raw !== 'object') return null;

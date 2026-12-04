@@ -96,7 +96,7 @@ test('every replay is in the scope: the shipped doors, money, gifts and messages
   const start = sync.indexOf('runAsOfflineReplay(');
   const scope = sync.slice(start, sync.indexOf('\n    });', start));
   assert.ok(start > 0 && scope.length > 0, 'the engine has no replay scope');
-  for (const call of ['rowStillAsSeen(ctx, item)', 'moneyAction(ctx, item)', 'clientAdd(ctx, item)', 'messageSend(ctx, item)', 'replayDoor(door, item)']) {
+  for (const call of ['rowStillAsSeen(ctx, item)', 'moneyAction(ctx, item)', 'clientAdd(ctx, item)', 'messageSend(ctx, item)', 'replayDoor(ctx, door, item)']) {
     assert.ok(scope.includes(call), `${call} runs outside the replay scope`);
     assert.equal(sync.split(call).length - 1, 1, `${call} is also called outside the replay scope`);
   }

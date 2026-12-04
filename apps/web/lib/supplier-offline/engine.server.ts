@@ -32,8 +32,10 @@ import {
   SQL_INVALID,
   VERSIONED_ROWS,
   SUPPLIER_OFFLINE_KINDS,
+  COULD_NOT_TELL,
   clashFromSqlAnswer,
   isUuid,
+  settlementOf,
   moneyMoved,
   outcomeFromSqlAnswer,
   parseQueuedItem,
@@ -80,6 +82,13 @@ type Ctx = {
   shop: string;
   duty: VendorDuty;
   branchId: string | null;
+  /** Set the moment a replay hands its item to a shipped action: from then on it may have written (`settlementOf`). */
+  reachedAction: boolean;
+};
+
+/** The replay is about to hand the item to a shipped action — its claim can no longer be freed. */
+const reach = (ctx: Ctx): void => {
+  ctx.reachedAction = true;
 };
 
 const refusal = (op: SupplierOfflineReply['op'], why: string, retry = false) =>
@@ -122,7 +131,7 @@ async function contextFor(shop: string, capability: VendorCapability): Promise<C
     return owner || active ? { why: 'unread', retry: true } : { why: 'You’re no longer on this team, so this wasn’t saved.', retry: false };
   }
   if (!dutyMay(standing.duty, capability)) return { why: `Only ${whoCanOpen(capability)} can do this.`, retry: false };
-  return { supabase, admin, userId: user.id, shop, duty: standing.duty, branchId: standing.branchId };
+  return { supabase, admin, userId: user.id, shop, duty: standing.duty, branchId: standing.branchId, reachedAction: false };
 }
 
 /** Display names for the members a clash names (`users.display_name`). A failed read names nobody — never a guess. */
@@ -282,17 +291,21 @@ async function claimItem(ctx: Ctx, item: SupplierQueuedItem): Promise<'claimed' 
   // Being applied right now — or a pass that died mid-way. Never run twice: say we cannot tell.
   return Date.now() - Date.parse(row.received_at) < IN_FLIGHT_MS
     ? { status: 'retry', why: 'busy' }
-    : { status: 'refused', why: 'We couldn’t tell whether this saved. Check it, then make it again if it is missing.' };
+    : { status: 'refused', why: COULD_NOT_TELL };
 }
 
-async function settleItem(ctx: Ctx, item: SupplierQueuedItem, out: SyncOutcome): Promise<void> {
-  // A retry is not an answer: the claim is let go so the next pass runs it.
-  const q =
-    out.status === 'retry'
-      ? ctx.admin.from('vendor_offline_writes').delete().eq('vendor_profile_id', item.shop).eq('item_id', item.itemId).is('outcome', null)
-      : ctx.admin.from('vendor_offline_writes').update({ outcome: out, settled_at: new Date().toISOString() }).eq('vendor_profile_id', item.shop).eq('item_id', item.itemId);
+/**
+ * Keep the answer on the claim, so every retry of this item id gets it and never a second run (`settlementOf`). Only a
+ * failed attempt that never reached the shipped action lets the claim go; the answer sent back is the one kept.
+ */
+async function settleItem(ctx: Ctx, item: SupplierQueuedItem, out: SyncOutcome): Promise<SyncOutcome> {
+  const s = settlementOf(out, ctx.reachedAction);
+  const q = s.free
+    ? ctx.admin.from('vendor_offline_writes').delete().eq('vendor_profile_id', item.shop).eq('item_id', item.itemId).is('outcome', null)
+    : ctx.admin.from('vendor_offline_writes').update({ outcome: s.keep, settled_at: new Date().toISOString() }).eq('vendor_profile_id', item.shop).eq('item_id', item.itemId);
   const { error } = await q;
   if (error) console.error('[supabase-error] supplier-offline: settle item', error.message);
+  return s.free ? out : s.keep;
 }
 
 /* ── every row is versioned: its own updated_at ────────────────────────────────────────────────────────────────── */
@@ -350,9 +363,10 @@ function fromStay(answer: StayResult | 'navigate'): SyncOutcome {
 
 const DOORS: Readonly<Record<string, Door>> = { ...SUP_CLIENTS, ...SV_MESSAGES };
 
-async function replayDoor(door: string, item: SupplierQueuedItem): Promise<SyncOutcome> {
+async function replayDoor(ctx: Ctx, door: string, item: SupplierQueuedItem): Promise<SyncOutcome> {
   const d = DOORS[door];
   if (!d) return { status: 'refused', why: COULD_NOT_SAVE };
+  reach(ctx);
   try {
     const { url } = await runFor(d.run, formOf(item));
     return fromStay(url === null ? { ok: true } : d.read(url));
@@ -416,9 +430,10 @@ async function moneyAction(ctx: Ctx, item: SupplierQueuedItem): Promise<SyncOutc
   if (moneyMoved(item.kind, item.seen, live)) return { status: 'needs_reconfirm', offline: item.seen ?? null, live };
 
   const fd = formOf(item);
-  if (item.kind === 'payment.ask') return replayDoor('supClients.vendorAskForPayment', item);
+  if (item.kind === 'payment.ask') return replayDoor(ctx, 'supClients.vendorAskForPayment', item);
   if (item.kind === 'payment.confirm') {
     const { confirmVendorPayment } = await import('@/app/vendor-dashboard/messages/[threadId]/pay-confirm-actions');
+    reach(ctx);
     await runFor(confirmVendorPayment, fd);
     // The action returns nothing on a refusal — so the row itself is read back: confirmed, or not.
     const { data, error } = await ctx.admin
@@ -435,6 +450,7 @@ async function moneyAction(ctx: Ctx, item: SupplierQueuedItem): Promise<SyncOutc
       : { status: 'refused', why: 'That payment couldn’t be confirmed. Open it and try again.' };
   }
   const actions = await import('@/app/vendor-dashboard/clients/[eventId]/actions');
+  reach(ctx);
   if (item.kind === 'deposit.ack') {
     const { url } = await runFor(actions.vendorAcknowledgeDeposit, fd);
     const flag = flagOf(url, 'deposit_ack');
@@ -470,6 +486,7 @@ async function clientAdd(ctx: Ctx, item: SupplierQueuedItem): Promise<SyncOutcom
   const fd = formOf(item);
   fd.set('mode', 'add');
   fd.delete('buying'); // offline, nothing is bought: "Buy when online"
+  reach(ctx);
   const state = await saveOwnClient({ status: 'idle' }, fd);
   if (state.status === 'error') {
     return /not enough in your stock/i.test(state.message) ? { status: 'no_gifts_left', asOf: new Date().toISOString() } : { status: 'refused', why: state.message };
@@ -584,8 +601,11 @@ async function messageSend(ctx: Ctx, item: SupplierQueuedItem): Promise<SyncOutc
   const name = typeof item.fields.attachment_name === 'string' ? item.fields.attachment_name : '';
   const stamp = writtenOfflineLine(item.phoneTime);
   const body = typed.trim() ? `${typed}\n\n${stamp}` : ref ? stamp : typed;
+  reach(ctx);
   const res = await sendChatMessageCore(ctx.supabase, { threadId, body, attachmentRef: ref ? { ref, name: name || 'file' } : null });
   if (res.ok) return { status: 'applied' };
+  // These two are known to have written no message: the attempt failed, so its claim may be let go.
+  if (res.code === 'unauthenticated' || res.code === 'insert_failed') ctx.reachedAction = false;
   if (res.code === 'unauthenticated') return { status: 'retry', why: 'signed_out' };
   if (res.code === 'insert_failed') return { status: 'retry', why: 'unread' };
   return { status: 'refused', why: res.message };
@@ -638,14 +658,13 @@ async function syncOne(raw: string): Promise<SupplierOfflineReply> {
       if (rule === 'gift') return clientAdd(ctx, item);
       if (item.kind === 'message.send') return messageSend(ctx, item);
       const door = (SUPPLIER_OFFLINE_KINDS[item.kind] as { door?: string }).door;
-      return door ? replayDoor(door, item) : { status: 'refused', why: COULD_NOT_SAVE };
+      return door ? replayDoor(ctx, door, item) : { status: 'refused', why: COULD_NOT_SAVE };
     });
   } catch (e) {
     console.error('[supplier-offline] replay threw', e instanceof Error ? e.message : e);
     out = { status: 'retry', why: 'unread' };
   }
-  await settleItem(ctx, item, out);
-  return done(out);
+  return done(await settleItem(ctx, item, out));
 }
 
 /* ── the phone's QR key ────────────────────────────────────────────────────────────────────────────────────────── */

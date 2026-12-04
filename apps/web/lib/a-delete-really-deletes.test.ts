@@ -201,35 +201,39 @@ test('the row is read BEFORE the delete, and a refused read never deletes', () =
   );
 });
 
-test('the delete counts its rows — a zero-row delete is success-shaped', () => {
+test('the delete is gated by the reads — a zero-row delete is success-shaped', () => {
   /*
-    PostgREST returns NO ERROR when the filters match nothing. Without
-    `.select()` and a count, a photo id from another wedding would redirect to
-    "Photo deleted. Every copy of it is gone."
+    PostgREST returns NO ERROR when the filters match nothing. So the action reads
+    the row for THIS event first (another wedding's id → not found, never "Photo
+    deleted"), and reads it once more right before the DELETE: a row already gone
+    was removed by a second press and is done (live, Dec 2026: `DB ZERO ROW ·
+    DELETE papic_photos`), so the DELETE is reached only for a row still there.
   */
   const body = read(ACTIONS).slice(read(ACTIONS).indexOf('export async function deletePhotoForever'));
-  assert.match(body, /\.select\(idColumn\)/, 'the delete does not ask for its rows back');
-  assert.match(
-    body,
-    /!deleted \|\| deleted\.length === 0/,
-    'the delete reports success without counting the rows it removed',
-  );
+  const notFound = body.indexOf("redirect(`${home}?error=not_found`)");
+  const reread = body.indexOf('error: stillError');
+  const gone = body.indexOf('if (!still) {');
+  const del = body.indexOf('.delete()');
+  assert.ok(notFound > 0, 'a photo that is not this event\'s is not reported as not found');
+  assert.ok(notFound < reread && reread < gone && gone < del, 'read → not found → re-read → already gone → delete');
+  assert.match(body.slice(reread, gone), /if \(stillError\)[\s\S]*error=delete_failed/, 'a failed re-read must say so, never delete');
+  assert.doesNotMatch(body.slice(gone, del), /\.delete\(\)/);
 });
 
 test('both predicates bind the tenancy — id AND event, on the read and the delete', () => {
   /*
     ⚠ ONE QUERY, TWO PREDICATES: dropping `.eq('event_id', eventId)` alone leaves
     every other assertion here green while letting a host delete a photograph
-    from another wedding. Counted, because the action issues exactly two such
-    queries.
+    from another wedding. Counted, because the action issues exactly three such
+    queries (the read, the re-read before the delete, the delete).
   */
   const body = read(ACTIONS).slice(read(ACTIONS).indexOf('export async function deletePhotoForever'));
   assert.equal(
     (body.match(/\.eq\('event_id', eventId\)/g) ?? []).length,
-    2,
-    'the read or the delete is not bound to this celebration',
+    3,
+    'a read or the delete is not bound to this celebration',
   );
-  assert.equal((body.match(/\.eq\(idColumn, id\)/g) ?? []).length, 2);
+  assert.equal((body.match(/\.eq\(idColumn, id\)/g) ?? []).length, 3);
 });
 
 test('the host must be a couple on this event', () => {

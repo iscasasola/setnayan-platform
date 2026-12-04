@@ -140,9 +140,9 @@ export const SEAT_VEIL = '#FBFAF7';
 /* ── hair and bangs (drawing `HAIRS`, `BANGS`) ─────────────────────────── */
 
 export const SEAT_HAIRS = {
-  w: ['Low bun', 'Sleek low bun', 'High bun', 'Ponytail', 'Long straight', 'Long layers', 'Long waves', 'Wolf cut', 'Bob', 'Braided crown', 'Pixie'],
-  m: ['Short crop', 'Textured crop', 'Side part', 'Undercut fade', 'Slick back', 'Buzz', 'Curly top', 'Waves', 'Man bun'],
-  wc: ['Bob', 'Ponytail', 'Pigtails', 'Long straight', 'Long waves', 'Braided crown'],
+  w: ['Low bun', 'Sleek low bun', 'High bun', 'Ponytail', 'Long straight', 'Long layers', 'Long waves', 'Wolf cut', 'Bob', 'Braided crown', 'Pixie', 'Half-up'],
+  m: ['Short crop', 'Textured crop', 'Side part', 'Undercut fade', 'Slick back', 'Buzz', 'Curly top', 'Waves', 'Man bun', 'Curtain flow', 'Layered curtains', 'French crop', 'Soft lifted fringe'],
+  wc: ['Bob', 'Ponytail', 'Pigtails', 'Long straight', 'Long waves', 'Braided crown', 'Half-up'],
   mc: ['Short crop', 'Side part', 'Buzz', 'Curly top', 'Slick back'],
 } as const;
 export type SeatHairSet = keyof typeof SEAT_HAIRS;
@@ -151,6 +151,22 @@ export type SeatHairSet = keyof typeof SEAT_HAIRS;
 export const SEAT_BANGS: Readonly<Record<'w' | 'm', ReadonlyArray<readonly [string, string | null]>>> = {
   w: [['None', null], ['Curtain bangs', 'curtain'], ['Blunt bangs', 'blunt']],
   m: [['None', null], ['Textured fringe', 'fringe'], ['Curtain fringe', 'curtain']],
+};
+
+/**
+ * The men's modern cuts that carry their own fringe (owner's references, 3 Dec: textured curtain flow, layered curtains,
+ * French crop, soft lifted fringe). Worn with one of these, the bangs pick is "None": the cut's fringe is part of it.
+ */
+export const SEAT_HAIR_OWN_FRINGE: readonly string[] = ['Curtain flow', 'Layered curtains', 'French crop', 'Soft lifted fringe'];
+
+/**
+ * Each role's hair until the guest picks (Philippine wedding guides, Dec 2026): the entourage steps down from the bride —
+ * the bride's low bun under the veil, the ninang's sleek low bun, the bridesmaids' and flower girl's half-up, a guest's
+ * long waves; the groom and ninong a classic side part, the groomsmen a French crop, a man guest the curtain flow.
+ */
+export const SEAT_ROLE_HAIR: Readonly<Record<SeatLookRole, string>> = {
+  bride: 'Low bun', ninang: 'Sleek low bun', bridesmaid: 'Half-up', flowergirl: 'Half-up', guestw: 'Long waves',
+  groom: 'Side part', ninong: 'Side part', groomsman: 'French crop', ringbearer: 'Side part', guestm: 'Curtain flow',
 };
 
 export const hairSetOf = (role: SeatLookRole): SeatHairSet => {
@@ -234,10 +250,29 @@ export function coloursFor(outfit: SeatOutfit, code?: SeatDressCode | null): str
   return theirs.length && outfit.kind !== 'barong' ? theirs : [...outfit.colours];
 }
 
-/** What a guest wears until they pick: the role's first allowed outfit, its first colour, the plain mannequin. */
+/** What a guest wears until they pick: the role's first allowed outfit, its first colour, the plain mannequin, the role's hair. */
 export function defaultSeatLook(role: SeatLookRole, code?: SeatDressCode | null): SeatLook {
   const o = allowedOutfits(role, code)[0]!;
-  return { role, outfit: o.key, colour: coloursFor(o, code)[0]!, skin: null, hair: SEAT_HAIRS[hairSetOf(role)][0], bangs: bangsOf(role)[0]![0], picked: false };
+  return { role, outfit: o.key, colour: startingColour(role, coloursFor(o, code)), skin: null, hair: SEAT_ROLE_HAIR[role], bangs: bangsOf(role)[0]![0], picked: false };
+}
+
+/** The guest roles: the palette a guest picks from at RSVP. */
+const GUEST_ROLES: readonly SeatLookRole[] = ['guestw', 'guestm'];
+
+/** Black cloth: every channel at or under 0x2A (Black `#1D1D1F`, a couple's own `#000000`); Charcoal and Midnight are not. */
+export const isBlackCloth = (hex: string): boolean => {
+  const n = parseInt(hex.slice(1), 16);
+  return HEX.test(hex) && ((n >> 16) & 255) <= 0x2a && ((n >> 8) & 255) <= 0x2a && (n & 255) <= 0x2a;
+};
+
+/**
+ * The colour a figure starts in (owner, 4 Dec 2026: black reads as mourning — "Keep it, not the default"). A guest still
+ * may PICK black, but is never pre-picked in it: their start is the first colour that is not black, unless black is the
+ * only one. Other roles keep the outfit's first colour (a groom whose dress code is black tie still starts in his tuxedo).
+ */
+export function startingColour(role: SeatLookRole, colours: readonly string[]): string {
+  if (!GUEST_ROLES.includes(role)) return colours[0]!;
+  return colours.find((c) => !isBlackCloth(c)) ?? colours[0]!;
 }
 
 /**
@@ -251,10 +286,10 @@ export function sanitizeSeatLook(raw: unknown, role: SeatLookRole, code?: SeatDr
   const outfits = allowedOutfits(role, code);
   const o = outfits.find((x) => x.key === r.outfit) ?? outfits[0]!;
   const colours = coloursFor(o, code);
-  const colour = typeof r.colour === 'string' && colours.includes(r.colour.toUpperCase()) ? r.colour.toUpperCase() : colours[0]!;
+  const colour = typeof r.colour === 'string' && colours.includes(r.colour.toUpperCase()) ? r.colour.toUpperCase() : startingColour(role, colours);
   const hairs: readonly string[] = SEAT_HAIRS[hairSetOf(role)];
   const hair = typeof r.hair === 'string' && hairs.includes(r.hair) ? r.hair : base.hair;
-  const bangs = typeof r.bangs === 'string' && bangsOf(role).some(([n]) => n === r.bangs) ? r.bangs : base.bangs;
+  const bangs = SEAT_HAIR_OWN_FRINGE.includes(hair) ? 'None' : typeof r.bangs === 'string' && bangsOf(role).some(([n]) => n === r.bangs) ? r.bangs : base.bangs;
   return { role, outfit: o.key, colour, skin: gownSkinClean(r.skin), hair, bangs, picked: r.picked === true };
 }
 

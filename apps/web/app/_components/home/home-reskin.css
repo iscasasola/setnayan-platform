@@ -3462,9 +3462,10 @@ html.dark .home-reskin-ov .sn-signin-terra #hr-you-slug-verdict[data-tone='no'] 
 }
 
 /* 🌗 The home's own pills and chips, given their dark pair (dark B2, 2026-10-23 — the seven home-reskin pairs
-   the dark-contrast guard counted). Each was a light fill with a label that turns light in dark. INERT where
-   no screen is on DARK_READY (the signed-out home is always Light — call 4); written so the day the home
-   goes dark, these read. Light is untouched: every rule here needs `html.dark`. */
+   the dark-contrast guard counted). Each was a light fill with a label that turns light in dark. INERT while
+   signed out (the signed-out home is always Light — call 4: `darkApplies` needs a session, whatever `DARK_READY` lists
+   for `/`); signed in, My Home (`/dashboard$`) is on `DARK_READY`, so these read wherever a signed-in person's dark
+   reaches a `.home-reskin` surface. Light is untouched: every rule here needs `html.dark`. */
 html.dark .home-reskin .hr-pw-bar .hr-u {
   background: rgb(var(--color-raised));
 }

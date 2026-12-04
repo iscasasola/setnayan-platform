@@ -615,7 +615,8 @@ test('the raw palette never reaches the attire chain in the couple lab or the gu
   const page = stripComments(
     readFileSync(join(APP, 'dashboard/[eventId]/seating/lab/_components/seating-room.tsx'), 'utf8'),
   );
-  assert.match(page, /resolveAttirePaletteColor\(g\.role, displayPalette, sideAttireColor\(displayPalette, g\.side\)\)/);
+  // The role is the one a stand-in wears (`dressRole`, lib/a-proxy-wears-the-role.test.ts test 5).
+  assert.match(page, /resolveAttirePaletteColor\(dressRole, displayPalette, sideAttireColor\(displayPalette, g\.side\)\)/);
 });
 
 test('resolveDisplayPalette shows what 02 shows, and invents nothing where 02 shows nothing', () => {

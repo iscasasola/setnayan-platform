@@ -90,6 +90,36 @@ export type SeatPlanPlaceInput = {
   signs: ReadonlyArray<{ id: string; label: string }>;
 };
 
+/** One stored table row (a piece of a unit), as the place list reads it. */
+export type SeatPlanPlacePiece = SeatPlanPlaceInput['tables'][number];
+
+/**
+ * 🪑 A JOINED SET OR A SERPENTINE IS ONE ROW (seat plan BUILD-PLAN § 4 row 5 · DECISION_LOG 2026-12-02 rulings 4–6).
+ * The units come from `groupTablesIntoUnits` (pieces in the plan's order); each becomes ONE row: the set's name (its
+ * first piece's, which every piece shows), everyone seated at any piece, and the set's total seats. Its key is the
+ * first piece, so a tap picks the set (the plan lights every piece of it). A joined set reads "3 tables joined", the
+ * words the side panel already uses; a serpentine keeps its shape word (it is one table). The plan still draws each
+ * piece with its own badge (1A · 1B · 1C), where a seat's own piece matters. 🔒 seat-plan-place-units.test.ts
+ */
+export function seatPlanPlaceUnits(
+  units: ReadonlyArray<{ serpentine: boolean; pieces: ReadonlyArray<SeatPlanPlacePiece> }>,
+): SeatPlanPlacePiece[] {
+  return units.flatMap((u) => {
+    const lead = u.pieces[0];
+    if (!lead) return [];
+    if (u.pieces.length === 1) return [lead];
+    return [
+      {
+        id: lead.id,
+        label: lead.label,
+        shape: u.serpentine ? lead.shape : `${formatCount(u.pieces.length)} tables joined`,
+        seated: u.pieces.reduce((n, p) => n + p.seated, 0),
+        seats: u.pieces.reduce((n, p) => n + p.seats, 0),
+      },
+    ];
+  });
+}
+
 /**
  * THE PLACE, AS THE NAVIGATOR LISTS IT: the tables first (each "4/8 seats ·
  * Round"), then the elements that are ON the plan. The stage is always there

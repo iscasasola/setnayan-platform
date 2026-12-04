@@ -41,7 +41,7 @@ export function shopMarkFromRow(row: Row, now: Date = new Date()): ShopMarkFacts
       verified,
       shopName: row.business_name?.trim() || null,
       slug,
-      // The shop's logo circle is verified-only (owner 2026-11-15); the QR goes on every shop with an address.
+      // The shop's logo on the mark is verified-only (owner 2026-11-15; centred and see-through since 2026-12-03); the QR goes on every shop with an address.
       hasLogo: verified && !!logoRef,
       qr: slug ? markQr(slug) : null,
     },
@@ -62,7 +62,7 @@ export async function shopMarkFacts(supabase: SupabaseClient, vendorProfileId: s
   return shopMarkFromRow(data as Row);
 }
 
-/** The logo's bytes for the coin, or null (no logo, a legacy URL, or an unreadable object — the coin is then omitted). */
+/** The logo's bytes for the mark's centred logo, or null (no logo, a legacy URL, or an unreadable object — it is then omitted). */
 export async function shopLogoBytes(logoRef: string | null): Promise<Uint8Array | null> {
   const { parseStoredAsset } = await import('./uploads');
   const parsed = parseStoredAsset(logoRef);

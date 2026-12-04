@@ -34,6 +34,7 @@ const ASKS: Record<string, RegExp> = {
   [`${SEATING} › swapTableOccupants`]: /tablesHoldLockedSeats\(supabase, eventId, \[tableA, tableB\]\)/,
   [`${SEATING} › assignGroup`]: /lockedSeatGuests\(supabase, eventId, guestIds/,
   [`${SEATING} › updateTableType`]: /\.some\(\(a\) => a\.locked\)/,
+  [`${SEATING} › writeUnitSeats`]: /if \('refusedLocked' in resize\) return SEAT_LOCKED_REFUSAL;/,
   [`${SEATING} › deleteTable`]: /tablesHoldLockedSeats\(supabase, eventId, \[tableId\]\)/,
   [`${SEATING} › undoAutoArrange`]: /lockedSeatGuests\(supabase, eventId, seatedGuestIds\)[\s\S]*tablesWithLockedSeats\(supabase, eventId, addedTableIds\)/,
   [`${CARD} › syncCardTable`]: /lockedSeatGuests\(supabase, eventId, \[guestId\]\)/,

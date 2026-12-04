@@ -17,7 +17,7 @@ import {
 import { eventBasketOrdersGranting } from '@/lib/onboarding-order-items';
 import { holdsProPlan } from '@/lib/hub-parts';
 import { fetchV2CustomerCatalog } from '@/lib/v2-catalog';
-import { PLAN_PRICE_CODES, type PlanCoverage } from '@/lib/event-plans';
+import { FREE_EVENT_NAME, PLAN_PRICE_CODES, type PlanCoverage } from '@/lib/event-plans';
 import { PLAN_NAME } from '@/lib/plan-buy-doors';
 import { resolveOrderChargeCentavos } from '@/lib/order-charge-authority';
 import { loadPoolRungs } from '@/lib/papic-pool-rungs';
@@ -223,7 +223,7 @@ export async function readEventServices(eventId: string): Promise<EventServicesF
   return {
     eyebrow,
     plan,
-    planName: plan === null ? null : plan === 'free' ? 'Free' : titleOf(plan),
+    planName: plan === null ? null : plan === 'free' ? FREE_EVENT_NAME : titleOf(plan),
     photosLeft: remaining,
     packs,
     singles,
@@ -244,7 +244,7 @@ export async function readEventPlanHeld(eventId: string): Promise<{ key: HeldPla
       eventSkuActive(ent, eventId, PLAN_PRICE_CODES.ultra),
     ]);
     const key: HeldPlan = ultra ? 'ultra' : holdsProPlan(hub) ? 'pro' : plus ? 'plus' : 'free';
-    return { key, name: key === 'free' ? 'Free' : PLAN_NAME[key] };
+    return { key, name: key === 'free' ? FREE_EVENT_NAME : PLAN_NAME[key] };
   } catch {
     return null;
   }

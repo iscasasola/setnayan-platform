@@ -90,6 +90,8 @@ import type { GownShopCloth, GownShopClothsRead } from '@/lib/gown/cloths';
 import { GownStageButtons } from '@/app/_components/gown-maker/stage-buttons';
 import { GownDesigner } from '@/app/_components/gown-maker/gown-designer';
 import { WayInLab } from './way-in-lab';
+import { GOWN_ROLE_LOOK_ROLES, gownRoleDesign } from '@/lib/gown/role-looks';
+import { SEAT_ROLES } from '@/lib/seat-plan-look';
 import type { GownPoseName } from '@/lib/gown/motion/poses';
 import type { GownMotionKind } from '@/lib/gown/motion/walks';
 import type { GownTurnStyle, GownTwirlStyle } from '@/lib/gown/motion/turn';
@@ -215,6 +217,22 @@ export default function GownMakerLab({ view, scene: sceneIn, guides, body: bodyI
           <figure key={name} data-lab-fabric={name}>
             <GownView vals={v} fine={fine} scene={scene} design={{ ...startingGownConfig(), ...d }} />
             <figcaption className="text-sn-12">{name}</figcaption>
+          </figure>
+        ))}
+      </main>
+    );
+  }
+  if (view === 'roles') {
+    // Role looks: every seat-plan outfit of one role as a Gown Maker design (&fx=bride · ninang · bridesmaid · flowergirl · guestw).
+    const role = GOWN_ROLE_LOOK_ROLES.find((r) => r === fx) ?? 'bride';
+    const v = { ...startingGownBody().vals };
+    return (
+      <main className="grid grid-cols-5 gap-2 p-2" data-lab-view="roles" data-lab-role={role}>
+        {SEAT_ROLES[role].outfits.map((o, i) => (
+          <figure key={o.key} data-lab-outfit={o.key}>
+            {/* Each figure in the next colour its outfit offers, so the sheet shows the role's range. */}
+            <GownView vals={v} fine={fine} scene={scene} design={gownRoleDesign(role, o.key, o.colours[i % o.colours.length])} />
+            <figcaption className="text-sn-12">{SEAT_ROLES[role].name} · {o.name}</figcaption>
           </figure>
         ))}
       </main>

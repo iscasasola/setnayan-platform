@@ -20,7 +20,7 @@
  * 🔒 lib/event-today.test.ts · app/dashboard/[eventId]/event-today-is-focus-shaped.test.ts
  */
 import { formatCount } from '@/lib/format-number';
-import { formatPhpRounded } from '@/lib/php';
+import { formatPhpCompact, formatPhpRounded } from '@/lib/php';
 import { planningTodoHref } from '@/lib/checklist-anchor';
 import { budgetPageHref, schedulePageHref } from '@/lib/pillar-parts';
 import { guestsViewHref } from '@/lib/guests-views';
@@ -514,10 +514,12 @@ export function eventTodayNeedYou(t: Pick<EventToday, 'count' | 'unread'>): numb
 }
 
 /**
- * 🔢 THE MAST'S ONE LINE OF THREE NUMBERS (owner 1 Dec 2026, answers 1 · 2: *"the event card shrinks to a name strip +
- * one line of numbers"* — days left · guests coming · amount to pay; drawing T1 `10 days · 28 coming · ₱698,500 to
- * pay`). Each is a door — days → the Date Finder (the countdown's own door) · coming → Guests, filtered · to pay →
- * Budget — and each is read from the reader Home already ran, never computed here:
+ * 🔢 THE MAST'S THREE NUMBERS (owner 1 Dec 2026, answers 1 · 2: *"the event card shrinks to a name strip + one line of
+ * numbers"* — days left · guests coming · amount to pay). Since 3 Dec 2026 (DECISION_LOG "OWNER — TODAY, PLANNED
+ * SIMPLY", drawing `prototypes/today_planners_2026-12-03/` v7) they are the TOP ROW of the band's one frosted panel of
+ * five facts, and the three the pinned row carries on a phone. Each is a door — days → the Date Finder (the countdown's
+ * own door; a helper's Event Details) · coming → Guests, filtered · to pay → Budget — and each is read from the reader
+ * Home already ran, never computed here:
  *
  *   · days   — `control.countdown` (`homeFacts`), the countdown's own figure and words;
  *   · coming — `control.guests.coming` (`rosterStats().yes`, the Guests summary's own "attending");
@@ -525,32 +527,112 @@ export function eventTodayNeedYou(t: Pick<EventToday, 'count' | 'unread'>): numb
  *
  * A number the viewer may not see (no guest list, a budget not shared) is ABSENT; a read that FAILED says "Couldn't
  * read", never 0 and never ₱0.
+ *
+ * Every fact carries its words three ways, all from the one read: `value` over `label` in the panel ("14" / "days to
+ * go"), `short` on the phone's pinned row ("14 d"), and `figure` + `words` as one line on the desktop's pinned row
+ * ("14 days").
  */
 export type EventTodayNumber = {
-  key: 'days' | 'coming' | 'pay';
+  key: 'days' | 'coming' | 'pay' | 'next' | 'plan';
   figure: string | null;
   words: string;
-  href: string;
+  /** The panel's big line ("14" · "₱1,533,500" · "Hair & makeup · 6:00 AM" · "Couldn’t read"). */
+  value: string;
+  /** The panel's small line under it ("days to go" · "next on the schedule" · "your plan"). */
+  label: string;
+  /** The phone's pinned row ("14 d" · "211" · "₱1.53M"). */
+  short: string;
+  /** The fact's page. null = no door here (the iPhone app where Apple does not sell: the plan has no screen to open). */
+  href: string | null;
   unread?: boolean;
   /** The figure as a number, so it COUNTS to its value through the one engine (owner 2026-10-07, H2 — `Count`). */
   count?: { value: number; format: 'int' | 'peso' };
   /** 🕯 The event whose days are counting down — Day turns plays for it (the countdown's own, motion standard § 9 ⑤). */
   turnFor?: string;
+  /** The glyph in front of the panel's value — the schedule's calendar, the plan's star. */
+  icon?: 'cal' | 'plan';
 };
+
+const UNREAD_VALUE = 'Couldn’t read';
 
 export function eventTodayNumbers(control: HomeControlInput): EventTodayNumber[] {
   const e = control.eventId;
   const c = control.countdown;
   const out: EventTodayNumber[] = [];
   const daysHref = c.door ?? countdownDoor(e);
-  if (!c.hasDate) out.push({ key: 'days', figure: null, words: 'No date yet', href: daysHref });
-  else if (c.days !== null && /^\d/.test(c.value)) out.push({ key: 'days', figure: n(c.days), words: c.days === 1 ? 'day' : 'days', href: daysHref, count: { value: c.days, format: 'int' }, ...(/to go$/.test(c.label) ? { turnFor: e } : {}) });
-  else out.push({ key: 'days', figure: c.value, words: /to go$/.test(c.label) ? '' : c.label, href: daysHref });
+  if (!c.hasDate) {
+    // A helper's door is Event Details (they never pick the date); the couple's is the Date Finder.
+    out.push({ key: 'days', figure: null, words: 'No date yet', value: 'No date yet', label: c.door ? 'event details' : 'find a date', short: 'No date', href: daysHref });
+  } else if (c.days !== null && c.days < 0) {
+    // ✓ After the day: "Done", and the day it was — never a negative count.
+    out.push({ key: 'days', figure: 'Done', words: c.short ?? '', value: 'Done', label: c.short ?? 'the day has passed', short: 'Done', href: daysHref });
+  } else if (c.days !== null && /^\d/.test(c.value)) {
+    out.push({
+      key: 'days',
+      figure: n(c.days),
+      words: c.days === 1 ? 'day' : 'days',
+      value: n(c.days),
+      label: c.label,
+      short: `${n(c.days)} d`,
+      href: daysHref,
+      count: { value: c.days, format: 'int' },
+      ...(/to go$/.test(c.label) ? { turnFor: e } : {}),
+    });
+  } else out.push({ key: 'days', figure: c.value, words: /to go$/.test(c.label) ? '' : c.label, value: c.value, label: c.label, short: c.value, href: daysHref });
   const g = control.guests;
-  if (g === 'unread') out.push({ key: 'coming', figure: null, words: 'Couldn’t read guests', href: `/dashboard/${e}/guests`, unread: true });
-  else if (g) out.push({ key: 'coming', figure: n(g.coming), words: 'coming', href: `/dashboard/${e}/guests?q=coming`, count: { value: g.coming, format: 'int' } });
+  if (g === 'unread') out.push({ key: 'coming', figure: null, words: 'Couldn’t read guests', value: UNREAD_VALUE, label: 'guests', short: UNREAD_VALUE, href: `/dashboard/${e}/guests`, unread: true });
+  else if (g) out.push({ key: 'coming', figure: n(g.coming), words: 'coming', value: n(g.coming), label: 'coming', short: n(g.coming), href: `/dashboard/${e}/guests?q=coming`, count: { value: g.coming, format: 'int' } });
   const b = control.budget;
-  if (b === 'unread') out.push({ key: 'pay', figure: null, words: 'Couldn’t read the budget', href: budgetPageHref(e), unread: true });
-  else if (b) out.push({ key: 'pay', figure: formatPhpRounded(b.owingPhp), words: 'to pay', href: budgetPageHref(e), count: { value: b.owingPhp, format: 'peso' } });
+  if (b === 'unread') out.push({ key: 'pay', figure: null, words: 'Couldn’t read the budget', value: UNREAD_VALUE, label: 'the budget', short: UNREAD_VALUE, href: budgetPageHref(e), unread: true });
+  else if (b) out.push({ key: 'pay', figure: formatPhpRounded(b.owingPhp), words: 'to pay', value: formatPhpRounded(b.owingPhp), label: 'to pay', short: formatPhpCompact(b.owingPhp), href: budgetPageHref(e), count: { value: b.owingPhp, format: 'peso' } });
+  return out;
+}
+
+/** The event's held plan as the ONE reader gives it (`readEventPlanHeld`: "Free Event" · "Event Plus" · …; null = the
+ *  read failed), and the plan screen it opens (null = none here — the iPhone app where Apple does not sell). */
+export type EventTodayPlan = { held: { key: string; name: string } | null; href: string | null };
+
+/**
+ * 📅⭐ THE PANEL'S SECOND ROW (owner 3 Dec 2026, "TODAY, PLANNED SIMPLY"): what is next on the schedule, and your plan.
+ *
+ *   · next — from the chapters Home's schedule read already holds (`readHomeSchedule` → `homeScheduleFrom`, the venue's
+ *     time zone), always true:
+ *       no chapters             → "Start your schedule";
+ *       none keeps a clock yet  → "N chapters need a time";
+ *       one is running now      → "<label> · until <end>" (on the day), labelled "on now";
+ *       one is coming           → "<label> · <time>", labelled "next on the schedule";
+ *       every one has passed    → "How the day ran".
+ *     A viewer the schedule is not read for has no fact; a failed read says "Couldn't read".
+ *   · plan — the held plan's name, "Free Event" with none paid (`FREE_EVENT_NAME`, via the one reader); never a price.
+ *
+ * Both open their planner: the Schedule Planner, the plan screen (Event services).
+ * 🔒 lib/today-glance.test.ts
+ */
+export function eventTodayPlanFacts(control: HomeControlInput, plan?: EventTodayPlan | null): EventTodayNumber[] {
+  const e = control.eventId;
+  const out: EventTodayNumber[] = [];
+  const s = control.schedule;
+  const schedHref = schedulePageHref(e);
+  const sched = (value: string, label: string, figure: string | null, words: string): EventTodayNumber => ({ key: 'next', figure, words, value, label, short: value, href: schedHref, icon: 'cal' });
+  if (s === 'unread') out.push({ ...sched(UNREAD_VALUE, 'the schedule', null, 'Couldn’t read the schedule'), unread: true });
+  else if (s) {
+    const now = s.now[0];
+    const next = s.next[0];
+    if (s.chapters === 0) out.push(sched('Start your schedule', 'schedule', null, 'Start your schedule'));
+    else if ((s.untimed ?? 0) >= s.chapters) {
+      const words = `${n(s.chapters)} ${s.chapters === 1 ? 'chapter needs' : 'chapters need'} a time`;
+      out.push(sched(words, 'schedule', null, words));
+    } else if (now) out.push(sched(now.until ? `${now.k} · until ${now.until}` : now.k, 'on now', 'Now', now.k));
+    else if (next) out.push(sched(next.clock ? `${next.k} · ${next.clock}` : next.k, 'next on the schedule', next.clock ?? null, next.k));
+    else out.push(sched('How the day ran', 'schedule', null, 'How the day ran'));
+  }
+  if (plan) {
+    const name = plan.held?.name ?? null;
+    out.push(
+      name === null
+        ? { key: 'plan', figure: null, words: 'Couldn’t read your plan', value: UNREAD_VALUE, label: 'your plan', short: UNREAD_VALUE, href: plan.href, unread: true, icon: 'plan' }
+        : { key: 'plan', figure: null, words: name, value: name, label: 'your plan', short: name, href: plan.href, icon: 'plan' },
+    );
+  }
   return out;
 }

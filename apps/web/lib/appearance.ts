@@ -55,7 +55,8 @@ export const THEME_COLOR: Record<'light' | 'dark', string> = {
 /**
  * 🚦 THE READY-LIST — route prefixes whose screens have been swept for dark.
  *
- * EMPTY UNTIL B2 (owner call 3, 2026-10-13). The switch itself is HIDDEN while the list is empty
+ * GROWN AREA BY AREA SINCE B2 (owner call 3, 2026-10-13; it began empty, and is long now but not the whole app).
+ * The switch itself is HIDDEN while the list is empty
  * (owner, 2026-10-16: "Hide the Light/Dark switch until the first area is ready for dark mode") —
  * `appearanceSwitchShown` below, so nobody can pick a Dark that changes nothing. Each area PR adds its prefix once every screen
  * under it has been walked in dark ("/dashboard", "/vendor-dashboard", "/admin" …); the last one

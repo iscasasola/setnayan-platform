@@ -564,6 +564,8 @@ export function MakerLabShell({
                 opening={{ source: 'names', layers: [], svg: null, names: 'M&J', anim: null }}
                 motionMark={null}
                 mainColours={['#5B1A22', '#F7F2EC', '#C9A86A', '#FBFAF7', '#7A8B6F']}
+                /* ⬆ `&add=image` — the logo sheet's "Upload your own": Add a layer with Image marked. */
+                add={typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('add') === 'image' ? 'image' : null}
               />
             </LabLogoActions>
           ),

@@ -772,8 +772,6 @@ export default async function HomeLab({
     <div className="mx-auto min-h-screen w-full bg-page px-4 pb-6 pt-3 sm:px-6 sm:pt-6 lg:px-8">
       <HomeFirstScreen
         eventId={E}
-        /* 🖼 `&ground=image|paper` — the Event Hub's main background under the name (`lib/home-cover.ts`); absent = colour. */
-        ground={q.ground === 'image' ? { kind: 'image', src: '/event-types/wedding.webp', ink: 'rgb(var(--color-ink))', scrim: 'rgb(var(--color-page) / 0.6)' } : q.ground === 'paper' ? { kind: 'paper', background: 'rgb(var(--color-raised))', ink: 'rgb(var(--color-ink))' } : null}
         logo={labLogo ? logoTileFace({ display_name: F.name, monogram_custom_svg: labLogo === '1' ? LAB_EVENT_MARK : null, logo_wanted: true }) : null}
         /* ☀ The asks are rows of the ONE list under the card (owner 20 Nov 2026, Event Today, Focus shape):
            (`&level=` retired 2026-11-21 with Limited · Full) · `&tomorrow=1` — a row put off to tomorrow. */
@@ -817,7 +815,8 @@ export default async function HomeLab({
           name: F.name,
           ...(labForWho ? { forWho: labForWho } : {}),
         }}
-        ground={q.photo === '1' ? { kind: 'image', src: '/event-types/wedding.webp', ink: 'rgb(251 250 247)', scrim: 'rgba(20,14,10,.62)' } : null}
+        /* 🖼 `&ground=image|paper` — the Event Hub's main background under the name (`lib/home-cover.ts`); `&photo=1` — main's photo cover; absent = colour. */
+        ground={q.ground === 'image' ? { kind: 'image', src: '/event-types/wedding.webp', ink: 'rgb(var(--color-ink))', scrim: 'rgb(var(--color-page) / 0.6)' } : q.ground === 'paper' ? { kind: 'paper', background: 'rgb(var(--color-raised))', ink: 'rgb(var(--color-ink))' } : q.photo === '1' ? { kind: 'image', src: '/event-types/wedding.webp', ink: 'rgb(251 250 247)', scrim: 'rgba(20,14,10,.62)' } : null}
         next={next}
         control={labControl}
         /* ⭐ The plan fact (3 Dec 2026): `&held=free|plus|pro|ultra|unread` — the held plan as the one reader names it

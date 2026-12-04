@@ -114,7 +114,7 @@ test('🔒 no raw id is stored — the aggregate has no visitor column; the seen
       `SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'site_visit_days' ORDER BY column_name`,
     )
   ).rows.map((r) => r.column_name);
-  assert.deepEqual(cols, ['country', 'day', 'device', 'path', 'signed_in', 'source', 'utm_source', 'views', 'visitors']);
+  assert.deepEqual(cols, ['ad', 'country', 'day', 'device', 'path', 'signed_in', 'source', 'utm_source', 'views', 'visitors']);
   const seen = (await db.query<{ visitor: string }>(`SELECT visitor FROM public.site_visit_seen`)).rows.map((r) => r.visitor);
   assert.ok(seen.length >= 2, 'positive control: today’s visitors are remembered');
   for (const h of seen) {
@@ -222,4 +222,36 @@ test('site_visit_summary returns the sums the Visits tab draws', async () => {
   assert.ok(s.countries.some((x) => x.country === 'US' && x.visitors === 1));
   assert.deepEqual(s.devices.map((x) => x.device).sort(), ['desktop', 'phone']);
   assert.ok(s.first_day <= d);
+});
+
+test('the ad that brought a visitor is counted page by page (migration 20271374749851)', async () => {
+  const withAd = async (path: string, ad: string, key = KEY_A) =>
+    as('service_role', async () => {
+      const r = await db.query<{ ok: boolean }>(`SELECT public.record_site_visit($1, '', '', 'phone', 'PH', false, $2, $3) AS ok`, [path, key, ad]);
+      return r.rows[0]!.ok;
+    });
+  assert.equal(await withAd('/for-suppliers', 'ad-su3ajax5'), true);
+  assert.equal(await withAd('/open-shop', 'ad-su3ajax5'), true);
+  assert.equal(await withAd('/open-shop', 'ad-bdhtrffg', KEY_B), true);
+  const rows = await db.query<{ path: string; ad: string; views: number }>(
+    `SELECT path, ad, views FROM public.site_visit_days WHERE ad <> '' AND day = (NOW() AT TIME ZONE 'Asia/Manila')::date ORDER BY path, ad`,
+  );
+  assert.deepEqual(rows.rows, [
+    { path: '/for-suppliers', ad: 'ad-su3ajax5', views: 1 },
+    { path: '/open-shop', ad: 'ad-bdhtrffg', views: 1 },
+    { path: '/open-shop', ad: 'ad-su3ajax5', views: 1 },
+  ]);
+  // 🔒 the ad word is checked: anything but our own campaign word is refused, never stored.
+  assert.equal(await withAd('/open-shop', 'Ana@gmail.com'), false);
+  assert.equal(await withAd('/open-shop', 'x'.repeat(65)), false);
+  // The old 7-argument shape still counts, under no ad.
+  const before = (await sums()).views;
+  assert.equal(await visit({ path: '/pricing' }), true);
+  assert.equal((await sums()).views, before + 1);
+  // 🔒 not callable by anon / a signed-in user (positive control above: the service role).
+  for (const role of ['anon', 'authenticated'] as const) {
+    await assert.rejects(
+      as(role, () => db.query(`SELECT public.record_site_visit('/', '', '', 'phone', 'PH', false, NULL, 'ad-x')`), role === 'authenticated' ? plainUser : null),
+    );
+  }
 });

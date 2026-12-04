@@ -1166,6 +1166,11 @@ export function SeatingEditor({
   const pinchRef = useRef<{ dist: number; zoom: number; wx: number; wy: number } | null>(null);
   const [detail, setDetail] = useState(true);
   const detailRef = useRef(true);
+  /* 🔍 Is the view at a zoom limit? Kept like `detail`: `applyView` (every zoom — a press, a pinch, the wheel, Fit) sets
+     it only when it CHANGES, so the pill's + and − go grey at the limit and wake again the moment the view leaves it,
+     with no render per frame. Never read off `zoomRef` at render: `applyView` writes the DOM and does not re-render. */
+  const [zoomLimit, setZoomLimit] = useState<{ closest: boolean; farthest: boolean }>({ closest: false, farthest: false });
+  const zoomLimitRef = useRef({ closest: false, farthest: false });
   /* 🪑 The table's real shape and its chairs are drawn from `CHAIRS_AT` (a chair at least `CHAIR_MIN_PX` on screen),
      the names only from `DETAIL_AT` — two flips, each changing rarely. */
   const [chairsOn, setChairsOn] = useState(true);
@@ -4004,11 +4009,9 @@ export function SeatingEditor({
       ? Math.max(0.72, Math.min(zoomMaxRef.current * 0.85, NAME_READABLE_PX / (SEAT_NAME_PX * roundScale)))
       : 0.72; // chairs appear at/above this zoom; pucks below
   const clampZoom = (z: number) => Math.max(ZOOM_MIN, Math.min(zoomMaxRef.current, z));
-  /* 🔍 Is the view at a zoom limit? Read each render — every zoom (a press, a pinch, the wheel, Fit) goes through
-     `applyView`, which re-renders — so the pill's + and − go grey exactly at the limit (`SeatZoomPill`). */
   const ZOOM_EPS = 1e-3;
-  const zoomAtClosest = zoomRef.current >= zoomMaxRef.current - ZOOM_EPS;
-  const zoomAtFarthest = zoomRef.current <= ZOOM_MIN + ZOOM_EPS;
+  const zoomAtClosest = zoomLimit.closest;
+  const zoomAtFarthest = zoomLimit.farthest;
 
   // Apply the world transform straight to the DOM (no per-frame re-render);
   // only flip `detail` state when crossing the level-of-detail threshold.
@@ -4021,6 +4024,12 @@ export function SeatingEditor({
       worldRef.current.style.setProperty('--seat-zoom', String(z));
     }
     viewMemoRef.current[viewKeyRef.current] = { z, p, auto: autoViewRef.current };
+    const closest = z >= zoomMaxRef.current - ZOOM_EPS;
+    const farthest = z <= ZOOM_MIN + ZOOM_EPS;
+    if (closest !== zoomLimitRef.current.closest || farthest !== zoomLimitRef.current.farthest) {
+      zoomLimitRef.current = { closest, farthest };
+      setZoomLimit({ closest, farthest });
+    }
     const nd = z >= DETAIL_AT;
     if (nd !== detailRef.current) {
       detailRef.current = nd;

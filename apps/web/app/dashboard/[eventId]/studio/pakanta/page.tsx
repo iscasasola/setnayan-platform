@@ -1,9 +1,9 @@
 import { redirectUnlessEventKeepsRetired } from '@/lib/retired-products.server';
-import { eventEntitlementClient } from '@/lib/event-entitlement-client.server';
+import { eventEntitlementClient, viewerHostsThisEvent } from '@/lib/event-entitlement-client.server';
 import Link from 'next/link';
 import { studioHubHref } from '@/lib/studio-hub';
 import { ServiceParts } from '../_components/service-parts';
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { ArrowLeft, Music, Heart, Sparkles, CheckCircle2, Clock } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { logQueryError } from '@/lib/supabase/error-detect';
@@ -69,6 +69,8 @@ export default async function PakantaPage({ params }: Props) {
 
   const user = await getCurrentUser();
   if (!user) redirect('/login');
+  // 🚪 A non-host gets the layout's own answer, never a crash (`viewerHostsThisEvent`, lib/event-entitlement-client.server.ts).
+  if (!(await viewerHostsThisEvent(eventId))) notFound();
   // 🪦 RETIRED (owner 2026-11-20) — an event that does not already have it goes to its dashboard.
   await redirectUnlessEventKeepsRetired(eventId, 'PAKANTA');
   const supabase = await createClient();
@@ -107,7 +109,9 @@ export default async function PakantaPage({ params }: Props) {
   // Owned gate (bundle-aware, admin-approved). Drives the three owned-states:
   // not-owned → buy/intake form; owned + in-production/no-song → "in production";
   // owned + 'ready' → delivered preview + "use this song" button.
-  const owned = await eventSkuActive(await eventEntitlementClient(eventId), eventId, 'PAKANTA').catch(() => false);
+  const owned = await eventEntitlementClient(eventId)
+    .then((ent) => eventSkuActive(ent, eventId, 'PAKANTA'))
+    .catch(() => false);
   const songReady = event.pakanta_song_status === 'ready' && !!event.pakanta_song_r2_key;
   const songPreviewUrl =
     owned && songReady

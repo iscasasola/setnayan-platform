@@ -1,10 +1,10 @@
 import { getCurrentUser } from '@/lib/auth';
-import { eventEntitlementClient } from '@/lib/event-entitlement-client.server';
+import { eventEntitlementClient, viewerHostsThisEvent } from '@/lib/event-entitlement-client.server';
 import Link from 'next/link';
 import { studioHubHref } from '@/lib/studio-hub';
 import { isStoreShellRequest } from '@/lib/request-platform';
 import { resolveProfileByEvent, surfaceEnabled } from '@/lib/event-type-profile';
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { after } from 'next/server';
 import { ArrowLeft, Check, Eye, Sparkles, Stamp } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
@@ -89,6 +89,8 @@ export default async function SaveTheDatePage({ params }: Props) {
   const supabase = await createClient();
   const user = await getCurrentUser();
   if (!user) redirect('/login');
+  // 🚪 A non-host gets the layout's own answer, never a crash (`viewerHostsThisEvent`, lib/event-entitlement-client.server.ts).
+  if (!(await viewerHostsThisEvent(eventId))) notFound();
   // Every paid-feature read on this page asks "does THIS EVENT hold it?" (owner
   // 2026-10-02) — the one host-facing resolver, never the visitor's own session.
   const ent = await eventEntitlementClient(eventId);

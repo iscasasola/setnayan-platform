@@ -133,7 +133,9 @@ export async function POST(req: Request, { params }: Params) {
   }
   // 💎 One person's day is Pro, like the view it prints — the REAL gate (a POST never reads the owner's "view as Free"
   // switch, lib/view-as-free-never-changes-a-save.test.ts). A refused Pro read is "not Pro", never a free file.
-  const pro = await eventProPlanActive(await eventEntitlementClient(eventId), eventId).catch(() => false);
+  const pro = await eventEntitlementClient(eventId)
+    .then((ent) => eventProPlanActive(ent, eventId))
+    .catch(() => false);
   if (!pro) return new NextResponse('A schedule for one person is part of Pro.', { status: 402, headers: NO_STORE });
 
   const text = await req.text();

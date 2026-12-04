@@ -1,5 +1,5 @@
-import { eventEntitlementClient } from '@/lib/event-entitlement-client.server';
-import { redirect } from 'next/navigation';
+import { eventEntitlementClient, viewerHostsThisEvent } from '@/lib/event-entitlement-client.server';
+import { notFound, redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { getCurrentUser } from '@/lib/auth';
 import { eventOwnsSku, eventSkuActive } from '@/lib/entitlements';
@@ -76,6 +76,8 @@ export default async function ThankYouVideoPage({
   const { eventId } = await params;
   const user = await getCurrentUser();
   if (!user) redirect(`/login?next=${thankYouVideoHref(eventId)}`);
+  // 🚪 A non-host gets the layout's own answer, never a crash (`viewerHostsThisEvent`, lib/event-entitlement-client.server.ts).
+  if (!(await viewerHostsThisEvent(eventId))) notFound();
 
   const supabase = await createClient();
 

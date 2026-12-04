@@ -1,9 +1,9 @@
 import { redirectUnlessEventKeepsRetired } from '@/lib/retired-products.server';
 import { getCurrentUser } from '@/lib/auth';
-import { eventEntitlementClient } from '@/lib/event-entitlement-client.server';
+import { eventEntitlementClient, viewerHostsThisEvent } from '@/lib/event-entitlement-client.server';
 import Link from 'next/link';
 import { cookies } from 'next/headers';
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -75,6 +75,8 @@ export default async function PatiktokBoothDashboard({
   const supabase = await createClient();
   const user = await getCurrentUser();
   if (!user) redirect('/login');
+  // 🚪 A non-host gets the layout's own answer, never a crash (`viewerHostsThisEvent`, lib/event-entitlement-client.server.ts).
+  if (!(await viewerHostsThisEvent(eventId))) notFound();
   // 🪦 RETIRED (owner 2026-11-20) — an event that does not already have it goes to its dashboard.
   await redirectUnlessEventKeepsRetired(eventId, 'PATIKTOK_COMPILER');
 

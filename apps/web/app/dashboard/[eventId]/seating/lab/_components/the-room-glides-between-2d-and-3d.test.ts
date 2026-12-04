@@ -60,6 +60,9 @@ test('2 · the room rises in four layers', () => {
   // 📐 Owner walk, 4 Dec: the fitted guess landed ~25 % bigger than the plan. The top view is measured off the 2D room box.
   assert.match(LAB, /querySelector\('\[data-seat-room-wall\]'\)/, 'the top view no longer lands on the 2D plan’s room box');
   assert.match(LAB, /if \(g\.dir === 'out'\) g\.to = topPose\(\);/, 'the way back no longer re-aims at the plan as it settles');
+  // 📐 Owner, 4 Dec: "Yes, steeper angle" — the room view rests at the drawing's ~41° overview, so the rise shows.
+  assert.match(LAB, /const ROOM_VIEW_TILT = 0\.72;/, 'the room view is no longer the approved steeper angle');
+  assert.match(LAB, /maxPolarAngle=\{mode === 'build' \? ROOM_VIEW_TILT \+ 0\.2 :/, 'the orbit clamps below the room view');
 });
 
 test('3 · the editor asks for the glide both ways and waits for it to land', () => {

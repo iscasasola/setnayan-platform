@@ -309,12 +309,22 @@ export async function deleteTable(formData: FormData): Promise<SeatLockedRefusal
   // carrying the group's combined name + shared-QR flag). Cleaned identically for
   // BOTH projections since 2D and 3D delete through this one action (owner
   // 2026-07-16 · authoring parity — DELETE cleans link groups consistently).
-  const { data: doomed } = await supabase
+  const { data: doomed, error: doomedErr } = await supabase
     .from('event_tables')
     .select('link_group_id')
     .eq('table_id', tableId)
     .eq('event_id', eventId)
     .maybeSingle();
+  if (doomedErr) throw new Error(`Could not read the table to remove: ${doomedErr.message}`);
+  // 🔁 ALREADY GONE IS DONE (live, Dec 2026: `DB ZERO ROW · DELETE event_tables`). A second tap on Remove, or a table
+  // a join or a shrink already took away, reached this DELETE with no row left, and the zero-row match was filed as a
+  // failed delete. The table is absent either way, so there is nothing to remove and nothing to report. A table this
+  // login CAN see but cannot delete (RLS) still goes through the DELETE below and is still recorded.
+  if (!doomed) {
+    await refreshSeatingLock(supabase, lockIdFrom(formData));
+    revalidatePath(`/dashboard/${eventId}/seating`);
+    return undefined;
+  }
 
   // 🔒 #17: deleting a table takes its seats with it (ON DELETE CASCADE) — a table holding a locked seat stays.
   if (await tablesHoldLockedSeats(supabase, eventId, [tableId])) {

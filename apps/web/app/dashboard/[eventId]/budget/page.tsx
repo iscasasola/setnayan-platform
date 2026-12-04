@@ -25,11 +25,18 @@ import {
 import { CONFIRMED_VENDOR_STATUSES } from '@/lib/events';
 import { COUPLE_ORDERS_HIDE_VENDOR_FILTER } from '@/lib/orders';
 import { ShareBudgetBandToggle } from './_components/share-budget-band-toggle';
-import { BudgetScreen, type SupplierExtras } from './_components/budget-screen';
-import { buildBudgetList, payTargetVendor, pickNextPayment, type NextPayment } from '@/lib/budget-page-view';
-import { isPastDue } from '@/lib/chat-plan-fold';
-import { manilaTodayISO } from '@/lib/event-board';
-import { bookedBudgetBlock } from '@/lib/booked-budget';
+import { BudgetScreen, type DueNextView, type SupplierExtras } from './_components/budget-screen';
+import {
+  buildBudgetList,
+  categoryBars,
+  payTargetVendor,
+  paymentStanding,
+  pickDueNext,
+} from '@/lib/budget-page-view';
+import { resolveAllocationInputs, fetchSavedAllocationPlan } from '@/lib/budget-allocation-data';
+import { buildBudgetLedger, suggestedPlanByBucket } from '@/lib/budget-ledger';
+import { TRIGGER_THRESHOLDS } from '@/lib/setnayan-ai-triggers';
+import { routes } from '@/lib/routes';
 import { costCategoryOptions } from '@/lib/event-costs';
 import { depositStepHref } from '@/lib/deposit-pay-step';
 import { paymentDoor, type PaymentDoor } from '@/lib/accepted-quote-terms';
@@ -39,8 +46,6 @@ import { DeniedState } from '@/app/_components/states/denied-state';
 import { resolveBudgetVisibility } from '@/lib/budget-visibility';
 import { fetchEventViewer } from '@/lib/event-viewer.server';
 import { resolveAreaLevel } from '@/lib/delegate-areas';
-import { pickDuePayments } from '@/lib/budget-page-view';
-import { PaymentsDue, type DueRow } from './_components/payments-due';
 import { remindLandingVendor } from '@/lib/remind-the-hosts';
 import { Spotlight } from '@/app/_components/spotlight';
 import { HOST_PAGE_TOURS, HOST_PAGE_TOURS_AFTER } from '@/lib/host-page-tours';
@@ -112,7 +117,7 @@ export default async function BudgetPage({ params, searchParams }: Props) {
     // an RLS-shaped "you have none" on a page about money would tell a planner
     // her couple has no budget, which is a different and worse lie.
     return (
-      <section className="sn-col max-w-3xl space-y-6">
+      <section className="sn-col max-w-none space-y-6">
         <PageMasthead id="budget-overview" className="scroll-mt-24" title="Budget" />
         <DeniedState
           title="The budget isn't shared with you"
@@ -133,7 +138,7 @@ export default async function BudgetPage({ params, searchParams }: Props) {
   // extra query, so the page's cost profile is unchanged in production.
   const budgetTruth = isBudgetTruthEnabled();
 
-  const [eventRes, snapshot, paidOrdersRes, moneyRead] = await Promise.all([
+  const [eventRes, snapshot, paidOrdersRes, moneyRead, allocInputs, savedPlan] = await Promise.all([
     supabase
       // SEC-2b: public.events_host, not public.events — this select names a column
       // (budget / birth data / Drive folder) that is SELECT-denied to `authenticated`
@@ -161,6 +166,15 @@ export default async function BudgetPage({ params, searchParams }: Props) {
     budgetTruth
       ? resolveEventMoneySettled(supabase, eventId)
       : Promise.resolve<EventMoney | null>(null),
+    // 📊 By category's suggested share (answer 4, the 23 Nov ruling): the SAME inputs the budget export reads, in the
+    // same round trip. A refused read is `null` and By category says it couldn't read — never "no share set".
+    budgetTruth
+      ? resolveAllocationInputs(supabase, eventId).catch((e: unknown) => {
+          console.error('[budget] allocation inputs read refused', e instanceof Error ? e.message : e, { event_id: eventId });
+          return null;
+        })
+      : Promise.resolve(null),
+    budgetTruth ? fetchSavedAllocationPlan(supabase, eventId) : Promise.resolve(new Map<string, number | null>()),
   ]);
 
   // ── A PARTIAL LEDGER IS NOT A LEDGER (B0) ─────────────────────────────────
@@ -305,52 +319,51 @@ export default async function BudgetPage({ params, searchParams }: Props) {
   });
 
   // ── B1 · WHAT THE SUMMARY MAY STATE ───────────────────────────────────────
-  // `moneyRead` non-null with a refused source = the resolver RAN and one of
-  // its three reads failed. Agreed and Paid are sums over all three, so they
-  // are unknown — drawn "—", never a legacy figure and never ₱0. (`moneyRead`
-  // null is the kill-switch: the resolver was not asked at all, and the legacy
-  // arithmetic in `stripMoney` / `liveSummaryMoney` is the figure, as before.)
-  //
-  // B3 · OWED IS A FLOOR, NOT AN UNKNOWN. What the sources that answered still
-  // owe is a true lower bound, and the prototype's failed frame prints it as
-  // "₱994,400+". The rule is the Suppliers block's own (`bookedBudgetBlock`:
-  // every source refused, or a floor of ₱0 → "—", never "₱0+"), so the two
-  // surfaces cannot print different Owed figures for one ledger.
+  // `moneyRead` non-null with a refused source = the resolver RAN and one of its reads failed. Agreed, Paid and Owed are
+  // sums over all three, so they are unknown — "Couldn't read" with Try again (3 Dec, D12), never a legacy figure, never
+  // ₱0 and never "—". (`moneyRead` null is the kill-switch: the legacy arithmetic is the figure, as before.)
   const ledgerRefused = moneyRead !== null && !moneyReadsAllOk(moneyRead);
-  const owedFloor = ledgerRefused && moneyRead ? bookedBudgetBlock(moneyRead, stripMoney.targetPhp).owed : null;
-  const summaryFigures: {
-    agreedPhp: number | null;
-    paidPhp: number | null;
-    owedPhp: number | null;
-    owedAtLeast: boolean;
-  } = ledgerRefused
-    ? { agreedPhp: null, paidPhp: null, owedPhp: owedFloor?.php ?? null, owedAtLeast: owedFloor !== null }
+  const summaryFigures: { agreedPhp: number | null; paidPhp: number | null; owedPhp: number | null } = ledgerRefused
+    ? { agreedPhp: null, paidPhp: null, owedPhp: null }
     : {
         agreedPhp: stripMoney.committedPhp,
         paidPhp: liveSummaryMoney.paid,
         owedPhp: liveSummaryMoney.remaining,
-        owedAtLeast: false,
       };
-  // The ONE "Next" line. From the resolver's own lines — agreed money only —
-  // so it cannot name a payment to a supplier the couple never booked. With
-  // the resolver switched off, the legacy list's first row (what this page
-  // listed under "Next payments" before).
-  const legacyNext = liveSummaryMoney.upcoming[0];
-  const nextPayment: NextPayment | null = ledgerRefused
-    ? null
-    : money
-      ? pickNextPayment(money.lines)
-      : legacyNext
-        ? {
-            amountPhp: legacyNext.remainingPhp,
-            name: legacyNext.vendorName,
-            dueDate: legacyNext.dueDate,
-            vendorId: legacyNext.vendorId,
-            costId: null,
-            // L5 · C9: the one past-due rule (`isPastDue`), on Manila's today.
-            overdue: isPastDue(legacyNext.dueDate, manilaTodayISO()),
-          }
-        : null;
+
+  // ── 📅 DUE NEXT (3 Dec) ────────────────────────────────────────────────────
+  // Every dated payment still owed, earliest first — for the hosts AND the coordinator (it replaced the single Next line,
+  // which showed one payment only). From the resolver's own lines; a refused ledger is `null` (said, never "nothing").
+  const due: DueNextView = money
+    ? {
+        rows: pickDueNext(money.lines),
+        overduePhp: money.due.overduePhp,
+        dueSoonPhp: money.due.dueSoonPhp,
+        windowDays: TRIGGER_THRESHOLDS.paymentDueWindowDays,
+      }
+    : null;
+
+  // ── 📊 BY CATEGORY (23 Nov, built 3 Dec) ───────────────────────────────────
+  // `buildBudgetLedger` is the one per-category reader (the export's); each bar measures agreed against the category's
+  // suggested share (`resolvePlanned`: the hosts' saved figure, else the engine's suggestion from the target).
+  const bars =
+    money && allocInputs
+      ? (() => {
+          const labels = new Map(allocInputs.leaves.map((l) => [l.canonicalService, l.label]));
+          const ledger = buildBudgetLedger({
+            money,
+            savedPlanPhp: savedPlan,
+            suggestedPhp: suggestedPlanByBucket({
+              isWedding: (event?.event_type ?? 'wedding') === 'wedding',
+              budgetPhp: allocInputs.budgetPhp,
+              leaves: allocInputs.leaves,
+              config: allocInputs.config,
+            }),
+            labelFor: (id) => labels.get(id) ?? id,
+          });
+          return categoryBars(ledger.rows, money.lines);
+        })()
+      : null;
 
   // ── B2 · THE ONE LIST ─────────────────────────────────────────────────────
   // Booked suppliers · Bought on Setnayan · Your expenses — every row a reading
@@ -430,6 +443,14 @@ export default async function BudgetPage({ params, searchParams }: Props) {
         paidAt: String(pay.paid_at).slice(0, 10),
         amountPhp: Number(pay.amount_php),
         method: pay.method,
+        // ✅ Confirmed · waiting · refused (answer 2: a refused one is not Paid and says so).
+        standing: paymentStanding({
+          onSetnayan,
+          vendorConfirmedAt: pay.vendor_confirmed_at,
+          paymentRefusedAt: pay.payment_refused_at,
+        }),
+        // 🧾 The receipt document exists for a payment to a supplier on Setnayan (`/receipts/payment/[paymentId]`).
+        receiptHref: onSetnayan ? routes.receipts.payment(pay.payment_id) : null,
       })),
       // Off Setnayan → recorded here. On Setnayan → whatever the read said. A
       // supplier the snapshot does not know at all is never logged blind.
@@ -441,69 +462,64 @@ export default async function BudgetPage({ params, searchParams }: Props) {
     };
   }
 
-  /* 📤 Share (the budget as a PDF) · the spreadsheet · the calendar file — `BudgetFileActions`. Share and the
-     spreadsheet only when the resolver answered: with no `money` the route can only say "try again". */
-  const fileActions = <BudgetFileActions eventId={eventId} fileSlug={budgetFileSlug} moneyAnswered={money !== null} />;
-  /* 💸 PAYMENTS DUE + "REMIND THE HOSTS" (owner 2026-11-21) — for a viewer who is NOT a host and whose seat opens
-     Payments (the booked coordinator: View). From the resolver's own lines; a refused ledger is said (`null`), never
-     "nothing is due". The hosts see the same money in the screen below and pay it there. */
-  const dueFor: DueRow[] | null | 'closed' = budgetAccess.mayEdit
-    ? 'closed'
-    : await (async (): Promise<DueRow[] | null | 'closed'> => {
+  /* ⋯ SHARE AND FILES (answer 6, D7) — Share as PDF with Paper, the spreadsheet, the calendar file and the price-range
+     switch, all behind ⋯ (they stood above the totals and at the page's foot). Share and the spreadsheet only when the
+     resolver answered; the switch is the hosts' alone (locked D1). */
+  const more = (
+    <div className="flex flex-col gap-sn-4" data-budget-more-body="">
+      <BudgetFileActions eventId={eventId} fileSlug={budgetFileSlug} moneyAnswered={money !== null} />
+      {budgetAccess.mayEdit ? (
+        <div data-budget-share-band="">
+          <ShareBudgetBandToggle eventId={eventId} initialShare={event?.share_budget_band === true} />
+        </div>
+      ) : null}
+    </div>
+  );
+  /* 🔔 "REMIND THE HOSTS" (owner 2026-11-21) — for a viewer who is NOT a host and whose seat opens Payments (the booked
+     coordinator: View). Due next carries the button on each supplier's row. */
+  const remind = budgetAccess.mayEdit
+    ? false
+    : await (async (): Promise<boolean> => {
         const viewer = await fetchEventViewer(supabase, eventId, user.id);
-        if (viewer.isCouple || resolveAreaLevel(viewer.delegatePermissions, 'payments') === null) return 'closed';
-        if (ledgerRefused) return null;
-        if (money) return pickDuePayments(money.lines);
-        return nextPayment?.vendorId ? [{ ...nextPayment, vendorId: nextPayment.vendorId }] : [];
+        return !viewer.isCouple && resolveAreaLevel(viewer.delegatePermissions, 'payments') !== null;
       })();
+  const sp = await searchParams;
   return (
-    <section className="sn-col max-w-3xl space-y-6" data-budget-page="">
+    /* The full body, as Guests and Suppliers (3 Dec fault: a 768 px column on any screen). */
+    <section className="sn-col max-w-none space-y-4" data-budget-page="">
       {/* id target for a `#budget-overview` link. scroll-mt keeps the title clear of the top edge on smooth-scroll. */}
-      <PageMasthead id="budget-overview" className="scroll-mt-24" title="Budget" actions={fileActions} />
+      <PageMasthead id="budget-overview" className="scroll-mt-24" title="Budget" />
 
-      {/* B1 + B2 (2026-10-08) · THE BUDGET SCREEN. The summary as rows — Target ·
-       *  Agreed · Paid · Owed two by two, one meter, one "Next" line — then ONE
-       *  list in three groups: Booked suppliers · Bought on Setnayan · Your
-       *  expenses. `BudgetScreen` draws both, because "Pay ›" on the Next line
-       *  opens the same sheet a supplier's row does.
-       *
-       *  It replaced, in order: the setter form, the boxed four-stat tile and
-       *  its pinned bar (B1); the "Suggested budget split" planner, the
-       *  "Category by category" table, the "Costs you pay yourself" form and
-       *  the per-supplier itemization cards (B2). The estimate READERS are
-       *  untouched — the Suppliers page, Explore and the CSV export still ask
-       *  them; only this page stopped drawing them (owner: "not this one").
-       *
-       *  🔒 WRITING money is the couple's alone — locked D1, "budget never
-       *  exceeds view in V1". A delegate who may READ sees the same rows; the
-       *  Target is a figure, not a field, and no sheet offers a verb. */}
-      {dueFor === 'closed' ? null : <PaymentsDue eventId={eventId} rows={dueFor} />}
+      {/* THE SIMPLEST BUDGET (owner 3 Dec 2026, `prototypes/budget_simplest_2026-12-03/`): four totals and the meter,
+       *  then ONE list (Booked suppliers · Bought on Setnayan · Your expenses) or By category, and the right pane that
+       *  rests on Due next. 🔒 WRITING money is the hosts' alone (locked D1): a delegate who may READ sees the same rows,
+       *  the Target is a figure, and no pane offers a verb. */}
       <BudgetScreen
         eventId={eventId}
         canEdit={budgetAccess.mayEdit}
+        remind={remind}
         summary={{
           targetPhp: stripMoney.targetPhp,
           agreedPhp: summaryFigures.agreedPhp,
           paidPhp: summaryFigures.paidPhp,
           owedPhp: summaryFigures.owedPhp,
-          owedAtLeast: summaryFigures.owedAtLeast,
+          overpaidPhp: money?.overpaid ?? 0,
           partial: ledgerRefused,
           // 🔌 A refused target read is not "no target" (reads-are-honest, 2026-11-02 audit #44).
           targetUnread: eventData === null && Boolean(eventRes.error),
-          next: nextPayment,
         }}
+        due={due}
+        bars={bars}
         list={list}
-        /* 🔗 `?pay=<line_item_id>` (Home's Budget widget): the Pay sheet of that payment's supplier, open on arrival. */
+        more={more}
+        /* 🔗 `?pay=<line_item_id>` (Home's Budget widget): that payment's supplier, open on arrival. */
         initialPayVendorId={
-          payTargetVendor(moneyRead?.lines ?? [], (await searchParams)?.pay, list.suppliers) ??
-          /* 💸 a coordinator's "Remind the hosts" notice lands a HOST on that supplier's Pay sheet (2026-11-21) */
+          payTargetVendor(moneyRead?.lines ?? [], sp?.pay, list.suppliers) ??
+          /* 💸 a coordinator's "Remind the hosts" notice lands a HOST on that supplier (2026-11-21) */
           (budgetAccess.mayEdit
-            ? remindLandingVendor((await searchParams)?.remind, new Set((list.suppliers ?? []).map((r) => r.vendorId)))
+            ? remindLandingVendor(sp?.remind, new Set((list.suppliers ?? []).map((r) => r.vendorId)))
             : null)
         }
-        // Where the event has suppliers, a supplier's row opens the Pay sheet their Booked › Team row opens — one
-        // plan, one door (owner 2026-10-29). It is what this page drew inside Booked; moving home did not change it.
-        supplierOpens={profile.marketplaceEnabled === true ? 'plan' : 'ledger'}
         supplierExtras={supplierExtras}
         categories={costCategories}
         targetNote={
@@ -515,18 +531,6 @@ export default async function BudgetPage({ params, searchParams }: Props) {
           />
         }
       />
-
-      {/* Share-my-budget (the couple's opt-in that shows a supplier a ROUNDED
-          range for their own category). B2 unmounted it until plan row B4's ⋯
-          menu exists, which left the switch — and `setShareBudgetBand` — with
-          no door at all (ugat-both-ends: component-no-mount). Kept reachable
-          here, at the foot, until that menu takes it. The couple's alone, as
-          the Target is (locked D1). */}
-      {budgetAccess.mayEdit ? (
-        <div className="mt-8" data-budget-share-band="">
-          <ShareBudgetBandToggle eventId={eventId} initialShare={event?.share_budget_band === true} />
-        </div>
-      ) : null}
 
       {/* 🔦 First visit only — the spotlight (owner 2026-10-22, journey_fixes_later Host 4), after the journey. */}
       <Spotlight tourKey={HOST_PAGE_TOURS.budget} after={HOST_PAGE_TOURS_AFTER} replay="page" />

@@ -566,8 +566,9 @@ const organizationJsonLd = {
   sameAs: orgSameAs(),
 };
 
-// Light-locked 2026-06-04 (owner: "just always keep it light theme"). One
-// theme-color matching the always-light app surface — Warm Alabaster #FBFBFA
+// Set when the app was light-locked, 2026-06-04 (owner: "just always keep it light theme"); dark has since come to the
+// `DARK_READY` screens (lib/appearance.ts), but the URL bar still has this one
+// theme-color matching the light app surface — Warm Alabaster #FBFBFA
 // (== `--m-paper` / `bg-cream`, and now == the PWA manifest) so iOS Safari +
 // Android Chrome tint the URL bar to the page with no seam. No
 // `prefers-color-scheme: dark` variant, so a device in OS dark mode no longer
@@ -657,8 +658,8 @@ export default async function RootLayout({
         {/*
           FOUC-safe theme bootstrap — Appearance = Light · Dark (2026-10-13).
           Runs synchronously before first paint: `.dark` only for a signed-in
-          person who chose it, on an app screen on the ready-list (empty today,
-          so everyone paints light); otherwise it strips any stale `.dark`.
+          person who chose it, on an app screen on the ready-list (`DARK_READY`, the
+          areas swept so far; any other screen paints light); otherwise it strips any stale `.dark`.
           See _components/theme-bootstrap-script.ts and lib/appearance.ts.
         */}
         <script dangerouslySetInnerHTML={{ __html: themeBootstrapScript }} />

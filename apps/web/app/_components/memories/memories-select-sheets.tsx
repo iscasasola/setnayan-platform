@@ -312,15 +312,21 @@ export function BulkDeleteSheet({
   stays,
   title = (n: number) => `Delete ${photosWord(n)} forever?`,
   line = (n: number) => `Every copy of ${n === 1 ? 'this photo' : `these ${formatCount(n)} photos`} goes. This cannot be undone.`,
+  confirm = 'Continue',
   pending,
   onContinue,
   onKeep,
 }: {
   count: number;
-  /** "2 stay: 1 Event Hub file, 1 from Lumière Studio." — null when every picked photo goes. */
-  stays: string | null;
+  /**
+   * "2 stay: 1 Event Hub file, 1 from Lumière Studio." — null (or none) when every picked photo goes. A list draws one
+   * line each (the Portfolio's "1 is in the … files. It stays." · "2 are from your event albums. …").
+   */
+  stays: string | readonly string[] | null;
   title?: (n: number) => string;
   line?: (n: number) => string;
+  /** The red button's word — the only press that deletes. */
+  confirm?: string;
   pending: boolean;
   onContinue: () => void;
   onKeep: () => void;
@@ -334,13 +340,19 @@ export function BulkDeleteSheet({
             {title(count)}
           </h2>
           <p className="pt-1 text-sn-base text-ink/80">{line(count)}</p>
-          {stays ? (
+          {typeof stays === 'string' ? (
             <p className="pt-1.5 text-sn-md text-ink/60" data-select-stays="">
               {stays}
             </p>
+          ) : stays && stays.length > 0 ? (
+            <ul className="grid list-disc gap-1 pl-4 pt-1.5 text-sn-md text-ink/60" data-select-stays="">
+              {stays.map((s) => (
+                <li key={s}>{s}</li>
+              ))}
+            </ul>
           ) : null}
           <div className="flex gap-2 pt-4">
-            <ActionButton tone="danger" main icon={Trash2} label={pending ? 'Deleting…' : 'Continue'} disabled={pending} onClick={onContinue} className="flex-1" data-select-delete-continue="" />
+            <ActionButton tone="danger" main icon={Trash2} label={pending ? 'Deleting…' : confirm} disabled={pending} onClick={onContinue} className="flex-1" data-select-delete-continue="" />
             <ActionButton tone="neutral" icon={X} label="Keep them" disabled={pending} onClick={onKeep} className="flex-1" />
           </div>
         </div>

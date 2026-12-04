@@ -71,7 +71,8 @@ test('1 · a thrown guest read is said on Today — on "coming", pointing at Gue
   assert.equal(pickHomeNext({ ...UNREAD, papicReady: true, aiOffer: true }).kind, 'unread');
   const html = draw(true);
   const coming = slice(html, 'data-home-card-number="coming"', ['</a>']);
-  assert.match(coming, /Couldn’t read guests/, 'the "coming" number does not say the guest read failed');
+  // (3 Dec 2026: the panel says it as its fact — "Couldn’t read" over "guests".)
+  assert.match(words(coming), /Couldn’t read\s+guests/, 'the "coming" number does not say the guest read failed');
   assert.match(html, /<a class="hc-ecard-num" data-home-card-number="coming"[^>]*href="\/dashboard\/e1\/guests"/, 'the failed "coming" does not open Guests');
   assert.doesNotMatch(words(html), /You are on track|Nothing is waiting|Nothing waits on you|Nothing needs you|done for today/i, 'a failed read read as success');
 });
@@ -94,7 +95,7 @@ test('2 · the Guests widget says it could not load — one face, with Reload, n
 
 test('3 · a failed money read is said, not hidden and not ₱0', () => {
   // On Today: "to pay" says so.
-  assert.match(slice(draw(true), 'data-home-card-number="pay"', ['</a>']), /Couldn’t read the budget/, '"to pay" hides a failed money read');
+  assert.match(words(slice(draw(true), 'data-home-card-number="pay"', ['</a>'])), /Couldn’t read\s+the budget/, '"to pay" hides a failed money read');
   assert.equal(count(draw(false, READ, { control: fixtureControl('e1', { budget: null }) }), 'data-home-card-number="pay"'), 0, 'a budget not shared still shows "to pay"');
   const html = board(true);
   const budget = slice(html, 'data-home-card-key="budget"', ['data-home-card-key="guests"']);

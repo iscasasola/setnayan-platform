@@ -34,12 +34,26 @@ export function layerHolder(state: unknown): unknown {
  * What a layer does to the history when it opens (pure): push its own entry when none is marked; take over an entry
  * another layer marked (the screen it replaced); nothing when the entry is already its own (React's dev double-effect).
  */
-export function layerOpens(state: unknown, id: string): { push: Record<string, unknown> } | { replace: Record<string, unknown> } | null {
+export function layerOpens(
+  state: unknown,
+  id: string,
+  over = false,
+): { push: Record<string, unknown> } | { replace: Record<string, unknown> } | null {
   const st = (state ?? {}) as Record<string, unknown>;
   const held = st[MARK];
   if (!held) return { push: { ...st, [MARK]: id } };
-  if (held !== id) return { replace: { ...st, [MARK]: id } };
+  // ✋ A layer opened OVER another (select mode inside a risen screen) stacks its own entry: taking the screen's over
+  // would let one Back close both.
+  if (held !== id) return over ? { push: { ...st, [MARK]: id } } : { replace: { ...st, [MARK]: id } };
   return null;
+}
+
+/**
+ * Whether a `popstate` closes this layer (pure): not when the entry it landed on is still this layer's own — then the
+ * Back closed a layer stacked over it (`over`), and this one stays up.
+ */
+export function layerPopCloses(state: unknown, id: string): boolean {
+  return layerHolder(state) !== id;
 }
 
 /** Whether a layer's clean-up may step back through the entry on top: only while that layer still holds it (pure). */
@@ -136,7 +150,7 @@ function closeStep(id: string): boolean {
 
 let nextLayer = 0;
 
-export function useBackCloses(open: boolean, onClose: () => void): () => void {
+export function useBackCloses(open: boolean, onClose: () => void, { over = false }: { over?: boolean } = {}): () => void {
   /* 🪪 RW-146 (re-walk 14 Nov 2026): each layer marks the entry with ITS OWN id. A screen that is swapped for another
      (a Maker's loading screen → the loaded one) hands the entry over: the new layer finds it marked and claims it, so
      the old layer's deferred clean-up sees it is no longer the holder and does NOT step back — which used to close the
@@ -154,12 +168,13 @@ export function useBackCloses(open: boolean, onClose: () => void): () => void {
     const st = window.history.state as Record<string, unknown> | null;
     /* React's dev double-effect must not stack two entries for one opening. */
     // An entry another layer marked (the screen this one replaced) is taken over, so that layer's clean-up leaves it be.
-    const step = layerOpens(st, id.current);
+    const step = layerOpens(st, id.current, over);
     if (step && 'push' in step) window.history.pushState(step.push, '');
     else if (step) window.history.replaceState(step.replace, '');
     pushed.current = true;
     const onPop = () => {
       if (!pushed.current) return;
+      if (!layerPopCloses(window.history.state, id.current)) return;
       pushed.current = false;
       closeRef.current();
     };
@@ -175,7 +190,7 @@ export function useBackCloses(open: boolean, onClose: () => void): () => void {
         closeStep(id.current);
       }, 0);
     };
-  }, [open]);
+  }, [open, over]);
 
   /* 🧹 UNMOUNTED WITHOUT BEING CLOSED — the photo it showed went away under it ("Not me" took the tag off and the list
      redrew), so nobody stepped back through our entry. Take it off now, or the guest's next Back would do nothing.

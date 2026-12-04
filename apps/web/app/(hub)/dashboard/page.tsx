@@ -1,4 +1,6 @@
 import { getSwitcherData } from '@/app/_components/account-switcher/get-switcher-data';
+import { LEFT_EVENT_PARAM } from '@/lib/leave-event';
+import { LeftEventLine } from '@/app/dashboard/(launcher)/_components/left-event-line';
 import { ownsAShop } from '@/lib/account-bar';
 import { resolveHomeSeg } from '@/lib/home-segments';
 import { readHomeHandle } from '@/lib/home-profile.server';
@@ -130,6 +132,7 @@ export default async function HomePage({
           request_declined: one('request_declined'),
           inviter_muted: one('inviter_muted'),
           request_error: one('request_error'),
+          left_event: one(LEFT_EVENT_PARAM),
         }}
         initial={{ show: parseYoursShow(one('show')), sort: parseYoursSort(one('sort')), q: one('q') ?? '' }}
       />
@@ -194,7 +197,7 @@ async function UnihomeHome({
   userId: string;
   email: string;
   switcher: SwitcherData | null;
-  sp: { hub?: string; request_declined?: string; inviter_muted?: string; request_error?: string };
+  sp: { hub?: string; request_declined?: string; inviter_muted?: string; request_error?: string; left_event?: string };
   initial: { show: ReturnType<typeof parseYoursShow>; sort: ReturnType<typeof parseYoursSort>; q: string };
 }) {
   const supabase = await createClient();
@@ -468,6 +471,8 @@ async function UnihomeHome({
         initial={initial}
         incoming={
           <>
+            {/* 🚪 "You left <event>." — once, after "Leave this event" on the Event Hub's Me (owner 3 Dec 2026). */}
+            <LeftEventLine userId={userId} eventId={sp.left_event} />
             <IncomingRequests
               flash={sp.request_error === '1' ? 'error' : sp.inviter_muted === '1' ? 'muted' : sp.request_declined === '1' ? 'declined' : null}
             />

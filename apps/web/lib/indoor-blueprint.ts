@@ -56,6 +56,26 @@ export function wayfindingShapeFor(type: TableType): WayfindingShape {
   return 'circle';
 }
 
+/**
+ * 🪑 WHICH TABLES WEAR THEIR NAME ON THE GUEST'S MAP (seat plan BUILD-PLAN § 4 row 5). Every piece of a joined set or a
+ * serpentine shows the set's name (the guest's page never holds the link itself), so one name is drawn ONCE: on the
+ * guest's own piece when it is one of them, else the first piece in the plan's order. A name only one table holds is
+ * drawn as always. 🔒 seat-plan-place-units.test.ts
+ */
+export function wayfindingNamedIds(
+  tables: ReadonlyArray<{ table_id: string; table_label: string }>,
+  targetTableId: string | null,
+): Set<string> {
+  const byName = new Map<string, string>();
+  const target = tables.find((t) => t.table_id === targetTableId);
+  if (target) byName.set(target.table_label.trim(), target.table_id);
+  for (const t of tables) {
+    const name = t.table_label.trim();
+    if (!byName.has(name)) byName.set(name, t.table_id);
+  }
+  return new Set(byName.values());
+}
+
 /** Default grid position when a table's x/y is unset — copy of editor's defaultGrid(). */
 export function wayfindingDefaultGrid(
   index: number,

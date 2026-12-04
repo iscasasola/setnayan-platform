@@ -73,7 +73,7 @@
  * centavos column and is converted on the way in.
  */
 
-import { paidToVendorCentavos } from './paid-to-vendor';
+import { paidToVendorCentavos, paymentCounts } from './paid-to-vendor';
 import { withBookedByPayment } from './booked-by-payment';
 import { mergeBookingMoney, readBookingMoney } from './event-vendor-money';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -1025,7 +1025,10 @@ export function computeEventMoney(inputs: MoneyInputs): EventMoney {
     //   The rule itself lives in `lib/paid-to-vendor.ts` (DEPOSIT-TRUTH) so the
     //   workspace, the vendor summary and the admin dispute queue ask the same
     //   question this does instead of re-deriving it.
-    const paymentsC = myPayments.reduce((acc, p) => acc + toCentavos(p.amount_php), 0);
+    // 🚫 A payment the supplier refused (`payment_refused_at`) is not money handed over (owner 3 Dec 2026, SIMPLEST
+    //    BUDGET answer 2). It stays in the log, so the legacy field still does not stand in; it counts ₱0.
+    const countedPayments = myPayments.filter(paymentCounts);
+    const paymentsC = countedPayments.reduce((acc, p) => acc + toCentavos(p.amount_php), 0);
     const depositC = toCentavos(v.deposit_paid_php);
     const vendorPaidC = paidToVendorCentavos(myPayments, v.deposit_paid_php);
     if (myPayments.length > 0 && depositC > paymentsC) {
@@ -1377,7 +1380,7 @@ export function computeEventMoney(inputs: MoneyInputs): EventMoney {
       if (l.source === 'vendor_line_item') byLineItemId.set(l.sourceRef, l);
     }
     let pool = 0;
-    for (const p of myPayments) {
+    for (const p of countedPayments) {
       const c = toCentavos(p.amount_php);
       if (c === 0) continue;
       const target = p.line_item_id ? byLineItemId.get(p.line_item_id) : undefined;

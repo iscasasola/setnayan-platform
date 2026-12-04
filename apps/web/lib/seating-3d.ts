@@ -39,6 +39,7 @@ import {
   canvasPxToPctM,
   contentBoundsM,
   squareSideCounts,
+  serpentineChairSplit,
   type PoseM,
 } from './seating';
 // RE-EXPORTS (verdict § 3): the shared projection API, surfaced from the 3D
@@ -87,9 +88,64 @@ export type Lab3DTable = {
   yPct: number;
   rotationDeg: number;
   linkGroupId: string | null;
+  /** 🪑 A serpentine's side(s) — 'both' adds one chair inside each piece (`event_tables.serpentine_sides`). Optional:
+   *  absent reads one side. */
+  serpentineSides?: 'one' | 'both';
   /** 🪑 Host-marked VIP table (owner 2026-11-02) — drawn with a small VIP mark. Optional: render-only literals omit it. */
   vip?: boolean;
 };
+
+/** 🪑 One table of the guests' published venue scene (`public_venue_scene`, `id` = the table's public id), plus the
+ *  serpentine's side(s) the page joins in (`withSerpentineSides`). */
+export type VenueSceneTable = {
+  id: string;
+  type: string;
+  capacity: number;
+  xPct: number;
+  yPct: number;
+  rotationDeg: number;
+  removedSeats: number[];
+  linkGroupId?: string | null;
+  serpentineSides?: 'one' | 'both';
+};
+
+/**
+ * 🪑 THE GUESTS' 3D VENUE WEARS THE SERPENTINE'S SIDE (seat plan BUILD-PLAN § 4 row 5 · owner GO 3 Dec, "chairs on both
+ * sides"). The published scene predates `event_tables.serpentine_sides`; the page and the live refresh join it in from
+ * the event's own rows (by public id) — ONLY on serpentine pieces, and only that one field, so a guest reads exactly
+ * what they read before plus the side. A row it cannot match keeps one side (the shipped look). Pure.
+ * 🔒 seat-plan-place-units.test.ts
+ */
+export function joinSerpentineSides<S extends { tables?: ReadonlyArray<VenueSceneTable> | null }>(
+  scene: S,
+  rows: ReadonlyArray<{ public_id: string | null; serpentine_sides: unknown }>,
+): S {
+  if (!scene.tables || scene.tables.length === 0) return scene;
+  const both = new Set(rows.filter((r) => r.public_id && r.serpentine_sides === 'both').map((r) => r.public_id as string));
+  return {
+    ...scene,
+    tables: scene.tables.map((t) =>
+      shapeHintFor(t.type) === 'serpentine' ? { ...t, serpentineSides: both.has(t.id) ? 'both' : 'one' } : t,
+    ),
+  };
+}
+
+/** A published scene table → the shared 3D table the room draws (the couple's room reads the same `Lab3DTable`). */
+export function venueSceneTable(t: VenueSceneTable): Lab3DTable {
+  return {
+    id: t.id,
+    label: '',
+    type: t.type,
+    shape: shapeHintFor(t.type),
+    capacity: t.capacity,
+    removedSeats: t.removedSeats ?? [],
+    xPct: t.xPct,
+    yPct: t.yPct,
+    rotationDeg: t.rotationDeg,
+    linkGroupId: t.linkGroupId ?? null,
+    serpentineSides: t.serpentineSides === 'both' ? 'both' : 'one',
+  };
+}
 
 export type Lab3DFloor = {
   /** metres; null when the couple never set a venue size (free board). */
@@ -626,8 +682,8 @@ export function serpentineChainSnapWorld(
   return best;
 }
 
-// Outer-first fill (mirrors the 2D lock): 1→1+0 · 2→2+0 · 3→2+1 · 4→3+1 · 5→3+2.
-const SERP_FILL: Record<number, [number, number]> = { 1: [1, 0], 2: [2, 0], 3: [2, 1], 4: [3, 1], 5: [3, 2] };
+// 🪑 The chairs' split over the two arcs is the 2D plan's own rule (`serpentineChairSplit`, one side, 2 Dec 2026
+// drawing) — read, never copied, so the 3D room seats a serpentine exactly as the plan and the print draw it.
 
 /**
  * Serpentine chair centres (recentred, table-local) + per-chair facing. Outer
@@ -635,9 +691,8 @@ const SERP_FILL: Record<number, [number, number]> = { 1: [1, 0], 2: [2, 0], 3: [
  * away from it (outward onto the band). Seat order = outer L→R, then inner L→R,
  * matching the 2D seat_number map. Replaces the old round-ring approximation.
  */
-export function serpentineChairs(capacity: number, even = false): SerpSeat[] {
-  const cap = Math.max(1, Math.min(5, Math.round(capacity)));
-  const [outerN, innerN] = SERP_FILL[cap]!;
+export function serpentineChairs(capacity: number, even = false, sides: 'one' | 'both' = 'one'): SerpSeat[] {
+  const [outerN, innerN] = serpentineChairSplit(capacity, sides);
   const { centre } = serpentineBand();
   const along = (count: number, r: number, inset: number, outward: boolean): SerpSeat[] => {
     const half = SERP_SWEEP / 2 - inset;
@@ -714,7 +769,7 @@ export function tableDims(shape: ShapeHint, capacity: number): { w: number; d: n
  * The return is a structural SUPERSET of the old Vec2[] — position consumers
  * keep destructuring `{ x, z }` untouched.
  */
-export function chairLocalPositions(shape: ShapeHint, capacity: number, even = false): SeatPose[] {
+export function chairLocalPositions(shape: ShapeHint, capacity: number, even = false, sides: 'one' | 'both' = 'one'): SeatPose[] {
   const out: SeatPose[] = [];
   // Serpentine rides its own curved arcs (outer + inner), not a full ring.
   // SerpSeat.faceY is the CHAIR yaw (backrest heading) InstancedChairs composes
@@ -722,7 +777,7 @@ export function chairLocalPositions(shape: ShapeHint, capacity: number, even = f
   // contract) so approachPoint lands behind the chair, never on the band.
   // `even` → the linked-chain uniform spacing (see serpentineChairs).
   if (shape === 'serpentine') {
-    return serpentineChairs(capacity, even).map((c) => ({
+    return serpentineChairs(capacity, even, sides).map((c) => ({
       x: c.x,
       z: c.z,
       faceY: wrapAngle(c.faceY + Math.PI),
@@ -819,7 +874,7 @@ export function worldSeatPose(
   const base = pctToWorld(table.xPct, table.yPct, room);
   // Linked serpentine → even chair spacing (so a walked-in guest sits exactly
   // where the evenly-spaced chair renders — the two must agree).
-  const locals = chairLocalPositions(table.shape, table.capacity, table.linkGroupId != null);
+  const locals = chairLocalPositions(table.shape, table.capacity, table.linkGroupId != null, table.serpentineSides ?? 'one');
   const local = locals[Math.max(0, Math.min(locals.length - 1, seatNumber))] ?? { x: 0, z: 0, faceY: 0 };
   const rot = rotateLocal(local, table.rotationDeg);
   return {

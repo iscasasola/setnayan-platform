@@ -82,9 +82,9 @@ const COPY: Record<FramePreviews, Copy> = {
   },
   'shop-logo': {
     hd: ['Frame your logo', 'Drag to move · pinch to zoom · double-tap to reset'],
-    cap: 'This picture is also the coin in your verified mark. The logo itself carries no mark.',
+    cap: 'Once you’re verified, this logo sits see-through in the middle of your photos. The logo itself carries no mark.',
     info: [
-      'The circle is your shop everywhere: the shop header, the chip on every card, and the coin in the Setnayan Verified mark on your photos.',
+      'The circle is your shop everywhere: the shop header, the chip on every card, and the see-through logo on your photos.',
     ],
   },
 };

@@ -1001,10 +1001,21 @@ export function ScheduleDay({
 
       <div className={viewingAs ? 'hidden' : 'lg:flex lg:items-start lg:gap-6'}>
         <div className="min-w-0 flex-1 space-y-8">
-          {rails.length === 0 ? (
+          {rails.length === 0 && !ch ? (
             <NoDateYet canEdit={canEdit} onAdd={() => openAdd(null, 14 * 60)} />
           ) : null}
-          {rails.map(({ dateKey, rows }) => {
+          {/* 📭 AN EVENT WITH NO CHAPTERS (Simplest Schedule frame 8, follow-ups 3 Dec 2026): the fact and one main action —
+              no sample rows, no hint text. Nothing to open, so the list takes the middle too; the thumb pill steps aside
+              so the screen has ONE Add a chapter. */}
+          {ch && ch.chapters.length === 0 ? (
+            <ChaptersEmpty
+              canEdit={canEdit}
+              onAdd={() => ch.add()}
+              templates={templates}
+              onTemplate={(id) => write([], () => loadScheduleTemplate(toFormData({ event_id: eventId, template_id: id })))}
+            />
+          ) : null}
+          {(ch && ch.chapters.length === 0 ? [] : rails).map(({ dateKey, rows }) => {
             // The hour grid below is drawn only without chapters; this alias keeps its (now unused) chapter doors typed.
             const railChapters: typeof ch = ch;
             /* 📋 SLICE 8 — where chapters are drawn, the day is a LIST of content-sized chapter rows (the prototype's
@@ -1518,7 +1529,7 @@ export function ScheduleDay({
           label={ch ? 'Add a chapter' : 'Add a moment'}
           data={ch ? 'chapter' : 'moment'}
           view="event-day"
-          hidden={selected !== null || Boolean(ch?.openId)}
+          hidden={selected !== null || Boolean(ch?.openId) || ch?.chapters.length === 0}
           inlineOnDesktop={Boolean(ch)}
           onPress={() => openAdd(lastDateKey, topLevel.length > 0 ? snapMinutes(lastEnd, 15) : 14 * 60)}
         />
@@ -1647,6 +1658,46 @@ function NoDateYet({ canEdit, onAdd }: { canEdit: boolean; onAdd: () => void }) 
         <ActionButton tone="brand" main icon={Plus} label="Add the first moment" onClick={onAdd} className="mt-3" />
       ) : null}
     </div>
+  );
+}
+
+/**
+ * 📭 No chapters yet (frame 8): it says so and gives ONE main action, Add a chapter; the shipped day templates are a
+ * dropdown beside it (a template loads into an empty schedule only). A person who cannot edit reads the fact alone.
+ */
+function ChaptersEmpty({
+  canEdit,
+  onAdd,
+  templates,
+  onTemplate,
+}: {
+  canEdit: boolean;
+  onAdd: () => void;
+  templates: DayTemplate[];
+  onTemplate: (id: string) => void;
+}) {
+  return (
+    <section data-chapters-empty="" aria-labelledby="chapters-empty-h" className="pt-6">
+      <h2 id="chapters-empty-h" className="text-sn-2xl font-semibold text-ink">
+        No chapters yet
+      </h2>
+      {canEdit ? (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <ActionButton tone="brand" main icon={Plus} label="Add a chapter" onClick={onAdd} data-chapters-empty-add="" />
+          {templates.length > 0 ? (
+            <PickMenu
+              label="Start from a template"
+              value=""
+              buttonText="Start from a template"
+              options={templates.map((t) => ({ key: t.id, label: t.label, trail: { text: `${formatCount(t.count)} moments`, tone: 'muted' as const } }))}
+              onPick={onTemplate}
+              dataAttr="data-chapters-empty-template"
+              dim
+            />
+          ) : null}
+        </div>
+      ) : null}
+    </section>
   );
 }
 

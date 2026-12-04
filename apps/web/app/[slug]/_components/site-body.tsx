@@ -578,6 +578,10 @@ type SiteBodyProps = {
    *  (`held-pass-line.tsx`, owner bug 2026-10-19). Drawn under the cover on the host's / a signed-in stranger's page;
    *  the guest tree draws it in Me (page.tsx). Null for everyone else. */
   heldPassSlot?: React.ReactNode;
+  /** 🚪 "Leave this event" (owner 3 Dec 2026) — the third pill at the foot of Me, after "Sign out of this invitation".
+   *  page.tsx draws it only for a signed-in member holding this seat who is not a host, before the day
+   *  (`leaveIsOffered`). Null for everyone else. */
+  leaveSlot?: React.ReactNode;
   /** 🚪 A SIGNED-IN guest on this list (their account holds this seat): their first name, for "Not [name]? Switch
    *  account" under the cover's button (owner 2026-11-03, `NotYouSwitch account`). Null for everyone else. */
   switchAccountName?: string | null;
@@ -694,6 +698,7 @@ export async function SiteBody({
   makerWayBack = null,
   ownerCapability = null,
   heldPassSlot = null,
+  leaveSlot = null,
   switchAccountName = null,
   hostOwnGuestId = null,
   hostOwnRsvp = null,
@@ -4312,6 +4317,13 @@ export async function SiteBody({
               {signOut}
             </div>
           )}
+          {/* 🚪 "Leave this event" sits after the foot, OUTSIDE it: the opt-out and the sign-out above render for every
+              guest, unconditionally (a-guest-can-decline-the-scan-trail); only this pill is conditional. */}
+          {tabs.on || !leaveSlot ? null : (
+            <div className={plan.fullBleed ? `${PAGE_COLUMN} mt-6 text-center` : 'mt-6 text-center'} data-guest-leave="">
+              {leaveSlot}
+            </div>
+          )}
         </article>
         </HubPageHold>
         {/* 👤 ME, ON A TABBED PAGE (owner 2026-09-30: *"Me = the Digital
@@ -4388,10 +4400,11 @@ export async function SiteBody({
             {meReplyCard ? (
               <MeReply ask={greetingAskOf(meReplyCard)!} landed={Boolean(rsvpFlash && rsvpFlash.tone !== 'error')} kit={artKit ? <KitSlot kit={artKit} slot="reply" /> : null} />
             ) : null}
-            {scanTrail || signOut ? (
+            {scanTrail || signOut || leaveSlot ? (
               <div data-me-foot="">
                 {scanTrail}
                 {signOut}
+                {leaveSlot}
               </div>
             ) : null}
           </div>

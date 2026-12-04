@@ -1,3 +1,5 @@
+import { LogoDetailsRow } from '../_components/logo-door';
+import { logoTileFace, type LogoTileRow } from '@/lib/logo-tile';
 import { getCurrentUser } from '@/lib/auth';
 import { eventEntitlementClient } from '@/lib/event-entitlement-client.server';
 import { OneCodeUnderGetIn } from '@/app/dashboard/[eventId]/studio/papic/_components/one-code';
@@ -165,7 +167,9 @@ export default async function EventDetailsPage({
         'setnayan_ai_active, planning_mode, rsvp_ask_config, love_story, dress_code_config, special_message, ' +
         'std_film_ceremony_name, std_film_venue_name, venue_name, ' +
         // 🗂 The onboarding's last answers, each in its own column (owner 2026-10-02).
-        'papic_on, gifts_on, logo_wanted, cover_photo_wanted',
+        'papic_on, gifts_on, logo_wanted, cover_photo_wanted, ' +
+        // 🪪 The logo row's thumbnail ("Your logo", 3 Dec 2026) — the logo guests see.
+        'monogram_custom_svg, monogram_uploaded_svg',
     )
     .eq('event_id', eventId)
     .maybeSingle();
@@ -619,7 +623,17 @@ export default async function EventDetailsPage({
               tool={maker ? `${base}/launch?open=main-background` : null}
               waiting={waiting('landing_page_hero_image_url')}
             />
-            <Row row="logo" label="Logo / monogram" value={str('monogram_text')} tool={maker ? `${base}/launch?tool=logo` : null} />
+            {/* 🪪 The row opens "Your logo" (download · send to suppliers — owner 3 Dec 2026, drawing v2); the studio is one tap
+                further, the sheet's Change your logo. */}
+            <div data-record-row="logo" data-opens-tool="">
+              <LogoDetailsRow
+                eventId={eventId}
+                face={logoTileFace(e as LogoTileRow)}
+                label="Logo / monogram"
+                notSet={<span className="font-normal text-ink/40">{NOT_SET_YET}</span>}
+                tool={maker ? `${base}/launch?tool=logo` : null}
+              />
+            </div>
             <Row
               row="music"
               fact="music"

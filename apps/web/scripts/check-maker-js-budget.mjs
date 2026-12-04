@@ -59,7 +59,11 @@ export const MAKER_FIRST_LOAD_MEASURED_KB = 481.5;
 // sort sheet) each first read 507.6 KB and were trimmed back to 507.5 KB alone — together they read ~507.6. The Maker
 // draws the guest list (`seating/_components/seat-list.tsx` → `GuestsScreen`), so its fold state and the ≡ round ship
 // in the Maker's first load; the sheet itself already loads by next/dynamic on the first tap.
-export const MAX_MAKER_FIRST_LOAD_GZIP = 508 * 1024;
+// RAISED 2026-12-04 508 → 508.5 KB (owner, verbatim, answering "Raise the Maker limit to 508.5 KB, or have me trim
+// 0.2 KB?": "Raise to 508.5 KB"; DECISION_LOG row by the controller). Measured in CI: main 6a40ffaf = 508.2 KB — no one
+// PR crossed it: #8721, #8718, #8719, #8726 and #8727 each read 507.7–508.0 KB on their own base and passed, and together
+// they landed 0.2 KB over, so every PR after them failed "bundle size check" on main's own weight.
+export const MAX_MAKER_FIRST_LOAD_GZIP = 508.5 * 1024;
 
 /** The manifest entries a cold open of `route` loads: its page and every layout/loading above it. */
 export function firstLoadEntries(pages, route) {

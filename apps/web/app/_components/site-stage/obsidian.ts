@@ -1,7 +1,7 @@
 /*
   ── THE OBSIDIAN STAGE, MEASURED ───────────────────────────────────────────
-  🚨 The app is LIGHT-LOCKED. Every Tailwind theme token resolves to its LIGHT
-  value on this dark island and fails silently: `text-ink` is 1.27:1 here and
+  🚨 Theme tokens follow the page (light unless `html.dark`). Every Tailwind theme token resolves to its LIGHT
+  value on this dark island (the stage is not under `html.dark`) and fails silently: `text-ink` is 1.27:1 here and
   `text-mulberry` is 3.81:1. So the stage paints from literals, exactly the way
   `studio/papic/_components/papic-stage.tsx` does, with the ratios written down:
 

@@ -45,6 +45,19 @@ export function thumbRoomPx(m: { cssBottom: number; hostBottom: number; rowTop: 
   return Math.ceil(covered) + THUMB_ROOM_BREATH;
 }
 
+/**
+ * ⬆ A ROW IN THE TOP HALF IS NOT AT THE FOOT (owner 3 Dec 2026, Guests › List on a 1280 desk: `--sn-thumb-room` read
+ * ~947 px and the page foot grew a huge empty gap). From 1024 that screen draws its search and Show & sort in its
+ * PINNED top row (`thumbOnTop`), and the pinned block is `position: fixed`. A fixed element's computed `bottom` is
+ * never `auto` (it is the used value), so `fixedHost` took the top bar for a bottom-anchored host and counted the whole
+ * screen under it as "covered". A row only needs room when it floats at the foot: its middle is in the lower half of
+ * the viewport (a phone's row stands on the dock, a desk's on the page's foot; both are far below the middle).
+ */
+export function floatsAtTheFoot(m: { rowTop: number; rowHeight: number; viewportH: number }): boolean {
+  if (!Number.isFinite(m.viewportH) || m.viewportH <= 0) return true; // no viewport to judge by: keep the old reading
+  return m.rowTop + m.rowHeight / 2 > m.viewportH / 2;
+}
+
 const rooms = new Map<object, number>();
 
 function publish(): void {
@@ -74,6 +87,7 @@ export function measureThumbRoom(row: HTMLElement): number {
   if (!host || host.getAttribute('data-on') === 'false') return 0;
   const r = row.getBoundingClientRect();
   if (r.height <= 0 || r.width <= 0) return 0;
+  if (!floatsAtTheFoot({ rowTop: r.top, rowHeight: r.height, viewportH: window.innerHeight })) return 0;
   return thumbRoomPx({
     cssBottom: parseFloat(getComputedStyle(host).bottom),
     hostBottom: host.getBoundingClientRect().bottom,

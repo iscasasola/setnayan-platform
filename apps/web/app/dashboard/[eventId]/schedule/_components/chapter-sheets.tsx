@@ -188,7 +188,9 @@ export function NewChapterSheet({
         <h3 id={headingId} className="sr-only">
           New chapter
         </h3>
-        <FormRows width="short">
+        {/* 📏 The list's one pill width is WIDE: a whole date ("September 30, 2026") reads in full, never "December 18, …"
+            (Schedule follow-ups, owner 3 Dec 2026; measured at 390 and 1280). */}
+        <FormRows width="wide">
           {typing > 0 ? (
             <TypedRow
               name="What"

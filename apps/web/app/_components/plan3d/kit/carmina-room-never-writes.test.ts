@@ -41,6 +41,10 @@ test('the Carmina pieces import no action, no database client and take no lock',
 test('its one network read is a GET of the baked figures', () => {
   const fetches = FILES.flatMap(([f, src]) => [...src.matchAll(/fetch\(([^)]*)\)/g)].map((m) => [f, m[1]!.trim()] as const));
   assert.deepEqual(fetches, [['lib/seat-plan-carmina/figs.ts', 'CARMINA_FIGS_URL']], 'a new request, or a request with a method or body');
+  /* the hair set (3 Dec): three static pictures, read as images (a GET), nothing sent */
+  const images = FILES.flatMap(([f, src]) => [...src.matchAll(/\.src = (\w+)/g)].map((m) => [f, m[1]!] as const));
+  assert.deepEqual(images, [['lib/seat-plan-carmina/materials.ts', 'src']], 'a new image read');
+  assert.match(FILES.find(([f]) => f.endsWith('materials.ts'))![1], /Promise\.all\(\[img\(url\.a\), img\(url\.b\), img\(url\.w\)\]\)/, 'the hair set reads only its own three pictures');
 });
 
 test('nothing in it answers a press', () => {

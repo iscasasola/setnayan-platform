@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { CircleDashed, ImagePlus, Lock, Plus, Type } from 'lucide-react';
+import { Check, CircleDashed, ImagePlus, Lock, Plus, Type, X } from 'lucide-react';
+import { ActionButton } from '@/components/action-button';
+import { useBackCloses } from '@/lib/use-back-closes';
 import type { LogoLayer } from '@/lib/logo-layers';
 import { LOGO_LAYER_KIND_LABEL, layerShapes } from '@/lib/logo-layers-edit';
 import { cardDropIndex, LOGO_CARD_H_PX, LOGO_CARD_HALF_PX } from '@/lib/logo-maker-layout';
@@ -267,8 +269,22 @@ const ADD_ICON: Record<LogoAddKind, ReactNode> = {
 /**
  * ＋ ADD A LAYER (L2) — drawn IN the tools panel, under the carousel (nothing opens over the workspace): one row per
  * kind, the kind's icon, its name and its one line, as the prototype's sheet lists them: Text · Image · Frame · Ornament.
+ *
+ * ⬆ `marked` (owner 3 Dec 2026, "Upload your own" — `?tool=logo&add=image`): the row the address asked for wears the
+ * accent ring and `aria-current`. It is only marked: a browser opens the photo picker on the couple's own tap, never
+ * on a script's, so nothing is clicked for them.
  */
-export function LogoAddLayer({ disabled, onAdd, children }: { disabled: boolean; onAdd: (kind: LogoAddKind) => void; children?: ReactNode }) {
+export function LogoAddLayer({
+  disabled,
+  onAdd,
+  marked = null,
+  children,
+}: {
+  disabled: boolean;
+  onAdd: (kind: LogoAddKind) => void;
+  marked?: LogoAddKind | null;
+  children?: ReactNode;
+}) {
   return (
     <div className="flex flex-col gap-1" data-logo-add="">
       <p className="px-1 pb-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-ink/55">Add a layer</p>
@@ -278,8 +294,11 @@ export function LogoAddLayer({ disabled, onAdd, children }: { disabled: boolean;
           type="button"
           disabled={disabled}
           data-logo-add-kind={k.kind}
+          aria-current={marked === k.kind ? 'true' : undefined}
           onClick={() => onAdd(k.kind)}
-          className="sn-press flex min-h-12 w-full items-center gap-3 rounded-xl px-2 text-left hover:bg-ink/5 disabled:opacity-50"
+          className={`sn-press flex min-h-12 w-full items-center gap-3 rounded-xl px-2 text-left hover:bg-ink/5 disabled:opacity-50 ${
+            marked === k.kind ? 'ring-2 ring-sn-accent' : ''
+          }`}
         >
           <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-lg bg-raised text-ink ring-1 ring-ink/10">{ADD_ICON[k.kind]}</span>
           <span className="min-w-0">
@@ -289,6 +308,41 @@ export function LogoAddLayer({ disabled, onAdd, children }: { disabled: boolean;
         </button>
       ))}
       {children}
+    </div>
+  );
+}
+
+/**
+ * ⬆ "USE IT AS YOUR WHOLE LOGO?" (owner 3 Dec 2026, drawing `logo_upload_door_2026-12-03` § 3) — asked ONCE, in the
+ * panel, after an uploaded image is read onto a logo that already had layers: an upload would otherwise just sit on
+ * top of the old logo. Both answers are quiet (the editor's Apply is the screen's main button):
+ *   · Use it as my logo — the other layers come off the DRAFT (the toolbar's ↺ Undo steps the draft back);
+ *   · Add it to this logo — they stay. So do ✕, Escape and the phone's Back: nothing is lost by leaving.
+ * Guests see nothing of either until Apply.
+ */
+export function LogoUploadAsk({ others, onWhole, onKeep }: { others: number; onWhole: () => void; onKeep: () => void }) {
+  // ← Back keeps every layer (one history entry of its own, stacked over whatever the Maker holds).
+  useBackCloses(true, onKeep, { over: true });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onKeep();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onKeep]);
+  return (
+    <div role="group" aria-labelledby="logo-upload-ask" className="sn-frame flex flex-col gap-2 p-3" data-logo-upload-ask="">
+      <div className="flex items-start gap-2">
+        <p id="logo-upload-ask" className="min-w-0 flex-1 pt-2 text-sn-15 font-semibold text-ink">
+          Use it as your whole logo?
+        </p>
+        <ActionButton tone="neutral" iconOnly icon={X} label="Close" onClick={onKeep} />
+      </div>
+      <p className="text-sn-13 text-ink/70">
+        Your logo has {others} {others === 1 ? 'layer' : 'layers'} now. Nothing changes for guests until you Apply.
+      </p>
+      <ActionButton tone="neutral" icon={Check} label="Use it as my logo" onClick={onWhole} className="w-full" data-logo-upload-whole="" />
+      <ActionButton tone="neutral" icon={Plus} label="Add it to this logo" onClick={onKeep} className="w-full" data-logo-upload-keep="" />
     </div>
   );
 }

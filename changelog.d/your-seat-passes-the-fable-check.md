@@ -10,6 +10,7 @@ Owner, 4 Dec: "Yes, Fable check" → "Yes, fix them". Fable reviewed the shipped
 - **No raw colour:** the 3D room's ground is its own scene colour (`archetypeBackground`), not `#0c0e14`, and the cream under the layer is gone. That also brings `guest-venue-3d.tsx` back to its raw-hex baseline.
 - **Reduced motion fades (120 ms, `--sn-dur-rise-reduced`), both ways,** instead of a hard cut.
 - **One wording for the avatar door:** "Make your avatar" on the seat pass too (was "…for the 3D room →").
+- **The 3D room shows their figure walking to their table** (owner, 4 Dec: "the 3d version will show their avatar walking to their table"). The walk from the door to the seat already existed, but it started the moment the room loaded, so it was half over by the time the 4.4 s glide landed. On the seat page it now waits at the door until the camera lands, then crosses the room and sits. Each fresh tap on 3D starts it again from the entrance (`walkFrom`). `/venue` is unchanged. Held by test 7.
 - Held by test 6 in `lib/your-seat-grows-into-the-room.test.ts`, plus the refused-room line in test 4.
 
 SPEC IMPACT: `MOTION_STANDARD_2026-11-18.md` § 2. The seat glide (4400 ms camera, `GLIDE_CURVE`) is recorded as a named exception to the five speeds: it is the owner's approved pace, so not to be "fixed" to a token (specs `f3deded8`).

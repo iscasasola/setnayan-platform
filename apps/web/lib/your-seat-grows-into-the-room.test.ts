@@ -63,7 +63,7 @@ test('2 · Both with a 3D room: the switch over the map, and no link off the pag
 test('3 · the guest’s own room, embedded, with the shared glide', () => {
   const room = read('app/[slug]/find-seat/_components/your-seat-room.tsx');
   assert.match(room, /dynamic\(\(\) => import\('@\/app\/\[slug\]\/venue\/_components\/guest-venue-3d'\), \{ ssr: false \}\)/);
-  assert.match(room, /<GuestVenue3D scene=\{scene\} embedded paused=\{!shown\} onLook=\{\(\) => setLooked\(true\)\} \/>/);
+  assert.match(room, /<GuestVenue3D scene=\{scene\} embedded paused=\{!shown\} onLook=\{\(\) => setLooked\(true\)\} walkFrom=\{walks\} \/>/);
   assert.match(room, /data-your-seat-3d=""/);
   assert.match(room, /requestSeatGlide\('in', true\);/, 'into 3D does not start on the map');
   assert.match(room, /requestSeatGlide\('out'\);\s*setLeaving\(true\);/, 'back to 2D does not fold down');
@@ -117,4 +117,14 @@ test('6 · Fable’s house-design check (4 Dec): the house switch’s shape, a p
   const venue = read('app/[slug]/venue/_components/guest-venue-3d.tsx');
   assert.doesNotMatch(venue, /bg-\[#0c0e14\]/, 'a raw near-black that is not the room’s own colour');
   assert.match(venue, /style=\{\{ background: bgColor \}\}/);
+});
+
+test('7 · the 3D room shows their figure walking to their table — after the glide lands, every time', () => {
+  // Owner, 4 Dec 2026: "the 3d version will show their avatar walking to their table".
+  const venue = read('app/[slug]/venue/_components/guest-venue-3d.tsx');
+  assert.match(venue, /if \(idx\.current < p\.length - 1\) \{\s*if \(holdRef\?\.current\) return;/, 'the walk runs while the room is still growing — it is half over when the camera lands');
+  assert.match(venue, /<GuestAvatar\s+key=\{walkFrom\}\s+holdRef=\{embedded \? glidingRef : undefined\}/, 'the figure does not wait for the glide, or does not start again at the door');
+  assert.match(venue, /if \(!walkFrom\) return;\s*setTarget\(seatTarget\);\s*setSeatReached\(false\);\s*setDanceTarget\(false\);\s*setSit\(null\);/, 'a new way in keeps them sitting instead of walking');
+  const room = read('app/[slug]/find-seat/_components/your-seat-room.tsx');
+  assert.match(room, /setIn3d\(true\);\s*setWalks\(\(n\) => n \+ 1\);/, 'opening 3D again does not replay the walk');
 });

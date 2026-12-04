@@ -55,6 +55,8 @@ export function YourSeatRoom({
   const [asking, setAsking] = useState(false);
   const [failed, setFailed] = useState(false);
   const [looked, setLooked] = useState(false);
+  /** 🚶 Each fresh way into 3D: their figure walks from the door to their table again. */
+  const [walks, setWalks] = useState(0);
   const layer = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** A glide into 3D waiting for the room to arrive (the first tap fetches it). */
@@ -99,6 +101,7 @@ export function YourSeatRoom({
       return;
     }
     setIn3d(true);
+    setWalks((n) => n + 1);
     if (scene) {
       glideIn();
       return;
@@ -229,7 +232,7 @@ export function YourSeatRoom({
           hidden={!shown || !scene}
           className={`absolute inset-0 overflow-hidden rounded-[var(--hub-radius,1rem)] motion-reduce:[transition:opacity_var(--sn-dur-rise-reduced)_var(--sn-ease)]${leaving ? ' pointer-events-none' : ''}`}
         >
-          {scene ? <GuestVenue3D scene={scene} embedded paused={!shown} onLook={() => setLooked(true)} /> : null}
+          {scene ? <GuestVenue3D scene={scene} embedded paused={!shown} onLook={() => setLooked(true)} walkFrom={walks} /> : null}
           {in3d && looked ? (
             <button
               type="button"

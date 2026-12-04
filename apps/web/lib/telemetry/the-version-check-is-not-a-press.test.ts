@@ -42,14 +42,14 @@ test('a version check with no answer is not filed; any other /api call with no a
   const other = run('/api/guests/search', () => {});
   other.fire();
   assert.equal(other.sent.length, 1);
-  assert.equal(other.sent[0].event_type, 'BUTTON_TIMEOUT');
+  assert.equal(other.sent[0]?.event_type, 'BUTTON_TIMEOUT');
 });
 
 test('a 5xx from the version check is still recorded', async () => {
   const probe = run('/api/health', (resolve) => resolve(new Response(null, { status: 503 })));
   await new Promise((r) => setTimeout(r, 0));
   assert.equal(probe.sent.length, 1);
-  assert.equal(probe.sent[0].event_type, 'ACTION_RETURNED_ERROR');
+  assert.equal(probe.sent[0]?.event_type, 'ACTION_RETURNED_ERROR');
 });
 
 test('/api/health still does no database or storage work (the reason the skip is honest)', () => {

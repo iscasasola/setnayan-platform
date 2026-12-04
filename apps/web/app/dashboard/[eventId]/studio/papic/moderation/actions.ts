@@ -581,9 +581,11 @@ export async function blockKwentoGuest(
  * say whose it was. Refs are collected, objects deleted, and only then the row.
  *
  * ⚠ A ZERO-ROW DELETE IS SUCCESS-SHAPED. PostgREST returns no error when the
- * filters match nothing, so the delete asks for its rows back with `.select()`
- * and counts them; a photo id from another wedding matches nothing and is
- * reported as not found rather than as a successful deletion of nothing.
+ * filters match nothing, so the tenancy question is asked by the READS first: a
+ * photo id from another wedding matches nothing there and is reported as not
+ * found rather than as a successful deletion of nothing. A row that was THIS
+ * event's and is gone by the time of the DELETE was removed by a second press,
+ * and is done (live, Dec 2026: `DB ZERO ROW · DELETE papic_photos`).
  */
 export async function deletePhotoForever(eventId: string, formData: FormData): Promise<SelectAnswer> {
   await refuseLimitedHelper(eventId, 'photos');
@@ -673,20 +675,40 @@ export async function deletePhotoForever(eventId: string, formData: FormData): P
       redirect(`${home}?error=delete_partial`);
     }
 
-    const { data: deleted, error: deleteError } = await admin
+    /*
+      🔁 ALREADY GONE IS DONE (live, Dec 2026: `DB ZERO ROW · DELETE papic_photos`, 6 times). The files above take
+      seconds; a second press — a co-host on another phone, a second tab, the viewer and the select bar — read the
+      same row, deleted the same files, and its DELETE then matched no row, filed as a failed write. The row was read
+      for THIS event above (the tenancy check), so a row gone now was removed by that other press: the photograph is
+      gone, which is what the host asked. So it is looked at once more, right before the DELETE, and a row already
+      gone is done, not a fault. Only the admin client deletes here, so a zero match is never an RLS refusal.
+    */
+    const { data: still, error: stillError } = await admin
       .from(table)
-      .delete()
+      .select(idColumn)
       .eq(idColumn, id)
       .eq('event_id', eventId)
-      .select(idColumn);
-    if (deleteError) {
+      .maybeSingle();
+    if (stillError) {
+      console.error(`[delete-photo-forever] could not re-read ${table} ${id} before the delete: ${stillError.message}`);
       if (bulk) { out.failed += 1; continue; }
       redirect(`${home}?error=delete_failed`);
     }
-    // The COUNT, not the absence of an error — see the docblock.
-    if (!deleted || deleted.length === 0) {
-      if (bulk) { out.missing += 1; continue; }
-      redirect(`${home}?error=not_found`);
+    if (!still) {
+      out.done.push(id);
+      continue;
+    }
+
+    // No rows asked back: the two reads above already proved the row is this event's and still there. A zero match
+    // now only means the other press won in the milliseconds since the re-read — the photograph is gone, and done.
+    const { error: deleteError } = await admin
+      .from(table)
+      .delete()
+      .eq(idColumn, id)
+      .eq('event_id', eventId);
+    if (deleteError) {
+      if (bulk) { out.failed += 1; continue; }
+      redirect(`${home}?error=delete_failed`);
     }
     out.done.push(id);
   }

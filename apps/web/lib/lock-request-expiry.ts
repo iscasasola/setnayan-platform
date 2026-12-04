@@ -67,6 +67,25 @@ export async function runLockRequestExpirySweep(): Promise<{ nudged: number; exp
   let nudged = 0;
   let expired = 0;
 
+  // ── 0 · NOTHING PENDING, NOTHING TO SWEEP (live, Dec 2026: `DB WRITE REFUSED · POST rpc/expire_stale_lock_requests`
+  // and `rpc/nudge_stale_lock_requests`, 57014 "canceling statement due to statement timeout") ─────────────────────
+  // Both RPCs are an UPDATE on `event_vendors`, and that table carries a STATEMENT-level trigger
+  // (`event_vendors_refresh_completed_stats`) that refreshes four materialized views — `identity_clusters` among
+  // them, a recursive walk over every user — on EVERY statement, even one that changes no row. So an empty sweep ran
+  // the whole refresh and ran into service_role's 8-second statement timeout, with not one request pending. The cure
+  // is a narrower trigger (a migration, proposed to Ship); until then the sweep asks first — one counted read on the
+  // pending partial index — and sends no UPDATE when nothing is pending. A read that fails says why and sweeps as
+  // before: a closed door is never assumed.
+  const pending = await admin
+    .from('event_vendors')
+    .select('vendor_id', { count: 'exact', head: true })
+    .eq('lock_request_state', 'pending');
+  if (pending.error) {
+    console.error('[lock-request-expiry] pending count could not be read, sweeping anyway:', pending.error.message);
+  } else if (pending.count === 0) {
+    return { nudged, expired };
+  }
+
   // ── 1 · NUDGE (24 hours in, 24 hours left) ─────────────────────────────
   //
   // ⚠ NOT GUARANTEED, and this is the honest cost of a 48-hour window on a

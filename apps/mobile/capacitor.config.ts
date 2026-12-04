@@ -76,6 +76,14 @@ const config: CapacitorConfig = {
     // is shown the gift store (apps/web/lib/iap/iap-gate.ts `hasStoreQuantity`).
     appendUserAgent: 'SetnayanApp SetnayanSignIn/1 SetnayanIAP/3 SetnayanPush/1',
   },
+  android: {
+    // ☀ Android half of the iOS N3 fix above (2026-12-01): the WebView's colour before
+    // the first page paints. Without it Android showed white (black in dark mode)
+    // between the splash and the page. No `appendUserAgent` here ON PURPOSE: Android
+    // takes the global one — the sign-in token yes, but never the store token (no
+    // Play Billing) nor the push token (no FCM wiring).
+    backgroundColor: '#FBFBFA',
+  },
   plugins: {
     SplashScreen: {
       // Backstop only — the web-side NativeBridge calls SplashScreen.hide() as

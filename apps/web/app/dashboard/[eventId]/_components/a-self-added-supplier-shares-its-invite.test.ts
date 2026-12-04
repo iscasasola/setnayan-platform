@@ -26,7 +26,9 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const app = path.join(here, '..', '..', '..');
 const read = (...p: string[]) => stripComments(readFileSync(path.join(app, '..', ...p), 'utf8'));
 
-const BENCH = read('app', 'dashboard', '[eventId]', 'vendors', '_components', 'bench-vendor-actions.tsx');
+// owner 3 Dec: retire the old bench — the service card (bench-vendor-actions.tsx) is gone; My list is the list now.
+const LIST = read('app', 'dashboard', '[eventId]', 'vendors', '_components', 'my-list.tsx');
+const LIST_LIB = read('lib', 'my-list.ts');
 const RESOLVER = read('lib', 'bench-card-actions.ts');
 const PANEL = read('app', 'dashboard', '[eventId]', '_components', 'supplier-connect-panel.tsx');
 const MODAL = read('app', 'dashboard', '[eventId]', '_components', 'new-manual-vendor-modal.tsx');
@@ -41,11 +43,10 @@ function bodyOf(src: string, fn: string): string {
   return src.slice(a, end > a ? end : undefined);
 }
 
-test('the service card draws Share only for a supplier the couple added who is not on Setnayan', () => {
-  const mounts = [...BENCH.matchAll(/<SupplierShareButton\b/g)];
-  assert.equal(mounts.length, 1, `the service card draws Share ${mounts.length} times (expected once)`);
-  const before = BENCH.slice(Math.max(0, mounts[0]!.index! - 40), mounts[0]!.index!);
-  assert.match(before, /\{actions\.connect \? $/, 'Share on the service card is no longer gated on the self-added predicate');
+test('My list draws no second Share — a self-added row opens the record card, whose head shares', () => {
+  // owner 3 Dec: retire the old bench. The list row carries the link's status, not its own share sheet.
+  assert.doesNotMatch(LIST, /<SupplierShareButton\b|navigator\s*\.share\s*\(/, 'My list grew a share of its own — a second share');
+  assert.match(LIST_LIB, /if \(v\.marketplaceVendorId != null && s\.key !== 'joined'\) return null;/, 'the link line is no longer kept to a supplier the couple added');
   assert.match(RESOLVER, /const connect = canInviteSupplier\(/, '`actions.connect` is no longer the one predicate');
 });
 

@@ -6,7 +6,7 @@
 // Every camera on the page (guest camera, supplier camera) hands shots to this
 // same instance, so there is never a second sender.
 
-import { PapicUploader, type UploaderDeps, type NewShot } from './replayer';
+import { PapicUploader, type UploaderDeps, type NewShot, type ShotOutcome } from './replayer';
 import * as store from './store';
 import { attachBody, callLane, recordBody, signBody } from './lanes';
 import { papicTransport } from './transport';
@@ -45,8 +45,83 @@ function makeDeps(): UploaderDeps {
     online: () => navigator.onLine !== false,
     setTimer: (fn, ms) => window.setTimeout(fn, ms),
     clearTimer: (t) => window.clearTimeout(t as number),
+    outcomes: { note: noteOutcome, read: readOutcome },
+    takeOver: takeOverSending,
   };
 }
+
+type LocksLike = {
+  request: (name: string, ...args: unknown[]) => Promise<void>;
+};
+
+function webLocks(): LocksLike | undefined {
+  return (navigator as Navigator & { locks?: LocksLike }).locks;
+}
+
+/** Become the sender: hold the tab lock for the life of the page. `steal` takes it from a tab that is not letting go. */
+function holdSenderLock(u: PapicUploader, steal: boolean): void {
+  const locks = webLocks();
+  if (!locks) {
+    u.sender = true;
+    return;
+  }
+  const hold = () => {
+    u.sender = true;
+    void u.reload();
+    return new Promise<void>(() => {}); // held for the life of the page
+  };
+  const done = steal ? locks.request(TAB_LOCK, { steal: true }, hold) : locks.request(TAB_LOCK, hold);
+  // A stolen lock rejects the old holder's request (AbortError) — that tab then only saves and announces.
+  void done.catch(() => {
+    u.sender = false;
+  });
+}
+
+/**
+ * 🚫 "TRY AGAIN" FROM A TAB THAT IS NOT THE SENDER (live fault 1 Dec 2026). iOS freezes a tab in the background; a
+ * frozen tab can keep the send lock while the camera in front holds the shots. The person's tap is the signal: this
+ * page steals the lock and sends. Safe — every piece and every record is idempotent by the shutter's id.
+ */
+function takeOverSending(): void {
+  if (instance && !instance.sender) holdSenderLock(instance, true);
+}
+
+/* 📝 HOW EACH SHOT ENDED, FOR THE OTHER TABS (walkthrough 4, 1 Dec 2026 — see `settleGone` in replayer.ts). A tiny note
+   per shot in localStorage, kept an hour: long enough for any open camera on this phone to read it, never a store.
+   Storage refused (a private window): nothing is noted, and a tab that sees a shot leave counts it as neither. */
+const OUTCOME_KEY = 'setnayan.papic.outcome.';
+const OUTCOME_KEEP_MS = 60 * 60 * 1000;
+
+function noteOutcome(shotId: string, outcome: ShotOutcome): void {
+  try {
+    const now = Date.now();
+    for (let i = window.localStorage.length - 1; i >= 0; i -= 1) {
+      const k = window.localStorage.key(i);
+      if (!k?.startsWith(OUTCOME_KEY)) continue;
+      const at = Number(JSON.parse(window.localStorage.getItem(k) ?? '{}').at);
+      if (!(now - at < OUTCOME_KEEP_MS)) window.localStorage.removeItem(k);
+    }
+    window.localStorage.setItem(OUTCOME_KEY + shotId, JSON.stringify({ ...outcome, at: now }));
+  } catch {
+    /* storage refused — see above */
+  }
+}
+
+function readOutcome(shotId: string): ShotOutcome | null {
+  try {
+    const raw = window.localStorage.getItem(OUTCOME_KEY + shotId);
+    if (!raw) return null;
+    const o = JSON.parse(raw) as { kind?: unknown; code?: unknown };
+    if (o.kind === 'done') return { kind: 'done' };
+    if (o.kind === 'refused') return { kind: 'refused', code: typeof o.code === 'string' ? o.code : 'refused' };
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/** A tab that is not the sender re-reads the queue this often while it shows shots waiting. */
+export const NOT_SENDER_RECHECK_MS = 2000;
 
 let instance: PapicUploader | null = null;
 let channel: BroadcastChannel | null = null;
@@ -127,16 +202,9 @@ export function papicUploader(): PapicUploader {
   // not the sender saves shots and tells the sender; when the sender's tab
   // closes, the next tab takes over. Without Web Locks every tab sends — safe,
   // because every piece and every record is idempotent by the shutter's id.
-  const locks = (navigator as Navigator & {
-    locks?: { request: (name: string, cb: () => Promise<void>) => Promise<void> };
-  }).locks;
-  if (locks) {
+  if (webLocks()) {
     u.sender = false;
-    void locks.request(TAB_LOCK, () => {
-      u.sender = true;
-      void u.reload();
-      return new Promise<void>(() => {}); // held for the life of the page
-    });
+    holdSenderLock(u, false);
   }
   try {
     channel = new BroadcastChannel(CHANNEL);
@@ -144,6 +212,14 @@ export function papicUploader(): PapicUploader {
   } catch {
     channel = null;
   }
+  // 📤 A tab that is not the sender does not wait on the sender's broadcast alone (a backgrounded sender's timer, a
+  // closed channel): while its chip shows shots waiting, it reads the queue itself (walkthrough 4, 1 Dec 2026).
+  window.setInterval(() => {
+    if (!u.sender && u.pending() > 0) void u.reload();
+  }, NOT_SENDER_RECHECK_MS);
+  window.addEventListener('storage', (e) => {
+    if (e.key?.startsWith(OUTCOME_KEY) && u.pending() > 0) void u.reload();
+  });
 
   // Ask the browser to keep this site's storage under pressure (the queue holds
   // shots nobody else has yet). Best-effort; never asked twice per page.

@@ -68,14 +68,17 @@ test('the panel is a SidePanel that rises as a sheet on a phone and goes BACK on
 });
 
 test('all three doors on Planning point at the intercepted address', () => {
-  const page = read(`${HOME}page.tsx`);
-  // 17 Nov 2026 (owner "Yes, all 3"): the three doors are the pinned row's "＋ Event" · NewEventCard's tile · the empty
-  // state's button. The Planning head's (+) (`NewEventButton`) went with the big "＋ Create an event".
-  const pin = page.match(/<HomePinnedRow\s+seg="events"[\s\S]*?\/>\s*\}/)?.[0] ?? '';
-  assert.match(pin, /action=\{\{ label: 'Event',[^}]*href: '\/dashboard\/create-event'/, 'the pinned row\'s "＋ Event" no longer opens the add flow');
-  const body = page.match(/function NewEventCard\b[\s\S]*?\n\}/)?.[0] ?? '';
-  assert.match(body, /href="\/dashboard\/create-event"/, 'NewEventCard no longer opens the add flow');
-  assert.ok(!/function NewEventButton\b|<NewEventButton\b/.test(page), 'the Planning head grew its (+) back (owner 17 Nov: one way in on the row)');
-  const empty = page.match(/<CollectionEmptyState[\s\S]{0,700}?\/>/)?.[0] ?? '';
-  assert.match(empty, /href="\/dashboard\/create-event"/, 'the empty state no longer opens the add flow');
+  // ⚖ RE-AIMED 2 Dec 2026 (simpler My Home, drawing frames 1 and 6). The board's three doors (the pinned row's
+  // "＋ Event", the dashed "New event" tile — removed 29 Nov C16b — and the Planning empty state) went with the board.
+  // Home's doors now: the Yours list's one main button "Create an event", and the empty list's "Plan your first
+  // event". Both must still open the intercepted address, so the real picker opens over Home.
+  const view = read('_components/unihome.tsx');
+  assert.match(
+    view,
+    /<ActionButton href="\/dashboard\/create-event"[\s\S]{0,120}?label="Create an event"/,
+    '"Create an event" no longer opens the add flow',
+  );
+  assert.match(view, /<Link href="\/dashboard\/create-event"[^>]*data-yours-first-event=""/, 'the empty list’s first-event door no longer opens the add flow');
+  assert.ok(!/function NewEventCard\b|<NewThingTile\b/.test(read(`${HOME}page.tsx`) + view), 'the retired "New event" tile came back on Home');
 });
+

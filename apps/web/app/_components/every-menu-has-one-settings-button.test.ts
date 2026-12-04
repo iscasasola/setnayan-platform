@@ -129,7 +129,6 @@ async function renderMemories(host: boolean): Promise<string> {
       items: [],
       host,
       totals: { all: 0, papic: 0 },
-      footLine: null,
       cappedLine: null,
       emptyLine: 'Nothing yet',
       unreadable: false,

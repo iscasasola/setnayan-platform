@@ -2,7 +2,7 @@ import 'server-only';
 
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import satori from 'satori';
+import satori from '@/lib/satori';
 import sharp from 'sharp';
 
 import { CREATOR_BADGE_LABEL } from '@/app/_components/creator-badge';

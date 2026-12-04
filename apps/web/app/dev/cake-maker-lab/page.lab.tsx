@@ -13,6 +13,7 @@
  *   ?view=order               03 · the same card on the order
  *   ?view=figures             the ONE figure model: tiers 1–10, every arrangement, every shape (tall bottom), in 2D
  *   ?view=figure              one sample cake, 3D first
+ *   ?view=proto&cake=plain|plainrose|ivory|rose   the approved 3D prototype's own cakes, for the side-by-side
  *
  * Every amount here is a SAMPLE (the drawing's); prices come from a supplier's card, never from this lab.
  */
@@ -26,6 +27,6 @@ export default async function CakeMakerLabPage(props: Props) {
     const { default: Lab } = await import('./lab');
     const sp = await props.searchParams;
     const one = (k: string) => (typeof sp[k] === 'string' ? (sp[k] as string) : null);
-    return <Lab view={one('view') ?? 'supplier'} fail={one('fail') === '1'} n={Number(one('n') ?? 0) || 0} />;
+    return <Lab view={one('view') ?? 'supplier'} fail={one('fail') === '1'} n={Number(one('n') ?? 0) || 0} cake={one('cake') ?? 'plain'} />;
   }
 }

@@ -13,8 +13,9 @@ import { redirect } from 'next/navigation';
  *
  * ⚠ THE CONTENT MOVED FIRST, WHICH IS WHAT MAKES THIS HONEST. This page's own
  * sections were "Worth planning for" and "The year ahead", and the ONLY thing it
- * held that the shelf did not was the holiday set — `year-moments-strip.tsx` now
- * builds with `includeHolidays: true`, so nothing is lost on the way here.
+ * held that the shelf did not was the holiday set — the one Worth planning reader
+ * (`lib/worth-planning.server.ts`) builds with `includeHolidays: true`, so nothing is lost on the way here. (Since
+ * 2 Dec 2026 the shelf is Show & sort › Worth planning on the Yours list; `#worth-planning` opens it.)
  * Retiring it before that would have quietly deleted Christmas and Valentine's
  * from the one surface that warns about dates booking out early.
  *

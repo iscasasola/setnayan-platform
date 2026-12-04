@@ -11,9 +11,6 @@
  * → their events (`groupChatBack`, lib/chat-groups.ts — computed per visit, lib/page-home.ts).
  */
 import { formatCount } from '@/lib/format-number';
-import { notFound, redirect } from 'next/navigation';
-import { createClient } from '@/lib/supabase/server';
-import { getCurrentUser } from '@/lib/auth';
 import { fetchMessages } from '@/lib/chat';
 import { markThreadRead } from '@/lib/chat-actions';
 import { SubmitButton } from '@/app/_components/submit-button';
@@ -27,25 +24,27 @@ import {
   groupListLine,
   mayJoinGroup,
   readEventGroups,
-  readGroupHead,
   readGroupFormerMembers,
   readGroupMembers,
   readGroupPeople,
 } from '@/lib/chat-groups';
 import { GroupChatView } from './_components/group-chat-view';
 import { groupChat } from '../actions';
+import { gateGroupChat } from './gate';
 
 export const metadata = { title: 'Group chat', robots: { index: false, follow: false } };
 
-export default async function GroupChatPage({ params }: { params: Promise<{ threadId: string }> }) {
+export default async function GroupChatPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ threadId: string }>;
+  searchParams: Promise<{ error?: string }>;
+}) {
   const { threadId } = await params;
-  const user = await getCurrentUser();
-  if (!user) redirect(`/login?next=${encodeURIComponent(groupChatHref(threadId))}`);
-  const supabase = await createClient();
-
-  const head = await readGroupHead(supabase, threadId);
-  if (head === 'unread') throw new Error('The group could not be read just now.');
-  if (!head) notFound();
+  const rejoinFailed = (await searchParams).error === 'rejoin';
+  // Sign-in and "no such group" were decided by ./layout.tsx before streaming; same request, same answer.
+  const { user, supabase, head } = await gateGroupChat(threadId);
   const back = groupChatBack(head.my_kind, head.event_id);
 
   // 🚪 You left: the row stays, greyed; a tap asks "Join this chat again?" with your own note (9 Nov 🚪).
@@ -58,6 +57,11 @@ export default async function GroupChatPage({ params }: { params: Promise<{ thre
           Join this chat again? You left{head.left_at ? ` on ${formatLongDate(head.left_at.slice(0, 10))}` : ''}
           {head.left_note ? ` — ${head.left_note}` : ''}.
         </p>
+        {rejoinFailed ? (
+          <p role="alert" className="mt-3 text-sm text-terracotta">
+            You were not added back just now. Press Join chat to try again.
+          </p>
+        ) : null}
         {canLeaveGroup(head.my_kind) ? (
           <form action={groupChat.bind(null, 'rejoin')} className="mt-4">
             <input type="hidden" name="thread_id" value={threadId} />
@@ -94,7 +98,7 @@ export default async function GroupChatPage({ params }: { params: Promise<{ thre
         youId={user.id}
         backHref={back.href}
         backLabel={back.label}
-        switcher={(groups ?? []).map((g) => ({
+        switcher={groups === null ? null : groups.map((g) => ({
           threadId: g.thread_id,
           name: g.group_name,
           line: `${formatCount(g.member_count)} inside · ${groupListLine(g)}`,

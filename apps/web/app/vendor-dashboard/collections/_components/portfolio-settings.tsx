@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ChevronRight } from 'lucide-react';
+import { CheckSquare, ChevronRight } from 'lucide-react';
 import { MenuSettingsButton } from '@/app/_components/menu-settings-button';
 import { useToast } from '@/app/_components/toast/toast-provider';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
@@ -43,6 +43,7 @@ export function PortfolioSettings({
   picked,
   onPick,
   onPlay = null,
+  onSelectPhotos = null,
 }: {
   /** Drawn on the Portfolio band: the cover's ink (`MenuSettingsButton`'s own `cover` look). */
   cover?: boolean;
@@ -56,6 +57,8 @@ export function PortfolioSettings({
   onPick: (key: string | null) => void;
   /** ▶ Play the picked album full screen. `null` = nothing picked yet (the button waits, greyed). */
   onPlay?: (() => void) | null;
+  /** ✋ SELECT PHOTOS (owner 3 Dec 2026, answer 5: the phone's other door into select mode, besides the hold). */
+  onSelectPhotos?: (() => void) | null;
 }) {
   const [open, setOpen] = useState(false);
   const toast = useToast();
@@ -73,6 +76,31 @@ export function PortfolioSettings({
   return (
     <MenuSettingsButton menu="portfolio" open={open} onOpenChange={setOpen} cover={cover}>
       <div className="px-4 pb-6 pt-1" data-portfolio-settings="">
+        {onSelectPhotos ? (
+          // ✋ The Memories ⚙'s own row (`data-memories-select-start`): "All albums" rises in select mode.
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false);
+              // The menu closes by stepping Back through its own history entry, and that Back lands a moment later.
+              // "All albums" rising before it lands would be closed by it, so rise once it has landed (or shortly).
+              let done = false;
+              const go = () => {
+                if (done) return;
+                done = true;
+                window.removeEventListener('popstate', go);
+                window.setTimeout(onSelectPhotos, 0);
+              };
+              window.addEventListener('popstate', go);
+              window.setTimeout(go, 400);
+            }}
+            className="flex min-h-[56px] w-full items-center gap-3 py-2 text-left"
+            data-portfolio-select-start=""
+          >
+            <CheckSquare aria-hidden className="h-5 w-5 flex-none text-ink/60" strokeWidth={1.9} />
+            <span className="block text-sn-lg font-medium text-ink">Select photos</span>
+          </button>
+        ) : null}
         {waiting ? (
           <Link
             href="/vendor-dashboard/website"

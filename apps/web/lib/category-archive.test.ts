@@ -134,7 +134,9 @@ test('source · the decision row is written BEFORE any thread is archived', () =
 test('source · decided_at is read BEFORE the decision row is deleted', () => {
   const restoreIdx = ACTIONS.indexOf('export async function restoreTileToPlan');
   assert.ok(restoreIdx > -1, 'restoreTileToPlan is gone');
-  const body = ACTIONS.slice(restoreIdx);
+  // The read-then-delete lives in one helper (D7c: no DELETE when there is no row); the action must use it.
+  assert.match(ACTIONS.slice(restoreIdx), /await removeTileExclusion\(supabase, input\)/, 'the restore no longer removes the row through the helper');
+  const body = readFileSync(resolve(HERE, 'tile-exclusion-remove.ts'), 'utf8');
   const read = body.indexOf("select('decided_at')");
   const del = body.indexOf('.delete()');
   assert.ok(read > -1, 'the restore no longer reads the stamp at all');
@@ -166,90 +168,7 @@ test('source · it stamps archived_at and never deletes a thread', () => {
   assert.equal(threadDelete, false, 'a conversation must never be hard-deleted');
 });
 
-test('source · the couple is TOLD what removal does, somewhere that reaches them', () => {
-  const bench = readFileSync(
-    resolve(HERE, '../app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx'),
-    'utf8',
-  );
-  assert.match(bench, /REMOVE_FROM_PLAN_NOTE/, 'the removal note is not rendered at all');
-  // aria-label OVERRIDES inner text, so the note must ride the label itself —
-  // an sr-only span inside this button reaches nobody.
-  assert.match(
-    bench,
-    // The button is the one ActionButton now (2026-10-12): its `name` IS the aria-label.
-    /name=\{`\$\{removeFromPlanButtonLabel\(t\.label\)\} — \$\{REMOVE_FROM_PLAN_NOTE\}`\}/,
-    'the note no longer rides the aria-label — assistive tech would never hear it',
-  );
-  const copy = readFileSync(resolve(HERE, 'explore-info-copy.ts'), 'utf8');
-  const note = /REMOVE_FROM_PLAN_NOTE\s*=\s*([\s\S]*?);/.exec(copy)?.[1] ?? '';
-  // Assert the CLAIM, not the word — the note legitimately contains "deleted"
-  // in the phrase "nothing is deleted", which is the whole point of it.
-  assert.match(note, /nothing is deleted/i, 'the note no longer says nothing is destroyed');
-  // Strip the sanctioned phrase FIRST, then look for a destruction claim in
-  // what remains. A lookbehind here would be the third time this session a
-  // guard's own pattern matched the thing it was written to permit.
-  const claim = note.replace(/nothing is deleted/gi, '');
-  assert.ok(
-    !/(will be|are|is) (deleted|permanently removed)/i.test(claim),
-    'the note claims a destruction the code does not perform — an earlier ' +
-      'draft said the inquiries would be deleted, and excludeTileFromPlan ' +
-      'deletes nothing at all',
-  );
-});
-
-/* ── THE CONFIRM ─────────────────────────────────────────────────────────────
-   Owner 2026-09-06: *"yes add the confirm step"* — because the note rides
-   `title`, a HOVER tooltip, and a phone has no hover. The consequence has to
-   reach the SCREEN, not only the accessibility tree. */
-
-test('source · removal asks first, and the dialog is actually mounted', () => {
-  const bench = readFileSync(
-    resolve(HERE, '../app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx'),
-    'utf8',
-  );
-  assert.match(bench, /useConfirm\(\)/, 'the remove path no longer asks anything');
-  assert.match(
-    bench,
-    /await confirm\(\{[\s\S]{0,400}?removeFromPlanConfirmTitle\(label\)/,
-    'the confirm no longer carries the category’s own title',
-  );
-  assert.match(
-    bench,
-    /if \(!ok\) return;/,
-    'the answer is not checked — a Cancel would remove the category anyway',
-  );
-  // A dialog that is never rendered means confirm() resolves against nothing.
-  assert.match(bench, /\{removeConfirmDialog\}/, 'the dialog is never mounted');
-});
-
-test('source · the confirm is awaited BEFORE the transition starts', () => {
-  const bench = readFileSync(
-    resolve(HERE, '../app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx'),
-    'utf8',
-  );
-  const fn = bench.slice(bench.indexOf('async function removeTileFromPlan'));
-  const ask = fn.indexOf('await confirm({');
-  const start = fn.indexOf('startPlanEdit(');
-  assert.ok(ask > -1 && start > -1, 'the remove path changed shape');
-  assert.ok(
-    ask < start,
-    'the transition starts before the couple has answered — the row would flip ' +
-      'into its pending state while the dialog is still open',
-  );
-});
-
-test('source · the confirm is NOT styled destructive — it destroys nothing', () => {
-  const bench = readFileSync(
-    resolve(HERE, '../app/dashboard/[eventId]/vendors/_components/shortlist-categories.tsx'),
-    'utf8',
-  );
-  const fn = bench.slice(
-    bench.indexOf('async function removeTileFromPlan'),
-    bench.indexOf('async function removeTileFromPlan') + 1200,
-  );
-  assert.ok(
-    !/destructive:\s*true/.test(fn),
-    'the terracotta destructive tint says "this deletes something", and this ' +
-      'archives — the tint would contradict the sentence above it',
-  );
-});
+/* Owner 3 Dec 2026: retire the old bench — its "Remove from plan" button (the note on its label, the confirm, the
+   awaited answer, the non-destructive tint) left with it. Find and My list draw no removal of a category, so there is
+   no button left for these four to hold; the action above and its order guards are unchanged. A future door to
+   `excludeTileFromPlan` must bring the note and the confirm back with it. */

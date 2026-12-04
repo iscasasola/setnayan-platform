@@ -101,6 +101,11 @@ export function GuestSeatPreview({
           </span>
         </button>
       ) : null}
+      {p.suppliers.length > 0 ? (
+        <p className="text-xs text-ink/60" data-guest-seat-preview-suppliers="">
+          Booked suppliers: {p.suppliers.join(' · ')}
+        </p>
+      ) : null}
       {parts.walk !== 'none' ? walk : null}
       <Sheet open={full} onClose={() => setFull(false)} labelledById={headId} full rise title={`${firstName}’s seat`}>
         <div className="flex min-w-0 flex-col gap-3 p-4" data-guest-seat-preview-full="">

@@ -45,7 +45,7 @@ const home = (now: Date, timezone: string | null = MJ.timezone) =>
     eventDate: MJ.event_date,
     precision: MJ.event_date_precision,
     timezone,
-    guests: { stats: EMPTY_STATS, measured: false },
+    guests: { stats: EMPTY_STATS, measured: false, noReply: 0, coming: 0 },
     money: null,
     now,
   });

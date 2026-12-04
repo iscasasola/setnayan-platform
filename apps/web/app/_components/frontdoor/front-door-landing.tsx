@@ -2,7 +2,7 @@
  * front-door-landing.tsx — the signed-out front page below the first screen.
  *
  * BUILT FROM `prototypes/front_page_home_2026-11-20_usp/` v6 (owner "Approve v6", 20 Nov 2026, specs f29c85b3 — v5,
- * `front_page_home_2026-11-19/`, plus the USP line, the Papic heading and "Suppliers you can trust"; brief
+ * `front_page_home_2026-11-19/`, plus the USP line, the Papic heading and "Suppliers, checked and reviewed" (L9 P13, was "…you can trust"); brief
  * `FRONT_PAGES_BUILD_BRIEF_2026-11-20.md`): "the home of every Filipino celebration", redrawn in Discover's look.
  * The first screen (photo, headline, picker, chips) is `front-door-anchor.tsx`. Below it, in this order —
  *
@@ -35,6 +35,7 @@
  */
 import type { CSSProperties, ReactNode } from 'react';
 import Link from 'next/link';
+import { FREE_EVENT_NAME } from '@/lib/event-plans';
 
 import { marketingPhoto, marketingSmallPhoto } from '@/lib/front-page-photos';
 import {
@@ -46,7 +47,7 @@ import {
 } from '@/app/dashboard/(account)/create-event/_components/event-types';
 import { sampleSnapshot } from '@/lib/sample-event/hub';
 import { formatCount } from '@/lib/format-number';
-import { formatPeso } from '@/lib/v2-catalog-pure';
+import { formatPhp } from '@/lib/php';
 import { PLUS_MORE, PRO_PEEK, ULTRA_PEEK, plusPeek, proMore, type PlanFacts } from './front-door-landing-data';
 
 /* The plan readers live in `lib/event-plans.ts` so non-front-door code never imports this component file; re-exported
@@ -156,7 +157,7 @@ function What({ label, children }: { label: string; children: ReactNode }) {
 function PlanPrice({ php }: { php: number }) {
   return (
     <span className="fl-pp">
-      ₱{formatPeso(php)}
+      {formatPhp(php)}
       <small> per event</small>
     </span>
   );
@@ -239,10 +240,16 @@ const PLAN_COUNT_WORD: Record<number, string> = { 2: 'two', 3: 'three', 4: 'four
 
 export function FrontDoorLanding({
   planPrices,
+  pricesRead = true,
   planFacts,
 }: {
   /** Event Plus, Event Pro and Event Ultra from the price list (`planPricesFrom`). */
   planPrices: PlanPrices;
+  /**
+   * False when the price list could not be read. The paid rows then cannot draw, so the list says so where they go —
+   * never a Free-only list that looks complete (final check A1-100).
+   */
+  pricesRead?: boolean;
   /** The included credits the plan rows may say (`planCreditsFrom`). */
   planFacts: PlanFacts;
 }) {
@@ -263,7 +270,8 @@ export function FrontDoorLanding({
             <span>Same event. Each guest sees their own.</span>
           </h2>
           <p className="fl-lede">
-            {couple.bride.first} and {couple.groom.first}&rsquo;s wedding, as their guests see it.
+            {/* Named as a SAMPLE (final check A1-168, Add 3): no made-up couple is presented as a real one. */}
+            A sample wedding, {couple.bride.first} and {couple.groom.first}&rsquo;s, as their guests see it.
           </p>
         </div>
         <div className="fl-car fl-rv">
@@ -334,7 +342,7 @@ export function FrontDoorLanding({
             </Link>
           </h2>
           <div className="fl-lede fl-hasi">
-            No guest limit. Nothing expires.
+            No guest limit.
             <What label="Every free tool">
               Free on every event: guest list with no limit, replies and a QR pass for every guest, seat plan in 2D and
               3D, budget, schedule, mood board, find and book suppliers, your Event Hub through every stage, door
@@ -363,7 +371,7 @@ export function FrontDoorLanding({
         <div className="fl-rv">
           <p className="fl-kick">Plan it · Suppliers</p>
           <h2 className="fd-sechead fl-sechead" id="h-sup">
-            <span>Suppliers you can trust.</span>
+            <span>Suppliers, checked and reviewed.</span>
           </h2>
           <p className="fl-lede">No fake reviews. No paid stars. Ever.</p>
         </div>
@@ -375,7 +383,7 @@ export function FrontDoorLanding({
             <b>Nothing is a screenshot.</b> Every quote and payment is a card in your chat.
           </li>
           <li>
-            <b>You pay them directly.</b> 0% commission.
+            <b>You pay them directly.</b>
           </li>
           <li>
             <b>An exclusive Setnayan gift with every booking.</b>
@@ -415,7 +423,7 @@ export function FrontDoorLanding({
           Sample · one person&rsquo;s Memories over the years
           <What label="About Memories">
             Every event you host or go to joins one Memories library. Full-size photos stay until three months after the
-            event (twelve with Event Ultra), then a 720p copy of every one is kept for life, free. Only you delete.
+            event (six with Event Pro, twelve with Event Ultra), then a 720p copy of every one is kept for life. Only you delete.
             People are saved once, so the next event starts pre-filled.
           </What>
         </div>
@@ -454,10 +462,11 @@ export function FrontDoorLanding({
           </h2>
         </div>
         <details className="fl-all">
-          <summary>{planCount === 1 ? 'See the Free plan' : `See the ${PLAN_COUNT_WORD[planCount] ?? formatCount(planCount)} plans`}</summary>
+          <summary>{planCount === 1 && pricesRead ? `See the ${FREE_EVENT_NAME} plan` : planCount === 1 ? 'See the plans' : `See the ${PLAN_COUNT_WORD[planCount] ?? formatCount(planCount)} plans`}</summary>
           <div className="fl-list">
+            {/* 🏷 The free level's one name (owner 3 Dec 2026: Free Event · Event Plus · Event Pro · Event Ultra). */}
             <PlanRow
-              name="Free"
+              name={FREE_EVENT_NAME}
               price={<span className="fl-pp">₱0</span>}
               one="Everything you need to run your event. For everybody."
               items={[
@@ -467,13 +476,18 @@ export function FrontDoorLanding({
                 'Find, compare and book suppliers',
                 'Your Event Hub, with a QR pass for every guest',
               ]}
-              under="Free, not a trial. Nothing expires."
+              under="Free, not a trial."
             />
+            {pricesRead ? null : (
+              <p className="fl-fine fl-under" role="status">
+                Couldn&rsquo;t read the prices of the paid plans. Refresh the page to try again.
+              </p>
+            )}
             {planPrices.plus !== null ? (
               <PlanRow
                 name="Event Plus"
                 price={<PlanPrice php={planPrices.plus} />}
-                one="Setnayan AI and Papic credits for your event."
+                one="The whole Event Hub and Papic credits for your event."
                 items={plusItems}
                 under="Everything in Free is included."
               />

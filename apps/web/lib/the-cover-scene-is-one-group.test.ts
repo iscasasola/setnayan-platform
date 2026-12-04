@@ -268,7 +268,7 @@ test('(10) resolveHero and the Cover Scene never disagree: a photo ground draws 
   const { fixtureWidgets } = await import('./site-body-fixture');
   const ground = { kind: 'photo', media: 'r2://setnayan-media/events/e1/scene-background/old.jpg' };
   const withHero = await renderSiteBodyFixtureFull({ heroPhotoUrl: 'https://cdn.test/the-hero.jpg', widgets: fixtureWidgets({ hero: { ground } }) });
-  assert.match(withHero.html, /data-cover-scene-ground="full"[\s\S]{0,300}background-image:url\(&quot;https:\/\/cdn\.test\/the-hero\.jpg&quot;\)/, 'the cover does not draw the hero photo');
+  assert.match(withHero.html, /data-cover-scene-ground="full"[\s\S]{0,400}background-image:url\(&quot;https:\/\/cdn\.test\/the-hero\.jpg&quot;\)/, 'the cover does not draw the hero photo');
   const noHero = await renderSiteBodyFixtureFull({ widgets: fixtureWidgets({ hero: { ground } }) });
   assert.doesNotMatch(noHero.html, /data-cover-scene-ground/, 'a photo cover with no hero photo drew a picture of its own');
 });

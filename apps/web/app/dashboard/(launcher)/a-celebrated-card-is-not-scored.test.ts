@@ -19,39 +19,22 @@ const stripped = (rel: string) =>
     .replace(/^[ \t]*\/\/.*$/gm, '');
 
 // ─── 3 · A CELEBRATED CARD IS NEVER SCORED, AND A SCORE PRINTS ONCE ────────
+// ⚖ RE-AIMED 2 Dec 2026 (simpler My Home, drawing `prototypes/my_home_simpler_2026-12-02/`). The board's card, its
+// progress ring, its "Kept for good" line and the ring's sr-only "planned" noun are retired with the board ("20 of 94
+// done" and "21%" → one number, "N need you"). The ruling is kept on the Yours row: a celebrated row carries no score —
+// no "N need you" and no days-to-go — and Home prints no "N% planned" anywhere.
 test('the board card never scores a finished celebration and never prints the figure twice', () => {
   const page = stripped('../../(hub)/dashboard/page.tsx');
+  const view = stripped('./_components/unihome.tsx');
 
-  // The ring's gate must test finished — a planning score on a "Celebrated"
-  // card is the board contradicting its own badge one line up.
+  assert.match(view, /const scored = !invited && phase !== 'celebrated';/, 'a celebrated row is scored again');
+  assert.match(view, /\{scored \? <NeedWords n=\{card\.needYou\} \/> : null\}/, '"N need you" is drawn on a celebrated row');
+  assert.doesNotMatch(view, /\{!invited \? <NeedWords/, '"N need you" is gated on the stance only — a celebrated row is scored again');
   assert.match(
-    page,
-    /const showRing = [^;]*!finished/,
-    'the progress ring is no longer gated on !finished — a celebrated card will be scored again',
+    view,
+    /const days = phase === 'today' \|\| phase === 'ahead' \? daysWord\(card\.daysLeft\) : null;/,
+    'a celebrated row counts days again',
   );
-  // What a finished card shows instead is the kept note, not a number.
-  assert.ok(
-    page.includes("finished ? 'Kept for good' : null"),
-    'the finished card lost its "Kept for good" line — it now shows nothing where the score was',
-  );
-  // The D-6 double print stays dead: no template pairing the pct with the word.
-  assert.ok(
-    !page.includes('% planned`'),
-    'an "N% planned" text label is back beside the ring that already prints N% — the D-6 double print',
-  );
-  // And the figure still reaches screen readers as a planning number. Since
-  // 2026-09-24 the ring is drawn by the collection card (the standard, step 1):
-  // Planning hands it the noun, and the card prints it sr-only after the figure.
-  // Both halves are pinned — either one alone leaves a bare percentage.
-  assert.match(
-    page,
-    /srLabel: 'planned'/,
-    'the board stopped handing the ring its "planned" noun — a screen reader now hears a bare percentage',
-  );
-  const card = stripped('../../_components/collection-card.tsx');
-  assert.match(
-    card,
-    /<span className="sr-only">\{` \$\{progress\.srLabel\}`\}<\/span>/,
-    'the collection card no longer prints the ring’s sr-only noun',
-  );
+  // The D-6 double print and the planned share stay dead on Home.
+  assert.ok(!page.includes('% planned`') && !view.includes('% planned'), 'an "N% planned" label is back on Home');
 });

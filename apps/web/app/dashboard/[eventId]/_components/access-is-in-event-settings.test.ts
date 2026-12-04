@@ -138,5 +138,6 @@ test('8 · the Countdown opens the Date Finder — not the sheet, not Event Deta
   const faces = code('home-control-faces.ts');
   assert.match(faces, /export function countdownDoor\(eventId: string\): string \{\s*return dateFinderHref\(eventId\);/, 'the Countdown does not open the Date Finder');
   assert.match(code('../page.tsx'), /dateFinderOpen=\{search\.date === DATE_FINDER_VALUE\}/, 'Home does not open the Date Finder from its address');
-  assert.match(code('../page.tsx'), /countdownDoor: viewerMemberType === 'couple' \? undefined : `\/dashboard\/\$\{eventId\}\/details`/, 'a helper’s Countdown changed target');
+  // The control row is composed by the event's one Today reader (`lib/event-today-read.server.ts`).
+  assert.match(code('../../../../lib/event-today-read.server.ts'), /countdownDoor: viewerMemberType === 'couple' \? undefined : `\/dashboard\/\$\{eventId\}\/details`/, 'a helper’s Countdown changed target');
 });

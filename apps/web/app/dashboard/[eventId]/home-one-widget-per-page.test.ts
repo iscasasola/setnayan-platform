@@ -11,6 +11,12 @@
  *   3 · THE OTHER CALLERS STILL WORK: the params Home leans on are read by their pages as before (`?q=` by the
  *       Guests search, `?inspect=v:` and `?open=` by Suppliers, the Budget page's `?pay=`, `?tab=`, the Maker's `?stage=`).
  *
+ * RE-AIMED 1 Dec 2026 (owner, *"Approve it"* on the simpler event dashboard, drawing
+ * `prototypes/event_dashboard_simpler_2026-12-01/` T1–T2): the widgets LEFT Today (the board's parts are mounted by the
+ * Hub's Tools and their own tabs), so part 1 holds them where they are drawn (`drawBoard`), unchanged — one widget,
+ * one page. On Today the card's countdown became the number line: days → the Date Finder · coming → Guests · to pay →
+ * Budget, one page each; the list's doors are the rows' own, with nothing held out for a strip (`NOTHING_HELD`).
+ *
  * SABOTAGE (seen red): point the Guests "no reply" face at `/vendors` (1 red) · give Suppliers' tile door
  * `/budget` (1 red: two widgets on one page) · drop `?q=declined` from the can't-come face (2 red).
  */
@@ -25,9 +31,9 @@ import { rosterSearchMatches, type RosterFacts } from '@/lib/guest-roster-view';
 import type { GuestRow } from '@/lib/guests';
 import { resolveHubStageSelection } from '@/lib/event-hub-control';
 import { YOUR_TEAM_BUDGET_PART } from '@/lib/pillar-parts';
-import { HOME_CONTROL_KEYS, HOME_CONTROL_PAGE, homeControlTiles, homeToday, homeWaiting, type HomeControlKey } from './_components/home-control-faces';
-import { buildEventToday } from '@/lib/event-today';
-import { drawHome, loadHome, slice } from './home-render.harness';
+import { HOME_CONTROL_KEYS, HOME_CONTROL_PAGE, homeControlTiles, type HomeControlKey } from './_components/home-control-faces';
+import { NOTHING_HELD, buildEventToday } from '@/lib/event-today';
+import { drawBoard, drawHome, loadHome, slice } from './home-render.harness';
 
 test.before(loadHome);
 
@@ -59,7 +65,7 @@ const GRID_KEYS = HOME_CONTROL_KEYS.filter((k) => k !== 'count' && k !== 'plan')
 const hrefs = (html: string) => [...html.matchAll(/(?:href|data-home-face-href)="([^"]*)"/g)].map((m) => m[1]!);
 
 test('1 · every door inside a widget opens THAT widget’s one page — at every width', () => {
-  const html = drawHome();
+  const html = drawBoard();
   // 🌐 23 Nov 2026 (owner, v5 drawing): one copy of the widgets — the board's — at every width.
   assert.equal(html.split('data-home-control="compact"').length + html.split('data-home-control="detail"').length - 2, 0, 'a retired copy of the widgets is back');
   const board = slice(html, 'data-home-control="board"', ['data-home-services']);
@@ -81,18 +87,21 @@ test('1 · every door inside a widget opens THAT widget’s one page — at ever
     }
     assert.equal(owners.size, GRID_KEYS.length, `${version}: one page per widget`);
   }
-  // The card's countdown opens the Date Finder; the To do list's rows and line open Planning Stage.
-  const card = slice(html, 'data-home-card-countdown', ['data-home-today=']);
-  assert.deepEqual(hrefs(card).map(pageOf), ['Date Finder'], 'the card’s countdown opens another page');
+  // 🔢 Today's number line (1 Dec 2026): days → the Date Finder · coming → Guests · to pay → Budget — one page each.
+  const today = drawHome();
+  const nums = slice(today, 'data-home-card-numbers', ['</div>']);
+  assert.deepEqual(hrefs(nums).map(pageOf), ['Date Finder', 'Guests', 'Budget'], 'a number opens another page');
+  const card = slice(today, 'data-home-card-countdown', ['</a>']);
+  assert.deepEqual(hrefs(card).map(pageOf), ['Date Finder'], 'the days number opens another page');
   // RE-AIMED 20 Nov 2026 (Event Today, Focus shape): the To do block became the one "Needs you today" list, whose
   // rows are payments and asks as well as tasks. Each door in it is the door `lib/event-today.ts` names for a row —
   // never a page of the list's own — and the plan's own doors (the "N more" row, the closing line) still open
   // Planning Stage.
-  const todo = slice(html, 'data-home-todo=""', ['data-home-control="board"']);
+  const todo = slice(today, 'data-home-todo=""', ['data-home-control="board"']);
   const todoDoors = hrefs(todo).map((d) => d.replace(/&amp;/g, '&'));
   assert.ok(todoDoors.length > 0, 'the list has no door');
   const c = fixtureControl('e1');
-  const list = buildEventToday({ control: c, today: homeToday(c.next, c.guests, homeWaiting(c)), putOffs: [], todayIso: '2026-11-20' });
+  const list = buildEventToday({ control: c, today: NOTHING_HELD, putOffs: [], todayIso: '2026-11-20' });
   const named = new Set([list.more?.href, list.foot?.href, ...list.list.flatMap((r) => [r.href, r.pay?.href, r.door?.href])].filter(Boolean));
   for (const d of todoDoors) assert.ok(named.has(d), `the list opens ${d} — a door no row names`);
   assert.equal(pageOf(list.foot!.href), 'Planning Stage', 'the plan’s closing line opens another page');
@@ -146,10 +155,11 @@ test('3 · the params Home leans on still answer for every caller', () => {
   assert.ok(rosterSearchMatches('coming', row('attending'), facts) && !rosterSearchMatches('coming', row('declined'), facts), '?q=coming');
   assert.ok(rosterSearchMatches('no reply', row('pending'), facts) && !rosterSearchMatches('no reply', row('attending'), facts), '?q=no reply');
   assert.ok(rosterSearchMatches('declined', row('declined'), facts) && !rosterSearchMatches('declined', row('attending'), facts), '?q=declined');
-  // ?inspect=v: and ?open= — Suppliers resolves both, as it always has.
+  // ?open= — Suppliers resolves it. (?inspect=v: was the bench's desktop inspector; the bench was its only writer and it
+  // left the page with the 3 Dec 2026 Find | My list — a stale ?inspect= now simply opens Find.)
   const vendors = src('vendors/page.tsx');
-  assert.match(vendors, /sp\.inspect\.startsWith\('v:'\)/, 'Suppliers no longer reads ?inspect=v:');
-  assert.match(vendors, /initialOpenTile=\{sp\.open \?\? null\}/, 'Suppliers no longer reads ?open=');
+  // 3 Dec 2026: `?open=<tile>` opens Find with that category set (drawing S2) — the same tile, a new body.
+  assert.match(vendors, /\(typeof sp\.open === 'string' && sp\.open\)/, 'Suppliers no longer reads ?open=');
   // ?pay= — the Budget page opens that payment's sheet; an old `?part=budget` Suppliers link forwards there.
   assert.equal(YOUR_TEAM_BUDGET_PART, 'budget');
   assert.match(vendors, /if \(sp\.part === YOUR_TEAM_BUDGET_PART\) redirect\(budgetPageHref\(eventId, \{ pay: sp\.pay \}\)\);/, 'an old ?part=budget link no longer reaches the Budget page');

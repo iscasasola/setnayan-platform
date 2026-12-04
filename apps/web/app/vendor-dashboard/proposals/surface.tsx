@@ -10,6 +10,7 @@ import {
   PROPOSAL_STATUS_LABEL,
   PROPOSAL_STATUS_TONE,
   formatCentavos,
+  quoteStatusNow,
   type ProposalStatus,
 } from '@/lib/vendor-proposals';
 import { SubmitButton } from '@/app/_components/submit-button';
@@ -54,6 +55,7 @@ type ProposalRow = {
   status: ProposalStatus;
   total_centavos: number;
   valid_until: string | null;
+  valid_until_legacy: boolean | null;
   sent_at: string | null;
   created_at: string;
   event_id: string;
@@ -120,7 +122,7 @@ export default async function VendorProposalsPage({ searchParams }: Props) {
       supabase
         .from('vendor_proposals')
         .select(
-          'proposal_id, public_id, title, status, total_centavos, valid_until, sent_at, created_at, event_id',
+          'proposal_id, public_id, title, status, total_centavos, valid_until, valid_until_legacy, sent_at, created_at, event_id',
         )
         .eq('vendor_profile_id', profile.vendor_profile_id)
         .order('created_at', { ascending: false })
@@ -139,7 +141,9 @@ export default async function VendorProposalsPage({ searchParams }: Props) {
     ]);
 
   const templates = (templateRows ?? []) as TemplateRow[];
-  const proposals = (proposalRows ?? []) as ProposalRow[];
+  // ⏳ Expiry wins (N9): a live quote past its date is "Expired" here too, as the chat says.
+  const quoteDay = manilaTodayIsoFor(Date.now());
+  const proposals = ((proposalRows ?? []) as ProposalRow[]).map((p) => ({ ...p, status: quoteStatusNow(p, quoteDay) }));
   if (proposalRowsError) {
     logQueryError(
       'VendorProposalsSurface.rows',
@@ -166,12 +170,6 @@ export default async function VendorProposalsPage({ searchParams }: Props) {
           <FileText aria-hidden className="h-5 w-5" strokeWidth={1.75} />
         </span>
         <h1 className="text-3xl font-semibold tracking-tight">Quotes</h1>
-        <p className="max-w-prose text-sm text-ink/65">
-          Save your standard packages as templates once — the system fills in the
-          couple&rsquo;s name, date, venue, and live guest counts for any booked client, ready
-          to print. Numbers freeze when you send, so a quote never shifts under the
-          couple.
-        </p>
       </header>
 
       {notice ? (
@@ -196,12 +194,11 @@ export default async function VendorProposalsPage({ searchParams }: Props) {
         </h2>
         {bookedEvents.length === 0 ? (
           <p className="mt-2 text-sm text-ink/55">
-            No booked clients yet — quotes fill from a booked event&rsquo;s live details.
-            Once a couple books you, they&rsquo;ll appear here.
+            No booked clients yet.
           </p>
         ) : templates.length === 0 ? (
           <p className="mt-2 text-sm text-ink/55">
-            Save your first template below, then generate a quote from it.
+            No templates yet.
           </p>
         ) : (
           <form action={createProposal} className="mt-3 grid gap-2">
@@ -318,7 +315,7 @@ export default async function VendorProposalsPage({ searchParams }: Props) {
           </summary>
           {/* Keyed on the template count: a saved template joins the list above in place and this form starts empty. */}
           <StayForm key={`template-${templates.length}`} door="svProposals.saveTemplate" action={saveTemplate} className="mt-3 grid gap-2">
-            <input type="text" name="template_name" required maxLength={120} placeholder="Template name, e.g. Full wedding catering" className={shopInputClass} />
+            <input type="text" name="template_name" required maxLength={120} placeholder="Template name" className={shopInputClass} />
             <textarea
               name="body"
               rows={6}

@@ -68,7 +68,7 @@ export function useTodayDrag({ enabled, red, onOpen, onTomorrow, onRefuse }: { e
 /**
  * The two panes behind a moving row — drawn only while it moves, so a still row shows no colour at its edges. Each is a
  * ready-coloured layer that fades in past halfway (motion "Status change", Quick). Left: "Open in page ›". Right:
- * "Tomorrow", or on a red row "Can't push — urgent".
+ * "Tomorrow", or on a red row a lock alone (its words come in the refusal message).
  */
 export function TwoWayPanes({ tx, armed, red }: { tx: number; armed: 'open' | 'tomorrow' | null; red: boolean }) {
   return (
@@ -93,8 +93,11 @@ export function TwoWayPanes({ tx, armed, red }: { tx: number; armed: 'open' | 't
               opacity: tx < 0 ? (armed === 'tomorrow' || red ? 1 : 0.55) : 0,
             }}
           >
-            {red ? <Lock className="h-4 w-4 flex-none" strokeWidth={2} /> : <CalendarClock className="h-4 w-4 flex-none" strokeWidth={2} />}
-            {red ? 'Can’t push — urgent' : PUT_OFF_WORDS.pane}
+            {/* 🔒 An overdue (red) row only gives a little before it springs back, so its strip is too narrow for words —
+                they wrapped and were cut ("n't / ish / — / ent", owner 2 Dec 2026). It shows the lock alone; the refusal
+                is said in words by the message the release raises (`onRefuse` → PUT_OFF_WORDS.refused). */}
+            {red ? <Lock className="h-5 w-5 flex-none" strokeWidth={2} /> : <CalendarClock className="h-4 w-4 flex-none" strokeWidth={2} />}
+            {red ? null : PUT_OFF_WORDS.pane}
           </span>
         </>
   );

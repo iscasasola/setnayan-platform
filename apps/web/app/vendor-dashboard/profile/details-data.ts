@@ -1,3 +1,4 @@
+import { readQueuePlace } from '@/lib/verify-queue.server';
 import 'server-only';
 import { readRenewalView } from '@/lib/papers-renewal.server';
 
@@ -104,6 +105,8 @@ export type DetailsData = {
   fairWords: ClaimWord[] | null;
   sameDayAvailable: boolean;
   socialFeatureOptOut: boolean;
+  /** 🪪 false = the shop's own row was refused: its switches and plan are unknown (final check A5-G5-05). */
+  visibilityMeasured: boolean;
   socialAlreadyFeatured: boolean;
   openCorrections: VendorCorrectionRequestRow[];
   /**
@@ -328,6 +331,8 @@ export async function loadDetailsData(
     decisionReason: sentBackSlotKeys(uploads).length > 0 ? null : ((app?.decision_reason as string | null) ?? null),
     submitMissing: verificationSubmitMissing({ uploads }),
     renewal: await renewalRead,
+    // 🎫 The ticket and place in line while the papers wait (owner 2 Dec 2026).
+    queue: await readQueuePlace(app),
   };
   const requiredIn = verify.requiredIn;
   const isVerified = profile.public_visibility === 'verified';
@@ -395,6 +400,7 @@ export async function loadDetailsData(
     website: profile.website,
     about,
     sameDayAvailable: own.same_day_available === true,
+    visibilityMeasured: ownMeasured,
     socialFeatureOptOut: own.social_feature_opt_out === true,
     socialAlreadyFeatured: own.social_featured_at != null,
     openCorrections,

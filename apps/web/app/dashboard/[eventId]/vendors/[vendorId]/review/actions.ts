@@ -15,6 +15,7 @@ import {
 } from '@/lib/self-review-gate';
 import { refuseLimitedHelper } from '@/lib/host-gate';
 import { revalidateShopPage } from '@/lib/shop-page-cache';
+import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 
 /**
  * Open a vendor_disputes row so the demotion cron has input (cross-account QA,
@@ -249,7 +250,7 @@ export async function submitCoupleReview(formData: FormData) {
         .eq('event_id', eventId)
         .eq('marketplace_vendor_id', vendorProfileId)
         .eq('service_id', serviceIdRaw)
-        .in('status', ['contracted', 'deposit_paid', 'delivered', 'complete'])
+        .in('status', [...BOOKED_EVENT_VENDOR_STATUSES])
         .limit(1),
     ]);
     serviceId = svc && ((opened ?? []).length > 0 || (booked ?? []).length > 0) ? serviceIdRaw : null;

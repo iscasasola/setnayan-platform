@@ -192,3 +192,28 @@ test('a booking may hold a whole table; a couple sees only how many are free', (
   assert.deepEqual(seen, { available: 4 });
   assert.deepEqual(Object.keys(seen), ['available'], 'a couple is never told which table');
 });
+
+test('🪑 every chair’s back faces away from its table (2 Dec 2026 drawing) — one size for 2D and 3D', async () => {
+  const { tableGeometry, chairBackDeg, CHAIR_M } = await import('./geometry');
+  assert.deepEqual([CHAIR_M.seatW, CHAIR_M.seatD, CHAIR_M.seatR, CHAIR_M.backD], [0.42, 0.38, 0.09, 0.1]);
+  const away = (shape: Parameters<typeof tableGeometry>[0], n: number) => {
+    const geo = tableGeometry(shape, n);
+    for (const p of geo.seats) {
+      const d = (chairBackDeg(geo, p) * Math.PI) / 180;
+      const back = { x: p.x + Math.cos(d) * 10, y: p.y + Math.sin(d) * 10 };
+      const from = geo.curveCentre ?? { x: 0, y: 0 };
+      const inner = geo.curveCentre ? Math.hypot(p.x - from.x, p.y - from.y) < 100 : false;
+      const further = Math.hypot(back.x - from.x, back.y - from.y) > Math.hypot(p.x - from.x, p.y - from.y);
+      assert.equal(further, !inner, `${shape} ${n}: a chair at ${p.x.toFixed(0)},${p.y.toFixed(0)} turns its back the wrong way`);
+    }
+  };
+  away('round', 10);
+  away('square', 7);
+  away('long_banquet', 8);
+  away('family_head', 14);
+  away('sweetheart', 2);
+  away('serpentine', 5);
+  // a straight edge: square to it, never diagonal
+  const sq = tableGeometry('square', 8);
+  for (const p of sq.seats) assert.equal(Math.abs(chairBackDeg(sq, p)) % 90, 0);
+});

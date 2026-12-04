@@ -3,7 +3,7 @@
 # GENERATED — never hand-edit, never hand-merge (on a conflict take either side, then):
 #   node apps/web/scripts/lint-field-template.mjs --update-baseline
 # A RATCHET BOTH WAYS: a count may not rise, and a fall must be written here in the same PR.
-# 299 files · 699 boxes
+# 288 files · 678 boxes
 2 apps/web/app/_components/amendment-builder.tsx
 3 apps/web/app/_components/appointments-section.tsx
 1 apps/web/app/_components/chat-send-form.tsx
@@ -17,7 +17,6 @@
 2 apps/web/app/_components/paper-picker.tsx
 6 apps/web/app/_components/proposal-maker.tsx
 1 apps/web/app/_components/report-page-button.tsx
-1 apps/web/app/_components/requirements-modal.tsx
 1 apps/web/app/_components/schedule-suggest-chip.tsx
 1 apps/web/app/_components/timeline-row.tsx
 1 apps/web/app/_components/vendor-packages/lock-modal.tsx
@@ -59,7 +58,6 @@
 4 apps/web/app/admin/categories/_components/what-suppliers-fill-in.tsx
 2 apps/web/app/admin/completions/page.tsx
 21 apps/web/app/admin/compliance/_components/compliance-form.tsx
-3 apps/web/app/admin/concierge-abuse/page.tsx
 3 apps/web/app/admin/corrections/page.tsx
 1 apps/web/app/admin/data-privacy/_components/control-actions.tsx
 2 apps/web/app/admin/data-privacy/_components/task-actions.tsx
@@ -94,7 +92,7 @@
 3 apps/web/app/admin/settings/_surfaces/settings-surface.tsx
 5 apps/web/app/admin/settings/payment-methods/page.tsx
 1 apps/web/app/admin/studio/_surfaces/journal-spotlights-surface.tsx
-16 apps/web/app/admin/studio/_surfaces/social-queue-surface.tsx
+14 apps/web/app/admin/studio/_surfaces/social-queue-surface.tsx
 2 apps/web/app/admin/studio/_surfaces/songs-danger-controls.tsx
 1 apps/web/app/admin/studio/_surfaces/spotlight-awards-surface.tsx
 1 apps/web/app/admin/ugat/_components/ugat-console.tsx
@@ -105,9 +103,6 @@
 1 apps/web/app/admin/verify/_components/deep-search-chat.tsx
 3 apps/web/app/admin/verify/page.tsx
 1 apps/web/app/admin/website-media/clear-folder-button.tsx
-1 apps/web/app/dashboard/(account)/api-keys/page.tsx
-1 apps/web/app/dashboard/(account)/clusters/_components/create-cluster-form.tsx
-1 apps/web/app/dashboard/(account)/clusters/[clusterId]/_components/cluster-tools.tsx
 1 apps/web/app/dashboard/(account)/create-event/_components/ask-for-event-type.tsx
 1 apps/web/app/dashboard/(account)/create-event/_components/create-location-picker.tsx
 2 apps/web/app/dashboard/(account)/create-event/_components/event-type-picker.tsx
@@ -147,7 +142,6 @@
 1 apps/web/app/dashboard/[eventId]/guests/claims/link-picker.tsx
 1 apps/web/app/dashboard/[eventId]/guests/invite/_components/invite-link.tsx
 3 apps/web/app/dashboard/[eventId]/guests/new/page.tsx
-3 apps/web/app/dashboard/[eventId]/guests/quick/_components/quick-add-list.tsx
 1 apps/web/app/dashboard/[eventId]/guests/send/_components/send-run.tsx
 1 apps/web/app/dashboard/[eventId]/invitation/_components/guest-invite-modal.tsx
 1 apps/web/app/dashboard/[eventId]/invitation/_components/reissue-qr-button.tsx
@@ -200,15 +194,11 @@
 1 apps/web/app/dashboard/[eventId]/studio/panood/_components/copy-link.tsx
 1 apps/web/app/dashboard/[eventId]/studio/panood/setup/page.tsx
 1 apps/web/app/dashboard/[eventId]/studio/papic/_components/challenge-add-sheet.tsx
-1 apps/web/app/dashboard/[eventId]/studio/papic/couple-challenges-manager.tsx
 1 apps/web/app/dashboard/[eventId]/studio/patiktok/_components/tag-sheet.tsx
 3 apps/web/app/dashboard/[eventId]/studio/playlist/_components/playlist-pick-row.tsx
 3 apps/web/app/dashboard/[eventId]/studio/playlist/_components/playlist-slot-section.tsx
 4 apps/web/app/dashboard/[eventId]/studio/save-the-date/_components/StdBuilderClient.tsx
 1 apps/web/app/dashboard/[eventId]/vendors/_components/accordion-lock.tsx
-1 apps/web/app/dashboard/[eventId]/vendors/_components/build-body.tsx
-1 apps/web/app/dashboard/[eventId]/vendors/_components/build-compare.tsx
-1 apps/web/app/dashboard/[eventId]/vendors/_components/team-controls.tsx
 2 apps/web/app/dashboard/[eventId]/vendors/[vendorId]/review/_components/recommend-vendor-card.tsx
 3 apps/web/app/dashboard/[eventId]/vendors/[vendorId]/review/page.tsx
 2 apps/web/app/dashboard/[eventId]/vendors/[vendorId]/workspace/_components/change-order-trail.tsx
@@ -248,7 +238,7 @@
 2 apps/web/app/panood/control/[eventId]/_components/venue-screens-section.tsx
 10 apps/web/app/panood/control/[eventId]/page.tsx
 2 apps/web/app/papic/decorate/_components/kwento-decorator.tsx
-2 apps/web/app/papic/guest/_components/papic-guest-capture.tsx
+1 apps/web/app/papic/guest/_components/papic-guest-capture.tsx
 2 apps/web/app/papic/order/[token]/page.tsx
 1 apps/web/app/signup/page.tsx
 2 apps/web/app/signup/you/_components/you-card.tsx
@@ -293,13 +283,12 @@
 2 apps/web/app/vendor-dashboard/services/_components/service-list-editors.tsx
 1 apps/web/app/vendor-dashboard/services/_components/service-wizard.tsx
 1 apps/web/app/vendor-dashboard/services/_components/services-manager.tsx
-4 apps/web/app/vendor-dashboard/shop/_components/docs-body.tsx
+1 apps/web/app/vendor-dashboard/shop/_components/docs-body.tsx
 7 apps/web/app/vendor-dashboard/shop/_components/editable-row.tsx
 2 apps/web/app/vendor-dashboard/shop/_components/public-line-card.tsx
 2 apps/web/app/vendor-dashboard/shop/_components/request-correction-card.tsx
 2 apps/web/app/vendor-dashboard/shop/_components/voice-match-card.tsx
 1 apps/web/app/vendor-dashboard/team/_components/helpers-view.tsx
-1 apps/web/app/vendor-dashboard/website/_components/page-parts.tsx
 1 apps/web/app/vendor-dashboard/website/_components/review-replies.tsx
 1 apps/web/app/wall/[eventId]/_components/wall-claim.tsx
 1 apps/web/components/thumb-row.tsx

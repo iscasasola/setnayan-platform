@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { isRedirectError } from 'next/dist/client/components/redirect-error';
 import { getURLFromRedirectError } from 'next/dist/client/components/redirect';
-import { COULD_NOT_SAVE, redirectPath, type StayResult } from '@/lib/save-in-place';
+import { COULD_NOT_SAVE, pickedAnswerOf, redirectPath, type StayResult } from '@/lib/save-in-place';
 import { isStayDoor, type StayDoor } from '@/lib/stay-doors';
 import { limitedHelperRefusal } from '@/lib/host-gate';
 import { plainRefusal } from '@/app/dashboard/[eventId]/guests/_components/plain-refusal';
@@ -36,8 +36,10 @@ export async function saveInPlace(door: StayDoor, formData: FormData): Promise<S
     if (helperRefusal) return { ok: false, error: helperRefusal };
   }
   try {
-    await run(formData);
-    return { ok: true };
+    const out = await run(formData);
+    /* ✋ A many-photo press (`back=select`) answers instead of redirecting — its counts go back as they are. Any
+       other press is read exactly as before. */
+    return (formData.get('back') === 'select' ? pickedAnswerOf(out) : null) ?? { ok: true };
   } catch (e) {
     if (!isRedirectError(e)) {
       /* A refusal a gate throws with its own words (`refuseLimitedHelper`) is said as it is — a database's words never

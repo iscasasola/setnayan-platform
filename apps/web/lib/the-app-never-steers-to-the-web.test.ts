@@ -38,7 +38,8 @@ const NEVER_IN_THE_APP = new Map<string, Why>([
     'lib/iap/where-bought.ts',
     {
       why: '"On · bought on the web" is a STATUS (where an owned Live Watch was bought, owner 2026-10-21), drawn on Home only inside the Apple branch — where the same item IS sold in the app; it asks nobody to go anywhere',
-      gate: { file: 'app/dashboard/[eventId]/page.tsx', re: /getIapGate\(\)\.then\(async \(\{ iap \}\) => \{\s*if \(!iap\) return null;/ },
+      // Home's Apple reads are started by the event's one Today reader (the page awaits them).
+      gate: { file: 'lib/event-today-read.server.ts', re: /getIapGate\(\)\s*\.then\(async \(\{ iap \}\) => \{\s*if \(!iap\) return null;/ },
     },
   ],
   [

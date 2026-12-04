@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { layerHolder, layerMayStepBack, layerOpens } from './use-back-closes';
+import { layerHolder, layerMayStepBack, layerOpens, layerPopCloses } from './use-back-closes';
 import { stripComments } from './strip-comments';
 
 const NEXT = { __NA: true, __PRIVATE_NEXTJS_INTERNALS_TREE: 'x' };
@@ -51,14 +51,36 @@ test('a layer never steps back over an entry nobody marked (a navigation it did 
 test('the hook is wired to the rule: it opens through layerOpens and every clean-up asks layerMayStepBack', () => {
   const src = stripComments(readFileSync(join(process.cwd(), 'lib/use-back-closes.ts'), 'utf8'));
   const hook = src.slice(src.indexOf('export function useBackCloses'));
-  assert.match(hook, /const step = layerOpens\(st, id\.current\)/);
+  assert.match(hook, /const step = layerOpens\(st, id\.current, over\)/);
   assert.match(hook, /window\.history\.replaceState\(step\.replace, ''\)/);
-  assert.match(hook, /const ours = \(\) => layerMayStepBack\(window\.history\.state, id\.current\)/);
-  // Both deferred clean-ups step back only through `ours()`.
-  const backs = [...hook.matchAll(/window\.history\.back\(\)/g)].length;
-  const guarded = [...hook.matchAll(/if \(ours\(\)\) window\.history\.back\(\)/g)].length;
-  assert.equal(guarded, 2, 'a clean-up steps back without asking whether it still holds the entry');
-  assert.equal(backs, 3, 'the hook gained or lost a step-back (2 clean-ups + the close button)');
+  // Every way a layer closes asks ONE rule: `closeStep` → `layerCloseStep` → `layerMayStepBack`.
+  assert.match(src, /const step = layerCloseStep\(st, id, leaving\(\)\)/);
+  assert.match(src, /export function layerCloseStep[\s\S]*?if \(!layerMayStepBack\(state, id\)\) return null/);
+  const backs = [...src.matchAll(/window\.history\.back\(\)/g)].length;
+  assert.equal(backs, 1, 'a step-back that skips `closeStep` (and so skips asking whether it still holds the entry)');
+  const steps = [...hook.matchAll(/closeStep\(id\.current\)/g)].length;
+  assert.equal(steps, 3, 'the hook gained or lost a way to close (2 clean-ups + the close button)');
   // No layer marks the entry with a bare `true` any more (every mark names its layer).
   assert.doesNotMatch(hook, /\[MARK\]: true/);
+});
+
+test('✋ a layer opened OVER a screen (select mode in a risen album) stacks its own entry; its Back keeps the screen', () => {
+  // The risen screen holds its entry; select mode opens over it with `over` → a second entry, not a takeover.
+  const screen = (layerOpens(NEXT, 'rise') as { push: Record<string, unknown> }).push;
+  const select = layerOpens(screen, 'select', true);
+  assert.ok(select && 'push' in select, 'select mode took the screen’s entry over — one Back would close both');
+  assert.equal(layerHolder((select as { push: Record<string, unknown> }).push), 'select');
+  // Back from select lands on the screen's own entry: the screen stays, select mode leaves.
+  assert.equal(layerPopCloses(screen, 'rise'), false, 'the screen closed on a Back that only left select mode');
+  assert.equal(layerPopCloses(screen, 'select'), true);
+  // Without `over` the swap rule is unchanged.
+  assert.ok('replace' in (layerOpens(screen, 'next') ?? {}));
+});
+
+test('✋ select mode opens with `over`, and a pop on a layer’s own entry never closes it', () => {
+  const hook = stripComments(readFileSync(join(process.cwd(), 'lib/use-back-closes.ts'), 'utf8'));
+  assert.match(hook, /layerOpens\(st, id\.current, over\)/);
+  assert.match(hook, /if \(!layerPopCloses\(window\.history\.state, id\.current\)\) return;/);
+  const sel = stripComments(readFileSync(join(process.cwd(), 'app/_components/memories/use-photo-select.ts'), 'utf8'));
+  assert.match(sel, /useBackCloses\(on, leave, \{ over: true \}\)/);
 });

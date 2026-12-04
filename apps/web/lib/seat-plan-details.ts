@@ -28,7 +28,7 @@
 import { formatCount } from './format-number';
 
 /** A marker the plan draws once (a singleton), as the editor names it. */
-export type SeatPlanMarker = 'stage' | 'entrance' | 'service' | 'dance' | 'cocktail';
+export type SeatPlanMarker = 'stage' | 'entrance' | 'service' | 'speakers' | 'dance' | 'cocktail';
 
 /** What is selected on the plan — the editor's own two selections. */
 export type SeatPlanSelection = {
@@ -67,7 +67,7 @@ export function parseSeatPlanPiece(key: string | null | undefined): SeatPlanSele
   return none;
 }
 
-const MARKERS: readonly SeatPlanMarker[] = ['stage', 'entrance', 'service', 'dance', 'cocktail'];
+const MARKERS: readonly SeatPlanMarker[] = ['stage', 'entrance', 'service', 'speakers', 'dance', 'cocktail'];
 
 /** One row of the LEFT column. */
 export type SeatPlanPlaceRow = {
@@ -83,10 +83,42 @@ export type SeatPlanPlaceInput = {
   dance: boolean;
   entrance: { enabled: boolean; walkThrough: boolean };
   service: boolean;
+  /** 🔊 The Speakers element (seat plan § 4.7 · E). Omitted = not on the plan. */
+  speakers?: boolean;
   cocktail: { enabled: boolean; label: string };
   booths: ReadonlyArray<{ id: string; label: string }>;
   signs: ReadonlyArray<{ id: string; label: string }>;
 };
+
+/** One stored table row (a piece of a unit), as the place list reads it. */
+export type SeatPlanPlacePiece = SeatPlanPlaceInput['tables'][number];
+
+/**
+ * 🪑 A JOINED SET OR A SERPENTINE IS ONE ROW (seat plan BUILD-PLAN § 4 row 5 · DECISION_LOG 2026-12-02 rulings 4–6).
+ * The units come from `groupTablesIntoUnits` (pieces in the plan's order); each becomes ONE row: the set's name (its
+ * first piece's, which every piece shows), everyone seated at any piece, and the set's total seats. Its key is the
+ * first piece, so a tap picks the set (the plan lights every piece of it). A joined set reads "3 tables joined", the
+ * words the side panel already uses; a serpentine keeps its shape word (it is one table). The plan still draws each
+ * piece with its own badge (1A · 1B · 1C), where a seat's own piece matters. 🔒 seat-plan-place-units.test.ts
+ */
+export function seatPlanPlaceUnits(
+  units: ReadonlyArray<{ serpentine: boolean; pieces: ReadonlyArray<SeatPlanPlacePiece> }>,
+): SeatPlanPlacePiece[] {
+  return units.flatMap((u) => {
+    const lead = u.pieces[0];
+    if (!lead) return [];
+    if (u.pieces.length === 1) return [lead];
+    return [
+      {
+        id: lead.id,
+        label: lead.label,
+        shape: u.serpentine ? lead.shape : `${formatCount(u.pieces.length)} tables joined`,
+        seated: u.pieces.reduce((n, p) => n + p.seated, 0),
+        seats: u.pieces.reduce((n, p) => n + p.seats, 0),
+      },
+    ];
+  });
+}
 
 /**
  * THE PLACE, AS THE NAVIGATOR LISTS IT: the tables first (each "4/8 seats ·
@@ -107,6 +139,7 @@ export function seatPlanPlaceRows(input: SeatPlanPlaceInput): SeatPlanPlaceRow[]
   if (input.dance) place('dance', 'Dance floor');
   if (input.entrance.enabled) place('entrance', input.entrance.walkThrough ? 'Walk-through' : 'Entrance');
   if (input.service) place('service', 'Service door');
+  if (input.speakers) place('speakers', 'Speakers');
   if (input.cocktail.enabled) place('cocktail', input.cocktail.label.trim() || 'Cocktail area', 'A second room');
   for (const b of input.booths) rows.push({ key: `booth:${b.id}`, group: 'place', label: b.label.trim() || 'Booth', sub: 'Booth' });
   for (const s of input.signs) rows.push({ key: `sign:${s.id}`, group: 'place', label: s.label.trim() || 'Sign', sub: 'Sign' });

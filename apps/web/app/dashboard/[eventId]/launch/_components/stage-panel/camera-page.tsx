@@ -107,7 +107,9 @@ export function CameraPage({
   onPick: () => void;
 }) {
   /* 💎 The event's Logo & QR part (or Full Pro), as the viewer is shown it — the camera's Pro dress. */
-  const pro = useMaker()?.lookPages?.camera?.pro ?? false;
+  const maker = useMaker();
+  const pro = maker?.lookPages?.camera?.pro ?? false;
+  const creditsLeft = maker?.papicCreditsLeft ?? null;
   const [hosts, setHosts] = useState<readonly HTMLElement[]>([]);
   /** Bumped whenever a canvas says it is ready — a page under the camera is a new document. */
   const [canvas, setCanvas] = useState(0);
@@ -228,7 +230,8 @@ export function CameraPage({
       {hosts.map((host, i) =>
         createPortal(
           <>
-            <CameraFace pro={pro} logo={brand.logo} accent={brand.accent} />
+            {/* The event's own credits left (`late.papicCreditsLeft`); none read yet → the chip says the word, no number. */}
+            <CameraFace pro={pro} logo={brand.logo} accent={brand.accent} creditsLeft={creditsLeft} />
             {picked ? (
               <>
                 {/* The frame, INSIDE the edge (prototype `.camfull .pt.on::after`), and the part's name on it. */}

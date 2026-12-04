@@ -351,12 +351,27 @@ export const MAYA_INTEGRATION = {
   endpointEnv: 'MAYA_CHECKOUT_ENDPOINT',
 } as const;
 
+/**
+ * 💳 Maya Vault (owner 2026-12-01, DECISION_LOG 723109bc) — a second key pair, only for saving a supplier's card and
+ * charging it later (maker auto-renew). Same host and endpoint as Checkout; its own switch (`maya_vault_enabled`).
+ */
+export const MAYA_VAULT_INTEGRATION = {
+  id: 'maya_vault',
+  label: 'Maya Vault — saved cards',
+  publicKeyColumn: 'maya_vault_public_key_enc',
+  publicKeyEnv: 'MAYA_VAULT_PUBLIC_KEY',
+  secretKeyColumn: 'maya_vault_secret_key_enc',
+  secretKeyEnv: 'MAYA_VAULT_SECRET_KEY',
+} as const;
+
 /** All secret columns across every registry — for the console presence map. */
 export const ALL_SECRET_COLUMNS: readonly string[] = [
   ...SECRET_INTEGRATIONS.map((i) => i.secretColumn),
   ...CREDENTIAL_INTEGRATIONS.map((i) => i.secretColumn),
   MAYA_INTEGRATION.publicKeyColumn,
   MAYA_INTEGRATION.secretKeyColumn,
+  MAYA_VAULT_INTEGRATION.publicKeyColumn,
+  MAYA_VAULT_INTEGRATION.secretKeyColumn,
 ];
 
 export { projectNumberFromClientId } from './project-number';

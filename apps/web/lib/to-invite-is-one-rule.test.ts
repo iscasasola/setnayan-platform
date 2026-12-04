@@ -261,7 +261,8 @@ test('every surface is WIRED to the one rule, and none keeps a count of its own'
   assert.match(run, /Invite \{formatCount\(position\)\} of \{formatCount\(total\)\}/);
   const home = read('lib/home-first-screen.ts');
   assert.match(home, /unsent: rows\.filter\(\(g\) => isToInvite\(g\)\)\.length/, 'Home does not ask the one rule');
-  assert.match(read('app/dashboard/[eventId]/page.tsx'), /guests: homeGuestsRead\(guests, guestsMeasured\)/);
+  // Home's picker is composed by the event's one Today reader (the page and My Home's "N need you" both run it).
+  assert.match(read('lib/event-today-read.server.ts'), /guests: homeGuestsRead\(guests, guestsMeasured\)/);
   // The List's own "Invite N" and "Pick who" already ask it.
   const screen = read('app/dashboard/[eventId]/guests/_components/guests-screen.tsx');
   assert.match(screen, /\.filter\(\(g\): g is GuestRow => Boolean\(g\) && isToInvite\(g!\)\)/);

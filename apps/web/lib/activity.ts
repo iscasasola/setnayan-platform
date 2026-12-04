@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { awaitsReply, isToInvite } from '@/lib/guest-roster-view';
 
 export type ActivityItem = {
   id: string;
@@ -9,17 +10,32 @@ export type ActivityItem = {
 
 type Row = Pick<ActivityItem, 'id' | 'at' | 'description' | 'href'>;
 
+/** The feed plus WHICH of its four sources could not be read (A2-B9: a refused read is never "nothing happened"). */
+export type ActivityRead = {
+  items: ActivityItem[];
+  /** The sources that were refused, in the couple's words. Empty = every source was read. */
+  refused: string[];
+};
+
 export async function fetchEventActivity(
   supabase: SupabaseClient,
   eventId: string,
   limit: number,
 ): Promise<ActivityItem[]> {
+  return (await fetchEventActivityMeasured(supabase, eventId, limit)).items;
+}
+
+export async function fetchEventActivityMeasured(
+  supabase: SupabaseClient,
+  eventId: string,
+  limit: number,
+): Promise<ActivityRead> {
   const perSource = Math.min(Math.max(limit, 20), 200);
 
   const [guestsRes, vendorsRes, ordersRes, blocksRes] = await Promise.all([
     supabase
       .from('guests')
-      .select('guest_id, first_name, last_name, rsvp_status, created_at, updated_at')
+      .select('guest_id, first_name, last_name, rsvp_status, created_at, updated_at, role, entry_source, passed_away, invitation_sent_at, plus_one_of_guest_id, plus_one_name_confirmed_at')
       .eq('event_id', eventId)
       .order('created_at', { ascending: false })
       .limit(perSource),
@@ -47,15 +63,19 @@ export async function fetchEventActivity(
 
   for (const g of guestsRes.data ?? []) {
     const name = [g.first_name, g.last_name].filter(Boolean).join(' ').trim() || 'Guest';
+    // 🔑 "Awaiting RSVP" is "No reply" — `awaitsReply`, invited guests who have not replied (owner 2026-12-02,
+    // "invited guests only everywhere"); a guest still to invite says so (`isToInvite`), never "awaiting RSVP".
+    const facts = g as unknown as Parameters<typeof awaitsReply>[0] & Parameters<typeof isToInvite>[0];
     const rsvp =
-      g.rsvp_status === 'pending' ? 'awaiting RSVP'
+      g.rsvp_status === 'pending'
+        ? awaitsReply(facts) ? 'awaiting RSVP' : isToInvite(facts) ? 'to invite' : ''
       : g.rsvp_status === 'attending' ? 'confirmed attending'
       : g.rsvp_status === 'declined' ? 'declined'
       : g.rsvp_status ?? '';
     rows.push({
       id: `guest-${g.guest_id}`,
       at: g.created_at,
-      description: `${name} added · ${rsvp}`,
+      description: rsvp ? `${name} added · ${rsvp}` : `${name} added`,
       href: `/dashboard/${eventId}/guests/${g.guest_id}`,
     });
   }
@@ -89,7 +109,12 @@ export async function fetchEventActivity(
   }
 
   rows.sort((a, b) => (b.at ?? '').localeCompare(a.at ?? ''));
-  return rows.slice(0, limit);
+  const refused: string[] = [];
+  if (guestsRes.error) refused.push('guests');
+  if (vendorsRes.error) refused.push('suppliers');
+  if (ordersRes.error) refused.push('orders');
+  if (blocksRes.error) refused.push('schedule');
+  return { items: rows.slice(0, limit), refused };
 }
 
 function formatPeso(value: number | null): string | null {

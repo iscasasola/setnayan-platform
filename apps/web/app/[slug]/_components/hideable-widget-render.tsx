@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { EventWords } from '../_lib/event-words';
 import { eventTimezoneFromCoords } from '@/lib/event-timezone.server';
 import { formatEventDate } from '@/lib/events';
@@ -111,6 +112,8 @@ type HideableWidgetProps = {
   /** 🎨 The stage this page draws — the scene's style (`canvas.style`) is
    *  resolved for it. Absent → every widget keeps its shipped look. */
   stage?: HubStage | null;
+  /** 🔜 The countdown card's foot line (`CountdownWidget` `foot`) — the guest's Save the Date hands in what comes next. */
+  countdownFoot?: ReactNode;
 };
 
 /**
@@ -139,6 +142,7 @@ function HideableWidgetBody({
   dressCodeEveryRole = false,
   stage = null,
   artKit = null,
+  countdownFoot = null,
 }: HideableWidgetProps) {
   // The is_always_on widgets render in fixed positions in the parent
   // function. This dispatcher only renders hideable widgets; receiving
@@ -227,6 +231,7 @@ function HideableWidgetBody({
           bare={bare}
           sceneStyle={sceneStyle}
           kit={artKit ? <KitSlot kit={artKit} slot="countdown" /> : null}
+          foot={countdownFoot}
         />
       ) : null;
 

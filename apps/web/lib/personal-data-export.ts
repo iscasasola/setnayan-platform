@@ -301,6 +301,7 @@ export async function buildPersonalDataExport(
     chatMutesRes,
     eventTypeAsksRes,
     signupAttributionRes,
+    signupSourceRes,
     vendorReuseRequestsRes,
     workingNotesRes,
     broadcastsSentRes,
@@ -308,7 +309,6 @@ export async function buildPersonalDataExport(
     accessRequestsRes,
     changeRequestsRes,
     eventRemovalReasonsRes,
-    eventClustersRes,
     ownCostsRes,
     ownColourGrantsRes,
     ownColourChangesRes,
@@ -323,6 +323,8 @@ export async function buildPersonalDataExport(
     ownFeeDisputesRes,
     ownPollVotesRes,
     ownCakeDesignsRes,
+    ownGownDesignsRes,
+    ownGownFittingsRes,
     ownFocusPutOffsRes,
     ownEventPutOffsRes,
   ] = await Promise.all([
@@ -616,6 +618,12 @@ export async function buildPersonalDataExport(
       .from('signup_attributions')
       .select('vendor_profile_id, via, src, utm, created_at')
       .eq('user_id', user.id),
+    // RA 10173 (30 Nov 2026) — which ad (utm words, click id present or not) brought the subject's sign-up (migration
+    // 20271371953179, `signup_sources`): one row, keyed to them (user_id), readable under their own RLS.
+    supabase
+      .from('signup_sources')
+      .select('utm_source, utm_medium, utm_campaign, fbclid_present, created_at')
+      .eq('user_id', user.id),
     // RA 10173 (2026-08-04) — RE-BOOKING REQUESTS the subject initiated
     // (migration 20271103100614). AUTHOR-scoped on requested_by_user_id, not
     // event-scoped: the row records a request THIS person made, and a co-host
@@ -729,27 +737,6 @@ export async function buildPersonalDataExport(
       .from('event_deletion_requests')
       .select('event_name, reason_code, reason, status, created_at')
       .eq('user_id', user.id)
-      .order('created_at', { ascending: true }),
-    /*
-      RA 10173 (2026-09-02) — the "years" the subject grouped their own
-      celebrations into (item 7 phase 7a, migration 20271189765490). The name
-      is free text they typed and the grouping is their own organising work,
-      so it is personal data OF them and belongs in their export.
-
-      🔑 SCOPED TO `owner_user_id`, THE OWNER — never to the celebration. A
-      cluster is readable by nobody but the person who made it, and a
-      co-organiser's grouping of a shared wedding is THEIR record, not this
-      person's. Same line already drawn for `event_deletion_requests` above.
-
-      ⚠ The MEMBER rows are deliberately not a second lane. Which celebrations
-      sit in the year is already answerable from `event_memberships` above, and
-      a membership row's `event_id` would export a bare uuid the subject cannot
-      resolve — no added transparency, one more identifier on the page.
-    */
-    supabase
-      .from('event_clusters')
-      .select('public_id, display_name, created_at')
-      .eq('owner_user_id', user.id)
       .order('created_at', { ascending: true }),
     // RA 10173 (2026-09-03) — costs the subject RECORDED THEMSELVES (BA7,
     // migration 20271193967957). `event_costs` is the couple's own spending
@@ -913,6 +900,24 @@ export async function buildPersonalDataExport(
       .select('design_id, thread_id, vendor_service_id, config, design, estimate_centavos, created_at')
       .eq('created_by', user.id)
       .order('created_at', { ascending: true }),
+    // RA 10173 (2026-11-27) — THE GOWN DESIGNS THIS SUBJECT SENT from the chat's Attire Maker (gown maker port B1).
+    // AUTHOR-scoped on created_by: her own design, the body numbers she typed, the quantities and the one estimate.
+    // No cost line is ever stored on this row, so none can reach the file.
+    supabase
+      .from('gown_designs')
+      .select('design_id, thread_id, vendor_service_id, config, body, measures, quantities, estimate_centavos, share_as, created_at')
+      .eq('created_by', user.id)
+      .order('created_at', { ascending: true }),
+    // RA 10173 (2026-11-27, coordinator ruling) — THE DESIGNER'S TAPE ON HER GOWN DESIGNS. Her body, measured by the
+    // shop: personal data about her, so it is in her file. Read-only here; in the app it stays shop-only (its RLS admits
+    // the shop alone), so it is read on the SERVICE-ROLE client, scoped by an inner join to the designs SHE sent.
+    admin
+      ? admin
+          .from('gown_fittings')
+          .select('design_id, fit, fit_at, gown_designs!inner(created_by)')
+          .eq('gown_designs.created_by', user.id)
+          .order('fit_at', { ascending: true })
+      : Promise.resolve(null),
     // RA 10173 (2026-11-19) — an admin's OWN "Do it tomorrow" on Focus (Today v3 part 4, migration 20271355036188).
     // Owner-scoped on user_id: which Focus item, until which day. Nobody else's record is in it.
     supabase
@@ -950,6 +955,7 @@ export async function buildPersonalDataExport(
     compGrantsRes,
     eventTypeSignupsRes,
     weddingTypeSignupsRes,
+    eventLeaveNotesRes,
     creatorChaptersRes,
     articleRepliesRes,
     voucherEligibilityRes,
@@ -1043,6 +1049,15 @@ export async function buildPersonalDataExport(
       .select('signup_id, email, ceremony_type_interested, region, expected_wedding_date, notes, notified_at, created_at')
       .eq('user_id', user.id)
       .order('created_at', { ascending: true }),
+    // The note they kept for themselves when they left an event ("Leave this event"). No API role reaches the table
+    // (RLS on, no policy, no grant), so it is read on the privileged client, bounded by the subject's own id.
+    admin
+      ? admin
+          .from('event_leave_notes')
+          .select('event_id, note, left_at, left_thread_ids')
+          .eq('user_id', user.id)
+          .order('left_at', { ascending: true })
+      : Promise.resolve(null),
     // Creator chapters they wrote — their own words and links.
     supabase
       .from('creator_chapters')
@@ -1250,6 +1265,7 @@ export async function buildPersonalDataExport(
   const chatMutes = listOutcome('chat_thread_mutes', chatMutesRes);
   const eventTypeAsks = listOutcome('event_type_requests', eventTypeAsksRes);
   const signupAttribution = listOutcome('signup_attributions', signupAttributionRes);
+  const signupSource = listOutcome('signup_sources', signupSourceRes);
   const vendorReuseRequests = listOutcome('vendor_reuse_requests', vendorReuseRequestsRes);
   const ownSuggestions = listOutcome('event_inspiration_suggestions', ownSuggestionsRes);
   const couplePhotoShares = listOutcome('couple_photo_shares', couplePhotoSharesRes);
@@ -1259,6 +1275,8 @@ export async function buildPersonalDataExport(
   const ownFeeDisputes = listOutcome('booking_fee_disputes_raised', ownFeeDisputesRes);
   const ownPollVotes = listOutcome('chat_poll_votes', ownPollVotesRes);
   const ownCakeDesigns = listOutcome('cake_designs_sent', ownCakeDesignsRes);
+  const ownGownDesigns = listOutcome('gown_designs_sent', ownGownDesignsRes);
+  const ownGownFittings = listOutcome('gown_fittings_of_her_designs', ownGownFittingsRes, adminUnavailable);
   const ownFocusPutOffs = listOutcome('admin_focus_put_offs', ownFocusPutOffsRes);
   const ownEventPutOffs = listOutcome('event_today_put_offs', ownEventPutOffsRes);
   const workingNotes = listOutcome(
@@ -1278,7 +1296,6 @@ export async function buildPersonalDataExport(
     'event_removals_asked_for',
     eventRemovalReasonsRes,
   );
-  const eventClusters = listOutcome('years_you_grouped', eventClustersRes);
   const ownCosts = listOutcome('own_costs_recorded', ownCostsRes);
   const ownColourGrants = listOutcome('own_colour_access_held', ownColourGrantsRes);
   const ownColourChanges = listOutcome('own_colour_changes_made', ownColourChangesRes);
@@ -1293,6 +1310,7 @@ export async function buildPersonalDataExport(
   const compGrants = listOutcome('comps_given_to_you', compGrantsRes);
   const eventTypeSignups = listOutcome('notify_me_signups (event types)', eventTypeSignupsRes, adminUnavailable);
   const weddingTypeSignups = listOutcome('notify_me_signups (wedding types)', weddingTypeSignupsRes);
+  const eventLeaveNotes = listOutcome('event_leave_notes', eventLeaveNotesRes, adminUnavailable);
   const creatorChapters = listOutcome('creator_chapters', creatorChaptersRes);
   const articleReplies = listOutcome('article_replies', articleRepliesRes);
   const voucherEligibility = listOutcome('vouchers_you_were_offered', voucherEligibilityRes);
@@ -1387,6 +1405,7 @@ export async function buildPersonalDataExport(
   // lets `export_complete` below be a true assertion rather than a hope.
   const incompleteSections = collectIncomplete([
     profile,
+    eventLeaveNotes,
     events,
     ownedEvents,
     vendorProfile,
@@ -1420,6 +1439,8 @@ export async function buildPersonalDataExport(
     ownFeeDisputes,
     ownPollVotes,
     ownCakeDesigns,
+    ownGownDesigns,
+    ownGownFittings,
     ownFocusPutOffs,
     ownEventPutOffs,
     // ⚠ These ten were read and shipped but missing from this list until
@@ -1434,10 +1455,10 @@ export async function buildPersonalDataExport(
     chatMutes,
     eventTypeAsks,
     signupAttribution,
+    signupSource,
     vendorReuseRequests,
     ownSuggestions,
     eventRemovalReasons,
-    eventClusters,
     // The 39 undecided, sorted (2026-11-05).
     notificationsReceived,
     receipts,
@@ -1562,6 +1583,7 @@ export async function buildPersonalDataExport(
     chats_you_muted: chatMutes.rows,
     event_type_requests: eventTypeAsks.rows,
     signup_attribution: signupAttribution.rows,
+    signup_source: signupSource.rows,
     vendor_reuse_requests: vendorReuseRequests.rows,
     // 🤝🖼 Photos the subject suggested to couples' boards as a booked supplier (author-scoped).
     inspiration_suggestions_sent: ownSuggestions.rows,
@@ -1601,12 +1623,18 @@ export async function buildPersonalDataExport(
     chat_poll_votes: ownPollVotes.rows,
     // 🎂 The cake designs the subject sent from the chat's Cake Maker (their picks and the estimate). Author-scoped.
     cake_designs_sent: ownCakeDesigns.rows,
+    // 👗 The gown designs the subject sent from the chat's Attire Maker (her design, her numbers, the estimate). Author-scoped.
+    gown_designs_sent: ownGownDesigns.rows,
+    // 📏 The designer's tape on the gown designs she sent (her body, measured by the shop). Read-only; the shop's
+    // own staff id is not in the projection.
+    gown_fittings_of_her_designs: ownGownFittings.rows.map((r) => {
+      const { gown_designs: _join, ...row } = r as Record<string, unknown>;
+      return row;
+    }),
     // ⏭ An admin's own Focus items put off with "Do it tomorrow". Owner-scoped.
     admin_focus_put_offs: ownFocusPutOffs.rows,
     // ⏭ The subject's own event Today rows put off with "Do it tomorrow". Owner-scoped.
     event_today_put_offs: ownEventPutOffs.rows,
-    // The years the subject grouped their own celebrations into, owner-scoped.
-    years_you_grouped: eventClusters.rows,
     // RA 10173 (2026-09-11) — the payments this couple logged on events they
     // own, each naming the supplier it was paid to. See lib/export-payment-ledger.
     payment_ledger: shapeLedgerRows(ledger.rows, ledgerSuppliers.rows, receiptLinks),
@@ -1631,6 +1659,8 @@ export async function buildPersonalDataExport(
     comps_given_to_you: compGrants.rows,
     // "Tell me when you support my event" sign-ups.
     notify_me_signups: { event_types: eventTypeSignups.rows, wedding_types: weddingTypeSignups.rows },
+    // The notes you kept for yourself when you left an event.
+    event_leave_notes: eventLeaveNotes.rows,
     creator_chapters: creatorChapters.rows,
     // Replies they wrote under articles.
     article_replies: articleReplies.rows,

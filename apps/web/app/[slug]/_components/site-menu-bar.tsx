@@ -75,8 +75,8 @@ import { LIT_LINE, litJumpMark, markForInPageHref } from '../_lib/jump-marks';
  * 🔑 THE CAMERA IS NOT RE-CENTRED ON THE RAIL, AND THAT IS DELIBERATE. Putting
  * it in the middle is a THUMB decision — the widest, easiest reach on a phone
  * held one-handed. A vertical rail read by a mouse has no such centre, so the
- * camera keeps its ACTION COLOUR (what marks it as the destination) and drops
- * the centring (what was only ever ergonomics). Copying the middle position
+ * camera drops the centring (what was only ever ergonomics). Its action colour
+ * marks only the tab you are on, as on the bar (owner 1 Dec 2026). Copying the middle position
  * across would be mimicking the shape instead of the reason.
  *
  * ⚖ BOTH FORMS ARE ALWAYS IN THE MARKUP and one is `display:none` at any given
@@ -270,8 +270,8 @@ export function SiteMenuBar({ slots, onePage = false }: { slots: readonly NavSlo
     );
   };
 
-  /** The camera keeps its own chrome — the CTA colour and a slightly larger
-   *  glyph — because the design makes it the destination. */
+  /** The camera keeps a slightly larger glyph and its place in the middle; its CTA colour is only for the tab you
+   *  are on (owner 1 Dec 2026). */
   const renderCamera = (slot: NavSlot) => (
     <li key="camera" className="min-w-0 flex-1">
       {slot.state === 'locked' ? (
@@ -293,8 +293,15 @@ export function SiteMenuBar({ slots, onePage = false }: { slots: readonly NavSlo
           <span className="block max-w-full truncate">{slot.label}</span>
         </button>
       ) : (
-        /* 📸 It carries the tab it was tapped on, so the camera's × comes back here. */
-        <a href={cameraHrefWithBack(slot.href, activeKey)} className={`${SLOT} text-mulberry hover:text-mulberry-600`}>
+        /* 📸 It carries the tab it was tapped on, so the camera's × comes back here.
+           🟠 ORANGE ONLY WHILE IT IS THE TAB YOU ARE ON (owner 1 Dec 2026, walkthrough 5 · item 1: "Camera is orange on
+           every tab, so it looks like the tab you're on"). At rest it is a tab like the others; only the current tab
+           is marked. `the-camera-is-lit-only-when-current.test.ts`. */
+        <a
+          href={cameraHrefWithBack(slot.href, activeKey)}
+          aria-current={currentOf(slot.key)}
+          className={`${SLOT} ${slot.key === activeKey ? 'text-mulberry' : 'text-ink/65 hover:text-ink'}`}
+        >
           <Camera aria-hidden className="h-[1.375rem] w-[1.375rem]" strokeWidth={1.75} />
           <span className="block max-w-full truncate">{slot.label}</span>
         </a>
@@ -302,8 +309,8 @@ export function SiteMenuBar({ slots, onePage = false }: { slots: readonly NavSlo
     </li>
   );
 
-  /** One slot on the RAIL. Same three states as the bar — live · locked · the
-   *  camera's action colour — laid out horizontally (glyph then label) because
+  /** One slot on the RAIL. Same states as the bar — live · locked · current (the
+   *  camera's action colour only when it is current) — laid out horizontally (glyph then label) because
    *  a rail is read left-to-right at rest, unlike a stacked tab. */
   const renderRailSlot = (slot: NavSlot) => {
     const Icon = ICONS[slot.key];
@@ -341,11 +348,11 @@ export function SiteMenuBar({ slots, onePage = false }: { slots: readonly NavSlo
             aria-current={currentOf(slot.key)}
             onClick={isCamera ? undefined : () => pinMark(slot.key)}
             className={`${RAIL_SLOT} ${
-              isCamera
-                ? 'text-mulberry hover:text-mulberry-600'
-                : slot.key === activeKey
-                  ? 'bg-ink/5 text-ink'
-                  : 'text-ink/65 hover:text-ink'
+              slot.key === activeKey
+                ? isCamera
+                  ? 'bg-ink/5 text-mulberry'
+                  : 'bg-ink/5 text-ink'
+                : 'text-ink/65 hover:text-ink'
             }`}
           >
             <Icon aria-hidden className="h-5 w-5" strokeWidth={1.75} />

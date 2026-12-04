@@ -328,6 +328,15 @@ const NOT_A_SHOP_SAVE: Record<string, string> = {
     "the homepage strip's own flag — the shop page names a shop's awards (`fetchVendorCurrentAwards` reads `award_type`), not whether `/` features them",
   'app/admin/reviews/actions.ts :: dismissReviewFlag':
     "a flag is the admin queue's — the shop page draws no flag (lib/reviews.ts only INSERTS them); the action's guest-review hide/show branch clears the shop's copy itself (`setGuestReviewVisibility` → `revalidateShopPage`)",
+  // `vendor_proposals` reaches the shop tree only through S6's list box (#8712: `readCardInList` → `buildBenchStandings`),
+  // which `app/v/[slug]/page.tsx` reads only for a signed-in couple (`cardInListEventId` needs `user`). The cached copy
+  // has no session, so no stranger's copy ever draws a quote.
+  'app/vendor-dashboard/proposals/actions.ts :: createProposal':
+    "a quote is drawn only in the signed-in couple's own list box on the live render (S6 `readCardInList`); a stranger's cached copy has no session and draws no quote",
+  'app/vendor-dashboard/proposals/actions.ts :: sendProposal':
+    "a quote is drawn only in the signed-in couple's own list box on the live render (S6 `readCardInList`); a stranger's cached copy has no session and draws no quote",
+  'app/vendor-dashboard/proposals/actions.ts :: deleteDraftProposal':
+    "a draft quote is drawn nowhere on a shop page; a sent one only in the signed-in couple's own list box on the live render (S6 `readCardInList`), never in a stranger's cached copy",
   'app/vendor-dashboard/shop/store/store-actions.ts :: storeAction':
     "writes `vendor_profiles.store_layout` (the order of the supplier's OWN Shop tab rows — no public page reads it) and submits a Toolkit order; a bought widget (the Song bank's set list) reaches the shop page only once the order is PAID, which the admin's approval decides, never this save",
   'app/api/vendor/papic-capture/route.ts :: POST':

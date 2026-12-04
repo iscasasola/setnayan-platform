@@ -50,6 +50,16 @@ export const PROMOTE_HREF = '/vendor-dashboard/shop/promote';
 /** Customers › QR codes — Booked · one-use and Crew for an event. */
 export const CUSTOMERS_QR_HREF = '/vendor-dashboard/invite';
 
+/**
+ * 👗 Share a design › Booked (drawing gown_maker_way_in_2026-12-03, B4): the shipped Booked QR form, open, with the
+ * shop's look attached (`look`) and the event it is for (`et`). The code it makes carries `?look=` to the scan.
+ */
+export function gownBookedShareHref(lookId: string, eventType: string | null): string {
+  const qs = new URLSearchParams({ mode: 'locked', open: '1', look: lookId });
+  if (eventType) qs.set('et', eventType);
+  return `${CUSTOMERS_QR_HREF}?${qs.toString()}`;
+}
+
 export function isPromoteQrMode(mode: SupplierQrMode): mode is PromoteQrMode {
   return (PROMOTE_QR_MODES as readonly string[]).includes(mode);
 }
@@ -68,6 +78,12 @@ export function promoteQrModeOf(raw: unknown): PromoteQrMode {
  * Shop's QR sheet, the Promote page's QR section and every `?mode=` link now open here.
  */
 export const MY_QRS_HREF = '/vendor-dashboard/shop/qrs';
+
+/**
+ * 🔗 "Name your shop first" lands on the field that makes the web address (final check A5-G4-06): Your details › Name
+ * and logo, opened. It used to point at the Shop tab, which reloaded the page the supplier was already on.
+ */
+export const SHOP_NAME_SETUP_HREF = '/vendor-dashboard/profile#name';
 
 /** The "Your shop" group, in the drawing's order: Your page · Reviews · Shortlist · Check a date. Same four codes. */
 export const MY_QRS_SHOP_ORDER = ['page', 'reviews', 'shortlist', 'dates'] as const satisfies readonly PromoteQrMode[];

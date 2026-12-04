@@ -190,8 +190,8 @@ test('(4b) the shared PickMenu least width: optional, today\'s rule when absent,
   assert.equal(p.minWidth, 232);
   assert.ok(p.left < button.left, 'the list does not reach left of its button');
   assert.ok(p.left >= 8 && p.left + p.minWidth <= phone.width - 8, 'the list leaves the screen at 375 px');
-  // Never wider than the screen less its margins.
-  assert.equal(placePickList({ button, listHeight: 140, viewport: { width: 200, height: 600 }, minWidth: 400 }).minWidth, 184);
+  // Never wider than the screen less its side gutters (16 each — `PICK_LIST_SIDE`, screenshot fixes 2 Dec 2026).
+  assert.equal(placePickList({ button, listHeight: 140, viewport: { width: 200, height: 600 }, minWidth: 400 }).minWidth, 168);
   // The shared menu passes it through, and only this instance sets it.
   const menu = code('app/dashboard/[eventId]/website/editor/_components/pick-menu.tsx');
   assert.match(menu, /minWidth: menuMinWidth,/);

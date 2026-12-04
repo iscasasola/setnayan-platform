@@ -239,6 +239,7 @@ test('BA7 · a failed line-item write does not leave a supplier nobody added', (
 // (`BUDGET_PAGE_2026-10-08_fable.md`). The two rules below are the same two
 // rules, re-pointed at where the copy and the list now live.
 const SCREEN = 'app/dashboard/[eventId]/budget/_components/budget-screen.tsx';
+const SHEETS = 'app/dashboard/[eventId]/budget/_components/budget-sheets.tsx';
 const VIEW = 'lib/budget-page-view.ts';
 
 test('BA7 · the page no longer tells a couple to invent a supplier first', () => {
@@ -257,11 +258,18 @@ test('BA7 · the page no longer tells a couple to invent a supplier first', () =
   const screen = code(SCREEN);
   assert.match(code(PAGE), /<BudgetScreen\b/);
   assert.match(screen, /<ExpenseGroup\b/, 'the "Your expenses" group is not mounted');
-  assert.match(screen, /label="Add expense"/, 'there is no way to add an expense');
+  // The simplest Budget (owner 3 Dec 2026, answer 1): ONE ＋ Record — "For ▾" lists the booked suppliers, then
+  // "Something else", which is the expense form. Nobody has to be on the other side of the money.
+  assert.match(screen, /label="Record" onClick=\{record\}/, 'there is no way to add an expense');
+  const sheets = code(SHEETS);
+  assert.match(sheets, /\{ key: ELSE, label: 'Something else' \}/, '"For ▾" no longer offers Something else');
+  assert.match(sheets, /<ExpenseForm\b/, 'Something else no longer opens the expense form');
+  assert.match(sheets, /recordEventCost\(fd\)/, 'the expense form no longer saves through the shipped action');
   assert.match(
     screen,
-    /Nothing added yet\. Use ＋ Add expense for anything paid outside Setnayan\./,
-    'the empty expenses group must point at the door, not at a supplier',
+    // R3 (owner 27 Nov): one honest line — the Add expense door above is the action, so the line names no supplier.
+    /No expenses yet\./,
+    'the empty expenses group must say it plainly, never point at a supplier',
   );
 });
 

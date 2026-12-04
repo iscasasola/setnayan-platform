@@ -66,9 +66,9 @@ test('owner 16 Nov: the confirm TELLS the couple a shop is not yet verified — 
 });
 
 test('every Book door goes through that one button', () => {
+  // Owner 3 Dec 2026: retire the old bench — its card's Book left with it; Find adds and My list asks, neither books.
+  // PR 2 (same drawing): the Build tab's "Ask to book" left with the tab — a set books nothing; booking is the chat's.
   for (const p of [
-    'app/dashboard/[eventId]/vendors/_components/bench-vendor-actions.tsx',
-    'app/dashboard/[eventId]/vendors/_components/build-locked.tsx',
     'app/_components/chat-message-stream.tsx',
     'app/proposals/[publicId]/page.tsx',
   ]) {

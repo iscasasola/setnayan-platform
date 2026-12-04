@@ -23,7 +23,7 @@ import Link from 'next/link';
 import { createContext, useCallback, useContext, useMemo, useRef, useState, useTransition, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime';
-import { CalendarClock, CalendarDays, ChevronDown, ChevronRight, ChevronUp, Image as ImageIcon, List, Mail, MonitorSmartphone, RotateCw, Smartphone, Store, UserRound, Wallet } from 'lucide-react';
+import { Armchair, CalendarClock, CalendarDays, ChevronDown, ChevronRight, ChevronUp, Clapperboard, Image as ImageIcon, List, Mail, MonitorSmartphone, Radio, RotateCw, Smartphone, Store, UserRound, Wallet } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { PeekToast, type PeekToastTone } from '@/app/_components/toast/peek-toast';
 import { TwoWayPanes, useTodayDrag } from '@/app/_components/two-way-drag';
@@ -45,6 +45,11 @@ const ICONS: Record<EventTodayIcon, typeof Wallet> = {
   hub: MonitorSmartphone,
   phone: Smartphone,
   warn: RotateCw,
+  /* 📅 1 Dec 2026 (simpler event dashboard): the seat-plan row, and the event day's two rows — the menu's own glyphs for
+     Seats, Live stream and the Video booth (`lib/customer-menu.ts` EVENT_MENU_ICONS). */
+  seat: Armchair,
+  live: Radio,
+  video: Clapperboard,
 };
 
 type ListCtx = {

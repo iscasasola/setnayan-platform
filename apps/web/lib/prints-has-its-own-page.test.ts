@@ -178,11 +178,17 @@ test('2b · the Prints page opens with its editor up — a phone shows the carou
 
 /* ══ 3 · HOME HOLDS THE DOOR ══════════════════════════════════════════════════════════════════════════════════════════ */
 
-test('3 · Home draws one Prints line that opens the page — only where Prints has work; never a bottom tab', async () => {
+/* RE-AIMED 1 Dec 2026 (owner, *"Approve it"* on the simpler event dashboard — drawing
+   `prototypes/event_dashboard_simpler_2026-12-01/` T2 · Hub; DECISION_LOG retires "PRINTS … OPENED FROM A PRINTS LINE ON
+   HOME" by name — "the page stays; door → Hub › Tools"): Today draws no Prints line. The line itself is unchanged and is
+   held where it is mounted (`drawBoard`); Hub ⚙ keeps its own Prints door (`hub-settings.tsx`, handed `printsPageHref` by the Maker). */
+test('3 · the Prints line opens the page — Today draws none, Hub ⚙ keeps its door; never a bottom tab', async () => {
   const H = await import('../app/dashboard/[eventId]/home-render.harness');
   await H.loadHome();
-  const on = H.drawHome({ prints: true });
-  const off = H.drawHome({ prints: false });
+  assert.doesNotMatch(H.drawHome(), /data-home-prints-line/, 'the Prints line is back on Today — it moved to Hub › Tools');
+  assert.ok(read('app/dashboard/[eventId]/launch/_components/maker-shell.tsx').includes('printsPageHref('), 'Hub ⚙ lost its Prints door');
+  const on = H.drawBoard({ prints: true });
+  const off = H.drawBoard({ prints: false });
   const line = on.slice(on.indexOf('data-home-prints-line'), on.indexOf('</article>', on.indexOf('data-home-prints-line')));
   assert.ok(line.length > 100, 'Home draws no Prints line');
   assert.equal((on.match(/data-home-prints-line=""/g) ?? []).length, 1, 'Home draws the Prints line more than once');
@@ -192,9 +198,9 @@ test('3 · Home draws one Prints line that opens the page — only where Prints 
   /* Home holds the DOOR, never the tool: nothing of the workspace is on Home. */
   assert.doesNotMatch(on, /data-prints-track|data-prints-paper|data-details-workspace/, 'Home draws the Prints tool itself');
   assert.doesNotMatch(off, /data-home-prints-line/, 'Home draws the Prints line where Prints has no work');
-  /* The page decides it from the Maker's own rule (`makerHasWork`) and what the event needs — as the tile was offered. */
+  /* Today's page no longer hands a Prints line to the first screen. */
   const home = read('app/dashboard/[eventId]/page.tsx');
-  assert.match(home, /prints=\{makerHasWork\(viewerMemberType, surfaceEnabled\(needsProfile, 'website'\)\) && eventNeeds\.hubDetails\}/);
+  assert.doesNotMatch(home, /prints=\{makerHasWork/, 'Today still decides a Prints line it no longer draws');
   /* No new bottom tab. */
   const nav = read('app/dashboard/[eventId]/_components/customer-nav-config.ts');
   assert.ok(nav.length > 400, 'anti-vacuity: the event bar was not read');

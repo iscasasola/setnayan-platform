@@ -55,8 +55,12 @@ test("4 · the board's rule is Home's: a slug AND Public or Unlisted, from its o
   const page = read(PAGE);
   assert.match(page, /\.select\('event_id, landing_page_visibility'\)/, 'the board does not read visibility on its own');
   assert.match(page, /r\.landing_page_visibility === 'public' \|\| r\.landing_page_visibility === 'unlisted'/);
-  assert.match(page, /e\.member_type === 'couple' && e\.slug/, 'an event with no slug could be offered a /null link');
+  // 🔁 Re-aimed 2 Dec 2026 (simpler My Home): the board's shelves are gone. The Public-or-Unlisted gate now guards the
+  // INVITED row's hub link (`hubRead`); a host's ⋯ menu opens their own hub whatever its visibility (drawing frame 2 —
+  // a private hub admits its signed-in host), so only the slug is required there.
+  assert.match(page, /e\.slug && eventStance\(e\.member_type\) === 'invited'/, 'an invited row with no slug could be offered a /null link');
+  assert.match(page, /hubHref: e\.slug \? publicEventPath\(e\.slug\) : null,/, 'a host menu with no slug could be offered a /null link');
   const events = read('lib/events.ts');
   assert.doesNotMatch(events, /landing_page_visibility/, 'the shared fetchUserEvents read was widened — one ungranted column rejects every dashboard');
-  assert.equal((page.match(/hubUrl=\{hubUrlById\.get\(event\.event_id\) \?\? null\}/g) ?? []).length, 5, 'a board shelf lost its hub link');
+  assert.match(page, /hubUrl: hubs\.get\(e\.event_id\) \?\? null,/, 'a Yours row lost its hub link');
 });

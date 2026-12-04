@@ -23,7 +23,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from '@/lib/strip-comments';
-import { THUMB_ROOM_BREATH, THUMB_ROOM_VAR, thumbRoomPx } from '@/lib/thumb-room';
+import { THUMB_ROOM_BREATH, THUMB_ROOM_VAR, floatsAtTheFoot, thumbRoomPx } from '@/lib/thumb-room';
 
 const WEB = join(__dirname, '..');
 const read = (p: string) => readFileSync(join(WEB, p), 'utf8');
@@ -70,14 +70,11 @@ test('1 · a fixed row covers its host’s bottom offset plus itself and the hos
   assert.equal(THUMB_ROOM_VAR, '--sn-thumb-room');
 });
 
-test('2 · the one ThumbRow publishes its room itself, and so does Build’s bar (it is not a ThumbRow)', () => {
+test('2 · the one ThumbRow publishes its room itself (Build’s bar, the one non-ThumbRow, left with the Build tab, 3 Dec 2026)', () => {
   const row = stripComments(read('components/thumb-row.tsx'));
   assert.match(row, /import \{ useThumbRoom \} from '@\/lib\/thumb-room';/);
   assert.match(row, /useThumbRoom\(rowRef\);/, 'ThumbRow no longer publishes its room — every floating row is back to a per-page number');
   assert.match(row, /<div ref=\{rowRef\}[^>]*data-thumb-row=\{name\}/, 'the measured element is not the row');
-  const build = stripComments(read('app/dashboard/[eventId]/vendors/_components/build-body.tsx'));
-  const bar = build.slice(build.indexOf('function BarButtons('));
-  assert.match(bar, /useThumbRoom\(rowRef\);/, 'Build’s bar covers the page’s foot without leaving room for itself');
   const lib = stripComments(read('lib/thumb-room.ts'));
   assert.match(lib, /setProperty\(THUMB_ROOM_VAR,/, 'the room is never published');
   assert.match(lib, /removeProperty\(THUMB_ROOM_VAR\)/, 'a page with no row keeps the last page’s room');
@@ -198,4 +195,16 @@ test('8 · a bar that mounts LATER (portalled to <body> after a null first commi
     /<main data-shell-main=""/,
     'the chapters lab dropped the event column — a walk cannot see the room',
   );
+});
+
+test('9 · a row pinned in the TOP half (Guests › List on a desk) asks for no room — it measured ~947 px before', () => {
+  // 1280 x 1000 desk: the pinned top row sits at y 72..116 inside a fixed block whose computed `bottom` is ~880.
+  assert.equal(floatsAtTheFoot({ rowTop: 72, rowHeight: 44, viewportH: 1000 }), false);
+  // The same screen's foot row (a desk's `bottom: 16px`) and a phone's row on the dock still float at the foot.
+  assert.equal(floatsAtTheFoot({ rowTop: 928, rowHeight: 44, viewportH: 1000 }), true);
+  assert.equal(floatsAtTheFoot({ rowTop: 700, rowHeight: 44, viewportH: 844 }), true);
+  // The measurement applies it, so a top-pinned row can never publish the token.
+  const src = stripComments(read('lib/thumb-room.ts'));
+  const measure = src.slice(src.indexOf('export function measureThumbRoom('), src.indexOf('export function useThumbRoom'));
+  assert.match(measure, /if \(!floatsAtTheFoot\(/, 'measureThumbRoom no longer asks whether the row is at the foot');
 });

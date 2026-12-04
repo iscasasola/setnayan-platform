@@ -13,6 +13,9 @@ import {
   papicGuestOrderRow,
   resolveGuestReloadTarget,
   resolveGuestRung,
+  parseGuestBuyFor,
+  papicOwnCreditsLeft,
+  papicGuestSheetOrders,
   papicGuestStanding,
   resolveGuestRelease,
 } from './papic-guest-buy';
@@ -77,7 +80,14 @@ test('a rung with zero points is dropped from both ladders', () => {
 /* ── the client sends a CHOICE, never an amount ─────────────────────────── */
 
 test('a live rung resolves to its kind and its points', () => {
-  const pool = resolveGuestRung('PAPIC_GUEST_6K', POOL, ONE);
+  // Owner, 1 Dec 2026: a guest's purchase is THEIR OWN credits unless they
+  // chose "Everyone here" — so the PAPIC_GUEST ladder defaults to one_reload.
+  const mine = resolveGuestRung('PAPIC_GUEST_6K', POOL, ONE);
+  assert.ok(mine.ok);
+  assert.equal(mine.rung.kind, 'one_reload');
+  assert.equal(mine.rung.points, 6_000);
+
+  const pool = resolveGuestRung('PAPIC_GUEST_6K', POOL, ONE, 'everyone');
   assert.ok(pool.ok);
   assert.equal(pool.rung.kind, 'pool_topup');
   assert.equal(pool.rung.points, 6_000);
@@ -86,6 +96,20 @@ test('a live rung resolves to its kind and its points', () => {
   assert.ok(one.ok);
   assert.equal(one.rung.kind, 'one_reload');
   assert.equal(one.rung.points, 100);
+});
+
+test('a legacy Papic One rung can never be steered into the shared pool', () => {
+  const r = resolveGuestRung('PAPIC_ONE_100', POOL, ONE, 'everyone');
+  assert.ok(r.ok);
+  assert.equal(r.rung.kind, 'one_reload');
+});
+
+test('only the exact word "everyone" gives a pack to the room; anything else is their own', () => {
+  assert.equal(parseGuestBuyFor('everyone'), 'everyone');
+  assert.equal(parseGuestBuyFor(' everyone '), 'everyone');
+  for (const raw of [null, undefined, '', 'me', 'Everyone', 'all', 42, {}]) {
+    assert.equal(parseGuestBuyFor(raw), 'me', `${JSON.stringify(raw)} became a gift to the room`);
+  }
 });
 
 test('an unknown service code is REFUSED, never defaulted to a rung', () => {
@@ -285,7 +309,7 @@ test('the order description says GUEST out loud, so a blank buyer reads as inten
   // name (2026-08-11) — the two descriptions must still say WHERE the shots
   // land, or a top-up and a single-camera reload read identically on a bank line.
   assert.match(pool, /shared pot/i);
-  assert.match(one, /one camera/i);
+  assert.match(one, /their camera/i);
 });
 
 // ── § 7b · "give the unused ones to the celebration" ───────────────────────
@@ -341,4 +365,42 @@ test('resolveGuestRelease refuses when nothing can move', () => {
     ok: false,
     reason: 'nothing_to_release',
   });
+});
+
+// ── the sheet's balance and its waiting / done views (1 Dec 2026) ──────────
+
+test('the balance is what the camera has left of its own, and an unread standing is not zero', () => {
+  assert.equal(papicOwnCreditsLeft({ dedicated: 1012, spent: 12, releasable: 0 }), 1000);
+  assert.equal(papicOwnCreditsLeft({ dedicated: 5, spent: 9, releasable: 0 }), 0);
+  assert.equal(papicOwnCreditsLeft(null), null, 'a failed read must not show as 0');
+});
+
+test('orders sort into "checking" and the newest one that landed today', () => {
+  const now = Date.parse('2026-12-01T12:00:00Z');
+  const row = (id: string, status: string, updated: string, kind = 'one_reload', points = 1000) => ({
+    order_id: id,
+    purchase_kind: kind,
+    points,
+    order: { status, updated_at: updated, requested_total_php: '499.00' },
+  });
+  const out = papicGuestSheetOrders(
+    [
+      row('a', 'submitted', '2026-12-01T10:00:00Z'),
+      row('b', 'paid', '2026-12-01T09:00:00Z'),
+      row('c', 'paid', '2026-12-01T11:00:00Z', 'pool_topup', 150),
+      row('d', 'paid', '2026-11-29T11:00:00Z'),
+      row('e', 'cancelled', '2026-12-01T11:30:00Z'),
+      row('f', 'awaiting_payment', '2026-12-01T11:45:00Z'),
+      { order_id: 'g', purchase_kind: 'one_reload', points: 0, order: { status: 'submitted' } },
+    ],
+    now,
+  );
+  assert.deepEqual(out.pending.map((p) => p.orderId), ['f', 'a']);
+  assert.equal(out.pending[0]!.pricePhp, 499);
+  assert.equal(out.justSettled?.orderId, 'c', 'the newest settled order within a day');
+  assert.equal(
+    papicGuestSheetOrders([row('d', 'paid', '2026-11-29T11:00:00Z')], now).justSettled,
+    null,
+    'an order settled days ago is not "just added"',
+  );
 });

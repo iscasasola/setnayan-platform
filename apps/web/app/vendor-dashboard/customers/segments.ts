@@ -159,3 +159,17 @@ export const CUSTOMER_SEGMENT_HREFS: Readonly<Record<CustomersSegment, string>> 
   dates: customersSegmentHref('dates'),
   money: customersSegmentHref('money'),
 };
+
+/**
+ * 📅 THE MONTH ON ARRIVAL (five tabs, owner 1 Dec 2026): the month left the Clients face for a sheet one tap away
+ * (`clients-month-sheet.tsx`). Every old address that named the month — Clients › Dates (`?seg=dates`), Today's "All
+ * dates" (`?cal=month`), the old calendar stubs (`?tab=calendar`, `?open=calendar|availability`) — still lands on it: the
+ * face, with the month sheet open. One day (`?seg=dates&day=`) keeps its own day page.
+ */
+export function monthOnArrival(sp: Record<string, string | string[] | undefined>): boolean {
+  if (one(sp.day)) return false;
+  if (one(sp.seg) === 'dates') return true;
+  if (one(sp.cal) === 'month') return true;
+  const named = one(sp.tab) || one(sp.open);
+  return named === 'calendar' || named === 'availability';
+}

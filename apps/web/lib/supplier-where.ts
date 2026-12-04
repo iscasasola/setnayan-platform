@@ -22,8 +22,11 @@
  * Pure: no React, no I/O. Executed by `supplier-where.test.ts`.
  */
 import { VENUE_TBA } from './schedule-chapters';
+import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 
 /** The plan groups that are on EVERY chapter and never get a Where (owner: *"Coordinators are all around."*). */
+import { formatCount } from '@/lib/format-number';
+
 export const ON_EVERY_CHAPTER_GROUPS: ReadonlySet<string> = new Set(['coordinator']);
 /** The same, by the booking's stored category (`event_vendors.category`) — what the database checks. */
 export const ON_EVERY_CHAPTER_CATEGORY = 'planner_coordinator';
@@ -32,7 +35,7 @@ export const VENUE_GROUPS: ReadonlySet<string> = new Set(['reception_venue', 'ce
 /** The same, by the booking's stored category (`event_vendors.category`). */
 export const VENUE_CATEGORIES: ReadonlySet<string> = new Set(['venue', 'religious_venue']);
 /** The booking statuses that are BOOKED — the database's own list in `set_supplier_where`. */
-export const WHERE_BOOKED_STATUSES: ReadonlySet<string> = new Set(['contracted', 'deposit_paid', 'delivered', 'complete']);
+export const WHERE_BOOKED_STATUSES: ReadonlySet<string> = new Set<string>(BOOKED_EVENT_VENDOR_STATUSES);
 
 export function isOnEveryChapter(groupId: string | null | undefined, category?: string | null): boolean {
   return (groupId != null && ON_EVERY_CHAPTER_GROUPS.has(groupId)) || category === ON_EVERY_CHAPTER_CATEGORY;
@@ -48,8 +51,12 @@ export type WhereChapter = {
   tags: readonly string[];
   /** The chapter's `block_type` (a default chapter's kind — `pre_ceremony`, `ceremony`, `reception`, `after_party`); null = not read. */
   kind?: string | null;
+  /** 👥 The guest part a chapter the couple added counts (`guest_part`); null = none. */
+  guestPart?: string | null;
   /** ⏰ Time TBA (migration 20271300482585): its stored 00:00 is only its DAY — it goes after that day's timed chapters. */
   timeTba?: boolean;
+  /** 🎉 Guests coming and invited to this chapter (`lib/guest-chapter-parts.ts`); null = it holds no guest part (Prep, a chapter the couple added); undefined = not read. */
+  guestCount?: number | null;
 };
 
 /** A block as read: only top-level rows (`parent_block_id` null) are chapters. */
@@ -62,6 +69,8 @@ export type WhereBlockRow = {
   responsible_vendor_ids?: readonly string[] | null;
   block_type?: string | null;
   time_tba?: boolean | null;
+  /** The guest part a chapter the couple added counts (migration 20271370448938); null = none. */
+  guest_part?: string | null;
 };
 
 /**
@@ -84,6 +93,7 @@ export function whereChaptersFrom(rows: readonly WhereBlockRow[]): WhereChapter[
       startAt: r.start_at ?? null,
       tags: r.responsible_vendor_ids ?? [],
       kind: r.block_type ?? null,
+      guestPart: r.guest_part ?? null,
       timeTba: r.time_tba === true,
     }))
     .sort((a, b) => (chapterDayKey(a) < chapterDayKey(b) ? -1 : chapterDayKey(a) > chapterDayKey(b) ? 1 : 0));
@@ -106,7 +116,12 @@ export function chapterVenue(c: WhereChapter, venues: ReadonlyMap<string, string
 export type WhereOption = { key: string; label: string };
 
 export function whereOptions(chapters: readonly WhereChapter[], venues: ReadonlyMap<string, string>): WhereOption[] {
-  return chapters.map((c) => ({ key: c.blockId, label: `${c.name} · ${chapterVenue(c, venues)}` }));
+  return chapters.map((c) => ({
+    key: c.blockId,
+    // 🎉 The guests of the chapter ride last, so the pill (`label.split(' · ')[0]`) keeps its words. A chapter with no
+    // guest part, or an unread count, draws nothing — never "0 guests".
+    label: `${c.name} · ${chapterVenue(c, venues)}${typeof c.guestCount === 'number' ? ` · ${formatCount(c.guestCount)} ${c.guestCount === 1 ? 'guest' : 'guests'}` : ''}`,
+  }));
 }
 
 /** "Preparation, Reception" · "Preparation, Reception +2" — at most two names, then the count of the rest. */
@@ -215,6 +230,40 @@ export const WHERE_ASK_WORDS = {
   question: 'Which chapters will they serve?',
   info: 'Their call times, headcount and Event Hub follow these chapters. Each trade starts on its usual ones — change them here, or later on their row.',
 } as const;
+
+/**
+ * 📖 WHO THE ASK IS FOR — at most ONE sheet per visit, and never a chain (walkthrough 29 Nov, N1: "Not now" and ✕
+ * opened the next supplier's sheet, one after another). The sheet opens for the first booked supplier on no chapter
+ * that this event has NEVER asked about (`asked`, kept per event in the browser); once a sheet has been closed or
+ * confirmed (`closed`) nothing else opens until the next visit. The row's "Needs at least 1 chapter" and the count
+ * keep saying what is missing, so a closed sheet hides nothing.
+ */
+export function whereAskRow<R extends { vendorId: string; where: SupplierWhere | null }>(
+  rows: readonly R[],
+  asked: ReadonlySet<string>,
+  closed: boolean,
+): R | null {
+  if (closed) return null;
+  return rows.find((r) => r.where?.kind === 'set' && r.where.needsOne && !asked.has(r.vendorId)) ?? null;
+}
+
+/**
+ * Closing the sheet ("Not now" or ✕) counts as an answer for EVERY supplier waiting right now, so the next visit does
+ * not open it for the next one in line; Confirm answers only the one it saved.
+ */
+export function whereAskAnswered(
+  rows: readonly { vendorId: string; where: SupplierWhere | null }[],
+  asked: ReadonlySet<string>,
+  answer: { kind: 'closed' } | { kind: 'confirmed'; vendorId: string },
+): Set<string> {
+  const next = new Set(asked);
+  if (answer.kind === 'confirmed') return next.add(answer.vendorId);
+  for (const r of rows) if (r.where?.kind === 'set' && r.where.needsOne) next.add(r.vendorId);
+  return next;
+}
+
+/** The browser key that remembers, per event, who has been asked. */
+export const whereAskedKey = (eventId: string) => `sn:where-ask-asked:${eventId}`;
 
 /** How many booked rows still need a chapter — the count line's "· 2 need a chapter". */
 export function needWhereCount(wheres: readonly (SupplierWhere | null)[]): number {

@@ -13,10 +13,11 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripComments } from '@/lib/strip-comments';
+import { legacyRedirectTarget } from '@/lib/legacy-redirects';
 import { shopToolShelves } from '../shop/shop-tool-shelves';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -70,9 +71,9 @@ test('4 · a reply refreshes the page it was written on', () => {
 });
 
 test('5 · /reviews only forwards; every door points at Page', () => {
-  const fwd = read('app/vendor-dashboard/reviews/page.tsx');
-  assert.match(fwd, /redirect\('\/vendor-dashboard\/website#reviews'\)/);
-  assert.doesNotMatch(fwd, /fetchReviews|createClient|<form/);
+  // 🔁 S10 (27 Nov walk): the stub page is gone — the middleware forwards the old address, before any session work.
+  assert.ok(!existsSync(join(WEB, 'app/vendor-dashboard/reviews/page.tsx')), '/reviews is a page again — it forwards in the middleware');
+  assert.equal(legacyRedirectTarget('/vendor-dashboard/reviews'), '/vendor-dashboard/website#reviews');
   for (const f of [
     'app/vendor-dashboard/_components/overview-sections.tsx',
     'app/vendor-dashboard/_components/supplier-today-first-screen.tsx',

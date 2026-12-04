@@ -84,6 +84,10 @@ const FORWARDS: readonly (readonly [string, string])[] = [
   ['/features/real-stories/anything', '/?discover=1'],
   ['/tl/features/real-stories', '/?discover=1'],
   ['/tl/features/real-stories/anything', '/?discover=1'],
+  // 🏪 S10 (walk 27 Nov 2026): three supplier stubs that redirected on the client (the fourth, /services, is the Service cards tab again — 1 Dec).
+  ['/vendor-dashboard/reviews', '/vendor-dashboard/website#reviews'],
+  ['/vendor-dashboard/payday', '/vendor-dashboard/customers?tab=payday&seg=money#payday'],
+  ['/vendor-dashboard/calendar', '/vendor-dashboard/customers?tab=calendar#calendar'],
 ];
 
 /** The page file each old path used to be (relative to app/). */
@@ -126,6 +130,9 @@ const DELETED_PAGES: readonly string[] = [
   '(shell)/features/real-stories/[slug]/page.tsx',
   'tl/features/real-stories/page.tsx',
   'tl/features/real-stories/[slug]/page.tsx',
+  'vendor-dashboard/reviews/page.tsx',
+  'vendor-dashboard/payday/page.tsx',
+  'vendor-dashboard/calendar/page.tsx',
 ];
 
 test('every retired path forwards to the destination its stub had', () => {
@@ -144,7 +151,6 @@ test('a trailing slash still forwards; a child path or a live path does not', ()
     // The product pages under /studio are live — only the index retired (d1). (Papic's page itself retired
     // 2026-10-26 — its children stay pages.)
     `/dashboard/${EID}/studio/papic/crew`,
-    `/dashboard/${EID}/studio/papic/challenges`,
     `/dashboard/${EID}/studio/about/papic`,
     `/dashboard/${EID}/galleries`,
     `/dashboard/${EID}/launch`, // the controller — NOT website/launch
@@ -197,6 +203,42 @@ test('🗞✂ the retired blog and Real Stories forward at every depth, but thei
   // Neighbours that merely start with the same letters are not the retired trees.
   assert.equal(legacyRedirectTarget('/blogger'), null);
   assert.equal(legacyRedirectTarget('/realstoriesx'), null);
+});
+
+test('🏪 S10 · the old supplier addresses keep their query and land on their anchor; their child pages stay pages', () => {
+  // reviews — the query rides along, the anchor stays last.
+  assert.equal(legacyRedirectTarget('/vendor-dashboard/reviews', '?review=r1'), '/vendor-dashboard/website?review=r1#reviews');
+  assert.equal(legacyRedirectTarget('/vendor-dashboard/reviews/'), '/vendor-dashboard/website#reviews');
+  // payday — Money stays Money: the visitor's own `tab` / `seg` never override it.
+  assert.equal(
+    legacyRedirectTarget('/vendor-dashboard/payday', '?tab=x&seg=people&month=2026-11'),
+    '/vendor-dashboard/customers?tab=payday&seg=money&month=2026-11#payday',
+  );
+  // calendar — a bare link names the calendar; a link with the Availability tools' params lands on those tools.
+  assert.equal(legacyRedirectTarget('/vendor-dashboard/calendar', '?'), '/vendor-dashboard/customers?tab=calendar#calendar');
+  assert.equal(legacyRedirectTarget('/vendor-dashboard/calendar', '?m=2026-12&pool=1'), '/vendor-dashboard/customers?tab=calendar&m=2026-12&pool=1');
+  assert.equal(legacyRedirectTarget('/vendor-dashboard/calendar', '?notice=saved&m='), '/vendor-dashboard/customers?tab=calendar&notice=saved', 'an empty value carried nothing');
+  // 🏷 services — the Service cards tab is a page again (five tabs, owner 1 Dec 2026): never forwarded, query and all.
+  assert.equal(legacyRedirectTarget('/vendor-dashboard/services', '?saved=1&add=photo'), null);
+  // The child pages are still pages, and so are their neighbours.
+  for (const live of [
+    '/vendor-dashboard/services',
+    '/vendor-dashboard/calendar/2026-12-05',
+    '/vendor-dashboard/services/new',
+    '/vendor-dashboard/services/new/catering',
+    '/vendor-dashboard/services/S89S-ABCDEFGHIJ',
+    '/vendor-dashboard/website',
+    '/vendor-dashboard/customers',
+  ]) {
+    assert.equal(legacyRedirectTarget(live), null, `${live} is still a page and must not be forwarded`);
+  }
+  // The child pages really are still on disk; only the index stubs (and their loading files) left.
+  for (const kept of ['calendar/[date]/page.tsx', 'services/[serviceId]/page.tsx', 'calendar/actions.ts', 'reviews/actions.ts', 'services/actions.ts']) {
+    assert.ok(existsSync(path.join(WEB, 'app/vendor-dashboard', kept)), `app/vendor-dashboard/${kept} must stay`);
+  }
+  for (const gone of ['calendar/loading.tsx', 'payday/loading.tsx']) {
+    assert.ok(!existsSync(path.join(WEB, 'app/vendor-dashboard', gone)), `app/vendor-dashboard/${gone} streamed a shell for a forward`);
+  }
 });
 
 test('F-W3-01 · /signin and /sign-in land on /login and keep where they were going', () => {

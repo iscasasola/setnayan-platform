@@ -7,7 +7,9 @@
  *
  *   · THREE SHELVES — Specialized Tools · Graphs · Badges. A [+] tile on the Shop opens the Store at that shelf.
  *   · TOOLS: free forever = Scanner · Headcount · Run of show · Emcee script · Song Desk · Floor Command + March · Live
- *     Watch. Paid = Cake Maker · Song bank · Papic challenge · 3D plan, each ONE-TIME, owned forever (never re-locks).
+ *     Watch. Paid = Song bank · Papic challenge · 3D plan, each ONE-TIME, owned forever (never re-locks). The MAKERS
+ *     (Cake Maker · Attire Maker) are paid BY THE MONTH OR THE YEAR and work only on Pro or Ultra (owner 2026-12-01,
+ *     DECISION_LOG e3d4af51): a calendar month on the Manila calendar, re-paid by hand like a plan, no auto-renew.
  *     The price is the `vendor_billing_catalog` row `vendor_tool_<key>`, never typed here; a row with no usable price says
  *     "Price not set yet", never ₱0. No trial (owner 23 Nov, "guides only"). Free widgets open from Verified up
  *     (`freeWidgetsOpen`, shared with the day-of gate); before that a free widget says "Free once you’re Verified".
@@ -26,6 +28,7 @@ import { SPECIALIZED_TOOLS, WIDGET_SHELVES, listedWidgets, specializedToolsFor, 
 import { MY_QR_WORDS, PROMOTE_QR_MODES, type PromoteQrMode } from './supplier-qr-codes';
 import { HUB_TOOLS_FALLBACK, HUB_TOOLS_SEED, nameKey } from './hub-tools';
 import { isCakeKind } from './cake-maker';
+import { isGownKind } from './gown-maker';
 import { MUSIC_TOOL_CATEGORIES, isMusicToolCategory } from './songs';
 import { fallbackSnapshot, type TaxonomySnapshot } from './taxonomy-snapshot';
 import { CARD_ORDER, DEFAULT_INSTALLED_GRAPHS, FIXED_WINDOW, type CardKey } from '@/app/vendor-dashboard/performance/_components/analytics-cards';
@@ -33,11 +36,13 @@ import { BADGE_GRAPHS, BADGE_NAME, type GraphUnlocks, type UnlockBadge } from '.
 import { SHOP_BADGE_KEYS, type ShopBadgeKey } from './badge-tiers';
 import type { ShelfTile } from './shop-badge-shelf';
 import { storageWords } from './downgrade-limits';
-import { storageAllowanceBytes } from './supplier-storage';
+import { meterWords, storageAllowanceBytes } from './supplier-storage';
 import { BADGE_WORDS } from '@/app/vendor-dashboard/shop/_components/badges/badge-page-model';
-import { PAID_WIDGET_NEEDS_PLAN_WORDS, PAID_WIDGET_RESUBSCRIBE_WORDS } from './special-tools';
+import { MAKER_NEEDS_PLAN_WORDS, MAKER_RESUBSCRIBE_WORDS, PAID_WIDGET_NEEDS_PLAN_WORDS, PAID_WIDGET_RESUBSCRIBE_WORDS } from './special-tools';
+import { dayMonth, formatLongDate } from './format-date';
 import { formatCount } from './format-number';
 import { routes } from './routes';
+import type { MakerCardRail, MakerSubscription } from './maker-subscription';
 import { AV_TEMPLATES, NO_TEMPLATES, PAY_PLAN_TEMPLATES, avInstalled, payInstalled, readTemplatesLayout, type AvTemplate, type PayPlanTemplate, type TemplateKind, type TemplatesLayout } from './toolkit-templates';
 
 // ── THE SHELVES (Toolkit v19) ───────────────────────────────────────────────
@@ -240,8 +245,11 @@ export function qrWords(k: PromoteQrMode): { name: string; line: string } {
 
 // ── TOOLS ───────────────────────────────────────────────────────────────────
 
-/** The four paid tools (owner 23 Nov, specs 1aaedb5e): one-time each, owned forever. Every other tool is free forever. */
-export const PAID_STORE_TOOLS = ['cake_tool', 'song_bank', 'papic_challenge', 'plan_3d'] as const satisfies readonly SpecializedToolKey[];
+/**
+ * The paid tools. Song bank · Papic challenge · 3D plan: one-time each, owned forever (owner 23 Nov, specs 1aaedb5e).
+ * The makers (`MAKER_STORE_TOOLS`): a month or a year at a time (owner 2026-12-01, e3d4af51). Every other tool is free.
+ */
+export const PAID_STORE_TOOLS = ['cake_tool', 'attire_tool', 'song_bank', 'papic_challenge', 'plan_3d'] as const satisfies readonly SpecializedToolKey[];
 export type PaidStoreTool = (typeof PAID_STORE_TOOLS)[number];
 
 export function isPaidStoreTool(k: string): k is PaidStoreTool {
@@ -252,12 +260,59 @@ export function isPaidStoreTool(k: string): k is PaidStoreTool {
 export function storeToolSku(k: PaidStoreTool): string {
   return `vendor_tool_${k}`;
 }
-export const STORE_TOOL_SKUS: readonly string[] = PAID_STORE_TOOLS.map(storeToolSku);
+// ── THE MAKERS: A MONTH OR A YEAR AT A TIME (owner 2026-12-01, specs DECISION_LOG e3d4af51) ──────────────────────
+//
+// *"monthly or annual subscription at 10 times the price"* · *"it needs to be under Pro and Ultra"*. A maker's month SKU
+// is its old Toolkit SKU (`vendor_tool_<tool>`); its year SKU adds `_year`. Both prices are catalog rows, never typed.
+// A paid term is an order with an end (`orders.expires_at`, written by the database when the order is paid:
+// `orders_stamp_maker_term`, the plans' calendar month via `vendor_plan_term_end`). The SQL twin of this list is
+// `vendor_maker_sku_months`. The Shoe Maker joins when it is built (`lib/makers.ts` tool: null today).
 
-/** The tool a SKU sells, or null for any other SKU. */
+/** The makers sold in the Toolkit — paid by the month or the year, open only on Pro or Ultra. */
+export const MAKER_STORE_TOOLS = ['cake_tool', 'attire_tool'] as const satisfies readonly PaidStoreTool[];
+export type MakerStoreTool = (typeof MAKER_STORE_TOOLS)[number];
+
+export function isMakerStoreTool(k: string): k is MakerStoreTool {
+  return (MAKER_STORE_TOOLS as readonly string[]).includes(k);
+}
+
+/** How a maker is paid: a calendar month, or a year (12 calendar months). */
+export const MAKER_PERIODS = ['month', 'year'] as const;
+export type MakerPeriod = (typeof MAKER_PERIODS)[number];
+
+export function isMakerPeriod(v: unknown): v is MakerPeriod {
+  return typeof v === 'string' && (MAKER_PERIODS as readonly string[]).includes(v);
+}
+
+/** A maker's catalog row for one period — the SQL twin is `vendor_maker_sku_months`. */
+export function makerSku(k: MakerStoreTool, period: MakerPeriod): string {
+  return period === 'year' ? `${storeToolSku(k)}_year` : storeToolSku(k);
+}
+
+/** "₱499/month" — the price is always the catalog's, formatted by the caller's `lib/php.ts` formatter. */
+export const perPeriodWords = (price: number, period: MakerPeriod, formatPrice: (php: number) => string) => `${formatPrice(price)}/${period}`;
+
+/** The press for one period: "Pay for a month" · "Pay for a year". */
+export const MAKER_PAY_WORDS: Readonly<Record<MakerPeriod, string>> = { month: 'Pay for a month', year: 'Pay for a year' };
+
+/** The press to pay the NEXT period while one runs (it starts when the running one ends): "Add a month" · "Add a year". */
+export const MAKER_RENEW_WORDS: Readonly<Record<MakerPeriod, string>> = { month: 'Add a month', year: 'Add a year' };
+
+export const STORE_TOOL_SKUS: readonly string[] = [...PAID_STORE_TOOLS.map(storeToolSku), ...MAKER_STORE_TOOLS.map((k) => makerSku(k, 'year'))];
+
+/** The tool a SKU sells (a maker's month or year row both answer the maker), or null for any other SKU. */
 export function toolOfSku(sku: string | null | undefined): PaidStoreTool | null {
   const k = typeof sku === 'string' && sku.startsWith('vendor_tool_') ? sku.slice('vendor_tool_'.length) : '';
-  return isPaidStoreTool(k) ? k : null;
+  if (isPaidStoreTool(k)) return k;
+  const m = k.endsWith('_year') ? k.slice(0, -'_year'.length) : '';
+  return isMakerStoreTool(m) ? m : null;
+}
+
+/** The period a maker SKU buys, or null for any other SKU. */
+export function periodOfSku(sku: string | null | undefined): MakerPeriod | null {
+  const tool = toolOfSku(sku);
+  if (!tool || !isMakerStoreTool(tool)) return null;
+  return sku === makerSku(tool, 'year') ? 'year' : 'month';
 }
 
 export function storeToolOf(key: string): SpecializedTool | null {
@@ -282,8 +337,32 @@ export type ToolFacts = {
    * bought AND subscribed (owner a02673ac, 23 Nov); the plan alone opens nothing. null = unread.
    */
   subscribed: boolean | null;
-  /** Each paid tool's catalog price. The whole map null = the catalog could not be read. */
+  /** Each paid tool's catalog price (a maker's: its MONTH row). The whole map null = the catalog could not be read. */
   prices: Partial<Record<PaidStoreTool, ToolPrice>> | null;
+  /**
+   * 🛠 THE MAKERS (owner 2026-12-01, e3d4af51). `makerPlan`: is the shop on Pro or Ultra now (`vendor_maker_plan_open`,
+   * twin `TIER_CAPS[tier].makers`)? A maker opens only on those; Plus does not. Absent or null = unread — a maker then
+   * reads "Couldn't load", never open and never a price. `owned` holds a maker only while a paid term covers now.
+   */
+  makerPlan?: boolean | null;
+  /** Each maker's YEAR row price (null = not usable). The map absent or null = unread (the year press is not drawn). */
+  yearPrices?: Partial<Record<MakerStoreTool, ToolPrice>> | null;
+  /** The day each maker's paid term runs to, as a Manila `YYYY-MM-DD` (the last paid term's end). */
+  heldUntil?: Partial<Record<MakerStoreTool, string>>;
+  /**
+   * 🆓 Each maker's free trial (owner 2026-12-01, 4f25fbd1 / 723109bc): absent = never tried; else when it ends (the
+   * instant, 00:00 Manila on day 8) and whether it runs now. The map absent or null = unread — no trial is offered.
+   */
+  trials?: Partial<Record<MakerStoreTool, MakerTrial>> | null;
+  /** 🧾 Each maker's paid periods (newest first): its receipt page reference, the amount and when it was paid. */
+  receipts?: Partial<Record<MakerStoreTool, MakerReceipt[]>>;
+  /**
+   * 💳 Each maker the shop keeps by card (owner 2026-12-01, 723109bc · f22db349): its card, renewal and any price rise
+   * to come. Absent = not read here; null = the read failed (renewal is then not drawn rather than drawn wrong).
+   */
+  makerSubs?: Partial<Record<MakerStoreTool, MakerSubscription>> | null;
+  /** 💳 Whether the Keep-it sheet may offer Card (the Vault switch + keys), and what the browser needs to tokenise. */
+  cardRail?: MakerCardRail;
   /** Your tools in the shop's order (`store_layout.tools`, free and paid keys); null = never arranged (the default set). */
   picked: readonly string[] | null;
   /** Paid tools the shop took off its page (`store_layout.tools_off`) — still owned, just not shown. */
@@ -332,6 +411,7 @@ export function toolTags(tool: SpecializedTool, overrides: HubOverrides = new Ma
   if (tool.key === 'scanner') return [EVERY_SERVICE_TAG];
   const fits = (category: string, tools: readonly string[]): boolean => {
     if (tool.key === 'cake_tool') return isCakeKind(kindOf(category));
+    if (tool.key === 'attire_tool') return isGownKind(kindOf(category));
     if (tool.key === 'song_bank') return isMusicToolCategory([kindOf(category)]);
     return tool.hubKeys.some((k) => tools.includes(k));
   };
@@ -360,16 +440,27 @@ export function toolChipGroups(tagsOf: (tool: SpecializedTool) => readonly ToolT
 }
 
 export type ToolStatus =
-  /** Bought AND subscribed: open. */
-  | { kind: 'owned' }
-  /** Bought, but the shop is on Free or Verified: locked and kept — "Works again when you subscribe", the plans door, no second Buy. */
-  | { kind: 'resubscribe' }
+  /**
+   * Bought AND subscribed: open. A maker also carries `until` (the Manila day its paid term runs to) and `renewing`
+   * (a next month or year is already in review), so the page can offer the next period or say it is coming. `trial`:
+   * the term is the maker's free week (its `ends` instant), not a paid one.
+   */
+  | { kind: 'owned'; until?: string; renewing?: boolean; trial?: { ends: string }; grace?: { until: string } }
+  /**
+   * Bought, but the shop is on Free or Verified: locked and kept — "Works again when you subscribe", the plans door, no
+   * second Buy. `maker`: a paid maker term on a plan below Pro — "Works again on Pro or Ultra".
+   */
+  | { kind: 'resubscribe'; maker?: true }
   | { kind: 'free'; added: boolean }
   /** A free widget, held back until the shop is Verified (owner 23 Nov: free widgets open from Verified up). */
   | { kind: 'verify' }
   | { kind: 'pending' }
-  /** Not bought. `needsPlan`: on Free or Verified — the price and the notice show, and the button opens the plans door. */
-  | { kind: 'buy'; price: number; needsPlan: boolean }
+  /**
+   * Not bought. `needsPlan`: on Free or Verified — the price and the notice show, and the button opens the plans door.
+   * A maker: `price` is the month, `yearPrice` the year (null = no usable year row), and `needsPlan` = not on Pro or Ultra.
+   * `trial` (a maker whose trials were read): the free week is still to be had, or it ended on a day (then it is paused).
+   */
+  | { kind: 'buy'; price: number; needsPlan: boolean; yearPrice?: number | null; trial?: MakerTrialOffer }
   | { kind: 'no_price' }
   /**
    * 🟢 No ONLINE service card serves it (DECISION_LOG 3a2419fd). Kept on the shop — installed stays installed, bought
@@ -425,6 +516,7 @@ export function toolStatus(key: SpecializedToolKey, f: ToolFacts): ToolStatus {
     if (f.freeOpen === false) return { kind: 'verify' };
     return { kind: 'free', added: addedFreeTools(f).includes(key) };
   }
+  if (isMakerStoreTool(key)) return makerStatus(key, f);
   if (f.owned === null || f.subscribed === null) return { kind: 'unread' };
   if (f.owned.has(key)) return f.subscribed ? { kind: 'owned' } : { kind: 'resubscribe' };
   if (f.pending === null || f.prices === null) return { kind: 'unread' };
@@ -432,6 +524,105 @@ export function toolStatus(key: SpecializedToolKey, f: ToolFacts): ToolStatus {
   const price = f.prices[key];
   return typeof price === 'number' && Number.isFinite(price) && price > 0 ? { kind: 'buy', price, needsPlan: !f.subscribed } : { kind: 'no_price' };
 }
+
+const usablePrice = (p: ToolPrice | undefined): p is number => typeof p === 'number' && Number.isFinite(p) && p > 0;
+
+/**
+ * 🛠 A maker's state (owner 2026-12-01, e3d4af51): a paid term covering now + Pro or Ultra → owned (with the day it runs
+ * to); a paid term on a plan below Pro → resubscribe ("Works again on Pro or Ultra"); a first term in review → pending;
+ * else the month price and the year price, with `needsPlan` when the shop is not on Pro or Ultra. The SQL twin is
+ * `vendor_store_tool_open`'s maker arm. An unread plan or order read never sells and never opens.
+ */
+function makerStatus(key: MakerStoreTool, f: ToolFacts): ToolStatus {
+  const plan = f.makerPlan ?? null;
+  if (f.owned === null || plan === null) return { kind: 'unread' };
+  const trial = f.trials ? f.trials[key] : undefined;
+  if (f.owned.has(key)) {
+    if (!plan) return { kind: 'resubscribe', maker: true };
+    const until = f.heldUntil?.[key];
+    return {
+      kind: 'owned',
+      ...(until ? { until } : {}),
+      ...(f.pending?.has(key) ? { renewing: true } : {}),
+      ...(trial?.running ? { trial: { ends: trial.ends } } : {}),
+    };
+  }
+  // 🔁 A declined card renewal inside its 3 days' grace stays open (owner 2026-12-01, f22db349). SQL twin: the
+  // `grace_until > NOW()` OR in `vendor_store_tool_open` (migration 20271374582595).
+  const graceUntil = f.makerSubs?.[key]?.graceUntil;
+  if (graceUntil && Date.parse(graceUntil) > Date.now()) {
+    if (!plan) return { kind: 'resubscribe', maker: true };
+    return { kind: 'owned', grace: { until: graceUntil } };
+  }
+  if (f.pending === null || f.prices === null) return { kind: 'unread' };
+  if (f.pending.has(key)) return { kind: 'pending' };
+  const price = f.prices[key];
+  if (!usablePrice(price)) return { kind: 'no_price' };
+  const year = f.yearPrices?.[key];
+  // 🆓 The free week (723109bc): offered only when the trials were read — never tried → available; tried → paused.
+  const offer: MakerTrialOffer | undefined = f.trials ? (trial ? { kind: 'ended', on: trial.ends } : { kind: 'available' }) : undefined;
+  return { kind: 'buy', price, needsPlan: !plan, yearPrice: usablePrice(year) ? year : null, ...(offer ? { trial: offer } : {}) };
+}
+
+// ── 🆓 THE MAKER'S FREE WEEK (owner 2026-12-01, DECISION_LOG 4f25fbd1 · af68afbf · f22db349 · 723109bc) ───────────
+//
+// *"we only ask for card details after the trial expires"*. One tap starts it, nothing is asked; once per maker per
+// shop. Days 1–7 are whole Manila days and it ends at 00:00 Manila on day 8 — the database stamps that end
+// (`orders_stamp_maker_term`, `orders.trial`); this file only says it. From then the maker is paused until the shop
+// pays a month or a year. Drawing: specs prototypes/maker_free_trial_card_on_file_2026-12-01 (rev 3, 3ec0ab50).
+
+/** The free week's length in days. SQL twin: the `+ 7` in `orders_stamp_maker_term`'s trial case. */
+export const MAKER_TRIAL_DAYS = 7;
+
+/** 🧾 One paid maker period: its pay-page reference (the receipt), the amount (₱, the order's own) and the day. */
+export type MakerReceipt = { reference: string; amount: number; on: string | null };
+
+/** A maker's trial as read: when it ends (an ISO instant) and whether it runs now. */
+export type MakerTrial = { ends: string; running: boolean };
+
+/** A maker's trial on its price: still to be had, or ended on a day (the maker is paused until paid). */
+export type MakerTrialOffer = { kind: 'available' } | { kind: 'ended'; on: string };
+
+/** The Manila calendar day (`YYYY-MM-DD`) of an instant. */
+export function manilaDayOfInstant(iso: string): string {
+  return new Date(new Date(iso).getTime() + 8 * 3_600_000).toISOString().slice(0, 10);
+}
+
+/** "8 Dec" — the day a trial ends (the instant 00:00 Manila on day 8 is that day). */
+export function trialDayWords(endsIso: string): string {
+  return dayMonth(manilaDayOfInstant(endsIso)) ?? '';
+}
+
+/** Whole days left in a running trial, counted by Manila days (day 1 → 7 left … the last day → 1 left). */
+export function trialDaysLeft(endsIso: string, nowMs: number): number {
+  const end = Date.parse(manilaDayOfInstant(endsIso));
+  const today = Date.parse(manilaDayOfInstant(new Date(nowMs).toISOString()));
+  return Math.max(0, Math.round((end - today) / 86_400_000));
+}
+
+/** The Manila day the trial started (its end day less the free week). */
+function trialStartDay(endsIso: string): string {
+  return new Date(Date.parse(manilaDayOfInstant(endsIso)) - MAKER_TRIAL_DAYS * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** "1 Dec" — the day a trial started. */
+export function trialStartWords(endsIso: string): string {
+  return dayMonth(trialStartDay(endsIso)) ?? '';
+}
+
+/** "1–8 Dec" (or "28 Nov – 5 Dec") — the trial's span, for the Information row once it ended. */
+export function trialSpanWords(endsIso: string): string {
+  const start = new Date(`${trialStartDay(endsIso)}T00:00:00Z`);
+  const end = new Date(`${manilaDayOfInstant(endsIso)}T00:00:00Z`);
+  const b = dayMonth(manilaDayOfInstant(endsIso)) ?? '';
+  return start.getUTCMonth() === end.getUTCMonth() ? `${start.getUTCDate()}–${b}` : `${trialStartWords(endsIso)} – ${b}`;
+}
+
+export const MAKER_TRIAL_START_WORDS = `Start ${MAKER_TRIAL_DAYS} days free`;
+export const MAKER_TRIAL_NOTHING_ASKED_WORDS = 'Nothing to fill in. No card.';
+export const MAKER_TRIAL_NOTHING_CHARGED_WORDS = 'Nothing is charged by itself.';
+export const MAKER_KEEP_IT_WORDS = 'Keep it';
+export const MAKER_TRIAL_STARTED_WORDS = `Your ${MAKER_TRIAL_DAYS} days start now.`;
 
 /**
  * Is the tool the shop's (Your widgets)? An owned widget stays the shop's when it locks off-plan — nothing a shop
@@ -507,6 +698,9 @@ export function widgetPlaces(tool: SpecializedTool): WidgetPlace[] {
   if (tool.door.kind === 'cake_tool') {
     return [{ key: 'chat', place: 'Chat', line: 'Your client builds a cake from a card in your chat', href: vd.messages.index() }, { ...own, line: `${own.line}, where you set what you offer` }];
   }
+  if (tool.door.kind === 'attire_tool') {
+    return [{ key: 'chat', place: 'Chat', line: 'Your bride designs her gown from a card in your chat', href: vd.messages.index() }, { ...own, line: `${own.line}, where you set your price list` }];
+  }
   if (tool.door.kind === 'scanner') {
     return [{ ...hub, line: 'On the day, the Scanner view counts each guest you serve' }, { ...own, line: `${own.line}, where you set how a scan counts` }];
   }
@@ -581,6 +775,7 @@ export function toolServedByCards(
   if ((SHOP_LEVEL_WIDGETS as readonly string[]).includes(tool.key)) return true;
   const cardTiles = cards.map((k) => cardTileOf(k, tiles));
   if (tool.key === 'cake_tool') return cards.some((k, i) => isCakeKind(k) || isCakeKind(cardTiles[i]));
+  if (tool.key === 'attire_tool') return cards.some((k) => isGownKind(k));
   if (tool.key === 'song_bank') return cards.some((k, i) => MUSIC_TOOL_CATEGORIES.has(k) || (!!cardTiles[i] && MUSIC_TOOL_CATEGORIES.has(cardTiles[i]!)));
   if (tags.length === 0) return true;
   const tagTiles = tags.map((t) => seedTileOf(t.label, tiles));
@@ -749,13 +944,62 @@ export function yourTools(f: ToolFacts): StoreToolRow[] {
   return out;
 }
 
+/** Is this a maker's buy state (paid by the month or the year)? */
+export function isMakerBuy(s: ToolStatus): s is Extract<ToolStatus, { kind: 'buy' }> & { yearPrice: number | null } {
+  return s.kind === 'buy' && s.yearPrice !== undefined;
+}
+
+/** The price on a tile or row's press: a maker "₱499/month", any other paid widget "Buy ₱499" (catalog prices). */
+export function buyPressWords(s: Extract<ToolStatus, { kind: 'buy' }>, formatPrice: (php: number) => string): string {
+  return isMakerBuy(s) ? perPeriodWords(s.price, 'month', formatPrice) : buyWords(s.price, formatPrice);
+}
+
+/** The plan notice beside a price: a maker needs Pro or Ultra; any other paid widget Plus, Pro or Ultra. */
+export function needsPlanWords(s: ToolStatus): string {
+  return isMakerBuy(s) ? MAKER_NEEDS_PLAN_WORDS : PAID_WIDGET_NEEDS_PLAN_WORDS;
+}
+
+/** The lock line of a paid widget held off-plan: a maker "Works again on Pro or Ultra"; else "Works again when you subscribe". */
+export function resubscribeWords(s: ToolStatus): string {
+  return s.kind === 'resubscribe' && s.maker ? MAKER_RESUBSCRIBE_WORDS : PAID_WIDGET_RESUBSCRIBE_WORDS;
+}
+
+/** A maker's price line: "₱499/month or ₱4,990/year" (the year only when its row is usable). */
+export function makerPriceWords(s: Extract<ToolStatus, { kind: 'buy' }>, formatPrice: (php: number) => string): string {
+  const month = perPeriodWords(s.price, 'month', formatPrice);
+  return typeof s.yearPrice === 'number' ? `${month} or ${perPeriodWords(s.yearPrice, 'year', formatPrice)}` : month;
+}
+
+/**
+ * A maker's Price, in every state (buy, in review, paid term, locked off-plan): always the catalog's month price — and,
+ * with `both`, "or <year>" — never the day a paid term runs to (that sits only in the page's top card). Unread prices
+ * say "Couldn’t load", never ₱0; a missing or non-positive row says "Not set yet".
+ */
+export function makerCatalogPriceWords(key: MakerStoreTool, f: ToolFacts, formatPrice: (php: number) => string, both: boolean): string {
+  if (f.prices === null) return 'Couldn’t load';
+  const price = f.prices[key];
+  if (!usablePrice(price)) return 'Not set yet';
+  const month = perPeriodWords(price, 'month', formatPrice);
+  const year = f.yearPrices?.[key];
+  return both && usablePrice(year) ? `${month} or ${perPeriodWords(year, 'year', formatPrice)}` : month;
+}
+
+/** How a maker is paid, in one line — said on its page before payment. Nothing renews by itself (no card on file). */
+export const MAKER_TERM_WORDS = 'A calendar month or a year at a time. Pay again to keep it open; nothing renews by itself.';
+
+/** "Runs to January 1, 2027" — the day a maker's paid term ends (a Manila `YYYY-MM-DD`). */
+export function makerRunsToWords(until: string): string {
+  return `Runs to ${formatLongDate(until)}`;
+}
+
 /** The drawing's foot line for a tool tile/row. */
 export function toolFootWords(s: ToolStatus, formatPrice: (php: number) => string): string {
   switch (s.kind) {
     case 'owned':
-      return 'Owned';
+      if (s.trial) return `Free to ${trialDayWords(s.trial.ends)}`;
+      return s.until ? makerRunsToWords(s.until) : 'Owned';
     case 'resubscribe':
-      return PAID_WIDGET_RESUBSCRIBE_WORDS;
+      return s.maker ? MAKER_RESUBSCRIBE_WORDS : PAID_WIDGET_RESUBSCRIBE_WORDS;
     case 'free':
       return 'Free';
     case 'verify':
@@ -763,6 +1007,13 @@ export function toolFootWords(s: ToolStatus, formatPrice: (php: number) => strin
     case 'pending':
       return 'Payment in review';
     case 'buy':
+      if (s.yearPrice !== undefined) {
+        const price = perPeriodWords(s.price, 'month', formatPrice);
+        if (s.needsPlan) return `${price} · ${MAKER_NEEDS_PLAN_WORDS}`;
+        if (s.trial?.kind === 'available') return `${MAKER_TRIAL_DAYS} days free, then ${price}`;
+        if (s.trial?.kind === 'ended') return `Paused · ${price}`;
+        return price;
+      }
       return s.needsPlan ? `${formatPrice(s.price)} · ${PAID_WIDGET_NEEDS_PLAN_WORDS}` : `${formatPrice(s.price)} · one-time`;
     case 'no_price':
       return 'Price not set yet';
@@ -1043,7 +1294,10 @@ export type StorageMeter =
 
 export function storageMeter(plan: string | null | undefined, read: { status: 'ok'; bytes: number } | { status: 'unread' } | null): StorageMeter {
   if (!read || read.status !== 'ok') return { kind: 'unread' };
-  const used = read.bytes <= 0 ? '0 MB' : storageWords(read.bytes);
+  // 🔢 ONE SET OF WORDS FOR ONE TOTAL (L6 · S3): the Plans meter says what is stored with `meterWords` — a few KB say KB,
+  // never a rounded-up "1 MB" (owner 23 Nov, "No, real usage only"). The cover used `storageWords` and called a 62 KB
+  // shop "1 MB" beside the meter's "62 KB". The plan's size (`total`) keeps `storageWords`, as the meter's does.
+  const used = meterWords(read.bytes);
   const allowance = storageAllowanceBytes(plan);
   if (allowance === null || allowance <= 0) return { kind: 'no_limit', used };
   const pct = Math.min(100, Math.max(0, (read.bytes / allowance) * 100));

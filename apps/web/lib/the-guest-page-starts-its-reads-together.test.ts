@@ -137,6 +137,8 @@ test('only these reads are started ahead — each one every path below awaits, n
       // ✉ The invitation's chapters (Step 5, 2026-11-02) — a read beside the schedule, awaited right after it, every path.
       'readInvitationChapters',
       'loadEntourageSectionOrder', 'loadEventRoleNames', 'loadEventNameStyle',
+      // 🪪 The event's linked profile names (2026-12-03) — one read per event (an event fact, no guest in it), beside the entourage's guest read.
+      'linkedNamesOnce',
       // The invited guest's own facts — started only INSIDE `loadGuestContext`, after their row is
       // known to be theirs (the two early returns above them still cost one read).
       'resolveEventQrLook', 'eventPapicGuestActive', 'resolveGuestCamera', 'getGuestLiveGallery', 'getGuestOwnShots',
@@ -173,7 +175,12 @@ test('only these reads are started ahead — each one every path below awaits, n
   // The day-of layer: started once (for the schedule), awaited once with the same arguments.
   assert.equal(count(PAGE, 'loadLiveLayer(admin, event, dayOfPhase)'), 2);
   // …and the context loader reads the row before anything else about the guest.
-  assert.match(CONTEXT, /const ownRead = loadGuestOwnRow\(admin, session\.guest_id\);\s*const \{ data: guest, error: guestError \} = await ownRead;/);
+  // (2026-12-03: the row is read as typed; a linked seat's profile name is laid on only once the row is known to exist.)
+  assert.match(CONTEXT, /const ownRead = loadGuestOwnRow\(admin, session\.guest_id\);\s*const \{ data: guestAsTyped, error: guestError \} = await ownRead;/);
+  assert.ok(
+    CONTEXT.indexOf("kind: 'not_found'") < CONTEXT.indexOf('wearProfileNames([guestAsTyped]'),
+    'the linked-name read is asked before the guest row is known to exist',
+  );
 });
 
 test('a `cache()`d read started ahead is awaited by the SAME call with the SAME arguments — so it is still one read', () => {

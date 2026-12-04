@@ -19,11 +19,17 @@ export function UseSongButton({ eventId }: { eventId: string }) {
   function handleClick() {
     setError(null);
     startTransition(async () => {
-      const res = await save.run(() => adoptPakantaSongAsSiteMusic(eventId), {
-        steps: ['Setting your song'],
-        hint: 'Saving',
-      });
-      if (!res.ok) setError(res.error);
+      /* 📵 A request that never answers is said here, never thrown into the screen (the Music card now opens inside
+         the Maker, Hub › Tools — `lib/a-failed-press-never-replaces-the-maker.test.ts`). */
+      try {
+        const res = await save.run(() => adoptPakantaSongAsSiteMusic(eventId), {
+          steps: ['Setting your song'],
+          hint: 'Saving',
+        });
+        if (!res.ok) setError(res.error);
+      } catch {
+        setError('Your song could not be set just now. Please try again.');
+      }
     });
   }
 

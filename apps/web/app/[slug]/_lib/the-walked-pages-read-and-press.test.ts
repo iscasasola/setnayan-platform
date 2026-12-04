@@ -108,13 +108,13 @@ const READ: Array<[string, string]> = [
   ['_components/selfie-capture.tsx', '>Face tagging</p>'],
   ['_components/not-you-switch.tsx', '{SIGN_OUT_ERASES_SELFIE}'],
   ['_components/rsvp-widget.tsx', 'Required\n      </span>'],
-  ['pabuya/page.tsx', 'Pabuya\n          </span>'],
+  ['pabuya/page.tsx', 'E-Gifts\n          </span>'],
   // 🏷 Build 6 Lane L: the header brand and the footer mark follow the event's plan — read where they are drawn now.
   ['_components/event-setnayan-mark.tsx', '>Setnayan</span>'],
   ['seat/page.tsx', 'Scanning your'],
   ['seat/page.tsx', 'See you soon.</p>'],
   ['find-my-table/page.tsx', ' />\n      </footer>\n      <RoomFooter'],
-  ['pabuya/page.tsx', 'Kept safe on Setnayan'],
+  ['pabuya/page.tsx', 'Shared on Setnayan'],
   ['_components/save-to-account.tsx', 'Use my email instead'],
 ];
 
@@ -126,8 +126,8 @@ const PRESS: Array<[string, string]> = [
   ['venue/page.tsx', '← Back to the invitation'],
   // 2026-10-12 · the rest of N23 as the live re-walk of d2e38b7 listed it.
   ['_components/not-you-switch.tsx', 'Switch\n      </button>'],
-  ['_components/terms-tick.tsx', 'Terms\n        </Link>'],
-  ['_components/terms-tick.tsx', 'Privacy Notice\n        </Link>'],
+  ['_components/terms-tick.tsx', 'Terms\n          </Link>'],
+  ['_components/terms-tick.tsx', 'Privacy Notice\n          </Link>'],
   ['find-seat/_components/seat-frame.tsx', '<path d="m15 6-6 6 6 6" />'],
   ['pabuya/page.tsx', '<Logo height={26} />'],
   ['seat/page.tsx', '<EventHubHeaderBrand eventId={eventId} />'],
@@ -139,7 +139,7 @@ const PRESS: Array<[string, string]> = [
 /** Presses a thumb finds by WIDTH too — a word or an icon narrower than 44px on its own. */
 const WIDE: Array<[string, string]> = [
   ['_components/not-you-switch.tsx', 'Switch\n      </button>'],
-  ['_components/terms-tick.tsx', 'Terms\n        </Link>'],
+  ['_components/terms-tick.tsx', 'Terms\n          </Link>'],
   ['find-seat/_components/seat-frame.tsx', '<path d="m15 6-6 6 6 6" />'],
   ['pabuya/page.tsx', '<Logo height={26} />'],
   ['avatar/_components/avatar-maker.tsx', 'style={{ backgroundColor: hex }}'],

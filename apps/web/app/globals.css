@@ -88,16 +88,13 @@
    * MODES:
    *   Light  → Warm Alabaster surface (#FBFBFA) + Deep Obsidian text
    *            (#1E2229) + Royal Champagne Gold accent (#C5A059) + Rich
-   *            Atelier gold CTAs (#A9834B). The ONLY mode (see LIGHT-LOCKED below).
-   *   Dark   → DISABLED 2026-06-04. The `html.dark` overrides below are kept
-   *            dormant (now unreachable) so re-enabling is a small revert.
+   *            Atelier gold CTAs (#A9834B). The default (see LIGHT-LOCKED below).
+   *   Dark   → live only on `DARK_READY` routes (lib/appearance.ts).
    *
    * LIGHT-LOCKED 2026-06-04 (owner: "just always keep it light theme"): the
    * Light/Dark/Auto switch + the OS `prefers-color-scheme` auto-follow were
-   * removed. The ThemeProvider never adds `.dark` and the FOUC script strips
-   * it, so with `darkMode: 'class'` (tailwind.config.ts) and NO
-   * `@media (prefers-color-scheme: dark)` rule in this file, the app renders
-   * light on every surface regardless of the device setting.
+   * removed. `.dark` is set only on a `DARK_READY` route; with `darkMode: 'class'` and NO
+   * `prefers-color-scheme` rule here, every other surface renders light.
    *
    * LEGACY CLASS NAMES PRESERVED: Hundreds of components use `bg-cream`,
    * `text-ink`, `text-terracotta`. The slot names stay; the VALUES remap to
@@ -402,13 +399,12 @@
   .sn-dark-scope,
   html.dark {
     /*
-     * Dark mode — INERT. Kept coherent, not live.
+     * Dark mode — LIVE ONLY ON `DARK_READY` ROUTES (lib/appearance.ts); inert everywhere else.
      *
-     * ⚠ The app is LIGHT-LOCKED (owner 2026-06-04, "just always keep it light
-     * theme"). ThemeProvider forces `resolvedTheme: 'light'`, `setMode` is a
-     * no-op, and the bootstrap in layout.tsx strips `.dark` before first paint.
+     * ⚠ Light-locked 2026-06-04; since 2026-10-13 `.dark` is set only for a
+     * signed-in person who chose Dark, on a `DARK_READY` route.
      * With `darkMode: 'class'` and no `prefers-color-scheme` rule in this file,
-     * NOTHING here is reachable today.
+     * nothing here is reachable on any other screen.
      *
      * It is updated anyway so a future re-enable is a one-file revert rather
      * than a re-derivation — the same reason `users.theme_preference` is left
@@ -428,7 +424,11 @@
     --color-on-accent: 26 18 12; /* #1A120C on #EE8456 — 7.11:1 (white reads 2.6:1 there) */
     --color-band-from: 36 31 26; /* #241F1A — the hero is a dark card … */
     --color-band-to: 28 26 22; /* #1C1A16 — … falling to the frame */
-    --color-band-glow: radial-gradient(120% 95% at 88% -8%, rgb(var(--color-mulberry) / 0.4) 0%, rgb(var(--color-mulberry) / 0) 58%), radial-gradient(90% 70% at -10% 110%, rgb(var(--color-terracotta) / 0.16) 0%, rgb(var(--color-terracotta) / 0) 60%); /* lit from one corner */
+    /* The glow is its own job (2 Dec 2026): on the couple side it is the decision colour and the gold, as before; the
+     * supplier's dark look sets its own (Luminous Blue Hour: the blue glow, the gold second light). */
+    --color-glow: var(--color-mulberry);
+    --color-glow-2: var(--color-terracotta);
+    --color-band-glow: radial-gradient(120% 95% at 88% -8%, rgb(var(--color-glow) / 0.4) 0%, rgb(var(--color-glow) / 0) 58%), radial-gradient(90% 70% at -10% 110%, rgb(var(--color-glow-2) / 0.16) 0%, rgb(var(--color-glow-2) / 0) 60%); /* lit from one corner */
     --color-cat-booked: 79 191 138; /* #4FBF8A */
     --color-cat-schedule: 127 175 232; /* #7FAFE8 */
     --color-cat-asked: 240 130 90; /* #F0825A */
@@ -603,6 +603,31 @@
     color: rgb(var(--color-ink));
   }
 
+  /* ✋ No text selection app-wide (R1/R5) — lib/no-text-selection-app-wide.test.ts */
+  body {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  input,
+  textarea,
+  select,
+  [contenteditable]:not([contenteditable='false']),
+  [data-selectable] {
+    -webkit-user-select: text;
+    user-select: text;
+    -webkit-touch-callout: default;
+  }
+  input[type='checkbox'],
+  input[type='radio'],
+  input[type='range'],
+  input[type='button'],
+  input[type='submit'],
+  input[type='reset'] {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
   /* Touch targets ≥ 44pt per kickoff multi-platform rules. */
   button,
   [role='button'],
@@ -719,9 +744,11 @@
    * moment rows, the Play pill), which the button-shaped selectors below can't
    * match. Base-layer on purpose so Tailwind transition utilities on the same
    * element keep winning exactly as they do for buttons. */
+  /* 🔗 a[href] presses too (MASTER-PLAN A9) — press-feel.tsx */
   button,
   [role='button'],
   a.button,
+  a[href],
   .sn-press,
   input[type='submit'],
   input[type='button'],
@@ -740,6 +767,7 @@
   button:not(:disabled):active,
   [role='button']:not([aria-disabled='true']):active,
   a.button:active,
+  a[href]:not(.sn-editorial *):active,
   input[type='submit']:not(:disabled):active,
   input[type='button']:not(:disabled):active,
   summary:active {
@@ -767,11 +795,19 @@
   button:not(:disabled):active:not(.sn-editorial *),
   [role='button']:not([aria-disabled='true']):active:not(.sn-editorial *),
   a.button:active:not(.sn-editorial *),
+  a[href]:active:not(.sn-editorial *),
   .sn-press:active:not(.sn-editorial *),
   input[type='submit']:not(:disabled):active:not(.sn-editorial *),
   input[type='button']:not(:disabled):active:not(.sn-editorial *),
   summary:active:not(.sn-editorial *) {
     scale: none;
+  }
+  /* ⌨️ A surface that only took role="button" for the keyboard (an SVG node, a canvas, a table row, a photo) keeps
+   * its own look: no dip, no dimming. `PRESS_NONE` in press-feel.tsx is the listener's half. */
+  [role='button'][data-press-none]:active,
+  button[data-press-none]:active {
+    scale: none;
+    filter: none;
   }
   button:disabled,
   [aria-disabled='true'] {
@@ -1794,8 +1830,7 @@ html [data-shell-main]:has([data-guests-row-surface]) > * {
    *    obsidian island of the 2026-07-09 "Energy" reskin) ─────────────────
    * "Energy, not skin" reskin (2026-07-09 prototypes · setnayan-{overview,
    * vendor,admin}-energy.html): the DESKTOP sidebar is a permanently-dark
-   * obsidian island — dark in BOTH app themes (the app is light-locked today,
-   * but these live at :root so the panel stays dark regardless of any future
+   * obsidian island — dark in BOTH app themes (these live at :root so the panel stays dark regardless of any future
    * theme flip; the content area still follows the app theme). Values reuse the
    * prototype's obsidian panel scale; every doorway shares the Atelier gold
    * active accent (the wine/violet/blue doorway forks were retired — Glass PR-1,
@@ -2472,7 +2507,7 @@ html {
  *
  * Native port of the `Organic loaders` handoff (owner 2026-06-07). Gold binds
  * to the locked palette token `--m-orange` (#C5A059) via `--sd-gold` rather
- * than the handoff's #c69a4b. Light is the default (app is light-locked); the
+ * than the handoff's #c69a4b. Light is the default (dark only on `DARK_READY` routes); the
  * `[data-theme="dark"]` overrides exist only for couple landing surfaces.
  *
  * The label fade reuses `.loading-status-line` (defined above). The blanket
@@ -3940,14 +3975,14 @@ input[type='range'].sn-shake::-moz-range-thumb { animation: sn-m-shake var(--sn-
 
   /* ── THE GALLERY'S OBSIDIAN SURFACE (archetype 02, owner-approved 2026-08-04)
      ────────────────────────────────────────────────────────────────────────
-     The app is LIGHT-LOCKED and there is no theme toggle. The gallery alone
+     The app is light by default and dark only on `DARK_READY` routes. The gallery alone
      runs on obsidian, because photographs carry the colour and the chrome has
      to recede. That makes it a SURFACE, not a mode — and the distinction is
      the whole reason these seven values exist instead of reusing the palette.
 
      🚨 EVERY THEME TOKEN FAILS ON THIS SURFACE, AND FAILS SILENTLY. `mulberry`,
      `ink`, `terracotta` and friends resolve to their LIGHT values here, because
-     nothing sets `html.dark` on a light-locked page — a dark island is not dark
+     nothing sets `html.dark` on a page that is not under `html.dark` — a dark island is not dark
      mode. Measured against #17160F:
        mulberry     #C24E25  3.81:1  FAIL
        mulberry-600 #B04722  3.26:1  FAIL   ← the "safe in dark mode" one
@@ -6303,8 +6338,14 @@ html.dark [data-art='candlelight'] {
   overflow: hidden;
 }
 
-/* BUSY (#35) — the button's label gives way to the spinner in Tap, on Settle; the button keeps its size
-   (`submit-button.tsx` holds its width). DONE (#14) — "✓" pops in Quick on Spring. Reduced: at once. */
+/* BUSY (#35) — the label gives way to its step's words; the button keeps its size. DONE (#14) — "✓" pops.
+   WORKING (final check B19): a working button stays pressed and names its step — no spinner. */
+button[aria-busy='true'],
+a[aria-busy='true'],
+label[aria-busy='true'] {
+  scale: 0.97;
+  transition: scale var(--sn-m-tap) var(--sn-m-settle);
+}
 .sn-m-busy {
   transition: opacity var(--sn-m-tap) var(--sn-m-settle);
 }
@@ -9545,13 +9586,6 @@ html.dark :is(.hc-today, .hc-tile) { background: rgb(var(--color-raised)); }
 .hc-span .hc-sm { padding-right: 72px; }
 .hc-tile[data-home-tile="hub"] .hc-big { font-size: 23px; }
 .hc-tile[data-home-tile="hub"] .hc-sm { padding-right: 78px; }
-/* 📐 AN EXAMPLE NEVER RUNS UNDER THE ROUND BUTTONS (owner bug 2026-11-11, 390 px: "Save the Date live" ran under the
-   Event Hub's two buttons and hid "live"). The Example is the LAST block of a tile, so it sits on the row the corner
-   buttons (`.hc-acts` / `.hc-side`, 32 px `.hc-tiny`) are pinned to. Its small line already reserves their WIDTH (the
-   `.hc-sm` padding-right above); here it also takes their HEIGHT — one line exactly as tall as a `.hc-tiny` — so the
-   big line always ends above the buttons, at every width and however it wraps, at its full size. Held by
-   `an-example-never-runs-under-the-buttons.test.ts`. */
-.hc-tile:has(> :is(.hc-acts, .hc-side)) > .hc-example .hc-sm { line-height: 32px; }
 .hc-row { display: flex; align-items: center; gap: 10px; }
 .hc-thin { position: relative; flex: 1; height: 4px; border-radius: 2px; overflow: hidden; background: color-mix(in srgb, rgb(var(--color-ink)) 12%, transparent); }
 .hc-thin > i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; background: rgb(var(--color-ok)); }
@@ -11964,24 +11998,6 @@ html:has(> head > style[data-cover-menu]) [data-first-screen-fit]:has(> header[d
 .sn-keep-rule { width: 30px; height: 2px; background: rgb(var(--color-gild) / 0.45); }
 
 
-/* 👻 THE EXAMPLE — an empty part's greyed-out preview (owner 2026-11-09, DECISION_LOG 🧱👻 ×2; Build 5 Lane H; approved
-   prototype `prototypes/empty_looks_user_event_2026-11-10/` `.exwrap · .exchip · .ex`). ONE rule for every register —
-   mounted only by `ExamplePreview` (`app/_components/states/empty-state.tsx`). The sample is faded, grey and not
-   pressable; the "Example" chip is not faded, so a sample figure never reads as a real one. */
-@layer components {
-  .sn-example-wrap { position: relative; padding-top: 14px; min-width: 0; }
-  .sn-example-chip {
-    position: absolute; right: 0; top: 0; z-index: 3;
-    font: 600 9px/1.5 var(--font-mono, ui-monospace, monospace); letter-spacing: .14em; text-transform: uppercase;
-    padding: 0 7px; border-radius: 999px;
-    border: 1px solid rgb(var(--color-ink) / .35); color: rgb(var(--color-ink) / .7);
-    background: rgb(var(--color-cream));
-  }
-  .sn-example-flush .sn-example-chip { right: 16px; }
-  .sn-example { opacity: .42; filter: grayscale(1); pointer-events: none; user-select: none; -webkit-user-select: none; }
-  .sn-example * { pointer-events: none !important; }
-}
-
 /* ═══ 🪗 .sn-acc-head — EVERY FOLDABLE HEADER, ONE MARK (owner 2026-10-27, "APPROVED — FOLDABLE HEADERS ARE MARKED BY
    THE ICON CHIP", verbatim "1"; supersedes the closed/open tint and the full-width band rows). The header's round icon
    chip (`.sn-acc-chip`) is soft grey while the group is CLOSED and solid terracotta with a white icon while it is OPEN
@@ -12213,6 +12229,13 @@ html.dark {
   --sn-cb-verified-ink: #8AB6FF;
   --sn-cb-partner-ink: #FFE27A;
 }
+/* 📷 A STOPPED CAMERA SELLS NOTHING (Walkthrough 5 G1, 1 Dec 2026): when the guest camera cannot open (camera blocked by
+   the browser, or the host turned it off), the floating "Add credits" door leaves — credits buy shots the guest cannot
+   take. The card's own Reload and "Back to the event" are the only ways on. */
+body:has([data-papic-camera-stopped]) [data-papic-add-credits] {
+  display: none;
+}
+
 
 /* ══ 🎚 SCRUB — A HELD HAND-OVER (owner 2026-10-09, approved on `review/scrub-prototype.html`: *"them must be on the same
    position to create that keynote like transistion"* · *"let it enter on the last 20% of the build out"* · *"element

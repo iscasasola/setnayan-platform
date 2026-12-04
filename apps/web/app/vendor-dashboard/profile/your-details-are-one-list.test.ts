@@ -51,7 +51,8 @@ test('3 · the account panel rows go somewhere real, and only for owners and adm
   assert.deepEqual(
     rows.map((r) => r.label),
     // "Your collections" left the account sheet (THE ONE BUILD, 2026-11-08): the photos are the Portfolio TAB now.
-    ['Your details', 'Your page', 'Helpers', 'Plan', 'Settings'],
+    // 🔁 Five tabs (owner 1 Dec 2026, drawing frame `avatar`): Settings alone — every other room has its home on a tab.
+    ['Settings'],
   );
   for (const r of rows) {
     const page = join(WEB, 'app', r.href.replace(/^\//, ''), 'page.tsx');

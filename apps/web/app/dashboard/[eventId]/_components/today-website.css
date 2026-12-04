@@ -43,6 +43,21 @@ html:not(.dark):has([data-home-first-screen]) {
 }
 
 /* ── The event card, on the page ───────────────────────────────────────────── */
+/* 🌙 THE NAME STRIP IN DARK (owner's phone, 2 Dec 2026: "a bright light band in dark mode"): over the Event Hub's own
+   background the hub's veil and ink are measured for LIGHT (`lib/home-cover.ts` — a light scrim, dark ink), so in dark
+   the strip lit up the top of a dark page. In dark it wears the app's own dark tokens instead: the page colour as the
+   veil (the couple's picture stays only as a faint texture), the dark ink, and the dark mode's one top-block glow
+   (DARK_MODE_STANDARD §3). Light keeps the hub's look exactly. The inline ground values need `!important` to yield. */
+html.dark [data-home-first-screen] [data-home-cover]:is([data-home-cover='image'], [data-home-cover='paper']) {
+  color: rgb(var(--color-ink)) !important;
+}
+html.dark [data-home-first-screen] [data-home-cover='paper'] {
+  background: var(--color-band-glow, none), rgb(var(--sn-page-bg)) !important;
+}
+html.dark [data-home-first-screen] [data-home-cover='image'] [data-home-cover-scrim] {
+  background: var(--color-band-glow, none), color-mix(in srgb, rgb(var(--sn-page-bg)) 86%, transparent) !important;
+}
+
 [data-home-first-screen] .hc-ecard-plain {
   background: rgb(var(--sn-page-bg));
   color: var(--web-ink);
@@ -498,7 +513,10 @@ html.dark [data-home-first-screen] .sg-row.hc-card {
 
 /* ── Your services · Prints · Memories: hairline rows, state words right ───── */
 [data-home-first-screen] [data-home-services] {
-  padding-top: var(--web-gap);
+  /* 📏 12 px, not the section gap (owner's phone, 2 Dec 2026: "a large gap above Your services"): the list above already
+     ends on the plan line's 48 px tap target (14 px of air under its words) plus the column's 12 px gap — with the
+     section gap on top that was ~52 px of nothing. 14 + 12 + 12 keeps one clear step, no hole. */
+  padding-top: 12px;
   border-top: 0;
 }
 [data-home-first-screen] [data-home-services] > .home-k2 {
@@ -552,8 +570,10 @@ html.dark [data-home-first-screen] .sg-row.hc-card {
 }
 
 /* A plain service row (no card of its own — e.g. "Planner · Try it"): the drawing's row — glyph · name over its line ·
-   the state words right. The row's own parts are laid on a grid; nothing is moved in the markup. */
-[data-home-first-screen] .home-svc > .home-tile {
+   the state words right. The row's own parts are laid on a grid; nothing is moved in the markup. The iPhone app's
+   Apple rows (`AppleServiceRow`) are their own flex row — glyph · words · control — so this grid never crushes them
+   into its 24 px glyph column (owner's phone, 2 Dec 2026). */
+[data-home-first-screen] .home-svc > .home-tile:not([data-home-apple-row]) {
   display: grid;
   grid-template-columns: 24px minmax(0, 1fr) auto;
   column-gap: 12px;
@@ -564,30 +584,229 @@ html.dark [data-home-first-screen] .sg-row.hc-card {
   background: transparent;
   box-shadow: none;
 }
-[data-home-first-screen] .home-svc > .home-tile > .home-t {
+[data-home-first-screen] .home-svc > .home-tile:not([data-home-apple-row]) > .home-t {
   display: contents;
   font-size: 15px;
   font-weight: 600;
 }
-[data-home-first-screen] .home-svc > .home-tile > .home-t > svg {
+[data-home-first-screen] .home-svc > .home-tile:not([data-home-apple-row]) > .home-t > svg {
   grid-column: 1;
   grid-row: 1 / span 2;
   width: 20px;
   height: 20px;
   color: var(--web-m1);
 }
-[data-home-first-screen] .home-svc > .home-tile > .home-t > span {
+[data-home-first-screen] .home-svc > .home-tile:not([data-home-apple-row]) > .home-t > span {
   grid-column: 2;
   font-size: 15px;
   font-weight: 600;
 }
-[data-home-first-screen] .home-svc > .home-tile > span:not(.home-t) {
+[data-home-first-screen] .home-svc > .home-tile:not([data-home-apple-row]) > span:not(.home-t) {
   grid-column: 2;
   font-size: 13px;
   color: var(--web-m1);
 }
-[data-home-first-screen] .home-svc > .home-tile > span:last-child:not(.home-t) {
+[data-home-first-screen] .home-svc > .home-tile:not([data-home-apple-row]) > span:last-child:not(.home-t) {
   grid-column: 3;
   grid-row: 1 / span 2;
   color: var(--web-m1);
+}
+
+/* ── 🧊 THE FIVE-FACT PANEL (owner 3 Dec 2026, "TODAY, PLANNED SIMPLY" — drawing `prototypes/today_planners_2026-12-03/`
+      v7): ONE frosted panel under the names. Row 1 days · coming · to pay (two when a helper may not see money); row 2
+      next on the schedule (wider) · your plan. From `lg` the rows sit side by side: five facts in one line of the
+      column. Each fact is a 56 px door; a failed read is the warn colour in its own fact. Frosted paper over the band:
+      the page's own surface at 66 % (light) / the dark page at 55 %, a 14 % ink hairline. ── */
+[data-home-first-screen] .hc-glance {
+  display: grid;
+  margin-top: 12px;
+  overflow: hidden;
+  border: 1px solid rgb(var(--color-ink) / 0.14);
+  border-radius: var(--m-r-md);
+  background: rgb(var(--color-raised) / 0.66);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+html.dark [data-home-first-screen] .hc-glance {
+  border-color: rgb(var(--color-ink) / 0.18);
+  background: rgb(var(--color-page) / 0.55);
+}
+/* 🖼 Over the Event Hub's photo (light): the glass is the hub's own veil (`--hc-veil`, the scrim measured for the hub's
+   ink) and its lines are the ink itself, so the facts stay legible whichever way the hub's legibility goes. */
+html:not(.dark) [data-home-first-screen] [data-home-cover='image'] :is(.hc-glance, .hc-pin-chip) {
+  border-color: color-mix(in srgb, currentColor 24%, transparent);
+  background: var(--hc-veil);
+}
+html:not(.dark) [data-home-first-screen] [data-home-cover='image'] :is(.hc-glance-r2, .hc-glance .hc-ecard-num + .hc-ecard-num) {
+  border-color: color-mix(in srgb, currentColor 24%, transparent);
+}
+[data-home-first-screen] .hc-glance-r1,
+[data-home-first-screen] .hc-glance-r2 {
+  display: grid;
+  min-width: 0;
+}
+[data-home-first-screen] .hc-glance-r1 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+[data-home-first-screen] .hc-glance-r1[data-cols='2'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+[data-home-first-screen] .hc-glance-r1[data-cols='1'],
+[data-home-first-screen] .hc-glance-r2[data-cols='1'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+[data-home-first-screen] .hc-glance-r2 {
+  grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
+  border-top: 1px solid rgb(var(--color-ink) / 0.14);
+}
+[data-home-first-screen] .hc-glance .hc-ecard-num {
+  display: grid;
+  align-content: center;
+  gap: 1px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 8px 12px;
+  color: inherit;
+  text-decoration: none;
+}
+[data-home-first-screen] .hc-glance .hc-ecard-num + .hc-ecard-num {
+  border-left: 1px solid rgb(var(--color-ink) / 0.14);
+}
+[data-home-first-screen] .hc-gf-v {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+[data-home-first-screen] .hc-gf-t {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-home-first-screen] .hc-glance-r2 .hc-gf-v {
+  font-size: 14px;
+}
+[data-home-first-screen] .hc-gf-i {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+[data-home-first-screen] [data-home-card-number='plan'] .hc-gf-i {
+  color: rgb(var(--color-terracotta));
+}
+[data-home-first-screen] .hc-gf-l {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1.3;
+  white-space: nowrap;
+  opacity: 0.72;
+}
+[data-home-first-screen] .hc-gf-c {
+  flex: none;
+  width: 12px;
+  height: 12px;
+}
+[data-home-first-screen] .hc-glance [data-home-card-unread] .hc-gf-v {
+  font-size: 13px;
+  color: rgb(var(--color-warn));
+}
+@media (min-width: 1024px) {
+  [data-home-first-screen] .hc-glance {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+  [data-home-first-screen] .hc-glance:has(.hc-glance-r1[data-cols='2']) {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 2fr);
+  }
+  [data-home-first-screen] .hc-glance-r2 {
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    border-top: 0;
+    border-left: 1px solid rgb(var(--color-ink) / 0.14);
+  }
+}
+
+/* ── 📌 THE PINNED ROW'S FACTS (3 Dec 2026): names · 14 d · 211 · ₱1.53M · ⚙ on a phone; all five, one line each, from
+      `lg`. Each a 44 px press around a 36 px frosted pill. ── */
+[data-home-first-screen] .hc-pin-facts {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+[data-home-first-screen] .hc-pin-fact {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: none;
+}
+[data-home-first-screen] .hc-pin-fact:not([data-phone]) {
+  display: none;
+}
+[data-home-first-screen] .hc-pin-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 0 9px;
+  border: 1px solid rgb(var(--color-ink) / 0.14);
+  border-radius: var(--m-r-full);
+  background: rgb(var(--color-raised) / 0.66);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+html.dark [data-home-first-screen] .hc-pin-chip {
+  border-color: rgb(var(--color-ink) / 0.18);
+  background: rgb(var(--color-page) / 0.55);
+}
+[data-home-first-screen] .hc-pin-chip[data-home-card-unread] {
+  color: rgb(var(--color-warn));
+}
+[data-home-first-screen] .hc-pin-chip .hc-gf-i {
+  width: 14px;
+  height: 14px;
+}
+[data-home-first-screen] .hc-pin-fact:not([data-home-pin-fact='next']):not([data-home-pin-fact='plan']) .hc-gf-i {
+  display: none;
+}
+[data-home-first-screen] .hc-pin-wide {
+  display: none;
+}
+/* The numbers and the ⚙ never shrink — only the names give way (controller's combined drawing with #8696's logo tile,
+   3 Dec 2026). The long schedule fact is the one chip with a ceiling: it ends in an ellipsis, never a clipped letter. */
+[data-home-first-screen] [data-home-pin-fact='next'] .hc-pin-chip {
+  max-width: 220px;
+}
+[data-home-first-screen] [data-home-pin-fact='next'] .hc-pin-wide {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (min-width: 1024px) {
+  [data-home-first-screen] .hc-pin-fact:not([data-phone]) {
+    display: inline-flex;
+  }
+  [data-home-first-screen] .hc-pin-short {
+    display: none;
+  }
+  [data-home-first-screen] .hc-pin-wide {
+    display: inline;
+    font-weight: 500;
+  }
+}
+
+/* 🌙 Dark: the plain band (no Event Hub ground) keeps the one top-block glow (house standard K2) — the page stays flat. */
+html.dark [data-home-first-screen] .hc-ecard-plain {
+  background: var(--color-band-glow, none), rgb(var(--sn-page-bg));
 }

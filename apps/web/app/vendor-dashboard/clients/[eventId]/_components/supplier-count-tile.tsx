@@ -2,7 +2,7 @@
  * Lives in its own file so `/dev/customer-money-lab?count=…` draws the SAME tile on fixture data.
  */
 import { InfoTip } from '@/app/_components/info-tip';
-import { breakdownWords, countNoun, ruleRoleLabels, ruleWords } from '@/lib/supplier-count';
+import { breakdownWords, countNoun, ruleRoleLabels, ruleWords, servesWords } from '@/lib/supplier-count';
 import type { RoleNames } from '@/lib/role-names';
 import type { SupplierHeadcount } from '@/lib/supplier-count';
 
@@ -36,6 +36,15 @@ export function SupplierCountTile({ count, names = null }: { count: SupplierHead
           <dt className="text-ink/70">Their rule</dt>
           <dd className="text-right font-medium" data-supplier-count-rule="">{ruleWords(count.mode, labels)}</dd>
         </div>
+        {count.chapters && count.chapters.length > 0 ? (
+          <div className="flex items-start justify-between gap-3 border-t border-ink/10 py-2">
+            <dt className="text-ink/70">Parts you serve</dt>
+            <dd className="text-right font-medium" data-supplier-count-parts="">
+              {servesWords(count.chapters)}
+              <small className="block text-xs font-normal text-ink/70">Only guests going to these parts · names stay private</small>
+            </dd>
+          </div>
+        ) : null}
         <div className="flex items-start justify-between gap-3 border-t border-ink/10 py-2">
           <dt className="text-ink/70">Not counted</dt>
           <dd className="text-right font-medium">

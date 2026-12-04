@@ -34,12 +34,14 @@ export type InvitationChapter = {
   spot: string | null;
   time_tba: boolean;
   sort_order: number;
+  /** The hosts require every invited guest at this chapter: the RSVP locks it on (migration 20271370448938). */
+  required?: boolean;
 };
 
 /** The columns a guest-facing chapter read selects — and not one more (no notes, no suppliers, no photo rules). */
 import { isBackstage } from './chapter-section';
 
-export const INVITATION_CHAPTER_FIELDS = 'block_id, parent_block_id, label, start_at, end_at, location, spot, time_tba, on_invitation, sort_order';
+export const INVITATION_CHAPTER_FIELDS = 'block_id, parent_block_id, label, start_at, end_at, location, spot, time_tba, on_invitation, sort_order, required';
 
 /** The venue's words when none is set yet (owner: *"Sometime it can be tba"*). */
 export const VENUE_TBA = 'Venue TBA';
@@ -118,6 +120,7 @@ type ChapterRowIn = {
   time_tba?: boolean | null;
   on_invitation?: boolean | null;
   sort_order?: number | null;
+  required?: boolean | null;
 };
 
 /**
@@ -137,6 +140,7 @@ export function invitationChapters(rows: readonly ChapterRowIn[], notInvited?: R
       spot: (r.spot ?? '').trim() || null,
       time_tba: r.time_tba === true,
       sort_order: r.sort_order ?? 0,
+      required: r.required === true,
     }))
     .sort((a, b) => {
       const d = day(a.start_at).localeCompare(day(b.start_at));
@@ -169,6 +173,10 @@ export function joinChapterNames(names: readonly string[]): string {
 /** The form field each "can't make it" tick posts (one per chapter, its block id). */
 export const CANT_CHAPTER_FIELD = 'cant_chapter';
 
+/** "Which parts will you be at?" (owner 30 Nov): one tick per chapter on the YES arm. GOING_POSTED_FIELD says the list was on the form (a post without it is the old all-yes). */
+export const GOING_CHAPTER_FIELD = 'going_chapter';
+export const GOING_POSTED_FIELD = 'going_posted';
+
 export type ChapterReply = { block_id: string; attending: boolean };
 
 /**
@@ -184,12 +192,21 @@ export type ChapterReply = { block_id: string; attending: boolean };
 export function resolveChapterReply(
   posted: string,
   cantIds: readonly string[],
-  chapters: readonly Pick<InvitationChapter, 'block_id'>[],
+  chapters: readonly Pick<InvitationChapter, 'block_id' | 'required'>[],
+  goingIds?: readonly string[] | null,
 ): { status: string; replies: ChapterReply[] } {
   if (chapters.length === 0 || (posted !== 'attending' && posted !== 'declined')) return { status: posted, replies: [] };
-  if (posted === 'attending') return { status: posted, replies: chapters.map((c) => ({ block_id: c.block_id, attending: true })) };
+  // A required part is always answered yes on a yes (a posted tick, or the lack of one, cannot change it).
+  const required = new Set(chapters.filter((c) => c.required === true).map((c) => c.block_id));
+  if (posted === 'attending') {
+    if (!goingIds) return { status: posted, replies: chapters.map((c) => ({ block_id: c.block_id, attending: true })) };
+    const going = new Set([...goingIds.filter((id) => chapters.some((c) => c.block_id === id)), ...required]);
+    // Nothing ticked and nothing required: a yes to no part is a no.
+    return { status: going.size === 0 ? 'declined' : posted, replies: chapters.map((c) => ({ block_id: c.block_id, attending: going.has(c.block_id) })) };
+  }
   const invited = new Set(chapters.map((c) => c.block_id));
-  const cant = new Set(cantIds.filter((id) => invited.has(id)));
+  // A required part cannot be named as one they can't make; declining outright still declines all.
+  const cant = new Set(cantIds.filter((id) => invited.has(id) && !required.has(id)));
   const partial = cant.size > 0 && cant.size < invited.size;
   return {
     status: partial ? 'attending' : 'declined',

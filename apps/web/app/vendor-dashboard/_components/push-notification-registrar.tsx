@@ -23,17 +23,18 @@
  *
  * 🔔 IT IS AN ALERTS ASK NOW (ONE NOTICE SYSTEM, owner approved 14 Nov 2026).
  * The fixed bar over the page is gone. The ask registers as a to-do notice that
- * asks (`ask`): it takes a page's top only when nothing else is waiting, else it
- * waits in the bell's "Waiting on this page"; "Not now" brings it back after 7
+ * asks (`ask`): since 3 Dec 2026 it FLOATS — the one floating card, bottom-right
+ * on a desk, above the bottom bar on a phone (`notices.tsx` › FloatingAsk), never
+ * in the page or the bell's tray; "Not now" brings it back after 7
  * days and it stops for good after the second. Denying the browser's permission
  * still ends it at once. The older 30-day browser cooldown is still READ, so a
  * vendor who closed it before this change is not asked again early.
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { Bell } from 'lucide-react';
+import { Bell, BellRing } from 'lucide-react';
 import { Notice } from '@/app/_components/notices/notices';
-import { NOTICE_ACTION } from '@/app/_components/notices/notice-styles';
+import { ActionButton } from '@/components/action-button';
 import type { CloseRecord } from '@/lib/notices';
 import {
   registerPushToken,
@@ -198,9 +199,15 @@ export function PushNotificationRegistrar() {
         </>
       }
       actions={
-        <button type="button" onClick={handleEnable} disabled={state === 'pending'} className={NOTICE_ACTION}>
-          {state === 'pending' ? 'Turning on…' : 'Turn on alerts'}
-        </button>
+        // 🪟 The floating card's ONE filled main (owner approved 3 Dec 2026).
+        <ActionButton
+          tone="brand"
+          main
+          icon={BellRing}
+          label={state === 'pending' ? 'Turning on…' : 'Turn on alerts'}
+          waiting={state === 'pending'}
+          onClick={handleEnable}
+        />
       }
       legacy={legacy}
     />

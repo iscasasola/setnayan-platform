@@ -106,7 +106,9 @@ test('the route list is the app\'s own map: every dashboard screen, redirects na
     }
   }
   assert.ok(couple.sweep.some((s) => s.route === '/dashboard/[eventId]/guests/[guestId]'), 'the guest card screen is swept');
-  assert.ok(supplier.sweep.some((s) => s.route === '/vendor-dashboard/services'), 'the supplier services screen is swept');
+  // 🔁 S10 (27 Nov walk): `/vendor-dashboard/services` is a middleware forward now; the service cards live on My Shop.
+  assert.ok(supplier.sweep.some((s) => s.route === '/vendor-dashboard/shop'), 'the supplier shop (services) screen is swept');
+  assert.ok(supplier.sweep.some((s) => s.route === '/vendor-dashboard/services/[serviceId]'), 'the service card editor is swept');
 });
 
 test('a [param] route fills from the fixture and matches the address it names', () => {

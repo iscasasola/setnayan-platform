@@ -34,7 +34,7 @@ function guestBranchIndex(needle: string): number {
 }
 
 test('the hero runs BEFORE the guest’s first personal card', () => {
-  const hero = guestBranchIndex("plan.body === 'normal' && plan.heroShouldRender");
+  const hero = guestBranchIndex('guestCoverDrawn && hasHeroMedia');
   const card = SRC.indexOf('<GuestChecklist');
   assert.ok(hero > 0, 'precondition: found the hero in the guest branch');
   assert.ok(
@@ -44,7 +44,7 @@ test('the hero runs BEFORE the guest’s first personal card', () => {
 });
 
 test('everything personal sits below the hero, not just the status card', () => {
-  const hero = guestBranchIndex("plan.body === 'normal' && plan.heroShouldRender");
+  const hero = guestBranchIndex('guestCoverDrawn && hasHeroMedia');
   // `<GuestAccountCard` replaced the `showClaimAccountCta &&` claim box on
   // 2026-09-25 (the ONE account prompt) — same slot, same property.
   // `<KeepOnHomeScreen` left this list 2026-09-30: the owner removed the card
@@ -68,7 +68,7 @@ test('everything personal sits below the hero, not just the status card', () => 
 test('a shared phone does not announce the reader before the couple', () => {
   // The greeting names the guest. It may stay where it is — inside the body,
   // well below the hero — but it must never climb above it.
-  const hero = guestBranchIndex("plan.body === 'normal' && plan.heroShouldRender");
+  const hero = guestBranchIndex('guestCoverDrawn && hasHeroMedia');
 
   /* ⚠ MECHANISM CHANGED 2026-09-20 (arrival board "5 · On the day"). THE
      PROPERTY IS UNCHANGED AND IS NOW ASSERTED HARDER — this was not relaxed to

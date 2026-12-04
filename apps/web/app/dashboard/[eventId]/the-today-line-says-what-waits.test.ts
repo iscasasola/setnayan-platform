@@ -9,6 +9,12 @@
  *   4. calm only when nothing waits and everything was read; and Home's first screen asks the same question.
  * Sabotage (2026-11-02, each reverted, each red): `homeToday` ignoring `waiting` · the overdue filter dropped ·
  * the unread branch removed · HomeFirstScreen back on `homeToday(next, control.guests)`.
+ *
+ * RE-AIMED 1 Dec 2026 (owner, *"Approve it"* on the simpler event dashboard — drawing
+ * `prototypes/event_dashboard_simpler_2026-12-01/` T1: "the Now strip's item becomes the list's first row"): Today's
+ * card holds no strip, so part 4 holds the SAME question on the list it now asks it of — built with nothing held out
+ * (`NOTHING_HELD`), so whatever waits is a row, and "Nothing needs you" is said only when nothing waits and all was
+ * read. `homeToday` still answers the tiles and the event-day prep (parts 1–3 are unchanged).
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,6 +24,7 @@ import { stripComments } from '@/lib/strip-comments';
 import { fixtureControl, fixturePays, fixtureSchedule } from '@/lib/home-control-fixture';
 import type { HomeNext } from '@/lib/home-first-screen';
 import { homeToday, homeWaiting, type HomeControlInput } from './_components/home-control-faces';
+import { NOTHING_HELD, buildEventToday } from '@/lib/event-today';
 
 const PLAN: HomeNext = { kind: 'plan', title: 'You are on track', body: '', action: '' };
 const AI: HomeNext = { kind: 'ai', title: 'Setnayan AI', body: '', action: '' };
@@ -87,12 +94,14 @@ test('4 · calm only when nothing waits and everything was read — and the firs
   assert.equal(t.calm, true);
   assert.equal(t.words, 'Nothing waits on you');
   const screen = stripComments(readFileSync(join(process.cwd(), 'app', 'dashboard', '[eventId]', '_components', 'home-first-screen.tsx'), 'utf8'));
-  assert.match(screen, /homeToday\(next, control\.guests, homeWaiting\(control\)\)/, 'the first screen’s Today ignores what waits');
-  // RE-AIMED 20 Nov 2026 (Event Today, Focus shape): the To do block is the one list now, built from the SAME `today`
-  // — `buildEventToday` leaves out the task (and the payment) Now holds (`lib/event-today.test.ts` test 2).
-  assert.match(screen, /buildEventToday\(\{ control, today, /, 'the list is not built from the Today the card shows — it could repeat what Now holds');
-  const lib = stripComments(readFileSync(join(process.cwd(), 'lib', 'event-today.ts'), 'utf8'));
-  assert.match(lib, /checklist\.next\.filter\(\(t\) => t\.id !== today\.holds\?\.task\)/, 'the To do list repeats the task Now holds');
+  // 1 Dec 2026: the list is built with NOTHING held out — what waits is always a row of it.
+  assert.match(screen, /buildEventToday\(\{\s*control,\s*today: NOTHING_HELD,/, 'the first screen’s list holds something out for a strip that is gone');
+  const waiting = buildEventToday({ control: fixtureControl('e1'), today: NOTHING_HELD, putOffs: [], todayIso: '2026-11-20' });
+  assert.ok(waiting.list.some((r) => r.kind === 'pay' && r.urgency?.level === 'red'), 'an overdue payment is not a row of the list');
+  const calm = buildEventToday({ control: quiet(), today: NOTHING_HELD, putOffs: [], todayIso: '2026-11-20' });
+  assert.equal(calm.unread, false, 'premise: the quiet fixture was read');
+  const unread = buildEventToday({ control: quiet({ budget: 'unread' }), today: NOTHING_HELD, putOffs: [], todayIso: '2026-11-20' });
+  assert.equal(unread.unread, true, 'a list over a failed read can say "nothing needs you"');
   const faces = stripComments(readFileSync(join(process.cwd(), 'app', 'dashboard', '[eventId]', '_components', 'home-control-faces.ts'), 'utf8'));
   assert.match(faces, /homeToday\(input\.next, input\.guests, homeWaiting\(input\)\)/, 'the tiles’ Today ignores what waits');
 });

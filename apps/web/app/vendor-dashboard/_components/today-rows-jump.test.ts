@@ -60,7 +60,8 @@ test('1 · every desk kind has a page — never a door onto Today itself', async
   assert.equal(nextHref(L.todayRowTarget(CARDS[3]!, NOW)), '/vendor-dashboard/clients/e4?tab=details&from=today', 'a date change does not land on Details');
   assert.equal(nextHref(L.todayRowTarget(CARDS[4]!, NOW)), '/vendor-dashboard/clients/e5?tab=details&from=today', 'a delete request does not land on Details');
   // The screen draws each row with exactly that href.
-  const first = code('app/vendor-dashboard/_components/supplier-today-first-screen.tsx');
+  // Five tabs (owner 1 Dec 2026): the fallback rows moved into SupplierTodayScreen (the first screen only holds the frame).
+  const first = code('app/vendor-dashboard/_components/supplier-today-screen.tsx');
   assert.match(first, /<TodayRow\s+key=\{n\.key\}\s+href=\{nextHref\(n\.target\)\}/, 'a Needs-you row is not one link to its target');
 });
 
@@ -119,6 +120,11 @@ test('4 · Show is ONE dropdown of the app’s kinds; the search narrows the dra
   assert.equal(narrowTodayNeeds(root, '', 'payments'), 1);
   assert.equal(narrowTodayNeeds(root, 'zzz', 'all'), 0);
   assert.equal(none.hidden, false, 'a miss is not said');
-  const first = code('app/vendor-dashboard/_components/supplier-today-first-screen.tsx');
-  assert.match(first, /Nothing waiting matches that search/);
+  // Five tabs (owner 1 Dec 2026): the "Nothing waiting matches that search" miss line left Today with the Show row.
+  assert.doesNotMatch(code('app/vendor-dashboard/_components/supplier-today-first-screen.tsx'), /Nothing waiting matches that search/);
+  // Five tabs (owner 1 Dec 2026): the Show / search row is not mounted on Today any more (one list, nothing above it);
+  // the component and its rule stay (the dev labs mount it).
+  for (const rel of ['app/vendor-dashboard/page.tsx', 'app/vendor-dashboard/_components/supplier-today-screen.tsx', 'app/vendor-dashboard/_components/supplier-today-first-screen.tsx', 'app/vendor-dashboard/_components/today-v2.tsx']) {
+    assert.doesNotMatch(code(rel), /<TodayThumbRow\b/, `${rel} mounts the Show row on Today`);
+  }
 });

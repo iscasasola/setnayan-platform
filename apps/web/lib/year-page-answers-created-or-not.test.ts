@@ -56,7 +56,10 @@ const WEB = join(import.meta.dirname, '..');
 // planning from a moment". Every assertion below went red and is the only
 // reason it was caught. Re-aiming it, rather than deleting it with the page, is
 // what keeps that true next time.
-const YEAR_PAGE = join(WEB, 'app/dashboard/(launcher)/_components/year-moments-list.tsx');
+// 🔁 RE-AIMED 2 Dec 2026 (simpler My Home, drawing frame 3): the Year list is retired; its rows are Worth planning in the
+// Yours list's Show & sort sheet (the view) and Home builds each row's door (the page).
+const YEAR_PAGE = join(WEB, 'app/dashboard/(launcher)/_components/yours-show-sort.tsx');
+const HOME_PAGE = join(WEB, 'app/(hub)/dashboard/page.tsx');
 const ONBOARDING = join(WEB, 'app/onboarding/[type]/_components/generic-onboarding.tsx');
 
 /** Source with comments blanked — never the raw text. */
@@ -72,26 +75,26 @@ function count(src: string, re: RegExp): number {
   return (src.match(re) ?? []).length;
 }
 
-test('the Year page renders BOTH states — "Open plan" and "Start planning"', () => {
-  const src = code();
-  assert.equal(count(src, /Open plan/g), 1, 'exactly one "Open plan" branch');
-  assert.equal(count(src, /Start planning/g), 1, 'exactly one "Start planning" branch');
-});
+/*
+  ⛔ RETIRED 2026-12-02 — "the Year page renders BOTH states — Open plan and Start planning". Worth planning lists only
+  days that are NOT an existing event's own day (`worthPlanningMoments`), and the drawing (frame 3) draws every row as
+  a Start-planning door. An "Open plan" state has nothing left to open. Flagged in the hand-over in case a planned
+  anniversary should still say "Open plan".
+*/
 
 test('the create branch preselects the event type when the moment knows it', () => {
-  const src = code();
+  const src = code(HOME_PAGE);
   assert.equal(
     count(src, /create-event\?event_type=/g),
     1,
     'the createEventType prefill must reach the href — dropping it silently degrades every birthday tap to the blank picker',
   );
-  // Both create hrefs (prefilled + generic) plus the event deep-link must stay
-  // the SAME ternary — a second, independently-built href is how one branch
-  // gets fixed and the other forgotten.
-  assert.equal(
-    count(src, /\/dashboard\/create-event/g),
-    2,
-    'exactly two create-event hrefs: the preselected one and the generic fallback',
+  // The prefilled and generic hrefs stay ONE ternary — a second, independently-built href is how one branch gets
+  // fixed and the other forgotten.
+  assert.match(
+    src,
+    /href: m\.createEventType \? `\/dashboard\/create-event\?event_type=\$\{encodeURIComponent\(m\.createEventType\)\}` : '\/dashboard\/create-event',/,
+    'the two create-event hrefs are no longer one ternary',
   );
 });
 

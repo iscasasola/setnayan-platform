@@ -80,7 +80,7 @@ export const SUPPLIERS_A_FEATURES: readonly FeaturePageEntry[] = [
     evidence: [
       'app/v/[slug]/page.tsx',
       'app/vendor-dashboard/shop/page.tsx',
-      'app/vendor-dashboard/reviews/page.tsx',
+      'app/vendor-dashboard/website/_components/review-replies.tsx',
       'lib/couple-photo-share.ts',
       'lib/put-photo-on-my-page.ts',
       'app/for-suppliers/_components/supplier-front-page.tsx',
@@ -215,7 +215,7 @@ export const SUPPLIERS_A_FEATURES: readonly FeaturePageEntry[] = [
     price: { kind: 'free' },
     moreHref: '/for-suppliers',
     evidence: [
-      'app/vendor-dashboard/calendar/page.tsx',
+      'app/vendor-dashboard/customers/_components/customers-calendar.tsx',
       'app/vendor-dashboard/invite/date-status-actions.ts',
       'lib/supplier-qr-codes.ts',
       'lib/vendor-tier-caps.ts',

@@ -42,6 +42,7 @@
  * a person who simply closes the sheet / browser stays where they were.
  */
 
+import { googleQueryParams } from '@/lib/google-address';
 import { createClient } from '@/lib/supabase/client';
 import { issueNativeLandingMarker } from '@/app/auth/native-marker-action';
 import { mintTurnstileToken } from '@/lib/turnstile-client';
@@ -172,7 +173,7 @@ async function systemBrowser(
     options: {
       redirectTo: nativeRedirectTo(next, accountType),
       skipBrowserRedirect: true,
-      ...(provider === 'google' && loginHint ? { queryParams: { login_hint: loginHint } } : {}),
+      ...(provider === 'google' ? { queryParams: googleQueryParams(loginHint) } : {}),
     },
   });
   if (error || !data?.url) {

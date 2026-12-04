@@ -249,7 +249,7 @@ export const CHECKLIST_TEMPLATE: ReadonlyArray<ChecklistTemplateItem> = [
   { key: 'order_cake', title: 'Order your wedding cake', category: 'vendors', dueOffsetDays: 250 },
   { key: 'book_photobooth', title: 'Book a photobooth', category: 'vendors', dueOffsetDays: 245 },
   { key: 'book_hmua', title: 'Book hair & makeup artist', category: 'vendors', dueOffsetDays: 240 },
-  { key: 'book_lights_sound', title: 'Book your lights & sound', category: 'vendors', dueOffsetDays: 235 },
+  { key: 'book_lights_sound', title: 'Book your lights & sounds', category: 'vendors', dueOffsetDays: 235 },
   { key: 'book_coordinator', title: 'Book your coordinator', category: 'vendors', dueOffsetDays: 230 },
   { key: 'book_bridal_car', title: 'Book your bridal car / transportation', category: 'logistics', dueOffsetDays: 225 },
   { key: 'book_groom_attire', title: 'Book groom & groomsmen attire (barong / suit)', category: 'attire', dueOffsetDays: 215 },
@@ -863,6 +863,31 @@ export async function readChecklistItems(
     return null;
   }
   return (data ?? []) as unknown as ChecklistItemRow[];
+}
+
+/**
+ * ✓ THE PLAN'S TASKS TICKED SINCE A MOMENT — Today's greyed "done" rows (owner 1 Dec 2026, answer 7 on the simpler
+ * event dashboard: *"done rows stay greyed until midnight"*). Read here, beside the one reader, so the table keeps ONE
+ * place it is read from (`the-plan-is-one-list.test.ts`). `completed_at` is stamped by the tick's trigger. `null` =
+ * the read failed (said by the caller), `[]` = nothing was ticked.
+ */
+export async function readChecklistDoneSince(
+  supabase: SupabaseClient,
+  eventId: string,
+  sinceIso: string,
+): Promise<Array<{ item_id: string; title: string | null }> | null> {
+  const { data, error } = await supabase
+    .from('event_checklist_items')
+    .select('item_id, title')
+    .eq('event_id', eventId)
+    .eq('status', 'done')
+    .gte('completed_at', sinceIso)
+    .order('completed_at', { ascending: true });
+  if (error) {
+    logQueryError('readChecklistDoneSince', error, { event_id: eventId }, 'graceful_degrade');
+    return null;
+  }
+  return (data ?? []) as Array<{ item_id: string; title: string | null }>;
 }
 
 export type ChecklistSeedRow = Pick<

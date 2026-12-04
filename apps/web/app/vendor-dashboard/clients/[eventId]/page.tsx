@@ -1,4 +1,7 @@
 import { supplierChatHref, customerCardHref, supplierThreadNoticeSearch } from '@/lib/upcoming-schedule-door';
+import { CopyButton } from '@/app/_components/copy-button';
+import { MONEY_NOT_OWED, ReadFailedBody, ReadFailedNote } from '../../_components/set-two/read-failed';
+import { PartPage } from '../../_components/set-two/parts';
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { dayMonth, weekdayDateWithYear } from '@/lib/format-date';
@@ -46,6 +49,7 @@ import { OpenTheirEvent } from './_components/open-their-event';
 import { Badge } from '@/app/_components/badge';
 import { getEditorialEligibility } from '@/lib/editorial-vendor-media';
 import { displayUrlForStoredAsset } from '@/lib/uploads';
+import { briefHeadcount, headcountBasisWords, type HeadcountBasis } from '@/lib/brief-headcount';
 import { BoothPosterCard } from './_components/booth-poster-card';
 import { BoothStudioCard } from './_components/booth-studio-card';
 import { boothStudioEnabled } from '@/lib/booth-studio-flag';
@@ -62,6 +66,7 @@ import {
   fetchPlanProgressForVendor,
   readPlanProgressForVendor,
   fetchPendingVendorPayments,
+  readPendingVendorPayments,
 } from '@/lib/vendor-service-payment-schedules.server';
 import { computePlanRollup } from '@/lib/vendor-service-payment-schedules';
 import { awaitsTheSupplier } from '@/lib/payment-refusal';
@@ -78,8 +83,10 @@ import {
   PROPOSAL_STATUS_LABEL,
   PROPOSAL_STATUS_TONE,
   formatCentavos,
+  quoteStatusNow,
   type ProposalStatus,
 } from '@/lib/vendor-proposals';
+import { manilaTodayIsoFor } from '@/lib/quote-valid-until';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { RunOfShowHeader } from '@/app/_components/run-of-show-header';
 import type { RunOfShowBlock } from '@/lib/run-of-show';
@@ -111,7 +118,7 @@ import { ProposeChange } from './_components/propose-change';
 import { ChangeRequestsQueue } from '@/app/_components/change-requests/change-requests-queue';
 import { readMyChangeRequests, readOpenChangeRequests, readProposeTargets } from '@/lib/change-requests.server';
 import { proposableOps } from '@/lib/change-requests';
-import { COORDINATOR_TRADE_SERVICES, isBookedCoordinator } from '@/lib/coordinator-trade';
+import { COORDINATOR_TRADE_SERVICES, askIsBookedCoordinator } from '@/lib/coordinator-trade';
 import type { DelegateArea } from '@/lib/delegate-areas';
 import { holdsSpecialization } from '@/lib/vendor-specialization-gate';
 import { resolveEventFeeGate, resolveFeeEnforcement } from '@/lib/vendor-event-fee-access.server';
@@ -350,7 +357,8 @@ type Brief = {
     ceremony_type: string | null;
   };
   booked_categories: string[];
-  pax: { invited: number; attending: number; maybe: number; pending: number; declined: number };
+  // A6-48: `headcount_basis` = which guests the hosts count (migration the_brief_says_how_the_hosts_count).
+  pax: { invited: number; attending: number; maybe: number; pending: number; declined: number; headcount_basis?: HeadcountBasis | null };
   dietary: { meal_counts: Record<string, number>; restriction_notes: number } | null;
   // Couple opt-in budget RANGE for this vendor's category (Customer Card respine
   // PR-5). NULL unless the couple opted in AND allocated to the vendor's
@@ -588,6 +596,7 @@ type ProposalRow = {
   status: ProposalStatus;
   total_centavos: number;
   valid_until: string | null;
+  valid_until_legacy: boolean | null;
   sent_at: string | null;
   created_at: string;
   /** Read for the accepted quote's terms (`acceptedQuoteTerms`). */
@@ -666,9 +675,23 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   // Stage gate + aggregation live inside the SECURITY DEFINER RPC. An error
   // means the vendor is neither booked nor holds an accepted inquiry on this
   // event (or it doesn't exist); bounce to Clients — UNCHANGED from before.
+  // 🧭 Am I this event's BOOKED COORDINATOR? — the database's own answer (`is_booked_coordinator`: a booking of my shop
+  // whose list OR booked card is the coordinator trade, owner 30 Nov 2026), asked beside the brief so it adds no trip.
+  const bookedCoordinatorP = askIsBookedCoordinator(supabase, eventId, (profile as { services?: string[] | null }).services);
   const { data, error } = await supabase.rpc('get_vendor_event_brief', {
     p_event_id: eventId,
   });
+  // 🧾 A6-47 (final check 25 Nov): only the RPC's own REFUSALS bounce to Clients ('not_a_vendor' / 'not_booked' raise
+  // 42501, 'event_not_found' raises P0002). Any other error is a read that did not answer — said here, with Try
+  // again, never a bounce that reads as "this is not your client".
+  if (error && error.code !== '42501' && error.code !== 'P0002') {
+    logQueryError('VendorClientPage.brief', error, { eventId }, 'graceful_degrade');
+    return (
+      <PartPage column="mx-auto w-full tab:max-w-3xl" mark="client">
+        <ReadFailedBody mark="client">We couldn&rsquo;t load this client right now.</ReadFailedBody>
+      </PartPage>
+    );
+  }
   if (error || !data) redirect('/vendor-dashboard/clients');
   const rawBrief = data as Brief;
   const isBooked = rawBrief.stage === 'booked';
@@ -703,10 +726,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   // page shows the locked panel even if the flag read came back 'unlocked' —
   // otherwise the booked layout would be drawn over NULLs and read as a wedding
   // with nothing planned.
-  const theBookedCoordinator = isBookedCoordinator({
-    booked: isBooked,
-    services: (profile as { services?: string[] | null }).services,
-  });
+  const theBookedCoordinator = isBooked && (await bookedCoordinatorP);
   /* ⚡ The fee gate and the booked supplier's own grants each need only the brief and the profile — asked together, not
      one after the other (speed pass 2026-11-14). Same reads, same fallbacks. */
   const grantsP = isBooked
@@ -821,9 +841,9 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   //   • editorial-media eligibility, cocktail-editability probe, live timeline
   //     rows, this org's suggestion history — all as before.
   const [
-    { data: evRow },
+    { data: evRow, error: evRowError },
     { data: proposalRows, error: proposalRowsError },
-    { data: contractRows },
+    { data: contractRows, error: contractRowsError },
     threads,
     editorialEligibility,
     { data: cocktailEdit },
@@ -851,7 +871,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         .maybeSingle(),
       supabase
         .from('vendor_proposals')
-        .select('proposal_id, public_id, title, status, total_centavos, valid_until, sent_at, created_at, line_items, payment_schedule')
+        .select('proposal_id, public_id, title, status, total_centavos, valid_until, valid_until_legacy, sent_at, created_at, line_items, payment_schedule')
         .eq('vendor_profile_id', profile.vendor_profile_id)
         .eq('event_id', eventId)
         .order('created_at', { ascending: false }),
@@ -1052,7 +1072,9 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const isVendorMarked =
     Boolean(completion?.service_marked_complete_at) && !isCompleteConfirmed && !isDisputed;
 
-  const proposals = (proposalRows ?? []) as ProposalRow[];
+  // ⏳ Expiry wins (N9): a live quote past its date reads "Expired" here, as the chat says — not the stored "Sent".
+  const quoteDay = manilaTodayIsoFor(Date.now());
+  const proposals = ((proposalRows ?? []) as ProposalRow[]).map((p) => ({ ...p, status: quoteStatusNow(p, quoteDay) }));
 
   // THE FIRST PAYMENT YOU ASKED FOR — the supplier's end of the couple's
   // "First payment requested" line (2026-09-19). Same rule, same quote
@@ -1129,7 +1151,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         eventId,
         vendorProfileId: profile.vendor_profile_id,
       }),
-      fetchPendingVendorPayments({
+      readPendingVendorPayments({
         adminClient: admin,
         eventId,
         vendorProfileId: profile.vendor_profile_id,
@@ -1295,7 +1317,10 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         }
       : null;
   const contracts = (contractRows ?? []) as ContractRow[];
-  const hasContract = contracts.length > 0;
+  // 🧾 A6-47 (final check 25 Nov): a refused contracts read is not "no contract" — the Contract door then opens the
+  // contracts list (which says what it could read), never a second upload for a couple who may already have one.
+  if (contractRowsError) logQueryError('VendorClientPage.contracts', contractRowsError, { eventId }, 'graceful_degrade');
+  const hasContract = contracts.length > 0 || Boolean(contractRowsError);
 
   // Thread for THIS event → drives [Open chat] + [Log payment] (the pay-confirm
   // flow lives inside the thread) in the header action row.
@@ -1481,7 +1506,12 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     // eventVendorId matches the completion row (there is normally exactly one).
     planStepRows =
       plans.find((p) => p.eventVendorId === eventVendorId) ?? plans[0] ?? null;
-    pendingPayments = pending;
+    pendingPayments = pending.payments;
+    // 🧾 A6-45 (final check 25 Nov): a refused pending-payments read is not "No payments to confirm yet" — the
+    // Payments tab says the payments couldn't load (`LedgerUnreadableNote`), as it already does for the ledger.
+    if (!pending.complete) ledgerUnreadable = true;
+    // A6-43: the booking row the ledger hangs off was refused → nothing about this booking's money was measured.
+    if (evRowError) ledgerUnreadable = true;
   }
   // 💸 B2-E · THE REFUNDS THIS SHOP GAVE THIS CLIENT (`event_vendor_refunds`, read under the shop's own RLS and scoped to
   // this booking). Booked-only, like the Payment page that draws them. ONE request (plus a signed link per proof photo,
@@ -1525,7 +1555,11 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       'graceful_degrade',
     );
   }
-  const changeOrdersMeasured = !changeOrderRowsError;
+  // 🧾 A6-43 (final check 25 Nov): the booking row these reads hang off (`evRow` → `eventVendorId`) can itself be
+  // refused. Then nothing was measured — change orders, asks and refunds are unread, never "none" / ₱0.
+  const bookingRowUnread = Boolean(evRowError);
+  if (evRowError) logQueryError('VendorClientDetail.bookingRow', evRowError, { eventId }, 'graceful_degrade');
+  const changeOrdersMeasured = !changeOrderRowsError && !bookingRowUnread;
   const changeOrders = (changeOrderRows ?? []) as VendorChangeOrderRow[];
 
   /*
@@ -1543,7 +1577,10 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   */
   // Read to the END (`readOpenPaymentAsks`): it was `.limit(20)`, so a 21st
   // open ask was hidden and the shop could bill the same thing twice.
-  const askRead = isBooked && eventVendorId
+  // A6-43: a refused booking row is an unread ask list (`complete: false`), never "nothing asked".
+  const askRead = bookingRowUnread
+    ? { rows: [] as OpenPaymentAskRow[], error: null, complete: false }
+    : isBooked && eventVendorId
     ? (await openAsksP)!
     : { rows: [] as OpenPaymentAskRow[], error: null, complete: true };
   const askRowsError = askRead.error;
@@ -2137,7 +2174,18 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
           };
         }}
       />
-      <WaivedFeeRows charges={clientWaived} />
+      {/* 🧾 A6-44 (final check 25 Nov): an unread bill list is said in its place — never an absent fee that reads as
+          "nothing owed for this couple". */}
+      {clientFeeBillsRead === FEE_BILLS_UNREADABLE ? (
+        <ReadFailedNote mark="client-fee-bills">
+          We couldn&rsquo;t load your booking fees for this couple right now. {MONEY_NOT_OWED}
+        </ReadFailedNote>
+      ) : null}
+      {clientWaivedRead === FEE_BILLS_UNREADABLE ? (
+        <ReadFailedNote mark="client-fee-waived">We couldn&rsquo;t load your waived fees for this couple just now.</ReadFailedNote>
+      ) : (
+        <WaivedFeeRows charges={clientWaived} />
+      )}
     </>
   );
 
@@ -2328,7 +2376,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         // ⚖ A plan read cut short (bookings, plans or payments refused) is not a booking with nothing paid: the whole
         // view says "couldn't load" — the same rule the Details tiles follow (`plan: !planReadComplete ? 'unread'`).
         ledgerUnreadable: ledgerUnreadable || !planReadComplete,
-        refundedPhp: clientRefunds ? (clientRefunds.measured ? refundedTotalPhp(clientRefunds.rows) : null) : 0,
+        refundedPhp: clientRefunds ? (clientRefunds.measured ? refundedTotalPhp(clientRefunds.rows) : null) : bookingRowUnread ? null : 0,
       })
     : null;
   // 🧾 The agreed quotation (Details › Your booking names what it covers): the newest accepted one.
@@ -3015,7 +3063,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   // 💬 The first inquiry, as a card (drawing screen 10): what the supplier may already see of the event. A fact the
   // brief holds back until they book is `undefined` (said as "After they book"), never "Not given".
   const paxAsked = thread?.pax_current ?? thread?.pax_at_inquiry ?? null;
-  const inquiryFacts = threadId
+  // A6-B10: a BOOKED client's first inquiry is history, not a turn — no "An inquiry · Your turn · Reply with an offer".
+  const inquiryFacts = threadId && !isBooked
     ? {
         date: brief.event.event_date ?? null,
         guests: paxAsked && paxAsked > 0 ? `~${paxAsked.toLocaleString('en-PH')}` : brief.pax.invited > 0 ? brief.pax.invited.toLocaleString('en-PH') : null,
@@ -3465,7 +3514,11 @@ function OverviewTab(props: {
                 {brief.event.venue_address ? (
                   <div className="flex items-start justify-between gap-3">
                     <dt className="text-ink/55">Address</dt>
-                    <dd className="text-right font-medium">{brief.event.venue_address}</dd>
+                    <dd className="flex flex-col items-end gap-1 text-right font-medium">
+                      {brief.event.venue_address}
+                      {/* 📋 Text is not selectable (owner 27 Nov 2026, R1): the address is copied with a button. */}
+                      <CopyButton value={brief.event.venue_address} label="Copy address" />
+                    </dd>
                   </div>
                 ) : null}
               </>
@@ -3497,10 +3550,12 @@ function OverviewTab(props: {
             <SupplierCountTile count={headcountRule} names={headcountNames} />
           ) : brief.pax.invited > 0 ? (
             <>
-              <p className="mt-3 text-3xl font-semibold tracking-tight">
-                {brief.pax.attending}
+              {/* A6-48: the count the hosts go by (events.headcount_basis, the basis a supplier's pax follows), counted by
+                  the one reader — never "attending" when the hosts count coming-or-maybe, or everyone not declined. */}
+              <p className="mt-3 text-3xl font-semibold tracking-tight" data-headcount-basis={brief.pax.headcount_basis ?? 'attending'}>
+                {formatCount(briefHeadcount(brief.pax))}
                 <span className="ml-2 text-sm font-normal text-ink/55">
-                  attending of {brief.pax.invited} invited
+                  {headcountBasisWords(brief.pax.headcount_basis)} of {formatCount(brief.pax.invited)} invited
                 </span>
               </p>
               <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink/60">
@@ -3886,7 +3941,7 @@ function OverviewTab(props: {
                       type="text"
                       name="reason"
                       maxLength={200}
-                      placeholder="Reason (optional) — e.g. no payment received"
+                      placeholder="Reason (optional)"
                       className="w-full rounded-md border border-ink/15 bg-raised px-2.5 py-1.5 text-xs text-ink focus:border-danger-400 focus:outline-none focus:ring-1 focus:ring-danger-400 sm:w-64"
                     />
                     <SubmitButton
@@ -4333,7 +4388,7 @@ function ScheduleTab(props: {
               <StayForm door="supClients.vendorPostHandover" action={vendorPostHandover} sayNote className="mt-2 grid gap-2">
                 <input type="hidden" name="event_id" value={eventId} />
                 <input type="hidden" name="kind" value="gallery_link" />
-                <input type="text" name="label" maxLength={200} placeholder="e.g. Full wedding album" className={shopInputClass} />
+                <input type="text" name="label" maxLength={200} className={shopInputClass} />
                 <input type="url" name="payload" required placeholder="https://…" className={shopInputClass} />
                 <p className="text-[11px] text-ink/45">Big albums stay on your link (Drive, Pixieset, etc.) — we don’t re-host them.</p>
                 <SubmitButton pendingLabel="Sending…" className="justify-self-start rounded-lg bg-ink px-3 py-1.5 text-xs font-medium text-cream">
@@ -4349,7 +4404,7 @@ function ScheduleTab(props: {
               <StayForm door="supClients.vendorPostHandover" action={vendorPostHandover} sayNote className="mt-2 grid gap-2">
                 <input type="hidden" name="event_id" value={eventId} />
                 <input type="hidden" name="kind" value="file" />
-                <input type="text" name="label" maxLength={200} placeholder="e.g. Edited preview" className={shopInputClass} />
+                <input type="text" name="label" maxLength={200} className={shopInputClass} />
                 <input type="file" name="file" accept="image/png,image/jpeg,image/webp,image/gif,image/heic" required className="text-xs" />
                 <p className="text-[11px] text-ink/45">A single image, max 6 MB. For full sets, share an album link instead.</p>
                 <SubmitButton pendingLabel="Uploading…" className="justify-self-start rounded-lg bg-ink px-3 py-1.5 text-xs font-medium text-cream">
@@ -4366,7 +4421,7 @@ function ScheduleTab(props: {
                 <input type="hidden" name="event_id" value={eventId} />
                 <input type="hidden" name="kind" value="note" />
                 <input type="text" name="label" maxLength={200} placeholder="Subject (optional)" className={shopInputClass} />
-                <textarea name="payload" required maxLength={4000} rows={2} placeholder="e.g. Drive folder shared to your email — download within 30 days." className={shopInputClass} />
+                <textarea name="payload" required maxLength={4000} rows={2} className={shopInputClass} />
                 <SubmitButton pendingLabel="Sending…" className="justify-self-start rounded-lg bg-ink px-3 py-1.5 text-xs font-medium text-cream">
                   Send note
                 </SubmitButton>
@@ -4380,7 +4435,7 @@ function ScheduleTab(props: {
               <StayForm door="supClients.vendorPostHandover" action={vendorPostHandover} sayNote className="mt-2 grid gap-2">
                 <input type="hidden" name="event_id" value={eventId} />
                 <input type="hidden" name="kind" value="signoff" />
-                <textarea name="payload" maxLength={4000} rows={2} placeholder="Closing note (optional) — e.g. Everything’s been delivered. Thank you!" className={shopInputClass} />
+                <textarea name="payload" maxLength={4000} rows={2} placeholder="Closing note (optional)" className={shopInputClass} />
                 <SubmitButton pendingLabel="Sending…" className="justify-self-start rounded-lg bg-ink px-3 py-1.5 text-xs font-medium text-cream">
                   Mark all delivered
                 </SubmitButton>
@@ -4478,7 +4533,6 @@ function ScheduleTab(props: {
                     name="title"
                     required
                     maxLength={120}
-                    placeholder="e.g. Extra hour of coverage"
                     className="mt-1 w-full rounded-lg border border-ink/15 bg-raised px-3 py-2 text-sm text-ink focus:border-terracotta focus:outline-none focus:ring-1 focus:ring-terracotta"
                   />
                 </label>
@@ -4491,7 +4545,6 @@ function ScheduleTab(props: {
                     step="0.01"
                     required
                     inputMode="decimal"
-                    placeholder="e.g. 5000"
                     className="mt-1 w-full rounded-lg border border-ink/15 bg-raised px-3 py-2 text-sm text-ink focus:border-terracotta focus:outline-none focus:ring-1 focus:ring-terracotta"
                   />
                 </label>

@@ -191,7 +191,8 @@ export async function CustomersMoney({ search }: { search: SP }) {
   for (const t of [...threadsRead.rows].sort((a, b) => b.updated_at.localeCompare(a.updated_at))) {
     if (!threadOf.has(t.event_id)) threadOf.set(t.event_id, t.thread_id);
   }
-  const logCustomers: MoneyLogCustomer[] = picture.customers.map((c) => ({
+  // 🧾 A6-31 (final check 25 Nov): an incomplete bookings read is `null` — Log a payment says it, never "No booked customer yet".
+  const logCustomers: MoneyLogCustomer[] | null = paydayIncomplete ? null : picture.customers.map((c) => ({
     eventId: c.eventId,
     name: c.name,
     line: c.line,
@@ -244,7 +245,7 @@ export async function CustomersMoney({ search }: { search: SP }) {
       />
       {walletSheet ? <ShopWalletSheet data={walletSheet} closeHref={moneyHref(window)} /> : null}
       {/* 📱 Frame 05's thumb row: Log a payment — the screen's one main, the ONE row's round at the right (2026-10-22). */}
-      <SupplierThumbRow name="money" label="Money actions" row={<ThumbRow name="money" action={{ node: <MoneyLog customers={logCustomers} /> }} />} />
+      <SupplierThumbRow name="money" label="Money actions" row={<ThumbRow name="money" action={{ node: <MoneyLog customers={logCustomers} />, worded: true }} />} />
     </>
   );
 }

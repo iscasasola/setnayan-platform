@@ -42,11 +42,12 @@ const holdFor = (row: VendorProfileRow, over: Partial<Parameters<typeof basicSet
 
 const NO_ADDRESS = holdFor(shop({ hq_address: null, logo_url: null }));
 
-test('1 · an incomplete shop is held on the shop pages — services, the shop page, money', () => {
+test('1 · an incomplete shop is held on the shop pages — services, the shop tools, money', () => {
   assert.ok(NO_ADDRESS, 'an incomplete shop is not held');
   assert.deepEqual(NO_ADDRESS!.missing, ['maps_pin'], 'the logo is counted — it gates going live, not the shop pages');
   for (const p of [
-    '/vendor-dashboard/shop',
+    '/vendor-dashboard/shop/promote',
+    '/vendor-dashboard/shop/store',
     '/vendor-dashboard/services/abc',
     '/vendor-dashboard/website',
     '/vendor-dashboard/payday',
@@ -115,6 +116,14 @@ test('1 · 🔑 the exceptions stay open — the setup itself, the events she ru
   assert.equal(pageIsHeld('/vendor-dashboard/customers', NO_ADDRESS, 'people'), false);
   // A prefix is a path segment, never a string prefix.
   assert.equal(pageIsHeld('/vendor-dashboard/eventsx', NO_ADDRESS), true);
+});
+
+test('1 · 🔓 the Shop tab always opens — only going public waits (owner 1 Dec 2026, DECISION_LOG 080ed37c)', () => {
+  assert.equal(pageIsHeld('/vendor-dashboard/shop', NO_ADDRESS), false, 'a new shop cannot open its own Shop face to fill it in');
+  assert.equal(pageIsHeld('/vendor-dashboard/shop/', NO_ADDRESS), false);
+  assert.equal(pageIsHeld('/vendor-dashboard/shop/promote', NO_ADDRESS), true, 'the exact face opened, not every page under it');
+  // Going public: an unapproved shop rests hidden, and only `verified` is public — so a held shop is never public.
+  assert.match(src('lib/vendor-visibility.ts'), /PUBLIC_SURFACE_VISIBILITIES: ReadonlyArray<VendorPublicVisibility> = \[\s*'verified',\s*\]/);
 });
 
 test('1 · the page where a missing step is done stays open — services are set on the shop’s Coverage', () => {

@@ -643,9 +643,9 @@ export function StudioHubSettings({
         <p className={HUB_SETTINGS_GROUP}>Share and print</p>
         <FormRows data="hub-share-print" width="short">
           <StudioQrShown eventId={eventId} shown={qrShown} line="On the cover, the prints and the pass">
-            {/* The prototype's QR box: Copy · Share · Download first; the QR's look (Shape · Pattern · Colour) one quiet
-                row under it that opens in place — still mounted while shut, so nothing stops posting. */}
-            <StudioQrActions slug={slug} path={livePath} />
+            {/* The QR's look (Shape · Pattern · Colour), one quiet row that opens in place — still mounted while shut, so
+                nothing stops posting. Download QR · Write to NFC · Copy link left for the Hub's ⇪ Share (1 Dec 2026,
+                drawing H3: "they live here now, one place only"; `hub-face.tsx` `HubShareButton`). */}
             {qrLook ? <StudioQrLookRow>{qrLook}</StudioQrLookRow> : null}
           </StudioQrShown>
         </FormRows>

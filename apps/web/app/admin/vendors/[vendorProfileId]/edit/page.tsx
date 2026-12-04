@@ -9,6 +9,7 @@ import { SubmitButton } from '@/app/_components/submit-button';
 import { saveUnclaimedVendorProfile } from '../../actions';
 
 import { requireAdmin } from '@/lib/admin/require-admin';
+import { vendorProfileKey } from '@/lib/vendor-profile-key';
 import { SHOP_NAME_MAX } from '@/lib/business-slug';
 
 export const metadata = {
@@ -47,7 +48,10 @@ export default async function AdminEditUnclaimedVendorPage({
   searchParams,
 }: Props) {
   await requireAdmin();
-  const { vendorProfileId } = await params;
+  const { vendorProfileId: rawId } = await params;
+  // A public id or a slug reaches the right shop; any other text is "not found" — never a refused uuid query.
+  const key = vendorProfileKey(rawId);
+  if (!key) notFound();
   const search = await searchParams;
 
   // Admin-only gate — block the route entirely for non-admins.
@@ -69,9 +73,11 @@ export default async function AdminEditUnclaimedVendorPage({
     .select(
       'vendor_profile_id, public_id, user_id, business_name, tagline, location_city, hq_address, hq_latitude, hq_longitude, contact_email, contact_phone, services, is_published, public_visibility',
     )
-    .eq('vendor_profile_id', vendorProfileId)
+    .eq(key.column, key.value)
     .maybeSingle();
   if (!profile) notFound();
+  if (key.column !== 'vendor_profile_id') redirect(`/admin/vendors/${profile.vendor_profile_id}/edit`);
+  const vendorProfileId = key.value;
 
   // Already claimed (user_id set) → there is no unclaimed row to edit here.
   // Send the admin to THIS supplier's own page, never the unfiltered roster

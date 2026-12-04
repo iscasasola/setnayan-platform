@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { isUuid } from '@/lib/is-uuid';
 import { readEventTypeNames, type EventTypeName } from '@/lib/admin/event-type-names.server';
 import { AlertTriangle, CheckCircle2, Gift, Store, Ticket } from 'lucide-react';
 import { PageMasthead } from '@/app/_components/page-masthead';
@@ -281,7 +282,8 @@ export default async function AdminGiftsPage({ searchParams }: Props) {
     vendorResults = data ?? [];
   }
   let grantVendor: { vendor_profile_id: string; public_id: string; business_name: string; tier_state: string; tier_expires_at: string | null } | null = null;
-  if (sp.grant_vendor) {
+  // Only a real id is asked for: any other text in the address is "no such shop", never a refused uuid query.
+  if (sp.grant_vendor && isUuid(sp.grant_vendor)) {
     const { data } = await admin
       .from('vendor_profiles')
       .select('vendor_profile_id, public_id, business_name, tier_state, tier_expires_at')

@@ -14,6 +14,7 @@
  * `scrubText` is that missing half and every write path runs it.
  */
 import { isChatRuleRefusal } from '@/lib/chat-send-refusals';
+import { isFormRefusal } from '@/lib/form-refusal';
 
 /** Every kind of failure the Problems list knows. Mirrors the DB CHECK. */
 export const FAULT_KINDS = [
@@ -347,6 +348,8 @@ export function readActionResult(text: string): { failed: boolean; message: stri
   // person was told why in the bubble, and a Try again cannot change it. Only a known rule is skipped — a
   // refusal with no rule or an unknown one is still filed.
   if (isChatRuleRefusal(o.rule)) return { failed: false, message: '' };
+  // A form field the person must fix (`lib/form-refusal.ts`) — told on the form, not a fault.
+  if (isFormRefusal(o.rule)) return { failed: false, message: '' };
   const raw =
     typeof o.error === 'string'
       ? o.error

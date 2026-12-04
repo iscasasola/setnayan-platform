@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { requireAdminAction } from '@/lib/admin/require-admin';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { formRefusal, type FormRefusal } from '@/lib/form-refusal';
 import { ENTOURAGE_COLUMNS } from '@/lib/entourage';
 import { guestFullName } from '@/lib/guests';
 import {
@@ -70,10 +71,11 @@ async function labelSeats(ids: string[]): Promise<Map<string, SeatLabel> | null>
 }
 
 /** ONE server action for the two presses (a route each would cost two): `check` is the dry run and writes nothing; `move` is the write. */
-export async function moveShots(form: FormData, op: 'check' | 'move'): Promise<MovePreviewView | MoveRun> {
+export async function moveShots(form: FormData, op: 'check' | 'move'): Promise<MovePreviewView | MoveRun | FormRefusal> {
   const { userId } = await requireAdminAction();
   const args = readArgs(form, userId);
-  if (typeof args === 'string') return { ok: false, error: args };
+  // A field the admin must fix: said on the form, and not filed as a problem.
+  if (typeof args === 'string') return formRefusal(args);
   if (op === 'check') {
     const preview = await previewGuestCaptureMove(createAdminClient(), args);
     if (!preview.ok) return preview;

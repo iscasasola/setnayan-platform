@@ -33,7 +33,7 @@ import type { FaceTaggingWish } from '@/lib/face-tagging-wish';
 import { makeQrDetector } from '@/lib/qr-scan';
 import { usePapicCamera } from '@/lib/use-papic-camera';
 import type { PapicFaceMode } from '@/lib/papic-face-mode';
-import { cssPreviewFilter, type PapicStyle } from '@/lib/papic-photo-styles';
+import { liveViewFilter, type PapicStyle } from '@/lib/papic-photo-styles';
 import { GuestCameraTools, GuestFocusSquare, GuestGridLines } from './guest-camera-tools';
 import { TagScannerOverlay } from './tag-scanner-overlay';
 import { MyShotsSheet, MyShotsWaitingBadge, type MyShot } from './my-shots-sheet';
@@ -495,6 +495,9 @@ export function PapicGuestCapture({
   // Synchronous mirror of the recorder lifecycle (React `recording` only clears
   // in the async onstop) so a rapid re-press isn't blocked by a stale flag.
   const recordingRef = useRef(false);
+  // A clip that has stopped but is still closing — its poster is the camera's
+  // last live frame, so the camera must not rest or reopen until it is drawn.
+  const clipClosingRef = useRef(false);
 
   const [busy, setBusy] = useState(false);
   const [remaining, setRemaining] = useState(initialRemaining);
@@ -631,8 +634,12 @@ export function PapicGuestCapture({
     switching,
   } = usePapicCamera({
     enabled: accepted && !blocked && !enrolling,
-    // A camera that comes back never cuts a clip mid-take (a reopen is not a shot).
-    holdRestart: () => recordingRef.current,
+    // A camera that comes back never cuts a clip mid-take (a reopen is not a shot) — nor while it closes.
+    holdRestart: () => recordingRef.current || clipClosingRef.current,
+    // 🌙 The page is hidden: a recording clip stops the way its 10 s cap does, so it is saved; then the camera rests.
+    onRest: () => {
+      if (recordingRef.current) stopRecording();
+    },
   });
 
   // 📐 The picture's box follows the camera frame's orientation: 9:16, or 16:9 while the phone is held sideways.
@@ -1221,6 +1228,7 @@ export function PapicGuestCapture({
     };
     rec.onstop = async () => {
       recordingRef.current = false;
+      clipClosingRef.current = true;
       setRecording(false);
       if (tickRef.current) {
         clearInterval(tickRef.current);
@@ -1231,10 +1239,16 @@ export function PapicGuestCapture({
       const clip = new Blob(chunksRef.current, { type });
       chunksRef.current = [];
       if (clip.size === 0) {
+        clipClosingRef.current = false;
         setSaveError('That recording came back empty — try again.');
         return;
       }
-      const poster = await grabPoster(); // last live frame ≈ NSFW proxy
+      let poster: Blob | null;
+      try {
+        poster = await grabPoster(); // last live frame ≈ NSFW proxy
+      } finally {
+        clipClosingRef.current = false;
+      }
       // 🕐 The clip's minute is when it OPENED, not when it closed — the same
       // instant `durationMs` is measured from, so the two can never disagree.
       void saveClip(clip, durationMs, startedAtRef.current || Date.now() - durationMs, poster);
@@ -1890,14 +1904,15 @@ export function PapicGuestCapture({
              (`papicFrameCrop`). On screen is what is kept, both ways (owner 2026-10-30). */
           className={`h-full w-full ${mode === 'snippet' || recording ? 'object-contain' : 'object-cover'}`}
           /* Live preview of the locked event look — presentation-only, so the
-             captured pixels (and the clean face embed) are unaffected.
+             captured pixels (and the clean face embed) are unaffected. The plain
+             look draws no filter at all (a filter is a GPU pass on every frame).
              A digital 2× scales the preview about its centre — except while a
              clip records: a clip is the whole frame, so the preview says so. */
           style={{
             transform: [mirrored ? 'scaleX(-1)' : '', crop > 1 && !recording ? `scale(${crop})` : '']
               .filter(Boolean)
               .join(' ') || undefined,
-            filter: cssPreviewFilter(eventStyle),
+            filter: liveViewFilter(eventStyle),
           }}
         />
         {grid && !tagging && !exhausted ? <GuestGridLines /> : null}

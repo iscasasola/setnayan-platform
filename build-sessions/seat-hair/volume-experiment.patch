@@ -1,0 +1,162 @@
+diff --git a/apps/web/lib/seat-plan-carmina/hair-sculpt.ts b/apps/web/lib/seat-plan-carmina/hair-sculpt.ts
+index 23448001be..0eee195dfa 100644
+--- a/apps/web/lib/seat-plan-carmina/hair-sculpt.ts
++++ b/apps/web/lib/seat-plan-carmina/hair-sculpt.ts
+@@ -185,6 +185,8 @@ function resample(pts: V3[], n: number): V3[] {
+ class HairBuf {
+   p: number[] = []; n: number[] = []; uv: number[] = []; t: number[] = []; q: number[] = []; i: number[] = []; k: number[] = [];
+   mark = 1;
++  /** the cut's body (metres): how far its hair stands off the head past the roots, on top and round the sides (`HAIR_BODY`) */
++  body: readonly [number, number] = [0, 0];
+   seed: () => number;
+   fade: HairBuf | null;
+   constructor(root = true) { this.seed = seeded(root ? 5 : 9); this.fade = root ? new HairBuf(false) : null; }
+@@ -217,6 +219,8 @@ type SheetSpec = {
+   tipWisp?: WispOpts | null; sideWisp?: WispOpts | WispOpts[] | null; rootWisp?: WispOpts; wisp?: boolean;
+   eRoot?: number; e0?: number; e1?: number; edge?: (u: number, v: number) => number; ao?: (u: number, v: number) => number;
+   fade?: boolean; dens?: (u: number, v: number) => number; grain?: number;
++  /** this sheet's share of the cut's body (1 by default; a hairline's short roots take less, a fade none) */
++  body?: number;
+   u0?: number; u1?: number; front?: boolean;
+ };
+ type Grid = V3[][] & { hf?: number };
+@@ -278,11 +282,22 @@ function sheet(buf: HairBuf, H: HairHead, S: SheetSpec, lod: boolean): Grid {
+   const M = !lod ? S.M : S.fade ? Math.max(3, Math.round(S.M / 2)) : Math.max(4, Math.round(S.M / 3));
+   const G: Grid = [];
+   let hf = 1;
++  /* VOLUME (owner, 4 Dec: "the hair is supposed to volume out", with references): only the roots follow the head.
++     Just past the hairline (which stays crisp) the hair rises off the scalp to the cut's body: its TOP lift over the
++     crown and the front (a quiff, a crop's thick top, a lifted fringe), its SIDE lift round the sides and the back
++     (close over a fade; full for hair worn down, which carries it on past the ears). A short cut's ends come back down
++     to meet its fade. */
++  const k = S.fade ? 0 : (S.body ?? 1), [bTop, bSide] = buf.body, B = k * bSide;
++  const bodyLift = (t: number, d: V3) => {
++    const wt = smooth(0.25, 0.8, d.y), ws = smooth(-0.62, -0.12, d.y);
++    /* the front sections over the shoulders lie close (they fall forward, they do not flare); a short cut's ends settle */
++    return k * (bTop * wt + bSide * ws * (1 - wt)) * smooth(0.06, 0.3, t) * (S.fall ? (S.front ? 0.35 : 1) : 1 - 0.92 * smooth(0.7, 1, t));
++  };
+   for (let i = 0; i <= Nn; i++) {
+     const u = lerp(S.u0 ?? 0, S.u1 ?? 1, i / Nn), ctrl = S.ctrl(u), K = 22, pts: V3[] = [];
+     for (let k = 0; k <= K; k++) {
+       const t = k / K, d = new Vec(crv(ctrl, t, (c) => c.d.x), crv(ctrl, t, (c) => c.d.y), crv(ctrl, t, (c) => c.d.z)).normalize();
+-      pts.push(H.on(d, Math.max(0.0005, (S.lift ? S.lift(u, t, d) : null) ?? crv(ctrl, t, (c) => c.l))));
++      pts.push(H.on(d, Math.max(0.0005, (S.lift ? S.lift(u, t, d) : null) ?? crv(ctrl, t, (c) => c.l)) + bodyLift(t, d)));
+     }
+     const f = S.fall ? S.fall(u, pts[K]!, pts[K]!.clone().sub(pts[K - 1]!).normalize(), S) : null;
+     if (f) {
+@@ -292,7 +307,7 @@ function sheet(buf: HairBuf, H: HairHead, S: SheetSpec, lod: boolean): Grid {
+         const t = k / KF, t2 = t * t, t3 = t2 * t;
+         free.push(P0.clone().multiplyScalar(2 * t3 - 3 * t2 + 1).addScaledVector(m0, t3 - 2 * t2 + t).addScaledVector(f.to, -2 * t3 + 3 * t2).addScaledVector(m1, t3 - t2));
+       }
+-      const A = f.wave?.amp ?? 0, clear = (f.clear ?? 0.007) + A * 0.6;
++      const A = f.wave?.amp ?? 0, clear = (f.clear ?? 0.007) + A * 0.6 + B * (S.front ? 0.2 : 0.8);
+       const pass = () => free.forEach((p) => H.collide(p, clear));
+       pass();
+       for (let it = 0; it < 3; it++) { for (let k = 1; k < free.length - 1; k++) free[k]!.lerp(free[k - 1]!.clone().add(free[k + 1]!).multiplyScalar(0.5), 0.5); pass(); }
+@@ -371,8 +386,10 @@ function wisps(buf0: HairBuf, H: HairHead, G: Grid, o: WispOpts) {
+     const s0 = (o.from ?? 0) * L, s1 = (o.to ?? (G.hf ?? 1) * 0.8) * L, n = Math.max(6, Math.round((s1 - s0) / 0.004));
+     for (let k = 0; k <= n; k++) {
+       const s = lerp(s0, s1, k / n), p = along(st, s), q = along(G[i1]!, s * (o.match ?? 1)), out = p.clone().sub(q).normalize(), pk = past * (0.7 + 0.6 * rnd()), b = along(st, Math.max(0, s - slant));
++      /* where the hair stands off the skin (its body) there is no hairline to soften: the baby hairs fade out */
++      const off = p.distanceTo(onSkin(p, 0));
+       cols.push([onSkin(b.clone().addScaledVector(out, pk), 0.0009), onSkin(b.clone().lerp(p, 0.5).addScaledVector(out, pk * 0.4), 0.001), ...[0.3, 1].map((kk) => { const r = p.clone().addScaledVector(out, -over * kk); return r.addScaledVector(outOf(r), 0.0024); })]);
+-      den.push((o.max ?? 1) * smooth(0, 0.1, k / n) * smooth(1, 0.85, k / n));
++      den.push((o.max ?? 1) * smooth(0, 0.1, k / n) * smooth(1, 0.85, k / n) * (1 - smooth(0.005, 0.009, off)));
+     }
+   }
+   if (cols.length < 2) return;
+@@ -685,7 +702,7 @@ function curtains(buf: HairBuf, H: HairHead, o: Omit<WornOpts, 'side'>, lod: boo
+ /** The hairline's own roots: short hair growing up and back from the skin, thinning into it, under whatever is combed over. */
+ function hairlineRoots(buf: HairBuf, H: HairHead, o: { az0: number; az1: number; N?: number; row?: number; lift?: number; lean?: number; reach?: number }, lod: boolean) {
+   sheet(buf, H, {
+-    N: o.N ?? 30, M: 6, row: o.row ?? 0, eRoot: 0.45, e0: 0.08, e1: 0.08, uAt: 0.5, layers: [0, 1], gap: 0.0008, uScale: 1.6,
++    N: o.N ?? 30, M: 6, row: o.row ?? 0, eRoot: 0.45, e0: 0.08, e1: 0.08, uAt: 0.5, layers: [0, 1], gap: 0.0008, uScale: 1.6, body: 0.5,
+     ctrl: (u) => {
+       const az = lerp(o.az0, o.az1, u), r = H.hairDir(az, -0.01), up = nl(r, new Vec(Math.sin(az * DEG) * 0.3 + (o.lean ?? 0), 1, -0.1).normalize(), o.reach ?? 0.45);
+       return [{ d: r, l: 0.0008 }, { d: nl(r, up, 0.5), l: (o.lift ?? 0.005) * 0.7 }, { d: up, l: o.lift ?? 0.005 }];
+@@ -694,6 +711,18 @@ function hairlineRoots(buf: HairBuf, H: HairHead, o: { az0: number; az1: number;
+ }
+ 
+ /* ── the cuts (every name in `SEAT_HAIRS`) ──────────────────────────────────────────────────────────────────────────── */
++/** Each cut's body in metres, [top, sides]: how far its hair stands off the head past the roots (the owner's references,
++    4 Dec). Men's cuts are top-heavy over close sides; hair worn down is full all round; hair pulled back or set flat (a
++    bun, a slick back, a buzz) keeps close, as it is meant to. */
++const HAIR_BODY: Readonly<Record<string, readonly [top: number, side: number]>> = {
++  'Low bun': [0.006, 0.003], 'Sleek low bun': [0.001, 0], 'High bun': [0.008, 0.004], Ponytail: [0.008, 0.003], 'Braided crown': [0.006, 0.004],
++  'Half-up': [0.014, 0.018], 'Long straight': [0.016, 0.02], 'Long layers': [0.02, 0.026], 'Long waves': [0.022, 0.03], 'Wolf cut': [0.024, 0.026],
++  Bob: [0.018, 0.02], Pixie: [0.016, 0.008], Pigtails: [0.01, 0.008],
++  'Short crop': [0.012, 0.004], 'Textured crop': [0.018, 0.006], 'Side part': [0.016, 0.008], 'Undercut fade': [0.01, 0.002], 'Slick back': [0.006, 0.002],
++  Buzz: [0, 0], 'Curly top': [0.022, 0.008], Waves: [0.018, 0.012], 'Man bun': [0.008, 0.006], 'Curtain flow': [0.018, 0.016],
++  'Layered curtains': [0.02, 0.018], 'French crop': [0.014, 0.006], 'Soft lifted fringe': [0.022, 0.01],
++};
++
+ type Cut = {
+   fig: HairFig;
+   /** worn down: the crown's lift is solved until hair top to chin over temple width is φ */
+@@ -708,7 +737,7 @@ const CUTS: Readonly<Record<string, Cut>> = {
+   'Low bun': { fig: 'female', phi: true, finish: 'soft', build(buf, H, lod, LT) {
+     const g = backOf(H, 2.3);
+     swept(buf, H, { to: g, row: 1, phi: true, side: 0.004, toLift: 0.012 }, lod, LT);
+-    coil(buf, H.on(g, 0.014), g.clone().add(new Vec(0, -0.3, 0)).normalize(), { r: 0.041, tube: 0.02, h: 0.026, turns: 1.9, sx: 1.15, sy: 0.95, row: 1 }, lod);
++    coil(buf, H.on(g, 0.014), g.clone().add(new Vec(0, -0.3, 0)).normalize(), { r: 0.05, tube: 0.025, h: 0.032, turns: 1.9, sx: 1.15, sy: 0.95, row: 1 }, lod);
+   } },
+   'Sleek low bun': { fig: 'female', phi: false, finish: 'glass', build(buf, H, lod) {
+     const g = backOf(H, 2.3);
+@@ -718,7 +747,7 @@ const CUTS: Readonly<Record<string, Cut>> = {
+   'High bun': { fig: 'female', phi: true, finish: 'glass', build(buf, H, lod, LT) {
+     const g = sph(Math.PI, 15 * DEG);
+     swept(buf, H, { to: g, phi: true, side: 0.004, toLift: 0.01, up0: 0.5, up1: 0.6, napeM: 16 }, lod, LT);
+-    coil(buf, H.on(g, 0.012), g, { r: 0.046, tube: 0.023, h: 0.034, turns: 2.1 }, lod);
++    coil(buf, H.on(g, 0.012), g, { r: 0.056, tube: 0.029, h: 0.042, turns: 2.1 }, lod);
+   } },
+   Ponytail: { fig: 'female', phi: true, finish: 'glass', build(buf, H, lod, LT) {
+     const g = sph(Math.PI, 60 * DEG), P0 = H.on(g, 0.014);
+@@ -844,7 +873,7 @@ const CUTS: Readonly<Record<string, Cut>> = {
+   'Man bun': { fig: 'male', phi: true, finish: 'groomed', build(buf, H, lod, LT) {
+     const g = sph(Math.PI, 44 * DEG);
+     swept(buf, H, { to: g, row: 1, phi: true, side: 0.004, toLift: 0.01, up0: 0.4, up1: 0.8, napeM: 12, N: 80 }, lod, LT);
+-    coil(buf, H.on(g, 0.012), g, { r: 0.027, tube: 0.015, h: 0.02, turns: 1.8, row: 1 }, lod);
++    coil(buf, H.on(g, 0.012), g, { r: 0.032, tube: 0.018, h: 0.024, turns: 1.8, row: 1 }, lod);
+   } },
+   'Curtain flow': { fig: 'male', phi: true, finish: 'soft', fringeU: 1.2, build(buf, H, lod, LT) {
+     curtains(buf, H, { leaveU: (u) => lerp(1.95, 2.3, smooth(0.3, 1, u)), feather: [0.78, 0.55], tipWisp: { past: 0.008, over: 0.008, skin: 0.004 }, fringe: { u: 0.26, az0: 38, az1: 52, endU0: 1.95, endU1: 1.95, lift: 0.017, off: 0.011 } }, lod, LT);
+@@ -899,18 +928,20 @@ export type SculptedHair = {
+   tris: number;
+   finish: HairFinish;
+   m: HairMeasure;
++  /** the cut as set, before its body: the crown height the φ outline is solved on */
++  set: HairMeasure;
+   /** the fringe line the face rule was measured against (U below the crown) */
+   fringeU: number;
+ };
+ 
+ /** Sculpt a cut on a head: the close-up (`lod` false: three layers, baby hairs) or the room's light version. A φ cut is
+-    lifted until hair top to chin over temple width is φ (a secant step, nine passes at most). */
++    lifted until hair top to chin over temple width is φ (a secant step, twelve passes at most). */
+ export function sculptHair(H: HairHead, name: string, bang: HairBangs, lod: boolean): SculptedHair | null {
+   const cut = CUTS[name];
+   if (!cut) return null;
+   const P = H.P;
+   let LT = 0.02, buf = new HairBuf(), m: HairMeasure | null = null, pL: number | null = null, pE = 0, fr = cut.fringeU ?? 1.2;
+-  for (let it = 0; it < (cut.phi ? 9 : 1); it++) {
++  for (let it = 0; it < (cut.phi ? 12 : 1); it++) {
+     buf = new HairBuf();
+     cut.build(buf, H, lod, LT);
+     fr = bang !== 'none' && cut.fringeU === undefined ? bangs(buf, H, bang, lod, cut.phi ? LT : 0.01) : (cut.fringeU ?? 1.2);
+@@ -923,6 +954,15 @@ export function sculptHair(H: HairHead, name: string, bang: HairBangs, lod: bool
+     if (pL !== null && Math.abs(LT - pL) > 1e-6) { const k = (err - pE) / (LT - pL); if (k < -0.15 && k > -4) step = -err / k; }
+     pL = LT; pE = err; LT = clamp(LT + step, 0.001, 0.07);
+   }
++  const set = m!;
++  if (HAIR_BODY[name]?.some((x) => x > 0)) {
++    /* the φ outline sets the crown; then the hair takes its body all round on that crown */
++    buf = new HairBuf();
++    buf.body = HAIR_BODY[name]!;
++    cut.build(buf, H, lod, LT);
++    fr = bang !== 'none' && cut.fringeU === undefined ? bangs(buf, H, bang, lod, cut.phi ? LT : 0.01) : (cut.fringeU ?? 1.2);
++    m = measure(buf, P, fr);
++  }
+   const fade = buf.fade!;
+-  return { geo: buf.geometry(), fade: fade.tris ? fade.geometry() : null, tris: buf.tris + fade.tris, finish: cut.finish, m: m!, fringeU: fr };
++  return { geo: buf.geometry(), fade: fade.tris ? fade.geometry() : null, tris: buf.tris + fade.tris, finish: cut.finish, m: m!, set, fringeU: fr };
+ }

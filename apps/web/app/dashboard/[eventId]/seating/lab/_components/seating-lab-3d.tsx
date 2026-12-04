@@ -1709,15 +1709,35 @@ function RoomGlide({
     return c;
   }, [wrapper]);
   const backdrop = useCallback(() => (scene.background instanceof THREE.Color ? scene.background : null), [scene]);
+  /* 📐 The top view lands ON the 2D plan's room box, measured on screen (owner walk, 4 Dec: a fitted guess drew the room
+     ~25 % bigger than the plan, so the cross-fade jumped). Its width gives the scale, its centre the offset — so the
+     2D plan's own zoom and pan are matched too. With no box on screen, the room is fitted to the canvas. */
+  const topPose = useCallback((): GlidePose => {
+    const { room: r, size: sz } = live.current;
+    const fov = (camera as THREE.PerspectiveCamera).fov ?? 42;
+    const tanHalf = Math.tan((fov * Math.PI) / 360);
+    const w = wrapper();
+    const box = (w?.parentElement ?? document).querySelector('[data-seat-room-wall]');
+    const c = gl.domElement.getBoundingClientRect();
+    if (box && c.height > 0) {
+      const b = box.getBoundingClientRect();
+      const px = b.width / r.w;
+      if (px > 0.5 && b.height > 0) {
+        const dx = b.left + b.width / 2 - (c.left + c.width / 2);
+        const dy = b.top + b.height / 2 - (c.top + c.height / 2);
+        return { az: 0, pol: 0, dist: c.height / 2 / px / tanHalf, target: new THREE.Vector3(-dx / px, 0, -dy / px) };
+      }
+    }
+    return { az: 0, pol: 0, dist: topViewDistance(r, sz.width, sz.height, fov), target: new THREE.Vector3(0, 0, 0) };
+  }, [camera, gl, wrapper]);
 
   const start = useCallback(
     (ask: { dir: 'in' | 'out'; fresh: boolean }) => {
-      const { mode: m, room: r, reduced: red, size: sz, controls: ctl } = live.current;
+      const { mode: m, room: r, reduced: red, controls: ctl } = live.current;
       const w = wrapper();
       const bg = backdrop();
       if (bg && !run.current) dark.current = bg.clone(); // the room's own backdrop (Build or Play), read at rest
-      const persp = camera as THREE.PerspectiveCamera;
-      const top: GlidePose = { az: 0, pol: 0, dist: topViewDistance(r, sz.width, sz.height, persp.fov ?? 42), target: new THREE.Vector3(0, 0, 0) };
+      const top = topPose();
       const rest = poseOf(restCameraPosition(m, r), new THREE.Vector3(0, 0.5, 0));
       if (red) {
         // Reduced motion: a cut, both ways.
@@ -1750,7 +1770,7 @@ function RoomGlide({
       glidingRef.current = true;
       invalidate();
     },
-    [camera, wrapper, backdrop, cream, glidingRef, invalidate],
+    [camera, wrapper, backdrop, cream, topPose, glidingRef, invalidate],
   );
 
   useLayoutEffect(() => {
@@ -1772,6 +1792,8 @@ function RoomGlide({
     const g = run.current;
     if (!g) return;
     const t = performance.now() - g.t0;
+    // On the way back the 2D plan re-reads and may settle a frame later: keep aiming at where its room box is now.
+    if (g.dir === 'out') g.to = topPose();
     const p = glideEase(Math.min(1, t / g.camMs));
     // Camera: one spherical path around a moving target; the turn takes the shortest way round.
     const az = g.from.az + g.turn * p;

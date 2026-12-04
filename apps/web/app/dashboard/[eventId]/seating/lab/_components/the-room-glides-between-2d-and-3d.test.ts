@@ -57,6 +57,9 @@ test('2 · the room rises in four layers', () => {
   assert.match(LAB, /<Rise layer=\{3\}>\s*<InstancedSeatedCrowd/, 'the seated guests are not the last layer');
   assert.match(LAB, /<RoomGlide mode=\{mode\} room=\{room\} reduced=\{reduced\} glidingRef=\{glidingRef\} \/>/);
   assert.match(LAB, /if \(!easing\.current \|\| glidingRef\.current\) return;/, 'the camera rig fights the glide');
+  // 📐 Owner walk, 4 Dec: the fitted guess landed ~25 % bigger than the plan. The top view is measured off the 2D room box.
+  assert.match(LAB, /querySelector\('\[data-seat-room-wall\]'\)/, 'the top view no longer lands on the 2D plan’s room box');
+  assert.match(LAB, /if \(g\.dir === 'out'\) g\.to = topPose\(\);/, 'the way back no longer re-aims at the plan as it settles');
 });
 
 test('3 · the editor asks for the glide both ways and waits for it to land', () => {

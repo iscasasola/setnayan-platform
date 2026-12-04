@@ -77,3 +77,21 @@ test('1 · the claim stays: only a failed attempt that never reached the shipped
     assert.match(body.slice(0, at), /reach\(ctx\);/, `${fn} runs a shipped action (${call}) before reach(ctx) — its claim could be freed after a save`);
   }
 });
+
+test('2 · one invite per offline Add a client: keyed in the insert, checked before any stock check or insert', () => {
+  const action = read('app/vendor-dashboard/invite/own-client-actions.ts');
+  assert.match(action, /offlineReplayNow\(\)/, 'saveOwnClient no longer reads the replay scope');
+  assert.match(action, /replay\?\.shop === shop && replay\.itemId/, 'the item id is not tied to the shop being saved');
+  assert.match(action, /offline_item_id: offlineItemId,/, 'the invite insert does not carry the queued item’s id');
+  assert.doesNotMatch(action, /formData\.get\('offline_item_id'\)/, 'a browser field may name the queued item');
+
+  const add = bodyOf(engine, 'clientAdd');
+  const made = add.indexOf('inviteOfItem(');
+  assert.ok(made >= 0, 'clientAdd no longer looks for the invite its item already made');
+  for (const later of ['fitsStock(', 'saveOwnClient(']) {
+    assert.ok(add.indexOf(later) > made, `clientAdd reaches ${later} before checking the item’s own invite`);
+  }
+  assert.match(add, /if \(!made\) \{/, 'clientAdd makes a new invite even when its item already made one');
+  assert.match(bodyOf(engine, 'inviteOfItem'), /\.eq\('offline_item_id', item\.itemId\)/);
+  assert.match(engine, /runAsOfflineReplay\(\{[^}]*itemId: item\.itemId/, 'the replay scope does not carry the item id');
+});

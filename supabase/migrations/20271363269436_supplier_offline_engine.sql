@@ -518,6 +518,15 @@ ALTER TABLE public.vendor_client_invites
 CREATE UNIQUE INDEX IF NOT EXISTS vendor_client_invites_offline_code_unique
   ON public.vendor_client_invites (offline_code_id) WHERE offline_code_id IS NOT NULL;
 
+-- ONE INVITE PER OFFLINE ADD-A-CLIENT (review of #8284): the queued item's id is written WITH the invite, in
+-- the same insert (`saveOwnClient`, inside the replay scope), so a replay or a race of the same item can never
+-- make a second invite — and so never a second gift, which is given once per invite when the couple joins.
+ALTER TABLE public.vendor_client_invites
+  ADD COLUMN IF NOT EXISTS offline_item_id UUID;
+
+CREATE UNIQUE INDEX IF NOT EXISTS vendor_client_invites_offline_item_unique
+  ON public.vendor_client_invites (vendor_profile_id, offline_item_id) WHERE offline_item_id IS NOT NULL;
+
 -- ── 7a · the schedule door ───────────────────────────────────────────────────
 -- ONE function for every offline schedule write, under the SAME per-shop lock
 -- the yes takes (`lock_shop_day_counts`'s key), so an offline write and an

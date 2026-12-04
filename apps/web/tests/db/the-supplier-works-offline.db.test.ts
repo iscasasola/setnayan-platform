@@ -19,6 +19,8 @@
  *       books; moving a booked row along, another schedule, another day, a month-only date and a let-go hold pass.
  *   8 · A BRANCH OR ACCOUNT MANAGER HOLDS ONLY THEIR OWN BRANCH'S DATES — never the whole shop, never a schedule with a
  *       card at another branch; a Shop Manager holds anything.
+ *  10 · ONE INVITE PER OFFLINE ADD-A-CLIENT (review of #8284, bug 2) — a second invite for the same queued item of the
+ *       same shop is refused by the database (`vendor_client_invites_offline_item_unique`), so never a second gift.
  *
  * Sabotage (2026-11-24): dropping `AND h.member_user_id IS DISTINCT FROM p_member_user_id` from
  * supplier_offline_hold_in_the_way turns test 3 red (the holder is refused by their own hold); dropping
@@ -521,4 +523,18 @@ test('8 · a Branch or Account Manager holds only their own branch’s dates', a
   assert.equal((await claim(lim, cebuPool)).reason, 'branch_only', 'a main-location Account Manager held Cebu’s schedule');
   assert.equal((await claim(lim, mainPool)).status, 'applied', 'an Account Manager could not hold their own branch’s schedule');
   assert.equal((await claim(sy, emptyPool)).status, 'applied', 'a Shop Manager could not hold a schedule');
+});
+
+test('10 · one invite per offline Add a client: the same queued item cannot make a second invite', async () => {
+  const item = uuid();
+  const invite = (onShop: string, by: string) =>
+    db.query(
+      `INSERT INTO public.vendor_client_invites (token, vendor_profile_id, client_name, client_contact, gift_lines, created_by, offline_item_id)
+       VALUES ($1, $2, 'Client', 'client@example.com', '[{"kind":"papic"}]'::jsonb, $3, $4)`,
+      [uuid(), onShop, by, item],
+    );
+  await invite(shop, owner);
+  await assert.rejects(invite(shop, owner), /vendor_client_invites_offline_item_unique|duplicate key/, 'one queued item made two invites');
+  assert.equal(Number(await one<string>(`SELECT COUNT(*)::text AS v FROM public.vendor_client_invites WHERE offline_item_id = $1`, [item])), 1);
+  await invite(otherShop, stranger); // another shop's item id never answers for this shop
 });

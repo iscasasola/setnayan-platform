@@ -18,7 +18,8 @@
 import 'server-only';
 import { AsyncLocalStorage } from 'node:async_hooks';
 
-export type OfflineReplay = { member: string; shop: string; phoneTime: string };
+/** `itemId` = the queued item being replayed: the shipped Add a client keys its invite on it (one invite per item). */
+export type OfflineReplay = { member: string; shop: string; phoneTime: string; itemId?: string };
 
 const replays = new AsyncLocalStorage<OfflineReplay>();
 

@@ -470,9 +470,31 @@ async function moneyAction(ctx: Ctx, item: SupplierQueuedItem): Promise<SyncOutc
 
 /* ── gifts: from the live balance, first save wins ─────────────────────────────────────────────────────────────── */
 
+/**
+ * The invite this queued item already made, if any (`vendor_client_invites.offline_item_id`, unique per shop — written
+ * by `saveOwnClient` in the same insert, inside the replay scope). 'unread' = the read failed: nothing is guessed.
+ */
+async function inviteOfItem(ctx: Ctx, item: SupplierQueuedItem): Promise<{ token: string } | null | 'unread'> {
+  const { data, error } = await ctx.admin
+    .from('vendor_client_invites')
+    .select('token')
+    .eq('vendor_profile_id', ctx.shop)
+    .eq('offline_item_id', item.itemId)
+    .maybeSingle();
+  if (error) {
+    console.error('[supabase-error] supplier-offline: invite of item', error.message);
+    return 'unread';
+  }
+  return (data as { token: string } | null) ?? null;
+}
+
 async function clientAdd(ctx: Ctx, item: SupplierQueuedItem): Promise<SyncOutcome> {
   const gifts = item.fields.gift;
   const codes = (Array.isArray(gifts) ? gifts : typeof gifts === 'string' ? [gifts] : []).map((c) => c.trim()).filter(Boolean);
+  // ONE INVITE PER ITEM (review of #8284, bug 2): an item that already made its invite goes on as THAT invite — no
+  // second stock check (its own gift is in it), no second insert, so never a second gift.
+  const made = await inviteOfItem(ctx, item);
+  if (made === 'unread') return { status: 'retry', why: 'unread' };
   // The SAME reads Add a client makes (`saveOwnClient`) — the live stock, never the phone's last copy.
   const packs = await fetchShopGiftPacks(ctx.admin);
   const [stock, reward] = await Promise.all([fetchShopGiftStock(ctx.supabase, ctx.shop, null), fetchShopGiftRewardStock(ctx.supabase, ctx.shop, null)]);
@@ -480,21 +502,24 @@ async function clientAdd(ctx: Ctx, item: SupplierQueuedItem): Promise<SyncOutcom
   if (packs === null || free === null) return { status: 'retry', why: 'unread' };
   const lines = ownGiftLinesOf(codes, packs);
   if (!lines) return { status: 'refused', why: 'Pick at least one gift from your stock.' };
-  if (!fitsStock(needByKind(codes, packs), free)) return { status: 'no_gifts_left', asOf: item.giftsAsOf ?? new Date().toISOString() };
+  let token: string | null = made?.token ?? null;
+  if (!made) {
+    if (!fitsStock(needByKind(codes, packs), free)) return { status: 'no_gifts_left', asOf: item.giftsAsOf ?? new Date().toISOString() };
 
-  const { saveOwnClient } = await import('@/app/vendor-dashboard/invite/own-client-actions');
-  const fd = formOf(item);
-  fd.set('mode', 'add');
-  fd.delete('buying'); // offline, nothing is bought: "Buy when online"
-  reach(ctx);
-  const state = await saveOwnClient({ status: 'idle' }, fd);
-  if (state.status === 'error') {
-    return /not enough in your stock/i.test(state.message) ? { status: 'no_gifts_left', asOf: new Date().toISOString() } : { status: 'refused', why: state.message };
+    const { saveOwnClient } = await import('@/app/vendor-dashboard/invite/own-client-actions');
+    const fd = formOf(item);
+    fd.set('mode', 'add');
+    fd.delete('buying'); // offline, nothing is bought: "Buy when online"
+    reach(ctx);
+    const state = await saveOwnClient({ status: 'idle' }, fd);
+    if (state.status === 'error') {
+      return /not enough in your stock/i.test(state.message) ? { status: 'no_gifts_left', asOf: new Date().toISOString() } : { status: 'refused', why: state.message };
+    }
+    if (state.status !== 'added') return { status: 'refused', why: COULD_NOT_SAVE };
+    token = new URL(state.url).searchParams.get(CLIENT_INVITE_PARAM);
   }
-  if (state.status !== 'added') return { status: 'refused', why: COULD_NOT_SAVE };
 
-  // The made-offline mark, the phone's time and (an offline QR) the code — on the invite row the action just wrote.
-  const token = new URL(state.url).searchParams.get(CLIENT_INVITE_PARAM);
+  // The made-offline mark, the phone's time and (an offline QR) the code — on the invite row this item made.
   const codeId = typeof item.fields.code_id === 'string' && isUuid(item.fields.code_id) ? item.fields.code_id : null;
   const { data: invite, error } = await ctx.admin
     .from('vendor_client_invites')
@@ -651,7 +676,7 @@ async function syncOne(raw: string): Promise<SupplierOfflineReply> {
   try {
     // 📶 The replay is a scope (`replay-notices.ts`): every notice the shipped action sends from inside it rings each
     // person once while they hold it unread (review #2 item 16).
-    out = await runAsOfflineReplay({ member: item.member, shop: item.shop, phoneTime: item.phoneTime }, async (): Promise<SyncOutcome> => {
+    out = await runAsOfflineReplay({ member: item.member, shop: item.shop, phoneTime: item.phoneTime, itemId: item.itemId }, async (): Promise<SyncOutcome> => {
       const stale = await rowStillAsSeen(ctx, item);
       if (stale) return stale;
       if (rule === 'money') return moneyAction(ctx, item);

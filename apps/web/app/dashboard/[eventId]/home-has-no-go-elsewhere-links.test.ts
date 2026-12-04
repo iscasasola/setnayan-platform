@@ -92,8 +92,10 @@ test('every control on the Home is a button with icon + word, or a widget door',
   // The widgets are whole-tile / whole-card doors; their tiny actions and dots are named; everything else is an
   // ActionButton (class "ab …") with its word in aria-label. The ⓘ is InfoTip's own button.
   const plain = tags.filter(
-    (t) => !/class="ab |class="hc-door"|class="hc-card-door"|class="hc-fig|class="hc-li"|class="hc-pay hc-more|class="hc-tiny|class="hc-dot|class="hc-today|class="home-tile|class="home-card|class="hc-ecard-cd"|class="hc-ecard-num"|class="hc-todo-words"|class="hc-todoline"|class="hc-memline"|class="et-open |class="et-link |class="et-more |class="et-unread |aria-label="About /.test(t),
+    (t) => !/class="ab |class="hc-door"|class="hc-card-door"|class="hc-fig|class="hc-li"|class="hc-pay hc-more|class="hc-tiny|class="hc-dot|class="hc-today|class="home-tile|class="home-card|class="hc-ecard-cd"|class="hc-ecard-num"|class="hc-pin-fact"|class="hc-todo-words"|class="hc-todoline"|class="hc-memline"|class="et-open |class="et-link |class="et-more |class="et-unread |aria-label="About /.test(t),
   );
+  // 📌 3 Dec 2026 ("TODAY, PLANNED SIMPLY"): the pinned row's facts (`hc-pin-fact`) are the panel's own doors, named by
+  // their aria-label, woken only once the band has pinned.
   // ☀ RE-AIMED 20 Nov 2026 (Event Today, Focus shape — owner: "run like the Focus of Admin and Today of Suppliers"):
   // the To do rows became the one list's rows. A row's own press (`et-open`) opens it as a card where it sits — not a
   // door elsewhere; `et-more` is the plan's own row, `et-unread` a read that failed, `et-link` the open card's links.

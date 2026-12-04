@@ -42,7 +42,9 @@ const sheet = () => stripComments(read(...SHEET_PATH));
 test('1 · the sheet is Today’s alone, loaded where Today draws, and made of tokens', () => {
   const css = sheet();
   for (const rule of css.split('}').map((r) => r.trim()).filter(Boolean)) {
-    const selector = rule.slice(0, rule.indexOf('{')).trim();
+    // 🖥 A width rule (3 Dec 2026, the five-fact panel's one line from lg) is read for the selector inside it.
+    const inner = /^@media[^{]*\{/.test(rule) ? rule.slice(rule.indexOf('{') + 1) : rule;
+    const selector = inner.slice(0, inner.indexOf('{')).trim();
     assert.match(selector, /\[data-home-first-screen\]/, `a rule reaches past Today: ${selector}`);
   }
   assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b/i, 'a typed hex colour');

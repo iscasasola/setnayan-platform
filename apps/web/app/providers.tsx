@@ -11,6 +11,7 @@
 import { Suspense } from 'react';
 
 import { QueryPersistence } from './_components/query-persistence';
+import { BackDuringASave } from './_components/back-during-a-save';
 import { LoaderOverlayProvider } from '@/components/sd-loader';
 import { BrandProvider } from './_components/brand-provider';
 import { LoaderConfigProvider } from './_components/loader-config-provider';
@@ -64,6 +65,8 @@ export function Providers({
       {/* ⚡ The query cache's IndexedDB copy starts after the page has settled (lib/query-persistence.ts). Nothing reads
           the cache through React, so there is no provider to wrap the page in. */}
       <QueryPersistence />
+      {/* 🔙 A Back (a layer closing) while a save is out: the page is read again once the saves answer. */}
+      <BackDuringASave />
       <>
           {/*
             App-wide blocking loader overlay (Organic loaders handoff

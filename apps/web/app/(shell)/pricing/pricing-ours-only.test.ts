@@ -71,6 +71,10 @@ test('2 · no giveaway pitch — no visible "free", no "₱0"; included things s
     assert.doesNotMatch(src, /₱0\b|₱\{?\s*0\s*\}?(?![\d,])|peso\(0\)/, `${f} shows ₱0`);
   }
   assert.equal((SRC['page.tsx']!.match(/\bTIER_LABEL\.free\b/g) ?? []).length <= 1, true, 'the supplier plan name is the only "free" allowed, once');
+  // ⚖ The SECOND named exception (owner 3 Dec 2026, DECISION_LOG "OWNER — TODAY, PLANNED SIMPLY"): the couples' first level
+  // is NAMED "Free Event" — read from `FREE_EVENT_NAME` (lib/event-plans.ts), once, on the included group's head. A name,
+  // not a giveaway pitch: the rows under it still say "Included".
+  assert.equal((SRC['_pricing-pickers.tsx']!.match(/\{FREE_EVENT_NAME\} · Included with every event/g) ?? []).length, 1, 'the included group does not name the Free Event level');
   assert.doesNotMatch(SRC['page.tsx']!, /'No fee'/, 'the Free supplier plan says "No fee" again (L9 P25)');
   assert.match(SRC['page.tsx']!, /key: 'entry', name: TIER_LABEL\.free, php: 0,/, 'the Free supplier plan no longer reads its zero (L9 P25)');
   assert.match(SRC['_pricing-pickers.tsx'], /figure="Included"/, 'the included rows no longer say "Included"');
@@ -143,7 +147,7 @@ test('5 · the included group is there, and Event Pro keeps the included design'
   const { IncludedGroup, HubProWays } = await import('./_pricing-pickers');
   const rows = Array.from({ length: 11 }, (_, i) => ({ name: `R${i}`, tip: 't', what: 'w' }));
   const html = renderToStaticMarkup(React.createElement(IncludedGroup, { rows }));
-  assert.match(html, /Included with every event/);
+  assert.match(html, /Free Event · Included with every event/, 'the included group does not name the Free Event level');
   assert.equal((html.match(/data-included-row=""/g) ?? []).length, 11);
   assert.equal((html.match(/class="hidden lg:grid/g) ?? []).length, 5, 'the last five should wait for "See all included"');
   assert.match(html, /See all included ↓/);

@@ -31,6 +31,7 @@ import { ActionButton, EqualRow } from '@/components/action-button';
 // 🪑⚙ Tables, chairs, the room box and the wall rule come from the ONE seat-plan engine the supplier's Spaces uses too
 // (DECISION_LOG 2026-11-20, "ONE SEAT-PLAN ENGINE FOR THE COUPLE AND THE SUPPLIER").
 import {
+  CHAIR_BOX_M,
   CHAIR_M,
   CHAIR_PX,
   TABLE_TYPE_CATALOG,
@@ -277,8 +278,6 @@ export function ShapeGlyph({
   }
 }
 
-/** The chair's drawn box, in metres: the seat and its back fit inside it, centred on the chair's spot. */
-const CHAIR_BOX_M = 0.56;
 
 /**
  * 🪑 ONE CHAIR, SEEN FROM ABOVE (the 2 Dec 2026 drawing): the seat (`CHAIR_M`, 0.42 × 0.38 m, 0.09 m corners) and its

@@ -121,6 +121,7 @@ const ANCHORS: Record<string, RegExp> = {
   receipts: eqUid('user_id'),
   account_deletion_requests: eqUid('user_id'),
   chat_thread_reads: eqUid('user_id'),
+  event_leave_notes: eqUid('user_id'),
   comp_grants: eqUid('user_id'), // the comp's recipient — never `granted_by`, the admin
   couple_event_type_notify_signups: eqUid('user_id'),
   couple_wedding_type_notify_signups: eqUid('user_id'),

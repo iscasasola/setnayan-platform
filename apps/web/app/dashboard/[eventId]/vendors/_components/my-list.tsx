@@ -19,19 +19,20 @@
  * category moves it, with Undo. Ask is the shipped `contactShortlistVendor` (→ `startServiceInquiry`), one chat each,
  * never a duplicate (the thread's own UNIQUE(event, shop)).
  */
-import { useState, useTransition, type ReactNode } from 'react';
+import { useEffect, useState, useTransition, type ReactNode } from 'react';
 import Link from 'next/link';
-import { ChevronRight, Clock, Layers, List, Lock, Send, Star, Store } from 'lucide-react';
+import { ChevronRight, Clock, Columns2, List, Lock, Send, Star, Store } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { Fold } from '@/app/_components/fold';
 import { INVITE_STATUS_UNREAD_LINE } from '@/lib/supplier-invite-status';
 import { cardUnread, unreadBadgeAria, unreadBadgeLabel, type BenchUnread } from '@/lib/bench-unread';
 import { EmptyState } from '@/app/_components/states/empty-state';
 import { PeekToast } from '@/app/_components/toast/peek-toast';
-import { formatPhp } from '@/lib/php';
 import { countNoun, formatCount } from '@/lib/format-number';
 import { goToBuildTab } from '@/lib/budget-build';
 import { SUPPLIERS_MODE_TAB } from '@/lib/suppliers-shell';
+import { categoryCanCompare, type CompareFacts } from '@/lib/category-compare';
+import { CategoryCompare } from './category-compare';
 import {
   askWords,
   bookedRowWords,
@@ -40,6 +41,7 @@ import {
   notAskedWords,
   type ListRow,
   type MyListView,
+  setStripTotalOf,
 } from '@/lib/my-list';
 import { removeBuildPick, setBuildPick } from '../build-pick-actions';
 import { contactShortlistVendor } from '../_actions/contact-shortlist-vendor';
@@ -62,9 +64,9 @@ export type SetStrip = {
   booked: number;
   knownPhp: number;
   unpriced: number;
-  /** `events_host.estimated_budget_centavos` in pesos; null = none set. */
-  budgetPhp: number | null;
-  /** The total includes a pick that is not a quote yet → "estimate". */
+  /** `events_host.estimated_budget_centavos` in pesos; null = none set; 'unread' = the read failed ("Couldn't read"). */
+  budgetPhp: number | null | 'unread';
+  /** The total includes a ★ not booked yet (at its quote or "from") → "estimate". */
   estimate: boolean;
 };
 
@@ -75,6 +77,10 @@ export function MyList({
   bookedSlot = null,
   topSlot = null,
   endSlot = null,
+  setsSlot = null,
+  compareFacts = {},
+  compareDateLabel = null,
+  compareAtFirst = null,
   unread = null,
 }: {
   eventId: string;
@@ -86,6 +92,14 @@ export function MyList({
   topSlot?: ReactNode;
   /** Under the list (the AI shortlist offer). */
   endSlot?: ReactNode;
+  /** Sets ▾ (S11 · S12, `SetsControl`) — the page mounts it where the saved sets are read; absent = no button. */
+  setsSlot?: ReactNode;
+  /** S8 · what Compare in a category reads per supplier (`lib/category-compare.ts`), read by the page. */
+  compareFacts?: Readonly<Record<string, CompareFacts>>;
+  /** "Jun 12" — Compare's date row; null when there is no committed day. */
+  compareDateLabel?: string | null;
+  /** `?compare=<category>` — the service card's "Compare with N others" door (S6) lands with that comparison open. */
+  compareAtFirst?: string | null;
   /** Unread messages per chat (`benchUnreadFrom` — pairs, rebuilt here). Unmeasured → no count at all, never a 0. */
   unread?: { pairs: readonly (readonly [string, number])[]; measured: boolean } | null;
 }) {
@@ -97,6 +111,16 @@ export function MyList({
   const [bookedSeen, setBookedSeen] = useState(false);
   const [toast, setToast] = useState<{ tone: 'ok' | 'bad'; words: string; undo?: () => void; retry?: () => void } | null>(null);
   const [, startTransition] = useTransition();
+  // S8: the category open in Compare, by its tile.
+  const [comparing, setComparing] = useState<string | null>(() =>
+    compareAtFirst && categoryCanCompare(view.groups.find((g) => g.tile === compareAtFirst)?.rows ?? []) ? compareAtFirst : null,
+  );
+  const total = setStripTotalOf({ knownPhp: strip.knownPhp, unpriced: strip.unpriced, budgetPhp: strip.budgetPhp, hasCandidates: strip.estimate });
+  // The clock the reply-time rule is asked with — taken once, when Compare first opens.
+  const [nowMs, setNowMs] = useState(0);
+  useEffect(() => {
+    if (comparing) setNowMs(Date.now());
+  }, [comparing]);
 
   const starredNow = (r: ListRow) => stars[r.vendorId] ?? r.starred;
 
@@ -174,7 +198,7 @@ export function MyList({
           <Star className="h-4 w-4 shrink-0 fill-current text-terracotta" strokeWidth={2} aria-hidden />
           <h2 className="text-sn-base font-semibold text-ink">Your set</h2>
           <span className="flex-1" aria-hidden />
-          <ActionButton tone="neutral" icon={Layers} label="Sets" data-set-sets="" onClick={() => goToBuildTab('compare')} />
+          {setsSlot}
         </div>
         {view.hasSet ? (
           <>
@@ -182,14 +206,12 @@ export function MyList({
               {formatCount(strip.filled)} of {countNoun(strip.total, 'category', 'categories')} · {formatCount(strip.booked)} booked
             </p>
             <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sn-base text-ink" data-set-total="">
-              <span>
-                {/* Nothing priced yet is said, never ₱0 (`tallyHasMoney`). */}
-                {strip.knownPhp > 0
-                  ? `${formatPhp(strip.knownPhp)}${strip.budgetPhp != null ? ` of your ${formatPhp(strip.budgetPhp)} budget` : ' · no budget set'}`
-                  : `${LIST_WORDS.noPrices}${strip.budgetPhp != null ? ` · your budget ${formatPhp(strip.budgetPhp)}` : ''}`}
-              </span>
-              {strip.estimate || strip.unpriced > 0 ? (
-                <span className="rounded-full bg-ink/[0.06] px-2 text-sn-xs text-ink/70">estimate</span>
+              {/* `setStripTotalOf`: nothing priced is said, never ₱0; a failed budget read says "Couldn't read". */}
+              <span className="tabular-nums">{total.words}</span>
+              {total.estimate ? (
+                <span className="rounded-full bg-ink/[0.06] px-2 text-sn-xs text-ink/70" data-set-estimate="">
+                  {LIST_WORDS.estimate}
+                </span>
               ) : null}
             </p>
           </>
@@ -200,9 +222,22 @@ export function MyList({
 
       {view.groups.map((g) => (
         <section key={g.tile} className="sn-frame sn-frame-flush" aria-label={g.label} data-list-group={g.tile}>
-          <h3 className="flex items-baseline gap-2 px-4 pb-1 pt-3 text-sn-base font-semibold text-ink">
-            {g.label} <span className="text-sn-sm font-normal text-ink/60">{formatCount(g.rows.length)}</span>
-          </h3>
+          <div className="flex items-center gap-2 px-4 pb-1 pt-3">
+            <h3 className="flex min-w-0 flex-1 items-baseline gap-2 text-sn-base font-semibold text-ink">
+              {g.label} <span className="text-sn-sm font-normal text-ink/60">{formatCount(g.rows.length)}</span>
+            </h3>
+            {categoryCanCompare(g.rows) ? (
+              <ActionButton
+                tone="neutral"
+                quiet
+                icon={Columns2}
+                label="Compare"
+                name={`Compare your ${g.label} suppliers side by side`}
+                data-list-compare={g.tile}
+                onClick={() => setComparing(g.tile)}
+              />
+            ) : null}
+          </div>
           <ul>
             {g.rows.map((r) => {
               const on = starredNow(r);
@@ -305,6 +340,21 @@ export function MyList({
         </div>
       ) : null}
 
+      {(() => {
+        const g = comparing ? view.groups.find((x) => x.tile === comparing) : undefined;
+        return g && categoryCanCompare(g.rows) ? (
+          <CategoryCompare
+            label={g.label}
+            rows={g.rows}
+            facts={compareFacts}
+            dateLabel={compareDateLabel}
+            nowMs={nowMs}
+            starredNow={starredNow}
+            onStar={(r) => pressStar(r, g.rows)}
+            onClose={() => setComparing(null)}
+          />
+        ) : null;
+      })()}
       {toast ? (
         <PeekToast
           tone={toast.tone}

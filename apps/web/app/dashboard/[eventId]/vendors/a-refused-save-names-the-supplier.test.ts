@@ -38,7 +38,7 @@ function slice(code: string, from: string, to: string): string {
   assert.ok(j > -1, `end anchor moved: ${to}`);
   return code.slice(i, j);
 }
-const ADD = slice(GRID, 'const add = (item: FindGridItem) => {', 'const categoryOptions = ');
+const ADD = slice(GRID, 'const add = (item: FindGridItem) => {', 'const tileLabel = ');
 
 test('the words name who was not saved', () => {
   assert.equal(inlineMoreSaveFailed('Kusina ni Lola'), 'Kusina ni Lola could not be saved. Nothing was added.');

@@ -31,7 +31,6 @@ import {
   DEFAULT_DAY_POSTER,
   DEFAULT_DAY_POSTER_SHOW,
   DEFAULT_DAY_POSTER_TEMPLATE,
-  dayPosterFullQuality,
   dayPosterHash,
   dayPosterLock,
   dayPosterNotReady,
@@ -44,6 +43,7 @@ import {
   type DayPosterStyle,
   type DayPosterTemplateKey,
 } from './day-poster';
+import { dayPosterFullQuality } from './day-poster-full-quality';
 import { flatDayPosterPdf } from './day-poster-file';
 
 const WEB = join(__dirname, '..');

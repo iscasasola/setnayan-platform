@@ -181,6 +181,9 @@ import type { CardRecordRating } from '@/app/_components/card-record-section';
 import { cardRecordEnabled } from '@/lib/card-record-flag';
 import { readShopWork } from '@/lib/card-portfolio-albums.server';
 import { startRead } from '@/lib/start-read';
+import { readCardInList } from '@/lib/card-in-list.server';
+import { cardInListViewOf } from '@/lib/card-in-list';
+import type { ComponentProps } from 'react';
 import { readThisMonthNotBookable } from '@/lib/check-a-date.server';
 import { sideCardPrice, sideCardVerifiedLine } from '@/lib/shop-side-card';
 import { ShopSideCard } from './_components/shop-side-card';
@@ -2169,6 +2172,12 @@ export async function renderVendorBySlug({
     arrivalEventId = chosen?.event_id ?? null;
     coupleEventDate = chosen?.event_date ?? events[0]?.event_date ?? null;
   }
+  /* 🛍 S6 (drawing suppliers_simplest_2026-12-02, 3 Dec 2026) · where this shop stands on the couple's list — read
+     through THEIR session, for the event just checked as their own. Started here, awaited where the cards are built. */
+  const cardInListEventId = user && coupleEventId && !viewerOwnsShop && !isDemoVendor ? coupleEventId : null;
+  const cardInListP = cardInListEventId
+    ? startRead(readCardInList(supabase, { eventId: cardInListEventId, vendorProfileId: vendor.vendor_profile_id, nowMs: Date.now() }))
+    : null;
 
   // Past-events gallery (owner 2026-07-18) — SAFE LAYER: the vendor's completed
   // events, venue-aware. When the viewer is a couple, read their venue and sort
@@ -2675,6 +2684,10 @@ export async function renderVendorBySlug({
   // gathers the same cards by their service for the Portfolio's "Photos by service" row.
   const serviceCardBadges = await cardBadgesP;
   const servicesProps: ServicesPricingProps = {
+    inList:
+      cardInListP && cardInListEventId
+        ? { view: cardInListViewOf(await cardInListP), eventId: cardInListEventId, vendorProfileId: vendor.vendor_profile_id }
+        : null,
     cardBadges: serviceCardBadges,
     badgesNow: Date.now(),
             /* 📈 Each grown-card open counts for "Which card sells" — never on a demo shop or the team's own preview
@@ -4229,6 +4242,8 @@ function TopBarLogo({ logoUrl, name, frame }: { logoUrl: string | null; name: st
 }
 
 type ServicesPricingProps = {
+  /** 🛍 S6 · the couple's list state for this shop (`readCardInList`); null → not a couple with an event here. */
+  inList?: ComponentProps<typeof ServicesGallery>['inList'];
   /** 🗂 v16 S4: the verified page shows the quote in the desktop side card, so its tray is for phones. */
   quoteInSideCard?: boolean;
   /** ⚠ v16 S6: the shop is not verified yet — each card wears the "Not verified" stamp and the section its note. */
@@ -4486,6 +4501,7 @@ function ServicesPricingSection(props: ServicesPricingProps) {
         shopName={businessName}
         countOpensFor={countOpensFor}
         ownerCheckFor={ownerCheckFor}
+        inList={props.inList ?? null}
         quote={quote}
         notVerified={notVerified}
         renewing={props.renewing === true}

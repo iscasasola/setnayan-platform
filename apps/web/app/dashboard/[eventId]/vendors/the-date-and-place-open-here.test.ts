@@ -22,10 +22,11 @@ test('the line opens the sheets here — no link away to Event Details', () => {
   assert.doesNotMatch(line, /recordFieldHref|<Link\b/, 'the values are not links out any more');
   assert.match(factLine, /data-fact="date"[\s\S]*?data-fact="place"/);
   assert.match(factLine, /aria-haspopup="dialog"/);
-  const build = code('vendors', '_components', 'build-body.tsx');
-  const fit = build.slice(build.indexOf('function FitLine'));
-  assert.match(fit, /openSuppliersFactSheet\('date', hasDay\)/, "Build's Help me choose opens the same sheet");
-  assert.doesNotMatch(fit.slice(0, 2000), /recordFieldHref/);
+  // Build's Help me choose left with the Build tab (3 Dec 2026); S8 Compare in a category carries it now.
+  const cmp = code('vendors', '_components', 'category-compare.tsx');
+  assert.match(cmp, /const hasDay = dateLabel != null;/);
+  assert.match(cmp, /openSuppliersFactSheet\('date', hasDay\)/, "Compare's Help me choose opens the same sheet");
+  assert.doesNotMatch(cmp, /recordFieldHref/);
 });
 
 test('the sheets load when opened — the page’s first paint carries only the line', () => {

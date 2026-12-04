@@ -3,7 +3,7 @@
  * page (owner 2026-10-07; corpus `SUPPLIERS_HANDOFF_2026-10-07_fable.md` PR1;
  * prototype `prototypes/suppliers_page_2026-10-07_fable.html`).
  *
- * The screen has the Maker's shape: one switch — Find · My list (3 Dec 2026; Builds from ⚙) —
+ * The screen has the Maker's shape: one switch — Find · My list (3 Dec 2026; Builds retired into My list's Sets) —
  * over ONE body that swaps. Everything here can be decided without a
  * DOM, so it is unit-tested (`suppliers-shell.test.ts`) and the shell
  * (`services-takeover.tsx`), the page and the tests cannot disagree.
@@ -26,10 +26,10 @@ import { ringBuildCount } from './explore-in-plan';
  * the couple sees Find first (browse = the shop) and My list (the cart). One switch, two words. It retires the
  * 1 Dec face (Book was the face) — the booked suppliers are the Booked row at the end of My list.
  *
- * `build` is NOT on the switch: it stays reachable from ⚙ "Plan and compare builds" until the Sets PR moves its parts
- * into My list (the drawing's S11 · S12). It is drawn with the ‹ Suppliers way back, as it shipped.
+ * There is no third body: the Build tab left with the Sets PR (drawing S11 · S12). Its saved builds are My list's
+ * sets (Sets ▾ on the set strip), and every old Build address lands on My list.
  */
-export const SUPPLIERS_MODES = ['find', 'list', 'build'] as const;
+export const SUPPLIERS_MODES = ['find', 'list'] as const;
 export type SuppliersMode = (typeof SUPPLIERS_MODES)[number];
 
 /** The two views on the switch, in order (drawing S1: `Find | My list`). */
@@ -39,25 +39,29 @@ export const SUPPLIERS_SWITCH: readonly SuppliersMode[] = ['find', 'list'];
 export const SUPPLIERS_MODE_LABEL: Record<SuppliersMode, string> = {
   find: 'Find',
   list: 'My list',
-  build: 'Builds',
 };
 
 /**
  * Each mode's own bus key — what a press on its segment dispatches over `goToBuildTab`, and what `?tab=` mirrors.
  * The KEYS stay the shipped ones so every old address keeps landing: `shortlist` is Find, `budget` (the booked
- * suppliers and their payments) is My list, where the Booked row now lives; `build` and `compare` open Builds.
+ * suppliers and their payments) is My list, where the Booked row now lives; `build` and `compare` open My list too.
  */
 export const SUPPLIERS_MODE_TAB: Record<SuppliersMode, BudgetBuildTab> = {
   find: 'shortlist',
   list: 'budget',
-  build: 'build',
 };
 
 /** Which body holds a section — every bus key and every `?tab=` resolves here. */
 export function suppliersModeOfTab(tab: BudgetBuildTab): SuppliersMode {
-  if (tab === 'build' || tab === 'compare') return 'build';
-  if (tab === 'budget') return 'list';
+  // The Build tab is gone (drawing S11/S12, 3 Dec 2026): its saved builds are My list's sets, so its old
+  // addresses land there — `?tab=compare` also opens Compare sets (`setsOpenOfTab`).
+  if (tab === 'budget' || tab === 'build' || tab === 'compare') return 'list';
   return 'find';
+}
+
+/** What Sets ▾ opens on arrival: `?tab=compare` (the old "Compare builds" door) opens Compare sets. */
+export function setsOpenOfTab(tab: string | null | undefined): 'compare' | null {
+  return tab === 'compare' ? 'compare' : null;
 }
 
 /** A tab that IS its mode opens the body at its top; any other is scrolled to. */
@@ -89,16 +93,24 @@ const LOCKED = new Set<string>(LOCKED_VENDOR_STATUSES);
 const isLocked = (p: { raw_status?: string | null }) => Boolean(p.raw_status && LOCKED.has(p.raw_status));
 
 /**
- * "Build 2/5" and the build's total, from the SAME plan model `BuildLocked`
- * draws its rows from — booked = a pick in a locked status; in the build = a
- * `buildPickVendorIds` entry that is not booked yet (the two lists
- * `build-locked.tsx` calls `lockedRows` and `toLockRows`).
+ * The set strip's "N of M categories" and the set's total, from the plan model —
+ * booked = a pick in a locked status; in the set = a `buildPickVendorIds` (★)
+ * entry that is not booked yet.
  *
  * 🔑 ONE SUM. The money goes through `teamMoney` — the function behind the
  * Build body's own tiles — so the peek and the tiles cannot disagree, and a
  * supplier with no recorded price is COUNTED (`unpriced`), never added as ₱0.
  */
-export function buildTally(children: ReadonlyArray<TallyChild>, lockedCentavos: number): BuildTally {
+export function buildTally(
+  children: ReadonlyArray<TallyChild>,
+  lockedCentavos: number,
+  /**
+   * 🛒 THE SET STRIP'S PRICE (drawing `suppliers_simplest_2026-12-02` S7): a ★ not booked yet counts at their QUOTE if
+   * one is in, else their card's "from" price — the page's own reads (`quoteOf` · `starting_price_php`). A supplier in
+   * neither keeps the price on their row (`rolled_cost_php`, e.g. one the couple typed). Absent → the rolled cost.
+   */
+  candidatePhpOf?: Readonly<Record<string, number>>,
+): BuildTally {
   let filled = 0;
   let total = 0;
   let lockedUnpriced = 0;
@@ -111,7 +123,7 @@ export function buildTally(children: ReadonlyArray<TallyChild>, lockedCentavos: 
     const toBook = c.buildPickVendorIds
       .map((vid) => c.picks.find((p) => p.vendor_id === vid))
       .filter((p): p is TallyChild['picks'][number] => p != null && !isLocked(p));
-    for (const p of toBook) candidateCostsPhp.push(p.rolled_cost_php);
+    for (const p of toBook) candidateCostsPhp.push(candidatePhpOf?.[p.vendor_id] ?? p.rolled_cost_php);
     if (locked.length > 0 || toBook.length > 0) filled += 1;
   }
   const money = teamMoney({ lockedCentavos, lockedUnpricedCount: lockedUnpriced, candidateCostsPhp, budgetPhp: null });
@@ -139,6 +151,8 @@ export type LiveTallyBase = {
   drawnIn: readonly string[];
   /** 🛒 The picks already asked to book and not answered — they left the cart for Book (`cartCount`). */
   askedVendorIds?: readonly string[];
+  /** The set strip's price for a ★ not booked yet — quote, else "from" (`buildTally`'s third argument). */
+  candidatePhpOf?: Readonly<Record<string, number>>;
 };
 
 export function liveBuildTally(base: LiveTallyBase, builtNow: (vendorId: string, groupId: string, drawn: boolean) => boolean): BuildTally {
@@ -148,7 +162,7 @@ export function liveBuildTally(base: LiveTallyBase, builtNow: (vendorId: string,
     for (const p of c.picks) groupOf.set(p.vendor_id, c.groupId);
     return { ...c, buildPickVendorIds: c.picks.map((p) => p.vendor_id).filter((v) => builtNow(v, c.groupId, drawn.has(v))) };
   });
-  const money = buildTally(children, base.lockedCentavos);
+  const money = buildTally(children, base.lockedCentavos, base.candidatePhpOf);
   if (!base.ring) return money;
   const drawnIn = new Set(base.drawnIn);
   const isIn = (v: string) => {

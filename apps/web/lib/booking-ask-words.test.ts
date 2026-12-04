@@ -28,8 +28,10 @@ const CARD = src('app/vendor-dashboard/clients/[eventId]/page.tsx');
 const THREAD_FORMS = src('app/_components/lock-answer-forms.tsx');
 const DECLINE_FIELDS = src('app/_components/decline-reason-fields.tsx');
 const BUILD_LIB = src('lib/suppliers-build.ts');
-const BUILD_BODY = src('app/dashboard/[eventId]/vendors/_components/build-body.tsx');
-const BOOK = src('app/dashboard/[eventId]/vendors/_components/book-this-build.tsx');
+// The Build body and "Book this build" left with the Build tab (PR 2, 3 Dec 2026); My list is where the couple reads
+// a supplier's standing now, so it joins the no-hand-typed-copy scan.
+const MY_LIST = src('lib/my-list.ts');
+const MY_LIST_VIEW = src('app/dashboard/[eventId]/vendors/_components/my-list.tsx');
 const SHEET_LIB = src('lib/supplier-sheet.ts');
 
 const count = (s: string, re: RegExp) => (s.match(re) ?? []).length;
@@ -102,8 +104,8 @@ test('THE COUPLE\'S SIDE, executed: the Build line and the Find sheet read the s
 test('NO HAND-TYPED COPY: "Asked to book" is spelled once, in lib/booking-ask-words.ts', () => {
   for (const [name, text] of [
     ['suppliers-build.ts', BUILD_LIB],
-    ['build-body.tsx', BUILD_BODY],
-    ['book-this-build.tsx', BOOK],
+    ['my-list.ts', MY_LIST],
+    ['my-list.tsx', MY_LIST_VIEW],
     ['supplier-sheet.ts', SHEET_LIB],
     ['booking-ask-panel.tsx', PANEL],
     ['clients/[eventId]/page.tsx', CARD],
@@ -112,7 +114,6 @@ test('NO HAND-TYPED COPY: "Asked to book" is spelled once, in lib/booking-ask-wo
     assert.equal(count(text, /They said no to this booking|did not answer in time|They want to book you/g), 0, `${name} kept an old sentence`);
   }
   assert.match(BUILD_LIB, /export const PICK_ASKED_NOTE = askLine\('requested', 'couple'\);/);
-  assert.match(BOOK, /asked: askLine\('requested', 'couple'\),/);
   assert.match(PANEL, /\{askLine\('requested', 'supplier'\)\}/);
 });
 
@@ -154,10 +155,7 @@ test('THE LOOK (2026-10-12 #1, #3): the yes is a terracotta main at 44 px — on
     assert.match(text, /<AskSubmit tone="brand" main icon=\{<Check [^}]*\} \/>\} label="Agree to this booking"/, `${name}: Agree is not the brand main`);
     assert.equal(count(text, /--sn-success|h-9\b/g), 0, `${name}: the green 36 px button came back`);
   }
-  for (const [name, text] of [
-    ['build-body.tsx', BUILD_BODY],
-    ['book-this-build.tsx', BOOK],
-  ] as const) {
+  for (const [name, text] of [['my-list.tsx', MY_LIST_VIEW]] as const) {
     assert.equal(count(text, /tone="(ok|info|warn|neutral|danger)"\s+main\b/g), 0, `${name}: a main button is not terracotta`);
   }
 });

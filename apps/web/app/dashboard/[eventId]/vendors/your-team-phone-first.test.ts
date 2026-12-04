@@ -58,7 +58,7 @@ function takeoverBody(): string {
 }
 
 /** One body's markup — from its `data-suppliers-body` to the next body (or the cart). */
-function bodyOf(mode: 'find' | 'list' | 'build'): string {
+function bodyOf(mode: 'find' | 'list'): string {
   const body = takeoverBody();
   const start = body.indexOf(`data-suppliers-body="${mode}"`);
   assert.notEqual(start, -1, `the ${mode} body is gone`);
@@ -68,38 +68,36 @@ function bodyOf(mode: 'find' | 'list' | 'build'): string {
 
 /* ── (a) the line, the control, one body ─────────────────────────────────── */
 
-test('(a) the order: the date · place line, the ONE pinned row (Find | My list, or ‹ Suppliers inside Builds), then the bodies', () => {
+test('(a) the order: the date · place line, the ONE pinned row (Find | My list), then the two bodies', () => {
   // 🛒 3 Dec 2026 (owner, DECISION_LOG 2026-12-03 "OWNER APPROVED", drawing `suppliers_simplest_2026-12-02` S1).
+  // PR 2: the Build body left — "Builds" are Sets now, a sheet inside My list (S11) — so the ‹ Suppliers way back left too.
   const body = takeoverBody();
   const stick = body.indexOf('data-suppliers-stick=""');
   const facts = body.indexOf('{factsSlot}');
   const seg = body.indexOf('<PillSelector', stick);
-  const back = body.indexOf('data-sup-back', stick);
   const find = body.indexOf('data-suppliers-body="find"');
   const list = body.indexOf('data-suppliers-body="list"');
-  const build = body.indexOf('data-suppliers-body="build"');
-  for (const [name, at] of Object.entries({ stick, facts, seg, back, find, list, build })) {
+  for (const [name, at] of Object.entries({ stick, facts, seg, find, list })) {
     assert.ok(at > -1, `the ${name} piece is gone`);
   }
+  assert.equal(body.indexOf('data-suppliers-body="build"'), -1, 'a third body is back');
   // 📌 2026-10-27: the date · place line sits ABOVE the control, OUTSIDE the pinned block — only the control pins.
-  assert.ok(facts < stick && stick < seg && seg < back, 'the date · place line sits ABOVE the switch, outside the pinned block');
-  assert.ok(back < find && find < list && list < build, 'the bodies follow the row, in the order Find · My list · Builds');
-  // ONE navigator per row: the switch, or (inside Builds) the way back — never a dropdown, steps or a segmented twin.
+  assert.ok(facts < stick && stick < seg, 'the date · place line sits ABOVE the switch, outside the pinned block');
+  assert.ok(seg < find && find < list, 'the bodies follow the row, in the order Find · My list');
+  // ONE navigator on the row: the switch — never a dropdown, steps, a way back or a segmented twin.
   assert.equal((body.match(/<ISegmented\b|<ISeg\b/g) ?? []).length, 0, 'a segmented row is back');
   const row = body.slice(stick, body.indexOf('{/* ── ONE BODY', stick));
-  assert.equal((row.match(/<PickMenu\b|data-sup-steps=""/g) ?? []).length, 0, 'a second navigator');
+  assert.equal((row.match(/<PickMenu\b|data-sup-steps=""|data-sup-back=""/g) ?? []).length, 0, 'a second navigator');
   assert.equal((row.match(/<PillSelector\b/g) ?? []).length, 1, 'not ONE switch');
-  assert.equal((row.match(/data-sup-back=""/g) ?? []).length, 1, 'not ONE way back');
   // One h1, at every width (walkthrough 5 § 2d) — no Jump bar, no desktop-only name row.
   assert.match(body, /<PageMasthead title="Suppliers" shown \/>/, 'the Suppliers title is not drawn');
   assert.doesNotMatch(body, /<p aria-hidden[^>]*>\s*Suppliers\s*<\/p>/, 'a second, desktop-only name row is back');
   assert.doesNotMatch(body, /Jump to|<select\b/);
 });
 
-test('(a) every shipped section has ONE home — Find, My list or Builds', () => {
+test('(a) every shipped section has ONE home — Find or My list (the saved builds are Sets, inside My list)', () => {
   const find = bodyOf('find');
   const list = bodyOf('list');
-  const build = bodyOf('build');
   // Find: the service-card grid (`find-grid.tsx`). No "Find a supplier" door on it (`one-door-to-find.test.ts`).
   assert.equal((takeoverBody().match(/label="Find a supplier"/g) ?? []).length, 0, 'a "Find a supplier" button is back on the Find body');
   assert.match(find, /\{findSlot \?\?/);
@@ -107,37 +105,32 @@ test('(a) every shipped section has ONE home — Find, My list or Builds', () =>
   // My list: the cart; the booked suppliers are its Booked row (`my-list.tsx`), so `?tab=budget` lands here.
   assert.match(list, /\{listSlot \?\?/);
   assert.match(list, /id=\{sectionId\('budget'\)\}/, 'My list lost #svc-budget — the booked doorways land nowhere');
-  // Builds: the picks, then the saved builds.
-  assert.ok(build.indexOf('tab="build"') > -1 && build.indexOf('tab="build"') < build.indexOf('tab="compare"'));
-  assert.match(build, /\{buildSlot \?\?/);
-  assert.match(build, /\{compareSlot \?\?/);
+  // The saved builds: Sets ▾ on My list's set strip (`setsSlot`), handed in by the page — never a body of their own.
+  assert.match(PAGE, /setsSlot=\{\s*buildView \? \(?\s*<SetsControl\b/, 'Sets ▾ is not on My list');
+  assert.doesNotMatch(takeoverBody(), /buildSlot|compareSlot/, 'a Build or Compare body is back');
   // …and each is mounted ONCE on the whole screen (no display-toggled twin).
   const body = takeoverBody();
-  for (const slot of ['findSlot ??', 'listSlot ??', 'buildSlot ??', 'compareSlot ??']) {
+  for (const slot of ['findSlot ??', 'listSlot ??']) {
     assert.equal(body.split(slot).length - 1, 1, `${slot} is mounted more than once`);
   }
   for (const tab of ['shortlist', 'budget']) {
     assert.equal(body.split(`id={sectionId('${tab}')}`).length - 1, 1, `#svc-${tab} would be a duplicate id`);
   }
-  for (const tab of ['build', 'compare']) {
-    assert.equal(body.split(`<ServiceSection tab="${tab}"`).length - 1, 1, `#svc-${tab} would be a duplicate id`);
-  }
 });
 
-test('(a) the row’s way back drives the shipped bus, and the bus drives the control', () => {
+test('(a) the switch drives the shipped bus, and the bus drives the control', () => {
   const body = takeoverBody();
-  // A press dispatches the view's own tab key on the SHIPPED bus — no second channel (3 Dec 2026: the switch, and
-  // ‹ Suppliers inside Builds back to My list).
+  // A press dispatches the view's own tab key on the SHIPPED bus — no second channel.
   assert.match(body, /onPick=\{\(m\) => goToSection\(SUPPLIERS_MODE_TAB\[m\]\)\}/);
-  assert.match(body, /goToBuildTab\(SUPPLIERS_MODE_TAB\.list\)/);
-  // The listener is unchanged for every caller, and resolves a key to its body.
+  // The listener is unchanged for every caller, and resolves a key to its body (`?tab=build|compare` → My list).
   assert.match(body, /window\.addEventListener\(BB_TAB_EVENT, onTab\)/);
   const goTo = body.slice(body.indexOf('const goToSection'), body.indexOf('}, []);', body.indexOf('const goToSection')));
   assert.match(goTo, /const nextMode = suppliersModeOfTab\(next\);/);
   assert.match(goTo, /url\.searchParams\.set\('tab', next\)/, '?tab= is no longer mirrored');
   // A body opens at its top; only a section INSIDE a body is scrolled to.
-  assert.match(goTo, /if \(isModeTab\(next\)\) \{\s*window\.scrollTo\(\{ top: 0 \}\);/);
-  assert.match(goTo, /document\.getElementById\(sectionId\(next\)\)\?\.scrollIntoView\(/);
+  // (A section that is not on the page — `?tab=compare` now opens a sheet — lands at the top, never nowhere.)
+  assert.match(goTo, /const section = isModeTab\(next\) \? null : document\.getElementById\(sectionId\(next\)\);\s*if \(!section\) \{\s*window\.scrollTo\(\{ top: 0 \}\);/);
+  assert.match(goTo, /section\.scrollIntoView\(/);
   // The page hands the first body in with the request, so the first paint is already it.
   assert.match(PAGE, /initialTab=\{initialTab\}/);
   assert.match(body, /const firstMode = suppliersModeOfTab\(initialTab\);/);
@@ -165,7 +158,7 @@ test('(a) the date · place line: the page’s own facts, each opening its sheet
   // Date and place appear ONCE in the shell — the line.
   assert.equal(takeoverBody().split('{factsSlot}').length - 1, 1);
   // The words come from the one pure module, from facts the page already read (the drafted date is planned on).
-  const facts = PAGE.slice(PAGE.indexOf('const shellFacts'), PAGE.indexOf('const buildSlot'));
+  const facts = PAGE.slice(PAGE.indexOf('const shellFacts'), PAGE.indexOf('const buildDayLabel'));
   assert.ok(facts.length > 0, 'shellFacts moved — re-anchor');
   // 📅 2026-11-13: the same event date, with its own last day and options (`event_dates_edit_2026-11-13`).
   assert.match(facts, /suppliersDateFact\(planDate, planPrecision, \{\s*endDate: ev\.event_end_date/);
@@ -255,7 +248,7 @@ test('(c) the page reads the team MEASURED and stops on a refusal with "Couldn�
 });
 
 test('(c) a refused EVENT read says so on the line — never "Pick your date"', () => {
-  const facts = PAGE.slice(PAGE.indexOf('const shellFacts'), PAGE.indexOf('const buildSlot'));
+  const facts = PAGE.slice(PAGE.indexOf('const shellFacts'), PAGE.indexOf('const buildDayLabel'));
   assert.match(facts, /if \(eventCtx\.error \|\| !ev\) return null;/, 'a refused read would be drawn as an unset date');
   const unreadable = LINE.slice(LINE.indexOf('if (!facts)'), LINE.indexOf('const { date, place } = facts;'));
   assert.match(unreadable, /Couldn’t load your date and place\./);

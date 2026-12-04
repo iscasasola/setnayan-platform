@@ -29,7 +29,7 @@ test('the floating team chip component is gone', () => {
 });
 
 test('nothing on the supplier page mounts it again', () => {
-  for (const rel of ['_components/build-locked.tsx', '_components/services-takeover.tsx', 'page.tsx']) {
+  for (const rel of ['_components/my-list.tsx', '_components/services-takeover.tsx', 'page.tsx']) {
     const src = stripComments(readFileSync(resolve(WEB, VENDORS, rel), 'utf8'));
     assert.doesNotMatch(src, /TeamSummaryChip|team-summary-chip/, `${rel} brought the floating chip back`);
   }

@@ -224,13 +224,14 @@ const read = (rel: string) => stripComments(readFileSync(join(WEB, rel), 'utf8')
 // Owner 3 Dec: retire the old bench — the bench card (`bench-vendor-actions.tsx`) and its build slot are gone; My list
 // draws no build slot (Build is its own screen), so that wiring test is retired.
 
-test('🔑 the Picks column never offers "Lock to confirm" for a blocked pick', () => {
-  const src = read('app/dashboard/[eventId]/vendors/_components/build-locked.tsx');
-  const blocked = src.slice(src.indexOf('blockedRows.map('));
-  const blockedBody = blocked.slice(0, blocked.indexOf('))}') + 3);
-  assert.ok(blockedBody.length > 50, 'the blocked list is gone');
-  assert.doesNotMatch(blockedBody, /AccordionLockButton/, 'a blocked pick got a Lock button');
-  assert.match(src, /readyRows\.map\(/, 'the ready list no longer excludes blocked picks');
+test('🔑 no Suppliers list offers "Lock to confirm" at all — so never for a blocked pick', () => {
+  // The Picks column (`build-locked.tsx`) left with the Build tab, 3 Dec 2026 (PR 2). The rule it held — a supplier
+  // taken on the date is never offered a Lock — now holds by absence: My list, Sets and Compare draw no Lock door
+  // (booking is the chat's), and My list says "taken" instead (below).
+  for (const rel of ['my-list.tsx', 'sets-sheet.tsx', 'category-compare.tsx']) {
+    const src = read(`app/dashboard/[eventId]/vendors/_components/${rel}`);
+    assert.doesNotMatch(src, /AccordionLockButton|Lock to confirm/, `${rel} offers a Lock`);
+  }
 });
 
 test('🔑 My list says taken with the SAME predicate the card resolves with', () => {

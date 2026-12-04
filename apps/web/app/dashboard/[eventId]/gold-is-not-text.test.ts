@@ -115,13 +115,15 @@ const BILL: ReadonlyArray<readonly [string, number]> = [
   ['vendors/[vendorId]/workspace/_components/vendor-proposals-card.tsx', 1],
   ['vendors/[vendorId]/workspace/_components/working-folder-notes.tsx', 1],
   ['vendors/[vendorId]/workspace/page.tsx', 5],
-  ['vendors/_components/build-compare.tsx', 2],
-  ['vendors/_components/build-locked.tsx', 1],
   ['vendors/_components/merkado-guard-banner.tsx', 1],
   ['vendors/_components/quote-fill.tsx', 1],
   // My list's ★ (owner 3 Dec 2026, drawing S7): the set strip's star and the row's pressed ★ — ICONS (aria-hidden),
   // the non-text 3:1 bar. The waiting words beside them are terracotta-700.
   ['vendors/_components/my-list.tsx', 2],
+  // Sets ▾ (S11): the open set's filled ★ — an ICON (aria-hidden), the non-text 3:1 bar. Compare in a category (S8):
+  // the pressed ★ on a column — an icon too; the buttons carry the words.
+  ['vendors/_components/sets-sheet.tsx', 1],
+  ['vendors/_components/category-compare.tsx', 1],
   ['vendors/_components/services-takeover.tsx', 1],
   ['vendors/packages/[bookingId]/page.tsx', 1],
   ['_components/vendor-itemization-card.tsx', 1],

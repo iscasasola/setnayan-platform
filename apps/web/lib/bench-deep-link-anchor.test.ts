@@ -52,7 +52,6 @@ const code = (rel: string) =>
     .filter((l) => !/^\s*(\/\/|\*)/.test(l))
     .join('\n');
 
-const DOORWAY = 'app/dashboard/[eventId]/vendors/_components/team-controls.tsx';
 const PAGE = 'app/dashboard/[eventId]/vendors/page.tsx';
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -93,29 +92,8 @@ test('?open=<tile> still lands on that category — now Find’s own pick, read 
   assert.doesNotMatch(code('app/dashboard/[eventId]/vendors/_components/find-grid.tsx'), /useState\([^)]*tile/, 'Find copied the category into state — a new ?open= would be ignored');
 });
 
-test('the doorway no longer guesses a delay', () => {
-  const src = code(DOORWAY);
-  assert.doesNotMatch(
-    src,
-    /setTimeout/,
-    'TeamDecisionDoorway must not race the bench remount with a fixed delay — it lost that ' +
-      'race silently (it ended in ?.scrollIntoView() on a null).',
-  );
-  // It hands off to the bench when a remount is coming…
-  assert.match(src, /if \(tile && willRemount\) return;/);
-  // …and keeps a direct scroll for the two cases a remount cannot cover:
-  // a tile-less group, and the same row tapped twice.
-  assert.match(
-    src,
-    /scrollBenchAnchor\(tile \? benchTileAnchorId\(tile\) : benchFolderAnchorId\(folderSlug\)\)/,
-  );
-});
-
-test('the tile-less doorway carries ?open= through instead of dropping it', () => {
-  // Dropping it re-keys the bench, which collapses every folder out from under
-  // the folder scroll this branch is in the middle of performing.
-  assert.match(code(DOORWAY), /const nextOpen = tile \?\? currentOpen;/);
-});
+// The two TeamDecisionDoorway tests retired with it (#8712): the Build tab's "Still needs your decision" rail is
+// gone, and ?open=<tile> now lands on Find's own pick (held above).
 
 /* ═══════════════════════════════════════════════════════════════════════════
    4 · REDUCED MOTION — CSS cannot reach a programmatic scroll

@@ -87,11 +87,11 @@ test('2c · Memories: the Papic block\'s "Add photos" is the one fill; no Add ce
 test('2d · Suppliers: Find draws no fill, My list’s one fill is Ask; the face’s one fill is Find suppliers; Unlock is a text link; a title', () => {
   const takeover = read('app/dashboard/[eventId]/vendors/_components/services-takeover.tsx');
   assert.match(takeover, /<PageMasthead title="Suppliers" shown \/>/, 'the page has no drawn title');
-  // 🧭 The face (owner 1 Dec 2026, drawing S1): no view switch any more — its ONE main button is "Find suppliers"; the
-  // way back from Find or Build is a neutral ‹ Suppliers, never a second fill.
-  const back = takeover.slice(takeover.indexOf('data-sup-back=""'), takeover.indexOf('</nav>', takeover.indexOf('data-sup-back=""')));
-  assert.match(back, /tone="neutral"/, '‹ Suppliers is not a quiet button');
-  assert.doesNotMatch(back, /\bmain\b|tone="brand"/, '‹ Suppliers is a second main button');
+  // 🧭 The face's ONE main button is "Find suppliers"; the shell's pinned row is the Find | My list switch and draws no
+  // fill (Builds and its ‹ Suppliers way back retired 3 Dec 2026, drawing S11/S12).
+  const stick = takeover.slice(takeover.indexOf('data-suppliers-stick=""'), takeover.indexOf('</div>', takeover.indexOf('data-suppliers-stick=""')));
+  assert.match(stick, /<PillSelector\b/, 'the pinned row lost the switch');
+  assert.doesNotMatch(stick, /\bmain\b|tone="brand"/, 'the pinned row draws a main button');
   const face = read('app/dashboard/[eventId]/vendors/_components/suppliers-face.tsx');
   const faceList = face.slice(face.indexOf('export function SuppliersFace('), face.indexOf('\nfunction FaceThumbRow('));
   assert.doesNotMatch(faceList, /tone="brand"|\bmain\b/, 'the face list draws a fill of its own beside Find suppliers');
@@ -111,7 +111,8 @@ test('2d · Suppliers: Find draws no fill, My list’s one fill is Ask; the face
   assert.doesNotMatch(offer, /bg-mulberry px|rounded-md bg-/, 'Unlock is a filled button again');
   // …and it sits under the couple's own list, not above it.
   // (Owner 3 Dec 2026: the couple's own list is My list; the offer is its end slot, drawn after every row.)
-  assert.match(page, /<MyList\b[\s\S]{0,1500}?endSlot=\{aiOfferBanner\}/, 'the AI upsell sits above the list again');
+  // (3 Dec, drawing S11/S12: the end slot also keeps the retired Build tab's extras — the offer stays its last piece.)
+  assert.match(page, /<MyList\b[\s\S]{0,2000}?endSlot=\{\s*<>[\s\S]{0,900}?\{aiOfferBanner\}\s*<\/>\s*\}/, 'the AI upsell sits above the list again');
   const list = read('app/dashboard/[eventId]/vendors/_components/my-list.tsx');
   assert.ok(list.indexOf('{endSlot}') > list.indexOf('groups.map('), 'the AI upsell sits above the list again');
 });

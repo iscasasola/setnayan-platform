@@ -1,5 +1,5 @@
 /**
- * /dev/suppliers-lab — fixtures for the BUILD body (Suppliers PR3), shaped
+ * /dev/suppliers-lab — fixtures for Sets ▾ (once the Build body), shaped
  * like the approved prototype's "mid" seed: Reception and Ceremony booked (the
  * ceremony with no price), Catering holding a priced shortlist, Cake and
  * Bridal Car with nobody priced yet, and two saved builds — "Garden build" and
@@ -7,7 +7,7 @@
  * "Simple" shares no free date. Nothing here is read from a database; the
  * figures are sample data, not prices of anything Setnayan sells.
  */
-import type { BuildCardFree, BuildLineInputVendor, BuildSnapshotPick } from '@/lib/suppliers-build';
+import type { BuildLineInputVendor, BuildSnapshotPick } from '@/lib/suppliers-build';
 import type { DateFit } from '@/lib/calendar-truth';
 
 export const LAB_BUILD_BUDGET_PHP = 2_250_000;
@@ -37,22 +37,6 @@ export const LAB_BUILD_TILES: ReadonlyArray<{ tile: string; label: string; vendo
   },
   { tile: 'bridal_car', label: 'Bridal Car', vendors: [] },
 ];
-
-/** `&build=two` — photo and video booked separately: TWO suppliers in ONE category (L5 · C1, event 947e7bab). Both
- *  are lines; the header and the rows add up to the same sum. */
-export const LAB_PHOTO_VIDEO_TILE: { tile: string; label: string; vendors: BuildLineInputVendor[] } = {
-  tile: 'photo_video',
-  label: 'Photo & Video',
-  vendors: [v('v-habi', 'Habi Photo Co.', 'photo_video', 'locked'), v('v-alon', 'Alon Films', 'photo_video', 'locked')],
-};
-
-/** `&covers=1` — Seda's "Also covers" Cake and Catering: the venue shown again,
- *  booked, on those two lines — the copy `buildShortlistFolders` makes. */
-export const LAB_COVERED_TILES: ReadonlySet<string> = new Set(['cake', 'catering']);
-export const LAB_SEDA_COVERED: BuildLineInputVendor = {
-  ...v('v-seda', 'Tala Grove Pavilion', 'reception_venue', 'locked'),
-  includedWith: 'Reception',
-};
 
 export const LAB_BUILD_PRICES: Readonly<Record<string, number>> = {
   'v-seda': 1_056_000,
@@ -102,11 +86,3 @@ export const LAB_SAVED_BUILDS: LabSavedBuild[] = [
   { id: 'b-garden', title: 'Garden build', budgetPhp: LAB_BUILD_BUDGET_PHP, created: 1, picks: [...BOOKED, p('catering', 'Catering', 'v-luntian', 'Luntian Buffet')] },
   { id: 'b-simple', title: 'Simple', budgetPhp: LAB_BUILD_BUDGET_PHP, created: 2, picks: [...BOOKED, p('catering', 'Catering', 'v-mesa', 'Mesa Kusina')] },
 ];
-
-/** Each build's "Free:" line — what the page reads off the calendars. */
-export function labBuildFree(picks: ReadonlyArray<BuildSnapshotPick>): BuildCardFree {
-  const taken = picks.filter((x) => x.vendorId && LAB_BUILD_DATE_FIT.get(x.vendorId) === 'booked').map((x) => x.vendorName);
-  const read = picks.some((x) => x.vendorId && LAB_BUILD_DATE_FIT.has(x.vendorId));
-  if (!read) return null;
-  return taken.length > 0 ? { kind: 'none', who: taken } : { kind: 'dates', labels: [LAB_BUILD_DAY], more: 0 };
-}

@@ -106,9 +106,6 @@ export const EXPLORE_STATE_LEGEND: ReadonlyArray<{
   { state: 'skipped', glyph: '–', label: 'Skipped', meaning: 'not needed for your event' },
 ];
 
-/** Header label above the strip. */
-export const COVERAGE_STRIP_HEADING = 'Cover your event';
-
 /** "Covered 3 of 9" — the strip's count line + the progress ring's aria-label. */
 export function coverageCountLabel(covered: number, total: number): string {
   return `Covered ${formatCount(covered)} of ${formatCount(total)}`;

@@ -1,4 +1,4 @@
-import { eventEntitlementClient } from '@/lib/event-entitlement-client.server';
+import { eventEntitlementClient, viewerHostsThisEvent } from '@/lib/event-entitlement-client.server';
 import { notFound } from 'next/navigation';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import Link from 'next/link';
@@ -42,12 +42,16 @@ export default async function LivingHeroPage({
     .maybeSingle();
 
   if (error || !event) notFound();
+  // 🚪 A non-host gets the layout's own answer, never a crash (`viewerHostsThisEvent`, lib/event-entitlement-client.server.ts).
+  if (!(await viewerHostsThisEvent(eventId))) notFound();
 
   // 🎞 A living hero is the couple's own film at the top — Event Pro (owner
   // 2026-09-24, "A"). `saveLivingHero` refuses it for a free couple; the studio
   // is not offered either. One they already have stays on the page and is
   // removed from the hero-photo editor.
-  const ownsPro = await eventHubPartActive(await eventEntitlementClient(eventId), eventId, 'reveal').catch(() => true);
+  const ownsPro = await eventEntitlementClient(eventId)
+    .then((ent) => eventHubPartActive(ent, eventId, 'reveal'))
+    .catch(() => true);
   if (!ownsPro) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 lg:px-8">
@@ -70,7 +74,9 @@ export default async function LivingHeroPage({
 
   // 🎟 The plan's upload allowance (owner 2026-11-18) — the reader the upload enforces with. A failed read keeps the
   // Background part's 500 MB this Pro-only page always showed. No buy path here: the page is Pro-only.
-  const mediaPlan = await eventCoupleMediaPlan(await eventEntitlementClient(eventId), eventId).catch(() => true as const);
+  const mediaPlan = await eventEntitlementClient(eventId)
+    .then((ent) => eventCoupleMediaPlan(ent, eventId))
+    .catch(() => true as const);
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 lg:px-8">

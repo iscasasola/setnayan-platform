@@ -1,5 +1,5 @@
 import { getCurrentUser } from '@/lib/auth';
-import { eventEntitlementClient } from '@/lib/event-entitlement-client.server';
+import { eventEntitlementClient, viewerHostsThisEvent } from '@/lib/event-entitlement-client.server';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { storyGate } from '@/lib/story-opens-when-untold';
@@ -94,6 +94,8 @@ export default async function EditorialEditorPage({
     .eq('event_id', eventId)
     .maybeSingle();
   if (error || !event) notFound();
+  // 🚪 A non-host gets the layout's own answer, never a crash (`viewerHostsThisEvent`, lib/event-entitlement-client.server.ts).
+  if (!(await viewerHostsThisEvent(eventId))) notFound();
 
   /*
     ── THE STORY OPENS WHEN THE CELEBRATION IS UNTOLD ────────────────────────
@@ -316,7 +318,9 @@ export default async function EditorialEditorPage({
      a slower path, never a lost photo. */
   let addsManyAtOnce = isPro;
   if (!addsManyAtOnce) {
-    addsManyAtOnce = await eventSkuActive(await eventEntitlementClient(eventId), eventId, EVENT_PLUS_SKU).catch(() => false);
+    addsManyAtOnce = await eventEntitlementClient(eventId)
+      .then((ent) => eventSkuActive(ent, eventId, EVENT_PLUS_SKU))
+      .catch(() => false);
   }
 
   /* 💎 TRIED FREE, ASKED AT APPLY. A couple without Pro who wrote a moment's

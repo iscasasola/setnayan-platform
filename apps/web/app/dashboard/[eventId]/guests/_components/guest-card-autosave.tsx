@@ -43,7 +43,7 @@
  * re-apply the very thing the host just took back. `restoring` suppresses that.
  */
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useFormStatus } from 'react-dom';
 import { Check } from 'lucide-react';
 import { pushUndo } from './undo-store';
@@ -174,9 +174,6 @@ export function AutosaveForm({
     if (formRef.current && !lastSaved.current) {
       lastSaved.current = new FormData(formRef.current);
     }
-    return () => {
-      if (timer.current) clearTimeout(timer.current);
-    };
   }, []);
 
   /* Every post carries the card it started from: the last card this form SENT (saves run in order). */
@@ -263,6 +260,7 @@ export function AutosaveForm({
     if (restoring.current) return;
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => {
+      timer.current = null;
       const form = formRef.current;
       if (!form) return;
       const next = new FormData(form);
@@ -274,6 +272,32 @@ export function AutosaveForm({
       lastSaved.current = next;
     }, DEBOUNCE_MS);
   };
+
+  /* 🚪 A CHANGE STILL WAITING OUT THE PAUSE IS SENT WHEN THE CARD GOES (walkthrough 2026-12-04, setnayan.com): a group ticked
+     and the card closed within the 700 ms pause was lost three times out of three — the unmount cleared the timer and nothing
+     was posted. Closing the card, or the page going away, now posts that change at once, through the same `run` (so it
+     carries its base and its Undo). A LAYOUT cleanup: it runs while the form is still in the document and its ref is set. */
+  const runRef = useRef(run);
+  runRef.current = run;
+  const flushWaiting = useCallback(() => {
+    if (!timer.current) return;
+    clearTimeout(timer.current);
+    timer.current = null;
+    const form = formRef.current;
+    if (!form) return;
+    const next = new FormData(form);
+    const prev = lastSaved.current;
+    carried.current = { prev, next };
+    lastSaved.current = next;
+    void runRef.current(next);
+  }, []);
+  useLayoutEffect(() => {
+    window.addEventListener('pagehide', flushWaiting);
+    return () => {
+      window.removeEventListener('pagehide', flushWaiting);
+      flushWaiting();
+    };
+  }, [flushWaiting]);
 
   /* 🕯 A FIELD OF THIS FORM DRAWN OUTSIDE IT (`form={id}`) — the card's Passed Away sits below Access, whose own small forms
      cannot be nested in this one (owner's order, 2026-10-23). It posts with the form (the browser counts it), and it is heard

@@ -67,6 +67,8 @@ export type ListRow = {
   link: { key: string; line: string; tone: 'warn' | 'danger' | 'ok' } | 'unread' | null;
   /** A self-added supplier: what the couple typed is their record, not a booking (owner 2026-10-10). */
   ownRecord: string | null;
+  /** Their quote, when one is in (`quoteOf`) — the figure S8 and the set strip read; null = no quote yet. */
+  quotePhp: number | null;
 };
 
 export type ListGroup = { tile: string; label: string; rows: ListRow[] };
@@ -95,6 +97,8 @@ export const LIST_WORDS = {
   askAll: 'Ask both for a quote',
   noSet: 'Star one per category to build your set.',
   noPrices: 'No prices yet',
+  unread: 'Couldn’t read',
+  estimate: 'estimate',
   takenThatDay: 'Booked that day',
   empty: 'Your list is empty',
   emptyLine: 'Add the service cards you like. Then ask them for a quote in one press.',
@@ -217,6 +221,7 @@ export function buildMyList(args: {
           takenOn: state !== 'booked' && isUnavailableOnDate(true, v) ? (args.takenOnLabel ?? LIST_WORDS.takenThatDay) : null,
           link: linkOf(v, args.inviteStatusByVendorId, args.ownCardVendorIds?.has(v.vendorId) === true),
           ownRecord: v.marketplaceVendorId == null ? ownRecordLine(state === 'booked') : null,
+          quotePhp: quoteOf(standing),
         };
         if (state === 'booked') booked.push(row);
         else rows.push(row);
@@ -273,4 +278,41 @@ export function listWaitsWords(view: Pick<MyListView, 'groups'>): string | null 
     pay > 0 ? `${formatCount(pay)} to pay` : null,
   ].filter(Boolean);
   return parts.length > 0 ? parts.join(' · ') : null;
+}
+
+/* ── THE SET STRIP'S TOTAL (drawing S7) ─────────────────────────────────── */
+
+/** "₱… of your ₱… budget" — the set's total against the event's ONE budget target. */
+export type SetStripTotal = {
+  /** The figure, or a sentence when there is none — never ₱0. */
+  words: string;
+  /** Marked "estimate": a ★ counted at a quote or a "from" (not agreed), or a price missing. */
+  estimate: boolean;
+};
+
+/**
+ * The strip's total line. `knownPhp` is the tally's (`buildTally`: booked at what was agreed, each ★ not booked yet
+ * at its quote, else its card's "from"). `budgetPhp` is `events_host.estimated_budget_centavos` in pesos — null when
+ * none is set, 'unread' when the read failed (said, never "no budget"). Nothing priced → "No prices yet", never ₱0.
+ */
+export function setStripTotalOf(args: {
+  knownPhp: number;
+  unpriced: number;
+  budgetPhp: number | null | 'unread';
+  /** A ★ not booked yet is in the total. */
+  hasCandidates: boolean;
+}): SetStripTotal {
+  const budget =
+    args.budgetPhp === 'unread'
+      ? `budget: ${LIST_WORDS.unread}`
+      : args.budgetPhp != null
+        ? args.knownPhp > 0
+          ? `of your ${formatPhp(args.budgetPhp)} budget`
+          : `your budget ${formatPhp(args.budgetPhp)}`
+        : 'no budget set';
+  const words =
+    args.knownPhp > 0
+      ? `${formatPhp(args.knownPhp)}${args.budgetPhp != null && args.budgetPhp !== 'unread' ? ' ' : ' · '}${budget}`
+      : `${LIST_WORDS.noPrices} · ${budget}`;
+  return { words, estimate: args.knownPhp > 0 && (args.hasCandidates || args.unpriced > 0) };
 }

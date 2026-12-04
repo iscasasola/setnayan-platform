@@ -40,7 +40,7 @@ import type { BudgetBuildTab } from '@/lib/budget-build';
 const DIR = join(process.cwd(), 'app', 'dashboard', '[eventId]', 'vendors');
 const code = (...p: string[]) => stripComments(readFileSync(join(DIR, ...p), 'utf8'));
 
-const PROBES = ['find', 'list', 'picks', 'plans'] as const;
+const PROBES = ['find', 'list'] as const;
 
 async function paint(
   initialTab?: BudgetBuildTab,
@@ -58,8 +58,6 @@ async function paint(
       factsSlot: React.createElement('b', { 'data-facts-probe': '' }, 'Fri, Dec 18, 2026'),
       findSlot: React.createElement('i', { 'data-find-probe': '' }),
       listSlot: React.createElement('i', { 'data-list-probe': '' }),
-      buildSlot: React.createElement('i', { 'data-picks-probe': '' }),
-      compareSlot: React.createElement('i', { 'data-plans-probe': '' }),
     }),
   );
 }
@@ -69,10 +67,10 @@ const drew = (html: string) => PROBES.filter((p) => new RegExp(`data-${p}-probe=
 /** The pinned row's words and marks. */
 const stickOf = (h: string) => h.slice(h.lastIndexOf('<', h.indexOf('data-suppliers-stick=""')), h.indexOf('data-suppliers-body='));
 
-test('(1) the first paint is Find and My list — the store and its cart (D1 puts them side by side) — under the one switch; Builds is not drawn', async () => {
+test('(1) the first paint is Find and My list — the store and its cart (D1 puts them side by side) — under the one switch', async () => {
   // Owner 3 Dec 2026 (DECISION_LOG 2026-12-03 "OWNER APPROVED", drawing `suppliers_simplest_2026-12-02` S1 · D1).
   const html = await paint();
-  assert.deepEqual(drew(html), ['find', 'list'], 'the first paint draws Builds, which nobody is looking at');
+  assert.deepEqual(drew(html), ['find', 'list'], 'the first paint is not Find and My list');
   assert.match(html, /data-suppliers-mode="find"/);
   assert.equal((html.match(/data-suppliers-body="/g) ?? []).length, 2, 'more than Find and My list in the first paint');
   // On a phone only the open one shows: the other is hidden below 1024 (`max-lg:hidden`), never unmounted.
@@ -87,14 +85,12 @@ test('(1) the first paint is Find and My list — the store and its cart (D1 put
   assert.doesNotMatch(stick.replace(/<[^>]*>/g, ' '), /vendor|Picks|Shortlist|Book\b/i);
   // The landing rule reaches the paint as CSS, not as escaped text.
   assert.ok(html.includes('[id^="slfold-"]'), 'the landing CSS was escaped on its way out — the selector would match nothing');
-  // Inside Builds the row is the way back, saying where you are.
-  const build = stickOf(await paint('build'));
-  assert.match(build, /data-sup-where="build"/);
-  assert.doesNotMatch(build, /data-pill-selector=/, 'Builds draws the switch instead of its way back');
+  // The Build tab is gone (drawing S11 · S12, 3 Dec 2026): there is no third body and no way-back row.
+  assert.doesNotMatch(html, /data-suppliers-body="build"|data-sup-back=|data-sup-where=/, 'a Build body or its way back is drawn again');
 });
 
 test('(1) a count of nothing is not drawn — never "0" on the switch, never "Build 0/0"', async () => {
-  for (const initialTab of ['shortlist', 'build', 'budget'] as const) {
+  for (const initialTab of ['shortlist', 'budget'] as const) {
     const html = await paint(initialTab, { filled: 0, total: 0, knownPhp: 0, unpriced: 0 }, { listCount: 0 });
     assert.doesNotMatch(html, /data-list-count=|data-seg-count=|data-sup-row-count-of=/, `${initialTab}: a count of nothing is drawn`);
     const words = stickOf(html).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
@@ -105,12 +101,13 @@ test('(1) a count of nothing is not drawn — never "0" on the switch, never "Bu
 });
 
 test('(1) a deep link paints ITS body in the first render', async () => {
-  // `?tab=build` — the finished-event summary and the lock door land on the picks.
-  const build = await paint('build');
-  assert.deepEqual(drew(build), ['picks', 'plans']);
-  assert.match(build, /data-suppliers-mode="build"/);
-  // `?tab=compare` is the saved builds, inside Builds.
-  assert.deepEqual(drew(await paint('compare')), ['picks', 'plans']);
+  // `?tab=build` / `?tab=compare` — the old Build doors (the finished-event summary, the lock door) — land on My
+  // list, where the saved builds now are (Sets ▾).
+  for (const old of ['build', 'compare'] as const) {
+    const html = await paint(old);
+    assert.match(html, /data-suppliers-mode="list"/, `?tab=${old} does not land on My list`);
+    assert.deepEqual(drew(html), ['find', 'list']);
+  }
   // `?tab=budget` — the booked suppliers and their payments — is My list (its Booked row).
   const list = await paint('budget');
   assert.match(list, /data-suppliers-mode="list"/);
@@ -120,28 +117,19 @@ test('(1) a deep link paints ITS body in the first render', async () => {
   assert.match(await paint('shortlist'), /data-suppliers-mode="find"/);
 });
 
-test('(2) a body is drawn in the commit that opens it, and stays — hidden, never unmounted', () => {
+test('(2) both bodies are drawn from the first paint and only hidden below 1024 — a switch never unmounts one', () => {
   const src = code('_components', 'services-takeover.tsx');
-  assert.match(src, /const drawn = \(m: SuppliersMode\) => m === mode \|\| seen\.has\(m\);/, 'a body is not drawn in the commit that opens it');
   for (const m of ['find', 'list']) {
     assert.match(
       src,
-      new RegExp(`\\{drawn\\('${m}'\\) \\|\\| onSwitch \\? \\(\\s*<div data-suppliers-body="${m}" hidden=\\{mode !== '${m}' && !onSwitch\\}`),
-      `the ${m} body is not gated on drawn(), or is unmounted instead of hidden`,
+      new RegExp(`<div data-suppliers-body="${m}" className=\\{mode === '${m}' \\? '' : 'max-lg:hidden'\\}>`),
+      `the ${m} body is gated or unmounted instead of hidden`,
     );
   }
-  assert.match(
-    src,
-    /\{drawn\('build'\) \? \(\s*<div data-suppliers-body="build" hidden=\{mode !== 'build'\}>/,
-    'the build body is not gated on drawn(), or is unmounted instead of hidden',
-  );
-  // Opening commits NOW: the Build body's "open this category" doorway scrolls
-  // to a bench row straight after asking for Find over the bus.
+  assert.doesNotMatch(src, /data-suppliers-body="build"/, 'a Build body is drawn again');
+  // Opening commits NOW: a caller that scrolls to a row of the body it just asked for finds it on screen.
   const goTo = src.slice(src.indexOf('const goToSection'), src.indexOf('}, []);', src.indexOf('const goToSection')));
-  assert.match(goTo, /flushSync\(\(\) => \{\s*setMode\(nextMode\);\s*setSeen\(\(s\) => \(s\.has\(nextMode\) \? s : new Set\(s\)\.add\(nextMode\)\)\);/);
-  // Once seen, kept: nothing ever takes a mode back out of the set.
-  assert.doesNotMatch(src, /\.delete\(|setSeen\(new Set\(\)\)|setSeen\(\(\) => new Set/, 'a body is unmounted again — its state would be lost');
-  assert.match(src, /useState<ReadonlySet<SuppliersMode>>\(\(\) => new Set\(\[firstMode\]\)\)/, 'the first paint must draw only the first body');
+  assert.match(goTo, /flushSync\(\(\) => \{\s*setMode\(nextMode\);/);
 });
 
 test('(3) the page starts its independent reads together, after the gates', () => {

@@ -247,7 +247,8 @@ const HOME_PROOF: Record<string, () => boolean> = (() => {
     checklist: () =>
       // The Checklist merged into Planning Stage (owner 2026-11-01): the doorway opens its To do filter.
       read(EV, '_components', 'event-dashboard.tsx').includes('href={planningTodoHref(eventId)}'),
-    compare: () => read(EV, 'vendors', 'page.tsx').includes('<BuildCompare'),
+    // Compare is Sets ▾ → Compare sets on My list (PR 2, 3 Dec 2026), and Compare in a category beside it.
+    compare: () => read(EV, 'vendors', 'page.tsx').includes('<SetsControl') && read(EV, 'vendors', '_components', 'my-list.tsx').includes('<CategoryCompare'),
     'save-the-date': () =>
       read(EV, 'website', 'editor', 'page.tsx').includes('`${base}/studio/save-the-date`'),
     'animated-monogram': () =>

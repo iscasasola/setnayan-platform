@@ -3,8 +3,9 @@
  * (owner 2026-10-07; corpus `SUPPLIERS_HANDOFF_2026-10-07_fable.md` PR1),
  * EXECUTED against `lib/suppliers-shell.ts`:
  *
- *   T1  every key the shipped bus carries opens one of the three bodies (Find ·
- *       My list · Builds) — and each body's own key opens it at its top, `compare` inside Builds;
+ *   T1  every key the shipped bus carries opens one of the two bodies (Find · My list) — and each body's own key
+ *       opens it at its top; the retired Build tab's `build` and `compare` land on My list, whose Sets they became
+ *       (drawing suppliers_simplest S11/S12, 3 Dec 2026);
  *   T2  "Build N/M" counts a category that holds a booked supplier or a build
  *       pick, out of the categories that hold anybody — covered ≠ filled;
  *   T3  the build's money is the prices that EXIST; a pick with no recorded
@@ -58,26 +59,27 @@ test('T1 · every bus key opens exactly one body, and each body owns one key', (
     BUDGET_BUILD_TABS.map((t) => [t, suppliersModeOfTab(t)]),
     [
       ['shortlist', 'find'],
-      ['build', 'build'],
+      ['build', 'list'],
       ['budget', 'list'],
-      ['compare', 'build'],
+      ['compare', 'list'],
     ],
   );
   // A press on a segment dispatches that body's OWN key, which opens that body.
   for (const m of SUPPLIERS_MODES) assert.equal(suppliersModeOfTab(SUPPLIERS_MODE_TAB[m]), m);
-  // Three keys open a body at its top; the saved builds are scrolled to inside Build.
+  // Two keys open a body at its top; `build` and `compare` land inside My list (its Sets, Compare sets open).
   assert.deepEqual(
     BUDGET_BUILD_TABS.filter((t) => isModeTab(t)),
-    ['shortlist', 'build', 'budget'],
+    ['shortlist', 'budget'],
   );
+  assert.equal(isModeTab('build'), false);
   assert.equal(isModeTab('compare'), false);
 });
 
 test('T1 · the switch is Find | My list (owner 3 Dec 2026, DECISION_LOG 2026-12-03 "OWNER APPROVED") — never Picks, Shortlist, cart or vendor', async () => {
   const { SUPPLIERS_SWITCH } = await import('./suppliers-shell');
   assert.deepEqual(SUPPLIERS_SWITCH.map((m) => SUPPLIERS_MODE_LABEL[m]), ['Find', 'My list']);
-  // Builds is not on the switch: it is reached from ⚙ until the Sets PR moves its parts into My list.
-  assert.deepEqual(SUPPLIERS_MODES.map((m) => SUPPLIERS_MODE_LABEL[m]), ['Find', 'My list', 'Builds']);
+  // Builds is gone: its parts live in My list (Sets ▾, Compare sets, the set strip) — drawing S11/S12.
+  assert.deepEqual(SUPPLIERS_MODES.map((m) => SUPPLIERS_MODE_LABEL[m]), ['Find', 'My list']);
   for (const w of Object.values(SUPPLIERS_MODE_LABEL)) assert.doesNotMatch(w, /Picks|Shortlist|cart|vendor|Shop/i);
 });
 

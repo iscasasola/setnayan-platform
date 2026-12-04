@@ -14,6 +14,9 @@
  *   ?events=N                                  the shop's badge pills under its name, as the page draws them
  *                                              (`lib/shop-badges.ts`: Verified · the step N reached · ★ 4.8 from 31)
  */
+import { cardInListOf, type CardInList } from '@/lib/card-in-list';
+import type { SupplierStanding } from '@/lib/supplier-standing';
+import type { DepositStep } from '@/lib/deposit-pay-step';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Wordmark } from '@/app/_components/brand-marks';
@@ -33,7 +36,7 @@ import { LAB_COUPLE_EVENT_WORK } from '../card-albums-lab-fixture/fixture';
 export default async function ShopPreviewLabPage({
   searchParams,
 }: {
-  searchParams: Promise<{ reason?: string; view?: string; events?: string; work?: string; owner?: string; state?: string; verified?: string; about?: string }>;
+  searchParams: Promise<{ reason?: string; view?: string; events?: string; work?: string; owner?: string; state?: string; verified?: string; about?: string; list?: string }>;
 }) {
   if (process.env.NODE_ENV === 'production') notFound();
   const sp = await searchParams;
@@ -63,8 +66,10 @@ export default async function ShopPreviewLabPage({
               },
             ]}
             detailsEnabled
-            inquireMode="focus"
+            inquireMode={sp.list ? 'anchor' : 'focus'}
             shopName="Bloom & Co."
+            // 🛍 S6 · &list=add|new|asked|quote|pay|booked|unread — the card as a couple whose list holds this shop.
+            inList={sp.list ? { view: labCardInList(sp.list), eventId: 'lab-event', vendorProfileId: 'lab-shop' } : null}
           />
         </article>
       </main>
@@ -149,4 +154,18 @@ export default async function ShopPreviewLabPage({
       </article>
     </main>
   );
+}
+
+/** S6 · the card's in-list box over fixtures, through the REAL rule (`cardInListOf`). */
+function labCardInList(state: string): CardInList | 'unread' {
+  if (state === 'unread') return 'unread';
+  const row = { vendorId: 'lab-ev', status: 'considering', lockRequestState: 'none' as const, threadId: null as string | null, planGroupId: 'bar' };
+  const quoted = { segments: [{ kind: 'stage', stage: 'quoted', amountPhp: 45000 }] } as unknown as SupplierStanding;
+  const base = { eventId: 'lab-event', standing: null as SupplierStanding | null, depositStep: null as DepositStep | null, category: { tile: 'bar', label: 'Bar & drinks', others: 3 }, starOn: false };
+  if (state === 'add') return cardInListOf({ ...base, row: null });
+  if (state === 'asked') return cardInListOf({ ...base, row: { ...row, threadId: 'lab-t' } });
+  if (state === 'quote') return cardInListOf({ ...base, row: { ...row, threadId: 'lab-t' }, standing: quoted, starOn: true });
+  if (state === 'pay') return cardInListOf({ ...base, row: { ...row, status: 'contracted', threadId: 'lab-t' }, depositStep: 'due' });
+  if (state === 'booked') return cardInListOf({ ...base, row: { ...row, status: 'deposit_paid', threadId: 'lab-t' } });
+  return cardInListOf({ ...base, row });
 }

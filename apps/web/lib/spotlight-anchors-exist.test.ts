@@ -221,7 +221,7 @@ const ANCHOR_HOME: Record<string, string | string[]> = {
   'suppliers-segments': 'app/dashboard/[eventId]/vendors/_components/services-takeover.tsx',
   // Owner 3 Dec: retire the old bench. Find is the grid: its category menu is the "one row per kind" stop, and its
   // last row (＋ Add yourself) is where you add your own — the thumb row is no longer mounted.
-  'suppliers-category': 'app/dashboard/[eventId]/vendors/_components/find-grid.tsx',
+  'suppliers-category': 'app/dashboard/[eventId]/vendors/_components/find-categories.tsx',
   'suppliers-inspiration': 'app/dashboard/[eventId]/vendors/_components/find-inspiration.tsx',
   'suppliers-add-own': 'app/dashboard/[eventId]/vendors/_components/find-grid.tsx',
   'library-event': 'app/dashboard/(account)/library/_components/memories-chapters.tsx',

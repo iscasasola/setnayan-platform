@@ -5,7 +5,8 @@
  * drawing `prototypes/suppliers_simplest_2026-12-02/` S1 · S2 · S3 · E2 · E3).
  *
  *   [🔍 Search suppliers or a name            ]
- *   [All categories ▾]          142 service cards · free on Jun 12
+ *   [All categories ▾]          142 service cards · free on Jun 12      (▾ opens the 8 folders — S13 · S14)
+ *   Still need [📷 Photo & Video 23] …   or, under a typed word, Category [🎨 Florist 11]   (S1 · S15)
  *   (with a category: Your florist inspiration · See all ›)
  *   ┌card┐ ┌card┐        the ONE service card face (`ServiceFace layout="mall"`) — never a card of Find's own
  *   ＋ Add to list / ✓ In your list
@@ -17,6 +18,8 @@
  * ＋ Add to list is the shipped `saveVendorToPicks` (the card's own service, under the card's own category); it
  * answers at once — "In your list" and a toast with View list — with no reload.
  */
+// S6 · the card opens on THIS event's list (`?event=` is checked by the shop page against the viewer's own events).
+import { withQuery } from '@/lib/papic-home-href';
 import { useState, useTransition, type ReactNode } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Check, Plus, RotateCw, UserPlus } from 'lucide-react';
@@ -25,7 +28,6 @@ import { ServiceFace } from '@/app/_components/service-face';
 import { SearchBox } from '@/app/_components/search-box';
 import { ErrorState } from '@/app/_components/states/error-state';
 import { PeekToast } from '@/app/_components/toast/peek-toast';
-import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { SetnayanGiftLine } from '@/app/_components/setnayan-gift-line';
 import { saveVendorToPicks } from '@/app/(shell)/explore/actions';
 import { mallPrice } from '@/lib/mall-card';
@@ -35,14 +37,15 @@ import { goToBuildTab } from '@/lib/budget-build';
 import { SUPPLIERS_MODE_TAB } from '@/lib/suppliers-shell';
 import { findGridEmptyWords } from '@/lib/supplier-find-empty';
 import { INLINE_MORE_NOT_YOUR_EVENT } from '@/lib/explore-info-copy';
+import { CategoriesButton, FindChipRow, WordChips } from './find-categories';
+import { FIND_CATEGORY_WORDS, type FindCategoryModel } from '@/lib/find-categories';
 import { AddYourOwnWalk, type AddOwnCategory, type AddOwnQuotedShop } from '../../_components/add-your-own-walk';
-
-const ALL = '__all';
 
 export function FindGrid({
   eventId,
   read,
   scope,
+  categories = null,
   tile,
   query,
   inspiration = null,
@@ -53,6 +56,8 @@ export function FindGrid({
   /** Null = the read failed: "Couldn't read suppliers", never an empty grid. */
   read: FindGridRead | null;
   scope: readonly FindScopeTile[];
+  /** S1 · S13 · S14 · S15 — Still need chips, the 8 folders, the words a category answers to. Null = unread: the sheet says so. */
+  categories?: FindCategoryModel | null;
   tile: string | null;
   query: string;
   /** S2 — the couple's inspiration for the category, on top (`FindInspirationStrip`, server-drawn). */
@@ -76,10 +81,10 @@ export function FindGrid({
     sp.delete('open');
     return sp.toString();
   };
-  const pickCategory = (key: string) => {
+  const pickCategory = (key: string | null) => {
     const sp = new URLSearchParams(params.toString());
     sp.delete('open');
-    if (key === ALL) sp.delete('c');
+    if (key == null) sp.delete('c');
     else sp.set('c', key);
     sp.set('tab', SUPPLIERS_MODE_TAB.find);
     router.replace(`${pathname}?${sp.toString()}`, { scroll: false });
@@ -115,7 +120,6 @@ export function FindGrid({
     });
   };
 
-  const categoryOptions = [{ key: ALL, label: 'All categories' }, ...scope.map((t) => ({ key: t.tile, label: t.label }))];
   const tileLabel = tile ? (scope.find((t) => t.tile === tile)?.label ?? null) : null;
 
   return (
@@ -128,22 +132,19 @@ export function FindGrid({
         tour="suppliers-find"
       />
       <div className="flex items-center gap-3">
-        <div data-tour="suppliers-category">
-          <PickMenu
-            label="Category"
-            value={tile ?? ALL}
-            options={categoryOptions}
-            onPick={pickCategory}
-            dataAttr="find-category"
-            compact
-          />
-        </div>
+        <CategoriesButton model={categories} tileLabel={tileLabel} onPick={pickCategory} />
         {read ? (
           <p className="ml-auto text-right text-sn-sm text-ink/70" data-find-count="">
             {findCountWords(read)}
           </p>
         ) : null}
       </div>
+
+      {/* S1 — up to 6 categories not booked yet; S15 — the categories a typed word found. Neither once one is chosen. */}
+      {tile == null && !query.trim() && categories ? (
+        <FindChipRow label={FIND_CATEGORY_WORDS.stillNeed} chips={categories.stillNeed} onPick={pickCategory} data="still-need" />
+      ) : null}
+      {tile == null && query.trim() ? <WordChips model={categories} query={query} onPick={pickCategory} /> : null}
 
       {tile && inspiration ? <div data-find-inspiration="">{inspiration}</div> : null}
 
@@ -180,7 +181,7 @@ export function FindGrid({
                   includes={c.includesLine}
                   notIncluded={c.notIncluded}
                   gift={c.givesSetnayanGift ? <SetnayanGiftLine className="sc-gift" /> : null}
-                  door={c.detailsHref ? { href: c.detailsHref, label: `View ${c.name || item.shop.name}` } : undefined}
+                  door={c.detailsHref ? { href: withQuery(c.detailsHref, `event=${encodeURIComponent(eventId)}`), label: `View ${c.name || item.shop.name}` } : undefined}
                   footer={
                     <div className="px-2 pb-2">
                       {inList ? (

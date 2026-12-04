@@ -139,3 +139,4 @@
 /dashboard/[eventId]/studio/setnayan-ai	# 2026-11-26 · retired address (final check lane R, L6; owner Add 48) · draws nothing and forwards permanently; nothing should link to it
 /dashboard/api-keys	# 2026-11-26 · retired address (final check lane R, L6; owner Add 48) · draws nothing and forwards permanently; nothing should link to it
 /dev/guest-venue-lab	# 2026-12-04 · internal (dev lab, 404 in production) · the guests' 3D venue on sample data with a both-sides serpentine (#8733), for the shots; reached by typing its address
+/dev/book-both-lab	# 2026-12-04 · internal (dev lab, 404 in production) · "Book both?" at Lock on fixtures (#8712, Suppliers PR 2 S10), for the shots; reached by typing its address

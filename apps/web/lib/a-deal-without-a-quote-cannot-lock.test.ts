@@ -138,14 +138,16 @@ function walk(dir: string, out: string[] = []): string[] {
 test('every screen that mounts the Lock form gates it on the price rule', () => {
   const mounts = walk(APP)
     .map((abs) => ({ file: abs.slice(WEB.length + 1), src: read(abs) }))
-    .filter((f) => /action=\{lockDeal\}/.test(f.src));
+    // The Lock form itself is `lock-deal-button.tsx` (S10, 3 Dec 2026 — it asks "Book both?" first when the category is
+    // booked); a SCREEN mounts it as `<LockDealButton`, and it is the screen that must gate it.
+    .filter((f) => f.file !== 'app/_components/lock-deal-button.tsx' && /action=\{lockDeal\}|<LockDealButton\b/.test(f.src));
   // Anti-vacuity: a scan that finds nothing passes for free.
   assert.ok(mounts.length >= 1, `found ${mounts.length} Lock forms — did the scan break?`);
 
   for (const { file, src } of mounts) {
     assert.match(src, /dealLockReadiness\(/, `${file} mounts Lock without asking whether the Deal has a price`);
     const gateAt = src.indexOf('!readiness.lockable ?');
-    const formAt = src.indexOf('action={lockDeal}');
+    const formAt = src.search(/action=\{lockDeal\}|<LockDealButton\b/);
     assert.ok(gateAt > 0, `${file} never branches on !readiness.lockable`);
     assert.ok(gateAt < formAt, `${file} renders the Lock form before the no-price branch — the gate protects nothing`);
     // The button may not render with an optional price any more: an optional

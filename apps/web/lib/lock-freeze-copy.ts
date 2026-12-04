@@ -1,3 +1,4 @@
+import type { CategoryBooked } from '@/lib/book-both';
 /**
  * WHAT THE FROZEN-PRICE LINE IN A CHAT THREAD IS ALLOWED TO SAY.
  *
@@ -55,6 +56,11 @@ export type ThreadLockHandshake = {
    * needs the sentence need not carry it.
    */
   eventVendorId?: string | null;
+  /**
+   * S10 · "Book both?" — the other suppliers already booked in this one's category. Read for the couple's page only
+   * (`withCategoryBooked`); absent when none is booked or the read failed, and then Lock asks nothing.
+   */
+  categoryBooked?: CategoryBooked;
 };
 
 export type LockFreezeInput = {

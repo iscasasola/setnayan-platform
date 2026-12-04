@@ -273,6 +273,8 @@ import { SeatPlanSteps } from './seat-plan-steps';
 import {
   SEAT_3D_LOOK_ONLY,
   SEAT_EDITING_STARTED,
+  SEAT_PLAN_VIEW_ONLY_DENIED,
+  seatLockWords,
   chapterLine,
   openingStep,
   stepDone,
@@ -1301,7 +1303,9 @@ export function SeatingEditor({
        only things left to say are "opening" and "someone else has it". */
     setNotice(
       stepsOn
-        ? roomHolder
+        ? lock.why === 'denied'
+          ? SEAT_PLAN_VIEW_ONLY_DENIED
+          : roomHolder
           ? `${roomHolder} is editing the seat plan — it opens for you when they tap Done.`
           : lock.status === 'acquiring'
             ? 'Opening the seat plan for you…'
@@ -1336,7 +1340,9 @@ export function SeatingEditor({
      shipped answer (their name and Take over). True = editing already. */
   const touchTakes = (): boolean => {
     if (canEdit) return true;
-    if (stepsOn && (lock.status === 'idle' || lock.status === 'stale_takeover_available')) {
+    /* 🔁 A lock that could not be REACHED (not one a peer holds) is asked for again by the next touch (walkthrough 4 Dec
+       2026: after a failed open, every touch said "try again in a moment" and nothing did — only a reload got out). */
+    if (stepsOn && (lock.status === 'idle' || lock.status === 'stale_takeover_available' || (lock.status === 'view_only' && lock.why === 'failed'))) {
       lock.acquire();
       setNotice(SEAT_EDITING_STARTED);
       return false;
@@ -3824,7 +3830,12 @@ export function SeatingEditor({
       setBoothCardId(tap.id);
       return;
     }
-    if (stepsOn && seatStep === 'people' && tap.kind === 'table') return openTablePeople(tap.id);
+    /* 🔁 Opening a table's sheet in People is a touch too: not editing yet, it asks for the lock (walkthrough 4 Dec 2026 —
+       the sheet opened read-only, with no "Add people", and nothing on screen ever asked). */
+    if (stepsOn && seatStep === 'people' && tap.kind === 'table') {
+      if (!canEdit) touchTakes();
+      return openTablePeople(tap.id);
+    }
     if (!stepLets(tap.kind === 'table' ? 'table' : 'part')) return;
     if (!canEdit) {
       if (tap.kind === 'table') touchTakes();
@@ -9298,7 +9309,7 @@ export function SeatingEditor({
       step={seatStep}
       onStep={goStep}
       done={(k) => stepDone(k, stepFacts)}
-      status={`${stepStatus}${canEdit ? ' · editing' : lock.status === 'acquiring' ? ' · opening…' : ''}`}
+      status={`${stepStatus}${canEdit ? ' · editing' : lock.status === 'acquiring' ? ' · opening…' : seatLockWords(lock.why, roomHolder)}`}
     />
     </div>
   ) : null;

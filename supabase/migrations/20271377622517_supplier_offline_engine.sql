@@ -299,6 +299,43 @@ $$;
 REVOKE ALL ON FUNCTION public.supplier_offline_hold_in_the_way(UUID, UUID, UUID, DATE, DATE) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.supplier_offline_hold_in_the_way(UUID, UUID, UUID, DATE, DATE) TO service_role;
 
+-- The shop's booked bookings on a day for this schedule that hold NO seat (a booking whose seat step degraded open —
+-- a blocked, held or approve-first day — still took the date). Main's date count (20271363279746,
+-- vendor_claim_locked_qr: "the first registered wins") adds these to schedule_pool_taken_on; an outside client added
+-- offline is counted the same way, so the two doors never disagree about a full day. Same predicate, read-only.
+CREATE OR REPLACE FUNCTION public.supplier_offline_seatless_on(
+  p_vendor_profile_id UUID,
+  p_pool_id           UUID,
+  p_day               DATE
+) RETURNS INTEGER
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT count(*)::int
+    FROM public.event_vendors ev
+    JOIN public.events e ON e.event_id = ev.event_id
+    LEFT JOIN public.vendor_services vs ON vs.vendor_service_id = ev.service_id
+   WHERE ev.marketplace_vendor_id = p_vendor_profile_id
+     AND ev.status::text = ANY (public.booked_event_vendor_statuses())
+     AND ev.archived_at IS NULL
+     AND e.event_date = p_day
+     AND 'day' = e.event_date_precision
+     AND vs.availability_style IS DISTINCT FROM 'none'
+     AND vs.availability_style IS DISTINCT FROM 'piece'
+     AND EXISTS (
+       SELECT 1 FROM public.vendor_schedule_pool_categories c
+        WHERE c.vendor_profile_id = p_vendor_profile_id
+          AND c.category_key = ev.category::text
+          AND c.pool_id = p_pool_id)
+     AND NOT EXISTS (
+       SELECT 1 FROM public.vendor_schedule_pool_bookings pb
+        WHERE pb.event_vendor_id = ev.vendor_id AND pb.released_at IS NULL);
+$$;
+REVOKE ALL ON FUNCTION public.supplier_offline_seatless_on(UUID, UUID, DATE) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.supplier_offline_seatless_on(UUID, UUID, DATE) TO service_role;
+
 -- An ONLINE member's write into another member's held dates is refused too
 -- ("only the holder can book them"). The service role (auth.uid() NULL) is the
 -- offline door, which asks the same function with the queued item's member.
@@ -689,7 +726,8 @@ BEGIN
           EXIT;
         END IF;
         -- full: the seats are taken (couples' bookings + outside clients — the shipped count)
-        v_taken := public.schedule_pool_taken_on(v_pool, v_day, NULL);
+        v_taken := public.schedule_pool_taken_on(v_pool, v_day, NULL)
+                   + public.supplier_offline_seatless_on(v_shop, v_pool, v_day);
         IF v_taken >= COALESCE(v_cap, 1) THEN
           SELECT x.who, x.kind, x.at INTO v_taker FROM (
             SELECT b.created_by AS who, 'member'::text AS kind, b.created_at AS at
@@ -803,6 +841,7 @@ BEGIN
           END IF;
           -- this item's own seat on the day is not counted against itself
           v_taken := public.schedule_pool_taken_on(v_row.pool_id, v_day, NULL)
+                     + public.supplier_offline_seatless_on(v_shop, v_row.pool_id, v_day)
                      - CASE WHEN public.calendar_block_on_day(v_row.blocked_at, v_row.blocked_until, v_row.repeat_rule,
                                                               v_row.repeat_until, v_day) THEN 1 ELSE 0 END;
           IF v_taken >= COALESCE(v_cap, 1) THEN

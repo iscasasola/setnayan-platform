@@ -593,3 +593,30 @@ test('10 · one invite per offline Add a client: the same queued item cannot mak
   assert.equal(Number(await one<string>(`SELECT COUNT(*)::text AS v FROM public.vendor_client_invites WHERE offline_item_id = $1`, [item])), 1);
   await invite(otherShop, stranger); // another shop's item id never answers for this shop
 });
+
+test('11 · a booked booking with no seat still takes the day — counted the way main’s claim counts it (20271363279746)', async () => {
+  const s = await bookableShop('seatless-shop');
+  await onTeam(s.vpid, ana);
+  const pool = await poolOf(s.vpid, 1);
+  const card = await cardOn(s.vpid, pool);
+  await db.query(
+    `INSERT INTO public.vendor_schedule_pool_categories (vendor_profile_id, category_key, pool_id) VALUES ($1, 'misc', $2)
+     ON CONFLICT DO NOTHING`,
+    [s.vpid, pool],
+  );
+  const couple = await newUser('seatless-couple@example.com', 'customer');
+  const d = await day(61);
+  const row = await asking(await eventOn(d, 'day', couple), s.vpid, card);
+  assert.equal(await bookAs(couple, row), 'ok');
+  // the seat step degraded open: the booking is booked but holds no seat on the schedule
+  await db.query(`UPDATE public.vendor_schedule_pool_bookings SET released_at = NOW() WHERE event_vendor_id = $1`, [row]);
+  assert.equal(Number(await one<string>(`SELECT public.supplier_offline_seatless_on($1, $2, $3::date)::text AS v`, [s.vpid, pool, d])), 1);
+
+  const outside = await write({ op: 'add_client', vendor_profile_id: s.vpid, member_user_id: ana, item_id: uuid(), pool_id: pool, start_date: d, client_name: 'Walk-in' });
+  assert.equal(outside.status, 'clash', 'an outside client took a day a booked couple already took');
+  assert.equal(outside.why, 'booked');
+
+  // a day with no booking still takes the outside client
+  const open = await write({ op: 'add_client', vendor_profile_id: s.vpid, member_user_id: ana, item_id: uuid(), pool_id: pool, start_date: await day(62), client_name: 'Walk-in' });
+  assert.equal(open.status, 'applied');
+});

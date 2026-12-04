@@ -223,9 +223,7 @@ My list: one row per supplier
 
 My list groups your picks by category. Each supplier shows where things stand: not asked yet, asked and waiting, quote in, or pay the reservation fee.
 
-Star one supplier per category to make your set. The set shows how many categories you've covered and the total against your budget, so you see what's kaya before you commit.
-
-Ready to talk? Ask your set for a quote in one press. Each supplier gets their own chat, never a duplicate.
+Ready to talk? Ask the ones you haven't asked yet for a quote, in one press. Each supplier gets their own chat, never a duplicate.
 
 Compare: side by side
 

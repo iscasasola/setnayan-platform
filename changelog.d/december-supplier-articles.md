@@ -12,8 +12,8 @@ The owner approved Batch 1 on 24 Nov ("supplier posts to december appoved"): the
   - **Dropped** `you-pay-only-for-the-clients-we-bring` (owner answer, 4 Dec). Under DECISION_LOG 2026-11-27 / 2026-11-28, the booking fee is explained only on supplier pages and /terms.
   - **Find rewritten** as it ships (DECISION_LOG 2026-12-02 / 2026-12-03, Find + My list; #8693 · #8712 · #8720).
     - Find searches every supplier who can serve the date and place, and a category is only a filter.
-    - Then come Add to list, My list by category with the ★ set, Compare inside a category, and booking from the quote in chat.
-    - The Build tab and saved builds are gone from the text.
+    - Then come Add to list, My list by category, Compare inside a category, and booking from the quote in chat.
+    - The Build tab, saved builds and the ★ set are left out of the text (controller, 4 Dec: drop the set line).
     - "Hosts pay 0% commission." is removed, and "a host" as a supplier is now "an emcee" (2026-11-28).
     - New title and slug: "Find your suppliers, keep a list, book in chat", `find-list-and-book-your-supplier-team`.
   - **Papic:** "Your first event comes with free credits" is removed (2026-11-28: `free_grant_points` = 0). Credits come from Papic packs, paid event plans and a supplier's gift.

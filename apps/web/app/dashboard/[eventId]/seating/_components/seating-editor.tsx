@@ -9,6 +9,7 @@ import { MERGE_BASE_FIELD } from '@/lib/merge-base-field';
 import { floorPlanFieldsOf } from '@/lib/floor-plan-row';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useOptimistic, useRef, useState, useTransition } from 'react';
 import { roomOverviewZoom } from '@/lib/seat-plan-overview';
+import { GLIDE_OUT_TOTAL_MS, SEAT_GLIDE_LANDED_EVENT, requestSeatGlide, seatGlide } from '@/lib/seat-plan-glide';
 
 // useLayoutEffect on the server is a no-op + warns; fall back to useEffect there.
 const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
@@ -5236,6 +5237,11 @@ export function SeatingEditor({
      (no longer drawn) it was the address re-read with the lab in it. */
   const [show3d, setShow3d] = useState(inGuests ? details?.open3d === true : Boolean(details?.lab));
   const [seen3d, setSeen3d] = useState(show3d);
+  /* 🎞 2D ↔ 3D glide (owner 4 Dec, `lib/seat-plan-glide.ts`): on the way back to 2D the room stays up — fading — until
+     its camera has landed on the top view; the 2D plan is already live underneath. */
+  const [leaving3d, setLeaving3d] = useState(false);
+  const room3dRef = useRef<HTMLDivElement>(null);
+  const glideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const in3d = inGuests ? show3d && Boolean(details?.lab) : Boolean(details?.lab);
   /* 🗺 SEATS 2D IS THE ROOM, LIST IS THE PEOPLE (owner 2026-11-01, DECISION_LOG — supersedes the same-day "2D does the
      same"): in Guests › Seats the 2D plan edits the ROOM only. A tap on a table only SELECTS it (drag to move) and its
@@ -5930,8 +5936,27 @@ export function SeatingEditor({
   /* 🗂 R4: Guests' switches change the address in place (`replaceState`) — a reload or a shared link lands on the same
      mode — and never ask the server again. Leaving the 3D room re-reads the plan ONCE (`router.refresh`): the room may
      have moved a table, and the 2D plan must draw saved truth. */
+  const glideAllowed = () =>
+    typeof window !== 'undefined' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const go3d = () => {
     if (inGuests) {
+      if (glideTimer.current) clearTimeout(glideTimer.current);
+      if (glideAllowed()) {
+        if (leaving3d) {
+          // A tap mid-glide: the room turns round from where it is.
+          requestSeatGlide('in');
+        } else {
+          // From the 2D plan: the room starts flat under a straight-down camera and fades in over the plan.
+          if (room3dRef.current) room3dRef.current.style.opacity = '0';
+          requestSeatGlide('in', true);
+          glideTimer.current = setTimeout(() => {
+            // A room that never picked it up (still loading, or no WebGL) is shown as it is.
+            if (seatGlide.pending?.dir === 'in') seatGlide.pending = null;
+            if (room3dRef.current && room3dRef.current.style.opacity === '0') room3dRef.current.style.opacity = '';
+          }, 2500);
+        }
+      }
+      setLeaving3d(false);
       setShow3d(true);
       setSeen3d(true);
       window.history.replaceState(window.history.state, '', seatViewHref('3d'));
@@ -5946,12 +5971,31 @@ export function SeatingEditor({
   };
   const leave3d = (seat: 'list' | null) => {
     if (inGuests) {
+      if (glideTimer.current) clearTimeout(glideTimer.current);
+      if (glideAllowed() && room3dRef.current?.querySelector('canvas')) {
+        requestSeatGlide('out');
+        setLeaving3d(true);
+        // A room that never says it landed still gets out of the way.
+        glideTimer.current = setTimeout(() => setLeaving3d(false), GLIDE_OUT_TOTAL_MS + 1200);
+      }
       setShow3d(false);
       window.history.replaceState(window.history.state, '', seatViewHref(seat));
       // one-render: keep (other-frame) — the 3D room saved its moves through its own lock; the 2D plan re-reads them once.
       router.refresh();
     } else router.push(seatViewHref(seat), { scroll: false });
   };
+  useEffect(() => {
+    const landed = () => {
+      if (glideTimer.current) clearTimeout(glideTimer.current);
+      setLeaving3d(false);
+    };
+    window.addEventListener(SEAT_GLIDE_LANDED_EVENT, landed);
+    return () => window.removeEventListener(SEAT_GLIDE_LANDED_EVENT, landed);
+  }, []);
+  useIsoLayoutEffect(() => {
+    // Hidden again: the next way in (a link, Accents…) opens at full strength.
+    if (!in3d && !leaving3d && room3dRef.current) room3dRef.current.style.opacity = '';
+  }, [in3d, leaving3d]);
   useEffect(() => {
     if (switchAfterSaveRef.current && !isPending && !layoutDirty) {
       switchAfterSaveRef.current = false;
@@ -11885,7 +11929,12 @@ export function SeatingEditor({
         {details?.lab && (!inGuests || seen3d) ? (
           /* 🗂 R4: in Guests the room is mounted the first time it is opened and KEPT (hidden while 2D or List shows) —
              its code and its lock load once. */
-          <div data-seat-plan-3d="" hidden={!in3d} className="absolute inset-0 z-[45] overflow-hidden bg-cream">
+          <div
+            ref={room3dRef}
+            data-seat-plan-3d=""
+            hidden={!in3d && !leaving3d}
+            className={`absolute inset-0 z-[45] overflow-hidden bg-cream${leaving3d ? ' pointer-events-none' : ''}`}
+          >
             <SeatRoomLinkContext.Provider value={inGuests ? roomLink : null}>{details.lab}</SeatRoomLinkContext.Provider>
           </div>
         ) : null}

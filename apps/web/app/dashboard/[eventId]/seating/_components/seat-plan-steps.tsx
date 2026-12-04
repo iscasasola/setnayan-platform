@@ -53,18 +53,21 @@ export function SeatPlanSteps({
     };
   });
   return (
-    <div data-seat-plan-steps="" data-seat-step={step} className="flex shrink-0 flex-col gap-2 px-4 pb-2 pt-1">
-      {chapter ? (
-        <p data-seat-plan-chapter="" className="truncate text-sn-sm font-semibold text-ink/70">
-          {chapter}
-        </p>
-      ) : null}
+    <div data-seat-plan-steps="" data-seat-step={step} className="flex shrink-0 flex-col gap-1.5 px-4 pb-2 pt-1">
       <PillSelector label="Seat plan steps" value={step} options={options} onPick={onStep} data="data-seat-plan-step" />
-      <div className="flex min-h-10 items-center gap-2">
-        <p data-seat-plan-step-status="" className="min-w-0 flex-1 text-sn-md leading-snug text-ink/70 [overflow-wrap:anywhere]">
-          {status}
-        </p>
-      </div>
+      {/* 📏 ONE line under the steps — the chapter, then the step's count (Ship's review of #8735: three rows over the
+          floor left a 375 phone's plan a third of the screen). */}
+      <p data-seat-plan-step-status="" className="min-w-0 text-sn-sm leading-snug text-ink/70 [overflow-wrap:anywhere]">
+        {chapter ? (
+          <>
+            <span data-seat-plan-chapter="" className="font-semibold">
+              {chapter}
+            </span>
+            {' · '}
+          </>
+        ) : null}
+        {status}
+      </p>
     </div>
   );
 }

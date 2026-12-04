@@ -203,7 +203,8 @@ test('a guest read that did not happen prints "Couldn’t read", never 0 coming'
   const html = await paint({ facts: f, roster: null });
   assert.doesNotMatch(html, /data-count="home-coming"/, 'no "coming" number is drawn from a read that did not happen');
   const coming = html.slice(html.indexOf('data-home-card-number="coming"'), html.indexOf('</a>', html.indexOf('data-home-card-number="coming"')));
-  assert.match(coming, /Couldn’t read guests/);
+  // (3 Dec 2026: the panel says it as its fact — "Couldn’t read" over "guests".)
+  assert.match(coming.replace(/<[^>]+>/g, ' '), /Couldn’t read\s+guests/);
   assert.doesNotMatch(coming, />0</);
 });
 

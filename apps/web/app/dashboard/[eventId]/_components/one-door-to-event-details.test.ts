@@ -108,11 +108,12 @@ test('2 · Home draws NO door to the Event Details page — at either width the 
   const card = renderToStaticMarkup(
     React.createElement(HomeCoverBand, {
       cover: { name: 'Cale & Ice', eyebrow: 'Wedding · 14 Feb 2027' },
-      numbers: [{ key: 'days', figure: '51', words: 'days', href: countdownDoor('EVT123'), count: { value: 51, format: 'int' } }],
+      numbers: [{ key: 'days', figure: '51', words: 'days', value: '51', label: 'days to go', short: '51 d', href: countdownDoor('EVT123'), count: { value: 51, format: 'int' } }],
     }),
   );
   const doors = [...card.matchAll(/<a\b[^>]*href="([^"]*)"/g)].map((m) => m[1]);
-  assert.deepEqual(doors, ['/dashboard/EVT123?date=find'], 'the days number is not the Date Finder’s one door');
+  // (3 Dec 2026: the pinned row carries the same days door once the band has pinned — the same one door, twice drawn.)
+  assert.deepEqual([...new Set(doors)], ['/dashboard/EVT123?date=find'], 'the days number is not the Date Finder’s one door');
   // 🖥 THE DESKTOP (the detail cards, `md:` up) — never a /details literal.
   const row = code('home-control-row.tsx');
   assert.doesNotMatch(row, /\/details[`'"]/, 'the desktop Home cards link to the Event Details page again');

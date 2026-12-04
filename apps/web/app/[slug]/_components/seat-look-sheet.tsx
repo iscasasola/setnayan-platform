@@ -28,6 +28,7 @@ import {
   SEAT_SKIN_UNDERTONES,
   allowedOutfits,
   bangsOf,
+  SEAT_HAIR_OWN_FRINGE,
   coloursFor,
   hairSetOf,
   type SeatDressCode,
@@ -202,19 +203,22 @@ export function SeatLookSheet({
           <h3 id="seat-look-hair" className="pb-2 text-sn-15 font-bold text-ink">Hair</h3>
           <div className="flex flex-wrap gap-2" role="group" aria-labelledby="seat-look-hair">
             {hairs.map((h) => (
-              <Chip key={h} on={h === draft.hair} onClick={() => pick({ hair: h })}>{h}</Chip>
+              <Chip key={h} on={h === draft.hair} onClick={() => pick(SEAT_HAIR_OWN_FRINGE.includes(h) ? { hair: h, bangs: 'None' } : { hair: h })}>{h}</Chip>
             ))}
           </div>
         </section>
 
-        <section className="pt-3" aria-labelledby="seat-look-bangs">
-          <h3 id="seat-look-bangs" className="pb-2 text-sn-15 font-bold text-ink">Bangs</h3>
-          <div className="flex flex-wrap gap-2" role="group" aria-labelledby="seat-look-bangs">
-            {bangs.map(([n]) => (
-              <Chip key={n} on={n === draft.bangs} onClick={() => pick({ bangs: n })}>{n}</Chip>
-            ))}
-          </div>
-        </section>
+        {/* a cut that carries its own fringe (the men's modern cuts) has no Bangs pick: a second fringe would not show */}
+        {SEAT_HAIR_OWN_FRINGE.includes(draft.hair) ? null : (
+          <section className="pt-3" aria-labelledby="seat-look-bangs">
+            <h3 id="seat-look-bangs" className="pb-2 text-sn-15 font-bold text-ink">Bangs</h3>
+            <div className="flex flex-wrap gap-2" role="group" aria-labelledby="seat-look-bangs">
+              {bangs.map(([n]) => (
+                <Chip key={n} on={n === draft.bangs} onClick={() => pick({ bangs: n })}>{n}</Chip>
+              ))}
+            </div>
+          </section>
+        )}
       </div>
     </Sheet>
   );

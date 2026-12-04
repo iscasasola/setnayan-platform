@@ -75,7 +75,7 @@ test('1 · chapters are editable only on the Schedule page', () => {
   }
   // The page mounts the host around its views, and a tap on a rail chapter opens the chapter's page.
   const page = code('page.tsx');
-  assert.match(page, /<ChaptersHost eventId=\{eventId\} input=\{input\} dateLine=\{dateLine\} initialView=\{initialView\}>/, 'the Schedule page does not mount the chapters');
+  assert.match(page, /<ChaptersHost eventId=\{eventId\} input=\{input\} dateLine=\{dateLine\} initialView=\{initialView\} initialPlanFilter=\{initialPlanFilter\}>/, 'the Schedule page does not mount the chapters');
   assert.match(page, /<ChaptersFrame eventId=\{eventId\} input=\{chaptersInput\}/, 'the Schedule page does not hand its views to the chapters');
   const rail = code('_components/day-rail.tsx');
   assert.match(body(rail, 'onMomentClick'), /if \(ch\) return ch\.open\(m\.block_id\);/, 'a tapped chapter on the rail does not open its page');

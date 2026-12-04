@@ -38,6 +38,7 @@ import {
   removedSeatSet,
   roomBoxM,
   rotatePoint,
+  parseSerpentineSides,
   shapeHintFor,
   tableGeometry,
   type SeatSlot,
@@ -65,6 +66,11 @@ export {
   rotationWorldY,
   shapeHintFor,
   squareSideCounts,
+  serpentineChairSplit,
+  serpentineSeatsPerPiece,
+  parseSerpentineSides,
+  SERPENTINE_PIECE_SEATS,
+  type SerpentineSides,
   SQUARE_SEATS,
   tableGeometry,
   worldToPctM,
@@ -146,6 +152,10 @@ export type EventTableRow = {
   // read from or written to `event_tables`; a couple's row leaves both unset and draws from `table_type` as always.
   plan_shape?: PlanTableShape | null;
   chairs_at_ends?: boolean;
+  /** 🪑 A serpentine piece's chairs: one side facing the room ('one', the default) or face to face ('both')
+   *  (`event_tables.serpentine_sides`, owner GO 3 Dec 2026). Every piece of one serpentine carries the same value.
+   *  Optional so render-only literals need not set it; fetchTables always returns it. Never `chairs_at_ends`. */
+  serpentine_sides?: 'one' | 'both';
 };
 
 export type TableKind = 'regular' | 'vip' | 'elders' | 'spare';
@@ -220,7 +230,7 @@ export async function fetchTables(
   const { data, error } = await supabase
     .from('event_tables')
     .select(
-      'table_id,public_id,event_id,table_label,table_type,capacity,sort_order,x_pos,y_pos,rotation_deg,removed_seats,qr_token,qr_published_at,link_group_id,link_group_label,is_vip,label_is_auto,table_kind,locked',
+      'table_id,public_id,event_id,table_label,table_type,capacity,sort_order,x_pos,y_pos,rotation_deg,removed_seats,qr_token,qr_published_at,link_group_id,link_group_label,is_vip,label_is_auto,table_kind,locked,serpentine_sides',
     )
     .eq('event_id', eventId)
     .order('sort_order', { ascending: true })
@@ -248,6 +258,7 @@ export async function fetchTables(
       label_is_auto: r.label_is_auto === true,
       table_kind: parseTableKind(r.table_kind, r.is_vip),
       locked: r.locked === true,
+      serpentine_sides: parseSerpentineSides(r.serpentine_sides),
     };
   }));
 }
@@ -3464,6 +3475,10 @@ export function checkPlacement(
       violations.push({ otherId: other.tableId, kind: 'overlap', depthPx: body });
       continue;
     }
+    // 🪑 A joined set (or the pieces of one serpentine) is ONE table to people (DECISION_LOG 2026-12-02 rulings 4–5): its
+    // pieces never overlap, but the walkway is kept AROUND the table, not between its own pieces (an S-curve's first
+    // and third pieces sit closer than a walkway by design). Membership never excuses a body overlap.
+    if (pose.linkGroupId != null && other.linkGroupId === pose.linkGroupId) continue;
     if (gap > 0) {
       const infl = footprintsOverlap(fp, fo, gap);
       if (infl > 0) violations.push({ otherId: other.tableId, kind: 'tight', depthPx: infl });

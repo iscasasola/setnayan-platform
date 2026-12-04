@@ -34,12 +34,19 @@ export type HomeScheduleBlock = {
   responsible_vendor_ids?: string[] | null;
 } & Record<string, unknown>;
 
-/** One line of a face: the chapter (k) and when · what · where (v). `chapterId` is what a tap on it opens. */
-export type HomeScheduleLine = { chapterId: string; k: string; v: string };
+/**
+ * One line of a face: the chapter (k) and when · what · where (v). `chapterId` is what a tap on it opens.
+ * 📅 Today's "next on the schedule" fact (owner 3 Dec 2026, "TODAY, PLANNED SIMPLY") reads two more words off the same
+ * line: `clock` — its start as the venue's wall clock ("6:00 AM", or "Time TBA") — and, for a chapter running now,
+ * `until` — when it ends ("4:30 PM"; absent when the chapter keeps no end).
+ */
+export type HomeScheduleLine = { chapterId: string; k: string; v: string; clock?: string; until?: string };
 
 export type HomeScheduleFacts = {
   /** How many chapters the event has — 0 = none yet (a measured zero: the read answered). */
   chapters: number;
+  /** ⏰ How many of them keep no clock yet (`time_tba`) — Today says "N chapters need a time" when none has one. */
+  untimed?: number;
   /** Every chapter running now, in start order. */
   now: HomeScheduleLine[];
   /** The next chapter(s) — every one starting at the same minute. */
@@ -130,7 +137,7 @@ export function homeScheduleFrom(i: {
       const day = wallDay(c.start_at);
       const dayStart = plannedInstant(`${day}T00:00`, i.tz);
       if (day > i.today && dayStart !== null) {
-        upcoming.push({ at: dayStart, line: { chapterId: c.block_id, k: c.label, v: [i.undated ? null : dayWords(c.start_at), TIME_TBA, placeOf(c)].filter(Boolean).join(' · ') } });
+        upcoming.push({ at: dayStart, line: { chapterId: c.block_id, k: c.label, v: [i.undated ? null : dayWords(c.start_at), TIME_TBA, placeOf(c)].filter(Boolean).join(' · '), clock: TIME_TBA } });
       }
       continue;
     }
@@ -149,9 +156,12 @@ export function homeScheduleFrom(i: {
       const v = running
         ? [clockWords(running.start_at), running.label, placeOf(running)].filter(Boolean).join(' · ')
         : [clockWords(c.start_at), placeOf(c)].filter(Boolean).join(' · ');
-      now.push({ chapterId: c.block_id, k: c.label, v });
+      // Its end as the venue's clock: its own end, else its last moment's — never the one-hour guess.
+      const lastKid = kids.at(-1);
+      const until = clockWords(c.end_at) || clockWords(lastKid?.end_at ?? null) || '';
+      now.push({ chapterId: c.block_id, k: c.label, v, clock: clockWords(c.start_at), ...(until ? { until } : {}) });
     } else if (start > i.nowMs) {
-      upcoming.push({ at: start, line: { chapterId: c.block_id, k: c.label, v: [when(c.start_at), placeOf(c)].filter(Boolean).join(' · ') } });
+      upcoming.push({ at: start, line: { chapterId: c.block_id, k: c.label, v: [when(c.start_at), placeOf(c)].filter(Boolean).join(' · '), clock: clockWords(c.start_at) } });
     }
   }
   upcoming.sort((a, b) => a.at - b.at);
@@ -177,7 +187,7 @@ export function homeScheduleFrom(i: {
   for (const t of i.tasks) if (t.vendor_id) named.add(t.vendor_id);
   const oweTimes = new Set(i.bookedVendorIds.filter((v) => !named.has(v))).size;
 
-  return { chapters: chapters.length, now, next, then, toApprove: i.openRequests, needYou, oweTimes, timesSet: i.timesSet ?? null };
+  return { chapters: chapters.length, untimed: chapters.filter((c) => c.time_tba).length, now, next, then, toApprove: i.openRequests, needYou, oweTimes, timesSet: i.timesSet ?? null };
 }
 
 /** Release shows in the last week before the day, and on the day (plan §3b: "Release (one week out, Pro)"). */

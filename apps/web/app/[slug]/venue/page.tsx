@@ -5,7 +5,7 @@ import { notFound, redirect } from 'next/navigation';
 import { resolveProfile, surfaceEnabled } from '@/lib/event-type-profile';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { canViewSlugEvent } from '@/lib/slug-access';
-import { withBoothShopFacts } from './_lib/venue-scene-joins.server';
+import { withBoothShopFacts, withSerpentineSides } from './_lib/venue-scene-joins.server';
 import { GuestVenueLoader } from './_components/guest-venue-loader';
 import { guestAvatarsEnabled } from '@/lib/venue-avatars';
 import { sanitizeRolePalette } from '@/lib/mood-board';
@@ -239,6 +239,8 @@ export default async function VenuePage({
     // A7-01: the one booth join, shared with the live-refresh route.
     scene = await withBoothShopFacts(admin, scene, eventId);
   }
+  // 🪑 A serpentine's side(s) — the RPC predates `serpentine_sides`; the same join the live-refresh route makes.
+  if (scene) scene = await withSerpentineSides(admin, scene, eventId);
 
   // Three unrelated causes used to share one plate. The event-does-not-exist
   // case is gone (notFound() above); these are the remaining two, and they need

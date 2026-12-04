@@ -97,7 +97,7 @@ test('1 · ONE list under the card, by urgency, on the shared parts — never a 
   assert.doesNotMatch(screen, /HomeTodoList|\{asks\}/, 'the first screen still draws the To do block or the asks block');
 });
 
-test('2 · the card’s information is KEPT as the name strip and ONE number line — each number a door', () => {
+test('2 · the card’s information is KEPT as the name strip and ONE panel of facts — each a door', () => {
   const c = fixtureControl('e1');
   const html = drawHome({ control: c });
   const card = slice(html, 'data-home-cover', ['data-home-column']);
@@ -105,12 +105,13 @@ test('2 · the card’s information is KEPT as the name strip and ONE number lin
   assert.equal(count(card, 'data-home-card-countdown='), 1, 'the days number is not the countdown’s one door');
   assert.match(card, /data-home-card-countdown=""[^>]*href="\/dashboard\/e1\?date=find"|href="\/dashboard\/e1\?date=find"[^>]*data-home-card-countdown=""/, 'the days number no longer opens the Date Finder');
   const nums = slice(card, 'data-home-card-numbers', ['</div>']);
-  assert.match(text(nums), /51 days ?· ?96 coming ?· ?₱44,550 to pay/, 'the line is not days · coming · to pay');
+  // 3 Dec 2026 ("TODAY, PLANNED SIMPLY"): the line is the panel's top row — each figure over its words.
+  assert.match(text(nums), /51 days to go ?96 coming ?₱44,550 to pay/, 'the top row is not days · coming · to pay');
   assert.match(nums, /data-home-card-number="coming"[^>]*href="\/dashboard\/e1\/guests\?q=coming"/, '"coming" does not open Guests');
   assert.match(nums, /data-home-card-number="pay"[^>]*href="\/dashboard\/e1\/budget"/, '"to pay" does not open Budget');
   // Gone from the card: the big countdown, the count line and the strip (the count is the list's head; the item is row one).
   assert.equal(count(card, 'data-home-card-need') + count(card, 'data-home-today='), 0, 'the count line or the strip is back on the card');
-  assert.doesNotMatch(text(card), /days to go/, 'the big countdown is back beside the line');
+  assert.doesNotMatch(card, /class="hc-ecard-cd"|class="hc-ecard-n[ "]/, 'the big countdown is back beside the panel');
   const band = src('app', 'dashboard', '[eventId]', '_components', 'home-cover-band.tsx');
   assert.match(band, /data-home-card-numbers=""/);
   assert.match(src('app', 'dashboard', '[eventId]', '_components', 'home-first-screen.tsx'), /numbers=\{eventTodayNumbers\(control\)\}/, 'the line is not the one reader’s');

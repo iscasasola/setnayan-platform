@@ -57,6 +57,13 @@ import {
   type TableType,
   seatingFloorOf,
   seatingGridLayout,
+  joinCapRefusal,
+  orderUnitMembers,
+  planUnitResize,
+  seatCapRefusal,
+  unitKindOf,
+  unitSeats,
+  type SerpentineSides,
 } from '@/lib/seat-plan-engine';
 import { arrangeKeeps, parseRestoreSeats, parseSeatScope, restorableSeats, seatsThatStay, seatsToClear, type RestoreSeat } from '@/lib/seat-plan-scope';
 import { refuseLimitedHelper } from '@/lib/host-gate';
@@ -1515,21 +1522,214 @@ export async function commitWeld(formData: FormData) {
   revalidatePath(`/dashboard/${eventId}/seating`);
 }
 
+// ---------------------------------------------------------------------------
+// 🪑 A JOINED SET OR A SERPENTINE IS ONE TABLE (seat plan BUILD-PLAN § 4 row 5 · DECISION_LOG 2026-12-02 rulings 4–5).
+// Its seats are shared EVENLY over its tables (the extra seats on the first ones), it seats up to 20 (a set already
+// over 20 is kept, never trimmed, and can't grow), and a serpentine grows a curved piece every 5 seats and drops its
+// empty end piece. The rules are `lib/seat-plan-engine/sets.ts`; this writes them. Folded into the existing actions
+// (`updateTableType`, `linkTables`): no new server action.
+// ---------------------------------------------------------------------------
+type UnitRefusal = { refusedWhy: string };
+type UnitDone = { unseated: number; seated: number; notSeated: number; pieces: number; addedTableIds: string[] };
+
+/** A new serpentine piece's spot, computed by the editor (it holds the room's measures and the overlap oracle). */
+type NewPiece = { xPct: number; yPct: number; rotationDeg: number };
+
+function parseNewPieces(raw: FormDataEntryValue | null): NewPiece[] | null {
+  if (typeof raw !== 'string' || raw.length === 0) return [];
+  try {
+    const v = JSON.parse(raw) as unknown;
+    if (!Array.isArray(v) || v.length > 4) return null;
+    const out: NewPiece[] = [];
+    for (const x of v) {
+      const xPct = Number((x as NewPiece).xPct);
+      const yPct = Number((x as NewPiece).yPct);
+      const rotationDeg = Number((x as NewPiece).rotationDeg);
+      if (![xPct, yPct, rotationDeg].every(Number.isFinite)) return null;
+      out.push({ xPct: Math.max(-300, Math.min(900, xPct)), yPct: Math.max(-300, Math.min(900, yPct)), rotationDeg: ((Math.round(rotationDeg) % 360) + 360) % 360 });
+    }
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Set a unit's seats to `total`, shared evenly, and seat `newcomers` in the chairs after everyone already there.
+ * `room` orders the members along the plan. Returns a plain refusal, a locked-seat refusal, or what was done.
+ */
+async function writeUnitSeats(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  eventId: string,
+  read: { tables: Awaited<ReturnType<typeof fetchTables>>; assignments: Awaited<ReturnType<typeof fetchAssignments>>; room: { w: number; d: number } },
+  tableId: string,
+  total: number,
+  opts: { newPieces?: NewPiece[]; newcomers?: string[]; current?: number; sides?: SerpentineSides },
+): Promise<UnitRefusal | SeatLockedRefusal | UnitDone> {
+  const t = read.tables.find((x) => x.table_id === tableId);
+  if (!t) throw new Error('Table not found');
+  const unit = t.link_group_id ? read.tables.filter((x) => x.link_group_id === t.link_group_id) : [t];
+  const ordered = orderUnitMembers(unit, (m) =>
+    m.x_pos == null || m.y_pos == null ? null : metricPoseM(m, Number(m.x_pos), Number(m.y_pos), read.room),
+  );
+  const ids = new Set(ordered.map((m) => m.table_id));
+  const seatedHere = read.assignments.filter((a) => ids.has(a.table_id));
+  const newPieces = opts.newPieces ?? [];
+  // The rules (the cap, the even split, the pieces, who sits where) are the engine's ONE plan (lib/seat-plan-engine/sets.ts).
+  const resize = planUnitResize(ordered, seatedHere, total, {
+    current: opts.current,
+    sides: opts.sides,
+    newPieces: newPieces.length,
+    newcomers: opts.newcomers ?? [],
+  });
+  if ('refusedWhy' in resize) return { refusedWhy: resize.refusedWhy };
+  if ('refusedLocked' in resize) return SEAT_LOCKED_REFUSAL;
+  const { slots, drop, plan, sides, keepLinked } = resize;
+
+  // 1 · new serpentine pieces, joined to the serpentine (it becomes one table: one name, one count).
+  const now = new Date().toISOString();
+  const lead = ordered[0]!;
+  const groupId = t.link_group_id ?? (slots.length - drop.length > 1 ? crypto.randomUUID() : null);
+  const groupLabel = t.link_group_label ?? (groupId ? lead.table_label : null);
+  const addedTableIds: string[] = [];
+  if (newPieces.length > 0) {
+    const sortBase = Math.max(...read.tables.map((x) => x.sort_order ?? 0)) + 1;
+    const { data: made, error: addErr } = await supabase
+      .from('event_tables')
+      .insert(
+        newPieces.map((p, j) => ({
+          event_id: eventId,
+          table_label: lead.table_label,
+          label_is_auto: lead.label_is_auto === true,
+          table_type: 'serpentine' as TableType,
+          capacity: slots.find((s) => s.tableId === `new-${j}`)!.chairs,
+          sort_order: sortBase + j,
+          x_pos: p.xPct,
+          y_pos: p.yPct,
+          rotation_deg: p.rotationDeg,
+          serpentine_sides: sides,
+          link_group_id: groupId,
+          link_group_label: groupLabel,
+        })),
+      )
+      .select('table_id,sort_order');
+    if (addErr) throw new Error(addErr.message);
+    const bySort = [...(made ?? [])].sort((a, b) => (a.sort_order as number) - (b.sort_order as number));
+    bySort.forEach((r) => addedTableIds.push(r.table_id as string));
+  }
+  const realId = (id: string) => (id.startsWith('new-') ? addedTableIds[Number(id.slice(4))]! : id);
+
+  // 2 · each kept member's chairs, and the link that makes them one table (or none, when one piece is left).
+  for (const s of slots) {
+    if (!s.write) continue;
+    const { error } = await supabase
+      .from('event_tables')
+      .update({
+        capacity: s.write.capacity,
+        removed_seats: s.write.removed_seats,
+        ...(s.write.serpentine_sides ? { serpentine_sides: s.write.serpentine_sides } : {}),
+        ...(keepLinked ? { link_group_id: groupId, link_group_label: groupLabel } : { link_group_id: null, link_group_label: null }),
+        updated_at: now,
+      })
+      .eq('event_id', eventId)
+      .eq('table_id', s.tableId);
+    if (error) throw new Error(error.message);
+  }
+
+  // 3 · who moves to another chair of the same table (never a chair someone keeps), then who is newly seated.
+  for (const m of plan.moves) {
+    const { error } = await supabase
+      .from('event_seat_assignments')
+      .update({ table_id: realId(m.table_id), seat_number: m.seat })
+      .eq('event_id', eventId)
+      .eq('guest_id', m.guest_id);
+    if (error) throw new Error(error.message);
+  }
+  if (plan.seats.length > 0) {
+    const { error } = await supabase.from('event_seat_assignments').upsert(
+      plan.seats.map((x) => ({ event_id: eventId, table_id: realId(x.table_id), guest_id: x.guest_id, seat_number: x.seat, ...placedByCouple() })),
+      { onConflict: 'event_id,guest_id' },
+    );
+    if (error) throw new Error(error.message);
+  }
+
+  // 4 · the serpentine's empty end pieces go (everyone in them has moved up).
+  if (drop.length > 0) {
+    const { error } = await supabase.from('event_tables').delete().eq('event_id', eventId).in('table_id', drop);
+    if (error) throw new Error(error.message);
+  }
+  return { unseated: 0, seated: plan.seats.length, notSeated: plan.notSeated.length, pieces: slots.length - drop.length, addedTableIds };
+}
+
 // Change a table's STYLE/type (owner-directed 2026-06-13: "they picked long
 // table, then decided to make them round tables — give them the right to do
 // so"). Capacity resets to the new type's seat count and the geometry changes,
 // so deleted-chair state (removed_seats) is cleared and any guest sitting in a
 // chair that no longer exists is returned to the unseated pool. Position +
 // label are kept. Returns how many guests were unseated so the editor can say.
+export type UpdateTableTypeResult = {
+  unseated: number;
+  /** 🪑 A plain line saying why the change was refused (the 20-seat cap, a seat someone sits in). Nothing was saved. */
+  refusedWhy?: string;
+  /** A unit's seats: people newly seated, people who found no chair, the serpentine's pieces, the pieces it grew. */
+  seated?: number;
+  notSeated?: number;
+  pieces?: number;
+  addedTableIds?: string[];
+};
+
 export async function updateTableType(
   formData: FormData,
-): Promise<{ unseated: number }> {
+): Promise<UpdateTableTypeResult | (UpdateTableTypeResult & SeatLockedRefusal)> {
   await refuseLimitedHelper(formData.get('event_id'), 'seat_plan');
   const eventId = formData.get('event_id');
   const tableId = formData.get('table_id');
   const newType = formData.get('table_type');
   if (typeof eventId !== 'string' || typeof tableId !== 'string' || !isValidTableType(newType)) {
     throw new Error('Invalid input');
+  }
+
+  /* 🪑 A UNIT'S SEATS (seat plan BUILD-PLAN § 4 row 5): `unit_seats` = the seats a joined set or a serpentine should
+     have, shared evenly over its tables; a serpentine grows or drops pieces (`new_pieces` = where the editor placed the
+     new ones). `seat_guest_ids` = people seated at it in the same write (seating more people grows a serpentine). */
+  const unitRaw = formData.get('unit_seats');
+  if (typeof unitRaw === 'string' && unitRaw.length > 0) {
+    const want = Number(unitRaw);
+    if (!Number.isInteger(want) || want < 1 || want > 64) throw new Error('Invalid input');
+    const newPieces = parseNewPieces(formData.get('new_pieces'));
+    if (newPieces === null) throw new Error('Invalid input');
+    let newcomers: string[] = [];
+    try {
+      const v = JSON.parse(String(formData.get('seat_guest_ids') ?? '[]')) as unknown;
+      newcomers = Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && UUID_RE.test(x)).slice(0, SEAT_WRITE_MAX) : [];
+    } catch {
+      throw new Error('Invalid input');
+    }
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) redirect('/login');
+    await assertSeatingLockHeld(supabase, eventId, lockIdFrom(formData));
+    if ((await lockedSeatGuests(supabase, eventId, newcomers)).length > 0) {
+      revalidatePath(`/dashboard/${eventId}/seating`);
+      return { unseated: 0, ...SEAT_LOCKED_REFUSAL };
+    }
+    const [tables, assignments, floorPlan] = await Promise.all([
+      fetchTables(supabase, eventId),
+      fetchAssignments(supabase, eventId),
+      fetchFloorPlan(supabase, eventId),
+    ]);
+    // 🪑 `serpentine_sides` = one side or both (a serpentine only); the same write re-spreads its seats and pieces.
+    const sidesRaw = formData.get('serpentine_sides');
+    if (sidesRaw !== null && sidesRaw !== 'one' && sidesRaw !== 'both') throw new Error('Invalid input');
+    const sides = sidesRaw === 'one' || sidesRaw === 'both' ? sidesRaw : undefined;
+    const res = await writeUnitSeats(supabase, eventId, { tables, assignments, room: roomBoxM(floorPlan) }, tableId, want, { newPieces, newcomers, sides });
+    if ('refusedWhy' in res) return { unseated: 0, refusedWhy: res.refusedWhy };
+    if ('refused' in res) return { unseated: 0, ...SEAT_LOCKED_REFUSAL };
+    await refreshSeatingLock(supabase, lockIdFrom(formData));
+    revalidatePath(`/dashboard/${eventId}/seating`);
+    return res;
   }
   // ⬛ A square chooses its count (4–12): a `capacity` sent with a square sets it, and the chairs re-spread.
   // Every other style resets to its catalog count, as before.
@@ -1546,6 +1746,28 @@ export async function updateTableType(
   if (!user) redirect('/login');
 
   await assertSeatingLockHeld(supabase, eventId, lockIdFrom(formData));
+
+  /* 🪑 A table in a joined set: the set seats up to 20, and after the change its seats are shared evenly again. */
+  const [allTables, floorForSet] = await Promise.all([fetchTables(supabase, eventId), fetchFloorPlan(supabase, eventId)]);
+  const me = allTables.find((x) => x.table_id === tableId);
+  const set = me?.link_group_id ? allTables.filter((x) => x.link_group_id === me.link_group_id) : [];
+  let setTotal: number | null = null;
+  if (me && set.length > 1) {
+    const current = unitSeats(set);
+    const next = current - effectiveCapacity(me.capacity, me.removed_seats) + newCapacity;
+    const after = set.map((m) => (m.table_id === tableId ? { ...m, table_type: newType } : m));
+    const why = seatCapRefusal(current, next, unitKindOf(after));
+    if (why) return { unseated: 0, refusedWhy: why };
+    setTotal = next;
+  }
+  const spreadSet = async () => {
+    if (setTotal === null) return;
+    const [tablesNow, assignmentsNow] = await Promise.all([fetchTables(supabase, eventId), fetchAssignments(supabase, eventId)]);
+    const spread = await writeUnitSeats(supabase, eventId, { tables: tablesNow, assignments: assignmentsNow, room: roomBoxM(floorForSet) }, tableId, setTotal, { current: setTotal });
+    if ('refusedWhy' in spread || 'refused' in spread) {
+      logQueryError('seating.updateTableType.spread', { message: 'refusedWhy' in spread ? spread.refusedWhy : 'locked seat' }, { event_id: eventId }, 'graceful_degrade');
+    }
+  };
 
   // Guests sitting in a chair index that the new (smaller) shape no longer has
   // are unseated. Chairs 0..newCapacity-1 keep their occupant; null-seat rows
@@ -1585,6 +1807,7 @@ export async function updateTableType(
       .eq('table_id', tableId)
       .eq('event_id', eventId);
     if (sqErr) throw new Error(sqErr.message);
+    await spreadSet();
     await refreshSeatingLock(supabase, lockIdFrom(formData));
     revalidatePath(`/dashboard/${eventId}/seating`);
     return { unseated: plan.unseat.length };
@@ -1628,6 +1851,7 @@ export async function updateTableType(
     .eq('event_id', eventId);
   if (error) throw new Error(error.message);
 
+  await spreadSet();
   await refreshSeatingLock(supabase, lockIdFrom(formData));
   revalidatePath(`/dashboard/${eventId}/seating`);
   return { unseated: unseatIds.length };
@@ -1636,7 +1860,7 @@ export async function updateTableType(
 // Delete or restore a single chair at a table (toggles membership of
 // removed_seats). Clears the edge where two tables connect. Refuses to delete a
 // seat that's currently occupied — unseat the guest first.
-export async function setTableSeat(formData: FormData) {
+export async function setTableSeat(formData: FormData): Promise<{ refusedWhy: string } | void> {
   await refuseLimitedHelper(formData.get('event_id'), 'seat_plan');
   const eventId = formData.get('event_id');
   const tableId = formData.get('table_id');
@@ -1667,6 +1891,14 @@ export async function setTableSeat(formData: FormData) {
   if (removed) {
     const occupied = assignments.some((a) => a.table_id === tableId && a.seat_number === seat);
     if (occupied) throw new Error('Unseat the guest before removing this chair');
+  }
+
+  // 🪑 A chair brought back at a joined set counts toward the set's 20 (owner 2 Dec 2026); a set past it is kept, never grown.
+  if (!removed && table.link_group_id && removedSeatSet(table.removed_seats, table.capacity).has(seat)) {
+    const unit = tables.filter((x) => x.link_group_id === table.link_group_id);
+    const cur = unitSeats(unit);
+    const why = seatCapRefusal(cur, cur + 1, unitKindOf(unit));
+    if (why) return { refusedWhy: why };
   }
 
   const next = new Set(removedSeatSet(table.removed_seats, table.capacity));
@@ -1967,7 +2199,7 @@ export async function updateTableLabel(formData: FormData) {
 // existing grouped data and the `unlinkTable` break-apart path keep working, and
 // it now enforces the connectable-set gate (round / sweetheart reject) should
 // any future caller use it. It is NOT reachable from a drag.
-export async function linkTables(formData: FormData) {
+export async function linkTables(formData: FormData): Promise<{ refusedWhy: string } | SeatLockedRefusal | void> {
   await refuseLimitedHelper(formData.get('event_id'), 'seat_plan');
   const eventId = formData.get('event_id');
   const tableA = formData.get('table_id_a');
@@ -1989,13 +2221,21 @@ export async function linkTables(formData: FormData) {
 
   await assertSeatingLockHeld(supabase, eventId, lockIdFrom(formData));
 
-  const [tables, floorPlan] = await Promise.all([
+  const [tables, floorPlan, assignments] = await Promise.all([
     fetchTables(supabase, eventId),
     fetchFloorPlan(supabase, eventId),
+    fetchAssignments(supabase, eventId),
   ]);
   const a = tables.find((t) => t.table_id === tableA);
   const b = tables.find((t) => t.table_id === tableB);
   if (!a || !b) throw new Error('Table not found');
+  // 🪑 A set of joined tables seats up to 20 (owner 2 Dec 2026): a join past it is refused with the reason, before
+  // anything is written. Units already joined are one table, so re-linking them is never refused.
+  const unitOf = (t: typeof a) => (t.link_group_id ? tables.filter((x) => x.link_group_id === t.link_group_id) : [t]);
+  const sameUnit = a.link_group_id != null && a.link_group_id === b.link_group_id;
+  const joined = sameUnit ? unitSeats(unitOf(a)) : unitSeats(unitOf(a)) + unitSeats(unitOf(b));
+  const capWords = sameUnit ? null : joinCapRefusal(unitSeats(unitOf(a)), unitSeats(unitOf(b)));
+  if (capWords) return { refusedWhy: capWords };
 
   // Council verdict 2026-07-16 (§ 1 root cause 5 · § 2): the weld model — a link
   // may only be created between same-family tables sitting at a legal joint pose.
@@ -2059,6 +2299,16 @@ export async function linkTables(formData: FormData) {
     .eq('event_id', eventId)
     .in('table_id', [...memberIds]);
   if (error) throw new Error(error.message);
+
+  // 🪑 The set's seats are shared EVENLY over its tables (owner: "make sure seat distribution is equal to all tables"):
+  // the same seats in all, the extras on the first tables, everyone keeping a chair at the set.
+  if (!sameUnit) {
+    const linked = tables.map((t) => (memberIds.has(t.table_id) ? { ...t, link_group_id: groupId, link_group_label: label } : t));
+    const spread = await writeUnitSeats(supabase, eventId, { tables: linked, assignments, room: roomBoxM(floorPlan) }, tableA, joined, { current: joined });
+    if ('refusedWhy' in spread || 'refused' in spread) {
+      logQueryError('seating.linkTables.spread', { message: 'refusedWhy' in spread ? spread.refusedWhy : 'locked seat' }, { event_id: eventId }, 'graceful_degrade');
+    }
+  }
 
   await refreshSeatingLock(supabase, lockIdFrom(formData));
   revalidatePath(`/dashboard/${eventId}/seating`);

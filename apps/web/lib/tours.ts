@@ -1772,6 +1772,14 @@ export const TOURS: Record<TourKey, TourDefinition> = {
     spotlight: {
       steps: [
         {
+          // 🧊 The band's five-fact panel (owner 3 Dec 2026, DECISION_LOG "OWNER — TODAY, PLANNED SIMPLY"): one stop,
+          // its words the drawing's own. First, so a person meets it before the list.
+          anchor: 'home-glance',
+          hint: 'Press Next',
+          title: 'Your event at a glance',
+          body: 'Tap any part to open it.',
+        },
+        {
           anchor: 'home-today',
           hint: 'Press Next',
           title: 'Now',

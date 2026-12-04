@@ -96,10 +96,10 @@ export function fixtureSchedule(phase: FixtureSchedulePhase, pro = false): HomeS
     return {
       chapters: 7,
       now: [
-        { chapterId: 'c-prep-bride', k: 'Preparation · Bride', v: '9:00 AM · Hair and makeup · Maria' },
-        { chapterId: 'c-prep-groom', k: 'Preparation · Groom', v: '9:30 AM · Suit · Jose' },
+        { chapterId: 'c-prep-bride', k: 'Preparation · Bride', v: '9:00 AM · Hair and makeup · Maria', clock: '9:00 AM', until: '12:00 PM' },
+        { chapterId: 'c-prep-groom', k: 'Preparation · Groom', v: '9:30 AM · Suit · Jose', clock: '9:30 AM', until: '11:30 AM' },
       ],
-      next: [{ chapterId: 'c-ceremony', k: 'Ceremony', v: '2:00 PM · San Agustin Church' }],
+      next: [{ chapterId: 'c-ceremony', k: 'Ceremony', v: '2:00 PM · San Agustin Church', clock: '2:00 PM' }],
       then: [],
       ...doors,
     };
@@ -108,7 +108,7 @@ export function fixtureSchedule(phase: FixtureSchedulePhase, pro = false): HomeS
     return {
       chapters: 7,
       now: [],
-      next: [{ chapterId: 'c-rehearsal', k: 'Rehearsal', v: 'Fri, Dec 11 · 4:00 PM · San Agustin Church' }],
+      next: [{ chapterId: 'c-rehearsal', k: 'Rehearsal', v: 'Fri, Dec 11 · 4:00 PM · San Agustin Church', clock: '4:00 PM' }],
       then: [{ chapterId: 'c-prep-bride', k: 'Preparation · Bride', v: 'Sat, Dec 12 · 9:00 AM · Seda Vertis North · Floor 14' }],
       ...doors,
     };
@@ -116,7 +116,7 @@ export function fixtureSchedule(phase: FixtureSchedulePhase, pro = false): HomeS
   return {
     chapters: 7,
     now: [],
-    next: [{ chapterId: 'c-tasting', k: 'Food tasting', v: 'Sat, Nov 7 · 2:00 PM · Hain Catering' }],
+    next: [{ chapterId: 'c-tasting', k: 'Food tasting', v: 'Sat, Nov 7 · 2:00 PM · Hain Catering', clock: '2:00 PM' }],
     then: [{ chapterId: 'c-fitting', k: 'Final fitting · Maria', v: 'Sat, Nov 21 · 10:00 AM' }],
     ...doors,
   };

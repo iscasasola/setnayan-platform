@@ -103,10 +103,14 @@ test('3 · Home’s header carries no button — the Countdown is the couple’s
   // carries exactly ONE door — the countdown, to the Date Finder it is handed (`countdown.href`) — and never a button.
   assert.equal(cover.match(/<ActionButton\b|<a\b/g)?.length ?? 0, 0, 'the cover carries a button or a raw link — a second door');
   const links = cover.match(/<Link\b[^>]*>/g) ?? [];
-  assert.equal(links.length, 1, 'the cover carries a door besides its countdown');
   // 🔢 RE-AIMED 1 Dec 2026 (simpler event dashboard, drawing T1): the card's one kind of door is the number line's —
-  // days (the countdown: `data-home-card-countdown`) · coming · to pay, each to its own page.
-  assert.match(links[0]!, /href=\{x\.href\}[^>]*data-home-card-number=\{x\.key\}/, 'the cover’s one door is not the number line’s');
+  // days (the countdown: `data-home-card-countdown`) · coming · to pay, each to its own page. 3 Dec 2026 ("TODAY,
+  // PLANNED SIMPLY"): the line is the five-fact panel, and the pinned row carries the SAME doors once the band pins —
+  // two mounts of one kind of door (each fact's own `href`), never a door of another kind.
+  assert.equal(links.length, 2, 'the cover carries a door besides its facts');
+  assert.match(links[0]!, /href=\{x\.href\} className="hc-ecard-num" \{\.\.\.marks\}/, 'the cover’s door is not the panel fact’s');
+  assert.match(cover, /'data-home-card-number': x\.key,/, 'the panel fact lost its marker');
+  assert.match(links[1]!, /href=\{x\.href\}[^>]*data-home-pin-fact=\{x\.key\}/, 'the pinned row’s door is not the same fact’s');
   assert.match(cover, /x\.key === 'days' \? \{ 'data-home-card-countdown': '' \}/, 'the days number is not the countdown door');
   // RE-AIMED 2026-10-30 (owner: *"date finder. because we want them to find the date for their event"*; Event Details is
   // combined into Home's ⚙ Event Settings): the Countdown's door is the Date Finder for the couple (`countdownDoor`).

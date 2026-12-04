@@ -25,7 +25,10 @@ import {
   QR_INK,
   QR_QUIET,
   QR_TILE,
-  ROW_LOGO_GOLD,
+  GHOST_OPACITY,
+  GHOST_SHADOW,
+  GLOW_INK,
+  ROW_INK,
   ROW_SHADOW,
   SY_BOX_UNITS,
   SY_PATH,
@@ -182,28 +185,54 @@ function drawLine(ctx: CanvasRenderingContext2D, line: MarkLine): void {
 }
 
 /**
- * 🔏 THE SUPPLIER ROW (owner-approved 2026-11-15) — `paintCorners()` of the approved prototype, with the geometry
- * swapped for the layout's numbers: the soft fade, the flat gold logo, SETNAYAN over the address, the shop's logo in a
- * plain circle, and the QR on its light tile. The QR's shadow sits on the TILE only — a shadow between modules makes
- * a code harder to read.
+ * 🔏 THE SUPPLIER MARK — the ghost and the credit (owner 2026-12-03): the shop's logo centred and see-through, the
+ * white Setnayan logo + SETNAYAN over the address lower right on a soft glow, the QR lower left on its light tile.
+ * The QR's shadow sits on the TILE only — a shadow between modules makes a code harder to read.
  */
 function paintRow(ctx: CanvasRenderingContext2D, l: RowLayout, logo: CanvasImageSource | null): void {
   const S = l.safe.size;
   const f = l.fade;
-  const g = ctx.createLinearGradient(0, f.top, 0, f.top + f.height);
-  if (l.fadeKind === 'row') {
-    g.addColorStop(0, 'rgba(0,0,0,0)');
-    g.addColorStop(0.45, 'rgba(0,0,0,.32)');
-    g.addColorStop(1, 'rgba(0,0,0,.62)');
+
+  // 1 · the shop's logo, centred, see-through: drawn with its shadow on a layer, then laid down at GHOST_OPACITY,
+  // so the shadow fades with the logo instead of stacking under it.
+  if (l.ghost && logo) {
+    const { cx, cy, size } = l.ghost;
+    const layer = document.createElement('canvas');
+    layer.width = ctx.canvas.width;
+    layer.height = ctx.canvas.height;
+    const lc = layer.getContext('2d');
+    if (!lc) throw new Error('photo mark: canvas 2d context unavailable');
+    lc.shadowColor = GHOST_SHADOW;
+    lc.shadowBlur = Math.max(2, 0.006 * S);
+    lc.drawImage(logo, cx - size / 2, cy - size / 2, size, size);
+    ctx.save();
+    ctx.globalAlpha = GHOST_OPACITY;
+    ctx.drawImage(layer, 0, 0);
+    ctx.restore();
+  }
+
+  // 2 · the backdrop: a soft glow behind the credit, or (address only) a fade rising from the bottom.
+  ctx.save();
+  if (l.fadeKind === 'glow') {
+    const rx = f.width / 2;
+    const ry = f.height / 2;
+    ctx.translate(f.left + rx, f.top + ry);
+    ctx.scale(1, ry / rx);
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+    g.addColorStop(0, GLOW_INK);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(-rx, -rx, 2 * rx, 2 * rx);
   } else {
+    const g = ctx.createLinearGradient(0, f.top, 0, f.top + f.height);
     g.addColorStop(0, 'rgba(0,0,0,0)');
     g.addColorStop(1, 'rgba(0,0,0,.6)');
+    ctx.fillStyle = g;
+    ctx.fillRect(f.left, f.top, f.width, f.height);
   }
-  ctx.save();
-  ctx.fillStyle = g;
-  ctx.fillRect(f.left, f.top, f.width, f.height);
   ctx.restore();
 
+  // 3 · the credit: the white logo, SETNAYAN, the address.
   ctx.save();
   ctx.shadowColor = ROW_SHADOW;
   ctx.shadowBlur = l.shadow.blur;
@@ -218,7 +247,7 @@ function paintRow(ctx: CanvasRenderingContext2D, l: RowLayout, logo: CanvasImage
     ctx.scale(k, k);
     ctx.translate(0, SY_BOX_UNITS);
     ctx.scale(1.3333333, -1.3333333);
-    ctx.fillStyle = ROW_LOGO_GOLD;
+    ctx.fillStyle = ROW_INK;
     syPath ??= new Path2D(SY_PATH);
     ctx.fill(syPath);
     ctx.restore();
@@ -227,29 +256,7 @@ function paintRow(ctx: CanvasRenderingContext2D, l: RowLayout, logo: CanvasImage
   drawLine(ctx, l.address);
   ctx.restore();
 
-  if (l.coin) {
-    const { cx, cy, d } = l.coin;
-    const r = d / 2;
-    ctx.save();
-    ctx.shadowColor = 'rgba(0,0,0,.4)';
-    ctx.shadowBlur = Math.max(2, 0.008 * S);
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fillStyle = QR_TILE;
-    ctx.fill();
-    ctx.shadowColor = 'transparent';
-    if (logo) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(cx, cy, r - Math.max(1, 0.04 * d), 0, Math.PI * 2);
-      ctx.clip();
-      const s2 = d * 0.96;
-      ctx.drawImage(logo, cx - s2 / 2, cy - s2 / 2, s2, s2);
-      ctx.restore();
-    }
-    ctx.restore();
-  }
-
+  // 4 · the QR, on its light tile.
   if (l.qr) {
     const { x0, y0, unit, side, modules } = l.qr;
     ctx.save();
@@ -272,7 +279,7 @@ function paintRow(ctx: CanvasRenderingContext2D, l: RowLayout, logo: CanvasImage
   }
 }
 
-/** Paint a laid-out mark. `logo` is the shop's coin (verified with a logo only). */
+/** Paint a laid-out mark. `logo` is the shop's logo (verified with a logo only): the row's ghost, the plate's coin. */
 export function paintMark(ctx: CanvasRenderingContext2D, l: MarkLayout, logo: CanvasImageSource | null = null): void {
   if (isRowLayout(l)) {
     paintRow(ctx, l, logo);

@@ -6,6 +6,7 @@ import { AlertTriangle, ArrowRightLeft, Eye } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { useConfirm } from '@/app/_components/confirm-dialog';
 import { FormRow, FormRows } from '@/app/_components/form-row';
+import { PostedFieldRow } from '@/app/admin/_components/posted-field-row';
 import { formatCount } from '@/lib/format-number';
 import { moveShotsAction, previewMoveShotsAction, type MovePreviewView } from './move-shots-actions';
 import type { MoveRun } from '@/lib/papic-move-guest-captures.server';
@@ -17,8 +18,6 @@ import type { MoveRun } from '@/lib/papic-move-guest-captures.server';
  *     the rows in one step, then removes the old files. A refusal changes nothing and says why.
  * Changing a field throws the check away, so the press always moves what was just shown.
  */
-const FIELD = 'input-field w-[22rem] max-w-full flex-none rounded-full font-mono text-sn-12';
-
 export function MoveShotsForm() {
   const form = useRef<HTMLFormElement>(null);
   const [preview, setPreview] = useState<MovePreviewView | null>(null);
@@ -58,15 +57,9 @@ export function MoveShotsForm() {
     <form ref={form} data-move-shots="" onChange={reset} onSubmit={(e) => e.preventDefault()}>
       {dialog}
       <FormRows>
-        <FormRow name="Seat the shots are on" line="The guest ID of the seat at the WRONG event">
-          <input name="from_guest_id" aria-label="Seat the shots are on" className={FIELD} autoComplete="off" />
-        </FormRow>
-        <FormRow name="Seat to move them to" line="The guest ID of the same person’s seat at the RIGHT event">
-          <input name="to_guest_id" aria-label="Seat to move them to" className={FIELD} autoComplete="off" />
-        </FormRow>
-        <FormRow name="Why (logged, min. 10 characters)">
-          <input name="reason" aria-label="Why" className={FIELD} autoComplete="off" />
-        </FormRow>
+        <PostedFieldRow name="Seat the shots are on" fieldName="from_guest_id" empty="Guest ID of the seat at the WRONG event" />
+        <PostedFieldRow name="Seat to move them to" fieldName="to_guest_id" empty="Guest ID of the same person’s seat at the RIGHT event" />
+        <PostedFieldRow name="Why (logged, min. 10 characters)" fieldName="reason" empty="Why these shots move" />
         <FormRow name="A different person" line="Only if the two seats are not linked to the same account">
           <input type="checkbox" name="allow_other_person" aria-label="A different person" />
         </FormRow>
@@ -99,10 +92,10 @@ export function MoveShotsForm() {
           ) : null}
           <ul className="mt-2 list-disc space-y-0.5 pl-5">
             <li>{formatCount(s.keys.length)} files copied to the new seat’s folder, then the old ones removed</li>
-            <li>{formatCount(s.kwentoMoved)} of their own Kwento moved · {formatCount(s.wallMoved)} live-wall tiles moved</li>
+            <li>{formatCount(s.kwentoMoved)} of their own Photo Notes moved · {formatCount(s.wallMoved)} live-wall tiles moved</li>
             <li>
               Removed because they belong to the old event: {formatCount(s.tagsDropped)} tags · {formatCount(s.kwentoDropped)} other
-              guests’ Kwento · {formatCount(s.chapterLinksDropped)} chapter links · {formatCount(s.challengeCompletionsDropped)}{' '}
+              guests’ Photo Notes · {formatCount(s.chapterLinksDropped)} chapter links · {formatCount(s.challengeCompletionsDropped)}{' '}
               challenge completions · {formatCount(s.storyItemsDropped)} story items
             </li>
             <li>

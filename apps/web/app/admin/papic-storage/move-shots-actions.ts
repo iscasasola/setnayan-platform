@@ -3,6 +3,8 @@
 import { revalidatePath } from 'next/cache';
 import { requireAdminAction } from '@/lib/admin/require-admin';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { ENTOURAGE_COLUMNS } from '@/lib/entourage';
+import { guestFullName } from '@/lib/guests';
 import {
   moveGuestCaptures,
   previewGuestCaptureMove,
@@ -42,7 +44,7 @@ async function labelSeats(ids: string[]): Promise<Map<string, SeatLabel> | null>
   const admin = createAdminClient();
   const { data, error } = await admin
     .from('guests')
-    .select('guest_id, first_name, last_name, events(display_name)')
+    .select(`${ENTOURAGE_COLUMNS}, events(display_name)`)
     .in('guest_id', ids);
   if (error) {
     console.error('[supabase-error] move-shots-actions · guests.select', error);
@@ -51,12 +53,16 @@ async function labelSeats(ids: string[]): Promise<Map<string, SeatLabel> | null>
   const out = new Map<string, SeatLabel>();
   for (const g of (data ?? []) as unknown as Array<{
     guest_id: string;
+    display_name: string | null;
+    name_prefix: string | null;
     first_name: string | null;
+    middle_name: string | null;
     last_name: string | null;
+    name_suffix: string | null;
     events: { display_name: string | null } | null;
   }>) {
     out.set(g.guest_id, {
-      seat: [g.first_name, g.last_name].filter(Boolean).join(' ') || 'Unnamed seat',
+      seat: guestFullName(g) || 'Unnamed seat',
       event: g.events?.display_name ?? 'Unnamed event',
     });
   }

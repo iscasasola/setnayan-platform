@@ -78,7 +78,9 @@ export default async function YourCollectionsPage({
   };
 
   return (
-    <div className="mx-auto w-full max-w-3xl pb-32" data-portfolio-tab="">
+    /* 🖥 The phone's column below 701; from 701 it takes the whole frame (`tab:max-w-none`), as Customers › Clients and
+       the Hub do (owner v13, "always maximize the screen use") — the albums' row shows more albums, never a 48 rem strip. */
+    <div className="mx-auto w-full max-w-3xl pb-32 tab:max-w-none" data-portfolio-tab="">
       <h1 className="sr-only">Portfolio</h1>
       <PortfolioView
         vendorId={d.vendorId}

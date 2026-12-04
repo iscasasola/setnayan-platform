@@ -12,7 +12,7 @@ import { parseSeatView } from '@/lib/guests-views';
 import { LabRoom3D } from './lab-room-3d';
 import { LabSeatFloor } from './lab-seat-floor';
 import { LabSeatJoins } from './lab-seat-joins';
-import { LAB_JOINS_ROOM, labJoinsRoom } from './lab-seat-joins-room';
+import { labJoinsRoom } from './lab-seat-joins-room';
 import type { ComponentProps } from 'react';
 
 /**
@@ -145,7 +145,7 @@ function vipLabRoom(mode: VipLab) {
   return { tables, guests, groups };
 }
 
-export function LabSeats({ guests, seat, big = false, cale = null, vip = null, floor = null, check = null, kinds = false, arrange = null, couple = false, joins = null }: { /** 🪑 `&joins=1` — a joined set of three tables and a serpentine (`&serpseats=` · `&bend=s` · `&sides=both`), written locally by the engine's own plan (`lab-seat-joins.tsx`). */ joins?: { serpSeats: number; bend: 'curve' | 's'; sides: 'one' | 'both' } | null; /** 💍 `&couple=1` (with `&check=1&arrange=1`) — a Sweetheart Table with the couple seated at it, and the preview from the REAL builder (`buildArrangePreview`), so Auto arrange's handling of the couple is seen (walkthrough 29 Nov, N2). */ couple?: boolean; /** 🪑 `&arrange=1|slow|fail` (with `&check=1`) — seat plan D's preview on the sample. */ arrange?: 'ok' | 'slow' | 'fail' | null; /** 🪑 `&kinds=1` — table kinds (seat plan § 4.7 · E): the last table Spare, the one before it Elders, and Speakers beside the stage. */ kinds?: boolean; /** ✦ `&check=1` — a sample dry run (seat plan S); `&check=fail` — a dry run that fails. */ check?: 'ok' | 'fail' | null; floor?: 'empty' | null; guests: readonly { guest_id: string; first_name: string | null; last_name: string | null; role: string; side: string; rsvp_status: string | null }[]; seat: string | undefined; /** `&big=1` — the 3D room on the 25-table / 230-guest synthetic plan. */ big?: boolean; cale?: 'before' | 'after' | null; vip?: VipLab | null }) {
+export function LabSeats({ guests, seat, big = false, cale = null, vip = null, floor = null, check = null, kinds = false, arrange = null, couple = false, joins = null }: { /** 🪑 `&joins=1` — a joined set of three tables and a serpentine (`&serpseats=` · `&bend=s` · `&sides=both`), written locally by the engine's own plan (`lab-seat-joins.tsx`). */ joins?: { serpSeats: number; bend: 'curve' | 's'; sides: 'one' | 'both'; room?: { w: number; d: number }; more?: number; few?: boolean } | null; /** 💍 `&couple=1` (with `&check=1&arrange=1`) — a Sweetheart Table with the couple seated at it, and the preview from the REAL builder (`buildArrangePreview`), so Auto arrange's handling of the couple is seen (walkthrough 29 Nov, N2). */ couple?: boolean; /** 🪑 `&arrange=1|slow|fail` (with `&check=1`) — seat plan D's preview on the sample. */ arrange?: 'ok' | 'slow' | 'fail' | null; /** 🪑 `&kinds=1` — table kinds (seat plan § 4.7 · E): the last table Spare, the one before it Elders, and Speakers beside the stage. */ kinds?: boolean; /** ✦ `&check=1` — a sample dry run (seat plan S); `&check=fail` — a dry run that fails. */ check?: 'ok' | 'fail' | null; floor?: 'empty' | null; guests: readonly { guest_id: string; first_name: string | null; last_name: string | null; role: string; side: string; rsvp_status: string | null }[]; seat: string | undefined; /** `&big=1` — the 3D room on the 25-table / 230-guest synthetic plan. */ big?: boolean; cale?: 'before' | 'after' | null; vip?: VipLab | null }) {
   const vipRoom = vip ? vipLabRoom(vip) : null;
   const joinsRoom = joins ? labJoinsRoom(joins) : null;
   /* 🧪 `&floor=empty` — no tables, eight people coming with no seat, an unsized (20 × 30 m) room: the owner's test event
@@ -253,7 +253,7 @@ export function LabSeats({ guests, seat, big = false, cale = null, vip = null, f
     tables: LAB_TABLES,
     guests: seatingGuests,
     groups: vipRoom ? vipRoom.groups : [{ group_id: 'grp-b', label: 'Barkada', color: groupColorFor(0), member_count: 4 }],
-    floorPlan: { ...DEFAULT_FLOOR_PLAN, venue_width_m: floor === 'empty' ? null : joinsRoom ? LAB_JOINS_ROOM.w : 24, venue_length_m: floor === 'empty' ? null : joinsRoom ? LAB_JOINS_ROOM.d : 18, vip_plus_ones: vip === 'nearest' ? 'nearest' : 'beside', ...(kinds ? { speakers_enabled: true, speakers_x: 80, speakers_y: 9 } : {}) },
+    floorPlan: { ...DEFAULT_FLOOR_PLAN, venue_width_m: floor === 'empty' ? null : joinsRoom ? joinsRoom.room.w : 24, venue_length_m: floor === 'empty' ? null : joinsRoom ? joinsRoom.room.d : 18, vip_plus_ones: vip === 'nearest' ? 'nearest' : 'beside', ...(kinds ? { speakers_enabled: true, speakers_x: 80, speakers_y: 9 } : {}) },
     booths: LAB_BOOTHS,
     signs: [],
     bookedVendors: [],
@@ -320,7 +320,7 @@ export function LabSeats({ guests, seat, big = false, cale = null, vip = null, f
   })();
   return (
     <SeatPlanInGuests seat={view}>
-      {floor === 'empty' ? <LabSeatFloor editorProps={editorProps} /> : joinsRoom ? <LabSeatJoins editorProps={editorProps} /> : check ? <LabSeatingWithDryRun editorProps={editorProps} check={check} run={labRun} arrange={arrange} real={realArrange} /> : <SeatingEditor {...editorProps} />}
+      {floor === 'empty' ? <LabSeatFloor editorProps={editorProps} /> : joinsRoom ? <LabSeatJoins editorProps={editorProps} room={joinsRoom.room} /> : check ? <LabSeatingWithDryRun editorProps={editorProps} check={check} run={labRun} arrange={arrange} real={realArrange} /> : <SeatingEditor {...editorProps} />}
     </SeatPlanInGuests>
   );
 }

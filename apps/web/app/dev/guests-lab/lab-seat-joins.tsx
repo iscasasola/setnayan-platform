@@ -47,7 +47,7 @@ const json = <T,>(fd: FormData, k: string, fallback: T): T => {
   }
 };
 
-export function LabSeatJoins({ editorProps }: { editorProps: EditorProps }) {
+export function LabSeatJoins({ editorProps, room: labRoom = LAB_JOINS_ROOM }: { editorProps: EditorProps; room?: { w: number; d: number } }) {
   const [tables, setTables] = useState<EventTableRow[]>(editorProps.tables);
   const [guests, setGuests] = useState<SeatingGuest[]>(editorProps.guests);
   // The store reads the latest rows at call time (a write right after another sees the first one's result).
@@ -61,7 +61,7 @@ export function LabSeatJoins({ editorProps }: { editorProps: EditorProps }) {
 
   const store = useMemo<SeatingStore>(() => {
     let made = 0;
-    const room = LAB_JOINS_ROOM;
+    const room = labRoom;
     const unitOf = (ts: EventTableRow[], t: EventTableRow) => (t.link_group_id ? ts.filter((x) => x.link_group_id === t.link_group_id) : [t]);
     const seatedAt = (gs: SeatingGuest[], ids: Set<string>) =>
       gs.filter((g) => g.seated_table_id && ids.has(g.seated_table_id)).map((g) => ({ guest_id: g.guest_id, table_id: g.seated_table_id!, seat_number: g.seat_number, locked: g.seat_locked }));

@@ -58,3 +58,37 @@ export function HallsUsesPick({
     </StayForm>
   );
 }
+
+/**
+ * 📐 "USES" ON A NEW CARD — opened from Spaces' "Sell them joined" after a floor plan read (owner 5 Dec 2026, drawing
+ * `venue_blueprint_upload_2026-12-05` screen 5b: "Uses · Which spaces this card books · Quezon 1 + 2 + 3"). The same one
+ * list with checkmarks as a saved card's Uses, inside the maker's own form: the ticks post as `pool_ids` with the card,
+ * and the save links them through the ONE writer (`linkServiceHalls`). "On the day: not available if any hall is taken."
+ */
+export function HallsUsesField({ halls }: { halls: ReadonlyArray<{ poolId: string; name: string }> }) {
+  const [picked, setPicked] = useState<string[]>(halls.map((h) => h.poolId));
+  const names = halls.filter((h) => picked.includes(h.poolId)).map((h) => h.name);
+  return (
+    <div className="flex min-h-14 flex-wrap items-center gap-3 border-t border-[color:var(--m-line)] py-2" data-maker-row="uses" data-halls-uses-new="">
+      {picked.map((id) => (
+        <input key={id} type="hidden" name="pool_ids" value={id} />
+      ))}
+      <MapPin aria-hidden className="h-5 w-5 flex-none text-[color:var(--m-slate-2)]" strokeWidth={1.75} />
+      <span className="min-w-0 flex-1">
+        <span className="block text-base font-semibold text-ink">Uses</span>
+        <span className="block truncate text-sm text-[color:var(--m-slate-2)]">{names.length > 0 ? names.join(' + ') : 'Which spaces this card books'}</span>
+        {names.length > 1 ? <span className="block text-sm text-[color:var(--m-slate-2)]">On the day: not available if any hall is taken</span> : null}
+      </span>
+      <PickMenu
+        label="Uses which halls"
+        value={picked[0] ?? null}
+        picked={picked}
+        buttonText={`${formatCount(picked.length)} of ${formatCount(halls.length)}`}
+        options={halls.map((h) => ({ key: h.poolId, label: h.name }))}
+        onPick={(k) => setPicked((cur) => (cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k]))}
+        dataAttr="data-halls-uses-new-pick"
+        className="!min-h-11"
+      />
+    </div>
+  );
+}

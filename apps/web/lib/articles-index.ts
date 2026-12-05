@@ -62,7 +62,7 @@ function xmlEscape(s: string): string {
 
 /**
  * The `<url>` rows (the route wraps them in the sitemaps.org `<urlset>`, as every section sitemap does). Honest
- * per-row lastmod — the article's own updated_at, else published_at; never a build-time Date(), which Google reads
+ * per-row lastmod — the later of the article's updated_at and published_at; never a build-time Date(), which Google reads
  * as freshness fraud. A row without either is listed without a lastmod rather than with an invented one.
  */
 export function articlesSitemapUrls(
@@ -72,7 +72,10 @@ export function articlesSitemapUrls(
   const base = baseUrl.replace(/\/$/, '');
   return articles
     .map((a) => {
-      const when = a.updatedAt ?? a.publishedAt ?? null;
+      // The LATER of the two: a Journal article is written ahead and goes public on its published_at, after its
+      // last edit — dated by the edit, a newly public page looked weeks old to every crawler and to IndexNow.
+      const stamps = [a.updatedAt, a.publishedAt].filter((t): t is string => !!t && !Number.isNaN(Date.parse(t)));
+      const when = stamps.length ? stamps.reduce((x, y) => (Date.parse(y) > Date.parse(x) ? y : x)) : null;
       const lastmod = when ? `\n    <lastmod>${new Date(when).toISOString()}</lastmod>` : '';
       return `  <url>\n    <loc>${xmlEscape(base + articleHref(a))}</loc>${lastmod}\n    <changefreq>weekly</changefreq>\n    <priority>0.6</priority>\n  </url>`;
     })

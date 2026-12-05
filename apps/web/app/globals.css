@@ -6256,11 +6256,16 @@ html.dark [data-art='candlelight'] {
 /* TOAST (#5) — ONE pill, from the BOTTOM (owner 18 Nov: "Bottom"), above the thumb row or the bottom nav
    (`--sn-thumb-clear`). In: Move on Spring, rising. Out (`data-leaving`): Quick on Settle, sinking back.
    `translate`, not `transform` — nothing is left holding a transform when it rests. Reduced: at once. */
+/* 🪑 ABOVE WHAT FLOATS OVER THE ROW, TOO (owner 5 Dec 2026, *"Yes, fix it"*): `--sn-thumb-clear` is the row's own height,
+   a fixed figure — so on the seat plan the "Cleared N seats · Undo" pill sat ON the "To seat" tray drawn over the row
+   (two guest faces under it). Whatever floats at the foot publishes what it really covers as `--sn-thumb-room`
+   (lib/thumb-room.ts: the row, the tray, the cards over it); the toast stands on the higher of the two, so it is
+   never over a control of the row or of anything riding on it. 🔒 the-bulk-undo-stays-and-clears-the-tray.test.ts */
 .sn-m-toast-place {
-  bottom: var(--sn-thumb-clear);
+  bottom: max(var(--sn-thumb-clear), var(--sn-thumb-room, 0px));
 }
 @media (min-width: 1024px) {
-  .sn-m-toast-place { bottom: calc(1.5rem + env(safe-area-inset-bottom)); }
+  .sn-m-toast-place { bottom: max(calc(1.5rem + env(safe-area-inset-bottom)), var(--sn-thumb-room, 0px)); }
 }
 .sn-m-toast {
   transition: translate var(--sn-m-move) var(--sn-m-spring), opacity var(--sn-m-quick) var(--sn-m-settle);

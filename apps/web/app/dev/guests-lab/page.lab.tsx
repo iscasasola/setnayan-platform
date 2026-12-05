@@ -28,6 +28,7 @@
  *   ?part=rows      (retired with the old GuestListMultiselect — redirects to part=screen)
  *   ?part=screen    Guests › List and Map (Maker PR 4f) — the whole screen on
  *                   maria-and-jose's roster, with a stand-in shell bar and
+ *                   &gview=seats&cleared=1 — the Undo toast Clear all seats raises, over the real tray (5 Dec 2026);
  *                   dock: &gview=map for the map (R4: &gview=seats [&seat=3d|list|map] · &gview=march [&march=owner]
  *                   — with &seat=3d the SHIPPED 3D room on synthetic data; &big=1 its 25-table / 230-guest plan, the phone
  *                   budget's measuring size — the shipped makers, Guests › Seats and Guests › March), &q=… to search, &empty=1 for
@@ -112,6 +113,7 @@ import { GuestsScreen } from '@/app/dashboard/[eventId]/guests/_components/guest
 import { parseGuestsFilter } from '@/lib/guests-filter';
 import { GUESTS_VIEWS, parseGuestsView, parseSeatView } from '@/lib/guests-views';
 import { LabMarch, LabSeats } from './lab-seats-march';
+import { LabBulkUndo } from './lab-bulk-undo';
 import { labRoomOf } from './lab-seat-joins-room';
 import { LabTopNotice } from './lab-top-notice';
 import { LabTopBar } from './lab-top-bar';
@@ -1063,7 +1065,7 @@ export default async function GuestsLabPage({
                     views={GUESTS_VIEWS}
                     filter={parseGuestsFilter(sp)}
                     bodies={{
-                      seats: <LabSeats guests={roster} seat={typeof sp.seat === 'string' ? sp.seat : undefined} big={sp.big === '1'} cale={sp.cale === 'before' || sp.cale === 'after' ? sp.cale : null} vip={sp.vip === 'none' || sp.vip === 'beside' || sp.vip === 'nearest' ? sp.vip : null} floor={sp.floor === 'empty' ? 'empty' : null} check={sp.check === '1' ? 'ok' : sp.check === 'fail' ? 'fail' : null} kinds={sp.kinds === '1'} arrange={sp.arrange === '1' ? 'ok' : sp.arrange === 'slow' || sp.arrange === 'fail' ? sp.arrange : null} couple={sp.couple === '1'} joins={sp.joins === '1' ? { serpSeats: typeof sp.serpseats === 'string' && Number.isFinite(Number(sp.serpseats)) ? Number(sp.serpseats) : 5, bend: sp.bend === 's' ? 's' : 'curve', sides: sp.sides === 'both' ? 'both' : 'one', room: labRoomOf(sp.room), more: typeof sp.more === 'string' && Number.isFinite(Number(sp.more)) ? Number(sp.more) : 0, few: sp.few === '1' } : null} />,
+                      seats: <><LabSeats guests={roster} seat={typeof sp.seat === 'string' ? sp.seat : undefined} big={sp.big === '1'} cale={sp.cale === 'before' || sp.cale === 'after' ? sp.cale : null} vip={sp.vip === 'none' || sp.vip === 'beside' || sp.vip === 'nearest' ? sp.vip : null} floor={sp.floor === 'empty' ? 'empty' : null} check={sp.check === '1' ? 'ok' : sp.check === 'fail' ? 'fail' : null} kinds={sp.kinds === '1'} arrange={sp.arrange === '1' ? 'ok' : sp.arrange === 'slow' || sp.arrange === 'fail' ? sp.arrange : null} couple={sp.couple === '1'} joins={sp.joins === '1' ? { serpSeats: typeof sp.serpseats === 'string' && Number.isFinite(Number(sp.serpseats)) ? Number(sp.serpseats) : 5, bend: sp.bend === 's' ? 's' : 'curve', sides: sp.sides === 'both' ? 'both' : 'one', room: labRoomOf(sp.room), more: typeof sp.more === 'string' && Number.isFinite(Number(sp.more)) ? Number(sp.more) : 0, few: sp.few === '1' } : null} />{sp.cleared === '1' ? <LabBulkUndo /> : null}</>,
                       march: <LabMarch shape={typeof sp.march === 'string' ? sp.march : null} nicks={sp.nicks === '1'} />,
                     }}
                     guests={empty || fail ? [] : sp.oneqr === '1' ? roster.filter((g) => g.role === 'bride' || g.role === 'groom') : roster}

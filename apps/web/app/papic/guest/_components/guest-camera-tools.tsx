@@ -78,14 +78,11 @@ export function GuestZoomPills({
 
 export function GuestFocusSquare({ x, y }: { x: number; y: number }) {
   return (
-    <>
-      <style>{FOCUS_KEYFRAMES}</style>
-      <span
-        aria-hidden
-        data-camera-focus=""
-        className="pointer-events-none absolute z-[4] h-[72px] w-[72px] rounded-md border-[1.5px] border-[#ffd978]"
-        style={{ left: x, top: y, transform: 'translate(-50%,-50%)' }}
-      />
-    </>
+    <span
+      aria-hidden
+      data-camera-focus=""
+      className="pointer-events-none absolute z-[4] h-[72px] w-[72px] rounded-md border-[1.5px] border-[#ffd978]"
+      style={{ left: x, top: y, transform: 'translate(-50%,-50%)' }}
+    />
   );
 }

@@ -489,3 +489,7 @@ button.pc-tile:active { transform: scale(0.96); transition-duration: var(--sn-m-
 .pc-permwhat li { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid var(--pc-line); font-size: 13px; line-height: 1.4; color: var(--pc-ink-2); }
 .pc-permwhat li b { display: block; color: rgb(var(--color-ink)); font-size: 14px; font-weight: 700; }
 .pc-permwhat svg { width: 18px; height: 18px; flex: none; margin-top: 2px; }
+
+/* 🎯 Tap to focus: the square settles in (guest-camera-tools.tsx GuestFocusSquare); still under reduced motion via .pc-cam. */
+[data-camera-focus] { animation: pc-focus-in var(--sn-m-move) var(--sn-m-settle); }
+@keyframes pc-focus-in { from { transform: translate(-50%, -50%) scale(1.3); } to { transform: translate(-50%, -50%) scale(1); } }

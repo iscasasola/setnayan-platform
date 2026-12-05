@@ -93,9 +93,12 @@ export const PAPER_HOW = {
     guests > 0 ? `${formatCount(guests)} guest${guests === 1 ? '' : 's'} on ${pagesWord(pages)} — the reception desk list, A to Z` : null,
   qrCodes: (codes: number, pages: number) =>
     codes > 0 ? `${formatCount(codes)} code${codes === 1 ? '' : 's'} on ${pagesWord(pages)} — every guest, with their name` : null,
-  seatingPack: (pages: number, tables: number, cards: number) =>
+  /** 🏕 Fold ▾ Tent (owner 5 Dec 2026): the same pack, said as tents. */
+  seatingPack: (pages: number, tables: number, cards: number, fold: 'flat' | 'tent' = 'flat') =>
     tables > 0
-      ? `${pagesWord(pages)}: a directory · ${formatCount(tables)} table sign${tables === 1 ? '' : 's'} · ${formatCount(cards)} place card${cards === 1 ? '' : 's'}`
+      ? fold === 'tent'
+        ? `${pagesWord(pages)}: a directory · ${formatCount(tables)} table tent${tables === 1 ? '' : 's'} · ${formatCount(cards)} place tent${cards === 1 ? '' : 's'}`
+        : `${pagesWord(pages)}: a directory · ${formatCount(tables)} table sign${tables === 1 ? '' : 's'} · ${formatCount(cards)} place card${cards === 1 ? '' : 's'}`
       : null,
   caterer: (coming: number, pages: number) =>
     coming > 0 ? `${pagesWord(pages)} for ${formatCount(coming)} confirmed guest${coming === 1 ? '' : 's'} — meals per table and every dietary note` : null,

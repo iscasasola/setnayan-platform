@@ -605,11 +605,16 @@ export function printAccess(input: { ownsPro: boolean; storeShell: boolean }): {
  * personalization."* · *"they pay to customize it."*). Every guest's pass in one file (`passes`) and every guest's QR on one sheet
  * (`qr-codes`) are what a free event needs to RUN its day, so they download free — and a free event's passes are plain white, like
  * every free print (`printLookForEvent`, #6744). What stays Pro is the DESIGNED set in one file: the whole set (`set`), Everything
- * (`everything`) and the place-card pack (`seating-pack`). The Pro list's "One download of the whole designed set" is held to this
- * function both ways (`the-pro-list-names-only-real-gates.test.ts`).
+ * (`everything`). The Pro list's "One download of the whole designed set" is held to this function both ways
+ * (`the-pro-list-names-only-real-gates.test.ts`).
+ *
+ * 🏕 …AND THE PLACE-CARD PACK, FREE IN PLAIN (owner 5 Dec 2026, DECISION_LOG "EVERY PLACE CARD IN ONE FILE IS FREE IN PLAIN":
+ * *"3 free in Plain"*). Every place card and table tent carries the guest's QR to the Event Hub — the guest moment — so a free
+ * event prints them all at once, Plain. What paid plans buy on the pack is its LOOK, decided by `seatingPackTier` (themed on
+ * Plus, Pro and Ultra; no Setnayan on Ultra), never the download.
  */
 export function isAllInOnePrint(piece: string, mode: PrintMode): boolean {
-  return piece === 'seating-pack' || piece === 'everything' || (piece === 'set' && mode !== 'sample');
+  return piece === 'everything' || (piece === 'set' && mode !== 'sample');
 }
 
 /**
@@ -866,7 +871,16 @@ export type StoredPrintDetails = {
    * Every writer of this column carries it through parse/serialize, so no other save erases it.
    */
   dayPoster?: DayPoster;
+  /**
+   * 🏕 THE SEATING PACK'S FOLD ▾ (owner 5 Dec 2026, "TABLE PRINTS STAND (TENT FOLD)"; stored as `seating_fold`): Flat · Tent,
+   * remembered per event. Absent reads as Flat, the choice a new event starts on. Saved by Studio › Prints' Fold ▾
+   * (`POST /api/hub-print/seating-fold`); read by the seating pack (`seating/print/route.ts`) and the Prints row.
+   */
+  seatingFold?: SeatingFold;
 };
+
+/** Fold ▾ on the seating pack — the folds' home is `lib/print-seating-pack.ts` (`SEATING_FOLDS`), which re-exports this. */
+export type SeatingFold = 'flat' | 'tent';
 
 export type PosterPhoto = { ref: string; w: number | null; h: number | null };
 
@@ -1018,6 +1032,7 @@ export function parsePrintDetails(raw: unknown): StoredPrintDetails {
     posterPhoto: parsePosterPhoto(r.poster_photo),
     nameStyle: nameStyleFrom(r.name_style),
     ...(r.day_poster && typeof r.day_poster === 'object' ? { dayPoster: parseDayPoster(r.day_poster) } : {}),
+    ...(r.seating_fold === 'tent' || r.seating_fold === 'flat' ? { seatingFold: r.seating_fold } : {}),
   };
 }
 
@@ -1034,6 +1049,8 @@ export function serializePrintDetails(d: StoredPrintDetails): Record<string, unk
     name_style: d.nameStyle ?? DEFAULT_NAME_STYLE,
     // Only once the couple has opened the builder — an untouched event's JSON stays byte for byte as it was.
     ...(d.dayPoster ? { day_poster: serializeDayPoster(d.dayPoster) } : {}),
+    // Only once Fold ▾ has been picked — likewise.
+    ...(d.seatingFold ? { seating_fold: d.seatingFold } : {}),
   };
 }
 

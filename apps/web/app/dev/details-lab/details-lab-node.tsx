@@ -378,6 +378,9 @@ export function detailsLabNode(sp: Record<string, string | string[] | undefined>
           /* 🔳🪑 …and the QR sheet's and the place cards' own lists (2026-10-26): with `passGuests=many`, the QR sheet adds the guests who
              can't come and the place cards hold the seated ones only — so each row's count line says its own file's number. */
           ...(studioLab && one('passGuests') === 'many' ? { qrGuests: [...LAB_MANY_GUESTS, ...LAB_DECLINED_GUESTS], seatedGuests: LAB_MANY_GUESTS.slice(0, 64) } : {}),
+          /* 🏕 `?studio=1`: the seating pack's Fold ▾ (`fold=tent`) and its VIP line — stand-in table names; `vip=0` walks "No VIP tables
+             yet", `vip=x` the tables that could not be read (owner 5 Dec 2026, drawing table_prints_tent_vip_2026-12-05). */
+          ...(studioLab ? { seatingFold: one('fold') === 'tent' ? ('tent' as const) : ('flat' as const), vipTables: one('vip') === 'x' ? null : one('vip') === '0' ? [] : ['VIP 1', 'VIP 2', 'Couple'] } : {}),
           formats: { pass: formatFor('pass', one('pass_format'))!, invitation: formatFor('invitation', null)!, card: formatFor('card', null)! },
         }}
         /* 🧪 `?studio=1`: Prints' six on fixtures (owner "approved" 2026-10-13) — a menu of two moments and the schedule's food moments

@@ -35,6 +35,7 @@ import { chartHeadLine } from '@/lib/print-head-line';
 import { chartAddresses, useChartPick, usePaper, type StudioPaper, type StudioPaperDoor } from './print-paper';
 import { usePrintSave, type PrintSaveState } from './print-save-button';
 import { usePassLookPick } from './pass-card-design-picker';
+import { SeatingFoldPick, VipTablesLine } from './seating-fold-pick';
 import { DEFAULT_PASS_CARD_DESIGN, PASS_CARD_DESIGNS, PASS_CARD_DESIGN_LABEL, PASS_CARD_WORDS, type PassCardDesign } from '@/lib/pass-card';
 import { setPrintOnScreen, usePrintGuest, usePrintSlides, type AllInOneF, type PrintSlide } from './prints-view-store';
 
@@ -712,6 +713,8 @@ function Under({
       <p data-prints-spec="" className="max-w-full truncate text-center text-[12.5px] text-ink/65">
         {slide.chart ? <ChartSpec chart={slide.chart} /> : specLine(slide)}
       </p>
+      {/* 👑 The VIP line (drawing "VIP tables … print in the premium style ⓘ") — only on Table signs & place cards. */}
+      {slide.fold ? <VipTablesLine fold={slide.fold} /> : null}
     </div>
   );
 }
@@ -797,6 +800,8 @@ function choiceControls(p: ToolsProps, look: 'pill' | 'row'): Array<{ key: strin
     });
   }
   if (slide.chart) out.push(...chartControls(slide.chart, cls, look));
+  // 🏕 Table signs & place cards: Fold ▾ Flat · Tent (owner 5 Dec 2026) — kept for the event, the picture redraws.
+  if (slide.fold) out.push({ key: 'fold', name: 'Fold', node: <SeatingFoldPick fold={slide.fold} className={cls} labelled={look === 'pill'} /> });
   if (slide.size) {
     const s = slide.size;
     out.push({

@@ -27,6 +27,7 @@ import {
   PDFOperatorNames,
   PDFString,
   clip,
+  concatTransformationMatrix,
   drawSvgPath,
   endPath,
   popGraphicsState,
@@ -187,6 +188,8 @@ function drawOp(page: PDFPage, o: PrintOp, ox: number, oy: number, pageH: number
       const dw = img.width * s;
       const dh = img.height * s;
       page.pushOperators(pushGraphicsState(), rectangle(X(o.x), Y(o.y + o.h), o.w, o.h), clip(), endPath());
+      // A tent's back: the picture turned half a turn about its own box's centre (the box, and so the clip, are unchanged).
+      if (o.flip) page.pushOperators(concatTransformationMatrix(-1, 0, 0, -1, 2 * X(o.x + o.w / 2), 2 * Y(o.y + o.h / 2)));
       page.drawImage(img, { x: X(o.x) - (dw - o.w) / 2, y: Y(o.y + o.h) - (dh - o.h) / 2, width: dw, height: dh, opacity: o.opacity });
       page.pushOperators(popGraphicsState());
       break;

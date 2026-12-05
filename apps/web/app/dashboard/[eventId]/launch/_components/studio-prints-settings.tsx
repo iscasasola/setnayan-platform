@@ -14,7 +14,7 @@ import { PaidMark } from '@/app/_components/paid-mark';
 import { makerProMark, paidMarkLabel } from '@/lib/paid-mark';
 import { HUB_LOOK_PRO_NOTE, HUB_LOOK_ROW } from '@/lib/studio-hub-look-row';
 import type { StudioPaper } from './print-paper';
-import { printOnScreenNow, setPrintSettingsOpen, usePrintSettingsOpen, useRegisterSlide, type AllInOneF, type SlideTicketStyle } from './prints-view-store';
+import { printOnScreenNow, setPrintSettingsOpen, usePrintSettingsOpen, useRegisterSlide, type AllInOneF, type SlideFold, type SlideTicketStyle } from './prints-view-store';
 import { OverlayBackdrop } from '@/app/_components/overlay-backdrop';
 import { MenuSettingsButton } from '@/app/_components/menu-settings-button';
 export type { AllInOneF } from './prints-view-store';
@@ -289,6 +289,7 @@ export function StudioGuestPiece({
   printed,
   tip,
   ticketStyle,
+  fold,
 }: {
   eventId: string;
   item: string;
@@ -314,10 +315,13 @@ export function StudioGuestPiece({
   tip?: string;
   /** 🎫 The Digital ticket's three looks (Classic · Ticket · Photo poster) — its slide's Style ▾ (owner 2026-10-26). */
   ticketStyle?: SlideTicketStyle;
+  /** 🏕 Table signs & place cards: Fold ▾ and the VIP line (owner 5 Dec 2026). */
+  fold?: SlideFold;
 }) {
   useRegisterSlide(item, 'guest-piece', {
     printed,
     ...(ticketStyle ? { ticketStyle } : {}),
+    ...(fold ? { fold } : {}),
     name,
     line,
     paper,

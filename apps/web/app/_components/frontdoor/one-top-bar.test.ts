@@ -302,9 +302,10 @@ test('every door each surface had is still IN that surface\'s cluster', () => {
 
 test('the admin keeps the two controls that exist on no other surface', () => {
   const src = cluster(code(read(TREES[4].file)));
-  // The SLA escalation pill — three states, all linking to the work list.
+  // The SLA escalation pill — three states, all linking to the work list. Since 5 Dec 2026 each state is a
+  // <WorkSectionLink section=…> to its own section of /admin/work (🔒 app/admin/the-sla-pill-lands-on-its-queues.test.ts).
   assert.ok(
-    count(src, /href="\/admin\/work"/g) >= 3,
+    count(src, /href="\/admin\/work"/g) + count(src, /<WorkSectionLink\b[^>]*\bsection=\{WORK_SECTIONS\.(?:overdue|dueSoon|unread)\}/g) >= 3,
     'The admin SLA escalation pill lost one or more of its three states ' +
       '(overdue / due soon / counts unavailable). It exists on this surface ' +
       'alone, so nothing else would show its absence.',

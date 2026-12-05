@@ -13,6 +13,7 @@ Builds the approved drawing `prototypes/table_prints_tent_vip_2026-12-05/index.h
   - themed on Plus, Pro and Ultra (`eventCoupleWebsiteProActive`);
   - no Setnayan mark only with `EVENT_ULTRA`.
   - A failed read falls back to Plain with the line.
-- **Guard:** `lib/table-prints-stand.test.ts` (counts, Kind → style, tier gate, QR payloads, fold persistence). Sabotage seen red.
+- **Themed table sign fix** (`layoutTableSign`, shared with the Maker's sample sign): the picture band now gives way to the words, so the code never covers the caption or the names. Before, a sign with a picture pushed its QR onto "Scan to visit our wedding".
+- **Guard:** `lib/table-prints-stand.test.ts` (counts, Kind → style, tier gate, QR payloads, fold persistence, caption clear of the code). Sabotage seen red.
 
 SPEC IMPACT: None. It builds the APPROVED drawing (DECISION_LOG 2026-12-05). Two owner questions are listed in the PR body under "Owner to confirm".

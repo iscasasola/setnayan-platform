@@ -3822,11 +3822,17 @@ export function layoutTableSign(input: LayoutInput, sign: { label: string; line:
   const bleed = input.mode === 'print' ? BLEED_MM * PT_PER_MM : 0;
   const doc: PrintDoc = { piece: 'seating-pack', w, h, bleed, die: 'rect', diePath: diePathFor('rect', w, h), ops: [] };
   doc.ops.push({ t: 'rect', x: -bleed, y: -bleed, w: w + 2 * bleed, h: h + 2 * bleed, fill: look.paper });
-  const placed = still(doc.ops, look, data, w, h, bleed, 0.5);
+  const numbered = /^table\s+(.+)$/i.exec(sign.label.trim());
+  const names = [data.names.first, data.names.second].filter(Boolean).join(' & ');
+  /* The line's lowest place; everything above it is measured first, so a picture band gives way to the words instead of
+     pushing the code onto the line (controller review of #8776: the VIP sign's caption sat under its QR). Half the card at
+     most, as drawn. */
+  const lineFloor = h - SAFE_PT - 22;
+  const needed = (numbered ? 92 : 40) + 44 + (names ? 18 : 0) + (sign.qrRef ? 6 + 64 + 14 : 0);
+  const placed = still(doc.ops, look, data, w, h, bleed, Math.min(0.5, (lineFloor - needed - 34) / h));
   const cx = w / 2;
   const inner = w - 2 * SAFE_PT - 12;
   const layer: PrintLayer | undefined = input.foil ? 'foil' : undefined;
-  const numbered = /^table\s+(.+)$/i.exec(sign.label.trim());
   let y = Math.max(placed.top + 34, h * 0.36);
   if (numbered) {
     eyebrow(doc.ops, look, 'Table', cx, y, 9, 'center', look.accent);
@@ -3839,19 +3845,18 @@ export function layoutTableSign(input: LayoutInput, sign: { label: string; line:
   y += 22;
   rule(doc.ops, cx, y, 26, look.accent);
   y += 22;
-  const names = [data.names.first, data.names.second].filter(Boolean).join(' & ');
   if (names) {
     text(doc.ops, names, cx, y, { font: look.scriptFont ?? look.headFont, size: look.scriptFont ? 20 : 15, color: look.ink, align: 'center', maxWidth: inner });
     y += 18;
   }
   if (sign.qrRef) {
     const q = 64;
-    const top = Math.min(y + 6, h - SAFE_PT - q - 26);
+    const top = Math.min(y + 6, lineFloor - 14 - q); // the code always ends 14 pt above the line's lowest place
     qrPlate(doc.ops, undefined, cx - q / 2, top, q, 4);
     doc.ops.push({ t: 'image', ref: sign.qrRef, x: cx - q / 2, y: top, w: q, h: q });
     y = top + q + 14;
   }
-  if (sign.line) text(doc.ops, sign.line, cx, Math.min(y, h - SAFE_PT - 22), { font: look.bodyFont, size: 8, color: look.muted, align: 'center', maxWidth: inner });
+  if (sign.line) text(doc.ops, sign.line, cx, Math.min(y, lineFloor), { font: look.bodyFont, size: 8, color: look.muted, align: 'center', maxWidth: inner });
   safeGuide(doc, { look, data, mode: input.mode, foil: input.foil });
   return brandPiece([doc], look)[0]!;
 }

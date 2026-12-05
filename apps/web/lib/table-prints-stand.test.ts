@@ -20,7 +20,9 @@ import { stripComments } from './strip-comments';
 import { layoutSeatingPack, seatingPackCards, seatingPackPageCount, seatingPackTierFrom, type SeatingPackUnit } from './print-seating-pack';
 import { parsePrintDetails, serializePrintDetails } from './print-pieces';
 import { isVipTable, type TableKind } from './seating';
-import type { PrintDoc, PrintOp } from './print-layout';
+import type { PrintDoc, PrintOp, PrintSetData } from './print-layout';
+import { printLookFor } from './print-pieces';
+import { themeColours } from './theme-colours';
 
 const WEB = join(__dirname, '..');
 const read = (rel: string) => readFileSync(join(WEB, rel), 'utf8');
@@ -167,4 +169,33 @@ test('5 · Fold ▾ is remembered per event; an untouched event’s print_detail
   const pick = read('app/dashboard/[eventId]/launch/_components/seating-fold-pick.tsx');
   assert.match(pick, /fetch\('\/api\/hub-print\/seating-fold', \{ method: 'POST'/);
   assert.match(pick, /router\?\.refresh\(\)/, 'a kept fold does not redraw the row');
+});
+
+test('6 · a flat sign’s line sits clear below its code — themed premium (with the picture), themed regular and plain', () => {
+  /* Controller review of #8776: on the themed VIP sign the picture pushed the words down and the code covered "Scan to visit
+     our wedding". The line's outline must start below the code's plate (the image plus its 4 pt), on every sign. */
+  const look = { ...printLookFor('hagdan' as never, themeColours('hagdan' as never, null)), brand: 'mark' as const };
+  const data = { names: { first: 'Cale', second: 'Ice' }, initials: 'C & I', monogram: null, hasStill: true } as unknown as PrintSetData;
+  const topOf = (d: string) => Math.min(...[...d.matchAll(/-?\d+(?:\.\d+)?\s+(-?\d+(?:\.\d+)?)/g)].map((m) => Number(m[1])));
+  const ys = (d: string) => [...d.matchAll(/-?\d+(?:\.\d+)?\s+(-?\d+(?:\.\d+)?)/g)].map((m) => Number(m[1]));
+  const bottomOf = (d: string) => Math.max(...ys(d));
+  /* …and a VIP table named "Table 9" (the tallest words: TABLE, a large number) — the picture's band gives way. */
+  const units: SeatingPackUnit[] = [...UNITS, { label: 'Table 9', joined: 1, qrRef: 't-9', premium: true, guests: [] }];
+  const path = (doc: PrintDoc, s: string) => doc.ops.find((o): o is Extract<PrintOp, { t: 'path' }> => o.t === 'path' && o.text?.s === s);
+  let checked = 0;
+  for (const theme of [null, { look, data, mode: 'screen' as const, foil: false }]) {
+    for (const doc of layoutSeatingPack({ coupleName: 'Cale & Ice', dateLabel: '12 June 2027', units, signLine: 'Scan to visit our wedding', fold: 'flat', theme, brand: theme ? 'mark' : 'line' })) {
+      for (const u of units) {
+        const qr = images(doc).find((o) => o.ref === u.qrRef);
+        const line = path(doc, 'Scan to visit our wedding');
+        if (!qr || !line) continue;
+        checked += 1;
+        const name = `${theme ? 'themed' : 'plain'} ${u.label}${u.premium ? ' (VIP)' : ''}`;
+        assert.ok(topOf(line.d) >= qr.y + qr.h + 4, `${name}: the line starts at ${topOf(line.d).toFixed(1)}, under the code's plate (${(qr.y + qr.h + 4).toFixed(1)})`);
+        const names = path(doc, 'Cale & Ice');
+        if (theme && names) assert.ok(qr.y - 4 >= bottomOf(names.d), `${name}: the code's plate (${(qr.y - 4).toFixed(1)}) rides up into the names (${bottomOf(names.d).toFixed(1)})`);
+      }
+    }
+  }
+  assert.equal(checked, units.length * 2, 'not every sign was measured');
 });

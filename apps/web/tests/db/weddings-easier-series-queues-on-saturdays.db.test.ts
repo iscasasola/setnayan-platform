@@ -37,6 +37,7 @@ const MIG = join(__dirname, '..', '..', '..', '..', 'supabase', 'migrations');
 const seriesSql = readFileSync(join(MIG, '20271369623529_social_weddings_easier_series_1_to_12.sql'), 'utf8');
 const series2Sql = readFileSync(join(MIG, '20271369889751_social_weddings_easier_series_13_to_53.sql'), 'utf8');
 const SERIES = 'Weddings are so much easier with Setnayan · ';
+// 📅 Fixed dates are safe: every migration runs under atInstant(), which pins public.now(), so the wall clock never enters.
 const SATURDAYS = [
   '2026-12-12', '2026-12-19', '2026-12-26', '2027-01-02', '2027-01-09', '2027-01-16',
   '2027-01-23', '2027-01-30', '2027-02-06', '2027-02-13', '2027-02-20', '2027-02-27',

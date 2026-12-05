@@ -67,14 +67,14 @@ test('Line up and the couple’s Auto-arrange space a row with the same gap', ()
 });
 
 test('lib/seating re-exports the engine’s geometry — the very same functions, not copies', () => {
-  for (const name of ['tableGeometry', 'shapeHintFor', 'effectiveCapacity', 'defaultTablePosition', 'roomBoxM', 'pctToWorldM', 'metricScale'] as const) {
+  for (const name of ['tableGeometry', 'shapeHintFor', 'effectiveCapacity', 'defaultTablePosition', 'roomBoxM', 'pctToWorldM', 'tableFootprintM'] as const) {
     assert.equal(seating[name], engine[name], `${name} is not the engine’s`);
   }
   assert.equal(seating.TABLE_TYPE_CATALOG, engine.TABLE_TYPE_CATALOG);
-  assert.equal(seating.TABLE_FOOTPRINT_M, engine.TABLE_FOOTPRINT_M);
+  assert.equal(seating.M_PER_PX, engine.M_PER_PX);
   const src = read('lib/seating.ts');
   assert.doesNotMatch(src, /export function tableGeometry\(/, 'lib/seating.ts grew its own table geometry again');
-  assert.doesNotMatch(src, /export const TABLE_FOOTPRINT_M/, 'lib/seating.ts grew its own footprints again');
+  assert.doesNotMatch(src, /export const (TABLE_FOOTPRINT_M|M_PER_PX)\b/, 'lib/seating.ts grew its own footprints or scale again');
   assert.doesNotMatch(read('lib/seat-plan-engine/geometry.ts'), /^import /m, 'the geometry must import nothing');
 });
 

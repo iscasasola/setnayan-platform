@@ -59,7 +59,7 @@ export function mobileAppAnswer(...given: [storeUrl?: string | undefined]): stri
   const storeUrl = given.length > 0 ? given[0] : iosAppStoreUrl();
   // The link goes LAST, with nothing after it: /help/[slug] turns every
   // `https?://\S+` into a link, so a full stop after the URL would join it.
-  const iphone = storeUrl ? ` On iPhone there is also the Setnayan app, on the App Store: ${storeUrl}` : '';
+  const iphone = storeUrl ? ` On iPhone and iPad there is also the Setnayan app, on the App Store: ${storeUrl}` : '';
   return (
     'Setnayan works on your phone. Open setnayan.com in Safari on iPhone or Chrome on Android and add it to your home screen — it then opens full screen, like an app, with nothing to download. On a computer, there is a desktop app for Mac and Windows at setnayan.com/download.' +
     iphone

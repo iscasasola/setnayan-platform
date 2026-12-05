@@ -48,7 +48,7 @@ test('2 · the homepage tells Google the store page is this app', () => {
 
 test('3 · /download names the iPhone and links the store', () => {
   const page = src('app/(shell)/download/page.tsx');
-  assert.match(page, /'Download Setnayan for iPhone, Mac or Windows'/);
+  assert.match(page, /'Download Setnayan for iPhone, iPad, Mac or Windows'/);
   assert.match(page, /const iosUrl = iosAppStoreUrl\(\);/);
   assert.match(page, /<a href=\{iosUrl\}/);
 });

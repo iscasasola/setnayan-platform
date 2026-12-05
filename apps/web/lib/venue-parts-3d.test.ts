@@ -26,6 +26,8 @@ const CALE_ICE = {
   entrance_kind: 'door',
   entrance_depth_m: 3,
   service_entrance_enabled: false,
+  service_entrance_x: 50,
+  service_entrance_y: 0,
 };
 const ROOM = { w: 54, d: 18 };
 

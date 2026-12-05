@@ -276,7 +276,7 @@ export async function buildSeatingPdf(input: SeatingPdfInput): Promise<Uint8Arra
     }
     for (const tr of parts.trusses) {
       const c = pct(tr.x, tr.y);
-      els.push({ cx: c.x, cy: c.y, w: tr.widthM, h: tr.lengthM, label: 'TRUSS · OVERHEAD', dashed: true, overhead: true });
+      els.push({ cx: c.x, cy: c.y, w: tr.widthM, h: tr.lengthM, label: 'TRUSS', dashed: true, overhead: true });
     }
   }
   if (!parts && floorPlan.entrance_enabled) {
@@ -446,10 +446,11 @@ export async function buildSeatingPdf(input: SeatingPdfInput): Promise<Uint8Arra
       continue;
     }
     if (e.overhead) {
-      // An overhead frame names itself small in its top-left corner, clear of whatever stands under it.
+      // An overhead frame names itself small in its bottom-left corner (as on screen), clear of the stage at the head
+      // of the room and of whatever stands under its middle.
       const f = 5.5;
       const tw = bold.widthOfTextAtSize(safe(e.label), f);
-      label(page1, e.label, x0 + 3 + tw / 2, y0 + e.h * k - f - 1, f, bold, theme.soft, e.w * k - 4);
+      label(page1, e.label, x0 + 3 + tw / 2, y0 + f, f, bold, theme.soft, e.w * k - 4);
       continue;
     }
     const size = e.size ?? Math.max(4.5, Math.min(8, e.h * k * 0.5));

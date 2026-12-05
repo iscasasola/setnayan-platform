@@ -94,6 +94,7 @@ import {
   parseCardPrice,
   parseFirstCardChoice,
 } from '@/lib/supplier-onboarding';
+import { reportToMeta } from '@/lib/meta-conversions.server';
 
 /**
  * Vendor onboarding submit (owner 2026-07-03: "create a vendor onboarding. we
@@ -623,6 +624,8 @@ export async function becomeVendor(formData: FormData): Promise<void> {
       );
     }
     vendorProfileId = (inserted as { vendor_profile_id: string }).vendor_profile_id;
+    // 🎯 Tell Meta an ad brought a new shop — only a brand-new shop, a Meta-ad arrival, web only (lib/meta-conversions.ts).
+    await reportToMeta('shop_opened', { userId: user.id, email: user.email, key: vendorProfileId });
   }
 
   // Founding admin seat ('owner' → 'admin' per 20270401574089). Idempotent.

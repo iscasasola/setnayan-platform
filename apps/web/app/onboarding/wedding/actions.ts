@@ -71,6 +71,7 @@ import {
   RECEPTION_PICK_TO_VENUE_SETTING,
   venueSettingForReceptionPicks,
 } from '@/lib/reception-pick-to-venue-setting';
+import { reportToMeta } from '@/lib/meta-conversions.server';
 
 /**
  * commitOnboardingWedding — the single lazy DB commit for the /onboarding/wedding
@@ -704,6 +705,8 @@ export async function commitOnboardingWedding(
     console.error('[commitOnboardingWedding] event_members INSERT failed:', memberError.message, memberError.code, memberError.details);
     return { ok: false, error: memberError.message };
   }
+  // 🎯 Tell Meta an ad brought a new event — Meta-ad arrivals on the web only, hashed (lib/meta-conversions.ts).
+  await reportToMeta('event_started', { userId: user.id, email: user.email, key: insertedEvent.event_id });
 
   // Record the signing user as the event's first HOST with the role they picked on
   // screen 2 (owner 2026-06-05 · G1) — previously DROPPED (only member_type='couple'

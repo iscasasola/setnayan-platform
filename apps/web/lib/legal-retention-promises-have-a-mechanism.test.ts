@@ -213,6 +213,8 @@ const PROMISES: readonly Promise_[] = [
   { page: 'privacy', quote: 'Permanent action (removing a supplier’s reviews', m: { kind: 'human', where: { file: 'app/admin/fraud/actions.ts', has: /pending a second admin/ } } },
   { page: 'privacy', quote: 'or keep it private', m: { kind: 'kept', why: 'Quoted reminder-email copy, not a retention promise.' } },
   { page: 'privacy', quote: 'removes the page from the index immediately', m: { kind: 'code', where: { file: 'app/dashboard/[eventId]/website/privacy/actions.ts', has: /export async function updateLandingPageVisibility\b/ } } },
+  // ── /privacy · our ads on Facebook and Instagram (owner 5 Dec 2026) ──
+  { page: 'privacy', quote: 'sn_first_touch, kept 7 days', m: { kind: 'code', where: { file: 'lib/signup-source.ts', has: /FIRST_TOUCH_MAX_AGE_SECONDS\s*=\s*60 \* 60 \* 24 \* 7\b/ } } },
   // ── /privacy · THE RETENTION SCHEDULE (every line is a promise) ──
   { page: 'privacy', quote: 'the full-resolution originals are kept until 3 months after the event’s last day', m: { kind: 'job', job: 'papic-fullres-drop', where: { file: 'lib/papic-fullres-drop.ts', has: /runClaimedJob\(\s*'papic-fullres-drop'/ } } },
   { page: 'privacy', quote: 'That compressed copy of your Memories stays online for life', m: { kind: 'kept', why: 'No job deletes the compressed copy (retention-copy-is-true.test.ts).' } },

@@ -6,3 +6,6 @@ event and `VALID_UNTIL_AFTER_THE_EVENT` refused it, turning the DB replay shard 
 today + 60 days. Test-only; 13/13 locally.
 
 SPEC IMPACT: None
+
+Also `tests/db/a-masked-coordinator-reads-no-amount-by-any-route.db.test.ts`: the same fixed `DATE '2026-12-12'` event
+with a `today + 7` quote — the file the DB replay shard 4 actually names. Its event is now today + 60 days too.

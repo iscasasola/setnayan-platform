@@ -10936,27 +10936,28 @@ export function SeatingEditor({
                   {/* 🏛 Venue part 1 (5 Dec): the hall's sections are named here ("names are in Room size"). */}
                   {!isVenue && vparts.sections.dividers.length > 0 ? (
                     <div className="col-span-2 flex flex-col gap-2" data-room-size-sections="">
-                      <span className="text-sn-xs font-semibold uppercase tracking-wide text-ink/60">Sections</span>
-                      {sectionBounds(vparts.sections).map((sb, i) => (
-                        <label key={`${i}-${sb.name}`} className="flex items-center gap-2">
-                          <input
-                            className="input-field min-w-0 flex-1"
-                            defaultValue={sb.name}
+                      {/* ✍ Each name is a row of the ONE Field template (TypedRow); its width in metres is its note. */}
+                      <FormRows>
+                        {sectionBounds(vparts.sections).map((sb, i) => (
+                          <TypedRow
+                            key={i}
+                            name={`Section ${i + 1}`}
+                            value={sb.name}
+                            required
                             maxLength={24}
                             autoComplete="off"
-                            aria-label={`Name of section ${i + 1}`}
-                            disabled={!canEdit}
-                            onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
-                            onBlur={(e) => {
-                              const name = e.currentTarget.value.trim();
+                            readOnly={!canEdit}
+                            note={`${(((sb.x1 - sb.x0) / 100) * venue.width).toFixed(1)} m wide`}
+                            data={`section-name-${i + 1}`}
+                            onKeep={(t) => {
+                              const name = t.trim();
                               const cur = vpartsRef.current;
-                              if (!name || cur.sections.names[i] === name) { e.currentTarget.value = cur.sections.names[i] ?? sb.name; return; }
+                              if (!name || cur.sections.names[i] === name) return;
                               commitVparts({ ...cur, sections: { ...cur.sections, names: cur.sections.names.map((n, j) => (j === i ? name : n)) } });
                             }}
                           />
-                          <span className="shrink-0 text-sn-xs tabular-nums text-ink/60">{(((sb.x1 - sb.x0) / 100) * venue.width).toFixed(1)} m</span>
-                        </label>
-                      ))}
+                        ))}
+                      </FormRows>
                     </div>
                   ) : null}
                 </>

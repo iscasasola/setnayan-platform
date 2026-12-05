@@ -32,7 +32,7 @@ const PAGE_TITLE = 'A new way to remember · Setnayan';
  *  correct WITH the brand — which is why this strips it here and nowhere else. */
 const DOC_TITLE = PAGE_TITLE.replace(/ · Setnayan$/, '');
 const PAGE_DESCRIPTION =
-  'Your wedding was never still. We used to keep weddings in albums — paper, then digital. Setnayan keeps them alive: the moments you missed, the people who couldn’t come, and the stories your guests tell, in one living page you keep.';
+  'Your event was never still. We used to keep our events in albums — paper, then digital. Setnayan keeps them alive: the moments you missed, the people who couldn’t come, and the stories your guests tell, in one living page you keep.';
 const OG_IMAGE = `${SITE_URL}/api/og/manifesto`;
 
 export const metadata = {
@@ -41,10 +41,10 @@ export const metadata = {
   alternates: { canonical: '/our-story' },
   keywords: [
     'a new way to remember',
-    'living wedding memories',
-    'Filipino wedding memories',
-    'wedding livestream Philippines',
-    'guest photo capture wedding',
+    'living event memories',
+    'Filipino event memories',
+    'event livestream Philippines',
+    'guest photo sharing Philippines',
     'Setnayan',
     "Set na 'yan",
   ],
@@ -113,13 +113,14 @@ export default async function OurStoryPage() {
           <div className="mx-auto max-w-3xl">
             <p className="m-eyebrow text-[var(--m-orange-2)]">What Setnayan is</p>
             <h2 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">
-              The wedding experience — for the couple, and for everyone who attends
+              The whole event — for the host, and for everyone who attends
             </h2>
             <p className="mt-5 text-lg leading-relaxed text-[var(--m-slate)]">
-              Setnayan is a Filipino wedding platform — and a place that keeps
-              every event you hold. The couple plans the whole
-              event in one place — and on the day, every guest leaves with their
-              own tagged photos of the moments that involved them. The day doesn&rsquo;t just happen for the couple
+              Setnayan is a Filipino event platform — and a place that keeps
+              every event you hold, from weddings and debuts to christenings,
+              birthdays and reunions. The host plans the whole event in one place —
+              and on the day, every guest leaves with their own tagged photos of the
+              moments that involved them. The day doesn&rsquo;t just happen for the host
               anymore. It happens for everyone who showed up.
             </p>
             <ul className="mt-8 space-y-5">
@@ -135,7 +136,7 @@ export default async function OurStoryPage() {
               <li>
                 <span className="font-medium">Find your suppliers.</span>{' '}
                 <span className="text-[var(--m-slate)]">
-                  Browse and message verified Filipino wedding suppliers.
+                  Browse and message verified Filipino suppliers.
                 </span>
               </li>
               <li>
@@ -151,7 +152,7 @@ export default async function OurStoryPage() {
                 </span>{' '}
                 <span className="text-[var(--m-slate)]">
                   With Papic and Photo Delivery, you connect your Google Drive
-                  and Setnayan copies your finished wedding photos and videos
+                  and Setnayan copies your finished event photos and videos
                   into a folder it creates for you. We only ever touch that
                   folder — never the files you already keep in your Drive.
                 </span>
@@ -162,7 +163,7 @@ export default async function OurStoryPage() {
                 </span>{' '}
                 <span className="text-[var(--m-slate)]">
                   With Live Watch, the loved ones who can&rsquo;t be there watch your
-                  wedding live, embedded right on your event page. The broadcast is
+                  event live, embedded right on your event page. The broadcast is
                   created on your own YouTube channel when you connect one, or on a
                   Setnayan channel where we supply it — and it is always unlisted, so
                   it never turns up in YouTube search. Setnayan sets the broadcast up;

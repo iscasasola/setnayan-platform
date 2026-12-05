@@ -47,9 +47,10 @@ import {
   DEFAULT_ROOM_M,
   shapeHintFor,
   solveAutoLayout,
-  TABLE_FOOTPRINT_M,
+  M_PER_PX,
   tableGeometry,
   type EventTableRow,
+  type TableType,
 } from '@/lib/seating';
 
 (globalThis as unknown as { React: unknown }).React = React;
@@ -185,7 +186,7 @@ test('5 · Auto arrange places new tables only in free space — every placed ta
   const ppm = rect.width / 20;
   const footprintOf = (t: EventTableRow) => {
     const g = tableGeometry(shapeHintFor(t.table_type), t.capacity);
-    const s = (2.8 * ppm) / g.box.w;
+    const s = M_PER_PX * ppm; // 📏 the editor draws every table at the one scale
     return { w: g.box.w * s, h: g.box.h * s };
   };
   const placed = [tbl({ table_id: 'a', x_pos: 30, y_pos: 40 }), tbl({ table_id: 'b', x_pos: 70, y_pos: 40 })];
@@ -276,14 +277,14 @@ test('9 · a guest card opened from a seat: its verbs at the foot (never clipped
 test('10 · zoomed all the way in, a seat name reads at body size (owner 2026-10-30, "names on the seats are normal font size")', () => {
   // On screen a name is SEAT_NAME_PX × zoom × tableScale (the editor's to-scale factor). Every table type, on a
   // 358 / 390 px phone and an 820 px tablet canvas of the free board, must reach ≥ 13 px at the closest zoom.
-  const caps: Record<keyof typeof TABLE_FOOTPRINT_M, number> = {
+  const caps: Record<TableType, number> = {
     round_8: 8, round_10: 10, round_12: 12, long_banquet_6: 6, long_banquet_8: 8, long_banquet_10: 10,
     family_head_12: 12, family_head_14: 14, family_head_16: 16, sweetheart_2: 2, serpentine: 10, square: 12,
   };
-  const scaleOf = (type: keyof typeof TABLE_FOOTPRINT_M, canvasW: number) =>
-    (TABLE_FOOTPRINT_M[type] * (canvasW / DEFAULT_ROOM_M.w)) / tableGeometry(shapeHintFor(type), caps[type]).box.w;
+  // 📏 One scale for every table (owner 5 Dec 2026): the type no longer changes how big a chair — or a name — draws.
+  const scaleOf = (_type: TableType, canvasW: number) => M_PER_PX * (canvasW / DEFAULT_ROOM_M.w);
   for (const w of [358, 390, 820]) {
-    const types = Object.keys(caps) as (keyof typeof TABLE_FOOTPRINT_M)[];
+    const types = Object.keys(caps) as TableType[];
     const zMax = planMaxZoom(types.map((t) => scaleOf(t, w)));
     for (const t of types) {
       const px = SEAT_NAME_PX * zMax * scaleOf(t, w);
@@ -294,7 +295,8 @@ test('10 · zoomed all the way in, a seat name reads at body size (owner 2026-10
       const z = planMaxZoom([scaleOf('round_8', 390)]);
       const px = SEAT_NAME_PX * z * scaleOf('round_8', 390);
       assert.ok(px >= 13 && px <= 15, `round tables on a 390 px phone: ${px.toFixed(1)} px at the closest zoom`);
-      assert.ok(z > 6, `the 2D plan's closest zoom on a phone fell back to ${z.toFixed(2)} (it was a fixed 2.6, names ~5 px)`);
+      // 📏 At the one scale (owner 5 Dec 2026) a round of 8 draws ~18% bigger, so names reach body size at ~5.5×, not 6.4×.
+      assert.ok(z > 5, `the 2D plan's closest zoom on a phone fell back to ${z.toFixed(2)} (it was a fixed 2.6, names ~5 px)`);
     }
   }
   assert.equal(SEAT_NAME_PX_AT_MAX_ZOOM, 13.5);

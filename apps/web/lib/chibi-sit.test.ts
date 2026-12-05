@@ -15,6 +15,7 @@ import { stripComments } from './strip-comments';
 import { chibiSitOffset, chibiHemY, chibiSeatRoot, chibiCrowdBatches, CHIBI_SEAT_TOP_Y, CHIBI_SIT_FORWARD_M } from './chibi-sit';
 import { CHIBI_HEAD_Y, CHIBI_OUTFIT_RECIPES, buildChibiGeometry, resolveChibiPaint } from './chibi-geometry';
 import { resolveChibiConfig, effectiveChibiColors, type ChibiOutfit } from './chibi-config';
+import { CHAIR_M } from './seat-plan-engine/geometry';
 
 const ROOT = join(import.meta.dirname, '..');
 const read = (rel: string) => stripComments(readFileSync(join(ROOT, rel), 'utf8'));
@@ -23,9 +24,13 @@ const OUTFITS = Object.keys(CHIBI_OUTFIT_RECIPES) as ChibiOutfit[];
 test('the seat top is the chair\'s own constant, not a remembered number', () => {
   const chairs = readFileSync(join(ROOT, 'app/_components/plan3d/instanced-chairs.tsx'), 'utf8');
   const seatY = Number(/export const CHAIR_SEAT_Y = ([\d.]+);/.exec(chairs)![1]);
-  const boxH = Number(/CHAIR_SEAT_GEO = new THREE\.BoxGeometry\([\d.]+, ([\d.]+), [\d.]+\)/.exec(chairs)![1]);
+  // width and depth are the plan's one chair (`CHAIR_M`, owner 5 Dec 2026); the height is the box's own literal
+  const geo = /CHAIR_SEAT_GEO = new THREE\.BoxGeometry\(([^,]+), ([\d.]+), ([^)]+)\)/.exec(chairs);
+  assert.ok(geo, 'the chair seat box is not found');
+  assert.equal(geo[3]!.trim(), 'CHAIR_M.seatD', 'the 3D seat depth is not the plan chair');
+  const boxH = Number(geo[2]);
   assert.equal(CHIBI_SEAT_TOP_Y, seatY + boxH / 2);
-  assert.ok(CHIBI_SIT_FORWARD_M > 0 && CHIBI_SIT_FORWARD_M < 0.21, 'legs dangle off the front edge, not past the seat');
+  assert.ok(CHIBI_SIT_FORWARD_M > 0 && CHIBI_SIT_FORWARD_M < CHAIR_M.seatD / 2, 'legs dangle off the front edge, not past the seat');
 });
 
 test('hips to seat: the hem lands on the seat top for EVERY outfit, legs dangle below it', () => {

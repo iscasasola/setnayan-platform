@@ -72,26 +72,6 @@ export const TABLE_SHAPE_WORD: Record<TableType, string> = Object.fromEntries(
   TABLE_TYPE_CATALOG.map((t) => [t.type, t.label.replace(/\s*\(.*\)$/, '')]),
 ) as Record<TableType, string>;
 
-// Real-world footprint WIDTH (metres) of each table type including its ring of
-// chairs — maps onto tableGeometry().box.w so the editor can scale a table to
-// true size relative to the venue. Standard event-industry dimensions: round
-// tables by diameter + ~0.5 m chair depth each side; banquet/head tables by
-// length; sweetheart compact; serpentine ~ by capacity.
-export const TABLE_FOOTPRINT_M: Record<TableType, number> = {
-  round_8: 2.5,
-  round_10: 2.8,
-  round_12: 3.1,
-  long_banquet_6: 2.0,
-  long_banquet_8: 2.6,
-  long_banquet_10: 3.2,
-  family_head_12: 4.4,
-  family_head_14: 5.1,
-  family_head_16: 5.8,
-  sweetheart_2: 1.6,
-  serpentine: 2.4,
-  square: 2.6,
-};
-
 /** 🟦 A square table seats 4 to 12 (the catalogue rule, migration 20271374645024). */
 export const SQUARE_SEATS = { min: 4, max: 12 } as const;
 
@@ -217,6 +197,20 @@ export const CHAIR_M = { seatW: 0.42, seatD: 0.38, seatR: 0.09, backD: 0.1, back
 export const CHAIR_BOX_M = 0.56;
 
 /**
+ * 📏 THE ONE SCALE (owner 5 Dec 2026, *"is the consistency of the tables correct? they seem not of the same
+ * proportion"*): metres per geometry px, read from the one chair — its drawn box `CHAIR_BOX_M` over `CHAIR_PX`
+ * (0.014 m a px). Every table of every type and every seat count, a venue's own shapes, the print and the 3D room draw at
+ * this ONE scale, so a chair is one size everywhere and every top comes out at its real size. (It replaced a fixed
+ * footprint per type, `TABLE_FOOTPRINT_M`, that stretched each table to fit: a chair came out 0.39 m on a serpentine and
+ * 1.49 m on a family-head made with 4.) 🔒 lib/seat-plan-engine/the-tables-share-one-scale.test.ts
+ */
+export const M_PER_PX = CHAIR_BOX_M / CHAIR_PX;
+
+/** 🪑 How deep a straight top is, px at `M_PER_PX`: a banquet 0.76 m, a family-head 0.9 m, a sweetheart 0.59 m — the
+ *  real tops, so a chair's length never reads deeper than the table it faces. */
+export const TOP_DEPTH_PX = { banquet: 54, family_head: 64, sweetheart: 42 } as const;
+
+/**
  * 🪑 Which way a chair's back points, in plan degrees (0 = +x, clockwise in the y-down plan), in the table's own
  * unrotated frame — add the table's rotation to place it. Round: straight out from the centre. Serpentine: away from
  * the curve's centre on the outside, towards it on the inside. Every straight-edged table: square to the edge the
@@ -327,7 +321,7 @@ export function tableGeometry(
   if (shape === 'sweetheart') {
     const seatGap = 46;
     const hubW = seatGap + 30;
-    const hubH = 30;
+    const hubH = TOP_DEPTH_PX.sweetheart;
     const seatY = -(hubH / 2 + 26); // both chairs above the table body
     const all: SeatSlot[] = [
       { x: -seatGap / 2, y: seatY },
@@ -430,7 +424,7 @@ export function tableGeometry(
   if (shape === 'square') {
     const gap = 40;
     const sides = squareSideCounts(n);
-    const hub = Math.max(56, Math.max(...sides) * gap + 16);
+    const hub = Math.max(64, Math.max(...sides) * gap + 16); // 📏 at least 0.9 m at the one scale
     const off = hub / 2 + 26;
     const along = (count: number, i: number) => (count <= 1 ? 0 : -(hub - gap) / 2 + ((hub - gap) / (count - 1)) * i);
     const seats: SeatSlot[] = [];
@@ -451,7 +445,7 @@ export function tableGeometry(
   const per = Math.ceil(n / 2);
   const gap = wide ? 44 : 40;
   const hubW = per * gap + 16;
-  const hubH = wide ? 46 : 36;
+  const hubH = wide ? TOP_DEPTH_PX.family_head : TOP_DEPTH_PX.banquet;
   const offsetY = hubH / 2 + 26;
   const seats: SeatSlot[] = [];
   for (let i = 0; i < n; i++) {
@@ -509,11 +503,9 @@ export function rotationWorldY(deg: number): number {
   return (-deg * Math.PI) / 180;
 }
 
-/** Metres-per-local-geometry-unit for a table type — the uniform shrink that
- *  maps `tableGeometry(...).box.w` onto its real chair-inclusive footprint. */
-export function metricScale(type: TableType, capacity: number): number {
-  const geo = tableGeometry(shapeHintFor(type), Math.max(1, capacity));
-  return TABLE_FOOTPRINT_M[type] / geo.box.w;
+/** A table's real width in metres, chairs included, at the one scale (`M_PER_PX`): it grows with its seats. */
+export function tableFootprintM(type: TableType, capacity: number, sides: SerpentineSides = 'one'): number {
+  return tableGeometry(shapeHintFor(type), Math.max(1, capacity), false, sides).box.w * M_PER_PX;
 }
 
 // ── Rows (the Auto-arrange grid) ─────────────────────────────────────────────

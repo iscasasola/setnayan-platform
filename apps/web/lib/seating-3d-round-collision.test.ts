@@ -3,8 +3,8 @@
  * "two rounds interpenetrating" screenshot). Pins that:
  *
  *  1. the 3D bridge validates two rounds through a CHAIR-INCLUSIVE footprint
- *     (round_10 → r 1.4 m / Ø 2.8 m, the disc that spans the seat ring), so two
- *     cap-10 rounds closer than 2.8 m collide through the exact code path the lab
+ *     (round_10 → r 1.554 m / Ø 3.108 m at the one scale `M_PER_PX`, the disc that
+ *     spans the seat ring), so two cap-10 rounds closer than 3.108 m collide through the exact code path the lab
  *     uses (`oraclePose` scale + `checkPlacement`);
  *  2. the CREATE spawn (`firstFreeRoundSpawnPct`) never returns an overlapping
  *     pose — every candidate it emits is oracle-valid;
@@ -21,7 +21,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   tableGeometry,
-  TABLE_FOOTPRINT_M,
+  M_PER_PX,
+  tableFootprintM,
   checkPlacement,
   penetrationDepth,
   layoutViolations,
@@ -40,10 +41,9 @@ import {
 const ROOM = { w: 20, d: 30 }; // DEFAULT_ROOM_M — the coordinate denominator.
 const WALKWAY_M = 0.6; // the lab's default aisle (matches the 2D editor).
 
-function scaleOfTable(type: TableType, shape: TableShapeHint, capacity: number): number {
-  const footM = TABLE_FOOTPRINT_M[type];
-  const geo = tableGeometry(shape, Math.max(1, capacity));
-  return footM / geo.box.w;
+// 📏 Every table at the one scale (owner 5 Dec 2026).
+function scaleOfTable(_type: TableType, _shape: TableShapeHint, _capacity: number): number {
+  return M_PER_PX;
 }
 
 // A round_10 pose at a room-percent centre, built the way the lab's oraclePose does.
@@ -70,17 +70,17 @@ function twoRoundsMetresApart(metres: number): [WorldPose, WorldPose] {
 // (0) The footprint the 3D bridge actually feeds IS chair-inclusive.
 // ===========================================================================
 
-test('3D round footprint is CHAIR-INCLUSIVE — round_10 disc is Ø 2.8 m (r 1.4 m), the seat-ring span', () => {
+test('3D round footprint is CHAIR-INCLUSIVE — round_10 disc is Ø 3.108 m (r 1.554 m), the seat-ring span', () => {
   const geo = tableGeometry('round', 10);
   const scale = scaleOfTable('round_10', 'round', 10);
   // The disc radius is independent of the local px width — the box.w cancels:
-  // (box.w/2)·(TABLE_FOOTPRINT_M/box.w) = TABLE_FOOTPRINT_M/2.
+  // (box.w/2)·M_PER_PX = the chair-inclusive footprint / 2.
   const fp = obbOf(labRoundPose('a', 50, 50));
   const part = fp.parts[0]!;
   assert.equal(part.kind, 'circle');
   const r = (part as { r: number }).r;
-  assert.ok(Math.abs(r - TABLE_FOOTPRINT_M.round_10 / 2) < 1e-9, `r=${r}`);
-  assert.ok(Math.abs(r - 1.4) < 1e-9, `expected 1.4 m, got ${r}`);
+  assert.ok(Math.abs(r - tableFootprintM('round_10', 10) / 2) < 1e-9, `r=${r}`);
+  assert.ok(Math.abs(r - 1.554) < 1e-9, `expected 1.554 m, got ${r}`);
   // Sanity: this is the same scale spawn uses, and it is NOT the table-only disc
   // (geo.box.w local px would be a much larger raw radius pre-scale).
   assert.ok(scale > 0 && scale < 1, `scale=${scale}`);
@@ -99,19 +99,19 @@ test('(a) two cap-10 rounds ~1.7 m apart (owner figure-8 ~40% overlap) → check
   assert.ok((res.violations[0]?.depthPx ?? 0) > 1.0, 'deep body overlap expected');
 });
 
-test('(a) refusal band = the chair-inclusive diameter — invalid below 2.8 m, clear at/above (gap 0)', () => {
-  const near = twoRoundsMetresApart(2.79);
+test('(a) refusal band = the chair-inclusive diameter — invalid below 3.108 m, clear at/above (gap 0)', () => {
+  const near = twoRoundsMetresApart(3.1);
   assert.equal(checkPlacement(near[1], { others: [near[0]], zones: [] }, { gapPx: 0 }).valid, false);
-  const kiss = twoRoundsMetresApart(2.8);
+  const kiss = twoRoundsMetresApart(3.108);
   assert.equal(checkPlacement(kiss[1], { others: [kiss[0]], zones: [] }, { gapPx: 0 }).valid, true);
-  const clear = twoRoundsMetresApart(3.0);
+  const clear = twoRoundsMetresApart(3.3);
   assert.equal(checkPlacement(clear[1], { others: [clear[0]], zones: [] }, { gapPx: 0 }).valid, true);
 });
 
-test('(a) with the lab walkway (0.6 m) the refusal band widens — 3.2 m apart is still too close', () => {
-  const [a, b] = twoRoundsMetresApart(3.2);
+test('(a) with the lab walkway (0.6 m) the refusal band widens — 3.5 m apart is still too close', () => {
+  const [a, b] = twoRoundsMetresApart(3.5);
   assert.equal(checkPlacement(b, { others: [a], zones: [] }, { gapPx: WALKWAY_M }).valid, false);
-  const [c, d] = twoRoundsMetresApart(3.45); // 2.8 + 0.6 + slack
+  const [c, d] = twoRoundsMetresApart(3.75); // 3.108 + 0.6 + slack
   assert.equal(checkPlacement(d, { others: [c], zones: [] }, { gapPx: WALKWAY_M }).valid, true);
 });
 
@@ -230,7 +230,7 @@ test('(4) an overlapped round can always move to REDUCE penetration (out is allo
   assert.equal(accept(inStep), false, 'moving deeper into the overlap must be refused');
 
   // All the way out to a clean pose is of course accepted (and valid).
-  const healed = labRoundPose('mover', 50 + (3.5 / ROOM.w) * 100, 50);
+  const healed = labRoundPose('mover', 50 + (3.8 / ROOM.w) * 100, 50);
   assert.equal(accept(healed), true);
   assert.equal(checkPlacement(healed, world, { gapPx: WALKWAY_M }).valid, true);
 });

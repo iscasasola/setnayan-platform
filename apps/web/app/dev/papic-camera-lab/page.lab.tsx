@@ -55,6 +55,8 @@ export default async function PapicCameraLabPage({
   return (
     <>
       <LabCamera lane={lane} pro={sp.pro === '1'} buy={sp.buy === '1'} chapter={sp.chapter === '1'} ceilingZero={sp.ceiling === '0'} phone={sp.phone === '1'} challenges={sp.challenges === '1'} share={sp.share === 'ask' ? null : sp.share === 'yes' ? true : false} />
+      {/* &cam=real is for filming on a phone: the dev badge would sit on the camera's thumb, so it hides. */}
+      {sp.cam === 'real' ? <style>{'nextjs-portal{display:none!important}'}</style> : null}
       {sp.spot === '1' && lane === 'guest' ? <LabPageSpotlight tourKey="guest_papic_camera_v2" script={TOURS.guest_papic_camera_v2.spotlight!} /> : null}
     </>
   );

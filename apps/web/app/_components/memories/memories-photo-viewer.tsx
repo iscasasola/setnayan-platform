@@ -69,6 +69,7 @@ export function MemoriesPhotoViewer({
   suppliers,
   timeZone,
   tagFixture = null,
+  clipLook,
 }: {
   eventId: string;
   /** The photos in the order the grid draws them — ‹ › and a swipe walk this list. */
@@ -87,6 +88,8 @@ export function MemoriesPhotoViewer({
   timeZone: string | null;
   /** /dev lab only — the Tag list on fixture names, with no session (production never passes it). */
   tagFixture?: PhotoTagState | null;
+  /** 🎞 The event's Papic look as a CSS filter (`cssPreviewFilter`) — played over PAPIC clips only (below). */
+  clipLook?: string;
 }) {
   const item = items[at]!;
   const [panel, setPanel] = useState<Panel>(null);
@@ -234,6 +237,10 @@ export function MemoriesPhotoViewer({
       onClose={onClose}
       actions={actions}
       blur={screened}
+      // 🎞 ONE ROLL (owner 2026-12-05, choice 6): a Papic guest/seat clip plays under the event look. A supplier's clip
+      // and an upload (the host's, or a guest's "Add from phone") are their own groups (owner 2026-12-05) — never the
+      // roll, so never the look. `roll` is set by `fetchPapicGallery` for every viewer.
+      clipLook={item.memSource === 'papic' && item.roll ? clipLook : undefined}
       eyebrow={eyebrow}
       title={<span data-memories-viewer-title="">{title}</span>}
       sub={[status, when].filter(Boolean).join(' · ') || null}

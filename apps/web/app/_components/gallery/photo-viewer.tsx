@@ -56,6 +56,7 @@ export function PhotoViewer({
   panel,
   onPanelClose,
   blur = false,
+  clipLook,
 }: {
   photo: ViewerPhoto;
   at: number;
@@ -72,6 +73,8 @@ export function PhotoViewer({
   panel?: ReactNode;
   onPanelClose?: () => void;
   blur?: boolean;
+  /** The event's Papic look as a CSS filter, for a Papic clip — see `GalleryLightbox`'s `clipLook`. */
+  clipLook?: string;
 }) {
   /* 💾 EVERY PHOTO HAS A SAVE (owner 27 Nov 2026, R1 — "photos need Save buttons, because long-press save goes
      away"): a viewer whose caller gives no Share or Save of its own gets one, last in the row — the photo as shown,
@@ -101,6 +104,7 @@ export function PhotoViewer({
       src={photo.src}
       posterSrc={photo.poster ?? null}
       kind={photo.kind}
+      clipLook={clipLook}
       label={photo.label}
       onClose={onClose}
       onPrev={at > 0 ? () => onMove(at - 1) : undefined}

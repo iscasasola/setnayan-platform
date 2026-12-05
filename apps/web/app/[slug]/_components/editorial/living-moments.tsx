@@ -177,6 +177,10 @@ export function ClipFrame({
         poster={media.posterUrl ?? undefined}
         controls={false}
         className="h-full w-full object-cover"
+        // 🎞 ONE ROLL (owner 2026-12-05, choice 6): a Papic clip plays under its event's look — colour and contrast
+        // only, until a video pipeline develops the file. The loader sets `look` for Papic camera clips ONLY.
+        style={media.look && media.look !== 'none' ? { filter: media.look } : undefined}
+        data-papic-clip-look={media.look ? '' : undefined}
       >
         <source src={media.url} />
       </video>

@@ -8,6 +8,7 @@ import { countGalleryFrames } from '@/lib/papic-gallery';
 import { viewerSeesCoupleScopedPapic } from '@/lib/papic-gallery-scope';
 import { resolveStoredWindow } from '@/lib/papic-window';
 import { eventTimezoneFromCoords } from '@/lib/event-timezone.server';
+import { asPapicStyle, cssPreviewFilter } from '@/lib/papic-photo-styles';
 import { formatCount } from '@/lib/format-number';
 import { getIapGate } from '@/lib/request-platform';
 import { hostCameraSeat, provisionUploadsCameraAdmin, readHostCamera } from '@/lib/papic-cameras';
@@ -108,7 +109,7 @@ export default async function EventMemoriesPage({ params, searchParams }: Props)
   const [eventRes, membershipRes, seesAll, count, iap] = await Promise.all([
     supabase
       .from('events')
-      .select('event_id, event_date, papic_on, papic_window_start, papic_window_end, papic_uploads_open, venue_latitude, venue_longitude')
+      .select('event_id, event_date, papic_on, papic_window_start, papic_window_end, papic_uploads_open, venue_latitude, venue_longitude, papic_style')
       .eq('event_id', eventId)
       .maybeSingle(),
     supabase.from('event_members').select('member_type').eq('event_id', eventId).eq('user_id', user.id).maybeSingle(),
@@ -128,6 +129,7 @@ export default async function EventMemoriesPage({ params, searchParams }: Props)
         papic_uploads_open: boolean | null;
         venue_latitude: number | null;
         venue_longitude: number | null;
+        papic_style: string | null;
       }
     | null;
   if (!ev && !eventRes.error) notFound();
@@ -349,6 +351,8 @@ export default async function EventMemoriesPage({ params, searchParams }: Props)
       emptyLine={seesAll ? 'Your photos land here as your guests and suppliers shoot.' : 'Nothing has been shared with you yet.'}
       unreadable={unreadable}
       refusedParts={refusedParts}
+      // 🎞 ONE ROLL (owner 2026-12-05, choice 6): Papic clips play under the event look, as `/papic/pool` does.
+      clipLook={cssPreviewFilter(asPapicStyle(ev?.papic_style ?? null))}
       timeZone={ev ? eventTimezoneFromCoords(ev.venue_latitude, ev.venue_longitude) : null}
       settings={
         managerRole ? (

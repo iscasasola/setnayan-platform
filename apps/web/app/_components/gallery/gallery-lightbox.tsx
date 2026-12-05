@@ -87,6 +87,7 @@ export function GalleryLightbox({
   onPrev,
   onNext,
   screen,
+  clipLook,
 }: {
   /** The full image, or the playable video for a clip. */
   src: string;
@@ -113,7 +114,16 @@ export function GalleryLightbox({
   onNext?: () => void;
   /** The template's whole-screen layout (see `GalleryScreen`) — absent = the card, as every other surface draws it. */
   screen?: GalleryScreen;
+  /**
+   * 🎞 ONE ROLL (owner 2026-12-05, "PAPIC LOOKS PLAY THEIR TRUE ROLES", choice 6): the CSS `filter:` of the event's
+   * Papic look (`cssPreviewFilter`), laid over a CLIP while it plays — colour and contrast only, until a video pipeline
+   * develops the file itself. The caller passes it for Papic guest/seat clips ONLY: a supplier's clip or an
+   * "Add from phone" upload is never a Papic roll (owner 2026-12-05). Absent or 'none' = the clip as it was shot.
+   * A photo never takes it: its pixels were developed by the camera.
+   */
+  clipLook?: string;
 }) {
+  const clipStyle = clipLook && clipLook !== 'none' ? { filter: clipLook } : undefined;
   const dialogRef = useRef<HTMLDivElement>(null);
   const [peek, setPeek] = useState(false);
   /* A withheld frame is blurred again on every move — "Look at it" is for the one frame it was pressed on. */
@@ -283,7 +293,7 @@ export function GalleryLightbox({
           <div className="absolute inset-3 flex items-center justify-center" style={move} onTransitionEnd={onSlideEnd} data-viewer-slide={slide ? slide.phase : undefined}>
             {kind === 'clip' ? (
               // eslint-disable-next-line jsx-a11y/media-has-caption
-              <video src={src} poster={posterSrc ?? undefined} controls autoPlay playsInline loop className="max-h-full max-w-full rounded-card bg-black object-contain" />
+              <video src={src} poster={posterSrc ?? undefined} controls autoPlay playsInline loop style={clipStyle} className="max-h-full max-w-full rounded-card bg-black object-contain" />
             ) : (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={src} alt="" draggable={false} className={`max-h-full max-w-full rounded-card object-contain ${blurred ? 'blur-[22px]' : ''}`} />
@@ -383,6 +393,7 @@ export function GalleryLightbox({
             autoPlay
             playsInline
             loop
+            style={clipStyle}
             className="max-h-[70vh] w-full bg-black object-contain"
           />
         ) : (

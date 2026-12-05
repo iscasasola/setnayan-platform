@@ -113,6 +113,13 @@ export type GalleryPhoto = {
    *   uploads   the host's own upload (the uploads camera) — the "Your uploads" album
    *   guestId   the guest who shot it (Stop this guest shooting) · vendorProfileId the supplier who did
    */
+  /**
+   * 🎞 ONE ROLL (owner 2026-12-05, "PAPIC LOOKS PLAY THEIR TRUE ROLES"): a frame a PAPIC CAMERA shot — a guest's camera
+   * or a seat — so it plays under the event look. FALSE for a supplier's capture, the host's own upload (the uploads
+   * camera) and a guest's "Add from phone" upload (`phone_upload`): uploads stay their own group (owner 2026-12-05).
+   * Set for every viewer, unlike `uploads`, which only the host's read carries.
+   */
+  roll?: boolean;
   held?: 'screened' | 'hidden' | null;
   uploads?: boolean;
   guestId?: string | null;
@@ -184,7 +191,7 @@ export async function fetchPapicGallery(
     supabase
       .from('papic_guest_captures')
       .select(
-        'capture_id, guest_id, captured_by_person_id, r2_object_key, clip_web_r2_key, full_res_dropped_at, poster_r2_key, display_r2_key, thumb_r2_key, tile_r2_key, media_type, captured_at, hidden_at, moderation_state, consent_to_public, couple_approved_for_showcase, preserved_at',
+        'capture_id, guest_id, captured_by_person_id, r2_object_key, clip_web_r2_key, full_res_dropped_at, poster_r2_key, display_r2_key, thumb_r2_key, tile_r2_key, media_type, captured_at, hidden_at, moderation_state, consent_to_public, couple_approved_for_showcase, preserved_at, phone_upload',
       )
       .eq('event_id', eventId)
       .order('captured_at', { ascending: false })
@@ -429,6 +436,9 @@ export async function fetchPapicGallery(
       showcaseApproved: isClip ? Boolean(r.couple_approved_for_showcase) : undefined,
       showcaseConsent: isClip ? Boolean(r.consent_to_public) : undefined,
       capturedBy: seatCredit(r),
+      roll: !isHostCameraSeatIndex(
+        (typeof r.paparazzi_seat_id === 'string' ? seatById.get(r.paparazzi_seat_id) : undefined)?.seat_index,
+      ),
       ...(includeHeld
         ? (() => {
             const seat = typeof r.paparazzi_seat_id === 'string' ? seatById.get(r.paparazzi_seat_id) : undefined;
@@ -486,6 +496,8 @@ export async function fetchPapicGallery(
           ? (credits.byPerson.get(r.captured_by_person_id) ?? null)
           : null) ??
         (typeof r.guest_id === 'string' ? (credits.byGuest.get(r.guest_id) ?? null) : null),
+      // 📲 A guest's "Add from phone" upload is marked `phone_upload` ('live' · 'waiting'); a camera shot is NULL.
+      roll: !(r as { phone_upload?: string | null }).phone_upload,
       ...(includeHeld ? { held: heldOf(r), uploads: false, guestId: (r.guest_id as string | null) ?? null } : {}),
     });
   });
@@ -510,6 +522,7 @@ export async function fetchPapicGallery(
       videoRef: isClip ? (r.r2_object_key as string | null) : null,
       kind: isClip ? ('clip' as const) : ('photo' as const),
       source: 'vendor' as const,
+      roll: false,
       tagged: false,
       tagSource: 'untagged' as GalleryTagSource,
       capturedAt: r.captured_at as string,

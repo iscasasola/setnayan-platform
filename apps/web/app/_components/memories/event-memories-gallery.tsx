@@ -103,6 +103,7 @@ export function EventMemoriesGallery({
   suppliers = [],
   canTag = false,
   tagFixture = null,
+  clipLook,
 }: {
   eventId: string;
   items: MemoriesItem[];
@@ -148,6 +149,8 @@ export function EventMemoriesGallery({
   canTag?: boolean;
   /** /dev lab only — the Tag list on fixture names. */
   tagFixture?: PhotoTagState | null;
+  /** 🎞 The event's Papic look as a CSS filter — the viewer plays Papic clips under it (owner 2026-12-05, choice 6). */
+  clipLook?: string;
 }) {
   const zoom = useGridZoom();
   const { scale, cols, dense } = zoom;
@@ -680,6 +683,7 @@ export function EventMemoriesGallery({
           suppliers={suppliers}
           timeZone={timeZone}
           tagFixture={tagFixture}
+          clipLook={clipLook}
         />
       ) : null}
 

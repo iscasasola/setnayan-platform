@@ -27,6 +27,8 @@ import { resolveHero } from '@/lib/event-hero';
 import { displayChallengePrompt } from '@/lib/papic-missions';
 import { resolveProfile } from '@/lib/event-type-profile';
 import { resolveStillRef, resolvePlayRef, stableMediaPath } from '@/lib/papic-display-ref';
+import { asPapicStyle, cssPreviewFilter } from '@/lib/papic-photo-styles';
+import { isHostCameraSeatIndex } from '@/lib/papic-cameras';
 import {
   PUBLIC_SAFE_MODERATION_STATE,
   isPublicSafeModerationState,
@@ -432,6 +434,13 @@ export type ChapterMedia = {
   url: string;
   posterUrl?: string | null;
   id?: string | null;
+  /**
+   * 🎞 ONE ROLL (owner 2026-12-05, "PAPIC LOOKS PLAY THEIR TRUE ROLES", choice 6): the CSS `filter:` of the event's
+   * Papic look (`cssPreviewFilter`), which `ClipFrame` lays over a PAPIC CLIP while it plays. Set by the loader only
+   * for a clip a Papic camera shot — never a photo (developed by the camera), never an upload from the host's uploads
+   * camera (owner 2026-12-05: uploads stay their own group). Absent = the clip as it was shot.
+   */
+  look?: string | null;
 };
 
 // One chapter of the day. `time` is a clock-time kicker ("4:12 in the
@@ -1079,7 +1088,7 @@ async function loadEditorialDataUncached(eventId: string): Promise<EditorialData
     const { data, error } = await admin
       .from('events')
       .select(
-        'event_id, slug, event_type, display_name, event_date, venue_name, venue_address, monogram_text, monogram_color, love_story, special_message, together_since, story_tone, story_language, landing_page_hero_image_url, landing_page_hero_video_r2_key, our_photos, photo_wall_photos, pakanta_song_r2_key, event_end_date',
+        'event_id, slug, event_type, display_name, event_date, venue_name, venue_address, monogram_text, monogram_color, love_story, special_message, together_since, story_tone, story_language, landing_page_hero_image_url, landing_page_hero_video_r2_key, our_photos, photo_wall_photos, pakanta_song_r2_key, event_end_date, papic_style',
       )
       .eq('event_id', eventId)
       .maybeSingle();
@@ -1097,7 +1106,7 @@ async function loadEditorialDataUncached(eventId: string): Promise<EditorialData
       const { data } = await admin
         .from('events')
         .select(
-          'event_id, slug, event_type, display_name, event_date, venue_name, venue_address, monogram_text, monogram_color, love_story, special_message, together_since, story_tone, story_language, landing_page_hero_image_url, landing_page_hero_video_r2_key, our_photos, photo_wall_photos, event_end_date',
+          'event_id, slug, event_type, display_name, event_date, venue_name, venue_address, monogram_text, monogram_color, love_story, special_message, together_since, story_tone, story_language, landing_page_hero_image_url, landing_page_hero_video_r2_key, our_photos, photo_wall_photos, event_end_date, papic_style',
         )
         .eq('event_id', eventId)
         .maybeSingle();
@@ -1402,12 +1411,14 @@ async function loadEditorialDataUncached(eventId: string): Promise<EditorialData
     key: string;
     posterKey: string | null;
     capturedAt: string | null;
+    /** 🎞 Shot by a Papic camera — not the host's uploads camera (an upload is never the roll, owner 2026-12-05). */
+    roll: boolean;
   };
   let papicClipRows: PapicClipRow[] = [];
   try {
     let clipQuery = admin
       .from('papic_photos')
-      .select('photo_id, r2_object_key, clip_web_r2_key, full_res_dropped_at, poster_r2_key, captured_at, moderation_state')
+      .select('photo_id, r2_object_key, clip_web_r2_key, full_res_dropped_at, poster_r2_key, captured_at, moderation_state, paparazzi_seats(seat_index)')
       .eq('event_id', eventId)
       .eq('photo_type', 'clip')
       .is('hidden_at', null)
@@ -1436,6 +1447,10 @@ async function loadEditorialDataUncached(eventId: string): Promise<EditorialData
           }),
           posterKey: asString(r.poster_r2_key) ?? null,
           capturedAt: asString(r.captured_at) ?? null,
+          // The seat rides the same read (one FK, `paparazzi_seat_id`): the host's uploads camera is not the roll.
+          roll: !isHostCameraSeatIndex(
+            (r.paparazzi_seats as { seat_index?: number | null } | null | undefined)?.seat_index ?? null,
+          ),
         }))
         .map((r) => ({ ...r, key: publicKeyForCapture(consentVeto, r.photoId, r.key) }))
         .filter((r): r is PapicClipRow => Boolean(r.photoId && r.key));
@@ -2137,6 +2152,8 @@ async function loadEditorialDataUncached(eventId: string): Promise<EditorialData
     ts: number;
     tsRaw: string | null;
     tagCount: number;
+    /** 🎞 A clip a Papic camera shot (see `PapicClipRow.roll`) — it plays under the event look. */
+    roll?: boolean;
   };
   const tsMs = (raw: string | null): number => {
     if (!raw) return Number.NaN;
@@ -2164,6 +2181,7 @@ async function loadEditorialDataUncached(eventId: string): Promise<EditorialData
       ts: tsMs(r.capturedAt),
       tsRaw: r.capturedAt,
       tagCount: 0,
+      roll: r.roll,
     });
   }
   // captured_at ASC; rows without a timestamp (NaN) sink to the end.
@@ -2297,6 +2315,8 @@ async function loadEditorialDataUncached(eventId: string): Promise<EditorialData
     const posters = await Promise.all(posterKeys.map((k) => displayUrlForStoredAsset(k)));
     posterKeys.forEach((k, i) => posterByKey.set(k, posters[i] ?? null));
 
+    // 🎞 ONE ROLL (owner 2026-12-05, choice 6): the event look, as a CSS filter, over every Papic clip of the day.
+    const rollLook = cssPreviewFilter(asPapicStyle(asString((event as Record<string, unknown> | null)?.papic_style) ?? null));
     const toMedia = (it: RawTimelineItem): ChapterMedia | null => {
       const url = resolveKey.get(it.key);
       if (!url) return null;
@@ -2306,6 +2326,7 @@ async function loadEditorialDataUncached(eventId: string): Promise<EditorialData
         posterUrl:
           it.kind === 'clip' && it.posterKey ? posterByKey.get(it.posterKey) ?? null : null,
         id: it.photoId,
+        ...(it.kind === 'clip' && it.roll && rollLook !== 'none' ? { look: rollLook } : {}),
       };
     };
 

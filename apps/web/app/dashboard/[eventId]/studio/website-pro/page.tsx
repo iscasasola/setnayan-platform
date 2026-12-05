@@ -1,4 +1,5 @@
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
+import { viewerHostsThisEvent } from '@/lib/event-entitlement-client.server';
 import { getCurrentUser } from '@/lib/auth';
 import { routes } from '@/lib/routes';
 import { getIapGate } from '@/lib/request-platform';
@@ -46,6 +47,9 @@ export default async function EventServicesPage({ params, searchParams }: Props)
   const search = (await searchParams) ?? {};
   const user = await getCurrentUser();
   if (!user) redirect('/login');
+  // 🚪 A non-host gets the layout's own answer, never a crash — `readEventServices` reads through the host-only
+  // entitlement client (`viewerHostsThisEvent`, lib/event-entitlement-client.server.ts).
+  if (!(await viewerHostsThisEvent(eventId))) notFound();
   /* 🍎 THE iPHONE APP (drawing v4 frames 08 · 08b · 08c · 08e · 08f): the same page, Apple's prices only. The store
      shell never receives a web figure — every peso the read produced is stripped HERE, before anything reaches the
      browser — and without Apple's shop (an old build, Apple off) it offers nothing: Today. */

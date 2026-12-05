@@ -1,4 +1,4 @@
-import { eventEntitlementClient } from '@/lib/event-entitlement-client.server';
+import { eventEntitlementClient, viewerHostsThisEvent } from '@/lib/event-entitlement-client.server';
 import { notFound, redirect } from 'next/navigation';
 import { InfoTip } from '@/app/_components/info-tip';
 import Link from 'next/link';
@@ -60,13 +60,17 @@ export default async function HeroPhotoEditorPage({
     // as a real 404 for the editor — non-hosts can't reach this page.
     notFound();
   }
+  // 🚪 A non-host gets the layout's own answer, never a crash (`viewerHostsThisEvent`, lib/event-entitlement-client.server.ts).
+  if (!(await viewerHostsThisEvent(eventId))) notFound();
 
   // 📷 Their OWN hero photo is Event Pro (owner 2026-09-24, "A"). A free
   // couple keeps a photo they already have and may remove it (above, never
   // gated); putting up a new one is locked here and refused by the action.
   // Fail-open on a throwing read, like the sibling editors — the action is the
   // real gate either way.
-  const ownsPro = await eventHubPartActive(await eventEntitlementClient(eventId), eventId, 'background').catch(() => true);
+  const ownsPro = await eventEntitlementClient(eventId)
+    .then((ent) => eventHubPartActive(ent, eventId, 'background'))
+    .catch(() => true);
 
   // Resolve the current photo (if any) to a presigned GET URL for display.
   const currentPhotoUrl = await displayUrlForStoredAsset(

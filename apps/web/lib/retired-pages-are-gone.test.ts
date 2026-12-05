@@ -45,6 +45,31 @@ test('R2 · R5 · R8 — the old address forwards PERMANENTLY to its new home, a
   }
 });
 
+test('R2 — no catalogue door lands on the retired AI address: not owned → Event services, owned → Suppliers', async () => {
+  // `addOnHref` builds `/studio/<key>` for any key with no branch of its own, so the file-scan below could not see it:
+  // every Home AI row and Studio card opened the retired page and rode its forward (audit 4 Dec 2026).
+  const { addOnHref, appStoreDetailHref, ADD_ONS } = await import('./add-ons-catalog');
+  const { buildOurServices } = await import('./our-services');
+  const E = 'e1';
+  for (const href of [addOnHref('setnayan-ai', E), appStoreDetailHref('setnayan-ai', E)]) {
+    assert.doesNotMatch(href, /\/studio\/setnayan-ai\b/, `a door still opens the retired address: ${href}`);
+  }
+  assert.equal(addOnHref('setnayan-ai', E), `/dashboard/${E}/studio/website-pro?add=ai`);
+  const owned = buildOurServices({
+    eventId: E,
+    catalogue: ADD_ONS,
+    owned: { active: new Set(['SETNAYAN_AI']), pending: new Set() },
+    prices: new Map(),
+    offered: () => true,
+    sellableNow: () => true,
+    aiSellable: true,
+    papicOwnedBy: [],
+    refusesPath: () => false,
+  }).find((c) => c.key === 'setnayan-ai');
+  assert.equal(owned?.state, 'added');
+  assert.equal(owned?.href, `/dashboard/${E}/vendors`, 'an owned AI opens a sales page instead of its work in Suppliers');
+});
+
 test('R5 — the 3D room the Seats page mounts moved out of the route, intact', () => {
   assert.ok(has('app/dashboard/[eventId]/seating/lab/_components/seating-room.tsx'));
   assert.match(src('app/dashboard/[eventId]/seating/page.tsx'), /import SeatingLabPage from '\.\/lab\/_components\/seating-room';/);

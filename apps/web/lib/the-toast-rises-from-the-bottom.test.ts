@@ -33,7 +33,7 @@ import React from 'react';
 import { stripComments } from './strip-comments';
 import { QUICK_MS } from './motion-table';
 import {
-  PEEK_TOAST_ACTION_MS, PEEK_TOAST_LAYER, PEEK_TOAST_LEAVE_MS, PEEK_TOAST_MOTION, PEEK_TOAST_MS, PEEK_TOAST_PILL, PEEK_TOAST_PLACE, PEEK_TOAST_TONE,
+  PEEK_TOAST_ACTION_MS, PEEK_TOAST_BOTTOM, PEEK_TOAST_LAYER, PEEK_TOAST_LEAVE_MS, PEEK_TOAST_MOTION, PEEK_TOAST_MS, PEEK_TOAST_PILL, PEEK_TOAST_PLACE, PEEK_TOAST_TONE,
   PEEK_TOAST_WORDS, PeekToast,
 } from '../app/_components/toast/peek-toast';
 
@@ -59,18 +59,20 @@ const rule = (sel: string): string => {
 test('(1) it sits at the BOTTOM centre, above the thumb row, over everything — and takes no tap', async () => {
   const html = await draw({});
   assert.match(html, /^<div data-peek-toast="" data-tone="ok" class="([^"]*)">/);
-  for (const c of ['fixed', 'inset-x-0', 'flex', 'justify-center', 'sn-m-toast-place', 'pointer-events-none', 'z-[100]']) {
+  for (const c of ['fixed', 'inset-x-0', 'flex', 'justify-center', 'pointer-events-none', 'z-[100]']) {
     assert.ok(has(PEEK_TOAST_PLACE, c), `the toast’s place lost “${c}”`);
   }
   /* Never the top, never the whole screen: the place names no top edge at all. */
   assert.ok(!PEEK_TOAST_PLACE.split(/\s+/).some((c) => /^(?:top-|inset-0$|inset-y-)/.test(c)), 'the toast reaches the top of the screen again');
   assert.doesNotMatch(SRC, /\btop:\s|peekToastUnder|PEEK_TOAST_UNDER/, 'the toast still places itself under a top bar');
   /* The bottom edge is the thumb row's clearance — the token, on phones; a plain foot from 1024. */
-  assert.match(rule('.sn-m-toast-place'), /bottom:\s*var\(--sn-thumb-clear\);/, 'the toast does not sit above the thumb row');
+  assert.match(rule('.sn-m-toast-place'), /bottom:\s*var\(--sn-thumb-clear\);/, 'the older toasts no longer sit above the thumb row');
+  /* PeekToast's own place (5 Dec 2026): the higher of the row's clearance and the measured room of what floats over it. */
+  assert.equal(PEEK_TOAST_BOTTOM, 'bottom-[max(var(--sn-thumb-clear),var(--sn-thumb-room,0px))] lg:bottom-[max(calc(1.5rem+env(safe-area-inset-bottom)),var(--sn-thumb-room,0px))]', 'the toast does not sit above the thumb row (and what floats over it)');
   assert.doesNotMatch(rule('.sn-m-toast-place'), /\btop\s*:/, 'the toast’s place names a top edge');
   assert.match(CSS, /--sn-thumb-clear:\s*calc\(/, 'anti-vacuity: the thumb row’s clearance token is gone');
   /* The layer the update notice shares names no edge. */
-  assert.equal(PEEK_TOAST_PLACE, `sn-m-toast-place ${PEEK_TOAST_LAYER}`);
+  assert.equal(PEEK_TOAST_PLACE, `${PEEK_TOAST_BOTTOM} ${PEEK_TOAST_LAYER}`);
   /* Its words: centred, never wider than the screen — and read in full (9, below). */
   assert.ok(has(PEEK_TOAST_PILL, 'justify-center') && has(PEEK_TOAST_PILL, 'text-center') && has(PEEK_TOAST_PILL, 'max-w-full'));
   assert.match(html, /<span class="min-w-0 line-clamp-2 \[text-wrap:balance\]">Countdown moved<\/span>/);
@@ -129,10 +131,10 @@ test('(4) it leaves by itself and tells the caller — one life per message, cle
   assert.deepEqual(PEEK_TOAST_MS, { ok: 2200, bad: 4200, note: 3200 });
   assert.ok(PEEK_TOAST_LEAVE_MS >= QUICK_MS, 'the caller is told it has gone before it has sunk back (Quick)');
   assert.ok(PEEK_TOAST_LEAVE_MS <= QUICK_MS + 120, 'the caller waits long after the toast has gone');
-  assert.match(SRC, /const life = hasAction \? PEEK_TOAST_ACTION_MS : PEEK_TOAST_MS\[tone\];/);
+  assert.match(SRC, /const life = hasAction \? \(lasting \? PEEK_TOAST_LASTING_MS : PEEK_TOAST_ACTION_MS\) : PEEK_TOAST_MS\[tone\];/);
   assert.match(SRC, /const leave = window\.setTimeout\(\(\) => setLeaving\(true\), life\);/);
   assert.match(SRC, /const left = window\.setTimeout\(\(\) => gone\.current\?\.\(\), life \+ PEEK_TOAST_LEAVE_MS\);/);
-  assert.match(SRC, /return \(\) => \{\s*window\.clearTimeout\(leave\);\s*window\.clearTimeout\(left\);\s*\};\s*\}, \[tone, hasAction\]\);/, 'a toast that unmounts early leaves a timer behind');
+  assert.match(SRC, /return \(\) => \{\s*window\.clearTimeout\(leave\);\s*window\.clearTimeout\(left\);\s*\};\s*\}, \[tone, hasAction, lasting, held\]\);/, 'a toast that unmounts early leaves a timer behind');
   assert.doesNotMatch(SRC, /setInterval|fetch\(|router\.|useToast/, 'the toast polls, asks the server, or leans on the older provider');
 });
 

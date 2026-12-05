@@ -40,12 +40,16 @@ import { useCloseOutside } from './close-outside';
  * 🔔 The Auto arrange line (and its Undo) — the template's toast (`PeekToast`: peeks from the top, one Undo action, leaves by itself and tells the editor, which then
  * forgets the line). Its Dismiss ✕ is the toast's own leaving.
  */
-export function SeatToast({ toast }: { toast: { text: string; onUndo: (() => void) | null; actionLabel?: string; bad?: boolean; onDismiss: () => void } }) {
+/** The seat plan's toast. `lasting`: its Undo puts back a BULK change (Clear all seats · Seat everyone again · an accepted
+ *  Auto arrange) — it stays `PEEK_TOAST_LASTING_MS`, not the 6 s of a one-seat move. */
+export type SeatToastSay = { text: string; onUndo: (() => void) | null; actionLabel?: string; bad?: boolean; lasting?: boolean; onDismiss: () => void };
+
+export function SeatToast({ toast }: { toast: SeatToastSay }) {
   /* 🔝 On <body>, not in the thumb row's slot: a table's full-screen sheet (`RiseScreen`, on <body> at `--sn-z-pop`) covered
      the slot, so "Move here"'s line and its Undo were drawn behind the sheet (walkthrough PR #8695, 3 Dec). On <body> the
      toast's own layer (z 100) is over the sheet and over the plan alike. */
   const pill = (
-    <PeekToast key={toast.text} data="seat-plan" tone={toast.bad ? 'bad' : 'ok'} onGone={toast.onDismiss} action={toast.onUndo ? { label: toast.actionLabel ?? 'Undo', onPress: toast.onUndo } : undefined}>
+    <PeekToast key={toast.text} data="seat-plan" tone={toast.bad ? 'bad' : 'ok'} onGone={toast.onDismiss} lasting={Boolean(toast.lasting && toast.onUndo)} action={toast.onUndo ? { label: toast.actionLabel ?? 'Undo', onPress: toast.onUndo } : undefined}>
       {toast.text}
     </PeekToast>
   );
@@ -166,7 +170,7 @@ export function PhoneSeatPlanHead({
   onView: (v: '2d' | '3d' | 'list') => void;
   show3D: boolean;
   /** The Auto arrange line — the server's counts — with Undo while it can be undone. */
-  toast: { text: string; onUndo: (() => void) | null; onDismiss: () => void } | null;
+  toast: SeatToastSay | null;
   /** The save chip, the view-only pill, the notices badge — as the bar had them. */
   trailing?: ReactNode;
   /** 🏛 A venue's own plan (Spaces): no guests, so no Auto arrange, no Rules, no Unseated count. */
@@ -404,7 +408,7 @@ export function StudioSeatPlanTools({
   view: '2d' | '3d' | 'list';
   onView: (v: '2d' | '3d' | 'list') => void;
   show3D: boolean;
-  toast: { text: string; onUndo: (() => void) | null; onDismiss: () => void } | null;
+  toast: SeatToastSay | null;
 }) {
   const views: PickOption[] = [
     { key: '2d', label: '2D' },

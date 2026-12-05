@@ -8,6 +8,7 @@
  * what the source generates, and can prove that its migration carries exactly this text.
  */
 import { JOURNAL_EDITS_2026_11_27 } from '@/lib/blog-batches/edits-after-import-2026-11-27';
+import { JOURNAL_EDITS_2026_12_05 } from '@/lib/blog-batches/edits-after-import-2026-12-05';
 
 export type JournalEditAfterImport = {
   slug: string;
@@ -38,4 +39,6 @@ export const JOURNAL_EDITS_AFTER_IMPORT: readonly JournalEditAfterImport[] = [
   },
   // Owner 27 Nov 2026, content finalization: generated, kept with the article sources (see the import).
   ...JOURNAL_EDITS_2026_11_27,
+  // Controller task 5 Dec 2026: each section answers its question first (structure, not facts).
+  ...JOURNAL_EDITS_2026_12_05,
 ];

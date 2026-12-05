@@ -222,7 +222,10 @@ export const TOPICS_EXISTING: HelpTopic[] = [
       {
         slug: 'plan-a-debut-christening-or-other-event',
         title: 'Can I use Setnayan for a debut, christening or other event?',
-        body: 'Yes. The same free planning tools run every event type Setnayan offers — weddings, debuts, christenings, birthdays, graduations, anniversaries, reunions, corporate events, gala nights, wakes and more. And for the people you gather with again and again, a group gives your barkada, clan or parish its own space: short stories that disappear after 24 hours, one group chat, and the events you plan together.',
+        // Restructured 2026-12-05: the per-type follow-ups read from lib/checklist-event-type-defs.ts (DEBUT_TEMPLATE
+        // debut_court · CHRISTENING_TEMPLATE christ_parish / christ_godparents / christ_seminar) and
+        // lib/schedule-run-of-show.ts (DEBUT · CHRISTENING beats, seeded on the schedule's first open, free).
+        body: 'Yes. The same free planning tools — guest list, RSVP, seat plan, budget and schedule — run every event type Setnayan offers: weddings, debuts, christenings, birthdays, graduations, anniversaries, reunions, corporate events, gala nights, wakes and more.\nWhat changes for a debut? Your checklist starts with debut tasks, such as picking your 18 roses, 18 candles and 18 treasures, and your schedule opens with a program you can edit: the grand entrance, the 18 Roses, the 18 Candles and the 18 Treasures.\nWhat changes for a christening? Your checklist starts with the parish — booking the baptism date, confirming the ninong and ninang, the pre-baptism seminar — and your schedule opens with a program that begins at the church.\nFor the people you gather with again and again, a group gives your barkada, clan or parish its own space: short stories that disappear after 24 hours, one group chat, and the events you plan together.',
       },
       // ─── THE WORRIES AN ANSWER ENGINE RAISES (2026-09-28) ────────────────
       // Asked of ChatGPT/Gemini, "Setnayan's weaknesses" came back as four
@@ -684,8 +687,12 @@ export const TOPICS_EXISTING: HelpTopic[] = [
       },
       {
         slug: 'rsvp-from-link',
-        title: 'How to RSVP',
-        body: 'Open your invitation and tap Reply on the Will you join us? card. Pick your answer, name your plus-ones if you may bring any, and send. You can change your reply with Change my reply until the couple’s reply-by date.',
+        title: 'How do I RSVP to an invitation on Setnayan?',
+        // Restructured 2026-12-05 (answer first, then the follow-ups a guest asks). The old line said a reply could
+        // change "until the couple’s reply-by date" — the reply-by date closes nothing; the couple sets when replies
+        // close (lib/reply-window.ts replyWindowWords, flagged stale in user-4.ts). Account: save-to-account.tsx;
+        // plus-ones: add-name-in-place.tsx; ticket: guest-ticket.tsx "Save my ticket".
+        body: 'Open your invitation, tap Reply on the Will you join us? card, pick your answer and send. You need no app and no account — your link or QR is your key.\nAfter a yes, the reply may ask for your plus-ones, your meal and your mobile, depending on what the couple asks. Each plus-one you name gets their own link and QR as soon as you save.\nCan I change my reply? Yes — tap Change my reply at the foot of your invitation. The couple decides when replies close; once they have, the page says so, so message the couple if your plans change after that.\nWhat happens after I reply? Your answer reaches the couple’s guest list as you send it. Tap Save my ticket to keep the QR you show at the door.',
       },
       {
         // NEW 2026-11-13 — the guest's own ticket: app/[slug]/_components/guest-ticket.tsx, apple-wallet-button.tsx.
@@ -745,7 +752,10 @@ export const TOPICS_EXISTING: HelpTopic[] = [
         slug: 'how-papic-works',
         title: 'How does Papic work at my event?',
         appBody: HELP_NOT_IN_THE_APP,
-        body: `Papic turns the phones at your event into candid cameras. One pot of credits covers the whole event: any guest scans your event QR and shoots from it, with no limit on how many phones join. Cameras are free and unlimited; every photo uses credits. ${PAPIC_BOOKING_GIFT_LINE} Every shot lands in your private Memories, each guest can find the photos they're in, and there is nothing to install — it runs in the browser.`,
+        // Restructured 2026-12-05. "each guest can find the photos they're in" dropped: face matching is not running in
+        // production (user-4.ts header, NEXT_PUBLIC_FACE_MODEL_URL). Signal: the what-if-the-venue-has-no-signal
+        // answer's own proof (lib/papic-upload/). The day: STAGE_BAR camera slot (the-guest-path-rough-edges.test.ts 5).
+        body: `Papic turns your guests’ phones into one candid camera crew: a guest scans your event QR and shoots, and every shot lands in your private Memories. There is nothing to install and no account — it runs in the browser.\nWhat does it cost? Cameras are free and unlimited; every photo uses credits from one pot for the whole event, with no limit on how many phones join. ${PAPIC_BOOKING_GIFT_LINE} Prices are on setnayan.com/pricing.\nWhen do guests see the camera? On the day of your event, on each guest’s invitation page.\nWhat if the venue has no signal? Each photo waits on the phone that took it and sends by itself once the signal returns, so a dropped connection loses nothing.`,
       },
       {
         slug: 'turn-on-papic',

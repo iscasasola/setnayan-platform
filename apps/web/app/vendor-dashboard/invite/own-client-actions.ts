@@ -21,6 +21,7 @@ import { canManageVendor, resolveVendorRole } from '@/lib/vendor-role';
 import { siteOrigin } from '@/lib/site-origin';
 import { fetchShopGiftPacks, fetchShopGiftRewardStock, fetchShopGiftStock } from '@/lib/shop-gifts.server';
 import { freeByKind, rewardFreeByKind } from '@/lib/shop-gifts';
+import { offlineReplayNow } from '@/lib/supplier-offline/replay-notices';
 import {
   OWN_GIFT_MAX_LINES,
   boughtFreeByKind,
@@ -104,7 +105,12 @@ export async function saveOwnClient(_prev: OwnClientActionState, formData: FormD
   if (!name) return fail('Add their name.');
   if (!isEmailOrPhone(contact)) return fail('Add an email or a phone number to reach them.');
 
-  const token = randomBytes(18).toString('base64url');
+  // 📶 Replayed from a phone's offline queue (`supplier-offline/engine.server.ts`, never a browser field): the queued
+  // item's id goes in WITH the invite, unique per shop (`vendor_client_invites_offline_item_unique`), so a replay or a
+  // race of the same item never makes a second invite — nor uses a second gift (review of #8284, bug 2).
+  const replay = offlineReplayNow();
+  const offlineItemId = replay?.shop === shop && replay.itemId ? replay.itemId : null;
+  let token = randomBytes(18).toString('base64url');
   const { error } = await admin.from('vendor_client_invites').insert({
     token,
     vendor_profile_id: shop,
@@ -113,10 +119,20 @@ export async function saveOwnClient(_prev: OwnClientActionState, formData: FormD
     client_note: note || null,
     gift_lines: lines,
     created_by: user.id,
+    offline_item_id: offlineItemId,
   });
   if (error) {
-    console.error('[supabase-error] own-clients: insert invite', error);
-    return fail('The client couldn’t be saved. Try again.');
+    // The same queued item already made its invite (a race of two passes): answer with THAT invite.
+    const prior =
+      error.code === '23505' && offlineItemId
+        ? await admin.from('vendor_client_invites').select('token').eq('vendor_profile_id', shop).eq('offline_item_id', offlineItemId).maybeSingle()
+        : null;
+    const priorToken = (prior?.data as { token?: string } | null)?.token ?? null;
+    if (!priorToken) {
+      console.error('[supabase-error] own-clients: insert invite', error);
+      return fail('The client couldn’t be saved. Try again.');
+    }
+    token = priorToken;
   }
   revalidatePath('/vendor-dashboard/invite');
   return {

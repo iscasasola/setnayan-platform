@@ -72,6 +72,7 @@ export function RoomGlide({
   reduced,
   glidingRef,
   rest,
+  restTarget,
   layerAttr = 'data-seat-plan-3d',
   roomBox = '[data-seat-room-wall]',
 }: {
@@ -80,6 +81,9 @@ export function RoomGlide({
   glidingRef: { current: boolean };
   /** Where the camera rests at the end of the glide in, for a view `aspect` (width / height) wide. It looks at (0, 0.5, 0). */
   rest: (aspect: number) => THREE.Vector3;
+  /** What the camera looks at when it rests. Absent = (0, 0.5, 0), the middle of the room. On "Your seat" it is the
+   *  room ahead of the guest standing at the door, so the glide lands behind them (owner, 5 Dec 2026: "like the GTA"). */
+  restTarget?: () => THREE.Vector3;
   /** The attribute on the 3D layer laid over the 2D picture (its opacity is the cross-fade). */
   layerAttr?: string;
   /** The 2D picture's room box, measured on screen so the top view lands on it. */
@@ -99,8 +103,8 @@ export function RoomGlide({
     camMs: number;
   } | null>(null);
   const dark = useRef<THREE.Color | null>(null);
-  const live = useRef({ rest, room, reduced, size, controls });
-  live.current = { rest, room, reduced, size, controls };
+  const live = useRef({ rest, restTarget, room, reduced, size, controls });
+  live.current = { rest, restTarget, room, reduced, size, controls };
 
   const wrapper = useCallback(() => gl.domElement.closest(`[${layerAttr}]`) as HTMLElement | null, [gl, layerAttr]);
   const cream = useCallback(() => {
@@ -137,13 +141,13 @@ export function RoomGlide({
 
   const start = useCallback(
     (ask: { dir: 'in' | 'out'; fresh: boolean }) => {
-      const { rest: restAt, reduced: red, controls: ctl } = live.current;
+      const { rest: restAt, restTarget: restAim, reduced: red, controls: ctl } = live.current;
       const w = wrapper();
       const bg = backdrop();
       if (bg && !run.current) dark.current = bg.clone(); // the room's own backdrop (Build or Play), read at rest
       const top = topPose();
       const sz = live.current.size;
-      const restPose = poseOf(restAt(sz.width / Math.max(1, sz.height)), new THREE.Vector3(0, 0.5, 0));
+      const restPose = poseOf(restAt(sz.width / Math.max(1, sz.height)), restAim ? restAim() : new THREE.Vector3(0, 0.5, 0));
       if (red) {
         // Reduced motion: a cut, both ways.
         run.current = null;

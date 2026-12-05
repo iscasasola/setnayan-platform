@@ -30,7 +30,7 @@ import { ACCOUNTS_LIST_COOKIE, decodeParkedList } from '@/lib/account-jars';
 export const metadata: Metadata = {
   title: 'Sign in',
   description:
-    'Sign in to your Setnayan account. One account for couples planning their wedding and suppliers selling their services.',
+    'Sign in to your Setnayan account. One account for hosts planning any event and suppliers selling their services.',
   alternates: { canonical: '/login' },
   // A sign-in page is a door, not a page to find in search (final check A1-160, Add 9 SEO).
   robots: { index: false, follow: true },

@@ -45,7 +45,7 @@ export function TagScannerOverlay({
         <span data-tag-sweep="" className="pc-sweep absolute left-[10px] right-[10px] top-1/2 h-0.5" style={{ background: SCAN, boxShadow: `0 0 12px ${SCAN}` }} />
       </div>
 
-      <div className="absolute inset-x-3 top-3 flex items-center gap-3 rounded-2xl bg-ink/55 p-2 pr-3 text-cream backdrop-blur-sm">
+      <div className="absolute inset-x-3 top-3 flex items-center gap-3 rounded-2xl bg-ink/65 p-2 pr-3 text-cream">
         <span
           role="img"
           aria-label="The shot you are tagging"

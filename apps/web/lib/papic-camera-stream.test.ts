@@ -402,10 +402,13 @@ const SUPPLIER = src('app/vendor-dashboard/on-the-day/live/[eventId]/_components
 
 test('usePapicCamera opens through openPapicStream and rests through restWhileHidden', () => {
   assert.match(HOOK, /openPapicStream\(\s*\(c\)\s*=>\s*navigator\.mediaDevices\.getUserMedia\(c\)/);
-  assert.equal((HOOK.match(/\bgetUserMedia\s*\(/g) ?? []).length, 1, 'one way to ask for the camera');
+  // Two asks, each named: the camera stream, and the mic for ONE clip (sound only — the guest camera's idle
+  // viewfinder holds no mic, owner 5 Dec 2026; lib/the-idle-papic-camera-does-nothing-per-frame.test.ts).
+  assert.match(HOOK, /openClipSoundTrack\(\s*\(c\)\s*=>\s*navigator\.mediaDevices\.getUserMedia\(c\)/);
+  assert.equal((HOOK.match(/\bgetUserMedia\s*\(/g) ?? []).length, 2, 'the camera, and the clip sound — no third ask');
   assert.match(HOOK, /restWhileHidden\(\{/);
   assert.match(HOOK, /if \(!enabled \|\| resting\) \{/, 'the acquire stands down while resting');
-  assert.match(HOOK, /\[enabled, resting, facing, targetDeviceId, probeLenses, revival\]/, 'and comes back with the same facing + device');
+  assert.match(HOOK, /\[enabled, resting, facing, targetDeviceId, probeLenses, revival, soundForClipsOnly\]/, 'and comes back with the same facing + device');
   assert.match(HOOK, /rest: \(\) => setResting\(true\)/);
   assert.match(HOOK, /wake: \(\) => setResting\(false\)/);
   // Sabotage: a hook that ignores `resting` would keep the camera hot.

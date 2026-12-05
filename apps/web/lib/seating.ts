@@ -29,11 +29,10 @@ import {
   ROW_GAP_PCT,
   SLOT_GAP_PCT,
   TABLE_BAND_PCT,
-  TABLE_FOOTPRINT_M,
+  M_PER_PX,
   TABLE_TYPE_CATALOG,
   defaultTablePosition,
   effectiveCapacity,
-  metricScale,
   pctToWorldM,
   removedSeatSet,
   roomBoxM,
@@ -52,13 +51,13 @@ export {
   ROW_GAP_PCT,
   SLOT_GAP_PCT,
   TABLE_BAND_PCT,
-  TABLE_FOOTPRINT_M,
+  M_PER_PX,
   TABLE_TYPE_CATALOG,
   TABLE_TYPE_LABEL,
   defaultTablePosition,
   effectiveCapacity,
   fitFloorTransform,
-  metricScale,
+  tableFootprintM,
   pctToWorldM,
   removedSeatSet,
   roomBoxM,
@@ -99,11 +98,10 @@ export {
 //  3. `rotation_deg` = degrees CLOCKWISE in the y-down plan view; 3D applies
 //     `rotation.y = −deg·π/180` (`rotationWorldY`). ONE conversion site.
 //  4. Body geometry is ONE metric family: local px geometry from
-//     `tableGeometry(type, capacity)` uniformly scaled by
-//     `TABLE_FOOTPRINT_M[type] / geo.box.w` (`metricGeometry` — the ONLY body
-//     source). Serpentine canonical (cap ≥ 2): Ri≈0.789 m · Ro≈1.183 m · tip
-//     rm≈0.986 m · sweep 104° · bbox≈1.864 m · S-bend centre≈1.618 m ·
-//     continue-circle≈1.314 m.
+//     `tableGeometry(type, capacity)` uniformly scaled by THE ONE SCALE
+//     `M_PER_PX` (the chair's, 0.014 m a px, owner 5 Dec 2026; `metricGeometry`
+//     — the ONLY body source). Serpentine canonical (cap ≥ 2): Ri 1.12 m ·
+//     Ro 1.68 m · tip rm 1.40 m · sweep 104°.
 //  5. Rows with NULL x/y get client-only homes from ONE shared resolver
 //     (`resolveHomePcts`); homes are NEVER persisted.
 //  6. Percent↔world: `x_m = (xPct/100 − 0.5)·room.w`, `z_m = (yPct/100 − 0.5)·
@@ -1195,6 +1193,21 @@ export function computeAutoSeat(
   const vipOverflow = new Set<string>(); // role holders the VIP tables had no room for → their group
   const awayChunks: AutoSeatGuest[][] = []; // 'nearest': every VIP guest's +1s, seated together below
   if (vipTables.length > 0) {
+    /* 💍 THE COUPLE SIT AT THE VIP TABLE WHEN THERE IS NO SWEETHEART (owner 5 Dec 2026, DECISION_LOG "SEAT PLAN WALK
+       FIXES" ruling 2: "a VIP table seats role holders first — bride, groom…"). The couple are left out of every pass
+       above because their place is the Sweetheart table, which the seater never fills. With no Sweetheart table in the
+       plan that left a new VIP table at 0 of 6 while the Bride and Groom were the only people to seat. So: no Sweetheart
+       table → the unseated couple take the VIP table's first chairs, side by side, before any other role holder. With a
+       Sweetheart table they are still never placed by the seater. 🔒 lib/a-vip-table-seats-the-couple-first.test.ts */
+    if (!tables.some((t) => t.table_type === 'sweetheart_2')) {
+      const pair = guests
+        .filter((g) => roleSet.coupleRoles.has(g.role) && g.rsvp_status !== 'declined' && !assignedGuestIds.has(g.guest_id))
+        .sort((a, b) => String(a.role).localeCompare(String(b.role)) || nameKey(a).localeCompare(nameKey(b)));
+      if (pair.length > 0 && seatChunk(pair, vipTables, false).length === 0) {
+        for (const g of pair) seatChunk([g], vipTables, false);
+      }
+      pair.forEach((g) => isSeated(g) && vipDone.add(g.guest_id));
+    }
     const isVipGuest = (g: AutoSeatGuest) => {
       if (!hasRole(g) || keyOf.get(g.guest_id)?.startsWith('beside:')) return false;
       const set = roleSeatingSetOf(g.role);
@@ -3712,9 +3725,8 @@ export function zoneDisplayName(zoneId: string): string {
 
 // The first oracle-valid centre for a NEW round_10 table, spiralling out from the
 // room centre until the SHARED oracle clears every existing table + zone. The
-// footprint is CHAIR-INCLUSIVE by construction — `round_10` scale is
-// `TABLE_FOOTPRINT_M.round_10 / geo.box.w`, so `obbOf` yields the 2.8 m-diameter
-// (r = 1.4 m) disc that spans the seat ring, exactly the disc the 2D editor and
+// footprint is CHAIR-INCLUSIVE by construction — the one scale `M_PER_PX`, so
+// `obbOf` yields the round-of-10's chair-inclusive disc (≈3.1 m across) that spans the seat ring, exactly the disc the 2D editor and
 // the 3D drag path validate against. Returns percent-of-room coords, or null when
 // the room is too dense (caller falls back to the client grid). Extracted from the
 // 3D lab's inline spawn so CREATE parity is a tested invariant, not component-local
@@ -3726,8 +3738,7 @@ export function firstFreeRoundSpawnPct(
   room: { w: number; d: number },
   gapPx: number,
 ): { x: number; y: number } | null {
-  const geo = tableGeometry('round', 10);
-  const scale = TABLE_FOOTPRINT_M.round_10 / geo.box.w;
+  const scale = M_PER_PX;
   const ok = (xPct: number, yPct: number): boolean => {
     const pose: WorldPose = {
       tableId: '__new__',
@@ -3930,11 +3941,9 @@ export function isLegalJoint(
 // ===========================================================================
 
 
-// The serpentine band is capacity-independent (2026-05-09 lock: ONE 104° band).
-// box.w is stable for cap ≥ 2 (chairs fill the widest spread); we anchor the
-// metric family to cap 5 so a single band serves every serpentine on every
-// surface (mirrors seating-3d's cached `serpentineBand`).
-const SERP_REF_CAP = 5;
+// The serpentine band is capacity-independent (2026-05-09 lock: ONE 104° band),
+// and at the one scale (`M_PER_PX`) a single band serves every serpentine on
+// every surface (mirrors seating-3d's cached `serpentineBand`).
 
 /** The ONE body-geometry source (contract § 4): `tableGeometry` uniformly scaled
  *  to metres. Round/banquet/sweetheart return `box` + `outlineM`; serpentine
@@ -3952,14 +3961,12 @@ export function metricGeometry(
 } {
   const shape = shapeHintFor(type);
   const geo = tableGeometry(shape, Math.max(1, capacity));
-  const s = TABLE_FOOTPRINT_M[type] / geo.box.w;
+  const s = M_PER_PX;
   const box = { w: geo.box.w * s, d: geo.box.h * s };
   const outlineM = (geo.outline ?? []).map((p) => ({ x: p.x * s, y: p.y * s }));
   if (shape === 'serpentine') {
-    // Anchor the band to the capacity-independent reference scale so tips/radii
-    // don't drift by a hair across capacities (box.w is stable for cap ≥ 2).
-    const refGeo = tableGeometry('serpentine', SERP_REF_CAP);
-    const rs = TABLE_FOOTPRINT_M[type] / refGeo.box.w;
+    // One scale for every capacity (`M_PER_PX`), so tips and radii never drift.
+    const rs = M_PER_PX;
     const f = serpentineFrame();
     return {
       box,
@@ -3990,7 +3997,7 @@ export type PoseM = {
   x: number; // metres
   y: number; // metres (the plan-view down axis ≡ 3D +z)
   rot: number; // degrees, y-down clockwise
-  scale: number; // metres per local geometry unit (metricScale)
+  scale: number; // metres per local geometry unit (the one scale, M_PER_PX)
 };
 
 /** Build a `PoseM` for a persisted row at its percent position (contract §§ 4,6). */
@@ -4007,7 +4014,7 @@ export function metricPoseM(
     x: w.x,
     y: w.z,
     rot: row.rotation_deg ?? 0,
-    scale: metricScale(row.table_type, row.capacity),
+    scale: M_PER_PX,
   };
 }
 

@@ -11,6 +11,7 @@ import { useSearchParams } from 'next/navigation';
 import { accountBarItems } from '@/lib/account-bar-items';
 import { accountBarTabs, type AccountBarTab } from '@/lib/account-bar';
 import { bottomNavItemMatches } from '@/app/_components/nav/match-path';
+import { reselectInPlace, retapToTop } from '@/app/_components/nav/tab-memory';
 import { formatCount } from '@/lib/format-number';
 import type { RailSubRow } from '@/lib/rail-sub-rows';
 import { RailSubList } from './rail-sub-list';
@@ -56,6 +57,19 @@ export function AccountRailTabs({
             className="fd-row"
             data-on={on ? 'true' : 'false'}
             aria-current={on ? 'page' : undefined}
+            // 👆 The row you are on answers every tap — the watcher's existing opt-out (bar twin, `bottom-nav.tsx`).
+            data-tap-ok={on ? '' : undefined}
+            onClick={
+              on && item.firstScreenAnyQuery
+                ? (e) => {
+                    // 🏠 Home on Home (5 Dec 2026): the top, never a reload of `?hub=1` — the bar's own rule.
+                    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+                    if (!reselectInPlace(window.location.pathname + window.location.search, item.href, true)) return;
+                    e.preventDefault();
+                    retapToTop();
+                  }
+                : undefined
+            }
             data-account-tab={item.key}
             {...(item.key === 'home' ? { 'data-home-row': '' } : {})}
           >

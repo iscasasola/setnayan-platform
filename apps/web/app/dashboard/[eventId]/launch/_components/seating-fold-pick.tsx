@@ -66,9 +66,11 @@ export function VipTablesLine({ fold }: { fold: SlideFold }) {
   const vip = fold.vipTables;
   const line = vip === null ? 'Couldn’t read your tables' : vip.length === 0 ? 'No VIP tables yet' : `${vip.join(' · ')} print in the premium style`;
   return (
-    <div data-prints-vip-line="" className="flex max-w-full items-center gap-1 text-sn-12 text-ink/65">
-      <span className="font-semibold text-ink">VIP tables</span>
-      <span className="min-w-0 truncate">{line}</span>
+    <div data-prints-vip-line="" className="flex w-full max-w-full items-center justify-between gap-2 text-left">
+      <span className="flex min-w-0 flex-col">
+        <span className="text-sn-13 font-semibold text-ink">VIP tables</span>
+        <small className="text-sn-12 text-ink/65">{line}</small>
+      </span>
       <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center">
         <InfoTip label="VIP tables" labelClassName="sr-only" ariaLabel="About VIP tables">
           <b className="block font-semibold text-ink">Which tables print premium</b>

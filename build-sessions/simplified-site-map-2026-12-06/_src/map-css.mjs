@@ -87,6 +87,21 @@ code{font:12px var(--f-mono);overflow-wrap:anywhere}
 .sn{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:99px;background:var(--b-fg);color:var(--b-panel);font:700 12px/1 var(--f-ui);margin-right:6px;vertical-align:1px}
 .cap code{font-size:11px}
 
+/* an approved drawing, shown as it is; and the grey placeholder where none exists */
+.ap img{display:block;border:1px solid var(--b-line);border-radius:26px;background:var(--b-chip);height:auto}
+.ap.wide img{border-radius:10px}
+.cap .ok,.cap .warn,.person .ok,.person .warn{font:10px/1 var(--f-mono);letter-spacing:.06em;text-transform:uppercase;border:1px solid currentColor;border-radius:4px;padding:3px 5px;margin-left:6px;white-space:nowrap;vertical-align:1px}
+.cap .ok,.person .ok{color:var(--b-ok)}
+.cap .warn,.person .warn{color:var(--b-warn)}
+.person .ok,.person .warn{margin-left:0;white-space:normal;display:inline-block;line-height:1.3}
+.noap{display:grid;place-items:center;border:1px dashed var(--b-mute);border-radius:26px;background:var(--b-chip);color:var(--b-mute);font:11px var(--f-mono);letter-spacing:.06em;text-transform:uppercase;text-align:center;padding:16px}
+.person .mini-ap{display:block;border:1px solid var(--b-line);border-radius:22px;background:var(--b-chip);height:auto;margin:0 0 12px}
+.person .noap.m{width:187px;height:380px;border-radius:22px;margin:0 0 12px}
+.ruled{list-style:none;margin:0;padding:0}
+.ruled li{display:grid;grid-template-columns:86px minmax(0,1fr);gap:4px 16px;padding:10px 0;border-top:1px solid var(--b-line);font-size:14px}
+.ruled li>span:first-child{font:11px var(--f-mono);color:var(--b-ok);text-transform:uppercase;letter-spacing:.04em}
+@media (max-width:759px){.person .mini-ap{width:164px}.person .noap.m{width:164px;height:330px}}
+
 /* ───────── inside the frames ───────── */
 .kt{font:10px/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);border:1px solid var(--line);border-radius:4px;padding:3px 5px;flex:none}
 .surface{flex:1;min-height:120px;border:1px dashed var(--ink3);border-radius:var(--r-md);display:grid;place-items:center;text-align:center;font-size:13px;color:var(--ink3);padding:16px}

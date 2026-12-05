@@ -57,43 +57,22 @@ function parse(dsl, base) {
 }
 
 const HOST = parse(`
-#today|Today|The event's front page. Budget and Schedule are views of it; the shipped menu already lights Today for them.
+#today|Today|Approved 3 Dec: the event on top as five facts, each a door (days to go · coming · to pay · next on the schedule · your plan), then Needs you today. Budget and Schedule open from their fact.
 home ~
 view ~/budget
 view ~/schedule
+sheet ~/find-date
+rise ~/date-selection
 sheet ~/activity
 sheet ~/clearance
 sheet ~/paperwork
 sheet ~/nikah
-rise ~/date-selection
-sheet ~/find-date
 sheet ~/refer
 sheet ~/details
 sheet ~/details/field/[row]
 inner ~/details/(.)field/[row]
 inner ~/apple-pro
-#services|Today › Your services|What the event has bought or can add. Every /studio page lights Today in the shipped menu.
-sheet ~/studio/website-pro
-sheet ~/studio/about/[addon]
-sheet ~/orders
-sheet ~/orders/[orderId]
-sheet ~/studio/papic/crew
-print ~/studio/papic/crew/poster
-sheet ~/studio/papic/moderation
-sheet ~/studio/papic/recap
-rise ~/live
-sheet ~/studio/live-studio-control
-rise /panood/control/[eventId]
-inner /panood/program/[eventId]
-print ~/studio/panood/cameras/print
-held ~/studio/panood/cameras
-held ~/studio/panood/setup
-held ~/studio/panood/setup/venue-check
-held ~/studio/pakanta
-held ~/studio/patiktok
-held ~/studio/patiktok/[templateId]
-held ~/studio/patiktok/booth
-#guests|Guests|The people room: list, seats and march are views; everything else opens on top.
+#guests|Guests|Approved 1 Dec: "Needs you" first, Seats on the top row for weddings, Map in the filter sheet, March in ⚙.
 home ~/guests
 view ~/guests?gview=seats
 view ~/hosts
@@ -112,69 +91,97 @@ rise ~/guests/import
 rise ~/seating/walkthrough
 print ~/seating/chart
 link /host/accept/[token]
-#suppliers|Suppliers|Find, chat, book, pay. The chats and the contracts already light this tab.
+#suppliers|Suppliers|Approved 3 Dec: one page with Find and My list. A booking is made only in chat (Lock this deal, then the reservation fee). The rail shows no rows under Suppliers.
 home ~/vendors
-view ~/messages
+sheet ~/vendors/categories
 view ~/manpower
 view ~/contracts
 sheet ~/contracts/[contractId]
 sheet ~/documents
 sheet ~/disputes
-sheet ~/vendors/categories
 sheet ~/vendors/[vendorId]/review
 sheet ~/vendors/packages/[bookingId]
 sheet /proposals/[publicId]
 rise ~/vendors/[vendorId]/workspace
+#chat|Chat, on the top bar|Ruled 3 Dec with the Suppliers page: chat stays on the top bar, on every tab.
+view ~/messages
 rise ~/messages/[threadId]
 rise ~/studio/playlist
 inner ~/messages/(..)vendors/[vendorId]/workspace
-#hub|Hub|The Event Hub Maker: one door, launch?open=<row>. Every other editor forwards into it.
+#hub|Hub|Approved 1 Dec: the page edited in place, with View · Share · Tools. One door into the Maker, launch?open=<row>.
 home ~/launch
 rise ~/invitation
 print ~/invitation/print
-rise ~/prints
 rise ~/story
-rise ~/monogram
-rise ~/studio/mood-board
 rise ~/studio/save-the-date
 step ~/studio/save-the-date/stamp
 rise ~/website/living-hero
-sheet ~/website/our-story
 sheet ~/website/stories
+#tools|Hub › Tools|Approved 1 Dec: services, Prints and Studio open from Hub › Tools, not from Today. The drawn grid: Logo · Palette and dress code · Love story · Prints · QR look · Live stream · Music · Video booth · Setnayan AI · E-Gifts · Event services.
+rise ~/monogram
+rise ~/studio/mood-board
+sheet ~/website/our-story
+rise ~/prints
 sheet ~/pabuya
-#memories|Memories|This event's photos and clips.
+sheet ~/studio/website-pro
+sheet ~/studio/about/[addon]
+sheet ~/orders
+sheet ~/orders/[orderId]
+sheet ~/studio/live-studio-control
+rise /panood/control/[eventId]
+inner /panood/program/[eventId]
+print ~/studio/panood/cameras/print
+held ~/studio/panood/cameras
+held ~/studio/panood/setup
+held ~/studio/panood/setup/venue-check
+held ~/studio/pakanta
+held ~/studio/patiktok
+held ~/studio/patiktok/[templateId]
+held ~/studio/patiktok/booth
+#memories|Memories|Approved 1 Dec, unchanged: this event's photos and clips, with the Papic block on top.
 home ~/memories
 view ~/alaala
 sheet ~/alaala/assignments
 sheet ~/memories/download-all
 sheet ~/studio/photo-delivery
+sheet ~/studio/papic/crew
+print ~/studio/papic/crew/poster
+sheet ~/studio/papic/moderation
+sheet ~/studio/papic/recap
+rise ~/live
 rise ~/memories/thank-you
-#account|Account|Under the avatar: My Home (every event of this account), profile, billing, people and groups.
+#myhome|My Home|Approved 2 Dec: a home of its own, not an account row. Its bar: Home · People · Memories · Discover.
 home /dashboard
 view /dashboard?hub=1
 view /dashboard/search
-sheet /dashboard/notifications
-sheet /dashboard/profile
-sheet /dashboard/billing
-sheet /dashboard/creator
 sheet /dashboard/people/[dependentId]
 sheet /dashboard/samahan/[communityId]
 sheet /dashboard/samahan/new
+sheet /dashboard/notifications
 rise /dashboard/life-flash
 rise /dashboard/create-event
 inner /dashboard/(.)create-event
+#photo|My Home: the photo and ⚙|Approved 2 Dec: the photo opens the shipped account sheet, unchanged (Switch to · Billing and receipts · Appearance · Help · Show me around · Sign out). ⚙ My Home holds Profile, Public page, Shops and Your story.
+sheet /dashboard/profile
+sheet /dashboard/billing
+sheet /dashboard/creator
 `, '/dashboard/[eventId]');
 
 const SUPPLIER = parse(`
-#today|Today|The room a shop owner opens in.
+#today|Today|Approved 1 Dec: the to-do list. It wears the checklist icon and holds no reply rows.
 home ~
-sheet ~/notifications
 inner ~  (@rise/page.tsx)
 inner ~/[...rest]
 inner ~/[...rest]  (@rise)
-#clients|Clients|Events, dates and money, the chats, and each booked event's day.
-home ~/customers
+#top|Top bar: chats, the bell, the photo|Approved 1 Dec: ✉ chats shows no number. The photo holds only Settings, My Home and Sign out. There is no Menu place.
 view ~/messages
+rise ~/messages/[threadId]
+sheet ~/notifications
+sheet ~/settings
+inner ~/messages/(..)clients/[eventId]
+inner ~/(.)settings
+#clients|Clients|Approved 1 Dec: the only tab with an unread count; a one-tap calendar. Its ⚙ holds Money, Chat forms and Phone calendar.
+home ~/customers
 view ~/on-the-day
 sheet ~/clients/[eventId]
 sheet ~/clients/[eventId]/challenge-photos
@@ -188,13 +195,13 @@ sheet ~/contracts/[contractId]
 sheet ~/contracts/new
 sheet ~/disputes
 sheet ~/invite
-rise ~/messages/[threadId]
+sheet ~/booking-fees
+sheet ~/booking-fees/[orderId]
 rise ~/on-the-day/live/[eventId]
 rise ~/on-the-day/live/[eventId]/papic
 inner ~/customers  (@client/page.tsx)
 inner ~/customers/(..)clients/[eventId]
-inner ~/messages/(..)clients/[eventId]
-#cards|Service cards|What the shop sells. One maker for a new card and an old one.
+#cards|Service cards|Approved 1 Dec: the cards list and one "Add a service card". Its ⚙ holds Bundles · Offers · Card forms · Payment plans · Categories · Trade requests · Tools.
 home ~/services
 view ~/services/their-work
 sheet ~/packages
@@ -208,7 +215,7 @@ rise ~/packages/[packageId]
 inner ~/(.)services/[serviceId]
 inner ~/(.)services/new
 inner ~/(.)services/new/[category]
-#shop|Shop|The public page edited in place, plus what grows it.
+#shop|Shop|Approved 1 Dec: the public page edited in place, plus a six-tool grid: Business · Promote · Toolkit · Badges · Plan · Settings. Settings holds Your page · Papers · Getting paid · Notifications · Team · More tools · Help · Account.
 home ~/shop
 view ~/shop/business
 view ~/shop/promote
@@ -216,7 +223,10 @@ view ~/shop/store
 sheet ~/shop/store/[shelf]
 sheet ~/shop/store/[shelf]/[item]
 sheet ~/shop/badges
+sheet ~/subscription
 sheet ~/profile
+sheet ~/team
+rise ~/website
 sheet ~/spaces
 sheet ~/creators
 sheet ~/partnerships
@@ -227,26 +237,18 @@ sheet ~/theft-watch
 sheet ~/repertoire
 sheet ~/activities
 sheet ~/lines
-rise ~/website
 print ~/shop/qrs/[code]
 held ~/manpower
 inner ~/(.)profile
 inner ~/(.)website
+inner ~/(.)team
+inner ~/(.)subscription
 inner ~/(.)track-record
 inner ~/(.)theft-watch
-#portfolio|Portfolio|The work the shop shows.
+#portfolio|Portfolio|Approved 1 Dec: unchanged.
 home ~/collections
 view ~/collections/albums
 sheet ~/moodboard-library
-#menu|Menu|Settings, team and plan (§ 8.1). Each rises from the avatar today.
-sheet ~/settings
-sheet ~/team
-sheet ~/subscription
-sheet ~/booking-fees
-sheet ~/booking-fees/[orderId]
-inner ~/(.)settings
-inner ~/(.)team
-inner ~/(.)subscription
 #open|The way in|Opening a shop, one question per step.
 step /open-shop
 step /open-shop/logo
@@ -304,7 +306,7 @@ page /wall/[eventId]
 `, '');
 
 const VISITOR = parse(`
-#home|Home and the one Start button|One main button on every public page: Start.
+#home|Home and Start|Approved 20 Nov: the front page. Start is the first row of the menu and the page's own event-type picker.
 home /
 page /start
 #features|Features|One page per feature. Every demo opens from the feature it shows.
@@ -345,13 +347,13 @@ page /help/[slug]
 page /help/guides/[key]
 page /help/topics
 page /help/topics/[key]
-#signin|One door to sign in (W11)|Sign in and sign up share one door.
+#signin|Sign in and sign up|Approved 24 Nov: one sign-in card (Google · Apple · Use email) and a Create account card. W11 proposes one door for both.
 page /login
 page /signup
 step /signup/you
 page /forgot-password
 page /reset-password
-#start|Start an event (W9)|Reached from Start. The account is asked for at save.
+#start|Start an event|Ruled 25 Oct: the type picker, then each type's own steps. An event can be made with no account; saving it links by signing in.
 step /onboarding/[type]
 step /onboarding/wedding
 step /onboarding/simple
@@ -441,7 +443,7 @@ view ~/help/guides
 /** Forwards whose target is not a kept URL of the same area: where they are listed. */
 const FWD_GROUP = {
   public: { '/api/v1': 'internal', '/v/[slug]/dates': 'suppliers', '/vendor-invite/[slug]': 'suppliers' },
-  'app/host': { '/dashboard/[eventId]/event-page': 'hub', '/dashboard/[eventId]/studio/[addon]': 'services' },
+  'app/host': { '/dashboard/[eventId]/event-page': 'hub', '/dashboard/[eventId]/studio/[addon]': 'tools' },
   supplier: {}, guest: {}, admin: {},
 };
 
@@ -452,7 +454,7 @@ export const IF_YES = {
   '/dashboard/create-event': 'D-W9 yes: forwards into /onboarding/[type].',
   '/pricing/plan': 'D-M6 yes: becomes the first step of /pricing (default no).',
   '/our-story': 'Owner, 6 Dec ("Keep about remove our story", row parked on PR #8811): stops being a page and forwards to /about, 301.',
-  '/[slug]/pabuya': 'D-R6 yes: renamed /[slug]/e-gifts, the old address forwards.',
+  '/[slug]/pabuya': 'Ruled 30 Sep: renamed to "gifts" with a permanent forward, in the one rename build before the Apple check. D-R6 names "e-gifts" instead.',
   '/dashboard/[eventId]/pabuya': 'Title says the retired word; the page is E-Gifts.',
   '/dashboard/[eventId]/monogram': 'D-R6 yes: renamed logo-maker, the old address forwards.',
   '/dashboard/[eventId]/contracts': 'D-M7 yes: forwards into Documents.',

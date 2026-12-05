@@ -42,7 +42,7 @@ export function LabHostTiles() {
   const slots = [...HOST_SLOTS, null, null, null, null];
   return (
     <main className="mx-auto min-h-screen w-full max-w-md bg-page px-4 pb-24 pt-4 text-ink" data-lab="papic-host-tiles">
-      <h1 className="mb-2 text-sn-17 font-semibold">Challenges · 5 of 10 challenges on</h1>
+      <h1 className="mb-2 text-sn-xl font-semibold">Challenges · 5 of 10 challenges on</h1>
       <ul className="pc-host pc-tiles" data-papic-challenges-running="">
         {slots.map((m, i) => (
           <ChallengeCardRow key={m?.mission_id ?? `slot-${i}`} eventId="lab" eventType="wedding" taken={[]} mission={m} full={false} />

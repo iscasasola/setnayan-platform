@@ -61,7 +61,9 @@ export type PlanTable = {
 };
 
 /** A wall, as drawn on screen: top · right · bottom · left. */
-export type PlanWall = 'top' | 'right' | 'bottom' | 'left';
+export type { PlanWall } from './walls';
+import type { PlanWall } from './walls';
+import { nearestWall } from './walls';
 export type PlanDoorKind = 'main' | 'service';
 export type PlanDoor = {
   id: string;
@@ -314,21 +316,9 @@ export function parsePlanSide(raw: unknown): number | null | 'bad' {
 
 // ── Doors ───────────────────────────────────────────────────────────────────
 
-/**
- * The wall nearest a point (percent). ⚖ Ties go top · bottom · left · right — the order the couple editor's
- * walk-through entrance has always tested them in, so moving its inline copy here changed nothing it draws.
- */
-export function nearestWall(x: number, y: number): PlanWall {
-  const dTop = y;
-  const dBottom = 100 - y;
-  const dLeft = x;
-  const dRight = 100 - x;
-  const min = Math.min(dTop, dBottom, dLeft, dRight);
-  if (min === dTop) return 'top';
-  if (min === dBottom) return 'bottom';
-  if (min === dLeft) return 'left';
-  return 'right';
-}
+// `nearestWall` lives in `./walls` (no imports), so the room-part rules (`./venue-parts`) can use it without importing
+// lib/seating through this file. Re-exported here: every caller keeps `nearestWall` from the engine.
+export { nearestWall } from './walls';
 
 /** A door is never closer to a corner than this (percent of the wall). */
 export const DOOR_CORNER_CLEAR = 6;

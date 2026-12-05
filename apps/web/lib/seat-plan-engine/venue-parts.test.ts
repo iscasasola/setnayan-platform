@@ -37,6 +37,10 @@ import {
   tunnelSizeProblem,
   venuePartObstaclesM,
   venuePartsFrom,
+  venuePartZonesPct,
+  venuePartsChanged,
+  venuePartsPostFields,
+  venuePartsStateOf,
   venueRoomsOf,
   type Tunnel,
   type VenueDoor,
@@ -299,4 +303,47 @@ test('a save that never sends the six parts writes none of them (an older page w
   assert.deepEqual(venuePartsFrom(() => undefined), {});
   const out = venuePartsFrom((k) => ({ dance_shape: 'round', dance_raised: 'true', dance_height_m: '0.3', hall_sections: '{"dividers":[]}' })[k]);
   assert.deepEqual(out, { dance_shape: 'round', dance_raised: true, dance_height_m: 0.3, hall_sections: null });
+});
+
+test('the no-table zones Auto arrange and the drop check share: standing tables, tunnels, Main-door fronts — never the truss', () => {
+  const fp = {
+    ...CALE_ICE,
+    ...LEGACY,
+    service_entrance_enabled: false,
+    entrance_kind: 'tunnel',
+    entrance_depth_m: 4,
+    standing_tables: [{ id: 's1', x: 25, y: 50 }],
+    trusses: [{ id: 'tr', x: 50, y: 50, width_m: 19, length_m: 13 }],
+  };
+  const zones = venuePartZonesPct(fp);
+  assert.deepEqual(zones.map((z) => z.id), ['standing-s1', 'tunnel-tunnel-entrance', 'door_front-entrance']);
+  const s1 = zones[0];
+  assert.ok(Math.abs(s1.x - 25) < 1e-9 && Math.abs(s1.y - 50) < 1e-9);
+  assert.ok(Math.abs(s1.w - (0.8 / 54) * 100) < 1e-9);
+});
+
+test("the editor's posted fields round-trip through the save parser, and only what changed is sent", () => {
+  const fp = { ...CALE_ICE, ...LEGACY, entrance_kind: 'tunnel', entrance_depth_m: 4 };
+  const base = venuePartsStateOf(fp);
+  assert.deepEqual(venuePartsChanged(base, base), {}, 'an untouched plan sends nothing');
+  const now = { ...base, standing: [{ id: 's1', x: 20, y: 120 }], danceShape: 'round' as const, danceRaiseM: 0.3 };
+  const sent = venuePartsChanged(base, now);
+  assert.deepEqual(Object.keys(sent).sort(), ['dance_height_m', 'dance_raised', 'dance_shape', 'standing_tables']);
+  const saved = venuePartsFrom((k) => sent[k]);
+  assert.deepEqual(saved.standing_tables, [{ id: 's1', x: 20, y: 120 }]);
+  assert.equal(saved.dance_height_m, 0.3);
+  // A saved round trip reads back the same state.
+  const all = venuePartsFrom((k) => venuePartsPostFields(now)[k]);
+  const again = venuePartsStateOf({ ...fp, ...all } as Parameters<typeof venuePartsStateOf>[0]);
+  assert.deepEqual(again.doors, now.doors);
+  assert.deepEqual(again.tunnels, now.tunnels);
+  assert.deepEqual(again.standing, now.standing);
+  assert.equal(again.danceRaiseM, 0.3);
+});
+
+test('a 1.5 m Walk-through keeps its depth through a save', () => {
+  const fp = { ...CALE_ICE, ...LEGACY, entrance_kind: 'tunnel', entrance_depth_m: 1.5 };
+  const st = venuePartsStateOf(fp);
+  const saved = venuePartsFrom((k) => venuePartsPostFields(st)[k]);
+  assert.equal((saved.tunnels as Array<{ length_m: number }>)[0].length_m, 1.5);
 });

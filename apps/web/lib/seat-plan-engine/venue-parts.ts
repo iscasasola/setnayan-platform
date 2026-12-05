@@ -23,7 +23,8 @@
  * Supabase, nothing runs on import.
  */
 import { roomBoxM } from './geometry';
-import { nearestWall, type PlanDoorKind, type PlanWall } from './plan';
+import type { PlanDoorKind } from './plan';
+import { nearestWall, type PlanWall } from './walls';
 
 // ── Limits (the drawing's own numbers) ──────────────────────────────────────
 
@@ -363,7 +364,9 @@ function parseTunnel(raw: unknown, i: number): Tunnel | null {
     doorId,
     side: raw.side === 'out' ? 'out' : 'in',
     widthM: clamp(halfM(num(raw.width_m ?? raw.widthM) ?? TUNNEL_M.standardWidth), TUNNEL_M.minWidth, TUNNEL_M.maxWidth),
-    lengthM: Math.max(TUNNEL_M.minLength, halfM(num(raw.length_m ?? raw.lengthM) ?? TUNNEL_M.standardLength)),
+    // Stored ≥ 1.5 m: a carried-over Walk-through of 1.5 m keeps its depth when the plan is saved. A NEW length
+    // below 2 m is refused by the editor's rule (`tunnelSizeProblem`), not rewritten here.
+    lengthM: Math.max(LEGACY_WALKTHROUGH_WIDTH_M, halfM(num(raw.length_m ?? raw.lengthM) ?? TUNNEL_M.standardLength)),
   };
 }
 
@@ -631,6 +634,108 @@ export function venuePartObstaclesM(
     if (r) out.push({ kind: 'door_front', id: d.id, shape: { kind: 'rect', ...r } });
   }
   // parts.trusses: never — a truss hangs overhead (`blocksTables('truss') === false`).
+  return out;
+}
+
+/** The floor row fields the six parts are read from (the stored JSON lists + the room + the second room). */
+export type VenuePartsFloor = LegacyDoorFields & {
+  doors?: unknown;
+  tunnels?: unknown;
+  standing_tables?: unknown;
+  entrance_kind: string;
+  entrance_depth_m: number;
+  venue_width_m?: number | null;
+  venue_length_m?: number | null;
+  cocktail_enabled?: boolean;
+  cocktail_x?: number;
+  cocktail_y?: number;
+  cocktail_w?: number;
+  cocktail_h?: number;
+};
+
+/**
+ * The six parts' no-table zones as CENTRE + SIZE in percent of the hall canvas — the shape `OracleZone` takes once
+ * scaled to px (the 2D drop check `zonesFor` and Auto arrange `solveAutoLayout` both push these). A round standing
+ * table rides as its bounding box (the oracle's zones are boxes). Never the truss.
+ */
+export function venuePartZonesPct(fp: VenuePartsFloor): Array<{ id: string; x: number; y: number; w: number; h: number }> {
+  const rooms = venueRoomsOf(fp);
+  const obstacles = venuePartObstaclesM(rooms, {
+    doors: floorDoorsOf(fp),
+    tunnels: floorTunnelsOf(fp),
+    standing: standingTablesOf(fp.standing_tables),
+  });
+  const { w: W, d: D } = rooms.box;
+  return obstacles.map((o) => {
+    const r: RectM =
+      o.shape.kind === 'circle'
+        ? { x: o.shape.cx - o.shape.r, y: o.shape.cy - o.shape.r, w: o.shape.r * 2, h: o.shape.r * 2 }
+        : o.shape;
+    return { id: `${o.kind}-${o.id}`, x: ((r.x + r.w / 2) / W) * 100, y: ((r.y + r.h / 2) / D) * 100, w: (r.w / W) * 100, h: (r.h / D) * 100 };
+  });
+}
+
+// ── The editor's state of the six parts, and what it posts ─────────────────
+
+/** Everything the Room step edits for the six parts, read once from the floor row. */
+export type VenuePartsState = {
+  doors: VenueDoor[];
+  tunnels: Tunnel[];
+  sections: HallSections;
+  standing: StandingTable[];
+  trusses: Truss[];
+  danceShape: PartShape;
+  /** null = flat; else the platform's height in metres. */
+  danceRaiseM: number | null;
+};
+
+export function venuePartsStateOf(
+  fp: VenuePartsFloor & {
+    hall_sections?: unknown;
+    trusses?: unknown;
+    dance_shape?: unknown;
+    dance_raised?: boolean | null;
+    dance_height_m?: number | null;
+  },
+): VenuePartsState {
+  return {
+    doors: floorDoorsOf(fp),
+    tunnels: floorTunnelsOf(fp),
+    sections: hallSectionsOf(fp.hall_sections),
+    standing: standingTablesOf(fp.standing_tables),
+    trusses: trussesOf(fp.trusses),
+    danceShape: partShapeOf(fp.dance_shape),
+    danceRaiseM: danceRaiseOf({ dance_raised: fp.dance_raised ?? false, dance_height_m: fp.dance_height_m ?? null }),
+  };
+}
+
+/** The fields the editor posts for the six parts (the form's strings, `venuePartsFrom`'s input) — also its base. */
+export function venuePartsPostFields(s: VenuePartsState): Record<string, string> {
+  return {
+    doors: JSON.stringify(s.doors.map((d) => ({ id: d.id, kind: d.kind, room: d.room, wall: d.wall, at: d.at, width_m: d.widthM }))),
+    tunnels: JSON.stringify(s.tunnels.map((t) => ({ id: t.id, door_id: t.doorId, side: t.side, width_m: t.widthM, length_m: t.lengthM }))),
+    hall_sections: JSON.stringify(s.sections),
+    standing_tables: JSON.stringify(s.standing),
+    trusses: JSON.stringify(s.trusses.map((t) => ({ id: t.id, x: t.x, y: t.y, width_m: t.widthM, length_m: t.lengthM, from: t.from }))),
+    dance_shape: s.danceShape,
+    dance_raised: s.danceRaiseM === null ? 'false' : 'true',
+    dance_height_m: s.danceRaiseM === null ? '' : String(s.danceRaiseM),
+  };
+}
+
+/** Only the posted fields that differ from the base the screen started from (an untouched part is never re-sent). */
+export function venuePartsChanged(base: VenuePartsState, now: VenuePartsState): Record<string, string> {
+  const a = venuePartsPostFields(base);
+  const b = venuePartsPostFields(now);
+  const out: Record<string, string> = {};
+  for (const k of Object.keys(b)) if (a[k] !== b[k]) out[k] = b[k];
+  // The raise travels as a pair.
+  if ('dance_raised' in out || 'dance_height_m' in out) {
+    out.dance_raised = b.dance_raised;
+    out.dance_height_m = b.dance_height_m;
+  }
+  // A tunnel's door rides with it: changed doors re-send the tunnels so a dropped door drops its tunnel.
+  if ('doors' in out) out.tunnels = b.tunnels;
   return out;
 }
 

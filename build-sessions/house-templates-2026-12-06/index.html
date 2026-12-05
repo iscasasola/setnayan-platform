@@ -1,0 +1,416 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="claude:viewport-fit-sides" content="cover"><title>Setnayan House Templates</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=Space+Mono&family=Cormorant+Garamond:wght@500;600&display=swap"><style>
+/* layout: a drawing board. Frames are real, fluid screens (container queries), stamped at K5 widths. */
+:root{
+  --b-bg:#E9E6E1;--b-panel:#F5F3EF;--b-fg:#24211F;--b-mute:#655F58;--b-line:#D5CFC5;--b-acc:#9D3F1E;--b-chip:#DDD8CF;--b-ok:#2B744A;--b-warn:#8A5300;
+  --f-ui:"Hanken Grotesk",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --f-mono:"Space Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --f-hub:"Cormorant Garamond",Georgia,"Times New Roman",serif;
+  /* motion: 5 speeds + 1 loop, 2 easings (MOTION_STANDARD § 0) */
+  --tap:100ms;--quick:200ms;--release:280ms;--move:320ms;--rise:700ms;--sheen:1400ms;
+  --settle:cubic-bezier(.2,.8,.2,1);
+  --spring:linear(0,0.062,0.204,0.379,0.551,0.704,0.827,0.919,0.983,1.022,1.042,1.05,1.048,1.042,1.034,1.025,1.017,1.01,1.005,1.002,0.999,0.998,0.998,0.998,0.998,0.998,1);
+  /* radius by job (--m-r-*): xs 4 · sm 8 · md 12 · lg 22 · full 999 */
+  --r-xs:4px;--r-sm:8px;--r-md:12px;--r-lg:22px;--r-full:999px;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--b-bg:#0B0A09;--b-panel:#161412;--b-fg:#F3EFE8;--b-mute:#A49E93;--b-line:#2F2B26;--b-acc:#F2A07D;--b-chip:#24201C;--b-ok:#6FCF97;--b-warn:#F0B45A;color-scheme:dark}}
+:root[data-theme="dark"]{--b-bg:#0B0A09;--b-panel:#161412;--b-fg:#F3EFE8;--b-mute:#A49E93;--b-line:#2F2B26;--b-acc:#F2A07D;--b-chip:#24201C;--b-ok:#6FCF97;--b-warn:#F0B45A;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--b-bg);color:var(--b-fg);font:15px/1.45 var(--f-ui);margin:0;-webkit-text-size-adjust:100%}
+.wrap{max-width:1500px;margin:0 auto;padding-block:20px 72px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+a{color:inherit}
+.crumb{font:12px/1 var(--f-mono);color:var(--b-mute);text-decoration:none;display:inline-flex;gap:6px;align-items:center;min-height:44px}
+.bh{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:flex-end;margin:0 0 12px}
+.bh h1{font-size:30px;line-height:1.08;letter-spacing:-.02em;font-weight:700;margin:0;text-wrap:balance}
+.bh p{margin:0;color:var(--b-mute);max-width:62ch}
+.tag{font:11px/1 var(--f-mono);letter-spacing:.06em;text-transform:uppercase;padding:6px 8px;border-radius:4px;border:1px solid var(--b-line);color:var(--b-mute);white-space:nowrap}
+.tag.draft{color:var(--b-warn);border-color:currentColor}
+.tag.ok{color:var(--b-ok);border-color:currentColor}
+.r0{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--b-line);border-bottom:1px solid var(--b-line);margin:12px 0 4px}
+.r0>div{padding:12px 16px 12px 0;min-width:0}
+.r0>div+div{border-left:1px solid var(--b-line);padding-left:16px}
+.r0 b{display:block;font:11px/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--b-mute);margin-bottom:6px;font-weight:400}
+.r0 span{font-size:14px}
+.r0 code,.notes code,.cap code,.map code{font:12px var(--f-mono);overflow-wrap:anywhere}
+@media (max-width:720px){.r0{grid-template-columns:1fr}.r0>div+div{border-left:0;border-top:1px solid var(--b-line);padding-left:0}}
+/* the one switch per drawing: Proposed / Now / Notes (no script) */
+.swi{position:absolute;opacity:0;pointer-events:none}
+.sw{display:inline-flex;background:var(--b-chip);border-radius:999px;padding:3px;margin:16px 0 8px}
+.sw label{min-height:38px;padding:0 16px;display:flex;align-items:center;border-radius:999px;font-weight:600;font-size:14px;cursor:pointer;color:var(--b-mute)}
+#v-p:checked~.sw label[for=v-p],#v-n:checked~.sw label[for=v-n],#v-o:checked~.sw label[for=v-o]{background:var(--b-panel);color:var(--b-fg)}
+.swi:focus-visible~.sw{outline:2px solid var(--b-acc);outline-offset:2px}
+.view{display:none}
+#v-p:checked~.vp,#v-n:checked~.vn,#v-o:checked~.vo{display:block}
+.sec{margin:28px 0 0}
+.sec>h2{font-size:19px;font-weight:700;letter-spacing:-.01em;margin:0 0 2px}
+.sec>p{margin:0 0 12px;color:var(--b-mute);max-width:70ch;font-size:14px}
+.strip{display:flex;gap:20px;overflow-x:auto;padding:4px 2px 14px;align-items:flex-start;scrollbar-width:thin}
+.fig{margin:0;flex:none}
+.cap{font-size:13px;margin-top:8px;max-width:var(--capw,390px);color:var(--b-mute)}
+.cap b{color:var(--b-fg);font-weight:700}
+.cap i{font:11px var(--f-mono);font-style:normal;letter-spacing:.04em;text-transform:uppercase;margin-left:6px}
+.notes{max-width:78ch}
+.notes h3{font-size:15px;margin:20px 0 6px}
+.notes ul{margin:0;padding-left:18px}.notes li{margin:4px 0}
+.map{width:100%;border-collapse:collapse;font-size:14px}
+.map th{font:11px/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--b-mute);text-align:left;font-weight:400;padding:8px 12px 8px 0;border-bottom:1px solid var(--b-line)}
+.map td{padding:10px 12px 10px 0;border-bottom:1px solid var(--b-line);vertical-align:top}
+.map td:first-child{font-weight:600;white-space:nowrap}
+.tw{overflow-x:auto}
+.now{display:flex;gap:20px;overflow-x:auto;padding-bottom:12px}
+.now figure{margin:0;flex:none;width:280px}
+.now img{width:100%;border-radius:12px;border:1px solid var(--b-line);display:block}
+.idx{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:0 24px}
+.idx a{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;padding:12px 0;border-bottom:1px solid var(--b-line);text-decoration:none;min-height:44px;align-items:baseline}
+.idx a b{font-weight:700}.idx a i{font:11px var(--f-mono);font-style:normal;color:var(--b-mute)}.idx a span{grid-column:2;color:var(--b-mute);font-size:13px}
+
+/* ───────── frames ───────── */
+.fr{position:relative;overflow:hidden;flex:none;width:var(--w);height:var(--h);border-radius:26px;border:1px solid var(--b-line);container-type:inline-size;background:#000}
+.fr.wide{border-radius:10px}
+.fz{zoom:.5}
+.fz .fr{border-radius:16px;border-width:2px}
+
+/* ───────── colour families (shipped values, by job) ───────── */
+.app{--page:#F7F5F4;--card:#FFFFFF;--tile:#F4F2EC;--wash:#EDEAE0;--ink:#2C2A29;--ink2:#3A382F;--ink3:#6E6A62;--line:#E1DCD1;
+  --acc:#C24E25;--on-acc:#FFFFFF;--acc-word:#9D3F1E;--link:#3B4E67;--ok:#2B744A;--warn:#965A00;--danger:#B3261E;
+  --sec:rgb(44 42 41/.06);--scrim:rgb(44 42 41/.42);--glow:none;--band:transparent;--glass:rgb(255 255 255/.9);
+  --shadow:0 40px 80px -30px rgba(30,26,18,.28),0 10px 30px -8px rgba(30,26,18,.10)}
+.app.dark{--page:#121110;--card:#1C1A16;--tile:#26231E;--wash:#302C26;--ink:#F7F4EE;--ink2:#D2CCC1;--ink3:#A49E93;--line:rgb(247 244 238/.16);
+  --acc:#EE8456;--on-acc:#1A120C;--acc-word:#F2A07D;--link:#9DB2CE;--ok:#6FCF97;--warn:#F0B45A;--danger:#F2817A;
+  --sec:#302C26;--scrim:rgb(0 0 0/.55);--glass:rgb(28 26 22/.9);--shadow:none;
+  --glow:radial-gradient(120% 95% at 88% -8%,rgb(238 132 86/.4) 0%,rgb(238 132 86/0) 58%),radial-gradient(90% 70% at -10% 110%,rgb(203 167 102/.16) 0%,rgb(203 167 102/0) 60%)}
+.app.sup{--page:#EEF2F8;--tile:#D9E6FF;--wash:#D9E6FF;--ink:#101B30;--ink2:#566275;--ink3:#6B7789;--line:#E1E7F0;
+  --acc:#1F5FD6;--acc-word:#1553B0;--link:#175AB9;--warn:#8A5A00;--sec:#D9E6FF;--scrim:rgb(16 27 48/.42)}
+.app.sup.dark{--page:#0B1F4D;--card:#152854;--tile:#1F315B;--wash:#283A62;--ink:#EEF2F8;--ink2:#B4BECE;--ink3:#9AA6B9;--line:rgb(238 242 248/.16);
+  --acc:#F2B86B;--on-acc:#0B1F4D;--acc-word:#F2B86B;--link:#7DB1FF;--sec:#283A62;--scrim:rgb(0 0 0/.55);--glass:rgb(21 40 84/.9);
+  --glow:radial-gradient(120% 95% at 88% -8%,rgb(31 95 214/.4) 0%,rgb(31 95 214/0) 58%),radial-gradient(90% 70% at -10% 110%,rgb(242 184 107/.16) 0%,rgb(242 184 107/0) 60%)}
+.app.adm{--page:#F5F5F5;--tile:#F0F0F0;--wash:#E8E8E8;--ink:#1F1F1F;--ink2:#3D3D3D;--ink3:#666666;--line:#E0E0E0;--sec:rgb(31 31 31/.06);--scrim:rgb(31 31 31/.42)}
+.app.adm.dark{--page:#0E0E0E;--card:#1A1A1A;--tile:#242424;--wash:#2E2E2E;--ink:#F5F5F5;--ink2:#D0D0D0;--ink3:#A3A3A3;--line:rgb(245 245 245/.16);--sec:#2E2E2E;--scrim:rgb(0 0 0/.55);--glass:rgb(26 26 26/.9);--glow:none}
+/* public website (HOUSE H1): light only today */
+.app.pub{--page:#FFFFFF;--tile:#F7F3EA;--wash:#F3ECDF;--ink:#2C2A29;--ink2:#6E6A62;--ink3:#8A857B;--line:#E1DCD1;--sec:#F2ECE0;--scrim:rgba(24,19,17,.78)}
+/* guest Event Hub: the theme is COUPLE DATA (lib/hub-theme-tokens.ts). Sample theme shown; never the app look, never the glow */
+.app.hub{--page:#FBF0E4;--card:#FFFAF3;--tile:#F3E4D2;--wash:#F3E4D2;--ink:#261A0E;--ink2:#4A3A2A;--ink3:#6F5B47;--line:rgb(38 26 14/.16);
+  --acc:#8B5333;--on-acc:#FFFFFF;--acc-word:#7A4628;--link:#7A4628;--sec:rgb(38 26 14/.07);--scrim:rgb(38 26 14/.42);--glow:none;--glass:rgb(255 250 243/.9)}
+.app.hub.t2{--page:#EEF3F8;--card:#F8FBFD;--tile:#DDE6EE;--wash:#DDE6EE;--ink:#171D23;--ink2:#34404B;--ink3:#566573;--line:rgb(23 29 35/.16);--acc:#253039;--acc-word:#253039;--link:#253039;--sec:rgb(23 29 35/.07);--glass:rgb(248 251 253/.9)}
+
+/* ───────── the shell: one <main>, rail ≥1024, bottom nav below ───────── */
+.app{position:absolute;inset:0;display:flex;background:var(--page);color:var(--ink);font:15px/1.4 var(--f-ui);overflow:hidden;-webkit-user-select:none;user-select:none;text-align:left}
+.app *{box-sizing:border-box}
+.app h1,.app h2,.app h3,.app p{margin:0}
+.app svg{flex:none;display:block}
+.num{font-variant-numeric:tabular-nums}
+.rail{display:none;width:256px;flex:none;flex-direction:column;gap:2px;padding:16px 12px;border-right:1px solid var(--line);background:var(--page)}
+.rail .wm{font-weight:800;letter-spacing:.15em;font-size:15px;padding:8px 12px 16px}
+.rail a,.rail .ri{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px;border-radius:var(--r-sm);color:var(--ink2);text-decoration:none;font-weight:500}
+.rail .on{background:var(--wash);color:var(--ink);font-weight:700}
+.rail .sp{flex:1}
+.rail .who{display:flex;gap:10px;align-items:center;padding:8px 12px;border-top:1px solid var(--line);margin-top:8px;font-size:13px;color:var(--ink2)}
+.col{flex:1;min-width:0;display:flex;flex-direction:column;position:relative}
+.band{background:var(--glow),var(--band);flex:none}
+.topbar{height:56px;display:flex;align-items:center;gap:8px;padding:0 16px}
+.topbar .wm{font-weight:800;letter-spacing:.15em;font-size:15px}
+.topbar .ctx{font-weight:700;font-size:15px;display:flex;align-items:center;gap:4px;min-width:0}
+.topbar .ctx span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.topbar .sp{flex:1}
+.av{width:32px;height:32px;border-radius:999px;background:var(--wash);color:var(--ink2);display:grid;place-items:center;font-size:12px;font-weight:700;flex:none}
+.mast{padding:4px 16px 14px;display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.mast h1{font-size:30px;font-weight:700;line-height:1.08;letter-spacing:-.02em;flex:1;min-width:0}
+.mast .sub{flex-basis:100%;font-size:13px;color:var(--ink3)}
+.main{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.pin{display:flex;align-items:center;gap:8px;height:44px;padding:0 16px;flex:none;margin-bottom:8px}
+.pin .sp{flex:1}
+.door{display:inline-flex;align-items:baseline;gap:6px;min-height:44px;align-items:center;font-size:13px;color:var(--ink3);white-space:nowrap}
+.door.on{color:var(--ink);font-weight:700}
+.door u{text-decoration:underline;text-underline-offset:3px}
+.door .slot{margin-right:2px}
+.panes{flex:1;min-height:0;display:flex;gap:0}
+.pane{min-width:0;flex:1;overflow:hidden;padding:0 16px 16px;display:flex;flex-direction:column;gap:12px}
+.pane.detail{display:none}
+.botnav{flex:none;display:flex;padding:6px 8px 8px;background:var(--glass);border-top:1px solid var(--line);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+.botnav .c{flex:1;min-width:0;height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;color:var(--ink3);border-radius:999px;font-weight:500}
+.botnav .c.on{background:var(--wash);color:var(--ink);font-weight:700}
+.thumb{flex:none;display:flex;align-items:center;gap:8px;padding:8px 16px;height:64px}
+.thumb .sp{flex:1}
+.thumb .ib{width:44px;height:44px;background:var(--glass);border:1px solid var(--line);color:var(--ink);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+.thumb .ib.pri{background:var(--acc);color:var(--on-acc);border-color:transparent}
+.cta-bar{flex:none;padding:8px 16px 12px;display:flex;flex-direction:column;gap:8px}
+@container (min-width:600px){
+  .pane.detail{display:flex;border-left:1px solid var(--line);padding-top:0}
+  .pane.list{flex:0 0 42%;max-width:420px}
+  .only-phone{display:none!important}
+}
+@container (max-width:599px){.only-wide{display:none!important}}
+@container (min-width:1000px){
+  .rail{display:flex}.botnav{display:none}
+  .topbar .wm,.topbar .ctx{display:none}
+  .mast{padding:8px 32px 16px}.pin{padding:0 32px}.pane{padding:0 32px 24px}.topbar{padding:0 32px}
+  .pane.list{flex:0 0 400px}
+  .one-col .pane{max-width:824px}
+}
+@container (max-width:340px){.mast h1{font-size:26px}.pin{gap:6px}}
+
+/* ───────── 1 · Button (ActionButton): icon + word, 40 paint in a 44 press ───────── */
+.btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:7px;height:40px;padding:0 14px;border-radius:999px;border:0;font:500 13px/1 var(--f-ui);white-space:nowrap;cursor:pointer;text-decoration:none;
+  background:var(--sec);color:var(--ink);transition:transform var(--release) var(--spring),background-color var(--quick) var(--settle);-webkit-tap-highlight-color:transparent;flex:none}
+.btn::after{content:"";position:absolute;inset:-2px 0}
+.btn:active{transform:scale(.97);transition:transform var(--tap) var(--settle)}
+.btn:focus-visible,.ib:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.btn.pri{background:var(--acc);color:var(--on-acc);font-weight:600}
+.btn.line{background:transparent;box-shadow:inset 0 0 0 1px var(--line)}
+.btn.link{background:transparent;padding:0 4px;color:var(--ink2);text-decoration:underline;text-underline-offset:3px;font-weight:500}
+.btn.dngr{color:var(--danger)}
+.btn.dngr.pri{background:var(--danger);color:var(--page)}
+.btn.cta{height:52px;width:100%;font-size:16px;font-weight:600}
+.btn.web{height:48px;width:100%;font-size:15px;font-weight:650}
+.btn.wait{pointer-events:none}
+.btn.off{opacity:.35;pointer-events:none}
+.btn.pressed{transform:scale(.97)}
+.btn.io{width:40px;padding:0}
+.ib{position:relative;width:40px;height:40px;border-radius:999px;display:inline-grid;place-items:center;background:transparent;color:var(--ink2);border:0;flex:none;cursor:pointer;transition:transform var(--release) var(--spring)}
+.ib::after{content:"";position:absolute;inset:-2px}
+.ib:active{transform:scale(.97);transition:transform var(--tap) var(--settle)}
+.ib.fill{background:var(--sec);color:var(--ink)}
+.ib.pri{background:var(--acc);color:var(--on-acc)}
+.ib .dot{position:absolute;top:8px;right:8px;width:8px;height:8px;border-radius:9px;background:var(--acc)}
+.sel{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 12px 0 14px;border-radius:999px;background:var(--sec);font-weight:600;font-size:14px;white-space:nowrap}
+.eq{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
+
+/* ───────── cards, rows (hairline, no shadow; a list is ONE card) ───────── */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r-md)}
+.card.pad{padding:18px}
+.rows>*+*{border-top:1px solid var(--line)}
+.row{display:flex;align-items:center;gap:12px;min-height:60px;padding:10px 14px;transition:transform var(--release) var(--spring)}
+.row:active{transform:scale(.985);transition:transform var(--tap) var(--settle)}
+.row .t{flex:1;min-width:0}
+.row .t b{display:block;font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .t>span{display:block;font-size:13px;color:var(--ink3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .e{text-align:right;flex:none;font-size:13px;color:var(--ink3)}
+.row .e b{display:block;font-size:15px;color:var(--ink);font-weight:700}
+.row.on{background:var(--tile)}
+.row.eg{opacity:.5}
+.lab{font-size:12px;color:var(--ink3);font-weight:600;letter-spacing:.02em}
+.h2{font-size:17px;font-weight:700;letter-spacing:-.01em}
+.h3{font-size:15px;font-weight:700}
+.q{font-size:13px;color:var(--ink3)}
+.st{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;white-space:nowrap}
+.st::before{content:"";width:6px;height:6px;border-radius:9px;background:currentColor}
+.st.ok{color:var(--ok)}.st.warn{color:var(--warn)}.st.bad{color:var(--danger)}.st.q{color:var(--ink3)}.st.acc{color:var(--acc-word)}
+.badge{font-size:11px;font-weight:600;padding:2px 6px;border-radius:var(--r-xs);border:1px solid var(--line);color:var(--ink2);white-space:nowrap}
+.eg-tag{font:10px/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);border:1px solid var(--line);border-radius:4px;padding:3px 5px}
+/* a labelled slot: a value READ at runtime (catalogue, reader). Never typed in a drawing. */
+.slot{display:inline-flex;align-items:center;gap:4px;font:600 11px/1 var(--f-ui);padding:4px 6px;border-radius:4px;border:1px dashed currentColor;opacity:.85;white-space:nowrap;vertical-align:middle;font-weight:400;letter-spacing:0}
+.slot.big{font-size:13px;padding:6px 8px}
+.hero-n{font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.08}
+.hero-n .rf{font-size:19px}.hero-n .rf svg{width:18px;height:18px}
+
+/* ───────── form rows: label left, one answer pill right ───────── */
+.frow{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 14px}
+.frow .l{flex:1;min-width:0;font-weight:500}
+.frow .l small{display:block;font-size:12px;color:var(--ink3);font-weight:400}
+.ans{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 12px;border-radius:var(--r-sm);background:var(--tile);font-size:14px;max-width:56%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.ans svg{color:var(--acc)}
+.sw2{width:44px;height:26px;border-radius:99px;background:var(--wash);position:relative;flex:none}
+.sw2::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:99px;background:var(--card);border:1px solid var(--line)}
+.sw2.on{background:var(--acc)}.sw2.on::after{left:21px;border-color:transparent;background:var(--on-acc)}
+.inp{display:flex;align-items:center;gap:8px;min-height:52px;padding:0 14px;border-radius:var(--r-sm);background:var(--card);border:1px solid var(--line);font-size:16px}
+.inp.focus{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.inp.bad{border-color:var(--danger)}
+.inp .ph{color:var(--ink3)}
+.caret{width:1.5px;height:20px;background:var(--acc)}
+.pillin{display:flex;align-items:center;gap:8px;height:44px;padding:0 6px 0 14px;border-radius:999px;background:var(--card);border:1px solid var(--line);flex:1;min-width:0;font-size:15px;color:var(--ink3)}
+
+/* ───────── 2 · Pop-up: ONE backdrop (dim + 6px blur), page behind inert + locked ───────── */
+.ov{position:absolute;inset:0;z-index:50;display:flex;flex-direction:column;justify-content:flex-end}
+.ov .bd{position:absolute;inset:0;background:var(--scrim);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.sheet{position:relative;background:var(--card);border-radius:var(--r-lg) var(--r-lg) 0 0;box-shadow:var(--shadow);display:flex;flex-direction:column;max-height:92%;min-height:50%}
+.app.dark .sheet,.app.dark .menu,.app.dark .rise{border:1px solid var(--line);border-bottom:0}
+.sheet.auto{min-height:0}
+.grab{width:36px;height:4px;border-radius:9px;background:var(--line);margin:8px auto 0;flex:none}
+.sh-h{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 20px;flex:none}
+.sh-h h2{flex:1;font-size:19px;font-weight:700;letter-spacing:-.01em;min-width:0}
+.sh-b{padding:4px 20px 16px;display:flex;flex-direction:column;gap:12px;overflow:hidden;flex:1;min-height:0}
+.sh-f{padding:8px 20px 16px;display:flex;flex-direction:column;gap:8px;flex:none}
+.rise{position:absolute;inset:0;z-index:55;background:var(--page);display:flex;flex-direction:column}
+.rise .rb{display:flex;align-items:center;gap:4px;min-height:60px;padding:0 12px 0 8px;flex:none;background:var(--glow);border-bottom:1px solid var(--line)}
+.rise .rb h2 small{display:block;font-size:12px;font-weight:400;color:var(--ink3)}
+.rise .rb h2{flex:1;font-size:17px;font-weight:700}
+.menu{position:absolute;z-index:56;background:var(--card);border-radius:var(--r-md);box-shadow:var(--shadow);border:1px solid var(--line);padding:6px;min-width:220px}
+.mi{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:var(--r-sm);font-size:15px}
+.mi.on{font-weight:700}.mi.on svg:last-child{color:var(--acc)}.mi .sp{flex:1}
+.mi.hov{background:var(--tile)}
+@container (min-width:700px){
+  .ov{flex-direction:row;justify-content:flex-end;align-items:stretch}
+  .sheet{border-radius:var(--r-lg) 0 0 var(--r-lg);width:352px;max-height:none;min-height:0;height:100%}
+  .sheet.auto{height:100%}
+  .grab{display:none}
+  .app.dark .sheet{border-bottom:1px solid var(--line);border-right:0}
+  .ov.cw{justify-content:center;align-items:center}
+  .ov.cw .sheet{height:auto;width:min(400px,90%);border-radius:var(--r-lg)}
+  .app.dark .ov.cw .sheet{border:1px solid var(--line)}
+}
+.ov.c{justify-content:center;align-items:center;flex-direction:column}
+.ov.c .sheet{min-height:0;height:auto;width:min(340px,calc(100% - 48px));border-radius:var(--r-lg)}
+.app.dark .ov.c .sheet{border:1px solid var(--line)}
+.ov.c .grab{display:none}
+.behind{filter:none}
+
+/* ───────── 4 · states: empty / error / failed read never look alike ───────── */
+.empty{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:20px 18px}
+.empty h3{font-size:17px;font-weight:700}
+.err{display:flex;flex-direction:column;gap:12px;padding:18px;border-radius:var(--r-md);border:1px solid var(--line);background:var(--card)}
+.err .b3{display:flex;flex-direction:column;gap:8px}
+.err .b3>div{display:flex;gap:10px;align-items:flex-start;font-size:14px}
+.err .b3 svg{margin-top:2px}
+.err .b3 .x{color:var(--danger)}.err .b3 .k{color:var(--ok)}
+.rf{display:inline-flex;align-items:center;gap:6px;color:var(--ink2);font-weight:600;font-size:13px;white-space:nowrap}
+.rf svg{color:var(--warn)}
+.rfrow{display:flex;align-items:center;gap:12px;padding:14px}
+.rfrow .t{flex:1;min-width:0}.rfrow .t b{display:block}.rfrow .t span{font-size:13px;color:var(--ink3)}
+.offbar{display:flex;align-items:center;gap:8px;justify-content:center;height:32px;font-size:13px;font-weight:600;background:var(--wash);color:var(--ink2);flex:none}
+
+/* ───────── 5 · loading: Ghost (known words show at once; unknown = grey + the one Sheen loop) ───────── */
+.sk{display:block;border-radius:var(--r-xs);background:var(--wash);position:relative;overflow:hidden;height:12px}
+.sk::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgb(255 255 255/.55) 50%,transparent 70%);transform:translateX(-100%);animation:sheen var(--sheen) linear infinite}
+.app.dark .sk::after{background:linear-gradient(100deg,transparent 30%,rgb(255 255 255/.09) 50%,transparent 70%)}
+@keyframes sheen{to{transform:translateX(100%)}}
+@media (prefers-reduced-motion:reduce){.sk::after{animation:none}.btn,.ib,.row{transition:none}}
+
+/* ───────── 6 · toast: from the bottom, above the thumb row; not a layer, no backdrop ───────── */
+.toast{position:absolute;left:50%;transform:translateX(-50%);bottom:var(--tb,84px);z-index:60;display:flex;align-items:center;gap:8px;min-height:48px;max-width:calc(100% - 32px);width:max-content;padding:6px 8px 6px 16px;border-radius:999px;background:var(--acc);color:var(--on-acc);font-size:14px;font-weight:500;box-shadow:var(--shadow)}
+.toast>span{padding-right:8px}
+.toast .btn{height:34px;background:#fff;color:#2C2A29;font-weight:700;font-size:13px;padding:0 14px}
+.toast.bad{background:#7A1A15;color:#fff}
+.toast.note{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+@container (min-width:1000px){.toast{bottom:24px;left:calc(50% + 128px)}}
+
+/* folds: one open at a time */
+.fold{display:flex;align-items:center;gap:12px;min-height:56px;padding:0 14px}
+.fold .t{flex:1;min-width:0}.fold .t b{font-weight:600;display:block}.fold .t>span{font-size:13px;color:var(--ink3);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fold-b{padding:0 14px 14px;display:flex;flex-direction:column;gap:10px}
+.kv{display:flex;justify-content:space-between;gap:12px;font-size:14px;padding:6px 0}
+.kv span:first-child{color:var(--ink3)}
+.kv+.kv{border-top:1px solid var(--line)}
+/* K4 step */
+.step{flex:1;min-height:0;display:flex;flex-direction:column;padding:8px 20px 0;gap:16px}
+.step .of{font-size:13px;color:var(--ink3);font-weight:600}
+.step h2{font-size:22px;font-weight:700;letter-spacing:-.015em;line-height:1.15}
+.opt{display:flex;align-items:center;gap:12px;min-height:56px;padding:0 16px;border-radius:var(--r-md);border:1px solid var(--line);background:var(--card);font-weight:600}
+.opt.on{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.opt .sp{flex:1}.opt.on svg:last-child{color:var(--acc)}
+.prog{height:3px;background:var(--wash);border-radius:9px;overflow:hidden}.prog i{display:block;height:100%;background:var(--ink);border-radius:9px}
+.center{flex:1;display:flex;flex-direction:column;justify-content:center;gap:16px;padding:24px 20px}
+.spark{display:block;width:100%;height:44px}
+.ph{background:var(--wash);border-radius:var(--r-md);position:relative;overflow:hidden}
+.ph.photo{background:linear-gradient(180deg,var(--wash),var(--tile))}
+.ph .pl{position:absolute;left:10px;bottom:8px;font:10px var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink3)}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.col-g{display:flex;flex-direction:column;gap:12px}
+.rowf{display:flex;align-items:center;gap:8px}
+.sp{flex:1}
+.ctr{text-align:center;align-items:center}
+.scrollfade{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:12px}
+.pinbadge{position:absolute;z-index:70;font:10px/1 var(--f-mono);background:#111;color:#fff;border-radius:99px;padding:4px 6px;letter-spacing:.04em}
+/* ───────── T-Public (HOUSE Part H): static, light only, one terracotta button ───────── */
+.pub .pbar{height:56px;display:flex;align-items:center;gap:8px;padding:0 8px 0 4px;flex:none;background:var(--page)}
+.pub .pbar .wm{font-weight:800;letter-spacing:.15em;font-size:15px}
+.pub .pbar .sp{flex:1}
+.pub .pbar .lk{display:none;gap:20px;font-size:14px;font-weight:500;color:var(--ink2);margin-left:24px}
+.pub .signin{display:inline-flex;align-items:center;height:44px;padding:0 16px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--line);font-size:14px;font-weight:600}
+.pscroll{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:24px;padding:0 16px 16px}
+.pscroll>*{flex:none}
+.hero{position:relative;border-radius:var(--r-lg);overflow:hidden;aspect-ratio:358/420;max-height:460px;background:linear-gradient(180deg,var(--wash) 30%,#6b5a4a 100%);display:flex;flex-direction:column;justify-content:flex-end;padding:20px;color:#fff}
+.hero.short{aspect-ratio:358/330}
+.hero .pl{position:absolute;left:14px;top:12px;font:10px var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink3)}
+.hero::after{content:"";position:absolute;inset:40% 0 0;background:linear-gradient(180deg,rgb(24 19 17/0),rgb(24 19 17/.78))}
+.hero>*{position:relative;z-index:1}
+.hero .kick{font:10.5px var(--f-mono);letter-spacing:.16em;text-transform:uppercase;margin-bottom:8px}
+.hero h1{font-size:34px;line-height:1.05;letter-spacing:-.025em;font-weight:700;text-wrap:balance}
+.hero p{font-size:15px;margin-top:8px;opacity:.92}
+.fine{font-size:12.5px;color:var(--ink3);text-align:center}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;height:32px;padding:0 12px;border-radius:var(--r-sm);background:var(--sec);font-size:13.5px;white-space:nowrap}
+.shead{display:flex;align-items:baseline;gap:12px}.shead h2{font-size:19px;font-weight:700;letter-spacing:-.01em;flex:1}.shead a,.shead span{font-size:13px;color:var(--link);font-weight:600;white-space:nowrap}
+.shelf{display:flex;gap:12px;overflow:hidden;margin-right:-16px}
+.shelf>div{flex:none;width:150px}
+.shelf .ph{aspect-ratio:4/5;margin-bottom:8px}
+.shelf b{display:block;font-size:14px;font-weight:600}.shelf span{font-size:12.5px;color:var(--ink3)}
+.plan{display:flex;align-items:center;gap:12px;padding:14px 0;border-top:1px solid var(--line)}
+.plan:last-child{border-bottom:1px solid var(--line)}
+.plan .t{flex:1;min-width:0}.plan .t b{display:block;font-weight:700}.plan .t span{font-size:13px;color:var(--ink2)}
+.plan .p{font-size:17px;font-weight:700}
+.pclose{display:flex;flex-direction:column;gap:12px;align-items:stretch;text-align:center;padding:12px 0}
+.pclose h2{font-size:28px;line-height:1.08;font-weight:700;letter-spacing:-.02em;text-wrap:balance}
+.pfoot{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 20px;font-size:13px;color:var(--ink3);padding:8px 0;border-top:1px solid var(--line)}
+.pfoot span{min-height:44px;display:inline-flex;align-items:center}
+.psticky{flex:none;padding:8px 16px 12px;background:var(--page);border-top:1px solid var(--line)}
+@container (min-width:600px){
+  .pscroll{padding:0 max(16px,calc((100% - 720px)/2)) 16px}
+  .hero{aspect-ratio:16/9}.hero.short{aspect-ratio:16/7}
+  .pub .btn.web{width:auto;min-width:280px;align-self:center}
+  .shelf{margin-right:0}.shelf>div{flex:1;width:auto}
+  .pub .pbar{padding:0 max(16px,calc((100% - 720px)/2))}
+}
+@container (min-width:1000px){.pub .pbar .lk{display:flex}.pub .pbar .menu-b{display:none}}
+
+/* ───────── T-Guest: the Event Hub. Theme = couple data; never the app look ───────── */
+.hub{font-family:var(--f-ui)}
+.hub .hserif{font-family:var(--f-hub);font-weight:600;letter-spacing:0}
+.hcover{flex:none;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:28px 20px 20px}
+.hcover .ov1{font:10.5px var(--f-mono);letter-spacing:.16em;text-transform:uppercase;color:var(--ink3)}
+.hcover .mono{width:64px;height:64px;border-radius:999px;border:1px solid var(--line);display:grid;place-items:center;font-family:var(--f-hub);font-size:22px}
+.hcover h1{font-family:var(--f-hub);font-size:40px;line-height:1;font-weight:600}
+.hcover .dt{font-size:14px;color:var(--ink2)}
+.hhead{flex:none;display:flex;align-items:center;gap:4px;min-height:56px;padding:0 12px 0 4px}
+.hhead h1{font-family:var(--f-hub);font-size:26px;font-weight:600;flex:1;min-width:0}
+.hbody{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:14px;padding:0 16px 16px}
+.hbody>*{flex:none}
+.hnav{flex:none;display:flex;padding:6px 8px 8px;background:var(--glass);border-top:1px solid var(--line)}
+.hnav .c{flex:1;height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;color:var(--ink3);border-radius:999px}
+.hnav .c.on{background:var(--ink);color:var(--page);font-weight:700}
+@container (min-width:600px){.hbody,.hcover{padding-left:max(16px,calc((100% - 560px)/2));padding-right:max(16px,calc((100% - 560px)/2))}.hhead{padding:0 max(12px,calc((100% - 580px)/2))}.hnav{justify-content:center}.hnav .c{flex:0 0 120px}}
+
+  .num{text-align:right;font-variant-numeric:tabular-nums}
+  .map a{font-weight:700}
+  .map details{margin-top:4px}.map summary{cursor:pointer;color:var(--b-mute);font-size:13px;min-height:32px;display:inline-flex;align-items:center}
+  .urls p{margin:6px 0;font-size:12px;line-height:1.9}.urls b{font:11px var(--f-mono);text-transform:uppercase;letter-spacing:.06em;margin-right:6px}
+  .map code{background:var(--b-chip);padding:1px 4px;border-radius:4px;white-space:nowrap}
+  .lead{max-width:70ch;color:var(--b-mute)}
+  .how{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 24px;max-width:1100px}
+  .how>div{border-top:1px solid var(--b-line);padding:10px 0}.how b{display:block}.how span{font-size:13px;color:var(--b-mute)}
+  h2.s{font-size:19px;margin:36px 0 4px;letter-spacing:-.01em}
+  h2.s+p{margin:0 0 8px;color:var(--b-mute);max-width:70ch;font-size:14px}
+  .q li{margin:6px 0;max-width:78ch}</style></head><body><div class="wrap">
+<div class="bh" style="margin-top:12px"><h1>House templates</h1><span class="tag">6 Dec 2026</span><span class="tag draft">Drawings · not yet approved</span></div>
+<p class="lead">We design screen templates, and every page adapts to them. So this set is 25 boards, not 185 pages: 6 shared pieces, 5 page templates and 14 layouts. Each layout is drawn once with one or two real screens. Builders then move every screen onto its layout, look only.</p>
+<p class="lead" style="margin-top:8px"><b style="color:var(--b-fg)">Light and dark.</b> Every signed-in board shows light and dark with the glow on the top block. Public signed-out pages are light only today (house standard K2.4), so their boards show light only. The guest Event Hub wears the couple's theme, so its boards show two themes instead of dark.</p>
+<div class="how" style="margin-top:16px">
+<div><b>Proposed · Now · Notes</b><span>One switch at the top of every board. Now shows today's screen. Notes lists the screens covered, what is removed and the open questions.</span></div>
+<div><b>Four states</b><span>Full, empty, failed read and loading, on every template and layout.</span></div>
+<div><b>Five sizes</b><span>320 · 390 · foldable open · 1024 · 1280. Frames reflow with real rules; wide frames are drawn at half scale.</span></div>
+<div><b>No price, no count</b><span>A dashed slot marks a value read at runtime. Its tooltip names the one reader or catalogue.</span></div></div>
+
+<h2 class="s">A · Shared pieces</h2><p>Each in every state. Nothing else draws its job.</p><div class="idx"><a href="piece-button.html"><b>Button</b><i>piece-button.html</i><span>Three ranks, every state, the one press</span></a><a href="piece-popup.html"><b>Pop-up</b><i>piece-popup.html</i><span>Sheet, RiseScreen and dropdown on one backdrop</span></a><a href="piece-confirm.html"><b>Confirm sheet</b><i>piece-confirm.html</i><span>What happens, reason, typed word</span></a><a href="piece-states.html"><b>Empty, error, failed read</b><i>piece-states.html</i><span>Three states that never look alike</span></a><a href="piece-loading.html"><b>Loading</b><i>piece-loading.html</i><span>The Ghost skeleton and its timing</span></a><a href="piece-toast.html"><b>Toast</b><i>piece-toast.html</i><span>Done, Undo, did not work</span></a></div>
+<h2 class="s">B · Page templates</h2><p>Every page sits in exactly one. A full-screen tool is a risen state, not a sixth template.</p><div class="idx"><a href="template-public.html"><b>T-Public</b><i>template-public.html</i><span>The website and every signed-out door. Light only today.</span></a><a href="template-host.html"><b>T-Host</b><i>template-host.html</i><span>The event dashboard shell</span></a><a href="template-supplier.html"><b>T-Supplier</b><i>template-supplier.html</i><span>The same shell, five supplier tabs, supplier colours</span></a><a href="template-guest.html"><b>T-Guest</b><i>template-guest.html</i><span>The Event Hub. The theme is the couple's.</span></a><a href="template-admin.html"><b>T-Admin</b><i>template-admin.html</i><span>The same shell in monochrome</span></a></div>
+<h2 class="s">C · Layouts</h2><p>In the owner's area order: suppliers and payments, then couples and guests, then admin.</p><div class="idx"><a href="layout-list-row-sheet.html"><b>List with a row sheet</b><i>layout-list-row-sheet.html</i><span>Supplier service cards · host orders · admin payouts</span></a><a href="layout-record-folds.html"><b>One record with folds</b><i>layout-record-folds.html</i><span>Supplier client card · admin supplier record</span></a><a href="layout-public-shop.html"><b>Public shop page</b><i>layout-public-shop.html</i><span>A supplier's shop page: verified, not yet verified, paused</span></a><a href="layout-directory.html"><b>Directory / search results</b><i>layout-directory.html</i><span>/suppliers and its category pages</span></a><a href="layout-pricing.html"><b>Pricing</b><i>layout-pricing.html</i><span>/pricing and the 3-question plan quiz</span></a><a href="layout-step-setup.html"><b>Step-by-step setup</b><i>layout-step-setup.html</i><span>/open-shop · guest import</span></a><a href="layout-numbers.html"><b>Numbers / insights</b><i>layout-numbers.html</i><span>Supplier Business · admin App performance · host Budget</span></a><a href="layout-settings-form.html"><b>Settings form</b><i>layout-settings-form.html</i><span>Supplier Your details · host Profile & Settings · admin Switches</span></a><a href="layout-maker-tool.html"><b>Maker / full-screen tool</b><i>layout-maker-tool.html</i><span>Event Hub Maker · service-card maker</span></a><a href="layout-join-accept.html"><b>Join / accept card</b><i>layout-join-accept.html</i><span>/host/accept · /vendor/claim · /join</span></a><a href="layout-guest-hub-page.html"><b>Guest Event Hub page</b><i>layout-guest-hub-page.html</i><span>The Hub home · find-seat · a dead end</span></a><a href="layout-live-control.html"><b>Live control room</b><i>layout-live-control.html</i><span>Live Watch control · supplier on-the-day</span></a><a href="layout-print-sheet.html"><b>Print sheet</b><i>layout-print-sheet.html</i><span>Seat chart print · Event Hub print</span></a><a href="layout-public-story.html"><b>Public story / landing</b><i>layout-public-story.html</i><span>For Suppliers · Home · one feature page</span></a></div>
+
+<h2 class="s">Each layout and the screens it covers</h2><p>271 kept screens sit on a layout. Counts come from the 6 Dec consolidation audit (<code>SITE.draft.md</code>): only pages with the verdict KEEP. Dynamic segments stand for every account and event.</p>
+<div class="tw"><table class="map"><tr><th>Layout</th><th>Template</th><th class="num">Screens</th><th class="num">public</th><th class="num">guest</th><th class="num">host</th><th class="num">supplier</th><th class="num">admin</th><th>Drawn with</th></tr><tr><td><a href="layout-list-row-sheet.html">List with a row sheet</a></td><td>T-Supplier · T-Host · T-Admin</td><td class="num">74</td><td class="num">·</td><td class="num">·</td><td class="num">31</td><td class="num">23</td><td class="num">20</td><td>Supplier service cards · host orders · admin payouts<details><summary>All 74 screens</summary><div class="urls"><p><b>host</b> <code>/dashboard/[eventId]/access-requests</code> <code>/dashboard/[eventId]/activity</code> <code>/dashboard/[eventId]/alaala/assignments</code> <code>/dashboard/[eventId]/clearance</code> <code>/dashboard/[eventId]/contracts</code> <code>/dashboard/[eventId]/documents</code> <code>/dashboard/[eventId]/guests</code> <code>/dashboard/[eventId]/guests/checkin</code> <code>/dashboard/[eventId]/guests/claims</code> <code>/dashboard/[eventId]/guests/souvenirs</code> <code>/dashboard/[eventId]/guests/tea-ceremony</code> <code>/dashboard/[eventId]/hosts</code> <code>/dashboard/[eventId]/invitation</code> <code>/dashboard/[eventId]/manpower</code> <code>/dashboard/[eventId]/memories/download-all</code> <code>/dashboard/[eventId]/messages</code> <code>/dashboard/[eventId]/nikah</code> <code>/dashboard/[eventId]/orders</code> <code>/dashboard/[eventId]/paperwork</code> <code>/dashboard/[eventId]/people</code> <code>/dashboard/[eventId]/schedule</code> <code>/dashboard/[eventId]/seating/walkthrough</code> <code>/dashboard/[eventId]/sponsors</code> <code>/dashboard/[eventId]/studio/guest-columns</code> <code>/dashboard/[eventId]/studio/panood/cameras</code> <code>/dashboard/[eventId]/studio/papic/moderation</code> <code>/dashboard/[eventId]/studio/playlist</code> <code>/dashboard/[eventId]/vendors</code> <code>/dashboard/[eventId]/website/stories</code> <code>/dashboard/billing</code> <code>/dashboard/notifications</code></p><p><b>supplier</b> <code>/vendor-dashboard/(.)team</code> <code>/vendor-dashboard/(.)theft-watch</code> <code>/vendor-dashboard/activities</code> <code>/vendor-dashboard/booking-fees</code> <code>/vendor-dashboard/clients/[eventId]/production-sheet</code> <code>/vendor-dashboard/creators</code> <code>/vendor-dashboard/customers</code> <code>/vendor-dashboard/disputes</code> <code>/vendor-dashboard/lines</code> <code>/vendor-dashboard/manpower</code> <code>/vendor-dashboard/messages</code> <code>/vendor-dashboard/notifications</code> <code>/vendor-dashboard/on-the-day</code> <code>/vendor-dashboard/packages</code> <code>/vendor-dashboard/partnerships</code> <code>/vendor-dashboard/recommendations</code> <code>/vendor-dashboard/repertoire</code> <code>/vendor-dashboard/services</code> <code>/vendor-dashboard/services/requests</code> <code>/vendor-dashboard/shop/promote</code> <code>/vendor-dashboard/spaces</code> <code>/vendor-dashboard/team</code> <code>/vendor-dashboard/theft-watch</code></p><p><b>admin</b> <code>/admin</code> <code>/admin/accounts</code> <code>/admin/admin-log</code> <code>/admin/categories</code> <code>/admin/categories/requests</code> <code>/admin/directory</code> <code>/admin/help</code> <code>/admin/offers</code> <code>/admin/payments</code> <code>/admin/pricing</code> <code>/admin/studio</code> <code>/admin/studio?tab=fabric-types</code> <code>/admin/studio?tab=makers</code> <code>/admin/studio?tab=patiktok</code> <code>/admin/team</code> <code>/admin/vendor-partnerships</code> <code>/admin/verification-docs</code> <code>/admin/verify</code> <code>/admin/work</code> <code>/admin/work?view=music-maker</code></p></div></details></td></tr><tr><td><a href="layout-record-folds.html">One record with folds</a></td><td>T-Supplier · T-Admin · T-Host</td><td class="num">27</td><td class="num">·</td><td class="num">1</td><td class="num">10</td><td class="num">9</td><td class="num">7</td><td>Supplier client card · admin supplier record<details><summary>All 27 screens</summary><div class="urls"><p><b>guest</b> <code>/papic/order/[token]</code></p><p><b>host</b> <code>/dashboard/[eventId]/contracts/[contractId]</code> <code>/dashboard/[eventId]/details</code> <code>/dashboard/[eventId]/details/(.)field/[row]</code> <code>/dashboard/[eventId]/details/field/[row]</code> <code>/dashboard/[eventId]/messages/(..)vendors/[vendorId]/workspace</code> <code>/dashboard/[eventId]/orders/[orderId]</code> <code>/dashboard/[eventId]/vendors/[vendorId]/workspace</code> <code>/dashboard/[eventId]/vendors/packages/[bookingId]</code> <code>/dashboard/people/[dependentId]</code> <code>/proposals/[publicId]</code></p><p><b>supplier</b> <code>/vendor-dashboard/booking-fees/[orderId]</code> <code>/vendor-dashboard/clients/[eventId]</code> <code>/vendor-dashboard/clients/[eventId]/mood-board</code> <code>/vendor-dashboard/clients/[eventId]/seat-plan</code> <code>/vendor-dashboard/clients/[eventId]/their-event/[part]</code> <code>/vendor-dashboard/contracts/[contractId]</code> <code>/vendor-dashboard/customers/(..)clients/[eventId]</code> <code>/vendor-dashboard/messages/(..)clients/[eventId]</code> <code>/vendor-dashboard/services/requests/[requestId]</code></p><p><b>admin</b> <code>/admin/categories/requests/[requestId]</code> <code>/admin/editorial-review/[editorialId]</code> <code>/admin/events/[eventId]</code> <code>/admin/force-majeure/[flagId]</code> <code>/admin/users/[userId]</code> <code>/admin/vendors/[vendorProfileId]</code> <code>/admin/vendors/[vendorProfileId]/team</code></p></div></details></td></tr><tr><td><a href="layout-public-shop.html">Public shop page</a></td><td>T-Public</td><td class="num">6</td><td class="num">6</td><td class="num">·</td><td class="num">·</td><td class="num">·</td><td class="num">·</td><td>A supplier's shop page: verified, not yet verified, paused<details><summary>All 6 screens</summary><div class="urls"><p><b>public</b> <code>/u/[userSlug]</code> <code>/u/[userSlug]/c/[chapterId]</code> <code>/v/[slug]</code> <code>/v/[slug]/cached</code> <code>/v/[slug]/story/[eventSlug]</code> <code>/vendor/fit/[ref]</code></p></div></details></td></tr><tr><td><a href="layout-directory.html">Directory / search results</a></td><td>T-Public</td><td class="num">13</td><td class="num">8</td><td class="num">·</td><td class="num">2</td><td class="num">2</td><td class="num">1</td><td>/suppliers and its category pages<details><summary>All 13 screens</summary><div class="urls"><p><b>public</b> <code>/articles</code> <code>/explore/compare</code> <code>/help</code> <code>/help/topics</code> <code>/help/topics/[key]</code> <code>/suppliers</code> <code>/suppliers/[event]/[category]</code> <code>/suppliers/[event]/[category]/[city]</code></p><p><b>host</b> <code>/dashboard/[eventId]/vendors/categories</code> <code>/dashboard/search</code></p><p><b>supplier</b> <code>/vendor-dashboard/shop/store</code> <code>/vendor-dashboard/shop/store/[shelf]</code></p><p><b>admin</b> <code>/admin/help/guides</code></p></div></details></td></tr><tr><td><a href="layout-pricing.html">Pricing</a></td><td>T-Public</td><td class="num">5</td><td class="num">2</td><td class="num">·</td><td class="num">1</td><td class="num">2</td><td class="num">·</td><td>/pricing and the 3-question plan quiz<details><summary>All 5 screens</summary><div class="urls"><p><b>public</b> <code>/pricing</code> <code>/pricing/plan</code></p><p><b>host</b> <code>/dashboard/[eventId]/studio/website-pro</code></p><p><b>supplier</b> <code>/vendor-dashboard/(.)subscription</code> <code>/vendor-dashboard/subscription</code></p></div></details></td></tr><tr><td><a href="layout-step-setup.html">Step-by-step setup</a></td><td>T-Supplier · T-Host</td><td class="num">18</td><td class="num">4</td><td class="num">·</td><td class="num">7</td><td class="num">7</td><td class="num">·</td><td>/open-shop · guest import<details><summary>All 18 screens</summary><div class="urls"><p><b>public</b> <code>/onboarding/[type]</code> <code>/onboarding/simple</code> <code>/onboarding/wedding</code> <code>/start</code></p><p><b>host</b> <code>/dashboard/(.)create-event</code> <code>/dashboard/[eventId]/date-selection</code> <code>/dashboard/[eventId]/guests/import</code> <code>/dashboard/[eventId]/guests/send</code> <code>/dashboard/[eventId]/studio/panood/setup</code> <code>/dashboard/[eventId]/studio/panood/setup/venue-check</code> <code>/dashboard/create-event</code></p><p><b>supplier</b> <code>/open-shop</code> <code>/open-shop/invite</code> <code>/open-shop/logo</code> <code>/vendor-dashboard/(.)services/new</code> <code>/vendor-dashboard/(.)services/new/[category]</code> <code>/vendor-dashboard/services/new</code> <code>/vendor-dashboard/services/new/[category]</code></p></div></details></td></tr><tr><td><a href="layout-numbers.html">Numbers / insights</a></td><td>T-Supplier · T-Admin · T-Host</td><td class="num">9</td><td class="num">·</td><td class="num">·</td><td class="num">1</td><td class="num">5</td><td class="num">3</td><td>Supplier Business · admin App performance · host Budget<details><summary>All 9 screens</summary><div class="urls"><p><b>host</b> <code>/dashboard/[eventId]/budget</code></p><p><b>supplier</b> <code>/vendor-dashboard/(.)track-record</code> <code>/vendor-dashboard/deep-search</code> <code>/vendor-dashboard/shop/badges</code> <code>/vendor-dashboard/shop/business</code> <code>/vendor-dashboard/track-record</code></p><p><b>admin</b> <code>/admin/app-performance</code> <code>/admin/app-performance?tab=offline</code> <code>/admin/money</code></p></div></details></td></tr><tr><td><a href="layout-settings-form.html">Settings form</a></td><td>T-Host · T-Supplier · T-Admin</td><td class="num">29</td><td class="num">3</td><td class="num">·</td><td class="num">8</td><td class="num">7</td><td class="num">11</td><td>Supplier Your details · host Profile & Settings · admin Switches<details><summary>All 29 screens</summary><div class="urls"><p><b>public</b> <code>/articles/write</code> <code>/samahan/chat/new</code> <code>/v/[slug]/guest-review</code></p><p><b>host</b> <code>/dashboard/[eventId]/disputes</code> <code>/dashboard/[eventId]/pabuya</code> <code>/dashboard/[eventId]/studio/papic/recap</code> <code>/dashboard/[eventId]/studio/photo-delivery</code> <code>/dashboard/[eventId]/vendors/[vendorId]/review</code> <code>/dashboard/creator</code> <code>/dashboard/profile</code> <code>/dashboard/samahan/new</code></p><p><b>supplier</b> <code>/vendor-dashboard/(.)profile</code> <code>/vendor-dashboard/(.)settings</code> <code>/vendor-dashboard/attributes</code> <code>/vendor-dashboard/clients/[eventId]/editorial-media</code> <code>/vendor-dashboard/contracts/new</code> <code>/vendor-dashboard/profile</code> <code>/vendor-dashboard/settings</code></p><p><b>admin</b> <code>/admin/budget-planner</code> <code>/admin/business</code> <code>/admin/discount-codes/[id]/edit</code> <code>/admin/discount-codes/new</code> <code>/admin/switches</code> <code>/admin/ugat</code> <code>/admin/ugat?tab=brain</code> <code>/admin/vendors/[vendorProfileId]/edit</code> <code>/admin/vendors/[vendorProfileId]/plan</code> <code>/admin/venues/[id]</code> <code>/admin/venues/new</code></p></div></details></td></tr><tr><td><a href="layout-maker-tool.html">Maker / full-screen tool</a></td><td>T-Host · T-Supplier</td><td class="num">26</td><td class="num">1</td><td class="num">7</td><td class="num">12</td><td class="num">6</td><td class="num">·</td><td>Event Hub Maker · service-card maker<details><summary>All 26 screens</summary><div class="urls"><p><b>public</b> <code>/v/[slug]/booth</code></p><p><b>guest</b> <code>/[slug]/avatar</code> <code>/[slug]/venue</code> <code>/papic/(.)decorate</code> <code>/papic/decorate</code> <code>/papic/guest</code> <code>/papic/me/[token]</code> <code>/papic/seat/[token]</code></p><p><b>host</b> <code>/dashboard/[eventId]/find-date</code> <code>/dashboard/[eventId]/guests?gview=seats</code> <code>/dashboard/[eventId]/launch</code> <code>/dashboard/[eventId]/memories/thank-you</code> <code>/dashboard/[eventId]/monogram</code> <code>/dashboard/[eventId]/prints</code> <code>/dashboard/[eventId]/story</code> <code>/dashboard/[eventId]/studio/mood-board</code> <code>/dashboard/[eventId]/studio/save-the-date</code> <code>/dashboard/[eventId]/studio/save-the-date/stamp</code> <code>/dashboard/[eventId]/website/living-hero</code> <code>/dashboard/[eventId]/website/our-story</code></p><p><b>supplier</b> <code>/vendor-dashboard/(.)services/[serviceId]</code> <code>/vendor-dashboard/(.)website</code> <code>/vendor-dashboard/clients/[eventId]/cocktail</code> <code>/vendor-dashboard/packages/[packageId]</code> <code>/vendor-dashboard/services/[serviceId]</code> <code>/vendor-dashboard/website</code></p></div></details></td></tr><tr><td><a href="layout-join-accept.html">Join / accept card</a></td><td>T-Public · T-Guest</td><td class="num">23</td><td class="num">6</td><td class="num">16</td><td class="num">1</td><td class="num">·</td><td class="num">·</td><td>/host/accept · /vendor/claim · /join<details><summary>All 23 screens</summary><div class="urls"><p><b>public</b> <code>/3d_plan/demo/[token]</code> <code>/i/[slug]</code> <code>/panood/demo/[token]</code> <code>/vendor/claim/[token]</code> <code>/vendor/claim/[token]/finalize</code> <code>/vendor/lock/[token]</code></p><p><b>guest</b> <code>/[slug]/invite</code> <code>/[slug]/invite/enter</code> <code>/[slug]/invite/reply</code> <code>/[slug]/request</code> <code>/[slug]/welcome</code> <code>/claim/[token]</code> <code>/join/[eventId]</code> <code>/join/[eventId]/connect/confirm</code> <code>/join/[eventId]/set-password</code> <code>/join/[eventId]/success</code> <code>/join/crew/[token]</code> <code>/panood/cam/[token]</code> <code>/papic/claim/[token]</code> <code>/papic/demo/[token]</code> <code>/papic/join/[token]</code> <code>/samahan/join/[token]</code></p><p><b>host</b> <code>/host/accept/[token]</code></p></div></details></td></tr><tr><td><a href="layout-guest-hub-page.html">Guest Event Hub page</a></td><td>T-Guest</td><td class="num">7</td><td class="num">1</td><td class="num">6</td><td class="num">·</td><td class="num">·</td><td class="num">·</td><td>The Hub home · find-seat · a dead end<details><summary>All 7 screens</summary><div class="urls"><p><b>public</b> <code>/sample/hub/[guestKey]</code></p><p><b>guest</b> <code>/[slug]</code> <code>/[slug]/cached/[key]</code> <code>/[slug]/everyone</code> <code>/[slug]/find-seat</code> <code>/[slug]/pabuya</code> <code>/[slug]/seat</code></p></div></details></td></tr><tr><td><a href="layout-live-control.html">Live control room</a></td><td>T-Host · T-Supplier</td><td class="num">9</td><td class="num">·</td><td class="num">3</td><td class="num">4</td><td class="num">2</td><td class="num">·</td><td>Live Watch control · supplier on-the-day<details><summary>All 9 screens</summary><div class="urls"><p><b>guest</b> <code>/live</code> <code>/live/screen</code> <code>/wall/[eventId]</code></p><p><b>host</b> <code>/dashboard/[eventId]/live</code> <code>/dashboard/[eventId]/studio/patiktok/booth</code> <code>/panood/control/[eventId]</code> <code>/panood/program/[eventId]</code></p><p><b>supplier</b> <code>/vendor-dashboard/on-the-day/live/[eventId]</code> <code>/vendor-dashboard/on-the-day/live/[eventId]/papic</code></p></div></details></td></tr><tr><td><a href="layout-print-sheet.html">Print sheet</a></td><td>T-Host · T-Guest</td><td class="num">8</td><td class="num">·</td><td class="num">4</td><td class="num">4</td><td class="num">·</td><td class="num">·</td><td>Seat chart print · Event Hub print<details><summary>All 8 screens</summary><div class="urls"><p><b>guest</b> <code>/[slug]/print</code> <code>/receipts/[receiptId]</code> <code>/receipts/order/[orderId]</code> <code>/receipts/payment/[paymentId]</code></p><p><b>host</b> <code>/dashboard/[eventId]/invitation/print</code> <code>/dashboard/[eventId]/seating/chart</code> <code>/dashboard/[eventId]/studio/panood/cameras/print</code> <code>/dashboard/[eventId]/studio/papic/crew/poster</code></p></div></details></td></tr><tr><td><a href="layout-public-story.html">Public story / landing</a></td><td>T-Public</td><td class="num">17</td><td class="num">17</td><td class="num">·</td><td class="num">·</td><td class="num">·</td><td class="num">·</td><td>For Suppliers · Home · one feature page<details><summary>All 17 screens</summary><div class="urls"><p><b>public</b> <code>/</code> <code>/about</code> <code>/creators</code> <code>/download</code> <code>/features</code> <code>/features/[slug]</code> <code>/for-coordinators</code> <code>/for-suppliers</code> <code>/our-story</code> <code>/pa3d</code> <code>/pa3d/try</code> <code>/papic</code> <code>/papic/try</code> <code>/sample</code> <code>/tl/about</code> <code>/tl/features</code> <code>/tl/features/[slug]</code></p></div></details></td></tr></table></div>
+
+<h2 class="s">Kept screens with no layout yet</h2><p>58 kept screens fit none of the 14. Most are small families. The first four may each deserve a layout of their own: that is a question for the owner, not drawn here.</p>
+<div class="tw"><table class="map"><tr><th>Kind</th><th class="num">Screens</th><th>URLs</th></tr><tr><td>photo gallery / album grid</td><td class="num">9</td><td><code>/papic/(.)pool</code> <code>/papic/pool</code> <code>/dashboard/[eventId]/memories</code> <code>/dashboard/life-flash</code> <code>/vendor-dashboard/clients/[eventId]/challenge-photos</code> <code>/vendor-dashboard/collections</code> <code>/vendor-dashboard/collections/albums</code> <code>/vendor-dashboard/moodboard-library</code> <code>/vendor-dashboard/services/their-work</code></td></tr><tr><td>add-on product / lock card</td><td class="num">8</td><td><code>/dashboard/[eventId]/alaala</code> <code>/dashboard/[eventId]/apple-pro</code> <code>/dashboard/[eventId]/studio/about/[addon]</code> <code>/dashboard/[eventId]/studio/live-studio-control</code> <code>/dashboard/[eventId]/studio/pakanta</code> <code>/dashboard/[eventId]/studio/patiktok</code> <code>/dashboard/[eventId]/studio/patiktok/[templateId]</code> <code>/vendor-dashboard/shop/store/[shelf]/[item]</code></td></tr><tr><td>legal text page</td><td class="num">6</td><td><code>/acceptable-use</code> <code>/cookies</code> <code>/privacy</code> <code>/privacy/google-access</code> <code>/refunds</code> <code>/terms</code></td></tr><tr><td>null slot clearer or guard catch-all, draws nothing</td><td class="num">6</td><td><code>/sample/[...rest]</code> <code>/papic/[...rest]</code> <code>/vendor-dashboard  (@rise/page.tsx)</code> <code>/vendor-dashboard/[...rest]</code> <code>/vendor-dashboard/[...rest]  (@rise)</code> <code>/vendor-dashboard/customers  (@client/page.tsx)</code></td></tr><tr><td>home dashboard / tab hub</td><td class="num">6</td><td><code>/dashboard</code> <code>/dashboard/[eventId]</code> <code>/dashboard?hub=1</code> <code>/vendor-dashboard</code> <code>/vendor-dashboard/shop</code> <code>/admin/catalogue</code></td></tr><tr><td>QR / share-link card</td><td class="num">6</td><td><code>/dashboard/[eventId]/event-qr</code> <code>/dashboard/[eventId]/guests/invite</code> <code>/dashboard/[eventId]/refer</code> <code>/dashboard/[eventId]/studio/papic/crew</code> <code>/vendor-dashboard/invite</code> <code>/vendor-dashboard/shop/qrs/[code]</code></td></tr><tr><td>auth card</td><td class="num">5</td><td><code>/forgot-password</code> <code>/login</code> <code>/reset-password</code> <code>/signup</code> <code>/signup/you</code></td></tr><tr><td>chat thread</td><td class="num">5</td><td><code>/samahan/chat/[threadId]</code> <code>/dashboard/[eventId]/messages/[threadId]</code> <code>/dashboard/samahan/[communityId]</code> <code>/vendor-dashboard/messages/[threadId]</code> <code>/admin/demo-vendors/inquiries/[threadId]</code></td></tr><tr><td>article / help answer reading page</td><td class="num">3</td><td><code>/articles/[slug]</code> <code>/help/[slug]</code> <code>/help/guides/[key]</code></td></tr><tr><td>internal route, never drawn for a person</td><td class="num">1</td><td><code>/demo-capture/[slug]</code></td></tr><tr><td>store-shell notice card</td><td class="num">1</td><td><code>/web-only</code></td></tr><tr><td>payment page</td><td class="num">1</td><td><code>/pay/[reference]</code></td></tr><tr><td>entity map console</td><td class="num">1</td><td><code>/admin/ugat/map</code></td></tr></table></div>
+
+<h2 class="s">Never drawn</h2><p>177 URLs have the verdict FORWARD-ONLY or MERGE in the audit. They become redirects, so no board uses one as an example. The list is in <code>build-sessions/consolidation-audit-2026-12-06/SITE.draft.md</code> on branch <code>audit/consolidation-2026-12-06</code> (platform PR #8809).</p>
+
+<h2 class="s">What this set succeeds</h2><p>The approved one-page template sheet of 14 Nov (<code>prototypes/design_template_sheet_2026-11-14_fable.html</code>). Its "one main button", ⓘ, sheets and 760 px column still hold and are carried here. These boards add what was ruled after it: Part I (23 Nov), K1 to K3 (24 Nov), the supplier colours (2 Dec), K4 and K5 (6 Dec).</p>
+
+<h2 class="s">Where the standards disagree</h2><p>Each board draws the default named here and repeats the question in its Notes.</p>
+<ul class="q">
+<li><b>Press timing.</b> MOTION § 4 row 1 says 120 in and 700 out. § 0 of the same file says it replaces those: 100 in to 0.97, 280 back on Spring. Drawn: § 0. The same stale 120 sits in § 4 rows 16 and 19 and § 5 row 35.</li>
+<li><b>Dropdown on a phone.</b> HOUSE D2 says a PickMenu rises as a sheet on a phone. The code does that in two places only. Drawn: the sheet, with the shared backdrop.</li>
+<li><b>Celebrate under K3.</b> No ruling says whether the payment and badge celebrations are layers. Not drawn.</li>
+<li><b>HOUSE § 12.</b> Still open: website dark (#1), button height 40 or 44 (#2), the Features "premium pass" (#3), hero heights (#4), plan rows built three ways (#5), easings (#7). Drawn: each § 12 default.</li>
+<li><b>Card radius and edge.</b> The corpus says cards are 12 px with a 1 px hairline and no shadow. The shipped tokens still give 14 px and a soft lift. Drawn: the corpus.</li>
+<li><b>Empty state.</b> HOUSE F3 still asks for sample rows marked "Example". The 27 Nov row retired them. Drawn: one honest line and one action.</li>
+<li><b>Sheet on a wide screen.</b> HOUSE C2 says a sheet becomes a dialog from 640. The shipped Sheet becomes a right-hand drawer from 1024 (701 on the host side). Drawn: a bottom sheet on a phone, the right pane or drawer when wide, and a small centred box for a confirm.</li>
+<li><b>Long-press hold.</b> The token is 350 ms; the 3 Dec row says about half a second. Not drawn here.</li>
+</ul>
+</div></body></html>

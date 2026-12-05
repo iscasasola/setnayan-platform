@@ -3,7 +3,7 @@
 > **PARKED HERE, NEVER MERGE.** This folder belongs in the specs corpus at
 > `iscasasola/Setnayan-specs` → `prototypes/house_templates_2026-12-06/`, on branch `design/house-templates-2026-12-06`.
 > The cloud session that drew it was refused push access to the specs repo, so the folder is parked on this
-> platform branch until someone with access moves it. `DECISION_LOG-rows-to-append.md` holds the five rows to add at
+> platform branch until someone with access moves it. `DECISION_LOG-rows-to-append.md` holds the six rows to add at
 > the bottom of the corpus `DECISION_LOG.md`. No app code is touched.
 
 Owner, 6 Dec: *we design SCREEN TEMPLATES and every page adapts to them.* The consolidation audit (platform PR #8809)

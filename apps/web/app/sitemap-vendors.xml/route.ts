@@ -49,6 +49,7 @@ import {
 } from '@/lib/vendor-seo-tier';
 import { PUBLIC_SURFACE_VISIBILITIES } from '@/lib/vendor-visibility';
 import { isVendorSeoTierGateEnabled } from '@/lib/vendor-seo-tier-flag';
+import { testShopSlugs } from '@/lib/test-shops.server';
 
 export const revalidate = 3600;
 
@@ -123,10 +124,12 @@ export async function GET(): Promise<Response> {
     const rows = result.data as unknown as VendorSitemapRow[] | null;
 
     if (rows && rows.length > 0) {
+      // 🧪 A shop owned by a test account (or the owner's own) is never offered to a search engine — lib/test-shops.ts.
+      const testShops = await testShopSlugs(rows.map((r) => r.business_slug ?? ''));
       urls = rows
         .filter(
           (row): row is VendorSitemapRow & { business_slug: string } =>
-            typeof row.business_slug === 'string' && row.business_slug.length > 0,
+            typeof row.business_slug === 'string' && row.business_slug.length > 0 && !testShops.has(row.business_slug),
         )
         .map((row) => {
           // Dark (or tier columns unread) ⇒ legacy plan ⇒ 0.8 for every row,

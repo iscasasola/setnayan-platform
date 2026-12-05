@@ -26,8 +26,8 @@ import { HELP_NOT_IN_THE_APP } from './not-in-the-app';
  * above it (a greppable string, never a line number). Left out on purpose:
  *   U24 E-Gifts — the guest gift page needs PABUYA_PUBLIC_ROUTE_ENABLED (lib/egift.ts isPabuyaPublicRouteEnabled); the
  *     manager itself says the guest page is not switched on yet, so Help does not describe giving.
- *   Printing every place card in one file — the seat plan's Publish & print and the Prints page's Event Pro note
- *     disagree (seating/print/route.ts vs lib/studio-prints-six.ts PLACE_CARDS_PRO_NOTE); owner ruling needed.
+ *   Printing every place card in one file — ruled 5 Dec 2026: free in Plain (`isAllInOnePrint`, the seating print route); a
+ *     Help answer for it is a follow-up, not written here.
  *   The Thank-You Video (free by FREE_FOR_ALL_SKUS but refused in the iPhone app), supplier booths in 3D
  *     (NEXT_PUBLIC_PLAN3D_BOOTH_ADS), Share all memories (NEXT_PUBLIC_PAPIC_POOL_GALLERY), Google Drive (Coming soon).
  *   No credit count, size cap, day count or hour is typed.

@@ -16,7 +16,7 @@
  */
 import { useId, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { ChevronRight, DraftingCompass, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Sheet } from '@/app/_components/sheet';
 import { ActionButton } from '@/components/action-button';
 import { Fold } from '@/app/_components/fold';
@@ -80,7 +80,13 @@ export function SpaceSheet({
   refusal = null,
   planPrice = null,
   run,
+  onReadPlan,
 }: {
+  /**
+   * 📐 "Read a floor plan" — the add sheet's FIRST row (owner 5 Dec 2026, drawing
+   * `venue_blueprint_upload_2026-12-05` screen 1b). Opens the read-plan sheet; the six kinds below are unchanged.
+   */
+  onReadPlan?: () => void;
   open: boolean;
   onClose: () => void;
   at: SheetMode;
@@ -188,6 +194,22 @@ export function SpaceSheet({
           <p className="mt-2 text-sn-md font-medium text-ink" data-space-holder="">
             {stateLine}
           </p>
+        ) : null}
+
+        {at.mode === 'new' && onReadPlan ? (
+          <button
+            type="button"
+            onClick={onReadPlan}
+            className="sn-press mt-3 flex min-h-14 w-full items-center gap-3 border-t border-ink/10 py-2 text-left"
+            data-space-read-plan=""
+          >
+            <DraftingCompass aria-hidden className="h-5 w-5 flex-none text-sn-accent" strokeWidth={1.9} />
+            <span className="min-w-0 flex-1">
+              <span className="block text-sn-lg font-medium text-ink">Read a floor plan</span>
+              <span className="block truncate text-sn-md text-ink/70">PDF, picture or photo · halls and doors</span>
+            </span>
+            <ChevronRight aria-hidden className="h-5 w-5 flex-none text-sn-accent" strokeWidth={2} />
+          </button>
         ) : null}
 
         <FormRows width="wide" data="space-rows">

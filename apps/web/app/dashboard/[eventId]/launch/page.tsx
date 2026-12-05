@@ -118,7 +118,7 @@ import { findSampleEventId } from '@/app/tour/_lib/sample-event';
 import { qrLookChoicesFromRow } from '@/lib/qr-look.server';
 import { updateQrStyle } from './qr-look-actions';
 import { boardIsTheCouples, sampleBoardQuery, themeSeedPalettes } from '@/lib/theme-colours';
-import { loadPassGuestNames, loadQrGuestNames, loadSeatedGuestNames, parentGuestsForEvent, printInputsVersion, printOwnsPro, printThemeFor, readMenuSources, readPrintEvent, readRsvpHosts } from '@/lib/print-set.server';
+import { loadPassGuestNames, loadQrGuestNames, loadSeatedGuestNames, loadVipTableLabels, parentGuestsForEvent, printInputsVersion, printOwnsPro, printThemeFor, readMenuSources, readPrintEvent, readRsvpHosts } from '@/lib/print-set.server';
 import { printPreviewVersion } from '@/lib/print-preview-cache';
 import { printDraftOf } from '@/lib/ceremony-time';
 import { updateSpecialMessage } from '../website/special-message/actions';
@@ -1303,6 +1303,8 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
        View as ▾, Pick guests and count line read the list ITS file draws (`loadQrGuestNames`, `loadSeatedGuestNames`). */
     const qrGuestsP = loadQrGuestNames(eventId, printEventP.then((e) => e?.print_details ?? null)).catch(() => null);
     const seatedGuestsP = loadSeatedGuestNames(eventId).catch(() => null);
+    /* 👑 …and the tables that print premium (owner 5 Dec 2026) — the pack's VIP line; null when unread, never "none". */
+    const vipTablesP = loadVipTableLabels(eventId).catch(() => null);
     const [printEvent, printPro, rsvpHosts, printParents, egifts, printInputs, sampleVersion, feelRes, storyLiveRes, scheduleRes, announceOn] = await Promise.all([
       printEventP,
       printOwnsPro(eventId),
@@ -1556,6 +1558,9 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
         passGuests: (await passGuestsP) ?? undefined,
         qrGuests: await qrGuestsP,
         seatedGuests: await seatedGuestsP,
+        /* 🏕 The seating pack's remembered Fold ▾ (`print_details.seating_fold`) — the same stored value, no read added. */
+        seatingFold: stored.seatingFold ?? 'flat',
+        vipTables: await vipTablesP,
         formats: {
           pass: formatFor('pass', one(search.pass_format))!,
           invitation: formatFor('invitation', one(search.invitation_format))!,

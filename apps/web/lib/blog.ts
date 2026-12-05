@@ -145,11 +145,11 @@ const CORE_BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
       },
       {
         type: 'h2',
-        text: 'Why a checklist is the DIY couple’s best friend',
+        text: 'Why do you need a wedding checklist?',
       },
       {
         type: 'p',
-        text: 'When you plan your own wedding, you are the coordinator. There is no one whose job is to remember that the marriage licence has to be filed months ahead, or that the caterer needs a final headcount two weeks out. A checklist holds all of that for you, so the only thing you have to do is work through it at your own pace.',
+        text: 'Because when you plan your own wedding, you are the coordinator. There is no one whose job is to remember that the marriage licence has to be filed months ahead, or that the caterer needs a final headcount two weeks out. A checklist holds all of that for you, so the only thing you have to do is work through it at your own pace.',
       },
       {
         type: 'ul',
@@ -166,11 +166,11 @@ const CORE_BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
       },
       {
         type: 'h2',
-        text: 'Why some couples still want it on paper',
+        text: 'Is a paper checklist still worth it?',
       },
       {
         type: 'p',
-        text: 'There is a reason the paper checklist never goes away. You can pin it to the fridge, bring it to a supplier meeting, scribble a note in the margin, and hand it to your mother to help with. It works at a venue with no signal, and it costs nothing to print. For many couples, writing a task down and crossing it off is its own small satisfaction.',
+        text: 'Yes, and there is a reason the paper checklist never goes away. You can pin it to the fridge, bring it to a supplier meeting, scribble a note in the margin, and hand it to your mother to help with. It works at a venue with no signal, and it costs nothing to print. For many couples, writing a task down and crossing it off is its own small satisfaction.',
       },
       {
         type: 'download',
@@ -180,11 +180,11 @@ const CORE_BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
       },
       {
         type: 'h2',
-        text: 'The countdown, at a glance',
+        text: 'What is the Filipino wedding timeline, month by month?',
       },
       {
         type: 'p',
-        text: 'Here is the shape of a Filipino wedding timeline. The printable planner breaks each stage into specific tasks with realistic budgets beside them; this is the bird’s-eye view.',
+        text: 'Start about eighteen months out with your budget and the suppliers that book first, and finish after the day with your PSA marriage certificate. The printable planner breaks each stage into specific tasks with realistic budgets beside them; this is the bird’s-eye view.',
       },
       {
         type: 'ul',
@@ -210,11 +210,11 @@ const CORE_BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
       },
       {
         type: 'h2',
-        text: 'When you want the checklist to keep up with you',
+        text: 'What does the in-app checklist do that paper cannot?',
       },
       {
         type: 'p',
-        text: 'Paper is wonderful, until your date moves. Push the wedding by a month and every deadline on the page is suddenly wrong. Book your caterer, and you still have to remember to cross it off. This is where a living checklist earns its place.',
+        text: 'It keeps up when your plans change. Paper is wonderful, until your date moves. Push the wedding by a month and every deadline on the page is suddenly wrong. Book your caterer, and you still have to remember to cross it off. This is where a living checklist earns its place.',
       },
       {
         type: 'p',
@@ -222,9 +222,9 @@ const CORE_BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
       },
       {
         type: 'cta',
-        text: 'Keep your checklist, guest list, budget, and seating in one place — free with every Setnayan account.',
-        href: '/signup',
-        label: 'Start planning free',
+        text: 'See how Setnayan keeps your checklist, guest list, budget, and seating in one place.',
+        href: '/features',
+        label: 'See the planning tools',
       },
       {
         type: 'p',
@@ -249,11 +249,11 @@ const CORE_BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
       },
       {
         type: 'h2',
-        text: '12–10 months out: lock the non-negotiables',
+        text: 'What should you book 12 to 10 months out?',
       },
       {
         type: 'p',
-        text: 'Three things drive every other decision: your date, your ceremony venue, and your reception venue. In the Philippines, popular churches and in-demand reception venues are often booked 9–12 months ahead — sometimes longer for December and the cool, dry months from January to May. Settle these first and the rest of your plan organizes itself around them.',
+        text: 'Your date, your ceremony venue, and your reception venue — these three drive every other decision. In the Philippines, popular churches and in-demand reception venues are often booked 9–12 months ahead — sometimes longer for December and the cool, dry months from January to May. Settle these first and the rest of your plan organizes itself around them.',
       },
       {
         type: 'ul',
@@ -276,11 +276,11 @@ const CORE_BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
       },
       {
         type: 'h2',
-        text: '9–7 months out: build the look and the team',
+        text: 'What comes next, 9 to 7 months out?',
       },
       {
         type: 'p',
-        text: 'With the big rocks in place, move to the suppliers that shape how the day looks and feels. This is also the moment to settle your motif and palette, because almost every other supplier — florist, stylist, stationery, cake, attire — will ask for it.',
+        text: 'The suppliers that shape how the day looks and feels, now that the big rocks are in place. This is also the moment to settle your motif and palette, because almost every other supplier — florist, stylist, stationery, cake, attire — will ask for it.',
       },
       {
         type: 'image',
@@ -299,11 +299,11 @@ const CORE_BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
       },
       {
         type: 'h2',
-        text: '6–4 months out: paper, music, and the legal file',
+        text: 'What do you handle 6 to 4 months out?',
       },
       {
         type: 'p',
-        text: 'Now the details. Send save-the-dates, finalize invitations, and choose your ceremony and reception music. Begin the marriage-licence process with your local civil registrar — a Philippine marriage licence is valid for 120 days from issue, so time it so it is still valid on your wedding day, not expired and not issued too late.',
+        text: 'The paper, the music, and the legal file. Send save-the-dates, finalize invitations, and choose your ceremony and reception music. Begin the marriage-licence process with your local civil registrar — a Philippine marriage licence is valid for 120 days from issue, so time it so it is still valid on your wedding day, not expired and not issued too late.',
       },
       {
         type: 'quote',
@@ -320,17 +320,17 @@ const CORE_BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
       },
       {
         type: 'h2',
-        text: '3–1 months out: confirm, count, and rehearse',
+        text: 'What is left in the last three months?',
       },
       {
         type: 'p',
-        text: 'The final stretch is about confirmation, not new decisions. Chase RSVPs, lock the final headcount for your caterer, finalize the seating plan, and walk the day-of timeline with every supplier so call times line up. Then breathe — the planning is done, and the day itself is the easy part.',
+        text: 'Confirmation, not new decisions. Chase RSVPs, lock the final headcount for your caterer, finalize the seating plan, and walk the day-of timeline with every supplier so call times line up. Then breathe — the planning is done, and the day itself is the easy part.',
       },
       {
         type: 'cta',
-        text: 'Keep your guest list, budget, schedule, and seating in one place — free with every Setnayan account.',
-        href: '/signup',
-        label: 'Start planning free',
+        text: 'See how Setnayan keeps your guest list, budget, schedule, and seating in one place.',
+        href: '/features',
+        label: 'See the planning tools',
       },
     ],
   },
@@ -351,7 +351,7 @@ const CORE_BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
       },
       {
         type: 'h2',
-        text: 'What drives the price',
+        text: 'What drives a supplier’s price?',
       },
       {
         type: 'ul',
@@ -364,11 +364,11 @@ const CORE_BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
       },
       {
         type: 'h2',
-        text: 'Price by category',
+        text: 'How much does each kind of supplier cost?',
       },
       {
         type: 'p',
-        text: 'Prices move with the season, the city and the supplier, so we do not print ranges here. Ask 3 suppliers for a quote on the same date, hours and guest count, then compare what each one includes. What changes the price:',
+        text: 'It depends on what you ask each one to cover, and prices move with the season, the city and the supplier, so we do not print ranges here. Ask 3 suppliers for a quote on the same date, hours and guest count, then compare what each one includes. What changes the price:',
       },
       {
         type: 'ul',
@@ -388,7 +388,7 @@ const CORE_BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
       },
       {
         type: 'h2',
-        text: 'How to budget without surprises',
+        text: 'How do you budget without surprises?',
       },
       {
         type: 'ul',
@@ -401,9 +401,9 @@ const CORE_BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
       },
       {
         type: 'cta',
-        text: 'Track every supplier, deposit, and payment milestone in one budget — free with your Setnayan workspace.',
-        href: '/signup',
-        label: 'Start your budget free',
+        text: 'See how the Setnayan budget tracks every supplier, deposit, and payment in one place.',
+        href: '/features/budget',
+        label: 'See the budget',
       },
       {
         type: 'p',
@@ -434,11 +434,11 @@ const CORE_BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
       },
       {
         type: 'h2',
-        text: 'What they share',
+        text: 'What do civil and church weddings have in common?',
       },
       {
         type: 'p',
-        text: 'Both a civil and a church wedding require a marriage licence from the local civil registrar where either of you resides. The licence has a 10-day posting period before release and is valid for 120 days from issue, anywhere in the Philippines. Both also need valid government IDs, the licence, and — if either of you is 18 to 25 — a parental consent or advice document.',
+        text: 'The licence and the paperwork. Both a civil and a church wedding require a marriage licence from the local civil registrar where either of you resides. The licence has a 10-day posting period before release and is valid for 120 days from issue, anywhere in the Philippines. Both also need valid government IDs, the licence, and — if either of you is 18 to 25 — a parental consent or advice document.',
       },
       {
         type: 'quote',
@@ -446,11 +446,11 @@ const CORE_BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
       },
       {
         type: 'h2',
-        text: 'The civil wedding',
+        text: 'What is a civil wedding like?',
       },
       {
         type: 'p',
-        text: 'A civil ceremony is officiated by a judge, mayor, or other authorized officer. It is simpler, faster, and far less expensive — often the practical choice for couples who want to be married now and celebrate later, or who prefer a small, private moment.',
+        text: 'Simpler, faster, and far less expensive. A civil ceremony is officiated by a judge, mayor, or other authorized officer — often the practical choice for couples who want to be married now and celebrate later, or who prefer a small, private moment.',
       },
       {
         type: 'ul',
@@ -463,11 +463,11 @@ const CORE_BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
       },
       {
         type: 'h2',
-        text: 'The church wedding',
+        text: 'What does a church wedding add?',
       },
       {
         type: 'p',
-        text: 'A church wedding adds the religious sacrament and, for many Filipino families, the emotional heart of the day. It also adds requirements and lead time. A Catholic wedding, for example, typically asks for recent baptismal and confirmation certificates with a "for marriage" annotation, a Pre-Cana or pre-marriage seminar, canonical interviews, and marriage banns posted in your parishes.',
+        text: 'The religious sacrament, plus more requirements and lead time. For many Filipino families, it is the emotional heart of the day. A Catholic wedding, for example, typically asks for recent baptismal and confirmation certificates with a "for marriage" annotation, a Pre-Cana or pre-marriage seminar, canonical interviews, and marriage banns posted in your parishes.',
       },
       {
         type: 'ul',
@@ -480,7 +480,7 @@ const CORE_BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
       },
       {
         type: 'h2',
-        text: 'How to choose',
+        text: 'Should you choose a civil or a church wedding?',
       },
       {
         type: 'p',
@@ -511,19 +511,19 @@ const CORE_BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
       },
       {
         type: 'h2',
-        text: 'Principal sponsors — ninong and ninang',
+        text: 'What do the ninong and ninang do?',
       },
       {
         type: 'p',
-        text: 'Principal sponsors are the couple\'s most honoured guests: respected married couples — godparents, mentors, or close family friends — chosen to witness the marriage and to guide the newlyweds for life. They sign as official witnesses and are usually seated in places of honour. Couples often invite several pairs, balancing the bride\'s and groom\'s sides.',
+        text: 'They witness the marriage and guide the newlyweds for life. Principal sponsors are the couple\'s most honoured guests: respected married couples — godparents, mentors, or close family friends. They sign as official witnesses and are usually seated in places of honour. Couples often invite several pairs, balancing the bride\'s and groom\'s sides.',
       },
       {
         type: 'h2',
-        text: 'Secondary sponsors — the three rites',
+        text: 'What do the secondary sponsors do?',
       },
       {
         type: 'p',
-        text: 'Secondary sponsors are typically younger friends or relatives who perform the three symbolic rites during a Catholic or Christian ceremony.',
+        text: 'They perform the three symbolic rites — candle, veil, and cord — during a Catholic or Christian ceremony. Secondary sponsors are typically younger friends or relatives.',
       },
       {
         type: 'ul',
@@ -535,11 +535,11 @@ const CORE_BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
       },
       {
         type: 'h2',
-        text: 'The bearers and the rest of the party',
+        text: 'Who are the bearers?',
       },
       {
         type: 'p',
-        text: 'The bearers are often the crowd favourites — usually children who walk ahead of the bride.',
+        text: 'Usually children who walk ahead of the bride, and often the crowd favourites.',
       },
       {
         type: 'ul',
@@ -553,7 +553,7 @@ const CORE_BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
       },
       {
         type: 'h2',
-        text: 'Building your list',
+        text: 'How big should your entourage be?',
       },
       {
         type: 'p',
@@ -561,9 +561,9 @@ const CORE_BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
       },
       {
         type: 'cta',
-        text: 'Setnayan\'s guest list knows the Filipino entourage — sponsors, bearers, ninong and ninang — so everyone is placed and counted.',
-        href: '/signup',
-        label: 'Build your guest list free',
+        text: 'See how Setnayan\'s guest list knows the Filipino entourage — sponsors, bearers, ninong and ninang — so everyone is placed and counted.',
+        href: '/features/guest-list',
+        label: 'See the guest list',
       },
     ],
   },
@@ -584,11 +584,11 @@ const CORE_BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
       },
       {
         type: 'h2',
-        text: 'The big three (about 60–70%)',
+        text: 'Where does most of a wedding budget go?',
       },
       {
         type: 'p',
-        text: 'Venue, catering, and your photo-and-video team almost always take the largest share. Decide these first; everything else fits around what is left.',
+        text: 'To the big three — venue, catering, and your photo-and-video team, about 60–70% together. They almost always take the largest share, so decide these first; everything else fits around what is left.',
       },
       {
         type: 'ul',
@@ -600,7 +600,7 @@ const CORE_BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
       },
       {
         type: 'h2',
-        text: 'The middle tier (about 20–25%)',
+        text: 'How much goes to attire, styling, beauty and music?',
       },
       {
         type: 'ul',
@@ -613,17 +613,17 @@ const CORE_BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
       },
       {
         type: 'h2',
-        text: 'The smaller line items — and the buffer',
+        text: 'How much buffer should you keep?',
       },
       {
         type: 'p',
-        text: 'Stationery, the cake, the host, transportation, the marriage licence and church fees, and gifts for sponsors round out the rest. Whatever your total, set aside a 10–15% contingency. Overtime, corkage, extra hours, and last-minute additions are not "if" — they are "when".',
+        text: 'Whatever your total, set aside a 10–15% contingency. Stationery, the cake, the host, transportation, the marriage licence and church fees, and gifts for sponsors round out the rest of the budget. Overtime, corkage, extra hours, and last-minute additions are not "if" — they are "when".',
       },
       {
         type: 'cta',
-        text: 'Plan every line item and log every payment against it — the budget tool is free with your Setnayan workspace.',
-        href: '/signup',
-        label: 'Start your budget free',
+        text: 'See how the Setnayan budget lets you plan every line item and log every payment against it.',
+        href: '/features/budget',
+        label: 'See the budget',
       },
     ],
   },
@@ -644,7 +644,7 @@ const CORE_BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
       },
       {
         type: 'h2',
-        text: 'Where to apply',
+        text: 'Where do you apply for a marriage licence?',
       },
       {
         type: 'p',
@@ -652,7 +652,7 @@ const CORE_BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
       },
       {
         type: 'h2',
-        text: 'What to bring',
+        text: 'What documents do you need?',
       },
       {
         type: 'ul',
@@ -667,11 +667,11 @@ const CORE_BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
       },
       {
         type: 'h2',
-        text: 'The 10-day posting and 120-day validity',
+        text: 'How long does it take, and how long is it valid?',
       },
       {
         type: 'p',
-        text: 'After you file, the registrar posts your application for 10 consecutive days before releasing the licence. Once issued, the licence is valid for 120 days anywhere in the Philippines — if you do not marry within that window, it expires and you start over. Plan the timing so the licence is live on your wedding date with room to spare.',
+        text: 'Ten days to release, then 120 days to use it. After you file, the registrar posts your application for 10 consecutive days before releasing the licence. Once issued, the licence is valid for 120 days anywhere in the Philippines — if you do not marry within that window, it expires and you start over. Plan the timing so the licence is live on your wedding date with room to spare.',
       },
       {
         type: 'cta',
@@ -698,23 +698,23 @@ const CORE_BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
       },
       {
         type: 'h2',
-        text: 'Start with two numbers',
+        text: 'Where do you start when choosing a venue?',
       },
       {
         type: 'p',
-        text: 'Your guest count and your venue budget filter out most options immediately. A space that comfortably seats your headcount with room for the program, buffet, and dance floor matters more than raw square metres — ask for the seated-dinner capacity, not the standing capacity.',
+        text: 'With two numbers: your guest count and your venue budget. Together they filter out most options immediately. A space that comfortably seats your headcount with room for the program, buffet, and dance floor matters more than raw square metres — ask for the seated-dinner capacity, not the standing capacity.',
       },
       {
         type: 'h2',
-        text: 'Indoor, outdoor, or both',
+        text: 'Should you choose an indoor or an outdoor venue?',
       },
       {
         type: 'p',
-        text: 'Outdoor venues — garden, beach, tented — are gorgeous, but the Philippines has a real rainy season (roughly June to November). If your date falls in it, insist on a solid wet-weather plan: a covered alternative on-site, not just "we will figure it out".',
+        text: 'Outdoor works if it comes with a real wet-weather plan. Outdoor venues — garden, beach, tented — are gorgeous, but the Philippines has a real rainy season (roughly June to November). If your date falls in it, insist on a solid wet-weather plan: a covered alternative on-site, not just "we will figure it out".',
       },
       {
         type: 'h2',
-        text: 'Questions to ask every venue',
+        text: 'What should you ask every venue?',
       },
       {
         type: 'ul',
@@ -751,7 +751,7 @@ const CORE_BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
       },
       {
         type: 'h2',
-        text: 'The core documents',
+        text: 'What documents does a Catholic wedding need?',
       },
       {
         type: 'ul',
@@ -766,15 +766,15 @@ const CORE_BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
       },
       {
         type: 'h2',
-        text: 'Pre-Cana and the pre-marriage seminars',
+        text: 'What is Pre-Cana?',
       },
       {
         type: 'p',
-        text: 'Most parishes require a Pre-Cana seminar — a short marriage-preparation program — plus the civil pre-marriage counseling. Slots fill up, especially in peak months, so book yours as soon as you have a date.',
+        text: 'A short marriage-preparation seminar most parishes require, on top of the civil pre-marriage counseling. Slots fill up, especially in peak months, so book yours as soon as you have a date.',
       },
       {
         type: 'h2',
-        text: 'How early to start',
+        text: 'How early should you start?',
       },
       {
         type: 'p',
@@ -805,11 +805,11 @@ const CORE_BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
       },
       {
         type: 'h2',
-        text: 'The ceremony rites',
+        text: 'What do the candle, veil, and cord mean?',
       },
       {
         type: 'p',
-        text: 'During the ceremony, secondary sponsors perform three symbolic acts: candle sponsors light two candles for God\'s presence in the union; veil sponsors drape a veil over the couple to symbolize being clothed as one; and cord sponsors place a figure-eight cord, the yugal, to represent everlasting union. The groom also gives the arrhae — 13 blessed coins — as a pledge to provide for the family.',
+        text: 'God’s presence, being clothed as one, and everlasting union. During the ceremony, secondary sponsors perform these three symbolic acts: candle sponsors light two candles for God\'s presence in the union; veil sponsors drape a veil over the couple to symbolize being clothed as one; and cord sponsors place a figure-eight cord, the yugal, to represent everlasting union. The groom also gives the arrhae — 13 blessed coins — as a pledge to provide for the family.',
       },
       {
         type: 'quote',
@@ -817,7 +817,7 @@ const CORE_BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
       },
       {
         type: 'h2',
-        text: 'Reception customs',
+        text: 'What happens at a Filipino reception?',
       },
       {
         type: 'ul',
@@ -838,9 +838,9 @@ const CORE_BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
       },
       {
         type: 'cta',
-        text: 'Planning your own? Setnayan\'s guest list carries the full Filipino entourage — sponsors, bearers, ninong, and ninang.',
-        href: '/signup',
-        label: 'Start planning free',
+        text: 'Planning your own? See how Setnayan\'s guest list carries the full Filipino entourage — sponsors, bearers, ninong, and ninang.',
+        href: '/features/guest-list',
+        label: 'See the guest list',
       },
     ],
   },

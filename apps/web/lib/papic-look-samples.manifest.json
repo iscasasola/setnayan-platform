@@ -1,11 +1,12 @@
 {
-  "look": "5fca56f59b78af13",
-  "renderedAt": "2026-10-25",
+  "look": "bfcb9648a862323d",
+  "renderedAt": "2026-12-05",
   "styles": [
     "ORIG",
     "RETRO",
     "MONO",
     "CINE",
+    "FLASH",
     "LOMO"
   ]
 }

@@ -67,9 +67,11 @@ export const USER_4_TOPICS: HelpTopic[] = [
       },
       {
         // lib/guest-landing.ts LANDING_WORDS.inAppSafari / inAppChrome
+        // Restructured 2026-12-05 (question title, answer first). New follow-up: LANDING_WORDS.safariStuck /
+        // safariStuckHow, shown by app/[slug]/_components/safari-hop.tsx when the hop to Safari does not leave the page.
         slug: 'guest-open-in-browser',
-        title: 'Guest: the link opened inside Messenger and I can’t save my ticket',
-        body: 'Some apps open links in their own small browser, where a ticket cannot be saved. Tap the bar that says Open in Safari (or Chrome) to save your ticket.',
+        title: 'Guest: why can’t I save my ticket from Messenger?',
+        body: 'Messenger and some other apps open links in their own small browser, where a ticket cannot be saved. Tap the bar that says Open in Safari (or Chrome) to save your ticket.\nWhat if Safari doesn’t open? The page tells you: tap ··· at the top, then Open in browser — or copy your link and paste it in Safari.',
       },
       {
         // app/[slug]/invite/_components/shortcut-line.tsx; app/[slug]/manifest.webmanifest/route.ts
@@ -80,8 +82,8 @@ export const USER_4_TOPICS: HelpTopic[] = [
       {
         // lib/invite-arrival.ts INVITATION_ONLY_LINE; lib/rsvp-ask.ts WHO_CAN_RSVP_DEFAULT
         slug: 'guest-invitation-only',
-        title: 'Guest: it says the event is by invitation only',
-        body: 'The couple chose to let in only the guests on their list. Ask them for your own link.',
+        title: 'Guest: what does “by invitation only” mean?',
+        body: 'Only the guests on the couple’s list can open this event — ask the couple for your own link.',
       },
     ],
   },
@@ -129,8 +131,8 @@ export const USER_4_TOPICS: HelpTopic[] = [
       {
         // app/[slug]/_components/you-will-be-at.tsx "Which part can't you make?"
         slug: 'guest-cant-make-one-part',
-        title: 'Guest: I can only make part of the event',
-        body: 'When the invitation has several parts, your reply asks which part you can’t make, then shows the parts you will be at.',
+        title: 'Guest: what if I can only make part of the event?',
+        body: 'Say so in your reply. When the invitation has several parts, it asks which part you can’t make, then shows the parts you will be at.',
       },
     ],
   },
@@ -215,9 +217,12 @@ export const USER_4_TOPICS: HelpTopic[] = [
     articles: [
       {
         // papic-guest-capture.tsx "The host hasn't opened your camera yet"
+        // Corrected 2026-12-05: that line shows only when the couple set this guest's share to none (cameraNotOpened:
+        // a ceiling of 0 in papic_guest_spend_ceilings, set by setGuestAllotment). The day window has its own words:
+        // lib/papic-guest-gate-words.ts guestGateWords "Guest cameras open on the day" / "Guest cameras have closed".
         slug: 'guest-camera-not-open',
-        title: 'Guest: my camera says the host hasn’t opened it yet',
-        body: 'Guest cameras open on the day of the event, and the couple can open them earlier. After the event they close.',
+        title: 'Guest: why does my camera say the host hasn’t opened it yet?',
+        body: 'The couple has not given you a share of the event’s photos yet — ask them to open your camera.\nWhen do guest cameras open? On the day of the event, and the couple can open them earlier; until then the camera says Guest cameras open on the day. After the event they close, and the photos you took stay in your Memories.',
       },
       {
         // papic-guest-capture.tsx "Tap for a photo. Press and hold to record a snippet"
@@ -228,7 +233,7 @@ export const USER_4_TOPICS: HelpTopic[] = [
       {
         // photos-of-you-gallery.tsx; actions.ts removeMyTag, askToTakeMyPhotoDown
         slug: 'guest-not-me-or-take-down',
-        title: 'Guest: a photo isn’t me, or I want it taken down',
+        title: 'Guest: how do I remove my tag or get a photo taken down?',
         body: 'Open the photo. Not me removes your tag from it. Take it down asks for it to be removed, and a person reviews the request.',
       },
       {

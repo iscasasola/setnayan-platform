@@ -81,9 +81,10 @@ export type ChallengeNeed = { kind: 'photo' } | { kind: 'clip'; seconds: Challen
 export function challengeNeed(
   m: Pick<GuestMissionRow, 'capture_kind' | 'mission_type'> & { clip_seconds?: number | null },
 ): ChallengeNeed {
-  // 'pabati' (a library video greeting) is a clip too; an old row with no kind is a clip only if it is a greeting.
+  // papic_missions' CHECK allows photo, clip and the retired greeting kind (a clip too, 21 Aug), so any kind that is
+  // not a photo is a clip; an old row with no kind is a clip only if it is a greeting.
   const kind = m.capture_kind as string | null;
-  const clip = kind === 'clip' || kind === 'pabati' || (kind == null && m.mission_type === 'video_greeting');
+  const clip = kind != null ? kind !== 'photo' : m.mission_type === 'video_greeting';
   if (!clip) return { kind: 'photo' };
   const s = m.clip_seconds;
   return { kind: 'clip', seconds: s === 5 || s === 10 ? s : CHALLENGE_CLIP_FALLBACK_SECONDS };

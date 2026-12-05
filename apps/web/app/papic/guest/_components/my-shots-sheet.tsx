@@ -17,6 +17,7 @@
  */
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useRevealOnOpen } from '@/app/_components/reveal-on-open';
 import { Check, CircleAlert, ImagePlus, Info, RotateCcw, Send, WifiOff, ArrowUp, X } from 'lucide-react';
 import { LightboxSaveButton } from '@/app/_components/gallery/lightbox-save-button';
 import { uploadDetail, usePapicUploads } from '@/app/papic/_components/upload-chip';
@@ -158,6 +159,10 @@ function clipLength(ms: number | null | undefined): string {
 function UploadHeader() {
   const snap = usePapicUploads();
   const [info, setInfo] = useState(false);
+  // 🎞 The shared reveal-on-open: the words behind ⓘ are scrolled into view when the guest opens them, as every fold is.
+  const infoBtn = useRef<HTMLButtonElement | null>(null);
+  const detail = useRef<HTMLParagraphElement | null>(null);
+  const intend = useRevealOnOpen(info, () => ({ head: infoBtn.current, end: detail.current ?? infoBtn.current }));
   const chip: ChipState = snap?.chip ?? { kind: 'idle' };
   const text = chipLabel(chip) ?? 'Ready';
   const bad = BAD.has(chip.kind) || chip.kind === 'memory';
@@ -172,7 +177,17 @@ function UploadHeader() {
         </span>
         <b>{text}</b>
         {more ? (
-          <button type="button" className="pc-upinfo" aria-expanded={info} aria-label="What this means" onClick={() => setInfo((v) => !v)}>
+          <button
+            ref={infoBtn}
+            type="button"
+            className="pc-upinfo"
+            aria-expanded={info}
+            aria-label="What this means"
+            onClick={() => {
+              intend();
+              setInfo((v) => !v);
+            }}
+          >
             <i>
               <Info strokeWidth={2.6} />
             </i>
@@ -191,7 +206,11 @@ function UploadHeader() {
           </button>
         ) : null}
       </div>
-      {more && info ? <p className="pc-updetail">{more}</p> : null}
+      {more && info ? (
+        <p ref={detail} className="pc-updetail">
+          {more}
+        </p>
+      ) : null}
     </>
   );
 }

@@ -18,11 +18,13 @@ import { HomeCardRow, HomeServiceCard } from '../home-service-card';
  *   OPEN         Sai on watch — each alert the AI raised for THIS event (the guard notifications it already sends:
  *                `ai_guard_alert` · `ai_payment_due`, unread, `readSaiOnWatch`), each with its own door · Your picks — the
  *                decisions the planner ranks (`buildCockpitModel`, the Planner page's own model), each opening its room
- *                · "Open Setnayan AI ›" last.
+ *                · "See your matches ›" last — Suppliers, which opens on Find, where the AI ranks and flags (DECISION_LOG
+ *                2026-10-29 "SWITCH ON HOME, WORK IN SUPPLIERS"). It used to open Event services, a sales page, for a host
+ *                who already owns the AI (audit 4 Dec 2026).
  *   PHONE        a tile — "1 alert · 9 days quiet" — that grows the card in place.
  *
- * ⚠ NO ASK BOX: nothing in the product answers a typed question (no assistant chat exists — the Setnayan AI page is the
- * buy + showcase page). Drawing an Ask that sends nowhere would be a door to nothing; it waits for its own build.
+ * ⚠ NO ASK BOX: nothing in the product answers a typed question (no assistant chat exists — the AI's work shows inside
+ * Suppliers). Drawing an Ask that sends nowhere would be a door to nothing; it waits for its own build.
  *
  * 🔒 HONEST — `loadAiActivity` fail-softs every read to zeros, so it says whether it measured (`measured`); the alert
  * read answers 'unread' on a refusal. Either unmeasured → "Couldn't load", never "all quiet" over a refusal.
@@ -30,7 +32,7 @@ import { HomeCardRow, HomeServiceCard } from '../home-service-card';
 export async function HomePlannerCard({ eventId, name, brand }: { eventId: string; name: string; brand?: string }) {
   const supabase = await createClient();
   const user = await getCurrentUser();
-  const door = { label: 'Open Setnayan AI', href: routes.dashboard.eventServices(eventId, 'ai') };
+  const door = { label: 'See your matches', href: routes.dashboard.vendors.index(eventId) };
   const icon = <Sparkles aria-hidden strokeWidth={1.9} />;
   const marker = { 'data-home-service': 'ai' };
   const { data: event, error } = await supabase

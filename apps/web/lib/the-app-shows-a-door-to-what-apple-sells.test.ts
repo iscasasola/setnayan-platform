@@ -112,13 +112,17 @@ test('2 · Home › Your services: the app draws Setnayan AI where Apple sells �
   assert.deepEqual(on.map((s) => s.key).sort(), ['ai'], 'the Apple-sold rows are missing from the app Home');
   for (const s of on) {
     assert.ok(s.paid, `${s.key}: no row facts`);
-    assert.match(s.paid.href, new RegExp(`^/dashboard/${E}/studio/setnayan-ai$`), `${s.key}: its row opens ${s.paid.href}`);
-    assert.equal(isStoreShellWebOnlyPath(s.paid.href, true), false, `${s.key}: its row opens a page the app refuses`);
+    // Not owned: Event services, where the plans that carry the AI are sold (the old `studio/setnayan-ai` only forwarded there).
+    assert.match(s.paid.href, new RegExp(`^/dashboard/${E}/studio/website-pro\\?add=ai$`), `${s.key}: its row opens ${s.paid.href}`);
+    assert.equal(isStoreShellWebOnlyPath(s.paid.href.split('?')[0]!, true), false, `${s.key}: its row opens a page the app refuses`);
     assert.doesNotMatch(`${s.status} ${s.paid.price ?? ''}`, /₱|PHP|GCash|BDO/i, `${s.key}: a web price or rail in the app`);
   }
   // Owned → the normal "open" row (On); not owned → the row that opens the page with Apple's buy step.
   const owned = homeRows(true, true, new Set(['SETNAYAN_AI']));
   assert.equal(owned.find((s) => s.key === 'ai')?.paid?.state, 'owned');
+  // …and owned opens the AI's work in Suppliers (DECISION_LOG 2026-10-29), a page the app never refuses.
+  assert.equal(owned.find((s) => s.key === 'ai')?.paid?.href, `/dashboard/${E}/vendors`);
+  assert.equal(isStoreShellWebOnlyPath(`/dashboard/${E}/vendors`, true), false);
   assert.equal(on.find((s) => s.key === 'ai')?.paid?.state, 'add');
   // Never Papic / Live Watch (their Apple rows draw them) nor the Event Hub (the control row's tile).
   assert.equal(on.some((s) => s.key === 'papic' || s.key === 'live' || s.key === 'hub'), false);

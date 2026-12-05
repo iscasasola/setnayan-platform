@@ -285,8 +285,8 @@ export function MyShotsSheet({
           <div aria-hidden className="mx-auto mb-1 mt-2 h-[5px] w-10 rounded-full bg-ink/20" />
           <div className="flex items-center justify-between gap-3 px-4 pb-2 pt-1">
             <div className="min-w-0">
-              <h2 className="font-serif text-sn-22 font-medium leading-tight">My shots</h2>
-              <p className="mt-0.5 truncate text-sn-13 text-ink/65" data-my-shots-sub="">
+              <h2 className="font-serif text-sn-3xl font-medium leading-tight">My shots</h2>
+              <p className="mt-0.5 truncate text-sn-md text-ink/65" data-my-shots-sub="">
                 {sub ?? `${formatCount(n)} from this phone`}
               </p>
             </div>
@@ -310,7 +310,7 @@ export function MyShotsSheet({
               type="button"
               onClick={onAddFromPhone}
               data-add-from-phone-door=""
-              className="inline-flex min-h-11 items-center gap-2 rounded-full bg-raised px-4 text-sn-14 font-semibold text-ink"
+              className="inline-flex min-h-11 items-center gap-2 rounded-full bg-raised px-4 text-sn-base font-semibold text-ink"
             >
               <ImagePlus aria-hidden className="h-4 w-4" strokeWidth={1.9} />
               Add from your phone
@@ -319,13 +319,13 @@ export function MyShotsSheet({
         ) : null}
 
         {earlierUnread ? (
-          <p role="status" className="px-4 pt-3 text-center text-sn-14 text-ink/65">
+          <p role="status" className="px-4 pt-3 text-center text-sn-base text-ink/65">
             Couldn’t read your earlier shots. Reload the page in a moment to see them.
           </p>
         ) : null}
         {n === 0 ? (
           earlierUnread ? null : (
-            <p className="px-4 py-8 text-center text-sn-14 text-ink/65">Your shots land here as you take them.</p>
+            <p className="px-4 py-8 text-center text-sn-base text-ink/65">Your shots land here as you take them.</p>
           )
         ) : (
           <ul className="grid flex-1 grid-cols-3 content-start gap-0.5 overflow-y-auto pb-5" aria-label="Shots">
@@ -340,17 +340,17 @@ export function MyShotsSheet({
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={s.url} alt="" loading="lazy" className="h-full w-full object-cover" />
                   {s.media === 'clip' ? (
-                    <span className="absolute bottom-1.5 right-1.5 rounded bg-ink/60 px-1.5 py-px text-sn-10 font-semibold text-page">
+                    <span className="absolute bottom-1.5 right-1.5 rounded bg-ink/60 px-1.5 py-px text-sn-2xs font-semibold text-page">
                       {clipLength(s.durationMs)}
                     </span>
                   ) : null}
                   {s.note && !s.waiting ? (
-                    <span className="absolute inset-x-0 bottom-0 truncate bg-ink/60 px-1 py-0.5 text-center text-sn-10 text-page">
+                    <span className="absolute inset-x-0 bottom-0 truncate bg-ink/60 px-1 py-0.5 text-center text-sn-2xs text-page">
                       {s.note}
                     </span>
                   ) : null}
                   {s.waiting ? (
-                    <span className="absolute inset-x-0 bottom-0 bg-terracotta-700 py-0.5 text-center text-sn-10 text-page">
+                    <span className="absolute inset-x-0 bottom-0 bg-terracotta-700 py-0.5 text-center text-sn-2xs text-page">
                       waiting
                     </span>
                   ) : null}

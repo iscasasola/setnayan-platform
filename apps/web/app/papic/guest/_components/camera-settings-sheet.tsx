@@ -79,7 +79,7 @@ export function CameraSettingsSheet({
       labelledById={titleId}
       head={
         <div className="flex items-center justify-between gap-3 px-4 pb-3 pt-1">
-          <h2 id={titleId} className="font-serif text-sn-22 font-medium leading-tight text-ink">
+          <h2 id={titleId} className="font-serif text-sn-3xl font-medium leading-tight text-ink">
             Camera settings
           </h2>
           <button type="button" className="pc-close pc-board" aria-label="Close and go back to the camera" onClick={onClose}>

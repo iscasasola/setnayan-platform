@@ -83,7 +83,7 @@ html.dark .pc-shots {
 .pc-x svg { width: 20px; height: 20px; }
 .pc-hgroup { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; transition: opacity var(--sn-m-quick) var(--sn-m-settle); }
 
-.pc-vf { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; background: black; }
+.pc-vf { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; background: rgb(var(--color-cam-ink)); }
 .pc-flash { position: absolute; inset: 0; background: var(--pc-cream); opacity: 0; pointer-events: none; z-index: 4; }
 .pc-flash[data-on] { animation: pc-flash var(--sn-m-release) var(--sn-m-settle); }
 @keyframes pc-flash { 0% { opacity: 0.55; } 100% { opacity: 0; } }
@@ -303,10 +303,10 @@ html.dark .pc-shots {
 .pc-sring .pc-trk { stroke: var(--pc-wash); }
 .pc-sring .pc-val { stroke: var(--pc-accent); transition: stroke-dashoffset var(--sn-m-rise) var(--sn-m-settle); }
 .pc-sring > span { position: absolute; inset: 0; display: flex; align-items: baseline; justify-content: center; padding-top: 17px; font-variant-numeric: tabular-nums; font-weight: 800; }
-.pc-sring b { font-size: 24px; line-height: 1; }
+.pc-sring b { font-size: var(--sn-fs-3xl); line-height: 1; }
 .pc-sring small { font-size: 12px; color: var(--pc-ink-3); font-weight: 700; }
 .pc-score .pc-t { flex: 1; min-width: 0; }
-.pc-score h2 { font-family: var(--font-serif, Georgia, serif); font-size: 26px; font-weight: 600; line-height: 1.05; margin: 0; }
+.pc-score h2 { font-family: var(--font-serif, Georgia, serif); font-size: var(--sn-fs-3xl); font-weight: 600; line-height: 1.05; margin: 0; }
 .pc-score p { margin: 2px 0 0; font-size: 14px; color: var(--pc-ink-2); font-weight: 600; }
 .pc-score p b { color: var(--pc-accent-word); font-weight: 700; }
 .pc-close { width: 44px; height: 44px; display: grid; place-items: center; flex: none; margin-right: -8px; color: rgb(var(--color-ink)); }
@@ -338,7 +338,7 @@ button.pc-tile:active { transform: scale(0.96); transition-duration: var(--sn-m-
 .pc-med { position: absolute; left: 12px; top: 16px; width: 46px; height: 46px; border-radius: var(--m-r-full); background: var(--k); color: var(--pc-on-accent); display: grid; place-items: center; box-shadow: 0 0 0 3px var(--pc-tile); z-index: 1; }
 .pc-med svg { width: 22px; height: 22px; }
 .pc-tbody { flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 26px 12px 12px; }
-.pc-ttitle { font-size: 16px; font-weight: 800; line-height: 1.18; letter-spacing: -0.012em; flex: 1; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.pc-ttitle { font-size: var(--sn-fs-lg); font-weight: 800; line-height: 1.18; letter-spacing: -0.012em; flex: 1; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .pc-tfoot { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-height: 36px; }
 .pc-need { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border-radius: var(--m-r-full); background: var(--k-wash); color: var(--k-word); font-size: 12px; font-weight: 700; white-space: nowrap; }
 .pc-need svg { width: 13px; height: 13px; }
@@ -510,9 +510,10 @@ button.pc-tile:active { transform: scale(0.96); transition-duration: var(--sn-m-
 
 /* 🔒 Featuring your shots — the saved state and what on / off does (share-ask.tsx; prototype
    papic_share_permission_first_2026-12-05 "Change it"). */
-.pc-permstate { display: flex; align-items: center; min-height: 44px; margin: 12px 16px 0; padding: 12px; border-radius: var(--m-r-md); background: rgb(var(--color-ok) / 0.12); font-size: 13px; font-weight: 600; line-height: 1.35; color: rgb(var(--color-ink)); }
+.pc-permstate { display: flex; align-items: center; min-height: 44px; margin: 12px 16px 0; padding: 12px; border-radius: var(--m-r-md); background: rgb(var(--color-ok) / 0.12); font-size: var(--sn-fs-md); font-weight: 600; line-height: 1.35; color: rgb(var(--color-ink)); }
 .pc-permstate[data-busy] { background: var(--pc-wash); color: var(--pc-ink-2); }
 .pc-permstate[data-bad] { background: rgb(var(--color-warn) / 0.12); }
+.pc-permstate:empty { display: none; }
 .pc-permwhat { margin: 16px 16px 0; padding: 0; list-style: none; }
 .pc-permwhat li { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid var(--pc-line); font-size: 13px; line-height: 1.4; color: var(--pc-ink-2); }
 .pc-permwhat li b { display: block; color: rgb(var(--color-ink)); font-size: 14px; font-weight: 700; }
@@ -524,7 +525,7 @@ button.pc-tile:active { transform: scale(0.96); transition-duration: var(--sn-m-
 
 /* 🔒 The one question before the camera (share-ask.tsx; prototype papic_share_permission_first_2026-12-05 "q-*"):
    two EQUAL answers — the same ink ring, the same size; the one being saved fills, the other waits. */
-.pc-ask { padding: 0 16px; }
+.pc-shareq { padding: 0 16px; }
 .pc-askline { margin: 0; font-size: 15px; line-height: 1.45; color: var(--pc-ink-2); }
 .pc-askacts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
 .pc-even { height: 52px; min-width: 0; border-radius: var(--m-r-full); background: var(--pc-wash); color: rgb(var(--color-ink)); box-shadow: inset 0 0 0 1.5px rgb(var(--color-ink)); font-size: 15px; font-weight: 700; transition: background var(--sn-m-quick) var(--sn-m-settle), color var(--sn-m-quick) var(--sn-m-settle), transform var(--sn-m-tap) var(--sn-m-settle); }

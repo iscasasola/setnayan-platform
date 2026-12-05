@@ -1892,8 +1892,8 @@ export function PapicGuestCapture({
     return (
       <CardFrame embedded={embedded} pad="py-10">
         <div data-camera-share-first="" className="sn-frame mx-auto w-full max-w-md p-6 text-ink">
-          <h2 className="text-sn-17 font-semibold">Papic</h2>
-          <p className="mt-1 text-sn-14 text-ink/70">Take photos and clips for {eventName}.</p>
+          <h2 className="text-sn-xl font-semibold">Papic</h2>
+          <p className="mt-1 text-sn-base text-ink/70">Take photos and clips for {eventName}.</p>
           <ActionButton tone="brand" main icon={Camera} label="Open camera" onClick={() => setAskOpen(true)} className="mt-4 w-full" />
         </div>
         <ShareAskSheet
@@ -2121,7 +2121,7 @@ export function PapicGuestCapture({
         {/* The chapter these shots go into, the anonymous seat's save line and the face step — a stack at the top. */}
         <div className="absolute inset-x-3 top-3 z-[6] flex flex-col items-start gap-2">
           {chapter ? (
-            <span className="inline-flex min-w-0 max-w-[13rem] items-center gap-1.5 rounded-full bg-ink/65 px-3 py-1 text-sn-12 font-medium text-cream" data-papic-camera-chapter={chapter.blockId}>
+            <span className="inline-flex min-w-0 max-w-[13rem] items-center gap-1.5 rounded-full bg-ink/65 px-3 py-1 text-sn-sm font-medium text-cream" data-papic-camera-chapter={chapter.blockId}>
               <BookOpen aria-hidden className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
               <span className="truncate">{chapter.label}</span>
             </span>
@@ -2223,8 +2223,8 @@ export function PapicGuestCapture({
                 </span>
               )}
               <span className="min-w-0">
-                <span className="block truncate text-sn-14 font-semibold">{kwentoSay.invite}</span>
-                <span className="block truncate text-sn-12 text-cream/70">{kwentoSay.inviteSub}</span>
+                <span className="block truncate text-sn-base font-semibold">{kwentoSay.invite}</span>
+                <span className="block truncate text-sn-sm text-cream/70">{kwentoSay.inviteSub}</span>
               </span>
             </button>
             <ActionButton tone="neutral" quiet iconOnly icon={X} label="Close" onClick={dismissKwento} className="flex-none" />
@@ -2500,10 +2500,10 @@ export function PapicGuestCapture({
                 <img src={kwentoThumb} alt="" className="h-12 w-12 flex-none rounded-lg object-cover" />
               ) : null}
               <div className="min-w-0">
-                <h2 id="kwento-sheet-title" className="text-sn-17 font-semibold text-ink">
+                <h2 id="kwento-sheet-title" className="text-sn-xl font-semibold text-ink">
                   {kwentoSay.sheetTitle}
                 </h2>
-                <p className="text-sn-13 text-ink/65">{kwentoSay.sheetSub}</p>
+                <p className="text-sn-md text-ink/65">{kwentoSay.sheetSub}</p>
               </div>
             </div>
             <div className="relative">
@@ -2526,12 +2526,12 @@ export function PapicGuestCapture({
                 onClick={() => void sendStory()}
                 className="absolute bottom-2 right-2"
               />
-              <span className="pointer-events-none absolute bottom-3 left-3 text-sn-11 text-ink/45">
+              <span className="pointer-events-none absolute bottom-3 left-3 text-sn-xs text-ink/45">
                 {formatCount(kwentoStoryText.length)}/280
               </span>
             </div>
-            <p className="text-sn-13 text-ink/70">{kwentoSay.readFirst}</p>
-            <label className="flex min-h-[44px] items-center gap-2 text-sn-13 text-ink/80">
+            <p className="text-sn-md text-ink/70">{kwentoSay.readFirst}</p>
+            <label className="flex min-h-[44px] items-center gap-2 text-sn-md text-ink/80">
               <input
                 type="checkbox"
                 checked={kwentoConsent}
@@ -2541,7 +2541,7 @@ export function PapicGuestCapture({
               <span>{kwentoSay.consent}</span>
             </label>
             {kwentoError ? (
-              <p role="alert" className="text-sn-13 text-danger">
+              <p role="alert" className="text-sn-md text-danger">
                 {kwentoError}
               </p>
             ) : null}

@@ -66,6 +66,9 @@ const STATIC_ROUTES: ReadonlyArray<{
   // /vendors — v2.1 publisher posture cutover (CLAUDE.md fifth
   // 2026-05-28 row PR #574).
   { path: '/for-suppliers', lastmod: '2026-11-10', changefreq: 'monthly', priority: '0.8' },
+  // /articles — the article feed (Journal + members + shops). Each article is in sitemap-articles.xml; the feed
+  // itself was in none (live 2026-12-05). Listed here so the page that links them all is crawled too.
+  { path: '/articles', lastmod: '2026-12-05', changefreq: 'daily', priority: '0.7' },
 
   // /for-coordinators — new 2026-11-04, ported from the approved 4 Nov prototype.
   { path: '/for-coordinators', lastmod: '2026-11-10', changefreq: 'monthly', priority: '0.7' },

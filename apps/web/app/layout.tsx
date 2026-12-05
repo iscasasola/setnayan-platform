@@ -537,8 +537,12 @@ const organizationJsonLd = {
     '@type': 'Country',
     name: 'Philippines',
   },
+  // City only, never a street (owner 2026-12-05, "City only" → "Quezon City"): tells Google where Setnayan is
+  // based without publishing a street address. areaServed stays the whole Philippines.
   address: {
     '@type': 'PostalAddress',
+    addressLocality: 'Quezon City',
+    addressRegion: 'Metro Manila',
     addressCountry: 'PH',
   },
   contactPoint: [

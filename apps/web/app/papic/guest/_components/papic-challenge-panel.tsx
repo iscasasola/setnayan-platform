@@ -608,28 +608,22 @@ export function ChallengeBanner({ c }: { c: GuestChallenges }) {
 type TileState = 'play' | 'on' | 'done';
 
 /** One tile: type band + medallion + title + need chip + Play / Retake / Cancel. `plain` = the host's preview. */
-export function ChallengeTile({
+/** The face of a board tile — band, medallion, DONE stamp, title, what it needs, and (unless `plain`) its verb. Shared by
+ *  the guest board and the host's challenge slots, so both draw one tile. */
+export function TileFace({
   type,
   title,
   need,
   state = 'play',
-  landing = false,
-  disabled = false,
   plain = false,
-  onPress,
-  id,
 }: {
   type: PapicMissionType;
   title: string;
   need: { words: string; need: ChallengeNeed };
   state?: TileState;
-  landing?: boolean;
-  disabled?: boolean;
   plain?: boolean;
-  onPress?: () => void;
-  id?: string;
 }) {
-  const inner = (
+  return (
     <>
       <span className="pc-band" aria-hidden>
         <span className="pc-wm">
@@ -678,6 +672,30 @@ export function ChallengeTile({
       </span>
     </>
   );
+}
+
+export function ChallengeTile({
+  type,
+  title,
+  need,
+  state = 'play',
+  landing = false,
+  disabled = false,
+  plain = false,
+  onPress,
+  id,
+}: {
+  type: PapicMissionType;
+  title: string;
+  need: { words: string; need: ChallengeNeed };
+  state?: TileState;
+  landing?: boolean;
+  disabled?: boolean;
+  plain?: boolean;
+  onPress?: () => void;
+  id?: string;
+}) {
+  const inner = <TileFace type={type} title={title} need={need} state={state} plain={plain} />;
   const cls = `pc-tile pc-k-${type}`;
   if (plain) return <div className={cls}>{inner}</div>;
   return (

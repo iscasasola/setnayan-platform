@@ -76,14 +76,18 @@ export function isOverconstrained(err: unknown): boolean {
 }
 
 /**
- * Open the Papic stream: with sound where the mic is allowed, at ≤30 fps where
- * the camera takes the cap. Each sound choice is tried capped first; a refused
- * cap is tried once more with the `ideal` alone. A denied mic falls back to
- * video only rather than losing the camera.
+ * Open the Papic stream at ≤30 fps where the camera takes the cap; a refused
+ * cap is tried once more with the `ideal` alone.
+ *
+ * `audio` (default true): open the mic WITH the camera, falling back to video
+ * only when the mic is denied. The guest camera passes `false` (owner 5 Dec
+ * 2026, "still getting warm"): an idle viewfinder holds no microphone, and the
+ * mic opens only for the length of a clip (`openClipSound` in
+ * lib/use-papic-camera.ts).
  */
 export async function openPapicStream(
   ask: AskForCamera,
-  { facing, deviceId }: { facing: PapicFacing; deviceId: string | null },
+  { facing, deviceId, audio = true }: { facing: PapicFacing; deviceId: string | null; audio?: boolean },
 ): Promise<MediaStream> {
   const open = async (audio: boolean) => {
     try {
@@ -93,10 +97,32 @@ export async function openPapicStream(
       return ask({ video: papicVideoConstraints({ facing, deviceId, capped: false }), audio });
     }
   };
+  if (!audio) return open(false);
   try {
     return await open(true);
   } catch {
     return open(false);
+  }
+}
+
+/** The mic for ONE clip — sound only, never a second camera. */
+export const PAPIC_CLIP_SOUND: MediaStreamConstraints = { audio: true, video: false };
+
+/**
+ * Open the mic for one clip. Resolves the audio track, or `null` with the
+ * reason logged when the mic is refused or missing — the clip then records
+ * without sound (as a denied mic always did), and never loses the camera.
+ */
+export async function openClipSoundTrack(ask: AskForCamera): Promise<MediaStreamTrack | null> {
+  try {
+    const sound = await ask(PAPIC_CLIP_SOUND);
+    const track = sound.getAudioTracks()[0] ?? null;
+    if (!track) console.warn('[papic] clip sound: the mic answered with no audio track');
+    return track;
+  } catch (err) {
+    const name = err && typeof err === 'object' ? (err as { name?: unknown }).name : undefined;
+    console.warn(`[papic] clip sound refused (${typeof name === 'string' ? name : 'unknown'}) — recording without sound`);
+    return null;
   }
 }
 

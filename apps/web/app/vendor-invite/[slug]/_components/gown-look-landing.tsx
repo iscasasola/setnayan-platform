@@ -22,6 +22,7 @@ import { TEMPLATE_SUBLINE, TemplateSection } from '@/app/_components/template-ro
 import { GownSketch, gownSketchConfig } from '@/app/_components/plan3d/kit/gown-sketch';
 import { GOWN_LOOK_PARAM } from '@/lib/gown-maker';
 import { CLIENT_INVITE_PARAM } from '@/lib/own-clients';
+import { OFFLINE_QR_PARAM } from '@/lib/supplier-offline/qr';
 import { claimVendorInviteToEvent } from '../actions';
 import { EventPick, type PickableEvent } from './event-pick';
 
@@ -86,6 +87,7 @@ export function InviteEventForm({
   pickedCategory,
   et,
   ci,
+  oq,
   lookId,
   events,
   submitLabel,
@@ -95,6 +97,8 @@ export function InviteEventForm({
   pickedCategory: string | null;
   et: string | null;
   ci: string | null;
+  /** 🔳 An offline client QR (owner 2026-11-24), shape-checked by the page; the action verifies it. */
+  oq?: string | null;
   lookId: string | null;
   events: PickableEvent[];
   submitLabel: string;
@@ -106,6 +110,7 @@ export function InviteEventForm({
       {pickedCategory ? <input type="hidden" name="cat" value={pickedCategory} /> : null}
       {et ? <input type="hidden" name="et" value={et} /> : null}
       {ci ? <input type="hidden" name={CLIENT_INVITE_PARAM} value={ci} /> : null}
+      {oq ? <input type="hidden" name={OFFLINE_QR_PARAM} value={oq} /> : null}
       {lookId ? <input type="hidden" name={GOWN_LOOK_PARAM} value={lookId} /> : null}
       {/* C2: one dropdown with its name above; one event draws no menu, just the button. */}
       {events.length > 1 ? (

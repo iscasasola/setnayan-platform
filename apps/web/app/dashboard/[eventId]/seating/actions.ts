@@ -1742,11 +1742,12 @@ export async function updateTableType(
     return res;
   }
   // ⬛ A square chooses its count (4–12): a `capacity` sent with a square sets it, and the chairs re-spread.
-  // Every other style resets to its catalog count, as before.
+  // 🪑 Any other shape: a `capacity` sent sets its chair count up to what the shape seats (+ grows a Round 10 made with
+  // 4 — owner 5 Dec 2026, walk ruling 1). Without one, a style change resets to its catalog count, as before.
   const capacityRaw = formData.get('capacity');
   const newCapacity =
-    newType === 'square' && typeof capacityRaw === 'string' && capacityRaw.length > 0
-      ? clampSeatsOfType('square', Number(capacityRaw))
+    typeof capacityRaw === 'string' && capacityRaw.length > 0
+      ? clampSeatsOfType(newType, Number(capacityRaw))
       : TABLE_TYPE_CATALOG.find((t) => t.type === newType)?.defaultCapacity ?? 8;
 
   const supabase = await createClient();

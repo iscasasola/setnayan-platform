@@ -21,12 +21,13 @@ import {
   SERPENTINE_SWEEP_DEG,
   checkPlacement,
   obbOf,
+  rectChainSnap,
   rotatePoint,
   serpentineFrame,
   type OracleZone,
   type WorldPose,
 } from '@/lib/seating';
-import { effectiveCapacity, parseSerpentineSides, serpentineSeatsPerPiece, shapeHintFor, type SerpentineSides, type TableType } from './geometry';
+import { M_PER_PX, effectiveCapacity, parseSerpentineSides, serpentineSeatsPerPiece, shapeHintFor, tableGeometry, type SerpentineSides, type TableType } from './geometry';
 
 /** A table, or a set of joined tables, seats up to 20 (owner, 2 Dec 2026). A serpentine counts as one table. */
 export const SET_SEAT_CAP = 20;
@@ -440,4 +441,130 @@ export function orderUnitMembers<T extends { table_type: TableType }>(members: R
     .map((x, i) => ({ x, i }))
     .sort((a, b) => along(a.x) - along(b.x) || a.i - b.i)
     .map(({ x }) => x.m);
+}
+
+// ── A joined set saved before the one scale ─────────────────────────────────────────────────────────────────────────
+
+/** A stored row, as much as a joined set's re-lay reads. */
+export type RelayRow = {
+  table_id: string;
+  table_type: TableType;
+  capacity: number;
+  link_group_id?: string | null;
+  x_pos: number | string | null;
+  y_pos: number | string | null;
+  rotation_deg?: number | null;
+  plan_shape?: string | null;
+};
+
+/** Below this a joined set already sits right (metres): it is never moved. */
+const RELAY_EPS_M = 0.01;
+
+/**
+ * 📏 THE JOINED SETS SAVED BEFORE THE ONE SCALE, LAID AGAIN (owner 5 Dec 2026). Before `M_PER_PX` every table type drew at
+ * its own scale, and a joined set saved each piece's own spot — so at the one scale an old serpentine (its pieces ×1.42)
+ * or banquet run (×~1.23) runs into itself. This lays such a set again with the engine's OWN joins, never a second
+ * rule: a serpentine piece by piece off its first (`nextPiece`, each joint read from the stored pair), a run of long
+ * tables flush end to end (`rectChainSnap`, the weld's maths) about the run's middle. A set that already sits right at
+ * the one scale is never moved, and only spots move (never a turn). Returns the new spots, percent of the room, of the
+ * pieces that moved; nothing for a plan that needs nothing. Pure: the editor draws them and marks them unsaved like a
+ * drag, so Save, Done or leaving writes them; nothing is written on load. 🔒 lib/seat-plan-engine/a-saved-set-is-laid-again.test.ts
+ */
+export function relayJoinedSets(rows: ReadonlyArray<RelayRow>, room: { w: number; d: number }): Record<string, { x: number; y: number }> {
+  const groups = new Map<string, RelayRow[]>();
+  for (const r of rows) {
+    if (!r.link_group_id || r.plan_shape || r.x_pos == null || r.y_pos == null) continue;
+    const g = groups.get(r.link_group_id) ?? [];
+    g.push(r);
+    groups.set(r.link_group_id, g);
+  }
+  const out: Record<string, { x: number; y: number }> = {};
+  for (const members of groups.values()) {
+    if (members.length < 2) continue;
+    const poses = members.map((m) => ({
+      id: m.table_id,
+      x: (Number(m.x_pos) / 100) * room.w,
+      y: (Number(m.y_pos) / 100) * room.d,
+      rot: norm360(m.rotation_deg ?? 0),
+      m,
+    }));
+    const moved = unitKindOf(members) === 'serpentine' ? relaySerpentine(poses) : relayRun(poses);
+    for (const [id, p] of Object.entries(moved)) out[id] = { x: (p.x / room.w) * 100, y: (p.y / room.d) * 100 };
+  }
+  return out;
+}
+
+type RelayPose = { id: string; x: number; y: number; rot: number; m: RelayRow };
+
+/** A serpentine, piece by piece off its first, each joint as it was stored. Every piece is one shape, so a stored chain
+ *  is a whole chain at the scale it was saved at: that scale is read from the first two pieces, the chain is ordered
+ *  and read at it, then laid again at the one scale. */
+function relaySerpentine(poses: RelayPose[]): Record<string, { x: number; y: number }> {
+  const f = serpentineFrame();
+  // local (px) distance between two joined centres: an S turns 180° about the end, a curve turns the sweep about the arc centre
+  const sLocal = 2 * Math.hypot(f.endPlus.x, f.endPlus.y);
+  const cLocal = 2 * Math.hypot(f.centre.x, f.centre.y) * Math.sin(((SERPENTINE_SWEEP_DEG / 2) * Math.PI) / 180);
+  // the closest pair of centres is a joint; its turn says which
+  let a = 0, b = 1, best = Infinity;
+  for (let i = 0; i < poses.length; i++) for (let j = i + 1; j < poses.length; j++) {
+    const d = dist(poses[i]!, poses[j]!);
+    if (d < best) (best = d), (a = i), (b = j);
+  }
+  const turn = Math.abs(((poses[b]!.rot - poses[a]!.rot + 540) % 360) - 180);
+  const savedScale = best / (Math.abs(turn - 180) < Math.abs(turn - SERPENTINE_SWEEP_DEG) ? sLocal : cLocal);
+  if (!(savedScale > 0) || Math.abs(savedScale - M_PER_PX) * sLocal < RELAY_EPS_M) return {};
+  const ordered = orderSerpentineChain(poses.map((p) => ({ ...p, scale: savedScale })));
+  if (ordered.length !== poses.length) return {};
+  const laid: PiecePose[] = [{ x: ordered[0]!.x, y: ordered[0]!.y, rot: ordered[0]!.rot, scale: M_PER_PX }];
+  for (let k = 1; k < ordered.length; k++) {
+    const prev = ordered[k - 1]!;
+    const next = ordered[k]!;
+    // the end of the piece before that meets this one, and the joint they make
+    const [plus, minus] = pieceEnds(prev);
+    const near = (e: { x: number; y: number }) => Math.min(...pieceEnds(next).map((q) => dist(q, e)));
+    const free: FreeEnd = near(plus) <= near(minus) ? 1 : -1;
+    if (Math.min(near(plus), near(minus)) > meetTol(prev)) return {}; // not one simple chain: leave it as it is
+    const t = Math.abs(((next.rot - prev.rot + 540) % 360) - 180);
+    const joint = Math.abs(t - 180) < Math.abs(t - SERPENTINE_SWEEP_DEG) ? 's' : 'curve';
+    const pose = nextPiece(laid[k - 1]!, free, joint).pose;
+    if (Math.abs(((pose.rot - next.rot + 540) % 360) - 180) > 1) return {}; // a turn we would not keep: leave it
+    laid.push(pose);
+  }
+  const out: Record<string, { x: number; y: number }> = {};
+  ordered.forEach((p, i) => {
+    if (dist(p, laid[i]!) > RELAY_EPS_M) out[p.id] = { x: laid[i]!.x, y: laid[i]!.y };
+  });
+  return out;
+}
+
+/** A run of long tables, flush end to end along the first table's axis (the weld's `rectChainSnap`), about its middle. */
+function relayRun(poses: RelayPose[]): Record<string, { x: number; y: number }> {
+  if (poses.some((p) => !['long_banquet', 'family_head'].includes(shapeHintFor(p.m.table_type)))) return {};
+  const lead = poses[0]!;
+  const dir = rotatePoint({ x: 1, y: 0 }, lead.rot);
+  const along = (p: { x: number; y: number }) => (p.x - lead.x) * dir.x + (p.y - lead.y) * dir.y;
+  const across = (p: { x: number; y: number }) => (p.x - lead.x) * -dir.y + (p.y - lead.y) * dir.x;
+  // one straight run, every table on its axis, or it is left as it is
+  if (poses.some((p) => Math.abs(across(p)) > 0.05 || Math.abs(((p.rot - lead.rot + 540) % 180) - 0) > 1 && Math.abs(((p.rot - lead.rot + 540) % 180) - 180) > 1)) return {};
+  const ordered = [...poses].sort((p, q) => along(p) - along(q));
+  const halfLen = (p: RelayPose) => (tableGeometry(shapeHintFor(p.m.table_type), Math.max(1, p.m.capacity)).hub.w / 2) * M_PER_PX;
+  const flush = ordered.every((p, i) => i === 0 || Math.abs(along(p) - along(ordered[i - 1]!) - (halfLen(p) + halfLen(ordered[i - 1]!))) < RELAY_EPS_M);
+  if (flush) return {};
+  const laid: Array<{ x: number; y: number }> = [{ x: ordered[0]!.x, y: ordered[0]!.y }];
+  for (let i = 1; i < ordered.length; i++) {
+    const prev = laid[i - 1]!;
+    const snap = rectChainSnap(ordered[i]!, halfLen(ordered[i]!), [{ x: prev.x, y: prev.y, rot: lead.rot, halfLen: halfLen(ordered[i - 1]!) }], Infinity);
+    if (!snap) return {};
+    laid.push({ x: snap.x, y: snap.y });
+  }
+  // keep the run's middle where it was
+  const mid = (ps: ReadonlyArray<{ x: number; y: number }>) => ({ x: (ps[0]!.x + ps[ps.length - 1]!.x) / 2, y: (ps[0]!.y + ps[ps.length - 1]!.y) / 2 });
+  const was = mid(ordered);
+  const now = mid(laid);
+  const out: Record<string, { x: number; y: number }> = {};
+  ordered.forEach((p, i) => {
+    const q = { x: laid[i]!.x + was.x - now.x, y: laid[i]!.y + was.y - now.y };
+    if (dist(p, q) > RELAY_EPS_M) out[p.id] = q;
+  });
+  return out;
 }

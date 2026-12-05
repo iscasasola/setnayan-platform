@@ -102,10 +102,18 @@ export async function GET(
       //
       // 🔑 `articleFor` because the noun is resolved now: "An anniversary in
       // Cebu", not "A anniversary in Cebu".
-      const words = await eventWordsFor(data.eventType);
-      const descriptor = data.venueCity
-        ? `${articleFor(words.eventWord) === 'an' ? 'An' : 'A'} ${words.eventWord} in ${data.venueCity}`
-        : 'A Setnayan Real Story';
+      //
+      // ⚖ AND A MISSING TYPE TAKES THE NEUTRAL ARM RATHER THAN THE DEFAULT.
+      // `eventWordsFor(null)` resolves to WEDDING by the guest tree's own
+      // convention, which is right where the fallback is a plain noun on a page
+      // — and wrong here, where it would put the word "wedding" on a public
+      // share card for an event whose kind we do not know. An unknown occasion
+      // gets described as a Setnayan story, not guessed at.
+      const words = data.eventType ? await eventWordsFor(data.eventType) : null;
+      const descriptor =
+        data.venueCity && words
+          ? `${articleFor(words.eventWord) === 'an' ? 'An' : 'A'} ${words.eventWord} in ${data.venueCity}`
+          : 'A Setnayan Real Story';
       const jpeg = await renderRealStoryOgJpeg(
         {
           coupleNames: data.displayName,

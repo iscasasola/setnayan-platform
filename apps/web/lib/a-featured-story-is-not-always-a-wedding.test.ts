@@ -88,11 +88,28 @@ test('the story share card derives its descriptor from the event type', () => {
 
 test('the share card article is a call, not a letter typed in front of the noun', () => {
   const src = read(OG_ROUTE);
+
+  // 🪤 THE FIRST VERSION OF THIS RULE WAS DECORATION, and the mutation run said
+  // so: it asked whether the FILE contained `articleFor(` anywhere. Deleting
+  // the import left the call site standing and it stayed GREEN — and the
+  // reverse, replacing the call site with a typed "A" while the import sat
+  // unused, would have passed just as happily. A file-level count cannot say
+  // which EXPRESSION still uses a thing.
+  const start = src.indexOf('const descriptor');
+  assert.ok(start > 0, `no \`descriptor\` assignment found in ${OG_ROUTE}.`);
+  const stmt = src.slice(start, src.indexOf(';', start));
   assert.ok(
-    /articleFor\(/.test(src),
-    'the noun is resolved at runtime now, so its article must be too — ' +
-      'otherwise the card reads "A anniversary in Cebu". This repo has already ' +
-      'shipped "a event" and "a anniversary" from exactly this shape.',
+    stmt.length > 40,
+    `the descriptor statement sliced to ${stmt.length} chars — a rule that ` +
+      'scans almost nothing passes forever.',
+  );
+
+  assert.ok(
+    /articleFor\(/.test(stmt),
+    'the noun is resolved at runtime now, so its article must be resolved in ' +
+      'the SAME expression — otherwise the card reads "A anniversary in Cebu". ' +
+      'This repo has already shipped "a event" and "a anniversary" from exactly ' +
+      `this shape. Descriptor is currently:\n${stmt}`,
   );
 });
 

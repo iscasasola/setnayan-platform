@@ -23,6 +23,7 @@ import {
   displayChallengePrompt,
   type CaptureKind,
   type PapicMissionSource,
+  type PapicMissionType,
 } from '@/lib/papic-missions';
 import {
   CATEGORY_LABELS,
@@ -52,7 +53,7 @@ import {
 } from './actions';
 import { formatCount } from '@/lib/format-number';
 import { fetchPauseState } from '@/lib/papic-challenge-pause';
-import { ACTIVE_CHALLENGE_CAP } from '@/lib/papic-missions';
+import { ACTIVE_CHALLENGE_CAP, MISSION_LIBRARY_EMBED, ownThenLibrary } from '@/lib/papic-missions';
 import { InfoTip } from '@/app/_components/info-tip';
 import { SWITCH_BUTTON, SwitchTrack } from '@/app/_components/switch-track';
 
@@ -66,6 +67,12 @@ export type MissionRow = {
   // vendor had written it. Keyed off the shared type, adding a source now fails
   // the build here until it gets a badge.
   source: PapicMissionSource;
+  /** The tile's type colour and medallion (approved prototype 2026-12-05). */
+  mission_type?: PapicMissionType;
+  /** v7: the short board title (the couple's own, else derived — `challengeTitle`). */
+  title?: string | null;
+  /** v7: a clip's length, 5 or 10 (null = a photo, or an unset clip). */
+  clip_seconds?: number | null;
   prompt: string;
   is_active: boolean;
   /** The library row it came from — null for one written by hand. */
@@ -145,7 +152,7 @@ export async function CoupleChallengesManager({
   // booked; it means nothing to the couple and matched no other screen.
   const { data, error: missionsErr } = await supabase
     .from('papic_missions')
-    .select('mission_id,source,prompt,is_active,board_slot,capture_kind,library_id,created_at')
+    .select(`mission_id,source,mission_type,title,prompt,is_active,board_slot,capture_kind,clip_seconds,library_id,created_at,${MISSION_LIBRARY_EMBED}`)
     .eq('event_id', eventId)
     .eq('approved', true)
     // ✕ A removed challenge leaves the host's list for good (owner 2026-10-26); its row stays for the photos it tagged.
@@ -156,7 +163,8 @@ export async function CoupleChallengesManager({
   // A rejected read resolves with `{ error }` and null data — it never throws.
   // `?? []` alone would render "No challenges yet", which is a confident lie
   // about an event that may have a full board.
-  const missions = (data ?? []) as MissionRow[];
+  // 📚 A library pick shows the library's name and length, as on the guest's board (`ownThenLibrary`, the v7 order).
+  const missions = (data ?? []).map(ownThenLibrary) as MissionRow[];
   const missionsReadable = !missionsErr;
 
   // L6 (R6): the full board, its cost line and its "make room" claim retired with /papic/challenges. The card draws
@@ -323,7 +331,7 @@ export async function CoupleChallengesManager({
                  just off."). Each row: its name — tap to choose its challenge (search · create; the pick replaces it in
                  place) · its switch. In the order they were made, so a switch never moves a row (an off row keeps its
                  place; a replacement takes the replaced one's `created_at`). No "Add a challenge" button, no ✕. */
-              <ul className="divide-y divide-ink/10" data-papic-challenges-running="">
+              <ul className="pc-host pc-tiles" data-papic-challenges-running="">
                 {slots.map((m, i) => (
                   <ChallengeCardRow key={m?.mission_id ?? `slot-${i}`} eventId={eventId} eventType={eventType} taken={taken} mission={m} full={full} returnTo={returnTo} />
                 ))}

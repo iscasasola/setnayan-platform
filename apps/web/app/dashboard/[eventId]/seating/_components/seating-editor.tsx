@@ -11304,20 +11304,27 @@ export function SeatingEditor({
               transform: 'translate(-50%, -50%)',
             }}
           >
+            {/* The card is drawn at the stage's own size, and its word shows only when the card can hold it: the 44 px
+                press below is see-through, so on a phone the stage never grows over the dance floor in front of it. */}
+            <span
+              aria-hidden
+              className={`pointer-events-none absolute inset-0 flex select-none items-center justify-center overflow-hidden rounded-md border bg-cream/85 font-mono text-[10px] font-semibold uppercase tracking-[0.25em] text-ink/70 shadow-sm backdrop-blur-sm [container-type:size] ${
+                selMarker?.kind === 'stage'
+                  ? 'border-terracotta ring-2 ring-terracotta/25'
+                  : dragId === '__stage__'
+                    ? 'border-terracotta'
+                    : 'border-ink/25'
+              }`}
+            >
+              <span className="hidden [@container(min-height:14px)]:inline">Stage</span>
+            </span>
             <button
               type="button"
               onPointerDown={press === 'drag' ? onMarkerPointerDown('stage') : onTapDown('stage', 'stage')}
               aria-label="Stage — tap to select, drag to move"
-              className={`flex h-full w-full select-none items-center justify-center overflow-hidden rounded-md border bg-cream/85 font-mono text-[10px] font-semibold uppercase tracking-[0.25em] text-ink/70 shadow-sm backdrop-blur-sm ${
-                selMarker?.kind === 'stage'
-                  ? 'border-terracotta ring-2 ring-terracotta/25'
-                  : dragId === '__stage__'
-                    ? 'border-terracotta cursor-grabbing'
-                    : 'border-ink/25 cursor-grab'
-              }`}
-            >
-              Stage
-            </button>
+              className={`absolute inset-x-0 top-1/2 min-h-11 -translate-y-1/2 select-none rounded-md ${dragId === '__stage__' ? 'cursor-grabbing' : 'cursor-grab'}`}
+              style={{ height: '100%' }}
+            />
             {/* Resize grip only while selected (§1.4). Stage keeps NO remove. */}
             {selMarker?.kind === 'stage' ? (
               <button

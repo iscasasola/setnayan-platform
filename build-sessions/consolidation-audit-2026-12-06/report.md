@@ -593,6 +593,7 @@ So the "about 30 homes" in § 8.3 is mostly reached already. The work left is to
 
 ### 8.4 Order (follows the owner's order: suppliers + payments → couples + guests → admin)
 
+0. **The old pages come first** (owner, 5 Dec: *"make sure to focus on the pages that are still old"*). Every step below is done on an old page from Appendix C, moved into its approved home, area by area. W3, W4 and W13 travel with each move instead of being separate work.
 1. **W3, W4, W13** first: no visible change, they make every later move safe.
 2. **W2, W12, W6** with the supplier and payments pass.
 3. **W9, W10, W11** with the couples pass (each needs a Fable drawing).

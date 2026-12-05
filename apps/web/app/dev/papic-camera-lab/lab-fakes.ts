@@ -162,7 +162,9 @@ function install() {
       return json({ ok: true, share: b.share === true, takenDown: b.share ? 0 : 2 });
     }
     if (path === '/api/papic/guest-tag') return json({ ok: true, tagged: 1, names: ['Ana Reyes'] });
-    if (path === '/__lab/put') {
+    // The fake storage PUT goes to a reserved, never-resolving host (RFC 2606 `.invalid`) — not a path, so the Ugat
+    // map never reads it as a page.
+    if (url.startsWith('https://lab.invalid/')) {
       if (UP === 'hang') return new Promise<Response>(() => {});
       return new Response(null, { status: 200 });
     }
@@ -171,7 +173,7 @@ function install() {
       if (UP === 'hang') return new Promise<Response>(() => {});
       if (UP === 'bad') return json({ error: 'guest_capture_closed' }, 403);
       const body = JSON.parse(String(init?.body ?? '{}')) as { op?: string };
-      if (body.op === 'sign') return json({ uploadUrl: '/__lab/put' });
+      if (body.op === 'sign') return json({ uploadUrl: 'https://lab.invalid/put' });
       if (body.op === 'record') return json({ captureId: `lab-capture-${++captureN}`, wantFull: false });
       return json({ ok: true });
     }

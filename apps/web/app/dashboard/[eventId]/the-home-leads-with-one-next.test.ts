@@ -266,6 +266,9 @@ test('d · Your services LEFT Today (Hub › Tools); where it is mounted it stil
   assert.match(html, /<a data-home-service="papic"[^>]*href="\/dashboard\/e1\/memories"[^>]*>[\s\S]*?On · 12 photos/, 'Papic opens its photos with its status');
   // L6 (R2, controller ruling 25 Nov): Setnayan AI opens Event services with the AI choice ready (`?add=ai`).
   assert.match(html, /<a data-home-service="ai"[^>]*href="\/dashboard\/e1\/studio\/website-pro\?add=ai"[^>]*>[\s\S]*?Try it/, 'Setnayan AI opens the plans page with its status');
+  // …and once the AI is ON, the same tile opens its work in Suppliers, never the sales page (DECISION_LOG 2026-10-29; audit 4 Dec 2026).
+  const on = drawBoard({ services: homeServices({ next: 'plan', storeShell: false, papic: papicStatus({ permitted: true, tile: { photosGathered: 12, preCapture: false } }), ai: aiStatus(true) }) });
+  assert.match(on, /<a data-home-service="ai"[^>]*href="\/dashboard\/e1\/vendors"[^>]*>[\s\S]*?On/, 'Setnayan AI, on, does not open its work in Suppliers');
 });
 
 test('d · each status is the shipped reader\'s answer, and a failed read is "—"', () => {

@@ -119,7 +119,7 @@ export async function PapicCameraSettings({
           2026-10-24 "make it match"): "Papic ⓘ" and its switch (no second "Papic" beside it) · the dates in words ·
           the framed counter (Remaining in green) · the meter · the window's line · the filled Add more · what guests
           chipped in. The house fonts throughout — no mono on this card. */}
-      <section className="flex flex-col gap-3" data-papic-top-line="" data-tour="papic-coverage">
+      <section className="flex flex-col gap-3" data-papic-top-line="">
         {win.startDate && spanWords ? (
           <div className="flex items-center gap-2" data-papic-dates="">
             <SettingRow label={spanWords} value="" sheetTitle="Change dates" bare>
@@ -179,7 +179,7 @@ export async function PapicCameraSettings({
       </section>
 
       {/* (3) SETTINGS — his five, flat: every control on its line, every explanation in its ⓘ. */}
-      <section className="flex flex-col gap-3" data-papic-settings="" data-tour="papic-settings">
+      <section className="flex flex-col gap-3" data-papic-settings="">
         <h2 className="flex items-center gap-3 pt-2 text-[12px] font-medium uppercase tracking-[0.18em] text-ink/70 before:h-px before:flex-1 before:bg-ink/10 after:h-px after:flex-1 after:bg-ink/10">Settings</h2>
         {/* 🎨 THE FILTER — the approved controller's Filter A (`style-picker.tsx` variant="strip"): five looks across
             one row, the current one marked, one tap saves. Not the 2×3 cards (they made Home's card a screen and a half

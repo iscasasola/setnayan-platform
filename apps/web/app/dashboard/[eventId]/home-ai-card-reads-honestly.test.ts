@@ -78,8 +78,10 @@ test('3 · it grows in place — Sai on watch, Your picks, the door last — and
   assert.ok(at('data-home-ai-section="watch"') > 0 && at('data-home-ai-section="watch"') < at('data-home-ai-section="picks"'), 'Sai on watch does not come before the picks');
   assert.match(card, /settings=\{/, 'the card has nothing to grow — it would be a door');
   assert.match(card, /door=\{door\}/);
-  // The AI buy page is retired (final check R2, 25 Nov): the door opens the event's plans page (Event services).
-  assert.match(card, /const door = \{ label: 'Open Setnayan AI', href: routes\.dashboard\.eventServices\(eventId, 'ai'\) \};/);
+  // The card is drawn only for an event that OWNS the AI, so its door opens the AI's work — Suppliers, on Find
+  // (DECISION_LOG 2026-10-29 "SWITCH ON HOME, WORK IN SUPPLIERS") — never Event services, a sales page (audit 4 Dec 2026).
+  assert.match(card, /const door = \{ label: 'See your matches', href: routes\.dashboard\.vendors\.index\(eventId\) \};/);
+  assert.doesNotMatch(card, /eventServices\(/, 'the owned AI card sells the AI to a host who has it');
   assert.match(card, /tile=\{\{ label: brand, big: formatCount\(n\), unit: n === 1 \? 'alert' : 'alerts'/);
   assert.match(card, /activity\.cockpit\.decisions\.slice\(0, 3\)/, 'the picks are not the planner’s own ranked decisions');
 });

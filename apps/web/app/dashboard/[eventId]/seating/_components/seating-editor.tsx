@@ -734,6 +734,14 @@ export function SeatingEditor({
             return { ...t, removed_seats: [...next].sort((a, b) => a - b) };
           }),
   );
+  /* 🪑 A JOINED SET'S SEAT COUNT MOVES AT THE PRESS (live fault 4 Dec, RAGE_TAP "One seat less" ×3): a set or serpentine
+     saved its new count in one server round and the number stood still until it came back, so the − was pressed again
+     and again. The pressed count shows at once and the unit's − and + wait, grey, until the save answers; a refused or
+     failed save drops it (the transition ends) and the count is the saved one again. Keyed by the unit's key. */
+  const [unitSeatsOpt, applyUnitSeatsOpt] = useOptimistic(
+    {} as Record<string, number>,
+    (state: Record<string, number>, op: { key: string; seats: number }) => ({ ...state, [op.key]: op.seats }),
+  );
   /* 🪑 THE NAME EACH TABLE SHOWS (owner R6, seat plan § 4.3) — read live from who sits there through the ONE reader,
      `tableDisplayNames` (lib/table-auto-name.ts), so it follows every seat, unseat, move and auto arrange at once. */
   const nameInputs = useMemo(
@@ -1158,6 +1166,11 @@ export function SeatingEditor({
   const pinchRef = useRef<{ dist: number; zoom: number; wx: number; wy: number } | null>(null);
   const [detail, setDetail] = useState(true);
   const detailRef = useRef(true);
+  /* 🔍 Is the view at a zoom limit? Kept like `detail`: `applyView` (every zoom — a press, a pinch, the wheel, Fit) sets
+     it only when it CHANGES, so the pill's + and − go grey at the limit and wake again the moment the view leaves it,
+     with no render per frame. Never read off `zoomRef` at render: `applyView` writes the DOM and does not re-render. */
+  const [zoomLimit, setZoomLimit] = useState<{ closest: boolean; farthest: boolean }>({ closest: false, farthest: false });
+  const zoomLimitRef = useRef({ closest: false, farthest: false });
   /* 🪑 The table's real shape and its chairs are drawn from `CHAIRS_AT` (a chair at least `CHAIR_MIN_PX` on screen),
      the names only from `DETAIL_AT` — two flips, each changing rarely. */
   const [chairsOn, setChairsOn] = useState(true);
@@ -3173,6 +3186,7 @@ export function SeatingEditor({
     if (opts.newcomers?.length) fd.set('seat_guest_ids', JSON.stringify(opts.newcomers));
     const name = u.label;
     startTransition(async () => {
+      applyUnitSeatsOpt({ key: u.key, seats: total });
       const res = await runGated(() => updateTableType(fd));
       if (!res) return;
       if (saidLocked(res)) return;
@@ -3258,17 +3272,20 @@ export function SeatingEditor({
     const kind = unitKindOf(u.members);
     const floor = kind === 'serpentine' ? 1 : u.members.length;
     const full = seated >= u.capacity;
+    // The count pressed and still saving (`unitSeatsOpt`): shown at once, both signs wait until the save answers.
+    const saving = unitSeatsOpt[u.key];
+    const busy = saving !== undefined;
     return (
       <Counter
         label="Seats at this table"
         data="seats"
-        value={u.capacity}
+        value={busy ? saving : u.capacity}
         onLess={() => resizeUnit(u, u.capacity - 1)}
         onMore={() => resizeUnit(u, u.capacity + 1)}
-        lessDisabled={!canEdit || full || u.capacity <= floor}
-        moreDisabled={!canEdit}
-        lessLabel={full ? 'Every chair is taken' : u.capacity <= floor ? 'Every table in a set keeps a seat' : 'One seat less'}
-        moreLabel="One seat more"
+        lessDisabled={!canEdit || busy || full || u.capacity <= floor}
+        moreDisabled={!canEdit || busy}
+        lessLabel={busy ? 'Saving the seats…' : full ? 'Every chair is taken' : u.capacity <= floor ? 'Every table in a set keeps a seat' : 'One seat less'}
+        moreLabel={busy ? 'Saving the seats…' : 'One seat more'}
       />
     );
   };
@@ -3838,8 +3855,12 @@ export function SeatingEditor({
       return openTablePeople(tap.id);
     }
     if (!stepLets(tap.kind === 'table' ? 'table' : 'part')) return;
+    /* ✋ A PART'S TAP TAKES THE LOCK TOO (live fault 4 Dec, DEAD_TAP "Stage — tap to select, drag to move"): only a table's
+       first touch asked for the lock, so the Stage, the entrance, a booth or a sign tapped before editing did NOTHING —
+       no lock, no word. Ruling (3), "first touch takes the lock", is for any press on the plan: the same `touchTakes`.
+       (A supplier spot in 2D is tapped to look at — its name said above — so it alone does not start editing.) */
     if (!canEdit) {
-      if (tap.kind === 'table') touchTakes();
+      if (!(roomOnly && tap.kind === 'booth')) touchTakes();
       return;
     }
     if (tap.kind === 'table') {
@@ -3988,6 +4009,9 @@ export function SeatingEditor({
       ? Math.max(0.72, Math.min(zoomMaxRef.current * 0.85, NAME_READABLE_PX / (SEAT_NAME_PX * roundScale)))
       : 0.72; // chairs appear at/above this zoom; pucks below
   const clampZoom = (z: number) => Math.max(ZOOM_MIN, Math.min(zoomMaxRef.current, z));
+  const ZOOM_EPS = 1e-3;
+  const zoomAtClosest = zoomLimit.closest;
+  const zoomAtFarthest = zoomLimit.farthest;
 
   // Apply the world transform straight to the DOM (no per-frame re-render);
   // only flip `detail` state when crossing the level-of-detail threshold.
@@ -4000,6 +4024,12 @@ export function SeatingEditor({
       worldRef.current.style.setProperty('--seat-zoom', String(z));
     }
     viewMemoRef.current[viewKeyRef.current] = { z, p, auto: autoViewRef.current };
+    const closest = z >= zoomMaxRef.current - ZOOM_EPS;
+    const farthest = z <= ZOOM_MIN + ZOOM_EPS;
+    if (closest !== zoomLimitRef.current.closest || farthest !== zoomLimitRef.current.farthest) {
+      zoomLimitRef.current = { closest, farthest };
+      setZoomLimit({ closest, farthest });
+    }
     const nd = z >= DETAIL_AT;
     if (nd !== detailRef.current) {
       detailRef.current = nd;
@@ -9762,7 +9792,7 @@ export function SeatingEditor({
               }}
               right={[
                 /* 🔍 2D: fit · − · + is a pill here, never a stack on the plan (drawing § 5; `seat-floor-zoom.tsx`). */
-                ...(roomOnly ? [{ node: <SeatZoomPill onFit={fitView} onOut={() => zoomAround(0.8)} onIn={() => zoomAround(1.25)} /> }] : []),
+                ...(roomOnly ? [{ node: <SeatZoomPill onFit={fitView} onOut={() => zoomAround(0.8)} onIn={() => zoomAround(1.25)} atClosest={zoomAtClosest} atFarthest={zoomAtFarthest} /> }] : []),
                 /* 🎚 Guests redesign § 8: the look round (List · 2D floor plan · 3D room), opening upward, before Show. */
                 ...(lens.lookRound ? [lens.lookRound] : []),
                 guestsFilterMenu({
@@ -9862,16 +9892,18 @@ export function SeatingEditor({
       <button
         type="button"
         onClick={() => zoomAround(1.25)}
-        aria-label="Zoom in"
-        className="flex h-11 w-11 items-center justify-center border-t border-ink/10 text-ink/70 hover:bg-ink/5"
+        disabled={zoomAtClosest}
+        aria-label={zoomAtClosest ? 'Zoomed in all the way' : 'Zoom in'}
+        className="flex h-11 w-11 items-center justify-center border-t border-ink/10 text-ink/70 hover:bg-ink/5 disabled:cursor-not-allowed disabled:text-ink/20 disabled:hover:bg-transparent"
       >
         <Plus className="h-4 w-4" />
       </button>
       <button
         type="button"
         onClick={() => zoomAround(0.8)}
-        aria-label="Zoom out"
-        className="flex h-11 w-11 items-center justify-center border-t border-ink/10 text-ink/70 hover:bg-ink/5"
+        disabled={zoomAtFarthest}
+        aria-label={zoomAtFarthest ? 'Zoomed out all the way' : 'Zoom out'}
+        className="flex h-11 w-11 items-center justify-center border-t border-ink/10 text-ink/70 hover:bg-ink/5 disabled:cursor-not-allowed disabled:text-ink/20 disabled:hover:bg-transparent"
       >
         <Minus className="h-4 w-4" />
       </button>

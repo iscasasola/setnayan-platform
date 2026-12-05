@@ -15,6 +15,13 @@ export type EventViewer = {
   isCouple: boolean;
   /** Their accepted delegate grant, or null when they hold none. */
   delegatePermissions: ModeratorPermissions | null;
+  /**
+   * 🚪 A host of this event by the ENTITLEMENT client's rule (`viewerHostsEvent`, lib/event-entitlement-client.ts): a
+   * couple or coordinator member, or an accepted, non-removed seat (any co-host or helper — inside the access window or
+   * not). Read from the same two rows as the fields above, so a page that has the viewer asks nothing more to know it.
+   * Absent where a caller built the viewer by hand (no reads) — treated as "not a host".
+   */
+  hostsEvent?: boolean;
 };
 
 /**

@@ -1,8 +1,8 @@
-import { eventEntitlementClient } from '@/lib/event-entitlement-client.server';
+import { eventEntitlementClient, viewerHostsThisEvent } from '@/lib/event-entitlement-client.server';
 import { ReadRefusedNotice } from '@/app/dashboard/[eventId]/_components/read-refused-notice';
 import Link from 'next/link';
 import { logQueryError } from '@/lib/supabase/error-detect';
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { ExternalLink, UserPlus } from 'lucide-react';
 import { actionButtonClass } from '@/components/action-button-class';
 import { routes } from '@/lib/routes';
@@ -74,6 +74,8 @@ export default async function InvitationAdminPage({ params, searchParams }: Prop
 
   const user = await getCurrentUser();
   if (!user) redirect('/login');
+  // 🚪 A non-host gets the layout's own answer, never a crash (`viewerHostsThisEvent`, lib/event-entitlement-client.server.ts).
+  if (!(await viewerHostsThisEvent(eventId))) notFound();
   const supabase = await createClient();
   // The couple's own words for roles (owner 2026-09-30).
   const roleNames = await loadRoleNames(supabase, eventId, 'InvitationAdminPage.roleNames');

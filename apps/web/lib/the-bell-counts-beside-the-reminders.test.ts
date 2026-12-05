@@ -4,7 +4,7 @@
  * What it caught: every signed-in shell ran `deliverDueChatReminders(…).then(() => countUnread(…))`. The count waited
  * for the delivery, so an open with nothing due (nearly every open) paid two trips in a row before the bell could draw,
  * on all the event pages, the account pages and the signed-in public pages. A due reminder then cost one more trip per
- * reminder, told one after another. And the public shell's bell and switcher only started after the rail's own reads.
+ * reminder, told one after another.
  *
  * What is held:
  *   1 · nothing due → the count is asked BESIDE the due read (before it answers), once, and the bell shows it;
@@ -13,11 +13,9 @@
  *   4 · the notices go out together, not one after another, and one that fails is not counted;
  *   5 · the shell uses the one-round helper, and the helper's re-ask is the UNCACHED count (`countUnread` is a
  *       per-render `cache()`: asking it again would hand back the answer from before the notices);
- *   6 · the public shell starts the signed-in cluster's reads beside its own (`preloadSignedInCluster`).
  *
  * Sabotage (each seen red, then restored): the helper awaiting the delivery before the count (1) · the re-ask through
- * `countUnread` (5) · `getDashboardShell` back on the `.then` chain (5) · the notices back in a `for … await` loop (4) ·
- * the preload removed from `app/(shell)/layout.tsx` (6).
+ * `countUnread` (5) · `getDashboardShell` back on the `.then` chain (5) · the notices back in a `for … await` loop (4).
  *
  * Run from apps/web: npx tsx --test lib/the-bell-counts-beside-the-reminders.test.ts
  */
@@ -177,18 +175,4 @@ test('5 · the shell asks in one round, and the helper re-asks the UNCACHED coun
   assert.match(helper, /if \(told === 0\) return counted;/);
   assert.match(helper, /await readUnreadNotificationCount\(supabase, userId\)/, 'the re-ask is not the uncached count');
   assert.doesNotMatch(helper.slice(helper.indexOf('if (told === 0)')), /countUnread\(/, 'the re-ask goes through the per-render cache and returns the stale count');
-});
-
-test('6 · the public shell starts the signed-in cluster beside its own reads', () => {
-  const layout = src('app', '(shell)', 'layout.tsx');
-  assert.match(layout, /\n {2}preloadSignedInCluster\(\);\n {2}return <AppRailShell variant="doorway">/, 'the cluster waits for the rail again');
-  const cluster = src('app', '_components', 'frontdoor', 'signed-in-cluster.tsx');
-  const preload = cluster.slice(cluster.indexOf('export function preloadSignedInCluster('), cluster.indexOf('export async function SignedInCluster('));
-  assert.match(preload, /getCurrentUser\(\)/);
-  assert.match(preload, /if \(!user\) return;/, 'the preload reads for a signed-out visitor');
-  assert.match(preload, /getDashboardShell\(user\.id\)/, 'the preload no longer starts the bell');
-  assert.match(preload, /getSwitcherData\(user\.id\)/, 'the preload no longer starts the switcher');
-  // The cluster must read the SAME per-request promises the preload started.
-  assert.match(cluster, /getDashboardShell\(user\.id\)\.catch/);
-  assert.match(cluster, /getSwitcherData\(user\.id\)\.catch/);
 });

@@ -1,4 +1,4 @@
-import { eventEntitlementClient } from '@/lib/event-entitlement-client.server';
+import { eventEntitlementClient, viewerHostsThisEvent } from '@/lib/event-entitlement-client.server';
 import { EVENT_CLOCK_COLUMNS } from '@/lib/event-clock';
 import { notFound, redirect } from 'next/navigation';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -34,6 +34,8 @@ export async function generateMetadata({ params }: Props) {
 
 export default async function AddOnDetailPage({ params }: Props) {
   const { eventId, addon } = await params;
+  // 🚪 A non-host gets the layout's own answer, never a crash (`viewerHostsThisEvent`, lib/event-entitlement-client.server.ts).
+  if (!(await viewerHostsThisEvent(eventId))) notFound();
 
   // Owner deep-link (paid-features-auto-show, Tier 3 2026-06-25): a couple who
   // already OWNS this paid service shouldn't land on the marketing/About

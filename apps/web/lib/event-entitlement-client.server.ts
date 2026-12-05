@@ -3,7 +3,7 @@ import { cache } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { getCurrentUser } from '@/lib/auth';
-import { resolveEventEntitlementClient } from '@/lib/event-entitlement-client';
+import { resolveEventEntitlementClient, viewerHostsEvent } from '@/lib/event-entitlement-client';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 
@@ -40,4 +40,19 @@ export const eventEntitlementClient = cache(async (eventId: string): Promise<Sup
     userClient: await createClient(),
     serviceClient: createAdminClient,
   });
+});
+
+/**
+ * 🚪 DOES THE SIGNED-IN VIEWER HOST THIS EVENT? — the SAME rule {@link eventEntitlementClient} refuses by
+ * (`viewerHostsEvent`), over the render's once-per-request membership and seat reads, so asking it costs no new trip.
+ *
+ * A host page asks this BEFORE any entitlement read and answers `false` with `notFound()` — the event layout's own
+ * answer. Next renders the layout and the page side by side, so the layout's gate does not stop the page: without this
+ * a signed-in stranger on an old link reached `eventEntitlementClient`, which THREW (live fault 4 Dec, SERVER_THROWN
+ * "Not a host of event … an entitlement read is refused"). A refused membership read is a "no", as in that rule.
+ */
+export const viewerHostsThisEvent = cache(async (eventId: string): Promise<boolean> => {
+  const user = await getCurrentUser();
+  if (!user) return false;
+  return viewerHostsEvent(await createClient(), user.id, eventId);
 });

@@ -1,9 +1,9 @@
 import { publicEventPath } from '@/lib/public-event-url';
-import { eventEntitlementClient } from '@/lib/event-entitlement-client.server';
+import { eventEntitlementClient, viewerHostsThisEvent } from '@/lib/event-entitlement-client.server';
 import { Badge } from '@/app/_components/badge';
 import { InfoTip } from '@/app/_components/info-tip';
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { ArrowDown, ArrowUp, Check, ExternalLink, Eye, EyeOff, GripVertical, Lock, Pencil, Sparkles, Wand2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { logQueryError } from '@/lib/supabase/error-detect';
@@ -92,6 +92,8 @@ export default async function WidgetsEditorPage({
   const search = await searchParams;
   const user = await getCurrentUser();
   if (!user) redirect('/login');
+  // 🚪 A non-host gets the layout's own answer, never a crash (`viewerHostsThisEvent`, lib/event-entitlement-client.server.ts).
+  if (!(await viewerHostsThisEvent(eventId))) notFound();
 
   const supabase = await createClient();
 
@@ -110,7 +112,9 @@ export default async function WidgetsEditorPage({
   // padlock until it is owned, a diamond after (owner 2026-09-25). A failed
   // read is "not owned": it can only show a padlock, never open a paid door.
   const [ownsPro, storeShell] = await Promise.all([
-    eventCoupleWebsiteProActive(await eventEntitlementClient(eventId), eventId).catch(() => false),
+    eventEntitlementClient(eventId)
+      .then((ent) => eventCoupleWebsiteProActive(ent, eventId))
+      .catch(() => false),
     isStoreShellRequest(),
   ]);
   const proMark = paidMarkState({ owns: ownsPro, storeShell });

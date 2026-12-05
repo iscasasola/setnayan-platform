@@ -53,12 +53,38 @@ function walk(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-export const isClientModule = (src: string): boolean =>
-  /^\s*(?:\/\*[\s\S]*?\*\/\s*|\/\/[^\n]*\n\s*)*['"]use client['"]/.test(src);
+/**
+ * Does the file open with the 'use client' directive (after any whitespace and comments)?
+ *
+ * A linear scan, on purpose. It was the regex `^\s*(?:\/\*[\s\S]*?\*\/\s*|\/\/[^\n]*\n\s*)*['"]use client['"]`,
+ * whose lazy `[\s\S]*?` may stretch past the first `*\/` to ANY later one when the directive is missing, so the
+ * retries grow exponentially with the number of block comments in the file: ~25 s on `lib/hub-draft.ts`, asked again
+ * for each of its importers, which held this file for tens of minutes. Same answer, each character read once.
+ */
+export const isClientModule = (src: string): boolean => {
+  let i = 0;
+  for (;;) {
+    while (i < src.length && /\s/.test(src[i]!)) i += 1;
+    if (src.startsWith('/*', i)) {
+      const end = src.indexOf('*/', i + 2);
+      if (end < 0) return false;
+      i = end + 2;
+    } else if (src.startsWith('//', i)) {
+      const end = src.indexOf('\n', i + 2);
+      if (end < 0) return false;
+      i = end + 1;
+    } else break;
+  }
+  const quote = (c: string | undefined) => c === "'" || c === '"';
+  return quote(src[i]) && src.startsWith('use client', i + 1) && quote(src[i + 11]);
+};
 
 /** Is `name` declared in this module as a plain value rather than a component/function? */
 export function declaresValue(src: string, name: string): boolean {
-  const s = stripComments(src);
+  return declaresValueStripped(stripComments(src), name);
+}
+
+function declaresValueStripped(s: string, name: string): boolean {
   if (new RegExp(`export\\s+(?:let|var)\\s+${name}\\b`).test(s)) return true;
   const m = new RegExp(`export\\s+const\\s+${name}\\s*(?::[^=]+)?=\\s*([\\s\\S]{0,12})`).exec(s);
   if (!m) return false;
@@ -72,6 +98,19 @@ function resolveSpec(from: string, spec: string): string | null {
   return null;
 }
 
+/** Each import target read, checked and comment-stripped ONCE: a popular module is imported by hundreds of files. */
+const TARGETS = new Map<string, { client: boolean; stripped: string }>();
+function readTarget(path: string): { client: boolean; stripped: string } {
+  let t = TARGETS.get(path);
+  if (!t) {
+    const raw = readFileSync(path, 'utf8');
+    const client = isClientModule(raw);
+    t = { client, stripped: client ? stripComments(raw) : '' };
+    TARGETS.set(path, t);
+  }
+  return t;
+}
+
 test('the detector can fire — a string, an object, a template; never a component', () => {
   assert.equal(declaresValue(`'use client';\nexport const themeBootstrapScript = \`(function(){})()\`;`, 'themeBootstrapScript'), true);
   assert.equal(declaresValue(`export const ANCHOR = 'your-desk';`, 'ANCHOR'), true);
@@ -80,6 +119,21 @@ test('the detector can fire — a string, an object, a template; never a compone
   assert.equal(declaresValue(`export function Card() { return null; }`, 'Card'), false);
   assert.equal(isClientModule(`/* x */\n'use client';\nexport const a = 1;`), true);
   assert.equal(isClientModule(`import x from 'y';\nconst s = 'use client';`), false);
+  assert.equal(isClientModule(`// a\n// b\n  /* c */\n"use client";`), true);
+  assert.equal(isClientModule(`/* never closed 'use client'`), false);
+});
+
+test('the directive check stays linear (the old regex backtracked on this shape)', () => {
+  // Block comments, then code, then more block comments, and no directive. The old regex grew ~4× per comment on
+  // this shape: 9 ms at 10 comments each side, ~2.5 s at 15, ~10 s at 16. Sized at 15 so the old regex comes back
+  // RED here instead of hanging the run; the scan answers in well under a millisecond.
+  const each = (tag: string) => Array.from({ length: 15 }, (_, i) => `/* ${tag}${i} */\n`).join('');
+  const src = `${each('c')}export const x = 1;\n${each('d')}`;
+  const t = performance.now();
+  assert.equal(isClientModule(src), false);
+  assert.equal(isClientModule(`${each('c')}'use client';\n${each('d')}`), true);
+  const ms = performance.now() - t;
+  assert.ok(ms < 100, `isClientModule took ${ms.toFixed(0)} ms on 30 comments: it is backtracking again`);
 });
 
 test('no server file imports a plain value from a use-client module', () => {
@@ -94,8 +148,8 @@ test('no server file imports a plain value from a use-client module', () => {
       if (m[1]) continue;
       const target = resolveSpec(file, m[3]!);
       if (!target) continue;
-      const tsrc = readFileSync(target, 'utf8');
-      if (!isClientModule(tsrc)) continue;
+      const t = readTarget(target);
+      if (!t.client) continue;
       resolvedClientImports += 1;
       const names = m[2]!
         .split(',')
@@ -103,7 +157,7 @@ test('no server file imports a plain value from a use-client module', () => {
         .filter((n) => n && !n.startsWith('type '))
         .map((n) => n.split(/\s+as\s+/)[0]!.trim());
       for (const name of names) {
-        if (!declaresValue(tsrc, name)) continue;
+        if (!declaresValueStripped(t.stripped, name)) continue;
         const key = `${relative(WEB, file)} ← ${name}`;
         if (EXEMPT[key]) continue;
         offenders.push(`${key}  (declared as a value in ${relative(WEB, target)}, a 'use client' module)`);

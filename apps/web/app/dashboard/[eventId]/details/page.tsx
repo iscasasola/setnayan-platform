@@ -198,6 +198,8 @@ export default async function EventDetailsPage({
     resolveBudgetVisibility(supabase, eventId, user.id),
     mayPutAwayEvent(supabase, eventId, user.id),
   ]);
+  // 🚪 A non-host gets the layout's own answer, never a crash — the entitlement client's own host rule (`viewer.hostsEvent`).
+  if (!viewer.hostsEvent) notFound();
   /*
     ⚙ THE COUPLE'S EVENT DETAILS IS HOME'S ⚙ EVENT SETTINGS NOW (owner 2026-10-30, verbatim: *"no. that shoud be
     inside home settings"* → *"move them all in the event settings"* → *"it was already supposed to be gone because the
@@ -289,7 +291,7 @@ export default async function EventDetailsPage({
           ),
       moneyHidden || !budgetTruth ? Promise.resolve(null) : settle(resolveEventMoney(supabase, eventId)),
       moneyHidden || budgetTruth ? Promise.resolve(null) : settle(fetchBudgetSnapshot(supabase, eventId)),
-      settle(eventHubOwnership(await eventEntitlementClient(eventId), eventId)),
+      settle(eventEntitlementClient(eventId).then((ent) => eventHubOwnership(ent, eventId))),
       readEventPoolStatus(admin, eventId),
       /* 💾 The Event Hub draft — what the couple changed and has not applied.
          A draft that cannot be read shows the live values (no "waiting" marks). */

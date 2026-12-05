@@ -23,6 +23,8 @@ export function GuestSeatMap({
   look?: 'plain' | 'theme';
   faint?: boolean;
   booths?: readonly Lab3DBooth[];
+  /** 🧊 The room in its real shape (`WayfindingMap`'s `room`), for the map the 3D room grows out of. */
+  room?: { w: number; d: number; stage: { xPct: number; yPct: number; wPct: number; hPct: number } };
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const booth = open ? booths.find((b) => b.id === open) ?? null : null;

@@ -74,7 +74,7 @@ test('1 · the zoom is a pill in the thumb row: search · zoom · Show and sort,
 
   // The editor: on Guests › Seats › 2D the pill is FIRST in `right` (before Show and sort), on the plan's own handlers.
   const right = ed.slice(ed.indexOf('right={['), ed.indexOf('guestsFilterMenu({', ed.indexOf('right={[')));
-  assert.match(right, /\.\.\.\(roomOnly \? \[\{ node: <SeatZoomPill onFit=\{fitView\} onOut=\{\(\) => zoomAround\(0\.8\)\} onIn=\{\(\) => zoomAround\(1\.25\)\} \/> \}\] : \[\]\),/, 'the pill is not first in the row, or zooms its own way');
+  assert.match(right, /\.\.\.\(roomOnly \? \[\{ node: <SeatZoomPill onFit=\{fitView\} onOut=\{\(\) => zoomAround\(0\.8\)\} onIn=\{\(\) => zoomAround\(1\.25\)\} atClosest=\{zoomAtClosest\} atFarthest=\{zoomAtFarthest\} \/> \}\] : \[\]\),/, 'the pill is not first in the row, or zooms its own way (or no longer greys at its limits — a-press-on-the-plan-answers.test.ts)');
   // Nothing of the zoom stands on Guests' plan; outside Guests the shipped stack stays.
   assert.deepEqual([...ed.matchAll(/\{[^{}]*\bzoomStack\}/g)].map((m) => m[0]), ['{inGuests ? null : zoomStack}'], 'the zoom stack is drawn on Guests’ plan again');
   assert.doesNotMatch(ed.slice(ed.indexOf('const zoomStack = ('), ed.indexOf('const studioPeople =')), /inGuests|--sn-thumb-room/, 'the stack still has a place on Guests’ plan');

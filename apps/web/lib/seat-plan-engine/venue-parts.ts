@@ -477,14 +477,14 @@ export function hallSectionsOf(raw: unknown): HallSections {
 export function sectionBounds(s: HallSections): Array<{ name: string; x0: number; x1: number }> {
   if (s.dividers.length === 0) return [];
   const xs = [0, ...s.dividers.map((d) => d.at), 100];
-  return s.names.map((name, i) => ({ name, x0: xs[i], x1: xs[i + 1] }));
+  return s.names.map((name, i) => ({ name, x0: xs[i] ?? 0, x1: xs[i + 1] ?? 100 }));
 }
 
 /** The section a point stands in (percent across the hall), or null for a hall with no sections. */
 export function sectionAt(s: HallSections, xPct: number): string | null {
   const b = sectionBounds(s);
   if (b.length === 0) return null;
-  return (b.find((q) => xPct >= q.x0 && xPct < q.x1) ?? b[b.length - 1]).name;
+  return (b.find((q) => xPct >= q.x0 && xPct < q.x1) ?? b[b.length - 1])?.name ?? null;
 }
 
 /** Move a divider by metres; null when a section would be narrower than `SECTION_MIN_M`. */
@@ -492,9 +492,9 @@ export function moveDivider(s: HallSections, dividerId: string, deltaM: number, 
   const i = s.dividers.findIndex((d) => d.id === dividerId);
   if (i < 0 || hallWidthM <= 0) return null;
   const minPct = (SECTION_MIN_M / hallWidthM) * 100;
-  const lo = (i > 0 ? s.dividers[i - 1].at : 0) + minPct;
-  const hi = (i < s.dividers.length - 1 ? s.dividers[i + 1].at : 100) - minPct;
-  const at = Math.round((s.dividers[i].at + (deltaM / hallWidthM) * 100) * 10) / 10;
+  const lo = (s.dividers[i - 1]?.at ?? 0) + minPct;
+  const hi = (s.dividers[i + 1]?.at ?? 100) - minPct;
+  const at = Math.round(((s.dividers[i]?.at ?? 0) + (deltaM / hallWidthM) * 100) * 10) / 10;
   if (at < lo - 0.01 || at > hi + 0.01) return null;
   return { ...s, dividers: s.dividers.map((d, k) => (k === i ? { ...d, at } : d)) };
 }
@@ -505,10 +505,11 @@ export function addDivider(s: HallSections, newId: string, hallWidthM: number): 
   const bounds = s.dividers.length === 0 ? [{ name: 'Section 1', x0: 0, x1: 100 }] : sectionBounds(s);
   let wi = 0;
   bounds.forEach((b, i) => {
-    if (b.x1 - b.x0 > bounds[wi].x1 - bounds[wi].x0) wi = i;
+    const w = bounds[wi];
+    if (w && b.x1 - b.x0 > w.x1 - w.x0) wi = i;
   });
   const widest = bounds[wi];
-  if (((widest.x1 - widest.x0) / 100) * hallWidthM < SECTION_MIN_M * 2) return null;
+  if (!widest || ((widest.x1 - widest.x0) / 100) * hallWidthM < SECTION_MIN_M * 2) return null;
   const mid = (widest.x0 + widest.x1) / 2;
   const at = Math.round(((halfM((mid / 100) * hallWidthM) / hallWidthM) * 100) * 10) / 10;
   const dividers = [...s.dividers, { id: newId, at, open: true }].sort((a, b) => a.at - b.at);
@@ -728,14 +729,14 @@ export function venuePartsChanged(base: VenuePartsState, now: VenuePartsState): 
   const a = venuePartsPostFields(base);
   const b = venuePartsPostFields(now);
   const out: Record<string, string> = {};
-  for (const k of Object.keys(b)) if (a[k] !== b[k]) out[k] = b[k];
+  for (const [k, v] of Object.entries(b)) if (a[k] !== v) out[k] = v;
   // The raise travels as a pair.
   if ('dance_raised' in out || 'dance_height_m' in out) {
-    out.dance_raised = b.dance_raised;
-    out.dance_height_m = b.dance_height_m;
+    out.dance_raised = b.dance_raised ?? 'false';
+    out.dance_height_m = b.dance_height_m ?? '';
   }
   // A tunnel's door rides with it: changed doors re-send the tunnels so a dropped door drops its tunnel.
-  if ('doors' in out) out.tunnels = b.tunnels;
+  if ('doors' in out) out.tunnels = b.tunnels ?? '[]';
   return out;
 }
 

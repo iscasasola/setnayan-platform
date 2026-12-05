@@ -98,7 +98,7 @@ test('a saved list wins, even an empty one (every door removed)', () => {
   assert.deepEqual(floorDoorsOf({ ...LEGACY, doors: [] }), []);
   const saved = floorDoorsOf({ ...LEGACY, doors: [{ id: 'dr6', kind: 'main', room: 'second', wall: 'bottom', at: 30, width_m: 2 }] });
   assert.equal(saved.length, 1);
-  assert.equal(saved[0].room, 'second');
+  assert.equal(saved[0]!.room, 'second');
 });
 
 test('no door, no Service door: the plan reads no doors', () => {
@@ -157,11 +157,11 @@ test("today's Walk-through carries over as a tunnel of the same depth on the sam
   const legacy = { ...LEGACY, entrance_kind: 'tunnel' as const, entrance_depth_m: 4.5 };
   const tunnels = floorTunnelsOf(legacy);
   assert.equal(tunnels.length, 1);
-  assert.equal(tunnels[0].doorId, floorDoorsOf(legacy)[0].id);
-  assert.equal(tunnels[0].lengthM, 4.5);
-  assert.equal(tunnels[0].side, 'in');
+  assert.equal(tunnels[0]!.doorId, floorDoorsOf(legacy)[0]!.id);
+  assert.equal(tunnels[0]!.lengthM, 4.5);
+  assert.equal(tunnels[0]!.side, 'in');
   // A 1.5 m walk-through stays 1.5 m (drawn as it was), even under the new tunnel's 2 m floor.
-  assert.equal(floorTunnelsOf({ ...legacy, entrance_depth_m: 1.5 })[0].lengthM, 1.5);
+  assert.equal(floorTunnelsOf({ ...legacy, entrance_depth_m: 1.5 })[0]!.lengthM, 1.5);
   assert.deepEqual(floorTunnelsOf(LEGACY), [], 'a plain door has no tunnel');
   assert.deepEqual(floorTunnelsOf({ ...legacy, tunnels: [] }), [], 'a saved list wins');
 });
@@ -230,7 +230,7 @@ test('a section is at least 2 m wide; removing a divider joins two sections', ()
   let s = hallSectionsOf(null);
   s = addDivider(s, 'a', 54)!;
   assert.deepEqual(s.names, ['Section 1', 'Section 2']);
-  assert.equal(s.dividers[0].at, 50);
+  assert.equal(s.dividers[0]!.at, 50);
   s = addDivider(s, 'b', 54)!;
   assert.equal(s.dividers.length, 2);
   // 4 m hall → one divider at 2 m, then nothing is wide enough to split.
@@ -254,8 +254,8 @@ test('standing tables are never seats: they are not tables of the plan, only flo
   assert.equal(plan.tables.length, 0);
   const obstacles = venuePartObstaclesM(rooms, { doors: [], tunnels: [], standing });
   assert.deepEqual(obstacles.map((o) => o.kind), ['standing', 'standing']);
-  assert.equal(obstacles[0].shape.kind, 'circle');
-  assert.equal((obstacles[0].shape as { r: number }).r, 0.4, 'round, 0.8 m across');
+  assert.equal(obstacles[0]!.shape.kind, 'circle');
+  assert.equal((obstacles[0]!.shape as { r: number }).r, 0.4, 'round, 0.8 m across');
 });
 
 test('the truss never blocks: tables stand under it', () => {
@@ -263,9 +263,9 @@ test('the truss never blocks: tables stand under it', () => {
   assert.equal(blocksTables('standing'), true);
   assert.equal(blocksTables('tunnel'), true);
   const trusses = trussesOf([{ id: 'tr', x: 50, y: 50, width_m: 19, length_m: 13, from: 'stylist' }]);
-  assert.equal(trusses[0].from, 'stylist');
-  assert.equal(trussesOf([{ x: 50, y: 50 }])[0].from, 'standard', 'standard size until the stylist sends theirs');
-  assert.deepEqual([trussesOf([{}])[0].widthM, trussesOf([{}])[0].lengthM], [6, 6]);
+  assert.equal(trusses[0]!.from, 'stylist');
+  assert.equal(trussesOf([{ x: 50, y: 50 }])[0]!.from, 'standard', 'standard size until the stylist sends theirs');
+  assert.deepEqual([trussesOf([{}])[0]!.widthM, trussesOf([{}])[0]!.lengthM], [6, 6]);
   const obstacles = venuePartObstaclesM(rooms, { doors: [door({ id: 'm' })], tunnels: [], standing: [], trusses });
   assert.ok(obstacles.every((o) => o.kind !== 'truss'));
   assert.deepEqual(obstacles.map((o) => o.kind), ['door_front'], 'the floor in front of a Main door stays clear');
@@ -317,7 +317,7 @@ test('the no-table zones Auto arrange and the drop check share: standing tables,
   };
   const zones = venuePartZonesPct(fp);
   assert.deepEqual(zones.map((z) => z.id), ['standing-s1', 'tunnel-tunnel-entrance', 'door_front-entrance']);
-  const s1 = zones[0];
+  const s1 = zones[0]!;
   assert.ok(Math.abs(s1.x - 25) < 1e-9 && Math.abs(s1.y - 50) < 1e-9);
   assert.ok(Math.abs(s1.w - (0.8 / 54) * 100) < 1e-9);
 });
@@ -345,5 +345,5 @@ test('a 1.5 m Walk-through keeps its depth through a save', () => {
   const fp = { ...CALE_ICE, ...LEGACY, entrance_kind: 'tunnel', entrance_depth_m: 1.5 };
   const st = venuePartsStateOf(fp);
   const saved = venuePartsFrom((k) => venuePartsPostFields(st)[k]);
-  assert.equal((saved.tunnels as Array<{ length_m: number }>)[0].length_m, 1.5);
+  assert.equal((saved.tunnels as Array<{ length_m: number }>)[0]!.length_m, 1.5);
 });

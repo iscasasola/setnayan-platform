@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { recordSignupSource } from '@/lib/signup-source.server';
+import { reportToMeta } from '@/lib/meta-conversions.server';
 import { safeNext } from '@/lib/auth';
 import { signInDestination } from '@/lib/sign-in-landing';
 import { stampLastLogin } from '@/lib/login-activity';
@@ -148,6 +149,7 @@ export async function GET(request: NextRequest) {
       // by an established one must never be stamped with this browser's cookie.
       if (isBrandNewAccount({ createdAt: data.user?.created_at, now: Date.now() })) {
         await recordSignupSource(userId);
+        await reportToMeta('account_made', { userId, email: data.user?.email });
       }
 
       // OAuth vendor signup: signInWithOAuth can't seed the account_type metadata

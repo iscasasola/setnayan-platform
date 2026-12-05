@@ -244,7 +244,7 @@ import { SeatCheckSheet } from './seat-check';
 import { EASE_SETTLE, SHEEN_MS } from '@/lib/motion-table';
 import { formatCount } from '@/lib/format-number';
 import { planTableBadges } from '@/lib/plan-table-badges';
-import { hostNameClash, renameWrites, tableDisplayNames, withDisplayNames } from '@/lib/table-auto-name';
+import { hostNameClash, isDefaultTableLabel, renameWrites, tableDisplayNames, withDisplayNames } from '@/lib/table-auto-name';
 import { TableNameSheet } from './table-name-row';
 import { guestsViewHref } from '@/lib/guests-views';
 import {
@@ -342,6 +342,9 @@ function isSeatingLockLost(err: unknown): boolean {
 
 /** 📵 What the plan's notice strip says when a press's request never answered or was refused. */
 const SEAT_PLAN_NOT_SAVED = 'Couldn’t save that — please try again.';
+/** ⚡ A table drawn before its save answers (walk fault 7): its id until the saved row replaces it. Never sent to a write. */
+const PENDING_TABLE = 'saving:';
+const isPendingTable = (id: string) => id.startsWith(PENDING_TABLE);
 /** 🪑 D · a preview or an Accept that did not go through (seat plan § 4.6): nothing changed, and it says so. */
 const ARRANGE_FAILED_WORDS = 'Couldn’t make a plan. Nothing changed.';
 /** 🪪 Show ⇅ › On the cards — the keys its two choices wear in the menu, and where this device remembers the pick. */
@@ -716,9 +719,11 @@ export function SeatingEditor({
     tablesBase,
     (
       state: EventTableRow[],
-      op: { type: 'delete'; id: string } | { type: 'chair'; id: string; seat: number; removed: boolean } | { type: 'kind'; id: string; kind: TableKind } | { type: 'capacity'; id: string; capacity: number },
+      op: { type: 'delete'; id: string } | { type: 'chair'; id: string; seat: number; removed: boolean } | { type: 'kind'; id: string; kind: TableKind } | { type: 'capacity'; id: string; capacity: number } | { type: 'add'; row: EventTableRow },
     ) =>
-      op.type === 'delete'
+      op.type === 'add'
+        ? [...state, op.row]
+        : op.type === 'delete'
         ? state.filter((t) => t.table_id !== op.id)
         : op.type === 'capacity'
           ? state.map((t) => (t.table_id === op.id ? { ...t, capacity: op.capacity, removed_seats: [] } : t))
@@ -1121,7 +1126,9 @@ export function SeatingEditor({
   };
   /* 🔔 The floor's own one-line results — "Table 2 added beside Table 1 · Undo", "8 guests seated at 2 tables · Undo"
      (owner 2026-11-20: one line with Undo, clear of the zoom). In Guests it is the thumb row's toast (`seatToast`). */
-  const [floorNote, setFloorNote] = useState<{ text: string; undo: (() => void) | null } | null>(null);
+  /** `named`: the line names a table by its id, read at render (`nameOf`) — a new "Table 2" that the seater fills with
+   *  the Barkada is "Barkada added", the name every other surface shows (walk small fault, 5 Dec 2026). */
+  const [floorNote, setFloorNote] = useState<{ text: string; undo: (() => void) | null; named?: { tableId: string; beside: string | null } } | null>(null);
   /** ＋ The Add box is open (Guests): shape and seats one row above it, the floor showing where the table lands. */
   const [addingTable, setAddingTable] = useState(false);
   const [addDraft, setAddDraft] = useState<{ type: TableType; capacity: number }>({ type: DEFAULT_TABLE_TYPE, capacity: 10 });
@@ -3675,6 +3682,29 @@ export function SeatingEditor({
     const before = moved.flatMap((m) => (positions[m.id] ? [{ id: m.id, ...positions[m.id]! }] : []));
     const beside = slot?.beside ? shownNames.get(slot.beside) ?? null : null;
     startTransition(async () => {
+      /* ⚡ THE NEW TABLE IS DRAWN AT ONCE (walk fault 7, 5 Dec 2026): it took ~4 s to appear (the toast said "added",
+         the room was empty, "Saving…"). It stands where it will land from the press, untouchable until saved; the
+         saved row replaces it when the save answers, and a failed save takes it away with the "not saved" notice. */
+      if (!floorWrites && at) {
+        applyTableOpt({
+          type: 'add',
+          row: {
+            table_id: `${PENDING_TABLE}${Date.now()}`,
+            public_id: '',
+            event_id: eventId,
+            table_label: d.label,
+            label_is_auto: isDefaultTableLabel(d.label),
+            table_type: d.type,
+            capacity: d.capacity,
+            sort_order: Number.MAX_SAFE_INTEGER,
+            x_pos: at.x,
+            y_pos: at.y,
+            removed_seats: [],
+            table_kind: isVenue ? 'regular' : d.kind,
+            is_vip: !isVenue && d.kind === 'vip',
+          },
+        });
+      }
       const made = await runGated(() => (floorWrites?.createTable ?? createTable)(fd));
       if (!made) return; // not saved: the box stays open with what was typed, and the notice says so
       // The row re-centres: only tables still on the grid shift (the core never lists a hand-placed one).
@@ -3684,6 +3714,7 @@ export function SeatingEditor({
       const newId = made.tableId;
       setFloorNote({
         text: beside ? `${d.label} added beside ${beside}` : `${d.label} added`,
+        named: newId ? { tableId: newId, beside } : undefined,
         undo: newId
           ? () => {
               setFloorNote(null);
@@ -6147,9 +6178,12 @@ export function SeatingEditor({
     (!q || g.name.toLowerCase().includes(q)) && (!onlyUnseated || !g.seated_table_id);
 
   const individuals = guests.filter((g) => !g.group_id && memberVisible(g));
+  // 🪑 Keyed on the shown names too (walk small fault, 5 Dec 2026): a seat move renames a table ("Table 2" → "Barkada")
+  // without changing `tables`, and this map kept the old name while the card read the new one.
   const tableLabelById = useMemo(
     () => new Map(tables.map((t) => [t.table_id, nameOf(t)])),
-    [tables],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- nameOf reads shownNames
+    [tables, shownNames],
   );
 
   // The link_group_id of the table currently being dragged (null when none /
@@ -9586,7 +9620,15 @@ export function SeatingEditor({
     : stepNote
     ? { text: stepNote.text, onUndo: () => goStepOrView(stepNote.go), actionLabel: stepNote.button, onDismiss: () => setStepNote(null) }
     : floorNote
-    ? { text: floorNote.text, onUndo: floorNote.undo, onDismiss: () => setFloorNote(null) }
+    ? {
+        text: (() => {
+          const n = floorNote.named;
+          const name = n ? shownNames.get(n.tableId) : undefined;
+          return n && name ? (n.beside ? `${name} added beside ${n.beside}` : `${name} added`) : floorNote.text;
+        })(),
+        onUndo: floorNote.undo,
+        onDismiss: () => setFloorNote(null),
+      }
     : inGuests && notice
     ? { text: notice, onUndo: null, bad: notice === refusedNotice, onDismiss: () => setNotice(null) }
     : autoRun
@@ -11077,11 +11119,14 @@ export function SeatingEditor({
                 const slot = gridSlotFor(addDraft.type, addDraft.capacity);
                 if (!slot) return null;
                 const box = seatingBoxPct({ table_type: addDraft.type, capacity: addDraft.capacity }, roomM);
+                /* 🪑 The ghost is the CHOSEN shape (walk fault 6, 5 Dec 2026): a Long banquet drew a dashed circle. Only a
+                   round table is round; every other shape is its box with the house corner. */
+                const ghostRound = shapeHintFor(addDraft.type) === 'round';
                 return (
                   <div
                     aria-hidden
-                    data-floor-add-ghost=""
-                    className="pointer-events-none absolute z-[18] flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-dashed border-terracotta bg-terracotta/[0.06]"
+                    data-floor-add-ghost={ghostRound ? 'round' : 'box'}
+                    className={`pointer-events-none absolute z-[18] flex -translate-x-1/2 -translate-y-1/2 items-center justify-center ${ghostRound ? 'rounded-full' : 'rounded-md'} border-2 border-dashed border-terracotta bg-terracotta/[0.06]`}
                     style={{ left: `${slot.x}%`, top: `${slot.y}%`, width: `${box.w}%`, height: `${box.h}%` }}
                   />
                 );
@@ -11217,10 +11262,11 @@ export function SeatingEditor({
                 /* ✋ A face dragged from the tray lands here (`seat-face-tray.tsx` reads `data-plan-table`, and rings the table
                    it is over by setting `data-plan-drop-over` straight on the DOM). */
                 data-plan-table={t.table_id}
+                data-plan-table-saving={isPendingTable(t.table_id) ? '' : undefined}
                 // Bounce when this table becomes the selected one (tap → popup).
                 // `.sn-bounce` animates the standalone `scale` property, which
                 // composes with the inline translate/scale transform below.
-                className={`absolute rounded-full data-[plan-drop-over]:outline data-[plan-drop-over]:outline-[3px] data-[plan-drop-over]:outline-offset-2 data-[plan-drop-over]:outline-terracotta${highlighted ? ' sn-bounce' : ''}`}
+                className={`absolute rounded-full ${isPendingTable(t.table_id) ? 'pointer-events-none opacity-70 ' : ''}data-[plan-drop-over]:outline data-[plan-drop-over]:outline-[3px] data-[plan-drop-over]:outline-offset-2 data-[plan-drop-over]:outline-terracotta${highlighted ? ' sn-bounce' : ''}`}
                 style={{
                   left: `${pos.x}%`,
                   top: `${pos.y}%`,

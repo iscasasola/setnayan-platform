@@ -39,3 +39,23 @@ test('5 · the seat count is the live tables: a deleted table leaves it at once 
 test('small · the Room step says the size once: "12 × 18 m room · 1 part", never "12 × 18 m room · 12 × 18 m"', () => {
   assert.match(ED, /roomName\.endsWith\(' m room'\) \? roomName : `\$\{roomName\} · /);
 });
+
+test('6 · the Add box ghost draws the chosen shape: only a Round is round', () => {
+  assert.match(ED, /const ghostRound = shapeHintFor\(addDraft\.type\) === 'round';/);
+  assert.match(ED, /\$\{ghostRound \? 'rounded-full' : 'rounded-md'\} border-2 border-dashed/);
+});
+
+test('7 · a new table is drawn at the press (optimistic), untouchable until saved, gone again if the save fails', () => {
+  assert.match(ED, /op\.type === 'add'\s*\?\s*\[\.\.\.state, op\.row\]/);
+  const add = ED.slice(ED.indexOf('const commitAddTable'), ED.indexOf('const commitAddTable') + 2500);
+  // drawn BEFORE the write is awaited, inside the same transition (a failure ends it and the row goes)
+  assert.ok(add.indexOf("applyTableOpt({") < add.indexOf('await runGated(() => (floorWrites?.createTable ?? createTable)(fd))'));
+  assert.match(add, /table_id: `\$\{PENDING_TABLE\}/);
+  assert.match(ED, /isPendingTable\(t\.table_id\) \? 'pointer-events-none/);
+});
+
+test('small · one name: the "added" toast and the People sheet read nameOf, live', () => {
+  assert.match(ED, /named: newId \? \{ tableId: newId, beside \} : undefined/);
+  assert.match(ED, /const name = n \? shownNames\.get\(n\.tableId\) : undefined;/);
+  assert.match(ED, /new Map\(tables\.map\(\(t\) => \[t\.table_id, nameOf\(t\)\]\)\),[\s\S]{0,160}\[tables, shownNames\]/);
+});

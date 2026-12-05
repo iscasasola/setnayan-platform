@@ -2009,6 +2009,7 @@ export function SeatingEditor({
         dance_y: dance.y,
         dance_w: dance.w,
         dance_h: dance.h,
+        dance_shape: vparts.danceShape,
         cocktail_enabled: cocktail.enabled,
         cocktail_x: cocktail.x,
         cocktail_y: cocktail.y,
@@ -3534,14 +3535,14 @@ export function SeatingEditor({
       out.push(stageZone({ stage_x: stage.x, stage_y: stage.y, stage_w: stage.w, stage_h: stage.h }, rect));
     // The dance floor + cocktail room are no-table zones.
     if (dance.enabled)
-      out.push({ id: 'dance', x: toPx(dance.x, 'w'), y: toPx(dance.y, 'h'), w: toPx(dance.w, 'w'), h: toPx(dance.h, 'h') });
+      out.push({ id: 'dance', x: toPx(dance.x, 'w'), y: toPx(dance.y, 'h'), w: toPx(dance.w, 'w'), h: toPx(dance.h, 'h'), ...(vparts.danceShape === 'round' ? { round: true } : {}) });
     if (cocktail.enabled)
       out.push({ id: 'cocktail', x: toPx(cocktail.x, 'w'), y: toPx(cocktail.y, 'h'), w: toPx(cocktail.w, 'w'), h: toPx(cocktail.h, 'h') });
     // 🏛 Standing tables and tunnels take floor (5 Dec); the truss hangs overhead and never does. Sized room only.
     if (pxPerMeter && !isVenue) {
       for (const z of vpartZonesNow()) {
         if (z.id.startsWith('door_front-')) continue;
-        out.push({ id: z.id, x: toPx(z.x, 'w'), y: toPx(z.y, 'h'), w: toPx(z.w, 'w'), h: toPx(z.h, 'h') });
+        out.push({ id: z.id, x: toPx(z.x, 'w'), y: toPx(z.y, 'h'), w: toPx(z.w, 'w'), h: toPx(z.h, 'h'), ...(z.round ? { round: true } : {}) });
       }
     }
     // Vendor booths are obstacles too — real metre footprint (sized room only).
@@ -3549,7 +3550,9 @@ export function SeatingEditor({
       // 📐 Each booth at ITS size (Room step): the stored metres, else `BOOTH_FOOTPRINT_M`.
       booths.forEach((b, i) => {
         const sz = partSizeOf('booth', { w: b.width_m, l: b.length_m });
-        out.push({ id: `booth${i}`, x: toPx(b.x_pos, 'w'), y: toPx(b.y_pos, 'h'), w: sz.w * pxPerMeter, h: sz.l * pxPerMeter });
+        // ⭕ A Round booth is a circle as wide as its footprint (as drawn).
+        if (b.shape === 'round') out.push({ id: `booth${i}`, x: toPx(b.x_pos, 'w'), y: toPx(b.y_pos, 'h'), w: sz.w * pxPerMeter, h: sz.w * pxPerMeter, round: true });
+        else out.push({ id: `booth${i}`, x: toPx(b.x_pos, 'w'), y: toPx(b.y_pos, 'h'), w: sz.w * pxPerMeter, h: sz.l * pxPerMeter });
       });
       // A SIZED sign or speakers is an obstacle too; unsized they stay the small place-anywhere markers they were.
       if (speakers.enabled && floorSizes.speakers.w !== null) {

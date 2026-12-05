@@ -3231,6 +3231,9 @@ export type OracleZone = {
   w: number;
   h: number;
   sweetheartExempt?: boolean;
+  /** ⭕ A round part (a Round dance floor or booth, a standing table — venue parts, 5 Dec 2026): checked as the circle
+   *  inside its box (radius half the shorter side), never the box's corners. */
+  round?: boolean;
 };
 
 // The stage platform expressed as a sweetheart-exempt no-go zone, in the world
@@ -3369,6 +3372,10 @@ function zoneFootprint(z: OracleZone): Footprint {
   const hw = z.w / 2;
   const hh = z.h / 2;
   const c = { x: z.x, y: z.y };
+  if (z.round) {
+    const r = Math.min(hw, hh);
+    return { parts: [{ kind: 'circle', c, r }], bc: { c, r } };
+  }
   return {
     parts: [{ kind: 'obb', c, ax: { x: 1, y: 0 }, ay: { x: 0, y: 1 }, hw, hh }],
     bc: { c, r: Math.hypot(hw, hh) },
@@ -4240,7 +4247,7 @@ export type SolveLayoutInput = {
       Pick<
         FloorPlanRow,
         | 'entrance_kind' | 'entrance_depth_m' | 'entrance_width_m' | 'service_entrance_width_m'
-        | 'venue_width_m' | 'venue_length_m' | 'doors' | 'tunnels' | 'standing_tables'
+        | 'venue_width_m' | 'venue_length_m' | 'doors' | 'tunnels' | 'standing_tables' | 'dance_shape'
       >
     >;
   rect: { width: number; height: number };
@@ -4421,7 +4428,7 @@ export function solveAutoLayout(input: SolveLayoutInput): SolveLayoutResult {
       w: (w / 100) * rect.width,
       h: (h / 100) * rect.height,
     });
-    if (fp.dance_enabled) zones.push(toPxRect(fp.dance_x, fp.dance_y, fp.dance_w, fp.dance_h));
+    if (fp.dance_enabled) zones.push({ ...toPxRect(fp.dance_x, fp.dance_y, fp.dance_w, fp.dance_h), ...(fp.dance_shape === 'round' ? { round: true } : {}) });
     if (fp.cocktail_enabled) zones.push(toPxRect(fp.cocktail_x, fp.cocktail_y, fp.cocktail_w, fp.cocktail_h));
     // The stage is a conditional obstacle (sweetheart-exempt): Auto Arrange keeps
     // its non-sweetheart rows off the platform, but the couple's sweetheart table
@@ -4434,7 +4441,7 @@ export function solveAutoLayout(input: SolveLayoutInput): SolveLayoutResult {
     // Sized room only (like the stage): the free board is place-anywhere.
     if (ppm && fp.venue_width_m && fp.venue_length_m) {
       for (const z of venuePartZonesPct({ ...fp, entrance_kind: fp.entrance_kind ?? 'door', entrance_depth_m: fp.entrance_depth_m ?? 3 })) {
-        zones.push(toPxRect(z.x, z.y, z.w, z.h));
+        zones.push({ ...toPxRect(z.x, z.y, z.w, z.h), ...(z.round ? { round: true } : {}) });
       }
     }
     // Centre aisle: reserved lane, width max(aisle, 1.5 m), stage→back wall.

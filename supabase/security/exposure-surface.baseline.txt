@@ -9,12 +9,12 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 8580
+# facts: 8589
 #   schema    4
 #   rls       0
 #   rlsforce  0
 #   tpriv     682
-#   col       6217
+#   col       6226
 #   policy    1232
 #   view      10
 #   func      435
@@ -1810,6 +1810,7 @@ col	public.event_floor_booths.id	anon=SIU authenticated=SIU
 col	public.event_floor_booths.label	anon=SIU authenticated=SIU
 col	public.event_floor_booths.length_m	anon=SIU authenticated=SIU
 col	public.event_floor_booths.offerings	anon=SIU authenticated=SIU
+col	public.event_floor_booths.shape	anon=SIU authenticated=SIU
 col	public.event_floor_booths.sort_order	anon=SIU authenticated=SIU
 col	public.event_floor_booths.updated_at	anon=SIU authenticated=SIU
 col	public.event_floor_booths.width_m	anon=SIU authenticated=SIU
@@ -1830,9 +1831,13 @@ col	public.event_floor_plan.cocktail_x	anon=- authenticated=SIU
 col	public.event_floor_plan.cocktail_y	anon=- authenticated=SIU
 col	public.event_floor_plan.dance_enabled	anon=- authenticated=SIU
 col	public.event_floor_plan.dance_h	anon=- authenticated=SIU
+col	public.event_floor_plan.dance_height_m	anon=- authenticated=SIU
+col	public.event_floor_plan.dance_raised	anon=- authenticated=SIU
+col	public.event_floor_plan.dance_shape	anon=- authenticated=SIU
 col	public.event_floor_plan.dance_w	anon=- authenticated=SIU
 col	public.event_floor_plan.dance_x	anon=- authenticated=SIU
 col	public.event_floor_plan.dance_y	anon=- authenticated=SIU
+col	public.event_floor_plan.doors	anon=- authenticated=SIU
 col	public.event_floor_plan.entrance_depth_m	anon=- authenticated=SIU
 col	public.event_floor_plan.entrance_enabled	anon=- authenticated=SIU
 col	public.event_floor_plan.entrance_kind	anon=- authenticated=SIU
@@ -1843,6 +1848,7 @@ col	public.event_floor_plan.event_id	anon=- authenticated=SIU
 col	public.event_floor_plan.ghost_booths_dismissed	anon=- authenticated=SIU
 col	public.event_floor_plan.ghost_booths_enabled	anon=- authenticated=SIU
 col	public.event_floor_plan.guest_seat_view	anon=- authenticated=SIU
+col	public.event_floor_plan.hall_sections	anon=- authenticated=SIU
 col	public.event_floor_plan.priority_order	anon=- authenticated=SIU
 col	public.event_floor_plan.published_at	anon=- authenticated=SIU
 col	public.event_floor_plan.role_seating	anon=- authenticated=SIU
@@ -1860,6 +1866,9 @@ col	public.event_floor_plan.stage_h	anon=- authenticated=SIU
 col	public.event_floor_plan.stage_w	anon=- authenticated=SIU
 col	public.event_floor_plan.stage_x	anon=- authenticated=SIU
 col	public.event_floor_plan.stage_y	anon=- authenticated=SIU
+col	public.event_floor_plan.standing_tables	anon=- authenticated=SIU
+col	public.event_floor_plan.trusses	anon=- authenticated=SIU
+col	public.event_floor_plan.tunnels	anon=- authenticated=SIU
 col	public.event_floor_plan.updated_at	anon=- authenticated=SIU
 col	public.event_floor_plan.venue_length_m	anon=- authenticated=SIU
 col	public.event_floor_plan.venue_photo_visibility	anon=- authenticated=SIU

@@ -14,7 +14,7 @@ import {
   doorCentreM,
   doorWidthM,
   sectionBounds,
-  STANDING_TABLE_M,
+  floorPieceOf,
   tunnelRect,
   type VenuePartsState,
   type VenueRooms,
@@ -174,22 +174,25 @@ export function VenuePartsLayer({
         );
       })}
 
-      {/* (3) Standing tables: round, 0.8 m, no chairs — drawn at their size, pressed through a 44 px target. */}
+      {/* (3) Standing tables (round, 0.8 m), coffee tables (1.2 × 0.6 m) and loose chairs (0.5 m) — owner 6 Dec 2026:
+          drawn at their size, pressed through a 44 px target. A chair is a small square with its back drawn thicker. */}
       {parts.standing.map((s) => {
         const on = isSel('standing', s.id);
+        const p = floorPieceOf(s);
         return (
           <div key={s.id} className="contents">
             <span
               aria-hidden
               data-venue-standing=""
-              className={`absolute z-[5] block rounded-full border-2 bg-cream ${on ? 'border-terracotta ring-2 ring-terracotta/30' : 'border-mulberry/60'}`}
-              style={{ left: `${s.x - px(STANDING_TABLE_M) / 2}%`, top: `${s.y - py(STANDING_TABLE_M) / 2}%`, width: `${px(STANDING_TABLE_M)}%`, height: `${py(STANDING_TABLE_M)}%` }}
+              data-floor-piece={p.kind}
+              className={`absolute z-[5] block border-2 bg-cream ${p.shape === 'round' ? 'rounded-full' : p.kind === 'chair' ? 'rounded-sm border-t-4' : 'rounded-sm'} ${on ? 'border-terracotta ring-2 ring-terracotta/30' : 'border-mulberry/60'}`}
+              style={{ left: `${s.x - px(p.w) / 2}%`, top: `${s.y - py(p.l) / 2}%`, width: `${px(p.w)}%`, height: `${py(p.l)}%` }}
             />
             <button
               type="button"
               data-venue-part="standing"
               onPointerDown={onPress({ kind: 'standing', id: s.id })}
-              aria-label="Standing table — tap to edit, drag to move"
+              aria-label={`${p.label} — tap to edit, drag to move`}
               className="absolute z-[5] -translate-x-1/2 -translate-y-1/2 rounded-full"
               style={{ left: `${s.x}%`, top: `${s.y}%`, width: PRESS, height: PRESS }}
             />

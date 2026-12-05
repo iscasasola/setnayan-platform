@@ -111,7 +111,7 @@ export function ChallengeAddSheet({
   const sheet = open ? (
     <Sheet open onClose={() => setOpen(false)} labelledById={headingId} wide>
       <div className="flex flex-col gap-3 px-4 pb-6 pt-3" data-papic-challenge-sheet="">
-        <h2 id={headingId} className="text-sn-2xl font-semibold tracking-tight text-ink">
+        <h2 id={headingId} className="font-serif text-sn-3xl font-medium leading-tight text-ink">
           {heading}
         </h2>
         {replacing ? (

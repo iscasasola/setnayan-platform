@@ -56,6 +56,7 @@ export function WriteChallengeForm({
         placeholder=""
         boxed
         counts
+        countsAt="name"
         maxLength={CHALLENGE_TITLE_MAX}
         fieldName="title"
         onType={setTitle}
@@ -70,6 +71,7 @@ export function WriteChallengeForm({
         long
         boxed
         counts
+        countsAt="name"
         maxLength={CHALLENGE_PROMPT_MAX}
         fieldName="prompt"
         onType={setPrompt}

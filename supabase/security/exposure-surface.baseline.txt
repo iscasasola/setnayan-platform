@@ -9,12 +9,12 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 8588
+# facts: 8589
 #   schema    4
 #   rls       0
 #   rlsforce  0
 #   tpriv     682
-#   col       6225
+#   col       6226
 #   policy    1232
 #   view      10
 #   func      435
@@ -3774,6 +3774,7 @@ col	public.paparazzi_seats.valid_from	anon=SIU authenticated=SIU
 col	public.paparazzi_seats.valid_until	anon=SIU authenticated=SIU
 col	public.papic_challenge_library.capture_kind	anon=- authenticated=S
 col	public.papic_challenge_library.category	anon=- authenticated=S
+col	public.papic_challenge_library.clip_seconds	anon=- authenticated=S
 col	public.papic_challenge_library.event_types	anon=- authenticated=S
 col	public.papic_challenge_library.is_active	anon=- authenticated=S
 col	public.papic_challenge_library.library_id	anon=- authenticated=S

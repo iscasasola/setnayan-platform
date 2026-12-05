@@ -175,7 +175,7 @@ export function MoveShotsForm() {
             attrs={{ 'data-move-shots-field': 'reason' }}
             below={
               <p className="-mt-1 pb-1 font-mono text-sn-xs tabular-nums text-ink/55" data-move-shots-count="">
-                {formatCount(reasonLen)} / {REASON_MIN} min.
+                {formatCount(reasonLen)} / {formatCount(REASON_MIN)} min.
               </p>
             }
           />

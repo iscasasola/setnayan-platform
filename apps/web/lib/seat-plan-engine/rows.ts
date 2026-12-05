@@ -4,7 +4,7 @@
  * own names (`SLOT_GAP_PCT` · `ROW_GAP_PCT` · `TABLE_BAND_PCT`), the same numbers the couple's Auto-arrange uses.
  */
 import type { EventTableRow, FloorPlanRow } from '@/lib/seating';
-import { DEFAULT_ROOM_M, ROW_GAP_PCT, SLOT_GAP_PCT, TABLE_BAND_PCT, TABLE_FOOTPRINT_M, shapeHintFor, tableGeometry } from './geometry';
+import { DEFAULT_ROOM_M, ROW_GAP_PCT, SLOT_GAP_PCT, TABLE_BAND_PCT, M_PER_PX, shapeHintFor, tableGeometry } from './geometry';
 import { planRoomM, type PlanRoom } from './plan';
 
 // ── The grid: even rows facing the stage, centred on the stage line (owner 2026-11-20) ───────────────────────────────
@@ -370,11 +370,10 @@ export function seatingFloorOf(fp: FloorPlanForGrid): SeatingFloor {
 
 type SeatingTableLike = Pick<EventTableRow, 'table_type' | 'capacity'>;
 
-/** A couple table's real footprint, chairs included, as percent of the room — what the floor draws it at. */
+/** A couple table's real footprint, chairs included, as percent of the room — what the floor draws it at (`M_PER_PX`). */
 export function seatingBoxPct(t: SeatingTableLike, roomM: { w: number; d: number }): { w: number; h: number } {
   const g = tableGeometry(shapeHintFor(t.table_type), t.capacity);
-  const wM = TABLE_FOOTPRINT_M[t.table_type];
-  return { w: (wM / roomM.w) * 100, h: (((g.box.h / g.box.w) * wM) / roomM.d) * 100 };
+  return { w: ((g.box.w * M_PER_PX) / roomM.w) * 100, h: ((g.box.h * M_PER_PX) / roomM.d) * 100 };
 }
 
 /** The couple's own table keeps its row to itself, on the stage line. */

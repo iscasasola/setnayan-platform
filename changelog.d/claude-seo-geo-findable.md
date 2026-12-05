@@ -17,3 +17,5 @@ SPEC IMPACT: None.
 SPEC IMPACT (addendum): DECISION_LOG.md row 2026-12-05 "PUBLIC ADDRESS IS CITY ONLY: QUEZON CITY".
 
 **Addendum — Sign in description covers every event.** `/login` and `/forgot-password` meta descriptions said "One account for couples planning their wedding"; now "One account for hosts planning any event". Owner 2026-12-05, "Yes, change it" (the line shows under "Sign in" in Google's sitelinks). The snippet's pardon in `doors-are-designed.test.ts` is removed, so the guard now covers it.
+
+**Addendum — Our Story speaks to every event.** Google showed /our-story as "Setnayan is a Filipino wedding platform". The page, its meta description, keywords and the manifesto (`OurStory.tsx`) now say "event" (house word — never "celebration", which the copy guards block), the story names a walk-in, the candles and "I do" instead of vows only, and the CTA opens `/start` ("Start your event · free") instead of `/onboarding/wedding`. The Google Drive / YouTube explanations Google's OAuth reviewers read are kept. Owner 2026-12-05, "Yes, rewrite it" → "Yes, ship it".

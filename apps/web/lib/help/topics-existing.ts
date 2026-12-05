@@ -747,7 +747,7 @@ export const TOPICS_EXISTING: HelpTopic[] = [
         slug: 'photo-wall',
         title: 'How do I share photos with the couple?',
         appBody: HELP_NOT_IN_THE_APP,
-        body: 'On the day, tap Camera on your invitation and be a candid camera for the couple — your shots go to their Memories.\nCan I add photos already on my phone? Yes, if the couple allows it: tap your shots beside the shutter, then Add from your phone. Some couples check those before they show.',
+        body: 'On the day, tap Camera on your invitation and be a candid camera for the couple — your shots go to their Memories.\nCan I add photos already on my phone? Yes — you can share photos from your camera roll if the couple allows it: tap your shots beside the shutter, then Add from your phone. Some couples check those before they show.',
       },
     ],
   },

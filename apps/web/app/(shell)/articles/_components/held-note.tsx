@@ -52,16 +52,14 @@ export function HeldNote({
           return setError(/duplicate|unique/i.test(nameError.message) ? 'That name is taken. Try another.' : 'We couldn’t save your name. Please try again.');
         }
       }
-      const key = table === 'creator_chapters' ? 'chapter_id' : 'reply_id';
-      const { data, error: flipError } = await supabase
-        .from(table)
-        .update({ is_anonymous: false })
-        .eq(key, id)
-        .select('is_anonymous, held_at')
-        .maybeSingle();
+      const { data, error: flipError } =
+        table === 'creator_chapters'
+          ? await supabase.from('creator_chapters').update({ is_anonymous: false }).eq('chapter_id', id).select('is_anonymous, held_at').maybeSingle()
+          : await supabase.from('creator_chapter_replies').update({ is_anonymous: false }).eq('reply_id', id).select('is_anonymous, held_at').maybeSingle();
       if (flipError || !data || data.is_anonymous || data.held_at) {
         return setError('That didn’t change. Please try again.');
       }
+      // one-render: keep (client-write) — the flip is written from the browser session; no server action rendered it.
       router.refresh();
     });
   }

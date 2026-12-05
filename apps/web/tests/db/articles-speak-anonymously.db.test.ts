@@ -237,6 +237,12 @@ test('5 · the rate limit is the owner’s: refused while unset, slow down over 
     await assert.rejects(reply(u, p.chapter_id, 'And another.', true), /articles_slow_down/, 'over the limit → slow down');
     await assert.rejects(post(u, 'Second post', 'Again.', false), /articles_slow_down/, 'posts and replies share one budget');
 
+    // The gate answers only about the caller: asking about another account is refused, so it is no activity probe.
+    const other = await signUp('watcher@test.local', 'customer');
+    await asUser(other);
+    await assert.rejects(db.query(`SELECT public.article_write_gate($1)`, [u]), /articles_rate_gate_self_only/,
+      'a signed-in person cannot ask whether someone else posted lately');
+
     // The Journal import (privileged) is never limited.
     await asOwner();
     await db.query(

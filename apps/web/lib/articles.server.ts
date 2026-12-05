@@ -213,11 +213,10 @@ export async function articlesForTag(tag: string, limit = 3): Promise<ArticleRea
  */
 export async function listPublicArticleAddresses(): Promise<ArticleRead<{ slug: string; updatedAt: string; publishedAt: string | null; isJournal: boolean }[]>> {
   const supabase = await createClient();
-  const cols = 'slug, updated_at, published_at, is_journal';
   const [namedRes, anonymousRes] = await Promise.all([
-    onlyPublicArticles(supabase.from('creator_chapters').select(cols)).eq('is_anonymous', false).order('updated_at', { ascending: false }).limit(5000),
+    onlyPublicArticles(supabase.from('creator_chapters').select('slug, updated_at, published_at, is_journal')).eq('is_anonymous', false).order('updated_at', { ascending: false }).limit(5000),
     // 🕶 An anonymous post is a public page too; only its address and dates are read, never its account.
-    onlyPublicAnonymousArticles(createAdminClient().from('creator_chapters').select(cols)).order('updated_at', { ascending: false }).limit(5000),
+    onlyPublicAnonymousArticles(createAdminClient().from('creator_chapters').select('slug, updated_at, published_at, is_journal')).order('updated_at', { ascending: false }).limit(5000),
   ]);
   if (namedRes.error || anonymousRes.error) {
     logQueryError('articles.listPublicArticleAddresses', namedRes.error ?? anonymousRes.error);

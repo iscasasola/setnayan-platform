@@ -179,7 +179,7 @@ test('7 · the article page is indexable, canonical to its one address, with its
   assert.doesNotMatch(page, /robots:\s*\{\s*index:\s*false/, 'an article page turned noindex');
   assert.match(page, /alternates:\s*\{\s*canonical:\s*articleHref\(res\.data\.slug\)\s*\}/);
   assert.match(page, /type="application\/ld\+json"[\s\S]{0,200}jsonLdText\(\s*articleStructuredData\(/);
-  assert.match(page, /a\.replies\.ok \? a\.replies\.data\.map\(/, 'the replies never reach the structured data');
+  assert.match(page, /a\.replies\.ok \? a\.replies\.data(?:\.filter\(\(r\) => !r\.held\))?\.map\(/, 'the replies never reach the structured data');
   assert.match(page, /if \(res\.ok && !res\.data\) notFound\(\);/, 'a removed post must 404, not render');
 });
 

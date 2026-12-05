@@ -182,6 +182,13 @@ DECLARE
   v_since  TIMESTAMPTZ;
   v_count  INTEGER;
 BEGIN
+  -- It answers only about the caller's own account: a signed-in person calling it with someone else's id would
+  -- otherwise learn whether that account posted lately. The guards only call it for a browser writer, whose row
+  -- policy already pins user_id = auth.uid(), so this never refuses a real post. (Keyed on auth.uid(), not
+  -- current_user: inside SECURITY DEFINER current_user is the owner. A service-role caller carries no uid.)
+  IF auth.uid() IS NOT NULL AND p_user_id IS DISTINCT FROM auth.uid() THEN
+    RAISE EXCEPTION 'articles_rate_gate_self_only' USING ERRCODE = '42501';
+  END IF;
   SELECT article_write_limit, article_write_window_minutes INTO v_limit, v_window
     FROM public.platform_settings WHERE id = 1;
   IF v_limit IS NULL OR v_window IS NULL THEN

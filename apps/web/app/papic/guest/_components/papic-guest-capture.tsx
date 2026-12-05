@@ -51,6 +51,7 @@ import { triggerSyncNow } from '@/lib/offline/sync-daemon';
 import { isPapicWindowRefusalCode, papicSeatCaptureWindowRefusalMessage } from '@/lib/papic-seat-capture-refusal-copy';
 import { markSavedOnPhone, markShutter, markShutterReady } from '@/lib/papic-upload/shutter-timing';
 import { developCanvas } from '@/lib/papic-upload/develop';
+import { TRAIL_DARK_BELOW, frameBrightness, personMaskFor, shutterTrail, warmLookSight } from '@/lib/papic-look-sight';
 import { papicCaptureCost } from '@/lib/papic-cameras-pure';
 import { PapicUploadChip } from '@/app/papic/_components/upload-chip';
 import { ArrowLeft as BackIcon, RotateCw as ReloadIcon } from 'lucide-react';
@@ -473,6 +474,11 @@ export function PapicGuestCapture({
   useEffect(() => {
     styleRef.current = eventStyle;
   }, [eventStyle]);
+  // 📸 The person-outline model downloads while the camera opens, so the first shot never waits for it
+  // (lib/papic-look-sight.ts). A download only — no frame is read until a photo is taken.
+  useEffect(() => {
+    warmLookSight();
+  }, []);
   // ⚡ ON A mode_a EVENT THE FACE MODELS LOAD WHILE THE CAMERA OPENS (owner 2026-10-30: *"sending photos after taking
   // picture takes so long"*). Each photo's face pass (`prepare.faceVectors`, in the upload queue) runs before the
   // photo counts as prepared, and the FIRST one used to wait for face-api.js and ~12 MB of weights to download — so
@@ -919,7 +925,15 @@ export function PapicGuestCapture({
   const developPhoto = useCallback(
     async (
       canvas: HTMLCanvasElement,
-      meta: { clientCaptureId: string; capturedAtMs: number; sharePublicly: boolean; style: PapicStyle; faceMode: PapicFaceMode },
+      meta: {
+        clientCaptureId: string;
+        capturedAtMs: number;
+        sharePublicly: boolean;
+        style: PapicStyle;
+        faceMode: PapicFaceMode;
+        /** Retro's drag — the brightest of the live frames after the press, or null (lib/papic-look-sight.ts). */
+        trail: Promise<Uint8ClampedArray | null>;
+      },
     ) => {
       // FACE-MODE GATE (One-Pool spec §3.4): in mode_b `embedFaces` is NEVER
       // called — no 128-d descriptor is computed and none is transmitted. Only
@@ -938,8 +952,16 @@ export function PapicGuestCapture({
       }
       // Bake the LOCKED event look into the delivered photo (after the clean
       // copy) — in a worker, so the shutter stays pressable while it runs.
+      // 📸 What the look decides with (owner 2026-12-05, "PAPIC LOOKS PLAY THEIR TRUE ROLES"): the
+      // outline of the people, read from the CLEAN frame (shape only — no face is recognised, nothing is
+      // kept), and Retro's trail of live frames. Each is best-effort: null → the look's fallback.
+      const [mask, trail] = await Promise.all([
+        personMaskFor(canvas).catch(() => null),
+        meta.trail.catch(() => null),
+      ]);
       // Retro always carries its date stamp (owner 2026-12-05: no switch).
       await developCanvas(canvas, meta.style, {
+        inputs: { mask, trail, seed: meta.capturedAtMs & 0xffff },
         stamp: { label: retroStampLabel(eventName), capturedAtMs: meta.capturedAtMs },
       });
       const blob = await new Promise<Blob | null>((resolve) =>
@@ -1034,7 +1056,14 @@ export function PapicGuestCapture({
     latestShotRef.current = clientCaptureId;
 
     developingRef.current += 1;
-    const meta = { clientCaptureId, capturedAtMs, sharePublicly, style: styleRef.current, faceMode };
+    // 🎞 Retro's shutter DRAGS in a dark room: the next live frames, while the guest is already free
+    // to shoot again. By day there is nothing to trail, so nothing is pumped (no heat for nothing).
+    const style = styleRef.current;
+    const trail =
+      style === 'RETRO' && frameBrightness(canvas) < TRAIL_DARK_BELOW
+        ? shutterTrail(video, { sx, sy, sw, sh })
+        : Promise.resolve(null);
+    const meta = { clientCaptureId, capturedAtMs, sharePublicly, style, faceMode, trail };
     developChainRef.current = developChainRef.current
       .then(() => developPhoto(canvas, meta))
       .catch(() => {})

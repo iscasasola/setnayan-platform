@@ -3057,8 +3057,11 @@ export function SeatingEditor({
 
   // ⬛ A square's seat count (4–12) — saved through `updateTableType` with a capacity; guests whose chair goes away
   //    move to a chair that stays (`planSquareResize`). A refusal or a failure is said, never a ✓.
-  const resizeSquare = (t: EventTableRow, seats: number) => {
-    if (!canEdit || t.table_type !== 'square') return;
+  /* 🪑 A table's chair COUNT changes: a square's −/+ (4–12), and + on any other shape past its last chair, up to what
+     the shape seats (owner 5 Dec 2026, walk ruling 1 — `seatCounter`'s `grows`). One write: `updateTableType` with a
+     `capacity`. */
+  const resizeTableCapacity = (t: EventTableRow, seats: number) => {
+    if (!canEdit || seats > maxSeatsOfType(t.table_type)) return;
     /* 🧭 A bigger table keeps the walkway (2 Dec 2026 drawing): it slides to the nearest free spot close by, or the +
        is refused with the reason. Fewer seats only ever shrink it. */
     let slideTo: LocalPos | null = null;
@@ -3082,7 +3085,7 @@ export function SeatingEditor({
     fd.set('event_id', eventId);
     fd.set('lock_id', lock.lockId ?? '');
     fd.set('table_id', t.table_id);
-    fd.set('table_type', 'square');
+    fd.set('table_type', t.table_type);
     fd.set('capacity', String(seats));
     startTransition(async () => {
       /* The number and the chairs move AT the press; a refused save puts them back and says so. */
@@ -3314,6 +3317,7 @@ export function SeatingEditor({
       removed: removedSeatSet(t.removed_seats, cap),
       occupied: occ.map((g) => g !== null),
       locked: occ.map((g) => g?.seat_locked === true),
+      max: maxSeatsOfType(t.table_type),
     });
   };
   const decSeat = (t: EventTableRow) => {
@@ -3337,8 +3341,11 @@ export function SeatingEditor({
   };
   const incSeat = (t: EventTableRow) => {
     if (!canEdit) return;
-    const seat = counterFor(t).more;
-    if (seat === null) return; // none removed to restore
+    const c = counterFor(t);
+    const seat = c.more;
+    if (seat === null) return; // at the shape's limit
+    // 🪑 None removed: + adds a chair the table never had, up to its shape's count (walk ruling 1).
+    if (c.grows) return resizeTableCapacity(t, c.capacity + 1);
     toggleSeat(t.table_id, seat, false);
     setSeatNotice({ tableId: t.table_id, seat, removed: false });
   };
@@ -6996,8 +7003,8 @@ export function SeatingEditor({
           label="Seats at this table"
           data="seats"
           value={q.value}
-          onLess={() => q.less !== null && resizeSquare(t, q.less)}
-          onMore={() => q.more !== null && resizeSquare(t, q.more)}
+          onLess={() => q.less !== null && resizeTableCapacity(t, q.less)}
+          onMore={() => q.more !== null && resizeTableCapacity(t, q.more)}
           lessDisabled={q.less === null || !canEdit}
           moreDisabled={q.more === null || !canEdit}
           lessLabel={q.lessLabel}

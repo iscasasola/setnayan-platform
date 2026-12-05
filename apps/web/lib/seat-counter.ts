@@ -8,7 +8,9 @@
  *     in that chair they MOVE DOWN into the highest empty chair first (`moveDown`), so a 3-seat table never seats a
  *     guest in "Seat 4" (owner 4 Dec 2026, "Move them down", walkthrough of PR #8695). A locked seat is never moved:
  *     then − takes the highest EMPTY chair, as before;
- *   · + brings back the LOWEST-numbered removed chair, and is grey when no chair is removed (all of them are out);
+ *   · + brings back the LOWEST-numbered removed chair; when none is removed it ADDS a chair, up to what the table's
+ *     SHAPE seats (`max` — a Round 10 made with 4 grows to 10; owner 5 Dec 2026, DECISION_LOG "SEAT PLAN WALK FIXES"
+ *     ruling 1). Grey only at the shape's limit, and it says so: "This shape seats up to 10";
  *   · the number is the chairs at the table now (capacity − removed). A chair's name is its number from 1.
  *
  * Pure: no request, no React.
@@ -23,6 +25,8 @@ export type SeatCounterInput = {
   occupied: ReadonlyArray<boolean>;
   /** Which chairs hold a LOCKED seat (0-based) — never moved down. Missing = none. */
   locked?: ReadonlyArray<boolean>;
+  /** The most chairs this table's SHAPE seats (`maxSeatsOfType`). Missing = the table's own count (no growing). */
+  max?: number;
 };
 
 export type SeatCounter = {
@@ -35,8 +39,10 @@ export type SeatCounter = {
   less: number | null;
   /** Before − takes `less` away, its guest moves to chair `to` (0-based); null = `less` is empty. */
   moveDown: { from: number; to: number } | null;
-  /** The chair + brings back (0-based), or null — grey. */
+  /** The chair + brings back (0-based), or null — grey. When `grows`, it is a NEW chair (the count becomes more + 1). */
   more: number | null;
+  /** + adds a chair the table never had (none was removed, and the shape seats more). */
+  grows: boolean;
   /** The − button's name — saying why when it is grey. */
   lessLabel: string;
   /** The + button's name — saying why when it is grey. */
@@ -45,8 +51,9 @@ export type SeatCounter = {
   line: string;
 };
 
-export function seatCounter({ capacity, removed, occupied, locked }: SeatCounterInput): SeatCounter {
+export function seatCounter({ capacity, removed, occupied, locked, max }: SeatCounterInput): SeatCounter {
   const cap = Number.isInteger(capacity) && capacity > 0 ? capacity : 0;
+  const limit = Number.isInteger(max) && (max as number) > cap ? (max as number) : cap;
   /** The highest EMPTY chair left — where a guest moves down to (and, under a locked top chair, the one − takes). */
   let empty: number | null = null;
   for (let i = cap - 1; i >= 0; i--) {
@@ -76,6 +83,8 @@ export function seatCounter({ capacity, removed, occupied, locked }: SeatCounter
       break;
     }
   }
+  const grows = more === null && cap < limit;
+  if (grows) more = cap;
   let gone = 0;
   for (const i of removed) if (i >= 0 && i < cap) gone += 1;
   let seated = 0;
@@ -87,8 +96,9 @@ export function seatCounter({ capacity, removed, occupied, locked }: SeatCounter
     less,
     moveDown,
     more,
+    grows,
     lessLabel: less === null ? 'Every chair left is taken' : 'One chair less',
-    moreLabel: more === null ? `All ${cap} chairs are out` : 'One chair more',
+    moreLabel: more === null ? `This shape seats up to ${limit}` : 'One chair more',
     line: `${seated} seated · of ${cap} chairs`,
   };
 }

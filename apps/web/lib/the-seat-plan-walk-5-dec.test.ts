@@ -73,3 +73,8 @@ test('small · "More shapes…" opens every shape in place: the list stays open 
   assert.match(ADD, /\{ key: MORE, label: 'More shapes…', keepsOpen: true \}/);
   assert.match(PICK, /if \(!picked && !o\.keepsOpen\) setOpen\(false\);/);
 });
+
+test('small · "Move here" reads "placed by you" at once: the optimistic seat is a hand placement', () => {
+  assert.match(ED, /seated_table_id: op\.tableId, seat_number: op\.seat, seat_placed_by: 'couple' as const/);
+  assert.match(ED, /seated_table_id: op\.tableId, seat_number: null, seat_placed_by: 'couple' as const/);
+});

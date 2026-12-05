@@ -689,9 +689,11 @@ export function SeatingEditor({
   );
   const [guests, applyGuestOpt] = useOptimistic(guestsBase, (state: SeatingGuest[], op: GuestSeatOp) => {
     switch (op.type) {
+      /* 🪑 Every seat op here is a HAND placement, which the server stamps 'couple' (`placedByCouple`): the optimistic row
+         says so too, never the old "placed by Auto arrange" for the ~2 s the save takes (walk small fault, 5 Dec 2026). */
       case 'seat':
         return state.map((g) =>
-          g.guest_id === op.guestId ? { ...g, seated_table_id: op.tableId, seat_number: op.seat } : g,
+          g.guest_id === op.guestId ? { ...g, seated_table_id: op.tableId, seat_number: op.seat, seat_placed_by: 'couple' as const } : g,
         );
       case 'unseat':
         return state.map((g) =>
@@ -708,7 +710,7 @@ export function SeatingEditor({
       case 'seatGroup': {
         const set = new Set(op.ids);
         return state.map((g) =>
-          set.has(g.guest_id) ? { ...g, seated_table_id: op.tableId, seat_number: null } : g,
+          set.has(g.guest_id) ? { ...g, seated_table_id: op.tableId, seat_number: null, seat_placed_by: 'couple' as const } : g,
         );
       }
       default:

@@ -58,6 +58,8 @@ Not live URLs, so not in the totals:
 
    § 4 proposes 5 templates, 6 shared pieces and 14 guards.
 
+**Design workload (§ 7).** 218 old-design pages − 33 forwarded or merged = **182 screens to move** onto the new design. That is about 160 if D-M7–D-M13 pass. Designing them takes about 26 drawings (6 pieces · 5 templates · 15 layouts), which a Fable session has started. Editing them is 182 look-only screen edits: about 1,200 hand fixes plus a codemod, after about 6 fix-once PRs.
+
 **Also found (not consolidation, but real):**
 - **Lost press:** in `launch/_components/logo-layer-cards.tsx`, ✕ Close and "Add it to this logo" call the same handler, so closing adds the layer (links checker).
 - **Two price readers:** the `/features` plan table reads both catalogues through `app/features/_feature-price.ts`, while `/pricing` and `/for-suppliers` read them through `lib/v2-catalog.ts`. Both read the right tables, but CLAUDE.md § C says a second reader is a defect. Fold `_feature-price.ts` into `lib/v2-catalog.ts`.
@@ -379,6 +381,8 @@ E10 admin dangers under "Account actions ▾".
 - D-M5. Merge `/admin/ask` into `/admin/help/guides` (one Help under the avatar)? (yes/no)
 - D-M6. Make the pricing quiz the first step of `/pricing`, and forward `/pricing/plan`? (yes/no; default no)
 
+- D-M7 to D-M13: seven more fold-ins found while sizing the design work. They are listed in § 7.4.
+
 **Pages: FORWARD-ONLY (the page stops rendering and its URL forwards with a 301)**
 - D-F1. Forward the 11 old feature pages to `/features/<slug>`: `/alaala`, `/palogo`, `/pawebsite`, `/mood-board`, `/budget`, `/schedule`, `/seat-plan`, `/guest-list`, `/samahan`, `/marketplace`, `/setnayan-ai`? (yes/no)
 - D-F2. Forward `/tour`, `/tour/gallery`, `/tour/seating` and `/tour/vendors` to `/sample`, once the sample switch is on? (yes/no)
@@ -430,6 +434,77 @@ Nothing. It is read-only. The next steps follow the master plan:
 4. The fix-once pieces in § 4.5 (Phase 5).
 5. The removals with 301s, after a backup tag (Phase 7).
 6. Each removal moves every door with it (Law 9). The door lists are in each area's rows (Appendix B).
+
+## 7 · Design workload: how much is left to design and to edit
+
+**The two counts.** The 6 area audits marked **218** old-design pages (the design-plan draft says about 222, because some admin rows are tab views). This report forwards or merges 33 of them, so **182 old-design screens stay** and need moving onto the new design. The 185 rows in the audits hold 3 screens that two audits each counted. The two counts **do not add up to 403**: the 182 are the part of the 218 that survives. If the owner says yes to the extra merges in 7.4, about **160** remain.
+
+### 7.1 Design and edit are two jobs
+| Job | How many | Who |
+|---|---|---|
+| **Design:** draw the shared pieces, the page templates and the layouts, each once | about **26 drawings**: 6 pieces + 5 templates + 15 layouts | Fable draws, the owner approves |
+| **Edit:** move each kept screen onto its drawing, look-only (improve, never recode) | **182 screens** (about 160 after 7.4) | Opus builds, one batch per area |
+
+Nobody draws 182 pages. The owner approves about 26 drawings, and every screen copies them: for example, the "list with a row sheet" drawing is made once and 59 screens are edited to wear it.
+The Fable session **"Fable: draw the house templates (design system v1)"** (Fable 5.2, high effort) was started on 6 Dec for the design job. Its output is a draft PR in `iscasasola/Setnayan-specs` under `prototypes/house_templates_2026-12-06/`.
+
+### 7.2 The 15 layouts and the screens each covers
+| Layout | Screens | Template(s) |
+|---|---|---|
+| List with a row sheet | 59 | Host, Supplier, Admin |
+| Settings form | 24 | Host, Supplier, Admin |
+| One record with folds | 16 | Supplier, Admin |
+| Join / accept card (one button) | 13 | Public, Guest |
+| Maker / full-screen tool | 10 | Host, Admin (RiseScreen) |
+| Step-by-step setup (K4) | 10 | Host, Supplier, Public |
+| Guest Event Hub page | 8 | Guest |
+| Live control room | 8 | Host, Supplier |
+| Numbers / insights (Part I: one hero metric) | 8 | Supplier, Admin |
+| Public story / landing (H4 page order) | 7 | Public |
+| Directory / search results | 7 | Public, Supplier |
+| Print sheet | 4 | Host, Admin |
+| Public shop page | 4 | Public |
+| Pricing | 2 | Public |
+| Chat thread | 2 | Supplier, Admin |
+
+The first four layouts cover 112 of the 182 screens. The full list, screen by screen, is in Appendix C.
+
+### 7.3 How much editing: measured in the 182 screens' own code
+The 182 screens' own code is 564 files and about 170,000 lines, read at `origin/main` @ `9f8c9fac5`. That is each page plus its private `_components`. The shared components they import are left out, because the fix-once PRs cover those.
+
+| What breaks the rules | Count | Files | How it is fixed |
+|---|---|---|---|
+| Typed text sizes `text-[Npx]` | 1,852 | 269 | mostly a codemod onto `text-sn-*` (half-pixels wait on D-S1) |
+| `rgb(` / `hsl(` colours | 324 | 102 | by hand, onto tokens |
+| Hex colours | 251 | 36 | by hand |
+| Hand-made card frames | 220 | 69 | by hand, onto `.sn-frame` |
+| Numbered palette classes | 143 | 25 | by hand |
+| `bg-white` / black | 122 | 56 | by hand |
+| Old buttons (`.button-primary`, `.btn`) | 107 | 50 | by hand, onto `ActionButton` |
+| Raw speeds / `cubic-bezier` | 25 | 8 | by hand, onto motion tokens |
+| Spinners and pulses | 21 | 8 | by hand, onto `Sk` |
+| Hand-built pop-ups | 13 | 6 | by hand, onto `Sheet` |
+| **Total** | **3,078** | | about **1,200 hand edits** plus one codemod pass |
+
+**What the counts leave out, and is the real per-screen work:** making each screen follow **K1** (one main button), **K4** (step by step), **Part I** (no AI look) and **no unneeded text**. Every one of the 182 screens is opened, checked against its layout drawing, cut down, and proved at 320 · 390 · fold-open · 1024 · 1280, light and dark.
+
+**The order that shrinks the per-screen work:**
+1. **About 6 fix-once PRs first** (§ 4.5): the press motion (about 6,600 controls), `PickMenu` (268 pop-up rows), the confirm sheet (about 40 admin callers), one `ReadFailed`/`ErrorState`, and the motion-token aliases. They change shared pieces, so no screen is opened.
+2. **The guards switch on as ratchets** (§ 4.4), so no new debt arrives while the edits run.
+3. **The codemod** for text sizes, after D-S1.
+4. **About 6–8 batch builds, one per area**, in the owner's order: suppliers + payments → couples + guests → admin. Each gets the five checks (drawing parity · nothing lost · nothing hard-coded · connections kept · 375 px light+dark) and one release.
+
+### 7.4 More pages that could fold into another (new owner questions)
+Found while grouping the 182 screens; each item is evidence from code, and none was in § 5 yet.
+- **D-M7. Couple paperwork (−3).** `/dashboard/[eventId]/documents` already reads contracts (`readEventContracts`), paperwork (`readEventPaperwork`) and orders (`fetchOrdersForEvent`) on one page. Forward `contracts`, `paperwork` and `orders` into it? (yes/no)
+- **D-M8. Supplier shop editors (−2).** `/vendor-dashboard/shop`, `/website` and `/profile` all edit the shop's one public page. Make them one shop editor? (yes/no)
+- **D-M9. Supplier albums (−1).** `collections/albums` and `services/their-work` both list albums by booked event. Make them one? (yes/no)
+- **D-M10. Admin new/edit pages become sheets (−5).** `discount-codes/new`, `discount-codes/[id]/edit`, `venues/new`, `venues/[id]` and `categories/requests/[requestId]` open as sheets on their lists. (yes/no)
+- **D-M11. Admin supplier record (−2).** `vendors/[id]/edit`, `/plan` and `/team` become folds on one supplier record. (yes/no)
+- **D-M12. Live Watch's old setup path (−4).** `studio/panood/setup`, `venue-check`, `cameras` and `cameras/print` serve only the flag-off path. Retire them if the roam flag stays on for good? (yes/no; check the flag in prod first)
+- **D-M13. Public (−2).** Should `/about` and `/our-story` (and `/tl/about`) become one page? This sits beside D-M6, which makes `/pricing/plan` the first step of `/pricing`. (yes/no)
+- **Worth a look, not proposed:** the guest `venue` map and `find-seat` (both draw a map), `alaala` against Memories, `date-selection` against `find-date`.
+- **Retired, drawn never:** the admin Music Maker, Patiktok and songs views (D-R5). They are in the 182 today, but they should not be redrawn.
 
 ## Appendix A · Every pop-up, with its verdict (from the area passes; identical components grouped)
 
@@ -980,3 +1055,25 @@ Nothing. It is read-only. The next steps follow the master plan:
 | `/vendor-dashboard/team/roles/inquiries` | FORWARD-ONLY → /vendor-dashboard/team?section=inquiries | team/roles/inquiries/page.tsx |
 | `/vendor-dashboard/verify` | FORWARD-ONLY → /vendor-dashboard/profile#docs | verify/page.tsx; store-screens.tsx, store-views.tsx 'Get Verified'; lib/chat-plus.ts; lib/vendor-dayof-frame.ts; manpower/surface.tsx |
 | `/waitlist` | FORWARD-ONLY → /start | public.md /waitlist "Redirect to /start"; links.md NO DOOR #9 (sitemap only); app/sitemap-static.xml/route.ts lists /waitlist |
+
+## Appendix C · The 182 old-design screens still kept, by layout
+
+Each screen below moves onto its layout drawing; the drawing is made once. The layout for each screen comes from its route and the audits' notes. Builders re-check it when they open the screen.
+
+| Layout | Screens | Count |
+|---|---|---|
+| List with a row sheet | `/admin/approvals` · `/admin/background-videos` · `/admin/badges` · `/admin/booking-fees` · `/admin/catalogue` · `/admin/categories` · `/admin/categories/requests` · `/admin/completions` · `/admin/demo-vendors` · `/admin/discount-codes` · `/admin/disputes` · `/admin/event-deletions` · `/admin/events` · `/admin/gifts` · `/admin/hub-music` · `/admin/integrity-watch` · `/admin/moodboard-library` · `/admin/offers` · `/admin/pakanta` · `/admin/patiktok` · `/admin/payments` · `/admin/payouts` · `/admin/real-stories` · `/admin/recaps` · `/admin/referrals` · `/admin/reviews` · `/admin/social-queue` · `/admin/songs` · `/admin/subscriptions` · `/admin/user-reports` · `/admin/users` · `/admin/vendors` · `/admin/venues` · `/admin/verify` · `/admin/website-media` · `/admin/work` · `/dashboard/[eventId]/access-requests` · `/dashboard/[eventId]/activity` · `/dashboard/[eventId]/alaala/assignments` · `/dashboard/[eventId]/clearance` · `/dashboard/[eventId]/contracts` · `/dashboard/[eventId]/disputes` · `/dashboard/[eventId]/documents` · `/dashboard/[eventId]/guests/checkin` · `/dashboard/[eventId]/guests/claims` · `/dashboard/[eventId]/guests/souvenirs` · `/dashboard/[eventId]/manpower` · `/dashboard/[eventId]/orders` · `/dashboard/[eventId]/pabuya` · `/dashboard/[eventId]/paperwork` · `/dashboard/[eventId]/sponsors` · `/dashboard/[eventId]/vendors/categories` · `/vendor-dashboard/collections` · `/vendor-dashboard/collections/albums` · `/vendor-dashboard/invite` · `/vendor-dashboard/moodboard-library` · `/vendor-dashboard/repertoire` · `/vendor-dashboard/services` · `/vendor-dashboard/team` | 59 |
+| Settings form | `/admin/colours` · `/admin/discount-codes/[id]/edit` · `/admin/discount-codes/new` · `/admin/integrations` · `/admin/live-studio-channels` · `/admin/onboarding` · `/admin/payment-options` · `/admin/pricing` · `/admin/secrets` · `/admin/seo` · `/admin/settings/payment-methods` · `/admin/studio` · `/admin/venues/new` · `/admin/website` · `/dashboard/[eventId]/details` · `/dashboard/[eventId]/guests/invite` · `/dashboard/[eventId]/studio/guest-columns` · `/dashboard/[eventId]/studio/photo-delivery` · `/dashboard/creator` · `/vendor-dashboard/attributes` · `/vendor-dashboard/profile` · `/vendor-dashboard/settings` · `/vendor-dashboard/shop` · `/vendor-dashboard/website` | 24 |
+| One record with folds | `/admin/categories/requests/[requestId]` · `/admin/editorial-review/[editorialId]` · `/admin/force-majeure/[flagId]` · `/admin/vendors/[vendorProfileId]/edit` · `/admin/vendors/[vendorProfileId]/plan` · `/admin/vendors/[vendorProfileId]/team` · `/admin/venues/[id]` · `/vendor-dashboard/clients/[eventId]` · `/vendor-dashboard/clients/[eventId]/challenge-photos` · `/vendor-dashboard/clients/[eventId]/cocktail` · `/vendor-dashboard/clients/[eventId]/mood-board` · `/vendor-dashboard/clients/[eventId]/seat-plan` · `/vendor-dashboard/clients/[eventId]/their-event/[part]` · `/vendor-dashboard/contracts/[contractId]` · `/vendor-dashboard/packages/[packageId]` · `/vendor-dashboard/services/[serviceId]` | 16 |
+| Join / accept card | `/claim/*` · `/host/accept/[token]` · `/join/[eventId]` · `/join/[eventId]/connect/confirm` · `/join/[eventId]/set-password` · `/join/[eventId]/success` · `/join/crew/*` · `/join/crew/[token]` · `/open-shop/invite` · `/papic/join/[token]` · `/vendor-invite/[slug]` · `/vendor/claim/[token]` · `/vendor/claim/[token]/finalize` | 13 |
+| Maker / full-screen tool | `/admin/budget-planner` · `/admin/reveal-studio` · `/admin/ugat/map` · `/dashboard/[eventId]/alaala` · `/dashboard/[eventId]/invitation` · `/dashboard/[eventId]/memories/thank-you` · `/dashboard/[eventId]/seating/chart` · `/dashboard/[eventId]/studio/playlist` · `/dashboard/[eventId]/studio/save-the-date` · `/dashboard/[eventId]/website/living-hero` | 10 |
+| Step-by-step setup | `/dashboard/[eventId]/date-selection` · `/dashboard/[eventId]/guests/import` · `/dashboard/[eventId]/seating/walkthrough` · `/dashboard/[eventId]/studio/panood/setup` · `/dashboard/[eventId]/studio/panood/setup/venue-check` · `/onboarding/simple` · `/open-shop` · `/open-shop/logo` · `/vendor-dashboard/services/new` · `/vendor-dashboard/services/new/[category]` | 10 |
+| Guest Event Hub page | `/[slug]` · `/[slug]/everyone` · `/[slug]/find-seat` · `/[slug]/pabuya` · `/[slug]/venue` · `/live` · `/papic/demo/*` · `/papic/guest` | 8 |
+| Live control room | `/dashboard/[eventId]/live` · `/dashboard/[eventId]/schedule` · `/dashboard/[eventId]/studio/live-studio-control` · `/dashboard/[eventId]/studio/panood/cameras` · `/dashboard/[eventId]/studio/papic/crew` · `/panood/control/[eventId]` · `/vendor-dashboard/on-the-day` · `/vendor-dashboard/on-the-day/live/[eventId]` | 8 |
+| Numbers / insights | `/admin/app-performance` · `/admin/brain` · `/admin/connection-logs` · `/admin/money` · `/admin/search-memory` · `/admin/ugat` · `/vendor-dashboard/shop/business` · `/vendor-dashboard/shop/promote` | 8 |
+| Public story / landing | `/about` · `/creators` · `/download` · `/help/what-is-setnayan` · `/our-story` · `/tl/about` · `/tl/features` | 7 |
+| Directory / search results | `/suppliers` · `/suppliers/wedding/catering` · `/suppliers/wedding/catering/makati` · `/vendor-dashboard/creators` · `/vendor-dashboard/deep-search` · `/vendor-dashboard/partnerships` · `/vendor-dashboard/recommendations` | 7 |
+| Print sheet | `/admin/compliance/data-sheet` · `/dashboard/[eventId]/invitation/print` · `/dashboard/[eventId]/studio/panood/cameras/print` · `/vendor-dashboard/shop/qrs/[code]` | 4 |
+| Public shop page | `/v/[slug]` · `/v/[slug]/booth` · `/v/[slug]/cached` · `/v/[slug]/story/[eventSlug]` | 4 |
+| Pricing | `/pricing` · `/pricing/plan` | 2 |
+| Chat thread | `/admin/ask` · `/vendor-dashboard/messages/[threadId]` | 2 |

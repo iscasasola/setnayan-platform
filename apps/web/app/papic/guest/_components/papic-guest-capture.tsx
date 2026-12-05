@@ -1285,7 +1285,9 @@ export function PapicGuestCapture({
       if (e.type === 'refused') {
         // Only the one refusal that ends a shot reaches here.
         if (e.code === 'blocked') setBlocked(true);
-        else setSaveError("Couldn't save a shot — the event didn't accept it.");
+        // The event said no: say so. A shot lost from this phone (or too old to send) was never refused by the event —
+        // the line under the thumbnail reads the uploader's own "Couldn't save N", and My shots says why.
+        else if (e.code !== 'lost_on_phone' && e.code !== 'expired') setSaveError("Couldn't save a shot — the event didn't accept it.");
       }
     });
   }, [lane, seat, eventId, onSavedCapture]);

@@ -132,8 +132,16 @@ export async function dismissVendorSignals(formData: FormData) {
     evidenceSnapshot: snapshot,
   });
 
+  // .rpc() RETURNS a database error, it does not throw it — read { error } or a failed refresh is silent.
+  // The try/catch stays for a network throw. Fail-soft: the dismissal already landed.
   try {
-    await admin.rpc('refresh_vendor_fraud_scores');
+    const { error: refreshErr } = await admin.rpc('refresh_vendor_fraud_scores');
+    if (refreshErr) {
+      Sentry.captureException(new Error(`refresh_vendor_fraud_scores failed: ${refreshErr.message}`), {
+        tags: { feature: 'fraud-dismiss-refresh' },
+        extra: { rpc: 'refresh_vendor_fraud_scores', vendorProfileId, code: refreshErr.code },
+      });
+    }
   } catch (err) {
     Sentry.captureException(err, { tags: { feature: 'fraud-dismiss-refresh' } });
   }
@@ -371,13 +379,28 @@ export async function executeFraudWipeBan(
 
   // 4. Refresh the matviews that read the now-voided rows + the fraud aggregate.
   //    Fail-soft: a failing refresh must not roll back the ban.
+  //    Only CALLABLE functions here: refresh_vendor_review_stats() and refresh_vendor_completed_events_stats() are
+  //    TRIGGER functions — PostgREST cannot call them, so naming them here refreshed nothing.
+  //      · refresh_vendor_completed_events_stats_now() — identity_clusters, vendor_proof_events and both
+  //        completed-events views (migration 20271377385347).
+  //      · booking_fee_top_up_refresh_stars() — vendor_trusted_review_stats, the stars every public surface reads
+  //        (migration 20271341273990). The raw vendor_review_stats has no callable refresh yet; it catches up on
+  //        the next vendor_reviews write.
+  //      · refresh_vendor_fraud_scores() — the fraud aggregate.
+  //    .rpc() RETURNS a database error rather than throwing it, so { error } is read; the catch is for a network throw.
   for (const rpc of [
-    'refresh_vendor_review_stats',
-    'refresh_vendor_completed_events_stats',
+    'refresh_vendor_completed_events_stats_now',
+    'booking_fee_top_up_refresh_stars',
     'refresh_vendor_fraud_scores',
   ] as const) {
     try {
-      await admin.rpc(rpc);
+      const { error: refreshErr } = await admin.rpc(rpc);
+      if (refreshErr) {
+        Sentry.captureException(new Error(`${rpc} failed: ${refreshErr.message}`), {
+          tags: { feature: 'fraud-wipe-refresh' },
+          extra: { rpc, vendorProfileId, code: refreshErr.code },
+        });
+      }
     } catch (err) {
       Sentry.captureException(err, {
         tags: { feature: 'fraud-wipe-refresh' },

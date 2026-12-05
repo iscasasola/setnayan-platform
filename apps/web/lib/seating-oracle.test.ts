@@ -593,3 +593,62 @@ test('solveAutoLayout: non-sweetheart tables are kept OFF the stage (shared cond
   const stageHits = layoutViolations(poses, [stage], 0);
   assert.equal(stageHits.length, 0, 'the solver seats nothing but a sweetheart on the stage');
 });
+
+// 🪑 A big hall is FILLED (54 × 18 m, 25 round tens at the 0.6 m walkway). Before: rows of 9 and only 19 placed — the
+// natural slot sat exactly one walkway from its neighbour, float error read it "tight", every row's tables were nudged
+// outward and the last ones fell off a centre band of 8–92 %. The six left over went to the editor's `nearestFree`,
+// which could park them half over a wall.
+test('solveAutoLayout: a 54 × 18 m hall takes all 25 round tens — full rows, every table legal and inside the walls', () => {
+  const ppm = 20;
+  const rect = { width: 1080, height: 360 }; // 54 m × 18 m
+  const aisleM = 0.6;
+  const floor = { ...DEFAULT_FLOOR_PLAN, venue_width_m: 54, venue_length_m: 18 };
+  const tables = Array.from({ length: 25 }, () => row('round_10', 10));
+  const res = solveAutoLayout({ tables, floorPlan: floor, rect, footprintOf: solverFootprint(ppm), aisleM, pxPerMeter: ppm });
+
+  assert.deepEqual(res.unplaced, [], 'nothing left for the nearestFree fallback');
+  assert.equal(Object.keys(res.placed).length, 25);
+
+  const gapPx = aisleM * ppm;
+  const poses: WorldPose[] = tables.map((t) => {
+    const p = res.placed[t.table_id]!;
+    const geo = tableGeometry(shapeHintFor(t.table_type), t.capacity);
+    const f = footprintPx(t, ppm);
+    return {
+      tableId: t.table_id,
+      shape: shapeHintFor(t.table_type),
+      capacity: t.capacity,
+      x: (p.x / 100) * rect.width,
+      y: (p.y / 100) * rect.height,
+      rot: 0,
+      scale: f.w / geo.box.w,
+      linkGroupId: null,
+    };
+  });
+  // Every placement passes the oracle against every other table and the stage.
+  const zones = [stageZone(floor, rect)];
+  for (const p of poses) {
+    const verdict = checkPlacement(p, { others: poses, zones }, { gapPx });
+    assert.equal(verdict.valid, true, `${p.tableId} at ${p.x.toFixed(1)},${p.y.toFixed(1)} breaks the oracle`);
+  }
+  // Every table keeps a walkway between its chairs and every wall.
+  for (const t of tables) {
+    const p = res.placed[t.table_id]!;
+    const f = footprintPx(t, ppm);
+    const x = (p.x / 100) * rect.width;
+    const y = (p.y / 100) * rect.height;
+    assert.ok(x - f.w / 2 >= gapPx - 1e-6 && x + f.w / 2 <= rect.width - gapPx + 1e-6, `${t.table_id} crosses a side wall`);
+    assert.ok(y - f.h / 2 >= gapPx - 1e-6 && y + f.h / 2 <= rect.height - gapPx + 1e-6, `${t.table_id} crosses an end wall`);
+  }
+  // Full rows: a round ten is ~3.1 m across, so a 54 m row takes 14 — the first row is full, two rows hold all 25.
+  const rows = new Map<string, number>();
+  for (const p of Object.values(res.placed)) rows.set(p.y.toFixed(2), (rows.get(p.y.toFixed(2)) ?? 0) + 1);
+  const counts = [...rows.entries()].sort((a, b) => Number(a[0]) - Number(b[0])).map(([, n]) => n);
+  assert.deepEqual(counts, [14, 11], `rows front to back: ${counts.join(' · ')}`);
+
+  // The room's real capacity: 60 tables fill four rows of up to 14 before any goes to the tray.
+  const many = Array.from({ length: 60 }, () => row('round_10', 10));
+  const big = solveAutoLayout({ tables: many, floorPlan: floor, rect, footprintOf: solverFootprint(ppm), aisleM, pxPerMeter: ppm });
+  assert.ok(Object.keys(big.placed).length >= 52, `only ${Object.keys(big.placed).length} of 60 fit`);
+  assert.equal(Object.keys(big.placed).length + big.unplaced.length, 60, 'every table placed or in the tray');
+});

@@ -4304,15 +4304,24 @@ export function solveAutoLayout(input: SolveLayoutInput): SolveLayoutResult {
 
   // Solve for a given metric walkway; returns placed count + placements.
   const solveAt = (aisleM: number | null): { placed: Record<string, { x: number; y: number }>; unplaced: string[] } => {
+    // 🪑 A slot sits a hair (1 mm) past the walkway. Spacing two tables EXACTLY one walkway apart lands on the oracle's
+    // `dist < sum` edge, and float error (~1e-14 px) reads it as "tight": every row then nudged its second table a
+    // half-table outward and spilled its last ones off the band (25 round tens in a 54 × 18 m hall placed only 19).
+    const fitSlackPx = ppm ? 0.001 * ppm : 0;
     const slotGapPct = ((): { gw: number; gh: number } => {
       if (ppm && aisleM != null) {
-        const slotPx = aisleM * ppm;
-        const rowPx = (aisleM + 0.3) * ppm; // + service allowance
+        const slotPx = aisleM * ppm + fitSlackPx;
+        const rowPx = (aisleM + 0.3) * ppm + fitSlackPx; // + service allowance
         return { gw: pctW(slotPx), gh: pctH(rowPx) };
       }
       return { gw: 3, gh: 4 }; // free-board % gaps
     })();
     const gapPx = ppm && aisleM != null ? aisleM * ppm : 0;
+    // In a sized room every table keeps one walkway between its chairs and the wall (edge, not centre). The old
+    // centre band of 8–92 % let a table in a shallow room hang over the wall and wasted 8.6 m of a 54 m hall.
+    // The free board keeps its centre band.
+    const metricRoom = ppm != null && aisleM != null;
+    const wallPx = metricRoom ? gapPx : 0;
 
     // Stage-out axis (same heuristic as before).
     const dx = 50 - fp.stage_x;
@@ -4349,6 +4358,19 @@ export function solveAutoLayout(input: SolveLayoutInput): SolveLayoutResult {
         : fp.stage_x + (u.x > 0 ? stageHalfU : -stageHalfU);
     const LO = 8;
     const HI = 92;
+    // The band a unit's CENTRE may take along each axis (percent), so its whole footprint stays inside.
+    const bandX = (halfPx: number) =>
+      metricRoom ? { lo: pctW(wallPx + halfPx), hi: 100 - pctW(wallPx + halfPx) } : { lo: LO, hi: HI };
+    const bandY = (halfPx: number) =>
+      metricRoom ? { lo: pctH(wallPx + halfPx), hi: 100 - pctH(wallPx + halfPx) } : { lo: LO, hi: HI };
+    // Axis-aligned half-extents (px) of a member at its rotation.
+    const halfExtentPx = (m: EventTableRow) => {
+      const f = footprintOf(m);
+      const r = ((m.rotation_deg ?? 0) * Math.PI) / 180;
+      const c = Math.abs(Math.cos(r));
+      const s = Math.abs(Math.sin(r));
+      return { hx: (c * f.w + s * f.h) / 2, hy: (s * f.w + c * f.h) / 2 };
+    };
 
     // No-go zones (world px) for the verified pass: dance, cocktail, booths,
     // optional centre aisle. Inflated by aisle/2 already handled by gapPx in
@@ -4413,7 +4435,10 @@ export function solveAutoLayout(input: SolveLayoutInput): SolveLayoutResult {
         const off = unit.offsets[m.table_id]!;
         const mx = cx + pctW(off.dx);
         const my = cy + pctH(off.dy);
-        if (mx < LO || mx > HI || my < LO || my > HI) return false;
+        const { hx, hy } = halfExtentPx(m);
+        const bx = bandX(hx);
+        const by = bandY(hy);
+        if (mx < bx.lo || mx > bx.hi || my < by.lo || my > by.hi) return false;
         const g = tableGeometry(shapeHintFor(m.table_type), m.capacity);
         const f = footprintOf(m);
         memberPoses.push({
@@ -4444,34 +4469,47 @@ export function solveAutoLayout(input: SolveLayoutInput): SolveLayoutResult {
     };
 
     const rowAnchor = u.x === 0 ? fp.stage_x : fp.stage_y;
-    let cursor = 0;
     let rowStart = stageFront;
-    const roomBreadth = HI - LO;
+    const rowSign = u.x === 0 ? u.y : u.x;
+    // The row's breadth axis, edge to edge (percent): where the outermost tables' chairs may reach.
+    const pctB = (px: number) => (u.x === 0 ? pctW(px) : pctH(px));
+    const pctD = (px: number) => (u.x === 0 ? pctH(px) : pctW(px));
+    const edgeLo = metricRoom ? pctB(wallPx) : LO;
+    const edgeHi = metricRoom ? 100 - pctB(wallPx) : HI;
+    // Room for n slots = n × (table + walkway) − the walkway after the last one (the free board keeps its old sum).
+    const roomBreadth = metricRoom ? edgeHi - edgeLo + slotGapPct.gw : HI - LO;
 
-    while (cursor < ordered.length) {
+    // Units wait here in priority order. A unit that finds no slot in its row is DEFERRED to the next row, not
+    // dropped: only what is still waiting when the rows run off the far wall goes to the Unplaced tray.
+    let queue = ordered;
+    while (queue.length > 0) {
       // Greedy fill: how many upcoming units fit across the room breadth?
       const rowUnits: SolveUnit[] = [];
       let rowDepth = 0;
       let used = 0;
-      for (let i = cursor; i < ordered.length; i++) {
-        const unit = ordered[i]!;
+      for (const unit of queue) {
         const w = breadthOf(unit) + slotGapPct.gw;
         if (rowUnits.length > 0 && used + w > roomBreadth) break;
         rowUnits.push(unit);
         used += w;
         rowDepth = Math.max(rowDepth, depthOf(unit));
       }
-      const rowSign = u.x === 0 ? u.y : u.x;
       const depth = rowStart + rowSign * (slotGapPct.gh + rowDepth / 2);
-      const depthClamped = Math.max(LO, Math.min(HI, depth));
+      const depthLo = metricRoom ? pctD(wallPx) + rowDepth / 2 : LO;
+      const depthHi = metricRoom ? 100 - pctD(wallPx) - rowDepth / 2 : HI;
+      const depthClamped = Math.max(depthLo, Math.min(depthHi, depth));
+      const atFarWall = rowSign > 0 ? depth >= depthHi : depth <= depthLo;
 
-      // Centre-out slotting with per-slot verification + alternate-slot scan.
+      // Centre-out slot offsets (stage-centred), then slide the whole row along so its edges stay inside the walls
+      // (an off-centre stage no longer pushes half a row off the board).
+      const offsets: number[] = [];
       let right = 0;
       let left = 0;
-      let anyPlacedThisRow = false;
+      let minEdge = 0;
+      let maxEdge = 0;
       for (let k = 0; k < rowUnits.length; k++) {
-        const unit = rowUnits[k]!;
-        const w = breadthOf(unit) + slotGapPct.gw;
+        const b = breadthOf(rowUnits[k]!);
+        const w = b + slotGapPct.gw;
         let offset: number;
         if (k === 0) {
           offset = 0;
@@ -4484,33 +4522,46 @@ export function solveAutoLayout(input: SolveLayoutInput): SolveLayoutResult {
           offset = -(left + w / 2);
           left += w;
         }
+        offsets.push(offset);
+        minEdge = Math.min(minEdge, offset - b / 2);
+        maxEdge = Math.max(maxEdge, offset + b / 2);
+      }
+      let anchor = rowAnchor;
+      if (anchor + maxEdge > edgeHi) anchor = edgeHi - maxEdge;
+      if (anchor + minEdge < edgeLo) anchor = edgeLo - minEdge;
+
+      // Per-slot verification + alternate-slot scan.
+      const deferred: SolveUnit[] = [];
+      for (let k = 0; k < rowUnits.length; k++) {
+        const unit = rowUnits[k]!;
+        const offset = offsets[k]!;
         // Candidate slot centres to try: the natural slot, then nudged along
         // the row in both directions (alternate-slot scan), all in this row.
-        const baseCx = u.x === 0 ? rowAnchor + offset * v.x : depthClamped;
-        const baseCy = u.x === 0 ? depthClamped : rowAnchor + offset * v.y;
+        const baseCx = u.x === 0 ? anchor + offset * v.x : depthClamped;
+        const baseCy = u.x === 0 ? depthClamped : anchor + offset * v.y;
         let done = false;
         for (let step = 0; step <= 6 && !done; step++) {
           const nudges = step === 0 ? [0] : [step, -step];
           for (const ns of nudges) {
             const shift = ns * (breadthOf(unit) / 2 + slotGapPct.gw);
-            const cx = Math.max(LO, Math.min(HI, u.x === 0 ? baseCx + shift * v.x : baseCx));
-            const cy = Math.max(LO, Math.min(HI, u.x === 0 ? baseCy : baseCy + shift * v.y));
+            const rawX = u.x === 0 ? baseCx + shift * v.x : baseCx;
+            const rawY = u.x === 0 ? baseCy : baseCy + shift * v.y;
+            // A sized room's band check lives in tryPlaceUnit (edge to wall); the free board clamps to its centre band.
+            const cx = metricRoom ? rawX : Math.max(LO, Math.min(HI, rawX));
+            const cy = metricRoom ? rawY : Math.max(LO, Math.min(HI, rawY));
             if (tryPlaceUnit(unit, cx, cy)) {
               done = true;
-              anyPlacedThisRow = true;
               break;
             }
           }
         }
-        if (!done) {
-          // Defer to the next row by leaving it in the queue tail.
-          for (const m of unit.members) unplaced.push(m.table_id);
-        }
+        if (!done) deferred.push(unit);
       }
+      queue = [...deferred, ...queue.slice(rowUnits.length)];
       rowStart = depthClamped + rowSign * (rowDepth / 2);
-      cursor += rowUnits.length;
-      if (!anyPlacedThisRow && depthClamped >= HI) break; // ran off the board
+      if (atFarWall) break; // the next row would sit on this one: the rest go to the Unplaced tray
     }
+    for (const unit of queue) for (const m of unit.members) unplaced.push(m.table_id);
 
     return { placed, unplaced };
   };

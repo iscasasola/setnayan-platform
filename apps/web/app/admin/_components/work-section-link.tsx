@@ -13,7 +13,6 @@
  *     gives the same landing once the page is drawn.
  * Same words, same place, no filter. 🔒 app/admin/the-sla-pill-lands-on-its-queues.test.ts
  */
-import './work-section.css';
 import Link from 'next/link';
 import { useEffect, type ComponentProps } from 'react';
 import { SHEEN_MS } from '@/lib/motion-table';

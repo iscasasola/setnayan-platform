@@ -6,7 +6,8 @@
  * camera and no network. DEV-ONLY (this folder 404s in production; `the-lab-never-ships.test.ts`).
  *
  *   · the camera is a drawn, moving stream (a canvas), front or back; the back lens reports zoom from 0.5 and a torch
- *     (`&lens=plain` reports nothing, like an iPhone);
+ *     (`&lens=plain` reports nothing, like an iPhone); `&cam=real` keeps the device's own camera (filming on a phone,
+ *     served over https so the camera is allowed) while the server stays faked;
  *   · /api/papic/guest-missions answers the prototype's ten challenges (`&paused=1` — the host paused them);
  *   · completing, sharing and tagging answer OK;
  *   · the upload lane: `&up=ok` (default) lands every shot · `hang` keeps it sending · `off` cuts the signal ·
@@ -20,6 +21,7 @@ const q = typeof window !== 'undefined' ? new URLSearchParams(window.location.se
 const ON = q?.get('fake') === '1';
 const UP = q?.get('up') ?? 'ok';
 const PAUSED = q?.get('paused') === '1';
+const REAL_CAM = q?.get('cam') === 'real';
 
 const row = (
   n: number,
@@ -111,11 +113,7 @@ let lastFacing: unknown = 'environment';
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 let captureN = 0;
 
-function install() {
-  if (!ON || (window as unknown as { __labFakes?: boolean }).__labFakes) return;
-  (window as unknown as { __labFakes?: boolean }).__labFakes = true;
-
-  const md = navigator.mediaDevices ?? ({} as MediaDevices);
+function installDrawnCamera(md: MediaDevices) {
   Object.defineProperty(navigator, 'mediaDevices', { value: md, configurable: true });
   md.getUserMedia = async (c?: MediaStreamConstraints) => {
     const v = c?.video;
@@ -127,6 +125,14 @@ function install() {
       { deviceId: 'lab-back', kind: 'videoinput', label: 'Back Camera', groupId: 'lab' },
       { deviceId: 'lab-front', kind: 'videoinput', label: 'Front Camera', groupId: 'lab' },
     ] as MediaDeviceInfo[];
+}
+
+function install() {
+  if (!ON || (window as unknown as { __labFakes?: boolean }).__labFakes) return;
+  (window as unknown as { __labFakes?: boolean }).__labFakes = true;
+
+  const md = navigator.mediaDevices ?? ({} as MediaDevices);
+  if (!REAL_CAM) installDrawnCamera(md);
 
   if (UP === 'memory') Object.defineProperty(window, 'indexedDB', { value: undefined, configurable: true });
   if (UP === 'off') Object.defineProperty(navigator, 'onLine', { get: () => false, configurable: true });

@@ -48,7 +48,7 @@ export type ScheduledArticle = {
 export const FIRST_PUBLISH_DAY = '2026-12-08';
 
 /** The migration file that carries these posts into production. */
-export const DECEMBER_ARTICLES_MIGRATION = '20271376986436_the_december_feature_articles.sql';
+export const DECEMBER_ARTICLES_MIGRATION = '20271378359155_the_december_feature_articles.sql';
 
 export const DECEMBER_2026_ARTICLES: readonly ScheduledArticle[] = [
   {

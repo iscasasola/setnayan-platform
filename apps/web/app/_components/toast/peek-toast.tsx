@@ -76,9 +76,16 @@ export const PEEK_TOAST_MOTION = 'sn-m-toast';
 /** The app's notification LAYER — fixed to the screen, over everything, taking no tap; it names no edge (the update
  *  notice stands on this same layer at the top, `stale-tab-notice-lift.tsx`). */
 export const PEEK_TOAST_LAYER = 'pointer-events-none fixed inset-x-0 z-[100] flex justify-center pl-[max(0.75rem,var(--sn-safe-l))] pr-[max(0.75rem,var(--sn-safe-r))]';
-/** Where the TOAST sits on that layer: bottom centre, above the thumb row or the bottom nav (`.sn-m-toast-place`
- *  reads `--sn-thumb-clear`). */
-export const PEEK_TOAST_PLACE = `sn-m-toast-place ${PEEK_TOAST_LAYER}`;
+/** Where the TOAST sits on that layer: bottom centre, above the thumb row or the bottom nav (`--sn-thumb-clear`) — AND above
+ *  whatever floats over that row (owner 5 Dec 2026, *"Yes, fix it"*: on the seat plan the "Cleared N seats · Undo" pill sat
+ *  ON the "To seat" tray, two guest faces under it). Everything at the foot publishes what it really covers as
+ *  `--sn-thumb-room` (lib/thumb-room.ts: the row, the tray, the cards over it), so the toast stands on the higher of the two.
+ *  From 1024 the foot is 1.5 rem over the safe area, again unless something floats higher. Its own classes, not a rule in
+ *  globals.css (the stylesheet's byte ceiling, lib/the-stylesheet-stays-in-budget.test.ts).
+ *  🔒 seating/_components/the-bulk-undo-stays-and-clears-the-tray.test.ts */
+export const PEEK_TOAST_BOTTOM =
+  'bottom-[max(var(--sn-thumb-clear),var(--sn-thumb-room,0px))] lg:bottom-[max(calc(1.5rem+env(safe-area-inset-bottom)),var(--sn-thumb-room,0px))]';
+export const PEEK_TOAST_PLACE = `${PEEK_TOAST_BOTTOM} ${PEEK_TOAST_LAYER}`;
 /** The pill: 48 px with one line of words — and as tall as two lines need, never more. Its words are centred. */
 export const PEEK_TOAST_PILL =
   'flex min-h-12 max-w-full items-center justify-center gap-3 rounded-full px-[22px] py-1.5 text-center text-[14px] font-medium leading-[1.25] shadow-[0_14px_30px_-12px_rgba(0,0,0,.5)]';

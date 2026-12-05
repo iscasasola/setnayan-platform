@@ -10,18 +10,19 @@
  *       does not leave at all. One-seat moves keep the 6-s window.
  *   2 · PLACE — the toast stood on `--sn-thumb-clear` (the thumb row's own fixed height), so it covered the tray drawn
  *       over the row (two guest faces). It now stands on the higher of that and `--sn-thumb-room` — the height the
- *       tray, the row and every card over the row MEASURE and publish (lib/thumb-room.ts) — one rule, in globals.css.
+ *       tray, the row and every card over the row MEASURE and publish (lib/thumb-room.ts) — one rule, PeekToast's own
+ *       `PEEK_TOAST_BOTTOM` (not globals.css: its byte ceiling).
  *
  * Sabotage (each goes red): drop `lasting: true` from `autoRunToast` · put an inline autoRun toast back at any of its
  * three places · lower `PEEK_TOAST_LASTING_MS` under 10 000 · drop `lasting` from SeatToast's PeekToast · drop the hold
- * from the Undo button · put `.sn-m-toast-place` back on `--sn-thumb-clear` alone · drop the tray's `useThumbRoom`.
+ * from the Undo button · put `PEEK_TOAST_BOTTOM` back on `--sn-thumb-clear` alone · drop the tray's `useThumbRoom`.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from '@/lib/strip-comments';
-import { PEEK_TOAST_ACTION_MS, PEEK_TOAST_LASTING_MS } from '@/app/_components/toast/peek-toast';
+import { PEEK_TOAST_ACTION_MS, PEEK_TOAST_BOTTOM, PEEK_TOAST_LASTING_MS, PEEK_TOAST_PLACE } from '@/app/_components/toast/peek-toast';
 
 const WEB = process.cwd();
 const HERE = join(WEB, 'app', 'dashboard', '[eventId]', 'seating', '_components');
@@ -29,7 +30,6 @@ const code = (f: string) => stripComments(readFileSync(f, 'utf8'));
 const ED = code(join(HERE, 'seating-editor.tsx'));
 const PHONE = code(join(HERE, 'seat-plan-phone.tsx'));
 const TOAST = code(join(WEB, 'app', '_components', 'toast', 'peek-toast.tsx'));
-const CSS = readFileSync(join(WEB, 'app', 'globals.css'), 'utf8');
 
 /** The chosen floor for an Undo that puts back every seat. */
 const BULK_UNDO_FLOOR_MS = 10_000;
@@ -60,16 +60,14 @@ test('2 · every bulk seat change draws ONE lasting toast, at every place it is 
   assert.match(PHONE, /lasting=\{Boolean\(toast\.lasting && toast\.onUndo\)\}/, 'SeatToast drops `lasting`');
 });
 
-test('3 · the toast stands above the tray and the row — on the measured room, one rule', () => {
-  const rule = (sel: string, from = 0) => {
-    const at = CSS.indexOf(`${sel} {`, from);
-    assert.ok(at >= 0, `${sel} is gone`);
-    return { body: CSS.slice(at, CSS.indexOf('}', at)), at };
-  };
-  const phone = rule('.sn-m-toast-place');
-  assert.match(phone.body, /bottom:\s*max\(var\(--sn-thumb-clear\), var\(--sn-thumb-room, 0px\)\);/, 'the toast sits on the tray again');
-  const desk = rule('.sn-m-toast-place', phone.at + 1);
-  assert.match(desk.body, /bottom:\s*max\(calc\(1\.5rem \+ env\(safe-area-inset-bottom\)\), var\(--sn-thumb-room, 0px\)\);/);
+test('3 · the toast stands above the tray and the row — on the measured room, one rule, out of globals.css', () => {
+  assert.equal(
+    PEEK_TOAST_BOTTOM,
+    'bottom-[max(var(--sn-thumb-clear),var(--sn-thumb-room,0px))] lg:bottom-[max(calc(1.5rem+env(safe-area-inset-bottom)),var(--sn-thumb-room,0px))]',
+    'the toast sits on the tray again',
+  );
+  assert.ok(PEEK_TOAST_PLACE.startsWith(`${PEEK_TOAST_BOTTOM} `), 'the toast’s place does not use its own bottom');
+  assert.doesNotMatch(PEEK_TOAST_PLACE, /sn-m-toast-place/, 'the global place (thumb row only) would fight the toast’s own bottom');
   // The tray publishes its room (the token the toast stands on), and the toast is not nudged per screen.
   const tray = code(join(HERE, 'seat-face-tray.tsx'));
   assert.match(tray, /useThumbRoom\(trayRef\);/, 'the tray no longer publishes what it covers');

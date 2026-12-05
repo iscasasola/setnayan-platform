@@ -39,6 +39,7 @@ import {
 import { revalidateShopPage } from '@/lib/shop-page-cache';
 import { bookingWindowFromForm } from '@/lib/booking-window';
 import { SCHEDULE_OR_HALL_POOLS } from '@/lib/schedule-pool-kinds';
+import { linkServiceHalls } from '@/lib/service-card-save-parts';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -238,7 +239,8 @@ export async function addManualBlock(formData: FormData): Promise<void> {
   }
 
   const { error } = await insertManualBlock(supabase, profile.vendor_profile_id, { poolId, startDate, endDate, label, repeat, dayPart });
-  if (error) fail('save_failed');
+  // 📅 A teammate's expo-mode hold (the `vendor_calendar_blocks_respect_holds` trigger) is said as itself, not "try again".
+  if (error) fail(/date_held/.test(error.message ?? '') ? 'date_held' : 'save_failed');
 
   revalidateShopPage(profile.vendor_profile_id);
   revalidateScheduleSurfaces();
@@ -324,8 +326,8 @@ export async function importExternalClient(formData: FormData): Promise<void> {
   });
   if (error) {
     // Import is free now — the RPC no longer burns tokens, so there's no
-    // insufficient-balance path left; any error is a genuine save failure.
-    backToCalendar(formData, 'save_failed');
+    // insufficient-balance path left; a teammate's expo hold is said as itself, any other error is a save failure.
+    backToCalendar(formData, /date_held/.test(error.message ?? '') ? 'date_held' : 'save_failed');
   }
   const status = (data as { status?: string; reason?: string } | null)?.status;
   if (status !== 'ok') {
@@ -1025,30 +1027,9 @@ export async function setServiceHalls(formData: FormData): Promise<void> {
   const [serviceId] = (await ownedServiceIds(supabase, profile.vendor_profile_id, [str(formData, 'vendor_service_id')])) ?? [];
   if (!serviceId) backToCalendar(formData, 'save_failed');
   const asked = [...new Set(formData.getAll('pool_ids').map((v) => String(v)).filter(Boolean))];
-  let halls: string[] = [];
-  if (asked.length > 0) {
-    const { data } = await supabase
-      .from('vendor_schedule_pools')
-      .select('pool_id')
-      .eq('vendor_profile_id', profile.vendor_profile_id)
-      .eq('is_hall', true)
-      .or(SCHEDULE_OR_HALL_POOLS)
-      .in('pool_id', asked);
-    halls = ((data ?? []) as { pool_id: string }[]).map((r) => r.pool_id);
-    if (halls.length !== asked.length) backToCalendar(formData, 'bad_pool');
-  }
-  const { error: delErr } = await supabase
-    .from('vendor_service_halls')
-    .delete()
-    .eq('vendor_service_id', serviceId)
-    .eq('vendor_profile_id', profile.vendor_profile_id);
-  if (delErr) backToCalendar(formData, 'save_failed');
-  if (halls.length > 0) {
-    const { error } = await supabase
-      .from('vendor_service_halls')
-      .insert(halls.map((pool_id) => ({ vendor_service_id: serviceId, pool_id, vendor_profile_id: profile.vendor_profile_id })));
-    if (error) backToCalendar(formData, 'save_failed');
-  }
+  // THE ONE WRITER of a card's hall links (`lib/service-card-save-parts.ts`), shared with a new card from Spaces.
+  const linked = await linkServiceHalls(supabase, profile.vendor_profile_id, serviceId, asked);
+  if (linked) backToCalendar(formData, linked);
   revalidateScheduleSurfaces();
   // From a card in the Shop ("Uses"), back to the Shop; from Dates, back to Dates.
   if (str(formData, 'return_to') === 'shop') {

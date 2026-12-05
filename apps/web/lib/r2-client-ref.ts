@@ -525,6 +525,18 @@ export function vendorOwnedMediaPolicy(vendorProfileId: string): ClientRefPolicy
 }
 
 /**
+ * 📐 A venue's floor plan (owner 5 Dec 2026, "VENUES READ A FLOOR PLAN INTO SPACES"): uploaded through `/api/upload` to
+ * the shop's PRIVATE `supplier-files/<shop>/floor-plans/` (no new bucket, no new root), then read by
+ * `lib/floor-plan-read.server.ts`. Pinned to the shop's own folder: a ref naming another shop's plan is refused.
+ */
+export function floorPlanPolicy(vendorProfileId: string): ClientRefPolicy {
+  return {
+    bucket: 'setnayan-thread-files',
+    prefixes: [`supplier-files/${vendorProfileId}/floor-plans/`],
+  };
+}
+
+/**
  * A vendor's verification documents. The ONE client-ref flow that legitimately
  * targets a private bucket, so it names it explicitly — and is pinned hard to
  * the vendor's own folder.

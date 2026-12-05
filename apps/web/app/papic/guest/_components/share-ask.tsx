@@ -66,7 +66,7 @@ export function ShareAskSheet({
       labelledById={titleId}
       head={
         <div className="flex items-start justify-between gap-3 px-4 pb-2 pt-1">
-          <h2 id={titleId} tabIndex={-1} className="font-serif text-sn-22 font-medium leading-tight text-ink">
+          <h2 id={titleId} tabIndex={-1} className="font-serif text-sn-3xl font-medium leading-tight text-ink">
             Can {hosts} feature your shots on their event page?
           </h2>
           <button type="button" className="pc-close pc-board" aria-label="Go back without answering" onClick={onNotNow}>
@@ -77,7 +77,7 @@ export function ShareAskSheet({
         </div>
       }
     >
-      <div className="pc-board pc-ask" data-camera-share-ask="">
+      <div className="pc-board pc-shareq" data-camera-share-ask="">
         <p className="pc-askline">They still pick each one. Your photos reach them either way.</p>
         {/* Two EQUAL answers: the same ring, the same size; the one being saved fills, the other waits. */}
         <div className="pc-askacts">
@@ -156,7 +156,9 @@ export function FeaturingControls({
   };
   const state = busy
     ? 'Saving…'
-    : (msg ?? (unread ? 'Couldn’t read your saved choice. Your shots stay private until you set it.' : 'Saved for you, for this event only.'));
+    : (msg ?? (unread ? 'Couldn’t read your saved choice. Your shots stay private until you set it.' : null));
+  // At rest the note above already says it is saved for this event (v13 draws no box); the live region stays mounted
+  // so a save, a failure or an unread answer is still announced.
   return (
     <div data-camera-share="">
       <div className="pc-rows">

@@ -72,7 +72,7 @@ test('4 · the table lands on the grid — the core’s row, the row’s shifted
   assert.match(commit, /const slot = gridSlotFor\(d\.type, d\.capacity\);\s*const at = slot \?\? computeSpawnFor\(d\.type, d\.capacity\);/, 'the grid is not asked first');
   assert.match(commit, /fd\.set\('x_pos', String\(at\.x\)\);/);
   assert.match(commit, /for \(const m of moved\) if \(\(await writeSpot\(m\.id, m\)\) === null\) return;/, 'the re-centred row is not written');
-  assert.match(ed, /data-floor-add-ghost=""/, 'the floor does not show where it lands');
+  assert.match(ed, /data-floor-add-ghost=\{ghostRound \? 'round' : 'box'\}/, 'the floor does not show where it lands (in the chosen shape)');
   assert.match(ed, /const slot = gridSlotFor\(addDraft\.type, addDraft\.capacity\);/, 'the ghost is not the same answer the add uses');
 });
 

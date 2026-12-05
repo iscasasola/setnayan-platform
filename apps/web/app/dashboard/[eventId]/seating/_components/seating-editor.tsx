@@ -244,7 +244,7 @@ import { SeatCheckSheet } from './seat-check';
 import { EASE_SETTLE, SHEEN_MS } from '@/lib/motion-table';
 import { formatCount } from '@/lib/format-number';
 import { planTableBadges } from '@/lib/plan-table-badges';
-import { hostNameClash, renameWrites, tableDisplayNames, withDisplayNames } from '@/lib/table-auto-name';
+import { hostNameClash, isDefaultTableLabel, renameWrites, tableDisplayNames, withDisplayNames } from '@/lib/table-auto-name';
 import { TableNameSheet } from './table-name-row';
 import { guestsViewHref } from '@/lib/guests-views';
 import {
@@ -342,6 +342,9 @@ function isSeatingLockLost(err: unknown): boolean {
 
 /** 📵 What the plan's notice strip says when a press's request never answered or was refused. */
 const SEAT_PLAN_NOT_SAVED = 'Couldn’t save that — please try again.';
+/** ⚡ A table drawn before its save answers (walk fault 7): its id until the saved row replaces it. Never sent to a write. */
+const PENDING_TABLE = 'saving:';
+const isPendingTable = (id: string) => id.startsWith(PENDING_TABLE);
 /** 🪑 D · a preview or an Accept that did not go through (seat plan § 4.6): nothing changed, and it says so. */
 const ARRANGE_FAILED_WORDS = 'Couldn’t make a plan. Nothing changed.';
 /** 🪪 Show ⇅ › On the cards — the keys its two choices wear in the menu, and where this device remembers the pick. */
@@ -605,9 +608,7 @@ export function SeatingEditor({
   plan3d,
   genderSeparationNote,
   venueHall = null,
-  seatShortfall,
   nonDeclinedCount,
-  totalSeats,
   autoplaceEnabled,
   adjacencyEnabled,
   reservedCount,
@@ -688,9 +689,11 @@ export function SeatingEditor({
   );
   const [guests, applyGuestOpt] = useOptimistic(guestsBase, (state: SeatingGuest[], op: GuestSeatOp) => {
     switch (op.type) {
+      /* 🪑 Every seat op here is a HAND placement, which the server stamps 'couple' (`placedByCouple`): the optimistic row
+         says so too, never the old "placed by Auto arrange" for the ~2 s the save takes (walk small fault, 5 Dec 2026). */
       case 'seat':
         return state.map((g) =>
-          g.guest_id === op.guestId ? { ...g, seated_table_id: op.tableId, seat_number: op.seat } : g,
+          g.guest_id === op.guestId ? { ...g, seated_table_id: op.tableId, seat_number: op.seat, seat_placed_by: 'couple' as const } : g,
         );
       case 'unseat':
         return state.map((g) =>
@@ -707,7 +710,7 @@ export function SeatingEditor({
       case 'seatGroup': {
         const set = new Set(op.ids);
         return state.map((g) =>
-          set.has(g.guest_id) ? { ...g, seated_table_id: op.tableId, seat_number: null } : g,
+          set.has(g.guest_id) ? { ...g, seated_table_id: op.tableId, seat_number: null, seat_placed_by: 'couple' as const } : g,
         );
       }
       default:
@@ -718,9 +721,11 @@ export function SeatingEditor({
     tablesBase,
     (
       state: EventTableRow[],
-      op: { type: 'delete'; id: string } | { type: 'chair'; id: string; seat: number; removed: boolean } | { type: 'kind'; id: string; kind: TableKind } | { type: 'capacity'; id: string; capacity: number },
+      op: { type: 'delete'; id: string } | { type: 'chair'; id: string; seat: number; removed: boolean } | { type: 'kind'; id: string; kind: TableKind } | { type: 'capacity'; id: string; capacity: number } | { type: 'add'; row: EventTableRow },
     ) =>
-      op.type === 'delete'
+      op.type === 'add'
+        ? [...state, op.row]
+        : op.type === 'delete'
         ? state.filter((t) => t.table_id !== op.id)
         : op.type === 'capacity'
           ? state.map((t) => (t.table_id === op.id ? { ...t, capacity: op.capacity, removed_seats: [] } : t))
@@ -1106,7 +1111,13 @@ export function SeatingEditor({
   // Positions are owned by the auto-place layout-effect below (it resolves a
   // non-overlapping home for every table before paint). Until it runs, the
   // render falls back to defaultGrid, which keeps SSR + first paint stable.
-  const [positions, setPositions] = useState<Record<string, LocalPos>>({});
+  // 🪑 …but a table with a SAVED spot starts there (walk small fault, 5 Dec 2026): left to the default grid until the
+  // canvas was measured, every saved table was drawn in the wrong place for about a second, then jumped home.
+  const [positions, setPositions] = useState<Record<string, LocalPos>>(() => {
+    const saved: Record<string, LocalPos> = {};
+    for (const t of tablesProp) if (t.x_pos != null && t.y_pos != null) saved[t.table_id] = { x: Number(t.x_pos), y: Number(t.y_pos) };
+    return saved;
+  });
   const [dragId, setDragId] = useState<string | null>(null);
   const [dirty, setDirty] = useState<Set<string>>(new Set());
   const [pickedId, setPickedId] = useState<string | null>(null);
@@ -1123,7 +1134,9 @@ export function SeatingEditor({
   };
   /* 🔔 The floor's own one-line results — "Table 2 added beside Table 1 · Undo", "8 guests seated at 2 tables · Undo"
      (owner 2026-11-20: one line with Undo, clear of the zoom). In Guests it is the thumb row's toast (`seatToast`). */
-  const [floorNote, setFloorNote] = useState<{ text: string; undo: (() => void) | null } | null>(null);
+  /** `named`: the line names a table by its id, read at render (`nameOf`) — a new "Table 2" that the seater fills with
+   *  the Barkada is "Barkada added", the name every other surface shows (walk small fault, 5 Dec 2026). */
+  const [floorNote, setFloorNote] = useState<{ text: string; undo: (() => void) | null; named?: { tableId: string; beside: string | null } } | null>(null);
   /** ＋ The Add box is open (Guests): shape and seats one row above it, the floor showing where the table lands. */
   const [addingTable, setAddingTable] = useState(false);
   const [addDraft, setAddDraft] = useState<{ type: TableType; capacity: number }>({ type: DEFAULT_TABLE_TYPE, capacity: 10 });
@@ -1255,11 +1268,18 @@ export function SeatingEditor({
   const [liveHolderHeartbeatAt, setLiveHolderHeartbeatAt] = useState<string | null>(null);
   /* 🗑 Table deletes waiting out their Undo window still need the lock: written before it is given back (Done, leaving). */
   const heldDeleteFlushes = useRef<Set<() => Promise<void>>>(new Set());
+  /* 💾 …and so do the layout's unsaved moves (a dragged table, the room's size, the stage): null while nothing is unsaved. */
+  const layoutFlushRef = useRef<(() => Promise<void>) | null>(null);
   const lock = useSeatingLock(eventId, me.name, liveHolderHeartbeatAt, {
     beforeRelease: () => {
       const waiting = [...heldDeleteFlushes.current];
       heldDeleteFlushes.current.clear();
-      return Promise.all(waiting.map((flush) => flush()));
+      const layout = layoutFlushRef.current;
+      layoutFlushRef.current = null;
+      return Promise.all([
+        ...waiting.map((flush) => flush()),
+        layout ? layout().catch((err: unknown) => console.error('seat plan: unsaved layout not written on leaving', err)) : null,
+      ]);
     },
   });
   /* 🧪 The lab's stand-ins for the floor's four writes (null in the app — `seat-floor-writes.ts`). With them the lab
@@ -1586,6 +1606,11 @@ export function SeatingEditor({
   // not count, and a declined guest is not "unseated".
   const totalCapacity = tables.reduce((acc, t) => acc + effectiveCapacity(t.capacity, t.removed_seats), 0);
   const unseatedCount = countStillToSeat(guests);
+  /* 🪑 THE SEATS, FROM THE LIVE TABLES (walk fault 5, 5 Dec 2026): the Tables step and the shortfall banner read the
+     page's load-time `totalSeats` / `seatShortfall`, so a deleted table still read "1 table · 10 seats for 6". Both are
+     the tables on screen now (a held delete, a chair taken away and a grown table included). */
+  const totalSeats = totalCapacity;
+  const seatShortfall = Math.max(0, nonDeclinedCount - totalSeats);
 
   // Linked tables collapse into ONE display unit (combined name + summed seats)
   // for the panel + caterer lists, so a joined set reads as a single pooled
@@ -3057,8 +3082,11 @@ export function SeatingEditor({
 
   // ⬛ A square's seat count (4–12) — saved through `updateTableType` with a capacity; guests whose chair goes away
   //    move to a chair that stays (`planSquareResize`). A refusal or a failure is said, never a ✓.
-  const resizeSquare = (t: EventTableRow, seats: number) => {
-    if (!canEdit || t.table_type !== 'square') return;
+  /* 🪑 A table's chair COUNT changes: a square's −/+ (4–12), and + on any other shape past its last chair, up to what
+     the shape seats (owner 5 Dec 2026, walk ruling 1 — `seatCounter`'s `grows`). One write: `updateTableType` with a
+     `capacity`. */
+  const resizeTableCapacity = (t: EventTableRow, seats: number) => {
+    if (!canEdit || seats > maxSeatsOfType(t.table_type)) return;
     /* 🧭 A bigger table keeps the walkway (2 Dec 2026 drawing): it slides to the nearest free spot close by, or the +
        is refused with the reason. Fewer seats only ever shrink it. */
     let slideTo: LocalPos | null = null;
@@ -3082,7 +3110,7 @@ export function SeatingEditor({
     fd.set('event_id', eventId);
     fd.set('lock_id', lock.lockId ?? '');
     fd.set('table_id', t.table_id);
-    fd.set('table_type', 'square');
+    fd.set('table_type', t.table_type);
     fd.set('capacity', String(seats));
     startTransition(async () => {
       /* The number and the chairs move AT the press; a refused save puts them back and says so. */
@@ -3314,6 +3342,7 @@ export function SeatingEditor({
       removed: removedSeatSet(t.removed_seats, cap),
       occupied: occ.map((g) => g !== null),
       locked: occ.map((g) => g?.seat_locked === true),
+      max: maxSeatsOfType(t.table_type),
     });
   };
   const decSeat = (t: EventTableRow) => {
@@ -3337,8 +3366,11 @@ export function SeatingEditor({
   };
   const incSeat = (t: EventTableRow) => {
     if (!canEdit) return;
-    const seat = counterFor(t).more;
-    if (seat === null) return; // none removed to restore
+    const c = counterFor(t);
+    const seat = c.more;
+    if (seat === null) return; // at the shape's limit
+    // 🪑 None removed: + adds a chair the table never had, up to its shape's count (walk ruling 1).
+    if (c.grows) return resizeTableCapacity(t, c.capacity + 1);
     toggleSeat(t.table_id, seat, false);
     setSeatNotice({ tableId: t.table_id, seat, removed: false });
   };
@@ -3658,6 +3690,29 @@ export function SeatingEditor({
     const before = moved.flatMap((m) => (positions[m.id] ? [{ id: m.id, ...positions[m.id]! }] : []));
     const beside = slot?.beside ? shownNames.get(slot.beside) ?? null : null;
     startTransition(async () => {
+      /* ⚡ THE NEW TABLE IS DRAWN AT ONCE (walk fault 7, 5 Dec 2026): it took ~4 s to appear (the toast said "added",
+         the room was empty, "Saving…"). It stands where it will land from the press, untouchable until saved; the
+         saved row replaces it when the save answers, and a failed save takes it away with the "not saved" notice. */
+      if (!floorWrites && at) {
+        applyTableOpt({
+          type: 'add',
+          row: {
+            table_id: `${PENDING_TABLE}${Date.now()}`,
+            public_id: '',
+            event_id: eventId,
+            table_label: d.label,
+            label_is_auto: isDefaultTableLabel(d.label),
+            table_type: d.type,
+            capacity: d.capacity,
+            sort_order: Number.MAX_SAFE_INTEGER,
+            x_pos: at.x,
+            y_pos: at.y,
+            removed_seats: [],
+            table_kind: isVenue ? 'regular' : d.kind,
+            is_vip: !isVenue && d.kind === 'vip',
+          },
+        });
+      }
       const made = await runGated(() => (floorWrites?.createTable ?? createTable)(fd));
       if (!made) return; // not saved: the box stays open with what was typed, and the notice says so
       // The row re-centres: only tables still on the grid shift (the core never lists a hand-placed one).
@@ -3667,6 +3722,7 @@ export function SeatingEditor({
       const newId = made.tableId;
       setFloorNote({
         text: beside ? `${d.label} added beside ${beside}` : `${d.label} added`,
+        named: newId ? { tableId: newId, beside } : undefined,
         undo: newId
           ? () => {
               setFloorNote(null);
@@ -5637,111 +5693,119 @@ export function SeatingEditor({
   }, [cocktail.enabled]);
 
   const layoutDirty = dirty.size > 0 || floorDirty || boothsDirty || signsDirty;
-  const saveLayout = () => {
-    if (!canEdit) return;
+  /* 💾 THE LAYOUT'S WRITES, ONE PLACE (walk fault 1, 5 Dec 2026): Save, Done, the 3D switch AND leaving all send the same
+     writes. Leaving (in-app navigation, back, a tab closing) used to send only the held table DELETES (#8727) before the
+     lock was given back, so a moved table read "1 unsaved", the host went Home, and the table was back in its old spot
+     on return. `layoutFlushRef` hands these writes to the lock's `beforeRelease`, so every exit writes what is unsaved
+     BEFORE the lock goes. A step that fails throws to its caller (Save says it; leaving logs it through the action). */
+  const writeLayoutNow = async () => {
     const ids = Array.from(dirty);
     const fdDirty = floorDirty;
     const bDirty = boothsDirty;
     const sDirty = signsDirty;
     const lockId = lock.lockId ?? '';
+    if (bDirty) {
+      const fd = new FormData();
+      fd.set('event_id', eventId);
+      fd.set('lock_id', lockId);
+      fd.set('booths', boothsPayload(booths));
+      fd.set(MERGE_BASE_FIELD, boothsPayload(boothsBase.current));
+      await saveBooths(fd);
+      boothsBase.current = booths;
+      setBoothsDirty(false);
+    }
+    if (sDirty) {
+      const fd = new FormData();
+      fd.set('event_id', eventId);
+      fd.set('lock_id', lockId);
+      fd.set('signs', signsPayload(signs));
+      fd.set(MERGE_BASE_FIELD, signsPayload(signsBase.current));
+      await saveSigns(fd);
+      signsBase.current = signs;
+      setSignsDirty(false);
+    }
+    for (const id of ids) {
+      const pos = positions[id];
+      if (!pos) continue;
+      const fd = new FormData();
+      fd.set('event_id', eventId);
+      fd.set('lock_id', lockId);
+      fd.set('table_id', id);
+      fd.set('x_pos', String(pos.x));
+      fd.set('y_pos', String(pos.y));
+      await updateTablePosition(fd);
+    }
+    if (fdDirty) {
+      const fd = new FormData();
+      fd.set('event_id', eventId);
+      fd.set('lock_id', lockId);
+      fd.set('stage_x', String(stage.x));
+      fd.set('stage_y', String(stage.y));
+      fd.set('stage_w', String(stage.w));
+      fd.set('stage_h', String(stage.h));
+      fd.set('entrance_enabled', entrance.enabled ? 'true' : 'false');
+      fd.set('entrance_x', String(entrance.x));
+      fd.set('entrance_y', String(entrance.y));
+      fd.set('entrance_kind', entrance.kind);
+      fd.set('entrance_depth_m', String(entrance.depthM));
+      fd.set('dance_enabled', dance.enabled ? 'true' : 'false');
+      fd.set('dance_x', String(dance.x));
+      fd.set('dance_y', String(dance.y));
+      fd.set('dance_w', String(dance.w));
+      fd.set('dance_h', String(dance.h));
+      fd.set('service_entrance_enabled', serviceDoor.enabled ? 'true' : 'false');
+      fd.set('service_entrance_x', String(serviceDoor.x));
+      fd.set('service_entrance_y', String(serviceDoor.y));
+      const speakersMoved =
+        speakers.enabled !== speakersSaved.current.enabled || speakers.x !== speakersSaved.current.x || speakers.y !== speakersSaved.current.y;
+      if (speakersMoved) {
+        fd.set('speakers_enabled', speakers.enabled ? 'true' : 'false');
+        fd.set('speakers_x', String(speakers.x));
+        fd.set('speakers_y', String(speakers.y));
+      }
+      const sizesChanged = floorSizes !== floorSizesSaved.current;
+      if (sizesChanged) {
+        const m = (v: number | null) => (v === null ? '' : String(v));
+        fd.set('speakers_width_m', m(floorSizes.speakers.w));
+        fd.set('speakers_length_m', m(floorSizes.speakers.l));
+        fd.set('entrance_width_m', m(floorSizes.entrance.w));
+        fd.set('service_entrance_width_m', m(floorSizes.service.w));
+      }
+      fd.set('cocktail_enabled', cocktail.enabled ? 'true' : 'false');
+      fd.set('cocktail_x', String(cocktail.x));
+      fd.set('cocktail_y', String(cocktail.y));
+      fd.set('cocktail_w', String(cocktail.w));
+      fd.set('cocktail_h', String(cocktail.h));
+      fd.set('cocktail_label', cocktail.label);
+      fd.set('cocktail_vendor_edit', cocktail.vendorEdit ? 'true' : 'false');
+      fd.set('cocktail_linked', cocktail.linked ? 'true' : 'false');
+      if (venue.enabled && venue.width > 0 && venue.length > 0) {
+        fd.set('venue_width_m', String(venue.width));
+        fd.set('venue_length_m', String(venue.length));
+      }
+      // 👥 …and the floor it started from: only the columns this editor changed are written.
+      fd.set(MERGE_BASE_FIELD, JSON.stringify(floorBase.current));
+      await saveFloorPlan(fd);
+      if (speakersMoved) speakersSaved.current = speakers;
+      if (sizesChanged) floorSizesSaved.current = floorSizes;
+      const sent: Record<string, string> = {};
+      for (const [k, v] of fd.entries()) if (k !== 'event_id' && k !== 'lock_id' && k !== MERGE_BASE_FIELD && typeof v === 'string') sent[k] = v;
+      floorBase.current = sent;
+    }
+    setDirty(new Set());
+    setFloorDirty(false);
+    setSavedAt(
+      new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
+    );
+  };
+  const saveLayout = () => {
+    if (!canEdit) return;
     startTransition(async () => {
       // Multi-step save — if any step reports the lock was lost (a peer took
       // over mid-save), drop to view-only and stop instead of erroring out the
       // remaining writes. Other errors propagate as before.
       try {
-        if (bDirty) {
-          const fd = new FormData();
-          fd.set('event_id', eventId);
-          fd.set('lock_id', lockId);
-          fd.set('booths', boothsPayload(booths));
-          fd.set(MERGE_BASE_FIELD, boothsPayload(boothsBase.current));
-          await saveBooths(fd);
-          boothsBase.current = booths;
-          setBoothsDirty(false);
-        }
-        if (sDirty) {
-          const fd = new FormData();
-          fd.set('event_id', eventId);
-          fd.set('lock_id', lockId);
-          fd.set('signs', signsPayload(signs));
-          fd.set(MERGE_BASE_FIELD, signsPayload(signsBase.current));
-          await saveSigns(fd);
-          signsBase.current = signs;
-          setSignsDirty(false);
-        }
-        for (const id of ids) {
-          const pos = positions[id];
-          if (!pos) continue;
-          const fd = new FormData();
-          fd.set('event_id', eventId);
-          fd.set('lock_id', lockId);
-          fd.set('table_id', id);
-          fd.set('x_pos', String(pos.x));
-          fd.set('y_pos', String(pos.y));
-          await updateTablePosition(fd);
-        }
-        if (fdDirty) {
-          const fd = new FormData();
-          fd.set('event_id', eventId);
-          fd.set('lock_id', lockId);
-          fd.set('stage_x', String(stage.x));
-          fd.set('stage_y', String(stage.y));
-          fd.set('stage_w', String(stage.w));
-          fd.set('stage_h', String(stage.h));
-          fd.set('entrance_enabled', entrance.enabled ? 'true' : 'false');
-          fd.set('entrance_x', String(entrance.x));
-          fd.set('entrance_y', String(entrance.y));
-          fd.set('entrance_kind', entrance.kind);
-          fd.set('entrance_depth_m', String(entrance.depthM));
-          fd.set('dance_enabled', dance.enabled ? 'true' : 'false');
-          fd.set('dance_x', String(dance.x));
-          fd.set('dance_y', String(dance.y));
-          fd.set('dance_w', String(dance.w));
-          fd.set('dance_h', String(dance.h));
-          fd.set('service_entrance_enabled', serviceDoor.enabled ? 'true' : 'false');
-          fd.set('service_entrance_x', String(serviceDoor.x));
-          fd.set('service_entrance_y', String(serviceDoor.y));
-          const speakersMoved =
-            speakers.enabled !== speakersSaved.current.enabled || speakers.x !== speakersSaved.current.x || speakers.y !== speakersSaved.current.y;
-          if (speakersMoved) {
-            fd.set('speakers_enabled', speakers.enabled ? 'true' : 'false');
-            fd.set('speakers_x', String(speakers.x));
-            fd.set('speakers_y', String(speakers.y));
-          }
-          const sizesChanged = floorSizes !== floorSizesSaved.current;
-          if (sizesChanged) {
-            const m = (v: number | null) => (v === null ? '' : String(v));
-            fd.set('speakers_width_m', m(floorSizes.speakers.w));
-            fd.set('speakers_length_m', m(floorSizes.speakers.l));
-            fd.set('entrance_width_m', m(floorSizes.entrance.w));
-            fd.set('service_entrance_width_m', m(floorSizes.service.w));
-          }
-          fd.set('cocktail_enabled', cocktail.enabled ? 'true' : 'false');
-          fd.set('cocktail_x', String(cocktail.x));
-          fd.set('cocktail_y', String(cocktail.y));
-          fd.set('cocktail_w', String(cocktail.w));
-          fd.set('cocktail_h', String(cocktail.h));
-          fd.set('cocktail_label', cocktail.label);
-          fd.set('cocktail_vendor_edit', cocktail.vendorEdit ? 'true' : 'false');
-          fd.set('cocktail_linked', cocktail.linked ? 'true' : 'false');
-          if (venue.enabled && venue.width > 0 && venue.length > 0) {
-            fd.set('venue_width_m', String(venue.width));
-            fd.set('venue_length_m', String(venue.length));
-          }
-          // 👥 …and the floor it started from: only the columns this editor changed are written.
-          fd.set(MERGE_BASE_FIELD, JSON.stringify(floorBase.current));
-          await saveFloorPlan(fd);
-          if (speakersMoved) speakersSaved.current = speakers;
-          if (sizesChanged) floorSizesSaved.current = floorSizes;
-          const sent: Record<string, string> = {};
-          for (const [k, v] of fd.entries()) if (k !== 'event_id' && k !== 'lock_id' && k !== MERGE_BASE_FIELD && typeof v === 'string') sent[k] = v;
-          floorBase.current = sent;
-        }
-        setDirty(new Set());
-        setFloorDirty(false);
-        setSavedAt(
-          new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
-        );
+        await writeLayoutNow();
       } catch (err) {
         if (handleLockLost(err)) {
           setNotice('Editing was taken over by another co-host — you’re viewing only now. Your unsaved layout changes weren’t saved.');
@@ -5754,6 +5818,8 @@ export function SeatingEditor({
       }
     });
   };
+  // 💾 What leaving must write first (the lock's `beforeRelease`): the unsaved layout, read fresh every render.
+  layoutFlushRef.current = canEdit && layoutDirty ? writeLayoutNow : null;
 
   // ── Scroll-less frame plumbing (council verdict 2026-07-15) ───────────────
   const router = useRouter();
@@ -6120,9 +6186,12 @@ export function SeatingEditor({
     (!q || g.name.toLowerCase().includes(q)) && (!onlyUnseated || !g.seated_table_id);
 
   const individuals = guests.filter((g) => !g.group_id && memberVisible(g));
+  // 🪑 Keyed on the shown names too (walk small fault, 5 Dec 2026): a seat move renames a table ("Table 2" → "Barkada")
+  // without changing `tables`, and this map kept the old name while the card read the new one.
   const tableLabelById = useMemo(
     () => new Map(tables.map((t) => [t.table_id, nameOf(t)])),
-    [tables],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- nameOf reads shownNames
+    [tables, shownNames],
   );
 
   // The link_group_id of the table currently being dragged (null when none /
@@ -6996,8 +7065,8 @@ export function SeatingEditor({
           label="Seats at this table"
           data="seats"
           value={q.value}
-          onLess={() => q.less !== null && resizeSquare(t, q.less)}
-          onMore={() => q.more !== null && resizeSquare(t, q.more)}
+          onLess={() => q.less !== null && resizeTableCapacity(t, q.less)}
+          onMore={() => q.more !== null && resizeTableCapacity(t, q.more)}
           lessDisabled={q.less === null || !canEdit}
           moreDisabled={q.more === null || !canEdit}
           lessLabel={q.lessLabel}
@@ -9370,7 +9439,7 @@ export function SeatingEditor({
   const stepStatus = in3d
     ? SEAT_3D_LOOK_ONLY
     : seatStep === 'room'
-      ? `${venueScaled ? `${roomName} · ${formatCount(venue.width)} × ${formatCount(venue.length)} m` : 'Room size not set yet'} · ${formatCount(partsOnFloor)} ${partsOnFloor === 1 ? 'part' : 'parts'}`
+      ? `${venueScaled ? (roomName.endsWith(' m room') ? roomName : `${roomName} · ${formatCount(venue.width)} × ${formatCount(venue.length)} m`) : 'Room size not set yet'} · ${formatCount(partsOnFloor)} ${partsOnFloor === 1 ? 'part' : 'parts'}`
       : seatStep === 'tables'
         ? displayUnits.length
           ? `${formatCount(displayUnits.length)} ${displayUnits.length === 1 ? 'table' : 'tables'} · ${formatCount(totalSeats)} seats for ${formatCount(nonDeclinedCount)}`
@@ -9559,7 +9628,15 @@ export function SeatingEditor({
     : stepNote
     ? { text: stepNote.text, onUndo: () => goStepOrView(stepNote.go), actionLabel: stepNote.button, onDismiss: () => setStepNote(null) }
     : floorNote
-    ? { text: floorNote.text, onUndo: floorNote.undo, onDismiss: () => setFloorNote(null) }
+    ? {
+        text: (() => {
+          const n = floorNote.named;
+          const name = n ? shownNames.get(n.tableId) : undefined;
+          return n && name ? (n.beside ? `${name} added beside ${n.beside}` : `${name} added`) : floorNote.text;
+        })(),
+        onUndo: floorNote.undo,
+        onDismiss: () => setFloorNote(null),
+      }
     : inGuests && notice
     ? { text: notice, onUndo: null, bad: notice === refusedNotice, onDismiss: () => setNotice(null) }
     : autoRun
@@ -11050,11 +11127,14 @@ export function SeatingEditor({
                 const slot = gridSlotFor(addDraft.type, addDraft.capacity);
                 if (!slot) return null;
                 const box = seatingBoxPct({ table_type: addDraft.type, capacity: addDraft.capacity }, roomM);
+                /* 🪑 The ghost is the CHOSEN shape (walk fault 6, 5 Dec 2026): a Long banquet drew a dashed circle. Only a
+                   round table is round; every other shape is its box with the house corner. */
+                const ghostRound = shapeHintFor(addDraft.type) === 'round';
                 return (
                   <div
                     aria-hidden
-                    data-floor-add-ghost=""
-                    className="pointer-events-none absolute z-[18] flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-dashed border-terracotta bg-terracotta/[0.06]"
+                    data-floor-add-ghost={ghostRound ? 'round' : 'box'}
+                    className={`pointer-events-none absolute z-[18] flex -translate-x-1/2 -translate-y-1/2 items-center justify-center ${ghostRound ? 'rounded-full' : 'rounded-md'} border-2 border-dashed border-terracotta bg-terracotta/[0.06]`}
                     style={{ left: `${slot.x}%`, top: `${slot.y}%`, width: `${box.w}%`, height: `${box.h}%` }}
                   />
                 );
@@ -11190,10 +11270,11 @@ export function SeatingEditor({
                 /* ✋ A face dragged from the tray lands here (`seat-face-tray.tsx` reads `data-plan-table`, and rings the table
                    it is over by setting `data-plan-drop-over` straight on the DOM). */
                 data-plan-table={t.table_id}
+                data-plan-table-saving={isPendingTable(t.table_id) ? '' : undefined}
                 // Bounce when this table becomes the selected one (tap → popup).
                 // `.sn-bounce` animates the standalone `scale` property, which
                 // composes with the inline translate/scale transform below.
-                className={`absolute rounded-full data-[plan-drop-over]:outline data-[plan-drop-over]:outline-[3px] data-[plan-drop-over]:outline-offset-2 data-[plan-drop-over]:outline-terracotta${highlighted ? ' sn-bounce' : ''}`}
+                className={`absolute rounded-full ${isPendingTable(t.table_id) ? 'pointer-events-none opacity-70 ' : ''}data-[plan-drop-over]:outline data-[plan-drop-over]:outline-[3px] data-[plan-drop-over]:outline-offset-2 data-[plan-drop-over]:outline-terracotta${highlighted ? ' sn-bounce' : ''}`}
                 style={{
                   left: `${pos.x}%`,
                   top: `${pos.y}%`,
@@ -11558,7 +11639,9 @@ export function SeatingEditor({
               so big rooms stay legible. */}
           {/* 📏 Not on a phone in Guests: the room's corner already says its size, Room size is the Room step's, and the bar
               stood on the one line under the plan (Ship's review of #8735). */}
-          {scaleBar && !(inGuests && isPhone) ? (
+          {/* 📏 …nor at any width in Guests (walk small fault, 5 Dec 2026): at 820 px the "2 m" bar sat on "4 seated · 2 to
+              seat", the same line under the plan — for the same reasons. The plan's own page (no Guests) keeps it. */}
+          {scaleBar && !inGuests ? (
             // §5.4 — the passive scale bar is now the spatial doorway to the
             // room-size popover (same home as Arrange → Room size & scale).
             <button

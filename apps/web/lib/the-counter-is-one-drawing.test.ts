@@ -55,12 +55,21 @@ test('1 · the rules: − the highest EMPTY chair (refused when every chair left
   assert.equal(full.less, null);
   assert.equal(full.lessLabel, 'Every chair left is taken');
   assert.equal(full.more, 6, '+ brings back the LOWEST removed chair');
-  /* All 10 out → + is grey and says why. */
-  const all = seatCounter({ capacity: 10, removed: new Set(), occupied: occ(10, []) });
+  /* All 10 out at a shape that seats 10 → + is grey and says why. */
+  const all = seatCounter({ capacity: 10, removed: new Set(), occupied: occ(10, []), max: 10 });
   assert.equal(all.value, 10);
   assert.equal(all.more, null);
-  assert.equal(all.moreLabel, 'All 10 chairs are out');
+  assert.equal(all.grows, false);
+  assert.equal(all.moreLabel, 'This shape seats up to 10');
   assert.equal(all.less, 9);
+  /* 🪑 OWNER RULING 5 Dec 2026 (walk fault 2): + grows a table to its SHAPE's limit — a Round 10 made with 4 read
+     "All 4 chairs are out". Now + adds chair 5 (a new chair, `grows`), and only the shape's 10 greys it. */
+  const four = seatCounter({ capacity: 4, removed: new Set(), occupied: occ(4, [0, 1]), max: 10 });
+  assert.equal(four.more, 4);
+  assert.equal(four.grows, true);
+  assert.equal(four.moreLabel, 'One chair more');
+  /* A removed chair still comes back first, before the table grows. */
+  assert.equal(seatCounter({ capacity: 4, removed: new Set([2]), occupied: occ(4, []), max: 10 }).grows, false);
   /* A seated guest in a removed chair (old data) is not counted twice; a bad capacity draws nothing, never throws. */
   assert.equal(seatCounter({ capacity: 4, removed: new Set([3]), occupied: occ(4, [3]) }).seated, 0);
   assert.equal(seatCounter({ capacity: -2, removed: new Set(), occupied: [] }).value, 0);
@@ -120,7 +129,7 @@ test('4 · the editor: both docks draw the Counter; −/+ read the rules; Undo i
   assert.doesNotMatch(ed, /aria-label="Remove a chair"|aria-label="Restore a chair"|\{formatCount\(effCap\)\}\/\{formatCount\(t\.capacity\)\}/, 'the hand-made seat stepper is still drawn');
   // − reads the rule (`less`, and `moveDown` — owner 4 Dec 2026: the top chair's guest moves down first), then the chair goes.
   assert.match(ed, /const decSeat = \(t: EventTableRow\) => \{[\s\S]{0,200}const c = counterFor\(t\);\s*const seat = c\.less;[\s\S]{0,800}toggleSeat\(t\.table_id, seat, true\);\s*setSeatNotice\(\{ tableId: t\.table_id, seat, removed: true \}\);/);
-  assert.match(ed, /const incSeat = \(t: EventTableRow\) => \{[\s\S]{0,200}const seat = counterFor\(t\)\.more;[\s\S]{0,200}toggleSeat\(t\.table_id, seat, false\);\s*setSeatNotice\(\{ tableId: t\.table_id, seat, removed: false \}\);/);
+  assert.match(ed, /const incSeat = \(t: EventTableRow\) => \{[\s\S]{0,200}const c = counterFor\(t\);\s*const seat = c\.more;[\s\S]{0,300}if \(c\.grows\) return resizeTableCapacity\(t, c\.capacity \+ 1\);\s*toggleSeat\(t\.table_id, seat, false\);\s*setSeatNotice\(\{ tableId: t\.table_id, seat, removed: false \}\);/);
   assert.match(ed, /const undoSeatRemoval = \(\) => \{\s*if \(!seatNotice\) return;\s*toggleSeat\(seatNotice\.tableId, seatNotice\.seat, !seatNotice\.removed\);\s*setSeatNotice\(null\);/, 'Undo is not the opposite of the last step');
   const toggle = ed.slice(ed.indexOf('const toggleSeat = (tableId: string, seatNumber: number, removed: boolean) => {'), ed.indexOf('// --- collision avoidance'));
   assert.match(toggle, /startTransition\(async \(\) => \{\s*applyTableOpt\(\{ type: 'chair', id: tableId, seat: seatNumber, removed \}\);\s*(?:const res = )?await runGated\(\(\) => setTableSeat\(fd\)\);/, 'the chair is not drawn at the press, or not saved by setTableSeat');

@@ -32,7 +32,7 @@ export function SeatingFoldPick({ fold, className, labelled = true }: { fold: Sl
         .then((r) => ({ ok: r.ok }))
         .catch(() => ({ ok: false }));
     // one-render: keep (batched) — the fold goes through `lib/maker-refresh.ts` like every Maker save: ONE refresh after the last save in flight, only when this one was kept, so the picture and every Download carry the new fold.
-    const { ok } = await makerSave(send, () => router?.refresh());
+    const { ok } = await makerSave(send, () => router?.refresh()).catch(() => ({ ok: false }));
     if (!ok) {
       setShown(was);
       toast?.error('Your fold could not be saved. Try again.');

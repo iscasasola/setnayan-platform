@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { BRAND_OG_IMAGES } from '@/lib/brand-og';
 import { LegalLayout, LegalSection } from '@/app/_components/legal/legal-chrome';
+import { FIRST_TOUCH_DAYS } from '@/lib/signup-source';
 
 
 
@@ -130,7 +131,7 @@ const OUR_ADS: Row[] = [
   {
     name: 'sn_first_touch',
     what: 'Set only when you arrive by tapping one of our own ads or links: which one it was (its short code, and whether Facebook marked the link). It names our ad, never you. Counts sign-ups per ad, and for our Facebook and Instagram ads lets our server tell Meta a sign-up happened (see the privacy policy).',
-    keeps: '7 days',
+    keeps: `${FIRST_TOUCH_DAYS} days`,
   },
 ];
 

@@ -8,6 +8,7 @@ import { CONNECTION_REQUEST_RETENTION_DAYS } from '@/lib/connection-request-expi
 import { DB_BACKUP_RETENTION_DAYS, ERROR_LOG_RETENTION_DAYS } from '@/lib/rule-constants';
 // The sign-in button's own words, so this page quotes the button exactly (lib/one-oauth-wording.test.ts).
 import { OAUTH_VERB } from '@/lib/oauth-words';
+import { FIRST_TOUCH_DAYS } from '@/lib/signup-source';
 
 // GEO Phase G5 (2026-05-28) — canonical URL + enriched description. AI
 // engines extract privacy-policy content for "is X RA 10173 compliant"
@@ -445,7 +446,7 @@ export default function PrivacyPage() {
         <Section id="our-ads" title="Our ads on Facebook and Instagram">
           <p>
             When you tap one of our own ads, a Setnayan cookie (
-            <code className="font-mono">sn_first_touch</code>, kept 7 days)
+            <code className="font-mono">sn_first_touch</code>, kept {FIRST_TOUCH_DAYS} days)
             remembers which ad it was. It names our ad, never you.
           </p>
           <ul className="ml-5 mt-2 list-disc space-y-1">

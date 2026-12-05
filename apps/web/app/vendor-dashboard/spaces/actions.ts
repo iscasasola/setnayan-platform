@@ -8,6 +8,8 @@ import { isTierAtLeast } from '@/lib/vendor-tier-caps';
 import { vendorPaywallApplies } from '@/lib/vendor-feature-gate';
 import { SUPPLIER_FLOOR_PLAN_MIN_TIER, planFromShopPlan, validatePlan } from '@/lib/seat-plan-engine';
 import { readSpaces, type SpacesRead } from '@/lib/spaces.server';
+import { readFloorPlan } from '@/lib/floor-plan-read.server';
+import { cleanPlanSave, partnerPairs, type PlanReadOutcome } from '@/lib/floor-plan-read';
 import {
   MAX_COUNT,
   MAX_SPACE_NAME,
@@ -49,7 +51,16 @@ import {
  *
  * Moved from #7968's `rooms-seating/actions.ts` (its one export becomes this one), so the action budget does not grow.
  */
-export type SpacesResult = { ok: true; read: SpacesRead } | { ok: false; error: string };
+export type SpacesResult =
+  | {
+      ok: true;
+      read: SpacesRead;
+      /** 📐 `readPlan` only: what the floor plan read answered (a failure is an answer, drawn honestly). */
+      plan?: PlanReadOutcome;
+      /** 📐 `addFromPlan` only: the halls it made, in the plan's order (for "Sell them joined" and Undo). */
+      made?: Array<{ id: string; name: string }>;
+    }
+  | { ok: false; error: string };
 
 async function shop() {
   const supabase = await createClient();
@@ -241,6 +252,89 @@ async function updateSpace(input: Omit<SpaceInput, 'howMany' | 'run'> & { id: st
   if (e) return { ok: false, error: e };
   revalidateShopPage(s.profile.vendor_profile_id, s.profile.business_slug);
   return fresh(s, date);
+}
+
+/* ── 📐 Read a floor plan (owner 5 Dec 2026, "Approve as drawn"; specs prototypes/venue_blueprint_upload_2026-12-05) ── */
+
+/**
+ * Read the plan the venue just uploaded (saved FIRST, so a failed read costs only the read). Writes nothing: the read
+ * lives on the review screen. The shop is the signed-in one; the file must sit in its own `floor-plans/` folder.
+ */
+async function readPlan(ref: string, date: string): Promise<SpacesResult> {
+  const s = await shop();
+  if (!s) return NO_SHOP;
+  const [plan, read] = await Promise.all([readFloorPlan({ vendorProfileId: s.profile.vendor_profile_id, ref }), readSpaces(s.supabase, s.profile.vendor_profile_id, date)]);
+  if (!read) return { ok: false, error: 'Couldn’t read your spaces just now. Try again.' };
+  return { ok: true, read, plan };
+}
+
+/**
+ * "Add these halls" — ONE all-or-nothing step: the shipped addSpaces columns (one insert for every hall) → every door
+ * (one insert) → "Connects to" both ways (`connectBothWays`). A refusal at any step takes back what this step made
+ * (a hall's doors go with it, ON DELETE CASCADE) and says which step failed. Names below Plus stay generic under the
+ * shipped `space_names` lock (owner's answer 3); a size is never guessed (`cleanPlanSave` refuses a hall with none).
+ */
+async function addFromPlan(raw: unknown, date: string): Promise<SpacesResult> {
+  const s = await shop();
+  if (!s) return NO_SHOP;
+  const clean = cleanPlanSave(raw);
+  if (!clean.ok) return { ok: false, error: clean.error };
+  const save = clean.save;
+  const v = s.profile.vendor_profile_id;
+  const [own, mineRes] = await Promise.all([proOpen(s), s.supabase.from('vendor_schedule_pools').select('calendar_name').eq('vendor_profile_id', v).eq('is_active', true)]);
+  if (mineRes.error) return { ok: false, error: 'Couldn’t check your names just now. Nothing was added.' };
+  const existing = ((mineRes.data ?? []) as { calendar_name: string | null }[]).map((r) => r.calendar_name ?? '').filter(Boolean);
+  let names: string[];
+  if (own) {
+    const taken = new Set(existing.map((x) => x.trim().toLowerCase()));
+    const clash = save.halls.find((h) => taken.has(h.name.toLowerCase()));
+    if (clash) return { ok: false, error: `${clash.name} is already a name in your shop. Nothing was added.` };
+    names = save.halls.map((h) => h.name);
+  } else {
+    const given = namesForRun('hall', existing, save.halls.length, { naming: 'generic' });
+    if (!given.ok) return { ok: false, error: given.error };
+    names = given.names;
+  }
+  const rows: Record<string, unknown>[] = [];
+  for (let i = 0; i < save.halls.length; i++) {
+    const h = save.halls[i]!;
+    const made0 = columnsOf({ kind: 'hall', width: String(h.widthM), length: String(h.lengthM), details: { fixed: h.fixed } });
+    if ('error' in made0) return { ok: false, error: `${names[i]}: ${made0.error} Nothing was added.` };
+    rows.push({ ...made0.cols, vendor_profile_id: v, calendar_name: names[i], pool_label: names[i], daily_booking_capacity: 1, floor_label: null });
+  }
+
+  // Step 1 · the halls — one insert, so it lands whole or not at all.
+  const { data: madeRows, error: hallsErr } = await s.supabase.from('vendor_schedule_pools').insert(rows).select('pool_id, calendar_name');
+  if (hallsErr) return { ok: false, error: `${said(hallsErr)} Nothing was added (the halls could not be saved).` };
+  const byName = new Map(((madeRows ?? []) as { pool_id: string; calendar_name: string }[]).map((r) => [r.calendar_name, r.pool_id]));
+  const ids = names.map((n) => byName.get(n) ?? '');
+  const takeBack = async (step: string, why: string): Promise<SpacesResult> => {
+    const made = ids.filter(Boolean);
+    const { error: undoErr } = made.length ? await s.supabase.from('vendor_schedule_pools').delete().eq('vendor_profile_id', v).in('pool_id', made) : { error: null };
+    if (undoErr) return { ok: false, error: `${why} Some halls may be left half-made (${step}). Open the page again.` };
+    return { ok: false, error: `${why} Nothing was added (${step}).` };
+  };
+  if (ids.some((id) => !id)) return takeBack('the halls could not be read back', 'Couldn’t save just now. Try again.');
+
+  // Step 2 · every door, on its hall.
+  const doors = save.halls.flatMap((h, i) => h.doors.map((d) => ({ vendor_profile_id: v, pool_id: ids[i]!, door_kind: d.kind, wall: d.wall, along: d.along })));
+  if (doors.length) {
+    const { error: doorsErr } = await s.supabase.from('vendor_unit_doors').insert(doors);
+    if (doorsErr) return takeBack('the doors could not be saved', said(doorsErr));
+  }
+
+  // Step 3 · "Connects to", both ways (one partner each — owner's answer 2).
+  for (const [a, b] of partnerPairs(save)) {
+    const { data: set, error: setErr } = await s.supabase.from('vendor_schedule_pools').update({ connects_to_pool_id: ids[b] }).eq('vendor_profile_id', v).eq('pool_id', ids[a]!).select('pool_id');
+    if (setErr || changedNothing(set)) return takeBack('the connected halls could not be saved', setErr ? said(setErr) : 'Couldn’t save just now. Try again.');
+    const e = await connectBothWays(s, ids[a]!, ids[b]!);
+    if (e) return takeBack('the connected halls could not be saved', e);
+  }
+
+  revalidateShopPage(v, s.profile.business_slug);
+  revalidatePath('/vendor-dashboard/services/[serviceId]', 'page');
+  const back = await fresh(s, date);
+  return back.ok ? { ...back, made: ids.map((id, i) => ({ id, name: names[i]! })) } : back;
 }
 
 /** Remove a space — refused while anything holds it today or later ("A booked space can be closed, never removed"). */
@@ -438,6 +532,8 @@ export type SpacesOp =
   | { op: 'addDoor'; input: Parameters<typeof addDoor>[0] }
   | { op: 'deleteDoor'; id: string }
   | { op: 'placeTable'; id: string; x: number; y: number; rotationDeg: number }
+  | { op: 'readPlan'; ref: string }
+  | { op: 'addFromPlan'; input: unknown }
   | { op: 'read' };
 
 export async function spacesWrite(o: SpacesOp, date: string): Promise<SpacesResult> {
@@ -465,6 +561,10 @@ export async function spacesWrite(o: SpacesOp, date: string): Promise<SpacesResu
       return deleteDoor(o.id, day);
     case 'placeTable':
       return placeTable(o.id, o.x, o.y, o.rotationDeg, day);
+    case 'readPlan':
+      return readPlan(String(o.ref ?? ''), day);
+    case 'addFromPlan':
+      return addFromPlan(o.input, day);
     case 'read': {
       // The date pick: the same read for another day (no write). A read, not a save, so nothing is revalidated.
       const s = await shop();

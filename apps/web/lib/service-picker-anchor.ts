@@ -101,6 +101,19 @@ export function servicePickerRequested(raw: unknown): boolean {
 export const SERVICE_MAKER_HREF = '/vendor-dashboard/services/new' as const;
 
 /**
+ * 📐 "Sell them joined" (Spaces, after a floor plan read; owner 5 Dec 2026): the maker with these halls already picked
+ * in its Uses. The page keeps only the shop's own halls (`hallsFromParam`); a forged id is dropped, never trusted.
+ */
+export function serviceMakerWithHalls(poolIds: readonly string[]): string {
+  return `${SERVICE_MAKER_HREF}?halls=${poolIds.map(encodeURIComponent).join(',')}`;
+}
+/** The `?halls=` ids, as ids (at most 12, uuid-shaped); anything else is dropped. */
+export function hallsFromParam(raw: unknown): string[] {
+  if (typeof raw !== 'string') return [];
+  return [...new Set(raw.split(',').map((x) => x.trim()).filter((x) => /^[0-9a-f-]{36}$/i.test(x)))].slice(0, 12);
+}
+
+/**
  * ─── WHERE A PLAN-LOCKED KIND LEADS (owner 2026-08-28, S3) ─────────────────
  *
  * The maker greys a kind of service the shop's plan cannot hold, with one

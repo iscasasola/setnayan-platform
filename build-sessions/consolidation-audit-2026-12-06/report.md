@@ -519,6 +519,35 @@ Found while grouping the 182 screens; each item is evidence from code, and none 
 > Each line gives what the person gets · what the back end keeps · how it lands · one yes/no for the owner (D-W*).
 > Visible changes need a Fable drawing and the owner's OK first (guardrail A1). The 5 templates in § 4 are the frame for all of it.
 
+### 8.0 Scope after the owner's word (5 Dec)
+
+> Owner: *"most of the initial pages are already simplified but still useful and has an easy way to navigate."*
+
+**Done: leave these alone.** The homes and their menus are already simplified, approved and easy to move around. § 8 does not redraw or rebuild them:
+- My Home
+- the event dashboard and its five tabs, with Today
+- Guests and event Suppliers
+- the supplier's five tabs
+- the guest Event Hub and its way out
+- the sidebar rule
+
+**What § 8 is for now:** the parts that are not simplified yet.
+1. **The pages behind the homes** that still wear the old design or repeat another page: the 182 screens in Appendix C, the 172 forward-only addresses, and the 5 merges. Each one moves into the home that already exists (W1, W7), or forwards in one step (W3).
+2. **The paths that cross people**, built several times over:
+   - links with a code in them (W2)
+   - starting an event (W9)
+   - chat (W10)
+   - sign-in (W11)
+   - receipts (W12)
+   - email links (W13)
+3. **The invisible clean-up** that keeps the simple pages honest:
+   - one redirect list (W3)
+   - honest states (W4)
+   - settling the flags (W5)
+   - one price reader (W8)
+
+So the "about 30 homes" in § 8.3 is mostly reached already. The work left is to fold the old pages behind them into those homes.
+
 ### 8.1 The target: one simple map per person
 
 | Person | Today | Target |

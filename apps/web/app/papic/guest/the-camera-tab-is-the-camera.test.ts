@@ -36,7 +36,7 @@ import { stripComments } from '@/lib/strip-comments';
   const Mod = require('node:module');
   const load = Mod._load;
   Mod._load = function (request: string, ...rest: unknown[]) {
-    if (request === 'server-only' || request === 'client-only') return {};
+    if (request === 'server-only' || request === 'client-only' || request.endsWith('.css')) return {};
     return load.call(this, request, ...rest);
   };
 }
@@ -105,28 +105,39 @@ test('3 · PRO: the logo on a white shutter, the corners in the theme’s colour
   assert.equal(cameraDressTint(true, 'not-a-colour'), '#FFFFFF');
 });
 
-test('4 · the Challenge pill sits LEFT of Photo ⇄ Snippet and opens the running challenges as one dropdown', () => {
+test('4 · the Challenges pill sits in the top bar and opens the board; a live challenge locks the camera (approved 2026-12-05)', () => {
   const src = read('app/papic/guest/_components/papic-guest-capture.tsx');
-  const pill = src.indexOf('<ChallengePill c={challenges} />');
-  const mode = src.indexOf('aria-label="Photo or snippet"');
-  const shutter = src.indexOf('onPointerDown={onShutterDown}');
-  assert.ok(pill > 0 && pill < mode && mode < shutter, 'the pill is not left of Photo ⇄ Snippet, above the shutter');
-  assert.doesNotMatch(src, /<PapicChallengePanel\b|PapicChallengePanel/, 'the old panel below the shutter is back');
-  assert.ok(src.indexOf('<ChallengeFollowUp') > shutter, 'the completion line is not under the shutter');
+  // ✕ · Challenges · settings — the top bar (prototype `papic_challenges_fun_2026-12-05_fable.html` v10).
+  const exit = src.indexOf('data-camera-exit=""');
+  const pill = src.indexOf('<ChallengesPill c={challenges} />');
+  const settings = src.indexOf('aria-label="Camera settings"');
+  const shutter = src.indexOf('onPointerDown={tagging ? undefined : onShutterDown}');
+  assert.ok(exit > 0 && pill > exit && settings > pill && shutter > settings, 'the top bar is not ✕ · Challenges · settings, above the shutter');
+  assert.doesNotMatch(src, /<PapicChallengePanel\b|PapicChallengePanel|ChallengeFollowUp|<ChallengePill\b/, 'the old pill or the line under the shutter is back');
+  assert.match(src, /<ChallengeBanner c=\{challenges\} \/>/, 'no LIVE banner over the picture');
+  assert.match(src, /<ChallengeBoard c=\{challenges\} \/>/, 'no board');
+  assert.match(src, /<ChallengeWin\b/, 'no win card');
+  // 🔒 The live challenge sets and holds the mode and the clip length; only cancel unlocks.
+  assert.match(src, /const clipLimitMs = lockedNeed\?\.kind === 'clip' \? lockedNeed\.seconds \* 1000 : MAX_CLIP_MS;/);
+  assert.match(src, /stopTimerRef\.current = setTimeout\(stopRecording, limit\);/, 'a challenge clip does not stop at its length');
+  assert.match(src, /if \(lockedKind\) \{\s*if \(\(lockedKind === 'clip' \? 'snippet' : 'photo'\) !== m\) setNope/, 'the mode can be changed while a challenge is live');
+  // 📳 A tick with every photo; the last three seconds buzz on Android only (no iOS path).
+  assert.match(src, /haptic\('select'\);\s*const won = challengesRef\.current\.shot\('photo', clientCaptureId\)/);
+  assert.match(src, /haptic\('select', \{ iosSwitch: false \}\)/);
   const panel = read('app/papic/guest/_components/papic-challenge-panel.tsx');
-  // One dropdown (PickMenu), the shipped data and actions only.
-  assert.match(panel, /<PickMenu\b[\s\S]{0,300}label="Papic Challenges"/);
+  // The shipped data and actions only.
   assert.match(panel, /fetch\('\/api\/papic\/guest-missions'/);
   assert.match(panel, /fetch\('\/api\/papic\/guest-complete-mission'/);
   assert.match(panel, /fetch\('\/api\/papic\/guest-mission-consent'/);
-  assert.match(panel, /buttonText=\{\s*c\.armed\s*\? `Challenge · \$\{c\.armed\.prompt\}`/, 'the pill does not show the active challenge');
   // Nothing the panel did is lost: retake, cancel, the per-photo ask, its §16 withdrawal, the reward.
   assert.match(panel, /c\.arm\(m, m\.completed\)/);
-  assert.match(panel, /label: 'Cancel the challenge'/);
-  assert.match(panel, /group: 'Sharing'/, 'the share can no longer be withdrawn any time');
+  assert.match(panel, /aria-label="Cancel the challenge"/);
+  assert.match(panel, /Booth photos/, 'the share can no longer be withdrawn any time');
   assert.match(panel, /consentToShare: false/, 'a completion no longer resets sharing to private');
+  assert.match(panel, /Share this photo with \$\{vendor\}\?/);
+  assert.match(panel, /Private by default\. The host gets your photos either way\./);
   assert.match(panel, /You earned a Story/);
-  assert.doesNotMatch(panel, /layout === 'chips'|data-challenge-chips/, 'the chips look is back');
+  assert.match(panel, /Pick one\. Your next shot plays it\./);
 });
 
 test('5 · embedded in the Event Hub the camera keeps the page’s frame', async () => {
@@ -158,48 +169,51 @@ const CAMERA_FILES = [
   'lib/use-papic-camera.ts',
 ];
 
-test('7 · no flash or torch control anywhere in the camera (owner 24 Oct: "ok on no flash")', async () => {
-  for (const rel of CAMERA_FILES) {
-    assert.doesNotMatch(read(rel), /aria-label="[^"]*[Ff]lash|[Tt]orch|\bZap\b|fillLightMode/, `${rel} draws or drives a flash`);
+test('7 · the flash lives in settings, and only where the camera can light (approved 2026-12-05)', async () => {
+  // The 24 Oct "ok on no flash" is superseded by the 5 Dec approval: Flash · Auto / On / Off in the camera's settings.
+  // It is never a control that does nothing: the row draws only where the rear camera reports a torch.
+  const src = read('app/papic/guest/_components/papic-guest-capture.tsx');
+  assert.match(src, /setTorchOk\(ready && facing !== 'user' && caps\.torch === true\)/);
+  assert.match(src, /flash=\{torchOk \? flash : null\}/);
+  const sheet = read('app/papic/guest/_components/camera-settings-sheet.tsx');
+  assert.match(sheet, /\{flash \? \(\s*<div className="pc-srow" data-camera-flash="">/);
+  for (const rel of CAMERA_FILES.filter((f) => !f.endsWith('papic-guest-capture.tsx'))) {
+    assert.doesNotMatch(read(rel), /[Tt]orch|fillLightMode/, `${rel} drives a torch`);
   }
   for (const dress of [null, { pro: true, tint: '#7A1F2B', logo: LOGO }]) {
     const html = await camera(dress);
-    assert.doesNotMatch(html, /flash|torch/i, 'the rendered camera carries a flash control');
+    assert.doesNotMatch(html, /data-camera-flash/, 'a server-rendered camera drew a flash it cannot know it has');
   }
 });
 
-test('8 · the complete camera’s pieces are there, where the prototype draws them', async () => {
+test('8 · the camera’s pieces are where the approved prototype draws them (2026-12-05)', async () => {
   const src = read('app/papic/guest/_components/papic-guest-capture.tsx');
-  // .5 / 1 / 2× come from the one rule (lib/papic-camera-steps.ts — executed by its own test).
-  assert.match(src, /steps=\{zoomSteps\(lensOptions, facing\)\}/);
-  assert.match(src, /selfie=\{facing === 'user'\}/);
-  // Tag who's in it sits in the SHUTTER ROW, after the shutter.
-  const shutter = src.indexOf('onPointerDown={onShutterDown}');
-  const tag = src.indexOf('data-camera-tag=');
-  const hint = src.indexOf('data-camera-hint=');
-  assert.ok(shutter > 0 && tag > shutter && hint > tag, 'Tag who’s in it is not beside the shutter');
-  // Photo ⇄ Snippet, and Snippet's tap-to-start / tap-to-stop.
+  // .5 / 1 / 2× come from the one rule (lib/papic-camera-steps.ts), on the bottom edge of the picture.
+  assert.match(src, /<GuestZoomPills steps=\{zoomSteps\(lensOptions, facing\)\}/);
+  assert.match(read('app/papic/guest/_components/guest-camera-tools.tsx'), /className="pc-lens"/);
+  // Under the picture, two rows: PHOTO · SNIPPET, then thumbnail · shutter · flip. The tag chip rises from the thumbnail.
+  const modes = src.indexOf('<ModeStrip ');
+  const tag = src.indexOf('className="pc-tagchip"');
+  const thumb = src.indexOf('data-camera-thumb=""');
+  const shutter = src.indexOf('onPointerDown={tagging ? undefined : onShutterDown}');
+  const flip = src.indexOf('aria-label="Flip the camera"');
+  assert.ok(modes > 0 && tag > modes && thumb > tag && shutter > thumb && flip > shutter, 'the rows under the picture are out of order');
   assert.match(src, /\(\['photo', 'snippet'\] as const\)\.map/);
   assert.match(src, /if \(mode === 'snippet'\) \{[\s\S]{0,400}stopOnUpRef\.current = true;/);
-  // Tap-to-focus only where the camera reports it can.
+  // Tap-to-focus only where the camera reports it can; a double tap flips.
   assert.match(src, /if \(!canFocus \|\| !ready/);
-  // The status chip says Ready while nothing waits.
-  assert.match(src, /<PapicUploadChip readyWhenIdle \/>/);
-
-  // The viewfinder tools draw once the camera is live (not in a server render) — read from their source.
-  assert.match(src, /<GuestCameraTools\b[\s\S]{0,200}grid=\{grid\}[\s\S]{0,40}onGrid=\{toggleGrid\}/);
-  assert.match(read('app/papic/guest/_components/guest-camera-tools.tsx'), /data-camera-grid-toggle=""/);
-  // The grid button and the flip pill sit OVER the picture (top-left · top-right): `absolute`, never also `relative`
-  // (walk 2026-10-24: `relative` won in the stylesheet and dropped both under the picture).
-  const tools = read('app/papic/guest/_components/guest-camera-tools.tsx');
-  const halo = /const HALO = "([^"]*)"/.exec(tools)?.[1] ?? '';
-  assert.ok(halo && !/\brelative\b/.test(halo), 'the halo makes the absolutely placed tools relative');
-  assert.match(tools, /\$\{HALO\} absolute left-3 top-3/);
-  assert.match(tools, /\$\{HALO\} absolute right-3 top-3/);
+  assert.match(src, /if \(!tagging && !exhausted\) flipCamera\(\);/);
+  // The upload state is on the thumbnail and the line under it (the top status chip is gone).
+  assert.doesNotMatch(src, /<PapicUploadChip\b/);
+  assert.match(src, /<ThumbUploadMarks \/>/);
+  assert.match(src, /<UploadLine note=\{justSaved \? 'Saved on phone' : null\}/);
+  // Grid and Featuring your shots live in settings; the grid is remembered on the device.
+  assert.match(src, /<CameraSettingsSheet\b[\s\S]{0,200}grid=\{grid\}\s*onGrid=\{toggleGrid\}/);
+  assert.match(src, /feature=\{seat \? null : sharePublicly\}/);
   assert.match(src, /localStorage\.setItem\(PAPIC_GRID_STORAGE_KEY/, 'the grid is not remembered on the device');
-  const html = await camera(null);
-  assert.match(html, /data-camera-share=""/);
-  assert.match(html, /About Let the host feature my clips on their event page/, 'the share line lost its ⓘ');
+  const sheet = read('app/papic/guest/_components/camera-settings-sheet.tsx');
+  assert.match(sheet, /<div className="pc-srow" data-camera-share="">/);
+  assert.match(sheet, /\{feature \? 'Can feature' : 'Private'\}/);
 });
 
 test('9 · My shots opens IN PLACE — a sheet over the camera, never a new page', async () => {
@@ -211,6 +225,6 @@ test('9 · My shots opens IN PLACE — a sheet over the camera, never a new page
   const sheet = read('app/papic/guest/_components/my-shots-sheet.tsx');
   assert.doesNotMatch(sheet, /next\/link|next\/navigation|router\.|location\.|href=|<a\b/, 'the sheet navigates');
   const src = read('app/papic/guest/_components/papic-guest-capture.tsx');
-  assert.match(src, /data-camera-thumb=""\s*onClick=\{\(\) => setShotsOpen\(true\)\}/);
+  assert.match(src, /data-camera-thumb=""\s*onClick=\{\(\) => \(thumbLongRef\.current \? \(thumbLongRef\.current = false\) : setShotsOpen\(true\)\)\}/);
   assert.doesNotMatch(src, /cameraExitHref\([^)]*'gallery'\)/, 'the thumbnail still leaves for the gallery');
 });

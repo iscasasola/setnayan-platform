@@ -5,7 +5,7 @@ import { DEFAULT_EVENT_POOL_CONFIG } from '@/lib/papic-event-pool';
 import {
   useCallback,
   useEffect,
-  useId,
+  useLayoutEffect,
   useRef,
   useState,
   type MouseEvent as RMouseEvent,
@@ -22,9 +22,10 @@ import {
   ShieldCheck,
   Sparkles,
   X,
-  ScanLine,
-  Square,
-  Trophy,
+  Lock,
+  RefreshCw,
+  Settings2,
+  Tag,
 } from 'lucide-react';
 import { papicFrameCrop } from '@/lib/papic-viewfinder-crop';
 import { CameraPageLock } from '@/app/papic/_components/camera-page-lock';
@@ -34,13 +35,15 @@ import { makeQrDetector } from '@/lib/qr-scan';
 import { usePapicCamera } from '@/lib/use-papic-camera';
 import type { PapicFaceMode } from '@/lib/papic-face-mode';
 import { liveViewFilter, type PapicStyle } from '@/lib/papic-photo-styles';
-import { GuestCameraTools, GuestFocusSquare, GuestGridLines } from './guest-camera-tools';
+import { GuestFocusSquare, GuestGridLines, GuestZoomPills } from './guest-camera-tools';
 import { TagScannerOverlay } from './tag-scanner-overlay';
-import { MyShotsSheet, MyShotsWaitingBadge, type MyShot } from './my-shots-sheet';
+import { MyShotsSheet, ThumbUploadMarks, UploadLine, useThumbUploadState, type MyShot } from './my-shots-sheet';
+import { CameraSettingsSheet, type FlashSetting } from './camera-settings-sheet';
 import { AddFromPhoneSheet } from './add-from-phone-sheet';
 import { focusPointFromTap, PAPIC_GRID_STORAGE_KEY, zoomSteps } from '@/lib/papic-camera-steps';
-import { InfoTip } from '@/app/_components/info-tip';
-import { ChallengeFollowUp, ChallengePill, useGuestChallenges, type ArmedChallenge } from './papic-challenge-panel';
+import { ChallengeBanner, ChallengeBoard, ChallengeWin, ChallengesPill, useGuestChallenges } from './papic-challenge-panel';
+import { haptic } from '@/lib/haptics';
+import { HOLD_MS as LONG_PRESS_MS, QUICK_MS, MOVE_MS, RISE_MS_STANDARD } from '@/lib/motion-table';
 import type { GuestMissionRow } from '@/lib/papic-missions';
 import { newClientCaptureId } from '@/lib/papic-client-capture-id';
 import { papicUploader, saveShot } from '@/lib/papic-upload/browser';
@@ -52,7 +55,6 @@ import { isPapicWindowRefusalCode, papicSeatCaptureWindowRefusalMessage } from '
 import { markSavedOnPhone, markShutter, markShutterReady } from '@/lib/papic-upload/shutter-timing';
 import { developCanvas } from '@/lib/papic-upload/develop';
 import { papicCaptureCost } from '@/lib/papic-cameras-pure';
-import { PapicUploadChip } from '@/app/papic/_components/upload-chip';
 import { ArrowLeft as BackIcon, RotateCw as ReloadIcon } from 'lucide-react';
 import {
   getPapicQualityTier,
@@ -88,9 +90,18 @@ import { Ghost } from '@/components/skeletons';
 // and told "that's the max". Both numbers are gone: the server no longer refuses
 // on count, so the camera never has a tally to display or a ceiling to announce.
 const MAX_CLIP_MS = 10000; // 10-SECOND CLIP CAP (owner 2026-07-22 · §0) — mirrored route + RPC.
-const HOLD_MS = 260; // tap-vs-hold boundary: a press held this long starts a clip
+const CLIP_HOLD_MS = 260; // tap-vs-hold boundary: a press held this long starts a clip
 /** Frames a burst may hold in memory before the shutter waits for the oldest to save. */
 const MAX_DEVELOPING = 6;
+/** The tag chip and the first-open hint stay this long (approved prototype 2026-12-05). */
+const TAG_CHIP_MS = 4000;
+const HINT_MS = 6000;
+/** The line under the thumbnail says "Saved on phone" for a beat after each shot. */
+const SAVED_NOTE_MS = 1000;
+const PAPIC_HINT_STORAGE_KEY = 'papic:camera-hint-seen';
+/** The clip ring around the shutter: 2π · 41. */
+const RING_LEN = 257.6;
+const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 /** A ~320-px JPEG of a frame — what "My shots" and the thumbnail draw, so a
  *  long session never holds its full-size photos in memory for the sheet. */
@@ -514,8 +525,6 @@ export function PapicGuestCapture({
   // of the two gates the public showcase needs (the couple's approval is the
   // other). A persistent per-session preference, so the guest sets it once.
   const [sharePublicly, setSharePublicly] = useState(false);
-  // The share line's <label> also holds the ⓘ button, so it names its checkbox (a tap on the row ticks the box).
-  const shareId = useId();
   const [justSaved, setJustSaved] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [blocked, setBlocked] = useState(false);
@@ -566,18 +575,15 @@ export function PapicGuestCapture({
   // Challenges panel can name it. A challenge completes with EITHER;
   // papic_guest_captures holds both.
   const [lastCaptureKind, setLastCaptureKind] = useState<'photo' | 'clip' | null>(null);
-  // The ARMED Papic Challenge (SELECT → COMMENCE → RETAKE, owner 2026-07-23):
-  // lifted from the panel so the capture stage can show what the next shot
-  // counts for. The panel owns the mechanic; this is display-only state.
-  const [armedChallenge, setArmedChallenge] = useState<ArmedChallenge | null>(null);
-  // 🏆 The challenges (one hook): the pill left of Photo ⇄ Snippet, the follow-up line under the shutter.
-  // 🏆 A seat shows its event's board as prompts (its page read it); the guest camera fetches its own.
+  // 🏆 The challenges (one hook, owner-approved board 2026-12-05): the pill in the top bar, the LIVE banner over the
+  // picture, the board and the win card. A seat shows its event's board as prompts (its page read it); the guest
+  // camera fetches its own. A live challenge LOCKS the camera's mode and clip length — only cancel unlocks.
   const challenges = useGuestChallenges({
-    lastCaptureId,
-    lastCaptureKind,
-    onArmedChange: setArmedChallenge,
     seatBoard: seat ? (seatChallenges ?? { missions: [], paused: false }) : null,
   });
+  const challengesRef = useRef(challenges);
+  challengesRef.current = challenges;
+  const armedChallenge = challenges.armed;
   const [tagging, setTagging] = useState(false);
   const [tagCount, setTagCount] = useState(0);
   // Each scan that tagged somebody, in order: the hint line lists them, and the
@@ -594,6 +600,55 @@ export function PapicGuestCapture({
   //   · tap-to-focus, only where the camera reports it can;
   //   · "My shots", a sheet over the camera.
   const [mode, setMode] = useState<'photo' | 'snippet'>('photo');
+  // 🔒 What the live challenge needs — the camera is set to it and held there; the clip records exactly its length.
+  const lockedNeed = challenges.armed?.need ?? null;
+  const lockedKind = lockedNeed?.kind ?? null;
+  const clipLimitMs = lockedNeed?.kind === 'clip' ? lockedNeed.seconds * 1000 : MAX_CLIP_MS;
+  const clipLimitRef = useRef(clipLimitMs);
+  clipLimitRef.current = clipLimitMs;
+  useEffect(() => {
+    if (lockedKind && !recordingRef.current) setMode(lockedKind === 'clip' ? 'snippet' : 'photo');
+  }, [lockedKind]);
+  // A press on the other mode while locked shakes the labels (prototype "nope").
+  const [nope, setNope] = useState(0);
+  const pickMode = useCallback(
+    (m: 'photo' | 'snippet') => {
+      if (recordingRef.current) return;
+      if (lockedKind) {
+        if ((lockedKind === 'clip' ? 'snippet' : 'photo') !== m) setNope(Date.now());
+        return;
+      }
+      setMode(m);
+    },
+    [lockedKind],
+  );
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  // ⚡ Flash: only where the rear camera reports a torch (`torchOk`); Auto lights a dark frame.
+  const [flash, setFlash] = useState<FlashSetting>('auto');
+  const [torchOk, setTorchOk] = useState(false);
+  // The first-open line under the shutter (prototype), once per device.
+  const [hintOn, setHintOn] = useState(true);
+  // "Tag who’s in it" rising from the thumbnail for 4 s after a shot is recorded.
+  const [tagChip, setTagChip] = useState(false);
+  const tagChipTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The thumbnail: a tap opens My shots, a long press tags who's in the last shot.
+  const thumbTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const thumbLongRef = useRef(false);
+  const upload = useThumbUploadState();
+  // A shot that won a challenge waits for the win card to close before the tag chip comes.
+  const holdTagChipRef = useRef(false);
+  // One-shot shutter motion: 'shot' (photo flash ring) · 'popped' (a clip lands) · 'won' (green ripple) · 'released'.
+  const [shutterFx, setShutterFx] = useState('');
+  const [pressing, setPressing] = useState(false);
+  const [flashKey, setFlashKey] = useState(0);
+  const [flipKey, setFlipKey] = useState(0);
+  const [thumbPop, setThumbPop] = useState(0);
+  const fxTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const playFx = useCallback((fx: string, ms: number) => {
+    setShutterFx((was) => (was.includes(fx) ? was : `${was} ${fx}`.trim()));
+    clearTimeout(fxTimers.current[fx]);
+    fxTimers.current[fx] = setTimeout(() => setShutterFx((was) => was.split(' ').filter((x) => x && x !== fx).join(' ')), ms);
+  }, []);
   const [grid, setGrid] = useState(false);
   const [focusMark, setFocusMark] = useState<{ x: number; y: number; key: number } | null>(null);
   const [shotsOpen, setShotsOpen] = useState(false);
@@ -606,10 +661,9 @@ export function PapicGuestCapture({
   const frameBoxRef = useRef<HTMLDivElement>(null);
   // A phone held sideways delivers a landscape frame: the box turns with it (16:9), as the photo does.
   const [frameSideways, setFrameSideways] = useState(false);
-  // 📱 Full screen, the top row and the controls lie OVER the picture; the tools on the picture keep clear of both.
+  // 📱 The top bar and the two rows under the picture (fixed heights: the picture's frame never changes size).
   const topBarRef = useRef<HTMLDivElement>(null);
   const controlsRef = useRef<HTMLDivElement>(null);
-  const [overlayInsets, setOverlayInsets] = useState({ top: 0, bottom: 0 });
   const tagBusyRef = useRef(false);
   const lastScanRef = useRef<string>('');
 
@@ -642,6 +696,82 @@ export function PapicGuestCapture({
     },
   });
 
+  // ⚡ THE FLASH (owner 2026-12-05, settings: Auto · On · Off) — the rear camera's torch, where the track reports one.
+  // iPhone browsers report none, so there the row is not drawn and nothing here runs.
+  useEffect(() => {
+    const track = streamRef.current?.getVideoTracks?.()[0];
+    const caps = (track?.getCapabilities?.() ?? {}) as { torch?: boolean };
+    setTorchOk(ready && facing !== 'user' && caps.torch === true);
+  }, [ready, facing, streamRef]);
+  const setTorch = useCallback(
+    async (on: boolean) => {
+      const track = streamRef.current?.getVideoTracks?.()[0];
+      if (!track || !torchOk) return;
+      try {
+        await track.applyConstraints({ advanced: [{ torch: on } as MediaTrackConstraintSet] });
+      } catch {
+        /* a camera that refuses simply stays unlit */
+      }
+    },
+    [streamRef, torchOk],
+  );
+  /** Is the picture dark? A 16 × 16 read of the live frame, mean luminance under a fifth. */
+  const frameIsDark = useCallback((): boolean => {
+    const video = videoRef.current;
+    if (!video || !video.videoWidth) return false;
+    const c = document.createElement('canvas');
+    c.width = 16;
+    c.height = 16;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return false;
+    ctx.drawImage(video, 0, 0, 16, 16);
+    const d = ctx.getImageData(0, 0, 16, 16).data;
+    let sum = 0;
+    for (let i = 0; i < d.length; i += 4) sum += 0.2126 * d[i]! + 0.7152 * d[i + 1]! + 0.0722 * d[i + 2]!;
+    return sum / (d.length / 4) / 255 < 0.2;
+  }, [videoRef]);
+  const flashFor = useCallback(
+    (_kind: 'photo' | 'clip') => torchOk && (flash === 'on' || (flash === 'auto' && frameIsDark())),
+    [torchOk, flash, frameIsDark],
+  );
+  /** Light the torch for a photo and give the exposure a beat to meet it. True when it was lit. */
+  const lightForShot = useCallback(async (): Promise<boolean> => {
+    if (!flashFor('photo')) return false;
+    await setTorch(true);
+    await new Promise((r) => setTimeout(r, QUICK_MS));
+    return true;
+  }, [flashFor, setTorch]);
+
+  // 🏷 The tag chip, for 4 s.
+  const showTagChip = useCallback(() => {
+    setTagChip(true);
+    if (tagChipTimer.current) clearTimeout(tagChipTimer.current);
+    tagChipTimer.current = setTimeout(() => setTagChip(false), TAG_CHIP_MS);
+  }, []);
+
+  // The first-open line under the shutter: once per device, for 6 s.
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(PAPIC_HINT_STORAGE_KEY) === '1') {
+        setHintOn(false);
+        return;
+      }
+      window.localStorage.setItem(PAPIC_HINT_STORAGE_KEY, '1');
+    } catch {
+      /* no storage — it shows this visit */
+    }
+    const t = setTimeout(() => setHintOn(false), HINT_MS);
+    return () => clearTimeout(t);
+  }, []);
+
+  // 🔄 Flip: the round button right of the shutter, or a double tap on the picture.
+  const flipCamera = useCallback(() => {
+    if (recordingRef.current || !canFlip || switching) return;
+    setFlipKey(Date.now());
+    void flip();
+  }, [canFlip, switching, flip]);
+  const lastTapRef = useRef<{ t: number; x: number; y: number } | null>(null);
+
   // 📐 The picture's box follows the camera frame's orientation: 9:16, or 16:9 while the phone is held sideways.
   useEffect(() => {
     const video = videoRef.current;
@@ -658,24 +788,6 @@ export function PapicGuestCapture({
     };
   }, [videoRef, ready]);
 
-  // 📱 Full screen, the tools on the picture (grid, Selfie ⇄ Main, 1×/2×, the corners) sit between the top row and the
-  // controls laid over it — measured, so a taller control stack (a challenge line, a Kwento card) moves them up.
-  useEffect(() => {
-    if (!fullScreen || typeof ResizeObserver === 'undefined') return;
-    const top = topBarRef.current;
-    const bottom = controlsRef.current;
-    if (!top || !bottom) return;
-    const measure = () =>
-      setOverlayInsets((was) => {
-        const next = { top: Math.round(top.getBoundingClientRect().height), bottom: Math.round(bottom.getBoundingClientRect().height) };
-        return was.top === next.top && was.bottom === next.bottom ? was : next;
-      });
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(top);
-    ro.observe(bottom);
-    return () => ro.disconnect();
-  }, [fullScreen]);
 
   /*
     TWO REFUSALS, TWO SENTENCES.
@@ -815,8 +927,17 @@ export function PapicGuestCapture({
   // tap on the picture does nothing at all (no square that promises focus).
   const onViewfinderTap = useCallback(
     (e: RMouseEvent<HTMLDivElement>) => {
-      if (!canFocus || !ready || switching || tagging || exhausted) return;
       if ((e.target as HTMLElement).closest('button, a, input, label')) return;
+      // A second tap within a beat, near the first, flips the camera (prototype).
+      const now = Date.now();
+      const last = lastTapRef.current;
+      if (last && now - last.t < 320 && Math.abs(e.clientX - last.x) < 40 && Math.abs(e.clientY - last.y) < 40) {
+        lastTapRef.current = null;
+        if (!tagging && !exhausted) flipCamera();
+        return;
+      }
+      lastTapRef.current = { t: now, x: e.clientX, y: e.clientY };
+      if (!canFocus || !ready || switching || tagging || exhausted) return;
       const stage = viewfinderRef.current?.getBoundingClientRect();
       const box = frameBoxRef.current?.getBoundingClientRect();
       const video = videoRef.current;
@@ -841,7 +962,7 @@ export function PapicGuestCapture({
       setFocusMark({ x: tapX, y: tapY, key });
       setTimeout(() => setFocusMark((m) => (m?.key === key ? null : m)), 1200);
     },
-    [canFocus, ready, switching, tagging, exhausted, crop, mirrored, mode, focusAt, videoRef],
+    [canFocus, ready, switching, tagging, exhausted, crop, mirrored, mode, focusAt, videoRef, flipCamera],
   );
 
   const closeShots = useCallback(() => setShotsOpen(false), []);
@@ -890,6 +1011,13 @@ export function PapicGuestCapture({
     }
     setLastCaptureId(captureId);
     setLastCaptureKind(isPhoto ? 'photo' : 'clip');
+    // 🏷 "Tag who’s in it" rises from the thumbnail for 4 s — once the event has the shot (a tag needs its id); a shot
+    // that won a challenge waits for its win card to close.
+    if (!holdTagChipRef.current && !recordingRef.current) {
+      setTagChip(true);
+      if (tagChipTimer.current) clearTimeout(tagChipTimer.current);
+      tagChipTimer.current = setTimeout(() => setTagChip(false), TAG_CHIP_MS);
+    }
     setTagging(false);
     setTagCount(0);
     setTagLog([]);
@@ -997,6 +1125,8 @@ export function PapicGuestCapture({
     // pixels, exactly what the preview showed.
     // 📐 …and the photo is the ONE frame, 9:16 portrait (owner 2026-10-30: "9:16") — the centre of the camera frame,
     // exactly what the 9:16 viewfinder box shows (lib/papic-viewfinder-crop.ts).
+    // ⚡ The flash, where the camera has one: lit for the frame, then off.
+    const lit = await lightForShot();
     const { sx, sy, sw, sh } = papicFrameCrop({ width: w, height: h }, crop);
     const canvas = document.createElement('canvas');
     canvas.width = sw;
@@ -1004,6 +1134,7 @@ export function PapicGuestCapture({
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) return;
     ctx.drawImage(video, sx, sy, sw, sh, 0, 0, sw, sh);
+    if (lit) void setTorch(false);
 
     // 🕐 THE SHUTTER — stamped on the frame itself, before the look and the
     // encode, and long before any of the network. Everything after this line
@@ -1017,6 +1148,15 @@ export function PapicGuestCapture({
     // (lib/papic-client-capture-id.ts).
     const clientCaptureId = newClientCaptureId();
     latestShotRef.current = clientCaptureId;
+    // 📳 One firm tick with every photo, and the shutter's own motion: a flash ring — or the green win ripple when the
+    // shot plays the live challenge (the win card follows; the completion posts once this shot is recorded).
+    haptic('select');
+    const won = challengesRef.current.shot('photo', clientCaptureId);
+    holdTagChipRef.current = won;
+    playFx(won ? 'won' : 'shot', won ? RISE_MS_STANDARD + MOVE_MS : RISE_MS_STANDARD);
+    setFlashKey(Date.now());
+    setThumbPop(Date.now());
+    setHintOn(false);
 
     developingRef.current += 1;
     const meta = { clientCaptureId, capturedAtMs, sharePublicly, style: styleRef.current, faceMode };
@@ -1043,6 +1183,9 @@ export function PapicGuestCapture({
     faceMode,
     developPhoto,
     crop,
+    playFx,
+    lightForShot,
+    setTorch,
   ]);
 
   // 📮 WHAT THE UPLOADER HEARS BACK. A shot is recorded minutes — or, after a
@@ -1072,6 +1215,8 @@ export function PapicGuestCapture({
           setRemaining(Math.max(0, b.remaining - unsent));
           setCountUnread(false);
         }
+        // 🏆 A shot that played a challenge completes it now that the event has it (any shot, not only the latest).
+        if (b.captureId) challengesRef.current.recorded(e.shot.id, b.captureId);
         // Kwento + scan-to-tag anchor on the LATEST shot only.
         if (b.captureId && e.shot.id === latestShotRef.current) {
           onSavedCapture(b.captureId, e.shot.media === 'photo', e.shot.id);
@@ -1166,6 +1311,10 @@ export function PapicGuestCapture({
         return;
       }
       latestShotRef.current = clientCaptureId;
+      const won = challengesRef.current.shot('clip', clientCaptureId);
+      holdTagChipRef.current = won;
+      playFx(won ? 'won' : 'popped', won ? RISE_MS_STANDARD + MOVE_MS : MOVE_MS);
+      setThumbPop(Date.now());
       if (capApplies) setRemaining((r) => Math.max(0, r - papicCaptureCost('clip', clamped)));
       setJustSaved(true);
       setTimeout(() => setJustSaved(false), 900);
@@ -1174,10 +1323,12 @@ export function PapicGuestCapture({
         keepSessionShot({ id: clientCaptureId, url: URL.createObjectURL(small ?? poster), media: 'clip', durationMs: clamped });
       }
     },
-    [sharePublicly, eventId, lane, shotOwner, seat, currentGeo, capApplies, keepSessionShot, mark, chapter?.blockId],
+    [sharePublicly, eventId, lane, shotOwner, seat, currentGeo, capApplies, keepSessionShot, mark, chapter?.blockId, playFx],
   );
 
+  const lastBeatRef = useRef(0);
   const stopRecording = useCallback(() => {
+    void setTorch(false);
     // Flip the synchronous flag the instant we ask to stop, so a re-press in the
     // window before onstop fires isn't blocked by a stale flag.
     recordingRef.current = false;
@@ -1191,7 +1342,7 @@ export function PapicGuestCapture({
         /* already stopped */
       }
     }
-  }, []);
+  }, [setTorch]);
 
   const startRecording = useCallback(() => {
     if (!ready || switching || exhausted || busy || recordingRef.current || !accepted || blocked) return;
@@ -1234,7 +1385,7 @@ export function PapicGuestCapture({
         clearInterval(tickRef.current);
         tickRef.current = null;
       }
-      const durationMs = Math.min(Date.now() - startedAtRef.current, MAX_CLIP_MS);
+      const durationMs = Math.min(Date.now() - startedAtRef.current, clipLimitRef.current);
       const type = rec.mimeType || mimeType || 'video/mp4';
       const clip = new Blob(chunksRef.current, { type });
       chunksRef.current = [];
@@ -1266,19 +1417,30 @@ export function PapicGuestCapture({
     recordingRef.current = true;
     setRecording(true);
 
-    // HARD 10-second stop — the clip cap (route + RPC clamp too).
-    stopTimerRef.current = setTimeout(stopRecording, MAX_CLIP_MS);
+    // HARD stop at the clip's length — the live challenge's 5 s or 10 s, else the 10-second cap (route + RPC clamp too).
+    const limit = clipLimitRef.current;
+    lastBeatRef.current = 0;
+    if (flashFor('clip')) void setTorch(true);
+    stopTimerRef.current = setTimeout(stopRecording, limit);
     tickRef.current = setInterval(() => {
-      setRecElapsed(Math.min(MAX_CLIP_MS, Date.now() - startedAtRef.current));
+      const elapsed = Math.min(limit, Date.now() - startedAtRef.current);
+      setRecElapsed(elapsed);
+      // 📳 3 · 2 · 1 — one buzz with each pulse of the last three seconds. Android only (navigator.vibrate); no iOS path.
+      const left = Math.ceil((limit - elapsed) / 1000);
+      if (left >= 1 && left <= 3 && left !== lastBeatRef.current) {
+        lastBeatRef.current = left;
+        haptic('select', { iosSwitch: false });
+      }
     }, 100);
-  }, [ready, switching, exhausted, busy, accepted, blocked, grabPoster, saveClip, stopRecording, streamRef]);
+  }, [ready, switching, exhausted, busy, accepted, blocked, grabPoster, saveClip, stopRecording, streamRef, flashFor, setTorch]);
 
   // ---- gesture shutter -----------------------------------------------------
   // TAP = photo, HOLD = record (release / 5s cap stops it). One button, no mode
-  // toggle. pointerdown arms a hold timer; a release before HOLD_MS is a tap.
+  // toggle. pointerdown arms a hold timer; a release before CLIP_HOLD_MS is a tap.
   const onShutterDown = useCallback(
     (e: RPointerEvent<HTMLButtonElement>) => {
       if (busy || !ready || switching || exhausted || tagging || !accepted || blocked) return;
+      setPressing(true);
       // In Snippet, a press on a running clip is the tap that stops it.
       if (recordingRef.current && mode !== 'snippet') return;
       // Capture the pointer so up/cancel land on this button even if the finger
@@ -1301,14 +1463,16 @@ export function PapicGuestCapture({
         return;
       }
       didHoldRef.current = false;
+      // 🔒 A live PHOTO challenge holds the camera on photos: a hold is a photo too.
+      if (lockedKind === 'photo') return;
       holdTimerRef.current = setTimeout(() => {
         holdTimerRef.current = null;
         didHoldRef.current = true;
         if (typeof navigator !== 'undefined') navigator.vibrate?.(40);
         void startRecording();
-      }, HOLD_MS);
+      }, CLIP_HOLD_MS);
     },
-    [busy, ready, switching, exhausted, tagging, accepted, blocked, startRecording, mode],
+    [busy, ready, switching, exhausted, tagging, accepted, blocked, startRecording, mode, lockedKind],
   );
 
   const onShutterUp = useCallback(
@@ -1318,11 +1482,15 @@ export function PapicGuestCapture({
       } catch {
         /* wasn't captured */
       }
+      if (pressing) {
+        setPressing(false);
+        playFx('released', MOVE_MS);
+      }
       if (mode === 'snippet') {
         if (stopOnUpRef.current) {
           stopOnUpRef.current = false;
           stopRecording();
-        } else if (snippetDownAtRef.current && Date.now() - snippetDownAtRef.current >= HOLD_MS) {
+        } else if (snippetDownAtRef.current && Date.now() - snippetDownAtRef.current >= CLIP_HOLD_MS) {
           stopRecording(); // a hold — letting go stops it
         }
         snippetDownAtRef.current = 0;
@@ -1339,11 +1507,12 @@ export function PapicGuestCapture({
       }
       void capture();
     },
-    [capture, stopRecording, mode],
+    [capture, stopRecording, mode, pressing, playFx],
   );
 
   // System interruption mid-press — stop a running clip, never fire a photo.
   const onShutterCancel = useCallback(() => {
+    setPressing(false);
     if (mode === 'snippet') {
       stopOnUpRef.current = false;
       snippetDownAtRef.current = 0;
@@ -1368,6 +1537,7 @@ export function PapicGuestCapture({
     tagBusyRef.current = false;
     setTagNotice(null);
     setTagLog([]);
+    setTagChip(false);
     setTagging(true);
   }, [lastCaptureId]);
 
@@ -1733,95 +1903,147 @@ export function PapicGuestCapture({
 
   /* 📷 The Pro dress puts the event's logo on a white shutter; free is the plain shutter. */
   const shutterLogo = pro && dress?.logo ? dress.logo : null;
+  /* 🏆 What dresses the camera: the live (or sealing) challenge's type colour; the shutter's motion. */
+  const live = !exhausted ? challenges.armed : null;
+  const sealing = !exhausted ? challenges.sealing : null;
+  const recLeftS = Math.max(0, Math.ceil((clipLimitMs - recElapsed) / 1000));
+  const ending = recording && recLeftS <= 3;
+  const lockedLabel = live ? (live.need.kind === 'clip' ? `Snippet · ${live.need.seconds}s` : 'Photo') : null;
+  /* The line under My shots' title: how many from this phone, then the credits line the top bar used to carry. */
+  const shotsSub: ReactNode = (
+    <>
+      {formatCount(myShotsList.length)} from this phone
+      {capApplies && !poolEmpty ? (
+        <span data-tour="camera-credits">
+          {' · '}
+          {countUnread ? 'Credits: couldn’t read' : low ? `Running low — ${formatCount(remaining)} ${remaining === 1 ? 'credit' : 'credits'} left` : `${formatCount(remaining)} ${remaining === 1 ? 'credit' : 'credits'} left`}
+          {sponsorShare ? ' · a sponsor’s share' : ''}
+        </span>
+      ) : poolEmpty ? null /* run out: the camera says so itself — "running low" would be false */ : poolLow ? (
+        <span data-tour="camera-credits"> · Running low for everyone</span>
+      ) : null}
+    </>
+  );
+  const storyHref = storyToken ? `/papic/me/${encodeURIComponent(storyToken)}#story` : null;
 
   return (
     <main
       data-camera-dress={pro ? 'pro' : 'free'}
+      data-k={(sealing ?? live)?.type}
+      data-mode={mode}
+      data-armed={live ? '' : undefined}
+      data-sealing={sealing ? '' : undefined}
+      data-collapsed={live && challenges.collapsed ? '' : undefined}
+      data-paused={challenges.ready && challenges.paused ? '' : undefined}
+      data-idle={challenges.ready && !live && !challenges.paused ? '' : undefined}
+      data-rec={recording ? '' : undefined}
+      data-ending={ending ? '' : undefined}
+      data-tagging={tagging ? '' : undefined}
+      data-selfie={facing === 'user' ? '' : undefined}
       className={
         fullScreen
-          ? 'fixed inset-0 z-30 h-[100dvh] overflow-hidden overscroll-none bg-ink text-cream'
-          : 'flex min-h-screen flex-col bg-ink text-cream'
+          ? 'pc-cam fixed inset-0 z-30 flex h-[100dvh] flex-col overflow-hidden overscroll-none bg-ink text-cream'
+          : 'pc-cam flex min-h-screen flex-col bg-ink text-cream'
       }
     >
-      {/* 📱 THE CAMERA PAGE IS EXACTLY THE SCREEN (owner 2026-10-30: "scroll free full screen camera page that works on
-          browser and app"): a fixed stage the browser sizes (toolbar shown or hidden, the app's WKWebView), the
-          document held still behind it, the picture edge to edge and every control laid over it. */}
+      {/* 📱 THE CAMERA PAGE IS EXACTLY THE SCREEN (owner 2026-10-30): a fixed stage the browser sizes, the document held
+          still behind it. 📷 Since 2026-12-05 (approved prototype `papic_challenges_fun_2026-12-05_fable.html`) it is the
+          iPhone camera's shape: a top bar (✕ · Challenges · settings), the picture, and two rows under it (PHOTO ·
+          SNIPPET, then thumbnail · shutter · flip). The picture's frame never changes size — the LIVE banner floats over
+          its top, and every line that comes and goes lives in a fixed slot. */}
       {fullScreen ? <CameraPageLock /> : null}
-      <div
-        ref={topBarRef}
-        data-camera-top=""
-        className={fullScreen ? 'absolute inset-x-0 top-0 z-20 bg-gradient-to-b from-ink/75 via-ink/35 to-transparent' : 'contents'}
-      >
-      {/* 📱 The camera is full screen: its ✕ row clears the iPhone's clock and Dynamic Island, and the side insets
-          (owner 2026-10-30). env() is 0 on a desktop, so the row is where it was. 🔒
-          app/[slug]/_lib/the-hub-clears-the-island.test.ts. */}
-      <header className={`flex items-center pb-3 pl-[max(1rem,var(--sn-safe-l))] pr-[max(1rem,var(--sn-safe-r))] pt-[max(0.75rem,env(safe-area-inset-top,0px))] ${exitTo ? 'justify-between' : 'justify-end'}`}>
-        {/* ✕ ONE EXIT, TOP-LEFT — back to the Event Hub tab this was opened
-            from, with the count of shots that landed. */}
+      <header className={`flex items-center pc-hdr pb-1 pl-[max(0.5rem,var(--sn-safe-l))] pr-[max(0.5rem,var(--sn-safe-r))] pt-[max(0.5rem,env(safe-area-inset-top,0px))]`} ref={topBarRef} data-camera-top="">
+        {/* ✕ ONE EXIT, TOP-LEFT — back to the Event Hub tab this was opened from, with the count of shots that landed. */}
         {exitTo ? (
           <a
             data-camera-exit=""
             href={cameraExitHref(exitTo.slug, exitTo.tab, added)}
             aria-label="Close the camera"
-            className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-cream/10 text-cream hover:bg-cream/20"
+            className="pc-x inline-flex h-11 w-11 items-center justify-center"
           >
-            <X aria-hidden className="h-5 w-5" strokeWidth={2} />
+            <i>
+              <X aria-hidden strokeWidth={2.4} />
+            </i>
           </a>
-        ) : null}
-        {/* A PERSONAL COUNTDOWN ONLY WHERE ONE IS REAL.
-            It used to be unconditional, so every guest on every celebration was
-            shown a number counting down to a ceiling the database does not
-            apply. Where the pot is the ceiling there is no personal allowance to
-            print — so we print nothing, until the POT itself is running low, and
-            then we name the celebration's own number rather than invent a
-            per-guest one. "Unlimited" is gone with the same reasoning: a pot is
-            finite, and saying otherwise would be a promise we cannot keep.
-
-            🔒 AND IT NO LONGER NAMES THE CELEBRATION'S NUMBER (owner-locked,
-            PRIV-1). The pot branch below used to read "N left for everyone" —
-            the couple's remaining credits, printed for a guest who is not an
-            event member on either of this component's two mounts. The warning
-            survives because the guest genuinely needs it; the figure does not,
-            because it is the couple's money.
-
-            ⚠ THE PERSONAL COUNTER ABOVE IT IS A DIFFERENT THING AND STAYS. That
-            number is the READER'S OWN allowance — her 150, or the ceiling the
-            couple set on her — and hiding a guest's own number from that guest
-            would be a second bug wearing this one's clothes. */}
-        <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
-        {/* 📷 The chapter these shots go into (owner 2026-11-01) — a name, not a control. */}
-        {chapter ? (
-          <span className="inline-flex min-w-0 max-w-[13rem] items-center gap-1.5 rounded-full bg-cream/10 px-3 py-1 text-xs font-medium text-cream" data-papic-camera-chapter={chapter.blockId}>
-            <BookOpen aria-hidden className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
-            <span className="truncate">{chapter.label}</span>
-          </span>
-        ) : null}
-        {/* 📡 Save first, send later — the uploader's one line (details in ⓘ). */}
-        <PapicUploadChip readyWhenIdle />
-        {/* The event's credits ran out: the camera says so over the picture and the
-            status chip counts what waits — a personal count beside it would read as
-            shots still to take (owner prototype 2026-10-24 hides it). */}
-        {capApplies && !poolEmpty ? (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-cream/10 px-3 py-1 text-xs font-medium text-cream" data-tour="camera-credits">
-            <ImageIcon aria-hidden className="h-3.5 w-3.5" strokeWidth={2} />
-            {countUnread ? 'Credits: couldn’t read' : low ? `Running low — ${formatCount(remaining)} ${remaining === 1 ? 'credit' : 'credits'} left` : `${formatCount(remaining)} ${remaining === 1 ? 'credit' : 'credits'} left`}
-            {sponsorShare ? <span className="text-cream/60">· a sponsor’s share</span> : null}
-          </span>
-        ) : poolEmpty ? null /* run out: the camera says so itself — "running low" would be false */ : poolLow ? (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-cream/10 px-3 py-1 text-xs font-medium text-cream" data-tour="camera-credits">
-            <ImageIcon aria-hidden className="h-3.5 w-3.5" strokeWidth={2} />
-            Running low for everyone
-          </span>
-        ) : null}
-        </div>
+        ) : (
+          <span aria-hidden className="h-11 w-11 flex-none" />
+        )}
+        <div className="pc-hgroup">{!exhausted ? <span className="inline-flex" data-tour="camera-challenge"><ChallengesPill c={challenges} /></span> : null}</div>
+        <button
+          type="button"
+          className="pc-x"
+          aria-label="Camera settings"
+          aria-haspopup="dialog"
+          aria-expanded={settingsOpen}
+          data-camera-settings-door=""
+          onClick={() => setSettingsOpen(true)}
+        >
+          <i>
+            <Settings2 aria-hidden strokeWidth={2} />
+          </i>
+        </button>
       </header>
 
-      {/* In-camera "add your face" fallback — catches the guest who jumped
-          straight to shooting without enrolling on their landing page. Opens the
-          front-camera selfie panel; dismissible. QR scan is the fallback either way. */}
-      {/* 🛟 A SEAT CLAIMED WITHOUT AN ACCOUNT (carried from the old seat screen, 2026-10-30): one slim line over the
-          picture — the shots are the event's either way, but the photographer's own access to them ends with this tab
-          unless they save an account. It grows gold with what there is to lose. */}
+      <div
+        ref={viewfinderRef}
+        onClick={onViewfinderTap}
+        data-flipping={flipKey ? '' : undefined}
+        key={flipKey ? `vf-${flipKey}` : undefined}
+        className={fullScreen ? 'pc-vf' : 'pc-vf min-h-[60dvh]'}
+      >
+        {/* 📐 THE PICTURE IS THE PHOTO (owner 2026-10-30: "9:16"): one 9:16 box — 16:9 while the phone is held
+            sideways — as large as the space allows, the camera `object-cover` inside it. That is exactly the frame
+            the shutter keeps (`papicFrameCrop`), at 1× and at the digital 2×. */}
+        <div className="absolute inset-0 flex items-center justify-center [container-type:size]">
+        <div
+          ref={frameBoxRef}
+          data-camera-frame={frameSideways ? '16:9' : '9:16'}
+          className="relative overflow-hidden"
+          style={{
+            aspectRatio: frameSideways ? '16 / 9' : '9 / 16',
+            width: frameSideways ? 'min(100cqw, 100cqh * 16 / 9)' : 'min(100cqw, 100cqh * 9 / 16)',
+          }}
+        >
+        <video
+          ref={videoRef}
+          playsInline
+          muted
+          autoPlay
+          /* 📐 A clip records the camera's WHOLE frame, so Snippet (and a hold that is recording) shows the whole frame
+             inside the box; a photo keeps the 9:16 box (`papicFrameCrop`). On screen is what is kept, both ways. */
+          className={`h-full w-full ${mode === 'snippet' || recording ? 'object-contain' : 'object-cover'}`}
+          /* Live preview of the locked event look — presentation-only. A digital 2× scales the preview about its centre,
+             except while a clip records (a clip is the whole frame). */
+          style={{
+            transform: [mirrored ? 'scaleX(-1)' : '', crop > 1 && !recording ? `scale(${crop})` : '']
+              .filter(Boolean)
+              .join(' ') || undefined,
+            filter: liveViewFilter(eventStyle),
+          }}
+        />
+        {grid && !tagging && !exhausted ? <GuestGridLines /> : null}
+        </div>
+        </div>
+        <span key={flashKey} aria-hidden className="pc-flash" data-on={flashKey ? '' : undefined} />
+        {/* The tools on the picture. The frame is fixed, so they are laid out against it. */}
+        <div
+          data-camera-tools=""
+          className="pointer-events-none absolute inset-0 [&_button]:pointer-events-auto [&_a]:pointer-events-auto"
+        >
+        {/* 🎯 THE FOCUS CORNERS — white, or the theme's colour on a Pro event; the live challenge's colour while one is live. */}
+        {!tagging && !exhausted ? (
+          <div className="pc-corners">
+            <FocusCorners tint={tint} inset="inset-x-8 top-[60px] bottom-16" />
+          </div>
+        ) : null}
+        {/* The chapter these shots go into, the anonymous seat's save line and the face step — a stack at the top. */}
+        <div className="absolute inset-x-3 top-3 z-[6] flex flex-col items-start gap-2">
+          {chapter ? (
+            <span className="inline-flex min-w-0 max-w-[13rem] items-center gap-1.5 rounded-full bg-ink/55 px-3 py-1 text-sn-12 font-medium text-cream backdrop-blur-sm" data-papic-camera-chapter={chapter.blockId}>
+              <BookOpen aria-hidden className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+              <span className="truncate">{chapter.label}</span>
+            </span>
+          ) : null}
       {seat?.isAnon ? (
         <a
           data-camera-save-account=""
@@ -1873,60 +2095,7 @@ export function PapicGuestCapture({
           </button>
         </div>
       ) : null}
-      </div>
-
-      <div
-        ref={viewfinderRef}
-        onClick={onViewfinderTap}
-        className={fullScreen ? 'absolute inset-0 overflow-hidden' : 'relative flex-1 overflow-hidden'}
-      >
-        {/* 📐 THE PICTURE IS THE PHOTO (owner 2026-10-30: "9:16"): one 9:16 box — 16:9 while the phone is held
-            sideways — as large as the screen allows, the camera `object-cover` inside it. That is exactly the frame
-            the shutter keeps (`papicFrameCrop`), at 1× and at the digital 2×. */}
-        <div className="absolute inset-0 flex items-center justify-center [container-type:size]">
-        <div
-          ref={frameBoxRef}
-          data-camera-frame={frameSideways ? '16:9' : '9:16'}
-          className="relative overflow-hidden"
-          style={{
-            aspectRatio: frameSideways ? '16 / 9' : '9 / 16',
-            width: frameSideways ? 'min(100cqw, 100cqh * 16 / 9)' : 'min(100cqw, 100cqh * 9 / 16)',
-          }}
-        >
-        <video
-          ref={videoRef}
-          playsInline
-          muted
-          autoPlay
-          /* 📐 A clip records the camera's WHOLE frame (cropping a recording means re-encoding it on the phone), so
-             Snippet (and a hold that is recording) shows the whole frame inside the box — the camera is asked for
-             16:9, so on most phones that frame IS 9:16 and nothing changes; a photo keeps the 9:16 box
-             (`papicFrameCrop`). On screen is what is kept, both ways (owner 2026-10-30). */
-          className={`h-full w-full ${mode === 'snippet' || recording ? 'object-contain' : 'object-cover'}`}
-          /* Live preview of the locked event look — presentation-only, so the
-             captured pixels (and the clean face embed) are unaffected. The plain
-             look draws no filter at all (a filter is a GPU pass on every frame).
-             A digital 2× scales the preview about its centre — except while a
-             clip records: a clip is the whole frame, so the preview says so. */
-          style={{
-            transform: [mirrored ? 'scaleX(-1)' : '', crop > 1 && !recording ? `scale(${crop})` : '']
-              .filter(Boolean)
-              .join(' ') || undefined,
-            filter: liveViewFilter(eventStyle),
-          }}
-        />
-        {grid && !tagging && !exhausted ? <GuestGridLines /> : null}
         </div>
-        </div>
-        {/* The tools on the picture: full screen they keep between the top row and the controls laid over it. */}
-        <div
-          data-camera-tools=""
-          className={fullScreen ? 'pointer-events-none absolute inset-x-0 [&_button]:pointer-events-auto' : 'contents'}
-          style={fullScreen ? { top: overlayInsets.top, bottom: overlayInsets.bottom } : undefined}
-        >
-        {/* 🎯 THE FOCUS CORNERS — white, or the theme's colour on a Pro event. */}
-        {/* Inset as the prototype draws them — clear of the grid button and the Selfie · Main pill above. */}
-        {!tagging && !exhausted ? <FocusCorners tint={tint} inset="inset-x-8 top-[60px] bottom-16" /> : null}
         {((!ready && !exhausted) || switching) && (
           /* 🌫 The one scrim, its camera depth (`--sn-scrim-solid`, themes audit § 2.5), and the step in words — no
              spinner (Ghost: known words show at once). */
@@ -1938,56 +2107,48 @@ export function PapicGuestCapture({
             <Ghost known={switching ? 'Switching camera…' : 'Opening the camera…'} textClassName="text-sm text-cream/70" />
           </div>
         )}
-        {/* Flip + lens controls (each gated to what the device exposes; hidden
-            while recording / tagging so the stage stays clean). */}
-        {ready && !exhausted && !tagging && !recording && (
-          <GuestCameraTools
-            grid={grid}
-            onGrid={toggleGrid}
-            canFlip={canFlip}
-            selfie={facing === 'user'}
-            onFlip={flip}
-            steps={zoomSteps(lensOptions, facing)}
-            lens={lens}
-            onSelectLens={selectLens}
-            disabled={switching}
-            tint={pro ? tint : null}
-          />
-        )}
-        {/* 🏷 Tag who's in it — the scanner is a framed window over the picture. */}
-        {tagging ? <TagScannerOverlay tagCount={tagCount} confirmation={tagLog.at(-1)?.chip ?? null} /> : null}
-        {recording && (
-          <>
-            <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-terracotta/90 px-2.5 py-1 text-xs font-semibold text-cream">
-              <span className="h-2 w-2 animate-pulse rounded-full bg-cream" />
-              REC
-            </span>
-            {/* 10-second countdown as a bottom progress bar. */}
-            <div className="absolute inset-x-0 bottom-0 h-1.5 bg-cream/20">
-              <div
-                className="h-full bg-terracotta transition-[width] duration-100 ease-linear"
-                style={{ width: `${Math.round((recElapsed / MAX_CLIP_MS) * 100)}%` }}
-              />
-            </div>
-          </>
-        )}
-        {/* ARMED-CHALLENGE indicator (SELECT → COMMENCE) — shows on the stage
-            what the next shot counts for, until the capture completes it. */}
-        {armedChallenge && !exhausted ? (
-          <span className="absolute inset-x-3 bottom-16 mx-auto inline-flex w-fit max-w-full items-center gap-1.5 rounded-full bg-ink/70 px-3 py-1.5 text-xs font-medium text-cream">
-            <Trophy aria-hidden className="h-3.5 w-3.5 shrink-0 text-cream" strokeWidth={2} />
-            <span className="truncate">
-              Next shot: {armedChallenge.prompt}
-            </span>
+        {/* 🔍 Zoom on the bottom edge of the picture; it stays while tagging. The REC pill takes its place while recording. */}
+        {ready && !exhausted && !recording ? (
+          <GuestZoomPills steps={zoomSteps(lensOptions, facing)} lens={lens} onSelectLens={selectLens} disabled={switching} />
+        ) : null}
+        {recording ? (
+          <span className="pc-rec" role="timer" aria-label={`Recording, ${recLeftS} seconds left`}>
+            <i />
+            {`0:${String(recLeftS).padStart(2, '0')}`}
           </span>
         ) : null}
-        {justSaved && (
-          <div className="absolute inset-0 flex items-center justify-center bg-cream/15">
-            <span className="inline-flex items-center gap-2 rounded-full bg-ink/70 px-4 py-2 text-sm font-medium text-cream">
-              <Check aria-hidden className="h-4 w-4" strokeWidth={2.5} /> Saved
-            </span>
+        {/* 🏷 Tag who's in it — the scanner is a framed window over the picture; the shot being tagged beside its words. */}
+        {tagging ? (
+          <TagScannerOverlay tagCount={tagCount} confirmation={tagLog.at(-1)?.chip ?? null} thumb={thumb} notice={tagNotice} />
+        ) : null}
+        {/* 🏆 The LIVE banner — the Challenges pill grown over the top of the picture; it tucks back after 4 s. */}
+        {!exhausted ? <ChallengeBanner c={challenges} /> : null}
+        {/* 💌 THE KWENTO INVITE (variant A, owner 1 Dec 2026): one small line above the zoom — the shutter never moves. */}
+        <div className="absolute inset-x-3 bottom-14 z-[7] empty:hidden">
+        {canKwento && kwentoCaptureId && kwentoPhase === 'invite' ? (
+          <div data-kwento-invite="" className="sn-m-pop flex items-center gap-2 rounded-full bg-ink/70 py-1 pl-1 pr-1 text-cream backdrop-blur">
+            <button
+              type="button"
+              onClick={openKwento}
+              className="sn-press flex min-h-[44px] min-w-0 flex-1 items-center gap-2 rounded-full pr-2 text-left"
+            >
+              {kwentoThumb ? (
+                // eslint-disable-next-line @next/next/no-img-element -- a blob: URL of the shot on this phone
+                <img src={kwentoThumb} alt="" className="h-9 w-9 flex-none rounded-full object-cover" />
+              ) : (
+                <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-cream/15">
+                  <BookOpen aria-hidden className="h-4 w-4" strokeWidth={2} />
+                </span>
+              )}
+              <span className="min-w-0">
+                <span className="block truncate text-sn-14 font-semibold">{kwentoSay.invite}</span>
+                <span className="block truncate text-sn-12 text-cream/70">{kwentoSay.inviteSub}</span>
+              </span>
+            </button>
+            <ActionButton tone="neutral" quiet iconOnly icon={X} label="Close" onClick={dismissKwento} className="flex-none" />
           </div>
-        )}
+        ) : null}
+        </div>
         {exhausted && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-ink/85 px-6 text-center">
             {poolEmpty ? (
@@ -2044,300 +2205,204 @@ export function PapicGuestCapture({
         {focusMark ? <GuestFocusSquare key={focusMark.key} x={focusMark.x} y={focusMark.y} /> : null}
       </div>
 
-      {/* 📱 Full screen the controls lie OVER the picture, in the lower third (house rule: tools in the thumb zone),
-          on a soft scrim, above the home indicator. Stacked from the bottom, so a line that comes and goes (a
-          challenge, a Kwento card, a recording's countdown) never moves the shutter under the guest's thumb. */}
+      {/* 👍 The two rows under the picture, in the thumb zone, above the home indicator: PHOTO · SNIPPET, then
+          thumbnail · shutter · flip. Fixed heights, so nothing that comes and goes moves the shutter. */}
       <div
         ref={controlsRef}
         data-camera-controls=""
-        className={
-          fullScreen
-            ? 'absolute inset-x-0 bottom-0 z-20 flex flex-col gap-3 bg-gradient-to-t from-ink/85 via-ink/55 to-transparent pb-[max(1rem,env(safe-area-inset-bottom,0px))] pl-[max(1rem,var(--sn-safe-l))] pr-[max(1rem,var(--sn-safe-r))] pt-10'
-            : 'space-y-3 px-4 pb-8 pt-4'
-        }
+        className="pc-low pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] pl-[max(1rem,var(--sn-safe-l))] pr-[max(1rem,var(--sn-safe-r))]"
       >
-        {saveError && <p className="order-2 text-center text-xs text-cream/80">{saveError}</p>}
+        {/* 📷 PHOTO · SNIPPET — the active label sits over the shutter. A live challenge locks it (only cancel unlocks). */}
+        <ModeStrip mode={mode} locked={lockedLabel} nope={nope} onPick={pickMode} disabled={recording || tagging} />
 
-        {/* 📷 PHOTO ⇄ SNIPPET (owner 2026-10-24) — one pill, so a guest can
-            choose Snippet on purpose. Hold-to-record still works in Photo. */}
-        <div className="order-4 flex items-center justify-between gap-2">
-          {/* 🏆 "Challenge · … ▾" — the event's running challenges as one dropdown (owner prototype 2026-10-24). */}
-          {!exhausted ? <span className="inline-flex" data-tour="camera-challenge"><ChallengePill c={challenges} /></span> : null}
-          <div role="group" aria-label="Photo or snippet" data-tour="camera-mode" className="ml-auto flex shrink-0 gap-0.5 rounded-full bg-cream/10 p-[3px]">
-            {(['photo', 'snippet'] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                aria-pressed={mode === m}
-                disabled={recording}
-                onClick={() => setMode(m)}
-                data-camera-mode={m}
-                className={`relative h-8 min-h-0 rounded-full px-3 text-[12.5px] font-semibold transition after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-[''] ${
-                  mode === m ? 'bg-cream text-ink' : 'text-cream/75'
-                }`}
-              >
-                {m === 'photo' ? 'Photo' : 'Snippet'}
-              </button>
-            ))}
-          </div>
-          {/* ⓘ Full screen, how the shutter works lives in the ⓘ (details go in the ⓘ), not in a line under it. */}
-          {fullScreen ? (
-            <InfoTip
-              label=""
-              ariaLabel="How the shutter works"
-              align="end"
-              className="shrink-0 [&_button]:border-cream/50 [&_button]:text-cream/80"
-            >
-              {mode === 'snippet'
-                ? 'Tap to start a snippet; tap again, or let go, to stop (up to 10s).'
-                : 'Tap for a photo. Press and hold to record a snippet (up to 10s).'}
-            </InfoTip>
-          ) : null}
-        </div>
-
-        {/* THE gesture shutter: tap = photo, press-and-hold = record. Pointer
-            events (not onClick) drive the hold detection; the guards kill iOS
-            long-press selection / the context menu so a hold reliably records.
-            Run out, it stays drawn and rests (disabled) — owner prototype 2026-10-24. */}
-        <div className="relative order-5 flex h-[84px] shrink-0 items-center justify-center">
-            {/* 🖼 MY SHOTS, one tap away — a sheet OVER the camera, never a new
-                page (owner 2026-10-24, pick 3). The badge counts shots still on
-                this phone while they cannot send. */}
-            <button
-              type="button"
-              data-camera-thumb=""
-              onClick={() => setShotsOpen(true)}
-              data-tour="camera-shots"
-              aria-label="My shots"
-              aria-haspopup="dialog"
-              aria-expanded={shotsOpen}
-              className="absolute left-0 top-1/2 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-lg border-2 border-cream/70 bg-cream/10"
-            >
-              <span className="flex h-full w-full items-center justify-center overflow-hidden rounded-md">
-                {thumb ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={thumb} alt="" className="h-full w-full object-cover" />
-                ) : (
-                  <ImageIcon aria-hidden className="h-5 w-5 text-cream/70" strokeWidth={1.75} />
-                )}
-              </span>
-              <MyShotsWaitingBadge eventId={eventId} />
-            </button>
-            <div className="relative h-[4.5rem] w-[4.5rem]">
-              {recording && (
-                <svg
-                  aria-hidden
-                  viewBox="0 0 72 72"
-                  className="pointer-events-none absolute inset-0 -rotate-90"
-                >
-                  <circle cx="36" cy="36" r="32" fill="none" stroke="rgb(var(--color-cream) / 0.18)" strokeWidth="4" />
-                  <circle
-                    cx="36"
-                    cy="36"
-                    r="32"
-                    fill="none"
-                    stroke="rgb(var(--color-terracotta))"
-                    strokeWidth="4"
-                    strokeLinecap="round"
-                    strokeDasharray={2 * Math.PI * 32}
-                    strokeDashoffset={2 * Math.PI * 32 * Math.min(recElapsed / MAX_CLIP_MS, 1)}
-                    style={{ transition: 'stroke-dashoffset 100ms linear' }}
-                  />
-                </svg>
+        <div className="pc-shrow">
+          {/* 🏷 After a shot: "Tag who's in it" rises from the thumbnail for 4 s. */}
+          <button
+            type="button"
+            className="pc-tagchip"
+            data-on={tagChip && !tagging && !recording && lastCaptureId && !exhausted ? '' : undefined}
+            tabIndex={tagChip ? 0 : -1}
+            aria-hidden={!tagChip}
+            onClick={startTagging}
+            data-camera-tag="off"
+          >
+            <i>
+              <Tag aria-hidden strokeWidth={2.2} />
+              Tag who&rsquo;s in it
+            </i>
+          </button>
+          {/* 🖼 MY SHOTS, one tap away — a sheet OVER the camera. A long press tags who's in the last shot. The upload
+              state lives on it: a ring while sending, ✓ when all saved, a count for what waits. */}
+          <button
+            type="button"
+            data-camera-thumb=""
+            onClick={() => (thumbLongRef.current ? (thumbLongRef.current = false) : setShotsOpen(true))}
+            onPointerDown={() => {
+              thumbLongRef.current = false;
+              if (thumbTimer.current) clearTimeout(thumbTimer.current);
+              thumbTimer.current = setTimeout(() => {
+                if (!lastCaptureId || exhausted) return;
+                thumbLongRef.current = true;
+                haptic('tick');
+                startTagging();
+              }, LONG_PRESS_MS);
+            }}
+            onPointerUp={() => thumbTimer.current && clearTimeout(thumbTimer.current)}
+            onPointerLeave={() => thumbTimer.current && clearTimeout(thumbTimer.current)}
+            onPointerCancel={() => thumbTimer.current && clearTimeout(thumbTimer.current)}
+            onContextMenu={(e) => e.preventDefault()}
+            data-tour="camera-shots"
+            aria-label={`My shots. ${upload.label}.${lastCaptureId ? ' Press and hold to tag who’s in the last one' : ''}`}
+            aria-haspopup="dialog"
+            aria-expanded={shotsOpen}
+            data-up={upload.kind}
+            data-pop={thumbPop ? '' : undefined}
+            key={thumbPop ? `thumb-${thumbPop}` : undefined}
+            className="pc-thumb"
+          >
+            <span className="pc-pic">
+              {thumb ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={thumb} alt="" />
+              ) : (
+                <ImageIcon aria-hidden className="h-5 w-5 text-cream/70" strokeWidth={1.75} />
               )}
-              <button
-                type="button"
-                onPointerDown={onShutterDown}
-                onPointerUp={onShutterUp}
-                onPointerCancel={onShutterCancel}
-                onContextMenu={(e) => e.preventDefault()}
-                disabled={busy || !ready || switching || tagging || exhausted}
-                aria-label={
-                  recording
-                    ? mode === 'snippet'
-                      ? 'Recording — tap to stop'
-                      : 'Recording — release to stop'
-                    : mode === 'snippet'
-                      ? 'Tap to start a snippet, tap again to stop'
-                      : 'Tap to take a photo, or press and hold to record a snippet'
-                }
-                /* Working: the shutter stays held (`[aria-busy='true']`, the house pending look) — no spinner. */
-                aria-busy={busy || undefined}
-                data-shutter={shutterLogo ? 'pro' : 'free'}
-                data-tour="camera-shutter"
-                className={
-                  shutterLogo
-                    ? 'flex h-full w-full items-center justify-center rounded-full border-4 border-white p-1 transition active:scale-95 disabled:opacity-40'
-                    : `flex h-full w-full items-center justify-center rounded-full border-4 border-cream/80 transition active:scale-95 disabled:opacity-40 ${
-                        recording ? 'bg-terracotta/30' : 'bg-cream/10'
-                      }`
-                }
-                style={{
-                  touchAction: 'manipulation',
-                  WebkitUserSelect: 'none',
-                  userSelect: 'none',
-                  WebkitTouchCallout: 'none',
-                }}
-              >
-                {shutterLogo ? (
-                  <span
-                    className={`flex h-full w-full items-center justify-center overflow-hidden rounded-full ${
-                      recording ? 'bg-terracotta' : 'bg-white'
-                    }`}
-                  >
-                    {recording ? (
-                      <Square aria-hidden className="h-6 w-6 text-cream" strokeWidth={2.5} />
-                    ) : (
-                      <span data-shutter-logo="" className="flex items-center justify-center">
-                        {shutterLogo}
-                      </span>
-                    )}
+            </span>
+            <ThumbUploadMarks />
+          </button>
+
+          {/* THE gesture shutter: tap = photo, press-and-hold = record (Snippet: tap starts, tap or let go stops).
+              Pointer events drive the hold; the guards kill iOS long-press selection / the context menu. Tagging, it
+              is the round Done. Run out, it stays drawn and rests (disabled). */}
+          <button
+            type="button"
+            onPointerDown={tagging ? undefined : onShutterDown}
+            onPointerUp={tagging ? undefined : onShutterUp}
+            onPointerCancel={tagging ? undefined : onShutterCancel}
+            onClick={tagging ? stopTagging : undefined}
+            onContextMenu={(e) => e.preventDefault()}
+            disabled={tagging ? false : busy || !ready || switching || exhausted}
+            aria-label={
+              tagging
+                ? 'Done tagging. Back to shooting'
+                : recording
+                  ? mode === 'snippet'
+                    ? 'Recording — tap to stop'
+                    : 'Recording — release to stop'
+                  : mode === 'snippet'
+                    ? `Tap to record a ${Math.round(clipLimitMs / 1000)} second snippet`
+                    : 'Tap to take a photo, or press and hold to record a snippet'
+            }
+            /* Working: the shutter stays held (`[aria-busy='true']`, the house pending look) — no spinner. */
+            aria-busy={busy || undefined}
+            data-shutter={shutterLogo ? 'pro' : 'free'}
+            data-tour="camera-shutter"
+            data-pressing={pressing ? '' : undefined}
+            data-holding={pressing && recording ? '' : undefined}
+            data-fx={shutterFx || undefined}
+            className={shutterLogo ? 'pc-shutter border-4 border-white' : 'pc-shutter border-4 border-cream/80'}
+            style={{ touchAction: 'manipulation', WebkitUserSelect: 'none', userSelect: 'none', WebkitTouchCallout: 'none' }}
+          >
+            <span aria-hidden className="pc-fx pc-fx-breathe" />
+            <span aria-hidden className="pc-fx pc-fx-hold" />
+            <span aria-hidden className="pc-fx pc-fx-flash" />
+            <span aria-hidden className="pc-fx pc-fx-win" />
+            <svg aria-hidden className="pc-ring" viewBox="0 0 88 88">
+              <circle className="pc-trk" cx="44" cy="44" r="41" fill="none" strokeWidth="5" />
+              <circle
+                className="pc-val"
+                cx="44"
+                cy="44"
+                r="41"
+                fill="none"
+                strokeWidth="5"
+                strokeLinecap="round"
+                strokeDasharray={RING_LEN}
+                strokeDashoffset={RING_LEN * (1 - Math.min(recElapsed / clipLimitMs, 1))}
+              />
+            </svg>
+            {shutterLogo ? (
+              <span className="pc-mono">
+                <span className="flex h-[52px] w-[52px] items-center justify-center overflow-hidden rounded-full bg-white">
+                  <span data-shutter-logo="" className="flex items-center justify-center">
+                    {shutterLogo}
                   </span>
-                ) : recording ? (
-                  <Square aria-hidden className="h-6 w-6 text-cream" strokeWidth={2.5} />
-                ) : (
-                  <Camera aria-hidden className="h-7 w-7 text-cream" strokeWidth={1.75} />
-                )}
-              </button>
-            </div>
+                </span>
+              </span>
+            ) : (
+              /* The free shutter's mark: Setnayan's "S" monogram (no drawn brand mark exists in the repo yet). */
+              <span className="pc-mono font-serif text-sn-30 font-semibold leading-none" aria-hidden>
+                S
+              </span>
+            )}
+            <span className="pc-dot" aria-hidden>
+              {`${Math.round(clipLimitMs / 1000)}s`}
+            </span>
+            <span className="pc-donemark" aria-hidden>
+              <Check strokeWidth={3} />
+              Done
+            </span>
+          </button>
 
-            {/* Keyboard / assistive-tech path — the press gesture is pointer-only. */}
-            <div className="sr-only">
-              <button type="button" onClick={() => void capture()} disabled={busy || !ready || tagging}>
-                Take a photo
-              </button>
-              <button
-                type="button"
-                onClick={() => (recording ? stopRecording() : void startRecording())}
-                disabled={busy || !ready || tagging}
-              >
-                {recording ? 'Stop recording' : 'Record a 10-second snippet'}
-              </button>
-            </div>
+          {/* 🔄 Flip — the round button right of the shutter (a double tap on the picture flips too). */}
+          <button
+            type="button"
+            className="pc-flipcam"
+            aria-label="Flip the camera"
+            onClick={flipCamera}
+            disabled={!canFlip || switching || exhausted}
+            data-camera-flip=""
+          >
+            <i>
+              <RefreshCw aria-hidden strokeWidth={2} />
+            </i>
+          </button>
 
-            {/* 🏷 TAG WHO'S IN IT — beside the shutter (owner 2026-10-24, pick 2).
-                Offered after a shot; opens the scanner over the live picture.
-                Tagging is optional — the photo already landed. The slot stays
-                reserved so the shutter never moves. */}
+          {/* Keyboard / assistive-tech path — the press gesture is pointer-only. */}
+          <div className="sr-only">
+            <button type="button" onClick={() => void capture()} disabled={busy || !ready || tagging || lockedKind === 'clip'}>
+              Take a photo
+            </button>
             <button
               type="button"
-              onClick={tagging ? stopTagging : startTagging}
-              aria-label={tagging ? 'Done tagging' : 'Tag who’s in it'}
-              aria-pressed={tagging}
-              data-camera-tag={tagging ? 'on' : 'off'}
-              className={`absolute right-0 top-1/2 flex w-16 -translate-y-1/2 flex-col items-center gap-1 ${
-                lastCaptureId && !exhausted ? '' : 'invisible'
-              }`}
+              onClick={() => (recording ? stopRecording() : void startRecording())}
+              disabled={busy || !ready || tagging || lockedKind === 'photo'}
             >
-              <span
-                className={`flex h-12 w-12 items-center justify-center rounded-full ${
-                  tagging ? 'bg-cream text-ink' : 'bg-cream/10 text-cream'
-                }`}
-              >
-                <ScanLine aria-hidden className="h-5 w-5" strokeWidth={2} />
-              </span>
-              <small className="text-center text-[10px] font-medium leading-tight text-cream/85">
-                {tagging ? 'Done tagging' : 'Tag who’s in it'}
-              </small>
+              {recording ? 'Stop recording' : `Record a ${Math.round(clipLimitMs / 1000)}-second snippet`}
             </button>
+          </div>
         </div>
-        {/* ONE run-out sentence (walk-b6 guest, fault 2, 2026-10-14): at zero it is said
-            over the viewfinder, where the shutter would be — the caption no longer repeats it. */}
-        {exhausted && (poolEmpty || notOpened) ? null : (fullScreen && !exhausted && !recording && !tagging) ? null : (
-          <p className="order-3 text-center text-xs text-cream/60" data-camera-hint="">
-            {exhausted
-              ? 'Your camera is all used up — enjoy the event.'
-              : recording
-                ? `Recording… ${Math.ceil((MAX_CLIP_MS - recElapsed) / 1000)}s left`
-                : tagging
-                  ? tagNotice ??
-                    (tagLog.length > 0
-                      ? tagLog.map((t) => t.hint).join(' · ')
-                      : 'Hold a guest’s QR or a table sign in the frame — no tap needed.')
-                  : mode === 'snippet'
-                    ? 'Tap to start · tap again or let go to stop (up to 10s).'
-                    : 'Tap for a photo · press and hold to record (up to 10s).'}
+        {/* The line under the thumbnail: "Saved on phone", then the upload state; a save that failed says so here. */}
+        <UploadLine note={justSaved ? 'Saved on phone' : null} override={saveError ?? (challenges.error && !challenges.boardOpen ? challenges.error : null)} />
+        {/* ONE run-out sentence (walk-b6 guest, fault 2, 2026-10-14): at zero it is said over the viewfinder, where the
+            shutter would be — the caption no longer repeats it. First open: how the shutter works, for 6 s. */}
+        {exhausted && (poolEmpty || notOpened) ? null : (
+          <p className="pc-hint" aria-live="polite" style={{ opacity: exhausted || (hintOn && !recording && !live && !tagging) ? 1 : 0 }}>
+            {exhausted ? 'Your camera is all used up — enjoy the event.' : 'Tap for a photo · hold for a clip · double-tap the view to flip'}
           </p>
         )}
-
-        {/* Papic Challenges (Papic Games §5#3) — self-gated: renders nothing
-            until NEXT_PUBLIC_PAPIC_GAMES_V1 is on / the event has live missions.
-            SELECT → COMMENCE → RETAKE: the guest arms a challenge, the next
-            capture completes it (the panel watches lastCaptureId). */}
-        {/* 🏆 What a challenge adds under the shutter: the pause, a completion, its share ask, the reward. */}
-        <div className={fullScreen ? 'order-1 max-h-[30dvh] space-y-3 overflow-y-auto overscroll-contain empty:hidden' : 'contents'}>
-        <ChallengeFollowUp c={challenges} storyHref={storyToken ? `/papic/me/${encodeURIComponent(storyToken)}#story` : null} />
-        </div>
-
-        {/* Public-sharing opt-in (Alaala orb gate · RA 10173). Explicit, never
-            pre-checked, default OFF. When ON, the shots this guest captures are
-            sent with share_publicly so the couple MAY feature them publicly
-            (the couple still has to approve each one — both gates required).
-            📷 Not on a SEAT camera: a seat's shots are the event's own, and its record step takes no such consent. */}
-        {!exhausted && !seat ? (
-          /* ONE LINE, THE DETAIL IN THE ⓘ (owner 2026-10-24 prototype): the
-             shipped two-line card, compacted. The ⓘ is a button, so pressing it
-             never ticks the box; pressing the line does. */
-          /* 📱 Full screen it is a compact toggle on the bottom row, left — the right of that row is kept clear for the
-             floating "Add credits" button (it sat ON this line, owner's iPhone 2026-10-30). Same box, same default
-             (off), same meaning: the guest's consent, never pre-ticked. */
-          <label
-            data-camera-share=""
-            htmlFor={shareId}
-            className={
-              fullScreen
-                ? 'order-6 flex min-h-11 max-w-[calc(100%-10rem)] items-center gap-2 self-start rounded-full border border-cream/25 bg-ink/45 px-3 text-[12.5px] text-cream/90 [&_button]:border-cream/50 [&_button]:text-cream/80'
-                : 'flex min-h-11 items-center gap-2.5 rounded-xl border border-cream/15 px-2.5 text-[12.5px] text-cream/90 [&_button]:border-cream/50 [&_button]:text-cream/80'
-            }
-          >
-            <input
-              id={shareId}
-              type="checkbox"
-              checked={sharePublicly}
-              onChange={(e) => setSharePublicly(e.target.checked)}
-              className="h-[18px] w-[18px] shrink-0 accent-mulberry"
-            />
-            <InfoTip
-              label="Feature my clips"
-              ariaLabel="About Let the host feature my clips on their event page"
-              labelClassName="min-w-0 truncate"
-              className="min-w-0 flex-1 justify-between gap-2"
-              align="start"
-            >
-              Let the host feature my clips on their event page. Optional — off unless you tick it. Your photos always
-              reach the host either way; this only lets them share the ones you take publicly on their event page.
-            </InfoTip>
-          </label>
-        ) : null}
-
-        <div className={fullScreen ? 'order-1 max-h-[38dvh] space-y-3 overflow-y-auto overscroll-contain empty:hidden' : 'contents'}>
-        {/* 💌 THE KWENTO INVITE (variant A, owner 1 Dec 2026): one small line in the controls stack — the viewfinder
-            stays clear and the shutter never moves. A tap opens the composer; ✕ lets it wait (lib/kwento-invite.ts). */}
-        {canKwento && kwentoCaptureId && kwentoPhase === 'invite' ? (
-          <div data-kwento-invite="" className="sn-m-pop flex items-center gap-2 rounded-full bg-ink/70 py-1 pl-1 pr-1 text-cream backdrop-blur">
-            <button
-              type="button"
-              onClick={openKwento}
-              className="sn-press flex min-h-[44px] min-w-0 flex-1 items-center gap-2 rounded-full pr-2 text-left"
-            >
-              {kwentoThumb ? (
-                // eslint-disable-next-line @next/next/no-img-element -- a blob: URL of the shot on this phone
-                <img src={kwentoThumb} alt="" className="h-9 w-9 flex-none rounded-full object-cover" />
-              ) : (
-                <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-cream/15">
-                  <BookOpen aria-hidden className="h-4 w-4" strokeWidth={2} />
-                </span>
-              )}
-              <span className="min-w-0">
-                <span className="block truncate text-sn-14 font-semibold">{kwentoSay.invite}</span>
-                <span className="block truncate text-sn-12 text-cream/70">{kwentoSay.inviteSub}</span>
-              </span>
-            </button>
-            <ActionButton tone="neutral" quiet iconOnly icon={X} label="Close" onClick={dismissKwento} className="flex-none" />
-          </div>
-        ) : null}
-        </div>
       </div>
+
+      {/* 🏆 The board (the house Sheet) and the win card. */}
+      <ChallengeBoard c={challenges} />
+      <ChallengeWin
+        c={challenges}
+        storyHref={storyHref}
+        onClosed={() => {
+          holdTagChipRef.current = false;
+          if (lastCaptureId) showTagChip();
+        }}
+      />
+      <CameraSettingsSheet
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        grid={grid}
+        onGrid={toggleGrid}
+        flash={torchOk ? flash : null}
+        onFlash={setFlash}
+        feature={seat ? null : sharePublicly}
+        onFeature={setSharePublicly}
+      />
 
       {/* 💌 THE KWENTO COMPOSER — the shared Sheet, at half; Send is the one main button, inside the box. */}
       {canKwento ? (
@@ -2424,6 +2489,7 @@ export function PapicGuestCapture({
         shots={myShotsList}
         earlierUnread={myShotsUnread}
         eventId={eventId}
+        sub={shotsSub}
         onAddFromPhone={uploadOwner && !seat ? openPhone : null}
       />
       <AddFromPhoneSheet
@@ -2439,5 +2505,63 @@ export function PapicGuestCapture({
 
       <canvas ref={canvasRef} className="hidden" />
     </main>
+  );
+}
+
+/** PHOTO · SNIPPET: the active label slides over the shutter. Locked, the other label dims and a press shakes them. */
+function ModeStrip({
+  mode,
+  locked,
+  nope,
+  onPick,
+  disabled,
+}: {
+  mode: 'photo' | 'snippet';
+  /** The live challenge's words for the locked mode ("Snippet · 5s"), or null. */
+  locked: string | null;
+  nope: number;
+  onPick: (m: 'photo' | 'snippet') => void;
+  disabled: boolean;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  const strip = useRef<HTMLDivElement>(null);
+  const [x, setX] = useState<number | null>(null);
+  useIsoLayoutEffect(() => {
+    const b = box.current;
+    const act = strip.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!b || !act || !b.clientWidth) return;
+    setX(Math.round(b.clientWidth / 2 - (act.offsetLeft + act.offsetWidth / 2)));
+  }, [mode, locked]);
+  return (
+    <div ref={box} className="pc-modes" role="group" aria-label="Photo or snippet" data-tour="camera-mode" data-nope={nope ? '' : undefined} key={nope || undefined}>
+      <div ref={strip} className="pc-mstrip" style={x === null ? { opacity: 0 } : { transform: `translateX(${x}px)` }}>
+        {(['photo', 'snippet'] as const).map((m) => {
+          const on = mode === m;
+          return (
+            <button
+              key={m}
+              type="button"
+              aria-pressed={on}
+              data-camera-mode={m}
+              data-locked-out={locked && !on ? '' : undefined}
+              disabled={disabled}
+              onClick={() => onPick(m)}
+              aria-label={locked && on ? `${locked}, locked to the challenge. Cancel the challenge to change` : undefined}
+            >
+              {locked && on ? (
+                <>
+                  <Lock aria-hidden className="pc-lock" strokeWidth={2.4} />
+                  {locked}
+                </>
+              ) : m === 'photo' ? (
+                'Photo'
+              ) : (
+                'Snippet'
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }

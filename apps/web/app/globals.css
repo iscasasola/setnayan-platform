@@ -175,6 +175,18 @@
     --color-chart-src-3: 176 58 134;
     --color-chart-src-4: 180 83 31;
     --color-chart-src-5: 139 94 60;
+    /* 📷 THE CAMERA'S CHROME (owner 2026-12-05, Papic Challenges prototype v10): the guest camera is always dark, the
+     * same in both themes, so these live here once and are never re-set under `html.dark`. One colour per challenge
+     * type (prompt · video greeting · toast or dance · booth), the ink on them, the scanner's yellow and a soft warn. */
+    --color-cam-ink: 31 29 26; /* #1F1D1A — the camera's ground */
+    --color-cam-cream: 245 240 232; /* #F5F0E8 — words and lines on it */
+    --color-cam-on: 26 18 12; /* #1A120C — words on a type colour */
+    --color-cam-prompt: 238 132 86; /* #EE8456 */
+    --color-cam-video: 157 178 206; /* #9DB2CE */
+    --color-cam-dance: 224 190 120; /* #E0BE78 */
+    --color-cam-booth: 127 207 159; /* #7FCF9F — also the camera's "done" green */
+    --color-cam-scan: 255 217 120; /* #FFD978 — the tag scanner */
+    --color-cam-warn: 224 181 138; /* #E0B58A */
     --color-cream: 255 255 255;        /* page + card → WHITE #FFFFFF (owner 2026-08-20, reversing the 2026-07-13 move to cream #FDFBF7). Token NAME kept: renaming it would churn every `bg-cream`/`text-cream` call site in the app for no behaviour change — the same reason `mulberry` and `terracotta` kept theirs. */
     --color-ink: 44 42 41;             /* primary text → espresso #2C2A29 · 13.82:1 AAA */
     --color-terracotta: 169 131 75;    /* accent → Atelier gold #A9834B (kit gold-500) — UNCHANGED */

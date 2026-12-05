@@ -242,7 +242,7 @@ export async function fetchSeatChallenges(
   }
   const { data, error } = await supabase
     .from('papic_missions')
-    .select('mission_id, mission_type, prompt, vendor_id, target_guest_id, target_role, source, capture_kind, library_id, board_slot, created_at')
+    .select('mission_id, mission_type, prompt, vendor_id, target_guest_id, target_role, source, capture_kind, library_id, board_slot, title, clip_seconds, created_at')
     .eq('event_id', input.eventId)
     .eq('is_active', true)
     .eq('approved', true)

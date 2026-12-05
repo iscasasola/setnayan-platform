@@ -1,0 +1,18 @@
+/* 🎯 THE SLA PILL LANDS ON ITS QUEUES (owner 5 Dec 2026, drawing "Taps to where you are" § 2). A section of Admin › Work
+   the top bar's pill opened (`work-section-link.tsx`) wears a 2 px ink outline that fades over one Sheen. Colour only,
+   so it settles (never overshoots); under reduced motion it is shown and simply removed. */
+@keyframes sn-work-arrive {
+  from { outline-color: rgb(var(--color-ink)); }
+  to { outline-color: transparent; }
+}
+.sn-work-section { border-radius: var(--m-r-md); }
+.sn-work-section[data-arrived] {
+  outline: 2px solid transparent;
+  outline-offset: 6px;
+  animation: sn-work-arrive var(--sn-m-sheen) var(--sn-m-settle) backwards;
+}
+.sn-work-section:focus:not([data-arrived]),
+.sn-work-section [data-section-heading]:focus { outline: none; }
+@media (prefers-reduced-motion: reduce) {
+  .sn-work-section[data-arrived] { animation: none; outline-color: rgb(var(--color-ink)); }
+}

@@ -41,6 +41,6 @@ test('3 · on Work the tap lands without navigating; elsewhere it is a plain lin
   assert.match(link, /href=\{`\$\{WORK_PATH\}#\$\{section\}`\}/);
   assert.match(link, /if \(window\.location\.pathname !== WORK_PATH\) return;\s*if \(arriveAtWorkSection\(section\)\) e\.preventDefault\(\);/);
   assert.match(link, /scrollIntoView[\s\S]*?focus\(\{ preventScroll: true \}\)[\s\S]*?setAttribute\('data-arrived', ''\)[\s\S]*?SHEEN_MS/);
-  const css = readFileSync(join(WEB, 'app/globals.css'), 'utf8');
+  const css = readFileSync(join(WEB, 'app/admin/_components/work-section.css'), 'utf8');
   assert.match(css, /\.sn-work-section\[data-arrived\] \{[\s\S]*?outline-offset: 6px;[\s\S]*?var\(--sn-m-sheen\)/);
 });

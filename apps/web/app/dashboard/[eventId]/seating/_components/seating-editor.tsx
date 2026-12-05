@@ -336,7 +336,7 @@ import {
   DANCE_HEIGHT_M,
   sectionBounds,
   roomRectOf,
-  STANDING_TABLE_M,
+  floorPieceOf,
   TRUSS_STANDARD_M,
   TUNNEL_M,
   tunnelMaxLengthM,
@@ -614,8 +614,12 @@ function layoutRectOf(el: HTMLElement, ref: HTMLElement = el): { left: number; t
  * cocktail room belong to an event. */
 const VENUE_ADD_KINDS: ReadonlySet<string> = new Set(['table', 'entrance', 'service']);
 /** 🏛 The Room step's rows for the six venue parts (drawing 5 Dec: "In the room" then "On the walls"). */
-const VENUE_PART_ROWS: ReadonlyArray<{ key: 'standing' | 'tunnel' | 'truss' | 'door' | 'divider'; label: string }> = [
+const VENUE_PART_ROWS: ReadonlyArray<{ key: 'standing' | 'coffee' | 'chair' | 'tunnel' | 'truss' | 'door' | 'divider'; label: string }> = [
   { key: 'standing', label: 'Standing table' },
+  // 🛋 Owner 6 Dec 2026 ("allow to add … chairs, stand tables, coffee table (for hotels)" → the couple's seat plan,
+  // Room step): the same free-standing part as a standing table, another kind (`FLOOR_PIECES`). Never a seat.
+  { key: 'coffee', label: 'Coffee table' },
+  { key: 'chair', label: 'Chair' },
   { key: 'tunnel', label: 'Tunnel' },
   { key: 'truss', label: 'Truss · ceiling design' },
   { key: 'door', label: 'Door' },
@@ -5039,7 +5043,8 @@ export function SeatingEditor({
     const was = vpartsRef.current;
     for (const st of next.standing) {
       if (was.standing.some((o) => o.id === st.id && o.x === st.x && o.y === st.y)) continue;
-      const hit = partCoversTable('booth', null, { x: st.x, y: st.y }, { w: STANDING_TABLE_M, l: STANDING_TABLE_M });
+      const piece = floorPieceOf(st);
+      const hit = partCoversTable('booth', null, { x: st.x, y: st.y }, { w: piece.w, l: piece.l });
       if (hit) return hit;
     }
     const byId = new Map(next.doors.map((x) => [x.id, x]));
@@ -5087,7 +5092,7 @@ export function SeatingEditor({
     if (hit) return showRejectDrop(hit);
     commitVparts(next);
   };
-  const addVpart = (k: 'door' | 'divider' | 'standing' | 'tunnel' | 'truss') => {
+  const addVpart = (k: 'door' | 'divider' | 'standing' | 'coffee' | 'chair' | 'tunnel' | 'truss') => {
     const cur = vpartsRef.current;
     const rooms = vroomsNow();
     if (k === 'door') {
@@ -5121,8 +5126,10 @@ export function SeatingEditor({
       if (best.lengthM < TUNNEL_M.standardLength) setNotice(`It starts ${best.lengthM} m long: that is the clear floor in front of that door.`);
       return selectMarker('vpart', vpKey({ kind: 'tunnel', id: best.id }));
     }
-    if (k === 'standing') {
-      // In the second room when there is one (the Foyer's high tables), else the hall's middle; the first free spot.
+    if (k === 'standing' || k === 'coffee' || k === 'chair') {
+      // In the second room when there is one (the Foyer's high tables, its lounge), else the hall's middle; the first
+      // free spot. A coffee table or a chair is the same part with its kind (`floorPieceOf`).
+      const kind = k === 'standing' ? null : k;
       const R = rooms.second ?? rooms.hall;
       const W = rooms.box.w;
       const D = rooms.box.d;
@@ -5135,7 +5142,7 @@ export function SeatingEditor({
           const ym = cy + Math.sin(ang) * ring * 1.2;
           if (xm < R.x + 0.4 || xm > R.x + R.w - 0.4 || ym < R.y + 0.4 || ym > R.y + R.h - 0.4) continue;
           if (cur.standing.some((o) => Math.hypot((o.x / 100) * W - xm, (o.y / 100) * D - ym) < 1.2)) continue;
-          const st = { id: newVpId('standing'), x: (xm / W) * 100, y: (ym / D) * 100 };
+          const st = { id: newVpId(k), x: (xm / W) * 100, y: (ym / D) * 100, ...(kind ? { kind } : {}) };
           const next = { ...cur, standing: [...cur.standing, st] };
           if (vpartsCoverTable(next)) continue;
           commitVparts(next);
@@ -5149,14 +5156,15 @@ export function SeatingEditor({
     commitVparts({ ...cur, trusses: [...cur.trusses, tr] });
     return selectMarker('vpart', vpKey({ kind: 'truss', id: tr.id }));
   };
-  /** "One more" standing table beside the selected one. */
+  /** "One more" beside the selected one — the same kind (a standing table, a coffee table or a chair). */
   const addStandingBeside = (id: string) => {
     const cur = vpartsRef.current;
     const o = cur.standing.find((x) => x.id === id);
     if (!o) return;
     const W = vroomsNow().box.w;
-    for (const dx of [1.6, -1.6, 3.2, -3.2]) {
-      const st = { id: newVpId('standing'), x: o.x + (dx / W) * 100, y: o.y };
+    const step = floorPieceOf(o).w + 0.8;
+    for (const dx of [step, -step, 2 * step, -2 * step]) {
+      const st = { id: newVpId(o.kind ?? 'standing'), x: o.x + (dx / W) * 100, y: o.y, ...(o.kind ? { kind: o.kind } : {}) };
       if (cur.standing.some((q) => Math.abs(q.x - st.x) < 1e-6 && Math.abs(q.y - st.y) < 1e-6)) continue;
       const next = { ...cur, standing: [...cur.standing, st] };
       if (vpartsCoverTable(next)) continue;
@@ -5185,8 +5193,9 @@ export function SeatingEditor({
       next = { ...cur, tunnels: cur.tunnels.filter((t) => t.id !== sel.id) };
       words = 'Tunnel removed.';
     } else if (sel.kind === 'standing') {
+      const gone = cur.standing.find((t) => t.id === sel.id);
       next = { ...cur, standing: cur.standing.filter((t) => t.id !== sel.id) };
-      words = 'Standing table removed.';
+      words = `${gone ? floorPieceOf(gone).label : 'Standing table'} removed.`;
     } else {
       next = { ...cur, trusses: cur.trusses.filter((t) => t.id !== sel.id) };
       words = 'Truss removed.';
@@ -9510,7 +9519,7 @@ export function SeatingEditor({
     if (k === 'sign') return addSign();
     if (k === 'booth') return addBooth();
     if (k === 'buffet') return addBooth({ type: 'custom', label: 'Buffet' });
-    if (k === 'door' || k === 'divider' || k === 'standing' || k === 'tunnel' || k === 'truss') return addVpart(k);
+    if (k === 'door' || k === 'divider' || k === 'standing' || k === 'coffee' || k === 'chair' || k === 'tunnel' || k === 'truss') return addVpart(k);
   };
   const addBar =
     inGuests && addingTable && canEdit ? (

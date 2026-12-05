@@ -1,9 +1,8 @@
 'use client';
 
 import { useId, useState } from 'react';
-import { Check, ChevronDown, Lock, X } from 'lucide-react';
+import { Check, ChevronDown, Lock } from 'lucide-react';
 import { Sheet } from '@/app/_components/sheet';
-import { ActionButton } from '@/components/action-button';
 
 /**
  * "Posting as Anonymous ▾" (drawing 5 Dec, "Anonymous, by default" · "A shop speaks as the shop"). Sits above the
@@ -52,12 +51,10 @@ export function PostingAs({
 
       <Sheet open={open} onClose={() => setOpen(false)} labelledById={titleId} rise>
         <div className="px-4 pb-5 pt-1">
-          <div className="flex items-center gap-2">
-            <ActionButton tone="neutral" icon={X} label="Close" iconOnly type="button" onClick={() => setOpen(false)} />
-            <h2 id={titleId} className="flex-1 text-sn-2xl font-semibold text-ink">
-              {shopName ? 'A shop speaks as the shop' : 'Who readers see'}
-            </h2>
-          </div>
+          {/* The Sheet brings its own close button (top right); the heading leaves room for it. */}
+          <h2 id={titleId} className="pr-12 text-sn-2xl font-semibold text-ink">
+            {shopName ? 'A shop speaks as the shop' : 'Who readers see'}
+          </h2>
 
           {shopName ? (
             <div className="mt-2 space-y-3 text-sn-lg text-ink/75">

@@ -93,6 +93,7 @@ export function ReplyBox({
       }
       setBody('');
       if (data.held_at) toast.info('Sent for a quick review');
+      // one-render: keep (client-write) — the reply was an insert in the browser; re-read so it joins the thread with its Anonymous number.
       router.refresh();
     });
   }

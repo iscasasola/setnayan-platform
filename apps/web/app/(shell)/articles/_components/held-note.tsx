@@ -60,6 +60,7 @@ export function HeldNote({
         .select(key);
       if (flipError || !data || data.length === 0) return setError('That didn’t go through. Try again.');
       toast.success('Shown with your posting name');
+      // one-render: keep (client-write) — the flip to named was a write in the browser; re-read so the post or reply shows under the posting name.
       router.refresh();
     });
   }

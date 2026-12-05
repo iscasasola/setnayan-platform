@@ -463,6 +463,8 @@ export default async function AdminUserReportsPage({
               : r.reporter_guest_id
                 ? 'A guest'
                 : 'Anonymous';
+            // A hold is filed by Setnayan itself (names_a_supplier), not by a person.
+            const filedBy = r.reason === 'names_a_supplier' ? 'Setnayan held' : `${reporter} reported`;
             return (
               <li
                 key={r.report_id}
@@ -501,7 +503,7 @@ export default async function AdminUserReportsPage({
                     <span className="text-[12px] text-ink/45 tabular-nums">{r.public_id}</span>
                   </div>
                   <p className="text-sm text-ink/80">
-                    {r.reason === 'names_a_supplier' ? 'Setnayan held' : `${reporter} reported`}{' '}
+                    {filedBy}{' '}
                     {TARGET_PHRASE[r.target_type] ?? `a ${r.target_type}`}
                     {r.event_id ? (
                       <>
@@ -627,7 +629,7 @@ export default async function AdminUserReportsPage({
                         <form action={resolveReport}>
                           <input type="hidden" name="report_id" value={r.report_id} />
                           <input type="hidden" name="action" value="show" />
-                          <ActionButton tone="ok" main icon={Eye} label="Show it" type="submit" />
+                          <ActionButton tone="ok" main icon={<Eye />} label="Show it" type="submit" />
                         </form>
                       ) : null}
                       {r.target_type === 'photo' && (

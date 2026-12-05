@@ -24,8 +24,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const res = await articleBySlug(slug);
   if (!res.ok || !res.data) return { title: 'Articles' };
-  // A held post is served to its own writer only: it gets no share card and no index entry.
-  if (res.data.held) return { title: res.data.title, robots: { index: false, follow: false } };
   const a = res.data;
   // 🔎 Its OWN share card (live 2026-12-05: every article shared the homepage's og:title, og:url and og:type, so a
   // link posted to Facebook or Messenger previewed as "Setnayan · The home of every Filipino celebration" and
@@ -61,6 +59,7 @@ export default async function ArticlePage({ params }: Props) {
   const a = res.ok ? res.data! : null;
   return (
     <>
+      {/* A held post is served to its own writer only, so no crawler ever reads it; it carries no structured data. */}
       {a && !a.held ? (
         /* 🔎 Found on Google and by AI answers (owner 17 Nov, Build 3): a member's or a shop's post is a
            DiscussionForumPosting with its replies as Comments; a Journal post is an Article (lib/articles-index.ts). */
@@ -71,7 +70,8 @@ export default async function ArticlePage({ params }: Props) {
               articleStructuredData(
                 { slug: a.slug, title: a.title, byline: a.byline, publishedAt: a.publishedAt, updatedAt: a.updatedAt, summary: a.excerpt },
                 SITE_URL,
-                a.replies.ok ? a.replies.data.filter((r) => !r.held).map((r) => ({ byline: r.byline, text: r.body, postedAt: r.createdAt })) : [],
+                // A held reply is served to its own writer only (lib/articles.server.ts), so no crawler ever reads one here.
+                a.replies.ok ? a.replies.data.map((r) => ({ byline: r.byline, text: r.body, postedAt: r.createdAt })) : [],
               ),
             ),
           }}

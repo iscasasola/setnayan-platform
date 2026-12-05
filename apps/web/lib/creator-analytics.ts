@@ -221,7 +221,8 @@ export async function fetchInfluencerAnalyticsForAdmin(): Promise<InfluencerAnal
       .from('creator_chapters')
       .select('user_id')
       .eq('status', 'published')
-      .eq('is_journal', false); // 📰 the Journal does not make its owner a creator
+      .eq('is_journal', false) // 📰 the Journal does not make its owner a creator
+      .eq('is_anonymous', false); // 🕶 an anonymous article never shows as its writer's own (20271378851984)
     // The gate metric is derived from this read. A REFUSED read here would
     // otherwise produce a confident "0 of 25" — return unmeasured instead, so the
     // surface reports that it does not know rather than that nothing happened.

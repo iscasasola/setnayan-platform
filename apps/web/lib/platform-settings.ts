@@ -564,3 +564,33 @@ export async function fetchGrowLines(supabase: SupabaseClient): Promise<GrowLine
     return { read: false };
   }
 }
+
+// ---------------------------------------------------------------------------
+// 🕶 ARTICLES' RATE LIMIT (migration 20271378851984, owner 2026-12-05: "the owner sets the values"). How many posts +
+// replies one account may send inside a window of minutes. NULL = not set = posting on Articles is PAUSED (the
+// database refuses with `articles_rate_limit_unset`): no default in code. `read: false` = it could not be read, which
+// is NOT "not set": the admin fields are then locked, as drive speed is. The database is the enforcer; this read is
+// only for Admin › Settings to show and save the two numbers.
+// ---------------------------------------------------------------------------
+
+export type ArticleWriteLimit = { read: true; perWindow: number | null; windowMinutes: number | null } | { read: false };
+
+export async function fetchArticleWriteLimit(supabase: SupabaseClient): Promise<ArticleWriteLimit> {
+  try {
+    const { data, error } = await supabase
+      .from('platform_settings')
+      .select('article_write_limit, article_write_window_minutes')
+      .eq('id', 1)
+      .maybeSingle();
+    if (error) {
+      logQueryError('platform-settings: fetchArticleWriteLimit', error);
+      return { read: false };
+    }
+    const row = (data ?? {}) as Record<string, number | string | null | undefined>;
+    const n = (v: number | string | null | undefined) => (v === null || v === undefined || !Number.isFinite(Number(v)) || Number(v) <= 0 ? null : Math.trunc(Number(v)));
+    return { read: true, perWindow: n(row.article_write_limit), windowMinutes: n(row.article_write_window_minutes) };
+  } catch (e) {
+    logQueryError('platform-settings: fetchArticleWriteLimit (threw)', e);
+    return { read: false };
+  }
+}

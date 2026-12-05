@@ -69,7 +69,7 @@ export default async function ArticlePage({ params }: Props) {
               articleStructuredData(
                 { slug: a.slug, title: a.title, byline: a.byline, publishedAt: a.publishedAt, updatedAt: a.updatedAt, summary: a.excerpt },
                 SITE_URL,
-                a.replies.ok ? a.replies.data.map((r) => ({ byline: r.byline, text: r.body, postedAt: r.createdAt })) : [],
+                a.replies.ok ? a.replies.data.filter((r) => !r.held).map((r) => ({ byline: r.byline, text: r.body, postedAt: r.createdAt })) : [],
               ),
             ),
           }}

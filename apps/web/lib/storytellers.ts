@@ -219,6 +219,7 @@ export async function loadFeaturedChaptersResult(
       .from('creator_chapters')
       .select(FEATURED_FIELDS)
       .eq('status', 'published')
+      .eq('is_anonymous', false) // 🕶 an anonymous article never shows as its writer's own (20271378851984)
       .not('showcase_featured_at', 'is', null)
       .order('showcase_feature_rank', { ascending: true, nullsFirst: false })
       .order('showcase_featured_at', { ascending: false })
@@ -286,6 +287,7 @@ export async function loadChapterCutsForEvents(
       .from('creator_chapters')
       .select('public_id, user_id, event_id, published_at, embed_url')
       .eq('status', 'published')
+      .eq('is_anonymous', false) // 🕶 an anonymous article never shows as its writer's own (20271378851984)
       .in('event_id', ids)
       // 🔴 THE HOST'S DECISION GATES THIS, AND IT IS THE LOAD-BEARING LINE.
       // Since 2026-08-15 a supplier who worked a celebration may attach their
@@ -352,6 +354,7 @@ export async function loadFeaturedChaptersCreditingVendor(vendorKeys: {
       .from('creator_chapters')
       .select(`${FEATURED_FIELDS}, substrate`)
       .eq('status', 'published')
+      .eq('is_anonymous', false) // 🕶 an anonymous article never shows as its writer's own (20271378851984)
       .not('showcase_featured_at', 'is', null)
       .order('showcase_feature_rank', { ascending: true, nullsFirst: false })
       .order('showcase_featured_at', { ascending: false })
@@ -576,6 +579,7 @@ export async function loadStorytellerCandidatesForAdmin(
       .from('creator_chapters')
       .select(FEATURED_FIELDS)
       .eq('status', 'published')
+      .eq('is_anonymous', false) // 🕶 an anonymous article never shows as its writer's own (20271378851984)
       .eq('is_journal', false) // 📰 the Journal is Setnayan's articles, never a storyteller candidate
       .order('published_at', { ascending: false })
       .limit(limit);

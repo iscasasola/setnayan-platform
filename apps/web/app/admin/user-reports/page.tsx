@@ -1,7 +1,7 @@
 import { articleHref } from '@/lib/journal-move';
 import { InfoTip } from '@/app/_components/info-tip';
 import { PillLink, PillTrack } from '@/app/_components/pill-track';
-import { EyeOff, UserX, ArrowUpRight, Check, X } from 'lucide-react';
+import { EyeOff, Eye, UserX, ArrowUpRight, Check, X } from 'lucide-react';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
@@ -11,6 +11,8 @@ import { resolveStillRef } from '@/lib/papic-display-ref';
 import { resolveReport } from './actions';
 import { FormFlash } from '@/app/_components/forms/form-flash';
 import { SubmitButton } from '@/app/_components/submit-button';
+import { actionButtonClass } from '@/components/action-button-class';
+import { BehindAnonymous } from './behind-anonymous';
 
 import { requireAdmin } from '@/lib/admin/require-admin';
 import { formatCount } from '@/lib/format-number';
@@ -84,6 +86,8 @@ const REASON_LABEL: Record<string, string> = {
   */
   remove_my_likeness: 'Asked us to take their photo down (RA 10173)',
   other: 'Other',
+  // 🕶 Filed by the database, not a person (20271378851984): an Anonymous post or reply named a supplier.
+  names_a_supplier: 'Anonymous, names a supplier · waiting for a quick look',
 };
 
 // How the target reads in the queue. 'ai_output' = a Setnayan AI generation
@@ -208,9 +212,9 @@ export default async function AdminUserReportsPage({
       chapterTargetIds.length
         ? admin
             .from('creator_chapters')
-            .select('public_id, title, status, user_id, slug, removed_at')
+            .select('public_id, title, status, user_id, slug, removed_at, is_anonymous, held_at, held_vendor_id')
             .in('public_id', chapterTargetIds)
-        : Promise.resolve({ data: [] as { public_id: string; title: string | null; status: string | null; user_id: string | null; slug: string | null; removed_at: string | null }[], error: null }),
+        : Promise.resolve({ data: [] as { public_id: string; title: string | null; status: string | null; user_id: string | null; slug: string | null; removed_at: string | null; is_anonymous: boolean; held_at: string | null; held_vendor_id: string | null }[], error: null }),
       /*
         A 'photo' report can name a SEAT photograph (papic_photos) — every
         picture the Story is built from, and what a guest's "take this down"
@@ -300,6 +304,9 @@ export default async function AdminUserReportsPage({
     user_id: string | null;
     slug: string | null;
     removed_at: string | null;
+    is_anonymous: boolean;
+    held_at: string | null;
+    held_vendor_id: string | null;
   }[];
   const chapterOwnerIds = Array.from(
     new Set(chapterRows.map((c) => c.user_id).filter((v): v is string => Boolean(v))),
@@ -311,7 +318,7 @@ export default async function AdminUserReportsPage({
   for (const u of chapterOwnerData ?? [])
     chapterOwnerSlug.set(u.user_id, (u.slug as string | null) ?? null);
 
-  const chapterMeta = new Map<string, { title: string; href: string | null; published: boolean }>();
+  const chapterMeta = new Map<string, { title: string; href: string | null; published: boolean } & Behind>();
   for (const c of chapterRows) {
     const slug = c.user_id ? chapterOwnerSlug.get(c.user_id) ?? null : null;
     chapterMeta.set(c.public_id, {
@@ -319,6 +326,10 @@ export default async function AdminUserReportsPage({
       // 📰 An article opens at its own address (Build 2); the profile path is the fallback for older rows.
       href: c.slug ? articleHref(c.slug) : slug ? `/u/${slug}/c/${c.public_id}` : null,
       published: c.status === 'published' && !c.removed_at,
+      anonymous: Boolean(c.is_anonymous),
+      held: Boolean(c.held_at),
+      userId: c.user_id,
+      heldShopId: c.held_vendor_id,
     });
   }
 
@@ -332,15 +343,19 @@ export default async function AdminUserReportsPage({
   const { data: replyData, error: replyLookupError } = replyTargetIds.length
     ? await admin
         .from('creator_chapter_replies')
-        .select('reply_id, body, removed_at, creator_chapters ( slug, title )')
+        .select('reply_id, body, removed_at, user_id, is_anonymous, held_at, held_vendor_id, creator_chapters ( slug, title )')
         .in('reply_id', replyTargetIds)
     : { data: [] as unknown[], error: null };
   if (replyLookupError) logQueryError('AdminUserReportsPage (replies lookup)', replyLookupError);
-  const replyMeta = new Map<string, { body: string; removed: boolean; href: string | null; title: string | null }>();
+  const replyMeta = new Map<string, { body: string; removed: boolean; href: string | null; title: string | null } & Behind>();
   for (const r of (replyData ?? []) as {
     reply_id: string;
     body: string;
     removed_at: string | null;
+    user_id: string | null;
+    is_anonymous: boolean;
+    held_at: string | null;
+    held_vendor_id: string | null;
     creator_chapters: { slug: string | null; title: string | null } | { slug: string | null; title: string | null }[] | null;
   }[]) {
     const parent = Array.isArray(r.creator_chapters) ? r.creator_chapters[0] : r.creator_chapters;
@@ -349,8 +364,48 @@ export default async function AdminUserReportsPage({
       removed: Boolean(r.removed_at),
       href: parent?.slug ? articleHref(parent.slug) : null,
       title: parent?.title ?? null,
+      anonymous: Boolean(r.is_anonymous),
+      held: Boolean(r.held_at),
+      userId: r.user_id,
+      heldShopId: r.held_vendor_id,
     });
   }
+
+  /*
+    🕶 THE ACCOUNT BEHIND AN ANONYMOUS ROW — admins only, on a held or reported row only (owner 2026-12-05, honesty
+    rule 5: "the team sees the account behind a reported or held Anonymous comment, for moderation only"). This page
+    is behind the admin layout and requireAdmin; nothing here is sent anywhere else. Read in one batch with the shops
+    the held words named. A failed read says so on the row, never a blank.
+  */
+  const behind = [...chapterMeta.values(), ...replyMeta.values()].filter((m) => m.anonymous);
+  const behindUserIds = Array.from(new Set(behind.map((m) => m.userId).filter((v): v is string => Boolean(v))));
+  const heldShopIds = Array.from(new Set(behind.map((m) => m.heldShopId).filter((v): v is string => Boolean(v))));
+  const [accountsRes, heldShopsRes] = await Promise.all([
+    behindUserIds.length
+      ? admin.from('users').select('user_id, display_name, email, posting_name').in('user_id', behindUserIds)
+      : Promise.resolve({ data: [] as { user_id: string; display_name: string | null; email: string | null; posting_name: string | null }[], error: null }),
+    heldShopIds.length
+      ? admin.from('vendor_profiles').select('vendor_profile_id, business_name').in('vendor_profile_id', heldShopIds)
+      : Promise.resolve({ data: [] as { vendor_profile_id: string; business_name: string | null }[], error: null }),
+  ]);
+  if (accountsRes.error) logQueryError('AdminUserReportsPage (accounts behind anonymous rows)', accountsRes.error);
+  if (heldShopsRes.error) logQueryError('AdminUserReportsPage (shops named by held rows)', heldShopsRes.error);
+  const accountLine = new Map<string, string>();
+  for (const u of (accountsRes.data ?? []) as { user_id: string; display_name: string | null; email: string | null; posting_name: string | null }[]) {
+    accountLine.set(u.user_id, [u.display_name, u.posting_name, u.email].filter(Boolean).join(' · ') || u.user_id);
+  }
+  const heldShopName = new Map<string, string>();
+  for (const v of (heldShopsRes.data ?? []) as { vendor_profile_id: string; business_name: string | null }[]) {
+    if (v.business_name) heldShopName.set(v.vendor_profile_id, v.business_name);
+  }
+  const behindBlock = (m: Behind | undefined) =>
+    m && m.anonymous ? (
+      <BehindAnonymous
+        held={m.held}
+        account={m.userId ? accountLine.get(m.userId) ?? (accountsRes.error ? 'Couldn’t read the account' : 'Account not found') : 'Account not found'}
+        shop={m.heldShopId ? heldShopName.get(m.heldShopId) ?? (heldShopsRes.error ? 'Couldn’t read the shop' : null) : null}
+      />
+    ) : null;
 
   const thumbEntries = await Promise.all(
     [...captureMeta.keys()].map(async (id) => {
@@ -407,11 +462,14 @@ export default async function AdminUserReportsPage({
           {rows.map((r) => {
             const meta = r.target_type === 'photo' ? captureMeta.get(r.target_id) : undefined;
             const url = r.target_type === 'photo' ? thumbUrl.get(r.target_id) ?? null : null;
-            const reporter = r.reporter_user_id
-              ? reporterName.get(r.reporter_user_id) ?? 'User'
-              : r.reporter_guest_id
-                ? 'A guest'
-                : 'Anonymous';
+            const heldReport = r.reason === 'names_a_supplier';
+            const reporter = heldReport
+              ? 'Setnayan held'
+              : r.reporter_user_id
+                ? reporterName.get(r.reporter_user_id) ?? 'User'
+                : r.reporter_guest_id
+                  ? 'A guest'
+                  : 'Anonymous';
             return (
               <li
                 key={r.report_id}
@@ -500,6 +558,7 @@ export default async function AdminUserReportsPage({
                       </p>
                     );
                   })()}
+                  {r.target_type === 'chapter' && behindBlock(chapterMeta.get(r.target_id))}
                   {r.target_type === 'chapter_reply' && (() => {
                     const rep = replyMeta.get(r.target_id);
                     return (
@@ -525,6 +584,7 @@ export default async function AdminUserReportsPage({
                       </p>
                     );
                   })()}
+                  {r.target_type === 'chapter_reply' && behindBlock(replyMeta.get(r.target_id))}
                   {r.target_type === 'ai_output' && (
                     <p className="text-[12px] text-ink/45 tabular-nums">
                       generation {r.target_id}
@@ -545,6 +605,15 @@ export default async function AdminUserReportsPage({
 
                   {r.status === 'open' && (
                     <div className="flex flex-wrap gap-2 pt-1">
+                      {heldReport && (r.target_type === 'chapter' || r.target_type === 'chapter_reply') && (
+                        <form action={resolveReport}>
+                          <input type="hidden" name="report_id" value={r.report_id} />
+                          <input type="hidden" name="action" value="show" />
+                          <SubmitButton className={actionButtonClass('brand', { main: true })} pendingLabel="Showing…">
+                            <Eye aria-hidden className="h-4 w-4" strokeWidth={2} /> Show it
+                          </SubmitButton>
+                        </form>
+                      )}
                       {r.target_type === 'photo' && (
                         <form action={resolveReport}>
                           <input type="hidden" name="report_id" value={r.report_id} />
@@ -611,6 +680,7 @@ export default async function AdminUserReportsPage({
                           <ArrowUpRight aria-hidden className="h-3.5 w-3.5" strokeWidth={2} /> Escalate
                         </SubmitButton>
                       </form>
+                      {heldReport ? null : (
                       <form action={resolveReport}>
                         <input type="hidden" name="report_id" value={r.report_id} />
                         <input type="hidden" name="action" value="dismiss" />
@@ -621,6 +691,7 @@ export default async function AdminUserReportsPage({
                           <X aria-hidden className="h-3.5 w-3.5" strokeWidth={2} /> Dismiss
                         </SubmitButton>
                       </form>
+                      )}
                     </div>
                   )}
                   {r.status !== 'open' && (
@@ -645,3 +716,7 @@ export default async function AdminUserReportsPage({
     </div>
   );
 }
+
+
+/** What the desk keeps about an anonymous target, besides its words. */
+type Behind = { anonymous: boolean; held: boolean; userId: string | null; heldShopId: string | null };

@@ -25,3 +25,18 @@ export function onlyPublicArticles<Q extends { eq: unknown; is: unknown; not: un
     .not('slug', 'is', null)
     .lte('published_at', now.toISOString()) as unknown as Q;
 }
+
+/**
+ * 🕶 THE ONE READ OF ANONYMOUS ARTICLES (Stage 1, migration 20271378851984). An anonymous post is NOT readable through
+ * the public policies (its user_id would let anyone follow "Anonymous 2" between posts), so the Articles server reads
+ * it with the service role, and ONLY through this filter: the four public clauses above, anonymous, and not held for
+ * a quick look. The account it returns stays on the server: nothing that leaves lib/articles.server.ts carries a
+ * user_id. 🛡 lib/articles-anonymous-read-is-filtered.test.ts holds every service-role article read to this helper.
+ */
+export function onlyPublicAnonymousArticles<Q extends { eq: unknown; is: unknown; not: unknown; lte: unknown }>(
+  q: Q,
+  now: Date = new Date(),
+): Q {
+  const chain = onlyPublicArticles(q, now) as unknown as Chain;
+  return chain.eq('is_anonymous', true).is('held_at', null) as unknown as Q;
+}

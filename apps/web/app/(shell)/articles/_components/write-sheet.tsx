@@ -9,12 +9,16 @@ import { SubmitButton } from '@/app/_components/submit-button';
 import { StayForm } from '@/app/_components/stay-form';
 import Link from 'next/link';
 import { X } from 'lucide-react';
+import { PostingAs } from './posting-as';
 
 /**
  * Write a post (drawing v15 "Write a post", approved 17 Nov · rises full screen). Text and links. No photos or
  * videos. It posts through the shipped `createChapter` (`surface=articles`) — no new server action.
  *
- *   · Post as {name} — the FIRST post only. Suppliers always post as their shop and skip it.
+ *   · 🕶 Posting as Anonymous ▾ (Stage 1, owner 5 Dec 2026): Anonymous by default, or the posting name — asked for
+ *     only when the writer picks it and has none. Suppliers always post as their shop, with a lock and no choice.
+ *     An Anonymous post that names a supplier is held for a quick look (the database decides; the article page then
+ *     shows the writer why).
  *   · Title · Tags (up to 3) · Your post
  *   · Your links — each link the writer typed, as it will show: a setnayan.com link gets a card (read later from
  *     our own data); an outside link is "shown as text". Nothing is fetched while typing.
@@ -33,12 +37,14 @@ export function WriteSheet({
   const [tagText, setTagText] = useState('');
   const links = useMemo(() => findPostLinks(body), [body]);
   const tags = normalizeTags(tagText);
-  const askName = !shopName && !postingName;
+  const [anonymous, setAnonymous] = useState(!shopName);
+  const askName = !shopName && !anonymous && !postingName;
   const keep = () => undefined;
 
   return (
     <StayForm door="accCreator.createChapter" action={createChapter} className="space-y-4" data-write-sheet>
       <input type="hidden" name="surface" value="articles" />
+      <input type="hidden" name="anonymous" value={!shopName && anonymous ? '1' : '0'} />
       {/* The sheet's head, as drawn: ✕ · the title · Post — Post sits where the thumb finishes, not under the form. */}
       <div className="flex items-center gap-2">
         <Link href="/articles" aria-label="Close" className="inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-ink/[0.06]">
@@ -49,19 +55,14 @@ export function WriteSheet({
           Post
         </SubmitButton>
       </div>
-      <p className="text-sm text-ink/75">Text and links. No photos or videos.</p>
+      <p className="text-sn-base text-ink/75">Text and links. No photos or videos.</p>
 
-      {!askName ? (
-        <p className="text-xs text-ink/70">
-          Posting as <span className="font-medium text-ink">{shopName ?? postingName}</span>
-          {shopName ? ' — your shop, with the Supplier mark' : ''}
-        </p>
-      ) : null}
+      <PostingAs shopName={shopName} postingName={postingName} anonymous={anonymous} onChange={setAnonymous} />
 
       <FormRows width="wide" data="write-a-post">
         {askName ? (
           <TypedRow
-            name="Post as"
+            name="Your posting name"
             value=""
             fieldName="posting_name"
             boxed
@@ -70,7 +71,7 @@ export function WriteSheet({
             placeholder="tagaytaybride"
             autoComplete="nickname"
             check={(t) => (t.trim() && !normalizePostingName(t) ? '3–30 letters, numbers, dots or underscores' : null)}
-            note="Your name on every post and reply. Your account stays behind it, so Report still works. Suppliers always post as their shop and skip this."
+            note="Your name on the posts and replies you sign. Your account stays behind it, so Report still works."
             onKeep={keep}
           />
         ) : null}

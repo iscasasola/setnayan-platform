@@ -27,7 +27,9 @@ import { clearHomeShelf } from '@/lib/home-shelf-clear';
 //
 // Mirrors the requireAdmin + revalidatePath shape of app/admin/disputes/actions.ts.
 
-const ACTIONS = ['hide', 'block', 'escalate', 'dismiss'] as const;
+// 'show' (Articles Stage 1, 2026-12-05): an anonymous post or reply HELD because it names a supplier passed its quick
+// look — the hold clears and it shows, still Anonymous. Only for reason 'names_a_supplier'.
+const ACTIONS = ['hide', 'block', 'escalate', 'dismiss', 'show'] as const;
 type Action = (typeof ACTIONS)[number];
 
 function isAction(v: FormDataEntryValue | null): v is Action {
@@ -39,6 +41,7 @@ const ACTION_NOTE: Record<Action, string> = {
   block: 'Uploader blocked (event-scoped) by Setnayan moderator.',
   escalate: 'Escalated to owner / legal review.',
   dismiss: 'Dismissed — no policy violation found.',
+  show: 'Shown after a quick look by a Setnayan moderator (still Anonymous; it never counts toward the supplier).',
 };
 
 const ACTION_STATUS: Record<Action, 'open' | 'actioned' | 'dismissed'> = {
@@ -46,6 +49,7 @@ const ACTION_STATUS: Record<Action, 'open' | 'actioned' | 'dismissed'> = {
   block: 'actioned',
   escalate: 'open',
   dismiss: 'dismissed',
+  show: 'actioned',
 };
 
 /**
@@ -69,7 +73,7 @@ export async function resolveReport(formData: FormData) {
   // Load the report so we know the target + event.
   const { data: report, error: loadError } = await admin
     .from('user_reports')
-    .select('report_id, event_id, target_type, target_id, status')
+    .select('report_id, event_id, target_type, target_id, status, reason')
     .eq('report_id', reportId)
     .maybeSingle();
   if (loadError || !report) {
@@ -94,6 +98,29 @@ export async function resolveReport(formData: FormData) {
     photograph was stamped "Content hidden" and hid nothing. The helper looks in
     both, bound to the report's event, and says which — or that it found none.
   */
+  /*
+    🕶 A HELD COMMENT (reason 'names_a_supplier', filed by the database, 20271378851984) is settled by Show it or Hide —
+    never a bare Dismiss, which would close the report and leave the words held, unseen, for good. Show it clears the
+    hold through the service role (the writer cannot); Hide takes it down like any reported article or reply.
+  */
+  const heldReport = report.reason === 'names_a_supplier';
+  if (heldReport && action === 'dismiss') throw new Error('A held comment is settled by Show it or Hide.');
+  if (action === 'show') {
+    if (!heldReport || (report.target_type !== 'chapter' && report.target_type !== 'chapter_reply')) {
+      throw new Error('Show it is only for a held comment.');
+    }
+    const table = report.target_type === 'chapter' ? 'creator_chapters' : 'creator_chapter_replies';
+    const key = report.target_type === 'chapter' ? 'public_id' : 'reply_id';
+    const { error: showError } = await admin
+      .from(table)
+      .update({ held_at: null })
+      .eq(key, report.target_id as string);
+    if (showError) throw new Error(showError.message);
+    revalidatePath('/articles');
+    revalidatePath('/articles/[slug]', 'page');
+    revalidatePath('/sitemap-articles.xml');
+  }
+
   let hiddenIn: ReportedPhotoTable | null = null;
   if (action === 'hide' && report.target_type === 'photo') {
     hiddenIn = await hideReportedPhoto(admin, report.event_id as string, report.target_id as string);
@@ -132,6 +159,7 @@ export async function resolveReport(formData: FormData) {
       .update({ removed_at: new Date().toISOString() })
       .eq('reply_id', report.target_id as string);
     if (hideError) throw new Error(hideError.message);
+    revalidatePath('/articles/[slug]', 'page');
   }
 
   if (action === 'block') {

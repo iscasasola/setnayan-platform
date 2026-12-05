@@ -69,7 +69,8 @@ export type PrintLayer = 'foil' | 'white' | 'die';
 export type PrintOp =
   | { t: 'rect'; x: number; y: number; w: number; h: number; fill?: string; stroke?: string; sw?: number; opacity?: number; dash?: boolean; layer?: PrintLayer }
   | { t: 'path'; d: string; fill?: string; stroke?: string; sw?: number; opacity?: number; layer?: PrintLayer; evenOdd?: boolean; text?: PrintTextMeta; mark?: true; brand?: PrintBrand }
-  | { t: 'image'; ref: string; x: number; y: number; w: number; h: number; opacity?: number }
+  /** `flip` — the picture turned half a turn inside its own box (a tent's back, printed upside down so it reads once folded). */
+  | { t: 'image'; ref: string; x: number; y: number; w: number; h: number; opacity?: number; flip?: true }
   | { t: 'circle'; cx: number; cy: number; r: number; fill?: string; stroke?: string; sw?: number; opacity?: number; dash?: boolean; nfc?: boolean };
 
 /**
@@ -453,7 +454,7 @@ function contrast(a: string, b: string): number {
  * into this paper (a black mark on Luxe's black stock) is painted in the accent
  * instead — a mark nobody can see is not the couple's mark either.
  */
-function drawMark(ops: PrintOp[], look: PrintLook, m: PrintMonogram, cx: number, cy: number, r: number) {
+function drawMark(ops: PrintOp[], look: Pick<PrintLook, 'accent' | 'paper'>, m: PrintMonogram, cx: number, cy: number, r: number) {
   const boxW = r * 2.4;
   const boxH = r * 2;
   if (m.kind === 'image') {
@@ -473,7 +474,7 @@ function drawMark(ops: PrintOp[], look: PrintLook, m: PrintMonogram, cx: number,
 }
 
 /** The couple's logo (the Maker's Logo tool), or their initials in a ring when they have none. */
-function medallion(ops: PrintOp[], look: PrintLook, data: PrintSetData, cx: number, cy: number, r: number, plate: boolean) {
+function medallion(ops: PrintOp[], look: Pick<PrintLook, 'accent' | 'paper' | 'headFont'>, data: Pick<PrintSetData, 'monogram' | 'initials'>, cx: number, cy: number, r: number, plate: boolean) {
   if (plate) ops.push({ t: 'circle', cx, cy, r: r + 3, fill: look.paper });
   const m = data.monogram;
   if (m) {
@@ -483,6 +484,12 @@ function medallion(ops: PrintOp[], look: PrintLook, data: PrintSetData, cx: numb
   ops.push({ t: 'circle', cx, cy, r, stroke: look.accent, sw: Math.max(0.6, r / 40) });
   text(ops, data.initials, cx, cy + r * 0.28, { font: look.headFont, size: r * 0.8, color: look.accent, align: 'center' });
 }
+
+/**
+ * 🪪 THE COUPLE'S MONOGRAM, FOR A PRINT OUTSIDE THE SET (the seating pack's premium style, owner 5 Dec 2026 "TABLE PRINTS
+ * STAND · VIP TABLES PRINT PREMIUM"): the same medallion the set draws — their logo, or their initials in a ring.
+ */
+export const drawMonogram = medallion;
 
 /** Scale + translate SVG path data (absolute or relative commands, no arcs'
  *  flags touched). Coordinates are rewritten number-pair by number-pair. */

@@ -866,7 +866,16 @@ export type StoredPrintDetails = {
    * Every writer of this column carries it through parse/serialize, so no other save erases it.
    */
   dayPoster?: DayPoster;
+  /**
+   * 🏕 THE SEATING PACK'S FOLD ▾ (owner 5 Dec 2026, "TABLE PRINTS STAND (TENT FOLD)"; stored as `seating_fold`): Flat · Tent,
+   * remembered per event. Absent reads as Flat, the choice a new event starts on. Saved by Studio › Prints' Fold ▾
+   * (`POST /api/hub-print/seating-fold`); read by the seating pack (`seating/print/route.ts`) and the Prints row.
+   */
+  seatingFold?: SeatingFold;
 };
+
+/** Fold ▾ on the seating pack — the folds' home is `lib/print-seating-pack.ts` (`SEATING_FOLDS`), which re-exports this. */
+export type SeatingFold = 'flat' | 'tent';
 
 export type PosterPhoto = { ref: string; w: number | null; h: number | null };
 
@@ -1018,6 +1027,7 @@ export function parsePrintDetails(raw: unknown): StoredPrintDetails {
     posterPhoto: parsePosterPhoto(r.poster_photo),
     nameStyle: nameStyleFrom(r.name_style),
     ...(r.day_poster && typeof r.day_poster === 'object' ? { dayPoster: parseDayPoster(r.day_poster) } : {}),
+    ...(r.seating_fold === 'tent' || r.seating_fold === 'flat' ? { seatingFold: r.seating_fold } : {}),
   };
 }
 
@@ -1034,6 +1044,8 @@ export function serializePrintDetails(d: StoredPrintDetails): Record<string, unk
     name_style: d.nameStyle ?? DEFAULT_NAME_STYLE,
     // Only once the couple has opened the builder — an untouched event's JSON stays byte for byte as it was.
     ...(d.dayPoster ? { day_poster: serializeDayPoster(d.dayPoster) } : {}),
+    // Only once Fold ▾ has been picked — likewise.
+    ...(d.seatingFold ? { seating_fold: d.seatingFold } : {}),
   };
 }
 

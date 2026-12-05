@@ -58,7 +58,8 @@ test('every free print is REACHABLE from Details (Prints & Tickets folded in), o
   assert.ok(start > 0 && end > start, 'the free group is its own part, before the invitation set');
   assert.ok(ws.indexOf('data-prints-free-group', start) < end, 'the free group marks its pictures');
   const group = ws.slice(start, end);
-  assert.match(group, /freePrints\(eventId, slug, stamps\)\.map\(/, 'the section renders the whole list — no entry is picked out');
+  // 🏕 …handed the pack's remembered Fold ▾ (owner 5 Dec 2026), which only sets the pack's own addresses — still every entry.
+  assert.match(group, /freePrints\(eventId, slug, stamps, \{ seatingFold: input\?\.seatingFold \}\)\.map\(/, 'the section renders the whole list — no entry is picked out');
   assert.match(group, /fp\.saves\.map\(/, 'every save of every entry gets a button');
   assert.match(group, /src=\{fp\.preview\}/, 'every entry shows its real preview');
   assert.doesNotMatch(group, /access\.|offerPro|printReady/, 'nothing in the free group asks about the theme’s Pro');

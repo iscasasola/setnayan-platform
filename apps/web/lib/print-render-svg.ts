@@ -119,7 +119,9 @@ function op(o: PrintOp, images: PrintImages, clipId: string, compact: boolean): 
       const id = `${clipId}-${o.ref.replace(/[^a-z0-9]/gi, '')}-${Math.round(o.x)}-${Math.round(o.y)}`;
       return (
         `<clipPath id="${id}"><rect x="${n(o.x)}" y="${n(o.y)}" width="${n(o.w)}" height="${n(o.h)}"/></clipPath>` +
-        `<image href="${href}" x="${n(o.x)}" y="${n(o.y)}" width="${n(o.w)}" height="${n(o.h)}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"${opacity}/>`
+        (o.flip ? `<g transform="rotate(180 ${n(o.x + o.w / 2)} ${n(o.y + o.h / 2)})">` : '') +
+        `<image href="${href}" x="${n(o.x)}" y="${n(o.y)}" width="${n(o.w)}" height="${n(o.h)}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"${opacity}/>` +
+        (o.flip ? '</g>' : '')
       );
     }
   }

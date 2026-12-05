@@ -22,6 +22,7 @@ import {
   type PosterPhoto,
   type PrintSetKey,
 } from '@/lib/print-pieces';
+import type { SeatingFold } from '@/lib/print-pieces';
 import { freePrints, type FreePrint } from '@/lib/free-prints';
 import { detailsItemHref } from '@/lib/maker-details-items';
 import { PaidMark } from '@/app/_components/paid-mark';
@@ -137,6 +138,10 @@ export type PrintsInput = {
    * cards row's View as ▾, Pick guests and count line. `null`: could not be read; absent: not read here.
    */
   seatedGuests?: PrintGuest[] | null;
+  /** 🏕 The seating pack's remembered Fold ▾ (`print_details.seating_fold`; owner 5 Dec 2026) — absent: Flat. */
+  seatingFold?: SeatingFold;
+  /** 👑 The tables that print premium — the VIP Kind, under the name each shows (`loadVipTableLabels`). Null: unread; absent: not read here. */
+  vipTables?: string[] | null;
   /**
    * ⚡ The hash of everything the pieces are drawn from (`printInputsVersion`),
    * put in each on-screen preview's address as `v` — a versioned preview is
@@ -624,12 +629,12 @@ export function freePrintParts(
    * 💾 The previews' names — the live hash and the draft's (`FreePrintStamps`), so a QR look being tried shows on the sheet — and
    * (2026-10-17) who may save the all-guests files (`ownsPro`, `storeShell`) and who View as ▾ lists (`passGuests`).
    */
-  input?: Pick<PrintsInput, 'previewVersion' | 'draftVersion'> & Partial<Pick<PrintsInput, 'ownsPro' | 'storeShell' | 'passGuests' | 'qrGuests' | 'seatedGuests'>>,
+  input?: Pick<PrintsInput, 'previewVersion' | 'draftVersion'> & Partial<Pick<PrintsInput, 'ownsPro' | 'storeShell' | 'passGuests' | 'qrGuests' | 'seatedGuests' | 'seatingFold' | 'vipTables'>>,
   /** 🧭 The new Maker's Studio › Prints: the blurb as the row's small line, the saves as small buttons (prototype `.pr-sv`). */
   studio = false,
 ): Array<{ key: FreePrint['key']; label: string; body: React.ReactNode; editor: React.ReactNode }> {
   const stamps = { version: input?.previewVersion ?? null, draft: input?.draftVersion ?? null };
-  return freePrints(eventId, slug, stamps).map((fp) => ({
+  return freePrints(eventId, slug, stamps, { seatingFold: input?.seatingFold }).map((fp) => ({
     key: fp.key,
     label: fp.label,
     body: (
@@ -711,13 +716,13 @@ function studioFreeEditor(eventId: string, slug: string | null, fp: FreePrint, i
           eventId={eventId}
           item={fp.key}
           name={fp.label}
-          line={qr ? 'A4 · 12 to a page' : 'A4 · directory, signs, a place card per seat'}
+          line={qr ? 'A4 · 12 to a page' : input?.seatingFold === 'tent' ? 'A4 · directory, table tents, a place tent per seat' : 'A4 · directory, signs, a place card per seat'}
           paper={paper}
           guests={guests}
           one={
             qr
               ? { href: `/api/website/qr/guest/${GUEST_TOKEN}`, file: printFileName(slug, `qr-${GUEST_WORD_TOKEN}`, 'png') }
-              : { href: `/dashboard/${e}/seating/print?format=pdf&guest=${GUEST_TOKEN}`, file: printFileName(slug, `place-card-${GUEST_WORD_TOKEN}`) }
+              : { href: `/dashboard/${e}/seating/print?format=pdf&guest=${GUEST_TOKEN}${input?.seatingFold === 'tent' ? '&fold=tent' : ''}`, file: printFileName(slug, `place-card-${GUEST_WORD_TOKEN}`) }
           }
           all={qr ? freeAllGuestsFile({ ...fp.saves[0]!, label: 'All guests' }) : proOf(fp.saves[0]!, ALL_GUESTS_NOTE[fp.key]!)}
           holds={guestPrintCountLine(fp.key, guests)}
@@ -726,6 +731,8 @@ function studioFreeEditor(eventId: string, slug: string | null, fp: FreePrint, i
              cards only — offered where All guests saves (Event Pro for the pack), refused by the route otherwise too. */
           pickNoun={qr ? { one: 'QR code', many: 'QR codes' } : { one: 'place card', many: 'place cards' }}
           tip={fp.blurb}
+          /* 🏕 Fold ▾ and the VIP line (owner 5 Dec 2026, drawing table_prints_tent_vip_2026-12-05) — the pack only. */
+          {...(qr ? {} : { fold: { eventId, value: input?.seatingFold ?? 'flat', vipTables: input?.vipTables === undefined ? null : input.vipTables } })}
         />
       </div>
     );

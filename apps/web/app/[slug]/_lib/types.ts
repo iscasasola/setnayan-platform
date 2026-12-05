@@ -406,6 +406,10 @@ export type GuestSeatMap = {
   /** The venue floor plan, as SVG markup, the guest's table marked YOU
    *  (`seatPlanPreviewSvg`) — drawn on the server, so no client code. */
   plan: string;
+  /** 🧭 The guest's own seat picture — the map with the walk from the entrance, and the 3D room (owner, 5 Dec 2026:
+   *  "Yes, use it"). `loadYourSeatPicture`, plus the room's address (`sceneUrl`, null when the 3D room is not open) and
+   *  the avatar maker's. Null: the room could not be read — the block falls back to `plan`. */
+  picture?: (import('@/lib/your-seat-picture.server').YourSeatPicture & { sceneUrl: string | null; avatarHref: string | null }) | null;
 };
 
 /**

@@ -237,7 +237,7 @@ async function cards(query: string): Promise<{ status: number; text: string }> {
   return { status: res.status, text: res.headers.get('content-type')?.includes('pdf') ? '' : await res.text() };
 }
 
-test('4 · picked place cards are those guests’ cards only; an unseated or foreign guest refuses the file; Pro gates it like the pack', async () => {
+test('4 · picked place cards are those guests’ cards only; an unseated or foreign guest refuses the file; free like the pack', async () => {
   state.ownsPro = true;
   const one = await cards(`&guests=${CORA}`);
   assert.equal(one.status, 200, one.text);
@@ -251,8 +251,10 @@ test('4 · picked place cards are those guests’ cards only; an unseated or for
   }
   assert.equal((await cards(`&guest=${ANA}&guests=${ANA}`)).status, 400, 'one guest and a pick at once was not refused');
 
+  /* 5 Dec 2026 (owner "3 free in Plain"): the whole pack and a pick of it save free for a free event — never refused for its plan. */
   state.ownsPro = false;
-  assert.equal((await cards(`&guests=${ANA}`)).status, 403, 'a picked file of place cards skipped the pack’s Event Pro question');
+  assert.equal((await cards(`&guests=${ANA}`)).status, 200, 'a picked file of place cards is refused to a free event (free in Plain since 5 Dec 2026)');
+  assert.deepEqual(state.drawnCards, ['Ana Abad'], 'a free event’s picked file holds cards other than the picked guest’s');
   assert.equal((await cards(`&guest=${ANA}`)).status, 200, 'one guest’s own card is no longer free');
   state.ownsPro = true;
 });

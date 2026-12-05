@@ -8,6 +8,9 @@
 //
 // The benefit is PER-REQUEST dedup + orchestrator shrinkage, NOT cross-route
 // sharing — do NOT import these loaders from other routes (`cache()` scopes to
+import { loadYourSeatPicture } from '@/lib/your-seat-picture.server';
+import { venueSceneUrl } from '@/lib/your-seat-room';
+import { guestAvatarsEnabled } from '@/lib/venue-avatars';
 import { shownTableRows } from '@/lib/table-auto-name.server';
 import { SITE_URL } from '@/lib/feature-pages/seo';
 // a single server request; the loaders assume this route's gating has already
@@ -2091,10 +2094,15 @@ export const loadGuestContext = cache(
     let seatMap: GuestSeatMap | null = null;
     if (guestTableId && guestTableLabel) {
       try {
-        const [seatTables, seatFloor, seatAssignments] = await Promise.all([
+        const [seatTables, seatFloor, seatAssignments, seatPicture] = await Promise.all([
           fetchTables(admin, event.event_id),
           fetchFloorPlan(admin, event.event_id),
           fetchAssignments(admin, event.event_id),
+          // 🧭 The guest's own map + 3D room (`loadYourSeatPicture`, the one "Your seat" reads). A failed read keeps the plan.
+          loadYourSeatPicture(admin, event.event_id).catch((err: unknown) => {
+            console.error('[supabase-error] loaders: loadYourSeatPicture (the hub keeps the printed plan)', err);
+            return null;
+          }),
         ]);
         if (seatTables.length > 0) {
           const seatedByTable = new Map<string, number>();
@@ -2102,6 +2110,14 @@ export const loadGuestContext = cache(
             if (a.table_id) seatedByTable.set(a.table_id, (seatedByTable.get(a.table_id) ?? 0) + 1);
           }
           seatMap = {
+            picture: seatPicture
+              ? {
+                  ...seatPicture,
+                  // The room's address only behind its own door's rule (`room-links.ts`: seating on + seats shown).
+                  sceneUrl: seatPassActive ? venueSceneUrl(canonicalSlug, guest.qr_token) : null,
+                  avatarHref: guestAvatarsEnabled() ? `/${canonicalSlug}/avatar` : null,
+                }
+              : null,
             targetTableId: guestTableId,
             plan: seatPlanPreviewSvg({
               tables: seatTables,

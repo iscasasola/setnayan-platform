@@ -1176,6 +1176,9 @@ export function PapicGuestCapture({
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
     ctx.drawImage(video, 0, 0, w, h);
+    // 🎞 One roll (owner 2026-12-05, choice 6): the clip's poster is developed through the event look, so the
+    // gallery thumbnail matches the photos beside it. No date stamp — a poster is not a photograph.
+    await developCanvas(canvas, styleRef.current).catch(() => '');
     return new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
   }, [videoRef]);
 

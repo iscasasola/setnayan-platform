@@ -6,9 +6,9 @@
  *     monogram and its bounce; the flash ring and the haptic tick stay.
  *   · SNIPPET — the record button is RED (--color-cam-rec), and so are its progress ring, its hold glow and the
  *     Recording pill — even during a challenge (only the breathing ring and the banner keep the challenge colour).
- *   · STOP (v12, "red button must animate to the stop red button") — recording morphs the 52 px circle into a 30 × 30
- *     red square (radius 6, label hidden; size on spring, corner on settle), tints the shutter red, springs back after;
- *     its label is "Stop recording".
+ *   · STOP (v12 "red button must animate to the stop red button", v13 "smoother") — recording morphs the 52 px circle into
+ *     the red STOP square by scale (.58) and corner (10) on ONE curve, 400 ms, no overshoot, the same way back; the clip
+ *     length fades out; the last-3-s beat stays a square (.58 → .5); the shutter tints red; its label is "Stop recording".
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -44,9 +44,13 @@ test('snippet: red record button, ring, hold glow and pill — never the challen
   assert.match(CSS, /\.pc-fx-hold \{[^}]*var\(--pc-rec\)/);
   assert.match(CSS, /\.pc-rec \{[^}]*background: var\(--pc-rec\)/);
   assert.match(CSS, /\.pc-fx-breathe \{ box-shadow: inset 0 0 0 2px var\(--pc-kc\); \}/, 'the breathing ring keeps the challenge colour');
-  assert.match(CSS, /\.pc-cam\[data-rec\] \.pc-dot \{ display: grid; width: 30px; height: 30px; border-radius: var\(--pc-stop-r\); font-size: 0; \}/, 'the dot no longer morphs into the STOP square');
-  assert.match(CSS, /--pc-stop-r: 6px;/);
-  assert.match(CSS, /\.pc-dot \{[^}]*width var\(--sn-m-move\) var\(--sn-m-spring\), height var\(--sn-m-move\) var\(--sn-m-spring\), border-radius var\(--sn-m-move\) var\(--sn-m-settle\)/);
+  assert.match(CSS, /\.pc-cam\[data-rec\] \.pc-dot \{ display: grid; transform: scale\(0\.58\); border-radius: var\(--pc-stop-r\); color: transparent; \}/, 'the dot no longer morphs into the STOP square');
+  assert.match(CSS, /--pc-stop-r: 10px;/);
+  assert.match(CSS, /\.pc-dot \{[^}]*transform var\(--sn-m-cam-morph\) var\(--sn-m-cam-morph-e\), border-radius var\(--sn-m-cam-morph\) var\(--sn-m-cam-morph-e\), color var\(--sn-m-cam-fade\) linear; \}/);
+  assert.doesNotMatch(CSS, /\.pc-dot \{[^}]*(width|height) var\(/, 'the dot animates its size again (it must only scale)');
+  assert.match(read('../../globals.css'), /--sn-m-cam-morph: +400ms;\n +--sn-m-cam-morph-e: +cubic-bezier\(\.32,\.72,0,1\);\n +--sn-m-cam-fade: +120ms;/);
+  assert.match(CSS, /@keyframes pc-rec-beat \{ 0%, 100% \{ transform: scale\(0\.58\); \} 50% \{ transform: scale\(0\.5\); \} \}/);
+  assert.doesNotMatch(CSS, /pc-sh-beat/, 'the old beat throws the square back to full size');
   assert.match(CSS, /\.pc-cam\[data-rec\] \.pc-shutter \{ background: rgb\(var\(--color-cam-rec\) \/ 0\.12\); \}/);
   assert.match(CAM, /mode === 'snippet'\s*\? 'Stop recording'/);
 });

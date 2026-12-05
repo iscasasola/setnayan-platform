@@ -17,8 +17,8 @@
   --pc-ink: rgb(var(--color-cam-ink));
   --pc-rec: rgb(var(--color-cam-rec));
   --pc-on-rec: rgb(var(--color-cam-cream));
-  /* The STOP square's corner (prototype v12: 30 × 30, radius 6) — the camera's own mark, between --m-r-xs and --m-r-sm. */
-  --pc-stop-r: 6px;
+  /* The STOP square's corner before its .58 scale (prototype v13: 10 → about 6 on screen) — the camera's own mark. */
+  --pc-stop-r: 10px;
   --pc-on: rgb(var(--color-cam-on));
   --pc-ok: rgb(var(--color-cam-booth));
   --pc-glass: rgb(var(--color-cam-cream) / 0.12);
@@ -160,9 +160,10 @@ html.dark .pc-shots {
 .pc-shutter[data-fx~='won'] .pc-fx-win::after { animation: pc-sh-ring var(--sn-m-rise) var(--sn-m-settle) var(--sn-m-tap); }
 /* the last 3 seconds of a clip: one beat a second */
 .pc-cam[data-rec][data-ending] .pc-shutter .pc-ring { animation: pc-sh-pulse 1s var(--sn-m-settle) infinite; }
-.pc-cam[data-rec][data-ending] .pc-shutter .pc-dot { animation: pc-sh-beat 1s var(--sn-m-settle) infinite; }
+.pc-cam[data-rec][data-ending] .pc-shutter .pc-dot { animation: pc-rec-beat 1s ease-in-out infinite; }
 @keyframes pc-sh-pulse { 0%, 100% { transform: rotate(-90deg) scale(1); } 50% { transform: rotate(-90deg) scale(1.09); } }
-@keyframes pc-sh-beat { 0%, 100% { transform: scale(1); } 50% { transform: scale(0.82); } }
+/* The last three seconds: the STOP square beats around its own size (.58 → .5), never back to the full circle. */
+@keyframes pc-rec-beat { 0%, 100% { transform: scale(0.58); } 50% { transform: scale(0.5); } }
 .pc-mono { display: grid; place-items: center; color: var(--pc-cream); transition: opacity var(--sn-m-quick) var(--sn-m-settle), transform var(--sn-m-move) var(--sn-m-spring); }
 .pc-mono svg { width: 26px; height: 26px; }
 /* 📷 v11: the photo shutter's aperture (shutter-iris.tsx) — cream disc, dark hexagon, six blade lines. */
@@ -170,7 +171,7 @@ html.dark .pc-shots {
 .pc-iris-disc { fill: var(--pc-cream); stroke: none; }
 .pc-iris-hole { fill: var(--pc-ink); stroke: none; }
 .pc-iris-blade { stroke: var(--pc-ink); stroke-width: 2.4; stroke-linecap: round; }
-.pc-dot { width: 52px; height: 52px; border-radius: var(--m-r-full); background: var(--pc-rec); color: var(--pc-on-rec); display: none; place-items: center; font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; transition: width var(--sn-m-move) var(--sn-m-spring), height var(--sn-m-move) var(--sn-m-spring), border-radius var(--sn-m-move) var(--sn-m-settle), font-size var(--sn-m-tap) var(--sn-m-settle), opacity var(--sn-m-quick) var(--sn-m-settle), transform var(--sn-m-move) var(--sn-m-spring); }
+.pc-dot { width: 52px; height: 52px; border-radius: var(--m-r-full); background: var(--pc-rec); color: var(--pc-on-rec); display: none; place-items: center; font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; transition: opacity var(--sn-m-quick) var(--sn-m-settle), transform var(--sn-m-cam-morph) var(--sn-m-cam-morph-e), border-radius var(--sn-m-cam-morph) var(--sn-m-cam-morph-e), color var(--sn-m-cam-fade) linear; }
 .pc-shutter .pc-ring { position: absolute; left: -12px; top: -12px; width: 88px; height: 88px; transform: rotate(-90deg); opacity: 0; pointer-events: none; transition: opacity var(--sn-m-quick) var(--sn-m-settle); }
 .pc-shutter .pc-ring .pc-trk { stroke: rgb(var(--color-cam-cream) / 0.2); }
 .pc-shutter .pc-ring .pc-val { stroke: var(--pc-rec); }
@@ -178,8 +179,9 @@ html.dark .pc-shots {
 .pc-cam[data-mode='snippet'] .pc-dot { display: grid; }
 .pc-cam[data-rec] .pc-shutter { border-color: transparent; }
 .pc-cam[data-rec] .pc-shutter .pc-ring { opacity: 1; }
-/* Recording: the red record circle morphs into the red STOP square, and springs back to a circle when the clip ends (owner 2026-12-05, v12). */
-.pc-cam[data-rec] .pc-dot { display: grid; width: 30px; height: 30px; border-radius: var(--pc-stop-r); font-size: 0; }
+/* Recording: the red record circle morphs into the red STOP square — it stays 52 px and scales to .58 (about 30 px, corners
+   about 6), one smooth curve, the same way back when the clip ends; the clip length fades out (owner 2026-12-05, v13). */
+.pc-cam[data-rec] .pc-dot { display: grid; transform: scale(0.58); border-radius: var(--pc-stop-r); color: transparent; }
 .pc-cam[data-rec] .pc-shutter { background: rgb(var(--color-cam-rec) / 0.12); }
 .pc-cam[data-armed] .pc-shutter { border-color: var(--pc-kc); box-shadow: 0 0 0 6px color-mix(in srgb, var(--pc-kc) 24%, transparent); }
 .pc-cam[data-armed][data-rec] .pc-shutter { border-color: transparent; box-shadow: none; }

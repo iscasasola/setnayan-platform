@@ -27,6 +27,8 @@
  *   &host=add&read=tree           🔒 …when the service list could not be read: the line + Try again, never a blank picker
  *   &portfolio=albums|none|unread 🃏📸 the edit sheet's Portfolio fold as it reads with the card-record flag ON (frames 72 · 74 · 75):
  *                                 this card's event albums + own uploads last · own uploads only · Couldn't load · Retry
+ *   &halls=joined                 📐 "Sell them joined" from Spaces (owner 5 Dec 2026, floor-plan drawing 5b): a new card that
+ *                                 opens with Quezon 1 + 2 + 3 already picked on its Uses row
  *   ?view=quick-forms&library=1   📋 Admin › Categories › a service's Quick Forms editor on the seed's Catering template
  *   ?view=shop-offers&offers=ok|none|unread|locked  🏷 Card Maker part 3: More settings › Shop offers on an edited card,
  *                                 on sample offers (no database): on all cards · also on 1 other · only this card · one to put on
@@ -328,6 +330,7 @@ export default async function CardMakerLabPage({
 
   const isEdit = s === 'edit' || s === 'unread';
   const fixed = s === 'fixed';
+  const hallsPicked = sp.halls === 'joined' ? ['Quezon 1', 'Quezon 2', 'Quezon 3'].map((name, i) => ({ poolId: `q${i + 1}`, name })) : [];
   const fx = isEdit ? editFixture(shop) : null;
   // 🖼 `&photos=N` — the card's photos as the one gallery shows them (the first is the primary). Sample pictures only.
   const labPhotos = Math.max(0, Math.min(6, Number(sp.photos) || 0));
@@ -479,6 +482,7 @@ export default async function CardMakerLabPage({
 
   const maker = (
       <CanvasMaker
+        hallsPicked={hallsPicked}
         library={library}
         recordSlot={recordSlot}
         portfolioSlot={portfolioSlot}

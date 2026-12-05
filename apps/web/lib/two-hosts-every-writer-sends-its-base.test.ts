@@ -232,7 +232,9 @@ test('5a · the poster photo measured for seconds while the menu is saved: the m
 
 test('5b · every print_details writer goes through the one door', () => {
   const route = code('app', 'api', 'hub-print', '[piece]', 'route.ts');
-  assert.equal((route.match(/updatePrintDetails\(admin, eventId, \(now\) => \(\{ \.\.\.now,/g) ?? []).length, 5, 'a print_details write in the route no longer goes through updatePrintDetails');
+  /* Six: name style · seating fold (owner 5 Dec 2026, Fold ▾ Flat · Tent) · poster photo off · poster photo · menu · words. */
+  assert.equal((route.match(/updatePrintDetails\(admin, eventId, \(now\) => \(\{ \.\.\.now,/g) ?? []).length, 6, 'a print_details write in the route no longer goes through updatePrintDetails');
+  assert.match(route, /updatePrintDetails\(admin, eventId, \(now\) => \(\{ \.\.\.now, seatingFold: parseSeatingFold\(asked\) \}\)\)/, 'the seating fold is no longer written through the one door');
   assert.doesNotMatch(route, /\.update\(\{ print_details:/, 'the route writes print_details from the copy it read at the top again');
   assert.match(code('app', 'dashboard', '[eventId]', 'guests', 'send', 'actions.ts'), /updatePrintDetails\(createAdminClient\(\), eventId, \(now\) => \(\{ \.\.\.now, inviteMessage: template \}\)\)/);
   assert.match(code('app', 'dashboard', '[eventId]', 'website', 'hub-draft-actions.ts'), /const pd = await updatePrintDetails\(createAdminClient\(\), eventId, \(now\) => \(\{/);

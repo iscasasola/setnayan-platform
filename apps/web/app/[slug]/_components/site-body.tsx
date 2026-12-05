@@ -163,6 +163,7 @@ import { PhotosOfYouGallery } from './photos-of-you-gallery';
 import { SupplierPageNoticeLine } from './supplier-page-notice-line';
 import { YourShotsGallery } from './your-shots-gallery';
 import { YourSeatBlock } from './your-seat-block';
+import { HubSeatPicture } from './hub-seat-picture';
 import { SeatDoorLine } from './seat-door-line';
 import {
   type InvitationWidgetRow,
@@ -3334,6 +3335,10 @@ export async function SiteBody({
     const marchTab = readerAt('f:entourage', scenesTab);
     /* 🧱 Its own look (`lib/block-looks.ts`): the mark rides WITH the block into whichever slot draws it, right
        before its root — and with no table there is no block and no mark (nothing stray for a rule to land on). */
+    /** 🧭 "Your table"'s map is Your seat's — the walk from the entrance and the 3D room (`HubSeatPicture`). */
+    const hubSeatPicture = seatMap?.picture ? (
+      <HubSeatPicture picture={seatMap.picture} targetTableId={seatMap.targetTableId} plan={seatMap.plan} tableLabel={guestHubData.tableLabel ?? 'your table'} />
+    ) : null;
     const seatBlock = seatMap ? (
           <>
             {blockMark('find_your_seat')}
@@ -3341,6 +3346,7 @@ export async function SiteBody({
               tableLabel={guestHubData.tableLabel ?? 'your table'}
               venueName={receptionPlace ? receptionPlace.name : event.venue_name}
               plan={seatMap.plan}
+              picture={hubSeatPicture}
               arrived={guestHubData.arrived}
               sceneStyle={fixedStyle('find_your_seat')}
               /* 🪪 The Place card is a name card: the guest's FORMAL name, in the

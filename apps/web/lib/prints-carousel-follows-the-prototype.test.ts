@@ -134,9 +134,10 @@ test('2 · Download ▾ saves the same files, from the same routes, as the rows 
     assert.equal(qr.all?.kind === 'save' && qr.all.href, day.find((f) => f.key === 'qr-codes')!.saves[0]!.href, 'All guests is not the QR sheet');
     const cards = slides.get('seating-pack')!.guest!;
     assert.equal(cards.one.href, `/dashboard/E1/seating/print?format=pdf&guest=${GUEST_TOKEN}`, 'This place card is not that guest’s card alone');
-    /* The pack (Pro) — a free couple's All guests is the ◆ door to the one unlock page, never a file; Pick guests then is not offered. */
-    assert.equal(cards.all?.kind, 'door');
-    for (const [k, s] of [['pass', pass], ['digital-ticket', ticket], ['qr-codes', qr]] as const) {
+    /* The pack — free in Plain since 5 Dec 2026 (owner "3 free in Plain"; it was the ◆ door from 2026-10-17): a free couple's All
+       guests is the pack's own file, and Pick guests… narrows it like the others. */
+    assert.equal(cards.all?.kind === 'save' && cards.all.href, day.find((f) => f.key === 'seating-pack')!.saves[0]!.href, 'All guests is not the place-card pack');
+    for (const [k, s] of [['pass', pass], ['digital-ticket', ticket], ['qr-codes', qr], ['seating-pack', cards]] as const) {
       /* Pick guests… is the all-guests file narrowed to the guests ticked — the one rule (`pickedFile`). */
       const all = s.all as { href: string; file: string };
       const out = pickedFile({ href: all.href, file: all.file }, [PASS[0]!.id], s.pickNoun!);

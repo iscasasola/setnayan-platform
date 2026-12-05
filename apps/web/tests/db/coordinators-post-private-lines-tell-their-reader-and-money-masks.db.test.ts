@@ -105,7 +105,9 @@ async function newWorld(): Promise<World> {
   const eventId = (
     await db.query<{ event_id: string }>(
       `INSERT INTO public.events (display_name, event_type, event_date, event_date_precision)
-       VALUES ('A celebration', 'birthday', DATE '2026-12-12', 'day') RETURNING event_id`,
+       VALUES ('A celebration', 'birthday', (NOW() AT TIME ZONE 'Asia/Manila')::date + 60, 'day') RETURNING event_id`,
+      // ⏳ Floats with the clock: a fixed 2026-12-12 turned every run red from 2026-12-06 (Manila), when the
+      // quote's "valid 7 days" first landed after the event (VALID_UNTIL_AFTER_THE_EVENT).
     )
   ).rows[0]!.event_id;
   await db.query(

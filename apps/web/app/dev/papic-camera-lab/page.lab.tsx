@@ -23,7 +23,7 @@
  *   ?lane=phone-review 📲 the couple's side on fixtures — "Photos from guests' phones" choice + the Recap's check
  *   ?lane=seat&challenges=1  🏆 a seat camera with its event's board (live fault 1 Dec 2026) — the pill, as prompts
  *   &share=ask|yes|no  🔒 the guest's saved "feature your shots?" answer (ask = never answered: the question first)
- *   &fake=1         🧪 a drawn camera + the prototype's ten challenges (lab-fakes.ts; &paused=1, &up=hang|off|memory|bad)
+ *   &fake=1         🧪 a drawn camera + the prototype's ten challenges (lab-fakes.ts; &paused=1, &up=hang|off|memory|bad|lost)
  *   ?lane=seat-closed&gate=not_started|closed|put_away  📷 the door a seat camera draws instead of a shutter
  *   (the "Not sent · Try again" chip: the walk answers /api/papic/seat-capture with a fault and hands `__lab.saveShot` a shot)
  */

@@ -5,7 +5,8 @@
  * `papic_challenges_fun_2026-12-05_fable.html` v10, state "Write a challenge"): a Title (≤ 30), the Challenge (≤ 90),
  * what it Needs (Photo · 5s clip · 10s clip), and two live previews — the tile "On the board" and the LIVE banner
  * "On the camera" — drawn by the guest camera's own pieces, so the preview is the real thing. Cancel · Save; Save
- * waits for both words.
+ * waits for both words. No placeholder or "Required" copy (owner: no guidance copy) — the empty box and its n/max
+ * counter are the drawing.
  *
  * It is the second state of the add sheet (never a pop-up on a pop-up) and posts the SHIPPED
  * `createCoupleChallengeAction`, which stores `title`, `capture_kind` and `clip_seconds` beside the prompt.
@@ -51,10 +52,10 @@ export function WriteChallengeForm({
       <TypedRow
         name="Title"
         value={title}
-        empty="A short name for the board"
+        empty=""
+        placeholder=""
         boxed
         counts
-        required
         maxLength={CHALLENGE_TITLE_MAX}
         fieldName="title"
         onType={setTitle}
@@ -64,11 +65,11 @@ export function WriteChallengeForm({
       <TypedRow
         name="Challenge"
         value={prompt}
-        empty="What should guests do?"
+        empty=""
+        placeholder=""
         long
         boxed
         counts
-        required
         maxLength={CHALLENGE_PROMPT_MAX}
         fieldName="prompt"
         onType={setPrompt}

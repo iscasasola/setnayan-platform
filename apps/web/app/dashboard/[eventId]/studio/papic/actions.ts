@@ -794,10 +794,11 @@ export async function deleteCoupleChallengeAction(formData: FormData) {
   redirect(challengeReturnPath(eventId, formData.get('return_to')));
 }
 
-/** The five event-wide Papic looks (mirrors the CHECK on events.papic_style and
+/** The event-wide Papic looks a couple may set (mirrors the CHECK on events.papic_style and
  *  PapicStyle in lib/papic-photo-styles.ts). Validated server-side so a tampered
- *  form can't write an off-list value. */
-const PAPIC_STYLE_VALUES = ['ORIG', 'RETRO', 'MONO', 'CINE', 'LOMO'] as const;
+ *  form can't write an off-list value. LOMO stays settable: it left the picker
+ *  (owner 2026-12-05, "Flash replaces Lomo") but an event that holds it keeps it. */
+const PAPIC_STYLE_VALUES = ['ORIG', 'RETRO', 'MONO', 'CINE', 'FLASH', 'LOMO'] as const;
 
 /**
  * Set the event-wide Papic capture look. Couple-only (getCoupleEventId), the

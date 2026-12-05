@@ -81,9 +81,49 @@ test('A4-61 / A4-63 / A4-65 / A4-66 · the guest camera: unread shots, one popup
   assert.match(quota, /remaining,\s*countUnread,/);
 });
 
-test('A4-70 · offline, the camera ✕ finds the saved Hub whatever its query', () => {
-  const sw = readFileSync(join(WEB, 'public/sw.js'), 'utf8');
-  assert.match(sw, /caches\s*\.open\(DAYOF_CACHE\)\s*\.then\(\(cache\) => cache\.match\(request, \{ ignoreSearch: true \}\)\)/);
+test('A4-70 · offline, the camera ✕ finds the saved Hub whatever its query', async () => {
+  // Since R18 the guest's Hub lives in the viewer's own saved copy (the day-of cache is gone): the real worker, run
+  // here, must answer the camera's way back from that copy with no signal. The full walk (saved page opened, nothing
+  // written, no copy → /offline.html) is in app/sw-offline-copies.test.ts.
+  const vm = await import('node:vm');
+  const { cameraExitHref } = await import('@/app/[slug]/_lib/hub-tabs');
+  const origin = 'https://www.setnayan.com';
+  const navigator = { onLine: false, userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/130.0' };
+  const noCache = { match: async () => undefined, put: async () => undefined, delete: async () => false, keys: async () => [] };
+  // A cold worker on an offline phone (nothing in memory yet), fresh for each address.
+  const boot = () => {
+    const ctx = vm.createContext({
+      self: { location: new URL(`${origin}/sw.js`), navigator, addEventListener: () => undefined, registration: {}, clients: {} },
+      caches: { open: async () => noCache, match: async () => undefined, keys: async () => [], has: async () => false, delete: async () => false },
+      fetch: async () => {
+        throw new TypeError('Failed to fetch');
+      },
+      URL, Request, Response, Headers, console,
+      setTimeout: (fn: () => void) => setImmediate(fn),
+    });
+    vm.runInContext(readFileSync(join(WEB, 'public/sw.js'), 'utf8'), ctx, { filename: 'sw.js' });
+    return ctx as unknown as {
+      offlineCopyKey: (p: string) => string | null;
+      offlineReducedKey: (p: string) => string | null;
+      maybeServeOfflineCopy: (ev: unknown, req: unknown, url: URL) => boolean;
+    };
+  };
+  const cases: Array<[string, string]> = [
+    [cameraExitHref('ana-ben', 'live', 3), '/ana-ben?tab=live'],
+    [`/ana${cameraExitHref('ana-ben', 'live', 3)}`, '/ana-ben?tab=live'],
+    ['/ana-ben?tab=gallery&added=2', '/ana-ben'],
+  ];
+  for (const [address, saved] of cases) {
+    const sw = boot();
+    assert.equal(sw.offlineCopyKey(address), null, `${address} would be SAVED under its own address — the save side must stay strict`);
+    assert.equal(sw.offlineReducedKey(address), saved, `${address} does not open the saved ${saved}`);
+    const url = new URL(address, origin);
+    const request = { method: 'GET', url: url.href, mode: 'navigate', destination: 'document', referrer: '', headers: new Headers() };
+    let answered: Promise<unknown> | undefined;
+    const event = { waitUntil: () => undefined, respondWith: (p: Promise<unknown>) => void (answered = p) };
+    assert.equal(sw.maybeServeOfflineCopy(event, request, url), true, `offline, the worker left ${address} to the browser (offline.html)`);
+    await answered?.catch(() => undefined);
+  }
 });
 
 test('A4-71 · /papic/join tells a failed read apart from a dead link', () => {

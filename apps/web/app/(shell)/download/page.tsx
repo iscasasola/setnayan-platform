@@ -24,16 +24,23 @@ import { iosAppStoreUrl } from '@/lib/where-setnayan-runs';
 // 2026-11-12 — moved into app/(shell)/ (owner: "these are on old shells");
 // the shell layout sets force-dynamic for the group, so no ISR directive here.
 
+// 🍎 The page people reach by searching "Setnayan app download" names the iPhone app once it is listed
+// (iosAppStoreUrl() — live since 2026-12-01); without it the title only ever spoke to a computer.
+const HAS_IPHONE_APP = Boolean(iosAppStoreUrl());
+const DOWNLOAD_TITLE = HAS_IPHONE_APP ? 'Download Setnayan for iPhone, iPad, Mac or Windows' : 'Download Setnayan for Mac or Windows';
+
 export const metadata = {
-  title: 'Download Setnayan for Mac or Windows',
-  description:
-    'The Setnayan desktop app for Mac or Windows streams your event with Live Watch. Planning needs no install — it works in your browser.',
+  title: DOWNLOAD_TITLE,
+  description: HAS_IPHONE_APP
+    ? 'Get the Setnayan app for iPhone and iPad on the App Store, or the desktop app for Mac or Windows that streams your event with Live Watch. Planning also works in your browser.'
+    : 'The Setnayan desktop app for Mac or Windows streams your event with Live Watch. Planning needs no install — it works in your browser.',
   alternates: { canonical: '/download' },
   openGraph: {
     images: BRAND_OG_IMAGES,
-    title: 'Download Setnayan for Mac or Windows',
-    description:
-      'The Setnayan desktop app streams your event with Live Watch. Planning needs no install.',
+    title: DOWNLOAD_TITLE,
+    description: HAS_IPHONE_APP
+      ? 'The Setnayan app for iPhone and iPad, and the desktop app that streams your event with Live Watch.'
+      : 'The Setnayan desktop app streams your event with Live Watch. Planning needs no install.',
     url: '/download',
   },
 };
@@ -179,12 +186,12 @@ export default async function DownloadPage() {
                 computer, so a phone visitor tapping Download learned nothing
                 they could use. One true line, no store link until one exists. */}
             <p data-reveal-item data-download-phone="" className="max-w-md text-sm leading-relaxed text-ink/60">
-              On a phone? Open setnayan.com in your browser and add it to your home screen
+              On a phone or tablet? Open setnayan.com in your browser and add it to your home screen
               {iosUrl ? (
                 <>
                   , or{' '}
                   <a href={iosUrl} className="text-terracotta underline-offset-4 hover:underline">
-                    get the iPhone app
+                    get the app for iPhone and iPad
                   </a>
                 </>
               ) : null}

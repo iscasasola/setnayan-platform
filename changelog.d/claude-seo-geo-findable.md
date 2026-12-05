@@ -1,0 +1,13 @@
+## 2026-12-05 · fix(seo): articles share their own card; AI answer engines get titles in the head
+
+Live crawl of all 485 sitemap URLs (2026-12-05). Help, feature and supplier pages were clean; these were not:
+
+- **Every article shared the homepage's share card.** All 82 `/articles/{slug}` pages (and the `/articles` feed) carried `og:title` "Setnayan · The home of every Filipino celebration", `og:url` the homepage and `og:type` website — a link posted to Facebook or Messenger previewed as the homepage. Each article now names its own og/twitter title, url, `article` type, published/modified time, author and tags, with the brand picture named again (Next.js merges openGraph shallowly).
+- **Article descriptions were 176–180 characters** (the 180-character card excerpt), cut off in Google. Now `articleMetaDescription`: the body flattened and cut at a word near 155.
+- **Journal articles' JSON-LD** now joins the site's one Organization (`@id …/#organization`, with logo) as publisher, and carries `image`, `description` and `inLanguage`.
+- **AI answer engines got metadata streamed into the body.** Next.js 15 sends the blocking `<head>` only to bots on its own list, which has no AI reader on it: on /for-suppliers ClaudeBot, PerplexityBot and ChatGPT-User got `<title>` at byte 55,607, after `</head>` at 13,807. `htmlLimitedBots` now = Next's list (copied whole, test compares it to the installed Next) + the answer engines (`lib/html-limited-bots.ts`).
+- `/articles` added to `sitemap-static.xml` — each article was listed, the feed linking them was not.
+
+Guards: `lib/html-limited-bots.test.ts`, `lib/articles-share-their-own-card.test.ts`.
+
+SPEC IMPACT: None.

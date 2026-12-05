@@ -172,7 +172,7 @@ export function VenuePartsDock({
         })}
         {counter({
           label: 'Door width, in metres',
-          word: 'W',
+          word: 'Width',
           value: doorWidthM(d),
           data: 'venue-door-w',
           less: () => {
@@ -314,8 +314,8 @@ export function VenuePartsDock({
   };
   return (
     <>
-      {counter({ label: 'Truss width, in metres', word: 'W', value: tr.widthM, data: 'venue-truss-w', less: () => size(-0.5, 0), more: () => size(0.5, 0), lessLabel: 'Half a metre narrower', moreLabel: 'Half a metre wider' })}
-      {counter({ label: 'Truss length, in metres', word: 'L', value: tr.lengthM, data: 'venue-truss-l', less: () => size(0, -0.5), more: () => size(0, 0.5), lessLabel: 'Half a metre shorter', moreLabel: 'Half a metre longer' })}
+      {counter({ label: 'Truss width, in metres', word: 'Width', value: tr.widthM, data: 'venue-truss-w', less: () => size(-0.5, 0), more: () => size(0.5, 0), lessLabel: 'Half a metre narrower', moreLabel: 'Half a metre wider' })}
+      {counter({ label: 'Truss length, in metres', word: 'Length', value: tr.lengthM, data: 'venue-truss-l', less: () => size(0, -0.5), more: () => size(0, 0.5), lessLabel: 'Half a metre shorter', moreLabel: 'Half a metre longer' })}
       <span data-venue-truss-from={tr.from} className={big ? 'min-w-0 flex-1 text-sn-md text-ink/70' : 'px-1 text-sn-xs text-ink/70'}>
         {tr.from === 'stylist' ? '✓ Sent by your stylist · their frame for the ceiling design' : 'Standard size · tables stand under it'}
       </span>

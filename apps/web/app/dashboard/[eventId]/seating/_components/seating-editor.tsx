@@ -7598,6 +7598,10 @@ export function SeatingEditor({
     if (selM.kind === 'speakers') return 'Speakers';
     if (selM.kind === 'cocktail') return cocktail.label;
     if (selM.kind === 'entrance') return entrance.kind === 'tunnel' ? 'Walk-through' : 'Entrance';
+    if (selM.kind === 'vpart') {
+      const vs = vpSelOf(selM.id);
+      return vs ? venuePartName(vs, vparts, cocktail.label) : 'Venue part';
+    }
     return selM.kind.charAt(0).toUpperCase() + selM.kind.slice(1);
   };
   /* 🧾 IN GUESTS › SEATS ON A PHONE THE PIECE'S CONTROLS LIVE IN THE PEOPLE SHEET (owner, live iPhone 2026-10-29: the
@@ -8279,6 +8283,12 @@ export function SeatingEditor({
     if (peopleInSheet && seatPieceKey && !(roomOnly && highlightId)) setPeopleOpen(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the setter is rebuilt every render; only the pick matters
   }, [seatPieceKey]);
+  // 🏛 A venue part is not a navigator piece, but on a phone its steps live in the same sheet: a pick opens it.
+  const vpartPicked = selMarker?.kind === 'vpart' ? selMarker.id : null;
+  useEffect(() => {
+    if (details && peopleInSheet && vpartPicked) setPeopleOpen(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only the pick matters
+  }, [vpartPicked]);
   // The right part shows the guests, the rules, the Guests' map (the Indoor
   // Blueprint), or the new-table panel.
   const [guestsMode, setGuestsMode] = useState<'guests' | 'rules' | 'map'>(details?.part === 'map' ? 'map' : 'guests');

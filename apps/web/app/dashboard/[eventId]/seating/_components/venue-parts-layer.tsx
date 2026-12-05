@@ -66,9 +66,12 @@ export function VenuePartsLayer({
                 type="button"
                 onPointerDown={onPress({ kind: 'truss', id: t.id })}
                 aria-label="Truss · ceiling design — tap to edit, drag to move"
-                className={`pointer-events-auto absolute bottom-1 left-1/2 -translate-x-1/2 whitespace-nowrap rounded border border-ink/25 bg-cream/90 px-2 py-0.5 text-sn-2xs font-semibold text-ink/70 ${ring(on)}`}
+                className="pointer-events-auto absolute left-0 top-0 flex items-start justify-start p-1"
+                style={{ minWidth: PRESS, minHeight: PRESS }}
               >
-                Truss · ceiling design{t.from === 'stylist' ? ' · from your stylist' : ''}
+                <span className={`whitespace-nowrap rounded border border-ink/25 bg-cream/90 px-1.5 text-sn-2xs font-semibold text-ink/70 ${ring(on)}`}>
+                  Truss{t.from === 'stylist' ? ' · stylist' : ''}
+                </span>
               </button>
             </div>
           );
@@ -82,13 +85,14 @@ export function VenuePartsLayer({
 
   return (
     <>
-      {/* (1) Sections: the names along the back wall, a line at each divider (dashed open, solid closed). */}
+      {/* (1) Sections: each name on top of its section (just over the back wall), a line at each divider (dashed open,
+          solid closed). */}
       {bounds.map((b) => (
         <span
           key={`sec-${b.name}-${b.x0}`}
           aria-hidden
           data-venue-section=""
-          className="pointer-events-none absolute top-1 z-0 -translate-x-1/2 whitespace-nowrap text-sn-xs font-semibold uppercase tracking-wide text-ink/45"
+          className="pointer-events-none absolute top-0 z-0 -translate-x-1/2 -translate-y-full whitespace-nowrap pb-1 text-sn-xs font-semibold uppercase tracking-wide text-ink/55"
           style={{ left: `${(b.x0 + b.x1) / 2}%` }}
         >
           {b.name}
@@ -184,7 +188,7 @@ export function VenuePartsLayer({
               data-door-kind={d.kind}
               onPointerDown={onPress({ kind: 'door', id: d.id })}
               aria-label={`${main ? 'Main door' : 'Service door'} — tap to edit, drag along the wall`}
-              className={`absolute flex select-none items-center gap-1 whitespace-nowrap rounded-md border bg-cream/85 px-2 py-1 text-sn-2xs font-semibold uppercase tracking-wide text-ink/70 shadow-sm ${
+              className={`absolute flex select-none items-center gap-0.5 whitespace-nowrap rounded border bg-cream/85 px-1 text-sn-2xs font-semibold uppercase tracking-wide text-ink/70 ${
                 on ? 'border-terracotta ring-2 ring-terracotta/25' : 'border-ink/25'
               }`}
               style={{ transform: inward }}

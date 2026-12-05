@@ -14,7 +14,7 @@
 -- makes the same edit in production. `lib/journal-move.test.ts` and `lib/articles-december-2026.test.ts` prove the
 -- three agree.
 --
--- 268 text edits over 76 posts. Each one replaces one exact passage of one named post (is_journal, by
+-- 355 text edits over 104 posts. Each one replaces one exact passage of one named post (is_journal, by
 -- slug), and only while that passage is still there. A post an admin already rewrote, or a second run, matches
 -- nothing and changes nothing. A December post not yet public stays hidden: only title and body change.
 --
@@ -128,6 +128,34 @@ A budget is only real if you can see it. From the day you pay your first deposit
 Build your budget line by line and log every payment against it — the budget tracker is free with your Setnayan workspace.
 setnayan.com/signup$old$ IN body) > 0;
 
+-- ── typhoon-season-wedding-supplier-questions ──
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Ask the venue$old$, $new$What should you ask the venue about typhoons?$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'typhoon-season-wedding-supplier-questions'
+   AND position($old$Ask the venue$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Then ask the suppliers who set up outdoors. Caterers, florists, and stylists work with open arrangements that rain and wind can disrupt in minutes, so their answers tell you whether your reception holds up if the lawn becomes unusable an hour before service, or whether you are quietly relying on luck.$old$, $new$What should you ask caterers, florists, and stylists?
+
+Ask whether their setup holds up in rain and wind. Caterers, florists, and stylists work with open arrangements that rain and wind can disrupt in minutes, so their answers tell you whether your reception holds up if the lawn becomes unusable an hour before service, or whether you are quietly relying on luck.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'typhoon-season-wedding-supplier-questions'
+   AND position($old$Then ask the suppliers who set up outdoors. Caterers, florists, and stylists work with open arrangements that rain and wind can disrupt in minutes, so their answers tell you whether your reception holds up if the lawn becomes unusable an hour before service, or whether you are quietly relying on luck.$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Ask about the contract and the worst case
+
+The hardest questions are about the rare but serious scenario — a signalled typhoon that genuinely forces a change of plan or a change of date. These are precisely the things to settle calmly in writing before you book, never in a panicked phone call three days out when emotions and stakes are both high.$old$, $new$What happens if a typhoon forces a reschedule?
+
+It depends on each contract, so settle it in writing before you book. The hardest questions are about the rare but serious scenario — a signalled typhoon that genuinely forces a change of plan or a change of date. These are precisely the things to settle calmly in writing before you book, never in a panicked phone call three days out when emotions and stakes are both high.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'typhoon-season-wedding-supplier-questions'
+   AND position($old$Ask about the contract and the worst case
+
+The hardest questions are about the rare but serious scenario — a signalled typhoon that genuinely forces a change of plan or a change of date. These are precisely the things to settle calmly in writing before you book, never in a panicked phone call three days out when emotions and stakes are both high.$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Once you have asked, the last step is to keep what you learn. Asking is only half the job — capturing the answers cleanly is the other half, and the half couples most often skip. Note each supplier's wet-weather plan and reschedule terms alongside their booking, so that if a date ever has to move, you already know in an instant who needs what and by when. A planning workspace that re-dates every deadline around your wedding turns a reschedule from a frantic scramble into a single, calm adjustment. Done well, this whole exercise also does something beyond logistics: it tells you which suppliers you actually want. A supplier who answers thoughtfully, has a real plan, and writes it into the contract has just shown you exactly how they will treat you when something goes wrong — and that is worth as much as any portfolio. Typhoon season, in the end, is not a reason to fear your date; it is a reason to choose suppliers who plan well. Ask the questions, write down the answers, keep them where you can reach them, and you will have built the only kind of weather insurance that genuinely works.$old$, $new$Where should you keep the answers?
+
+Beside each supplier's booking. Asking is only half the job — capturing the answers cleanly is the other half, and the half couples most often skip. Note each supplier's wet-weather plan and reschedule terms alongside their booking, so that if a date ever has to move, you already know in an instant who needs what and by when. A planning workspace that re-dates every deadline around your wedding turns a reschedule from a frantic scramble into a single, calm adjustment. Done well, this whole exercise also does something beyond logistics: it tells you which suppliers you actually want. A supplier who answers thoughtfully, has a real plan, and writes it into the contract has just shown you exactly how they will treat you when something goes wrong — and that is worth as much as any portfolio. Typhoon season, in the end, is not a reason to fear your date; it is a reason to choose suppliers who plan well. Ask the questions, write down the answers, keep them where you can reach them, and you will have built the only kind of weather insurance that genuinely works.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'typhoon-season-wedding-supplier-questions'
+   AND position($old$Once you have asked, the last step is to keep what you learn. Asking is only half the job — capturing the answers cleanly is the other half, and the half couples most often skip. Note each supplier's wet-weather plan and reschedule terms alongside their booking, so that if a date ever has to move, you already know in an instant who needs what and by when. A planning workspace that re-dates every deadline around your wedding turns a reschedule from a frantic scramble into a single, calm adjustment. Done well, this whole exercise also does something beyond logistics: it tells you which suppliers you actually want. A supplier who answers thoughtfully, has a real plan, and writes it into the contract has just shown you exactly how they will treat you when something goes wrong — and that is worth as much as any portfolio. Typhoon season, in the end, is not a reason to fear your date; it is a reason to choose suppliers who plan well. Ask the questions, write down the answers, keep them where you can reach them, and you will have built the only kind of weather insurance that genuinely works.$old$ IN body) > 0;
+
 -- ── garden-vs-ballroom-vs-beach-wedding ──
 UPDATE public.creator_chapters
    SET body = replace(body, $old$The garden wedding
@@ -165,6 +193,59 @@ UPDATE public.creator_chapters
    SET body = replace(body, $old$How to decide$old$, $new$How do you choose between garden, ballroom and beach?$new$), updated_at = now()
  WHERE is_journal IS TRUE AND slug = 'garden-vs-ballroom-vs-beach-wedding'
    AND position($old$How to decide$old$ IN body) > 0;
+
+-- ── wedding-program-flow-philippines ──
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$The ceremony
+
+The ceremony is the heart of the day, and in a church or religious setting it follows a fairly set order that most guests can feel even if they could not name it. The processional brings in the entourage in turn — the principal sponsors, the bearers, the secondary sponsors, the maid of honour and best man — building to the bride's entrance on the arm of a parent. Then come the readings, the vows, and the exchange of rings, and in many Filipino ceremonies the symbolic rites that follow: the candle for God's presence, the veil to clothe the couple as one, the cord drawn in a figure eight for everlasting union, and the giving of the 13 arrhae coins as a pledge to provide. Finally a pronouncement, a kiss, and the recessional send the newly married couple back up the aisle and out into the light, usually to the loudest music of the day.$old$, $new$What is the order of a Filipino wedding ceremony?
+
+Processional, readings, vows and rings, the symbolic rites, then the recessional. The ceremony is the heart of the day, and in a church or religious setting it follows a fairly set order that most guests can feel even if they could not name it. The processional brings in the entourage in turn — the principal sponsors, the bearers, the secondary sponsors, the maid of honour and best man — building to the bride's entrance on the arm of a parent. Then come the readings, the vows, and the exchange of rings, and in many Filipino ceremonies the symbolic rites that follow: the candle for God's presence, the veil to clothe the couple as one, the cord drawn in a figure eight for everlasting union, and the giving of the 13 arrhae coins as a pledge to provide. Finally a pronouncement, a kiss, and the recessional send the newly married couple back up the aisle and out into the light, usually to the loudest music of the day.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'wedding-program-flow-philippines'
+   AND position($old$The ceremony
+
+The ceremony is the heart of the day, and in a church or religious setting it follows a fairly set order that most guests can feel even if they could not name it. The processional brings in the entourage in turn — the principal sponsors, the bearers, the secondary sponsors, the maid of honour and best man — building to the bride's entrance on the arm of a parent. Then come the readings, the vows, and the exchange of rings, and in many Filipino ceremonies the symbolic rites that follow: the candle for God's presence, the veil to clothe the couple as one, the cord drawn in a figure eight for everlasting union, and the giving of the 13 arrhae coins as a pledge to provide. Finally a pronouncement, a kiss, and the recessional send the newly married couple back up the aisle and out into the light, usually to the loudest music of the day.$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$The transition
+
+Between the ceremony and the reception sits a stretch that couples almost always under-plan: photos, travel, and guest arrival. The couple and entourage take their portraits while guests make their way to the reception venue, often greeted on arrival with cocktails, light bites, or a cosy lounge area so no one is left standing around. Building honest time into this gap — including the bridal car or full motorcade between venues, and the real traffic of the day — is what keeps the whole evening from quietly running late before dinner has even started.
+
+The reception
+
+The reception is where the program flow really earns its keep, guided steadily by the host or emcee. A typical order welcomes the couple with a grand entrance, moves through dinner at an unhurried pace, and threads the milestones between courses so there is always something happening — but never so much that guests cannot eat, talk, and breathe.$old$, $new$What happens between the ceremony and the reception?
+
+Photos, travel, and guest arrival — a stretch that couples almost always under-plan. The couple and entourage take their portraits while guests make their way to the reception venue, often greeted on arrival with cocktails, light bites, or a cosy lounge area so no one is left standing around. Building honest time into this gap — including the bridal car or full motorcade between venues, and the real traffic of the day — is what keeps the whole evening from quietly running late before dinner has even started.
+
+What is the order of a Filipino wedding reception?
+
+A grand entrance, dinner at an unhurried pace, and the milestones threaded between courses, guided steadily by the host or emcee, so there is always something happening — but never so much that guests cannot eat, talk, and breathe.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'wedding-program-flow-philippines'
+   AND position($old$The transition
+
+Between the ceremony and the reception sits a stretch that couples almost always under-plan: photos, travel, and guest arrival. The couple and entourage take their portraits while guests make their way to the reception venue, often greeted on arrival with cocktails, light bites, or a cosy lounge area so no one is left standing around. Building honest time into this gap — including the bridal car or full motorcade between venues, and the real traffic of the day — is what keeps the whole evening from quietly running late before dinner has even started.
+
+The reception
+
+The reception is where the program flow really earns its keep, guided steadily by the host or emcee. A typical order welcomes the couple with a grand entrance, moves through dinner at an unhurried pace, and threads the milestones between courses so there is always something happening — but never so much that guests cannot eat, talk, and breathe.$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Building your own flow
+
+Use this as a skeleton, then make it unmistakably yours — add a same-day-edit video, a surprise dance number, or a quiet tribute to someone who could not be there; trim anything that does not fit your day or your faith. Write the running order down clearly, share it with your host, coordinator, and photo-and-video team, and give every segment a rough time so the call sheet lines up. The couples whose weddings feel effortless are simply the ones who planned the flow carefully in advance. Then, on the day itself, you get to forget the timeline entirely and just be present — which is, after all, the whole point of planning it so well.
+
+Build your program, schedule, and supplier call times in one free workspace.
+setnayan.com/signup$old$, $new$How do you build your own program?
+
+Use this as a skeleton, then make it unmistakably yours — add a same-day-edit video, a surprise dance number, or a quiet tribute to someone who could not be there; trim anything that does not fit your day or your faith. Write the running order down clearly, share it with your host, coordinator, and photo-and-video team, and give every segment a rough time so the call sheet lines up. On Setnayan, the Schedule holds that running order: each moment has a time, a place, and who it is for, guests see only the moments meant for everyone, and when one part runs late, every part after it moves with it. The couples whose weddings feel effortless are simply the ones who planned the flow carefully in advance. Then, on the day itself, you get to forget the timeline entirely and just be present — which is, after all, the whole point of planning it so well.
+
+See how the Schedule keeps your program and supplier call times on one run-of-show.
+setnayan.com/features/schedule$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'wedding-program-flow-philippines'
+   AND position($old$Building your own flow
+
+Use this as a skeleton, then make it unmistakably yours — add a same-day-edit video, a surprise dance number, or a quiet tribute to someone who could not be there; trim anything that does not fit your day or your faith. Write the running order down clearly, share it with your host, coordinator, and photo-and-video team, and give every segment a rough time so the call sheet lines up. The couples whose weddings feel effortless are simply the ones who planned the flow carefully in advance. Then, on the day itself, you get to forget the timeline entirely and just be present — which is, after all, the whole point of planning it so well.
+
+Build your program, schedule, and supplier call times in one free workspace.
+setnayan.com/signup$old$ IN body) > 0;
 
 -- ── who-pays-for-what-filipino-wedding ──
 UPDATE public.creator_chapters
@@ -209,6 +290,51 @@ setnayan.com/signup$old$, $new$See how the Setnayan budget keeps every supplier,
 setnayan.com/features/budget$new$), updated_at = now()
  WHERE is_journal IS TRUE AND slug = 'who-pays-for-what-filipino-wedding'
    AND position($old$Track who is covering what, alongside every payment, in one free budget.
+setnayan.com/signup$old$ IN body) > 0;
+
+-- ── plus-ones-and-kids-at-weddings-philippines ──
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$The plus-one question
+
+Every plus-one is another meal, another chair, and often a complete stranger seated at a table meant for people who know and love each other. You are entirely within your rights to limit them — the key is a rule that applies evenly, so no individual guest feels singled out or judged. The most widely accepted line is to extend a plus-one only to guests whose partners are genuinely established in their lives, and to invite single guests warmly on their own.$old$, $new$Does every guest need a plus-one?
+
+No. Every plus-one is another meal, another chair, and often a complete stranger seated at a table meant for people who know and love each other. You are entirely within your rights to limit them — the key is a rule that applies evenly, so no individual guest feels singled out or judged. The most widely accepted line is to extend a plus-one only to guests whose partners are genuinely established in their lives, and to invite single guests warmly on their own. On Setnayan you set, guest by guest, how many extra seats each may bring, from none up to four.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'plus-ones-and-kids-at-weddings-philippines'
+   AND position($old$The plus-one question
+
+Every plus-one is another meal, another chair, and often a complete stranger seated at a table meant for people who know and love each other. You are entirely within your rights to limit them — the key is a rule that applies evenly, so no individual guest feels singled out or judged. The most widely accepted line is to extend a plus-one only to guests whose partners are genuinely established in their lives, and to invite single guests warmly on their own.$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$The children question
+
+This one is especially delicate in the Philippines, where family is everything and leaving the children at home is far from the cultural norm. An adults-only reception is a completely valid choice — for the ambience you want, for the budget, or simply so the evening can run a particular way. But it must be communicated with real care, because for some relatives it will genuinely sting, and a clumsy delivery can turn an entirely reasonable decision into a lasting family rift. The decision itself is rarely the problem; how you convey it almost always is.
+
+How to say it gracefully — and a middle path
+
+However you decide, clarity delivered with warmth is everything. Vagueness is what breeds the misunderstandings, and the surprise extra guests at the door. Address each invitation to the specific people invited, so guests see at a glance who is included. Put any adults-only note on your Event Hub or a small separate insert, worded gently rather than as a scold on the main card. Make the sensible exceptions clear — the entourage children and infants in arms are almost always welcome. And tell your close family directly and early, so they hear it from you, warmly, instead of reading it off a card. If a hard line feels too cold for your family, there are gentler options worth weighing: some couples welcome children to the church ceremony but keep the reception for adults; others arrange a small supervised kids' corner or a separate children's table so parents can relax and the little ones stay happy. These compromises cost a little more, but for some families they buy a great deal of goodwill.$old$, $new$Can a Filipino wedding be adults-only?
+
+Yes — an adults-only reception is a completely valid choice, as long as you say it with care. This one is especially delicate in the Philippines, where family is everything and leaving the children at home is far from the cultural norm. You may choose it for the ambience you want, for the budget, or simply so the evening can run a particular way. But it must be communicated with real care, because for some relatives it will genuinely sting, and a clumsy delivery can turn an entirely reasonable decision into a lasting family rift. The decision itself is rarely the problem; how you convey it almost always is.
+
+How do you tell guests who is invited?
+
+By name: address each invitation to the specific people invited, so guests see at a glance who is included. However you decide, clarity delivered with warmth is everything. Vagueness is what breeds the misunderstandings, and the surprise extra guests at the door. Put any adults-only note on your Event Hub or a small separate insert, worded gently rather than as a scold on the main card. Make the sensible exceptions clear — the entourage children and infants in arms are almost always welcome. And tell your close family directly and early, so they hear it from you, warmly, instead of reading it off a card.
+
+Is there a middle path for children?
+
+Yes, if a hard line feels too cold for your family: some couples welcome children to the church ceremony but keep the reception for adults; others arrange a small supervised kids' corner or a separate children's table so parents can relax and the little ones stay happy. These compromises cost a little more, but for some families they buy a great deal of goodwill.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'plus-ones-and-kids-at-weddings-philippines'
+   AND position($old$The children question
+
+This one is especially delicate in the Philippines, where family is everything and leaving the children at home is far from the cultural norm. An adults-only reception is a completely valid choice — for the ambience you want, for the budget, or simply so the evening can run a particular way. But it must be communicated with real care, because for some relatives it will genuinely sting, and a clumsy delivery can turn an entirely reasonable decision into a lasting family rift. The decision itself is rarely the problem; how you convey it almost always is.
+
+How to say it gracefully — and a middle path
+
+However you decide, clarity delivered with warmth is everything. Vagueness is what breeds the misunderstandings, and the surprise extra guests at the door. Address each invitation to the specific people invited, so guests see at a glance who is included. Put any adults-only note on your Event Hub or a small separate insert, worded gently rather than as a scold on the main card. Make the sensible exceptions clear — the entourage children and infants in arms are almost always welcome. And tell your close family directly and early, so they hear it from you, warmly, instead of reading it off a card. If a hard line feels too cold for your family, there are gentler options worth weighing: some couples welcome children to the church ceremony but keep the reception for adults; others arrange a small supervised kids' corner or a separate children's table so parents can relax and the little ones stay happy. These compromises cost a little more, but for some families they buy a great deal of goodwill.$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Track plus-ones, children, and final headcounts on one shared guest list — free with every Setnayan account.
+setnayan.com/signup$old$, $new$See how the guest list tracks plus-ones, replies and your final headcount.
+setnayan.com/features/guest-list$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'plus-ones-and-kids-at-weddings-philippines'
+   AND position($old$Track plus-ones, children, and final headcounts on one shared guest list — free with every Setnayan account.
 setnayan.com/signup$old$ IN body) > 0;
 
 -- ── how-to-choose-a-wedding-host-emcee ──
@@ -281,6 +407,42 @@ An enormous deposit you forfeit for any reason, fees that appear only in the fin
 
 Read the payment section twice. A non-refundable deposit is normal; an enormous one that you forfeit for any reason is not. Watch for fees that were never mentioned in conversation — overtime, travel, parking, extra-shooter charges — appearing only in the fine print. And be very cautious about paying the full amount far in advance, especially to a supplier you cannot verify, or in a way that leaves you no record at all.$old$ IN body) > 0;
 
+-- ── off-peak-weekday-wedding-pros-cons ──
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$The case for off-peak
+
+The appeal is immediate and very real. When demand drops, choice rises and prices ease — and the suppliers who are completely unbookable on a peak Saturday suddenly have the room, and the willingness, to talk. For couples watching the budget, the savings can be the difference between a wishlist and an actual booking, and the difference between settling and choosing the team you truly wanted. Here is what off-peak puts back within reach.$old$, $new$Why choose an off-peak or weekday wedding?
+
+For choice and budget: when demand drops, choice rises and prices ease. The appeal is immediate and very real — and the suppliers who are completely unbookable on a peak Saturday suddenly have the room, and the willingness, to talk. For couples watching the budget, the savings can be the difference between a wishlist and an actual booking, and the difference between settling and choosing the team you truly wanted. Here is what off-peak puts back within reach.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'off-peak-weekday-wedding-pros-cons'
+   AND position($old$The case for off-peak
+
+The appeal is immediate and very real. When demand drops, choice rises and prices ease — and the suppliers who are completely unbookable on a peak Saturday suddenly have the room, and the willingness, to talk. For couples watching the budget, the savings can be the difference between a wishlist and an actual booking, and the difference between settling and choosing the team you truly wanted. Here is what off-peak puts back within reach.$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$The case against — and how to soften it
+
+The cost of going off-peak is mostly borne by your guests rather than by you. A weekday means leave from work and school-night logistics for families; an off-season date may bring weather questions or travel through the rains. None of this is a dealbreaker, but all of it deserves a plan, and a little thoughtfulness goes a long way toward keeping attendance high.$old$, $new$What are the downsides of a weekday wedding?
+
+Your guests carry most of them, not you. A weekday means leave from work and school-night logistics for families; an off-season date may bring weather questions or travel through the rains. None of this is a dealbreaker, but all of it deserves a plan, and a little thoughtfulness goes a long way toward keeping attendance high.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'off-peak-weekday-wedding-pros-cons'
+   AND position($old$The case against — and how to soften it
+
+The cost of going off-peak is mostly borne by your guests rather than by you. A weekday means leave from work and school-night logistics for families; an off-season date may bring weather questions or travel through the rains. None of this is a dealbreaker, but all of it deserves a plan, and a little thoughtfulness goes a long way toward keeping attendance high.$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Who it suits best
+
+Off-peak rewards couples who value choice and budget over a marquee Saturday, who have a guest list flexible enough to travel midweek, and who are happy to plan a light weather contingency for an off-season date. If that sounds like the two of you, the savings and the calmer, less rushed experience can be very well worth a little extra coordination on the front end. A useful middle path is to keep the guests you most want at the centre of the decision: if your closest people are flexible and local, a weekday is easy, and if your dream entourage is scattered across the country or abroad, a long-weekend off-peak date can capture most of the savings while still making travel realistic for everyone you love. Either way, a weekday or off-season wedding is not a lesser wedding — it is the very same wedding on a smarter calendar. Weigh the guest trade-offs honestly, give generous notice, plan for the weather if you must, and you may well find that your dream suppliers were free all along.$old$, $new$Who should choose an off-peak wedding?
+
+Off-peak rewards couples who value choice and budget over a marquee Saturday, who have a guest list flexible enough to travel midweek, and who are happy to plan a light weather contingency for an off-season date. If that sounds like the two of you, the savings and the calmer, less rushed experience can be very well worth a little extra coordination on the front end.
+
+Is there a middle path?
+
+A long-weekend off-peak date often is. Keep the guests you most want at the centre of the decision: if your closest people are flexible and local, a weekday is easy, and if your dream entourage is scattered across the country or abroad, a long-weekend off-peak date can capture most of the savings while still making travel realistic for everyone you love. Either way, a weekday or off-season wedding is not a lesser wedding — it is the very same wedding on a smarter calendar. Weigh the guest trade-offs honestly, give generous notice, plan for the weather if you must, and you may well find that your dream suppliers were free all along.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'off-peak-weekday-wedding-pros-cons'
+   AND position($old$Who it suits best
+
+Off-peak rewards couples who value choice and budget over a marquee Saturday, who have a guest list flexible enough to travel midweek, and who are happy to plan a light weather contingency for an off-season date. If that sounds like the two of you, the savings and the calmer, less rushed experience can be very well worth a little extra coordination on the front end. A useful middle path is to keep the guests you most want at the centre of the decision: if your closest people are flexible and local, a weekday is easy, and if your dream entourage is scattered across the country or abroad, a long-weekend off-peak date can capture most of the savings while still making travel realistic for everyone you love. Either way, a weekday or off-season wedding is not a lesser wedding — it is the very same wedding on a smarter calendar. Weigh the guest trade-offs honestly, give generous notice, plan for the weather if you must, and you may well find that your dream suppliers were free all along.$old$ IN body) > 0;
+
 -- ── destination-wedding-philippines-guide ──
 UPDATE public.creator_chapters
    SET body = replace(body, $old$Choosing your destination
@@ -312,6 +474,44 @@ It moves money toward travel, lodging and resort packages. A destination wedding
    AND position($old$Budget realities
 
 A destination wedding shifts costs in ways a local one does not. You may save on certain things and spend more on others — supplier travel and lodging, guest logistics, and venue packages at resorts. Many island venues sell all-in packages; read what is and is not included very carefully, because the gaps (corkage, overtime, supplier rooms) are where budgets quietly blow out. Give guests plenty of notice so they can budget their own flights and rooms, and consider a smaller, more intimate guest list to keep everyone’s costs sane. For general supplier price ranges to anchor your planning, our cost guide is a useful starting point.$old$ IN body) > 0;
+
+-- ── bridal-car-and-motorcade-wedding ──
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$More than a ride$old$, $new$What is the bridal car really for?$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'bridal-car-and-motorcade-wedding'
+   AND position($old$More than a ride$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Planning the bridal car
+
+The romance of the bridal car rests on a few unglamorous but essential details — get these right and the rest takes care of itself.$old$, $new$What should you check before booking a bridal car?
+
+Reliability, decor, room for the gown, and air-conditioning. The romance of the bridal car rests on a few unglamorous but essential details — get these right and the rest takes care of itself.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'bridal-car-and-motorcade-wedding'
+   AND position($old$Planning the bridal car
+
+The romance of the bridal car rests on a few unglamorous but essential details — get these right and the rest takes care of itself.$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Planning the motorcade
+
+A convoy is wonderful, and very easy to underestimate. Map the route in advance, accounting for real traffic at your real time of day rather than the empty-road version in your head, and pad the timeline generously — a motorcade moves only as fast as its slowest car, and there is always a slowest car. Appoint a clear lead vehicle and a tail vehicle so no one gets separated or lost, share the route and a contact number with every driver beforehand, and consider whether your particular route or city needs any permits or coordination with local authorities. Customs vary by region, so check what is usual and what is allowed where you are marrying.
+
+Keeping the day on time
+
+The car and the convoy are exactly where wedding timelines quietly slip, so build the travel into your day-of schedule with honest buffers, not best-case ones, and brief your coordinator and photo-and-video team on the full route and any planned photo stops. And if a full motorcade feels like more than you want to manage, a single, beautifully prepared bridal car does the job with all the grace you need — the romance never required the whole convoy. Choose the version that fits your day, and leave room in the clock for both.$old$, $new$How do you plan a wedding motorcade?
+
+Map the route in advance and pad the timeline generously. A convoy is wonderful, and very easy to underestimate, so account for real traffic at your real time of day rather than the empty-road version in your head — a motorcade moves only as fast as its slowest car, and there is always a slowest car. Appoint a clear lead vehicle and a tail vehicle so no one gets separated or lost, share the route and a contact number with every driver beforehand, and consider whether your particular route or city needs any permits or coordination with local authorities. Customs vary by region, so check what is usual and what is allowed where you are marrying.
+
+How do you keep the car and convoy from running the day late?
+
+Build the travel into your day-of schedule with honest buffers, not best-case ones. The car and the convoy are exactly where wedding timelines quietly slip, so brief your coordinator and photo-and-video team on the full route and any planned photo stops. And if a full motorcade feels like more than you want to manage, a single, beautifully prepared bridal car does the job with all the grace you need — the romance never required the whole convoy. Choose the version that fits your day, and leave room in the clock for both.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'bridal-car-and-motorcade-wedding'
+   AND position($old$Planning the motorcade
+
+A convoy is wonderful, and very easy to underestimate. Map the route in advance, accounting for real traffic at your real time of day rather than the empty-road version in your head, and pad the timeline generously — a motorcade moves only as fast as its slowest car, and there is always a slowest car. Appoint a clear lead vehicle and a tail vehicle so no one gets separated or lost, share the route and a contact number with every driver beforehand, and consider whether your particular route or city needs any permits or coordination with local authorities. Customs vary by region, so check what is usual and what is allowed where you are marrying.
+
+Keeping the day on time
+
+The car and the convoy are exactly where wedding timelines quietly slip, so build the travel into your day-of schedule with honest buffers, not best-case ones, and brief your coordinator and photo-and-video team on the full route and any planned photo stops. And if a full motorcade feels like more than you want to manage, a single, beautifully prepared bridal car does the job with all the grace you need — the romance never required the whole convoy. Choose the version that fits your day, and leave room in the clock for both.$old$ IN body) > 0;
 
 -- ── wedding-contingency-fund-philippines ──
 UPDATE public.creator_chapters
@@ -352,6 +552,51 @@ The best-case ending
 The happiest outcome is that you barely touch it. If the day goes smoothly and the buffer survives, it does not vanish — it becomes the first deposit on your honeymoon, an early payment on your future home, or simply savings you start married life with. A contingency fund never wastes money. It either rescues your wedding or rewards your discipline. And if carving it out means trimming one guest or choosing a simpler styling, that is not the cautious option but the wise one — a couple with no cushion is the one most tempted to reach for a loan in the final stressful weeks, while a couple with a buffer simply handles whatever comes and moves on. Build the cushion in from the start, protect it, and walk toward your wedding day knowing that whatever surprises arrive, you have already made room for them. That calm, more than any single detail, is what a contingency fund is really buying you.
 
 Set your buffer aside and track it separately from day one — free with your Setnayan budget tracker.
+setnayan.com/signup$old$ IN body) > 0;
+
+-- ── wedding-entourage-roles-and-gifts ──
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Know what each role actually gives
+
+A fitting thank-you starts with truly appreciating what each person contributes — in time, in effort, and very often in their own money. The closer their role, the more they have usually given.$old$, $new$What does each member of the entourage give?
+
+Time, effort, and very often their own money — and the closer their role, the more they have usually given. A fitting thank-you starts with truly appreciating what each person contributes.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'wedding-entourage-roles-and-gifts'
+   AND position($old$Know what each role actually gives
+
+A fitting thank-you starts with truly appreciating what each person contributes — in time, in effort, and very often in their own money. The closer their role, the more they have usually given.$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Gifts that actually land
+
+The best entourage gifts are personal and useful, not expensive. The thought is what gets remembered, long after the price is forgotten — and a modest, well-chosen gift beats a costly generic one every time. A few directions that consistently delight without straining the budget:$old$, $new$What are good thank-you gifts for the entourage?
+
+Personal and useful ones, not expensive ones. The thought is what gets remembered, long after the price is forgotten — and a modest, well-chosen gift beats a costly generic one every time. A few directions that consistently delight without straining the budget:$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'wedding-entourage-roles-and-gifts'
+   AND position($old$Gifts that actually land
+
+The best entourage gifts are personal and useful, not expensive. The thought is what gets remembered, long after the price is forgotten — and a modest, well-chosen gift beats a costly generic one every time. A few directions that consistently delight without straining the budget:$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$The gift that costs nothing — and a note on fairness
+
+Some of the most treasured thank-yous are not bought at all. A handwritten note telling each person exactly what their presence meant to you is something people keep for years and quietly reread on hard days. A warm, specific shout-out during the reception program, naming the entourage and what each of them did, costs nothing and lands far deeper than any token — it tells the whole room these people mattered. And following up afterward, actually sending them the photos they appear in rather than letting the request languish, is a simple kindness that many couples forget in the post-wedding blur. One final note of fairness is worth sitting with. If you asked your entourage to shoulder a real expense — matching gowns, professional hair and makeup, travel to a far venue — let that shape your thank-you, and weigh whether the kinder move is to ease that burden yourself rather than add a gift on top of it. The gift should always feel like genuine appreciation, never an awkward attempt to settle accounts. They said yes because they love you; a thoughtful thank-you simply tells them you saw, and valued, exactly what that yes cost.
+
+Keep your entourage, their roles, and your thank-you list organised in one place — free with your Setnayan workspace.
+setnayan.com/signup$old$, $new$What thank-you costs nothing?
+
+A handwritten note telling each person exactly what their presence meant to you — some of the most treasured thank-yous are not bought at all. A note like that is something people keep for years and quietly reread on hard days. A warm, specific shout-out during the reception program, naming the entourage and what each of them did, costs nothing and lands far deeper than any token — it tells the whole room these people mattered. And following up afterward, actually sending them the photos they appear in rather than letting the request languish, is a simple kindness that many couples forget in the post-wedding blur.
+
+Should the thank-you reflect what they spent?
+
+Yes, when they spent real money for you. If you asked your entourage to shoulder a real expense — matching gowns, professional hair and makeup, travel to a far venue — let that shape your thank-you, and weigh whether the kinder move is to ease that burden yourself rather than add a gift on top of it. The gift should always feel like genuine appreciation, never an awkward attempt to settle accounts. They said yes because they love you; a thoughtful thank-you simply tells them you saw, and valued, exactly what that yes cost.
+
+See how your guest list gives each member of the entourage their role, beside their name.
+setnayan.com/features/guest-list$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'wedding-entourage-roles-and-gifts'
+   AND position($old$The gift that costs nothing — and a note on fairness
+
+Some of the most treasured thank-yous are not bought at all. A handwritten note telling each person exactly what their presence meant to you is something people keep for years and quietly reread on hard days. A warm, specific shout-out during the reception program, naming the entourage and what each of them did, costs nothing and lands far deeper than any token — it tells the whole room these people mattered. And following up afterward, actually sending them the photos they appear in rather than letting the request languish, is a simple kindness that many couples forget in the post-wedding blur. One final note of fairness is worth sitting with. If you asked your entourage to shoulder a real expense — matching gowns, professional hair and makeup, travel to a far venue — let that shape your thank-you, and weigh whether the kinder move is to ease that burden yourself rather than add a gift on top of it. The gift should always feel like genuine appreciation, never an awkward attempt to settle accounts. They said yes because they love you; a thoughtful thank-you simply tells them you saw, and valued, exactly what that yes cost.
+
+Keep your entourage, their roles, and your thank-you list organised in one place — free with your Setnayan workspace.
 setnayan.com/signup$old$ IN body) > 0;
 
 -- ── wedding-coordinator-on-the-day-vs-full ──
@@ -473,6 +718,47 @@ setnayan.com/features/event-hub$new$), updated_at = now()
    AND position($old$Create your free Event Hub and turn on RSVPs.
 setnayan.com/signup$old$ IN body) > 0;
 
+-- ── new-year-wedding-planning-kickoff ──
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Begin with a single page, not a hundred tabs
+
+The most common New Year mistake is opening twenty browser tabs and saving fifty inspiration photos before deciding a single real thing. It feels productive and it is not. Start instead with one page that holds just three things: your rough guest count, your budget range, and your target season. Everything else — every venue, every supplier, every Pinterest board — hangs off those three answers, so settle them first.$old$, $new$What should you decide first?
+
+Three things: your rough guest count, your budget range, and your target season. The most common New Year mistake is opening twenty browser tabs and saving fifty inspiration photos before deciding a single real thing. It feels productive and it is not. Start instead with one page that holds just those three answers. Everything else — every venue, every supplier, every Pinterest board — hangs off those three answers, so settle them first.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'new-year-wedding-planning-kickoff'
+   AND position($old$Begin with a single page, not a hundred tabs
+
+The most common New Year mistake is opening twenty browser tabs and saving fifty inspiration photos before deciding a single real thing. It feels productive and it is not. Start instead with one page that holds just three things: your rough guest count, your budget range, and your target season. Everything else — every venue, every supplier, every Pinterest board — hangs off those three answers, so settle them first.$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Sequence the first bookings
+
+With the new year comes a fresh surge of competition for the best dates, so the order you book in genuinely matters as much as the choices themselves. Lock the things that run out first, then layer the rest on top once your anchors are firmly set. Trying to choose flowers before you have a venue is how couples end up overwhelmed and out of order, redoing decisions because an earlier one finally landed. A clear sequence spares you all of that doubling back, and it keeps your budget honest: when the big commitments come first, you always know how much room is left for everything that follows.$old$, $new$What should you book first?
+
+The things that run out first: your date and venues, then the caterer and the photo-and-video team. With the new year comes a fresh surge of competition for the best dates, so the order you book in genuinely matters as much as the choices themselves. Layer the rest on top once your anchors are firmly set. Trying to choose flowers before you have a venue is how couples end up overwhelmed and out of order, redoing decisions because an earlier one finally landed. A clear sequence spares you all of that doubling back, and it keeps your budget honest: when the big commitments come first, you always know how much room is left for everything that follows.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'new-year-wedding-planning-kickoff'
+   AND position($old$Sequence the first bookings
+
+With the new year comes a fresh surge of competition for the best dates, so the order you book in genuinely matters as much as the choices themselves. Lock the things that run out first, then layer the rest on top once your anchors are firmly set. Trying to choose flowers before you have a venue is how couples end up overwhelmed and out of order, redoing decisions because an earlier one finally landed. A clear sequence spares you all of that doubling back, and it keeps your budget honest: when the big commitments come first, you always know how much room is left for everything that follows.$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Let the checklist carry the dates
+
+Once your wedding date is set, the entire Philippine legal timeline and every supplier deadline can be worked out backward from it — the marriage-licence window, the church requirements, the final headcount, all of it. A checklist that re-dates itself around your wedding does that arithmetic for you automatically. And if you ever shift the date, which happens more often than couples expect, the whole countdown moves with it in one step instead of leaving you to redo every calculation by hand. If you like the feel of paper alongside your digital plan, keep both — there is a real satisfaction in pinning a countdown to the fridge and physically crossing tasks off, and nothing says your first week has to be screens-only. Use the New Year energy to start, not to sprint: one clear page, the right first bookings in the right order, and a checklist that keeps your dates honest is how a genuinely calm year of planning begins.
+
+Let a free, self-updating checklist carry every date.
+setnayan.com/signup$old$, $new$How do you keep track of every deadline?
+
+Work them backward from your wedding date. Once it is set, the entire Philippine legal timeline and every supplier deadline can be worked out from it — the marriage-licence window, the church requirements, the final headcount, all of it. A checklist that re-dates itself around your wedding does that arithmetic for you automatically. And if you ever shift the date, which happens more often than couples expect, the whole countdown moves with it in one step instead of leaving you to redo every calculation by hand. If you like the feel of paper alongside your digital plan, keep both — there is a real satisfaction in pinning a countdown to the fridge and physically crossing tasks off, and nothing says your first week has to be screens-only. Use the New Year energy to start, not to sprint: one clear page, the right first bookings in the right order, and a checklist that keeps your dates honest is how a genuinely calm year of planning begins.
+
+Read what to do in your first twelve months, step by step.
+setnayan.com/articles/what-to-do-12-months-before-your-philippine-wedding$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'new-year-wedding-planning-kickoff'
+   AND position($old$Let the checklist carry the dates
+
+Once your wedding date is set, the entire Philippine legal timeline and every supplier deadline can be worked out backward from it — the marriage-licence window, the church requirements, the final headcount, all of it. A checklist that re-dates itself around your wedding does that arithmetic for you automatically. And if you ever shift the date, which happens more often than couples expect, the whole countdown moves with it in one step instead of leaving you to redo every calculation by hand. If you like the feel of paper alongside your digital plan, keep both — there is a real satisfaction in pinning a countdown to the fridge and physically crossing tasks off, and nothing says your first week has to be screens-only. Use the New Year energy to start, not to sprint: one clear page, the right first bookings in the right order, and a checklist that keeps your dates honest is how a genuinely calm year of planning begins.
+
+Let a free, self-updating checklist carry every date.
+setnayan.com/signup$old$ IN body) > 0;
+
 -- ── mixed-faith-wedding-philippines ──
 UPDATE public.creator_chapters
    SET body = replace(body, $old$Start with the conversations, not the venue
@@ -504,6 +790,53 @@ setnayan.com/signup$old$, $new$See how one Event Hub link keeps both families on
 setnayan.com/features/event-hub$new$), updated_at = now()
  WHERE is_journal IS TRUE AND slug = 'mixed-faith-wedding-philippines'
    AND position($old$Bring both families’ traditions into one clear, shared plan.
+setnayan.com/signup$old$ IN body) > 0;
+
+-- ── filipino-wedding-gift-etiquette-cash ──
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Why cash is welcome
+
+A Filipino wedding is also the start of a household, and many couples are genuinely helped by money toward the honeymoon, the first home, or even the wedding's own remaining costs. Cash lets the couple direct the help exactly where they need it most, with no risk of a duplicate appliance or a vase that never gets used. It is given discreetly — usually in an envelope, often handed to a designated family member or dropped into a gift box near the entrance — and it is no less heartfelt than a wrapped present chosen with care. The money dance, where guests pin bills to the dancing couple, is simply this same generous instinct turned into a joyful ritual.$old$, $new$Is cash a good wedding gift in the Philippines?
+
+Yes. A Filipino wedding is also the start of a household, and many couples are genuinely helped by money toward the honeymoon, the first home, or even the wedding's own remaining costs. Cash lets the couple direct the help exactly where they need it most, with no risk of a duplicate appliance or a vase that never gets used. It is given discreetly — usually in an envelope, often handed to a designated family member or dropped into a gift box near the entrance — and it is no less heartfelt than a wrapped present chosen with care. The money dance, where guests pin bills to the dancing couple, is simply this same generous instinct turned into a joyful ritual.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'filipino-wedding-gift-etiquette-cash'
+   AND position($old$Why cash is welcome
+
+A Filipino wedding is also the start of a household, and many couples are genuinely helped by money toward the honeymoon, the first home, or even the wedding's own remaining costs. Cash lets the couple direct the help exactly where they need it most, with no risk of a duplicate appliance or a vase that never gets used. It is given discreetly — usually in an envelope, often handed to a designated family member or dropped into a gift box near the entrance — and it is no less heartfelt than a wrapped present chosen with care. The money dance, where guests pin bills to the dancing couple, is simply this same generous instinct turned into a joyful ritual.$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$A word on the word "abuloy"
+
+You may hear the term abuloy used loosely for any monetary contribution, but it is worth a careful note. Strictly, abuloy most often refers to a donation given to help with funeral expenses, so many families instinctively avoid it for a happy occasion like a wedding. For a wedding, "cash gift," "monetary gift," or simply a gift envelope is the safer and warmer phrasing. When in doubt, follow the couple's own wording on the invitation or Event Hub — if they have asked for help toward their honeymoon, use the words they used.
+
+How much to give$old$, $new$Should you call a wedding gift "abuloy"?
+
+Better not. You may hear the term abuloy used loosely for any monetary contribution, but it is worth a careful note. Strictly, abuloy most often refers to a donation given to help with funeral expenses, so many families instinctively avoid it for a happy occasion like a wedding. For a wedding, "cash gift," "monetary gift," or simply a gift envelope is the safer and warmer phrasing. When in doubt, follow the couple's own wording on the invitation or Event Hub — if they have asked for help toward their honeymoon, use the words they used.
+
+How much should you give?$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'filipino-wedding-gift-etiquette-cash'
+   AND position($old$A word on the word "abuloy"
+
+You may hear the term abuloy used loosely for any monetary contribution, but it is worth a careful note. Strictly, abuloy most often refers to a donation given to help with funeral expenses, so many families instinctively avoid it for a happy occasion like a wedding. For a wedding, "cash gift," "monetary gift," or simply a gift envelope is the safer and warmer phrasing. When in doubt, follow the couple's own wording on the invitation or Event Hub — if they have asked for help toward their honeymoon, use the words they used.
+
+How much to give$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$For couples receiving
+
+Make it easy and gracious for your guests. A simple, well-placed gift box or a discreet, kindly worded line on your Event Hub saves everyone the guessing and the last-minute scramble. Assign a trusted, level-headed person to safekeep envelopes during the reception, so nothing is lost in the happy chaos of the night. And whatever comes in, thank every guest personally afterward — a short, specific note matters far more than the amount, and it is the part guests actually remember. Generosity given well deserves gratitude given well in return.
+
+A free Setnayan Event Hub lets you share gift details gracefully and collect RSVPs in one place.
+setnayan.com/signup$old$, $new$How should couples receive cash gifts?
+
+Make it easy and gracious for your guests. A simple, well-placed gift box or a discreet, kindly worded line on your Event Hub saves everyone the guessing and the last-minute scramble. Assign a trusted, level-headed person to safekeep envelopes during the reception, so nothing is lost in the happy chaos of the night. On Setnayan, E-Gifts shows guests your own GCash, Maya, bank, or PayPal details from your Event Hub, so a gift can go straight to you; Setnayan never holds the money. And whatever comes in, thank every guest personally afterward — a short, specific note matters far more than the amount, and it is the part guests actually remember. Generosity given well deserves gratitude given well in return.
+
+See how E-Gifts lets guests send a gift straight to your own account from your Event Hub.
+setnayan.com/features/e-gifts$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'filipino-wedding-gift-etiquette-cash'
+   AND position($old$For couples receiving
+
+Make it easy and gracious for your guests. A simple, well-placed gift box or a discreet, kindly worded line on your Event Hub saves everyone the guessing and the last-minute scramble. Assign a trusted, level-headed person to safekeep envelopes during the reception, so nothing is lost in the happy chaos of the night. And whatever comes in, thank every guest personally afterward — a short, specific note matters far more than the amount, and it is the part guests actually remember. Generosity given well deserves gratitude given well in return.
+
+A free Setnayan Event Hub lets you share gift details gracefully and collect RSVPs in one place.
 setnayan.com/signup$old$ IN body) > 0;
 
 -- ── intimate-wedding-vs-big-wedding-cost ──
@@ -560,6 +893,42 @@ The cleanest way to settle the debate is to price both. Build a quick budget at 
 
 Model both guest counts in one free budget and compare the totals side by side.
 setnayan.com/signup$old$ IN body) > 0;
+
+-- ── how-to-ask-someone-to-be-ninong-ninang ──
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$What the role really means
+
+Before you ask anyone, it helps to be clear in your own mind about what you are actually asking of them. Principal sponsors serve as the official witnesses to your marriage and, in the deeper Filipino sense, as mentors and second parents to the couple for years to come. Traditionally they are respected married couples — godparents, mentors, or close family friends whose own marriage and character you sincerely admire. The honour lies in being chosen as a guide for your life together, which is precisely why a heartfelt, personal ask matters so much more than a quick, offhand one. Understanding the weight of the role is the first step to choosing the right people for it.$old$, $new$What does a ninong or ninang actually do?
+
+Principal sponsors serve as the official witnesses to your marriage and, in the deeper Filipino sense, as mentors and second parents to the couple for years to come. Before you ask anyone, it helps to be clear in your own mind about what you are actually asking of them. Traditionally they are respected married couples — godparents, mentors, or close family friends whose own marriage and character you sincerely admire. The honour lies in being chosen as a guide for your life together, which is precisely why a heartfelt, personal ask matters so much more than a quick, offhand one. Understanding the weight of the role is the first step to choosing the right people for it.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'how-to-ask-someone-to-be-ninong-ninang'
+   AND position($old$What the role really means
+
+Before you ask anyone, it helps to be clear in your own mind about what you are actually asking of them. Principal sponsors serve as the official witnesses to your marriage and, in the deeper Filipino sense, as mentors and second parents to the couple for years to come. Traditionally they are respected married couples — godparents, mentors, or close family friends whose own marriage and character you sincerely admire. The honour lies in being chosen as a guide for your life together, which is precisely why a heartfelt, personal ask matters so much more than a quick, offhand one. Understanding the weight of the role is the first step to choosing the right people for it.$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Choose for the relationship, not the optics
+
+There can be real pressure — from family, from custom, from your own ambition — to choose ninong and ninang for status: a boss, a politician, a wealthy relative who might give a generous gift. Sometimes family politics genuinely does call for a name or two. But the most meaningful sponsors are almost always the people who actually know you and will still be present in your life twenty years from now. A few honest considerations help you choose with both your heart and your head:$old$, $new$Who should you choose as principal sponsors?
+
+Choose for the relationship, not the optics. There can be real pressure — from family, from custom, from your own ambition — to choose ninong and ninang for status: a boss, a politician, a wealthy relative who might give a generous gift. Sometimes family politics genuinely does call for a name or two. But the most meaningful sponsors are almost always the people who actually know you and will still be present in your life twenty years from now. A few honest considerations help you choose with both your heart and your head:$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'how-to-ask-someone-to-be-ninong-ninang'
+   AND position($old$Choose for the relationship, not the optics
+
+There can be real pressure — from family, from custom, from your own ambition — to choose ninong and ninang for status: a boss, a politician, a wealthy relative who might give a generous gift. Sometimes family politics genuinely does call for a name or two. But the most meaningful sponsors are almost always the people who actually know you and will still be present in your life twenty years from now. A few honest considerations help you choose with both your heart and your head:$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$How and when to make the ask
+
+The how matters every bit as much as the who. A principal sponsor invitation should never feel like an afterthought tacked onto a group chat. Ask in person wherever you can, or with a warm, unhurried call if distance makes that impossible. Tell them plainly why you chose them — what you admire in them, what their place in your life has meant. Many couples follow up with a small, thoughtful invitation card or token the sponsor can keep, a gesture that says this was considered, not casual. Ask early, too: sponsors are often the busiest people on your entire list, so reach out many months ahead so they can truly commit and arrange their schedules. And hold the ask lightly — someone may decline for reasons that have nothing to do with you, from health to travel to a clash of dates. Receive a no with the same grace you offered the invitation, because the relationship was always the point; the role is only one expression of it.$old$, $new$How should you ask someone to be your ninong or ninang?
+
+In person wherever you can, or with a warm, unhurried call if distance makes that impossible. The how matters every bit as much as the who: a principal sponsor invitation should never feel like an afterthought tacked onto a group chat. Tell them plainly why you chose them — what you admire in them, what their place in your life has meant. Many couples follow up with a small, thoughtful invitation card or token the sponsor can keep, a gesture that says this was considered, not casual.
+
+When should you ask, and what if they say no?
+
+Ask many months ahead: sponsors are often the busiest people on your entire list, so reach out early enough that they can truly commit and arrange their schedules. And hold the ask lightly — someone may decline for reasons that have nothing to do with you, from health to travel to a clash of dates. Receive a no with the same grace you offered the invitation, because the relationship was always the point; the role is only one expression of it.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'how-to-ask-someone-to-be-ninong-ninang'
+   AND position($old$How and when to make the ask
+
+The how matters every bit as much as the who. A principal sponsor invitation should never feel like an afterthought tacked onto a group chat. Ask in person wherever you can, or with a warm, unhurried call if distance makes that impossible. Tell them plainly why you chose them — what you admire in them, what their place in your life has meant. Many couples follow up with a small, thoughtful invitation card or token the sponsor can keep, a gesture that says this was considered, not casual. Ask early, too: sponsors are often the busiest people on your entire list, so reach out many months ahead so they can truly commit and arrange their schedules. And hold the ask lightly — someone may decline for reasons that have nothing to do with you, from health to travel to a clash of dates. Receive a no with the same grace you offered the invitation, because the relationship was always the point; the role is only one expression of it.$old$ IN body) > 0;
 
 -- ── wedding-lights-and-sounds-guide ──
 UPDATE public.creator_chapters
@@ -643,7 +1012,7 @@ Planning on Setnayan is free: the checklist, guest list, budget and seating, plu
 
 Why we built it this way$old$, $new$What do you pay Setnayan?
 
-Nothing for planning: the checklist, guest list, budget and seating on Setnayan are free, plus a free Event Hub with online RSVP. Paid plans (Event Plus, Event Pro and Event Ultra) add optional extras for the day. You choose one only if you want what it adds, and their prices are on setnayan.com/pricing.
+Nothing for planning: the checklist, guest list, budget and seating on Setnayan are free, plus a free Event Hub with online RSVP. Paid plans (Event Plus, Event Pro and Event Ultra) add optional extras for the day. You choose one only if you want what it adds.
 
 Why does Setnayan work this way?$new$), updated_at = now()
  WHERE is_journal IS TRUE AND slug = 'what-zero-commission-means-for-couples'
@@ -652,6 +1021,47 @@ Why does Setnayan work this way?$new$), updated_at = now()
 Planning on Setnayan is free: the checklist, guest list, budget and seating, plus a free Event Hub with online RSVP. Paid plans (Event Plus, Event Pro and Event Ultra) add optional extras for the day. You choose one only if you want what it adds.
 
 Why we built it this way$old$ IN body) > 0;
+
+-- ── engaged-over-christmas-first-steps ──
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$First, celebrate and settle the two big numbers
+
+Before any spreadsheet or supplier search, simply savour it. Share the news with both families in the way that suits your culture — a visit, a call, a gathering over the holidays. In many Filipino families this is also where the real conversation about a wedding genuinely begins, so let the people who matter most share the moment first. Then, when you are ready, settle two figures: roughly how many guests, and roughly how much you can comfortably spend. Neither needs to be exact yet. A sensible range for each is more than enough to keep you from falling for a venue you cannot fill or a budget you cannot sustain, and almost everything downstream flows from those two numbers.$old$, $new$What should you do first after getting engaged?
+
+Celebrate with both families, then settle two rough numbers: your guest count and your budget. Before any spreadsheet or supplier search, simply savour it. Share the news with both families in the way that suits your culture — a visit, a call, a gathering over the holidays. In many Filipino families this is also where the real conversation about a wedding genuinely begins, so let the people who matter most share the moment first. Then, when you are ready, settle those two figures: roughly how many guests, and roughly how much you can comfortably spend. Neither needs to be exact yet. A sensible range for each is more than enough to keep you from falling for a venue you cannot fill or a budget you cannot sustain, and almost everything downstream flows from those two numbers.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'engaged-over-christmas-first-steps'
+   AND position($old$First, celebrate and settle the two big numbers
+
+Before any spreadsheet or supplier search, simply savour it. Share the news with both families in the way that suits your culture — a visit, a call, a gathering over the holidays. In many Filipino families this is also where the real conversation about a wedding genuinely begins, so let the people who matter most share the moment first. Then, when you are ready, settle two figures: roughly how many guests, and roughly how much you can comfortably spend. Neither needs to be exact yet. A sensible range for each is more than enough to keep you from falling for a venue you cannot fill or a budget you cannot sustain, and almost everything downstream flows from those two numbers.$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Next, pick a season and start a working list
+
+Decide which broad part of the year you are aiming for — the cool, dry peak season or the quieter, value-friendly rainy months — before you fix an exact day. The season you choose shapes your weather plan, your budget, and how early you must move to secure the suppliers you want, and it quietly turns a hundred possible dates into a manageable handful you can actually reason about. With a season in mind, start a simple, ordered list. Capturing the tasks, the budget, and the guest list in one place from the very start is what keeps anything important from hiding in a group chat, a notes app, or a half-remembered conversation, and it means the two of you are always looking at the same plan rather than two slightly different ones.$old$, $new$Do you need an exact date yet?
+
+No — pick a season first. Decide which broad part of the year you are aiming for — the cool, dry peak season or the quieter, value-friendly rainy months — before you fix an exact day. The season you choose shapes your weather plan, your budget, and how early you must move to secure the suppliers you want, and it quietly turns a hundred possible dates into a manageable handful you can actually reason about. With a season in mind, start a simple, ordered list. Capturing the tasks, the budget, and the guest list in one place from the very start is what keeps anything important from hiding in a group chat, a notes app, or a half-remembered conversation, and it means the two of you are always looking at the same plan rather than two slightly different ones.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'engaged-over-christmas-first-steps'
+   AND position($old$Next, pick a season and start a working list
+
+Decide which broad part of the year you are aiming for — the cool, dry peak season or the quieter, value-friendly rainy months — before you fix an exact day. The season you choose shapes your weather plan, your budget, and how early you must move to secure the suppliers you want, and it quietly turns a hundred possible dates into a manageable handful you can actually reason about. With a season in mind, start a simple, ordered list. Capturing the tasks, the budget, and the guest list in one place from the very start is what keeps anything important from hiding in a group chat, a notes app, or a half-remembered conversation, and it means the two of you are always looking at the same plan rather than two slightly different ones.$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Finally, shortlist before the crowd does
+
+You are not booking yet — you are simply looking. Browse venues and the single-event-a-day suppliers now, while you can still see who is actually free, so that when you are ready to commit in a week or two, you already know your top choices by name. The couples who shortlist early in January are the ones still choosing calmly in February, rather than settling for whatever remains. None of these moves is urgent on its own, yet all of them are quietly powerful when taken early. Make them while the engagement glow is still bright, and you will begin the new year a comfortable step ahead of the crowd instead of forever catching up to it.
+
+Start a free planning workspace and keep your checklist, guest list, and budget in one place from day one.
+setnayan.com/signup$old$, $new$Should you book suppliers right away?
+
+Not yet: shortlist them before the crowd does. You are not booking yet — you are simply looking. Browse venues and the single-event-a-day suppliers now, while you can still see who is actually free, so that when you are ready to commit in a week or two, you already know your top choices by name. The couples who shortlist early in January are the ones still choosing calmly in February, rather than settling for whatever remains. None of these moves is urgent on its own, yet all of them are quietly powerful when taken early. Make them while the engagement glow is still bright, and you will begin the new year a comfortable step ahead of the crowd instead of forever catching up to it.
+
+See the planning tools for your guest list, budget, and day, all in one place.
+setnayan.com/features$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'engaged-over-christmas-first-steps'
+   AND position($old$Finally, shortlist before the crowd does
+
+You are not booking yet — you are simply looking. Browse venues and the single-event-a-day suppliers now, while you can still see who is actually free, so that when you are ready to commit in a week or two, you already know your top choices by name. The couples who shortlist early in January are the ones still choosing calmly in February, rather than settling for whatever remains. None of these moves is urgent on its own, yet all of them are quietly powerful when taken early. Make them while the engagement glow is still bright, and you will begin the new year a comfortable step ahead of the crowd instead of forever catching up to it.
+
+Start a free planning workspace and keep your checklist, guest list, and budget in one place from day one.
+setnayan.com/signup$old$ IN body) > 0;
 
 -- ── aglipayan-wedding-overview ──
 UPDATE public.creator_chapters
@@ -686,6 +1096,38 @@ As with any church wedding, the parish sets its own requirements — documents, 
 The shared Filipino layer
 
 Around the ceremony, the planning mirrors any Filipino wedding: the entourage and sponsors, the reception, the caterer and the photographer. The civil requirement — the marriage licence — applies to every marriage in the country and should be handled early, because the legal timeline does not bend regardless of which church marries you. If the sacramental symbols are new to you, our explainer on Filipino wedding traditions unpacks the veil, the cord and the thirteen coins so guests and couple alike understand what each one means.$old$ IN body) > 0;
+
+-- ── filipino-wedding-superstitions-pamahiin ──
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Where pamahiin come from
+
+Pamahiin are folk beliefs, handed down through families rather than written in any official rulebook, and they vary widely from province to province and household to household — what is iron law in one town is unheard of in the next. Most are not really about fate so much as care. They are an older generation's way of wishing the couple a smooth, abundant, conflict-free life, dressed up as a warning so the wish has teeth. Read them that way and even the sternest ones soften into something that sounds a lot like love. Behind "do not do that" is almost always "I want nothing bad to touch you."$old$, $new$Where do Filipino wedding superstitions come from?
+
+From families, not from any rulebook: pamahiin are folk beliefs handed down through the generations, and they vary widely from province to province and household to household — what is iron law in one town is unheard of in the next. Most are not really about fate so much as care. They are an older generation's way of wishing the couple a smooth, abundant, conflict-free life, dressed up as a warning so the wish has teeth. Read them that way and even the sternest ones soften into something that sounds a lot like love. Behind "do not do that" is almost always "I want nothing bad to touch you."$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'filipino-wedding-superstitions-pamahiin'
+   AND position($old$Where pamahiin come from
+
+Pamahiin are folk beliefs, handed down through families rather than written in any official rulebook, and they vary widely from province to province and household to household — what is iron law in one town is unheard of in the next. Most are not really about fate so much as care. They are an older generation's way of wishing the couple a smooth, abundant, conflict-free life, dressed up as a warning so the wish has teeth. Read them that way and even the sternest ones soften into something that sounds a lot like love. Behind "do not do that" is almost always "I want nothing bad to touch you."$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Some you may hear$old$, $new$What are the common Filipino wedding superstitions?$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'filipino-wedding-superstitions-pamahiin'
+   AND position($old$Some you may hear$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$How to hold them lightly
+
+You do not have to choose between "believe everything" and "believe nothing." Many couples honour the pamahiin that matter to their elders — it costs little to space out a sibling's wedding or to keep the finished gown for the day itself — and quietly let the rest go. If a relative raises one that genuinely conflicts with your plans, treat it as care rather than command. A warm "we hear you, and here is what we have decided to do" usually keeps the peace far better than a debate about whether it is true. The beliefs vary by family and region, so when in doubt, ask the elder who raised it what it means to them; you will often learn a small family story you would have missed otherwise.
+
+The point underneath$old$, $new$Do you have to follow the pamahiin?
+
+No, and you do not have to choose between "believe everything" and "believe nothing." Many couples honour the pamahiin that matter to their elders — it costs little to space out a sibling's wedding or to keep the finished gown for the day itself — and quietly let the rest go. If a relative raises one that genuinely conflicts with your plans, treat it as care rather than command. A warm "we hear you, and here is what we have decided to do" usually keeps the peace far better than a debate about whether it is true. The beliefs vary by family and region, so when in doubt, ask the elder who raised it what it means to them; you will often learn a small family story you would have missed otherwise.
+
+What do the pamahiin really mean?$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'filipino-wedding-superstitions-pamahiin'
+   AND position($old$How to hold them lightly
+
+You do not have to choose between "believe everything" and "believe nothing." Many couples honour the pamahiin that matter to their elders — it costs little to space out a sibling's wedding or to keep the finished gown for the day itself — and quietly let the rest go. If a relative raises one that genuinely conflicts with your plans, treat it as care rather than command. A warm "we hear you, and here is what we have decided to do" usually keeps the peace far better than a debate about whether it is true. The beliefs vary by family and region, so when in doubt, ask the elder who raised it what it means to them; you will often learn a small family story you would have missed otherwise.
+
+The point underneath$old$ IN body) > 0;
 
 -- ── hidden-wedding-costs-couples-forget ──
 UPDATE public.creator_chapters
@@ -859,17 +1301,50 @@ UPDATE public.creator_chapters
 
 Free is only sustainable if it is honest, so here is the plain version. Planning on Setnayan is free: the checklist, guest list, budget and seating. It costs us very little to run for each couple, and we would rather earn your trust early than charge you for the basics. Paid plans (Event Plus, Event Pro and Event Ultra) add optional extras for the day — the kind of premium touches that go beyond plain planning. There is no trial timer counting down and no card you must enter just to begin.$old$, $new$Is there a catch?
 
-No. Free is only sustainable if it is honest, so here is the plain version. Planning on Setnayan is free: the checklist, guest list, budget and seating. It costs us very little to run for each couple, and we would rather earn your trust early than charge you for the basics. Paid plans (Event Plus, Event Pro and Event Ultra) add optional extras for the day — the kind of premium touches that go beyond plain planning. Their prices are on setnayan.com/pricing. There is no trial timer counting down and no card you must enter just to begin.$new$), updated_at = now()
+No. Free is only sustainable if it is honest, so here is the plain version. Planning on Setnayan is free: the checklist, guest list, budget and seating. It costs us very little to run for each couple, and we would rather earn your trust early than charge you for the basics. Paid plans (Event Plus, Event Pro and Event Ultra) add optional extras for the day — the kind of premium touches that go beyond plain planning. There is no trial timer counting down and no card you must enter just to begin.$new$), updated_at = now()
  WHERE is_journal IS TRUE AND slug = 'why-wedding-planning-should-be-free'
    AND position($old$Why we can do it this way
 
 Free is only sustainable if it is honest, so here is the plain version. Planning on Setnayan is free: the checklist, guest list, budget and seating. It costs us very little to run for each couple, and we would rather earn your trust early than charge you for the basics. Paid plans (Event Plus, Event Pro and Event Ultra) add optional extras for the day — the kind of premium touches that go beyond plain planning. There is no trial timer counting down and no card you must enter just to begin.$old$ IN body) > 0;
 UPDATE public.creator_chapters
    SET body = replace(body, $old$Set up your free planning workspace and start your checklist today.
-setnayan.com/signup$old$, $new$See what free planning includes, and what Event Plus, Event Pro and Event Ultra add.
-setnayan.com/pricing$new$), updated_at = now()
+setnayan.com/signup$old$, $new$See the planning tools: the checklist, guest list, budget and seating.
+setnayan.com/features$new$), updated_at = now()
  WHERE is_journal IS TRUE AND slug = 'why-wedding-planning-should-be-free'
    AND position($old$Set up your free planning workspace and start your checklist today.
+setnayan.com/signup$old$ IN body) > 0;
+
+-- ── holiday-proposal-ideas-philippines ──
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Make the family part of the moment
+
+In Filipino culture, a proposal is rarely just about two people — it is the opening of a story between two families. The holidays put everyone in one room, which is a real gift if you want your loved ones woven into the moment rather than hearing about it secondhand. Done thoughtfully, a family proposal becomes a memory the whole clan shares.$old$, $new$How do you propose with the whole family there?
+
+Let the holidays do the gathering. In Filipino culture, a proposal is rarely just about two people — it is the opening of a story between two families. The holidays put everyone in one room, which is a real gift if you want your loved ones woven into the moment rather than hearing about it secondhand. Done thoughtfully, a family proposal becomes a memory the whole clan shares.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'holiday-proposal-ideas-philippines'
+   AND position($old$Make the family part of the moment
+
+In Filipino culture, a proposal is rarely just about two people — it is the opening of a story between two families. The holidays put everyone in one room, which is a real gift if you want your loved ones woven into the moment rather than hearing about it secondhand. Done thoughtfully, a family proposal becomes a memory the whole clan shares.$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Quieter, more intimate ideas$old$, $new$What are quieter holiday proposal ideas?$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'holiday-proposal-ideas-philippines'
+   AND position($old$Quieter, more intimate ideas$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$A gentle word on timing
+
+Propose at the holidays and you join a very happy crowd: the New Year reliably brings a wave of newly engaged couples all reaching for the same dates and suppliers at once. There is absolutely no rush to plan a wedding the morning after — the engagement deserves to be savoured on its own. But it is worth knowing, in the back of your mind, that the calendars you will eventually want do fill quickly once January arrives.$old$, $new$Should you start planning right after a holiday proposal?
+
+There is no rush, but know that the calendars fill quickly once January arrives. Propose at the holidays and you join a very happy crowd: the New Year reliably brings a wave of newly engaged couples all reaching for the same dates and suppliers at once. The engagement deserves to be savoured on its own, and there is absolutely no need to plan a wedding the morning after. Just keep the January rush in the back of your mind.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'holiday-proposal-ideas-philippines'
+   AND position($old$A gentle word on timing
+
+Propose at the holidays and you join a very happy crowd: the New Year reliably brings a wave of newly engaged couples all reaching for the same dates and suppliers at once. There is absolutely no rush to plan a wedding the morning after — the engagement deserves to be savoured on its own. But it is worth knowing, in the back of your mind, that the calendars you will eventually want do fill quickly once January arrives.$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Said yes already? Start a free planning workspace whenever you are ready — no rush, no commitment, no pressure.
+setnayan.com/signup$old$, $new$Said yes already? Read your first five steps, whenever you are ready.
+setnayan.com/articles/engaged-over-christmas-first-steps$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'holiday-proposal-ideas-philippines'
+   AND position($old$Said yes already? Start a free planning workspace whenever you are ready — no rush, no commitment, no pressure.
 setnayan.com/signup$old$ IN body) > 0;
 
 -- ── born-again-christian-wedding-philippines ──
@@ -905,6 +1380,47 @@ Requirements vary widely across independent and denominational churches — some
 The reception and the legal side
 
 Outside the ceremony, planning looks much like any Filipino wedding: a venue, a caterer, photo and video, and a guest list. And as with every marriage in the country, the civil requirement — the marriage licence — still applies, so handle it early. If you are weighing a church ceremony against a purely civil one, our civil-versus-church explainer lays out the differences plainly, which can be a helpful conversation to have with your partner before you commit. Many born-again couples also build a simple programme that includes worship, so guests of every background can follow along and feel part of the day.$old$ IN body) > 0;
+
+-- ── despedida-de-soltera-explained ──
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$What it is, and what it is not
+
+It is easy to mistake despedida de soltera for a bachelorette party, but the feel is genuinely different. Where a bachelorette is often a friends-led night out built around fun, the despedida is typically a family-centred dinner — warmer, more sentimental, and usually organised by the bride's parents or relatives rather than her barkada. The focus is gratitude and blessing: a chance to honour the bride, gather the family she grew up in, and mark the transition with grace rather than a wild party. Some brides have both, on different nights, and there is nothing contradictory in that — one for the heart, one for the laughs.$old$, $new$Is a despedida de soltera the same as a bachelorette party?
+
+No, the feel is genuinely different, though it is easy to mistake one for the other. Where a bachelorette is often a friends-led night out built around fun, the despedida is typically a family-centred dinner — warmer, more sentimental, and usually organised by the bride's parents or relatives rather than her barkada. The focus is gratitude and blessing: a chance to honour the bride, gather the family she grew up in, and mark the transition with grace rather than a wild party. Some brides have both, on different nights, and there is nothing contradictory in that — one for the heart, one for the laughs.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'despedida-de-soltera-explained'
+   AND position($old$What it is, and what it is not
+
+It is easy to mistake despedida de soltera for a bachelorette party, but the feel is genuinely different. Where a bachelorette is often a friends-led night out built around fun, the despedida is typically a family-centred dinner — warmer, more sentimental, and usually organised by the bride's parents or relatives rather than her barkada. The focus is gratitude and blessing: a chance to honour the bride, gather the family she grew up in, and mark the transition with grace rather than a wild party. Some brides have both, on different nights, and there is nothing contradictory in that — one for the heart, one for the laughs.$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$How it usually unfolds
+
+There is no single script, and the warmth matters far more than the format, but most despedidas follow a gentle, familiar rhythm.$old$, $new$What happens at a despedida de soltera?
+
+A family dinner in the bride's honour, with toasts, memories, and small gifts. There is no single script, and the warmth matters far more than the format, but most despedidas follow a gentle, familiar rhythm.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'despedida-de-soltera-explained'
+   AND position($old$How it usually unfolds
+
+There is no single script, and the warmth matters far more than the format, but most despedidas follow a gentle, familiar rhythm.$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$If you want to host one$old$, $new$How do you host a despedida de soltera?$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'despedida-de-soltera-explained'
+   AND position($old$If you want to host one$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$And remember that not every wedding includes a despedida de soltera. It is a beautiful option, never an obligation, and there is no rule anywhere that says a bride must be feted before her wedding for the marriage to be blessed. Host one only if it would bring your family real joy — and if you do, let it be unhurried, honest, and a little tearful. Those, by every account, are usually the best ones.
+
+From the despedida to the day itself, keep every guest list and date in one free workspace.
+setnayan.com/signup$old$, $new$Does every bride need a despedida?
+
+No. Not every wedding includes a despedida de soltera. It is a beautiful option, never an obligation, and there is no rule anywhere that says a bride must be feted before her wedding for the marriage to be blessed. Host one only if it would bring your family real joy — and if you do, let it be unhurried, honest, and a little tearful. Those, by every account, are usually the best ones.
+
+From the despedida to the day itself, see how one guest list keeps every name and reply in one place.
+setnayan.com/features/guest-list$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'despedida-de-soltera-explained'
+   AND position($old$And remember that not every wedding includes a despedida de soltera. It is a beautiful option, never an obligation, and there is no rule anywhere that says a bride must be feted before her wedding for the marriage to be blessed. Host one only if it would bring your family real joy — and if you do, let it be unhurried, honest, and a little tearful. Those, by every account, are usually the best ones.
+
+From the despedida to the day itself, keep every guest list and date in one free workspace.
+setnayan.com/signup$old$ IN body) > 0;
 
 -- ── name-change-after-marriage-philippines ──
 UPDATE public.creator_chapters
@@ -1103,6 +1619,46 @@ setnayan.com/features$new$), updated_at = now()
    AND position($old$Keep your parish dates and documents in one free checklist before you set the date.
 setnayan.com/signup$old$ IN body) > 0;
 
+-- ── ber-months-wedding-season-book-early ──
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Why everything tightens in the ber-months
+
+Several currents all meet at once in this part of the year, and together they make demand climb steeply. The holiday spirit makes December almost irresistible for weddings, the cool, dry weather is arriving, and families gather over the season anyway — so guest attendance tends to be high. Add the surge of holiday proposals feeding a fresh wave of newly engaged couples into the market, and competition for the best venues and suppliers becomes intense.$old$, $new$Why are the ber-months so busy for weddings?
+
+Holiday spirit, cooler weather, gathered families, and a wave of new engagements all arrive together. Several currents meet at once in this part of the year, and together they make demand climb steeply. The holiday spirit makes December almost irresistible for weddings, the cool, dry weather is arriving, and families gather over the season anyway — so guest attendance tends to be high. Add the surge of holiday proposals feeding a fresh wave of newly engaged couples into the market, and competition for the best venues and suppliers becomes intense.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'ber-months-wedding-season-book-early'
+   AND position($old$Why everything tightens in the ber-months
+
+Several currents all meet at once in this part of the year, and together they make demand climb steeply. The holiday spirit makes December almost irresistible for weddings, the cool, dry weather is arriving, and families gather over the season anyway — so guest attendance tends to be high. Add the surge of holiday proposals feeding a fresh wave of newly engaged couples into the market, and competition for the best venues and suppliers becomes intense.$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$What booking early actually protects
+
+Moving first is not about anxiety or panic; it is about keeping your options open while you still genuinely have them. The couples who book ahead simply end up with more to choose from and far more room to plan calmly, while those who wait find the field narrowing around them. Every week you delay in this season, a few more doors quietly close, and the gap between what you wanted and what is left grows a little wider. Booking early protects four things in particular.$old$, $new$What does booking early protect?
+
+Your date, your first-choice suppliers, your budget, and your peace of mind. Moving first is not about anxiety or panic; it is about keeping your options open while you still genuinely have them. The couples who book ahead simply end up with more to choose from and far more room to plan calmly, while those who wait find the field narrowing around them. Every week you delay in this season, a few more doors quietly close, and the gap between what you wanted and what is left grows a little wider.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'ber-months-wedding-season-book-early'
+   AND position($old$What booking early actually protects
+
+Moving first is not about anxiety or panic; it is about keeping your options open while you still genuinely have them. The couples who book ahead simply end up with more to choose from and far more room to plan calmly, while those who wait find the field narrowing around them. Every week you delay in this season, a few more doors quietly close, and the gap between what you wanted and what is left grows a little wider. Booking early protects four things in particular.$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Book in the right order
+
+If you are racing the rush, the order you book in matters as much as the speed. Lock the truly irreplaceable things first — your date, the ceremony venue, the reception venue, the caterer, and the single-event-a-day suppliers — then build the look and the smaller details around them once those anchors are secure. A working checklist keeps that sequence in front of you, so nothing critical sits waiting while you agonise over napkin colours.
+
+It is worth remembering that the ber-months still brush the tail of the rainy season, especially in September and October. So even as you chase a festive December date, keep a light weather plan in mind for an earlier ber-month wedding — a covered backup costs little to arrange and removes the one variable you cannot book your way around. The ber-months are, in the end, a wonderful time to marry: joyful, festive, and beautifully timed for a country that loves to celebrate. They simply reward the couples who move early. Settle your date, lock the suppliers who run out first, keep a small weather plan in your back pocket, and you will glide into the season instead of forever chasing it.$old$, $new$What should you book first?
+
+The truly irreplaceable things: your date, the ceremony venue, the reception venue, the caterer, and the single-event-a-day suppliers. If you are racing the rush, the order you book in matters as much as the speed, so lock those first, then build the look and the smaller details around them once those anchors are secure. A working checklist keeps that sequence in front of you, so nothing critical sits waiting while you agonise over napkin colours.
+
+Do the ber-months still need a rain plan?
+
+Yes, especially in September and October, which still brush the tail of the rainy season. So even as you chase a festive December date, keep a light weather plan in mind for an earlier ber-month wedding — a covered backup costs little to arrange and removes the one variable you cannot book your way around. The ber-months are, in the end, a wonderful time to marry: joyful, festive, and beautifully timed for a country that loves to celebrate. They simply reward the couples who move early. Settle your date, lock the suppliers who run out first, keep a small weather plan in your back pocket, and you will glide into the season instead of forever chasing it.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'ber-months-wedding-season-book-early'
+   AND position($old$Book in the right order
+
+If you are racing the rush, the order you book in matters as much as the speed. Lock the truly irreplaceable things first — your date, the ceremony venue, the reception venue, the caterer, and the single-event-a-day suppliers — then build the look and the smaller details around them once those anchors are secure. A working checklist keeps that sequence in front of you, so nothing critical sits waiting while you agonise over napkin colours.
+
+It is worth remembering that the ber-months still brush the tail of the rainy season, especially in September and October. So even as you chase a festive December date, keep a light weather plan in mind for an earlier ber-month wedding — a covered backup costs little to arrange and removes the one variable you cannot book your way around. The ber-months are, in the end, a wonderful time to marry: joyful, festive, and beautifully timed for a country that loves to celebrate. They simply reward the couples who move early. Settle your date, lock the suppliers who run out first, keep a small weather plan in your back pocket, and you will glide into the season instead of forever chasing it.$old$ IN body) > 0;
+
 -- ── iglesia-ni-cristo-wedding-overview ──
 UPDATE public.creator_chapters
    SET body = replace(body, $old$Held within the congregation
@@ -1134,6 +1690,47 @@ Yes. Whatever the religious form of a wedding, every marriage in the Philippines
    AND position($old$The legal layer applies to everyone
 
 Whatever the religious form of a wedding, every marriage in the Philippines needs to meet the civil requirements — chiefly the marriage licence. That part is the same across faiths, and it is worth handling early because the timeline does not bend for anyone. Our explainer on marriage-licence requirements walks through the documents, the waiting period and where to file, so the paperwork never becomes a last-minute scramble.$old$ IN body) > 0;
+
+-- ── pamamanhikan-explained ──
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Why it matters
+
+A Filipino wedding is rarely just two people getting married; it is two families joining, and pamamanhikan honours that truth from the very start. By coming to the bride's home and sitting at her family's table, the groom's side shows respect and serious intent — they are not asking for a favour by text, they are showing up in person. The elders on both sides get to know one another before the whirlwind of planning begins, while everyone is still relaxed and there is nothing to negotiate yet. It softens what could be awkward into something gracious: a relationship started over food, which is the most Filipino way to start anything at all.$old$, $new$Why does pamamanhikan matter?
+
+Because a Filipino wedding is rarely just two people getting married; it is two families joining, and pamamanhikan honours that truth from the very start. By coming to the bride's home and sitting at her family's table, the groom's side shows respect and serious intent — they are not asking for a favour by text, they are showing up in person. The elders on both sides get to know one another before the whirlwind of planning begins, while everyone is still relaxed and there is nothing to negotiate yet. It softens what could be awkward into something gracious: a relationship started over food, which is the most Filipino way to start anything at all.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'pamamanhikan-explained'
+   AND position($old$Why it matters
+
+A Filipino wedding is rarely just two people getting married; it is two families joining, and pamamanhikan honours that truth from the very start. By coming to the bride's home and sitting at her family's table, the groom's side shows respect and serious intent — they are not asking for a favour by text, they are showing up in person. The elders on both sides get to know one another before the whirlwind of planning begins, while everyone is still relaxed and there is nothing to negotiate yet. It softens what could be awkward into something gracious: a relationship started over food, which is the most Filipino way to start anything at all.$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$How it usually goes
+
+Customs vary by family and region, but the shape is familiar across the country. The groom's family visits the bride's home, often bringing food, dessert, or a thoughtful gift as a sign of respect — arriving empty-handed is a misstep to avoid. There is conversation, a shared meal, and at some gracious point the blessing is asked and given, sometimes formally and sometimes simply in the warmth of the evening. From there the talk can drift, naturally and without pressure, toward the practical: a rough date, who would like to host what, and how the two families might share the wedding.$old$, $new$What happens at a pamamanhikan?
+
+The groom's family visits the bride's home, often bringing food, dessert, or a thoughtful gift as a sign of respect, and asks for the family's blessing over a shared meal. Customs vary by family and region, but the shape is familiar across the country, and arriving empty-handed is a misstep to avoid. There is conversation, a shared meal, and at some gracious point the blessing is asked and given, sometimes formally and sometimes simply in the warmth of the evening. From there the talk can drift, naturally and without pressure, toward the practical: a rough date, who would like to host what, and how the two families might share the wedding.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'pamamanhikan-explained'
+   AND position($old$How it usually goes
+
+Customs vary by family and region, but the shape is familiar across the country. The groom's family visits the bride's home, often bringing food, dessert, or a thoughtful gift as a sign of respect — arriving empty-handed is a misstep to avoid. There is conversation, a shared meal, and at some gracious point the blessing is asked and given, sometimes formally and sometimes simply in the warmth of the evening. From there the talk can drift, naturally and without pressure, toward the practical: a rough date, who would like to host what, and how the two families might share the wedding.$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Making it comfortable$old$, $new$How do you keep a pamamanhikan comfortable?$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'pamamanhikan-explained'
+   AND position($old$Making it comfortable$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$And remember that not every couple does a formal pamamanhikan. Modern families often fold it into the engagement dinner, or skip the formality entirely while keeping the spirit — making sure both families have genuinely met and felt welcomed before the planning begins. What matters is not the ritual's exact form but its purpose: two families, seen and joined, before the first deposit is ever paid.
+
+Once the families have met, keep the whole plan — guests, budget, timeline — in one free workspace.
+setnayan.com/signup$old$, $new$Do you have to do a formal pamamanhikan?
+
+No — not every couple does a formal pamamanhikan. Modern families often fold it into the engagement dinner, or skip the formality entirely while keeping the spirit — making sure both families have genuinely met and felt welcomed before the planning begins. What matters is not the ritual's exact form but its purpose: two families, seen and joined, before the first deposit is ever paid.
+
+Once the families have talked about sharing costs, see how the budget keeps every agreed and paid amount in one place.
+setnayan.com/features/budget$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'pamamanhikan-explained'
+   AND position($old$And remember that not every couple does a formal pamamanhikan. Modern families often fold it into the engagement dinner, or skip the formality entirely while keeping the spirit — making sure both families have genuinely met and felt welcomed before the planning begins. What matters is not the ritual's exact form but its purpose: two families, seen and joined, before the first deposit is ever paid.
+
+Once the families have met, keep the whole plan — guests, budget, timeline — in one free workspace.
+setnayan.com/signup$old$ IN body) > 0;
 
 -- ── psa-marriage-certificate-how-to-get ──
 UPDATE public.creator_chapters
@@ -1172,6 +1769,49 @@ setnayan.com/articles/name-change-after-marriage-philippines$new$), updated_at =
 A single copy is rarely enough. Changing your surname, updating your passport, your PhilSys record, your bank, and your benefits memberships can each ask for an original PSA marriage certificate, and several agencies will each want to keep one. Ordering a handful at once saves you repeat trips and repeat waits, so the paperwork side of married life moves quickly instead of stalling on a missing document. Keep one pristine original tucked away and use photocopies wherever an agency will accept them — treat the certificate the way you would a passport, with a safe place for the masters and copies for everyday errands. If you ever find your record is not yet on file when you request it, that is usually a timing issue rather than a problem: wait a little longer, try again, and check with the local registrar that the filing was completed. With the certificate filed and a few copies in hand, the official side of your marriage is settled, and you are free to enjoy being newlyweds while the paperwork quietly falls into place.
 
 Keep your post-wedding paperwork beside your whole plan — free with every Setnayan account.
+setnayan.com/signup$old$ IN body) > 0;
+
+-- ── digital-invitations-online-rsvp-wedding ──
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$What you actually gain
+
+The appeal goes well beyond saved postage. A digital invitation reaches every guest at one link, updates itself when a detail changes, and — most valuable of all — gathers every reply into one tidy, living list instead of scattering them across a dozen chat threads. The guest taps "yes" or "no", and your headcount updates on its own, no manual tallying required.$old$, $new$Why send digital wedding invitations?
+
+For the replies: a digital invitation gathers every one into one tidy, living list instead of scattering them across a dozen chat threads. The appeal goes well beyond saved postage. It reaches every guest at one link and updates itself when a detail changes. The guest taps "yes" or "no", and your headcount updates on its own, no manual tallying required.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'digital-invitations-online-rsvp-wedding'
+   AND position($old$What you actually gain
+
+The appeal goes well beyond saved postage. A digital invitation reaches every guest at one link, updates itself when a detail changes, and — most valuable of all — gathers every reply into one tidy, living list instead of scattering them across a dozen chat threads. The guest taps "yes" or "no", and your headcount updates on its own, no manual tallying required.$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Make the RSVP genuinely effortless
+
+A digital RSVP only works if guests can actually use it without friction, so keep the form ruthlessly simple. The fastest way to lose replies is a clunky, overlong questionnaire that asks for things you do not really need. Limit it to the essentials: are you coming, how many are in your party if you allow plus-ones, and any meal or accessibility note you genuinely require. Every extra field you add is another reason for a busy guest to close the tab and tell themselves they will finish it later — and "later" is where RSVPs go to die. The fewer taps between "I will attend" and done, the more replies you collect, and the sooner your headcount settles. It is also the kindest design choice for your older guests: a short, clear form is one your titos and lolas can manage on their own, without phoning a grandchild for help, which spares them the small embarrassment of feeling left behind by the technology. Simplicity here is not just convenient — it is what makes the whole system reliable enough to trust with your caterer's final number.
+
+Where paper still belongs
+
+Going digital does not have to mean going entirely without paper, and at a Filipino wedding it usually should not. Many couples land on a thoughtful hybrid that respects everyone. Grandparents and the most honoured guests — your principal sponsors above all — genuinely appreciate a printed invitation they can hold, frame, or set out at home. Everyone else receives the polished digital version. You get the warmth and ceremony of paper exactly where it matters, and the speed and accuracy of digital everywhere else. One more courtesy worth building in: give a clear backup for the not-so-online, a name and number to call or text, and a gentle personal message guiding your lolas and titos through the link. They will remember that you thought of them.
+
+Every Setnayan account includes a free Event Hub with built-in online RSVP — your headcount, kept current for you.
+setnayan.com/signup$old$, $new$What should an online RSVP ask?
+
+Only the essentials: are you coming, how many are in your party if you allow plus-ones, and any meal or accessibility note you genuinely require. A digital RSVP only works if guests can actually use it without friction, so keep the form ruthlessly simple. The fastest way to lose replies is a clunky, overlong questionnaire that asks for things you do not really need. Every extra field you add is another reason for a busy guest to close the tab and tell themselves they will finish it later — and "later" is where RSVPs go to die. The fewer taps between "I will attend" and done, the more replies you collect, and the sooner your headcount settles. It is also the kindest design choice for your older guests: a short, clear form is one your titos and lolas can manage on their own, without phoning a grandchild for help, which spares them the small embarrassment of feeling left behind by the technology. Simplicity here is not just convenient — it is what makes the whole system reliable enough to trust with your caterer's final number.
+
+Should you still print some invitations?
+
+Yes, for the grandparents and your principal sponsors. Going digital does not have to mean going entirely without paper, and at a Filipino wedding it usually should not. Many couples land on a thoughtful hybrid that respects everyone. Grandparents and the most honoured guests — your principal sponsors above all — genuinely appreciate a printed invitation they can hold, frame, or set out at home. Everyone else receives the polished digital version. You get the warmth and ceremony of paper exactly where it matters, and the speed and accuracy of digital everywhere else. One more courtesy worth building in: give a clear backup for the not-so-online, a name and number to call or text, and a gentle personal message guiding your lolas and titos through the link. On Setnayan, when a lola phones her answer in, you can record her reply yourself. They will remember that you thought of them.
+
+See how replies on your Event Hub land straight in your guest list.
+setnayan.com/features/event-hub$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'digital-invitations-online-rsvp-wedding'
+   AND position($old$Make the RSVP genuinely effortless
+
+A digital RSVP only works if guests can actually use it without friction, so keep the form ruthlessly simple. The fastest way to lose replies is a clunky, overlong questionnaire that asks for things you do not really need. Limit it to the essentials: are you coming, how many are in your party if you allow plus-ones, and any meal or accessibility note you genuinely require. Every extra field you add is another reason for a busy guest to close the tab and tell themselves they will finish it later — and "later" is where RSVPs go to die. The fewer taps between "I will attend" and done, the more replies you collect, and the sooner your headcount settles. It is also the kindest design choice for your older guests: a short, clear form is one your titos and lolas can manage on their own, without phoning a grandchild for help, which spares them the small embarrassment of feeling left behind by the technology. Simplicity here is not just convenient — it is what makes the whole system reliable enough to trust with your caterer's final number.
+
+Where paper still belongs
+
+Going digital does not have to mean going entirely without paper, and at a Filipino wedding it usually should not. Many couples land on a thoughtful hybrid that respects everyone. Grandparents and the most honoured guests — your principal sponsors above all — genuinely appreciate a printed invitation they can hold, frame, or set out at home. Everyone else receives the polished digital version. You get the warmth and ceremony of paper exactly where it matters, and the speed and accuracy of digital everywhere else. One more courtesy worth building in: give a clear backup for the not-so-online, a name and number to call or text, and a gentle personal message guiding your lolas and titos through the link. They will remember that you thought of them.
+
+Every Setnayan account includes a free Event Hub with built-in online RSVP — your headcount, kept current for you.
 setnayan.com/signup$old$ IN body) > 0;
 
 -- ── food-carts-late-night-snacks-wedding ──
@@ -1269,6 +1909,57 @@ setnayan.com/features/schedule$new$), updated_at = now()
    AND position($old$Map your countdown timeline and budget in one calm workspace.
 setnayan.com/signup$old$ IN body) > 0;
 
+-- ── best-months-to-get-married-philippines ──
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Peak season: December to May
+
+The cool, dry stretch from December through February, running into the warmer but still dry months of March to May, is the classic Philippine wedding season. The weather is at its most dependable, December carries a festive, holiday glow, and almost every couple wants these exact dates — which is precisely the catch. What you gain in certainty, you pay for in competition and price.$old$, $new$When is peak wedding season in the Philippines?
+
+December to May: the cool, dry stretch from December through February, running into the warmer but still dry months of March to May, is the classic Philippine wedding season. The weather is at its most dependable, December carries a festive, holiday glow, and almost every couple wants these exact dates — which is precisely the catch. What you gain in certainty, you pay for in competition and price.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'best-months-to-get-married-philippines'
+   AND position($old$Peak season: December to May
+
+The cool, dry stretch from December through February, running into the warmer but still dry months of March to May, is the classic Philippine wedding season. The weather is at its most dependable, December carries a festive, holiday glow, and almost every couple wants these exact dates — which is precisely the catch. What you gain in certainty, you pay for in competition and price.$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Rainy season: June to November
+
+The wet season, the habagat, runs roughly June through November and brings the year's afternoon downpours and most of its typhoons. It is the stretch couples instinctively avoid — which is exactly why it can be the smart, value-rich choice for those willing to plan around the weather. The rain is real, but so is the freedom: open calendars, gentler prices, and settings at their greenest.$old$, $new$Is the rainy season a bad time to marry?
+
+Not if you plan for the weather. The wet season, the habagat, runs roughly June through November and brings the year's afternoon downpours and most of its typhoons. It is the stretch couples instinctively avoid — which is exactly why it can be the smart, value-rich choice for those willing to plan around the weather. The rain is real, but so is the freedom: open calendars, gentler prices, and settings at their greenest.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'best-months-to-get-married-philippines'
+   AND position($old$Rainy season: June to November
+
+The wet season, the habagat, runs roughly June through November and brings the year's afternoon downpours and most of its typhoons. It is the stretch couples instinctively avoid — which is exactly why it can be the smart, value-rich choice for those willing to plan around the weather. The rain is real, but so is the freedom: open calendars, gentler prices, and settings at their greenest.$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$The shoulder weeks worth eyeing
+
+The edges of each season often offer a clever middle path. Late November, as the rains taper off, or the very start of June, before they fully set in, can give you better odds of fair weather than the deep wet season while the calendars are not yet as jammed as the December rush. Forecasts are never promises — the Philippine climate does not read schedules — but these shoulder weeks tend to reward couples who book early and keep a light weather plan tucked in reserve just in case. One more factor quietly shapes the "best" month for you: your guests. Holiday-season weddings catch families already gathered and off work, while a deep-rainy-season or weekday date may ask out-of-town guests to travel through less certain weather. Weigh who you most want in the room alongside the weather and the budget, and the right window usually becomes obvious.
+
+Whatever month you land on, the suppliers that take only one event a day are the ones to lock first, because they run out fastest in every season. A planning workspace that builds each deadline backward from your chosen date keeps the whole countdown honest from the very start. The best month, in the end, is the one that fits your budget, your tolerance for weather risk, and the date your most-wanted suppliers can actually take. Decide which of those three matters most to you as a couple, and the calendar will quietly tell you the rest.
+
+Set your date and let a free, self-updating checklist work out every deadline around it.
+setnayan.com/signup$old$, $new$What about the weeks between seasons?
+
+They often offer a clever middle path. Late November, as the rains taper off, or the very start of June, before they fully set in, can give you better odds of fair weather than the deep wet season while the calendars are not yet as jammed as the December rush. Forecasts are never promises — the Philippine climate does not read schedules — but these shoulder weeks tend to reward couples who book early and keep a light weather plan tucked in reserve just in case.
+
+How do your guests change the best month?
+
+They may matter more than the weather. Holiday-season weddings catch families already gathered and off work, while a deep-rainy-season or weekday date may ask out-of-town guests to travel through less certain weather. Weigh who you most want in the room alongside the weather and the budget, and the right window usually becomes obvious.
+
+Whatever month you land on, the suppliers that take only one event a day are the ones to lock first, because they run out fastest in every season. On Setnayan, the date picker compares your candidate dates by how many of your shortlisted suppliers are free, and marks a date that makes a holiday long weekend. A planning workspace that builds each deadline backward from your chosen date keeps the whole countdown honest from the very start. The best month, in the end, is the one that fits your budget, your tolerance for weather risk, and the date your most-wanted suppliers can actually take. Decide which of those three matters most to you as a couple, and the calendar will quietly tell you the rest.
+
+See how the date picker compares your dates by which of your suppliers are free.
+setnayan.com/features/date-picker$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'best-months-to-get-married-philippines'
+   AND position($old$The shoulder weeks worth eyeing
+
+The edges of each season often offer a clever middle path. Late November, as the rains taper off, or the very start of June, before they fully set in, can give you better odds of fair weather than the deep wet season while the calendars are not yet as jammed as the December rush. Forecasts are never promises — the Philippine climate does not read schedules — but these shoulder weeks tend to reward couples who book early and keep a light weather plan tucked in reserve just in case. One more factor quietly shapes the "best" month for you: your guests. Holiday-season weddings catch families already gathered and off work, while a deep-rainy-season or weekday date may ask out-of-town guests to travel through less certain weather. Weigh who you most want in the room alongside the weather and the budget, and the right window usually becomes obvious.
+
+Whatever month you land on, the suppliers that take only one event a day are the ones to lock first, because they run out fastest in every season. A planning workspace that builds each deadline backward from your chosen date keeps the whole countdown honest from the very start. The best month, in the end, is the one that fits your budget, your tolerance for weather risk, and the date your most-wanted suppliers can actually take. Decide which of those three matters most to you as a couple, and the calendar will quietly tell you the rest.
+
+Set your date and let a free, self-updating checklist work out every deadline around it.
+setnayan.com/signup$old$ IN body) > 0;
+
 -- ── chinese-filipino-wedding-tea-ceremony ──
 UPDATE public.creator_chapters
    SET body = replace(body, $old$The tea ceremony — respect, served in a cup$old$, $new$What happens at a Chinese-Filipino tea ceremony?$new$), updated_at = now()
@@ -1303,6 +1994,44 @@ setnayan.com/features/schedule$new$), updated_at = now()
  WHERE is_journal IS TRUE AND slug = 'chinese-filipino-wedding-tea-ceremony'
    AND position($old$Sequence your tea ceremony and reception together in one simple plan.
 setnayan.com/signup$old$ IN body) > 0;
+
+-- ── unity-candle-ceremony-wedding ──
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$What the flame is saying
+
+The two outer candles stand for the partners as they are on the morning of the wedding: two separate lives, two families, two histories, two flames burning on their own. The centre candle is what they become together. In Catholic and Christian ceremonies the lit candles also signify the light of God's presence in the marriage — a reminder that the couple does not walk forward alone, and that their union is held by something larger than the two of them. The candle sponsors who light the outer flames are part of the secondary sponsors, chosen as people the couple want close to their marriage. And when the two flames finally meet at the single wick, the message is gentle and clear: joined, yes, but never erased. It is a vow you can watch happen, in real time, in a single point of light.$old$, $new$What does the unity candle mean?
+
+Two lives joined into one, yet never erased. The two outer candles stand for the partners as they are on the morning of the wedding: two separate lives, two families, two histories, two flames burning on their own. The centre candle is what they become together. In Catholic and Christian ceremonies the lit candles also signify the light of God's presence in the marriage — a reminder that the couple does not walk forward alone, and that their union is held by something larger than the two of them. The candle sponsors who light the outer flames are part of the secondary sponsors, chosen as people the couple want close to their marriage. And when the two flames finally meet at the single wick, it is a vow you can watch happen, in real time, in a single point of light.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'unity-candle-ceremony-wedding'
+   AND position($old$What the flame is saying
+
+The two outer candles stand for the partners as they are on the morning of the wedding: two separate lives, two families, two histories, two flames burning on their own. The centre candle is what they become together. In Catholic and Christian ceremonies the lit candles also signify the light of God's presence in the marriage — a reminder that the couple does not walk forward alone, and that their union is held by something larger than the two of them. The candle sponsors who light the outer flames are part of the secondary sponsors, chosen as people the couple want close to their marriage. And when the two flames finally meet at the single wick, the message is gentle and clear: joined, yes, but never erased. It is a vow you can watch happen, in real time, in a single point of light.$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Two flames, still burning
+
+Here is the detail couples tend to love most, and the one many guests miss: in a great many versions of the rite, the two side candles are not blown out after the centre is lit. They keep burning beside the new flame. The reading is tender — yes, two lives become one shared life, but each person remains fully themselves within it. The marriage is a third light added to the room, not the snuffing of the other two. A husband does not stop being who he is, and a wife does not disappear into the union; they simply build a new, shared brightness between them.
+
+How it usually plays out
+
+The exact handling varies by parish and family, but the general shape is familiar across most ceremonies.$old$, $new$Are the side candles blown out afterward?
+
+In a great many versions of the rite, no: the two side candles keep burning beside the new flame. It is the detail couples tend to love most, and the one many guests miss. The reading is tender — yes, two lives become one shared life, but each person remains fully themselves within it. The marriage is a third light added to the room, not the snuffing of the other two. A husband does not stop being who he is, and a wife does not disappear into the union; they simply build a new, shared brightness between them.
+
+Who lights the unity candle?
+
+The candle sponsors light the two outer candles, and the couple, or in some families their mothers, light the centre one. The exact handling varies by parish and family, but the general shape is familiar across most ceremonies.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'unity-candle-ceremony-wedding'
+   AND position($old$Two flames, still burning
+
+Here is the detail couples tend to love most, and the one many guests miss: in a great many versions of the rite, the two side candles are not blown out after the centre is lit. They keep burning beside the new flame. The reading is tender — yes, two lives become one shared life, but each person remains fully themselves within it. The marriage is a third light added to the room, not the snuffing of the other two. A husband does not stop being who he is, and a wife does not disappear into the union; they simply build a new, shared brightness between them.
+
+How it usually plays out
+
+The exact handling varies by parish and family, but the general shape is familiar across most ceremonies.$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Making it personal$old$, $new$How can you make the unity candle personal?$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'unity-candle-ceremony-wedding'
+   AND position($old$Making it personal$old$ IN body) > 0;
 
 -- ── wedding-payment-schedule-deposits-explained ──
 UPDATE public.creator_chapters
@@ -1356,6 +2085,42 @@ When you have eight or ten suppliers, each with their own deposit and balance da
 
 Log every deposit, balance, and due date against your budget — free with your Setnayan workspace.
 setnayan.com/signup$old$ IN body) > 0;
+
+-- ── wedding-invitation-wording-etiquette-philippines ──
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Who is doing the inviting
+
+Traditionally, the invitation is issued in the parents' names, since they have often hosted and shouldered the wedding. A classic line reads that the parents of both the bride and the groom "request the honour of your presence" at the marriage of their children. Today, many Filipino couples host their own weddings and word the invitation in their own names, sometimes with a gracious nod to their parents. There is no wrong choice here — the most gracious invitation simply tells the truth about who is actually hosting, and finds a way to honour the parents regardless. Pick the version that reflects your situation and how your families feel.$old$, $new$Whose names go first on a Filipino wedding invitation?
+
+Whoever is actually hosting — traditionally the parents, today often the couple. By tradition, the invitation is issued in the parents' names, since they have often hosted and shouldered the wedding. A classic line reads that the parents of both the bride and the groom "request the honour of your presence" at the marriage of their children. Today, many Filipino couples host their own weddings and word the invitation in their own names, sometimes with a gracious nod to their parents. There is no wrong choice here — the most gracious invitation simply tells the truth about who is actually hosting, and finds a way to honour the parents regardless. Pick the version that reflects your situation and how your families feel.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'wedding-invitation-wording-etiquette-philippines'
+   AND position($old$Who is doing the inviting
+
+Traditionally, the invitation is issued in the parents' names, since they have often hosted and shouldered the wedding. A classic line reads that the parents of both the bride and the groom "request the honour of your presence" at the marriage of their children. Today, many Filipino couples host their own weddings and word the invitation in their own names, sometimes with a gracious nod to their parents. There is no wrong choice here — the most gracious invitation simply tells the truth about who is actually hosting, and finds a way to honour the parents regardless. Pick the version that reflects your situation and how your families feel.$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$The details that must be unmistakable
+
+Beautiful wording counts for nothing if a guest cannot work out where to be and when. Every invitation needs a handful of facts stated with absolute clarity, and you should double-check each one against your suppliers before anything goes to print — a wrong ceremony time on a few hundred cards is an expensive, embarrassing mistake to undo.$old$, $new$What must every wedding invitation include?
+
+The names, the date and time, the venues, how to reply and the dress code, each stated with absolute clarity. Beautiful wording counts for nothing if a guest cannot work out where to be and when, and you should double-check each one against your suppliers before anything goes to print — a wrong ceremony time on a few hundred cards is an expensive, embarrassing mistake to undo.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'wedding-invitation-wording-etiquette-philippines'
+   AND position($old$The details that must be unmistakable
+
+Beautiful wording counts for nothing if a guest cannot work out where to be and when. Every invitation needs a handful of facts stated with absolute clarity, and you should double-check each one against your suppliers before anything goes to print — a wrong ceremony time on a few hundred cards is an expensive, embarrassing mistake to undo.$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Handling the delicate bits gracefully
+
+A few topics call for a gentle touch, and these are the ones that quietly cause the most hurt when handled carelessly. If your reception is adults-only, the cleanest way to convey it is on your Event Hub or a small separate insert, and by addressing the envelope only to the invited adults — pointedly naming whose children are excluded on the card itself reads as cold and is remembered. If you would rather receive cash than gifts, never state it directly on the formal invitation; a softly worded note on your Event Hub, or quiet word of mouth through the family, is the Filipino way to make wishes known without ever appearing grabbing. And always address envelopes by name, never with a vague "and family", so each guest knows exactly who, and how many, are actually invited — that single courtesy heads off most of the day-of confusion at the door. Finally, let the tone of the whole thing match the tone of the wedding: a grand church wedding can carry formal, traditional language, while an intimate garden wedding can be warmer and more conversational. The wording should read like a true preview of the day, not a template borrowed from someone else's. Read it aloud before you print — if it sounds like the two of you, it is ready.$old$, $new$How do you say adults-only or cash gifts politely?
+
+Never on the formal card itself: use your Event Hub, a small insert, or a quiet word through the family. These topics quietly cause the most hurt when handled carelessly. If your reception is adults-only, the cleanest way to convey it is on your Event Hub or a small separate insert, and by addressing the envelope only to the invited adults — pointedly naming whose children are excluded on the card itself reads as cold and is remembered. If you would rather receive cash than gifts, never state it directly on the formal invitation; a softly worded note on your Event Hub, or quiet word of mouth through the family, is the Filipino way to make wishes known without ever appearing grabbing. And always address envelopes by name, never with a vague "and family", so each guest knows exactly who, and how many, are actually invited — that single courtesy heads off most of the day-of confusion at the door.
+
+How formal should the wording be?
+
+As formal as the wedding itself. A grand church wedding can carry formal, traditional language, while an intimate garden wedding can be warmer and more conversational. The wording should read like a true preview of the day, not a template borrowed from someone else's. Read it aloud before you print — if it sounds like the two of you, it is ready.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'wedding-invitation-wording-etiquette-philippines'
+   AND position($old$Handling the delicate bits gracefully
+
+A few topics call for a gentle touch, and these are the ones that quietly cause the most hurt when handled carelessly. If your reception is adults-only, the cleanest way to convey it is on your Event Hub or a small separate insert, and by addressing the envelope only to the invited adults — pointedly naming whose children are excluded on the card itself reads as cold and is remembered. If you would rather receive cash than gifts, never state it directly on the formal invitation; a softly worded note on your Event Hub, or quiet word of mouth through the family, is the Filipino way to make wishes known without ever appearing grabbing. And always address envelopes by name, never with a vague "and family", so each guest knows exactly who, and how many, are actually invited — that single courtesy heads off most of the day-of confusion at the door. Finally, let the tone of the whole thing match the tone of the wedding: a grand church wedding can carry formal, traditional language, while an intimate garden wedding can be warmer and more conversational. The wording should read like a true preview of the day, not a template borrowed from someone else's. Read it aloud before you print — if it sounds like the two of you, it is ready.$old$ IN body) > 0;
 
 -- ── mobile-bar-wedding-philippines ──
 UPDATE public.creator_chapters
@@ -1453,6 +2218,38 @@ Inquire with several suppliers at once instead of one at a time, and be ready to
 
 During the crunch, the couples who win are the ones who inquire with several suppliers at once instead of one at a time, and who are ready to decide quickly when they find the right fit. Have your date, your rough guest count, and your budget range clear before you reach out, so you are not slowing yourself down with questions you have not answered yet. Ask about availability first — there is no point falling in love with a package for a date the supplier cannot serve. Treat the first reply as the start of a short conversation, not a contract: confirm the date is open, confirm what the price covers, and confirm what overtime or holiday rates apply, all before you commit. And when you find the right team, place the deposit; a held date is the only thing that survives the holiday rush. A verbal "we are interested" holds nothing during peak season, because the next couple who pays will take the slot.$old$ IN body) > 0;
 
+-- ── brownout-power-contingency-wedding ──
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Ask the venue the power questions early
+
+Most of this is solved at the booking stage, long before the day itself, and it costs nothing but a few good questions. The venue's answers tell you whether you need to arrange anything at all, or whether their setup already has you covered. Treat a vague or evasive answer as information in itself.$old$, $new$What should you ask the venue about power?
+
+Whether there is a generator, how fast it takes over, and who runs it — asked at booking, long before the day itself. It costs nothing but a few good questions. The venue's answers tell you whether you need to arrange anything at all, or whether their setup already has you covered. Treat a vague or evasive answer as information in itself.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'brownout-power-contingency-wedding'
+   AND position($old$Ask the venue the power questions early
+
+Most of this is solved at the booking stage, long before the day itself, and it costs nothing but a few good questions. The venue's answers tell you whether you need to arrange anything at all, or whether their setup already has you covered. Treat a vague or evasive answer as information in itself.$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Cover the three things that matter most
+
+If power is genuinely uncertain, protect the parts of the day that simply cannot run on enthusiasm alone. The reassuring truth is that most outages at events are short, so the goal is not to power an entire reception off-grid — it is to bridge the gap gracefully until the lights return. Three things carry the moment.$old$, $new$What needs a backup if the power goes?
+
+Sound, light, and the catering — the parts of the day that simply cannot run on enthusiasm alone. The reassuring truth is that most outages at events are short, so the goal is not to power an entire reception off-grid — it is to bridge the gap gracefully until the lights return.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'brownout-power-contingency-wedding'
+   AND position($old$Cover the three things that matter most
+
+If power is genuinely uncertain, protect the parts of the day that simply cannot run on enthusiasm alone. The reassuring truth is that most outages at events are short, so the goal is not to power an entire reception off-grid — it is to bridge the gap gracefully until the lights return. Three things carry the moment.$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Plan a graceful pause
+
+Brief your host and coordinator on exactly what to do the instant the lights go. A calm, warm line to guests, a smooth switch to acoustic music, and a few candles lit on a pre-agreed cue can make a short outage feel like a planned, romantic interlude rather than a fault. Guests take their emotional cue from the couple and the team in the room — if you stay easy and even a little delighted, so will everyone else. Practise the line once with your host so it lands naturally. It also helps to know your venue's neighbourhood: a coordinator who asks around about how often the local grid drops, and whether outages tend to be minutes or hours, can size the backup sensibly instead of over-preparing for a problem that may never come.$old$, $new$What should happen the moment the lights go out?
+
+A calm, warm line to guests, a smooth switch to acoustic music, and a few candles lit on a pre-agreed cue. Brief your host and coordinator on exactly that, and you can make a short outage feel like a planned, romantic interlude rather than a fault. Guests take their emotional cue from the couple and the team in the room — if you stay easy and even a little delighted, so will everyone else. Practise the line once with your host so it lands naturally. It also helps to know your venue's neighbourhood: a coordinator who asks around about how often the local grid drops, and whether outages tend to be minutes or hours, can size the backup sensibly instead of over-preparing for a problem that may never come.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'brownout-power-contingency-wedding'
+   AND position($old$Plan a graceful pause
+
+Brief your host and coordinator on exactly what to do the instant the lights go. A calm, warm line to guests, a smooth switch to acoustic music, and a few candles lit on a pre-agreed cue can make a short outage feel like a planned, romantic interlude rather than a fault. Guests take their emotional cue from the couple and the team in the room — if you stay easy and even a little delighted, so will everyone else. Practise the line once with your host so it lands naturally. It also helps to know your venue's neighbourhood: a coordinator who asks around about how often the local grid drops, and whether outages tend to be minutes or hours, can size the backup sensibly instead of over-preparing for a problem that may never come.$old$ IN body) > 0;
+
 -- ── muslim-moro-wedding-philippines ──
 UPDATE public.creator_chapters
    SET body = replace(body, $old$The nikah — the marriage contract
@@ -1500,6 +2297,50 @@ setnayan.com/features/guest-list$new$), updated_at = now()
    AND position($old$Organise the everyday logistics in one calm place, and leave the sacred parts to your family and imam.
 setnayan.com/signup$old$ IN body) > 0;
 
+-- ── release-of-doves-filipino-wedding ──
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$What the doves mean
+
+Doves have long stood for peace, purity, and fidelity, and at a wedding they carry all three meanings at once. Releasing two together — and watching them choose to fly off in the same direction — reads as a hope that the couple will move through life that way: in harmony, faithful to each other, and free. For many families it is also a blessing for a long and peaceful marriage, the birds carrying the couple's hopes upward where everyone gathered can see them go. There is an old, comforting idea, too, that a mated pair of doves stays together for life — so two of them, released as one, become a living wish that the marriage will do the same. The symbolism is gentle but unmistakable, which is exactly why it photographs so beautifully and lands so deeply with everyone watching.$old$, $new$What does releasing doves mean at a wedding?
+
+Peace, purity, and fidelity — doves have long stood for all three, and at a wedding they carry them at once. Releasing two together — and watching them choose to fly off in the same direction — reads as a hope that the couple will move through life that way: in harmony, faithful to each other, and free. For many families it is also a blessing for a long and peaceful marriage, the birds carrying the couple's hopes upward where everyone gathered can see them go. There is an old, comforting idea, too, that a mated pair of doves stays together for life — so two of them, released as one, become a living wish that the marriage will do the same. The symbolism is gentle but unmistakable, which is exactly why it photographs so beautifully and lands so deeply with everyone watching.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'release-of-doves-filipino-wedding'
+   AND position($old$What the doves mean
+
+Doves have long stood for peace, purity, and fidelity, and at a wedding they carry all three meanings at once. Releasing two together — and watching them choose to fly off in the same direction — reads as a hope that the couple will move through life that way: in harmony, faithful to each other, and free. For many families it is also a blessing for a long and peaceful marriage, the birds carrying the couple's hopes upward where everyone gathered can see them go. There is an old, comforting idea, too, that a mated pair of doves stays together for life — so two of them, released as one, become a living wish that the marriage will do the same. The symbolism is gentle but unmistakable, which is exactly why it photographs so beautifully and lands so deeply with everyone watching.$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$When it happens
+
+The release usually lands at a natural high point in the day: just after the couple emerges from the ceremony into the sunlight, or as a flourish during the reception program. Customs vary by family and region, and timing is often chosen for the best light and the biggest audience. Some couples choose butterflies instead of doves — a softer, equally lovely alternative that carries the same spirit of harmony and new beginnings, and that suits gardens and daytime weddings beautifully. Either way, the meaning is the same: a fragile, living thing set free as a symbol of a fresh start.
+
+Doing it kindly and well
+
+A dove release only works as a happy moment if it is done with care for the birds, so the choice of handler matters more than anything else.$old$, $new$When does the dove release happen?
+
+Usually at a natural high point in the day: just after the couple emerges from the ceremony into the sunlight, or as a flourish during the reception program. Customs vary by family and region, and timing is often chosen for the best light and the biggest audience. Some couples choose butterflies instead of doves — a softer, equally lovely alternative that carries the same spirit of harmony and new beginnings, and that suits gardens and daytime weddings beautifully. Either way, the meaning is the same: a fragile, living thing set free as a symbol of a fresh start.
+
+How do you do a dove release kindly?
+
+Start with the handler. A dove release only works as a happy moment if it is done with care for the birds, so the choice of handler matters more than anything else.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'release-of-doves-filipino-wedding'
+   AND position($old$When it happens
+
+The release usually lands at a natural high point in the day: just after the couple emerges from the ceremony into the sunlight, or as a flourish during the reception program. Customs vary by family and region, and timing is often chosen for the best light and the biggest audience. Some couples choose butterflies instead of doves — a softer, equally lovely alternative that carries the same spirit of harmony and new beginnings, and that suits gardens and daytime weddings beautifully. Either way, the meaning is the same: a fragile, living thing set free as a symbol of a fresh start.
+
+Doing it kindly and well
+
+A dove release only works as a happy moment if it is done with care for the birds, so the choice of handler matters more than anything else.$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$If it is not for you
+
+Plenty of couples skip the dove release for cost, logistics, weather, animal-welfare concerns, or simple preference, and there are graceful stand-ins that give you the same lift of a shared, photogenic moment — a sparkler send-off as the night ends, a bubble exit, a confetti or petal toss, or a flight of paper cranes folded by your entourage in the weeks before. The tradition is about the wish, not the mechanism, and no part of being married depends on whether a bird ever leaves your hands. Choose the version that feels most like you and your story, brief your suppliers on the timing, and let the meaning carry the moment rather than the props.$old$, $new$What can you do instead of a dove release?
+
+A sparkler send-off as the night ends, a bubble exit, a confetti or petal toss, or a flight of paper cranes folded by your entourage in the weeks before — graceful stand-ins that give you the same lift of a shared, photogenic moment. Plenty of couples skip the dove release for cost, logistics, weather, animal-welfare concerns, or simple preference. The tradition is about the wish, not the mechanism, and no part of being married depends on whether a bird ever leaves your hands. Choose the version that feels most like you and your story, brief your suppliers on the timing, and let the meaning carry the moment rather than the props.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'release-of-doves-filipino-wedding'
+   AND position($old$If it is not for you
+
+Plenty of couples skip the dove release for cost, logistics, weather, animal-welfare concerns, or simple preference, and there are graceful stand-ins that give you the same lift of a shared, photogenic moment — a sparkler send-off as the night ends, a bubble exit, a confetti or petal toss, or a flight of paper cranes folded by your entourage in the weeks before. The tradition is about the wish, not the mechanism, and no part of being married depends on whether a bird ever leaves your hands. Choose the version that feels most like you and your story, brief your suppliers on the timing, and let the meaning carry the moment rather than the props.$old$ IN body) > 0;
+
 -- ── how-to-save-money-on-your-wedding-philippines ──
 UPDATE public.creator_chapters
    SET body = replace(body, $old$The big levers — where real money is saved
@@ -1525,6 +2366,57 @@ setnayan.com/signup$old$, $new$See how the Setnayan budget tracks every choice a
 setnayan.com/features/budget$new$), updated_at = now()
  WHERE is_journal IS TRUE AND slug = 'how-to-save-money-on-your-wedding-philippines'
    AND position($old$Track every choice and every peso saved in one free budget. Hosts pay 0% commission.
+setnayan.com/signup$old$ IN body) > 0;
+
+-- ── save-the-dates-when-and-how-philippines ──
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$When to send it
+
+Timing depends almost entirely on how far your guests have to travel. For a wedding where most people are local, six to eight months ahead is comfortable and generous. But if you have many guests flying in from abroad — and most Filipino weddings do — give yourself eight months to a full year. Overseas family need time to book flights while they are still affordable, file for leave, and save up for the trip home. For a destination wedding within the Philippines, the same logic applies: travel and accommodation around peak season fill up fast, so the earlier the heads-up, the better the chance your people can actually make it.$old$, $new$When should you send save-the-dates?
+
+Six to eight months ahead when most guests are local, and eight months to a full year when many fly in from abroad — as they do at most Filipino weddings. Timing depends almost entirely on how far your guests have to travel. Overseas family need time to book flights while they are still affordable, file for leave, and save up for the trip home. For a destination wedding within the Philippines, the same logic applies: travel and accommodation around peak season fill up fast, so the earlier the heads-up, the better the chance your people can actually make it.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'save-the-dates-when-and-how-philippines'
+   AND position($old$When to send it
+
+Timing depends almost entirely on how far your guests have to travel. For a wedding where most people are local, six to eight months ahead is comfortable and generous. But if you have many guests flying in from abroad — and most Filipino weddings do — give yourself eight months to a full year. Overseas family need time to book flights while they are still affordable, file for leave, and save up for the trip home. For a destination wedding within the Philippines, the same logic applies: travel and accommodation around peak season fill up fast, so the earlier the heads-up, the better the chance your people can actually make it.$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Who should get one
+
+Here is the one firm rule of save-the-dates, and it matters: anyone who receives one must also receive a formal invitation later. A save-the-date is a promise, and breaking it — inviting someone to "save the date" and then never sending the actual invitation — is a wound that gets remembered. So send them only to the guests you are genuinely certain about: your tier-one people and most of tier two. Hold off entirely on the maybes. If your list is still shifting and you are not sure your numbers will hold, it is far better to send fewer save-the-dates now than to imply an invitation you might not be able to honour when the final count comes in.
+
+What to include — and what to leave out
+
+A save-the-date is deliberately minimal. It is not the invitation; it is the placeholder that holds the day until the invitation arrives. Keep it to the essentials so guests know precisely what to block off, and resist the urge to cram in details that are not settled yet.$old$, $new$Who should get a save-the-date?
+
+Only the guests you are certain will get a formal invitation later. That is the one firm rule of save-the-dates, and it matters: anyone who receives one must also receive the invitation. A save-the-date is a promise, and breaking it — inviting someone to "save the date" and then never sending the actual invitation — is a wound that gets remembered. So send them only to the guests you are genuinely certain about: your tier-one people and most of tier two. Hold off entirely on the maybes. If your list is still shifting and you are not sure your numbers will hold, it is far better to send fewer save-the-dates now than to imply an invitation you might not be able to honour when the final count comes in.
+
+What should a save-the-date say?
+
+Your names, the date, the city, and a line that a formal invitation will follow — nothing more. A save-the-date is deliberately minimal. It is not the invitation; it is the placeholder that holds the day until the invitation arrives. Keep it to the essentials so guests know precisely what to block off, and resist the urge to cram in details that are not settled yet.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'save-the-dates-when-and-how-philippines'
+   AND position($old$Who should get one
+
+Here is the one firm rule of save-the-dates, and it matters: anyone who receives one must also receive a formal invitation later. A save-the-date is a promise, and breaking it — inviting someone to "save the date" and then never sending the actual invitation — is a wound that gets remembered. So send them only to the guests you are genuinely certain about: your tier-one people and most of tier two. Hold off entirely on the maybes. If your list is still shifting and you are not sure your numbers will hold, it is far better to send fewer save-the-dates now than to imply an invitation you might not be able to honour when the final count comes in.
+
+What to include — and what to leave out
+
+A save-the-date is deliberately minimal. It is not the invitation; it is the placeholder that holds the day until the invitation arrives. Keep it to the essentials so guests know precisely what to block off, and resist the urge to cram in details that are not settled yet.$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Notice what is deliberately absent: the dress code, the exact ceremony time, RSVP instructions, the registry. All of that belongs on the formal invitation, once it is locked down. Overloading a save-the-date only invites a flood of questions you are not ready to answer. On the format — printed cards make lovely keepsakes, but they are slow and add cost, and speed is exactly what a save-the-date is for. A digital version reaches everyone in a day, costs nothing, and can point straight to your Event Hub, where details fill in over time. Many couples do both: a printed card for the grandparents, a digital one for everyone else.
+
+Your free Setnayan Event Hub can hold the date and the details guests keep checking, long before the invitations go out.
+setnayan.com/signup$old$, $new$Notice what is deliberately absent: the dress code, the exact ceremony time, RSVP instructions, the registry. All of that belongs on the formal invitation, once it is locked down. Overloading a save-the-date only invites a flood of questions you are not ready to answer.
+
+Should save-the-dates be printed or digital?
+
+Many couples do both: a printed card for the grandparents, a digital one for everyone else. Printed cards make lovely keepsakes, but they are slow and add cost, and speed is exactly what a save-the-date is for. A digital version reaches everyone in a day, costs nothing, and can point straight to your Event Hub, where details fill in over time.
+
+See how an Event Hub holds the date and the details guests keep checking, long before the invitations go out.
+setnayan.com/features/event-hub$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'save-the-dates-when-and-how-philippines'
+   AND position($old$Notice what is deliberately absent: the dress code, the exact ceremony time, RSVP instructions, the registry. All of that belongs on the formal invitation, once it is locked down. Overloading a save-the-date only invites a flood of questions you are not ready to answer. On the format — printed cards make lovely keepsakes, but they are slow and add cost, and speed is exactly what a save-the-date is for. A digital version reaches everyone in a day, costs nothing, and can point straight to your Event Hub, where details fill in over time. Many couples do both: a printed card for the grandparents, a digital one for everyone else.
+
+Your free Setnayan Event Hub can hold the date and the details guests keep checking, long before the invitations go out.
 setnayan.com/signup$old$ IN body) > 0;
 
 -- ── wedding-food-tasting-what-to-ask ──
@@ -1624,6 +2516,50 @@ December is the season of the table, so let your menu do some of the storytellin
 
 Keep the warmth in the details$old$ IN body) > 0;
 
+-- ── wedding-wet-weather-contingency-plan ──
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Step one: name the trigger and the decision-maker
+
+A backup plan only works if someone is clearly empowered to pull it. Decide, well in advance, who calls the switch to the wet-weather setup and at exactly what point. Usually that is your coordinator, working from the morning forecast and the look of the sky an hour or two before the ceremony. Agree on a cut-off time, so the call is made early enough for the team to physically move tables, chairs, and sound — not in a scramble when guests are already pulling into the car park.
+
+Step two: map the dry route
+
+Walk the venue in person and trace where every single person goes the moment rain starts. The goal is simple and absolute: no guest, no member of the entourage, and no supplier should ever have to cross open ground in a downpour. Standing in the space and tracing those paths out loud will surface gaps a floor plan never will.$old$, $new$Step one: who calls the switch to the rain plan, and when?
+
+Usually your coordinator, at a cut-off time you agree in advance. A backup plan only works if someone is clearly empowered to pull it, so decide well ahead who calls the switch and at exactly what point. Your coordinator will usually work from the morning forecast and the look of the sky an hour or two before the ceremony. The cut-off means the call is made early enough for the team to physically move tables, chairs, and sound — not in a scramble when guests are already pulling into the car park.
+
+Step two: where does everyone go when it rains?
+
+Under cover, the whole way: no guest, no member of the entourage, and no supplier should ever have to cross open ground in a downpour. Walk the venue in person and trace where every single person goes the moment rain starts. Standing in the space and tracing those paths out loud will surface gaps a floor plan never will.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'wedding-wet-weather-contingency-plan'
+   AND position($old$Step one: name the trigger and the decision-maker
+
+A backup plan only works if someone is clearly empowered to pull it. Decide, well in advance, who calls the switch to the wet-weather setup and at exactly what point. Usually that is your coordinator, working from the morning forecast and the look of the sky an hour or two before the ceremony. Agree on a cut-off time, so the call is made early enough for the team to physically move tables, chairs, and sound — not in a scramble when guests are already pulling into the car park.
+
+Step two: map the dry route
+
+Walk the venue in person and trace where every single person goes the moment rain starts. The goal is simple and absolute: no guest, no member of the entourage, and no supplier should ever have to cross open ground in a downpour. Standing in the space and tracing those paths out loud will surface gaps a floor plan never will.$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Step three: stock the small things
+
+Rain days are won and lost on details, and most of them cost almost nothing. A small kit, assigned to your coordinator or a trusted member of the party, covers the gaps the venue will not think of for you. Pack it the week before and hand it over with the plan.$old$, $new$Step three: what goes in the rain kit?
+
+Umbrellas, towels, spare shoes, and a dry spot for anything electrical. Rain days are won and lost on details, and most of them cost almost nothing. A small kit, assigned to your coordinator or a trusted member of the party, covers the gaps the venue will not think of for you. Pack it the week before and hand it over with the plan.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'wedding-wet-weather-contingency-plan'
+   AND position($old$Step three: stock the small things
+
+Rain days are won and lost on details, and most of them cost almost nothing. A small kit, assigned to your coordinator or a trusted member of the party, covers the gaps the venue will not think of for you. Pack it the week before and hand it over with the plan.$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Finally, share the plan with every supplier — venue, caterer, photo-and-video, host, florist, stylist — so that call times and positions hold cleanly under either scenario. The most common failure is not a bad plan; it is a good plan that lived only in the couple's heads. Once it is written down and properly briefed, your job is to stop watching the radar — the plan exists precisely so you do not spend your wedding morning refreshing a weather app with your stomach in knots. One scenario is worth a separate thought: a storm serious enough to consider moving the date entirely. That is rare, but if it happens you want the change to be painless, and a planning workspace that re-dates every deadline around the wedding makes a reschedule a single adjustment rather than a week of recalculating supplier deadlines, the marriage-licence window, and your countdown by hand. A written wet-weather plan is simply the cheapest insurance at any Filipino wedding: build it once, brief it well, pack the kit, and then let the clouds do whatever they like. You will be the calmest couple in the venue, rain or shine.$old$, $new$Step four: who needs to see the plan?
+
+Every supplier — venue, caterer, photo-and-video, host, florist, stylist — so that call times and positions hold cleanly under either scenario. The most common failure is not a bad plan; it is a good plan that lived only in the couple's heads. Once it is written down and properly briefed, your job is to stop watching the radar — the plan exists precisely so you do not spend your wedding morning refreshing a weather app with your stomach in knots.
+
+What if a storm means moving the date?
+
+Make the change as painless as you can. A storm serious enough to consider moving the date entirely is rare, but if it happens you want the change to be painless, and a planning workspace that re-dates every deadline around the wedding makes a reschedule a single adjustment rather than a week of recalculating supplier deadlines, the marriage-licence window, and your countdown by hand. A written wet-weather plan is simply the cheapest insurance at any Filipino wedding: build it once, brief it well, pack the kit, and then let the clouds do whatever they like. You will be the calmest couple in the venue, rain or shine.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'wedding-wet-weather-contingency-plan'
+   AND position($old$Finally, share the plan with every supplier — venue, caterer, photo-and-video, host, florist, stylist — so that call times and positions hold cleanly under either scenario. The most common failure is not a bad plan; it is a good plan that lived only in the couple's heads. Once it is written down and properly briefed, your job is to stop watching the radar — the plan exists precisely so you do not spend your wedding morning refreshing a weather app with your stomach in knots. One scenario is worth a separate thought: a storm serious enough to consider moving the date entirely. That is rare, but if it happens you want the change to be painless, and a planning workspace that re-dates every deadline around the wedding makes a reschedule a single adjustment rather than a week of recalculating supplier deadlines, the marriage-licence window, and your countdown by hand. A written wet-weather plan is simply the cheapest insurance at any Filipino wedding: build it once, brief it well, pack the kit, and then let the clouds do whatever they like. You will be the calmest couple in the venue, rain or shine.$old$ IN body) > 0;
+
 -- ── ilocano-wedding-traditions ──
 UPDATE public.creator_chapters
    SET body = replace(body, $old$Family at the centre
@@ -1657,6 +2593,53 @@ setnayan.com/signup$old$, $new$Start with the printable wedding checklist for Fi
 setnayan.com/articles/free-printable-wedding-checklist-philippines$new$), updated_at = now()
  WHERE is_journal IS TRUE AND slug = 'ilocano-wedding-traditions'
    AND position($old$Plan your Northern wedding with a free, deadline-aware checklist.
+setnayan.com/signup$old$ IN body) > 0;
+
+-- ── money-dance-filipino-wedding ──
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$What it is really for
+
+On the surface, the money dance is a gift. Underneath, it is a blessing. Each pinned bill is a guest saying, out loud and with their own hands, "I want your life together to be abundant." For couples starting a household, the cash is a practical send-off — a cushion for the honeymoon, a help with the first months of married life, or simply a thank-you that lands where the couple needs it. But the deeper meaning is the line itself: the visible, dancing proof that an entire community is invested in this marriage working. You cannot fake a line that long, and you do not forget standing in it.$old$, $new$What is the money dance for?
+
+It is a gift and a blessing at once. On the surface, the money dance is a gift. Underneath, it is a blessing. Each pinned bill is a guest saying, out loud and with their own hands, "I want your life together to be abundant." For couples starting a household, the cash is a practical send-off — a cushion for the honeymoon, a help with the first months of married life, or simply a thank-you that lands where the couple needs it. But the deeper meaning is the line itself: the visible, dancing proof that an entire community is invested in this marriage working. You cannot fake a line that long, and you do not forget standing in it.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'money-dance-filipino-wedding'
+   AND position($old$What it is really for
+
+On the surface, the money dance is a gift. Underneath, it is a blessing. Each pinned bill is a guest saying, out loud and with their own hands, "I want your life together to be abundant." For couples starting a household, the cash is a practical send-off — a cushion for the honeymoon, a help with the first months of married life, or simply a thank-you that lands where the couple needs it. But the deeper meaning is the line itself: the visible, dancing proof that an entire community is invested in this marriage working. You cannot fake a line that long, and you do not forget standing in it.$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Where it comes from
+
+The money dance is not uniquely Filipino — versions appear at weddings across many cultures and communities — and in the Philippines it has become a beloved reception fixture that families have made warmly their own. The exact origins are blended and hard to pin to a single source, so it is best understood as a shared custom carried in and adapted over time, rather than a tradition with one tidy birthplace. However it arrived, the spirit has stayed remarkably consistent wherever it is done: prosperity, generosity, and a public, joyful show of support for the newlyweds.
+
+How it usually unfolds$old$, $new$Where did the money dance come from?
+
+From no single place: the money dance is not uniquely Filipino — versions appear at weddings across many cultures and communities — and in the Philippines it has become a beloved reception fixture that families have made warmly their own. The exact origins are blended and hard to pin to a single source, so it is best understood as a shared custom carried in and adapted over time, rather than a tradition with one tidy birthplace. However it arrived, the spirit has stayed remarkably consistent wherever it is done: prosperity, generosity, and a public, joyful show of support for the newlyweds.
+
+How does the money dance work?$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'money-dance-filipino-wedding'
+   AND position($old$Where it comes from
+
+The money dance is not uniquely Filipino — versions appear at weddings across many cultures and communities — and in the Philippines it has become a beloved reception fixture that families have made warmly their own. The exact origins are blended and hard to pin to a single source, so it is best understood as a shared custom carried in and adapted over time, rather than a tradition with one tidy birthplace. However it arrived, the spirit has stayed remarkably consistent wherever it is done: prosperity, generosity, and a public, joyful show of support for the newlyweds.
+
+How it usually unfolds$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$If you want to include it$old$, $new$How do you plan a money dance?$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'money-dance-filipino-wedding'
+   AND position($old$If you want to include it$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$And if the money dance is not your style, skip it without a second thought. Many couples do, swapping in a first dance, a same-day-edit video, a heartfelt toast, or simply more time on the floor with their guests. The point of the reception is joy, and there is more than one way to dance it. The tradition is generous precisely because it is freely given — so only do it if it feels like yours.
+
+Plan your reception program, guest list, and budget in one free workspace. Hosts pay 0% commission.
+setnayan.com/signup$old$, $new$Do you have to have a money dance?
+
+No — if the money dance is not your style, skip it without a second thought. Many couples do, swapping in a first dance, a same-day-edit video, a heartfelt toast, or simply more time on the floor with their guests. The point of the reception is joy, and there is more than one way to dance it. The tradition is generous precisely because it is freely given — so only do it if it feels like yours.
+
+Plan your reception program, money dance and all, as one run-of-show your host and suppliers read from.
+setnayan.com/features/schedule$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'money-dance-filipino-wedding'
+   AND position($old$And if the money dance is not your style, skip it without a second thought. Many couples do, swapping in a first dance, a same-day-edit video, a heartfelt toast, or simply more time on the floor with their guests. The point of the reception is joy, and there is more than one way to dance it. The tradition is generous precisely because it is freely given — so only do it if it feels like yours.
+
+Plan your reception program, guest list, and budget in one free workspace. Hosts pay 0% commission.
 setnayan.com/signup$old$ IN body) > 0;
 
 -- ── average-wedding-cost-philippines-2026 ──
@@ -1712,6 +2695,61 @@ setnayan.com/signup$old$, $new$See how the Setnayan budget sets your own target 
 setnayan.com/features/budget$new$), updated_at = now()
  WHERE is_journal IS TRUE AND slug = 'average-wedding-cost-philippines-2026'
    AND position($old$Set your own number and track every peso against it — free with your Setnayan workspace.
+setnayan.com/signup$old$ IN body) > 0;
+
+-- ── how-to-trim-your-wedding-guest-list ──
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Cut by rule, never by name
+
+The moment you start crossing out specific people, each cut becomes a judgement on that person — and a potential argument with whoever invited them. A rule sidesteps all of that. Set one clear boundary that applies to everyone equally, then let the boundary do the cutting for you. When someone asks why their cousin was not included, the answer is not "we did not want them" but "we kept the reception adults-only" or "we only invited partners we had met" — a policy, not a snub. A few rules tend to do the heaviest lifting:$old$, $new$How do you cut a guest list without offending anyone?
+
+Set one clear rule that applies to everyone equally, and let the rule do the cutting for you. The moment you start crossing out specific people, each cut becomes a judgement on that person — and a potential argument with whoever invited them. A rule sidesteps all of that. When someone asks why their cousin was not included, the answer is not "we did not want them" but "we kept the reception adults-only" or "we only invited partners we had met" — a policy, not a snub. A few rules tend to do the heaviest lifting:$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'how-to-trim-your-wedding-guest-list'
+   AND position($old$Cut by rule, never by name
+
+The moment you start crossing out specific people, each cut becomes a judgement on that person — and a potential argument with whoever invited them. A rule sidesteps all of that. Set one clear boundary that applies to everyone equally, then let the boundary do the cutting for you. When someone asks why their cousin was not included, the answer is not "we did not want them" but "we kept the reception adults-only" or "we only invited partners we had met" — a policy, not a snub. A few rules tend to do the heaviest lifting:$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Handle the parents with real respect
+
+If your parents are contributing to the wedding, their guests deserve genuine consideration — but the list still has a ceiling, and someone has to hold it. Rather than vetoing their choices outright, give each side a fixed allocation and let them prioritise within it. A line like, "We have room for forty from your side — can you help us choose the most important ones?" turns you from the villain into a partner in a shared puzzle. The decision becomes theirs to make, inside a number you can actually afford. It preserves their dignity and your budget at the same time, which is the whole point. The only thing worse than a firm boundary is a fuzzy one that quietly breaks and lets the count balloon again.
+
+Lean on the tiers, and keep a quiet B-list
+
+If you sorted your guests into tiers when you first built the list, this stage is nearly done for you. Trim from the bottom tier first, and only move up if you truly must. There is also a practical, well-kept secret worth using: a quiet B-list. As your firm declines arrive — and in any Filipino wedding, some always will — you can extend warm, genuine invitations to the next tier, with enough lead time that no one ever suspects there was an order to it. Done thoughtfully and early, no guest is the wiser, and your most-wanted people still get their chance to come.
+
+A few moves to avoid
+
+Some shortcuts cause more hurt than they save. Do not invite someone to the church but pointedly leave them off the reception, unless your families clearly understand these as two separate gatherings — otherwise it reads as a deliberate slight. Do not announce on social media that the wedding is "intimate" and then be seen inviting half the office. And above all, never promise an invitation you are not certain you can keep. An un-invite stings far more than a never-invite ever could. Trimming is uncomfortable, but a wedding you can genuinely afford and enjoy is worth a few awkward conversations. The people who love you will understand a smaller wedding; the ones who would hold it against you were almost certainly tier three to begin with.
+
+Sort guests by side and tier so trimming is a quiet adjustment, not a battle — free with your Setnayan workspace.
+setnayan.com/signup$old$, $new$What if your parents want to invite more people?
+
+Give each side a fixed allocation and let them prioritise within it. If your parents are contributing to the wedding, their guests deserve genuine consideration — but the list still has a ceiling, and someone has to hold it, so ask rather than veto. A line like, "We have room for forty from your side — can you help us choose the most important ones?" turns you from the villain into a partner in a shared puzzle. The decision becomes theirs to make, inside a number you can actually afford. It preserves their dignity and your budget at the same time, which is the whole point. The only thing worse than a firm boundary is a fuzzy one that quietly breaks and lets the count balloon again.
+
+Who do you cut first?
+
+The bottom tier, and only move up if you truly must. If you sorted your guests into tiers when you first built the list, this stage is nearly done for you. There is also a practical, well-kept secret worth using: a quiet B-list. As your firm declines arrive — and in any Filipino wedding, some always will — you can extend warm, genuine invitations to the next tier, with enough lead time that no one ever suspects there was an order to it. Done thoughtfully and early, no guest is the wiser, and your most-wanted people still get their chance to come.
+
+What should you never do when trimming?
+
+Never promise an invitation you are not certain you can keep: an un-invite stings far more than a never-invite ever could. Other shortcuts cause more hurt than they save too. Do not invite someone to the church but pointedly leave them off the reception, unless your families clearly understand these as two separate gatherings — otherwise it reads as a deliberate slight. Do not announce on social media that the wedding is "intimate" and then be seen inviting half the office. Trimming is uncomfortable, but a wedding you can genuinely afford and enjoy is worth a few awkward conversations. The people who love you will understand a smaller wedding; the ones who would hold it against you were almost certainly tier three to begin with.
+
+See how the guest list keeps every name, side and reply in one place while you trim.
+setnayan.com/features/guest-list$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'how-to-trim-your-wedding-guest-list'
+   AND position($old$Handle the parents with real respect
+
+If your parents are contributing to the wedding, their guests deserve genuine consideration — but the list still has a ceiling, and someone has to hold it. Rather than vetoing their choices outright, give each side a fixed allocation and let them prioritise within it. A line like, "We have room for forty from your side — can you help us choose the most important ones?" turns you from the villain into a partner in a shared puzzle. The decision becomes theirs to make, inside a number you can actually afford. It preserves their dignity and your budget at the same time, which is the whole point. The only thing worse than a firm boundary is a fuzzy one that quietly breaks and lets the count balloon again.
+
+Lean on the tiers, and keep a quiet B-list
+
+If you sorted your guests into tiers when you first built the list, this stage is nearly done for you. Trim from the bottom tier first, and only move up if you truly must. There is also a practical, well-kept secret worth using: a quiet B-list. As your firm declines arrive — and in any Filipino wedding, some always will — you can extend warm, genuine invitations to the next tier, with enough lead time that no one ever suspects there was an order to it. Done thoughtfully and early, no guest is the wiser, and your most-wanted people still get their chance to come.
+
+A few moves to avoid
+
+Some shortcuts cause more hurt than they save. Do not invite someone to the church but pointedly leave them off the reception, unless your families clearly understand these as two separate gatherings — otherwise it reads as a deliberate slight. Do not announce on social media that the wedding is "intimate" and then be seen inviting half the office. And above all, never promise an invitation you are not certain you can keep. An un-invite stings far more than a never-invite ever could. Trimming is uncomfortable, but a wedding you can genuinely afford and enjoy is worth a few awkward conversations. The people who love you will understand a smaller wedding; the ones who would hold it against you were almost certainly tier three to begin with.
+
+Sort guests by side and tier so trimming is a quiet adjustment, not a battle — free with your Setnayan workspace.
 setnayan.com/signup$old$ IN body) > 0;
 
 -- ── buffet-vs-plated-vs-family-style-wedding ──
@@ -1841,6 +2879,55 @@ Remember your guests are busy too
 
 The holidays pull everyone in a dozen directions — office parties, family reunions, Noche Buena, travel. The earlier your guests know your date, the better your turnout will be, so send save-the-dates well ahead and your formal invitations on time. If many guests are flying in or driving from the province, a date in the calmer first half of the month, away from the Christmas-to-New-Year rush, can make travel and lodging far easier on them. Flights and bus tickets get scarce and pricey as the season peaks, and hotels near popular venues book up, so the more lead time you give, the kinder you are to everyone making the trip. A little consideration here is the difference between a full church and empty pews.$old$ IN body) > 0;
 
+-- ── rainy-season-wedding-philippines ──
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Why couples choose the rainy months on purpose
+
+There is a quiet advantage to marrying off-peak that rarely gets talked about. When the calendar empties, demand eases, and the suppliers and venues that are impossible to book in December suddenly have room to say yes. The light through the clouds is gentler for photographs, gardens are at their most lush and alive, and the whole season carries a cooler, more intimate mood than the hot, crowded peak. For couples who care more about choice and atmosphere than about a guaranteed blue sky, the wet months can be the smartest booking of the year.$old$, $new$Is the rainy season a good time to get married?
+
+It can be: dates are easier to book, the light is gentler, and gardens are at their greenest. There is a quiet advantage to marrying off-peak that rarely gets talked about. When the calendar empties, demand eases, and the suppliers and venues that are impossible to book in December suddenly have room to say yes. The light through the clouds is gentler for photographs, gardens are at their most lush and alive, and the whole season carries a cooler, more intimate mood than the hot, crowded peak. For couples who care more about choice and atmosphere than about a guaranteed blue sky, the wet months can be the smartest booking of the year.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'rainy-season-wedding-philippines'
+   AND position($old$Why couples choose the rainy months on purpose
+
+There is a quiet advantage to marrying off-peak that rarely gets talked about. When the calendar empties, demand eases, and the suppliers and venues that are impossible to book in December suddenly have room to say yes. The light through the clouds is gentler for photographs, gardens are at their most lush and alive, and the whole season carries a cooler, more intimate mood than the hot, crowded peak. For couples who care more about choice and atmosphere than about a guaranteed blue sky, the wet months can be the smartest booking of the year.$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Build the day around a covered plan
+
+The heart of rainy-season planning is one decision, and everything else flows from it: where does everyone go the moment it pours? Answer that before you choose your colours, your flowers, or anything else, and most of the worry simply dissolves. An indoor ceremony space, a tented reception with proper sidewalls, or a venue with a genuine covered alternative already on-site turns weather from a threat into a footnote your guests will barely notice.$old$, $new$How do you plan a wedding around the rain?
+
+Decide first where everyone goes the moment it pours; everything else flows from that one decision. Answer it before you choose your colours, your flowers, or anything else, and most of the worry simply dissolves. An indoor ceremony space, a tented reception with proper sidewalls, or a venue with a genuine covered alternative already on-site turns weather from a threat into a footnote your guests will barely notice.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'rainy-season-wedding-philippines'
+   AND position($old$Build the day around a covered plan
+
+The heart of rainy-season planning is one decision, and everything else flows from it: where does everyone go the moment it pours? Answer that before you choose your colours, your flowers, or anything else, and most of the worry simply dissolves. An indoor ceremony space, a tented reception with proper sidewalls, or a venue with a genuine covered alternative already on-site turns weather from a threat into a footnote your guests will barely notice.$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Tell your guests and let your suppliers in on the plan
+
+Comfort is half the battle, and most of it is won with a few small courtesies. Note on the invitation that the wedding goes on rain or shine, gently suggest closed shoes for a garden setting, and make sure your coordinator and every single supplier know the wet-weather sequence by heart. A rehearsed team moves guests under cover before most people register the first drops. It helps, too, to think of the rain as part of the story rather than its enemy — some of the most-loved wedding photographs ever taken are of couples laughing under a shared umbrella, of clear domes catching the light, of a reception glowing warm against a grey sky. Brief your photographer to be ready for it, and a shower becomes a scene instead of a setback.
+
+A coordinator who has walked the rain plan in advance is worth more than any forecast app on the morning of your wedding. And because the wet season carries a real, if small, chance of a storm serious enough to force a change of date, it pays to plan with a workspace that can move with you. When your timeline is set against the season, a checklist that re-dates every deadline around the wedding keeps everything honest — and if weather ever forces a reschedule, the whole countdown shifts in one step instead of leaving you to recalculate by hand. A rainy-season wedding asks for a little extra foresight, and rewards it generously: calmer suppliers, gentler light, lower competition, and a date you could actually secure. Plan for the downpour, hope for the sun, and either way, it will be set na.
+
+Keep your timeline, guest list, and budget in one place that adjusts when your date moves — free with every Setnayan account.
+setnayan.com/signup$old$, $new$What should your guests and suppliers know?
+
+That the wedding goes on rain or shine, and exactly what happens if it pours. Comfort is half the battle, and most of it is won with a few small courtesies: say rain or shine on the invitation, gently suggest closed shoes for a garden setting, and make sure your coordinator and every single supplier know the wet-weather sequence by heart. A rehearsed team moves guests under cover before most people register the first drops. It helps, too, to think of the rain as part of the story rather than its enemy — some of the most-loved wedding photographs ever taken are of couples laughing under a shared umbrella, of clear domes catching the light, of a reception glowing warm against a grey sky. Brief your photographer to be ready for it, and a shower becomes a scene instead of a setback. A coordinator who has walked the rain plan in advance is worth more than any forecast app on the morning of your wedding.
+
+What if a storm forces a change of date?
+
+Move the date and let the plan move with it. The wet season carries a real, if small, chance of a storm serious enough to force a change of date, so it pays to plan with a workspace that can move with you. When your timeline is set against the season, a checklist that re-dates every deadline around the wedding keeps everything honest — and if weather ever forces a reschedule, the whole countdown shifts in one step instead of leaving you to recalculate by hand. A rainy-season wedding asks for a little extra foresight, and rewards it generously: calmer suppliers, gentler light, lower competition, and a date you could actually secure. Plan for the downpour, hope for the sun, and either way, it will be set na.
+
+See how the Schedule keeps your day in order, and moves every later moment when one runs late.
+setnayan.com/features/schedule$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'rainy-season-wedding-philippines'
+   AND position($old$Tell your guests and let your suppliers in on the plan
+
+Comfort is half the battle, and most of it is won with a few small courtesies. Note on the invitation that the wedding goes on rain or shine, gently suggest closed shoes for a garden setting, and make sure your coordinator and every single supplier know the wet-weather sequence by heart. A rehearsed team moves guests under cover before most people register the first drops. It helps, too, to think of the rain as part of the story rather than its enemy — some of the most-loved wedding photographs ever taken are of couples laughing under a shared umbrella, of clear domes catching the light, of a reception glowing warm against a grey sky. Brief your photographer to be ready for it, and a shower becomes a scene instead of a setback.
+
+A coordinator who has walked the rain plan in advance is worth more than any forecast app on the morning of your wedding. And because the wet season carries a real, if small, chance of a storm serious enough to force a change of date, it pays to plan with a workspace that can move with you. When your timeline is set against the season, a checklist that re-dates every deadline around the wedding keeps everything honest — and if weather ever forces a reschedule, the whole countdown shifts in one step instead of leaving you to recalculate by hand. A rainy-season wedding asks for a little extra foresight, and rewards it generously: calmer suppliers, gentler light, lower competition, and a date you could actually secure. Plan for the downpour, hope for the sun, and either way, it will be set na.
+
+Keep your timeline, guest list, and budget in one place that adjusts when your date moves — free with every Setnayan account.
+setnayan.com/signup$old$ IN body) > 0;
+
 -- ── visayan-cebuano-wedding-traditions ──
 UPDATE public.creator_chapters
    SET body = replace(body, $old$The families meet first
@@ -1879,6 +2966,50 @@ setnayan.com/features/event-hub$new$), updated_at = now()
  WHERE is_journal IS TRUE AND slug = 'visayan-cebuano-wedding-traditions'
    AND position($old$Ready to map out your own Visayan wedding, from the family meeting to the feast?
 setnayan.com/signup$old$ IN body) > 0;
+
+-- ── cord-veil-coins-wedding-meaning ──
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$The veil: clothed as one
+
+The veil is a single length of cloth, usually white or ivory, draped to cover the bride's head and the groom's shoulders at the same time. Two veil sponsors step forward to pin it in place while the couple kneels, and for a few seconds the two of them are joined under one piece of fabric. The image is plain and powerful: two separate people, now clothed as one. Many families read it as health, protection, and the sheltering of the home they are about to build — a covering that says the couple will face whatever comes together, under the same roof, sharing the same shelter.
+
+The cord: a union without end
+
+After the veil, the cord sponsors loop a single cord over the couple's shoulders in a figure eight — the yugal. Often it is a decorative rope, sometimes a string of sampaguita or other flowers, sometimes beads, occasionally a rosary chosen for its meaning. Whatever the material, the shape is the message. A figure eight has no beginning and no end; it is the line of infinity, laid gently across two pairs of shoulders. And notice that it binds loosely, never tightly — a union freely entered, held by choice rather than by force. The couple can lean toward each other within it, which is rather the point.$old$, $new$What does the veil mean at a Filipino wedding?
+
+Two separate people, now clothed as one. The veil is a single length of cloth, usually white or ivory, draped to cover the bride's head and the groom's shoulders at the same time. Two veil sponsors step forward to pin it in place while the couple kneels, and for a few seconds the two of them are joined under one piece of fabric. The image is plain and powerful. Many families also read it as health, protection, and the sheltering of the home they are about to build — a covering that says the couple will face whatever comes together, under the same roof, sharing the same shelter.
+
+What does the cord mean?
+
+A union without end. After the veil, the cord sponsors loop a single cord over the couple's shoulders in a figure eight — the yugal. Often it is a decorative rope, sometimes a string of sampaguita or other flowers, sometimes beads, occasionally a rosary chosen for its meaning. Whatever the material, the shape is the message. A figure eight has no beginning and no end; it is the line of infinity, laid gently across two pairs of shoulders. And notice that it binds loosely, never tightly — a union freely entered, held by choice rather than by force. The couple can lean toward each other within it, which is rather the point.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'cord-veil-coins-wedding-meaning'
+   AND position($old$The veil: clothed as one
+
+The veil is a single length of cloth, usually white or ivory, draped to cover the bride's head and the groom's shoulders at the same time. Two veil sponsors step forward to pin it in place while the couple kneels, and for a few seconds the two of them are joined under one piece of fabric. The image is plain and powerful: two separate people, now clothed as one. Many families read it as health, protection, and the sheltering of the home they are about to build — a covering that says the couple will face whatever comes together, under the same roof, sharing the same shelter.
+
+The cord: a union without end
+
+After the veil, the cord sponsors loop a single cord over the couple's shoulders in a figure eight — the yugal. Often it is a decorative rope, sometimes a string of sampaguita or other flowers, sometimes beads, occasionally a rosary chosen for its meaning. Whatever the material, the shape is the message. A figure eight has no beginning and no end; it is the line of infinity, laid gently across two pairs of shoulders. And notice that it binds loosely, never tightly — a union freely entered, held by choice rather than by force. The couple can lean toward each other within it, which is rather the point.$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$The arrhae: thirteen coins, one promise
+
+Then come the coins. The groom takes the arrhae — 13 coins, blessed by the officiant — and pours them into the bride's open, cupped hands, sometimes passing them back and forth between the two of them first. It is a pledge of provision: a promise that what he has, he places in her care and in the care of the household they are starting. The number 13 carries its own quiet weight, often linked to the months of the year or to abundance. Many couples now treat the rite as a shared vow rather than a one-way gift, both partners committing aloud, with their hands, to provide for and trust each other.$old$, $new$What do the 13 coins, the arrhae, mean?
+
+They are a pledge of provision: a promise that what the groom has, he places in the bride's care and in the care of the household they are starting. The groom takes the arrhae — 13 coins, blessed by the officiant — and pours them into her open, cupped hands, sometimes passing them back and forth between the two of them first. The number 13 carries its own quiet weight, often linked to the months of the year or to abundance. Many couples now treat the rite as a shared vow rather than a one-way gift, both partners committing aloud, with their hands, to provide for and trust each other.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'cord-veil-coins-wedding-meaning'
+   AND position($old$The arrhae: thirteen coins, one promise
+
+Then come the coins. The groom takes the arrhae — 13 coins, blessed by the officiant — and pours them into the bride's open, cupped hands, sometimes passing them back and forth between the two of them first. It is a pledge of provision: a promise that what he has, he places in her care and in the care of the household they are starting. The number 13 carries its own quiet weight, often linked to the months of the year or to abundance. Many couples now treat the rite as a shared vow rather than a one-way gift, both partners committing aloud, with their hands, to provide for and trust each other.$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$How to make them yours
+
+If you are planning a ceremony with these rites, decide early who will perform each one — the veil, cord, and coin sponsors belong to your entourage and deserve to be asked in person, not by group chat. Coordinate the order with your officiant, since parishes differ, and walk through it once at the rehearsal so no one is unsure where to stand. Brief your photo-and-video team specifically so they catch the moment the cord settles and the coins fall; these are the frames couples treasure most, and they happen only once. And if a rite does not fit your faith or your story, leave it out with a clear conscience. Not every couple does every one, and a wedding is no less married, and no less meaningful, for it.$old$, $new$How do you include these rites in your ceremony?
+
+Choose your sponsors early and confirm the order with your officiant. The veil, cord, and coin sponsors belong to your entourage and deserve to be asked in person, not by group chat. Parishes differ, so walk through it once at the rehearsal so no one is unsure where to stand. Brief your photo-and-video team specifically so they catch the moment the cord settles and the coins fall; these are the frames couples treasure most, and they happen only once. And if a rite does not fit your faith or your story, leave it out with a clear conscience. Not every couple does every one, and a wedding is no less married, and no less meaningful, for it.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'cord-veil-coins-wedding-meaning'
+   AND position($old$How to make them yours
+
+If you are planning a ceremony with these rites, decide early who will perform each one — the veil, cord, and coin sponsors belong to your entourage and deserve to be asked in person, not by group chat. Coordinate the order with your officiant, since parishes differ, and walk through it once at the rehearsal so no one is unsure where to stand. Brief your photo-and-video team specifically so they catch the moment the cord settles and the coins fall; these are the frames couples treasure most, and they happen only once. And if a rite does not fit your faith or your story, leave it out with a clear conscience. Not every couple does every one, and a wedding is no less married, and no less meaningful, for it.$old$ IN body) > 0;
 
 -- ── how-to-set-a-wedding-budget-philippines ──
 UPDATE public.creator_chapters
@@ -1931,6 +3062,59 @@ Decide what matters most to the two of you
 A budget is also a values exercise. Before you book anything, agree on the two or three things that matter most — perhaps the food, the photos, or a venue you have always dreamed of — and protect their share of the total. Everything else can flex. When something has to give, you trim from the areas you already agreed are less important, rather than arguing about it in a stressful week three months out. This single conversation prevents most of the money tension couples feel, because every later choice is measured against a decision you already made together, calmly, at the start. Hosts pay 0% commission. The price you agree with a supplier is the price you pay.
 
 Build your budget line by line and log every payment against it — the budget tracker is free with your Setnayan workspace.
+setnayan.com/signup$old$ IN body) > 0;
+
+-- ── how-to-make-a-wedding-guest-list-philippines ──
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Start with the number, not the names
+
+It is tempting to open a blank sheet and start typing names as they come to mind. Resist that. Decide your target headcount first, because that single number drives the two biggest costs of the entire wedding. Catering scales almost exactly with the count — every additional guest is another plate, another chair, another centrepiece — and your venue has to seat everyone comfortably with room for the program and the dance floor. So agree on a range you can genuinely afford and want to host, then build the list to fit it. Working in this order means the list serves the budget, rather than the budget scrambling to chase an ever-growing list. It is far kinder to set the ceiling once than to keep apologising for it later.$old$, $new$Where do you start a wedding guest list?
+
+With a target headcount, not the names. It is tempting to open a blank sheet and start typing names as they come to mind; resist that, because that single number drives the two biggest costs of the entire wedding. Catering scales almost exactly with the count — every additional guest is another plate, another chair, another centrepiece — and your venue has to seat everyone comfortably with room for the program and the dance floor. So agree on a range you can genuinely afford and want to host, then build the list to fit it. Working in this order means the list serves the budget, rather than the budget scrambling to chase an ever-growing list. It is far kinder to set the ceiling once than to keep apologising for it later.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'how-to-make-a-wedding-guest-list-philippines'
+   AND position($old$Start with the number, not the names
+
+It is tempting to open a blank sheet and start typing names as they come to mind. Resist that. Decide your target headcount first, because that single number drives the two biggest costs of the entire wedding. Catering scales almost exactly with the count — every additional guest is another plate, another chair, another centrepiece — and your venue has to seat everyone comfortably with room for the program and the dance floor. So agree on a range you can genuinely afford and want to host, then build the list to fit it. Working in this order means the list serves the budget, rather than the budget scrambling to chase an ever-growing list. It is far kinder to set the ceiling once than to keep apologising for it later.$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Divide the slots before anyone suggests a name
+
+In a Filipino wedding, the list rarely belongs to the couple alone. Parents often contribute financially and emotionally, and they will have people they genuinely expect to invite — old friends, business contacts, relatives you have never met. The kindest way to handle this is to agree on a split before any names come up. Give a clear share to the bride's side, the groom's side, and the couple. When everyone knows their allocation, the conversation changes completely. Instead of you having to veto a specific tita, each side simply chooses who fits within their own slots. That shift — from rejecting people to prioritising them — is what keeps the peace at home.$old$, $new$How do you split the guest list between families?
+
+Agree on a split before any names come up: a clear share for the bride's side, the groom's side, and the couple. In a Filipino wedding, the list rarely belongs to the couple alone. Parents often contribute financially and emotionally, and they will have people they genuinely expect to invite — old friends, business contacts, relatives you have never met. When everyone knows their allocation, the conversation changes completely. Instead of you having to veto a specific tita, each side simply chooses who fits within their own slots. That shift — from rejecting people to prioritising them — is what keeps the peace at home.$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'how-to-make-a-wedding-guest-list-philippines'
+   AND position($old$Divide the slots before anyone suggests a name
+
+In a Filipino wedding, the list rarely belongs to the couple alone. Parents often contribute financially and emotionally, and they will have people they genuinely expect to invite — old friends, business contacts, relatives you have never met. The kindest way to handle this is to agree on a split before any names come up. Give a clear share to the bride's side, the groom's side, and the couple. When everyone knows their allocation, the conversation changes completely. Instead of you having to veto a specific tita, each side simply chooses who fits within their own slots. That shift — from rejecting people to prioritising them — is what keeps the peace at home.$old$ IN body) > 0;
+UPDATE public.creator_chapters
+   SET body = replace(body, $old$Sort everyone into tiers
+
+Not every guest carries the same weight, and admitting that openly is what makes later decisions painless. A simple tier system does the hard thinking up front. Tier one is the people you cannot imagine the day without — immediate family, the entourage, your closest friends. Tier two is the warm circle you would genuinely love to have there. Tier three is the wider net: colleagues, extended relatives, your parents' acquaintances, and lola's friends. If your numbers run over, or if you hold the venue back to something more intimate, you trim from the bottom up — and because the hardest choices were already made when you built the tiers, the cutting is calm rather than agonising.
+
+Keep one master list, shared between you
+
+The fastest way to lose your sanity is to track guests across three different chat threads, a notes app, and a printout taped to the fridge. Keep a single master list that both partners can see and update, with each guest's side, tier, and reply status in one place. When the list lives in one spot, the final headcount your caterer needs is a glance away rather than a frantic recount the week before. It also keeps both of you honest with each other — no surprise additions, no duplicate invitations, no awkward moment when two relatives realise they were each promised the same plus-one. One list, shared, is the quiet backbone of a guest list that never spirals.
+
+Build one shared guest list — sorted by side and tier, with RSVP status tracked for you — free with every Setnayan account.
+setnayan.com/signup$old$, $new$How do you decide who matters most?
+
+Sort everyone into three tiers, from the people you cannot imagine the day without to the wider net. Not every guest carries the same weight, and admitting that openly is what makes later decisions painless. Tier one is the people you cannot imagine the day without — immediate family, the entourage, your closest friends. Tier two is the warm circle you would genuinely love to have there. Tier three is the wider net: colleagues, extended relatives, your parents' acquaintances, and lola's friends. If your numbers run over, or if you hold the venue back to something more intimate, you trim from the bottom up — and because the hardest choices were already made when you built the tiers, the cutting is calm rather than agonising.
+
+Where should you keep the guest list?
+
+In one master list that both partners can see and update, with each guest's side, tier, and reply status in one place. The fastest way to lose your sanity is to track guests across three different chat threads, a notes app, and a printout taped to the fridge. When the list lives in one spot, the final headcount your caterer needs is a glance away rather than a frantic recount the week before. It also keeps both of you honest with each other — no surprise additions, no duplicate invitations, no awkward moment when two relatives realise they were each promised the same plus-one. One list, shared, is the quiet backbone of a guest list that never spirals.
+
+See how one guest list keeps every guest's side, role and reply in one place.
+setnayan.com/features/guest-list$new$), updated_at = now()
+ WHERE is_journal IS TRUE AND slug = 'how-to-make-a-wedding-guest-list-philippines'
+   AND position($old$Sort everyone into tiers
+
+Not every guest carries the same weight, and admitting that openly is what makes later decisions painless. A simple tier system does the hard thinking up front. Tier one is the people you cannot imagine the day without — immediate family, the entourage, your closest friends. Tier two is the warm circle you would genuinely love to have there. Tier three is the wider net: colleagues, extended relatives, your parents' acquaintances, and lola's friends. If your numbers run over, or if you hold the venue back to something more intimate, you trim from the bottom up — and because the hardest choices were already made when you built the tiers, the cutting is calm rather than agonising.
+
+Keep one master list, shared between you
+
+The fastest way to lose your sanity is to track guests across three different chat threads, a notes app, and a printout taped to the fridge. Keep a single master list that both partners can see and update, with each guest's side, tier, and reply status in one place. When the list lives in one spot, the final headcount your caterer needs is a glance away rather than a frantic recount the week before. It also keeps both of you honest with each other — no surprise additions, no duplicate invitations, no awkward moment when two relatives realise they were each promised the same plus-one. One list, shared, is the quiet backbone of a guest list that never spirals.
+
+Build one shared guest list — sorted by side and tier, with RSVP status tracked for you — free with every Setnayan account.
 setnayan.com/signup$old$ IN body) > 0;
 
 -- ── how-to-choose-a-wedding-caterer-philippines ──

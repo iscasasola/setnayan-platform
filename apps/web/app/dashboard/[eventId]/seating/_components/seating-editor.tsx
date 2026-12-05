@@ -385,9 +385,11 @@ const SLIDE_MAX_M = 1.5;
 const SERPENTINE_FIT_CAP = 6;
 /** 👁 How light a thing outside the step's focus is drawn (Room · Tables · People — owner 6 Dec 2026). */
 const STEP_FADE = 0.35;
-/** The same lightness for every room part at once (the editor's own parts carry `data-room-part`, the six venue parts
- *  `data-venue-part`) — one class on the world layer, so no part can be missed. */
-const ROOM_PARTS_FADED = '[&_[data-room-part]]:opacity-[0.35] [&_[data-venue-part]]:opacity-[0.35]';
+/** The same lightness for every room part at once — one class on the world layer, so no part can be missed: the
+ *  editor's own parts carry `data-room-part`; the six venue parts carry `data-venue-part` on their presses, and the
+ *  pieces drawn BESIDE a press (a standing table's disc, a door's bar on the wall, a section's name) their own marks. */
+const ROOM_PARTS_FADED =
+  '[&_[data-room-part]]:opacity-[0.35] [&_[data-venue-part]]:opacity-[0.35] [&_[data-venue-standing]]:opacity-[0.35] [&_[data-venue-door-bar]]:opacity-[0.35] [&_[data-venue-section]]:opacity-[0.35]';
 
 // The phone's Type ▾ groups the catalog by kind, in plain words.
 const TABLE_KIND_WORD: Record<TableShapeHint, string> = {

@@ -4144,6 +4144,13 @@ input[type='range'].sn-shake::-moz-range-thumb { animation: sn-m-shake var(--sn-
   --sn-m-row-open:      320ms;
   --sn-m-row-shut:      260ms;
   --sn-m-swipe-snap:    220ms;
+  /* 📷 Papic camera (v13): the record ⇄ stop morph, its fade, and the camera's own clocks. */
+  --sn-m-cam-morph:     400ms;
+  --sn-m-cam-morph-e:   cubic-bezier(.32,.72,0,1);
+  --sn-m-cam-fade:      120ms;
+  --sn-m-cam-second:    1000ms;
+  --sn-m-cam-breathe:   2400ms;
+  --sn-m-cam-stamp:     7000ms;
   /* 📌 THE PINNED ROW'S HEIGHT — the one 44-px line a collapsing top leaves on screen (v108/v110). A sticky day heading
      under it stands at `top: var(--sn-pin-h)`. 🔒 app/_components/collapsing-top/the-top-scrolls-up-and-locks.test.ts */
   --sn-pin-h:       44px;

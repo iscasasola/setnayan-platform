@@ -74,6 +74,7 @@ const SAID_BY_THE_NOTICE: ReadonlySet<string> = new Set([
   'vendorMedia',
 ]);
 import type { MemoriesManagerRole } from '@/lib/memories-rules';
+import '@/app/papic/guest/_components/papic-challenges.css';
 
 export const metadata = { title: 'Memories' };
 

@@ -17,6 +17,7 @@ const ALLOWED = new Set([
   'lib/venue-parts-3d.ts', // the 3D drawing
   'app/[slug]/venue/_lib/venue-scene-joins.server.ts', // the guest walk's floor join
   'app/dashboard/[eventId]/seating/_components/seating-editor.tsx', // the 2D Room step (Auto arrange keeps off them)
+  'app/dev/guests-lab/lab-venue-parts.ts', // the dev lab's sample Cale-Ice floor (labs are exempt; it seats nobody)
 ]);
 
 function walk(dir: string, out: string[]) {

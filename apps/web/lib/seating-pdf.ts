@@ -220,7 +220,10 @@ export async function buildSeatingPdf(input: SeatingPdfInput): Promise<Uint8Arra
     return pct(p.x, p.y);
   });
 
-  type Rect = { cx: number; cy: number; w: number; h: number; label: string; dashed?: boolean; fill?: boolean; round?: boolean };
+  type Rect = { cx: number; cy: number; w: number; h: number; label: string; dashed?: boolean; fill?: boolean; round?: boolean; overhead?: boolean;
+    /** A second, smaller line under the label (a raised dance floor's height). */ sub?: string;
+    /** A fixed label size for a narrow part (a tunnel) whose word would otherwise be cut. */ size?: number;
+    /** A door on a side wall prints its word outside the wall, beside it, instead of inside a 0.6 m sliver. */ tagOut?: 'left' | 'right' };
   const els: Rect[] = [];
   const pctRect = (x: number, y: number, w: number, h: number) => ({ ...pct(x, y), w: (w / 100) * room.w, h: (h / 100) * room.d });
   if (floorPlan.dance_enabled) {
@@ -234,7 +237,8 @@ export async function buildSeatingPdf(input: SeatingPdfInput): Promise<Uint8Arra
       cy: r.y,
       w: round ? across : r.w,
       h: round ? across : r.h,
-      label: raise !== null ? `DANCE FLOOR · RAISED ${raise} M` : 'DANCE FLOOR',
+      label: 'DANCE FLOOR',
+      sub: raise !== null ? `RAISED ${raise} M` : undefined,
       dashed: true,
       round,
     });
@@ -259,12 +263,12 @@ export async function buildSeatingPdf(input: SeatingPdfInput): Promise<Uint8Arra
       if (!c) continue;
       const along = doorWidthM(d);
       const side = d.wall === 'left' || d.wall === 'right';
-      els.push({ cx: c.x, cy: c.y, w: side ? 0.6 : along, h: side ? along : 0.6, label: d.kind === 'main' ? 'MAIN' : 'SERVICE', fill: d.kind === 'main' });
+      els.push({ cx: c.x, cy: c.y, w: side ? 0.6 : along, h: side ? along : 0.6, label: d.kind === 'main' ? 'MAIN' : 'SERVICE', fill: d.kind === 'main', tagOut: d.wall === 'left' ? 'left' : d.wall === 'right' ? 'right' : undefined });
     }
     for (const t of parts.tunnels) {
       const door = byId.get(t.doorId);
       const r = door ? tunnelRect(rooms, door, t) : null;
-      if (r) els.push({ cx: r.x + r.w / 2, cy: r.y + r.h / 2, w: r.w, h: r.h, label: 'TUNNEL' });
+      if (r) els.push({ cx: r.x + r.w / 2, cy: r.y + r.h / 2, w: r.w, h: r.h, label: 'TUNNEL', size: 5 });
     }
     for (const st of parts.standing) {
       const c = pct(st.x, st.y);
@@ -272,7 +276,7 @@ export async function buildSeatingPdf(input: SeatingPdfInput): Promise<Uint8Arra
     }
     for (const tr of parts.trusses) {
       const c = pct(tr.x, tr.y);
-      els.push({ cx: c.x, cy: c.y, w: tr.widthM, h: tr.lengthM, label: 'TRUSS · OVERHEAD', dashed: true });
+      els.push({ cx: c.x, cy: c.y, w: tr.widthM, h: tr.lengthM, label: 'TRUSS · OVERHEAD', dashed: true, overhead: true });
     }
   }
   if (!parts && floorPlan.entrance_enabled) {
@@ -415,7 +419,11 @@ export async function buildSeatingPdf(input: SeatingPdfInput): Promise<Uint8Arra
         borderWidth: 0.8,
         borderDashArray: e.dashed ? [3, 2] : undefined,
       });
-      if (e.label) label(page1, e.label, X(e.cx), Y(e.cy), Math.max(4.5, Math.min(8, e.h * k * 0.5)), bold, theme.soft, e.w * k - 4);
+      if (e.label) {
+        const size = Math.max(4.5, Math.min(8, e.h * k * 0.5));
+        label(page1, e.label, X(e.cx), Y(e.cy) + (e.sub ? size * 0.6 : 0), size, bold, theme.soft, e.w * k - 4);
+        if (e.sub) label(page1, e.sub, X(e.cx), Y(e.cy) - size * 0.7, Math.max(4.5, size - 2), bold, theme.soft, e.w * k - 4);
+      }
       continue;
     }
     page1.drawRectangle({
@@ -423,12 +431,30 @@ export async function buildSeatingPdf(input: SeatingPdfInput): Promise<Uint8Arra
       y: y0,
       width: e.w * k,
       height: e.h * k,
-      color: e.fill ? lighten(theme.ink, 0.9) : theme.paper,
+      // An overhead frame (the truss) is an outline only: what stands under it still prints.
+      color: e.overhead ? undefined : e.fill ? lighten(theme.ink, 0.9) : theme.paper,
       borderColor: theme.ink,
       borderWidth: 0.8,
       borderDashArray: e.dashed ? [3, 2] : undefined,
     });
-    label(page1, e.label, X(e.cx), Y(e.cy), Math.max(4.5, Math.min(8, e.h * k * 0.5)), bold, theme.soft, e.w * k - 4);
+    if (e.tagOut) {
+      // A side-wall door: its word sits outside the wall, beside the door, never cut.
+      const f = 5.5;
+      const tw = bold.widthOfTextAtSize(safe(e.label), f);
+      const tx = e.tagOut === 'left' ? x0 - 2 - tw / 2 : x0 + e.w * k + 2 + tw / 2;
+      label(page1, e.label, tx, Y(e.cy), f, bold, theme.soft);
+      continue;
+    }
+    if (e.overhead) {
+      // An overhead frame names itself small in its top-left corner, clear of whatever stands under it.
+      const f = 5.5;
+      const tw = bold.widthOfTextAtSize(safe(e.label), f);
+      label(page1, e.label, x0 + 3 + tw / 2, y0 + e.h * k - f - 1, f, bold, theme.soft, e.w * k - 4);
+      continue;
+    }
+    const size = e.size ?? Math.max(4.5, Math.min(8, e.h * k * 0.5));
+    label(page1, e.label, X(e.cx), Y(e.cy) + (e.sub ? size * 0.6 : 0), size, bold, theme.soft, e.w * k - 4);
+    if (e.sub) label(page1, e.sub, X(e.cx), Y(e.cy) - size * 0.7, Math.max(4.5, size - 2), bold, theme.soft, e.w * k - 4);
   }
 
   // 🏛 Hall sections: a line at each divider (dashed open, solid closed), each name over its section.
@@ -439,7 +465,7 @@ export async function buildSeatingPdf(input: SeatingPdfInput): Promise<Uint8Arra
     }
     for (const b of sectionBounds(parts.sections)) {
       const xm = (((b.x0 + b.x1) / 2) / 100) * room.w;
-      label(page1, b.name.toUpperCase(), X(xm), Y(0) - 9, 7, bold, theme.soft, ((b.x1 - b.x0) / 100) * room.w * k - 4);
+      label(page1, b.name.toUpperCase(), X(xm), Y(0) + 10, 7, bold, theme.soft, ((b.x1 - b.x0) / 100) * room.w * k - 4);
     }
   }
 

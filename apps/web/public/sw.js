@@ -281,6 +281,7 @@ const RESERVED = new Set([
   'help',
   'host',
   'i',
+  'indexnow-key.txt',
   'join',
   'live',
   'llms.txt',

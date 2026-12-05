@@ -311,6 +311,9 @@ test('the plain A4 utility sheets carry the free line on EVERY page — QR sheet
     ['guest list', layoutGuestRegistry({ title: 'Andrea & Miguel', dateLabel: 'December 12, 2026', rows })],
     ['seating pack', layoutSeatingPack({ coupleName: 'Andrea & Miguel', dateLabel: 'December 12, 2026', units, signLine: 'Scan to visit our wedding' })],
     ['one place card', layoutSeatingPack({ coupleName: 'Andrea & Miguel', dateLabel: null, units: [{ ...units[0]!, guests: units[0]!.guests.slice(0, 1) }], signLine: 'Scan to visit our wedding', cardsOnly: true })],
+    /* 🏕 Table prints that stand (owner 5 Dec 2026): the tent fold, VIP premium beside regular — every page carries the line once. */
+    ['seating pack · tent', layoutSeatingPack({ coupleName: 'Andrea & Miguel', dateLabel: 'December 12, 2026', units: units.map((u, i) => ({ ...u, premium: i < 2 })), signLine: 'Scan to visit our wedding', fold: 'tent' })],
+    ['seating pack · flat · VIP', layoutSeatingPack({ coupleName: 'Andrea & Miguel', dateLabel: 'December 12, 2026', units: units.map((u, i) => ({ ...u, premium: i < 2 })), signLine: 'Scan to visit our wedding' })],
     ['caterer counts', layoutReport({ piece: 'caterer-report', title: 'Meal counts', sections: [{ heading: 'Table 1', columns: [{ label: 'Guest', width: 0.7 }, { label: 'Meal', width: 0.3 }], rows: rows.map((r) => ({ cells: [r.name, 'Beef'] })), empty: 'None' }] })],
   ];
   for (const layout of ['table', 'az'] as const) {

@@ -22,6 +22,7 @@
  */
 import { articleHref as articleAddress, JOURNAL_BYLINE } from '@/lib/journal-move';
 import type { Byline } from '@/lib/article-byline';
+import { BRAND_OG_IMAGE_URL } from '@/lib/brand-og';
 
 /** One public article, as every search-engine surface sees it. */
 export type IndexedArticle = {
@@ -62,7 +63,7 @@ function xmlEscape(s: string): string {
 
 /**
  * The `<url>` rows (the route wraps them in the sitemaps.org `<urlset>`, as every section sitemap does). Honest
- * per-row lastmod — the article's own updated_at, else published_at; never a build-time Date(), which Google reads
+ * per-row lastmod — the later of the article's updated_at and published_at; never a build-time Date(), which Google reads
  * as freshness fraud. A row without either is listed without a lastmod rather than with an invented one.
  */
 export function articlesSitemapUrls(
@@ -72,11 +73,26 @@ export function articlesSitemapUrls(
   const base = baseUrl.replace(/\/$/, '');
   return articles
     .map((a) => {
-      const when = a.updatedAt ?? a.publishedAt ?? null;
+      // The LATER of the two: a Journal article is written ahead and goes public on its published_at, after its
+      // last edit — dated by the edit, a newly public page looked weeks old to every crawler and to IndexNow.
+      const stamps = [a.updatedAt, a.publishedAt].filter((t): t is string => !!t && !Number.isNaN(Date.parse(t)));
+      const when = stamps.length ? stamps.reduce((x, y) => (Date.parse(y) > Date.parse(x) ? y : x)) : null;
       const lastmod = when ? `\n    <lastmod>${new Date(when).toISOString()}</lastmod>` : '';
       return `  <url>\n    <loc>${xmlEscape(base + articleHref(a))}</loc>${lastmod}\n    <changefreq>weekly</changefreq>\n    <priority>0.6</priority>\n  </url>`;
     })
     .join('\n');
+}
+
+/**
+ * An article's meta description: its own words, flattened to one line and cut at a word near 155 characters (where
+ * Google stops showing a description), never mid-word. The card excerpt is 180 — too long for a search result.
+ */
+export function articleMetaDescription(text: string, max = 155): string {
+  const flat = text.replace(/\s+/g, ' ').trim();
+  if (flat.length <= max) return flat;
+  const slice = flat.slice(0, max);
+  const lastSpace = slice.lastIndexOf(' ');
+  return `${slice.slice(0, lastSpace > 0 ? lastSpace : max).replace(/[\s,;:.—-]+$/, '')}…`;
 }
 
 /* ── Structured data ──────────────────────────────────────────────────────────────────────────────── */
@@ -96,7 +112,8 @@ export function articleStructuredData(
   baseUrl: string,
   replies: readonly IndexedReply[] = [],
 ): Record<string, unknown> {
-  const url = `${baseUrl.replace(/\/$/, '')}${articleHref(a)}`;
+  const base = baseUrl.replace(/\/$/, '');
+  const url = `${base}${articleHref(a)}`;
   const dates = {
     ...(a.publishedAt ? { datePublished: a.publishedAt } : {}),
     ...(a.updatedAt ? { dateModified: a.updatedAt } : {}),
@@ -109,7 +126,13 @@ export function articleStructuredData(
       url,
       mainEntityOfPage: url,
       author: { '@type': 'Organization', name: JOURNAL_BYLINE },
-      publisher: { '@type': 'Organization', name: 'Setnayan' },
+      // The publisher is the one Organization the root layout declares (same @id), so Google and the answer engines
+      // join the article to Setnayan instead of reading a second, nameless "Setnayan". Google's Article guide asks
+      // for an image; a Journal post has no cover of its own, so it carries the brand card every page shares.
+      publisher: { '@type': 'Organization', '@id': `${base}/#organization`, name: 'Setnayan', logo: { '@type': 'ImageObject', url: `${base}/icon-512.svg` } },
+      image: `${base}${BRAND_OG_IMAGE_URL}`,
+      inLanguage: 'en-PH',
+      ...(a.summary ? { description: a.summary } : {}),
       ...dates,
     };
   }

@@ -35,7 +35,7 @@ export async function readPublicArticles(): Promise<{ ok: boolean; items: Indexe
 }
 
 /** Every public article's address and when it last changed — for the sitemap. */
-export async function readPublicArticleAddresses(): Promise<{ ok: boolean; items: { slug: string; updatedAt: string }[] }> {
+export async function readPublicArticleAddresses(): Promise<{ ok: boolean; items: { slug: string; updatedAt: string; publishedAt: string | null }[] }> {
   const res = await listPublicArticleAddresses();
   return res.ok ? { ok: true, items: res.data } : { ok: false, items: [] };
 }

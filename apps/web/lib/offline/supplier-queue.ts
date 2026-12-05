@@ -49,6 +49,13 @@ import {
 } from '@/lib/supplier-offline/kinds';
 import type { SupplierOfflineOp, SupplierOfflineReply } from '@/lib/supplier-offline/replies';
 import { memberTagOf, newOfflineCodeId, newPhoneKey, offlineQrUrl, signOfflineQr } from '@/lib/supplier-offline/qr';
+import {
+  OFFLINE_ONLY_IN_ITS_PLACES,
+  manilaToday,
+  supplierOfflinePlace,
+  supplierOfflineSwitchOn,
+  type OfflinePlaceCopy,
+} from '@/lib/supplier-offline/places';
 
 export { readSupplierOutcomes, dismissSupplierOutcome, type SupplierOutcomeNote };
 
@@ -73,6 +80,9 @@ export type QueueInput = {
   rowVersion?: RowVersion | null;
   seen?: MoneySeen | null;
   giftsAsOf?: string | null;
+  /** 📶 The phone's saved copy of where this member is today (`lib/supplier-offline/places.ts`): offline is kept only
+   *  at an expo or on an event day (owner 24 Nov, the 5 places). */
+  where: OfflinePlaceCopy | null;
   /**
    * 📎 A file written offline (a `message.send` only). Kept on this phone as it is — wiped with the rest at sign-out —
    * and judged now by type and size; when the signal is back it goes the shipped chat way: prepared (compressed) by
@@ -95,6 +105,10 @@ export type Queued = { itemId: string; phoneTime: string; line: string; warning?
 /** Keep one action on this phone. Only a listed kind — nothing that buys or pays is one (R15, "Needs internet"). */
 export async function queueSupplierAction(input: QueueInput): Promise<Queued> {
   if (!isSupplierOfflineKind(input.kind)) throw new Error('This needs internet.');
+  // 📶 Behind its switch, and only in the supplier's places: at an expo or on an event day (owner 24 Nov).
+  if (!supplierOfflineSwitchOn() || !supplierOfflinePlace(input.member, manilaToday(), input.where)) {
+    throw new Error(OFFLINE_ONLY_IN_ITS_PLACES);
+  }
   // A change this browser would lose is never accepted (the App Store app, a private window — review #2 items 6, 22).
   const here = await offlineHere();
   if (!here.ok) throw new Error(here.why);
@@ -186,16 +200,21 @@ export async function sendQueuedSupplierActions(member: string, shop: string): P
 }
 
 /** The money re-confirm's one tap: the same action again, now with the LIVE amounts as what was shown. */
-export async function reconfirmMoney(note: SupplierOutcomeNote): Promise<Queued | null> {
+export async function reconfirmMoney(note: SupplierOutcomeNote, where: OfflinePlaceCopy | null): Promise<Queued | null> {
   if (note.reply.status !== 'needs_reconfirm') return null;
   await dismissSupplierOutcome(note.member, note.item.itemId);
-  return queueSupplierAction({ ...note.item, seen: note.reply.live });
+  return queueSupplierAction({ ...note.item, seen: note.reply.live, where });
 }
 
 /** A clash's one-tap fix ("pick another time"): the same action with the fields the person changed. */
-export async function requeueWith(note: SupplierOutcomeNote, fields: Record<string, string | string[]>, baseVersion?: number | null): Promise<Queued> {
+export async function requeueWith(
+  note: SupplierOutcomeNote,
+  fields: Record<string, string | string[]>,
+  where: OfflinePlaceCopy | null,
+  baseVersion?: number | null,
+): Promise<Queued> {
   await dismissSupplierOutcome(note.member, note.item.itemId);
-  return queueSupplierAction({ ...note.item, fields: { ...note.item.fields, ...fields }, baseVersion: baseVersion ?? note.item.baseVersion ?? null });
+  return queueSupplierAction({ ...note.item, fields: { ...note.item.fields, ...fields }, baseVersion: baseVersion ?? note.item.baseVersion ?? null, where });
 }
 
 /* ── the offline client QR: the phone signs its own (no stock) ─────────────────────────────────────────────────── */
@@ -213,6 +232,7 @@ function rememberDevices(ids: readonly string[]): void {
  * server refuses for good (stopped) is replaced by a new one, registered the next time. Null = not ready yet.
  */
 export async function ensurePhoneKey(shop: string, member: string): Promise<{ deviceId: string } | null> {
+  if (!supplierOfflineSwitchOn()) return null;
   let key = await readPhoneKey(shop, member);
   if (!key) {
     const made = await newPhoneKey();
@@ -252,6 +272,8 @@ export type OfflineQrInput = {
   firstPhp?: number | null;
   /** R14: the phone's copy of that day — the QR is only made into a time this phone still sees free */
   copy: LocalDayCopy;
+  /** 📶 where this member is today — an offline QR is made only at an expo or on an event day */
+  where: OfflinePlaceCopy | null;
   /** the client's details stay HERE, in the queued copy — never in the QR */
   clientName: string;
   clientContact?: string;
@@ -268,6 +290,7 @@ export type OfflineQrInput = {
  * dashboard online once).
  */
 export async function makeOfflineQr(input: OfflineQrInput): Promise<{ url: string; codeId: string } | { refused: Exclude<LocalSlot, 'free'> | 'no_key' }> {
+  if (!supplierOfflineSwitchOn() || !supplierOfflinePlace(input.member, manilaToday(), input.where)) throw new Error(OFFLINE_ONLY_IN_ITS_PLACES);
   const slot = await localSlotNow(input.member, input.shop, input.copy, input.time);
   if (slot !== 'free') return { refused: slot };
   const key = await readPhoneKey(input.shop, input.member);
@@ -297,6 +320,7 @@ export async function makeOfflineQr(input: OfflineQrInput): Promise<{ url: strin
     member: input.member,
     kind: 'qr.booking',
     fields: { token, code_id: codeId, start_date: input.date, client_time: input.time ?? '', pool_id: input.poolId ?? '', ...client },
+    where: input.where,
   });
   if (input.gifts && input.gifts.length > 0) {
     await queueSupplierAction({
@@ -305,6 +329,7 @@ export async function makeOfflineQr(input: OfflineQrInput): Promise<{ url: strin
       kind: 'client.add',
       fields: { ...client, gift: input.gifts, code_id: codeId },
       giftsAsOf: input.giftsAsOf ?? null,
+      where: input.where,
     });
   }
   return { url: offlineQrUrl(input.origin, input.slug, token), codeId };
@@ -319,6 +344,7 @@ export async function stopPhone(shop: string, deviceId: string): Promise<boolean
 /* ── expo mode and the team ────────────────────────────────────────────────────────────────────────────────────── */
 
 export async function claimDates(shop: string, start: string, end: string, poolId: string | null): Promise<SupplierOfflineReply | null> {
+  if (!supplierOfflineSwitchOn()) return null;
   return door('holds.claim', { shop, start_date: start, end_date: end, pool_id: poolId ?? '' });
 }
 

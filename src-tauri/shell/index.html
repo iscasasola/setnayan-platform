@@ -38,7 +38,7 @@
       a {
         color: #c97b4b;
       }
-      /* 📶 No connection (controller review #2 item 23): said plainly, with the one way to keep working. */
+      /* 📶 No connection (controller review #2 item 23): said plainly, with Try again. */
       .offline {
         display: none;
         max-width: 320px;
@@ -95,15 +95,15 @@
     <p class="loading">Loading Setnayan…</p>
     <div class="offline" role="status" aria-live="polite">
       <h1>You’re offline</h1>
-      <p class="line">Open setnayan.com in your browser to work offline.</p>
+      <p class="line">Check your connection, then try again.</p>
       <button type="button" id="again">Try again</button>
     </div>
     <noscript><a href="https://setnayan.com">Open Setnayan</a></noscript>
     <script>
       // 📶 THE DESKTOP APP WITH NO CONNECTION (controller review #2 item 23). This window shows the live site, which a
       // desktop app cannot keep for offline use (the browser and the Home Screen app can). So before leaving this page
-      // it checks for a connection: with one it goes straight on, as it always did; with none it says so, with the one
-      // way to keep working — never a blank error page. "Try again" checks again.
+      // it checks for a connection: with one it goes straight on, as it always did; with none it says so — never a blank
+      // error page (supplier offline is behind its switch, so it promises no offline work). "Try again" checks again.
       var SITE = 'https://setnayan.com';
       function offline() {
         document.body.classList.add('is-offline');

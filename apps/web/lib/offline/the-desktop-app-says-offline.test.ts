@@ -4,7 +4,7 @@
  * The desktop app (Tauri) opens `src-tauri/shell/index.html`, which sent the window straight to the live site — so with
  * no connection the window showed a blank browser error. The live site cannot be kept for offline use inside the desktop
  * app (the browser and the Home Screen app can), so the page now checks for a connection first: with one it goes on
- * exactly as before; with none it says "You're offline · Open setnayan.com in your browser to work offline", and
+ * exactly as before; with none it says "You're offline · Check your connection, then try again", and
  * "Try again" (or the connection coming back) checks again.
  *
  * HOW: the page's own script is run in a `vm` with a stand-in document, network and clock.
@@ -72,7 +72,9 @@ function boot(opts: { onLine: boolean; net: Net }) {
 
 test('the words are the ruling’s, and nothing leaves before the check', () => {
   assert.match(html, /You’re offline/);
-  assert.match(html, /Open setnayan\.com in your browser to work offline\./);
+  // Supplier offline is behind its switch and limited to its places (owner 24 Nov), so the app never promises it here.
+  assert.match(html, /Check your connection, then try again\./);
+  assert.doesNotMatch(html, /to work offline/, 'the desktop app promises offline work that is switched off');
   assert.match(html, /<button type="button" id="again">Try again<\/button>/);
   assert.doesNotMatch(html.replace(/<noscript>[\s\S]*?<\/noscript>/g, ''), /http-equiv="refresh"/, 'a refresh leaves before the check');
   assert.equal((script.match(/location\.replace\(/g) ?? []).length, 1, 'more than one way out of the check');

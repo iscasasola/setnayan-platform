@@ -14,9 +14,11 @@
 import { Check } from 'lucide-react';
 import { formatCount } from '@/lib/format-number';
 
-const SCAN = 'rgb(var(--color-cam-scan))';
-const CORNER = 'absolute h-[26px] w-[26px]';
-
+/**
+ * The layout is the prototype's `.scan` (v13), on `.pc-scan*` in papic-challenges.css: the window scales in when
+ * tagging opens and pulses once on every scan (keyed on the count); the caption sits centred UNDER the window; the
+ * confirmation drops in at the top.
+ */
 export function TagScannerOverlay({
   tagCount,
   confirmation,
@@ -31,51 +33,37 @@ export function TagScannerOverlay({
   notice?: string | null;
 }) {
   return (
-    <div data-tag-scanner="" className="pointer-events-none absolute inset-0 z-[9]">
-      {/* The shade with a 220 × 220 window, 20 px above the middle. */}
-      <div
-        aria-hidden
-        className="absolute left-1/2 top-[calc(50%-20px)] h-[220px] w-[220px] -translate-x-1/2 -translate-y-1/2 rounded-xl"
-        style={{ boxShadow: '0 0 0 100vmax rgb(var(--color-cam-ink) / 0.6)' }}
-      >
-        <span className={`${CORNER} -left-0.5 -top-0.5 rounded-tl-lg border-l-[3px] border-t-[3px]`} style={{ borderColor: SCAN }} />
-        <span className={`${CORNER} -right-0.5 -top-0.5 rounded-tr-lg border-r-[3px] border-t-[3px]`} style={{ borderColor: SCAN }} />
-        <span className={`${CORNER} -bottom-0.5 -left-0.5 rounded-bl-lg border-b-[3px] border-l-[3px]`} style={{ borderColor: SCAN }} />
-        <span className={`${CORNER} -bottom-0.5 -right-0.5 rounded-br-lg border-b-[3px] border-r-[3px]`} style={{ borderColor: SCAN }} />
-        <span data-tag-sweep="" className="pc-sweep absolute left-[10px] right-[10px] top-1/2 h-0.5" style={{ background: SCAN, boxShadow: `0 0 12px ${SCAN}` }} />
-      </div>
-
-      <div className="absolute inset-x-3 top-3 flex items-center gap-3 rounded-2xl bg-ink/65 p-2 pr-3 text-cream">
-        <span
-          role="img"
-          aria-label="The shot you are tagging"
-          className="h-10 w-10 flex-none overflow-hidden rounded-lg border-2 border-cream/70 bg-cream/10"
-        >
-          {thumb ? (
-            // eslint-disable-next-line @next/next/no-img-element -- a blob: URL of the shot on this phone
-            <img src={thumb} alt="" className="h-full w-full object-cover" />
-          ) : null}
-        </span>
-        <span className="min-w-0 text-sn-12 text-cream/90">
-          <b className="block text-sn-14 font-semibold text-cream">Tag who&rsquo;s in it</b>
-          <span className="block truncate" role={notice ? 'status' : undefined}>
-            {notice ?? 'Point at a guest’s invite QR or a table sign'}
-          </span>
-        </span>
+    <div data-tag-scanner="" className="pc-scan">
+      {/* The shade with a 220 × 220 window, 20 px above the middle; a new tag pulses it. */}
+      <div aria-hidden className="pc-swin" key={tagCount} data-hit={tagCount > 0 ? '' : undefined}>
+        <i />
+        <i />
+        <i />
+        <i />
+        <b data-tag-sweep="" />
       </div>
 
       {confirmation ? (
-        <p
-          role="status"
-          data-tag-confirmation=""
-          className="absolute left-1/2 top-[76px] inline-flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full bg-ink/75 px-3 py-[7px] text-sn-13 font-medium text-cream"
-        >
-          <Check aria-hidden className="h-3.5 w-3.5" style={{ color: 'rgb(var(--color-cam-booth))' }} strokeWidth={2.5} />
+        <p role="status" data-tag-confirmation="" className="pc-sconf" key={confirmation}>
+          <Check aria-hidden strokeWidth={3} />
           {confirmation}
         </p>
       ) : null}
 
-      <span className="absolute bottom-3 right-3.5 font-mono text-sn-11 text-cream/60">{formatCount(tagCount)} tagged</span>
+      <div className="pc-scap">
+        <span role="img" aria-label="The shot you are tagging" className="pc-smini">
+          {thumb ? (
+            // eslint-disable-next-line @next/next/no-img-element -- a blob: URL of the shot on this phone
+            <img src={thumb} alt="" />
+          ) : null}
+        </span>
+        <span>
+          <b>Tag who&rsquo;s in it</b>
+          <span role={notice ? 'status' : undefined}>{notice ?? 'Point at a guest’s invite QR or a table sign'}</span>
+        </span>
+      </div>
+
+      <span className="pc-scnt">{formatCount(tagCount)} tagged</span>
     </div>
   );
 }

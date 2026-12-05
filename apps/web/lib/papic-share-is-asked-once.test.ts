@@ -70,9 +70,10 @@ test('3 · never answered → the question first, and no camera until it is answ
   const ask = read('app/papic/guest/_components/share-ask.tsx');
   assert.match(ask, /Can \{hosts\} feature your shots on their event page\?/);
   assert.match(ask, /They still pick each one\. Your photos reach them either way\./);
-  // Two equal answers: the same tone, side by side.
-  assert.match(ask, /data-tone="quiet"[^>]*onClick=\{\(\) => void answer\(false\)\}>[\s\S]{0,80}Keep them private/);
-  assert.match(ask, /data-tone="quiet"[^>]*onClick=\{\(\) => void answer\(true\)\}>[\s\S]{0,80}Yes, they can/);
+  // Two equal answers: the same class (one ink ring, one size), side by side.
+  assert.match(ask, /className="pc-even"[\s\S]{0,260}onClick=\{\(\) => void answer\(false\)\}\s*>\s*Keep them private/);
+  assert.match(ask, /className="pc-even"[\s\S]{0,260}onClick=\{\(\) => void answer\(true\)\}\s*>\s*Yes, they can/);
+  assert.match(ask, /Asked once for this event\. Change it anytime from the camera\./);
   assert.match(ask, /aria-label="Go back without answering"/);
 });
 
@@ -82,7 +83,7 @@ test('4 · changed in settings, not on a seat; the per-open tickbox is gone', ()
   assert.match(cam, /feature=\{seat \? null : \{ hosts: eventName, share: sharePublicly,/);
   assert.match(cam, /sharePublicly: meta\.sharePublicly/, 'shots no longer carry the saved answer');
   const sheet = read('app/papic/guest/_components/camera-settings-sheet.tsx');
-  assert.match(sheet, /<FeaturingControls /);
+  assert.match(sheet, /<FeaturingControls\s[\s\S]{0,200}rows={settingsRows}/, "Featuring is not a row of the settings card");
 });
 
 test('7 · the saved answer caps every shot; the record is append-only; a removed guest answers nothing', () => {

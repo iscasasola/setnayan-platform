@@ -109,13 +109,13 @@ export function ChallengeAddSheet({
   const heading = writing ? 'Write a challenge' : slot ? 'Choose a challenge' : 'Add a challenge';
 
   const sheet = open ? (
-    <Sheet open onClose={() => setOpen(false)} labelledById={headingId} title={heading} wide>
+    <Sheet open onClose={() => setOpen(false)} labelledById={headingId} wide>
       <div className="flex flex-col gap-3 px-4 pb-6 pt-3" data-papic-challenge-sheet="">
-        <h2 id={headingId} className="text-[19px] font-semibold tracking-tight text-ink">
+        <h2 id={headingId} className="text-sn-19 font-semibold tracking-tight text-ink">
           {heading}
         </h2>
         {replacing ? (
-          <p className="text-[13px] text-ink/70" data-papic-challenge-replacing="">
+          <p className="text-sn-13 text-ink/70" data-papic-challenge-replacing="">
             In place of “{displayChallengePrompt(replacing.prompt)}” — photos already taken keep it.
           </p>
         ) : null}
@@ -124,7 +124,7 @@ export function ChallengeAddSheet({
         ) : (
         <>
         {capped ? (
-          <p role="status" className="text-[13px] text-terracotta-700" data-papic-challenge-full="">
+          <p role="status" className="text-sn-13 text-terracotta-700" data-papic-challenge-full="">
             10 are running — the most an event can have. Turn one off first.
           </p>
         ) : null}
@@ -134,7 +134,7 @@ export function ChallengeAddSheet({
           onChange={(e) => setQ(e.target.value)}
           placeholder="Search challenges"
           aria-label="Search challenges"
-          className="h-10 rounded-full border border-ink/15 bg-paper px-4 text-[14px] text-ink placeholder:text-ink/40"
+          className="h-10 rounded-full border border-ink/15 bg-paper px-4 text-sn-14 text-ink placeholder:text-ink/40"
         />
         <div className="flex flex-wrap items-center gap-2">
           <PickMenu
@@ -159,20 +159,20 @@ export function ChallengeAddSheet({
           />
         </div>
         {read === 'loading' ? (
-          <p className="text-[13px] text-ink/70" aria-live="polite">
+          <p className="text-sn-13 text-ink/70" aria-live="polite">
             Loading challenges…
           </p>
         ) : read === 'unread' ? (
-          <p role="status" className="text-[13px] text-ink/70">
+          <p role="status" className="text-sn-13 text-ink/70">
             We couldn’t load the challenges just now. Nothing changed — try again.
           </p>
         ) : (
           <>
-            <p className="text-[12.5px] text-ink/70">
+            <p className="text-sn-13 text-ink/70">
               {formatCount(read.rows.length)} of {formatCount(read.total)}
             </p>
             {read.rows.length === 0 ? (
-              <p className="text-[13px] text-ink/70">No challenge matches — try another search.</p>
+              <p className="text-sn-13 text-ink/70">No challenge matches — try another search.</p>
             ) : (
               <ul className="divide-y divide-ink/10" data-papic-challenge-library="">
                 {read.rows.map((r) => (
@@ -182,15 +182,15 @@ export function ChallengeAddSheet({
                       <input type="hidden" name="library_id" value={String(r.library_id)} />
                       {ret}
                       <span className="min-w-0 flex-1">
-                        <span className="block text-[14px] text-ink">
+                        <span className="block text-sn-14 text-ink">
                           {r.title}
-                          <span className="ml-1.5 inline-block rounded-full bg-ink/10 px-1.5 py-0.5 align-middle text-[12px] font-medium uppercase tracking-[0.08em] text-ink/70">
+                          <span className="ml-1.5 inline-block rounded-full bg-ink/10 px-1.5 py-0.5 align-middle text-sn-12 font-medium uppercase tracking-[0.08em] text-ink/70">
                             {r.capture_kind === 'clip' ? 'Clip' : 'Photo'}
                           </span>
                         </span>
-                        <span className="block text-[12.5px] text-ink/70">{displayChallengePrompt(r.prompt)}</span>
+                        <span className="block text-sn-13 text-ink/70">{displayChallengePrompt(r.prompt)}</span>
                       </span>
-                      <SubmitButton className="inline-flex h-10 shrink-0 items-center rounded-full border border-ink/15 px-4 text-[13px] font-medium text-ink hover:bg-ink/5 disabled:opacity-45" disabled={capped}>
+                      <SubmitButton className="inline-flex h-10 shrink-0 items-center rounded-full border border-ink/15 px-4 text-sn-13 font-medium text-ink hover:bg-ink/5 disabled:opacity-45" disabled={capped}>
                         {slot ? 'Choose' : 'Add'}
                       </SubmitButton>
                     </PapicStayForm>
@@ -229,16 +229,16 @@ export function ChallengeAddSheet({
           data-papic-challenge-choose={m ? 'change' : 'empty'}
         >
           {m ? (
-            <span className={`min-w-0 text-[14px] ${m.is_active ? 'text-ink' : 'text-ink/70'}`}>
+            <span className={`min-w-0 text-sn-14 ${m.is_active ? 'text-ink' : 'text-ink/70'}`}>
               {displayChallengePrompt(m.prompt)}
               {m.capture_kind ? (
-                <span className="ml-1.5 inline-block rounded-full bg-ink/10 px-1.5 py-0.5 align-middle text-[12px] font-medium uppercase tracking-[0.08em] text-ink/70">
+                <span className="ml-1.5 inline-block rounded-full bg-ink/10 px-1.5 py-0.5 align-middle text-sn-12 font-medium uppercase tracking-[0.08em] text-ink/70">
                   {m.capture_kind === 'clip' ? 'Clip' : 'Photo'}
                 </span>
               ) : null}
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1.5 text-[14px] font-medium text-mulberry">
+            <span className="inline-flex items-center gap-1.5 text-sn-14 font-medium text-mulberry">
               <Plus aria-hidden="true" className="h-4 w-4" strokeWidth={1.9} />
               Choose a challenge
             </span>

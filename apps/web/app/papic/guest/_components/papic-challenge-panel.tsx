@@ -152,15 +152,45 @@ export function useGuestChallenges({ onArmedChange, seatBoard = null }: Input) {
     if (enabled) void refresh();
   }, [enabled, refresh]);
 
+  // 🫧 The banner SHRINKS back into the pill's seat (prototype `shrinkBanner`: the move speed, settle), then the pill
+  // takes over. A newer open (`morph` moved on) wins over a shrink still in flight. Reduced motion: it just tucks.
+  const morph = useRef(0);
+  const shrinkIntoPill = useCallback(() => {
+    const token = ++morph.current;
+    const card = typeof document === 'undefined' ? null : document.querySelector<HTMLElement>('[data-banner-card]');
+    const pill = typeof document === 'undefined' ? null : document.querySelector<HTMLElement>('[data-camera-challenge] [data-pill]');
+    if (reducedMotion() || !card || !pill || typeof card.animate !== 'function') {
+      setCollapsed(true);
+      return;
+    }
+    const p = pill.getBoundingClientRect();
+    const b = card.getBoundingClientRect();
+    if (!b.width || !b.height) {
+      setCollapsed(true);
+      return;
+    }
+    const anim = card.animate(
+      [
+        { transformOrigin: '0 0', transform: 'none', opacity: 1 },
+        { transformOrigin: '0 0', transform: `translate(${p.left - b.left}px, ${p.top - b.top}px) scale(${p.width / b.width}, ${p.height / b.height})`, opacity: 0.15 },
+      ],
+      { duration: MOVE_MS, easing: EASE_SETTLE, fill: 'forwards' },
+    );
+    anim.onfinish = () => {
+      if (morph.current === token) setCollapsed(true);
+      anim.cancel();
+    };
+  }, []);
   const tuck = useCallback(() => {
     clearTimeout(timers.current.tuck);
-    setCollapsed(true);
-  }, []);
+    shrinkIntoPill();
+  }, [shrinkIntoPill]);
   /** The pill, tapped while a challenge is live: the banner grows back out of it for another 4 s. */
   const showBanner = useCallback(() => {
+    morph.current += 1;
     setCollapsed(false);
-    later('tuck', BANNER_MS, () => setCollapsed(true));
-  }, [later]);
+    later('tuck', BANNER_MS, shrinkIntoPill);
+  }, [later, shrinkIntoPill]);
 
   const arm = useCallback(
     (m: GuestMissionRow, retake: boolean) => {
@@ -169,14 +199,16 @@ export function useGuestChallenges({ onArmedChange, seatBoard = null }: Input) {
       setWon(null);
       setFresh(null);
       setError(null);
+      morph.current += 1;
       setCollapsed(false);
-      later('tuck', BANNER_MS, () => setCollapsed(true));
+      later('tuck', BANNER_MS, shrinkIntoPill);
     },
-    [later],
+    [later, shrinkIntoPill],
   );
 
   const disarm = useCallback(() => {
     clearTimeout(timers.current.tuck);
+    morph.current += 1;
     setArmed(null);
     setCollapsed(false);
   }, []);

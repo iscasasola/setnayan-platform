@@ -645,7 +645,8 @@ export function PapicGuestCapture({
   const [flash, setFlash] = useState<FlashSetting>('auto');
   const [torchOk, setTorchOk] = useState(false);
   // The first-open line under the shutter (prototype), once per device.
-  const [hintOn, setHintOn] = useState(true);
+  // Starts OFF: a returning phone must never flash the first-open line for a frame (the effect below turns it on).
+  const [hintOn, setHintOn] = useState(false);
   // "Tag who’s in it" rising from the thumbnail for 4 s after a shot is recorded.
   const [tagChip, setTagChip] = useState(false);
   const tagChipTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -774,14 +775,12 @@ export function PapicGuestCapture({
   // The first-open line under the shutter: once per device, for 6 s.
   useEffect(() => {
     try {
-      if (window.localStorage.getItem(PAPIC_HINT_STORAGE_KEY) === '1') {
-        setHintOn(false);
-        return;
-      }
+      if (window.localStorage.getItem(PAPIC_HINT_STORAGE_KEY) === '1') return;
       window.localStorage.setItem(PAPIC_HINT_STORAGE_KEY, '1');
     } catch {
       /* no storage — it shows this visit */
     }
+    setHintOn(true);
     const t = setTimeout(() => setHintOn(false), HINT_MS);
     return () => clearTimeout(t);
   }, []);
@@ -1514,7 +1513,7 @@ export function PapicGuestCapture({
           return;
         }
         snippetDownAtRef.current = Date.now();
-        if (typeof navigator !== 'undefined') navigator.vibrate?.(40);
+        haptic('select'); // inside the press, so iOS's switch tick fires too
         void startRecording();
         return;
       }
@@ -1524,7 +1523,7 @@ export function PapicGuestCapture({
       holdTimerRef.current = setTimeout(() => {
         holdTimerRef.current = null;
         didHoldRef.current = true;
-        if (typeof navigator !== 'undefined') navigator.vibrate?.(40);
+        haptic('select', { iosSwitch: false }); // a timer, not a gesture: Android only
         void startRecording();
       }, CLIP_HOLD_MS);
     },
@@ -1652,7 +1651,7 @@ export function PapicGuestCapture({
         return;
       }
 
-      if (typeof navigator !== 'undefined') navigator.vibrate?.(60);
+      haptic('confirm', { iosSwitch: false }); // the server answered: not a gesture, Android only
       setTagCount(Number(r.tag_count ?? 0));
       const names = Array.isArray(r.names) ? (r.names as string[]) : [];
       const added = Number(r.added ?? 0);
@@ -2591,6 +2590,9 @@ export function PapicGuestCapture({
 }
 
 /** PHOTO · SNIPPET: the active label slides over the shutter. Locked, the other label dims and a press shakes them. */
+/** A drag across the mode words longer than this switches the mode (prototype v13). */
+const MODE_SWIPE_PX = 24;
+
 function ModeStrip({
   mode,
   locked,
@@ -2608,6 +2610,10 @@ function ModeStrip({
   const box = useRef<HTMLDivElement>(null);
   const strip = useRef<HTMLDivElement>(null);
   const [x, setX] = useState<number | null>(null);
+  // 👆 Tap a word, or swipe the strip (more than 24 px, like the iPhone camera): left = Snippet, right = Photo. A swipe
+  // eats the tap it ends on. Locked by a live challenge, a swipe asks the same as a tap (onPick shakes it).
+  const swipeFrom = useRef<number | null>(null);
+  const swiped = useRef(false);
   useIsoLayoutEffect(() => {
     const b = box.current;
     const act = strip.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
@@ -2615,7 +2621,32 @@ function ModeStrip({
     setX(Math.round(b.clientWidth / 2 - (act.offsetLeft + act.offsetWidth / 2)));
   }, [mode, locked]);
   return (
-    <div ref={box} className="pc-modes" role="group" aria-label="Photo or snippet" data-tour="camera-mode" data-nope={nope ? '' : undefined} key={nope || undefined}>
+    <div
+      ref={box}
+      className="pc-modes"
+      role="group"
+      aria-label="Photo or snippet"
+      data-tour="camera-mode"
+      data-nope={nope ? '' : undefined}
+      key={nope || undefined}
+      onPointerDown={(e) => {
+        swipeFrom.current = e.clientX;
+        swiped.current = false;
+      }}
+      onPointerUp={(e) => {
+        const from = swipeFrom.current;
+        swipeFrom.current = null;
+        if (from === null || disabled) return;
+        const dx = e.clientX - from;
+        if (Math.abs(dx) > MODE_SWIPE_PX) {
+          swiped.current = true;
+          onPick(dx < 0 ? 'snippet' : 'photo');
+        }
+      }}
+      onPointerCancel={() => {
+        swipeFrom.current = null;
+      }}
+    >
       <div ref={strip} className="pc-mstrip" style={x === null ? { opacity: 0 } : { transform: `translateX(${x}px)` }}>
         {(['photo', 'snippet'] as const).map((m) => {
           const on = mode === m;
@@ -2627,7 +2658,13 @@ function ModeStrip({
               data-camera-mode={m}
               data-locked-out={locked && !on ? '' : undefined}
               disabled={disabled}
-              onClick={() => onPick(m)}
+              onClick={() => {
+                if (swiped.current) {
+                  swiped.current = false;
+                  return;
+                }
+                onPick(m);
+              }}
               aria-label={locked && on ? `${locked}, locked to the challenge. Cancel the challenge to change` : undefined}
             >
               {locked && on ? (

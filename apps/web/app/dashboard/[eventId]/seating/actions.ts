@@ -994,13 +994,15 @@ export async function saveFloorPlan(formData: FormData) {
       return {};
     }
   })();
-  const settings = {
-    ...seatPlanSettingsFrom((k) => formData.get(k)),
-    ...venuePartsFrom((k) => {
+  const settings = seatPlanSettingsFrom((k) => formData.get(k));
+  // The six parts ride in the same one update, only those this screen changed from its base.
+  Object.assign(
+    settings,
+    venuePartsFrom((k) => {
       const v = formData.get(k);
       return v !== null && k in sentBase && sentBase[k] === v ? undefined : v;
     }),
-  };
+  );
   if (Object.keys(settings).length > 0) {
     const { data, error } = await supabase
       .from('event_floor_plan')

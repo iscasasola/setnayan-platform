@@ -4118,9 +4118,8 @@ export function SeatingEditor({
       (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     };
 
-  // Drag a vendor booth — same pointer model, but the move handler runs the
-  // hardcoded perimeter snap (clampBoothToPerimeter) on every frame, so a
-  // booth can only travel along the legal wall band.
+  // Drag a vendor booth — same pointer model; it drops wherever it is let go, in the hall or the second room (owner
+  // 6 Dec 2026 — no wall snap mid-drag, see the move handler).
   const onBoothPointerDown = (boothId: string) => (e: React.PointerEvent) => {
     if (stepsOn && seatStep !== 'room') return;
     if (stepsOn ? !touchTakes() : !canEdit) return; // view-only: booths aren't draggable.
@@ -4583,22 +4582,20 @@ export function SeatingEditor({
       } else if (d.kind === 'speakers') {
         setSpeakers((sp) => ({ ...sp, x, y }));
       } else if (d.kind === 'booth') {
-        // In a SIZED room the perimeter rules run live: snap to the nearest
-        // legal wall position, clear of the stage wall, door corridors and
-        // other booths. In a FREE venue (garden / open field) there are no
-        // walls to hug — the booth drops wherever it's dragged (board-clamped,
-        // like a table). Owner-directed 2026-06-13.
-        // Inside the cocktail room a booth places FREELY (it's a no-wall second
-        // room); elsewhere in a sized venue it snaps to the reception perimeter.
-        const p =
-          venueScaled && !inCocktail(x, y)
-            ? clampBoothToPerimeter(
-                x,
-                y,
-                boothFp(),
-                booths.filter((b) => b.booth_id !== d.id).map((b) => ({ x: b.x_pos, y: b.y_pos })),
-              )
-            : { x, y };
+        /* 🏪 A ROOM PART DRAGS ANYWHERE (owner 6 Dec 2026: *"the room elements should drag anywhere, not just walls"*).
+           It used to snap to the reception's wall band on every frame (`clampBoothToPerimeter`, owner 2026-06-13), so a
+           quartet, a mobile bar or a cake table in the middle of the hall jumped back to a wall the moment it moved. It
+           now drops where it is let go, inside the board, in a sized room as in a free one. A NEW part still starts on a
+           wall (`addBooth`) and Auto arrange still re-anchors (both use the clamp); only the hand decides mid-room. */
+        // The board clamp above stops at the hall (2–98 %); a part may also stand in the second room, which can sit
+        // OUTSIDE the hall (a foyer below it), so its box widens the clamp for booths only.
+        const rawX = (((sx - panRef.current.x) / zoomRef.current) / rect.width) * 100;
+        const rawY = (((sy - panRef.current.y) / zoomRef.current) / rect.height) * 100;
+        const c = cocktail.enabled ? cocktail : null;
+        const p = {
+          x: Math.max(c ? Math.min(lo, c.x - c.w / 2) : lo, Math.min(c ? Math.max(hi, c.x + c.w / 2) : hi, rawX)),
+          y: Math.max(c ? Math.min(lo, c.y - c.h / 2) : lo, Math.min(c ? Math.max(hi, c.y + c.h / 2) : hi, rawY)),
+        };
         setBooths((bs) => bs.map((b) => (b.booth_id === d.id ? { ...b, x_pos: p.x, y_pos: p.y } : b)));
       } else if (d.kind === 'vpart') {
         moveVpart(d.id, x, y);
@@ -11547,7 +11544,7 @@ export function SeatingEditor({
                       <button
                         type="button"
                         onPointerDown={press === 'drag' ? onBoothPointerDown(b.booth_id) : onTapDown('booth', b.booth_id)}
-                        aria-label={`${unassigned ? 'New booth — tap to pick a type' : markerLabel} — tap to edit, drag along the walls`}
+                        aria-label={`${unassigned ? 'New booth — tap to pick a type' : markerLabel} — tap to edit, drag to move`}
                         style={{ width: `${fpW}px`, height: `${b.shape === 'round' ? fpW : fpH}px`, transform: `rotate(${deg}deg)` }}
                         data-booth-shape={b.shape ?? 'rect'}
                         className={`relative block select-none ${b.shape === 'round' ? 'rounded-full' : 'rounded-sm'} border shadow-sm backdrop-blur-sm ${

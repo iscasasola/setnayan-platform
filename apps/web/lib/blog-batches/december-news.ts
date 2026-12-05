@@ -387,9 +387,9 @@ export const ARTICLES_DECNEWS: BlogArticle[] = [
       },
       {
         type: 'cta',
-        text: 'See what free planning includes, and what Event Plus, Event Pro and Event Ultra add.',
-        href: '/pricing',
-        label: 'See the plans',
+        text: 'See the planning tools: the checklist, guest list, budget and seating.',
+        href: '/features',
+        label: 'See the planning tools',
       },
     ],
   },

@@ -95,6 +95,8 @@ export function PapicCaptureController({
     enabled: accepted,
     // A camera that comes back never cuts a clip mid-take (a reopen is not a shot).
     holdRestart: recording,
+    // 🌙 The page is hidden: a recording clip stops the way its time cap does, so it is saved; then the camera rests.
+    onRest: () => stopClip(),
   });
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);

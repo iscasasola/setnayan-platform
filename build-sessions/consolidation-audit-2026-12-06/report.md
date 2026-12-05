@@ -525,10 +525,12 @@ Found while grouping the 182 screens; each item is evidence from code, and none 
 |---|---|---|
 | **Visitor** | 66 kept public URLs; several doors lead to the same thing (features, `/tl/*` copies, demos, `/sample`, try pages) | One top bar: Features · Pricing · Suppliers · Articles · Help, plus **one** main button: Start. Every demo opens from the feature it shows. |
 | **Guest** | 41 kept URLs (hub pages, Papic, pass, pay, receipts, join) | **One link, `/[slug]`.** Everything else opens on top of it (RSVP, seat, venue, gifts, photos, pass). Token links land on the hub with the right sheet open. |
-| **Host** | 99 kept screens | **5 tabs** (Today · Guests · Suppliers · Hub · Memories) + Account. Every other screen is a sheet or a view inside one tab. |
-| **Supplier** | 78 kept screens | **5 tabs** (Today · Clients · Service cards · Shop · Portfolio) + Menu. Settings, team and plan live in Menu. |
+| **Host** | 99 kept screens | **My Home** (`/dashboard`, approved drawing `my_home_simpler_2026-12-02/`), then each event's **5 tabs** (Today · Guests · Suppliers · Hub · Memories, approved `event_dashboard_simpler_2026-12-01/`; Today per `today_planners_2026-12-03/`). Chat on the top bar. Every other screen is a sheet or a view inside one tab. |
+| **Supplier** | 78 kept screens | **5 tabs** (Today · Clients · Service cards · Shop · Portfolio, approved `supplier_five_tabs_2026-12-01/`). The avatar holds only Settings, My Home and Sign out; Service cards' ⚙ holds bundles, offers, forms and payment plans. |
 | **Coordinator / photographer** | Seats inside the same event | Same event screens with fewer controls. No separate area. |
 | **Admin** | 45 kept, 82 forward | **Queues first** (badge progress · payments to confirm · papers to verify), then one place per job. Every old admin URL forwards (already mostly done). |
+
+> **Already drawn and approved (owner, 1–3 Dec):** the event dashboard, Today, My Home, People, Discover, event Suppliers, the supplier five tabs, the guest Event Hub (walkthrough 5) and its way out, and the sidebar rule. This plan does not redraw any of them: it only says which URL lands where. Where § 8 and those drawings differ, the drawings win.
 
 ### 8.2 The proposals
 
@@ -574,6 +576,7 @@ Each step is its own PR, inside the 40-job CI budget, with the usual preflight. 
 ### 8.5 Recommended answers (the checker's lean, not a ruling)
 
 > The owner asked for the checker's recommendations on 5 Dec. These are recommendations only. Nothing is ruled until the owner says yes or no.
+> Corrected the same day: four questions were already settled by approved drawings (H1, H2, H3, S1). Fable has been asked to replace its invented home frames with the approved drawings and to drop the settled questions.
 > The question numbers are those in the site-map drawings (PR iscasasola/setnayan-platform#8813, `build-sessions/simplified-site-map-2026-12-06/README.md`).
 
 **The W lines.** Yes to D-W1 to D-W14, in the order of § 8.4. Two of them come with a condition:
@@ -589,12 +592,12 @@ Each step is its own PR, inside the 40-job CI budget, with the usual preflight. 
 | G1 pay and the three receipts stay their own pages | **Yes** | Emails point at them, and hosts and suppliers open them too. |
 | G2 venue screens stay outside the one link | **Yes** | They run on a TV or projector, not a guest's phone. |
 | G3 `/[slug]/pabuya` → `/[slug]/e-gifts` (D-R6) | **Yes** | The address is text a guest reads, and "Pabuya" is a retired word. A 301 keeps printed links working. |
-| H1 chats a view of Suppliers, not a sixth tab | **Yes** | Five tabs at most. A host chats with suppliers. |
-| H2 Account from the avatar, My Home first | **Yes** | It is the same place on every tab. |
-| H3 "Your services" under Today | **Yes** | These are things that need doing today. |
+| H1 chats a view of Suppliers, not a sixth tab | **Already ruled: no** | Chat stays on the top bar (owner, 2 Dec, event Suppliers ruling). |
+| H2 Account from the avatar, My Home first | **Mostly ruled** | My Home is its own approved home (2 Dec), not an Account row. The avatar opens Account. |
+| H3 "Your services" under Today | **Already ruled: no** | Services, Prints and Studio open from Hub › Tools (owner, 1 Dec, simpler event dashboard). |
 | H4 E-Gifts manager under Hub | **Yes** | Guests meet E-Gifts on the Event Hub. |
 | H5 contracts, paperwork, orders into Documents (D-M7) | **Yes** | Documents already reads all three. |
-| S1 Menu holds Settings, Team, Plan, Billing and receipts | **Yes** | These are rare jobs, so they sit off the five tabs. |
+| S1 Menu holds Settings, Team, Plan, Billing and receipts | **Already ruled: no Menu** | The avatar holds only Settings, My Home and Sign out; the rest sits behind Service cards' ⚙ or in Settings (owner, 1 Dec, supplier five tabs). |
 | S2 "Your details" under Shop | **Yes** | Follow the shipped menu. |
 | S3 emcee and band libraries under Shop | **Yes** | They are what the shop sells. |
 | S4 one shop editor for three (D-M8) | **Yes** | All three edit the same public page. |

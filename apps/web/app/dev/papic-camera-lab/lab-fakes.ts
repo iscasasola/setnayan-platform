@@ -5,11 +5,13 @@
  * (`papic_challenges_fun_2026-12-05_fable.html` v10) can be walked and photographed in any browser, with no device
  * camera and no network. DEV-ONLY (this folder 404s in production; `the-lab-never-ships.test.ts`).
  *
- *   · the camera is a drawn, moving stream (a canvas), front or back;
+ *   · the camera is a drawn, moving stream (a canvas), front or back; the back lens reports zoom from 0.5 and a torch
+ *     (`&lens=plain` reports nothing, like an iPhone);
  *   · /api/papic/guest-missions answers the prototype's ten challenges (`&paused=1` — the host paused them);
  *   · completing, sharing and tagging answer OK;
  *   · the upload lane: `&up=ok` (default) lands every shot · `hang` keeps it sending · `off` cuts the signal ·
- *     `memory` is a private window (the phone keeps nothing) · `bad` the event refuses it.
+ *     `memory` is a private window (the phone keeps nothing) · `bad` the event refuses it · `lost` the phone's copy is
+ *     gone before it was sent ("Couldn't save 1").
  *
  * Installed once, at module load, before the camera mounts (a child's effects run before its parent's).
  */
@@ -91,8 +93,20 @@ function drawnStream(): MediaStream {
     requestAnimationFrame(draw);
   };
   requestAnimationFrame(draw);
-  return c.captureStream(30);
+  const stream = c.captureStream(30);
+  // An Android-like rear lens: zoom from 0.5 (so .5 · 1 · 2 are offered) and a torch (so Flash is drawn). The selfie
+  // camera reports neither, as a phone's does. `&lens=plain` draws a camera that reports nothing (an iPhone).
+  const track = stream.getVideoTracks()[0];
+  if (track && q?.get('lens') !== 'plain') {
+    const rear = !/user/.test(String(lastFacing));
+    track.getCapabilities = () =>
+      (rear ? { torch: true, zoom: { min: 0.5, max: 5, step: 0.1 } } : {}) as unknown as MediaTrackCapabilities;
+    track.applyConstraints = async () => {};
+  }
+  return stream;
 }
+
+let lastFacing: unknown = 'environment';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 let captureN = 0;
@@ -103,7 +117,11 @@ function install() {
 
   const md = navigator.mediaDevices ?? ({} as MediaDevices);
   Object.defineProperty(navigator, 'mediaDevices', { value: md, configurable: true });
-  md.getUserMedia = async () => drawnStream();
+  md.getUserMedia = async (c?: MediaStreamConstraints) => {
+    const v = c?.video;
+    lastFacing = typeof v === 'object' && v ? JSON.stringify(v.facingMode ?? v.deviceId ?? 'environment') : 'environment';
+    return drawnStream();
+  };
   md.enumerateDevices = async () =>
     [
       { deviceId: 'lab-back', kind: 'videoinput', label: 'Back Camera', groupId: 'lab' },
@@ -112,6 +130,26 @@ function install() {
 
   if (UP === 'memory') Object.defineProperty(window, 'indexedDB', { value: undefined, configurable: true });
   if (UP === 'off') Object.defineProperty(navigator, 'onLine', { get: () => false, configurable: true });
+  // `lost`: the phone's stored copy is gone before it was sent (cleared site data) — the uploader's real "Couldn't save
+  // N" refusal. Every IndexedDB read answers without the stored bytes; nothing else changes.
+  if (UP === 'lost') {
+    const strip = <T extends { getAll: (...a: never[]) => IDBRequest }>(proto: T) => {
+      const getAll = proto.getAll;
+      proto.getAll = function (this: T, ...a: never[]) {
+        const req = getAll.apply(this, a);
+        const real = Object.getOwnPropertyDescriptor(IDBRequest.prototype, 'result')!.get!;
+        Object.defineProperty(req, 'result', {
+          get() {
+            const items = real.call(req) as Array<{ payload?: { blob?: unknown; buffer?: unknown } }> | undefined;
+            return items?.filter((i) => !(i?.payload?.blob instanceof Blob) && !(i?.payload?.buffer instanceof ArrayBuffer));
+          },
+        });
+        return req;
+      } as T['getAll'];
+    };
+    strip(IDBObjectStore.prototype as unknown as { getAll: (...a: never[]) => IDBRequest });
+    strip(IDBIndex.prototype as unknown as { getAll: (...a: never[]) => IDBRequest });
+  }
 
   const real = window.fetch.bind(window);
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {

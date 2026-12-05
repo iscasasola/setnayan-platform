@@ -288,7 +288,9 @@ html.dark .pc-shots {
 .pc-upbadge[data-tone='off'] { background: var(--pc-cream); color: var(--pc-ink); }
 .pc-upbadge[data-tone='bad'] { background: rgb(var(--color-cam-prompt)); color: var(--pc-on); }
 .pc-upbadge[data-tone='warn'] { background: rgb(var(--color-cam-warn)); color: var(--pc-on); }
-.pc-uplabel { position: absolute; left: 20px; right: 16px; top: 138px; margin: 0; font-size: 12px; font-weight: 600; color: rgb(var(--color-cam-cream) / 0.78); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; opacity: 0; transform: translateX(-10px); transition: opacity var(--sn-m-move) var(--sn-m-settle), transform var(--sn-m-move) var(--sn-m-settle); }
+/* In the flow, a reserved line under the shutter row (not absolute at 138 px as drawn): the safe-area padding then
+   always sits BELOW it, so the home bar never covers "Saved on phone". */
+.pc-uplabel { position: relative; height: 20px; line-height: 20px; padding: 0 16px 0 4px; margin: 0; font-size: var(--sn-fs-sm); font-weight: 600; color: rgb(var(--color-cam-cream) / 0.78); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; opacity: 0; transform: translateX(-10px); transition: opacity var(--sn-m-move) var(--sn-m-settle), transform var(--sn-m-move) var(--sn-m-settle); }
 .pc-uplabel[data-on] { opacity: 1; transform: none; }
 .pc-uplabel[data-tone='bad'] { color: rgb(var(--color-cam-prompt)); }
 .pc-uplabel[data-tone='warn'] { color: rgb(var(--color-cam-warn)); }

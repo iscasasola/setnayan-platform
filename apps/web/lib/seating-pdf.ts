@@ -5,7 +5,7 @@ import { lockupForEvent, drawLockupBadge } from '@/lib/lockup-pdf';
 import { deriveMonogram } from '@/lib/monogram';
 import { publicEventPath } from '@/lib/public-event-url';
 import {
-  TABLE_FOOTPRINT_M,
+  M_PER_PX,
   boothPresenceLabel,
   defaultTablePosition,
   roomBoxM,
@@ -205,7 +205,7 @@ export async function buildSeatingPdf(input: SeatingPdfInput): Promise<Uint8Arra
       : defaultTablePosition(i, tables.length, !sized);
   const geos = tables.map((t) => {
     const g = tableGeometry(shapeHintFor(t.table_type), t.capacity, t.link_group_id != null, parseSerpentineSides(t.serpentine_sides));
-    const mPerPx = TABLE_FOOTPRINT_M[t.table_type] / g.box.w;
+    const mPerPx = M_PER_PX; // 📏 the one scale: a chair prints one size at every table
     const rot = t.rotation_deg || 0;
     return {
       g: rot ? { ...g, seats: g.seats.map((p) => rotatePoint(p, rot)), outline: g.outline?.map((p) => rotatePoint(p, rot)) } : g,

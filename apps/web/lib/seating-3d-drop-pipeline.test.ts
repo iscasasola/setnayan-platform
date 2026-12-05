@@ -28,7 +28,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   tableGeometry,
-  TABLE_FOOTPRINT_M,
+  M_PER_PX,
   checkPlacement,
   penetrationDepth,
   footprintsOverlap,
@@ -64,8 +64,9 @@ const ROOM = { w: 20, d: 30 }; // DEFAULT_ROOM_M — the lab's coordinate denomi
 const WALKWAY_M = 0.6; // the lab's default aisle.
 const EPS_M = 0.02; // the plateau allowance (2 cm), matching the lab.
 
-function scaleOfTable(type: TableType, shape: TableShapeHint, capacity: number): number {
-  return TABLE_FOOTPRINT_M[type] / tableGeometry(shape, Math.max(1, capacity)).box.w;
+// 📏 Every table at the one scale (owner 5 Dec 2026).
+function scaleOfTable(_type: TableType, _shape: TableShapeHint, _capacity: number): number {
+  return M_PER_PX;
 }
 // A round_10 pose at a room-percent centre — the lab's `oraclePose`, pxPerMeter=1.
 function labRoundPose(id: string, xPct: number, yPct: number): WorldPose {
@@ -244,18 +245,18 @@ test('(C) escapeAccepts judges against the fixed baseline (deeper-than-start is 
   const anchor = labRoundPose('anchor', 50, 50);
   const world: OracleWorld = { others: [anchor], zones: [] };
   const params: OracleParams = { gapPx: WALKWAY_M };
-  const startXPct = 50 + (3.2 / ROOM.w) * 100; // tight, depth 0
+  const startXPct = 50 + (3.3 / ROOM.w) * 100; // tight, depth 0 (📏 Ø 3.108 m at the one scale)
   const base = dragEscapeBaseline(labRoundPose('mover', startXPct, 50), world, params);
 
   // A pose that body-overlaps by 0.1 m is > startDepth(0)+ε → refused, no matter
   // how gradually the drag arrived there.
-  const deepXPct = 50 + ((2.8 - 0.1) / ROOM.w) * 100; // centres 2.7 m → 0.1 m overlap
+  const deepXPct = 50 + ((3.108 - 0.1) / ROOM.w) * 100; // centres 3.008 m → 0.1 m overlap
   assert.ok(overlapWith(anchor, deepXPct, 50) > 0.05);
   assert.equal(escapeAccepts(labRoundPose('mover', deepXPct, 50), world, params, base, EPS_M), false);
 
   // A body-separated pose inside the walkway band (depth 0) is accepted (lateral
   // shuffle / heal-out is fine).
-  const bandXPct = 50 + (3.0 / ROOM.w) * 100; // tight but no body overlap
+  const bandXPct = 50 + (3.2 / ROOM.w) * 100; // tight but no body overlap
   assert.equal(escapeAccepts(labRoundPose('mover', bandXPct, 50), world, params, base, EPS_M), true);
 });
 

@@ -93,9 +93,11 @@ test('each table\'s geometry is exactly the hosts\' planTableGeometry for the sa
     assert.deepEqual(planTableGeometry(t), planTableGeometry(h), `${t.id}: the supplier draws a different table`);
     assert.deepEqual([t.x, t.y, t.rotationDeg], [h.x, h.y, h.rotationDeg]);
   }
-  // A long table is long, not a small square: its box is wider than it is deep.
+  // A long table is long, not a small square: its top is far longer than it is deep (📏 owner 5 Dec 2026: the real
+  // 0.76 m top plus a chair each side makes the whole box deep, so the top, not the box, is what reads long).
   const long = planTableGeometry(supplier.tables.find((t) => t.id === 'b')!);
-  assert.ok(long.box.w > long.box.h * 1.5, 'a long table drew as a square');
+  assert.ok(long.box.w > long.box.h, 'a long table drew as a square');
+  assert.ok(long.hub.w > long.hub.h * 3, 'a long table’s top drew as a square');
 });
 
 test('an unsized room is the engine\'s default room, not a 4:3 landscape', () => {

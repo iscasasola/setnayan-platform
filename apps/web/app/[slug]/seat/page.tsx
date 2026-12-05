@@ -32,6 +32,7 @@ import { ArrivalBloom } from './_components/arrival-bloom';
 import { GuestPushPrompt } from './_components/guest-push-prompt';
 import { TABLE_CHANGE_ALERTS_SEND } from '@/lib/table-change-alerts';
 import { SeatsShowOnTheDay } from '../_components/seats-show-on-the-day';
+import { RoomSavedMark } from '../_components/room-saved-mark';
 import { seatNumberWords } from '@/lib/table-words';
 import { linkedProfileNamesForEvent } from '@/lib/linked-profile-names';
 import { wearProfileNames } from '@/lib/formal-name';
@@ -528,7 +529,7 @@ async function PersonalPass({
           ) : null}
         </header>
 
-        <WayfindingMap tables={tables} entrance={entrance} targetTableId={targetTableId} />
+        <WayfindingMap tables={tables} entrance={entrance} targetTableId={targetTableId} walk={1} />
 
         {targetTable ? (
           <p className="flex items-center justify-center gap-2 text-center text-sm text-ink/65">
@@ -649,7 +650,7 @@ async function PublicTableView({
           ) : null}
         </header>
 
-        <WayfindingMap tables={tables} entrance={entrance} targetTableId={table.table_id} />
+        <WayfindingMap tables={tables} entrance={entrance} targetTableId={table.table_id} walk={1} />
 
         {occupants.length > 0 ? (
           <section className="rounded-2xl border border-ink/10 bg-cream p-5 sm:p-6">
@@ -764,6 +765,8 @@ function SeatPassShell({
           </span>
         </div>
       </header>
+      {/* 📶 R18 — saved for offline with the rest of this guest's Event Hub (the viewer's own copy only). */}
+      <RoomSavedMark slug={slug} />
       <div className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6 sm:py-14">{children}</div>
       <footer className="border-t border-ink/10 px-4 py-8 text-center">
         <p className="font-serif text-lg italic text-terracotta-700">See you soon.</p>

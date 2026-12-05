@@ -25,6 +25,8 @@ export function GuestSeatMap({
   booths?: readonly Lab3DBooth[];
   /** 🧊 The room in its real shape (`WayfindingMap`'s `room`), for the map the 3D room grows out of. */
   room?: { w: number; d: number; stage: { xPct: number; yPct: number; wPct: number; hPct: number } };
+  /** 🚶 The guest's dot walks the path to their table (`WayfindingMap`'s `walk`). */
+  walk?: number;
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const booth = open ? booths.find((b) => b.id === open) ?? null : null;

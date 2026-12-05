@@ -40,6 +40,12 @@ test('the re-cut line is never before the deploy: null until the ship moment, an
     assert.match(EVENT_PLANS_RECUT_AT, /\+08:00$/, 'write the ship moment as Manila time');
     assert.ok(Date.parse(EVENT_PLANS_RECUT_AT) >= Date.parse(EVENT_PLANS_RECUT_FLOOR), 'the re-cut line sits before the deploy');
   }
+  // 🚢 Set 4 Dec 2026 to the served moment of the deploy that took the last "Event Plus … Setnayan AI" words off the
+  // front door (Vercel production deployment 8131237097, ready 2026-11-28 23:04:15 Manila) — see lib/event-plans.ts.
+  assert.equal(EVENT_PLANS_RECUT_AT, '2026-11-28T23:05:00+08:00');
+  assert.equal(planOrderCarriesSetnayanAi('EVENT_PLUS', '2026-11-28T23:04:59+08:00'), true, 'an order before the served words keeps the AI');
+  assert.equal(planOrderCarriesSetnayanAi('EVENT_PLUS', '2026-11-28T23:05:00+08:00'), false, 'a new Plus order after the words changed gets no AI');
+  assert.equal(planOrderCarriesSetnayanAi('EVENT_PLUS', '2026-11-28T14:30:00Z'), true, 'an order while the old front door was served keeps the AI');
   // With no cut set, a Plus order placed any time keeps the AI.
   assert.equal(placedBeforeRecut('2027-06-01T00:00:00Z', null), true);
   assert.equal(planOrderCarriesSetnayanAi('EVENT_PLUS', '2027-06-01T00:00:00Z', null), true);

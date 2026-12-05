@@ -29,6 +29,8 @@ import { zoomLabel, type ZoomStep } from '@/lib/papic-camera-steps';
 // the halo keeps the PRESS at 44. ⚠ No `relative` here: these buttons are
 // `absolute` (which already anchors the halo), and `relative` beside it wins in
 // the stylesheet and drops them into the flow, under the picture.
+// 🌡 NO backdrop-blur on anything laid over the live picture (owner 5 Dec 2026, "still getting warm"): a blur over a
+// moving video is re-drawn by the GPU on EVERY camera frame. A slightly deeper ink keeps the white legible.
 const HALO = "min-h-0 after:absolute after:-inset-1 after:content-['']";
 
 export function GuestGridLines() {
@@ -76,8 +78,8 @@ export function GuestCameraTools({
         aria-pressed={grid}
         data-camera-grid-toggle=""
         style={grid ? onStyle : undefined}
-        className={`${HALO} absolute left-3 top-3 z-[5] flex h-9 w-9 items-center justify-center rounded-full backdrop-blur-sm transition active:scale-95 ${
-          grid ? 'bg-cream text-ink' : 'bg-ink/55 text-cream'
+        className={`${HALO} absolute left-3 top-3 z-[5] flex h-9 w-9 items-center justify-center rounded-full transition active:scale-95 ${
+          grid ? 'bg-cream text-ink' : 'bg-ink/65 text-cream'
         }`}
       >
         <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
@@ -93,7 +95,7 @@ export function GuestCameraTools({
           disabled={disabled}
           aria-label={selfie ? 'Switch to the main camera' : 'Switch to the selfie camera'}
           data-camera-flip={selfie ? 'selfie' : 'main'}
-          className={`${HALO} absolute right-3 top-3 z-[5] inline-flex h-9 items-center gap-1.5 rounded-full bg-ink/55 pl-2 pr-2.5 text-[12.5px] text-cream backdrop-blur-sm transition active:scale-95 disabled:opacity-50`}
+          className={`${HALO} absolute right-3 top-3 z-[5] inline-flex h-9 items-center gap-1.5 rounded-full bg-ink/65 pl-2 pr-2.5 text-[12.5px] text-cream transition active:scale-95 disabled:opacity-50`}
         >
           <SwitchCamera aria-hidden className="h-4 w-4" strokeWidth={1.8} style={tint ? { color: tint } : undefined} />
           <span className={selfie ? 'font-semibold' : 'font-medium opacity-55'}>Selfie</span>
@@ -105,7 +107,7 @@ export function GuestCameraTools({
         role="group"
         aria-label="Zoom"
         data-camera-zoom={steps.join(',')}
-        className="absolute bottom-3 left-1/2 z-[5] flex -translate-x-1/2 items-center gap-0.5 rounded-full bg-ink/55 p-[3px] backdrop-blur-sm"
+        className="absolute bottom-3 left-1/2 z-[5] flex -translate-x-1/2 items-center gap-0.5 rounded-full bg-ink/65 p-[3px]"
       >
         {steps.map((step) => {
           const active = step === lens;

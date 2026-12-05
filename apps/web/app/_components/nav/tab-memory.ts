@@ -129,9 +129,30 @@ export function takeTabRestore(store: TabStore, activeTab: string | null, here: 
   }
 }
 
-/** A re-tap nobody answered: scroll in place when already on the tab's first screen, else open that first screen. */
-export function reselectInPlace(here: string, tabHref: string): boolean {
-  return here === tabHref;
+/**
+ * A re-tap nobody answered: scroll in place when already on the tab's first screen, else open that first screen.
+ * `anyQuery` (`BottomNavItem.firstScreenAnyQuery`, Home only): the first screen is the tab's PATH, so `/dashboard` and
+ * `/dashboard?show=…` are Home's `/dashboard?hub=1` (5 Dec 2026 — the exact match reloaded Home on Home).
+ * 🔒 app/_components/nav/a-tap-on-where-you-are-stays.test.ts
+ */
+export function reselectInPlace(here: string, tabHref: string, anyQuery = false): boolean {
+  if (here === tabHref) return true;
+  if (!anyQuery) return false;
+  return here.split(/[?#]/)[0] === tabHref.split(/[?#]/)[0];
+}
+
+/**
+ * The in-place answer to a re-tap: close an open sheet (the topmost modal peels on Escape, `use-modal-a11y.ts`), then
+ * the top of the page in one move (instant under reduced motion). At the top already, nothing moves: you are here.
+ */
+export function retapToTop(): void {
+  if (typeof document === 'undefined') return;
+  for (let i = 0; i < 4 && document.querySelector('[aria-modal="true"]'); i++) {
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  }
+  if (window.scrollY <= 0) return;
+  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
 }
 
 /**

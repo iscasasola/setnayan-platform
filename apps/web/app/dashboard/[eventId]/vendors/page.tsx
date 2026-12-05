@@ -1478,8 +1478,8 @@ export default async function VendorsPage({ params, searchParams }: Props) {
   // hasn't purchased Setnayan AI, prompt the unlock at the TOP of the shortlist,
   // where the ranked match is felt. Dormant until SETNAYAN_AI_PAYWALL_ENABLED=true
   // (shouldOfferSetnayanAiPurchase returns false while the paywall is off → no
-  // banner today). Links to the /studio/setnayan-ai buy page (catalog price +
-  // checkout). Renders in both the takeover shortlist slot and the bare return.
+  // banner today). Links to Event services (`eventServices(…, 'ai')`), where Event
+  // Pro · Event Ultra and the Setnayan AI single are sold at the catalogue price. Renders in both the takeover shortlist slot and the bare return.
   // Never in the App Store / Play Store shell: it advertises a paid purchase and
   // links to a route the store shell is refused (lib/store-shell.ts).
   // 🍎 Where Apple sells Setnayan AI for THIS event (lib/iap/setnayan-ai-in-app.server.ts), the banner shows in the

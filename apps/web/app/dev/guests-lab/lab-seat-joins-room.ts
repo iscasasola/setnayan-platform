@@ -1,5 +1,5 @@
 import type { SeatingGuest } from '@/app/dashboard/[eventId]/seating/_components/seating-editor';
-import { legalJoinPoseM, metricPoseM, metricScale, type EventTableRow } from '@/lib/seating';
+import { M_PER_PX, legalJoinPoseM, metricPoseM, type EventTableRow } from '@/lib/seating';
 import { evenSeats, serpentineChainPoses, serpentinePiecesFor, setMemberChairs, worldToPctM, type SerpentineBend, type SerpentineSides } from '@/lib/seat-plan-engine';
 
 /**
@@ -57,7 +57,7 @@ function joinedSet(): EventTableRow[] {
 function serpentine(seats: number, bend: SerpentineBend, sides: SerpentineSides): EventTableRow[] {
   const n = serpentinePiecesFor(seats, sides);
   const shares = evenSeats(seats, n);
-  const scale = metricScale('serpentine', 5);
+  const scale = M_PER_PX;
   const poses = serpentineChainPoses({ x: -6.5, y: 3.2, rot: 0, scale }, n, bend);
   return poses.map((p, i) => {
     const at = pct(p.x, p.y);

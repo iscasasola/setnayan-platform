@@ -163,7 +163,7 @@ import { KIND_ROW_PREFIX, TABLE_KIND_CHOICES, kindFromRowKey, tableKindButtonWor
 import {
   CHAIR_BOX_M,
   CHAIR_PX,
-  TABLE_FOOTPRINT_M,
+  M_PER_PX,
   defaultTablePosition,
   effectiveCapacity,
   removedSeatSet,
@@ -3406,7 +3406,7 @@ export function SeatingEditor({
     // GUN B: true metric footprint on BOTH boards (metricPpm is always defined
     // once the canvas is measured); the scale : 1 fallback only covers the
     // canvasW === 0 first paint.
-    const s = metricPpm ? (rowFootprintM(t) * metricPpm) / geo.box.w : 1;
+    const s = metricPpm ? M_PER_PX * metricPpm : 1;
     return { w: geo.box.w * s, h: geo.box.h * s };
   };
   // Half the TABLETOP length (px) of a rectangular run — hub only, chairs hang
@@ -4046,7 +4046,7 @@ export function SeatingEditor({
   // is where every table's seat names read at body size on THIS canvas (a fixed 2.6 left them ~5 px on a phone).
   // Each table's drawn scale at zoom 1, chairs drawn (on-screen px per geometry px) — what the render scales it by.
   const tableScalesAt1 = metricPpm
-    ? tables.map((t) => (rowFootprintM(t) * metricPpm) / rowGeometry(t, t.link_group_id != null).box.w)
+    ? tables.map(() => M_PER_PX * metricPpm)
     : [];
   zoomMaxRef.current = planMaxZoom(tableScalesAt1);
   /* 🪑 CHAIRS SHOW WHILE A CHAIR CAN BE SEEN (owner 3 Dec, *"the tables and chairs do not show. i just see circles and
@@ -4059,7 +4059,7 @@ export function SeatingEditor({
      below that a table is its number and a ring that fills as its chairs fill (`TableFillRing`), and a tap says who
      sits there (`tableNames`). Zoom in — pinch or ＋ — and the names print as they always did. */
   const NAME_READABLE_PX = 7;
-  const roundScale = metricPpm ? (TABLE_FOOTPRINT_M.round_10 * metricPpm) / tableGeometry('round', 10).box.w : 1;
+  const roundScale = metricPpm ? M_PER_PX * metricPpm : 1;
   const DETAIL_AT =
     details?.host === 'guests'
       ? Math.max(0.72, Math.min(zoomMaxRef.current * 0.85, NAME_READABLE_PX / (SEAT_NAME_PX * roundScale)))
@@ -5544,11 +5544,11 @@ export function SeatingEditor({
     tables.forEach((t, i) => {
       const pos = positions[t.table_id] ?? defaultGrid(i, tables.length, !venueScaled);
       const geo = rowGeometry(t);
-      const s = metricPpm ? (rowFootprintM(t) * metricPpm) / geo.box.w : 1;
+      const s = metricPpm ? M_PER_PX * metricPpm : 1;
       const cx = (pos.x / 100) * rect.width;
       const cy = (pos.y / 100) * rect.height;
       also.push({ minX: cx - (geo.box.w * s) / 2, maxX: cx + (geo.box.w * s) / 2, minY: cy - (geo.box.h * s) / 2, maxY: cy + (geo.box.h * s) / 2 });
-      shortSidesM.push((rowFootprintM(t) * Math.min(geo.box.w, geo.box.h)) / geo.box.w);
+      shortSidesM.push(Math.min(geo.box.w, geo.box.h) * M_PER_PX);
     });
     const tableBoxes = also.slice();
     if (cocktail.enabled) {
@@ -7006,7 +7006,7 @@ export function SeatingEditor({
       const pos = positions[selTable.table_id];
       if (!pos) return null;
       const geo = rowGeometry(selTable);
-      const tScale = pxPerMeter ? (rowFootprintM(selTable) * pxPerMeter) / geo.box.w : 1;
+      const tScale = pxPerMeter ? M_PER_PX * pxPerMeter : 1;
       const hw = (geo.box.w / 2) * tScale * z;
       const hh = (geo.box.h / 2) * tScale * z;
       const c = toRegion(pos.x, pos.y);
@@ -11194,7 +11194,7 @@ export function SeatingEditor({
              *  its chairs, while a chair can be seen; a ring that fills only once it is a puck. */
             const farLook = inGuests && !detail;
             /** 🪑 The drawing's number and count, in metres (`TABLE_NUMBER_M` · `TABLE_COUNT_M`), in this table's pixels. */
-            const pxPerM = geo.box.w / rowFootprintM(t);
+            const pxPerM = 1 / M_PER_PX;
             const numFont = Math.round(TABLE_NUMBER_M * pxPerM);
             const cntFont = Math.round(TABLE_COUNT_M * pxPerM);
             const countWords = `${formatCount(shownFilled)} of ${formatCount(shownCap)}`;
@@ -11213,7 +11213,7 @@ export function SeatingEditor({
                 if (!mp) continue;
                 const mg = m.table_id === t.table_id ? geo : rowGeometry(m, true);
                 const mr = rotationOf(m);
-                const k = pxPerM / (mg.box.w / rowFootprintM(m));
+                const k = 1; // 📏 every table is drawn at the one scale (`M_PER_PX`), so a member's px are this table's px
                 const ox = ((mp.x - pos.x) / 100) * roomM.w * pxPerM;
                 const oy = ((mp.y - pos.y) / 100) * roomM.d * pxPerM;
                 for (const p0 of [...(mg.outline ?? []), ...mg.seats.map((q) => ({ x: q.x, y: q.y + CHAIR_PX / 2 }))]) {
@@ -11682,7 +11682,7 @@ export function SeatingEditor({
             const cx = (pos.x / 100) * rect.width * z + panRef.current.x;
             const cy = (pos.y / 100) * rect.height * z + panRef.current.y;
             const geo = rowGeometry(st);
-            const half = metricPpm ? ((rowFootprintM(st) * metricPpm) / geo.box.w) * (geo.box.h / 2) * z : 20;
+            const half = metricPpm ? M_PER_PX * metricPpm * (geo.box.h / 2) * z : 20;
             const { occ, cap } = tipSeatsOf(st);
             const who = occ.flatMap((g) => (g ? [g.name.trim().split(/\s+/)[0] ?? g.name] : []));
             const unit = displayUnits.find((u) => u.members.some((m) => m.table_id === st.table_id));
@@ -11719,7 +11719,7 @@ export function SeatingEditor({
             const cx = (pos.x / 100) * rect.width * z + panRef.current.x;
             const cy = (pos.y / 100) * rect.height * z + panRef.current.y;
             const geo = rowGeometry(st);
-            const tScale = pxPerMeter ? (rowFootprintM(st) * pxPerMeter) / geo.box.w : 1;
+            const tScale = pxPerMeter ? M_PER_PX * pxPerMeter : 1;
             const halfH = (geo.box.h / 2) * tScale * z;
             const left = Math.max(10, Math.min(rect.width - 10, cx));
             // §2 — the rotate handle's canonical home is 12 o'clock on the object
@@ -11733,9 +11733,7 @@ export function SeatingEditor({
                 ? (() => {
                     const pShape = shapeHintFor(previewType);
                     const pGeo = tableGeometry(pShape, effectiveCapacity(st.capacity, st.removed_seats));
-                    const pScale = pxPerMeter
-                      ? (TABLE_FOOTPRINT_M[previewType] * pxPerMeter) / pGeo.box.w
-                      : 1;
+                    const pScale = pxPerMeter ? M_PER_PX * pxPerMeter : 1;
                     return (
                       <div
                         aria-hidden

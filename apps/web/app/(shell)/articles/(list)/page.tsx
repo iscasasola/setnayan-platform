@@ -10,13 +10,27 @@
  */
 import type { Metadata } from 'next';
 import { listArticles, type ArticleSort } from '@/lib/articles.server';
+import { BRAND_OG_IMAGES, BRAND_TWITTER_IMAGES } from '@/lib/brand-og';
 import { ArticlesFeedView } from '../_components/feed-view';
+
+const ARTICLES_DESCRIPTION =
+  'Questions, answers and guides from couples, hosts and suppliers in the Philippines — and from Setnayan itself.';
 
 export const metadata: Metadata = {
   title: 'Articles',
-  description:
-    'Questions, answers and guides from couples, hosts and suppliers in the Philippines — and from Setnayan itself.',
+  description: ARTICLES_DESCRIPTION,
   alternates: { canonical: '/articles' },
+  // Its own share card — without one it inherited the homepage's og:title and og:url (live 2026-12-05).
+  openGraph: {
+    type: 'website',
+    url: '/articles',
+    title: 'Articles · Setnayan',
+    description: ARTICLES_DESCRIPTION,
+    siteName: 'Setnayan',
+    locale: 'en_PH',
+    images: BRAND_OG_IMAGES,
+  },
+  twitter: { card: 'summary_large_image', title: 'Articles · Setnayan', description: ARTICLES_DESCRIPTION, images: BRAND_TWITTER_IMAGES },
 };
 
 type Props = { searchParams: Promise<{ tag?: string; sort?: string }> };

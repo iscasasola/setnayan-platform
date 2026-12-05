@@ -32,6 +32,8 @@ import type {
 } from '@/lib/admin/queue-counts';
 import { ADMIN_LANE_ORDER } from '@/lib/admin/queue-counts';
 import { formatCount } from '@/lib/format-number';
+import { WORK_SECTIONS } from '@/lib/admin/work-sections';
+import { WorkSectionArrival } from '@/app/admin/_components/work-section-link';
 
 export type TriageItem = {
   key: string;
@@ -546,13 +548,17 @@ export function QueuesTriageFeed({
 
       {lead}
 
+      {/* 🎯 The top bar's SLA pill lands here (`work-section-link.tsx`, 5 Dec 2026). */}
+      <WorkSectionArrival />
       <TriageStrip items={items} />
       <LaneChips items={items} lane={lane} basePath={basePath} />
 
       {unreadNote ? (
         <div
           role="alert"
-          className="mb-4 rounded-card bg-[var(--sn-warning-soft)] p-4 text-sm text-ink"
+          id={WORK_SECTIONS.unread}
+          tabIndex={-1}
+          className="sn-work-section mb-4 scroll-mt-4 rounded-card bg-[var(--sn-warning-soft)] p-4 text-sm text-ink"
         >
           {unreadNote} This is not an all-clear.
         </div>
@@ -581,8 +587,10 @@ export function QueuesTriageFeed({
       )}
 
       {overdue.length > 0 && (
-        <section className="mb-8">
+        <section id={WORK_SECTIONS.overdue} className="sn-work-section mb-8 scroll-mt-4">
           <h2
+            data-section-heading
+            tabIndex={-1}
             className="sn-eye mb-3 flex items-center gap-2"
             style={{ color: '#B42318' }}
           >
@@ -607,8 +615,12 @@ export function QueuesTriageFeed({
       )}
 
       {waiting.length > 0 && (
-        <section>
-          {overdue.length > 0 && <h2 className="sn-eye mb-3">Also waiting</h2>}
+        <section id={WORK_SECTIONS.dueSoon} tabIndex={-1} className="sn-work-section scroll-mt-4">
+          {overdue.length > 0 && (
+            <h2 data-section-heading tabIndex={-1} className="sn-eye mb-3">
+              Also waiting
+            </h2>
+          )}
           <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
             {waiting.map((item) => (
               <TriageRow

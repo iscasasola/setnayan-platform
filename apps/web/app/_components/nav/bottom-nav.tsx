@@ -103,6 +103,7 @@ import {
   isTwinTap,
   markTabRestore,
   reselectInPlace,
+  retapToTop,
   saveTabView,
   tabDoor,
   tabForgets,
@@ -1149,10 +1150,9 @@ function useTabMemory(items: BottomNavItem[], activeKey: string | null, pathname
         e.preventDefault();
         return;
       }
-      if (reselectInPlace(here(), it.href)) {
+      if (reselectInPlace(here(), it.href, it.firstScreenAnyQuery)) {
         e.preventDefault();
-        const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-        window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+        retapToTop();
       }
       // Else: the Link opens the tab's first screen — a fresh page, at its top.
     },
@@ -1192,6 +1192,9 @@ function BottomNavTab({
       <Link
         href={door}
         aria-current={active ? 'page' : undefined}
+        /* 👆 The tab you are on answers every tap (its top, or its first screen), so a repeat is not a fault: the
+           watcher's existing opt-out (`lib/telemetry/fault-observer.ts`). 🔒 a-tap-on-where-you-are-stays.test.ts */
+        data-tap-ok={active ? '' : undefined}
         aria-haspopup={item.onSelect ? 'dialog' : undefined}
         data-tour={tabTourToken(item.href)}
         onClick={(e) => {

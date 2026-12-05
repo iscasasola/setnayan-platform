@@ -29,7 +29,7 @@ import { RememberResetEmail, ResetSent } from './_components/reset-sent';
 export const metadata: Metadata = {
   title: 'Reset your password',
   description:
-    'Request a password-reset link for your Setnayan account. One account for couples planning their wedding and suppliers selling their services.',
+    'Request a password-reset link for your Setnayan account. One account for hosts planning any event and suppliers selling their services.',
   alternates: { canonical: '/forgot-password' },
   // A sign-in page is a door, not a page to find in search (final check A1-160, Add 9 SEO).
   robots: { index: false, follow: true },

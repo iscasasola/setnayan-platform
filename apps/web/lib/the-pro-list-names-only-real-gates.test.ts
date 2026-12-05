@@ -47,7 +47,8 @@
  * SABOTAGE (each seen RED, then restored — see the PR): `ART_KIT_IS_PRO` flipped to false · `FREE_MOMENT_CAP` 5 → 6 ·
  * "Editorial editing" put back on the list · a drawn line dropped. Section 4 (#the-pro-list-says-the-real-gate):
  * Pro's cap set equal to Free's · the upload line hand-typed "500 MB" with the cap moved to 400 · the photo refusal
- * made to fire only past `FREE_MOMENT_CAP` · `seating-pack` dropped from `isAllInOnePrint` · `menu` added to it.
+ * made to fire only past `FREE_MOMENT_CAP` · `set` dropped from `isAllInOnePrint` · `menu` added to it. (`seating-pack` dropped
+ * from it was a sabotage until 5 Dec 2026, when the owner made the pack free in Plain; 5a now holds it free.)
  * Section 5 (2026-10-22, free is ready): `passes` made Pro again · the QR sheet made Pro again · Everything made free · the
  * place-card pack made free · a free event's print reading the Hub look · the Love Story line hand-typed "5" with the cap at 6 ·
  * the old all-in-one downloads line put back — each RED (see PR #6767).
@@ -89,14 +90,16 @@ const DRAWN = [
 ];
 
 /**
- * "The whole designed set" — the designed bundle in one file (owner 2026-10-22: the whole set, Everything, the place-card pack).
+ * "The whole designed set" — the designed bundle in one file (owner 2026-10-22: the whole set, Everything, the place-card pack;
+ * owner 5 Dec 2026, "3 free in Plain": the place-card pack left it — it downloads free in Plain, its themed look is the plan's).
  * The gate must refuse EXACTLY these; every other print, in every mode, downloads free.
  */
-const DESIGNED_SET = ['everything', 'seating-pack', 'set'];
-/** The two all-guests files a free event needs to run its day (owner 2026-10-22) — free in every mode. */
-const FREE_ALL_GUESTS = ['passes', 'qr-codes'];
-/** Every print the gate can be asked about: each piece, plus the two combined files the route serves. */
-const EVERY_PRINT = [...Object.keys(PRINT_PIECES), 'set', 'everything'];
+const DESIGNED_SET = ['everything', 'set'];
+/** The all-guests files a free event needs to run its day — free in every mode: every pass and the QR sheet (owner 2026-10-22),
+ *  every place card and table tent, in Plain (owner 5 Dec 2026, "3 free in Plain"). */
+const FREE_ALL_GUESTS = ['passes', 'qr-codes', 'seating-pack'];
+/** Every print the gate can be asked about: each piece, plus the combined files the routes serve (the place-card pack included). */
+const EVERY_PRINT = [...new Set([...Object.keys(PRINT_PIECES), 'set', 'everything', 'seating-pack'])];
 const MODES: PrintMode[] = ['screen', 'sample', 'print'];
 
 /** A story as the one reader builds it (so it carries every required field); its photos are asserted to survive the read. */
@@ -128,7 +131,7 @@ const GATES: Record<string, () => true | string> = {
     INVITE_THEME_IDS.every((t) => printLooksFor(t, null).free.paper === PLAIN_PRINT_COLOURS.canvas) ||
     'a free event no longer prints plain white (printLooksFor) — "Prints in your Event Hub look" sells a free thing',
   [DESIGNED_SET_ITEM]: () =>
-    (isAllInOnePrint('set', 'print') && isAllInOnePrint('everything', 'print') && isAllInOnePrint('seating-pack', 'print')) ||
+    (isAllInOnePrint('set', 'print') && isAllInOnePrint('everything', 'print')) ||
     'the whole designed set in one file is no longer Pro (isAllInOnePrint) — the line sells a free thing',
 };
 

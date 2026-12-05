@@ -6,7 +6,8 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkPlacement, tableGeometry, TABLE_FOOTPRINT_M, type OracleZone, type WorldPose } from './seating';
+import { checkPlacement, tableGeometry, type OracleZone, type WorldPose } from './seating';
+import { M_PER_PX } from './seat-plan-engine/geometry';
 
 const PPM = 40; // px per metre
 const C = 1000; // the dance floor's centre, px
@@ -22,14 +23,17 @@ function round10(xPx: number, yPx: number): WorldPose {
     x: xPx,
     y: yPx,
     rot: 0,
-    scale: (TABLE_FOOTPRINT_M.round_10 * PPM) / tableGeometry('round', 10).box.w,
+    scale: M_PER_PX * PPM, // the one scale: geometry px → metres → world px
     linkGroupId: null,
   };
 }
 
-// 190 px out on both axes: inside the 10 m box's corner, but 6.7 m from the centre — clear of a 5 m circle plus the
-// round_10's 1.4 m.
-const byTheCorner = round10(C + 190, C + 190);
+// The round_10's own reach (chairs included), in metres, at the one scale.
+const REACH_M = (tableGeometry('round', 10).box.w / 2) * M_PER_PX;
+// Out along the diagonal, 1.2 × (the floor's 5 m radius + the table's reach) from the centre: clear of the circle, yet
+// only 0.85 × that on each axis, so the table still reaches into the 10 m box's corner.
+const DIAG_PX = (((ACROSS_M / 2 + REACH_M) * 1.2) / Math.SQRT2) * PPM;
+const byTheCorner = round10(C + DIAG_PX, C + DIAG_PX);
 
 test('a table by the empty corner of a Round dance floor is allowed; the same spot by a Rectangle is not', () => {
   assert.equal(checkPlacement(byTheCorner, { others: [], zones: [danceRound] }, { gapPx: 0 }).valid, true);

@@ -57,6 +57,15 @@ export function YourSeatRoom({
   const [looked, setLooked] = useState(false);
   /** 🚶 Each fresh way into 3D: their figure walks from the door to their table again. */
   const [walks, setWalks] = useState(0);
+  // 🚶 The 2D map's walker (owner, 5 Dec 2026: "they should both animate going to the seat"): it walks on arrival, and
+  // again each time the map is back in view after the 3D room.
+  const [walk2d, setWalk2d] = useState(1);
+  const shown2d = !in3d && !leaving;
+  const was2d = useRef(true);
+  useEffect(() => {
+    if (shown2d && !was2d.current) setWalk2d((n) => n + 1);
+    was2d.current = shown2d;
+  }, [shown2d]);
   const layer = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** A glide into 3D waiting for the room to arrive (the first tap fetches it). */
@@ -163,6 +172,8 @@ export function YourSeatRoom({
   /** Back to my seat: the view glides back to the room view, their table in it. */
   const backToSeat = () => {
     setLooked(false);
+    // Back behind them at the door, and the walk to their chair again — the chase view follows it.
+    setWalks((n) => n + 1);
     if (glideAllowed()) requestSeatGlide('in');
   };
 
@@ -224,7 +235,7 @@ export function YourSeatRoom({
         {/* `isolate`: the map's own raised marks (the pin, their table, the door) stay INSIDE the map — the 3D room laid over
             it covers them all, never shows them floating on top of the room. */}
         <div className="isolate">
-          <GuestSeatMap look="theme" tables={tables} entrance={entrance} targetTableId={targetTableId} booths={booths} room={room ?? undefined} />
+          <GuestSeatMap look="theme" tables={tables} entrance={entrance} targetTableId={targetTableId} booths={booths} room={room ?? undefined} walk={walk2d} />
         </div>
         <div
           ref={layer}

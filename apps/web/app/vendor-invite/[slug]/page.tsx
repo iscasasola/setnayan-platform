@@ -30,6 +30,8 @@ import { mediaUrlOf, readShopGownLook } from '@/lib/gown-maker.server';
 import { GownLookLanding, InviteEventForm, InviteReadFailed, InviteStartPlan } from './_components/gown-look-landing';
 import { GownShareLanding } from '@/app/_components/gown-maker/gown-share-landing';
 import { anonOnboardingEnabled } from '@/lib/anon-onboarding';
+import { OFFLINE_QR_PARAM, OFFLINE_QR_TOKEN_RE } from '@/lib/supplier-offline/qr';
+import { OFFLINE_QR_STATUS_COPY } from '@/lib/supplier-offline/claim.server';
 
 export const metadata = {
   title: 'Add a supplier to your plan',
@@ -39,7 +41,7 @@ export const metadata = {
 
 type Props = {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ status?: string; et?: string; cat?: string; ci?: string; look?: string }>;
+  searchParams: Promise<{ status?: string; et?: string; cat?: string; ci?: string; look?: string; oq?: string }>;
 };
 
 const STATUS_COPY: Record<string, string> = {
@@ -48,6 +50,8 @@ const STATUS_COPY: Record<string, string> = {
   not_found: 'This supplier link is no longer available.',
   paused: SHOP_PAUSED_LINE,
   error: 'Something went wrong adding the supplier. Please try again.',
+  // 🔳 An offline client QR's date that could not be saved (owner 2026-11-24 — said to the client too, never silent).
+  ...OFFLINE_QR_STATUS_COPY,
 };
 
 /**
@@ -76,12 +80,15 @@ function withNextParam(href: string, next: string): string {
 
 export default async function VendorInvitePage({ params, searchParams }: Props) {
   const { slug } = await params;
-  const { status, et, cat, ci: rawCi, look: rawLook } = await searchParams;
+  const { status, et, cat, ci: rawCi, look: rawLook, oq: rawOq } = await searchParams;
   // 👗 A look the shop shared as this code (drawing gown_maker_way_in_2026-12-03, frames C1–C6). Shape only here.
   const lookId = gownLookIdOf(rawLook);
   // 🎁 An Add-a-client invite (Own clients v4): the client's token rides every round-trip, shape-checked only — the
   // claim action decides whether it is this shop's own waiting invite.
   const ci = clientInviteTokenOf(rawCi);
+  // 🔳 An offline client QR (owner 2026-11-24): shape-checked only; the claim action verifies its signature. It rides the
+  // sign-up round-trip like `ci`, and is dropped once its date was refused (the action sends it back without it).
+  const oq = typeof rawOq === 'string' && OFFLINE_QR_TOKEN_RE.test(rawOq) ? rawOq : null;
 
   const admin = createAdminClient();
   const { data: vendor, error: vendorError } = await admin
@@ -148,6 +155,7 @@ export default async function VendorInvitePage({ params, searchParams }: Props) 
   if (cat) scopeQs.set('cat', cat);
   if (ci) scopeQs.set(CLIENT_INVITE_PARAM, ci);
   if (lookId) scopeQs.set(GOWN_LOOK_PARAM, lookId);
+  if (oq) scopeQs.set(OFFLINE_QR_PARAM, oq);
   const scopeSuffix = scopeQs.toString() ? `?${scopeQs.toString()}` : '';
   const nextPath = `${shopInvitePath(slug)}${scopeSuffix}`;
   // ⏸ Owner 2026-11-16 (answer 4 to PR #7890): a paused shop's Shortlist QR adds nothing — the page says so in place
@@ -238,6 +246,7 @@ export default async function VendorInvitePage({ params, searchParams }: Props) 
               pickedCategory={pickedCategory}
               et={et ?? null}
               ci={ci ?? null}
+              oq={oq}
               lookId={lookShared ? lookId : null}
               events={hostEvents.map((ev) => ({
                 id: ev.event_id,

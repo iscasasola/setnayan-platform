@@ -76,6 +76,8 @@ async function newWorld(): Promise<World> {
   const stranger = await newUser();
   const shop = await newShop(supplier);
   const otherShop = await newShop(otherSupplier);
+  // 📅 Fixed 2026-12-12 on purpose: the tests assert the logged from/to values and the said "Dec 12, 2026 → Jan 9, 2027"
+  // line exactly. Nothing here is clock-relative — proven green with the clock shifted +10/+60/+400 days (2026-12-06).
   const e = await db.query<{ event_id: string }>(
     `INSERT INTO public.events (display_name, event_type, event_date, event_date_precision, estimated_pax)
      VALUES ('A celebration', 'birthday', DATE '2026-12-12', 'day', 100) RETURNING event_id`,

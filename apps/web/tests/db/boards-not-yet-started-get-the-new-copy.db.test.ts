@@ -101,6 +101,8 @@ before(async () => {
   id.today = await mission(await newEvent('Party today', TODAY), 'setnayan', OLD_PROMPT, LIB);
   id.past = await mission(await newEvent('Party last month', `${TODAY} - 30`), 'setnayan', OLD_PROMPT, LIB);
   id.noDate = await mission(await newEvent('Party, date undecided', 'NULL'), 'setnayan', OLD_PROMPT, LIB);
+  id.noDateWindowOpen = await mission(
+    await newEvent('Undated party, capture opened', 'NULL', `now() - interval '1 hour'`), 'setnayan', OLD_PROMPT, LIB);
 
   await db.exec(SQL);
 });
@@ -129,10 +131,14 @@ test('an armed challenge, or an event whose capture opened early, does not move'
   assert.equal(await promptOf(id.futureWindowOpen!), OLD_PROMPT);
 });
 
-test('a live (today), past or undated event does not move', async () => {
+test('an undated event has not happened yet, so it gets the new copy, unless its capture opened', async () => {
+  assert.equal(await promptOf(id.noDate!), NEW_PROMPT);
+  assert.equal(await promptOf(id.noDateWindowOpen!), OLD_PROMPT, 'an open capture window means it is live');
+});
+
+test('a live (today) or past event does not move', async () => {
   assert.equal(await promptOf(id.today!), OLD_PROMPT, 'nothing changes under a guest mid-event');
   assert.equal(await promptOf(id.past!), OLD_PROMPT, 'a finished event keeps its words');
-  assert.equal(await promptOf(id.noDate!), OLD_PROMPT, 'only a date in the future counts as not started');
 });
 
 test('re-applying the migration changes nothing', async () => {

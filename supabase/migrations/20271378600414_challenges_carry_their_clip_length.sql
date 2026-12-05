@@ -33,11 +33,11 @@
 --     typed is never the old library copy, so it is never touched;
 --   · no guest has completed it (no `papic_mission_completions` row);
 --   · it has never been armed (`armed_at` NULL);
---   · its event has a date, and that date is AFTER today in the event's own
---     timezone. An undecided date (NULL) is left alone;
+--   · its event has not happened: its date is AFTER today in the event's own
+--     timezone, or it has no date yet (an undecided date has not happened);
 --   · its event's Papic capture window has not opened early
 --     (`papic_window_start` NULL or still ahead).
--- 🔒 A live or past event is never touched: nothing changes under a guest who
+-- 🔒 A live (today) or past event is never touched: nothing changes under a guest who
 -- is mid-event, and a finished event keeps the words its guests answered.
 -- `papic_missions` has no title or clip-length column, so the prompt is the
 -- only thing to refresh. Re-applying is a no-op: on a second run the old copy
@@ -731,8 +731,8 @@ UPDATE public.papic_missions m
          SELECT 1 FROM public.papic_mission_completions c
           WHERE c.mission_id = m.mission_id)
    AND e.event_id = m.event_id
-   AND e.event_date IS NOT NULL
-   AND e.event_date > (now() AT TIME ZONE COALESCE(e.timezone, 'Asia/Manila'))::date
+   AND (e.event_date IS NULL
+        OR e.event_date > (now() AT TIME ZONE COALESCE(e.timezone, 'Asia/Manila'))::date)
    AND (e.papic_window_start IS NULL OR e.papic_window_start > now());
 
 ALTER TABLE public.papic_challenge_library

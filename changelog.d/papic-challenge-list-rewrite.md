@@ -8,8 +8,8 @@ The owner said the guest challenges "does not look like challenges, too many tex
 - **Boards already built for events that have not started get the new copy** (owner: "true and current and live").
   - The same migration snapshots the old library copy, then updates `papic_missions.prompt`, but only where the mission still carries that exact old copy (Setnayan fills and unedited couple picks; never a couple-edited or couple-typed prompt).
   - The mission must have no completion and never have been armed.
-  - The event's date must be after today in its own timezone, with its Papic capture window not yet open.
-  - Live, past and undated events do not move.
+  - The event must not have happened: dated after today in its own timezone, or undated. Its Papic capture window must not be open.
+  - Live (today) and past events do not move.
   - New `tests/db/boards-not-yet-started-get-the-new-copy.db.test.ts` replays every migration except this one, seeds each case, applies the real file, and proves the refresh happens and that re-applying it is a no-op.
 - **Guards:**
   - Retired: "every clip that asks a guest to speak names the ten seconds" (owner decision: the camera shows and locks the length).

@@ -81,6 +81,13 @@ export type SlideGuests = {
  */
 export type SlideTicketStyle = { saved: PassCardDesign; previews: Readonly<Record<PassCardDesign, string>> };
 
+/**
+ * 🏕 THE SEATING PACK'S FOLD ▾ AND ITS VIP LINE (owner 5 Dec 2026, drawing `prototypes/table_prints_tent_vip_2026-12-05/`): the
+ * event's remembered fold (`print_details.seating_fold`) and the VIP tables that print premium — `vipTables` null: the seat plan
+ * could not be read (said, never "none").
+ */
+export type SlideFold = { eventId: string; value: 'flat' | 'tent'; vipTables: readonly string[] | null };
+
 export type PrintSlide = {
   name?: string;
   /** The spec line under the name — the chosen size, never every size. */
@@ -96,6 +103,8 @@ export type PrintSlide = {
   download?: { href: string; file: string; label: string } | null;
   /** Everything ◆ — every piece in one PDF. */
   everything?: { line: string; holds: string | null; all: AllInOneF };
+  /** 🏕 Table signs & place cards — Fold ▾ (Flat · Tent) and the VIP line (only that slide). */
+  fold?: SlideFold;
   /** 🪧 The entrance chart — its size and layout are the chart's own pick (`useChartPick`). */
   chart?: StudioChartInput;
   /** "Changed since you printed" — said inside the ⓘ. */

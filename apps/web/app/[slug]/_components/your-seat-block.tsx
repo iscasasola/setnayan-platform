@@ -1,5 +1,6 @@
 import { ArrivalGreeting } from './arrival-greeting';
 import { OnYourTicket, SeatFloorPlan, SeatPlaceCard, SeatTableNumber } from './your-seat-styles';
+import type { ReactNode } from 'react';
 
 type Props = {
   tableLabel: string;
@@ -7,6 +8,9 @@ type Props = {
   /** The venue floor plan, read-only, the guest's table marked YOU — SVG markup
    *  drawn on the server by the seat plan's own renderer (`GuestSeatMap.plan`). */
   plan: string;
+  /** 🧭 The guest's own map + 3D room, drawn by the caller (`HubSeatPicture`) — given → the map style draws it instead
+   *  of `plan`. A slot, not data, so this block imports no client map (the /sample hub draws it from fixtures). */
+  picture?: ReactNode;
   /** True once this guest has scanned in at the door (a guest_checkins row).
    *  Flips the neutral "here's your table" header to a warm arrival bloom. */
   arrived: boolean;
@@ -30,6 +34,7 @@ export function YourSeatBlock({
   tableLabel,
   venueName,
   plan,
+  picture = null,
   arrived,
   sceneStyle = null,
   formalName = null,
@@ -70,8 +75,9 @@ export function YourSeatBlock({
       {/* The venue is the Welcome's own, under the walking order (one place per
           fact on the page) — not repeated here. */}
       <div className="mt-5">
-        <SeatFloorPlan plan={plan} tableLabel={tableLabel} />
+        {picture ?? <SeatFloorPlan plan={plan} tableLabel={tableLabel} />}
       </div>
     </section>
   );
 }
+

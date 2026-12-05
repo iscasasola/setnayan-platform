@@ -30,7 +30,7 @@
  *
  * PURE — no I/O.
  */
-import { printFileName } from '@/lib/print-pieces';
+import { printFileName, type SeatingFold } from '@/lib/print-pieces';
 
 export type FreePrintSave = {
   /** The button's words. */
@@ -72,8 +72,16 @@ const A4 = 210 / 297;
  */
 export type FreePrintStamps = { version?: string | null; draft?: string | null };
 
-export function freePrints(eventId: string, slug: string | null, stamps: FreePrintStamps = {}): FreePrint[] {
+/**
+ * 🏕 The seating pack's Fold ▾ (owner 5 Dec 2026, "TABLE PRINTS STAND"): Tent rides the pack's picture and file as `fold=tent`
+ * (a new picture's address, so the thumbnail redraws); Flat — the default — adds nothing, so every shipped address is unchanged,
+ * and the route reads the event's remembered pick when the address names none.
+ */
+export type FreePrintOptions = { seatingFold?: SeatingFold };
+
+export function freePrints(eventId: string, slug: string | null, stamps: FreePrintStamps = {}, opts: FreePrintOptions = {}): FreePrint[] {
   const e = encodeURIComponent(eventId);
+  const fold = opts.seatingFold === 'tent' ? '&fold=tent' : '';
   const v = stamps.version ? `&v=${encodeURIComponent(stamps.version)}` : '';
   const draft = stamps.draft ? `&draft=${encodeURIComponent(stamps.draft)}` : '';
   const both = [stamps.version, stamps.draft].filter(Boolean).join('.');
@@ -115,11 +123,11 @@ export function freePrints(eventId: string, slug: string | null, stamps: FreePri
       key: 'seating-pack',
       label: 'Table signs & place cards',
       blurb: 'A table directory, one sign per table with its QR, and a place card for every seated guest.',
-      preview: `/dashboard/${e}/seating/print?format=preview`,
+      preview: `/dashboard/${e}/seating/print?format=preview${fold}`,
       aspect: A4,
       paper: 'A4',
       pages: true,
-      saves: [{ label: 'Save PDF', href: `/dashboard/${e}/seating/print?format=pdf`, file: printFileName(slug, 'seating-pack') }],
+      saves: [{ label: 'Save PDF', href: `/dashboard/${e}/seating/print?format=pdf${fold}`, file: printFileName(slug, 'seating-pack') }],
     },
     /* 🪧 THE ENTRANCE SEATING CHART (owner 2026-10-13, #6503) — ITS OWN ROW (owner 2026-10-14, on the previews prototype's open
        question: "the entrance seating chart is its own row"; it is a different sheet and size from the pack). The SAME route and

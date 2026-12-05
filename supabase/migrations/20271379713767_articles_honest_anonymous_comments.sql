@@ -126,7 +126,7 @@ GRANT EXECUTE ON FUNCTION public.article_is_open(UUID) TO anon, authenticated;
 
 -- ---------------------------------------------------------------------------
 -- 5. The rate limit. 'ok' · 'not_set' · 'slow_down'. SECURITY DEFINER: it reads platform_settings and counts the
---    account's own recent rows whatever their RLS.
+--    caller's own recent rows whatever their RLS (and only the caller's: see below).
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.article_rate_limit_check(p_user_id UUID, p_kind TEXT)
 RETURNS TEXT
@@ -147,6 +147,12 @@ BEGIN
     FROM public.platform_settings WHERE id = 1;
   IF v_posts IS NULL OR v_replies IS NULL OR v_minutes IS NULL THEN
     RETURN 'not_set';
+  END IF;
+  -- Only ever the caller's own count: asked about anyone else, it says nothing ('ok'), so a signed-in account cannot
+  -- learn whether another account posted recently. The trigger always asks about NEW.user_id, which the insert
+  -- policies require to be auth.uid(); a row for someone else is refused by RLS right after.
+  IF p_user_id IS DISTINCT FROM auth.uid() THEN
+    RETURN 'ok';
   END IF;
   v_since := now() - make_interval(mins => v_minutes);
   IF p_kind = 'post' THEN

@@ -12,7 +12,7 @@
  *   4. "Show it now with my posting name": the writer may go anonymous → named (the hold lifts, the report closes),
  *      never named → anonymous, and can never lift a hold while staying anonymous.
  *   5. The rate limit: NULL settings refuse every post and reply (fail closed); over the owner's number refuses
- *      with `articles_slow_down`; a draft is not a post; Setnayan's own writers are not limited.
+ *      with `articles_slow_down`; a draft is not a post; Setnayan's own writers are not limited. Asked about another account, the check answers nothing.
  *
  * Run: pnpm --filter @setnayan/web test:db
  */
@@ -239,6 +239,15 @@ test('5 · the rate limit fails closed while unset, refuses over the owner’s n
   await reply(person, thread.chapter_id, '2', true);
   await reply(person, thread.chapter_id, '3', false);
   assert.match((await refusal(() => reply(person, thread.chapter_id, '4', false))) ?? '', /articles_slow_down/, 'anonymous replies count too');
+
+  // Only ever the caller's own count: another account asking about `person` (now over the limit) learns nothing.
+  const nosy = await signUp('nosy@test.local', 'customer');
+  await asUser(nosy);
+  const other = (await db.query<{ a: string }>(`SELECT public.article_rate_limit_check($1, 'reply') AS a`, [person])).rows[0]!;
+  assert.equal(other.a, 'ok', 'a signed-in account cannot learn whether another account posted recently');
+  await asUser(person);
+  const own = (await db.query<{ a: string }>(`SELECT public.article_rate_limit_check($1, 'reply') AS a`, [person])).rows[0]!;
+  assert.equal(own.a, 'slow_down', 'its own count still answers');
 
   // Setnayan's own writers (service role, imports, a moderator's fix) are never limited.
   await asOwner();

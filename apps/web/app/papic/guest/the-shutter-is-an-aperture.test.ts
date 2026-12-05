@@ -6,6 +6,9 @@
  *     monogram and its bounce; the flash ring and the haptic tick stay.
  *   · SNIPPET — the record button is RED (--color-cam-rec), and so are its progress ring, its hold glow and the
  *     Recording pill — even during a challenge (only the breathing ring and the banner keep the challenge colour).
+ *   · STOP (v12, "red button must animate to the stop red button") — recording morphs the 52 px circle into a 30 × 30
+ *     red square (radius 6, label hidden; size on spring, corner on settle), tints the shutter red, springs back after;
+ *     its label is "Stop recording".
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -41,5 +44,9 @@ test('snippet: red record button, ring, hold glow and pill — never the challen
   assert.match(CSS, /\.pc-fx-hold \{[^}]*var\(--pc-rec\)/);
   assert.match(CSS, /\.pc-rec \{[^}]*background: var\(--pc-rec\)/);
   assert.match(CSS, /\.pc-fx-breathe \{ box-shadow: inset 0 0 0 2px var\(--pc-kc\); \}/, 'the breathing ring keeps the challenge colour');
-  assert.match(CSS, /\.pc-cam\[data-rec\] \.pc-dot \{[^}]*border-radius: var\(--m-r-sm\)/, 'the dot no longer morphs to a rounded square');
+  assert.match(CSS, /\.pc-cam\[data-rec\] \.pc-dot \{ display: grid; width: 30px; height: 30px; border-radius: var\(--pc-stop-r\); font-size: 0; \}/, 'the dot no longer morphs into the STOP square');
+  assert.match(CSS, /--pc-stop-r: 6px;/);
+  assert.match(CSS, /\.pc-dot \{[^}]*width var\(--sn-m-move\) var\(--sn-m-spring\), height var\(--sn-m-move\) var\(--sn-m-spring\), border-radius var\(--sn-m-move\) var\(--sn-m-settle\)/);
+  assert.match(CSS, /\.pc-cam\[data-rec\] \.pc-shutter \{ background: rgb\(var\(--color-cam-rec\) \/ 0\.12\); \}/);
+  assert.match(CAM, /mode === 'snippet'\s*\? 'Stop recording'/);
 });

@@ -2291,7 +2291,7 @@ export function PapicGuestCapture({
                 ? 'Done tagging. Back to shooting'
                 : recording
                   ? mode === 'snippet'
-                    ? 'Recording — tap to stop'
+                    ? 'Stop recording'
                     : 'Recording — release to stop'
                   : mode === 'snippet'
                     ? `Tap to record a ${Math.round(clipLimitMs / 1000)} second snippet`

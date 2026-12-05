@@ -316,7 +316,7 @@ export const DECEMBER_2026_ARTICLES: readonly ScheduledArticle[] = [
       { type: 'p', text: "A few small things make a shop page work harder:" },
       { type: 'ul', items: ["Put your best five photos first. Real events, real light.", "Write your About in your own voice. Who you are, since when, what you love doing.", "Set your area. Couples see how far you are from their venue.", "Add every service you sell, even the small add-ons. Couples like to build their own quote."] },
       { type: 'h2', text: "How do you open a shop?" },
-      { type: 'p', text: "It takes three answers: your shop name, your page address and your main service. It's free, and no card is needed." },
+      { type: 'p', text: "Two steps. First, your shop: its name, which becomes your page address, what you do, the city you're based in, your mobile number and the year you went into business. Then your account: sign in with Google or Apple, or use your email, and say your role in the shop. It's free, and no card is needed." },
       { type: 'p', text: "Add your first service card, then share your link with the next couple who asks \"magkano po?\"" },
       { type: 'cta', text: "Open your shop", href: "/open-shop", label: "Open your shop" },
     ],

@@ -3889,7 +3889,7 @@ UPDATE public.creator_chapters
 
 Opening a shop takes three answers: your shop name, your page address and your main service. It's free, and no card is needed.$old$, $new$How do you open a shop?
 
-It takes three answers: your shop name, your page address and your main service. It's free, and no card is needed.$new$), updated_at = now()
+Two steps. First, your shop: its name, which becomes your page address, what you do, the city you're based in, your mobile number and the year you went into business. Then your account: sign in with Google or Apple, or use your email, and say your role in the shop. It's free, and no card is needed.$new$), updated_at = now()
  WHERE is_journal IS TRUE AND slug = 'a-shop-page-that-works-while-you-work'
    AND position($old$Open yours in three answers
 

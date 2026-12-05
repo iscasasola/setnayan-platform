@@ -268,7 +268,7 @@ export const DECEMBER_EDITS_AFTER_APPLY: readonly JournalEditAfterImport[] = [
   {
     slug: "a-shop-page-that-works-while-you-work",
     from: "Open yours in three answers\n\nOpening a shop takes three answers: your shop name, your page address and your main service. It's free, and no card is needed.",
-    to: "How do you open a shop?\n\nIt takes three answers: your shop name, your page address and your main service. It's free, and no card is needed.",
+    to: "How do you open a shop?\n\nTwo steps. First, your shop: its name, which becomes your page address, what you do, the city you're based in, your mobile number and the year you went into business. Then your account: sign in with Google or Apple, or use your email, and say your role in the shop. It's free, and no card is needed.",
     migration: "20271378568432_journal_posts_answer_the_question_first.sql",
   },
   {

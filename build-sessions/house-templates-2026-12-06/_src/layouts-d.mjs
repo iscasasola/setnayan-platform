@@ -203,7 +203,7 @@ function publicStory() {
       <li>The ☰ menu lets the page scroll behind it. Its “Sign in” is a gold filled button.</li>
       <li>/for-suppliers draws nothing while it loads (<code>loading.tsx</code> returns null).</li>
       <li>Every marketing page is served uncached. Part H says static and cached.</li></ul></div>`,
-    notes: `<h3>Screens this layout covers</h3>${urlTable([['Public', 17, ['/', '/for-suppliers', '/for-coordinators', '/features', '/features/[slug]', '/about', '/our-story', '/creators', '/download', '/sample', '/papic', '/papic/try', '/pa3d', '/pa3d/try', '/tl/about', '/tl/features', '/tl/features/[slug]']]])}
+    notes: `<h3>Screens this layout covers</h3>${urlTable([['Public', 16, ['/', '/for-suppliers', '/for-coordinators', '/features', '/features/[slug]', '/about', '/creators', '/download', '/sample', '/papic', '/papic/try', '/pa3d', '/pa3d/try', '/tl/about', '/tl/features', '/tl/features/[slug]']]])}
       <h3>Rules this board follows</h3><ul>
       <li>HOUSE H3: top bar 56, inset hero with 22 px corners, the one terracotta button at 48 px, chips at 32 px, shelves with no border or shadow, plan rows with hairlines, close, footer.</li>
       <li><code>docs/brand.md</code> page order: show it working, remove the fear, sell the upgrade.</li>
@@ -214,7 +214,7 @@ function publicStory() {
       <h3>What it removes</h3><ul>
       <li>The second filled button on Home’s close, and the hero and sticky buttons showing together.</li>
       <li>The icon tile and the “More about” pill on feature pages. The tiny preview becomes one readable capture.</li>
-      <li>Bordered icon cards, dark bands and serif display type on /about and /our-story.</li>
+      <li>Bordered icon cards and the wall of text on /about.</li><li>/our-story as a page (owner, 6 Dec: keep About, remove Our story). Its address forwards to /about.</li>
       <li>The hand-typed amount in the /for-suppliers fine print, and the hand-typed tool count.</li>
       <li>The eleven old per-feature doorway pages. They forward to /features/[slug] and are not drawn.</li></ul>
       <h3>Open questions for the owner</h3><ul>
@@ -225,7 +225,7 @@ function publicStory() {
       <li><b>The feature page’s close line.</b> <code>FeaturePageEntry</code> has no close headline. Reuse its <code>line</code>, or add a field?</li>
       <li><b>/features/[slug] has no approved drawing.</b> The approved features drawing (11 Nov, v3) is the hub. This page is new on approved blocks and needs the owner’s OK.</li>
       <li><b>Dark.</b> Part H lists dark website tokens, and K2.4 says light only today. This board draws light only.</li>
-      <li><b>/about and /our-story.</b> The audit asks whether both stay. Not decided here.</li></ul>`,
+      <li><b>Our story, after its removal.</b> The owner kept About and removed Our story (6 Dec). Two things follow and are not drawn: the public menu still has an "Our story" item, and About may want a short piece of the story. Both are the owner's call.</li></ul>`,
   });
 }
 

@@ -902,10 +902,6 @@
     "area": "public"
    },
    {
-    "url": "/our-story",
-    "area": "public"
-   },
-   {
     "url": "/pa3d",
     "area": "public"
    },
@@ -1637,7 +1633,7 @@
   {
    "url": "/dashboard/[eventId]/studio/[addon]",
    "verdict": "FORWARD-ONLY",
-   "target": "launch ¦ launch?tool=details&item=logo ¦ orders ¦ ?more=services",
+   "target": "launch \u00a6 launch?tool=details&item=logo \u00a6 orders \u00a6 ?more=services",
    "area": "host"
   },
   {
@@ -1889,7 +1885,7 @@
   {
    "url": "/vendor-dashboard/payday",
    "verdict": "FORWARD-ONLY",
-   "target": "/vendor-dashboard/customers?…#payday",
+   "target": "/vendor-dashboard/customers?\u2026#payday",
    "area": "supplier"
   },
   {
@@ -2467,6 +2463,12 @@
    "verdict": "FORWARD-ONLY",
    "target": "/admin/studio?tab=website-media",
    "area": "admin"
+  },
+  {
+   "url": "/our-story",
+   "verdict": "FORWARD-ONLY",
+   "target": "/about",
+   "area": "public"
   }
  ]
 }

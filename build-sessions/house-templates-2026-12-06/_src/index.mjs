@@ -82,7 +82,7 @@ function indexBoard() {
 <h2 class="s">Kept screens with no layout yet</h2><p>${MAP.other.length} kept screens fit none of the 14. Most are small families. The first four may each deserve a layout of their own: that is a question for the owner, not drawn here.</p>
 <div class="tw"><table class="map"><tr><th>Kind</th><th class="num">Screens</th><th>URLs</th></tr>${otherRows}</table></div>
 
-<h2 class="s">Never drawn</h2><p>${MAP.never_draw.length} URLs have the verdict FORWARD-ONLY or MERGE in the audit. They become redirects, so no board uses one as an example. The list is in <code>build-sessions/consolidation-audit-2026-12-06/SITE.draft.md</code> on branch <code>audit/consolidation-2026-12-06</code> (platform PR #8809).</p>
+<h2 class="s">Never drawn</h2><p>${MAP.never_draw.length} URLs become redirects, so no board uses one as an example: ${MAP.never_draw.length - 1} with the verdict FORWARD-ONLY or MERGE in the audit, plus <code>/our-story</code>, which the owner removed on 6 Dec (About stays; Our story forwards to it). The list is in <code>build-sessions/consolidation-audit-2026-12-06/SITE.draft.md</code> on branch <code>audit/consolidation-2026-12-06</code> (platform PR #8809).</p>
 
 <h2 class="s">What this set succeeds</h2><p>The approved one-page template sheet of 14 Nov (<code>prototypes/design_template_sheet_2026-11-14_fable.html</code>). Its "one main button", ⓘ, sheets and 760 px column still hold and are carried here. These boards add what was ruled after it: Part I (23 Nov), K1 to K3 (24 Nov), the supplier colours (2 Dec), K4 and K5 (6 Dec).</p>
 

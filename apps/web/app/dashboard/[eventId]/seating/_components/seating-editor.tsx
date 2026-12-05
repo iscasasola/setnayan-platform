@@ -1255,11 +1255,18 @@ export function SeatingEditor({
   const [liveHolderHeartbeatAt, setLiveHolderHeartbeatAt] = useState<string | null>(null);
   /* 🗑 Table deletes waiting out their Undo window still need the lock: written before it is given back (Done, leaving). */
   const heldDeleteFlushes = useRef<Set<() => Promise<void>>>(new Set());
+  /* 💾 …and so do the layout's unsaved moves (a dragged table, the room's size, the stage): null while nothing is unsaved. */
+  const layoutFlushRef = useRef<(() => Promise<void>) | null>(null);
   const lock = useSeatingLock(eventId, me.name, liveHolderHeartbeatAt, {
     beforeRelease: () => {
       const waiting = [...heldDeleteFlushes.current];
       heldDeleteFlushes.current.clear();
-      return Promise.all(waiting.map((flush) => flush()));
+      const layout = layoutFlushRef.current;
+      layoutFlushRef.current = null;
+      return Promise.all([
+        ...waiting.map((flush) => flush()),
+        layout ? layout().catch((err: unknown) => console.error('seat plan: unsaved layout not written on leaving', err)) : null,
+      ]);
     },
   });
   /* 🧪 The lab's stand-ins for the floor's four writes (null in the app — `seat-floor-writes.ts`). With them the lab
@@ -5644,111 +5651,119 @@ export function SeatingEditor({
   }, [cocktail.enabled]);
 
   const layoutDirty = dirty.size > 0 || floorDirty || boothsDirty || signsDirty;
-  const saveLayout = () => {
-    if (!canEdit) return;
+  /* 💾 THE LAYOUT'S WRITES, ONE PLACE (walk fault 1, 5 Dec 2026): Save, Done, the 3D switch AND leaving all send the same
+     writes. Leaving (in-app navigation, back, a tab closing) used to send only the held table DELETES (#8727) before the
+     lock was given back, so a moved table read "1 unsaved", the host went Home, and the table was back in its old spot
+     on return. `layoutFlushRef` hands these writes to the lock's `beforeRelease`, so every exit writes what is unsaved
+     BEFORE the lock goes. A step that fails throws to its caller (Save says it; leaving logs it through the action). */
+  const writeLayoutNow = async () => {
     const ids = Array.from(dirty);
     const fdDirty = floorDirty;
     const bDirty = boothsDirty;
     const sDirty = signsDirty;
     const lockId = lock.lockId ?? '';
+    if (bDirty) {
+      const fd = new FormData();
+      fd.set('event_id', eventId);
+      fd.set('lock_id', lockId);
+      fd.set('booths', boothsPayload(booths));
+      fd.set(MERGE_BASE_FIELD, boothsPayload(boothsBase.current));
+      await saveBooths(fd);
+      boothsBase.current = booths;
+      setBoothsDirty(false);
+    }
+    if (sDirty) {
+      const fd = new FormData();
+      fd.set('event_id', eventId);
+      fd.set('lock_id', lockId);
+      fd.set('signs', signsPayload(signs));
+      fd.set(MERGE_BASE_FIELD, signsPayload(signsBase.current));
+      await saveSigns(fd);
+      signsBase.current = signs;
+      setSignsDirty(false);
+    }
+    for (const id of ids) {
+      const pos = positions[id];
+      if (!pos) continue;
+      const fd = new FormData();
+      fd.set('event_id', eventId);
+      fd.set('lock_id', lockId);
+      fd.set('table_id', id);
+      fd.set('x_pos', String(pos.x));
+      fd.set('y_pos', String(pos.y));
+      await updateTablePosition(fd);
+    }
+    if (fdDirty) {
+      const fd = new FormData();
+      fd.set('event_id', eventId);
+      fd.set('lock_id', lockId);
+      fd.set('stage_x', String(stage.x));
+      fd.set('stage_y', String(stage.y));
+      fd.set('stage_w', String(stage.w));
+      fd.set('stage_h', String(stage.h));
+      fd.set('entrance_enabled', entrance.enabled ? 'true' : 'false');
+      fd.set('entrance_x', String(entrance.x));
+      fd.set('entrance_y', String(entrance.y));
+      fd.set('entrance_kind', entrance.kind);
+      fd.set('entrance_depth_m', String(entrance.depthM));
+      fd.set('dance_enabled', dance.enabled ? 'true' : 'false');
+      fd.set('dance_x', String(dance.x));
+      fd.set('dance_y', String(dance.y));
+      fd.set('dance_w', String(dance.w));
+      fd.set('dance_h', String(dance.h));
+      fd.set('service_entrance_enabled', serviceDoor.enabled ? 'true' : 'false');
+      fd.set('service_entrance_x', String(serviceDoor.x));
+      fd.set('service_entrance_y', String(serviceDoor.y));
+      const speakersMoved =
+        speakers.enabled !== speakersSaved.current.enabled || speakers.x !== speakersSaved.current.x || speakers.y !== speakersSaved.current.y;
+      if (speakersMoved) {
+        fd.set('speakers_enabled', speakers.enabled ? 'true' : 'false');
+        fd.set('speakers_x', String(speakers.x));
+        fd.set('speakers_y', String(speakers.y));
+      }
+      const sizesChanged = floorSizes !== floorSizesSaved.current;
+      if (sizesChanged) {
+        const m = (v: number | null) => (v === null ? '' : String(v));
+        fd.set('speakers_width_m', m(floorSizes.speakers.w));
+        fd.set('speakers_length_m', m(floorSizes.speakers.l));
+        fd.set('entrance_width_m', m(floorSizes.entrance.w));
+        fd.set('service_entrance_width_m', m(floorSizes.service.w));
+      }
+      fd.set('cocktail_enabled', cocktail.enabled ? 'true' : 'false');
+      fd.set('cocktail_x', String(cocktail.x));
+      fd.set('cocktail_y', String(cocktail.y));
+      fd.set('cocktail_w', String(cocktail.w));
+      fd.set('cocktail_h', String(cocktail.h));
+      fd.set('cocktail_label', cocktail.label);
+      fd.set('cocktail_vendor_edit', cocktail.vendorEdit ? 'true' : 'false');
+      fd.set('cocktail_linked', cocktail.linked ? 'true' : 'false');
+      if (venue.enabled && venue.width > 0 && venue.length > 0) {
+        fd.set('venue_width_m', String(venue.width));
+        fd.set('venue_length_m', String(venue.length));
+      }
+      // 👥 …and the floor it started from: only the columns this editor changed are written.
+      fd.set(MERGE_BASE_FIELD, JSON.stringify(floorBase.current));
+      await saveFloorPlan(fd);
+      if (speakersMoved) speakersSaved.current = speakers;
+      if (sizesChanged) floorSizesSaved.current = floorSizes;
+      const sent: Record<string, string> = {};
+      for (const [k, v] of fd.entries()) if (k !== 'event_id' && k !== 'lock_id' && k !== MERGE_BASE_FIELD && typeof v === 'string') sent[k] = v;
+      floorBase.current = sent;
+    }
+    setDirty(new Set());
+    setFloorDirty(false);
+    setSavedAt(
+      new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
+    );
+  };
+  const saveLayout = () => {
+    if (!canEdit) return;
     startTransition(async () => {
       // Multi-step save — if any step reports the lock was lost (a peer took
       // over mid-save), drop to view-only and stop instead of erroring out the
       // remaining writes. Other errors propagate as before.
       try {
-        if (bDirty) {
-          const fd = new FormData();
-          fd.set('event_id', eventId);
-          fd.set('lock_id', lockId);
-          fd.set('booths', boothsPayload(booths));
-          fd.set(MERGE_BASE_FIELD, boothsPayload(boothsBase.current));
-          await saveBooths(fd);
-          boothsBase.current = booths;
-          setBoothsDirty(false);
-        }
-        if (sDirty) {
-          const fd = new FormData();
-          fd.set('event_id', eventId);
-          fd.set('lock_id', lockId);
-          fd.set('signs', signsPayload(signs));
-          fd.set(MERGE_BASE_FIELD, signsPayload(signsBase.current));
-          await saveSigns(fd);
-          signsBase.current = signs;
-          setSignsDirty(false);
-        }
-        for (const id of ids) {
-          const pos = positions[id];
-          if (!pos) continue;
-          const fd = new FormData();
-          fd.set('event_id', eventId);
-          fd.set('lock_id', lockId);
-          fd.set('table_id', id);
-          fd.set('x_pos', String(pos.x));
-          fd.set('y_pos', String(pos.y));
-          await updateTablePosition(fd);
-        }
-        if (fdDirty) {
-          const fd = new FormData();
-          fd.set('event_id', eventId);
-          fd.set('lock_id', lockId);
-          fd.set('stage_x', String(stage.x));
-          fd.set('stage_y', String(stage.y));
-          fd.set('stage_w', String(stage.w));
-          fd.set('stage_h', String(stage.h));
-          fd.set('entrance_enabled', entrance.enabled ? 'true' : 'false');
-          fd.set('entrance_x', String(entrance.x));
-          fd.set('entrance_y', String(entrance.y));
-          fd.set('entrance_kind', entrance.kind);
-          fd.set('entrance_depth_m', String(entrance.depthM));
-          fd.set('dance_enabled', dance.enabled ? 'true' : 'false');
-          fd.set('dance_x', String(dance.x));
-          fd.set('dance_y', String(dance.y));
-          fd.set('dance_w', String(dance.w));
-          fd.set('dance_h', String(dance.h));
-          fd.set('service_entrance_enabled', serviceDoor.enabled ? 'true' : 'false');
-          fd.set('service_entrance_x', String(serviceDoor.x));
-          fd.set('service_entrance_y', String(serviceDoor.y));
-          const speakersMoved =
-            speakers.enabled !== speakersSaved.current.enabled || speakers.x !== speakersSaved.current.x || speakers.y !== speakersSaved.current.y;
-          if (speakersMoved) {
-            fd.set('speakers_enabled', speakers.enabled ? 'true' : 'false');
-            fd.set('speakers_x', String(speakers.x));
-            fd.set('speakers_y', String(speakers.y));
-          }
-          const sizesChanged = floorSizes !== floorSizesSaved.current;
-          if (sizesChanged) {
-            const m = (v: number | null) => (v === null ? '' : String(v));
-            fd.set('speakers_width_m', m(floorSizes.speakers.w));
-            fd.set('speakers_length_m', m(floorSizes.speakers.l));
-            fd.set('entrance_width_m', m(floorSizes.entrance.w));
-            fd.set('service_entrance_width_m', m(floorSizes.service.w));
-          }
-          fd.set('cocktail_enabled', cocktail.enabled ? 'true' : 'false');
-          fd.set('cocktail_x', String(cocktail.x));
-          fd.set('cocktail_y', String(cocktail.y));
-          fd.set('cocktail_w', String(cocktail.w));
-          fd.set('cocktail_h', String(cocktail.h));
-          fd.set('cocktail_label', cocktail.label);
-          fd.set('cocktail_vendor_edit', cocktail.vendorEdit ? 'true' : 'false');
-          fd.set('cocktail_linked', cocktail.linked ? 'true' : 'false');
-          if (venue.enabled && venue.width > 0 && venue.length > 0) {
-            fd.set('venue_width_m', String(venue.width));
-            fd.set('venue_length_m', String(venue.length));
-          }
-          // 👥 …and the floor it started from: only the columns this editor changed are written.
-          fd.set(MERGE_BASE_FIELD, JSON.stringify(floorBase.current));
-          await saveFloorPlan(fd);
-          if (speakersMoved) speakersSaved.current = speakers;
-          if (sizesChanged) floorSizesSaved.current = floorSizes;
-          const sent: Record<string, string> = {};
-          for (const [k, v] of fd.entries()) if (k !== 'event_id' && k !== 'lock_id' && k !== MERGE_BASE_FIELD && typeof v === 'string') sent[k] = v;
-          floorBase.current = sent;
-        }
-        setDirty(new Set());
-        setFloorDirty(false);
-        setSavedAt(
-          new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
-        );
+        await writeLayoutNow();
       } catch (err) {
         if (handleLockLost(err)) {
           setNotice('Editing was taken over by another co-host — you’re viewing only now. Your unsaved layout changes weren’t saved.');
@@ -5761,6 +5776,8 @@ export function SeatingEditor({
       }
     });
   };
+  // 💾 What leaving must write first (the lock's `beforeRelease`): the unsaved layout, read fresh every render.
+  layoutFlushRef.current = canEdit && layoutDirty ? writeLayoutNow : null;
 
   // ── Scroll-less frame plumbing (council verdict 2026-07-15) ───────────────
   const router = useRouter();

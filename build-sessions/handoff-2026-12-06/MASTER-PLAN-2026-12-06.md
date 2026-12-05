@@ -41,6 +41,19 @@
 1. Rename the session "Setnayan controller setup". Read the handoff § 0–§ 7.
 2. Re-measure: `curl -sL https://setnayan.com/api/health`, the open PRs, `git ls-remote --heads origin 'audit/*'`.
 
+## Phase 0b · Re-folder the Mac (owner, 6 Dec: "our local files is on icecasasola and not foldered properly making it mixed with the other folders of the macbook")
+
+Run this FIRST on the new account, before any lane session starts, because every running session, the memory folder and the film server use the current paths.
+- `~` is itself the stale repo checkout: `apps/`, `supabase/`, `node_modules` (1.4 GB), `.git` (805 MB, **6 worktrees registered**), about 20 old root docs and about 20 `.triage-*` / `.wt-*` scratch files. Loose project folders sit beside them: Setnayan-iOS, Setnayan-Native, setnayan-backups, setnayan-signing, setnayan-wt*, wt-*, setnayan-seal-plaques, papic-pax-pricing, plus icasa-erp, icasa-dealer-app and Tayo-App.
+- The target: `~/Projects/Setnayan/{platform,specs,apps,private,backups,archive}` · `~/Projects/iCasa/` · `~/Projects/Tayo/`. The home folder keeps only the macOS folders.
+- Order:
+  1. For each of `~`'s 6 worktrees: push any unpushed branch, then remove the worktree.
+  2. Retire the `~` checkout (its repo files and `.git`).
+  3. Move `setnayan-signing` and `setnayan-migrate.env` UNOPENED into `private/`.
+  4. Move the other project folders.
+  5. LAST, with nothing running: move the live repo and the specs, copy the Claude memory folder to the new path's key, and fix `.claude/launch.json` and any absolute paths.
+- Write `LOCAL-FILES.md` (what moved where). The owner approves the move list before step 2.
+
 ## Phase 1 · Finish what is in flight (gate: everything below is live, or parked with a reason)
 
 - Merge on green, then ONE manual release (`gh workflow run deploy-prod.yml --ref main`; the cron is not firing):

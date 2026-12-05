@@ -47,7 +47,9 @@ import {
 } from '@/lib/papic-missions';
 import { formatCount } from '@/lib/format-number';
 import { EASE_SETTLE, MOVE_MS, RISE_MS_STANDARD } from '@/lib/motion-table';
-import './papic-challenges.css';
+// The `.pc-*` stylesheet is imported by every ROUTE that draws these pieces (guest and seat camera, the Event Hub's
+// layout, Memories, the dev lab) — never here: the Event Hub body is server-rendered by plain `tsx` in e2e, which cannot
+// load a .css import.
 
 /** How long the LIVE banner stays open before it tucks back into the pill (prototype). */
 const BANNER_MS = 4000;

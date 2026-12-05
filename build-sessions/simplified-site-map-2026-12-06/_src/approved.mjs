@@ -103,13 +103,13 @@ function load(file) {
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /** An approved frame, as drawn. `w` is its drawn width in CSS px (the capture is 2x unless `scale` says otherwise). */
-export function shot(file, title, { note = '', scale = 2, w, wide = false } = {}) {
+export function shot(file, title, { note = '', scale = 2, w, wide = false, done = false } = {}) {
   const [key, frameName] = SHOTS[file];
   const [src, when] = D[key];
   const im = load(file);
-  const cssW = w || Math.round(im.w / scale);
-  return `<figure class="fig ap${wide ? ' wide' : ''}" style="--capw:${cssW}px"><img src="${im.uri}" width="${cssW}" height="${Math.round((im.h / im.w) * cssW)}" alt="${esc(title)}: the approved drawing, ${esc(frameName)}" loading="lazy">
-<figcaption class="cap"><b>${esc(title)}</b><span class="ok">Approved ${when}</span><br><code>${esc(src)}</code> · ${esc(frameName)}${note ? `<br>${note}` : ''}</figcaption></figure>`;
+  const cssW = w || Math.round(im.w / scale / (done ? 2 : 1));
+  return `<figure class="fig ap${wide ? ' wide' : ''}${done ? ' sm' : ''}" style="--capw:${cssW}px"><img src="${im.uri}" width="${cssW}" height="${Math.round((im.h / im.w) * cssW)}" alt="${esc(title)}: the approved drawing, ${esc(frameName)}" loading="lazy">
+<figcaption class="cap"><b>${esc(title)}</b>${done ? '<br>' : ''}<span class="ok${done ? ' d' : ''}">${done ? 'Done · approved' : 'Approved'} ${when}</span><br><code>${esc(src)}</code>${done ? '' : ` · ${esc(frameName)}`}${note ? `<br>${note}` : ''}</figcaption></figure>`;
 }
 /** The same capture, small, for the one-board map. */
 export function mini(file, title) {

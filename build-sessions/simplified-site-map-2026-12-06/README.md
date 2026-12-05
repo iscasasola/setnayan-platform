@@ -3,19 +3,22 @@
 > **PARKED, NEVER MERGE.** Drawings only. No app code is touched, nothing is deleted.
 > Owner, 5 Dec: *"we want to simplify the whole website."* Owner to the controller: *"have fable draw the simplified site map."*
 > **Owner's correction, 6 Dec, on the first version:** *"we already have a design for today. and the other menus."*
-> So this set no longer draws any home. It **points at the approved drawings** in the specs corpus
+> **Owner, 5 Dec, twice more:** *"most of the initial pages are already simplified but still useful and has an easy way to navigate."* ·
+> *"make sure to focus on the pages that are still old."*
+> So this set draws no home and proposes no change to an approved home or menu. It **points at the approved drawings** in the specs corpus
 > (`iscasasola/Setnayan-specs`, `prototypes/`) and does only the site map's own job: which address lands where, the forwards
 > with their one target, and the flows. Source plan: `build-sessions/consolidation-audit-2026-12-06/report.md` § 8 (W1 to W14)
 > and `SITE.draft.md`.
 
-Open `index.html` first. Every board has one switch: **Target · Today · Notes**.
+Open `old-pages.html` for the main job, or `index.html` for the map. Every board has one switch: **Target · Today · Notes**.
 
 ## What each board shows
 
 | Board | Shows | Illustrates |
 |---|---|---|
+| `old-pages.html` | **The main board.** Every screen that still wears the old design (report Appendix C, 182 screens), by person, then by the approved home it folds into. Each row: the address, what it is, the tab it folds into and how it opens, the house template and layout it moves onto, and whether an approved drawing already shows it. A filter shows one person. | § 8.0 · § 8.4 step 0 · W1 (D-W1) · W7 (D-W7) |
 | `index.html` | Six people, each with the approved drawing of their home, the drawing's path and approval date, and how many addresses map onto it. Then the § 8.3 before and after. | § 8.1 · § 8.3 · W1 (D-W1) · W3 (D-W3) |
-| `visitor.html` | The approved front page (20 Nov), beside § 8.1's top bar marked as a proposal. All 89 public rows. | § 8.1 Visitor · W3 · W8 (D-W8) · D-F1, D-F2, D-F3, D-M1, D-M2 |
+| `visitor.html` | The approved front page (20 Nov), small and tagged Done; then the public pages still old; then the forwards. All 89 public rows. | § 8.1 Visitor · W3 · W8 (D-W8) · D-F1, D-F2, D-F3, D-M1, D-M2 |
 | `guest.html` | The approved guest Event Hub (1 Dec) and its way out and "Leave this event" (3 Dec). All 44 guest rows, with the 17 token links grouped. | § 8.1 Guest · W1 · W2 (D-W2) · W12 (D-W12) · D-F6 |
 | `host.html` | The approved event tabs (Today 3 Dec · Guests, Hub, Memories 1 Dec · Suppliers 3 Dec) and My Home, People and Discover (2 Dec). All 140 host rows. | § 8.1 Host · W1 · W7 (D-W7) · W3 · D-F4, D-F5, D-F7, D-M3, D-M4 |
 | `supplier.html` | The approved five tabs (1 Dec). All 105 supplier rows. | § 8.1 Supplier · W1 · W3 |
@@ -23,7 +26,20 @@ Open `index.html` first. Every board has one switch: **Target · Today · Notes*
 | `admin.html` | The approved Focus and Full (13, 14, 17 Nov). All 128 admin rows. | § 8.1 Admin · W3 (D-R2) · W6 (D-W6, D-PD1) · D-N1, D-M5, D-M10, D-M11 |
 | `flows.html` | Six flows across people, each shown with its approved frames, then what its W line would add: token link, start an event, chat, sign in, pay and receipt, email link. | W2 · W9 · W10 · W11 · W12 · W13 |
 
+On each person's board the approved home is shown small with a "Done · approved" tag, and the biggest section is that person's old pages; then the forward-only addresses with their one target; then, folded away, the kept addresses that are not on the old list.
+
 W4, W5, W6 (outside admin) and W14 change no address, so they have no board.
+
+## Still old, no approved drawing
+
+What is left to draw. These are the Appendix C screens for which the corpus search found **no approved drawing of the screen and no approved pattern**.
+Ordered by how often a person meets the page, most often first. The order is a rule (`_src/old.mjs`), not a measured number:
+a tab's own screen or view, then a record or tool opened from a tab's list, then set-up done now and then, then rare pages. Within a group the owner's order: supplier, host, guest, visitor, admin.
+The full list, with the screens that are already drawn, is `old-pages.html`.
+
+<!-- still-old:start -->
+
+<!-- still-old:end -->
 
 ## The approved drawings shown
 
@@ -49,14 +65,17 @@ Each frame's caption prints the drawing's path and the date the owner approved i
 W9's shorter start; W11's one email-first door; group chat in the Unichat thread; seat, venue and E-Gifts as sheets over the Event Hub;
 the "Their event" door (its 21 Nov drawing awaits a verdict); a photographer's seat.
 
-**Still drawn here, each marked "Proposal · not approved":** § 8.1's public top bar and its phone menu (they would change the approved
-20 Nov bar), and the ended and used token cards.
+**Still drawn here, each marked "Proposal · not approved":** only the ended and the used token card (flows board). Nothing drawn here changes an approved home or menu.
 
 ## How the boards are made
 
 - **Every address is the audit's.** `_src/site.mjs` reads `SITE.draft.md` and places each row under one home. The build fails if a row is
   left out, if the placement names a URL the draft does not have, or if a board names an address found in neither the draft nor report § 8.
   All 506 rows are placed; the per-area counts match report § 0 (public 89 · guest 44 · host 140 · supplier 105 · admin 128).
+- **The old-pages list** joins four things per screen: Appendix C and the draft (what it is), this set's placement (the tab and how it opens),
+  `_src/house-layout-map.json` copied from PR #8811 (template and layout), and `_src/approved-coverage.json` (the corpus search of 6 Dec:
+  for each screen, the approved drawing that shows it, its frame and its `DECISION_LOG` line, or none). "Drawn" was judged strictly by
+  helper sessions; check the named frame before a build starts.
 - **Every home frame is a capture of the approved drawing**, not a redraw. `_src/approved/*.jpg` are the drawing's own shots where it
   ships them, otherwise its frame rendered in Chromium at 2x. `_src/approved.mjs` holds each capture's drawing, frame and approval date.
 - **Rows follow the approved designs.** Host: Budget and Schedule under Today; services, Prints and Studio under Hub › Tools; chat on the
@@ -81,8 +100,7 @@ wider than the screen outside a frame strip, no console error, no outside reques
 - **One approved frame is left out on purpose:** My Home's account sheet (frame 5), because its shot shows a real email address.
   It is described in words on the host board.
 - **§ 8.1 differs from two approved designs.** It says "Host: 5 tabs + Account" and "Supplier: 5 tabs + Menu"; the approved drawings have
-  My Home as its own home and no Menu. The boards follow the drawings. § 8.1's public top bar also differs from the approved 20 Nov bar;
-  that one is left as a question (Q-V1).
+  My Home as its own home and no Menu. The boards follow the drawings. (The audit's § 8.0 and § 8.1 were corrected to say the same.)
 - **`/our-story`:** the owner said on 6 Dec *"Keep about remove our story"* (row parked on PR #8811). The draft still says KEEP, so the
   visitor board lists it as kept with the ruling beside it.
 - **The sidebar rule** (2 Dec) is the owner's; its drawing `prototypes/sidebar_rule_2026-12-02/` has no approval row yet, so no rail
@@ -102,7 +120,7 @@ wider than the screen outside a frame strip, no console error, no outside reques
 | Q-C2 coordinator seat | 21 Nov: everything except media files and payments; Edit · View only · Closed |
 | Q-A1 admin phone bar | 14 Nov: Focus has no bottom bar; Full has the five tabs; the switch is in the top bar |
 | Q-A2 badge progress | 17 Nov: not a queue; an Ask answered in place on Focus |
-| Q-V3 Sign in beside Start | 20 Nov: one quiet "Sign in" pill; the bar has no filled Start |
+| Q-V1, Q-V3 the public top bar | 20 Nov: the approved front page v6 stays: ☰ menu · wordmark · one quiet "Sign in" |
 | Q-G1 pay and receipts | 21 Nov: every purchase lands on the one payment page; receipts open at their own address |
 | Q-G3 E-Gifts address | 30 Sep: renamed to "gifts" with a permanent forward, in the one rename build before the Apple check |
 | Q-F3 wedding wizard | 25 Oct · 10 Nov: each type keeps its own steps |
@@ -111,7 +129,6 @@ wider than the screen outside a frame strip, no console error, no outside reques
 
 ## Questions still open (yes or no)
 
-- **Q-V1.** § 8.1's top bar (Features · Pricing · Suppliers · Articles · Help, plus a filled Start) replaces the approved 20 Nov bar (☰ menu · wordmark · Sign in). Yes or no?
 - **Q-V2.** D-P3: do the public demos (`/sample`, `/pa3d/try`, `/papic/try`) stay? The 23 Nov ruling covered the supplier Store only.
 - **Q-V4.** `/papic` and `/pa3d` stay as pages under Features. Yes?
 - **Q-G2.** The venue screens (`/live`, `/live/screen`, `/wall/[eventId]`) stay outside the one link. Yes?
@@ -124,8 +141,6 @@ wider than the screen outside a frame strip, no console error, no outside reques
 - **Q-A3.** D-R2: admin forwards stay 307 while every other forward is 301. Yes?
 - **Q-F1 (W2).** Draw one card for every token link that has ended: who to ask and, where the guest is known, "Open my invitation"? Yes or no.
 - **Q-F2 (W2).** `/host/accept/[token]` and `/i/[slug]` wear the same card. Yes?
-- **Q-F3 (W9).** W9's shorter start replaces the approved 10 Nov steps for every event type. Yes or no?
-- **Q-F4 (W11).** W11's email-first single door replaces the approved 24 Nov cards. Yes or no?
 - **Q-F5 (W12).** One receipt slip has no approved drawing. Draw it? Yes or no.
 
 ## Status

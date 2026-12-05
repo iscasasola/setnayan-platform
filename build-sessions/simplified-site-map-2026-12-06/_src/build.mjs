@@ -4,7 +4,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { boards, report } from './boards.mjs';
+import { boards, report, oldRows } from './boards.mjs';
+import { TIER } from './old.mjs';
 import { knownUrls } from './site.mjs';
 
 const OUT = process.env.OUT || path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -15,7 +16,9 @@ for (const [who, p] of Object.entries(report.placed)) {
 }
 const known = knownUrls(report.site);
 // Addresses that report § 8 or § 5 names and SITE.draft does not list as a row.
-const FROM_REPORT = new Set(['/signin, /sign-in', '/[slug]/e-gifts', 'launch?open=<row>']);
+const FROM_REPORT = new Set(['/signin, /sign-in', '/[slug]/e-gifts', 'launch?open=<row>',
+  // names report Appendix C uses for a screen (an example or a wildcard of a SITE.draft row)
+  '/admin/badges', '/claim/*', '/join/crew/*', '/papic/demo/*', '/help/what-is-setnayan', '/suppliers/wedding/catering', '/suppliers/wedding/catering/makati']);
 const norm = (u) => u.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
 const base = (u) => u.split(/[?#]/)[0];
 const knownBase = new Set([...known].flatMap((u) => u.split(/\s*[·,|]\s*|\s+\(/)).map((u) => base(u.trim())).filter((u) => u.startsWith('/')));
@@ -31,4 +34,20 @@ for (const fn of boards) {
   if (/https?:\/\//.test(b.html.replace(/xmlns="http:\/\/www\.w3\.org\/2000\/svg"/g, ''))) { console.error(`OUTSIDE REQUEST in ${b.file}`); bad++; }
   console.log(b.file, Math.round(b.html.length / 1024) + ' KB');
 }
+// README: the "Still old, no approved drawing" list, daily-use pages first (see old.mjs for the ordering rule).
+const ORDER = ['supplier', 'host', 'guest', 'visitor', 'admin'];
+const need = oldRows.filter((r) => r.cover && r.cover.covered === 'no' && !r.dup).sort((a, b) => a.tier - b.tier || ORDER.indexOf(a.pkey) - ORDER.indexOf(b.pkey));
+const lines = [];
+for (const t of [1, 2, 3, 4]) {
+  const rs = need.filter((r) => r.tier === t);
+  if (!rs.length) continue;
+  lines.push(`**${TIER[t]} (${rs.length})**`, '', '| Address | Person | Folds into | Layout |', '|---|---|---|---|', ...rs.map((r) => `| \`${r.url}\` | ${r.pname} | ${r.group || 'not placed'} | ${r.layout ? r.layout[0] : 'no layout board'} |`), '');
+}
+const readme = path.join(OUT, 'README.md');
+if (fs.existsSync(readme)) {
+  const txt = fs.readFileSync(readme, 'utf8');
+  const a = '<!-- still-old:start -->', b = '<!-- still-old:end -->';
+  if (txt.includes(a) && txt.includes(b)) fs.writeFileSync(readme, txt.slice(0, txt.indexOf(a) + a.length) + '\n' + lines.join('\n') + '\n' + txt.slice(txt.indexOf(b)));
+}
+console.log('still old, no drawing:', need.length, 'of', oldRows.length);
 if (bad) { console.error(`${bad} problem(s)`); process.exit(1); }

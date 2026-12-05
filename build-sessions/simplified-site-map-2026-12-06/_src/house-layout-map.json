@@ -1,0 +1,2474 @@
+{
+ "layouts": {
+  "list-row-sheet": [
+   {
+    "url": "/dashboard/[eventId]/access-requests",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/activity",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/alaala/assignments",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/clearance",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/contracts",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/documents",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/guests",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/guests/checkin",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/guests/claims",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/guests/souvenirs",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/guests/tea-ceremony",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/hosts",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/invitation",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/manpower",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/memories/download-all",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/messages",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/nikah",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/orders",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/paperwork",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/people",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/schedule",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/seating/walkthrough",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/sponsors",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/studio/guest-columns",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/studio/panood/cameras",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/studio/papic/moderation",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/studio/playlist",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/vendors",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/website/stories",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/billing",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/notifications",
+    "area": "host"
+   },
+   {
+    "url": "/vendor-dashboard/(.)team",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/(.)theft-watch",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/activities",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/booking-fees",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/clients/[eventId]/production-sheet",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/creators",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/customers",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/disputes",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/lines",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/manpower",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/messages",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/notifications",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/on-the-day",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/packages",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/partnerships",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/recommendations",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/repertoire",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/services",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/services/requests",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/shop/promote",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/spaces",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/team",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/theft-watch",
+    "area": "supplier"
+   },
+   {
+    "url": "/admin",
+    "area": "admin"
+   },
+   {
+    "url": "/admin/accounts",
+    "area": "admin"
+   },
+   {
+    "url": "/admin/admin-log",
+    "area": "admin"
+   },
+   {
+    "url": "/admin/categories",
+    "area": "admin"
+   },
+   {
+    "url": "/admin/categories/requests",
+    "area": "admin"
+   },
+   {
+    "url": "/admin/directory",
+    "area": "admin"
+   },
+   {
+    "url": "/admin/help",
+    "area": "admin"
+   },
+   {
+    "url": "/admin/offers",
+    "area": "admin"
+   },
+   {
+    "url": "/admin/payments",
+    "area": "admin"
+   },
+   {
+    "url": "/admin/pricing",
+    "area": "admin"
+   },
+   {
+    "url": "/admin/studio",
+    "area": "admin"
+   },
+   {
+    "url": "/admin/studio?tab=fabric-types",
+    "area": "admin"
+   },
+   {
+    "url": "/admin/studio?tab=makers",
+    "area": "admin"
+   },
+   {
+    "url": "/admin/studio?tab=patiktok",
+    "area": "admin"
+   },
+   {
+    "url": "/admin/team",
+    "area": "admin"
+   },
+   {
+    "url": "/admin/vendor-partnerships",
+    "area": "admin"
+   },
+   {
+    "url": "/admin/verification-docs",
+    "area": "admin"
+   },
+   {
+    "url": "/admin/verify",
+    "area": "admin"
+   },
+   {
+    "url": "/admin/work",
+    "area": "admin"
+   },
+   {
+    "url": "/admin/work?view=music-maker",
+    "area": "admin"
+   }
+  ],
+  "record-folds": [
+   {
+    "url": "/papic/order/[token]",
+    "area": "guest"
+   },
+   {
+    "url": "/dashboard/[eventId]/contracts/[contractId]",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/details",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/details/(.)field/[row]",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/details/field/[row]",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/messages/(..)vendors/[vendorId]/workspace",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/orders/[orderId]",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/vendors/[vendorId]/workspace",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/vendors/packages/[bookingId]",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/people/[dependentId]",
+    "area": "host"
+   },
+   {
+    "url": "/proposals/[publicId]",
+    "area": "host"
+   },
+   {
+    "url": "/vendor-dashboard/booking-fees/[orderId]",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/clients/[eventId]",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/clients/[eventId]/mood-board",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/clients/[eventId]/seat-plan",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/clients/[eventId]/their-event/[part]",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/contracts/[contractId]",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/customers/(..)clients/[eventId]",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/messages/(..)clients/[eventId]",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/services/requests/[requestId]",
+    "area": "supplier"
+   },
+   {
+    "url": "/admin/categories/requests/[requestId]",
+    "area": "admin"
+   },
+   {
+    "url": "/admin/editorial-review/[editorialId]",
+    "area": "admin"
+   },
+   {
+    "url": "/admin/events/[eventId]",
+    "area": "admin"
+   },
+   {
+    "url": "/admin/force-majeure/[flagId]",
+    "area": "admin"
+   },
+   {
+    "url": "/admin/users/[userId]",
+    "area": "admin"
+   },
+   {
+    "url": "/admin/vendors/[vendorProfileId]",
+    "area": "admin"
+   },
+   {
+    "url": "/admin/vendors/[vendorProfileId]/team",
+    "area": "admin"
+   }
+  ],
+  "settings-form": [
+   {
+    "url": "/articles/write",
+    "area": "public"
+   },
+   {
+    "url": "/samahan/chat/new",
+    "area": "public"
+   },
+   {
+    "url": "/v/[slug]/guest-review",
+    "area": "public"
+   },
+   {
+    "url": "/dashboard/[eventId]/disputes",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/pabuya",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/studio/papic/recap",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/studio/photo-delivery",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/vendors/[vendorId]/review",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/creator",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/profile",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/samahan/new",
+    "area": "host"
+   },
+   {
+    "url": "/vendor-dashboard/(.)profile",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/(.)settings",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/attributes",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/clients/[eventId]/editorial-media",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/contracts/new",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/profile",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/settings",
+    "area": "supplier"
+   },
+   {
+    "url": "/admin/budget-planner",
+    "area": "admin"
+   },
+   {
+    "url": "/admin/business",
+    "area": "admin"
+   },
+   {
+    "url": "/admin/discount-codes/[id]/edit",
+    "area": "admin"
+   },
+   {
+    "url": "/admin/discount-codes/new",
+    "area": "admin"
+   },
+   {
+    "url": "/admin/switches",
+    "area": "admin"
+   },
+   {
+    "url": "/admin/ugat",
+    "area": "admin"
+   },
+   {
+    "url": "/admin/ugat?tab=brain",
+    "area": "admin"
+   },
+   {
+    "url": "/admin/vendors/[vendorProfileId]/edit",
+    "area": "admin"
+   },
+   {
+    "url": "/admin/vendors/[vendorProfileId]/plan",
+    "area": "admin"
+   },
+   {
+    "url": "/admin/venues/[id]",
+    "area": "admin"
+   },
+   {
+    "url": "/admin/venues/new",
+    "area": "admin"
+   }
+  ],
+  "join-accept": [
+   {
+    "url": "/3d_plan/demo/[token]",
+    "area": "public"
+   },
+   {
+    "url": "/i/[slug]",
+    "area": "public"
+   },
+   {
+    "url": "/panood/demo/[token]",
+    "area": "public"
+   },
+   {
+    "url": "/vendor/claim/[token]",
+    "area": "public"
+   },
+   {
+    "url": "/vendor/claim/[token]/finalize",
+    "area": "public"
+   },
+   {
+    "url": "/vendor/lock/[token]",
+    "area": "public"
+   },
+   {
+    "url": "/[slug]/invite",
+    "area": "guest"
+   },
+   {
+    "url": "/[slug]/invite/enter",
+    "area": "guest"
+   },
+   {
+    "url": "/[slug]/invite/reply",
+    "area": "guest"
+   },
+   {
+    "url": "/[slug]/request",
+    "area": "guest"
+   },
+   {
+    "url": "/[slug]/welcome",
+    "area": "guest"
+   },
+   {
+    "url": "/claim/[token]",
+    "area": "guest"
+   },
+   {
+    "url": "/join/[eventId]",
+    "area": "guest"
+   },
+   {
+    "url": "/join/[eventId]/connect/confirm",
+    "area": "guest"
+   },
+   {
+    "url": "/join/[eventId]/set-password",
+    "area": "guest"
+   },
+   {
+    "url": "/join/[eventId]/success",
+    "area": "guest"
+   },
+   {
+    "url": "/join/crew/[token]",
+    "area": "guest"
+   },
+   {
+    "url": "/panood/cam/[token]",
+    "area": "guest"
+   },
+   {
+    "url": "/papic/claim/[token]",
+    "area": "guest"
+   },
+   {
+    "url": "/papic/demo/[token]",
+    "area": "guest"
+   },
+   {
+    "url": "/papic/join/[token]",
+    "area": "guest"
+   },
+   {
+    "url": "/samahan/join/[token]",
+    "area": "guest"
+   },
+   {
+    "url": "/host/accept/[token]",
+    "area": "host"
+   }
+  ],
+  "step-setup": [
+   {
+    "url": "/onboarding/[type]",
+    "area": "public"
+   },
+   {
+    "url": "/onboarding/simple",
+    "area": "public"
+   },
+   {
+    "url": "/onboarding/wedding",
+    "area": "public"
+   },
+   {
+    "url": "/start",
+    "area": "public"
+   },
+   {
+    "url": "/dashboard/(.)create-event",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/date-selection",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/guests/import",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/guests/send",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/studio/panood/setup",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/studio/panood/setup/venue-check",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/create-event",
+    "area": "host"
+   },
+   {
+    "url": "/open-shop",
+    "area": "supplier"
+   },
+   {
+    "url": "/open-shop/invite",
+    "area": "supplier"
+   },
+   {
+    "url": "/open-shop/logo",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/(.)services/new",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/(.)services/new/[category]",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/services/new",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/services/new/[category]",
+    "area": "supplier"
+   }
+  ],
+  "maker-tool": [
+   {
+    "url": "/v/[slug]/booth",
+    "area": "public"
+   },
+   {
+    "url": "/[slug]/avatar",
+    "area": "guest"
+   },
+   {
+    "url": "/[slug]/venue",
+    "area": "guest"
+   },
+   {
+    "url": "/papic/(.)decorate",
+    "area": "guest"
+   },
+   {
+    "url": "/papic/decorate",
+    "area": "guest"
+   },
+   {
+    "url": "/papic/guest",
+    "area": "guest"
+   },
+   {
+    "url": "/papic/me/[token]",
+    "area": "guest"
+   },
+   {
+    "url": "/papic/seat/[token]",
+    "area": "guest"
+   },
+   {
+    "url": "/dashboard/[eventId]/find-date",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/guests?gview=seats",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/launch",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/memories/thank-you",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/monogram",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/prints",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/story",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/studio/mood-board",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/studio/save-the-date",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/studio/save-the-date/stamp",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/website/living-hero",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/website/our-story",
+    "area": "host"
+   },
+   {
+    "url": "/vendor-dashboard/(.)services/[serviceId]",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/(.)website",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/clients/[eventId]/cocktail",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/packages/[packageId]",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/services/[serviceId]",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/website",
+    "area": "supplier"
+   }
+  ],
+  "guest-hub": [
+   {
+    "url": "/sample/hub/[guestKey]",
+    "area": "public"
+   },
+   {
+    "url": "/[slug]",
+    "area": "guest"
+   },
+   {
+    "url": "/[slug]/cached/[key]",
+    "area": "guest"
+   },
+   {
+    "url": "/[slug]/everyone",
+    "area": "guest"
+   },
+   {
+    "url": "/[slug]/find-seat",
+    "area": "guest"
+   },
+   {
+    "url": "/[slug]/pabuya",
+    "area": "guest"
+   },
+   {
+    "url": "/[slug]/seat",
+    "area": "guest"
+   }
+  ],
+  "live-control": [
+   {
+    "url": "/live",
+    "area": "guest"
+   },
+   {
+    "url": "/live/screen",
+    "area": "guest"
+   },
+   {
+    "url": "/wall/[eventId]",
+    "area": "guest"
+   },
+   {
+    "url": "/dashboard/[eventId]/live",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/studio/patiktok/booth",
+    "area": "host"
+   },
+   {
+    "url": "/panood/control/[eventId]",
+    "area": "host"
+   },
+   {
+    "url": "/panood/program/[eventId]",
+    "area": "host"
+   },
+   {
+    "url": "/vendor-dashboard/on-the-day/live/[eventId]",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/on-the-day/live/[eventId]/papic",
+    "area": "supplier"
+   }
+  ],
+  "public-story": [
+   {
+    "url": "/",
+    "area": "public"
+   },
+   {
+    "url": "/about",
+    "area": "public"
+   },
+   {
+    "url": "/creators",
+    "area": "public"
+   },
+   {
+    "url": "/download",
+    "area": "public"
+   },
+   {
+    "url": "/features",
+    "area": "public"
+   },
+   {
+    "url": "/features/[slug]",
+    "area": "public"
+   },
+   {
+    "url": "/for-coordinators",
+    "area": "public"
+   },
+   {
+    "url": "/for-suppliers",
+    "area": "public"
+   },
+   {
+    "url": "/pa3d",
+    "area": "public"
+   },
+   {
+    "url": "/pa3d/try",
+    "area": "public"
+   },
+   {
+    "url": "/papic",
+    "area": "public"
+   },
+   {
+    "url": "/papic/try",
+    "area": "public"
+   },
+   {
+    "url": "/sample",
+    "area": "public"
+   },
+   {
+    "url": "/tl/about",
+    "area": "public"
+   },
+   {
+    "url": "/tl/features",
+    "area": "public"
+   },
+   {
+    "url": "/tl/features/[slug]",
+    "area": "public"
+   }
+  ],
+  "directory": [
+   {
+    "url": "/articles",
+    "area": "public"
+   },
+   {
+    "url": "/explore/compare",
+    "area": "public"
+   },
+   {
+    "url": "/help",
+    "area": "public"
+   },
+   {
+    "url": "/help/topics",
+    "area": "public"
+   },
+   {
+    "url": "/help/topics/[key]",
+    "area": "public"
+   },
+   {
+    "url": "/suppliers",
+    "area": "public"
+   },
+   {
+    "url": "/suppliers/[event]/[category]",
+    "area": "public"
+   },
+   {
+    "url": "/suppliers/[event]/[category]/[city]",
+    "area": "public"
+   },
+   {
+    "url": "/dashboard/[eventId]/vendors/categories",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/search",
+    "area": "host"
+   },
+   {
+    "url": "/vendor-dashboard/shop/store",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/shop/store/[shelf]",
+    "area": "supplier"
+   },
+   {
+    "url": "/admin/help/guides",
+    "area": "admin"
+   }
+  ],
+  "numbers": [
+   {
+    "url": "/dashboard/[eventId]/budget",
+    "area": "host"
+   },
+   {
+    "url": "/vendor-dashboard/(.)track-record",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/deep-search",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/shop/badges",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/shop/business",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/track-record",
+    "area": "supplier"
+   },
+   {
+    "url": "/admin/app-performance",
+    "area": "admin"
+   },
+   {
+    "url": "/admin/app-performance?tab=offline",
+    "area": "admin"
+   },
+   {
+    "url": "/admin/money",
+    "area": "admin"
+   }
+  ],
+  "public-shop": [
+   {
+    "url": "/u/[userSlug]",
+    "area": "public"
+   },
+   {
+    "url": "/u/[userSlug]/c/[chapterId]",
+    "area": "public"
+   },
+   {
+    "url": "/v/[slug]",
+    "area": "public"
+   },
+   {
+    "url": "/v/[slug]/cached",
+    "area": "public"
+   },
+   {
+    "url": "/v/[slug]/story/[eventSlug]",
+    "area": "public"
+   },
+   {
+    "url": "/vendor/fit/[ref]",
+    "area": "public"
+   }
+  ],
+  "print-sheet": [
+   {
+    "url": "/[slug]/print",
+    "area": "guest"
+   },
+   {
+    "url": "/receipts/[receiptId]",
+    "area": "guest"
+   },
+   {
+    "url": "/receipts/order/[orderId]",
+    "area": "guest"
+   },
+   {
+    "url": "/receipts/payment/[paymentId]",
+    "area": "guest"
+   },
+   {
+    "url": "/dashboard/[eventId]/invitation/print",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/seating/chart",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/studio/panood/cameras/print",
+    "area": "host"
+   },
+   {
+    "url": "/dashboard/[eventId]/studio/papic/crew/poster",
+    "area": "host"
+   }
+  ],
+  "pricing": [
+   {
+    "url": "/pricing",
+    "area": "public"
+   },
+   {
+    "url": "/pricing/plan",
+    "area": "public"
+   },
+   {
+    "url": "/dashboard/[eventId]/studio/website-pro",
+    "area": "host"
+   },
+   {
+    "url": "/vendor-dashboard/(.)subscription",
+    "area": "supplier"
+   },
+   {
+    "url": "/vendor-dashboard/subscription",
+    "area": "supplier"
+   }
+  ]
+ },
+ "other": [
+  {
+   "url": "/acceptable-use",
+   "area": "public",
+   "why": "legal text page"
+  },
+  {
+   "url": "/articles/[slug]",
+   "area": "public",
+   "why": "article / help answer reading page"
+  },
+  {
+   "url": "/cookies",
+   "area": "public",
+   "why": "legal text page"
+  },
+  {
+   "url": "/demo-capture/[slug]",
+   "area": "public",
+   "why": "internal route, never drawn for a person"
+  },
+  {
+   "url": "/forgot-password",
+   "area": "public",
+   "why": "auth card (sign in, sign up, reset)"
+  },
+  {
+   "url": "/help/[slug]",
+   "area": "public",
+   "why": "article / help answer reading page"
+  },
+  {
+   "url": "/help/guides/[key]",
+   "area": "public",
+   "why": "article / help answer reading page"
+  },
+  {
+   "url": "/login",
+   "area": "public",
+   "why": "auth card (sign in, sign up, reset)"
+  },
+  {
+   "url": "/privacy",
+   "area": "public",
+   "why": "legal text page"
+  },
+  {
+   "url": "/privacy/google-access",
+   "area": "public",
+   "why": "legal text page"
+  },
+  {
+   "url": "/refunds",
+   "area": "public",
+   "why": "legal text page"
+  },
+  {
+   "url": "/reset-password",
+   "area": "public",
+   "why": "auth card (sign in, sign up, reset)"
+  },
+  {
+   "url": "/samahan/chat/[threadId]",
+   "area": "public",
+   "why": "chat thread"
+  },
+  {
+   "url": "/sample/[...rest]",
+   "area": "public",
+   "why": "null slot clearer or guard catch-all, draws nothing"
+  },
+  {
+   "url": "/signup",
+   "area": "public",
+   "why": "auth card (sign in, sign up, reset)"
+  },
+  {
+   "url": "/signup/you",
+   "area": "public",
+   "why": "auth card (sign in, sign up, reset)"
+  },
+  {
+   "url": "/terms",
+   "area": "public",
+   "why": "legal text page"
+  },
+  {
+   "url": "/web-only",
+   "area": "public",
+   "why": "store-shell notice card"
+  },
+  {
+   "url": "/papic/(.)pool",
+   "area": "guest",
+   "why": "photo gallery / album grid"
+  },
+  {
+   "url": "/papic/[...rest]",
+   "area": "guest",
+   "why": "null slot clearer or guard catch-all, draws nothing"
+  },
+  {
+   "url": "/papic/pool",
+   "area": "guest",
+   "why": "photo gallery / album grid"
+  },
+  {
+   "url": "/pay/[reference]",
+   "area": "guest",
+   "why": "payment page (the one pay page)"
+  },
+  {
+   "url": "/dashboard",
+   "area": "host",
+   "why": "home dashboard / tab hub"
+  },
+  {
+   "url": "/dashboard/[eventId]",
+   "area": "host",
+   "why": "home dashboard / tab hub"
+  },
+  {
+   "url": "/dashboard/[eventId]/alaala",
+   "area": "host",
+   "why": "add-on product / lock card (problem, preview, price, one button)"
+  },
+  {
+   "url": "/dashboard/[eventId]/apple-pro",
+   "area": "host",
+   "why": "add-on product / lock card (problem, preview, price, one button)"
+  },
+  {
+   "url": "/dashboard/[eventId]/event-qr",
+   "area": "host",
+   "why": "QR / share-link card"
+  },
+  {
+   "url": "/dashboard/[eventId]/guests/invite",
+   "area": "host",
+   "why": "QR / share-link card"
+  },
+  {
+   "url": "/dashboard/[eventId]/memories",
+   "area": "host",
+   "why": "photo gallery / album grid"
+  },
+  {
+   "url": "/dashboard/[eventId]/messages/[threadId]",
+   "area": "host",
+   "why": "chat thread"
+  },
+  {
+   "url": "/dashboard/[eventId]/refer",
+   "area": "host",
+   "why": "QR / share-link card"
+  },
+  {
+   "url": "/dashboard/[eventId]/studio/about/[addon]",
+   "area": "host",
+   "why": "add-on product / lock card (problem, preview, price, one button)"
+  },
+  {
+   "url": "/dashboard/[eventId]/studio/live-studio-control",
+   "area": "host",
+   "why": "add-on product / lock card (problem, preview, price, one button)"
+  },
+  {
+   "url": "/dashboard/[eventId]/studio/pakanta",
+   "area": "host",
+   "why": "add-on product / lock card (problem, preview, price, one button)"
+  },
+  {
+   "url": "/dashboard/[eventId]/studio/papic/crew",
+   "area": "host",
+   "why": "QR / share-link card"
+  },
+  {
+   "url": "/dashboard/[eventId]/studio/patiktok",
+   "area": "host",
+   "why": "add-on product / lock card (problem, preview, price, one button)"
+  },
+  {
+   "url": "/dashboard/[eventId]/studio/patiktok/[templateId]",
+   "area": "host",
+   "why": "add-on product / lock card (problem, preview, price, one button)"
+  },
+  {
+   "url": "/dashboard/life-flash",
+   "area": "host",
+   "why": "photo gallery / album grid"
+  },
+  {
+   "url": "/dashboard/samahan/[communityId]",
+   "area": "host",
+   "why": "chat thread"
+  },
+  {
+   "url": "/dashboard?hub=1",
+   "area": "host",
+   "why": "home dashboard / tab hub"
+  },
+  {
+   "url": "/vendor-dashboard",
+   "area": "supplier",
+   "why": "home dashboard / tab hub"
+  },
+  {
+   "url": "/vendor-dashboard  (@rise/page.tsx)",
+   "area": "supplier",
+   "why": "null slot clearer or guard catch-all, draws nothing"
+  },
+  {
+   "url": "/vendor-dashboard/[...rest]",
+   "area": "supplier",
+   "why": "null slot clearer or guard catch-all, draws nothing"
+  },
+  {
+   "url": "/vendor-dashboard/[...rest]  (@rise)",
+   "area": "supplier",
+   "why": "null slot clearer or guard catch-all, draws nothing"
+  },
+  {
+   "url": "/vendor-dashboard/clients/[eventId]/challenge-photos",
+   "area": "supplier",
+   "why": "photo gallery / album grid"
+  },
+  {
+   "url": "/vendor-dashboard/collections",
+   "area": "supplier",
+   "why": "photo gallery / album grid"
+  },
+  {
+   "url": "/vendor-dashboard/collections/albums",
+   "area": "supplier",
+   "why": "photo gallery / album grid"
+  },
+  {
+   "url": "/vendor-dashboard/customers  (@client/page.tsx)",
+   "area": "supplier",
+   "why": "null slot clearer or guard catch-all, draws nothing"
+  },
+  {
+   "url": "/vendor-dashboard/invite",
+   "area": "supplier",
+   "why": "QR / share-link card"
+  },
+  {
+   "url": "/vendor-dashboard/messages/[threadId]",
+   "area": "supplier",
+   "why": "chat thread"
+  },
+  {
+   "url": "/vendor-dashboard/moodboard-library",
+   "area": "supplier",
+   "why": "photo gallery / album grid"
+  },
+  {
+   "url": "/vendor-dashboard/services/their-work",
+   "area": "supplier",
+   "why": "photo gallery / album grid"
+  },
+  {
+   "url": "/vendor-dashboard/shop",
+   "area": "supplier",
+   "why": "home dashboard / tab hub"
+  },
+  {
+   "url": "/vendor-dashboard/shop/qrs/[code]",
+   "area": "supplier",
+   "why": "QR / share-link card"
+  },
+  {
+   "url": "/vendor-dashboard/shop/store/[shelf]/[item]",
+   "area": "supplier",
+   "why": "add-on product / lock card (problem, preview, price, one button)"
+  },
+  {
+   "url": "/admin/catalogue",
+   "area": "admin",
+   "why": "home dashboard / tab hub"
+  },
+  {
+   "url": "/admin/demo-vendors/inquiries/[threadId]",
+   "area": "admin",
+   "why": "chat thread"
+  },
+  {
+   "url": "/admin/ugat/map",
+   "area": "admin",
+   "why": "entity map console (graph view)"
+  }
+ ],
+ "never_draw": [
+  {
+   "url": "/alaala",
+   "verdict": "FORWARD-ONLY",
+   "target": "/features/alaala",
+   "area": "public"
+  },
+  {
+   "url": "/api/v1",
+   "verdict": "FORWARD-ONLY",
+   "target": "/dashboard",
+   "area": "public"
+  },
+  {
+   "url": "/budget",
+   "verdict": "FORWARD-ONLY",
+   "target": "/features/budget",
+   "area": "public"
+  },
+  {
+   "url": "/guest-list",
+   "verdict": "FORWARD-ONLY",
+   "target": "/features/guest-list",
+   "area": "public"
+  },
+  {
+   "url": "/marketplace",
+   "verdict": "FORWARD-ONLY",
+   "target": "/features/marketplace",
+   "area": "public"
+  },
+  {
+   "url": "/mood-board",
+   "verdict": "FORWARD-ONLY",
+   "target": "/features/mood-board",
+   "area": "public"
+  },
+  {
+   "url": "/pakanta",
+   "verdict": "FORWARD-ONLY",
+   "target": "/features",
+   "area": "public"
+  },
+  {
+   "url": "/palogo",
+   "verdict": "FORWARD-ONLY",
+   "target": "/features/logo-maker",
+   "area": "public"
+  },
+  {
+   "url": "/panood",
+   "verdict": "MERGE",
+   "target": "/features/live-watch",
+   "area": "public"
+  },
+  {
+   "url": "/patiktok",
+   "verdict": "FORWARD-ONLY",
+   "target": "/features",
+   "area": "public"
+  },
+  {
+   "url": "/pawebsite",
+   "verdict": "FORWARD-ONLY",
+   "target": "/features/event-hub",
+   "area": "public"
+  },
+  {
+   "url": "/samahan",
+   "verdict": "FORWARD-ONLY",
+   "target": "/features/groups",
+   "area": "public"
+  },
+  {
+   "url": "/schedule",
+   "verdict": "FORWARD-ONLY",
+   "target": "/features/schedule",
+   "area": "public"
+  },
+  {
+   "url": "/seat-plan",
+   "verdict": "FORWARD-ONLY",
+   "target": "/features/seat-plan",
+   "area": "public"
+  },
+  {
+   "url": "/setnayan-ai",
+   "verdict": "FORWARD-ONLY",
+   "target": "/features/setnayan-ai",
+   "area": "public"
+  },
+  {
+   "url": "/tour",
+   "verdict": "FORWARD-ONLY",
+   "target": "/sample",
+   "area": "public"
+  },
+  {
+   "url": "/tour/budget",
+   "verdict": "MERGE",
+   "target": "/sample",
+   "area": "public"
+  },
+  {
+   "url": "/tour/gallery",
+   "verdict": "FORWARD-ONLY",
+   "target": "/sample",
+   "area": "public"
+  },
+  {
+   "url": "/tour/seating",
+   "verdict": "FORWARD-ONLY",
+   "target": "/sample",
+   "area": "public"
+  },
+  {
+   "url": "/tour/vendors",
+   "verdict": "FORWARD-ONLY",
+   "target": "/sample",
+   "area": "public"
+  },
+  {
+   "url": "/v/[slug]/dates",
+   "verdict": "FORWARD-ONLY",
+   "target": "/[shop]?dates=1",
+   "area": "public"
+  },
+  {
+   "url": "/vendor-invite/[slug]",
+   "verdict": "FORWARD-ONLY",
+   "target": "/[shop]/invite",
+   "area": "public"
+  },
+  {
+   "url": "/waitlist",
+   "verdict": "FORWARD-ONLY",
+   "target": "/start",
+   "area": "public"
+  },
+  {
+   "url": "/[slug]/find-my-table",
+   "verdict": "FORWARD-ONLY",
+   "target": "/[slug]/find-seat",
+   "area": "guest"
+  },
+  {
+   "url": "/[slug]/hub",
+   "verdict": "FORWARD-ONLY",
+   "target": "/[slug]",
+   "area": "guest"
+  },
+  {
+   "url": "/[slug]/recap",
+   "verdict": "FORWARD-ONLY",
+   "target": "/[slug]",
+   "area": "guest"
+  },
+  {
+   "url": "/dashboard/[eventId]/checklist",
+   "verdict": "FORWARD-ONLY",
+   "target": "/dashboard/[eventId]/schedule?view=preparation&filter=todo",
+   "area": "host"
+  },
+  {
+   "url": "/dashboard/[eventId]/details/change",
+   "verdict": "FORWARD-ONLY",
+   "target": "/dashboard/[eventId]?settings=1&row=event",
+   "area": "host"
+  },
+  {
+   "url": "/dashboard/[eventId]/event-page",
+   "verdict": "FORWARD-ONLY",
+   "target": "/[slug]",
+   "area": "host"
+  },
+  {
+   "url": "/dashboard/[eventId]/galleries",
+   "verdict": "MERGE",
+   "target": "/dashboard/[eventId]/memories",
+   "area": "host"
+  },
+  {
+   "url": "/dashboard/[eventId]/guests/[guestId]",
+   "verdict": "FORWARD-ONLY",
+   "target": "/dashboard/[eventId]/guests?inspect=[guestId]",
+   "area": "host"
+  },
+  {
+   "url": "/dashboard/[eventId]/guests/new",
+   "verdict": "MERGE",
+   "target": "/dashboard/[eventId]/guests",
+   "area": "host"
+  },
+  {
+   "url": "/dashboard/[eventId]/more",
+   "verdict": "FORWARD-ONLY",
+   "target": "/dashboard/[eventId]",
+   "area": "host"
+  },
+  {
+   "url": "/dashboard/[eventId]/orders/new",
+   "verdict": "FORWARD-ONLY",
+   "target": "/dashboard/[eventId]/studio/website-pro",
+   "area": "host"
+  },
+  {
+   "url": "/dashboard/[eventId]/plan3d",
+   "verdict": "FORWARD-ONLY",
+   "target": "/dashboard/[eventId]/guests?gview=seats&seat=3d",
+   "area": "host"
+  },
+  {
+   "url": "/dashboard/[eventId]/progress",
+   "verdict": "FORWARD-ONLY",
+   "target": "/dashboard/[eventId]",
+   "area": "host"
+  },
+  {
+   "url": "/dashboard/[eventId]/seating",
+   "verdict": "FORWARD-ONLY",
+   "target": "/dashboard/[eventId]/guests?gview=seats",
+   "area": "host"
+  },
+  {
+   "url": "/dashboard/[eventId]/seating/lab",
+   "verdict": "FORWARD-ONLY",
+   "target": "/dashboard/[eventId]/guests?gview=seats&seat=3d",
+   "area": "host"
+  },
+  {
+   "url": "/dashboard/[eventId]/studio/[addon]",
+   "verdict": "FORWARD-ONLY",
+   "target": "launch \u00a6 launch?tool=details&item=logo \u00a6 orders \u00a6 ?more=services",
+   "area": "host"
+  },
+  {
+   "url": "/dashboard/[eventId]/studio/indoor-blueprint",
+   "verdict": "FORWARD-ONLY",
+   "target": "/dashboard/[eventId]/guests?gview=seats&seat=map",
+   "area": "host"
+  },
+  {
+   "url": "/dashboard/[eventId]/studio/live-studio-control/setup",
+   "verdict": "FORWARD-ONLY",
+   "target": "/panood/control/[eventId]",
+   "area": "host"
+  },
+  {
+   "url": "/dashboard/[eventId]/studio/panood",
+   "verdict": "FORWARD-ONLY",
+   "target": "/dashboard/[eventId]/studio/live-studio-control",
+   "area": "host"
+  },
+  {
+   "url": "/dashboard/[eventId]/studio/panood/broadcast",
+   "verdict": "FORWARD-ONLY",
+   "target": "/panood/control/[eventId]",
+   "area": "host"
+  },
+  {
+   "url": "/dashboard/[eventId]/studio/papic/crew/print",
+   "verdict": "FORWARD-ONLY",
+   "target": "/dashboard/[eventId]/studio/papic/crew/poster",
+   "area": "host"
+  },
+  {
+   "url": "/dashboard/[eventId]/studio/setnayan-ai",
+   "verdict": "FORWARD-ONLY",
+   "target": "/dashboard/[eventId]/studio/website-pro?add=ai",
+   "area": "host"
+  },
+  {
+   "url": "/dashboard/[eventId]/vendors/[vendorId]",
+   "verdict": "FORWARD-ONLY",
+   "target": "/dashboard/[eventId]/vendors/[vendorId]/workspace",
+   "area": "host"
+  },
+  {
+   "url": "/dashboard/[eventId]/website",
+   "verdict": "FORWARD-ONLY",
+   "target": "/dashboard/[eventId]/launch",
+   "area": "host"
+  },
+  {
+   "url": "/dashboard/[eventId]/website/colors",
+   "verdict": "FORWARD-ONLY",
+   "target": "/dashboard/[eventId]/launch?open=colors",
+   "area": "host"
+  },
+  {
+   "url": "/dashboard/[eventId]/website/editor",
+   "verdict": "FORWARD-ONLY",
+   "target": "/dashboard/[eventId]/launch?stage=<phase>",
+   "area": "host"
+  },
+  {
+   "url": "/dashboard/[eventId]/website/editorial",
+   "verdict": "FORWARD-ONLY",
+   "target": "/dashboard/[eventId]/story",
+   "area": "host"
+  },
+  {
+   "url": "/dashboard/[eventId]/website/hero-photo",
+   "verdict": "FORWARD-ONLY",
+   "target": "/dashboard/[eventId]/launch?open=hero",
+   "area": "host"
+  },
+  {
+   "url": "/dashboard/[eventId]/website/our-photos",
+   "verdict": "FORWARD-ONLY",
+   "target": "/dashboard/[eventId]/launch?open=gallery",
+   "area": "host"
+  },
+  {
+   "url": "/dashboard/[eventId]/website/photo-moments",
+   "verdict": "FORWARD-ONLY",
+   "target": "/dashboard/[eventId]/launch?open=photo-moments",
+   "area": "host"
+  },
+  {
+   "url": "/dashboard/[eventId]/website/privacy",
+   "verdict": "FORWARD-ONLY",
+   "target": "/dashboard/[eventId]/launch?open=visibility",
+   "area": "host"
+  },
+  {
+   "url": "/dashboard/[eventId]/website/site-chrome",
+   "verdict": "FORWARD-ONLY",
+   "target": "/dashboard/[eventId]/launch?open=music",
+   "area": "host"
+  },
+  {
+   "url": "/dashboard/[eventId]/website/special-message",
+   "verdict": "FORWARD-ONLY",
+   "target": "/dashboard/[eventId]/launch?open=special-message",
+   "area": "host"
+  },
+  {
+   "url": "/dashboard/[eventId]/website/what-to-bring",
+   "verdict": "FORWARD-ONLY",
+   "target": "/dashboard/[eventId]/launch?open=what-to-bring",
+   "area": "host"
+  },
+  {
+   "url": "/dashboard/[eventId]/website/widgets",
+   "verdict": "FORWARD-ONLY",
+   "target": "/dashboard/[eventId]/launch?open=sections-order",
+   "area": "host"
+  },
+  {
+   "url": "/dashboard/api-keys",
+   "verdict": "FORWARD-ONLY",
+   "target": "/dashboard",
+   "area": "host"
+  },
+  {
+   "url": "/dashboard/library",
+   "verdict": "FORWARD-ONLY",
+   "target": "/dashboard?seg=memories",
+   "area": "host"
+  },
+  {
+   "url": "/dashboard/people",
+   "verdict": "FORWARD-ONLY",
+   "target": "/dashboard?seg=people",
+   "area": "host"
+  },
+  {
+   "url": "/dashboard/samahan",
+   "verdict": "FORWARD-ONLY",
+   "target": "/dashboard?seg=people&view=samahan",
+   "area": "host"
+  },
+  {
+   "url": "/dashboard/year",
+   "verdict": "FORWARD-ONLY",
+   "target": "/dashboard?seg=events#worth-planning",
+   "area": "host"
+  },
+  {
+   "url": "/site-editor/[eventId]",
+   "verdict": "FORWARD-ONLY",
+   "target": "/dashboard/[eventId]/launch",
+   "area": "host"
+  },
+  {
+   "url": "/site-editor/[eventId]/editorial",
+   "verdict": "FORWARD-ONLY",
+   "target": "/dashboard/[eventId]/launch",
+   "area": "host"
+  },
+  {
+   "url": "/site-editor/[eventId]/event",
+   "verdict": "FORWARD-ONLY",
+   "target": "/dashboard/[eventId]/launch",
+   "area": "host"
+  },
+  {
+   "url": "/site-editor/[eventId]/rsvp",
+   "verdict": "FORWARD-ONLY",
+   "target": "/dashboard/[eventId]/launch",
+   "area": "host"
+  },
+  {
+   "url": "/vendor-dashboard/bookings",
+   "verdict": "FORWARD-ONLY",
+   "target": "/vendor-dashboard/customers?tab=bookings&seg=money#bookings",
+   "area": "supplier"
+  },
+  {
+   "url": "/vendor-dashboard/branches",
+   "verdict": "FORWARD-ONLY",
+   "target": "/vendor-dashboard/profile#where",
+   "area": "supplier"
+  },
+  {
+   "url": "/vendor-dashboard/calendar",
+   "verdict": "FORWARD-ONLY",
+   "target": "/vendor-dashboard/customers?tab=calendar#calendar",
+   "area": "supplier"
+  },
+  {
+   "url": "/vendor-dashboard/calendar/[date]",
+   "verdict": "FORWARD-ONLY",
+   "target": "/vendor-dashboard/customers?seg=dates&day=<date>",
+   "area": "supplier"
+  },
+  {
+   "url": "/vendor-dashboard/clients",
+   "verdict": "FORWARD-ONLY",
+   "target": "/vendor-dashboard/customers?tab=clients",
+   "area": "supplier"
+  },
+  {
+   "url": "/vendor-dashboard/contracts",
+   "verdict": "FORWARD-ONLY",
+   "target": "/vendor-dashboard/customers?tab=contracts#customer-tools",
+   "area": "supplier"
+  },
+  {
+   "url": "/vendor-dashboard/demand",
+   "verdict": "FORWARD-ONLY",
+   "target": "/vendor-dashboard/shop/business",
+   "area": "supplier"
+  },
+  {
+   "url": "/vendor-dashboard/earnings",
+   "verdict": "FORWARD-ONLY",
+   "target": "/vendor-dashboard/customers?seg=money#payday",
+   "area": "supplier"
+  },
+  {
+   "url": "/vendor-dashboard/events",
+   "verdict": "FORWARD-ONLY",
+   "target": "/vendor-dashboard/on-the-day",
+   "area": "supplier"
+  },
+  {
+   "url": "/vendor-dashboard/funnel",
+   "verdict": "FORWARD-ONLY",
+   "target": "/vendor-dashboard/shop/business",
+   "area": "supplier"
+  },
+  {
+   "url": "/vendor-dashboard/help",
+   "verdict": "FORWARD-ONLY",
+   "target": "/vendor-dashboard/settings?help=1",
+   "area": "supplier"
+  },
+  {
+   "url": "/vendor-dashboard/locked-qr",
+   "verdict": "FORWARD-ONLY",
+   "target": "/vendor-dashboard/invite?mode=locked&ledger=1#issued",
+   "area": "supplier"
+  },
+  {
+   "url": "/vendor-dashboard/more",
+   "verdict": "FORWARD-ONLY",
+   "target": "/vendor-dashboard/settings",
+   "area": "supplier"
+  },
+  {
+   "url": "/vendor-dashboard/payday",
+   "verdict": "FORWARD-ONLY",
+   "target": "/vendor-dashboard/customers?\u2026#payday",
+   "area": "supplier"
+  },
+  {
+   "url": "/vendor-dashboard/payment-options",
+   "verdict": "FORWARD-ONLY",
+   "target": "/vendor-dashboard/profile#pay",
+   "area": "supplier"
+  },
+  {
+   "url": "/vendor-dashboard/performance",
+   "verdict": "FORWARD-ONLY",
+   "target": "/vendor-dashboard/shop/business",
+   "area": "supplier"
+  },
+  {
+   "url": "/vendor-dashboard/portfolio",
+   "verdict": "FORWARD-ONLY",
+   "target": "/vendor-dashboard/collections",
+   "area": "supplier"
+  },
+  {
+   "url": "/vendor-dashboard/proposals",
+   "verdict": "FORWARD-ONLY",
+   "target": "/vendor-dashboard/customers?tab=proposals#customer-tools",
+   "area": "supplier"
+  },
+  {
+   "url": "/vendor-dashboard/real-stories",
+   "verdict": "FORWARD-ONLY",
+   "target": "/vendor-dashboard",
+   "area": "supplier"
+  },
+  {
+   "url": "/vendor-dashboard/recaps",
+   "verdict": "FORWARD-ONLY",
+   "target": "/vendor-dashboard/shop/promote#share",
+   "area": "supplier"
+  },
+  {
+   "url": "/vendor-dashboard/reviews",
+   "verdict": "FORWARD-ONLY",
+   "target": "/vendor-dashboard/website#reviews",
+   "area": "supplier"
+  },
+  {
+   "url": "/vendor-dashboard/services/requests/new",
+   "verdict": "FORWARD-ONLY",
+   "target": "/vendor-dashboard/services/new (Tell-us params)",
+   "area": "supplier"
+  },
+  {
+   "url": "/vendor-dashboard/shop/qrs",
+   "verdict": "FORWARD-ONLY",
+   "target": "/vendor-dashboard/shop/promote#my-qrs",
+   "area": "supplier"
+  },
+  {
+   "url": "/vendor-dashboard/tax-documents",
+   "verdict": "FORWARD-ONLY",
+   "target": "/vendor-dashboard",
+   "area": "supplier"
+  },
+  {
+   "url": "/vendor-dashboard/team/roles",
+   "verdict": "FORWARD-ONLY",
+   "target": "/vendor-dashboard/team?section=roles",
+   "area": "supplier"
+  },
+  {
+   "url": "/vendor-dashboard/team/roles/inquiries",
+   "verdict": "FORWARD-ONLY",
+   "target": "/vendor-dashboard/team?section=inquiries",
+   "area": "supplier"
+  },
+  {
+   "url": "/vendor-dashboard/verify",
+   "verdict": "FORWARD-ONLY",
+   "target": "/vendor-dashboard/profile#docs",
+   "area": "supplier"
+  },
+  {
+   "url": "/admin/account-deletions",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/work?view=account-deletions",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/addons",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/pricing",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/approvals",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/work?view=approvals",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/ask",
+   "verdict": "MERGE",
+   "target": "/admin/help/guides",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/background-videos",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/studio?tab=background-videos",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/booking-fees",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/payments?view=fees",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/brain",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/ugat?tab=brain",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/chat-flags",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/work?view=chat-flags",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/colours",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/switches?view=colours",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/completions",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/work?view=completions",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/compliance",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/business",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/compliance/data-sheet",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/business?view=data-sheet",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/connection-logs",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/app-performance?tab=connection-logs",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/corrections",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/work?view=corrections",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/data-privacy",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/business?view=privacy",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/demand",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/app-performance?tab=demand",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/demo-vendors",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/accounts?tab=demo-vendors",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/demo-vendors/inquiries",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/help?view=demo-inquiries",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/discount-codes",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/offers?view=discount-codes",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/disputes",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/work?view=disputes",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/editorial-review",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/work?view=editorial",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/email-delivery",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/switches?view=email",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/event-deletions",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/work?view=event-removals",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/events",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/accounts?tab=events",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/force-majeure",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/work?view=force-majeure",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/founder-seats",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/offers?view=founder-seats",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/fraud",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/work?view=fraud",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/funnels",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/app-performance?tab=funnels",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/gifts",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/offers?view=gifts",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/growth",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/app-performance?tab=growth",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/hub-music",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/studio?tab=hub-music",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/insights",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/app-performance",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/integrations",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/business?view=integrations",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/integrity-watch",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/work?view=integrity",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/intelligence",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/app-performance?tab=intelligence",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/journal-spotlights",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/studio?tab=journal-spotlights",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/launch-offer",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/offers",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/live-studio-channels",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/switches?view=live-watch",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/menus",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/ugat?tab=menus",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/moodboard-library",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/studio?tab=moodboard-library",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/more",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/work?view=all",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/notifications",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/switches?view=email",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/npc-readiness",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/business?view=privacy&tab=checklist",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/offline",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/app-performance?tab=offline",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/onboarding",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/ugat?tab=onboarding",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/operations-hiring",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/app-performance?tab=operations",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/pakanta",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/work?view=music-maker",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/papic-storage",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/app-performance?tab=papic-storage",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/patiktok",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/studio?tab=patiktok",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/pax-changes",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/work?view=pax-changes",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/payment-options",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/payments?view=payment-options",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/payments/supplier-refunds",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/payments?view=refunds",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/payouts",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/payments?view=payouts",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/price-bands",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/pricing?tab=price-bands",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/queues",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/work?view=all",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/real-stories",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/studio?tab=real-stories",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/recaps",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/studio?tab=recaps",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/receipts",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/money?view=receipts",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/referrals",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/offers?view=referrals",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/repost-watch",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/work?view=repost",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/reveal-studio",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/studio?tab=reveal-studio",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/reviews",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/work?view=reviews",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/search-memory",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/ugat?tab=search",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/secrets",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/business?view=secrets",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/seo",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/app-performance?tab=seo",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/settings",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/business",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/settings/demo-mode",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/switches#demo-mode",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/settings/payment-methods",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/business?view=accounts",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/social-queue",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/studio?tab=social-queue",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/songs",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/studio?tab=songs",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/spotlight-awards",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/offers?view=badges",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/studio?tab=discount-codes",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/offers?view=discount-codes",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/studio?tab=referrals",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/offers?view=referrals",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/studio?tab=spotlight-awards",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/offers?view=badges",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/subscriptions",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/payments?view=subscriptions",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/user-reports",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/work?view=user-reports",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/users",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/accounts?tab=users",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/vendor-recommendations",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/vendor-partnerships?view=recommendations",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/vendors",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/accounts?tab=vendors",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/vendors/verification",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/verify",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/venues",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/accounts?tab=venues",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/website",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/studio?tab=website",
+   "area": "admin"
+  },
+  {
+   "url": "/admin/website-media",
+   "verdict": "FORWARD-ONLY",
+   "target": "/admin/studio?tab=website-media",
+   "area": "admin"
+  },
+  {
+   "url": "/our-story",
+   "verdict": "FORWARD-ONLY",
+   "target": "/about",
+   "area": "public"
+  }
+ ]
+}

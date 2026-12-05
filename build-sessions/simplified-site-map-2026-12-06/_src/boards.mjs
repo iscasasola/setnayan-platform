@@ -5,6 +5,7 @@ import { esc, frame, strip, section, fontCss } from './house-lib.mjs';
 import { readSite, placeArea, KINDS, AREA_OF } from './site.mjs';
 import * as F from './frames.mjs';
 import { shot, mini, placeholder } from './approved.mjs';
+import { oldPages, TIER } from './old.mjs';
 
 const site = readSite();
 const placed = Object.fromEntries(Object.entries(AREA_OF).map(([k, a]) => [k, placeArea(site, a)]));
@@ -33,12 +34,9 @@ ${b.file === 'index.html' ? '' : '<a class="crumb" href="index.html">← Simplif
 // ───────── lists ─────────
 const keptLi = (r) => `<li>${c(r.url)}${k(r.kind)}<span class="why">${md(r.reason)}${r.ifYes ? `<span class="if">${md(r.ifYes)}</span>` : ''}</span></li>`;
 const fwdLi = (r) => `<li>${c(r.url)}${k(r.kind)}<span class="why">→ ${c(r.target)} · ${md(r.reason)}</span></li>`;
-function groupBlock(g, admin) {
-  const cnt = [g.kept.length ? `${g.kept.length} kept` : '', g.fwd.length ? `${g.fwd.length} forward here` : ''].filter(Boolean).join(' · ');
-  return `<details class="grp" open><summary><h3>${g.title}</h3><span class="cnt">${cnt}</span></summary>${g.blurb ? `<p>${md(g.blurb)}</p>` : ''}
-${g.kept.length ? `<ul class="ul">${g.kept.map(keptLi).join('')}</ul>` : ''}
-${g.fwd.length ? `<div class="sub">Old addresses that forward here, one hop${admin ? ' (307 today, owner question D-R2)' : ''}</div><ul class="ul f">${g.fwd.map(fwdLi).join('')}</ul>` : ''}</details>`;
-}
+const fwdBlock = (g, admin) => (g.fwd.length ? `<details class="grp" open><summary><h3>${g.title}</h3><span class="cnt">${g.fwd.length} forward here</span></summary><ul class="ul f">${g.fwd.map(fwdLi).join('')}</ul>${admin ? '<p>Admin forwards are 307 today, on purpose (owner question D-R2).</p>' : ''}</details>` : '');
+const OLD_URLS = () => new Set(OLD.map((r) => r.base));
+const restBlock = (g) => { const rest = g.kept.filter((r) => !OLD_URLS().has(r.url)); return rest.length ? `<div class="sub">${g.title} · ${rest.length}</div><ul class="ul">${rest.map(keptLi).join('')}</ul>` : ''; };
 const usedKeys = (p) => {
   const used = new Set();
   for (const g of p.groups) { for (const r of g.kept) used.add(r.kind); for (const r of g.fwd) used.add(r.kind); }
@@ -102,7 +100,6 @@ const VIS_RULED = [
   ['6 Dec 2026', '<code>/about</code> stays. <code>/our-story</code> stops being a page and forwards to it.'],
 ];
 const VIS_Q = [
-  'Q-V1. § 8.1\'s top bar (Features · Pricing · Suppliers · Articles · Help, plus a filled Start) replaces the approved 20 Nov bar (☰ menu · wordmark · Sign in). Yes or no?',
   'Q-V2. D-P3 is still open: do the public demos (<code>/sample</code>, <code>/pa3d/try</code>, <code>/papic/try</code>) stay? The 23 Nov "no more try first" ruling covered the supplier Store only.',
   'Q-V4. <code>/papic</code> and <code>/pa3d</code> stay as pages under Features (the audit keeps both). Yes?',
 ];
@@ -127,8 +124,6 @@ const FLOW_RULED = [
 const FLOW_Q = [
   'Q-F1 (W2). No drawing shows a link that has ended. Draw one card for every token link: who to ask and, where the guest is known, "Open my invitation" (E8)? Yes or no.',
   'Q-F2 (W2). <code>/host/accept/[token]</code> and <code>/i/[slug]</code> wear the same card. Yes?',
-  'Q-F3 (W9). W9\'s shorter path (kind, when or "not yet", a name, then the event) replaces the approved 10 Nov steps for every event type. Yes or no?',
-  'Q-F4 (W11). W11\'s email-first single door replaces the approved 24 Nov card and its Create account card. Yes or no?',
   'Q-F5 (W12). One receipt slip for an order, a payment and a fee has no approved drawing. Draw it? Yes or no.',
 ];
 const HOST_Q = [
@@ -143,11 +138,43 @@ const GUEST_Q = [
   'Q-G4. W1 would open seat, venue and E-Gifts as sheets over the Event Hub. Nothing approved does that today (E-Gifts shows inline on Welcome). Draw it? Yes or no.',
 ];
 
+
+// ───────── the pages that are still old (report Appendix C) ─────────
+const OLD = oldPages();
+export const oldRows = OLD;
+const PEOPLE5 = [['visitor', 'Visitor'], ['guest', 'Guest'], ['host', 'Host'], ['supplier', 'Supplier'], ['admin', 'Admin']];
+const coverCell = (r) => {
+  const cv = r.cover;
+  if (!cv) return '<span class="dz un">Not checked</span>';
+  if (cv.covered === 'yes') return `<span class="dz yes">Drawn · approved ${esc(cv.date)}</span><br><code>${esc(cv.drawing)}</code>${cv.frame ? ` · ${esc(cv.frame)}` : ''}`;
+  if (cv.covered === 'pattern') return `<span class="dz pat">Pattern only · ${esc(cv.date)}</span><br><code>${esc(cv.drawing)}</code>${cv.frame ? ` · ${esc(cv.frame)}` : ''}<br>Its own frame is not drawn.`;
+  return `<span class="dz no">Needs a drawing</span>${cv.note ? `<br>${esc(cv.note)}` : ''}`;
+};
+const foldCell = (r) => `${r.group ? esc(r.group) : 'Not placed'}${k(r.kind === 'fwd' ? 'view' : r.kind)}${r.fwd ? `<br>→ ${c(r.fwd)}` : ''}`;
+const layCell = (r) => `<b>${r.template}</b> · ${r.layout ? `${r.layout[0]}<br><span class="mono">${r.layout[1]}</span>` : `no layout board (${esc(r.layoutOther)})`}`;
+const oldLi = (r) => `<li>${c(r.url)}<span class="what"><b class="lb">What it is</b>${md(r.what)}</span><span class="fo"><b class="lb">Folds into</b>${foldCell(r)}</span><span class="lay"><b class="lb">Template · layout</b>${layCell(r)}</span><span class="drw"><b class="lb">Drawing</b>${coverCell(r)}</span></li>`;
+const OL_HEAD = '<li class="hd"><span>Address</span><span>What it is</span><span>Folds into</span><span>Template · layout (PR #8811)</span><span>Drawing</span></li>';
+const cnt = (rows) => { const t = { yes: 0, pattern: 0, no: 0, un: 0 }; for (const r of rows) t[r.cover ? r.cover.covered : 'un']++; return t; };
+const talHtml = (rows) => { const t = cnt(rows); return `<div class="tal"><span><b>${rows.length}</b> still old</span><span><b>${t.yes}</b> already drawn and approved</span><span><b>${t.pattern}</b> pattern only</span><span><b>${t.no}</b> need a drawing</span>${t.un ? `<span><b>${t.un}</b> not checked</span>` : ''}</div>`; };
+/** One person's old pages, grouped by the approved home (tab) each folds into, in the tab order. */
+function oldGroups(key) {
+  const rows = OLD.filter((r) => r.pkey === key);
+  const order = placed[key].groups.map((g) => g.title);
+  const groups = new Map();
+  for (const r of rows) { const g = r.group || 'Not placed'; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(r); }
+  const sorted = [...groups].sort((a, b) => (order.indexOf(a[0]) + 1 || 99) - (order.indexOf(b[0]) + 1 || 99));
+  return { rows, html: sorted.map(([g, rs]) => { const t = cnt(rs); return `<details class="grp" open><summary><h3>${esc(g)}</h3><span class="cnt">${rs.length} still old · ${t.no} need a drawing</span></summary><ul class="ol">${OL_HEAD}${rs.map(oldLi).join('')}</ul></details>`; }).join('') };
+}
+
 function personBoard(o) {
   const p = placed[o.key];
   const admin = o.key === 'admin';
-  const target = `${section('The one home', o.homeLine, o.frames)}
-${section('What lives where', `Every row of SITE.draft § ${AREA_OF[o.key]} is listed once, under the home it belongs to. The reason beside each row is the audit's own.`, `${tally(p)}${usedKeys(p)}${p.groups.map((g) => groupBlock(g, admin)).join('')}`)}
+  const og = oldGroups(o.key);
+  const restCount = p.counts.keep - new Set(og.rows.filter((r) => r.verdict === 'KEEP').map((r) => r.base)).size;
+  const target = `${section('Done: the home and its tabs', o.homeLine, o.frames)}
+${section(`Still old: ${og.rows.length} screens`, 'The main job. Each screen below still wears the old design (report Appendix C). The list says which approved home it folds into and how it opens, which house template and layout it moves onto, and whether an approved drawing already shows it.', `${talHtml(og.rows)}${og.html}`)}
+${section(`Forward-only: ${p.counts.fwd + p.counts.merge} addresses, each with its one target`, 'One hop each, never to the homepage by default. Grouped by the home they land on.', p.groups.map((g) => fwdBlock(g, admin)).join(''))}
+${section('Everything else in this area', '', `${tally(p)}<details class="rest"><summary>${restCount} kept addresses that are not on the old list: already on the new design, a pop-up twin, a token link or an internal route</summary>${usedKeys(p)}${p.groups.map(restBlock).join('')}</details>`)}
 ${redirectsFor(AREA_OF[o.key])}${o.extra || ''}`;
   const today = `${section('Today, by lane', o.todayLine, laneTable(AREA_OF[o.key]))}${o.todayExtra || ''}`;
   const notes = `<h3>What this board illustrates</h3>${ul(...o.illustrates)}${o.ruled ? `<h3>Already ruled (not a question)</h3><ul class="ruled">${o.ruled.map(([d, t]) => `<li><span>${d}</span><span>${t}</span></li>`).join('')}</ul>` : ''}<h3>How the rows were placed</h3>${ul(COMMON_NOTE, ...(o.placedNotes || []))}<h3>Not placed</h3>${ul(...(p.unplaced.length ? p.unplaced.map((r) => c(r.url)) : ['Every SITE.draft row of this area is placed.']), ...(o.notPlaced || []))}<h3>Questions for the owner (yes or no)</h3>${ul(...o.questions)}`;
@@ -155,21 +182,20 @@ ${redirectsFor(AREA_OF[o.key])}${o.extra || ''}`;
 }
 
 // ───────── the six people ─────────
+const doneShot = (f, t, o = {}) => shot(f, t, { ...o, done: true });
 const visitor = () => personBoard({
   key: 'visitor', name: 'Visitor', kind: 'Person 1 of 6',
-  lede: 'Someone who has not signed in. The front page and its top bar are already approved (20 Nov). § 8.1 proposes a different top bar; it is shown beside the approved one, marked as a proposal.',
+  lede: 'Someone who has not signed in. The front page and its top bar are done and approved (20 Nov) and stay as they are. The work is behind them: the public pages that are still old, and the addresses that only forward.',
   r0: ['66 kept public URLs. Approved 20 Nov: the front page v6, with ☰ menu · wordmark · one quiet "Sign in". Several doors still lead to the same thing: 12 old feature pages, 5 <code>/tour</code> pages, the try pages and the Tagalog copies (§ 2.1, 2.2).',
-    'One home for each demo. A ruling on § 8.1\'s top bar, which would change the approved one.',
+    'The old public pages moved onto the public template, and one home for each demo.',
     'This board only maps addresses: 21 forward and 2 merge, each in one hop.'],
-  homeLine: 'The approved front page, as drawn, then § 8.1\'s top bar as a proposal. Public signed-out pages are light only today (house standard K2.4).',
+  homeLine: 'Already designed and approved; shown small. This board changes nothing here. Public signed-out pages are light only today (house standard K2.4).',
   frames: strip(
-    shot('public-front', 'The front page', { note: 'Top bar: ☰ menu · SETNAYAN · one quiet "Sign in". Menu rows: Start your event — free · Plans · Features · For suppliers · For coordinators · Help.' }),
-    fr('pub', '§ 8.1 top bar', F.visHome(), { note: 'Features · Pricing · Suppliers · Articles · Help, plus Start. It would change the approved 20 Nov bar (Q-V1).' }),
-    fr('pub', '§ 8.1 menu on a phone', F.visMenu(), { note: 'The same five words and the one Start.' }),
+    doneShot('public-front', 'The front page', { note: 'Top bar: ☰ menu · SETNAYAN · one quiet "Sign in". Menu rows: Start your event — free · Plans · Features · For suppliers · For coordinators · Help.' }),
   ),
   todayLine: 'The 89 public rows of SITE.draft, by the lane the audit gave each.',
   todayExtra: section('What is doubled today', '', `<div class="notes">${ul('12 older feature pages repeat <code>/features/[slug]</code>, each with its own canonical, so search sees two pages per feature (§ 2.1).', 'Five <code>/tour</code> pages show an older demo; two of them show empty results (§ 2.2).', '<code>/sample</code> is dark behind its switch, so its doors lead nowhere today (§ 2.2).', 'Footer and article links named "Suppliers" point at the signed-in Discover; signed-out readers belong on <code>/suppliers</code> (§ 2.4).')}</div>`),
-  illustrates: ['<b>§ 8.1 Visitor</b>: one top bar, one Start, every demo opens from its feature. The top bar part differs from the approved 20 Nov bar; see Q-V1.', '<b>W3</b> (D-W3): every old URL forwards in one hop; the redirect-only table is shown as the audit judged it.', '<b>W8</b> (D-W8): features, supplier lists, help and pricing come from data; the Tagalog pages are the same data.', '<b>W11</b> and <b>W9</b>: the sign-in card and the event start are on the flows board, as approved.', '<b>D-F1, D-F2, D-F3, D-M1, D-M2</b>: the forwards and merges listed under Features and Home.'],
+  illustrates: ['<b>§ 8.1 Visitor</b>: the approved front page v6 stays; one door per feature, each demo opened from its feature.', '<b>W3</b> (D-W3): every old URL forwards in one hop; the redirect-only table is shown as the audit judged it.', '<b>W8</b> (D-W8): features, supplier lists, help and pricing come from data; the Tagalog pages are the same data.', '<b>W11</b> and <b>W9</b>: the sign-in card and the event start are on the flows board, as approved.', '<b>D-F1, D-F2, D-F3, D-M1, D-M2</b>: the forwards and merges listed under Features and Home.'],
   ruled: VIS_RULED,
   placedNotes: ['The groups below sort the public addresses by job (features, pricing, suppliers, articles, help). They do not claim a top-bar slot: the approved bar has none.', 'Seven rows that SITE.draft files under public belong to a supplier or a signed-in host. They are listed under "Links for other people" and named again on that person\'s board.'],
   notPlaced: ['The Tagalog pages are listed beside their English twins; W8 says they are drawn from the same data.', 'The approved front page says in its own notes that Pricing and Features were drawn but not approved with it, so no frame of them is shown.'],
@@ -183,12 +209,12 @@ const guest = () => personBoard({
   r0: ['41 kept URLs: Event Hub pages, Papic, pay, receipts and join links. Approved drawings: the guest Event Hub (1 Dec) and its way out and "Leave this event" (3 Dec).',
     'One look for every link with a token (W2). No approved drawing yet shows reply, seat, venue and E-Gifts opening on top of the Event Hub (W1).',
     'This board only maps addresses: which stay on <code>/[slug]</code>, which are token links, which forward. 3 addresses forward.'],
-  homeLine: 'The approved drawings, as drawn. The Event Hub wears the couple\'s theme, which is their data, so there is no dark frame.',
+  homeLine: 'Already designed and approved; shown small. This board changes nothing here. The Event Hub wears the couple\'s theme, so there is no dark frame.',
   frames: strip(
-    shot('guest-hub', 'The Event Hub, as a guest', { note: 'Cover, names and date first. No Account button for a guest.' }),
-    shot('guest-hub-exit', 'A way out', { note: '"‹ SETNAYAN" top-left, for signed-in members only.' }),
-    shot('guest-me-leave', 'Me', { note: 'Find your seat, Change my reply and "Leave this event" sit here.' }),
-    placeholder('Seat, venue and E-Gifts on top of the Event Hub', 'Reply is already a sheet on a phone (15 Oct). W1 proposes the same for seat, venue and E-Gifts; that needs its own drawing and the owner\'s yes (D-W1).', { w: 280, h: 606 }),
+    doneShot('guest-hub', 'The Event Hub, as a guest', { note: 'Cover, names and date first. No Account button for a guest.' }),
+    doneShot('guest-hub-exit', 'A way out', { note: '"‹ SETNAYAN" top-left, for signed-in members only.' }),
+    doneShot('guest-me-leave', 'Me', { note: 'Find your seat, Change my reply and "Leave this event" sit here.' }),
+    placeholder('Seat, venue and E-Gifts on top of the Event Hub', 'Reply is already a sheet on a phone (15 Oct). W1 asks the same for these three; not drawn.', { w: 140, h: 303 }),
   ),
   todayLine: 'The 44 guest rows of SITE.draft, by lane.',
   todayExtra: section('What is rough today', '', `<div class="notes">${ul('Dead ends with no way back: <code>/papic/guest</code>, <code>/papic/pool</code>, <code>/papic/decorate</code>, <code>/[slug]/seat</code>, <code>/[slug]/everyone</code>, <code>/[slug]/pabuya</code> (§ 2.10, E8).', 'One invalid-token state is drawn five ways (§ 2.10).', '<code>/[slug]/find-my-table</code> draws the same seat as <code>/[slug]/find-seat</code>.')}</div>`),
@@ -205,23 +231,23 @@ const host = () => personBoard({
   r0: ['99 kept screens under 140 addresses. Approved: the event dashboard (1 Dec), Today (3 Dec), Suppliers (3 Dec), My Home, People and Discover (2 Dec).',
     'Nothing to design here. About 21 addresses still reach the Event Hub Maker, six in two hops (§ 2.6).',
     'This board only maps addresses: 39 forward and 2 merge, one hop each; every kept address is listed under the approved tab it belongs to.'],
-  homeLine: 'The approved drawings, as drawn. Each caption names the drawing and the date the owner approved it.',
+  homeLine: 'Already designed, approved and easy to move around; shown small. This board changes nothing here.',
   frames: `${sub('The event: Today · Guests · Suppliers · Hub · Memories')}${strip(
-    shot('host-today-dark', 'Today', { note: 'Five facts, each a door: days to go · coming · to pay · next on the schedule · your plan. Then Needs you today.' }),
-    shot('host-today-pinned', 'Today, scrolled', { note: 'The band shrinks to the one pinned row.' }),
-    shot('host-guests-light', 'Guests', { note: '"Needs you" first. Seats on the top row for weddings.' }),
-    shot('host-guests-dark', 'Guests'),
-    shot('host-suppliers-light', 'Suppliers', { note: 'Find and My list. Chat stays on the top bar.' }),
-    shot('host-suppliers-dark', 'Suppliers'),
-    shot('host-hub-light', 'Hub', { note: 'The page edited in place: Look · Pages · Tools.' }),
-    shot('host-hub-tools', 'Hub › Tools', { note: 'Services, Prints and Studio open from here.' }),
-    shot('host-memories-light', 'Memories', { note: 'Unchanged. The Papic block on top.' }),
+    doneShot('host-today-dark', 'Today', { note: 'Five facts, each a door: days to go · coming · to pay · next on the schedule · your plan. Then Needs you today.' }),
+    doneShot('host-today-pinned', 'Today, scrolled', { note: 'The band shrinks to the one pinned row.' }),
+    doneShot('host-guests-light', 'Guests', { note: '"Needs you" first. Seats on the top row for weddings.' }),
+    doneShot('host-guests-dark', 'Guests'),
+    doneShot('host-suppliers-light', 'Suppliers', { note: 'Find and My list. Chat stays on the top bar.' }),
+    doneShot('host-suppliers-dark', 'Suppliers'),
+    doneShot('host-hub-light', 'Hub', { note: 'The page edited in place: Look · Pages · Tools.' }),
+    doneShot('host-hub-tools', 'Hub › Tools', { note: 'Services, Prints and Studio open from here.' }),
+    doneShot('host-memories-light', 'Memories', { note: 'Unchanged. The Papic block on top.' }),
   )}${sub('My Home: Home · People · Memories · Discover')}${strip(
-    shot('myhome-light', 'My Home', { note: 'A home of its own. The shop row sits first under the photo.' }),
-    shot('myhome-dark', 'My Home'),
-    shot('myhome-people', 'My Home › People', { note: 'One list, "Needs you" on top.' }),
-    shot('myhome-discover', 'My Home › Discover'),
-    shot('myhome-desktop', 'My Home, desktop', { wide: true, note: 'The rail\'s top level is the phone bar (sidebar rule, 2 Dec).' }),
+    doneShot('myhome-light', 'My Home', { note: 'A home of its own. The shop row sits first under the photo.' }),
+    doneShot('myhome-dark', 'My Home'),
+    doneShot('myhome-people', 'My Home › People', { note: 'One list, "Needs you" on top.' }),
+    doneShot('myhome-discover', 'My Home › Discover'),
+    doneShot('myhome-desktop', 'My Home, desktop', { wide: true, note: 'The rail\'s top level is the phone bar (sidebar rule, 2 Dec).' }),
   )}`,
   todayLine: 'The 140 host rows of SITE.draft, by lane.',
   todayExtra: section('What is doubled today', '', `<div class="notes">${ul('About 21 addresses reach the Maker; its own rows point at six stand-alone copies (§ 2.6).', 'Two "add a guest" forms, and two homes for one guest card (§ 2.6).', '<code>galleries</code> repeats Memories.', 'Three ways to create an event beside onboarding (W9).')}</div>`),
@@ -238,17 +264,17 @@ const supplier = () => personBoard({
   r0: ['78 kept screens under 105 addresses. Approved 1 Dec: Today · Clients · Service cards · Shop · Portfolio. 20 stub pages still forward, five through a second hop (§ 2.9).',
     'Nothing to design here. Live doors still point at stubs (five to <code>/vendor-dashboard/verify</code>, five to <code>/vendor-dashboard/clients</code>).',
     'This board only maps addresses: 27 forward, one hop each. No merge and no delete.'],
-  homeLine: 'The approved drawing, as drawn (its own shots). Supplier blue in light; dark keeps the glow on the top block.',
+  homeLine: 'Already designed and approved; shown small (the drawing\'s own shots). This board changes nothing here.',
   frames: strip(
-    shot('supplier-today-light', 'Today', { note: 'The to-do list. Checklist icon, no reply rows.' }),
-    shot('supplier-today-dark', 'Today'),
-    shot('supplier-clients', 'Clients', { note: 'The only tab with an unread count.' }),
-    shot('supplier-cards', 'Service cards', { note: 'The cards and one "Add a service card".' }),
-    shot('supplier-cards-gear', 'Service cards ⚙', { note: 'Bundles · Offers · Card forms · Payment plans · Categories · Trade requests · Tools.' }),
-    shot('supplier-shop', 'Shop', { note: 'The public page edited in place, plus six tools.' }),
-    shot('supplier-folio', 'Portfolio'),
-    shot('supplier-avatar', 'The photo', { note: 'Only Settings, My Home and Sign out.' }),
-    shot('supplier-desktop', 'Shop, desktop 1280', { wide: true }),
+    doneShot('supplier-today-light', 'Today', { note: 'The to-do list. Checklist icon, no reply rows.' }),
+    doneShot('supplier-today-dark', 'Today'),
+    doneShot('supplier-clients', 'Clients', { note: 'The only tab with an unread count.' }),
+    doneShot('supplier-cards', 'Service cards', { note: 'The cards and one "Add a service card".' }),
+    doneShot('supplier-cards-gear', 'Service cards ⚙', { note: 'Bundles · Offers · Card forms · Payment plans · Categories · Trade requests · Tools.' }),
+    doneShot('supplier-shop', 'Shop', { note: 'The public page edited in place, plus six tools.' }),
+    doneShot('supplier-folio', 'Portfolio'),
+    doneShot('supplier-avatar', 'The photo', { note: 'Only Settings, My Home and Sign out.' }),
+    doneShot('supplier-desktop', 'Shop, desktop 1280', { wide: true }),
   ),
   todayLine: 'The 105 supplier rows of SITE.draft, by lane.',
   todayExtra: section('What is rough today', '', `<div class="notes">${ul('Five two-hop chains through stub pages (§ 2.9).', 'An email\'s chat link lands on the Clients list, not the chat (flows board, W13).', 'Three editors of the shop\'s one public page: Shop, Your page and Your details (D-M8).', 'Sixteen pop-up twins and slot clearers are routes, not places; they are marked Inside.')}</div>`),
@@ -265,12 +291,12 @@ const admin = () => personBoard({
   r0: ['45 kept and 82 forwarding addresses. Approved: Focus opens on what needs you; Full has Work · Money · People · Catalogue · Insights; Setup sits under the photo. A second, older menu still drives search (§ 2.5).',
     'Nothing to design here. Fabric types and Makers have no door but the Studio rail.',
     'This board only maps addresses: 82 forward and 1 merges. Four in-page menus go (D-PD2).'],
-  homeLine: 'The approved drawings, as drawn.',
+  homeLine: 'Already designed and approved; shown small. This board changes nothing here.',
   frames: strip(
-    shot('admin-focus', 'Focus', { note: 'What needs you, with money and papers first. No bottom bar; the Focus | Full switch sits in the top bar.' }),
-    shot('admin-card', 'A card, opened from Focus', { note: 'One record at a time; back names Focus.' }),
-    shot('admin-work', 'Full · Work', { note: 'The five tabs. One Queue, picked by Kind ▾.' }),
-    shot('admin-money', 'Full · Money'),
+    doneShot('admin-focus', 'Focus', { note: 'What needs you, with money and papers first. No bottom bar; the Focus | Full switch sits in the top bar.' }),
+    doneShot('admin-card', 'A card, opened from Focus', { note: 'One record at a time; back names Focus.' }),
+    doneShot('admin-work', 'Full · Work', { note: 'The five tabs. One Queue, picked by Kind ▾.' }),
+    doneShot('admin-money', 'Full · Money'),
   ),
   todayLine: 'The 128 admin rows of SITE.draft, by lane.',
   todayExtra: section('What is doubled today', '', `<div class="notes">${ul('Two navigations: the live one (7 places, 18 pages, 102 views) and a legacy one (83 links) that drives search (§ 2.5).', 'Four in-page pickers repeat the menu: the Studio rail, the Ugat tab strip, the Payments pills and the People chips.', 'Three forward chains: <code>/admin/notifications</code>, <code>/admin/npc-readiness</code> and <code>settings?tab=notifications</code>.', 'Help appears twice under the avatar (<code>/admin/ask</code> and <code>/admin/help/guides</code>).')}</div>`),
@@ -285,10 +311,10 @@ const admin = () => personBoard({
 const xref = (rows) => `<ul class="ul">${rows.map(([u, kind, why]) => `<li>${c(u)}${k(kind)}<span class="why">${why}</span></li>`).join('')}</ul>`;
 const coordinator = () => {
   const target = `${section('A seat in the same event', 'A coordinator is a supplier (owner, 30 Nov). The seat follows the booked card, and the hosts\' access approval is the consent. No separate area.', strip(
-    shot('supplier-clients', 'The shop is the coordinator\'s home', { note: 'A coordinator is a supplier (owner, 30 Nov). The booked event is a row of Clients.' }),
-    shot('coord-seat-light', 'The hosts\' event, from a coordinator seat', { note: '"Coordinating" with the couple\'s names on top, and "Back to your shop". Payments and Memories are the hosts\' own.' }),
-    shot('coord-seat-dark', 'The hosts\' event, from a coordinator seat'),
-    shot('coord-payments', 'Payments due, view only', { note: '"Remind the hosts", once a day. Only the hosts log or pay.' }),
+    doneShot('supplier-clients', 'The shop is the coordinator\'s home', { note: 'A coordinator is a supplier (owner, 30 Nov). The booked event is a row of Clients.' }),
+    doneShot('coord-seat-light', 'The hosts\' event, from a coordinator seat', { note: '"Coordinating" with the couple\'s names on top, and "Back to your shop". Payments and Memories are the hosts\' own.' }),
+    doneShot('coord-seat-dark', 'The hosts\' event, from a coordinator seat'),
+    doneShot('coord-payments', 'Payments due, view only', { note: '"Remind the hosts", once a day. Only the hosts log or pay.' }),
     placeholder('The door from the client card', 'The "Their event" drawing of 21 Nov still awaits the owner\'s verdict.'),
     placeholder('Photographer', 'No drawing of a photographer\'s seat exists.'),
   ))}
@@ -353,7 +379,7 @@ const flows = () => {
       shot('start-date', '3 · When, or not decided yet', { note: '"Not decided yet" is an answer.' }),
       shot('start-done', '4 · The event exists', { note: 'Then "Go to my dashboard".' }),
       shot('signin-light', '5 · The account, at save', { note: 'Saving links by signing in (25 Oct).' }),
-      placeholder('W9\'s shorter path', 'Kind, when or "not yet", a name, then the event. It would shorten the approved steps and needs its own drawing (§ 8.4, Q-F3).', { w: 390, h: 640 }),
+      placeholder('W9\'s shorter path', 'Kind, when or "not yet", a name, then the event. Not drawn: it needs its own drawing and the owner\'s OK (§ 8.5).', { w: 390, h: 640 }),
     ), xref([
       ['/start', 'page', 'Public event-type picker before sign-up.'], ['/onboarding/[type]', 'step', 'The one wizard, steps as data.'], ['/onboarding/wedding', 'step', 'Wedding onboarding; fewer steps.'],
       ['/onboarding/simple', 'step', 'W9: forwards into <code>/onboarding/[type]</code>.'], ['/dashboard/create-event', 'rise', 'W9: forwards into <code>/onboarding/[type]</code>.'], ['/dashboard/[eventId]', 'home', 'Today: where the new event opens.'],
@@ -373,7 +399,7 @@ const flows = () => {
       shot('signin-dark', 'Sign in'),
       shot('signup-light', 'Create account', { note: '<code>/signup</code>.' }),
       shot('signup-you', 'How should we call you?', { note: '<code>/signup/you</code>, the one name card.' }),
-      placeholder('W11\'s one door', 'Type your email; we know if you are new. It would replace the two approved cards and needs its own drawing (Q-F4).', { w: 390, h: 640 }),
+      placeholder('W11\'s one door', 'Type your email; we know if you are new. Not drawn: it needs its own drawing and the owner\'s OK (§ 8.5).', { w: 390, h: 640 }),
     ), xref([
       ['/login', 'page', 'Sign in; handles both.'], ['/signup', 'page', 'W11: forwards to <code>/login</code>.'], ['/signup/you', 'step', 'The name card after sign-up.'], ['/forgot-password', 'page', 'Password reset request.'], ['/reset-password', 'page', 'Password reset.'], ['/signin, /sign-in', 'fwd', 'Already forward to <code>/login</code>.'],
     ])),
@@ -398,15 +424,34 @@ const flows = () => {
 <tr><td>Sign in</td><td><code>/login</code> and <code>/signup</code> are two doors</td><td><code>/login</code> handles both</td></tr>
 <tr><td>Receipt</td><td>3 receipt addresses, each its own look</td><td>One receipt template and one reader</td></tr>
 <tr><td>Email link</td><td>Typed paths; some land on a list</td><td>Every link built with <code>lib/routes.ts</code></td></tr></tbody></table></div>`);
-  const notes = `<h3>What this board illustrates</h3>${ul('<b>W2</b> (D-W2), <b>W9</b> (D-W9), <b>W10</b> (D-W10), <b>W11</b> (D-W11), <b>W12</b> (D-W12), <b>W13</b> (D-W13).', 'Where a flow is already approved, its approved frames are shown. Where a W line asks for something no drawing shows, a grey placeholder says so.', 'Only two frames are drawn here, both marked as proposals: the ended and the used token card.')}<h3>Already ruled (not a question)</h3><ul class="ruled">${FLOW_RULED.map(([d, t]) => `<li><span>${d}</span><span>${t}</span></li>`).join('')}</ul><h3>Not placed</h3>${ul('<code>/host/accept/[token]</code> and <code>/i/[slug]</code> are links with a token that W2 does not name. They are left off flow 1 until the owner says.', 'The supplier claim door was approved on 19 Nov as an artifact only; it is not saved under prototypes, so no frame of it is shown.', 'The approved sign-in card sits on a photo of a couple; it is shown as drawn.')}<h3>Questions for the owner (yes or no)</h3>${ul(...FLOW_Q)}`;
+  const notes = `<h3>What this board illustrates</h3>${ul('<b>W2</b> (D-W2), <b>W9</b> (D-W9), <b>W10</b> (D-W10), <b>W11</b> (D-W11), <b>W12</b> (D-W12), <b>W13</b> (D-W13).', 'Where a flow is already approved, its approved frames are shown. Where a W line asks for something no drawing shows, a grey placeholder says so.', 'Only two frames are drawn here, both marked as proposals: the ended and the used token card.', 'W9, W10 and W11 each need their own drawing and the owner\'s OK before any build (§ 8.5). They are grey placeholders here, not proposals.')}<h3>Already ruled (not a question)</h3><ul class="ruled">${FLOW_RULED.map(([d, t]) => `<li><span>${d}</span><span>${t}</span></li>`).join('')}</ul><h3>Not placed</h3>${ul('<code>/host/accept/[token]</code> and <code>/i/[slug]</code> are links with a token that W2 does not name. They are left off flow 1 until the owner says.', 'The supplier claim door was approved on 19 Nov as an artifact only; it is not saved under prototypes, so no frame of it is shown.', 'The approved sign-in card sits on a photo of a couple; it is shown as drawn.')}<h3>Questions for the owner (yes or no)</h3>${ul(...FLOW_Q)}`;
   return page({ file: 'flows.html', tabTitle: 'Cross-person flows', title: 'Flows across people', kind: 'Six flows', hub: true, lede: 'Six things more than one person does. Most are already designed and approved; each flow shows those drawings, then says what its W line would add.',
     r0: ['Approved already: the type picker and the onboarding steps (25 Oct, 10 Nov), Unichat v3 (20 Nov), the pay page (21 Nov), the sign-in card (24 Nov). In code each still has several builds: 4 chat threads, 3 wizards.', 'A card for a link that has ended; one receipt slip; group chat in the same thread.', 'W2, W9, W10, W11, W12, W13 mapped onto the approved drawings. No table, reader or guard is removed.'], target, today, notes });
+};
+
+
+// ───────── old pages: the main board ─────────
+const oldBoard = () => {
+  const t = cnt(OLD);
+  const inputs = ['all', ...PEOPLE5.map((x) => x[0])].map((key, i) => `<input class="swi" type="radio" name="pf" id="pf-${key}"${i ? '' : ' checked'}>`).join('');
+  const labels = `<div class="sw pfs" role="tablist"><label for="pf-all">All ${OLD.length}</label>${PEOPLE5.map(([key, n]) => `<label for="pf-${key}">${n} ${OLD.filter((r) => r.pkey === key).length}</label>`).join('')}</div>`;
+  const secs = PEOPLE5.map(([key, n]) => { const og = oldGroups(key); return `<section class="psec ps-${key}"><h2>${n}</h2>${talHtml(og.rows)}${og.html}</section>`; }).join('');
+  const target = `${talHtml(OLD)}
+<ul class="keys"><li><span class="dz yes">Drawn</span><span>An approved drawing already shows this very screen. A builder can move it with no new drawing.</span></li><li><span class="dz pat">Pattern</span><span>An approved drawing shows the pattern it must wear, but not this screen.</span></li><li><span class="dz no">Needs</span><span>Nothing approved shows it. It is left to draw.</span></li></ul>
+<p class="lede" style="margin-top:16px">Show one person:</p>${inputs}${labels}${secs}`;
+  const byLay = new Map();
+  for (const r of OLD) { const key = r.layout ? r.layout[0] : `No layout board: ${r.layoutOther}`; const m = byLay.get(key) || { n: 0, no: 0, file: r.layout ? r.layout[1] : '' }; m.n++; if (r.cover?.covered === 'no') m.no++; byLay.set(key, m); }
+  const today = `${section('By person', 'Counted from report Appendix C.', `<div class="tw"><table class="map"><thead><tr><th>Person</th><th>Still old</th><th>Drawn and approved</th><th>Pattern only</th><th>Need a drawing</th></tr></thead><tbody>${PEOPLE5.map(([key, n]) => { const rs = OLD.filter((r) => r.pkey === key); const x = cnt(rs); return `<tr><td>${n}</td><td class="num">${rs.length}</td><td class="num">${x.yes}</td><td class="num">${x.pattern}</td><td class="num">${x.no}</td></tr>`; }).join('')}<tr><td>All</td><td class="num">${OLD.length}</td><td class="num">${t.yes}</td><td class="num">${t.pattern}</td><td class="num">${t.no}</td></tr></tbody></table></div>`)}
+${section('By layout', 'The house layout each screen moves onto (PR #8811). A layout is drawn once; its screens copy it.', `<div class="tw"><table class="map"><thead><tr><th>Layout</th><th>Board in PR #8811</th><th>Screens</th><th>Need a drawing</th></tr></thead><tbody>${[...byLay].sort((a, b) => b[1].n - a[1].n).map(([n, m]) => `<tr><td>${esc(n)}</td><td class="mono">${m.file}</td><td class="num">${m.n}</td><td class="num">${m.no}</td></tr>`).join('')}</tbody></table></div>`)}`;
+  const notes = `<h3>What this board is</h3>${ul('Owner, 5 Dec: <i>"make sure to focus on the pages that are still old."</i> This is that list: every screen in report Appendix C, the 182 screens that still wear the old design.', 'The homes and their tabs are done and approved. Nothing here changes them. Each old screen folds into the home that already exists.')}<h3>Where each column comes from</h3>${ul('<b>Address</b> and <b>What it is</b>: Appendix C and the audit\'s own note in SITE.draft.', '<b>Folds into</b>: the tab of the approved home, and how the screen opens. The tab follows the approved drawing or the shipped menu; sheet or full tool is this set\'s proposal for W1, to confirm per row.', '<b>Template · layout</b>: <code>_src/house-layout-map.json</code>, copied from PR #8811. Where that map has no row for the address, the layout is Appendix C\'s.', '<b>Drawing</b>: a search of the specs corpus on 6 Dec (<code>_src/approved-coverage.json</code>). "Drawn" needs a frame of this very screen in a drawing the decision log says the owner approved; each entry names the file, the frame and the log line.')}<h3>Said plainly</h3>${ul('Seven names in Appendix C are examples or wildcards, not rows of SITE.draft. Each is matched to the row it stands for; <code>/admin/badges</code> has no row at all.', 'Appendix C lists <code>/join/crew/*</code> and <code>/join/crew/[token]</code> separately; they are one screen.', 'Many admin addresses on the list only forward: the old page\'s body is a view of a merged page. They are listed because that body is what still looks old.', 'The drawing search was done by helper sessions, strictly, but a person did not open every drawing. A "Drawn" should be checked against the named frame before a build starts.', 'Three admin screens (Music Maker, Patiktok, songs) are on the list but belong to retired products; D-R5 asks whether they are ever redrawn.')}`;
+  return page({ file: 'old-pages.html', tabTitle: 'Pages still old', title: 'Pages that are still old', kind: 'The main job', lede: 'The homes and their tabs are done. These are the screens behind them that still wear the old design, each with the home it folds into, the layout it moves onto, and whether its drawing already exists.',
+    r0: [`${OLD.length} screens still wear the old design (report Appendix C). Every one already has a home to fold into and a house layout to move onto.`, `${t.no} have no approved drawing of their own${t.pattern ? `; ${t.pattern} more have only a pattern` : ''}. That is what is left to draw.`, `${t.yes} can be moved today from an approved drawing. No home, tab or menu changes.`], target, today, notes });
 };
 
 // ───────── index: the whole site on one board ─────────
 const index = () => {
   const P = [
-    { key: 'visitor', name: 'Visitor', then: '<b>66</b> kept public URLs today', home: '/', tabs: 'Approved bar: ☰ menu · wordmark · Sign in. § 8.1 proposes five words and a Start (Q-V1).', top: 'Start: the type picker, no account', shot: 'public-front' },
+    { key: 'visitor', name: 'Visitor', then: '<b>66</b> kept public URLs today', home: '/', tabs: 'The approved front page v6: ☰ menu · wordmark · a quiet Sign in. It stays.', top: 'Start: the type picker, no account', shot: 'public-front' },
     { key: 'guest', name: 'Guest', then: '<b>41</b> kept URLs today', home: '/[slug]', tabs: 'One link. A guest never signs in.', top: 'Reply is a sheet. Seat, venue, E-Gifts: not drawn yet', shot: 'guest-hub' },
     { key: 'host', name: 'Host', then: '<b>99</b> kept screens today', home: '/dashboard/[eventId]', tabs: 'Today · Guests · Suppliers · Hub · Memories. My Home is a home of its own.', top: 'Chat on the top bar · services in Hub › Tools', shot: 'host-today-dark' },
     { key: 'supplier', name: 'Supplier', then: '<b>78</b> kept screens today', home: '/vendor-dashboard', tabs: 'Today · Clients · Service cards · Shop · Portfolio. No Menu.', top: 'Settings, My Home and Sign out on the photo', shot: 'supplier-today-light' },
@@ -419,7 +464,7 @@ const index = () => {
     const m = mini(o.shot, o.name);
     return `<article class="person"><header><h3>${o.name}</h3><a class="open" href="${o.key}.html" aria-label="Open the ${o.name} board">Open →</a></header><p class="then">${o.then}</p>
 <div>${m.html}</div>
-<dl class="facts"><dt>Drawing</dt><dd><span class="ok">Approved ${m.when}</span><br><code>${m.src}</code></dd><dt>Home</dt><dd>${o.home.startsWith('/') ? c(o.home) : o.home}</dd><dt>${o.key === 'guest' || o.key === 'coordinator' ? 'Design' : 'Tabs'}</dt><dd>${o.tabs}</dd><dt>On top</dt><dd>${o.top}</dd>${p ? `<dt>Rows mapped</dt><dd class="n">${p.counts.keep} kept · ${p.counts.fwd} forward · ${p.counts.merge} merge</dd>` : '<dt>Rows mapped</dt><dd>Cross-references only</dd>'}</dl></article>`;
+<dl class="facts"><dt>Home</dt><dd><span class="ok">Done · approved ${m.when}</span><br><code>${m.src}</code></dd><dt>Address</dt><dd>${o.home.startsWith('/') ? c(o.home) : o.home}</dd><dt>${o.key === 'guest' || o.key === 'coordinator' ? 'Design' : 'Tabs'}</dt><dd>${o.tabs}</dd><dt>On top</dt><dd>${o.top}</dd>${p ? `<dt>Still old</dt><dd class="n">${OLD.filter((r) => r.pkey === o.key).length} screens · ${cnt(OLD.filter((r) => r.pkey === o.key)).no} need a drawing</dd><dt>Forward-only</dt><dd class="n">${p.counts.fwd + p.counts.merge} addresses</dd>` : '<dt>Still old</dt><dd>None of its own</dd>'}</dl></article>`;
   };
   const sum = Object.values(placed).reduce((a, p) => ({ all: a.all + p.counts.all, keep: a.keep + p.counts.keep, fwd: a.fwd + p.counts.fwd, merge: a.merge + p.counts.merge }), { all: 0, keep: 0, fwd: 0, merge: 0 });
   const target = `<div class="ba"><div class="side was"><b>Today</b><div class="big">${sum.keep} kept URLs</div><span>places a person can land on, across five areas (§ 0)</span></div><div class="arr">→</div><div class="side"><b>Target <span class="est">estimate</span></b><div class="big">about 30 homes, plus sheets</div><span>Every other URL is a deep link that opens a sheet, or a forward (§ 8.3, to confirm per row).</span></div></div>
@@ -430,6 +475,7 @@ const index = () => {
 <div><div class="glyph g-link"><i></i></div><b>Deep link</b><span>The old URL stays. It opens the home with that sheet already up.</span></div>
 <div><div class="glyph g-fwd">301</div><b>Forward</b><span>A retired URL goes to its one new home in one hop. Never to the homepage by default.</span></div>
 </div>
+<a class="first" href="old-pages.html"><b>Start here: ${OLD.length} pages are still old →</b><span>${cnt(OLD).no} of them have no approved drawing yet. Every one is listed with the home it folds into.</span></a>
 ${section('Six people, one home each', 'Each picture is the approved drawing of that home, not a new design. The small grey line is today\'s count; under it, where the drawing lives and how many addresses map onto it.', `<div class="people">${P.map(person).join('')}</div>`)}
 ${section('What it adds up to', 'From § 8.3. The right column is the audit\'s estimate, to confirm per row.', `<div class="tw"><table class="map"><thead><tr><th></th><th>Today (kept)</th><th>After W1 to W14 <span class="est">estimate</span></th></tr></thead><tbody>
 <tr><td>Places a person can land</td><td>329 kept URLs</td><td>about 30 homes plus sheets; every other URL is a deep link or a forward</td></tr>
@@ -439,6 +485,7 @@ ${section('What it adds up to', 'From § 8.3. The right column is the audit\'s e
 <tr><td>Feature flags</td><td>48 modules</td><td>only real plan gates, in the plan files</td></tr>
 <tr><td>Screens to draw</td><td>about 26 drawings (§ 7)</td><td>the same 26: simpler, not more</td></tr></tbody></table></div>`)}
 ${section('The boards', '', `<div class="idx">
+<a href="old-pages.html"><b>Pages still old</b><i>old-pages.html</i><span>The main job: every old screen and what is left to draw</span></a>
 <a href="visitor.html"><b>Visitor</b><i>visitor.html</i><span>One top bar, one Start</span></a>
 <a href="guest.html"><b>Guest</b><i>guest.html</i><span>One link, everything on top</span></a>
 <a href="host.html"><b>Host</b><i>host.html</i><span>Five tabs and Account</span></a>
@@ -457,4 +504,4 @@ ${section('What the numbers mean', '', `<div class="notes">${ul('Of the 172 forw
     r0: ['506 addresses in five areas: 329 kept, 172 forward-only, 5 merge, 0 delete (§ 0). Every home already has an approved drawing in the specs corpus.', 'One map from every address to those homes, and one redirect list.', 'About 30 homes plus sheets (estimate). Every kept URL stays as a deep link; every retired URL forwards in one hop.'], target, today, notes });
 };
 
-export const boards = [index, visitor, guest, host, supplier, coordinator, admin, flows];
+export const boards = [index, oldBoard, visitor, guest, host, supplier, coordinator, admin, flows];

@@ -25,7 +25,7 @@
  * A rail row wants one short line; `description` is written for a search
  * result and is far too long. The obvious trick — take the first sentence —
  * was MEASURED against all seven and fails on `/setnayan-ai`, whose opener is
- * rhetorical: *"Every other wedding AI waits for you to ask."* That is a hook,
+ * rhetorical: *"A chatbot waits for you to ask."* That is a hook,
  * not a description, and a rail row saying it would tell a stranger nothing
  * about what the thing does.
  *
@@ -213,7 +213,7 @@ export const STUDIO_APPS: readonly StudioApp[] = [
     name: 'Setnayan AI',
     href: '/setnayan-ai',
     description:
-      'Every other wedding AI waits for you to ask. Setnayan AI watches the suppliers you’re eyeing and the ones you’ve booked — finding your best-fit Filipino suppliers, then flagging a payment due, a price that moved, or a date about to clash before it costs you. It doesn’t chat. It watches.',
+      'A chatbot waits for you to ask. Setnayan AI watches the suppliers you’re eyeing and the ones you’ve booked — finding your best-fit Filipino suppliers, then flagging a payment due, a price that moved, or a date about to clash before it costs you. It doesn’t chat. It watches.',
     addOnKey: 'setnayan-ai',
   },
   {

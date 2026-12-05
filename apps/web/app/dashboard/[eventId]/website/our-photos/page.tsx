@@ -1,5 +1,5 @@
-import { eventEntitlementClient } from '@/lib/event-entitlement-client.server';
-import { redirect } from 'next/navigation';
+import { eventEntitlementClient, viewerHostsThisEvent } from '@/lib/event-entitlement-client.server';
+import { notFound, redirect } from 'next/navigation';
 import { CheckCircle2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { getCurrentUser } from '@/lib/auth';
@@ -48,6 +48,8 @@ export default async function OurPhotosEditorPage({
   const search = await searchParams;
   const user = await getCurrentUser();
   if (!user) redirect('/login');
+  // 🚪 A non-host gets the layout's own answer, never a crash (`viewerHostsThisEvent`, lib/event-entitlement-client.server.ts).
+  if (!(await viewerHostsThisEvent(eventId))) notFound();
 
   const supabase = await createClient();
   const { data: event, error: eventReadError } = await supabase
@@ -75,7 +77,9 @@ export default async function OurPhotosEditorPage({
      asks for Pro ("Unlock Pro and Apply"), screening each new photo again.
      A couple with Pro saves live, as before. The entitlement read failing
      treats the couple as free — the safe side is the draft, never a live write. */
-  const proActive = await eventHubPartActive(await eventEntitlementClient(eventId), eventId, 'photos').catch(() => false);
+  const proActive = await eventEntitlementClient(eventId)
+    .then((ent) => eventHubPartActive(ent, eventId, 'photos'))
+    .catch(() => false);
   let draftedRefs: string[] | null = null;
   if (!proActive) {
     try {

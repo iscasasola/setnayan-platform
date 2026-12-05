@@ -11,7 +11,7 @@ import type { PapicCardPhase } from '@/lib/papic-home-card';
 
 import { ArrowRight, BookOpen, Camera, ChevronDown, Clapperboard, Gem, Music, Plus, QrCode, Radio, Sparkles, type LucideIcon } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
-import { dayPapicView, type DayPapicFace, type HomeNext, type HomeService, type HomeServiceKey, type PaidRow, type PapicRowDoors } from '@/lib/home-first-screen';
+import { aiStatus, dayPapicView, type DayPapicFace, type HomeNext, type HomeService, type HomeServiceKey, type PaidRow, type PapicRowDoors } from '@/lib/home-first-screen';
 import type { HomeCover } from '@/lib/home-cover';
 import type { HomeCoverWords } from '@/lib/home-cover-words';
 import { HomeCoverBand, type HomeSettingsLink } from './home-cover-band';
@@ -58,11 +58,16 @@ export type PapicCardInput = {
 };
 
 /** Where each service in the "Your services" row goes — `href:` literals, for the port-controls scan. */
-function serviceHref(key: HomeServiceKey, eventId: string): string {
+function serviceHref(key: HomeServiceKey, eventId: string, status: string): string {
   const doors: ReadonlyArray<{ key: HomeServiceKey; href: string }> = [
     // A viewer with no Papic card (the couple's card is on Today): Papic's photos, in Memories (the page is gone).
     { key: 'papic', href: `/dashboard/${eventId}/memories` },
-    { key: 'ai', href: routes.dashboard.eventServices(eventId, 'ai') },
+    // Setnayan AI with no paid row: ON (`aiStatus(true)`) opens its work, in Suppliers (DECISION_LOG 2026-10-29), not a
+    // sales page; "Try it", a comeback price or "—" opens Event services with the AI choice ready (L6, R2).
+    {
+      key: 'ai',
+      href: status === aiStatus(true) ? routes.dashboard.vendors.index(eventId) : routes.dashboard.eventServices(eventId, 'ai'),
+    },
     { key: 'nikah', href: `/dashboard/${eventId}/nikah` },
   ];
   return doors.find((d) => d.key === key)?.href ?? `/dashboard/${eventId}`;
@@ -441,7 +446,7 @@ export function YourServices({
             );
           }
           return (
-            <Link key={svc.key} href={serviceHref(svc.key, eventId)} data-home-service={svc.key} className="home-tile">
+            <Link key={svc.key} href={serviceHref(svc.key, eventId, svc.status)} data-home-service={svc.key} className="home-tile">
               <span className="home-t">
                 <Icon aria-hidden strokeWidth={1.9} />
                 <span className="truncate">{svc.name}</span>

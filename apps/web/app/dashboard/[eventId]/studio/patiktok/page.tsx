@@ -1,12 +1,12 @@
 import { redirectUnlessEventKeepsRetired } from '@/lib/retired-products.server';
 import { eventRowOnce } from '@/lib/event-row-once';
 import { getCurrentUser } from '@/lib/auth';
-import { eventEntitlementClient } from '@/lib/event-entitlement-client.server';
+import { eventEntitlementClient, viewerHostsThisEvent } from '@/lib/event-entitlement-client.server';
 import Link from 'next/link';
 import { studioHubHref } from '@/lib/studio-hub';
 import { LinkPickMenu } from '@/app/_components/link-pick-menu';
 import { logQueryError } from '@/lib/supabase/error-detect';
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import {
   AlertCircle,
   ArrowLeft,
@@ -136,6 +136,8 @@ export default async function PatiktokGallery({
   const supabase = await createClient();
   const user = await getCurrentUser();
   if (!user) redirect('/login');
+  // 🚪 A non-host gets the layout's own answer, never a crash (`viewerHostsThisEvent`, lib/event-entitlement-client.server.ts).
+  if (!(await viewerHostsThisEvent(eventId))) notFound();
   // 🪦 RETIRED (owner 2026-11-20) — an event that does not already have it goes to its dashboard.
   await redirectUnlessEventKeepsRetired(eventId, 'PATIKTOK_COMPILER');
 

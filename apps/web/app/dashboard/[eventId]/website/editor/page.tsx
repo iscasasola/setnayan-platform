@@ -5,8 +5,8 @@ import { venueTimezone } from '@/lib/event-clock.server';
 import { clockRowOf } from '@/lib/event-clock';
 import { mainBackgroundRowOffered } from '@/lib/main-background-offered';
 import { SCENE_ACCENTS_PREF_KEY, sceneAccentsFromPreferences } from '@/lib/art-kit-accents';
-import { eventEntitlementClient } from '@/lib/event-entitlement-client.server';
-import { redirect } from 'next/navigation';
+import { eventEntitlementClient, viewerHostsThisEvent } from '@/lib/event-entitlement-client.server';
+import { notFound, redirect } from 'next/navigation';
 import { after } from 'next/server';
 import { coupleMediaCapBytes, makerMediaMeterState } from '@/lib/maker-media-limits';
 import { eventCoupleMediaPlan, settleCoupleMediaBytes } from '@/lib/couple-media-allowance.server';
@@ -209,6 +209,8 @@ export default async function WebsiteEditorPage({
   } = await searchParams;
   const user = await getCurrentUser();
   if (!user) redirect('/login');
+  // 🚪 A non-host gets the layout's own answer, never a crash (`viewerHostsThisEvent`, lib/event-entitlement-client.server.ts).
+  if (!(await viewerHostsThisEvent(eventId))) notFound();
 
   const supabase = await createClient();
 
@@ -514,7 +516,9 @@ export default async function WebsiteEditorPage({
   // 🎟 The plan's allowance (owner 2026-11-18: Free 10 MB · Plus 500 MB · Pro 1 GB · Ultra 2 GB) — the same reader the
   // upload's reservation enforces with, shown as the viewer is SHOWN the plan ("view as a free couple" sees Free).
   const mediaPlan: EventMediaPlan = (await asViewed(true))
-    ? await eventCoupleMediaPlan(await eventEntitlementClient(eventId), eventId).catch((): EventMediaPlan => 'free')
+    ? await eventEntitlementClient(eventId)
+        .then((ent) => eventCoupleMediaPlan(ent, eventId))
+        .catch((): EventMediaPlan => 'free')
     : 'free';
   let mediaUsedBytes = countedMediaBytes;
   if (makerMediaMeterState(countedMediaBytes, coupleMediaCapBytes(mediaPlan)).isNear) {

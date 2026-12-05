@@ -7,10 +7,10 @@
 # migrations in [ledger] below and asserts the result matches [columns]
 # AND that the same columns are NOT NULL on both sides ([notnull]).
 #
-# ledger: 2068
+# ledger: 2069
 # tables: 567
-# columns: 6844
-# notnull: 4115
+# columns: 6853
+# notnull: 4120
 [ledger]
 20260512000000
 20260513000000
@@ -2079,6 +2079,7 @@
 20271376771995
 20271377385347
 20271377622517
+20271377659809
 20271378359155
 [columns]
 account_deletion_requests.admin_note
@@ -3311,6 +3312,7 @@ event_floor_booths.id
 event_floor_booths.label
 event_floor_booths.length_m
 event_floor_booths.offerings
+event_floor_booths.shape
 event_floor_booths.sort_order
 event_floor_booths.updated_at
 event_floor_booths.width_m
@@ -3331,9 +3333,13 @@ event_floor_plan.cocktail_x
 event_floor_plan.cocktail_y
 event_floor_plan.dance_enabled
 event_floor_plan.dance_h
+event_floor_plan.dance_height_m
+event_floor_plan.dance_raised
+event_floor_plan.dance_shape
 event_floor_plan.dance_w
 event_floor_plan.dance_x
 event_floor_plan.dance_y
+event_floor_plan.doors
 event_floor_plan.entrance_depth_m
 event_floor_plan.entrance_enabled
 event_floor_plan.entrance_kind
@@ -3344,6 +3350,7 @@ event_floor_plan.event_id
 event_floor_plan.ghost_booths_dismissed
 event_floor_plan.ghost_booths_enabled
 event_floor_plan.guest_seat_view
+event_floor_plan.hall_sections
 event_floor_plan.priority_order
 event_floor_plan.published_at
 event_floor_plan.role_seating
@@ -3361,6 +3368,9 @@ event_floor_plan.stage_h
 event_floor_plan.stage_w
 event_floor_plan.stage_x
 event_floor_plan.stage_y
+event_floor_plan.standing_tables
+event_floor_plan.trusses
+event_floor_plan.tunnels
 event_floor_plan.updated_at
 event_floor_plan.venue_length_m
 event_floor_plan.venue_photo_visibility
@@ -9685,6 +9695,7 @@ event_floor_booths.created_at
 event_floor_booths.event_id
 event_floor_booths.id
 event_floor_booths.label
+event_floor_booths.shape
 event_floor_booths.sort_order
 event_floor_booths.updated_at
 event_floor_booths.x_pos
@@ -9701,6 +9712,8 @@ event_floor_plan.cocktail_x
 event_floor_plan.cocktail_y
 event_floor_plan.dance_enabled
 event_floor_plan.dance_h
+event_floor_plan.dance_raised
+event_floor_plan.dance_shape
 event_floor_plan.dance_w
 event_floor_plan.dance_x
 event_floor_plan.dance_y
@@ -9724,6 +9737,8 @@ event_floor_plan.stage_h
 event_floor_plan.stage_w
 event_floor_plan.stage_x
 event_floor_plan.stage_y
+event_floor_plan.standing_tables
+event_floor_plan.trusses
 event_floor_plan.updated_at
 event_floor_plan.venue_photo_visibility
 event_floor_plan.vip_plus_ones

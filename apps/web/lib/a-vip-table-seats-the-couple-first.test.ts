@@ -36,7 +36,7 @@ const guest = (id: string, role = 'guest'): AutoSeatGuest => ({
 });
 
 const couple = [guest('bride', 'bride'), guest('groom', 'groom')];
-const vipBanquet = table('vip', 2, { table_type: 'long_banquet', capacity: 6, table_kind: 'vip', is_vip: true });
+const vipBanquet = table('vip', 2, { table_type: 'long_banquet_6', capacity: 6, table_kind: 'vip', is_vip: true });
 
 test('the walk: Bride and Groom unseated, a VIP banquet added → they sit there, side by side', () => {
   const tables = [table('t1', 1), vipBanquet];

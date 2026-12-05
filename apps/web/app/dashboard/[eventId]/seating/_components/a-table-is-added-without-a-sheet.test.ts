@@ -94,5 +94,5 @@ test('6 · PICK 5 — "Add a guest" stays open: a tap never closes it, and each 
   assert.match(add, /occ\.findIndex\(\(g, i\) => g === null && !gone\.has\(i\)\)/, 'the second name has no seat to take');
   // the premise: the shared dropdown stays open exactly when it is a multi pick
   const menu = stripComments(readFileSync(join(process.cwd(), 'app', 'dashboard', '[eventId]', 'website', 'editor', '_components', 'pick-menu.tsx'), 'utf8'));
-  assert.match(menu, /if \(!picked\) setOpen\(false\);/, 'PickMenu’s close rule changed — re-read this test');
+  assert.match(menu, /if \(!picked && !o\.keepsOpen\) setOpen\(false\);/, 'PickMenu’s close rule changed — re-read this test');
 });

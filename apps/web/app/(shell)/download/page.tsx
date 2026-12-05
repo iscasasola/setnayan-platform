@@ -24,16 +24,23 @@ import { iosAppStoreUrl } from '@/lib/where-setnayan-runs';
 // 2026-11-12 — moved into app/(shell)/ (owner: "these are on old shells");
 // the shell layout sets force-dynamic for the group, so no ISR directive here.
 
+// 🍎 The page people reach by searching "Setnayan app download" names the iPhone app once it is listed
+// (iosAppStoreUrl() — live since 2026-12-01); without it the title only ever spoke to a computer.
+const HAS_IPHONE_APP = Boolean(iosAppStoreUrl());
+const DOWNLOAD_TITLE = HAS_IPHONE_APP ? 'Download Setnayan for iPhone, Mac or Windows' : 'Download Setnayan for Mac or Windows';
+
 export const metadata = {
-  title: 'Download Setnayan for Mac or Windows',
-  description:
-    'The Setnayan desktop app for Mac or Windows streams your event with Live Watch. Planning needs no install — it works in your browser.',
+  title: DOWNLOAD_TITLE,
+  description: HAS_IPHONE_APP
+    ? 'Get the Setnayan iPhone app on the App Store, or the desktop app for Mac or Windows that streams your event with Live Watch. Planning also works in your browser.'
+    : 'The Setnayan desktop app for Mac or Windows streams your event with Live Watch. Planning needs no install — it works in your browser.',
   alternates: { canonical: '/download' },
   openGraph: {
     images: BRAND_OG_IMAGES,
-    title: 'Download Setnayan for Mac or Windows',
-    description:
-      'The Setnayan desktop app streams your event with Live Watch. Planning needs no install.',
+    title: DOWNLOAD_TITLE,
+    description: HAS_IPHONE_APP
+      ? 'The Setnayan iPhone app, and the desktop app that streams your event with Live Watch.'
+      : 'The Setnayan desktop app streams your event with Live Watch. Planning needs no install.',
     url: '/download',
   },
 };

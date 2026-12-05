@@ -11,3 +11,7 @@ Live crawl of all 485 sitemap URLs (2026-12-05). Help, feature and supplier page
 Guards: `lib/html-limited-bots.test.ts`, `lib/articles-share-their-own-card.test.ts`.
 
 SPEC IMPACT: None.
+
+**Addendum — where Setnayan is based.** The site-wide Organization JSON-LD now says `addressLocality: Quezon City`, `addressRegion: Metro Manila` (was country only). City only, no street, by owner ruling 2026-12-05.
+
+SPEC IMPACT (addendum): DECISION_LOG.md row 2026-12-05 "PUBLIC ADDRESS IS CITY ONLY: QUEZON CITY".

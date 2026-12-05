@@ -415,7 +415,7 @@ const readsAsText = (line: string): boolean => {
  * rewritten.
  */
 const ALLOWED_DOOR_LINES: ReadonlyArray<{ file: string; snippet: string }> = [
-  { file: 'forgot-password/page.tsx', snippet: 'One account for couples planning their' },
+  // 'One account for couples planning their' left 2026-12-05: owner, on the Sign in line Google shows, "Yes, change it" → "hosts planning any event".
   // Moved with the team door into `TeamInviteDoor` (personal invite, 2026-10-23) — the same shipped perk.
   { file: 'vendor/claim/[token]/_components/claim-parts.tsx', snippet: 'Chat with couples in-app' },
   // ⚖ NOT COPY: `event_members.member_type` compared against its enum value in

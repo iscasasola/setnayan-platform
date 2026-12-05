@@ -9,7 +9,7 @@ import { OurStoryPivotLine } from '@/app/our-story/_pivot-line';
  * Owner 2026-06-14 ("I want to share this idea with the world … embrace this
  * new concept of memories"). The umbrella idea over Papic / Panood / Kwento /
  * Editorial: memory-keeping evolved — paper albums → digital albums → LIVING
- * memories. A wedding was never meant to be frozen; technology can finally hold
+ * memories. An event was never meant to be frozen; technology can finally hold
  * what it actually was, so Setnayan keeps it alive.
  *
  * Two exports:
@@ -145,7 +145,7 @@ export function OurStoryManifesto({ clips = [] }: { clips?: string[] }) {
                 className="m-serif italic mx-auto"
                 style={{ color: '#FBFBFA', fontSize: 'clamp(1.65rem, 4.4vw, 2.7rem)', lineHeight: 1.1 }}
               >
-                Your wedding was{' '}
+                Your event was{' '}
                 <span style={{ color: 'var(--m-orange-3)' }}>never still.</span>
               </h2>
               <p
@@ -223,16 +223,17 @@ export function OurStoryManifesto({ clips = [] }: { clips?: string[] }) {
               className="m-serif italic"
               style={{ fontSize: 'clamp(1.5rem, 4.2vw, 2.4rem)', lineHeight: 1.3, color: 'var(--m-ink)' }}
             >
-              But a wedding was never a still photo.
+              But an event was never a still photo.
             </p>
           </Reveal>
 
           <Reveal delay={80}>
             <p className="mt-8 text-[var(--m-slate)]" style={{ fontSize: 'clamp(1.05rem, 2.6vw, 1.2rem)', lineHeight: 1.7 }}>
-              It was your lola laughing in the third row. The friend who cried during your vows. The
-              cousin overseas who stayed up until 3&nbsp;a.m. just to watch you say{' '}
+              It was your lola laughing in the third row. The tita who cried during the speeches. The
+              cousin overseas who stayed up until 3&nbsp;a.m. just to watch you walk in, blow out the
+              candles, or say{' '}
               <span className="m-serif italic text-[var(--m-ink)]">“I do.”</span> The joke you missed —
-              because you were busy getting married. The story your guests are{' '}
+              because you were the one everyone came for. The story your guests are{' '}
               <span className="m-serif italic text-[var(--m-ink)]">still</span> telling each other, one
               you’ve never even heard.
             </p>
@@ -344,8 +345,8 @@ export function OurStoryManifesto({ clips = [] }: { clips?: string[] }) {
                 We call it Memories — the moments you keep.
               </p>
               <div className="mt-9">
-                <Link href="/onboarding/wedding" className="m-btn m-btn-primary m-btn-lg">
-                  Start your wedding <span style={{ color: 'var(--m-orange-3)' }}>· free</span>
+                <Link href="/start" className="m-btn m-btn-primary m-btn-lg">
+                  Start your event <span style={{ color: 'var(--m-orange-3)' }}>· free</span>
                 </Link>
               </div>
             </Reveal>
@@ -377,13 +378,13 @@ export function OurStoryTeaser() {
             className="m-serif italic mx-auto mt-5"
             style={{ color: '#FBFBFA', fontSize: 'clamp(2rem, 5.6vw, 3.4rem)', lineHeight: 1.08, maxWidth: 680 }}
           >
-            Your wedding was <span style={{ color: 'var(--m-orange-3)' }}>never still.</span>
+            Your event was <span style={{ color: 'var(--m-orange-3)' }}>never still.</span>
           </h2>
           <p
             className="mx-auto mt-5"
             style={{ color: 'rgba(251,251,250,.64)', fontSize: 'clamp(1rem, 2.5vw, 1.15rem)', lineHeight: 1.6, maxWidth: 520 }}
           >
-            We used to keep weddings in albums. Setnayan keeps them alive — the moments you missed, the
+            We used to keep our events in albums. Setnayan keeps them alive — the moments you missed, the
             people who couldn’t come, the stories your guests tell.
           </p>
 

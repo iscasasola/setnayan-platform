@@ -139,7 +139,7 @@ export const SUPPLIER_1_TOPICS: HelpTopic[] = [
         // lib/vendor-verification.ts `DOC_SLOTS`, `REQUIRED_DOC_SLOT_KEYS`
         slug: 'supplier-which-documents',
         title: 'Suppliers: which documents are required, and which are optional?',
-        // Three since the owner's 2026-11-14 ruling (bank proof removed) — the answer said four until 2026-11-18.
+        // Four since the owner's 2 Dec 2026 ruling (REQUIRED_DOC_SLOT_KEYS adds 'government_id'); bank proof was removed 2026-11-14.
         body: 'Four are required: your DTI or SEC registration, your BIR Form 2303, this year’s Mayor’s or Business Permit, and the owner’s National ID, Driver’s License or Passport. Your social media links help but are optional. Send papers as a PDF, JPG or PNG.',
       },
       {
@@ -158,7 +158,7 @@ export const SUPPLIER_1_TOPICS: HelpTopic[] = [
         // verify-section.tsx + lib/verify-queue.ts (owner 2 Dec 2026): the ticket, the place in line, the window.
         slug: 'supplier-review-and-call',
         title: 'Suppliers: how long does verification take?',
-        body: 'When you submit your papers you get a ticket number and see how many shops are ahead of you. Setnayan checks submissions in the order they came in, one at a time — it takes 1 hour to 1 week. If your papers come back and you send them again, your place in line starts over. Verification is free.',
+        body: 'It takes 1 hour to 1 week, and verification is free. When you submit your papers you get a ticket number and see how many shops are ahead of you. Setnayan checks submissions in the order they came in, one at a time.\nWhat if my papers come back? Fix what the reason says and send them again — your place in line then starts over.',
       },
       {
         // lib/vendor-verification.ts `VERIFICATION_STATE_LABEL`, "Needs attention"
@@ -294,10 +294,11 @@ export const SUPPLIER_1_TOPICS: HelpTopic[] = [
         appBody: HELP_NOT_IN_THE_APP,
       },
       {
-        // subscription/_components/plan-sheet.tsx `Upgrade to ${p.name}`, "Pay every", `if (!verified)`; plan-screen.tsx "How to pay", "Send your payment"; lib/plan-sheet.ts `payToday`
+        // subscription/_components/plan-sheet.tsx `Upgrade to ${p.name}`, `if (!verified)`, `type Cycle = 'monthly'` (2026-12-05: the old
+        // "pick … how often to pay" was false — the year switch is gone, every supplier plan is monthly); plan-screen.tsx "How to pay", "Send your payment"; lib/plan-sheet.ts `payToday`
         slug: 'supplier-upgrade-plan',
         title: 'Suppliers: how do I move to a paid plan?',
-        body: 'Get verified first — paid plans open once you are. Then open Plan (Shop ⚙ › Plan and billing), pick the plan and how often to pay, and follow How to pay: send the payment with the reference in your transfer note. The plan starts once our team confirms the payment, within 24 hours. Moving up starts today, less what is left of the plan you are on.',
+        body: 'Get verified first — paid plans open once you are. Then open Plan (Shop ⚙ › Plan and billing), pick the plan — every plan is paid monthly — and follow How to pay: send the payment with the reference in your transfer note. The plan starts once our team confirms the payment, within 24 hours. Moving up starts today, less what is left of the plan you are on.',
         appBody: HELP_NOT_IN_THE_APP,
       },
       {

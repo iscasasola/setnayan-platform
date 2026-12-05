@@ -127,7 +127,7 @@ export const USER_3_TOPICS: HelpTopic[] = [
         // lib/event-ultra.ts ultraUpgradeLine; front-door-landing-data.ts PLUS_MORE
         slug: 'upgrade-your-event-plan',
         title: 'Can I move from Event Plus or Event Pro to a bigger plan?',
-        body: 'Yes, and you pay only the difference: what you paid for Event Plus counts toward Event Pro, and moving from Event Plus or Event Pro to Event Ultra counts what you already paid.',
+        body: 'Yes, and you pay only the difference: what you paid for Event Plus counts toward Event Pro, and moving from Event Plus or Event Pro to Event Ultra counts what you already paid. Each plan’s price is on setnayan.com/pricing.',
         appBody: HELP_NOT_IN_THE_APP,
       },
     ],

@@ -142,10 +142,13 @@ export const TOPICS_EXISTING: HelpTopic[] = [
       },
       // 🪦 'what-is-pakanta' (Music Maker) left 2026-11-20 — retired (lib/retired-products.ts).
       {
+        // Fixed 2026-12-05: "optional face-matching … auto-sorts photos" was false — face matching is not running in
+        // production (NEXT_PUBLIC_FACE_MODEL_URL, lib/face-embed.ts); tagging is the camera's "Tag who’s in it"
+        // (app/papic/guest/_components/tag-scanner-overlay.tsx).
         slug: 'what-is-papic',
         title: 'What is Papic?',
         appBody: HELP_NOT_IN_THE_APP,
-        body: `Candid photo (and short-video) capture for your event. A few friends you pick — your photo crew — shoot freely from their phones, and you can also let every guest snap photos too. Everyone opens a simple camera from a QR link (no app to install); every shot lands in your private Memories in real time and is matched to the right guests, so each person gets the photos they're in — and untagged photos still land (Papic never drops one). Clips run up to 10 seconds, and optional face-matching (only with each guest's consent) auto-sorts photos to the people in them. Your Memories stay online — keep the originals by downloading them or syncing to your own Google Drive. Cameras are free and unlimited; every photo uses credits. ${PAPIC_BOOKING_GIFT_LINE} Credits are priced on setnayan.com/pricing.`,
+        body: `Candid photo (and short-video) capture for your event. A few friends you pick — your photo crew — shoot freely from their phones, and you can also let every guest snap photos too. Everyone opens a simple camera from a QR link (no app to install); every shot lands in your private Memories in real time, and whoever is shooting can tag the guests in it, so each person tagged gets the photos they're in — and untagged photos still land (Papic never drops one). Clips run up to 10 seconds. Your Memories stay online — keep the originals by downloading them or syncing to your own Google Drive. Cameras are free and unlimited; every photo uses credits. ${PAPIC_BOOKING_GIFT_LINE} Credits are priced on setnayan.com/pricing.`,
       },
       {
         slug: 'what-is-panood',
@@ -208,10 +211,12 @@ export const TOPICS_EXISTING: HelpTopic[] = [
         body: 'Setnayan’s marketplace lists Filipino suppliers whose business papers were each checked by a Setnayan admin, and it shows their real business name. Browsing is free and open to anyone. You pay suppliers directly, and nothing you pay them comes back to Setnayan. Save two suppliers to compare them side by side — location, rating, services and distance from your venue — then message them from Setnayan, where a supplier sees your event’s name and date, never your email.',
       },
       {
+        // Fixed 2026-12-05: the selfie line promised photos "find" a guest — face matching is not running in production
+        // (NEXT_PUBLIC_FACE_MODEL_URL). Tagging: tag-scanner-overlay.tsx; the guest's gallery: photos-of-you-gallery.tsx.
         slug: 'share-wedding-photos-with-guests-automatically',
         title: 'How do I share wedding photos with guests automatically?',
         appBody: HELP_NOT_IN_THE_APP,
-        body: `With Papic, every guest’s phone becomes part of one photo-and-video crew — no app and no account, just a code and a browser. Photos gather into your Memories as they are taken, and a guest who adds a selfie once has the photos they appear in find them; anyone who skips it is never matched, and face data is deleted automatically three months after the event. If the venue has no signal, photos wait on the phone and send when it returns. Cameras are free and unlimited; every photo uses credits. ${PAPIC_BOOKING_GIFT_LINE} You always receive every photo, kept for life.`,
+        body: `With Papic, every guest’s phone becomes part of one photo-and-video crew — no app and no account, just a code and a browser. Photos gather into your Memories as they are taken, and whoever is shooting can tap Tag who’s in it and hold a guest’s invitation QR in frame — that photo then waits for the guest under Memories of you. If the venue has no signal, photos wait on the phone and send when it returns. Cameras are free and unlimited; every photo uses credits. ${PAPIC_BOOKING_GIFT_LINE} You always receive every photo, kept for life.`,
       },
       {
         slug: 'free-alternative-to-wedding-website-builders',
@@ -222,7 +227,10 @@ export const TOPICS_EXISTING: HelpTopic[] = [
       {
         slug: 'plan-a-debut-christening-or-other-event',
         title: 'Can I use Setnayan for a debut, christening or other event?',
-        body: 'Yes. The same free planning tools run every event type Setnayan offers — weddings, debuts, christenings, birthdays, graduations, anniversaries, reunions, corporate events, gala nights, wakes and more. And for the people you gather with again and again, a group gives your barkada, clan or parish its own space: short stories that disappear after 24 hours, one group chat, and the events you plan together.',
+        // Restructured 2026-12-05: the per-type follow-ups read from lib/checklist-event-type-defs.ts (DEBUT_TEMPLATE
+        // debut_court · CHRISTENING_TEMPLATE christ_parish / christ_godparents / christ_seminar) and
+        // lib/schedule-run-of-show.ts (DEBUT · CHRISTENING beats, seeded on the schedule's first open, free).
+        body: 'Yes. The same free planning tools — guest list, RSVP, seat plan, budget and schedule — run every event type Setnayan offers: weddings, debuts, christenings, birthdays, graduations, anniversaries, reunions, corporate events, gala nights, wakes and more.\nWhat changes for a debut? Your checklist starts with debut tasks, such as picking your 18 roses, 18 candles and 18 treasures, and your schedule opens with a program you can edit: the grand entrance, the 18 Roses, the 18 Candles and the 18 Treasures.\nWhat changes for a christening? Your checklist starts with the parish — booking the baptism date, confirming the ninong and ninang, the pre-baptism seminar — and your schedule opens with a program that begins at the church.\nFor the people you gather with again and again, a group gives your barkada, clan or parish its own space: short stories that disappear after 24 hours, one group chat, and the events you plan together.',
       },
       // ─── THE WORRIES AN ANSWER ENGINE RAISES (2026-09-28) ────────────────
       // Asked of ChatGPT/Gemini, "Setnayan's weaknesses" came back as four
@@ -270,17 +278,17 @@ export const TOPICS_EXISTING: HelpTopic[] = [
     articles: [
       {
         slug: 'sign-up-as-couple',
-        title: 'Sign up as a couple',
+        title: 'How do I sign up as a couple?',
         body: 'Tap Create account on setnayan.com and sign up with Google, with Apple, or with your email and a password of at least 8 characters. A sign-up from there is a couple\'s account.',
       },
       {
         slug: 'sign-up-as-supplier',
-        title: 'Sign up as a supplier',
+        title: 'How do I sign up as a supplier?',
         body: 'Start from the For suppliers page (setnayan.com/for-suppliers) and open your shop from there. Then fill in your business name, services, and contact email in your supplier dashboard. One account can do both: with a shop, you can still plan your own events from Events. Couples find you by searching Setnayan and message you here — your email and phone are not shown on your public page.',
       },
       {
         slug: 'create-an-event',
-        title: 'Create your event',
+        title: 'How do I create an event?',
         body: 'From your dashboard, start a new event. Pick the event type, enter a display name (this is what guests and suppliers see), and the date. You can change all of it later.',
       },
       {
@@ -320,7 +328,7 @@ export const TOPICS_EXISTING: HelpTopic[] = [
       },
       {
         slug: 'event-id-vs-slug',
-        title: 'Event ID vs slug',
+        title: 'What is the difference between my event ID and my slug?',
         body: 'Every event has a Setnayan ID like S89E-AB12CD3456 (used internally) and a public slug like maria-and-juan (used in your invitation URL). You can change the slug later; old slugs auto-redirect for ' + slugForwardingLabel() + ', so links and QR codes already printed keep working.',
       },
     ],
@@ -337,7 +345,7 @@ export const TOPICS_EXISTING: HelpTopic[] = [
         // "story with many suppliers", "Supplier Ultra scenes") — the story's own ⓘ says the short version.
         slug: 'story-suppliers',
         title: 'How are our suppliers shown in our event story?',
-        body: 'After the day, your story lists everyone who made it in “The people who made it”. Suppliers booked on Setnayan come first, ordered by their plan — Ultra, then Pro, Plus, Verified and Free — and a supplier you added yourself is named, with no link. The story shows the first eight; “See all” opens the full list, grouped by plan, with a search box when there are more than 20. Every booked supplier can be tapped: suppliers on a paid plan open a card with their cover, rating, best work and a Book button, the rest open their shop. Each supplier on a paid plan that shares its album from your event also gets its own scene in your story.',
+        body: 'After the day, your story lists everyone who made it in “The people who made it”.\nIn what order? Suppliers booked on Setnayan come first, ordered by their plan — Ultra, then Pro, Plus, Verified and Free — and a supplier you added yourself is named, with no link. The story shows the first eight; “See all” opens the full list, grouped by plan, with a search box when there are more than 20.\nWhat happens when someone taps a supplier? Every booked supplier can be tapped: suppliers on a paid plan open a card with their cover, rating, best work and a Book button, the rest open their shop. Each supplier on a paid plan that shares its album from your event also gets its own scene in your story.',
       },
       {
         slug: 'share-album-to-story',
@@ -388,11 +396,11 @@ export const TOPICS_EXISTING: HelpTopic[] = [
         // unverified shop is messaged and booked on its own page); lib/findable-shop.ts (search lists verified only).
         slug: 'freelancer-without-dti',
         title: 'I am a freelancer without DTI registration. Can I join Setnayan?',
-        body: 'Yes. Opening a shop is free and needs no papers. Couples who open your shop through your own link or QR can message you and book you there. To show in search and Discover, your shop must be verified, and that needs four: your DTI or SEC registration, BIR Form 2303, Mayor’s or Business Permit, and the owner’s ID. A solo supplier — a photographer, a make-up artist, a calligrapher — registers a business name with the DTI online, usually within minutes — see How to get your DTI or SEC registration.',
+        body: 'Yes. Opening a shop is free and needs no papers. Couples who open your shop through your own link or QR can message you and book you there. To show in search and Discover, your shop must be verified, and that needs four: your DTI or SEC registration, BIR Form 2303, Mayor’s or Business Permit, and the owner’s ID. A solo supplier — a photographer, a make-up artist, a calligrapher — registers a business name with the DTI online, usually within minutes — see How do I get my DTI or SEC registration?',
       },
       {
         slug: 'how-to-get-dti-sec-registration',
-        title: 'How to get your DTI or SEC registration',
+        title: 'How do I get my DTI or SEC registration?',
         body:
           'This is proof your business is legally registered. Which one you need depends on how your business is set up.\n\n' +
           'If you are a SOLE PROPRIETOR (just you, under a business name), register a Business Name with the DTI. It is done fully online and usually approved within minutes.\n' +
@@ -405,7 +413,7 @@ export const TOPICS_EXISTING: HelpTopic[] = [
       },
       {
         slug: 'how-to-get-bir-2303',
-        title: 'How to get your BIR Form 2303',
+        title: 'How do I get my BIR Form 2303?',
         body:
           'BIR Form 2303 is your Certificate of Registration with the Bureau of Internal Revenue. It confirms you are registered to issue receipts and pay taxes. You get it AFTER your DTI or SEC registration.\n\n' +
           '1. Register your business with the BIR. You can start online through ORUS (Online Registration and Update System): https://orus.bir.gov.ph — or go in person to the Revenue District Office (RDO) that covers your business address.\n' +
@@ -415,7 +423,7 @@ export const TOPICS_EXISTING: HelpTopic[] = [
       },
       {
         slug: 'how-to-get-mayors-permit',
-        title: "How to get your Mayor's Permit",
+        title: "How do I get my Mayor's Permit?",
         body:
           "The Mayor's Permit (also called a Business Permit) is issued by the city or municipality where you operate. It must be for the CURRENT year — it is renewed every January.\n\n" +
           '1. Go to the Business Permits and Licensing Office (BPLO) of your city or municipality. Many LGUs now let you apply or renew online — check your local government website.\n' +
@@ -425,7 +433,7 @@ export const TOPICS_EXISTING: HelpTopic[] = [
       },
       {
         slug: 'build-your-online-presence',
-        title: 'Build your online presence: Instagram, YouTube & Vimeo',
+        title: 'How do I build my online presence on Instagram, YouTube and Vimeo?',
         body:
           'Couples check who you are before they message you. A few good public links do more than any sales pitch — here is a simple setup that works for most Filipino suppliers.\n\n' +
           '1. Get a Business (or Creator) Instagram. Couples browse Instagram first, so this is the one to start with. If you already have a personal account, you do not need a new one — open the app, go to Settings and privacy > Account type and tools > Switch to professional account, and pick Business or Creator. That unlocks insights and a contact button, and keeps your work and personal life separate.\n' +
@@ -444,22 +452,22 @@ export const TOPICS_EXISTING: HelpTopic[] = [
     articles: [
       {
         slug: 'add-guest-roles',
-        title: 'Filipino wedding roles',
+        title: 'Which Filipino wedding roles can I give my guests?',
         body: 'More than 30 Filipino ceremony roles are built in, including maid, matron or man of honor, best man or best woman, bridesmaids, groomsmen, the parents and grandparents of the bride and of the groom, principal sponsors, candle, veil, cord and coin sponsors, ring, bible and coin bearers, flower girl, officiant, readers, and Nikah roles. A guest can hold more than one: tick each in Role on their card — the first is their main role.',
       },
       {
         slug: 'plus-ones',
-        title: 'How plus-ones work',
+        title: 'How do plus-ones work?',
         body: 'Pick how many plus-ones a guest may bring (+1, +2 and so on) and Setnayan adds a seat for each one, listed with their guest, with its own QR code. Until it is named it reads as the guest’s +1 — the guest can name them on their reply, or the +1 names themselves the first time they open their invitation. The counts at the top say how many +1s are named and how many have no name yet; tap either to see them. A seat with no name yet can be let go with Release seat. A +1 cannot bring a +1 of their own.',
       },
       {
         slug: 'import-csv',
-        title: 'Import guests from CSV',
+        title: 'How do I import guests from a CSV file?',
         body: 'On Guests, tap ＋, then Import a file. Upload a CSV file — up to 200 rows at a time; download the template on that page to start. First name and last name are the only columns you must fill. You see every row before anything is added, and uploading again updates the guests already there.',
       },
       {
         slug: 'share-invite-link',
-        title: 'Share an invite link',
+        title: 'How do I share a guest’s invite link?',
         body: 'Each guest has their own invitation link and QR. On Guests, tap a guest’s Invite to copy their link or a ready message, or to share the message with their ticket. For people not on your list yet, the ⚙ on Guests opens Guests settings, where one link lets anyone ask to join.',
       },
     ],
@@ -501,24 +509,24 @@ export const TOPICS_EXISTING: HelpTopic[] = [
       {
         // 📅 The Maker's date Edit (Maker Edit shell, owner-approved 2026-11-13).
         slug: 'maker-event-date',
-        title: 'Change the event date from the Maker',
+        title: 'How do I change the event date from the Maker?',
         appBody: HELP_NOT_IN_THE_APP,
         body: 'In the Event Hub Maker, tap the Countdown or the date on the cover. Edit shows your event date — or "Not final yet" and the dates you are weighing. Change date (or Pick your final date) opens the same date sheet as Suppliers, so your suppliers and Home follow the one date.',
       },
       {
         slug: 'monogram',
-        title: 'Customize the QR mark',
+        title: 'How do I customize the QR mark?',
         appBody: 'Every guest’s QR code carries a mark in its centre and opens their own invitation. You will find it in Hub, under Event Details › QR code.',
         body: 'Every guest’s QR has a mark in its centre: the Setnayan mark, or your own logo with Event Plus, which also lets you pick the QR’s shape, pattern and colour. Find it in Hub, under Event Details › QR code. Guests see a change once you press Apply.',
       },
       {
         slug: 'print-qr-sheet',
-        title: 'Print the QR sheet',
+        title: 'How do I print the QR sheet?',
         body: 'Open Hub › Prints and find Guest QR codes, under For the day. Save PDF gives every guest’s own QR with their name, twelve to an A4 page — free for every event. Print it at 100% scale.',
       },
       {
         slug: 'reissue-qr',
-        title: "Re-issue a guest's QR code",
+        title: "How do I re-issue a guest's QR code?",
         body: 'If a guest loses their link or shares it, make them a new one. On Guests, open the guest’s card, tap New QR on their ticket, then Make a new QR. Their old QR and link stop working right away, and the new one can be sent.',
       },
     ],
@@ -538,7 +546,7 @@ export const TOPICS_EXISTING: HelpTopic[] = [
       },
       {
         slug: 'track-supplier',
-        title: 'Track a supplier',
+        title: 'How do I track a supplier?',
         body: 'On Suppliers, open the category — the caterer, the photographer and so on. Tap Add manually to add a supplier you found yourself, with their contact, what they cover and what you agreed to pay. Once you have booked them, they show as Booked, with what is next — like your first payment.',
       },
       {
@@ -558,12 +566,12 @@ export const TOPICS_EXISTING: HelpTopic[] = [
       },
       {
         slug: 'budget-line-items',
-        title: 'Budget line items',
+        title: 'Where do I see my budget’s line items?',
         body: 'Your budget is on your event’s Today: open Budget. The top shows Target, Agreed, Paid and Owed. Below it: your booked suppliers, your Setnayan services, and your own expenses — ＋ Add expense for anything paid outside Setnayan. A supplier’s line items and payments are on that supplier’s own card.',
       },
       {
         slug: 'export-calendar',
-        title: 'Export budget due dates to your calendar',
+        title: 'How do I export budget due dates to my calendar?',
         body: 'On your event’s Today, open Budget and tap Upcoming dates (.ics). You get a calendar file with one entry for each payment still due. Open it in Google Calendar, Apple Calendar or Outlook.',
       },
     ],
@@ -575,7 +583,7 @@ export const TOPICS_EXISTING: HelpTopic[] = [
     articles: [
       {
         slug: 'palette-tiers',
-        title: 'Palette tiers',
+        title: 'How are Mood Board palettes grouped?',
         body: 'Mood Board groups your palettes into three families: Venue (Ceremony 1-3 colors, Reception 3-5 in named slots — dominant, supporting, accent, neutral, accent 2), Couple (Bride 1-3, Groom 1-4), and the wedding party, family and sponsors (Wedding Party 3-6, Sponsors 1-3 each, Plain guests 3-5). Every starter theme fills all five reception slots. Role palettes only show when you have guests in that role.',
       },
       {
@@ -585,7 +593,7 @@ export const TOPICS_EXISTING: HelpTopic[] = [
       },
       {
         slug: 'palette-chip-dot',
-        title: 'How the palette shows up for your guests',
+        title: 'How does the palette show up for my guests?',
         body: 'A guest’s card says what they wear and where it came from — their role’s dress code from the Mood Board — and the 3D seat plan dresses them in it.',
       },
     ],
@@ -597,17 +605,17 @@ export const TOPICS_EXISTING: HelpTopic[] = [
     articles: [
       {
         slug: 'start-thread-with-supplier',
-        title: 'Start a thread with a supplier',
+        title: 'How do I message a supplier?',
         body: 'Tap Message on a supplier in your Suppliers list, or Message on any shop’s page — Setnayan opens the conversation for you, and the shop replies in your chats. Everything you agree stays with your event. Opening a chat again with the same supplier for the same event picks up the one you had. Only hosts start a chat — suppliers reply.',
       },
       {
         slug: 'identity-masking',
-        title: "Suppliers don't see your email",
-        body: 'Suppliers never see your email. In a chat they see your name and your event — its name, date, place, guest count and the suppliers you have booked — so they can answer properly.',
+        title: 'Can suppliers see my email?',
+        body: 'No. Suppliers never see your email. In a chat they see your name and your event — its name, date, place, guest count and the suppliers you have booked — so they can answer properly.',
       },
       {
         slug: 'vendor-reply-only',
-        title: 'Suppliers: how the reply-only inbox works',
+        title: 'Suppliers: how does the reply-only inbox work?',
         body: 'Your messages — in Clients, or from the envelope at the top — list every chat a couple has opened with you. Reply, attach files and share quotes. You cannot start a chat: a couple writes first, which keeps them free of messages they did not ask for.',
       },
     ],
@@ -619,18 +627,18 @@ export const TOPICS_EXISTING: HelpTopic[] = [
     articles: [
       {
         slug: 'how-to-order',
-        title: 'How to order a Setnayan service',
+        title: 'How do I order a Setnayan service?',
         appBody: HELP_NOT_IN_THE_APP,
         body: 'Open the plan or service you want — Event Plus, Event Pro, Event Ultra, Papic credits, Live Watch and the rest — and add it to your event. Pay by BDO or GCash, add a screenshot and the reference number, and send. Each has one fixed price, shown on its page.',
       },
       {
         slug: 'payment-instructions',
-        title: 'How payments work',
-        body: 'Your order page has Send your payment, which opens the payment page with our accounts and QR. Pay from any bank or e-wallet app, then send a screenshot and the last 6 digits of your reference there. Put your order’s reference code in the transfer note so we can match it.',
+        title: 'How do I pay for an order?',
+        body: 'Tap Send your payment on your order page: it opens the payment page with our accounts and QR. Pay from any bank or e-wallet app, then send a screenshot and the last 6 digits of your reference there.\nWhat do I put in the transfer note? Your order’s reference code, so we can match your payment to your order.',
       },
       {
         slug: 'reference-code',
-        title: 'Reference codes',
+        title: 'What is a reference code?',
         body: "Every order has a short reference code (like SNAB12CD34). Put it in your transfer note — it's how we match your payment to your order.",
       },
       {
@@ -640,7 +648,7 @@ export const TOPICS_EXISTING: HelpTopic[] = [
         title: 'Can I get a refund?',
         appBody:
           'A payment made to Apple in the iPhone app is Apple’s: a refund request for it goes to Apple, under Apple’s own terms. A supplier’s deposits, refunds and cancellations are settled between you and the supplier.',
-        body: `No — what you buy from Setnayan is not refunded. If a service you paid for can't be used (we couldn't deliver it, it doesn't work and we can't fix it, or your event was called off first), send us the order reference with the contact form, within ${REFUND_REPORT_WINDOW_DAYS} days of payment where possible. If you haven't used it, it can wait for your next event; otherwise we add Papic credits to your event worth what you paid. A charge made twice or by mistake goes back to the GCash or bank account it came from. Purchases made through Apple in the iPhone app go to Apple. Supplier deposits and refunds are between you and the supplier. Full policy: setnayan.com/refunds.`,
+        body: `No — what you buy from Setnayan is not refunded.\nWhat if a service I paid for can't be used? If we couldn't deliver it, it doesn't work and we can't fix it, or your event was called off first, send us the order reference with the contact form, within ${REFUND_REPORT_WINDOW_DAYS} days of payment where possible. If you haven't used it, it can wait for your next event; otherwise we add Papic credits to your event worth what you paid.\nWhat if I was charged twice? A charge made twice or by mistake goes back to the GCash or bank account it came from.\nPurchases made through Apple in the iPhone app go to Apple. Supplier deposits and refunds are between you and the supplier. Full policy: setnayan.com/refunds.`,
       },
     ],
   },
@@ -651,7 +659,7 @@ export const TOPICS_EXISTING: HelpTopic[] = [
     articles: [
       {
         slug: 'theme',
-        title: 'Change your Event Hub’s theme',
+        title: 'How do I change my Event Hub’s theme?',
         body: 'Your Event Hub has its own theme: choose it in Hub › Look › Theme. Guests see a new theme once you press Apply. Your own screens can be light or dark: tap your picture at the top and choose Appearance.',
       },
       {
@@ -661,12 +669,12 @@ export const TOPICS_EXISTING: HelpTopic[] = [
       },
       {
         slug: 'data-export',
-        title: 'Export your data',
+        title: 'How do I export my data?',
         body: 'On Profile, open Privacy › Your data › Download my data and tap Download .json. You get a file with your profile, your events, your supplier profile (if any), your messages, and your own orders and payments. The file lists anything it leaves out.',
       },
       {
         slug: 'delete-account',
-        title: 'Delete your account',
+        title: 'How do I delete my account?',
         body: 'On Profile, under Account, open Delete my account and type DELETE to confirm. That files a deletion request: our team reviews it within 24 hours — checking first for active events, bookings or an outstanding balance — and you can cancel it until it is approved. Once approved, deletion is permanent. This follows the right to erasure under RA 10173.',
       },
     ],
@@ -679,13 +687,17 @@ export const TOPICS_EXISTING: HelpTopic[] = [
     articles: [
       {
         slug: 'scan-qr-code',
-        title: 'How to open your Setnayan invite',
+        title: 'How do I open my Setnayan invite?',
         body: "Scan the QR code on your invitation card with your phone's camera. It opens your own personal invitation page. Bookmark it — that's your one place for everything about the event (schedule, venue, RSVP, your seat).",
       },
       {
         slug: 'rsvp-from-link',
-        title: 'How to RSVP',
-        body: 'Open your invitation and tap Reply on the Will you join us? card. Pick your answer, name your plus-ones if you may bring any, and send. You can change your reply with Change my reply until the couple’s reply-by date.',
+        title: 'How do I RSVP to an invitation on Setnayan?',
+        // Restructured 2026-12-05 (answer first, then the follow-ups a guest asks). The old line said a reply could
+        // change "until the couple’s reply-by date" — the reply-by date closes nothing; the couple sets when replies
+        // close (lib/reply-window.ts replyWindowWords, flagged stale in user-4.ts). Account: save-to-account.tsx;
+        // plus-ones: add-name-in-place.tsx; ticket: guest-ticket.tsx "Save my ticket".
+        body: 'Open your invitation, tap Reply on the Will you join us? card, pick your answer and send. You need no app and no account — your link or QR is your key.\nAfter a yes, the reply may ask for your plus-ones, your meal and your mobile, depending on what the couple asks. Each plus-one you name gets their own link and QR as soon as you save.\nCan I change my reply? Yes — tap Change my reply at the foot of your invitation. The couple decides when replies close; once they have, the page says so, so message the couple if your plans change after that.\nWhat happens after I reply? Your answer reaches the couple’s guest list as you send it. Tap Save my ticket to keep the QR you show at the door.',
       },
       {
         // NEW 2026-11-13 — the guest's own ticket: app/[slug]/_components/guest-ticket.tsx, apple-wallet-button.tsx.
@@ -694,13 +706,15 @@ export const TOPICS_EXISTING: HelpTopic[] = [
         body: 'Open your invitation and tap Save my ticket. It carries your own QR code — show this at the door. On an iPhone you can also tap Add to Apple Wallet to keep it there.',
       },
       {
+        // Fixed 2026-12-05: the option reads "Kids" (rsvp-widget.tsx meal_preference options); meal and dietary are
+        // asked separately (askMeal · askDietary).
         slug: 'meal-preference',
-        title: 'Meal preferences and dietary notes',
-        body: 'If the couple asks about meals, your reply has a meal choice — no preference, beef, chicken, fish, vegetarian, vegan or a kids’ meal — and a box for dietary notes like halal or allergies. The couple sees it on their guest list.',
+        title: 'How do I tell the couple my meal preference or dietary needs?',
+        body: 'In your reply, if the couple asks: pick your Meal preference — No preference, Beef, Chicken, Fish, Vegetarian, Vegan or Kids — and write anything else, like halal or allergies, in Dietary notes. The couple sees both on their guest list.',
       },
       {
         slug: 'lost-invite-link',
-        title: 'I lost my invite link',
+        title: 'What if I lost my invite link?',
         body: 'Message the couple. They can send your link again from their guest list, or make you a new QR — the old link then stops working.',
       },
     ],
@@ -716,20 +730,24 @@ export const TOPICS_EXISTING: HelpTopic[] = [
         body: 'Open your invitation and find Dress code. It shows what you wear for your own role, in the couple’s colours, with their do’s and don’ts. If the couple allows more than one outfit, wear any one of them in any of the colours shown.',
       },
       {
+        // Fixed 2026-12-05: the block reads "Your table" (your-seat-block.tsx); the waiting line is SEATS_WAITING_TITLE.
         slug: 'find-your-table',
-        title: 'Find your seat',
-        body: 'On the day, your invitation shows Your seat with your table and a small map of the room. Before then it says Your seat shows on the day — unless the couple shows seats early.',
+        title: 'Where do I find my seat?',
+        body: 'On the day, your invitation shows Your table — your table and a map of the room. Before then it says Your seat shows on the day, unless the couple shows seats early.',
       },
       {
         slug: 'live-schedule',
-        title: "What's happening right now",
+        title: "How do I see what's happening right now?",
         body: `On the day, your invitation shows Happening now — what is on, and what is up next — so you never have to ask. Available from ${DAY_OF_STARTS_PLAIN} until ${DAY_OF_ENDS_PLAIN}.`,
       },
       {
+        // Fixed 2026-12-05: there is no "Capture the day" — the day's bar has Camera (guest-hub-bar.tsx); "Add from your
+        // phone" is on the camera when the couple allows it, and those photos can wait for the couple's check (After I check,
+        // the photos-from-guests-phones answer).
         slug: 'photo-wall',
-        title: 'Share photos with the couple',
+        title: 'How do I share photos with the couple?',
         appBody: HELP_NOT_IN_THE_APP,
-        body: 'On the day, Capture the day on your invitation lets you share photos from your camera roll, or be a candid camera for the couple. Everything goes straight to their Memories.',
+        body: 'On the day, tap Camera on your invitation and be a candid camera for the couple — your shots go to their Memories.\nCan I add photos already on my phone? Yes — you can share photos from your camera roll if the couple allows it: tap your shots beside the shutter, then Add from your phone. Some couples check those before they show.',
       },
     ],
   },
@@ -745,7 +763,10 @@ export const TOPICS_EXISTING: HelpTopic[] = [
         slug: 'how-papic-works',
         title: 'How does Papic work at my event?',
         appBody: HELP_NOT_IN_THE_APP,
-        body: `Papic turns the phones at your event into candid cameras. One pot of credits covers the whole event: any guest scans your event QR and shoots from it, with no limit on how many phones join. Cameras are free and unlimited; every photo uses credits. ${PAPIC_BOOKING_GIFT_LINE} Every shot lands in your private Memories, each guest can find the photos they're in, and there is nothing to install — it runs in the browser.`,
+        // Restructured 2026-12-05. "each guest can find the photos they're in" dropped: face matching is not running in
+        // production (user-4.ts header, NEXT_PUBLIC_FACE_MODEL_URL). Signal: the what-if-the-venue-has-no-signal
+        // answer's own proof (lib/papic-upload/). The day: STAGE_BAR camera slot (the-guest-path-rough-edges.test.ts 5).
+        body: `Papic turns your guests’ phones into one candid camera crew: a guest scans your event QR and shoots, and every shot lands in your private Memories. There is nothing to install and no account — it runs in the browser.\nWhat does it cost? Cameras are free and unlimited; every photo uses credits from one pot for the whole event, with no limit on how many phones join. ${PAPIC_BOOKING_GIFT_LINE} Prices are on setnayan.com/pricing.\nWhen do guests see the camera? On the day of your event, on each guest’s invitation page.\nWhat if the venue has no signal? Each photo waits on the phone that took it and sends by itself once the signal returns, so a dropped connection loses nothing.`,
       },
       {
         slug: 'turn-on-papic',
@@ -757,7 +778,10 @@ export const TOPICS_EXISTING: HelpTopic[] = [
         slug: 'how-papic-tagging-works',
         title: 'How do my photos get matched to the right guests?',
         appBody: HELP_NOT_IN_THE_APP,
-        body: "Two ways, both automatic. (1) Face matching: guests who add a selfie are recognized in candid shots, and those photos appear in their 'Memories of you'. (2) QR scan: your crew can scan a guest's invitation QR or a table sign to mark who's in a shot. Either way, every photo reaches your Memories — tagged or not. Face matching is private and per event: a guest's face data is never shared or reused across events, and it only works with the guest's consent.",
+        // Fixed 2026-12-05: "Two ways, both automatic … face matching" was false — face matching is not running in production
+        // (NEXT_PUBLIC_FACE_MODEL_URL, lib/face-embed.ts). Tagging: papic-guest-capture.tsx "Tag who’s in it",
+        // tag-scanner-overlay.tsx "Point at a guest’s invite QR or a table sign"; the guest's side: photos-of-you-gallery.tsx.
+        body: "By a tag. After a shot, whoever is shooting — your crew or a guest — taps Tag who's in it and holds a guest's invitation QR or a table sign in frame. That photo then appears in the guest's Memories of you.\nWhat about photos nobody tags? Every photo reaches your Memories, tagged or not.",
       },
       {
         slug: 'find-download-papic-photos',
@@ -769,7 +793,10 @@ export const TOPICS_EXISTING: HelpTopic[] = [
         slug: 'papic-guest-camera',
         title: 'Guest: how do I take candid photos for the couple?',
         appBody: HELP_NOT_IN_THE_APP,
-        body: "If the couple turned on guest cameras, open your invitation link and tap 'Be a candid camera'. Point and shoot — every photo lands in the couple's Memories as you take it. No sign-in, no app. The counter shows how many shots are left for everyone — or how many are left for you, if the couple set one for each guest. After a shot you can also tell the couple the story behind it.",
+        // Fixed 2026-12-05: the event's own count is no longer shown to a guest (PRIV-1 in papic-guest-capture.tsx) — a guest
+        // sees their own credits only under a per-guest cap (capApplies), else "Running low for everyone" (poolLow). The
+        // button is Camera (guest-hub-bar.tsx).
+        body: "If the couple turned on guest cameras, open your invitation link and tap Camera. Point and shoot — every photo lands in the couple's Memories. No sign-in, no app.\nHow many photos can I take? If the couple set a limit for each guest, your camera shows how many credits you have left. Otherwise it shows no count, and tells you when the couple's credits are running low for everyone.\nAfter a shot you can also tell the couple the story behind it.",
       },
       {
         // 📲 Guest upload v2 (owner 2026-11-13; rulings 2026-11-14, #7607). The price is ASKED of the function the
@@ -777,31 +804,39 @@ export const TOPICS_EXISTING: HelpTopic[] = [
         slug: 'add-photos-from-your-phone',
         title: 'Guest: can I add photos I took on my own phone?',
         appBody: HELP_NOT_IN_THE_APP,
-        body: `Yes, if the couple allows it. Open your camera, tap your shots beside the shutter, then Add from your phone. Pick freely: the date each photo was taken is read on your phone, and only photos and videos from the event day go in — screenshots and photos sent over chat carry no date, so they can't go. Tap a photo to leave it out. A video goes up at ${PHONE_CLIP_MIN_MS / 1000} to ${PHONE_CLIP_MAX_MS / 1000} seconds: trim a longer one on your phone, and only the part you keep is sent. Each photo uses ${UPLOAD_PHOTO_PRICE_WORDS} of the couple's credits. If their credits have run out, the sheet says Out of Credits and nothing is sent. Some couples check guests' photos before they show — yours then appear once they keep them.`,
+        body: `Yes, if the couple allows it. Open your camera, tap your shots beside the shutter, then Add from your phone.\nWhich photos can I add? Pick freely: the date each photo was taken is read on your phone, and only photos and videos from the event day go in — screenshots and photos sent over chat carry no date, so they can't go. Tap a photo to leave it out.\nHow long can a video be? A video goes up at ${PHONE_CLIP_MIN_MS / 1000} to ${PHONE_CLIP_MAX_MS / 1000} seconds: trim a longer one on your phone, and only the part you keep is sent.\nDoes it use the couple's credits? Each photo uses ${UPLOAD_PHOTO_PRICE_WORDS} of the couple's credits. If their credits have run out, the sheet says Out of Credits and nothing is sent.\nWhy can't I see my photo yet? Some couples check guests' photos before they show — yours then appear once they keep them.`,
       },
       {
         slug: 'photos-from-guests-phones',
         title: "How do guests' phone photos reach my Memories — and can I check them first?",
         appBody: HELP_NOT_IN_THE_APP,
-        body: `Guests can add photos and short videos they took on your event day from their own phones. Each photo uses ${UPLOAD_PHOTO_PRICE_WORDS} from your Papic credits, the same as a photo you add yourself. Choose when they show in Memories → Papic → Photos from guests' phones: Right away, or After I check. With After I check, each one waits out of sight; you check them on your Recap before you publish it — Keep or Leave out. A photo you leave out, or never check, stays out of your Recap and Memories, and its credits are not refunded. Turning off Adding photos by hand stops guests adding from their phones too.`,
+        body: `Guests can add photos and short videos they took on your event day from their own phones. Each photo uses ${UPLOAD_PHOTO_PRICE_WORDS} from your Papic credits, the same as a photo you add yourself.\nCan I check them first? Yes. Choose when they show in Memories → Papic → Photos from guests' phones: Right away, or After I check. With After I check, each one waits out of sight; you check them on your Recap before you publish it — Keep or Leave out. A photo you leave out, or never check, stays out of your Recap and Memories, and its credits are not refunded. Turning off Adding photos by hand stops guests adding from their phones too.`,
       },
       {
         slug: 'add-your-face',
-        title: 'Guest: how do I make sure I get my photos? (add your face)',
+        title: 'Guest: how do I make sure I get my photos?',
         appBody: HELP_NOT_IN_THE_APP,
-        body: "When you reply, say yes to Want to be tagged in the photos? — it's optional. On the day, the camera asks you to Add your face so your photos find you: take one selfie, and the candid photos of you find their way to you under 'Memories of you' on your page. No selfie? You'll still get any photo where the crew scans your invitation QR.",
+        // Fixed 2026-12-05: the selfie was said to make photos "find their way to you" — face matching is not running in
+        // production (NEXT_PUBLIC_FACE_MODEL_URL). A photo reaches a guest by a tag: "Tag who’s in it" + the invite QR
+        // (tag-scanner-overlay.tsx); the guest's gallery is photos-of-you-gallery.tsx "Memories of you".
+        body: "Your photos reach you when someone tags you: after a shot, whoever is shooting taps Tag who's in it and holds your invitation QR in frame. Those photos collect under Memories of you on your invitation.\nSo keep your QR handy on the day — it is on your ticket. When you reply, the couple may also ask Want to be tagged in the photos? — your answer is up to you.",
       },
       {
         slug: 'photos-of-you',
         title: "Guest: where do I find the photos I'm in?",
         appBody: HELP_NOT_IN_THE_APP,
-        body: "On the day (from about an hour before it starts), open your personal invitation page and look for 'Memories of you — so far'. As the crew and guests shoot, the photos you're in collect there through the day — and they're yours to keep afterward. You show up there once you've added a selfie, or once someone scans your invitation QR onto a photo.",
+        // Fixed 2026-12-05: the day opens at DAY_OF_STARTS_PLAIN, not "about an hour before"; a selfie places no one
+        // (face matching is not running) — a photo is yours once someone tags you (photos-of-you-gallery.tsx
+        // "No one has tagged you yet").
+        body: `From ${DAY_OF_STARTS_PLAIN}, open your invitation and look for Memories of you — so far. The photos you're in collect there through the day, and they're yours to keep afterward.\nWhy is it empty? A photo shows there once someone tags you in it by scanning your invitation QR with Tag who's in it.`,
       },
       {
+        // Fixed 2026-12-05: a handed-out camera shows no count (app/papic/seat/[token]/page.tsx capApplies={false}, PRIV-1);
+        // a credit refusal turns it to its "credits ran out" state.
         slug: 'papic-crew-how-to-shoot',
         title: 'Crew: I was asked to shoot — how does it work?',
         appBody: HELP_NOT_IN_THE_APP,
-        body: "The couple sent you a camera link. Open it on your phone and tap to claim it — your phone is now a candid camera for their event. Shoot photos and clips of up to 10 seconds; everything uploads to their Memories automatically. Your camera shows how many shots are left in the couple's shared credits. To mark who's in a shot, tap 'Tag who's in it' and hold a guest's place-card QR or a table sign in frame — no typing. If you don't tag, the photo still reaches the couple.",
+        body: "The couple sent you a camera link. Open it on your phone and tap to claim it — your phone is now a candid camera for their event. Shoot photos and clips of up to 10 seconds; everything uploads to their Memories automatically. Your camera shows no count; if the couple's credits run out, it tells you. To mark who's in a shot, tap 'Tag who's in it' and hold a guest's place-card QR or a table sign in frame — no typing. If you don't tag, the photo still reaches the couple.",
       },
       {
         // ⚠ THIS ARTICLE ANSWERED A QUESTION THAT NO LONGER EXISTS. It was

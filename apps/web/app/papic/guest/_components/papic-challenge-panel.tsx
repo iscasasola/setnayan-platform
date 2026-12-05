@@ -884,8 +884,8 @@ export function ChallengeBoard({ c }: { c: GuestChallenges }) {
       }
       foot={
         paused ? (
-          <div className="pc-bfoot">
-            <button type="button" className="pc-btn" data-tone="main" onClick={c.closeBoard}>
+          <div className="pc-bfoot pc-board">
+            <button type="button" className="pc-btn" data-tone="main" data-full="" onClick={c.closeBoard}>
               Back to camera
             </button>
           </div>

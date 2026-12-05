@@ -16,6 +16,8 @@
 .pc-shots {
   --pc-cream: rgb(var(--color-cam-cream));
   --pc-ink: rgb(var(--color-cam-ink));
+  --pc-rec: rgb(var(--color-cam-rec));
+  --pc-on-rec: rgb(var(--color-cam-cream));
   --pc-on: rgb(var(--color-cam-on));
   --pc-ok: rgb(var(--color-cam-booth));
   --pc-glass: rgb(var(--color-cam-cream) / 0.12);
@@ -94,8 +96,8 @@ html.dark .pc-shots {
 .pc-lens button::after { content: ''; position: absolute; inset: -5px 0; }
 .pc-lens button[aria-pressed='true'] { background: var(--pc-cream); color: var(--pc-ink); }
 .pc-lens small { font-size: 0.7em; margin-left: 1px; }
-.pc-rec { position: absolute; left: 50%; transform: translateX(-50%); bottom: 14px; height: 30px; border-radius: var(--m-r-full); background: var(--pc-kc); color: var(--pc-on); display: flex; align-items: center; gap: 6px; padding: 0 12px; font-size: 12px; font-weight: 800; letter-spacing: 0.04em; z-index: 9; font-variant-numeric: tabular-nums; }
-.pc-rec i { width: 8px; height: 8px; border-radius: var(--m-r-full); background: var(--pc-on); animation: pc-blink 1s infinite; }
+.pc-rec { position: absolute; left: 50%; transform: translateX(-50%); bottom: 14px; height: 30px; border-radius: var(--m-r-full); background: var(--pc-rec); color: var(--pc-on-rec); display: flex; align-items: center; gap: 6px; padding: 0 12px; font-size: 12px; font-weight: 800; letter-spacing: 0.04em; z-index: 9; font-variant-numeric: tabular-nums; }
+.pc-rec i { width: 8px; height: 8px; border-radius: var(--m-r-full); background: var(--pc-on-rec); animation: pc-blink 1s infinite; }
 @keyframes pc-blink { 50% { opacity: 0.25; } }
 
 .pc-low { flex: none; position: relative; z-index: 20; background: var(--pc-ink); padding: 4px 16px 0; display: flex; flex-direction: column; }
@@ -149,10 +151,8 @@ html.dark .pc-shots {
 @keyframes pc-sh-breathe { 0% { transform: scale(1.02); opacity: 0.75; } 75%, 100% { transform: scale(1.42); opacity: 0; } }
 .pc-fx-flash { box-shadow: inset 0 0 0 4px var(--pc-cream); }
 .pc-shutter[data-fx~='shot'] .pc-fx-flash { animation: pc-sh-ring var(--sn-m-rise) var(--sn-m-settle); }
-.pc-shutter[data-fx~='shot'] .pc-mono { animation: pc-sh-bounce var(--sn-m-move) var(--sn-m-spring); }
 @keyframes pc-sh-ring { 0% { transform: scale(1); opacity: 0.95; } 100% { transform: scale(2.1); opacity: 0; } }
-@keyframes pc-sh-bounce { 0% { transform: scale(0.55); } 100% { transform: scale(1); } }
-.pc-fx-hold { background: color-mix(in srgb, var(--pc-kc) 28%, transparent); box-shadow: inset 0 0 0 2px var(--pc-kc); transition: transform var(--sn-m-quick) var(--sn-m-settle), opacity var(--sn-m-quick) var(--sn-m-settle); }
+.pc-fx-hold { background: color-mix(in srgb, var(--pc-rec) 28%, transparent); box-shadow: inset 0 0 0 2px var(--pc-rec); transition: transform var(--sn-m-quick) var(--sn-m-settle), opacity var(--sn-m-quick) var(--sn-m-settle); }
 .pc-shutter[data-holding] .pc-fx-hold { opacity: 1; transform: scale(1.42); transition: transform var(--sn-m-move) var(--sn-m-settle), opacity var(--sn-m-tap); }
 .pc-fx-win, .pc-fx-win::after { box-shadow: inset 0 0 0 3px var(--pc-ok); }
 .pc-fx-win::after { content: ''; position: absolute; inset: 0; border-radius: var(--m-r-full); opacity: 0; }
@@ -165,10 +165,15 @@ html.dark .pc-shots {
 @keyframes pc-sh-beat { 0%, 100% { transform: scale(1); } 50% { transform: scale(0.82); } }
 .pc-mono { display: grid; place-items: center; color: var(--pc-cream); transition: opacity var(--sn-m-quick) var(--sn-m-settle), transform var(--sn-m-move) var(--sn-m-spring); }
 .pc-mono svg { width: 26px; height: 26px; }
-.pc-dot { width: 52px; height: 52px; border-radius: var(--m-r-full); background: var(--pc-kc); color: var(--pc-on); display: none; place-items: center; font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; transition: width var(--sn-m-move) var(--sn-m-spring), height var(--sn-m-move) var(--sn-m-spring), border-radius var(--sn-m-move) var(--sn-m-spring), opacity var(--sn-m-quick) var(--sn-m-settle), transform var(--sn-m-move) var(--sn-m-spring); }
+/* 📷 v11: the photo shutter's aperture (shutter-iris.tsx) — cream disc, dark hexagon, six blade lines. */
+.pc-mono .pc-iris { width: 54px; height: 54px; overflow: visible; }
+.pc-iris-disc { fill: var(--pc-cream); stroke: none; }
+.pc-iris-hole { fill: var(--pc-ink); stroke: none; }
+.pc-iris-blade { stroke: var(--pc-ink); stroke-width: 2.4; stroke-linecap: round; }
+.pc-dot { width: 52px; height: 52px; border-radius: var(--m-r-full); background: var(--pc-rec); color: var(--pc-on-rec); display: none; place-items: center; font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; transition: width var(--sn-m-move) var(--sn-m-spring), height var(--sn-m-move) var(--sn-m-spring), border-radius var(--sn-m-move) var(--sn-m-spring), opacity var(--sn-m-quick) var(--sn-m-settle), transform var(--sn-m-move) var(--sn-m-spring); }
 .pc-shutter .pc-ring { position: absolute; left: -12px; top: -12px; width: 88px; height: 88px; transform: rotate(-90deg); opacity: 0; pointer-events: none; transition: opacity var(--sn-m-quick) var(--sn-m-settle); }
 .pc-shutter .pc-ring .pc-trk { stroke: rgb(var(--color-cam-cream) / 0.2); }
-.pc-shutter .pc-ring .pc-val { stroke: var(--pc-kc); }
+.pc-shutter .pc-ring .pc-val { stroke: var(--pc-rec); }
 .pc-cam[data-mode='snippet'] .pc-mono { display: none; }
 .pc-cam[data-mode='snippet'] .pc-dot { display: grid; }
 .pc-cam[data-rec] .pc-shutter { border-color: transparent; }

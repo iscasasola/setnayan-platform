@@ -39,6 +39,7 @@ import { GuestFocusSquare, GuestGridLines, GuestZoomPills } from './guest-camera
 import { TagScannerOverlay } from './tag-scanner-overlay';
 import { MyShotsSheet, ThumbUploadMarks, UploadLine, useThumbUploadState, type MyShot } from './my-shots-sheet';
 import { ShareAskSheet } from './share-ask';
+import { ShutterIris } from './shutter-iris';
 import { CameraSettingsSheet, type FlashSetting } from './camera-settings-sheet';
 import { AddFromPhoneSheet } from './add-from-phone-sheet';
 import { focusPointFromTap, PAPIC_GRID_STORAGE_KEY, zoomSteps } from '@/lib/papic-camera-steps';
@@ -650,6 +651,7 @@ export function PapicGuestCapture({
   const holdTagChipRef = useRef(false);
   // One-shot shutter motion: 'shot' (photo flash ring) · 'popped' (a clip lands) · 'won' (green ripple) · 'released'.
   const [shutterFx, setShutterFx] = useState('');
+  const [irisShut, setIrisShut] = useState(0);
   const [pressing, setPressing] = useState(false);
   const [flashKey, setFlashKey] = useState(0);
   const [flipKey, setFlipKey] = useState(0);
@@ -1165,6 +1167,8 @@ export function PapicGuestCapture({
     const won = challengesRef.current.shot('photo', clientCaptureId);
     holdTagChipRef.current = won;
     playFx(won ? 'won' : 'shot', won ? RISE_MS_STANDARD + MOVE_MS : RISE_MS_STANDARD);
+    // 📷 The aperture closes and springs open (owner 2026-12-05, prototype v11) — it replaced the monogram's bounce.
+    setIrisShut((n) => n + 1);
     setFlashKey(Date.now());
     setThumbPop(Date.now());
     setHintOn(false);
@@ -2368,9 +2372,9 @@ export function PapicGuestCapture({
                 </span>
               </span>
             ) : (
-              /* The free shutter's mark: Setnayan's "S" monogram (no drawn brand mark exists in the repo yet). */
-              <span className="pc-mono font-serif text-sn-30 font-semibold leading-none" aria-hidden>
-                S
+              /* 📷 The free shutter's face in PHOTO mode: an aperture that closes on every shot (owner 2026-12-05, v11). */
+              <span className="pc-mono" aria-hidden>
+                <ShutterIris shut={irisShut} />
               </span>
             )}
             <span className="pc-dot" aria-hidden>

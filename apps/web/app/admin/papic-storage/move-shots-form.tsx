@@ -122,7 +122,7 @@ export function MoveShotsForm() {
       {dialog}
       <div className="flex min-w-0 flex-col gap-sn-4">
         <p className="text-sn-md text-ink/70">
-          For a guest’s Papic shots filed to the wrong event (camera bug, 3 Dec 2026). Nothing moves until you check and confirm.
+          Shots filed to the wrong event move here. Nothing moves until you check and confirm.
         </p>
 
         {folded ? (
@@ -228,7 +228,7 @@ export function MoveShotsForm() {
           <div
             data-move-shots-preview=""
             role="status"
-            className={`sn-tile flex flex-col gap-sn-3 p-sn-4 transition-opacity ${
+            className={`flex flex-col gap-sn-3 border-t border-[var(--m-line)] pt-sn-4 transition-opacity ${
               stale || busy === 'move' ? 'opacity-45' : ''
             }`}
           >
@@ -411,7 +411,7 @@ function Line({ label, n }: { label: string; n: number }) {
 /** Checking: the labels are known at once, only the numbers wait (Ghost; the `.skeleton` waits 150 ms before showing). */
 function PreviewGhost() {
   return (
-    <div data-move-shots-checking="" aria-busy="true" className="sn-tile flex flex-col gap-sn-3 p-sn-4">
+    <div data-move-shots-checking="" aria-busy="true" className="flex flex-col gap-sn-3 border-t border-[var(--m-line)] pt-sn-4">
       <div className="flex items-center gap-sn-2 text-sn-3xl font-bold text-ink">
         <Sk className="h-5 w-10 rounded" /> shots
       </div>
@@ -443,7 +443,7 @@ function StateCard({
       ? 'bg-[var(--sn-warning-soft)]'
       : tone === 'ok'
         ? 'bg-[var(--sn-success-soft)]'
-        : 'sn-tile';
+        : 'bg-[var(--m-paper-2)]';
   const ink = tone === 'warn' ? 'text-[color:var(--sn-warning-deep)]' : tone === 'ok' ? 'text-[color:var(--sn-success-deep)]' : 'text-ink';
   return (
     <div className={`flex flex-col gap-sn-2 rounded-lg p-sn-4 ${box}`} role={tone === 'warn' ? 'alert' : 'status'} {...{ [data]: '' }}>

@@ -27,7 +27,7 @@ import { clearHomeShelf } from '@/lib/home-shelf-clear';
 //
 // Mirrors the requireAdmin + revalidatePath shape of app/admin/disputes/actions.ts.
 
-const ACTIONS = ['hide', 'block', 'escalate', 'dismiss'] as const;
+const ACTIONS = ['hide', 'block', 'escalate', 'dismiss', 'show'] as const;
 type Action = (typeof ACTIONS)[number];
 
 function isAction(v: FormDataEntryValue | null): v is Action {
@@ -39,6 +39,7 @@ const ACTION_NOTE: Record<Action, string> = {
   block: 'Uploader blocked (event-scoped) by Setnayan moderator.',
   escalate: 'Escalated to owner / legal review.',
   dismiss: 'Dismissed — no policy violation found.',
+  show: 'Shown after a quick look by a Setnayan moderator.',
 };
 
 const ACTION_STATUS: Record<Action, 'open' | 'actioned' | 'dismissed'> = {
@@ -46,6 +47,7 @@ const ACTION_STATUS: Record<Action, 'open' | 'actioned' | 'dismissed'> = {
   block: 'actioned',
   escalate: 'open',
   dismiss: 'dismissed',
+  show: 'actioned',
 };
 
 /**
@@ -132,6 +134,25 @@ export async function resolveReport(formData: FormData) {
       .update({ removed_at: new Date().toISOString() })
       .eq('reply_id', report.target_id as string);
     if (hideError) throw new Error(hideError.message);
+  }
+
+  /*
+    📰 SHOW IT (Articles Stage 1, 5 Dec 2026): an Anonymous post or reply that names a supplier was HELD by the
+    database (`held_at`) and filed here as `names_a_supplier`. "Show it" lifts the hold after the quick look; it stays
+    Anonymous. "Hide" takes it down as any reported article or reply. Nothing here feeds the supplier's reviews,
+    badges or trust — those read completed bookings only.
+  */
+  if (action === 'show') {
+    if (report.target_type !== 'chapter' && report.target_type !== 'chapter_reply') {
+      throw new Error('Only a held article or reply can be shown.');
+    }
+    const { error: showError } =
+      report.target_type === 'chapter'
+        ? await admin.from('creator_chapters').update({ held_at: null }).eq('public_id', report.target_id as string)
+        : await admin.from('creator_chapter_replies').update({ held_at: null }).eq('reply_id', report.target_id as string);
+    if (showError) throw new Error(`Couldn’t show it — the report stays open. (${showError.message})`);
+    revalidatePath('/articles');
+    revalidatePath('/sitemap-articles.xml');
   }
 
   if (action === 'block') {

@@ -9,18 +9,34 @@
  *   ?screen=write-shop Write a post as a shop (no name asked — always the shop)
  *   ?screen=refused   the feed's read was refused — said, never "No posts yet"
  *   ?screen=signed-out the article, signed out ("Sign in to reply")
+ *   ?screen=thread    Stage 1: an Anonymous thread; the reader's own held reply ("Waiting for review")
+ *   ?screen=held-post Stage 1: the writer's own post, held because it names a supplier
+ *   ?screen=write-shop also shows the shop lock ("Posting as … · Supplier")
  */
 import { notFound } from 'next/navigation';
 import { ArticlesFeedView } from '@/app/(shell)/articles/_components/feed-view';
 import { ArticleView } from '@/app/(shell)/articles/[slug]/article-view';
 import { WriteSheet } from '@/app/(shell)/articles/_components/write-sheet';
-import { LAB_ARTICLE, LAB_FEED, LAB_SIGNED_OUT, LAB_TAGS, LAB_WRITER_FIRST, LAB_WRITER_SHOP } from './fixture';
+import {
+  LAB_ARTICLE,
+  LAB_FEED,
+  LAB_HELD_POST,
+  LAB_SIGNED_OUT,
+  LAB_TAGS,
+  LAB_THREAD,
+  LAB_WRITER_FIRST,
+  LAB_WRITER_NAMED,
+  LAB_WRITER_SHOP,
+} from './fixture';
 
 export default async function ArticlesLabPage({ searchParams }: { searchParams: Promise<{ screen?: string }> }) {
   if (process.env.NODE_ENV === 'production') notFound();
   const { screen = 'feed' } = await searchParams;
 
   if (screen === 'article') return <ArticleView res={{ ok: true, data: LAB_ARTICLE }} writer={LAB_WRITER_FIRST} />;
+  if (screen === 'thread') return <ArticleView res={{ ok: true, data: LAB_THREAD }} writer={LAB_WRITER_NAMED} />;
+  if (screen === 'thread-shop') return <ArticleView res={{ ok: true, data: LAB_THREAD }} writer={LAB_WRITER_SHOP} />;
+  if (screen === 'held-post') return <ArticleView res={{ ok: true, data: LAB_HELD_POST }} writer={LAB_WRITER_NAMED} />;
   if (screen === 'signed-out') return <ArticleView res={{ ok: true, data: LAB_ARTICLE }} writer={LAB_SIGNED_OUT} />;
   if (screen === 'refused') return <ArticlesFeedView res={{ ok: false }} tag={null} sort="newest" />;
   if (screen === 'write' || screen === 'write-shop') {

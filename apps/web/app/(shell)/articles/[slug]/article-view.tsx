@@ -8,6 +8,7 @@ import { articleHref } from '@/lib/journal-move';
 import { ReportPageButton } from '@/app/_components/report-page-button';
 import { articleWhen, ArticleParagraph, BylineName, initialsOf, LinkCardView, TagChips } from '../_components/article-bits';
 import { ReplyBox } from '../_components/reply-box';
+import { HeldNote } from '../_components/held-note';
 
 /** One article, drawn from a read (drawing v15 "An article"). `null` is handled by the page (a real 404). */
 export function ArticleView({ res, writer }: { res: ArticleRead<Article>; writer: WriterState }) {
@@ -30,14 +31,22 @@ export function ArticleView({ res, writer }: { res: ArticleRead<Article>; writer
       return card && seg.kind === 'setnayan' ? [{ text: seg.text, card }] : [];
     });
   const loginHref = `/login?next=${encodeURIComponent(articleHref(a.slug))}`;
+  const myName = writer.signedIn ? writer.postingName : null;
+  // A held reply is only ever the viewer's own; it is not counted as a reply readers see.
+  const shownCount = a.replies.ok ? a.replies.data.filter((r) => !r.held).length : 0;
 
   return (
     <main className="mx-auto w-full max-w-2xl px-4 pb-24 pt-4 sm:px-6">
       <BackButton route="/articles/[slug]" params={{ slug: a.slug }} />
 
+      {a.held ? (
+        <div className="mt-2">
+          <HeldNote table="creator_chapters" id={a.chapterId} postingName={myName} />
+        </div>
+      ) : null}
       <article className="sn-frame mt-2 p-4">
         <p className="flex flex-wrap items-center gap-1 text-[13px] text-ink/70">
-          <BylineName byline={a.byline} />
+          <BylineName byline={a.byline} you={a.viewerIsAuthor && a.anonymous} />
           <span aria-hidden>·</span>
           <span>{articleWhen(a.publishedAt, undefined, a.byline.kind === 'journal')}</span>
         </p>
@@ -72,7 +81,7 @@ export function ArticleView({ res, writer }: { res: ArticleRead<Article>; writer
 
       <section className="mt-6" aria-labelledby="replies-heading">
         <h2 id="replies-heading" className="text-base font-semibold text-ink">
-          Replies {a.replies.ok ? <span className="text-ink/70">{a.replies.data.length}</span> : null}
+          Replies {a.replies.ok ? <span className="text-ink/70">{shownCount}</span> : null}
         </h2>
         {!a.replies.ok ? (
           <p role="alert" className="mt-2 text-sm text-danger-700">
@@ -90,10 +99,15 @@ export function ArticleView({ res, writer }: { res: ArticleRead<Article>; writer
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="flex flex-wrap items-center gap-1 text-[13px] text-ink/70">
-                    <BylineName byline={r.byline} />
+                    <BylineName byline={r.byline} you={r.mine && r.anonymous} />
                     <span aria-hidden>·</span>
                     <span>{articleWhen(r.createdAt)}</span>
                   </p>
+                  {r.held ? (
+                    <div className="mt-1">
+                      <HeldNote table="creator_chapter_replies" id={r.replyId} postingName={myName} />
+                    </div>
+                  ) : null}
                   <div className="mt-0.5">
                     <ArticleParagraph text={r.body} />
                   </div>
@@ -111,13 +125,16 @@ export function ArticleView({ res, writer }: { res: ArticleRead<Article>; writer
         )}
 
         <div id="write-a-reply" className="mt-4 scroll-mt-24">
-          <ReplyBox
-            chapterId={a.chapterId}
-            signedIn={writer.signedIn}
-            shopName={writer.signedIn ? writer.shopName : null}
-            postingName={writer.signedIn ? writer.postingName : null}
-            loginHref={loginHref}
-          />
+          {/* A held post takes no replies until it shows (the database refuses them: `article_is_open`). */}
+          {a.held ? null : (
+            <ReplyBox
+              chapterId={a.chapterId}
+              signedIn={writer.signedIn}
+              shopName={writer.signedIn ? writer.shopName : null}
+              postingName={myName}
+              loginHref={loginHref}
+            />
+          )}
         </div>
       </section>
     </main>

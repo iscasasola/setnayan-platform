@@ -146,6 +146,9 @@ export async function fetchPublishedChaptersResult(
     .eq('status', 'published')
     // 📰 The Journal is Setnayan's, not its owner's (PR #7919 review): never listed as a person's chapter.
     .eq('is_journal', false)
+    // 🕶 An anonymous post (Articles Stage 1) never shows under its writer's name, and a held one nowhere.
+    .eq('posted_anonymously', false)
+    .is('held_at', null)
     .order('published_at', { ascending: false });
   if (error) {
     console.error('[creator-public] published chapters read failed', error);
@@ -177,6 +180,8 @@ export async function fetchPublishedChapterByPublicId(
     .eq('public_id', publicId)
     .eq('status', 'published')
     .eq('is_journal', false) // 📰 a Journal post is an article, never a person's chapter
+    .eq('posted_anonymously', false) // 🕶 never under its writer's name (Articles Stage 1)
+    .is('held_at', null)
     .maybeSingle();
   if (!data) return null;
   const chapter = mapRow(data as Record<string, unknown>);
@@ -224,6 +229,8 @@ export async function fetchPublishedChapterForShare(
     .eq('public_id', publicId)
     .eq('status', 'published')
     .eq('is_journal', false) // 📰 a Journal post never shares as its owner's chapter
+    .eq('posted_anonymously', false) // 🕶 an anonymous post never shares under its writer's name
+    .is('held_at', null)
     .maybeSingle();
   if (error) {
     console.error('[creator-public] chapter share read failed', publicId, error);

@@ -2,49 +2,55 @@
 
 import { useState, useTransition } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { SendHorizontal } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { normalizePostingName } from '@/lib/article-links';
+import { articleRefusal, type ArticleRefusal } from '@/lib/article-refusals';
 import { FormRows, TypedRow } from '@/app/_components/form-row';
+import { ActionButton } from '@/components/action-button';
+import { useToast } from '@/app/_components/toast/toast-provider';
+import { PostingAs } from './posting-as';
 
 /**
- * Write a reply (drawing v15 "An article" · Replies). ONE level deep — there is nothing to reply TO but the
- * article (the table has no parent column).
+ * Write a reply (drawing v15 "An article" · Replies; Stage 1 of Articles like Reddit, 5 Dec 2026).
  *
  * 🔑 NO NEW SERVER ACTION AND NO NEW ROUTE. The reply is inserted through the visitor's own session into
- * `creator_chapter_replies`, whose RLS admits a signed-in author on a live article and whose trigger stamps the
- * shop the author speaks for — the database is the control, so the browser cannot choose any of it. The new
- * reply is appended in place (no page refresh); a refusal is said on screen, never swallowed.
+ * `creator_chapter_replies`, whose RLS admits a signed-in author on an open article and whose triggers decide the
+ * rest: the shop the author speaks for, the anonymous choice (refused for a shop), the hold on an anonymous reply
+ * that names a supplier, and the owner's rate limit. The browser chooses none of it. After a post the page is read
+ * again, so the reply appears with its "Anonymous N" number from the server; a refusal is said on screen and the
+ * words stay in the box.
  *
- * The first time a person with no shop replies, they choose the name they post under ("Your name on every post
- * and reply"). A shop never sees this — it always replies as the shop.
+ * Posting as Anonymous is the default (drawing: "Anonymous, by default"). A shop always replies as the shop. A
+ * person who picks their posting name and has none yet chooses it here, once.
  */
-export type NewReply = { replyId: string; body: string; createdAt: string; name: string; asShop: boolean };
-
 export function ReplyBox({
   chapterId,
   signedIn,
   shopName,
   postingName,
   loginHref,
-  onPosted,
 }: {
   chapterId: string;
   signedIn: boolean;
   shopName: string | null;
   postingName: string | null;
   loginHref: string;
-  onPosted?: (r: NewReply) => void;
 }) {
+  const router = useRouter();
+  const toast = useToast();
   const [body, setBody] = useState('');
   const [name, setName] = useState('');
+  const [anonymous, setAnonymous] = useState(!shopName);
   const [error, setError] = useState<string | null>(null);
-  const [posted, setPosted] = useState<NewReply[]>([]);
+  const [refused, setRefused] = useState<ArticleRefusal | null>(null);
   const [pending, start] = useTransition();
   const [myName, setMyName] = useState(postingName);
 
   if (!signedIn) {
     return (
-      <p className="text-sm text-ink/75">
+      <p className="text-sn-base text-ink/75">
         <Link href={loginHref} className="font-semibold text-link underline underline-offset-2">
           Sign in to reply
         </Link>
@@ -52,10 +58,11 @@ export function ReplyBox({
     );
   }
 
-  const needsName = !shopName && !myName;
+  const needsName = !shopName && !anonymous && !myName;
 
   function submit() {
     const text = body.trim();
+    setRefused(null);
     if (!text) return setError('Write something first.');
     let chosen: string | null = null;
     if (needsName) {
@@ -67,66 +74,52 @@ export function ReplyBox({
       const supabase = createClient();
       const { data: auth } = await supabase.auth.getUser();
       const uid = auth.user?.id;
-      if (!uid) return setError('Your session ended — sign in again to reply.');
+      if (!uid) return setError('Your session ended. Sign in again to reply.');
       if (chosen) {
         const { error: nameError } = await supabase.from('users').update({ posting_name: chosen }).eq('user_id', uid);
         if (nameError) {
-          return setError(/duplicate|unique/i.test(nameError.message) ? 'That name is taken — try another.' : 'We couldn’t save your name. Please try again.');
+          return setError(/duplicate|unique/i.test(nameError.message) ? 'That name is taken. Try another.' : 'We couldn’t save your name. Try again.');
         }
         setMyName(chosen);
       }
       const { data, error: insertError } = await supabase
         .from('creator_chapter_replies')
-        .insert({ chapter_id: chapterId, user_id: uid, body: text })
-        .select('reply_id, created_at, posted_as_vendor_id')
+        .insert({ chapter_id: chapterId, user_id: uid, body: text, posted_anonymously: !shopName && anonymous })
+        .select('reply_id, held_at')
         .single();
-      if (insertError || !data) return setError('That didn’t post. Please try again.');
-      const reply: NewReply = {
-        replyId: data.reply_id as string,
-        body: text,
-        createdAt: data.created_at as string,
-        name: shopName ?? chosen ?? myName ?? 'You',
-        asShop: Boolean(data.posted_as_vendor_id),
-      };
-      setPosted((p) => [...p, reply]);
-      onPosted?.(reply);
+      if (insertError || !data) {
+        const named = articleRefusal(insertError?.message);
+        return named ? setRefused(named) : setError('That didn’t post. Try again.');
+      }
       setBody('');
+      if (data.held_at) toast.info('Sent for a quick review');
+      router.refresh();
     });
   }
 
   return (
-    <div className="space-y-3">
-      {posted.map((r) => (
-        <div key={r.replyId} className="rounded-xl bg-ink/[0.03] px-3 py-2" data-new-reply>
-          <p className="text-[13px] text-ink/70">
-            <span className="font-medium text-ink">{r.name}</span>
-            {r.asShop ? <span className="ml-1 text-[11px] font-semibold text-ink/80">Supplier</span> : null} · now
-          </p>
-          <p className="whitespace-pre-line text-sm text-ink/90">{r.body}</p>
-        </div>
-      ))}
+    <div className="space-y-2">
+      <PostingAs shopName={shopName} postingName={myName} anonymous={anonymous} onChange={setAnonymous} />
       {needsName ? (
         <FormRows width="wide" data="reply-post-as">
           <TypedRow
-            name="Post as"
+            name="Your posting name"
             value={name}
             boxed
             maxLength={30}
-            placeholder="tagaytaybride"
             autoComplete="nickname"
             onType={setName}
             onKeep={(t) => {
               setName(t);
             }}
-            note="Your name on every post and reply. Your account stays behind it, so Report still works."
           />
         </FormRows>
-      ) : (
-        <p className="text-xs text-ink/70">
-          Replying as <span className="font-medium text-ink">{shopName ?? myName}</span>
-          {shopName ? ' — your shop, with the Supplier mark' : ''}
+      ) : null}
+      {refused ? (
+        <p role="alert" className="sn-tile p-3 text-sn-base text-ink/75" data-refused>
+          <span className="font-semibold text-ink">{refused.lead}</span> {refused.rest}
         </p>
-      )}
+      ) : null}
       <label className="block">
         <span className="sr-only">Write a reply</span>
         <textarea // field-ok: a reply composer — the chat composer's template (type, send), not a form row
@@ -139,13 +132,19 @@ export function ReplyBox({
         />
       </label>
       {error ? (
-        <p role="alert" className="text-sm text-danger-700">
+        <p role="alert" className="text-sn-base text-danger-700">
           {error}
         </p>
       ) : null}
-      <button type="button" onClick={submit} disabled={pending} className="ab ab-brand ab-main inline-flex min-h-11 items-center">
-        {pending ? 'Posting…' : 'Reply'}
-      </button>
+      <ActionButton
+        tone="brand"
+        main
+        icon={SendHorizontal}
+        label="Reply"
+        type="button"
+        onClick={submit}
+        busy={pending ? 'Posting…' : undefined}
+      />
     </div>
   );
 }

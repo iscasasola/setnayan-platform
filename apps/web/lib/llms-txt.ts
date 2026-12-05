@@ -645,6 +645,7 @@ function oneLine(s: string): string {
 function whoseWords(b: Byline): string {
   if (b.kind === 'journal') return JOURNAL_BYLINE;
   if (b.kind === 'shop') return `a supplier’s post by ${oneLine(b.name)}`;
+  if (b.kind === 'anonymous') return 'an anonymous member’s post';
   return `a member’s post by ${oneLine(b.name)}`;
 }
 

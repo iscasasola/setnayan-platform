@@ -1,6 +1,7 @@
 'use server';
 
 import { normalizePostingName, normalizeTags } from '@/lib/article-links';
+import { articleRefusalLine } from '@/lib/article-refusals';
 import { articleHref } from '@/lib/journal-move';
 import { after } from 'next/server';
 import { revalidatePath } from 'next/cache';
@@ -243,8 +244,11 @@ async function postArticle(formData: FormData, supabase: Awaited<ReturnType<type
   if (!body) fail('Write your post first.', WRITE_SHEET);
   const tags = normalizeTags(formData.getAll('tags').flatMap((t) => (typeof t === 'string' ? t.split(',') : [])));
 
+  // Stage 1 (5 Dec 2026): Anonymous or the posting name. The database refuses an anonymous post from a shop and
+  // holds one that names a supplier — this only passes the writer's choice on.
+  const anonymous = formData.get('posted_anonymously') === '1';
   const wantsName = formData.get('posting_name');
-  if (typeof wantsName === 'string' && wantsName.trim()) {
+  if (!anonymous && typeof wantsName === 'string' && wantsName.trim()) {
     const name = normalizePostingName(wantsName);
     if (!name) fail('Pick a name of 3–30 letters, numbers, dots or underscores.', WRITE_SHEET);
     const { error: nameError } = await supabase.from('users').update({ posting_name: name }).eq('user_id', userId);
@@ -263,10 +267,12 @@ async function postArticle(formData: FormData, supabase: Awaited<ReturnType<type
       tags,
       status: 'published',
       published_at: new Date().toISOString(),
+      posted_anonymously: anonymous,
     })
     .select('slug')
     .single();
-  if (error || !data?.slug) fail('That didn’t post. Please try again.', WRITE_SHEET);
+  // A refusal the writer can act on (slow down · posting paused · a shop speaks as the shop) is named; the words stay.
+  if (error || !data?.slug) fail(articleRefusalLine(error?.message) ?? 'That didn’t post. Please try again.', WRITE_SHEET);
   clearHomeShelf('stories');
   revalidatePath('/articles');
   redirect(articleHref(data.slug as string));

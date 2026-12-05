@@ -99,7 +99,7 @@ export function articleMetaDescription(text: string, max = 155): string {
 
 /** A person posts as a Person; a shop always as the shop (ruled 17 Nov) — an Organization. */
 function agent(b: Byline): Record<string, unknown> {
-  return { '@type': b.kind === 'person' ? 'Person' : 'Organization', name: b.name };
+  return { '@type': b.kind === 'person' || b.kind === 'anonymous' ? 'Person' : 'Organization', name: b.name };
 }
 
 /**

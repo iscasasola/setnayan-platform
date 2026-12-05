@@ -78,16 +78,18 @@ export const LAB_ARTICLE: Article = {
     'The weather service’s season guide: pagasa.dost.gov.ph/climate/climate-of-the-philippines',
   isJournal: true,
   viewerIsAuthor: false,
+  held: false,
+  anonymous: false,
   linkCards: [
     { path: '/taal-vista-hotel', kind: 'shop', title: 'Taal Vista Hotel', line: 'Tagaytay · Verified', imageUrl: null },
   ],
   replies: {
     ok: true,
     data: [
-      { replyId: 'r1', body: 'We picked April for the beach and it was perfect. Book the venue first.', byline: { kind: 'person', name: 'tagaytaybride' }, createdAt: ago(1 * H), mine: false },
-      { replyId: 'r2', body: 'Same — April, and the photographer still had our date.', byline: { kind: 'person', name: 'jose_and_maria' }, createdAt: ago(0.66 * H), mine: false },
-      { replyId: 'r3', body: 'April weekends go first here — we open next year’s calendar every June.', byline: { kind: 'shop', name: 'Taal Vista Hotel' }, createdAt: ago(0.5 * H), mine: false },
-      { replyId: 'r4', body: 'December was lovely but every supplier was booked a year out.', byline: { kind: 'person', name: 'pia.plans' }, createdAt: ago(0.33 * H), mine: false },
+      { replyId: 'r1', body: 'We picked April for the beach and it was perfect. Book the venue first.', byline: { kind: 'person', name: 'tagaytaybride' }, createdAt: ago(1 * H), mine: false, held: false, anonymous: false },
+      { replyId: 'r2', body: 'Same — April, and the photographer still had our date.', byline: { kind: 'person', name: 'jose_and_maria' }, createdAt: ago(0.66 * H), mine: false, held: false, anonymous: false },
+      { replyId: 'r3', body: 'April weekends go first here — we open next year’s calendar every June.', byline: { kind: 'shop', name: 'Taal Vista Hotel' }, createdAt: ago(0.5 * H), mine: false, held: false, anonymous: false },
+      { replyId: 'r4', body: 'December was lovely but every supplier was booked a year out.', byline: { kind: 'person', name: 'pia.plans' }, createdAt: ago(0.33 * H), mine: false, held: false, anonymous: false },
     ],
   },
 };
@@ -95,3 +97,49 @@ export const LAB_ARTICLE: Article = {
 export const LAB_WRITER_FIRST: WriterState = { signedIn: true, userId: 'u-lab', shopName: null, postingName: null, readFailed: false };
 export const LAB_WRITER_SHOP: WriterState = { signedIn: true, userId: 'u-shop', shopName: 'Taal Vista Hotel', postingName: null, readFailed: false };
 export const LAB_SIGNED_OUT: WriterState = { signedIn: false };
+
+/**
+ * Stage 1 (drawing 5 Dec 2026, screens 19–22): a member's post by "Anonymous 1", read by maria.plans, whose own
+ * anonymous reply names a supplier and is held — only she sees it, with "Show it now with my posting name".
+ */
+export const LAB_THREAD: Article = {
+  slug: 'garden-or-church-in-tagaytay-for-150-guests',
+  publicId: 'S89C-LAB0000001',
+  title: 'Garden or church in Tagaytay for 150 guests?',
+  excerpt: null,
+  tags: ['tagaytay', 'venues'],
+  byline: { kind: 'anonymous', name: 'Anonymous 1' },
+  replyCount: 3,
+  publishedAt: ago(3 * H),
+  updatedAt: ago(3 * H),
+  chapterId: '00000000-0000-0000-0000-000000000002',
+  body:
+    'We’re torn between a church ceremony with a garden reception, or doing everything in one garden. Half of our guests are seniors coming from Manila.\n\n' +
+    'Has anyone done either? Ano ang hindi ninyo inaasahan on the day?',
+  isJournal: false,
+  viewerIsAuthor: false,
+  held: false,
+  anonymous: true,
+  linkCards: [],
+  replies: {
+    ok: true,
+    data: [
+      { replyId: 't1', body: 'Garden lahat. Mas madali sa lolo’t lola: walang lipat, walang traffic sa pagitan.', byline: { kind: 'anonymous', name: 'Anonymous 2' }, createdAt: ago(2.5 * H), mine: false, held: false, anonymous: true },
+      { replyId: 't2', body: 'Giveaways din ang una sa listahan ko. Okay, tanggal na!', byline: { kind: 'anonymous', name: 'Anonymous 1' }, createdAt: ago(2 * H), mine: false, held: false, anonymous: true },
+      { replyId: 't3', body: 'Church muna kami, then garden. Sulit, pero mag-shuttle kayo.', byline: { kind: 'person', name: 'pia.plans' }, createdAt: ago(1 * H), mine: false, held: false, anonymous: false },
+      { replyId: 't4', body: 'Okay naman ang Lutong Bahay Catering, pero kulang ang serving sa amin.', byline: { kind: 'anonymous', name: 'Anonymous 3' }, createdAt: ago(0.01 * H), mine: true, held: true, anonymous: true },
+    ],
+  },
+};
+
+/** The same post as its own writer sees it while it is held (it named a supplier). */
+export const LAB_HELD_POST: Article = {
+  ...LAB_THREAD,
+  title: 'Tala Studio — worth it for a 150-guest wedding?',
+  viewerIsAuthor: true,
+  held: true,
+  replyCount: 0,
+  replies: { ok: true, data: [] },
+};
+
+export const LAB_WRITER_NAMED: WriterState = { signedIn: true, userId: 'u-maria', shopName: null, postingName: 'maria.plans', readFailed: false };

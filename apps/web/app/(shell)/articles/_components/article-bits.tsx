@@ -21,11 +21,17 @@ export function articleWhen(iso: string | null, now: Date = new Date(), dated = 
   return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Manila' });
 }
 
-/** The writer's name — a shop wears the Supplier mark; Setnayan's own posts read `JOURNAL_BYLINE` ("Setnayan"). */
-export function BylineName({ byline }: { byline: Byline }) {
+/**
+ * The writer's name — a shop wears the Supplier mark; Setnayan's own posts read `JOURNAL_BYLINE` ("Setnayan"); an
+ * anonymous writer reads "Anonymous 1". `you` adds the small "You" the writer alone sees on their own words.
+ */
+export function BylineName({ byline, you = false }: { byline: Byline; you?: boolean }) {
   return (
     <span className={`inline-flex items-center gap-1 font-medium ${byline.kind === 'journal' ? 'text-mulberry' : 'text-ink'}`}>
       {byline.name}
+      {you ? (
+        <span className="rounded-full bg-ink/[0.06] px-1.5 py-0.5 text-sn-xs font-semibold text-ink/80">You</span>
+      ) : null}
       {byline.kind === 'shop' ? (
         <span className="inline-flex items-center gap-0.5 rounded-full bg-ink/[0.06] px-1.5 py-0.5 text-[11px] font-semibold text-ink/80">
           <BadgeCheck aria-hidden className="h-3 w-3" strokeWidth={2} />

@@ -32,12 +32,109 @@ W4, W5, W6 (outside admin) and W14 change no address, so they have no board.
 
 ## Still old, no approved drawing
 
-What is left to draw. These are the Appendix C screens for which the corpus search found **no approved drawing of the screen and no approved pattern**.
+What is left. These are the Appendix C screens with **no approved drawing of the screen itself**. The last column says what exists today:
+nothing; a drawing that no decision-log row marks approved; or only an approved pattern.
 Ordered by how often a person meets the page, most often first. The order is a rule (`_src/old.mjs`), not a measured number:
 a tab's own screen or view, then a record or tool opened from a tab's list, then set-up done now and then, then rare pages. Within a group the owner's order: supplier, host, guest, visitor, admin.
 The full list, with the screens that are already drawn, is `old-pages.html`.
 
 <!-- still-old:start -->
+**A tab's own screen (5)**
+
+| Address | Person | Folds into | Layout | Exists today |
+|---|---|---|---|---|
+| `/dashboard/[eventId]/manpower` | Host | Suppliers | List with a row sheet | nothing |
+| `/dashboard/[eventId]/sponsors` | Host | Guests | List with a row sheet | nothing |
+| `/dashboard/[eventId]/contracts` | Host | Suppliers | List with a row sheet | a drawing, not approved |
+| `/dashboard/[eventId]/alaala` | Host | Memories | Maker, full-screen tool | a drawing, not approved |
+| `/vendor-invite/[slug]` | Visitor | Suppliers | Join or accept card | a pattern only |
+
+**Opened from a tab's list (28)**
+
+| Address | Person | Folds into | Layout | Exists today |
+|---|---|---|---|---|
+| `/vendor-dashboard/clients/[eventId]/mood-board` | Supplier | Clients | One record with folds | a pattern only |
+| `/vendor-dashboard/services/[serviceId]` | Supplier | Service cards | Maker, full-screen tool | a pattern only |
+| `/vendor-dashboard/services/new/[category]` | Supplier | Service cards | Step-by-step setup | a pattern only |
+| `/dashboard/[eventId]/activity` | Host | Today | List with a row sheet | nothing |
+| `/dashboard/[eventId]/clearance` | Host | Today | List with a row sheet | nothing |
+| `/dashboard/[eventId]/documents` | Host | Suppliers | List with a row sheet | nothing |
+| `/dashboard/[eventId]/alaala/assignments` | Host | Memories | List with a row sheet | a drawing, not approved |
+| `/dashboard/[eventId]/disputes` | Host | Suppliers | Settings form | a drawing, not approved |
+| `/dashboard/[eventId]/guests/claims` | Host | Guests | List with a row sheet | a drawing, not approved |
+| `/dashboard/[eventId]/guests/souvenirs` | Host | Guests | List with a row sheet | a drawing, not approved |
+| `/dashboard/[eventId]/paperwork` | Host | Today | List with a row sheet | a drawing, not approved |
+| `/dashboard/[eventId]/guests/invite` | Host | Guests | Settings form | a drawing, not approved |
+| `/dashboard/[eventId]/studio/photo-delivery` | Host | Memories | Settings form | a drawing, not approved |
+| `/dashboard/[eventId]/memories/thank-you` | Host | Memories | Maker, full-screen tool | a drawing, not approved |
+| `/dashboard/[eventId]/date-selection` | Host | Today | Step-by-step setup | a drawing, not approved |
+| `/dashboard/[eventId]/guests/import` | Host | Guests | Step-by-step setup | a drawing, not approved |
+| `/dashboard/[eventId]/seating/walkthrough` | Host | Guests | List with a row sheet | a drawing, not approved |
+| `/dashboard/[eventId]/studio/papic/crew` | Host | Memories | Live control room | a drawing, not approved |
+| `/[slug]/everyone` | Guest | Opens on top of the Event Hub | Guest Event Hub page | nothing |
+| `/[slug]/venue` | Guest | Opens on top of the Event Hub | Maker, full-screen tool | nothing |
+| `/live` | Guest | Screens at the venue | Live control room | nothing |
+| `/suppliers` | Visitor | Suppliers | Directory, search results | nothing |
+| `/suppliers/wedding/catering` | Visitor | Suppliers | Directory, search results | nothing |
+| `/suppliers/wedding/catering/makati` | Visitor | Suppliers | Directory, search results | nothing |
+| `/v/[slug]/booth` | Visitor | Suppliers | Maker, full-screen tool | nothing |
+| `/v/[slug]/story/[eventSlug]` | Visitor | Suppliers | Public shop page | nothing |
+| `/admin/editorial-review/[editorialId]` | Admin | Work | One record with folds | a pattern only |
+| `/admin/force-majeure/[flagId]` | Admin | Work | One record with folds | a pattern only |
+
+**Set-up, now and then (31)**
+
+| Address | Person | Folds into | Layout | Exists today |
+|---|---|---|---|---|
+| `/vendor-dashboard/website` | Supplier | Shop | Maker, full-screen tool | nothing |
+| `/vendor-dashboard/deep-search` | Supplier | Shop | Numbers, insights | a drawing, not approved |
+| `/vendor-dashboard/profile` | Supplier | Shop | Settings form | a pattern only |
+| `/open-shop/invite` | Supplier | The way in | Step-by-step setup | a pattern only |
+| `/dashboard/[eventId]/access-requests` | Host | Guests | List with a row sheet | nothing |
+| `/dashboard/[eventId]/pabuya` | Host | Hub › Tools | Settings form | nothing |
+| `/dashboard/[eventId]/details` | Host | Today | One record with folds | nothing |
+| `/dashboard/[eventId]/studio/guest-columns` | Host | Guests | List with a row sheet | nothing |
+| `/dashboard/creator` | Host | My Home: the photo and ⚙ | Settings form | nothing |
+| `/panood/control/[eventId]` | Host | Hub › Tools | Live control room | nothing |
+| `/dashboard/[eventId]/orders` | Host | Hub › Tools | List with a row sheet | a drawing, not approved |
+| `/dashboard/[eventId]/invitation` | Host | Hub | List with a row sheet | a drawing, not approved |
+| `/dashboard/[eventId]/studio/playlist` | Host | Chat, on the top bar | List with a row sheet | a drawing, not approved |
+| `/dashboard/[eventId]/studio/save-the-date` | Host | Hub | Maker, full-screen tool | a drawing, not approved |
+| `/dashboard/[eventId]/website/living-hero` | Host | Hub | Maker, full-screen tool | a drawing, not approved |
+| `/dashboard/[eventId]/live` | Host | Memories | Live control room | a drawing, not approved |
+| `/dashboard/[eventId]/studio/live-studio-control` | Host | Hub › Tools | Live control room | a drawing, not approved |
+| `/join/[eventId]/connect/confirm` | Guest | Links with a token | Join or accept card | nothing |
+| `/join/[eventId]/set-password` | Guest | Links with a token | Join or accept card | nothing |
+| `/join/[eventId]/success` | Guest | Links with a token | Join or accept card | nothing |
+| `/about` | Visitor | Footer | Public story page | nothing |
+| `/creators` | Visitor | Articles | Public story page | nothing |
+| `/download` | Visitor | Footer | Public story page | nothing |
+| `/our-story` | Visitor | Footer | Public story page | nothing |
+| `/tl/about` | Visitor | Footer | Public story page | nothing |
+| `/vendor/claim/[token]/finalize` | Visitor | Links for other people | Join or accept card | a pattern only |
+| `/help/what-is-setnayan` | Visitor | Help | Public story page | a pattern only |
+| `/tl/features` | Visitor | Features | Public story page | a pattern only |
+| `/pricing` | Visitor | Pricing | Pricing | a pattern only |
+| `/pricing/plan` | Visitor | Pricing | Pricing | a pattern only |
+| `/admin/ugat/map` | Admin | Catalogue | Maker, full-screen tool | nothing |
+
+**Rare (13)**
+
+| Address | Person | Folds into | Layout | Exists today |
+|---|---|---|---|---|
+| `/host/accept/[token]` | Host | Guests | Join or accept card | nothing |
+| `/dashboard/[eventId]/invitation/print` | Host | Hub | Print sheet | nothing |
+| `/dashboard/[eventId]/studio/panood/cameras/print` | Host | Hub › Tools | Print sheet | nothing |
+| `/dashboard/[eventId]/seating/chart` | Host | Guests | Print sheet | a drawing, not approved |
+| `/dashboard/[eventId]/studio/panood/setup` | Host | Hub › Tools | Step-by-step setup | a drawing, not approved |
+| `/dashboard/[eventId]/studio/panood/setup/venue-check` | Host | Hub › Tools | Step-by-step setup | a drawing, not approved |
+| `/dashboard/[eventId]/studio/panood/cameras` | Host | Hub › Tools | List with a row sheet | a drawing, not approved |
+| `/claim/*` | Guest | Links with a token | Join or accept card | nothing |
+| `/join/crew/*` | Guest | Links with a token | Join or accept card | nothing |
+| `/papic/join/[token]` | Guest | Links with a token | Join or accept card | nothing |
+| `/papic/demo/*` | Guest | Links with a token | Join or accept card | nothing |
+| `/join/[eventId]` | Guest | Links with a token | Join or accept card | a pattern only |
+| `/vendor/claim/[token]` | Visitor | Links for other people | Join or accept card | a pattern only |
 
 <!-- still-old:end -->
 

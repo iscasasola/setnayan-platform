@@ -1,0 +1,1640 @@
+[
+ {
+  "url": "/vendor-invite/[slug]",
+  "covered": "pattern",
+  "drawing": "prototypes/gown_maker_way_in_2026-12-03/index.html",
+  "frame": "C1–C5 · couple landing (scan no account · signed in 'Add to which event?' · Ghost · couldn't read · used code)",
+  "date": "3 Dec 2026",
+  "log_line": 7956,
+  "note": "Draws this landing for a gown-share scan; plain Shortlist scan unframed."
+ },
+ {
+  "url": "/vendor/claim/[token]",
+  "covered": "pattern",
+  "drawing": "prototypes/onboarding_every_step_2026-11-10/index.html",
+  "frame": "E · Open shop — Claim · 1 of 6 'You're invited — the claim door'",
+  "date": "10 Nov 2026",
+  "log_line": 5999,
+  "note": "Door it opens is drawn; 19 Nov redraw missing from corpus."
+ },
+ {
+  "url": "/vendor/claim/[token]/finalize",
+  "covered": "pattern",
+  "drawing": "prototypes/open_shop_redesign_2026-11-06/open-shop-redesign-v21.html",
+  "frame": "Claim path · refused dead ends ('This link was already used.' · 'This link is for a supplier account.')",
+  "date": "10 Nov 2026",
+  "log_line": 5999,
+  "note": "Only its refusal dead ends drawn; 19 Nov redraw missing."
+ },
+ {
+  "url": "/onboarding/simple",
+  "covered": "yes",
+  "drawing": "prototypes/onboarding_every_step_2026-11-10/index.html",
+  "frame": "D · Simple event (#simple) · 1 of 1 'New get-together', Now beside Proposed",
+  "date": "10 Nov 2026",
+  "log_line": 5999,
+  "note": "One step on the onboarding template; button Make the event."
+ },
+ {
+  "url": "/about",
+  "covered": "no",
+  "drawing": "",
+  "frame": "",
+  "date": "",
+  "log_line": null,
+  "note": "Not among the five public pages drawn (Part H)."
+ },
+ {
+  "url": "/creators",
+  "covered": "no",
+  "drawing": "",
+  "frame": "",
+  "date": "",
+  "log_line": null,
+  "note": "Storytellers page never drawn in the website look."
+ },
+ {
+  "url": "/download",
+  "covered": "no",
+  "drawing": "",
+  "frame": "",
+  "date": "",
+  "log_line": null,
+  "note": "Only text rulings on its buttons (24 Nov); no drawing."
+ },
+ {
+  "url": "/help/what-is-setnayan",
+  "covered": "pattern",
+  "drawing": "prototypes/guide_help_2026-11-20/index.html",
+  "frame": "3 · A topic (answers open in place) · 4 · A guide",
+  "date": "21 Nov 2026",
+  "log_line": 6909,
+  "note": "Single-answer page has no frame; Help family look is approved."
+ },
+ {
+  "url": "/our-story",
+  "covered": "no",
+  "drawing": "",
+  "frame": "",
+  "date": "",
+  "log_line": null,
+  "note": "No drawing found."
+ },
+ {
+  "url": "/tl/about",
+  "covered": "no",
+  "drawing": "",
+  "frame": "",
+  "date": "",
+  "log_line": null,
+  "note": "Tagalog twin of /about; neither is drawn."
+ },
+ {
+  "url": "/tl/features",
+  "covered": "pattern",
+  "drawing": "prototypes/features_page_2026-11-11/index-v3.html",
+  "frame": "Features page v3 (the English hub)",
+  "date": "11 Nov 2026",
+  "log_line": 6054,
+  "note": "English hub approved, old look; 20 Nov redraw not approved."
+ },
+ {
+  "url": "/suppliers",
+  "covered": "no",
+  "drawing": "",
+  "frame": "",
+  "date": "",
+  "log_line": null,
+  "note": "Approved Discover drawing leaves it alone; only cards are drawn."
+ },
+ {
+  "url": "/suppliers/wedding/catering",
+  "covered": "no",
+  "drawing": "",
+  "frame": "",
+  "date": "",
+  "log_line": null,
+  "note": "Landing pages \"left alone\" in the 12 Nov Discover drawing."
+ },
+ {
+  "url": "/suppliers/wedding/catering/makati",
+  "covered": "no",
+  "drawing": "",
+  "frame": "",
+  "date": "",
+  "log_line": null,
+  "note": "Landing pages \"left alone\" in the 12 Nov Discover drawing."
+ },
+ {
+  "url": "/v/[slug]",
+  "covered": "yes",
+  "drawing": "prototypes/shop_website_two_looks_2026-11-15/site.html",
+  "frame": "Supplier Website Looks · Not verified and Verified",
+  "date": "15 Nov 2026",
+  "log_line": 6387,
+  "note": "Also walkthrough5 frame 2b, one main button (1 Dec, log 7911)."
+ },
+ {
+  "url": "/v/[slug]/booth",
+  "covered": "no",
+  "drawing": "",
+  "frame": "",
+  "date": "",
+  "log_line": null,
+  "note": "3D booth showcase and its \"not set up\" card never drawn."
+ },
+ {
+  "url": "/v/[slug]/cached",
+  "covered": "yes",
+  "drawing": "prototypes/shop_website_two_looks_2026-11-15/site.html",
+  "frame": "Supplier Website Looks · Not verified and Verified",
+  "date": "15 Nov 2026",
+  "log_line": 6387,
+  "note": "Same render as the shop page; internal cache route."
+ },
+ {
+  "url": "/v/[slug]/story/[eventSlug]",
+  "covered": "no",
+  "drawing": "",
+  "frame": "",
+  "date": "",
+  "log_line": null,
+  "note": "Story page ruled for Ultra (19 Nov) but never drawn."
+ },
+ {
+  "url": "/pricing",
+  "covered": "pattern",
+  "drawing": "prototypes/front_page_home_2026-11-20_usp/site/index.html",
+  "frame": "Website blocks (hero · plan rows · close); HOUSE_DESIGN_STANDARD Part H4 gives the Pricing order",
+  "date": "20 Nov 2026",
+  "log_line": 6879,
+  "note": "pricing_2026-11-20 not approved; 25 Oct approved drawing is the old look."
+ },
+ {
+  "url": "/pricing/plan",
+  "covered": "pattern",
+  "drawing": "prototypes/pricing_ours_only_2026-10-25/quiz.html",
+  "frame": "The questionnaire, one question per screen",
+  "date": "25 Oct 2026",
+  "log_line": 5212,
+  "note": "Approved in old look; K4/E1 cut to 3 questions, undrawn."
+ },
+ {
+  "url": "/claim/*",
+  "covered": "no",
+  "drawing": "",
+  "frame": "",
+  "date": "",
+  "log_line": null,
+  "note": "Alaga claim door; no drawing, only shared DoorShell code."
+ },
+ {
+  "url": "/join/[eventId]",
+  "covered": "pattern",
+  "drawing": "prototypes/guest_ticket_flow_2026-09-29.html",
+  "frame": "Jomar, who asked to join: 'Sent to the couple' · 'Waiting for the couple to confirm you' (entry form: guest_pathway_2026-09-27.html frames 7a–7c)",
+  "date": "29 Sep 2026",
+  "log_line": 4442,
+  "note": "Request states drawn in the couple's theme; this door itself unframed."
+ },
+ {
+  "url": "/join/[eventId]/connect/confirm",
+  "covered": "no",
+  "drawing": "",
+  "frame": "",
+  "date": "",
+  "log_line": null,
+  "note": "Words ruled 30 Sep (log 4470); no drawing."
+ },
+ {
+  "url": "/join/[eventId]/set-password",
+  "covered": "no",
+  "drawing": "",
+  "frame": "",
+  "date": "",
+  "log_line": null,
+  "note": "No drawing found."
+ },
+ {
+  "url": "/join/[eventId]/success",
+  "covered": "no",
+  "drawing": "",
+  "frame": "",
+  "date": "",
+  "log_line": null,
+  "note": "Ticket-flow 'You're in!' frame is the ticket page, not this."
+ },
+ {
+  "url": "/join/crew/*",
+  "covered": "no",
+  "drawing": "",
+  "frame": "",
+  "date": "",
+  "log_line": null,
+  "note": "Only the supplier's Crew row is drawn, not the phone landing."
+ },
+ {
+  "url": "/join/crew/[token]",
+  "covered": "no",
+  "drawing": "",
+  "frame": "",
+  "date": "",
+  "log_line": null,
+  "note": "Only the supplier's Crew row is drawn, not the phone landing."
+ },
+ {
+  "url": "/papic/join/[token]",
+  "covered": "no",
+  "drawing": "",
+  "frame": "",
+  "date": "",
+  "log_line": null,
+  "note": "Forwarding interstitial; never drawn."
+ },
+ {
+  "url": "/[slug]",
+  "covered": "yes",
+  "drawing": "prototypes/walkthrough5_two_drawings_2026-12-01.html",
+  "frame": "1 · The guest's Event Hub (Proposed · 390 light)",
+  "date": "1 Dec 2026",
+  "log_line": 7911,
+  "note": "Also 3 Dec exit drawing (log 7971) and 15 Oct one-page."
+ },
+ {
+  "url": "/[slug]/everyone",
+  "covered": "no",
+  "drawing": "",
+  "frame": "",
+  "date": "",
+  "log_line": null,
+  "note": "Log 4204: list shows inline; route kept for old links."
+ },
+ {
+  "url": "/[slug]/find-seat",
+  "covered": "yes",
+  "drawing": "prototypes/find_your_seat_2026-09-27.html",
+  "frame": "A1–A4 your seat · B1–B5 open-link search · C1 desktop",
+  "date": "27 Sep 2026",
+  "log_line": 4309,
+  "note": "Approved in couple's theme, before the 20 Nov house standard."
+ },
+ {
+  "url": "/[slug]/pabuya",
+  "covered": "yes",
+  "drawing": "prototypes/egifts_wish_list_2026-10-08_fable.html",
+  "frame": "Frames 12–24 · guest E-Gifts list, its looks, send sheet, thank you",
+  "date": "8 Oct 2026",
+  "log_line": 4879,
+  "note": "Guest list in the event's look; frames 01–28 are the contract."
+ },
+ {
+  "url": "/[slug]/venue",
+  "covered": "no",
+  "drawing": "",
+  "frame": "",
+  "date": "",
+  "log_line": null,
+  "note": "Only a 'Walk the room in 3D' link is drawn."
+ },
+ {
+  "url": "/live",
+  "covered": "no",
+  "drawing": "",
+  "frame": "",
+  "date": "",
+  "log_line": null,
+  "note": "Venue screen pairing built from rulings; no drawing found."
+ },
+ {
+  "url": "/papic/demo/*",
+  "covered": "no",
+  "drawing": "",
+  "frame": "",
+  "date": "",
+  "log_line": null,
+  "note": "July homepage demo; no drawing."
+ },
+ {
+  "url": "/papic/guest",
+  "covered": "yes",
+  "drawing": "prototypes/papic_camera_complete_2026-10-24_fable.html",
+  "frame": "Papic camera, complete (Photo · Snippet · Selfie · Tag · My shots · Offline · Credits ran out)",
+  "date": "24 Oct 2026",
+  "log_line": 5168,
+  "note": "Camera drawn; the dead-end 'Open my invitation' state is not."
+ },
+ {
+  "url": "/dashboard/[eventId]/access-requests",
+  "covered": "no",
+  "drawing": "",
+  "frame": "",
+  "date": "",
+  "log_line": null,
+  "note": "No frame anywhere; 1 Dec row only fixed its wording."
+ },
+ {
+  "url": "/dashboard/[eventId]/activity",
+  "covered": "no",
+  "drawing": "",
+  "frame": "",
+  "date": "",
+  "log_line": null,
+  "note": "No drawing of the activity feed found."
+ },
+ {
+  "url": "/dashboard/[eventId]/alaala/assignments",
+  "covered": "unapproved",
+  "drawing": "prototypes/event_pages_memories_doors_2026-11-16/event_pages_memories_doors_2026-11-16_fable.html",
+  "frame": "Story Assignments",
+  "date": "17 Nov 2026",
+  "log_line": 6577,
+  "note": "Exact frame, drawn on owner order; never marked approved."
+ },
+ {
+  "url": "/dashboard/[eventId]/clearance",
+  "covered": "no",
+  "drawing": "",
+  "frame": "",
+  "date": "",
+  "log_line": null,
+  "note": "No drawing of Close out the day found."
+ },
+ {
+  "url": "/dashboard/[eventId]/contracts",
+  "covered": "unapproved",
+  "drawing": "prototypes/event_pages_suppliers_doors_2026-11-16/event_pages_suppliers_doors_2026-11-16_fable.html",
+  "frame": "Contracts (Supplier contracts)",
+  "date": "16 Nov 2026",
+  "log_line": 6576,
+  "note": "Exact frame; owner answered batch questions, no approve row."
+ },
+ {
+  "url": "/dashboard/[eventId]/disputes",
+  "covered": "unapproved",
+  "drawing": "prototypes/event_pages_suppliers_doors_2026-11-16/event_pages_suppliers_doors_2026-11-16_fable.html",
+  "frame": "Disputes",
+  "date": "16 Nov 2026",
+  "log_line": 6576,
+  "note": "Exact frame; owner answered batch questions, no approve row."
+ },
+ {
+  "url": "/dashboard/[eventId]/documents",
+  "covered": "no",
+  "drawing": "",
+  "frame": "",
+  "date": "",
+  "log_line": null,
+  "note": "Only a \"See all documents\" link is drawn."
+ },
+ {
+  "url": "/dashboard/[eventId]/guests/checkin",
+  "covered": "yes",
+  "drawing": "prototypes/event_pages_guests_doors_2026-11-16/event_pages_guests_doors_2026-11-16_fable.html",
+  "frame": "Check-in desk (Guests, Suppliers, Team)",
+  "date": "16 Nov 2026",
+  "log_line": 6575,
+  "note": "Owner \"Yes, approve\"; drawn in the 16 Nov look."
+ },
+ {
+  "url": "/dashboard/[eventId]/guests/claims",
+  "covered": "unapproved",
+  "drawing": "prototypes/event_pages_hub_doors_2026-11-17/event_pages_hub_doors_2026-11-17_fable.html",
+  "frame": "Requests",
+  "date": "17 Nov 2026",
+  "log_line": 6582,
+  "note": "Exact frame in hub batch; no approve row."
+ },
+ {
+  "url": "/dashboard/[eventId]/guests/souvenirs",
+  "covered": "unapproved",
+  "drawing": "prototypes/final-check-area-2_2026-11-25/",
+  "frame": "",
+  "date": "25 Nov 2026",
+  "log_line": null,
+  "note": "Only named in unapproved final-check area 2 section 3."
+ },
+ {
+  "url": "/dashboard/[eventId]/manpower",
+  "covered": "no",
+  "drawing": "",
+  "frame": "",
+  "date": "",
+  "log_line": null,
+  "note": "No host drawing; only a door row elsewhere."
+ },
+ {
+  "url": "/dashboard/[eventId]/orders",
+  "covered": "unapproved",
+  "drawing": "prototypes/event_dashboard_clean_2026-11-16/event_dashboard_clean_2026-11-16_fable.html",
+  "frame": "Your services, opened",
+  "date": "16 Nov 2026",
+  "log_line": 6568,
+  "note": "Extended Orders drawn 16 Nov; its Today door moved 1 Dec."
+ },
+ {
+  "url": "/dashboard/[eventId]/pabuya",
+  "covered": "no",
+  "drawing": "",
+  "frame": "",
+  "date": "",
+  "log_line": null,
+  "note": "Only the 8 Oct wish-list drawing, already built."
+ },
+ {
+  "url": "/dashboard/[eventId]/paperwork",
+  "covered": "unapproved",
+  "drawing": "prototypes/final-check-area-2_2026-11-25/",
+  "frame": "",
+  "date": "25 Nov 2026",
+  "log_line": null,
+  "note": "Drawn in final-check area 2 section 5; approval pending."
+ },
+ {
+  "url": "/dashboard/[eventId]/sponsors",
+  "covered": "no",
+  "drawing": "",
+  "frame": "",
+  "date": "",
+  "log_line": null,
+  "note": "25 Nov ruling moves sponsors into Guests; no page drawing."
+ },
+ {
+  "url": "/dashboard/[eventId]/vendors/categories",
+  "covered": "yes",
+  "drawing": "prototypes/suppliers_simplest_2026-12-02/index.html",
+  "frame": "S1 Find + S13-S15 category folders",
+  "date": "3 Dec 2026",
+  "log_line": 7954,
+  "note": "Find and its category folder sheet replace this page."
+ },
+ {
+  "url": "/dashboard/[eventId]/details",
+  "covered": "no",
+  "drawing": "",
+  "frame": "",
+  "date": "",
+  "log_line": null,
+  "note": "16 Nov batch skipped it for a later batch."
+ },
+ {
+  "url": "/dashboard/[eventId]/guests/invite",
+  "covered": "unapproved",
+  "drawing": "prototypes/event_pages_hub_doors_2026-11-17/event_pages_hub_doors_2026-11-17_fable.html",
+  "frame": "Invite guests",
+  "date": "17 Nov 2026",
+  "log_line": 6582,
+  "note": "Exact frame in hub batch; no approve row."
+ },
+ {
+  "url": "/dashboard/[eventId]/studio/guest-columns",
+  "covered": "no",
+  "drawing": "",
+  "frame": "",
+  "date": "",
+  "log_line": null,
+  "note": "No drawing of the guest columns review queue."
+ },
+ {
+  "url": "/dashboard/[eventId]/studio/photo-delivery",
+  "covered": "unapproved",
+  "drawing": "prototypes/event_pages_memories_doors_2026-11-16/event_pages_memories_doors_2026-11-16_fable.html",
+  "frame": "Photos to Drive",
+  "date": "16 Nov 2026",
+  "log_line": 6577,
+  "note": "Exact frame; owner kept its Sync cards, no approve row."
+ },
+ {
+  "url": "/dashboard/creator",
+  "covered": "no",
+  "drawing": "",
+  "frame": "",
+  "date": "",
+  "log_line": null,
+  "note": "No drawing of the creator profile form."
+ },
+ {
+  "url": "/host/accept/[token]",
+  "covered": "no",
+  "drawing": "",
+  "frame": "",
+  "date": "",
+  "log_line": null,
+  "note": "No drawing of the co-host accept card."
+ },
+ {
+  "url": "/dashboard/[eventId]/alaala",
+  "covered": "unapproved",
+  "drawing": "prototypes/event_pages_memories_doors_2026-11-16/event_pages_memories_doors_2026-11-16_fable.html",
+  "frame": "Kept alive",
+  "date": "17 Nov 2026",
+  "log_line": 6577,
+  "note": "Exact frame, drawn on owner order; never marked approved."
+ },
+ {
+  "url": "/dashboard/[eventId]/invitation",
+  "covered": "unapproved",
+  "drawing": "prototypes/event_pages_hub_doors_2026-11-17/event_pages_hub_doors_2026-11-17_fable.html",
+  "frame": "Invitation · guest QRs",
+  "date": "17 Nov 2026",
+  "log_line": 6582,
+  "note": "Exact frame; still shows the second logo editor."
+ },
+ {
+  "url": "/dashboard/[eventId]/memories/thank-you",
+  "covered": "unapproved",
+  "drawing": "prototypes/event_pages_memories_doors_2026-11-16/event_pages_memories_doors_2026-11-16_fable.html",
+  "frame": "Thank-You Video",
+  "date": "16 Nov 2026",
+  "log_line": 6577,
+  "note": "Exact frame; 20 Nov Memories sheet only opens this page."
+ },
+ {
+  "url": "/dashboard/[eventId]/seating/chart",
+  "covered": "unapproved",
+  "drawing": "prototypes/final-check-area-2_2026-11-25/",
+  "frame": "",
+  "date": "25 Nov 2026",
+  "log_line": null,
+  "note": "Drawn in final-check area 2 section 8; approval pending."
+ },
+ {
+  "url": "/dashboard/[eventId]/studio/playlist",
+  "covered": "unapproved",
+  "drawing": "prototypes/event_pages_memories_doors_2026-11-16/event_pages_memories_doors_2026-11-16_fable.html",
+  "frame": "Playlist",
+  "date": "17 Nov 2026",
+  "log_line": 6577,
+  "note": "Exact frame, drawn on owner order; never marked approved."
+ },
+ {
+  "url": "/dashboard/[eventId]/studio/save-the-date",
+  "covered": "unapproved",
+  "drawing": "prototypes/event_pages_hub_doors_2026-11-17/event_pages_hub_doors_2026-11-17_fable.html",
+  "frame": "Save the Date",
+  "date": "17 Nov 2026",
+  "log_line": 6582,
+  "note": "Exact frame added 17 Nov; no approve row."
+ },
+ {
+  "url": "/dashboard/[eventId]/website/living-hero",
+  "covered": "unapproved",
+  "drawing": "prototypes/event_pages_hub_doors_2026-11-17/event_pages_hub_doors_2026-11-17_fable.html",
+  "frame": "Hero photo · living hero",
+  "date": "17 Nov 2026",
+  "log_line": 6582,
+  "note": "Exact frame added 17 Nov; no approve row."
+ },
+ {
+  "url": "/dashboard/[eventId]/date-selection",
+  "covered": "unapproved",
+  "drawing": "prototypes/final-check-area-2_2026-11-25/",
+  "frame": "",
+  "date": "25 Nov 2026",
+  "log_line": null,
+  "note": "Drawn in final-check area 2 section 2; approval pending."
+ },
+ {
+  "url": "/dashboard/[eventId]/guests/import",
+  "covered": "unapproved",
+  "drawing": "prototypes/event_pages_guests_doors_2026-11-16/event_pages_guests_doors_2026-11-16_fable.html",
+  "frame": "Import",
+  "date": "16 Nov 2026",
+  "log_line": 6542,
+  "note": "Exact frame in guests batch; no approve row for it."
+ },
+ {
+  "url": "/dashboard/[eventId]/seating/walkthrough",
+  "covered": "unapproved",
+  "drawing": "prototypes/final-check-area-2_2026-11-25/",
+  "frame": "",
+  "date": "25 Nov 2026",
+  "log_line": null,
+  "note": "Final-check area 2 section 8 covers it; approval pending."
+ },
+ {
+  "url": "/dashboard/[eventId]/studio/panood/setup",
+  "covered": "unapproved",
+  "drawing": "prototypes/event_pages_memories_doors_2026-11-16/event_pages_memories_doors_2026-11-16_fable.html",
+  "frame": "Live stream · setup",
+  "date": "17 Nov 2026",
+  "log_line": 6577,
+  "note": "Exact frame, drawn on owner order; never marked approved."
+ },
+ {
+  "url": "/dashboard/[eventId]/studio/panood/setup/venue-check",
+  "covered": "unapproved",
+  "drawing": "prototypes/event_pages_memories_doors_2026-11-16/event_pages_memories_doors_2026-11-16_fable.html",
+  "frame": "Live stream · venue check",
+  "date": "17 Nov 2026",
+  "log_line": 6577,
+  "note": "Exact frame, drawn on owner order; never marked approved."
+ },
+ {
+  "url": "/dashboard/[eventId]/live",
+  "covered": "unapproved",
+  "drawing": "prototypes/event_pages_memories_doors_2026-11-16/event_pages_memories_doors_2026-11-16_fable.html",
+  "frame": "Memory lane",
+  "date": "16 Nov 2026",
+  "log_line": 6577,
+  "note": "Exact frame in memories batch; no approve row."
+ },
+ {
+  "url": "/dashboard/[eventId]/schedule",
+  "covered": "yes",
+  "drawing": "prototypes/schedule_simplest_2026-12-03/index.html",
+  "frame": "Sections 1-8: The whole day to Planning Stage",
+  "date": "3 Dec 2026",
+  "log_line": 7962,
+  "note": "Owner \"Approve all\"; desktop and phone drawn."
+ },
+ {
+  "url": "/dashboard/[eventId]/studio/live-studio-control",
+  "covered": "unapproved",
+  "drawing": "prototypes/event_pages_memories_doors_2026-11-16/event_pages_memories_doors_2026-11-16_fable.html",
+  "frame": "Live stream",
+  "date": "16 Nov 2026",
+  "log_line": 6577,
+  "note": "Frame shows the old page; one-lock-card rebuild is undrawn."
+ },
+ {
+  "url": "/dashboard/[eventId]/studio/panood/cameras",
+  "covered": "unapproved",
+  "drawing": "prototypes/event_pages_memories_doors_2026-11-16/event_pages_memories_doors_2026-11-16_fable.html",
+  "frame": "Live stream · cameras",
+  "date": "17 Nov 2026",
+  "log_line": 6577,
+  "note": "Exact frame, drawn on owner order; never marked approved."
+ },
+ {
+  "url": "/dashboard/[eventId]/studio/papic/crew",
+  "covered": "unapproved",
+  "drawing": "prototypes/event_pages_memories_doors_2026-11-16/event_pages_memories_doors_2026-11-16_fable.html",
+  "frame": "Shared code (One code for everyone)",
+  "date": "16 Nov 2026",
+  "log_line": 6577,
+  "note": "Exact frame in memories batch; no approve row."
+ },
+ {
+  "url": "/panood/control/[eventId]",
+  "covered": "no",
+  "drawing": "",
+  "frame": "",
+  "date": "",
+  "log_line": null,
+  "note": "No drawing of the Live Watch controller since July."
+ },
+ {
+  "url": "/dashboard/[eventId]/invitation/print",
+  "covered": "no",
+  "drawing": "",
+  "frame": "",
+  "date": "",
+  "log_line": null,
+  "note": "Hub batch says the print sheet is not drawn."
+ },
+ {
+  "url": "/dashboard/[eventId]/studio/panood/cameras/print",
+  "covered": "no",
+  "drawing": "",
+  "frame": "",
+  "date": "",
+  "log_line": null,
+  "note": "No drawing of the join cards print."
+ },
+ {
+  "url": "/vendor-dashboard/collections",
+  "covered": "yes",
+  "drawing": "prototypes/long_press_select_2026-12-03/index.html",
+  "frame": "Supplier Portfolio · now beside proposed (Phone · proposed)",
+  "date": "3 Dec 2026",
+  "log_line": 7960,
+  "note": "Memories-style grid; five tabs folio sketch agrees."
+ },
+ {
+  "url": "/vendor-dashboard/collections/albums",
+  "covered": "yes",
+  "drawing": "prototypes/shop_discounts_bundle_card_open_2026-11-09/portfolio.html",
+  "frame": "The opened collection: o-filled \"Opened · proposed · filled\" (Albums by event)",
+  "date": "9 Nov 2026",
+  "log_line": 5940,
+  "note": "Older look; 3 Dec long-press drawing changes the grid."
+ },
+ {
+  "url": "/vendor-dashboard/invite",
+  "covered": "yes",
+  "drawing": "prototypes/supplier_own_clients_2026-11-16/supplier_own_clients_v4_2026-11-16_fable.html",
+  "frame": "1 · Customers › QR codes · Add a client (Proposed, beside Booked and Crew)",
+  "date": "16 Nov 2026",
+  "log_line": 6523,
+  "note": "Clean-look twin exists; five tabs moves QR doors to Promote."
+ },
+ {
+  "url": "/vendor-dashboard/moodboard-library",
+  "covered": "yes",
+  "drawing": "prototypes/supplier_tools_redraw_2026-11-21/supplier_tools_redraw_v3_fable.html",
+  "frame": "section #moodboard-library (10 Moodboard library)",
+  "date": "21 Nov 2026",
+  "log_line": 6956,
+  "note": "Look-only redraw; page keeps what it does."
+ },
+ {
+  "url": "/vendor-dashboard/repertoire",
+  "covered": "yes",
+  "drawing": "prototypes/supplier_tools_redraw_2026-11-21/supplier_tools_redraw_v3_fable.html",
+  "frame": "section #repertoire (02 Repertoire)",
+  "date": "21 Nov 2026",
+  "log_line": 6956,
+  "note": "Look-only redraw; page keeps what it does."
+ },
+ {
+  "url": "/vendor-dashboard/services",
+  "covered": "yes",
+  "drawing": "prototypes/supplier_five_tabs_2026-12-01/index.html",
+  "frame": "frames cards · cards-empty · cards-gear",
+  "date": "1 Dec 2026",
+  "log_line": 7924,
+  "note": "Bundles sit first, per the same-day ruling."
+ },
+ {
+  "url": "/vendor-dashboard/team",
+  "covered": "yes",
+  "drawing": "prototypes/supplier_roles_2026-11-19/SUPPLIER-ROLES-PAGE-2026-11-19.html",
+  "frame": "(a) Roles · (b) card · (c) invite, Proposed",
+  "date": "19 Nov 2026",
+  "log_line": 6816,
+  "note": "Delta on the shipped look; OK taken from \"build them all\"."
+ },
+ {
+  "url": "/vendor-dashboard/attributes",
+  "covered": "yes",
+  "drawing": "prototypes/supplier_tools_redraw_2026-11-21/supplier_tools_redraw_v3_fable.html",
+  "frame": "section #attributes (01 Attributes)",
+  "date": "21 Nov 2026",
+  "log_line": 6956,
+  "note": "Look-only redraw; field labels, not keys."
+ },
+ {
+  "url": "/vendor-dashboard/profile",
+  "covered": "pattern",
+  "drawing": "prototypes/supplier_profile_clean_2026-11-16/supplier_profile_clean_2026-11-16_fable.html",
+  "frame": "Your details (Profile) · Proposed",
+  "date": "16 Nov 2026",
+  "log_line": 6567,
+  "note": "Only the look was approved; five tabs moved details to Shop."
+ },
+ {
+  "url": "/vendor-dashboard/settings",
+  "covered": "yes",
+  "drawing": "prototypes/supplier_five_tabs_2026-12-01/index.html",
+  "frame": "frame shop-settings (also avatar)",
+  "date": "1 Dec 2026",
+  "log_line": 7924,
+  "note": "Drawn as a plain list; shipped page moves as is."
+ },
+ {
+  "url": "/vendor-dashboard/shop",
+  "covered": "yes",
+  "drawing": "prototypes/supplier_five_tabs_2026-12-01/index.html",
+  "frame": "frames shop · shop-new · shop-fail · desktop",
+  "date": "1 Dec 2026",
+  "log_line": 7924,
+  "note": "Overtakes walkthrough 5 drawing 2a from the same day."
+ },
+ {
+  "url": "/vendor-dashboard/website",
+  "covered": "no",
+  "drawing": "",
+  "frame": "",
+  "date": "",
+  "log_line": null,
+  "note": "Only a Settings row is drawn; no frame of the editor."
+ },
+ {
+  "url": "/vendor-dashboard/clients/[eventId]",
+  "covered": "yes",
+  "drawing": "prototypes/unichat_live_v3_2026-11-20.html",
+  "frame": "Supplier phone (Lumina): the one chat with a client",
+  "date": "20 Nov 2026",
+  "log_line": 6845,
+  "note": "Their event and Details: supplier_event_details, 21 Nov, line 6958."
+ },
+ {
+  "url": "/vendor-dashboard/clients/[eventId]/challenge-photos",
+  "covered": "yes",
+  "drawing": "prototypes/supplier_pages_set2_2026-11-21/supplier_pages_set2_v2_fable.html",
+  "frame": "section #p6 (6 · Challenge photos)",
+  "date": "21 Nov 2026",
+  "log_line": 6958,
+  "note": "Behind the Papic games switch."
+ },
+ {
+  "url": "/vendor-dashboard/clients/[eventId]/cocktail",
+  "covered": "yes",
+  "drawing": "prototypes/supplier_pages_set2_2026-11-21/supplier_pages_set2_v2_fable.html",
+  "frame": "section #p3 (3 · Cocktail area)",
+  "date": "21 Nov 2026",
+  "log_line": 6958,
+  "note": "Failed-read state drawn too."
+ },
+ {
+  "url": "/vendor-dashboard/clients/[eventId]/mood-board",
+  "covered": "pattern",
+  "drawing": "prototypes/their_event_door_2026-11-21/their_event_door_fable.html",
+  "frame": "2 · Tap Guests · one group only (a part alone under \"Their event · Close\")",
+  "date": "21 Nov 2026",
+  "log_line": 6944,
+  "note": "Part-alone shell is drawn; the mood board body is not."
+ },
+ {
+  "url": "/vendor-dashboard/clients/[eventId]/seat-plan",
+  "covered": "yes",
+  "drawing": "prototypes/locked_parts_handling_2026-11-21/locked_parts_handling_fable.html",
+  "frame": "d · A supplier's parts (Phone · Seats, view only)",
+  "date": "21 Nov 2026",
+  "log_line": 6951,
+  "note": "Set two section p7 adds the parity table."
+ },
+ {
+  "url": "/vendor-dashboard/clients/[eventId]/their-event/[part]",
+  "covered": "yes",
+  "drawing": "prototypes/their_event_door_2026-11-21/their_event_door_fable.html",
+  "frame": "2 · Tap Guests · one group only; 3 · Tap Schedule",
+  "date": "21 Nov 2026",
+  "log_line": 6944,
+  "note": "Numbers and Hub parts share this shell, not drawn alone."
+ },
+ {
+  "url": "/vendor-dashboard/contracts/[contractId]",
+  "covered": "yes",
+  "drawing": "prototypes/supplier_pages_set2_2026-11-21/supplier_pages_set2_v2_fable.html",
+  "frame": "section #p2 (2 · Contracts: upload one, then open it)",
+  "date": "21 Nov 2026",
+  "log_line": 6958,
+  "note": "Covers contracts/new as well."
+ },
+ {
+  "url": "/vendor-dashboard/packages/[packageId]",
+  "covered": "yes",
+  "drawing": "prototypes/build6_makers_analytics_2026-11-10/index.html",
+  "frame": "6 · The bundle maker — the sums (and 6a)",
+  "date": "10 Nov 2026",
+  "log_line": 5999,
+  "note": "Older look, before the 16 Nov clean supplier look."
+ },
+ {
+  "url": "/vendor-dashboard/services/[serviceId]",
+  "covered": "pattern",
+  "drawing": "prototypes/card_maker_one_form_2026-11-11/index.html",
+  "frame": "Card Maker as one form (Proposed)",
+  "date": "11 Nov 2026",
+  "log_line": 7928,
+  "note": "1 Dec: tidy to template only; later hybrid moves unlogged."
+ },
+ {
+  "url": "/open-shop/invite",
+  "covered": "pattern",
+  "drawing": "prototypes/shop_invite_a_supplier_2026-11-21/shop_invite_a_supplier_v7_fable.html",
+  "frame": "3 The Invite sheet (invite card, QR, one Share)",
+  "date": "21 Nov 2026",
+  "log_line": 6808,
+  "note": "Door C drawing approved 19 Nov; its file is not in corpus."
+ },
+ {
+  "url": "/open-shop",
+  "covered": "yes",
+  "drawing": "prototypes/open_shop_two_steps_2026-12-01.html",
+  "frame": "Proposed · Step 1 Your shop, Step 2 Your account",
+  "date": "2 Dec 2026",
+  "log_line": 7943,
+  "note": "Live captures in open_shop_live folders, light and dark."
+ },
+ {
+  "url": "/open-shop/logo",
+  "covered": "yes",
+  "drawing": "prototypes/open_shop_two_steps_2026-12-01.html",
+  "frame": "After opening: \"Add your logo and a cover photo\"",
+  "date": "2 Dec 2026",
+  "log_line": 7943,
+  "note": "Log says this step stays light, not walked."
+ },
+ {
+  "url": "/vendor-dashboard/services/new",
+  "covered": "yes",
+  "drawing": "prototypes/supplier_five_tabs_2026-12-01/index.html",
+  "frame": "frames cards-add · cards-add-ready (Add a service card)",
+  "date": "1 Dec 2026",
+  "log_line": 7924,
+  "note": "Drawn as a half sheet over the list, not a page."
+ },
+ {
+  "url": "/vendor-dashboard/services/new/[category]",
+  "covered": "pattern",
+  "drawing": "prototypes/card_maker_one_form_2026-11-11/index.html",
+  "frame": "Card Maker as one form (Proposed)",
+  "date": "11 Nov 2026",
+  "log_line": 7928,
+  "note": "Same maker as edit; no frame with the kind pre-picked."
+ },
+ {
+  "url": "/vendor-dashboard/on-the-day",
+  "covered": "yes",
+  "drawing": "prototypes/build-contracts-2026-10-30/supplier-dashboard-v13/index.html",
+  "frame": "Hub screen (renderHub: Set up · Crew · The event's pages)",
+  "date": "29 Oct 2026",
+  "log_line": 5496,
+  "note": "Old look; 31 Oct one-row change at line 5546."
+ },
+ {
+  "url": "/vendor-dashboard/on-the-day/live/[eventId]",
+  "covered": "yes",
+  "drawing": "prototypes/supplier_pages_set2_2026-11-21/supplier_pages_set2_v2_fable.html",
+  "frame": "section #p8 (8 · Event day: the Hub console and the Papic desk)",
+  "date": "21 Nov 2026",
+  "log_line": 6958,
+  "note": "Covers the Papic desk too."
+ },
+ {
+  "url": "/vendor-dashboard/shop/business",
+  "covered": "yes",
+  "drawing": "prototypes/supplier_five_tabs_2026-12-01/index.html",
+  "frame": "frame shop-business",
+  "date": "1 Dec 2026",
+  "log_line": 7924,
+  "note": "Graph cards as in store_graphs_badges, 23 Nov."
+ },
+ {
+  "url": "/vendor-dashboard/shop/promote",
+  "covered": "yes",
+  "drawing": "prototypes/supplier_five_tabs_2026-12-01/index.html",
+  "frame": "frame shop-promote",
+  "date": "1 Dec 2026",
+  "log_line": 7924,
+  "note": "Plain list: My QRs, Prints, Gifts; shipped page moves."
+ },
+ {
+  "url": "/vendor-dashboard/creators",
+  "covered": "yes",
+  "drawing": "prototypes/supplier_tools_redraw_2026-11-21/supplier_tools_redraw_v3_fable.html",
+  "frame": "section #creators (04 Creators)",
+  "date": "21 Nov 2026",
+  "log_line": 6956,
+  "note": "Filter stays behind the sliders icon."
+ },
+ {
+  "url": "/vendor-dashboard/deep-search",
+  "covered": "unapproved",
+  "drawing": "prototypes/final-check-area-5_2026-11-25/",
+  "frame": "",
+  "date": "25 Nov 2026",
+  "log_line": null,
+  "note": "Only in the unapproved final-check area 5 drawing, B5."
+ },
+ {
+  "url": "/vendor-dashboard/partnerships",
+  "covered": "yes",
+  "drawing": "prototypes/supplier_refer_clean_2026-11-16/supplier_refer_clean_2026-11-16_fable.html",
+  "frame": "Partnerships · Proposed",
+  "date": "16 Nov 2026",
+  "log_line": 6564,
+  "note": "Invite v7 (21 Nov, line 6923) adds Waiting and Trusted."
+ },
+ {
+  "url": "/vendor-dashboard/recommendations",
+  "covered": "yes",
+  "drawing": "prototypes/supplier_tools_redraw_2026-11-21/supplier_tools_redraw_v3_fable.html",
+  "frame": "section #recommend (03 Recommend)",
+  "date": "21 Nov 2026",
+  "log_line": 6956,
+  "note": "Look-only redraw; page keeps what it does."
+ },
+ {
+  "url": "/vendor-dashboard/shop/qrs/[code]",
+  "covered": "yes",
+  "drawing": "prototypes/supplier_store_graphs_badges_2026-11-23/index.html",
+  "frame": "One QR, opened",
+  "date": "23 Nov 2026",
+  "log_line": 7086,
+  "note": "Kept from version 18 in the version 19 set."
+ },
+ {
+  "url": "/vendor-dashboard/messages/[threadId]",
+  "covered": "yes",
+  "drawing": "prototypes/unichat_live_v3_2026-11-20.html",
+  "frame": "Supplier phone (Lumina): thread, tools inside the text box",
+  "date": "20 Nov 2026",
+  "log_line": 6845,
+  "note": "Plus tray order from chat_plus_final, line 6937."
+ },
+ {
+  "url": "/admin/approvals",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/work.html",
+  "frame": "work-approvals + approval",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Now the Queue, Kind = Approvals"
+ },
+ {
+  "url": "/admin/background-videos",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/catalogue.html",
+  "frame": "bg-videos (Front-door background videos)",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Now a Studio view"
+ },
+ {
+  "url": "/admin/badges",
+  "covered": "yes",
+  "drawing": "prototypes/admin_badge_ledger_2026-11-15/admin_badge_ledger_2026-11-15_fable.html",
+  "frame": "Badges & seals page (2026 seals, Shops, Rewards)",
+  "date": "15 Nov 2026",
+  "log_line": 6475,
+  "note": "Redrawn in reorg section badges, 17 Nov"
+ },
+ {
+  "url": "/admin/booking-fees",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/money.html",
+  "frame": "money-fees + fees",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "19 Nov clean port: no visual change"
+ },
+ {
+  "url": "/admin/catalogue",
+  "covered": "yes",
+  "drawing": "prototypes/admin_reorg_2026-11-16/admin_reorg_2026-11-16_fable.html",
+  "frame": "landings > lx-catalogue",
+  "date": "17 Nov 2026",
+  "log_line": 6585,
+  "note": "Catalogue tab dashboard, phone and desktop"
+ },
+ {
+  "url": "/admin/categories",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/catalogue.html",
+  "frame": "categories + cat-group/category/service/part panels",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Event types, religions, hub tools drawn too"
+ },
+ {
+  "url": "/admin/categories/requests",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/catalogue.html",
+  "frame": "service-requests",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Also service_requests_2026-11-13_fable.html, approved line 6176"
+ },
+ {
+  "url": "/admin/completions",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/work.html",
+  "frame": "work-q-completions + case-completion",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Now the Queue, Kind = Completions"
+ },
+ {
+  "url": "/admin/demo-vendors",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/people.html",
+  "frame": "demo (Demo shops)",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Stub; target Look up view is drawn"
+ },
+ {
+  "url": "/admin/discount-codes",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/money.html",
+  "frame": "codes (Discount codes)",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Now Offers and gifts view"
+ },
+ {
+  "url": "/admin/disputes",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/work.html",
+  "frame": "work-q-disputes + case-dispute",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Now the Queue, Kind = Disputes"
+ },
+ {
+  "url": "/admin/event-deletions",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/work.html",
+  "frame": "work-q-event-deletions + case-removal",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Now the Queue, Kind = Event removals"
+ },
+ {
+  "url": "/admin/events",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/people.html",
+  "frame": "events (Events list)",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Stub; target Look up view is drawn"
+ },
+ {
+  "url": "/admin/gifts",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/people.html",
+  "frame": "gifts + gift-new",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Now Offers and gifts view"
+ },
+ {
+  "url": "/admin/hub-music",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/catalogue.html",
+  "frame": "hub-music (Event Hub music)",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Now a Studio view"
+ },
+ {
+  "url": "/admin/integrity-watch",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/work.html",
+  "frame": "work-q-integrity + case-integrity",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Now the Queue, Kind = Integrity watch"
+ },
+ {
+  "url": "/admin/moodboard-library",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/catalogue.html",
+  "frame": "moodboard + mb-asset",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Stub; target Studio view is drawn"
+ },
+ {
+  "url": "/admin/offers",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/money.html",
+  "frame": "launch-offer (default view)",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "What picker drawn in reorg section pickers, 17 Nov"
+ },
+ {
+  "url": "/admin/pakanta",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/work.html",
+  "frame": "work-q-pakanta (Music Maker queue)",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Thin frame: one example row; product retired"
+ },
+ {
+  "url": "/admin/patiktok",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/catalogue.html",
+  "frame": "patiktok (Patiktok renders)",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Stub; target Studio view is drawn"
+ },
+ {
+  "url": "/admin/payments",
+  "covered": "yes",
+  "drawing": "prototypes/admin_reorg_2026-11-16/admin_reorg_2026-11-16_fable.html",
+  "frame": "piles > pile-pay (Payments to confirm)",
+  "date": "17 Nov 2026",
+  "log_line": 6579,
+  "note": "List frame: five tabs money.html, money and pay"
+ },
+ {
+  "url": "/admin/payouts",
+  "covered": "yes",
+  "drawing": "prototypes/admin_reorg_2026-11-16/admin_reorg_2026-11-16_fable.html",
+  "frame": "piles > pile-pyo (Payouts)",
+  "date": "17 Nov 2026",
+  "log_line": 6579,
+  "note": "19 Nov row-list ruling drawing is not in corpus"
+ },
+ {
+  "url": "/admin/real-stories",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/catalogue.html",
+  "frame": "real-stories",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Stub; target Studio view is drawn"
+ },
+ {
+  "url": "/admin/recaps",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/catalogue.html",
+  "frame": "recaps",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Stub; target Studio view is drawn"
+ },
+ {
+  "url": "/admin/referrals",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/money.html",
+  "frame": "referrals",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Now Offers and gifts view"
+ },
+ {
+  "url": "/admin/reviews",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/work.html",
+  "frame": "work-q-reviews (Review moderation)",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Now the Queue, Kind = Review appeals"
+ },
+ {
+  "url": "/admin/social-queue",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/catalogue.html",
+  "frame": "social (Social queue)",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Stub; target Studio view is drawn"
+ },
+ {
+  "url": "/admin/songs",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/catalogue.html",
+  "frame": "songs (master song catalogue)",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Stub; target Studio view is drawn"
+ },
+ {
+  "url": "/admin/subscriptions",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/money.html",
+  "frame": "money-subs + subs",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Now To approve, What = Subscriptions"
+ },
+ {
+  "url": "/admin/user-reports",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/work.html",
+  "frame": "work-q-user-reports + case-report",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Now the Queue, Kind = User reports"
+ },
+ {
+  "url": "/admin/users",
+  "covered": "yes",
+  "drawing": "prototypes/admin_accounts_insights_2026-11-14_fable.html",
+  "frame": "Admin Accounts (people list at 390 and 1280)",
+  "date": "14 Nov 2026",
+  "log_line": 6312,
+  "note": "Stub; newer than five tabs people.html users"
+ },
+ {
+  "url": "/admin/vendors",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/people.html",
+  "frame": "shops (Shops list)",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Stub; target Look up view is drawn"
+ },
+ {
+  "url": "/admin/venues",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/people.html",
+  "frame": "venues (Venues list)",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Stub; target Look up view is drawn"
+ },
+ {
+  "url": "/admin/verify",
+  "covered": "yes",
+  "drawing": "prototypes/admin_reorg_2026-11-16/admin_reorg_2026-11-16_fable.html",
+  "frame": "piles > pile-pap (Papers to check)",
+  "date": "17 Nov 2026",
+  "log_line": 6579,
+  "note": "List frame: five tabs people.html verify, verify-app"
+ },
+ {
+  "url": "/admin/website-media",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/catalogue.html",
+  "frame": "website-media",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Now a Studio view"
+ },
+ {
+  "url": "/admin/work",
+  "covered": "yes",
+  "drawing": "prototypes/admin_reorg_2026-11-16/admin_reorg_2026-11-16_fable.html",
+  "frame": "landings > lx-work; full (Queue, Kind picker)",
+  "date": "17 Nov 2026",
+  "log_line": 6585,
+  "note": "Work dashboard plus grouped Kind list"
+ },
+ {
+  "url": "/admin/colours",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/catalogue.html",
+  "frame": "dk-colours (Colours as shipped)",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Now Setup, Switches and delivery view"
+ },
+ {
+  "url": "/admin/discount-codes/[id]/edit",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/money.html",
+  "frame": "code-edit (Edit a code)",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Drawn as a sheet over the codes list"
+ },
+ {
+  "url": "/admin/discount-codes/new",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/money.html",
+  "frame": "code-new (Create discount code)",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Drawn as a sheet over the codes list"
+ },
+ {
+  "url": "/admin/integrations",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/admin.html",
+  "frame": "integrations",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Now Setup, Business, keys and privacy view"
+ },
+ {
+  "url": "/admin/live-studio-channels",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/insights.html",
+  "frame": "live-channels (Live Watch channel pool)",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Now a Setup view; flag-dark in app"
+ },
+ {
+  "url": "/admin/onboarding",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/catalogue.html",
+  "frame": "onboarding (Onboarding questions)",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Stub; target Finds view is drawn"
+ },
+ {
+  "url": "/admin/payment-options",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/money.html",
+  "frame": "money-options (Payment options)",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Now To approve, What = Payment options"
+ },
+ {
+  "url": "/admin/pricing",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/catalogue.html",
+  "frame": "prices + price-row, prices-ai, prices-papic, prices-bands",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "19 Nov pills-to-dropdown drawing is not in corpus"
+ },
+ {
+  "url": "/admin/secrets",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/admin.html",
+  "frame": "secrets (Secrets & rotation)",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Now Setup, Business, keys and privacy view"
+ },
+ {
+  "url": "/admin/seo",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/insights.html",
+  "frame": "seo (SEO & GEO)",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Stub; target Insights view is drawn"
+ },
+ {
+  "url": "/admin/settings/payment-methods",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/money.html",
+  "frame": "accounts (Receiving accounts)",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Now Setup, Business, keys and privacy view"
+ },
+ {
+  "url": "/admin/studio",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/catalogue.html",
+  "frame": "templates, media, stories + website (default view)",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "What picker drawn in reorg section pickers, 17 Nov"
+ },
+ {
+  "url": "/admin/venues/new",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/people.html",
+  "frame": "venue-new (Add a venue)",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Same fields as the venue frame, empty"
+ },
+ {
+  "url": "/admin/website",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/catalogue.html",
+  "frame": "website (Website editor)",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Stub; target Studio view is drawn"
+ },
+ {
+  "url": "/admin/categories/requests/[requestId]",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/catalogue.html",
+  "frame": "service-request (A service request, one decision)",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Decision dropdown approved 13 Nov, line 6176"
+ },
+ {
+  "url": "/admin/editorial-review/[editorialId]",
+  "covered": "pattern",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/work.html",
+  "frame": "case file: case-dispute, case-report",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Only its queue row (work-q-editorial) is drawn"
+ },
+ {
+  "url": "/admin/force-majeure/[flagId]",
+  "covered": "pattern",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/work.html",
+  "frame": "case file: case-dispute (Outcome picker + confirm)",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Only its queue row (work-q-force-majeure) is drawn"
+ },
+ {
+  "url": "/admin/vendors/[vendorProfileId]/edit",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/people.html",
+  "frame": "shop-edit (Edit unclaimed supplier)",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Drawn as a sheet over the Shop page"
+ },
+ {
+  "url": "/admin/vendors/[vendorProfileId]/plan",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/people.html",
+  "frame": "shop > fold s-plan (Plan)",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Drawn as a fold of Shop, not a page"
+ },
+ {
+  "url": "/admin/vendors/[vendorProfileId]/team",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/people.html",
+  "frame": "shop > fold s-team (Team & customers)",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Drawn as a read-only fold of Shop"
+ },
+ {
+  "url": "/admin/venues/[id]",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/people.html",
+  "frame": "venue (Venue)",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Fields edit in place; Remove at the bottom"
+ },
+ {
+  "url": "/admin/budget-planner",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/catalogue.html",
+  "frame": "prices-budget (Budget benchmarks)",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Now Services, What = Budget benchmarks"
+ },
+ {
+  "url": "/admin/reveal-studio",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/catalogue.html",
+  "frame": "reveal-studio",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Stub; target Studio view is drawn"
+ },
+ {
+  "url": "/admin/ugat/map",
+  "covered": "no",
+  "drawing": "",
+  "frame": "",
+  "date": "",
+  "log_line": null,
+  "note": "Only a door row to it in catalogue.html screens-map"
+ },
+ {
+  "url": "/admin/app-performance",
+  "covered": "yes",
+  "drawing": "prototypes/admin_reorg_2026-11-16/admin_reorg_2026-11-16_fable.html",
+  "frame": "landings > lx-insights",
+  "date": "17 Nov 2026",
+  "log_line": 6585,
+  "note": "View picker: admin_accounts_insights 14 Nov, line 6312"
+ },
+ {
+  "url": "/admin/brain",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/catalogue.html",
+  "frame": "search-settings > AI brain section",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Stub; drawn as a section, not its own view"
+ },
+ {
+  "url": "/admin/connection-logs",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/insights.html",
+  "frame": "problems (Problems)",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Stub; target Insights view is drawn"
+ },
+ {
+  "url": "/admin/money",
+  "covered": "yes",
+  "drawing": "prototypes/admin_reorg_2026-11-16/admin_reorg_2026-11-16_fable.html",
+  "frame": "landings > lx-money",
+  "date": "17 Nov 2026",
+  "log_line": 6585,
+  "note": "Records views: five tabs money.html money-all, money-receipts"
+ },
+ {
+  "url": "/admin/search-memory",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/catalogue.html",
+  "frame": "search-settings (Search settings)",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Now Finds, What = Search settings"
+ },
+ {
+  "url": "/admin/ugat",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/catalogue.html",
+  "frame": "menus, screens-map, onboarding, search-settings",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "All four tabs drawn; default view is menus"
+ },
+ {
+  "url": "/admin/compliance/data-sheet",
+  "covered": "yes",
+  "drawing": "prototypes/admin_five_tabs_2026-11-13/insights.html",
+  "frame": "data-sheet (NPC data sheet)",
+  "date": "13 Nov 2026",
+  "log_line": 6206,
+  "note": "Now Setup, Business, keys and privacy view"
+ },
+ {
+  "url": "/admin/ask",
+  "covered": "yes",
+  "drawing": "prototypes/admin_easy_manual_2026-11-14/admin_easy_manual_2026-11-14_fable.html",
+  "frame": "overlays o-cheat (What can I ask?) + o-a4",
+  "date": "14 Nov 2026",
+  "log_line": 6351,
+  "note": "Cheat sheet and A4 page drawn"
+ }
+]

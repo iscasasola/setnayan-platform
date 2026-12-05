@@ -21,6 +21,8 @@
  *   &phone=1        📲 the guest holds a camera of their own → My shots draws "Add from your phone" (guest upload v2)
  *   ?lane=phone-review 📲 the couple's side on fixtures — "Photos from guests' phones" choice + the Recap's check
  *   ?lane=seat&challenges=1  🏆 a seat camera with its event's board (live fault 1 Dec 2026) — the pill, as prompts
+ *   &share=ask|yes|no  🔒 the guest's saved "feature your shots?" answer (ask = never answered: the question first)
+ *   &fake=1         🧪 a drawn camera + the prototype's ten challenges (lab-fakes.ts; &paused=1, &up=hang|off|memory|bad)
  *   ?lane=seat-closed&gate=not_started|closed|put_away  📷 the door a seat camera draws instead of a shutter
  *   (the "Not sent · Try again" chip: the walk answers /api/papic/seat-capture with a fault and hands `__lab.saveShot` a shot)
  */
@@ -51,7 +53,7 @@ export default async function PapicCameraLabPage({
   // &spot=1 — the camera's first-visit spotlight (guest_papic_camera_v2), first run, nothing recorded.
   return (
     <>
-      <LabCamera lane={lane} pro={sp.pro === '1'} buy={sp.buy === '1'} chapter={sp.chapter === '1'} ceilingZero={sp.ceiling === '0'} phone={sp.phone === '1'} challenges={sp.challenges === '1'} />
+      <LabCamera lane={lane} pro={sp.pro === '1'} buy={sp.buy === '1'} chapter={sp.chapter === '1'} ceilingZero={sp.ceiling === '0'} phone={sp.phone === '1'} challenges={sp.challenges === '1'} share={sp.share === 'ask' ? null : sp.share === 'yes' ? true : false} />
       {sp.spot === '1' && lane === 'guest' ? <LabPageSpotlight tourKey="guest_papic_camera_v2" script={TOURS.guest_papic_camera_v2.spotlight!} /> : null}
     </>
   );

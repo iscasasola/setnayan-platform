@@ -123,11 +123,12 @@ test('4 · the guest camera: a first-open line says how the shutter works; the c
   assert.doesNotMatch(html, /data-camera-hint=""/, 'the old hint line under the shutter is back');
   assert.match(html, /Tap for a photo · hold for a clip · double-tap the view to flip/, 'no first-open line');
   assert.match(GUEST, /localStorage\.getItem\(PAPIC_HINT_STORAGE_KEY\) === '1'/, 'the first-open line shows on every open');
-  // Featuring your shots: a switch in the camera's settings, never on for the guest.
-  assert.match(GUEST, /const \[sharePublicly, setSharePublicly\] = useState\(false\);/, 'the consent default changed');
-  assert.match(GUEST, /feature=\{seat \? null : sharePublicly\}\s*onFeature=\{setSharePublicly\}/);
-  const sheet = read('app/papic/guest/_components/camera-settings-sheet.tsx');
-  assert.match(sheet, /role="switch"\s*aria-checked=\{feature\}/);
+  // Featuring your shots: the guest's SAVED answer (asked once, owner 5 Dec 2026), changed in the camera's settings —
+  // on only when the guest said yes; an unread answer is private.
+  assert.match(GUEST, /shareChoice === true \? true : shareChoice === null && !seat \? null : false/, 'the consent default changed');
+  assert.match(GUEST, /feature=\{seat \? null : \{ hosts: eventName, share: sharePublicly,/);
+  const sheet = read('app/papic/guest/_components/share-ask.tsx');
+  assert.match(sheet, /role="switch"\s*aria-checked=\{share\}/);
   assert.match(html, /aria-label="Camera settings"/, 'no door to the settings');
   const shell = read('app/papic/_components/papic-buy-shell.tsx');
   assert.match(shell, /data-papic-add-credits=""[\s\S]{0,120}fixed bottom-\[max\(1rem,env\(safe-area-inset-bottom\)\)\] right-\[max\(1rem,var\(--sn-safe-r\)\)\][^"]*min-h-11/, 'Add credits is not the 44 px button at the bottom-right corner');

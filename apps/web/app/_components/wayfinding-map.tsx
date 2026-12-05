@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { usePrefersReducedMotion } from '@/lib/use-responsive';
 import { fitFloorTransform, type EventTableRow } from '@/lib/seating';
+import type { YourSeatRoomShape } from '@/lib/your-seat-room';
 import {
   type EntrancePos,
   wayfindingPath,
@@ -65,7 +66,7 @@ type Props = {
    * proportions and the stage sits where it really is, so the guest's 3D room — which uses the same 0–100 grid over the
    * same metres — grows out of this exact picture. Absent = the 4:3 box with the stage pinned at the top, as before.
    */
-  room?: { w: number; d: number; stage: { xPct: number; yPct: number; wPct: number; hPct: number } };
+  room?: YourSeatRoomShape;
   /**
    * 🚶 The guest walks to their seat (owner, 5 Dec 2026: *"they should both animate going to the seat"*): a dot leaves
    * the entrance and follows the dotted path to their table. Any number but 0 walks it once; a new number walks it again.
@@ -163,6 +164,37 @@ export function WayfindingMap({ tables, entrance, targetTableId, look = 'plain',
         {themed ? 'Stage' : 'Stage / Head'}
       </div>
       )}
+
+      {/* 🏛 The hall's sections (a line at each divider: dashed open, solid closed; each name over its section) and the
+          truss overhead as a frame — drawing `seat_plan_venue_parts_2026-12-05`. Only in the room's real shape. */}
+      {room?.parts ? (
+        <>
+          <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full" data-your-seat-parts="">
+            {room.parts.dividers.map((dv) => {
+              const a = tf(dv.at, 0);
+              const b = tf(dv.at, 100);
+              return (
+                <line key={`dv-${dv.at}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="currentColor" className="text-ink/40" strokeWidth={0.5} strokeDasharray={dv.open ? '2 1.5' : undefined} vectorEffect="non-scaling-stroke" />
+              );
+            })}
+            {room.parts.trusses.map((t) => {
+              const a = tf(t.xPct - t.wPct / 2, t.yPct - t.hPct / 2);
+              const b = tf(t.xPct + t.wPct / 2, t.yPct + t.hPct / 2);
+              return (
+                <rect key={`tr-${t.xPct}-${t.yPct}`} x={a.x} y={a.y} width={b.x - a.x} height={b.y - a.y} fill="none" stroke="currentColor" className="text-ink/40" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+              );
+            })}
+          </svg>
+          {room.parts.sections.map((sc) => {
+            const c = tf((sc.x0 + sc.x1) / 2, 0);
+            return (
+              <span key={`sc-${sc.x0}`} aria-hidden className="pointer-events-none absolute top-1 -translate-x-1/2 whitespace-nowrap text-sn-2xs font-semibold uppercase tracking-wide text-ink/55" style={{ left: `${c.x}%` }}>
+                {sc.name}
+              </span>
+            );
+          })}
+        </>
+      ) : null}
 
       {/* Path overlay — a full-canvas SVG in the 0–100 coordinate space so the
           polyline lines up exactly with the percentage-positioned table

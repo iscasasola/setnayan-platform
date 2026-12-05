@@ -1,4 +1,6 @@
 import { eventEntitlementClient } from '@/lib/event-entitlement-client.server';
+import { danceRaiseOf } from '@/lib/seat-plan-engine';
+import { savedVenueParts } from '@/lib/venue-parts-3d';
 import { spreadForDisplay } from '@/lib/table-order';
 import { notFound, redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
@@ -427,8 +429,12 @@ export default async function SeatingLabPage({ params, searchParams }: Props) {
       yPct: floorPlan.dance_y,
       wPct: floorPlan.dance_w,
       hPct: floorPlan.dance_h,
+      shape: floorPlan.dance_shape,
+      raiseM: danceRaiseOf(floorPlan),
     },
     published: floorPlan.published_at != null,
+    // 🏛 The venue parts the couple placed in 2D (null for a plan that never saved one: its 3D stays as it was).
+    venueParts: savedVenueParts(floorPlan),
   };
 
   // Fields the lab doesn't edit but must preserve on save (saveFloorPlan writes
@@ -484,6 +490,7 @@ export default async function SeatingLabPage({ params, searchParams }: Props) {
     yPct: b.y_pos,
     offerings: b.offerings,
     cardItems: boothCardItems.get(b.booth_id) ?? null,
+    shape: b.shape ?? 'rect',
     vendor: b.vendor
       ? {
           name: b.vendor.vendor_name,

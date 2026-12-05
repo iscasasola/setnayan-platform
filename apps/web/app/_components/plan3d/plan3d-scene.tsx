@@ -164,6 +164,7 @@ import {
 import { resolveDisplayPalette, resolveRoomPalette } from '@/lib/room-palette';
 import { VenueFixtures } from '@/app/_components/plan3d/venue-objects';
 import { DanceFloorMural } from '@/app/_components/plan3d/dance-floor-mural';
+import { VenueParts3D } from '@/app/_components/plan3d/venue-parts-3d';
 import {
   SceneLighting,
   RECOMMENDED_TONEMAP,
@@ -1545,9 +1546,10 @@ export function Plan3DScene({
           palette; the neutral view gets the mural's template triple. raycast is
           off inside the component, so roam floor-taps pass through to the
           floor plane beneath. */}
-      <DanceFloorMural floor={floor} room={room} rolePalette={rolePalette ?? null} />
+      <DanceFloorMural floor={floor} room={room} rolePalette={rolePalette ?? null} platformColor={palette.stage ?? palette.wall} />
 
-      <EntranceMark position={entranceWorld} palette={palette} />
+      {/* 🏛 A floor with saved venue parts draws every door from them (the entrance is its first Main door). */}
+      {floor.venueParts ? <VenueParts3D floor={floor} room={room} palette={palette} /> : <EntranceMark position={entranceWorld} palette={palette} />}
 
       {tables.map((t) => {
         // While roaming, the guest's OWN table is a big tap target to walk back

@@ -20,6 +20,8 @@ import {
   type SeatAssignmentRow,
 } from '@/lib/seating';
 import { partSizeOf } from '@/lib/seat-plan-part-size';
+import { danceRaiseOf, doorCentreM, doorWidthM, sectionBounds, STANDING_TABLE_M, tunnelRect, venueRoomsOf } from '@/lib/seat-plan-engine';
+import { savedVenueParts } from '@/lib/venue-parts-3d';
 import { seatPlanPrintModel, unitPlanName, type SeatPlanPrintGuest, type SeatPlanPrintUnit } from '@/lib/seat-plan-print';
 import { seatPlanRoomName } from '@/lib/seat-plan-details';
 import { formatCount } from '@/lib/format-number';
@@ -73,7 +75,7 @@ export type SeatingPdfInput = {
   assignments: SeatAssignmentRow[];
   guests: SeatingPdfGuest[];
   floorPlan: FloorPlanRow;
-  booths: ReadonlyArray<Pick<FloorBoothRow, 'booth_id' | 'label' | 'x_pos' | 'y_pos' | 'event_vendor_id' | 'zone' | 'width_m' | 'length_m'>>;
+  booths: ReadonlyArray<Pick<FloorBoothRow, 'booth_id' | 'label' | 'x_pos' | 'y_pos' | 'event_vendor_id' | 'zone' | 'width_m' | 'length_m' | 'shape'>>;
   signs: ReadonlyArray<Pick<FloorSignRow, 'sign_id' | 'label' | 'x_pos' | 'y_pos' | 'width_m' | 'length_m'>>;
   /** The event type's couple roles — they are never listed as unseated. */
   coupleRoles: ReadonlySet<string>;
@@ -218,12 +220,28 @@ export async function buildSeatingPdf(input: SeatingPdfInput): Promise<Uint8Arra
     return pct(p.x, p.y);
   });
 
-  type Rect = { cx: number; cy: number; w: number; h: number; label: string; dashed?: boolean; fill?: boolean };
+  type Rect = { cx: number; cy: number; w: number; h: number; label: string; dashed?: boolean; fill?: boolean; round?: boolean; overhead?: boolean;
+    /** A second, smaller line under the label (a raised dance floor's height). */ sub?: string;
+    /** A fixed label size for a narrow part (a tunnel) whose word would otherwise be cut. */ size?: number;
+    /** A door on a side wall prints its word outside the wall, beside it, instead of inside a 0.6 m sliver. */ tagOut?: 'left' | 'right' };
   const els: Rect[] = [];
   const pctRect = (x: number, y: number, w: number, h: number) => ({ ...pct(x, y), w: (w / 100) * room.w, h: (h / 100) * room.d });
   if (floorPlan.dance_enabled) {
     const r = pctRect(floorPlan.dance_x, floorPlan.dance_y, floorPlan.dance_w, floorPlan.dance_h);
-    els.push({ cx: r.x, cy: r.y, w: r.w, h: r.h, label: 'DANCE FLOOR', dashed: true });
+    // 💃 Venue part 4: a Round dance floor prints as a circle "Across" its shorter side; Raised says its height.
+    const round = floorPlan.dance_shape === 'round';
+    const across = Math.min(r.w, r.h);
+    const raise = danceRaiseOf(floorPlan);
+    els.push({
+      cx: r.x,
+      cy: r.y,
+      w: round ? across : r.w,
+      h: round ? across : r.h,
+      label: 'DANCE FLOOR',
+      sub: raise !== null ? `RAISED ${raise} M` : undefined,
+      dashed: true,
+      round,
+    });
   }
   if (floorPlan.cocktail_enabled) {
     const r = pctRect(floorPlan.cocktail_x, floorPlan.cocktail_y, floorPlan.cocktail_w, floorPlan.cocktail_h);
@@ -233,19 +251,49 @@ export async function buildSeatingPdf(input: SeatingPdfInput): Promise<Uint8Arra
     const r = pctRect(floorPlan.stage_x, floorPlan.stage_y, floorPlan.stage_w, floorPlan.stage_h);
     els.push({ cx: r.x, cy: r.y, w: Math.max(2, r.w), h: Math.max(1, r.h), label: 'STAGE', fill: true });
   }
-  if (floorPlan.entrance_enabled) {
+  // 🏛 The six venue parts (drawing 5 Dec 2026: "Sections, doors, standing tables and the tunnel print on the A3
+  // sheet"). A plan that saved them prints its doors and tunnels from the list; one that never did prints its Entrance
+  // and Service door exactly as before.
+  const parts = savedVenueParts(floorPlan)?.parts ?? null;
+  const rooms = venueRoomsOf(floorPlan);
+  if (parts) {
+    const byId = new Map(parts.doors.map((d) => [d.id, d]));
+    for (const d of parts.doors) {
+      const c = doorCentreM(rooms, d);
+      if (!c) continue;
+      const along = doorWidthM(d);
+      const side = d.wall === 'left' || d.wall === 'right';
+      els.push({ cx: c.x, cy: c.y, w: side ? 0.6 : along, h: side ? along : 0.6, label: d.kind === 'main' ? 'MAIN' : 'SERVICE', fill: d.kind === 'main', tagOut: d.wall === 'left' ? 'left' : d.wall === 'right' ? 'right' : undefined });
+    }
+    for (const t of parts.tunnels) {
+      const door = byId.get(t.doorId);
+      const r = door ? tunnelRect(rooms, door, t) : null;
+      if (r) els.push({ cx: r.x + r.w / 2, cy: r.y + r.h / 2, w: r.w, h: r.h, label: 'TUNNEL', size: 5 });
+    }
+    for (const st of parts.standing) {
+      const c = pct(st.x, st.y);
+      els.push({ cx: c.x, cy: c.y, w: STANDING_TABLE_M, h: STANDING_TABLE_M, label: '', round: true });
+    }
+    for (const tr of parts.trusses) {
+      const c = pct(tr.x, tr.y);
+      els.push({ cx: c.x, cy: c.y, w: tr.widthM, h: tr.lengthM, label: 'TRUSS', dashed: true, overhead: true });
+    }
+  }
+  if (!parts && floorPlan.entrance_enabled) {
     const e = pct(floorPlan.entrance_x, floorPlan.entrance_y);
     const deep = floorPlan.entrance_kind === 'tunnel' ? Math.max(1.5, floorPlan.entrance_depth_m) : 0.9;
     els.push({ cx: e.x, cy: e.y, w: partSizeOf('entrance', { w: floorPlan.entrance_width_m }).w, h: deep, label: floorPlan.entrance_kind === 'tunnel' ? 'WALK-THROUGH' : 'ENTRANCE' });
   }
-  if (floorPlan.service_entrance_enabled) {
+  if (!parts && floorPlan.service_entrance_enabled) {
     const s = pct(floorPlan.service_entrance_x, floorPlan.service_entrance_y);
     els.push({ cx: s.x, cy: s.y, w: partSizeOf('service', { w: floorPlan.service_entrance_width_m }).w, h: 0.8, label: 'SERVICE' });
   }
   for (const b of input.booths) {
     const c = pct(b.x_pos, b.y_pos);
     const sz = partSizeOf('booth', { w: b.width_m, l: b.length_m });
-    els.push({ cx: c.x, cy: c.y, w: sz.w, h: sz.l, label: boothPresenceLabel(b).toUpperCase() });
+    const round = b.shape === 'round';
+    const across = Math.max(sz.w, sz.l);
+    els.push({ cx: c.x, cy: c.y, w: round ? across : sz.w, h: round ? across : sz.l, label: boothPresenceLabel(b).toUpperCase(), round });
   }
   for (const s of input.signs) {
     const c = pct(s.x_pos, s.y_pos);
@@ -360,17 +408,66 @@ export async function buildSeatingPdf(input: SeatingPdfInput): Promise<Uint8Arra
   for (const e of els) {
     const x0 = X(e.cx - e.w / 2);
     const y0 = Y(e.cy + e.h / 2);
+    if (e.round) {
+      page1.drawEllipse({
+        x: X(e.cx),
+        y: Y(e.cy),
+        xScale: (e.w * k) / 2,
+        yScale: (e.h * k) / 2,
+        color: e.fill ? lighten(theme.ink, 0.9) : theme.paper,
+        borderColor: theme.ink,
+        borderWidth: 0.8,
+        borderDashArray: e.dashed ? [3, 2] : undefined,
+      });
+      if (e.label) {
+        const size = Math.max(4.5, Math.min(8, e.h * k * 0.5));
+        label(page1, e.label, X(e.cx), Y(e.cy) + (e.sub ? size * 0.6 : 0), size, bold, theme.soft, e.w * k - 4);
+        if (e.sub) label(page1, e.sub, X(e.cx), Y(e.cy) - size * 0.7, Math.max(4.5, size - 2), bold, theme.soft, e.w * k - 4);
+      }
+      continue;
+    }
     page1.drawRectangle({
       x: x0,
       y: y0,
       width: e.w * k,
       height: e.h * k,
-      color: e.fill ? lighten(theme.ink, 0.9) : theme.paper,
+      // An overhead frame (the truss) is an outline only: what stands under it still prints.
+      color: e.overhead ? undefined : e.fill ? lighten(theme.ink, 0.9) : theme.paper,
       borderColor: theme.ink,
       borderWidth: 0.8,
       borderDashArray: e.dashed ? [3, 2] : undefined,
     });
-    label(page1, e.label, X(e.cx), Y(e.cy), Math.max(4.5, Math.min(8, e.h * k * 0.5)), bold, theme.soft, e.w * k - 4);
+    if (e.tagOut) {
+      // A side-wall door: its word sits outside the wall, beside the door, never cut.
+      const f = 5.5;
+      const tw = bold.widthOfTextAtSize(safe(e.label), f);
+      const tx = e.tagOut === 'left' ? x0 - 2 - tw / 2 : x0 + e.w * k + 2 + tw / 2;
+      label(page1, e.label, tx, Y(e.cy), f, bold, theme.soft);
+      continue;
+    }
+    if (e.overhead) {
+      // An overhead frame names itself small in its bottom-left corner (as on screen), clear of the stage at the head
+      // of the room and of whatever stands under its middle.
+      const f = 5.5;
+      const tw = bold.widthOfTextAtSize(safe(e.label), f);
+      label(page1, e.label, x0 + 3 + tw / 2, y0 + f, f, bold, theme.soft, e.w * k - 4);
+      continue;
+    }
+    const size = e.size ?? Math.max(4.5, Math.min(8, e.h * k * 0.5));
+    label(page1, e.label, X(e.cx), Y(e.cy) + (e.sub ? size * 0.6 : 0), size, bold, theme.soft, e.w * k - 4);
+    if (e.sub) label(page1, e.sub, X(e.cx), Y(e.cy) - size * 0.7, Math.max(4.5, size - 2), bold, theme.soft, e.w * k - 4);
+  }
+
+  // 🏛 Hall sections: a line at each divider (dashed open, solid closed), each name over its section.
+  if (parts) {
+    for (const dv of parts.sections.dividers) {
+      const xm = (dv.at / 100) * room.w;
+      page1.drawLine({ start: { x: X(xm), y: Y(0) }, end: { x: X(xm), y: Y(room.d) }, thickness: 0.8, color: theme.soft, dashArray: dv.open ? [4, 3] : undefined });
+    }
+    for (const b of sectionBounds(parts.sections)) {
+      const xm = (((b.x0 + b.x1) / 2) / 100) * room.w;
+      label(page1, b.name.toUpperCase(), X(xm), Y(0) + 10, 7, bold, theme.soft, ((b.x1 - b.x0) / 100) * room.w * k - 4);
+    }
   }
 
   const chairR = Math.max(1.4, 0.22 * k); // a chair ≈ 0.45 m across

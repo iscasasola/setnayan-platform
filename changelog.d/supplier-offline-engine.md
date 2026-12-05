@@ -1,0 +1,16 @@
+## 2026-12-05 · feat(supplier offline): part A — the database and the server engine (versioned schedule, expo holds, offline client QR, money and gifts re-checked at sync)
+
+Owner, 24 Nov (DECISION_LOG "The supplier dashboard works offline and catches up when back online"). #8284, split in three by the owner's word (5 Dec): **A** the database and the server engine (this PR) · **B** the doors say a held day · **C** the phone. Nothing sends to the engine until C ships; no flag (owner decision).
+
+- ONE stable, versioned route (`/api/offline/supplier-sync`) takes a phone's queued supplier actions — never a server action, whose ids change every deploy. Each kind's fields are pinned; nothing else reaches a shipped action. A phone catching up rings each person once (a notice they already hold unread is not sent again).
+- First save wins: schedule items carry a version (`vendor_calendar_blocks`, `vendor_calendar_day_states`); a stale or blocked write comes back as a typed clash `{why, by, at}`, never merged.
+- Expo mode: a Shop, Branch or Account Manager holds dates (a Branch or Account Manager only their own branch's); the database refuses every other write into them — offline, online, a day lock, and any booking that lands on that day — until the hold's end date or someone lets it go.
+- A full day is counted the way the booked-QR claim counts it ("the first registered wins"): an outside client added offline, or moved to a new date, also counts a couple's booked booking that holds no seat on that schedule (`supplier_offline_seatless_on`).
+- Money: the server re-reads every amount through `event_vendor_money_read` (and the payment row) before the shipped action runs; a moved amount comes back `needs_reconfirm {offline, live}`. Nothing is bought or paid offline (R15).
+- Every row is versioned: a queued write that names a row is applied only if that row's `updated_at` is unchanged.
+- Gifts: given from the live stock at sync; none left comes back "Gift not sent: no gifts left".
+- Offline client QR, no stock (DECISION_LOG 7d618cb3): the client's scan puts the date on the supplier's calendar through the shipped invite claim; the server checks the phone's signature (node:crypto) against its active key and takes each code id once. A refused date is said on the invite page. Signing out stops the phone's key rows.
+- Review fixes: a queued action that reached its shipped action keeps its claim, so a retry gets the first answer and never runs it twice; an offline Add a client makes one invite (and so one gift) per queued item, held by a unique key on the invite; a team member who is removed or deactivated lets every expo hold go at once, and a hold their phone sends later is refused.
+- Migration `20271377622517_supplier_offline_engine.sql`; PGlite test `tests/db/the-supplier-works-offline.db.test.ts`; guards `lib/supplier-offline/qr.test.ts`, `lib/supplier-offline/a-catch-up-rings-each-person-once.test.ts`, `lib/supplier-offline/an-offline-action-runs-once.test.ts`.
+
+SPEC IMPACT: None. Builds the 24 Nov rulings and the controller's review #2 on #8284; no product decision changed. (The corpus's later 24 Nov rulings — offline LIMITED to 5 places, this engine trimmed to their kinds — are raised on the PR, not decided here.)

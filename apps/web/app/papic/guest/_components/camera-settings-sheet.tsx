@@ -14,6 +14,7 @@
  */
 
 import { useId } from 'react';
+import { X } from 'lucide-react';
 import { Sheet } from '@/app/_components/sheet';
 import { SWITCH_BUTTON, SwitchTrack } from '@/app/_components/switch-track';
 import { FeaturingControls } from './share-ask';
@@ -43,6 +44,34 @@ export function CameraSettingsSheet({
 }) {
   const titleId = useId();
   const gridId = useId();
+  // The card's rows; on a guest camera "Featuring your shots" joins them as the last row (FeaturingControls).
+  const settingsRows = (
+    <>
+      <div className="pc-srow">
+        <span className="pc-l">
+          <b id={gridId}>Grid</b>
+        </span>
+        <button type="button" role="switch" aria-checked={grid} aria-labelledby={gridId} className={SWITCH_BUTTON} onClick={onGrid}>
+          <SwitchTrack on={grid} />
+        </button>
+      </div>
+      {flash ? (
+        <div className="pc-srow" data-camera-flash="">
+          <span className="pc-l">
+            <b>Flash</b>
+          </span>
+          <PickMenu
+            label="Flash"
+            value={flash}
+            options={(Object.keys(FLASH_WORDS) as FlashSetting[]).map((k) => ({ key: k, label: FLASH_WORDS[k] }))}
+            onPick={(k: string) => onFlash(k as FlashSetting)}
+            buttonText={FLASH_WORDS[flash]}
+            compact
+          />
+        </div>
+      ) : null}
+    </>
+  );
   return (
     <Sheet
       open={open}
@@ -53,6 +82,11 @@ export function CameraSettingsSheet({
           <h2 id={titleId} className="font-serif text-sn-22 font-medium leading-tight text-ink">
             Camera settings
           </h2>
+          <button type="button" className="pc-close pc-board" aria-label="Close and go back to the camera" onClick={onClose}>
+            <i>
+              <X aria-hidden strokeWidth={2.4} />
+            </i>
+          </button>
         </div>
       }
       foot={
@@ -64,36 +98,17 @@ export function CameraSettingsSheet({
       }
     >
       <div className="pc-board pb-2" data-camera-settings="">
-        <div className="pc-rows">
-          <div className="pc-srow">
-            <span className="pc-l">
-              <b id={gridId}>Grid</b>
-            </span>
-            <button type="button" role="switch" aria-checked={grid} aria-labelledby={gridId} className={SWITCH_BUTTON} onClick={onGrid}>
-              <SwitchTrack on={grid} />
-            </button>
-          </div>
-          {flash ? (
-            <div className="pc-srow" data-camera-flash="">
-              <span className="pc-l">
-                <b>Flash</b>
-              </span>
-              <PickMenu
-                label="Flash"
-                value={flash}
-                options={(Object.keys(FLASH_WORDS) as FlashSetting[]).map((k) => ({ key: k, label: FLASH_WORDS[k] }))}
-                onPick={(k: string) => onFlash(k as FlashSetting)}
-                buttonText={FLASH_WORDS[flash]}
-                compact
-              />
-            </div>
-          ) : null}
-        </div>
         {feature ? (
-          <div className="mt-4">
-            <FeaturingControls hosts={feature.hosts} share={feature.share} unread={feature.unread} onSaved={feature.onSaved} />
-          </div>
-        ) : null}
+          <FeaturingControls
+            hosts={feature.hosts}
+            share={feature.share}
+            unread={feature.unread}
+            onSaved={feature.onSaved}
+            rows={settingsRows}
+          />
+        ) : (
+          <div className="pc-rows">{settingsRows}</div>
+        )}
       </div>
     </Sheet>
   );

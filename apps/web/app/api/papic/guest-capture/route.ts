@@ -41,6 +41,7 @@ import { maybeRunPapicUploadSweep } from '@/lib/papic-upload-sweep';
 import { papicChapterCaptureDecision, readChapterId } from '@/lib/papic-chapter';
 import { linkCaptureToChapter, papicChapterRefusal } from '@/lib/papic-chapter.server';
 import { eventDaysOf, phoneShotOnEventDay } from '@/lib/papic-phone-uploads';
+import { readGuestShareChoice } from '@/lib/papic-share-choice';
 
 // POST /api/papic/guest-capture
 //
@@ -511,8 +512,12 @@ async function handleRecord(
   const sizeOf = (t: CaptureTier) => checked.byTier.get(t)?.size ?? null;
 
   // GUEST public-sharing opt-in (Alaala orb gate · RA 10173 explicit consent).
-  // Sent true ONLY when the guest ticked the opt-in for THIS shot.
-  const sharePublicly = body.share_publicly === true;
+  // 🔒 CAPPED BY THE SAVED ANSWER (owner 5 Dec 2026, "asked once"): the phone sends what the guest had chosen when the
+  // shot was TAKEN, and an offline queue may replay it later — after the guest turned featuring off. So a shot is
+  // featurable only when the phone asked for it AND the guest's saved answer is yes NOW (lib/papic-share-choice.ts).
+  // Never answered, private, or a failed read → not featured. A seat camera sends false, so it is never read there.
+  const sharePublicly =
+    body.share_publicly === true && (await readGuestShareChoice(admin, session.guest_id)) === true;
   // 🏷 Did the PHONE burn the event's mark into the copies it sent (lib/papic-upload/prepare.ts)?
   // When it did not, the copies the server makes below carry it instead (owner 2026-10-24).
   const copiesMarked = body.copies_marked === true;

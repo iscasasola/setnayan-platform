@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import './_components/admin-look.css';
+import './_components/work-section.css';
 
 /**
  * Admin-shell route transition (Glass PR-8, 2026-07-15 · rollout plan § 2a).

@@ -22,6 +22,7 @@
  */
 import { articleHref as articleAddress, JOURNAL_BYLINE } from '@/lib/journal-move';
 import type { Byline } from '@/lib/article-byline';
+import { BRAND_OG_IMAGE_URL } from '@/lib/brand-og';
 
 /** One public article, as every search-engine surface sees it. */
 export type IndexedArticle = {
@@ -79,6 +80,18 @@ export function articlesSitemapUrls(
     .join('\n');
 }
 
+/**
+ * An article's meta description: its own words, flattened to one line and cut at a word near 155 characters (where
+ * Google stops showing a description), never mid-word. The card excerpt is 180 — too long for a search result.
+ */
+export function articleMetaDescription(text: string, max = 155): string {
+  const flat = text.replace(/\s+/g, ' ').trim();
+  if (flat.length <= max) return flat;
+  const slice = flat.slice(0, max);
+  const lastSpace = slice.lastIndexOf(' ');
+  return `${slice.slice(0, lastSpace > 0 ? lastSpace : max).replace(/[\s,;:.—-]+$/, '')}…`;
+}
+
 /* ── Structured data ──────────────────────────────────────────────────────────────────────────────── */
 
 /** A person posts as a Person; a shop always as the shop (ruled 17 Nov) — an Organization. */
@@ -96,7 +109,8 @@ export function articleStructuredData(
   baseUrl: string,
   replies: readonly IndexedReply[] = [],
 ): Record<string, unknown> {
-  const url = `${baseUrl.replace(/\/$/, '')}${articleHref(a)}`;
+  const base = baseUrl.replace(/\/$/, '');
+  const url = `${base}${articleHref(a)}`;
   const dates = {
     ...(a.publishedAt ? { datePublished: a.publishedAt } : {}),
     ...(a.updatedAt ? { dateModified: a.updatedAt } : {}),
@@ -109,7 +123,13 @@ export function articleStructuredData(
       url,
       mainEntityOfPage: url,
       author: { '@type': 'Organization', name: JOURNAL_BYLINE },
-      publisher: { '@type': 'Organization', name: 'Setnayan' },
+      // The publisher is the one Organization the root layout declares (same @id), so Google and the answer engines
+      // join the article to Setnayan instead of reading a second, nameless "Setnayan". Google's Article guide asks
+      // for an image; a Journal post has no cover of its own, so it carries the brand card every page shares.
+      publisher: { '@type': 'Organization', '@id': `${base}/#organization`, name: 'Setnayan', logo: { '@type': 'ImageObject', url: `${base}/icon-512.svg` } },
+      image: `${base}${BRAND_OG_IMAGE_URL}`,
+      inLanguage: 'en-PH',
+      ...(a.summary ? { description: a.summary } : {}),
       ...dates,
     };
   }

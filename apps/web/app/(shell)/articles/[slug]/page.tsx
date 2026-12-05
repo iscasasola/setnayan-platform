@@ -12,7 +12,8 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { articleBySlug, writerState } from '@/lib/articles.server';
 import { articleHref } from '@/lib/journal-move';
-import { articleStructuredData, jsonLdText } from '@/lib/articles-index';
+import { articleMetaDescription, articleStructuredData, jsonLdText } from '@/lib/articles-index';
+import { BRAND_OG_IMAGES, BRAND_TWITTER_IMAGES } from '@/lib/brand-og';
 import { ArticleView } from './article-view';
 
 const SITE_URL = (process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.setnayan.com').replace(/\/$/, '');
@@ -23,10 +24,31 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const res = await articleBySlug(slug);
   if (!res.ok || !res.data) return { title: 'Articles' };
+  const a = res.data;
+  // 🔎 Its OWN share card (live 2026-12-05: every article shared the homepage's og:title, og:url and og:type, so a
+  // link posted to Facebook or Messenger previewed as "Setnayan · The home of every Filipino celebration" and
+  // pointed at the homepage). Next.js merges openGraph shallowly, so the brand picture is named again here.
+  // The description is cut at a word near 155 characters, where Google stops showing it.
+  const description = articleMetaDescription(a.body || a.excerpt || '') || undefined;
+  const url = `${SITE_URL}${articleHref(a.slug)}`;
   return {
-    title: res.data.title,
-    description: res.data.excerpt ?? undefined,
+    title: a.title,
+    description,
     alternates: { canonical: articleHref(res.data.slug) },
+    openGraph: {
+      type: 'article',
+      url,
+      title: a.title,
+      description,
+      siteName: 'Setnayan',
+      locale: 'en_PH',
+      images: BRAND_OG_IMAGES,
+      ...(a.publishedAt ? { publishedTime: a.publishedAt } : {}),
+      ...(a.updatedAt ? { modifiedTime: a.updatedAt } : {}),
+      authors: [a.byline.name],
+      ...(a.tags.length > 0 ? { tags: a.tags } : {}),
+    },
+    twitter: { card: 'summary_large_image', title: a.title, description, images: BRAND_TWITTER_IMAGES },
   };
 }
 

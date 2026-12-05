@@ -22,7 +22,7 @@ import {
   boxesOverlap,
   tableGeometry,
   shapeHintFor,
-  TABLE_FOOTPRINT_M,
+  M_PER_PX,
   DEFAULT_FLOOR_PLAN,
   JOIN_TOL_M,
   type EventTableRow,
@@ -48,10 +48,10 @@ function pose(
 }
 
 // Realistic to-scale world footprint, mirroring the editor's footprintPx: a
-// table's box scaled so its width == TABLE_FOOTPRINT_M * pxPerMeter.
+// table's box at the one scale (`M_PER_PX`, owner 5 Dec 2026) × pxPerMeter.
 function footprintPx(t: EventTableRow, ppm: number): { w: number; h: number } {
   const geo = tableGeometry(shapeHintFor(t.table_type), t.capacity);
-  const s = (TABLE_FOOTPRINT_M[t.table_type] * ppm) / geo.box.w;
+  const s = M_PER_PX * ppm;
   return { w: geo.box.w * s, h: geo.box.h * s };
 }
 

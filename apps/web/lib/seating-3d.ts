@@ -31,14 +31,14 @@ import {
   worldToPctM,
   rotationWorldY,
   metricGeometry,
-  metricScale,
+  M_PER_PX,
+  tableGeometry,
   legalJoinPoseM,
   validateChainJointM,
   resolveHomePcts,
   fitRoomToCell,
   canvasPxToPctM,
   contentBoundsM,
-  squareSideCounts,
   serpentineChairSplit,
   type PoseM,
 } from './seating';
@@ -50,7 +50,7 @@ export {
   worldToPctM,
   rotationWorldY,
   metricGeometry,
-  metricScale,
+  M_PER_PX,
   legalJoinPoseM,
   validateChainJointM,
   resolveHomePcts,
@@ -722,27 +722,19 @@ export function serpentineChairs(capacity: number, even = false, sides: 'one' | 
   ];
 }
 
-/** Tabletop footprint (metres) per shape. Mirrors the 2D TABLE_FOOTPRINT_M shape, kept lean. */
+/**
+ * 📏 Tabletop size (metres) per shape — READ from the 2D plan's own table (`tableGeometry(...).hub`) at THE ONE SCALE
+ * (`M_PER_PX`, the chair's; owner 5 Dec 2026). So the 3D room and the 2D plan draw one top at one size: never a second
+ * table of numbers here. 🔒 lib/seat-plan-engine/the-tables-share-one-scale.test.ts
+ */
 export function tableDims(shape: ShapeHint, capacity: number): { w: number; d: number; round: boolean } {
-  switch (shape) {
-    case 'round':
-      return { w: capacity >= 12 ? 1.7 : capacity >= 10 ? 1.5 : 1.3, d: 0, round: true };
-    case 'sweetheart':
-      return { w: 1.1, d: 0.6, round: false };
-    case 'square': {
-      // 🟦 The top grows with its busiest side (`squareSideCounts`, the 2D plan's own rule): 0.6 m a chair, at least 0.9 m.
-      const side = Math.max(0.9, Math.max(...squareSideCounts(capacity)) * 0.6);
-      return { w: side, d: side, round: false };
-    }
-    case 'serpentine': {
-      const b = serpentineBand();
-      return { w: b.bboxW, d: b.bboxD, round: false };
-    }
-    case 'long_banquet':
-      return { w: 0.8 + capacity * 0.22, d: 0.85, round: false };
-    case 'family_head':
-      return { w: 1.0 + capacity * 0.22, d: 0.95, round: false };
+  if (shape === 'serpentine') {
+    const b = serpentineBand();
+    return { w: b.bboxW, d: b.bboxD, round: false };
   }
+  const hub = tableGeometry(shape, Math.max(1, capacity)).hub;
+  if (shape === 'round') return { w: hub.w * M_PER_PX, d: 0, round: true };
+  return { w: hub.w * M_PER_PX, d: hub.h * M_PER_PX, round: false };
 }
 
 /**
@@ -783,48 +775,17 @@ export function chairLocalPositions(shape: ShapeHint, capacity: number, even = f
       faceY: wrapAngle(c.faceY + Math.PI),
     }));
   }
-  if (shape === 'round') {
-    const r = (tableDims(shape, capacity).w || 1.3) / 2 + 0.45;
-    for (let i = 0; i < capacity; i++) {
-      const a = (i / capacity) * Math.PI * 2 - Math.PI / 2;
-      const x = Math.cos(a) * r;
-      const z = Math.sin(a) * r;
-      out.push({ x, z, faceY: Math.atan2(-x, -z) });
-    }
-    return out;
-  }
-  if (shape === 'square') {
-    // 🟦 Four sides, the 2D plan's split and order (clockwise from the top), every gaze on the table centre.
-    const side = tableDims(shape, capacity).w;
-    const edge = side / 2 + 0.4;
-    const span = Math.max(0, side - 0.6);
-    const along = (count: number, i: number) => (count <= 1 ? 0 : -span / 2 + (span / (count - 1)) * i);
-    const [top, right, bottom, left] = squareSideCounts(capacity);
-    const push = (x: number, z: number) => out.push({ x, z, faceY: Math.atan2(-x, -z) });
-    for (let i = 0; i < top; i++) push(along(top, i), -edge);
-    for (let i = 0; i < right; i++) push(edge, along(right, i));
-    for (let i = 0; i < bottom; i++) push(-along(bottom, i), edge);
-    for (let i = 0; i < left; i++) push(-edge, -along(left, i));
-    return out;
-  }
-  if (shape === 'sweetheart') {
-    const xs = capacity <= 1 ? [0] : [-0.32, 0.32];
-    for (let i = 0; i < capacity; i++) out.push({ x: xs[i] ?? 0, z: -0.55, faceY: 0 });
-    return out;
-  }
-  // long_banquet / family_head: chairs along both long edges, near→far rows.
-  const dims = tableDims(shape, capacity);
-  const perSide = Math.ceil(capacity / 2);
-  const edge = dims.d / 2 + 0.4;
-  for (let i = 0; i < capacity; i++) {
-    const side = i < perSide ? -1 : 1;
-    const slot = i < perSide ? i : i - perSide;
-    const countThisSide = side < 0 ? perSide : capacity - perSide;
-    const span = dims.w - 0.6;
-    const t = countThisSide <= 1 ? 0.5 : slot / (countThisSide - 1);
-    // Gaze straight across the table: the −z row looks toward +z (faceY 0),
-    // the +z row looks back toward −z (faceY π).
-    out.push({ x: -span / 2 + t * span, z: side * edge, faceY: side < 0 ? 0 : Math.PI });
+  // 📏 Every other shape: the 2D plan's own chairs (`tableGeometry(...).seats`) at the one scale, plan y → world z —
+  // the same spots, the same order (seat_number), so a guest's 3D chair is the chair the 2D plan draws.
+  const seats = tableGeometry(shape, Math.max(1, capacity)).seats.slice(0, Math.max(0, capacity));
+  for (const p of seats) {
+    const x = p.x * M_PER_PX;
+    const z = p.y * M_PER_PX;
+    // round · square: every gaze on the table centre. Sweetheart: the couple faces the room (+z). Banquet / family
+    // head: straight across the table by row (the −z row looks +z, the +z row looks back).
+    const faceY =
+      shape === 'sweetheart' ? 0 : shape === 'long_banquet' || shape === 'family_head' ? (z < 0 ? 0 : Math.PI) : Math.atan2(-x, -z);
+    out.push({ x, z, faceY });
   }
   return out;
 }

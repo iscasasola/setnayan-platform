@@ -53,7 +53,7 @@ import {
 } from './actions';
 import { formatCount } from '@/lib/format-number';
 import { fetchPauseState } from '@/lib/papic-challenge-pause';
-import { ACTIVE_CHALLENGE_CAP } from '@/lib/papic-missions';
+import { ACTIVE_CHALLENGE_CAP, MISSION_LIBRARY_EMBED, ownThenLibrary } from '@/lib/papic-missions';
 import { InfoTip } from '@/app/_components/info-tip';
 import { SWITCH_BUTTON, SwitchTrack } from '@/app/_components/switch-track';
 
@@ -152,7 +152,7 @@ export async function CoupleChallengesManager({
   // booked; it means nothing to the couple and matched no other screen.
   const { data, error: missionsErr } = await supabase
     .from('papic_missions')
-    .select('mission_id,source,mission_type,title,prompt,is_active,board_slot,capture_kind,clip_seconds,library_id,created_at')
+    .select(`mission_id,source,mission_type,title,prompt,is_active,board_slot,capture_kind,clip_seconds,library_id,created_at,${MISSION_LIBRARY_EMBED}`)
     .eq('event_id', eventId)
     .eq('approved', true)
     // ✕ A removed challenge leaves the host's list for good (owner 2026-10-26); its row stays for the photos it tagged.
@@ -163,7 +163,8 @@ export async function CoupleChallengesManager({
   // A rejected read resolves with `{ error }` and null data — it never throws.
   // `?? []` alone would render "No challenges yet", which is a confident lie
   // about an event that may have a full board.
-  const missions = (data ?? []) as MissionRow[];
+  // 📚 A library pick shows the library's name and length, as on the guest's board (`ownThenLibrary`, the v7 order).
+  const missions = (data ?? []).map(ownThenLibrary) as MissionRow[];
   const missionsReadable = !missionsErr;
 
   // L6 (R6): the full board, its cost line and its "make room" claim retired with /papic/challenges. The card draws

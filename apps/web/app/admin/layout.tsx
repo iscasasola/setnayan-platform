@@ -1,4 +1,6 @@
 import { getUserRow } from '@/lib/user-row';
+import { WorkSectionLink } from '@/app/admin/_components/work-section-link';
+import { WORK_SECTIONS } from '@/lib/admin/work-sections';
 import { redirect } from 'next/navigation';
 import { after } from 'next/server';
 import { maybeRunLockRequestExpiry } from '@/lib/lock-request-expiry';
@@ -54,7 +56,6 @@ import { ADMIN_MODE_COOKIE, readAdminMode } from '@/lib/admin/admin-mode';
 import { cookies } from 'next/headers';
 import { AdminPinnedRow, AdminThumbRow } from './_components/admin-tab-rows';
 import { ADMIN_SETUP_PAGES } from '@/lib/admin/admin-pages';
-import Link from 'next/link';
 import { TriangleAlert, Clock } from 'lucide-react';
 import { getNavSlotMap } from '@/lib/nav-registry';
 import {
@@ -370,32 +371,32 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           counts (fix #3): a failed digest used to render pixel-identical to a
           clear day — no pill, no badges — so an outage read as "all clear". */}
       {urgency.overdue > 0 ? (
-        <Link
-          href="/admin/work"
+        <WorkSectionLink
+          section={WORK_SECTIONS.overdue}
           className="fd-urgency sn-hit relative inline-flex min-w-0 items-center gap-1.5 rounded-full bg-red-100 px-2.5 py-1 text-xs font-semibold text-red-800 transition-opacity hover:opacity-90"
-          aria-label={`${urgency.overdue} ${urgency.overdue === 1 ? 'queue is' : 'queues are'} past SLA — open the work list`}
+          aria-label={`${urgency.overdue} ${urgency.overdue === 1 ? 'queue is' : 'queues are'} past SLA — show them`}
         >
           <TriangleAlert aria-hidden className="h-3.5 w-3.5" strokeWidth={2.25} />
           <span className="truncate">{urgency.overdue} overdue</span>
-        </Link>
+        </WorkSectionLink>
       ) : urgency.dueSoon > 0 ? (
-        <Link
-          href="/admin/work"
+        <WorkSectionLink
+          section={WORK_SECTIONS.dueSoon}
           className="fd-urgency relative inline-flex min-w-0 items-center gap-1.5 rounded-full bg-warn-100 px-2.5 py-1 text-xs font-semibold text-warn-800 transition-opacity before:absolute before:-inset-x-1 before:-inset-y-2.5 before:content-[''] hover:opacity-90"
-          aria-label={`${urgency.dueSoon} ${urgency.dueSoon === 1 ? 'queue is' : 'queues are'} approaching SLA — open the work list`}
+          aria-label={`${urgency.dueSoon} ${urgency.dueSoon === 1 ? 'queue is' : 'queues are'} approaching SLA — show them`}
         >
           <Clock aria-hidden className="h-3.5 w-3.5" strokeWidth={2.25} />
           <span className="truncate">{urgency.dueSoon} due soon</span>
-        </Link>
+        </WorkSectionLink>
       ) : urgency.unknownCount > 0 ? (
-        <Link
-          href="/admin/work"
+        <WorkSectionLink
+          section={WORK_SECTIONS.unread}
           className="fd-urgency relative inline-flex min-w-0 items-center gap-1.5 rounded-full bg-ink/10 px-2.5 py-1 text-xs font-semibold text-ink/70 transition-opacity before:absolute before:-inset-x-1 before:-inset-y-2.5 before:content-[''] hover:opacity-90"
-          aria-label={`${formatCount(urgency.unknownCount)} queue ${urgency.unknownCount === 1 ? 'count is' : 'counts are'} unavailable — open the work list`}
+          aria-label={`${formatCount(urgency.unknownCount)} queue ${urgency.unknownCount === 1 ? 'count is' : 'counts are'} unavailable — show them`}
         >
           <TriangleAlert aria-hidden className="h-3.5 w-3.5" strokeWidth={2.25} />
           <span className="truncate">Queue counts unavailable</span>
-        </Link>
+        </WorkSectionLink>
       ) : null}
       <UnreadBellBadge
         userId={user.id}

@@ -72,6 +72,8 @@ function tab(key: AccountBarTab, seg: BarSeg, asking: number | null): BottomNavI
         icon: House,
         activeMatchAlsoExact: here('home'),
         activeMatch: ['/dashboard/create-event'],
+        // 🏠 On Home at `/dashboard` (any query) a re-tap stays: the top, never a reload of `?hub=1` (5 Dec 2026).
+        firstScreenAnyQuery: true,
       };
     case 'people':
       return {

@@ -937,6 +937,11 @@ export const AUTHOR_UUID_NULLS: ReadonlyArray<{
     why: 'Which partner pressed "Ask them to move or unlock?" (the clashing-date flow, 2026-10-01). The REQUEST belongs to the EVENT and is answered by its booked suppliers: a still-open one is what their Move / Unlock card and the couple\u2019s Home card stand on, so deleting it because one partner left would silently withdraw an ask other people are mid-way through answering. The uuid is a stamp read by no screen and no RLS policy (the gate is current_couple_event_ids()). Nullable with ON DELETE SET NULL from the day it shipped.',
   },
   {
+    table: 'papic_guest_share_choices',
+    column: 'answered_by_user_id',
+    why: 'Which signed-in account pressed an answer to \u201cCan the hosts feature your shots?\u201d (Papic, 2026-12-05). The ANSWER is the GUEST\u2019s consent record (keyed to guest_id, which goes with the guest) and is what keeps that guest\u2019s shots private or featurable, so the row stays and the stamp goes. The table is append-only, and its trigger allows exactly this one change (the stamp to NULL). Nullable with ON DELETE SET NULL from the day it shipped.',
+  },
+  {
     table: 'event_date_change_answers',
     column: 'answered_by_user_id',
     why: 'Which person pressed Move / Unlock (a supplier\u2019s team member) or Drop (a partner) on a date change. An actor stamp on a row that is the BOOKING\u2019s record of what was decided — and an Unlock or Drop may point at an open admin money case (money_flag_id) that is settled from it — so the row stays and the stamp goes. Nullable with ON DELETE SET NULL from the day it shipped.',
@@ -1038,6 +1043,26 @@ export const SUBJECT_ROW_DELETES: ReadonlyArray<{
   column: string;
   why: string;
 }> = [
+  {
+    table: 'vendor_offline_devices',
+    column: 'member_user_id',
+    why: '🔳 NOT NULL, no FK — one member\u2019s phone key for offline client QR codes (the public half only) and when that phone was last seen (supplier offline engine, migration 20271377622517). It is about that person\u2019s phone; it goes with them (its code uses go with it, by CASCADE), and the shop\u2019s calendar entries stay.',
+  },
+  {
+    table: 'vendor_offline_code_uses',
+    column: 'member_user_id',
+    why: '🔳 NOT NULL, no FK — which member\u2019s phone made an offline client QR that was used (migration 20271377622517). The schedule entry it made stays on the shop\u2019s calendar; this record of whose phone it was goes with them.',
+  },
+  {
+    table: 'vendor_offline_holds',
+    column: 'member_user_id',
+    why: '📅 NOT NULL, no FK — one member\u2019s expo-mode date claim (migration 20271377622517). It only says that person is handling those dates; it goes with them and the dates open for the team.',
+  },
+  {
+    table: 'vendor_offline_writes',
+    column: 'member_user_id',
+    why: '📶 NOT NULL, no FK — one member\u2019s record of each change made offline and its answer (the idempotency ledger, migration 20271377622517). The changes themselves live on the shop\u2019s rows; this log of what that person\u2019s phone sent goes with them.',
+  },
   {
     table: 'admin_focus_put_offs',
     column: 'user_id',

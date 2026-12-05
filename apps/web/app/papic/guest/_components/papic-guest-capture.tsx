@@ -2715,7 +2715,7 @@ function ModeStrip({
                 }
                 onPick(m);
               }}
-              aria-label={locked && on ? `${locked}, locked to the challenge. Cancel the challenge to change` : undefined}
+              aria-label={locked && on ? `${locked}, set by the challenge. Cancel the challenge to change` : undefined}
             >
               {locked && on ? (
                 <>

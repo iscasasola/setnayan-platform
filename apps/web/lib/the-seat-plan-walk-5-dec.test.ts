@@ -78,3 +78,11 @@ test('small · "Move here" reads "placed by you" at once: the optimistic seat is
   assert.match(ED, /seated_table_id: op\.tableId, seat_number: op\.seat, seat_placed_by: 'couple' as const/);
   assert.match(ED, /seated_table_id: op\.tableId, seat_number: null, seat_placed_by: 'couple' as const/);
 });
+
+test('small · a saved table is drawn where it is from the first paint, never at the default grid first', () => {
+  assert.match(ED, /useState<Record<string, LocalPos>>\(\(\) => \{[\s\S]{0,200}for \(const t of tablesProp\) if \(t\.x_pos != null && t\.y_pos != null\) saved\[t\.table_id\]/);
+});
+
+test('small · the "2 m" scale bar is not drawn in Guests at any width (it sat on "4 seated · 2 to seat")', () => {
+  assert.match(ED, /\{scaleBar && !inGuests \? \(/);
+});

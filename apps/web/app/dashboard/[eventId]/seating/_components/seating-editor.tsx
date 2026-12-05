@@ -1111,7 +1111,13 @@ export function SeatingEditor({
   // Positions are owned by the auto-place layout-effect below (it resolves a
   // non-overlapping home for every table before paint). Until it runs, the
   // render falls back to defaultGrid, which keeps SSR + first paint stable.
-  const [positions, setPositions] = useState<Record<string, LocalPos>>({});
+  // 🪑 …but a table with a SAVED spot starts there (walk small fault, 5 Dec 2026): left to the default grid until the
+  // canvas was measured, every saved table was drawn in the wrong place for about a second, then jumped home.
+  const [positions, setPositions] = useState<Record<string, LocalPos>>(() => {
+    const saved: Record<string, LocalPos> = {};
+    for (const t of tablesProp) if (t.x_pos != null && t.y_pos != null) saved[t.table_id] = { x: Number(t.x_pos), y: Number(t.y_pos) };
+    return saved;
+  });
   const [dragId, setDragId] = useState<string | null>(null);
   const [dirty, setDirty] = useState<Set<string>>(new Set());
   const [pickedId, setPickedId] = useState<string | null>(null);
@@ -11633,7 +11639,9 @@ export function SeatingEditor({
               so big rooms stay legible. */}
           {/* 📏 Not on a phone in Guests: the room's corner already says its size, Room size is the Room step's, and the bar
               stood on the one line under the plan (Ship's review of #8735). */}
-          {scaleBar && !(inGuests && isPhone) ? (
+          {/* 📏 …nor at any width in Guests (walk small fault, 5 Dec 2026): at 820 px the "2 m" bar sat on "4 seated · 2 to
+              seat", the same line under the plan — for the same reasons. The plan's own page (no Guests) keeps it. */}
+          {scaleBar && !inGuests ? (
             // §5.4 — the passive scale bar is now the spatial doorway to the
             // room-size popover (same home as Arrange → Room size & scale).
             <button

@@ -192,6 +192,7 @@ import {
   fitRoom,
   planRoomWords,
   seatingBoxPct,
+  relayJoinedSets,
   seatingJoinRow,
   snapToLines,
   type SeatingFloor,
@@ -1113,10 +1114,16 @@ export function SeatingEditor({
   // render falls back to defaultGrid, which keeps SSR + first paint stable.
   // 🪑 …but a table with a SAVED spot starts there (walk small fault, 5 Dec 2026): left to the default grid until the
   // canvas was measured, every saved table was drawn in the wrong place for about a second, then jumped home.
+  /* 📏 A joined set saved before the one scale (owner 5 Dec 2026) runs into itself at the new sizes: the engine lays it
+     again with its own joins (`relayJoinedSets`). Drawn at once for everyone; marked unsaved like a drag (below) once
+     this person may edit, so Save, Done or leaving writes it. Never written on load. */
+  const relaidIdsRef = useRef<string[]>([]);
   const [positions, setPositions] = useState<Record<string, LocalPos>>(() => {
     const saved: Record<string, LocalPos> = {};
     for (const t of tablesProp) if (t.x_pos != null && t.y_pos != null) saved[t.table_id] = { x: Number(t.x_pos), y: Number(t.y_pos) };
-    return saved;
+    const relaid = relayJoinedSets(tablesProp, roomM);
+    relaidIdsRef.current = Object.keys(relaid);
+    return { ...saved, ...relaid };
   });
   const [dragId, setDragId] = useState<string | null>(null);
   const [dirty, setDirty] = useState<Set<string>>(new Set());
@@ -1286,6 +1293,13 @@ export function SeatingEditor({
      edits its fixture floor in memory, so it holds Edit without a lock. */
   const floorWrites = useSeatFloorWrites();
   const canEdit = floorWrites !== null || isVenue || lock.status === 'editing';
+  // 📏 The joined sets laid again on load (`relayJoinedSets`) are unsaved moves, like a drag, from the moment this person
+  // may edit: Save, Done or leaving (`writeLayoutNow` · `beforeRelease`) writes them. Marked once.
+  useEffect(() => {
+    if (!canEdit || relaidIdsRef.current.length === 0) return;
+    setDirty((d) => new Set([...d, ...relaidIdsRef.current]));
+    relaidIdsRef.current = [];
+  }, [canEdit]);
   // View-only surface follows the editor live (the 3D lab, or another viewer) —
   // the EDITING surface never auto-refreshes (would clobber unsaved drafts).
   // 🔂 Only once the lock has SAID view-only — not in the moment before it answers (`lockSaysViewOnly`).
@@ -3798,11 +3812,13 @@ export function SeatingEditor({
     const resized = was !== null && (Math.abs(was.w - rect.width) >= 1 || Math.abs(was.h - rect.height) >= 1);
     placedForRef.current = { w: rect.width, h: rect.height };
     const shelf = venueScaled ? venueShelfBase(rect) : null;
+    // 📏 a joined set saved before the one scale is drawn laid again (`relayJoinedSets`); once saved it needs nothing
+    const relaid = relayJoinedSets(tables, roomM);
     setPositions((prev) => {
       const placed: Record<string, LocalPos> = {};
       tables.forEach((t) => {
         if (t.x_pos !== null && t.y_pos !== null) {
-          placed[t.table_id] = { x: Number(t.x_pos), y: Number(t.y_pos) };
+          placed[t.table_id] = relaid[t.table_id] ?? { x: Number(t.x_pos), y: Number(t.y_pos) };
         }
       });
       tables.forEach((t, i) => {

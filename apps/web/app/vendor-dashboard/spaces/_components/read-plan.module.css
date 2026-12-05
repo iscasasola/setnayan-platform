@@ -88,7 +88,7 @@
   width: 10px;
   height: 10px;
   margin-right: 5px;
-  border-radius: 999px;
+  border-radius: var(--m-r-full);
   vertical-align: -1px;
 }
 .dotMain {
@@ -106,7 +106,7 @@
 }
 .drop {
   margin: 4px 0 8px;
-  border: 1.5px dashed rgb(var(--color-ink) / 0.2);
+  border: 2px dashed rgb(var(--color-ink) / 0.2);
   border-radius: var(--m-r-md);
   padding: 20px 16px;
   text-align: center;

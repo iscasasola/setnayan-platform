@@ -723,12 +723,12 @@ export function drawPlan(read: FloorPlanRead, width = 324, pad = 16): DrawnPlan 
     return [{ no: d.no, x: X(p.x), y: Y(p.y), kind: d.kind, clash }];
   });
   const airwalls = read.airwalls.map((a) => ({ x1: X(a.x1), y1: Y(a.y1), x2: X(a.x2), y2: Y(a.y2) }));
-  const fixed = read.halls.flatMap((h) => {
+  const fixed = read.halls.flatMap((h): DrawnPlan['fixed'] => {
     const b = h.box;
     if (!b) return [];
     // Plan units per metre, when the hall's size is known: a stage is drawn at its size; otherwise at a modest share.
     const per = h.widthM ? b.w / h.widthM : null;
-    return h.fixed.flatMap((f) => {
+    return h.fixed.flatMap((f): DrawnPlan['fixed'] => {
       if (!f.keep) return [];
       if (f.kind === 'pillar') return f.at ? [{ kind: f.kind, x: X(f.at.x), y: Y(f.at.y), w: 0, h: 0 }] : [];
       const along = f.wall === 'left' || f.wall === 'right' ? b.h : b.w;

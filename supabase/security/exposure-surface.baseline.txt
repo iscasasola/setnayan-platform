@@ -9,12 +9,12 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 8589
+# facts: 8591
 #   schema    4
 #   rls       0
 #   rlsforce  0
 #   tpriv     682
-#   col       6226
+#   col       6228
 #   policy    1232
 #   view      10
 #   func      435
@@ -3873,6 +3873,7 @@ col	public.papic_missions.armed_at	anon=- authenticated=SIU
 col	public.papic_missions.armed_duration_minutes	anon=- authenticated=SIU
 col	public.papic_missions.board_slot	anon=- authenticated=SIU
 col	public.papic_missions.capture_kind	anon=- authenticated=SIU
+col	public.papic_missions.clip_seconds	anon=- authenticated=SIU
 col	public.papic_missions.closed_at	anon=- authenticated=SIU
 col	public.papic_missions.created_at	anon=- authenticated=SIU
 col	public.papic_missions.event_id	anon=- authenticated=SIU
@@ -3887,6 +3888,7 @@ col	public.papic_missions.removed_at	anon=- authenticated=SIU
 col	public.papic_missions.source	anon=- authenticated=SIU
 col	public.papic_missions.target_guest_id	anon=- authenticated=SIU
 col	public.papic_missions.target_role	anon=- authenticated=SIU
+col	public.papic_missions.title	anon=- authenticated=SIU
 col	public.papic_missions.updated_at	anon=- authenticated=SIU
 col	public.papic_missions.vendor_id	anon=- authenticated=SIU
 col	public.papic_one_tiers.is_active	anon=S authenticated=S

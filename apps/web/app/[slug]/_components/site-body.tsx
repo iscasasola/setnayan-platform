@@ -3866,6 +3866,7 @@ export async function SiteBody({
                   eventName={event.display_name}
                   eventId={event.event_id}
                   uploadOwner={papicGuest.uploadOwner}
+                  shareChoice={papicGuest.shareChoice}
                   initialRemaining={papicGuest.initialRemaining}
                   remainingUnread={papicGuest.remainingUnread === true}
                   total={papicGuest.total}

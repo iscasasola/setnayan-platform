@@ -163,6 +163,7 @@ import { PhotosOfYouGallery } from './photos-of-you-gallery';
 import { SupplierPageNoticeLine } from './supplier-page-notice-line';
 import { YourShotsGallery } from './your-shots-gallery';
 import { YourSeatBlock } from './your-seat-block';
+import { HubSeatPicture } from './hub-seat-picture';
 import { SeatDoorLine } from './seat-door-line';
 import {
   type InvitationWidgetRow,
@@ -3341,8 +3342,11 @@ export async function SiteBody({
               tableLabel={guestHubData.tableLabel ?? 'your table'}
               venueName={receptionPlace ? receptionPlace.name : event.venue_name}
               plan={seatMap.plan}
-              picture={seatMap.picture ?? null}
-              targetTableId={seatMap.targetTableId}
+              picture={
+                seatMap.picture ? (
+                  <HubSeatPicture picture={seatMap.picture} targetTableId={seatMap.targetTableId} plan={seatMap.plan} tableLabel={guestHubData.tableLabel ?? 'your table'} />
+                ) : null
+              }
               arrived={guestHubData.arrived}
               sceneStyle={fixedStyle('find_your_seat')}
               /* 🪪 The Place card is a name card: the guest's FORMAL name, in the

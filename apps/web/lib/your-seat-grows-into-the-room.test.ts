@@ -163,12 +163,12 @@ test('9 · the event hub’s Your table block draws the Your seat map, its walk 
   const loaders = read('app/[slug]/_lib/loaders.ts');
   assert.match(loaders, /loadYourSeatPicture\(admin, event\.event_id\)\.catch\(/, 'the hub does not read the seat picture, or a refused read breaks the page');
   assert.match(loaders, /sceneUrl: seatPassActive \? venueSceneUrl\(canonicalSlug, guest\.qr_token\) : null/, 'the 3D room is offered behind a closed door');
-  const block = read('app/[slug]/_components/your-seat-block.tsx');
-  assert.match(block, /picture && targetTableId \? \(\s*<SeatPicture /, 'the hub still draws only the printed plan');
+  assert.match(read('app/[slug]/_components/your-seat-block.tsx'), /\{picture \?\? <SeatFloorPlan plan=\{plan\} tableLabel=\{tableLabel\} \/>\}/, 'the hub still draws only the printed plan');
+  const block = read('app/[slug]/_components/hub-seat-picture.tsx');
   assert.match(block, /if \(parts\.walk === 'link' && picture\.sceneUrl\) \{\s*return \(\s*<YourSeatRoom/, 'Both with a room is not the 2D | 3D map');
   assert.match(block, /walk=\{1\}\s*\/>/, 'the hub’s plain map does not walk');
   assert.match(block, /if \(!parts\.map \|\| picture\.tables\.length === 0\) return <SeatFloorPlan /, 'the couple’s 3D-only choice or an empty read lost its fallback');
-  assert.match(read('app/[slug]/_components/site-body.tsx'), /picture=\{seatMap\.picture \?\? null\}\s*targetTableId=\{seatMap\.targetTableId\}/);
+  assert.match(read('app/[slug]/_components/site-body.tsx'), /<HubSeatPicture picture=\{seatMap\.picture\} targetTableId=\{seatMap\.targetTableId\}/);
 });
 
 test('10 · the YOU pin never sits on another table’s name; a short table’s name wraps instead of being cut', async () => {

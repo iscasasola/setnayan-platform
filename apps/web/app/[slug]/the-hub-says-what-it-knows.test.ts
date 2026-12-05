@@ -77,7 +77,8 @@ test('A4-52 · a failed alerts subscribe keeps the ask and says so', () => {
 });
 
 test('A4-34 · the three seat pages read tables through lib/seating.ts fetchPublicTables, never their own copy', () => {
-  for (const rel of ['app/[slug]/seat/page.tsx', 'app/[slug]/find-seat/page.tsx', 'app/[slug]/find-my-table/page.tsx']) {
+  // find-seat reads through `lib/your-seat-picture.server.ts` (the one seat-picture reader, shared with the hub).
+  for (const rel of ['app/[slug]/seat/page.tsx', 'lib/your-seat-picture.server.ts', 'app/[slug]/find-my-table/page.tsx']) {
     const src = code(rel);
     // A list read of the event's tables (the seat plan) — `/seat`'s one-table lookup by a QR token is not one.
     assert.doesNotMatch(src, /\.from\('event_tables'\)[^;]{0,300}?\.order\(/, `${rel} reads the event's tables in its own order`);

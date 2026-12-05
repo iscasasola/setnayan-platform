@@ -42,11 +42,11 @@ export const ARTICLES_LAUNCH_SEED: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Step 1 — Decide the total before you fall in love with anything',
+        text: 'Step 1 — How much should you spend in total?',
       },
       {
         type: 'p',
-        text: 'Most couples plan the wedding they dream of and then go looking for the money. Do the opposite. Before you browse a single venue, agree on one figure you can comfortably reach — from your own savings, what family has genuinely committed, and the months you have left to set money aside. Count only what you actually have or will reliably save. Loans and "maybe" contributions do not belong in this number. Pick a total that still lets you sleep at night, and let that figure quietly lead every choice that follows.',
+        text: 'Only what you actually have or will reliably save — and decide it before you fall in love with anything. Most couples plan the wedding they dream of and then go looking for the money. Do the opposite. Before you browse a single venue, agree on one figure you can comfortably reach — from your own savings, what family has genuinely committed, and the months you have left to set money aside. Loans and "maybe" contributions do not belong in this number. Pick a total that still lets you sleep at night, and let that figure quietly lead every choice that follows.',
       },
       {
         type: 'quote',
@@ -54,11 +54,11 @@ export const ARTICLES_LAUNCH_SEED: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Step 2 — Split the total the way real weddings split',
+        text: 'Step 2 — Where should the money go?',
       },
       {
         type: 'p',
-        text: 'Once you have your number, divide it by what genuinely costs the most. In the Philippines, catering and venue almost always take the largest share — frequently more than half the entire budget — because they scale directly with your guest count. That makes your guest list the single biggest lever you control: trim the list and you free up money everywhere else. Photo and video is usually the next serious line, and the one spend that outlives the day itself. Attire, florals, styling, hair and makeup, and music fill the middle; stationery, the cake, the host, transport, fees, and gifts for sponsors round out the rest.',
+        text: 'Mostly to catering and venue. In the Philippines they almost always take the largest share — frequently more than half the entire budget — because they scale directly with your guest count. So once you have your number, divide it by what genuinely costs the most. That makes your guest list the single biggest lever you control: trim the list and you free up money everywhere else. Photo and video is usually the next serious line, and the one spend that outlives the day itself. Attire, florals, styling, hair and makeup, and music fill the middle; stationery, the cake, the host, transport, fees, and gifts for sponsors round out the rest.',
       },
       {
         type: 'ul',
@@ -71,25 +71,25 @@ export const ARTICLES_LAUNCH_SEED: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Step 3 — Protect a buffer you promise not to touch',
+        text: 'Step 3 — How big a buffer do you need?',
       },
       {
         type: 'p',
-        text: 'The budgets that break are the ones planned to the last peso. Overtime, corkage, a few extra guests, an extra hour of coverage, and small fees you never thought to ask about are not "if" — they are "when". Set aside a contingency of about 10 to 15 percent of your total and treat it as untouchable until the final weeks. If you never need it, it simply becomes the start of your honeymoon fund. The couples who stay calm in the last month are almost never the ones with the most money. They are the ones who always know exactly how much is left.',
+        text: 'About 10 to 15 percent of your total, treated as untouchable until the final weeks. The budgets that break are the ones planned to the last peso. Overtime, corkage, a few extra guests, an extra hour of coverage, and small fees you never thought to ask about are not "if" — they are "when". If you never need it, it simply becomes the start of your honeymoon fund. The couples who stay calm in the last month are almost never the ones with the most money. They are the ones who always know exactly how much is left.',
       },
       {
         type: 'h2',
-        text: 'Step 4 — Track every peso against the plan',
+        text: 'Step 4 — How do you keep the budget on track?',
       },
       {
         type: 'p',
-        text: 'A budget is only real if you can see it. From the day you pay your first deposit, record every payment against your total so the number on the screen always matches the money in the bank. This is also where one plain rule protects you. Hosts pay 0% commission. The price you agree with a supplier is the price you pay them. When something has to give later, you trim from the areas you already agreed matter least — calmly, not in a panic three months out.',
+        text: 'Record every payment against your total from the day you pay your first deposit, so the number on the screen always matches the money in the bank. A budget is only real if you can see it. This is also where one plain rule protects you. Hosts pay 0% commission. The price you agree with a supplier is the price you pay them. When something has to give later, you trim from the areas you already agreed matter least — calmly, not in a panic three months out.',
       },
       {
         type: 'cta',
-        text: 'Build your budget line by line and log every payment against it — the budget tracker is free with your Setnayan workspace.',
-        href: '/signup',
-        label: 'Start your budget free',
+        text: 'See how the Setnayan budget lets you build your plan line by line and log every payment against it.',
+        href: '/features/budget',
+        label: 'See the budget',
       },
       {
         type: 'p',
@@ -117,7 +117,7 @@ export const ARTICLES_LAUNCH_SEED: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Before you book — what you are actually paying for',
+        text: 'What should you ask before you book?',
       },
       {
         type: 'ul',
@@ -135,7 +135,7 @@ export const ARTICLES_LAUNCH_SEED: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'The money questions couples forget to ask',
+        text: 'Which money questions do couples forget to ask?',
       },
       {
         type: 'ul',
@@ -147,7 +147,7 @@ export const ARTICLES_LAUNCH_SEED: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'The questions that protect your wedding day',
+        text: 'Which questions protect your wedding day?',
       },
       {
         type: 'ul',
@@ -192,7 +192,7 @@ export const ARTICLES_LAUNCH_SEED: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'What every ceremony shares',
+        text: 'What does every Philippine wedding need, whatever the faith?',
       },
       {
         type: 'p',
@@ -204,23 +204,23 @@ export const ARTICLES_LAUNCH_SEED: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'The Catholic and Christian path',
+        text: 'What does a Catholic or Christian wedding require?',
       },
       {
         type: 'p',
-        text: 'For many Filipino families this is the emotional heart of the day — and it asks for the most lead time. A Catholic wedding typically requires recently issued baptismal and confirmation certificates annotated "for marriage", a Pre-Cana seminar, a canonical interview, and marriage banns posted in your parishes. Other Christian denominations have their own counselling and membership requirements. Start six to twelve months out: popular churches book their calendars far ahead and the seminars run on their own schedule.',
+        text: 'The most documents and the longest lead time. For many Filipino families this is the emotional heart of the day. A Catholic wedding typically requires recently issued baptismal and confirmation certificates annotated "for marriage", a Pre-Cana seminar, a canonical interview, and marriage banns posted in your parishes. Other Christian denominations have their own counselling and membership requirements. Start six to twelve months out: popular churches book their calendars far ahead and the seminars run on their own schedule.',
       },
       {
         type: 'h2',
-        text: 'INC, Aglipayan, and Born-Again ceremonies',
+        text: 'What about INC, Aglipayan, and Born-Again ceremonies?',
       },
       {
         type: 'p',
-        text: 'Iglesia ni Cristo weddings are held within the church and generally ask that both partners are members in good standing, so the timeline is shaped by membership and counselling rather than outside certificates. Aglipayan (Philippine Independent Church) ceremonies feel familiar to anyone raised Catholic but follow their own parish requirements. Born-Again and other evangelical weddings centre on the pastor’s premarital counselling and the local congregation’s guidance. In each case, the single best first step is the same: talk to your minister early and ask for their checklist in writing.',
+        text: 'Start by asking your minister for their checklist in writing. Iglesia ni Cristo weddings are held within the church and generally ask that both partners are members in good standing, so the timeline is shaped by membership and counselling rather than outside certificates. Aglipayan (Philippine Independent Church) ceremonies feel familiar to anyone raised Catholic but follow their own parish requirements. Born-Again and other evangelical weddings centre on the pastor’s premarital counselling and the local congregation’s guidance. In each case, talk to your minister early.',
       },
       {
         type: 'h2',
-        text: 'Muslim, civil, and mixed-faith weddings',
+        text: 'What about Muslim, civil, and mixed-faith weddings?',
       },
       {
         type: 'p',

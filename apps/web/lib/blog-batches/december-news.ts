@@ -19,11 +19,11 @@ export const ARTICLES_DECNEWS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Why December books out so early',
+        text: 'How early should you book a December wedding?',
       },
       {
         type: 'p',
-        text: 'December is peak season, and not by a small margin. The best venues, the most-loved photographers, and the caterers everyone recommends often have their December dates spoken for a full year ahead — sometimes more for a Saturday near Christmas. This is the month where "we will book it later" quietly becomes "they are fully booked." If your heart is set on a December date, treat the booking timeline as urgent from the very start, especially for the suppliers that can only serve one wedding a day.',
+        text: 'A full year ahead for the suppliers you want most — sometimes more for a Saturday near Christmas. December is peak season, and not by a small margin. The best venues, the most-loved photographers, and the caterers everyone recommends often have their December dates spoken for that early. This is the month where "we will book it later" quietly becomes "they are fully booked." If your heart is set on a December date, treat the booking timeline as urgent from the very start, especially for the suppliers that can only serve one wedding a day.',
       },
       {
         type: 'quote',
@@ -40,19 +40,19 @@ export const ARTICLES_DECNEWS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Work with the weather, not against it',
+        text: 'What is the weather like for a December wedding?',
       },
       {
         type: 'p',
-        text: 'December usually brings the cool, dry "amihan" season to much of the country, which is exactly why it feels so pleasant. Mornings and evenings can be genuinely breezy, and the daytime heat is far gentler than a summer wedding. This is a real gift for everyone in formal wear — the guests stay comfortable, the entourage does not wilt, and your hair and makeup hold far better than they would under May heat. That said, the Philippines can still surprise you with a late-season storm, so an outdoor or garden setting needs a real wet-weather plan, not a hopeful one. Ask your venue what happens if it rains, confirm there is a covered alternative you would actually be happy with, and walk through that backup as carefully as the main plan. Let your guests know the dress will lean a touch cooler than usual — a light wrap or barong is welcome by evening — and you turn the weather from a worry into one of the best things about a December date.',
+        text: 'Usually cool and dry: December brings the "amihan" season to much of the country, which is exactly why it feels so pleasant. Mornings and evenings can be genuinely breezy, and the daytime heat is far gentler than a summer wedding. This is a real gift for everyone in formal wear — the guests stay comfortable, the entourage does not wilt, and your hair and makeup hold far better than they would under May heat. That said, the Philippines can still surprise you with a late-season storm, so an outdoor or garden setting needs a real wet-weather plan, not a hopeful one. Ask your venue what happens if it rains, confirm there is a covered alternative you would actually be happy with, and walk through that backup as carefully as the main plan. Let your guests know the dress will lean a touch cooler than usual — a light wrap or barong is welcome by evening — and you turn the weather from a worry into one of the best things about a December date.',
       },
       {
         type: 'h2',
-        text: 'Remember your guests are busy too',
+        text: 'How do you help guests make a December date?',
       },
       {
         type: 'p',
-        text: 'The holidays pull everyone in a dozen directions — office parties, family reunions, Noche Buena, travel. The earlier your guests know your date, the better your turnout will be, so send save-the-dates well ahead and your formal invitations on time. If many guests are flying in or driving from the province, a date in the calmer first half of the month, away from the Christmas-to-New-Year rush, can make travel and lodging far easier on them. Flights and bus tickets get scarce and pricey as the season peaks, and hotels near popular venues book up, so the more lead time you give, the kinder you are to everyone making the trip. A little consideration here is the difference between a full church and empty pews.',
+        text: 'Tell them early. The holidays pull everyone in a dozen directions — office parties, family reunions, Noche Buena, travel. The earlier your guests know your date, the better your turnout will be, so send save-the-dates well ahead and your formal invitations on time. If many guests are flying in or driving from the province, a date in the calmer first half of the month, away from the Christmas-to-New-Year rush, can make travel and lodging far easier on them. Flights and bus tickets get scarce and pricey as the season peaks, and hotels near popular venues book up, so the more lead time you give, the kinder you are to everyone making the trip. A little consideration here is the difference between a full church and empty pews.',
       },
       {
         type: 'p',
@@ -85,11 +85,11 @@ export const ARTICLES_DECNEWS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Let the parol lead the styling',
+        text: 'How do you style a Christmas wedding?',
       },
       {
         type: 'p',
-        text: 'Nothing says a Filipino Christmas quite like the parol. A cluster of capiz or bamboo star lanterns over the reception, or a single grand one behind the couple, instantly sets the tone without a single imported prop. The light through capiz is soft and golden in photos, which is exactly the warmth you want for an evening reception. Pair it with the textures of the season — warm wood, fresh greenery, a little gold — and you have a look that is festive and unmistakably ours. Build your palette around deep reds and forest greens if you want classic Christmas, or soften it to champagne, ivory, and warm gold for something more elegant that still reads holiday. Whichever way you lean, choose one direction and commit; a room that mixes every Christmas color at once reads busy, while a tight palette reads designed.',
+        text: 'Let the parol lead. Nothing says a Filipino Christmas quite like the parol. A cluster of capiz or bamboo star lanterns over the reception, or a single grand one behind the couple, instantly sets the tone without a single imported prop. The light through capiz is soft and golden in photos, which is exactly the warmth you want for an evening reception. Pair it with the textures of the season — warm wood, fresh greenery, a little gold — and you have a look that is festive and unmistakably ours. Build your palette around deep reds and forest greens if you want classic Christmas, or soften it to champagne, ivory, and warm gold for something more elegant that still reads holiday. Whichever way you lean, choose one direction and commit; a room that mixes every Christmas color at once reads busy, while a tight palette reads designed.',
       },
       {
         type: 'ul',
@@ -106,15 +106,15 @@ export const ARTICLES_DECNEWS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Feed them like family',
+        text: 'What should you serve at a Christmas wedding?',
       },
       {
         type: 'p',
-        text: 'December is the season of the table, so let your menu do some of the storytelling. A dessert spread of bibingka and puto bumbong, a station of hot tsokolate or salabat as guests arrive cool from the evening air, a Noche Buena nod with hamonado or queso de bola on the cheese board — these small touches land harder than any imported centerpiece. They tell your guests, without a word, that this is a Filipino Christmas, and they are home. Best of all, most of these are dishes your caterer already knows well, so leaning seasonal rarely means spending more — it often just means choosing the December version of a dish you were going to serve anyway. Ask your caterer what they do best in the holidays; the answer is usually both cheaper and more memorable than anything trendy.',
+        text: 'The December dishes your guests grew up with. December is the season of the table, so let your menu do some of the storytelling. A dessert spread of bibingka and puto bumbong, a station of hot tsokolate or salabat as guests arrive cool from the evening air, a Noche Buena nod with hamonado or queso de bola on the cheese board — these small touches land harder than any imported centerpiece. They tell your guests, without a word, that this is a Filipino Christmas, and they are home. Best of all, most of these are dishes your caterer already knows well, so leaning seasonal rarely means spending more — it often just means choosing the December version of a dish you were going to serve anyway. Ask your caterer what they do best in the holidays; the answer is usually both cheaper and more memorable than anything trendy.',
       },
       {
         type: 'h2',
-        text: 'Keep the warmth in the details',
+        text: 'What small touches make it feel warm?',
       },
       {
         type: 'p',
@@ -151,11 +151,11 @@ export const ARTICLES_DECNEWS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Understand why Q4 sells out',
+        text: 'Why do wedding suppliers sell out in Q4?',
       },
       {
         type: 'p',
-        text: 'The crunch comes down to simple arithmetic. A wedding photographer can only shoot one wedding a day. A caterer can only stretch their kitchen and staff so far across a single weekend. A popular venue can only host so many events at once. When a huge share of the year’s weddings clusters into a few holiday weekends, those single-event suppliers fill their calendars first — often a year or more out for the best dates. By the time most couples start asking around, the answer for December Saturdays is frequently a polite "we are fully booked."',
+        text: 'Because the suppliers who serve one wedding a day fill their holiday calendars first. The crunch comes down to simple arithmetic. A wedding photographer can only shoot one wedding a day. A caterer can only stretch their kitchen and staff so far across a single weekend. A popular venue can only host so many events at once. When a huge share of the year’s weddings clusters into a few holiday weekends, those single-event suppliers fill their calendars first — often a year or more out for the best dates. By the time most couples start asking around, the answer for December Saturdays is frequently a polite "we are fully booked."',
       },
       {
         type: 'quote',
@@ -163,11 +163,11 @@ export const ARTICLES_DECNEWS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Book in the right order',
+        text: 'Which suppliers should you book first?',
       },
       {
         type: 'p',
-        text: 'Not every supplier needs to be locked at the same time, and trying to do everything at once is how couples burn out. Move on the suppliers that sell out earliest and anchor your whole day first, then work outward to the ones with more flexibility. As a rule of thumb, the things that can only serve one wedding per day deserve your urgency; the things that can scale or be ordered closer to the date can wait their turn.',
+        text: 'Your venue and caterer, then the suppliers who can only serve one wedding a day. Not every supplier needs to be locked at the same time, and trying to do everything at once is how couples burn out. Move on the suppliers that sell out earliest and anchor your whole day first, then work outward to the ones with more flexibility. As a rule of thumb, the things that can only serve one wedding per day deserve your urgency; the things that can scale or be ordered closer to the date can wait their turn.',
       },
       {
         type: 'ul',
@@ -180,11 +180,11 @@ export const ARTICLES_DECNEWS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Inquire smart, decide faster',
+        text: 'How do you inquire during the holiday rush?',
       },
       {
         type: 'p',
-        text: 'During the crunch, the couples who win are the ones who inquire with several suppliers at once instead of one at a time, and who are ready to decide quickly when they find the right fit. Have your date, your rough guest count, and your budget range clear before you reach out, so you are not slowing yourself down with questions you have not answered yet. Ask about availability first — there is no point falling in love with a package for a date the supplier cannot serve. Treat the first reply as the start of a short conversation, not a contract: confirm the date is open, confirm what the price covers, and confirm what overtime or holiday rates apply, all before you commit. And when you find the right team, place the deposit; a held date is the only thing that survives the holiday rush. A verbal "we are interested" holds nothing during peak season, because the next couple who pays will take the slot.',
+        text: 'Inquire with several suppliers at once instead of one at a time, and be ready to decide quickly when you find the right fit — during the crunch, those are the couples who win. Have your date, your rough guest count, and your budget range clear before you reach out, so you are not slowing yourself down with questions you have not answered yet. Ask about availability first — there is no point falling in love with a package for a date the supplier cannot serve. Treat the first reply as the start of a short conversation, not a contract: confirm the date is open, confirm what the price covers, and confirm what overtime or holiday rates apply, all before you commit. And when you find the right team, place the deposit; a held date is the only thing that survives the holiday rush. A verbal "we are interested" holds nothing during peak season, because the next couple who pays will take the slot.',
       },
       {
         type: 'p',
@@ -216,11 +216,11 @@ export const ARTICLES_DECNEWS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'The magic is in the timing',
+        text: "How do you plan a New Year's Eve wedding program?",
       },
       {
         type: 'p',
-        text: "The whole appeal of a New Year's Eve wedding is the midnight moment, so build your program backward from it. You want the ceremony done and the reception in full swing by late evening, the meal and program timed so that nothing important competes with the countdown, and a clear, well-rehearsed cue for that final minute. Decide early what you want at midnight — vows renewed, a first dance, a toast, fireworks if your venue allows — and protect that moment fiercely in your timeline. Everything else in the night exists to lead up to it.",
+        text: "Build it backward from midnight — that moment is the whole appeal of a New Year's Eve wedding. You want the ceremony done and the reception in full swing by late evening, the meal and program timed so that nothing important competes with the countdown, and a clear, well-rehearsed cue for that final minute. Decide early what you want at midnight — vows renewed, a first dance, a toast, fireworks if your venue allows — and protect that moment fiercely in your timeline. Everything else in the night exists to lead up to it.",
       },
       {
         type: 'quote',
@@ -228,11 +228,11 @@ export const ARTICLES_DECNEWS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Plan around your guests’ other plans',
+        text: "Will guests come to a New Year's Eve wedding?",
       },
       {
         type: 'p',
-        text: "December 31 is the one night many families guard for their own traditions — the Media Noche, the hometown reunion, the round of round fruit and noisemakers. Some guests will happily trade all of it to spend the night at your wedding; others genuinely cannot. The kindest thing you can do is give very early notice so people can choose with eyes open, and to consider whether children, elders, and out-of-town guests can comfortably stay out past midnight. Be ready for a slightly smaller guest list than a normal date would draw, and treat everyone who comes as having chosen you over their own New Year.",
+        text: "Some will happily trade their own New Year to spend the night at your wedding; others genuinely cannot. December 31 is the one night many families guard for their own traditions — the Media Noche, the hometown reunion, the round of round fruit and noisemakers. The kindest thing you can do is give very early notice so people can choose with eyes open, and to consider whether children, elders, and out-of-town guests can comfortably stay out past midnight. Be ready for a slightly smaller guest list than a normal date would draw, and treat everyone who comes as having chosen you over their own New Year.",
       },
       {
         type: 'ul',
@@ -245,11 +245,11 @@ export const ARTICLES_DECNEWS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Lean all the way into the theme',
+        text: "What theme suits a New Year's Eve wedding?",
       },
       {
         type: 'p',
-        text: "A New Year's Eve wedding gives you a theme for free, so use it. Sparkle and metallics in the styling, a champagne tower or a midnight toast, sparklers or confetti for the countdown, a late-night food station to carry the party past twelve — all of it feels natural on this one night and forced on any other. Lean into the rituals your guests already love: a tray of round fruit, noisemakers handed out before the countdown, a wish written and shared as the year turns. Your guests already arrive dressed to celebrate and already in the mood to stay late; meet that energy and the night runs itself. Few weddings get a room this ready to party — you simply have to give it a reason to peak at midnight.",
+        text: "The night itself — a New Year's Eve wedding gives you a theme for free, so use it. Sparkle and metallics in the styling, a champagne tower or a midnight toast, sparklers or confetti for the countdown, a late-night food station to carry the party past twelve — all of it feels natural on this one night and forced on any other. Lean into the rituals your guests already love: a tray of round fruit, noisemakers handed out before the countdown, a wish written and shared as the year turns. Your guests already arrive dressed to celebrate and already in the mood to stay late; meet that energy and the night runs itself. Few weddings get a room this ready to party — you simply have to give it a reason to peak at midnight.",
       },
       {
         type: 'p',
@@ -257,9 +257,9 @@ export const ARTICLES_DECNEWS: BlogArticle[] = [
       },
       {
         type: 'cta',
-        text: 'Map your countdown timeline and budget in one calm workspace.',
-        href: '/signup',
-        label: 'Start planning free',
+        text: 'See how the Setnayan schedule maps your countdown timeline, from the vows to midnight.',
+        href: '/features/schedule',
+        label: 'See the schedule',
       },
     ],
   },
@@ -281,11 +281,11 @@ export const ARTICLES_DECNEWS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'What Simbang Gabi means for your parish',
+        text: 'Can you get married during Simbang Gabi?',
       },
       {
         type: 'p',
-        text: 'During the Simbang Gabi novena, parishes are at their busiest of the entire year. The dawn masses fill the early hours, the church is decorated for the season, and the priests and parish staff are carrying a heavier-than-usual schedule. A church wedding during this window is absolutely possible — many couples treasure marrying inside the most prayerful days of the year — but it means coordinating closely with your parish so your ceremony fits gracefully around its packed calendar. Speak with the church well ahead, and be open to the time slots they can offer between their own services. The same advice applies to the people who help your ceremony run: your officiating priest, the choir, the altar servers, and your coordinator are all in higher demand this week, so confirm each of them as early as you confirm the date itself.',
+        text: 'Yes — a church wedding during this window is absolutely possible, and many couples treasure marrying inside the most prayerful days of the year. It means coordinating closely with your parish, because during the Simbang Gabi novena parishes are at their busiest of the entire year. The dawn masses fill the early hours, the church is decorated for the season, and the priests and parish staff are carrying a heavier-than-usual schedule, so your ceremony has to fit gracefully around a packed calendar. Speak with the church well ahead, and be open to the time slots they can offer between their own services. The same advice applies to the people who help your ceremony run: your officiating priest, the choir, the altar servers, and your coordinator are all in higher demand this week, so confirm each of them as early as you confirm the date itself.',
       },
       {
         type: 'quote',
@@ -302,19 +302,19 @@ export const ARTICLES_DECNEWS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Make the tradition part of your story',
+        text: 'How can Simbang Gabi become part of your wedding?',
       },
       {
         type: 'p',
-        text: 'Rather than working around Simbang Gabi, some couples weave it in. Completing the full nine-day novena together in the days before the wedding becomes a quietly meaningful way to prepare for marriage, turning the busy week into a shared devotion rather than a logistical hurdle. There is an old, fond belief that finishing all nine masses earns a heartfelt wish, and many couples find that walking into those dark, candlelit mornings side by side settles them before the big day. A church already dressed for Christmas means stunning ceremony photos with no extra styling cost — the parol, the poinsettias, the warm light are all there waiting for you. And guests who are home for the holidays are often more present and more emotional than at any other time of year; the season does half the work of setting the tone.',
+        text: 'Complete the novena together in the days before the wedding. Rather than working around Simbang Gabi, some couples weave it in this way, and the full nine days become a quietly meaningful way to prepare for marriage, turning the busy week into a shared devotion rather than a logistical hurdle. There is an old, fond belief that finishing all nine masses earns a heartfelt wish, and many couples find that walking into those dark, candlelit mornings side by side settles them before the big day. A church already dressed for Christmas means stunning ceremony photos with no extra styling cost — the parol, the poinsettias, the warm light are all there waiting for you. And guests who are home for the holidays are often more present and more emotional than at any other time of year; the season does half the work of setting the tone.',
       },
       {
         type: 'h2',
-        text: 'Plan for your guests and the season',
+        text: 'How do you plan for guests that week?',
       },
       {
         type: 'p',
-        text: 'A late-December church wedding sits inside the busiest social week of the Filipino year, so be generous with notice and gentle with logistics. Guests are juggling reunions, travel, and their own Simbang Gabi plans; early invitations help them choose. The weather is usually cool and pleasant, which is a gift, but traffic and parking around churches can be heavy this season, so guide your guests on timing and transport. Done thoughtfully, a wedding in these days does not compete with the season — it joins it.',
+        text: 'Give generous notice and guide them on timing and transport. A late-December church wedding sits inside the busiest social week of the Filipino year, so be generous with notice and gentle with logistics. Guests are juggling reunions, travel, and their own Simbang Gabi plans; early invitations help them choose. The weather is usually cool and pleasant, which is a gift, but traffic and parking around churches can be heavy this season, so guide your guests on timing and transport. Done thoughtfully, a wedding in these days does not compete with the season — it joins it.',
       },
       {
         type: 'p',
@@ -322,9 +322,9 @@ export const ARTICLES_DECNEWS: BlogArticle[] = [
       },
       {
         type: 'cta',
-        text: 'Keep your parish dates and documents in one free checklist before you set the date.',
-        href: '/signup',
-        label: 'Start planning free',
+        text: 'See how Setnayan keeps your parish dates and documents on one checklist, dated from your wedding day.',
+        href: '/features',
+        label: 'See the planning tools',
       },
     ],
   },
@@ -346,11 +346,11 @@ export const ARTICLES_DECNEWS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'The tools are not the wedding',
+        text: 'Why should wedding planning tools be free?',
       },
       {
         type: 'p',
-        text: 'There is a clear line between the wedding itself and the act of organising it. Your venue, your caterer, your photographer — those have real costs, because real people and resources go into them. But a checklist that reminds you what to do twelve months out, a guest list that tracks RSVPs, a budget that tells you how much is left, a seating chart that sorts your tables — these are organising tools. They do not add to the wedding; they keep it from falling apart. They are the wedding-planning equivalent of pen and paper, and no one should have to rent the pen. Charging a couple for the ability to stay on top of their own plans turns a basic need into a paywall, and that never sat right with us. The couples most likely to need a clear budget and a tidy guest list are often the ones watching every peso most closely — exactly the people who should not be charged for staying organised.',
+        text: 'Because they do not add to the wedding; they keep it from falling apart. There is a clear line between the wedding itself and the act of organising it. Your venue, your caterer, your photographer — those have real costs, because real people and resources go into them. But a checklist that reminds you what to do twelve months out, a guest list that tracks RSVPs, a budget that tells you how much is left, a seating chart that sorts your tables — these are organising tools. They are the wedding-planning equivalent of pen and paper, and no one should have to rent the pen. Charging a couple for the ability to stay on top of their own plans turns a basic need into a paywall, and that never sat right with us. The couples most likely to need a clear budget and a tidy guest list are often the ones watching every peso most closely — exactly the people who should not be charged for staying organised.',
       },
       {
         type: 'quote',
@@ -358,7 +358,7 @@ export const ARTICLES_DECNEWS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'What "free" actually covers',
+        text: 'What does free planning on Setnayan cover?',
       },
       {
         type: 'p',
@@ -375,11 +375,11 @@ export const ARTICLES_DECNEWS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Why we can do it this way',
+        text: 'Is there a catch?',
       },
       {
         type: 'p',
-        text: 'Free is only sustainable if it is honest, so here is the plain version. Planning on Setnayan is free: the checklist, guest list, budget and seating. It costs us very little to run for each couple, and we would rather earn your trust early than charge you for the basics. Paid plans (Event Plus, Event Pro and Event Ultra) add optional extras for the day — the kind of premium touches that go beyond plain planning. There is no trial timer counting down and no card you must enter just to begin.',
+        text: 'No. Free is only sustainable if it is honest, so here is the plain version. Planning on Setnayan is free: the checklist, guest list, budget and seating. It costs us very little to run for each couple, and we would rather earn your trust early than charge you for the basics. Paid plans (Event Plus, Event Pro and Event Ultra) add optional extras for the day — the kind of premium touches that go beyond plain planning. There is no trial timer counting down and no card you must enter just to begin.',
       },
       {
         type: 'p',
@@ -387,9 +387,9 @@ export const ARTICLES_DECNEWS: BlogArticle[] = [
       },
       {
         type: 'cta',
-        text: 'Set up your free planning workspace and start your checklist today.',
-        href: '/signup',
-        label: 'Start planning free',
+        text: 'See the planning tools: the checklist, guest list, budget and seating.',
+        href: '/features',
+        label: 'See the planning tools',
       },
     ],
   },
@@ -412,11 +412,11 @@ export const ARTICLES_DECNEWS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'What you pay a supplier',
+        text: 'What do you pay a supplier?',
       },
       {
         type: 'p',
-        text: 'The price you discuss with a supplier is the price between the two of you. Ask each supplier for an itemised quote, so you can compare what is included line by line, and agree the payment schedule in writing before you pay a reservation fee.',
+        text: 'The price the two of you agree, and it stays between you and the supplier. Ask each supplier for an itemised quote, so you can compare what is included line by line, and agree the payment schedule in writing before you pay a reservation fee.',
       },
       {
         type: 'quote',
@@ -432,15 +432,15 @@ export const ARTICLES_DECNEWS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'What you pay Setnayan',
+        text: 'What do you pay Setnayan?',
       },
       {
         type: 'p',
-        text: 'Planning on Setnayan is free: the checklist, guest list, budget and seating, plus a free Event Hub with online RSVP. Paid plans (Event Plus, Event Pro and Event Ultra) add optional extras for the day. You choose one only if you want what it adds.',
+        text: 'Nothing for planning: the checklist, guest list, budget and seating on Setnayan are free, plus a free Event Hub with online RSVP. Paid plans (Event Plus, Event Pro and Event Ultra) add optional extras for the day. You choose one only if you want what it adds.',
       },
       {
         type: 'h2',
-        text: 'Why we built it this way',
+        text: 'Why does Setnayan work this way?',
       },
       {
         type: 'p',
@@ -472,11 +472,11 @@ export const ARTICLES_DECNEWS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'One link replaces a hundred messages',
+        text: 'What does an Event Hub do for you?',
       },
       {
         type: 'p',
-        text: 'Without an Event Hub, the details of your wedding live in your head and get retyped a hundred times — the venue, the time, how to get there, what to wear, where to park. A single shareable link puts all of it in one place that every guest can check whenever they need to, day or night. You update it once and everyone has the latest version, so the lola who forgot the church name and the cousin asking about the dress code both find their answer without messaging you. That alone is worth setting one up. It also saves you from the most stressful version of this problem: a detail changing late — a new reception venue, a shifted call time — and you having to chase down everyone you have already told. With a link, you change it in one place and the correction reaches every guest the moment they next look.',
+        text: 'It puts every detail at one link, so you stop answering the same questions. Without an Event Hub, the details of your wedding live in your head and get retyped a hundred times — the venue, the time, how to get there, what to wear, where to park. A single shareable link puts all of it in one place that every guest can check whenever they need to, day or night. You update it once and everyone has the latest version, so the lola who forgot the church name and the cousin asking about the dress code both find their answer without messaging you. That alone is worth setting one up. It also saves you from the most stressful version of this problem: a detail changing late — a new reception venue, a shifted call time — and you having to chase down everyone you have already told. With a link, you change it in one place and the correction reaches every guest the moment they next look.',
       },
       {
         type: 'quote',
@@ -484,11 +484,11 @@ export const ARTICLES_DECNEWS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'RSVPs that count themselves',
+        text: 'How does online RSVP work?',
       },
       {
         type: 'p',
-        text: 'Chasing RSVPs by text is the part of planning couples dread most, and it is exactly what an online RSVP fixes. Guests confirm directly on your Event Hub, and the count updates on its own. No tally sheet, no "did Tito reply yet," no guessing your final headcount the week before. You can see at a glance who has replied and who still needs a gentle follow-up, instead of scrolling back through scattered chat threads to reconstruct the list. A clear, current count is not just convenient — it is the number your caterer and venue need to set the final billing, so getting it right protects your budget as much as your sanity.',
+        text: 'Guests confirm directly on your Event Hub, and the count updates on its own. Chasing RSVPs by text is the part of planning couples dread most, and it is exactly what an online RSVP fixes. No tally sheet, no "did Tito reply yet," no guessing your final headcount the week before. You can see at a glance who has replied and who still needs a gentle follow-up, instead of scrolling back through scattered chat threads to reconstruct the list. A clear, current count is not just convenient — it is the number your caterer and venue need to set the final billing, so getting it right protects your budget as much as your sanity.',
       },
       {
         type: 'ul',
@@ -501,11 +501,11 @@ export const ARTICLES_DECNEWS: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'It works for guests of every kind',
+        text: 'Do guests need an account or an app?',
       },
       {
         type: 'p',
-        text: 'A good Event Hub meets your guests where they are. The tech-comfortable cousin RSVPs on their phone; the relative who is less online still gets a simple page they can read without an account or an app. Because the Event Hub and its RSVP are free and built in, there is no reason to skip it. You get a real, working Event Hub and a real RSVP system as the default. Paid plans add optional extras on top; RSVPs are free. And because it lives next to the rest of your planning, the headcount it gathers is the same number your guest list, your budget, and your seating chart all draw from — no copying figures between apps, no version that is quietly out of date.',
+        text: 'No. The relative who is less online gets a simple page they can read without an account or an app, and the tech-comfortable cousin RSVPs on their phone. A good Event Hub meets your guests where they are. Because the Event Hub and its RSVP are free and built in, there is no reason to skip it. You get a real, working Event Hub and a real RSVP system as the default. Paid plans add optional extras on top; RSVPs are free. And because it lives next to the rest of your planning, the headcount it gathers is the same number your guest list, your budget, and your seating chart all draw from — no copying figures between apps, no version that is quietly out of date.',
       },
       {
         type: 'p',
@@ -513,9 +513,9 @@ export const ARTICLES_DECNEWS: BlogArticle[] = [
       },
       {
         type: 'cta',
-        text: 'Create your free Event Hub and turn on RSVPs.',
-        href: '/signup',
-        label: 'Start planning free',
+        text: 'See how the free Event Hub and its online RSVP work.',
+        href: '/features/event-hub',
+        label: 'See the Event Hub',
       },
     ],
   },

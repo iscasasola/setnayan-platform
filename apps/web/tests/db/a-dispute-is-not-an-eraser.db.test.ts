@@ -77,7 +77,7 @@ async function seedRefusedClaim(): Promise<{
   const coupleUserId = await newUser();
   const e = await db.query<{ event_id: string }>(
     `INSERT INTO public.events (display_name, event_type, event_date)
-     VALUES ('A celebration', 'birthday', DATE '2026-12-12') RETURNING event_id`,
+     VALUES ('A celebration', 'birthday', (NOW() AT TIME ZONE 'Asia/Manila')::date + 60) RETURNING event_id`,
   );
   const eventId = e.rows[0]!.event_id;
   await db.query(

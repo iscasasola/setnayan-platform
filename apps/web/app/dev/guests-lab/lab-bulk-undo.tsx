@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { formatCount } from '@/lib/format-number';
 import { SeatToast } from '@/app/dashboard/[eventId]/seating/_components/seat-plan-phone';
 
 /**
@@ -18,7 +19,7 @@ export function LabBulkUndo({ n = 24 }: { n?: number }) {
     <span data-lab-bulk-undo={round}>
       <SeatToast
         key={round}
-        toast={{ text: `Cleared ${n} seats`, onUndo: () => setRound((r) => r + 1), lasting: true, onDismiss: () => setShown(false) }}
+        toast={{ text: `Cleared ${formatCount(n)} seats`, onUndo: () => setRound((r) => r + 1), lasting: true, onDismiss: () => setShown(false) }}
       />
     </span>
   );

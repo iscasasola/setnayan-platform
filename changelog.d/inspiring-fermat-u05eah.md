@@ -14,6 +14,10 @@ Builds the approved drawing `prototypes/table_prints_tent_vip_2026-12-05/index.h
   - no Setnayan mark only with `EVENT_ULTRA`.
   - A failed read falls back to Plain with the line.
 - **Themed table sign fix** (`layoutTableSign`, shared with the Maker's sample sign): the picture band now gives way to the words, so the code never covers the caption or the names. Before, a sign with a picture pushed its QR onto "Scan to visit our wedding".
+- **Every place card in one file is free in Plain** (owner, 5 Dec: *"3 free in Plain"*). It was Event Pro from 2026-10-17. `isAllInOnePrint` no longer names `seating-pack`. The seating print route asks no Pro question, and the "Every place card in one file is Event Pro" note is retired. The Prints row's All guests and Pick guests are plain free Downloads. "Everything in one file" and the whole set stay Event Pro.
 - **Guard:** `lib/table-prints-stand.test.ts` (counts, Kind → style, tier gate, QR payloads, fold persistence, caption clear of the code). Sabotage seen red.
 
-SPEC IMPACT: None. It builds the APPROVED drawing (DECISION_LOG 2026-12-05). Two owner questions are listed in the PR body under "Owner to confirm".
+SPEC IMPACT: DECISION_LOG row 2026-12-05 "TABLE PRINTS: THREE RULINGS" (specs PR #73) records three owner rulings:
+1. Free events print the pack Plain, free themes included. For the seating pack, this replaces the same-day "free themes stay free to print".
+2. No mark on Ultra applies to the seating pack only.
+3. Every place card in one file is free in Plain. Event Pro's list no longer names the place-card pack.

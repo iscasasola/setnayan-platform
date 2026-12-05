@@ -605,11 +605,16 @@ export function printAccess(input: { ownsPro: boolean; storeShell: boolean }): {
  * personalization."* · *"they pay to customize it."*). Every guest's pass in one file (`passes`) and every guest's QR on one sheet
  * (`qr-codes`) are what a free event needs to RUN its day, so they download free — and a free event's passes are plain white, like
  * every free print (`printLookForEvent`, #6744). What stays Pro is the DESIGNED set in one file: the whole set (`set`), Everything
- * (`everything`) and the place-card pack (`seating-pack`). The Pro list's "One download of the whole designed set" is held to this
- * function both ways (`the-pro-list-names-only-real-gates.test.ts`).
+ * (`everything`). The Pro list's "One download of the whole designed set" is held to this function both ways
+ * (`the-pro-list-names-only-real-gates.test.ts`).
+ *
+ * 🏕 …AND THE PLACE-CARD PACK, FREE IN PLAIN (owner 5 Dec 2026, DECISION_LOG "EVERY PLACE CARD IN ONE FILE IS FREE IN PLAIN":
+ * *"3 free in Plain"*). Every place card and table tent carries the guest's QR to the Event Hub — the guest moment — so a free
+ * event prints them all at once, Plain. What paid plans buy on the pack is its LOOK, decided by `seatingPackTier` (themed on
+ * Plus, Pro and Ultra; no Setnayan on Ultra), never the download.
  */
 export function isAllInOnePrint(piece: string, mode: PrintMode): boolean {
-  return piece === 'seating-pack' || piece === 'everything' || (piece === 'set' && mode !== 'sample');
+  return piece === 'everything' || (piece === 'set' && mode !== 'sample');
 }
 
 /**

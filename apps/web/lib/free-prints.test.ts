@@ -67,8 +67,10 @@ test('every free print is REACHABLE from Details (Prints & Tickets folded in), o
   for (const line of group.split('\n').filter((l) => /ownsPro|storeShell/.test(l) && !/^\s*input\?: Pick</.test(l))) {
     assert.match(line, /allInOneFile\(/, `the free group asks about Pro outside the all-guests files: ${line.trim()}`);
   }
-  /* 2026-10-22: the Guest QR sheet left (it downloads free); the place-card pack is the one all-guests ◆ file in the group. */
-  assert.match(ws, /const ALL_GUESTS_NOTE: Partial<Record<FreePrint\['key'\], \{ title: string; body: string \}>> = \{\s*'seating-pack': PLACE_CARDS_PRO_NOTE,\s*\};/, 'another free print became an all-guests file');
+  /* 2026-10-22: the Guest QR sheet left (it downloads free); 5 Dec 2026: the place-card pack left too (free in Plain) — no
+     all-guests ◆ file is left in the group, so no ◆ note map either. */
+  assert.doesNotMatch(ws, /ALL_GUESTS_NOTE|PLACE_CARDS_PRO_NOTE/, 'a free print became an all-guests ◆ file again');
+  assert.doesNotMatch(group, /allInOneFile\(/, 'a free print is behind the ◆ door again');
   // …and the section itself is not wrapped in one: nothing between the return and the section tests access.
   const before = ws.slice(ws.indexOf('return ('), start);
   assert.doesNotMatch(before, /\{\s*(access\.|ownsPro|storeShell|!storeShell)[^}]*&&\s*\(/, 'the free group is not rendered conditionally');
@@ -92,12 +94,10 @@ test('no free print’s route asks the Pro question', () => {
         assert.ok(src.indexOf(`piece === '${piece}'`) > 0, `hub-print has no free branch for ${piece}`);
         assert.ok(src.indexOf(`piece === '${piece}'`) < src.indexOf('printOwnsPro('), `${piece} is answered before the Pro question`);
       } else if (file.endsWith('seating/print/route.ts')) {
-        /* 🗂 The place-card pack is an all-guests file (2026-10-17): asked ONLY for the whole pack's PDF — its picture, the entrance
-           chart (answered before, above it) and one guest's card stay free. */
-        const gate = src.indexOf('printOwnsPro(');
-        assert.ok(gate > src.indexOf('if (chart) {'), 'the entrance chart asks the Pro question');
-        assert.match(src, /if \(format === 'pdf' && oneGuest === null\) \{\s*const \[ownsPro, storeShell\] = await Promise\.all\(\[printOwnsPro\(eventId\), isStoreShellRequest\(\)\]\);/, 'the pack asks Pro for more than its whole PDF');
-        assert.equal((src.match(/printOwnsPro\(/g) ?? []).length, 1, 'the seating print route asks the Pro question twice');
+        /* 🗂 The place-card pack was an all-guests file 2026-10-17 → 5 Dec 2026; it is free in Plain now. The plan decides only its
+           LOOK (`seatingPackTier`: themed on Plus/Pro/Ultra, no Setnayan on Ultra), never whether it saves. */
+        assert.doesNotMatch(src, /printOwnsPro|eventCoupleWebsiteProActive|isStoreShellRequest|printAccess|allInOneRefusal/, `${file} must not gate a free print`);
+        assert.match(src, /const tier = await seatingPackTier\(/, 'the pack no longer asks its plan for its look');
       } else {
         assert.doesNotMatch(src, /printOwnsPro|eventCoupleWebsiteProActive|isStoreShellRequest|printAccess/, `${file} must not gate a free print`);
       }

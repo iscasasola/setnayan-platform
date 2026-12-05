@@ -38,9 +38,7 @@ import type { PrintImages } from '@/lib/print-layout';
 import { formatCount } from '@/lib/format-number';
 import { eventWordsForEvent } from '@/app/[slug]/_lib/event-words';
 import { PAPER_HOW, previewPage, printPaperHeader } from '@/lib/print-paper';
-import { loadPrintSet, printOwnsPro, printThemeFor } from '@/lib/print-set.server';
-import { isStoreShellRequest } from '@/lib/request-platform';
-import { allInOneRefusal } from '@/lib/studio-prints-six';
+import { loadPrintSet, printThemeFor } from '@/lib/print-set.server';
 import { PICKED_GUESTS_PARAM, PICKED_GUEST_REFUSAL, parsePickedGuests, pickGuestRows } from '@/lib/print-picked-guests';
 
 export const dynamic = 'force-dynamic';
@@ -244,12 +242,9 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
     if (!pickedParam.ok) return new NextResponse(pickedParam.why, { status: 400 });
     const picked = pickedParam.ids;
     if (picked && oneGuest !== null) return new NextResponse('Pick one guest or several — not both.', { status: 400 });
-    /* 🗂 …and the whole pack — the directory, every sign and every place card in one file — is Event Pro (owner 2026-10-17,
-       "ALL GUESTS ◆"; `isAllInOnePrint('seating-pack')`): refused before anything is drawn. Its on-screen picture stays free. */
-    if (format === 'pdf' && oneGuest === null) {
-      const [ownsPro, storeShell] = await Promise.all([printOwnsPro(eventId), isStoreShellRequest()]);
-      if (!ownsPro) return new NextResponse(storeShell ? 'Not available here.' : allInOneRefusal('seating-pack'), { status: 403 });
-    }
+    /* 🗂 …and the whole pack — the directory, every sign and every place card in one file — is FREE IN PLAIN (owner 5 Dec 2026,
+       DECISION_LOG "EVERY PLACE CARD IN ONE FILE IS FREE IN PLAIN"; it was Event Pro from 2026-10-17, "ALL GUESTS ◆"). What a
+       plan buys is the pack's look (`seatingPackTier` below), never the download. */
     if (picked && !pickGuestRows(seatedGuestsOf(units), picked).ok) return new NextResponse(PICKED_GUEST_REFUSAL, { status: 403 });
     const cardsOnly = oneGuest !== null || picked !== null;
     /* 🏕 FOLD ▾ (owner 5 Dec 2026, "TABLE PRINTS STAND"): the address's own `fold=` (Studio › Prints' picture and Download carry

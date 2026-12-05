@@ -31,11 +31,11 @@ export const ARTICLES_REGIONAL: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'The families meet first',
+        text: 'What is the pamalaye?',
       },
       {
         type: 'p',
-        text: 'Long before the gown is chosen, the two families come together. The pamalaye — the formal visit of the groom’s family to the bride’s home to ask for her hand and set the plans in motion — is one of the most cherished moments in a Visayan wedding. It is part proposal, part negotiation, part feast, and it sets the tone of mutual respect that the rest of the planning depends on. Many families still treat this gathering as the true beginning of the wedding, more so than any deposit paid or date booked.',
+        text: 'The pamalaye is the formal visit of the groom’s family to the bride’s home to ask for her hand and set the plans in motion. Long before the gown is chosen, the two families come together this way, and it is one of the most cherished moments in a Visayan wedding. It is part proposal, part negotiation, part feast, and it sets the tone of mutual respect that the rest of the planning depends on. Many families still treat this gathering as the true beginning of the wedding, more so than any deposit paid or date booked.',
       },
       {
         type: 'p',
@@ -52,11 +52,11 @@ export const ARTICLES_REGIONAL: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'The ceremony and the symbols',
+        text: 'What happens at a Visayan wedding ceremony?',
       },
       {
         type: 'p',
-        text: 'Most Visayan couples marry in a Catholic church, so the familiar Filipino sacramental symbols appear: the veil draped over the couple to signify being clothed as one, the cord (yugal) looped in a figure-eight for lifelong unity, and the thirteen arrhae (coins) entrusted to the couple as a promise of provision. These are shared across the Philippines rather than uniquely Visayan, but the region brings its own touches — candle-lighting, the releasing of doves, and music sung in Cebuano or Hiligaynon that makes the moment unmistakably home. Some couples weave in a beloved local hymn or a song from their hometown to ground the ceremony in the place they come from.',
+        text: 'Most Visayan couples marry in a Catholic church, so expect the familiar Filipino sacramental symbols: the veil draped over the couple to signify being clothed as one, the cord (yugal) looped in a figure-eight for lifelong unity, and the thirteen arrhae (coins) entrusted to the couple as a promise of provision. These are shared across the Philippines rather than uniquely Visayan, but the region brings its own touches — candle-lighting, the releasing of doves, and music sung in Cebuano or Hiligaynon that makes the moment unmistakably home. Some couples weave in a beloved local hymn or a song from their hometown to ground the ceremony in the place they come from.',
       },
       {
         type: 'quote',
@@ -64,11 +64,11 @@ export const ARTICLES_REGIONAL: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'The feast is the heart of it',
+        text: 'What is served at a Visayan wedding feast?',
       },
       {
         type: 'p',
-        text: 'No Visayan wedding is complete without a generous table, and the lechon — Cebu’s is famous nationwide — is often the centrepiece. Expect roast pig, native delicacies, and a spread that no one is meant to finish. Hospitality here is measured in abundance: a host would rather over-cater than risk a guest leaving hungry. Budget accordingly, and lean on a caterer who knows regional favourites and can balance the showpiece lechon with the lighter dishes guests reach for once the feasting slows. A few customs you may still see at the reception: the money dance, where guests pin bills to the couple to help them start their life together; long, heartfelt toasts from family and ninong; and dancing that keeps going long after the formal programme ends. None of it is obligatory — the joy of a regional wedding is choosing the pieces that mean something to you and your families, and letting the rest go.',
+        text: 'Lechon is most often the centrepiece — Cebu’s is famous nationwide. No Visayan wedding is complete without a generous table. Expect roast pig, native delicacies, and a spread that no one is meant to finish. Hospitality here is measured in abundance: a host would rather over-cater than risk a guest leaving hungry. Budget accordingly, and lean on a caterer who knows regional favourites and can balance the showpiece lechon with the lighter dishes guests reach for once the feasting slows. A few customs you may still see at the reception: the money dance, where guests pin bills to the couple to help them start their life together; long, heartfelt toasts from family and ninong; and dancing that keeps going long after the formal programme ends. None of it is obligatory — the joy of a regional wedding is choosing the pieces that mean something to you and your families, and letting the rest go.',
       },
       {
         type: 'p',
@@ -76,9 +76,9 @@ export const ARTICLES_REGIONAL: BlogArticle[] = [
       },
       {
         type: 'cta',
-        text: 'Ready to map out your own Visayan wedding, from the family meeting to the feast?',
-        href: '/signup',
-        label: 'Start planning free',
+        text: 'See how one Event Hub link shares the date and details with relatives across the islands and abroad.',
+        href: '/features/event-hub',
+        label: 'See the Event Hub',
       },
     ],
   },
@@ -100,19 +100,19 @@ export const ARTICLES_REGIONAL: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Family at the centre',
+        text: 'How do Ilocano families prepare for a wedding?',
       },
       {
         type: 'p',
-        text: 'As across much of the Philippines, the two families meet formally before the wedding to ask for the bride’s hand and agree on the plans. In Ilocano households this gathering is taken seriously: it is where responsibilities are divided, the date is set, and the sponsors are named. Respect for elders runs through everything, and their counsel often shapes the biggest decisions — from the choice of date to the size of the wedding. A couple who brings the elders along early tends to have a much smoother road to the altar. There is a quiet practicality at work too: by settling money and roles around a table, with food shared and elders present, an Ilocano family avoids the awkward late conversations that strain so many weddings. What looks like ceremony is also good planning — the kind that keeps a wedding affordable and a family at peace.',
+        text: 'They meet formally first, to ask for the bride’s hand and agree on the plans, as across much of the Philippines. In Ilocano households this gathering is taken seriously: it is where responsibilities are divided, the date is set, and the sponsors are named. Respect for elders runs through everything, and their counsel often shapes the biggest decisions — from the choice of date to the size of the wedding. A couple who brings the elders along early tends to have a much smoother road to the altar. There is a quiet practicality at work too: by settling money and roles around a table, with food shared and elders present, an Ilocano family avoids the awkward late conversations that strain so many weddings. What looks like ceremony is also good planning — the kind that keeps a wedding affordable and a family at peace.',
       },
       {
         type: 'h2',
-        text: 'The bitor — a tradition of shared support',
+        text: 'What is the bitor?',
       },
       {
         type: 'p',
-        text: 'Perhaps the most well-known Ilocano wedding custom is the bitor: a gift-giving or money-pinning tradition where guests, family and friends contribute to help the newlyweds begin married life. At some weddings it takes the form of the familiar money dance, with bills pinned to the couple as they dance; in others it is a more formal offering received and recorded by a relative. Whatever the form, the spirit is the same — the community pools its resources so the couple does not start out alone, and the gesture is remembered for years.',
+        text: 'The bitor is a gift-giving or money-pinning tradition where guests, family and friends contribute to help the newlyweds begin married life. It is perhaps the most well-known Ilocano wedding custom. At some weddings it takes the form of the familiar money dance, with bills pinned to the couple as they dance; in others it is a more formal offering received and recorded by a relative. Whatever the form, the spirit is the same — the community pools its resources so the couple does not start out alone, and the gesture is remembered for years.',
       },
       {
         type: 'ul',
@@ -129,7 +129,7 @@ export const ARTICLES_REGIONAL: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'The ceremony and the table',
+        text: 'What are the ceremony and the reception like?',
       },
       {
         type: 'p',
@@ -145,9 +145,9 @@ export const ARTICLES_REGIONAL: BlogArticle[] = [
       },
       {
         type: 'cta',
-        text: 'Plan your Northern wedding with a free, deadline-aware checklist.',
-        href: '/signup',
-        label: 'Start planning free',
+        text: 'Start with the printable wedding checklist for Filipino couples.',
+        href: '/articles/free-printable-wedding-checklist-philippines',
+        label: 'Read the checklist',
       },
     ],
   },
@@ -169,19 +169,19 @@ export const ARTICLES_REGIONAL: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'The nikah — the marriage contract',
+        text: 'What is the nikah?',
       },
       {
         type: 'p',
-        text: 'The central act of an Islamic marriage is the nikah, the marriage contract solemnised in the presence of witnesses and officiated by an imam or other qualified person. It is built on consent, on the agreement of the parties, and on the involvement of family. The exact form — the words, the setting, the order of the day — varies by community and officiant, so confirm everything with yours. What is constant is the seriousness of the commitment and the witnessing of it by family and community.',
+        text: 'The nikah is the marriage contract, the central act of an Islamic marriage, solemnised in the presence of witnesses and officiated by an imam or other qualified person. It is built on consent, on the agreement of the parties, and on the involvement of family. The exact form — the words, the setting, the order of the day — varies by community and officiant, so confirm everything with yours. What is constant is the seriousness of the commitment and the witnessing of it by family and community.',
       },
       {
         type: 'h2',
-        text: 'The mahr (dowry) and the families',
+        text: 'What is the mahr?',
       },
       {
         type: 'p',
-        text: 'A defining feature of the Islamic marriage is the mahr — a gift or dowry given by the groom to the bride as her own. It is a mark of honour and commitment, and the details are agreed between the families. Among Moro communities the family plays a central, respected role throughout: in the courtship, in the negotiations, and in the feast that follows. The wali (guardian) of the bride is part of this process. None of these elements is decorative; each carries meaning, and each is best understood through your own family and officiant rather than a general guide.',
+        text: 'The mahr is a gift or dowry given by the groom to the bride as her own, and a defining feature of the Islamic marriage. It is a mark of honour and commitment, and the details are agreed between the families. Among Moro communities the family plays a central, respected role throughout: in the courtship, in the negotiations, and in the feast that follows. The wali (guardian) of the bride is part of this process. None of these elements is decorative; each carries meaning, and each is best understood through your own family and officiant rather than a general guide.',
       },
       {
         type: 'ul',
@@ -198,15 +198,15 @@ export const ARTICLES_REGIONAL: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'The feast and the festivities',
+        text: 'What happens at the feast?',
       },
       {
         type: 'p',
-        text: 'Beyond the contract, the festivities can be magnificent. The kanduli — the communal feast — gathers the wider family and community. Traditional dress, the okir art motifs of Maranao culture, kulintang gong-and-drum ensembles, and dances passed down through generations can all feature, depending on the family and locality. Halal catering is essential, and many couples plan the day around prayer times and the comfort of elders. The richness of the feast is a point of pride, and it differs from one community to the next — there is no single template for a Moro wedding.',
+        text: 'The kanduli, the communal feast, gathers the wider family and community, and beyond the contract the festivities can be magnificent. Traditional dress, the okir art motifs of Maranao culture, kulintang gong-and-drum ensembles, and dances passed down through generations can all feature, depending on the family and locality. Halal catering is essential, and many couples plan the day around prayer times and the comfort of elders. The richness of the feast is a point of pride, and it differs from one community to the next — there is no single template for a Moro wedding.',
       },
       {
         type: 'h2',
-        text: 'The legal layer',
+        text: 'Which law governs a Muslim marriage in the Philippines?',
       },
       {
         type: 'p',
@@ -214,9 +214,9 @@ export const ARTICLES_REGIONAL: BlogArticle[] = [
       },
       {
         type: 'cta',
-        text: 'Organise the everyday logistics in one calm place, and leave the sacred parts to your family and imam.',
-        href: '/signup',
-        label: 'Start planning free',
+        text: 'See how the guest list keeps every reply, meal choice and table in one place, while your family and imam carry the sacred parts.',
+        href: '/features/guest-list',
+        label: 'See the guest list',
       },
     ],
   },
@@ -238,7 +238,7 @@ export const ARTICLES_REGIONAL: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'The tea ceremony — respect, served in a cup',
+        text: 'What happens at a Chinese-Filipino tea ceremony?',
       },
       {
         type: 'p',
@@ -263,19 +263,19 @@ export const ARTICLES_REGIONAL: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Red, gold and ang pao',
+        text: 'Why red, gold and ang pao?',
       },
       {
         type: 'p',
-        text: 'Red is the colour of joy and good fortune, and it appears throughout — in décor, in attire (a bride may change into a red qipao or cheongsam for part of the day), and in the ang pao, the red envelopes of money given as blessings. Gold, doubled symbols and other auspicious details often feature too. Many families also consult a trusted elder or almanac when choosing the wedding date, favouring a day considered fortunate. None of this is superstition for its own sake; it is a way of wrapping the marriage in good wishes from the very start.',
+        text: 'Red is the colour of joy and good fortune, gold and doubled symbols are auspicious, and the ang pao are red envelopes of money given as blessings. Red appears throughout — in décor, in attire (a bride may change into a red qipao or cheongsam for part of the day), and in the ang pao. Other auspicious details often feature too. Many families also consult a trusted elder or almanac when choosing the wedding date, favouring a day considered fortunate. None of this is superstition for its own sake; it is a way of wrapping the marriage in good wishes from the very start.',
       },
       {
         type: 'h2',
-        text: 'Blending two traditions in one day',
+        text: 'How do you fit a tea ceremony and a church wedding into one day?',
       },
       {
         type: 'p',
-        text: 'Most Chinese-Filipino couples comfortably hold both worlds: a Catholic, Christian or civil ceremony for the legal and religious union, and the tea ceremony plus other Chinese customs for the family honours. The key to a smooth day is sequencing — deciding what happens when, and making sure elders on both sides understand the flow. A morning tea ceremony, an afternoon church wedding and an evening banquet is one common shape, but yours can be whatever lets both heritages breathe.',
+        text: 'By sequencing them — a morning tea ceremony, an afternoon church wedding and an evening banquet is one common shape. Most Chinese-Filipino couples comfortably hold both worlds: a Catholic, Christian or civil ceremony for the legal and religious union, and the tea ceremony plus other Chinese customs for the family honours. The key to a smooth day is sequencing — deciding what happens when, and making sure elders on both sides understand the flow. Yours can be whatever lets both heritages breathe.',
       },
       {
         type: 'p',
@@ -283,9 +283,9 @@ export const ARTICLES_REGIONAL: BlogArticle[] = [
       },
       {
         type: 'cta',
-        text: 'Sequence your tea ceremony and reception together in one simple plan.',
-        href: '/signup',
-        label: 'Start planning free',
+        text: 'See how the schedule lays out the tea ceremony, the church and the reception in one shared timeline.',
+        href: '/features/schedule',
+        label: 'See the schedule',
       },
     ],
   },
@@ -307,11 +307,11 @@ export const ARTICLES_REGIONAL: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Held within the congregation',
+        text: 'Where is an Iglesia ni Cristo wedding held?',
       },
       {
         type: 'p',
-        text: 'Unlike a venue you book on the open market, the ceremony takes place in the Iglesia ni Cristo chapel and is led by a minister of the church. The form, the words and the conduct of the wedding follow the church’s established practice. Couples who are members are guided through the process directly by their local congregation, and that guidance — not any outside source, and certainly not an article online — is the authority on what is required and how the day unfolds. The respectful thing to do is to let the church lead and to plan everything else around it.',
+        text: 'In the Iglesia ni Cristo chapel, led by a minister of the church — not a venue you book on the open market. The form, the words and the conduct of the wedding follow the church’s established practice. Couples who are members are guided through the process directly by their local congregation, and that guidance — not any outside source, and certainly not an article online — is the authority on what is required and how the day unfolds. The respectful thing to do is to let the church lead and to plan everything else around it.',
       },
       {
         type: 'p',
@@ -319,11 +319,11 @@ export const ARTICLES_REGIONAL: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'What this means for your planning',
+        text: 'What do you still plan yourselves?',
       },
       {
         type: 'p',
-        text: 'Because the ceremony itself is arranged within the church, a couple’s outside planning energy goes mostly into the reception and the surrounding logistics, plus the civil legal requirements that apply to every Philippine marriage. The reception — the venue, the caterer, the photographer, the guest list — is yours to plan in the usual way, and it is where most of your supplier decisions will be made. Treat it as you would any event: set a budget, build a guest list, and choose suppliers you trust.',
+        text: 'The reception and the logistics around it. Because the ceremony itself is arranged within the church, a couple’s outside planning energy goes mostly into the reception and the surrounding logistics, plus the civil legal requirements that apply to every Philippine marriage. The reception — the venue, the caterer, the photographer, the guest list — is yours to plan in the usual way, and it is where most of your supplier decisions will be made. Treat it as you would any event: set a budget, build a guest list, and choose suppliers you trust.',
       },
       {
         type: 'ul',
@@ -340,11 +340,11 @@ export const ARTICLES_REGIONAL: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'The legal layer applies to everyone',
+        text: 'Do you still need a marriage licence?',
       },
       {
         type: 'p',
-        text: 'Whatever the religious form of a wedding, every marriage in the Philippines needs to meet the civil requirements — chiefly the marriage licence. That part is the same across faiths, and it is worth handling early because the timeline does not bend for anyone. Our explainer on marriage-licence requirements walks through the documents, the waiting period and where to file, so the paperwork never becomes a last-minute scramble.',
+        text: 'Yes. Whatever the religious form of a wedding, every marriage in the Philippines needs to meet the civil requirements — chiefly the marriage licence. That part is the same across faiths, and it is worth handling early because the timeline does not bend for anyone. Our explainer on marriage-licence requirements walks through the documents, the waiting period and where to file, so the paperwork never becomes a last-minute scramble.',
       },
       {
         type: 'p',
@@ -376,11 +376,11 @@ export const ARTICLES_REGIONAL: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'A ceremony built on Scripture and worship',
+        text: 'What happens at a born-again Christian wedding?',
       },
       {
         type: 'p',
-        text: 'Where a Catholic wedding follows a fixed liturgy, a born-again ceremony is usually led by the pastor with more flexibility in its shape. Expect worship songs, a message or short sermon from the Word, heartfelt prayers over the couple, and vows that many couples choose to personalise. The tone is celebratory and devotional at once — a congregation rejoicing with the couple before God. For many couples, the chance to make the ceremony a genuine expression of their own walk of faith is the whole point.',
+        text: 'Expect worship songs, a message or short sermon from the Word, heartfelt prayers over the couple, and vows that many couples choose to personalise. Where a Catholic wedding follows a fixed liturgy, a born-again ceremony is usually led by the pastor with more flexibility in its shape. The tone is celebratory and devotional at once — a congregation rejoicing with the couple before God. For many couples, the chance to make the ceremony a genuine expression of their own walk of faith is the whole point.',
       },
       {
         type: 'p',
@@ -401,19 +401,19 @@ export const ARTICLES_REGIONAL: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Ask your church first',
+        text: 'What does your church require?',
       },
       {
         type: 'p',
-        text: 'Requirements vary widely across independent and denominational churches — some ask for membership, a season of counselling, or specific documents before they will hold a wedding. Because there is no single national standard for born-again ceremonies, your own congregation is the authority on what it asks of you. Begin that conversation with your pastor early, well before you lock in a date, so the church’s requirements and your preferred timeline have room to meet in the middle rather than collide.',
+        text: 'Ask your own pastor, because requirements vary widely across independent and denominational churches — some ask for membership, a season of counselling, or specific documents before they will hold a wedding. Because there is no single national standard for born-again ceremonies, your own congregation is the authority on what it asks of you. Begin that conversation with your pastor early, well before you lock in a date, so the church’s requirements and your preferred timeline have room to meet in the middle rather than collide.',
       },
       {
         type: 'h2',
-        text: 'The reception and the legal side',
+        text: 'Do you still need a marriage licence?',
       },
       {
         type: 'p',
-        text: 'Outside the ceremony, planning looks much like any Filipino wedding: a venue, a caterer, photo and video, and a guest list. And as with every marriage in the country, the civil requirement — the marriage licence — still applies, so handle it early. If you are weighing a church ceremony against a purely civil one, our civil-versus-church explainer lays out the differences plainly, which can be a helpful conversation to have with your partner before you commit. Many born-again couples also build a simple programme that includes worship, so guests of every background can follow along and feel part of the day.',
+        text: 'Yes — as with every marriage in the country, the civil requirement of the marriage licence still applies, so handle it early. Outside the ceremony, planning looks much like any Filipino wedding: a venue, a caterer, photo and video, and a guest list. If you are weighing a church ceremony against a purely civil one, our civil-versus-church explainer lays out the differences plainly, which can be a helpful conversation to have with your partner before you commit. Many born-again couples also build a simple programme that includes worship, so guests of every background can follow along and feel part of the day.',
       },
       {
         type: 'p',
@@ -445,11 +445,11 @@ export const ARTICLES_REGIONAL: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'A familiar liturgical form',
+        text: 'What is an Aglipayan wedding like?',
       },
       {
         type: 'p',
-        text: 'Because the Iglesia Filipina Independiente shares much of its liturgical heritage with the Catholic and Anglican traditions, an Aglipayan wedding will be recognisable to most Filipino guests. It is a solemn church ceremony, officiated by a priest, with the rhythm and dignity of a liturgical rite. Couples often see the same beloved Filipino sacramental symbols woven in, which means guests of many backgrounds tend to feel immediately at home in the pews.',
+        text: 'A solemn church ceremony that most Filipino guests will recognise, because the Iglesia Filipina Independiente shares much of its liturgical heritage with the Catholic and Anglican traditions. It is officiated by a priest, with the rhythm and dignity of a liturgical rite. Couples often see the same beloved Filipino sacramental symbols woven in, which means guests of many backgrounds tend to feel immediately at home in the pews.',
       },
       {
         type: 'p',
@@ -470,19 +470,19 @@ export const ARTICLES_REGIONAL: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Confirming the requirements',
+        text: 'What does the parish require?',
       },
       {
         type: 'p',
-        text: 'As with any church wedding, the parish sets its own requirements — documents, schedules, and any preparation it asks of the couple. These can differ from parish to parish, so the right move is to visit your local Aglipayan church early and ask directly. We keep specifics general here precisely because your parish, not an article, is the authority. An early visit also lets you build a warm relationship with the priest who will marry you, which makes the whole experience more personal. Bring your questions, take notes, and let the parish set the pace for the religious preparation.',
+        text: 'Your parish decides: as with any church wedding, the parish sets its own requirements — documents, schedules, and any preparation it asks of the couple. These can differ from parish to parish, so the right move is to visit your local Aglipayan church early and ask directly. We keep specifics general here precisely because your parish, not an article, is the authority. An early visit also lets you build a warm relationship with the priest who will marry you, which makes the whole experience more personal. Bring your questions, take notes, and let the parish set the pace for the religious preparation.',
       },
       {
         type: 'h2',
-        text: 'The shared Filipino layer',
+        text: 'What else do you plan around the ceremony?',
       },
       {
         type: 'p',
-        text: 'Around the ceremony, the planning mirrors any Filipino wedding: the entourage and sponsors, the reception, the caterer and the photographer. The civil requirement — the marriage licence — applies to every marriage in the country and should be handled early, because the legal timeline does not bend regardless of which church marries you. If the sacramental symbols are new to you, our explainer on Filipino wedding traditions unpacks the veil, the cord and the thirteen coins so guests and couple alike understand what each one means.',
+        text: 'The same things as any Filipino wedding. Around the ceremony, the planning covers the entourage and sponsors, the reception, the caterer and the photographer. The civil requirement — the marriage licence — applies to every marriage in the country and should be handled early, because the legal timeline does not bend regardless of which church marries you. If the sacramental symbols are new to you, our explainer on Filipino wedding traditions unpacks the veil, the cord and the thirteen coins so guests and couple alike understand what each one means.',
       },
       {
         type: 'p',
@@ -514,11 +514,11 @@ export const ARTICLES_REGIONAL: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Start with the conversations, not the venue',
+        text: 'Where do you start planning a mixed-faith wedding?',
       },
       {
         type: 'p',
-        text: 'The most important planning for a mixed-faith wedding happens in living rooms, not supplier showrooms. Talk early — with each other first, then with both sets of parents, then with the officiants of each faith. Understand what each tradition asks, what is non-negotiable for each family, and where there is room to blend. Many tensions dissolve simply because the conversation happened months ahead instead of the week before, when emotions and deadlines are both running high.',
+        text: 'With the conversations, not the venue: the most important planning happens in living rooms, not supplier showrooms. Talk early — with each other first, then with both sets of parents, then with the officiants of each faith. Understand what each tradition asks, what is non-negotiable for each family, and where there is room to blend. Many tensions dissolve simply because the conversation happened months ahead instead of the week before, when emotions and deadlines are both running high.',
       },
       {
         type: 'ul',
@@ -531,11 +531,11 @@ export const ARTICLES_REGIONAL: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Common ways couples blend two traditions',
+        text: 'How do couples blend two traditions?',
       },
       {
         type: 'p',
-        text: 'There is no single right format. Some couples hold one religious ceremony and weave symbols of the other tradition into the reception. Some hold two ceremonies — for instance, a religious rite and a separate cultural one such as a tea ceremony. Some marry civilly to satisfy the law, then celebrate each faith in its own moment, on its own day. Each faith sets its own rules about interfaith marriage, so confirm what is possible with your officiants rather than assuming; what one tradition permits, another may approach differently.',
+        text: 'In one of a few common ways, and there is no single right format. Some couples hold one religious ceremony and weave symbols of the other tradition into the reception. Some hold two ceremonies — for instance, a religious rite and a separate cultural one such as a tea ceremony. Some marry civilly to satisfy the law, then celebrate each faith in its own moment, on its own day. Each faith sets its own rules about interfaith marriage, so confirm what is possible with your officiants rather than assuming; what one tradition permits, another may approach differently.',
       },
       {
         type: 'p',
@@ -547,7 +547,7 @@ export const ARTICLES_REGIONAL: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Keep the legal layer simple',
+        text: 'What are the legal requirements for a mixed-faith wedding?',
       },
       {
         type: 'p',
@@ -559,9 +559,9 @@ export const ARTICLES_REGIONAL: BlogArticle[] = [
       },
       {
         type: 'cta',
-        text: 'Bring both families’ traditions into one clear, shared plan.',
-        href: '/signup',
-        label: 'Start planning free',
+        text: 'See how one Event Hub link keeps both families on the same schedule, wherever they are.',
+        href: '/features/event-hub',
+        label: 'See the Event Hub',
       },
     ],
   },
@@ -582,11 +582,11 @@ export const ARTICLES_REGIONAL: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Choosing your destination',
+        text: 'Where should you have a destination wedding in the Philippines?',
       },
       {
         type: 'p',
-        text: 'Different islands offer different experiences. Match the place to the wedding you imagine and to how easily your guests can reach it — a stunning location that half your guests cannot afford to travel to may not be the right one. Here is a quick orientation to the most popular settings.',
+        text: 'Somewhere that matches the wedding you imagine and that your guests can easily reach. Different islands offer different experiences, and a stunning location that half your guests cannot afford to travel to may not be the right one. Here is a quick orientation to the most popular settings.',
       },
       {
         type: 'ul',
@@ -599,11 +599,11 @@ export const ARTICLES_REGIONAL: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'The logistics that make or break the day',
+        text: 'What logistics matter most?',
       },
       {
         type: 'p',
-        text: 'The hardest part of a destination wedding is everything around the ceremony. Plan for travel and accommodation — for you, your suppliers and your guests. Decide early whether you will fly in trusted suppliers from the city or hire local ones who know the venue, the light and the weather. Build in a day or two of buffer for travel and setup, and always have a wet-weather plan, especially for an outdoor or beach ceremony during the rainy season. The couples who enjoy their own destination wedding are the ones who over-prepared the logistics so the day itself could feel effortless.',
+        text: 'Travel, accommodation, supplier choice, buffer days and a wet-weather plan. The hardest part of a destination wedding is everything around the ceremony. Plan for travel and accommodation — for you, your suppliers and your guests. Decide early whether you will fly in trusted suppliers from the city or hire local ones who know the venue, the light and the weather. Build in a day or two of buffer for travel and setup, and always have a wet-weather plan, especially for an outdoor or beach ceremony during the rainy season. The couples who enjoy their own destination wedding are the ones who over-prepared the logistics so the day itself could feel effortless.',
       },
       {
         type: 'p',
@@ -615,11 +615,11 @@ export const ARTICLES_REGIONAL: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Budget realities',
+        text: 'How does a destination wedding change your budget?',
       },
       {
         type: 'p',
-        text: 'A destination wedding shifts costs in ways a local one does not. You may save on certain things and spend more on others — supplier travel and lodging, guest logistics, and venue packages at resorts. Many island venues sell all-in packages; read what is and is not included very carefully, because the gaps (corkage, overtime, supplier rooms) are where budgets quietly blow out. Give guests plenty of notice so they can budget their own flights and rooms, and consider a smaller, more intimate guest list to keep everyone’s costs sane. For general supplier price ranges to anchor your planning, our cost guide is a useful starting point.',
+        text: 'It moves money toward travel, lodging and resort packages. A destination wedding shifts costs in ways a local one does not. You may save on certain things and spend more on others — supplier travel and lodging, guest logistics, and venue packages at resorts. Many island venues sell all-in packages; read what is and is not included very carefully, because the gaps (corkage, overtime, supplier rooms) are where budgets quietly blow out. Give guests plenty of notice so they can budget their own flights and rooms, and consider a smaller, more intimate guest list to keep everyone’s costs sane. For what drives each supplier’s quote, our cost guide is a useful starting point.',
       },
       {
         type: 'p',
@@ -650,19 +650,19 @@ export const ARTICLES_REGIONAL: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'The garden wedding',
+        text: 'Is a garden wedding right for you?',
       },
       {
         type: 'p',
-        text: 'A garden wedding is romantic and natural, with greenery and open sky doing much of the styling for you — which can also keep décor costs down. It photographs beautifully in soft afternoon light and tends to feel relaxed and intimate. The catch is the weather: an outdoor garden needs a credible wet-weather backup, whether a tent or an indoor hall on standby, and the heat of midday can be punishing, so timing and shade matter a great deal. A late-afternoon ceremony that flows into a cooler evening reception is a tried-and-true way to get the best of the setting without melting your guests. In short, it is best for couples who want a natural, romantic, relaxed feel — just watch out for rain, heat and bugs at dusk, and always have a covered Plan B.',
+        text: 'Yes, if you want a natural, romantic, relaxed feel and have a covered Plan B. A garden wedding is romantic and natural, with greenery and open sky doing much of the styling for you — which can also keep décor costs down. It photographs beautifully in soft afternoon light and tends to feel relaxed and intimate. The catch is the weather: an outdoor garden needs a credible wet-weather backup, whether a tent or an indoor hall on standby, and the heat of midday can be punishing, so timing and shade matter a great deal. A late-afternoon ceremony that flows into a cooler evening reception is a tried-and-true way to get the best of the setting without melting your guests. Just watch out for rain, heat and bugs at dusk.',
       },
       {
         type: 'h2',
-        text: 'The ballroom wedding',
+        text: 'Is a ballroom wedding right for you?',
       },
       {
         type: 'p',
-        text: 'A hotel or events-place ballroom is the most controlled, predictable choice. The air-conditioning is reliable, the rain is irrelevant, and the in-house team often handles catering, tables and coordination as a package, which takes a real load off the couple. It suits larger guest counts and formal weddings. The trade-off is that you are working within a fixed space and house rules, sometimes with a required in-house caterer, and a fully styled ballroom can carry a higher all-in cost than its sticker price suggests.',
+        text: 'Yes, if you value certainty: a hotel or events-place ballroom is the most controlled, predictable choice. The air-conditioning is reliable, the rain is irrelevant, and the in-house team often handles catering, tables and coordination as a package, which takes a real load off the couple. It suits larger guest counts and formal weddings. The trade-off is that you are working within a fixed space and house rules, sometimes with a required in-house caterer, and a fully styled ballroom can carry a higher all-in cost than its sticker price suggests.',
       },
       {
         type: 'ul',
@@ -673,11 +673,11 @@ export const ARTICLES_REGIONAL: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'The beach wedding',
+        text: 'Is a beach wedding right for you?',
       },
       {
         type: 'p',
-        text: 'A beach wedding is the dream backdrop — sand, sea and a sunset ceremony. It is unbeatable for atmosphere and photos. But it is also the least controlled: wind, tide, heat and the rainy season all have opinions, many beach venues sit in destination locations far from the city, and barefoot-on-sand logistics (sound, seating, power, guest comfort) need careful handling. Plan it like the destination wedding it usually is, with travel and accommodation built into the budget from the start.',
+        text: 'Yes, if you are ready to manage the logistics. A beach wedding is the dream backdrop — sand, sea and a sunset ceremony. It is unbeatable for atmosphere and photos. But it is also the least controlled: wind, tide, heat and the rainy season all have opinions, many beach venues sit in destination locations far from the city, and barefoot-on-sand logistics (sound, seating, power, guest comfort) need careful handling. Plan it like the destination wedding it usually is, with travel and accommodation built into the budget from the start.',
       },
       {
         type: 'quote',
@@ -685,7 +685,7 @@ export const ARTICLES_REGIONAL: BlogArticle[] = [
       },
       {
         type: 'h2',
-        text: 'How to decide',
+        text: 'How do you choose between garden, ballroom and beach?',
       },
       {
         type: 'p',

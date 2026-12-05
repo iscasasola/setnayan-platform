@@ -659,7 +659,7 @@ export type VenuePartsFloor = LegacyDoorFields & {
  * scaled to px (the 2D drop check `zonesFor` and Auto arrange `solveAutoLayout` both push these). A round standing
  * table rides as its bounding box (the oracle's zones are boxes). Never the truss.
  */
-export function venuePartZonesPct(fp: VenuePartsFloor): Array<{ id: string; x: number; y: number; w: number; h: number }> {
+export function venuePartZonesPct(fp: VenuePartsFloor): Array<{ id: string; x: number; y: number; w: number; h: number; round?: boolean }> {
   const rooms = venueRoomsOf(fp);
   const obstacles = venuePartObstaclesM(rooms, {
     doors: floorDoorsOf(fp),
@@ -672,7 +672,9 @@ export function venuePartZonesPct(fp: VenuePartsFloor): Array<{ id: string; x: n
       o.shape.kind === 'circle'
         ? { x: o.shape.cx - o.shape.r, y: o.shape.cy - o.shape.r, w: o.shape.r * 2, h: o.shape.r * 2 }
         : o.shape;
-    return { id: `${o.kind}-${o.id}`, x: ((r.x + r.w / 2) / W) * 100, y: ((r.y + r.h / 2) / D) * 100, w: (r.w / W) * 100, h: (r.h / D) * 100 };
+    const zone = { id: `${o.kind}-${o.id}`, x: ((r.x + r.w / 2) / W) * 100, y: ((r.y + r.h / 2) / D) * 100, w: (r.w / W) * 100, h: (r.h / D) * 100 };
+    // A round part is checked as a circle (drawing § 4), never its box.
+    return o.shape.kind === 'circle' ? { ...zone, round: true } : zone;
   });
 }
 

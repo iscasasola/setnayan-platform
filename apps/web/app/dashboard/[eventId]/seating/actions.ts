@@ -63,6 +63,8 @@ import {
   seatCapRefusal,
   unitKindOf,
   unitSeats,
+  partShapeOf,
+  venuePartsFrom,
   type SerpentineSides,
 } from '@/lib/seat-plan-engine';
 import { arrangeKeeps, parseRestoreSeats, parseSeatScope, restorableSeats, seatsThatStay, seatsToClear, type RestoreSeat } from '@/lib/seat-plan-scope';
@@ -982,7 +984,25 @@ export async function saveFloorPlan(formData: FormData) {
     if (error) throw new Error(error.message);
   }
   // 🔊 The Speakers element and the two ⋯ switches (seat plan § 4.4 / § 4.7): only what this screen sent.
+  // 🏛 The six venue parts (5 Dec, `lib/seat-plan-engine/venue-parts.ts`): only what this screen sent AND changed from
+  // the base it started from, so a second host's doors or truss are never put back by an editor opened before theirs.
+  const sentBase = ((): Record<string, unknown> => {
+    if (typeof baseRaw !== 'string' || !baseRaw) return {};
+    try {
+      return JSON.parse(baseRaw) as Record<string, unknown>;
+    } catch {
+      return {};
+    }
+  })();
   const settings = seatPlanSettingsFrom((k) => formData.get(k));
+  // The six parts ride in the same one update, only those this screen changed from its base.
+  Object.assign(
+    settings,
+    venuePartsFrom((k) => {
+      const v = formData.get(k);
+      return v !== null && k in sentBase && sentBase[k] === v ? undefined : v;
+    }),
+  );
   if (Object.keys(settings).length > 0) {
     const { data, error } = await supabase
       .from('event_floor_plan')
@@ -2476,6 +2496,8 @@ type BoothPayload = {
   // wipes a size it did not draw.
   width_m?: number | null;
   length_m?: number | null;
+  // 🏛 Rectangle or Round (5 Dec, six venue parts) — only when sent, like the size.
+  shape?: 'rect' | 'round';
 };
 
 /** 📐 The size keys a part's payload carries, only when sent (`partSizeM` clamps to the DB CHECK). */
@@ -2536,6 +2558,7 @@ function parseBoothsPayload(raw: unknown): BoothPayload[] {
       event_vendor_id: vendorId,
       offerings,
       ...sizeFieldsOf(o),
+      ...('shape' in o ? { shape: partShapeOf(o.shape) } : {}),
     };
   });
 }
@@ -2590,6 +2613,7 @@ async function persistBooths(
       offerings: b.offerings,
       ...(b.width_m !== undefined ? { width_m: b.width_m } : {}),
       ...(b.length_m !== undefined ? { length_m: b.length_m } : {}),
+      ...(b.shape !== undefined ? { shape: b.shape } : {}),
     };
     const { error } = b.booth_id
       ? await supabase.from('event_floor_booths').update(row).eq('booth_id', b.booth_id).eq('event_id', eventId)

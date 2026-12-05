@@ -170,3 +170,17 @@ test('9 · the event hub’s Your table block draws the Your seat map, its walk 
   assert.match(block, /if \(!parts\.map \|\| picture\.tables\.length === 0\) return <SeatFloorPlan /, 'the couple’s 3D-only choice or an empty read lost its fallback');
   assert.match(read('app/[slug]/_components/site-body.tsx'), /picture=\{seatMap\.picture \?\? null\}\s*targetTableId=\{seatMap\.targetTableId\}/);
 });
+
+test('10 · the YOU pin never sits on another table’s name; a short table’s name wraps instead of being cut', async () => {
+  // Owner, 5 Dec 2026, "Yes, fix it" — on the live map the pin above Table 1 covered "Sweetheart" (cut to "Sweetl").
+  const { youPinSide } = await import('../app/_components/wayfinding-map');
+  assert.equal(youPinSide({ x: 50, y: 40 }, [], 0.6), 'top', 'an open map moved the pin');
+  assert.equal(youPinSide({ x: 50, y: 30 }, [{ x: 50, y: 17 }], 0.6), 'right', 'Gerald’s room: the pin still covers Sweetheart');
+  assert.equal(youPinSide({ x: 50, y: 30 }, [{ x: 50, y: 17 }, { x: 68, y: 30 }], 0.6), 'left');
+  assert.equal(youPinSide({ x: 50, y: 30 }, [{ x: 50, y: 17 }, { x: 68, y: 30 }, { x: 32, y: 30 }], 0.6), 'bottom');
+  assert.equal(youPinSide({ x: 50, y: 50 }, [{ x: 50, y: 10 }], 4 / 3), 'top', 'a table well above is not in the way');
+  const map = read('app/_components/wayfinding-map.tsx');
+  assert.match(map, /data-you-pin=\{pin\}/);
+  assert.match(map, /return youPinSide\(q, others, room \? room\.w \/ room\.d : 4 \/ 3\);/);
+  assert.match(map, /\[overflow-wrap:anywhere\] \[hyphens:auto\] \$\{shape === 'sweetheart' \? 'text-\[0\.625rem\]' : 'text-xs'\}/, '"Sweetheart" is cut to "Sweetl" again');
+});

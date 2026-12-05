@@ -417,7 +417,7 @@ E10 admin dangers under "Account actions ▾".
 - D-R3. `/storytellers` → `/creators` and `/weddings/:slug` → `/:slug` (instead of the homepage)? (yes/no)
 - D-R4. `/monogram` straight to `/features/logo-maker`, and the 307 rules (`portfolio`, `live-studio-roam`) made 301? (yes/no)
 - D-R5. Music Maker and Patiktok: keep the owner-only pages until the last owning event passes, then delete the pages and admin views? (yes/no)
-- D-R6. Rename the URLs that carry retired words, each with a 301: `/[slug]/pabuya` → `/[slug]/e-gifts`, `/dashboard/[eventId]/monogram` → `logo-maker`? (yes/no; printed links keep working through the 301)
+- D-R6. Rename the URLs that carry retired words, each with a 301: `/[slug]/pabuya` → `/[slug]/gifts` (the 30 Sep 2026 ruling's name), `/dashboard/[eventId]/monogram` → `logo-maker`? (yes/no; printed links keep working through the 301)
 - D-R7. Rename `/vendor-dashboard/*` to a supplier word (touches middleware, the setup gate, `routes.ts` and emails)? (yes/no; default no, not now)
 
 **Public try-it**
@@ -552,14 +552,14 @@ So the "about 30 homes" in § 8.3 is mostly reached already. The work left is to
 
 | Person | Today | Target |
 |---|---|---|
-| **Visitor** | 66 kept public URLs; several doors lead to the same thing (features, `/tl/*` copies, demos, `/sample`, try pages) | One top bar: Features · Pricing · Suppliers · Articles · Help, plus **one** main button: Start. Every demo opens from the feature it shows. |
+| **Visitor** | 66 kept public URLs; several doors lead to the same thing (`/tl/*` copies, demos, `/sample`, try pages) | **The approved front page v6 stays** (`front_page_home_2026-11-20_usp/`, 20 Nov: ☰ menu · wordmark · quiet Sign in). The work is behind it: one door per feature, each demo opened from its feature. |
 | **Guest** | 41 kept URLs (hub pages, Papic, pass, pay, receipts, join) | **One link, `/[slug]`.** Everything else opens on top of it (RSVP, seat, venue, gifts, photos, pass). Token links land on the hub with the right sheet open. |
 | **Host** | 99 kept screens | **My Home** (`/dashboard`, approved drawing `my_home_simpler_2026-12-02/`), then each event's **5 tabs** (Today · Guests · Suppliers · Hub · Memories, approved `event_dashboard_simpler_2026-12-01/`; Today per `today_planners_2026-12-03/`). Chat on the top bar. Every other screen is a sheet or a view inside one tab. |
 | **Supplier** | 78 kept screens | **5 tabs** (Today · Clients · Service cards · Shop · Portfolio, approved `supplier_five_tabs_2026-12-01/`). The avatar holds only Settings, My Home and Sign out; Service cards' ⚙ holds bundles, offers, forms and payment plans. |
 | **Coordinator / photographer** | Seats inside the same event | Same event screens with fewer controls. No separate area. |
-| **Admin** | 45 kept, 82 forward | **Queues first** (badge progress · payments to confirm · papers to verify), then one place per job. Every old admin URL forwards (already mostly done). |
+| **Admin** | 45 kept, 82 forward | **The approved admin stays** (five tabs 13 Nov, Focus and Full 14 Nov, regroup 17 Nov in `admin_reorg_2026-11-16/`). Every old admin URL forwards (already mostly done). |
 
-> **Already drawn and approved (owner, 1–3 Dec):** the event dashboard, Today, My Home, People, Discover, event Suppliers, the supplier five tabs, the guest Event Hub (walkthrough 5) and its way out, and the sidebar rule. This plan does not redraw any of them: it only says which URL lands where. Where § 8 and those drawings differ, the drawings win.
+> **Already drawn and approved (owner, 1–3 Dec):** the event dashboard, Today, My Home, People, Discover, event Suppliers, the supplier five tabs, the guest Event Hub (walkthrough 5) and its way out, and the sidebar rule; earlier: the front page v6 (20 Nov), the admin five tabs (13–17 Nov), sign-in (24 Nov), onboarding steps (10 Nov), Unichat v3 (20 Nov), Maya pay v3 (21 Nov), the coordinator seat (21 Nov). Event Suppliers is the 3 Dec Find | My list drawing, which supersedes 2 Dec. This plan does not redraw any of them: it only says which URL lands where. Where § 8 and those drawings differ, the drawings win.
 
 ### 8.2 The proposals
 
@@ -615,13 +615,13 @@ Each step is its own PR, inside the 40-job CI budget, with the usual preflight. 
 
 | Q | Recommend | Why |
 |---|---|---|
-| V1 top bar of five + Start, supplier and coordinator doors to the footer | **Yes** | One main button per screen (K1). Suppliers still find their door on the home page. |
+| V1 top bar of five + Start | **No: keep the approved front page v6** | The 20 Nov approved bar is ☰ menu · wordmark · quiet Sign in. Changing it would undo an approved drawing. |
 | V2 public demos survive (D-P3) | **Yes** | The 23 Nov ruling removed "Try it first" doors in the supplier Store. A visitor demo is page-order rule 1, "show it working". If the owner meant every demo, the answer flips. |
-| V3 "Sign in" a quiet word beside Start | **Yes** | It keeps Start as the only filled button. |
+| V3 "Sign in" a quiet word | **Already true** | Approved front page v6 (20 Nov). |
 | V4 `/papic`, `/pa3d` stay as pages under Features | **Yes** | They are linked from outside and printed. |
 | G1 pay and the three receipts stay their own pages | **Yes** | Emails point at them, and hosts and suppliers open them too. |
 | G2 venue screens stay outside the one link | **Yes** | They run on a TV or projector, not a guest's phone. |
-| G3 `/[slug]/pabuya` → `/[slug]/e-gifts` (D-R6) | **Yes** | The address is text a guest reads, and "Pabuya" is a retired word. A 301 keeps printed links working. |
+| G3 `/[slug]/pabuya` → `/[slug]/gifts` (D-R6; the 30 Sep ruling names `gifts`) | **Yes** | The address is text a guest reads, and "Pabuya" is a retired word. A 301 keeps printed links working. |
 | H1 chats a view of Suppliers, not a sixth tab | **Already ruled: no** | Chat stays on the top bar (owner, 2 Dec, event Suppliers ruling). |
 | H2 Account from the avatar, My Home first | **Mostly ruled** | My Home is its own approved home (2 Dec), not an Account row. The avatar opens Account. |
 | H3 "Your services" under Today | **Already ruled: no** | Services, Prints and Studio open from Hub › Tools (owner, 1 Dec, simpler event dashboard). |
@@ -634,7 +634,7 @@ Each step is its own PR, inside the 40-job CI budget, with the usual preflight. 
 | C1 coordinator reaches the event only from the client card | **Yes**, plus the invite link | A coordinator invited by a host lands on the same card. |
 | C2 coordinator seat = host's five tabs minus Book and Pay | **Yes** | Only a host books or pays (CLAUDE.md § 4). |
 | C3 photographer needs nothing more | **Yes** | Papic, editorial media and the crew and camera links already cover the job. |
-| A1 phone bar Work · Money · People · Catalogue · Insights, Focus behind the wordmark | **Yes** | Five cells at most. The queues come first. |
+| A1 admin phone bar | **Follow the approved admin** | Five tabs (13 Nov), Focus and Full (14 Nov), regroup (17 Nov). Not reopened here. |
 | A2 Badge progress = Offers & gifts › Badges | **Yes** | It gives the queue the address it lacks. |
 | A3 admin forwards stay 307 (D-R2) | **Yes** | Only staff use those URLs and the views may move again. A 307 is not cached, so a later move needs no clean-up. |
 | F1 ended card gets a button | **Yes, but only on guest links:** "Open the Event Hub" to `/[slug]` | The event is known from the token, and the hub needs no login. Supplier and admin links get no button: there is nowhere honest to send them. |

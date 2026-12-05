@@ -698,19 +698,19 @@ const CORE_BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
       },
       {
         type: 'h2',
-        text: 'Where do you start when choosing a venue?',
+        text: 'Where do you start?',
       },
       {
         type: 'p',
-        text: 'With two numbers: your guest count and your venue budget. Together they filter out most options immediately. A space that comfortably seats your headcount with room for the program, buffet, and dance floor matters more than raw square metres — ask for the seated-dinner capacity, not the standing capacity.',
+        text: 'With two numbers: your guest count and your venue budget filter out most options immediately. A space that comfortably seats your headcount with room for the program, buffet, and dance floor matters more than raw square metres — ask for the seated-dinner capacity, not the standing capacity.',
       },
       {
         type: 'h2',
-        text: 'Should you choose an indoor or an outdoor venue?',
+        text: 'Indoor or outdoor?',
       },
       {
         type: 'p',
-        text: 'Outdoor works if it comes with a real wet-weather plan. Outdoor venues — garden, beach, tented — are gorgeous, but the Philippines has a real rainy season (roughly June to November). If your date falls in it, insist on a solid wet-weather plan: a covered alternative on-site, not just "we will figure it out".',
+        text: 'Either, if outdoor comes with a backup. Outdoor venues — garden, beach, tented — are gorgeous, but the Philippines has a real rainy season (roughly June to November). If your date falls in it, insist on a solid wet-weather plan: a covered alternative on-site, not just "we will figure it out".',
       },
       {
         type: 'h2',

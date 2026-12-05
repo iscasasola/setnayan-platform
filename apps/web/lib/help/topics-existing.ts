@@ -345,7 +345,7 @@ export const TOPICS_EXISTING: HelpTopic[] = [
         // "story with many suppliers", "Supplier Ultra scenes") — the story's own ⓘ says the short version.
         slug: 'story-suppliers',
         title: 'How are our suppliers shown in our event story?',
-        body: 'After the day, your story lists everyone who made it in “The people who made it”. Suppliers booked on Setnayan come first, ordered by their plan — Ultra, then Pro, Plus, Verified and Free — and a supplier you added yourself is named, with no link. The story shows the first eight; “See all” opens the full list, grouped by plan, with a search box when there are more than 20. Every booked supplier can be tapped: suppliers on a paid plan open a card with their cover, rating, best work and a Book button, the rest open their shop. Each supplier on a paid plan that shares its album from your event also gets its own scene in your story.',
+        body: 'After the day, your story lists everyone who made it in “The people who made it”.\nIn what order? Suppliers booked on Setnayan come first, ordered by their plan — Ultra, then Pro, Plus, Verified and Free — and a supplier you added yourself is named, with no link. The story shows the first eight; “See all” opens the full list, grouped by plan, with a search box when there are more than 20.\nWhat happens when someone taps a supplier? Every booked supplier can be tapped: suppliers on a paid plan open a card with their cover, rating, best work and a Book button, the rest open their shop. Each supplier on a paid plan that shares its album from your event also gets its own scene in your story.',
       },
       {
         slug: 'share-album-to-story',

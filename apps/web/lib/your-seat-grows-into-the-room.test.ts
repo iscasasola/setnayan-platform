@@ -168,7 +168,9 @@ test('9 · the event hub’s Your table block draws the Your seat map, its walk 
   assert.match(block, /if \(parts\.walk === 'link' && picture\.sceneUrl\) \{\s*return \(\s*<YourSeatRoom/, 'Both with a room is not the 2D | 3D map');
   assert.match(block, /walk=\{1\}\s*\/>/, 'the hub’s plain map does not walk');
   assert.match(block, /if \(!parts\.map \|\| picture\.tables\.length === 0\) return <SeatFloorPlan /, 'the couple’s 3D-only choice or an empty read lost its fallback');
-  assert.match(read('app/[slug]/_components/site-body.tsx'), /<HubSeatPicture picture=\{seatMap\.picture\} targetTableId=\{seatMap\.targetTableId\}/);
+  const body = read('app/[slug]/_components/site-body.tsx');
+  assert.match(body, /<HubSeatPicture picture=\{seatMap\.picture\} targetTableId=\{seatMap\.targetTableId\}/);
+  assert.match(body, /picture=\{hubSeatPicture\}/);
 });
 
 test('10 · the YOU pin never sits on another table’s name; a short table’s name wraps instead of being cut', async () => {

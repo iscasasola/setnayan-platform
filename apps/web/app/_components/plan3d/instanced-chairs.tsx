@@ -40,16 +40,18 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import type { ThreeEvent } from '@react-three/fiber';
 import { chairLocalPositions, serpentineChairs, type ShapeHint } from '@/lib/seating-3d';
+import { CHAIR_M } from '@/lib/seat-plan-engine/geometry';
 
 // Shared GPU buffers (module-level constants are never disposed by R3F).
 // Identical dimensions to the lab's retired per-chair meshes so the silhouette
 // doesn't change, only the draw-call count. EXPORTED so the detached "active"
 // chair (kit/active-chair.tsx) mounts the IDENTICAL geometry — a pulled-back
 // chair must be pixel-for-pixel the chair it replaced, never a re-model.
-export const CHAIR_SEAT_GEO = new THREE.BoxGeometry(0.42, 0.07, 0.42);
-export const CHAIR_BACK_GEO = new THREE.BoxGeometry(0.42, 0.44, 0.06);
+// 📏 The seat is the 2D plan's ONE chair (`CHAIR_M`, 0.42 × 0.38 m; owner 5 Dec 2026), its back on the seat's rear edge.
+export const CHAIR_SEAT_GEO = new THREE.BoxGeometry(CHAIR_M.seatW, 0.07, CHAIR_M.seatD);
+export const CHAIR_BACK_GEO = new THREE.BoxGeometry(CHAIR_M.seatW, 0.44, 0.06);
 export const CHAIR_SEAT_Y = 0.46;
-export const CHAIR_BACK_LOCAL = new THREE.Vector3(0, 0.69, 0.19);
+export const CHAIR_BACK_LOCAL = new THREE.Vector3(0, 0.69, CHAIR_M.seatD / 2);
 
 export type ChairPlacement = { x: number; z: number; faceY: number };
 

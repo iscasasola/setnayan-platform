@@ -20,7 +20,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   tableGeometry,
-  TABLE_FOOTPRINT_M,
+  M_PER_PX,
   checkPlacement,
   footprintsOverlap,
   obbOf,
@@ -48,9 +48,9 @@ const AISLE_M = 0.6;
 const PARAMS: OracleParams = { gapPx: AISLE_M * PPM }; // = gapPxNow() in the editor
 const NO_ZONES: OracleZone[] = [];
 
-function scaleOf(type: TableType, shape: TableShapeHint, capacity: number): number {
-  const footprintPx = TABLE_FOOTPRINT_M[type] * PPM;
-  return footprintPx / tableGeometry(shape, Math.max(1, capacity)).box.w;
+// 📏 Every table at the one scale (owner 5 Dec 2026): the type and seat count no longer change it.
+function scaleOf(_type: TableType, _shape: TableShapeHint, _capacity: number): number {
+  return M_PER_PX * PPM;
 }
 // A round_10 pose at a PIXEL centre — the 2D editor's poseAt(round_10) shape.
 function roundPx(id: string, xPx: number, yPx: number): WorldPose {

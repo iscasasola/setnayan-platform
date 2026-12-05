@@ -21,7 +21,7 @@ import {
   pctToWorldM,
   worldToPctM,
   metricGeometry,
-  metricScale,
+  M_PER_PX,
   metricPoseM,
   legalJoinPose,
   legalJoinPoseM,
@@ -61,7 +61,7 @@ function pose2Dpx(row: GoldenTableRow, room: { w: number; d: number }, canvasW: 
     x: px.x,
     y: px.y,
     rot: row.rotation_deg,
-    scale: metricScale(row.table_type, row.capacity) * fit.pxPerMeter,
+    scale: M_PER_PX * fit.pxPerMeter,
   };
 }
 /** Tips of a serpentine pose, in the pose's OWN units (metres for a metric pose,
@@ -183,32 +183,35 @@ test('T3 · metricGeometry(serpentine) ≡ serpentineBand adapter ≡ mesh band 
   near(g.tipsM!.minus.y, band.endMinus.z, 1e-9, 'tip− z');
 });
 
-test('T3 · FROZEN literals — an innocent tableGeometry tweak fails loudly (bbox 1.864 · tip rm 0.986 · S-bend 1.618 · continue 1.314)', () => {
+// 📏 Bumped 5 Dec 2026 (owner, "they seem not of the same proportion"): every table now draws at the one scale
+// `M_PER_PX` (the chair's), so the serpentine family is the SAME shape × 1.4206 (0.014 ÷ the old 0.009855 m/px):
+// Ri 0.789 → 1.12 · Ro 1.183 → 1.68 · rm 0.986 → 1.40 · bbox 1.864 → 2.648 · S-bend 1.618 → 2.299 · continue 1.314 → 1.867.
+test('T3 · FROZEN literals — an innocent tableGeometry tweak fails loudly (bbox 2.648 · tip rm 1.40 · S-bend 2.299 · continue 1.867)', () => {
   const b = metricGeometry('serpentine', 5).bandM!;
-  near(b.ri, 0.788382, 1e-5, 'FROZEN Ri≈0.789 m — bump the golden + decide data-compat if this moved');
-  near(b.ro, 1.182574, 1e-5, 'FROZEN Ro≈1.183 m');
-  near(b.rm, 0.985478, 1e-5, 'FROZEN tip rm≈0.986 m');
+  near(b.ri, 1.12, 1e-5, 'FROZEN Ri 1.12 m — bump the golden + decide data-compat if this moved');
+  near(b.ro, 1.68, 1e-5, 'FROZEN Ro 1.68 m');
+  near(b.rm, 1.4, 1e-5, 'FROZEN tip rm 1.40 m');
   const bbW = (() => {
     let mn = Infinity, mx = -Infinity;
     for (const p of metricGeometry('serpentine', 5).outlineM) { mn = Math.min(mn, p.x); mx = Math.max(mx, p.x); }
     return mx - mn;
   })();
-  near(bbW, 1.863761, 1e-5, 'FROZEN band bbox≈1.864 m');
+  near(bbW, 2.647716, 1e-5, 'FROZEN band bbox≈2.648 m');
   // S-bend + continue-circle centre distances (the connected-chain geometry).
   const room = { w: 20, d: 30 };
   const A: PoseM = metricPoseM({ table_type: 'serpentine' as TableType, capacity: 5, rotation_deg: 0 }, 50, 50, room);
   const tip = serpTipsM(A)[0]!; // +tip
   const sbendDrag = { ...A, x: 2 * tip.x - A.x, y: 2 * tip.y - A.y, rot: 180 };
   const sbend = legalJoinPoseM(A, sbendDrag)!;
-  near(Math.hypot(sbend.x - A.x, sbend.y - A.y), 1.6183, 1e-3, 'FROZEN S-bend centre≈1.618 m');
+  near(Math.hypot(sbend.x - A.x, sbend.y - A.y), 2.2990, 1e-3, 'FROZEN S-bend centre≈2.299 m');
   // Continue-circle: rotate A about its arc centre by the sweep.
   const f = serpentineFrame();
-  const s = metricScale('serpentine' as TableType, 5);
+  const s = M_PER_PX;
   const cw = { x: A.x + rotatePoint({ x: f.centre.x * s, y: f.centre.y * s }, A.rot).x, y: A.y + rotatePoint({ x: f.centre.x * s, y: f.centre.y * s }, A.rot).y };
   const cv = rotatePoint({ x: A.x - cw.x, y: A.y - cw.y }, 104);
   const contDrag = { ...A, x: cw.x + cv.x, y: cw.y + cv.y, rot: 104 };
   const cont = legalJoinPoseM(A, contDrag)!;
-  near(Math.hypot(cont.x - A.x, cont.y - A.y), 1.3144, 1e-3, 'FROZEN continue-circle centre≈1.314 m');
+  near(Math.hypot(cont.x - A.x, cont.y - A.y), 1.8673, 1e-3, 'FROZEN continue-circle centre≈1.867 m');
 });
 
 // ===========================================================================
@@ -293,7 +296,7 @@ test('T5 · 200 random anchors: oracle mover passes validation + tips coincide �
       x: (Math.random() - 0.5) * room.w,
       y: (Math.random() - 0.5) * room.d,
       rot: Math.random() * 360,
-      scale: metricScale('serpentine' as TableType, 5),
+      scale: M_PER_PX,
     };
     const tips = serpTipsM(A);
     const which = Math.random() < 0.5 ? 0 : 1;
@@ -348,21 +351,22 @@ test('T7-i · #3307 — the 2D oracle candidate poses for the golden anchor are 
   // Anchor at px (500,400), rot 20°, cap-5 serpentine at ppm 60. The 2D family
   // is CANONICAL — a refactor that moved these snap numbers is a #3307 regression.
   const ppm = 60;
-  const scale = metricScale('serpentine' as TableType, 5) * ppm;
+  const scale = M_PER_PX * ppm;
   const anchor = { x: 500, y: 400, rot: 20, scale };
   const f = serpentineFrame();
   const tipW = rotatePoint({ x: f.endPlus.x * scale, y: f.endPlus.y * scale }, anchor.rot);
   const tip = { x: anchor.x + tipW.x, y: anchor.y + tipW.y };
   const sbend = serpentineChainSnap({ x: 2 * tip.x - anchor.x, y: 2 * tip.y - anchor.y }, [anchor], 200)!;
-  near(sbend.x, 578.24107515895, 1e-6, '#3307 S-bend x');
-  near(sbend.y, 457.49809814152354, 1e-6, '#3307 S-bend y');
+  // 📏 5 Dec 2026: the one scale moved these by exactly ×1.4206 about the anchor (was 578.241 · 457.498); same family.
+  near(sbend.x, 611.1516526210769, 1e-6, '#3307 S-bend x');
+  near(sbend.y, 481.6835481620826, 1e-6, '#3307 S-bend y');
   near(sbend.rot, 200, 1e-9, '#3307 S-bend rot');
   const cLocal = rotatePoint({ x: f.centre.x * scale, y: f.centre.y * scale }, anchor.rot);
   const cw = { x: anchor.x + cLocal.x, y: anchor.y + cLocal.y };
   const cv = rotatePoint({ x: anchor.x - cw.x, y: anchor.y - cw.y }, 104);
   const cont = serpentineChainSnap({ x: cw.x + cv.x, y: cw.y + cv.y }, [anchor], 200)!;
-  near(cont.x, 524.3696249098224, 1e-6, '#3307 continue x');
-  near(cont.y, 475.0019933920962, 1e-6, '#3307 continue y');
+  near(cont.x, 534.6202308311795, 1e-6, '#3307 continue x'); // was 524.370
+  near(cont.y, 506.55011448232847, 1e-6, '#3307 continue y'); // was 475.002
   near(cont.rot, 124, 1e-9, '#3307 continue rot');
 });
 

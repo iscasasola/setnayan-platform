@@ -125,7 +125,7 @@ function SeatPicture(p: Seated) {
       />
     );
   }
-  return <GuestSeatMap look="theme" tables={p.tables} entrance={p.entrance} targetTableId={p.table.table_id} booths={p.booths ?? []} />;
+  return <GuestSeatMap look="theme" tables={p.tables} entrance={p.entrance} targetTableId={p.table.table_id} booths={p.booths ?? []} walk={1} />;
 }
 function walkLinkOf(p: YourSeatProps): string | null {
   if (growsInPlace(p)) return null; // the switch over the map is the way into 3D now

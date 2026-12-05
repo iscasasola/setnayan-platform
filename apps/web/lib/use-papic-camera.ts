@@ -9,7 +9,7 @@ import {
   type RefObject,
 } from 'react';
 import { useCameraThatComesBack } from '@/lib/use-camera-that-comes-back';
-import { openPapicStream, restWhileHidden } from '@/lib/papic-camera-stream';
+import { openClipSoundTrack, openPapicStream, restWhileHidden } from '@/lib/papic-camera-stream';
 
 // Papic · shared camera controls (client)
 //
@@ -134,6 +134,10 @@ export type PapicCamera = {
   mirrored: boolean;
   /** True while re-acquiring the stream (flip / deviceId lens swap) → freeze the shutter. */
   switching: boolean;
+  /** Open the mic for ONE clip (only with `soundForClipsOnly`): the audio
+   *  track, or null when refused (the clip records without sound). The caller
+   *  stops the track when the clip ends. */
+  openClipSound: () => Promise<MediaStreamTrack | null>;
 };
 
 /**
@@ -153,10 +157,14 @@ export function usePapicCamera({
   enabled,
   holdRestart = false,
   onRest,
+  soundForClipsOnly = false,
 }: {
   enabled: boolean;
   holdRestart?: boolean | (() => boolean);
   onRest: () => void;
+  /** The stream opens with NO mic; a clip asks for it with `openClipSound`
+   *  (owner 5 Dec 2026: an idle viewfinder holds no microphone). */
+  soundForClipsOnly?: boolean;
 }): PapicCamera {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -289,14 +297,16 @@ export function usePapicCamera({
         // to BOTH capture surfaces via this shared hook.
         // The frame rate is capped at 30 (owner 2026-12-04, the phone ran hot);
         // a camera that refuses the `max` is asked once more with the `ideal`
-        // alone, so the cap never costs an OverconstrainedError. Sound is
-        // preferred so a hold-to-record clip has it; a denied mic falls back to
-        // video only rather than losing the camera. (lib/papic-camera-stream.ts)
+        // alone, so the cap never costs an OverconstrainedError. Sound rides the
+        // stream (a denied mic falls back to video only) — except with
+        // `soundForClipsOnly`, where the stream holds no mic and a clip opens it
+        // for its own length (openClipSound). (lib/papic-camera-stream.ts)
         // (True full-sensor stills would need ImageCapture.takePhoto(), which iOS
         //  Safari doesn't support — deferred; this lifts every platform uniformly.)
         const stream = await openPapicStream((c) => navigator.mediaDevices.getUserMedia(c), {
           facing,
           deviceId: targetDeviceId,
+          audio: !soundForClipsOnly,
         });
         if (cancelled) {
           stream.getTracks().forEach((t) => t.stop());
@@ -346,7 +356,13 @@ export function usePapicCamera({
       streamRef.current?.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
     };
-  }, [enabled, resting, facing, targetDeviceId, probeLenses, revival]);
+  }, [enabled, resting, facing, targetDeviceId, probeLenses, revival, soundForClipsOnly]);
+
+  // 🎙 THE MIC FOR ONE CLIP — sound only; the camera stream above is untouched.
+  const openClipSound = useCallback(
+    () => openClipSoundTrack((c) => navigator.mediaDevices.getUserMedia(c)),
+    [],
+  );
 
   // REST WHILE HIDDEN (owner 2026-12-04): a hidden page stops its camera — the
   // acquire effect above sees `resting` and stops the tracks (its cleanup) —
@@ -465,5 +481,6 @@ export function usePapicCamera({
     focusAt,
     mirrored: facing === 'user',
     switching,
+    openClipSound,
   };
 }

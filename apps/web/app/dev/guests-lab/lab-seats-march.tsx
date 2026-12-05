@@ -1,5 +1,5 @@
 import { sortTables, spreadForDisplay } from '@/lib/table-order';
-import { labVenuePartsFloor, type LabVenueParts } from './lab-venue-parts';
+import { labLaidOutTables, labVenuePartsFloor, type LabVenueParts } from './lab-venue-parts';
 import { LabVenuePartsEditor } from './lab-venue-parts-editor';
 import { DEFAULT_FLOOR_PLAN, computeAutoSeat, groupColorFor, type AutoSeatGuest, type EventTableRow, type FloorBoothRow, type VipPlusOneSeating } from '@/lib/seating';
 import type { SeatingGuest } from '@/app/dashboard/[eventId]/seating/_components/seating-editor';
@@ -152,7 +152,7 @@ export function LabSeats({ guests, seat, big = false, cale = null, vip = null, f
   const joinsRoom = joins ? labJoinsRoom(joins) : null;
   /* 🧪 `&floor=empty` — no tables, eight people coming with no seat, an unsized (20 × 30 m) room: the owner's test event
      of 20 Nov, on which the floor's first steps are walked with the lab's stand-in writes (`lab-seat-floor.tsx`). */
-  const LAB_TABLES_BASE = floor === 'empty' ? [] : joinsRoom ? joinsRoom.tables : vipRoom ? vipRoom.tables : cale ? caleShapedTables(cale === 'after') : LAB_TABLES_SMALL;
+  const LAB_TABLES_BASE = floor === 'empty' ? [] : joinsRoom ? joinsRoom.tables : vipRoom ? vipRoom.tables : cale ? (parts ? labLaidOutTables(caleShapedTables(cale === 'after'), labVenuePartsFloor(parts)) : caleShapedTables(cale === 'after')) : LAB_TABLES_SMALL;
   const LAB_TABLES_KINDS = kinds
     ? LAB_TABLES_BASE.map((t, i, all) => (i === all.length - 1 ? { ...t, table_kind: 'spare' as const } : i === all.length - 2 ? { ...t, table_kind: 'elders' as const } : t))
     : LAB_TABLES_BASE;

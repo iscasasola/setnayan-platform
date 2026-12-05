@@ -1195,6 +1195,21 @@ export function computeAutoSeat(
   const vipOverflow = new Set<string>(); // role holders the VIP tables had no room for → their group
   const awayChunks: AutoSeatGuest[][] = []; // 'nearest': every VIP guest's +1s, seated together below
   if (vipTables.length > 0) {
+    /* 💍 THE COUPLE SIT AT THE VIP TABLE WHEN THERE IS NO SWEETHEART (owner 5 Dec 2026, DECISION_LOG "SEAT PLAN WALK
+       FIXES" ruling 2: "a VIP table seats role holders first — bride, groom…"). The couple are left out of every pass
+       above because their place is the Sweetheart table, which the seater never fills. With no Sweetheart table in the
+       plan that left a new VIP table at 0 of 6 while the Bride and Groom were the only people to seat. So: no Sweetheart
+       table → the unseated couple take the VIP table's first chairs, side by side, before any other role holder. With a
+       Sweetheart table they are still never placed by the seater. 🔒 lib/a-vip-table-seats-the-couple-first.test.ts */
+    if (!tables.some((t) => t.table_type === 'sweetheart_2')) {
+      const pair = guests
+        .filter((g) => roleSet.coupleRoles.has(g.role) && g.rsvp_status !== 'declined' && !assignedGuestIds.has(g.guest_id))
+        .sort((a, b) => String(a.role).localeCompare(String(b.role)) || nameKey(a).localeCompare(nameKey(b)));
+      if (pair.length > 0 && seatChunk(pair, vipTables, false).length === 0) {
+        for (const g of pair) seatChunk([g], vipTables, false);
+      }
+      pair.forEach((g) => isSeated(g) && vipDone.add(g.guest_id));
+    }
     const isVipGuest = (g: AutoSeatGuest) => {
       if (!hasRole(g) || keyOf.get(g.guest_id)?.startsWith('beside:')) return false;
       const set = roleSeatingSetOf(g.role);

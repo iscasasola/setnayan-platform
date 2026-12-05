@@ -58,6 +58,8 @@ Not live URLs, so not in the totals:
 
    § 4 proposes 5 templates, 6 shared pieces and 14 guards.
 
+**Simplify the whole website (§ 8).** 14 proposals (W1–W14), each with a yes/no line: about 30 homes plus sheets instead of 329 kept URLs; 1 event creator and wizard instead of 4 inserts and 3 wizards; 1 chat thread template instead of 4; 1 redirect list. The back end keeps every table, reader and guard. Order: invisible safety first (W3, W4, W13), then suppliers + payments, couples + guests, admin.
+
 **Design workload (§ 7).** 218 old-design pages − 33 forwarded or merged = **182 screens to move** onto the new design. That is about 160 if D-M7–D-M13 pass. Designing them takes about 26 drawings (6 pieces · 5 templates · 15 layouts), which a Fable session has started. Editing them is 182 look-only screen edits: about 1,200 hand fixes plus a codemod, after about 6 fix-once PRs.
 
 **Also found (not consolidation, but real):**
@@ -425,6 +427,9 @@ E10 admin dangers under "Account actions ▾".
 - D-S1. Round the 1,079 half-pixel and 73 16-px type sizes to the nearest `text-sn-*` step? (yes/no)
 - D-S2. Fold the 9 extra motion tokens into the 5 speeds, rather than exempting them in the corpus? (yes/no)
 
+**Whole-site simplification** (§ 8)
+- D-W1 to D-W14: fourteen yes/no lines, one per proposal, in § 8.2 (one home per person, one token-link look, one redirect list, honest-state loader, settle 48 flags, Undo over confirm, one editor per thing, public pages from data, one event creator and wizard, one chat, one sign-in door, one receipt look, email links via routes, fewer words).
+
 ## 6 · What is NOT changed by this report
 
 Nothing. It is read-only. The next steps follow the master plan:
@@ -505,6 +510,66 @@ Found while grouping the 182 screens; each item is evidence from code, and none 
 - **D-M13. Public (−2).** Should `/about` and `/our-story` (and `/tl/about`) become one page? This sits beside D-M6, which makes `/pricing/plan` the first step of `/pricing`. (yes/no)
 - **Worth a look, not proposed:** the guest `venue` map and `find-seat` (both draw a map), `alaala` against Memories, `date-selection` against `find-date`.
 - **Retired, drawn never:** the admin Music Maker, Patiktok and songs views (D-R5). They are in the 182 today, but they should not be redrawn.
+
+## 8 · Simplify the whole website (proposal, plan only)
+
+> Owner, 5 Dec: *"we want to simplify the whole website."* This section is the plan. Nothing here is built.
+> **The rule for every line:** the person sees fewer places, fewer steps and fewer words.
+> The back end keeps every table, RPC, reader and guard. No data is removed.
+> Each line gives what the person gets · what the back end keeps · how it lands · one yes/no for the owner (D-W*).
+> Visible changes need a Fable drawing and the owner's OK first (guardrail A1). The 5 templates in § 4 are the frame for all of it.
+
+### 8.1 The target: one simple map per person
+
+| Person | Today | Target |
+|---|---|---|
+| **Visitor** | 66 kept public URLs; several doors lead to the same thing (features, `/tl/*` copies, demos, `/sample`, try pages) | One top bar: Features · Pricing · Suppliers · Articles · Help, plus **one** main button: Start. Every demo opens from the feature it shows. |
+| **Guest** | 41 kept URLs (hub pages, Papic, pass, pay, receipts, join) | **One link, `/[slug]`.** Everything else opens on top of it (RSVP, seat, venue, gifts, photos, pass). Token links land on the hub with the right sheet open. |
+| **Host** | 99 kept screens | **5 tabs** (Today · Guests · Suppliers · Hub · Memories) + Account. Every other screen is a sheet or a view inside one tab. |
+| **Supplier** | 78 kept screens | **5 tabs** (Today · Clients · Service cards · Shop · Portfolio) + Menu. Settings, team and plan live in Menu. |
+| **Coordinator / photographer** | Seats inside the same event | Same event screens with fewer controls. No separate area. |
+| **Admin** | 45 kept, 82 forward | **Queues first** (badge progress · payments to confirm · papers to verify), then one place per job. Every old admin URL forwards (already mostly done). |
+
+### 8.2 The proposals
+
+| # | What the person gets | Back end keeps | How it lands | Owner yes/no |
+|---|---|---|---|---|
+| **W1** | **One home per person, tools on top.** No page that is only a list with a back button. Lists open as a `Sheet`; full tools as `RiseScreen`. | Every route stays as a deep link that opens the same sheet (intercept routes already do this for Papic). | The MERGE INTO rows in § 2 and Appendix B; `every-back-goes-home`. | D-W1 |
+| **W2** | **One look for every link with a token** (claim, join, crew, Papic join/me/order/seat/claim, Panood cam, supplier claim/lock/fit, Samahan join, demos). Valid → straight in. Ended → one card: "This link has ended" + who to ask. Used → sign in. | URLs stay: they are on printed QR codes and in sent emails. Each token table and check stays. | One shared token-landing template + one resolver in `lib/`; each page becomes a thin entry. | D-W2 |
+| **W3** | **No dead or looping links.** Every old URL goes to its one new home in one hop (301). | Every path keeps working. | `lib/routes.ts` builders only; the 19 `next.config.ts` redirects and the `lib/legacy-redirects.ts` maps fold into **one** redirect list; `SITE.md` is generated from it; a guard fails a chain or a 307. | D-W3 |
+| **W4** | **Honest screens everywhere:** full, empty and "Couldn't read" never look alike. | Every reader stays; it reports `ok · empty · failed`. | One screen loader returns those three; each template draws them once (§ 4). Copies `lib/guests-read-is-honest.test.ts`. | D-W4 |
+| **W5** | **No half-on features.** A person sees a thing or does not; nothing appears for some and not others by accident. | The code that is kept stays; plan gates move to `TIER_CAPS` / `lib/event-plans.ts`. | Settle the 48 `lib/*-flag.ts` modules: each is ON for all (delete the branch), OFF (delete the code) or a plan gate. A builder lists them; the owner rules per row. | D-W5 |
+| **W6** | **Fewer "Are you sure?"** Ask only before something that cannot be undone; everything else saves at once with Undo in the toast. | Same writes; undo is a second write. | `ConfirmDialog` only for the irreversible (house rule); the toast carries Undo. | D-W6 |
+| **W7** | **One editor per thing.** No quick editor and full editor for the same invite, Event Hub, logo or card. | Same tables and saves. | One editor shell; each thing keeps one editor; duplicates forward (rows in Appendix B). | D-W7 |
+| **W8** | **Public pages that are always right and fast.** Features, supplier lists by event/category/city, help and pricing come from data, not hand-typed pages. | Catalogs and taxonomy stay the source. | One price reader: `app/features/_feature-price.ts` folds into `lib/v2-catalog.ts`; pages cached and refreshed on save; `/tl/*` drawn from the same data in Tagalog. | D-W8 |
+| **W9** | **Start an event in the fewest steps:** what kind → when (or "not yet") → a name → see your event. The account is asked for at save. | `events`, `events_host`, `event_members`, `event_type_vocab` unchanged. | **One creator**: `commitOnboardingEvent` (`app/onboarding/_shared/commit-event.ts`) replaces the other three inserts (`wedding/actions.ts`, `simple/actions.ts`, `(account)/create-event/actions.ts`). **One wizard engine** with steps as data from `event_type_vocab`, replacing `onboarding-shell.tsx` (4,774 lines) + `generic-onboarding.tsx` (1,981). `/onboarding/simple` and `/create-event` forward into `/onboarding/[type]`. | D-W9 |
+| **W10** | **One chat that looks the same for everyone.** Host, supplier, coordinator and group chat use the same thread; quotes, dates and payments open on top and post one card. One inbox per person. | Threads, cards (`lib/chat-cards.ts`), booking lock (`lib/chat-lock-booking.server.ts`) unchanged. | One thread template for all seats (today: couple 1,087 lines, supplier 2,751 across 109 files, workspace 3,201, Samahan `group-chat-view`); tools load only when opened. | D-W10 |
+| **W11** | **One door to sign in or sign up.** Type your email; we know if you are new. Then the one "How should we call you?" card (`/signup/you`). | Same auth and profile tables. | `/login` handles both; `/signup` forwards; forgot and reset stay. | D-W11 |
+| **W12** | **One receipt look.** A receipt for an order, a payment or a fee looks the same and prints the same. | `payments`, `orders`, receipts unchanged. | One receipt template and one reader for `/receipts/[receiptId]`, `/receipts/order/[orderId]`, `/receipts/payment/[paymentId]`; URLs stay (they are in emails). | D-W12 |
+| **W13** | **Every email and notification lands on the right screen,** with the right sheet open, in one tap. | Delivery log and templates (`lib/email-template.ts`) unchanged. | Every link built with `lib/routes.ts`; a guard fails a typed path in an email or notification. | D-W13 |
+| **W14** | **Fewer words.** No helper text that repeats the title, no "coming soon", no counts typed by hand. | Nothing. | The no-placeholder rule (owner) checked per template in the Fable pass. | D-W14 |
+
+### 8.3 What it adds up to
+
+| | Today (kept) | After W1–W14 (estimate, to confirm per row) |
+|---|---|---|
+| Places a person can land | 329 kept URLs | about 30 homes + sheets; every other URL is a deep link or a forward |
+| Ways to create an event | 4 inserts, 3 wizards | 1 creator, 1 wizard |
+| Chat screens | 4 thread builds | 1 thread template |
+| Redirect homes | 3 (config, middleware maps, stub pages) | 1 list, generated `SITE.md` |
+| Feature flags | 48 modules | only real plan gates, in the plan files |
+| Screens to draw | ~26 drawings (§ 7) | the same ~26: W1–W14 make the drawings simpler, not more |
+
+### 8.4 Order (follows the owner's order: suppliers + payments → couples + guests → admin)
+
+1. **W3, W4, W13** first: no visible change, they make every later move safe.
+2. **W2, W12, W6** with the supplier and payments pass.
+3. **W9, W10, W11** with the couples pass (each needs a Fable drawing).
+4. **W1, W7, W8** with the couples and guests pass, one area at a time.
+5. **W5, W14** throughout: settle each flag and cut each extra line when its screen is touched.
+6. Admin last: the forwards are mostly in place already.
+
+Each step is its own PR, inside the 40-job CI budget, with the usual preflight. Nothing here merges without the owner's yes on its D-W line.
 
 ## Appendix A · Every pop-up, with its verdict (from the area passes; identical components grouped)
 
